@@ -97,6 +97,13 @@ export function makePost(renderer, scene, camera) {
   // point size, so drivers rasterise them at arbitrary sizes and the AO smears into screen-wide lines
   const aoRender = ao.render.bind(ao);
   ao.render = (...args) => { const hide = (scene.userData.noAO || []).filter(o => o.visible); hide.forEach(o => o.visible = false); aoRender(...args); hide.forEach(o => o.visible = true); };
+  // three's GTAOPass also hides points and lines itself, by walking the whole scene twice a frame and remembering every
+  // object's visibility in a Map (~8,600 objects in the wilds: about 0.4 ms a frame). The list above already covers the
+  // particles; anything else of that sort is found by a walk every 60 frames instead (14 Nov 2026)
+  { let list = [], hid = [], n = 0;
+    ao.overrideVisibility = () => { if (n-- <= 0) { n = 60; list = []; scene.traverse(o => { if (o.isPoints || o.isLine) list.push(o); }); }
+      hid = list.filter(o => o.visible && o.parent); for (const o of hid) o.visible = false; };
+    ao.restoreVisibility = () => { for (const o of hid) o.visible = true; hid = []; }; }
   composer.addPass(ao);
   const bloom = new BloomLite(...THEME.bloom);   // [strength, radius, threshold]
   composer.addPass(bloom);

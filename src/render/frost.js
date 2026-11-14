@@ -302,8 +302,9 @@ export class Frost {
 }
 
 // an ice arrowhead: a long pale crystal (frost arrows in Dark fantasy)
+let ICE_HEAD_MAT = null;   // shared by every frost arrow's head (a material freed with each arrow made the next one compile its shader again)
 export function iceHead(heavy) {
-  const m = new THREE.Mesh(CRYSTAL, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xd8f0ff).multiplyScalar(1.6) }));
-  const s = heavy ? 0.16 : 0.11; m.scale.set(s * 0.6, s, s * 0.6); m.rotation.x = Math.PI / 2; m.userData.sharedGeo = true;   // CRYSTAL is shared
+  const m = new THREE.Mesh(CRYSTAL, ICE_HEAD_MAT ||= new THREE.MeshBasicMaterial({ color: new THREE.Color(0xd8f0ff).multiplyScalar(1.6) }));
+  const s = heavy ? 0.16 : 0.11; m.scale.set(s * 0.6, s, s * 0.6); m.rotation.x = Math.PI / 2; m.userData.sharedGeo = true; m.userData.sharedMat = true;   // CRYSTAL and the material are shared
   return m;
 }

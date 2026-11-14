@@ -71,9 +71,16 @@ const R = (a, b) => a + Math.random() * (b - a);
 function free(obj) {
   obj.traverse(o => {
     if (!o.userData.sharedGeo) o.geometry?.dispose();
-    for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) m.dispose();
+    if (!o.userData.sharedMat) for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) m.dispose();
   });
 }
+// Arrows (14 Nov 2026 performance pass): every shot used to make its own shaft, tip and glow and free them when it landed.
+// Freeing the last material of a kind frees its shader too, so the next shot compiled it again: about one shader
+// compile a second while an archer fought (~1.5 ms each, a small hitch). Now they share these.
+const ARROW = { shaft: [0.7, 0.9].map(len => new THREE.CylinderGeometry(0.012, 0.012, len, 4).rotateX(Math.PI / 2)), tip: new THREE.ConeGeometry(0.03, 0.1, 4).rotateX(Math.PI / 2),
+  glow: [0.06, 0.09].map(r => new THREE.SphereGeometry(r, 8, 6)), shaftMat: new THREE.MeshBasicMaterial({ color: 0x3a2a1a }), tipMat: new THREE.MeshBasicMaterial({ color: 0x999999 }), glowMats: new Map() };
+const shared = m => { m.userData.sharedGeo = true; m.userData.sharedMat = true; return m; };
+function glowMat(col) { let m = ARROW.glowMats.get(col); if (!m) { m = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(2.4), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }); ARROW.glowMats.set(col, m); } return m; }
 
 export class Effects {
   static persp = { value: 0 };
@@ -86,6 +93,13 @@ export class Effects {
     this.emitters = []; this.acc = new Map();
     this.flash = new THREE.PointLight(0xffc070, 0, 10, 1.6); scene.add(this.flash);
     this.transients = [];
+    // shader keepers: one far-away, never-seen mesh for each kind of plain material the short effects use (shock rings,
+    // slashes, warning circles, tracers, the arrows). Compiled with the rest at load, they keep those shaders alive between
+    // effects, so a fight never compiles one again (14 Nov 2026 performance pass)
+    { const g = new THREE.PlaneGeometry(0.01, 0.01), keep = [new THREE.MeshBasicMaterial({ color: 0xffffff }), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 })];
+      for (const m of keep) { const k = new THREE.Mesh(g, m); k.position.y = -500; scene.add(k); }
+      const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0.01, 0)]), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true })); l.position.y = -500; scene.add(l);
+      for (const m of [ARROW.shaftMat]) { const k = new THREE.Mesh(g, m); k.position.y = -500; scene.add(k); } }
     this.frost = new Frost(this);   // the Frost path's ice (frost.js)
     this.fire = new Fire(this);     // the Fire path's flames (fire.js); this.camera is set by main.js
     // click marker + target rings
@@ -129,13 +143,13 @@ export class Effects {
   }
   // arrow / crossbow bolt flying from a to b
   arrow(from, to, heavy = false, col = 0xffe2a0, el = null) {
-    const len = heavy ? 0.9 : 0.7, g = new THREE.CylinderGeometry(0.012, 0.012, len, 4); g.rotateX(Math.PI / 2);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x3a2a1a })); this.scene.add(m);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.1, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x999999 })); tip.position.z = len / 2; m.add(tip);
+    const len = heavy ? 0.9 : 0.7;
+    const m = shared(new THREE.Mesh(ARROW.shaft[heavy ? 1 : 0], ARROW.shaftMat)); this.scene.add(m);
+    const tip = shared(new THREE.Mesh(ARROW.tip, ARROW.tipMat)); tip.position.z = len / 2; m.add(tip);
     const d = from.distanceTo(to), dur = Math.max(0.08, d / 32), c = new THREE.Color(col);
     if (el === 'frost' && DARK) { const h = iceHead(heavy); h.position.z = len / 2 + 0.05; m.add(h); tip.visible = false; }   // a crystal head
     if (el) { // an element arrow: its head glows in the element's colour
-      const glow = new THREE.Mesh(new THREE.SphereGeometry(heavy ? 0.09 : 0.06, 8, 6), new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(2.4), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const glow = shared(new THREE.Mesh(ARROW.glow[heavy ? 1 : 0], glowMat(col)));
       glow.position.z = len / 2 + 0.03; m.add(glow);
     }
     m.position.copy(from); m.lookAt(to);

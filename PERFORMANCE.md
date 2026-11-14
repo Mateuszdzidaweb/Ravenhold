@@ -56,6 +56,22 @@ Measured with `npm run perf` (1440×900, real GPU, M4 Pro). Keep plenty of room:
 - the shadow map is 2048 px instead of 4096, and just as sharp, which saves 48 MB of graphics memory
 - the town's slowest frames (GPU timer, 95th percentile) went from 21 ms to 11 ms
 
+**Performance pass after the glacier and the Rift Stones (14 Nov 2026).** Measured on the test machine (1440×900, real GPU) with a CPU profile of the page while fighting in the wilds. The scene held about 8,600 objects, 4,500 of them skeleton bones, and most of the main thread's time went to bookkeeping, not drawing:
+- **Positions of hidden models.** three.js works out every object's position each frame, hidden or not, and did it again for each pass that draws the scene (the scene, the AO normal pass). The ~140 creature models off screen in the wilds (4,100 objects) were updated every frame for nothing. Now every creature and player model sits in an `actors` group that skips hidden models, the scene skips hidden zones (the tavern, the dungeons while you're outside, the town while you're in one), and positions are worked out once a frame, just before drawing (`scene.matrixWorldAutoUpdate` off; `src/main.js`). Mouse picking only tries models on screen, since hidden ones keep their old positions.
+- **The AO pass walked the whole scene twice a frame** (three's `GTAOPass` hides points and lines by remembering every object's visibility in a Map). The game already hands it its particles; anything else of the sort is now found by a walk every 60 frames (`src/render/post.js`).
+- **A shader compiled about once a second in fights.** Every arrow made its own shaft, tip and glow and freed them when it landed; freeing the last material of a kind freed its shader too, so the next arrow compiled it again (~1.5 ms each, a small hitch). Arrows now share them, and a few far-away keeper meshes hold the shaders of the other short effects (`src/render/effects.js`, `frost.js`). Shader compiles while fighting: 17 in 15 s before, 4 in a minute after (each a first sight of something new).
+
+Same scenes, old code and new code side by side (two rounds each; main thread = the whole frame's work on the CPU at 60 fps, frame at full speed with the shadow redraw):
+
+| | Main thread, before → after | Frame at full speed, before → after |
+|---|---|---|
+| Wilds, fighting a big pack (~60 creatures on screen) | 5.3-5.7 → 3.6-3.9 ms | 3.8-4.1 → 2.9-3.0 ms |
+| Wilds, another pack | 5.4-5.6 → 3.85-3.95 ms | 3.5 → 3.0-3.2 ms |
+| Hollow Deep, fighting in the hub | 3.2-3.3 → 1.9-2.0 ms | 1.7-1.8 → 1.4-1.5 ms |
+| Frostfang Glacier, fighting on the lake | 2.8-2.9 → 1.8-1.9 ms | 1.66-1.74 → 1.66 ms |
+
+`npm run perf`, old / new code, two runs each: fighting 3.65-3.92 → 2.49-2.6 ms at full speed with the shadow redraw; town 1.99-3.38 → 1.92-2.62 ms; browser 1.6-2.4 GB → 1.4-1.6 GB; no leaks. "GPU busy at 60 fps" read 10.5-15.8 ms on both (budget 12): the unreliable number, see below. The server isn't a concern: with 20 players (6 in dungeon copies, 1,620 creatures) a tick takes 1.6 ms on average (2.2 ms at the 95th percentile) of its 50 ms, and building the snapshots 0.8 ms. What's left in a big wilds fight is mostly drawing the creatures themselves (about 900,000 triangles with their shadows for ~60 Meshy models, about 1 ms) and three.js's animation of their skeletons (about 0.3 ms).
+
 **Reading the numbers.** At 60 fps the Mac's graphics chip slows its clock to save power, so the GPU timer's "busy" time stretches. It tells you about heat, but it can't show what a frame costs; frames with less work can even read slower. To compare changes, use **frame at full speed**: frames drawn back to back, so the chip runs flat out.
 
 Where the time goes at 1440×900:

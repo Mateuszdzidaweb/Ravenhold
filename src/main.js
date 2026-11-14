@@ -75,6 +75,16 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = THEME.day.exp;
 const scene = new THREE.Scene();
+// Positions are worked out once a frame, just before drawing (see frame()), not again by every pass that draws the scene
+// (the scene, the AO normal pass): with ~8,600 objects, ~4,500 of them skeleton bones, each update cost about 0.4 ms.
+scene.matrixWorldAutoUpdate = false;
+// ...and the parts of the world that are hidden (the tavern and the dungeons while you're outside, the town while you're in one) are skipped
+scene.updateMatrixWorld = function (force) { if (this.matrixWorldNeedsUpdate || force) { this.matrixWorld.copy(this.matrix); this.matrixWorldNeedsUpdate = false; } for (const c of this.children) if (c.visible) c.updateMatrixWorld(force); };
+// Every creature and player model lives in `actors`, which skips the ones that are hidden (off screen, in another
+// zone) when positions are updated: their bones don't move, and the wilds hold ~200 models of which ~60 are on screen
+// (14 Nov 2026 performance pass). A model that comes back into view is updated in that same frame, before it's drawn.
+const actors = new THREE.Group(); actors.name = 'actors'; scene.add(actors);
+actors.updateMatrixWorld = function (force) { if (this.matrixWorldNeedsUpdate || force) { this.matrixWorld.copy(this.matrix); this.matrixWorldNeedsUpdate = false; } for (const c of this.children) if (c.visible) c.updateMatrixWorld(force); };
 
 const CAM = THEME.camera, PERSP = CAM.type === 'persp';
 let zoom = 1, zoomT = 1;
@@ -247,7 +257,7 @@ const BODY = { rift_stone: [3.0, 1.3, 2.2], crystal_matron: [3.6, 1.0, 3.4], bri
   blight_wolf: [1.35, 0.65, 1.1], frost_wolf: [1.4, 0.68, 1.15], ash_bear: [2.0, 0.95, 1.6], storm_bear: [2.6, 1.2, 2.1], warlord: [2.6, 0.7, 2.5] };
 function makeView(d) {
   const look = d.k === 'player' ? (FAN ? 'hero' : (d.cls || 'warrior')) + (d.lk || 0) : d.k === 'escort' ? d.lk : d.k;
-  const c = (d.k === 'crystal_pillar' ? pillarView() : d.k === 'rift_stone' ? riftView(d.zn, fx) : THEME.useModels === false || d.k === 'player' || d.k === 'escort' ? null : modelCharacter(d.k)) || mkChar(look); scene.add(c.root);
+  const c = (d.k === 'crystal_pillar' ? pillarView() : d.k === 'rift_stone' ? riftView(d.zn, fx) : THEME.useModels === false || d.k === 'player' || d.k === 'escort' ? null : modelCharacter(d.k)) || mkChar(look); actors.add(c.root);
   const [, hr, hh] = BODY[d.k] || BODY.default;
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(hr, hr, hh, 8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = hh / 2; c.root.add(hit);
   const el = document.createElement('div'); el.className = 'lbl ' + (d.k === 'player' ? (d.id === myId ? 'me friend' : 'friend') : d.k === 'escort' ? 'friend escort' : 'enemy');
@@ -271,7 +281,7 @@ function tickIcicles(dt) {
     if (I.t >= 0) { scene.remove(I.m); ICICLE.live.splice(i, 1); fx.shatter(new THREE.Vector3(I.x, 0, I.z), 0.55); } }
 }
 const d2label = k => (BODY[k] || BODY.default)[0];
-function removeView(v) { scene.remove(v.c.root); v.ice?.userData.dispose?.(); v.el.remove(); v.bubble?.el.remove(); v.hit.geometry.dispose(); v.hit.material.dispose(); if (v.d.k !== 'player') v.c.dispose?.(); }   // free what the view made (dungeon copies bring new creatures every run)
+function removeView(v) { v.c.root.removeFromParent(); v.ice?.userData.dispose?.(); v.el.remove(); v.bubble?.el.remove(); v.hit.geometry.dispose(); v.hit.material.dispose(); if (v.d.k !== 'player') v.c.dispose?.(); }   // free what the view made (dungeon copies bring new creatures every run)
 
 // ------------------------------------------------------------------ game UI, loot, skills
 const ui = createGameUI({ send: m => net?.send(m), getMe: () => { const d = ents.get(myId)?.d; return d ? { name: d.n, look: (FAN ? 'hero' : (d.cls || 'warrior')) + (d.lk || 0) } : null; } });
@@ -707,8 +717,8 @@ let hover = null, holding = false, lastMoveSend = 0, targetId = null, shake = 0,
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 function pick() {
   ray.setFromCamera(mouse, camera);
-  const hitMeshes = []; for (const v of ents.values()) if (v.d.k !== 'player' && v.d.k !== 'escort' && v.zone === myZone && v.d.hp > 0) hitMeshes.push(v.hit);
-  if (ui.state.me?.pvp) for (const v of ents.values()) if (v.d.k === 'player' && v.d.id !== myId && v.d.pvp && v.zone === myZone && v.d.hp > 0) hitMeshes.push(v.hit);
+  const hitMeshes = []; for (const v of ents.values()) if (v.d.k !== 'player' && v.d.k !== 'escort' && v.zone === myZone && v.d.hp > 0 && v.c.root.visible) hitMeshes.push(v.hit);   // (only what's on screen: hidden models keep old positions, see `actors`)
+  if (ui.state.me?.pvp) for (const v of ents.values()) if (v.d.k === 'player' && v.d.id !== myId && v.d.pvp && v.zone === myZone && v.d.hp > 0 && v.c.root.visible) hitMeshes.push(v.hit);
   const h = ray.intersectObjects(hitMeshes, false)[0];
   if (h) return { kind: 'enemy', view: h.object.userData.view };
   if (myZone === 'town') { const vh = ray.intersectObjects(vendorNpcs.map(q => q.hit), false)[0]; if (vh) return { kind: 'vendor', V: vh.object.userData.vendor }; }
@@ -1168,6 +1178,7 @@ function frame(now = performance.now()) {
   if (ICICLE.live.length) tickIcicles(dt);
   if (SHOT.live.size) tickShots(dt);
   post.grade.uniforms.uTime.value = time % 10;
+  scene.updateMatrixWorld();   // once a frame (scene.matrixWorldAutoUpdate is off: see `actors`)
   if (fxOn) post.render(); else renderer.render(scene, camera);
   frames++; fpsT += dt; if (fpsT > 0.5) { $('fps').textContent = Math.round(frames / fpsT); frames = 0; fpsT = 0; }
   requestAnimationFrame(frame);
