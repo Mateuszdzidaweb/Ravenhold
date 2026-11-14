@@ -56,12 +56,12 @@ const HOLES = [
 const BRIDGES = [{ x1: 843, z1: 3, x2: 866, z2: 3, w: 2.6 }, { x1: 843, z1: 14, x2: 866, z2: 14, w: 2.2 }];
 // who lives where: [kind, how many]. Ice golems are slow and hit hard; shard golems are small and quick.
 const LIVES = {
-  pass_a: [['shard_golem', 4]], pass_b: [['shard_golem', 3], ['ice_golem', 1]],
-  lake: [['ice_golem', 4], ['shard_golem', 10]],
+  pass_a: [['shard_golem', 3]], pass_b: [['shard_golem', 3], ['ice_golem', 1]],
+  lake: [['ice_golem', 2], ['shard_golem', 7]],
   shrine: [['ice_golem', 1], ['shard_golem', 3]],
-  grotto: [['ice_golem', 2], ['shard_golem', 4]], geode: [['ice_golem', 2]], grotto_deep: [['ice_golem', 2], ['shard_golem', 4]],
-  frost_hall: [['ice_golem', 3], ['shard_golem', 5]],
-  ledge_w: [['shard_golem', 4]], ledge_e: [['shard_golem', 2]], falls: [['ice_golem', 4], ['shard_golem', 6]],
+  grotto: [['ice_golem', 1], ['shard_golem', 4]], geode: [['ice_golem', 1], ['shard_golem', 2]], grotto_deep: [['ice_golem', 1], ['shard_golem', 3]],
+  frost_hall: [['ice_golem', 2], ['shard_golem', 4]],
+  ledge_w: [['shard_golem', 3]], ledge_e: [['shard_golem', 2]], falls: [['ice_golem', 2], ['shard_golem', 5]],
 };
 
 // ---- objectives (milestone 1, 14 Nov 2026). The glacier isn't cleared by killing everything: you open it up.
@@ -97,7 +97,7 @@ export const GLACIER = {
   mouth: { x: 146, z: 40 },       // the ice cave in the side of Frostfang Ridge, at the east edge of the wilds
   outside: { x: 142, z: 40 },     // where you stand when you come out (or die in it)
   packs: [],                      // filled below from LIVES
-  boss: { kind: 'frost_colossus', x: 910, z: -40, up: 2 }, minion: 'shard_golem',
+  boss: { kind: 'frost_colossus', x: 910, z: -40, up: 1 }, minion: 'shard_golem',
   rule: 'gates',                  // progress by objectives (braziers, gates), not a full clear; the boss is there from the start
   braziers: BRAZIERS, gates: GATES, minis: MINIS,
 };

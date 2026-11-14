@@ -16,6 +16,7 @@
     "buildings": "node -e \"import('./shared/world.js').then(m=>require('fs').writeFileSync('assets/buildings.json',JSON.stringify(m.BUILDINGS)))\" && blender -b -P tools/blender_buildings.py -- assets/buildings.json public/models",
     "check:skills": "node tools/check-skills.mjs",
     "balance": "node tools/balance.mjs",
+    "balance:glacier": "node tools/glacier-balance.mjs",
     "check:quests": "node tools/check-quests.mjs",
     "check:glacier": "node tools/check-glacier.mjs",
     "quests:page": "node tools/quest-page.mjs",

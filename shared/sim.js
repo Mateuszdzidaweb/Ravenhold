@@ -56,16 +56,17 @@ export const ENEMY = {
   brute: { name: 'Hollow Brute', hp: 210, dmg: [9, 14], speed: 1.45, atkRate: 1.9, xp: 120, aggro: 7, reach: 2.0, hit: 0.45, pack: true, elite: true },   // big, slow, hits hard
   // slams the ground where you stand, charges, and calls cave wolves at two thirds and one third of its life (tickHollow, BOSS_AI)
   hollow_king: { name: 'The Hollow King', hp: 900, dmg: [10, 15], speed: 1.6, atkRate: 1.8, xp: 700, aggro: 16, reach: 2.9, hit: 0.5, roar: 2.0, elite: true, boss: true },
-  // Frostfang Glacier (shared/glacier.js): golems of glacier ice. They shrug off cold (40% frost resistance): bring fire.
-  shard_golem: { name: 'Shard Golem', hp: 72, dmg: [4, 7], speed: 2.3, atkRate: 1.2, xp: 48, aggro: 7, reach: 1.7, hit: 0.3, pack: true, resist: { frost: 40 } },
-  ice_golem: { name: 'Ice Golem', hp: 270, dmg: [11, 17], speed: 1.35, atkRate: 2.0, xp: 135, aggro: 7.5, reach: 2.3, hit: 0.5, pack: true, resist: { frost: 40 } },   // slow, heavy blows
-  frost_colossus: { name: 'The Glacial Colossus', hp: 1300, dmg: [14, 20], speed: 1.5, atkRate: 1.9, xp: 950, aggro: 18, reach: 3.4, hit: 0.55, roar: 2.0, elite: true, boss: true, resist: { frost: 50 } },
+  // Frostfang Glacier (shared/glacier.js): golems of glacier ice, 25% frost resistance (every archer build works; fire is
+  // best). Tuned 14 Nov 2026 with npm run balance:glacier: a level-15 archer in rare gear should get through with potions
+  shard_golem: { name: 'Shard Golem', hp: 60, dmg: [3, 5], speed: 2.3, atkRate: 1.2, xp: 48, aggro: 5.5, reach: 1.7, hit: 0.3, pack: true, resist: { frost: 25 } },
+  ice_golem: { name: 'Ice Golem', hp: 220, dmg: [8, 12], speed: 1.25, atkRate: 2.3, xp: 135, aggro: 6, reach: 2.3, hit: 0.5, pack: true, resist: { frost: 25 } },   // slow, heavy blows
+  frost_colossus: { name: 'The Glacial Colossus', hp: 1100, dmg: [7, 11], speed: 1.5, atkRate: 2.3, xp: 950, aggro: 18, reach: 3.4, hit: 0.55, roar: 2.0, elite: true, boss: true, resist: { frost: 35 } },
   // Frostfang Glacier's three guardians (milestone 2, 14 Nov 2026), each holding a Frost Rune; their fights are in BOSS_AI
-  crystal_matron: { name: 'The Crystal Matron', hp: 560, dmg: [10, 16], speed: 1.5, atkRate: 1.7, xp: 520, aggro: 9, reach: 2.3, hit: 0.5, elite: true, mini: true, resist: { frost: 25 } },
+  crystal_matron: { name: 'The Crystal Matron', hp: 650, dmg: [4, 7], speed: 1.5, atkRate: 1.8, xp: 520, aggro: 9, reach: 2.3, hit: 0.5, elite: true, mini: true, resist: { frost: 25 } },
   crystal_pillar: { name: 'Crystal Pillar', hp: 70, dmg: [0, 0], speed: 0, atkRate: 99, xp: 20, aggro: 0, reach: 0, hit: 0, still: true, noLoot: true },   // shields the Matron while it stands
-  bridge_warden: { name: 'The Bridge Warden', hp: 650, dmg: [12, 18], speed: 1.55, atkRate: 1.9, xp: 560, aggro: 9, reach: 2.5, hit: 0.55, roar: 1.4, elite: true, mini: true, resist: { frost: 25 } },
-  pale_herald: { name: 'The Pale Herald', hp: 520, dmg: [9, 14], speed: 1.8, atkRate: 1.5, xp: 520, aggro: 9, reach: 2.0, hit: 0.4, elite: true, mini: true, resist: { fire: 25 } },
-  pale_cultist: { name: 'Pale Cultist', hp: 95, dmg: [6, 10], speed: 2.15, atkRate: 1.3, xp: 55, aggro: 7, reach: 1.7, hit: 0.3, pack: true, resist: { fire: 25 } },   // the Pale King's masked servants
+  bridge_warden: { name: 'The Bridge Warden', hp: 520, dmg: [9, 13], speed: 1.55, atkRate: 1.9, xp: 560, aggro: 9, reach: 2.5, hit: 0.55, roar: 1.4, elite: true, mini: true, resist: { frost: 25 } },
+  pale_herald: { name: 'The Pale Herald', hp: 480, dmg: [4, 7], speed: 1.8, atkRate: 1.5, xp: 520, aggro: 9, reach: 2.0, hit: 0.4, elite: true, mini: true, resist: { fire: 25 } },
+  pale_cultist: { name: 'Pale Cultist', hp: 70, dmg: [3, 5], speed: 2.15, atkRate: 1.3, xp: 55, aggro: 7, reach: 1.7, hit: 0.3, pack: true, resist: { fire: 25 } },   // the Pale King's masked servants
   warlord: { name: 'Warlord Brannoc', hp: 600, dmg: [13, 20], speed: 1.65, atkRate: 1.5, xp: 450, aggro: 5.5, reach: 1.9, elite: true, resist: { frost: 25 } },
 };
 // the people you escort: walking pace, how far ahead of you they go before waiting, and their (weak) fighting
