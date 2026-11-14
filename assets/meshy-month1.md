@@ -159,4 +159,5 @@ Leave out the IDs to run the whole list. Each asset is resumable: re-running nev
 
 - `rift_stone` (prop, height 2.2 m): a tall cracked standing stone with rubble at its foot. Shape only so far (20 credits); **not textured yet**, waiting for the user's word. The game uses the shape untextured: `tools/blender_rift_stone.py` (join, decimate to 2,500 triangles, 2.2 m tall, feet at 0, no materials, Draco) to `public/models/rift_stone.glb` (70 KB); `src/render/rift.js` gives it a grey stone material with glowing veins drawn by a shader, in each map's colour.
 - Meshy's animations only fit rigged characters, so the stone's animations (breathing veins, circling shards, turning rune ring, hits, wave bursts, the break) are made in the game's code.
-- **Spent:** 20 credits.
+- **Second shape** (the user asked for a better model): a broad cracked boulder split down the middle, crystal spikes bursting from its top, meshy-7.1, 2.4 m. 20 credits. In the game at 4,000 triangles (`tools/blender_rift_stone.py`, 111 KB). The first shape is kept in `assets/raw/rift_stone/preview_v1.glb`.
+- **Spent:** 40 credits for the two shapes; balance 1281. Not textured.

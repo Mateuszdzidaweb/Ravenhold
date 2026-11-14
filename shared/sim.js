@@ -1522,8 +1522,16 @@ export class Sim {
   tickEnemy(e, dt) {
     if (e.hp <= 0) { if (e.temp || e.def.stone) { if ((e.goneT = (e.goneT ?? 3) - dt) <= 0) this.ents.delete(e.id); return; }   // a broken Rift Stone, a wave creature: gone, not back
       if (e.dg) return; e.respawnT -= dt; if (e.respawnT <= 0) this.resetEnemy(e); return; }   // dungeon monsters never come back
-    if (e.def.still) { e.state = 'idle'; e.aggro = null; return; }
-    if (e.temp && !e.aggro && (e.idleT = (e.idleT || 0) + dt) > RIFT.fade) { this.ents.delete(e.id); return; } else if (e.aggro) e.idleT = 0;   // a wave creature left alone goes back into the rift   // a thing, not a creature (the Matron's crystal pillars)
+    if (e.def.still) {   // a thing, not a creature (the Matron's crystal pillars, Rift Stones)
+      e.state = 'idle'; e.aggro = null;
+      if (e.def.stone && !e.dg && e.hp >= e.maxHp && (e.scaleT -= dt) <= 0) {   // a wild Rift Stone, untouched, keeps to the level of the nearest player (as the wild creatures do)
+        e.scaleT = 1; let near = null, nd = SCALE_NEAR;
+        for (const p of this.targets) if (p.zone === e.zone) { const dd = dist(p, e); if (dd < nd) { nd = dd; near = p; } }
+        if (near) this.scaleTo(e, near);
+      }
+      return;
+    }
+    if (e.temp && !e.aggro && (e.idleT = (e.idleT || 0) + dt) > RIFT.fade) { this.ents.delete(e.id); return; } else if (e.aggro) e.idleT = 0;   // a wave creature left alone goes back into the rift
     const slow = this.slowOf(e); e.atkCd = Math.max(0, e.atkCd - dt * (1 - slow));
     if (e.fx?.frz > 0) { e.state = 'frozen'; return; } // frozen solid: no moving, no swinging
     const d = e.def;

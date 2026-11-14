@@ -453,10 +453,11 @@
     },
     {
       "id": "rift_stone",
-      "note": "Rift Stones (14 Nov 2026): a cursed standing stone that spawns waves of creatures as you break it. Neutral grey: its glow colour per map is added in the game (src/render/rift.js). Shape first, shown before texturing.",
-      "height": 2.2,
-      "polycount": 6000,
-      "prompt": "tall jagged weathered standing stone, a single rough boulder of dark grey rock leaning slightly to one side, deep cracks and fissures running through it, faint carved runes, chipped broken edges, small rubble at its foot, no base, no plinth, single object, game prop"
+      "note": "Rift Stones (14 Nov 2026): a cursed standing stone that spawns waves of creatures as you break it. Neutral grey: its glow colour per map is added in the game (src/render/rift.js). Shape first, shown before texturing. Second shape (14 Nov 2026, the user asked for a better model): a broader cracked monolith with crystal shards, meshy-7.1; the first shape is kept as assets/raw/rift_stone/preview_v1.glb.",
+      "height": 2.4,
+      "polycount": 10000,
+      "prompt": "a cursed rift stone: a massive jagged monolith of dark basalt rock, broad and chunky, split open down the middle by deep wide cracks, clusters of sharp glowing crystal shards bursting out of the cracks and out of its top, angular fractured faces, heavy broken chunks around its foot, a few loose rock fragments hovering just above it, ancient carved rune marks on its faces, ominous, single object, no base, no plinth, dark fantasy game prop",
+      "model": "meshy-7.1"
     }
   ],
   "later_enemies_humanoid": [

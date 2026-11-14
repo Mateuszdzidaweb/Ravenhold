@@ -3,7 +3,7 @@
 // Animations, all cheap: the veins breathe, and widen as the stone loses life (it cracks open); five shards circle it,
 // faster as it weakens; a rune ring turns on the ground under a soft glow; motes rise off it; a hit flashes and jolts it;
 // each wave it lets out bursts it; when it breaks, the stone sinks and its shards fly off.
-// Cost: one mesh (Meshy shape, 2,500 triangles) + 5 shards + 2 ground planes per stone, no lights; at most 4 in the wilds.
+// Cost: one mesh (Meshy shape, 4,000 triangles) + 5 shards + 2 ground planes per stone, no lights; at most 4 in the wilds.
 import * as THREE from 'three';
 import { MODELS } from './models.js';
 
@@ -12,8 +12,8 @@ const TAU = Math.PI * 2, R = (a, b) => a + Math.random() * (b - a);
 
 // shared geometry and textures (made once)
 const SHARD = new THREE.OctahedronGeometry(0.17, 0).scale(0.7, 1.7, 0.7);
-const RING = new THREE.RingGeometry(1.25, 1.55, 48, 1).rotateX(-Math.PI / 2);
-const DISC = new THREE.PlaneGeometry(3.6, 3.6).rotateX(-Math.PI / 2);
+const RING = new THREE.RingGeometry(1.6, 1.9, 48, 1).rotateX(-Math.PI / 2);
+const DISC = new THREE.PlaneGeometry(5, 5).rotateX(-Math.PI / 2);
 const STAND_IN = new THREE.DodecahedronGeometry(0.62, 0).scale(0.75, 1.75, 0.65).translate(0, 1.05, 0);   // until the model has loaded
 let glowTex = null, runeTex = null;
 function textures() {
@@ -44,7 +44,8 @@ function veined(mat, uGlow, uCrack, col) {
       { vec3 q = vOp * vec3(2.6, 1.5, 2.6); float n = rN(q) * 0.65 + rN(q * 2.3 + 7.0) * 0.35;
         float w = 0.022 + uCrack * 0.035, v = smoothstep(w, 0.0, abs(n - 0.5));
         float low = smoothstep(1.4, 0.0, vOp.y) * 0.35;   // a glow welling up from its foot
-        totalEmissiveRadiance = uVein * (v * (0.7 + uGlow * 1.1) + low * uGlow * 0.25); }`);
+        float top = smoothstep(1.55, 2.3, vOp.y);          // the crystal spikes bursting out of its top glow through
+        totalEmissiveRadiance = uVein * (v * (0.7 + uGlow * 1.1) + low * uGlow * 0.25 + top * (0.5 + uGlow * 0.8)); }`);
   };
   return mat;
 }
@@ -54,9 +55,9 @@ export function riftView(zone, fx) {
   const col = RIFT_COLOUR[zone] || RIFT_COLOUR.town, C = new THREE.Color(col);
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const uGlow = { value: 0.5 }, uCrack = { value: 0 };
-  const mat = veined(new THREE.MeshStandardMaterial({ color: 0x6a666e, roughness: 0.88, metalness: 0.05, flatShading: true, emissive: 0xffffff }), uGlow, uCrack, col);
+  const mat = veined(new THREE.MeshStandardMaterial({ color: 0x4e4a54, roughness: 0.85, metalness: 0.05, flatShading: true, emissive: 0xffffff }), uGlow, uCrack, col);
   const model = MODELS.props.rift_stone, geo = model ? model.gltf.scene.getObjectByProperty('isMesh', true).geometry : STAND_IN;
-  const stone = new THREE.Mesh(geo, mat); stone.scale.set(1.35, 1, 1.35); stone.castShadow = true; body.add(stone);
+  const stone = new THREE.Mesh(geo, mat); stone.scale.setScalar(0.85); stone.castShadow = true; body.add(stone);   // the Meshy shape: a cracked boulder 3.1 x 2.4 m, 2.4 m tall -> 2.6 m across
   // on the ground: a soft glow and a turning ring of runes
   const glowMat = new THREE.MeshBasicMaterial({ map: glowTex, color: col, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending });
   const glow = new THREE.Mesh(DISC, glowMat); glow.position.y = 0.04; root.add(glow);
@@ -64,7 +65,7 @@ export function riftView(zone, fx) {
   const ring = new THREE.Mesh(RING, ringMat); ring.position.y = 0.06; root.add(ring);
   // the shards that circle it
   const shardMat = new THREE.MeshStandardMaterial({ color: 0x2a282c, emissive: col, emissiveIntensity: 0.6, roughness: 0.4, flatShading: true });
-  const shards = Array.from({ length: 5 }, (_, i) => { const m = new THREE.Mesh(SHARD, shardMat); body.add(m); return { m, a: i / 5 * TAU, r: R(1.0, 1.35), h: R(0.6, 2.1), s: R(0.8, 1.3), ph: R(0, TAU), vx: 0, vy: 0, vz: 0 }; });
+  const shards = Array.from({ length: 5 }, (_, i) => { const m = new THREE.Mesh(SHARD, shardMat); body.add(m); return { m, a: i / 5 * TAU, r: R(1.65, 2.0), h: R(0.8, 2.4), s: R(0.8, 1.3), ph: R(0, TAU), vx: 0, vy: 0, vz: 0 }; });
   let t = R(0, 9), flash = 0, jolt = 0, burst = 0, dead = false, deadT = 0, life = 1, moteT = 0;
   const P = new THREE.Vector3();
   return { root, mats: [mat], muzzle: new THREE.Object3D(), skinned: false, rift: true,
@@ -74,7 +75,7 @@ export function riftView(zone, fx) {
       t += dt; flash = Math.max(0, flash - dt * 4); jolt = Math.max(0, jolt - dt * 3); burst = Math.max(0, burst - dt * 1.2);
       if (dead) {   // breaking: the stone sinks into the ground, the glow dies, the shards fly off and fall
         deadT += dt; const k = Math.min(1, deadT / 1.6);
-        stone.position.y = -k * k * 2.4; stone.rotation.z = k * 0.25; uGlow.value = Math.max(0, 1.2 - k * 1.5);
+        stone.position.y = -k * k * 2.2; stone.rotation.z = k * 0.25; uGlow.value = Math.max(0, 1.2 - k * 1.5);
         glowMat.opacity = 0.2 * (1 - k); ringMat.opacity = 0.5 * (1 - k);
         for (const s of shards) { s.vy -= 9 * dt; s.m.position.x += s.vx * dt; s.m.position.y = Math.max(0.1, s.m.position.y + s.vy * dt); s.m.position.z += s.vz * dt; s.m.rotation.x += dt * 6; }
         shardMat.emissiveIntensity = 0.6 * (1 - k);

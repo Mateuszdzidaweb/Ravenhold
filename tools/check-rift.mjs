@@ -43,6 +43,11 @@ const D2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   sim.time = sim.stoneDue[0] + 1; sim.tick(TICK);
   ok(stones(sim, 'town').length === RIFT.wild, `a new stone has turned up (${stones(sim, 'town').length})`);
 }
+// ---- the level: an untouched wild stone keeps to the level of the nearest player, up or down
+{ const sim = new Sim(), s = stones(sim, 'town')[0], p = sim.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: 27 });
+  Object.assign(p, { x: s.x - 10, z: s.z, path: [] }); for (let i = 0; i < 2 / TICK; i++) sim.tick(TICK); const up = s.level;
+  p.level = 8; for (let i = 0; i < 2 / TICK; i++) sim.tick(TICK);
+  ok(up === 27 && s.level === 8, `a stone takes the level of a player who comes near (27 -> ${up}; then 8 -> ${s.level})`); }
 // ---- dungeons
 for (const [k, lv] of [['cave', 8], ['glacier', 16]]) {
   const sim = new Sim(), p = sim.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: lv }); sim.enterDungeon(p, k);
