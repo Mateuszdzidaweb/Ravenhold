@@ -129,6 +129,88 @@
         "idle",
         "walk"
       ]
+    },
+    "smith": {
+      "yaw": 0,
+      "file": "/models/smith.glb",
+      "height": 1.8,
+      "clips": [
+        "idle",
+        "talk",
+        "work"
+      ]
+    },
+    "herbalist": {
+      "yaw": 0,
+      "file": "/models/herbalist.glb",
+      "height": 1.66,
+      "clips": [
+        "idle",
+        "talk"
+      ]
+    },
+    "harbourmaster": {
+      "yaw": 0,
+      "file": "/models/harbourmaster.glb",
+      "height": 1.76,
+      "clips": [
+        "idle",
+        "talk"
+      ]
+    },
+    "captain_hale": {
+      "yaw": 0,
+      "file": "/models/captain_hale.glb",
+      "height": 1.74,
+      "clips": [
+        "idle",
+        "talk"
+      ]
+    },
+    "aldous": {
+      "yaw": 0,
+      "file": "/models/aldous.glb",
+      "height": 1.74,
+      "clips": [
+        "idle",
+        "talk"
+      ]
+    },
+    "tanner": {
+      "yaw": 0,
+      "file": "/models/tanner.glb",
+      "height": 1.78,
+      "clips": [
+        "idle",
+        "talk"
+      ]
+    },
+    "fenn": {
+      "yaw": 0,
+      "file": "/models/fenn.glb",
+      "height": 1.7,
+      "clips": [
+        "idle",
+        "talk"
+      ]
+    },
+    "tamsin": {
+      "yaw": 0,
+      "file": "/models/tamsin.glb",
+      "height": 1.68,
+      "clips": [
+        "idle",
+        "talk"
+      ]
+    },
+    "corin": {
+      "yaw": 0,
+      "file": "/models/corin.glb",
+      "height": 1.76,
+      "clips": [
+        "idle",
+        "talk"
+      ]
     }
   },
   "props": {

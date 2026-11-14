@@ -167,3 +167,10 @@ Leave out the IDs to run the whole list. Each asset is resumable: re-running nev
 - `townswoman` (wool dress, apron, headscarf, basket at the waist), `labourer` (cap, vest, rolled sleeves, tool belt; Meshy left off the sack on his back), `townsman` (old man, long beard, hooded cloak: the hood came out up, which suits him). meshy-7.1, 10,000-triangle target, A-pose.
 - Shapes approved by the user as they were (20 each), then textures (10), rig (5) and two animations from the library (idle #0, Casual Walk #30) each. Packed with `MANIFEST=assets/manifest.month1.json npm run assets -- townswoman labourer townsman`: `public/models/townswoman.glb` (598 KB), `labourer.glb` (666 KB), `townsman.glb` (527 KB). The cloak animates without tearing.
 - **Spent:** 123 credits (60 for the shapes, 63 to finish them); balance 1158.
+
+## Quest givers and vendors (14 Nov 2026)
+
+- Nine figures, meshy-7.1, 12,000-triangle target, A-pose: `smith` (Oswin, also the forge), `herbalist` (Mira), `harbourmaster` (Wend), `captain_hale` (Edda Hale), `aldous`, `tanner` (Hesk), `fenn`, `tamsin`, `corin`. Shapes 20 each (180). Two came out off-brief and were kept as they were at the user's word: Fenn has a scarf like a mask over his mouth, Corin a belted coat that looks rather modern. Aldous's hood came out up.
+- Finished: textures (10), rig (5), idle (#0) and talk (#313 "Talk with Hands Open") each, plus Oswin's work loop (#128 "Heavy Hammer Swing"): 192 credits.
+- Packed with `TEX_MAX=512` (textures 512 px: 0.4-0.5 MB each); the three townsfolk were packed again the same way.
+- **Spent:** 372 credits; balance 786.

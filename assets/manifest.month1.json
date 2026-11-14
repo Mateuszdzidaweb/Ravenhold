@@ -63,32 +63,39 @@
     {
       "id": "smith",
       "height": 1.8,
-      "polycount": 15000,
+      "polycount": 12000,
       "prompt": "burly town blacksmith, leather apron over a rolled-sleeve linen shirt, soot on the arms, short beard, heavy gloves tucked in the belt, hammer at the hip, full body, A-pose, game character",
       "animations": [
-        "idle",
-        "walk"
-      ]
+        "idle=0",
+        "talk=313",
+        "work=128"
+      ],
+      "note": "Quest NPCs and vendors (14 Nov 2026): stand at their spots; idle, and talk while you speak to them (src/main.js). Shape first, shown before texturing. Oswin the Smith (gear vendor, the forge).",
+      "model": "meshy-7.1"
     },
     {
       "id": "herbalist",
       "height": 1.66,
-      "polycount": 15000,
+      "polycount": 12000,
       "prompt": "village herbalist woman, layered green and brown dress, shawl, braided hair, satchel of herbs and small bottles, kind tired face, full body, A-pose, game character",
       "animations": [
-        "idle",
-        "walk"
-      ]
+        "idle=0",
+        "talk=313"
+      ],
+      "note": "Quest NPCs and vendors (14 Nov 2026): stand at their spots; idle, and talk while you speak to them (src/main.js). Shape first, shown before texturing. Mira the Herbalist (potion vendor).",
+      "model": "meshy-7.1"
     },
     {
       "id": "harbourmaster",
       "height": 1.76,
-      "polycount": 15000,
-      "prompt": "old harbourmaster, weathered navy wool coat with brass buttons, grey beard, wide hat, rolled chart under the arm, stout boots, full body, A-pose, game character",
+      "polycount": 12000,
+      "prompt": "old harbourmaster, weathered navy wool coat with brass buttons, grey beard, wide hat, rolled chart tucked in the belt, stout boots, full body, A-pose, game character",
       "animations": [
-        "idle",
-        "walk"
-      ]
+        "idle=0",
+        "talk=313"
+      ],
+      "note": "Quest NPCs and vendors (14 Nov 2026): stand at their spots; idle, and talk while you speak to them (src/main.js). Shape first, shown before texturing. Harbourmaster Wend (quests).",
+      "model": "meshy-7.1"
     },
     {
       "id": "guard",
@@ -191,6 +198,78 @@
         "walk=30"
       ],
       "prompt": "old townsman, long dark hooded wool cloak with the hood down, grey beard, simple brown tunic with a belt and leather pouch, leather boots, slightly stooped, full body, A-pose, game character"
+    },
+    {
+      "id": "captain_hale",
+      "note": "Quest NPCs and vendors (14 Nov 2026): stand at their spots; idle, and talk while you speak to them (src/main.js). Shape first, shown before texturing. Captain Edda Hale (quests).",
+      "height": 1.74,
+      "model": "meshy-7.1",
+      "polycount": 12000,
+      "animations": [
+        "idle=0",
+        "talk=313"
+      ],
+      "prompt": "weathered middle-aged woman captain of a town garrison, short grey-streaked hair, scar across one cheek, dented steel breastplate over a dark red padded gambeson, long dark military coat, sword in a scabbard at the hip, gauntlets, stern face, full body, A-pose, game character"
+    },
+    {
+      "id": "aldous",
+      "note": "Quest NPCs and vendors (14 Nov 2026): stand at their spots; idle, and talk while you speak to them (src/main.js). Shape first, shown before texturing. Brother Aldous (quests).",
+      "height": 1.74,
+      "model": "meshy-7.1",
+      "polycount": 12000,
+      "animations": [
+        "idle=0",
+        "talk=313"
+      ],
+      "prompt": "tired monk healer, rough brown wool habit with a rope belt, hood down, greying tonsured hair, wooden prayer beads, a satchel of bandages at his side, kind lined face, full body, A-pose, game character"
+    },
+    {
+      "id": "tanner",
+      "note": "Quest NPCs and vendors (14 Nov 2026): stand at their spots; idle, and talk while you speak to them (src/main.js). Shape first, shown before texturing. Hesk the Tanner (quests).",
+      "height": 1.78,
+      "model": "meshy-7.1",
+      "polycount": 12000,
+      "animations": [
+        "idle=0",
+        "talk=313"
+      ],
+      "prompt": "gaunt leather tanner, stained leather apron over a sleeveless tunic, bare sinewy arms, leather gloves, bald head and short dark beard, curved scraping knife at the belt, full body, A-pose, game character"
+    },
+    {
+      "id": "fenn",
+      "note": "Quest NPCs and vendors (14 Nov 2026): stand at their spots; idle, and talk while you speak to them (src/main.js). Shape first, shown before texturing. Old Fenn (quests). Kept as it came out (the user chose to): a scarf like a mask over his mouth.",
+      "height": 1.7,
+      "model": "meshy-7.1",
+      "polycount": 12000,
+      "animations": [
+        "idle=0",
+        "talk=313"
+      ],
+      "prompt": "old road carter, weather-beaten old man, battered wide-brimmed hat, long patched travelling coat, wool scarf, mud-caked boots, white stubble, full body, A-pose, game character"
+    },
+    {
+      "id": "tamsin",
+      "note": "Quest NPCs and vendors (14 Nov 2026): stand at their spots; idle, and talk while you speak to them (src/main.js). Shape first, shown before texturing. Tamsin Reed (quests).",
+      "height": 1.68,
+      "model": "meshy-7.1",
+      "polycount": 12000,
+      "animations": [
+        "idle=0",
+        "talk=313"
+      ],
+      "prompt": "young woman scout of a town garrison, short leather jerkin over a dark green tunic, short hooded cloak with the hood down, red hair tied back, leather bracers, knife at the belt, alert face, full body, A-pose, game character"
+    },
+    {
+      "id": "corin",
+      "note": "Quest NPCs and vendors (14 Nov 2026): stand at their spots; idle, and talk while you speak to them (src/main.js). Shape first, shown before texturing. Corin Vael (quests). Kept as it came out (the user chose to): a belted trench coat, rather modern.",
+      "height": 1.76,
+      "model": "meshy-7.1",
+      "polycount": 12000,
+      "animations": [
+        "idle=0",
+        "talk=313"
+      ],
+      "prompt": "precise harbour customs clerk, neat dark blue coat with brass buttons and a high collar, round spectacles, thin moustache, ink-stained fingers, small ledger hanging from the belt, full body, A-pose, game character"
     }
   ],
   "props": [

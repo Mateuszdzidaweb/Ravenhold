@@ -84,11 +84,12 @@ const STAND_INS = {
   frost_colossus: ['ice_golem', 1.9, [1.3, 1.4, 1.5]],   // paler, so he stands out on his hall's blue floor
 };
 // Meshy models that fight with their fists: no sabre in the right hand
-const UNARMED = new Set(['ice_golem', 'townswoman', 'labourer', 'townsman']);   // no sword in the hand: the golems, the townsfolk
+const UNARMED = new Set(['ice_golem', 'townswoman', 'labourer', 'townsman', 'smith', 'herbalist', 'harbourmaster', 'captain_hale', 'aldous', 'tanner', 'fenn', 'tamsin', 'corin']);   // no sword in the hand: the golems, the townsfolk, the quest people and vendors
 // what to use when a stand-in's own base isn't there either (the golem sizes before the Meshy golem exists)
 const STAND_BACKUP = { shard_golem: ['bandit', 0.95, 'ice'], frost_colossus: ['bandit', 2.4, 'ice'] };
 
-export function modelCharacter(id) {
+// opts.hold: 'hammer' puts a smith's hammer in the right hand (Oswin at his anvil)
+export function modelCharacter(id, opts = {}) {
   let m = MODELS.characters[id], mul = 1, tint = null, baseId = id;
   if (!m && STAND_INS[id] && MODELS.characters[STAND_INS[id][0]]) { baseId = STAND_INS[id][0]; m = MODELS.characters[baseId]; mul = STAND_INS[id][1]; tint = STAND_INS[id][2]; }
   if (!m && STAND_BACKUP[id] && MODELS.characters[STAND_BACKUP[id][0]]) { baseId = STAND_BACKUP[id][0]; m = MODELS.characters[baseId]; mul = STAND_BACKUP[id][1]; tint = STAND_BACKUP[id][2]; }
@@ -123,8 +124,16 @@ export function modelCharacter(id) {
     sword.position.set(...o.pos).multiplyScalar(inv); sword.rotation.set(...o.rot);
     rHand.add(sword);
   }
+  if (rHand && opts.hold === 'hammer') {   // a smith's hammer: ash handle, iron head (a few shared-size boxes; freed with the figure)
+    const iron = new THREE.MeshStandardMaterial({ color: 0x4a4a4e, roughness: 0.5, metalness: 0.8 }), ash = new THREE.MeshStandardMaterial({ color: 0x6a4a2a, roughness: 0.7 });
+    const ham = new THREE.Group(), inv = 1 / (m.scale * worldScale(rHand, body)); ham.scale.setScalar(inv);
+    const part = (g, mat) => { const me = new THREE.Mesh(g, mat); me.castShadow = true; me.userData.ownGeo = true; ham.add(me); return me; };
+    part(new THREE.CylinderGeometry(0.016, 0.02, 0.42, 6).translate(0, 0.12, 0), ash);
+    part(new THREE.BoxGeometry(0.15, 0.065, 0.065).translate(0, 0.33, 0), iron);
+    ham.position.set(0, 0.08, 0.02).multiplyScalar(inv); ham.rotation.set(Math.PI / 2, 0, 0); rHand.add(ham);
+  }
 
-  let base = null, oneShot = null, dead = false, hitT = 0, speedS = 0;
+  let base = null, oneShot = null, dead = false, hitT = 0, speedS = 0, idleAs = null;   // idleAs: a clip played instead of idle while standing (talk, work)
   // natural ground speed of each gait at 1x (from the creature build; humans keep the old values)
   const gWalk = (m.gait?.walk || 1.6) * mul, gRun = (m.gait?.run || 5.2) * mul;
   const runAt = m.gait ? gWalk + (gRun - gWalk) * 0.35 : 3.2;
@@ -161,10 +170,11 @@ export function modelCharacter(id) {
       else if (!d && dead) { dead = false; A.death?.stop(); body.rotation.x = 0; base = null; playBase('idle'); }
     },
     setSit() {},
+    setIdle(n) { idleAs = n && has(n) ? n : null; },
     update(dt, speed, fight = false) {
       speedS += (speed - speedS) * Math.min(1, dt * 10); clock += dt;
       if (!dead) {
-        const n = speedS > runAt && has('run') ? 'run' : speedS > 0.4 && has('walk') ? 'walk' : 'idle';
+        const n = speedS > runAt && has('run') ? 'run' : speedS > 0.4 && has('walk') ? 'walk' : idleAs || 'idle';
         playBase(n);
         // play each gait at the rate it was built for, so planted feet don't slide (bigger variants take longer strides)
         if (n === 'run') A.run.timeScale = THREE.MathUtils.clamp(speedS / gRun, 0.6, 1.5);

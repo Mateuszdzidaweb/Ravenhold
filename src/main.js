@@ -223,8 +223,14 @@ const fog = new THREE.Fog(THEME.day.fog, ...THEME.fogRange); scene.fog = fog;
 // ------------------------------------------------------------------ NPCs (decorative + quest giver)
 const npcs = []; const questNpcs = []; const vendorNpcs = [];
 const NPC_LOOK = { barkeep: 'barkeep', sailor: 'sailor', sailor2: 'sailor2', merchant: 'merchant', noble: 'noble', woman: 'woman', smith: 'smith', guard: 'guard', harbour: 'harbour' };
+// the Meshy figures of the quest people and the vendors (14 Nov 2026); everyone else keeps the code-built figure
+const NPC_MODEL = { wend: 'harbourmaster', hale: 'captain_hale', aldous: 'aldous', hesk: 'tanner', fenn: 'fenn', tamsin: 'tamsin', corin: 'corin', smith: 'smith', herbalist: 'herbalist' };
+const npcModels = [];   // { c, n, V, rot }: those with a Meshy figure (they talk while you speak to them; Oswin hammers at his anvil)
 for (const n of NPCS) {
-  const c = mkChar(NPC_LOOK[n.look]); c.root.position.set(n.x, 0, n.z); c.root.rotation.y = n.rot; c.setSit(n.pose === 'sit');
+  const V0 = VENDORS.find(v => v.npc === n.look && Math.hypot(v.x - n.x, v.z - n.z) < 1.5), mid = n.zone === 'town' ? NPC_MODEL[n.id || V0?.id] : null;
+  const mc = mid && THEME.id === 'dark' && THEME.useModels !== false ? modelCharacter(mid, mid === 'smith' ? { hold: 'hammer' } : {}) : null;
+  const c = mc || mkChar(NPC_LOOK[n.look]); c.root.position.set(n.x, 0, n.z);
+  if (mc) npcModels.push({ c, n, V: V0, rot: n.rot }); c.root.rotation.y = n.rot; c.setSit(n.pose === 'sit');
   c.state.phase = Math.random() * 10; (n.zone === 'town' ? world.town : world.tavern).add(c.root); npcs.push(c);
   const V = VENDORS.find(v => v.npc === n.look && Math.hypot(v.x - n.x, v.z - n.z) < 1.5);
   if (V) {
@@ -1130,7 +1136,12 @@ function frame(now = performance.now()) {
       v.bubble.el.style.display = v.c.root.visible ? 'block' : 'none'; if (v.bubble.t <= 0) { v.bubble.el.remove(); v.bubble = null; }
     }
   }
-  for (const n of npcs) if (n.root.parent.visible) n.update(dt, 0);
+  for (const M of npcModels) {   // the Meshy figures: talk while you're in their dialogue or their shop; Oswin works at his anvil unless someone's close
+    const talking = (dialogNpc && dialogNpc === M.n) || (M.V && ui.state.vendor === M.V), near = me && Math.hypot(me.x - M.n.x, me.z - M.n.z) < 3.5;
+    M.c.setIdle(talking ? 'talk' : M.V?.id === 'smith' && !near ? 'work' : null);
+    if (M.V && me) { const to = near || talking ? Math.atan2(me.x - M.n.x, me.z - M.n.z) : M.rot, r = M.c.root.rotation; r.y += Math.atan2(Math.sin(to - r.y), Math.cos(to - r.y)) * Math.min(1, dt * 5); }   // vendors turn to you, then back to their work
+  }
+  for (const n of npcs) if (n.root.parent.visible) { VIEW_S.center.set(n.root.position.x, 1, n.root.position.z); const on = VIEW.intersectsSphere(VIEW_S); if (n.skinned) n.root.visible = on; if (on) n.update(dt, 0); }   // only those on screen animate; the Meshy figures (which never cull themselves) are hidden off screen too
   if (folk && myZone === 'town') folk.update(dt, dayHour, VIEW, VIEW_S);
   // walking to a quest item: pick it up on arrival (the server checks you're there)
   if (gatherTo && me) { const g = gatherViews.get(gatherTo); if (!g) gatherTo = null; else if (Math.hypot(me.x - g.x, me.z - g.z) < 1.6) { net.send({ t: 'gather', q: g.q, i: g.i }); gatherTo = null; } }
@@ -1191,9 +1202,12 @@ function frame(now = performance.now()) {
 
 // warm-up: compile shaders for both zones before the player clicks Play
 { const cw = chestWarmup(); scene.add(cw); world.tavern.visible = true; renderer.compile(scene, camera); world.tavern.visible = false; scene.remove(cw); cw.userData.dispose(); }
+// the town's people (Meshy quest givers, vendors, townsfolk): send their textures to the graphics card now, behind the
+// loading screen, not the first time each one comes on screen (a small hitch each, and the perf check read them as growth)
+{ const up = new Set(); for (const r of [...npcModels.map(M => M.c.root), ...(folk?.people || []).map(P => P.c.root)]) r.traverse(o => { if (o.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) { const t = o.material[k]; if (t && !up.has(t)) { up.add(t); renderer.initTexture(t); } } }); }
 gameReady = true; loadMsg = ''; landing.refresh();
 // fetch the Blender item models in the background (about 1.6 MB) so weapons and drops show them straight away
 setTimeout(() => { preloadItemModels(MODEL_BASES.flatMap(b => [0, 1, 2].map(v => [b, v]))); preloadArmour([0, 1, 2]); }, 1500); // higher armour tiers load when first worn or dropped
 requestAnimationFrame(frame);
 // debug handle
-window.__rh = { THREE, fx, folk, snd, CAM_DIR, world, ents, camera, scene, get quests() { const m = meQ(); return Object.fromEntries(ACT1.map(id => [id, questState(m, id)])); }, ui, VENDORS, post, renderer, modelCharacter, get me() { return me; }, get net() { return net; }, setZoom(z) { zoomT = z; } };
+window.__rh = { THREE, fx, folk, npcModels, snd, CAM_DIR, world, ents, camera, scene, get quests() { const m = meQ(); return Object.fromEntries(ACT1.map(id => [id, questState(m, id)])); }, ui, VENDORS, post, renderer, modelCharacter, get me() { return me; }, get net() { return net; }, setZoom(z) { zoomT = z; } };

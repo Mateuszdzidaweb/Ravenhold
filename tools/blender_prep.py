@@ -2,7 +2,7 @@
 #   blender -b -P tools/blender_prep.py -- <id> <character|prop> <height_m> [clip names...]
 # Character: rigged mesh + all animation clips on one armature, clips renamed to game names.
 # Prop: scaled to real-world height, origin at the floor centre.
-# Both: textures capped at 1024 px (WebP), Draco mesh compression, preview render in assets/previews/.
+# Both: textures capped at 1024 px (TEX_MAX=512 for small figures; WebP), Draco mesh compression, preview render in assets/previews/.
 import bpy, sys, os, math, mathutils
 
 argv = sys.argv[sys.argv.index('--') + 1:]
@@ -84,9 +84,10 @@ else:
     bpy.context.view_layer.update()
 
 # cap textures
+TEX_MAX = int(os.environ.get('TEX_MAX', '1024'))   # TEX_MAX=512 for figures that stay small on screen (the townspeople)
 for img in bpy.data.images:
-    if img.size[0] > 1024 or img.size[1] > 1024:
-        f = 1024 / max(img.size); img.scale(max(1, int(img.size[0] * f)), max(1, int(img.size[1] * f)))
+    if img.size[0] > TEX_MAX or img.size[1] > TEX_MAX:
+        f = TEX_MAX / max(img.size); img.scale(max(1, int(img.size[0] * f)), max(1, int(img.size[1] * f)))
 
 kw = dict(filepath=OUT, export_format='GLB', export_image_format='WEBP', export_image_quality=85,
           export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6,
