@@ -4,7 +4,7 @@ import { ZONES, PORTALS, ENEMY_SPAWNS, VENDORS, DAY, DECOR, buildGrid, CELL, AGE
 import { gateCovers, GATE_HINT } from './glacier.js';
 import { CHEST, CHEST_RULES, chestLoot } from './chests.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, questRewardItem } from './quests.js';
-import { findPath, walkable, toCell, nearestFree, cellCenter } from './path.js';
+import { findPath, walkable, toCell, nearestFree, cellCenter, lineOfSight } from './path.js';
 import { CAVE, CAVE_MONSTERS, baseZone, inCave, DUNGEONS, dungeonOf } from './dungeon.js';
 import { SLOTS, BASES, genItem, genPotion, canForge, forgeCost, forgeChance, upOf, itemName, rollLoot, vendorStock, canEquip, sellPrice, buyPrice, POTIONS, canReroll, rerollCost, rerollValues, itemQuality } from './items.js';
 import { CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, computeStats, armourDR, aimOf, respecCost, hasTreePicks, PATH_LEVELS, PATHS, TALENT, MASTERY, masteries, canPickPath } from './skills.js';
@@ -66,6 +66,7 @@ export const ENEMY = {
   crystal_pillar: { name: 'Crystal Pillar', hp: 70, dmg: [0, 0], speed: 0, atkRate: 99, xp: 20, aggro: 0, reach: 0, hit: 0, still: true, noLoot: true },   // shields the Matron while it stands
   bridge_warden: { name: 'The Bridge Warden', hp: 520, dmg: [9, 13], speed: 1.55, atkRate: 1.9, xp: 560, aggro: 9, reach: 2.5, hit: 0.55, roar: 1.4, elite: true, mini: true, resist: { frost: 25 } },
   pale_herald: { name: 'The Pale Herald', hp: 480, dmg: [4, 7], speed: 1.8, atkRate: 1.5, xp: 520, aggro: 9, reach: 2.0, hit: 0.4, elite: true, mini: true, resist: { fire: 25 } },
+  rime_caster: { name: 'Rime Caster', hp: 45, dmg: [5, 8], speed: 2.0, atkRate: 2.6, xp: 60, aggro: 9, reach: 9, hit: 0.3, pack: true, ranged: true, resist: { frost: 25 } },   // keeps its distance and throws ice shards (tickCaster)
   pale_cultist: { name: 'Pale Cultist', hp: 70, dmg: [3, 5], speed: 2.15, atkRate: 1.3, xp: 55, aggro: 7, reach: 1.7, hit: 0.3, pack: true, resist: { fire: 25 } },   // the Pale King's masked servants
   warlord: { name: 'Warlord Brannoc', hp: 600, dmg: [13, 20], speed: 1.65, atkRate: 1.5, xp: 450, aggro: 5.5, reach: 1.9, elite: true, resist: { frost: 25 } },
 };
@@ -85,7 +86,7 @@ const SCALE_NEAR = 22;   // m: an idle creature takes the level of the nearest p
 const ENEMY_HP = 0.9;
 // each boss's own fight (milestone 2): the method that runs its abilities while it fights; true = it acted this tick.
 // The Hollow King: slam, charge, calling its pack. The Glacial Colossus (milestone 3): three phases (COLOSSUS)
-const BOSS_AI = { hollow_king: 'tickHollow', frost_colossus: 'tickColossus', crystal_matron: 'tickMatron', bridge_warden: 'tickWarden', pale_herald: 'tickHerald' };
+const BOSS_AI = { rime_caster: 'tickCaster', hollow_king: 'tickHollow', frost_colossus: 'tickColossus', crystal_matron: 'tickMatron', bridge_warden: 'tickWarden', pale_herald: 'tickHerald' };
 // the Glacial Colossus's fight (milestone 3, 14 Nov 2026): by his life, three phases.
 // 1 (100-60%): his slam, and icicles: red circles round you, the ice falls ICICLE_T later.
 // 2 (60-30%): ice armour (ARMOUR less damage) until he comes within ARMOUR_REACH of one of his hall's four burning braziers;
@@ -93,6 +94,9 @@ const BOSS_AI = { hollow_king: 'tickHollow', frost_colossus: 'tickColossus', cry
 // 3 (30-0%): a whiteout every WHITEOUT_EVERY s for WHITEOUT_T s (you see only round yourself), Shard Golems join him, and he
 //   swings faster. After ENRAGE_T s of fighting he rages: every blow ENRAGE_DMG times as hard.
 const COLOSSUS = { ICICLE_T: 1.2, ICICLE_R: 1.7, ARMOUR: 0.7, ARMOUR_REACH: 2.6, ARMOUR_BACK: 20, WHITEOUT_EVERY: 25, WHITEOUT_T: 8, ENRAGE_T: 420, ENRAGE_DMG: 2.5, FAST: 0.7 };
+// the Rime Caster's ice shard (milestone 4): it aims for AIM s (a red line along the throw), then the shard flies at SPEED
+// m/s up to RANGE m, hitting the first player within R of it; a roll dodges it, walls stop it. It backs off inside BACK m
+const RIME = { AIM: 0.45, SPEED: 10, RANGE: 11, R: 0.6, BACK: 4.5 };
 const MATRON_SHIELD = 0.85;   // how much less damage the Crystal Matron takes while any of her pillars stands
 const PILLAR_REGROW = 30;     // seconds between the pillars she grows back
 const ZONE_I = Object.fromEntries(Object.keys(ZONES).map((z, i) => [z, i]));   // zone → number, for separate()'s grid
@@ -109,6 +113,7 @@ export class Sim {
     this.grids = new Proxy({}, { get: (g, k) => g[k] ?? g[baseZone(k)] }); for (const z in ZONES) this.grids[z] = buildGrid(z);
     this.dungeons = new Map(); this.dgSeq = 0;
     this.ents = new Map(); this.loot = new Map(); this.events = []; this.nextId = 1; this.time = 0;
+    this.shots = []; // creatures' projectiles in flight (the Rime Caster's ice shards)
     this.zones = []; // lasting ground skills: burning ground, gas clouds, storm rods, frozen ground, blizzards
     for (const s of ENEMY_SPAWNS) this.spawnEnemy(s);
     // treasure chests (shared/chests.js): spots by the camps, some of them filled at a time
@@ -282,7 +287,7 @@ export class Sim {
     for (const [k, e] of this.ents) if (e.dg === id && e.kind !== 'player') this.ents.delete(k);
     for (const [k, l] of this.loot) if (l.zone === D.zone) this.loot.delete(k);
     for (const [k, c] of this.chests) if (c.dg === id) { this.chests.delete(k); this.chestVer++; }
-    this.zones = this.zones.filter(z => z.zone !== D.zone);
+    this.zones = this.zones.filter(z => z.zone !== D.zone); this.shots = this.shots.filter(q => q.zone !== D.zone);
     if (this.grids[D.zone] !== this.grids[D.key]) delete this.grids[D.zone];   // the copy's own grid (gates)
     const p = this.ents.get(D.owner); if (p?.dg === id) p.dg = null;
   }
@@ -425,6 +430,35 @@ export class Sim {
     if (B.novaCd <= 0 && dist(e, t) < 7) { B.novaCd = rnd(9, 12); B.cast = { k: 'nova', t: 2.0, x: e.x, z: e.z, r: 6 };
       this.events.push({ e: 'tele', id: e.id, x: +e.x.toFixed(2), z: +e.z.toFixed(2), r: 6, t: 2.0 }); return true; }
     return false;
+  }
+  // the Rime Caster (see RIME): keeps its distance, aims along a red line, throws an ice shard you can step aside from
+  tickCaster(e, dt) {
+    const t = this.ents.get(e.aggro); if (!t || t.hp <= 0 || t.zone !== e.zone) { e.bs = null; return false; }
+    const B = e.bs ||= { aim: null, repathT: 0 }, d = dist(e, t), g = this.grids[e.zone], speed = e.def.speed * (1 - this.slowOf(e));
+    if (B.aim) { B.aim.t -= dt; e.path = []; e.state = 'fight'; e.rot = Math.atan2(B.aim.tx - e.x, B.aim.tz - e.z); if (B.aim.t <= 0) { this.throwShard(e, B.aim.tx, B.aim.tz); B.aim = null; } return true; }
+    if (d < RIME.BACK) {   // too close: back off
+      if (!e.path.length) { const a = Math.atan2(e.x - t.x, e.z - t.z); for (const turn of [0, 0.7, -0.7, 1.4, -1.4]) { const x = e.x + Math.sin(a + turn) * 4, z = e.z + Math.cos(a + turn) * 4; if (walkable(g, x, z)) { this.pathTo(e, x, z); break; } } }
+      e.state = this.stepPath(e, speed, dt) ? 'run' : 'fight'; return true; }
+    if (d > RIME.RANGE - 1.5 || !lineOfSight(g, e.x, e.z, t.x, t.z)) {   // out of reach or out of sight: close in
+      if ((B.repathT -= dt) <= 0 || !e.path.length) { B.repathT = 0.6; this.pathTo(e, t.x, t.z); }
+      e.state = this.stepPath(e, speed, dt) ? 'run' : 'fight'; return true; }
+    e.path = []; e.state = 'fight'; e.rot = Math.atan2(t.x - e.x, t.z - e.z);
+    if (e.atkCd <= 0) { e.atkCd = e.def.atkRate; e.swungAt = this.time; B.aim = { t: RIME.AIM, tx: t.x, tz: t.z };
+      this.events.push({ e: 'aim', id: e.id, x: +e.x.toFixed(2), z: +e.z.toFixed(2), tx: +t.x.toFixed(2), tz: +t.z.toFixed(2), t: RIME.AIM }); }
+    return true;
+  }
+  throwShard(e, tx, tz) {
+    const dx = tx - e.x, dz = tz - e.z, L = Math.hypot(dx, dz) || 1, vx = dx / L * RIME.SPEED, vz = dz / L * RIME.SPEED, id = 's' + this.nextId++;
+    const q = { id, by: e.id, zone: e.zone, x: e.x + dx / L * 0.6, z: e.z + dz / L * 0.6, vx, vz, t: RIME.RANGE / RIME.SPEED, dmg: rnd(e.def.dmg[0], e.def.dmg[1]) * e.dmgMul };
+    this.shots.push(q); this.events.push({ e: 'iceshard', sid: id, id: e.id, x: +q.x.toFixed(2), z: +q.z.toFixed(2), vx: +vx.toFixed(2), vz: +vz.toFixed(2), t: q.t });
+  }
+  tickShots(dt) {
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const q = this.shots[i]; q.x += q.vx * dt; q.z += q.vz * dt; q.t -= dt; let end = q.t <= 0 || !walkable(this.grids[q.zone], q.x, q.z);
+      if (!end) for (const p of this.targets || []) if (p.zone === q.zone && p.hp > 0 && Math.hypot(p.x - q.x, p.z - q.z) <= RIME.R) {
+        end = true; const rolled = !!p.roll, by = this.ents.get(q.by) || null; this.damage(p, q.dmg, by); if (!rolled && p.hp > 0) this.chill(p, 0.3, 2); break; }
+      if (end) { this.shots.splice(i, 1); this.events.push({ e: 'shardend', sid: q.id, x: +q.x.toFixed(2), z: +q.z.toFixed(2) }); }
+    }
   }
   // the Glacial Colossus (see COLOSSUS above): true = he acted this tick
   tickColossus(e, dt) {
@@ -1272,6 +1306,7 @@ export class Sim {
       if (e.kind === 'player') this.tickPlayer(e, dt); else if (e.kind === 'escort') this.tickEscort(e, dt); else this.tickEnemy(e, dt);
     }
     if (this.zones.length) this.tickZones(dt);
+    if (this.shots.length) this.tickShots(dt);
     this.tickChests(dt);
     for (const l of this.loot.values()) { l.t -= dt; if (l.t <= 0) this.loot.delete(l.id); }
     this.separate();

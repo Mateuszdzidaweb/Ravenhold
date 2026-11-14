@@ -106,4 +106,18 @@ for (const [s, i] of [['explode', 0], ['vault', 1]]) {
   sim.handle(p.id, { t: 'cast', s, x: from.tx, z: from.tz }); tick(60);
   ok(D.ob.br[i] === 1, s + ' cast at/away from brazier ' + (i + 1) + ' lights it');
 } }
+
+// ---- milestone 4: the Rime Caster (a fresh copy, only one caster and the archer on the lake)
+{ const s2 = new Sim(); s2.dev = true; const q = s2.addPlayer('q1', 'Q', 0, 'archer', null); q.level = 20; s2.recalc(q); s2.enterDungeon(q, 'glacier');
+  const D2 = s2.dungeons.get(q.dg); const evs = []; const run = (n, keep = true) => { for (let i = 0; i < n; i++) { if (keep) q.hp = q.maxHp; s2.tick(TICK); evs.push(...s2.events); s2.events.length = 0; } };
+  const c = [...s2.ents.values()].find(e => e.dg === D2.id && e.kind === 'rime_caster');
+  for (const e of [...s2.ents.values()]) if (e.dg === D2.id && e.kind !== 'player' && e !== c) s2.ents.delete(e.id);
+  Object.assign(c, { x: 800, z: 0, path: [] }); Object.assign(q, { x: 800, z: 7, path: [] }); c.aggro = q.id; c.atkCd = 0; run(1);
+  ok(evs.some(e => e.e === 'aim' && e.id === c.id), 'the Rime Caster aims (a red line along the throw)');
+  run(12, false); ok(evs.some(e => e.e === 'iceshard'), 'and throws an ice shard');
+  const before = q.hp; run(14, false); ok(q.hp < before && !!q.fx?.chill, `standing still, the shard hits (${(before - q.hp).toFixed(0)}) and chills`);
+  q.hp = q.maxHp; q.fx = null; c.atkCd = 0; Object.assign(q, { x: 800, z: 7, path: [] }); evs.length = 0; run(1);
+  Object.assign(q, { x: 802.5, z: 7, path: [] }); const b2 = q.hp; run(26, false); ok(q.hp === b2, 'stepping aside after the red line, the shard misses');
+  q.hp = q.maxHp; c.atkCd = 0; Object.assign(q, { x: 800, z: 7, path: [] }); run(10, false); s2.handle('q1', { t: 'roll', x: 800, z: 9 }); const b3 = q.hp; run(8, false); ok(q.hp === b3 || evs.some(e => e.e === 'dodge'), 'a roll dodges it');
+  Object.assign(q, { x: c.x + 2, z: c.z, path: [] }); c.bs = null; const d0 = Math.hypot(c.x - q.x, c.z - q.z); run(30); ok(Math.hypot(c.x - q.x, c.z - q.z) > d0 + 1, 'up close, it backs off'); }
 console.log(process.exitCode ? 'glacier checks FAILED' : 'all glacier checks passed');

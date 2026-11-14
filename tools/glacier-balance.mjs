@@ -42,7 +42,7 @@ function fight(lvl, kite, setup) {
     else { const tgt = pillar || near[0] || foes.filter(e => e.hp > 0).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
       if (tgt && p.mp >= 16 && !(p.cds.explode > 0) && !p.skill && Math.hypot(tgt.x - p.x, tgt.z - p.z) < 12) sim.handle('p1', { t: 'cast', s: 'explode', x: tgt.x, z: tgt.z });   // Explosive Arrow whenever there's mana
       else if (tgt && p.target !== tgt.id && !p.skill) sim.handle('p1', { t: 'attack', id: tgt.id }); }
-    sim.tick(TICK); for (const ev of sim.events) { if (ev.e === 'tele') teles.push({ x: ev.x, z: ev.z, r: ev.r, t: ev.t }); if (ev.e === 'icicles') for (const [x, z] of ev.pts) teles.push({ x, z, r: ev.r, t: ev.t }); } sim.events.length = 0; t += TICK;
+    sim.tick(TICK); for (const ev of sim.events) { if (ev.e === 'tele') teles.push({ x: ev.x, z: ev.z, r: ev.r, t: ev.t }); if (ev.e === 'icicles') for (const [x, z] of ev.pts) teles.push({ x, z, r: ev.r, t: ev.t }); if (ev.e === 'aim' && Math.hypot(ev.tx - p.x, ev.tz - p.z) < 1) teles.push({ x: ev.tx, z: ev.tz, r: 0.9, t: ev.t + 0.4 }); } sim.events.length = 0; t += TICK;   // (aim: a Rime Caster's throw, step off the spot)
     if (p.hp < hp) taken += hp - p.hp; hp = p.hp;
     if (process.env.TRACE && Math.abs(t % 15) < TICK) console.log(`  t${t.toFixed(0)} me ${p.x.toFixed(1)},${p.z.toFixed(1)} hp${p.hp|0} mp${p.mp|0} tgt ${sim.ents.get(p.target)?.kind || '-'} skill ${p.skill || '-'} roll ${!!p.roll} | ` + [...sim.ents.values()].filter(e => e.hp > 0 && e.kind !== 'player' && e.zone === p.zone).map(e => `${e.kind}:${e.hp|0}@${e.x.toFixed(0)},${e.z.toFixed(0)}`).join(' ') + ` sh:${foes.some(e => e.shield)}`);
   }

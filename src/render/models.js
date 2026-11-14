@@ -77,8 +77,9 @@ const STAND_INS = {
   // one, the Pale Herald and his cultists pale masked men (no Meshy credits: existing models, tinted)
   crystal_matron: ['ice_golem', 1.25, [1.25, 1.0, 1.55]],
   bridge_warden: ['ice_golem', 1.4, [0.62, 0.74, 1.0]],
-  pale_herald: ['bandit', 1.2, [1.45, 1.42, 1.5]],
-  pale_cultist: ['bandit', 1.0, [1.2, 1.18, 1.26]],   // the Frozen Shrine's statues: warriors caught in the ice mid-swing
+  pale_herald: ['bandit', 1.2, 'herald'],
+  pale_cultist: ['bandit', 1.0, 'pale'],   // 'pale': bone-white robes and mask, no texture; the Herald glows faintly violet
+  rime_caster: ['bandit', 1.0, 'ice'],   // milestone 4: a figure of rime that throws ice shards   // the Frozen Shrine's statues: warriors caught in the ice mid-swing
   shard_golem: ['ice_golem', 0.62, [1.1, 1.2, 1.35]],
   frost_colossus: ['ice_golem', 1.9, [1.3, 1.4, 1.5]],   // paler, so he stands out on his hall's blue floor
 };
@@ -91,13 +92,14 @@ export function modelCharacter(id) {
   let m = MODELS.characters[id], mul = 1, tint = null, baseId = id;
   if (!m && STAND_INS[id] && MODELS.characters[STAND_INS[id][0]]) { baseId = STAND_INS[id][0]; m = MODELS.characters[baseId]; mul = STAND_INS[id][1]; tint = STAND_INS[id][2]; }
   if (!m && STAND_BACKUP[id] && MODELS.characters[STAND_BACKUP[id][0]]) { baseId = STAND_BACKUP[id][0]; m = MODELS.characters[baseId]; mul = STAND_BACKUP[id][1]; tint = STAND_BACKUP[id][2]; }
-  const iceLook = tint === 'ice', tintC = tint == null || iceLook ? null : Array.isArray(tint) ? new THREE.Color(...tint) : new THREE.Color(tint);
+  const iceLook = tint === 'ice', paleLook = tint === 'pale' || tint === 'herald', tintC = tint == null || iceLook || paleLook ? null : Array.isArray(tint) ? new THREE.Color(...tint) : new THREE.Color(tint);
   if (!m) return null;
   const root = new THREE.Group(); const body = cloneSkinned(m.gltf.scene);
   body.scale.setScalar(m.scale); root.scale.setScalar(mul); body.position.y = -m.minY * m.scale; body.rotation.y = m.yaw || 0; root.add(body);
   const mats = [];
   body.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); if (tintC) o.material.color.multiply(tintC);
     if (iceLook) Object.assign(o.material, { map: null, roughness: 0.2, metalness: 0.1, flatShading: true }), o.material.color.set(0xa8d4ea), o.material.emissive?.set(0x163e58), o.material.needsUpdate = true;   // a figure of glacier ice (stand-in until the Meshy golem)
+    if (paleLook) Object.assign(o.material, { map: null, roughness: 0.85, metalness: 0 }), o.material.color.set(tint === 'herald' ? 0xe4e0e8 : 0xcdc8be), o.material.emissive?.set(tint === 'herald' ? 0x3a1c58 : 0x000000), o.material.needsUpdate = true;   // the Pale King's servants
     mats.push(o.material); o.frustumCulled = false; } });
   const mixer = new THREE.AnimationMixer(body); const A = {};
   for (const clip of m.gltf.animations) A[clip.name] = mixer.clipAction(clip);

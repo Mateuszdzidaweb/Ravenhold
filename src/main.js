@@ -123,7 +123,7 @@ function ensureDungeon(key) { if (world.dg[key]) return world.dg[key];
   return g; }
 const ensureCave = () => ensureDungeon('cave');
 const DGN = z => DUNGEONS[z] || null;
-const GOLEM = /golem|frost_colossus|crystal|bridge_warden/;   // Frostfang Glacier's creatures made of ice or crystal: they chip and shatter   // the dungeon a (client) zone is, if any
+const GOLEM = /golem|frost_colossus|crystal|bridge_warden|rime_caster/;   // Frostfang Glacier's creatures made of ice or crystal: they chip and shatter   // the dungeon a (client) zone is, if any
 // sound (src/audio/sound.js): made in code, switched on by the first click or key (browsers allow nothing before)
 const snd = makeSound();
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => snd.unlock(), { capture: true });
@@ -259,6 +259,9 @@ const SHIELD = { geo: new THREE.IcosahedronGeometry(1.75, 1), mat: new THREE.Mes
 const ARMOUR = { geo: new THREE.IcosahedronGeometry(1.7, 0), mat: new THREE.MeshStandardMaterial({ color: 0xbfe8ff, emissive: 0x2a6a9a, emissiveIntensity: 0.8, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.35, flatShading: true, depthWrite: false }) };
 // the Colossus's icicles: a few cones drop from above onto the red circles just before the ice lands (shared shape and material)
 const ICICLE = { geo: new THREE.ConeGeometry(0.4, 2.4, 6).rotateX(Math.PI).translate(0, 1.2, 0), mat: new THREE.MeshStandardMaterial({ color: 0xd8f2ff, emissive: 0x2a6a9a, emissiveIntensity: 0.6, roughness: 0.1, flatShading: true }), live: [] };
+// the Rime Casters' ice shards in flight (the server moves them; this draws them on the same line, at the same speed)
+const SHOT = { geo: new THREE.OctahedronGeometry(0.22, 0).scale(0.6, 0.6, 2.2), live: new Map() };
+function tickShots(dt) { for (const [sid, q] of SHOT.live) { q.t -= dt; q.m.position.x += q.vx * dt; q.m.position.z += q.vz * dt; if (q.t <= 0) { scene.remove(q.m); SHOT.live.delete(sid); } } }
 function dropIcicle(x, z, land) { const m = new THREE.Mesh(ICICLE.geo, ICICLE.mat); m.position.set(x, 14, z); m.visible = false; scene.add(m); ICICLE.live.push({ m, t: -land, x, z }); }
 function tickIcicles(dt) {
   for (let i = ICICLE.live.length - 1; i >= 0; i--) { const I = ICICLE.live[i]; I.t += dt; if (I.t < -0.3) continue;
@@ -620,6 +623,9 @@ function handleEvent(e) {
       toast(seal ? `${e.name} breaks<br><small style="font-size:18px">The way into the Colossus's hall is open</small>` : `${e.name} melts<br><small style="font-size:18px">The ways north and east are open</small>`);
       log(seal ? `<b>${e.name}</b> breaks under the three runes. The way into the Hall of the Colossus is open.` : `<b>${e.name}</b> melts away. The ways north to the Crystal Grotto and east to the Crevasse are open.`, 'quest');
       snd.ui('quest', { gain: 0.8 }); const w = world.glacierObj?.walls.find(q => q.gate.id === e.g); if (w) { snd.play('icecrack', { x: w.pts[0][0], z: w.pts[0][1] }, { gain: 1, rate: 0.8, far: 60 }); w.pts.forEach(([x, z], i) => i % 2 || fx.shatter(new THREE.Vector3(x, 0, z), 0.9)); } shake = 0.35; } break;
+    case 'aim': if (v?.zone === myZone) { fx.warnLine(e.x, e.z, e.tx, e.tz, e.t); v.c.shoot?.(); } break;   // a Rime Caster about to throw: a red line along the throw
+    case 'iceshard': if (v?.zone === myZone) { const m = new THREE.Mesh(SHOT.geo, ICICLE.mat); m.position.set(e.x, 1.25, e.z); m.rotation.y = Math.atan2(e.vx, e.vz); scene.add(m); SHOT.live.set(e.sid, { m, vx: e.vx, vz: e.vz, t: e.t }); snd.play('icecast', v, { gain: 0.5, rate: 1.4, far: 30 }); } break;
+    case 'shardend': { const q = SHOT.live.get(e.sid); if (q) { scene.remove(q.m); SHOT.live.delete(e.sid); fx.iceChips(new THREE.Vector3(e.x, 1.1, e.z), 8); } } break;
     case 'icicles': if (v?.zone === myZone) { for (const [x, z] of e.pts) { fx.warn(x, z, e.r, e.t); dropIcicle(x, z, e.t); } snd.play('icecast', v, { rate: 0.6, gain: 0.8, far: 40 }); setTimeout(() => snd.play('shatter', me || v, { gain: 0.9, rate: 0.9 }), e.t * 1000); } break;
     case 'phase': if (v?.zone === myZone) { shake = 0.5; snd.play('roar', v, { rate: 0.55, gain: 1.1, far: 60 });
       if (e.n === 2) { toast('His ice armour forms<br><small style="font-size:18px">Lead him past a burning brazier to melt it</small>'); log('The Colossus grows a shell of ice. It melts beside the burning braziers in his hall.', 'quest'); }
@@ -667,7 +673,7 @@ function handleEvent(e) {
         const back = e.via === 'tpback', dgz = back ? DGN(e.zone) : DGN(myZone), cave = !!dgz;
         loadScreen.show(back ? 'tpback' : 'tptown', { title: back ? (cave ? dgz.name : placeName(lastTpFar?.[3], lastTpFar?.[4])) : 'Ravenhold', cave, dg: dgz });
         if (e.zone === myZone) loadScreen.hide(); }
-      else if (mine && (DGN(e.zone) || DGN(myZone))) { const dgz = DGN(e.zone) || DGN(myZone); loadScreen.show(DGN(e.zone) ? 'enter' : dgPhase === 'done' ? 'cleared' : 'leave', { dg: dgz }); } if (mine) { $('fade').style.opacity = 1; setTimeout(() => $('fade').style.opacity = 0, 280); } break;
+      else if (mine && (DGN(e.zone) || DGN(myZone))) { const dgz = DGN(e.zone) || DGN(myZone); loadScreen.show(DGN(e.zone) ? 'enter' : dgPhase === 'done' ? 'cleared' : 'leave', { dg: dgz }); if (e.zone === myZone) setTimeout(() => loadScreen.hide(), 900); }   // a fresh copy of the dungeon you're in: no zone change will hide it if (mine) { $('fade').style.opacity = 1; setTimeout(() => $('fade').style.opacity = 0, 280); } break;
     case 'respawn': if (mine) { if (DGN(myZone)) { const dgz = DGN(myZone); loadScreen.show('death', { dg: dgz }); log(`You wake outside ${dgz.name}. Going back in starts it afresh.`, 'sys'); }   // died in a dungeon
       $('fade').style.opacity = 1; setTimeout(() => $('fade').style.opacity = 0, 300); } break;
   }
@@ -1150,6 +1156,7 @@ function frame(now = performance.now()) {
   mapT -= dt; if (mapT <= 0) { mapT = 0.08; drawMinimap(); if (worldMap.isOpen()) worldMap.draw(); updatePrompt(); } updateGuide();
   if (myZone === 'glacier') world.glacierObj?.tick(dt, time, camera);
   if (ICICLE.live.length) tickIcicles(dt);
+  if (SHOT.live.size) tickShots(dt);
   post.grade.uniforms.uTime.value = time % 10;
   if (fxOn) post.render(); else renderer.render(scene, camera);
   frames++; fpsT += dt; if (fpsT > 0.5) { $('fps').textContent = Math.round(frames / fpsT); frames = 0; fpsT = 0; }

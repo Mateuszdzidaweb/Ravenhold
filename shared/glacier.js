@@ -54,14 +54,17 @@ const HOLES = [
 ];
 // the ice bridges over the crevasse
 const BRIDGES = [{ x1: 843, z1: 3, x2: 866, z2: 3, w: 2.6 }, { x1: 843, z1: 14, x2: 866, z2: 14, w: 2.2 }];
-// who lives where: [kind, how many]. Ice golems are slow and hit hard; shard golems are small and quick.
+// who lives where: [kind, how many]. Ice golems are slow and hit hard; shard golems are small and quick; Rime Casters
+// throw ice shards from a distance; Pale Cultists are the Pale King's masked servants.
 const LIVES = {
-  pass_a: [['shard_golem', 3]], pass_b: [['shard_golem', 3], ['ice_golem', 1]],
-  lake: [['ice_golem', 2], ['shard_golem', 7]],
-  shrine: [['ice_golem', 1], ['shard_golem', 3]],
-  grotto: [['ice_golem', 1], ['shard_golem', 4]], geode: [['ice_golem', 1], ['shard_golem', 2]], grotto_deep: [['ice_golem', 1], ['shard_golem', 3]],
-  frost_hall: [['ice_golem', 2], ['shard_golem', 4]],
-  ledge_w: [['shard_golem', 3]], ledge_e: [['shard_golem', 2]], falls: [['ice_golem', 2], ['shard_golem', 5]],
+  // milestone 4: two or three kinds a room. Rime Casters (ranged) on the lake and in the open rooms; the Pale King's
+  // cultists at his Herald's shrine and on the way to the Colossus
+  pass_a: [['shard_golem', 3]], pass_b: [['shard_golem', 2], ['ice_golem', 1], ['rime_caster', 1]],
+  lake: [['ice_golem', 2], ['shard_golem', 5], ['rime_caster', 2]],
+  shrine: [['pale_cultist', 3], ['shard_golem', 1]],
+  grotto: [['ice_golem', 1], ['shard_golem', 3], ['rime_caster', 1]], geode: [['ice_golem', 1], ['shard_golem', 2]], grotto_deep: [['ice_golem', 1], ['shard_golem', 2], ['rime_caster', 1]],
+  frost_hall: [['ice_golem', 1], ['pale_cultist', 3], ['rime_caster', 1]],
+  ledge_w: [['shard_golem', 2], ['rime_caster', 1]], ledge_e: [['shard_golem', 2]], falls: [['ice_golem', 1], ['shard_golem', 3], ['pale_cultist', 2], ['rime_caster', 1]],
 };
 
 // ---- objectives (milestone 1, 14 Nov 2026). The glacier isn't cleared by killing everything: you open it up.
