@@ -7,7 +7,7 @@ import { objective, rewardParts, typesOf, TUTORIAL, whoText, afterIds, blurbOf }
 const out = process.argv[2] || new URL('../quest.md', import.meta.url).pathname;
 const md = s => String(s).replace(/\|/g, '\\|');
 const reward = r => { const R = rewardParts(r); return R.text || `${R.rarityName} ${R.what}${R.lvl ? ` (item level ${R.lvl})` : ''}`; };
-const ROMAN = ['I', 'II', 'III', 'IV'];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 
 const total = { xp: 0, gold: 0, items: 0 };
 for (const id of ACT1) { const R = QUESTS[id].reward; total.xp += R.xp; total.gold += R.gold; total.items += R.items.length; }

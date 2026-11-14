@@ -134,10 +134,10 @@ export function makeLoadingScreen() {
       q('.ls-label').textContent = K.label;
       const DG = opt.dg || CAVE, ice = DG.key === 'glacier';
       q('h1').textContent = opt.title || (kind === 'enter' || kind === 'death' ? DG.name : kind === 'tptown' ? 'Ravenhold' : outsideOf(DG));
-      q('.ls-sub').textContent = ice && kind === 'enter' ? 'Into the glacier, where the snow never stops…' : ice && kind === 'death' ? 'The cold lets you go… you wake at the foot of the ridge.' : K.sub;
+      q('.ls-sub').textContent = ice && kind === 'enter' ? 'Into the glacier, where the snow never stops…' : ice && kind === 'death' && opt.cp ? 'The cold lets you go… you wake at the Ice Gate.' : ice && kind === 'death' ? 'The cold lets you go… you wake at the foot of the ridge.' : K.sub;
       q('.ls-facts').innerHTML = kind === 'enter' ? (ice ? `golems, Rime Casters and the Pale King's cultists · <b>three guardians</b> · <b>the Glacial Colossus</b> · <b>level ${DG.minLevel}+</b>` : `<b>${CAVE_MONSTERS}</b> creatures · <b>${BOSS}</b> waits at the end · all at <b>your level</b>`)
         : kind === 'cleared' ? `<b>${DG.name}</b> is cleared. ${ice ? 'The Glacial Colossus' : BOSS} has fallen.`
-        : kind === 'death' ? `${ice ? 'The glacier' : 'The cave'} forgets you. Going back in starts it afresh.`
+        : kind === 'death' ? (opt.cp ? 'What you have done here stays done: the braziers burn, the runes are yours.' : `${ice ? 'The glacier' : 'The cave'} forgets you. Going back in starts it afresh.`)
         : kind === 'tptown' ? (opt.cave ? `Your portal stays open, and so does your copy of ${DG.name}. Walk back through it to return.` : 'Your portal stays open on the town square. Walk back through it to return.')
         : kind === 'tpback' ? 'The portal closes behind you.'
         : `You leave ${DG.name}. Going back in starts it afresh.`;

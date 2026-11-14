@@ -6,7 +6,7 @@ import { RARITY, POTIONS } from '../shared/items.js';
 export const npc = id => QUEST_NPCS[id]?.name || '';
 const names = kinds => [...new Set(kinds.map(k => ENEMY[k]?.name || k))].join(', ');
 export const TUTORIAL = ['equip', 'learn', 'bind', 'cast', 'passive', 'potion'];
-const TYPE = { kill: 'Hunt', loot: 'Loot', collect: 'Search', escort: 'Escort', talk: 'Story', reach: 'Explore' };
+const TYPE = { kill: 'Hunt', loot: 'Loot', collect: 'Search', escort: 'Escort', talk: 'Story', reach: 'Explore', dungeon: 'Dungeon' };
 export const typesOf = Q => [...new Set([...(Q.story ? ['Story'] : []), ...Q.steps.map(s => TUTORIAL.includes(s.type) ? 'Tutorial' : TYPE[s.type])])];
 const SLOT = { helmet: 'Helmet', body: 'Body armour', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace' };
 
@@ -19,6 +19,7 @@ export function objective(s) {
     case 'talk': return `Talk to ${npc(s.npc)}`;
     case 'escort': return `Escort ${npc(s.npc)} safely (${s.hp} life; they must not die)`;
     case 'cast': return `${s.text} (${s.goal} times)`;
+    case 'dungeon': return s.goal > 1 ? `${s.text}: ${s.goal}` : s.text;
     default: return s.text;
   }
 }

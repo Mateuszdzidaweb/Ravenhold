@@ -6,7 +6,7 @@ import { CHEST, CHEST_RULES, chestLoot } from './chests.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, questRewardItem } from './quests.js';
 import { findPath, walkable, toCell, nearestFree, cellCenter, lineOfSight } from './path.js';
 import { CAVE, CAVE_MONSTERS, baseZone, inCave, DUNGEONS, dungeonOf } from './dungeon.js';
-import { SLOTS, BASES, genItem, genPotion, canForge, forgeCost, forgeChance, upOf, itemName, rollLoot, vendorStock, canEquip, sellPrice, buyPrice, POTIONS, canReroll, rerollCost, rerollValues, itemQuality } from './items.js';
+import { LEGENDARIES, SLOTS, BASES, genItem, genPotion, canForge, forgeCost, forgeChance, upOf, itemName, rollLoot, vendorStock, canEquip, sellPrice, buyPrice, POTIONS, canReroll, rerollCost, rerollValues, itemQuality } from './items.js';
 import { CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, computeStats, armourDR, aimOf, respecCost, hasTreePicks, PATH_LEVELS, PATHS, TALENT, MASTERY, masteries, canPickPath } from './skills.js';
 
 // how close a player has to walk to a pile of gold to pick it up without clicking
@@ -97,6 +97,8 @@ const COLOSSUS = { ICICLE_T: 1.2, ICICLE_R: 1.7, ARMOUR: 0.7, ARMOUR_REACH: 2.6,
 // the Rime Caster's ice shard (milestone 4): it aims for AIM s (a red line along the throw), then the shard flies at SPEED
 // m/s up to RANGE m, hitting the first player within R of it; a roll dodges it, walls stop it. It backs off inside BACK m
 const RIME = { AIM: 0.45, SPEED: 10, RANGE: 11, R: 0.6, BACK: 4.5 };
+// each boss's own named Legendary (shared/items.js LEGENDARIES, `boss`): how often it drops; and the first clear's bonus
+const BOSS_LEG_CHANCE = { mini: 0.1, boss: 0.15 }, FIRST_CLEAR_XP = 3000;
 const MATRON_SHIELD = 0.85;   // how much less damage the Crystal Matron takes while any of her pillars stands
 const PILLAR_REGROW = 30;     // seconds between the pillars she grows back
 const ZONE_I = Object.fromEntries(Object.keys(ZONES).map((z, i) => [z, i]));   // zone → number, for separate()'s grid
@@ -217,6 +219,7 @@ export class Sim {
     else if (m.c === 'hp') { const D = p.dg && this.dungeons.get(p.dg); for (const e of this.ents.values()) if (e.kind !== 'player' && e.dg === D?.id && e.hp > 0 && (e.def?.boss || e.def?.mini) && (!m.k || e.kind === m.k || e.mini === m.k)) e.hp = Math.max(1, Math.round(e.maxHp * (+m.f || 0.5))); }   // set a boss's or guardian's life: hp {k, f}
     else if (m.c === 'phase') { const D = p.dg && this.dungeons.get(p.dg), e = D?.boss; if (e && e.hp > 0) e.hp = Math.round(e.maxHp * ({ 1: 0.95, 2: 0.55, 3: 0.25 }[m.n] || 0.95)); }   // the Colossus to a phase: phase {n: 1|2|3}
     else if (m.c === 'enrage') { const e = p.dg && this.dungeons.get(p.dg)?.boss; if (e?.bs) e.bs.fightT = COLOSSUS.ENRAGE_T - 1; }   // the Colossus about to rage
+    else if (m.c === 'act1') { for (const id of ACT1) if (QUESTS[id].chapter < 5) { p.quests[id] = true; delete p.qstate[id]; } p.dirty = true; this.events.push({ e: 'deny', id: p.id, msg: 'Act 1 marked done' }); }   // test: as if Act 1 were finished
     else if (m.c === 'braziers') { const D = p.dg && this.dungeons.get(p.dg); if (D?.ob) D.ob.br.forEach((_, i) => this.lightBrazier(D, i)); }   // light every brazier in your copy
     else if (m.c === 'chests') { const near = [...this.chests.values()].filter(c => c.zone === p.zone).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); this.events.push({ e: 'deny', id: p.id, msg: near.slice(0, 3).map(c => `${c.kind} ${c.x},${c.z}`).join(' | ') }); }
     else if (m.c === 'die') { p.hp = 1; this.damage(p, 1e9, null); }
@@ -274,6 +277,7 @@ export class Sim {
     if (DG.minis) this.spawnMinis(D);   // the guardians; the boss wakes when his seal opens (openGate)
     Object.assign(p, { zone, x: DG.start.x, z: DG.start.z, rot: Math.PI / 2, path: [], target: null, skill: null, portal: null, pickup: null, dg: id });
     this.events.push({ e: 'portal', id: p.id, zone }, { e: 'dgstart', id: p.id, n: DG.total, dk: key });
+    this.dungeonProgress(p);
   }
   // walking out through the dungeon's door: back outside it, the copy gone
   leaveDungeon(p) {
@@ -295,7 +299,7 @@ export class Sim {
   // the last one wakes the boss; in Frostfang Glacier ('gates') you open the way with objectives instead, and kills only count
   dgKill(t) {
     const D = this.dungeons.get(t.dg); if (!D) return;
-    if (t.def.boss) { D.phase = 'done'; this.events.push({ e: 'dgclear', id: D.owner, name: t.name }); return; }
+    if (t.def.boss) { D.phase = 'done'; this.events.push({ e: 'dgclear', id: D.owner, name: t.name }); this.firstClear(D, t); this.qEvent(this.ents.get(D.owner), 'dungeon', { ev: 'boss', dk: D.key }); return; }
     if (t.mini && D.ob) this.miniDown(D, t);
     if (t.minion) return;   // the creatures a boss calls don't count
     D.killed++;
@@ -306,6 +310,15 @@ export class Sim {
     const D = p.dg && this.dungeons.get(p.dg); if (!D?.ob || p.zone !== D.zone || p.hintAt > this.time) return;
     const g = DUNGEONS[D.key].gates.find(q => !D.ob.open[q.id] && (any || gateCovers(q, p.x, p.z, 2.2)));
     if (g) { p.hintAt = this.time + 8; this.events.push({ e: 'deny', id: p.id, msg: `${g.name} blocks the way. ${GATE_HINT[g.opens] || ''}` }); }
+  }
+  // the first time someone clears a dungeon with a record of clears (Frostfang Glacier): a Unique for their class at
+  // the boss's feet and bonus experience; after that it's only counted
+  firstClear(D, t) {
+    const p = this.ents.get(D.owner); if (!p || p.kind !== 'player' || !DUNGEONS[D.key].checkpoint) return;
+    p.clears ||= {}; const first = !p.clears[D.key]; p.clears[D.key] = (p.clears[D.key] || 0) + 1; p.dirty = true;
+    if (!first) return;
+    this.dropLoot(D.zone, t.x + 1, t.z, { item: genItem(t.level, { rarity: 2, cls: p.cls }) });
+    this.giveXp(p, FIRST_CLEAR_XP); this.events.push({ e: 'firstclear', id: p.id, name: DUNGEONS[D.key].name, xp: FIRST_CLEAR_XP });
   }
   wakeBoss(D, announce) {
     const B = DUNGEONS[D.key].boss, L = D.level + B.up;
@@ -337,7 +350,15 @@ export class Sim {
     D.ob.open[gate.id] = 1; this.setGate(D, gate, false);
     this.events.push({ e: 'gate', id: D.owner, g: gate.id, name: gate.name });
     if (gate.opens === 'runes' && !D.boss) this.wakeBoss(D, true);   // the seal breaks and the Colossus wakes
-    this.glacierPhase(D);
+    this.glacierPhase(D); this.dungeonProgress(this.ents.get(D.owner));
+  }
+  // quest steps of type 'dungeon' (shared/quests.js): what's done in the copy you're in, told to your quests
+  dungeonProgress(p) {
+    const D = p?.dg && this.dungeons.get(p.dg); if (!D || p.zone !== D.zone) return;
+    const dk = D.key; this.qEvent(p, 'dungeon', { ev: 'enter', dk });
+    if (D.ob?.open.icewall) this.qEvent(p, 'dungeon', { ev: 'icewall', dk });
+    if (D.ob) this.qEvent(p, 'dungeon', { ev: 'rune', dk, n: D.ob.runes });
+    if (D.phase === 'done') this.qEvent(p, 'dungeon', { ev: 'boss', dk });
   }
   // the dungeon's phase from its objectives: the wall, then the runes, then the boss (the tracker shows each)
   glacierPhase(D) {
@@ -364,11 +385,12 @@ export class Sim {
   takeRune(p) {
     const D = p.dg && this.dungeons.get(p.dg); if (!D?.ob) return;
     const of = DUNGEONS[D.key].minis.length; D.ob.runes = Math.min(of, D.ob.runes + 1);
-    this.events.push({ e: 'rune', id: p.id, n: D.ob.runes, of });
+    this.events.push({ e: 'rune', id: p.id, n: D.ob.runes, of }); this.dungeonProgress(p);
     if (D.ob.runes >= of) for (const gate of DUNGEONS[D.key].gates) if (gate.opens === 'runes') this.openGate(D, gate);
   }
   // pushed away from (fx, fz) by up to `far` m along the ground: stops at the last walkable step, so never over an edge
   knockBack(p, fx, fz, far) {
+    if (p.S?.leg?.wardenstride) return;   // Wardenstride: nothing knocks you back
     let dx = p.x - fx, dz = p.z - fz, L = Math.hypot(dx, dz); if (L < 0.01) { dx = -Math.sin(p.rot); dz = -Math.cos(p.rot); L = 1; }
     dx /= L; dz /= L; const g = this.grids[p.zone]; let x = p.x, z = p.z;
     for (let s = 0.25; s <= far; s += 0.25) { const nx = p.x + dx * s, nz = p.z + dz * s; if (!walkable(g, nx, nz)) break; x = nx; z = nz; }
@@ -465,7 +487,8 @@ export class Sim {
     const C0 = COLOSSUS, B = e.bs ||= { slamCd: 4, iceCd: 3, ice: [], armourT: 0, whiteCd: 0, phase: 1, fightT: 0, cast: null, raged: false }, t = this.ents.get(e.aggro);
     // falling icicles land whatever else he's doing
     for (let i = B.ice.length - 1; i >= 0; i--) { const I = B.ice[i]; if ((I.t -= dt) > 0) continue; B.ice.splice(i, 1); this.areaHit(e, I.x, I.z, C0.ICICLE_R, 1.1); }
-    if (!t || t.hp <= 0 || t.zone !== e.zone) { B.cast = null; return false; }
+    if (!t || t.hp <= 0 || t.zone !== e.zone) {   // the fight's over (you fell or left): he calms down, and his rage clock starts again
+      B.cast = null; B.fightT = 0; if (B.raged) { B.raged = false; e.dmgMul /= C0.ENRAGE_DMG; } return false; }
     B.fightT += dt; B.slamCd -= dt; B.iceCd -= dt;
     if (!B.raged && B.fightT >= C0.ENRAGE_T) { B.raged = true; e.dmgMul *= C0.ENRAGE_DMG; this.events.push({ e: 'enrage', id: e.id }); }
     const ph = e.hp > e.maxHp * 0.6 ? 1 : e.hp > e.maxHp * 0.3 ? 2 : 3;
@@ -558,14 +581,16 @@ export class Sim {
   // its Frost Rune drops separately (dgKill)
   miniLoot(p, t) {
     const L = t.level, drops = [{ gold: Math.round(rnd(22, 34) * L * (1 + p.S.gf / 100)) }];
-    drops.push({ item: genItem(L, { rarity: Math.random() < 0.15 ? 3 : 2, cls: p.cls }) });
+    const own = Object.keys(LEGENDARIES).find(k => LEGENDARIES[k].boss === t.kind);   // its own Legendary, now and then
+    drops.push({ item: own && Math.random() < BOSS_LEG_CHANCE.mini ? genItem(L, { leg: own, cls: p.cls }) : genItem(L, { rarity: Math.random() < 0.15 ? 3 : 2, cls: p.cls }) });
     drops.push({ item: genItem(L, { mf: p.S.mf + 100, cls: Math.random() < 0.7 ? p.cls : undefined }) });
     if (Math.random() < 0.5) drops.push({ item: genPotion('hp_potion', 1) });
     return drops;
   }
   bossLoot(p, t) {
     const L = t.level, drops = [{ gold: Math.round(rnd(45, 70) * L * (1 + p.S.gf / 100)) }];
-    drops.push({ item: genItem(L, { rarity: Math.random() < 0.3 ? 3 : 2, cls: p.cls }) });
+    const own = Object.keys(LEGENDARIES).find(k => LEGENDARIES[k].boss === t.kind);   // the Colossus's own Legendary, now and then
+    drops.push({ item: own && Math.random() < BOSS_LEG_CHANCE.boss ? genItem(L, { leg: own, cls: p.cls }) : genItem(L, { rarity: Math.random() < 0.3 ? 3 : 2, cls: p.cls }) });
     for (let i = 0; i < 3; i++) drops.push({ item: genItem(Math.max(1, L + Math.floor(rnd(0, 3))), { mf: p.S.mf + 150, cls: Math.random() < 0.7 ? p.cls : undefined }) });
     drops.push({ item: genPotion('hp_potion', 2) });
     return drops;
@@ -627,7 +652,7 @@ export class Sim {
     this.tally(p);
     return { v: SAVE_VERSION, pos: this.placeOf(p), name: p.name, cls: p.cls, look: p.look, level: p.level, xp: Math.floor(p.xp), gold: p.gold, kills: p.kills, play: p.play,
       quests: p.quests, qstate: p.qstate, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts,
-      passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, tree: TREE_VERSION, vendor: p.vendor, savedAt: Date.now() };
+      passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, tree: TREE_VERSION, vendor: p.vendor, clears: p.clears || {}, savedAt: Date.now() };
   }
   restore(p, s) {
     const num = (v, d, lo = 0, hi = 1e9) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : d;
@@ -635,6 +660,7 @@ export class Sim {
     if (s.play && typeof s.play === 'object') { const P = s.play, days = {}; for (const [d, v] of Object.entries(P.days || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(v)) days[d] = Math.max(0, v);
       p.play = { total: num(P.total, 0), days, session: 0, last: num(P.session, 0) || num(P.last, 0) }; }   // the session that just ended becomes "last"; a new one starts at 0
     if (s.quests && typeof s.quests === 'object') p.quests = { ...s.quests };
+    if (s.clears && typeof s.clears === 'object') p.clears = Object.fromEntries(Object.entries(s.clears).filter(([k, v]) => DUNGEONS[k] && Number.isFinite(v)).map(([k, v]) => [k, num(v, 0)]));   // dungeons cleared (first-clear rewards)
     // quests in progress: kills counted so far, for quests that exist and aren't done
     if (s.qstate && typeof s.qstate === 'object') for (const [k, st] of Object.entries(s.qstate)) if (QUESTS[k] && !p.quests[k] && st && typeof st === 'object')
       p.qstate[k] = { s: num(st.s, 0, 0, QUESTS[k].steps.length), n: num(st.n, 0), got: Array.isArray(st.got) ? st.got.filter(Number.isInteger) : [] };
@@ -982,6 +1008,7 @@ export class Sim {
     this.events.push(dot ? { e: 'hit', id: t.id, by: by?.id, dmg: Math.round(amount), dot } : { e: 'hit', id: t.id, by: by?.id, dmg: Math.round(amount), crit: !!crit });
     if (!dot && !NO_PROC.has(src) && by?.kind === 'player') this.procs(by, t, raw, amount, src, crit);
     if (!dot && t.kind === 'player' && by && by.kind !== 'player' && t.buffs.some(b => b.ward)) this.chill(by, 0.3, 2); // Frost Ward
+    if (!dot && t.kind === 'player' && by && by.kind !== 'player' && by.hp > 0 && t.S.leg?.heraldveil) this.chill(by, 0.3, 2); // The Herald's Veil
     if (t.kind !== 'player' && t.kind !== 'escort' && by && !t.aggro) this.engage(t, by.id);
     if (t.hp <= 0) {
       const wasChilled = !!t.fx?.chill;
@@ -1015,6 +1042,8 @@ export class Sim {
       this.events.push({ e: 'strike', x: +t.x.toFixed(2), z: +t.z.toFixed(2) });
       for (const o of this.hitTargets(p, t.x, t.z, 2.5)) if (o.zone === t.zone) this.damage(o, raw * 0.6, p, false, 'thunder');
     }
+    if (L?.prism && crit && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.02);   // The Matron's Prism
+    if (L?.glacierbreaker && t.hp > 0 && t.fx?.chill && !(t.fx.frz > 0) && Math.random() < 0.2) this.freeze(t, 1, p);   // Glacierbreaker
     if (S?.imbue) this.imbue(p, t, raw, dealt, S.imbue);
     for (const b of p.buffs) if (b.imb) this.imbue(p, t, raw, dealt, b.imb);
     for (const el of p.mastery) this.imbue(p, t, raw, dealt, MASTERY[el].imbue);
@@ -1150,6 +1179,7 @@ export class Sim {
   }
   chill(t, k, dur, by) {
     const f = t.fx ||= {}; if (t.kind === 'player' || t.def?.elite) k /= 2;
+    if (t.S?.leg?.wardenstride) k /= 2;   // Wardenstride: Chill slows you half as much
     if (by?.S) { k = Math.min(0.6, k * (1 + (by.S.chillEff || 0) / 100)); dur *= 1 + (by.S.statusDur || 0) / 100; }   // gear: stronger, longer chill
     if (!f.chill) this.events.push({ e: 'fx', id: t.id, k: 'chill' });
     if (!f.chill || k >= f.chill.k) f.chill = { k, t: dur }; else f.chill.t = Math.max(f.chill.t, dur);
@@ -1194,6 +1224,8 @@ export class Sim {
       const step = QUESTS[id].steps[p.qstate[id].s]; if (!step || step.type !== type) continue;
       if ((type === 'kill' || type === 'loot') && !step.kinds.includes(d.kind)) continue;
       if (type === 'talk' && step.npc !== d.npc) continue;
+      if (type === 'dungeon') { if (step.ev !== d.ev || (step.dk || 'glacier') !== d.dk) continue;   // a dungeon's objectives (Frostfang Glacier): counts can only go up
+        const want = d.n ?? p.qstate[id].n + 1, k = want - p.qstate[id].n; if (k > 0) this.qAdvance(p, id, k); continue; }
       if (type === 'loot') { this.dropQuestItem(p, id, step, d); continue; }
       this.qAdvance(p, id, 1);
     }
@@ -1225,6 +1257,7 @@ export class Sim {
     const step = stepOf(p, id); if (!step) return;
     if (step.type === 'escort') this.spawnEscort(p, id);
     else if (step.type === 'equip' && SLOTS.some(sl => sl !== 'weapon' && sl !== 'body' && p.equip[sl])) this.qAdvance(p, id, 1);
+    else if (step.type === 'dungeon') this.dungeonProgress(p);   // already done in the copy you're in: it counts at once
   }
   // hand in: gold, items and experience
   completeQuest(p, id) {
@@ -1321,6 +1354,9 @@ export class Sim {
       p.deadT -= dt;
       if (p.deadT <= 0) {
         const DG = p.dg && dungeonOf(p.zone), inCave = !!DG, sp = inCave ? DG.outside : ZONES.town.spawn;   // died in a dungeon: you wake outside its door, and it starts afresh
+        if (DG?.checkpoint && this.dungeons.get(p.dg)) {   // ...except where it keeps a checkpoint (Frostfang Glacier): back at its gate, all you've done still done
+          Object.assign(p, { x: DG.start.x, z: DG.start.z, rot: Math.PI / 2, hp: p.maxHp, mp: p.maxMp, path: [], state: 'idle', target: null, skill: null });
+          this.events.push({ e: 'respawn', id: p.id, cp: 1 }); return; }
         if (inCave) { if (p.tp) this.closeTownPortal(p); this.endDungeon(p.dg); }
         Object.assign(p, { zone: 'town', x: sp.x, z: sp.z, hp: p.maxHp, mp: p.maxMp, path: [], state: 'idle' }); this.events.push({ e: 'respawn', id: p.id }); }
       return;

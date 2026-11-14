@@ -633,6 +633,7 @@ function handleEvent(e) {
     case 'armour': if (v?.zone === myZone) { if (e.on) notice('His ice armour forms again'); else { notice('His ice armour shatters!'); fx.shatter(new THREE.Vector3(e.x, 0, e.z), 2.2); snd.play('shatter', v, { gain: 1, rate: 0.8, far: 60 }); snd.play('icecrack', v, { gain: 0.8, far: 60 }); shake = 0.3; } } break;
     case 'whiteout': if (mine) whiteout(e.t); break;
     case 'enrage': if (v?.zone === myZone) { toast('The Colossus rages<br><small style="font-size:18px">His blows are far harder now</small>'); log('The Colossus rages: every blow far harder now.', 'quest'); snd.play('roar', v, { rate: 0.5, gain: 1.2, far: 80 }); shake = 0.6; } break;
+    case 'firstclear': if (mine) { setTimeout(() => toast(`First clear of ${e.name}<br><small style="font-size:18px">+${e.xp} experience, and a Unique at the Colossus's feet</small>`), 2600); log(`Your first clear of <b>${e.name}</b>: +${e.xp} experience, and a Unique lies at the Colossus's feet.`, 'quest'); } break;
     case 'minidown': if (mine) { toast(`${e.name} falls<br><small style="font-size:18px">Take the Frost Rune</small>`); log(`<b>${e.name}</b> falls, and a Frost Rune lies where it stood.`, 'quest'); snd.ui('quest', { gain: 0.7 }); } break;
     case 'rune': if (mine) { snd.play('icecast', me, { gain: 0.9, rate: 1.2 }); notice(`Frost Rune (${e.n}/${e.of})`); log(e.n < e.of ? `You take a Frost Rune (${e.n}/${e.of}).` : 'You hold all three Frost Runes. The Colossus Seal gives way.', 'quest'); } break;
     case 'regrow': if (myZone === 'glacier') { fx.sparkle(new THREE.Vector3(e.x, 0, e.z), 0xb890ff); snd.play('icecrack', { x: e.x, z: e.z }, { gain: 0.6, rate: 1.3 }); if (ents.get(e.id)?.d.aggro !== undefined) notice('The Matron grows a crystal pillar back'); } break;
@@ -674,7 +675,8 @@ function handleEvent(e) {
         loadScreen.show(back ? 'tpback' : 'tptown', { title: back ? (cave ? dgz.name : placeName(lastTpFar?.[3], lastTpFar?.[4])) : 'Ravenhold', cave, dg: dgz });
         if (e.zone === myZone) loadScreen.hide(); }
       else if (mine && (DGN(e.zone) || DGN(myZone))) { const dgz = DGN(e.zone) || DGN(myZone); loadScreen.show(DGN(e.zone) ? 'enter' : dgPhase === 'done' ? 'cleared' : 'leave', { dg: dgz }); if (e.zone === myZone) setTimeout(() => loadScreen.hide(), 900); }   // a fresh copy of the dungeon you're in: no zone change will hide it if (mine) { $('fade').style.opacity = 1; setTimeout(() => $('fade').style.opacity = 0, 280); } break;
-    case 'respawn': if (mine) { if (DGN(myZone)) { const dgz = DGN(myZone); loadScreen.show('death', { dg: dgz }); log(`You wake outside ${dgz.name}. Going back in starts it afresh.`, 'sys'); }   // died in a dungeon
+    case 'respawn': if (mine && e.cp) { const dgz = DGN(myZone); loadScreen.show('death', { dg: dgz, cp: true }); setTimeout(() => loadScreen.hide(), 1800); log('You wake at the Ice Gate. Everything you have done here stays done.', 'sys'); }   // a dungeon checkpoint: same copy, back at its gate
+    else if (mine) { if (DGN(myZone)) { const dgz = DGN(myZone); loadScreen.show('death', { dg: dgz }); log(`You wake outside ${dgz.name}. Going back in starts it afresh.`, 'sys'); }   // died in a dungeon
       $('fade').style.opacity = 1; setTimeout(() => $('fade').style.opacity = 0, 300); } break;
   }
 }

@@ -30,7 +30,7 @@ function overview() {
       ${RARITIES.map((R, r) => `<tr><td>${rar(r)}</td><td>${R.dropPct < 1 ? R.dropPct.toFixed(2) : R.dropPct.toFixed(1)}%${r === 3 ? ' <small>(1 in ' + Math.round(100 / R.dropPct) + ')</small>' : ''}</td><td>${R.affixes[0]}–${R.affixes[1]}</td><td>×${R.baseMul}</td><td>×${R.affMul}</td><td>×${R.value}</td></tr>`).join('')}
     </tbody></table><p class="note">A normal creature drops an item 12% of the time (elites always drop one, 25% a second). Item Rarity found raises everything above Normal.</p></section>
     <section class="panel"><h2>Quests by chapter</h2><table class="grid"><thead><tr><th>Chapter</th><th>Quests</th><th>Levels</th><th>Gold</th><th>XP</th></tr></thead><tbody>
-      ${Object.entries(CHAPTERS).map(([c, t]) => { const ids = ACT1.filter(id => QUESTS[id].chapter === +c), l = ids.map(id => QUESTS[id].level); return `<tr><td>${['I', 'II', 'III', 'IV'][c - 1]}. ${esc(t)}</td><td>${ids.length}</td><td>${Math.min(...l)}–${Math.max(...l)}</td><td>${n0(ids.reduce((a, id) => a + QUESTS[id].reward.gold, 0))}</td><td>${n0(ids.reduce((a, id) => a + QUESTS[id].reward.xp, 0))}</td></tr>`; }).join('')}
+      ${Object.entries(CHAPTERS).map(([c, t]) => { const ids = ACT1.filter(id => QUESTS[id].chapter === +c), l = ids.map(id => QUESTS[id].level); return `<tr><td>${['I', 'II', 'III', 'IV', 'V'][c - 1]}. ${esc(t)}</td><td>${ids.length}</td><td>${Math.min(...l)}–${Math.max(...l)}</td><td>${n0(ids.reduce((a, id) => a + QUESTS[id].reward.gold, 0))}</td><td>${n0(ids.reduce((a, id) => a + QUESTS[id].reward.xp, 0))}</td></tr>`; }).join('')}
     </tbody></table></section>
   </div>`;
 }
@@ -38,7 +38,7 @@ function overview() {
 // ---------------------------------------------------------------- quests
 const QS = { q: '', type: 'All' };
 function quests() {
-  const types = ['All', 'Tutorial', 'Story', 'Hunt', 'Loot', 'Search', 'Escort', 'Explore'];
+  const types = ['All', 'Tutorial', 'Story', 'Hunt', 'Loot', 'Search', 'Escort', 'Explore', 'Dungeon'];
   return `<div class="bar"><input id="qsearch" type="search" placeholder="Search quests, people, rewards…" value="${esc(QS.q)}">
     <div class="chips">${types.map(t => `<button class="chip ${QS.type === t ? 'on' : ''}" data-qt="${t}">${t}</button>`).join('')}</div></div>
     <div id="qlist">${questList()}</div>
@@ -50,7 +50,7 @@ function questList() {
     return [Q.title, blurbOf(Q), whoText(Q), ...Q.steps.map(objective)].join(' ').toLowerCase().includes(q); };
   const out = Object.entries(CHAPTERS).map(([c, title]) => {
     const ids = ACT1.filter(id => QUESTS[id].chapter === +c && match(id)); if (!ids.length) return '';
-    return `<h2 class="ch">Chapter ${['I', 'II', 'III', 'IV'][c - 1]} · ${esc(title)}</h2><div class="quests">${ids.map(id => {
+    return `<h2 class="ch">Chapter ${['I', 'II', 'III', 'IV', 'V'][c - 1]} · ${esc(title)}</h2><div class="quests">${ids.map(id => {
       const Q = QUESTS[id], R = Q.reward, after = afterIds(Q);
       return `<article class="quest" id="q-${id}"><header><span class="num">${num[id]}</span><div><h3>${esc(Q.title)}</h3><p class="who">${esc(whoText(Q))}${after.length ? ` · after ${after.map(a => `<a href="#quests" data-jump="${a}">${esc(QUESTS[a].title)}</a>`).join(' and ')}` : ''}</p></div><span class="lv">Lv ${Q.level}</span></header>
         ${blurbOf(Q) ? `<p class="blurb">${esc(blurbOf(Q))}</p>` : ''}

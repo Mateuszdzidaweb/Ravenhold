@@ -4,7 +4,7 @@
 
 You come ashore on the last ship into Ravenhold, a harbour town at the edge of a war. Wolves hold the road past the gate, raiders under Warlord Brannoc tax the carts in blood, and a sickness is spreading through the wild. The garrison is too thin to leave the walls, so Harbourmaster Wend hires you. As you push east you learn that Brannoc knows every caravan's route, because someone inside the town is selling them. The act ends with the warlord dead, the traitor exposed, and a pale seal on a letter pointing north.
 
-**28 quests** · levels 1–15 · 6,700 gold · 15,940 experience · 44 item rewards
+**29 quests** · levels 1–15 · 8,200 gold · 19,440 experience · 47 item rewards
 
 ## All quests
 
@@ -38,6 +38,7 @@ You come ashore on the last ship into Ravenhold, a harbour town at the edge of a
 | 26 | [Wil's Last Letter](#26-wils-last-letter) | IV. Brannoc | 13 | Tamsin Reed | Story, Search |
 | 27 | [Brannoc's End](#27-brannocs-end) | IV. Brannoc | 14 | Captain Edda Hale | Hunt |
 | 28 | [Smoke Clears](#28-smoke-clears) | IV. Brannoc | 14 | Harbourmaster Wend | Story |
+| 29 | [The Frozen Host](#29-the-frozen-host) | V. The Frozen Host | 15 | Captain Edda Hale | Story, Dungeon |
 
 ## Chapter I: Landfall
 
@@ -542,6 +543,31 @@ Levels 11–14 · 6 quests
 - 1000 gold
 - 1500 experience
 - Legendary Necklace (item level 15)
+- Healing Potion × 5
+
+## Chapter V: The Frozen Host
+
+Levels 15–15 · 1 quests
+
+### 29. The Frozen Host
+
+**Level 15** · From Captain Edda Hale · hand in to Captain Edda Hale · after *Smoke Clears* · Story, Dungeon
+
+> The scouts on the ridge saw lights inside the glacier under Frostfang. Pale lights, and men in pale masks going in, and not coming out.
+
+**Objectives**
+
+1. Enter Frostfang Glacier
+2. Melt the Ice Wall
+3. Frost Runes taken: 3
+4. Defeat the Glacial Colossus
+
+**Rewards**
+
+- 1500 gold
+- 3500 experience
+- Unique weapon for your class (item level 16)
+- Unique Necklace (item level 16)
 - Healing Potion × 5
 
 ## The world of Ravenhold

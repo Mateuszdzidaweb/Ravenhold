@@ -109,6 +109,11 @@ export const LEGENDARIES = {
   wolfsbane: { name: 'Wolfsbane', base: 'helmet', bases: ['helmet', 'a_helmet'], desc: 'You deal 40% more damage to wolves and bears.', fixed: { crit: [2, 4], life: [12, 20] } },
   oathbreaker: { name: 'Oathbreaker', base: 'sword2', desc: 'Every 3rd attack also cleaves every enemy around you for 50% of its damage.', fixed: { dmgPct: [20, 30], lifeOnHit: [3, 5] } },
   hangman: { name: "Hangman's Mercy", base: 'hammer', desc: 'Your hits execute ordinary (not elite) enemies left below 15% life.', fixed: { dmgPct: [15, 25], critMulti: [20, 35] } },
+  // Frostfang Glacier's bosses (14 Nov 2026): each drops its own, and only it (`boss`: never rolled at random elsewhere)
+  prism: { name: "The Matron's Prism", base: 'amulet', boss: 'crystal_matron', desc: 'Critical hits restore 2% of your life.', fixed: { crit: [3, 5], life: [12, 20] } },
+  wardenstride: { name: 'Wardenstride', base: 'a_boots', bases: ['boots', 'a_boots'], boss: 'bridge_warden', desc: 'Nothing can knock you back, and Chill slows you half as much.', fixed: { armor: [10, 16], msPct: [6, 10] } },
+  heraldveil: { name: "The Herald's Veil", base: 'a_helmet', bases: ['helmet', 'a_helmet'], boss: 'pale_herald', desc: 'Whatever strikes you is chilled for 2 s.', fixed: { life: [12, 20], armor: [8, 14] } },
+  glacierbreaker: { name: 'Glacierbreaker', base: 'bow', boss: 'frost_colossus', desc: 'Your hits on chilled enemies have a 20% chance to freeze them for 1 s.', fixed: { frostDmg: [20, 30], crit: [3, 5] } },
   saintsruin: { name: "Saint's Ruin", base: 'shield', desc: 'Blocking a hit sends out a holy shock: your weapon damage to every enemy within 3 m. At most once a second.', fixed: { block: [5, 9], armor: [10, 16] } },
 };
 export const LEGEND = Object.values(LEGENDARIES).map(L => L.name);
@@ -150,7 +155,7 @@ export function rollRarity(mf = 0) {
   let r = rand() * tot; for (let i = 0; i < 4; i++) { if ((r -= w[i]) < 0) return i; } return 0;
 }
 
-export function genItem(ilvl, { rarity, mf = 0, cls, base } = {}) {
+export function genItem(ilvl, { rarity, mf = 0, cls, base, leg: want } = {}) {
   ilvl = Math.max(1, Math.round(ilvl));
   const forced = !!base;
   if (!base) {
@@ -160,8 +165,10 @@ export function genItem(ilvl, { rarity, mf = 0, cls, base } = {}) {
   }
   let rar = rarity ?? rollRarity(mf), legId = null, leg = null, setPiece = null;
   // a Legendary is one of the hand-made ones: of the base asked for, or one for this class (or for no class) when free to choose
-  if (rar === 3) {
-    const fits = Object.entries(LEGENDARIES).filter(([, L]) => (forced ? (L.bases || [L.base]).includes(base) : L.bases || !BASES[L.base].cls || !cls || BASES[L.base].cls === cls));
+  if (want && LEGENDARIES[want]) {   // one Legendary in particular (a boss's own)
+    rar = 3; legId = want; leg = LEGENDARIES[want]; base = leg.bases ? (cls === 'warrior' ? leg.bases[0] : leg.bases[leg.bases.length - 1]) : leg.base;
+  } else if (rar === 3) {
+    const fits = Object.entries(LEGENDARIES).filter(([, L]) => !L.boss && (forced ? (L.bases || [L.base]).includes(base) : L.bases || !BASES[L.base].cls || !cls || BASES[L.base].cls === cls));
     if (fits.length) { [legId, leg] = pick(fits); base = forced ? base : leg.bases ? (cls === 'archer' ? leg.bases[1] : cls === 'warrior' ? leg.bases[0] : pick(leg.bases)) : leg.base; }
   }
   // a Unique may be a set piece of its base, for its set's class

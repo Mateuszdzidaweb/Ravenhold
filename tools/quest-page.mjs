@@ -14,7 +14,7 @@ function reward(r) {
 
 const total = { xp: 0, gold: 0, items: 0 };
 for (const id of ACT1) { const R = QUESTS[id].reward; total.xp += R.xp; total.gold += R.gold; total.items += R.items.length; }
-const allTypes = ['Tutorial', 'Hunt', 'Loot', 'Search', 'Escort', 'Story', 'Explore'].filter(t => ACT1.some(id => typesOf(QUESTS[id]).includes(t)));
+const allTypes = ['Tutorial', 'Hunt', 'Loot', 'Search', 'Escort', 'Story', 'Explore', 'Dungeon'].filter(t => ACT1.some(id => typesOf(QUESTS[id]).includes(t)));
 
 let n = 0;
 const chapters = Object.entries(CHAPTERS).map(([c, title]) => {
@@ -33,7 +33,7 @@ const chapters = Object.entries(CHAPTERS).map(([c, title]) => {
   <footer>${types.map(t => `<span class="tag t-${t.toLowerCase()}">${t}</span>`).join('')}</footer>
 </article>`;
   }).join('\n');
-  return `<section class="chapter"><div class="ch-head"><span class="ch-num">Chapter ${['I', 'II', 'III', 'IV'][c - 1]}</span><h2>${esc(title)}</h2><span class="ch-lv">Levels ${Math.min(...levels)}–${Math.max(...levels)} · ${plural(ids.length, 'quest')}</span></div>\n${cards}</section>`;
+  return `<section class="chapter"><div class="ch-head"><span class="ch-num">Chapter ${['I', 'II', 'III', 'IV', 'V'][c - 1]}</span><h2>${esc(title)}</h2><span class="ch-lv">Levels ${Math.min(...levels)}–${Math.max(...levels)} · ${plural(ids.length, 'quest')}</span></div>\n${cards}</section>`;
 }).join('\n');
 
 const lore = WORLD_LORE.map(L => `<article class="lore"><h3>${esc(L.title)}</h3><p>${esc(L.text)}</p></article>`).join('');

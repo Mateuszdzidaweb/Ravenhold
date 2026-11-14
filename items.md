@@ -2,7 +2,7 @@
 
 <!-- Generated from shared/items.js by `npm run items:md`. Edit the items there, then run it again. The same data is on /dashboard. -->
 
-**11 item types** · 5 tiers each (named by item level) · 4 rarities · 17 affixes · 220 type × tier × rarity combinations
+**15 item types** · 5 tiers each (named by item level) · 4 rarities · 37 affixes · 300 type × tier × rarity combinations
 
 Every item is rolled when it drops: its type and item level fix the name and base stats, its rarity multiplies them and decides how many random affixes it gets. The ranges below are exactly what the generator can roll.
 
@@ -27,10 +27,14 @@ A normal creature drops an item 12% of the time; an elite always drops one and h
 | <img src="public/models/items/icons/archer/bow_r3.png" width="40" alt=""> | [Bow](#bow) | Weapon | Archer | Damage 7–12, 1.15/s, 11 m |
 | <img src="public/models/items/icons/crossbow_v1.png" width="40" alt=""> | [Crossbow](#crossbow) | Weapon | Archer | Damage 12–20, 0.75/s, 13 m |
 | <img src="public/models/items/icons/shield_v1.png" width="40" alt=""> | [Shield](#shield) | Off-hand | Warrior | Armour 8, Block 15% |
-| <img src="public/models/items/icons/archer/body_r3.png" width="40" alt=""> | [Body Armour](#body-armour) | Body armour | Any class | Armour 12 |
-| <img src="public/models/items/icons/archer/helmet_r3.png" width="40" alt=""> | [Helmet](#helmet) | Helmet | Any class | Armour 5 |
-| <img src="public/models/items/icons/archer/boots_r3.png" width="40" alt=""> | [Boots](#boots) | Boots | Any class | Armour 4 |
-| <img src="public/models/items/icons/archer/gloves_r3.png" width="40" alt=""> | [Gloves](#gloves) | Gloves | Any class | Armour 3 |
+| <img src="public/models/items/icons/archer/body_r3.png" width="40" alt=""> | [Body Armour](#body-armour) | Body armour | Warrior | Armour 14.4 |
+| <img src="public/models/items/icons/archer/helmet_r3.png" width="40" alt=""> | [Helmet](#helmet) | Helmet | Warrior | Armour 6 |
+| <img src="public/models/items/icons/archer/boots_r3.png" width="40" alt=""> | [Boots](#boots) | Boots | Warrior | Armour 4.8 |
+| <img src="public/models/items/icons/archer/gloves_r3.png" width="40" alt=""> | [Gauntlets](#gauntlets) | Gloves | Warrior | Armour 3.6 |
+| — | [Leather Armour](#leather-armour) | Body armour | Archer | Armour 12 |
+| — | [Hood](#hood) | Helmet | Archer | Armour 5 |
+| — | [Leather Boots](#leather-boots) | Boots | Archer | Armour 4 |
+| — | [Leather Gloves](#leather-gloves) | Gloves | Archer | Armour 3 |
 | <img src="public/models/items/icons/archer/amulet_r3.png" width="40" alt=""> | [Necklace](#necklace) | Necklace | Any class | — |
 
 ## One-handed Sword
@@ -52,16 +56,17 @@ Weapon · Warrior · 1-handed · range 1.8 m · 1.3 attacks per second
 | <img src="public/models/items/icons/sword1_v2.png" width="32" alt=""> | Knight Sword | 13–16 | 16–29 → 19–34 <br><sub>29.3–34.5 dps</sub> | 17–31 → 20–36 <br><sub>31.2–36.4 dps</sub> | 18–34 → 21–39 <br><sub>33.8–39 dps</sub> | 21–38 → 24–44 <br><sub>38.4–44.2 dps</sub> | 281–368 → 5,612–7,352 |
 | <img src="public/models/items/icons/sword1_v2.png" width="32" alt=""> | Runed Blade | 17–20 | 19–36 → 22–40 <br><sub>35.8–40.3 dps</sub> | 20–37 → 23–42 <br><sub>37.1–42.3 dps</sub> | 22–41 → 25–46 <br><sub>41–46.1 dps</sub> | 25–46 → 29–52 <br><sub>46.1–52.6 dps</sub> | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (6; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (7; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
 | Adds +# Damage | Adds +1–3 Damage | Adds +2–7 Damage | Adds +4–11 Damage | Adds +6–17 Damage |
 | +#% increased Damage | +6–14% increased Damage | +7–17% increased Damage | +9–20% increased Damage | +13–30% increased Damage |
-| +#% increased Attack Speed | +4–9% increased Attack Speed | +5–10% increased Attack Speed | +5–12% increased Attack Speed | +8–17% increased Attack Speed |
+| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +4–8% increased Attack Speed | +5–13% increased Attack Speed |
 | +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +10–22% Critical Strike Multiplier | +11–26% Critical Strike Multiplier | +17–38% Critical Strike Multiplier |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
+| +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
 
 ## Two-handed Sword
 
@@ -82,16 +87,17 @@ Weapon · Warrior · 2-handed · range 2.1 m · 1 attacks per second
 | <img src="public/models/items/icons/sword2_v2.png" width="32" alt=""> | Executioner Blade | 13–16 | 29–51 → 34–59 <br><sub>40–46.5 dps</sub> | 31–53 → 36–62 <br><sub>42–49 dps</sub> | 34–59 → 39–68 <br><sub>46.5–53.5 dps</sub> | 38–66 → 44–77 <br><sub>52–60.5 dps</sub> | 281–368 → 5,612–7,352 |
 | <img src="public/models/items/icons/sword2_v2.png" width="32" alt=""> | Kingsbane | 17–20 | 36–62 → 40–70 <br><sub>49–55 dps</sub> | 37–65 → 42–73 <br><sub>51–57.5 dps</sub> | 41–71 → 46–80 <br><sub>56–63 dps</sub> | 46–80 → 52–90 <br><sub>63–71 dps</sub> | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (6; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (7; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
 | Adds +# Damage | Adds +1–3 Damage | Adds +2–7 Damage | Adds +4–11 Damage | Adds +6–17 Damage |
 | +#% increased Damage | +6–14% increased Damage | +7–17% increased Damage | +9–20% increased Damage | +13–30% increased Damage |
-| +#% increased Attack Speed | +4–9% increased Attack Speed | +5–10% increased Attack Speed | +5–12% increased Attack Speed | +8–17% increased Attack Speed |
+| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +4–8% increased Attack Speed | +5–13% increased Attack Speed |
 | +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +10–22% Critical Strike Multiplier | +11–26% Critical Strike Multiplier | +17–38% Critical Strike Multiplier |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
+| +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
 
 ## Two-handed Hammer
 
@@ -112,16 +118,17 @@ Weapon · Warrior · 2-handed · range 1.9 m · 0.85 attacks per second
 | <img src="public/models/items/icons/hammer_v2.png" width="32" alt=""> | Skull Crusher | 13–16 | 38–62 → 43–71 <br><sub>42.5–48.4 dps</sub> | 39–65 → 46–75 <br><sub>44.2–51.4 dps</sub> | 43–71 → 50–82 <br><sub>48.4–56.1 dps</sub> | 49–80 → 56–93 <br><sub>54.8–63.3 dps</sub> | 281–368 → 5,612–7,352 |
 | <img src="public/models/items/icons/hammer_v2.png" width="32" alt=""> | Doom Hammer | 17–20 | 45–75 → 51–84 <br><sub>51–57.4 dps</sub> | 48–78 → 54–88 <br><sub>53.5–60.4 dps</sub> | 52–86 → 59–97 <br><sub>58.6–66.3 dps</sub> | 59–97 → 67–109 <br><sub>66.3–74.8 dps</sub> | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (6; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (7; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
 | Adds +# Damage | Adds +1–3 Damage | Adds +2–7 Damage | Adds +4–11 Damage | Adds +6–17 Damage |
 | +#% increased Damage | +6–14% increased Damage | +7–17% increased Damage | +9–20% increased Damage | +13–30% increased Damage |
-| +#% increased Attack Speed | +4–9% increased Attack Speed | +5–10% increased Attack Speed | +5–12% increased Attack Speed | +8–17% increased Attack Speed |
+| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +4–8% increased Attack Speed | +5–13% increased Attack Speed |
 | +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +10–22% Critical Strike Multiplier | +11–26% Critical Strike Multiplier | +17–38% Critical Strike Multiplier |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
+| +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
 
 ## Bow
 
@@ -142,16 +149,33 @@ Weapon · Archer · 2-handed · range 11 m · 1.15 attacks per second
 | <img src="public/models/items/icons/bow_v2.png" width="32" alt=""> | Recurve Bow | 13–16 | 19–32 → 22–37 <br><sub>29.3–33.9 dps</sub> | 20–34 → 23–39 <br><sub>31–35.6 dps</sub> | 22–37 → 25–43 <br><sub>33.9–39.1 dps</sub> | 24–42 → 28–48 <br><sub>37.9–43.7 dps</sub> | 281–368 → 5,612–7,352 |
 | <img src="public/models/items/icons/bow_v2.png" width="32" alt=""> | Warden Bow | 17–20 | 23–39 → 26–44 <br><sub>35.6–40.3 dps</sub> | 24–41 → 27–46 <br><sub>37.4–42 dps</sub> | 26–45 → 29–51 <br><sub>40.8–46 dps</sub> | 29–51 → 33–57 <br><sub>46–51.7 dps</sub> | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (6; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (23; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
 | Adds +# Damage | Adds +1–3 Damage | Adds +2–7 Damage | Adds +4–11 Damage | Adds +6–17 Damage |
 | +#% increased Damage | +6–14% increased Damage | +7–17% increased Damage | +9–20% increased Damage | +13–30% increased Damage |
-| +#% increased Attack Speed | +4–9% increased Attack Speed | +5–10% increased Attack Speed | +5–12% increased Attack Speed | +8–17% increased Attack Speed |
+| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +4–8% increased Attack Speed | +5–13% increased Attack Speed |
 | +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +10–22% Critical Strike Multiplier | +11–26% Critical Strike Multiplier | +17–38% Critical Strike Multiplier |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
+| +# to Dexterity | +2–5 to Dexterity | +3–7 to Dexterity | +4–10 to Dexterity | +6–15 to Dexterity |
+| +# to Intelligence | +2–5 to Intelligence | +3–7 to Intelligence | +4–10 to Intelligence | +6–15 to Intelligence |
+| +#% Fire Damage | +6–12% Fire Damage | +7–14% Fire Damage | +8–15% Fire Damage | +12–23% Fire Damage |
+| +#% Lightning Damage | +6–12% Lightning Damage | +7–14% Lightning Damage | +8–15% Lightning Damage | +12–23% Lightning Damage |
+| +#% Poison Damage | +6–12% Poison Damage | +7–14% Poison Damage | +8–15% Poison Damage | +12–23% Poison Damage |
+| +#% Frost Damage | +6–12% Frost Damage | +7–14% Frost Damage | +8–15% Frost Damage | +12–23% Frost Damage |
+| Fire Damage ignores #% of enemy Fire Resistance | Fire Damage ignores 5–10% of enemy Fire Resistance | Fire Damage ignores 6–11% of enemy Fire Resistance | Fire Damage ignores 6–13% of enemy Fire Resistance | Fire Damage ignores 10–19% of enemy Fire Resistance |
+| Lightning Damage ignores #% of enemy Lightning Resistance | Lightning Damage ignores 5–10% of enemy Lightning Resistance | Lightning Damage ignores 6–11% of enemy Lightning Resistance | Lightning Damage ignores 6–13% of enemy Lightning Resistance | Lightning Damage ignores 10–19% of enemy Lightning Resistance |
+| Poison Damage ignores #% of enemy Poison Resistance | Poison Damage ignores 5–10% of enemy Poison Resistance | Poison Damage ignores 6–11% of enemy Poison Resistance | Poison Damage ignores 6–13% of enemy Poison Resistance | Poison Damage ignores 10–19% of enemy Poison Resistance |
+| Frost Damage ignores #% of enemy Frost Resistance | Frost Damage ignores 5–10% of enemy Frost Resistance | Frost Damage ignores 6–11% of enemy Frost Resistance | Frost Damage ignores 6–13% of enemy Frost Resistance | Frost Damage ignores 10–19% of enemy Frost Resistance |
+| +# to Fire skills | +1 to Fire skills | +1 to Fire skills | +1 to Fire skills | +2 to Fire skills |
+| +# to Lightning skills | +1 to Lightning skills | +1 to Lightning skills | +1 to Lightning skills | +2 to Lightning skills |
+| +# to Poison skills | +1 to Poison skills | +1 to Poison skills | +1 to Poison skills | +2 to Poison skills |
+| +# to Frost skills | +1 to Frost skills | +1 to Frost skills | +1 to Frost skills | +2 to Frost skills |
+| Your Ignites last #% longer | Your Ignites last 12–24% longer | Your Ignites last 14–27% longer | Your Ignites last 15–31% longer | Your Ignites last 23–46% longer |
+| +# to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +2 to maximum Poison stacks on an enemy |
+| Your Lightning arcs to # more enemy | Your Lightning arcs to 1 more enemy | Your Lightning arcs to 1 more enemy | Your Lightning arcs to 1 more enemy | Your Lightning arcs to 2 more enemies |
 
 ## Crossbow
 
@@ -172,16 +196,32 @@ Weapon · Archer · 2-handed · range 13 m · 0.75 attacks per second
 | <img src="public/models/items/icons/crossbow_v2.png" width="32" alt=""> | Siege Crossbow | 13–16 | 32–54 → 37–62 <br><sub>32.3–37.1 dps</sub> | 34–56 → 39–65 <br><sub>33.8–39 dps</sub> | 37–62 → 43–71 <br><sub>37.1–42.8 dps</sub> | 42–70 → 48–81 <br><sub>42–48.4 dps</sub> | 281–368 → 5,612–7,352 |
 | <img src="public/models/items/icons/crossbow_v2.png" width="32" alt=""> | Ballista Crossbow | 17–20 | 39–65 → 44–73 <br><sub>39–43.9 dps</sub> | 41–68 → 46–77 <br><sub>40.9–46.1 dps</sub> | 45–75 → 51–84 <br><sub>45–50.6 dps</sub> | 51–84 → 57–95 <br><sub>50.6–57 dps</sub> | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (6; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (22; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
 | Adds +# Damage | Adds +1–3 Damage | Adds +2–7 Damage | Adds +4–11 Damage | Adds +6–17 Damage |
 | +#% increased Damage | +6–14% increased Damage | +7–17% increased Damage | +9–20% increased Damage | +13–30% increased Damage |
-| +#% increased Attack Speed | +4–9% increased Attack Speed | +5–10% increased Attack Speed | +5–12% increased Attack Speed | +8–17% increased Attack Speed |
+| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +4–8% increased Attack Speed | +5–13% increased Attack Speed |
 | +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +10–22% Critical Strike Multiplier | +11–26% Critical Strike Multiplier | +17–38% Critical Strike Multiplier |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
+| +# to Dexterity | +2–5 to Dexterity | +3–7 to Dexterity | +4–10 to Dexterity | +6–15 to Dexterity |
+| +# to Intelligence | +2–5 to Intelligence | +3–7 to Intelligence | +4–10 to Intelligence | +6–15 to Intelligence |
+| +#% Fire Damage | +6–12% Fire Damage | +7–14% Fire Damage | +8–15% Fire Damage | +12–23% Fire Damage |
+| +#% Lightning Damage | +6–12% Lightning Damage | +7–14% Lightning Damage | +8–15% Lightning Damage | +12–23% Lightning Damage |
+| +#% Poison Damage | +6–12% Poison Damage | +7–14% Poison Damage | +8–15% Poison Damage | +12–23% Poison Damage |
+| +#% Frost Damage | +6–12% Frost Damage | +7–14% Frost Damage | +8–15% Frost Damage | +12–23% Frost Damage |
+| Fire Damage ignores #% of enemy Fire Resistance | Fire Damage ignores 5–10% of enemy Fire Resistance | Fire Damage ignores 6–11% of enemy Fire Resistance | Fire Damage ignores 6–13% of enemy Fire Resistance | Fire Damage ignores 10–19% of enemy Fire Resistance |
+| Lightning Damage ignores #% of enemy Lightning Resistance | Lightning Damage ignores 5–10% of enemy Lightning Resistance | Lightning Damage ignores 6–11% of enemy Lightning Resistance | Lightning Damage ignores 6–13% of enemy Lightning Resistance | Lightning Damage ignores 10–19% of enemy Lightning Resistance |
+| Poison Damage ignores #% of enemy Poison Resistance | Poison Damage ignores 5–10% of enemy Poison Resistance | Poison Damage ignores 6–11% of enemy Poison Resistance | Poison Damage ignores 6–13% of enemy Poison Resistance | Poison Damage ignores 10–19% of enemy Poison Resistance |
+| Frost Damage ignores #% of enemy Frost Resistance | Frost Damage ignores 5–10% of enemy Frost Resistance | Frost Damage ignores 6–11% of enemy Frost Resistance | Frost Damage ignores 6–13% of enemy Frost Resistance | Frost Damage ignores 10–19% of enemy Frost Resistance |
+| +# to Fire skills | +1 to Fire skills | +1 to Fire skills | +1 to Fire skills | +2 to Fire skills |
+| +# to Lightning skills | +1 to Lightning skills | +1 to Lightning skills | +1 to Lightning skills | +2 to Lightning skills |
+| +# to Poison skills | +1 to Poison skills | +1 to Poison skills | +1 to Poison skills | +2 to Poison skills |
+| +# to Frost skills | +1 to Frost skills | +1 to Frost skills | +1 to Frost skills | +2 to Frost skills |
+| Your Chill slows #% more | Your Chill slows 10–20% more | Your Chill slows 11–23% more | Your Chill slows 13–26% more | Your Chill slows 19–38% more |
+| Your Lightning arcs to # more enemy | Your Lightning arcs to 1 more enemy | Your Lightning arcs to 1 more enemy | Your Lightning arcs to 1 more enemy | Your Lightning arcs to 2 more enemies |
 
 ## Shield
 
@@ -202,7 +242,7 @@ Off-hand · Warrior · 15% chance to block
 | <img src="public/models/items/icons/shield_v2.png" width="32" alt=""> | Knight Shield | 13–16 | 25 → 30 | 27 → 31 | 29 → 34 | 33 → 38 | 281–368 → 5,612–7,352 |
 | <img src="public/models/items/icons/shield_v2.png" width="32" alt=""> | Aegis | 17–20 | 31 → 35 | 33 → 37 | 36 → 41 | 40 → 46 | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (6; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (7; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -210,12 +250,13 @@ Off-hand · Warrior · 15% chance to block
 | +# to Armour | +3–8 to Armour | +7–19 to Armour | +11–30 to Armour | +17–46 to Armour |
 | Regenerate # Life per second | Regenerate 0.5–1.5 Life per second | Regenerate 1–3.1 Life per second | Regenerate 1.6–4.7 Life per second | Regenerate 2.3–7 Life per second |
 | +#% Chance to Block | +3–7% Chance to Block | +3–8% Chance to Block | +4–9% Chance to Block | +6–13% Chance to Block |
-| +#% increased Rarity of Items found | +6–14% increased Rarity of Items found | +7–17% increased Rarity of Items found | +9–20% increased Rarity of Items found | +13–30% increased Rarity of Items found |
-| +#% increased Gold found | +10–25% increased Gold found | +12–30% increased Gold found | +14–36% increased Gold found | +21–53% increased Gold found |
+| +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
+| +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
+| +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
 
 ## Body Armour
 
-Body armour · Any class
+Body armour · Warrior
 
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
@@ -226,13 +267,13 @@ Body armour · Any class
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/armour/icons/body_t0.png" width="32" alt=""> | Padded Jack | 1–4 | 12 → 18 | 13 → 19 | 14 → 21 | 16 → 24 | 10–61 → 200–1,213 |
-| <img src="public/models/armour/icons/body_t1.png" width="32" alt=""> | Leather Jerkin | 5–8 | 21 → 27 | 22 → 28 | 24 → 31 | 27 → 35 | 81–149 → 1,621–2,986 |
-| <img src="public/models/armour/icons/body_t2.png" width="32" alt=""> | Chain Hauberk | 9–12 | 29 → 36 | 31 → 38 | 34 → 41 | 38 → 46 | 174–253 → 3,480–5,058 |
-| <img src="public/models/armour/icons/body_t3.png" width="32" alt=""> | Brigandine | 13–16 | 38 → 44 | 40 → 47 | 44 → 51 | 49 → 58 | 281–368 → 5,612–7,352 |
-| <img src="public/models/armour/icons/body_t4.png" width="32" alt=""> | Plate Cuirass | 17–20 | 47 → 53 | 49 → 56 | 54 → 61 | 61 → 69 | 398–491 → 7,955–9,826 |
+| <img src="public/models/armour/icons/body_t0.png" width="32" alt=""> | Padded Jack | 1–4 | 14 → 22 | 15 → 23 | 17 → 26 | 19 → 29 | 10–61 → 200–1,213 |
+| <img src="public/models/armour/icons/body_t1.png" width="32" alt=""> | Chain Shirt | 5–8 | 25 → 33 | 26 → 34 | 28 → 37 | 32 → 42 | 81–149 → 1,621–2,986 |
+| <img src="public/models/armour/icons/body_t2.png" width="32" alt=""> | Chain Hauberk | 9–12 | 35 → 43 | 37 → 45 | 40 → 49 | 46 → 56 | 174–253 → 3,480–5,058 |
+| <img src="public/models/armour/icons/body_t3.png" width="32" alt=""> | Brigandine | 13–16 | 46 → 53 | 48 → 56 | 52 → 61 | 59 → 69 | 281–368 → 5,612–7,352 |
+| <img src="public/models/armour/icons/body_t4.png" width="32" alt=""> | Plate Cuirass | 17–20 | 56 → 64 | 59 → 67 | 64 → 73 | 73 → 83 | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (7; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (11; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -241,12 +282,16 @@ Body armour · Any class
 | +# to Armour | +3–8 to Armour | +7–19 to Armour | +11–30 to Armour | +17–46 to Armour |
 | Regenerate # Life per second | Regenerate 0.5–1.5 Life per second | Regenerate 1–3.1 Life per second | Regenerate 1.6–4.7 Life per second | Regenerate 2.3–7 Life per second |
 | +# to maximum Stamina | +8–16 to maximum Stamina | +19–38 to maximum Stamina | +30–61 to maximum Stamina | +46–91 to maximum Stamina |
-| +#% increased Rarity of Items found | +6–14% increased Rarity of Items found | +7–17% increased Rarity of Items found | +9–20% increased Rarity of Items found | +13–30% increased Rarity of Items found |
-| +#% increased Gold found | +10–25% increased Gold found | +12–30% increased Gold found | +14–36% increased Gold found | +21–53% increased Gold found |
+| +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
+| +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
+| +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
+| +# to Dexterity | +2–5 to Dexterity | +3–7 to Dexterity | +4–10 to Dexterity | +6–15 to Dexterity |
+| +# to Intelligence | +2–5 to Intelligence | +3–7 to Intelligence | +4–10 to Intelligence | +6–15 to Intelligence |
+| Your Ignites last #% longer | Your Ignites last 12–24% longer | Your Ignites last 14–27% longer | Your Ignites last 15–31% longer | Your Ignites last 23–46% longer |
 
 ## Helmet
 
-Helmet · Any class
+Helmet · Warrior
 
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
@@ -257,13 +302,13 @@ Helmet · Any class
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/armour/icons/helmet_t0.png" width="32" alt=""> | Leather Cap | 1–4 | 5 → 8 | 5 → 8 | 6 → 9 | 7 → 10 | 10–61 → 200–1,213 |
-| <img src="public/models/armour/icons/helmet_t1.png" width="32" alt=""> | Iron Coif | 5–8 | 9 → 11 | 9 → 12 | 10 → 13 | 11 → 15 | 81–149 → 1,621–2,986 |
-| <img src="public/models/armour/icons/helmet_t2.png" width="32" alt=""> | Nasal Helm | 9–12 | 12 → 15 | 13 → 16 | 14 → 17 | 16 → 19 | 174–253 → 3,480–5,058 |
-| <img src="public/models/armour/icons/helmet_t3.png" width="32" alt=""> | Barbute | 13–16 | 16 → 19 | 17 → 19 | 18 → 21 | 21 → 24 | 281–368 → 5,612–7,352 |
-| <img src="public/models/armour/icons/helmet_t4.png" width="32" alt=""> | Great Helm | 17–20 | 19 → 22 | 20 → 23 | 22 → 25 | 25 → 29 | 398–491 → 7,955–9,826 |
+| <img src="public/models/armour/icons/helmet_t0.png" width="32" alt=""> | Iron Cap | 1–4 | 6 → 9 | 6 → 10 | 7 → 11 | 8 → 12 | 10–61 → 200–1,213 |
+| <img src="public/models/armour/icons/helmet_t1.png" width="32" alt=""> | Iron Coif | 5–8 | 10 → 14 | 11 → 14 | 12 → 16 | 13 → 18 | 81–149 → 1,621–2,986 |
+| <img src="public/models/armour/icons/helmet_t2.png" width="32" alt=""> | Nasal Helm | 9–12 | 15 → 18 | 15 → 19 | 17 → 21 | 19 → 23 | 174–253 → 3,480–5,058 |
+| <img src="public/models/armour/icons/helmet_t3.png" width="32" alt=""> | Barbute | 13–16 | 19 → 22 | 20 → 23 | 22 → 26 | 25 → 29 | 281–368 → 5,612–7,352 |
+| <img src="public/models/armour/icons/helmet_t4.png" width="32" alt=""> | Great Helm | 17–20 | 23 → 27 | 24 → 28 | 27 → 30 | 30 → 34 | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (9; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (21; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -274,12 +319,24 @@ Helmet · Any class
 | Regenerate # Life per second | Regenerate 0.5–1.5 Life per second | Regenerate 1–3.1 Life per second | Regenerate 1.6–4.7 Life per second | Regenerate 2.3–7 Life per second |
 | Regenerate # Mana per second | Regenerate 0.5–1.5 Mana per second | Regenerate 0.9–2.8 Mana per second | Regenerate 1.3–4 Mana per second | Regenerate 2–6 Mana per second |
 | Regenerate # Stamina per second | Regenerate 1–3 Stamina per second | Regenerate 1.7–5.1 Stamina per second | Regenerate 2.4–7.2 Stamina per second | Regenerate 3.6–10.8 Stamina per second |
-| +#% increased Rarity of Items found | +6–14% increased Rarity of Items found | +7–17% increased Rarity of Items found | +9–20% increased Rarity of Items found | +13–30% increased Rarity of Items found |
-| +#% increased Gold found | +10–25% increased Gold found | +12–30% increased Gold found | +14–36% increased Gold found | +21–53% increased Gold found |
+| +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
+| +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
+| +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
+| +# to Dexterity | +2–5 to Dexterity | +3–7 to Dexterity | +4–10 to Dexterity | +6–15 to Dexterity |
+| +# to Intelligence | +2–5 to Intelligence | +3–7 to Intelligence | +4–10 to Intelligence | +6–15 to Intelligence |
+| +#% Fire Damage | +6–12% Fire Damage | +7–14% Fire Damage | +8–15% Fire Damage | +12–23% Fire Damage |
+| +#% Lightning Damage | +6–12% Lightning Damage | +7–14% Lightning Damage | +8–15% Lightning Damage | +12–23% Lightning Damage |
+| +#% Poison Damage | +6–12% Poison Damage | +7–14% Poison Damage | +8–15% Poison Damage | +12–23% Poison Damage |
+| +#% Frost Damage | +6–12% Frost Damage | +7–14% Frost Damage | +8–15% Frost Damage | +12–23% Frost Damage |
+| +# to Fire skills | +1 to Fire skills | +1 to Fire skills | +1 to Fire skills | +2 to Fire skills |
+| +# to Lightning skills | +1 to Lightning skills | +1 to Lightning skills | +1 to Lightning skills | +2 to Lightning skills |
+| +# to Poison skills | +1 to Poison skills | +1 to Poison skills | +1 to Poison skills | +2 to Poison skills |
+| +# to Frost skills | +1 to Frost skills | +1 to Frost skills | +1 to Frost skills | +2 to Frost skills |
+| Your Chill slows #% more | Your Chill slows 10–20% more | Your Chill slows 11–23% more | Your Chill slows 13–26% more | Your Chill slows 19–38% more |
 
 ## Boots
 
-Boots · Any class
+Boots · Warrior
 
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
@@ -290,13 +347,13 @@ Boots · Any class
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/armour/icons/boots_t0.png" width="32" alt=""> | Wraps | 1–4 | 4 → 6 | 4 → 6 | 5 → 7 | 5 → 8 | 10–61 → 200–1,213 |
-| <img src="public/models/armour/icons/boots_t1.png" width="32" alt=""> | Leather Boots | 5–8 | 7 → 9 | 7 → 9 | 8 → 10 | 9 → 12 | 81–149 → 1,621–2,986 |
-| <img src="public/models/armour/icons/boots_t2.png" width="32" alt=""> | Riding Boots | 9–12 | 10 → 12 | 10 → 13 | 11 → 14 | 13 → 15 | 174–253 → 3,480–5,058 |
-| <img src="public/models/armour/icons/boots_t3.png" width="32" alt=""> | Greaves | 13–16 | 13 → 15 | 13 → 16 | 15 → 17 | 16 → 19 | 281–368 → 5,612–7,352 |
-| <img src="public/models/armour/icons/boots_t4.png" width="32" alt=""> | Plated Sabatons | 17–20 | 16 → 18 | 16 → 19 | 18 → 20 | 20 → 23 | 398–491 → 7,955–9,826 |
+| <img src="public/models/armour/icons/boots_t0.png" width="32" alt=""> | Iron Boots | 1–4 | 5 → 7 | 5 → 8 | 6 → 9 | 6 → 10 | 10–61 → 200–1,213 |
+| <img src="public/models/armour/icons/boots_t1.png" width="32" alt=""> | Chain Boots | 5–8 | 8 → 11 | 9 → 11 | 9 → 12 | 11 → 14 | 81–149 → 1,621–2,986 |
+| <img src="public/models/armour/icons/boots_t2.png" width="32" alt=""> | Greaves | 9–12 | 12 → 14 | 12 → 15 | 13 → 16 | 15 → 19 | 174–253 → 3,480–5,058 |
+| <img src="public/models/armour/icons/boots_t3.png" width="32" alt=""> | Plated Sabatons | 13–16 | 15 → 18 | 16 → 19 | 17 → 20 | 20 → 23 | 281–368 → 5,612–7,352 |
+| <img src="public/models/armour/icons/boots_t4.png" width="32" alt=""> | Knight Sabatons | 17–20 | 19 → 21 | 20 → 22 | 21 → 24 | 24 → 28 | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (7; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (9; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -305,12 +362,14 @@ Boots · Any class
 | +#% increased Movement Speed | +6–14% increased Movement Speed | +7–16% increased Movement Speed | +8–18% increased Movement Speed | +12–27% increased Movement Speed |
 | +# to maximum Stamina | +8–16 to maximum Stamina | +19–38 to maximum Stamina | +30–61 to maximum Stamina | +46–91 to maximum Stamina |
 | Regenerate # Stamina per second | Regenerate 1–3 Stamina per second | Regenerate 1.7–5.1 Stamina per second | Regenerate 2.4–7.2 Stamina per second | Regenerate 3.6–10.8 Stamina per second |
-| +#% increased Rarity of Items found | +6–14% increased Rarity of Items found | +7–17% increased Rarity of Items found | +9–20% increased Rarity of Items found | +13–30% increased Rarity of Items found |
-| +#% increased Gold found | +10–25% increased Gold found | +12–30% increased Gold found | +14–36% increased Gold found | +21–53% increased Gold found |
+| +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
+| +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
+| +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
+| +# to Dexterity | +2–5 to Dexterity | +3–7 to Dexterity | +4–10 to Dexterity | +6–15 to Dexterity |
 
-## Gloves
+## Gauntlets
 
-Gloves · Any class
+Gloves · Warrior
 
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
@@ -321,13 +380,13 @@ Gloves · Any class
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/armour/icons/gloves_t0.png" width="32" alt=""> | Rags | 1–4 | 3 → 5 | 3 → 5 | 3 → 5 | 4 → 6 | 10–61 → 200–1,213 |
-| <img src="public/models/armour/icons/gloves_t1.png" width="32" alt=""> | Leather Gloves | 5–8 | 5 → 7 | 5 → 7 | 6 → 8 | 7 → 9 | 81–149 → 1,621–2,986 |
-| <img src="public/models/armour/icons/gloves_t2.png" width="32" alt=""> | Studded Gloves | 9–12 | 7 → 9 | 8 → 9 | 8 → 10 | 10 → 12 | 174–253 → 3,480–5,058 |
-| <img src="public/models/armour/icons/gloves_t3.png" width="32" alt=""> | Mail Gauntlets | 13–16 | 9 → 11 | 10 → 12 | 11 → 13 | 12 → 14 | 281–368 → 5,612–7,352 |
-| <img src="public/models/armour/icons/gloves_t4.png" width="32" alt=""> | Plate Gauntlets | 17–20 | 12 → 13 | 12 → 14 | 13 → 15 | 15 → 17 | 398–491 → 7,955–9,826 |
+| <img src="public/models/armour/icons/gloves_t0.png" width="32" alt=""> | Iron Mitts | 1–4 | 4 → 6 | 4 → 6 | 4 → 6 | 5 → 7 | 10–61 → 200–1,213 |
+| <img src="public/models/armour/icons/gloves_t1.png" width="32" alt=""> | Mail Gloves | 5–8 | 6 → 8 | 7 → 9 | 7 → 9 | 8 → 11 | 81–149 → 1,621–2,986 |
+| <img src="public/models/armour/icons/gloves_t2.png" width="32" alt=""> | Mail Gauntlets | 9–12 | 9 → 11 | 9 → 11 | 10 → 12 | 11 → 14 | 174–253 → 3,480–5,058 |
+| <img src="public/models/armour/icons/gloves_t3.png" width="32" alt=""> | Plate Gauntlets | 13–16 | 11 → 13 | 12 → 14 | 13 → 15 | 15 → 17 | 281–368 → 5,612–7,352 |
+| <img src="public/models/armour/icons/gloves_t4.png" width="32" alt=""> | Knight Gauntlets | 17–20 | 14 → 16 | 15 → 17 | 16 → 18 | 18 → 21 | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (11; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (25; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -336,12 +395,188 @@ Gloves · Any class
 | +# to Armour | +3–8 to Armour | +7–19 to Armour | +11–30 to Armour | +17–46 to Armour |
 | Adds +# Damage | Adds +1–3 Damage | Adds +2–7 Damage | Adds +4–11 Damage | Adds +6–17 Damage |
 | +#% increased Damage | +6–14% increased Damage | +7–17% increased Damage | +9–20% increased Damage | +13–30% increased Damage |
-| +#% increased Attack Speed | +4–9% increased Attack Speed | +5–10% increased Attack Speed | +5–12% increased Attack Speed | +8–17% increased Attack Speed |
+| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +4–8% increased Attack Speed | +5–13% increased Attack Speed |
 | +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | Regenerate # Mana per second | Regenerate 0.5–1.5 Mana per second | Regenerate 0.9–2.8 Mana per second | Regenerate 1.3–4 Mana per second | Regenerate 2–6 Mana per second |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
-| +#% increased Rarity of Items found | +6–14% increased Rarity of Items found | +7–17% increased Rarity of Items found | +9–20% increased Rarity of Items found | +13–30% increased Rarity of Items found |
-| +#% increased Gold found | +10–25% increased Gold found | +12–30% increased Gold found | +14–36% increased Gold found | +21–53% increased Gold found |
+| +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
+| +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
+| +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
+| +# to Dexterity | +2–5 to Dexterity | +3–7 to Dexterity | +4–10 to Dexterity | +6–15 to Dexterity |
+| +# to Intelligence | +2–5 to Intelligence | +3–7 to Intelligence | +4–10 to Intelligence | +6–15 to Intelligence |
+| +#% Fire Damage | +6–12% Fire Damage | +7–14% Fire Damage | +8–15% Fire Damage | +12–23% Fire Damage |
+| +#% Lightning Damage | +6–12% Lightning Damage | +7–14% Lightning Damage | +8–15% Lightning Damage | +12–23% Lightning Damage |
+| +#% Poison Damage | +6–12% Poison Damage | +7–14% Poison Damage | +8–15% Poison Damage | +12–23% Poison Damage |
+| +#% Frost Damage | +6–12% Frost Damage | +7–14% Frost Damage | +8–15% Frost Damage | +12–23% Frost Damage |
+| Fire Damage ignores #% of enemy Fire Resistance | Fire Damage ignores 5–10% of enemy Fire Resistance | Fire Damage ignores 6–11% of enemy Fire Resistance | Fire Damage ignores 6–13% of enemy Fire Resistance | Fire Damage ignores 10–19% of enemy Fire Resistance |
+| Lightning Damage ignores #% of enemy Lightning Resistance | Lightning Damage ignores 5–10% of enemy Lightning Resistance | Lightning Damage ignores 6–11% of enemy Lightning Resistance | Lightning Damage ignores 6–13% of enemy Lightning Resistance | Lightning Damage ignores 10–19% of enemy Lightning Resistance |
+| Poison Damage ignores #% of enemy Poison Resistance | Poison Damage ignores 5–10% of enemy Poison Resistance | Poison Damage ignores 6–11% of enemy Poison Resistance | Poison Damage ignores 6–13% of enemy Poison Resistance | Poison Damage ignores 10–19% of enemy Poison Resistance |
+| Frost Damage ignores #% of enemy Frost Resistance | Frost Damage ignores 5–10% of enemy Frost Resistance | Frost Damage ignores 6–11% of enemy Frost Resistance | Frost Damage ignores 6–13% of enemy Frost Resistance | Frost Damage ignores 10–19% of enemy Frost Resistance |
+| Your Ignites last #% longer | Your Ignites last 12–24% longer | Your Ignites last 14–27% longer | Your Ignites last 15–31% longer | Your Ignites last 23–46% longer |
+| Your Chill slows #% more | Your Chill slows 10–20% more | Your Chill slows 11–23% more | Your Chill slows 13–26% more | Your Chill slows 19–38% more |
+| +# to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +2 to maximum Poison stacks on an enemy |
+
+## Leather Armour
+
+Body armour · Archer
+
+| Normal | Rare | Unique | Legendary |
+|:---:|:---:|:---:|:---:|
+| — | — | — | — |
+| 0 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+
+**Armour by tier** (at the lowest → highest item level of the tier)
+
+| | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
+|---|---|---|---|---|---|---|---|
+| — | Padded Tunic | 1–4 | 12 → 18 | 13 → 19 | 14 → 21 | 16 → 24 | 10–61 → 200–1,213 |
+| — | Leather Jerkin | 5–8 | 21 → 27 | 22 → 28 | 24 → 31 | 27 → 35 | 81–149 → 1,621–2,986 |
+| — | Hunter Jerkin | 9–12 | 29 → 36 | 31 → 38 | 34 → 41 | 38 → 46 | 174–253 → 3,480–5,058 |
+| — | Ranger Coat | 13–16 | 38 → 44 | 40 → 47 | 44 → 51 | 49 → 58 | 281–368 → 5,612–7,352 |
+| — | Warden Leathers | 17–20 | 47 → 53 | 49 → 56 | 54 → 61 | 61 → 69 | 398–491 → 7,955–9,826 |
+
+**Affixes it can roll** (11; Unique values ×1.25, Legendary ×1.5)
+
+| Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
+|---|---|---|---|---|
+| +# to maximum Life | +6–12 to maximum Life | +15–30 to maximum Life | +24–49 to maximum Life | +37–73 to maximum Life |
+| +# to maximum Mana | +5–10 to maximum Mana | +12–24 to maximum Mana | +19–38 to maximum Mana | +29–57 to maximum Mana |
+| +# to Armour | +3–8 to Armour | +7–19 to Armour | +11–30 to Armour | +17–46 to Armour |
+| Regenerate # Life per second | Regenerate 0.5–1.5 Life per second | Regenerate 1–3.1 Life per second | Regenerate 1.6–4.7 Life per second | Regenerate 2.3–7 Life per second |
+| +# to maximum Stamina | +8–16 to maximum Stamina | +19–38 to maximum Stamina | +30–61 to maximum Stamina | +46–91 to maximum Stamina |
+| +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
+| +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
+| +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
+| +# to Dexterity | +2–5 to Dexterity | +3–7 to Dexterity | +4–10 to Dexterity | +6–15 to Dexterity |
+| +# to Intelligence | +2–5 to Intelligence | +3–7 to Intelligence | +4–10 to Intelligence | +6–15 to Intelligence |
+| Your Ignites last #% longer | Your Ignites last 12–24% longer | Your Ignites last 14–27% longer | Your Ignites last 15–31% longer | Your Ignites last 23–46% longer |
+
+## Hood
+
+Helmet · Archer
+
+| Normal | Rare | Unique | Legendary |
+|:---:|:---:|:---:|:---:|
+| — | — | — | — |
+| 0 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+
+**Armour by tier** (at the lowest → highest item level of the tier)
+
+| | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
+|---|---|---|---|---|---|---|---|
+| — | Cloth Hood | 1–4 | 5 → 8 | 5 → 8 | 6 → 9 | 7 → 10 | 10–61 → 200–1,213 |
+| — | Leather Hood | 5–8 | 9 → 11 | 9 → 12 | 10 → 13 | 11 → 15 | 81–149 → 1,621–2,986 |
+| — | Hunter Hood | 9–12 | 12 → 15 | 13 → 16 | 14 → 17 | 16 → 19 | 174–253 → 3,480–5,058 |
+| — | Ranger Cowl | 13–16 | 16 → 19 | 17 → 19 | 18 → 21 | 21 → 24 | 281–368 → 5,612–7,352 |
+| — | Warden Hood | 17–20 | 19 → 22 | 20 → 23 | 22 → 25 | 25 → 29 | 398–491 → 7,955–9,826 |
+
+**Affixes it can roll** (21; Unique values ×1.25, Legendary ×1.5)
+
+| Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
+|---|---|---|---|---|
+| +# to maximum Life | +6–12 to maximum Life | +15–30 to maximum Life | +24–49 to maximum Life | +37–73 to maximum Life |
+| +# to maximum Mana | +5–10 to maximum Mana | +12–24 to maximum Mana | +19–38 to maximum Mana | +29–57 to maximum Mana |
+| +# to Armour | +3–8 to Armour | +7–19 to Armour | +11–30 to Armour | +17–46 to Armour |
+| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
+| Regenerate # Life per second | Regenerate 0.5–1.5 Life per second | Regenerate 1–3.1 Life per second | Regenerate 1.6–4.7 Life per second | Regenerate 2.3–7 Life per second |
+| Regenerate # Mana per second | Regenerate 0.5–1.5 Mana per second | Regenerate 0.9–2.8 Mana per second | Regenerate 1.3–4 Mana per second | Regenerate 2–6 Mana per second |
+| Regenerate # Stamina per second | Regenerate 1–3 Stamina per second | Regenerate 1.7–5.1 Stamina per second | Regenerate 2.4–7.2 Stamina per second | Regenerate 3.6–10.8 Stamina per second |
+| +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
+| +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
+| +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
+| +# to Dexterity | +2–5 to Dexterity | +3–7 to Dexterity | +4–10 to Dexterity | +6–15 to Dexterity |
+| +# to Intelligence | +2–5 to Intelligence | +3–7 to Intelligence | +4–10 to Intelligence | +6–15 to Intelligence |
+| +#% Fire Damage | +6–12% Fire Damage | +7–14% Fire Damage | +8–15% Fire Damage | +12–23% Fire Damage |
+| +#% Lightning Damage | +6–12% Lightning Damage | +7–14% Lightning Damage | +8–15% Lightning Damage | +12–23% Lightning Damage |
+| +#% Poison Damage | +6–12% Poison Damage | +7–14% Poison Damage | +8–15% Poison Damage | +12–23% Poison Damage |
+| +#% Frost Damage | +6–12% Frost Damage | +7–14% Frost Damage | +8–15% Frost Damage | +12–23% Frost Damage |
+| +# to Fire skills | +1 to Fire skills | +1 to Fire skills | +1 to Fire skills | +2 to Fire skills |
+| +# to Lightning skills | +1 to Lightning skills | +1 to Lightning skills | +1 to Lightning skills | +2 to Lightning skills |
+| +# to Poison skills | +1 to Poison skills | +1 to Poison skills | +1 to Poison skills | +2 to Poison skills |
+| +# to Frost skills | +1 to Frost skills | +1 to Frost skills | +1 to Frost skills | +2 to Frost skills |
+| Your Chill slows #% more | Your Chill slows 10–20% more | Your Chill slows 11–23% more | Your Chill slows 13–26% more | Your Chill slows 19–38% more |
+
+## Leather Boots
+
+Boots · Archer
+
+| Normal | Rare | Unique | Legendary |
+|:---:|:---:|:---:|:---:|
+| — | — | — | — |
+| 0 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+
+**Armour by tier** (at the lowest → highest item level of the tier)
+
+| | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
+|---|---|---|---|---|---|---|---|
+| — | Foot Wraps | 1–4 | 4 → 6 | 4 → 6 | 5 → 7 | 5 → 8 | 10–61 → 200–1,213 |
+| — | Soft Boots | 5–8 | 7 → 9 | 7 → 9 | 8 → 10 | 9 → 12 | 81–149 → 1,621–2,986 |
+| — | Hunter Boots | 9–12 | 10 → 12 | 10 → 13 | 11 → 14 | 13 → 15 | 174–253 → 3,480–5,058 |
+| — | Ranger Treads | 13–16 | 13 → 15 | 13 → 16 | 15 → 17 | 16 → 19 | 281–368 → 5,612–7,352 |
+| — | Warden Treads | 17–20 | 16 → 18 | 16 → 19 | 18 → 20 | 20 → 23 | 398–491 → 7,955–9,826 |
+
+**Affixes it can roll** (9; Unique values ×1.25, Legendary ×1.5)
+
+| Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
+|---|---|---|---|---|
+| +# to maximum Life | +6–12 to maximum Life | +15–30 to maximum Life | +24–49 to maximum Life | +37–73 to maximum Life |
+| +# to Armour | +3–8 to Armour | +7–19 to Armour | +11–30 to Armour | +17–46 to Armour |
+| +#% increased Movement Speed | +6–14% increased Movement Speed | +7–16% increased Movement Speed | +8–18% increased Movement Speed | +12–27% increased Movement Speed |
+| +# to maximum Stamina | +8–16 to maximum Stamina | +19–38 to maximum Stamina | +30–61 to maximum Stamina | +46–91 to maximum Stamina |
+| Regenerate # Stamina per second | Regenerate 1–3 Stamina per second | Regenerate 1.7–5.1 Stamina per second | Regenerate 2.4–7.2 Stamina per second | Regenerate 3.6–10.8 Stamina per second |
+| +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
+| +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
+| +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
+| +# to Dexterity | +2–5 to Dexterity | +3–7 to Dexterity | +4–10 to Dexterity | +6–15 to Dexterity |
+
+## Leather Gloves
+
+Gloves · Archer
+
+| Normal | Rare | Unique | Legendary |
+|:---:|:---:|:---:|:---:|
+| — | — | — | — |
+| 0 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+
+**Armour by tier** (at the lowest → highest item level of the tier)
+
+| | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
+|---|---|---|---|---|---|---|---|
+| — | Rag Wraps | 1–4 | 3 → 5 | 3 → 5 | 3 → 5 | 4 → 6 | 10–61 → 200–1,213 |
+| — | Leather Gloves | 5–8 | 5 → 7 | 5 → 7 | 6 → 8 | 7 → 9 | 81–149 → 1,621–2,986 |
+| — | Hunter Grips | 9–12 | 7 → 9 | 8 → 9 | 8 → 10 | 10 → 12 | 174–253 → 3,480–5,058 |
+| — | Ranger Bracers | 13–16 | 9 → 11 | 10 → 12 | 11 → 13 | 12 → 14 | 281–368 → 5,612–7,352 |
+| — | Warden Grips | 17–20 | 12 → 13 | 12 → 14 | 13 → 15 | 15 → 17 | 398–491 → 7,955–9,826 |
+
+**Affixes it can roll** (25; Unique values ×1.25, Legendary ×1.5)
+
+| Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
+|---|---|---|---|---|
+| +# to maximum Life | +6–12 to maximum Life | +15–30 to maximum Life | +24–49 to maximum Life | +37–73 to maximum Life |
+| +# to maximum Mana | +5–10 to maximum Mana | +12–24 to maximum Mana | +19–38 to maximum Mana | +29–57 to maximum Mana |
+| +# to Armour | +3–8 to Armour | +7–19 to Armour | +11–30 to Armour | +17–46 to Armour |
+| Adds +# Damage | Adds +1–3 Damage | Adds +2–7 Damage | Adds +4–11 Damage | Adds +6–17 Damage |
+| +#% increased Damage | +6–14% increased Damage | +7–17% increased Damage | +9–20% increased Damage | +13–30% increased Damage |
+| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +4–8% increased Attack Speed | +5–13% increased Attack Speed |
+| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
+| Regenerate # Mana per second | Regenerate 0.5–1.5 Mana per second | Regenerate 0.9–2.8 Mana per second | Regenerate 1.3–4 Mana per second | Regenerate 2–6 Mana per second |
+| Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
+| +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
+| +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
+| +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
+| +# to Dexterity | +2–5 to Dexterity | +3–7 to Dexterity | +4–10 to Dexterity | +6–15 to Dexterity |
+| +# to Intelligence | +2–5 to Intelligence | +3–7 to Intelligence | +4–10 to Intelligence | +6–15 to Intelligence |
+| +#% Fire Damage | +6–12% Fire Damage | +7–14% Fire Damage | +8–15% Fire Damage | +12–23% Fire Damage |
+| +#% Lightning Damage | +6–12% Lightning Damage | +7–14% Lightning Damage | +8–15% Lightning Damage | +12–23% Lightning Damage |
+| +#% Poison Damage | +6–12% Poison Damage | +7–14% Poison Damage | +8–15% Poison Damage | +12–23% Poison Damage |
+| +#% Frost Damage | +6–12% Frost Damage | +7–14% Frost Damage | +8–15% Frost Damage | +12–23% Frost Damage |
+| Fire Damage ignores #% of enemy Fire Resistance | Fire Damage ignores 5–10% of enemy Fire Resistance | Fire Damage ignores 6–11% of enemy Fire Resistance | Fire Damage ignores 6–13% of enemy Fire Resistance | Fire Damage ignores 10–19% of enemy Fire Resistance |
+| Lightning Damage ignores #% of enemy Lightning Resistance | Lightning Damage ignores 5–10% of enemy Lightning Resistance | Lightning Damage ignores 6–11% of enemy Lightning Resistance | Lightning Damage ignores 6–13% of enemy Lightning Resistance | Lightning Damage ignores 10–19% of enemy Lightning Resistance |
+| Poison Damage ignores #% of enemy Poison Resistance | Poison Damage ignores 5–10% of enemy Poison Resistance | Poison Damage ignores 6–11% of enemy Poison Resistance | Poison Damage ignores 6–13% of enemy Poison Resistance | Poison Damage ignores 10–19% of enemy Poison Resistance |
+| Frost Damage ignores #% of enemy Frost Resistance | Frost Damage ignores 5–10% of enemy Frost Resistance | Frost Damage ignores 6–11% of enemy Frost Resistance | Frost Damage ignores 6–13% of enemy Frost Resistance | Frost Damage ignores 10–19% of enemy Frost Resistance |
+| Your Ignites last #% longer | Your Ignites last 12–24% longer | Your Ignites last 14–27% longer | Your Ignites last 15–31% longer | Your Ignites last 23–46% longer |
+| Your Chill slows #% more | Your Chill slows 10–20% more | Your Chill slows 11–23% more | Your Chill slows 13–26% more | Your Chill slows 19–38% more |
+| +# to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +2 to maximum Poison stacks on an enemy |
 
 ## Necklace
 
@@ -362,7 +597,7 @@ Necklace · Any class
 | Gold Locket | 13–16 | 281–368 → 5,612–7,352 |
 | Jewelled Torc | 17–20 | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (13; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (33; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -377,8 +612,28 @@ Necklace · Any class
 | Regenerate # Mana per second | Regenerate 0.5–1.5 Mana per second | Regenerate 0.9–2.8 Mana per second | Regenerate 1.3–4 Mana per second | Regenerate 2–6 Mana per second |
 | +# to maximum Stamina | +8–16 to maximum Stamina | +19–38 to maximum Stamina | +30–61 to maximum Stamina | +46–91 to maximum Stamina |
 | Regenerate # Stamina per second | Regenerate 1–3 Stamina per second | Regenerate 1.7–5.1 Stamina per second | Regenerate 2.4–7.2 Stamina per second | Regenerate 3.6–10.8 Stamina per second |
-| +#% increased Rarity of Items found | +6–14% increased Rarity of Items found | +7–17% increased Rarity of Items found | +9–20% increased Rarity of Items found | +13–30% increased Rarity of Items found |
-| +#% increased Gold found | +10–25% increased Gold found | +12–30% increased Gold found | +14–36% increased Gold found | +21–53% increased Gold found |
+| +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
+| +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
+| +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
+| +# to Dexterity | +2–5 to Dexterity | +3–7 to Dexterity | +4–10 to Dexterity | +6–15 to Dexterity |
+| +# to Intelligence | +2–5 to Intelligence | +3–7 to Intelligence | +4–10 to Intelligence | +6–15 to Intelligence |
+| +# to all Attributes | +1–3 to all Attributes | +1–4 to all Attributes | +2–6 to all Attributes | +3–8 to all Attributes |
+| +#% Fire Damage | +6–12% Fire Damage | +7–14% Fire Damage | +8–15% Fire Damage | +12–23% Fire Damage |
+| +#% Lightning Damage | +6–12% Lightning Damage | +7–14% Lightning Damage | +8–15% Lightning Damage | +12–23% Lightning Damage |
+| +#% Poison Damage | +6–12% Poison Damage | +7–14% Poison Damage | +8–15% Poison Damage | +12–23% Poison Damage |
+| +#% Frost Damage | +6–12% Frost Damage | +7–14% Frost Damage | +8–15% Frost Damage | +12–23% Frost Damage |
+| Fire Damage ignores #% of enemy Fire Resistance | Fire Damage ignores 5–10% of enemy Fire Resistance | Fire Damage ignores 6–11% of enemy Fire Resistance | Fire Damage ignores 6–13% of enemy Fire Resistance | Fire Damage ignores 10–19% of enemy Fire Resistance |
+| Lightning Damage ignores #% of enemy Lightning Resistance | Lightning Damage ignores 5–10% of enemy Lightning Resistance | Lightning Damage ignores 6–11% of enemy Lightning Resistance | Lightning Damage ignores 6–13% of enemy Lightning Resistance | Lightning Damage ignores 10–19% of enemy Lightning Resistance |
+| Poison Damage ignores #% of enemy Poison Resistance | Poison Damage ignores 5–10% of enemy Poison Resistance | Poison Damage ignores 6–11% of enemy Poison Resistance | Poison Damage ignores 6–13% of enemy Poison Resistance | Poison Damage ignores 10–19% of enemy Poison Resistance |
+| Frost Damage ignores #% of enemy Frost Resistance | Frost Damage ignores 5–10% of enemy Frost Resistance | Frost Damage ignores 6–11% of enemy Frost Resistance | Frost Damage ignores 6–13% of enemy Frost Resistance | Frost Damage ignores 10–19% of enemy Frost Resistance |
+| +# to Fire skills | +1 to Fire skills | +1 to Fire skills | +1 to Fire skills | +2 to Fire skills |
+| +# to Lightning skills | +1 to Lightning skills | +1 to Lightning skills | +1 to Lightning skills | +2 to Lightning skills |
+| +# to Poison skills | +1 to Poison skills | +1 to Poison skills | +1 to Poison skills | +2 to Poison skills |
+| +# to Frost skills | +1 to Frost skills | +1 to Frost skills | +1 to Frost skills | +2 to Frost skills |
+| Your Ignites last #% longer | Your Ignites last 12–24% longer | Your Ignites last 14–27% longer | Your Ignites last 15–31% longer | Your Ignites last 23–46% longer |
+| Your Chill slows #% more | Your Chill slows 10–20% more | Your Chill slows 11–23% more | Your Chill slows 13–26% more | Your Chill slows 19–38% more |
+| +# to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +2 to maximum Poison stacks on an enemy |
+| Your Lightning arcs to # more enemy | Your Lightning arcs to 1 more enemy | Your Lightning arcs to 1 more enemy | Your Lightning arcs to 1 more enemy | Your Lightning arcs to 2 more enemies |
 
 ## Potions
 
@@ -394,4 +649,4 @@ Normal items use the tier name. Rare items take a random first and second word, 
 - **Rare, first word:** Grim, Dread, Storm, Blood, Raven, Ash, Iron, Gloom, Wolf, Bone, Rust, Ember, Hollow, Crow
 - **Rare, second word:** Bite, Fang, Ward, Edge, Shroud, Song, Call, Brand, Veil, Mark, Thorn, Grip, Stride, Cowl, Coil
 - **Unique suffix:** of the Watch, of Saint Aldo, of the Drowned, of Harrowmere, of the Gallows, of the Last Light, of the Tide, of Ravenhold
-- **Legendary:** Widow's Kiss, Sorrowmaker, The Black Tide, Oathbreaker, Hangman's Mercy, Emberheart, The Grey Pilgrim, Nightfall, Wolfsbane, Saint's Ruin
+- **Legendary:** Emberheart, Sorrowmaker, Widow's Kiss, The Black Tide, The Grey Pilgrim, Nightfall, Wolfsbane, Oathbreaker, Hangman's Mercy, The Matron's Prism, Wardenstride, The Herald's Veil, Glacierbreaker, Saint's Ruin

@@ -119,3 +119,5 @@ details table { margin-top: 8px; }
   .quest .cols { grid-template-columns: 1fr; }
   .bar { position: static; }
 }
+
+.t-dungeon { color: #9fdcff; border-color: #2a5a7a; }   /* Frostfang Glacier's quest */

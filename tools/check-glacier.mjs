@@ -120,4 +120,28 @@ for (const [s, i] of [['explode', 0], ['vault', 1]]) {
   Object.assign(q, { x: 802.5, z: 7, path: [] }); const b2 = q.hp; run(26, false); ok(q.hp === b2, 'stepping aside after the red line, the shard misses');
   q.hp = q.maxHp; c.atkCd = 0; Object.assign(q, { x: 800, z: 7, path: [] }); run(10, false); s2.handle('q1', { t: 'roll', x: 800, z: 9 }); const b3 = q.hp; run(8, false); ok(q.hp === b3 || evs.some(e => e.e === 'dodge'), 'a roll dodges it');
   Object.assign(q, { x: c.x + 2, z: c.z, path: [] }); c.bs = null; const d0 = Math.hypot(c.x - q.x, c.z - q.z); run(30); ok(Math.hypot(c.x - q.x, c.z - q.z) > d0 + 1, 'up close, it backs off'); }
+// ---- milestone 5: checkpoints, first clear, the bosses' Legendaries
+{ const { genItem, LEGENDARIES } = await import(R + 'items.js');
+  const s3 = new Sim(); s3.dev = true; const q = s3.addPlayer('c1', 'C', 0, 'archer', null); q.level = 20; s3.recalc(q); s3.enterDungeon(q, 'glacier');
+  const run = n => { for (let i = 0; i < n; i++) s3.tick(TICK); s3.events.length = 0; }, D3 = s3.dungeons.get(q.dg), id0 = D3.id;
+  s3.handle('c1', { t: 'dev', c: 'braziers' }); const M = [...s3.ents.values()].find(e => e.dg === id0 && e.kind === 'crystal_matron'); s3.damage(M, 1e9, q); run(2);
+  const rune = [...s3.loot.values()].find(l => l.rune); Object.assign(q, { x: rune.x, z: rune.z, path: [] }); s3.handle('c1', { t: 'pickup', id: rune.id }); run(3);
+  q.hp = 1; s3.damage(q, 1e9, null); run(20 * 5);
+  ok(q.hp > 0 && q.dg === id0 && s3.dungeons.has(id0) && Math.hypot(q.x - GLACIER.start.x, q.z - GLACIER.start.z) < 1, 'dying in the glacier: back at the Ice Gate of the same copy');
+  ok(D3.ob.open.icewall && D3.ob.runes === 1 && D3.ob.minis.matron === 1 && !walkable(s3.grids[q.zone], 886, -42) && walkable(s3.grids[q.zone], 800, -21), 'the braziers, the wall, the rune and the dead Matron all stay done');
+  // the Hollow Deep: death still ends the copy
+  s3.leaveDungeon(q); s3.enterDungeon(q, 'cave'); const cid = q.dg; q.hp = 1; s3.damage(q, 1e9, null); run(20 * 5); ok(!s3.dungeons.has(cid) && q.zone === 'town', 'dying in the Hollow Deep still ends it (you wake outside)');
+  // first clear: once
+  s3.enterDungeon(q, 'glacier'); s3.handle('c1', { t: 'dev', c: 'runes' }); run(2); const evs = []; const C = [...s3.ents.values()].find(e => e.dg === q.dg && e.kind === 'frost_colossus');
+  const xp0 = q.xp + q.level * 1e6; s3.damage(C, 1e9, q); evs.push(...s3.events); run(1);
+  ok(evs.some(e => e.e === 'firstclear') && [...s3.loot.values()].some(l => l.zone === q.zone && l.item?.rarity >= 2), 'first clear: bonus experience and a Unique at his feet');
+  s3.enterDungeon(q, 'glacier'); s3.handle('c1', { t: 'dev', c: 'runes' }); run(2); s3.events.length = 0; const C2 = [...s3.ents.values()].find(e => e.dg === q.dg && e.kind === 'frost_colossus'); s3.damage(C2, 1e9, q);
+  ok(!s3.events.some(e => e.e === 'firstclear') && q.clears.glacier === 2, 'the second clear is only counted');
+  const saved = JSON.parse(JSON.stringify(s3.serialize(q))), back = s3.addPlayer('c2', 'C', 0, 'archer', saved); ok(back.clears?.glacier === 2, 'clears are saved and loaded');
+  // the Legendaries: one each, never at random; Wardenstride and the Herald's Veil work
+  ok(['prism', 'wardenstride', 'heraldveil', 'glacierbreaker'].every(k => LEGENDARIES[k]?.boss), 'four named Legendaries, one per boss');
+  q.equip.boots = genItem(18, { leg: 'wardenstride', cls: 'archer' }); q.equip.helmet = genItem(18, { leg: 'heraldveil', cls: 'archer' }); s3.recalc(q);
+  const px = q.x; s3.knockBack(q, q.x - 1, q.z, 4); ok(q.x === px, 'Wardenstride: no knockback');
+  const W = s3.spawnEnemy({ kind: 'shard_golem', x: q.x + 1, z: q.z, lvl: [18, 18], pack: 't' }, q.zone, q.dg); q.hp = q.maxHp; s3.damage(q, 10, W); ok(!!W.fx?.chill, "The Herald's Veil: what hits you is chilled");
+  let own = 0; for (let i = 0; i < 300; i++) if (s3.miniLoot(q, { level: 18, kind: 'pale_herald' }).some(d => d.item?.leg === 'heraldveil')) own++; ok(own > 10 && own < 60, `the Herald drops her Veil now and then (${own} in 300)`); }
 console.log(process.exitCode ? 'glacier checks FAILED' : 'all glacier checks passed');

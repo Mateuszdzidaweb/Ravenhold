@@ -6,6 +6,7 @@ import { Sim, TICK } from '../shared/sim.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf } from '../shared/quests.js';
 import { buildGrid, ENEMY_SPAWNS } from '../shared/world.js';
 import { walkable, findPath } from '../shared/path.js';
+import { GLACIER } from '../shared/glacier.js';
 
 const problems = [];
 const g = buildGrid('town'), ok = (x, z) => walkable(g, x, z) && findPath(g, 2, 4, x, z)?.length;
@@ -55,6 +56,16 @@ function playStep(id) {
         for (const e of sim.ents.values()) if (e.kind !== 'player' && e.kind !== 'escort' && e.hp > 0 && Math.hypot(e.x - x.x, e.z - x.z) < 9) { e.armor = 0; sim.damage(e, 1e7, p, false, 'atk'); }
         tick();
       }
+      break;
+    }
+    case 'dungeon': {   // Frostfang Glacier, played through: in, the braziers (F), each guardian's rune, the Colossus, and out again
+      const D = () => sim.dungeons.get(p.dg), foe = k => [...sim.ents.values()].find(e => e.dg === p.dg && e.kind === k && e.hp > 0);
+      if (st.ev === 'enter') { goTo(142, 40); sim.handle('p1', { t: 'portal', id: 'glacier-in' }); tick(20 * 12); if (!D()) problems.push(`${id}: could not enter the glacier (level ${p.level})`); }
+      else if (st.ev === 'icewall') GLACIER.braziers.forEach(B => { p.zone = D().zone; goTo(B.x + 1.2, B.z); sim.handle('p1', { t: 'interact' }); flush(); });
+      else if (st.ev === 'rune') for (const k of ['crystal_matron', 'bridge_warden', 'pale_herald']) { const e = foe(k); if (!e) { problems.push(`${id}: no ${k}`); continue; }
+        e.armor = 0; e.shield = false; sim.damage(e, 1e9, p, false, 'atk'); tick();
+        for (const l of [...sim.loot.values()]) if (l.rune && l.owner === 'p1') { goTo(l.x, l.z); sim.handle('p1', { t: 'pickup', id: l.id }); tick(3); } }
+      else if (st.ev === 'boss') { const e = foe('frost_colossus'); if (!e) problems.push(`${id}: the Colossus never woke`); else { e.armour = false; sim.damage(e, 1e9, p, false, 'atk'); tick(); } sim.leaveDungeon(p); tick(); }
       break;
     }
     default: problems.push(`${id}: unknown step type ${st.type}`);

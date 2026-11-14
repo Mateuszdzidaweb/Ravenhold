@@ -13,6 +13,8 @@
 //               reach   {x, z, r, place, lore}  go to a place (lore: what you find there, shown on arrival)
 //               talk    {npc, say}               speak with someone (say: what they tell you)
 //               escort  {npc, path, hp}          walk someone safely along a path; they must not die
+//               dungeon {ev, dk?, goal?}         something done in a dungeon copy (Frostfang Glacier): ev 'enter', 'icewall',
+//                                                'rune' (goal: how many), 'boss'; dk: which dungeon (default 'glacier')
 //               equip / learn / bind / cast / potion / passive   tutorial actions (goal = how many)
 // `text` is the tracker line; `hint` (tutorial steps) says how to do it.
 //
@@ -43,7 +45,7 @@ export const WORLD_LORE = [
   { title: 'Wil Reed', text: 'Tamsin\'s brother, a garrison scout, vanished on the old road a year ago. His journal tells how Brannoc took him, how men in pale masks whose breath did not steam came to the warcamp, and how the strong prisoners were sent north to dig in the ice for the Pale King. His last letter asks Tamsin to live, and to watch the north road.' },
 ];
 
-export const CHAPTERS = { 1: 'Landfall', 2: 'The Carters\' Road', 3: 'The Deep Wilds', 4: 'Brannoc' };
+export const CHAPTERS = { 1: 'Landfall', 2: 'The Carters\' Road', 3: 'The Deep Wilds', 4: 'Brannoc', 5: 'The Frozen Host' };
 
 export const QUESTS = {
   // ---------------------------------------------------------------- Chapter I: Landfall (the tutorial)
@@ -241,6 +243,21 @@ export const QUESTS = {
     ],
     active: 'Brother Aldous, then Captain Hale. Then come back to me.', turnIn: ['A season, then. We will use it. Ravenhold is yours as much as anyone\'s now. This is the end of one story, not the last.'],
     reward: { xp: 1500, gold: 1000, items: [{ slot: 'amulet', rarity: 3, lvl: 15 }, { potion: 'hp_potion', qty: 5 }] } },
+
+  // ---------------------------------------------------------------- Chapter V: The Frozen Host (after Act 1; 14 Nov 2026)
+  glacier: { chapter: 5, title: 'The Frozen Host', from: 'hale', to: 'hale', after: 'smoke', level: 15, story: true,
+    offer: ['The scouts on the ridge saw lights inside the glacier under Frostfang. Pale lights, and men in pale masks going in, and not coming out.',
+      'Wil wrote that they took the prisoners north to dig in the ice. I think we know now where they were digging.',
+      'Something is gathering in there for the Pale King. My great-grandfather broke his crown on that ridge. Go in and break whatever they are making.'],
+    steps: [
+      { type: 'dungeon', ev: 'enter', text: 'Enter Frostfang Glacier', hint: 'The ice cave in the side of Frostfang Ridge, at the east edge of the wilds. Level 15 and up.' },
+      { type: 'dungeon', ev: 'icewall', text: 'Melt the Ice Wall', hint: 'Light the three braziers on the Frozen Lake: press F beside one, or hit it with a fire skill.' },
+      { type: 'dungeon', ev: 'rune', goal: 3, text: 'Frost Runes taken', hint: 'One from each guardian: the Crystal Matron (north), the Bridge Warden (east, over the crevasse), the Pale Herald (the shrine, south).' },
+      { type: 'dungeon', ev: 'boss', text: 'Defeat the Glacial Colossus', hint: 'Three Frost Runes break the Colossus Seal. Lead him past his burning braziers to melt his ice armour.' },
+    ],
+    active: 'Frostfang Glacier, in the ice cave on the ridge. Melt the wall, take the guardians\' runes, break the Colossus.', turnIn: ['A colossus of ice, raised for the Pale King. And you broke it, as Aldric broke his crown.',
+      'If he is building an army in the ice, he is closer than any of us wanted. The capital will have to listen now. Take this; you have earned more than I can pay.'],
+    reward: { xp: 3500, gold: 1500, items: [{ weapon: true, rarity: 2, lvl: 16 }, { slot: 'amulet', rarity: 2, lvl: 16 }, { potion: 'hp_potion', qty: 5 }] } },
 };
 export const ACT1 = Object.keys(QUESTS);
 

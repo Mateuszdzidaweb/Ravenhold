@@ -48,7 +48,7 @@ export function createQuestJournal({ player, potionIcon, onShowMap }) {
     const status = { active: 'In progress', ready: `Complete — return to ${npcName(Q.to)}`, offer: Q.auto ? 'Starts by itself' : `Offered by ${npcName(Q.from)}`, done: 'Completed' }[st];
     const story = st === 'offer' ? Q.offer?.join(' ') : st === 'done' ? Q.turnIn?.join(' ') : Q.active || Q.offer?.[0];
     $('.jr-detail').innerHTML = `<div class="jr-title"><h2>${esc(Q.title)}</h2><span class="jr-lv">Level ${Q.level}</span></div>
-      <p class="jr-meta">Chapter ${['I', 'II', 'III', 'IV'][Q.chapter - 1]} · ${esc(CHAPTERS[Q.chapter])} · ${typesOf(Q).join(', ')}</p>
+      <p class="jr-meta">Chapter ${['I', 'II', 'III', 'IV', 'V'][Q.chapter - 1]} · ${esc(CHAPTERS[Q.chapter])} · ${typesOf(Q).join(', ')}</p>
       <p class="jr-status ${st}">${esc(status)}</p>
       ${story ? `<p class="jr-story">${esc(story)}</p>` : ''}
       <h4>Objectives</h4><ol class="jr-steps">${steps}</ol>

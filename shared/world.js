@@ -645,6 +645,7 @@ export function questTargets(p) {
     else if (s.type === 'talk') { const N = QUEST_NPCS_FOR_WORLD[s.npc]; add(N.x, N.z, `Talk to ${N.name}`, 'talk'); }
     else if (s.type === 'collect') s.spots.forEach(([x, z], i) => { if (!p.qstate[id]?.got?.includes(i)) add(x, z, s.item, 'collect', 1.5); });
     else if (s.type === 'escort') { const [x, z] = s.path[s.path.length - 1]; add(x, z, s.text, 'escort', 3); }
+    else if (s.type === 'dungeon' && s.ev === 'enter') add(GLACIER.mouth.x, GLACIER.mouth.z, 'The ice cave on Frostfang Ridge', 'reach', 3);   // Frostfang Glacier's door
     else if (s.kinds) for (const R of regionsOf(s.kinds, Q.level)) add(R.x, R.z, s.text, 'hunt', R.r);
   }
   return out;

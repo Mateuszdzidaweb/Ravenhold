@@ -105,6 +105,7 @@ export const GLACIER = {
   outside: { x: 142, z: 40 },     // where you stand when you come out (or die in it)
   packs: [],                      // filled below from LIVES
   boss: { kind: 'frost_colossus', x: 910, z: -40, up: 1 }, minion: 'shard_golem',
+  checkpoint: true,               // dying here wakes you at the Ice Gate of your own copy, with everything you've done still done
   rule: 'gates',                  // progress by objectives (braziers, gates), not a full clear; the boss is there from the start
   braziers: BRAZIERS, gates: GATES, minis: MINIS, hallBraziers: HALL_BRAZIERS,
 };
