@@ -172,7 +172,7 @@ function objectives(g, out) {
   const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,170,90,1)'); gr.addColorStop(0.4, 'rgba(255,110,40,0.5)'); gr.addColorStop(1, 'rgba(255,80,20,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const stone = new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: 0.85, flatShading: true }), iron = new THREE.MeshStandardMaterial({ color: 0x2a2624, roughness: 0.6, metalness: 0.6, flatShading: true });
-  const braziers = G.braziers.map((B, i) => {
+  const makeBrazier = (B, i) => {
     const b = new THREE.Group(); b.position.set(B.x, 0, B.z); g.add(b);
     const add = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = true; m.receiveShadow = true; b.add(m); return m; };
     add(new THREE.CylinderGeometry(0.42, 0.55, 0.7, 7), stone, 0.35);
@@ -190,7 +190,11 @@ function objectives(g, out) {
     const pick = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2, 1.6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(B.x, 1, B.z); g.add(pick);
     pick.userData.brazier = i;
     return { pick, coalMat, frost, glow, halo, em, lit: false };
-  });
+  };
+  const light = (b, lit) => { b.lit = lit; b.em.rate = lit ? 34 : 0; b.coalMat.emissive.set(lit ? 0xff5a14 : 0x2a0a02); b.coalMat.emissiveIntensity = lit ? 2.2 : 0.4; b.frost.visible = !lit; b.glow.material.opacity = lit ? 0.6 : 0; b.halo.material.opacity = lit ? 0.45 : 0; };
+  const braziers = G.braziers.map(makeBrazier);
+  // the Colossus's hall: four braziers that always burn (his ice armour melts beside them)
+  const hall = (G.hallBraziers || []).map(B => { const b = makeBrazier(B, -1); b.pick.removeFromParent(); light(b, true); return b; });
   // the Ice Wall: blocks of clear blue ice across each barrier, jagged spikes along the top; bottoms at y = 0 so it can sink
   const BLOCK = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), wallMat = iceMat(0xbfe6ff, { emissive: 0x1a4a6a, emissiveIntensity: 0.7, roughness: 0.1, transparent: true, opacity: 0.88 });
   const sealMat = iceMat(0x8cb8ff, { emissive: 0x2a5ab0, emissiveIntensity: 1.1, roughness: 0.08, transparent: true, opacity: 0.9 });
@@ -210,11 +214,10 @@ function objectives(g, out) {
     return { gate, grp, open: false, melt: 0, pts: blocks.map(b => [b.x, b.z]), runes };
   });
   return {
-    braziers, walls,
+    braziers, walls, hall,
     // the server's state: br = lit flags, open = ids of opened gates. `fresh`: show it as it is, no effects (just went in)
     set(ob, fresh) {
-      braziers.forEach((b, i) => { const lit = !!ob?.br?.[i]; if (lit === b.lit) return; b.lit = lit;
-        b.em.rate = lit ? 34 : 0; b.coalMat.emissive.set(lit ? 0xff5a14 : 0x2a0a02); b.coalMat.emissiveIntensity = lit ? 2.2 : 0.4; b.frost.visible = !lit; b.glow.material.opacity = lit ? 0.6 : 0; b.halo.material.opacity = lit ? 0.45 : 0; });
+      braziers.forEach((b, i) => { const lit = !!ob?.br?.[i]; if (lit !== b.lit) light(b, lit); });
       walls.forEach(w => { for (const r of w.runes) r.m.material = r.k < (ob?.ru || 0) ? runeOn : runeOff;
         const open = !!ob?.open?.includes(w.gate.id); if (open === w.open) return; w.open = open;
         if (!open) { w.grp.visible = true; w.grp.scale.y = 1; w.melt = 0; } else if (fresh) { w.grp.visible = false; } else w.melt = 0.0001; });
@@ -222,7 +225,7 @@ function objectives(g, out) {
     // the wall sinking and clearing as it melts (2.5 s)
     tick(dt, time, camera) {
       for (const w of walls) if (w.melt > 0 && w.grp.visible) { w.melt += dt / 2.5; const k = Math.min(1, w.melt); w.grp.scale.y = 1 - k * k; w.grp.position.y = -k * 0.3; if (k >= 1) { w.grp.visible = false; w.melt = 0; } }
-      for (const b of braziers) if (b.lit) { b.halo.quaternion.copy(camera.quaternion); const f = 0.85 + 0.15 * Math.sin(time * 9 + b.em.pos.x) * Math.sin(time * 5.3); b.glow.material.opacity = 0.55 * f; b.halo.material.opacity = 0.42 * f; }
+      for (const b of braziers.concat(hall)) if (b.lit) { b.halo.quaternion.copy(camera.quaternion); const f = 0.85 + 0.15 * Math.sin(time * 9 + b.em.pos.x) * Math.sin(time * 5.3); b.glow.material.opacity = 0.55 * f; b.halo.material.opacity = 0.42 * f; }
     },
   };
 }

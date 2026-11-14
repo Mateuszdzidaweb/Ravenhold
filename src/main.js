@@ -256,6 +256,15 @@ function makeView(d) {
   return v;
 }
 const SHIELD = { geo: new THREE.IcosahedronGeometry(1.75, 1), mat: new THREE.MeshBasicMaterial({ color: 0xb890ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, wireframe: false }) };
+const ARMOUR = { geo: new THREE.IcosahedronGeometry(1.7, 0), mat: new THREE.MeshStandardMaterial({ color: 0xbfe8ff, emissive: 0x2a6a9a, emissiveIntensity: 0.8, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.35, flatShading: true, depthWrite: false }) };
+// the Colossus's icicles: a few cones drop from above onto the red circles just before the ice lands (shared shape and material)
+const ICICLE = { geo: new THREE.ConeGeometry(0.4, 2.4, 6).rotateX(Math.PI).translate(0, 1.2, 0), mat: new THREE.MeshStandardMaterial({ color: 0xd8f2ff, emissive: 0x2a6a9a, emissiveIntensity: 0.6, roughness: 0.1, flatShading: true }), live: [] };
+function dropIcicle(x, z, land) { const m = new THREE.Mesh(ICICLE.geo, ICICLE.mat); m.position.set(x, 14, z); m.visible = false; scene.add(m); ICICLE.live.push({ m, t: -land, x, z }); }
+function tickIcicles(dt) {
+  for (let i = ICICLE.live.length - 1; i >= 0; i--) { const I = ICICLE.live[i]; I.t += dt; if (I.t < -0.3) continue;
+    I.m.visible = true; I.m.position.y = Math.max(0, 14 * (-I.t / 0.3));
+    if (I.t >= 0) { scene.remove(I.m); ICICLE.live.splice(i, 1); fx.shatter(new THREE.Vector3(I.x, 0, I.z), 0.55); } }
+}
 const d2label = k => (BODY[k] || BODY.default)[0];
 function removeView(v) { scene.remove(v.c.root); v.ice?.userData.dispose?.(); v.el.remove(); v.bubble?.el.remove(); v.hit.geometry.dispose(); v.hit.material.dispose(); if (v.d.k !== 'player') v.c.dispose?.(); }   // free what the view made (dungeon copies bring new creatures every run)
 
@@ -421,7 +430,7 @@ function questRows(m, all = false) {
       if (!open.includes('icewall')) rows.push({ title: GLACIER.name, task: 'Light the braziers', count: `${lit}/${of}`, hint: 'Press F beside one, or hit it with a fire skill. Together they melt the Ice Wall.' });
       if (!open.includes('colossus')) rows.push({ title: open.includes('icewall') ? GLACIER.name : '', task: 'Frost Runes', count: `${ru}/${GLACIER.minis.length}`,
         hint: left.length ? 'Guardians: ' + left.map(M => `${ENEMY[M.kind].name.replace(/^The /, 'the ')} (${M.where})`).join(', ') + '.' : 'Pick up the Frost Runes the guardians dropped.' });
-      else rows.push({ title: GLACIER.name, task: 'Defeat the Glacial Colossus', count: '', hint: 'The Colossus Seal is broken. He waits in his hall, north-east.' });
+      else rows.push({ title: GLACIER.name, task: 'Defeat the Glacial Colossus', count: '', hint: !D.bp ? 'The Colossus Seal is broken. He waits in his hall, north-east.' : D.bp === 1 ? 'Step out of the red circles: icicles fall.' : D.bp === 2 ? (D.ba ? 'Ice armour: lead him past one of the burning braziers in his hall.' : 'His armour is broken: hit him hard before it forms again.') : 'Whiteout: keep moving, and kill the golems that come.' });
     }
   }
   else if (D) rows.push({ title: CAVE.name, task: D.ph === 'clear' ? 'Kill all the monsters in the cave' : D.ph === 'boss' ? 'Defeat The Hollow King' : 'The cave is cleared', count: D.ph === 'clear' ? `${D.k}/${D.n}` : D.ph === 'boss' ? '' : '✓', hint: D.ph === 'boss' ? 'He waits in the deepest chamber.' : D.ph === 'clear' ? '' : 'Take the treasure and leave by the cave mouth.', done: D.ph === 'done' });
@@ -564,7 +573,8 @@ function handleEvent(e) {
       if (!v) break;
       if (!e.dot) { snd.play('hit', v); if (e.crit) snd.play('crit', v); if (mine && Math.random() < 0.3) snd.play('grunt', v, { gain: 0.6 }); }
       if (e.dot) { if (mine || e.by === myId) floatText(headPos(v, 1.9), e.dmg, mine ? 'hurt' : e.dot === 'fire' ? 'burn' : 'venom'); break; }
-      if (v.d.sh && e.by === myId && !(shieldHintAt > time)) { shieldHintAt = time + 6; notice('Shielded: break her crystal pillars first'); }
+      if (v.d.ms && e.by === myId && !(shieldHintAt > time)) { shieldHintAt = time + 6; notice('Shielded: break her crystal pillars first'); }
+      if (v.d.ia && e.by === myId && !(shieldHintAt > time)) { shieldHintAt = time + 6; notice('Ice armour: lead him past a burning brazier'); }
       v.c.hurt(); if (GOLEM.test(v.d.k)) fx.iceChips(headPos(v, 1.25), e.crit ? 18 : 10); else fx.blood(headPos(v, 1.25), e.crit ? 22 : 12);
       if (e.by) { const a = ents.get(e.by); if (a && a.d.k === 'player') fx.sparks(headPos(v, 1.3), 5); }
       if (mine || e.by === myId || v.zone === myZone) floatText(headPos(v, 2.1), e.dmg + (e.crit ? '!' : ''), mine ? 'hurt' : e.crit ? 'crit' : 'dmg');
@@ -610,6 +620,13 @@ function handleEvent(e) {
       toast(seal ? `${e.name} breaks<br><small style="font-size:18px">The way into the Colossus's hall is open</small>` : `${e.name} melts<br><small style="font-size:18px">The ways north and east are open</small>`);
       log(seal ? `<b>${e.name}</b> breaks under the three runes. The way into the Hall of the Colossus is open.` : `<b>${e.name}</b> melts away. The ways north to the Crystal Grotto and east to the Crevasse are open.`, 'quest');
       snd.ui('quest', { gain: 0.8 }); const w = world.glacierObj?.walls.find(q => q.gate.id === e.g); if (w) { snd.play('icecrack', { x: w.pts[0][0], z: w.pts[0][1] }, { gain: 1, rate: 0.8, far: 60 }); w.pts.forEach(([x, z], i) => i % 2 || fx.shatter(new THREE.Vector3(x, 0, z), 0.9)); } shake = 0.35; } break;
+    case 'icicles': if (v?.zone === myZone) { for (const [x, z] of e.pts) { fx.warn(x, z, e.r, e.t); dropIcicle(x, z, e.t); } snd.play('icecast', v, { rate: 0.6, gain: 0.8, far: 40 }); setTimeout(() => snd.play('shatter', me || v, { gain: 0.9, rate: 0.9 }), e.t * 1000); } break;
+    case 'phase': if (v?.zone === myZone) { shake = 0.5; snd.play('roar', v, { rate: 0.55, gain: 1.1, far: 60 });
+      if (e.n === 2) { toast('His ice armour forms<br><small style="font-size:18px">Lead him past a burning brazier to melt it</small>'); log('The Colossus grows a shell of ice. It melts beside the burning braziers in his hall.', 'quest'); }
+      if (e.n === 3) { toast('The storm breaks<br><small style="font-size:18px">Whiteouts, and golems out of the snow</small>'); log('The Colossus calls the storm: whiteouts, and Shard Golems out of the snow. He strikes faster now.', 'quest'); } } break;
+    case 'armour': if (v?.zone === myZone) { if (e.on) notice('His ice armour forms again'); else { notice('His ice armour shatters!'); fx.shatter(new THREE.Vector3(e.x, 0, e.z), 2.2); snd.play('shatter', v, { gain: 1, rate: 0.8, far: 60 }); snd.play('icecrack', v, { gain: 0.8, far: 60 }); shake = 0.3; } } break;
+    case 'whiteout': if (mine) whiteout(e.t); break;
+    case 'enrage': if (v?.zone === myZone) { toast('The Colossus rages<br><small style="font-size:18px">His blows are far harder now</small>'); log('The Colossus rages: every blow far harder now.', 'quest'); snd.play('roar', v, { rate: 0.5, gain: 1.2, far: 80 }); shake = 0.6; } break;
     case 'minidown': if (mine) { toast(`${e.name} falls<br><small style="font-size:18px">Take the Frost Rune</small>`); log(`<b>${e.name}</b> falls, and a Frost Rune lies where it stood.`, 'quest'); snd.ui('quest', { gain: 0.7 }); } break;
     case 'rune': if (mine) { snd.play('icecast', me, { gain: 0.9, rate: 1.2 }); notice(`Frost Rune (${e.n}/${e.of})`); log(e.n < e.of ? `You take a Frost Rune (${e.n}/${e.of}).` : 'You hold all three Frost Runes. The Colossus Seal gives way.', 'quest'); } break;
     case 'regrow': if (myZone === 'glacier') { fx.sparkle(new THREE.Vector3(e.x, 0, e.z), 0xb890ff); snd.play('icecrack', { x: e.x, z: e.z }, { gain: 0.6, rate: 1.3 }); if (ents.get(e.id)?.d.aggro !== undefined) notice('The Matron grows a crystal pillar back'); } break;
@@ -907,6 +924,7 @@ function drawMinimap() {
     const G2 = world.glacierObj; mx.lineCap = 'round';
     for (const w of G2.walls) if (!w.open) for (const t of w.gate.segs) { for (const [lw, col] of [[9, '#0c2230'], [6, '#bfe6ff']]) { mx.strokeStyle = col; mx.lineWidth = lw; mx.beginPath(); mx.moveTo((t.x1 - b.minX) * S, (t.z1 - b.minZ) * S); mx.lineTo((t.x2 - b.minX) * S, (t.z2 - b.minZ) * S); mx.stroke(); } }
     G2.braziers.forEach((br, i) => { const B = GLACIER.braziers[i]; dot(B.x, B.z, br.lit ? 8 : 7, br.lit ? '#ff8a2a' : '#3a3634', br.lit ? '#ffe0a0' : '#c8a25a'); });
+    for (const B of GLACIER.hallBraziers) dot(B.x, B.z, 7, '#ff8a2a', '#ffe0a0');
   }
   for (const t of lastTps) if (t[2] === myZone) dot(t[3], t[4], t[0] === myId ? 8 : 6, t[0] === myId ? '#3a8cff' : '#6a5ac8', '#d8ecff');   // town portals
   if (myZone === 'town') for (const q of questNpcs) if (q.has) dot(q.n.x, q.n.z, 9, '#ffd060', '#3a2a00');
@@ -949,7 +967,14 @@ function updatePrompt() {
   const G2 = myZone === 'glacier' && me?.hp > 0 && world.glacierObj;
   promptEl.classList.toggle('on', !!G2 && G2.braziers.some((b, i) => !b.lit && Math.hypot(GLACIER.braziers[i].x - me.x, GLACIER.braziers[i].z - me.z) < 2.6));
 }
-let questGoals = [], glacierFresh = true, shieldHintAt = 0;   // glacierFresh: the next glacier state is shown as it is, without effects (just went in)
+let questGoals = [], glacierFresh = true, shieldHintAt = 0;
+// the whiteout (the Colossus's last phase): the snow closes in round you for a few seconds, and blows harder
+const whiteEl = Object.assign(document.createElement('div'), { className: 'whiteout' }); canvas.after(whiteEl);   // over the world, under the HUD
+function whiteout(sec) {
+  whiteEl.classList.add('on'); notice('Whiteout!');
+  const snow = emitters.filter(q => q.zone === 'glacier' && (q.type === 'snow' || q.type === 'gust')); snow.forEach(q => { q.base ??= q.rate; q.rate = q.base * 3; });
+  setTimeout(() => { whiteEl.classList.remove('on'); snow.forEach(q => { q.rate = q.base; }); }, sec * 1000);
+}   // glacierFresh: the next glacier state is shown as it is, without effects (just went in)
 // the guide in the world: a pillar of light where you have to go (places to reach, the end of an escort);
 // the way there is shown on the minimap and the world map
 const guide = (() => {
@@ -1046,8 +1071,10 @@ function frame(now = performance.now()) {
     v.c.root.position.set(v.x, 0, v.z); v.c.root.rotation.y = v.rot; v.c.root.visible = v.zone === myZone && !(v.gone && v.d.hp <= 0);   // gone: a golem that shattered
     if (v.c.root.visible && v.d.k !== 'player') { VIEW_S.center.set(v.x, 1, v.z); if (!VIEW.intersectsSphere(VIEW_S)) v.c.root.visible = false; } // off screen: don't draw or animate it (character models never cull themselves, and the wilds hold ~90 creatures)
     const frozen = !!(v.d.hp > 0 && (v.d.fx & 8)), [, br, bh] = BODY[v.d.k] || BODY.default;
-    if (v.d.sh && !v.shieldM) { v.shieldM = new THREE.Mesh(SHIELD.geo, SHIELD.mat); v.shieldM.position.y = 1.9; v.c.root.add(v.shieldM); }   // the Crystal Matron's shield
-    if (v.shieldM) { v.shieldM.visible = !!v.d.sh && v.d.hp > 0; if (v.shieldM.visible) v.shieldM.rotation.y += dt * 0.6; }
+    if (v.d.ms && !v.shieldM) { v.shieldM = new THREE.Mesh(SHIELD.geo, SHIELD.mat); v.shieldM.position.y = 1.9; v.c.root.add(v.shieldM); }   // the Crystal Matron's shield
+    if (v.shieldM) { v.shieldM.visible = !!v.d.ms && v.d.hp > 0; if (v.shieldM.visible) v.shieldM.rotation.y += dt * 0.6; }
+    if (v.d.ia && !v.armourM) { v.armourM = new THREE.Mesh(ARMOUR.geo, ARMOUR.mat); v.armourM.position.y = 1.5; v.c.root.add(v.armourM); }   // the Colossus's ice armour
+    if (v.armourM) { v.armourM.visible = !!v.d.ia && v.d.hp > 0; if (v.armourM.visible) v.armourM.rotation.y -= dt * 0.3; }
     if (!frozen && v.c.root.visible) v.c.update(dt, v.d.hp > 0 ? (v.d.st === 'run' || v.d.st === 'walk' ? Math.max(sp, 0.5) : sp * 0.3) : 0, v.d.st === 'fight');
     if (frozen && !v.ice) { // sized from the creature's body (BODY): a wolf is low, a man tall and narrow
       if (DARK) v.ice = fx.frost.encase(br, bh);   // a block of ice with crystals jutting out of it (frost.js)
@@ -1122,6 +1149,7 @@ function frame(now = performance.now()) {
   updateHud();
   mapT -= dt; if (mapT <= 0) { mapT = 0.08; drawMinimap(); if (worldMap.isOpen()) worldMap.draw(); updatePrompt(); } updateGuide();
   if (myZone === 'glacier') world.glacierObj?.tick(dt, time, camera);
+  if (ICICLE.live.length) tickIcicles(dt);
   post.grade.uniforms.uTime.value = time % 10;
   if (fxOn) post.render(); else renderer.render(scene, camera);
   frames++; fpsT += dt; if (fpsT > 0.5) { $('fps').textContent = Math.round(frames / fpsT); frames = 0; fpsT = 0; }

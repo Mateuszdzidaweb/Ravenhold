@@ -71,6 +71,20 @@ Object.assign(p, { x: runes[2].x, z: runes[2].z, path: [] }); sim.handle(p.id, {
 ok(D.ob.runes === 3 && D.ob.open.colossus && D.phase === 'boss', 'the third rune opens the seal, phase ' + D.phase);
 ok(!!ent('frost_colossus') && ev.some(e => e.e === 'bossrise'), 'the Colossus wakes');
 ok(!!findPath(g, 858, -52, 906, -38)?.length, 'his hall is reachable');
+// ---- milestone 3: the Colossus's own fight
+{ const C = ent('frost_colossus'), still = () => { p.hp = p.maxHp; }; Object.assign(p, { x: C.x - 6, z: C.z, path: [] }); C.aggro = p.id; C.swungAt = -9;
+  let ice = null; for (let i = 0; i < 200 && !ice; i++) { sim.tick(TICK); still(); ice = sim.events.find(e => e.e === 'icicles'); flush(); }
+  ok(!!ice && ice.pts.length >= 3 && ice.pts.length <= 5, `phase 1: icicles, ${ice?.pts.length} red circles round you`);
+  const hp1 = p.hp; Object.assign(p, { x: ice.pts[0][0], z: ice.pts[0][1], path: [] }); for (let i = 0; i < 30; i++) { sim.tick(TICK); flush(); } ok(p.hp < hp1, 'standing in a circle when the ice falls hurts');
+  C.hp = C.maxHp * 0.55; C.swungAt = -9; tick(2); ok(C.armour && ev.some(e => e.e === 'phase' && e.n === 2), 'phase 2: ice armour');
+  let h0 = C.hp; sim.damage(C, 100, p); const armoured = h0 - C.hp; ok(armoured < 40, `armoured, a 100 hit does ${armoured.toFixed(0)}`);
+  const HB = GLACIER.hallBraziers[0]; Object.assign(C, { x: HB.x + 1.5, z: HB.z, path: [] }); tick(2); ok(!C.armour && ev.some(e => e.e === 'armour' && e.on === 0), 'led past a burning brazier, the armour shatters');
+  h0 = C.hp; sim.damage(C, 100, p); ok(h0 - C.hp > armoured * 2, `unarmoured, a 100 hit does ${(h0 - C.hp).toFixed(0)}`);
+  Object.assign(C, { x: 906, z: -38 }); C.bs.armourT = 0.1; tick(4); ok(C.armour, 'and it forms again');
+  C.hp = C.maxHp * 0.25; C.swungAt = -9; tick(4); ok(ev.some(e => e.e === 'whiteout') && C.atkMul === 0.7 && !C.armour, 'phase 3: a whiteout, faster swings, no armour');
+  ok([...sim.ents.values()].filter(e => e.dg === D.id && e.minion && e.kind === 'shard_golem' && e.hp > 0).length > 0, 'Shard Golems join him');
+  const m0 = C.dmgMul; C.bs.fightT = 419.9; tick(2); ok(ev.some(e => e.e === 'enrage') && C.dmgMul > m0 * 2, 'after 7 minutes he rages');
+}
 sim.damage(ent('frost_colossus'), 1e9, p); tick(); ok(D.phase === 'done', 'the Colossus falls: done');
 // leaving cleans the copy's grid up
 const zone = p.zone; sim.leaveDungeon(p); tick();

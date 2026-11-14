@@ -89,6 +89,10 @@ export function gateCovers(gate, x, z, pad = 0) {
     return Math.hypot(x - t.x1 - dx * k, z - t.z1 - dz * k) <= r; });
 }
 
+// ---- the Colossus's hall (milestone 3): four fire braziers, always burning. His ice armour (from 60% of his life) melts
+// when he walks within reach of one: lead him past them
+export const HALL_BRAZIERS = [{ x: 912.4, z: -31.6 }, { x: 912.4, z: -44.4 }, { x: 899.6, z: -31.6 }, { x: 899.6, z: -44.4 }];
+
 export const GLACIER = {
   key: 'glacier', zone: 'glacier', name: 'Frostfang Glacier', minLevel: 15, outdoor: true,
   bounds: { minX: 696, maxX: 930, minZ: -76, maxZ: 60 },
@@ -99,7 +103,7 @@ export const GLACIER = {
   packs: [],                      // filled below from LIVES
   boss: { kind: 'frost_colossus', x: 910, z: -40, up: 1 }, minion: 'shard_golem',
   rule: 'gates',                  // progress by objectives (braziers, gates), not a full clear; the boss is there from the start
-  braziers: BRAZIERS, gates: GATES, minis: MINIS,
+  braziers: BRAZIERS, gates: GATES, minis: MINIS, hallBraziers: HALL_BRAZIERS,
 };
 export const inGlacier = (x, z, margin = 0) => insideDungeon(GLACIER, x, z, margin);
 // a named place (room or area) by id

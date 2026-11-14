@@ -2,7 +2,7 @@
 // An archer of level 15, 16 and 18 (Explosive Arrow and Power Shot at rank 5, cast whenever there's mana), wearing rare gear a level below (bow, four armour pieces, amulet) and carrying five
 // healing potions (drunk below 40% life), fights each area's creatures, each guardian and the Colossus in the shared sim.
 // Two players: one stands and shoots; one plays like a person: shoots the Matron's pillars first, steps (or rolls) out of
-// red circles, and rolls back whenever a creature gets within reach and a roll is ready (otherwise it keeps shooting).
+// red circles (and icicles), leads the Colossus past a burning brazier when he's armoured, and rolls back whenever a creature gets within reach and a roll is ready (otherwise it keeps shooting).
 // Prints, per fight: survived?, time, potions, damage taken per second, and the most creatures on you at once.
 import { Sim, TICK } from '../shared/sim.js';
 import { genItem, genPotion } from '../shared/items.js';
@@ -33,12 +33,16 @@ function fight(lvl, kite, setup) {
     if (p.hp < p.maxHp * 0.4 && !(p.potCd > 0)) sim.handle('p1', { t: 'potion', kind: 'hp' });
     const close = near[0] && Math.hypot(near[0].x - p.x, near[0].z - p.z) < (near[0].def.reach || 1.6) + 1.2, inCircle = teles.find(c => Math.hypot(c.x - p.x, c.z - p.z) < c.r + 0.6);
     const pillar = kite && [...sim.ents.values()].filter(e => e.hp > 0 && e.kind === 'crystal_pillar' && e.zone === p.zone).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];   // regrown ones too
-    if (kite && inCircle) { const to = away(inCircle.x, inCircle.z, inCircle.r + 1.5 - Math.hypot(inCircle.x - p.x, inCircle.z - p.z)); if (!(p.rollCd > 0) && p.st >= 25) sim.handle('p1', { t: 'roll', ...to }); else if (!p.path?.length) sim.handle('p1', { t: 'move', ...to }); }
+    const armoured = kite && foes.find(e => e.armour && e.hp > 0);
+    if (armoured && !inCircle) {   // the Colossus in ice armour: go round to the far side of the nearest burning brazier, so he follows through it
+      const B = GLACIER.hallBraziers.slice().sort((a, b) => Math.hypot(a.x - armoured.x, a.z - armoured.z) - Math.hypot(b.x - armoured.x, b.z - armoured.z))[0], a = Math.atan2(B.x - armoured.x, B.z - armoured.z), to = { x: B.x + Math.sin(a) * 2.5, z: B.z + Math.cos(a) * 2.5 };
+      if (Math.hypot(to.x - p.x, to.z - p.z) > 1 && (!p.path?.length || p.target)) sim.handle('p1', { t: 'move', ...to }); }
+    else if (kite && inCircle) { const to = away(inCircle.x, inCircle.z, inCircle.r + 1.5 - Math.hypot(inCircle.x - p.x, inCircle.z - p.z)); if (!(p.rollCd > 0) && p.st >= 25) sim.handle('p1', { t: 'roll', ...to }); else if (!p.path?.length) sim.handle('p1', { t: 'move', ...to }); }
     else if (kite && close && !(p.rollCd > 0) && p.st >= 25) sim.handle('p1', { t: 'roll', ...away(near[0].x, near[0].z, 5) });   // back off with a roll when one's ready; otherwise keep shooting
     else { const tgt = pillar || near[0] || foes.filter(e => e.hp > 0).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
       if (tgt && p.mp >= 16 && !(p.cds.explode > 0) && !p.skill && Math.hypot(tgt.x - p.x, tgt.z - p.z) < 12) sim.handle('p1', { t: 'cast', s: 'explode', x: tgt.x, z: tgt.z });   // Explosive Arrow whenever there's mana
       else if (tgt && p.target !== tgt.id && !p.skill) sim.handle('p1', { t: 'attack', id: tgt.id }); }
-    sim.tick(TICK); for (const ev of sim.events) if (ev.e === 'tele') teles.push({ x: ev.x, z: ev.z, r: ev.r, t: ev.t }); sim.events.length = 0; t += TICK;
+    sim.tick(TICK); for (const ev of sim.events) { if (ev.e === 'tele') teles.push({ x: ev.x, z: ev.z, r: ev.r, t: ev.t }); if (ev.e === 'icicles') for (const [x, z] of ev.pts) teles.push({ x, z, r: ev.r, t: ev.t }); } sim.events.length = 0; t += TICK;
     if (p.hp < hp) taken += hp - p.hp; hp = p.hp;
     if (process.env.TRACE && Math.abs(t % 15) < TICK) console.log(`  t${t.toFixed(0)} me ${p.x.toFixed(1)},${p.z.toFixed(1)} hp${p.hp|0} mp${p.mp|0} tgt ${sim.ents.get(p.target)?.kind || '-'} skill ${p.skill || '-'} roll ${!!p.roll} | ` + [...sim.ents.values()].filter(e => e.hp > 0 && e.kind !== 'player' && e.zone === p.zone).map(e => `${e.kind}:${e.hp|0}@${e.x.toFixed(0)},${e.z.toFixed(0)}`).join(' ') + ` sh:${foes.some(e => e.shield)}`);
   }

@@ -60,7 +60,7 @@ export const ENEMY = {
   // best). Tuned 14 Nov 2026 with npm run balance:glacier: a level-15 archer in rare gear should get through with potions
   shard_golem: { name: 'Shard Golem', hp: 60, dmg: [3, 5], speed: 2.3, atkRate: 1.2, xp: 48, aggro: 5.5, reach: 1.7, hit: 0.3, pack: true, resist: { frost: 25 } },
   ice_golem: { name: 'Ice Golem', hp: 220, dmg: [8, 12], speed: 1.25, atkRate: 2.3, xp: 135, aggro: 6, reach: 2.3, hit: 0.5, pack: true, resist: { frost: 25 } },   // slow, heavy blows
-  frost_colossus: { name: 'The Glacial Colossus', hp: 1100, dmg: [7, 11], speed: 1.5, atkRate: 2.3, xp: 950, aggro: 18, reach: 3.4, hit: 0.55, roar: 2.0, elite: true, boss: true, resist: { frost: 35 } },
+  frost_colossus: { name: 'The Glacial Colossus', hp: 1800, dmg: [7, 11], speed: 1.5, atkRate: 2.3, xp: 950, aggro: 18, reach: 3.4, hit: 0.55, roar: 2.0, elite: true, boss: true, resist: { frost: 35 } },
   // Frostfang Glacier's three guardians (milestone 2, 14 Nov 2026), each holding a Frost Rune; their fights are in BOSS_AI
   crystal_matron: { name: 'The Crystal Matron', hp: 650, dmg: [4, 7], speed: 1.5, atkRate: 1.8, xp: 520, aggro: 9, reach: 2.3, hit: 0.5, elite: true, mini: true, resist: { frost: 25 } },
   crystal_pillar: { name: 'Crystal Pillar', hp: 70, dmg: [0, 0], speed: 0, atkRate: 99, xp: 20, aggro: 0, reach: 0, hit: 0, still: true, noLoot: true },   // shields the Matron while it stands
@@ -84,8 +84,15 @@ const SCALE_NEAR = 22;   // m: an idle creature takes the level of the nearest p
 // every creature has 10% less life than its table says (13 Nov 2026, with weapons 10% stronger: fights were too long)
 const ENEMY_HP = 0.9;
 // each boss's own fight (milestone 2): the method that runs its abilities while it fights; true = it acted this tick.
-// The Hollow King's script (slam, charge, calling its pack) is shared with the Colossus until it gets its own (milestone 3)
-const BOSS_AI = { hollow_king: 'tickHollow', frost_colossus: 'tickHollow', crystal_matron: 'tickMatron', bridge_warden: 'tickWarden', pale_herald: 'tickHerald' };
+// The Hollow King: slam, charge, calling its pack. The Glacial Colossus (milestone 3): three phases (COLOSSUS)
+const BOSS_AI = { hollow_king: 'tickHollow', frost_colossus: 'tickColossus', crystal_matron: 'tickMatron', bridge_warden: 'tickWarden', pale_herald: 'tickHerald' };
+// the Glacial Colossus's fight (milestone 3, 14 Nov 2026): by his life, three phases.
+// 1 (100-60%): his slam, and icicles: red circles round you, the ice falls ICICLE_T later.
+// 2 (60-30%): ice armour (ARMOUR less damage) until he comes within ARMOUR_REACH of one of his hall's four burning braziers;
+//   it shatters, and forms again ARMOUR_BACK s later.
+// 3 (30-0%): a whiteout every WHITEOUT_EVERY s for WHITEOUT_T s (you see only round yourself), Shard Golems join him, and he
+//   swings faster. After ENRAGE_T s of fighting he rages: every blow ENRAGE_DMG times as hard.
+const COLOSSUS = { ICICLE_T: 1.2, ICICLE_R: 1.7, ARMOUR: 0.7, ARMOUR_REACH: 2.6, ARMOUR_BACK: 20, WHITEOUT_EVERY: 25, WHITEOUT_T: 8, ENRAGE_T: 420, ENRAGE_DMG: 2.5, FAST: 0.7 };
 const MATRON_SHIELD = 0.85;   // how much less damage the Crystal Matron takes while any of her pillars stands
 const PILLAR_REGROW = 30;     // seconds between the pillars she grows back
 const ZONE_I = Object.fromEntries(Object.keys(ZONES).map((z, i) => [z, i]));   // zone → number, for separate()'s grid
@@ -203,6 +210,8 @@ export class Sim {
     else if (m.c === 'mini') { const D = p.dg && this.dungeons.get(p.dg), M = D && DUNGEONS[D.key].minis?.find(q => q.id === m.m);   // beside a guardian: mini matron|warden|herald
       if (M) { const e = [...this.ents.values()].find(o => o.dg === D.id && o.mini === M.id && o.hp > 0) || M, a = Math.atan2(M.x - 800, M.z - 6); const g = this.grids[p.zone], [c, r] = toCell(g, e.x - Math.sin(a) * 5, e.z - Math.cos(a) * 5), f = nearestFree(g, c, r, 12); if (f) { const [x, z] = cellCenter(g, f[0], f[1]); Object.assign(p, { x, z, path: [] }); } } }
     else if (m.c === 'hp') { const D = p.dg && this.dungeons.get(p.dg); for (const e of this.ents.values()) if (e.kind !== 'player' && e.dg === D?.id && e.hp > 0 && (e.def?.boss || e.def?.mini) && (!m.k || e.kind === m.k || e.mini === m.k)) e.hp = Math.max(1, Math.round(e.maxHp * (+m.f || 0.5))); }   // set a boss's or guardian's life: hp {k, f}
+    else if (m.c === 'phase') { const D = p.dg && this.dungeons.get(p.dg), e = D?.boss; if (e && e.hp > 0) e.hp = Math.round(e.maxHp * ({ 1: 0.95, 2: 0.55, 3: 0.25 }[m.n] || 0.95)); }   // the Colossus to a phase: phase {n: 1|2|3}
+    else if (m.c === 'enrage') { const e = p.dg && this.dungeons.get(p.dg)?.boss; if (e?.bs) e.bs.fightT = COLOSSUS.ENRAGE_T - 1; }   // the Colossus about to rage
     else if (m.c === 'braziers') { const D = p.dg && this.dungeons.get(p.dg); if (D?.ob) D.ob.br.forEach((_, i) => this.lightBrazier(D, i)); }   // light every brazier in your copy
     else if (m.c === 'chests') { const near = [...this.chests.values()].filter(c => c.zone === p.zone).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); this.events.push({ e: 'deny', id: p.id, msg: near.slice(0, 3).map(c => `${c.kind} ${c.x},${c.z}`).join(' | ') }); }
     else if (m.c === 'die') { p.hp = 1; this.damage(p, 1e9, null); }
@@ -415,6 +424,44 @@ export class Sim {
     if (this.time - (e.swungAt ?? -9) < 0.8) return false;
     if (B.novaCd <= 0 && dist(e, t) < 7) { B.novaCd = rnd(9, 12); B.cast = { k: 'nova', t: 2.0, x: e.x, z: e.z, r: 6 };
       this.events.push({ e: 'tele', id: e.id, x: +e.x.toFixed(2), z: +e.z.toFixed(2), r: 6, t: 2.0 }); return true; }
+    return false;
+  }
+  // the Glacial Colossus (see COLOSSUS above): true = he acted this tick
+  tickColossus(e, dt) {
+    const C0 = COLOSSUS, B = e.bs ||= { slamCd: 4, iceCd: 3, ice: [], armourT: 0, whiteCd: 0, phase: 1, fightT: 0, cast: null, raged: false }, t = this.ents.get(e.aggro);
+    // falling icicles land whatever else he's doing
+    for (let i = B.ice.length - 1; i >= 0; i--) { const I = B.ice[i]; if ((I.t -= dt) > 0) continue; B.ice.splice(i, 1); this.areaHit(e, I.x, I.z, C0.ICICLE_R, 1.1); }
+    if (!t || t.hp <= 0 || t.zone !== e.zone) { B.cast = null; return false; }
+    B.fightT += dt; B.slamCd -= dt; B.iceCd -= dt;
+    if (!B.raged && B.fightT >= C0.ENRAGE_T) { B.raged = true; e.dmgMul *= C0.ENRAGE_DMG; this.events.push({ e: 'enrage', id: e.id }); }
+    const ph = e.hp > e.maxHp * 0.6 ? 1 : e.hp > e.maxHp * 0.3 ? 2 : 3;
+    if (ph > B.phase) { B.phase = ph; this.events.push({ e: 'phase', id: e.id, n: ph });
+      if (ph === 2) { e.armour = true; this.events.push({ e: 'armour', id: e.id, on: 1 }); }
+      if (ph === 3) { e.armour = false; e.atkMul = C0.FAST; B.whiteCd = 0; } }
+    if (ph === 2) {   // the ice armour: it melts beside a burning brazier, and forms again
+      if (e.armour) { const H = dungeonOf(e.zone)?.hallBraziers || []; if (H.some(b => Math.hypot(b.x - e.x, b.z - e.z) <= C0.ARMOUR_REACH)) { e.armour = false; B.armourT = C0.ARMOUR_BACK; this.events.push({ e: 'armour', id: e.id, on: 0, x: +e.x.toFixed(2), z: +e.z.toFixed(2) }); } }
+      else if ((B.armourT -= dt) <= 0) { e.armour = true; this.events.push({ e: 'armour', id: e.id, on: 1 }); }
+    }
+    if (ph === 3 && (B.whiteCd -= dt) <= 0) {   // a whiteout, and Shard Golems out of it (no more than six at once)
+      B.whiteCd = C0.WHITEOUT_EVERY; this.events.push({ e: 'whiteout', id: e.dg && this.dungeons.get(e.dg)?.owner, t: C0.WHITEOUT_T });
+      const L = Math.max(1, e.level - 2), have = [...this.ents.values()].filter(o => o.minion && o.dg === e.dg && o.hp > 0 && o.kind === 'shard_golem').length;
+      for (let i = 0; i < Math.min(3, 6 - have); i++) { const a = Math.random() * Math.PI * 2, x = e.x + Math.sin(a) * 5, z = e.z + Math.cos(a) * 5; if (!walkable(this.grids[e.zone], x, z)) continue;
+        const w = this.spawnEnemy({ kind: 'shard_golem', x, z, lvl: [L, L], pack: 'call~' + e.dg }, e.zone, e.dg); w.minion = true; w.aggro = t.id; this.events.push({ e: 'aggro', id: w.id }); }
+    }
+    const C = B.cast;
+    if (C) { C.t -= dt; e.path = []; e.state = 'fight';
+      if (C.t <= 0) { if (C.k === 'slam') { this.areaHit(e, C.x, C.z, C.r, 1.7); this.events.push({ e: 'boom', x: +C.x.toFixed(2), z: +C.z.toFixed(2), el: 'slam' }); } B.cast = null; }
+      return true; }
+    if (B.iceCd <= 0) {   // icicles: 3-5 red circles round you (one where you stand); he doesn't stop for it
+      B.iceCd = ph === 1 ? rnd(6, 8) : rnd(9, 12); const n = 3 + Math.floor(Math.random() * 3), pts = [[t.x, t.z]];
+      for (let i = 1; i < n; i++) { const a = Math.random() * Math.PI * 2, r = rnd(1.8, 4.5); pts.push([t.x + Math.sin(a) * r, t.z + Math.cos(a) * r]); }
+      for (const [x, z] of pts) B.ice.push({ x, z, t: C0.ICICLE_T });
+      this.events.push({ e: 'icicles', id: e.id, pts: pts.map(([x, z]) => [+x.toFixed(2), +z.toFixed(2)]), r: C0.ICICLE_R, t: C0.ICICLE_T });
+    }
+    if (this.time - (e.swungAt ?? -9) < (e.combo % 3 === 0 ? 1.3 : 0.8)) return false;
+    if (B.slamCd <= 0 && dist(e, t) < 5.5) {   // the slam: a red circle where you stand, a second to get out
+      B.slamCd = rnd(6.5, 8.5); B.cast = { k: 'slam', t: 1.1, x: t.x, z: t.z, r: 3.4 }; e.rot = Math.atan2(t.x - e.x, t.z - e.z);
+      this.events.push({ e: 'tele', id: e.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), r: 3.4, t: 1.1 }); return true; }
     return false;
   }
   // fire landing at (x, z) within r: lights any brazier it reaches (Explosive Arrow, Incendiary Shot, Flame Vault, burning hits)
@@ -888,6 +935,7 @@ export class Sim {
     }
     if (res) amount *= 1 - res / 100;
     if (t.shield) amount *= 1 - MATRON_SHIELD;   // the Crystal Matron behind her pillars' shield
+    if (t.armour) amount *= 1 - COLOSSUS.ARMOUR;   // the Colossus in his ice armour
     if (el === 'fire' && by?.kind === 'player' && t.dg) this.fireAt(by, t.x, t.z, 1.2);   // something burning beside a brazier lights it
     if (t.fx?.widow > 0) amount *= 1.15;                       // poisoned by someone wearing Widow's Kiss
     if (t.kind === 'player' && t.shroudT > 0) amount *= 0.5;   // Nightfall
@@ -1368,7 +1416,7 @@ export class Sim {
       if (!t || t.hp <= 0 || t.zone !== e.zone || dist(e, e.home) > (e.dg ? 60 : 24)) { e.aggro = null; e.returning = true; this.pathTo(e, e.home.x, e.home.z); }
       else if (dist(e, t) <= (d.reach || 1.6)) {
         e.path = []; e.rot = Math.atan2(t.x - e.x, t.z - e.z); acting = true;
-        if (e.atkCd <= 0) { e.atkCd = d.atkRate * FIGHT.swing * (d.boss && e.hp < e.maxHp * 0.25 ? 0.7 : 1); /* a boss below a quarter of its life: enraged */
+        if (e.atkCd <= 0) { e.atkCd = d.atkRate * FIGHT.swing * (e.atkMul || (d.boss && e.hp < e.maxHp * 0.25 ? 0.7 : 1)); /* a boss below a quarter of its life: enraged */
           const hit = rnd(d.dmg[0], d.dmg[1]) * e.dmgMul * (e.fx?.weak > 0 ? 0.8 : 1); e.swungAt = this.time;
           if (d.boss && (e.combo = (e.combo || 0) + 1) % 3 === 0) {   // the boss: every third blow is a two-swipe maul (a second, lighter swipe 0.5 s later)
             this.events.push({ e: 'swing', id: e.id, big: 1, c: 0.5 }); e.hitQ.push({ t: d.hit || 0.32, tid: t.id, dmg: hit }, { t: (d.hit || 0.32) + 0.5, tid: t.id, dmg: hit * 0.7 }); e.atkCd += 0.5;
@@ -1430,7 +1478,8 @@ export class Sim {
     const ents = [];
     for (const e of this.ents.values()) {
       const o = { id: e.id, k: e.kind, n: e.name, zn: e.zone, x: +e.x.toFixed(2), z: +e.z.toFixed(2), r: +e.rot.toFixed(2), hp: Math.ceil(e.hp), mhp: e.maxHp, st: e.state, lv: e.level };
-      if (e.shield) o.sh = 1;   // the Crystal Matron's shield is up
+      if (e.shield) o.ms = 1;   // the Crystal Matron's shield is up ('sh' is a player's shield item)
+      if (e.armour) o.ia = 1;   // the Colossus's ice armour ('ar' is a player's armour pieces)
       if (e.fx) { const f = e.fx, b = (f.ign ? 1 : 0) | (f.psn ? 2 : 0) | (f.chill ? 4 : 0) | (f.frz > 0 ? 8 : 0) | (f.mark > 0 ? 16 : 0); if (b) { o.fx = b; if (f.psn) o.ps = f.psn.length; } } // 1 burning, 2 poisoned (o.ps stacks), 4 chilled, 8 frozen, 16 marked
       if (e.kind === 'escort') o.lk = e.look;
       if (e.kind === 'player') {
@@ -1454,7 +1503,7 @@ export class Sim {
     const p = this.ents.get(id); if (!p || p.kind !== 'player') return null;
     const me = { cds: Object.fromEntries(Object.entries(p.cds).map(([k, v]) => [k, +v.toFixed(2)])), roll: +p.rollCd.toFixed(2), pot: +p.potCd.toFixed(2),
       buffs: p.buffs.map(b => ({ s: b.s, t: +b.t.toFixed(1) })), hp: Math.ceil(p.hp), mp: Math.floor(p.mp), st: Math.floor(p.st), mst: p.maxSt };
-    const D = p.dg && this.dungeons.get(p.dg); me.dg = D ? { k: D.killed, n: D.total, ph: D.phase, dk: D.key, ...(D.ob && { br: D.ob.br, open: Object.keys(D.ob.open), ru: D.ob.runes, mini: D.ob.minis }) } : null;   // the cave's objective, for the tracker
+    const D = p.dg && this.dungeons.get(p.dg); me.dg = D ? { k: D.killed, n: D.total, ph: D.phase, dk: D.key, ...(D.ob && { br: D.ob.br, open: Object.keys(D.ob.open), ru: D.ob.runes, mini: D.ob.minis }), ...(D.boss?.bs?.phase && D.boss.hp > 0 && { bp: D.boss.bs.phase, ba: D.boss.armour ? 1 : 0 }) } : null;   // the cave's objective, for the tracker
     if (p.dirty) {
       p.dirty = false;
       Object.assign(me, { full: true, name: p.name, cls: p.cls, level: p.level, gold: p.gold, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts,
