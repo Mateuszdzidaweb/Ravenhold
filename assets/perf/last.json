@@ -1,109 +1,109 @@
 {
- "when": "2026-11-14T16:07:13.969Z",
+ "when": "2026-11-14T16:47:46.457Z",
  "cls": "archer",
  "size": [
   1440,
   900
  ],
- "loadSec": 2.763,
+ "loadSec": 2.845,
  "town": {
   "gpu": {
-   "avg": 9.32,
-   "median": 9.51,
-   "p95": 11.82,
+   "avg": 11.6,
+   "median": 11.94,
+   "p95": 15.28,
    "fps": 60
   },
   "frame": {
-   "shadow": 3.14,
-   "plain": 2.63
+   "shadow": 3.33,
+   "plain": 2.61
   },
-  "heapMB": 274,
-  "geos": 598,
-  "texs": 89,
+  "heapMB": 224,
+  "geos": 578,
+  "texs": 88,
   "programs": 80,
-  "objects": 5209,
+  "objects": 4369,
   "lost": null,
-  "browserMB": 2070
+  "browserMB": 2365
  },
  "fight": {
   "gpu": {
-   "avg": 9.77,
-   "median": 9.61,
-   "p95": 13.48,
+   "avg": 11.06,
+   "median": 11.07,
+   "p95": 17.45,
    "fps": 60
   },
   "frame": {
-   "shadow": 3.41,
-   "plain": 2.86
+   "shadow": 3.71,
+   "plain": 3.21
   },
-  "heapMB": 230,
-  "geos": 638,
-  "texs": 133,
-  "programs": 90,
-  "objects": 6513,
+  "heapMB": 266,
+  "geos": 627,
+  "texs": 106,
+  "programs": 89,
+  "objects": 5377,
   "lost": null,
-  "browserMB": 1701
+  "browserMB": 1583
  },
  "series": [
   {
    "t": 10,
-   "heapMB": 233,
-   "geos": 600,
-   "texs": 97,
-   "programs": 83,
-   "objects": 5405,
+   "heapMB": 381,
+   "geos": 589,
+   "texs": 92,
+   "programs": 84,
+   "objects": 4873,
    "lost": null,
-   "browserMB": 1617
+   "browserMB": 2457
   },
   {
    "t": 20,
-   "heapMB": 240,
-   "geos": 606,
-   "texs": 101,
-   "programs": 86,
-   "objects": 5293,
+   "heapMB": 241,
+   "geos": 596,
+   "texs": 96,
+   "programs": 84,
+   "objects": 5209,
    "lost": null,
-   "browserMB": 1535
+   "browserMB": 2012
   },
   {
    "t": 30,
-   "heapMB": 216,
-   "geos": 626,
-   "texs": 105,
-   "programs": 89,
-   "objects": 3445,
+   "heapMB": 273,
+   "geos": 609,
+   "texs": 123,
+   "programs": 84,
+   "objects": 6399,
    "lost": null,
-   "browserMB": 1581
+   "browserMB": 1626
   },
   {
    "t": 40,
-   "heapMB": 234,
-   "geos": 629,
-   "texs": 105,
-   "programs": 90,
-   "objects": 4287,
+   "heapMB": 228,
+   "geos": 623,
+   "texs": 99,
+   "programs": 87,
+   "objects": 3333,
    "lost": null,
-   "browserMB": 1573
+   "browserMB": 1626
   },
   {
    "t": 50,
-   "heapMB": 242,
-   "geos": 629,
-   "texs": 105,
-   "programs": 90,
-   "objects": 4427,
+   "heapMB": 246,
+   "geos": 624,
+   "texs": 100,
+   "programs": 87,
+   "objects": 4565,
    "lost": null,
-   "browserMB": 1591
+   "browserMB": 1636
   },
   {
    "t": 60,
-   "heapMB": 269,
-   "geos": 629,
-   "texs": 118,
+   "heapMB": 252,
+   "geos": 624,
+   "texs": 106,
    "programs": 89,
-   "objects": 5697,
+   "objects": 5237,
    "lost": null,
-   "browserMB": 1618
+   "browserMB": 1540
   }
  ],
  "checks": [
@@ -115,32 +115,32 @@
   [
    "GPU busy per frame at 60 fps, average ≤ 12 ms (town / fighting)",
    true,
-   "9.32 / 9.77 ms"
+   "11.6 / 11.06 ms"
   ],
   [
    "Heaviest frame at full speed ≤ 5 ms (town / fighting)",
    true,
-   "3.14 / 3.41 ms"
+   "3.33 / 3.71 ms"
   ],
   [
    "JavaScript memory ≤ 450 MB",
    true,
-   "274 MB"
+   "381 MB"
   ],
   [
    "Test browser memory ≤ 2500 MB",
    true,
-   "2070 MB"
+   "2457 MB"
   ],
   [
    "No geometry leak (growth ≤ 40 after warm-up)",
    true,
-   "626 → 638"
+   "609 → 627"
   ],
   [
    "No texture leak (growth ≤ 20 after warm-up)",
-   false,
-   "105 → 133"
+   true,
+   "123 → 106"
   ],
   [
    "No script errors",
@@ -148,5 +148,5 @@
    "none"
   ]
  ],
- "ok": false
+ "ok": true
 }

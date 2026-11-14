@@ -117,7 +117,7 @@ let dgPhase = null, caveWait = false;   // the cave's objective phase ('clear' |
 world.dg = {};
 function ensureDungeon(key) { if (world.dg[key]) return world.dg[key];
   const o = { emitters, pickables: world.pickables, uTime: shared.uTime, motesPos: motes.pos }, g = key === 'glacier' ? buildGlacier(o) : buildCave(o);
-  world.dg[key] = g; if (key === 'cave') world.cave = g; scene.add(g);
+  world.dg[key] = g; if (key === 'cave') world.cave = g; if (o.glacierObj) world.glacierObj = o.glacierObj; scene.add(g);
   (scene.userData.noAO ||= []).push(...(o.noAO || []));
   if (key === 'cave') emitters.push({ type: 'motes', zone: 'cave', pos: motes.pos, rate: 9 });   // dust drifting in the torchlight round the hero
   return g; }
@@ -410,7 +410,12 @@ function trackerTask(step) {
 // the quests in hand as rows { title, task, count, hint, done } (the tracker and the dashboard's quest card)
 function questRows(m, all = false) {
   const rows = [], D = m.dg;   // in the Hollow Deep: its objective comes first
-  if (D && D.dk === 'glacier') rows.push({ title: GLACIER.name, task: D.ph === 'clear' ? 'Shatter every golem in the glacier' : D.ph === 'boss' ? 'Defeat the Glacial Colossus' : 'The glacier is quiet', count: D.ph === 'clear' ? `${D.k}/${D.n}` : D.ph === 'boss' ? '' : '✓', hint: D.ph === 'boss' ? 'He waits in the Hall of the Colossus, north-east.' : D.ph === 'clear' ? 'Golems shrug off cold: fire works best.' : 'Take the treasure and leave by the Ice Gate.', done: D.ph === 'done' });
+  if (D && D.dk === 'glacier') {   // Frostfang Glacier: objectives, one at a time (milestone 1: the braziers, then the Colossus)
+    const lit = (D.br || []).filter(Boolean).length, of = (D.br || []).length || 3;
+    rows.push(D.ph === 'wall' ? { title: GLACIER.name, task: 'Light the braziers', count: `${lit}/${of}`, hint: 'Press F beside one, or hit it with a fire skill. Together they melt the Ice Wall.' }
+      : D.ph === 'boss' ? { title: GLACIER.name, task: 'Defeat the Glacial Colossus', count: '', hint: 'The Ice Wall has melted. He waits in the Hall of the Colossus, north-east.' }
+      : { title: GLACIER.name, task: 'The glacier is quiet', count: '✓', hint: 'Take the treasure and leave by the Ice Gate.', done: true });
+  }
   else if (D) rows.push({ title: CAVE.name, task: D.ph === 'clear' ? 'Kill all the monsters in the cave' : D.ph === 'boss' ? 'Defeat The Hollow King' : 'The cave is cleared', count: D.ph === 'clear' ? `${D.k}/${D.n}` : D.ph === 'boss' ? '' : '✓', hint: D.ph === 'boss' ? 'He waits in the deepest chamber.' : D.ph === 'clear' ? '' : 'Take the treasure and leave by the cave mouth.', done: D.ph === 'done' });
   for (const id of ACT1) {
     const Q = QUESTS[id], st = questState(m, id); if (st !== 'active' && st !== 'ready') continue;
@@ -507,7 +512,7 @@ function onSnap(s) {
   }
   for (const [id, v] of ents) if (!seen.has(id)) { if (v.d.k === 'player') log(`${esc(v.d.n)} has left.`, 'sys'); removeView(v); ents.delete(id); }
   me = ents.get(myId)?.d || null;
-  if (s.me && JSON.stringify(s.me.dg ?? null) !== dgKey) { dgKey = JSON.stringify(s.me.dg ?? null); if (s.me.dg) dgPhase = s.me.dg.ph; ui.state.me && (ui.state.me.dg = s.me.dg); setTimeout(renderQuest, 0); }   // the cave's objective changed
+  if (s.me && JSON.stringify(s.me.dg ?? null) !== dgKey) { dgKey = JSON.stringify(s.me.dg ?? null); if (s.me.dg?.dk === 'glacier' && world.glacierObj) { world.glacierObj.set(s.me.dg, glacierFresh); glacierFresh = false; } if (s.me.dg) dgPhase = s.me.dg.ph; ui.state.me && (ui.state.me.dg = s.me.dg); setTimeout(renderQuest, 0); }   // the cave's objective changed
   if (s.me) { ui.update(s.me); if (s.me.full && s.me.level) { if (s.me.level !== myLevel && myKey) touchChar(myKey, { level: s.me.level }); myLevel = s.me.level; } }
   if (s.me?.full) { renderQuest(); syncGather(); journal.render(); } // after ui.update, so it reads the new quest state
   syncLoot(s.loot || []); if (s.chests) syncChests(s.chests);
@@ -589,7 +594,11 @@ function handleEvent(e) {
       fx.boom(at2, e.el === 'gas' ? 0xc8a040 : 0xff7a2a); fx.shock(at2, 3, e.el === 'gas' ? 0xa6b04a : 0xff8a3a); break; }
     case 'strike': snd.play('lightning', e, { far: 45 }); fx.skyBolt(new THREE.Vector3(e.x, 0, e.z)); break;
     // the dungeon
-    case 'dgstart': if (mine) { if (e.dk === 'glacier') { toast(`${GLACIER.name}<br><small style="font-size:18px">Shatter every golem in the glacier</small>`); log(`You enter <b>${GLACIER.name}</b>. Ice golems guard it, and something huge sleeps in its heart.`, 'quest'); }
+    case 'brazier': if (mine) { const at = new THREE.Vector3(e.x, 1.2, e.z); snd.play('fire', { x: e.x, z: e.z }, { gain: 1, rate: 0.85 }); snd.play('thump', { x: e.x, z: e.z }, { gain: 0.5 }); fx.boom(at, 0xff7a2a);
+      notice(`Brazier lit (${e.n}/${e.of})`); log(e.n < e.of ? `A brazier flares up on the lake (${e.n}/${e.of}).` : 'The third brazier flares up.', 'quest'); } break;
+    case 'gate': if (mine) { toast(`${e.name} melts<br><small style="font-size:18px">The ways north and east are open</small>`); log(`<b>${e.name}</b> melts away. The ways north to the Crystal Grotto and east to the Crevasse are open.`, 'quest');
+      snd.ui('quest', { gain: 0.8 }); const w = world.glacierObj?.walls.find(q => q.gate.id === e.g); if (w) { snd.play('icecrack', { x: w.pts[0][0], z: w.pts[0][1] }, { gain: 1, rate: 0.8, far: 60 }); w.pts.forEach(([x, z], i) => i % 2 || fx.shatter(new THREE.Vector3(x, 0, z), 0.9)); } shake = 0.35; } break;
+    case 'dgstart': if (mine) { if (e.dk === 'glacier') { toast(`${GLACIER.name}<br><small style="font-size:18px">Light the three braziers to melt the Ice Wall</small>`); log(`You enter <b>${GLACIER.name}</b>. An Ice Wall seals the way on from the Frozen Lake: light the three braziers on the lake to melt it.`, 'quest'); glacierFresh = true; }
       else { toast(`${CAVE.name}<br><small style="font-size:18px">Kill all the monsters in the cave</small>`); log(`You enter <b>${CAVE.name}</b>. Kill every creature in the cave.`, 'quest'); } } break;
     case 'bossrise': if (mine) { snd.ui('roar', { rate: 0.55, gain: 1 }); { const ice = myZone === 'glacier'; toast(`${e.name} awakens<br><small style="font-size:18px">${ice ? 'The golems are shattered. The ice itself stirs.' : 'The cave is clear. Its master comes.'}</small>`); log(`<b>${e.name}</b> has woken in the deepest chamber.`, 'quest'); shake = 0.6; fx.shock(new THREE.Vector3(e.x, 0, e.z), 6, ice ? 0x9fd8f0 : 0x8a6a4a); } } break;
     case 'dgclear': if (mine) { snd.ui('quest', { gain: 1 }); snd.ui('levelup', { rate: 0.8 }); const dn = (DGN(myZone) || CAVE).name; toast(`${e.name} has fallen<br><small style="font-size:18px">${dn} is cleared</small>`); log(`<b>${e.name}</b> has fallen. ${dn} is cleared — take its treasure and leave the way you came in.`, 'quest'); } break;
@@ -660,6 +669,7 @@ function pick() {
   if (myZone === 'town' && gatherViews.size) { const gh = ray.intersectObjects([...gatherViews.values()].map(g => g.hit), false)[0]; if (gh) return { kind: 'gather', k: gh.object.userData.gather }; }
   if (townPortals.size) { const th = ray.intersectObjects(townPortals.pickMeshes(), false)[0]; if (th) return { kind: 'tp', v: th.object.userData.tp }; }
   if (chestViews.size) { const hits = []; for (const v of chestViews.values()) if (v.zn === myZone && !v.open && v.g.visible) hits.push(v.hit); const ch = ray.intersectObjects(hits, false)[0]; if (ch) return { kind: 'chest', v: ch.object.userData.chest }; }
+  if (myZone === 'glacier' && world.glacierObj) { const bz = world.glacierObj.braziers.filter(b => !b.lit), bh = ray.intersectObjects(bz.map(b => b.pick), false)[0]; if (bh) return { kind: 'brazier', i: bh.object.userData.brazier }; }   // an unlit brazier
   const pk = world.pickables.filter(p => PORTALS.find(q => q.id === p.id)?.zone === myZone);
   const ph = ray.intersectObjects(pk.map(p => p.mesh), false)[0];
   if (ph) return { kind: 'portal', p: pk.find(p => p.mesh === ph.object) };
@@ -680,6 +690,7 @@ canvas.addEventListener('pointerdown', e => {
   else if (p.kind === 'gather') { const g = gatherViews.get(p.k); if (g) { gatherTo = p.k; net.send({ t: 'move', x: g.x, z: g.z }); fx.clickAt(g.x, g.z, 0xffd27a); } }
   else if (p.kind === 'tp') { if (p.v.owner !== myId) notice(`${p.v.name}'s portal`); else { net.send({ t: 'portal', id: p.v.home ? 'tp-back' : 'tp-home' }); fx.clickAt(p.v.x, p.v.z, 0x6ab0ff); } }
   else if (p.kind === 'chest') { net.send({ t: 'chest', id: p.v.id }); fx.clickAt(p.v.x, p.v.z, 0xffd27a); }
+  else if (p.kind === 'brazier') { net.send({ t: 'brazier', i: p.i }); const B = GLACIER.braziers[p.i]; fx.clickAt(B.x, B.z, 0xff9a4a); }
   else if (p.kind === 'portal') { net.send({ t: 'portal', id: p.p.id }); const wp = p.p.mesh.getWorldPosition(new THREE.Vector3()); fx.clickAt(wp.x, wp.z); }
   else { net.send({ t: 'move', x: p.point.x, z: p.point.z }); fx.clickAt(p.point.x, p.point.z); targetId = null; holding = true; lastMoveSend = performance.now(); }
 });
@@ -728,6 +739,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'k' || e.key === 'K') ui.toggle('skills');
   else if (e.key === 'p' || e.key === 'P') ui.toggle('passives');
   else if (e.key === 't' || e.key === 'T') townPortalKey();
+  else if ((e.key === 'f' || e.key === 'F') && !e.shiftKey) net?.send({ t: 'interact' });   // F: use what's beside you (a brazier in Frostfang Glacier)
   else if (!CYCLE && (e.key === 'n' || e.key === 'N')) nightT = nightT ? 0 : 1;
   else if (DARK_UI && (e.key === 'o' || e.key === 'O')) ui.togglePvp();
   else if (DARK_UI && (e.key === 'h' || e.key === 'H')) document.body.classList.toggle('help-open');
@@ -875,6 +887,11 @@ function drawMinimap() {
   mx.drawImage(img, 0, 0);
   const dot = (wx, wz, r, col, ring) => { mx.beginPath(); mx.arc((wx - b.minX) * S, (wz - b.minZ) * S, r, 0, 7); mx.fillStyle = col; mx.fill(); if (ring) { mx.strokeStyle = ring; mx.lineWidth = 2; mx.stroke(); } };
   for (const p of PORTALS) if (p.zone === myZone) dot(p.x, p.z, 7, '#c9a24a', '#000');
+  if (myZone === 'glacier' && world.glacierObj) {   // the Ice Wall while it stands, and the braziers (lit: orange)
+    const G2 = world.glacierObj; mx.lineCap = 'round';
+    for (const w of G2.walls) if (!w.open) for (const t of w.gate.segs) { for (const [lw, col] of [[9, '#0c2230'], [6, '#bfe6ff']]) { mx.strokeStyle = col; mx.lineWidth = lw; mx.beginPath(); mx.moveTo((t.x1 - b.minX) * S, (t.z1 - b.minZ) * S); mx.lineTo((t.x2 - b.minX) * S, (t.z2 - b.minZ) * S); mx.stroke(); } }
+    G2.braziers.forEach((br, i) => { const B = GLACIER.braziers[i]; dot(B.x, B.z, br.lit ? 8 : 7, br.lit ? '#ff8a2a' : '#3a3634', br.lit ? '#ffe0a0' : '#c8a25a'); });
+  }
   for (const t of lastTps) if (t[2] === myZone) dot(t[3], t[4], t[0] === myId ? 8 : 6, t[0] === myId ? '#3a8cff' : '#6a5ac8', '#d8ecff');   // town portals
   if (myZone === 'town') for (const q of questNpcs) if (q.has) dot(q.n.x, q.n.z, 9, '#ffd060', '#3a2a00');
   for (const c of chestViews.values()) if (c.zn === myZone && !c.open) { const cx = (c.x - b.minX) * S, cz = (c.z - b.minZ) * S; mx.fillStyle = '#e8b84a'; mx.strokeStyle = '#2a1600'; mx.lineWidth = 2; mx.strokeRect(cx - 5, cz - 4, 10, 8); mx.fillRect(cx - 5, cz - 4, 10, 8); mx.fillStyle = '#5a3a10'; mx.fillRect(cx - 5, cz - 1, 10, 1.5); }   // treasure chests
@@ -909,7 +926,13 @@ function drawMinimap() {
     }
   }
 }
-let questGoals = [];
+// "F  Light the brazier" over the bar when you stand beside an unlit one (Frostfang Glacier)
+const promptEl = Object.assign(document.createElement('div'), { className: 'interact-prompt', innerHTML: '<b>F</b>Light the brazier' }); document.body.appendChild(promptEl);
+function updatePrompt() {
+  const G2 = myZone === 'glacier' && me?.hp > 0 && world.glacierObj;
+  promptEl.classList.toggle('on', !!G2 && G2.braziers.some((b, i) => !b.lit && Math.hypot(GLACIER.braziers[i].x - me.x, GLACIER.braziers[i].z - me.z) < 2.6));
+}
+let questGoals = [], glacierFresh = true;   // glacierFresh: the next glacier state is shown as it is, without effects (just went in)
 // the guide in the world: a pillar of light where you have to go (places to reach, the end of an escort);
 // the way there is shown on the minimap and the world map
 const guide = (() => {
@@ -1053,7 +1076,7 @@ function frame(now = performance.now()) {
   hoverT -= dt;
   if (mouseIn && net && hoverT <= 0) {
     hoverT = 0.05; const p = pick(); hover = p && p.kind !== 'ground' ? p : null;
-    document.body.classList.toggle('c-attack', hover?.kind === 'enemy'); document.body.classList.toggle('c-door', hover?.kind === 'portal' || hover?.kind === 'tp' || hover?.kind === 'chest'); document.body.classList.toggle('c-npc', hover?.kind === 'npc');
+    document.body.classList.toggle('c-attack', hover?.kind === 'enemy'); document.body.classList.toggle('c-door', hover?.kind === 'portal' || hover?.kind === 'tp' || hover?.kind === 'chest' || hover?.kind === 'brazier'); document.body.classList.toggle('c-npc', hover?.kind === 'npc');
     if (holding && p?.kind === 'ground' && performance.now() - lastMoveSend > 140) { net.send({ t: 'move', x: p.point.x, z: p.point.z }); lastMoveSend = performance.now(); }
   }
   for (const pk of world.pickables) { const m = pk.glow.material; if (m.emissive) m.emissive.setRGB(hover?.p === pk ? 0.35 : 0, hover?.p === pk ? 0.22 : 0, 0); }
@@ -1078,7 +1101,8 @@ function frame(now = performance.now()) {
   for (const v of ents.values()) if (v.d.k === 'player') { v.c.setLift?.(v.d.lp != null ? Math.sin(v.d.lp * Math.PI) * 2.2 : 0);
     if (v.d.lp != null && DARK && v.d.cls === 'archer' && v.zone === myZone) fx.fire.trail(LEAP_P.set(v.x, Math.sin(v.d.lp * Math.PI) * 2.2, v.z)); }   // Flame Vault: fire trailing him through the air
   updateHud();
-  mapT -= dt; if (mapT <= 0) { mapT = 0.08; drawMinimap(); if (worldMap.isOpen()) worldMap.draw(); } updateGuide();
+  mapT -= dt; if (mapT <= 0) { mapT = 0.08; drawMinimap(); if (worldMap.isOpen()) worldMap.draw(); updatePrompt(); } updateGuide();
+  if (myZone === 'glacier') world.glacierObj?.tick(dt, time, camera);
   post.grade.uniforms.uTime.value = time % 10;
   if (fxOn) post.render(); else renderer.render(scene, camera);
   frames++; fpsT += dt; if (fpsT > 0.5) { $('fps').textContent = Math.round(frames / fpsT); frames = 0; fpsT = 0; }

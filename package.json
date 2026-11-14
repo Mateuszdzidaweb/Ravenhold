@@ -17,6 +17,7 @@
     "check:skills": "node tools/check-skills.mjs",
     "balance": "node tools/balance.mjs",
     "check:quests": "node tools/check-quests.mjs",
+    "check:glacier": "node tools/check-glacier.mjs",
     "quests:page": "node tools/quest-page.mjs",
     "quests:md": "node tools/quest-md.mjs",
     "items:md": "node tools/items-md.mjs",

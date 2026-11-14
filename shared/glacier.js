@@ -64,6 +64,22 @@ const LIVES = {
   ledge_w: [['shard_golem', 4]], ledge_e: [['shard_golem', 3]], falls: [['ice_golem', 4], ['shard_golem', 6]],
 };
 
+// ---- objectives (milestone 1, 14 Nov 2026). The glacier isn't cleared by killing everything: you open it up.
+// Three fire braziers on the Frozen Lake (light one by standing beside it and pressing F, or by hitting it with a fire
+// skill); when all three burn, the Ice Wall melts. The wall is two barriers of ice: across the tunnel north to the
+// Crystal Grotto and across the neck east to the Crevasse. The way south to the Frozen Shrine is always open.
+export const BRAZIERS = [{ x: 784, z: 16 }, { x: 818, z: 20 }, { x: 808, z: -11 }];
+export const GATES = [
+  { id: 'icewall', name: 'The Ice Wall', opens: 'braziers', w: 1.8, segs: [{ x1: 795.5, z1: -21, x2: 804.5, z2: -21 }, { x1: 835.5, z1: 1.5, x2: 835.5, z2: 14.5 }] },
+];
+export const GATE_HINT = { braziers: 'Light the three braziers on the Frozen Lake to melt it.' };
+// cells of the nav grid a gate covers: a capsule round each segment, grown by `pad` (the walkers' radius)
+export function gateCovers(gate, x, z, pad = 0) {
+  const r = gate.w / 2 + pad;
+  return gate.segs.some(t => { const dx = t.x2 - t.x1, dz = t.z2 - t.z1, L2 = dx * dx + dz * dz || 1, k = Math.max(0, Math.min(1, ((x - t.x1) * dx + (z - t.z1) * dz) / L2));
+    return Math.hypot(x - t.x1 - dx * k, z - t.z1 - dz * k) <= r; });
+}
+
 export const GLACIER = {
   key: 'glacier', zone: 'glacier', name: 'Frostfang Glacier', minLevel: 15, outdoor: true,
   bounds: { minX: 696, maxX: 930, minZ: -76, maxZ: 60 },
@@ -73,6 +89,8 @@ export const GLACIER = {
   outside: { x: 142, z: 40 },     // where you stand when you come out (or die in it)
   packs: [],                      // filled below from LIVES
   boss: { kind: 'frost_colossus', x: 910, z: -40, up: 2 }, minion: 'shard_golem',
+  rule: 'gates',                  // progress by objectives (braziers, gates), not a full clear; the boss is there from the start
+  braziers: BRAZIERS, gates: GATES,
 };
 export const inGlacier = (x, z, margin = 0) => insideDungeon(GLACIER, x, z, margin);
 // a named place (room or area) by id

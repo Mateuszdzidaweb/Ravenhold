@@ -1,6 +1,7 @@
 // Authoritative game simulation. Runs on the Node server (multiplayer) or in the
 // browser as an offline fallback — the client never decides outcomes itself.
-import { ZONES, PORTALS, ENEMY_SPAWNS, VENDORS, DAY, DECOR, buildGrid } from './world.js';
+import { ZONES, PORTALS, ENEMY_SPAWNS, VENDORS, DAY, DECOR, buildGrid, CELL, AGENT_RADIUS } from './world.js';
+import { gateCovers, GATE_HINT } from './glacier.js';
 import { CHEST, CHEST_RULES, chestLoot } from './chests.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, questRewardItem } from './quests.js';
 import { findPath, walkable, toCell, nearestFree, cellCenter } from './path.js';
@@ -186,6 +187,7 @@ export class Sim {
     else if (m.c === 'dungeon') { const key = DUNGEONS[m.k] ? m.k : 'glacier', lv = p.level; if (+m.lv) { p.level = Math.max(p.level, +m.lv); this.recalc(p); } this.enterDungeon(p, key); if (+m.lv && lv !== p.level) p.dirty = true; }   // straight into a fresh copy: dungeon [cave|glacier] [lvl]
     else if (m.c === 'room') { const DG = dungeonOf(p.zone), r = DG?.rooms.find(q => q.id === m.r) || DG?.polys?.find(q => q.id === m.r); if (r) Object.assign(p, { x: r.x, z: r.z + Math.min(2, r.r * 0.3), path: [] }); else this.events.push({ e: 'deny', id: p.id, msg: DG ? 'Rooms: ' + [...DG.rooms, ...(DG.polys || [])].map(q => q.id).join(' ') : 'Not in a dungeon' }); }   // room <id>: jump to a room of the dungeon you're in
     else if (m.c === 'killnear') { for (const e of [...this.ents.values()]) if (e.kind !== 'player' && e.kind !== 'escort' && e.hp > 0 && e.zone === p.zone && Math.hypot(e.x - p.x, e.z - p.z) < (+m.r || 8)) this.damage(e, 1e9, p); }   // clear a camp, for testing chests
+    else if (m.c === 'braziers') { const D = p.dg && this.dungeons.get(p.dg); if (D?.ob) D.ob.br.forEach((_, i) => this.lightBrazier(D, i)); }   // light every brazier in your copy
     else if (m.c === 'chests') { const near = [...this.chests.values()].filter(c => c.zone === p.zone).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); this.events.push({ e: 'deny', id: p.id, msg: near.slice(0, 3).map(c => `${c.kind} ${c.x},${c.z}`).join(' | ') }); }
     else if (m.c === 'die') { p.hp = 1; this.damage(p, 1e9, null); }
     else if (m.c === 'boss') { for (const e of [...this.ents.values()]) if (e.dg && e.dg === p.dg && e.hp > 0 && e.def?.boss) this.damage(e, 1e9, p); }
@@ -234,9 +236,12 @@ export class Sim {
     if (p.dg) this.endDungeon(p.dg);
     const id = ++this.dgSeq, zone = key + '~' + id, L = p.level;
     for (const P of DG.packs) for (const [x, z] of P.pts) this.spawnEnemy({ kind: P.kind, x, z, lvl: [L + (P.up || 0), L + (P.up || 0)], pack: P.pack + '~' + id }, zone, id);
-    const D = { id, key, owner: p.id, zone, level: L, total: DG.total, killed: 0, phase: DG.boss ? 'clear' : 'explore', boss: null };
+    const D = { id, key, owner: p.id, zone, level: L, total: DG.total, killed: 0, phase: DG.rule === 'gates' ? 'wall' : DG.boss ? 'clear' : 'explore', boss: null };
     this.dungeons.set(id, D);
+    if (DG.gates) this.gateGrid(D);   // its own walkable grid, with the gates closed
+    if (DG.braziers) D.ob = { br: DG.braziers.map(() => 0), open: {} };
     this.caveChests(D);
+    if (DG.rule === 'gates' && DG.boss) this.wakeBoss(D, false);   // a dungeon you open up: its boss waits in his hall from the start
     Object.assign(p, { zone, x: DG.start.x, z: DG.start.z, rot: Math.PI / 2, path: [], target: null, skill: null, portal: null, pickup: null, dg: id });
     this.events.push({ e: 'portal', id: p.id, zone }, { e: 'dgstart', id: p.id, n: DG.total, dk: key });
   }
@@ -253,20 +258,65 @@ export class Sim {
     for (const [k, l] of this.loot) if (l.zone === D.zone) this.loot.delete(k);
     for (const [k, c] of this.chests) if (c.dg === id) { this.chests.delete(k); this.chestVer++; }
     this.zones = this.zones.filter(z => z.zone !== D.zone);
+    if (this.grids[D.zone] !== this.grids[D.key]) delete this.grids[D.zone];   // the copy's own grid (gates)
     const p = this.ents.get(D.owner); if (p?.dg === id) p.dg = null;
   }
-  // a monster in a copy died: count it; the last one wakes the boss
+  // a monster in a copy died: count it. Each dungeon has its own rule (DUNGEONS[key].rule): in the Hollow Deep ('clear')
+  // the last one wakes the boss; in Frostfang Glacier ('gates') you open the way with objectives instead, and kills only count
   dgKill(t) {
     const D = this.dungeons.get(t.dg); if (!D) return;
     if (t.def.boss) { D.phase = 'done'; this.events.push({ e: 'dgclear', id: D.owner, name: t.name }); return; }
-    if (t.minion) return;   // the wolves the boss calls don't count
+    if (t.minion) return;   // the creatures a boss calls don't count
     D.killed++;
-    if (D.killed >= D.total && D.phase === 'clear' && DUNGEONS[D.key].boss) {
-      D.phase = 'boss'; const B = DUNGEONS[D.key].boss, L = D.level + B.up;
-      const e = this.spawnEnemy({ kind: B.kind, x: B.x, z: B.z, lvl: [L, L], pack: 'boss~' + D.id }, D.zone, D.id); D.boss = e;
-      e.home = { x: B.x, z: B.z };
-      this.events.push({ e: 'bossrise', id: D.owner, x: B.x, z: B.z, name: ENEMY[B.kind].name });
-    }
+    const DG = DUNGEONS[D.key];
+    if ((DG.rule || 'clear') === 'clear' && D.killed >= D.total && D.phase === 'clear' && DG.boss) { D.phase = 'boss'; this.wakeBoss(D, true); }
+  }
+  gateHint(p, any = false) {   // walking up against a closed gate (or clicking past it) says what opens it, at most every 8 s
+    const D = p.dg && this.dungeons.get(p.dg); if (!D?.ob || p.zone !== D.zone || p.hintAt > this.time) return;
+    const g = DUNGEONS[D.key].gates.find(q => !D.ob.open[q.id] && (any || gateCovers(q, p.x, p.z, 2.2)));
+    if (g) { p.hintAt = this.time + 8; this.events.push({ e: 'deny', id: p.id, msg: `${g.name} blocks the way. ${GATE_HINT[g.opens] || ''}` }); }
+  }
+  wakeBoss(D, announce) {
+    const B = DUNGEONS[D.key].boss, L = D.level + B.up;
+    const e = this.spawnEnemy({ kind: B.kind, x: B.x, z: B.z, lvl: [L, L], pack: 'boss~' + D.id }, D.zone, D.id); D.boss = e;
+    e.home = { x: B.x, z: B.z };
+    if (announce) this.events.push({ e: 'bossrise', id: D.owner, x: B.x, z: B.z, name: ENEMY[B.kind].name });
+  }
+  // ---- gates and braziers (Frostfang Glacier, shared/glacier.js). A copy with gates gets its own grid; a closed gate's
+  // cells are blocked in it, an opened one's are given back. The client draws them from the same data (me.dg.ob)
+  gateGrid(D) {
+    const base = this.grids[D.key], g = { ...base, blocked: base.blocked.slice() }; this.grids[D.zone] = g;
+    for (const gate of DUNGEONS[D.key].gates) this.setGate(D, gate, true);
+  }
+  setGate(D, gate, closed) {
+    const g = this.grids[D.zone], base = this.grids[D.key], pad = gate.w / 2 + AGENT_RADIUS + CELL;
+    const xs = gate.segs.flatMap(t => [t.x1, t.x2]), zs = gate.segs.flatMap(t => [t.z1, t.z2]);
+    const [c0, r0] = toCell(g, Math.min(...xs) - pad, Math.min(...zs) - pad), [c1, r1] = toCell(g, Math.max(...xs) + pad, Math.max(...zs) + pad);
+    for (let r = Math.max(0, r0); r <= Math.min(g.rows - 1, r1); r++) for (let c = Math.max(0, c0); c <= Math.min(g.cols - 1, c1); c++) {
+      const [x, z] = cellCenter(g, c, r); if (gateCovers(gate, x, z, AGENT_RADIUS)) g.blocked[r * g.cols + c] = closed ? 1 : base.blocked[r * g.cols + c]; }
+  }
+  lightBrazier(D, i) {
+    if (!D?.ob || D.ob.br[i]) return;
+    D.ob.br[i] = 1; const B = DUNGEONS[D.key].braziers[i];
+    this.events.push({ e: 'brazier', id: D.owner, i, x: B.x, z: B.z, n: D.ob.br.filter(Boolean).length, of: D.ob.br.length });
+    if (D.ob.br.every(Boolean)) for (const gate of DUNGEONS[D.key].gates) if (gate.opens === 'braziers') this.openGate(D, gate);
+  }
+  openGate(D, gate) {
+    if (D.ob.open[gate.id]) return;
+    D.ob.open[gate.id] = 1; this.setGate(D, gate, false);
+    if (D.phase === 'wall') D.phase = 'boss';
+    this.events.push({ e: 'gate', id: D.owner, g: gate.id, name: gate.name });
+  }
+  // fire landing at (x, z) within r: lights any brazier it reaches (Explosive Arrow, Incendiary Shot, Flame Vault, burning hits)
+  fireAt(p, x, z, r) {
+    const D = p?.dg && this.dungeons.get(p.dg); if (!D?.ob || p.zone !== D.zone) return;
+    DUNGEONS[D.key].braziers.forEach((B, i) => { if (!D.ob.br[i] && Math.hypot(B.x - x, B.z - z) <= r + 0.9) this.lightBrazier(D, i); });
+  }
+  // the nearest unlit brazier within reach of a player, for the interact key (F)
+  brazierNear(p, reach = 2.6) {
+    const D = p.dg && this.dungeons.get(p.dg); if (!D?.ob || p.zone !== D.zone) return -1;
+    let best = -1, bd = reach; DUNGEONS[D.key].braziers.forEach((B, i) => { const d = Math.hypot(B.x - p.x, B.z - p.z); if (!D.ob.br[i] && d <= bd) { bd = d; best = i; } });
+    return best;
   }
   // the boss's fighting: a telegraphed slam where you stand, a charge across the chamber, and wolves called in at
   // two thirds and one third of its life. While it's doing one it does nothing else. true = it acted this tick
@@ -477,8 +527,8 @@ export class Sim {
     if (m.t === 'potion') return this.drink(p, m.kind === 'mp' ? 'mp_potion' : 'hp_potion');
     if (m.t === 'roll') { if (p.tpCast > 0) this.cancelTownPortal(p); return this.startRoll(p, +m.x, +m.z); }
     if (p.roll || p.leap) return; // committed to a roll/leap
-    const clear = () => { p.target = null; p.skill = null; p.skillPos = null; p.portal = null; p.pickup = null; p.chest = null; if (p.tpCast > 0) this.cancelTownPortal(p); };
-    if (m.t === 'move') { clear(); this.pathTo(p, +m.x, +m.z); }
+    const clear = () => { p.target = null; p.skill = null; p.skillPos = null; p.portal = null; p.pickup = null; p.chest = null; p.brz = null; if (p.tpCast > 0) this.cancelTownPortal(p); };
+    if (m.t === 'move') { clear(); this.pathTo(p, +m.x, +m.z); if (!p.path.length && Math.hypot(+m.x - p.x, +m.z - p.z) > 2) this.gateHint(p, true); }   // no way there: if a gate is shut, say what opens it
     else if (m.t === 'attack') { const t = this.ents.get(m.id); if (this.canHurt(p, t)) { clear(); p.target = t.id; p.repathT = 0; } }
     else if (m.t === 'portal' && (m.id === 'tp-back' || m.id === 'tp-home')) {   // your town portal: the town end takes you back, the far end home
       const T = p.tp, at = !T ? null : m.id === 'tp-back' && p.zone === 'town' ? T.home : m.id === 'tp-home' && p.zone === T.from.zone ? T.from : null;
@@ -488,6 +538,8 @@ export class Sim {
     else if (m.t === 'pickup') { const l = this.loot.get(m.id); if (l && l.zone === p.zone) { clear(); p.pickup = l.id; this.pathTo(p, l.x, l.z); } }
     else if (m.t === 'chest') { const c = this.chests.get(m.id); if (c && c.zone === p.zone && !c.open) { clear(); p.chest = c.id; if (Math.hypot(p.x - c.x, p.z - c.z) > CHEST_RULES.reach) this.pathTo(p, c.x, c.z); } }
     else if (m.t === 'cast') { if (p.tpCast > 0) this.cancelTownPortal(p); this.cast(p, m); }
+    else if (m.t === 'interact') { const i = this.brazierNear(p); if (i >= 0) this.lightBrazier(this.dungeons.get(p.dg), i); }   // F
+    else if (m.t === 'brazier') { const D = p.dg && this.dungeons.get(p.dg), B = D?.ob && DUNGEONS[D.key].braziers[m.i]; if (B && !D.ob.br[m.i]) { clear(); p.brz = m.i; if (Math.hypot(p.x - B.x, p.z - B.z) > 2.2) this.pathTo(p, B.x, B.z); } }   // clicked: walk up and light it
   }
 
   // ------------------------------------------------------------ inventory / vendors
@@ -632,6 +684,7 @@ export class Sim {
       const a = Math.atan2(t.x - p.x, t.z - p.z), sa = Math.sin(a), ca = Math.cos(a);
       for (const o of this.ents.values()) { if (!this.canHurt(p, o)) continue; const dx = o.x - p.x, dz = o.z - p.z, along = dx * sa + dz * ca, off = Math.abs(dx * ca - dz * sa);
         if (along > 0 && along < S.len && off < S.width) p.hitQ.push({ t: 0.15 + along / 36, tid: o.id, ...this.rollHit(p, mult), any: true, src: s }); }
+      if (S.el === 'fire') { const D = p.dg && this.dungeons.get(p.dg); if (D?.ob) for (const B of DUNGEONS[D.key].braziers) { const dx = B.x - p.x, dz = B.z - p.z, along = dx * sa + dz * ca; if (along > 0 && along < S.len && Math.abs(dx * ca - dz * sa) < S.width + 0.6) this.fireAt(p, B.x, B.z, 0); } }   // a burning arrow through a brazier lights it
     } else if (S.kind === 'zone') this.spawnZone(p, s, pos.x, pos.z, mult, Math.hypot(pos.x - p.x, pos.z - p.z) / 30 + 0.2);
     else if (S.kind === 'orb') { // Ball Lightning drifts from the archer towards the target
       const a = Math.atan2(t.x - p.x, t.z - p.z), v = S.zone.speed;
@@ -714,6 +767,7 @@ export class Sim {
       if (L?.pilgrim && by.pilgrimT > 0 && !dot && !NO_PROC.has(src)) { amount *= 1.5; by.pilgrimT = 0; }   // the first hit after a roll
     }
     if (res) amount *= 1 - res / 100;
+    if (el === 'fire' && by?.kind === 'player' && t.dg) this.fireAt(by, t.x, t.z, 1.2);   // something burning beside a brazier lights it
     if (t.fx?.widow > 0) amount *= 1.15;                       // poisoned by someone wearing Widow's Kiss
     if (t.kind === 'player' && t.shroudT > 0) amount *= 0.5;   // Nightfall
     t.hp = Math.max(0, t.hp - amount); t.lastHurt = this.time;
@@ -840,7 +894,7 @@ export class Sim {
       if (!z.on) { z.on = true; z.acc = z.tick; this.events.push({ e: 'zone', zid: z.id, k: z.k, zn: z.zone, x: +z.x.toFixed(2), z: +z.z.toFixed(2), r: z.r, dur: z.t, vx: z.vx, vz: z.vz }); }
       z.t -= dt; z.acc += dt; z.age += dt;
       if (z.vx) { z.x += z.vx * dt; z.z += z.vz * dt; }
-      while (z.acc >= z.tick && this.zones[i] === z && z.t > 0) { z.acc -= z.tick; this.zonePulse(p, z, Z); }
+      while (z.acc >= z.tick && this.zones[i] === z && z.t > 0) { z.acc -= z.tick; this.zonePulse(p, z, Z); if (z.k === 'fire') this.fireAt(p, z.x, z.z, z.r); }
       if (this.zones[i] !== z) continue; // a gas cloud can explode during its own pulse
       if (z.t <= 0) {
         if (Z.endFreeze) for (const o of this.hitTargets(p, z.x, z.z, z.r)) if (o.zone === z.zone) this.freeze(o, Z.endFreeze);
@@ -1057,7 +1111,7 @@ export class Sim {
   tickPlayer(p, dt) {
     for (const k in p.cds) p.cds[k] = Math.max(0, p.cds[k] - dt);
     p.atkCd = Math.max(0, p.atkCd - dt * (1 - this.slowOf(p))); p.rollCd = Math.max(0, p.rollCd - dt); p.potCd = Math.max(0, p.potCd - dt);
-    if ((p.qReachT = (p.qReachT || 0) + dt) > 0.25) { p.qReachT = 0; this.qReach(p); } // "go to a place" steps, four times a second
+    if ((p.qReachT = (p.qReachT || 0) + dt) > 0.25) { p.qReachT = 0; this.qReach(p); this.gateHint(p); } // "go to a place" steps, four times a second
     if (p.buffs.length) { let ch = false; for (const b of p.buffs) b.t -= dt; const before = p.buffs.length; p.buffs = p.buffs.filter(b => b.t > 0); if (p.buffs.length !== before) ch = true; if (ch) this.recalc(p); }
     if (p.hp <= 0) {
       p.deadT -= dt;
@@ -1074,7 +1128,7 @@ export class Sim {
     if (p.tp && (p.tp.t -= dt) <= 0) this.closeTownPortal(p);                            // left open too long
     if ((p.stWait = Math.max(0, (p.stWait || 0) - dt)) <= 0) p.st = Math.min(p.maxSt, p.st + p.S.stRegen * dt);   // stamina refills a moment after the last roll
     // delayed ground effects (explosive arrow, rain)
-    if (p.delayed?.length) for (let i = p.delayed.length - 1; i >= 0; i--) { const d = p.delayed[i]; d.t -= dt; if (d.t <= 0) { p.delayed.splice(i, 1); for (const t of this.hitTargets(p, d.x, d.z, d.r)) { const h = this.rollHit(p, d.mult); this.damage(t, h.dmg, p, h.crit, d.src); } if (d.after) this.spawnZone(p, d.src, d.x, d.z, d.after.mult * skillMult(d.src, p.skills[d.src] || 1) / ACTIVE[d.src].mult, 0, d.after); } }
+    if (p.delayed?.length) for (let i = p.delayed.length - 1; i >= 0; i--) { const d = p.delayed[i]; d.t -= dt; if (d.t <= 0) { p.delayed.splice(i, 1); if (ACTIVE[d.src]?.el === 'fire') this.fireAt(p, d.x, d.z, d.r); for (const t of this.hitTargets(p, d.x, d.z, d.r)) { const h = this.rollHit(p, d.mult); this.damage(t, h.dmg, p, h.crit, d.src); } if (d.after) this.spawnZone(p, d.src, d.x, d.z, d.after.mult * skillMult(d.src, p.skills[d.src] || 1) / ACTIVE[d.src].mult, 0, d.after); } }
     // dodge roll
     if (p.roll) {
       const g = this.grids[p.zone], step = 9 * dt, nx = p.x + p.roll.dx * step, nz = p.z + p.roll.dz * step;
@@ -1124,6 +1178,12 @@ export class Sim {
         p.gold += l.gold; this.loot.delete(l.id); this.events.push({ e: 'gold', id: p.id, amt: l.gold }); p.dirty = true;
         if (p.pickup === l.id) p.pickup = null;
       }
+    }
+    if (p.brz != null) {   // walking to a brazier: light it on arrival
+      const D = p.dg && this.dungeons.get(p.dg), B = D?.ob && DUNGEONS[D.key].braziers[p.brz];
+      if (!B || D.ob.br[p.brz] || p.zone !== D.zone) p.brz = null;
+      else if (Math.hypot(p.x - B.x, p.z - B.z) <= 2.2) { this.lightBrazier(D, p.brz); p.brz = null; p.path = []; }
+      else if (!moving) this.pathTo(p, B.x, B.z);
     }
     if (p.chest) {   // walking to a chest: open it on arrival
       const c = this.chests.get(p.chest);
@@ -1270,7 +1330,7 @@ export class Sim {
     const p = this.ents.get(id); if (!p || p.kind !== 'player') return null;
     const me = { cds: Object.fromEntries(Object.entries(p.cds).map(([k, v]) => [k, +v.toFixed(2)])), roll: +p.rollCd.toFixed(2), pot: +p.potCd.toFixed(2),
       buffs: p.buffs.map(b => ({ s: b.s, t: +b.t.toFixed(1) })), hp: Math.ceil(p.hp), mp: Math.floor(p.mp), st: Math.floor(p.st), mst: p.maxSt };
-    const D = p.dg && this.dungeons.get(p.dg); me.dg = D ? { k: D.killed, n: D.total, ph: D.phase, dk: D.key } : null;   // the cave's objective, for the tracker
+    const D = p.dg && this.dungeons.get(p.dg); me.dg = D ? { k: D.killed, n: D.total, ph: D.phase, dk: D.key, ...(D.ob && { br: D.ob.br, open: Object.keys(D.ob.open) }) } : null;   // the cave's objective, for the tracker
     if (p.dirty) {
       p.dirty = false;
       Object.assign(me, { full: true, name: p.name, cls: p.cls, level: p.level, gold: p.gold, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts,

@@ -808,3 +808,8 @@ body.help-open .world-dark .help, .world-dark body.help-open .help { display: bl
 
 /* bright zones (Frostfang Glacier's snow): chat and notices need a dark backing to stay readable */
 body.zone-bright #chatlog > div { background: rgba(8, 12, 18, 0.5); padding: 1px 6px; border-radius: 3px; width: fit-content; }
+
+/* the interact prompt over the bar: "F  Light the brazier" (Frostfang Glacier) */
+.interact-prompt { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 10px; padding: 6px 16px 6px 8px; background: rgba(10,8,6,.88); border: 1px solid #5a4a32; border-radius: 4px; color: #f2dfae; font: 600 15px 'Cinzel', serif; letter-spacing: .03em; opacity: 0; transition: opacity .2s; pointer-events: none; box-shadow: 0 4px 14px #000a; }
+.interact-prompt.on { opacity: 1; }
+.interact-prompt b { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 1px solid #c8a25a; border-radius: 3px; background: #1a1610; color: #fff; font: 700 13px 'Cinzel', serif; }

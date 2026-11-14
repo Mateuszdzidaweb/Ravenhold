@@ -165,6 +165,59 @@ export function terrain() {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return { geo, height: (x, z) => height(x, z)[0], info: height };
 }
+// ---- the objectives (milestone 1): three iron braziers on the lake, frosted over until lit, and the Ice Wall. Their state
+// comes from the server (me.dg: br, open) through set(); the fire is the shared particle pool, the glow one additive disc
+// each, the wall one instanced mesh per barrier. No lights.
+function objectives(g, out) {
+  const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,170,90,1)'); gr.addColorStop(0.4, 'rgba(255,110,40,0.5)'); gr.addColorStop(1, 'rgba(255,80,20,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const stone = new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: 0.85, flatShading: true }), iron = new THREE.MeshStandardMaterial({ color: 0x2a2624, roughness: 0.6, metalness: 0.6, flatShading: true });
+  const braziers = G.braziers.map((B, i) => {
+    const b = new THREE.Group(); b.position.set(B.x, 0, B.z); g.add(b);
+    const add = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = true; m.receiveShadow = true; b.add(m); return m; };
+    add(new THREE.CylinderGeometry(0.42, 0.55, 0.7, 7), stone, 0.35);
+    add(new THREE.CylinderGeometry(0.16, 0.24, 0.35, 6), iron, 0.86);
+    add(new THREE.CylinderGeometry(0.78, 0.38, 0.38, 10, 1, true), iron, 1.18).material.side = THREE.DoubleSide;
+    for (let k = 0; k < 4; k++) { const leg = add(new THREE.BoxGeometry(0.09, 0.5, 0.09), iron, 1.0); leg.position.set(Math.cos(k * Math.PI / 2) * 0.5, 1.0, Math.sin(k * Math.PI / 2) * 0.5); leg.rotation.z = Math.cos(k * Math.PI / 2) * 0.5; leg.rotation.x = -Math.sin(k * Math.PI / 2) * 0.5; }
+    const coalMat = new THREE.MeshStandardMaterial({ color: 0x1a1412, emissive: 0x2a0a02, emissiveIntensity: 0.4, roughness: 0.9, flatShading: true });
+    add(new THREE.SphereGeometry(0.62, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.35, 1), coalMat, 1.12);
+    const frost = add(new THREE.SphereGeometry(0.66, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.42, 1), new THREE.MeshStandardMaterial({ color: 0xe6eef4, roughness: 0.95, flatShading: true }), 1.1);   // a mound of snow in the cold bowl, over the coals
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(7, 7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    glow.position.set(B.x, 0.06, B.z); g.add(glow);
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    halo.position.set(B.x, 1.7, B.z); g.add(halo);
+    const em = { type: 'fire', zone: 'glacier', pos: new THREE.Vector3(B.x, 1.3, B.z), rate: 0, scale: 0.9 }; out.emitters.push(em);
+    const pick = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2, 1.6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(B.x, 1, B.z); g.add(pick);
+    pick.userData.brazier = i;
+    return { pick, coalMat, frost, glow, halo, em, lit: false };
+  });
+  // the Ice Wall: blocks of clear blue ice across each barrier, jagged spikes along the top; bottoms at y = 0 so it can sink
+  const BLOCK = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), wallMat = iceMat(0xbfe6ff, { emissive: 0x1a4a6a, emissiveIntensity: 0.7, roughness: 0.1, transparent: true, opacity: 0.88 });
+  const walls = G.gates.map(gate => {
+    const grp = new THREE.Group(); g.add(grp); const blocks = [], spikes = [];
+    for (const t of gate.segs) { const L = Math.hypot(t.x2 - t.x1, t.z2 - t.z1), n = Math.ceil(L / 1.05), ry = Math.atan2(t.x2 - t.x1, t.z2 - t.z1) + Math.PI / 2;
+      for (let i = 0; i <= n; i++) { const k = i / n, x = t.x1 + (t.x2 - t.x1) * k, z = t.z1 + (t.z2 - t.z1) * k, h = R(2.6, 3.8);
+        blocks.push({ x: x + R(-0.15, 0.15), y: 0, z: z + R(-0.15, 0.15), sx: R(1.1, 1.4), sy: h, sz: gate.w * R(0.9, 1.15), ry: ry + R(-0.12, 0.12), rz: R(-0.05, 0.05) });
+        spikes.push({ x: x + R(-0.3, 0.3), y: h - 0.4, z: z + R(-0.3, 0.3), s: R(0.6, 1.1), rx: R(-0.3, 0.3), ry: R(0, TAU), rz: R(-0.3, 0.3) }); } }
+    grp.add(many(BLOCK, wallMat, blocks)); grp.add(many(SHARD, wallMat, spikes));
+    return { gate, grp, open: false, melt: 0, pts: blocks.map(b => [b.x, b.z]) };
+  });
+  return {
+    braziers, walls,
+    // the server's state: br = lit flags, open = ids of opened gates. `fresh`: show it as it is, no effects (just went in)
+    set(ob, fresh) {
+      braziers.forEach((b, i) => { const lit = !!ob?.br?.[i]; if (lit === b.lit) return; b.lit = lit;
+        b.em.rate = lit ? 34 : 0; b.coalMat.emissive.set(lit ? 0xff5a14 : 0x2a0a02); b.coalMat.emissiveIntensity = lit ? 2.2 : 0.4; b.frost.visible = !lit; b.glow.material.opacity = lit ? 0.6 : 0; b.halo.material.opacity = lit ? 0.45 : 0; });
+      walls.forEach(w => { const open = !!ob?.open?.includes(w.gate.id); if (open === w.open) return; w.open = open;
+        if (!open) { w.grp.visible = true; w.grp.scale.y = 1; w.melt = 0; } else if (fresh) { w.grp.visible = false; } else w.melt = 0.0001; });
+    },
+    // the wall sinking and clearing as it melts (2.5 s)
+    tick(dt, time, camera) {
+      for (const w of walls) if (w.melt > 0 && w.grp.visible) { w.melt += dt / 2.5; const k = Math.min(1, w.melt); w.grp.scale.y = 1 - k * k; w.grp.position.y = -k * 0.3; if (k >= 1) { w.grp.visible = false; w.melt = 0; } }
+      for (const b of braziers) if (b.lit) { b.halo.quaternion.copy(camera.quaternion); const f = 0.85 + 0.15 * Math.sin(time * 9 + b.em.pos.x) * Math.sin(time * 5.3); b.glow.material.opacity = 0.55 * f; b.halo.material.opacity = 0.42 * f; }
+    },
+  };
+}
 export function buildGlacier(out) {
   const g = new THREE.Group(); g.name = 'glacier'; const B = G.bounds, uTime = out.uTime || { value: 0 };
   const T = terrain();
@@ -291,6 +344,7 @@ export function buildGlacier(out) {
   // snow falling everywhere you look, and a few drifting ice motes
   out.emitters.push({ type: 'snow', zone: 'glacier', pos: out.motesPos || new THREE.Vector3(), rate: 70, r: 18 });
   out.emitters.push({ type: 'gust', zone: 'glacier', pos: out.motesPos || new THREE.Vector3(), rate: 40, r: 14 });   // and blown low along the ground
+  out.glacierObj = objectives(g, out);
   // the way out: back through the Ice Gate
   const E = G.exit;
   const glow = new THREE.Mesh(new THREE.CircleGeometry(1.4, 24).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2a3a48, emissive: 0x000000, transparent: true, opacity: 0.3 })); glow.position.set(E.x, 0.06, E.z); g.add(glow);
