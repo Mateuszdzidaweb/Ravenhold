@@ -1,0 +1,195 @@
+// Meshy pipeline: text → 3D (preview + PBR refine) → auto-rig → animations → raw GLBs in assets/raw/<id>/
+// Resumable: every task id is stored in assets/raw/<id>/state.json, so re-running never pays twice.
+// Usage:  node tools/meshy.mjs [id ...]        (default: everything in assets/manifest.json)
+//         MANIFEST=assets/manifest.month1.json node tools/meshy.mjs [id ...]   (another asset list)
+//         node tools/meshy.mjs --library walk  (search the animation library)
+// Shape-first, to avoid paying for textures on models we throw away:
+//         node tools/meshy.mjs --balance               (credits left; free)
+//         node tools/meshy.mjs --preview wolf bear     (untextured shape only: 20 credits each, 5 on meshy-6-lite)
+//         node tools/meshy.mjs --retry wolf            (forget a rejected shape so the next --preview makes a new one)
+//         node tools/meshy.mjs --refine wolf           (approved: textures, +10; humanoids also skeleton +5 and animations +3 each)
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const RAW = path.join(ROOT, 'assets/raw');
+const API = 'https://api.meshy.ai/openapi';
+function loadKey() {
+  if (process.env.MESHY_API_KEY) return process.env.MESHY_API_KEY.trim();
+  const env = path.join(ROOT, '.env');
+  if (fs.existsSync(env)) { const m = fs.readFileSync(env, 'utf8').match(/^MESHY_API_KEY\s*=\s*"?([^"\n]+)"?/m); if (m) return m[1].trim(); }
+  console.error('No MESHY_API_KEY found (set it in the environment or in ravenhold/.env).'); process.exit(1);
+}
+const KEY = loadKey();
+const H = { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function req(method, url, body) {
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch(API + url, { method, headers: H, body: body ? JSON.stringify(body) : undefined });
+    const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch { j = txt; }
+    // plan allows limited queued tasks / rate limit: wait and retry (up to ~20 min)
+    if (r.status === 429 && attempt < 120) { if (attempt % 6 === 0) console.log(`  (Meshy busy: ${String(j.message || j).slice(0, 60)} — waiting)`); await sleep(10000); continue; }
+    if (!r.ok) throw new Error(`${method} ${url} -> ${r.status}: ${typeof j === 'string' ? j : JSON.stringify(j)}`);
+    return j;
+  }
+}
+async function wait(kind, id, label) {
+  let last = -1;
+  while (true) {
+    const t = await req('GET', `${kind}/${id}`);
+    if (t.progress !== last) { process.stdout.write(`  ${label}: ${t.status} ${t.progress ?? ''}%\n`); last = t.progress; }
+    if (t.status === 'SUCCEEDED') return t;
+    if (['FAILED', 'CANCELED', 'EXPIRED'].includes(t.status)) throw new Error(`${label} ${t.status}: ${JSON.stringify(t.task_error)}`);
+    await sleep(6000);
+  }
+}
+async function download(url, file) {
+  const r = await fetch(url); if (!r.ok) throw new Error('download failed ' + r.status);
+  fs.writeFileSync(file, Buffer.from(await r.arrayBuffer())); console.log('  saved', path.relative(ROOT, file));
+}
+
+// ---- animation library lookup
+let LIB = null;
+async function library(search) {
+  const j = await req('GET', `/v1/animations/library${search ? '?search=' + encodeURIComponent(search) : ''}`);
+  return Array.isArray(j) ? j : j.result || j.data || j.items || [];
+}
+const ANIM_SEARCH = {
+  idle: ['idle'], walk: ['walking', 'walk'], run: ['running', 'run'],
+  attack: ['sword', 'slash', 'attack'], hit: ['hit reaction', 'hit', 'damage'], death: ['dying', 'death', 'die'],
+};
+async function resolveActions(names) {
+  const cache = path.join(RAW, 'actions.json');
+  LIB = LIB || (fs.existsSync(cache) ? JSON.parse(fs.readFileSync(cache, 'utf8')) : {});
+  const ids = [];
+  for (const n of names) {
+    // 'game=id' picks an exact library animation (e.g. 'shot=224')
+    const eq = /^(\w+)=(\d+)$/.exec(n);
+    if (eq) {
+      const id = +eq[2]; let it = Object.values(LIB).find(v => v.id === id && v.key);
+      if (!it) { const all = await library(''); const x = all.find(i => (i.action_id ?? i.id) === id); if (!x) throw new Error('No library animation #' + id); it = { id, name: x.name, key: x.key }; LIB['#' + id] = it; fs.writeFileSync(cache, JSON.stringify(LIB, null, 2)); }
+      console.log(`  anim ${eq[1]} -> #${id} ${it.name}`); ids.push(id); continue;
+    }
+    if (LIB[n] == null) {
+      for (const q of ANIM_SEARCH[n] || [n]) {
+        const items = await library(q);
+        const it = items.find(i => /sword|1h|one.?hand/i.test(JSON.stringify(i)) && n === 'attack') || items[0];
+        if (it) { LIB[n] = { id: it.action_id ?? it.id, name: it.name || it.key }; break; }
+      }
+      if (LIB[n] == null) throw new Error('No library animation for ' + n);
+      fs.writeFileSync(cache, JSON.stringify(LIB, null, 2));
+    }
+    console.log(`  anim ${n} -> #${LIB[n].id} ${LIB[n].name}`); ids.push(LIB[n].id);
+  }
+  return ids;
+}
+
+// ---- one asset
+async function build(asset, kind, style) {
+  const dir = path.join(RAW, asset.id); fs.mkdirSync(dir, { recursive: true });
+  const sf = path.join(dir, 'state.json');
+  const st = fs.existsSync(sf) ? JSON.parse(fs.readFileSync(sf, 'utf8')) : {};
+  const save = () => fs.writeFileSync(sf, JSON.stringify(st, null, 2));
+  const tag = `[${asset.id}]`;
+  const isChar = kind === 'character';
+
+  // re-texture (asset.retexture: another asset's id): the same shape with a new texture, from asset.texturePrompt and/or a
+  // style picture (asset.textureImage). Keeps the geometry and UVs, so a fitted piece stays fitted. 10 credits.
+  if (asset.retexture) {
+    const src = JSON.parse(fs.readFileSync(path.join(RAW, asset.retexture, 'state.json'), 'utf8'));
+    if (!st.retex) {
+      st.retex = (await req('POST', '/v1/retexture', {
+        input_task_id: src.refine || src.image, ai_model: 'meshy-6', enable_original_uv: true, enable_pbr: true,
+        ...(asset.texturePrompt ? { text_style_prompt: asset.texturePrompt.slice(0, 600) } : {}),
+        ...(asset.textureImage ? { image_style_url: 'data:image/png;base64,' + fs.readFileSync(path.resolve(ROOT, asset.textureImage)).toString('base64') } : {}),
+      })).result; save();
+    }
+    const t = await wait('/v1/retexture', st.retex, `${tag} retexture`);
+    const meshFile = path.join(dir, 'model.glb');
+    if (!fs.existsSync(meshFile)) await download(t.model_urls.glb, meshFile);
+    if (t.thumbnail_url && !fs.existsSync(path.join(dir, 'thumb.png'))) await download(t.thumbnail_url, path.join(dir, 'thumb.png'));
+    return;
+  }
+  // image → 3D (asset.image: a picture of the object; used for pieces drawn as item icons). One step, textured.
+  if (asset.image) {
+    const dataUri = 'data:image/png;base64,' + fs.readFileSync(path.resolve(ROOT, asset.image)).toString('base64');
+    if (!st.image) { st.image = (await req('POST', '/v1/image-to-3d', { image_url: dataUri, ai_model: asset.model || 'meshy-6', should_remesh: true, topology: 'triangle', target_polycount: asset.polycount || 6000, should_texture: true, enable_pbr: true })).result; save(); }
+    const im = await wait('/v1/image-to-3d', st.image, `${tag} image→3D`);
+    const meshFile = path.join(dir, 'model.glb');
+    if (!fs.existsSync(meshFile)) await download(im.model_urls.glb, meshFile);
+    if (im.thumbnail_url && !fs.existsSync(path.join(dir, 'thumb.png'))) await download(im.thumbnail_url, path.join(dir, 'thumb.png'));
+    return;
+  }
+  if (!st.preview) {
+    st.preview = (await req('POST', '/v2/text-to-3d', {
+      mode: 'preview', prompt: `${asset.prompt}. ${style}`.slice(0, 800), ai_model: asset.model || 'meshy-6', // 'meshy-6-lite' costs 5 instead of 20 credits per preview (small clutter)
+      should_remesh: true, topology: 'triangle', target_polycount: asset.polycount || (isChar ? 20000 : kind === 'creature' ? 14000 : 6000),
+      ...(isChar ? { pose_mode: 'a-pose' } : {}), origin_at: 'bottom',
+    })).result; save();
+  }
+  const pv = await wait('/v2/text-to-3d', st.preview, `${tag} mesh`);
+  const pvFile = path.join(dir, 'preview.glb');
+  if (!fs.existsSync(pvFile) && pv.model_urls?.glb) await download(pv.model_urls.glb, pvFile);
+  if (pv.thumbnail_url && !fs.existsSync(path.join(dir, 'preview_thumb.png'))) await download(pv.thumbnail_url, path.join(dir, 'preview_thumb.png'));
+  if (PREVIEW_ONLY) { console.log(`${tag} shape ready for review: assets/raw/${asset.id}/preview.glb`); return; }
+  if (APPROVAL && !st.approved) { console.log(`${tag} not refined: shape not approved yet (use --refine ${asset.id})`); return; }
+  if (!st.refine) {
+    st.refine = (await req('POST', '/v2/text-to-3d', { mode: 'refine', preview_task_id: st.preview, enable_pbr: true, texture_resolution: '2k', ...(asset.textureImage ? { texture_image_url: 'data:image/png;base64,' + fs.readFileSync(path.resolve(ROOT, asset.textureImage)).toString('base64') } : {}), ...((asset.model || 'meshy-6') === 'meshy-6' ? { remove_lighting: true } : {}) })).result; save();
+  }
+  const ref = await wait('/v2/text-to-3d', st.refine, `${tag} texture`);
+  const meshFile = path.join(dir, 'model.glb');
+  if (!fs.existsSync(meshFile)) await download(ref.model_urls.glb, meshFile);
+  if (ref.thumbnail_url && !fs.existsSync(path.join(dir, 'thumb.png'))) await download(ref.thumbnail_url, path.join(dir, 'thumb.png'));
+  if (!isChar) return;
+
+  if (!st.rig) { st.rig = (await req('POST', '/v1/rigging', { input_task_id: st.refine, height_meters: asset.height })).result; save(); }
+  const rig = await wait('/v1/rigging', st.rig, `${tag} rig`);
+  const rigFile = path.join(dir, 'rigged.glb');
+  if (!fs.existsSync(rigFile)) await download(rig.result.rigged_character_glb_url, rigFile);
+
+  const ids = await resolveActions(asset.animations);
+  // Meshy takes at most 10 actions per request: batch them -> animated.glb, animated_2.glb, ... Clips animated on an
+  // earlier run (state.clips) keep their batches; clips added to the manifest since go into new batches after them,
+  // so adding a clip costs only that clip (3 credits), never a redo of the old ones.
+  const done = (st.clips || []).filter(c => asset.animations.includes(c)), fresh = asset.animations.filter(c => !done.includes(c));
+  const idOf = c => ids[asset.animations.indexOf(c)], chunk = list => { const out = []; for (let i = 0; i < list.length; i += 10) out.push(list.slice(i, i + 10)); return out; };
+  const batches = [...chunk(done.map(idOf)), ...chunk(fresh.map(idOf))];
+  if (fresh.length && done.length) console.log(`${tag} new clips: ${fresh.join(', ')}`);
+  st.clips = [...done, ...fresh]; save();
+  if (st.anim && !Array.isArray(st.anim)) st.anim = [st.anim];
+  st.anim ||= [];
+  for (let b = 0; b < batches.length; b++) {
+    if (!st.anim[b]) { st.anim[b] = (await req('POST', '/v1/animations', { rig_task_id: st.rig, action_ids: batches[b], post_process: { operation_type: 'change_fps', fps: 30 } })).result; save(); }
+    const an = await wait('/v1/animations', st.anim[b], `${tag} animations ${b + 1}/${batches.length}`);
+    const animFile = path.join(dir, b ? `animated_${b + 1}.glb` : 'animated.glb');
+    const url = an.result?.animation_glb_url || an.animation_glb_url;
+    if (!fs.existsSync(animFile)) await download(url, animFile);
+  }
+}
+
+// ---- main
+let args = process.argv.slice(2);
+if (args[0] === '--library') { console.log(JSON.stringify((await library(args[1])).slice(0, 25), null, 1)); process.exit(0); }
+if (args[0] === '--balance') { const b = await req('GET', '/v1/balance'); console.log('Meshy credits:', b.balance ?? JSON.stringify(b)); process.exit(0); }
+if (args[0] === '--retry') {   // keep a record of the rejected attempt, then clear it
+  for (const id of args.slice(1)) { const sf = path.join(RAW, id, 'state.json'); if (!fs.existsSync(sf)) continue; const st = JSON.parse(fs.readFileSync(sf, 'utf8'));
+    st.rejected = [...(st.rejected || []), st.preview].filter(Boolean); delete st.preview; delete st.refine; delete st.approved;
+    for (const f of ['preview.glb', 'preview_thumb.png', 'model.glb', 'thumb.png']) fs.rmSync(path.join(RAW, id, f), { force: true });
+    fs.writeFileSync(sf, JSON.stringify(st, null, 2)); console.log(`${id}: previous shape set aside (${st.rejected.length} rejected so far)`); }
+  process.exit(0);
+}
+const PREVIEW_ONLY = args[0] === '--preview', REFINE = args[0] === '--refine';
+const APPROVAL = PREVIEW_ONLY || REFINE || process.env.APPROVAL === '1';
+if (PREVIEW_ONLY || REFINE) args = args.slice(1);
+if (REFINE) for (const id of args) { const sf = path.join(RAW, id, 'state.json'); if (fs.existsSync(sf)) { const st = JSON.parse(fs.readFileSync(sf, 'utf8')); st.approved = true; fs.writeFileSync(sf, JSON.stringify(st, null, 2)); } }
+const man = JSON.parse(fs.readFileSync(path.resolve(ROOT, process.env.MANIFEST || 'assets/manifest.json'), 'utf8')); // MANIFEST=assets/manifest.month1.json to use another list
+// creatures (wolves, bears): Meshy makes the textured model only; its auto-rig is humanoid-only, so the
+// skeleton and animations are done in Blender
+const all = [...man.characters.map(a => [a, 'character']), ...(man.creatures || []).map(a => [a, 'creature']), ...man.props.map(a => [a, 'prop']), ...(man.weapons || []).map(a => [a, 'prop']), ...(man.archerArmour || []).map(a => [a, 'prop'])].filter(([a]) => !args.length || args.includes(a.id));
+fs.mkdirSync(RAW, { recursive: true });
+// one at a time: cheaper plans only allow a single queued task
+for (const [a, k] of all) {
+  try { await build(a, k, k === 'creature' && man.creatureStyle ? man.creatureStyle : man.style); console.log(`${a.id}: OK`); }
+  catch (e) { console.log(`${a.id}: FAILED — ${e.message}`); }
+}

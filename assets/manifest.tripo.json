@@ -1,0 +1,33 @@
+{
+  "note": "Tripo trial (14 Nov 2026): the archer's things that have no model yet, or only a code-built one. Shapes first (10 credits each), textures after approval (10), the hero's rig (25) and animations (10 each) last. tools/tripo.mjs.",
+  "style": "dark fantasy, gritty late-medieval, muted earthy colours with worn metal and leather, hand-painted PBR game asset, top-down ARPG, clean readable silhouette, single object, no base, no background",
+  "characters": [
+    {
+      "id": "player_archer_t",
+      "note": "a Tripo take on the player archer, to compare with the Meshy one in the game (player_archer). Shape only until approved.",
+      "height": 1.78,
+      "polycount": 20000,
+      "prompt": "lean young male ranger archer, short hooded leather mantle covering the shoulders with the hood down, fitted dark brown leather jerkin over a grey linen shirt, leather bracers and fingerless gloves, belt with small pouches, fitted dark trousers, knee-high soft leather boots, quiver of arrows strapped diagonally on the back, short dark hair, stubble, determined face, empty open hands, no bow, no long cloak, nothing between the legs, arms held out clear of the body in an A-pose, standing straight, full body, game character",
+      "negative": "weapon in hand, bow, cape, cloak, base, pedestal, multiple characters, text",
+      "animations": ["idle=idle", "walk=walk", "run=run", "shot=shoot", "hit=hurt", "death=fall", "roll=dive", "aim=shoot"]
+    }
+  ],
+  "weapons": [
+    { "id": "tbow_t3", "name": "Recurve Bow", "height": 1.2, "polycount": 5000,
+      "prompt": "recurve bow with limbs that curve away at the tips, layered horn and dark wood, wrapped leather grip, small brass fittings, unstrung bow with no bowstring, a single bow standing upright in side view, grip in the middle, nothing else, game weapon prop",
+      "negative": "bowstring, arrow, hand, base, text" },
+    { "id": "tbow_t4", "name": "Warden Bow", "height": 1.35, "polycount": 6000,
+      "prompt": "ornate warden's longbow of pale ash wood with carved leaf and vine patterns, tarnished silver tips and a silver-banded grip wrapped in green leather, unstrung bow with no bowstring, a single bow standing upright in side view, grip in the middle, nothing else, game weapon prop",
+      "negative": "bowstring, arrow, hand, base, text" },
+    { "id": "tcrossbow_t0", "name": "Light Crossbow", "height": 0.7, "polycount": 5000,
+      "prompt": "light medieval crossbow, plain wooden stock, simple iron prod, wound hemp string, iron trigger and stirrup, worn and practical, a single crossbow lying flat seen from above, nothing else, game weapon prop",
+      "negative": "bolt, hand, base, text" },
+    { "id": "tcrossbow_t1", "name": "Heavy Crossbow", "height": 0.8, "polycount": 6000,
+      "prompt": "heavy medieval crossbow, dark oak stock with iron bands, thick steel prod, wound cord string, iron stirrup and a small windlass hook, scratched and oiled, a single crossbow lying flat seen from above, nothing else, game weapon prop",
+      "negative": "bolt, hand, base, text" },
+    { "id": "tcrossbow_t2", "name": "Siege Crossbow", "height": 0.9, "polycount": 7000,
+      "prompt": "ornate siege crossbow, blackened steel prod with engraved plates, carved walnut stock inlaid with bone, steel stirrup, a small cranequin winding mechanism, a single crossbow lying flat seen from above, nothing else, game weapon prop",
+      "negative": "bolt, hand, base, text" }
+  ],
+  "props": []
+}

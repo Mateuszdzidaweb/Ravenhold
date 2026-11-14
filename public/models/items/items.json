@@ -1,0 +1,110 @@
+{
+ "sword1_v0": {
+  "base": "sword1",
+  "variant": 0,
+  "tris": 1602,
+  "kb": 99
+ },
+ "sword1_v1": {
+  "base": "sword1",
+  "variant": 1,
+  "tris": 1978,
+  "kb": 101
+ },
+ "sword1_v2": {
+  "base": "sword1",
+  "variant": 2,
+  "tris": 2886,
+  "kb": 150
+ },
+ "sword2_v0": {
+  "base": "sword2",
+  "variant": 0,
+  "tris": 1682,
+  "kb": 100
+ },
+ "sword2_v1": {
+  "base": "sword2",
+  "variant": 1,
+  "tris": 1994,
+  "kb": 125
+ },
+ "sword2_v2": {
+  "base": "sword2",
+  "variant": 2,
+  "tris": 3086,
+  "kb": 154
+ },
+ "hammer_v0": {
+  "base": "hammer",
+  "variant": 0,
+  "tris": 928,
+  "kb": 103
+ },
+ "hammer_v1": {
+  "base": "hammer",
+  "variant": 1,
+  "tris": 816,
+  "kb": 94
+ },
+ "hammer_v2": {
+  "base": "hammer",
+  "variant": 2,
+  "tris": 1112,
+  "kb": 104
+ },
+ "bow_v0": {
+  "base": "bow",
+  "variant": 0,
+  "tris": 916,
+  "kb": 67
+ },
+ "bow_v1": {
+  "base": "bow",
+  "variant": 1,
+  "tris": 976,
+  "kb": 93
+ },
+ "bow_v2": {
+  "base": "bow",
+  "variant": 2,
+  "tris": 1072,
+  "kb": 82
+ },
+ "crossbow_v0": {
+  "base": "crossbow",
+  "variant": 0,
+  "tris": 728,
+  "kb": 63
+ },
+ "crossbow_v1": {
+  "base": "crossbow",
+  "variant": 1,
+  "tris": 996,
+  "kb": 85
+ },
+ "crossbow_v2": {
+  "base": "crossbow",
+  "variant": 2,
+  "tris": 1196,
+  "kb": 104
+ },
+ "shield_v0": {
+  "base": "shield",
+  "variant": 0,
+  "tris": 1046,
+  "kb": 69
+ },
+ "shield_v1": {
+  "base": "shield",
+  "variant": 1,
+  "tris": 1758,
+  "kb": 157
+ },
+ "shield_v2": {
+  "base": "shield",
+  "variant": 2,
+  "tris": 1906,
+  "kb": 159
+ }
+}

@@ -1,0 +1,192 @@
+// Loads Meshy/Blender GLBs listed in /models/index.json. Anything missing falls back to the
+// procedural versions, so the game always runs while assets are being produced.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { THEME } from '../theme.js';
+
+const loader = new GLTFLoader();
+const draco = new DRACOLoader(); draco.setDecoderPath('/draco/'); loader.setDRACOLoader(draco);
+
+export const MODELS = { characters: {}, props: {}, buildings: {} };
+
+export async function loadModels(onProgress) {
+  let index;
+  try { const r = await fetch('/models/index.json', { cache: 'no-cache' }); if (!r.ok) return MODELS; index = await r.json(); } catch { return MODELS; }
+  const jobs = [];
+  for (const kind of ['characters', 'props']) for (const [id, e] of Object.entries(index[kind] || {})) {
+    jobs.push(loader.loadAsync(e.file).then(g => {
+      g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material.map) o.material.map.anisotropy = 8; } });
+      // normalise to real-world height, feet on the ground
+      const box = new THREE.Box3().setFromObject(g.scene), h = box.max.y - box.min.y;
+      MODELS[kind][id] = { ...e, gltf: g, scale: h > 0 ? e.height / h : 1, minY: box.min.y };
+      onProgress?.(id);
+    }).catch(err => console.warn('model failed', id, err)));
+  }
+  // town buildings (Blender kit, Dark fantasy only): one file, a top-level node per building id
+  if (index.buildings && THEME.id === 'dark') jobs.push(loader.loadAsync(index.buildings.file).then(g => {
+    for (const o of g.scene.children) {
+      o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; if (m.material.map) m.material.map.anisotropy = 8; } });
+      MODELS.buildings[o.name.replace(/\.\d+$/, '')] = o;
+    }
+    onProgress?.('buildings');
+  }).catch(err => console.warn('buildings failed', err)));
+  await Promise.all(jobs);
+  return MODELS;
+}
+
+// static prop instance (shares geometry/materials)
+export function propInstance(type, x, z, rotY = 0, scaleMul = 1) {
+  const m = MODELS.props[type]; if (!m) return null;
+  const o = m.gltf.scene.clone(true); const s = m.scale * scaleMul;
+  o.scale.setScalar(s); o.position.set(x, -m.minY * s, z); o.rotation.y = rotY + (m.yaw || 0);
+  return o;
+}
+
+// accumulated scale from `stop` down to `o` (bones in Meshy rigs often carry 0.01 scales)
+function worldScale(o, stop) { let s = 1; for (let p = o; p && p !== stop; p = p.parent) s *= p.scale.x; return s; }
+
+// Skinned character with the same interface as the procedural makeCharacter()
+// stand-ins until a dedicated model exists: [base model, size multiplier, colour tint]
+// (a tint can be [r, g, b] above 1 to lighten the base texture)
+const STAND_INS = {
+  captain: ['bandit', 1.12, 0x8a7a70],
+  // first-map animals: two Blender-made bases, variants by size and coat colour
+  wolf_black: ['wolf', 1.05, [0.42, 0.4, 0.4]],
+  dire_wolf: ['wolf', 1.38, [0.62, 0.56, 0.5]],
+  pack_leader: ['wolf', 1.52, [1.75, 1.75, 1.8]],
+  bear_black: ['bear', 1.0, [0.3, 0.29, 0.3]],
+  cave_bear: ['bear', 1.32, [1.35, 1.38, 1.3]],
+  // the deep wilds: the same bases, sized and coloured for their element
+  blight_wolf: ['wolf', 1.15, [0.62, 0.7, 0.36]],
+  frost_wolf: ['wolf', 1.22, [1.55, 1.7, 1.85]],
+  ash_bear: ['bear', 1.12, [0.26, 0.23, 0.22]],
+  storm_bear: ['bear', 1.48, [0.5, 0.56, 0.7]],
+  warlord: ['bandit', 1.3, [0.55, 0.32, 0.3]],
+  // the Hollow Deep (shared/dungeon.js): pale, blind-looking cave wolves, cultists in black and purple, and its master
+  cave_wolf: ['wolf', 1.12, [0.78, 0.8, 0.9]],
+  cultist: ['bandit', 1.02, [0.62, 0.5, 0.72]],
+  brute: ['bandit', 1.42, [0.5, 0.42, 0.46]],
+  hollow_king: ['bear', 2.1, [0.78, 0.66, 0.72]],
+  // Frostfang Glacier (shared/glacier.js): one Meshy ice golem (14 Nov 2026) at three sizes: the shard golem small and
+  // paler, the Glacial Colossus huge and deeper blue. If its file is missing, a bandit turned to ice stands in.
+  ice_golem: ['bandit', 1.45, 'ice'],
+  frozen_warrior: ['bandit', 1.0, 'ice'],   // the Frozen Shrine's statues: warriors caught in the ice mid-swing
+  shard_golem: ['ice_golem', 0.62, [1.1, 1.2, 1.35]],
+  frost_colossus: ['ice_golem', 1.9, [1.3, 1.4, 1.5]],   // paler, so he stands out on his hall's blue floor
+};
+// Meshy models that fight with their fists: no sabre in the right hand
+const UNARMED = new Set(['ice_golem']);
+// what to use when a stand-in's own base isn't there either (the golem sizes before the Meshy golem exists)
+const STAND_BACKUP = { shard_golem: ['bandit', 0.95, 'ice'], frost_colossus: ['bandit', 2.4, 'ice'] };
+
+export function modelCharacter(id) {
+  let m = MODELS.characters[id], mul = 1, tint = null, baseId = id;
+  if (!m && STAND_INS[id] && MODELS.characters[STAND_INS[id][0]]) { baseId = STAND_INS[id][0]; m = MODELS.characters[baseId]; mul = STAND_INS[id][1]; tint = STAND_INS[id][2]; }
+  if (!m && STAND_BACKUP[id] && MODELS.characters[STAND_BACKUP[id][0]]) { baseId = STAND_BACKUP[id][0]; m = MODELS.characters[baseId]; mul = STAND_BACKUP[id][1]; tint = STAND_BACKUP[id][2]; }
+  const iceLook = tint === 'ice', tintC = tint == null || iceLook ? null : Array.isArray(tint) ? new THREE.Color(...tint) : new THREE.Color(tint);
+  if (!m) return null;
+  const root = new THREE.Group(); const body = cloneSkinned(m.gltf.scene);
+  body.scale.setScalar(m.scale); root.scale.setScalar(mul); body.position.y = -m.minY * m.scale; body.rotation.y = m.yaw || 0; root.add(body);
+  const mats = [];
+  body.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); if (tintC) o.material.color.multiply(tintC);
+    if (iceLook) Object.assign(o.material, { map: null, roughness: 0.2, metalness: 0.1, flatShading: true }), o.material.color.set(0xa8d4ea), o.material.emissive?.set(0x163e58), o.material.needsUpdate = true;   // a figure of glacier ice (stand-in until the Meshy golem)
+    mats.push(o.material); o.frustumCulled = false; } });
+  const mixer = new THREE.AnimationMixer(body); const A = {};
+  for (const clip of m.gltf.animations) A[clip.name] = mixer.clipAction(clip);
+  const has = n => !!A[n];
+  for (const n of ['attack', 'hit', 'death']) if (A[n]) { A[n].setLoop(THREE.LoopOnce, 1); A[n].clampWhenFinished = n === 'death'; }
+  // muzzle at the left hand bone (fallback: chest height in front)
+  let hand = null; body.traverse(o => { if (!hand && o.isBone && /hand/i.test(o.name) && /left|_l$|\.l$/i.test(o.name)) hand = o; });
+  const muzzle = new THREE.Object3D(); (hand || root).add(muzzle); if (!hand) muzzle.position.set(0, 1.35, 0.5);
+  // sabre in the right hand (Meshy characters come empty-handed)
+  let rHand = null; body.traverse(o => { if (!rHand && o.isBone && /hand/i.test(o.name) && /right|_r$|\.r$/i.test(o.name)) rHand = o; });
+  if (rHand && !UNARMED.has(baseId)) {
+    const steel = new THREE.MeshStandardMaterial({ color: 0xd0d4d8, roughness: 0.25, metalness: 0.95 });
+    const brass = new THREE.MeshStandardMaterial({ color: 0xb08a3a, roughness: 0.35, metalness: 0.9 });
+    const grip = new THREE.MeshStandardMaterial({ color: 0x3a2414, roughness: 0.6 });
+    const sword = new THREE.Group(); const inv = 1 / (m.scale * worldScale(rHand, body)); sword.scale.setScalar(inv);
+    const part = (g, mat, y) => { const me = new THREE.Mesh(g, mat); me.position.y = y; me.castShadow = true; me.userData.ownGeo = true; sword.add(me); };
+    part(new THREE.CylinderGeometry(0.016, 0.018, 0.12, 6), grip, 0);
+    part(new THREE.BoxGeometry(0.13, 0.016, 0.03), brass, 0.065);
+    const blade = new THREE.BoxGeometry(0.028, 0.78, 0.006); blade.translate(0, 0.46, 0); part(blade, steel, 0);
+    const o = m.sword || { pos: [0, 0.08, 0.02], rot: [Math.PI / 2, 0, 0] };
+    sword.position.set(...o.pos).multiplyScalar(inv); sword.rotation.set(...o.rot);
+    rHand.add(sword);
+  }
+
+  let base = null, oneShot = null, dead = false, hitT = 0, speedS = 0;
+  // natural ground speed of each gait at 1x (from the creature build; humans keep the old values)
+  const gWalk = (m.gait?.walk || 1.6) * mul, gRun = (m.gait?.run || 5.2) * mul;
+  const runAt = m.gait ? gWalk + (gRun - gWalk) * 0.35 : 3.2;
+  const playBase = n => {
+    if (!has(n) || base === A[n]) return;
+    const next = A[n]; next.reset().setEffectiveWeight(1).fadeIn(0.2).play(); if (base) base.fadeOut(0.2); base = next;
+  };
+  const shot = (n, timeScale = 1) => {
+    if (!has(n) || dead) return; const a = A[n]; a.reset(); a.timeScale = timeScale; a.setEffectiveWeight(1).fadeIn(0.08).play(); oneShot = a;
+  };
+  mixer.addEventListener('finished', e => { if (e.action === oneShot && !dead) { oneShot.fadeOut(0.15); oneShot = null; } });
+  playBase(has('idle') ? 'idle' : Object.keys(A)[0]);
+
+  // fight motion, laid over the clips (13 Nov 2026: "they look like they are just standing"): while a creature fights,
+  // it crouches and leans in, shifts its weight and watches you; each attack winds up, lunges forward and comes back;
+  // each hit knocks it back a little. Pure maths on the body's position and rotation: no extra clips, nothing allocated.
+  const four = !!m.gait, H = m.height || 1.7, y0 = body.position.y, yaw0 = body.rotation.y;
+  const ATK = (A.attack?.getClip().duration || 0.8) / 1.25, LUNGE = (four ? 0.38 : 0.22) * H, seed = Math.random() * 20;
+  let fightW = 0, lungeT = -1, lungeDur = ATK, flinchT = 0, clock = 0;
+  const strike = () => { lungeT = 0; lungeDur = ATK; };
+
+  return {
+    root, body, mats, muzzle, state: { phase: 0 }, skinned: true,
+    // when the creature leaves the scene: free what this copy made for itself (its materials, sword, the skeleton's bone
+    // data and the mixer's caches); the model's shared shapes and textures stay. Dungeon copies make new creatures every run
+    dispose() { mixer.stopAllAction(); mixer.uncacheRoot(body);
+      root.traverse(o => { if (o.isSkinnedMesh) o.skeleton?.dispose(); if (o.isMesh) { if (o.userData.ownGeo) o.geometry.dispose(); if (!o.userData.sharedMat) o.material.dispose(); } }); },
+    swing() { shot('attack', 1.25); strike(); },
+    roar() { shot('roar', 1.1); },   // bears rear up and roar when they spot you
+    shoot() { shot('attack', 1.6); },
+    hurt() { hitT = 0.18; flinchT = 0.22; if (!oneShot) shot('hit', 1.2); },
+    setDead(d) {
+      if (d && !dead) { dead = true; if (oneShot) oneShot.stop(); oneShot = null; if (has('death')) { base?.fadeOut(0.1); A.death.reset().fadeIn(0.1).play(); base = A.death; } else body.rotation.x = -Math.PI / 2; }
+      else if (!d && dead) { dead = false; A.death?.stop(); body.rotation.x = 0; base = null; playBase('idle'); }
+    },
+    setSit() {},
+    update(dt, speed, fight = false) {
+      speedS += (speed - speedS) * Math.min(1, dt * 10); clock += dt;
+      if (!dead) {
+        const n = speedS > runAt && has('run') ? 'run' : speedS > 0.4 && has('walk') ? 'walk' : 'idle';
+        playBase(n);
+        // play each gait at the rate it was built for, so planted feet don't slide (bigger variants take longer strides)
+        if (n === 'run') A.run.timeScale = THREE.MathUtils.clamp(speedS / gRun, 0.6, 1.5);
+        if (n === 'walk') A.walk.timeScale = THREE.MathUtils.clamp(speedS / gWalk, 0.5, 2.0);
+        if (n === 'idle') A.idle.timeScale = 1 + fightW * 0.9;   // breathing hard in a fight
+      }
+      // the fight motion (see above)
+      fightW += ((fight && !dead && speedS < 0.8 ? 1 : 0) - fightW) * Math.min(1, dt * 6);
+      let fz = 0, rx = 0, rz = 0, ry = 0, py = 0;
+      if (!dead) {
+        if (fightW > 0.005) {
+          const t = clock + seed;
+          rx += fightW * ((four ? 0.07 : 0.11) + 0.035 * Math.sin(t * 3.3));    // lean in, heaving
+          rz += fightW * 0.07 * Math.sin(t * 2.1);                               // weight from foot to foot
+          ry += fightW * 0.16 * Math.sin(t * 1.3) * Math.sin(t * 0.7 + 1);       // watching, ready to turn
+          py -= fightW * H * (0.05 + 0.025 * (0.5 + 0.5 * Math.sin(t * 4.2)));   // crouched, bobbing
+          fz += fightW * H * 0.05 * Math.sin(t * 1.9);                           // edging in and out
+        }
+        if (lungeT >= 0) {
+          lungeT += dt; const u = lungeT / lungeDur;
+          if (u >= 1) lungeT = -1;
+          else if (u < 0.22) { const k = u / 0.22; fz -= LUNGE * 0.35 * k; rx -= 0.12 * k; py -= H * 0.04 * k; }        // wind up: rock back, gather
+          else if (u < 0.42) { const k = (u - 0.22) / 0.2; fz += LUNGE * (-0.35 + 1.35 * k); rx += -0.12 + 0.34 * k; }  // strike: lunge in
+          else { const k = 1 - (u - 0.42) / 0.58, e = k * k; fz += LUNGE * e; rx += 0.22 * e; }                       // recover
+        }
+        if (flinchT > 0) { flinchT -= dt; const k = Math.max(0, flinchT / 0.22); fz -= H * 0.07 * k; rx -= 0.14 * k; }
+      }
+      if (!dead || body.rotation.x !== -Math.PI / 2) { body.position.z = fz; body.position.y = y0 + py; body.rotation.x = dead ? body.rotation.x : rx; body.rotation.z = rz; body.rotation.y = yaw0 + ry; }
+      if (hitT > 0) { hitT -= dt; for (const mm of mats) mm.emissive?.setRGB(Math.max(0, hitT) * 3, 0, 0); }
+      mixer.update(dt);
+    },
+  };
+}

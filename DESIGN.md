@@ -1,0 +1,705 @@
+# Ravenhold — Design Document
+
+**Direction:** Dark fantasy (the `dark` theme in `src/theme.js`)
+**Platform:** Browser (desktop first), online multiplayer
+**Genre:** Isometric action RPG, click-to-move, real-time combat
+**Status:** Playable prototype. One town, one interior, three enemy areas, one quest. Classes, items, loot, vendors, skill trees and the dodge roll are in. Accounts with login, and characters saved between sessions.
+
+> The Classic and High fantasy themes stay in the code as references. New art and features are built for Dark fantasy first, and nothing new has to work in the other two.
+
+---
+
+## 1. Vision
+
+A grim harbour town at the edge of a war, seen from above in hard sunlight. Worn stone, deep shadows, rust and candle-gold. The player is a sword-for-hire who takes work from the townsfolk, fights what crawls out of the wilds, and does it alongside other real players in the same world.
+
+### Pillars
+1. **Every frame looks like a painting someone cared about.** Hard raking light, long shadows, rich surface relief and restrained colour. Graphics quality is the main priority.
+2. **Readable, weighty combat.** Every swing, hit and death is clear from the camera. Damage numbers, hit flashes, blood and camera shake confirm each action.
+3. **A living, shared town.** Other players, NPCs, smoke from chimneys, wind in the grass. The world keeps moving when you stop.
+4. **Built for the browser.** It loads quickly, runs at 60 fps on a mid-range laptop, and needs no install.
+
+### Tone
+Grounded, weary, low magic. People are poor, roads are dangerous and the garrison is too thin. Humour is dry, never slapstick. Colour is used sparingly: warm firelight against cold stone, and the red of blood and banners as the main accent.
+
+---
+
+## 2. Art direction
+
+### 2.1 Camera
+| Setting | Value | Why |
+|---|---|---|
+| Type | Perspective | Gives depth and parallax on buildings, unlike flat isometric |
+| Field of view | 34° | Narrow enough to feel close to isometric, wide enough for depth |
+| Pitch | 0.92 rad (~53°) | Steep top-down view, like the reference |
+| Yaw | 45° (camera at south-east, looking north-west) | Standard diagonal ARPG view |
+| Distance | 16.5 m; wheel zoom ×0.72–1.75 (about 23 m to 9.5 m) | Closer than before so the hero reads clearly; about 12–15% of screen height |
+| Follow | Exponential smoothing (k = 6), snaps when teleporting | |
+| Shake | Short, small, on taking damage and on firing | |
+
+Rule: anything that comes between the camera and the hero (buildings, walls, trees) fades to 22% opacity. The check is a ray against the real geometry, not the bounding box.
+
+### 2.2 Lighting
+| | Day | Night (N key) |
+|---|---|---|
+| Sun / moon colour | `#ffeed4` warm white | `#8aa4ff` moonlight |
+| Sun intensity | 5.0 | 1.6 |
+| Sun direction | from east, slightly south `(30, 30, 4)` | `(24, 40, 14)` |
+| Sky fill (hemisphere) | `#a8b8d4` / ground `#5a4a3a`, 1.05 | `#34487a` / `#1e1810`, 0.75 |
+| Environment reflections | 0.5 | 0.18 |
+| Exposure (ACES filmic) | 1.0 | 1.45 |
+| Fog | `#7a7468`, 50–110 m | `#0a101c` |
+| Street lamps | off | ×2.2 boost, warm `#ffa04a` |
+
+- The sun **must light the faces the camera sees** (south and east). Back-lighting was tried and threw every facade into black.
+- Shadows: 4096 px map that follows the hero and is snapped to whole texels so it doesn't shimmer, with sharp edges (radius 1).
+- Shadows should be deep but readable. Target: shadowed cobbles at about 20–25% of the brightness of lit ones, never pure black.
+- Interiors turn the sun off. Firelight and candles carry the scene, with exposure at 1.4.
+
+### 2.3 Post-processing and colour grade
+In order: scene → ground-truth ambient occlusion (strength 1.0) → bloom (0.55, radius 0.5, threshold 0.9) → grade with a light sharpen (0.32) → SMAA edge anti-aliasing → ACES tone mapping. Particles, weapon trails and contact shadows are kept out of the AO pass.
+
+| Grade setting | Value | Effect |
+|---|---|---|
+| Saturation | 0.8 | Muted, earthy |
+| Contrast | 1.12 around mid-grey | Punchy lights, deep darks |
+| Highlights | warm ×1.06 | Sunlit stone reads gold |
+| Shadows | teal 0.08 | Cool shadows against warm light |
+| Vignette | 0.55 | Draws the eye to the hero |
+| Film grain | ±0.6% | Hides banding in dark gradients |
+
+Cobblestones are drawn at 2.7 m per texture tile, so a stone is about the size of a boot. Grass is an olive moor grass whose blades aren't lit straight from above, so it doesn't glare white under the top-down camera.
+
+Characters and props are a further **45% desaturated** (`desat: 0.45`) so the hero's red and the UI gold stay the only strong colours.
+
+### 2.4 Palette
+| Role | Colours |
+|---|---|
+| Stone, cobbles | warm grey-brown `#6e665a` → `#9a9286` (stone tint), dark grit joints |
+| Plaster | desaturated grey-beige, brightness 0.60–0.72 |
+| Roofs (slate and old tile) | `#4b4f55` `#5c4b40` `#41454c` `#664a3a` `#50504c` |
+| Wood | weathered grey-brown, darker timber `#4b3424` |
+| Vegetation | dry olive: grass hue 0.14, leaves hue 0.19 |
+| Accent: blood, banners | `#7a1e1e` |
+| Accent: fire, lamps, UI gold | `#ffa04a`, `#d9c08a`, `#a88a52` |
+| Life / mana | `#9a0606` red, `#12389a` blue |
+
+### 2.5 Surfaces and textures
+All textures are currently painted by code at load time (`src/render/textures.js`, dark mode `grim: true`). Every surface gets a **normal map** made from its height data, so hard light picks out relief.
+
+- **Cobblestones (the signature surface):** rounded, worn stones with domed tops, cut-off corners and a slight random tilt per stone, so each catches light differently. Thin joints packed with dark grit. 1024 px, repeating every 4.6 m, with large-scale variation on top so the repeat isn't visible.
+- **Plaster:** stained, with drip marks; patches have fallen away to show the stone underneath.
+- **Stone blocks:** darker, irregular, with weathered mortar.
+- **Ground blending:** cobbles, packed dirt and grass are blended per pixel from a painted mask with noisy edges. Hard edges between materials are not allowed.
+
+Standard: replace these with scanned or hand-authored texture sets (2K colour + normal + roughness) once there is an art budget, without changing how materials are set up.
+
+### 2.6 Architecture
+Late-medieval to early-modern harbour town, worn and lived-in (`buildHouse` in `src/render/world.js`):
+- Stone ground floors, plaster or half-timbered upper floors, with upper floors sticking out over the street.
+- Pitched slate and old-tile roofs with chimneys; some chimneys smoke.
+- Shuttered windows with stone sills and flower boxes. Glass glows warm at night, about 60% of windows lit.
+- Stone town walls with battlements, round towers and a gatehouse arch with red banners.
+- The tavern (The Drowned Raven) has a hanging sign, a lantern, and an interior with the front walls cut away.
+- **Street clutter is required:** sacks, crates, barrels and firewood along the walls, and loose stones on the cobbles. An empty street reads as unfinished.
+
+### 2.7 Vegetation
+`src/render/nature.js`:
+- **Grass:** instanced clumps of 9 real curved blades, darker at the root and lighter at the tip, swaying in wind gusts. Grows in uneven, natural patches with a few wildflowers. Dark fantasy uses about 28% of the density of Classic, so the town reads as paved and trodden.
+- **Trees:** generated branching trunks with root flares. Leaf cards sit at the branch tips and their lighting points outward from the canopy, with darker leaves deeper inside. Species: oak, birch, pine, cypress, bush. Every tree fades when it hides the hero.
+- **Wind:** one shared time value drives grass, leaves (sway plus flutter) and banners.
+
+### 2.8 Characters
+- Target height 1.8 m. Every humanoid has the same joint hierarchy (hips, torso, neck and head, shoulder → elbow → hand, hip → knee → ankle), so animations and armour work on all of them.
+- **Dark fantasy figure** (`src/render/hero.js`, used for the player, other players and townsfolk):
+  - **Body:** limbs and torso are turned profiles with real muscle shape (calf, thigh, forearm, chest), not capsules. Broad trapezius slope, deltoids, flattened chest, pelvis.
+  - **Face:** brow, eyes, nose, ears, mouth, a cropped hairline, and an optional trimmed beard.
+  - **Hands and feet:** hands with curled fingers and a thumb; tall boots with a turned cuff, sole and heel.
+  - **Clothing:** a tunic whose front and back panels swing with the legs so they never cut through them, a belt with buckle and pouch, bracers, and a collar.
+  - **Cape (heroes):** simulated every frame. It hangs at rest, streams back when running, lifts in a leap, flutters, and is pushed clear of the back leg.
+  - **Materials:** cloth weave and leather grain detail normal maps. A cool rim light on every character material keeps silhouettes readable on dark cobbles, and a soft contact shadow sits under the feet.
+  - **Weapons:** tapered blades with a fuller, cross-guard and pommel; a flanged war hammer; a recurve bow on a curve; a crossbow with a steel prod; and a painted heater shield with a boss.
+  - **Draw calls:** static parts of each joint are merged into one mesh per material.
+- **Animation** (keyframed poses blended over a procedural base, all in `hero.js`):
+  - **Locomotion:** stride-matched walk and run, so feet don't slide. Pelvis bob, sway and yaw, counter-rotating chest, forward lean when running, arm swing with elbow bend, ankles that keep the feet flat, and a lean into turns.
+  - **Idle:** breathing, a slow weight shift and looking around. After any fight action the character drops into a **combat stance** for 4 s: knees bent, weapon up, shield forward.
+  - **Attacks alternate by weapon:** one-handed diagonal slash and backhand; two-handed overhead chop and horizontal sweep; hammer overhead smash; bow draw to the cheek and release; crossbow shoulder-and-recoil.
+  - **Skills:** Heavy Strike (big overhead with a lunge), Cleave (wide sweep), Ground Slam (hop and smash into a deep crouch), Leap Slam (crouch, launch, tucked in the air, impact landing), War Cry (gather, then roar with arms wide and a shake), Whirlwind (three spins, arms out), Rain of Arrows (bow aimed high), Focus (arrow drawn to the chest, head bowed), Power Shot (long draw).
+  - **Other moves:** dodge roll (a tucked forward roll around the body's centre), hit flinch, and death (stagger, knees buckle, fall backwards with a small bounce).
+  - **Weapon trails:** swords and hammers leave a warm additive ribbon during the strike window of each swing.
+- **Goal:** skinned 3D models with motion-captured animation, made with Meshy and cleaned up in Blender. The **bandit** already uses a Meshy model with six animations: idle, walk, run, sword slash, hit reaction and dying backwards. Anything without a model falls back to the code-built figure.
+- **Player archer (Dark fantasy, Meshy):** `public/models/player_archer.glb`, driven by `src/render/meshy-hero.js` with the same interface as `hero.js`. It has 14 motion-captured clips from Meshy's library: idle, archery aim (combat stance), walk, run, three archery shots, two draw-from-back shots, a charged cast, forward roll and fire, drinking, hit with bow, and dying backwards. Each game move plays a trimmed piece of a clip, rescaled so the string is released when the arrow fires (220 ms after the shot). The basic shot draws from the waist, holds and releases. Power Shot uses a deep draw. Rain of Arrows throws both arms at the sky, Focus is a crouched gather, the dodge is a dive-roll that comes up kneeling, then hit and death. The clips stand side-on, so the body turns about 80° into the shot; while walking only the spine twists, and shots play on the upper body so the legs keep walking. Four more library clips were added on 14 Nov 2026 for the Frost skills' own casts (`slam`, Charged Ground Slam, for Frost Nova; `sweep`, Skill 1, for Frost Ward; `throw`, Crouch Charge and Throw, for Frost Trap; `hurl`, Crouch Pull and Throw, for Blizzard; 3 credits each; the pipeline keeps old clips' batches and only orders new ones). The bow sits in the left hand and the crossbow lies level along the aim. His rig has no finger bones and Meshy animated him with open hands, so a weapon across the palm looked as if it floated: at load the fingers are bent round in the bind pose (`curlFingers` in `meshy-hero.js`: a fist on the bow hand, half closed on the string hand; worn gloves are bent the same way), the grip is placed in the hollow of the fist (`fistPose`, from a frame read off the hand mesh itself), and each frame the wrist is turned by up to 63° so the bow stands upright with the string away from where he faces, or the crossbow points level the way he faces (`holdWeapon`). All five bow tiers (Short Bow, Hunting Bow, Longbow, Recurve Bow, Warden Bow) and the Light and Heavy Crossbows are Meshy models (`public/models/items/bow_m0-4.glb`, `crossbow_v0-1.glb`, Dark fantasy only; `MESHY_TIERS` in `src/render/item-models.js`, fitted by `tools/blender_meshy_items.py` with the grip at the origin), used in his hand and as loot on the ground; they carry no string, so the archer draws a live one between their nocks that bends back to his drawing hand during the draw and snaps straight on release. Archers wear their own armour pieces where one exists for the item's rarity (one look per slot and rarity, matching the painted archer icons; Normal is done: leather cap, quilted vest, bracers, boots). They're fitted in Blender (`tools/blender_archer_armour.py`): placed from his measurements, the inner lining removed, shrunk onto his body (smoothed, so the relief survives) and skinned with the body's own bone weights; the game rebinds them to the live archer's bones (`wear` in `src/render/meshy-armour.js`), so they bend with him like his clothes. While a vest or cap is worn, the body underneath stops drawing (chest and back, or the top of the hair: `aZone`), so his jerkin straps and hair can't poke through. `tools/blender_wear_review.py` renders him wearing pieces in any animation pose. Other rarities fall back to the shared sets. Shared armour shows on him too: `src/render/meshy-armour.js` hangs an empty for each armour joint on the matching Meshy bone, placed and sized from the vertices that bone moves (limb lengths and girths, chest width and depth, head size), so the same Blender sets fit this body over its clothes. The four archer looks share the model and differ by colour: his shirt, sleeves and shoulder mantle take the look's coat colour (oxblood, slate blue, olive, plum-grey), picked out in the shader as the low-saturation blue-grey cloth of the texture, so skin, leather, hair and trousers keep their own colours.
+- Hero looks (picked on the start screen): oxblood coat, slate-blue coat, olive coat, or a hooded grey.
+- **Worn armour shows on the character** (`src/render/armour.js`): helmet, body armour, gloves and boots, with five looks per slot that follow the item names, so a level band reads at a glance:
+
+  | Tier (item level) | Helmet | Body | Gloves | Boots |
+  |---|---|---|---|---|
+  | 0 (1–4) | Leather cap | Quilted padded jack | Cloth rags | Leg wraps |
+  | 1 (5–8) | Mail coif | Leather jerkin with cross straps | Leather gloves | Leather boots |
+  | 2 (9–12) | Pointed nasal helm | Mail hauberk with short sleeves | Studded gloves | Tall riding boots |
+  | 3 (13–16) | Barbute with a T-shaped opening | Riveted brigandine, steel shoulder caps | Mail gauntlets | Steel greaves and knee cops |
+  | 4 (17+) | Flat-topped great helm | Plate cuirass, layered pauldrons, gorget | Plate gauntlets | Plated sabatons |
+
+  Trim colour shows rarity: brass (normal), gold (rare), bronze (unique), glowing red-gold (legendary). A helmet replaces the archer's hood; closed helms (tier 3+) hide the beard. Steel is kept dark and matte to sit in the grim palette. Other players see your armour too: the server sends it as `ar: [helmet, body, gloves, boots]`, each `tier × 4 + rarity + 1` (0 = nothing).
+- Enemies must be recognisable by silhouette and colour alone, before you read their name: bandits wear a red bandana, the captain is larger and darker.
+
+### 2.9 Effects (VFX)
+- Particles are camera-facing sprites in two pools: additive (fire, sparks, muzzle flash, embers) and normal (smoke, blood, dust).
+- Fire comes from chimneys, the campfire, the forge and the tavern hearth. A point light flickers with each one.
+- Combat: blood burst on hit, sparks on a sword hit, a muzzle flash with gun smoke and a tracer line for the flintlock, a gold ring of particles on level-up, and dust puffs from running feet.
+- Atmosphere: dust drifting in the sunlight around the camera.
+- **Frost path, solid ice (Dark fantasy, `src/render/frost.js`; reworked 14 Nov 2026 with its own casts and sounds):** Ice Shot draws frost into the arrow, flies with a crystal head trailing glittering ice dust, bursts into a cluster of crystals on the target (`burst`) and breaks into real ice splinters that tumble on behind, land and melt, leaving rime on the ground. Hail Barrage opens with a breath of frost; each hailstone cracks on the target and the sixth freezes it in a burst of crystals. Frost Trap is thrown (a crouch and a throw along the ground, `throw`): the iron ring tumbles through the air (`throwTrap`) and lands with a clank and a crack of frost, set with ice crystals over a slowly turning rune; when it springs, a column of ice shoots up the middle (`column`), a dome of frost swells out and shatters (`dome`), crystals burst up round it with a shockwave and rime. Frost Ward is cast with arms flung out (`sweep`): a glassy dome closes over the archer and crystals rise round his feet; the coat of ice (his own body drawn again, pushed out a little, brightest at the edges, crystals turning around him) shatters off him when it ends. Frost Nova drives a fist into the ground (`slam`): a dome of ice swells to the skill's radius and shatters into splinters, with a shockwave, two rings of crystals and rime. Blizzard hurls an orb of ice at the sky with both arms (`hurl`, `orb`); it bursts into the storm cloud, and a stream of hail (`hail`: one instanced mesh of 110 splinters recycled as they land) falls through the area with ice arrows, whirling snow and frost on the ground, lit by cold flashes. Frozen creatures stand in a rough block of ice with crystals jutting out of it (`encase`), which breaks off them when they thaw or die (`thaw`). Sounds: a cold rush at every cast (`icecast`), `freeze` when something freezes solid, `shatter` for breaking ice, `icecrack`, and the Blizzard's `gale` (CC0 recordings, `public/sfx/CREDITS.md`).
+- **Fire path, real flames (Dark fantasy, `src/render/fire.js`, 13 Nov 2026):** flames are drawn by a small noise shader on cards that turn to face the camera. Every flame on screen shares one instanced mesh, one draw call in all.
+  - **Explosive Arrow:** a heavy draw with embers pulled into the arrow, which flies with a burning head. It bursts into a fireball with a fire shockwave and a ring of flames round the blast. It leaves scorched ground with glowing embers that cool down.
+  - **Incendiary Shot:** fire bursts up along the arrow's whole path as it passes, leaving a scorched stripe.
+  - **Flame Vault:** a new leap animation (arms up as he springs, landing in a crouch), a ring of fire at take-off and fire trailing him through the air. The patch left behind burns with flames all through it and a wall of flame round its rim.
+  - **Kindle:** a pillar of fire round the archer. While the buff lasts, a fire sigil turns at his feet with small flames round it.
+  - **Meteor Arrow:** an arrow loosed at the sky and a fire sigil growing on the target. A flaming rock crashes into it: a big fireball, flying rocks, then the area keeps burning.
+  - **Phoenix Arrow:** a bird of flame with beating wings flies the line, and the ground bursts into flame behind it. Burning enemies that die explode.
+  - **Burning:** enemies set alight (every fire skill; Kindle on half its arrows) have flames licking up their body, sized to the creature, for as long as the burn lasts. The burn itself is unchanged: 60% of the hit again over 4 s, ticking twice a second (`ignite` in `shared/sim.js`).
+  - **Cost** (measured): the worst case, a meteor, burning ground, a phoenix and five burning creatures together (~350 flames), adds 0.15 ms to the frame. Nothing is left behind once the effects end.
+- **The Hollow Deep, the first dungeon (13 Nov 2026; `shared/dungeon.js`, `src/render/cave.js`):** a cave on the northern edge of the map (44, −91).
+  - **Mouth:** on the main map it's the Meshy wolf den made huge, with torches either side, labelled "The Hollow Deep · Dungeon · your level" on the world map.
+  - **Private copy:** going in gives that player their own copy (zone `cave~<n>` on the server, plain `cave` to the client; `server.js` rewrites it per player). A loading screen covers going in, coming out and waking outside after dying (`src/ui/loading-screen.js`): a cave arch drawn in SVG with layered rock lit from the passage, torches, embers and fog, and a card with the place's name, what waits inside (152 creatures, The Hollow King, your level), a progress bar and a tip. Four versions: going in (amber torchlight), leaving (cool daylight), leaving a cleared cave (gold), and dying (blood red). It stays up at least 1.3–2.2 s, and the cave is built behind it the first time.
+  - **Layout** (made bigger twice the same day): 19 chambers joined by 20 tunnels.
+    - The first half: the mouth, a wolf den, the cultists' shrine with its altar, a hall, a crossing, a long gallery and an antechamber. Three side branches each hold a cave bear: the pit and the wolves' nest beyond it, the pool, and the ossuary.
+    - The deep half is a loop with two ways to the gate: the hub, the catacomb (coffins, skulls) and the Hollow forge (a fire pit, anvils, banners) on one side; the old mine (rails, timber props, a cart, lanterns), the underground lake and the glowing mushroom grotto on the other. Beyond the gate lies the throne room, with six braziers and gold rings on the floor.
+    - Who lives where is the `LIVES` table in `shared/dungeon.js`; their spots are placed from it (seeded, so always the same).
+  - **Monsters:** 245 of them since 14 Nov 2026 (152 before; wolves and cultists ×1.6 in the chambers, ×1.5 in the tunnels): cave wolves, Hollow cultists, Hollow Brutes, four cave bears, all at the entering player's level (the bears one above). They never come back.
+    - 156 live in the chambers, spread out to the walls; each chamber's creatures fight as one pack.
+    - 56 lurk in the tunnels (`TUNNEL_LIVES` in `shared/dungeon.js`), two to four in every tunnel, so there is no quiet walk between fights; each tunnel is its own pack.
+    - **Hollow Brute** (new, elite): 210 HP, hits 9–14 every 1.9 s, slow (1.45 m/s), reach 2 m; the big bandit model recoloured. One or two guard each deep chamber and the gate.
+  - **The cave itself** (redone the same day): the floor is darker at the walls and lighter in the middle, with moss, puddles and cracks; rocks are flat-shaded with per-rock tints; torches, braziers, crystals, the fire pit and the mushrooms throw pools of flickering light on the floor (one additive mesh, no real lights).
+  - **Objective:** the tracker shows "Kill all the monsters in the cave (n/245)", then "Defeat The Hollow King", then "The cave is cleared".
+  - **The boss, The Hollow King:** a huge ancient cave bear, two levels above the player, waking when the last monster dies. His skills:
+    - between skills, a normal paw attack every ~1.5 s with a claw sweep you can see; every third blow is a two-swipe maul (the second swipe 0.5 s later, 70% damage). A skill waits for a swipe to finish.
+    - a slam on the ground where you stand, after a one-second red warning circle
+    - a charge through where you stood, after a red warning line
+    - three cave wolves called out of the dark at two thirds and one third of his life
+    - attacking faster below a quarter of his life
+  - **His drop:** a big pile of gold, a guaranteed Unique for your class (30% a Legendary), three more items with +150% rarity, and two healing potions.
+  - **Dying inside:** you wake outside the mouth and the copy is gone, so going back in starts it afresh. Walking out, or disconnecting, ends the copy too.
+  - **Looks:** the cave creatures are the existing wolf, bandit and bear models recoloured (`STAND_INS` in `src/render/models.js`). New Meshy models can replace them later.
+- **Frostfang Glacier** (the second dungeon, levels 15 and up; 14 Nov 2026; `shared/glacier.js`, `src/render/glacier.js`). It replaced a dark flooded crypt (Blackwater Undercroft) that was too gloomy and too like the Hollow Deep. An ice world open to a white sky with snow always falling, reached through an ice cave in the side of Frostfang Ridge at (146, 40), the east edge of the wilds (a snowy mound with an arch of ice spears; world map "DUNGEON · LEVEL 15+").
+  - **Dungeons are a registry** (`DUNGEONS` in `shared/dungeon.js`): each has a key and zone ('cave', 'glacier'), name, minimum level, bounds, its walkable shape, start, exit, its door on the main map (`mouth`), where you stand when you come out (`outside`), packs, boss and the boss's summoned minion. Portals carry `dungeon: key` / `leave: key`. The server rewrites private copies ('glacier~3') to the plain key for the client.
+  - **Shape:** rooms (circles) and tunnels (capsules) like the Hollow Deep, plus free-form areas (polygons: the frozen lake), holes cut out of them (open water on the lake, the crevasse) and bridges walkable over a hole (`insideDungeon` in `shared/dshape.js`).
+  - **Layout, west to east:** the Ice Gate → the Snowbound Pass (a winding canyon) → the Frozen Lake (a sheet of blue ice with six patches of open water to walk round, frozen boats) → two ways to the boss: north through the Crystal Grotto (glowing crystals), the Geode and the Deep Grotto to the Frost Hall; or east across the Crevasse on two narrow ice bridges to the Far Ledge and the Frozen Falls (mist). South of the lake, the Frozen Shrine (frozen statues, an altar). The Hall of the Colossus is in the north-east, with a ring of ice pillars on a floor of old blue ice and frost runes.
+  - **Creatures:** 70 golems, all of them to kill: Shard Golems (small, quick, 72 hp, in packs) and Ice Golems (big, slow, 270 hp, hit hard). Both resist frost 40% ("Golems shrug off cold: fire works best"). Kill them all and **the Glacial Colossus** (1300 hp, resists frost 50%, summons Shard Golems) wakes in his hall.
+  - **Entry:** level 15 and up ("Frostfang Glacier is for level 15 and up" below that). A private copy per player like the Hollow Deep; dying or leaving ends it; you come out (or wake) beside the ice cave. Chests: the same rules as the Hollow Deep (four iron-bound chests per run, in rooms other than the gate and the hall).
+  - **Looks (reworked 14 Nov 2026 after snowy-cliff screenshots from Diablo IV):** cold blue dusk (sun 1.9 cold white, blue sky light, exposure 0.92, blue-grey fog 32-88 m) and heavy snowfall. The land is one height-mapped mesh (`terrain()` in `src/render/glacier.js`): the paths are flat; past their edges it rises in stepped, snow-capped dark rock cliffs on the far side (away from the camera, so they never hide the hero) and drops into misty chasms on the near side, with a forest of frosted dead pines on the slopes far below; the crevasse is a real drop crossed on snow-topped rock spans with icicles. Tall rock crags stand out of the rising cliffs; boulders have snow on their tops only. Trodden trails run down the passages; mist sheets lie in the chasms; ice shards, glowing crystals, frozen boats (snow on them) and the lake's blue ice stay. On the snow the chat lines get a dark backing (`body.zone-bright`).
+  - **Second pass (same day):** a surface shader on the land adds grain and banding to the rock, soft unevenness to the snow and glints that twinkle; some cliff faces are old blue glacier ice instead of rock; snow blows low along the ground (a `gust` emitter). Golems spray ice chips instead of blood and, when they die, shatter in a burst of shards, glints and frost with the crack of breaking ice (the Colossus shakes the screen), and their bodies vanish. The Frozen Shrine has six warriors caught in the ice mid-swing (the bandit model in its ice look, posed once, each in a clear ice block) round a stepped stone altar with snow and a glowing crystal. Sound: the glacier has its own mix now (cold wind, the wilds music, open-air reverb), not the cave's drips.
+  - **Maps (14 Nov 2026):** the minimap (Dark fantasy) shows the same painted art as the world map, made once per zone and shared (`zoneArt` in `src/ui/world-map.js`): the town's roofs, walls, roads and woods; the glacier's snowy paths over a dark chasm full of frosted pines, the cracked lake with its open water, the crevasse and its two bridges, glowing crystals, the shrine's ring and the Colossus's rune circle; the Hollow Deep's worn stone among black rock. The ice cave's mouth is painted on the town's map. On the minimap: a gold arrow with a soft cone of sight, red creatures (elites ringed in gold, bosses big), and the edges darkening like the world map's. It's painted when the browser is next idle; the plain map stands in until then. Classic and High fantasy keep their old minimap.
+  - **Golem models:** one Meshy ice golem (14 Nov 2026; `public/models/ice_golem.glb`, 1.1 MB, 1024 px textures; clips idle, walk, run, attack, hit, death) used at three sizes: Ice Golem 2.4 m, Shard Golem at 0.62 and paler, the Glacial Colossus at 1.9 (about 4.6 m) and paler still so he stands out on his hall's blue floor (`STAND_INS` in `src/render/models.js`). Golems fight with their fists: the sabre every Meshy humanoid gets is skipped for it (`UNARMED`). The faint dark fringe round their outlines on the snow was the anti-aliasing pass, not the model (fixed in `src/render/post.js`). If the file is missing, the bandit turned to ice stands in. The loading screens into and out of the glacier (going in, dying there) are blue-white ice with glacier tips.
+  - **Test commands** (RAVENHOLD_DEV=1): `{c:'dungeon', k:'cave'|'glacier', lv}` puts you straight into a fresh copy; `{c:'room', r:id}` jumps to a room or area of the dungeon you're in (an unknown id lists them); `killnear`, `chests`.
+  - **Testing:** start the server with `RAVENHOLD_DEV=1` to allow test commands (`{t:'dev', c:'tp'|'tough'|'clear'|'boss'|'die'|'time'}`, `devCmd` in `shared/sim.js`). Never set it on a real server.
+
+- **Town portal (13 Nov 2026; "Town portal" in `shared/sim.js`, `src/render/town-portal.js`):** press **T** or the portal button at the right end of the bottom bar.
+  - **Casting:** a 2.5 s cast outside the town walls (the button fills as it goes). Moving, attacking, using a skill, rolling or being hit breaks it.
+  - **Arriving:** you land on the town square beside your end of the portal, with the portal loading screen (a blue vortex). The bar button turns into **Return**.
+  - **Going back:** walk into your portal (click it, or press T in town) to return to the exact spot you cast it from; then it closes. The far end can also take you to town again while it's open.
+  - **In the Hollow Deep:** your copy of the cave is kept while your portal is open, so you can sell, forge and come back to it as you left it. Walking back in through the cave mouth starts a fresh copy and closes the portal. Dying in the cave closes it too.
+  - **Where it shows:** both ends stand in the world (only you can use yours), as blue rings on the world map and minimap. Your far end in the cave shows at the cave mouth on the town map.
+  - **Limits:** one portal per player; it closes after 15 minutes or when you log out.
+
+- **Day and night (13 Nov 2026; `DAY` in `shared/world.js`, `applyLighting` in `src/main.js`; Dark fantasy only):** one clock for everyone, kept by the server and sent with every snapshot (from the wall clock, so a restart keeps the time).
+  - **Length:** a full day takes 40 minutes (an in-game hour is 100 s): day 06:30–18:00, dusk to 21:00, night 21:00–04:00, dawn to 06:30.
+  - **Light:** the theme's day, dusk and night palettes are blended (sun, sky and ground light, fog, exposure, the colour grade). The sun rises in the east, crosses high at noon and sets low, so shadows swing and lengthen through the day. At night the moon's cold light takes over, the town's lamps and windows light up, and the lanterns glow.
+  - **Clock:** a sun or moon with the part of the day and the hour sits at the foot of the minimap.
+  - **Night brightened (14 Nov 2026):** the wilds at midnight were near black (about 2% screen brightness against 15% at noon). Night is now moonlight rather than darkness: a stronger silver-blue moon (1.9, was 1.6), a clearer blue sky light (0.8, was 0.75, and bluer), a little more exposure (1.38, was 1.45 with a darker grade), and a softer night grade: contrast eased by 12% so the darks aren't crushed, a faint blue lift in the deepest shadows, a lighter vignette. Around the hero, a soft pool of warm lantern light on the ground (an additive disc 9 m across, fading in with the night). Measured at midnight: the wilds 16%, the town square 23% (noon 15% and 28%); it still looks like night, blue and dim at the edges of the screen, but monsters, paths and props are readable. Dusk is lighter too (13% in the wilds, was 9%).
+  - **Not affected:** the tavern and the cave keep their own fixed light. The other themes keep the N key's day/night switch.
+  - **Testing:** `{t:'dev', c:'time', h}` sets the hour for everyone on a test server.
+
+### 2.10 User interface
+Blackened iron with worn gilt. Fonts: **Cinzel** for headings and names, **Alegreya Sans** for body text. The layout follows the three UI mockups (bottom bar, Character window, Skills window). Classic and High fantasy keep the original HUD.
+- **The front door (14 Nov 2026; `src/ui/landing.js`, `landing.css`):** one painting behind every page: Meshy's sharp repaint of the mock-ups' harbour at dusk (`tools/meshy-image.mjs`, `public/img/harbour_1x/2x.webp`), mirrored so the open water, the ship and the castle sit under the headline and the lit houses under the card. It drifts slowly, embers rise and mist rolls along the quay (all still with reduced motion). A top bar (crest, The World / How to Play / News, Log in or Create account), a large headline with "N adventurers in Ravenhold right now", and a frosted card with gilt corners. **Welcome back** (log in: username, password with a show/hide eye, Remember me, Forgot password?, Try as guest), **Create your account** (username, optional email that is only stored, password and confirmation with hints, Terms and Privacy to tick), the one-time **recovery code** page and the **password reset**. Once in (account or guest), the **dashboard**: "Welcome back, <name>" over the rooftops, the character card with a live 3D figure (the same `preview.js` figure as the Character window, wearing their gear), gold, Life/Mana/XP bars and six tiles (Damage, Armour, Crit, Strength, Dexterity, Intelligence) from the server's view of the save (`POST /api/summary`, `Sim.preview`), a **Return to Ravenhold** card with where they are, a character picker and PLAY GAME, **Your time in Ravenhold** (total, this week, last session and a seven-day bar chart from the playtime the server now keeps in every save: `play` in `Sim.serialize`), and the **Current Quest** with a journal pop-up. The **Characters** page lists them as cards (select, delete, + New character), the **new-character** page shows the live figure while you pick a class and a look, and the **Account** page holds the password change, the recovery code and "log out everywhere". Guests see a bar inviting them to make an account; the footer keeps the Classic / Dark / High fantasy switch. The PLAY button waits until the models are loaded.
+- **Bottom bar** (one framed panel):
+  - **Left:** menu buttons with icons and keys: Character (I), Skills (K), Passives (P), PvP (O). Red badges show unspent points, and PvP glows red when it's on.
+  - **Centre:** curved life (red) and mana (blue) bars with a gilt crest between them. Below them is the hotbar: LMB attack, RMB and 1–4 skills, then Q and E potions with counts and Space roll, with cooldown sweeps. At the bottom are the level and an XP bar with "XP current / needed".
+  - **Right:** the current target (name, level, life bar) and active buffs with seconds left.
+  - **Low life:** below 30% life, the life bar pulses red.
+- **Top left:** a "Ravenhold" plaque with a castle icon (it shows the zone name) and a **Help [H]** pill that shows or hides the controls line.
+- **Top right:** a square minimap in a gilt-cornered frame, with a north marker (the map is turned 45° with the camera, so north is at the top-right corner) and a magnifier that zooms the map ×1.8. The quest tracker sits in its own framed panel below.
+- **Character window (I):**
+  - **Header:** a round portrait (a live head-and-shoulders crop of the 3D figure), the name, "Level n · Class", and gold.
+  - **Character tab:** the figure with equipment slots around it (helmet, weapon, gloves and boots on the left; necklace, armour and shield on the right), **Offence** (damage, attacks per second, crit, move speed) and **Defence / Utility** (life, armour, block, item rarity, gold found) boxes, and the inventory below with three rows showing.
+  - **Inventory tab:** the full bag.
+  - **Bag tools:** filters (all, weapons, body armour, helmets, gloves, boots, shields, necklaces, potions), a search box, and sort by bag order, type, rarity or level. Sorting only changes the display, and items keep their real bag slot, so drag and drop works the same.
+- **Skills window (K for Skills, P for Passive Tree):**
+  - **Header:** a red crest, three tabs (**Skills**, **Passive Tree**, **Loadout**), and pills for unspent skill and passive points.
+  - **Left sidebar:** Class / Weapon. Your class is selected, and you can look at the other class's skills (view only).
+  - **Skills tab:** six skill cards in a 3 × 2 grid (painted icon tile, name, Rank n/10, unlock level or next rank, description, Upgrade button showing your points) next to a compact passive tree with a colour legend.
+  - **Passive Tree tab:** the full tree. Every link and node is drawn in its branch colour (Might red, Fortitude amber, Agility green, Precision blue, Fortune lime, Arcana violet), dim until allocated; the centre glows gold.
+  - **Loadout tab:** three saved hotbars (RMB and 1–4). Switching saves the current bar into the active loadout and puts the chosen one on the bar. They're kept per character in this browser.
+  - **Footer:** a "Drag to hotbar" hint and Loadout 1 / 2 / 3 buttons.
+- **UI size:** in the Help panel (H), choose **Small**, **Medium** (default) or **Large**. It scales the bottom bar, minimap, quest panel and title plaque. At 1672×941 on Medium, the bar takes about 137 px of height and the minimap about 187 px. The setting is remembered in this browser (`rh-uisize`).
+- **All windows** can be dragged by their title bar and remember where they were left. The Skills window opens anchored above the bottom bar.
+- **Keys:** O toggles PvP (post-effects moved to Shift+F) and H toggles help. Typing in a text field (inventory search) never triggers hotkeys.
+- **In the world:** nameplates on dark plates, health bars only when damaged, hovered or targeted, floating damage numbers, and a red rotating ring under the current target.
+- **Cursors:** a sword over enemies, a door over doors, and an NPC cursor over people and other things you can use.
+- **Windows** (Character, Skills, vendors) remember their position (`localStorage` `rh-winpos`); double-click the title bar to reset.
+
+---
+
+### 2.11 Sound (13 Nov 2026; `src/audio/sound.js`, files in `public/sfx/`)
+Real recordings, all **CC0** from opengameart.org. Sources and authors are in `public/sfx/CREDITS.md`. `tools/blender_sfx.py` trims, levels and compresses them (about 3.6 MB in all). The first version, made entirely in code, sounded cheap and was replaced the same day.
+- **Starting:** sound starts on the first click or key, because browsers allow nothing before. Effects are fetched and decoded then, in about 0.1 s locally. Everything pauses while the tab is hidden.
+- **Combat:** sword swings, chop-like hits with a metal ring on crits, sword clashes for blocks, a real bow shot followed by an arrow's whistle (redone 14 Nov 2026; the first was a wooden creak), cloth for rolls.
+  - Skills: fire whooshes, crystal chimes for frost, slime for poison, a spell for magic and portals, rubble and a deep thump for slams and landings.
+  - Creatures: wolves growl like real dogs, bears and the Hollow King roar, cultists grunt, troll cries for war cries.
+  - Deaths (redone 14 Nov 2026, the first ones weren't liked): men give a death grunt; wolves a dog's whine or creature cry; bears and the Hollow King a deep death roar (the King's slower and louder). There's no body-fall thud any more.
+- **Your footsteps:** recorded steps, bright ones on cobbles, wood and rock, dull ones on grass.
+- **World and UI:** coins, item drops, gem chimes for rare and better, potion bubbles, a lock for refusals, book pages for windows, a latch click for buttons, the anvil (or breaking stone) at the forge, gulls over the town.
+- **Ambience by place and hour:**
+  - town: birds by day, crickets at night, light wind
+  - wilds: stronger wind, birds or crickets, a far-off howl at night
+  - cave: a dark cavern bed
+  - tavern: a crackling fire
+
+  The cave has a long echo, the tavern a short one and the open air a little.
+- **Music:** a medieval inn tune in town and the tavern, an ambient forest piece in the wilds, dungeon ambience in the cave, louder with drums under the Hollow King.
+- **Still made in code (no fitting recording):** the level-up and quest fanfares, the boss drums, the deep thump under slams and the lightning crack.
+- **Volume:** Sound and Music sliders in the Help line (H), remembered in the browser.
+- **Format:** Ogg Vorbis, which Chrome, Edge and Firefox play. Older Safari versions may not.
+
+## 3. World
+
+### 3.1 Current map — Ravenhold, Lower Town (`shared/world.js`)
+About 110 × 76 m, at a scale of 1 unit = 1 m.
+- **Market square** (centre): well, three market stalls, lamps.
+- **Main street** east–west, from the harbour quay to the **east gate**.
+- **Cross street** north–south, from the town hall and clock tower to the south houses.
+- **Harbour** (west): stone quay, pier, rowboats.
+- **Buildings:** 12 in total, including the tavern (enterable), warehouse, town hall, clock tower, merchant's house and smithy (with a working forge).
+- **Town walls** on the north, east and south sides, with corner and gate towers.
+- **Beyond the gate:** a bandit camp with tents, a campfire and log seats, plus trees and rocks.
+
+### 3.2 Zones
+| Zone | Type | Notes |
+|---|---|---|
+| `town` | Outdoor | Main hub plus the first combat area |
+| `tavern` | Interior, front walls cut away | Hearth with live shadows, chandeliers, seated patrons, light shafts through the windows |
+
+New zones follow the same pattern: a bounds rectangle, a navigation grid built from shared data, and portals (doors) linking them.
+
+---
+
+## 4. Gameplay
+
+### 4.1 Core loop
+Take work in town → walk out of the gate → fight → earn experience and level up → return and claim the reward → rest, trade and socialise in town.
+
+### 4.2 Controls
+| Input | Action |
+|---|---|
+| Left click | Move, basic attack, use a door, talk to an NPC or vendor, pick up loot (click its label). Hold to keep walking |
+| Right click | Use the skill on the right-click slot |
+| 1–4 | Use the skill on that slot |
+| Q / E | Healing potion / mana potion |
+| Space | Dodge roll towards the cursor (about 3.8 m; you can't be hit while rolling; 1.1 s cooldown; costs 40 stamina) |
+| I (or C) | Character and inventory |
+| K | Active skill tree |
+| P | Passive tree |
+| Esc | Close windows |
+| N | Day / dusk |
+| Enter | Chat |
+| Mouse wheel | Zoom |
+
+**Stamina (13 Nov 2026):** rolling costs stamina, so it can't be done all the time (`STAMINA` in `shared/skills.js`).
+- **Numbers:** 100 stamina; a roll costs 40; it refills at 12 a second, starting 0.6 s after the last roll. That's about three quick rolls, then one every three seconds or so.
+- **On screen:** a thin gold bar above the mana bar, dimmed (with the Space slot greyed) when there isn't enough for a roll. A refused roll shakes the bar and says "Too winded to roll".
+- **Items:** two bonuses can roll on them: **+maximum Stamina** (boots, body armour, necklaces; 8–16 at item level 1, up to about 91 on the best Legendary) and **Stamina regeneration** (boots, necklaces, helmets; 1–3 a second, up to about 11).
+- **Character sheet:** shows stamina and its regeneration.
+
+### 4.3 Classes and combat (server-authoritative)
+The rules live in `shared/sim.js`, `shared/skills.js` and `shared/items.js`.
+
+| | Warrior | Archer |
+|---|---|---|
+| Life (+ per level) | 120 (+14) | 90 (+10) |
+| Mana (+ per level) | 60 (+5) | 80 (+7) |
+| Base armour | 6 | 3 |
+| Weapons | One-handed sword (+ shield), two-handed sword, two-handed hammer | Bow, crossbow |
+| Starting kit | Rusty Sword, Buckler, Padded Jack, Heavy Strike | Short Bow, Padded Jack, Power Shot |
+
+- **Attack speed and reach come from the weapon.** Bows and crossbows fire real arrows; damage lands when the arrow arrives.
+- **Armour** reduces incoming damage by `armour / (armour + 50 + 12 × attacker level)`, capped at 75%.
+- **Shields** give a chance to block melee hits completely.
+- **Critical hits:** 5% base chance, ×150% damage.
+- **Regeneration:** life 1/s (+2/s after 5 s without taking damage); mana 4/s.
+- **Levelling:** experience needed is `100 × level^1.25`. Each level gives +1 skill point, +1 passive point, full life and mana, and new stock at the smith.
+- **PvP:** opt in with the PvP button. Only players who have both opted in can hurt each other, and only outside the town walls.
+
+### 4.3a Attributes (14 Nov 2026; `ATTR` and `computeStats` in `shared/skills.js`)
+Strength, Dexterity and Intelligence. Each class starts with some and gains more every level automatically (warrior Str 15 +1.5, Dex 8 +0.5, Int 5 +0.3; archer Str 8 +0.5, Dex 15 +1.5, Int 10 +1; halved on 14 Nov 2026 after a level-42 archer came out far too strong).
+- **Sources:** gear (+X Strength / Dexterity / Intelligence on most slots, and "+X to all Attributes" on necklaces, rarely) and the passive tree. Fortitude nodes give +3 Strength (the notable +10), Agility +Dexterity, Arcana +Intelligence.
+
+| Attribute | Per point |
+|---|---|
+| Strength | +0.4% armour; +0.2% damage with melee weapons |
+| Dexterity | +0.2% damage with bows and crossbows; +0.04% attack speed; +0.02% crit chance |
+| Intelligence | +0.25% Fire, Lightning, Poison and Frost damage; +1 maximum mana; +0.02 mana per second |
+
+- **Balance (plain gear):** attributes add about +10% damage per second at level 20 and +16–19% at level 40, plus +7% (level 20) and +12% (level 40) elemental damage for an archer. Warriors get +17% / +29% armour. Attribute affixes roll 2–5 (+7% per item level) and "all Attributes" 1–3.
+- **The rebalance of 14 Nov 2026, measured on a level-42 archer with Emberheart:**
+  - Dexterity 164 → 104
+  - attack speed +58.6% → +39.6% (1.82 → 1.60 attacks a second)
+  - fire +89% → +70%
+  - basic damage per second −23%, fire skills about −31%
+
+  Other changes in the same pass:
+  - Agility passives: 1.5% attack speed (the Fleetfoot notable 6%)
+  - attack speed affixes: 3–7% (+1.5% per item level)
+  - elemental damage affixes: 6–12% (+2% per item level)
+
+  Items that dropped before keep their rolls.
+- **Item rarity and gold found affixes (lowered 14 Nov 2026):** item rarity rolls 3–7% and gold found 5–12%, each growing +1.5% per item level (they were 6–14% and 10–25%, +3% per item level). They also come up less often (weight 0.6). On a level-29 Rare, that's 4–10% rarity and 7–17% gold (it was 11–26% and 18–46%). Items that dropped before keep their rolls.
+- **Character sheet:** an Attributes box shows each attribute and what it gives you now.
+
+### 4.4 Active skills
+
+- **The archer's level-2 skills are its standard shots (14 Nov 2026):** Explosive Arrow, Lightning Arrow, Venom Shot and Ice Shot have no cooldown and fire at attack speed like a basic attack, paid for in mana. They keep their full damage (115–155% of weapon damage at rank 1, 218–283% at rank 5). Lowering it was tried the same day and reverted: a strong character's damage came from its Legendary bow.
+One point per level. Each skill has 10 ranks; rank *n* needs the skill's level requirement + (*n* − 1). Learned skills are dragged onto the right-click and 1–4 slots.
+
+| Warrior | Lvl | Kind | Archer | Lvl | Kind |
+|---|---|---|---|---|---|
+| Heavy Strike | 1 | Single target, 160% | Power Shot | 1 | Single target, 170% |
+| Cleave | 1 | Arc in front, 110% | Multishot | 1 | 5-arrow fan, 70% each |
+| Ground Slam | 3 | Circle around you, 4.2 m, 140% | Explosive Arrow | 3 | Area at a point, 3 m, 130% |
+| Leap Slam | 6 | Jump up to 9 m, area on landing | Rain of Arrows | 6 | Area at a point, 4.5 m, 3 waves |
+| War Cry | 10 | Buff: +20% damage, +30 armour for 6 s | Focus | 10 | Buff: +25% attack speed, +10% crit for 6 s |
+| Whirlwind | 15 | Spin, 3 hits around you | Barrage | 15 | 8 rapid arrows at one target |
+
+Percentages are of weapon damage at rank 1; every rank adds roughly 6–15%.
+
+### 4.5 Passive tree (reworked 14 Nov 2026; `BRANCHES` and `PASSIVES` in `shared/skills.js`, drawn in `src/ui/game-ui.js`)
+- **Shape:** 151 nodes, one point per level. You start at the centre and can only take a node connected to one you already have.
+- **Branches:** six, each in its colour: Might (damage, red), Fortitude (life and armour, amber), Agility (attack and movement speed, green), Precision (critical hits, blue), Fortune (item rarity and gold found, lime) and Arcana (mana and the elements, violet).
+- **Each branch:** a spine of four small nodes (the third double strength), three clusters hanging off it, each a short path to a **notable** with a big bonus (Brutality, Iron Hide, Fleetfoot, Deadeye, Treasure Hunter, Wellspring and twelve more) and one node beyond, and a **keystone** at the tip, five points from the centre, with a trade-off:
+
+  | Keystone | Branch | Gives | Costs |
+  |---|---|---|---|
+  | Berserker's Oath | Might | +30% damage, +10% attack speed | −25% armour |
+  | Unbreakable | Fortitude | +15% life, +25% armour | −8% movement speed |
+  | Blur | Agility | +15% attack speed, +12% movement speed | −10% life |
+  | Assassin's Mark | Precision | +10% crit chance, +50% crit multiplier | −10% damage |
+  | Fate's Favour | Fortune | +30% item rarity, +40% gold found, +3% crit | |
+  | Archmage | Arcana | +20 Intelligence, +15% to every element, +50 mana | |
+
+- **Attribute nodes (36):** small hexagons giving +5 to the branch's attribute, one beyond each cluster and one across the spine from it: Strength on Might and Fortitude, Dexterity on Agility and Precision, Intelligence on Fortune and Arcana.
+- **Bridges:** mixed nodes join neighbouring branches at the third and fourth rings, so a build can spread sideways.
+- **The map:** your class's weapon (a bow or a two-handed sword) in an ornamented ring at the centre, with a clover mark at each branch's gate; curved links and nodes in their branch colour, dim until taken and glowing once they are. Every node carries an icon for what it mainly gives (swords for damage, a star for crits, a bolt for attack speed, a boot for speed and stamina, a heart for life, a shield for armour, a gem for item rarity, a coin for gold, a drop for mana, a flame for the elements, a laurel for attributes); keystones are hexagons with a crest; available nodes pulse. Drag to move, wheel to zoom (0.6–3.2×), with +, − and fit buttons. The Skills tab shows the same map small. Tooltips give the node's kind, stats (penalties in red) and a keystone's description.
+- **The tab's layout (after a mock-up, 14 Nov 2026):** three columns.
+  - Left: the class list, then **branch filters** (a tick per branch; unticked branches fade on the map) and a **node legend** (allocated, available, locked).
+  - Middle: a **search box** ("Find a passive…": nodes whose name, bonus or description don't match fade), the map with +, − and fit buttons, and a footer with the pan/zoom hint, a Reset view button and legend chips.
+  - Right: the **details panel** for the node you clicked: its name in the branch colour, a large icon tile, "BRANCH · KIND", a line about it (a keystone's description), each bonus in its own box, an ALLOCATED / AVAILABLE / LOCKED pill, the cost against your points, an **Allocate point** button when it's available, how it connects to your path, and "Next from here": the unallocated nodes beyond it, clickable.
+  - Clicking a node selects it (allocation is the button); hovering still shows the tooltip. Clicking the small map on the Skills tab jumps to the Passive Tree tab with that node selected. (Selection happens on pointer-up over the node the press started on: the map captures the pointer for dragging, so a node's own click never fires. A drag of more than 4 px selects nothing.)
+  - **Full screen:** the ⛶ button on the map makes the whole Skills window fill the screen, with a taller map; ⤡ or closing the window (Esc) leaves it.
+- **Cost:** the map is built when its tab opens (about 40 ms) and adds about 0.1 ms to a frame while it's open.
+- **Old characters:** a character saved with the old tree (`tree` 1 in the save) gets every passive point back to spend afresh. Nodes that later vanish are refunded one by one.
+- There is no paid respec of passives yet (the archer's skill tree has one).
+
+### 4.6 Items, loot and gold
+- **Treasure chests (14 Nov 2026; rules in `shared/chests.js`, drawn by `src/render/chests.js`):** 16 stand in the wilds at a time, each beside a camp (a spot next to every pack of four or more, picked at random): a **Wooden Chest** by the wolves, an **Iron-bound Chest** in the bandit camps. Each run of the Hollow Deep hides four Iron-bound Chests in random chambers. Click one to walk over and open it; while a monster stands within 6 m it stays shut ("Guarded: clear the camp first"). The lid swings back with a burst of warm sparks, a latch, a clank and coins, and the loot spills on the ground in front of it for anyone to pick up. An opened chest goes after 25 s; in the wilds another appears at a different camp 8–12 minutes later (cave chests don't come back). Unopened chests glint now and then and show as gold boxes on the minimap.
+  - **What's inside** (L = your level in the wilds, the run's level in the cave; your magic find and gold find count): a Wooden Chest holds 5–10 × L gold (about three kills' worth), one or two potions and an item 60% of the time (magic find +40, never Legendary). An Iron-bound Chest holds 12–20 × L gold (about an elite's), one to three potions, one item of at least Rare quality (magic find +60) and a 30% chance of a second. Item levels are L−1 to L+1, so a chest never gives gear above what the area drops. Over thousands of simulated openings, an Iron-bound Chest gives as much gold as an elite, a Rare or better every time, a Unique 7% of the time and a Legendary 0.3% (an elite: 25% Rare, 5.5% Unique, 0.3% Legendary); the Hollow King stays far richer.
+  - The models are Meshy's (`chest_wood`, `chest_iron`), cut into a box and a lid hinged on its back edge by `tools/blender_chest.py`; the box gets a floor below the rim. The light that comes out was reworked the same day (it had been one flat lit rectangle): a soft oval pool of light on the chest's floor, pale gold in the middle and amber at the edges, a haze rising out of the opening that fades as it goes up and shimmers a little, and gold motes drifting up through it; it swells as the lid opens, flickers like a candle, and dies away over about seven seconds, as an emptied chest should. The scene's single flash light warms the ground and the lid for a moment as it opens. If the models are missing, a small built chest stands in.
+- **Slots:** weapon, shield, helmet, body, gloves, boots, necklace. The bag holds 40 single-cell items, and potions stack up to 20.
+- **Level requirement:** equal to the item's level. Class-specific weapons and shields can't be equipped by the other class. A two-handed weapon moves the shield back to the bag.
+- **Rarity:**
+
+  | Rarity | Base roll | Extra bonuses | Typical share |
+  |---|---|---|---|
+  | Normal | ×1 | 0 (necklaces 1) | ~69% |
+  | Rare | ×1.05 | 2–3 | ~25% |
+  | Unique | ×1.15, bonuses ×1.25 | 3–4 | ~5% |
+  | Legendary | ×1.3, bonuses ×1.5 | 4–5 | ~1% |
+
+  Item rarity found shifts the odds up.
+- **Bonuses:** life, mana, armour, added damage, % damage, attack speed, crit chance and multiplier, movement speed (boots only), life and mana regeneration, life on hit, block (shields only), item rarity found, gold found.
+- **Enemy levels and drops:**
+  - every enemy has a level, and its stats scale with it
+  - a kill drops gold 60% of the time, and an item 30% of the time
+  - item level is the enemy's level ±3, and 15% of item drops are potions
+  - captains are elite: guaranteed gold and one or two items with better rarity
+- **On the ground:** loot lies there for 3 minutes as a small model with a label coloured by rarity; uniques and legendaries also get a light pillar. Click the label to walk over and pick it up.
+- **Dropping:** drag an item from the bag onto the ground.
+- **Vendors:**
+  - **Oswin the Smith:** 12 items around your level, which **re-roll every time you level up**. Each player sees their own stock.
+  - **Oswin's forge (13 Nov 2026; `FORGE` in `shared/items.js`):** a Forge tab next to his shop.
+    - **Using it:** drag an item from your bag or equipment onto the anvil, or right-click it while the tab is open.
+    - **Every try:** costs gold and can fail. A failure drops the item one level (+2 falling back to +1; +0 stays +0). The gold is spent either way.
+    - **Odds** of reaching the next level: +1 95%, +2 90%, +3 82%, +4 74%, +5 65%, +6 55%, +7 45%, +8 35%, +9 25%.
+    - **What a level gives:** weapons +7% damage, armour and shields +9% armour, necklaces +5% to their bonuses (+63% / +81% / +45% at +9).
+    - **Cost per try:** grows ×1.55 a level, starting at (12 + 5 × item level) gold, more for rarer items. On average, reaching +9 takes about 85 tries: ~16,000 gold on a level-1 Normal item, ~59,000 on a level-8 Rare, ~270,000 on a level-15 Legendary. +5 takes 8 tries (~400 to ~6,900 gold).
+    - **Display:** the item's level shows as "+N" on its icon and before its name (tooltips, the ground, the chat log). A forged item sells for 15% more per level.
+  - **Mira the Herbalist:** healing potions (15 gold) and mana potions (12 gold).
+  - Selling pays 25% of an item's value: right-click it in the bag, or drag it onto the vendor window.
+
+- **Gear that follows the archer's skill tree (14 Nov 2026; `AFFIXES` in `shared/items.js`):** 16 elemental affixes. They roll only on items found by archers (or for no class), mostly on bows, crossbows, gloves, helmets and necklaces, and less often than the general ones (`w` weights):
+  - for each element: +% damage; "ignores X% of enemy resistance" against the creatures that resist 25%; "+1 to <element> skills", which raises the rank the skill fires at
+  - Fire: Ignites last longer (the same damage per second, for longer)
+  - Frost: Chill slows more (up to 60%)
+  - Poison: +1 maximum stacks on an enemy
+  - Lightning: arcs jump on to one more enemy, and Lightning Arrow forks once more
+
+  The character sheet sums them in an Elements box.
+- **Uniques** always carry their name's bonus on top of their random ones (`UNIQUE_BONUS`): "of the Watch" armour, "of Saint Aldo" life regeneration, "of the Drowned" mana regeneration, "of Harrowmere" life, "of the Gallows" crit multiplier, "of the Last Light" item rarity, "of the Tide" movement speed, "of Ravenhold" gold found.
+- **Legendaries are hand-made (`LEGENDARIES`):** a fixed name and base, a special effect, fixed bonuses and two random affixes. A Legendary drop is one of these, for your class.
+
+  | Legendary | Base | Effect | Fixed bonuses |
+  |---|---|---|---|
+  | Emberheart | bow | every 4th arrow explodes: 60% of its damage within 2.5 m, ignites | Fire damage, longer Ignites |
+  | Sorrowmaker | crossbow | critical hits call lightning: 60% of the hit within 2.5 m | Lightning damage, crit chance |
+  | Widow's Kiss | gloves | enemies you poison take 15% more damage from everyone | Poison damage, +1 poison stack |
+  | The Black Tide | necklace | killing a chilled enemy freezes everything within 3.5 m for 1.2 s and deals frost damage | Frost damage, stronger Chill |
+  | The Grey Pilgrim | boots | the first hit within 2.5 s of a roll deals 50% more | move speed, stamina regeneration |
+  | Nightfall | body | dropping below 30% life: half damage taken for 3 s (once every 20 s) | life, armour |
+  | Wolfsbane | helmet | 40% more damage to wolves and bears | crit chance, life |
+  | Oathbreaker | two-handed sword | every 3rd attack cleaves everything around for 50% | damage, life per hit |
+  | Hangman's Mercy | hammer | hits execute non-elite enemies below 15% life | damage, crit multiplier |
+  | Saint's Ruin | shield | a block sends a holy shock: weapon damage within 3 m, at most once a second | block, armour |
+
+  Effects are in `Sim` (`fireburst`, `shatter`, `procs`, `damage`). Their own hits set nothing else off, so effects can't chain. Legendaries from before 14 Nov keep their random rolls.
+- **Armour by class (14 Nov 2026; `BASES` in `shared/items.js`):** warriors wear mail and plate (`helmet`, `body`, `gloves`, `boots`, 20% more armour than before), archers leather (`a_helmet` Hood, `a_body` Leather Armour, `a_gloves`, `a_boots`, each with its own names by tier, the old armour values).
+  - **Drops:** each class mostly finds its own; sometimes the other's, as with weapons.
+  - **Pictures:** leather shows the painted archer pieces, plate the plate renders, whoever looks.
+  - **Older armour:** pieces from before the split have `cls: 'any'` on the item and stay wearable by both (their picture follows the viewer, as before).
+  - **Both-class Legendaries:** Nightfall, Wolfsbane, The Grey Pilgrim and Widow's Kiss drop as plate for a warrior and leather for an archer, and either class can wear them.
+- **Legendary pictures (`tools/legend_icons.py`, `public/models/items/icons/legend/<id>.png`):** each Legendary has its own picture, made from its base's best picture. Each has its own colour grade and a glow in its colour, plus themed accents:
+  - Emberheart: embers
+  - Sorrowmaker: lightning
+  - Widow's Kiss: venom drips
+  - The Black Tide: frost shards
+  - Nightfall: stars
+  - Saint's Ruin: holy rays
+
+  The shapes are the base's; new shapes would need new models. On the ground and when worn, a Legendary still looks like its base.
+- **Sets (`SETS`): The Huntsman's Garb (archers):** Huntsman's Hood, Jerkin, Grips, Treads, Longbow (a bow) and Fang (a necklace). A Unique of one of those bases found by an archer is a set piece 30% of the time.
+  - 2 pieces: +10% movement speed
+  - 4 pieces: Forked Volley fires one more arrow
+  - 6 pieces: your Ignite, Poison, Chill and Freeze last 30% longer
+
+  Set names are green. The tooltip lists the pieces (worn ones lit) and the bonuses (active ones lit), and the character sheet has a Set & Legendary box.
+- **Item quality (14 Nov 2026; `itemQuality`, `affixRange` in `shared/items.js`):** every affix shows the most it could have rolled on that item, e.g. "+10% Critical Strike Chance (max 15)", gold when it's at the top.
+  - **Quality %** is the average over the item's affixes of where each value sits in its range: 0% is the lowest it could roll, 100% the highest. Affixes that can only be one value, like "+1 to Fire skills", don't count.
+  - **Display:** quality shows in the tooltip, with ▲/▼ against what you wear, and as a badge on every slot. Colours: grey below 50%, white, green from 80%, gold from 95%, orange "Perfect" at 100%. The bag can be sorted by quality.
+  - **Ranges:** items keep their ranges since they dropped (`rng`). Older items have them worked out from their level and rarity.
+  - **The forge never changes quality:** it's measured on the rolls as they dropped, and a forged necklace's maximums grow with its bonuses.
+- **Rerolling at Oswin (the Forge tab):** "Reroll values" gives every affix a new random value within its range. The affixes stay the same, and quality can go up or down. The cost rises with item level, rarity and quality (×4 at 100%), so a perfect item is dear to chase.
+- **Testing:** on a test server, `{t:'dev', c:'item', r, base, lvl, set}` makes an item (`set: 1` keeps rolling until it's a set piece).
+
+### 4.7 Enemies
+**The first map's enemies are wolves and bears** (decided November 2026). Bandits and other humans move to later maps; their stats stay in `shared/sim.js`.
+
+**Levels scale to the player** (13 Nov 2026, so you always gain XP; `scaleTo` in `shared/sim.js`). The levels in the table below are only where creatures start, before anyone comes near.
+- An idle creature takes the level of the nearest player within 22 m (checked once a second, only at full life). The world map says "your level" for every region.
+- When a fight starts, the creature (and the pack it calls) takes the level of whoever it fights, and keeps it until it dies or gives up. Life keeps the same share of the new maximum.
+- Elites are one level above you. Dungeon monsters already scale to whoever entered the copy.
+- In a group of different levels, a creature fights at the level of the player who started the fight.
+- XP needed per level steepens with level (`xpNeed` in `shared/sim.js`, 14 Nov 2026), so high levels take much longer. Black wolves per level:
+
+  | Level | 1 | 5 | 10 | 20 | 30 | 40 | 50 |
+  |---|---|---|---|---|---|---|---|
+  | Black wolves | 3 | 11 | 20 | 43 | 77 | 123 | 181 |
+
+  Bears count for about a third as many kills. Before, the count barely rose: 26 at level 40.
+
+| Area | Enemies | Levels |
+|---|---|---|
+| Road by the gate | a lone grey wolf (the gentle first fight) | 1 |
+| Old carters' camp by the gate | wolf pack: 3 grey wolves and a dire-wolf leader | 1–2, leader 3 |
+| North-east woods | wolf pack: 2 black wolves, a dire wolf, the white **Pack Leader** (elite) | 4–7, leader 8 |
+| Southern fields | brown bear, black bear, the **Cave Bear** (elite), each on its own | 3–6, cave bear 7–8 |
+
+| Animal | Life | Damage | Speed | Attack | Notes |
+|---|---:|---:|---:|---|---|
+| Grey wolf | 36 | 2–5 | 4.2 | bite every 1.4 s, reach 1.5 m | pack |
+| Black wolf | 55 | 3–6 | 4.35 | bite every 1.3 s | pack |
+| Dire wolf | 95 | 6–10 | 4.0 | bite every 1.4 s, reach 1.8 m | pack |
+| Pack Leader | 190 | 8–13 | 4.1 | bite every 1.3 s | pack, elite |
+| Brown bear | 150 | 9–14 | 2.9 | paw swipe every 2 s, reach 2.1 m | roars 1.3 s first |
+| Black bear | 170 | 10–15 | 3.0 | paw swipe every 1.9 s | roars first |
+| Cave bear | 360 | 15–23 | 2.8 | paw swipe every 2.2 s, reach 2.5 m | roars 1.8 s first, elite |
+
+Speeds are in m/s. The player moves at 4.4 m/s (before boots and passives), so a fresh character is only just faster than the wolves and can slowly pull away from them. Wandering animals amble at 1.1 m/s.
+
+**Bigger groups, quicker fights (13 Nov 2026):**
+- **More enemies:** 89 to 127 creatures. Wolf packs grow to 3–7, with three new packs in the Southern Copse and the woods. The gate pack grows only by one, and the lone wolf by the road stays alone. Bears stay loners.
+- **Bandit bands:** bandits now gather into bands (two on Marauders' Road, four in the Warcamp) and come to each other's aid like a wolf pack.
+- **Quicker in combat** (`FIGHT` in `shared/sim.js`): a creature that is fighting someone chases 20% faster and swings 15% more often.
+- **Speeds:** chasing wolves top out at 2.64 m/s (Frostfang), so a fresh character (2.85 m/s in the code; the table above lists older doubled numbers) can still pull away.
+- **Difficulty:** a whole pack attacking at once now does 1.4–2.4× the damage per second it did.
+- **Faster kills (13 Nov 2026):** weapons deal 10% more damage than they roll (`WEAPON_DMG` in `shared/items.js`, applied when damage is read, so weapons you already have get it too), and every creature has 10% less life (`ENEMY_HP` in `shared/sim.js`). Together, fights end about 18% sooner.
+- **Stronger skills, more potions (13 Nov 2026):** every skill does 15% more damage (`SKILL_DMG` in `shared/skills.js`; the skill tooltips show it), and potions drop 20% more often (`POTION_DROP` in `shared/items.js`): 2.2% of normal kills instead of 1.8%, 22.6% of elites instead of 18.8%, without fewer items.
+
+**Many more enemies (13 Nov 2026):** 127 to 274 creatures. `tools/gen-spawns.mjs` places 53 extra packs (147 creatures) and writes them into `shared/world.js` between its GENERATED markers:
+- **Regions:** more wolf packs and bandit bands in every region, more lone bears in the bear regions.
+- **Between regions:** new wolf packs in the land between them, as tough as the regions either side.
+- **Placement:** every pack stands on walkable ground at least 7 m from any other. A pack only calls its own members for help, so neighbouring packs stay separate fights.
+- **Changing it:** edit `PLAN` in the tool and re-run it; the same seed puts everything in the same places.
+- **Doubled again (13 Nov 2026), to 403 creatures:** every area gets twice the packs (where there's room), and six new areas sit in open land near the map's edges (south-west, north-west, south-east and north-east wolves, bandits east of the Warcamp).
+- **Bigger packs (14 Nov 2026), to 687 creatures:** every wolf and bandit pack, hand-placed or generated, grows by 60% plus one, up to nine (packs of 3–5 became 6–9), with the new members of the pack's own kind and levels in a ring 2–5 m round its middle (`grow()` lines, `tools/gen-spawns.mjs`). Bears, captains, pack leaders and the Warlord stay as they were. A pack still calls only its own members, so the fights are bigger, not merged.
+- **Auto-target:** a skill used with no enemy under the cursor and no live target goes for the nearest enemy in reach and makes it the target. A ground skill with nothing under the cursor lands on the nearest enemy. With nothing in reach: "No target in range".
+
+- **Packs:** when one wolf notices you, or is hit, every member of its pack within 12 m joins the fight.
+- **Bears:** a bear that spots you rears up and roars, standing its ground for a moment, then charges. The roar is a visible warning and a window to back off.
+- **Balance check:** a simulated fresh level-1 warrior or archer clears the gate camp with about 58% life left, drinking potions below 35% life (20 runs each, both classes 20/20).
+- **Models:** the wolf and bear are **Meshy models** (approved 12 Nov 2026), rigged and animated by `tools/blender_creature.py`, which fits our four-legged skeleton to them (`npm run creatures` rebuilds them from the Meshy bodies in `assets/raw/`; `STANDIN=1 npm run creatures` builds the sculpted stand-ins instead). The script's own stand-ins are with a four-legged skeleton and clips (idle, walk, gallop, lunge bite or paw swipe, hit, death rolling onto the side, and a rear-up roar for bears). Variants are size and coat-colour changes of these two: black wolf, dire wolf (×1.38), white pack leader (×1.52), black bear, grey cave bear (×1.32). They're stand-ins until the Meshy models (`assets/meshy-month1.md`), which will reuse this skeleton and animation code.
+- **Archer weapons (14 Nov 2026):** all five bow tiers and crossbow tiers 1–4 are Meshy models fitted by `tools/blender_meshy_items.py` (the Siege Crossbow, tier 5, is still code-built). Notes and credits in `assets/meshy-month1.md`.
+- **Fight motion** (13 Nov 2026; `modelCharacter` in `src/render/models.js`): laid over the clips for every creature model. While it fights (server state `fight`) a creature crouches, leans in, shifts its weight and plays its idle faster; each attack rocks back, lunges forward (about a fifth of its height for men, more for beasts) and recovers; each hit knocks it back a little. It's maths on the body's position and rotation: no new clips or allocations.
+
+Scaling with level:
+- life +30% per level
+- damage +18% per level
+- armour 3 × level
+- experience +25% per level
+
+Enemies respawn 20 s after death, with a new level rolled within their range.
+
+### 4.8 Quests
+- **First quest:** "Howls Beyond the Gate", from Harbourmaster Wend on the quay, who stands under a golden light beam. A wolf pack has taken the old carters' camp; kill 5 (the camp wolves, the lone road wolf and their dire-wolf leader) for 150 experience. Wend also warns that bears have come down to the southern fields.
+- The server counts kills and only pays the reward when the count is met; the client only displays progress.
+- **Writing:** short, practical, weary lines. No exposition dumps. At most three lines per dialogue step.
+
+---
+
+## 5. Multiplayer and technology
+
+### 5.1 Architecture
+- **Client:** Three.js on WebGL2 (`src/`). Renders the world, smooths movement between server updates, and sends only what the player wants to do (move, attack, skill, use a door, chat).
+- **Server:** Node with `ws` (`server.js`). Runs the authoritative simulation 20 times a second and sends the full state to every client.
+- **Shared code:** `shared/` holds the map data, collision, 8-direction pathfinding with path smoothing, and the game rules. It runs on the server, and in the browser as an offline fallback when no server is reachable.
+- **Zones** keep players apart, and each zone has its own navigation grid.
+
+### 5.1a Accounts and saved characters
+- **Accounts** (`server/accounts.js`): a username (3–16 letters, numbers or _) and a password (at least 8 characters). Up to 8 characters per account, playable from any browser or device. The landing pages (§2.10) have **Log in**, **Create account** and **Try as guest**; an optional email can be given at sign-up (stored only, nothing is sent).
+- **Passwords** are hashed with scrypt and a random salt per account; the password itself is never stored or logged. Logins compare in constant time, an unknown username takes as long as a wrong password, and 8 failed attempts from one address lock it out for 10 minutes.
+- **Account screen** (the "Account" link once logged in): change password (needs the current one; logs out every other device), make a new recovery code (needs the password; the old code stops working), and log out on all devices.
+- **Forgot password:** there is no email, so each account gets a **recovery code** (20 characters, shown as `XXXXX-XXXXX-XXXXX-XXXXX`, without look-alike letters). It is shown once when the account is created, with Copy and "I've saved it", and stored only as a scrypt hash. "Forgot password?" takes the username, the code (any case, dashes or spaces optional) and a new password. The code works once: using it logs out every device and shows a fresh code to save. Wrong codes count toward the same 8-attempt lockout as passwords. Accounts made before this have no code until they make one on the Account screen.
+- **Sessions:** logging in gives the browser a random token (kept in `localStorage` `rh-session`) that lasts 30 days. The server only stores its hash (`data/sessions.json`), so logins survive a server restart. **Log out** ends the session on the server.
+- **Character keys never leave the server** for account characters: the browser only sees a public character id. The game connection sends the token plus the character id (or a new character's name, class and look), and the server checks that the character belongs to that account.
+- **Guests:** "Try as guest" works as before: the browser keeps a secret key per character (`rh-chars`) and the server keeps the character. On logging in, the game offers to move this browser's guest characters into the account; once moved, the guest key no longer works on its own.
+- **Deleting** an account character (✕, with a confirmation) removes it and its save for good; it is refused while that character is in the game.
+- **Files:** `data/accounts/<username>.json` (salt, hash, list of characters), `data/saves/<hash of key>.json` (one per character), `data/sessions.json`. All writes go to a temp file first, then rename. `DATA_DIR` moves the whole folder.
+- **What a save keeps:** name, class, look, level, experience, gold, kills, finished quests, bag, equipment, skill ranks, skill bar, passive tree, unspent points and the smith's current stock, and **where you were** (zone, spot and facing; since 13 Nov 2026).
+  - **Coming back:** you return to the same place. In the dungeon you return just outside the cave mouth, because its copy ends when you leave. If you quit while dead, you return to the town square.
+  - **If the map changed:** a saved spot that's no longer walkable moves to the nearest open ground, or the town square if there's none. Saves from before this start at the town square.
+  - **Not kept:** life and mana (full on login), buffs, cooldowns and loot on the ground.
+- **When it saves:** on creation, every 15 s, on level-up, on finishing a quest, on disconnect, and for everyone online when the server is stopped (Ctrl+C / SIGTERM).
+- **Loading checks the file:** levels, gold and points are clamped, unknown skills and passive nodes are dropped, and skills from the other class are ignored (`Sim.restore`).
+- **One window per character:** opening the same character again saves and closes the older window ("opened in another window").
+- **No server** (static hosting or offline): only guest play, saved in the browser (`rh-save:<key>`) every 10 s, on level-up and when the page closes.
+- **Not yet:** email (and reset by email), deleting a whole account. Use HTTPS when hosting publicly, because the password is sent to the server as typed.
+
+### 5.2 Rendering pipeline
+WebGL2, sRGB output, ACES tone mapping, soft shadow filtering, rendering resolution capped at 1.5× (high-DPI screens). Post-processing goes through `EffectComposer`. Geometry is merged per material per building to keep draw calls low. Grass and flowers use instancing; trees and buildings are separate groups only where they need to fade.
+
+### 5.3 Performance budget (1280×720, mid-range laptop)
+The full budgets, rules and the `npm run perf` check are in `PERFORMANCE.md`.
+
+| Item | Budget |
+|---|---|
+| Frame rate | 60 target, never below 45 |
+| Draw calls | < 600 |
+| Triangles on screen | < 2.5 M (grass is the biggest share) |
+| Dynamic point lights | < 12 per zone |
+| Shadow casters | sun (4096 px) + one point light indoors |
+| Load to playable | < 4 s on broadband |
+
+Measured on an M4 Pro (13 Nov 2026), GPU time per frame at 1440×900 in town: **18.2 ms before, 10.2 ms after** an optimisation pass (5.6 ms on frames that skip the shadow redraw):
+- **Frame pacing** (`frame()` in `src/main.js`): at most 60 frames a second (120 Hz screens drew 120), 20 while the window isn't in focus.
+- **Sun shadow** redrawn every other frame (`shadowMap.autoUpdate = false`), and fitted to what the camera shows (`fitSunShadow`): a 2048 px map over about 30 × 24 m instead of 4096 px over 68 × 68 m.
+- **Ambient occlusion** at half resolution, and a light quarter-resolution bloom (`BloomLite` in `src/render/post.js`) added inside the grade pass instead of three's UnrealBloomPass.
+- **Render size** capped at about 3.2 million pixels (was 4.2).
+- **Leak fixed:** finished effects (arrows, glows, tracers) now free all their geometry and materials.
+- **Don't** set a canvas `filter` before drawing many shapes: Chrome re-runs it per shape on the GPU. That crashed the GPU on load (world.js ground masks, the world map); draw the shapes, then blur once.
+
+---
+
+## 6. Asset pipeline
+
+- **Meshy** (`tools/meshy.mjs`): text → 3D model → textures → automatic skeleton → animation clips. One job at a time, and resumable (progress saved in `assets/raw/<id>/state.json`) so nothing is paid for twice. The API key goes in `.env` (excluded from git).
+- **Blender 5.2** (`tools/blender_prep.py`, runs without opening the app): scale to real height, origin at the feet, rename clips to `idle walk run attack hit death`, cap textures at 1024 px, compress, export GLB to `public/models/` and render a preview image.
+- **One command:** `npm run assets [ids…]` runs both steps and writes `public/models/index.json`.
+- **Item models, built in Blender** (`tools/blender_items.py`, `npm run items [bases…]`, no Meshy credits needed): every weapon and shield is modelled from code in Blender, so the set can be rebuilt or extended at any time.
+  - **Three looks per base**, chosen by item tier: crude (tier 0), forged (tiers 1–2), ornate (tiers 3–4).
+
+    | Base | Crude | Forged | Ornate |
+    |---|---|---|---|
+    | One-handed sword | rusted blade, wheel pommel | arming sword with fuller, wrapped grip | blackened runed blade (glowing blue runes), gold scrolled guard, ruby pommel |
+    | Two-handed sword | rusted greatsword | zweihänder with leather ricasso and parrying hooks | wavy flamberge with red runes, gold guard |
+    | Hammer | iron-banded wooden mallet | forged war maul with langets | flanged black doom hammer, gold trim, spikes, glowing core |
+    | Bow | short self bow | pale longbow with horn nocks | dark recurve with gold fittings |
+    | Crossbow | wooden prod | steel prod and stirrup | steel prod, gold bands |
+    | Shield | domed buckler, iron rim and boss | red heater shield with a gold cross | black heater with a steel cross pattée, gold rim and rivets |
+
+  - **Modelling:** blades have a lenticular cross-section with a fuller and an ogive point; hilts, pommels and grips are turned profiles; guards, bow limbs, prods and rims are swept tubes; shields are bowed outward. Edges are bevelled.
+  - **Textures** are generated in the script (brushed and rusted steel, iron, gold, wood grain, wrapped leather, worn paint over wood), each with a normal map, 256 px and embedded as JPEG. About 1.6–2 MB for all 18 models, 1–3k triangles each.
+  - **Conventions:** the grip is at the origin, the blade or shaft runs along +Y in glTF, and a shield's face points along +Z. Empties `trail_base` / `trail_tip` mark where the swing trail is drawn.
+  - **Icons:** a 128 px transparent icon is rendered in Blender (Eevee, three-point light) next to every model, in `public/models/items/icons/`, and the inventory, vendor and equipment slots use them.
+- **Armour models, built in Blender** (`tools/blender_armour.py`, `npm run armour [slots…]`): five looks per slot, one per tier, matching the item names.
+
+  | Tier | Helmet | Body | Gloves | Boots |
+  |---|---|---|---|---|
+  | 0 | stitched leather cap with ear flaps | quilted padded jack, high collar, padded skirt and sleeves | cloth wraps | cloth wraps bound with leather thongs |
+  | 1 | mail coif, open face, flaring to the shoulders | leather jerkin, crossed straps, buckled belt, riveted shoulder caps, tabbed skirt | leather gloves | leather boots, turned cuff, strap |
+  | 2 | banded nasal helm with a mail curtain | mail hauberk to mid-thigh, elbow sleeves, belt | studded leather gloves | tall riding boots, flared cuff, spur |
+  | 3 | barbute with a T-shaped opening and crest | red brigandine with a field of rivets, steel shoulder plates, mail skirt | mail gauntlets with a knuckle plate | greaves and knee cops over leather |
+  | 4 | flat-topped great helm, eye slits, breaths, gold cross | plate cuirass: ridged breastplate, gorget, faulds, tassets, layered pauldrons, elbow and forearm plates | plate gauntlets | full greaves and segmented sabatons |
+
+  - **Fitting:** armour has to move with the body, so each set is modelled around the figure's own measurements (`src/render/hero.js`) and split into one piece per joint, each in that joint's own space: `head`, `torso`, `skirt_f` / `skirt_b` (on the tunic panels, so skirts swing with the legs), `sh_n` / `sh_p`, `el_n` / `el_p`, `hand_n` / `hand_p`, `knee_n` / `knee_p`, `ankle_n` / `ankle_p` (`_n` is the −x side).
+  - **Rarity:** pieces made of the `trim` material (rims, bands, rivets, buckles) take the rarity colour in game: brass, gold, bronze, or glowing red-gold.
+  - **Loading:** icons are rendered alongside the models into `public/models/armour/icons/`. About 3.7 MB for all 20 sets. Tiers 0–2 preload; tiers 3–4 load the first time someone wears or drops one. The code-built pieces in `armour.js` stand in until a set has loaded, and they're still used by the Classic theme.
+- **Town buildings, built in Blender** (`tools/blender_buildings.py`, `npm run buildings`), Dark fantasy only:
+  - **Geometry:** every building is built to its exact footprint and floor count from `BUILDINGS` in `shared/world.js`. That includes stone plinths, masonry or limewashed walls, half-timber framing, jetties on brackets, windows with frames, sills, shutters and flower boxes, doors, tiled roofs laid in courses with ridge tiles and moss, and chimneys with pots.
+  - **One file:** all buildings go into `public/models/buildings.glb`, one node per building id, sharing textures (about 4 MB).
+  - **In the game:** each building gets its own copies of its materials, so it can fade when you walk behind it. Roof and plaster colours are tinted per building. `glassLit` panes glow at night, and `smoke_<id>` markers place the chimney smoke. Classic and High fantasy keep the code-built houses.
+- **Roads and grass (Dark fantasy):**
+  - **Streets:** rounded corners where streets meet; ragged edges where cobbles break into dirt; a muddy verge.
+  - **Gate road:** the dirt track wanders, with wheel ruts that catch the light.
+  - **Puddles:** in hollows and ruts.
+  - **Meadow:** patches of lush, dry and mossy grass. The grass is about 3× denser, drawn in 10 m chunks so off-screen grass is skipped.
+- **Shared Blender tooling** lives in `tools/blender_lib.py` (generated textures, PBR materials, the mesh builder). `npm run models` rebuilds weapons and armour together.
+  - **In game** (`src/render/item-models.js`): models load in the background after the start screen and are shared between characters. A character holds the model for its equipped item's tier (the server sends `wq`/`sq` = tier × 4 + rarity + 1), dropped weapons and shields lie on the ground as their model, and the old code-built shapes stay as a stand-in until a model has loaded.
+- **Model standards:**
+  - characters about 20k triangles, props 2–8k
+  - one material where possible
+  - feet at y = 0, facing +z
+  - characters in A-pose before rigging
+
+**Asset list**
+| Asset | Status |
+|---|---|
+| Bandit | ✅ done |
+| Weapons and shields (18 models + icons, Blender) | ✅ done |
+| Armour: helmet, body, gloves, boots (20 sets + icons, Blender) | ✅ done |
+| Player archer (Meshy model + 14 clips) | ✅ done (Dark fantasy) |
+| Player warrior | ⏳ next |
+| Captain (own model) | ⏳ blocked on Meshy credits |
+| Props (barrel, crate, cart, well, stall, lamp, anvil, tent) | ⏳ blocked on Meshy credits |
+
+---
+
+## 7. Known issues
+- Under the new pines outside the gate the light gets too dim.
+- The warrior is still the code-built figure (the archer now uses its Meshy model).
+- Frame rate is below target in busy views; ambient occlusion and bloom are the main cost.
+- The minimap and quest tracker overlap on very small screens.
+- Items on the ground are lost when you log out. Forgetting both the password and the recovery code means the account can't be recovered.
+
+## 8. Roadmap
+
+**Next: polish the slice**
+1. Meshy hero, captain and props, replacing the code-built figures.
+2. Fix the light and colour outside the gate, and make the grass density and colour consistent.
+3. Performance: render ambient occlusion at half resolution, cut grass at a distance, and simplify far-away trees.
+4. ~~Sound~~ (done 13 Nov 2026 with CC0 recordings; see 2.11). Later: recorded fanfares and drums, and MP3 copies if Safari players need them.
+
+**Then: content**
+5. A second enemy area and a small dungeon, with a boss that has two attack phases.
+6. Necklaces and weapon rarity shown on the character (armour and weapons already show).
+7. 4–6 more skills, each with its own mana cost and visual effect.
+8. More quests and NPCs, with town reactions to what the player has done.
+
+**Later: online**
+9. A real database (Postgres) instead of files, optional email for account recovery, parties, trading.
+10. Binary updates that only send changes, smoother movement on the player's own screen, server instances per region.

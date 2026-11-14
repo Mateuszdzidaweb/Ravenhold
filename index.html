@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ravenhold</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Cinzel:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/ui/style.css" />
+  <link rel="stylesheet" href="/src/ui/landing.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="labels"></div>
+  <div id="fade"></div>
+  <div id="dgload"></div>
+
+  <div id="topleft">
+    <div id="zone">Ravenhold</div>
+    <div class="help">LMB move / attack · hold to walk · <b>1</b> flintlock · <b>2</b> draught · RMB flintlock · <b>M</b> map · <b>N</b> dusk · <b>Enter</b> chat · wheel zoom · <b>O</b> fx</div>
+  </div>
+  <div id="topright"><span id="netmode">connecting…</span> · <span id="online">0</span> online · <span id="fps">0</span> fps</div>
+
+  <div id="mapbox">
+    <canvas id="minimap" width="440" height="440"></canvas>
+    <div id="quest"></div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="death"><div>You have fallen</div><small>Rising again in <span id="deathT">4</span>…</small></div>
+
+  <div id="chatlog"></div>
+  <input id="chatin" maxlength="120" placeholder="Say something…  (Enter to send, Esc to cancel)" />
+
+  <div id="dialog">
+    <div class="dlg-head"><div class="dlg-portrait" id="dlgPortrait">W</div><div class="dlg-name" id="dlgName"></div></div>
+    <div class="dlg-text" id="dlgText"></div>
+    <div class="dlg-extra" id="dlgExtra"></div>
+    <div class="dlg-actions" id="dlgActions"></div>
+  </div>
+
+  <div id="hud">
+    <div class="stat left"><span>Life</span> <b id="hptxt">100 / 100</b></div>
+    <div class="stat right"><span>Mana</span> <b id="mptxt">100 / 100</b></div>
+    <div class="globe life"><div class="liquid" id="hpfill"></div><div class="shine"></div><div class="lvl" id="lvl">1</div></div>
+    <div class="globe mana"><div class="liquid" id="mpfill"></div><div class="shine"></div></div>
+    <div class="center">
+      <div class="xp"><div class="fill" id="xpfill"></div><span id="xptxt">0 / 100</span></div>
+      <div class="slots">
+        <div class="slot" id="slot-sabre" title="Sabre — click an enemy"><svg viewBox="0 0 48 48"><path d="M10 40 L36 9 Q39 6 40 9 L14 41 Z" fill="#d9dde2" stroke="#2a2a2a" stroke-width="1"/><path d="M8 34 Q14 30 15 38 Q11 42 8 34Z" fill="#c9a24a"/><rect x="5" y="38" width="4" height="7" rx="1.5" transform="rotate(-40 7 41)" fill="#5a3a22"/></svg><span class="key">LMB</span></div>
+        <div class="slot" id="slot-pistol" title="Flintlock Shot — 25 mana, 11 m, 6 s cooldown"><svg viewBox="0 0 48 48"><path d="M6 18 H38 Q42 18 42 21 V23 H22 L20 26 Q19 34 12 40 L6 38 Q12 31 12 25 L6 23 Z" fill="#4a3020" stroke="#1a1008" stroke-width="1"/><rect x="18" y="16" width="25" height="5" rx="1" fill="#8c9096"/><circle cx="16" cy="27" r="2" fill="#c9a24a"/></svg><div class="cd" id="cd-pistol"></div><span class="key">1</span></div>
+        <div class="slot" id="slot-potion" title="Healing Draught — +45 life, 14 s cooldown"><svg viewBox="0 0 48 48"><path d="M19 6 H29 V14 Q38 19 38 29 Q38 42 24 42 Q10 42 10 29 Q10 19 19 14Z" fill="#7a1010" stroke="#2a0606" stroke-width="1.5"/><path d="M13 28 Q24 24 35 28 Q35 39 24 39 Q13 39 13 28Z" fill="#d23030"/><rect x="18" y="4" width="12" height="4" fill="#8a6a40"/></svg><div class="cd" id="cd-potion"></div><span class="key">2</span></div>
+        <div class="slot empty"><span class="key">3</span></div>
+        <div class="slot empty"><span class="key">4</span></div>
+        <div class="slot empty"><span class="key">Q</span></div>
+      </div>
+    </div>
+    <div class="target" id="targetbox"></div>
+  </div>
+
+  <div id="start"></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

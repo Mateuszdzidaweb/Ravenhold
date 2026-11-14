@@ -1,0 +1,304 @@
+// Items: bases, rarity, affixes, level requirements, prices, loot rolls.
+// Shared by server (authoritative generation) and client (tooltips, icons).
+
+export const SLOTS = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet'];
+export const RARITY = [
+  { id: 0, name: 'Normal', color: '#d8d4cc', affixes: [0, 0], baseMul: 1.0, affMul: 1.0, value: 1 },
+  { id: 1, name: 'Rare', color: '#f2d24a', affixes: [2, 3], baseMul: 1.05, affMul: 1.0, value: 3 },
+  { id: 2, name: 'Unique', color: '#e08a3a', affixes: [3, 4], baseMul: 1.15, affMul: 1.25, value: 8 },
+  { id: 3, name: 'Legendary', color: '#ff5a3a', affixes: [4, 5], baseMul: 1.3, affMul: 1.5, value: 20 },
+];
+
+// tier names by item level: 1-4, 5-8, 9-12, 13-16, 17+
+export const BASES = {
+  sword1: { slot: 'weapon', cls: 'warrior', hands: 1, label: 'One-handed Sword', dmg: [6, 11], aps: 1.3, range: 1.8, names: ['Rusty Sword', 'Arming Sword', 'Broadsword', 'Knight Sword', 'Runed Blade'] },
+  sword2: { slot: 'weapon', cls: 'warrior', hands: 2, label: 'Two-handed Sword', dmg: [11, 19], aps: 1.0, range: 2.1, names: ['Old Greatsword', 'Claymore', 'Zweihander', 'Executioner Blade', 'Kingsbane'] },
+  hammer: { slot: 'weapon', cls: 'warrior', hands: 2, label: 'Two-handed Hammer', dmg: [14, 23], aps: 0.85, range: 1.9, names: ['Mallet', 'War Maul', 'Great Hammer', 'Skull Crusher', 'Doom Hammer'] },
+  bow: { slot: 'weapon', cls: 'archer', hands: 2, label: 'Bow', dmg: [7, 12], aps: 1.15, range: 11, ranged: true, names: ['Short Bow', 'Hunting Bow', 'Longbow', 'Recurve Bow', 'Warden Bow'] },
+  crossbow: { slot: 'weapon', cls: 'archer', hands: 2, label: 'Crossbow', dmg: [12, 20], aps: 0.75, range: 13, ranged: true, names: ['Light Crossbow', 'Arbalest', 'Heavy Crossbow', 'Siege Crossbow', 'Ballista Crossbow'] },
+  shield: { slot: 'offhand', cls: 'warrior', label: 'Shield', armor: 8, block: 15, names: ['Buckler', 'Kite Shield', 'Tower Shield', 'Knight Shield', 'Aegis'] },
+  // armour by class (14 Nov 2026): warriors wear mail and plate (20% more armour), archers leather. Armour found before
+  // then has cls 'any' on the item and stays wearable by both.
+  body: { slot: 'body', cls: 'warrior', label: 'Body Armour', armor: 14.4, names: ['Padded Jack', 'Chain Shirt', 'Chain Hauberk', 'Brigandine', 'Plate Cuirass'] },
+  helmet: { slot: 'helmet', cls: 'warrior', label: 'Helmet', armor: 6, names: ['Iron Cap', 'Iron Coif', 'Nasal Helm', 'Barbute', 'Great Helm'] },
+  boots: { slot: 'boots', cls: 'warrior', label: 'Boots', armor: 4.8, names: ['Iron Boots', 'Chain Boots', 'Greaves', 'Plated Sabatons', 'Knight Sabatons'] },
+  gloves: { slot: 'gloves', cls: 'warrior', label: 'Gauntlets', armor: 3.6, names: ['Iron Mitts', 'Mail Gloves', 'Mail Gauntlets', 'Plate Gauntlets', 'Knight Gauntlets'] },
+  a_body: { slot: 'body', cls: 'archer', label: 'Leather Armour', armor: 12, names: ['Padded Tunic', 'Leather Jerkin', 'Hunter Jerkin', 'Ranger Coat', 'Warden Leathers'] },
+  a_helmet: { slot: 'helmet', cls: 'archer', label: 'Hood', armor: 5, names: ['Cloth Hood', 'Leather Hood', 'Hunter Hood', 'Ranger Cowl', 'Warden Hood'] },
+  a_boots: { slot: 'boots', cls: 'archer', label: 'Leather Boots', armor: 4, names: ['Foot Wraps', 'Soft Boots', 'Hunter Boots', 'Ranger Treads', 'Warden Treads'] },
+  a_gloves: { slot: 'gloves', cls: 'archer', label: 'Leather Gloves', armor: 3, names: ['Rag Wraps', 'Leather Gloves', 'Hunter Grips', 'Ranger Bracers', 'Warden Grips'] },
+  amulet: { slot: 'amulet', label: 'Necklace', names: ['Bone Charm', 'Copper Amulet', 'Silver Pendant', 'Gold Locket', 'Jewelled Torc'] },
+};
+export const POTIONS = {
+  hp_potion: { name: 'Healing Potion', label: 'Potion', desc: 'Restores 30% life +25', price: 15, stack: 20 },
+  mp_potion: { name: 'Mana Potion', label: 'Potion', desc: 'Restores 40% mana +15', price: 12, stack: 20 },
+};
+
+const W = ['sword1', 'sword2', 'hammer', 'bow', 'crossbow'], ARMOUR = ['body', 'helmet', 'boots', 'gloves', 'shield', 'a_body', 'a_helmet', 'a_boots', 'a_gloves'];
+// stat key, label, allowed bases, roll range at item level 1, growth per level
+export const AFFIXES = {
+  life: { label: v => `+${v} to maximum Life`, on: [...ARMOUR, 'amulet'], r: [6, 12], g: 0.22 },
+  mana: { label: v => `+${v} to maximum Mana`, on: ['helmet', 'body', 'amulet', 'gloves'], r: [5, 10], g: 0.2 },
+  armor: { label: v => `+${v} to Armour`, on: ARMOUR, r: [3, 8], g: 0.2 },
+  flatDmg: { label: v => `Adds +${v} Damage`, on: [...W, 'gloves', 'amulet'], r: [1, 3], g: 0.2 },
+  dmgPct: { label: v => `+${v}% increased Damage`, on: [...W, 'gloves', 'amulet'], r: [6, 14], g: 0.03, pct: true },
+  asPct: { label: v => `+${v}% increased Attack Speed`, on: [...W, 'gloves'], r: [3, 7], g: 0.015, pct: true },   // lowered 14 Nov 2026 (was 4-9, +2%/level)
+  crit: { label: v => `+${v}% Critical Strike Chance`, on: [...W, 'helmet', 'amulet', 'gloves'], r: [1, 3], g: 0.03, pct: true },
+  critMulti: { label: v => `+${v}% Critical Strike Multiplier`, on: [...W, 'amulet'], r: [8, 18], g: 0.03, pct: true },
+  msPct: { label: v => `+${v}% increased Movement Speed`, on: ['boots', 'amulet'], r: [6, 14], g: 0.02, pct: true }, // the way to move faster than the base pace
+  regen: { label: v => `Regenerate ${v} Life per second`, on: ['body', 'helmet', 'amulet', 'shield'], r: [0.5, 1.5], g: 0.15, dec: true },
+  manaRegen: { label: v => `Regenerate ${v} Mana per second`, on: ['helmet', 'amulet', 'gloves'], r: [0.5, 1.5], g: 0.12, dec: true },
+  stamina: { label: v => `+${v} to maximum Stamina`, on: ['boots', 'body', 'amulet'], r: [8, 16], g: 0.2 },   // more rolls before you're winded
+  stRegen: { label: v => `Regenerate ${v} Stamina per second`, on: ['boots', 'amulet', 'helmet'], r: [1, 3], g: 0.1, dec: true },
+  lifeOnHit: { label: v => `Gain ${v} Life per Hit`, on: [...W, 'gloves'], r: [1, 3], g: 0.15 },
+  block: { label: v => `+${v}% Chance to Block`, on: ['shield'], r: [3, 7], g: 0.02, pct: true },
+  // lowered 14 Nov 2026 (were 6-14% and 10-25%, +3% per item level; a full set stacked far too high), and rarer to roll
+  mf: { label: v => `+${v}% increased Rarity of Items found`, on: [...ARMOUR, 'amulet'], r: [3, 7], g: 0.015, pct: true, w: 0.6 },
+  gf: { label: v => `+${v}% increased Gold found`, on: [...ARMOUR, 'amulet'], r: [5, 12], g: 0.015, pct: true, w: 0.6 },
+  // attributes (14 Nov 2026; what they do: skills.js ATTR). Not tied to a class: each is some use to both
+  str: { label: v => `+${v} to Strength`, on: ['sword1', 'sword2', 'hammer', 'shield', 'body', 'helmet', 'gloves', 'boots', 'amulet'], r: [2, 5], g: 0.07 },   // lowered 14 Nov 2026 (was 3-6, +12%/level)
+  dex: { label: v => `+${v} to Dexterity`, on: ['bow', 'crossbow', 'gloves', 'boots', 'helmet', 'amulet', 'body'], r: [2, 5], g: 0.07 },
+  int: { label: v => `+${v} to Intelligence`, on: ['bow', 'crossbow', 'helmet', 'amulet', 'gloves', 'body'], r: [2, 5], g: 0.07 },
+  allAttr: { label: v => `+${v} to all Attributes`, on: ['amulet'], r: [1, 3], g: 0.06, w: 0.3 },
+  // the archer's elements (14 Nov 2026): gear that follows the skill tree. They roll only on items found by archers (or
+  // for no class in particular), mostly on bows, crossbows, gloves, helmets and necklaces; `w` is how often they come up
+  // against the other affixes (1 = as often). How each works: Sim.damage, Sim.ignite / poison / chill, Sim.imbue.
+  fireDmg: { label: v => `+${v}% Fire Damage`, on: ['bow', 'crossbow', 'gloves', 'amulet', 'helmet'], r: [6, 12], g: 0.02, pct: true, cls: 'archer', el: 'fire' },
+  lightDmg: { label: v => `+${v}% Lightning Damage`, on: ['bow', 'crossbow', 'gloves', 'amulet', 'helmet'], r: [6, 12], g: 0.02, pct: true, cls: 'archer', el: 'lightning' },
+  psnDmg: { label: v => `+${v}% Poison Damage`, on: ['bow', 'crossbow', 'gloves', 'amulet', 'helmet'], r: [6, 12], g: 0.02, pct: true, cls: 'archer', el: 'poison' },
+  frostDmg: { label: v => `+${v}% Frost Damage`, on: ['bow', 'crossbow', 'gloves', 'amulet', 'helmet'], r: [6, 12], g: 0.02, pct: true, cls: 'archer', el: 'frost' },
+  firePen: { label: v => `Fire Damage ignores ${v}% of enemy Fire Resistance`, on: ['bow', 'crossbow', 'amulet', 'gloves'], r: [5, 10], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'fire' },
+  lightPen: { label: v => `Lightning Damage ignores ${v}% of enemy Lightning Resistance`, on: ['bow', 'crossbow', 'amulet', 'gloves'], r: [5, 10], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'lightning' },
+  psnPen: { label: v => `Poison Damage ignores ${v}% of enemy Poison Resistance`, on: ['bow', 'crossbow', 'amulet', 'gloves'], r: [5, 10], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'poison' },
+  frostPen: { label: v => `Frost Damage ignores ${v}% of enemy Frost Resistance`, on: ['bow', 'crossbow', 'amulet', 'gloves'], r: [5, 10], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'frost' },
+  fireSkills: { label: v => `+${v} to Fire skills`, on: ['bow', 'crossbow', 'amulet', 'helmet'], r: [1, 1], g: 0, cls: 'archer', w: 0.3, el: 'fire' },
+  lightSkills: { label: v => `+${v} to Lightning skills`, on: ['bow', 'crossbow', 'amulet', 'helmet'], r: [1, 1], g: 0, cls: 'archer', w: 0.3, el: 'lightning' },
+  psnSkills: { label: v => `+${v} to Poison skills`, on: ['bow', 'crossbow', 'amulet', 'helmet'], r: [1, 1], g: 0, cls: 'archer', w: 0.3, el: 'poison' },
+  frostSkills: { label: v => `+${v} to Frost skills`, on: ['bow', 'crossbow', 'amulet', 'helmet'], r: [1, 1], g: 0, cls: 'archer', w: 0.3, el: 'frost' },
+  ignDur: { label: v => `Your Ignites last ${v}% longer`, on: ['gloves', 'amulet', 'body', 'bow'], r: [12, 24], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'fire' },
+  chillEff: { label: v => `Your Chill slows ${v}% more`, on: ['gloves', 'amulet', 'helmet', 'crossbow'], r: [10, 20], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'frost' },
+  psnCap: { label: v => `+${v} to maximum Poison stacks on an enemy`, on: ['gloves', 'amulet', 'bow'], r: [1, 1], g: 0, cls: 'archer', w: 0.5, el: 'poison' },
+  chains: { label: v => `Your Lightning arcs to ${v} more ${v > 1 ? 'enemies' : 'enemy'}`, on: ['bow', 'crossbow', 'amulet'], r: [1, 1], g: 0, cls: 'archer', w: 0.5, el: 'lightning' },
+};
+// the archer's leather bases take whatever the plate base of their slot can roll
+for (const A of Object.values(AFFIXES)) for (const b of ['helmet', 'body', 'gloves', 'boots']) if (A.on.includes(b) && !A.on.includes('a_' + b)) A.on.push('a_' + b);
+// an armour base's slot name (the leather ones are a_<slot>): pictures and ground models are by slot
+export const slotBase = base => base?.startsWith('a_') ? base.slice(2) : base;
+// each element's stats, by element (Sim.damage looks a hit's element up here)
+export const EL_STATS = { fire: { dmg: 'fireDmg', pen: 'firePen', skills: 'fireSkills' }, lightning: { dmg: 'lightDmg', pen: 'lightPen', skills: 'lightSkills' },
+  poison: { dmg: 'psnDmg', pen: 'psnPen', skills: 'psnSkills' }, frost: { dmg: 'frostDmg', pen: 'frostPen', skills: 'frostSkills' } };
+
+export const RARE_A = ['Grim', 'Dread', 'Storm', 'Blood', 'Raven', 'Ash', 'Iron', 'Gloom', 'Wolf', 'Bone', 'Rust', 'Ember', 'Hollow', 'Crow'];
+export const RARE_B = ['Bite', 'Fang', 'Ward', 'Edge', 'Shroud', 'Song', 'Call', 'Brand', 'Veil', 'Mark', 'Thorn', 'Grip', 'Stride', 'Cowl', 'Coil'];
+export const UNIQUE_OF = ['of the Watch', 'of Saint Aldo', 'of the Drowned', 'of Harrowmere', 'of the Gallows', 'of the Last Light', 'of the Tide', 'of Ravenhold'];
+// a Unique always carries its name's bonus (14 Nov 2026), on top of its random ones: "of the Watch" always adds armour
+export const UNIQUE_BONUS = { 'of the Watch': 'armor', 'of Saint Aldo': 'regen', 'of the Drowned': 'manaRegen', 'of Harrowmere': 'life', 'of the Gallows': 'critMulti',
+  'of the Last Light': 'mf', 'of the Tide': 'msPct', 'of Ravenhold': 'gf' };
+
+// ---- Legendaries (14 Nov 2026): each is one hand-made item, the same every time it drops: its name, its base, a special
+// effect that changes how you play (Sim: `p.S.leg[id]`); ones with `bases` are for both classes (plate when a warrior finds it,
+// leather for an archer), fixed bonuses ([min, max], scaled with item level like any
+// affix), and two more random affixes. Class-bound ones only drop for that class (or for no class in particular).
+export const LEGENDARIES = {
+  emberheart: { name: 'Emberheart', base: 'bow', desc: 'Every 4th arrow explodes in fire: 60% of its damage to enemies within 2.5 m, setting them alight.', fixed: { fireDmg: [20, 30], ignDur: [20, 30] } },
+  sorrowmaker: { name: 'Sorrowmaker', base: 'crossbow', desc: 'Critical hits call lightning down on the target: 60% of the hit to every enemy within 2.5 m.', fixed: { lightDmg: [20, 30], crit: [3, 5] } },
+  widow: { name: "Widow's Kiss", base: 'gloves', bases: ['gloves', 'a_gloves'], desc: 'Enemies you poison take 15% more damage from every source while the poison lasts.', fixed: { psnDmg: [15, 25], psnCap: [1, 1] } },
+  blacktide: { name: 'The Black Tide', base: 'amulet', desc: 'Killing a chilled enemy shatters it: everything within 3.5 m is frozen for 1.2 s and takes frost damage.', fixed: { frostDmg: [15, 25], chillEff: [15, 25] } },
+  pilgrim: { name: 'The Grey Pilgrim', base: 'boots', bases: ['boots', 'a_boots'], desc: 'After you roll, your next hit within 2.5 s deals 50% more damage.', fixed: { msPct: [10, 16], stRegen: [3, 5] } },
+  nightfall: { name: 'Nightfall', base: 'body', bases: ['body', 'a_body'], desc: 'When a hit drops you below 30% life, you take 50% less damage for 3 s. Once every 20 s.', fixed: { life: [20, 30], armor: [10, 16] } },
+  wolfsbane: { name: 'Wolfsbane', base: 'helmet', bases: ['helmet', 'a_helmet'], desc: 'You deal 40% more damage to wolves and bears.', fixed: { crit: [2, 4], life: [12, 20] } },
+  oathbreaker: { name: 'Oathbreaker', base: 'sword2', desc: 'Every 3rd attack also cleaves every enemy around you for 50% of its damage.', fixed: { dmgPct: [20, 30], lifeOnHit: [3, 5] } },
+  hangman: { name: "Hangman's Mercy", base: 'hammer', desc: 'Your hits execute ordinary (not elite) enemies left below 15% life.', fixed: { dmgPct: [15, 25], critMulti: [20, 35] } },
+  saintsruin: { name: "Saint's Ruin", base: 'shield', desc: 'Blocking a hit sends out a holy shock: your weapon damage to every enemy within 3 m. At most once a second.', fixed: { block: [5, 9], armor: [10, 16] } },
+};
+export const LEGEND = Object.values(LEGENDARIES).map(L => L.name);
+
+// ---- Sets (14 Nov 2026): matching pieces that grant more the more of them you wear (Sim and computeStats read the bonuses).
+// A set piece is a Unique with a fixed name; it drops instead of a Unique of its base, now and then, for its class.
+export const SETS = {
+  hunter: {
+    name: "The Huntsman's Garb", cls: 'archer', color: '#6fd36f',
+    pieces: { helmet: "Huntsman's Hood", body: "Huntsman's Jerkin", gloves: "Huntsman's Grips", boots: "Huntsman's Treads", weapon: "Huntsman's Longbow", amulet: "Huntsman's Fang" },
+    base: { weapon: 'bow', helmet: 'a_helmet', body: 'a_body', gloves: 'a_gloves', boots: 'a_boots' },   // each slot's base
+    bonus: { 2: { msPct: 10 }, 4: { extraArrows: 1 }, 6: { statusDur: 30 } },
+    text: { 2: '+10% Movement Speed', 4: 'Forked Volley fires 1 more arrow', 6: 'Your Ignite, Poison, Chill and Freeze last 30% longer' },
+  },
+};
+export const SET_CHANCE = 0.3;   // a Unique of a set's base, found by (or for) its class, is a set piece this often
+const setOf = (base, cls) => Object.entries(SETS).find(([, S]) => cls === S.cls && Object.entries(S.pieces).some(([sl]) => (S.base?.[sl] || sl) === base));
+// how many pieces of each set someone wears: { hunter: 4 }
+export function setCounts(equip) { const n = {}; for (const sl of SLOTS) { const it = equip?.[sl]; if (it?.set) n[it.set] = (n[it.set] || 0) + 1; } return n; }
+
+// the random source for rolling items: Math.random, or a seeded one inside withSeed, so the same item can be
+// rolled again on the client (a quest reward shown before you claim it) and on the server (the one you get)
+let rand = Math.random;
+const seeded = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+export const seedOf = text => { let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+export function withSeed(seed, fn) { const before = rand; rand = seeded(seed); try { return fn(); } finally { rand = before; } }
+const R = (a, b) => a + rand() * (b - a);
+const RI = (a, b) => Math.floor(R(a, b + 1));
+const pick = a => a[Math.floor(rand() * a.length)];
+const scale = (lvl, g) => 1 + g * (lvl - 1);
+let uidN = 1;
+export const newUid = () => 'i' + Date.now().toString(36) + (uidN++).toString(36);
+
+// rarity of a dropped item, out of 100: Normal 78, Rare 18, Unique 3.8, Legendary 0.2 (1 item in 500).
+// Item Rarity (mf) raises the odds of everything above Normal.
+export const RARITY_WEIGHTS = [78, 18, 3.8, 0.2];
+export function rollRarity(mf = 0) {
+  const k = 1 + mf / 100, w = RARITY_WEIGHTS.map((v, i) => i ? v * k : v), tot = w.reduce((a, b) => a + b);
+  let r = rand() * tot; for (let i = 0; i < 4; i++) { if ((r -= w[i]) < 0) return i; } return 0;
+}
+
+export function genItem(ilvl, { rarity, mf = 0, cls, base } = {}) {
+  ilvl = Math.max(1, Math.round(ilvl));
+  const forced = !!base;
+  if (!base) {
+    const keys = Object.keys(BASES);
+    const pool = cls && rand() < 0.6 ? keys.filter(k => !BASES[k].cls || BASES[k].cls === cls) : keys;
+    base = pick(pool);
+  }
+  let rar = rarity ?? rollRarity(mf), legId = null, leg = null, setPiece = null;
+  // a Legendary is one of the hand-made ones: of the base asked for, or one for this class (or for no class) when free to choose
+  if (rar === 3) {
+    const fits = Object.entries(LEGENDARIES).filter(([, L]) => (forced ? (L.bases || [L.base]).includes(base) : L.bases || !BASES[L.base].cls || !cls || BASES[L.base].cls === cls));
+    if (fits.length) { [legId, leg] = pick(fits); base = forced ? base : leg.bases ? (cls === 'archer' ? leg.bases[1] : cls === 'warrior' ? leg.bases[0] : pick(leg.bases)) : leg.base; }
+  }
+  // a Unique may be a set piece of its base, for its set's class
+  if (rar === 2 && (setPiece = setOf(base, cls)) && rand() >= SET_CHANCE) setPiece = null;
+  const B = BASES[base], RR = RARITY[rar];
+  const tier = Math.min(4, Math.floor((ilvl - 1) / 4)), s = scale(ilvl, 0.14) * RR.baseMul;
+  const st = {};
+  if (B.dmg) { st.dmgMin = Math.round(B.dmg[0] * s); st.dmgMax = Math.round(B.dmg[1] * s); st.aps = B.aps; st.range = B.range; }
+  if (B.armor) st.armor = Math.round(B.armor * scale(ilvl, 0.18) * RR.baseMul);
+  if (B.block) st.block = B.block;
+  // affixes: picked by weight from those allowed on the base (elemental ones only for archers, or no class in particular)
+  const itemCls = B.cls || cls;
+  const options = Object.keys(AFFIXES).filter(k => AFFIXES[k].on.includes(base) && (!AFFIXES[k].cls || !itemCls || AFFIXES[k].cls === itemCls) && !(leg?.fixed?.[k])), mods = {};
+  // each roll also keeps the range it came from (rng: what it could have been, lowest to highest), for its quality
+  const rng = {};
+  const roll = (k, range = AFFIXES[k].r, mul = RR.affMul) => { const A = AFFIXES[k], b = affixBounds(k, ilvl, range, mul); rng[k] = rng[k] ? [rng[k][0] + b[0], rng[k][1] + b[1]] : b;
+    return roundAff(A, R(range[0], range[1]) * scale(ilvl, A.g) * mul); };
+  if (leg) for (const [k, range] of Object.entries(leg.fixed)) mods[k] = roll(k, range, 1);   // a Legendary's own bonuses, listed first
+  const n = leg ? 2 : base === 'amulet' && rar === 0 ? 1 : RI(RR.affixes[0], RR.affixes[1]);
+  for (let i = 0; i < n && options.length; i++) {
+    let r = rand() * options.reduce((a, k) => a + (AFFIXES[k].w ?? 1), 0), j = 0;
+    while (j < options.length - 1 && (r -= AFFIXES[options[j]].w ?? 1) > 0) j++;
+    const k = options.splice(j, 1)[0]; mods[k] = roll(k);
+  }
+  let name = B.names[tier], extra = {};
+  if (rar === 1) name = pick(RARE_A) + ' ' + pick(RARE_B);
+  if (rar === 2 && setPiece) { const [id, S] = setPiece; name = S.pieces[B.slot]; extra = { set: id, cls: S.cls }; }
+  else if (rar === 2) { const suf = pick(UNIQUE_OF), k = UNIQUE_BONUS[suf]; name = B.names[tier] + ' ' + suf; if (k) mods[k] = (mods[k] || 0) + roll(k, AFFIXES[k].r, 0.8); }   // its name's bonus
+  if (leg) { name = leg.name; extra = { leg: legId, ...(leg.bases ? { cls: 'any' } : {}) }; }   // the both-class ones stay wearable by either
+  else if (rar === 3) name = B.names[tier] + ' of Legend';   // a base no hand-made Legendary uses (only when the base is forced)
+  for (const k in mods) st[k] = (st[k] || 0) + mods[k];
+  const value = Math.round(10 * Math.pow(ilvl, 1.3) * RR.value);
+  return { uid: newUid(), base, slot: B.slot, cls: B.cls || 'any', name, rarity: rar, lvl: ilvl, stats: st, mods, rng, value, ...extra };
+}
+
+// ---- item quality (14 Nov 2026): how good an item's rolls are. Each affix's value sits somewhere in the range it could roll
+// at that item level and rarity; 0% is the lowest it could be, 100% the highest. An item's quality is the average over its
+// affixes (ones that can only be one value, like "+1 to Fire skills", don't count). The forge doesn't change it: quality is
+// measured on the rolls as they dropped (a forged necklace's maximums grow with its bonuses).
+const roundAff = (A, v) => A.dec ? Math.round(v * 10) / 10 : Math.max(1, Math.round(v));
+export function affixBounds(k, ilvl, range, mul) { const A = AFFIXES[k], sc = scale(ilvl, A.g) * mul; return [roundAff(A, range[0] * sc), roundAff(A, range[1] * sc)]; }
+// [lowest, highest] for an affix on an item: kept since it dropped, or worked out for items from before
+export function affixRange(it, k) {
+  if (it.rng?.[k]) return it.rng[k];
+  const A = AFFIXES[k]; if (!A) return null;
+  const fixed = it.leg && LEGENDARIES[it.leg]?.fixed?.[k];
+  let b = fixed ? affixBounds(k, it.lvl, fixed, 1) : affixBounds(k, it.lvl, A.r, RARITY[it.rarity]?.affMul || 1);
+  const suf = it.rarity === 2 && !it.set && UNIQUE_OF.find(u => it.name.endsWith(u));
+  if (suf && UNIQUE_BONUS[suf] === k) { const u = affixBounds(k, it.lvl, A.r, 0.8); b = it.mods[k] > b[1] ? [b[0] + u[0], b[1] + u[1]] : b; }   // the name's bonus on top
+  return b;
+}
+export function affixQuality(it, k) { const r = affixRange(it, k); if (!r || r[1] <= r[0]) return null; return Math.max(0, Math.min(1, (it.mods[k] - r[0]) / (r[1] - r[0]))); }
+// the item's quality in %, or null when it has nothing to roll
+export function itemQuality(it) {
+  if (!it || it.slot === 'potion') return null;
+  const q = Object.keys(it.mods || {}).map(k => affixQuality(it, k)).filter(v => v != null);
+  return q.length ? Math.round(q.reduce((a, b) => a + b, 0) / q.length * 100) : null;
+}
+// the highest an affix could be on this item, at its forge level (only necklaces' bonuses grow with the forge)
+export function affixMax(it, k, up = upOf(it)) { const r = affixRange(it, k); if (!r) return null; const km = it.slot === 'amulet' ? 1 + FORGE.aff * up : 1; return km === 1 ? r[1] : roundAff(AFFIXES[k], r[1] * km); }
+export const qualityTier = q => q == null ? '' : q >= 100 ? 'perfect' : q >= 95 ? 'gold' : q >= 80 ? 'good' : q >= 50 ? 'fair' : 'poor';
+
+// ---- rerolling at Oswin's forge: every affix gets a new value within its range; the affixes themselves stay
+export const canReroll = it => itemQuality(it) != null;
+export const rerollCost = it => Math.round((20 + it.lvl * 6) * (1 + (RARITY[it.rarity].value - 1) * 0.15) * (1 + 3 * Math.pow((itemQuality(it) || 0) / 100, 3)));
+export function rerollValues(it) {
+  it.rng ||= {};
+  for (const k of Object.keys(it.mods || {})) {
+    const r = it.rng[k] ||= affixRange(it, k); if (!r || r[1] <= r[0]) continue;
+    const A = AFFIXES[k], v = roundAff(A, r[0] + rand() * (r[1] - r[0]));
+    if (it.stats && k in it.stats) it.stats[k] = (A.dec ? Math.round((it.stats[k] - it.mods[k] + v) * 10) / 10 : it.stats[k] - it.mods[k] + v);
+    it.mods[k] = v;
+  }
+  return it;
+}
+
+export function genPotion(kind, qty = 1) { return { uid: newUid(), base: kind, slot: 'potion', cls: 'any', name: POTIONS[kind].name, rarity: 0, lvl: 1, qty, stats: {}, mods: {}, value: POTIONS[kind].price }; }
+
+// ---- the forge (Oswin the Smith): an item goes up to +9. Every try costs gold and can fail; a failed try drops the item
+// back one level (+2 failing goes back to +1; a +0 stays +0). The higher it is, the lower the chance.
+//   weapons +7% damage per level, armour and shields +9% armour, necklaces +5% to their bonuses
+// weapons hit 10% harder than their rolled damage (13 Nov 2026: players were doing too little); applied where damage is
+// read, so weapons already in bags and saves get it too
+export const WEAPON_DMG = 1.1;
+export const FORGE = { max: 9, chance: [95, 90, 82, 74, 65, 55, 45, 35, 25], dmg: 0.07, armor: 0.09, aff: 0.05 };
+export const upOf = it => Math.max(0, Math.min(FORGE.max, (it && it.up) | 0));
+export const forgeChance = it => FORGE.chance[upOf(it)] ?? 0;   // % to reach the next level
+export const forgeCost = it => Math.round((12 + it.lvl * 5) * (1 + (RARITY[it.rarity].value - 1) * 0.12) * Math.pow(1.55, upOf(it)));
+export const canForge = it => !!it && it.slot !== 'potion' && upOf(it) < FORGE.max;
+export const itemName = it => (upOf(it) ? `+${upOf(it)} ` : '') + it.name;
+// an item's numbers at a forge level: weapon damage, base armour, its bonuses (scaled on necklaces only)
+export function forged(it, up = upOf(it)) {
+  const s = it.stats || {}, out = { mods: {} };
+  if (s.dmgMin != null) { const k = (1 + FORGE.dmg * up) * WEAPON_DMG; out.dmgMin = Math.round(s.dmgMin * k); out.dmgMax = Math.round(s.dmgMax * k); }
+  if (BASES[it.base]?.armor) out.armor = Math.round((s.armor - (it.mods?.armor || 0)) * (1 + FORGE.armor * up));
+  const km = it.slot === 'amulet' ? 1 + FORGE.aff * up : 1;
+  for (const k in it.mods || {}) { const v = it.mods[k] * km; out.mods[k] = km === 1 ? it.mods[k] : AFFIXES[k]?.dec ? Math.round(v * 10) / 10 : Math.round(v); }
+  return out;
+}
+
+export const sellPrice = it => Math.max(1, Math.floor((it.value || 1) * (it.slot === 'potion' ? 0.4 * (it.qty || 1) : 0.25 * (1 + 0.15 * upOf(it)))));
+export const buyPrice = it => it.slot === 'potion' ? POTIONS[it.base].price : Math.max(5, Math.round(it.value * 1.0));
+export const canEquip = (it, cls, level) => it && it.slot !== 'potion' && (it.cls === 'any' || it.cls === cls) && level >= it.lvl;
+
+// human-readable stat lines for tooltips
+export function itemLines(it) {
+  const s = it.stats, L = [], f = forged(it);
+  if (it.slot === 'potion') return [POTIONS[it.base].desc];
+  if (s.dmgMin != null) { L.push({ t: `Damage: ${f.dmgMin}–${f.dmgMax}`, base: true }); L.push({ t: `Attacks per second: ${s.aps.toFixed(2)}`, base: true }); L.push({ t: `Range: ${s.range} m`, base: true }); }
+  if (BASES[it.base]?.armor) L.push({ t: `Armour: ${f.armor}`, base: true });
+  if (BASES[it.base]?.block) L.push({ t: `Chance to Block: ${BASES[it.base].block}%`, base: true });
+  for (const k in it.mods) if (AFFIXES[k]) { const q = affixQuality(it, k); L.push({ t: AFFIXES[k].label(f.mods[k]), el: AFFIXES[k].el, max: q == null ? null : affixMax(it, k), q }); }
+  if (it.leg && LEGENDARIES[it.leg]) L.push({ t: LEGENDARIES[it.leg].desc, special: true });
+  return L;
+}
+
+// loot from an enemy of level `elvl`: items within ±3 levels, gold
+export const POTION_DROP = 1.2;   // potions drop this many times as often as they used to
+export function rollLoot(elvl, { elite = false, mf = 0, gf = 0, cls } = {}) {
+  const drops = [];
+  // a normal creature: 45% gold, 12% an item; an elite: always gold and one item, 25% a second item
+  if (Math.random() < (elite ? 1 : 0.45)) drops.push({ gold: Math.max(1, Math.round(R(3, 8) * elvl * (elite ? 3 : 1) * (1 + gf / 100))) });
+  const itemChance = elite ? 1 : 0.12, n = elite ? 2 : 1;
+  for (let i = 0; i < n; i++) if (Math.random() < (i ? 0.25 : itemChance)) {
+    const ilvl = Math.max(1, elvl + RI(-3, 3));
+    if (Math.random() < 0.15) drops.push({ item: genPotion(Math.random() < 0.6 ? 'hp_potion' : 'mp_potion', 1) });
+    else drops.push({ item: genItem(ilvl, { mf: mf + (elite ? 40 : 0), cls }) });
+  }
+  // potions drop 20% more often (13 Nov 2026): the extra is its own roll, so items don't drop any less
+  const potionBase = elite ? 0.15 + 0.25 * 0.15 : itemChance * 0.15;
+  if (Math.random() < potionBase * (POTION_DROP - 1)) drops.push({ item: genPotion(Math.random() < 0.6 ? 'hp_potion' : 'mp_potion', 1) });
+  return drops;
+}
+
+// vendor stock around the player's level
+export function vendorStock(level, cls) {
+  const out = [];
+  for (let i = 0; i < 12; i++) out.push(genItem(Math.max(1, level + RI(-1, 1)), { rarity: Math.random() < 0.25 ? 1 : Math.random() < 0.05 ? 2 : 0, cls: Math.random() < 0.7 ? cls : undefined }));
+  return out;
+}

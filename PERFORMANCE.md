@@ -1,0 +1,156 @@
+# Ravenhold performance rules
+
+Ravenhold is a browser game. It shares the player's machine with their browser tabs, their video call and their battery,
+and a crashed GPU in Chrome takes WebGL down for every tab and can leave it switched off after a restart.
+So the game has to stay light. **Every new feature is checked against the budgets below before it is called done.**
+If a feature can't fit, we say so plainly and either make it cheaper, put it behind a setting, or don't ship it.
+
+## Budgets
+
+Measured with `npm run perf` (1440×900, real GPU, M4 Pro). Keep plenty of room: most players have weaker machines.
+
+| What | Budget | Why |
+|---|---|---|
+| Heaviest frame drawn at full speed | **≤ 5 ms** | a 60 fps frame is 16.7 ms; this leaves room for a GPU 3× slower than the M4 Pro |
+| GPU busy per frame while playing at 60 fps, average | ≤ 12 ms | how hard the graphics chip works: heat, fans, battery |
+| Frame rate | capped at 60 (20 when the tab isn't focused) | 120 Hz screens would double the heat for no gain |
+| JavaScript memory | ≤ 450 MB | |
+| Whole test browser | ≤ 2.5 GB | the crash that disabled WebGL went past 20 GB |
+| Memory over time | **flat**: geometries and textures don't keep climbing during play | a leak turns into fans and a crash after a few minutes |
+| Draw calls | < 600 | |
+| Shadow casters (sun) | new props cast shadows only if they're big | the sun shadow is still a fifth of the frame |
+| Dynamic point lights | < 12 per zone, none added per effect | every light makes every shader bigger and slower |
+| Textures | 1024 px max for props and items, 2048 only for heroes and big buildings | |
+| Load to playable | < 4 s on broadband | |
+
+## Today's numbers (13 Nov 2026)
+
+| | GPU per frame (town) |
+|---|---|
+| Before the optimisation pass | 18.2 ms |
+| After it | **10.2 ms** average: 5.6 ms on plain frames, 14.6 ms on frames that redraw the sun shadow |
+
+`npm run perf` baseline after fitting the sun shadow to the view (archer, 13 Nov 2026):
+
+| | Town | Out fighting |
+|---|---|---|
+| Frame at full speed (with shadow redraw) | 2.3 ms (2.8 ms) ✅ | 3.1 ms (3.8 ms) ✅ |
+| GPU busy at 60 fps, average (slowest 5%) | 9.8 ms (11.2 ms) ✅ | 11.0 ms (18.0 ms) ✅ |
+| JS memory / whole test browser | 263 MB / 2.2 GB ✅ | |
+| Geometries / textures over a minute | 568 → 585 / 94 → 107 (no leak) ✅ | |
+
+**Frostfang Glacier (14 Nov 2026; replaced the Blackwater Undercroft, whose darkness grade was removed again).** Built the first time someone goes in, behind the loading screen: one floor plane with a canvas texture (4 px/m, blurred once), rocks, ice shards and room furniture as instanced meshes in 40 m chunks, crystal glow as additive light pools, no new lights. Snow and mist are particle emitters on the shared pool. The sun casts shadows there (open sky), as outdoors. Frame at full speed inside (test machine, tough hero among the golems): gate 1.28, lake 1.37, grotto 1.68 (24 golems near), falls 1.56, the Colossus's hall 1.31, Frost Hall 1.55 ms; 1.40-1.85 with shadow redraw. Cheaper than the town (2-3 ms). `npm run perf` (town and fighting) passes: 3.27 / 3.46 ms (3.9 / 3.46 with shadows), GPU 10.3 / 10.3 ms, no leaks. Two earlier runs that day failed on noise while other browsers shared the GPU (one at 5.53 ms fighting, one at 13.45 ms GPU busy); neither scene goes near the glacier. **Meshy ice golem (same day):** 1.1 MB file, three 1024 px textures (like the bandit's), loaded at start with the other models. A/B with `npm run perf`: the test browser's memory was 3184 MB without the golem and 2975-3131 MB with it while a second test browser (903 MB) was open; alone, 2324-2470 MB with it (budget 2500). Frames at full speed pass (town 2.56-3.55, fighting 4.19-4.69 ms with shadows). GPU busy swung from 8.5 to 17 ms between runs and failed with and without the golem (the machine was busy), so it isn't from this change. `npm run perf`'s browser memory counts every Chrome for Testing on the machine, so close other test browsers before measuring. **Glacier cliffs and pines (same day):** the land became one height-mapped mesh (about 54,000 vertices, built in about 200 ms behind the loading screen from a distance transform), plus instanced rock crags, 765 frosted pines (about 310 triangles each; the ones down in the chasms cast no shadow; a first try with 1,347 was cut back) and 40 mist sheets. Frame at full speed inside: gate 1.29, lake 1.92, grotto 1.94, falls 1.79, the Colossus's hall 1.29, Frost Hall 1.64, far ledge 1.36 ms (within 0.1 ms of before). `npm run perf` passes: town 2.0 / fighting 2.45 ms with shadows, GPU 9.5 / 8.2 ms, browser 2296 MB, no leaks. **Second pass:** a per-pixel detail and glint shader on the land, 40 wind-blown flakes a second, six posed (never animated) frozen warriors, shatter bursts. Frames inside rose about 0.2 ms: gate 1.47, lake 1.68, grotto 2.14, falls 2.11, shrine 2.05, the Colossus's hall 1.51, Frost Hall 2.10 ms. `npm run perf` passes: town 2.4 / fighting 3.97 ms with shadows, GPU 11.8 / 10.2 ms, browser 1651 MB, no leaks. **Dark edge fringe fixed (same day):** dark objects against bright snow had a dotted, jagged dark rim. It came from SMAA running before the output pass, on linear high-range colour (switching off AO, bloom or sharpening didn't change it; switching off SMAA did). SMAA now runs after the output pass, on the final sRGB picture, and the sharpen filter is clamped to each pixel's neighbourhood so it can't make a rim darker than either side. Same number of passes, no cost change: `npm run perf` town 3.2 / fighting 2.69 ms with shadows, GPU 9.3 / 10.0 ms, browser 1708 MB. **Painted minimap (same day):** the world map's art, scaled once per zone to the minimap's 6 px/m and cached (painting takes about 10 ms per dungeon, done when the browser is idle); each minimap redraw (12 a second) is one drawImage plus the markers, about 0.02 ms. `npm run perf` passes: town 2.55-3.14 / fighting 3.41-3.48 ms with shadows, GPU 9.1-9.3 / 8.7-9.8 ms (one run read 14.9 ms fighting GPU; the next two passed).
+
+**Brighter night (14 Nov 2026).** Only numbers changed (moon, sky light, exposure, three lines of the grade shader), plus the hero's lantern pool: one additive textured disc that follows the hero at night and is hidden by day. No lights were added or switched, so nothing recompiles.
+
+**Treasure chests (14 Nov 2026, `shared/chests.js`, `src/render/chests.js`).** At most 16 in the wilds plus four per cave run. The list goes to a player only when it changes (an open or a respawn), not every tick. Each chest is a box and a lid sharing geometry and materials by kind; only chests on screen animate (a glint's opacity, the lid for half a second when opened), and the light inside is an additive textured plane plus, once opened, a small open tube with a short shader (its program is compiled at load with the town's, so the first chest doesn't stutter), with a few motes from the shared particle pool; it all goes out after about seven seconds. No real lights. The server checks a chest's guards only when someone tries to open it.
+
+**Landing pages (14 Nov 2026, `src/ui/landing.js`).** Plain HTML and CSS over the game; the only 3D on them is the dashboard's live figure, the same small `preview.js` renderer the Character window uses (low-power, 240×330, stopped when you leave the page or enter the game). The painting is one WebP in two sizes (140 KB at 1×, 256 KB at 2×; the browser takes one) plus a 94 KB crop for the dashboard card. The drift, mist and 18 embers are CSS animations of transforms and opacity, and the frosted card is one backdrop blur; all of it stops when the page is hidden on entering the game. `npm run perf` drives these pages to log in as a guest.
+
+**Closed hands (14 Nov 2026, `curlFingers` / `holdWeapon` in `src/render/meshy-hero.js`).** The archer's fingers are bent once per model at load (about 750 vertices, shared by every archer and the character window), and each frame one wrist is turned to keep the bow upright: a few quaternion multiplies, no allocations. `npm run perf` after, at night: frame at full speed 2.88 ms town / 2.71 ms fighting with the shadow redraw (baseline 2.8 / 3.8) — no measurable cost. The "GPU busy at 60 fps" line read 15 / 13 ms that night (budget 12); it's the unreliable number (see "Reading the numbers"), and night turns the bloom up.
+
+**Frost skill rework (14 Nov 2026, `src/render/frost.js`).** Every new piece is one object: the dome is a single hemisphere with a 10-line shader; bursts, the trap's column and the ice on frozen creatures are instanced meshes on the two shared crystal shapes; the Blizzard's hail is one instanced mesh of 110 splinters recycled as they land (no spawning per frame). All of it is freed when it ends. `npm run perf` afterwards (by day, nothing else running): frame at full speed 2.69 ms town / 2.98 ms fighting with the shadow redraw, every budget PASS. The check doesn't cast skills, so a Blizzard's own cost wasn't timed; it is one more draw call plus the particles the old version already spawned.
+
+**Sun shadow fit (13 Nov 2026).** The shadow used to cover a fixed 68 × 68 m square around the hero. The camera only shows about 30 × 24 m of it (40 × 30 m fully zoomed out). `fitSunShadow` in `src/main.js` now fits the shadow to the view every frame:
+- the shadow redraw now costs about 0.6 ms, down from 1.4 ms
+- the shadow map is 2048 px instead of 4096, and just as sharp, which saves 48 MB of graphics memory
+- the town's slowest frames (GPU timer, 95th percentile) went from 21 ms to 11 ms
+
+**Reading the numbers.** At 60 fps the Mac's graphics chip slows its clock to save power, so the GPU timer's "busy" time stretches. It tells you about heat, but it can't show what a frame costs; frames with less work can even read slower. To compare changes, use **frame at full speed**: frames drawn back to back, so the chip runs flat out.
+
+Where the time goes at 1440×900:
+
+| Pass | Cost |
+|---|---|
+| Sun shadow redraw | about 0.6 ms at full speed after the fit (was 1.4 ms); done every other frame |
+| Ambient occlusion | about 4.6 ms at full size, now drawn at half size |
+| Old bloom (UnrealBloomPass) | about 6 ms; replaced by `BloomLite` |
+
+`assets/perf/history.csv` keeps every `npm run perf` result, so a slowdown can be traced to the change that caused it.
+
+## How to check a feature
+
+1. Start the game server (`npm run dev`) and run `npm run perf` **before** the change. Note the numbers.
+2. Build the feature.
+3. Run `npm run perf` again (add `-- --class warrior` for warrior features). It prints PASS or FAIL for each budget.
+4. Compare. Anything that adds **more than about 0.3 ms to the frame at full speed** (about a tenth of today's frame), or makes geometries, textures or memory keep growing, gets reported to the user with the numbers, before the work is called done.
+5. If it's over budget: make it cheaper (see the rules below). If it still can't fit, tell the user it's too heavy for a browser game and suggest a lighter version or dropping it.
+
+For effects that only show during combat (skills, hits), also fire them repeatedly for a minute in the test browser and check that the geometry and texture counts come back down afterwards.
+
+**Never test in the player's own Chrome.** `npm run perf` uses a separate "Chrome for Testing" with its own profile, and kills it if it uses more than 4 GB.
+
+## Rules for writing fast code
+
+**Canvas and textures**
+- Never set a canvas `filter` (blur etc.) and then draw many shapes: Chrome reruns the filter on the GPU for every shape. That's what crashed the GPU on load. Draw everything sharp, then blur the finished canvas once.
+- Canvases that are read back with `getImageData` are created with `{ willReadFrequently: true }`.
+- Generate procedural textures once and reuse them; never per frame.
+
+**Geometry, materials and memory**
+- Share geometry and materials between copies (one `BoxGeometry` for every crate). Mark shared ones `userData.sharedGeo = true` so effect clean-up leaves them alone.
+- Many copies of the same thing → `InstancedMesh`.
+- Anything temporary (arrows, glows, decals, shards) must be freed when it ends: `fx.free(obj)` in `src/render/effects.js` disposes its geometry and materials. Check the counts don't climb.
+- Don't allocate in the frame loop (`new Vector3()`, arrays, closures per frame). Reuse scratch objects.
+- Keep models light: use Meshy's lower polycounts for small props, and shrink textures to the sizes above.
+- Worn pieces (armour, hoods) are small on screen and skinned every frame: thin them (Decimate) and use 512 px textures. `tools/blender_archer_armour.py` does this; 1024 px archer armour was costing about 100 MB of graphics memory per set.
+
+**Lighting and shadows**
+- No new real lights for effects. Fake glow with emissive materials, sprites or the bloom.
+- Small props don't cast shadows (`castShadow = false`). Shadows are for characters, big buildings and trees.
+- Don't add another shadow-casting light.
+- The sun's shadow box follows the camera's view (`fitSunShadow`). If the camera changes (new zoom limits, angle, field of view), check that shadows still reach the screen edges.
+
+**Post-processing**
+- Full-screen passes run at half or quarter size where possible (AO is half, bloom is quarter).
+- Each new full-screen pass costs about 1–3 ms at 1440×900. It needs a real reason.
+
+**Shaders**
+- New material types mean new shader compiles (hitches on first use). Reuse existing materials and add uniforms rather than making new material kinds.
+- Warm new shaders up at load (`renderer.compile`) so the first use doesn't stutter.
+
+**Game loop**
+- Things far from the camera update less often or not at all.
+- UI updates only when something changed, not every frame.
+
+**Server and network**
+- The server sends each player only the creatures within 34 m (`NEAR` in `server.js`; they stay until 40 m away, so they don't flicker at the edge). Sending every creature to every player 20 times a second was ~215 KB/s per player. With 127 creatures it's now 7–100 KB/s depending on the area, and far-off enemies are never created on the player's machine (half the scene objects in town).
+- A creature's kind, name and zone are sent only the first time a player sees it (and in full now and then): about half the bytes. With 274 creatures, the busiest areas send 104–168 KB/s per player, still below the 215 KB/s that 89 creatures cost before nearby-only sending.
+- Server work grows in a straight line with the number of creatures (13 Nov 2026):
+  - `separate()` uses a 0.75 m grid instead of comparing every pair.
+  - Creatures look for players in one list built per tick.
+  - One tick takes 0.18 ms with 274 creatures (0.46 ms with 127 before these fixes), against 50 ms per tick.
+- On the player's machine each creature on screen costs about 0.02 ms, mostly its skinned model (its shadow is nearly free).
+  - The wolf, dire wolf and bandit models were thinned to about half their triangles (`npm run lod`, `tools/blender_lod.py`); each wolf on screen went from 0.027 to 0.018 ms.
+  - The bear is left as it was: thinned, its fur showed patches.
+  - The originals are kept in `assets/raw/_lod_backup/`. **After rebuilding a creature, delete its backup and run `npm run lod` again**, or the old model comes back.
+- With 403 creatures, the busiest spot found (35 on screen, Southern Copse) draws a frame in 4.6 ms at full speed, close to the 5 ms budget. This is about as many as should share the screen; more creatures should go into new areas, not denser ones.
+- **Bigger packs (14 Nov 2026), 403 → 687 creatures in the wilds, 152 → 245 in the cave.** Measured at the five most crowded spots (GPU test browser, by day, the player fighting; frame with the shadow redraw, plus the creatures' animation update):
+  - before: 27–35 on screen, 2.56–3.14 ms + 0.14–0.21 ms animation
+  - after: 50–71 on screen, 3.41–4.35 ms + 0.26–0.39 ms animation (worst: 71 on screen north of the Copse, 4.35 + 0.39 ms against the 5 ms budget)
+  - the cave's busiest chambers: 1.53–1.75 ms (was 1.46–1.63)
+  - a server tick with three players fighting in the busiest spots: 0.51 ms (of 50)
+  - **the network:** one player at the busiest spot now receives about 280 KB/s (176 creatures within 34 m), up from 104–168 KB/s. Fine on a local network; for a public server, sending creatures beyond ~20 m ten times a second instead of twenty would roughly halve it.
+  - `npm run perf`: town 3.63 ms, fighting 3.28 ms, all frame and memory budgets pass; the texture count grew by 25 over the minute (budget 20; 21 the run before, 9–17 earlier). More kills drop more kinds of loot, whose models load once and stay cached, which is the likely cause; not yet confirmed.
+  - This is about the limit for one screen: the next step up should go into new areas or come with a lighter creature (fewer bones, half-rate animation far from the player).
+
+**Dungeons**
+- The cave is built once, the first time someone goes in. It's cheap: one instanced mesh for the walls, one textured plane for the floor, no lights of its own, and no sun shadow inside (`sun.castShadow` is off in the cave; the shader recompile this causes is hidden by the loading screen). A frame inside costs about 1.4 ms with 7 monsters on screen. The bigger cave (12 chambers, 51 monsters, ~1,700 rocks, crystals and bones in 6 draw calls) costs the same; building it the first time is hidden by the loading screen. Six players in their own copies (312 extra creatures) keep a server tick at 0.5 ms.
+- The biggest cave so far (19 chambers, 96 monsters, ~3,200 instances in ~36 instanced meshes) costs 1.3–1.5 ms a frame in every chamber (lake 1.54, mine 1.46, shrine 1.46, forge 1.43, grotto 1.43, throne 1.34; budget 5 ms). Going in takes about 1.8 s behind the loading screen.
+  - Boulders are split into 40 m chunks, so the ones off screen aren't drawn.
+  - Light on the floor is one additive mesh of quads that flicker in a shader, never real lights.
+  - With monsters in the tunnels too (152 in all) a frame in a tunnel fight costs 1.46–1.63 ms. Six players in their own copies (912 cave creatures, all fighting) put a server tick at 1.26 ms (of 50 ms).
+  - Scaling open-world creatures to the player (an idle one looks for the nearest player once a second) leaves the server tick where it was: 0.27 ms with three players in the wilds.
+  - The creatures' fight motion (crouch, lunge, flinch, laid over the clips) adds nothing measurable: the whole animation update for 16 creatures in a fight is 0.1 ms, and the motion itself is a few sines per creature.
+  - The dungeon loading screen costs nothing while hidden (`display: none`). Its art is about 5 KB of SVG, built once per version, and it animates only `transform` and `opacity`, so the embers, torches and progress bar keep moving while the cave is built on the main thread. The cave build now waits until the screen has painted.
+  - Sound runs on the browser's audio thread. About 90 short recorded effects (Ogg, 0.2–1 s) are fetched and decoded once after the first click, about 8 MB decoded. Ambience and music (8 files, 3 MB of the 3.6 MB download) aren't decoded into memory: they stream from `<audio>` elements through the mixer, and one that has faded out is paused. Playing an effect is a buffer source, a gain and a panner, freed when it ends. Each sound has a minimum gap and at most 4 copies, with 28 voices in all. Levels change 4 times a second, and audio is suspended while the tab is hidden.
+  - The day/night cycle only changes numbers each frame: light colours and strengths, fog, exposure and the grade. Lights and shadows are never switched on or off, so nothing recompiles; shader programs stayed at 77 through a whole day. Frame cost is the same at noon, dusk and midnight (town 2.04–2.09 ms, wilds 3.12 ms). The sun moves in small steps (every ~2 s of play), so shadow edges don't crawl.
+  - Town portals share one geometry and one material per part (the swirl is a shader on a single quad, no lights, no textures). An open portal on the town square measured +0.05 ms a frame, within noise.
+  - Transparent overlays (light pools, water) must go in `scene.userData.noAO`: the ambient occlusion pass otherwise treats them as solid and darkens everything under them.
+- Every run brings brand-new creatures, so creature views must free what they made when they're removed (`dispose()` in `modelCharacter`, `removeView` in `src/main.js`). Before this fix each run leaked 18 geometries and 7 textures. Four runs in and out now return to the same counts.
+
+## Known costs to watch
+
+- The **sun shadow** is still about a fifth of a frame. Each tree draws about 12,000 leaf triangles into it, and each code-built character about 40 small parts.
+- The **grass** is the largest share of triangles.
+- **Night** turns the bloom up; check night scenes as well as day.

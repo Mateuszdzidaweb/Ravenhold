@@ -1,0 +1,218 @@
+// Vegetation: real 3D grass blades (instanced clumps + wildflowers) and naturally branching trees
+// (oak, birch, pine, cypress, bushes) with leaf/needle cards, fake crown AO and wind.
+import * as THREE from 'three';
+import { Batch } from './builder.js';
+
+const PI = Math.PI;
+let seed = 4242; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const rr = (a, b) => a + rnd() * (b - a);
+const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
+const vnoise = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi, u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
+  return (hash(xi, zi) * (1 - u) + hash(xi + 1, zi) * u) * (1 - v) + (hash(xi, zi + 1) * (1 - u) + hash(xi + 1, zi + 1) * u) * v; };
+export const field = (x, z) => vnoise(x * 0.07, z * 0.07) * 0.65 + vnoise(x * 0.23 + 9, z * 0.23) * 0.35;
+
+// ---------------------------------------------------------------- wind shaders
+function windLeaves(mat, uTime, flutter = 1) {
+  mat.onBeforeCompile = s => {
+    s.uniforms.uTime = uTime;
+    s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 wp0 = modelMatrix * vec4(transformed, 1.0);
+      float hgt = max(0.0, wp0.y - 1.2);
+      float w = sin(uTime * 1.4 + wp0.x * 0.35 + wp0.z * 0.27) * 0.6 + sin(uTime * 2.9 + wp0.x * 1.3 + wp0.y * 0.7) * 0.25;
+      transformed.x += w * 0.022 * hgt; transformed.z += w * 0.015 * hgt;
+      transformed += objectNormal * sin(uTime * 7.0 + wp0.x * 9.0 + wp0.y * 11.0 + wp0.z * 5.0) * 0.025 * ${flutter.toFixed(2)};`);
+  };
+  mat.customProgramCacheKey = () => 'leafwind' + flutter;
+  return mat;
+}
+
+// ---------------------------------------------------------------- grass
+export function makeGrass({ uTime, count, accept, area, palette = 'lush', chunk = 0 }) {
+  // one clump = 9 curved, tapering blades; uv.y = height fraction (drives wind + colour)
+  const pos = [], nor = [], uv = [], col = [], idx = [];
+  const P = { lush: [[0.25, 0.6, 0.1], [0.23, 0.55, 0.36]], dry: [[0.22, 0.5, 0.06], [0.2, 0.42, 0.2]], fae: [[0.27, 0.6, 0.1], [0.25, 0.55, 0.36]] }[palette] || [[0.25, 0.6, 0.1], [0.23, 0.55, 0.36]];
+  const cRoot = new THREE.Color().setHSL(...P[0]), cTip = new THREE.Color().setHSL(...P[1]), c = new THREE.Color();
+  for (let b = 0; b < 9; b++) {
+    const bx = rr(-0.18, 0.18), bz = rr(-0.18, 0.18), h = rr(0.16, 0.42), w = rr(0.025, 0.045), lean = rr(0, PI * 2), curve = rr(0.15, 0.5), face = rr(0, PI);
+    const lx = Math.cos(lean), lz = Math.sin(lean), sx = Math.cos(face), sz = Math.sin(face), base = pos.length / 3, tipCol = cTip.clone().offsetHSL(rr(-0.02, 0.03), 0, rr(-0.06, 0.08));
+    for (let j = 0; j <= 4; j++) {
+      const t = j / 4, cx = bx + lx * curve * h * t * t, cy = h * t, cz = bz + lz * curve * h * t * t, ww = w * (1 - t * 0.92);
+      pos.push(cx - sx * ww, cy, cz - sz * ww, cx + sx * ww, cy, cz + sz * ww);
+      for (let k = 0; k < 2; k++) { nor.push(lx * 0.25, palette === 'dry' ? 0.55 : 1, lz * 0.25); /* Dark fantasy: blades lit less from straight above so they don't glare white */ uv.push(k, t); c.copy(cRoot).lerp(tipCol, Math.pow(t, 0.8)); col.push(c.r, c.g, c.b); }
+      if (j < 4) { const a = base + j * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.normalizeNormals();
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.85 });
+  mat.onBeforeCompile = s => {
+    s.uniforms.uTime = uTime;
+    s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float hh = uv.y * uv.y; vec4 iw = instanceMatrix * vec4(0., 0., 0., 1.);
+      float gust = sin(uTime * 1.7 + iw.x * 0.25 + iw.z * 0.18) * 0.65 + sin(uTime * 3.3 + iw.x * 1.1 + iw.z * 0.9) * 0.3;
+      transformed.x += gust * 0.11 * hh; transformed.z += gust * 0.06 * hh;`);
+  };
+  mat.customProgramCacheKey = () => 'grassblades';
+
+  const im = new THREE.InstancedMesh(g, mat, count); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), ic = new THREE.Color();
+  let n = 0, tries = 0; const flowers = [];
+  while (n < count && tries < count * 6) {
+    tries++;
+    const x = rr(area.minX, area.maxX), z = rr(area.minZ, area.maxZ), d = accept(x, z); if (d <= 0) continue;
+    const f = field(x, z); if (rnd() > d * (0.35 + f * 0.9)) continue;          // patchy meadows
+    const s = rr(0.8, 1.15) * (0.8 + f * 0.4);
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rr(0, PI * 2)); sc.set(s, s * rr(0.8, 1.3), s); p.set(x, 0, z);
+    m4.compose(p, q, sc); im.setMatrixAt(n, m4);
+    ic.setHSL(0, 0, 0.72 + f * 0.3).lerp(new THREE.Color(1.0, 0.95, 0.75), (1 - f) * 0.12); im.setColorAt(n, ic);
+    if (f > 0.55 && rnd() < 0.07) flowers.push([x + rr(-0.3, 0.3), z + rr(-0.3, 0.3)]);
+    n++;
+  }
+  im.count = n; im.receiveShadow = true; im.frustumCulled = false;
+  const grp = new THREE.Group();
+  if (!chunk) grp.add(im);
+  else {
+    // split into square chunks so the ones off screen are skipped (the close camera only sees a fraction of the meadow)
+    const cells = new Map(), mm = new THREE.Matrix4(), cc = new THREE.Color(), pp = new THREE.Vector3();
+    for (let i = 0; i < n; i++) { im.getMatrixAt(i, mm); pp.setFromMatrixPosition(mm); const k = Math.floor(pp.x / chunk) + ',' + Math.floor(pp.z / chunk); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(i); }
+    for (const ids of cells.values()) {
+      const part = new THREE.InstancedMesh(g, mat, ids.length);
+      ids.forEach((id, j) => { im.getMatrixAt(id, mm); part.setMatrixAt(j, mm); im.getColorAt(id, cc); part.setColorAt(j, cc); });
+      part.receiveShadow = true; part.computeBoundingSphere(); part.boundingSphere.radius += 0.6; grp.add(part);
+    }
+    im.dispose();
+  }
+
+  // wildflowers: stem + 5-petal head + centre
+  if (flowers.length) {
+    const fp = [], fn = [], fc = [], fi = [];
+    const head = new THREE.CircleGeometry(0.05, 5); head.rotateX(-PI / 2); head.translate(0, 0.26, 0);
+    const stem = new THREE.PlaneGeometry(0.012, 0.26); stem.translate(0, 0.13, 0);
+    for (const [geo, isHead] of [[stem, false], [head, true]]) { const o = fp.length / 3; const a = geo.attributes.position;
+      for (let i = 0; i < a.count; i++) { fp.push(a.getX(i), a.getY(i), a.getZ(i)); fn.push(0, 1, 0); if (isHead) fc.push(1, 1, 1); else fc.push(0.25, 0.45, 0.15); }
+      for (const i of geo.index.array) fi.push(i + o); }
+    const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); fg.setAttribute('normal', new THREE.Float32BufferAttribute(fn, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(fc, 3)); fg.setIndex(fi);
+    const fm = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.7 });
+    const fim = new THREE.InstancedMesh(fg, fm, flowers.length);
+    const cols = palette === 'dry' ? [0xd8c890, 0xb89a6a, 0xc8b0a0] : [0xffffff, 0xffe066, 0xb48aff, 0xff6a6a, 0x8ab8ff];
+    flowers.forEach(([x, z], i) => { const s = rr(0.8, 1.3); m4.compose(p.set(x, 0, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rr(0, 6)), sc.set(s, s, s)); fim.setMatrixAt(i, m4); fim.setColorAt(i, ic.set(cols[Math.floor(rnd() * cols.length)])); });
+    fim.receiveShadow = true; fim.frustumCulled = false; grp.add(fim);
+  }
+  return grp;
+}
+
+// ---------------------------------------------------------------- trees
+export function treeMaterials(T, uTime, palette = 'lush') {
+  return {
+    bark: new THREE.MeshStandardMaterial({ map: T.bark.map, normalMap: T.bark.normal, color: 0x9a8a78, roughness: 0.95 }),
+    birch: new THREE.MeshStandardMaterial({ map: T.birch.map, normalMap: T.birch.normal, roughness: 0.85 }),
+    leaf: windLeaves(new THREE.MeshStandardMaterial({ map: T.leaves2, alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true, roughness: 0.75 }), uTime, 1),
+    needle: windLeaves(new THREE.MeshStandardMaterial({ map: T.needles, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true, roughness: 0.85 }), uTime, 0.4),
+    palette,
+  };
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+function tube(b, mat, pts, r0, r1) {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], c = pts[i + 1], d = c.clone().sub(a), len = d.length();
+    const ra = r0 + (r1 - r0) * (i / (pts.length - 1)), rc = r0 + (r1 - r0) * ((i + 1) / (pts.length - 1));
+    const g = new THREE.CylinderGeometry(rc, ra, len * 1.04, ra > 0.12 ? 9 : 6); g.translate(0, len / 2, 0);
+    const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * Math.max(1, ra * 8), uv.getY(k) * len);
+    b.addMatrix(mat, g, new THREE.Matrix4().compose(a, new THREE.Quaternion().setFromUnitVectors(UP, d.normalize()), new THREE.Vector3(1, 1, 1)));
+  }
+}
+function bentPath(start, dir, len, segs, bend, gravity = 0) {
+  const pts = [start.clone()]; let d = dir.clone().normalize(), p = start.clone();
+  for (let i = 0; i < segs; i++) {
+    d.add(new THREE.Vector3(rr(-bend, bend), rr(-bend, bend) * 0.5 - gravity, rr(-bend, bend))).normalize();
+    p = p.clone().addScaledVector(d, len / segs); pts.push(p);
+  }
+  return pts;
+}
+function perpendicular(dir, angle, around) {
+  const ax = Math.abs(dir.y) < 0.9 ? UP : new THREE.Vector3(1, 0, 0);
+  const side = new THREE.Vector3().crossVectors(dir, ax).normalize().applyAxisAngle(dir, around);
+  return dir.clone().applyAxisAngle(side, angle).normalize();
+}
+// leaf cards around a point, normals pointing out of the crown (soft, volumetric shading) + interior darkening
+function cards(b, mat, centre, crown, crownR, count, radius, size, hue, light, cardsPal) {
+  const pos = [], nor = [], uv = [], col = [], idx = []; const c = new THREE.Color();
+  for (let k = 0; k < count; k++) {
+    const dir = new THREE.Vector3(rr(-1, 1), rr(-0.5, 1), rr(-1, 1)).normalize();
+    const ctr = centre.clone().addScaledVector(dir, radius * Math.cbrt(rnd()));
+    const t1 = new THREE.Vector3(rr(-1, 1), rr(-0.3, 0.3), rr(-1, 1)).normalize(), t2 = new THREE.Vector3().crossVectors(dir, t1).normalize(); t1.crossVectors(t2, dir).normalize();
+    const s = size * rr(0.75, 1.25), base = pos.length / 3;
+    const out = ctr.clone().sub(crown); const depth = Math.min(1, out.length() / crownR); const n = out.normalize().lerp(UP, 0.3).normalize();
+    const shade = (0.45 + 0.55 * depth) * (0.75 + 0.25 * Math.max(0, n.y));
+    c.setHSL(hue + rr(-0.02, 0.02), cardsPal.sat, light * shade * rr(0.85, 1.12));
+    for (const [a, bb, tu, tv] of [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]]) {
+      const v = ctr.clone().addScaledVector(t1, a * s / 2).addScaledVector(t2, bb * s / 2);
+      pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); uv.push(tu, tv); col.push(c.r, c.g, c.b);
+    }
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  b.addMatrix(mat, g, new THREE.Matrix4());
+}
+
+const PALS = { lush: { hue: 0.25, sat: 0.45, light: 0.42 }, dry: { hue: 0.19, sat: 0.33, light: 0.38 }, fae: { hue: 0.28, sat: 0.5, light: 0.4 } };
+
+// returns a Batch the caller builds (so it can be faded individually)
+export function makeTree(species, x, z, s, M) {
+  const b = new Batch(); const pal = PALS[M.palette] || PALS.lush; const base = new THREE.Vector3(x, 0, z);
+  if (species === 'oak' || species === 'birch') {
+    const birch = species === 'birch';
+    const H = (birch ? 5.5 : 3.4) * s, R = (birch ? 0.15 : 0.32) * s;
+    const trunk = bentPath(base, new THREE.Vector3(rr(-0.08, 0.08), 1, rr(-0.08, 0.08)), H, 4, birch ? 0.05 : 0.12);
+    tube(b, birch ? M.birch : M.bark, trunk, R, R * 0.55);
+    // root flare
+    if (!birch) for (let k = 0; k < 5; k++) { const a = k / 5 * PI * 2 + rr(0, 0.6); tube(b, M.bark, [base.clone().add(new THREE.Vector3(Math.cos(a) * 0.5 * s, 0, Math.sin(a) * 0.5 * s)), base.clone().add(new THREE.Vector3(0, 0.7 * s, 0))], 0.09 * s, 0.2 * s); }
+    const top = trunk[trunk.length - 1], crown = top.clone().add(new THREE.Vector3(0, (birch ? 0.3 : 1.0) * s, 0)), crownR = (birch ? 2.0 : 3.0) * s;
+    const tips = [];
+    const grow = (start, dir, len, r, depth) => {
+      const pts = bentPath(start, dir, len, 3, 0.2, birch ? 0.12 : 0.04); tube(b, birch ? M.birch : M.bark, pts, r, r * 0.6);
+      const end = pts[pts.length - 1];
+      if (depth === 0) { tips.push(end); return; }
+      const kids = depth >= 2 ? 3 : 2;
+      for (let k = 0; k < kids; k++) {
+        const along = pts[Math.min(pts.length - 1, 1 + Math.floor(rnd() * (pts.length - 1)))];
+        grow(k === 0 ? end : along, perpendicular(dir, rr(0.35, birch ? 0.6 : 0.8), rr(0, PI * 2)), len * rr(0.55, 0.72), r * 0.6, depth - 1);
+      }
+      if (depth === 1) tips.push(end);
+    };
+    const mains = birch ? 4 : 5;
+    for (let k = 0; k < mains; k++) {
+      const at = trunk[Math.max(2, trunk.length - 1 - (k % 2))], ang = k / mains * PI * 2 + rr(0, 0.8);
+      const dir = new THREE.Vector3(Math.cos(ang) * (birch ? 0.45 : 0.85), 1, Math.sin(ang) * (birch ? 0.45 : 0.85)).normalize();
+      grow(at, dir, (birch ? 1.8 : 2.3) * s, R * 0.55, birch ? 2 : 3);
+    }
+    grow(top, new THREE.Vector3(0, 1, 0), (birch ? 1.6 : 1.2) * s, R * 0.4, 1);
+    for (const t of tips) cards(b, M.leaf, t, crown, crownR, birch ? 9 : 14, (birch ? 0.75 : 1.05) * s, (birch ? 0.75 : 1.05) * s, pal.hue + (birch ? 0.02 : 0), pal.light * (birch ? 1.15 : 1), pal);
+  } else if (species === 'pine') {
+    const H = 9 * s, R = 0.25 * s;
+    const trunk = bentPath(base, UP, H, 5, 0.03); tube(b, M.bark, trunk, R, 0.04);
+    const crown = base.clone().add(new THREE.Vector3(0, H * 0.55, 0));
+    for (let y = 1.8 * s; y < H - 0.4; y += rr(0.45, 0.65) * s) {
+      const lenB = (H - y) / H * 3.0 * s + 0.4, n = 6;
+      for (let k = 0; k < n; k++) {
+        const a = k / n * PI * 2 + y * 1.7, dir = new THREE.Vector3(Math.cos(a), rr(-0.25, 0.05), Math.sin(a)).normalize();
+        const st = base.clone().add(new THREE.Vector3(0, y, 0)); const pts = bentPath(st, dir, lenB, 2, 0.1, 0.12); tube(b, M.bark, pts, 0.04 * s, 0.015);
+        const mid = pts[1], end = pts[2];
+        cards(b, M.needle, mid.clone().lerp(end, 0.4), crown, H * 0.5, 3, lenB * 0.35, lenB * 0.75 + 0.3, pal.hue + 0.06, pal.light * 0.8, pal);
+      }
+    }
+    cards(b, M.needle, base.clone().add(new THREE.Vector3(0, H - 0.3, 0)), crown, H * 0.5, 4, 0.3, 0.8, pal.hue + 0.06, pal.light * 0.85, pal);
+  } else if (species === 'cypress') {
+    const H = 6.5 * s; tube(b, M.bark, [base, base.clone().add(new THREE.Vector3(0, 1.5, 0))], 0.16, 0.12);
+    const crown = base.clone().add(new THREE.Vector3(0, H * 0.55, 0));
+    for (let k = 0; k < 26; k++) { const t = rnd(), y = 1.0 + t * (H - 1.0), rad = Math.sin(Math.min(1, t * 1.15) * PI) * 0.75 * s + 0.15;
+      cards(b, M.needle, base.clone().add(new THREE.Vector3(rr(-0.15, 0.15), y, rr(-0.15, 0.15))), crown, H * 0.5, 4, rad, 0.9 * s, pal.hue + 0.08, pal.light * 0.7, pal); }
+  } else if (species === 'bush') {
+    const crown = base.clone().add(new THREE.Vector3(0, 0.5 * s, 0));
+    for (let k = 0; k < 5; k++) { const a = rr(0, 6.28); tube(b, M.bark, [base, base.clone().add(new THREE.Vector3(Math.cos(a) * 0.4 * s, 0.6 * s, Math.sin(a) * 0.4 * s))], 0.03, 0.015); }
+    for (let k = 0; k < 4; k++) { const a = rr(0, 6.28); cards(b, M.leaf, crown.clone().add(new THREE.Vector3(Math.cos(a) * 0.35 * s, rr(-0.1, 0.25) * s, Math.sin(a) * 0.35 * s)), crown, 0.9 * s, 10, 0.5 * s, 0.6 * s, pal.hue, pal.light * 0.95, pal); }
+  }
+  return b;
+}

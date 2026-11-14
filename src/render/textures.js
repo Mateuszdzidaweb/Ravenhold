@@ -1,0 +1,307 @@
+// Procedural texture painter — every surface is generated at load time on a canvas,
+// so the prototype ships with zero binary assets. Swap for photo-scanned PBR sets later.
+import * as THREE from 'three';
+
+// ---- seeded value noise + fbm
+let seed = 1337;
+const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const PERM = new Uint8Array(512); { const p = [...Array(256).keys()]; for (let i = 255; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } for (let i = 0; i < 512; i++) PERM[i] = p[i & 255]; }
+const fade = t => t * t * (3 - 2 * t);
+function vnoise(x, y, period = 256) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const h = (a, b) => PERM[(PERM[((a % period) + period) % period & 255] + (((b % period) + period) % period & 255)) & 511] / 255;
+  const u = fade(xf), v = fade(yf);
+  return (h(xi, yi) * (1 - u) + h(xi + 1, yi) * u) * (1 - v) + (h(xi, yi + 1) * (1 - u) + h(xi + 1, yi + 1) * u) * v;
+}
+// tileable fbm: freq must divide period
+function fbm(x, y, freq, oct = 4, period = freq) {
+  let a = 0, amp = 0.5, f = freq, p = period, n = 0;
+  for (let o = 0; o < oct; o++) { a += amp * vnoise(x * f, y * f, p); n += amp; amp *= 0.5; f *= 2; p *= 2; }
+  return a / n;
+}
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); };
+
+function canvas(size) { const c = document.createElement('canvas'); c.width = c.height = size; return c; }
+function finish(c, { srgb = true, repeat = true } = {}) {
+  const t = new THREE.CanvasTexture(c);
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8; t.needsUpdate = true; return t;
+}
+// paint per-pixel: fn(u,v) -> [r,g,b, height]; also derives a tangent-space normal map from height
+function paint(size, fn, nStrength = 3) {
+  const col = canvas(size), hgt = canvas(size), nrm = canvas(size);
+  const cc = col.getContext('2d'), hc = hgt.getContext('2d'), nc = nrm.getContext('2d');
+  const ci = cc.createImageData(size, size), hi = hc.createImageData(size, size), ni = nc.createImageData(size, size);
+  const H = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const [r, g, b, h = 0.5] = fn(x / size, y / size, x, y); const i = (y * size + x) * 4;
+    ci.data[i] = clamp(r) * 255; ci.data[i + 1] = clamp(g) * 255; ci.data[i + 2] = clamp(b) * 255; ci.data[i + 3] = 255;
+    hi.data[i] = hi.data[i + 1] = hi.data[i + 2] = clamp(h) * 255; hi.data[i + 3] = 255; H[y * size + x] = clamp(h);
+  }
+  const k = nStrength * size / 512;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const xl = (x - 1 + size) % size, xr = (x + 1) % size, yu = (y - 1 + size) % size, yd = (y + 1) % size;
+    const dx = (H[y * size + xr] - H[y * size + xl]) * k, dy = (H[yd * size + x] - H[yu * size + x]) * k;
+    const inv = 1 / Math.hypot(dx, dy, 1), i = (y * size + x) * 4;
+    // canvas y runs down while texture v runs up -> flip the y slope
+    ni.data[i] = (-dx * inv * 0.5 + 0.5) * 255; ni.data[i + 1] = (dy * inv * 0.5 + 0.5) * 255; ni.data[i + 2] = (inv * 0.5 + 0.5) * 255; ni.data[i + 3] = 255;
+  }
+  cc.putImageData(ci, 0, 0); hc.putImageData(hi, 0, 0); nc.putImageData(ni, 0, 0);
+  return { map: finish(col), bump: finish(hgt, { srgb: false }), normal: finish(nrm, { srgb: false }), canvas: col };
+}
+
+// tileable jittered-grid voronoi: returns [F1, F2, cellId]
+function voronoi(u, v, n, jitter = 0.8, sx = 1) {
+  const x = u * n * sx, y = v * n, xi = Math.floor(x), yi = Math.floor(y);
+  let f1 = 9, f2 = 9, id = 0; const nx = Math.round(n * sx);
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    const cx = xi + i, cy = yi + j, wx = ((cx % nx) + nx) % nx, wy = ((cy % n) + n) % n;
+    const hsh = PERM[(PERM[wx & 255] + wy) & 511], hsh2 = PERM[(hsh + 71) & 511];
+    const px = cx + 0.5 + (hsh / 255 - 0.5) * jitter, py = cy + 0.5 + (hsh2 / 255 - 0.5) * jitter;
+    const d = Math.hypot((x - px) / 1, y - py);
+    if (d < f1) { f2 = f1; f1 = d; id = hsh * 7 + hsh2; } else if (d < f2) f2 = d;
+  }
+  return [f1, f2, id];
+}
+
+export function makeTextures(opts = {}) {
+  const T = {}; const G = !!opts.grim;
+
+  // cobblestone: rounded setts with dark mortar and moss in the joints
+  if (G) T.cobble = paint(1024, (u, v) => {
+    // rounded setts: polygon cells with their corners eaten away, domed crowns, a random tilt per stone,
+    // grit packed in the joints. Height drives the normal map, so the sun rakes across every stone.
+    const N = 12, [f1, f2, id] = voronoi(u, v, N, 0.85);
+    const edge = f2 - f1;
+    const round = 1 - smooth(0.42, 0.62, f1);                   // cut corners -> rounded outline
+    const stone = smooth(0.015, 0.07, edge) * round;
+    const dome = Math.sqrt(Math.max(0, Math.min(1, edge / 0.34))) * (1 - Math.pow(Math.min(1, f1 / 0.62), 2) * 0.6);
+    const a = (id % 360) * 0.01745, tilt = ((id * 31) % 100) / 100 * 0.25;
+    const tiltH = (Math.cos(a) * ((u * N) % 1) + Math.sin(a) * ((v * N) % 1)) * tilt;
+    const n = fbm(u, v, 64, 4), n2 = fbm(u + 0.7, v + 0.3, 8, 4), fine = vnoise(u * 400, v * 400, 400);
+    const tint = (id % 97) / 97, warm = ((id * 7) % 31) / 31, dk = ((id * 13) % 17) / 17;
+    let base = 0.3 + tint * 0.17 - (dk < 0.15 ? 0.1 : 0) + (n - 0.5) * 0.12 + (fine - 0.5) * 0.06;
+    base *= 0.72 + 0.36 * dome;
+    base *= 0.85 + 0.2 * (1 - smooth(0.5, 0.8, n2));
+    let r = base * (1.12 + warm * 0.1), g = base * 1.0, b = base * (0.84 - warm * 0.08);
+    const gap = 0.13 + n * 0.07, sand = [gap * 1.3, gap * 1.1, gap * 0.8];
+    r = r * stone + sand[0] * (1 - stone); g = g * stone + sand[1] * (1 - stone); b = b * stone + sand[2] * (1 - stone);
+    return [r, g, b, stone * (0.2 + dome * 0.6 + tiltH) + (1 - stone) * 0.05 + (n - 0.5) * 0.06 + (fine - 0.5) * 0.03];
+  }, 3.5);
+  else T.cobble = paint(512, (u, v) => {
+    const [f1, f2, id] = voronoi(u, v, 14, 0.75);
+    const edge = f2 - f1, stone = smooth(0.04, 0.16, edge);
+    const n = fbm(u, v, 16, 4), tint = (id % 97) / 97;
+    const dome = smooth(0.0, 0.5, edge);
+    const base = 0.42 + tint * 0.22 + (n - 0.5) * 0.25;
+    const moss = smooth(0.55, 0.75, fbm(u + 0.3, v, 8, 3)) * (1 - stone);
+    let r = base * 1.02, g = base * 0.95, b = base * 0.85;
+    r = r * (0.65 + 0.35 * dome) * stone + 0.13 * (1 - stone); g = g * (0.65 + 0.35 * dome) * stone + 0.12 * (1 - stone); b = b * (0.65 + 0.35 * dome) * stone + 0.09 * (1 - stone);
+    r = r * (1 - moss) + 0.18 * moss; g = g * (1 - moss) + 0.24 * moss; b = b * (1 - moss) + 0.1 * moss;
+    return [r, g, b, stone * (0.5 + dome * 0.5) + (n - 0.5) * 0.1];
+  });
+
+  // lime plaster with patches where it has fallen off revealing rubble stone
+  T.plaster = paint(512, (u, v) => {
+    const n = fbm(u, v, 4, 5), stain = fbm(u + 0.5, v, 8, 4), drip = fbm(u * 1, v * 0.25, 16, 3);
+    const patch = G ? smooth(0.5, 0.56, fbm(u + 0.17, v + 0.4, 4, 5)) : smooth(0.6, 0.66, fbm(u + 0.17, v + 0.4, 4, 5));
+    const [f1, f2, id] = voronoi(u, v, 20, 0.6, 1.6);
+    const stoneEdge = smooth(0.03, 0.12, f2 - f1), st = (id % 53) / 53;
+    const pr = (G ? 0.72 : 0.86) + (n - 0.5) * (G ? 0.2 : 0.12) - stain * (G ? 0.18 : 0.08) - (drip > 0.6 ? (drip - 0.6) * (G ? 0.6 : 0.3) : 0);
+    const plaster = [pr, pr * 0.96, pr * 0.88];
+    const sv = (0.45 + st * 0.2) * stoneEdge + 0.2 * (1 - stoneEdge);
+    const stone = [sv * 1.0, sv * 0.96, sv * 0.9];
+    const m = patch;
+    return [plaster[0] * (1 - m) + stone[0] * m, plaster[1] * (1 - m) + stone[1] * m, plaster[2] * (1 - m) + stone[2] * m,
+      0.6 + n * 0.1 - m * (0.3 - stoneEdge * 0.25)];
+  });
+
+  // ashlar / rubble stone blocks
+  T.stone = paint(512, (u, v) => {
+    const rows = 10, ry = v * rows, row = Math.floor(ry), off = (row % 2) * 0.5;
+    const cols = 5, rx = u * cols + off, col = Math.floor(rx);
+    const fx = rx - col, fy = ry - row;
+    const mortar = Math.min(smooth(0, 0.05, fx), smooth(0, 0.05, 1 - fx), smooth(0, 0.08, fy), smooth(0, 0.08, 1 - fy));
+    const id = PERM[(PERM[(((col % cols) + cols) % cols) & 255] + row) & 511] / 255;
+    const n = fbm(u, v, 16, 4);
+    const b = (G ? 0.4 : 0.5) + id * (G ? 0.22 : 0.18) + (n - 0.5) * (G ? 0.3 : 0.2);
+    const c = [b * 1.0, b * 0.95, b * 0.86];
+    const m = G ? 0.16 : 0.28;
+    return [c[0] * mortar + m * (1 - mortar), c[1] * mortar + m * 0.95 * (1 - mortar), c[2] * mortar + m * 0.88 * (1 - mortar), mortar * 0.8 + n * 0.2];
+  });
+
+  // clay roof tiles (neutral, tinted per building via material colour)
+  T.roof = paint(512, (u, v) => {
+    const rows = 12, cols = 10, ry = v * rows, row = Math.floor(ry), fy = ry - row;
+    const rx = u * cols + (row % 2) * 0.5, col = Math.floor(rx), fx = rx - col;
+    const id = PERM[(PERM[(((col % cols) + cols) % cols) & 255] + row * 3) & 511] / 255;
+    const barrel = Math.sin(fx * Math.PI);
+    const lap = smooth(0.0, 0.18, fy) * (1 - smooth(0.9, 1.0, fy) * 0.5);
+    const n = fbm(u, v, 16, 3), lichen = smooth(0.62, 0.8, fbm(u + 0.2, v + 0.7, 8, 4));
+    let l = (0.62 + barrel * 0.38) * (0.55 + 0.45 * lap) * (0.85 + id * 0.3) * (0.9 + n * 0.2);
+    let r = l, g = l * 0.97, b = l * 0.95;
+    r = r * (1 - lichen * 0.6) + 0.55 * lichen * 0.6; g = g * (1 - lichen * 0.6) + 0.58 * lichen * 0.6; b = b * (1 - lichen * 0.6) + 0.4 * lichen * 0.6;
+    return [r, g, b, barrel * lap];
+  });
+
+  // wood planks (neutral brown, tint per use)
+  T.wood = paint(512, (u, v) => {
+    const planks = 6, py = v * planks, p = Math.floor(py), fy = py - p;
+    const id = PERM[(p * 13) & 255] / 255;
+    const grain = fbm(u * 0.3 + id, fy * 0.1 + p * 0.37, 32, 4);
+    const ring = Math.sin((grain * 18 + u * 4) * Math.PI) * 0.5 + 0.5;
+    const seam = Math.min(smooth(0, 0.04, fy), smooth(0, 0.04, 1 - fy));
+    const endSeam = smooth(0, 0.006, Math.abs(((u + id) % 0.5) - 0.25) - 0.0 + 0.0);
+    const l = (0.5 + id * 0.18 + ring * 0.12) * seam * (0.6 + 0.4 * endSeam);
+    if (G) return [l * 0.88, l * 0.76, l * 0.62, seam * (0.5 + ring * 0.4)];
+    return [l * 1.0, l * 0.78, l * 0.55, seam * (0.6 + ring * 0.3)];
+  });
+
+  // grass meadow with clover and dry patches
+  T.grass = paint(512, (u, v) => {
+    const n = fbm(u, v, 8, 5), d = fbm(u + 0.4, v + 0.2, 4, 4), fine = vnoise(u * 256, v * 256, 256);
+    const dry = smooth(0.55, 0.75, d);
+    const g = 0.36 + (n - 0.5) * 0.25 + (fine - 0.5) * 0.12;
+    if (G) return [g * (0.62 + dry * 0.38), g * (0.84 - dry * 0.06), g * (0.4 + dry * 0.04), 0.5 + (fine - 0.5) * 0.4];   // olive green, drier patches
+    return [g * (0.55 + dry * 0.5), g * (1.05 - dry * 0.1), g * (0.32 + dry * 0.12), 0.5 + (fine - 0.5) * 0.4];
+  });
+
+  // packed dirt with pebbles
+  T.dirt = paint(512, (u, v) => {
+    const n = fbm(u, v, 8, 5), fine = vnoise(u * 200, v * 200, 200);
+    const [f1] = voronoi(u, v, 40, 0.9);
+    const pebble = 1 - smooth(0.12, 0.2, f1);
+    const l = 0.42 + (n - 0.5) * 0.25 + (fine - 0.5) * 0.1 + pebble * 0.12;
+    if (G) return [l * 0.82, l * 0.72, l * 0.58, 0.5 + pebble * 0.5 + (fine - 0.5) * 0.3];
+    return [l * 0.95, l * 0.78, l * 0.58, 0.5 + pebble * 0.4 + (fine - 0.5) * 0.2];
+  });
+
+  // bark
+  T.bark = paint(256, (u, v) => {
+    const n = fbm(u * 4, v * 0.5, 8, 4), s = Math.abs(Math.sin((u * 14 + n * 2) * Math.PI));
+    const l = 0.25 + s * 0.15 + n * 0.1; return [l, l * 0.8, l * 0.62, s];
+  });
+
+  // water normal map (tileable)
+  {
+    const size = 256, c = canvas(size), ctx = c.getContext('2d'), img = ctx.createImageData(size, size);
+    const H = (x, y) => fbm(x / size, y / size, 8, 4);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const dx = (H(x + 1, y) - H(x - 1, y)) * 6, dy = (H(x, y + 1) - H(x, y - 1)) * 6;
+      const nz = 1 / Math.hypot(dx, dy, 1), i = (y * size + x) * 4;
+      img.data[i] = (-dx * nz * 0.5 + 0.5) * 255; img.data[i + 1] = (-dy * nz * 0.5 + 0.5) * 255; img.data[i + 2] = (nz * 0.5 + 0.5) * 255; img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0); T.waterNormal = finish(c, { srgb: false });
+  }
+
+  // grass blade sprite (alpha) for instanced tufts
+  {
+    const c = canvas(128), ctx = c.getContext('2d');
+    for (let i = 0; i < 26; i++) {
+      const x = 20 + rand() * 88, h = 50 + rand() * 70, lean = (rand() - 0.5) * 30, w = 3 + rand() * 3;
+      const g = ctx.createLinearGradient(0, 128, 0, 128 - h); g.addColorStop(0, '#3d5a1e'); g.addColorStop(1, rand() > 0.85 ? '#c9c27a' : '#8fae4a');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - w, 128); ctx.quadraticCurveTo(x + lean * 0.3, 128 - h * 0.6, x + lean, 128 - h); ctx.lineTo(x + w, 128); ctx.fill();
+    }
+    T.grassBlade = finish(c, { repeat: false });
+  }
+
+  // leaf cluster card (neutral; hue comes from vertex colour)
+  {
+    const c = canvas(256), ctx = c.getContext('2d');
+    for (let i = 0; i < 170; i++) {
+      const r = Math.sqrt(rand()) * 112, a = rand() * 6.28, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r;
+      const l = 150 + rand() * 105 - r * 0.45;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rand() * 6.28);
+      ctx.fillStyle = `rgb(${l * 0.9},${l},${l * 0.75})`; ctx.beginPath(); ctx.ellipse(0, 0, 5 + rand() * 4, 11 + rand() * 6, 0, 0, 6.28); ctx.fill();
+      ctx.strokeStyle = `rgba(0,0,0,0.25)`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(0, 10); ctx.stroke(); ctx.restore();
+    }
+    T.leaves = finish(c, { repeat: false });
+  }
+
+  // ---------------------------------------------------------------- storybook building set
+  // fieldstone: irregular rounded river stones in lime mortar, warm multicolour
+  T.fieldstone = paint(512, (u, v) => {
+    const [f1, f2, id] = voronoi(u, v, 7, 0.9, 1.4);
+    const edge = f2 - f1, stone = smooth(0.03, 0.1, edge), dome = Math.sqrt(Math.min(1, edge / 0.35));
+    const n = fbm(u, v, 32, 4), t = (id % 89) / 89, w = ((id * 11) % 23) / 23;
+    const base = (0.42 + t * 0.25 + (n - 0.5) * 0.15) * (0.7 + 0.35 * dome);
+    const c = [base * (1.05 + w * 0.12), base * (0.98 + w * 0.02), base * (0.86 - w * 0.1)];
+    const m = 0.62 + (n - 0.5) * 0.1, mortar = [m, m * 0.97, m * 0.9];
+    return [c[0] * stone + mortar[0] * (1 - stone), c[1] * stone + mortar[1] * (1 - stone), c[2] * stone + mortar[2] * (1 - stone), stone * (0.3 + dome * 0.7)];
+  }, 5);
+  // wooden shingles: staggered rows, varied lengths, silver-grey weathering
+  T.shingle = paint(512, (u, v) => {
+    const rows = 14, ry = v * rows, row = Math.floor(ry), fy = ry - row;
+    const off = PERM[(row * 7) & 255] / 255, cols = 9, rx = u * cols + off, col = Math.floor(rx), fx = rx - col;
+    const id = PERM[(PERM[(((col % cols) + cols) % cols) & 255] + row * 5) & 511] / 255;
+    const grain = fbm(u * 3 + id, v * 0.4, 16, 3);
+    const gap = Math.min(smooth(0, 0.06, fx), smooth(0, 0.06, 1 - fx));
+    const lap = smooth(0, 0.25, fy);
+    const l = (0.42 + id * 0.25 + (grain - 0.5) * 0.25) * (0.55 + 0.45 * lap) * (0.5 + 0.5 * gap);
+    const moss = smooth(0.62, 0.8, fbm(u + 0.4, v + 0.2, 8, 4)) * 0.6;
+    return [l * (1.0 - moss * 0.3), l * (0.95 + moss * 0.15), l * (0.85 - moss * 0.3), lap * gap * (0.6 + grain * 0.4)];
+  }, 4);
+  // thatch: dense straw fibres running down the slope, dark weathered streaks
+  T.thatch = paint(512, (u, v) => {
+    const fib = vnoise(u * 180, v * 9, 180), fib2 = vnoise(u * 400 + 3, v * 14, 400), n = fbm(u, v, 8, 4);
+    const rows = 6, fy = (v * rows) % 1, layer = smooth(0, 0.35, fy);
+    const l = (0.38 + fib * 0.32 + fib2 * 0.12) * (0.6 + 0.4 * layer) * (0.8 + n * 0.3);
+    const dark = smooth(0.55, 0.8, fbm(u * 2, v * 0.5, 8, 3)) * 0.45;
+    return [l * (1.05 - dark * 0.5), l * (0.88 - dark * 0.45), l * (0.55 - dark * 0.3), fib * 0.6 + layer * 0.4];
+  }, 4);
+  // leaded glass: diamond lattice (window texture; glow uses the same map)
+  {
+    const c = canvas(256), x = c.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 256, 256); g.addColorStop(0, '#5a6a6a'); g.addColorStop(1, '#2a3434'); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(${200 + rand() * 55},${200 + rand() * 40},${150 + rand() * 60},${0.06 + rand() * 0.1})`; x.fillRect(rand() * 256, rand() * 256, 30, 30); }
+    x.strokeStyle = '#141414'; x.lineWidth = 5; for (let k = -256; k < 512; k += 42) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k + 256, 256); x.stroke(); x.beginPath(); x.moveTo(k, 256); x.lineTo(k + 256, 0); x.stroke(); }
+    x.lineWidth = 12; x.strokeRect(0, 0, 256, 256); T.leaded = finish(c, { repeat: false });
+  }
+  // birch bark: chalk white with dark lenticels and black knots
+  T.birch = paint(256, (u, v) => {
+    const n = fbm(u, v, 8, 4), mark = smooth(0.62, 0.7, vnoise(u * 6, v * 60, 60)) * smooth(0.4, 0.6, vnoise(u * 3 + 5, v * 8, 8));
+    const knot = smooth(0.78, 0.86, fbm(u + 0.3, v * 0.5, 8, 3));
+    const l = 0.86 + (n - 0.5) * 0.12 - mark * 0.7 - knot * 0.6; return [l, l * 0.98, l * 0.93, 1 - mark - knot];
+  });
+  // pine needle clump card
+  {
+    const c = canvas(256), x = c.getContext('2d');
+    for (let b = 0; b < 7; b++) {
+      const by = 30 + b * 32, len = 110 - Math.abs(b - 3) * 12;
+      x.strokeStyle = '#3a2a1a'; x.lineWidth = 3; x.beginPath(); x.moveTo(128 - len, by + 10); x.lineTo(128 + len, by - 6); x.stroke();
+      for (let i = 0; i < 90; i++) { const t = rand() * 2 - 1, px = 128 + t * len, py = by + 2 - t * 8; const a = (rand() < 0.5 ? -1 : 1) * (0.5 + rand() * 0.6), l2 = 10 + rand() * 12;
+        const g2 = 120 + rand() * 100; x.strokeStyle = `rgb(${g2 * 0.55},${g2},${g2 * 0.6})`; x.lineWidth = 1.6; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l2 * 0.4, py + Math.sin(a) * l2); x.stroke(); }
+    }
+    T.needles = finish(c, { repeat: false });
+  }
+  // detailed broadleaf cluster: individual shaded leaves with veins
+  {
+    const c = canvas(512), x = c.getContext('2d');
+    const leaf = (px, py, a, s, l) => { x.save(); x.translate(px, py); x.rotate(a); x.scale(s, s);
+      const g = x.createLinearGradient(-10, 0, 10, 0); g.addColorStop(0, `rgb(${l * 0.75},${l * 0.85},${l * 0.55})`); g.addColorStop(1, `rgb(${l},${l},${l * 0.8})`);
+      x.fillStyle = g; x.beginPath(); x.moveTo(0, -22); x.bezierCurveTo(13, -14, 12, 10, 0, 22); x.bezierCurveTo(-12, 10, -13, -14, 0, -22); x.fill();
+      x.strokeStyle = `rgba(0,0,0,0.3)`; x.lineWidth = 1.2; x.beginPath(); x.moveTo(0, -20); x.lineTo(0, 24); x.stroke();
+      for (let k = -2; k <= 2; k++) { x.beginPath(); x.moveTo(0, k * 7); x.lineTo(8, k * 7 - 6); x.moveTo(0, k * 7); x.lineTo(-8, k * 7 - 6); x.stroke(); }
+      x.restore(); };
+    // twig
+    x.strokeStyle = '#3a2a1a'; x.lineWidth = 5; x.beginPath(); x.moveTo(256, 500); x.quadraticCurveTo(250, 300, 270, 120); x.stroke();
+    for (let i = 0; i < 95; i++) { const r = Math.pow(rand(), 0.7) * 210, a = rand() * 6.28; const px = 256 + Math.cos(a) * r, py = 250 + Math.sin(a) * r * 0.95; leaf(px, py, rand() * 6.28, 0.9 + rand() * 0.9, 140 + rand() * 115 - r * 0.2); }
+    T.leaves2 = finish(c, { repeat: false });
+  }
+
+  // round soft sprite for particles
+  {
+    const c = canvas(64), ctx = c.getContext('2d'), g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64); T.soft = finish(c, { repeat: false });
+  }
+  return T;
+}
+
+// Painted signboard / clock face helpers
+export function textTexture(draw, w = 512, h = 256) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}

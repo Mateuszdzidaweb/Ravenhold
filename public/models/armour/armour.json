@@ -1,0 +1,223 @@
+{
+ "helmet_t0": {
+  "slot": "helmet",
+  "tier": 0,
+  "parts": [
+   "head"
+  ],
+  "tris": 1948,
+  "kb": 135
+ },
+ "helmet_t1": {
+  "slot": "helmet",
+  "tier": 1,
+  "parts": [
+   "head"
+  ],
+  "tris": 1288,
+  "kb": 143
+ },
+ "helmet_t2": {
+  "slot": "helmet",
+  "tier": 2,
+  "parts": [
+   "head"
+  ],
+  "tris": 2172,
+  "kb": 173
+ },
+ "helmet_t3": {
+  "slot": "helmet",
+  "tier": 3,
+  "parts": [
+   "head"
+  ],
+  "tris": 1964,
+  "kb": 93
+ },
+ "helmet_t4": {
+  "slot": "helmet",
+  "tier": 4,
+  "parts": [
+   "head"
+  ],
+  "tris": 1788,
+  "kb": 94
+ },
+ "body_t0": {
+  "slot": "body",
+  "tier": 0,
+  "parts": [
+   "sh_n",
+   "sh_p",
+   "skirt_b",
+   "skirt_f",
+   "torso"
+  ],
+  "tris": 1892,
+  "kb": 118
+ },
+ "body_t1": {
+  "slot": "body",
+  "tier": 1,
+  "parts": [
+   "sh_n",
+   "sh_p",
+   "skirt_b",
+   "skirt_f",
+   "torso"
+  ],
+  "tris": 2124,
+  "kb": 139
+ },
+ "body_t2": {
+  "slot": "body",
+  "tier": 2,
+  "parts": [
+   "sh_n",
+   "sh_p",
+   "skirt_b",
+   "skirt_f",
+   "torso"
+  ],
+  "tris": 1768,
+  "kb": 148
+ },
+ "body_t3": {
+  "slot": "body",
+  "tier": 3,
+  "parts": [
+   "sh_n",
+   "sh_p",
+   "skirt_b",
+   "skirt_f",
+   "torso"
+  ],
+  "tris": 6796,
+  "kb": 488
+ },
+ "body_t4": {
+  "slot": "body",
+  "tier": 4,
+  "parts": [
+   "el_n",
+   "el_p",
+   "sh_n",
+   "sh_p",
+   "skirt_f",
+   "torso"
+  ],
+  "tris": 5952,
+  "kb": 239
+ },
+ "gloves_t0": {
+  "slot": "gloves",
+  "tier": 0,
+  "parts": [
+   "hand_n",
+   "hand_p"
+  ],
+  "tris": 4704,
+  "kb": 219
+ },
+ "gloves_t1": {
+  "slot": "gloves",
+  "tier": 1,
+  "parts": [
+   "hand_n",
+   "hand_p"
+  ],
+  "tris": 1236,
+  "kb": 75
+ },
+ "gloves_t2": {
+  "slot": "gloves",
+  "tier": 2,
+  "parts": [
+   "hand_n",
+   "hand_p"
+  ],
+  "tris": 2604,
+  "kb": 169
+ },
+ "gloves_t3": {
+  "slot": "gloves",
+  "tier": 3,
+  "parts": [
+   "hand_n",
+   "hand_p"
+  ],
+  "tris": 1428,
+  "kb": 158
+ },
+ "gloves_t4": {
+  "slot": "gloves",
+  "tier": 4,
+  "parts": [
+   "hand_n",
+   "hand_p"
+  ],
+  "tris": 1996,
+  "kb": 96
+ },
+ "boots_t0": {
+  "slot": "boots",
+  "tier": 0,
+  "parts": [
+   "ankle_n",
+   "ankle_p",
+   "knee_n",
+   "knee_p"
+  ],
+  "tris": 3960,
+  "kb": 198
+ },
+ "boots_t1": {
+  "slot": "boots",
+  "tier": 1,
+  "parts": [
+   "ankle_n",
+   "ankle_p",
+   "knee_n",
+   "knee_p"
+  ],
+  "tris": 3248,
+  "kb": 173
+ },
+ "boots_t2": {
+  "slot": "boots",
+  "tier": 2,
+  "parts": [
+   "ankle_n",
+   "ankle_p",
+   "knee_n",
+   "knee_p"
+  ],
+  "tris": 3512,
+  "kb": 181
+ },
+ "boots_t3": {
+  "slot": "boots",
+  "tier": 3,
+  "parts": [
+   "ankle_n",
+   "ankle_p",
+   "knee_n",
+   "knee_p"
+  ],
+  "tris": 2736,
+  "kb": 143
+ },
+ "boots_t4": {
+  "slot": "boots",
+  "tier": 4,
+  "parts": [
+   "ankle_n",
+   "ankle_p",
+   "knee_n",
+   "knee_p"
+  ],
+  "tris": 2980,
+  "kb": 154
+ }
+}

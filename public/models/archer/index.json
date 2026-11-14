@@ -1,0 +1,158 @@
+{
+ "body_r0": {
+  "skinned": true,
+  "parts": [
+   "body_0"
+  ],
+  "kb": 361,
+  "v": 1794574528,
+  "src": "arch_jerkin_r0"
+ },
+ "boots_r0": {
+  "skinned": true,
+  "parts": [
+   "boots_0",
+   "boots_1"
+  ],
+  "kb": 460,
+  "v": 1794574527,
+  "src": "arch_boots_r0"
+ },
+ "gloves_r0": {
+  "skinned": true,
+  "parts": [
+   "gloves_0",
+   "gloves_1"
+  ],
+  "kb": 373,
+  "v": 1794574526,
+  "src": "arch_gloves_r0"
+ },
+ "helmet_r0": {
+  "skinned": true,
+  "parts": [
+   "helmet_0"
+  ],
+  "kb": 251,
+  "v": 1794574527,
+  "src": "arch_hood_r0b",
+  "hideHair": false
+ },
+ "helmet_r1": {
+  "skinned": true,
+  "parts": [
+   "helmet_0"
+  ],
+  "kb": 241,
+  "v": 1794574528,
+  "src": "arch_hood_r1",
+  "hideHair": false
+ },
+ "body_r1": {
+  "skinned": true,
+  "parts": [
+   "body_0"
+  ],
+  "kb": 327,
+  "v": 1794574529,
+  "src": "arch_jerkin_r1"
+ },
+ "gloves_r1": {
+  "skinned": true,
+  "parts": [
+   "gloves_0",
+   "gloves_1"
+  ],
+  "kb": 377,
+  "v": 1794574529,
+  "src": "arch_gloves_r1"
+ },
+ "boots_r1": {
+  "skinned": true,
+  "parts": [
+   "boots_0",
+   "boots_1"
+  ],
+  "kb": 464,
+  "v": 1794574530,
+  "src": "arch_boots_r1"
+ },
+ "helmet_r2": {
+  "skinned": true,
+  "parts": [
+   "helmet_0"
+  ],
+  "kb": 249,
+  "v": 1794574530,
+  "src": "arch_hood_r2",
+  "hideHair": false
+ },
+ "body_r2": {
+  "skinned": true,
+  "parts": [
+   "body_0"
+  ],
+  "kb": 264,
+  "v": 1794574531,
+  "src": "arch_jerkin_r2"
+ },
+ "gloves_r2": {
+  "skinned": true,
+  "parts": [
+   "gloves_0",
+   "gloves_1"
+  ],
+  "kb": 384,
+  "v": 1794574531,
+  "src": "arch_gloves_r2"
+ },
+ "boots_r2": {
+  "skinned": true,
+  "parts": [
+   "boots_0",
+   "boots_1"
+  ],
+  "kb": 470,
+  "v": 1794574532,
+  "src": "arch_boots_r2"
+ },
+ "helmet_r3": {
+  "skinned": true,
+  "parts": [
+   "helmet_0"
+  ],
+  "kb": 369,
+  "v": 1794574532,
+  "src": "arch_hood_r3",
+  "hideHair": false
+ },
+ "body_r3": {
+  "skinned": true,
+  "parts": [
+   "body_0"
+  ],
+  "kb": 376,
+  "v": 1794574533,
+  "src": "arch_jerkin_r3"
+ },
+ "gloves_r3": {
+  "skinned": true,
+  "parts": [
+   "gloves_0",
+   "gloves_1"
+  ],
+  "kb": 367,
+  "v": 1794574533,
+  "src": "arch_gloves_r3"
+ },
+ "boots_r3": {
+  "skinned": true,
+  "parts": [
+   "boots_0",
+   "boots_1"
+  ],
+  "kb": 470,
+  "v": 1794574534,
+  "src": "arch_boots_r3"
+ }
+}

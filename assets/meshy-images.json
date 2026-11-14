@@ -1,0 +1,15 @@
+[
+ {
+  "name": "login_wide",
+  "kind": "image-to-image",
+  "model": "nano-banana-pro",
+  "aspect": "16:9",
+  "prompt": "Repaint this scene as a wide 16:9 cinematic matte painting at the highest detail and sharpness: the same medieval harbour town at dusk, wet cobblestone quay with glowing iron braziers, lanterns, barrels, a market stall with a red and white striped awning, timber-framed houses with warm lit windows on the left, a dark stone castle on a rocky cliff above, tall sailing ships with dark red sails moored along the quay, calm water reflecting the lights, dramatic purple and amber sunset sky with clouds and a few birds. Extend the scene to the right with open water, distant ships and the far shore under the sky, kept calmer and darker so text and a panel can sit over it. Dark fantasy, painterly concept art, crisp fine detail, rich contrast, no people in the foreground. Remove all text, letters, titles, logos, user interface, borders and frames: the picture only.",
+  "refs": [
+   "quay_full.png"
+  ],
+  "id": "01a1d9af-e353-72a3-afe7-e2cafe994d86",
+  "at": "2026-11-14T10:52:26.247Z",
+  "credits": 9
+ }
+]

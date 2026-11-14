@@ -1,0 +1,419 @@
+// GPU point-sprite particles (fire, smoke, gunpowder, blood), decals and flashes.
+import * as THREE from 'three';
+import { THEME } from '../theme.js';
+import { Frost, iceHead } from './frost.js';
+import { Fire } from './fire.js';
+const DARK = THEME.id === 'dark';
+
+const VERT = `
+attribute float aSize; attribute vec4 aColor; varying vec4 vColor; uniform float uScale; uniform float uPersp;
+void main(){ vColor = aColor; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mv;
+  float dz = -mv.z, sz = aSize * uScale * (uPersp > 0.5 ? 1.0 / max(0.1, dz) : 1.0);
+  // particles drifting up into the lens (chimney smoke vs. the close camera) would become screen-sized
+  if (uPersp > 0.5) { vColor.a *= smoothstep(3.0, 7.0, dz); if (dz < 3.0) sz = 0.0; }
+  gl_PointSize = min(sz, 320.0); }`;
+const FRAG = `
+varying vec4 vColor; uniform sampler2D uTex;
+void main(){ float a = texture2D(uTex, gl_PointCoord).a; if (vColor.a * a < 0.004) discard; gl_FragColor = vec4(vColor.rgb, vColor.a * a); }`;
+
+class Pool {
+  constructor(max, blending, tex, scaleU) {
+    this.max = max; this.n = 0;
+    this.p = new Float32Array(max * 3); this.v = new Float32Array(max * 3); this.life = new Float32Array(max); this.ml = new Float32Array(max);
+    this.s0 = new Float32Array(max); this.s1 = new Float32Array(max); this.c0 = new Float32Array(max * 4); this.c1 = new Float32Array(max * 4);
+    this.g = new Float32Array(max); this.drag = new Float32Array(max);
+    const geo = new THREE.BufferGeometry();
+    this.aPos = new THREE.BufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    this.aCol = new THREE.BufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    this.aSize = new THREE.BufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('position', this.aPos); geo.setAttribute('aColor', this.aCol); geo.setAttribute('aSize', this.aSize);
+    const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, blending, uniforms: { uScale: scaleU, uPersp: Effects.persp, uTex: { value: tex } } });
+    this.points = new THREE.Points(geo, mat); this.points.frustumCulled = false; this.points.renderOrder = 5;
+  }
+  spawn(x, y, z, vx, vy, vz, life, s0, s1, c0, c1, g = 0, drag = 0) {
+    if (this.n >= this.max) return; const i = this.n++;
+    this.p.set([x, y, z], i * 3); this.v.set([vx, vy, vz], i * 3); this.life[i] = 0; this.ml[i] = life;
+    this.s0[i] = s0; this.s1[i] = s1; this.c0.set(c0, i * 4); this.c1.set(c1, i * 4); this.g[i] = g; this.drag[i] = drag;
+  }
+  update(dt) {
+    let i = 0;
+    while (i < this.n) {
+      this.life[i] += dt;
+      if (this.life[i] >= this.ml[i]) { // swap-remove
+        const j = --this.n;
+        if (i !== j) {
+          for (const [arr, k] of [[this.p, 3], [this.v, 3], [this.c0, 4], [this.c1, 4]]) arr.copyWithin(i * k, j * k, j * k + k);
+          for (const arr of [this.life, this.ml, this.s0, this.s1, this.g, this.drag]) arr[i] = arr[j];
+        }
+        continue;
+      }
+      const d = Math.max(0, 1 - this.drag[i] * dt);
+      this.v[i * 3] *= d; this.v[i * 3 + 1] = this.v[i * 3 + 1] * d - this.g[i] * dt; this.v[i * 3 + 2] *= d;
+      this.p[i * 3] += this.v[i * 3] * dt; this.p[i * 3 + 1] += this.v[i * 3 + 1] * dt; this.p[i * 3 + 2] += this.v[i * 3 + 2] * dt;
+      i++;
+    }
+    const P = this.aPos.array, C = this.aCol.array, S = this.aSize.array;
+    for (let k = 0; k < this.n; k++) {
+      const t = this.life[k] / this.ml[k];
+      P[k * 3] = this.p[k * 3]; P[k * 3 + 1] = this.p[k * 3 + 1]; P[k * 3 + 2] = this.p[k * 3 + 2];
+      for (let c = 0; c < 4; c++) C[k * 4 + c] = this.c0[k * 4 + c] + (this.c1[k * 4 + c] - this.c0[k * 4 + c]) * t;
+      if (t < 0.1) C[k * 4 + 3] *= t / 0.1;
+      S[k] = this.s0[k] + (this.s1[k] - this.s0[k]) * t;
+    }
+    this.points.geometry.setDrawRange(0, this.n);
+    this.aPos.needsUpdate = this.aCol.needsUpdate = this.aSize.needsUpdate = true;
+  }
+}
+
+const R = (a, b) => a + Math.random() * (b - a);
+// free a finished effect: every geometry and material in it (arrowheads, glows, tracers used to stay on the GPU),
+// except shapes marked shared (frost.js crystals)
+function free(obj) {
+  obj.traverse(o => {
+    if (!o.userData.sharedGeo) o.geometry?.dispose();
+    for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) m.dispose();
+  });
+}
+
+export class Effects {
+  static persp = { value: 0 };
+  constructor(scene, T) {
+    this.scene = scene; this.uScale = { value: 40 };
+    this.add = new Pool(3000, THREE.AdditiveBlending, T.soft, this.uScale);
+    this.norm = new Pool(2500, THREE.NormalBlending, T.soft, this.uScale);
+    scene.add(this.add.points, this.norm.points);
+    (scene.userData.noAO ||= []).push(this.add.points, this.norm.points);
+    this.emitters = []; this.acc = new Map();
+    this.flash = new THREE.PointLight(0xffc070, 0, 10, 1.6); scene.add(this.flash);
+    this.transients = [];
+    this.frost = new Frost(this);   // the Frost path's ice (frost.js)
+    this.fire = new Fire(this);     // the Fire path's flames (fire.js); this.camera is set by main.js
+    // click marker + target rings
+    const ringGeo = new THREE.RingGeometry(0.32, 0.42, 40); ringGeo.rotateX(-Math.PI / 2);
+    this.marker = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0, depthWrite: false })); this.marker.position.y = 0.04; scene.add(this.marker); this.markerT = 1;
+    const tg = new THREE.RingGeometry(0.55, 0.66, 48, 1, 0, Math.PI * 1.7); tg.rotateX(-Math.PI / 2);
+    this.targetRing = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.85, depthWrite: false })); this.targetRing.visible = false; scene.add(this.targetRing);
+    this.hoverRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.62, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.6, depthWrite: false })); this.hoverRing.visible = false; scene.add(this.hoverRing);
+  }
+  setScale(pxPerUnit, persp = false) { this.uScale.value = pxPerUnit; Effects.persp.value = persp ? 1 : 0; }
+  setEmitters(list) { this.emitters = list; }
+
+  clickAt(x, z, color = 0xffe2a0) { this.marker.position.set(x, 0.04, z); this.marker.material.color.set(color); this.markerT = 0; }
+
+  muzzle(from, to) {
+    const dir = to.clone().sub(from).normalize();
+    for (let i = 0; i < 10; i++) { const v = dir.clone().multiplyScalar(R(2, 7)); this.add.spawn(from.x, from.y, from.z, v.x + R(-1, 1), v.y + R(-0.5, 1), v.z + R(-1, 1), R(0.06, 0.14), R(0.4, 0.7), 0.1, [1, 0.85, 0.5, 1], [1, 0.4, 0.1, 0]); }
+    for (let i = 0; i < 16; i++) { const v = dir.clone().multiplyScalar(R(0.5, 2.5)); this.norm.spawn(from.x, from.y, from.z, v.x + R(-0.3, 0.3), v.y + R(0.2, 0.8), v.z + R(-0.3, 0.3), R(1.2, 2.4), R(0.3, 0.5), R(1.4, 2.2), [0.85, 0.85, 0.82, 0.55], [0.7, 0.7, 0.7, 0], -0.15, 1.5); }
+    this.flash.color.set(0xffc070); this.flash.position.copy(from); this.flash.intensity = 30;
+    // tracer
+    const g = new THREE.BufferGeometry().setFromPoints([from, to]);
+    const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: 1, blending: THREE.AdditiveBlending }));
+    this.scene.add(line); this.transients.push({ obj: line, t: 0, dur: 0.12 });
+    this.sparks(to, 10);
+  }
+  // travelling magic missile with a sparkling trail and an impact burst
+  bolt(from, to, hex = 0x9a7aff) {
+    const c = new THREE.Color(hex), col = [c.r, c.g, c.b, 1];
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(3), transparent: true }));
+    orb.position.copy(from); this.scene.add(orb);
+    const dist = from.distanceTo(to), dur = Math.max(0.12, dist / 26);
+    this.flash.color.set(hex); this.flash.position.copy(from); this.flash.intensity = 20;
+    this.transients.push({ obj: orb, t: 0, dur, onUpdate: (k) => {
+      orb.position.lerpVectors(from, to, k); orb.position.y += Math.sin(k * Math.PI) * 0.4;
+      for (let i = 0; i < 3; i++) this.add.spawn(orb.position.x, orb.position.y, orb.position.z, R(-0.5, 0.5), R(-0.2, 0.5), R(-0.5, 0.5), R(0.25, 0.5), 0.3, 0.02, col, [c.r, c.g, c.b, 0]);
+      this.flash.position.copy(orb.position); this.flash.intensity = 14;
+    }, onEnd: () => {
+      for (let i = 0; i < 40; i++) this.add.spawn(to.x, to.y, to.z, R(-4, 4), R(-1, 4), R(-4, 4), R(0.3, 0.6), 0.25, 0.03, [1, 1, 1, 1], [c.r, c.g, c.b, 0], 2, 2);
+      this.flash.position.copy(to); this.flash.intensity = 35;
+    } });
+  }
+  // arrow / crossbow bolt flying from a to b
+  arrow(from, to, heavy = false, col = 0xffe2a0, el = null) {
+    const len = heavy ? 0.9 : 0.7, g = new THREE.CylinderGeometry(0.012, 0.012, len, 4); g.rotateX(Math.PI / 2);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x3a2a1a })); this.scene.add(m);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.1, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x999999 })); tip.position.z = len / 2; m.add(tip);
+    const d = from.distanceTo(to), dur = Math.max(0.08, d / 32), c = new THREE.Color(col);
+    if (el === 'frost' && DARK) { const h = iceHead(heavy); h.position.z = len / 2 + 0.05; m.add(h); tip.visible = false; }   // a crystal head
+    if (el) { // an element arrow: its head glows in the element's colour
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(heavy ? 0.09 : 0.06, 8, 6), new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(2.4), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+      glow.position.z = len / 2 + 0.03; m.add(glow);
+    }
+    m.position.copy(from); m.lookAt(to);
+    const FIRE = el === 'fire' && DARK;   // a burning head of real flame (fire.js)
+    this.transients.push({ obj: m, t: 0, dur, onUpdate: k => { m.position.lerpVectors(from, to, k); m.position.y += Math.sin(k * Math.PI) * d * 0.03;
+      if (FIRE) this.fire.arrowTick(m.position, heavy);
+      else if (el) this.trail(m.position, el, heavy);
+      else if (heavy || Math.random() < 0.5) this.add.spawn(m.position.x, m.position.y, m.position.z, 0, 0, 0, 0.25, heavy ? 0.25 : 0.12, 0.02, [c.r, c.g, c.b, 0.8], [c.r, c.g, c.b, 0]); },
+      onEnd: () => FIRE ? this.fire.hit(to, heavy) : el ? this.impact(to, el, heavy) : this.sparks(to, heavy ? 12 : 5) });
+  }
+  // what an element arrow leaves behind in flight
+  trail(p, el, heavy) {
+    const n = heavy ? 3 : 2;
+    for (let i = 0; i < n; i++) {
+      if (el === 'fire') this.add.spawn(p.x + R(-0.04, 0.04), p.y, p.z + R(-0.04, 0.04), R(-0.2, 0.2), R(0.4, 1.1), R(-0.2, 0.2), R(0.25, 0.45), heavy ? R(0.22, 0.34) : R(0.14, 0.22), 0.03, [1, 0.62, 0.22, 0.95], [0.85, 0.15, 0.02, 0]);
+      else if (el === 'lightning') this.add.spawn(p.x + R(-0.12, 0.12), p.y + R(-0.12, 0.12), p.z + R(-0.12, 0.12), R(-1.5, 1.5), R(-1, 1), R(-1.5, 1.5), R(0.06, 0.14), 0.07, 0.02, [0.92, 0.95, 1, 1], [0.5, 0.6, 1, 0]);
+      else if (el === 'poison') this.norm.spawn(p.x, p.y, p.z, R(-0.1, 0.1), R(-0.6, -0.1), R(-0.1, 0.1), R(0.3, 0.55), R(0.07, 0.11), 0.03, [0.6, 0.64, 0.22, 0.9], [0.4, 0.44, 0.12, 0], 4);
+      else if (el === 'frost') { this.norm.spawn(p.x + R(-0.05, 0.05), p.y, p.z + R(-0.05, 0.05), R(-0.15, 0.15), R(-0.1, 0.15), R(-0.15, 0.15), R(0.35, 0.6), R(0.07, 0.12), 0.02, [0.88, 0.93, 0.96, 0.85], [0.8, 0.86, 0.9, 0]);
+        if (DARK) this.add.spawn(p.x + R(-0.08, 0.08), p.y + R(-0.08, 0.08), p.z + R(-0.08, 0.08), R(-0.3, 0.3), R(-0.6, 0.1), R(-0.3, 0.3), R(0.2, 0.4), R(0.05, 0.1), 0.02, [0.8, 0.92, 1, 1], [0.6, 0.8, 1, 0]); }   // glittering ice dust off the crystal head
+    }
+  }
+  // an element arrow landing: each element hits differently
+  impact(p, el, heavy = false) {
+    const k = heavy ? 1.6 : 1;
+    if (el === 'fire') { for (let i = 0; i < 14 * k; i++) this.add.spawn(p.x, p.y, p.z, R(-2, 2), R(0.5, 3), R(-2, 2), R(0.25, 0.5), R(0.2, 0.35), 0.04, [1, 0.7, 0.3, 1], [0.9, 0.2, 0.02, 0], 2, 1.5);
+      this.flash.color.set(0xff8a3a); this.flash.position.copy(p); this.flash.intensity = Math.max(this.flash.intensity, 14 * k); }
+    else if (el === 'lightning') { for (let i = 0; i < 3; i++) { const a = R(0, 6.28), to = p.clone().add(new THREE.Vector3(Math.cos(a) * R(0.5, 1.1), R(-0.6, 0.3), Math.sin(a) * R(0.5, 1.1))); this.arc(p, to, true); } }
+    else if (el === 'poison') { for (let i = 0; i < 16 * k; i++) this.norm.spawn(p.x, p.y, p.z, R(-1.6, 1.6), R(0.5, 2.2), R(-1.6, 1.6), R(0.4, 0.8), R(0.08, 0.14), 0.04, [0.62, 0.66, 0.22, 0.95], [0.4, 0.44, 0.12, 0], 7);
+      this.norm.spawn(p.x, p.y, p.z, 0, 0.3, 0, 0.9, 0.3, 1.0, [0.5, 0.54, 0.2, 0.35], [0.45, 0.48, 0.18, 0], 0, 1); }
+    else if (el === 'frost') { for (let i = 0; i < 12 * k; i++) this.norm.spawn(p.x, p.y, p.z, R(-2.5, 2.5), R(0, 2), R(-2.5, 2.5), R(0.3, 0.55), R(0.06, 0.11), 0.02, [0.88, 0.94, 0.97, 0.95], [0.7, 0.8, 0.86, 0], 6, 1);
+      this.add.spawn(p.x, p.y, p.z, 0, 0, 0, 0.18, 0.5, 0.05, [0.85, 0.92, 1, 0.6], [0.6, 0.75, 0.9, 0]); }
+  }
+  // the moment of casting: a short flare in the archer's hand
+  castFlash(p, el) {
+    const c = new THREE.Color({ fire: 0xffa04a, lightning: 0xb8c8ff, poison: 0xa8b04a, frost: 0xd4e4ec }[el] || 0xffe2a0);
+    for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28; this.add.spawn(p.x, p.y, p.z, Math.cos(a) * 1.4, R(-0.3, 0.6), Math.sin(a) * 1.4, R(0.2, 0.35), 0.12, 0.02, [c.r, c.g, c.b, 1], [c.r, c.g, c.b, 0], 0, 3); }
+    this.flash.color.copy(c); this.flash.position.copy(p); this.flash.intensity = Math.max(this.flash.intensity, 10);
+  }
+  // while an archer's buff lasts: a slow swirl of its element around them
+  buffAura(p, el, dt) {
+    if (el === 'fire' && DARK) this.fire.sigil(p, p, dt);   // Kindle: the fire sigil turning at their feet (p is the same object every frame)
+    if (Math.random() > dt * 22) return;
+    const a = performance.now() / 260 + R(0, 6.28), r = R(0.45, 0.65), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, y = R(0.2, 1.7);
+    if (el === 'fire') this.add.spawn(x, y, z, -Math.sin(a) * 0.6, R(0.6, 1.4), Math.cos(a) * 0.6, R(0.4, 0.7), R(0.1, 0.16), 0.02, [1, 0.62, 0.22, 0.9], [0.9, 0.2, 0.02, 0]);
+    else if (el === 'lightning') this.add.spawn(x, y, z, -Math.sin(a) * 2, R(-0.5, 0.5), Math.cos(a) * 2, R(0.12, 0.25), 0.08, 0.02, [0.9, 0.94, 1, 1], [0.5, 0.6, 1, 0]);
+    else if (el === 'poison') this.norm.spawn(x, y, z, 0, R(-0.4, -0.1), 0, R(0.5, 0.8), R(0.07, 0.1), 0.03, [0.6, 0.64, 0.22, 0.85], [0.4, 0.44, 0.12, 0], 3);
+    else if (el === 'frost') this.norm.spawn(x, y, z, -Math.sin(a) * 0.4, R(-0.1, 0.2), Math.cos(a) * 0.4, R(0.6, 1), R(0.06, 0.1), 0.02, [0.88, 0.93, 0.96, 0.85], [0.8, 0.86, 0.9, 0]);
+  }
+  // spikes of ice bursting from the ground in a ring (Frost Nova, a sprung Frost Trap)
+  iceSpikes(pos, radius, n = 14) {
+    const mat = new THREE.MeshStandardMaterial({ color: 0xc8dce6, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85, flatShading: true });
+    for (let i = 0; i < n; i++) {
+      const a = i / n * 6.28 + R(-0.15, 0.15), r = radius * R(0.55, 1), h = R(0.6, 1.2);
+      const m = new THREE.Mesh(new THREE.ConeGeometry(R(0.12, 0.2), h, 5), mat.clone()); m.position.set(pos.x + Math.cos(a) * r, 0, pos.z + Math.sin(a) * r);
+      m.rotation.set(R(-0.3, 0.3), 0, R(-0.3, 0.3)); this.scene.add(m);
+      this.transients.push({ obj: m, t: 0, dur: 1.4, onUpdate: k => { const up = Math.min(1, k * 8); m.scale.set(1, up, 1); m.position.y = h / 2 * up - (k > 0.7 ? (k - 0.7) * 2 * h : 0); m.material.opacity = 0.85 * (k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1); } });
+    }
+  }
+  // a burning rock falling from the sky (Meteor Arrow)
+  meteor(at, delay) {
+    const from = at.clone().add(new THREE.Vector3(-4, 14, 3)), rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff8a3a).multiplyScalar(2) }));
+    rock.position.copy(from); this.scene.add(rock);
+    this.transients.push({ obj: rock, t: 0, dur: delay, onUpdate: k => { rock.position.lerpVectors(from, at, k * k); rock.rotation.x += 0.2;
+      for (let i = 0; i < 4; i++) this.add.spawn(rock.position.x + R(-0.2, 0.2), rock.position.y + R(-0.2, 0.2), rock.position.z + R(-0.2, 0.2), R(-0.4, 0.4), R(0, 0.8), R(-0.4, 0.4), R(0.3, 0.6), R(0.4, 0.7), 0.1, [1, 0.6, 0.2, 1], [0.6, 0.1, 0, 0]);
+      this.norm.spawn(rock.position.x, rock.position.y, rock.position.z, 0, 0.3, 0, R(1, 1.6), 0.4, 1.2, [0.15, 0.13, 0.12, 0.5], [0.3, 0.3, 0.3, 0]);
+      this.flash.color.set(0xff8a3a); this.flash.position.copy(rock.position); this.flash.intensity = 18; } });
+  }
+  // a status taking hold: a short burst in the element's colour
+  // crescent slash in front of a character
+  slash(pos, rot, radius = 2.6, col = 0xffd8a0) {
+    const g = new THREE.RingGeometry(radius * 0.55, radius, 32, 1, -1.1, 2.2); g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.6), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    m.position.set(pos.x, 1.0, pos.z); m.rotation.y = rot - Math.PI / 2; this.scene.add(m);
+    this.transients.push({ obj: m, t: 0, dur: 0.3, onUpdate: k => { m.material.opacity = 0.8 * (1 - k); m.rotation.y = rot - Math.PI / 2 - 0.6 + k * 1.2; } });
+  }
+  // expanding ground shockwave
+  shock(pos, radius = 4, col = 0xffb060) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.5), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.position.set(pos.x, 0.06, pos.z); this.scene.add(m);
+    this.transients.push({ obj: m, t: 0, dur: 0.45, onUpdate: k => { m.scale.setScalar(0.3 + k * radius); m.material.opacity = 0.9 * (1 - k); } });
+    for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, sp = R(3, 7); this.norm.spawn(pos.x, 0.15, pos.z, Math.cos(a) * sp, R(0.5, 2), Math.sin(a) * sp, R(0.6, 1.1), 0.4, 1.4, [0.55, 0.5, 0.42, 0.5], [0.55, 0.5, 0.42, 0], 3, 3); }
+    this.flash.color.set(col); this.flash.position.set(pos.x, 1, pos.z); this.flash.intensity = 25;
+  }
+  // a boss about to hit an area: a red circle filling in until it lands (t seconds)
+  warn(x, z, r, t) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.93, r, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.85, depthWrite: false }));
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xc81a10, transparent: true, opacity: 0.22, depthWrite: false }));
+    const g = new THREE.Group(); g.add(ring, fill); g.position.set(x, 0.06, z); g.renderOrder = 3; this.scene.add(g);
+    this.transients.push({ obj: g, t: 0, dur: t, onUpdate: k => { fill.scale.setScalar(Math.max(0.01, k)); fill.material.opacity = 0.22 + 0.25 * k; ring.material.opacity = 0.6 + 0.3 * Math.sin(k * 30); } });
+  }
+  // a charge about to come along a line
+  warnLine(x1, z1, x2, z2, t) {
+    const L = Math.hypot(x2 - x1, z2 - z1), m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, L).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.3, depthWrite: false }));
+    m.position.set((x1 + x2) / 2, 0.06, (z1 + z2) / 2); m.rotation.y = Math.atan2(x2 - x1, z2 - z1); this.scene.add(m);
+    this.transients.push({ obj: m, t: 0, dur: t + 0.6, onUpdate: k => { m.material.opacity = 0.18 + 0.2 * Math.abs(Math.sin(k * 14)); } });
+  }
+  dustBurst(p, r) { for (let i = 0; i < 50; i++) { const a = Math.random() * 6.28, sp = R(2, 6); this.norm.spawn(p.x + Math.cos(a) * r * 0.3, 0.2, p.z + Math.sin(a) * r * 0.3, Math.cos(a) * sp, R(1, 3), Math.sin(a) * sp, R(0.8, 1.5), R(0.4, 0.7), R(1.2, 2), [0.42, 0.38, 0.32, 0.6], [0.35, 0.32, 0.28, 0], 2, 2.5); } }
+  aura(pos, col = 0xff5a3a) {
+    const c = new THREE.Color(col);
+    for (let i = 0; i < 50; i++) { const a = i / 50 * 6.28; this.add.spawn(pos.x + Math.cos(a) * 0.5, 0.2, pos.z + Math.sin(a) * 0.5, Math.cos(a) * 2.5, R(1, 3), Math.sin(a) * 2.5, R(0.5, 0.9), 0.3, 0.05, [c.r, c.g, c.b, 1], [c.r, c.g, c.b, 0], 0, 2); }
+    this.shock(pos, 3, col);
+  }
+  boom(pos, col = 0xff7a2a) {
+    const c = new THREE.Color(col);
+    for (let i = 0; i < 70; i++) this.add.spawn(pos.x, 0.5, pos.z, R(-5, 5), R(1, 6), R(-5, 5), R(0.3, 0.7), R(0.4, 0.8), 0.1, [1, 0.8, 0.4, 1], [c.r, c.g * 0.4, 0, 0], 4, 2);
+    for (let i = 0; i < 25; i++) this.norm.spawn(pos.x, 0.5, pos.z, R(-2, 2), R(1, 3), R(-2, 2), R(1, 2), 0.6, 2, [0.25, 0.22, 0.2, 0.6], [0.4, 0.4, 0.4, 0], -0.3, 1);
+    this.flash.color.set(col); this.flash.position.set(pos.x, 1.5, pos.z); this.flash.intensity = 40;
+  }
+  rain(pos, radius, waves = 3, col = 0xffe2a0, el = null) {
+    for (let w = 0; w < waves; w++) setTimeout(() => { for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * radius;
+      const to = new THREE.Vector3(pos.x + Math.cos(a) * r, 0.05, pos.z + Math.sin(a) * r), from = to.clone().add(new THREE.Vector3(R(-1, 1), 9, R(-1, 1)));
+      setTimeout(() => this.arrow(from, to, false, col, el), Math.random() * 250); } }, w * 350);
+  }
+  // ---- archer path elements (docs/archer-paths.md): kept muted to sit in the dark palette
+  // a forked lightning arc from one enemy to the next: a few jagged lines, gone in a blink
+  arc(from, to, small = false) {
+    if (!small) for (let i = 0; i <= 6; i++) { const p = from.clone().lerp(to, i / 6); this.add.spawn(p.x, p.y, p.z, 0, 0, 0, 0.16, 0.32, 0.1, [0.75, 0.82, 1, 0.55], [0.5, 0.6, 1, 0]); }
+    for (let f = 0; f < (small ? 1 : 3); f++) {
+      const pts = [from.clone()], n = 7;
+      for (let i = 1; i < n; i++) { const k = i / n, p = from.clone().lerp(to, k); p.x += R(-0.25, 0.25); p.y += R(-0.2, 0.3); p.z += R(-0.25, 0.25); pts.push(p); }
+      pts.push(to.clone());
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: f ? 0x8aa4ff : 0xe8eeff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }));
+      this.scene.add(line); this.transients.push({ obj: line, t: 0, dur: 0.14 + f * 0.05 });
+    }
+    if (small) return;
+    for (let i = 0; i < 10; i++) this.add.spawn(to.x, to.y, to.z, R(-3, 3), R(-1, 3), R(-3, 3), R(0.1, 0.25), 0.1, 0.02, [0.85, 0.9, 1, 1], [0.5, 0.6, 1, 0], 6);
+    this.flash.color.set(0x8aa4ff); this.flash.position.copy(to); this.flash.intensity = 18;
+  }
+  // a bolt from the sky (Stormcaller)
+  skyBolt(p) {
+    const top = new THREE.Vector3(p.x + R(-0.6, 0.6), 9, p.z + R(-0.6, 0.6)), to = new THREE.Vector3(p.x, 0.1, p.z);
+    this.arc(top, to); this.shock(to, 2.2, 0x8aa4ff);
+  }
+  // Ice Shot's shards flying on behind the target
+  shards(from, at, reach = 6, spread = 0.5) { // spread: half the cone's angle; π for a full ring
+    const dir = at.clone().sub(from).setY(0).normalize();
+    for (let i = 0; i < (spread > 1 ? 60 : 30); i++) { const a = R(-spread, spread), sp = R(6, 14), vx = dir.x * Math.cos(a) - dir.z * Math.sin(a), vz = dir.x * Math.sin(a) + dir.z * Math.cos(a);
+      this.norm.spawn(at.x, at.y, at.z, vx * sp, R(0, 1.5), vz * sp, reach / sp, R(0.08, 0.14), 0.03, [0.86, 0.92, 0.95, 0.95], [0.7, 0.8, 0.86, 0], 2, 0.5); }
+    for (let i = 0; i < 6; i++) this.add.spawn(at.x, at.y, at.z, R(-1, 1), R(0, 1), R(-1, 1), R(0.15, 0.3), 0.2, 0.02, [0.9, 0.95, 1, 0.7], [0.6, 0.75, 0.9, 0]);
+  }
+  // a dense trail along a straight line (Incendiary Shot, Phoenix Arrow)
+  streak(from, to, col, big = false) {
+    const c = new THREE.Color(col), n = big ? 90 : 40;
+    for (let i = 0; i < n; i++) { const k = i / n, x = from.x + (to.x - from.x) * k, y = from.y + (to.y - from.y) * k, z = from.z + (to.z - from.z) * k;
+      setTimeout(() => this.add.spawn(x + R(-0.1, 0.1), y + R(-0.1, 0.1), z + R(-0.1, 0.1), R(-0.3, 0.3), R(0.3, 1.2), R(-0.3, 0.3), R(0.3, 0.7), big ? R(0.35, 0.6) : R(0.18, 0.3), 0.04, [c.r, c.g, c.b, 0.9], [c.r * 0.8, c.g * 0.3, c.b * 0.1, 0]), k * from.distanceTo(to) / 36 * 1000); }
+  }
+  // lasting ground skills: shown from the server's 'zone' event until 'zoneend' (or their time runs out)
+  zoneStart(id, k, x, z, r, dur, vx = 0, vz = 0) {
+    let mesh = null;
+    if (k === 'fire' && DARK) this.fire.scorch({ x, z }, r * 1.05, dur + 1, 1.1);   // burnt ground; the flames come in tickZones
+    else if (k === 'glacial' || k === 'blizzard' || k === 'fire') { // a disc on the ground: rime for frost, scorch for fire
+      const col = k === 'fire' ? 0x1a0e08 : 0xb8ccd6;
+      mesh = new THREE.Mesh(new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false }));
+      mesh.position.set(x, 0.035, z); this.scene.add(mesh);
+    } else if (k === 'rod') { // the storm rod: an arrow standing in the ground, crackling
+      mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.3, 5), new THREE.MeshBasicMaterial({ color: 0xc8d4ff })); mesh.position.set(x, 0.65, z); this.scene.add(mesh);
+    } else if (k === 'trap' && DARK) { mesh = this.frost.trap(x, z); this.scene.add(mesh);
+    } else if (k === 'trap') { // a pale iron ring set in the ground, spikes up
+      mesh = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.06, 6, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9fb4be, roughness: 0.4, metalness: 0.6 })); mesh.position.set(x, 0.05, z); this.scene.add(mesh);
+    } else if (k === 'orb') { // a slow, crackling ball of lightning
+      mesh = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x9ab4ff).multiplyScalar(2.2), transparent: true, opacity: 0.9 })); mesh.position.set(x, 1.1, z); this.scene.add(mesh);
+    }
+    let cloud = null, hail = null, showAt = 0;
+    if (k === 'blizzard' && DARK) { cloud = this.frost.cloud(x, z, r); this.scene.add(cloud); this.frost.decal({ x, z }, r * 1.05, dur + 1); hail = this.frost.hail(x, z, r); this.scene.add(hail); }
+    // the thing is still on its way: the trap tumbling through the air (frost.throwTrap), the orb rising to open the Blizzard (frost.orb)
+    if (DARK && (k === 'trap' || k === 'blizzard')) { showAt = k === 'trap' ? 0.72 : 1.2; for (const o of [mesh, cloud, hail]) if (o) o.visible = false; }
+    (this.zones ||= new Map()).set(id, { k, x, z, r, t: 0, dur, mesh, vx, vz, cloud, hail, showAt });
+  }
+  zoneEnd(id) {
+    const Z = this.zones?.get(id); if (!Z) return;
+    for (const o of [Z.mesh, Z.cloud, Z.hail]) if (o) { this.scene.remove(o); if (o.userData.dispose) o.userData.dispose(); else { o.geometry?.dispose(); o.material?.dispose(); } }
+    this.zones.delete(id);
+  }
+  tickZones(dt, zone) {
+    if (!this.zones) return;
+    for (const [id, Z] of this.zones) {
+      Z.t += dt; if (Z.t > Z.dur + 0.5) { this.zoneEnd(id); continue; }
+      if (Z.vx || Z.vz) { Z.x += Z.vx * dt; Z.z += Z.vz * dt; Z.mesh?.position.set(Z.x, 1.1 + Math.sin(Z.t * 9) * 0.06, Z.z); }
+      const on = rate => Math.random() < rate * dt * Z.r, pt = () => { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * Z.r; return [Z.x + Math.cos(a) * d, Z.z + Math.sin(a) * d]; };
+      if (Z.showAt) { const show = Z.t >= Z.showAt; for (const o of [Z.mesh, Z.cloud, Z.hail]) if (o && o.visible !== show) { o.visible = show; if (show && Z.k === 'trap') this.frost.decal({ x: Z.x, z: Z.z }, 1.2, 1.5); } }
+      const fade = Math.max(0, Math.min(1, (Z.t - Z.showAt) * 1.5, (Z.dur - Z.t) * 1.5));
+      Z.mesh?.userData.tick?.(Z.t); Z.cloud?.userData.tick(Z.t, fade); Z.hail?.userData.tick(dt, fade);
+      if (Z.mesh?.material?.opacity != null && Z.k !== 'rod') Z.mesh.material.opacity = Math.min(1, Z.t * 3, (Z.dur - Z.t) * 2) * (Z.k === 'fire' ? 0.55 : 0.35);
+      if (Z.k === 'fire' && DARK) this.fire.ground(Z.x, Z.z, Z.r, dt, Math.max(0, Math.min(1, Z.t * 3, (Z.dur - Z.t) * 1.5)));   // flames through it, a wall of flame round the rim
+      else if (Z.k === 'fire') { if (on(14)) { const [x, z] = pt(); this.add.spawn(x, 0.1, z, R(-0.1, 0.1), R(1, 2), R(-0.1, 0.1), R(0.35, 0.7), R(0.4, 0.7), 0.08, [1, 0.6, 0.2, 0.9], [0.9, 0.15, 0.02, 0]); }
+        if (on(2)) { const [x, z] = pt(); this.norm.spawn(x, 0.8, z, R(-0.2, 0.2), R(0.5, 1), R(-0.2, 0.2), R(1.5, 2.5), 0.5, 1.6, [0.2, 0.18, 0.16, 0.35], [0.3, 0.3, 0.3, 0], -0.05, 0.4); }
+        if (Math.random() < dt * 8) { this.flash.color.set(0xff8a3a); this.flash.position.set(Z.x, 1, Z.z); this.flash.intensity = Math.max(this.flash.intensity, 10); } }
+      else if (Z.k === 'gas') { if (on(4)) { const [x, z] = pt(); this.norm.spawn(x, R(0.2, 0.9), z, R(-0.3, 0.3), R(0, 0.25), R(-0.3, 0.3), R(1.4, 2.4), R(0.8, 1.2), R(1.6, 2.2), [0.48, 0.52, 0.2, 0.32], [0.4, 0.44, 0.16, 0], 0, 0.6); } }
+      else if (Z.k === 'glacial') { if (on(6)) { const [x, z] = pt(); this.norm.spawn(x, 0.1, z, R(-0.1, 0.1), R(0.1, 0.4), R(-0.1, 0.1), R(1, 1.8), 0.35, 0.9, [0.84, 0.9, 0.93, 0.4], [0.8, 0.86, 0.9, 0], 0, 0.5); } }
+      else if (Z.k === 'blizzard' && Z.t >= Z.showAt) { if (on(16)) { const [x, z] = pt(); this.norm.spawn(x, R(3, 5), z, R(-1.5, -0.5), R(-3, -2), R(-0.5, 0.5), R(1.2, 1.8), R(0.05, 0.1), 0.05, [0.9, 0.94, 0.96, 0.85], [0.85, 0.9, 0.94, 0]); }
+        if (Math.random() < dt * (DARK ? 6 : 2.5)) { const [x, z] = pt(); this.arrow(new THREE.Vector3(x - 1, 7, z), new THREE.Vector3(x, 0.05, z), false, 0xd4e4ec, DARK ? 'frost' : null); }   // ice arrows out of the cloud, bursting where they land
+        if (DARK && on(10)) { const a = Z.t * 2 + Math.random() * 6.28, d = Math.random() * Z.r; this.norm.spawn(Z.x + Math.cos(a) * d, R(0.3, 2.5), Z.z + Math.sin(a) * d, -Math.sin(a) * 3, R(-0.3, 0.3), Math.cos(a) * 3, R(0.8, 1.4), R(0.08, 0.14), 0.05, [0.92, 0.95, 0.97, 0.8], [0.88, 0.92, 0.95, 0]); } }   // snow whirling round
+      else if (Z.k === 'orb') { for (let i = 0; i < 3; i++) this.add.spawn(Z.x + R(-0.2, 0.2), 1.1 + R(-0.2, 0.2), Z.z + R(-0.2, 0.2), R(-1.5, 1.5), R(-1, 1.5), R(-1.5, 1.5), R(0.1, 0.25), 0.12, 0.02, [0.85, 0.9, 1, 1], [0.5, 0.6, 1, 0]);
+        this.flash.color.set(0x8aa4ff); this.flash.position.set(Z.x, 1.2, Z.z); this.flash.intensity = Math.max(this.flash.intensity, 14); }
+      else if (Z.k === 'trap') { if (Math.random() < dt * 3) this.norm.spawn(Z.x + R(-0.4, 0.4), 0.1, Z.z + R(-0.4, 0.4), 0, R(0.1, 0.3), 0, R(0.8, 1.3), 0.2, 0.5, [0.84, 0.9, 0.93, 0.5], [0.8, 0.86, 0.9, 0]); }
+      else if (Z.k === 'rod' && Math.random() < dt * 10) this.add.spawn(Z.x + R(-0.1, 0.1), R(0.8, 1.3), Z.z + R(-0.1, 0.1), R(-1, 1), R(-0.5, 1), R(-1, 1), R(0.1, 0.2), 0.1, 0.02, [0.85, 0.9, 1, 1], [0.5, 0.6, 1, 0]);
+    }
+  }
+  // a status taking hold: a short burst in the element's colour
+  statusBurst(p, k) {
+    if (k === 'mark') { this.shock(new THREE.Vector3(p.x, 0, p.z), 1.6, 0x8aa4ff); for (let i = 0; i < 14; i++) this.add.spawn(p.x, 2.2, p.z, R(-1, 1), R(0, 1), R(-1, 1), R(0.2, 0.4), 0.1, 0.02, [0.85, 0.9, 1, 1], [0.5, 0.6, 1, 0]); }
+    else if (k === 'ign') { for (let i = 0; i < 16; i++) this.add.spawn(p.x + R(-0.2, 0.2), p.y + R(-0.3, 0.3), p.z + R(-0.2, 0.2), R(-0.6, 0.6), R(0.8, 2.2), R(-0.6, 0.6), R(0.3, 0.6), R(0.2, 0.35), 0.04, [1, 0.62, 0.22, 0.9], [0.9, 0.15, 0.02, 0]); }
+    else if (k === 'chill') { for (let i = 0; i < 14; i++) this.norm.spawn(p.x + R(-0.3, 0.3), p.y + R(-0.4, 0.4), p.z + R(-0.3, 0.3), R(-0.4, 0.4), R(-0.2, 0.4), R(-0.4, 0.4), R(0.5, 0.9), 0.12, 0.3, [0.82, 0.88, 0.9, 0.7], [0.75, 0.84, 0.88, 0]); }
+    else if (k === 'frz') {
+      for (let i = 0; i < 26; i++) this.norm.spawn(p.x, p.y, p.z, R(-2, 2), R(0, 2.5), R(-2, 2), R(0.4, 0.8), R(0.08, 0.16), 0.02, [0.86, 0.92, 0.95, 0.95], [0.7, 0.8, 0.86, 0], 7);
+      for (let i = 0; i < 6; i++) this.add.spawn(p.x + R(-0.3, 0.3), p.y + R(-0.4, 0.6), p.z + R(-0.3, 0.3), 0, 0, 0, R(0.15, 0.3), 0.18, 0.02, [0.9, 0.95, 1, 0.8], [0.6, 0.75, 0.9, 0]);
+    }
+  }
+  // ongoing statuses, called every frame while one is on: embers, dull green drips, frost motes
+  statusTick(p, flags, dt, body) {   // body: [label height, half-width, height] of the creature (BODY in main.js)
+    const on = rate => Math.random() < rate * dt;
+    if (flags & 1 && DARK) this.fire.body(p, body?.[1] ?? 0.55, body?.[2] ?? 1.8, dt);   // flames licking up it
+    else if (flags & 1) { if (on(26)) this.add.spawn(p.x + R(-0.25, 0.25), R(0.4, 1.6), p.z + R(-0.25, 0.25), R(-0.2, 0.2), R(0.8, 1.8), R(-0.2, 0.2), R(0.35, 0.7), R(0.18, 0.3), 0.04, [1, 0.6, 0.2, 0.85], [0.8, 0.12, 0.02, 0]);
+      if (on(5)) this.norm.spawn(p.x, 1.7, p.z, R(-0.1, 0.1), R(0.5, 0.9), R(-0.1, 0.1), R(1, 1.8), 0.25, 0.7, [0.2, 0.18, 0.16, 0.35], [0.3, 0.3, 0.3, 0], -0.05, 0.5); }
+    if (flags & 2 && on(9)) this.norm.spawn(p.x + R(-0.25, 0.25), R(0.6, 1.5), p.z + R(-0.25, 0.25), R(-0.1, 0.1), R(-0.4, 0), R(-0.1, 0.1), R(0.5, 0.9), R(0.07, 0.12), 0.03, [0.6, 0.64, 0.22, 0.85], [0.42, 0.46, 0.14, 0], 5);
+    if (flags & 16 && on(14)) { const a = performance.now() / 300 + Math.random() * 0.4; this.add.spawn(p.x + Math.cos(a) * 0.45, 2.25, p.z + Math.sin(a) * 0.45, 0, 0.1, 0, R(0.3, 0.5), 0.12, 0.04, [0.75, 0.82, 1, 1], [0.5, 0.6, 1, 0]); }
+    if (flags & 4 && on(10)) this.norm.spawn(p.x + R(-0.35, 0.35), R(0.2, 1.7), p.z + R(-0.35, 0.35), R(-0.1, 0.1), R(-0.15, 0.1), R(-0.1, 0.1), R(0.7, 1.2), R(0.05, 0.09), 0.02, [0.84, 0.9, 0.93, 0.8], [0.8, 0.86, 0.9, 0]);
+  }
+  sparkle(pos, col) { const c = new THREE.Color(col); for (let i = 0; i < 18; i++) this.add.spawn(pos.x, 0.3, pos.z, R(-1, 1), R(1, 3), R(-1, 1), R(0.4, 0.8), 0.15, 0.03, [c.r, c.g, c.b, 1], [c.r, c.g, c.b, 0], 3); }
+  blood(p, n = 14) { for (let i = 0; i < n; i++) this.norm.spawn(p.x, p.y, p.z, R(-1.5, 1.5), R(0.5, 2.5), R(-1.5, 1.5), R(0.4, 0.8), R(0.12, 0.2), 0.05, [0.45, 0.02, 0.02, 0.95], [0.25, 0.0, 0.0, 0], 9, 0.5); }
+  // ice golems: chips of ice instead of blood, and a burst of shards and frost when one shatters (s: its size)
+  iceChips(p, n = 10) { for (let i = 0; i < n; i++) this.norm.spawn(p.x, p.y, p.z, R(-2, 2), R(0.8, 3), R(-2, 2), R(0.35, 0.7), R(0.06, 0.12), 0.03, [0.82, 0.94, 1, 1], [0.6, 0.85, 1, 0], 9, 0.3); }
+  shatter(p, s = 1) {
+    for (let i = 0; i < 46 * s; i++) { const a = Math.random() * 6.28, sp = R(1.5, 5) * Math.sqrt(s); this.norm.spawn(p.x + R(-0.3, 0.3) * s, R(0.3, 1.8) * s, p.z + R(-0.3, 0.3) * s, Math.cos(a) * sp, R(1, 4.5), Math.sin(a) * sp, R(0.6, 1.2), R(0.1, 0.22) * Math.sqrt(s), 0.04, [0.78, 0.92, 1, 1], [0.55, 0.8, 1, 0], 10, 0.4); }
+    for (let i = 0; i < 16 * s; i++) this.add.spawn(p.x + R(-0.5, 0.5) * s, R(0.4, 2) * s, p.z + R(-0.5, 0.5) * s, R(-1.5, 1.5), R(0.5, 2), R(-1.5, 1.5), R(0.3, 0.6), R(0.08, 0.16), 0.02, [0.7, 0.9, 1, 1], [0.3, 0.6, 1, 0], 2);   // glints
+    for (let i = 0; i < 10 * s; i++) this.norm.spawn(p.x + R(-0.6, 0.6) * s, R(0.2, 1) * s, p.z + R(-0.6, 0.6) * s, R(-0.6, 0.6), R(0.1, 0.5), R(-0.6, 0.6), R(1.2, 2), R(0.5, 0.9) * s, R(1.4, 2.2) * s, [0.88, 0.95, 1, 0.3], [0.88, 0.95, 1, 0], 0, 0.6);   // frost cloud
+  }
+  sparks(p, n = 8) { for (let i = 0; i < n; i++) this.add.spawn(p.x, p.y, p.z, R(-3, 3), R(0, 3), R(-3, 3), R(0.15, 0.35), 0.12, 0.02, [1, 0.9, 0.6, 1], [1, 0.4, 0.1, 0], 8); }
+  heal(p) { for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, r = R(0.2, 0.6); this.add.spawn(p.x + Math.cos(a) * r, p.y + R(0, 0.4), p.z + Math.sin(a) * r, 0, R(0.8, 1.8), 0, R(0.6, 1.1), 0.18, 0.04, [0.4, 1, 0.5, 0.9], [0.2, 0.8, 0.3, 0]); } }
+  levelUp(p) {
+    for (let i = 0; i < 80; i++) { const a = i / 80 * 6.28; this.add.spawn(p.x + Math.cos(a) * 0.6, p.y + 0.1, p.z + Math.sin(a) * 0.6, Math.cos(a) * 0.6, R(1.5, 3.5), Math.sin(a) * 0.6, R(0.8, 1.4), 0.25, 0.05, [1, 0.85, 0.4, 1], [1, 0.6, 0.1, 0]); }
+    this.flash.position.set(p.x, p.y + 1, p.z); this.flash.intensity = 20;
+  }
+  dust(p) { for (let i = 0; i < 2; i++) this.norm.spawn(p.x + R(-0.15, 0.15), 0.05, p.z + R(-0.15, 0.15), R(-0.3, 0.3), R(0.2, 0.5), R(-0.3, 0.3), R(0.5, 0.9), 0.15, 0.5, [0.55, 0.5, 0.42, 0.25], [0.55, 0.5, 0.42, 0], 0, 2); }
+  portal(p) { for (let i = 0; i < 25; i++) this.norm.spawn(p.x + R(-0.4, 0.4), R(0.1, 1.6), p.z + R(-0.4, 0.4), R(-0.3, 0.3), R(0.1, 0.4), R(-0.3, 0.3), R(0.5, 1), 0.3, 0.9, [0.9, 0.85, 0.7, 0.3], [0.9, 0.85, 0.7, 0], 0, 1); }
+
+  update(dt, zone, time) {
+    for (const e of this.emitters) {
+      if (e.zone !== zone || !e.rate) continue;
+      let a = (this.acc.get(e) || 0) + dt * e.rate;
+      while (a >= 1) { a -= 1; this.emit(e); }
+      this.acc.set(e, a);
+    }
+    this.tickZones(dt, zone); this.frost.update(dt); this.fire.update(dt, this.camera);
+    this.add.update(dt); this.norm.update(dt);
+    this.flash.intensity *= Math.max(0, 1 - dt * 14);
+    this.markerT += dt * 2.2; const m = this.markerT;
+    this.marker.material.opacity = Math.max(0, 1 - m) * 0.9; this.marker.scale.setScalar(1 + m * 0.8);
+    for (let i = this.transients.length - 1; i >= 0; i--) {
+      const t = this.transients[i]; t.t += dt;
+      if (t.onUpdate) t.onUpdate(Math.min(1, t.t / t.dur)); else t.obj.material.opacity = Math.max(0, 1 - t.t / t.dur);
+      if (t.t > t.dur) { t.onEnd?.(); this.scene.remove(t.obj); free(t.obj); this.transients.splice(i, 1); }
+    }
+    this.targetRing.rotation.y = time * 1.5;
+  }
+  emit(e) {
+    const p = e.pos, s = e.scale || 1;
+    if (e.type === 'fire') {
+      const a = Math.random() * 6.28, r = Math.random() * 0.3 * s, g = e.color === 'green';
+      this.add.spawn(p.x + Math.cos(a) * r, p.y, p.z + Math.sin(a) * r, R(-0.1, 0.1), R(1.0, 2.0) * s, R(-0.1, 0.1), R(0.35, 0.8), R(0.45, 0.75) * s, 0.08, g ? [0.35, 1, 0.5, 0.9] : [1, 0.62, 0.22, 0.9], g ? [0.05, 0.5, 0.25, 0] : [0.9, 0.15, 0.02, 0]);
+      if (Math.random() < 0.15) this.add.spawn(p.x, p.y + 0.2, p.z, R(-0.4, 0.4), R(1.5, 3), R(-0.4, 0.4), R(0.8, 1.6), 0.07, 0.02, [1, 0.8, 0.4, 1], [1, 0.3, 0, 0], -0.2);
+    } else if (e.type === 'ember') {
+      this.add.spawn(p.x + R(-0.4, 0.4), p.y, p.z + R(-0.3, 0.3), R(-0.3, 0.3), R(0.8, 2.0), R(-0.3, 0.3), R(0.6, 1.4), 0.08, 0.02, [1, 0.7, 0.3, 1], [1, 0.2, 0, 0]);
+    } else if (e.type === 'wisps') {
+      // drifting will-o'-wisps: soft glowing motes, gold in town
+      const c = Math.random() < 0.7 ? [1, 0.8, 0.45, 0.9] : [0.55, 0.85, 1, 0.9];
+      this.add.spawn(p.x + R(-14, 14), R(0.4, 3.5), p.z + R(-14, 14), R(-0.3, 0.3), R(-0.05, 0.25), R(-0.3, 0.3), R(3, 6), R(0.08, 0.16), 0.02, c, [c[0], c[1], c[2], 0]);
+    } else if (e.type === 'motes') {
+      // sunlit dust drifting around the camera focus
+      this.add.spawn(p.x + R(-12, 12), R(0.3, 4), p.z + R(-12, 12), R(-0.15, 0.15), R(-0.05, 0.1), R(-0.15, 0.15), R(4, 8), 0.05, 0.05, [1, 0.92, 0.75, 0.55], [1, 0.9, 0.7, 0]);
+    } else if (e.type === 'snow') {   // flakes falling and drifting, round the emitter (Frostfang Glacier, its cave mouth)
+      const r = e.r || 14; this.norm.spawn(p.x + R(-r, r), R(5, 9), p.z + R(-r, r), R(-0.9, -0.3), R(-1.6, -1.0), R(-0.3, 0.3), R(4, 6.5), R(0.05, 0.11), 0.05, [1, 1, 1, 0.95], [0.92, 0.96, 1, 0]);
+    } else if (e.type === 'gust') {   // snow blown low along the ground by the wind (Frostfang Glacier)
+      const r = e.r || 14; this.norm.spawn(p.x + R(-r, r), R(0.05, 0.6), p.z + R(-r, r), R(-6.5, -3.5), R(0, 0.35), R(-1.4, -0.4), R(0.7, 1.3), R(0.05, 0.09), R(0.2, 0.4), [0.94, 0.97, 1, 0.5], [0.9, 0.95, 1, 0]);
+    } else if (e.type === 'mist') {   // cold mist rolling off ice (the Frozen Falls)
+      this.norm.spawn(p.x + R(-1.5, 1.5), p.y, p.z + R(-1.5, 1.5), R(-0.6, -0.1), R(0.05, 0.25), R(-0.3, 0.3), R(3, 5), R(1.0, 1.8), R(2.0, 3.0), [0.9, 0.96, 1, 0.22], [0.9, 0.96, 1, 0], 0, 0.4);
+    } else if (e.type === 'smoke') {
+      this.norm.spawn(p.x + R(-0.1, 0.1), p.y, p.z + R(-0.1, 0.1), R(0.1, 0.4), R(0.5, 0.9), R(-0.2, 0.1), R(3, 5.5), R(0.4, 0.6), R(2.2, 3.2), [0.42, 0.4, 0.38, 0.32], [0.6, 0.6, 0.6, 0], -0.02, 0.2);
+    }
+  }
+}

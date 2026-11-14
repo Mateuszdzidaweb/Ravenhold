@@ -1,0 +1,313 @@
+# Meshy archer armour pieces → public/models/archer/<slot>_r<rarity>.glb, fitted and skinned to the Meshy archer
+# (public/models/player_archer.glb) so they're worn, not hung on him (Dark fantasy).
+#   blender -b -P tools/blender_archer_armour.py [-- arch_boots_r0 ...]      (npm run archer-armour)
+# For each piece:
+#   1. clean it (stray bits, seams), turn a boot's toe forward, stand it on its base;
+#   2. place and size it from the archer's own measurements in his rest pose (bracers and boots: one per side);
+#   3. shrink it onto his body: pulled to a few millimetres over the surface under it, with the pull smoothed
+#      across the piece so straps, quilting and buckles keep their relief; then anything still inside pushed out;
+#   4. give it the body's bone weights (nearest surface), so in the game it bends with him like his own clothes;
+#   5. export the archer's skeleton with the piece skinned to it (no body, no animations). The game rebinds the
+#      piece to the live archer's bones by name (src/render/meshy-hero.js).
+import bpy, bmesh, sys, os, math, json
+from mathutils import Vector, Matrix
+from mathutils.kdtree import KDTree
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+RAW, OUT = os.path.join(ROOT, 'assets', 'raw'), os.path.join(ROOT, 'public', 'models', 'archer')
+BODY = os.path.join(ROOT, 'public', 'models', 'player_archer.glb')
+os.makedirs(OUT, exist_ok=True)
+argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+# each piece's slot, rarity and fit come from the asset list; pieces marked "retired" were replaced and are skipped
+MAN = json.load(open(os.path.join(ROOT, 'assets', 'manifest.month1.json')))
+SPEC = {a['id']: a for a in MAN.get('archerArmour', [])}
+ids = argv or [a['id'] for a in MAN.get('archerArmour', []) if not a.get('retired') and os.path.exists(os.path.join(RAW, a['id'], 'model.glb'))]
+SIDES = ('Left', 'Right')
+# which of the body's bones each piece may fit onto (keeps a vest off the arms and the quiver, a cap on the head)
+TARGET = {
+    'helmet': {'Head', 'head_end', 'headfront', 'neck'},
+    'body': {'Spine', 'Spine01', 'Spine02', 'LeftShoulder', 'RightShoulder', 'Hips', 'neck'},
+    'gloves': {'LeftForeArm', 'LeftHand', 'RightForeArm', 'RightHand'},
+    'boots': {'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightLeg', 'RightFoot', 'RightToeBase'},
+    # a hood with a shoulder mantle (worn in the helmet slot): head, neck, shoulders, upper chest and back, upper arms
+    'hood': {'Head', 'head_end', 'headfront', 'neck', 'LeftShoulder', 'RightShoulder', 'Spine02', 'LeftArm', 'RightArm'},
+}
+# (the game hides the body under a vest or a cap, so those can sit close; see aZone in src/render/meshy-armour.js)
+OFFSET = {'helmet': 0.01, 'body': 0.012, 'gloves': 0.012, 'boots': 0.006, 'hood': 0.03}   # a hood hangs loose, and its mantle sits over a vest
+# how far each piece is pulled onto the body (1 = all the way): stiff pieces keep more of their own shape
+# share of the triangles kept (Decimate, before fitting): the pieces are small on screen and every vertex is skinned every frame
+KEEP = {'helmet': 0.6, 'body': 0.6, 'gloves': 0.5, 'boots': 0.45}
+PULL = {'helmet': 0.7, 'body': 0.92, 'gloves': 0.85, 'boots': 0.95, 'hood': 0.45}
+
+
+def new_objects(fn):
+    before = set(bpy.data.objects); fn(); return [o for o in bpy.data.objects if o not in before]
+
+
+# ------------------------------------------------------------------ the archer
+def load_body():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    objs = new_objects(lambda: bpy.ops.import_scene.gltf(filepath=BODY))
+    arm = next(o for o in objs if o.type == 'ARMATURE'); body = next(o for o in objs if o.type == 'MESH')
+    arm.animation_data_clear(); arm.data.pose_position = 'REST'
+    for b in arm.pose.bones: b.matrix_basis = Matrix.Identity(4)
+    bpy.context.view_layer.update()
+    names = [g.name for g in body.vertex_groups]
+    co = [body.matrix_world @ v.co for v in body.data.vertices]
+    dom = []
+    for v in body.data.vertices:
+        g = max(v.groups, key=lambda x: x.weight, default=None); dom.append(names[g.group] if g else '')
+    head = lambda n: arm.matrix_world @ arm.data.bones[n].head_local
+    return arm, body, co, dom, head
+
+
+def pct(vals, q):
+    s = sorted(vals); return s[min(len(s) - 1, int(q * len(s)))] if s else 0.0
+
+
+def measure(co, dom, head):
+    M = {}
+    pick = lambda names: [p for p, d in zip(co, dom) if d in names]
+    hv = pick({'Head', 'head_end', 'headfront'})
+    M['head'] = (Vector([min(p[i] for p in hv) for i in range(3)]), Vector([max(p[i] for p in hv) for i in range(3)]))
+    hips, neck = head('Hips'), head('neck'); shZ = (head('LeftArm').z + head('RightArm').z) / 2
+    cv = [p for p in pick(TARGET['body']) if hips.z + 0.05 < p.z < shZ + 0.04]
+    # Blender: front is -Y, back +Y; the 85th percentile behind keeps the quiver out of the depth
+    M['shoulderX'] = (head('LeftArm').x - head('RightArm').x) / 2
+    M['chest'] = dict(hips=hips, neck=neck, halfW=pct([abs(p.x - hips.x) for p in cv], 0.92),
+                      front=pct([hips.y - p.y for p in cv], 0.92), back=pct([p.y - hips.y for p in cv], 0.8))
+    for s in SIDES:
+        E, W = head(s + 'ForeArm'), head(s + 'Hand'); d = (E - W).normalized(); L = (E - W).length
+        r = pct([((p - W) - d * (p - W).dot(d)).length for p in pick({s + 'ForeArm'}) if 0.1 * L < (p - W).dot(d) < 0.9 * L], 0.7)
+        M['arm' + s] = dict(E=E, W=W, d=d, L=L, r=r)
+        fv = pick({s + 'Foot', s + 'ToeBase'})
+        M['leg' + s] = dict(K=head(s + 'Leg'), lo=Vector([min(p[i] for p in fv) for i in range(3)]), hi=Vector([max(p[i] for p in fv) for i in range(3)]))
+    return M
+
+
+# ------------------------------------------------------------------ a piece
+def load_piece(src):
+    objs = new_objects(lambda: bpy.ops.import_scene.gltf(filepath=src))
+    ms = [o for o in objs if o.type == 'MESH']
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in ms: o.select_set(True)
+    bpy.context.view_layer.objects.active = ms[0]
+    if len(ms) > 1: bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM'); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    for o in objs:
+        if o != ob and o.name in bpy.data.objects: bpy.data.objects.remove(o, do_unlink=True)
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+    seen, comps = set(), []
+    for v in bm.verts:
+        if v in seen: continue
+        comp, stack = [], [v]; seen.add(v)
+        while stack:
+            x = stack.pop(); comp.append(x)
+            for e in x.link_edges:
+                y = e.other_vert(x)
+                if y not in seen: seen.add(y); stack.append(y)
+        comps.append(comp)
+    n = len(bm.verts); drop = [v for c in comps if len(c) < 0.02 * n for v in c]
+    if drop: bmesh.ops.delete(bm, geom=drop, context='VERTS')
+    bm.to_mesh(ob.data); bm.free(); ob.data.update()
+    return ob
+
+
+def cut_below(ob, frac):
+    # keep the top `frac` of the piece (Meshy sometimes adds a chest plate under a hood's mantle)
+    zs = [v.co.z for v in ob.data.vertices]; z0, z1 = min(zs), max(zs)
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=Vector((0, 0, z1 - (z1 - z0) * frac)), plane_no=Vector((0, 0, 1)), clear_inner=True)
+    bm.to_mesh(ob.data); bm.free(); ob.data.update()
+
+
+def toe_forward(ob):
+    # the sole's long side is the foot's length; the toe is the end farther from the shaft: turn it to -Y (front)
+    P = [v.co for v in ob.data.vertices]; z0 = min(p.z for p in P); H = max(p.z for p in P) - z0
+    low = [p for p in P if p.z < z0 + 0.12 * H]; high = [p for p in P if p.z > z0 + 0.5 * H]
+    ext = lambda pts, k: max(p[k] for p in pts) - min(p[k] for p in pts)
+    k = 0 if ext(low, 0) >= ext(low, 1) else 1
+    lo, hi = min(p[k] for p in low), max(p[k] for p in low); shaft = sum(p[k] for p in high) / len(high)
+    toe = Vector((0, 0, 0)); toe[k] = 1.0 if hi - shaft > shaft - lo else -1.0
+    ob.data.transform(Matrix.Rotation(-math.atan2(toe.x, -toe.y), 4, 'Z')); ob.data.update()
+
+
+def base_box(ob):
+    # stand the piece on its base, centred: returns its size
+    P = [v.co for v in ob.data.vertices]
+    lo = Vector([min(p[i] for p in P) for i in range(3)]); hi = Vector([max(p[i] for p in P) for i in range(3)])
+    ob.data.transform(Matrix.Translation(-Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z)))); ob.data.update()
+    return hi - lo
+
+
+def put(ob, loc, axes, scale):
+    ob.matrix_world = Matrix.Translation(loc) @ Matrix((list(axes[0]) + [0], list(axes[1]) + [0], list(axes[2]) + [0], [0, 0, 0, 1])).transposed() @ Matrix.Diagonal(Vector(scale).to_4d())
+    bpy.context.view_layer.objects.active = ob; bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+
+def place(slot, ob, M, kind=None, sp={}):
+    X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
+    sz = base_box(ob); out = [ob]
+    raw = ob.data.copy()   # the second side starts from the untouched piece
+    if kind == 'hood':
+        # sized by the hood around the head (its top 40%), not the mantle; a little roomier than the head, peak just above it
+        P = [v.co for v in ob.data.vertices]; hood = [p for p in P if p.z > sz.z * 0.6]
+        hx0, hx1 = min(p.x for p in hood), max(p.x for p in hood); hy0, hy1 = min(p.y for p in hood), max(p.y for p in hood)
+        # per-piece tuning from the manifest: "fitScale" (feathers make a hood look wider than it is), "lift" in metres (a tall tip pulls the face opening down)
+        lo, hi = M['head']; s = (hi.x - lo.x) * 1.28 / (hx1 - hx0) * sp.get('fitScale', 1)
+        put(ob, Vector(((lo.x + hi.x) / 2 - (hx0 + hx1) / 2 * s, (lo.y + hi.y) / 2 - (hy0 + hy1) / 2 * s + 0.01, hi.z + 0.04 + sp.get('lift', 0) - sz.z * s)), (X, Y, Z), (s, s, s))
+    elif slot == 'helmet':
+        lo, hi = M['head']; s = (hi.x - lo.x) * 1.04 / sz.x
+        put(ob, Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2 + 0.005, hi.z + 0.01 - sz.z * s)), (X, Y, Z), (s, s, s))
+    elif slot == 'body':
+        C = M['chest']; y0 = C['hips'].z - 0.1; y1 = C['neck'].z + 0.03
+        put(ob, Vector((C['hips'].x, C['hips'].y + (C['back'] - C['front']) / 2, y0)), (X, Y, Z),
+            (C['halfW'] * 2 * 1.04 / sz.x, (C['front'] + C['back']) * 1.04 / sz.y, (y1 - y0) / sz.z))
+    elif slot == 'gloves':
+        for i, s in enumerate(SIDES):
+            A = M['arm' + s]; o = ob if i == 0 else ob.copy()
+            if i: o.data = raw.copy(); bpy.context.scene.collection.objects.link(o); out.append(o)
+            z = A['d']; y = (Y - z * Y.dot(z)).normalized(); x = y.cross(z)
+            w = 2 * A['r'] * 1.12
+            put(o, A['W'] + z * 0.01, (x, y, z), (w / sz.x, w / sz.y, A['L'] * 0.72 / sz.z))
+    elif slot == 'boots':
+        for i, s in enumerate(SIDES):
+            G = M['leg' + s]; o = ob if i == 0 else ob.copy()
+            if i: o.data = raw.copy(); bpy.context.scene.collection.objects.link(o); out.append(o)
+            sy = (G['K'].z - 0.02 - G['lo'].z) / sz.z; sxy = math.sqrt((G['hi'].y - G['lo'].y) * 1.04 / sz.y * sy)
+            put(o, Vector(((G['lo'].x + G['hi'].x) / 2, (G['lo'].y + G['hi'].y) / 2, G['lo'].z - 0.004)), (X, Y, Z), (sxy, sxy, sy))
+    return out
+
+
+# ------------------------------------------------------------------ fit and skin
+def target_mesh(body, co, dom, names, M=None, slot=None):
+    # the part of the body this piece may rest on, as its own mesh
+    keep = set(i for i, d in enumerate(dom) if d in names)
+    if slot == 'body':
+        # a vest rests on everything in the chest region (jerkin, straps, belt, mantle), whatever bone moves it;
+        # the arms are left out by width and the quiver by depth
+        C = M['chest']; hx, hy = C['hips'].x, C['hips'].y; shx = M['shoulderX']
+        keep = set(i for i, p in enumerate(co) if C['hips'].z - 0.15 < p.z < C['neck'].z + 0.06 and abs(p.x - hx) < shx * 1.05 and p.y - hy < C['back'] + 0.03)
+    bm = bmesh.new(); bm.from_mesh(body.data); bm.verts.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.index not in keep], context='VERTS')
+    me = bpy.data.meshes.new('target'); bm.to_mesh(me); bm.free()
+    t = bpy.data.objects.new('target', me); bpy.context.scene.collection.objects.link(t); t.matrix_world = body.matrix_world.copy()
+    return t
+
+
+def shrink_coords(ob, target, mode, offset):
+    mod = ob.modifiers.new('wrap', 'SHRINKWRAP'); mod.target = target; mod.wrap_method = 'NEAREST_SURFACEPOINT'; mod.wrap_mode = mode; mod.offset = offset
+    dg = bpy.context.evaluated_depsgraph_get(); ev = ob.evaluated_get(dg); co = [v.co.copy() for v in ev.data.vertices]
+    ob.modifiers.remove(mod); return co
+
+
+def drop_lining(ob, axis_pt, axis_dir):
+    # Meshy shells have an outer face and an inner lining; fitted onto the body both would land on the same
+    # surface and fight. Faces looking in toward the body (the line through the limb or torso, or a point for a
+    # cap) are the lining: remove them (the game draws the piece double-sided).
+    bm = bmesh.new(); bm.from_mesh(ob.data); bm.normal_update()
+    kill = []
+    for f in bm.faces:
+        c = f.calc_center_median(); r = c - (axis_pt(c) if callable(axis_pt) else axis_pt)
+        if axis_dir is not None: r = r - axis_dir * r.dot(axis_dir)
+        if r.length > 1e-4 and f.normal.dot(r.normalized()) < -0.25: kill.append(f)
+    bmesh.ops.delete(bm, geom=kill, context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(ob.data); bm.free(); ob.data.update()
+
+
+def axis_for(slot, M, i, ob, kind=None):
+    # the line (or point, for a cap) the piece wraps around, through the piece's own middle
+    P = [ob.matrix_world @ v.co for v in ob.data.vertices]; c = sum(P, Vector()) / len(P)
+    if kind == 'hood':   # the head's middle for the hood, the base of the neck for the mantle
+        lo, hi = M['head']; hc = (lo + hi) / 2; nk = M['chest']['neck']
+        return (lambda f: hc if f.z > nk.z + 0.04 else nk), None
+    if slot == 'helmet': return c, None
+    if slot == 'gloves': return c, M['arm' + SIDES[i]]['d']
+    if slot == 'boots':   # the shaft's middle (the toe would pull a whole-boot centroid forward)
+        z0 = min(p.z for p in P); z1 = max(p.z for p in P); top = [p for p in P if p.z > z0 + 0.35 * (z1 - z0)]
+        return sum(top, Vector()) / len(top), Vector((0, 0, 1))
+    return c, Vector((0, 0, 1))
+
+
+def fit(ob, target, offset, pull):
+    me = ob.data; n = len(me.vertices)
+    wrapped = shrink_coords(ob, target, 'OUTSIDE_SURFACE', offset)
+    d = [wrapped[i] - me.vertices[i].co for i in range(n)]
+    nb = [[] for _ in range(n)]
+    for e in me.edges: a, b = e.vertices; nb[a].append(b); nb[b].append(a)
+    for _ in range(25):   # smooth the pull: the piece moves as a whole and keeps its own relief
+        d = [d[i] * 0.4 + sum((d[j] for j in nb[i]), Vector()) * (0.6 / len(nb[i])) if nb[i] else d[i] for i in range(n)]
+    for i, v in enumerate(me.vertices): v.co += d[i] * pull
+    me.update()
+    inside = shrink_coords(ob, target, 'OUTSIDE', offset * 0.6)   # whatever still dips inside comes out
+    for i, v in enumerate(me.vertices): v.co = inside[i]
+    me.update()
+
+
+def skin(ob, body, arm):
+    for g in body.vertex_groups: ob.vertex_groups.new(name=g.name)
+    dt = ob.modifiers.new('weights', 'DATA_TRANSFER'); dt.object = body; dt.use_vert_data = True
+    dt.data_types_verts = {'VGROUP_WEIGHTS'}; dt.vert_mapping = 'POLYINTERP_NEAREST'
+    dt.layers_vgroup_select_src = 'ALL'; dt.layers_vgroup_select_dst = 'NAME'
+    bpy.context.view_layer.objects.active = ob; bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True)
+    bpy.ops.object.modifier_apply(modifier=dt.name)
+    bpy.ops.object.vertex_group_limit_total(limit=4); bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+    mw = ob.matrix_world.copy(); ob.parent = arm; ob.matrix_world = mw
+    am = ob.modifiers.new('armature', 'ARMATURE'); am.object = arm
+
+
+def no_glow():
+    for m in bpy.data.materials:
+        if not m.node_tree: continue
+        for n in m.node_tree.nodes:
+            if n.type != 'BSDF_PRINCIPLED': continue
+            for key in ('Emission Color', 'Emission'):
+                if key in n.inputs:
+                    for l in list(n.inputs[key].links): m.node_tree.links.remove(l)
+                    n.inputs[key].default_value = (0, 0, 0, 1)
+            if 'Emission Strength' in n.inputs: n.inputs['Emission Strength'].default_value = 0.0
+
+
+index = {}
+for aid in ids:
+    sp = SPEC.get(aid, {}); slot, rar, kind = sp.get('slot') or aid.split('_')[1], int(sp.get('rarity', 0)), sp.get('fit')
+    fk = kind or slot
+    arm, body, co, dom, head = load_body()
+    M = measure(co, dom, head)
+    ob = load_piece(os.path.join(RAW, aid, 'model.glb'))
+    if sp.get('cut'): cut_below(ob, sp['cut'])
+    dec = ob.modifiers.new('thin', 'DECIMATE'); dec.ratio = KEEP[slot]; dec.use_collapse_triangulate = True
+    bpy.context.view_layer.objects.active = ob; bpy.ops.object.modifier_apply(modifier=dec.name)
+    if slot == 'boots': toe_forward(ob)
+    pieces = place(slot, ob, M, kind, sp)
+    target = target_mesh(body, co, dom, TARGET[fk], M, slot)
+    for i, p in enumerate(pieces):
+        drop_lining(p, *axis_for(slot, M, i, p, kind)); fit(p, target, OFFSET[fk], PULL[fk]); skin(p, body, arm); p.name = f'{slot}_{i}'
+    bpy.data.objects.remove(target, do_unlink=True); bpy.data.objects.remove(body, do_unlink=True)
+    no_glow()
+    # light on memory (PERFORMANCE.md): the archer is ~150 px tall on screen, so 512 px textures are plenty, and the
+    # leather is uniformly matte, so the metal/roughness map is replaced by constants (one texture fewer per piece)
+    for m in bpy.data.materials:
+        for n in (m.node_tree.nodes if m.node_tree else []):
+            if n.type != 'BSDF_PRINCIPLED': continue
+            for key, val in (('Metallic', 0.0), ('Roughness', 0.62)):
+                for l in list(n.inputs[key].links): m.node_tree.links.remove(l)
+                n.inputs[key].default_value = val
+    for img in bpy.data.images:
+        if img.users and img.size[0] > 512: img.scale(512, 512)
+    path = os.path.join(OUT, f'{slot}_r{rar}.glb')
+    bpy.ops.object.select_all(action='DESELECT'); arm.select_set(True)
+    for p in pieces: p.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, use_selection=True, export_skins=True,
+                              export_animations=False, export_image_format='JPEG', export_jpeg_quality=86)
+    index[f'{slot}_r{rar}'] = {'skinned': True, 'parts': [p.name for p in pieces], 'kb': os.path.getsize(path) // 1024, 'v': int(os.path.getmtime(path)),  # v: cache-buster
+                               'src': aid, **({'hideHair': False} if kind == 'hood' else {})}   # a loose hood leaves the hair drawn (it shows at the face opening)
+    print('PIECE', aid, '->', path, index[f'{slot}_r{rar}'])
+
+ip = os.path.join(OUT, 'index.json')
+old = json.load(open(ip)) if os.path.exists(ip) else {}
+old.update(index); json.dump(old, open(ip, 'w'), indent=1)

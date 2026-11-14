@@ -1,0 +1,156 @@
+# Meshy — first month on the Premium plan (3,000 credits)
+
+The asset list is ready to run: [`manifest.month1.json`](manifest.month1.json). Nothing has been generated yet.
+Everything is written for the **Dark fantasy** look. Weapons and armour are not on the list: those are built for free in Blender (`npm run models`).
+
+**Decision:** the first map's enemies are **wolves and bears**, not humans. Human enemies (bandit captain, archer, deserter, cultist, plague doctor, ghoul, skeleton, undead boss) are kept in the list under `later_enemies_humanoid` for later maps; the pipeline skips that section.
+
+## Budget
+
+Prices are from Meshy's API pricing page (November 2026): Meshy-6 model 20 credits, Meshy-6-lite model 5, textures (2K) 10, skeleton 5, animations 3 per action.
+
+| Group | Count | Each | First time right | With typical redos* |
+|---|---:|---:|---:|---:|
+| Creatures: wolf, dire wolf, bear, cave bear (model + textures only) | 4 | 30 | 120 | 240 |
+| Townsfolk / NPCs (idle + walk) | 8 | 41 | 328 | 515 |
+| Detailed props (Meshy-6) | 30 | 30 | 900 | 1,200 |
+| Small clutter (Meshy-6-lite) | 15 | 15 | 225 | 263 |
+| Recolours (10 each) | 10 | 10 | 100 | 100 |
+| **Total** | **67** | | **1,673** | **≈ 2,318** |
+| **Left over** | | | | **≈ 680 (23%)** |
+
+\* Redo allowance: creatures get 1.5 extra attempts each, because a clean, straight-legged standing pose matters for rigging. Townsfolk get one extra model attempt plus one re-texture in three. Detailed props get half an extra attempt.
+
+**Status (12 Nov 2026):** the Meshy `wolf` and `bear` are generated, approved and in the game (shapes 40 + textures 20 = 60 credits; balance 2,997). `tools/blender_creature.py` fits the four-legged skeleton to them (nose-to-tail stretch, legs moved onto the feet it finds, tail bones follow a real tail), weights the skin, adds the clips and shrinks the textures to 1K: about 1.8 MB each. All seven first-map variants now use them. The Blender stand-ins are kept in `assets/standins/`.
+Their animation (`tools/blender_creature_anim.py`) is foot-planted. Feet are placed with IK, and toes stay on the ground through each stance, with the heel rolling up at the end. The gaits are a four-beat walk and a gallop (rotary for the wolf, bounding for the bear), with body bob, spine flex, a steady head and a lagging tail. The actions are a lunge bite, a rear-and-swipe, a roar, a flinch and a collapse. Each clip is baked to plain bones, and `index.json` records each gait's ground speed (`gait`), so the game plays walk and run at the matching rate. Previews: `assets/previews/wolf_anim.gif`, `bear_anim.gif`.
+
+**Status, batch 2 (12 Nov 2026):**
+- **In the game:** the `dire_wolf` (its own model, wolf skeleton and animations), `wolf_den`, `fallen_log`, `claw_tree` and `deer_carcass`, plus a Blender `berry_bush` (free, `tools/blender_props.py`). All are placed as decoration in the wild area (`DECOR` in `shared/world.js`; Dark fantasy only, no collision).
+- **Shaped but not textured:** `bear_cave` and `beehive_stump`.
+- **Cave bear:** both shapes came out mid-stride: the first one crouched, the second with its feet scattered (textured, kept in `assets/rejected/`). Decision: keep the recoloured brown bear for it (no more credits on this one). Creature reviews now include a view from below (`blender_review.py … clay feet`) to check the four feet before paying for textures.
+- **Spent:** 235 credits; balance 2,762.
+
+**Status, batch 3 (12 Nov 2026):**
+- **In the game (Dark fantasy only):** `barrel`, `crate`, `anvil`, `cart`, `tent`, `campfire` and `bench`.
+- **Shaped but not textured yet:** the `lamp` and `well` (second, good shapes; on hold) and the `stall` (a closed booth, not chosen). These keep their code-built look.
+- **Spent:** 310 credits; balance 2,452.
+
+**Status, player archer (12 Nov 2026):**
+- **In the game (Dark fantasy):** `player_archer`, a Meshy model (meshy-7.1) with Meshy's skeleton and 14 library animations (manifest entries like `shot=224` pick an exact animation; Meshy takes at most 10 per request, so the pipeline sends them in batches and `blender_prep.py` merges `animated.glb` and `animated_2.glb`). Previews: `assets/previews/archer/`.
+- **Spent:** 77 credits (shape 20, texture 10, skeleton 5, animations 42); balance 2,375.
+
+**Status, archer bows (12 Nov 2026):**
+- **In the game (Dark fantasy):** Short Bow, Hunting Bow and Longbow (bow tiers 1-3), made from `bow_t0`-`bow_t2` by `tools/blender_meshy_items.py` (`npm run meshy-items`): stray bits removed, length along +Y, string side +X, grip at the origin, 1K textures, `nock_top` / `nock_bot` empties. They come without a string; the archer draws a live one that pulls back to his hand on the draw. Recurve and Warden Bow (tiers 4-5) keep the Blender bow: Meshy made a cane, a spear, an arrow fused through the bow, a fused string and a staff in three tries.
+- **Spent:** 230 credits (8 shapes, 3 textures); balance 2,145.
+
+**Status, archer armour test (12 Nov 2026):**
+- **In the game (Dark fantasy, Normal rarity):** leather cap, quilted vest, bracer and boot, made to match the painted archer icons. Cap and vest came from the icon images (Meshy image-to-3D, 30 credits each, one step, textured); the bracer and boot (a pair in their icons) from text prompts with the icon as the texture guide (`texture_image_url`). `tools/blender_archer_armour.py` (`npm run archer-armour`) cleans them, turns the boot's toe forward, splits it at the ankle, switches off Meshy's emissive map, and writes `public/models/archer/` with an index.
+- **Spent:** 140 credits (the first bracer shape came out as a pointed wrap and was redone); balance 2,005.
+
+**Hunter look (13 Nov 2026):** the Normal cap and quilted vest read as a warrior's, so they were replaced by a hunter's hood and jerkin (text-to-3D, shape first):
+- **Hood** (`arch_hood_r0b`): a hood joined to a layered leather shoulder mantle. Meshy added a chest plate under the mantle, which is cut off (`"cut": 0.72` in the manifest). It's fitted loose (`"fit": "hood"`) so it sits over the hair and the jerkin's shoulders, and it leaves the hair drawn because the hair shows at the face opening.
+- **Jerkin** (`arch_jerkin_r0`): a sleeveless laced leather jerkin with a belt and pouches.
+- Their item icons are Blender renders of the models (`npm run archer-icons -- arch_hood_r0b arch_jerkin_r0`), not painted. The old cap and vest are marked `retired`.
+- **Rejected shapes:** the other hood design twice (Meshy kept making a hooded jacket with sleeves, then arms and hands), and the first jerkin, which came fused to a mannequin on a stand. Prompts now say "displayed floating alone, no mannequin, no stand, no body".
+- **Spent:** 120 credits (5 shapes, 2 textures); balance 1,885.
+
+**Hunter look, Magic, Rare and Legendary (13 Nov 2026):**
+- **Hoods and jerkins:** a new shape for each rarity (`arch_hood_r1..3`, `arch_jerkin_r1..3`):
+  - Magic: brown leather and brass.
+  - Rare: midnight blue and silver, with a white tip.
+  - Legendary: charcoal and gold, with phoenix feathers and an amber gem.
+- **Hood tuning:** hoods are trimmed below the mantle (`"cut": 0.74`). The Rare hood is lifted 6 cm (`"lift"`) because its tall tip put the face opening over the eyes. The Legendary hood is enlarged (`"fitScale": 1.18`) because its side feathers made it look wider than it is.
+- **Bracers and boots:** the Normal shapes re-textured per rarity with the painted icons as the style guide (`"retexture"` in the manifest, Meshy re-texture, 10 credits each). They keep the tested fit.
+- **Icons:** hoods and jerkins are rendered from the models (`npm run archer-icons`); bracers and boots keep their painted icons.
+- **Rejected:** the Rare jerkin once (a long coat the legs would cut through), and the Legendary jerkin twice (a woman's bodice with wings, then a whole body; the words "a man's" made Meshy add one).
+- **Lighter for the browser** (`npm run archer-armour`): every piece is thinned to about half its triangles and has 512 px textures, with no metal/roughness map. The 16 pieces went from about 1 MB to about 0.35 MB each, and from about 100 MB of graphics memory per worn set to about 20 MB.
+- **Spent:** 300 credits (9 shapes, 6 textures, 6 re-textures); balance 1,585.
+
+**How we spend credits:** shape first (`node tools/meshy.mjs --preview <id>`, 20 credits), a review sheet (`tools/blender_review.py`), and only after approval the textures (`--refine <id>`, 10). A rejected shape is set aside with `--retry <id>` and costs nothing more.
+
+## Why the animals cost less, and what they need
+
+Meshy's automatic skeleton and its animation library only work on **humanoid (two-legged) characters**; its documentation lists non-humanoid models as unsuitable. So for wolves and bears, Meshy only makes the textured model (30 credits). The **skeleton and the animations are done in Blender, for free**. The script already exists, `tools/blender_creature.py`, and today it also sculpts the stand-in bodies. To use a Meshy body, the same skeleton gets fitted to it and its skin weights recomputed (a small extension of the script):
+- **Skeleton:** a four-legged skeleton (spine, neck, head, jaw, tail, four legs) fitted to the model's proportions, with automatic skin weights.
+- **Clips:**
+  - **Wolf:** idle (breathing, ear twitch), walk, trot/run, lunge bite, hit, death.
+  - **Bear:** idle, walk, run, paw swipe, rear up and roar (elite), hit, death.
+- **Variants without new models:** the cave bear is the elite bear, and a pack-leader wolf comes from recolouring the dire wolf. A black wolf and a black bear are recolours too, so the first map gets 6–7 distinct-looking enemies from 4 models.
+
+The prompts ask for a neutral side-on pose with straight legs, head level, mouth closed and tail down. That's the easiest shape to rig.
+
+## The list
+
+**Creatures (first map enemies)**
+| ID | What | Suggested level | Variants |
+|---|---|---|---|
+| `wolf` | grey timber wolf | 1–3, packs of 3–5 | black wolf (recolour, 3–5) |
+| `dire_wolf` | big black scarred wolf | 4–6 | white pack leader (recolour, elite 6–8) |
+| `bear` | brown bear | 3–5, alone | black bear (recolour, 4–6) |
+| `cave_bear` | huge moss-crusted cave bear | elite 7–8, at the cave | — |
+
+**Wild-area props** (new, to go with them): wolf den, bear cave mouth, fallen log, deer remains, and (cheap model) berry bush, beehive stump, claw-marked tree.
+
+**Townsfolk** (idle and walk only; Meshy can rig these): `smith` (Oswin), `herbalist` (Mira), `harbourmaster` (Wend), `guard`, `barkeep`, `sailor`, `merchant`, `noble`.
+
+**Town and tavern props**: barrel, crate, cart, well, stall, lamp, anvil, tent, campfire, tavern table, bench, bar counter, tavern shelf, hearth, signpost, weapon rack, cauldron, loot chest, gravestone, wayside shrine, gallows, large rock, torch sconce, saint statue, rowboat, mooring post.
+
+**Small clutter** (Meshy-6-lite, 15 credits each): sack pile, firewood, hay bale, market basket, tree stump, small rocks, fence section, bucket, broken cart, bones pile, fish crate, rope coil, berry bush, beehive stump, claw-marked tree.
+
+**Recolours** (10 credits each, in Meshy's retexture tool; the pipeline doesn't do this step yet): black wolf, white pack-leader wolf, black bear, plus dark barrel, rotten crate, mossy gravestone, mossy boulder, blue market stall, gilded loot chest, and one spare.
+
+**If credits are left** (about 680): a boar and a wolf-pup model (~120), more townsfolk (~65 each), more wild-area props (~40 each), or a first humanoid boss for a later map (~75).
+
+## Order to generate in
+
+1. **`wolf` and `bear` first** (60 credits, about 120 with redos), then build the Blender skeleton and animation script against them. If the pose doesn't rig well, adjust the prompt before generating the other two.
+2. **`dire_wolf`, `cave_bear`** and the wild-area props.
+3. **Town props** the game already uses (barrel, crate, lamp, anvil), then the rest of the town.
+4. **Townsfolk.**
+5. **Clutter and recolours.**
+
+## What it costs besides credits (code, free)
+
+- **The creature skeleton and animation script** (above).
+- **Creature enemies in the game:** done (stats, pack behaviour, bear roar, spawns, the first quest).
+- **New prop types** need a one-line hookup each in `src/render/world.js` and places on the map.
+- **Townsfolk models:** NPCs currently always use the code-built figure. A small change lets them use their Meshy model.
+
+## How to run
+
+```bash
+MANIFEST=assets/manifest.month1.json npm run assets -- wolf bear
+```
+Leave out the IDs to run the whole list. Each asset is resumable: re-running never pays twice for a finished step. Creature models are written to `public/models/` and listed under `creatures` in `public/models/index.json`. They're static until the Blender script adds their skeleton and clips.
+
+**Notes**
+- Plan credits reset every month and don't carry over; credits bought as top-ups don't expire.
+- A wrong-looking result still costs its credits, which is why the plan starts with two creatures before spending the rest.
+
+**Status, archer weapons (14 Nov 2026; Tripo was tried first, but its API wallet is separate from the Studio credits and empty, so Meshy):**
+- **Crossbows** (`crossbow_t0`–`t2`, new entries): the game's crossbows were code-built in Blender. First shapes (60 credits): the Light one was a real crossbow with a stray crank; the Heavy and Siege ones came out as rifles (Meshy's side-view thumbnails hide a crossbow's bow, so shapes are now rendered from above in Blender before judging). Prompts rewritten to a T-shaped silhouette with "no barrel, no scope"; the two regenerated shapes (40) are proper crossbows (the Siege one carries an odd upright plate behind its bow).
+- **Light Crossbow:** textured (10) and in the game as `crossbow_v0` via `tools/blender_meshy_items.py`, which now fits crossbows: stock along +Y with the bow forward (the bow is found as the widest slab), bolt groove up, origin two sevenths from the butt, and anything wider than 1.3× the stock's median half-width in the rear third cut off (most of a stray crank; a nub stays under the butt, where a sideways cut can't reach it). 4,349 faces, 485 KB. Meshy's thumbnails and a first review camera both showed crossbows from the side or below; the review script now looks at the real top. The code-built crossbows are kept in `assets/raw/_codebuilt/`.
+- **Bows, tiers 4–5** (`bow_t3` Recurve, `bow_t4` Warden): three earlier shapes each were unusable (a crescent, crossed staves); prompts rewritten to "one symmetrical stave, grip in the middle"; the new shapes (40) were approved, textured (20) and fitted as `bow_m3` / `bow_m4` (4,790 and 4,786 faces). `MESHY_TIERS.bow` in `src/render/item-models.js` now lists all five tiers, so the Recurve and Warden tiers show their own bows instead of the Longbow. The Warden shape came with a modelled string, so it shows two strings close together in hand (the game draws its own); harmless, fixable by cutting it in the fitting step if it bothers anyone.
+- **Heavy Crossbow** (`crossbow_t1`): approved, textured (10) and fitted as `crossbow_v1` (tiers 3–4; 5,506 faces). The **Siege Crossbow** shape was skipped (an odd upright plate behind its bow); `crossbow_v2` stays code-built.
+- All four new models were checked in the archer's hands and on the ground on a test server (14 Nov 2026).
+- **Spent this pass:** 180 credits; balance 1,455.
+
+## Frost skill casts (14 Nov 2026)
+
+- Four library animations added to `player_archer` for the Frost skills' own casts: `slam` (#127 Charged Ground Slam, Frost Nova), `sweep` (#17 Skill 1, Frost Ward), `throw` (#398 Crouch Charge and Throw, Frost Trap), `hurl` (#239 Crouch Pull and Throw, Blizzard). Candidates were judged from the library's preview GIFs (free) before ordering. `tools/meshy.mjs` now keeps earlier clips' batches (`state.clips`) and orders only new clips, so adding to a rigged character costs 3 credits a clip; `animated_3.glb` was merged by the usual prep step (`MANIFEST=assets/manifest.month1.json node tools/build-assets.mjs player_archer`).
+- **Spent:** 12 credits; balance 1,443.
+
+## Landing page painting (14 Nov 2026)
+
+- `tools/meshy-image.mjs` (new): Meshy text-to-image and image-to-image (3-12 credits a picture), every task logged in `assets/meshy-images.json`. The log-in page's harbour was repainted from the mock-up (image-to-image, `nano-banana-pro`, 16:9; it comes back at 1376×768 and is enlarged 2× for sharp screens): `assets/raw/_images/login_wide_1.png`, used mirrored as `public/img/harbour_*.webp`.
+- **Spent:** 9 credits; balance 1,434.
+
+## Treasure chests (14 Nov 2026)
+
+- `chest_wood` (Wooden Chest, wilds) and `chest_iron` (Iron-bound Chest with a padlock, bandit camps and the Hollow Deep): shapes approved and textured (shapes 40, textures 20). `tools/blender_chest.py` stands each one up to its height, turns the lock to the front, cuts it at 64% of its height into a box and a lid hinged on its back edge, and puts a floor in the box a little below the rim; `public/models/chest_wood.glb` (408 KB) and `chest_iron.glb` (478 KB), listed in `public/models/index.json`. The old `loot_chest` entry (never generated) was replaced by these two.
+- **Spent:** 60 credits; balance 1374.
+
+## Ice golem for Frostfang Glacier (14 Nov 2026)
+
+- `ice_golem` (character, meshy-7.1, height 2.4 m): shape (20), approved by the user as it was; textures (10), rig (5), six animation clips (idle, walk, run, attack, hit, death). Packed with `MANIFEST=assets/manifest.month1.json npm run assets -- ice_golem` to `public/models/ice_golem.glb` (1.1 MB). It looks like an ogre of blue ice with a glowing heart-shaped chest.
+- **Spent:** 53 credits in all for the golem; balance 1321.

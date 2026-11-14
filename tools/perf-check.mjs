@@ -1,0 +1,130 @@
+// Performance check: loads the game in a throwaway "Chrome for Testing" on the real GPU (never the player's own Chrome),
+// plays it, and compares what it measures against the budgets in PERFORMANCE.md.
+//   npm run perf                         (the game server must be running: npm run dev)
+//   npm run perf -- --class warrior      (default: archer)   --play 60 (seconds of play, default 60)   --url http://localhost:5173/
+// Writes assets/perf/last.json and appends a line to assets/perf/history.csv, so numbers can be compared over time.
+// Safety: the test browser is killed if it ever uses more than 4 GB, and a GPU crash (lost WebGL context) is reported as a FAIL.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
+const URL_ = arg('url', 'http://localhost:5173/'), CLS = arg('class', 'archer'), PLAY = +arg('play', 60), W = 1440, H = 900;
+
+// ---- the budgets (keep in step with PERFORMANCE.md)
+const BUDGET = {
+  gpuAvgMs: 12,        // GPU busy time per frame while playing at 60 fps (how hard the graphics chip works: heat, fans, battery)
+  frameMs: 5,          // cost of the heaviest frame (with the shadow redraw) drawn back to back at full speed; 5 ms leaves room
+                       // for a GPU three times slower than the M4 Pro to still make 60 fps (16.7 ms)
+  heapMB: 450,         // JavaScript memory
+  browserMB: 2500,     // all of the test browser's processes
+  geoGrowth: 40,       // extra GPU geometries after a minute of play (more means a leak)
+  texGrowth: 20,       // extra textures after a minute of play
+};
+
+// ---- playwright: from this project, or the copy installed next to it
+async function playwright() {
+  for (const base of [ROOT, path.resolve(ROOT, '../playground')]) {
+    try { const req = createRequire(path.join(base, 'package.json')); const m = await import(req.resolve('playwright')); return m.chromium ? m : m.default; } catch {}
+  }
+  console.error('Playwright is missing. Install it once with:  npm i -D playwright && npx playwright install chromium'); process.exit(2);
+}
+const { chromium } = await playwright();
+
+// ---- 4 GB guard on the test browser
+const browserMB = () => { try { return Math.round(execSync("ps -axo rss,command | grep 'Chrome for Testing' | grep -v grep | awk '{s+=$1} END {print s}'").toString() / 1024) || 0; } catch { return 0; } };
+const guard = setInterval(() => { const mb = browserMB(); if (mb > 4096) { console.error(`\nFAIL: the test browser passed 4 GB (${mb} MB); killed it.`); try { execSync("pkill -9 -f 'Chrome for Testing'"); } catch {} process.exit(1); } }, 500);
+
+const profile = path.join(os.tmpdir(), 'ravenhold-perf-profile');   // kept between runs, so the same guest character is reused
+const ctx = await chromium.launchPersistentContext(profile, { headless: true, channel: 'chromium', viewport: { width: W, height: H },
+  args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-domain-blocking-for-3d-apis', '--disable-gpu-process-crash-limit'] });
+const page = ctx.pages()[0] || await ctx.newPage();
+const errors = []; page.on('pageerror', e => errors.push(e.message.slice(0, 200)));
+await page.addInitScript(() => { window.__perfLost = null; document.addEventListener('webglcontextlost', () => { window.__perfLost ??= Math.round(performance.now()); }, true); });
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const t0 = Date.now();
+await page.goto(URL_);
+// play as a guest of the chosen class (reusing the one this profile made last time), through the landing pages (src/ui/landing.js)
+await page.waitForFunction(() => [...document.querySelectorAll('a')].some(a => /guest/i.test(a.textContent)) || document.querySelector('#ldPlay'), null, { timeout: 30000 });
+await page.evaluate(async cls => {
+  const W = ms => new Promise(r => setTimeout(r, ms)), q = s => document.querySelector(s);
+  [...document.querySelectorAll('a')].find(a => /guest/i.test(a.textContent))?.click(); await W(1200);
+  const opt = [...document.querySelectorAll('#ldPick option')].find(o => o.textContent.startsWith('perf ' + cls));
+  if (opt) { q('#ldPick').value = opt.value; q('#ldPick').dispatchEvent(new Event('change')); await W(400);
+    for (let i = 0; i < 300 && q('#ldPlay')?.disabled; i++) await W(200);   // the Play button waits for the models
+    setTimeout(() => q('#ldPlay').click(), 50); return; }
+  q('[data-go=new]')?.click(); await W(500);
+  q('#ncName').value = 'perf ' + cls; q(`[data-cls=${cls}]`)?.click(); await W(400);
+  for (let i = 0; i < 300 && q('#ldNew button[type=submit]')?.disabled; i++) await W(200);
+  setTimeout(() => q('#ldNew button[type=submit]').click(), 50);
+}, CLS);
+await page.waitForFunction(() => window.__rh?.me, null, { timeout: 60000 });
+const loadSec = (Date.now() - t0) / 1000;
+await sleep(5000);   // let the town settle (models, shaders)
+
+// GPU time per frame, from timer queries around the frame's render
+const gpu = async (ms = 4000) => page.evaluate(async ms => {
+  const R = window.__rh, gl = R.renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); if (!ext) return null;
+  const post = R.post, orig = post.render.bind(post), q = [];
+  post.render = () => { const qq = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, qq); orig(); gl.endQuery(ext.TIME_ELAPSED_EXT); q.push(qq); };
+  await new Promise(r => setTimeout(r, ms)); post.render = orig; await new Promise(r => setTimeout(r, 150));
+  const t = []; for (const qq of q) if (gl.getQueryParameter(qq, gl.QUERY_RESULT_AVAILABLE)) t.push(gl.getQueryParameter(qq, gl.QUERY_RESULT) / 1e6);
+  t.sort((a, b) => a - b); const avg = t.reduce((a, b) => a + b, 0) / t.length;
+  return { avg: +avg.toFixed(2), median: +t[t.length >> 1].toFixed(2), p95: +t[Math.floor(t.length * 0.95)].toFixed(2), fps: +(q.length / (ms / 1000)).toFixed(0) };
+}, ms);
+// cost of a frame at full speed: frames drawn back to back (the GPU timer above reads high at 60 fps, because the
+// graphics chip slows its clock when it has spare time). Median of 5 runs of 30 frames, with and without the shadow redraw.
+const bench = () => page.evaluate(() => {
+  const R = window.__rh, gl = R.renderer.getContext(), sm = R.renderer.shadowMap, px = new Uint8Array(4), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const run = shadow => { const r = []; for (let k = 0; k < 5; k++) { sync(); const t = performance.now(); for (let i = 0; i < 30; i++) { sm.needsUpdate = shadow; R.post.render(); } sync(); r.push((performance.now() - t) / 30); } return +r.sort((a, b) => a - b)[2].toFixed(2); };
+  return { shadow: run(true), plain: run(false) };
+});
+const snap = () => page.evaluate(() => { const R = window.__rh, m = R.renderer.info.memory; let objs = 0; R.scene.traverse(() => objs++);
+  return { heapMB: Math.round(performance.memory.usedJSHeapSize / 1048576), geos: m.geometries, texs: m.textures, programs: R.renderer.info.programs.length, objects: objs, lost: window.__perfLost }; });
+
+const town = { gpu: await gpu(), frame: await bench(), ...(await snap()), browserMB: browserMB() };
+
+// a minute of play: walk out of town and fight whatever is near
+await page.evaluate(() => { const R = window.__rh, pts = [[20, 3], [40, 4], [48, 8], [55, -10], [45, 15], [30, -5], [10, 10]]; let i = 0;
+  window.__perfBot = setInterval(() => { const me = R.me; if (!me) return; const zone = R.ents.get(me.id)?.zone;
+    const foe = [...R.ents.values()].filter(v => v.d.k !== 'player' && v.d.k !== 'escort' && v.d.hp > 0 && v.zone === zone).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
+    if (foe && Math.hypot(foe.x - me.x, foe.z - me.z) < 14 && me.hp > me.mhp * 0.35) R.net.send({ t: 'attack', id: foe.d.id });
+    else { const p = pts[i++ % pts.length]; R.net.send({ t: 'move', x: p[0], z: p[1] }); } }, 2500); });
+const series = [];
+for (let s = 0; s < PLAY; s += 10) { await sleep(10000); series.push({ t: s + 10, ...(await snap()), browserMB: browserMB() }); }
+const fight = { gpu: await gpu(), frame: await bench(), ...(await snap()), browserMB: browserMB() };
+await page.evaluate(() => clearInterval(window.__perfBot));
+clearInterval(guard); await ctx.close();
+
+// ---- verdict
+// leak check from 30 s on: creatures are only sent (and loaded) near the hero, so the first walk round the bot's route
+// still meets new kinds of enemy; after that the counts must stay flat
+const warm = series[Math.min(2, series.length - 1)];
+const checks = [
+  ['No GPU crash (WebGL context lost)', town.lost == null && fight.lost == null, town.lost ?? fight.lost ?? 'none'],
+  [`GPU busy per frame at 60 fps, average ≤ ${BUDGET.gpuAvgMs} ms (town / fighting)`, Math.max(town.gpu?.avg ?? 99, fight.gpu?.avg ?? 99) <= BUDGET.gpuAvgMs, `${town.gpu?.avg} / ${fight.gpu?.avg} ms`],
+  [`Heaviest frame at full speed ≤ ${BUDGET.frameMs} ms (town / fighting)`, Math.max(town.frame.shadow, fight.frame.shadow) <= BUDGET.frameMs, `${town.frame.shadow} / ${fight.frame.shadow} ms`],
+  [`JavaScript memory ≤ ${BUDGET.heapMB} MB`, Math.max(...series.map(s => s.heapMB), town.heapMB) <= BUDGET.heapMB, `${Math.max(...series.map(s => s.heapMB), town.heapMB)} MB`],
+  [`Test browser memory ≤ ${BUDGET.browserMB} MB`, Math.max(...series.map(s => s.browserMB), town.browserMB) <= BUDGET.browserMB, `${Math.max(...series.map(s => s.browserMB), town.browserMB)} MB`],
+  [`No geometry leak (growth ≤ ${BUDGET.geoGrowth} after warm-up)`, fight.geos - warm.geos <= BUDGET.geoGrowth, `${warm.geos} → ${fight.geos}`],
+  [`No texture leak (growth ≤ ${BUDGET.texGrowth} after warm-up)`, fight.texs - warm.texs <= BUDGET.texGrowth, `${warm.texs} → ${fight.texs}`],
+  ['No script errors', !errors.length, errors.length ? errors.slice(0, 3).join(' | ') : 'none'],
+];
+console.log(`\nRavenhold performance check, ${new Date().toISOString().slice(0, 16)}, ${CLS}, ${W}x${H}, loaded in ${loadSec.toFixed(1)} s`);
+console.log(`town:     frame at full speed ${town.frame.plain} ms (${town.frame.shadow} with shadow redraw); GPU busy at 60 fps ${town.gpu?.avg} ms avg (${town.gpu?.p95} p95), ${town.gpu?.fps} fps, ${town.programs} shaders, ${town.geos} geometries, ${town.texs} textures, ${town.objects} objects`);
+console.log(`fighting: frame at full speed ${fight.frame.plain} ms (${fight.frame.shadow} with shadow redraw); GPU busy at 60 fps ${fight.gpu?.avg} ms avg (${fight.gpu?.p95} p95), ${fight.gpu?.fps} fps`);
+console.log('memory over play (s: JS heap / browser / geometries):', series.map(s => `${s.t}s ${s.heapMB}/${s.browserMB}MB/${s.geos}`).join('  '));
+let ok = true;
+for (const [name, pass, value] of checks) { console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}: ${value}`); ok &&= pass; }
+console.log(ok ? '\nAll within budget.' : '\nOVER BUDGET: see PERFORMANCE.md before adding this.');
+
+const out = path.join(ROOT, 'assets/perf'); fs.mkdirSync(out, { recursive: true });
+fs.writeFileSync(path.join(out, 'last.json'), JSON.stringify({ when: new Date().toISOString(), cls: CLS, size: [W, H], loadSec, town, fight, series, checks, ok }, null, 1));
+const hist = path.join(out, 'history.csv');
+if (!fs.existsSync(hist)) fs.writeFileSync(hist, 'when,class,ok,town_gpu_avg_ms,town_gpu_p95_ms,fight_gpu_avg_ms,fight_gpu_p95_ms,town_frame_ms,town_frame_shadow_ms,fight_frame_shadow_ms,heap_mb,browser_mb,geos_start,geos_end,load_s\n');
+fs.appendFileSync(hist, [new Date().toISOString(), CLS, ok, town.gpu?.avg, town.gpu?.p95, fight.gpu?.avg, fight.gpu?.p95, town.frame.plain, town.frame.shadow, fight.frame.shadow, Math.max(...series.map(s => s.heapMB)), Math.max(...series.map(s => s.browserMB)), warm.geos, fight.geos, loadSec.toFixed(1)].join(',') + '\n');
+process.exit(ok ? 0 : 1);

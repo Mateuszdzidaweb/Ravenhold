@@ -1,0 +1,196 @@
+# Archer skill tree: Fire, Lightning, Poison, Frost
+
+How an archer grows in Ravenhold. **Built:** the tree, all 24 tree skills, the
+mastery bonuses, the save migration, a paid reset, a balance pass and the deep
+wilds for levels 8–20 (`shared/skills.js`, `shared/sim.js`, `shared/world.js`,
+the Skill Tree tab in `src/ui/game-ui.js`, effects in `src/render/effects.js`
+and `src/main.js`; tools in `tools/balance.mjs` and `tools/check-skills.mjs`).
+
+## 1. How it works
+
+- **Power Shot** is every archer's starting skill (level 1).
+- **The rest come from the tree.** At levels **2, 5, 8, 11, 15 and 20** the
+  player unlocks **one of four skills: Fire, Lightning, Poison or Frost**. The
+  levels must be taken in order.
+- **A chosen skill starts at rank 1, for free.** Every level gives one skill
+  point, which raises a skill's rank up to **rank 5**: rank *n* needs the tree
+  level + (*n* − 1). Each archer rank is worth 9/4 of a warrior rank, so rank 5
+  matches the old rank 10. (Warriors keep 10 ranks.) Skill points can't buy a
+  skill that wasn't chosen in the tree. By level 20 an archer has 19 points for
+  7 skills that could take 28, so ranking up is a choice too.
+- **Mastery:** choosing **2** skills of one element gives every arrow that
+  element's chance effect (see §3). Mixed builds can master two elements.
+- **Level 20** skills need **3** earlier skills of the same element.
+- **New skills go on the hotbar** automatically if there's a free slot.
+- **The Skill Tree tab** (Skills window, K) draws the tree: Power Shot at the
+  root, splitting into four element branches that grow down through the six
+  tree levels, with thin dashed links showing you can cross to a neighbouring
+  element. Your own path through the tree glows in each pick's colour. Open
+  choices pulse; click one to unlock it. Owned skills show their rank as pips,
+  and a gold + when a point can go into them; click to raise the rank. The
+  Skills tab still lists your unlocked skills for ranking up and dragging to
+  the hotbar. A red badge on the Skills button
+  counts unspent skill points plus tree choices waiting.
+- **Old saves:** an archer saved before the tree keeps Power Shot; every other
+  skill is refunded as skill points (all its ranks), and the player chooses in
+  the tree again. Ranks above 5 are refunded too. Saves now carry `tree: 1`.
+- **Resetting the tree:** the Skill Tree tab has a **Reset tree** button (click
+  twice to confirm). It costs 20 gold per level and works only inside the town
+  walls. Every rank above the free first one comes back as skill points; Power
+  Shot keeps its ranks. (The passive tree still has no reset.)
+
+The archer's old skills were reworked into the tree, keeping their ids so
+their animations carry over: Explosive Arrow (Fire, level 2), Multishot →
+Forked Volley (Lightning, 5), Rain of Arrows → Toxic Rain (Poison, 5),
+Barrage → Hail Barrage (Frost, 5). Focus is gone.
+
+**Every level offers four different kinds of skill,** so builds really differ:
+at level 8 a movement skill, a turret, a cloud and a trap; at level 11 a damage
+buff, a debuff, a healing buff and a defence buff; at level 15 a delayed
+impact, a drifting orb, a spreading poison and an escape burst. Each skill has
+its own icon. Across the tree each element gets an attack, a crowd skill, a
+utility skill, a support skill and a finisher. Tree skills that were replaced
+(Burning Ground, Glacial Arrow, Storm Focus, Envenom, Chain Lightning) are
+refunded on load.
+
+## 2. What each element is for
+
+| Element | Plays like | Strong against | Weaker against |
+|---|---|---|---|
+| 🔥 **Fire** | Bursts, areas and burning; lines of fire through packs | Packs of enemies | A single enemy that keeps moving |
+| ⚡ **Lightning** | Bolts that jump between enemies; fast shooting | Groups; fighting with others | One very tough enemy alone |
+| ☠️ **Poison** | Damage that stacks up, then bursts | Tough enemies, long fights | Quick fights |
+| ❄️ **Frost** | Slowing and freezing; the safest element | Dangerous melee enemies; playing alone | Raw damage |
+
+**Looks,** kept within the dark palette: fire is warm `#ffa04a` embers and
+flame with a flickering light; lightning is cold blue-white flashes that vanish
+in a blink; poison is a dull, non-glowing yellow-green; frost is pale, matte
+grey-white that lingers. Each skill's arrows fly in its element's colour, and
+its icon carries the element's mark.
+
+## 3. The tree
+
+"% damage" is of weapon damage at rank 1; each rank adds the skill's `per`
+(×9/4 for archers).
+
+| Level | 🔥 Fire | ⚡ Lightning | ☠️ Poison | ❄️ Frost |
+|---|---|---|---|---|
+| **2** | **Explosive Arrow** *(area)*: An arrow that bursts into flame where it lands, setting everything caught alight. 130% weapon damage, 12 mana, 3 s cooldown. | **Lightning Arrow** *(forking shot)*: Strikes one enemy and forks into up to three more nearby. 100% weapon damage, 10 mana, no cooldown. | **Venom Shot** *(shot)*: A barbed arrow that leaves two stacks of poison. 120% weapon damage, 8 mana, no cooldown. | **Ice Shot** *(shard cone)*: Shatters on impact; shards fly on behind the target. Everything hit is chilled. 135% weapon damage, 11 mana, 2 s cooldown. |
+| **5** | **Incendiary Shot** *(piercing line)*: A burning arrow that pierces through every enemy in a line and ignites them. 150% weapon damage, 14 mana, 4 s cooldown. | **Forked Volley** *(fan)*: A fan of five charged arrows; each may arc on to another enemy. 85% weapon damage, 10 mana, no cooldown. | **Toxic Rain** *(area)*: Three waves of tainted arrows fall over an area, poisoning on every wave. 60% weapon damage, 16 mana, 6 s cooldown. | **Hail Barrage** *(rapid fire)*: Six rapid frost arrows at one target, chilling it until it freezes. 45% weapon damage, 14 mana, 3 s cooldown. |
+| **8** | **Flame Vault** *(movement)*: Leap up to 8 m and leave a patch of fire where you stood. Whoever follows you burns. 30% weapon damage, 16 mana, 7 s cooldown. | **Storm Rod** *(turret)*: Plants a charged arrow that strikes the nearest enemy every 0.8 s for 6 s. One rod at a time. 75% weapon damage, 20 mana, 10 s cooldown. | **Gas Arrow** *(lasting area)*: A toxic cloud for 5 s that poisons everything inside each second. Fire makes it explode. 40% weapon damage, 14 mana, 6 s cooldown. | **Frost Trap** *(trap)*: Sets a trap on the ground. The first enemy to step near it springs it, freezing everything within 3.5 m for 2.5 s. Two traps at a time. 80% weapon damage, 14 mana, 10 s cooldown. |
+| **11** | **Kindle** *(buff)*: For 6 s, more damage, and your arrows often set enemies alight. 18 mana, 15 s cooldown. | **Conductive Mark** *(shot)*: Marks an enemy for 8 s: it takes 25% more damage from everyone, and every hit on it may arc to its neighbours. 80% weapon damage, 12 mana, 8 s cooldown. | **Leeching Venom** *(buff)*: For 8 s, half your arrows poison, and 40% of the poison damage you deal heals you. 18 mana, 15 s cooldown. | **Frost Ward** *(buff)*: For 6 s, a coat of ice: more armour, and anyone who strikes you is chilled. 18 mana, 15 s cooldown. |
+| **15** | **Meteor Arrow** *(area)*: A great burning arrow that crashes down after a moment and leaves the ground on fire. 95% weapon damage, 24 mana, 12 s cooldown. | **Ball Lightning** *(drifting orb)*: Sends a slow ball of lightning drifting forward; it zaps up to two enemies near it four times a second. 55% weapon damage, 20 mana, 6 s cooldown. | **Contagion Shot** *(shot)*: Infects the target for 6 s: if it dies, all its poison spreads to every enemy within 5 m. 130% weapon damage, 16 mana, 6 s cooldown. | **Frost Nova** *(burst around you)*: A burst of ice around you that freezes every enemy within 4.5 m for 1.6 s. Your way out of a crowd. 100% weapon damage, 20 mana, 12 s cooldown. |
+| **20** *(3 picks)* | **Phoenix Arrow** *(piercing line)*: A huge flaming arrow that pierces an 18 m line. Enemies it ignites explode when they die. 380% weapon damage, 30 mana, 12 s cooldown. | **Stormcaller** *(buff)*: For 8 s, shoot faster, and every arrow calls down lightning on its target. 30 mana, 20 s cooldown. | **Toxic Bloom** *(shot)*: Bursts all the poison on the target at once, ×1.5, half of it to enemies nearby. Everyone hit deals 20% less damage for 5 s. 90% weapon damage, 26 mana, 10 s cooldown. | **Blizzard** *(lasting area)*: A 5 s blizzard of ice arrows. Enemies who stay in it for 3 s freeze for 1.8 s. 18% weapon damage, 30 mana, 20 s cooldown. |
+
+Percentages are at rank 1; the numbers here are generated from `shared/skills.js` after the balance pass.
+
+**Mastery** (2 skills of an element):
+
+| | Mastery | Every hit… |
+|---|---|---|
+| 🔥 | Ember Arrows | 20% chance to ignite |
+| ⚡ | Static Arrows | 20% chance to arc to a nearby enemy for 60% |
+| ☠️ | Venom Arrows | 30% chance to add a poison stack |
+| ❄️ | Frost Arrows | 25% chance to chill; 10% chance to freeze an already chilled enemy |
+
+**Statuses:**
+
+- **Ignite:** burns for 60% of the hit's damage over 4 s. One per enemy; a new
+  one restarts it at the hotter rate.
+- **Poison:** each stack deals 40% of the hit's damage over 4 s. Up to 6 stacks
+  per enemy, counting all players together.
+- **Chill:** 25% slower movement and attacks for 2 s (stronger from some skills).
+- **Freeze:** the enemy can't move or attack. A chilled enemy that freezes (Frost
+  Arrows, Ice Shot, Hail Barrage) stays frozen 2.5 s; skills that freeze outright
+  say how long (Frost Trap 2.5 s, Blizzard 1.8 s, Frost Nova 1.6 s, The Black Tide
+  1.2 s). The enemy can't be frozen again for 4 s after.
+- **Weak** (Toxic Bloom): the enemy deals 20% less damage for 5 s.
+- **Burns and poison** ignore armour and can't be dodged.
+
+**Example builds:**
+
+- **Pure Fire, "Pyre":** Explosive Arrow → Incendiary Shot → Flame Vault →
+  Kindle → Meteor Arrow → Phoenix Arrow. Burns packs down and vaults clear
+  when they close in.
+- **Pure Frost, "Winterbow":** Ice Shot → Hail Barrage → Frost Trap → Frost
+  Ward → Frost Nova → Blizzard. The safest build: traps and novas keep
+  everything at arm's length.
+- **Fire and Gas:** Explosive Arrow → Incendiary Shot → Gas Arrow → Kindle →
+  Ball Lightning → Phoenix Arrow. The gas clouds explode on your fire skills.
+  It masters Fire and reaches Phoenix Arrow with 3 Fire skills before level 20.
+
+## 4. Balance
+
+### Rules for multiplayer and PvP
+
+- Statuses are capped **per enemy**, not per player: one burn, one chill, up to
+  6 poison stacks, and freeze immunity after each freeze.
+- Each player has one Storm Rod at a time. Ground skills from several players
+  can still overlap on the same spot; capping that is still to do.
+- Against other players (PvP): burns and poison deal half damage, chill is half
+  as strong, and freezes become a 1.5 s chill instead.
+- Elite enemies (captains, pack leaders, the cave bear) freeze for at most
+  0.6 s, and chill is half as strong on them.
+
+### Balance pass
+
+`npm run balance` (`tools/balance.mjs`) measures every tree skill: an archer two
+levels above the skill's tree level, with a normal bow of that level, casts it
+whenever cooldown and mana allow for 12 s, against one tough enemy and a pack of
+four. Control (freezes, chills, weakening) is credited as damage saved. The
+four skills at each level now score within about 15–20% of each other at rank
+1. The pass weakened Meteor Arrow, Frost Nova, Frost Trap and Blizzard, which
+were up to twice as strong as their rivals, and strengthened Ice Shot,
+Incendiary Shot, Forked Volley, Storm Rod, Kindle, Ball Lightning, Contagion
+Shot, Phoenix Arrow and Toxic Bloom.
+
+Not measured, so judged by hand: survival (Frost Ward, Leeching Venom), Flame
+Vault as an escape, Contagion Shot's spread on death, and Toxic Bloom in a full
+poison build. Frost Trap scores a little high because the tool always lands it
+under standing enemies.
+
+`npm run check:skills` (`tools/check-skills.mjs`) casts every archer skill
+exactly as the hotbar sends it and fails if any does nothing.
+
+## 5. The deep wilds (levels 8–20)
+
+The town map now runs east to x = 132. Beyond the woods are new areas, with
+creatures that reuse the wolf, bear and bandit models at new sizes and colours.
+Some **resist one element by 25%**, never more, so every build still works:
+
+| Area | Where | Enemies | Levels |
+|---|---|---|---|
+| Marauders' Road | just past the woods, on the road | Bandits and a captain | 8–12 |
+| Blighted Hollow | north-east | Blighted Wolves (resist poison) | 10–13 |
+| Ashen Glade | south-east | Ashen Bears (resist fire) | 13–16 |
+| Frostfang Ridge | far south-east | Frostfang Wolves (resist frost) and a pack leader | 12–16 |
+| The Warcamp | far north-east | Marauders, two captains and **Warlord Brannoc** (boss, resists frost) | 15–20 |
+| The Old Den | far east | Stormhide Bear (elite, resists lightning) | 18–19 |
+
+### Quests
+
+The deep wilds are part of **Act 1, "Smoke over Ravenhold"**: 22 quests from
+level 1 to 20 in `shared/quests.js`, listed with their objectives and rewards
+in `docs/act1-quests.html` (`npm run quests:page`). `npm run check:quests`
+plays the whole act through the game rules.
+
+## 6. Visuals
+
+- Element skills fly as glowing arrows with a trail in their element's style:
+  rising embers, crackling sparks, falling green drips or drifting frost.
+- Each element lands differently: a burst of flame and light, small forked
+  bolts, a green splash, or a spray of ice.
+- Casting a tree skill flares in the archer's hand. Buffs (Kindle, Leeching
+  Venom, Frost Ward, Stormcaller) swirl their element around the archer while
+  they last.
+- Meteor Arrow drops a burning rock from the sky. Phoenix Arrow trails two wings
+  of fire. Frost Nova and a sprung Frost Trap burst into a ring of ice spikes.
+  Lightning arcs are brighter and glow.
+
+## 7. Still to do
+
+- Warriors don't have a tree yet.
+- Ground skills from several players can still overlap on the same spot (only
+  Storm Rod is limited to one per player).
+- The deep wilds have no new models: their creatures are recoloured wolves,
+  bears and bandits.

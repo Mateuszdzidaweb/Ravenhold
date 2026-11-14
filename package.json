@@ -1,0 +1,37 @@
+{
+  "name": "ravenhold",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Isometric multiplayer action-RPG prototype set in a 17th-century town (browser, Three.js + WebSocket)",
+  "scripts": {
+    "dev": "node server.js",
+    "build": "vite build",
+    "start": "NODE_ENV=production node server.js",
+    "assets": "node tools/build-assets.mjs",
+    "items": "blender -b -P tools/blender_items.py -- public/models/items",
+    "armour": "blender -b -P tools/blender_armour.py -- public/models/armour",
+    "models": "npm run items && npm run armour && npm run creatures",
+    "creatures": "blender -b -P tools/blender_creature.py -- public/models",
+    "buildings": "node -e \"import('./shared/world.js').then(m=>require('fs').writeFileSync('assets/buildings.json',JSON.stringify(m.BUILDINGS)))\" && blender -b -P tools/blender_buildings.py -- assets/buildings.json public/models",
+    "check:skills": "node tools/check-skills.mjs",
+    "balance": "node tools/balance.mjs",
+    "check:quests": "node tools/check-quests.mjs",
+    "quests:page": "node tools/quest-page.mjs",
+    "quests:md": "node tools/quest-md.mjs",
+    "items:md": "node tools/items-md.mjs",
+    "tripo": "node tools/tripo.mjs",
+    "meshy-items": "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b -P tools/blender_meshy_items.py --",
+    "archer-armour": "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b -P tools/blender_archer_armour.py --",
+    "perf": "node tools/perf-check.mjs",
+    "archer-icons": "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b -P tools/blender_archer_icons.py --",
+    "lod": "for spec in wolf:0.5 dire_wolf:0.45 bandit:0.45; do f=${spec%%:*}; [ -f assets/raw/_lod_backup/$f.glb ] || cp public/models/$f.glb assets/raw/_lod_backup/$f.glb; ${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b -P tools/blender_lod.py -- assets/raw/_lod_backup/$f.glb public/models/$f.glb ${spec##*:}; done"
+  },
+  "dependencies": {
+    "three": "^0.170.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.7"
+  }
+}

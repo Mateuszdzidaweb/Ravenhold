@@ -1,0 +1,152 @@
+{
+ "when": "2026-11-14T16:07:13.969Z",
+ "cls": "archer",
+ "size": [
+  1440,
+  900
+ ],
+ "loadSec": 2.763,
+ "town": {
+  "gpu": {
+   "avg": 9.32,
+   "median": 9.51,
+   "p95": 11.82,
+   "fps": 60
+  },
+  "frame": {
+   "shadow": 3.14,
+   "plain": 2.63
+  },
+  "heapMB": 274,
+  "geos": 598,
+  "texs": 89,
+  "programs": 80,
+  "objects": 5209,
+  "lost": null,
+  "browserMB": 2070
+ },
+ "fight": {
+  "gpu": {
+   "avg": 9.77,
+   "median": 9.61,
+   "p95": 13.48,
+   "fps": 60
+  },
+  "frame": {
+   "shadow": 3.41,
+   "plain": 2.86
+  },
+  "heapMB": 230,
+  "geos": 638,
+  "texs": 133,
+  "programs": 90,
+  "objects": 6513,
+  "lost": null,
+  "browserMB": 1701
+ },
+ "series": [
+  {
+   "t": 10,
+   "heapMB": 233,
+   "geos": 600,
+   "texs": 97,
+   "programs": 83,
+   "objects": 5405,
+   "lost": null,
+   "browserMB": 1617
+  },
+  {
+   "t": 20,
+   "heapMB": 240,
+   "geos": 606,
+   "texs": 101,
+   "programs": 86,
+   "objects": 5293,
+   "lost": null,
+   "browserMB": 1535
+  },
+  {
+   "t": 30,
+   "heapMB": 216,
+   "geos": 626,
+   "texs": 105,
+   "programs": 89,
+   "objects": 3445,
+   "lost": null,
+   "browserMB": 1581
+  },
+  {
+   "t": 40,
+   "heapMB": 234,
+   "geos": 629,
+   "texs": 105,
+   "programs": 90,
+   "objects": 4287,
+   "lost": null,
+   "browserMB": 1573
+  },
+  {
+   "t": 50,
+   "heapMB": 242,
+   "geos": 629,
+   "texs": 105,
+   "programs": 90,
+   "objects": 4427,
+   "lost": null,
+   "browserMB": 1591
+  },
+  {
+   "t": 60,
+   "heapMB": 269,
+   "geos": 629,
+   "texs": 118,
+   "programs": 89,
+   "objects": 5697,
+   "lost": null,
+   "browserMB": 1618
+  }
+ ],
+ "checks": [
+  [
+   "No GPU crash (WebGL context lost)",
+   true,
+   "none"
+  ],
+  [
+   "GPU busy per frame at 60 fps, average ≤ 12 ms (town / fighting)",
+   true,
+   "9.32 / 9.77 ms"
+  ],
+  [
+   "Heaviest frame at full speed ≤ 5 ms (town / fighting)",
+   true,
+   "3.14 / 3.41 ms"
+  ],
+  [
+   "JavaScript memory ≤ 450 MB",
+   true,
+   "274 MB"
+  ],
+  [
+   "Test browser memory ≤ 2500 MB",
+   true,
+   "2070 MB"
+  ],
+  [
+   "No geometry leak (growth ≤ 40 after warm-up)",
+   true,
+   "626 → 638"
+  ],
+  [
+   "No texture leak (growth ≤ 20 after warm-up)",
+   false,
+   "105 → 133"
+  ],
+  [
+   "No script errors",
+   true,
+   "none"
+  ]
+ ],
+ "ok": false
+}

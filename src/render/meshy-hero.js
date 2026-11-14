@@ -1,0 +1,484 @@
+// Dark fantasy player archer made with Meshy (public/models/player_archer.glb): a skinned body with
+// motion-captured clips from Meshy's library. Same interface as the procedural hero (hero.js), so the
+// game drives it the same way: swing / play / skill / hurt / setDead / setGear / update.
+// The library clips are long (a full "Archery Shot" is 5 s), so each game move plays a trimmed piece
+// of one, rescaled so the string is released when the game fires the arrow (220 ms after the event).
+import * as THREE from 'three';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MODELS } from './models.js';
+import { addRim } from './hero.js';
+import { itemModel, variantOfCode, tierOfCode, hasModel, onItemModel } from './item-models.js';
+import { makeArmour } from './armour.js';
+import { fitArmourJoints } from './meshy-armour.js';
+import { LOOKS } from './characters.js';
+
+const PI = Math.PI;
+export const MESHY_HEROES = { archer: 'player_archer' };
+
+// pieces of the library clips: [clip, from s, to s]
+const SEG = {
+  draw: ['shot2', 0.55, 1.0],          // arrow from the waist up to full draw
+  hold: ['multi', 0.0, 0.5],           // holding at full draw
+  release: ['shot', 3.9, 4.65],        // string hand drops away after the shot
+  powerDraw: ['power', 3.3, 4.3],      // the slow, heavy last part of a deep draw
+  powerRelease: ['power', 6.75, 7.6],
+  quiver: ['shot', 0.3, 1.1],          // reaching back over the shoulder for an arrow
+  rainUp: ['rain', 1.45, 2.55],        // both arms thrown up at the sky
+  focus: ['rain', 0.55, 1.45],         // crouched, gathering
+  nova: ['rain', 0.3, 0.75],           // arms thrown up, then slammed down into a crouch (Frost Nova)
+  roll: ['roll', 0.1, 1.75],         // dive, roll over and come up kneeling (blends back to standing)
+  hit: ['hit', 0.0, 1.25],
+  drink: ['drink', 2.0, 4.8],
+  // the Frost skills' own casts (Meshy library clips added 14 Nov 2026)
+  slam: ['slam', 1.1, 2.7],            // Frost Nova: fist raised, then driven into the ground (the burst at about a third of the way)
+  sweep: ['sweep', 0.0, 1.04],         // Frost Ward: arms flung out and up, then a crouch as the dome closes over him
+  throwT: ['throw', 0.3, 1.9],         // Frost Trap: a crouch and a throw along the ground (release about 60% in)
+  hurl: ['hurl', 2.4, 4.4],            // Blizzard: both arms hurl the orb at the sky (halfway in)
+};
+// bones that make up the upper body: shots play on these alone while walking, so the legs keep stepping
+const UPPER = /^(Spine|Spine01|Spine02|neck|Head|head_end|headfront|LeftShoulder|LeftArm|LeftForeArm|LeftHand|RightShoulder|RightArm|RightForeArm|RightHand)\./;
+
+// Meshy's archery clips stand side-on and aim off the left shoulder: how far to turn so the shot points ahead
+const AIM_YAW = { bow: -1.43, aim: -1.45, power: -0.9, rain: -0.5 };
+const SPINE = ['Spine02', 'Spine01', 'Spine'];
+// three.js averages overlapping clips by weight: a heavy weight lets a move override the loop beneath it
+// (on the bones it animates; while walking, shots animate only the upper body so the legs keep the walk)
+const ONESHOT_W = 40;
+
+const STRING_MAT = new THREE.LineBasicMaterial({ color: 0xcfc6b0 });
+
+// ---- the archer's own armour (Meshy, tools/blender_archer_armour.py): one look per slot and rarity, like the
+// painted archer icons. Slots or rarities without a piece fall back to the shared armour sets.
+// On/off for the archer's fitted, skinned armour pieces and for hiding his body under them. (Both were briefly off
+// while a Chrome GPU crash was traced; the cause was elsewhere: blurred ground-mask drawing in world.js.)
+export const FITTED_ARMOUR = true, HIDE_UNDER_ARMOUR = true;
+const ARCHER_SLOTS = ['helmet', 'body', 'gloves', 'boots'];
+const pieceLoader = new GLTFLoader(), pieceCache = new Map();
+let pieceIndex = null;
+const archerIndex = () => (pieceIndex ||= !FITTED_ARMOUR ? Promise.resolve({}) : fetch('/models/archer/index.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : {})).catch(() => ({})));
+const archerPiece = (key, v) => { if (!pieceCache.has(key)) pieceCache.set(key, pieceLoader.loadAsync(`/models/archer/${key}.glb${v ? '?v=' + v : ''}`).then(g => g.scene).catch(() => null)); return pieceCache.get(key); };
+
+const prepared = new WeakMap();
+// trimmed clips are shared by every archer on screen
+function prepare(m) {
+  if (prepared.has(m)) return prepared.get(m);
+  const src = Object.fromEntries(m.gltf.animations.map(c => [c.name, c]));
+  // the roll and the fall travel across the floor; the game moves the player itself, so keep the hips in place
+  for (const n of ['roll', 'death']) {
+    const t = src[n]?.tracks.find(t => t.name === 'Hips.position'); if (!t) continue;
+    const v = t.values; for (let i = 3; i < v.length; i += 3) { v[i] = v[0]; v[i + 2] = v[2]; }
+  }
+  const sub = (name, [clip, a, b], upper) => {
+    const c = src[clip]; if (!c) return null;
+    const s = THREE.AnimationUtils.subclip(c, name, Math.round(a * 30), Math.round(b * 30), 30);
+    if (upper) s.tracks = s.tracks.filter(t => UPPER.test(t.name));
+    return s;
+  };
+  const P = { full: {}, upper: {}, src, hands: {} };
+  for (const [k, s] of Object.entries(SEG)) { P.full[k] = sub(k, s, false); P.upper[k] = sub(k + '_u', s, true); }
+  // close his hands (once: every archer on screen shares this geometry)
+  const skinned = []; m.gltf.scene.updateMatrixWorld(true); m.gltf.scene.traverse(o => { if (o.isSkinnedMesh) skinned.push(o); });
+  for (const name of Object.keys(CURL)) {
+    const bone = skinned[0]?.skeleton.bones.find(b => b.name === name); if (!bone) continue;
+    const unit = new THREE.Vector3().setFromMatrixScale(bone.matrixWorld).x * m.scale;   // metres per bone unit
+    let best = null; for (const sm of skinned) { const hv = handVerts(sm, bone); if (hv && (!best || hv.verts.length > best.verts.length)) best = hv; }
+    if (!best || best.verts.length < 60) continue;
+    const fr = P.hands[name] = handFrame(best.verts, unit);
+    for (const sm of skinned) curlFingers(sm, bone, fr, CURL[name]);
+  }
+  prepared.set(m, P); return P;
+}
+
+// ---- hands. Meshy's archer has no finger bones: his hands are open in every clip, so a bow across the palm looked
+// like it floated there. Once per model the fingers are bent round in the bind pose (a fist on the bow hand, half
+// closed on the string hand), and the weapon sits in the hollow of the fist (fistPose). The hand's frame is read off
+// the mesh itself: Y runs down the fingers (the bone's axis), K along the row of fingers towards the thumb, P out of
+// the palm (the way the fingertips already curl). Worn gloves are bent the same way when they're put on.
+export const CURL = { LeftHand: 0.032, RightHand: 0.055 };   // bend radius of the fingers, metres
+const THUMB = 0.035;                                         // a vertex this far out of the palm (m) is the thumb: left alone
+// a skinned mesh's vertices that the bone moves, in the bone's bind frame
+function handVerts(mesh, bone) {
+  const sk = mesh.skeleton, bi = sk.bones.indexOf(bone); if (bi < 0) return null;
+  const M = new THREE.Matrix4().multiplyMatrices(sk.boneInverses[bi], mesh.bindMatrix);
+  const g = mesh.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, verts = [], v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    let w = 0; for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === bi) w += sw.getComponent(i, k);
+    if (w >= 0.5) verts.push({ i, p: v.fromBufferAttribute(pos, i).applyMatrix4(M).clone() });
+  }
+  return { M, verts };
+}
+function handFrame(verts, unit) {
+  let ymax = -Infinity; for (const v of verts) ymax = Math.max(ymax, v.p.y);
+  const band = (a, b) => verts.filter(v => v.p.y > ymax - a / unit && v.p.y <= ymax - b / unit);
+  const mean = (vs, f) => vs.reduce((s, v) => s + f(v.p), 0) / Math.max(1, vs.length);
+  // the fingers' row: the long axis of the fingertips' spread (the thumb ends lower down)
+  const tip = band(0.065, 0.035), cx = mean(tip, p => p.x), cz = mean(tip, p => p.z);
+  let sxx = 0, szz = 0, sxz = 0; for (const { p } of tip) { sxx += (p.x - cx) ** 2; szz += (p.z - cz) ** 2; sxz += (p.x - cx) * (p.z - cz); }
+  const th = 0.5 * Math.atan2(2 * sxz, sxx - szz), K = new THREE.Vector3(Math.cos(th), 0, Math.sin(th)), Pn = new THREE.Vector3(-K.z, 0, K.x);
+  const F = new THREE.Vector3(cx, 0, cz), rel = (p, a) => (p.x - F.x) * a.x + (p.z - F.z) * a.z;
+  // P points the way the very tips bend; K points at the thumb
+  const end = band(0.035, 0); if (mean(end, p => rel(p, Pn)) - mean(tip, p => rel(p, Pn)) < 0) Pn.negate();
+  const y0 = ymax - 0.105 / unit;
+  const thumb = verts.filter(v => v.p.y > y0 - 0.05 / unit && v.p.y < y0 + 0.05 / unit && rel(v.p, Pn) > THUMB / unit);
+  if (thumb.length && mean(thumb, p => rel(p, K)) < 0) K.negate();
+  return { K, P: Pn, F, y0, unit };
+}
+function curlFingers(mesh, bone, fr, r) {
+  const g = mesh.geometry; g.userData.curled ||= {}; if (g.userData.curled[bone.name]) return; g.userData.curled[bone.name] = true;
+  const hv = handVerts(mesh, bone); if (!hv) return;
+  const { K, P: Pn, F, y0, unit } = fr, R = r / unit, Minv = hv.M.clone().invert();
+  const rot = new THREE.Matrix3().setFromMatrix4(hv.M), rotInv = new THREE.Matrix3().setFromMatrix4(Minv);
+  const pos = g.attributes.position, attrs = [g.attributes.normal, g.attributes.tangent].filter(Boolean);
+  const Cx = F.x + Pn.x * R, Cz = F.z + Pn.z * R, A = new THREE.Vector3(Pn.z, 0, -Pn.x);   // bend axis: turns Y towards P
+  const q = new THREE.Quaternion(), n = new THREE.Vector3(), out = new THREE.Vector3();
+  for (const { i, p } of hv.verts) {
+    const u = p.y - y0; if (u <= 0) continue;
+    const d = (p.x - F.x) * Pn.x + (p.z - F.z) * Pn.z; if (d > THUMB / unit && u < 0.05 / unit) continue;
+    const k = (p.x - F.x) * K.x + (p.z - F.z) * K.z, rho = R - d, phi = Math.min(u / R, 3.4), extra = u - R * phi;
+    const c = Math.cos(phi), s = Math.sin(phi);
+    out.set(Cx - Pn.x * rho * c + K.x * k + Pn.x * extra * s, y0 + rho * s + extra * c, Cz - Pn.z * rho * c + K.z * k + Pn.z * extra * s);
+    pos.setXYZ(i, ...out.applyMatrix4(Minv).toArray());
+    q.setFromAxisAngle(A, phi);
+    for (const a of attrs) { n.fromBufferAttribute(a, i).applyMatrix3(rot).applyQuaternion(q).applyMatrix3(rotInv).normalize(); a.setXYZ(i, n.x, n.y, n.z); }
+  }
+  pos.needsUpdate = true; for (const a of attrs) a.needsUpdate = true;
+  g.computeBoundingSphere?.(); g.boundingBox = null;
+}
+// where a weapon sits in the closed left hand: the bow's stave stands in the hollow of the fist along the fingers' row,
+// string towards the palm side (the archer); a crossbow hangs by its grip through the fist, stock resting on the index finger
+function fistPose(fr, kind) {
+  const { K, P: Pn, F, y0, unit } = fr, Y = new THREE.Vector3(0, 1, 0);
+  const C = new THREE.Vector3(F.x, y0, F.z).multiplyScalar(unit).addScaledVector(Pn, CURL.LeftHand);
+  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), e3 = new THREE.Vector3(), pos = C.clone(), tweak = kind === 'crossbow' ? XBOW_TWEAK : BOW_TWEAK;
+  if (kind === 'crossbow') { e2.copy(Y); e3.copy(K).negate(); e1.crossVectors(e2, e3); pos.addScaledVector(Y, 0.03).addScaledVector(K, 0.04); }
+  else { e2.copy(K); e1.copy(Pn); e3.crossVectors(e1, e2); }
+  pos.addScaledVector(Pn, tweak[0]).addScaledVector(Y, tweak[1]).addScaledVector(K, tweak[2]);
+  return { pos, quat: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(e1, e2, e3)) };
+}
+
+// ---- the four looks: his shirt, sleeves and shoulder mantle (the grey-blue cloth in the texture) take the
+// look's coat colour; skin, leather, hair and trousers keep their own. Cloth is picked out in the shader by
+// colour: low saturation and not too dark.
+const CLOTH_LUM = 0.066;  // average brightness of that cloth (linear), kept so the folds still read
+function clothTint(hex) {
+  if (hex == null) return null;
+  const c = new THREE.Color(hex), l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+  c.multiplyScalar(CLOTH_LUM / Math.max(l, 1e-3));                     // same brightness as the cloth it replaces
+  const g = CLOTH_LUM; c.lerp(new THREE.Color(g, g, g), 0.2);           // a touch greyer: dyed wool, not paint
+  return c;
+}
+function tintCloth(m, tint) {
+  if (!tint) return m;
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.uniforms.uClothTint = { value: tint };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uClothTint;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+          float sat = (mx - mn) / max(mx, 1e-4), lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+          float k = (1.0 - smoothstep(0.32, 0.45, sat)) * smoothstep(0.03, 0.045, lum) * smoothstep(-0.01, 0.01, c.b - c.r);
+          diffuseColor.rgb = mix(c, uClothTint * (lum / ${CLOTH_LUM.toFixed(3)}), k); }`);
+  };
+  const key = m.customProgramCacheKey?.bind(m);
+  m.customProgramCacheKey = () => (key ? key() : '') + '|cloth';
+  return m;
+}
+
+// parts of the body covered by the archer's own armour stop drawing while it's worn (aZone: 1 chest, 2 hair, 3 shins and feet;
+// set up in meshy-armour.js), so his jerkin straps and hair can't poke through a vest or a cap
+function hideZones(m, U) {
+  if (!HIDE_UNDER_ARMOUR) return m;
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.uniforms.uHide = U;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aZone;\nvarying float vZone;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = aZone;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHide;\nvarying float vZone;')
+      .replace('void main() {', 'void main() {\n  if ((uHide.x > 0.5 && vZone > 0.5 && vZone < 1.5) || (uHide.y > 0.5 && vZone > 1.5 && vZone < 2.5) || (uHide.z > 0.5 && vZone > 2.5)) discard;');
+  };
+  const key = m.customProgramCacheKey?.bind(m);
+  m.customProgramCacheKey = () => (key ? key() : '') + '|zones';
+  return m;
+}
+
+let blobTex = null;
+function blobTexture() {
+  if (blobTex) return blobTex;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); blobTex = new THREE.CanvasTexture(c); blobTex.colorSpace = THREE.SRGBColorSpace; return blobTex;
+}
+
+// accumulated scale from `stop` down to `o` (Meshy bones carry 0.01 scales)
+function worldScale(o, stop) { let s = 1; for (let p = o; p && p !== stop; p = p.parent) s *= p.scale.x; return s; }
+
+export function makeMeshyHero(lookId) {
+  const cls = /^archer/.test(lookId) ? 'archer' : null;
+  const m = cls && MODELS.characters[MESHY_HEROES[cls]]; if (!m) return null;
+  const P = prepare(m);
+
+  const root = new THREE.Group(), body = cloneSkinned(m.gltf.scene);
+  body.scale.setScalar(m.scale); body.position.y = -m.minY * m.scale; root.add(body);
+  const mats = [];
+  const tint = clothTint(LOOKS[lookId]?.coat);
+  const hideU = { value: new THREE.Vector3(0, 0, 0) };
+  body.traverse(o => { if (o.isMesh) { o.material = addRim(hideZones(tintCloth(o.material.clone(), tint), hideU)); mats.push(o.material); o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; } });
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), new THREE.MeshBasicMaterial({ map: blobTexture(), color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }));
+  blob.rotation.x = -PI / 2; blob.position.y = 0.012; blob.renderOrder = 1; root.add(blob);
+
+  const bone = n => { let b = null; body.traverse(o => { if (!b && o.isBone && o.name === n) b = o; }); return b; };
+  const lHand = bone('LeftHand'), rHand = bone('RightHand'), spine = SPINE.map(bone).filter(Boolean);
+  const twistQ = new THREE.Quaternion(), UPV = new THREE.Vector3(0, 1, 0);
+  let yaw = 0;
+  // holders in metres, whatever the bone's own scale
+  const holder = (b, name) => { const g = new THREE.Group(); g.name = name; if (b) { g.scale.setScalar(1 / (m.scale * worldScale(b, body))); b.add(g); } else root.add(g); return g; };
+  const bowG = holder(lHand, 'bow'), mainG = holder(rHand, 'main');
+  const muzzle = new THREE.Object3D(); bowG.add(muzzle);
+
+  const mixer = new THREE.AnimationMixer(body);
+  const act = clip => clip ? mixer.clipAction(clip) : null;
+  const A = { idle: act(P.src.idle), aim: act(P.src.aim), walk: act(P.src.walk), run: act(P.src.run), death: act(P.src.death) };
+  A.death.setLoop(THREE.LoopOnce, 1); A.death.clampWhenFinished = true;
+  const GAIT_WALK = 1.1, GAIT_RUN = 3.5;   // ground speed of the walk and run clips at 1x (measured from the planted foot)
+
+  const state = { combat: 0, dead: false, lift: 0, sit: false };
+  let base = null, speedS = 0, hitT = 0, gait = 'idle';
+  let bowString = null;
+  const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vH = new THREE.Vector3(), vM = new THREE.Vector3();
+  // one-shot sequence: [{ seg, dur }] played back to back over the base loop
+  let seq = null, segI = 0, segT = 0, cur = null, seqStart = 0, clock = 0, upperOnly = false;
+  const fadeBase = n => {
+    const next = A[n]; if (!next || base === next) return;
+    next.reset().setEffectiveWeight(1).fadeIn(0.22).play(); if (base) base.fadeOut(0.22); base = next;
+  };
+  fadeBase('idle');
+  function startSeg() {
+    const s = seq[segI], clip = (upperOnly ? P.upper : P.full)[s.seg]; if (!clip) { endSeq(); return; }
+    const a = mixer.clipAction(clip); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true;
+    a.timeScale = clip.duration / Math.max(0.05, s.dur); a.setEffectiveWeight(ONESHOT_W).fadeIn(segI ? 0.06 : 0.1).play();
+    if (cur && cur !== a) cur.fadeOut(0.08);
+    cur = a; segT = 0;
+  }
+  function endSeq() { if (cur) cur.fadeOut(0.22); cur = null; seq = null; }
+  function play(list, kind) {
+    if (state.dead) return true;
+    upperOnly = speedS > 0.4; seq = list; segI = 0; seqStart = clock; seq.kind = kind; startSeg(); state.combat = 4; return true;
+  }
+  const bowShot = (dur = 0.5) => {
+    // rapid fire (Barrage): still at full draw from the last arrow, so just loose again
+    if (seq?.kind === 'bow' && clock - seqStart < 0.32) return play([{ seg: 'hold', dur: 0.1 }, { seg: 'release', dur: 0.3 }], 'bow');
+    return play([{ seg: 'draw', dur: 0.2 }, { seg: 'hold', dur: 0.06 }, { seg: 'release', dur: Math.max(0.3, dur * 0.8) }], 'bow');
+  };
+
+  // ---- weapons: the bow sits in the left hand (Meshy's archery clips hold the bow left, draw right)
+  function buildWeapon(kind, wq) {
+    for (const g of [bowG, mainG]) for (const c of [...g.children]) if (c !== muzzle) { g.remove(c); c.traverse?.(o => { if (!o.userData.shared) o.geometry?.dispose(); }); }
+    bowString = null; held = null;
+    const wm = kind ? itemModel(kind, variantOfCode(wq), tierOfCode(wq)) : null;
+    if (wm) wm.traverse(o => { o.userData.shared = true; });
+    if (kind === 'bow' || kind === 'crossbow') {
+      const g = new THREE.Group(); bowG.add(g);
+      // in the hollow of the closed hand (fistPose); the fixed constants are the fallback for a model whose hands weren't read
+      if (P.hands.LeftHand) { const fp = fistPose(P.hands.LeftHand, kind); g.position.copy(fp.pos); g.quaternion.copy(fp.quat); held = { g, kind }; }
+      else if (kind === 'crossbow') { g.rotation.set(...XBOW_ROT); g.position.set(...XBOW_POS); } else { g.rotation.set(...BOW_ROT); g.position.set(...BOW_POS); }
+      if (wm) g.add(wm);
+      // bows that come without a string (the Meshy ones) mark their nocks: draw a live string between them
+      const top = wm?.getObjectByName('nock_top'), bot = wm?.getObjectByName('nock_bot');
+      if (top && bot) {
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]), STRING_MAT);
+        line.frustumCulled = false; g.add(line); bowString = { line, top, bot, g, pull: 0 };
+      }
+      if (!wm && kind === 'bow') {
+        const wood = addRim(new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: 0.75 }));
+        const curve = new THREE.CatmullRomCurve3([[0.06, 0.66], [-0.02, 0.5], [-0.09, 0.24], [-0.1, 0], [-0.09, -0.24], [-0.02, -0.5], [0.06, -0.66]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
+        const limb = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.013, 6), wood); limb.position.x = 0.1; limb.castShadow = true; g.add(limb);
+        const str = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 1.32, 3), new THREE.MeshStandardMaterial({ color: 0xd8d0b8 })); str.position.x = 0.16; g.add(str);
+      }
+      muzzle.position.copy(g.position);
+    } else if (wm) { const g = new THREE.Group(); g.rotation.set(PI / 2 - 0.2, 0, 0); g.add(wm); mainG.add(g); }
+    api.weapon = kind; api.wq = wq; api.modelled = !kind || !hasModel(kind) || !!wm;
+  }
+
+  // the clips were animated for an open hand, so the fist's hollow (and the weapon in it) tips about as the arm moves.
+  // Each frame the wrist is turned (by up to WRIST) so the bow stands upright, string away from the way he faces; a
+  // crossbow is also pointed the way he faces, level. The whole hand turns, so the grip stays in the fist.
+  let held = null;
+  const WRIST = 1.1, YV = new THREE.Vector3(0, 1, 0);
+  const hq = new THREE.Quaternion(), pq = new THREE.Quaternion(), cq = new THREE.Quaternion(), q1 = new THREE.Quaternion(), IDQ = new THREE.Quaternion();
+  const kw = new THREE.Vector3(), fw = new THREE.Vector3(), sd = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), basis = new THREE.Matrix4(), lb = new THREE.Matrix4();
+  function holdWeapon() {
+    const fr = P.hands.LeftHand;
+    lHand.parent.updateWorldMatrix(true, false); lHand.parent.getWorldQuaternion(pq); hq.multiplyQuaternions(pq, lHand.quaternion);
+    fw.set(0, 0, 1).applyQuaternion(root.quaternion);
+    if (held.kind === 'crossbow') {
+      // the hand's (K, Y, K×Y) onto the world's (up, forward, up×forward)
+      lb.makeBasis(fr.K, YV, t1.crossVectors(fr.K, YV)); basis.makeBasis(UPV, fw, t2.crossVectors(UPV, fw));
+      cq.setFromRotationMatrix(basis.multiply(lb.invert())).multiply(q1.copy(hq).invert());
+    } else cq.setFromUnitVectors(kw.copy(fr.K).applyQuaternion(hq), UPV);
+    const ang = 2 * Math.acos(Math.min(1, Math.abs(cq.w))); if (ang > WRIST) cq.slerp(IDQ, 1 - WRIST / ang);
+    lHand.quaternion.premultiply(q1.copy(pq).invert().multiply(cq).multiply(pq));
+    if (held.kind !== 'crossbow') {
+      // roll the bow in the fist so the string faces away from where he's looking
+      hq.multiplyQuaternions(pq, lHand.quaternion); kw.copy(fr.K).applyQuaternion(hq);
+      sd.copy(fw).negate(); sd.addScaledVector(kw, -sd.dot(kw)); if (sd.lengthSq() < 1e-4) return;
+      sd.normalize().applyQuaternion(q1.copy(hq).invert());
+      held.g.quaternion.setFromRotationMatrix(basis.makeBasis(sd, fr.K, t1.crossVectors(sd, fr.K)));
+    }
+  }
+
+  // the string follows the drawing hand while an arrow is drawn or held, and snaps straight on release
+  function updateString(dt) {
+    const S = bowString, g = S.g; g.updateWorldMatrix(true, false);
+    S.top.updateWorldMatrix(true, false); S.bot.updateWorldMatrix(true, false);
+    g.worldToLocal(S.top.getWorldPosition(vA)); g.worldToLocal(S.bot.getWorldPosition(vB));
+    vM.addVectors(vA, vB).multiplyScalar(0.5);
+    const seg = seq?.[segI]?.seg, drawing = seq && (seq.kind === 'bow' || seq.kind === 'power') && ['draw', 'hold', 'powerDraw'].includes(seg);
+    let want = 0;
+    if (rHand && !state.dead && (drawing || (!seq && base === A.aim))) {
+      rHand.updateWorldMatrix(true, false); g.worldToLocal(rHand.getWorldPosition(vH));
+      const len = vA.distanceTo(vB), back = vH.x - vM.x;
+      // only when the hand is actually behind the string, between the nocks and within arm's reach of the bow
+      if (back > 0.03 && Math.abs(vH.y - vM.y) < 0.4 * len && back < 0.8) want = seg === 'draw' || seg === 'powerDraw' ? Math.min(1, segT / Math.max(0.05, seq[segI].dur) * 1.3) : 1;
+    }
+    S.pull = want > 0 ? Math.min(want, S.pull + dt * 12) : 0;
+    const pos = S.line.geometry.attributes.position;
+    vH.lerpVectors(vM, vH, S.pull);
+    pos.setXYZ(0, vA.x, vA.y, vA.z); pos.setXYZ(1, vH.x, vH.y, vH.z); pos.setXYZ(2, vB.x, vB.y, vB.z); pos.needsUpdate = true;
+  }
+
+  const api = {
+    root, body, mats, muzzle, state, weapon: null, shield: false, skinned: true, meshy: true, onStep: null,
+    swing() { return bowShot(0.5); },
+    play(name, dur) {
+      if (name === 'bow' || name === 'xbow') return bowShot(dur);
+      if (name === 'roll') return play([{ seg: 'roll', dur: (dur || 0.42) * 1.8 }], 'roll');
+      if (name === 'drink') return play([{ seg: 'drink', dur: dur || 1.4 }], 'drink');
+      return false;
+    },
+    skill(name) {
+      if (name === 'power') return play([{ seg: 'powerDraw', dur: 0.2 }, { seg: 'hold', dur: 0.06 }, { seg: 'powerRelease', dur: 0.45 }], 'power');
+      if (name === 'rain') return play([{ seg: 'rainUp', dur: 0.6 }], 'rain');
+      if (name === 'focus') return play([{ seg: 'focus', dur: 0.7 }], 'focus');
+      if (name === 'nova') return play([{ seg: 'slam', dur: 0.95 }], 'nova');
+      if (name === 'ward') return play([{ seg: 'sweep', dur: 0.85 }], 'ward');
+      if (name === 'trap') return play([{ seg: 'throwT', dur: 0.75 }], 'trap');
+      if (name === 'blizzard') return play([{ seg: 'hurl', dur: 1.1 }], 'blizzard');
+      // Flame Vault (the server lifts him for 0.55 s): arms thrown up as he springs, landing in a crouch
+      if (name === 'leap') return play([{ seg: 'nova', dur: 0.5 }, { seg: 'focus', dur: 0.3 }], 'leap');
+      return false;
+    },
+    shoot() { return bowShot(0.5); },
+    hurt() { hitT = 0.18; state.combat = 4; if (!seq && !state.dead) { upperOnly = true; seq = [{ seg: 'hit', dur: 0.6 }]; segI = 0; seqStart = clock; seq.kind = 'hit'; startSeg(); } },
+    setDead(d) {
+      if (d && !state.dead) { state.dead = true; endSeq(); if (base) base.fadeOut(0.12); A.death.reset().setEffectiveWeight(1).fadeIn(0.12).play(); base = A.death; }
+      else if (!d && state.dead) { state.dead = false; A.death.stop(); base = null; fadeBase('idle'); }
+    },
+    setSit(v) { state.sit = v; },
+    setStyle() {},
+    setWard,
+    setLift(y) { state.lift = y; },
+    setGear(kind, shield, wq = 0) { if (kind !== api.weapon || (wq | 0) !== (api.wq | 0)) buildWeapon(kind, wq | 0); },
+    setArmour(ar, force) {
+      const key = String(ar || ''); if (!force && key === wornKey) return; wornKey = key; lastAr = ar;
+      const rest = [...(ar || [0, 0, 0, 0])];
+      ARCHER_SLOTS.forEach((slot, i) => {
+        const v = (ar && ar[i]) | 0, pk = v && pieceIdx?.[`${slot}_r${(v - 1) % 4}`] ? `${slot}_r${(v - 1) % 4}` : null;
+        if (pk) rest[i] = 0;
+        if ((worn[slot]?.key ?? null) === pk) return;
+        if (slot === 'body') hideU.value.x = 0; if (slot === 'helmet') hideU.value.y = 0; if (slot === 'boots') hideU.value.z = 0;
+        for (const o of worn[slot]?.objs || []) { o.parent?.remove(o); o.traverse(m => { if (m.isMesh) { const k = mats.indexOf(m.material); if (k >= 0) mats.splice(k, 1); } }); }
+        worn[slot] = { key: pk, objs: [] };
+        if (pk) archerPiece(pk, pieceIdx[pk].v).then(scene => {
+          if (!scene || worn[slot].key !== pk) return;
+          worn[slot].objs = fit.wear(slot, scene);
+          if (slot === 'gloves') for (const o of worn[slot].objs) for (const [n, b] of [['LeftHand', lHand], ['RightHand', rHand]]) if (b && P.hands[n]) curlFingers(o, b, P.hands[n], CURL[n]);
+          if (worn[slot].objs.length) { if (slot === 'body') hideU.value.x = 1; if (slot === 'helmet' && pieceIdx[pk].hideHair !== false) hideU.value.y = 1;   // a loose hood leaves the hair drawn
+           if (slot === 'boots') hideU.value.z = 1; }
+          for (const o of worn[slot].objs) o.traverse(m => { if (m.isMesh) { m.material = addRim(m.material.clone()); m.material.side = THREE.DoubleSide; m.material.emissiveMap = null; m.material.emissive?.setRGB(0, 0, 0); mats.push(m.material); } }); // own copy: hit flashes stay on this archer
+        });
+      });
+      armour.set(rest); for (const mm of mats) addRim(mm);
+    },
+    update(dt, speed) {
+      dt = Math.max(1e-4, Math.min(dt || 0, 0.05)); clock += dt;
+      speedS += (speed - speedS) * Math.min(1, dt * 10);
+      state.combat = Math.max(0, state.combat - dt);
+      if (!state.dead) {
+        // gait with a margin either side of each switch, so a speed that hovers near a threshold doesn't flip
+        // walk and run every few frames; the player's normal pace (2.64 m/s and up) is a run
+        gait = gait === 'run' ? (speedS < 1.5 ? 'walk' : 'run') : speedS > 1.9 ? 'run' : gait === 'walk' ? (speedS < 0.3 ? 'idle' : 'walk') : speedS > 0.5 ? 'walk' : 'idle';
+        const n = gait === 'idle' ? (state.combat > 0 ? 'aim' : 'idle') : gait;
+        fadeBase(n);
+        if (n === 'run') A.run.timeScale = THREE.MathUtils.clamp(speedS / GAIT_RUN, 0.55, 1.6);
+        if (n === 'walk') A.walk.timeScale = THREE.MathUtils.clamp(speedS / GAIT_WALK, 0.6, 2.2);
+        // footsteps: two per cycle
+        const g = n === 'run' ? A.run : n === 'walk' ? A.walk : null;
+        if (g && api.onStep) { const ph = Math.floor(g.time / g.getClip().duration * 2); if (ph !== api._ph) { api._ph = ph; api.onStep(ph & 1); } }
+      }
+      if (seq) { segT += dt; if (segT >= seq[segI].dur) { segI++; if (segI < seq.length) startSeg(); else endSeq(); } }
+      body.position.y = -m.minY * m.scale + state.lift;
+      // turn into the side-on archery stance: the whole body when standing, only the spine while walking
+      const want = state.dead ? 0 : seq ? (AIM_YAW[seq.kind] ?? (seq.kind === 'hit' ? yaw : 0)) : base === A.aim ? AIM_YAW.aim : 0;
+      yaw += (want - yaw) * Math.min(1, dt * 14);
+      const stand = THREE.MathUtils.clamp(1 - (speedS - 0.4) / 0.8, 0, 1);
+      body.rotation.y = (m.yaw || 0) + yaw * stand;
+      if (hitT > 0) { hitT -= dt; for (const mm of mats) mm.emissive?.setRGB(Math.max(0, hitT) * 3, 0, 0); }
+      mixer.update(dt);
+      const twist = yaw * (1 - stand);
+      if (Math.abs(twist) > 1e-3) { twistQ.setFromAxisAngle(UPV, twist / spine.length); for (const b of spine) b.quaternion.multiply(twistQ); }
+      if (held && !state.dead) holdWeapon();
+      if (bowString) updateString(dt);
+      tickWard(dt);
+    },
+  };
+  // worn armour: the same sets as the code-built figure, hung on empties fitted to this skeleton (meshy-armour.js)
+  // Frost Ward: a coat of ice over the whole body: the body's own skinned meshes drawn again, pushed out a little
+  // along their normals, glassy and pale, brightest at the edges. Ice crystals turn slowly around him.
+  const wardU = { a: { value: 0 }, push: { value: 0 } }, ward = { on: false, a: 0, shells: [], crystals: null };
+  const wardMat = new THREE.MeshStandardMaterial({ color: 0xd4ecf8, roughness: 0.06, metalness: 0.1, emissive: 0x2a5a78, emissiveIntensity: 0.6, transparent: true, depthWrite: false, flatShading: false });
+  wardMat.onBeforeCompile = sh => {
+    sh.uniforms.uA = wardU.a; sh.uniforms.uPush = wardU.push;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uPush;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed += normalize(objectNormal) * uPush;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uA;')
+      .replace('#include <opaque_fragment>', 'float fr = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 1.6);\noutgoingLight += vec3(0.55, 0.8, 1.0) * fr * 0.9;\ndiffuseColor.a = uA * (0.18 + 0.7 * fr);\n#include <opaque_fragment>');
+  };
+  wardMat.customProgramCacheKey = () => 'frostward';
+  function setWard(on) {
+    if (on === ward.on) return; ward.on = on;
+    if (on && !ward.shells.length) {
+      body.traverse(o => { if (!o.isSkinnedMesh || o.name.startsWith('archer_')) return;
+        const s = new THREE.SkinnedMesh(o.geometry, wardMat); s.bind(o.skeleton, o.bindMatrix); s.frustumCulled = false; s.renderOrder = 6; o.parent.add(s); ward.shells.push(s); });
+      // push out by ~1.8 cm in the mesh's own units (Meshy meshes are in centimetres under a 0.01 bone scale)
+      let unit = 1; const b0 = body.getObjectByProperty('isBone', true); if (b0) unit = 1 / Math.max(1e-6, (() => { let s = 1; for (let p = b0; p && p !== body; p = p.parent) s *= p.scale.x; return s; })());
+      wardU.push.value = 0.018 * unit;
+      const g = new THREE.Group(); const mat = new THREE.MeshStandardMaterial({ color: 0xd8f0ff, roughness: 0.05, emissive: 0x4a88b0, emissiveIntensity: 0.8, transparent: true, opacity: 0.9, flatShading: true });
+      for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), mat); c.scale.y = 2.2; c.userData.a = i / 6 * Math.PI * 2; c.userData.h = 0.6 + (i % 3) * 0.45; g.add(c); }
+      root.add(g); ward.crystals = g;
+    }
+  }
+  function tickWard(dt) {
+    ward.a += ((ward.on ? 1 : 0) - ward.a) * Math.min(1, dt * 6); wardU.a.value = ward.a;
+    const show = ward.a > 0.01; for (const s of ward.shells) s.visible = show;
+    if (ward.crystals) { ward.crystals.visible = show; const t = clock;
+      for (const c of ward.crystals.children) { const a = c.userData.a + t * 1.4; c.position.set(Math.cos(a) * 0.55, c.userData.h + Math.sin(t * 2 + a) * 0.08, Math.sin(a) * 0.55); c.rotation.y = t * 3; c.scale.setScalar(ward.a); c.scale.y = 2.2 * ward.a; } }
+  }
+  const fit = fitArmourJoints(root, body);
+  const armour = makeArmour({ ...fit, allMats: mats });
+  const worn = {}; let wornKey = null, lastAr = null, pieceIdx = null;
+  archerIndex().then(i => { pieceIdx = i; if (lastAr) api.setArmour(lastAr, true); });
+  onItemModel(() => { if (api.modelled === false) buildWeapon(api.weapon, api.wq); });
+  api.debug = { mixer, P, A, lHand, bowG };
+  return api;
+}
+
+// by-eye nudges to fistPose, metres along the hand's P (out of the palm), Y (down the fingers) and K (along the fingers' row)
+export const BOW_TWEAK = [0, 0, 0];
+export const XBOW_TWEAK = [0, 0, 0];
+// the old fixed placement (hand bone frame: +Y down the fingers), used only when a model's hands couldn't be read
+export const BOW_ROT = [PI / 2, -PI / 2, 0];
+export const BOW_POS = [0, 0.065, 0];
+export const XBOW_ROT = [0, 0, 0];
+export const XBOW_POS = [0, 0.05, 0];

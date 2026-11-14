@@ -1,0 +1,108 @@
+<title>Ravenhold Archer Moves</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+/* Layout: a field ledger. Shape review on top, then the move list grouped by what the game needs, with a running credit tally pinned at the bottom. */
+:root {
+  --bg: #17151a; --panel: #211e24; --line: #37323b; --fg: #e6e0d6; --muted: #a39c92;
+  --accent: #c9a25a; --pick: #7fa86a;
+  --display: "Alegreya SC", "Palatino Linotype", Georgia, serif;
+  --body: "Alegreya Sans", "Gill Sans", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  --bg: #f1ece3; --panel: #fbf8f2; --line: #d8cfc0; --fg: #241f1a; --muted: #6c6358; --accent: #8a6420; --pick: #3f7a2e; color-scheme: light } }
+:root[data-theme="light"] { --bg: #f1ece3; --panel: #fbf8f2; --line: #d8cfc0; --fg: #241f1a; --muted: #6c6358; --accent: #8a6420; --pick: #3f7a2e; color-scheme: light }
+body { background: var(--bg); color: var(--fg); font: 16px/1.5 var(--body); }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 110px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 34px; }
+h1, h2 { font-family: var(--display); font-weight: 700; text-wrap: balance; margin: 0; letter-spacing: .02em; }
+h1 { font-size: clamp(28px, 5vw, 40px); }
+h2 { font-size: 22px; color: var(--accent); }
+p { margin: 0; max-width: 68ch; }
+.muted { color: var(--muted); }
+.shape { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.shape img { width: 100%; border-radius: 6px; background: #fff; object-fit: contain; }
+.shape .sheet { background: #6f6e75; }
+@media (max-width: 640px) { .shape { grid-template-columns: 1fr; } }
+section { display: grid; gap: 12px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 12px; }
+label.card { display: grid; gap: 6px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; position: relative; }
+label.card:has(input:checked) { border-color: var(--pick); box-shadow: 0 0 0 1px var(--pick) inset; }
+label.card:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 4px; max-width: 100%; }
+.card input { position: absolute; top: 14px; left: 14px; width: 20px; height: 20px; accent-color: var(--pick); }
+.name { font-weight: 700; line-height: 1.25; }
+.id { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 400; }
+.use { font-size: 14px; color: var(--muted); line-height: 1.3; }
+.use b { color: var(--accent); font-weight: 500; }
+.bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line);
+  padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.bar .in { max-width: 1120px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.tally { font-variant-numeric: tabular-nums; }
+.tally strong { font-size: 20px; color: var(--accent); }
+.ids { flex: 1 1 260px; min-width: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+button { font: 500 15px var(--body); background: var(--accent); color: var(--bg); border: 0; border-radius: 5px; padding: 8px 14px; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:10px">
+    <h1>Archer: shape and moves</h1>
+    <p class="muted">The player archer for Dark fantasy, made with Meshy. Step one is the bare shape (paid, 20 credits). Nothing below it has been bought yet: each animation costs 3 credits, on top of 15 for the texture and skeleton.</p>
+  </header>
+
+  <section>
+    <h2>The shape (untextured)</h2>
+    <div class="shape">
+      <img src="shape_front.png" alt="Archer shape, front view from Meshy">
+      <img class="sheet" src="shape_sheet.jpg" alt="Archer shape from the side, three-quarter and the game's top-down camera">
+    </div>
+    <p class="muted">Lean ranger in a leather jerkin and shoulder mantle, belt pouches, knee boots, quiver on the back, hands empty (the bow is attached in the game). A clean A-pose with arms clear of the body, which rigs well.</p>
+  </section>
+
+  <div id="groups" style="display:grid;gap:34px"></div>
+</div>
+
+<div class="bar"><div class="in">
+  <div class="tally"><strong id="n">0</strong> moves · <strong id="c">0</strong> credits</div>
+  <div class="ids" id="ids"></div>
+  <button id="copy" type="button">Copy picks</button>
+</div></div>
+
+<script>
+// [id, name, suggested, what it's for in the game]
+const GROUPS = [
+  ['Standing', [[0, 'Idle', 1, 'idle in town and out of combat'], [231, 'Archery Aim with Lateral Scan', 1, 'combat idle, and the <b>Focus</b> skill'], [89, 'Combat Idle', 0, 'a sword-and-shield stance']]],
+  ['Moving', [[30, 'Casual Walk', 1, 'walk'], [115, 'Quick Walk', 0, 'faster walk'], [14, 'Run 2', 1, 'run'], [15, 'Run 3', 0, 'alternative run'], [228, 'Walk Forward with Bow Aimed', 0, 'walking while aiming']]],
+  ['Shots', [[224, 'Archery Shot', 1, 'basic attack, and quick repeats for <b>Barrage</b>'], [225, 'Archery Shot 1', 1, 'basic attack, second variant'], [226, 'Archery Shot 2', 1, '<b>Multi Shot</b>'], [227, 'Archery Shot 3', 0, 'another shot variant'],
+    [222, 'Draw and Shoot from Back', 1, '<b>Power Shot</b>'], [229, 'Draw and Shoot from Back 2', 1, '<b>Explosive Arrow</b>'], [223, 'Draw and Shoot from Back 1', 0, 'another draw variant'], [236, 'Draw and Shoot Left', 0, 'draw to the side'], [98, 'Run and Shoot', 0, 'shooting on the run']]],
+  ['Skills and extras', [[125, 'Charged Spell Cast', 1, '<b>Rain of Arrows</b>: crouch, then arms up'], [342, 'Stand and Drink', 1, 'drinking a potion'], [463, 'Run and Jump', 0, 'a jump']]],
+  ['Dodge', [[235, 'Forward Roll and Fire', 1, 'dodge roll; ends kneeling with a shot'], [158, 'Roll Dodge', 0, 'plain roll'], [159, 'Roll Dodge 1', 0, 'roll variant']]],
+  ['Hit and death', [[150, 'Hit Reaction with Bow', 1, 'taking a hit'], [178, 'Hit Reaction', 0, 'taking a hit, bigger flinch'], [189, 'Dying Backwards', 1, 'death']]],
+];
+const root = document.getElementById('groups');
+for (const [title, items] of GROUPS) {
+  const s = document.createElement('section');
+  s.innerHTML = `<h2>${title}</h2><div class="grid">${items.map(([id, name, on, use]) => `
+    <label class="card"><input type="checkbox" id="m${id}" value="${id}" ${on ? 'checked' : ''}>
+      <img src="lib/${id}.gif" alt="${name} animation preview" loading="lazy">
+      <span class="name">${name} <span class="id">#${id}</span></span>
+      <span class="use">${on ? 'Suggested: ' : ''}${use}</span></label>`).join('')}</div>`;
+  root.appendChild(s);
+}
+const boxes = [...document.querySelectorAll('input[type=checkbox]')];
+function update() {
+  const on = boxes.filter(b => b.checked);
+  document.getElementById('n').textContent = on.length;
+  document.getElementById('c').textContent = on.length * 3;
+  document.getElementById('ids').textContent = on.length ? 'Picked: ' + on.map(b => '#' + b.value).join(' ') : 'Nothing picked';
+}
+boxes.forEach(b => b.addEventListener('change', update)); update();
+document.getElementById('copy').addEventListener('click', () => {
+  const t = 'Archer moves: ' + boxes.filter(b => b.checked).map(b => '#' + b.value).join(' ');
+  const btn = document.getElementById('copy');
+  navigator.clipboard?.writeText(t).then(() => { btn.textContent = 'Copied'; setTimeout(() => btn.textContent = 'Copy picks', 1500); })
+    .catch(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('ids')); getSelection().removeAllRanges(); getSelection().addRange(r); });
+});
+</script>

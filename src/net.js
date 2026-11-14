@@ -1,0 +1,41 @@
+// Network layer: WebSocket to the authoritative server, or an in-browser
+// simulation when no server is reachable (same Sim code, same messages).
+// Characters are identified by a secret key the browser keeps; the server stores
+// the character under it. Offline, the character is saved in localStorage instead.
+import { Sim, TICK } from '../shared/sim.js';
+
+const LOCAL_SAVE = key => 'rh-save:' + key;
+
+export function connect({ name, look, cls, key, token, char, create, onWelcome, onSnap, onMode }) {
+  let ws, local = null, sent = false, refused = null;
+  const startLocal = () => {
+    if (local) return;
+    local = new Sim(); const id = 'p1';
+    let save = null; try { save = JSON.parse(localStorage.getItem(LOCAL_SAVE(key)) || 'null'); } catch {}
+    const p = local.addPlayer(id, name, look, cls, save);
+    const persist = () => { try { localStorage.setItem(LOCAL_SAVE(key), JSON.stringify(local.serialize(p))); } catch {} };
+    if (!save) persist();
+    onMode('offline'); onWelcome(id, { loaded: !!save, name: p.name, cls: p.cls, level: p.level });
+    setInterval(() => {
+      local.tick(TICK);
+      if (local.events.some(e => e.id === id && (e.e === 'lvl' || e.e === 'questdone'))) persist();
+      onSnap({ ...local.snapshot(), online: 1, me: local.privateFor(id) });
+    }, TICK * 1000);
+    setInterval(persist, 10000); addEventListener('pagehide', persist);
+  };
+  try {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}/ws`);
+    const fallback = setTimeout(() => { if (!sent) { try { ws.close(); } catch {} startLocal(); } }, 2500);
+    ws.onopen = () => { sent = true; clearTimeout(fallback); ws.send(JSON.stringify(token ? { t: 'hello', token, char, create } : { t: 'hello', name, look, cls, key })); onMode('online'); };
+    ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.t === 'welcome') onWelcome(m.id, m); else if (m.t === 'snap') onSnap(m); else if (m.t === 'refused') { refused = m.msg; } };
+    ws.onerror = () => { if (!sent) { clearTimeout(fallback); startLocal(); } };
+    ws.onclose = ev => { if (sent) onMode(ev.code === 4001 ? 'elsewhere' : ev.code === 4003 ? 'refused' : 'disconnected', refused); };
+  } catch { startLocal(); }
+  return {
+    send(m) {
+      if (local) local.handle('p1', m);
+      else if (ws && ws.readyState === 1) ws.send(JSON.stringify(m));
+    },
+  };
+}

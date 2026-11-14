@@ -1,0 +1,1281 @@
+// Authoritative game simulation. Runs on the Node server (multiplayer) or in the
+// browser as an offline fallback — the client never decides outcomes itself.
+import { ZONES, PORTALS, ENEMY_SPAWNS, VENDORS, DAY, DECOR, buildGrid } from './world.js';
+import { CHEST, CHEST_RULES, chestLoot } from './chests.js';
+import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, questRewardItem } from './quests.js';
+import { findPath, walkable, toCell, nearestFree, cellCenter } from './path.js';
+import { CAVE, CAVE_MONSTERS, baseZone, inCave, DUNGEONS, dungeonOf } from './dungeon.js';
+import { SLOTS, BASES, genItem, genPotion, canForge, forgeCost, forgeChance, upOf, itemName, rollLoot, vendorStock, canEquip, sellPrice, buyPrice, POTIONS, canReroll, rerollCost, rerollValues, itemQuality } from './items.js';
+import { CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, computeStats, armourDR, aimOf, respecCost, hasTreePicks, PATH_LEVELS, PATHS, TALENT, MASTERY, masteries, canPickPath } from './skills.js';
+
+// how close a player has to walk to a pile of gold to pick it up without clicking
+const GOLD_REACH = 1.6;
+
+export const TICK = 1 / 20;
+const MARK_ARC = { chain: 30 }; // Conductive Mark: hits on a marked enemy arc 30% of the time
+// hits made by Legendary effects (items.js LEGENDARIES): their element, and they set nothing else off (no procs, so no chains of effects)
+const SRC_EL = { chain: 'lightning', fireburst: 'fire', thunder: 'lightning', shatter: 'frost' };
+const NO_PROC = new Set(['chain', 'fireburst', 'thunder', 'shatter', 'holy', 'oath']);
+const ARROW_KINDS = new Set(['single', 'fork', 'cone', 'pierce', 'multishot', 'barrage']);
+// a skill's rank with the +skill levels from gear for its element (items.js: fireSkills, ...)
+const rankOf = (p, s) => { const r = p.skills[s]; if (!r) return 0; const el = ACTIVE[s]?.el; return r + (el ? p.S?.elSkills?.[el] || 0 : 0); };
+const rnd = (a, b) => a + Math.random() * (b - a);
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+export const INV_SIZE = 40;
+export const SAVE_VERSION = 1;
+const ARMOUR_SLOTS = ['helmet', 'body', 'gloves', 'boots']; // shown on the character, sent as tier*4+rarity+1
+export const BAR_KEYS = ['rmb', 'k1', 'k2', 'k3', 'k4'];
+
+// kept for the older themes' HUD
+export const SKILLS = { pistol: { name: 'Skill', cd: 6, range: 11, dmg: [38, 50], mana: 25 }, potion: { name: 'Healing Potion', cd: 1, heal: 45 } };
+
+// speed: chase speed in m/s (half the original pace, so fights are slower and readable; players move at 2.64 m/s base)
+// aggro: how close (m) you can get before it notices you and attacks; pack wolves within 7 m of it join in
+// reach: attack distance; hit: delay from swing to damage; pack: a pack (wolves) or band (bandits) joins a fight together;
+// roar: seconds a bear stands its ground roaring when it first spots you
+export const ENEMY = {
+  bandit: { name: 'Bandit', hp: 60, dmg: [4, 7], speed: 1.6, atkRate: 1.6, xp: 35, aggro: 4, pack: true },
+  captain: { name: 'Bandit Captain', hp: 150, dmg: [7, 11], speed: 1.5, atkRate: 1.8, xp: 110, aggro: 4.5, elite: true, pack: true },
+  // first map: wolves hunt in packs, bears are alone and hit hard
+  wolf: { name: 'Grey Wolf', hp: 36, dmg: [2, 5], speed: 2.1, atkRate: 1.4, xp: 28, aggro: 5, reach: 1.5, hit: 0.28, pack: true },
+  wolf_black: { name: 'Black Wolf', hp: 55, dmg: [3, 6], speed: 2.175, atkRate: 1.3, xp: 36, aggro: 5, reach: 1.55, hit: 0.28, pack: true },
+  dire_wolf: { name: 'Dire Wolf', hp: 95, dmg: [6, 10], speed: 2, atkRate: 1.4, xp: 62, aggro: 5, reach: 1.8, hit: 0.3, pack: true },
+  pack_leader: { name: 'Pack Leader', hp: 190, dmg: [8, 13], speed: 2.05, atkRate: 1.3, xp: 140, aggro: 5.5, reach: 1.9, hit: 0.3, pack: true, elite: true },
+  bear: { name: 'Brown Bear', hp: 150, dmg: [9, 14], speed: 1.45, atkRate: 2.0, xp: 80, aggro: 3.5, reach: 2.1, hit: 0.45, roar: 1.3 },
+  bear_black: { name: 'Black Bear', hp: 170, dmg: [10, 15], speed: 1.5, atkRate: 1.9, xp: 92, aggro: 3.5, reach: 2.1, hit: 0.45, roar: 1.3 },
+  cave_bear: { name: 'Cave Bear', hp: 360, dmg: [15, 23], speed: 1.4, atkRate: 2.2, xp: 240, aggro: 4, reach: 2.5, hit: 0.5, roar: 1.8, elite: true },
+  // the deep wilds (levels 7-15). resist: % less damage from that element (docs/archer-paths.md §4), never more than 25
+  blight_wolf: { name: 'Blighted Wolf', hp: 70, dmg: [4, 7], speed: 2.15, atkRate: 1.3, xp: 40, aggro: 5, reach: 1.6, hit: 0.28, pack: true, resist: { poison: 25 } },
+  frost_wolf: { name: 'Frostfang Wolf', hp: 75, dmg: [5, 8], speed: 2.2, atkRate: 1.3, xp: 44, aggro: 5, reach: 1.6, hit: 0.28, pack: true, resist: { frost: 25 } },
+  ash_bear: { name: 'Ashen Bear', hp: 175, dmg: [10, 15], speed: 1.5, atkRate: 2.0, xp: 95, aggro: 4, reach: 2.2, hit: 0.45, roar: 1.3, resist: { fire: 25 } },
+  storm_bear: { name: 'Stormhide Bear', hp: 400, dmg: [16, 24], speed: 1.5, atkRate: 2.1, xp: 280, aggro: 4.5, reach: 2.6, hit: 0.5, roar: 1.8, elite: true, resist: { lightning: 25 } },
+  // the Hollow Deep (shared/dungeon.js): cave creatures, and its boss. Levels are set by the player who enters
+  cave_wolf: { name: 'Cave Wolf', hp: 58, dmg: [3, 6], speed: 2.15, atkRate: 1.3, xp: 40, aggro: 6.5, reach: 1.6, hit: 0.28, pack: true },
+  cultist: { name: 'Hollow Cultist', hp: 66, dmg: [4, 7], speed: 1.7, atkRate: 1.5, xp: 44, aggro: 6.5, pack: true },
+  brute: { name: 'Hollow Brute', hp: 210, dmg: [9, 14], speed: 1.45, atkRate: 1.9, xp: 120, aggro: 7, reach: 2.0, hit: 0.45, pack: true, elite: true },   // big, slow, hits hard
+  // slams the ground where you stand, charges, and calls cave wolves at two thirds and one third of its life (bossTick)
+  hollow_king: { name: 'The Hollow King', hp: 900, dmg: [10, 15], speed: 1.6, atkRate: 1.8, xp: 700, aggro: 16, reach: 2.9, hit: 0.5, roar: 2.0, elite: true, boss: true },
+  // Frostfang Glacier (shared/glacier.js): golems of glacier ice. They shrug off cold (40% frost resistance): bring fire.
+  shard_golem: { name: 'Shard Golem', hp: 72, dmg: [4, 7], speed: 2.3, atkRate: 1.2, xp: 48, aggro: 7, reach: 1.7, hit: 0.3, pack: true, resist: { frost: 40 } },
+  ice_golem: { name: 'Ice Golem', hp: 270, dmg: [11, 17], speed: 1.35, atkRate: 2.0, xp: 135, aggro: 7.5, reach: 2.3, hit: 0.5, pack: true, resist: { frost: 40 } },   // slow, heavy blows
+  frost_colossus: { name: 'The Glacial Colossus', hp: 1300, dmg: [14, 20], speed: 1.5, atkRate: 1.9, xp: 950, aggro: 18, reach: 3.4, hit: 0.55, roar: 2.0, elite: true, boss: true, resist: { frost: 50 } },
+  warlord: { name: 'Warlord Brannoc', hp: 600, dmg: [13, 20], speed: 1.65, atkRate: 1.5, xp: 450, aggro: 5.5, reach: 1.9, elite: true, resist: { frost: 25 } },
+};
+// the people you escort: walking pace, how far ahead of you they go before waiting, and their (weak) fighting
+const ESCORT = { speed: 1.7, leash: 6, fightRange: 6, reach: 1.7, atkRate: 1.5, dmg: [2, 4], dmgLvl: 0.5 };
+// once a creature is fighting someone it is a little quicker: chases faster and swings more often (13 Nov 2026)
+const FIGHT = { speed: 1.2, swing: 0.85 };
+// Town portal (13 Nov 2026): T (or the button at the right of the bottom bar) opens a portal home after a short cast;
+// you step out on the town square beside your end of it, and walking back through it returns you to the spot you left
+// (in the Hollow Deep, to your own copy, which is kept while the portal is open). Then it closes.
+const TP = { cast: 2.5, life: 900, ring: 3.2 };   // s to cast; s a portal stays open; m from the town spawn to the portal spots
+// inside the walls of Ravenhold (the main map, zone 'town', is the town and the wilds round it) or in the tavern
+const inTownWalls = p => p.zone === 'tavern' || (p.zone === 'town' && p.x < 34.5 && Math.abs(p.z) < 34.5);
+const TREE_VERSION = 2;   // the passive tree's shape; a save from an older one has its points refunded (restore)
+const SCALE_NEAR = 22;   // m: an idle creature takes the level of the nearest player this close (see scaleTo)
+// every creature has 10% less life than its table says (13 Nov 2026, with weapons 10% stronger: fights were too long)
+const ENEMY_HP = 0.9;
+const ZONE_I = Object.fromEntries(Object.keys(ZONES).map((z, i) => [z, i]));   // zone → number, for separate()'s grid
+const RESPAWN = 300; // seconds before a slain creature returns to its spot (5 minutes)
+// XP to the next level. Creatures give XP growing with their level, and they scale to yours, so kills per level used to
+// barely rise (26 black wolves at level 40). Since 14 Nov 2026 the climb steepens: about the same to level 5, twice the
+// kills at 20, nearly five times at 40 (123 black wolves a level).
+const xpNeed = lvl => Math.round(100 * Math.pow(lvl, 1.25) * (1 + Math.pow((lvl - 1) / 18, 1.7)));
+const SAFE = (z, x) => z === 'tavern' || (z === 'town' && x < 33.5); // inside the walls: no PvP
+
+export class Sim {
+  constructor() {
+    // a private dungeon copy ('cave~3') walks on its plain zone's grid ('cave')
+    this.grids = new Proxy({}, { get: (g, k) => g[k] ?? g[baseZone(k)] }); for (const z in ZONES) this.grids[z] = buildGrid(z);
+    this.dungeons = new Map(); this.dgSeq = 0;
+    this.ents = new Map(); this.loot = new Map(); this.events = []; this.nextId = 1; this.time = 0;
+    this.zones = []; // lasting ground skills: burning ground, gas clouds, storm rods, frozen ground, blizzards
+    for (const s of ENEMY_SPAWNS) this.spawnEnemy(s);
+    // treasure chests (shared/chests.js): spots by the camps, some of them filled at a time
+    this.chests = new Map(); this.chestVer = 1; this.chestDue = [];
+    this.chestSpots = this.findChestSpots();
+    for (let i = 0; i < CHEST_RULES.wild; i++) this.placeWildChest();
+  }
+
+  // ------------------------------------------------------------ treasure chests
+  // a spot beside every pack of four or more: iron-bound by bandits, wooden by wolves; clear of the camp's tents and props
+  findChestSpots() {
+    const g = this.grids.town, packs = new Map();
+    for (const s of ENEMY_SPAWNS) if (s.pack && s.pack !== 'road') (packs.get(s.pack) || packs.set(s.pack, []).get(s.pack)).push(s);
+    const spots = [];
+    for (const list of packs.values()) {
+      if (list.length < 4) continue;
+      const cx = list.reduce((a, s) => a + s.x, 0) / list.length, cz = list.reduce((a, s) => a + s.z, 0) / list.length;
+      const kind = list.some(s => s.kind === 'bandit' || s.kind === 'captain') ? 'iron' : 'wood';
+      for (let k = 0; k < 40; k++) {
+        const a = Math.random() * Math.PI * 2, d = 0.8 + Math.random() * 1.8, x = +(cx + Math.cos(a) * d).toFixed(1), z = +(cz + Math.sin(a) * d).toFixed(1);
+        if (walkable(g, x, z) && DECOR.every(o => Math.hypot(o.x - x, o.z - z) > 1.8)) { spots.push({ x, z, kind }); break; }
+      }
+    }
+    return spots;
+  }
+  addChest(c) { const id = 'c' + this.nextId++; this.chests.set(id, { id, open: false, t: 0, rot: Math.random() * Math.PI * 2, ...c }); this.chestVer++; return id; }
+  placeWildChest() {
+    const live = [...this.chests.values()].filter(c => c.zone === 'town');
+    const free = this.chestSpots.filter(s => live.every(c => Math.hypot(c.x - s.x, c.z - s.z) >= CHEST_RULES.apart));
+    if (!free.length) return; const s = free[Math.floor(Math.random() * free.length)];
+    this.addChest({ zone: 'town', x: s.x, z: s.z, kind: s.kind });
+  }
+  // a few chambers of a new cave copy hold an iron-bound chest, different ones each run (not the mouth, not the throne)
+  caveChests(D) {
+    const DG = DUNGEONS[D.key] || CAVE, rooms = DG.rooms.filter(r => r !== DG.rooms[0] && !r.arena && r.id !== 'throne').sort(() => Math.random() - 0.5).slice(0, CHEST_RULES.cave);
+    for (const r of rooms) for (let k = 0; k < 60; k++) {
+      const a = Math.random() * Math.PI * 2, d = r.r * (0.35 + Math.random() * 0.35), x = +(r.x + Math.cos(a) * d).toFixed(1), z = +(r.z + Math.sin(a) * d).toFixed(1);
+      if (DG.inside(x, z, 1.4) && walkable(this.grids[D.zone], x, z)) { this.addChest({ zone: D.zone, x, z, kind: 'iron', dg: D.id }); break; }
+    }
+  }
+  openChest(p, c) {
+    const guard = [...this.ents.values()].find(e => e.kind !== 'player' && e.kind !== 'escort' && e.hp > 0 && e.zone === c.zone && Math.hypot(e.x - c.x, e.z - c.z) < CHEST_RULES.guard);
+    if (guard) { this.events.push({ e: 'deny', id: p.id, msg: 'Guarded: clear the camp first' }); return; }
+    c.open = true; c.t = CHEST_RULES.linger; this.chestVer++;
+    const L = c.dg ? (this.dungeons.get(c.dg)?.level ?? p.level) : p.level;
+    const drops = chestLoot(c.kind, L, { mf: p.S.mf, gf: p.S.gf, cls: p.cls });
+    // spilled in a fan in front of the lid
+    drops.forEach((d, i) => { const a = c.rot + (i - (drops.length - 1) / 2) * 0.55, r = 1.1 + (i % 2) * 0.35; this.dropLoot(c.zone, c.x + Math.sin(a) * r, c.z + Math.cos(a) * r, d); });
+    this.events.push({ e: 'chestopen', id: p.id, cid: c.id, x: c.x, z: c.z, k: c.kind });
+  }
+  tickChests(dt) {
+    for (const c of this.chests.values()) if (c.open && (c.t -= dt) <= 0) {
+      this.chests.delete(c.id); this.chestVer++;
+      if (!c.dg) this.chestDue.push(this.time + CHEST_RULES.respawn[0] + Math.random() * (CHEST_RULES.respawn[1] - CHEST_RULES.respawn[0]));
+    }
+    for (let i = this.chestDue.length - 1; i >= 0; i--) if (this.time >= this.chestDue[i]) { this.chestDue.splice(i, 1); this.placeWildChest(); }
+  }
+
+  // ------------------------------------------------------------ enemies
+  spawnEnemy(s, zone = 'town', dg = null) {
+    const id = 'e' + this.nextId++; const e = { id, kind: s.kind, spawn: s, zone, home: { x: s.x, z: s.z }, hitQ: [], dg };
+    this.ents.set(id, e); this.resetEnemy(e); return e;
+  }
+  resetEnemy(e) {
+    const d = ENEMY[e.kind], s = e.spawn, lvl = Math.round(rnd(s.lvl[0], s.lvl[1]));
+    Object.assign(e, { name: d.name, x: s.x, z: s.z, rot: Math.random() * 6.28, maxHp: 0, path: [], state: 'idle', atkCd: 0, aggro: null,
+      wanderT: rnd(1, 5), respawnT: 0, speed: d.speed, def: d, returning: false, slowT: 0, roarT: 0, fx: null, scaleT: 0 });
+    this.setLevel(e, lvl);
+  }
+  // a creature's level and everything that follows from it; its life keeps the same share of the new maximum
+  setLevel(e, lvl) {
+    const d = e.def, m = (1 + 0.3 * (lvl - 1)) * ENEMY_HP, maxHp = Math.round(d.hp * m), frac = e.maxHp ? e.hp / e.maxHp : 1;
+    Object.assign(e, { level: lvl, maxHp, hp: frac <= 0 ? e.hp : Math.max(1, Math.round(maxHp * frac)), armor: 3 * lvl, dmgMul: 1 + 0.18 * (lvl - 1), xp: Math.round(d.xp * (1 + 0.25 * (lvl - 1))) });
+  }
+  // Monsters in the open world scale to the player (13 Nov 2026: "so the player can gain xp all the time"): an idle one
+  // takes the level of the nearest player within SCALE_NEAR m, checked once a second; when a fight starts it takes the
+  // level of whoever it fights (its pack too) and keeps it until it dies or gives up. Elites are a level above.
+  // Dungeon monsters already have the level of whoever entered the copy.
+  scaleTo(e, who) {
+    if (e.dg || e.def.boss || !who) return;
+    const p = who.kind === 'player' ? who : who.owner ? this.ents.get(who.owner) : null; if (!p || p.kind !== 'player') return;   // an escort fights at its owner's level
+    const lvl = Math.max(1, p.level + (e.spawn.up ?? (e.def.elite ? 1 : 0)));
+    if (lvl !== e.level) this.setLevel(e, lvl);
+  }
+
+  // test commands (RAVENHOLD_DEV=1 only): tp x z, tough (lots of life), gold (+100,000), clear (kill every monster in your cave copy but the boss), boss (kill the boss), die, time h (set the hour), item r base [lvl] [set], xp n
+  devCmd(p, m) {
+    if (m.c === 'tp') Object.assign(p, { x: +m.x, z: +m.z, path: [] });
+    else if (m.c === 'tough') { p.maxHp = p.hp = 50000; }
+    else if (m.c === 'gold') { p.gold += 100000; p.dirty = true; }
+    else if (m.c === 'clear') { for (const e of [...this.ents.values()]) if (e.dg && e.dg === p.dg && e.hp > 0 && !e.def?.boss && e.kind !== 'player') this.damage(e, 1e9, p); }
+    else if (m.c === 'time') { this.dayShift = (this.dayShift || 0) + ((((+m.h / 24) - this.dayPhase()) % 1 + 1) % 1) * DAY.len; }   // set the hour for everyone
+    else if (m.c === 'item') { let it, n = 0; do { it = genItem(+m.lvl || p.level, { rarity: +m.r || 0, base: m.base, cls: p.cls }); } while (m.set && !it.set && ++n < 200); this.addToInv(p, it); p.dirty = true; }   // an item for testing (set: 1 = keep rolling until a set piece)
+    else if (m.c === 'xp') this.giveXp(p, Math.max(0, +m.n || 0));   // levels, for testing
+    else if (m.c === 'dungeon') { const key = DUNGEONS[m.k] ? m.k : 'glacier', lv = p.level; if (+m.lv) { p.level = Math.max(p.level, +m.lv); this.recalc(p); } this.enterDungeon(p, key); if (+m.lv && lv !== p.level) p.dirty = true; }   // straight into a fresh copy: dungeon [cave|glacier] [lvl]
+    else if (m.c === 'room') { const DG = dungeonOf(p.zone), r = DG?.rooms.find(q => q.id === m.r) || DG?.polys?.find(q => q.id === m.r); if (r) Object.assign(p, { x: r.x, z: r.z + Math.min(2, r.r * 0.3), path: [] }); else this.events.push({ e: 'deny', id: p.id, msg: DG ? 'Rooms: ' + [...DG.rooms, ...(DG.polys || [])].map(q => q.id).join(' ') : 'Not in a dungeon' }); }   // room <id>: jump to a room of the dungeon you're in
+    else if (m.c === 'killnear') { for (const e of [...this.ents.values()]) if (e.kind !== 'player' && e.kind !== 'escort' && e.hp > 0 && e.zone === p.zone && Math.hypot(e.x - p.x, e.z - p.z) < (+m.r || 8)) this.damage(e, 1e9, p); }   // clear a camp, for testing chests
+    else if (m.c === 'chests') { const near = [...this.chests.values()].filter(c => c.zone === p.zone).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); this.events.push({ e: 'deny', id: p.id, msg: near.slice(0, 3).map(c => `${c.kind} ${c.x},${c.z}`).join(' | ') }); }
+    else if (m.c === 'die') { p.hp = 1; this.damage(p, 1e9, null); }
+    else if (m.c === 'boss') { for (const e of [...this.ents.values()]) if (e.dg && e.dg === p.dg && e.hp > 0 && e.def?.boss) this.damage(e, 1e9, p); }
+  }
+
+  // the time of day, 0 (midnight) to 1, for everyone (DAY in shared/world.js); from the wall clock, so a restart keeps it
+  dayPhase() { const t = Date.now() / 1000 + (this.dayShift || 0); return ((t % DAY.len) + DAY.len) % DAY.len / DAY.len; }
+
+  // ------------------------------------------------------------ town portal (TP above)
+  startTownPortal(p) {
+    if (p.hp <= 0 || p.tpCast > 0) return;
+    if (inTownWalls(p)) return this.events.push({ e: 'deny', id: p.id, msg: 'You are already in town' });
+    Object.assign(p, { tpCast: TP.cast, path: [], target: null, skill: null, skillPos: null, portal: null, pickup: null });
+    this.events.push({ e: 'tpcast', id: p.id, t: TP.cast });
+  }
+  cancelTownPortal(p, why) { p.tpCast = 0; this.events.push({ e: 'tpcancel', id: p.id, why }); }
+  // the cast is done: a portal where you stand, its other end on the town square, and you step through
+  openTownPortal(p) {
+    p.tpCast = 0; if (p.tp) this.closeTownPortal(p);   // one portal at a time
+    const used = new Set([...this.ents.values()].filter(o => o.kind === 'player' && o.tp && o !== p).map(o => o.tp.slot)), g = this.grids.town, sp = ZONES.town.spawn;
+    let slot = 0; while (used.has(slot) && slot < 11) slot++;
+    const a = slot / 12 * Math.PI * 2; let home = { x: sp.x + Math.sin(a) * TP.ring, z: sp.z + Math.cos(a) * TP.ring };
+    if (!walkable(g, home.x, home.z)) { const [c, r] = toCell(g, home.x, home.z), f = nearestFree(g, c, r, 6); if (f) { const [x, z] = cellCenter(g, f[0], f[1]); home = { x, z }; } }
+    p.tp = { slot, from: { zone: p.zone, x: p.x, z: p.z, dg: p.dg || null }, home, t: TP.life };
+    const out = { x: home.x + (sp.x - home.x) * 0.35, z: home.z + (sp.z - home.z) * 0.35 };   // a step out of it, towards the square
+    Object.assign(p, { zone: 'town', x: out.x, z: out.z, rot: Math.atan2(sp.x - home.x, sp.z - home.z), path: [], target: null, skill: null, portal: null, pickup: null });
+    this.events.push({ e: 'portal', id: p.id, zone: 'town', via: 'tp' });
+  }
+  // through the town end: back where you were (a dungeon copy that has ended closes the portal instead)
+  useTownPortal(p) {
+    const T = p.tp, F = T.from; p.portal = null; p.tp = null;
+    if (F.dg && (!this.dungeons.has(F.dg) || p.dg !== F.dg)) { this.events.push({ e: 'deny', id: p.id, msg: 'The way back has closed' }); return; }
+    Object.assign(p, { zone: F.zone, x: F.x, z: F.z, path: [], target: null, skill: null, pickup: null });
+    this.events.push({ e: 'portal', id: p.id, zone: F.zone, via: 'tpback' });
+  }
+  closeTownPortal(p) { if (!p.tp) return; const F = p.tp.from; p.tp = null; if (F.dg && p.dg === F.dg && p.zone !== F.zone) this.endDungeon(F.dg); }
+
+  // ------------------------------------------------------------ the dungeons (shared/dungeon.js, DUNGEONS)
+  // Going in makes a private copy of the dungeon for that player: zone '<key>~<n>' ('cave~3', 'glacier~7'; only the plain
+  // key to the client, see server.js), its monsters at the player's level, none of which come back. In the Hollow Deep,
+  // kill them all and the boss rises. A dungeon with a minimum level turns away anyone below it.
+  enterDungeon(p, key = 'cave') {
+    const DG = DUNGEONS[key]; if (!DG) return;
+    if (p.level < (DG.minLevel || 1)) { this.events.push({ e: 'deny', id: p.id, msg: `${DG.name} is for level ${DG.minLevel} and up` }); return; }
+    if (p.tp?.from.dg) this.closeTownPortal(p);   // a portal into an old copy goes with it
+    if (p.dg) this.endDungeon(p.dg);
+    const id = ++this.dgSeq, zone = key + '~' + id, L = p.level;
+    for (const P of DG.packs) for (const [x, z] of P.pts) this.spawnEnemy({ kind: P.kind, x, z, lvl: [L + (P.up || 0), L + (P.up || 0)], pack: P.pack + '~' + id }, zone, id);
+    const D = { id, key, owner: p.id, zone, level: L, total: DG.total, killed: 0, phase: DG.boss ? 'clear' : 'explore', boss: null };
+    this.dungeons.set(id, D);
+    this.caveChests(D);
+    Object.assign(p, { zone, x: DG.start.x, z: DG.start.z, rot: Math.PI / 2, path: [], target: null, skill: null, portal: null, pickup: null, dg: id });
+    this.events.push({ e: 'portal', id: p.id, zone }, { e: 'dgstart', id: p.id, n: DG.total, dk: key });
+  }
+  // walking out through the dungeon's door: back outside it, the copy gone
+  leaveDungeon(p) {
+    const DG = dungeonOf(p.zone) || CAVE;
+    if (p.dg) this.endDungeon(p.dg);
+    Object.assign(p, { zone: 'town', x: DG.outside.x, z: DG.outside.z, rot: 0, path: [], target: null, skill: null });
+    this.events.push({ e: 'portal', id: p.id, zone: 'town' });
+  }
+  endDungeon(id) {
+    const D = this.dungeons.get(id); if (!D) return; this.dungeons.delete(id);
+    for (const [k, e] of this.ents) if (e.dg === id && e.kind !== 'player') this.ents.delete(k);
+    for (const [k, l] of this.loot) if (l.zone === D.zone) this.loot.delete(k);
+    for (const [k, c] of this.chests) if (c.dg === id) { this.chests.delete(k); this.chestVer++; }
+    this.zones = this.zones.filter(z => z.zone !== D.zone);
+    const p = this.ents.get(D.owner); if (p?.dg === id) p.dg = null;
+  }
+  // a monster in a copy died: count it; the last one wakes the boss
+  dgKill(t) {
+    const D = this.dungeons.get(t.dg); if (!D) return;
+    if (t.def.boss) { D.phase = 'done'; this.events.push({ e: 'dgclear', id: D.owner, name: t.name }); return; }
+    if (t.minion) return;   // the wolves the boss calls don't count
+    D.killed++;
+    if (D.killed >= D.total && D.phase === 'clear' && DUNGEONS[D.key].boss) {
+      D.phase = 'boss'; const B = DUNGEONS[D.key].boss, L = D.level + B.up;
+      const e = this.spawnEnemy({ kind: B.kind, x: B.x, z: B.z, lvl: [L, L], pack: 'boss~' + D.id }, D.zone, D.id); D.boss = e;
+      e.home = { x: B.x, z: B.z };
+      this.events.push({ e: 'bossrise', id: D.owner, x: B.x, z: B.z, name: ENEMY[B.kind].name });
+    }
+  }
+  // the boss's fighting: a telegraphed slam where you stand, a charge across the chamber, and wolves called in at
+  // two thirds and one third of its life. While it's doing one it does nothing else. true = it acted this tick
+  bossTick(e, dt) {
+    const d = e.def, B = e.bs ||= { slamCd: 3.5, chargeCd: 6, called: 0, cast: null }, t = this.ents.get(e.aggro);
+    B.slamCd -= dt; B.chargeCd -= dt;
+    if (!t || t.hp <= 0 || t.zone !== e.zone) { B.cast = null; return false; }
+    const hitAll = (x, z, r, mul, done) => { for (const p of this.targets) if (p.zone === e.zone && p.hp > 0 && !(done && done.has(p.id)) && Math.hypot(p.x - x, p.z - z) <= r) {
+      done?.add(p.id); this.damage(p, rnd(d.dmg[0], d.dmg[1]) * e.dmgMul * mul, e); } };
+    const C = B.cast;
+    if (C) {
+      C.t -= dt; e.path = [];
+      if (C.k === 'slam') { e.state = 'fight'; if (C.t <= 0) { hitAll(C.x, C.z, C.r, 1.7); this.events.push({ e: 'boom', x: +C.x.toFixed(2), z: +C.z.toFixed(2), el: 'slam' }); B.cast = null; } }
+      else if (C.k === 'roar') { e.state = 'fight'; if (C.t <= 0) B.cast = null; }
+      else if (C.k === 'charge') {
+        if (!C.go) { e.state = 'fight'; if (C.t <= 0) { C.go = true; C.t = 0.8; } }   // winding up
+        else {
+          e.state = 'run'; const dx = C.tx - e.x, dz = C.tz - e.z, L = Math.hypot(dx, dz), step = Math.min(L, 11 * dt);
+          if (L > 0.25) { const nx = e.x + dx / L * step, nz = e.z + dz / L * step; if (walkable(this.grids[e.zone], nx, nz)) { e.x = nx; e.z = nz; } else C.t = 0; }
+          hitAll(e.x, e.z, 1.9, 1.3, C.hit);
+          if (C.t <= 0 || L <= 0.25) B.cast = null;
+        }
+      }
+      return true;
+    }
+    // calling the pack: at two thirds and one third of its life, three cave wolves come out of the dark
+    const want = e.hp < e.maxHp * 0.34 ? 2 : e.hp < e.maxHp * 0.67 ? 1 : 0;
+    if (B.called < want) {
+      B.called++; const D = this.dungeons.get(e.dg), L = Math.max(1, e.level - 2);
+      for (let i = 0; i < 3; i++) { const a = e.rot + Math.PI + (i - 1) * 0.9, x = e.x + Math.sin(a) * 4, z = e.z + Math.cos(a) * 4;
+        if (!walkable(this.grids[e.zone], x, z)) continue;
+        const w = this.spawnEnemy({ kind: dungeonOf(e.zone)?.minion || 'cave_wolf', x, z, lvl: [L, L], pack: 'call~' + e.dg }, e.zone, e.dg); w.minion = true; w.aggro = t.id; this.events.push({ e: 'aggro', id: w.id }); }
+      B.cast = { k: 'roar', t: 1.4 }; this.events.push({ e: 'summon', id: e.id }); return true;
+    }
+    const dd = dist(e, t), face = () => { e.rot = Math.atan2(t.x - e.x, t.z - e.z); };
+    if (this.time - (e.swungAt ?? -9) < (e.combo % 3 === 0 ? 1.3 : 0.8)) return false;   // let a paw swipe (or the two-swipe maul) finish before a skill
+    if (B.slamCd <= 0 && dd < 5.5) {   // a red circle where you stand; get out of it within a second
+      B.slamCd = rnd(6.5, 8.5); B.cast = { k: 'slam', t: 1.1, x: t.x, z: t.z, r: 3.4 }; face();
+      this.events.push({ e: 'tele', id: e.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), r: 3.4, t: 1.1 }); return true; }
+    if (B.chargeCd <= 0 && dd > 5 && dd < 17) {   // lowers its head, then charges through where you stood
+      B.chargeCd = rnd(8, 11); const k = (dd + 2.5) / dd; B.cast = { k: 'charge', t: 0.7, tx: e.x + (t.x - e.x) * k, tz: e.z + (t.z - e.z) * k, go: false, hit: new Set() }; face();
+      this.events.push({ e: 'charge', id: e.id, x: +B.cast.tx.toFixed(2), z: +B.cast.tz.toFixed(2), t: 0.7 }); return true; }
+    return false;
+  }
+  // what the boss leaves: a pile of gold, a guaranteed Unique (sometimes a Legendary) for your class, and three more
+  // items with a big bonus to rarity
+  bossLoot(p, t) {
+    const L = t.level, drops = [{ gold: Math.round(rnd(45, 70) * L * (1 + p.S.gf / 100)) }];
+    drops.push({ item: genItem(L, { rarity: Math.random() < 0.3 ? 3 : 2, cls: p.cls }) });
+    for (let i = 0; i < 3; i++) drops.push({ item: genItem(Math.max(1, L + Math.floor(rnd(0, 3))), { mf: p.S.mf + 150, cls: Math.random() < 0.7 ? p.cls : undefined }) });
+    drops.push({ item: genPotion('hp_potion', 2) });
+    return drops;
+  }
+
+  // ------------------------------------------------------------ players
+  addPlayer(id, name, look, cls, save = null) {
+    const p = this.makePlayer(id, name, look, cls, save);
+    this.ents.set(id, p);
+    this.autoQuests(p); for (const q in p.qstate) this.onStep(p, q); // the tutorial starts by itself; an escort under way starts again
+    return p;
+  }
+  // a saved character as the dashboard shows it, without putting them in the world (server: POST /api/summary)
+  preview(save) {
+    const p = this.makePlayer('preview', save?.name, save?.look, save?.cls, save);
+    const S = { ...p.S }; delete S.leg; delete S.sets;
+    return { name: p.name, cls: p.cls, look: p.look, level: p.level, xp: p.xp, xpn: xpNeed(p.level), gold: p.gold, kills: p.kills, stats: S, equip: p.equip, quests: p.quests, qstate: p.qstate, play: p.play, zone: p.zone, savedAt: save?.savedAt || null };
+  }
+  makePlayer(id, name, look, cls, save = null) {
+    if (save && CLASSES[save.cls]) { name = save.name; look = save.look; cls = save.cls; }
+    cls = CLASSES[cls] ? cls : 'warrior';
+    const sp = ZONES.town.spawn;
+    const p = { id, kind: 'player', cls, name: (name || 'Stranger').slice(0, 18), look: look | 0, zone: 'town',
+      x: sp.x + rnd(-1.5, 1.5), z: sp.z + rnd(-1.5, 1.5), rot: 0, level: 1, xp: 0, gold: 50,
+      path: [], state: 'idle', target: null, skill: null, skillPos: null, portal: null, pickup: null, atkCd: 0, repathT: 0,
+      lastHurt: -99, deadT: 0, hitQ: [], kills: 0, quests: {}, qstate: {}, emberN: 0, oathN: 0, shroudT: 0, pilgrimT: 0,
+      inv: new Array(INV_SIZE).fill(null), equip: Object.fromEntries(SLOTS.map(s => [s, null])),
+      skills: {}, bar: { rmb: null, k1: null, k2: null, k3: null, k4: null }, skillPts: 1, passives: new Set(['root']), passivePts: 0, paths: {}, mastery: [],
+      cds: {}, buffs: [], roll: null, rollCd: 0, leap: null, pvp: false, potCd: 0, vendor: [], dirty: true,
+      play: { total: 0, days: {}, session: 0, last: 0 }, playMark: Date.now() };   // playtime in seconds: all time, per day (last 14 days), this session, the previous session
+    // starting kit
+    if (cls === 'warrior') { p.equip.weapon = genItem(1, { base: 'sword1', rarity: 0 }); p.equip.offhand = genItem(1, { base: 'shield', rarity: 0 }); p.skills.heavy = 1; p.bar.rmb = 'heavy'; }
+    else { p.equip.weapon = genItem(1, { base: 'bow', rarity: 0 }); p.skills.power = 1; p.bar.rmb = 'power'; }
+    p.skillPts = 0;
+    p.equip.body = genItem(1, { base: 'body', rarity: 0 });
+    this.addToInv(p, genPotion('hp_potion', 4)); this.addToInv(p, genPotion('mp_potion', 3));
+    p.vendor = vendorStock(1, cls);
+    if (save) this.restore(p, save);
+    this.recalc(p); p.hp = p.S.maxHp; p.mp = p.S.maxMp;
+    return p;
+  }
+  // time played, counted up to now (called when the character is saved)
+  tally(p) {
+    const now = Date.now(), add = Math.max(0, Math.min(3600, (now - (p.playMark || now)) / 1000)); p.playMark = now;
+    const P = p.play ||= { total: 0, days: {}, session: 0, last: 0 }, day = new Date(now).toISOString().slice(0, 10);
+    P.total += add; P.session += add; P.days[day] = (P.days[day] || 0) + add;
+    for (const d of Object.keys(P.days).sort().slice(0, -14)) delete P.days[d];
+  }
+  // ---- saving: everything a character keeps between sessions, and where they were (fights are not kept)
+  // where to put a character next time: where they stand; outside the cave mouth if they were in the dungeon (their
+  // copy ends when they go); nowhere (the town square) if they quit while dead outside it
+  placeOf(p) {
+    const DG = dungeonOf(p.zone), inCaveNow = p.dg || !!DG, O = (DG || CAVE).outside, out = { zone: 'town', x: O.x, z: O.z, rot: 0 };
+    if (p.hp <= 0) return inCaveNow ? out : null;
+    if (inCaveNow) return out;
+    return { zone: p.zone, x: +p.x.toFixed(2), z: +p.z.toFixed(2), rot: +(p.rot || 0).toFixed(2) };
+  }
+  serialize(p) {
+    this.tally(p);
+    return { v: SAVE_VERSION, pos: this.placeOf(p), name: p.name, cls: p.cls, look: p.look, level: p.level, xp: Math.floor(p.xp), gold: p.gold, kills: p.kills, play: p.play,
+      quests: p.quests, qstate: p.qstate, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts,
+      passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, tree: TREE_VERSION, vendor: p.vendor, savedAt: Date.now() };
+  }
+  restore(p, s) {
+    const num = (v, d, lo = 0, hi = 1e9) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : d;
+    p.level = num(s.level, 1, 1, 100); p.xp = num(s.xp, 0); p.gold = num(s.gold, 0); p.kills = num(s.kills, 0);
+    if (s.play && typeof s.play === 'object') { const P = s.play, days = {}; for (const [d, v] of Object.entries(P.days || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(v)) days[d] = Math.max(0, v);
+      p.play = { total: num(P.total, 0), days, session: 0, last: num(P.session, 0) || num(P.last, 0) }; }   // the session that just ended becomes "last"; a new one starts at 0
+    if (s.quests && typeof s.quests === 'object') p.quests = { ...s.quests };
+    // quests in progress: kills counted so far, for quests that exist and aren't done
+    if (s.qstate && typeof s.qstate === 'object') for (const [k, st] of Object.entries(s.qstate)) if (QUESTS[k] && !p.quests[k] && st && typeof st === 'object')
+      p.qstate[k] = { s: num(st.s, 0, 0, QUESTS[k].steps.length), n: num(st.n, 0), got: Array.isArray(st.got) ? st.got.filter(Number.isInteger) : [] };
+    if (Array.isArray(s.inv)) { p.inv = new Array(INV_SIZE).fill(null); s.inv.slice(0, INV_SIZE).forEach((it, i) => { if (it && typeof it === 'object') p.inv[i] = it; }); }
+    if (s.equip && typeof s.equip === 'object') for (const k of SLOTS) p.equip[k] = s.equip[k] && typeof s.equip[k] === 'object' ? s.equip[k] : null;
+    if (s.skills && typeof s.skills === 'object') { p.skills = {}; for (const [k, r] of Object.entries(s.skills)) if (ACTIVE[k]?.cls === p.cls) p.skills[k] = num(r, 1, 1, MAX_RANK); }
+    if (s.bar && typeof s.bar === 'object') for (const k of BAR_KEYS) p.bar[k] = p.skills[s.bar[k]] ? s.bar[k] : null;
+    p.skillPts = num(s.skillPts, 0, 0, 200);
+    // the passive tree was redone on 14 Nov 2026 (TREE_VERSION 2): a character from the old one gets every point back to
+    // spend afresh; after that, only nodes that no longer exist are refunded
+    let lost = 0;
+    if (Array.isArray(s.passives)) { p.passives = new Set(['root']); for (const n of s.passives) { if (n === 'root') continue; if (s.tree === TREE_VERSION && PASSIVES[n]) p.passives.add(n); else lost++; } }
+    p.passivePts = num(s.passivePts, 0, 0, 200) + lost;
+    // back where they left off: a zone that exists (not a dungeon copy), on walkable ground; if the map has changed
+    // under them, the nearest walkable spot; failing that, the town square
+    const P = s.pos;
+    if (P && typeof P === 'object' && ZONES[P.zone] && !ZONES[P.zone].cave && Number.isFinite(P.x) && Number.isFinite(P.z)) {
+      const g = this.grids[P.zone], [c, r] = toCell(g, P.x, P.z), free = walkable(g, P.x, P.z) ? [c, r] : nearestFree(g, c, r, 8);
+      if (free) { const [x, z] = free[0] === c && free[1] === r ? [P.x, P.z] : cellCenter(g, free[0], free[1]); Object.assign(p, { zone: P.zone, x, z, rot: Number.isFinite(P.rot) ? P.rot : 0 }); }
+    }
+    // archer skill tree: picks are replayed in order through the same rule as picking, so a bad save can't
+    // skip one. A save from before the tree (no `tree`) gets every skill but Power Shot refunded to choose again.
+    p.paths = {};
+    if (p.cls === 'archer') {
+      if (s.tree && s.paths && typeof s.paths === 'object') {
+        for (const l of PATH_LEVELS) if (canPickPath(p, l, s.paths[l])) p.paths[l] = s.paths[l];
+        for (const [k, r] of Object.entries(s.skills || {})) if (!ACTIVE[k]) p.skillPts += Math.max(0, (r | 0) - 1); // a tree skill that was replaced
+      }
+      else for (const k in p.skills) if (k !== 'power') { p.skillPts += p.skills[k]; delete p.skills[k]; }
+      const picked = new Set(PATH_LEVELS.map(l => PATHS[l][p.paths[l]]).filter(Boolean));
+      for (const k in p.skills) if (ACTIVE[k].path && !picked.has(k)) { p.skillPts += p.skills[k] - 1; delete p.skills[k]; } // rank 1 came free with the pick
+      for (const k of picked) p.skills[k] ||= 1;
+      for (const k in p.skills) if (p.skills[k] > maxRank(k)) { p.skillPts += p.skills[k] - maxRank(k); p.skills[k] = maxRank(k); } // ranks above 5 are refunded
+      for (const k of BAR_KEYS) if (!p.skills[p.bar[k]]) p.bar[k] = null;
+    }
+    p.mastery = masteries(p);
+    p.vendor = Array.isArray(s.vendor) && s.vendor.length ? s.vendor : vendorStock(p.level, p.cls);
+  }
+  removePlayer(id) { const pl = this.ents.get(id); if (pl?.dg) this.endDungeon(pl.dg); this.ents.delete(id); for (const e of [...this.ents.values()]) { if (e.aggro === id) e.aggro = null; if (e.kind === 'escort' && e.owner === id) this.ents.delete(e.id); } }
+  recalc(p) { p.S = computeStats(p); p.maxHp = p.S.maxHp; p.maxMp = p.S.maxMp; p.maxSt = p.S.maxSt; p.hp = Math.min(p.hp ?? p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp); p.st = Math.min(p.st ?? p.maxSt, p.maxSt); p.dirty = true; }
+  addToInv(p, it) {
+    if (it.slot === 'potion') { const st = p.inv.find(x => x && x.base === it.base && x.qty < POTIONS[it.base].stack); if (st) { st.qty += it.qty; p.dirty = true; return true; } }
+    const i = p.inv.indexOf(null); if (i < 0) return false; p.inv[i] = it; p.dirty = true; return true;
+  }
+  canHurt(a, t) { // PvP only between flagged players outside the walls
+    if (t?.kind === 'escort') return false; // the people you escort are never targets for players
+    if (!t || t === a || t.hp <= 0 || t.zone !== a.zone) return false;
+    if (t.kind !== 'player') return a.kind === 'player';
+    return a.kind === 'player' && a.pvp && t.pvp && !SAFE(a.zone, a.x) && !SAFE(t.zone, t.x);
+  }
+
+  // ------------------------------------------------------------ input from a client
+  handle(id, m) {
+    const p = this.ents.get(id); if (!p || p.kind !== 'player') return;
+    if (m.t === 'chat') { const text = String(m.text || '').slice(0, 120).trim(); if (text) this.events.push({ e: 'chat', id, text }); return; }
+    // quests (shared/quests.js): the server decides; the client only asks
+    const nearNpc = npc => { const N = QUEST_NPCS[npc]; return N && p.zone === 'town' && Math.hypot(p.x - N.x, p.z - N.z) < 5; };
+    if (m.t === 'questaccept') { const Q = QUESTS[m.id]; if (Q && !Q.auto && questState(p, m.id) === 'offer' && nearNpc(Q.from)) this.startQuest(p, m.id); return; }
+    if (m.t === 'quest') { const Q = QUESTS[m.id]; if (Q && Q.to && questState(p, m.id) === 'ready' && nearNpc(Q.to)) this.completeQuest(p, m.id); return; }
+    if (m.t === 'talk') { if (nearNpc(m.npc)) this.qEvent(p, 'talk', { npc: m.npc }); return; }
+    if (m.t === 'gather') { // pick up a quest item lying in the world
+      const st = p.qstate[m.q], step = st && stepOf(p, m.q), spot = step?.type === 'collect' && step.spots[m.i];
+      if (!spot || st.got.includes(m.i) || p.zone !== 'town' || Math.hypot(p.x - spot[0], p.z - spot[1]) > 2.5) return;
+      st.got.push(m.i); this.events.push({ e: 'gather', id, q: m.q, i: m.i, s: st.s, item: step.item }); this.qAdvance(p, m.q, 1); return;
+    }
+    if (m.t === 'pvp') { p.pvp = !!m.on; p.dirty = true; this.events.push({ e: 'pvp', id, on: p.pvp }); return; }
+    if (m.t === 'dev' && this.dev) return this.devCmd(p, m);   // testing only: the server must be started with RAVENHOLD_DEV=1
+    if (m.t === 'inv') return this.invOp(p, m);
+    if (m.t === 'learn') return this.learn(p, m.s);
+    if (m.t === 'bind') { if (BAR_KEYS.includes(m.key) && (m.s === null || p.skills[m.s])) { for (const k of BAR_KEYS) if (p.bar[k] === m.s && m.s) p.bar[k] = null; p.bar[m.key] = m.s; p.dirty = true; if (m.s) this.qEvent(p, 'bind'); } return; }
+    if (m.t === 'passive') { if (p.passivePts > 0 && canAllocate(p.passives, m.id)) { p.passives.add(m.id); p.passivePts--; this.recalc(p); this.qEvent(p, 'passive'); } return; }
+    if (m.t === 'respec') { // reset the archer tree, in town, for gold: every rank above the free first one comes back as points
+      const deny = msg => this.events.push({ e: 'deny', id, msg });
+      if (p.cls !== 'archer' || !hasTreePicks(p)) return deny('Nothing to reset');
+      if (!SAFE(p.zone, p.x)) return deny('The skill tree can only be reset in town');
+      const cost = respecCost(p); if (p.gold < cost) return deny(`Resetting costs ${cost} gold`);
+      for (const k in p.skills) if (ACTIVE[k].path) { p.skillPts += p.skills[k] - 1; delete p.skills[k]; }
+      for (const k of BAR_KEYS) if (!p.skills[p.bar[k]]) p.bar[k] = null;
+      p.paths = {}; p.mastery = []; p.buffs = p.buffs.filter(b => !ACTIVE[b.s]?.path); p.gold -= cost; this.recalc(p);
+      this.events.push({ e: 'respec', id, cost }); return;
+    }
+    if (m.t === 'path') { // unlock a skill in the archer tree, at rank 1
+      if (!canPickPath(p, m.lvl, m.el)) return;
+      const s = PATHS[+m.lvl][m.el]; p.paths[+m.lvl] = m.el; p.skills[s] = 1; p.mastery = masteries(p); p.dirty = true;
+      const free = BAR_KEYS.find(k => !p.bar[k]); if (free) p.bar[free] = s;
+      this.qEvent(p, 'learn');
+      this.events.push({ e: 'pathpick', id, lvl: +m.lvl, el: m.el, s }); return;
+    }
+    if (p.hp <= 0) return;
+    if (m.t === 'potion') return this.drink(p, m.kind === 'mp' ? 'mp_potion' : 'hp_potion');
+    if (m.t === 'roll') { if (p.tpCast > 0) this.cancelTownPortal(p); return this.startRoll(p, +m.x, +m.z); }
+    if (p.roll || p.leap) return; // committed to a roll/leap
+    const clear = () => { p.target = null; p.skill = null; p.skillPos = null; p.portal = null; p.pickup = null; p.chest = null; if (p.tpCast > 0) this.cancelTownPortal(p); };
+    if (m.t === 'move') { clear(); this.pathTo(p, +m.x, +m.z); }
+    else if (m.t === 'attack') { const t = this.ents.get(m.id); if (this.canHurt(p, t)) { clear(); p.target = t.id; p.repathT = 0; } }
+    else if (m.t === 'portal' && (m.id === 'tp-back' || m.id === 'tp-home')) {   // your town portal: the town end takes you back, the far end home
+      const T = p.tp, at = !T ? null : m.id === 'tp-back' && p.zone === 'town' ? T.home : m.id === 'tp-home' && p.zone === T.from.zone ? T.from : null;
+      if (at) { clear(); p.portal = m.id; this.pathTo(p, at.x, at.z); } }
+    else if (m.t === 'portal') { const po = PORTALS.find(q => q.id === m.id && q.zone === baseZone(p.zone)); if (po) { clear(); p.portal = po.id; this.pathTo(p, po.x, po.z); } }
+    else if (m.t === 'townportal') this.startTownPortal(p);
+    else if (m.t === 'pickup') { const l = this.loot.get(m.id); if (l && l.zone === p.zone) { clear(); p.pickup = l.id; this.pathTo(p, l.x, l.z); } }
+    else if (m.t === 'chest') { const c = this.chests.get(m.id); if (c && c.zone === p.zone && !c.open) { clear(); p.chest = c.id; if (Math.hypot(p.x - c.x, p.z - c.z) > CHEST_RULES.reach) this.pathTo(p, c.x, c.z); } }
+    else if (m.t === 'cast') { if (p.tpCast > 0) this.cancelTownPortal(p); this.cast(p, m); }
+  }
+
+  // ------------------------------------------------------------ inventory / vendors
+  invOp(p, m) {
+    const get = a => a.c === 'inv' ? p.inv[a.i] : a.c === 'eq' ? p.equip[a.i] : null;
+    const set = (a, v) => { if (a.c === 'inv') p.inv[a.i] = v; else p.equip[a.i] = v; };
+    const valid = a => a && ((a.c === 'inv' && a.i >= 0 && a.i < INV_SIZE) || (a.c === 'eq' && SLOTS.includes(a.i)));
+    const fits = (it, a) => !it || a.c === 'inv' || (it.slot === a.i && canEquip(it, p.cls, p.level));
+    const nearVendor = v => { const V = VENDORS.find(x => x.id === v); return V && p.zone === 'town' && Math.hypot(p.x - V.x, p.z - V.z) < 4.5 ? V : null; };
+    if (m.op === 'move') {
+      if (!valid(m.a) || !valid(m.b)) return;
+      const A = get(m.a), B = get(m.b); if (!A) return;
+      if (!fits(A, m.b) || !fits(B, m.a)) { this.events.push({ e: 'deny', id: p.id, msg: !canEquip(A, p.cls, p.level) ? (A.lvl > p.level ? `Requires level ${A.lvl}` : 'Your class cannot use this') : 'Cannot place there' }); return; }
+      // two-handed weapons and shields exclude each other
+      if (m.b.c === 'eq' && m.b.i === 'weapon' && (A.base === 'sword2' || A.base === 'hammer' || A.base === 'bow' || A.base === 'crossbow') && p.equip.offhand) {
+        if (!this.addToInv(p, p.equip.offhand)) return; p.equip.offhand = null;
+      }
+      if (m.b.c === 'eq' && m.b.i === 'offhand' && p.equip.weapon && ['sword2', 'hammer', 'bow', 'crossbow'].includes(p.equip.weapon.base)) { this.events.push({ e: 'deny', id: p.id, msg: 'Needs a one-handed weapon' }); return; }
+      set(m.a, B); set(m.b, A); this.recalc(p);
+      if (m.b.c === 'eq' || m.a.c === 'eq') this.qEvent(p, 'equip');
+    } else if (m.op === 'equip') { // right-click: send to its slot
+      const A = p.inv[m.i]; if (!A) return;
+      if (A.slot === 'potion') return this.drink(p, A.base);
+      this.invOp(p, { op: 'move', a: { c: 'inv', i: m.i }, b: { c: 'eq', i: A.slot } });
+    } else if (m.op === 'unequip') {
+      const A = p.equip[m.slot]; if (!A) return; const i = p.inv.indexOf(null); if (i < 0) return;
+      p.inv[i] = A; p.equip[m.slot] = null; this.recalc(p);
+    } else if (m.op === 'drop') {
+      if (!valid(m.a)) return; const A = get(m.a); if (!A) return; set(m.a, null); this.recalc(p);
+      this.dropLoot(p.zone, p.x + rnd(-0.6, 0.6), p.z + rnd(-0.6, 0.6), { item: A });
+    } else if (m.op === 'sell') {
+      if (!nearVendor(m.v)) return; const A = p.inv[m.i]; if (!A) return;
+      p.inv[m.i] = null; p.gold += sellPrice(A); p.dirty = true; this.events.push({ e: 'gold', id: p.id, amt: sellPrice(A), why: 'sold' });
+    } else if (m.op === 'forge') {   // Oswin's anvil: pay, roll; success +1, failure -1 (shared/items.js FORGE)
+      const deny = msg => this.events.push({ e: 'deny', id: p.id, msg });
+      if (!nearVendor('smith')) return deny('Stand at Oswin the Smith to use the forge');
+      if (!valid(m.a)) return; const A = get(m.a); if (!canForge(A)) return deny(A && upOf(A) >= 9 ? 'That item is fully forged' : 'That cannot be forged');
+      const cost = forgeCost(A); if (p.gold < cost) return deny(`Forging costs ${cost} gold`);
+      const before = upOf(A), ok = Math.random() * 100 < forgeChance(A); p.gold -= cost;
+      A.up = ok ? before + 1 : Math.max(0, before - 1); if (!A.up) delete A.up;
+      if (m.a.c === 'eq') this.recalc(p); p.dirty = true;
+      this.events.push({ e: 'forge', id: p.id, ok, from: before, up: upOf(A), name: itemName(A), cost, uid: A.uid });
+    } else if (m.op === 'reroll') {   // Oswin rolls every affix of an item again, within its range (shared/items.js rerollValues)
+      const deny = msg => this.events.push({ e: 'deny', id: p.id, msg });
+      if (!nearVendor('smith')) return deny('Stand at Oswin the Smith to use the forge');
+      if (!valid(m.a)) return; const A = get(m.a); if (!A || !canReroll(A)) return deny('That item has nothing to reroll');
+      const cost = rerollCost(A); if (p.gold < cost) return deny(`Rerolling costs ${cost} gold`);
+      const from = itemQuality(A); p.gold -= cost; rerollValues(A);
+      if (m.a.c === 'eq') this.recalc(p); p.dirty = true;
+      this.events.push({ e: 'reroll', id: p.id, from, to: itemQuality(A), name: itemName(A), cost, uid: A.uid });
+    } else if (m.op === 'buy') {
+      const V = nearVendor(m.v); if (!V) return;
+      const it = V.kind === 'potions' ? genPotion(m.i === 0 ? 'hp_potion' : 'mp_potion', 1) : p.vendor[m.i]; if (!it) return;
+      const price = buyPrice(it); if (p.gold < price) { this.events.push({ e: 'deny', id: p.id, msg: 'Not enough gold' }); return; }
+      if (!this.addToInv(p, it)) { this.events.push({ e: 'deny', id: p.id, msg: 'Inventory full' }); return; }
+      p.gold -= price; if (V.kind !== 'potions') p.vendor.splice(m.i, 1); p.dirty = true;
+    }
+  }
+  drink(p, base) {
+    if (p.potCd > 0 || p.hp <= 0) return;
+    const i = p.inv.findIndex(x => x && x.base === base); if (i < 0) { this.events.push({ e: 'deny', id: p.id, msg: base === 'hp_potion' ? 'No healing potions' : 'No mana potions' }); return; }
+    const it = p.inv[i]; it.qty--; if (it.qty <= 0) p.inv[i] = null; p.potCd = 0.8; p.dirty = true;
+    this.qEvent(p, 'potion');
+    if (base === 'hp_potion') { const amt = Math.round(Math.min(p.maxHp - p.hp, p.maxHp * 0.3 + 25)); p.hp += amt; this.events.push({ e: 'heal', id: p.id, amt }); }
+    else { const amt = Math.round(Math.min(p.maxMp - p.mp, p.maxMp * 0.4 + 15)); p.mp += amt; this.events.push({ e: 'mana', id: p.id, amt }); }
+  }
+  dropLoot(zone, x, z, d) {
+    const g = this.grids[zone]; if (!walkable(g, x, z)) { x += rnd(-0.5, 0.5); z += rnd(-0.5, 0.5); }
+    const id = 'l' + this.nextId++; this.loot.set(id, { id, zone, x, z, ...d, t: 180 });
+    this.events.push({ e: 'drop', id, x, z, r: d.item ? d.item.rarity : -1 });
+  }
+
+  // ------------------------------------------------------------ skills
+  learn(p, s) {
+    const S = ACTIVE[s]; if (!S || S.cls !== p.cls || p.skillPts <= 0 || (S.path && !p.skills[s])) return;
+    const next = (p.skills[s] || 0) + 1; if (next > maxRank(s) || p.level < rankReq(s, next)) return;
+    p.skills[s] = next; p.skillPts--; p.dirty = true;
+    if (next === 1) { const free = BAR_KEYS.find(k => !p.bar[k]); if (free) p.bar[free] = s; }
+    this.qEvent(p, 'learn');
+  }
+  cast(p, m) {
+    const s = m.s, S = ACTIVE[s], rank = p.skills[s]; if (!S || !rank) return;
+    if ((p.cds[s] || 0) > 0) return;
+    if (p.mp < S.mana) { this.events.push({ e: 'nomana', id: p.id }); return; }
+    p.target = null; p.skill = null; p.skillPos = null; p.portal = null; p.pickup = null;
+    const aim = aimOf(s);
+    if (aim === 'self') return this.fire(p, s, null, null);
+    if (aim === 'ground') {
+      // a spot on the ground; sent an enemy instead (or nothing), aim where that enemy (or your target) stands
+      let x = +m.x, z = +m.z;
+      if (!Number.isFinite(x) || !Number.isFinite(z)) { let t = this.ents.get(m.id || p.lastTarget); if (!this.canHurt(p, t)) t = this.nearestFoe(p, S.range + 2); if (!t) return this.events.push({ e: 'deny', id: p.id, msg: 'No target in range' }); x = t.x; z = t.z; }
+      if (S.kind === 'vault') { const dx = x - p.x, dz = z - p.z, k = Math.min(1, S.range / (Math.hypot(dx, dz) || 1)); return this.fire(p, s, null, { x: p.x + dx * k, z: p.z + dz * k }); }
+      p.skill = s; p.skillPos = { x, z }; return;
+    }
+    // no target given, or it's gone: the nearest enemy in reach
+    let t = this.ents.get(m.id || p.lastTarget); if (!this.canHurt(p, t)) t = this.nearestFoe(p, this.skillRange(p, s) + 2);
+    if (!t) return this.events.push({ e: 'deny', id: p.id, msg: 'No target in range' });
+    p.skill = s; p.target = t.id; p.repathT = 0;
+  }
+  nearestFoe(p, r) { let best = null, bd = r; for (const t of this.ents.values()) { if (!this.canHurt(p, t)) continue; const d = dist(p, t); if (d < bd) { bd = d; best = t; } } return best; }
+  skillRange(p, s) { const S = ACTIVE[s]; if (aimOf(s) === 'ground') return S.range; return p.S.ranged || S.kind === 'multishot' || S.kind === 'barrage' ? p.S.range : p.S.range; }
+  rollHit(p, mult) { const crit = Math.random() * 100 < p.S.crit; return { dmg: rnd(p.S.dmgMin, p.S.dmgMax) * mult * (crit ? p.S.critMulti / 100 : 1), crit }; }
+  hitTargets(p, cx, cz, radius, arcDir = null) {
+    const out = [];
+    for (const t of this.ents.values()) {
+      if (!this.canHurt(p, t)) continue; const d = Math.hypot(t.x - cx, t.z - cz); if (d > radius) continue;
+      if (arcDir != null) { const a = Math.atan2(t.x - p.x, t.z - p.z); let da = Math.abs(((a - arcDir + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (da > 1.2 && d > 1.0) continue; }
+      out.push(t);
+    }
+    return out;
+  }
+  fire(p, s, t, pos) {
+    const S = ACTIVE[s], rank = rankOf(p, s), mult = skillMult(s, rank);
+    p.mp -= S.mana; p.cds[s] = S.cd || 0.25; p.atkCd = 1 / p.S.aps; p.dirty = true;
+    if (p.kind === 'player') this.qEvent(p, 'cast');
+    const ev = { e: 'skill', id: p.id, s }; if (t) ev.tid = t.id; if (pos) { ev.x = +pos.x.toFixed(2); ev.z = +pos.z.toFixed(2); }
+    this.events.push(ev);
+    const travel = t => p.S.ranged ? dist(p, t) / 32 : 0.25;
+    if (S.kind === 'single') { const h = this.rollHit(p, mult); p.hitQ.push({ t: travel(t), tid: t.id, ...h, any: p.S.ranged || true, src: s, bloom: S.bloom }); }
+    else if (S.kind === 'buff') { p.buffs = p.buffs.filter(b => b.s !== s); const k = 1 + S.per * (rank - 1); p.buffs.push({ s, t: S.dur, stats: Object.fromEntries(Object.entries(S.buff).map(([a, v]) => [a, Math.round(v * k)])), imb: S.imbue, ward: S.ward, leech: S.leech }); this.recalc(p); }
+    else if (S.kind === 'fork') {
+      // the arrow hits its target, then forks to the nearest others (Lightning Arrow) or jumps on from enemy to enemy (Chain Lightning)
+      const t0 = travel(t), hit = new Set([t.id]); let from = t, k = S.share;
+      p.hitQ.push({ t: t0, tid: t.id, ...this.rollHit(p, mult), any: true, src: s });
+      for (let i = 0; i < S.forks + (p.S.chains || 0); i++) {
+        let best = null, bd = S.reach;
+        for (const o of this.ents.values()) if (!hit.has(o.id) && o.zone === t.zone && this.canHurt(p, o)) { const d = dist(o, from); if (d < bd) { bd = d; best = o; } }
+        if (!best) break; hit.add(best.id);
+        p.hitQ.push({ t: t0 + 0.08 * (S.chain ? i + 1 : 1), tid: best.id, ...this.rollHit(p, mult * k), any: true, src: 'chain', arc: from.id });
+        if (S.chain) { from = best; k *= S.share; }
+      }
+    } else if (S.kind === 'cone') {
+      // hits the target, then shards fly on in a 60° cone behind it
+      const t0 = travel(t), a = Math.atan2(t.x - p.x, t.z - p.z);
+      p.hitQ.push({ t: t0, tid: t.id, ...this.rollHit(p, mult), any: true, src: s });
+      for (const o of this.ents.values()) {
+        if (o === t || !this.canHurt(p, o)) continue; const dx = o.x - t.x, dz = o.z - t.z, d = Math.hypot(dx, dz); if (d > S.reach || d < 0.01) continue;
+        const da = Math.abs(((Math.atan2(dx, dz) - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (da < 0.52) p.hitQ.push({ t: t0 + d / 40, tid: o.id, ...this.rollHit(p, mult * S.share), any: true, src: s });
+      }
+    } else if (S.kind === 'pierce') {
+      // passes through every enemy in a line towards the target
+      const a = Math.atan2(t.x - p.x, t.z - p.z), sa = Math.sin(a), ca = Math.cos(a);
+      for (const o of this.ents.values()) { if (!this.canHurt(p, o)) continue; const dx = o.x - p.x, dz = o.z - p.z, along = dx * sa + dz * ca, off = Math.abs(dx * ca - dz * sa);
+        if (along > 0 && along < S.len && off < S.width) p.hitQ.push({ t: 0.15 + along / 36, tid: o.id, ...this.rollHit(p, mult), any: true, src: s }); }
+    } else if (S.kind === 'zone') this.spawnZone(p, s, pos.x, pos.z, mult, Math.hypot(pos.x - p.x, pos.z - p.z) / 30 + 0.2);
+    else if (S.kind === 'orb') { // Ball Lightning drifts from the archer towards the target
+      const a = Math.atan2(t.x - p.x, t.z - p.z), v = S.zone.speed;
+      this.spawnZone(p, s, p.x + Math.sin(a), p.z + Math.cos(a), mult, 0.15, S.zone, { vx: Math.sin(a) * v, vz: Math.cos(a) * v });
+    }
+    else if (S.kind === 'selfAoe') {
+      const hits = S.hits || 1;
+      for (let i = 0; i < hits; i++) for (const e of this.hitTargets(p, p.x, p.z, S.radius, S.arc ? p.rot : null)) p.hitQ.push({ t: 0.22 + i * 0.25, tid: e.id, ...this.rollHit(p, mult), any: true, src: s });
+    } else if (S.kind === 'groundAoe') {
+      const hits = S.hits || 1, d0 = Math.hypot(pos.x - p.x, pos.z - p.z) / 30;
+      for (let i = 0; i < hits; i++) p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * 0.35, x: pos.x, z: pos.z, r: S.radius, mult, src: s, after: i === hits - 1 ? S.after : undefined }]);
+    } else if (S.kind === 'leap' || S.kind === 'vault') {
+      const g = this.grids[p.zone]; let tx = pos.x, tz = pos.z; if (!walkable(g, tx, tz)) { tx = p.x; tz = p.z; }
+      if (S.kind === 'vault') this.spawnZone(p, s, p.x, p.z, mult); // fire where you stood
+      p.leap = { fx: p.x, fz: p.z, tx, tz, t: 0, dur: 0.55, mult, r: S.radius || 0 }; p.path = []; p.target = null; p.rot = Math.atan2(tx - p.x, tz - p.z);
+    } else if (S.kind === 'multishot') {
+      const base = Math.atan2(t.x - p.x, t.z - p.z), n = S.arrows + (p.S.extraArrows || 0);   // the Huntsman's set adds an arrow
+      for (let i = 0; i < n; i++) {
+        const a = base + (i / (n - 1) - 0.5) * S.spread;
+        // first enemy along each arrow's line within range
+        let best = null, bd = 1e9;
+        for (const e of this.ents.values()) { if (!this.canHurt(p, e)) continue; const dx = e.x - p.x, dz = e.z - p.z, along = dx * Math.sin(a) + dz * Math.cos(a), off = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)); if (along > 0 && along < p.S.range && off < 0.8 && along < bd) { bd = along; best = e; } }
+        if (best) p.hitQ.push({ t: bd / 32, tid: best.id, ...this.rollHit(p, mult), any: true, src: s });
+      }
+    } else if (S.kind === 'barrage') { for (let i = 0; i < S.arrows; i++) p.hitQ.push({ t: dist(p, t) / 32 + i * 0.09, tid: t.id, ...this.rollHit(p, mult), any: true, src: s }); }
+  }
+  startRoll(p, x, z) {
+    if (p.rollCd > 0 || p.roll || p.leap) return;
+    if (p.st < STAMINA.roll) { this.events.push({ e: 'nostam', id: p.id }); return; }   // winded
+    p.st -= STAMINA.roll; p.stWait = STAMINA.delay;
+    let dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < 0.1) { dx = Math.sin(p.rot); dz = Math.cos(p.rot); d = 1; }
+    p.roll = { dx: dx / d, dz: dz / d, t: 0.42 }; p.rollCd = 1.1; p.path = []; p.target = null; p.skill = null; p.rot = Math.atan2(dx, dz);
+    this.events.push({ e: 'roll', id: p.id });
+    if (p.S.leg?.pilgrim) p.pilgrimT = 2.9;   // the Grey Pilgrim: the next hit within 2.5 s of the roll's end
+  }
+
+  // ------------------------------------------------------------ core
+  pathTo(e, x, z) { e.path = findPath(this.grids[e.zone], e.x, e.z, x, z) || []; }
+  stepPath(e, speed, dt) {
+    if (!e.path.length) return false;
+    let budget = speed * dt;
+    while (budget > 0 && e.path.length) {
+      const w = e.path[0], dx = w.x - e.x, dz = w.z - e.z, d = Math.hypot(dx, dz);
+      if (d < 1e-4) { e.path.shift(); continue; }
+      e.rot = Math.atan2(dx, dz);
+      if (d <= budget) { e.x = w.x; e.z = w.z; budget -= d; e.path.shift(); } else { e.x += dx / d * budget; e.z += dz / d * budget; budget = 0; }
+    }
+    return true;
+  }
+
+  // `src` is what dealt the hit: a skill id, 'atk' for a basic attack, 'chain' for a lightning
+  // chain, or 'dot:<element>' for burning and poison (which can't be dodged and ignore armour)
+  damage(t, amount, by, crit, src) {
+    if (t.hp <= 0) return;
+    const dot = src?.startsWith('dot:') ? src.slice(4) : null, raw = amount;
+    if (dot) amount = Math.max(1, amount);
+    else {
+      if (t.kind === 'player') {
+        if (t.roll) { this.events.push({ e: 'dodge', id: t.id }); return; }
+        if (t.tpCast > 0 && by) this.cancelTownPortal(t, 'hit');   // a blow breaks the portal spell
+        if (t.S.block && by && by.kind !== 'player' && Math.random() * 100 < t.S.block) {
+          this.events.push({ e: 'block', id: t.id });
+          if (t.S.leg?.saintsruin && !(t.saintAt > this.time)) {   // Saint's Ruin: a holy shock around you, at most once a second
+            t.saintAt = this.time + 1; this.events.push({ e: 'boom', x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: 'holy' });
+            for (const o of this.hitTargets(t, t.x, t.z, 3)) if (o.zone === t.zone) { const h = this.rollHit(t, 1); this.damage(o, h.dmg, t, h.crit, 'holy'); }
+          }
+          return;
+        }
+        amount *= 1 - armourDR(t.S.armor, by?.level || 1);
+      } else amount *= 1 - armourDR(t.armor, by?.level || 1);
+      amount = Math.max(1, amount);
+    }
+    if (t.fx?.mark > 0) amount *= t.kind === 'player' ? 1.12 : 1.25; // Conductive Mark
+    if (t.fx?.frz > 0 && !dot) amount *= 1 + TALENT.chill.frozenDmg / 100; // frozen solid: every hit lands harder
+    const el = dot || ACTIVE[src]?.el || SRC_EL[src] || null; let res = t.def?.resist?.[el] || 0; // creatures that resist an element
+    if (by?.kind === 'player' && by.S) {
+      if (el) { res = Math.max(0, res - (by.S.elPen?.[el] || 0)); amount *= 1 + (by.S.elDmg?.[el] || 0) / 100; }   // gear: +% element damage, resistance ignored
+      const L = by.S.leg;
+      if (L?.wolfsbane && /wolf|bear|hollow_king/.test(t.kind)) amount *= 1.4;
+      if (L?.pilgrim && by.pilgrimT > 0 && !dot && !NO_PROC.has(src)) { amount *= 1.5; by.pilgrimT = 0; }   // the first hit after a roll
+    }
+    if (res) amount *= 1 - res / 100;
+    if (t.fx?.widow > 0) amount *= 1.15;                       // poisoned by someone wearing Widow's Kiss
+    if (t.kind === 'player' && t.shroudT > 0) amount *= 0.5;   // Nightfall
+    t.hp = Math.max(0, t.hp - amount); t.lastHurt = this.time;
+    if (t.kind === 'player' && t.S.leg?.nightfall && t.hp > 0 && t.hp < t.maxHp * 0.3 && !(t.nightAt > this.time)) {   // Nightfall: half damage for 3 s
+      t.shroudT = 3; t.nightAt = this.time + 20; this.events.push({ e: 'fx', id: t.id, k: 'shroud' }); }
+    if (by?.S?.leg?.hangman && t.kind !== 'player' && t.kind !== 'escort' && !t.def?.elite && t.hp > 0 && t.hp < t.maxHp * 0.15) t.hp = 0;   // Hangman's Mercy
+    if (dot === 'poison' && by?.kind === 'player') { const b = by.buffs.find(b2 => b2.leech); if (b && by.hp > 0) by.hp = Math.min(by.maxHp, by.hp + amount * b.leech); }
+    if (!dot && by?.kind === 'player' && by.S.lifeOnHit) by.hp = Math.min(by.maxHp, by.hp + by.S.lifeOnHit);
+    this.events.push(dot ? { e: 'hit', id: t.id, by: by?.id, dmg: Math.round(amount), dot } : { e: 'hit', id: t.id, by: by?.id, dmg: Math.round(amount), crit: !!crit });
+    if (!dot && !NO_PROC.has(src) && by?.kind === 'player') this.procs(by, t, raw, amount, src, crit);
+    if (!dot && t.kind === 'player' && by && by.kind !== 'player' && t.buffs.some(b => b.ward)) this.chill(by, 0.3, 2); // Frost Ward
+    if (t.kind !== 'player' && t.kind !== 'escort' && by && !t.aggro) this.engage(t, by.id);
+    if (t.hp <= 0) {
+      const wasChilled = !!t.fx?.chill;
+      this.events.push({ e: 'die', id: t.id, by: by?.id }); t.path = []; t.state = 'dead';
+      if (t.fx) this.onDeathFx(t); t.fx = null;
+      if (t.kind === 'escort') return this.escortDied(t);
+      if (t.kind === 'player') { t.deadT = 4; t.target = null; t.skill = null; t.roll = null; t.leap = null; for (const e of this.ents.values()) if (e.aggro === t.id) e.aggro = null; }
+      else {
+        t.respawnT = RESPAWN; t.aggro = null; if (t.dg) this.dgKill(t);
+        if (by?.kind === 'escort') by = this.ents.get(by.owner); // whoever you escort fights for you
+        if (by?.kind === 'player') {
+          if (wasChilled && by.S.leg?.blacktide) this.shatter(by, t);   // The Black Tide
+          by.kills++; this.giveXp(by, t.xp);
+          this.qEvent(by, 'kill', { kind: t.kind }); this.qEvent(by, 'loot', { kind: t.kind, zone: t.zone, x: t.x, z: t.z });
+          const drops = t.def.boss ? this.bossLoot(by, t) : rollLoot(t.level, { elite: !!t.def.elite, mf: by.S.mf, gf: by.S.gf, cls: by.cls });
+          drops.forEach((d, i) => { const a = i * 2.1 + Math.random(); this.dropLoot(t.zone, t.x + Math.cos(a) * 0.9, t.z + Math.sin(a) * 0.9, d); });
+        }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ archer skill tree: element effects and statuses
+  // Every hit an archer lands can carry element effects ("imbues"): from the skill that fired it,
+  // from buffs (Kindle, Storm Focus, Envenom, Stormcaller), and from mastered elements. `raw` is the
+  // hit before armour (a chain meets the next enemy's armour afresh); `dealt` is after it (burns and
+  // poison work from that).
+  procs(p, t, raw, dealt, src, crit) {
+    const S = ACTIVE[src], L = p.S.leg;
+    if (L?.emberheart && p.S.ranged && (src === 'atk' || ARROW_KINDS.has(S?.kind)) && ++p.emberN % 4 === 0) this.fireburst(p, t, raw);   // every 4th arrow
+    if (L?.sorrowmaker && crit) {   // a critical hit calls lightning down
+      this.events.push({ e: 'strike', x: +t.x.toFixed(2), z: +t.z.toFixed(2) });
+      for (const o of this.hitTargets(p, t.x, t.z, 2.5)) if (o.zone === t.zone) this.damage(o, raw * 0.6, p, false, 'thunder');
+    }
+    if (S?.imbue) this.imbue(p, t, raw, dealt, S.imbue);
+    for (const b of p.buffs) if (b.imb) this.imbue(p, t, raw, dealt, b.imb);
+    for (const el of p.mastery) this.imbue(p, t, raw, dealt, MASTERY[el].imbue);
+    if (t.fx?.mark > 0 && src !== 'mark') this.imbue(p, t, raw, dealt, MARK_ARC); // anyone's hits on a marked enemy may arc
+  }
+  imbue(p, t, raw, dealt, im) {
+    const roll = c => Math.random() * 100 < c, alive = t.hp > 0;
+    if (im.ign && alive && roll(im.ign)) { this.ignite(t, p, dealt * TALENT.ignite.share, TALENT.ignite.dur); this.gasBurst(p, t); }
+    if (im.psn && alive && roll(im.psnChance ?? 100)) for (let i = 0; i < im.psn; i++) this.poison(t, p, dealt * TALENT.poison.share, TALENT.poison.dur);
+    if (im.chill && alive) { if (t.fx?.chill && roll(im.frz || 0)) this.freeze(t, TALENT.chill.freeze, p); if (roll(im.chill)) this.chill(t, im.slow || TALENT.chill.slow, TALENT.chill.dur, p); }
+    if (im.freeze && alive) this.freeze(t, im.freeze, p);
+    if (im.infect && alive) (t.fx ||= {}).infect = { t: im.infect, by: p.id };
+    if (im.pyre && alive) (t.fx ||= {}).pyre = { t: im.pyre, by: p.id };
+    if (im.mark && alive) { if (!(t.fx?.mark > 0)) this.events.push({ e: 'fx', id: t.id, k: 'mark' }); (t.fx ||= {}).mark = im.mark; }
+    if (im.chain && roll(im.chain)) {
+      let best = null, bd = TALENT.chain.range;
+      for (const o of this.ents.values()) if (o !== t && o.zone === t.zone && this.canHurt(p, o)) { const d = dist(o, t); if (d < bd) { bd = d; best = o; } }
+      if (best) {
+        this.events.push({ e: 'arc', id: t.id, to: best.id }); this.damage(best, raw * TALENT.chain.share, p, false, 'chain');
+        const hit = new Set([t.id, best.id]); let from = best;
+        for (let i = 0; i < (p.S.chains || 0); i++) {   // gear: the arc jumps on to more enemies
+          let next = null, nd = TALENT.chain.range;
+          for (const o of this.ents.values()) if (!hit.has(o.id) && o.zone === t.zone && this.canHurt(p, o)) { const d = dist(o, from); if (d < nd) { nd = d; next = o; } }
+          if (!next) break; hit.add(next.id); this.events.push({ e: 'arc', id: from.id, to: next.id }); this.damage(next, raw * TALENT.chain.share, p, false, 'chain'); from = next;
+        }
+      }
+    }
+    if (im.strike) { // Stormcaller: lightning from the sky on the target
+      this.events.push({ e: 'strike', x: +t.x.toFixed(2), z: +t.z.toFixed(2) });
+      for (const o of this.hitTargets(p, t.x, t.z, 2.5)) if (o.zone === t.zone) this.damage(o, raw * im.strike, p, false, 'chain');
+    }
+  }
+  // ---- Legendary effects (items.js LEGENDARIES)
+  fireburst(p, t, raw) {   // Emberheart
+    this.events.push({ e: 'boom', x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: 'fire' });
+    for (const o of this.hitTargets(p, t.x, t.z, 2.5)) if (o.zone === t.zone) { this.damage(o, raw * 0.6, p, false, 'fireburst'); if (o.hp > 0) this.ignite(o, p, raw * 0.6 * TALENT.ignite.share, TALENT.ignite.dur); }
+  }
+  shatter(p, t) {          // The Black Tide: a chilled enemy dies and freezes those around it
+    this.events.push({ e: 'boom', x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: 'frost' });
+    const avg = (p.S.dmgMin + p.S.dmgMax) / 2;
+    for (const o of this.hitTargets(p, t.x, t.z, 3.5)) if (o !== t && o.zone === t.zone) { this.damage(o, avg * 0.5, p, false, 'shatter'); if (o.hp > 0) this.freeze(o, 1.2, p); }
+  }
+  // fire touching a Gas Arrow cloud makes it explode
+  gasBurst(p, t) {
+    for (let i = this.zones.length - 1; i >= 0; i--) {
+      const z = this.zones[i]; if (z.k !== 'gas' || !z.on || z.zone !== t.zone || Math.hypot(t.x - z.x, t.z - z.z) > z.r) continue;
+      const owner = this.ents.get(z.owner) || p; this.zones.splice(i, 1);
+      this.events.push({ e: 'zoneend', zid: z.id }, { e: 'boom', x: +z.x.toFixed(2), z: +z.z.toFixed(2), el: 'gas' });
+      for (const o of this.hitTargets(owner, z.x, z.z, z.r)) if (o.zone === z.zone) { const h = this.rollHit(owner, 1.5); this.damage(o, h.dmg, owner, h.crit, 'chain'); }
+    }
+  }
+  // Phoenix Arrow's marked enemies explode; a Contagion Shot target spreads its poison
+  onDeathFx(t) {
+    const f = t.fx, near = (p, r) => this.hitTargets(p, t.x, t.z, r).filter(o => o !== t && o.zone === t.zone);
+    if (f.pyre) { const p = this.ents.get(f.pyre.by); if (p) { this.events.push({ e: 'boom', x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: 'fire' }); for (const o of near(p, 3)) { const h = this.rollHit(p, 1); this.damage(o, h.dmg, p, h.crit, 'chain'); } } }
+    if (f.infect && f.psn) { const p = this.ents.get(f.infect.by); if (p) { this.events.push({ e: 'spread', id: t.id }); for (const o of near(p, 5)) for (const st of f.psn) this.poison(o, p, st.dps * st.t, st.t); } }
+  }
+  // Toxic Bloom: the arrow, then all the target's poison at once (×1.5), half of it to those within 4 m
+  bloom(p, t, h) {
+    const f = t.fx, left = f?.psn ? f.psn.reduce((a, st) => a + st.dps * st.t, 0) : 0;
+    if (f) f.psn = null;
+    this.damage(t, h.dmg, p, h.crit, 'bloom');
+    const hit = [t, ...this.hitTargets(p, t.x, t.z, 4).filter(o => o !== t && o.zone === t.zone)];
+    this.events.push({ e: 'bloom', id: t.id });
+    if (left > 0) hit.forEach((o, i) => { if (o.hp > 0) this.damage(o, left * 1.5 * (i ? 0.5 : 1), p, false, 'dot:poison'); });
+    for (const o of hit) if (o.hp > 0) (o.fx ||= {}).weak = 5;
+  }
+  // ---- lasting ground skills
+  spawnZone(p, s, x, z, mult, delay = 0, Z = ACTIVE[s].zone, move = null) {
+    const keep = { rod: 1, trap: 2 }[Z.k], mine = this.zones.filter(q => q.owner === p.id && q.k === Z.k); // one storm rod and two traps each
+    if (keep) for (const q of mine.slice(0, Math.max(0, mine.length - keep + 1))) { this.events.push({ e: 'zoneend', zid: q.id }); this.zones.splice(this.zones.indexOf(q), 1); }
+    const r = Z === ACTIVE[s]?.zone ? skillRadius(s, rankOf(p, s) || 1) : Z.r; // a skill's own ground area grows with its rank (rPer)
+    this.zones.push({ id: 'z' + this.nextId++, owner: p.id, s, Z, k: Z.k, zone: p.zone, x, z, r, t: Z.dur, tick: Z.tick, acc: 0, age: 0, mult, delay, on: false, inside: {}, ...move });
+  }
+  tickZones(dt) {
+    for (let i = this.zones.length - 1; i >= 0; i--) {
+      const z = this.zones[i], p = this.ents.get(z.owner), Z = z.Z;
+      if (!p) { this.zones.splice(i, 1); this.events.push({ e: 'zoneend', zid: z.id }); continue; }
+      if (z.delay > 0) { z.delay -= dt; continue; }
+      if (!z.on) { z.on = true; z.acc = z.tick; this.events.push({ e: 'zone', zid: z.id, k: z.k, zn: z.zone, x: +z.x.toFixed(2), z: +z.z.toFixed(2), r: z.r, dur: z.t, vx: z.vx, vz: z.vz }); }
+      z.t -= dt; z.acc += dt; z.age += dt;
+      if (z.vx) { z.x += z.vx * dt; z.z += z.vz * dt; }
+      while (z.acc >= z.tick && this.zones[i] === z && z.t > 0) { z.acc -= z.tick; this.zonePulse(p, z, Z); }
+      if (this.zones[i] !== z) continue; // a gas cloud can explode during its own pulse
+      if (z.t <= 0) {
+        if (Z.endFreeze) for (const o of this.hitTargets(p, z.x, z.z, z.r)) if (o.zone === z.zone) this.freeze(o, Z.endFreeze);
+        this.zones.splice(i, 1); this.events.push({ e: 'zoneend', zid: z.id });
+      }
+    }
+  }
+  zonePulse(p, z, Z) {
+    const inside = this.hitTargets(p, z.x, z.z, z.r).filter(o => o.zone === z.zone);
+    if (z.k === 'rod') { // strikes the nearest enemy
+      let best = null, bd = 1e9; for (const o of inside) { const d = Math.hypot(o.x - z.x, o.z - z.z); if (d < bd) { bd = d; best = o; } }
+      if (best) { this.events.push({ e: 'arc', x: +z.x.toFixed(2), z: +z.z.toFixed(2), to: best.id }); const h = this.rollHit(p, z.mult); this.damage(best, h.dmg, p, h.crit, z.s); }
+      return;
+    }
+    if (z.k === 'gas') { const avg = (p.S.dmgMin + p.S.dmgMax) / 2; for (const o of inside) this.poison(o, p, avg * z.mult, TALENT.poison.dur); return; }
+    if (z.k === 'orb') { // zaps the nearest few
+      for (const o of inside.sort((a, b) => Math.hypot(a.x - z.x, a.z - z.z) - Math.hypot(b.x - z.x, b.z - z.z)).slice(0, Z.zaps)) {
+        this.events.push({ e: 'arc', x: +z.x.toFixed(2), z: +z.z.toFixed(2), to: o.id }); const h = this.rollHit(p, z.mult); this.damage(o, h.dmg, p, h.crit, z.s);
+      }
+      return;
+    }
+    if (z.k === 'trap') { // armed after a moment; the first enemy near it springs it
+      if (z.age < Z.arm || !inside.some(o => Math.hypot(o.x - z.x, o.z - z.z) < Z.trigger)) return;
+      this.events.push({ e: 'boom', x: +z.x.toFixed(2), z: +z.z.toFixed(2), el: 'frost' });
+      for (const o of inside) { const h = this.rollHit(p, z.mult); this.damage(o, h.dmg, p, h.crit, z.s); if (o.hp > 0) this.freeze(o, Z.freeze); }
+      z.t = 0; return;
+    }
+    for (const o of inside) {
+      const h = this.rollHit(p, z.mult); this.damage(o, h.dmg, p, h.crit, z.s);
+      if (Z.freezeAfter && o.hp > 0 && (z.inside[o.id] = (z.inside[o.id] || 0) + z.tick) >= Z.freezeAfter) { this.freeze(o, Z.freeze || 1); z.inside[o.id] = 0; }
+    }
+  }
+  // Statuses live on the target, capped per target (not per archer), so several players can't stack
+  // them past the caps. Players hit in PvP take half damage from burns and poison, half the slow,
+  // and are never frozen; elite enemies take half the slow and freeze for at most 0.6 s.
+  ignite(t, by, total, dur) {
+    const f = t.fx ||= {}; if (t.kind === 'player') total /= 2;
+    const k = 1 + ((by?.S?.ignDur || 0) + (by?.S?.statusDur || 0)) / 100; total *= k; dur *= k;   // gear: longer burns, as hot
+    if (!f.ign) this.events.push({ e: 'fx', id: t.id, k: 'ign' });
+    // one burn per target: a new one restarts it, keeping whichever burns hotter
+    f.ign = { dps: Math.max(total / dur, f.ign?.dps || 0), t: dur, by: by.id };
+  }
+  poison(t, by, total, dur) {
+    const f = t.fx ||= {}, st = f.psn ||= []; if (t.kind === 'player') total /= 2;
+    const k = 1 + (by?.S?.statusDur || 0) / 100; total *= k; dur *= k;
+    if (by?.S?.leg?.widow) f.widow = Math.max(f.widow || 0, dur);   // Widow's Kiss: it takes more damage while poisoned
+    const s = { dps: total / dur, t: dur, by: by.id };
+    if (st.length < TALENT.poison.cap + (by?.S?.psnCap || 0)) st.push(s);
+    else { let i = 0; for (let j = 1; j < st.length; j++) if (st[j].t < st[i].t) i = j; st[i] = s; } // full: the stack nearest its end makes way
+  }
+  chill(t, k, dur, by) {
+    const f = t.fx ||= {}; if (t.kind === 'player' || t.def?.elite) k /= 2;
+    if (by?.S) { k = Math.min(0.6, k * (1 + (by.S.chillEff || 0) / 100)); dur *= 1 + (by.S.statusDur || 0) / 100; }   // gear: stronger, longer chill
+    if (!f.chill) this.events.push({ e: 'fx', id: t.id, k: 'chill' });
+    if (!f.chill || k >= f.chill.k) f.chill = { k, t: dur }; else f.chill.t = Math.max(f.chill.t, dur);
+  }
+  freeze(t, dur, by) {
+    const f = t.fx ||= {}; if (by?.S?.statusDur) dur *= 1 + by.S.statusDur / 100;
+    if (t.kind === 'player') return this.chill(t, 0.5, 1.5);
+    if (f.frzImm > 0) return;
+    if (t.def?.elite) dur = Math.min(dur, 0.6);
+    f.frz = dur; f.frzImm = dur + TALENT.chill.immune; t.path = [];
+    this.events.push({ e: 'fx', id: t.id, k: 'frz' });
+  }
+  // runs every tick for anyone with a status: timers, and burn and poison damage dealt twice a second
+  tickStatus(e, dt) {
+    const f = e.fx;
+    if (f.frz > 0) f.frz -= dt;
+    if (f.frzImm > 0) f.frzImm -= dt;
+    if (f.chill && (f.chill.t -= dt) <= 0) f.chill = null;
+    if (f.weak > 0) f.weak -= dt;
+    if (f.widow > 0) f.widow -= dt;
+    if (f.mark > 0) f.mark -= dt;
+    if (f.infect && (f.infect.t -= dt) <= 0) f.infect = null;
+    if (f.pyre && (f.pyre.t -= dt) <= 0) f.pyre = null;
+    if (f.ign) { f.fireAcc = (f.fireAcc || 0) + f.ign.dps * Math.min(dt, f.ign.t); f.fireBy = f.ign.by; if ((f.ign.t -= dt) <= 0) f.ign = null; }
+    if (f.psn) { for (const s of f.psn) { f.psnAcc = (f.psnAcc || 0) + s.dps * Math.min(dt, s.t); f.psnBy = s.by; s.t -= dt; } f.psn = f.psn.filter(s => s.t > 0); if (!f.psn.length) f.psn = null; }
+    if ((f.acc = (f.acc || 0) + dt) < 0.5) return;
+    f.acc = 0;
+    // small amounts carry over to the next half second rather than showing as a string of 1s
+    const deal = (key, by, el, on) => { const v = f[key]; if (!v || (v < 1 && on)) return; f[key] = 0; if (v >= 0.5 && e.hp > 0) this.damage(e, v, this.ents.get(by), false, 'dot:' + el); };
+    deal('fireAcc', f.fireBy, 'fire', !!f.ign);
+    deal('psnAcc', f.psnBy, 'poison', !!f.psn);
+  }
+  slowOf(e) { return e.fx?.chill ? e.fx.chill.k : 0; }
+
+  // ------------------------------------------------------------ quests (Act 1, shared/quests.js)
+  startQuest(p, id) { p.qstate[id] = { s: 0, n: 0, got: [] }; p.dirty = true; this.events.push({ e: 'questaccept', id: p.id, q: id }); this.onStep(p, id); }
+  // quests marked auto (the tutorial) start as soon as they can
+  autoQuests(p) { for (const id of ACT1) if (QUESTS[id].auto && questState(p, id) === 'offer') this.startQuest(p, id); }
+  // something happened that a quest step may be waiting for
+  qEvent(p, type, d = {}) {
+    for (const id of Object.keys(p.qstate)) {
+      const step = QUESTS[id].steps[p.qstate[id].s]; if (!step || step.type !== type) continue;
+      if ((type === 'kill' || type === 'loot') && !step.kinds.includes(d.kind)) continue;
+      if (type === 'talk' && step.npc !== d.npc) continue;
+      if (type === 'loot') { this.dropQuestItem(p, id, step, d); continue; }
+      this.qAdvance(p, id, 1);
+    }
+  }
+  // a "collect from enemies" step: the item drops at the body for that player only, to be picked up by hand.
+  // Every miss raises the next chance by a quarter, so a pack of spawns always gives enough before it's cleared.
+  dropQuestItem(p, id, step, d) {
+    const st = p.qstate[id], onGround = [...this.loot.values()].filter(l => l.qi && l.owner === p.id && l.q === id).length;
+    if (st.n + onGround >= step.goal) return;
+    if (Math.random() >= step.chance + 0.25 * (st.miss || 0)) { st.miss = (st.miss || 0) + 1; return; }
+    st.miss = 0;
+    const a = Math.random() * Math.PI * 2;
+    this.dropLoot(d.zone, d.x + Math.cos(a) * 0.6, d.z + Math.sin(a) * 0.6, { qi: step.item, q: id, owner: p.id });
+  }
+  qReach(p) {
+    for (const id of Object.keys(p.qstate)) { const step = stepOf(p, id); if (step?.type === 'reach' && p.zone === 'town' && Math.hypot(p.x - step.x, p.z - step.z) < step.r) this.qAdvance(p, id, 1); }
+  }
+  qAdvance(p, id, k) {
+    const Q = QUESTS[id], st = p.qstate[id], step = Q.steps[st.s]; if (!step) return;
+    st.n += k; p.dirty = true; this.events.push({ e: 'qprog', id: p.id, q: id, s: st.s, n: st.n });
+    if (st.n < stepGoal(step)) return;
+    st.s++; st.n = 0; st.got = [];
+    if (st.s < Q.steps.length) { this.events.push({ e: 'qstep', id: p.id, q: id, s: st.s }); this.onStep(p, id); }
+    else if (!Q.to) this.completeQuest(p, id);
+    else this.events.push({ e: 'qready', id: p.id, q: id });
+  }
+  // a step begins: an escort sets off; a tutorial step already done counts at once
+  onStep(p, id) {
+    const step = stepOf(p, id); if (!step) return;
+    if (step.type === 'escort') this.spawnEscort(p, id);
+    else if (step.type === 'equip' && SLOTS.some(sl => sl !== 'weapon' && sl !== 'body' && p.equip[sl])) this.qAdvance(p, id, 1);
+  }
+  // hand in: gold, items and experience
+  completeQuest(p, id) {
+    const R = QUESTS[id].reward; p.quests[id] = true; delete p.qstate[id];
+    p.gold += R.gold; this.events.push({ e: 'gold', id: p.id, amt: R.gold, why: 'quest' });
+    for (const [i, r] of R.items.entries()) {
+      const it = questRewardItem(p, id, i);
+      if (!this.addToInv(p, it)) this.dropLoot(p.zone, p.x, p.z, { item: it }); // bag full: it lands at your feet
+      this.events.push({ e: 'picked', id: p.id, n: r.potion ? `${it.name} ×${r.qty}` : it.name, r: it.rarity || 0 });
+    }
+    this.giveXp(p, R.xp); p.dirty = true; this.events.push({ e: 'questdone', id: p.id, q: id });
+    this.autoQuests(p);
+  }
+  // ---- escorts: someone walks a path while you keep them alive; they wait whenever you're more than 10 m away
+  spawnEscort(p, qid) {
+    const step = stepOf(p, qid), N = QUEST_NPCS[step.npc], id = 'x' + this.nextId++, [x, z] = step.path[0];
+    for (const e of [...this.ents.values()]) if (e.kind === 'escort' && e.owner === p.id && e.qid === qid) this.ents.delete(e.id);
+    this.ents.set(id, { id, kind: 'escort', owner: p.id, qid, npc: step.npc, name: N.name, look: N.look, zone: 'town', x, z, rot: 0, level: p.level, hp: step.hp, maxHp: step.hp,
+      armor: 2 * p.level, path: [], wp: 1, repathT: 0, atkCd: 0, state: 'idle', hitQ: [], lastHurt: -99, fx: null, def: {}, buffs: [] });
+  }
+  tickEscort(e, dt) {
+    const p = this.ents.get(e.owner), step = p?.qstate?.[e.qid] && stepOf(p, e.qid);
+    if (!step || step.type !== 'escort') { this.ents.delete(e.id); return; }
+    if (e.hp < e.maxHp && this.time - e.lastHurt > 4) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.02 * dt);
+    // fights back when something comes for him, with weak blows: you are the one who has to win the fight
+    e.atkCd = Math.max(0, e.atkCd - dt);
+    let foe = null, fd = ESCORT.fightRange;
+    for (const o of this.ents.values()) if (o.aggro === e.id && o.hp > 0 && o.zone === e.zone) { const d = dist(o, e); if (d < fd) { fd = d; foe = o; } }
+    if (foe) {
+      e.rot = Math.atan2(foe.x - e.x, foe.z - e.z);
+      if (fd > ESCORT.reach) { if (!e.path.length || (e.repathT -= dt) <= 0) { this.pathTo(e, foe.x, foe.z); e.repathT = 0.4; } e.state = this.stepPath(e, ESCORT.speed, dt) ? 'walk' : 'fight'; }
+      else { e.path = []; e.state = 'fight'; if (e.atkCd <= 0) { e.atkCd = ESCORT.atkRate; this.events.push({ e: 'swing', id: e.id }); this.damage(foe, ESCORT.dmg[0] + Math.random() * (ESCORT.dmg[1] - ESCORT.dmg[0]) + e.level * ESCORT.dmgLvl, e, false, 'escort'); } }
+      return;
+    }
+    if (p.zone !== e.zone || p.hp <= 0 || dist(p, e) > ESCORT.leash) { e.path = []; e.state = 'idle'; return; } // waits for you
+    let [gx, gz] = step.path[e.wp];
+    if (Math.hypot(gx - e.x, gz - e.z) < 1) {
+      if (++e.wp >= step.path.length) { this.ents.delete(e.id); this.events.push({ e: 'escorted', id: p.id, q: e.qid }); this.qAdvance(p, e.qid, 1); return; }
+      [gx, gz] = step.path[e.wp]; e.path = [];
+    }
+    if (!e.path.length || (e.repathT -= dt) <= 0) { this.pathTo(e, gx, gz); e.repathT = 1; }
+    e.state = this.stepPath(e, ESCORT.speed * (1 - this.slowOf(e)), dt) ? 'walk' : 'idle'; // well under the player's 2.85, so you can keep up
+  }
+  escortDied(e) {
+    const p = this.ents.get(e.owner); this.ents.delete(e.id);
+    for (const o of this.ents.values()) if (o.aggro === e.id) o.aggro = null;
+    if (p?.qstate?.[e.qid]) { delete p.qstate[e.qid]; p.dirty = true; this.events.push({ e: 'questfail', id: p.id, q: e.qid, npc: e.npc }); }
+  }
+
+  giveXp(p, xp) {
+    p.xp += xp; this.events.push({ e: 'xp', id: p.id, amt: xp });
+    while (p.xp >= xpNeed(p.level)) {
+      p.xp -= xpNeed(p.level); p.level++; p.skillPts++; p.passivePts++;
+      p.vendor = vendorStock(p.level, p.cls); // the smith restocks every time you level
+      this.recalc(p); p.hp = p.maxHp; p.mp = p.maxMp;
+      this.events.push({ e: 'lvl', id: p.id, lvl: p.level });
+      this.autoQuests(p); // some tutorial quests wait for a level
+    }
+    p.dirty = true;
+  }
+
+  tick(dt = TICK) {
+    this.time += dt;
+    // who creatures can go for (players and escorts), gathered once a tick instead of every creature searching everything
+    const tg = this.targets ||= []; tg.length = 0; for (const e of this.ents.values()) if ((e.kind === 'player' || e.kind === 'escort') && e.hp > 0) tg.push(e);
+    for (const e of this.ents.values()) {
+      for (let i = e.hitQ.length - 1; i >= 0; i--) {
+        const h = e.hitQ[i]; h.t -= dt;
+        if (h.t <= 0) {
+          e.hitQ.splice(i, 1); const t = this.ents.get(h.tid);
+          const reach = e.kind === 'player' ? (h.any ? 99 : e.S.range + 1.2) : 2.4;
+          if (t && e.hp > 0 && t.zone === e.zone && dist(e, t) < reach && (e.kind !== 'player' || this.canHurt(e, t))) {
+            if (h.arc) this.events.push({ e: 'arc', id: h.arc, to: t.id });
+            if (h.bloom) this.bloom(e, t, h); else this.damage(t, h.dmg, e, h.crit, h.src);
+          }
+        }
+      }
+      if (e.fx && e.hp > 0) this.tickStatus(e, dt);
+      if (e.kind === 'player') this.tickPlayer(e, dt); else if (e.kind === 'escort') this.tickEscort(e, dt); else this.tickEnemy(e, dt);
+    }
+    if (this.zones.length) this.tickZones(dt);
+    this.tickChests(dt);
+    for (const l of this.loot.values()) { l.t -= dt; if (l.t <= 0) this.loot.delete(l.id); }
+    this.separate();
+  }
+
+  tickPlayer(p, dt) {
+    for (const k in p.cds) p.cds[k] = Math.max(0, p.cds[k] - dt);
+    p.atkCd = Math.max(0, p.atkCd - dt * (1 - this.slowOf(p))); p.rollCd = Math.max(0, p.rollCd - dt); p.potCd = Math.max(0, p.potCd - dt);
+    if ((p.qReachT = (p.qReachT || 0) + dt) > 0.25) { p.qReachT = 0; this.qReach(p); } // "go to a place" steps, four times a second
+    if (p.buffs.length) { let ch = false; for (const b of p.buffs) b.t -= dt; const before = p.buffs.length; p.buffs = p.buffs.filter(b => b.t > 0); if (p.buffs.length !== before) ch = true; if (ch) this.recalc(p); }
+    if (p.hp <= 0) {
+      p.deadT -= dt;
+      if (p.deadT <= 0) {
+        const DG = p.dg && dungeonOf(p.zone), inCave = !!DG, sp = inCave ? DG.outside : ZONES.town.spawn;   // died in a dungeon: you wake outside its door, and it starts afresh
+        if (inCave) { if (p.tp) this.closeTownPortal(p); this.endDungeon(p.dg); }
+        Object.assign(p, { zone: 'town', x: sp.x, z: sp.z, hp: p.maxHp, mp: p.maxMp, path: [], state: 'idle' }); this.events.push({ e: 'respawn', id: p.id }); }
+      return;
+    }
+    p.hp = Math.min(p.maxHp, p.hp + (this.time - p.lastHurt > 5 ? p.S.regen + 2 : p.S.regen) * dt);
+    p.mp = Math.min(p.maxMp, p.mp + p.S.manaRegen * dt);
+    if (p.tpCast > 0) { p.path = []; if ((p.tpCast -= dt) <= 0) this.openTownPortal(p); }   // casting the town portal
+    if (p.shroudT > 0) p.shroudT -= dt; if (p.pilgrimT > 0) p.pilgrimT -= dt;                 // Legendary timers (Nightfall, the Grey Pilgrim)
+    if (p.tp && (p.tp.t -= dt) <= 0) this.closeTownPortal(p);                            // left open too long
+    if ((p.stWait = Math.max(0, (p.stWait || 0) - dt)) <= 0) p.st = Math.min(p.maxSt, p.st + p.S.stRegen * dt);   // stamina refills a moment after the last roll
+    // delayed ground effects (explosive arrow, rain)
+    if (p.delayed?.length) for (let i = p.delayed.length - 1; i >= 0; i--) { const d = p.delayed[i]; d.t -= dt; if (d.t <= 0) { p.delayed.splice(i, 1); for (const t of this.hitTargets(p, d.x, d.z, d.r)) { const h = this.rollHit(p, d.mult); this.damage(t, h.dmg, p, h.crit, d.src); } if (d.after) this.spawnZone(p, d.src, d.x, d.z, d.after.mult * skillMult(d.src, p.skills[d.src] || 1) / ACTIVE[d.src].mult, 0, d.after); } }
+    // dodge roll
+    if (p.roll) {
+      const g = this.grids[p.zone], step = 9 * dt, nx = p.x + p.roll.dx * step, nz = p.z + p.roll.dz * step;
+      if (walkable(g, nx, nz)) { p.x = nx; p.z = nz; }
+      p.roll.t -= dt; if (p.roll.t <= 0) p.roll = null; p.state = 'roll'; return;
+    }
+    // leap
+    if (p.leap) {
+      const L = p.leap; L.t += dt; const k = Math.min(1, L.t / L.dur);
+      p.x = L.fx + (L.tx - L.fx) * k; p.z = L.fz + (L.tz - L.fz) * k; p.state = 'leap';
+      if (k >= 1) { p.leap = null; for (const t of this.hitTargets(p, p.x, p.z, L.r)) { const h = this.rollHit(p, L.mult); this.damage(t, h.dmg, p, h.crit); } this.events.push({ e: 'land', id: p.id }); }
+      return;
+    }
+
+    let acting = false;
+    // ground-targeted skill: walk into range then fire
+    if (p.skill && p.skillPos) {
+      const S = ACTIVE[p.skill], d = Math.hypot(p.skillPos.x - p.x, p.skillPos.z - p.z);
+      if (d <= S.range) { p.path = []; p.rot = Math.atan2(p.skillPos.x - p.x, p.skillPos.z - p.z); acting = true; if (p.atkCd <= 0.15) { this.fire(p, p.skill, null, p.skillPos); p.skill = null; p.skillPos = null; } }   // at attack speed, like a targeted skill
+      else { p.repathT -= dt; if (p.repathT <= 0 || !p.path.length) { this.pathTo(p, p.skillPos.x, p.skillPos.z); p.repathT = 0.3; } }
+    } else if (p.target) {
+      const t = this.ents.get(p.target);
+      if (!this.canHurt(p, t)) { p.target = null; p.skill = null; }
+      else {
+        p.lastTarget = t.id;
+        const range = p.skill ? this.skillRange(p, p.skill) : p.S.range, d = dist(p, t);
+        if (d <= range) {
+          p.path = []; p.rot = Math.atan2(t.x - p.x, t.z - p.z); acting = true;
+          if (p.skill) { if (p.atkCd <= 0.15) { this.fire(p, p.skill, t, null); p.skill = null; } }
+          else if (p.atkCd <= 0) {
+            const h = this.rollHit(p, 1); p.atkCd = 1 / p.S.aps;
+            if (p.S.ranged) { this.events.push({ e: 'shoot', id: p.id, tid: t.id, w: p.S.weapon, el: p.mastery?.[0] }); p.hitQ.push({ t: 0.18 + d / 32, tid: t.id, ...h, any: true, src: 'atk' }); }
+            else { this.events.push({ e: 'swing', id: p.id }); p.hitQ.push({ t: 0.26, tid: t.id, ...h, src: 'atk' });
+              if (p.S.leg?.oathbreaker && ++p.oathN % 3 === 0) {   // Oathbreaker: every 3rd blow cleaves all around
+                this.events.push({ e: 'skill', id: p.id, s: 'cleave' });
+                for (const o of this.hitTargets(p, p.x, p.z, 2.8)) if (o !== t) p.hitQ.push({ t: 0.3, tid: o.id, dmg: h.dmg * 0.5, crit: h.crit, any: true, src: 'oath' });
+              } }
+          }
+        } else { p.repathT -= dt; if (p.repathT <= 0 || !p.path.length) { this.pathTo(p, t.x, t.z); p.repathT = 0.3; } }
+      }
+    }
+    const moving = this.stepPath(p, p.S.ms * (1 - this.slowOf(p)), dt);
+    p.state = moving ? 'run' : acting ? 'fight' : 'idle';
+    // gold is picked up just by walking over it; items still need a click
+    if (p.hp > 0) for (const l of this.loot.values()) {
+      if (l.gold && l.zone === p.zone && Math.abs(p.x - l.x) < GOLD_REACH && Math.abs(p.z - l.z) < GOLD_REACH && Math.hypot(p.x - l.x, p.z - l.z) < GOLD_REACH) {
+        p.gold += l.gold; this.loot.delete(l.id); this.events.push({ e: 'gold', id: p.id, amt: l.gold }); p.dirty = true;
+        if (p.pickup === l.id) p.pickup = null;
+      }
+    }
+    if (p.chest) {   // walking to a chest: open it on arrival
+      const c = this.chests.get(p.chest);
+      if (!c || c.open || c.zone !== p.zone) p.chest = null;
+      else if (Math.hypot(p.x - c.x, p.z - c.z) <= CHEST_RULES.reach) { p.chest = null; p.path = []; this.openChest(p, c); }
+      else if (!moving) this.pathTo(p, c.x, c.z);
+    }
+    if (p.pickup) {
+      const l = this.loot.get(p.pickup);
+      if (!l || l.zone !== p.zone) p.pickup = null;
+      else if (Math.hypot(p.x - l.x, p.z - l.z) < 1.3) {
+        p.pickup = null;
+        if (l.gold) { p.gold += l.gold; this.loot.delete(l.id); this.events.push({ e: 'gold', id: p.id, amt: l.gold }); p.dirty = true; }
+        else if (l.qi) { // a quest item: only the player it dropped for, and only while the quest still wants it
+          if (l.owner !== p.id) this.events.push({ e: 'deny', id: p.id, msg: 'That is not yours' });
+          else { this.loot.delete(l.id); const step = p.qstate[l.q] && stepOf(p, l.q); if (step?.type === 'loot' && step.item === l.qi) { this.events.push({ e: 'qitem', id: p.id, q: l.q, item: l.qi }); this.qAdvance(p, l.q, 1); } }
+        }
+        else if (this.addToInv(p, l.item)) { this.loot.delete(l.id); this.events.push({ e: 'picked', id: p.id, n: itemName(l.item), r: l.item.rarity }); }
+        else this.events.push({ e: 'deny', id: p.id, msg: 'Inventory full' });
+      } else if (!moving) this.pathTo(p, l.x, l.z);
+    }
+    if (p.portal === 'tp-back' || p.portal === 'tp-home') {
+      const T = p.tp, at = !T ? null : p.portal === 'tp-back' ? T.home : T.from;
+      if (!at || (p.portal === 'tp-back' ? p.zone !== 'town' : p.zone !== T.from.zone)) p.portal = null;
+      else if (Math.hypot(p.x - at.x, p.z - at.z) < 0.9) {
+        if (p.portal === 'tp-back') this.useTownPortal(p);
+        else { p.portal = null; Object.assign(p, { zone: 'town', x: T.home.x + 0.8, z: T.home.z + 0.8, path: [] }); this.events.push({ e: 'portal', id: p.id, zone: 'town', via: 'tp' }); }
+      } else if (!moving) p.portal = null;
+    }
+    else if (p.portal) {
+      const po = PORTALS.find(q => q.id === p.portal);
+      if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6 && po.dungeon) { p.portal = null; this.enterDungeon(p, po.dungeon); }
+      else if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6 && po.leave) { p.portal = null; this.leaveDungeon(p); }
+      else if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6) { Object.assign(p, { zone: po.to, x: po.tx, z: po.tz, path: [], portal: null, rot: po.to === 'tavern' ? Math.PI : 0 }); this.events.push({ e: 'portal', id: p.id, zone: po.to }); }
+      else if (!moving) p.portal = null;
+    }
+  }
+
+  tickEnemy(e, dt) {
+    if (e.hp <= 0) { if (e.dg) return; e.respawnT -= dt; if (e.respawnT <= 0) this.resetEnemy(e); return; }   // dungeon monsters never come back
+    const slow = this.slowOf(e); e.atkCd = Math.max(0, e.atkCd - dt * (1 - slow));
+    if (e.fx?.frz > 0) { e.state = 'frozen'; return; } // frozen solid: no moving, no swinging
+    const d = e.def;
+    if (!e.aggro && !e.returning) {
+      let best = null, bd = d.aggro;
+      for (const p of this.targets) if (p.hp > 0 && p.zone === e.zone) { const dd = dist(p, e); if (dd < bd) { bd = dd; best = p; } }
+      if (best) this.engage(e, best.id);
+      else if (!e.dg && (e.scaleT -= dt) <= 0 && e.hp >= e.maxHp) {   // to the level of the nearest player (see scaleTo)
+        e.scaleT = 1; let near = null, nd = SCALE_NEAR;
+        for (const p of this.targets) if (p.zone === e.zone) { const dd = dist(p, e); if (dd < nd) { nd = dd; near = p; } }
+        if (near) this.scaleTo(e, near);
+      }
+    }
+    if (e.roarT > 0) { e.roarT -= dt; e.state = 'fight'; if (e.aggro) { const t = this.ents.get(e.aggro); if (t) e.rot = Math.atan2(t.x - e.x, t.z - e.z); } return; }
+    let moving = false, acting = false;
+    if (e.aggro) {
+      const t = this.ents.get(e.aggro);
+      if (e.def.boss && e.aggro && this.bossTick(e, dt)) return;   // the boss's skills
+      if (!t || t.hp <= 0 || t.zone !== e.zone || dist(e, e.home) > (e.dg ? 60 : 24)) { e.aggro = null; e.returning = true; this.pathTo(e, e.home.x, e.home.z); }
+      else if (dist(e, t) <= (d.reach || 1.6)) {
+        e.path = []; e.rot = Math.atan2(t.x - e.x, t.z - e.z); acting = true;
+        if (e.atkCd <= 0) { e.atkCd = d.atkRate * FIGHT.swing * (d.boss && e.hp < e.maxHp * 0.25 ? 0.7 : 1); /* a boss below a quarter of its life: enraged */
+          const hit = rnd(d.dmg[0], d.dmg[1]) * e.dmgMul * (e.fx?.weak > 0 ? 0.8 : 1); e.swungAt = this.time;
+          if (d.boss && (e.combo = (e.combo || 0) + 1) % 3 === 0) {   // the boss: every third blow is a two-swipe maul (a second, lighter swipe 0.5 s later)
+            this.events.push({ e: 'swing', id: e.id, big: 1, c: 0.5 }); e.hitQ.push({ t: d.hit || 0.32, tid: t.id, dmg: hit }, { t: (d.hit || 0.32) + 0.5, tid: t.id, dmg: hit * 0.7 }); e.atkCd += 0.5;
+          } else { this.events.push(d.boss ? { e: 'swing', id: e.id, big: 1 } : { e: 'swing', id: e.id }); e.hitQ.push({ t: d.hit || 0.32, tid: t.id, dmg: hit }); } }
+      } else {
+        e.repathT = (e.repathT || 0) - dt;
+        if (e.repathT <= 0 || !e.path.length) { this.pathTo(e, t.x, t.z); e.repathT = 0.4; }
+        moving = this.stepPath(e, d.speed * FIGHT.speed * (1 - slow), dt);
+      }
+    } else if (e.returning) {
+      e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.25 * dt);
+      moving = this.stepPath(e, d.speed * 1.1, dt); if (!moving) e.returning = false;
+    } else {
+      e.wanderT -= dt;
+      if (e.wanderT <= 0) { e.wanderT = rnd(3, 7); const a = Math.random() * 6.28, r = rnd(1, 4), x = e.home.x + Math.cos(a) * r, z = e.home.z + Math.sin(a) * r; if (walkable(this.grids[e.zone], x, z)) this.pathTo(e, x, z); }
+      moving = this.stepPath(e, 0.55, dt); if (moving) { e.state = 'walk'; return; } // an idle stroll
+    }
+    e.state = moving ? 'run' : acting ? 'fight' : 'idle';
+  }
+
+  // an enemy notices a player: bears roar first, wolves call the rest of their pack
+  engage(e, pid) {
+    if (e.aggro === pid) return;
+    const fresh = !e.aggro, who = this.ents.get(pid); if (fresh) this.scaleTo(e, who);
+    e.aggro = pid; e.returning = false; this.events.push({ e: 'aggro', id: e.id });
+    if (fresh && e.def.roar) e.roarT = e.def.roar;
+    if (e.def.pack && e.spawn.pack) for (const o of this.ents.values())
+      if (o !== e && o.kind !== 'player' && o.hp > 0 && !o.aggro && o.spawn?.pack === e.spawn.pack && dist(o, e) < 7) { this.scaleTo(o, who); o.aggro = pid; o.returning = false; this.events.push({ e: 'aggro', id: o.id }); }
+  }
+
+  // keep creatures and players from standing inside each other. A grid of 0.75 m cells, so each one is only checked
+  // against its neighbours (comparing every pair grew with the square of the number of creatures)
+  separate() {
+    const arr = this._sepArr ||= [], grid = this._sepGrid ||= new Map(), C = 0.75; arr.length = 0; grid.clear();
+    for (const e of this.ents.values()) if (e.hp > 0 && !e.roll && !e.leap) arr.push(e);
+    const key = (e, dx, dz) => (ZONE_I[e.zone] ?? 9) * 4e6 + (Math.floor(e.x / C) + dx + 1000) * 2000 + (Math.floor(e.z / C) + dz + 1000);
+    for (let i = 0; i < arr.length; i++) { const e = arr[i], k = key(e, 0, 0); e._si = i; let b = grid.get(k); if (!b) grid.set(k, b = []); b.push(e); }
+    for (let i = 0; i < arr.length; i++) {
+      const a = arr[i];
+      for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
+        const cell = grid.get(key(a, ox, oz)); if (!cell) continue;
+        for (const b of cell) {
+          if (b._si <= i) continue;   // each pair once
+          const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), min = 0.75;
+          if (d > 0.001 && d < min) {
+            const push = (min - d) / 2, nx = dx / d * push, nz = dz / d * push, g = this.grids[a.zone];
+            if (walkable(g, a.x - nx, a.z - nz)) { a.x -= nx; a.z -= nz; }
+            if (walkable(g, b.x + nx, b.z + nz)) { b.x += nx; b.z += nz; }
+          }
+        }
+      }
+    }
+  }
+
+  // shared state (everyone sees this)
+  // every chest (a few dozen at most); sent only when something changed (server.js)
+  chestList() { return [...this.chests.values()].map(c => ({ id: c.id, zn: c.zone, x: c.x, z: c.z, r: +c.rot.toFixed(2), k: c.kind, o: c.open ? 1 : 0 })); }
+  snapshot() {
+    const ents = [];
+    for (const e of this.ents.values()) {
+      const o = { id: e.id, k: e.kind, n: e.name, zn: e.zone, x: +e.x.toFixed(2), z: +e.z.toFixed(2), r: +e.rot.toFixed(2), hp: Math.ceil(e.hp), mhp: e.maxHp, st: e.state, lv: e.level };
+      if (e.fx) { const f = e.fx, b = (f.ign ? 1 : 0) | (f.psn ? 2 : 0) | (f.chill ? 4 : 0) | (f.frz > 0 ? 8 : 0) | (f.mark > 0 ? 16 : 0); if (b) { o.fx = b; if (f.psn) o.ps = f.psn.length; } } // 1 burning, 2 poisoned (o.ps stacks), 4 chilled, 8 frozen, 16 marked
+      if (e.kind === 'escort') o.lk = e.look;
+      if (e.kind === 'player') {
+        Object.assign(o, { lk: e.look, cls: e.cls, xp: e.xp, xpn: xpNeed(e.level), mp: Math.floor(e.mp), mmp: e.maxMp, tg: e.target, dt: +e.deadT.toFixed(1), pvp: e.pvp,
+          wp: e.S.weapon, sh: e.S.shield, wq: e.equip.weapon ? Math.min(4, Math.floor((e.equip.weapon.lvl - 1) / 4)) * 4 + e.equip.weapon.rarity + 1 : 0, sq: e.equip.offhand ? Math.min(4, Math.floor((e.equip.offhand.lvl - 1) / 4)) * 4 + e.equip.offhand.rarity + 1 : 0, ar: ARMOUR_SLOTS.map(k => { const it = e.equip[k]; return it ? Math.min(4, Math.floor((it.lvl - 1) / 4)) * 4 + it.rarity + 1 : 0; }), bf: e.buffs.map(b => b.s), lp: e.leap ? +(e.leap.t / e.leap.dur).toFixed(2) : undefined,
+          cd: { p: 0, h: +e.potCd.toFixed(2) } });
+      }
+      ents.push(o);
+    }
+    const loot = [];
+    for (const l of this.loot.values()) loot.push(l.gold ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), g: l.gold } : l.qi ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), qi: l.qi, o: l.owner } : { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), n: itemName(l.item), r: l.item.rarity, b: l.item.base, q: l.item.qty, lv: l.item.lvl });
+    const tps = [];   // open town portals, both ends: [owner id, owner name, zone, x, z, 1 if the town end]
+    for (const e of this.ents.values()) if (e.kind === 'player' && e.tp) { const T = e.tp;
+      tps.push([e.id, e.name, 'town', +T.home.x.toFixed(2), +T.home.z.toFixed(2), 1], [e.id, e.name, T.from.zone, +T.from.x.toFixed(2), +T.from.z.toFixed(2), 0]); }
+    const ev = this.events; this.events = [];
+    return { t: 'snap', time: +this.time.toFixed(2), dp: +this.dayPhase().toFixed(5), ents, loot, tps, ev, chestVer: this.chestVer };
+  }
+
+  // private state for one player (sent only to them). Full inventory only when it changed.
+  privateFor(id) {
+    const p = this.ents.get(id); if (!p || p.kind !== 'player') return null;
+    const me = { cds: Object.fromEntries(Object.entries(p.cds).map(([k, v]) => [k, +v.toFixed(2)])), roll: +p.rollCd.toFixed(2), pot: +p.potCd.toFixed(2),
+      buffs: p.buffs.map(b => ({ s: b.s, t: +b.t.toFixed(1) })), hp: Math.ceil(p.hp), mp: Math.floor(p.mp), st: Math.floor(p.st), mst: p.maxSt };
+    const D = p.dg && this.dungeons.get(p.dg); me.dg = D ? { k: D.killed, n: D.total, ph: D.phase, dk: D.key } : null;   // the cave's objective, for the tracker
+    if (p.dirty) {
+      p.dirty = false;
+      Object.assign(me, { full: true, name: p.name, cls: p.cls, level: p.level, gold: p.gold, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts,
+        passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, stats: p.S, vendor: p.vendor, pvp: p.pvp, quests: p.quests, qstate: p.qstate });
+    }
+    return me;
+  }
+}

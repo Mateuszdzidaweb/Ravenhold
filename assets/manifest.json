@@ -1,0 +1,24 @@
+{
+  "style": "realistic, 17th century European, hand-painted PBR game asset, isometric ARPG, clean silhouette",
+  "characters": [
+    { "id": "hero", "height": 1.78,
+      "prompt": "17th century European adventurer, long red justaucorps coat with gold trim, white linen shirt, black tricorne hat, leather baldric, brown leather boots, sabre at hip, full body, A-pose, game character",
+      "animations": ["idle", "walk", "run", "attack", "hit", "death"] },
+    { "id": "bandit", "height": 1.72,
+      "prompt": "17th century highway bandit, ragged brown leather vest, rolled sleeves, red bandana, short beard, worn trousers and boots, full body, A-pose, game character",
+      "animations": ["idle", "walk", "run", "attack", "hit", "death"] },
+    { "id": "captain", "height": 1.9,
+      "prompt": "17th century bandit captain, dark long coat with brass buttons, wide-brimmed hat with red feather, thick black beard, sash, heavy boots, menacing, full body, A-pose, game character",
+      "animations": ["idle", "walk", "run", "attack", "hit", "death"] }
+  ],
+  "props": [
+    { "id": "barrel", "height": 1.0, "polycount": 3000, "prompt": "old wooden barrel with iron hoops, weathered oak, game prop" },
+    { "id": "crate", "height": 0.9, "polycount": 2000, "prompt": "old wooden cargo crate with plank slats and rope handles, game prop" },
+    { "id": "cart", "height": 1.4, "polycount": 8000, "prompt": "17th century wooden hand cart with two spoked wheels loaded with hay sacks, game prop" },
+    { "id": "well", "height": 3.0, "polycount": 8000, "prompt": "medieval stone town well with wooden roof, rope and bucket, game prop" },
+    { "id": "stall", "height": 2.6, "polycount": 8000, "prompt": "17th century market stall, wooden frame, red and cream striped cloth canopy, apples and bread on the counter, game prop" },
+    { "id": "lamp", "height": 3.6, "polycount": 3000, "prompt": "wrought iron street lantern on a tall post, 17th century, glass lantern, game prop" },
+    { "id": "anvil", "height": 0.8, "polycount": 3000, "prompt": "blacksmith anvil on a wooden tree stump, game prop" },
+    { "id": "tent", "height": 2.0, "polycount": 5000, "prompt": "weathered canvas camp tent, ridge tent with wooden poles and ropes, 17th century, game prop" }
+  ]
+}

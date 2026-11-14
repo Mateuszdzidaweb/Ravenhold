@@ -1,0 +1,827 @@
+{
+  "style": "dark fantasy, gritty late-medieval, muted earthy colours with worn metal and leather, hand-painted PBR game asset, top-down ARPG, clean readable silhouette",
+  "creatureStyle": "realistic wild animal with natural anatomy and proportions, detailed fur, game-ready PBR asset, grim dark fantasy wilderness, readable silhouette from a top-down camera",
+  "creatures": [
+    {
+      "id": "wolf",
+      "height": 0.85,
+      "polycount": 12000,
+      "prompt": "grey timber wolf, lean and wild, thick grey and tan fur, bushy tail hanging down, mouth closed, standing on all four legs in a neutral side-on pose, legs straight and apart, head level, facing forward, game creature",
+      "model": "meshy-7.1"
+    },
+    {
+      "id": "dire_wolf",
+      "height": 1.15,
+      "polycount": 14000,
+      "prompt": "huge dire wolf, black matted fur with scars, heavy shoulders and thick neck, amber eyes, bushy tail hanging down, mouth closed, standing on all four legs in a neutral side-on pose, legs straight and apart, head level, facing forward, game creature",
+      "model": "meshy-7.1"
+    },
+    {
+      "id": "bear",
+      "height": 1.3,
+      "polycount": 14000,
+      "prompt": "brown bear, shaggy dark brown fur, heavy shoulder hump, long claws, mouth closed, standing on all four legs in a neutral side-on pose, legs straight, head level, facing forward, game creature",
+      "model": "meshy-7.1"
+    },
+    {
+      "id": "cave_bear",
+      "height": 1.7,
+      "polycount": 16000,
+      "prompt": "enormous ancient cave bear, grey-black fur crusted with moss and lichen, old scars, bony brow ridge, huge claws, mouth closed, standing still in a neutral side-on pose, all four legs straight and vertical like pillars, feet flat on the ground, not walking, back level, head level, facing forward, game creature",
+      "model": "meshy-7.1"
+    }
+  ],
+  "characters": [
+    {
+      "id": "player_archer",
+      "note": "player archer class (Dark fantasy); Meshy rig + library animations",
+      "height": 1.78,
+      "polycount": 24000,
+      "model": "meshy-7.1",
+      "prompt": "lean young male ranger archer, short hooded leather mantle covering the shoulders with the hood down, fitted dark brown leather jerkin over a grey linen shirt, leather bracers and fingerless gloves, belt with small pouches, fitted dark trousers, knee-high soft leather boots, quiver of arrows strapped diagonally on the back, short dark hair, stubble, determined face, empty open hands, no bow, no long cloak, nothing between the legs, arms held clear of the body, full body, A-pose, game character",
+      "animations": [
+        "idle=0",
+        "aim=231",
+        "walk=30",
+        "run=14",
+        "shot=224",
+        "shot2=225",
+        "multi=226",
+        "power=222",
+        "explode=229",
+        "rain=125",
+        "roll=235",
+        "drink=342",
+        "hit=150",
+        "death=189",
+        "slam=127",
+        "sweep=17",
+        "throw=398",
+        "hurl=239"
+      ]
+    },
+    {
+      "id": "smith",
+      "height": 1.8,
+      "polycount": 15000,
+      "prompt": "burly town blacksmith, leather apron over a rolled-sleeve linen shirt, soot on the arms, short beard, heavy gloves tucked in the belt, hammer at the hip, full body, A-pose, game character",
+      "animations": [
+        "idle",
+        "walk"
+      ]
+    },
+    {
+      "id": "herbalist",
+      "height": 1.66,
+      "polycount": 15000,
+      "prompt": "village herbalist woman, layered green and brown dress, shawl, braided hair, satchel of herbs and small bottles, kind tired face, full body, A-pose, game character",
+      "animations": [
+        "idle",
+        "walk"
+      ]
+    },
+    {
+      "id": "harbourmaster",
+      "height": 1.76,
+      "polycount": 15000,
+      "prompt": "old harbourmaster, weathered navy wool coat with brass buttons, grey beard, wide hat, rolled chart under the arm, stout boots, full body, A-pose, game character",
+      "animations": [
+        "idle",
+        "walk"
+      ]
+    },
+    {
+      "id": "guard",
+      "height": 1.82,
+      "polycount": 15000,
+      "prompt": "town guard, red and black livery tabard over mail, open steel helmet, halberd, leather belt and boots, stern face, full body, A-pose, game character",
+      "animations": [
+        "idle",
+        "walk"
+      ]
+    },
+    {
+      "id": "barkeep",
+      "height": 1.74,
+      "polycount": 15000,
+      "prompt": "tavern keeper, stained apron over a brown vest, rolled sleeves, bald head and thick moustache, cloth over the shoulder, full body, A-pose, game character",
+      "animations": [
+        "idle",
+        "walk"
+      ]
+    },
+    {
+      "id": "sailor",
+      "height": 1.74,
+      "polycount": 15000,
+      "prompt": "rough dockhand sailor, striped shirt, knitted cap, canvas trousers, coil of rope over the shoulder, tattooed forearms, full body, A-pose, game character",
+      "animations": [
+        "idle",
+        "walk"
+      ]
+    },
+    {
+      "id": "merchant",
+      "height": 1.72,
+      "polycount": 15000,
+      "prompt": "travelling merchant, rich but worn purple coat with fur collar, coin purse and ledger on the belt, rings, neat grey beard, full body, A-pose, game character",
+      "animations": [
+        "idle",
+        "walk"
+      ]
+    },
+    {
+      "id": "noble",
+      "height": 1.78,
+      "polycount": 15000,
+      "prompt": "minor nobleman, dark teal doublet with silver trim, short cape, feathered cap, rapier at the hip, haughty face, full body, A-pose, game character",
+      "animations": [
+        "idle",
+        "walk"
+      ]
+    },
+    {
+      "id": "ice_golem",
+      "note": "the second dungeon's enemy (14 Nov 2026): one model, used at three sizes (shard golem, ice golem, the Glacial Colossus boss). Shape first, shown before texturing; then Meshy's humanoid rig and library animations.",
+      "height": 2.4,
+      "polycount": 20000,
+      "model": "meshy-7.1",
+      "prompt": "hulking ice golem built from jagged blue-white glacier ice blocks and frost-covered dark stone, a glowing pale cyan crystal heart in its chest, huge heavy arms and fists, thick short legs, icicles on the shoulders, small head sunk between the shoulders, standing in an A-pose with arms held out clear of the body, full body, game character, no base, no weapon",
+      "animations": [
+        "idle=0",
+        "walk=30",
+        "run=14",
+        "attack=219",
+        "hit=178",
+        "death=189"
+      ]
+    }
+  ],
+  "props": [
+    {
+      "id": "barrel",
+      "height": 1,
+      "polycount": 3000,
+      "prompt": "old wooden barrel with iron hoops, weathered dark oak, game prop"
+    },
+    {
+      "id": "crate",
+      "height": 0.6,
+      "polycount": 2000,
+      "prompt": "old wooden cargo crate with plank slats and rope handles, game prop"
+    },
+    {
+      "id": "cart",
+      "height": 1.7,
+      "polycount": 8000,
+      "prompt": "wooden hand cart with two spoked wheels loaded with hay sacks, game prop"
+    },
+    {
+      "id": "well",
+      "height": 3,
+      "polycount": 8000,
+      "prompt": "open medieval stone well: round low wall of stacked stones around an open dark shaft, two wooden posts holding a crank winch with rope and a wooden bucket, small shingled roof on top, the shaft is open and empty, game prop"
+    },
+    {
+      "id": "stall",
+      "height": 2.6,
+      "polycount": 8000,
+      "prompt": "market stall with wooden frame, faded red and cream striped canopy, apples and bread on the counter, game prop"
+    },
+    {
+      "id": "lamp",
+      "height": 3.6,
+      "polycount": 3000,
+      "prompt": "a single wrought iron street lamp: one straight tall iron post with a glass lantern hanging from a curled bracket at the top, nothing else beside it, one object only, game prop"
+    },
+    {
+      "id": "anvil",
+      "height": 0.8,
+      "polycount": 3000,
+      "prompt": "blacksmith anvil on a wooden tree stump, game prop"
+    },
+    {
+      "id": "tent",
+      "height": 2.5,
+      "polycount": 5000,
+      "prompt": "weathered canvas camp tent with wooden poles and ropes, patched, game prop"
+    },
+    {
+      "id": "campfire",
+      "height": 0.33,
+      "polycount": 3000,
+      "prompt": "camp fire ring of blackened stones with charred logs, iron cooking spit, game prop"
+    },
+    {
+      "id": "tavern_table",
+      "height": 0.8,
+      "polycount": 3000,
+      "prompt": "heavy wooden tavern table, scratched planks, a tankard and candle on top, game prop"
+    },
+    {
+      "id": "bench",
+      "height": 1.1,
+      "polycount": 1500,
+      "prompt": "rough wooden bench, worn smooth, game prop"
+    },
+    {
+      "id": "bar_counter",
+      "height": 1.1,
+      "polycount": 5000,
+      "prompt": "tavern bar counter of dark wood with a brass rail, tankards and a keg, game prop"
+    },
+    {
+      "id": "tavern_shelf",
+      "height": 2,
+      "polycount": 5000,
+      "prompt": "wooden wall shelf full of bottles, jars and tankards, game prop"
+    },
+    {
+      "id": "hearth",
+      "height": 2.2,
+      "polycount": 6000,
+      "prompt": "large stone tavern fireplace with a wooden mantel, iron pot hanging inside, game prop"
+    },
+    {
+      "id": "signpost",
+      "height": 2.4,
+      "polycount": 2000,
+      "prompt": "wooden crossroads signpost with three arrow boards, weathered, game prop"
+    },
+    {
+      "id": "weapon_rack",
+      "height": 1.7,
+      "polycount": 5000,
+      "prompt": "wooden weapon rack holding spears, a sword and a round shield, game prop"
+    },
+    {
+      "id": "cauldron",
+      "height": 0.9,
+      "polycount": 3000,
+      "prompt": "black iron cauldron on three legs with green bubbling liquid, game prop"
+    },
+    {
+      "id": "gravestone",
+      "height": 1.2,
+      "polycount": 2500,
+      "prompt": "old weathered gravestone with a rounded top, cracked and mossy, game prop"
+    },
+    {
+      "id": "wayside_shrine",
+      "height": 2.2,
+      "polycount": 5000,
+      "prompt": "small roadside stone shrine with a carved saint figure in a niche, candles and wilted flowers, game prop"
+    },
+    {
+      "id": "gallows",
+      "height": 3.6,
+      "polycount": 5000,
+      "prompt": "grim wooden gallows on a raised platform with steps, empty noose, game prop"
+    },
+    {
+      "id": "rock_large",
+      "height": 1.6,
+      "polycount": 3000,
+      "prompt": "large mossy granite boulder, game prop"
+    },
+    {
+      "id": "torch_sconce",
+      "height": 0.8,
+      "polycount": 1500,
+      "prompt": "iron wall sconce holding a burning torch, game prop"
+    },
+    {
+      "id": "statue_saint",
+      "height": 3.2,
+      "polycount": 8000,
+      "prompt": "weathered stone statue of a robed saint holding a sword, on a plinth, game prop"
+    },
+    {
+      "id": "rowboat",
+      "height": 0.9,
+      "polycount": 5000,
+      "prompt": "small wooden rowboat with two oars, worn paint, game prop"
+    },
+    {
+      "id": "mooring_post",
+      "height": 1.1,
+      "polycount": 1500,
+      "prompt": "thick wooden mooring post wrapped with rope, iron cap, game prop"
+    },
+    {
+      "id": "sack_pile",
+      "height": 0.8,
+      "polycount": 1500,
+      "model": "meshy-6-lite",
+      "prompt": "pile of burlap grain sacks, game prop"
+    },
+    {
+      "id": "firewood",
+      "height": 0.7,
+      "polycount": 1500,
+      "model": "meshy-6-lite",
+      "prompt": "stack of split firewood logs, game prop"
+    },
+    {
+      "id": "hay_bale",
+      "height": 0.7,
+      "polycount": 1200,
+      "model": "meshy-6-lite",
+      "prompt": "rectangular hay bale tied with twine, game prop"
+    },
+    {
+      "id": "market_basket",
+      "height": 0.5,
+      "polycount": 1500,
+      "model": "meshy-6-lite",
+      "prompt": "wicker basket full of apples and turnips, game prop"
+    },
+    {
+      "id": "tree_stump",
+      "height": 0.6,
+      "polycount": 1500,
+      "model": "meshy-6-lite",
+      "prompt": "old tree stump with roots and an axe stuck in it, game prop"
+    },
+    {
+      "id": "rock_small",
+      "height": 0.6,
+      "polycount": 1000,
+      "model": "meshy-6-lite",
+      "prompt": "small cluster of grey stones, game prop"
+    },
+    {
+      "id": "fence_section",
+      "height": 1.1,
+      "polycount": 1200,
+      "model": "meshy-6-lite",
+      "prompt": "rustic wooden fence section, two posts and three rails, game prop"
+    },
+    {
+      "id": "bucket",
+      "height": 0.4,
+      "polycount": 800,
+      "model": "meshy-6-lite",
+      "prompt": "wooden bucket with iron bands and a rope handle, game prop"
+    },
+    {
+      "id": "broken_cart",
+      "height": 1.2,
+      "polycount": 3000,
+      "model": "meshy-6-lite",
+      "prompt": "overturned broken wooden cart with a missing wheel, game prop"
+    },
+    {
+      "id": "bones_pile",
+      "height": 0.4,
+      "polycount": 1500,
+      "model": "meshy-6-lite",
+      "prompt": "small pile of old bones and a cracked skull, game prop"
+    },
+    {
+      "id": "fish_crate",
+      "height": 0.5,
+      "polycount": 1500,
+      "model": "meshy-6-lite",
+      "prompt": "open wooden crate of fish on ice, game prop"
+    },
+    {
+      "id": "rope_coil",
+      "height": 0.3,
+      "polycount": 1000,
+      "model": "meshy-6-lite",
+      "prompt": "coil of thick ship rope, game prop"
+    },
+    {
+      "id": "wolf_den",
+      "height": 1.8,
+      "polycount": 6000,
+      "prompt": "rocky wolf den, low cave opening between mossy boulders, scattered bones at the entrance, game prop"
+    },
+    {
+      "id": "bear_cave",
+      "height": 3.2,
+      "polycount": 8000,
+      "prompt": "large cave mouth in a cliff of dark mossy rock, ferns at the base, game prop"
+    },
+    {
+      "id": "fallen_log",
+      "height": 2,
+      "polycount": 3000,
+      "prompt": "long fallen tree trunk covered in moss and fungus, broken branches, game prop"
+    },
+    {
+      "id": "deer_carcass",
+      "height": 1,
+      "polycount": 3000,
+      "prompt": "remains of a deer lying flat on the forest floor, scattered ribcage, spine and leg bones, antlered skull lying on its side on the ground, low and flat, old and picked clean, game prop"
+    },
+    {
+      "id": "berry_bush",
+      "height": 1,
+      "polycount": 1500,
+      "model": "meshy-6-lite",
+      "prompt": "wild bramble bush with dark red berries, game prop"
+    },
+    {
+      "id": "beehive_stump",
+      "height": 0.9,
+      "polycount": 1500,
+      "model": "meshy-6-lite",
+      "prompt": "hollow tree stump with a wild beehive and honeycomb, game prop"
+    },
+    {
+      "id": "claw_tree",
+      "height": 2.4,
+      "polycount": 3000,
+      "model": "meshy-6-lite",
+      "prompt": "dead tree trunk with deep bear claw marks in the bark, game prop"
+    },
+    {
+      "id": "chest_wood",
+      "note": "treasure chest in the wilds (14 Nov 2026); the lid is cut off in Blender and swings open in the game",
+      "height": 0.62,
+      "polycount": 4000,
+      "prompt": "small old wooden treasure chest, weathered dark planks with rusty iron corner brackets and a simple iron hasp, curved barrel-top lid, closed, a clear straight horizontal seam where the lid meets the box, rectangular box with flat sides, sitting on the ground, single object, game prop"
+    },
+    {
+      "id": "chest_iron",
+      "note": "guarded treasure chest in bandit camps and the Hollow Deep (14 Nov 2026); lid cut off in Blender",
+      "height": 0.72,
+      "polycount": 5000,
+      "prompt": "heavy iron-bound treasure chest, dark oak planks wrapped in thick riveted iron bands, a large iron padlock on the front, iron handles on the sides, flat-topped lid slightly domed, closed, a clear straight horizontal seam where the lid meets the box, sitting on the ground, single object, game prop"
+    }
+  ],
+  "later_enemies_humanoid": [
+    {
+      "id": "captain",
+      "note": "for later maps; Meshy can rig and animate these",
+      "height": 1.92,
+      "polycount": 22000,
+      "prompt": "bandit captain, scarred veteran in a dark long coat over a dented breastplate, wide-brimmed hat with a red feather, thick black beard, red sash, heavy boots, sabre, menacing, full body, A-pose, game character",
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "hit",
+        "death"
+      ]
+    },
+    {
+      "id": "bandit_archer",
+      "note": "for later maps; Meshy can rig and animate these",
+      "height": 1.74,
+      "polycount": 20000,
+      "prompt": "lean bandit archer, hooded green-brown cloak, leather jerkin, quiver of arrows on the back, cloth mask over the face, bracers, soft boots, full body, A-pose, game character",
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "hit",
+        "death"
+      ]
+    },
+    {
+      "id": "deserter",
+      "note": "for later maps; Meshy can rig and animate these",
+      "height": 1.82,
+      "polycount": 20000,
+      "prompt": "deserter soldier, torn red and grey tabard over rusty mail, open-faced kettle helmet, grim unshaven face, carrying a long halberd, muddy boots, full body, A-pose, game character",
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "hit",
+        "death"
+      ]
+    },
+    {
+      "id": "cultist",
+      "note": "for later maps; Meshy can rig and animate these",
+      "height": 1.78,
+      "polycount": 20000,
+      "prompt": "hooded cultist in a ragged black robe with a crimson inner lining, pale face half hidden, bone charms on cords, curved ritual dagger, bare feet wrapped in cloth, full body, A-pose, game character",
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "hit",
+        "death"
+      ]
+    },
+    {
+      "id": "plague_doctor",
+      "note": "for later maps; Meshy can rig and animate these",
+      "height": 1.8,
+      "polycount": 20000,
+      "prompt": "sinister plague doctor, long waxed black coat, wide-brimmed hat, leather beaked mask with round glass eyes, gloves, belt of vials, walking staff, full body, A-pose, game character",
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "hit",
+        "death"
+      ]
+    },
+    {
+      "id": "ghoul",
+      "note": "for later maps; Meshy can rig and animate these",
+      "height": 1.7,
+      "polycount": 18000,
+      "prompt": "gaunt crypt ghoul, grey-green rotting skin stretched over bones, long clawed fingers, tattered burial shroud, hunched predatory stance but upright, full body, A-pose, game character",
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "hit",
+        "death"
+      ]
+    },
+    {
+      "id": "skeleton",
+      "note": "for later maps; Meshy can rig and animate these",
+      "height": 1.78,
+      "polycount": 18000,
+      "prompt": "risen skeleton warrior, yellowed bones, rusted chain mail shirt, broken round shield and notched sword, remains of a cloth surcoat, glowing pale eyes, full body, A-pose, game character",
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "hit",
+        "death"
+      ]
+    },
+    {
+      "id": "gravewarden",
+      "note": "for later maps; Meshy can rig and animate these",
+      "height": 2.4,
+      "polycount": 30000,
+      "prompt": "towering undead knight boss, blackened full plate armour with grave-moss and chains, tattered dark cloak, great helm with a crown of iron spikes, cold blue light from the visor, huge two-handed sword, full body, A-pose, game character",
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "hit",
+        "death"
+      ]
+    }
+  ],
+  "weapons": [
+    {
+      "id": "bow_t0",
+      "name": "Short Bow",
+      "height": 1.05,
+      "polycount": 5000,
+      "model": "meshy-7.1",
+      "prompt": "short simple self bow carved from a single rough ash stave, slightly crooked, knots in the wood, grip wrapped in a strip of worn leather, unstrung bow with no bowstring, a single bow standing upright in side view, grip in the middle, nothing else, game weapon prop"
+    },
+    {
+      "id": "bow_t1",
+      "name": "Hunting Bow",
+      "height": 1.2,
+      "polycount": 5000,
+      "model": "meshy-7.1",
+      "prompt": "hunting bow of dark yew wood, smooth limbs, leather-wrapped grip, small antler tips at both ends, unstrung bow with no bowstring, a single bow standing upright in side view, grip in the middle, nothing else, game weapon prop"
+    },
+    {
+      "id": "bow_t2",
+      "name": "Longbow",
+      "height": 1.45,
+      "polycount": 5000,
+      "model": "meshy-7.1",
+      "prompt": "classic medieval English longbow: one long gently curved D-shaped stave of yew, both limbs bending the same way like a single arc, plain wood with a pale sapwood stripe, linen-wrapped grip exactly at the centre, small horn tips, no attachments, no decorations, unstrung bow with no bowstring, a single bow standing upright in side view, nothing else, game weapon prop"
+    },
+    {
+      "id": "bow_t3",
+      "name": "Recurve Bow",
+      "height": 1.2,
+      "polycount": 5000,
+      "model": "meshy-7.1",
+      "prompt": "a recurve bow: one smooth continuous curved wooden stave shaped like a wide letter C, both limbs identical and symmetrical above and below the grip, the two tips bending gently forward, layered dark wood and horn, a leather-wrapped grip exactly in the middle, small brass caps on the tips, unstrung bow with no bowstring, no arrow, a single bow standing upright in side view, nothing else, game weapon prop",
+      "note": "prompt rewritten 14 Nov 2026 after three poor shapes (crescent / crossed staves): one symmetrical stave, grip in the middle"
+    },
+    {
+      "id": "bow_t4",
+      "name": "Warden Bow",
+      "height": 1.35,
+      "polycount": 5000,
+      "model": "meshy-7.1",
+      "prompt": "a tall ceremonial longbow: one smooth continuous stave of pale ash wood curved like a shallow letter D, both limbs identical and symmetrical above and below the grip, carved leaf and vine patterns along the limbs, tarnished silver tips, a silver-banded grip wrapped in green leather exactly in the middle, unstrung bow with no bowstring, no arrow, a single bow standing upright in side view, nothing else, game weapon prop",
+      "note": "prompt rewritten 14 Nov 2026 after three poor shapes (crescent / crossed staves): one symmetrical stave, grip in the middle"
+    },
+    {
+      "id": "crossbow_t0",
+      "name": "Light Crossbow",
+      "height": 0.7,
+      "polycount": 5000,
+      "model": "meshy-7.1",
+      "prompt": "light medieval crossbow, plain wooden stock, simple iron prod, wound hemp string, iron trigger and stirrup, worn and practical, a single crossbow lying flat seen from above with the stock pointing down, nothing else, game weapon prop"
+    },
+    {
+      "id": "crossbow_t1",
+      "name": "Heavy Crossbow",
+      "height": 0.8,
+      "polycount": 6000,
+      "model": "meshy-7.1",
+      "prompt": "a heavy medieval crossbow seen from directly above: a T-shaped silhouette, a thick steel bow (the prod) mounted crosswise across the front end of a straight dark oak stock, bowstring stretched tight between the prod's tips, an iron stirrup at the very front, a simple trigger lever under the stock, iron bands on the stock, no barrel, no scope, no bolt, a single crossbow, nothing else, game weapon prop",
+      "note": "prompt rewritten 14 Nov 2026: the first shape was a rifle (barrel, scope); now a T-shaped crossbow with the prod across the front"
+    },
+    {
+      "id": "crossbow_t2",
+      "name": "Siege Crossbow",
+      "height": 0.9,
+      "polycount": 7000,
+      "model": "meshy-7.1",
+      "prompt": "an ornate siege crossbow seen from directly above: a T-shaped silhouette, a wide blackened steel bow (the prod) with engraved plates mounted crosswise across the front end of a carved walnut stock inlaid with bone, bowstring stretched tight between the prod's tips, a steel stirrup at the very front, a small cranequin winch on top of the stock, no barrel, no scope, no bolt, a single crossbow, nothing else, game weapon prop",
+      "note": "prompt rewritten 14 Nov 2026: the first shape was a rifle (barrel, scope); now a T-shaped crossbow with the prod across the front"
+    }
+  ],
+  "archerArmour": [
+    {
+      "id": "arch_helmet_r0",
+      "slot": "helmet",
+      "rarity": 0,
+      "image": "assets/refs/archer/helmet_r0.png",
+      "polycount": 5000,
+      "height": 0.26,
+      "retired": "replaced by the hunter hood and jerkin (13 Nov 2026)"
+    },
+    {
+      "id": "arch_body_r0",
+      "slot": "body",
+      "rarity": 0,
+      "image": "assets/refs/archer/body_r0.png",
+      "polycount": 6000,
+      "height": 0.62,
+      "retired": "replaced by the hunter hood and jerkin (13 Nov 2026)"
+    },
+    {
+      "id": "arch_gloves_r0",
+      "slot": "gloves",
+      "rarity": 0,
+      "height": 0.26,
+      "polycount": 4000,
+      "model": "meshy-6",
+      "textureImage": "assets/refs/archer/gloves_r0_one.png",
+      "prompt": "a leather archer vambrace for one forearm: a short wide open cylinder cuff about as long as a forearm, both ends open and cut flat, worn brown leather with two crossing straps and small rivets, a pale cloth lining showing at the rims, standing upright on its end, one piece only, game armour piece"
+    },
+    {
+      "id": "arch_boots_r0",
+      "slot": "boots",
+      "rarity": 0,
+      "height": 0.5,
+      "polycount": 5000,
+      "model": "meshy-6",
+      "textureImage": "assets/refs/archer/boots_r0_one.png",
+      "prompt": "a single tall knee-high leather boot for one foot: dark brown worn leather, crossing straps wrapped around the shaft, pale felt cuff at the top, side view, standing upright, one boot only, game armour piece"
+    },
+    {
+      "id": "arch_hood_r0a",
+      "slot": "helmet",
+      "rarity": 0,
+      "height": 0.62,
+      "polycount": 6000,
+      "model": "meshy-6",
+      "prompt": "a hooded capelet on its own: a deep hood and a short round shoulder cape sewn together as one garment, no sleeves, no shirt, no body, the hood raised and hollow with an open face opening at the front, the cape a short poncho-like round drape covering only the shoulders and the top of the chest and back, ending just below the collarbones, ragged hem, thick dark brown wool with stitched leather trim, a leather toggle at the throat, displayed floating alone with nothing inside it, no mannequin, no stand, no head, front three-quarter view, game armour piece",
+      "retired": "shape rejected twice (Meshy made a jacket with sleeves)"
+    },
+    {
+      "id": "arch_hood_r0b",
+      "slot": "helmet",
+      "rarity": 0,
+      "height": 0.62,
+      "polycount": 6000,
+      "model": "meshy-6",
+      "prompt": "a hunter's leather cowl, one garment: a close-fitting rounded hood raised as if worn on an invisible head, empty and hollow inside, a clear open face opening at the front, joined to a short layered mantle of overlapping stitched leather panels covering both shoulders, the upper chest and the upper back, ending above the elbows, weathered olive-green cloth hood with brown leather mantle, a buckled strap at the throat, front three-quarter view, standing upright, game armour piece",
+      "fit": "hood",
+      "cut": 0.72
+    },
+    {
+      "id": "arch_jerkin_r0",
+      "slot": "body",
+      "rarity": 0,
+      "height": 0.62,
+      "polycount": 6000,
+      "model": "meshy-6",
+      "prompt": "a sleeveless hunter's leather jerkin vest on its own, hollow garment with nothing inside it, open arm holes and open neck, from the collarbones down to the hips, laced up the front with leather cord, stitched panels of worn dark brown leather, a wide leather belt with an iron buckle and one small pouch, plain and practical, displayed floating alone, no mannequin, no stand, no body, no head, no arms, no legs, front three-quarter view, game armour piece"
+    },
+    {
+      "id": "arch_hood_r1",
+      "slot": "helmet",
+      "rarity": 1,
+      "height": 0.62,
+      "polycount": 6000,
+      "model": "meshy-6",
+      "fit": "hood",
+      "prompt": "a hunter's leather cowl, one garment: a close-fitting rounded hood raised as if worn on an invisible head, empty and hollow inside, a clear open face opening at the front, joined to a short layered mantle of overlapping stitched leather panels covering both shoulders, the upper chest and the upper back, ending above the elbows, warm brown leather hood with neat brass-studded edges, the mantle panels edged in polished brass rivets, a brass buckle strap at the throat, front three-quarter view, standing upright, game armour piece",
+      "cut": 0.74
+    },
+    {
+      "id": "arch_jerkin_r1",
+      "slot": "body",
+      "rarity": 1,
+      "height": 0.62,
+      "polycount": 6000,
+      "model": "meshy-6",
+      "prompt": "a sleeveless hunter's leather jerkin vest on its own, hollow garment with nothing inside it, open arm holes and open neck, from the collarbones down to the hips, laced up the front with leather cord, warm brown leather with polished brass rivets along the panel seams and brass-capped shoulder panels, a wide leather belt with a buckle and one small pouch, displayed floating alone, no mannequin, no stand, no body, no head, no arms, no legs, front three-quarter view, game armour piece"
+    },
+    {
+      "id": "arch_gloves_r1",
+      "slot": "gloves",
+      "rarity": 1,
+      "retexture": "arch_gloves_r0",
+      "textureImage": "public/models/items/icons/archer/gloves_r1.png",
+      "texturePrompt": "an archer's leather vambrace, warm brown leather with polished brass buckles, studs and trim, hand-painted game texture"
+    },
+    {
+      "id": "arch_boots_r1",
+      "slot": "boots",
+      "rarity": 1,
+      "retexture": "arch_boots_r0",
+      "textureImage": "public/models/items/icons/archer/boots_r1.png",
+      "texturePrompt": "a tall hunter's leather boot with crossing straps, warm brown leather with polished brass buckles, studs and trim, hand-painted game texture"
+    },
+    {
+      "id": "arch_hood_r2",
+      "slot": "helmet",
+      "rarity": 2,
+      "height": 0.62,
+      "polycount": 6000,
+      "model": "meshy-6",
+      "fit": "hood",
+      "prompt": "a hunter's leather cowl, one garment: a close-fitting rounded hood raised as if worn on an invisible head, empty and hollow inside, a clear open face opening at the front, joined to a short layered mantle of overlapping stitched leather panels covering both shoulders, the upper chest and the upper back, ending above the elbows, deep midnight-blue cloth hood with a longer pointed tip and silver-stitched edges, a single long white feather pinned to the left side of the hood, the leather mantle panels edged in silver with a small sapphire clasp at the throat, front three-quarter view, standing upright, game armour piece",
+      "cut": 0.74,
+      "lift": 0.06
+    },
+    {
+      "id": "arch_jerkin_r2",
+      "slot": "body",
+      "rarity": 2,
+      "height": 0.62,
+      "polycount": 6000,
+      "model": "meshy-6",
+      "prompt": "a man's sleeveless hunter's leather jerkin vest on its own, hollow garment with nothing inside it, open arm holes and open neck, short: from the collarbones down to the hips only, no coat tails, no skirt, laced up the front with leather cord, deep midnight-blue leather with silver-edged panels, a raised high collar and a small sapphire clasp on the chest, a wide leather belt with a silver buckle and one small pouch at the hip, displayed floating alone, no mannequin, no stand, no body, no head, no arms, no legs, front three-quarter view, game armour piece"
+    },
+    {
+      "id": "arch_gloves_r2",
+      "slot": "gloves",
+      "rarity": 2,
+      "retexture": "arch_gloves_r0",
+      "textureImage": "public/models/items/icons/archer/gloves_r2.png",
+      "texturePrompt": "an archer's leather vambrace, deep midnight-blue leather with silver trim, a small sapphire gem and a white feather motif, hand-painted game texture"
+    },
+    {
+      "id": "arch_boots_r2",
+      "slot": "boots",
+      "rarity": 2,
+      "retexture": "arch_boots_r0",
+      "textureImage": "public/models/items/icons/archer/boots_r2.png",
+      "texturePrompt": "a tall hunter's leather boot with crossing straps, deep midnight-blue leather with silver trim, a small sapphire gem and a white feather motif, hand-painted game texture"
+    },
+    {
+      "id": "arch_hood_r3",
+      "slot": "helmet",
+      "rarity": 3,
+      "height": 0.62,
+      "polycount": 6000,
+      "model": "meshy-6",
+      "fit": "hood",
+      "prompt": "a hunter's leather cowl, one garment: a close-fitting rounded hood raised as if worn on an invisible head, empty and hollow inside, a clear open face opening at the front, joined to a short layered mantle of overlapping stitched leather panels covering both shoulders, the upper chest and the upper back, ending above the elbows, dark charcoal leather hood with ornate gold filigree along the face opening, the mantle made of layered leather panels with a fan of long fiery orange-red phoenix feathers sweeping back over each shoulder, a glowing amber gem clasp at the throat, front three-quarter view, standing upright, game armour piece",
+      "cut": 0.74,
+      "fitScale": 1.18
+    },
+    {
+      "id": "arch_jerkin_r3",
+      "slot": "body",
+      "rarity": 3,
+      "height": 0.62,
+      "polycount": 6000,
+      "model": "meshy-6",
+      "prompt": "a sleeveless hunter's leather jerkin vest on its own, hollow garment with nothing inside it, open arm holes and open neck, from the collarbones down to the hips, laced up the front with leather cord, a flat chest with no shaping, dark charcoal leather with ornate gold filigree trim, small flat shoulder guards of overlapping feather-shaped leather plates lying close against the shoulders, a glowing amber gem set in the chest, a wide leather belt with a gold buckle and one small pouch, displayed floating alone, no mannequin, no stand, no body, no head, no arms, no legs, no wings, front three-quarter view, game armour piece"
+    },
+    {
+      "id": "arch_gloves_r3",
+      "slot": "gloves",
+      "rarity": 3,
+      "retexture": "arch_gloves_r0",
+      "textureImage": "public/models/items/icons/archer/gloves_r3.png",
+      "texturePrompt": "an archer's leather vambrace, dark charcoal leather with ornate gold filigree and fiery orange-red phoenix feathers, a glowing amber gem, hand-painted game texture"
+    },
+    {
+      "id": "arch_boots_r3",
+      "slot": "boots",
+      "rarity": 3,
+      "retexture": "arch_boots_r0",
+      "textureImage": "public/models/items/icons/archer/boots_r3.png",
+      "texturePrompt": "a tall hunter's leather boot with crossing straps, dark charcoal leather with ornate gold filigree and fiery orange-red phoenix feathers, a glowing amber gem, hand-painted game texture"
+    }
+  ]
+}
