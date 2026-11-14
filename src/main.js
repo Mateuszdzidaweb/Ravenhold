@@ -9,6 +9,7 @@ import { Effects } from './render/effects.js';
 import { buildCaveMouth, buildCave } from './render/cave.js';
 import { CAVE, DUNGEONS, GLACIER } from '../shared/dungeon.js';
 import { buildGlacierMouth, buildGlacier, pillarView } from './render/glacier.js';
+import { riftView, RIFT_COLOUR } from './render/rift.js';
 import { makeLoadingScreen } from './ui/loading-screen.js';
 import { makeTownPortals } from './render/town-portal.js';
 import { makeChest, chestBurst, setChestFx, chestWarmup } from './render/chests.js';
@@ -241,17 +242,18 @@ const ents = new Map(); let myId = null, me = null, myZone = 'town', myKey = nul
 const labels = $('labels');
 // nameplate height, click radius and click height per enemy type (animals are low and long)
 const LEAP_P = new THREE.Vector3();   // scratch: where a vaulting archer is in the air
-const BODY = { crystal_matron: [3.6, 1.0, 3.4], bridge_warden: [3.9, 1.1, 3.6], pale_herald: [2.4, 0.6, 2.3], crystal_pillar: [3.0, 0.75, 2.6], ice_golem: [3.0, 0.8, 2.8], shard_golem: [2.0, 0.55, 1.6], frost_colossus: [5.2, 1.7, 4.6], cave_wolf: [1.3, 0.6, 1.05], cultist: [2.05, 0.55, 2], brute: [2.8, 0.75, 2.7], hollow_king: [4.4, 1.6, 3.6], default: [2.05, 0.55, 2], captain: [2.3, 0.6, 2.2], wolf: [1.2, 0.6, 1.0], wolf_black: [1.25, 0.6, 1.05], dire_wolf: [1.6, 0.75, 1.3], pack_leader: [1.8, 0.8, 1.45],
+const BODY = { rift_stone: [3.1, 1.0, 2.6], crystal_matron: [3.6, 1.0, 3.4], bridge_warden: [3.9, 1.1, 3.6], pale_herald: [2.4, 0.6, 2.3], crystal_pillar: [3.0, 0.75, 2.6], ice_golem: [3.0, 0.8, 2.8], shard_golem: [2.0, 0.55, 1.6], frost_colossus: [5.2, 1.7, 4.6], cave_wolf: [1.3, 0.6, 1.05], cultist: [2.05, 0.55, 2], brute: [2.8, 0.75, 2.7], hollow_king: [4.4, 1.6, 3.6], default: [2.05, 0.55, 2], captain: [2.3, 0.6, 2.2], wolf: [1.2, 0.6, 1.0], wolf_black: [1.25, 0.6, 1.05], dire_wolf: [1.6, 0.75, 1.3], pack_leader: [1.8, 0.8, 1.45],
   bear: [1.85, 0.9, 1.5], bear_black: [1.85, 0.9, 1.5], cave_bear: [2.35, 1.1, 1.9],
   blight_wolf: [1.35, 0.65, 1.1], frost_wolf: [1.4, 0.68, 1.15], ash_bear: [2.0, 0.95, 1.6], storm_bear: [2.6, 1.2, 2.1], warlord: [2.6, 0.7, 2.5] };
 function makeView(d) {
   const look = d.k === 'player' ? (FAN ? 'hero' : (d.cls || 'warrior')) + (d.lk || 0) : d.k === 'escort' ? d.lk : d.k;
-  const c = (d.k === 'crystal_pillar' ? pillarView() : THEME.useModels === false || d.k === 'player' || d.k === 'escort' ? null : modelCharacter(d.k)) || mkChar(look); scene.add(c.root);
+  const c = (d.k === 'crystal_pillar' ? pillarView() : d.k === 'rift_stone' ? riftView(d.zn, fx) : THEME.useModels === false || d.k === 'player' || d.k === 'escort' ? null : modelCharacter(d.k)) || mkChar(look); scene.add(c.root);
   const [, hr, hh] = BODY[d.k] || BODY.default;
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(hr, hr, hh, 8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = hh / 2; c.root.add(hit);
   const el = document.createElement('div'); el.className = 'lbl ' + (d.k === 'player' ? (d.id === myId ? 'me friend' : 'friend') : d.k === 'escort' ? 'friend escort' : 'enemy');
   el.innerHTML = `<div class="nm"></div><div class="hp"><i></i></div>`; labels.appendChild(el);
   const v = { d, c, hit, el, nm: el.querySelector('.nm'), hpb: el.querySelector('.hp i'), hpw: el.querySelector('.hp'), x: d.x, z: d.z, rot: d.r, tx: d.x, tz: d.z, trot: d.r, bubble: null, zone: d.zn, stepT: 0 };
+  if (c.rift) { el.classList.add('rift'); el.style.setProperty('--rift', '#' + (RIFT_COLOUR[d.zn] || RIFT_COLOUR.town).toString(16).padStart(6, '0')); }
   hit.userData.view = v; c.root.position.set(d.x, 0, d.z);
   return v;
 }
@@ -578,7 +580,8 @@ function handleEvent(e) {
       if (e.dot) { if (mine || e.by === myId) floatText(headPos(v, 1.9), e.dmg, mine ? 'hurt' : e.dot === 'fire' ? 'burn' : 'venom'); break; }
       if (v.d.ms && e.by === myId && !(shieldHintAt > time)) { shieldHintAt = time + 6; notice('Shielded: break her crystal pillars first'); }
       if (v.d.ia && e.by === myId && !(shieldHintAt > time)) { shieldHintAt = time + 6; notice('Ice armour: lead him past a burning brazier'); }
-      v.c.hurt(); if (GOLEM.test(v.d.k)) fx.iceChips(headPos(v, 1.25), e.crit ? 18 : 10); else fx.blood(headPos(v, 1.25), e.crit ? 22 : 12);
+      if (v.c.rift && e.by === myId && !riftHint) { riftHint = true; notice('Rift Stone: creatures pour out as it cracks — break it for its treasure'); }
+      v.c.hurt(); if (GOLEM.test(v.d.k)) fx.iceChips(headPos(v, 1.25), e.crit ? 18 : 10); else if (v.c.rift) fx.sparks(headPos(v, 1.3), e.crit ? 16 : 9); else fx.blood(headPos(v, 1.25), e.crit ? 22 : 12);
       if (e.by) { const a = ents.get(e.by); if (a && a.d.k === 'player') fx.sparks(headPos(v, 1.3), 5); }
       if (mine || e.by === myId || v.zone === myZone) floatText(headPos(v, 2.1), e.dmg + (e.crit ? '!' : ''), mine ? 'hurt' : e.crit ? 'crit' : 'dmg');
       if (mine) shake = 0.25;
@@ -594,6 +597,7 @@ function handleEvent(e) {
       if (v && v.zone === myZone && GOLEM.test(v.d.k)) {   // a golem shatters: shards, glints and frost, the crack of breaking ice
         const s = v.d.k === 'frost_colossus' ? 2.6 : /ice_golem|matron|warden/.test(v.d.k) ? 1.5 : v.d.k === 'crystal_pillar' ? 1.1 : 0.8; fx.shatter(new THREE.Vector3(v.x, 0, v.z), s);
         snd.play('shatter', v, { rate: 1.15 - s * 0.18, gain: 0.7 + s * 0.15, far: 40 }); snd.play('icecrack', v, { rate: 0.8, gain: 0.6 }); if (s > 2) shake = 0.5; setTimeout(() => { v.gone = true; }, 120); }
+      else if (v && v.zone === myZone && v.c.rift) { snd.play('rubble', v, { gain: 1.1, far: 45 }); snd.play('shatter', v, { rate: 0.6, gain: 0.8, far: 45 }); shake = Math.max(shake, 0.35); }   // a Rift Stone breaks
       else if (v && v.zone === myZone) { const k = v.d.k;   // a last cry: a wolf's, a beast's, or a man's
         snd.play(/wolf/.test(k) ? 'wdeath' : /bear|hollow_king/.test(k) ? 'bdeath' : 'hdeath', v, /hollow_king/.test(k) ? { rate: 0.75, gain: 1.2, far: 45 } : {}); }
       if (v && v.d.k !== 'player' && e.by === myId) {
@@ -634,6 +638,8 @@ function handleEvent(e) {
     case 'whiteout': if (mine) whiteout(e.t); break;
     case 'enrage': if (v?.zone === myZone) { toast('The Colossus rages<br><small style="font-size:18px">His blows are far harder now</small>'); log('The Colossus rages: every blow far harder now.', 'quest'); snd.play('roar', v, { rate: 0.5, gain: 1.2, far: 80 }); shake = 0.6; } break;
     case 'firstclear': if (mine) { setTimeout(() => toast(`First clear of ${e.name}<br><small style="font-size:18px">+${e.xp} experience, and a Unique at the Colossus's feet</small>`), 2600); log(`Your first clear of <b>${e.name}</b>: +${e.xp} experience, and a Unique lies at the Colossus's feet.`, 'quest'); } break;
+    case 'stonewave': if (v && v.zone === myZone) { v.c.wave?.(); snd.play('roar', v, { rate: 0.7, gain: 0.8, far: 40 }); snd.play('magic', v, { rate: 0.6, gain: 0.7 }); if (Math.hypot(v.x - (me?.x ?? 0), v.z - (me?.z ?? 0)) < 30) notice(e.i === 2 ? 'The rift tears wide: its last wave comes out' : 'The Rift Stone cracks, and creatures pour out'); } break;
+    case 'stonebreak': if (v && v.zone === myZone && Math.hypot(v.x - (me?.x ?? 0), v.z - (me?.z ?? 0)) < 30) { toast('The Rift Stone breaks<br><small style="font-size:18px">Its treasure lies scattered</small>'); log('The <b>Rift Stone</b> breaks, and its treasure spills out.', 'quest'); snd.ui('quest', { gain: 0.6 }); } break;
     case 'minidown': if (mine) { toast(`${e.name} falls<br><small style="font-size:18px">Take the Frost Rune</small>`); log(`<b>${e.name}</b> falls, and a Frost Rune lies where it stood.`, 'quest'); snd.ui('quest', { gain: 0.7 }); } break;
     case 'rune': if (mine) { snd.play('icecast', me, { gain: 0.9, rate: 1.2 }); notice(`Frost Rune (${e.n}/${e.of})`); log(e.n < e.of ? `You take a Frost Rune (${e.n}/${e.of}).` : 'You hold all three Frost Runes. The Colossus Seal gives way.', 'quest'); } break;
     case 'regrow': if (myZone === 'glacier') { fx.sparkle(new THREE.Vector3(e.x, 0, e.z), 0xb890ff); snd.play('icecrack', { x: e.x, z: e.z }, { gain: 0.6, rate: 1.3 }); if (ents.get(e.id)?.d.aggro !== undefined) notice('The Matron grows a crystal pillar back'); } break;
@@ -941,6 +947,7 @@ function drawMinimap() {
     const k = v.d.k, E = ENEMY[k];
     if (!PAINTED_MM || k === 'player' || k === 'escort') dot(v.x, v.z, k === 'player' || k === 'escort' ? 6 : 5, k === 'player' ? '#5ad0ff' : k === 'escort' ? '#7ad07a' : '#e0302a', '#000');
     else if (E?.boss) { dot(v.x, v.z, 10, '#c0281e', '#ffd36a'); dot(v.x, v.z, 4, '#ffd36a'); }   // a boss: big, gold-ringed
+    else if (k === 'rift_stone') { const cx = (v.x - b.minX) * S, cz = (v.z - b.minZ) * S; mx.save(); mx.translate(cx, cz); mx.rotate(Math.PI / 4); mx.fillStyle = '#' + RIFT_COLOUR[myZone].toString(16).padStart(6, '0'); mx.strokeStyle = '#000'; mx.lineWidth = 2; mx.strokeRect(-5, -5, 10, 10); mx.fillRect(-5, -5, 10, 10); mx.restore(); }   // a Rift Stone: a diamond in its rift's colour
     else if (E?.still) dot(v.x, v.z, 4.5, '#b890ff', '#2a1050');   // the Matron's crystal pillars
     else dot(v.x, v.z, E?.elite ? 7 : 4.5, E?.elite ? '#e04a2a' : '#d8342a', E?.elite ? '#f0c050' : '#1a0505');
   }
@@ -975,7 +982,7 @@ function updatePrompt() {
   const G2 = myZone === 'glacier' && me?.hp > 0 && world.glacierObj;
   promptEl.classList.toggle('on', !!G2 && G2.braziers.some((b, i) => !b.lit && Math.hypot(GLACIER.braziers[i].x - me.x, GLACIER.braziers[i].z - me.z) < 2.6));
 }
-let questGoals = [], glacierFresh = true, shieldHintAt = 0;
+let questGoals = [], glacierFresh = true, shieldHintAt = 0, riftHint = false;
 // the whiteout (the Colossus's last phase): the snow closes in round you for a few seconds, and blows harder
 const whiteEl = Object.assign(document.createElement('div'), { className: 'whiteout' }); canvas.after(whiteEl);   // over the world, under the HUD
 function whiteout(sec) {
@@ -1083,6 +1090,7 @@ function frame(now = performance.now()) {
     if (v.shieldM) { v.shieldM.visible = !!v.d.ms && v.d.hp > 0; if (v.shieldM.visible) v.shieldM.rotation.y += dt * 0.6; }
     if (v.d.ia && !v.armourM) { v.armourM = new THREE.Mesh(ARMOUR.geo, ARMOUR.mat); v.armourM.position.y = 1.5; v.c.root.add(v.armourM); }   // the Colossus's ice armour
     if (v.armourM) { v.armourM.visible = !!v.d.ia && v.d.hp > 0; if (v.armourM.visible) v.armourM.rotation.y -= dt * 0.3; }
+    if (v.c.rift) v.c.setLife(v.d.hp / (v.d.mhp || 1));
     if (!frozen && v.c.root.visible) v.c.update(dt, v.d.hp > 0 ? (v.d.st === 'run' || v.d.st === 'walk' ? Math.max(sp, 0.5) : sp * 0.3) : 0, v.d.st === 'fight');
     if (frozen && !v.ice) { // sized from the creature's body (BODY): a wolf is low, a man tall and narrow
       if (DARK) v.ice = fx.frost.encase(br, bh);   // a block of ice with crystals jutting out of it (frost.js)
@@ -1095,7 +1103,7 @@ function frame(now = performance.now()) {
     if (v.wardOn && !wardOn && DARK && v.zone === myZone) { fx.frost.shards(headPos(v, 1.0), new THREE.Vector3(1, 0, 0), 1.6, Math.PI, 18); snd.play('shatter', v, { gain: 0.6 }); }
     v.wardOn = wardOn; v.c.setWard?.(wardOn);
     if (sp > 3 && v.c.root.visible && myZone === 'town') { v.stepT -= dt; if (v.stepT <= 0) { fx.dust(v.c.root.position); v.stepT = 0.18; } }
-    const show = v.c.root.visible && (v.d.k === 'player' || v.d.hp < v.d.mhp || hover?.view === v || targetId === v.d.id) && v.d.hp > 0;
+    const show = v.c.root.visible && (v.d.k === 'player' || v.c.rift || v.d.hp < v.d.mhp || hover?.view === v || targetId === v.d.id) && v.d.hp > 0;
     v.el.style.display = show ? 'block' : 'none';
     if (show) {
       const [sx, sy] = toScreen(headPos(v, d2label(v.d.k)));

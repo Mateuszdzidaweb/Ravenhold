@@ -154,3 +154,9 @@ Leave out the IDs to run the whole list. Each asset is resumable: re-running nev
 
 - `ice_golem` (character, meshy-7.1, height 2.4 m): shape (20), approved by the user as it was; textures (10), rig (5), six animation clips (idle, walk, run, attack, hit, death). Packed with `MANIFEST=assets/manifest.month1.json npm run assets -- ice_golem` to `public/models/ice_golem.glb` (1.1 MB). It looks like an ogre of blue ice with a glowing heart-shaped chest.
 - **Spent:** 53 credits in all for the golem; balance 1321.
+
+## Rift Stone (14 Nov 2026)
+
+- `rift_stone` (prop, height 2.2 m): a tall cracked standing stone with rubble at its foot. Shape only so far (20 credits); **not textured yet**, waiting for the user's word. The game uses the shape untextured: `tools/blender_rift_stone.py` (join, decimate to 2,500 triangles, 2.2 m tall, feet at 0, no materials, Draco) to `public/models/rift_stone.glb` (70 KB); `src/render/rift.js` gives it a grey stone material with glowing veins drawn by a shader, in each map's colour.
+- Meshy's animations only fit rigged characters, so the stone's animations (breathing veins, circling shards, turning rune ring, hits, wave bursts, the break) are made in the game's code.
+- **Spent:** 20 credits.

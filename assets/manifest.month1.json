@@ -450,6 +450,13 @@
       "height": 0.72,
       "polycount": 5000,
       "prompt": "heavy iron-bound treasure chest, dark oak planks wrapped in thick riveted iron bands, a large iron padlock on the front, iron handles on the sides, flat-topped lid slightly domed, closed, a clear straight horizontal seam where the lid meets the box, sitting on the ground, single object, game prop"
+    },
+    {
+      "id": "rift_stone",
+      "note": "Rift Stones (14 Nov 2026): a cursed standing stone that spawns waves of creatures as you break it. Neutral grey: its glow colour per map is added in the game (src/render/rift.js). Shape first, shown before texturing.",
+      "height": 2.2,
+      "polycount": 6000,
+      "prompt": "tall jagged weathered standing stone, a single rough boulder of dark grey rock leaning slightly to one side, deep cracks and fissures running through it, faint carved runes, chipped broken edges, small rubble at its foot, no base, no plinth, single object, game prop"
     }
   ],
   "later_enemies_humanoid": [

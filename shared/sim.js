@@ -2,6 +2,7 @@
 // browser as an offline fallback — the client never decides outcomes itself.
 import { ZONES, PORTALS, ENEMY_SPAWNS, VENDORS, DAY, DECOR, buildGrid, CELL, AGENT_RADIUS } from './world.js';
 import { gateCovers, GATE_HINT } from './glacier.js';
+import { RIFT } from './rift.js';
 import { CHEST, CHEST_RULES, chestLoot } from './chests.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, questRewardItem } from './quests.js';
 import { findPath, walkable, toCell, nearestFree, cellCenter, lineOfSight } from './path.js';
@@ -66,6 +67,7 @@ export const ENEMY = {
   crystal_pillar: { name: 'Crystal Pillar', hp: 70, dmg: [0, 0], speed: 0, atkRate: 99, xp: 20, aggro: 0, reach: 0, hit: 0, still: true, noLoot: true },   // shields the Matron while it stands
   bridge_warden: { name: 'The Bridge Warden', hp: 520, dmg: [9, 13], speed: 1.55, atkRate: 1.9, xp: 560, aggro: 9, reach: 2.5, hit: 0.55, roar: 1.4, elite: true, mini: true, resist: { frost: 25 } },
   pale_herald: { name: 'The Pale Herald', hp: 480, dmg: [4, 7], speed: 1.8, atkRate: 1.5, xp: 520, aggro: 9, reach: 2.0, hit: 0.4, elite: true, mini: true, resist: { fire: 25 } },
+  rift_stone: { name: 'Rift Stone', hp: 200, dmg: [0, 0], speed: 0, atkRate: 99, xp: 120, aggro: 0, reach: 0, hit: 0, still: true, stone: true },   // shared/rift.js: break it and creatures pour out
   rime_caster: { name: 'Rime Caster', hp: 45, dmg: [5, 8], speed: 2.0, atkRate: 2.6, xp: 60, aggro: 9, reach: 9, hit: 0.3, pack: true, ranged: true, resist: { frost: 25 } },   // keeps its distance and throws ice shards (tickCaster)
   pale_cultist: { name: 'Pale Cultist', hp: 70, dmg: [3, 5], speed: 2.15, atkRate: 1.3, xp: 55, aggro: 7, reach: 1.7, hit: 0.3, pack: true, resist: { fire: 25 } },   // the Pale King's masked servants
   warlord: { name: 'Warlord Brannoc', hp: 600, dmg: [13, 20], speed: 1.65, atkRate: 1.5, xp: 450, aggro: 5.5, reach: 1.9, elite: true, resist: { frost: 25 } },
@@ -122,6 +124,7 @@ export class Sim {
     this.chests = new Map(); this.chestVer = 1; this.chestDue = [];
     this.chestSpots = this.findChestSpots();
     for (let i = 0; i < CHEST_RULES.wild; i++) this.placeWildChest();
+    this.stoneDue = []; for (let i = 0; i < RIFT.wild; i++) this.placeStone('town');   // Rift Stones in the wilds
   }
 
   // ------------------------------------------------------------ treasure chests
@@ -204,6 +207,7 @@ export class Sim {
   // test commands (RAVENHOLD_DEV=1 only): tp x z, tough (lots of life), gold (+100,000), clear (kill every monster in your cave copy but the boss), boss (kill the boss), die, time h (set the hour), item r base [lvl] [set], xp n
   devCmd(p, m) {
     if (m.c === 'tp') Object.assign(p, { x: +m.x, z: +m.z, path: [] });
+    else if (m.c === 'stone') { const st = [...this.ents.values()].filter(e => e.def?.stone && e.zone === p.zone && e.hp > 0).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (st) Object.assign(p, { x: st.x - 6, z: st.z, path: [], target: null }); }   // go to the nearest Rift Stone
     else if (m.c === 'tough') { p.maxHp = p.hp = 50000; }
     else if (m.c === 'gold') { p.gold += 100000; p.dirty = true; }
     else if (m.c === 'clear') { for (const e of [...this.ents.values()]) if (e.dg && e.dg === p.dg && e.hp > 0 && !e.def?.boss && e.kind !== 'player') this.damage(e, 1e9, p); }
@@ -275,6 +279,7 @@ export class Sim {
     if (DG.braziers) D.ob = { br: DG.braziers.map(() => 0), open: {}, runes: 0, minis: Object.fromEntries((DG.minis || []).map(M => [M.id, 0])) };
     this.caveChests(D);
     if (DG.minis) this.spawnMinis(D);   // the guardians; the boss wakes when his seal opens (openGate)
+    for (let i = 0; i < (RIFT.dungeon[key] || 0); i++) this.placeStone(zone, D);   // Rift Stones in this run
     Object.assign(p, { zone, x: DG.start.x, z: DG.start.z, rot: Math.PI / 2, path: [], target: null, skill: null, portal: null, pickup: null, dg: id });
     this.events.push({ e: 'portal', id: p.id, zone }, { e: 'dgstart', id: p.id, n: DG.total, dk: key });
     this.dungeonProgress(p);
@@ -325,6 +330,53 @@ export class Sim {
     const e = this.spawnEnemy({ kind: B.kind, x: B.x, z: B.z, lvl: [L, L], pack: 'boss~' + D.id }, D.zone, D.id); D.boss = e;
     e.home = { x: B.x, z: B.z };
     if (announce) this.events.push({ e: 'bossrise', id: D.owner, x: B.x, z: B.z, name: ENEMY[B.kind].name });
+  }
+  // ---- Rift Stones (shared/rift.js). A stone is a creature that never moves or fights; its waves are ordinary creatures
+  // of the kinds that live nearby, marked `temp` (they never come back, and fade if left alone)
+  placeStone(zone, D = null) {
+    const g = this.grids[zone]; if (!g) return;
+    const others = [...this.ents.values()].filter(e => e.def?.stone && e.zone === zone && e.hp > 0), chests = [...this.chests.values()].filter(c => c.zone === zone);
+    const doors = PORTALS.filter(p => p.zone === baseZone(zone)), far = (x, z) => others.every(o => Math.hypot(o.x - x, o.z - z) >= RIFT.apart) && chests.every(c => Math.hypot(c.x - x, c.z - z) >= 6) && doors.every(p => Math.hypot(p.x - x, p.z - z) >= 12);
+    let at = null;
+    if (D) {   // a dungeon run: in a room that isn't the first or the boss's
+      const DG = DUNGEONS[D.key], rooms = DG.rooms.filter((r, i) => i > 0 && !r.arena && r.id !== 'throne' && r.id !== 'gate' && r.r >= 6);
+      for (let k = 0; k < 60 && !at; k++) { const r = rooms[Math.floor(Math.random() * rooms.length)], a = Math.random() * Math.PI * 2, d = Math.random() * r.r * 0.5, x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d;
+        if (walkable(g, x, z) && DG.inside(x, z, 2) && far(x, z) && [...(DG.minis || []), ...(DG.braziers || []), DG.boss].every(o => Math.hypot(o.x - x, o.z - z) >= 12)) at = { x, z }; }   // clear of guardians and braziers
+    } else {   // the wilds: anywhere outside the walls, clear of camps' props
+      const b = ZONES.town.bounds;
+      for (let k = 0; k < 200 && !at; k++) { const x = 50 + Math.random() * (b.maxX - 54), z = b.minZ + 4 + Math.random() * (b.maxZ - b.minZ - 8);
+        if (walkable(g, x, z) && DECOR.every(o => Math.hypot(o.x - x, o.z - z) > 3) && far(x, z)) at = { x, z }; }
+    }
+    if (!at) return;
+    // the creatures that live nearby come out of it (in a dungeon, the dungeon's own)
+    const near = D ? DUNGEONS[D.key].packs.map(P => P.kind) : ENEMY_SPAWNS.filter(s => Math.hypot(s.x - at.x, s.z - at.z) < 35 && !ENEMY[s.kind]?.elite).map(s => s.kind);
+    const lvl = D ? D.level : Math.max(1, Math.round(ENEMY_SPAWNS.filter(s => Math.hypot(s.x - at.x, s.z - at.z) < 35).reduce((a, s, i, l) => a + (s.lvl[0] + s.lvl[1]) / 2 / l.length, 0)) || 1);
+    const e = this.spawnEnemy({ kind: 'rift_stone', x: +at.x.toFixed(1), z: +at.z.toFixed(1), lvl: [lvl, lvl], pack: 'stone' }, zone, D?.id ?? null);
+    e.rot = Math.random() * Math.PI * 2; e.waves = 0; if (D) e.minion = true;   // (a dungeon's stone doesn't count towards its kills)
+    const kinds = [...new Set(near)].filter(k => ENEMY[k] && !ENEMY[k].still && !ENEMY[k].boss && !ENEMY[k].mini);
+    e.waveKinds = kinds.filter(k => ENEMY[k].hp <= RIFT.light); e.bigKinds = kinds.filter(k => ENEMY[k].hp > RIFT.light);
+    if (!e.waveKinds.length) e.waveKinds = RIFT.kinds[baseZone(zone)] || ['wolf'];
+    return e;
+  }
+  stoneWaves(t, by) {
+    while (t.waves < RIFT.waves.length && t.hp < t.maxHp * RIFT.waves[t.waves]) {
+      const i = t.waves++, n = RIFT.waveSize[i], g = this.grids[t.zone], L = t.level, last = i === RIFT.waves.length - 1, foe = by?.kind === 'player' ? by : null;
+      for (let k = 0; k < n; k++) {
+        let x = t.x, z = t.z; for (let tries = 0; tries < 12; tries++) { const a = Math.random() * Math.PI * 2, r = RIFT.waveR[0] + Math.random() * (RIFT.waveR[1] - RIFT.waveR[0]); if (walkable(g, t.x + Math.cos(a) * r, t.z + Math.sin(a) * r)) { x = t.x + Math.cos(a) * r; z = t.z + Math.sin(a) * r; break; } }
+        const list = last && k === 0 && t.bigKinds.length ? t.bigKinds : t.waveKinds, kind = list[Math.floor(Math.random() * list.length)], c = this.spawnEnemy({ kind, x, z, lvl: [L, L], pack: 'wave~' + t.id }, t.zone, t.dg);
+        c.temp = true; if (t.dg) c.minion = true; if (foe) { c.aggro = foe.id; this.events.push({ e: 'aggro', id: c.id }); }
+      }
+      this.events.push({ e: 'stonewave', id: t.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), i, n });
+    }
+  }
+  // what a broken stone leaves: gold, two items (at least one Rare, and a Unique now and then), potions
+  stoneLoot(p, t) {
+    const L = t.level, drops = [{ gold: Math.round(rnd(14, 22) * L * (1 + p.S.gf / 100)) }];
+    drops.push({ item: genItem(L, { rarity: Math.random() < 0.1 ? 2 : 1, cls: Math.random() < 0.75 ? p.cls : undefined }) });
+    drops.push({ item: genItem(L, { mf: p.S.mf + 60, cls: Math.random() < 0.6 ? p.cls : undefined }) });
+    drops.push({ item: genPotion('hp_potion', 2) }); if (Math.random() < 0.5) drops.push({ item: genPotion('mp_potion', 1) });
+    if (!t.dg) this.stoneDue.push(this.time + rnd(RIFT.respawn[0], RIFT.respawn[1]));   // another turns up somewhere else
+    return drops;
   }
   // ---- gates and braziers (Frostfang Glacier, shared/glacier.js). A copy with gates gets its own grid; a closed gate's
   // cells are blocked in it, an opened one's are given back. The client draws them from the same data (me.dg.ob)
@@ -999,7 +1051,9 @@ export class Sim {
     if (el === 'fire' && by?.kind === 'player' && t.dg) this.fireAt(by, t.x, t.z, 1.2);   // something burning beside a brazier lights it
     if (t.fx?.widow > 0) amount *= 1.15;                       // poisoned by someone wearing Widow's Kiss
     if (t.kind === 'player' && t.shroudT > 0) amount *= 0.5;   // Nightfall
+    if (t.def?.stone && !t.waves && t.hp === t.maxHp) this.scaleTo(t, by);   // a wild stone takes the level of whoever starts on it
     t.hp = Math.max(0, t.hp - amount); t.lastHurt = this.time;
+    if (t.def?.stone && t.hp > 0) this.stoneWaves(t, by);
     if (t.kind === 'player' && t.S.leg?.nightfall && t.hp > 0 && t.hp < t.maxHp * 0.3 && !(t.nightAt > this.time)) {   // Nightfall: half damage for 3 s
       t.shroudT = 3; t.nightAt = this.time + 20; this.events.push({ e: 'fx', id: t.id, k: 'shroud' }); }
     if (by?.S?.leg?.hangman && t.kind !== 'player' && t.kind !== 'escort' && !t.def?.elite && t.hp > 0 && t.hp < t.maxHp * 0.15) t.hp = 0;   // Hangman's Mercy
@@ -1023,7 +1077,8 @@ export class Sim {
           if (wasChilled && by.S.leg?.blacktide) this.shatter(by, t);   // The Black Tide
           by.kills++; this.giveXp(by, t.xp);
           this.qEvent(by, 'kill', { kind: t.kind }); this.qEvent(by, 'loot', { kind: t.kind, zone: t.zone, x: t.x, z: t.z });
-          const drops = t.def.noLoot ? [] : t.def.boss ? this.bossLoot(by, t) : t.def.mini ? this.miniLoot(by, t) : rollLoot(t.level, { elite: !!t.def.elite, mf: by.S.mf, gf: by.S.gf, cls: by.cls });
+          if (t.def.stone) this.events.push({ e: 'stonebreak', id: t.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2) });
+          const drops = t.def.noLoot ? [] : t.def.stone ? this.stoneLoot(by, t) : t.def.boss ? this.bossLoot(by, t) : t.def.mini ? this.miniLoot(by, t) : rollLoot(t.level, { elite: !!t.def.elite, mf: by.S.mf, gf: by.S.gf, cls: by.cls });
           drops.forEach((d, i) => { const a = i * 2.1 + Math.random(); this.dropLoot(t.zone, t.x + Math.cos(a) * 0.9, t.z + Math.sin(a) * 0.9, d); });
         }
       }
@@ -1341,6 +1396,7 @@ export class Sim {
     if (this.zones.length) this.tickZones(dt);
     if (this.shots.length) this.tickShots(dt);
     this.tickChests(dt);
+    for (let i = this.stoneDue.length - 1; i >= 0; i--) if (this.time >= this.stoneDue[i]) { this.stoneDue.splice(i, 1); this.placeStone('town'); }
     for (const l of this.loot.values()) { l.t -= dt; if (l.t <= 0) this.loot.delete(l.id); }
     this.separate();
   }
@@ -1464,8 +1520,10 @@ export class Sim {
   }
 
   tickEnemy(e, dt) {
-    if (e.hp <= 0) { if (e.dg) return; e.respawnT -= dt; if (e.respawnT <= 0) this.resetEnemy(e); return; }   // dungeon monsters never come back
-    if (e.def.still) { e.state = 'idle'; e.aggro = null; return; }   // a thing, not a creature (the Matron's crystal pillars)
+    if (e.hp <= 0) { if (e.temp || e.def.stone) { if ((e.goneT = (e.goneT ?? 3) - dt) <= 0) this.ents.delete(e.id); return; }   // a broken Rift Stone, a wave creature: gone, not back
+      if (e.dg) return; e.respawnT -= dt; if (e.respawnT <= 0) this.resetEnemy(e); return; }   // dungeon monsters never come back
+    if (e.def.still) { e.state = 'idle'; e.aggro = null; return; }
+    if (e.temp && !e.aggro && (e.idleT = (e.idleT || 0) + dt) > RIFT.fade) { this.ents.delete(e.id); return; } else if (e.aggro) e.idleT = 0;   // a wave creature left alone goes back into the rift   // a thing, not a creature (the Matron's crystal pillars)
     const slow = this.slowOf(e); e.atkCd = Math.max(0, e.atkCd - dt * (1 - slow));
     if (e.fx?.frz > 0) { e.state = 'frozen'; return; } // frozen solid: no moving, no swinging
     const d = e.def;

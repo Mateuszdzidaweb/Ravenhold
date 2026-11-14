@@ -174,6 +174,11 @@
       "yaw": 0,
       "file": "/models/chest_iron.glb",
       "height": 0.72
+    },
+    "rift_stone": {
+      "yaw": 0,
+      "file": "/models/rift_stone.glb",
+      "height": 2.2
     }
   },
   "buildings": {
