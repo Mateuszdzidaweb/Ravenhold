@@ -560,6 +560,13 @@ Scaling with level:
 
 Enemies respawn 20 s after death, with a new level rolled within their range.
 
+### 4.6b Townsfolk (14 Nov 2026; `src/render/townsfolk.js`)
+
+People who live in Ravenhold and go about their day, to make the town feel lived in: nine of them, three kinds (a townswoman, a dock labourer, an old townsman; Meshy models `townswoman`, `labourer`, `townsman` in `assets/manifest.month1.json`, idle and walk). Decoration only: each player's game runs its own, so they cost no network or server time and can't be clicked.
+- Each has a home (a house door) and picks errands: browse the market stalls, call at a shop (sometimes going in), look out to sea from the quay or out at the wilds from the gate, stop to chat with a neighbour who's at the market, or go home for a while. They walk the town's nav grid, so they keep off walls, stalls and props, at an amble (1.05-1.35 m/s).
+- At night (21:00-6:00) most go home and stay in; one or two are still about. After dawn they come out within half a minute.
+- **Models:** Meshy (meshy-7.1, about 10,400 triangles, one material each, idle and "Casual Walk"), 0.5-0.7 MB each in `public/models/`; unarmed (`UNARMED` in `src/render/models.js`). Only townsfolk whose model exists walk: the game's code-built figures were tried as stand-ins and were too heavy to have walking about (see PERFORMANCE.md).
+
 ### 4.7a Rift Stones (14 Nov 2026; rules in `shared/rift.js`, the server's side in `Sim.placeStone` / `stoneWaves` / `stoneLoot`, the look in `src/render/rift.js`)
 
 Cursed standing stones split by glowing veins. Each map has its own colour of rift: yellow-green in the wilds, violet in the Hollow Deep, ice-blue in Frostfang Glacier.

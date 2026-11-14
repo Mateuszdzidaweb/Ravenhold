@@ -161,3 +161,9 @@ Leave out the IDs to run the whole list. Each asset is resumable: re-running nev
 - Meshy's animations only fit rigged characters, so the stone's animations (breathing veins, circling shards, turning rune ring, hits, wave bursts, the break) are made in the game's code.
 - **Second shape** (the user asked for a better model): a broad cracked boulder split down the middle, crystal spikes bursting from its top, meshy-7.1, 2.4 m. 20 credits. In the game at 4,000 triangles (`tools/blender_rift_stone.py`, 111 KB). The first shape is kept in `assets/raw/rift_stone/preview_v1.glb`.
 - **Spent:** 40 credits for the two shapes; balance 1281. Not textured.
+
+## Townsfolk who walk about the town (14 Nov 2026)
+
+- `townswoman` (wool dress, apron, headscarf, basket at the waist), `labourer` (cap, vest, rolled sleeves, tool belt; Meshy left off the sack on his back), `townsman` (old man, long beard, hooded cloak: the hood came out up, which suits him). meshy-7.1, 10,000-triangle target, A-pose.
+- Shapes approved by the user as they were (20 each), then textures (10), rig (5) and two animations from the library (idle #0, Casual Walk #30) each. Packed with `MANIFEST=assets/manifest.month1.json npm run assets -- townswoman labourer townsman`: `public/models/townswoman.glb` (598 KB), `labourer.glb` (666 KB), `townsman.glb` (527 KB). The cloak animates without tearing.
+- **Spent:** 123 credits (60 for the shapes, 63 to finish them); balance 1158.

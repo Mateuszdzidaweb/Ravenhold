@@ -10,6 +10,7 @@ import { buildCaveMouth, buildCave } from './render/cave.js';
 import { CAVE, DUNGEONS, GLACIER } from '../shared/dungeon.js';
 import { buildGlacierMouth, buildGlacier, pillarView } from './render/glacier.js';
 import { riftView, RIFT_COLOUR } from './render/rift.js';
+import { createTownsfolk } from './render/townsfolk.js';
 import { makeLoadingScreen } from './ui/loading-screen.js';
 import { makeTownPortals } from './render/town-portal.js';
 import { makeChest, chestBurst, setChestFx, chestWarmup } from './render/chests.js';
@@ -246,6 +247,9 @@ for (const n of NPCS) {
     questNpcs.push({ n, c, hit, el, beam, ring });
   }
 }
+// townsfolk walking about the town, going about their day (src/render/townsfolk.js): only the Meshy townsfolk that exist
+// (the code-built figures are too heavy to have walking about: see townsfolk.js)
+const folk = THEME.id === 'dark' && THEME.useModels !== false ? createTownsfolk({ parent: world.town, make: model => modelCharacter(model), count: 9 }) : null;
 
 // ------------------------------------------------------------------ entity views
 const ents = new Map(); let myId = null, me = null, myZone = 'town', myKey = null;
@@ -1127,6 +1131,7 @@ function frame(now = performance.now()) {
     }
   }
   for (const n of npcs) if (n.root.parent.visible) n.update(dt, 0);
+  if (folk && myZone === 'town') folk.update(dt, dayHour, VIEW, VIEW_S);
   // walking to a quest item: pick it up on arrival (the server checks you're there)
   if (gatherTo && me) { const g = gatherViews.get(gatherTo); if (!g) gatherTo = null; else if (Math.hypot(me.x - g.x, me.z - g.z) < 1.6) { net.send({ t: 'gather', q: g.q, i: g.i }); gatherTo = null; } }
   for (const g of gatherViews.values()) { g.ring.material.opacity = 0.35 + Math.sin(time * 3 + g.x) * 0.2; g.ring.scale.setScalar(1 + Math.sin(time * 2 + g.z) * 0.08); }
@@ -1191,4 +1196,4 @@ gameReady = true; loadMsg = ''; landing.refresh();
 setTimeout(() => { preloadItemModels(MODEL_BASES.flatMap(b => [0, 1, 2].map(v => [b, v]))); preloadArmour([0, 1, 2]); }, 1500); // higher armour tiers load when first worn or dropped
 requestAnimationFrame(frame);
 // debug handle
-window.__rh = { THREE, fx, snd, CAM_DIR, world, ents, camera, scene, get quests() { const m = meQ(); return Object.fromEntries(ACT1.map(id => [id, questState(m, id)])); }, ui, VENDORS, post, renderer, modelCharacter, get me() { return me; }, get net() { return net; }, setZoom(z) { zoomT = z; } };
+window.__rh = { THREE, fx, folk, snd, CAM_DIR, world, ents, camera, scene, get quests() { const m = meQ(); return Object.fromEntries(ACT1.map(id => [id, questState(m, id)])); }, ui, VENDORS, post, renderer, modelCharacter, get me() { return me; }, get net() { return net; }, setZoom(z) { zoomT = z; } };

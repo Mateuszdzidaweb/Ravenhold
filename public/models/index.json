@@ -102,6 +102,33 @@
         "run",
         "walk"
       ]
+    },
+    "townswoman": {
+      "yaw": 0,
+      "file": "/models/townswoman.glb",
+      "height": 1.66,
+      "clips": [
+        "idle",
+        "walk"
+      ]
+    },
+    "labourer": {
+      "yaw": 0,
+      "file": "/models/labourer.glb",
+      "height": 1.76,
+      "clips": [
+        "idle",
+        "walk"
+      ]
+    },
+    "townsman": {
+      "yaw": 0,
+      "file": "/models/townsman.glb",
+      "height": 1.72,
+      "clips": [
+        "idle",
+        "walk"
+      ]
     }
   },
   "props": {
