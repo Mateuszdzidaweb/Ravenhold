@@ -58,10 +58,10 @@ const BRIDGES = [{ x1: 843, z1: 3, x2: 866, z2: 3, w: 2.6 }, { x1: 843, z1: 14, 
 const LIVES = {
   pass_a: [['shard_golem', 4]], pass_b: [['shard_golem', 3], ['ice_golem', 1]],
   lake: [['ice_golem', 4], ['shard_golem', 10]],
-  shrine: [['ice_golem', 2], ['shard_golem', 4]],
-  grotto: [['ice_golem', 3], ['shard_golem', 6]], geode: [['ice_golem', 2]], grotto_deep: [['ice_golem', 2], ['shard_golem', 4]],
+  shrine: [['ice_golem', 1], ['shard_golem', 3]],
+  grotto: [['ice_golem', 2], ['shard_golem', 4]], geode: [['ice_golem', 2]], grotto_deep: [['ice_golem', 2], ['shard_golem', 4]],
   frost_hall: [['ice_golem', 3], ['shard_golem', 5]],
-  ledge_w: [['shard_golem', 4]], ledge_e: [['shard_golem', 3]], falls: [['ice_golem', 4], ['shard_golem', 6]],
+  ledge_w: [['shard_golem', 4]], ledge_e: [['shard_golem', 2]], falls: [['ice_golem', 4], ['shard_golem', 6]],
 };
 
 // ---- objectives (milestone 1, 14 Nov 2026). The glacier isn't cleared by killing everything: you open it up.
@@ -71,8 +71,17 @@ const LIVES = {
 export const BRAZIERS = [{ x: 784, z: 16 }, { x: 818, z: 20 }, { x: 808, z: -11 }];
 export const GATES = [
   { id: 'icewall', name: 'The Ice Wall', opens: 'braziers', w: 1.8, segs: [{ x1: 795.5, z1: -21, x2: 804.5, z2: -21 }, { x1: 835.5, z1: 1.5, x2: 835.5, z2: 14.5 }] },
+  // milestone 2: the Colossus Seal across both ways into his hall (from the Frost Hall and from the Frozen Falls)
+  { id: 'colossus', name: 'The Colossus Seal', opens: 'runes', w: 1.8, segs: [{ x1: 887.0, z1: -45.6, x2: 885.0, z2: -38.6 }, { x1: 900.6, z1: -15.0, x2: 893.0, z2: -18.4 }] },
 ];
-export const GATE_HINT = { braziers: 'Light the three braziers on the Frozen Lake to melt it.' };
+export const GATE_HINT = { braziers: 'Light the three braziers on the Frozen Lake to melt it.', runes: 'It opens for whoever holds three Frost Runes, one from each guardian.' };
+// ---- the three guardians (milestone 2), one per area, each holding a Frost Rune. Any order; the shrine's is reachable
+// before the Ice Wall melts. `pillars`: where the Crystal Matron's crystal pillars stand (they shield her while any stands)
+export const MINIS = [
+  { id: 'matron', kind: 'crystal_matron', x: 800, z: -45, place: 'The Crystal Grotto', where: 'north of the lake', pillars: [{ x: 800, z: -34 }, { x: 794.8, z: -43 }, { x: 805.2, z: -43 }] },
+  { id: 'warden', kind: 'bridge_warden', x: 868, z: 7, place: 'the Crevasse', where: 'across the ice bridges, east of the lake' },
+  { id: 'herald', kind: 'pale_herald', x: 800, z: 48, place: 'The Frozen Shrine', where: 'south of the lake' },
+];
 // cells of the nav grid a gate covers: a capsule round each segment, grown by `pad` (the walkers' radius)
 export function gateCovers(gate, x, z, pad = 0) {
   const r = gate.w / 2 + pad;
@@ -90,7 +99,7 @@ export const GLACIER = {
   packs: [],                      // filled below from LIVES
   boss: { kind: 'frost_colossus', x: 910, z: -40, up: 2 }, minion: 'shard_golem',
   rule: 'gates',                  // progress by objectives (braziers, gates), not a full clear; the boss is there from the start
-  braziers: BRAZIERS, gates: GATES,
+  braziers: BRAZIERS, gates: GATES, minis: MINIS,
 };
 export const inGlacier = (x, z, margin = 0) => insideDungeon(GLACIER, x, z, margin);
 // a named place (room or area) by id

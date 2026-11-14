@@ -72,7 +72,13 @@ const STAND_INS = {
   // Frostfang Glacier (shared/glacier.js): one Meshy ice golem (14 Nov 2026) at three sizes: the shard golem small and
   // paler, the Glacial Colossus huge and deeper blue. If its file is missing, a bandit turned to ice stands in.
   ice_golem: ['bandit', 1.45, 'ice'],
-  frozen_warrior: ['bandit', 1.0, 'ice'],   // the Frozen Shrine's statues: warriors caught in the ice mid-swing
+  frozen_warrior: ['bandit', 1.0, 'ice'],
+  // the glacier's guardians (milestone 2): the Crystal Matron a violet-glassy golem, the Bridge Warden a big dark-blue
+  // one, the Pale Herald and his cultists pale masked men (no Meshy credits: existing models, tinted)
+  crystal_matron: ['ice_golem', 1.25, [1.25, 1.0, 1.55]],
+  bridge_warden: ['ice_golem', 1.4, [0.62, 0.74, 1.0]],
+  pale_herald: ['bandit', 1.2, [1.45, 1.42, 1.5]],
+  pale_cultist: ['bandit', 1.0, [1.2, 1.18, 1.26]],   // the Frozen Shrine's statues: warriors caught in the ice mid-swing
   shard_golem: ['ice_golem', 0.62, [1.1, 1.2, 1.35]],
   frost_colossus: ['ice_golem', 1.9, [1.3, 1.4, 1.5]],   // paler, so he stands out on his hall's blue floor
 };

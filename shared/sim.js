@@ -54,12 +54,18 @@ export const ENEMY = {
   cave_wolf: { name: 'Cave Wolf', hp: 58, dmg: [3, 6], speed: 2.15, atkRate: 1.3, xp: 40, aggro: 6.5, reach: 1.6, hit: 0.28, pack: true },
   cultist: { name: 'Hollow Cultist', hp: 66, dmg: [4, 7], speed: 1.7, atkRate: 1.5, xp: 44, aggro: 6.5, pack: true },
   brute: { name: 'Hollow Brute', hp: 210, dmg: [9, 14], speed: 1.45, atkRate: 1.9, xp: 120, aggro: 7, reach: 2.0, hit: 0.45, pack: true, elite: true },   // big, slow, hits hard
-  // slams the ground where you stand, charges, and calls cave wolves at two thirds and one third of its life (bossTick)
+  // slams the ground where you stand, charges, and calls cave wolves at two thirds and one third of its life (tickHollow, BOSS_AI)
   hollow_king: { name: 'The Hollow King', hp: 900, dmg: [10, 15], speed: 1.6, atkRate: 1.8, xp: 700, aggro: 16, reach: 2.9, hit: 0.5, roar: 2.0, elite: true, boss: true },
   // Frostfang Glacier (shared/glacier.js): golems of glacier ice. They shrug off cold (40% frost resistance): bring fire.
   shard_golem: { name: 'Shard Golem', hp: 72, dmg: [4, 7], speed: 2.3, atkRate: 1.2, xp: 48, aggro: 7, reach: 1.7, hit: 0.3, pack: true, resist: { frost: 40 } },
   ice_golem: { name: 'Ice Golem', hp: 270, dmg: [11, 17], speed: 1.35, atkRate: 2.0, xp: 135, aggro: 7.5, reach: 2.3, hit: 0.5, pack: true, resist: { frost: 40 } },   // slow, heavy blows
   frost_colossus: { name: 'The Glacial Colossus', hp: 1300, dmg: [14, 20], speed: 1.5, atkRate: 1.9, xp: 950, aggro: 18, reach: 3.4, hit: 0.55, roar: 2.0, elite: true, boss: true, resist: { frost: 50 } },
+  // Frostfang Glacier's three guardians (milestone 2, 14 Nov 2026), each holding a Frost Rune; their fights are in BOSS_AI
+  crystal_matron: { name: 'The Crystal Matron', hp: 560, dmg: [10, 16], speed: 1.5, atkRate: 1.7, xp: 520, aggro: 9, reach: 2.3, hit: 0.5, elite: true, mini: true, resist: { frost: 25 } },
+  crystal_pillar: { name: 'Crystal Pillar', hp: 70, dmg: [0, 0], speed: 0, atkRate: 99, xp: 20, aggro: 0, reach: 0, hit: 0, still: true, noLoot: true },   // shields the Matron while it stands
+  bridge_warden: { name: 'The Bridge Warden', hp: 650, dmg: [12, 18], speed: 1.55, atkRate: 1.9, xp: 560, aggro: 9, reach: 2.5, hit: 0.55, roar: 1.4, elite: true, mini: true, resist: { frost: 25 } },
+  pale_herald: { name: 'The Pale Herald', hp: 520, dmg: [9, 14], speed: 1.8, atkRate: 1.5, xp: 520, aggro: 9, reach: 2.0, hit: 0.4, elite: true, mini: true, resist: { fire: 25 } },
+  pale_cultist: { name: 'Pale Cultist', hp: 95, dmg: [6, 10], speed: 2.15, atkRate: 1.3, xp: 55, aggro: 7, reach: 1.7, hit: 0.3, pack: true, resist: { fire: 25 } },   // the Pale King's masked servants
   warlord: { name: 'Warlord Brannoc', hp: 600, dmg: [13, 20], speed: 1.65, atkRate: 1.5, xp: 450, aggro: 5.5, reach: 1.9, elite: true, resist: { frost: 25 } },
 };
 // the people you escort: walking pace, how far ahead of you they go before waiting, and their (weak) fighting
@@ -76,6 +82,11 @@ const TREE_VERSION = 2;   // the passive tree's shape; a save from an older one 
 const SCALE_NEAR = 22;   // m: an idle creature takes the level of the nearest player this close (see scaleTo)
 // every creature has 10% less life than its table says (13 Nov 2026, with weapons 10% stronger: fights were too long)
 const ENEMY_HP = 0.9;
+// each boss's own fight (milestone 2): the method that runs its abilities while it fights; true = it acted this tick.
+// The Hollow King's script (slam, charge, calling its pack) is shared with the Colossus until it gets its own (milestone 3)
+const BOSS_AI = { hollow_king: 'tickHollow', frost_colossus: 'tickHollow', crystal_matron: 'tickMatron', bridge_warden: 'tickWarden', pale_herald: 'tickHerald' };
+const MATRON_SHIELD = 0.85;   // how much less damage the Crystal Matron takes while any of her pillars stands
+const PILLAR_REGROW = 30;     // seconds between the pillars she grows back
 const ZONE_I = Object.fromEntries(Object.keys(ZONES).map((z, i) => [z, i]));   // zone → number, for separate()'s grid
 const RESPAWN = 300; // seconds before a slain creature returns to its spot (5 minutes)
 // XP to the next level. Creatures give XP growing with their level, and they scale to yours, so kills per level used to
@@ -187,6 +198,10 @@ export class Sim {
     else if (m.c === 'dungeon') { const key = DUNGEONS[m.k] ? m.k : 'glacier', lv = p.level; if (+m.lv) { p.level = Math.max(p.level, +m.lv); this.recalc(p); } this.enterDungeon(p, key); if (+m.lv && lv !== p.level) p.dirty = true; }   // straight into a fresh copy: dungeon [cave|glacier] [lvl]
     else if (m.c === 'room') { const DG = dungeonOf(p.zone), r = DG?.rooms.find(q => q.id === m.r) || DG?.polys?.find(q => q.id === m.r); if (r) Object.assign(p, { x: r.x, z: r.z + Math.min(2, r.r * 0.3), path: [] }); else this.events.push({ e: 'deny', id: p.id, msg: DG ? 'Rooms: ' + [...DG.rooms, ...(DG.polys || [])].map(q => q.id).join(' ') : 'Not in a dungeon' }); }   // room <id>: jump to a room of the dungeon you're in
     else if (m.c === 'killnear') { for (const e of [...this.ents.values()]) if (e.kind !== 'player' && e.kind !== 'escort' && e.hp > 0 && e.zone === p.zone && Math.hypot(e.x - p.x, e.z - p.z) < (+m.r || 8)) this.damage(e, 1e9, p); }   // clear a camp, for testing chests
+    else if (m.c === 'runes') { const D = p.dg && this.dungeons.get(p.dg); if (D?.ob) for (let i = D.ob.runes; i < DUNGEONS[D.key].minis.length; i++) this.takeRune(p); }   // all three Frost Runes
+    else if (m.c === 'mini') { const D = p.dg && this.dungeons.get(p.dg), M = D && DUNGEONS[D.key].minis?.find(q => q.id === m.m);   // beside a guardian: mini matron|warden|herald
+      if (M) { const e = [...this.ents.values()].find(o => o.dg === D.id && o.mini === M.id && o.hp > 0) || M, a = Math.atan2(M.x - 800, M.z - 6); const g = this.grids[p.zone], [c, r] = toCell(g, e.x - Math.sin(a) * 5, e.z - Math.cos(a) * 5), f = nearestFree(g, c, r, 12); if (f) { const [x, z] = cellCenter(g, f[0], f[1]); Object.assign(p, { x, z, path: [] }); } } }
+    else if (m.c === 'hp') { const D = p.dg && this.dungeons.get(p.dg); for (const e of this.ents.values()) if (e.dg === D?.id && e.hp > 0 && (e.def.boss || e.def.mini) && (!m.k || e.kind === m.k || e.mini === m.k)) e.hp = Math.max(1, Math.round(e.maxHp * (+m.f || 0.5))); }   // set a boss's or guardian's life: hp {k, f}
     else if (m.c === 'braziers') { const D = p.dg && this.dungeons.get(p.dg); if (D?.ob) D.ob.br.forEach((_, i) => this.lightBrazier(D, i)); }   // light every brazier in your copy
     else if (m.c === 'chests') { const near = [...this.chests.values()].filter(c => c.zone === p.zone).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); this.events.push({ e: 'deny', id: p.id, msg: near.slice(0, 3).map(c => `${c.kind} ${c.x},${c.z}`).join(' | ') }); }
     else if (m.c === 'die') { p.hp = 1; this.damage(p, 1e9, null); }
@@ -239,9 +254,9 @@ export class Sim {
     const D = { id, key, owner: p.id, zone, level: L, total: DG.total, killed: 0, phase: DG.rule === 'gates' ? 'wall' : DG.boss ? 'clear' : 'explore', boss: null };
     this.dungeons.set(id, D);
     if (DG.gates) this.gateGrid(D);   // its own walkable grid, with the gates closed
-    if (DG.braziers) D.ob = { br: DG.braziers.map(() => 0), open: {} };
+    if (DG.braziers) D.ob = { br: DG.braziers.map(() => 0), open: {}, runes: 0, minis: Object.fromEntries((DG.minis || []).map(M => [M.id, 0])) };
     this.caveChests(D);
-    if (DG.rule === 'gates' && DG.boss) this.wakeBoss(D, false);   // a dungeon you open up: its boss waits in his hall from the start
+    if (DG.minis) this.spawnMinis(D);   // the guardians; the boss wakes when his seal opens (openGate)
     Object.assign(p, { zone, x: DG.start.x, z: DG.start.z, rot: Math.PI / 2, path: [], target: null, skill: null, portal: null, pickup: null, dg: id });
     this.events.push({ e: 'portal', id: p.id, zone }, { e: 'dgstart', id: p.id, n: DG.total, dk: key });
   }
@@ -266,6 +281,7 @@ export class Sim {
   dgKill(t) {
     const D = this.dungeons.get(t.dg); if (!D) return;
     if (t.def.boss) { D.phase = 'done'; this.events.push({ e: 'dgclear', id: D.owner, name: t.name }); return; }
+    if (t.mini && D.ob) this.miniDown(D, t);
     if (t.minion) return;   // the creatures a boss calls don't count
     D.killed++;
     const DG = DUNGEONS[D.key];
@@ -304,8 +320,101 @@ export class Sim {
   openGate(D, gate) {
     if (D.ob.open[gate.id]) return;
     D.ob.open[gate.id] = 1; this.setGate(D, gate, false);
-    if (D.phase === 'wall') D.phase = 'boss';
     this.events.push({ e: 'gate', id: D.owner, g: gate.id, name: gate.name });
+    if (gate.opens === 'runes' && !D.boss) this.wakeBoss(D, true);   // the seal breaks and the Colossus wakes
+    this.glacierPhase(D);
+  }
+  // the dungeon's phase from its objectives: the wall, then the runes, then the boss (the tracker shows each)
+  glacierPhase(D) {
+    if (D.phase === 'done' || !D.ob) return;
+    const gates = DUNGEONS[D.key].gates, open = id => !!D.ob.open[id];
+    D.phase = gates.some(g => g.opens === 'braziers' && !open(g.id)) ? 'wall' : gates.some(g => g.opens === 'runes' && !open(g.id)) ? 'runes' : 'boss';
+  }
+  // ---- the guardians (milestone 2). Each holds a Frost Rune; three runes open the Colossus Seal
+  spawnMinis(D) {
+    for (const M of DUNGEONS[D.key].minis) {
+      const L = D.level + 1, e = this.spawnEnemy({ kind: M.kind, x: M.x, z: M.z, lvl: [L, L], pack: 'mini~' + M.id + '~' + D.id }, D.zone, D.id);
+      e.mini = M.id; e.home = { x: M.x, z: M.z };
+      if (M.pillars) { e.pillarSpots = M.pillars; e.pillars = M.pillars.map(P => this.growPillar(e, P)); e.shield = true; }
+    }
+  }
+  growPillar(e, P) { const pl = this.spawnEnemy({ kind: 'crystal_pillar', x: P.x, z: P.z, lvl: [e.level, e.level], pack: 'pillar~' + e.dg }, e.zone, e.dg); pl.minion = true; pl.rot = 0; return pl.id; }
+  miniDown(D, t) {
+    if (D.ob.minis[t.mini]) return; D.ob.minis[t.mini] = 1;
+    for (const id of t.pillars || []) { const pl = this.ents.get(id); if (pl && pl.hp > 0) this.damage(pl, 1e9, null); }   // her pillars shatter with her
+    t.shield = false;
+    this.dropLoot(D.zone, t.x, t.z, { qi: 'Frost Rune', owner: D.owner, rune: true });
+    this.events.push({ e: 'minidown', id: D.owner, name: t.name, x: +t.x.toFixed(2), z: +t.z.toFixed(2) });
+  }
+  takeRune(p) {
+    const D = p.dg && this.dungeons.get(p.dg); if (!D?.ob) return;
+    const of = DUNGEONS[D.key].minis.length; D.ob.runes = Math.min(of, D.ob.runes + 1);
+    this.events.push({ e: 'rune', id: p.id, n: D.ob.runes, of });
+    if (D.ob.runes >= of) for (const gate of DUNGEONS[D.key].gates) if (gate.opens === 'runes') this.openGate(D, gate);
+  }
+  // pushed away from (fx, fz) by up to `far` m along the ground: stops at the last walkable step, so never over an edge
+  knockBack(p, fx, fz, far) {
+    let dx = p.x - fx, dz = p.z - fz, L = Math.hypot(dx, dz); if (L < 0.01) { dx = -Math.sin(p.rot); dz = -Math.cos(p.rot); L = 1; }
+    dx /= L; dz /= L; const g = this.grids[p.zone]; let x = p.x, z = p.z;
+    for (let s = 0.25; s <= far; s += 0.25) { const nx = p.x + dx * s, nz = p.z + dz * s; if (!walkable(g, nx, nz)) break; x = nx; z = nz; }
+    Object.assign(p, { x, z, path: [] }); this.events.push({ e: 'knock', id: p.id, x: +x.toFixed(2), z: +z.toFixed(2) });
+  }
+  // a hit on every player in a circle; `done` keeps one hit per player per cast
+  areaHit(e, x, z, r, mul, done, after) {
+    for (const p of this.targets) if (p.zone === e.zone && p.hp > 0 && !(done && done.has(p.id)) && Math.hypot(p.x - x, p.z - z) <= r) {
+      done?.add(p.id); const rolled = !!p.roll; this.damage(p, rnd(e.def.dmg[0], e.def.dmg[1]) * e.dmgMul * mul, e); if (!rolled && p.hp > 0) after?.(p); }
+  }
+  // the Crystal Matron: shielded while any of her pillars stands (shoot them: they have their own life); grows one back
+  // every 30 s while she fights; and every few seconds a burst of crystal round herself (a red circle: step out)
+  tickMatron(e, dt) {
+    const B = e.bs ||= { regrowT: PILLAR_REGROW, burstCd: 5, cast: null }, t = this.ents.get(e.aggro);
+    e.shield = (e.pillars || []).some(id => this.ents.get(id)?.hp > 0);
+    if (!t || t.hp <= 0 || t.zone !== e.zone) { B.cast = null; return false; }
+    B.burstCd -= dt;
+    if ((B.regrowT -= dt) <= 0) { B.regrowT = PILLAR_REGROW;
+      const i = e.pillars.findIndex(id => !(this.ents.get(id)?.hp > 0));
+      if (i >= 0) { const P = e.pillarSpots[i]; e.pillars[i] = this.growPillar(e, P); e.shield = true; this.events.push({ e: 'regrow', id: e.id, x: P.x, z: P.z }); } }
+    const C = B.cast;
+    if (C) { C.t -= dt; e.path = []; e.state = 'fight';
+      if (C.t <= 0) { this.areaHit(e, C.x, C.z, C.r, 1.4); this.events.push({ e: 'boom', x: +C.x.toFixed(2), z: +C.z.toFixed(2), el: 'nova', r: C.r }); B.cast = null; }
+      return true; }
+    if (this.time - (e.swungAt ?? -9) < 0.8) return false;
+    if (B.burstCd <= 0 && dist(e, t) < 4) { B.burstCd = rnd(7, 9); B.cast = { t: 1.3, x: e.x, z: e.z, r: 3.6 };
+      this.events.push({ e: 'tele', id: e.id, x: +e.x.toFixed(2), z: +e.z.toFixed(2), r: 3.6, t: 1.3 }); return true; }
+    return false;
+  }
+  // the Bridge Warden: a heavy slam where you stand (a red circle), and whoever it catches is thrown back a few metres:
+  // along the ground, never over the edge of the crevasse, though it can stop right at it
+  tickWarden(e, dt) {
+    const B = e.bs ||= { slamCd: 3, cast: null }, t = this.ents.get(e.aggro); B.slamCd -= dt;
+    if (!t || t.hp <= 0 || t.zone !== e.zone) { B.cast = null; return false; }
+    const C = B.cast;
+    if (C) { C.t -= dt; e.path = []; e.state = 'fight';
+      if (C.t <= 0) { this.areaHit(e, C.x, C.z, C.r, 1.5, null, p => this.knockBack(p, e.x, e.z, 4.5)); this.events.push({ e: 'boom', x: +C.x.toFixed(2), z: +C.z.toFixed(2), el: 'slam' }); B.cast = null; }
+      return true; }
+    if (this.time - (e.swungAt ?? -9) < 0.8) return false;
+    if (B.slamCd <= 0 && dist(e, t) < 6) { B.slamCd = rnd(5.5, 7.5); B.cast = { t: 1.2, x: t.x, z: t.z, r: 3.0 }; e.rot = Math.atan2(t.x - e.x, t.z - e.z);
+      this.events.push({ e: 'tele', id: e.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), r: 3.0, t: 1.2 }); return true; }
+    return false;
+  }
+  // the Pale Herald: a slow frost nova round herself (2 s to walk out of the red circle; caught, you're hurt and chilled),
+  // and at half her life two Pale Cultists come to her call
+  tickHerald(e, dt) {
+    const B = e.bs ||= { novaCd: 4, called: false, cast: null }, t = this.ents.get(e.aggro); B.novaCd -= dt;
+    if (!t || t.hp <= 0 || t.zone !== e.zone) { B.cast = null; return false; }
+    const C = B.cast;
+    if (C) { C.t -= dt; e.path = []; e.state = 'fight';
+      if (C.t <= 0) { if (C.k === 'nova') { this.areaHit(e, C.x, C.z, C.r, 1.3, null, p => this.chill(p, 0.6, 3)); this.events.push({ e: 'boom', x: +C.x.toFixed(2), z: +C.z.toFixed(2), el: 'nova', r: C.r }); } B.cast = null; }
+      return true; }
+    if (!B.called && e.hp < e.maxHp * 0.5) {
+      B.called = true; const L = Math.max(1, e.level - 1);
+      for (const s of [-1, 1]) { const a = e.rot + s * 1.4, x = e.x + Math.sin(a) * 3, z = e.z + Math.cos(a) * 3; const at = walkable(this.grids[e.zone], x, z) ? { x, z } : { x: e.x, z: e.z };
+        const c = this.spawnEnemy({ kind: 'pale_cultist', x: at.x, z: at.z, lvl: [L, L], pack: 'call~' + e.dg }, e.zone, e.dg); c.minion = true; c.aggro = t.id; this.events.push({ e: 'aggro', id: c.id }); }
+      B.cast = { k: 'roar', t: 1.0 }; this.events.push({ e: 'summon', id: e.id }); return true; }
+    if (this.time - (e.swungAt ?? -9) < 0.8) return false;
+    if (B.novaCd <= 0 && dist(e, t) < 7) { B.novaCd = rnd(9, 12); B.cast = { k: 'nova', t: 2.0, x: e.x, z: e.z, r: 6 };
+      this.events.push({ e: 'tele', id: e.id, x: +e.x.toFixed(2), z: +e.z.toFixed(2), r: 6, t: 2.0 }); return true; }
+    return false;
   }
   // fire landing at (x, z) within r: lights any brazier it reaches (Explosive Arrow, Incendiary Shot, Flame Vault, burning hits)
   fireAt(p, x, z, r) {
@@ -320,7 +429,7 @@ export class Sim {
   }
   // the boss's fighting: a telegraphed slam where you stand, a charge across the chamber, and wolves called in at
   // two thirds and one third of its life. While it's doing one it does nothing else. true = it acted this tick
-  bossTick(e, dt) {
+  tickHollow(e, dt) {
     const d = e.def, B = e.bs ||= { slamCd: 3.5, chargeCd: 6, called: 0, cast: null }, t = this.ents.get(e.aggro);
     B.slamCd -= dt; B.chargeCd -= dt;
     if (!t || t.hp <= 0 || t.zone !== e.zone) { B.cast = null; return false; }
@@ -363,6 +472,15 @@ export class Sim {
   }
   // what the boss leaves: a pile of gold, a guaranteed Unique (sometimes a Legendary) for your class, and three more
   // items with a big bonus to rarity
+  // a guardian's drop: better than an elite's (a Unique for your class, 15% a Legendary, one more item with +100% rarity);
+  // its Frost Rune drops separately (dgKill)
+  miniLoot(p, t) {
+    const L = t.level, drops = [{ gold: Math.round(rnd(22, 34) * L * (1 + p.S.gf / 100)) }];
+    drops.push({ item: genItem(L, { rarity: Math.random() < 0.15 ? 3 : 2, cls: p.cls }) });
+    drops.push({ item: genItem(L, { mf: p.S.mf + 100, cls: Math.random() < 0.7 ? p.cls : undefined }) });
+    if (Math.random() < 0.5) drops.push({ item: genPotion('hp_potion', 1) });
+    return drops;
+  }
   bossLoot(p, t) {
     const L = t.level, drops = [{ gold: Math.round(rnd(45, 70) * L * (1 + p.S.gf / 100)) }];
     drops.push({ item: genItem(L, { rarity: Math.random() < 0.3 ? 3 : 2, cls: p.cls }) });
@@ -608,8 +726,9 @@ export class Sim {
   }
   dropLoot(zone, x, z, d) {
     const g = this.grids[zone]; if (!walkable(g, x, z)) { x += rnd(-0.5, 0.5); z += rnd(-0.5, 0.5); }
-    const id = 'l' + this.nextId++; this.loot.set(id, { id, zone, x, z, ...d, t: 180 });
-    this.events.push({ e: 'drop', id, x, z, r: d.item ? d.item.rarity : -1 });
+    const id = 'l' + this.nextId++, l = { id, zone, x, z, ...d, t: d.rune ? 1e9 : 180 }; this.loot.set(id, l);
+    this.events.push({ e: 'drop', id, x, z, r: d.item ? d.item.rarity : d.rune ? 3 : -1 });
+    return l;
   }
 
   // ------------------------------------------------------------ skills
@@ -767,6 +886,7 @@ export class Sim {
       if (L?.pilgrim && by.pilgrimT > 0 && !dot && !NO_PROC.has(src)) { amount *= 1.5; by.pilgrimT = 0; }   // the first hit after a roll
     }
     if (res) amount *= 1 - res / 100;
+    if (t.shield) amount *= 1 - MATRON_SHIELD;   // the Crystal Matron behind her pillars' shield
     if (el === 'fire' && by?.kind === 'player' && t.dg) this.fireAt(by, t.x, t.z, 1.2);   // something burning beside a brazier lights it
     if (t.fx?.widow > 0) amount *= 1.15;                       // poisoned by someone wearing Widow's Kiss
     if (t.kind === 'player' && t.shroudT > 0) amount *= 0.5;   // Nightfall
@@ -793,7 +913,7 @@ export class Sim {
           if (wasChilled && by.S.leg?.blacktide) this.shatter(by, t);   // The Black Tide
           by.kills++; this.giveXp(by, t.xp);
           this.qEvent(by, 'kill', { kind: t.kind }); this.qEvent(by, 'loot', { kind: t.kind, zone: t.zone, x: t.x, z: t.z });
-          const drops = t.def.boss ? this.bossLoot(by, t) : rollLoot(t.level, { elite: !!t.def.elite, mf: by.S.mf, gf: by.S.gf, cls: by.cls });
+          const drops = t.def.noLoot ? [] : t.def.boss ? this.bossLoot(by, t) : t.def.mini ? this.miniLoot(by, t) : rollLoot(t.level, { elite: !!t.def.elite, mf: by.S.mf, gf: by.S.gf, cls: by.cls });
           drops.forEach((d, i) => { const a = i * 2.1 + Math.random(); this.dropLoot(t.zone, t.x + Math.cos(a) * 0.9, t.z + Math.sin(a) * 0.9, d); });
         }
       }
@@ -1199,6 +1319,7 @@ export class Sim {
         if (l.gold) { p.gold += l.gold; this.loot.delete(l.id); this.events.push({ e: 'gold', id: p.id, amt: l.gold }); p.dirty = true; }
         else if (l.qi) { // a quest item: only the player it dropped for, and only while the quest still wants it
           if (l.owner !== p.id) this.events.push({ e: 'deny', id: p.id, msg: 'That is not yours' });
+          else if (l.rune) { this.loot.delete(l.id); this.takeRune(p); }
           else { this.loot.delete(l.id); const step = p.qstate[l.q] && stepOf(p, l.q); if (step?.type === 'loot' && step.item === l.qi) { this.events.push({ e: 'qitem', id: p.id, q: l.q, item: l.qi }); this.qAdvance(p, l.q, 1); } }
         }
         else if (this.addToInv(p, l.item)) { this.loot.delete(l.id); this.events.push({ e: 'picked', id: p.id, n: itemName(l.item), r: l.item.rarity }); }
@@ -1224,6 +1345,7 @@ export class Sim {
 
   tickEnemy(e, dt) {
     if (e.hp <= 0) { if (e.dg) return; e.respawnT -= dt; if (e.respawnT <= 0) this.resetEnemy(e); return; }   // dungeon monsters never come back
+    if (e.def.still) { e.state = 'idle'; e.aggro = null; return; }   // a thing, not a creature (the Matron's crystal pillars)
     const slow = this.slowOf(e); e.atkCd = Math.max(0, e.atkCd - dt * (1 - slow));
     if (e.fx?.frz > 0) { e.state = 'frozen'; return; } // frozen solid: no moving, no swinging
     const d = e.def;
@@ -1241,7 +1363,7 @@ export class Sim {
     let moving = false, acting = false;
     if (e.aggro) {
       const t = this.ents.get(e.aggro);
-      if (e.def.boss && e.aggro && this.bossTick(e, dt)) return;   // the boss's skills
+      const ai = BOSS_AI[e.kind]; if (ai && this[ai](e, dt)) return;   // a boss's or a guardian's own abilities
       if (!t || t.hp <= 0 || t.zone !== e.zone || dist(e, e.home) > (e.dg ? 60 : 24)) { e.aggro = null; e.returning = true; this.pathTo(e, e.home.x, e.home.z); }
       else if (dist(e, t) <= (d.reach || 1.6)) {
         e.path = []; e.rot = Math.atan2(t.x - e.x, t.z - e.z); acting = true;
@@ -1292,8 +1414,8 @@ export class Sim {
           const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), min = 0.75;
           if (d > 0.001 && d < min) {
             const push = (min - d) / 2, nx = dx / d * push, nz = dz / d * push, g = this.grids[a.zone];
-            if (walkable(g, a.x - nx, a.z - nz)) { a.x -= nx; a.z -= nz; }
-            if (walkable(g, b.x + nx, b.z + nz)) { b.x += nx; b.z += nz; }
+            if (!a.def?.still && walkable(g, a.x - nx, a.z - nz)) { a.x -= nx; a.z -= nz; }
+            if (!b.def?.still && walkable(g, b.x + nx, b.z + nz)) { b.x += nx; b.z += nz; }
           }
         }
       }
@@ -1307,6 +1429,7 @@ export class Sim {
     const ents = [];
     for (const e of this.ents.values()) {
       const o = { id: e.id, k: e.kind, n: e.name, zn: e.zone, x: +e.x.toFixed(2), z: +e.z.toFixed(2), r: +e.rot.toFixed(2), hp: Math.ceil(e.hp), mhp: e.maxHp, st: e.state, lv: e.level };
+      if (e.shield) o.sh = 1;   // the Crystal Matron's shield is up
       if (e.fx) { const f = e.fx, b = (f.ign ? 1 : 0) | (f.psn ? 2 : 0) | (f.chill ? 4 : 0) | (f.frz > 0 ? 8 : 0) | (f.mark > 0 ? 16 : 0); if (b) { o.fx = b; if (f.psn) o.ps = f.psn.length; } } // 1 burning, 2 poisoned (o.ps stacks), 4 chilled, 8 frozen, 16 marked
       if (e.kind === 'escort') o.lk = e.look;
       if (e.kind === 'player') {
@@ -1330,7 +1453,7 @@ export class Sim {
     const p = this.ents.get(id); if (!p || p.kind !== 'player') return null;
     const me = { cds: Object.fromEntries(Object.entries(p.cds).map(([k, v]) => [k, +v.toFixed(2)])), roll: +p.rollCd.toFixed(2), pot: +p.potCd.toFixed(2),
       buffs: p.buffs.map(b => ({ s: b.s, t: +b.t.toFixed(1) })), hp: Math.ceil(p.hp), mp: Math.floor(p.mp), st: Math.floor(p.st), mst: p.maxSt };
-    const D = p.dg && this.dungeons.get(p.dg); me.dg = D ? { k: D.killed, n: D.total, ph: D.phase, dk: D.key, ...(D.ob && { br: D.ob.br, open: Object.keys(D.ob.open) }) } : null;   // the cave's objective, for the tracker
+    const D = p.dg && this.dungeons.get(p.dg); me.dg = D ? { k: D.killed, n: D.total, ph: D.phase, dk: D.key, ...(D.ob && { br: D.ob.br, open: Object.keys(D.ob.open), ru: D.ob.runes, mini: D.ob.minis }) } : null;   // the cave's objective, for the tracker
     if (p.dirty) {
       p.dirty = false;
       Object.assign(me, { full: true, name: p.name, cls: p.cls, level: p.level, gold: p.gold, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts,

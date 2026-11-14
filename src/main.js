@@ -8,7 +8,7 @@ import { loadModels, modelCharacter } from './render/models.js';
 import { Effects } from './render/effects.js';
 import { buildCaveMouth, buildCave } from './render/cave.js';
 import { CAVE, DUNGEONS, GLACIER } from '../shared/dungeon.js';
-import { buildGlacierMouth, buildGlacier } from './render/glacier.js';
+import { buildGlacierMouth, buildGlacier, pillarView } from './render/glacier.js';
 import { makeLoadingScreen } from './ui/loading-screen.js';
 import { makeTownPortals } from './render/town-portal.js';
 import { makeChest, chestBurst, setChestFx, chestWarmup } from './render/chests.js';
@@ -123,7 +123,7 @@ function ensureDungeon(key) { if (world.dg[key]) return world.dg[key];
   return g; }
 const ensureCave = () => ensureDungeon('cave');
 const DGN = z => DUNGEONS[z] || null;
-const GOLEM = /golem|frost_colossus/;   // Frostfang Glacier's creatures: made of ice   // the dungeon a (client) zone is, if any
+const GOLEM = /golem|frost_colossus|crystal|bridge_warden/;   // Frostfang Glacier's creatures made of ice or crystal: they chip and shatter   // the dungeon a (client) zone is, if any
 // sound (src/audio/sound.js): made in code, switched on by the first click or key (browsers allow nothing before)
 const snd = makeSound();
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => snd.unlock(), { capture: true });
@@ -241,12 +241,12 @@ const ents = new Map(); let myId = null, me = null, myZone = 'town', myKey = nul
 const labels = $('labels');
 // nameplate height, click radius and click height per enemy type (animals are low and long)
 const LEAP_P = new THREE.Vector3();   // scratch: where a vaulting archer is in the air
-const BODY = { ice_golem: [3.0, 0.8, 2.8], shard_golem: [2.0, 0.55, 1.6], frost_colossus: [5.2, 1.7, 4.6], cave_wolf: [1.3, 0.6, 1.05], cultist: [2.05, 0.55, 2], brute: [2.8, 0.75, 2.7], hollow_king: [4.4, 1.6, 3.6], default: [2.05, 0.55, 2], captain: [2.3, 0.6, 2.2], wolf: [1.2, 0.6, 1.0], wolf_black: [1.25, 0.6, 1.05], dire_wolf: [1.6, 0.75, 1.3], pack_leader: [1.8, 0.8, 1.45],
+const BODY = { crystal_matron: [3.6, 1.0, 3.4], bridge_warden: [3.9, 1.1, 3.6], pale_herald: [2.4, 0.6, 2.3], crystal_pillar: [3.0, 0.75, 2.6], ice_golem: [3.0, 0.8, 2.8], shard_golem: [2.0, 0.55, 1.6], frost_colossus: [5.2, 1.7, 4.6], cave_wolf: [1.3, 0.6, 1.05], cultist: [2.05, 0.55, 2], brute: [2.8, 0.75, 2.7], hollow_king: [4.4, 1.6, 3.6], default: [2.05, 0.55, 2], captain: [2.3, 0.6, 2.2], wolf: [1.2, 0.6, 1.0], wolf_black: [1.25, 0.6, 1.05], dire_wolf: [1.6, 0.75, 1.3], pack_leader: [1.8, 0.8, 1.45],
   bear: [1.85, 0.9, 1.5], bear_black: [1.85, 0.9, 1.5], cave_bear: [2.35, 1.1, 1.9],
   blight_wolf: [1.35, 0.65, 1.1], frost_wolf: [1.4, 0.68, 1.15], ash_bear: [2.0, 0.95, 1.6], storm_bear: [2.6, 1.2, 2.1], warlord: [2.6, 0.7, 2.5] };
 function makeView(d) {
   const look = d.k === 'player' ? (FAN ? 'hero' : (d.cls || 'warrior')) + (d.lk || 0) : d.k === 'escort' ? d.lk : d.k;
-  const c = (THEME.useModels === false || d.k === 'player' || d.k === 'escort' ? null : modelCharacter(d.k)) || mkChar(look); scene.add(c.root);
+  const c = (d.k === 'crystal_pillar' ? pillarView() : THEME.useModels === false || d.k === 'player' || d.k === 'escort' ? null : modelCharacter(d.k)) || mkChar(look); scene.add(c.root);
   const [, hr, hh] = BODY[d.k] || BODY.default;
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(hr, hr, hh, 8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = hh / 2; c.root.add(hit);
   const el = document.createElement('div'); el.className = 'lbl ' + (d.k === 'player' ? (d.id === myId ? 'me friend' : 'friend') : d.k === 'escort' ? 'friend escort' : 'enemy');
@@ -255,6 +255,7 @@ function makeView(d) {
   hit.userData.view = v; c.root.position.set(d.x, 0, d.z);
   return v;
 }
+const SHIELD = { geo: new THREE.IcosahedronGeometry(1.75, 1), mat: new THREE.MeshBasicMaterial({ color: 0xb890ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, wireframe: false }) };
 const d2label = k => (BODY[k] || BODY.default)[0];
 function removeView(v) { scene.remove(v.c.root); v.ice?.userData.dispose?.(); v.el.remove(); v.bubble?.el.remove(); v.hit.geometry.dispose(); v.hit.material.dispose(); if (v.d.k !== 'player') v.c.dispose?.(); }   // free what the view made (dungeon copies bring new creatures every run)
 
@@ -282,8 +283,10 @@ const COIN = new THREE.MeshStandardMaterial({ color: 0xe0b84a, metalness: 0.9, r
 const QI = { sack: new THREE.SphereGeometry(0.16, 10, 8), knot: new THREE.CylinderGeometry(0.05, 0.08, 0.1, 8), beam: new THREE.CylinderGeometry(0.05, 0.14, 2.6, 8, 1, true),
   cloth: new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: 0.9, emissive: 0x3a2400, emissiveIntensity: 0.4 }),
   glow: new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }) };
+const RUNE = { geo: new THREE.OctahedronGeometry(0.22, 0), mat: new THREE.MeshStandardMaterial({ color: 0xbff2ff, emissive: 0x40b8ff, emissiveIntensity: 2, roughness: 0.2, flatShading: true }), beam: new THREE.MeshBasicMaterial({ color: 0x7fd4ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }) };
 function lootMesh(l) {
   const g = new THREE.Group();
+  if (l.qi === 'Frost Rune') { const r = new THREE.Mesh(RUNE.geo, RUNE.mat); r.scale.y = 1.5; r.position.y = 0.45; const b = new THREE.Mesh(QI.beam, RUNE.beam); b.position.y = 1.3; g.add(r, b); return g; }   // a Frost Rune: a glowing blue stone in a beam
   if (l.qi) { const s = new THREE.Mesh(QI.sack, QI.cloth); s.scale.y = 0.8; s.position.y = 0.13; s.castShadow = true; const k = new THREE.Mesh(QI.knot, QI.cloth); k.position.y = 0.28; const b = new THREE.Mesh(QI.beam, QI.glow); b.position.y = 1.3; g.add(s, k, b); return g; }
   if (l.g) { for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 10), COIN); c.position.set((Math.random() - 0.5) * 0.25, 0.02 + i * 0.012, (Math.random() - 0.5) * 0.25); c.rotation.set(Math.random() * 0.4, 0, Math.random() * 0.4); g.add(c); } return g; }
   const m = LOOT_MAT[l.r] || LOOT_MAT[0], b = l.b?.startsWith('a_') ? l.b.slice(2) : l.b;   // leather armour (a_<slot>) lies on the ground like its slot's piece
@@ -306,7 +309,7 @@ function syncLoot(list) {
     seen.add(l.id); if (lootViews.has(l.id)) continue;
     const mesh = lootMesh(l); mesh.position.set(l.x, 0, l.z); scene.add(mesh);
     const el = document.createElement('div'); el.className = l.qi ? 'loot qitem' : 'loot r' + (l.g ? 0 : l.r);
-    el.style.color = l.qi ? '#ffd27a' : l.g ? '#f2d24a' : RARITY[l.r].color; el.textContent = l.qi ? `◆ ${l.qi}` : l.g ? `${l.g} Gold` : (l.q > 1 ? `${l.n} ×${l.q}` : l.n);
+    el.style.color = l.qi === 'Frost Rune' ? '#9fdcff' : l.qi ? '#ffd27a' : l.g ? '#f2d24a' : RARITY[l.r].color; el.textContent = l.qi ? `◆ ${l.qi}` : l.g ? `${l.g} Gold` : (l.q > 1 ? `${l.n} ×${l.q}` : l.n);
     el.onclick = ev => { ev.stopPropagation(); net?.send({ t: 'pickup', id: l.id }); };
     el.onpointerdown = ev => ev.stopPropagation();
     $('labels').appendChild(el);
@@ -412,9 +415,14 @@ function questRows(m, all = false) {
   const rows = [], D = m.dg;   // in the Hollow Deep: its objective comes first
   if (D && D.dk === 'glacier') {   // Frostfang Glacier: objectives, one at a time (milestone 1: the braziers, then the Colossus)
     const lit = (D.br || []).filter(Boolean).length, of = (D.br || []).length || 3;
-    rows.push(D.ph === 'wall' ? { title: GLACIER.name, task: 'Light the braziers', count: `${lit}/${of}`, hint: 'Press F beside one, or hit it with a fire skill. Together they melt the Ice Wall.' }
-      : D.ph === 'boss' ? { title: GLACIER.name, task: 'Defeat the Glacial Colossus', count: '', hint: 'The Ice Wall has melted. He waits in the Hall of the Colossus, north-east.' }
-      : { title: GLACIER.name, task: 'The glacier is quiet', count: '✓', hint: 'Take the treasure and leave by the Ice Gate.', done: true });
+    const open = D.open || [], ru = D.ru || 0, left = GLACIER.minis.filter(M => !D.mini?.[M.id]);
+    if (D.ph === 'done') rows.push({ title: GLACIER.name, task: 'The glacier is quiet', count: '✓', hint: 'Take the treasure and leave by the Ice Gate.', done: true });
+    else {
+      if (!open.includes('icewall')) rows.push({ title: GLACIER.name, task: 'Light the braziers', count: `${lit}/${of}`, hint: 'Press F beside one, or hit it with a fire skill. Together they melt the Ice Wall.' });
+      if (!open.includes('colossus')) rows.push({ title: open.includes('icewall') ? GLACIER.name : '', task: 'Frost Runes', count: `${ru}/${GLACIER.minis.length}`,
+        hint: left.length ? 'Guardians: ' + left.map(M => `${ENEMY[M.kind].name.replace(/^The /, 'the ')} (${M.where})`).join(', ') + '.' : 'Pick up the Frost Runes the guardians dropped.' });
+      else rows.push({ title: GLACIER.name, task: 'Defeat the Glacial Colossus', count: '', hint: 'The Colossus Seal is broken. He waits in his hall, north-east.' });
+    }
   }
   else if (D) rows.push({ title: CAVE.name, task: D.ph === 'clear' ? 'Kill all the monsters in the cave' : D.ph === 'boss' ? 'Defeat The Hollow King' : 'The cave is cleared', count: D.ph === 'clear' ? `${D.k}/${D.n}` : D.ph === 'boss' ? '' : '✓', hint: D.ph === 'boss' ? 'He waits in the deepest chamber.' : D.ph === 'clear' ? '' : 'Take the treasure and leave by the cave mouth.', done: D.ph === 'done' });
   for (const id of ACT1) {
@@ -428,7 +436,7 @@ function questRows(m, all = false) {
   return all ? rows : rows.slice(0, 4);
 }
 function renderQuest() {
-  $('quest').innerHTML = questRows(meQ()).map(q => `<div class="qt">${q.title}</div><div class="qo ${q.done ? 'done' : ''}"><span>${q.task}</span>${q.count ? `<b class="qn">${q.count}</b>` : ''}</div>${q.hint ? `<div class="qh">${q.hint}</div>` : ''}`).join('<div class="qsep"></div>');
+  $('quest').innerHTML = questRows(meQ()).map(q => `${q.title ? `<div class="qt">${q.title}</div>` : ''}<div class="qo ${q.done ? 'done' : ''}"><span>${q.task}</span>${q.count ? `<b class="qn">${q.count}</b>` : ''}</div>${q.hint ? `<div class="qh">${q.hint}</div>` : ''}`).join('<div class="qsep"></div>');
 }
 renderQuest();
 // hovering a quest reward (dialogue or journal) shows that exact item's stats, as in the inventory
@@ -556,6 +564,7 @@ function handleEvent(e) {
       if (!v) break;
       if (!e.dot) { snd.play('hit', v); if (e.crit) snd.play('crit', v); if (mine && Math.random() < 0.3) snd.play('grunt', v, { gain: 0.6 }); }
       if (e.dot) { if (mine || e.by === myId) floatText(headPos(v, 1.9), e.dmg, mine ? 'hurt' : e.dot === 'fire' ? 'burn' : 'venom'); break; }
+      if (v.d.sh && e.by === myId && !(shieldHintAt > time)) { shieldHintAt = time + 6; notice('Shielded: break her crystal pillars first'); }
       v.c.hurt(); if (GOLEM.test(v.d.k)) fx.iceChips(headPos(v, 1.25), e.crit ? 18 : 10); else fx.blood(headPos(v, 1.25), e.crit ? 22 : 12);
       if (e.by) { const a = ents.get(e.by); if (a && a.d.k === 'player') fx.sparks(headPos(v, 1.3), 5); }
       if (mine || e.by === myId || v.zone === myZone) floatText(headPos(v, 2.1), e.dmg + (e.crit ? '!' : ''), mine ? 'hurt' : e.crit ? 'crit' : 'dmg');
@@ -570,7 +579,7 @@ function handleEvent(e) {
     }
     case 'die':
       if (v && v.zone === myZone && GOLEM.test(v.d.k)) {   // a golem shatters: shards, glints and frost, the crack of breaking ice
-        const s = v.d.k === 'frost_colossus' ? 2.6 : v.d.k === 'ice_golem' ? 1.4 : 0.8; fx.shatter(new THREE.Vector3(v.x, 0, v.z), s);
+        const s = v.d.k === 'frost_colossus' ? 2.6 : /ice_golem|matron|warden/.test(v.d.k) ? 1.5 : v.d.k === 'crystal_pillar' ? 1.1 : 0.8; fx.shatter(new THREE.Vector3(v.x, 0, v.z), s);
         snd.play('shatter', v, { rate: 1.15 - s * 0.18, gain: 0.7 + s * 0.15, far: 40 }); snd.play('icecrack', v, { rate: 0.8, gain: 0.6 }); if (s > 2) shake = 0.5; setTimeout(() => { v.gone = true; }, 120); }
       else if (v && v.zone === myZone) { const k = v.d.k;   // a last cry: a wolf's, a beast's, or a man's
         snd.play(/wolf/.test(k) ? 'wdeath' : /bear|hollow_king/.test(k) ? 'bdeath' : 'hdeath', v, /hollow_king/.test(k) ? { rate: 0.75, gain: 1.2, far: 45 } : {}); }
@@ -583,6 +592,7 @@ function handleEvent(e) {
     case 'zone': if (e.zn === myZone) fx.zoneStart(e.zid, e.k, e.x, e.z, e.r, e.dur, e.vx, e.vz); break;
     case 'zoneend': fx.zoneEnd(e.zid); break;
     case 'boom': { const at2 = new THREE.Vector3(e.x, 0, e.z);
+      if (e.el === 'nova') { snd.play('freeze', e, { far: 45 }); snd.play('shatter', e, { far: 45, gain: 0.7 }); fx.shock(at2, e.r || 5, 0xa8dcff); fx.iceSpikes(at2, (e.r || 5) * 0.8, 16); fx.frost?.wave?.(at2, e.r || 5); break; }   // a frost nova or a crystal burst (the glacier's guardians)
       if (e.el === 'frost' && DARK) {   // a Frost Trap springing: a column of ice up the middle, a dome of frost that shatters, crystals round it
         snd.play('freeze', e, { far: 45 }); snd.play('thump', e, { far: 45, gain: 0.6 }); setTimeout(() => snd.play('shatter', e, { far: 45, gain: 0.8 }), 440);
         fx.frost.column(at2, 2.4); fx.frost.dome(at2, 3.4, 0.5, true); fx.frost.spikes(at2, 2.4, 10, 1); fx.frost.wave(at2, 3.5); fx.frost.decal(at2, 3.4, 3.5); fx.statusBurst(at2.clone().setY(0.6), 'frz'); break; }
@@ -596,11 +606,17 @@ function handleEvent(e) {
     // the dungeon
     case 'brazier': if (mine) { const at = new THREE.Vector3(e.x, 1.2, e.z); snd.play('fire', { x: e.x, z: e.z }, { gain: 1, rate: 0.85 }); snd.play('thump', { x: e.x, z: e.z }, { gain: 0.5 }); fx.boom(at, 0xff7a2a);
       notice(`Brazier lit (${e.n}/${e.of})`); log(e.n < e.of ? `A brazier flares up on the lake (${e.n}/${e.of}).` : 'The third brazier flares up.', 'quest'); } break;
-    case 'gate': if (mine) { toast(`${e.name} melts<br><small style="font-size:18px">The ways north and east are open</small>`); log(`<b>${e.name}</b> melts away. The ways north to the Crystal Grotto and east to the Crevasse are open.`, 'quest');
+    case 'gate': if (mine) { const seal = e.g === 'colossus';
+      toast(seal ? `${e.name} breaks<br><small style="font-size:18px">The way into the Colossus's hall is open</small>` : `${e.name} melts<br><small style="font-size:18px">The ways north and east are open</small>`);
+      log(seal ? `<b>${e.name}</b> breaks under the three runes. The way into the Hall of the Colossus is open.` : `<b>${e.name}</b> melts away. The ways north to the Crystal Grotto and east to the Crevasse are open.`, 'quest');
       snd.ui('quest', { gain: 0.8 }); const w = world.glacierObj?.walls.find(q => q.gate.id === e.g); if (w) { snd.play('icecrack', { x: w.pts[0][0], z: w.pts[0][1] }, { gain: 1, rate: 0.8, far: 60 }); w.pts.forEach(([x, z], i) => i % 2 || fx.shatter(new THREE.Vector3(x, 0, z), 0.9)); } shake = 0.35; } break;
+    case 'minidown': if (mine) { toast(`${e.name} falls<br><small style="font-size:18px">Take the Frost Rune</small>`); log(`<b>${e.name}</b> falls, and a Frost Rune lies where it stood.`, 'quest'); snd.ui('quest', { gain: 0.7 }); } break;
+    case 'rune': if (mine) { snd.play('icecast', me, { gain: 0.9, rate: 1.2 }); notice(`Frost Rune (${e.n}/${e.of})`); log(e.n < e.of ? `You take a Frost Rune (${e.n}/${e.of}).` : 'You hold all three Frost Runes. The Colossus Seal gives way.', 'quest'); } break;
+    case 'regrow': if (myZone === 'glacier') { fx.sparkle(new THREE.Vector3(e.x, 0, e.z), 0xb890ff); snd.play('icecrack', { x: e.x, z: e.z }, { gain: 0.6, rate: 1.3 }); if (ents.get(e.id)?.d.aggro !== undefined) notice('The Matron grows a crystal pillar back'); } break;
+    case 'knock': if (mine) { shake = 0.4; fx.dustBurst(new THREE.Vector3(e.x, 0, e.z), 1); } break;
     case 'dgstart': if (mine) { if (e.dk === 'glacier') { toast(`${GLACIER.name}<br><small style="font-size:18px">Light the three braziers to melt the Ice Wall</small>`); log(`You enter <b>${GLACIER.name}</b>. An Ice Wall seals the way on from the Frozen Lake: light the three braziers on the lake to melt it.`, 'quest'); glacierFresh = true; }
       else { toast(`${CAVE.name}<br><small style="font-size:18px">Kill all the monsters in the cave</small>`); log(`You enter <b>${CAVE.name}</b>. Kill every creature in the cave.`, 'quest'); } } break;
-    case 'bossrise': if (mine) { snd.ui('roar', { rate: 0.55, gain: 1 }); { const ice = myZone === 'glacier'; toast(`${e.name} awakens<br><small style="font-size:18px">${ice ? 'The golems are shattered. The ice itself stirs.' : 'The cave is clear. Its master comes.'}</small>`); log(`<b>${e.name}</b> has woken in the deepest chamber.`, 'quest'); shake = 0.6; fx.shock(new THREE.Vector3(e.x, 0, e.z), 6, ice ? 0x9fd8f0 : 0x8a6a4a); } } break;
+    case 'bossrise': if (mine) { snd.ui('roar', { rate: 0.55, gain: 1 }); { const ice = myZone === 'glacier'; toast(`${e.name} awakens<br><small style="font-size:18px">${ice ? 'The seal is broken. The ice itself stirs.' : 'The cave is clear. Its master comes.'}</small>`); log(`<b>${e.name}</b> has woken in the deepest chamber.`, 'quest'); shake = 0.6; fx.shock(new THREE.Vector3(e.x, 0, e.z), 6, ice ? 0x9fd8f0 : 0x8a6a4a); } } break;
     case 'dgclear': if (mine) { snd.ui('quest', { gain: 1 }); snd.ui('levelup', { rate: 0.8 }); const dn = (DGN(myZone) || CAVE).name; toast(`${e.name} has fallen<br><small style="font-size:18px">${dn} is cleared</small>`); log(`<b>${e.name}</b> has fallen. ${dn} is cleared — take its treasure and leave the way you came in.`, 'quest'); } break;
     case 'tele': if (v?.zone === myZone) { snd.play('roar', v, { rate: 0.7, gain: 1.1 }); fx.warn(e.x, e.z, e.r, e.t); v.c.roar?.(); } break;   // the boss's slam: a red circle, get out
     case 'charge': if (v?.zone === myZone) { snd.play('roar', v, { rate: 0.85 }); fx.warnLine(v.x, v.z, e.x, e.z, e.t); v.c.roar?.(); } break;   // lowers its head, then charges along the line
@@ -899,6 +915,7 @@ function drawMinimap() {
     const k = v.d.k, E = ENEMY[k];
     if (!PAINTED_MM || k === 'player' || k === 'escort') dot(v.x, v.z, k === 'player' || k === 'escort' ? 6 : 5, k === 'player' ? '#5ad0ff' : k === 'escort' ? '#7ad07a' : '#e0302a', '#000');
     else if (E?.boss) { dot(v.x, v.z, 10, '#c0281e', '#ffd36a'); dot(v.x, v.z, 4, '#ffd36a'); }   // a boss: big, gold-ringed
+    else if (E?.still) dot(v.x, v.z, 4.5, '#b890ff', '#2a1050');   // the Matron's crystal pillars
     else dot(v.x, v.z, E?.elite ? 7 : 4.5, E?.elite ? '#e04a2a' : '#d8342a', E?.elite ? '#f0c050' : '#1a0505');
   }
   // hero arrow
@@ -932,7 +949,7 @@ function updatePrompt() {
   const G2 = myZone === 'glacier' && me?.hp > 0 && world.glacierObj;
   promptEl.classList.toggle('on', !!G2 && G2.braziers.some((b, i) => !b.lit && Math.hypot(GLACIER.braziers[i].x - me.x, GLACIER.braziers[i].z - me.z) < 2.6));
 }
-let questGoals = [], glacierFresh = true;   // glacierFresh: the next glacier state is shown as it is, without effects (just went in)
+let questGoals = [], glacierFresh = true, shieldHintAt = 0;   // glacierFresh: the next glacier state is shown as it is, without effects (just went in)
 // the guide in the world: a pillar of light where you have to go (places to reach, the end of an escort);
 // the way there is shown on the minimap and the world map
 const guide = (() => {
@@ -1029,6 +1046,8 @@ function frame(now = performance.now()) {
     v.c.root.position.set(v.x, 0, v.z); v.c.root.rotation.y = v.rot; v.c.root.visible = v.zone === myZone && !(v.gone && v.d.hp <= 0);   // gone: a golem that shattered
     if (v.c.root.visible && v.d.k !== 'player') { VIEW_S.center.set(v.x, 1, v.z); if (!VIEW.intersectsSphere(VIEW_S)) v.c.root.visible = false; } // off screen: don't draw or animate it (character models never cull themselves, and the wilds hold ~90 creatures)
     const frozen = !!(v.d.hp > 0 && (v.d.fx & 8)), [, br, bh] = BODY[v.d.k] || BODY.default;
+    if (v.d.sh && !v.shieldM) { v.shieldM = new THREE.Mesh(SHIELD.geo, SHIELD.mat); v.shieldM.position.y = 1.9; v.c.root.add(v.shieldM); }   // the Crystal Matron's shield
+    if (v.shieldM) { v.shieldM.visible = !!v.d.sh && v.d.hp > 0; if (v.shieldM.visible) v.shieldM.rotation.y += dt * 0.6; }
     if (!frozen && v.c.root.visible) v.c.update(dt, v.d.hp > 0 ? (v.d.st === 'run' || v.d.st === 'walk' ? Math.max(sp, 0.5) : sp * 0.3) : 0, v.d.st === 'fight');
     if (frozen && !v.ice) { // sized from the creature's body (BODY): a wolf is low, a man tall and narrow
       if (DARK) v.ice = fx.frost.encase(br, bh);   // a block of ice with crystals jutting out of it (frost.js)

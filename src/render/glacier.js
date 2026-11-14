@@ -193,14 +193,21 @@ function objectives(g, out) {
   });
   // the Ice Wall: blocks of clear blue ice across each barrier, jagged spikes along the top; bottoms at y = 0 so it can sink
   const BLOCK = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), wallMat = iceMat(0xbfe6ff, { emissive: 0x1a4a6a, emissiveIntensity: 0.7, roughness: 0.1, transparent: true, opacity: 0.88 });
+  const sealMat = iceMat(0x8cb8ff, { emissive: 0x2a5ab0, emissiveIntensity: 1.1, roughness: 0.08, transparent: true, opacity: 0.9 });
+  const runeOff = new THREE.MeshStandardMaterial({ color: 0x1c2a3a, emissive: 0x0a1420, roughness: 0.6, flatShading: true }), runeOn = new THREE.MeshStandardMaterial({ color: 0xbff2ff, emissive: 0x40b8ff, emissiveIntensity: 2.2, roughness: 0.2, flatShading: true });
   const walls = G.gates.map(gate => {
-    const grp = new THREE.Group(); g.add(grp); const blocks = [], spikes = [];
+    const grp = new THREE.Group(); g.add(grp); const blocks = [], spikes = [], runes = [];
     for (const t of gate.segs) { const L = Math.hypot(t.x2 - t.x1, t.z2 - t.z1), n = Math.ceil(L / 1.05), ry = Math.atan2(t.x2 - t.x1, t.z2 - t.z1) + Math.PI / 2;
       for (let i = 0; i <= n; i++) { const k = i / n, x = t.x1 + (t.x2 - t.x1) * k, z = t.z1 + (t.z2 - t.z1) * k, h = R(2.6, 3.8);
         blocks.push({ x: x + R(-0.15, 0.15), y: 0, z: z + R(-0.15, 0.15), sx: R(1.1, 1.4), sy: h, sz: gate.w * R(0.9, 1.15), ry: ry + R(-0.12, 0.12), rz: R(-0.05, 0.05) });
         spikes.push({ x: x + R(-0.3, 0.3), y: h - 0.4, z: z + R(-0.3, 0.3), s: R(0.6, 1.1), rx: R(-0.3, 0.3), ry: R(0, TAU), rz: R(-0.3, 0.3) }); } }
-    grp.add(many(BLOCK, wallMat, blocks)); grp.add(many(SHARD, wallMat, spikes));
-    return { gate, grp, open: false, melt: 0, pts: blocks.map(b => [b.x, b.z]) };
+    const mat = gate.opens === 'runes' ? sealMat : wallMat; grp.add(many(BLOCK, mat, blocks)); grp.add(many(SHARD, mat, spikes));
+    if (gate.opens === 'runes') for (const t of gate.segs) for (let k = 0; k < 3; k++) {   // three rune stones set in each face of the seal: they light as you gather the runes
+      const L = Math.hypot(t.x2 - t.x1, t.z2 - t.z1), nx = -(t.z2 - t.z1) / L, nz = (t.x2 - t.x1) / L, th = G.boss, mx = (t.x1 + t.x2) / 2, mz = (t.z1 + t.z2) / 2;
+      const side = Math.hypot(mx + nx - th.x, mz + nz - th.z) > Math.hypot(mx - nx - th.x, mz - nz - th.z) ? 1 : -1;   // on the face you walk up to (away from his hall)
+      const f = 0.3 + k * 0.2, m = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), runeOff); m.scale.y = 1.5;
+      m.position.set(t.x1 + (t.x2 - t.x1) * f + nx * side * (gate.w / 2 + 0.35), 1.9, t.z1 + (t.z2 - t.z1) * f + nz * side * (gate.w / 2 + 0.35)); grp.add(m); runes.push({ m, k }); }
+    return { gate, grp, open: false, melt: 0, pts: blocks.map(b => [b.x, b.z]), runes };
   });
   return {
     braziers, walls,
@@ -208,7 +215,8 @@ function objectives(g, out) {
     set(ob, fresh) {
       braziers.forEach((b, i) => { const lit = !!ob?.br?.[i]; if (lit === b.lit) return; b.lit = lit;
         b.em.rate = lit ? 34 : 0; b.coalMat.emissive.set(lit ? 0xff5a14 : 0x2a0a02); b.coalMat.emissiveIntensity = lit ? 2.2 : 0.4; b.frost.visible = !lit; b.glow.material.opacity = lit ? 0.6 : 0; b.halo.material.opacity = lit ? 0.45 : 0; });
-      walls.forEach(w => { const open = !!ob?.open?.includes(w.gate.id); if (open === w.open) return; w.open = open;
+      walls.forEach(w => { for (const r of w.runes) r.m.material = r.k < (ob?.ru || 0) ? runeOn : runeOff;
+        const open = !!ob?.open?.includes(w.gate.id); if (open === w.open) return; w.open = open;
         if (!open) { w.grp.visible = true; w.grp.scale.y = 1; w.melt = 0; } else if (fresh) { w.grp.visible = false; } else w.melt = 0.0001; });
     },
     // the wall sinking and clearing as it melts (2.5 s)
@@ -217,6 +225,19 @@ function objectives(g, out) {
       for (const b of braziers) if (b.lit) { b.halo.quaternion.copy(camera.quaternion); const f = 0.85 + 0.15 * Math.sin(time * 9 + b.em.pos.x) * Math.sin(time * 5.3); b.glow.material.opacity = 0.55 * f; b.halo.material.opacity = 0.42 * f; }
     },
   };
+}
+// the Crystal Matron's pillars (milestone 2): a cluster of violet crystal, glowing, on a rock; a creature on the server
+// (it has life and can be shot) but drawn as a thing: this stands in for a character model (main.js makeView)
+export function pillarView() {
+  const root = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0xe6ccff, emissive: 0x7a3ad0, emissiveIntensity: 1.6, roughness: 0.15, flatShading: true });
+  for (const [s, x, z, rx, rz] of [[2.4, 0, 0, 0, 0], [1.5, 0.38, 0.1, 0.1, -0.35], [1.3, -0.34, -0.1, -0.1, 0.38], [1.0, 0.05, 0.38, 0.4, 0]]) { const m = new THREE.Mesh(SHARD, mat); m.scale.setScalar(s); m.position.set(x, 0, z); m.rotation.set(rx, s * 2, rz); m.castShadow = true; root.add(m); }
+  const base = new THREE.Mesh(SNOWROCK, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true })); base.scale.set(0.8, 0.35, 0.8); root.add(base);
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(2.2, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x8a50ff, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending })); glow.position.y = 0.05; root.add(glow);
+  let flash = 0, t = Math.random() * 9;
+  return { root, mats: [mat], muzzle: new THREE.Object3D(), skinned: false,
+    update(dt) { t += dt; flash = Math.max(0, flash - dt * 4); mat.emissiveIntensity = 1.4 + 0.35 * Math.sin(t * 2.2) + flash * 3; },
+    hurt() { flash = 1; }, setDead() {}, swing() {}, roar() {}, shoot() {}, play() {}, setSit() {},
+    dispose() { mat.dispose(); base.material.dispose(); glow.geometry.dispose(); glow.material.dispose(); } };
 }
 export function buildGlacier(out) {
   const g = new THREE.Group(); g.name = 'glacier'; const B = G.bounds, uTime = out.uTime || { value: 0 };

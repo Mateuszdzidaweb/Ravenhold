@@ -18,7 +18,9 @@ ok(!walkable(g, 800, -21) && !walkable(g, 835.5, 8), 'the Ice Wall blocks the no
 ok(walkable(sim.grids.glacier, 800, -21), 'the base grid is untouched');
 ok(!findPath(g, 800, 6, 800, -40)?.length, 'no path from the lake to the grotto with the wall up');
 ok(!!findPath(g, 800, 6, 800, 44)?.length, 'the shrine is reachable');
-ok([...sim.ents.values()].some(e => e.dg === D.id && e.kind === 'frost_colossus'), 'the Colossus waits in his hall from the start');
+ok(![...sim.ents.values()].some(e => e.dg === D.id && e.kind === 'frost_colossus'), 'the Colossus is not up yet (he wakes when his seal opens)');
+ok(['crystal_matron', 'bridge_warden', 'pale_herald'].every(k => [...sim.ents.values()].some(e => e.dg === D.id && e.kind === k)), 'the three guardians are in place');
+ok([...sim.ents.values()].filter(e => e.dg === D.id && e.kind === 'crystal_pillar').length === 3, 'the Matron has three pillars');
 // 1: walk up and press F
 Object.assign(p, { x: GLACIER.braziers[0].x + 1.5, z: GLACIER.braziers[0].z, path: [] }); sim.handle(p.id, { t: 'interact' }); tick();
 ok(D.ob.br[0] === 1, 'F beside brazier 1 lights it');
@@ -29,15 +31,47 @@ ok(D.ob.br[1] === 1, 'clicking brazier 2 walks there and lights it');
 p.skills = { ...(p.skills || {}), explode: 1 }; Object.assign(p, { x: 808, z: -3, path: [], mp: 999 });
 const B3 = GLACIER.braziers[2]; sim.fireAt(p, B3.x + 1, B3.z, 3); tick();
 ok(D.ob.br[2] === 1, 'fire landing on brazier 3 lights it');
-ok(D.ob.open.icewall === 1 && D.phase === 'boss', 'all three lit: the wall is open, phase ' + D.phase);
+ok(D.ob.open.icewall === 1 && D.phase === 'runes', 'all three lit: the wall is open, phase ' + D.phase);
 ok(walkable(g, 800, -21) && walkable(g, 835.5, 8), 'the wall cells are walkable again');
 ok(!!findPath(g, 800, 6, 800, -40)?.length && !!findPath(g, 800, 6, 841, 7)?.length, 'the grotto and the crevasse ledge are reachable');
 ok(ev.some(e => e.e === 'gate' && e.g === 'icewall'), 'a gate event was sent');
 // the snapshot carries it
 
 // kills don't wake anything in the glacier
-const before = D.phase; for (const e of [...sim.ents.values()]) if (e.dg === D.id && !e.def?.boss && e.kind !== 'player') sim.damage(e, 1e9, p); tick();
+const before = D.phase; for (const e of [...sim.ents.values()]) if (e.dg === D.id && !e.def?.boss && !e.def?.mini && !e.def?.still && e.kind !== 'player') sim.damage(e, 1e9, p); tick();
 ok(D.phase === before && !ev.some(e => e.e === 'bossrise'), 'clearing every golem does not change the glacier phase');
+
+// ---- milestone 2: the guardians, the Frost Runes, the Colossus Seal
+const ent = k => [...sim.ents.values()].find(e => e.dg === D.id && e.kind === k && e.hp > 0);
+ok(!walkable(g, 886, -42) && !walkable(g, 896.8, -16.7), 'the Colossus Seal blocks both ways into his hall');
+// the Matron: shielded while a pillar stands
+const M = ent('crystal_matron'); Object.assign(p, { x: M.x, z: M.z + 3, path: [] }); M.aggro = p.id; tick();
+let h0 = M.hp; sim.damage(M, 100, p); const shielded = h0 - M.hp; ok(M.shield && shielded < 30, `shielded, a 100 hit does ${shielded.toFixed(0)}`);
+for (const e of [...sim.ents.values()]) if (e.dg === D.id && e.kind === 'crystal_pillar') sim.damage(e, 1e9, p); tick();
+h0 = M.hp; sim.damage(M, 100, p); ok(!M.shield && h0 - M.hp > shielded * 3, `pillars broken: the shield is down, a 100 hit does ${(h0 - M.hp).toFixed(0)}`);
+M.aggro = p.id; M.bs.regrowT = 0.05; tick(4); ok(M.shield && ev.some(e => e.e === 'regrow'), 'she grows a pillar back while she fights');
+// the Warden: a slam with a red circle, the player thrown back but never into the crevasse
+const W = ent('bridge_warden'); Object.assign(p, { x: W.x + 1.5, z: W.z, path: [], hp: p.maxHp }); W.aggro = p.id; W.bs = { slamCd: 0, cast: null }; W.swungAt = -9;
+let px = p.x; for (let i = 0; i < 40 && !ev.some(e => e.e === 'knock'); i++) { sim.tick(TICK); p.hp = p.maxHp; flush(); }
+ok(ev.some(e => e.e === 'tele' && e.id === W.id), 'the Warden telegraphs his slam');
+ok(ev.some(e => e.e === 'knock') && Math.abs(p.x - px) > 1 && walkable(g, p.x, p.z), `knocked back ${Math.abs(p.x - px).toFixed(1)} m, still on walkable ground`);
+// knocked from the bridge: stays on the bridge
+Object.assign(p, { x: 855, z: 3.6, path: [] }); sim.knockBack(p, 855, 1, 5); ok(walkable(g, p.x, p.z) && Math.abs(p.z - 3) < 2, `on the bridge, knocked sideways: stops at its edge (z ${p.z.toFixed(2)})`);
+// the Herald: cultists at half life, a nova that chills
+const He = ent('pale_herald'); Object.assign(p, { x: He.x + 2, z: He.z, path: [], fx: null }); He.aggro = p.id; He.hp = He.maxHp * 0.45; He.swungAt = -9; He.bs = { novaCd: 99, called: false, cast: null }; tick(2);
+ok([...sim.ents.values()].filter(e => e.dg === D.id && e.kind === 'pale_cultist' && e.hp > 0).length === 2, 'at half life the Herald calls two Pale Cultists');
+He.bs.cast = null; He.bs.novaCd = 0; He.swungAt = -9; let chilled = false; for (let i = 0; i < 60 && !chilled; i++) { sim.tick(TICK); p.hp = p.maxHp; chilled = !!p.fx?.chill; flush(); }
+ok(chilled && ev.some(e => e.e === 'boom' && e.el === 'nova'), 'standing in the frost nova chills you');
+// runes: each guardian drops one; three open the seal and wake the Colossus
+for (const k of ['crystal_matron', 'bridge_warden', 'pale_herald']) { const e = ent(k); sim.damage(e, 1e9, p); } tick();
+const runes = [...sim.loot.values()].filter(l => l.rune && l.zone === p.zone); ok(runes.length === 3 && runes.every(l => l.owner === p.id), 'three Frost Runes on the ground, yours');
+for (const l of runes.slice(0, 2)) { Object.assign(p, { x: l.x, z: l.z, path: [] }); sim.handle(p.id, { t: 'pickup', id: l.id }); tick(3); }
+ok(D.ob.runes === 2 && !D.ob.open.colossus && D.phase === 'runes', 'two runes: the seal holds');
+Object.assign(p, { x: runes[2].x, z: runes[2].z, path: [] }); sim.handle(p.id, { t: 'pickup', id: runes[2].id }); tick(3);
+ok(D.ob.runes === 3 && D.ob.open.colossus && D.phase === 'boss', 'the third rune opens the seal, phase ' + D.phase);
+ok(!!ent('frost_colossus') && ev.some(e => e.e === 'bossrise'), 'the Colossus wakes');
+ok(!!findPath(g, 858, -52, 906, -38)?.length, 'his hall is reachable');
+sim.damage(ent('frost_colossus'), 1e9, p); tick(); ok(D.phase === 'done', 'the Colossus falls: done');
 // leaving cleans the copy's grid up
 const zone = p.zone; sim.leaveDungeon(p); tick();
 ok(!Object.prototype.hasOwnProperty.call(sim.grids, zone) || sim.grids[zone] === sim.grids.glacier, 'the copy grid is gone after leaving');
@@ -46,6 +80,9 @@ sim.enterDungeon(p, 'cave'); tick(); const C = sim.dungeons.get(p.dg);
 ok(C.phase === 'clear' && !C.ob, 'the Hollow Deep starts in its clear phase, no objectives');
 for (const e of [...sim.ents.values()]) if (e.dg === C.id && e.kind !== 'player') sim.damage(e, 1e9, p); tick();
 ok(C.phase === 'boss' && ev.some(e => e.e === 'bossrise'), 'the Hollow Deep: the last kill wakes the Hollow King');
+{ const K = [...sim.ents.values()].find(e => e.dg === C.id && e.kind === 'hollow_king'); Object.assign(p, { x: K.x + 2, z: K.z, path: [] }); K.aggro = p.id; K.swungAt = -9; K.bs = { slamCd: 0, chargeCd: 9, called: 0, cast: null };
+  for (let i = 0; i < 20 && !ev.some(e => e.e === 'tele' && e.id === K.id); i++) tick();
+  ok(ev.some(e => e.e === 'tele' && e.id === K.id), 'the Hollow King still slams (his own script in BOSS_AI)'); }
 // real fire skills
 { const sim = new Sim(); const p = sim.addPlayer('p2', 'T', 0, 'archer', null); p.level = 20; sim.recalc(p);
 const tick = n => { for (let i = 0; i < n; i++) { p.hp = p.maxHp; p.mp = p.maxMp; sim.tick(TICK); } sim.events.length = 0; };
