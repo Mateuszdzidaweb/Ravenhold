@@ -81,6 +81,10 @@ const KIND_ICON = { single: 'power', fork: 'power', cone: 'power', pierce: 'powe
 const BASE_ICON = { ...ICON };
 for (const [id, A] of Object.entries(ACTIVE)) if (A.el) ICON[id] = (TREE_ICON[id] || BASE_ICON[KIND_ICON[A.kind]] || '') + EL_MARK[A.el];
 export const icon = k => `<svg viewBox="0 0 48 48">${ICON[k] || ''}</svg>`;
+// skills with a painted icon (15 Nov 2026, the user's art: public/img/skills/<id>.webp, 256 px, transparent); the rest keep
+// their drawn one. Used wherever a skill's icon sits in HTML (the tree, the hotbar, the skill cards, loadouts, drag ghosts)
+const SKILL_ART = new Set(['power', 'explode', 'incend', 'larrow', 'kindle', 'vault', 'multi', 'meteor', 'rod', 'phoenix', 'mark', 'rain', 'orb', 'storm', 'gas', 'venom', 'leech', 'barrage', 'contagion', 'trap']);
+export const skillIcon = s => SKILL_ART.has(s) ? `<img class="skart" src="/img/skills/${s}.webp" alt="" draggable="false">` : icon(s);
 // small line/solid glyphs for the Dark fantasy HUD and windows (inherit currentColor)
 const MI = {
   shield: '<path d="M24 4 L41 10 Q41 32 24 44 Q7 32 7 10Z" fill="currentColor"/>',
@@ -311,7 +315,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     addEventListener('pointermove', mv); addEventListener('pointerup', up);
   }
   // hotbar: drag a bound skill to rebind or off the bar to clear
-  for (const k of BAR_KEYS) bar[k].addEventListener('pointerdown', e => { const s = S.me?.bar?.[k]; if (s && e.button === 0) startDrag(e, { barKey: k }, `<div class="slotg">${icon(s)}</div>`); });
+  for (const k of BAR_KEYS) bar[k].addEventListener('pointerdown', e => { const s = S.me?.bar?.[k]; if (s && e.button === 0) startDrag(e, { barKey: k }, `<div class="slotg">${skillIcon(s)}</div>`); });
 
   // weapons and shields show the icon rendered from their Blender model (look follows the item tier); the rest keep drawn icons
   const potIcon = (base, tier) => icon(base + (tier > 1 ? tier : ''));   // bottle sizes: small, medium, large
@@ -519,12 +523,12 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     b.innerHTML = `<div class="pts">Skill points: <b>${me.skillPts}</b> <small>· one per level · drag a learned skill onto the bar</small></div><div class="stree">${list.map(([s, A]) => {
       const r = me.skills[s] || 0, nextReq = rankReq(s, r + 1), can = me.skillPts > 0 && r < maxRank(s) && me.level >= nextReq;
       return `<div class="scard ${r ? 'known' : ''} ${me.level < A.req ? 'locked' : ''}" style="grid-row:${A.tier + 1};grid-column:${A.col + 1}" data-s="${s}">
-        <div class="sic">${icon(s)}</div><div class="sname">${A.name}</div><div class="srank">${r}/${maxRank(s)}</div>
+        <div class="sic">${skillIcon(s)}</div><div class="sname">${A.name}</div><div class="srank">${r}/${maxRank(s)}</div>
         <div class="sreq">${r < maxRank(s) ? `Next rank: level ${nextReq}` : 'Mastered'}</div><button class="splus" ${can ? '' : 'disabled'}>+</button></div>`; }).join('')}</div>`;
     b.querySelectorAll('.scard').forEach(d => { const s = d.dataset.s;
       d.addEventListener('pointerenter', e => showTextTip(skillTip(s), e)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
       d.querySelector('.splus').onclick = ev => { ev.stopPropagation(); send({ t: 'learn', s }); };
-      d.querySelector('.sic').addEventListener('pointerdown', e => { if (me.skills[s]) startDrag(e, { skill: s }, `<div class="slotg">${icon(s)}</div>`); }); });
+      d.querySelector('.sic').addEventListener('pointerdown', e => { if (me.skills[s]) startDrag(e, { skill: s }, `<div class="slotg">${skillIcon(s)}</div>`); }); });
   }
 
   // ---------------- passive tree (SVG)
@@ -679,7 +683,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const r = own ? me.skills[s] || 0 : 0, locked = me.level < A.req, nextReq = rankReq(s, r + 1), can = own && me.skillPts > 0 && r < maxRank(s) && me.level >= nextReq;
     const status = !own ? `${ui(MI.lock)}${CLASSES[A.cls].name} skill` : locked ? `${ui(MI.lock)}Unlocks: Level ${A.req}` : r >= maxRank(s) ? 'Mastered' : r ? `Next rank: level ${nextReq}` : 'Ready to learn';
     return `<div class="sk-card ${r ? 'known' : ''} ${locked || !own ? 'locked' : ''}" data-s="${s}">
-      <div class="sk-ic c-${A.cls}">${icon(s)}</div><div class="sk-name">${A.name}</div><div class="sk-rank">Rank ${r}/${maxRank(s)}</div>
+      <div class="sk-ic c-${A.cls}">${skillIcon(s)}</div><div class="sk-name">${A.name}</div><div class="sk-rank">Rank ${r}/${maxRank(s)}</div>
       <div class="sk-req ${locked ? 'lock' : ''}">${status}</div><div class="sk-desc">${A.desc}</div>
       <button class="sk-up" ${can ? '' : 'disabled'}>${ui(MI.up)}Upgrade (${own ? me.skillPts : 0})</button></div>`;
   }
@@ -699,7 +703,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const lastPick = [...PATH_LEVELS].reverse().find(l => picks[l]);
     if (!SK.stSel || !ACTIVE[SK.stSel] || ACTIVE[SK.stSel].cls !== 'archer') SK.stSel = lastPick ? PATHS[lastPick][picks[lastPick]] : 'power';
     const cell = (l, el) => { const s2 = PATHS[l][el], st = state(l, el), r = own ? me.skills[s2] || 0 : 0;
-      return `<div class="st2-cell ${st}${SK.stSel === s2 ? ' sel' : ''}${canRank(s2) ? ' up' : ''}" data-s="${s2}" style="--ec:${ST_COL[el]}"><div class="st2-ic">${icon(s2)}${st === 'locked' || st === 'passed' ? `<i class="st2-lock">${ui(MI.lock)}</i>` : ''}${canRank(s2) ? '<i class="st2-plus">+</i>' : ''}</div><div class="st2-tx"><b>${ACTIVE[s2].name}</b><span>${r} / ${maxRank(s2)}</span></div></div>`; };
+      return `<div class="st2-cell ${st}${SK.stSel === s2 ? ' sel' : ''}${canRank(s2) ? ' up' : ''}" data-s="${s2}" style="--ec:${ST_COL[el]}"><div class="st2-ic">${skillIcon(s2)}${st === 'locked' || st === 'passed' ? `<i class="st2-lock">${ui(MI.lock)}</i>` : ''}${canRank(s2) ? '<i class="st2-plus">+</i>' : ''}</div><div class="st2-tx"><b>${ACTIVE[s2].name}</b><span>${r} / ${maxRank(s2)}</span></div></div>`; };
     const head = el => { const n = count(el), m = n >= MASTERY_PICKS; return `<div class="st2-head${m ? ' mast' : ''}${n ? ' some' : ''}" data-el="${el}" style="--ec:${ST_COL[el]}"><i>${elGlyph(el)}</i><b>${ELEMENTS[el].name}</b><span>${m ? 'Mastered' : `${n} / ${PATH_LEVELS.length} Learned`}</span></div>`; };
     const rootR = own ? me.skills.power || 0 : 0;
     const open = PATH_LEVELS.reduce((a, l) => a + els.filter(el => state(l, el) === 'open').length, 0), learned = PATH_LEVELS.filter(l => picks[l]).length;
@@ -707,7 +711,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
         <div class="st2-title"><i></i><h2>Archer Skill Tree</h2><i></i></div>
         <p class="st2-sub">A specialisation tree for Archers, harnessing Fire, Lightning, Poison and Frost through precise marksmanship.</p>
         <div class="st2-view"><div class="st2-fit"><div class="st2-cam"><svg class="st2-links"></svg>
-          <div class="st2-root${SK.stSel === 'power' ? ' sel' : ''}" data-s="power"><div class="st2-ic">${icon('power')}</div><b>Power Shot</b><span>${rootR} / ${maxRank('power')}</span></div>
+          <div class="st2-root${SK.stSel === 'power' ? ' sel' : ''}" data-s="power"><div class="st2-ic">${skillIcon('power')}</div><b>Power Shot</b><span>${rootR} / ${maxRank('power')}</span></div>
           <div class="st2-heads"><span></span>${els.map(head).join('')}</div>
           ${PATH_LEVELS.map(l => `<div class="st2-row${own && me.level >= l ? ' on' : ''}"><div class="st2-lv">Lv ${l}</div>${els.map(el => cell(l, el)).join('')}</div>`).join('')}
         </div></div></div>
@@ -747,7 +751,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (st === 'got' && r < mr) { req.push([me.level >= rankReq(s2, r + 1), `Level ${rankReq(s2, r + 1)} for rank ${r + 1}`]); req.push([me.skillPts > 0, `A skill point (${me.skillPts} left)`]); }
     const M = el && MASTERY[el], mastered = el && count(el) >= MASTERY_PICKS;
     const cost = own ? respecCost(me) : 0, canReset = own && hasTreePicks(me);
-    det.innerHTML = `<div class="st2-art" style="--ec:${col}">${icon(s2)}</div><h2>${A.name}</h2><div class="st2-kind" style="--ec:${col}">${el ? elGlyph(el) + ELEMENTS[el].name : 'Archer'} <i>•</i> ${l ? ST_TIER[l] : 'Root'}</div>
+    det.innerHTML = `<div class="st2-art" style="--ec:${col}">${skillIcon(s2)}</div><h2>${A.name}</h2><div class="st2-kind" style="--ec:${col}">${el ? elGlyph(el) + ELEMENTS[el].name : 'Archer'} <i>•</i> ${l ? ST_TIER[l] : 'Root'}</div>
       <div class="st2-rank" style="--ec:${col}">Rank ${r} / ${mr}</div><p class="st2-desc">${A.desc}</p><div class="st2-btn" style="--ec:${col}">${btn}</div>
       ${req.length ? `<h4>Requirements</h4><ul class="st2-req">${req.map(([ok, t]) => `<li class="${ok ? 'ok' : ''}"><i>${ok ? '✓' : '✗'}</i>${t}</li>`).join('')}</ul>` : ''}
       ${M ? `<div class="st2-mastery${mastered ? ' on' : ''}" style="--ec:${col}"><b>${M.name}</b><span>${M.desc}</span><small>${mastered ? 'Yours: you have mastered ' + ELEMENTS[el].name + '.' : `Choose ${MASTERY_PICKS} ${ELEMENTS[el].name} skills to master it (${count(el)} so far).`}</small></div>` : ''}
@@ -757,7 +761,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     // cells: click to select; a learned skill's icon can be dragged to the hotbar
     grid.querySelectorAll('.st2-cell, .st2-root').forEach(c => { const id = c.dataset.s;
       c.addEventListener('click', () => { SK.stSel = id; renderSkillsDark(); });
-      c.querySelector('.st2-ic').addEventListener('pointerdown', e => { if (own && me.skills[id]) startDrag(e, { skill: id }, `<div class="slotg">${icon(id)}</div>`); }); });
+      c.querySelector('.st2-ic').addEventListener('pointerdown', e => { if (own && me.skills[id]) startDrag(e, { skill: id }, `<div class="slotg">${skillIcon(id)}</div>`); }); });
     grid.querySelectorAll('.st2-zoom button').forEach(b => b.onclick = () => { SK.stZoom = Math.max(0.55, Math.min(1.4, k + 0.1 * +b.dataset.z)); renderSkillsDark(); });
     grid.querySelector('.st2-rv').onclick = () => { SK.stZoom = null; renderSkillsDark(); };   // back to fitting the window
   }
@@ -782,7 +786,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       grid.querySelectorAll('.sk-card[data-s]').forEach(d => { const s2 = d.dataset.s;
         d.addEventListener('pointerenter', e => showTextTip(skillTip(s2), e)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
         d.querySelector('.sk-up').onclick = ev => { ev.stopPropagation(); send({ t: 'learn', s: s2 }); };
-        d.querySelector('.sk-ic').addEventListener('pointerdown', e => { if (own && me.skills[s2]) startDrag(e, { skill: s2 }, `<div class="slotg">${icon(s2)}</div>`); }); });
+        d.querySelector('.sk-ic').addEventListener('pointerdown', e => { if (own && me.skills[s2]) startDrag(e, { skill: s2 }, `<div class="slotg">${skillIcon(s2)}</div>`); }); });
       const mt = wSk.querySelector('.sk-skills .sk-tree'); makeTreeView(mt, treeSvg(me), false); bindTree(mt, me);
     } else if (SK.tab === 'passive') {
       const t = wSk.querySelector('.sk-passive .sk-tree'); makeTreeView(t, treeSvg(me), true); bindTree(t, me);
@@ -799,7 +803,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     } else {
       const rows = wSk.querySelector('.sk-lrows'); L.sets[L.active] = { ...me.bar };
       rows.innerHTML = [0, 1, 2].map(i => { const set = L.sets[i];
-        return `<div class="sk-lrow ${i === L.active ? 'sel' : ''}"><b>Loadout ${i + 1}</b>${i === L.active ? '<small>Active</small>' : ''}<div class="sk-lslots">${BAR_KEYS.map(k => `<div class="sk-lslot"><span>${k === 'rmb' ? 'RMB' : k.slice(1)}</span>${set?.[k] ? icon(set[k]) : ''}</div>`).join('')}</div>
+        return `<div class="sk-lrow ${i === L.active ? 'sel' : ''}"><b>Loadout ${i + 1}</b>${i === L.active ? '<small>Active</small>' : ''}<div class="sk-lslots">${BAR_KEYS.map(k => `<div class="sk-lslot"><span>${k === 'rmb' ? 'RMB' : k.slice(1)}</span>${set?.[k] ? skillIcon(set[k]) : ''}</div>`).join('')}</div>
           <button data-l="${i}" ${i === L.active ? 'disabled' : ''}>${set ? 'Equip' : 'Use (empty)'}</button></div>`; }).join('');
       rows.querySelectorAll('button[data-l]').forEach(bt => bt.onclick = () => useLoadout(+bt.dataset.l));
     }
@@ -809,7 +813,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function renderBar() {
     const me = S.me; if (!me) return;
     bar.lmb.querySelector('.ic').innerHTML = icon(me.stats.weapon || 'attack');
-    for (const k of BAR_KEYS) { const s = ACTIVE[me.bar[k]] ? me.bar[k] : null; bar[k].querySelector('.ic').innerHTML = s ? icon(s) : ''; bar[k].classList.toggle('empty', !s); }
+    for (const k of BAR_KEYS) { const s = ACTIVE[me.bar[k]] ? me.bar[k] : null; bar[k].querySelector('.ic').innerHTML = s ? skillIcon(s) : ''; bar[k].classList.toggle('empty', !s); }
     const count = b => me.inv.filter(x => x && x.base === b).reduce((a, x) => a + x.qty, 0);
     bar.q.querySelector('.qty').textContent = `${count('hp_potion')}/${BELT}`; bar.e.querySelector('.qty').textContent = `${count('mp_potion')}/${BELT}`;
     for (const [btn, b] of [[bar.q, 'hp_potion'], [bar.e, 'mp_potion']]) { const t = Math.max(0, ...me.inv.filter(x => x && x.base === b).map(potionTier)) || me.ptier?.[b] || 1;
@@ -830,7 +834,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const rc = bar.space.querySelector('.cd'), rv = me.roll || 0; rc.style.background = rv > 0 ? `conic-gradient(#000b ${rv / 1.1 * 360}deg, transparent 0)` : 'none';
     for (const k of ['q', 'e']) { const c = bar[k].querySelector('.cd'); c.style.background = me.pot > 0 ? `conic-gradient(#000b ${me.pot / 0.8 * 360}deg, transparent 0)` : 'none'; }
     if (hud) { const key = (me.buffs || []).map(b2 => b2.s + Math.ceil(b2.t)).join();
-      if (key !== S.buffKey) { S.buffKey = key; hud.querySelector('.hb-buffs').innerHTML = (me.buffs || []).map(b2 => `<div class="hb-buff" title="${ACTIVE[b2.s]?.name || ''}">${icon(b2.s)}<b>${Math.ceil(b2.t)}</b></div>`).join(''); } }
+      if (key !== S.buffKey) { S.buffKey = key; hud.querySelector('.hb-buffs').innerHTML = (me.buffs || []).map(b2 => `<div class="hb-buff" title="${ACTIVE[b2.s]?.name || ''}">${skillIcon(b2.s)}<b>${Math.ceil(b2.t)}</b></div>`).join(''); } }
   }
   // life, mana, level and xp on the bottom bar (called by the game every frame)
   let vitKey = '';
