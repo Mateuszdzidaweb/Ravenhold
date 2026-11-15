@@ -7,7 +7,7 @@ import { CHEST, CHEST_RULES, chestLoot } from './chests.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, questRewardItem } from './quests.js';
 import { findPath, walkable, toCell, nearestFree, cellCenter, lineOfSight } from './path.js';
 import { CAVE, CAVE_MONSTERS, baseZone, inCave, DUNGEONS, dungeonOf } from './dungeon.js';
-import { BELT, POTION_TIERS, POTION_TIME, potionAmount, potionTier } from './items.js';
+import { BELT, POTION_TIERS, POTION_TIME, potionAmount, potionTier, MATS, canSalvage, salvageYield, forgeMats } from './items.js';
 import { LEGENDARIES, SLOTS, BASES, genItem, genPotion, canForge, forgeCost, forgeChance, upOf, itemName, rollLoot, vendorStock, canEquip, sellPrice, buyPrice, POTIONS, canReroll, rerollCost, rerollValues, itemQuality } from './items.js';
 import { CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, computeStats, armourDR, aimOf, respecCost, hasTreePicks, PATH_LEVELS, PATHS, TALENT, MASTERY, masteries, canPickPath } from './skills.js';
 
@@ -166,6 +166,8 @@ export class Sim {
     c.open = true; c.t = CHEST_RULES.linger; this.chestVer++;
     const L = c.dg ? (this.dungeons.get(c.dg)?.level ?? p.level) : p.level;
     const drops = chestLoot(c.kind, L, { mf: p.S.mf, gf: p.S.gf, cls: p.cls });
+    if (c.kind === 'iron') drops.push(...this.matDrops(L, [3, 6], 0.1)); else if (Math.random() < 0.6) drops.push(...this.matDrops(L, [2, 4], 0));   // salvage materials
+    for (const d of drops) this.retier(p, d.item);   // potions in your size
     // spilled in a fan in front of the lid
     drops.forEach((d, i) => { const a = c.rot + (i - (drops.length - 1) / 2) * 0.55, r = 1.1 + (i % 2) * 0.35; this.dropLoot(c.zone, c.x + Math.sin(a) * r, c.z + Math.cos(a) * r, d); });
     this.events.push({ e: 'chestopen', id: p.id, cid: c.id, x: c.x, z: c.z, k: c.kind });
@@ -384,6 +386,7 @@ export class Sim {
     drops.push({ item: genItem(L, { rarity: Math.random() < 0.1 ? 2 : 1, cls: Math.random() < 0.75 ? p.cls : undefined }) });
     drops.push({ item: genItem(L, { mf: p.S.mf + 60, cls: Math.random() < 0.6 ? p.cls : undefined }) });
     drops.push({ item: genPotion('hp_potion', 2) }); if (Math.random() < 0.5) drops.push({ item: genPotion('mp_potion', 1) });
+    drops.push(...this.matDrops(L, [4, 8], 0.15));   // scrap, and now and then a Golden Stone
     if (!t.dg) this.stoneDue.push(this.time + rnd(RIFT.respawn[0], RIFT.respawn[1]));   // another turns up somewhere else
     return drops;
   }
@@ -640,12 +643,16 @@ export class Sim {
   // items with a big bonus to rarity
   // a guardian's drop: better than an elite's (a Unique for your class, 15% a Legendary, one more item with +100% rarity);
   // its Frost Rune drops separately (dgKill)
+  // materials in a drop (15 Nov 2026): Iron Scrap [min, max] (more at higher levels), and a chance of Golden Stones
+  matDrops(L, scrap, gstone) { const out = [], k = 1 + L / 30, n = Math.round(rnd(scrap[0], scrap[1]) * k);
+    if (n > 0) out.push({ mat: 'scrap', n }); const g = Math.floor(gstone) + (Math.random() < gstone % 1 ? 1 : 0); if (g > 0) out.push({ mat: 'gstone', n: g }); return out; }
   miniLoot(p, t) {
     const L = t.level, drops = [{ gold: Math.round(rnd(22, 34) * L * (1 + p.S.gf / 100)) }];
     const own = Object.keys(LEGENDARIES).find(k => LEGENDARIES[k].boss === t.kind);   // its own Legendary, now and then
     drops.push({ item: own && Math.random() < BOSS_LEG_CHANCE.mini ? genItem(L, { leg: own, cls: p.cls }) : genItem(L, { rarity: Math.random() < 0.15 ? 3 : 2, cls: p.cls }) });
     drops.push({ item: genItem(L, { mf: p.S.mf + 100, cls: Math.random() < 0.7 ? p.cls : undefined }) });
     if (Math.random() < 0.5) drops.push({ item: genPotion('hp_potion', 1) });
+    drops.push(...this.matDrops(L, [8, 12], 0.3));   // a guardian: some scrap, now and then a Golden Stone
     return drops;
   }
   bossLoot(p, t) {
@@ -654,6 +661,7 @@ export class Sim {
     drops.push({ item: own && Math.random() < BOSS_LEG_CHANCE.boss ? genItem(L, { leg: own, cls: p.cls }) : genItem(L, { rarity: Math.random() < 0.3 ? 3 : 2, cls: p.cls }) });
     for (let i = 0; i < 3; i++) drops.push({ item: genItem(Math.max(1, L + Math.floor(rnd(0, 3))), { mf: p.S.mf + 150, cls: Math.random() < 0.7 ? p.cls : undefined }) });
     drops.push({ item: genPotion('hp_potion', 2) });
+    drops.push(...this.matDrops(L, [15, 25], 1.5));   // a boss: a pile of scrap, a Golden Stone and half the time another
     return drops;
   }
 
@@ -687,7 +695,8 @@ export class Sim {
     else { p.equip.weapon = genItem(1, { base: 'bow', rarity: 0 }); p.skills.power = 1; p.bar.rmb = 'power'; }
     p.skillPts = 0;
     p.equip.body = genItem(1, { base: 'body', rarity: 0 });
-    p.ptier = { hp_potion: 1, mp_potion: 1 };   // the potion size you've reached (bigger bottles are bought from Mira)
+    p.ptier = { hp_potion: 1, mp_potion: 1 };
+    p.mats = { scrap: 0, gstone: 0 };   // salvage materials (Iron Scrap, Golden Stones)   // the potion size you've reached (bigger bottles are bought from Mira)
     this.addToInv(p, genPotion('hp_potion', 4)); this.addToInv(p, genPotion('mp_potion', 3));
     p.vendor = vendorStock(1, cls);
     if (save) this.restore(p, save);
@@ -714,7 +723,7 @@ export class Sim {
     this.tally(p);
     return { v: SAVE_VERSION, pos: this.placeOf(p), name: p.name, cls: p.cls, look: p.look, level: p.level, xp: Math.floor(p.xp), gold: p.gold, kills: p.kills, play: p.play,
       quests: p.quests, qstate: p.qstate, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts,
-      passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, tree: TREE_VERSION, vendor: p.vendor, clears: p.clears || {}, ptier: p.ptier, savedAt: Date.now() };
+      passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, tree: TREE_VERSION, vendor: p.vendor, clears: p.clears || {}, ptier: p.ptier, mats: p.mats, savedAt: Date.now() };
   }
   restore(p, s) {
     const num = (v, d, lo = 0, hi = 1e9) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : d;
@@ -731,6 +740,7 @@ export class Sim {
     for (const base of ['hp_potion', 'mp_potion']) { let have = 0;
       for (let i = 0; i < p.inv.length; i++) { const it = p.inv[i]; if (!it || it.base !== base) continue; it.tier = potionTier(it); const keep = Math.max(0, Math.min(it.qty, BELT - have));
         if (keep < it.qty) p.gold += sellPrice({ ...it, qty: it.qty - keep }); have += keep; if (keep) it.qty = keep; else p.inv[i] = null; } }
+    if (s.mats && typeof s.mats === 'object') p.mats = { scrap: num(s.mats.scrap, 0), gstone: num(s.mats.gstone, 0) };
     if (s.ptier && typeof s.ptier === 'object') for (const b of ['hp_potion', 'mp_potion']) p.ptier[b] = num(s.ptier[b], 1, 1, POTION_TIERS.length);
     for (const it of p.inv) if (it?.slot === 'potion') p.ptier[it.base] = Math.max(p.ptier[it.base] || 1, potionTier(it));   // at least the size you carry
     if (s.equip && typeof s.equip === 'object') for (const k of SLOTS) p.equip[k] = s.equip[k] && typeof s.equip[k] === 'object' ? s.equip[k] : null;
@@ -882,11 +892,23 @@ export class Sim {
       const deny = msg => this.events.push({ e: 'deny', id: p.id, msg });
       if (!nearVendor('smith')) return deny('Stand at Oswin the Smith to use the forge');
       if (!valid(m.a)) return; const A = get(m.a); if (!canForge(A)) return deny(A && upOf(A) >= 9 ? 'That item is fully forged' : 'That cannot be forged');
-      const cost = forgeCost(A); if (p.gold < cost) return deny(`Forging costs ${cost} gold`);
-      const before = upOf(A), ok = Math.random() * 100 < forgeChance(A); p.gold -= cost;
+      const cost = forgeCost(A), need = forgeMats(A), have = p.mats; if (p.gold < cost) return deny(`Forging costs ${cost} gold`);
+      if (have.scrap < need.scrap) return deny(`Forging needs ${need.scrap} Iron Scrap (you have ${have.scrap})`);
+      if (have.gstone < need.gstone) return deny(`Forging needs ${need.gstone} Golden Stone${need.gstone > 1 ? 's' : ''} (you have ${have.gstone})`);
+      const before = upOf(A), ok = Math.random() * 100 < forgeChance(A); p.gold -= cost; have.scrap -= need.scrap; have.gstone -= need.gstone;
       A.up = ok ? before + 1 : Math.max(0, before - 1); if (!A.up) delete A.up;
       if (m.a.c === 'eq') this.recalc(p); p.dirty = true;
       this.events.push({ e: 'forge', id: p.id, ok, from: before, up: upOf(A), name: itemName(A), cost, uid: A.uid });
+    } else if (m.op === 'salvage' || m.op === 'salvageAll') {   // Oswin breaks gear down into materials (shared/items.js salvageYield)
+      const deny = msg => this.events.push({ e: 'deny', id: p.id, msg });
+      if (!nearVendor('smith')) return deny('Stand at Oswin the Smith to salvage');
+      const idx = m.op === 'salvage' ? (Number.isInteger(m.i) && m.i >= 0 && m.i < p.inv.length ? [m.i] : []) : p.inv.map((it, i) => i).filter(i => canSalvage(p.inv[i]) && p.inv[i].rarity <= 1);   // "all": every Normal and Rare in the bag
+      const got = { scrap: 0, gstone: 0, n: 0 };
+      for (const i of idx) { const it = p.inv[i]; if (!canSalvage(it)) continue; const y = salvageYield(it);
+        got.scrap += y.scrap; got.gstone += y.gstone + (Math.random() < y.chance ? 1 : 0); got.n++; p.inv[i] = null; }
+      if (!got.n) return deny(m.op === 'salvage' ? 'That cannot be salvaged' : 'No Normal or Rare items in your bag');
+      p.mats.scrap += got.scrap; p.mats.gstone += got.gstone; p.dirty = true;
+      this.events.push({ e: 'salvage', id: p.id, ...got });
     } else if (m.op === 'reroll') {   // Oswin rolls every affix of an item again, within its range (shared/items.js rerollValues)
       const deny = msg => this.events.push({ e: 'deny', id: p.id, msg });
       if (!nearVendor('smith')) return deny('Stand at Oswin the Smith to use the forge');
@@ -1528,6 +1550,7 @@ export class Sim {
       else if (Math.hypot(p.x - l.x, p.z - l.z) < 1.3) {
         p.pickup = null;
         if (l.gold) { p.gold += l.gold; this.loot.delete(l.id); this.events.push({ e: 'gold', id: p.id, amt: l.gold }); p.dirty = true; }
+        else if (l.mat) { p.mats[l.mat] = (p.mats[l.mat] || 0) + l.n; this.loot.delete(l.id); this.events.push({ e: 'picked', id: p.id, n: `${MATS[l.mat].name} ×${l.n}`, r: l.mat === 'gstone' ? 2 : 0 }); p.dirty = true; }
         else if (l.qi) { // a quest item: only the player it dropped for, and only while the quest still wants it
           if (l.owner !== p.id) this.events.push({ e: 'deny', id: p.id, msg: 'That is not yours' });
           else if (l.rune) { this.loot.delete(l.id); this.takeRune(p); }
@@ -1666,7 +1689,7 @@ export class Sim {
       ents.push(o);
     }
     const loot = [];
-    for (const l of this.loot.values()) loot.push(l.gold ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), g: l.gold } : l.qi ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), qi: l.qi, o: l.owner } : { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), n: itemName(l.item), r: l.item.rarity, b: l.item.base, q: l.item.qty, lv: l.item.lvl });
+    for (const l of this.loot.values()) loot.push(l.gold ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), g: l.gold } : l.mat ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), m: l.mat, mn: l.n } : l.qi ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), qi: l.qi, o: l.owner } : { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), n: itemName(l.item), r: l.item.rarity, b: l.item.base, q: l.item.qty, lv: l.item.lvl });
     const tps = [];   // open town portals, both ends: [owner id, owner name, zone, x, z, 1 if the town end]
     for (const e of this.ents.values()) if (e.kind === 'player' && e.tp) { const T = e.tp;
       tps.push([e.id, e.name, 'town', +T.home.x.toFixed(2), +T.home.z.toFixed(2), 1], [e.id, e.name, T.from.zone, +T.from.x.toFixed(2), +T.from.z.toFixed(2), 0]); }
@@ -1683,7 +1706,7 @@ export class Sim {
     const D = p.dg && this.dungeons.get(p.dg); me.dg = D ? { k: D.killed, n: D.total, ph: D.phase, dk: D.key, ...(D.home && { ho: [D.home.x, D.home.z] }), ...(D.ob && { br: D.ob.br, open: Object.keys(D.ob.open), ru: D.ob.runes, mini: D.ob.minis }), ...(D.boss?.bs?.phase && D.boss.hp > 0 && { bp: D.boss.bs.phase, ba: D.boss.armour ? 1 : 0 }) } : null;   // the cave's objective, for the tracker
     if (p.dirty) {
       p.dirty = false;
-      Object.assign(me, { full: true, name: p.name, cls: p.cls, level: p.level, gold: p.gold, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts,
+      Object.assign(me, { full: true, name: p.name, cls: p.cls, level: p.level, gold: p.gold, mats: p.mats, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts,
         passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, stats: p.S, vendor: p.vendor, pvp: p.pvp, quests: p.quests, qstate: p.qstate });
     }
     return me;

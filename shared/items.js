@@ -272,6 +272,24 @@ export const upOf = it => Math.max(0, Math.min(FORGE.max, (it && it.up) | 0));
 export const forgeChance = it => FORGE.chance[upOf(it)] ?? 0;   // % to reach the next level
 export const forgeCost = it => Math.round((12 + it.lvl * 5) * (1 + (RARITY[it.rarity].value - 1) * 0.12) * Math.pow(1.55, upOf(it)));
 export const canForge = it => !!it && it.slot !== 'potion' && upOf(it) < FORGE.max;
+// ---- materials and salvage (15 Nov 2026). Oswin breaks gear down into Iron Scrap; Unique and Legendary gear can also
+// give up a Golden Stone. Forging costs Iron Scrap on top of gold, and Unique and Legendary gear Golden Stones too.
+// They also drop from bosses and guardians, Rift Stones and chests (Sim.matDrops). Kept as counts (p.mats), not in the bag.
+export const MATS = {
+  scrap: { name: 'Iron Scrap', col: '#c8beb0', desc: 'Metal salvaged from gear. Oswin needs it for every forging.' },
+  gstone: { name: 'Golden Stone', col: '#f2c84a', desc: 'A rare stone found in Unique and Legendary gear. Needed to forge them.' },
+};
+const SALVAGE = { scrap: [2, 4, 8, 14], gstone: [0, 0, 0.35, 1.35] };   // Iron Scrap by rarity at item level 1; Golden Stones: the whole part is certain, the rest a chance
+export const canSalvage = it => !!it && it.slot !== 'potion' && !it.qi;
+// what salvaging an item gives: { scrap, gstone (certain), chance (of one more) }
+export function salvageYield(it) {
+  const r = Math.max(0, Math.min(3, it.rarity | 0)), g = SALVAGE.gstone[r];
+  return { scrap: Math.round(SALVAGE.scrap[r] * (1 + (it.lvl || 1) / 15)) + 2 * upOf(it), gstone: Math.floor(g), chance: +(g % 1).toFixed(2) };
+}
+// what the next forging costs besides gold: Iron Scrap for everything, Golden Stones for Unique (1, 2, 3 as it climbs) and Legendary (one more)
+export function forgeMats(it) {
+  const up = upOf(it); return { scrap: Math.round((3 + 3 * up) * (1 + (it.lvl || 1) / 30)), gstone: it.rarity >= 2 ? 1 + Math.floor(up / 3) + (it.rarity >= 3 ? 1 : 0) : 0 };
+}
 export const itemName = it => (upOf(it) ? `+${upOf(it)} ` : '') + it.name;
 // an item's numbers at a forge level: weapon damage, base armour, its bonuses (scaled on necklaces only)
 export function forged(it, up = upOf(it)) {

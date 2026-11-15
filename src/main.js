@@ -22,7 +22,7 @@ import { SKILLS, ENEMY } from '../shared/sim.js';
 import { VENDORS, REGIONS, DAY as DAYC, dayLight } from '../shared/world.js';
 import { ACTIVE, CLASSES, ELEMENTS, aimOf } from '../shared/skills.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, npcQuests, questRewardItem } from '../shared/quests.js';
-import { RARITY } from '../shared/items.js';
+import { RARITY, MATS } from '../shared/items.js';
 import { createGameUI, icon } from './ui/game-ui.js';
 import { createWorldMap, zoneArt, zoneArtReady } from './ui/world-map.js';
 import { createQuestJournal, rewardHtml, objectivesHtml } from './ui/quest-journal.js';
@@ -318,8 +318,11 @@ const QI = { sack: new THREE.SphereGeometry(0.16, 10, 8), knot: new THREE.Cylind
   cloth: new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: 0.9, emissive: 0x3a2400, emissiveIntensity: 0.4 }),
   glow: new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }) };
 const RUNE = { geo: new THREE.OctahedronGeometry(0.22, 0), mat: new THREE.MeshStandardMaterial({ color: 0xbff2ff, emissive: 0x40b8ff, emissiveIntensity: 2, roughness: 0.2, flatShading: true }), beam: new THREE.MeshBasicMaterial({ color: 0x7fd4ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }) };
+const MATM = { scrap: new THREE.MeshStandardMaterial({ color: 0x8a847a, roughness: 0.6, metalness: 0.7 }), gstone: new THREE.MeshStandardMaterial({ color: 0xf2c84a, emissive: 0xb07a10, emissiveIntensity: 1.4, roughness: 0.25, flatShading: true }), box: new THREE.BoxGeometry(0.16, 0.06, 0.1) };   // salvage materials on the ground
 function lootMesh(l) {
   const g = new THREE.Group();
+  if (l.m === 'gstone') { const s = new THREE.Mesh(RUNE.geo, MATM.gstone); s.userData.sharedGeo = true; s.scale.set(0.8, 1.3, 0.8); s.position.y = 0.3; const b = new THREE.Mesh(QI.beam, QI.glow); b.position.y = 1.3; g.add(s, b); return g; }   // a Golden Stone: a glowing gold crystal in a beam
+  if (l.m) { for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(MATM.box, MATM.scrap); c.position.set((Math.random() - 0.5) * 0.25, 0.03 + (i > 2 ? 0.05 : 0), (Math.random() - 0.5) * 0.25); c.rotation.y = Math.random() * 3; c.castShadow = true; g.add(c); } return g; }   // Iron Scrap: a few bits of metal
   if (l.qi === 'Frost Rune') { const r = new THREE.Mesh(RUNE.geo, RUNE.mat); r.scale.y = 1.5; r.position.y = 0.45; const b = new THREE.Mesh(QI.beam, RUNE.beam); b.position.y = 1.3; g.add(r, b); return g; }   // a Frost Rune: a glowing blue stone in a beam
   if (l.qi) { const s = new THREE.Mesh(QI.sack, QI.cloth); s.scale.y = 0.8; s.position.y = 0.13; s.castShadow = true; const k = new THREE.Mesh(QI.knot, QI.cloth); k.position.y = 0.28; const b = new THREE.Mesh(QI.beam, QI.glow); b.position.y = 1.3; g.add(s, k, b); return g; }
   if (l.g) { for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 10), COIN); c.position.set((Math.random() - 0.5) * 0.25, 0.02 + i * 0.012, (Math.random() - 0.5) * 0.25); c.rotation.set(Math.random() * 0.4, 0, Math.random() * 0.4); g.add(c); } return g; }
@@ -343,8 +346,8 @@ function syncLoot(list) {
     if (l.qi && l.o !== myId) continue; // someone else's quest item
     seen.add(l.id); if (lootViews.has(l.id)) continue;
     const mesh = lootMesh(l); mesh.position.set(l.x, 0, l.z); scene.add(mesh);
-    const el = document.createElement('div'); el.className = l.qi ? 'loot qitem' : 'loot r' + (l.g ? 0 : l.r);
-    el.style.color = l.qi === 'Frost Rune' ? '#9fdcff' : l.qi ? '#ffd27a' : l.g ? '#f2d24a' : RARITY[l.r].color; el.textContent = l.qi ? `◆ ${l.qi}` : l.g ? `${l.g} Gold` : (l.q > 1 ? `${l.n} ×${l.q}` : l.n);
+    const el = document.createElement('div'); el.className = l.qi ? 'loot qitem' : l.m ? 'loot mat ' + l.m : 'loot r' + (l.g ? 0 : l.r);
+    el.style.color = l.qi === 'Frost Rune' ? '#9fdcff' : l.qi ? '#ffd27a' : l.g ? '#f2d24a' : l.m ? MATS[l.m].col : RARITY[l.r].color; el.textContent = l.qi ? `◆ ${l.qi}` : l.g ? `${l.g} Gold` : l.m ? `${MATS[l.m].name} ×${l.mn}` : (l.q > 1 ? `${l.n} ×${l.q}` : l.n);
     el.onclick = ev => { ev.stopPropagation(); net?.send({ t: 'pickup', id: l.id }); };
     el.onpointerdown = ev => ev.stopPropagation();
     $('labels').appendChild(el);
@@ -683,6 +686,7 @@ function handleEvent(e) {
     case 'lvl': if (mine) snd.ui('levelup', { gain: 1 }); if (v) { fx.levelUp(headPos(v, 0)); if (mine) toast(`Level ${e.lvl}<br><small style="font-size:18px">+1 skill point · +1 passive point · the smith has new stock</small>`); else log(`${esc(v.d.n)} reached level ${e.lvl}.`, 'sys'); } break;
     case 'nomana': if (mine) { notice('Not enough mana'); snd.ui('deny'); } break;
     case 'reroll': if (mine) { snd.ui('anvil', { gain: 1, rate: 1.15 }); ui.rerollResult?.(e); log(`Oswin rerolls <b>${esc(e.name)}</b>: quality ${e.from}% → ${e.to}%.`, 'loot'); } break;
+    case 'salvage': if (mine) { snd.ui('anvil', { gain: 0.9, rate: 0.85 }); ui.salvageResult?.(e); log(`Oswin breaks down ${e.n} item${e.n > 1 ? 's' : ''}: <b>+${e.scrap} Iron Scrap</b>${e.gstone ? `, <b style="color:#f2c84a">+${e.gstone} Golden Stone${e.gstone > 1 ? 's' : ''}</b>` : ''}.`, 'loot'); } break;
     case 'forge': if (mine) { snd.ui(e.ok ? 'anvil' : 'crack', { gain: 1 }); ui.forgeResult?.(e); if (e.ok) log(`The forge holds: <b>${esc(e.name)}</b>.`, 'loot'); else log(`The forging failed${e.up < e.from ? `; it fell back to <b>+${e.up}</b>` : ''}.`, 'sys'); } break;
     case 'nostam': if (mine) { snd.ui('deny'); notice('Too winded to roll'); ui.winded?.(); } break;
     case 'questaccept': if (mine) { snd.ui('page'); log(`Quest accepted: <b>${QUESTS[e.q].title}</b>`, 'quest'); if (QUESTS[e.q].auto) toast(`${QUESTS[e.q].title}<br><small style="font-size:18px">${QUESTS[e.q].steps[0].text}</small>`); } break;

@@ -937,3 +937,14 @@ img.skart { display: block; width: 100%; height: 100%; object-fit: contain; poin
 .st2-ic > img.skart { width: 50px; height: 50px; } .st2-root .st2-ic > img.skart { width: 48px; height: 48px; } .st2-art > img.skart { width: 104px; height: 104px; }
 .st2-cell.locked .st2-ic > img.skart, .st2-cell.passed .st2-ic > img.skart { opacity: .4; filter: grayscale(.85); }
 
+/* salvage materials (15 Nov 2026): the line under the bag, the shop and the forge; the forge's costs; the Salvage tab */
+.goldline .mats { display: inline-flex; align-items: center; gap: 4px; margin-left: 14px; color: #c8beb0; } .goldline .mats b { color: #e8e0d0; } .goldline .mats.g b { color: #f2c84a; }
+.goldline .mats svg { width: 18px; height: 18px; }
+.fneed { display: flex; gap: 14px; justify-content: center; margin: 8px 0 6px; font: 600 15px 'Alegreya Sans'; color: #e8dcc0; }
+.fneed span { display: inline-flex; align-items: center; gap: 4px; } .fneed svg { width: 18px; height: 18px; } .fneed small { color: #8a7e68; font-weight: 400; } .fneed .r { color: #e05a4a; }
+.vgrid.salv .vcell em.sy { color: #c8beb0; } .vgrid.salv .vcell em.sy i { font-style: normal; color: #f2c84a; margin-left: 2px; }
+.vgrid.salv .vcell.ask { outline: 2px solid #e0a040; box-shadow: 0 0 10px #e0a04088; }
+.vgrid.salv .sask { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; font: 700 10px 'Alegreya Sans'; font-style: normal; color: #fff; background: #000a; pointer-events: none; }
+.sall { display: block; margin: 22px auto 6px; padding: 7px 16px; font: 600 13px 'Cinzel'; color: #e8dcc0; background: linear-gradient(#2a1f14, #120d08); border: 1px solid #8a6a3a; cursor: pointer; }
+.sall svg { width: 16px; height: 16px; vertical-align: -3px; } .sall:disabled { opacity: .45; cursor: default; }
+.loot.mat.gstone { text-shadow: 0 0 6px #f2c84a88, 0 1px 2px #000; }

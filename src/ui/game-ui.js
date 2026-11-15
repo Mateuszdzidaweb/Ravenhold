@@ -1,6 +1,6 @@
 // In-game interface: character/inventory, vendors, active skill tree, passive tree, hotbar, tooltips, drag & drop.
 // The UI never changes game state itself — every action is a request to the server.
-import { BELT, POTION_TIERS, genPotion, potionTier } from '../../shared/items.js';
+import { BELT, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats } from '../../shared/items.js';
 import { SLOTS, RARITY, BASES, POTIONS, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, itemQuality, qualityTier, canReroll, rerollCost } from '../../shared/items.js';
 import { ATTR, BRANCHES, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
 import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
@@ -30,6 +30,8 @@ const ICON = {
   mp_potion: '<g transform="translate(24 28) scale(.78) translate(-24 -26)"><path d="M20 6 H28 V14 Q38 19 38 29 Q38 42 24 42 Q10 42 10 29 Q10 19 20 14Z" fill="#0a1a4a" stroke="#222"/><path d="M13 29 Q24 25 35 29 Q35 39 24 39 Q13 39 13 29Z" fill="#3a6aff"/><rect x="20" y="3" width="8" height="5" rx="1" fill="#7a5230"/></g>',
   mp_potion2: '<path d="M19 6 H29 V12 Q36 13 36 20 V38 Q36 44 30 44 H18 Q12 44 12 38 V20 Q12 13 19 12Z" fill="#0a1a4a" stroke="#222"/><path d="M14 25 H34 V38 Q34 42 30 42 H18 Q14 42 14 38Z" fill="#3a6aff"/><rect x="18.5" y="2" width="11" height="6" rx="1.5" fill="#7a5230"/><path d="M16 17 V36" stroke="#fff6" stroke-width="2"/>',
   mp_potion3: '<path d="M18 7 H30 V12 Q45 18 45 31 Q45 47 24 47 Q3 47 3 31 Q3 18 18 12Z" fill="#0a1a4a" stroke="#222"/><path d="M6 30 Q24 24 42 30 Q42 44 24 44 Q6 44 6 30Z" fill="#3a6aff"/><rect x="17" y="2" width="14" height="7" rx="2" fill="#7a5230"/><rect x="17" y="10" width="14" height="3" fill="#c9a24a"/><path d="M10 22 Q8 30 11 37" stroke="#fff6" stroke-width="2.5" fill="none"/>',
+  scrap: '<path d="M8 32 L20 26 L30 30 L18 36Z" fill="#8a847a" stroke="#222"/><path d="M8 32 L18 36 L18 41 L8 37Z" fill="#5a554e" stroke="#222"/><path d="M18 36 L30 30 L30 35 L18 41Z" fill="#6e6860" stroke="#222"/><path d="M22 20 L34 15 L42 19 L30 24Z" fill="#a8a296" stroke="#222"/><path d="M30 24 L42 19 L42 24 L30 29Z" fill="#7a746a" stroke="#222"/><path d="M14 14 L22 10 L27 14 L20 18Z" fill="#9a948a" stroke="#222"/>',
+  gstone: '<path d="M24 4 L38 18 L24 44 L10 18Z" fill="#c8901a" stroke="#3a2600" stroke-width="1.5"/><path d="M24 4 L30 18 L24 44 L18 18Z" fill="#f2c84a"/><path d="M10 18 H38" stroke="#7a5208" stroke-width="1.5"/><path d="M24 8 L20 17" stroke="#fff6c0" stroke-width="2"/>',
   gold: '<ellipse cx="22" cy="30" rx="12" ry="6" fill="#a8801a"/><ellipse cx="22" cy="27" rx="12" ry="6" fill="#e0b84a"/><ellipse cx="28" cy="21" rx="11" ry="5.5" fill="#f0c860" stroke="#a8801a"/>',
   // skills
   attack: '<path d="M8 40 L34 10 M40 40 L14 10" stroke="#ddd" stroke-width="4"/><path d="M8 32 L16 40 M40 32 L32 40" stroke="#c9a24a" stroke-width="4"/>',
@@ -366,7 +368,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
         <div><span>Item rarity</span><b>+${st.mf}%</b></div><div><span>Gold found</span><b>+${st.gf}%</b></div>
       </div>
       <div class="bag">${Array.from({ length: INV_SIZE }, (_, i) => `<div class="cell" data-c="inv" data-i="${i}">${cellHtml(me.inv[i])}</div>`).join('')}</div>
-      <div class="goldline">${icon('gold')}<b>${me.gold}</b> gold</div>`;
+      ${goldLine(me)}`;
     b.querySelector('.figure').replaceWith(figBox);
     updatePreview(me);
     b.querySelectorAll('.eq').forEach(d => bindItemCell(d, me.equip[d.dataset.i], { c: 'eq', i: d.dataset.i }, 'equipped'));
@@ -455,10 +457,11 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function renderVendor() {
     if (!S.vendor || !S.me) return; const b = wVen.querySelector('.gwb'), me = S.me;
     if (S.vendor.id === 'smith' && S.venTab === 'forge') return renderForge(b, me);
+    if (S.vendor.id === 'smith' && S.venTab === 'salvage') return renderSalvage(b, me);
     const list = S.vendor.kind === 'potions' ? POTION_TIERS.flatMap((T, i) => ['hp_potion', 'mp_potion'].map(b => genPotion(b, 1, i + 1))) : me.vendor;   // Small, Medium, Large: [hp, mp] each
     b.innerHTML = `<div class="vhint">${S.vendor.kind === 'potions' ? `Potions and remedies. Your belt holds ${BELT} of each; a bigger bottle becomes your size, and the potions you find come in it.` : 'Stock changes every time you gain a level.'} Click to buy · right-click or drag your items here to sell.</div>
       <div class="vgrid" data-drop="vendor">${list.map((it, i) => { const lock = it.slot === 'potion' && me.level < it.lvl; return `<div class="vcell${lock ? ' locked' : ''}" data-i="${i}">${cellHtml(it)}${lock ? `<i class="lockv">Lv ${it.lvl}</i>` : ''}<em class="${me.gold >= buyPrice(it) && !lock ? '' : 'bad'}">${buyPrice(it)}</em></div>`; }).join('') || '<div class="vhint">Sold out — come back after your next level.</div>'}</div>
-      <div class="goldline">${icon('gold')}<b>${me.gold}</b> gold</div>`;
+      ${goldLine(me)}`;
     if (S.vendor.id === 'smith') { b.insertAdjacentHTML('afterbegin', venTabs()); bindVenTabs(b); }
     b.querySelectorAll('.vcell').forEach(d => { const it = list[+d.dataset.i];
       d.addEventListener('pointerenter', e => showItemTip(it, e, 'buy')); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
@@ -466,15 +469,37 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   }
 
   // ---------------- the forge (a tab at Oswin the Smith; rules in shared/items.js FORGE, the roll on the server)
-  const venTabs = () => `<div class="vtabs"><button data-t="shop" class="${S.venTab !== 'forge' ? 'sel' : ''}">Shop</button><button data-t="forge" class="${S.venTab === 'forge' ? 'sel' : ''}">Forge</button></div>`;
+  const venTabs = () => `<div class="vtabs"><button data-t="shop" class="${S.venTab !== 'forge' && S.venTab !== 'salvage' ? 'sel' : ''}">Shop</button><button data-t="forge" class="${S.venTab === 'forge' ? 'sel' : ''}">Forge</button><button data-t="salvage" class="${S.venTab === 'salvage' ? 'sel' : ''}">Salvage</button></div>`;
+  // gold and salvage materials, shown together under the bag, the shop and the forge
+  const goldLine = me => `<div class="goldline">${icon('gold')}<b>${me.gold}</b> gold<span class="mats" title="${MATS.scrap.desc}">${icon('scrap')}<b>${me.mats?.scrap || 0}</b> ${MATS.scrap.name}</span><span class="mats g" title="${MATS.gstone.desc}">${icon('gstone')}<b>${me.mats?.gstone || 0}</b> ${MATS.gstone.name}${(me.mats?.gstone || 0) === 1 ? '' : 's'}</span></div>`;
   const bindVenTabs = b => b.querySelectorAll('.vtabs button').forEach(t => t.addEventListener('click', () => { S.venTab = t.dataset.t; hideTip(); render(); }));
   const findItem = uid => { const me = S.me; for (const s of SLOTS) if (me.equip[s]?.uid === uid) return { it: me.equip[s], at: { c: 'eq', i: s } };
     const i = me.inv.findIndex(x => x?.uid === uid); return i >= 0 ? { it: me.inv[i], at: { c: 'inv', i } } : null; };
+  // ---------------- salvage (a tab at Oswin's, 15 Nov 2026; rules in shared/items.js salvageYield, done on the server)
+  // the gear in your bag, each with what it gives; click to break it down (Unique and Legendary ask twice); or all
+  // Normal and Rare at once
+  function renderSalvage(b, me) {
+    const list = me.inv.map((it, i) => ({ it, i })).filter(x => canSalvage(x.it));
+    const easy = list.filter(x => x.it.rarity <= 1), sum = easy.reduce((a, x) => a + salvageYield(x.it).scrap, 0);
+    const res = S.salvRes;
+    b.innerHTML = venTabs() + `<div class="vhint">Oswin breaks gear down into <b>${MATS.scrap.name}</b>; Unique and Legendary gear can also give up a <b>${MATS.gstone.name}</b>. Forging needs them. Equipped gear is never touched.</div>
+      <div class="vgrid salv">${list.map(({ it, i }) => { const y = salvageYield(it), ask = S.salvAsk === it.uid;
+        return `<div class="vcell${ask ? ' ask' : ''}" data-i="${i}">${cellHtml(it)}<em class="sy">${y.scrap}${y.gstone || y.chance ? `<i>+${y.gstone ? y.gstone : ''}${y.chance ? `${y.gstone ? '+' : ''}${Math.round(y.chance * 100)}%` : ''}</i>` : ''}</em>${ask ? '<i class="sask">Again to salvage</i>' : ''}</div>`; }).join('') || '<div class="vhint">Nothing to salvage in your bag.</div>'}</div>
+      <button class="sall"${easy.length ? '' : ' disabled'}>${S.salvAll ? `Click again: salvage ${easy.length} item${easy.length > 1 ? 's' : ''}` : `Salvage all Normal and Rare (${easy.length}) · ${icon('scrap')} ${sum}`}</button>
+      ${res ? `<div class="fres ok">Salvaged ${res.n} item${res.n > 1 ? 's' : ''}: +${res.scrap} ${MATS.scrap.name}${res.gstone ? `, +${res.gstone} ${MATS.gstone.name}${res.gstone > 1 ? 's' : ''}` : ''}</div>` : ''}
+      ${goldLine(me)}`;
+    bindVenTabs(b);
+    b.querySelectorAll('.vgrid.salv .vcell').forEach(d => { const i = +d.dataset.i, it = me.inv[i];
+      d.addEventListener('pointerenter', e => showItemTip(it, e, 'inv')); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
+      d.addEventListener('click', () => { hideTip(); if (it.rarity >= 2 && S.salvAsk !== it.uid) { S.salvAsk = it.uid; render(); return; } S.salvAsk = null; send({ t: 'inv', op: 'salvage', i }); }); });
+    b.querySelector('.sall').addEventListener('click', () => { if (!S.salvAll) { S.salvAll = true; render(); setTimeout(() => { S.salvAll = false; render(); }, 3000); return; } S.salvAll = false; send({ t: 'inv', op: 'salvageAll' }); });
+  }
   function renderForge(b, me) {
     const F = S.forge && findItem(S.forge.uid), it = F?.it, res = S.forge?.res;
     let card = '<div class="fhint">Drag an item here, or right-click one in your bag.</div>';
     if (it) {
-      const up = upOf(it), max = up >= FORGE.max, cur = forged(it), nxt = forged(it, Math.min(FORGE.max, up + 1)), cost = forgeCost(it), ch = forgeChance(it);
+      const up = upOf(it), max = up >= FORGE.max, cur = forged(it), nxt = forged(it, Math.min(FORGE.max, up + 1)), cost = forgeCost(it), ch = forgeChance(it), need = forgeMats(it), mt = me.mats || { scrap: 0, gstone: 0 };
+      const enough = me.gold >= cost && mt.scrap >= need.scrap && mt.gstone >= need.gstone;
       const rows = [];
       if (cur.dmgMin != null) rows.push(['Damage', `${cur.dmgMin}–${cur.dmgMax}`, `${nxt.dmgMin}–${nxt.dmgMax}`]);
       if (cur.armor != null) rows.push(['Armour', cur.armor, nxt.armor]);
@@ -485,7 +510,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
            <table class="fstats">${rows.map(([k, a, n]) => `<tr><td>${esc(String(k))}</td><td>${a}</td><td class="g">${n}</td></tr>`).join('')}</table>
            <div class="frisk"><span>Chance to succeed</span><b class="${ch >= 70 ? 'g' : ch >= 45 ? 'y' : 'r'}">${ch}%</b></div>
            <div class="frisk"><span>If it fails</span><b class="r">${up > 0 ? `falls back to +${up - 1}` : 'stays +0'}</b></div>
-           <button class="fgo"${me.gold >= cost ? '' : ' disabled'}>Upgrade · ${icon('gold')} ${cost}</button>`);
+           <div class="fneed"><span class="${me.gold >= cost ? '' : 'r'}">${icon('gold')}${cost}</span><span class="${mt.scrap >= need.scrap ? '' : 'r'}">${icon('scrap')}${need.scrap} <small>(${mt.scrap})</small></span>${need.gstone ? `<span class="${mt.gstone >= need.gstone ? '' : 'r'}">${icon('gstone')}${need.gstone} <small>(${mt.gstone})</small></span>` : ''}</div>
+           <button class="fgo"${enough ? '' : ' disabled'}>Upgrade</button>${enough ? '' : `<div class="fhint">${mt.scrap < need.scrap || mt.gstone < need.gstone ? 'Salvage gear (the Salvage tab) for Iron Scrap; Golden Stones come from Unique gear, bosses, Rift Stones and iron-bound chests.' : 'Not enough gold.'}</div>`}`);
       // reroll: every affix gets a new value within its range; the dearer the better the item already is
       const q = itemQuality(it);
       if (canReroll(it)) { const rc = rerollCost(it);
@@ -495,7 +521,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     }
     b.innerHTML = venTabs() + `<div class="forge"><div class="anvil" data-drop="anvil">${it ? cellHtml(it) : '<i class="aslot"></i>'}</div><div class="fcard">${card}</div></div>`
       + (res?.reroll ? `<div class="fres ${res.to >= res.from ? 'ok' : 'bad'}">Rerolled: quality ${res.from}% → ${res.to}%</div>` : res ? `<div class="fres ${res.ok ? 'ok' : 'bad'}">${res.ok ? `Success! ${esc(res.name)}` : `The forging failed — ${up0(res)}`}</div>` : '')
-      + `<div class="goldline">${icon('gold')}<b>${me.gold}</b> gold</div>`;
+      + goldLine(me);
     bindVenTabs(b);
     const a = b.querySelector('.anvil'); if (it) { a.addEventListener('pointerenter', e => showItemTip(it, e, F.at.c === 'eq' ? 'equipped' : 'inv')); a.addEventListener('pointermove', placeTip); a.addEventListener('pointerleave', hideTip);
       a.addEventListener('contextmenu', e => { e.preventDefault(); hideTip(); S.forge = null; render(); }); }   // right-click the anvil: take it off
@@ -879,6 +905,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     },
     winded() { const s = hud?.querySelector('.hb-stam'); if (!s) return; s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); },   // a roll refused: not enough stamina
     rerollResult(e) { if (S.forge && S.forge.uid === e.uid) { S.forge.res = { reroll: true, from: e.from, to: e.to }; render(); wVen.querySelector('.anvil')?.classList.add(e.to >= e.from ? 'spark' : 'crack'); } },
+    salvageResult(e) { S.salvRes = e; render(); },
     forgeResult(e) { if (S.forge && S.forge.uid === e.uid) { S.forge.res = e; render(); const a = wVen.querySelector('.anvil'); a?.classList.add(e.ok ? 'spark' : 'crack'); } },   // the server's roll came back
     flash(key, cls = 'flash') { const d = bar[key]; if (d) { d.classList.add(cls); setTimeout(() => d.classList.remove(cls), 220); } },
     vendorAt: (x, z) => VENDORS.find(v => Math.hypot(v.x - x, v.z - z) < 1.2),
