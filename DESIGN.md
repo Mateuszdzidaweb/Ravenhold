@@ -503,6 +503,7 @@ Percentages are of weapon damage at rank 1; every rank adds roughly 6–15%.
     - **On the bars:** what's still to come shows as a plain light red (life) or light blue (mana) band ahead of the fill. The fill's growing edge glows while a potion works, and the bar flashes when you drink.
     - **On the buttons:** under the Q and E potion buttons, a small bar of the same colour drains as the potion runs out.
     - **The bottles (Dark fantasy):** the user's painted art, `public/img/potions/<hp|mp>_<1|2|3>.webp` (128 px; originals in `assets/potions/`). Small is the pear flask, Medium the square bottle, Large the big round flask. They're used everywhere a potion icon shows (`icon()` in `src/ui/game-ui.js`); the other themes keep the drawn bottles.
+    - **Empty bottles (not used yet):** the same three shapes, empty and transparent, kept for later (an empty flask item, a potion being drunk, crafting): `public/img/potions/empty_<1|2|3>.webp` (128 px, cropped like the full ones), originals in `assets/potions/empty_<1|2|3>.webp`.
 - **Level requirement:** equal to the item's level. Class-specific weapons and shields can't be equipped by the other class. A two-handed weapon moves the shield back to the bag.
 - **Rarity:**
 
