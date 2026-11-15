@@ -20,6 +20,7 @@ import { connect } from './net.js';
 import { ZONES, NPCS, BUILDINGS, WALLS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, questTargets } from '../shared/world.js';
 import { SKILLS, ENEMY } from '../shared/sim.js';
 import { VENDORS, REGIONS, DAY as DAYC, dayLight } from '../shared/world.js';
+import { roadPath } from '../shared/roads.js';
 import { ACTIVE, CLASSES, ELEMENTS, aimOf } from '../shared/skills.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, npcQuests, questRewardItem } from '../shared/quests.js';
 import { RARITY, MATS } from '../shared/items.js';
@@ -939,8 +940,9 @@ function flatImage(zone) {
     x.fillStyle = dark ? 'rgba(20,18,14,0.25)' : '#7a8a52'; x.fillRect(0, 0, c.width, c.height);
     R({ minX: b.minX, maxX: QUAY_X, minZ: b.minZ, maxZ: b.maxZ }, dark ? 'rgba(40,80,110,0.35)' : '#3a6a80');
     R(PIER, dark ? 'rgba(200,190,170,0.35)' : '#8a6a42');
-    for (const s of DIRT_PATHS) R(s, dark ? 'rgba(180,160,120,0.18)' : '#a08a5a');
-    for (const s of STREETS) R(s, dark ? 'rgba(220,210,190,0.22)' : '#b8ad96');
+    const road = (r, fill) => { x.beginPath(); roadPath(x, r, (px, pz) => [(px - b.minX) * S, (pz - b.minZ) * S], S); x.fillStyle = fill; x.fill(); };   // shared/roads.js
+    for (const s of DIRT_PATHS) road(s, dark ? 'rgba(180,160,120,0.18)' : '#a08a5a');
+    for (const s of STREETS) road(s, dark ? 'rgba(220,210,190,0.22)' : '#b8ad96');
     for (const w of WALLS) R({ minX: Math.min(w.x1, w.x2) - 0.7, maxX: Math.max(w.x1, w.x2) + 0.7, minZ: Math.min(w.z1, w.z2) - 0.7, maxZ: Math.max(w.z1, w.z2) + 0.7 }, dark ? 'rgba(235,230,215,0.75)' : '#5a5048');
     for (const bd of BUILDINGS) R({ minX: bd.cx - bd.w / 2, maxX: bd.cx + bd.w / 2, minZ: bd.cz - bd.d / 2, maxZ: bd.cz + bd.d / 2 }, dark ? 'rgba(230,225,210,0.32)' : '#6a3a2a', dark ? 'rgba(245,240,225,0.85)' : '#2a1a10', 2);
   } else if (DGN(zone)) {   // a dungeon: chambers and tunnels

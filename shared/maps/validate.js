@@ -19,8 +19,20 @@ export function validateMap(m, known, bounds) {
     if (e.shape === 'c' ? !(e.r > 0) : e.shape === 'r' ? !(e.w > 0 && e.d > 0) : true) errs.push(where('props', i, e) + ': bad collision shape'); });
   m.decor.forEach((e, i) => { if (!known.decor.includes(e.type)) errs.push(where('decor', i, e) + ': unknown type');
     if (!fin(e.x) || !fin(e.z) || !inZone('town', e.x, e.z)) errs.push(where('decor', i, e) + ': outside the map'); if (e.s != null && !(e.s > 0)) errs.push(where('decor', i, e) + ': bad size'); });
-  for (const k of ['streets', 'dirtPaths']) m[k].forEach((e, i) => { if (![e.minX, e.maxX, e.minZ, e.maxZ].every(fin) || e.minX >= e.maxX || e.minZ >= e.maxZ) errs.push(`${k}[${i}]: bad rectangle`); });
-  m.regions.forEach((e, i) => { if (!e.id || !e.name || !fin(e.x) || !fin(e.z) || !(e.r > 0) || !Array.isArray(e.lvl)) errs.push(where('regions', i, e) + ': needs id, name, x, z, r, lvl'); });
+  // roads (shared/roads.js): a width and two or more points on the map, no two in the same place in a row
+  for (const k of ['streets', 'dirtPaths']) m[k].forEach((e, i) => { const at = where(k, i, e);
+    if (!(e.w > 0 && e.w <= 30)) errs.push(at + ': width must be 0-30 m');
+    if (!Array.isArray(e.pts) || e.pts.length < 2) { errs.push(at + ': needs two or more points'); return; }
+    e.pts.forEach((p, j) => { if (!Array.isArray(p) || p.length !== 2 || !p.every(fin)) errs.push(`${at}: point ${j + 1} is not [x, z]`); else if (!inZone('town', p[0], p[1])) errs.push(`${at}: point ${j + 1} is off the map`);
+      else if (j && e.pts[j - 1][0] === p[0] && e.pts[j - 1][1] === p[1]) errs.push(`${at}: points ${j} and ${j + 1} are the same`); }); });
+  const streetIds = m.streets.map(e => e.id).filter(Boolean); if (new Set(streetIds).size !== streetIds.length) errs.push('two streets share an id');
+  // regions: the world map names them and paints some by id; quests and creatures' levels look them up
+  m.regions.forEach((e, i) => { const at = where('regions', i, e);
+    if (!e.id || !e.name || !fin(e.x) || !fin(e.z) || !(e.r > 0)) errs.push(at + ': needs id, name, x, z, r');
+    if (!['wolf', 'bear', 'raider'].includes(e.kind)) errs.push(at + ': kind must be wolf, bear or raider');
+    if (!Array.isArray(e.lvl) || e.lvl.length !== 2 || !e.lvl.every(fin) || !(e.lvl[0] >= 1) || !(e.lvl[1] >= e.lvl[0])) errs.push(at + ': bad level range');
+    if (fin(e.x) && fin(e.z) && !inZone('town', e.x, e.z)) errs.push(at + ': centre off the map'); });
+  const regionIds = m.regions.map(e => e.id); if (new Set(regionIds).size !== regionIds.length) errs.push('two regions share an id');
   m.chestSpots.forEach((e, i) => { if (!known.chests.includes(e.kind)) errs.push(where('chestSpots', i, e) + ': unknown chest kind');
     if (!fin(e.x) || !fin(e.z) || !inZone('town', e.x, e.z)) errs.push(where('chestSpots', i, e) + ': outside the map'); });
   m.enemySpawns.forEach((e, i) => { if (!known.kinds.includes(e.kind)) errs.push(where('enemySpawns', i, e) + ': unknown creature');

@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { buildGrid, BUILDINGS, STREETS } from '../../shared/world.js';
 import { findPath, walkable } from '../../shared/path.js';
+import { roadSpot } from '../../shared/roads.js';
 
 // who: the Meshy model (and a code-built look, used only if `make` is told to fall back on it)
 export const FOLK = [
@@ -31,14 +32,15 @@ function doorOf(b) {   // just outside a building's door, facing it
 }
 const HOMES = BUILDINGS.filter(b => /^house/.test(b.id)).map(b => ({ id: b.id, ...doorOf(b) }));
 const SHOPS = BUILDINGS.filter(b => /tavern|merchant|smithy|warehouse|hall/.test(b.id)).map(b => ({ id: b.id, ...doorOf(b) }));
-const MARKET = STREETS[2], ROADS = STREETS.slice(0, 4);
+// the market square, and the streets wide enough to stroll (3 m or more: not the tavern lane); shared/maps/town.json
+const MARKET = STREETS.find(s => s.id === 'market') || STREETS[0], ROADS = STREETS.filter(s => s.w >= 3);
 
 export function createTownsfolk({ parent, make, count = 9 }) {
   const g = buildGrid('town');   // about a millisecond
   const group = new THREE.Group(); group.name = 'townsfolk'; parent.add(group);
   group.updateMatrixWorld = function (force) { if (this.matrixWorldNeedsUpdate || force) { this.updateMatrix(); this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix); this.matrixWorldNeedsUpdate = false; force = true; } for (const c of this.children) if (c.visible) c.updateMatrixWorld(force); };
   const free = (x, z) => walkable(g, x, z);
-  const spotIn = r => { for (let k = 0; k < 30; k++) { const x = R(r.minX + 1, r.maxX - 1), z = R(r.minZ + 1, r.maxZ - 1); if (free(x, z)) return { x, z }; } return null; };
+  const spotIn = r => { for (let k = 0; k < 30; k++) { const { x, z } = r.pts ? roadSpot(r) : { x: R(r.minX + 1, r.maxX - 1), z: R(r.minZ + 1, r.maxZ - 1) }; if (free(x, z)) return { x, z }; } return null; };   // on a street, or in a rectangle
   const people = [];
   for (let i = 0; i < count; i++) {
     const kind = FOLK[i % FOLK.length], c = make(kind.model, kind.looks[Math.floor(i / FOLK.length) % kind.looks.length]);

@@ -10,6 +10,7 @@ import { makeGrass, makeTree, treeMaterials } from './nature.js';
 import {
   ZONES, BUILDINGS, PORTALS, WALLS, WALL_THICK, WALL_HEIGHT, TOWERS, QUAY_X, STREETS, DIRT_PATHS, PIER, PROPS, DECOR, REGIONS, ENEMY_SPAWNS,
 } from '../../shared/world.js';
+import { roadSegs, roadPath, roadWalk, segBox, straight, onRoad as nearRoad } from '../../shared/roads.js';
 
 const PI = Math.PI;
 const std = o => new THREE.MeshStandardMaterial(o);
@@ -71,23 +72,26 @@ export function buildWorld(T, shared) {
   const px = x => (x - G.minX) / G.sx * G.res, pz = z => (z - G.minZ) / G.sz * G.res;
   const rectM = (ctx, r, grow = 0) => ctx.fillRect(px(r.minX - grow), pz(r.minZ - grow), (r.maxX - r.minX + 2 * grow) / G.sx * G.res, (r.maxZ - r.minZ + 2 * grow) / G.sz * G.res);
   const DARK = THEME.id === 'dark';
+  // a road's ground (shared/roads.js). Straight north-south / east-west stretches are filled as rectangles, exactly as
+  // before the roads became polylines (a filled path's edges come out a shade different); slanted ones and bends as paths.
+  const roadM = (ctx, r) => { const S = roadSegs(r); if (S.length === 1 && straight(S[0])) return rectM(ctx, segBox(S[0]));
+    for (const s of S) if (straight(s)) rectM(ctx, segBox(s));
+    ctx.beginPath(); roadPath(ctx, r, (x, z) => [px(x), pz(z)], [G.res / G.sx, G.res / G.sz], s => !straight(s)); ctx.fill(); };
   // Dark fantasy: streets get rounded corners where they meet (blur + threshold closes the inside corners)
   const rounded = (draw, r) => { const [c, x] = cpu2d(); x.fillStyle = '#fff'; draw(x);
     const [c2, y] = cpu2d(); y.fillStyle = '#000'; y.fillRect(0, 0, G.res, G.res); y.filter = `blur(${r}px)`; y.drawImage(c, 0, 0);
     const d = y.getImageData(0, 0, G.res, G.res); for (let i = 0; i < d.data.length; i += 4) { const v = d.data[i] > 127 ? 255 : 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; } y.putImageData(d, 0, 0); return c2; };
-  const cob = mask(ctx => { if (DARK) ctx.drawImage(rounded(x => { for (const s of STREETS) rectM(x, s); }, 16), 0, 0); else for (const s of STREETS) rectM(ctx, s); });
+  const cob = mask(ctx => { if (DARK) ctx.drawImage(rounded(x => { for (const s of STREETS) roadM(x, s); }, 16), 0, 0); else for (const s of STREETS) roadM(ctx, s); });
   // a dirt track drawn as a chain of overlapping blobs: ragged, slightly wandering edges
-  const track = (ctx, s, wob = 1.1) => { const along = (s.maxX - s.minX) >= (s.maxZ - s.minZ), L = along ? s.maxX - s.minX : s.maxZ - s.minZ, W = along ? s.maxZ - s.minZ : s.maxX - s.minX;
-    for (let t = 0; t <= L; t += 0.6) { const off = Math.sin(t * 0.21 + s.minX) * wob + Math.sin(t * 0.67) * 0.25, r = W / 2 * rr(0.75, 1.15); const cx = along ? s.minX + t : (s.minX + s.maxX) / 2 + off, cz = along ? (s.minZ + s.maxZ) / 2 + off : s.minZ + t;
-      ctx.beginPath(); ctx.ellipse(px(cx), pz(cz), r / G.sx * G.res, r / G.sz * G.res, 0, 0, 7); ctx.fill(); } };
+  const track = (ctx, road, wob = 1.1) => roadWalk(road, 0.6, (t, s) => Math.sin(t * 0.21 + s.phase) * wob + Math.sin(t * 0.67) * 0.25, (cx, cz, t, s) => {
+    const r = s.h * rr(0.75, 1.15); ctx.beginPath(); ctx.ellipse(px(cx), pz(cz), r / G.sx * G.res, r / G.sz * G.res, 0, 0, 7); ctx.fill(); });
   // wheel ruts along the dirt tracks (Dark fantasy)
   const ruts = mask(ctx => { if (!DARK) return; ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.65 / G.sx * G.res;
-    for (const s of DIRT_PATHS) { const along = (s.maxX - s.minX) >= (s.maxZ - s.minZ);
-      for (const o of [-0.75, 0.75]) { ctx.beginPath(); const L = along ? s.maxX - s.minX : s.maxZ - s.minZ;
-        for (let t = 0; t <= L; t += 0.5) { const off = Math.sin(t * 0.21 + s.minX) * 1.1 + Math.sin(t * 0.67) * 0.25 + o, cx = along ? s.minX + t : (s.minX + s.maxX) / 2 + off, cz = along ? (s.minZ + s.maxZ) / 2 + off : s.minZ + t; t ? ctx.lineTo(px(cx), pz(cz)) : ctx.moveTo(px(cx), pz(cz)); }
-        ctx.stroke(); } } }, 2);
+    for (const road of DIRT_PATHS) for (const s of roadSegs(road)) for (const o of [-0.75, 0.75]) { ctx.beginPath();
+      for (let t = 0; t <= s.L; t += 0.5) { const off = Math.sin(t * 0.21 + s.phase) * 1.1 + Math.sin(t * 0.67) * 0.25 + o, cx = s.ax + s.dx * t + s.nx * off, cz = s.az + s.dz * t + s.nz * off; t ? ctx.lineTo(px(cx), pz(cz)) : ctx.moveTo(px(cx), pz(cz)); }
+      ctx.stroke(); } }, 2);
   const dirt = mask(ctx => {
-    for (const s of DIRT_PATHS) DARK ? track(ctx, s) : rectM(ctx, s);
+    for (const s of DIRT_PATHS) DARK ? track(ctx, s) : roadM(ctx, s);
     ctx.beginPath(); ctx.ellipse(px(52), pz(13), 9 / G.sx * G.res, 8 / G.sz * G.res, 0, 0, 7); ctx.fill();
     for (const b of BUILDINGS) rectM(ctx, { minX: b.cx - b.w / 2, maxX: b.cx + b.w / 2, minZ: b.cz - b.d / 2, maxZ: b.cz + b.d / 2 }, 0.9);
     for (const w of WALLS) rectM(ctx, { minX: Math.min(w.x1, w.x2), maxX: Math.max(w.x1, w.x2), minZ: Math.min(w.z1, w.z2), maxZ: Math.max(w.z1, w.z2) }, 1.6);
@@ -872,7 +876,7 @@ export function buildWorld(T, shared) {
   // the wilds: trees and bushes everywhere outside the walls, keeping the roads, the region centres (camps, dens, fields)
   // and every enemy's spawn point clear (shared/world.js REGIONS and ENEMY_SPAWNS); denser in Wolfwood and the hills
   const WB = ZONES.town.bounds;
-  const onRoad = (x, z) => DIRT_PATHS.some(p => x > p.minX - 2 && x < p.maxX + 2 && z > p.minZ - 2 && z < p.maxZ + 2);
+  const onRoad = (x, z) => DIRT_PATHS.some(p => nearRoad(p, x, z, 2));
   const clear = (x, z) => onRoad(x, z) || Math.hypot(x - CAVE.mouth.x, z - CAVE.mouth.z) < 9 || Math.hypot(x - GLACIER.mouth.x, z - GLACIER.mouth.z) < 9 || REGIONS.some(r => Math.hypot(x - r.x, z - r.z) < r.r * 0.5) || ENEMY_SPAWNS.some(e => Math.hypot(x - e.x, z - e.z) < 3)
     || (x < 36 && Math.abs(z) < 37) || (Math.hypot(x - 2, z - 4) < 4);
   const wild = () => [rr(36, WB.maxX - 1), rr(WB.minZ + 1, WB.maxZ - 1)];

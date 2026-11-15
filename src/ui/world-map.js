@@ -5,6 +5,7 @@
 import { CAVE, DUNGEONS, GLACIER } from '../../shared/dungeon.js';
 import { drawDungeon, insideDungeon, inPoly } from '../../shared/dshape.js';
 import { ZONES, BUILDINGS, WALLS, TOWERS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, REGIONS, ENEMY_SPAWNS, VENDORS, questTargets } from '../../shared/world.js';
+import { roadSegs, roadPath, roadWalk, onRoad as nearRoad } from '../../shared/roads.js';
 import { QUEST_NPCS, questState, stepOf, npcQuests } from '../../shared/quests.js';
 
 const KIND_ICON = { wolf: 'wolf', wolf_black: 'wolf', dire_wolf: 'wolf', pack_leader: 'wolf', blight_wolf: 'wolf', frost_wolf: 'wolf',
@@ -41,19 +42,18 @@ export const iconSvg = (kind, fill) => {
 // ---------------------------------------------------------------- the painted art
 function seeded(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 // a dirt road: the same wobble as the 3D tracks, as a centre line
-function roadLine(s) {
-  const along = (s.maxX - s.minX) >= (s.maxZ - s.minZ), L = along ? s.maxX - s.minX : s.maxZ - s.minZ, W = along ? s.maxZ - s.minZ : s.maxX - s.minX, pts = [];
-  for (let t = 0; t <= L; t += 1.5) { const off = Math.sin(t * 0.21 + s.minX) * 1.1 + Math.sin(t * 0.67) * 0.25; pts.push(along ? [s.minX + t, (s.minZ + s.maxZ) / 2 + off] : [(s.minX + s.maxX) / 2 + off, s.minZ + t]); }
-  return { pts, W };
+function roadLine(road) {
+  const pts = []; roadWalk(road, 1.5, (t, s) => Math.sin(t * 0.21 + s.phase) * 1.1 + Math.sin(t * 0.67) * 0.25, (x, z) => pts.push([x, z]));
+  return { pts, W: road.w };
 }
 function paintTown(c, b) {
   const x = c.getContext('2d'), A = ART, P = (px, pz) => [(px - b.minX) * A, (pz - b.minZ) * A], rnd = seeded(20231);
   const rr = (a, z) => a + rnd() * (z - a);
   const W = c.width, H = c.height;
-  const region = id => REGIONS.find(r => r.id === id);
+  const region = id => REGIONS.find(r => r.id === id) || { id, x: -1e4, z: -1e4, r: 0 };   // a region the map editor removed: its art goes off the map
   const near = (px, pz, r, k = 1) => r && Math.hypot(px - r.x, pz - r.z) < r.r * k;
   const roads = DIRT_PATHS.map(roadLine);
-  const onRoad = (px, pz, pad = 2) => DIRT_PATHS.some(s => px > s.minX - pad && px < s.maxX + pad && pz > s.minZ - pad && pz < s.maxZ + pad);
+  const onRoad = (px, pz, pad = 2) => DIRT_PATHS.some(s => nearRoad(s, px, pz, pad));
   const inTown = (px, pz) => px > QUAY_X - 1 && px < 36 && Math.abs(pz) < 36;
   const blob = (px, pz, r, col, n = 9, jag = 0.35, g = x) => { const [cx, cz] = P(px, pz); g.beginPath(); for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, rad = r * A * (1 - jag / 2 + rnd() * jag); const X = cx + Math.cos(a) * rad, Z = cz + Math.sin(a) * rad; i ? g.lineTo(X, Z) : g.moveTo(X, Z); } g.closePath(); g.fillStyle = col; g.fill(); };
   // soft shapes: drawn sharp on a layer, then blurred onto the map in ONE pass. (A canvas filter set before drawing blurs the
@@ -171,9 +171,12 @@ function paintTown(c, b) {
   const R = (r, fill) => { const [x0, z0] = P(r.minX, r.minZ); x.fillStyle = fill; x.fillRect(x0, z0, (r.maxX - r.minX) * A, (r.maxZ - r.minZ) * A); };
   R({ minX: QUAY_X, maxX: 34, minZ: -34, maxZ: 34 }, '#6b6a4c');
   for (let i = 0; i < 60; i++) { const px = rr(QUAY_X + 2, 32), pz = rr(-32, 32); if (!BUILDINGS.some(bd => Math.abs(px - bd.cx) < bd.w / 2 + 1 && Math.abs(pz - bd.cz) < bd.d / 2 + 1)) { const [X, Z] = P(px, pz); x.fillStyle = rnd() < 0.5 ? 'rgba(70,96,40,0.55)' : 'rgba(110,120,60,0.45)'; x.beginPath(); x.ellipse(X, Z, A * rr(1, 2.4), A * rr(0.8, 1.8), 0, 0, 7); x.fill(); } }
-  for (const s of STREETS) R(s, '#a99c80');
+  for (const s of STREETS) { x.beginPath(); roadPath(x, s, P, A); x.fillStyle = '#a99c80'; x.fill(); }
   { // cobble speckle on the streets
-    for (let i = 0; i < 2600; i++) { const s = STREETS[i % STREETS.length], px = rr(s.minX, s.maxX), pz = rr(s.minZ, s.maxZ), [X, Z] = P(px, pz); x.fillStyle = rnd() < 0.5 ? 'rgba(80,70,55,0.35)' : 'rgba(210,200,175,0.35)'; x.fillRect(X, Z, A * 0.35, A * 0.3); } }
+    const segs = STREETS.map(roadSegs);   // an axis-aligned stretch: anywhere in its rectangle; a slanted one: along and across it
+    const spot = q => q.nx === 0 || q.nz === 0 ? [rr(Math.min(q.ax, q.bx) - Math.abs(q.nx) * q.h, Math.max(q.ax, q.bx) + Math.abs(q.nx) * q.h), rr(Math.min(q.az, q.bz) - Math.abs(q.nz) * q.h, Math.max(q.az, q.bz) + Math.abs(q.nz) * q.h)]
+      : (u => (v => [q.ax + q.dx * u + q.nx * v, q.az + q.dz * u + q.nz * v])(rr(-q.h, q.h)))(rr(0, q.L));
+    for (let i = 0; i < 2600; i++) { const S = segs[i % segs.length], [px, pz] = spot(S.length === 1 ? S[0] : S[Math.floor(rnd() * S.length)]), [X, Z] = P(px, pz); x.fillStyle = rnd() < 0.5 ? 'rgba(80,70,55,0.35)' : 'rgba(210,200,175,0.35)'; x.fillRect(X, Z, A * 0.35, A * 0.3); } }
   { const [cx, cz] = P(0, 0); x.fillStyle = '#7d8a8c'; x.beginPath(); x.arc(cx, cz, A * 2.1, 0, 7); x.fill(); x.fillStyle = '#3a7a90'; x.beginPath(); x.arc(cx, cz, A * 1.5, 0, 7); x.fill(); x.fillStyle = '#9ad0dc'; x.beginPath(); x.arc(cx - A * 0.4, cz - A * 0.4, A * 0.5, 0, 7); x.fill(); }
   for (const p of PROPS) if (p.zone === 'town' && p.type === 'stall') { const [X, Z] = P(p.x - p.w / 2, p.z - p.d / 2); for (let k = 0; k < 6; k++) { x.fillStyle = k % 2 ? '#e8dcc0' : '#' + p.color.toString(16).padStart(6, '0'); x.fillRect(X + k * p.w * A / 6, Z, p.w * A / 6 + 0.5, p.d * A); } }
   stamps.length = 0;

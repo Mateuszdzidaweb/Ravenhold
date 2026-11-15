@@ -321,6 +321,24 @@ New zones follow the same pattern: a bounds rectangle, a navigation grid built f
     - open game pages reload with it (Vite)
   - **Play here:** saves if needed, then opens the game with `?tp=x,z`. After joining, the game sends the dev `tp` command, which other servers ignore. Spots that are blocked or can't be reached are refused.
 
+- **Roads and regions (phase 2, 15 Nov 2026).**
+  - **Roads:** streets and dirt paths are polylines with a width, `{ id?, w, pts: [[x, z], ...] }` (map version 2; `shared/roads.js`). A road covers each segment's rectangle, with flat ends, and a disc at every bend.
+    - The old rectangles became 2-point roads covering the same ground. The streets got ids (`main`, `cross`, `market`, `quay`, `lane`); the townsfolk find the market by its id and stroll the streets 3 m or wider.
+    - Everything that reads roads walks them segment by segment: the 3D ground (cobbles, dirt tracks, wheel ruts), the wild trees that keep off the paths, the flat minimap, the painted world map (roads, forest clearing, cobble speckle) and the townsfolk.
+  - **Checked unchanged:** with the converted map, the ground masks, the world-map painting, the flat minimap and all 56,161 trees, bushes and grass tufts were byte-identical to the old code's. The town and tavern walkable grids are identical too. A first try filled straight streets as paths instead of rectangles, and about 6,000 edge pixels came out a shade different (up to 14/255). Straight stretches are now filled as rectangles, as before.
+  - **In the editor:**
+    - click a road to select it; drag it to move it; drag a square to move a point; drag a + to add a point; select a point and press Delete to remove it (a road keeps two)
+    - the panel sets the kind (street or dirt path), the width and a street's id
+    - draw a new road from the palette: click points, then Enter or double-click
+  - **Regions:**
+    - select one by its middle or its rim; drag the middle to move it, or the rim handle to size it
+    - the panel sets the name, id, creatures (wolves, bears or raiders), levels, place and radius
+    - it lists the creature spawns inside (count, kinds, levels; they're ringed on the map), with a button to select them, and notes when their levels stray from the region's
+    - new regions come from the palette
+    - the world map paints the starting regions' ground by id, and a removed one's art is simply left out
+    - a region with no creatures in it is a warning
+  - **After a save:** game pages reload with it, so the ground, the trees and the maps follow the new roads. There's no 3D preview inside the editor; "Play here" is the preview.
+
 ---
 
 ## 4. Gameplay
