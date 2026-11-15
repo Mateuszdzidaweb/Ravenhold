@@ -7,6 +7,7 @@ import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
 import { VENDORS } from '../../shared/world.js';
 import { createPreview } from '../render/preview.js';
 import { itemIconUrl } from '../render/item-models.js';
+import { THEME } from '../theme.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -82,7 +83,12 @@ const TREE_ICON = {
 const KIND_ICON = { single: 'power', fork: 'power', cone: 'power', pierce: 'power', multishot: 'multi', groundAoe: 'explode', zone: 'rain', buff: 'focus', barrage: 'barrage' };
 const BASE_ICON = { ...ICON };
 for (const [id, A] of Object.entries(ACTIVE)) if (A.el) ICON[id] = (TREE_ICON[id] || BASE_ICON[KIND_ICON[A.kind]] || '') + EL_MARK[A.el];
-export const icon = k => `<svg viewBox="0 0 48 48">${ICON[k] || ''}</svg>`;
+// painted potion bottles (15 Nov 2026, the user's art: public/img/potions/<hp|mp>_<1|2|3>.webp, 128 px, transparent; Dark
+// fantasy only): small = the pear flask, medium = the square bottle, large = the big round flask. Inside the same SVG
+// frame as the drawn icons, so every place that sizes an icon (belt, bag, shop, rewards, tooltips) sizes these too.
+const POTION_ART = /^(hp|mp)_potion([23]?)$/;
+export const icon = k => { const P = THEME.id === 'dark' && POTION_ART.exec(k);
+  return P ? `<svg class="pot-art" viewBox="0 0 48 48"><image href="/img/potions/${P[1]}_${P[2] || 1}.webp" x="0" y="0" width="48" height="48"/></svg>` : `<svg viewBox="0 0 48 48">${ICON[k] || ''}</svg>`; };
 // skills with a painted icon (15 Nov 2026, the user's art: public/img/skills/<id>.webp, 256 px, transparent); the rest keep
 // their drawn one. Used wherever a skill's icon sits in HTML (the tree, the hotbar, the skill cards, loadouts, drag ghosts)
 const SKILL_ART = new Set(['power', 'explode', 'incend', 'larrow', 'kindle', 'vault', 'multi', 'meteor', 'rod', 'phoenix', 'mark', 'rain', 'orb', 'storm', 'gas', 'venom', 'leech', 'barrage', 'contagion', 'trap', 'bloom', 'ward', 'iceshot', 'nova', 'blizzard']);
@@ -292,6 +298,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   mkSlot('lmb', 'LMB'); for (const [k, l] of [['rmb', 'RMB'], ['k1', '1'], ['k2', '2'], ['k3', '3'], ['k4', '4']]) mkSlot(k, l);
   slots.appendChild(el('div', 'sep'));
   mkSlot('q', 'Q', 'pot'); mkSlot('e', 'E', 'pot'); mkSlot('space', 'Space', 'roll');
+  for (const [k, c] of [['q', 'hp'], ['e', 'mp']]) { const r = document.createElement('i'); r.className = 'restore ' + c; bar[k].appendChild(r); }   // how much of the potion is still restoring (drains over POTION_TIME)
   bar.q.querySelector('.ic').innerHTML = icon('hp_potion'); bar.e.querySelector('.ic').innerHTML = icon('mp_potion'); bar.space.querySelector('.ic').innerHTML = icon('roll');
   bar.q.onclick = () => send({ t: 'potion', kind: 'hp' }); bar.e.onclick = () => send({ t: 'potion', kind: 'mp' });
 
@@ -864,8 +871,19 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   }
   // life, mana, level and xp on the bottom bar (called by the game every frame)
   let vitKey = '';
+  // potions restoring (15 Nov 2026): the lighter band on each bar flows towards the fill, the fill's edge glows while it
+  // grows, the bar flashes when you drink, and the potion's button drains a small bar as the potion runs out.
+  // CSS only (transform and opacity animations, switched on only while a potion is working).
+  const pot = { hp: { left: 0, tot: 0 }, mp: { left: 0, tot: 0 } };
+  function potionShow(k, left, el, slot) {
+    const P = pot[k];
+    if (left > P.left + 0.5) { P.tot = left; el.classList.remove('quaff'); void el.offsetWidth; el.classList.add('quaff'); }   // a potion drunk (or another on top)
+    P.left = left; el.classList.toggle('restoring', left > 0);
+    slot.style.transform = `scaleX(${P.tot > 0 ? Math.min(1, left / P.tot).toFixed(3) : 0})`;
+  }
   function setVitals(hp, mhp, mp, mmp, lv, xp, xpn, hpp = 0, mpp = 0) {
     if (!hud) return; const k = [hp, mhp, mp, mmp, lv, xp, xpn, hpp, mpp].join(); if (k === vitKey) return; vitKey = k;
+    potionShow('hp', hpp, hud.querySelector('.hb-life'), bar.q.querySelector('.restore')); potionShow('mp', mpp, hud.querySelector('.hb-mana'), bar.e.querySelector('.restore'));
     const pl = hud.querySelector('.hb-life .pend'), pm = hud.querySelector('.hb-mana .pend'), hk = Math.max(0, hp / mhp * 100), mk = Math.max(0, mp / mmp * 100);   // potions restoring: a lighter band ahead of the fill
     pl.style.left = hk + '%'; pl.style.width = Math.min(100 - hk, hpp / mhp * 100) + '%'; pm.style.right = mk + '%'; pm.style.width = Math.min(100 - mk, mpp / mmp * 100) + '%';
     hud.querySelector('.hb-life .fill').style.width = Math.max(0, hp / mhp * 100) + '%'; hud.querySelector('.hb-life .v').textContent = `${Math.max(0, hp)} / ${mhp}`;
@@ -901,6 +919,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       const full = me.full;
       if (!S.me) S.me = {};
       Object.assign(S.me, me);
+      if (!('hpp' in me)) S.me.hpp = 0; if (!('mpp' in me)) S.me.mpp = 0;   // the server sends what potions are still restoring only while they are (sim.js snapshot)
       if (full) render();
     },
     winded() { const s = hud?.querySelector('.hb-stam'); if (!s) return; s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); },   // a roll refused: not enough stamina

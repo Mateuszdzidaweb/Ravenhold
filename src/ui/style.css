@@ -123,6 +123,7 @@ body.c-door #game, body.c-npc #game { cursor: url("data:image/svg+xml;utf8,<svg 
 .theme-dark .xp .fill { background: linear-gradient(90deg, #6a4e1e, #e2b85a); box-shadow: 0 0 8px #e2b85a88; }
 .theme-dark .slot { width: 54px; height: 54px; background: radial-gradient(circle at 50% 40%, #1e1b18, #070606); border: 1px solid #000; box-shadow: inset 0 0 0 1px #3a3226, inset 0 0 12px #000, 0 0 0 1px #5a4a34; }
 .theme-dark .slot svg { filter: saturate(.7) contrast(1.1) drop-shadow(0 1px 1px #000); }
+.theme-dark .slot svg.pot-art, svg.pot-art { filter: drop-shadow(0 1px 2px #000); }   /* the painted bottles keep their colour */
 .theme-dark .slot .key { left: 50%; bottom: -1px; transform: translate(-50%, 50%); padding: 0 5px; background: #0a0908; border: 1px solid #5a4a34; border-radius: 8px; font-family: 'Alegreya Sans'; font-size: 10px; line-height: 13px; color: #d9c08a; }
 .theme-dark .slot.empty { background: radial-gradient(circle, #121010, #050404); }
 .theme-dark .slot.empty::after { content: ''; position: absolute; inset: 14px; border: 1px solid #2a241c; transform: rotate(45deg); }
@@ -297,10 +298,24 @@ body.c-door #game, body.c-npc #game { cursor: url("data:image/svg+xml;utf8,<svg 
 .hb-life, .hb-mana { position: relative; width: 300px; height: 40px; background: #070505; border: 1px solid #000; box-shadow: inset 0 0 0 1px #4a3a26, 0 0 0 1px #8a6a3a, 0 -4px 14px #000a; overflow: hidden; }
 .hb-life { border-radius: 60px 6px 0 0; } .hb-mana { border-radius: 6px 60px 0 0; }
 .hb-life .fill, .hb-mana .fill { position: absolute; top: 0; bottom: 0; transition: width .25s; }
-.hb-life .pend, .hb-mana .pend { position: absolute; top: 0; bottom: 0; width: 0; transition: width .2s; animation: pendglow 1s ease-in-out infinite alternate; }   /* what potions are still restoring */
-.hb-life .pend { left: 0; background: linear-gradient(#ff9a86, #d0503a 60%, #8a2a1a); opacity: .55; }
-.hb-mana .pend { right: 0; background: linear-gradient(#9ac4ff, #3a6ad0 60%, #1a3a8a); opacity: .55; }
-@keyframes pendglow { to { opacity: .8; } }
+/* what potions are still restoring (15 Nov 2026): a plain light red / light blue band ahead of the fill (the user: "just
+   light red for health and light blue for mana"), the fill's growing edge glowing, a flash when you drink. Only opacity
+   animates, and only while a potion is working. */
+.hb-life .pend, .hb-mana .pend { position: absolute; top: 0; bottom: 0; width: 0; overflow: hidden; transition: width .25s linear, left .25s, right .25s; }
+.hb-life .pend { left: 0; background: #ff9a8c; }
+.hb-mana .pend { right: 0; background: #8cc0ff; }
+.hb-life .fill::after, .hb-mana .fill::after { content: ''; position: absolute; top: 0; bottom: 0; width: 3px; opacity: 0; transition: opacity .3s; }
+.hb-life .fill::after { right: 0; background: #ffd8c8; box-shadow: 0 0 8px 2px #ff7a5a; } .hb-mana .fill::after { left: 0; background: #d8e8ff; box-shadow: 0 0 8px 2px #5a9aff; }
+.hb-life.restoring .fill::after, .hb-mana.restoring .fill::after { opacity: 1; animation: edgepulse .45s ease-in-out infinite alternate; }
+@keyframes edgepulse { from { opacity: .55; } to { opacity: 1; } }
+.hb-life > span, .hb-mana > span { z-index: 2; }
+.hb-life::after, .hb-mana::after { content: ''; position: absolute; inset: 0; z-index: 1; opacity: 0; pointer-events: none; }
+.hb-life::after { background: radial-gradient(ellipse at 30% 50%, #ffb09a, #ff5a3a55 55%, transparent 80%); } .hb-mana::after { background: radial-gradient(ellipse at 70% 50%, #b0d0ff, #3a7aff55 55%, transparent 80%); }
+.hb-life.quaff::after, .hb-mana.quaff::after { animation: quaff .7s ease-out; }
+@keyframes quaff { from { opacity: .85; } to { opacity: 0; } }
+/* the potion buttons: a small bar that drains as the potion runs out */
+.slot .restore { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 4px; border-radius: 2px; transform: scaleX(0); transform-origin: left; transition: transform .25s linear; pointer-events: none; }
+.slot .restore.hp { background: #ff9a8c; } .slot .restore.mp { background: #8cc0ff; }
 .hb-life .fill { left: 0; background: linear-gradient(#e2412e, #8a0d08 55%, #4a0404); box-shadow: inset 0 2px 0 #ff8a6a66; }
 .hb-mana .fill { right: 0; background: linear-gradient(#4a8aff, #12409a 55%, #061a4a); box-shadow: inset 0 2px 0 #9ac0ff66; }
 .hb-life > span, .hb-mana > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font: 500 20px 'Alegreya Sans'; color: #fff; text-shadow: 0 1px 3px #000, 0 0 8px #000; }

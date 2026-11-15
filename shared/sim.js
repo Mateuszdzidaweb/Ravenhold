@@ -821,7 +821,8 @@ export class Sim {
       st.got.push(m.i); this.events.push({ e: 'gather', id, q: m.q, i: m.i, s: st.s, item: step.item }); this.qAdvance(p, m.q, 1); return;
     }
     if (m.t === 'pvp') { p.pvp = !!m.on; p.dirty = true; this.events.push({ e: 'pvp', id, on: p.pvp }); return; }
-    if (m.t === 'dev' && this.dev) return this.devCmd(p, m);   // testing only: the server must be started with RAVENHOLD_DEV=1
+    if (m.t === 'dev' && this.dev) {   // testing only: the server must be started with RAVENHOLD_DEV=1
+      try { return this.devCmd(p, m); } catch (err) { this.events.push({ e: 'deny', id: p.id, msg: `Test command failed: ${err.message}` }); return; } }   // a bad test command (a typo, a potion as an item base) mustn't take the server down
     if (m.t === 'inv') return this.invOp(p, m);
     if (m.t === 'learn') return this.learn(p, m.s);
     if (m.t === 'bind') { if (BAR_KEYS.includes(m.key) && (m.s === null || p.skills[m.s])) { for (const k of BAR_KEYS) if (p.bar[k] === m.s && m.s) p.bar[k] = null; p.bar[m.key] = m.s; p.dirty = true; if (m.s) this.qEvent(p, 'bind'); } return; }

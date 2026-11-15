@@ -36,7 +36,7 @@ export const POTIONS = {
 // Potions (15 Nov 2026): a belt that holds BELT healing and BELT mana potions, and three bottle sizes. A bigger bottle
 // can be bought from Mira at its level; once you have, that's your size: the potions you find and are given are that
 // size too (Sim.retier). A potion restores over POTION_TIME seconds, not at once; it isn't lost if you're hit.
-export const BELT = 5, POTION_TIME = 3;
+export const BELT = 5, POTION_TIME = 5;   // 15 Nov 2026: 3 -> 5 s, the user: "a bit slower"
 export const POTION_TIERS = [
   { size: 'Small', lvl: 1, hp: [0.25, 30], mp: [0.30, 20], price: { hp_potion: 15, mp_potion: 12 } },
   { size: 'Medium', lvl: 15, hp: [0.35, 120], mp: [0.40, 60], price: { hp_potion: 70, mp_potion: 55 } },
