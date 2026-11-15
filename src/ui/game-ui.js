@@ -667,7 +667,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
         <div class="sk-col sk-minitree"><div class="sk-head">${ui(MI.tree)}<h3>Passive Tree</h3><p>Long-term progression. Spend <b>Passive Points</b> to grow your power and specialise your build.</p></div><div class="sk-tree"></div><div class="sk-legend">${BRANCHES.map(B => `<span><i style="background:${B.col}"></i>${B.name}</span>`).join('')}</div></div></div>
         <div class="sk-pane sk-passive"><div class="pt-top"><div class="sk-head">${ui(MI.tree)}<h3>Passive Tree</h3><p>Start in the centre and grow outward. One point per level; bridges between branches force a choice.</p></div><label class="pt-search">${ui(MI.search)}<input type="text" placeholder="Find a passive…" maxlength="40"></label></div>
           <div class="pt-grid"><div class="pt-map"><div class="sk-tree big"></div><div class="pt-foot"><span class="pt-hint">${ui(MI.move)} Drag to pan · Scroll to zoom</span><button class="pt-reset">Reset view</button><span class="pt-chips"><i class="got"></i>Allocated <i class="av"></i>Available <i class="lk"></i>Locked</span></div></div><aside class="pt-detail"></aside></div></div>
-        <div class="sk-pane sk-paths"><div class="sk-head">${ui(MI.crest)}<h3>Skill Tree</h3><p>At each level shown, unlock one skill. It starts at rank 1; raise it with <b>Skill Points</b> in the Skills tab.</p></div><div class="sk-pgrid"></div></div>
+        <div class="sk-pane sk-paths"><div class="sk-pgrid"></div></div>
         <div class="sk-pane sk-loadout"><div class="sk-head">${ui(MI.chest)}<h3>Loadouts</h3><p>Three saved hotbars. Switching loadout swaps the skills on RMB and 1–4.</p></div><div class="sk-lrows"></div></div>
         <div class="sk-foot">${ui(MI.move)}<b>Drag to hotbar</b><span>Drag any skill to a hotbar slot to equip it.</span><em>Loadout</em><div class="sk-lbtns">${[0, 1, 2].map(i => `<button data-l="${i}">${i + 1}</button>`).join('')}</div></div>
       </section></div>`;
@@ -683,46 +683,83 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       <div class="sk-req ${locked ? 'lock' : ''}">${status}</div><div class="sk-desc">${A.desc}</div>
       <button class="sk-up" ${can ? '' : 'disabled'}>${ui(MI.up)}Upgrade (${own ? me.skillPts : 0})</button></div>`;
   }
-  // archer skill tree, drawn as a tree: Power Shot at the root, four element branches growing down
-  // through the tree levels. Thin links show you can cross to another element at any level; your own
-  // path through the tree glows. Click an open node to unlock it, and a node you own to raise its rank.
+  // ---------------- the archer skill tree (15 Nov 2026, the user's concept): Power Shot at the root feeding four element
+  // banners; a row per tree level (Lv 2 ... Lv 20), a cell per element; your picks glow and are joined by a line; a panel on
+  // the right shows the selected skill with its rank, what it does and what it needs. Click a cell to select it; the
+  // panel's button unlocks it (one per level) or raises its rank. Rules unchanged (canPickPath, shared/skills.js).
+  const ST_COL = { fire: '#ff8a3a', lightning: '#9a8cff', poison: '#8ed048', frost: '#5ad2ff' };   // the banners' colours, brighter than ELEMENTS'
+  const ST_TIER = { 2: 'Basic', 5: 'Adept', 8: 'Expert', 11: 'Veteran', 15: 'Master', 20: 'Ultimate' };
+  const elGlyph = el => `<svg viewBox="27 25 21 23">${EL_MARK[el] || ''}</svg>`;
   function renderPaths(grid, me, view) {
     if (view !== 'archer') { grid.innerHTML = `<div class="pa-none">The ${CLASSES[view].name} skill tree is coming later.</div>`; return; }
     const own = me.cls === 'archer', picks = own ? me.paths || {} : {}, els = Object.keys(ELEMENTS);
     const count = el => PATH_LEVELS.filter(l => picks[l] === el).length;
-    const W = 1000, X = i => 170 + i * 220, Y = r => 250 + r * 120, ROOT = { x: W / 2, y: 70 };
-    const at = (l, el) => ({ x: X(els.indexOf(el)), y: Y(PATH_LEVELS.indexOf(l)) });
     const canRank = s2 => own && me.skills[s2] && me.skillPts > 0 && me.skills[s2] < maxRank(s2) && me.level >= rankReq(s2, me.skills[s2] + 1);
+    const state = (l, el) => picks[l] === el ? 'got' : own && canPickPath(me, l, el) ? 'open' : picks[l] ? 'passed' : 'locked';
+    const lastPick = [...PATH_LEVELS].reverse().find(l => picks[l]);
+    if (!SK.stSel || !ACTIVE[SK.stSel] || ACTIVE[SK.stSel].cls !== 'archer') SK.stSel = lastPick ? PATHS[lastPick][picks[lastPick]] : 'power';
+    const cell = (l, el) => { const s2 = PATHS[l][el], st = state(l, el), r = own ? me.skills[s2] || 0 : 0;
+      return `<div class="st2-cell ${st}${SK.stSel === s2 ? ' sel' : ''}${canRank(s2) ? ' up' : ''}" data-s="${s2}" style="--ec:${ST_COL[el]}"><div class="st2-ic">${icon(s2)}${st === 'locked' || st === 'passed' ? `<i class="st2-lock">${ui(MI.lock)}</i>` : ''}${canRank(s2) ? '<i class="st2-plus">+</i>' : ''}</div><div class="st2-tx"><b>${ACTIVE[s2].name}</b><span>${r} / ${maxRank(s2)}</span></div></div>`; };
+    const head = el => { const n = count(el), m = n >= MASTERY_PICKS; return `<div class="st2-head${m ? ' mast' : ''}${n ? ' some' : ''}" data-el="${el}" style="--ec:${ST_COL[el]}"><i>${elGlyph(el)}</i><b>${ELEMENTS[el].name}</b><span>${m ? 'Mastered' : `${n} / ${PATH_LEVELS.length} Learned`}</span></div>`; };
+    const rootR = own ? me.skills.power || 0 : 0;
+    const open = PATH_LEVELS.reduce((a, l) => a + els.filter(el => state(l, el) === 'open').length, 0), learned = PATH_LEVELS.filter(l => picks[l]).length;
+    grid.innerHTML = `<div class="st2"><div class="st2-main">
+        <div class="st2-title"><i></i><h2>Archer Skill Tree</h2><i></i></div>
+        <p class="st2-sub">A specialisation tree for Archers, harnessing Fire, Lightning, Poison and Frost through precise marksmanship.</p>
+        <div class="st2-view"><div class="st2-fit"><div class="st2-cam"><svg class="st2-links"></svg>
+          <div class="st2-root${SK.stSel === 'power' ? ' sel' : ''}" data-s="power"><div class="st2-ic">${icon('power')}</div><b>Power Shot</b><span>${rootR} / ${maxRank('power')}</span></div>
+          <div class="st2-heads"><span></span>${els.map(head).join('')}</div>
+          ${PATH_LEVELS.map(l => `<div class="st2-row${own && me.level >= l ? ' on' : ''}"><div class="st2-lv">Lv ${l}</div>${els.map(el => cell(l, el)).join('')}</div>`).join('')}
+        </div></div></div>
+      </div><aside class="st2-detail"></aside></div>
+      <div class="st2-foot"><span class="lg got"><i></i>Learned (${learned} / ${PATH_LEVELS.length})</span><span class="lg open"><i></i>Available (${open})</span><span class="lg lock"><i>${ui(MI.lock)}</i>Locked</span>
+        <span class="st2-zoom">Zoom <button data-z="-1">−</button><button data-z="1">+</button></span><button class="st2-rv">Reset view</button></div>`;
+    // the links, drawn from where the boxes ended up: the root to each banner, and your path from pick to pick
+    // the view fits the whole tree by default (the window sits above the hotbar, so short screens see it smaller); +/- zoom from there
+    const cam = grid.querySelector('.st2-cam'), svg = grid.querySelector('.st2-links'), viewEl = grid.querySelector('.st2-view'), natural = cam.offsetHeight;
+    const fitK = Math.max(0.55, Math.min(1, (viewEl.clientHeight - 4) / natural)), k = SK.stZoom ?? fitK;
+    cam.style.transform = `scale(${k})`; grid.querySelector('.st2-fit').style.height = Math.ceil(natural * k) + 'px';
+    const base = cam.getBoundingClientRect();
+    const box = q => { const r = q.getBoundingClientRect(); return { x: (r.left - base.left) / k + r.width / k / 2, top: (r.top - base.top) / k, bot: (r.bottom - base.top) / k }; };
     const curve = (a, b) => `M${a.x} ${a.y} C${a.x} ${(a.y + b.y) / 2} ${b.x} ${(a.y + b.y) / 2} ${b.x} ${b.y}`;
-    const links = [], path = [], nodes = [], labels = [];
-    // the trunk splitting into the four branches, then each branch downwards with thin cross-links to its neighbours
-    els.forEach((el, i) => links.push(`<path d="${curve(ROOT, at(2, el))}" class="tl" style="--ec:${ELEMENTS[el].col}"/>`));
-    PATH_LEVELS.slice(0, -1).forEach((l, r) => els.forEach((el, i) => {
-      const a = at(l, el); links.push(`<path d="${curve(a, at(PATH_LEVELS[r + 1], el))}" class="tl" style="--ec:${ELEMENTS[el].col}"/>`);
-      for (const j of [i - 1, i + 1]) if (els[j]) links.push(`<path d="${curve(a, at(PATH_LEVELS[r + 1], els[j]))}" class="tl x"/>`); }));
-    // your path: root → each chosen node in order
-    let prev = ROOT; for (const l of PATH_LEVELS) { if (!picks[l]) break; const n = at(l, picks[l]); path.push(`<path d="${curve(prev, n)}" class="tp" style="--ec:${ELEMENTS[picks[l]].col}"/>`); prev = n; }
-    PATH_LEVELS.forEach((l, r) => labels.push(`<text x="40" y="${Y(r) + 5}" class="tlv ${own && me.level >= l ? 'on' : ''}">Level ${l}</text>`));
-    els.forEach((el, i) => labels.push(`<text x="${X(i)}" y="168" class="tel" style="fill:${ELEMENTS[el].col}">${ELEMENTS[el].name}</text><text x="${X(i)}" y="190" class="tsub">${count(el)} chosen${count(el) >= MASTERY_PICKS ? ' · mastered' : ''}</text>`));
-    const node = (s2, x, y, st, big, col) => { const R = big ? 40 : 32, r0 = own ? me.skills[s2] || 0 : 0, mr = maxRank(s2);
-      const pips = st === 'got' ? Array.from({ length: mr }, (_, k) => `<circle cx="${x + (k - (mr - 1) / 2) * 13}" cy="${y + R + 14}" r="4.5" class="pip ${k < r0 ? 'on' : ''}"/>`).join('') : '';
-      return `<g class="tn ${st} ${canRank(s2) ? 'up' : ''}" data-s="${s2}" style="--ec:${col}"><circle cx="${x}" cy="${y}" r="${R + 7}" class="halo"/><circle cx="${x}" cy="${y}" r="${R}" class="disc"/>
-        ${icon(s2).replace('<svg ', `<svg x="${x - R * 0.7}" y="${y - R * 0.7}" width="${R * 1.4}" height="${R * 1.4}" `)}
-        <text x="${x}" y="${y + R + (pips ? 36 : 22)}" class="tname">${ACTIVE[s2].name}</text>${pips}${canRank(s2) ? `<text x="${x + R * 0.78}" y="${y - R * 0.62}" class="plus">+</text>` : ''}</g>`; };
-    nodes.push(node('power', ROOT.x, ROOT.y, own ? 'got' : 'locked', false, '#d9c08a'));
-    PATH_LEVELS.forEach(l => els.forEach(el => { const s2 = PATHS[l][el], n = at(l, el), got = picks[l] === el;
-      nodes.push(node(s2, n.x, n.y, got ? 'got' : own && canPickPath(me, l, el) ? 'open' : picks[l] ? 'passed' : 'locked', l === 20, ELEMENTS[el].col)); }));
-    const mast = `<div class="pa-mast">${Object.entries(MASTERY).map(([k, M]) => `<span class="${count(k) >= MASTERY_PICKS ? 'on' : ''}" style="--ec:${ELEMENTS[k].col}"><b>${M.name}</b> ${M.desc}</span>`).join('')}<small>Choose ${MASTERY_PICKS} skills of one element to master it; ${CAPSTONE_PICKS} unlock its level-20 skill. Every level gives a skill point; each skill goes to rank 5.</small></div>`;
-    // reset button: only for your own tree with something to reset; the server checks you're in town
+    const R0 = box(grid.querySelector('.st2-root .st2-ic')), lines = [];
+    svg.setAttribute('viewBox', `0 0 ${cam.offsetWidth} ${cam.offsetHeight}`); svg.setAttribute('width', cam.offsetWidth); svg.setAttribute('height', cam.offsetHeight);
+    for (const el of els) { const H = box(grid.querySelector(`.st2-head[data-el=${el}]`)); lines.push(`<path d="${curve({ x: R0.x, y: R0.bot }, { x: H.x, y: H.top + 4 })}" class="lk${count(el) ? ' on' : ''}" style="--ec:${ST_COL[el]}"/>`); }
+    let prev = null;
+    for (const l of PATH_LEVELS) { if (!picks[l]) break; const c = grid.querySelector(`.st2-cell[data-s="${PATHS[l][picks[l]]}"] .st2-ic`), B = box(c);
+      const from = prev || box(grid.querySelector(`.st2-head[data-el=${picks[l]}]`)); lines.push(`<path d="${curve({ x: from.x, y: from.bot }, { x: B.x, y: B.top })}" class="pth" style="--ec:${ST_COL[picks[l]]}"/>`); prev = B; }
+    svg.innerHTML = lines.join('');
+    // the detail panel for the selected skill
+    const det = grid.querySelector('.st2-detail'), s2 = SK.stSel, A = ACTIVE[s2], l = A.path, el = A.el, col = el ? ST_COL[el] : '#e8c88a', r = own ? me.skills[s2] || 0 : 0, mr = maxRank(s2);
+    const st = s2 === 'power' ? (own ? 'got' : 'locked') : state(l, el);
+    let btn;
+    if (!own) btn = `<button disabled>${ui(MI.lock)}Archers only</button>`;
+    else if (st === 'got' && r >= mr) btn = `<button class="mast" disabled>${el ? elGlyph(el) : ''}Mastered</button>`;
+    else if (st === 'got' && canRank(s2)) btn = `<button class="go" data-a="rank">${ui(MI.up)}Raise to rank ${r + 1} <small>(1 skill point)</small></button>`;
+    else if (st === 'got') btn = `<button disabled>${me.skillPts ? `Next rank at level ${rankReq(s2, r + 1)}` : 'No skill points: gain a level'}</button>`;
+    else if (st === 'open') btn = `<button class="go" data-a="pick">${elGlyph(el)}Learn ${A.name}</button>`;
+    else if (st === 'passed') btn = `<button disabled>You chose another skill at level ${l}</button>`;
+    else btn = `<button disabled>${ui(MI.lock)}Locked</button>`;
+    const req = [];
+    if (l) { req.push([own && me.level >= l, `Level ${l}`]); const before = PATH_LEVELS.filter(x => x < l);
+      if (before.length) req.push([before.every(x => picks[x]), `A skill chosen at ${before.length > 1 ? `each of levels ${before.join(', ')}` : `level ${before[0]}`}`]);
+      if (l === 20) req.push([PATH_LEVELS.filter(x => x < 20 && picks[x] === el).length >= CAPSTONE_PICKS, `${CAPSTONE_PICKS} ${ELEMENTS[el].name} skills chosen`]); }
+    if (st === 'got' && r < mr) { req.push([me.level >= rankReq(s2, r + 1), `Level ${rankReq(s2, r + 1)} for rank ${r + 1}`]); req.push([me.skillPts > 0, `A skill point (${me.skillPts} left)`]); }
+    const M = el && MASTERY[el], mastered = el && count(el) >= MASTERY_PICKS;
     const cost = own ? respecCost(me) : 0, canReset = own && hasTreePicks(me);
-    const reset = canReset ? `<div class="pa-reset"><span>Reset the tree in town for <b>${cost} gold</b>. Ranks above 1 come back as skill points.</span><button ${me.gold < cost ? 'disabled title="Not enough gold"' : ''}>${SK.confirmReset ? 'Click again to reset' : 'Reset tree'}</button></div>` : '';
-    grid.innerHTML = `${reset}<svg class="stree-svg" viewBox="0 0 ${W} ${Y(PATH_LEVELS.length - 1) + 110}">${labels.join('')}<g>${links.join('')}</g><g>${path.join('')}</g>${nodes.join('')}</svg>${mast}`;
-    grid.querySelector('.pa-reset button')?.addEventListener('click', () => { if (!SK.confirmReset) { SK.confirmReset = true; renderSkillsDark(); setTimeout(() => { SK.confirmReset = false; renderSkillsDark(); }, 3000); return; } SK.confirmReset = false; send({ t: 'respec' }); });
-    grid.querySelectorAll('.tn').forEach(g => { const s2 = g.dataset.s, A = ACTIVE[s2], l = A.path, el = A.el;
-      const hint = () => !own ? '' : me.skills[s2] ? (canRank(s2) ? '<div class="thint">Click to raise its rank</div>' : me.skills[s2] >= maxRank(s2) ? '<div class="thint">Highest rank</div>' : me.skillPts ? `<div class="thint">Next rank at level ${rankReq(s2, me.skills[s2] + 1)}</div>` : '<div class="thint">No skill points left: level up</div>')
-        : picks[l] ? '<div class="thint">You chose another skill at this level</div>' : canPickPath(me, l, el) ? '<div class="thint">Click to unlock at rank 1. One skill per level; this can\'t be undone yet.</div>' : `<div class="thint">${l === 20 ? `Reach level 20 with ${CAPSTONE_PICKS} ${ELEMENTS[el].name} skills chosen` : `Reach level ${l}${l > 2 ? ' and choose the levels before' : ''}`}</div>`;
-      g.addEventListener('pointerenter', e => showTextTip(skillTip(s2) + hint(), e)); g.addEventListener('pointermove', placeTip); g.addEventListener('pointerleave', hideTip);
-      g.addEventListener('click', () => { if (!own) return; if (l && canPickPath(me, l, el)) send({ t: 'path', lvl: l, el }); else if (canRank(s2)) send({ t: 'learn', s: s2 }); }); });
+    det.innerHTML = `<div class="st2-art" style="--ec:${col}">${icon(s2)}</div><h2>${A.name}</h2><div class="st2-kind" style="--ec:${col}">${el ? elGlyph(el) + ELEMENTS[el].name : 'Archer'} <i>•</i> ${l ? ST_TIER[l] : 'Root'}</div>
+      <div class="st2-rank" style="--ec:${col}">Rank ${r} / ${mr}</div><p class="st2-desc">${A.desc}</p><div class="st2-btn" style="--ec:${col}">${btn}</div>
+      ${req.length ? `<h4>Requirements</h4><ul class="st2-req">${req.map(([ok, t]) => `<li class="${ok ? 'ok' : ''}"><i>${ok ? '✓' : '✗'}</i>${t}</li>`).join('')}</ul>` : ''}
+      ${M ? `<div class="st2-mastery${mastered ? ' on' : ''}" style="--ec:${col}"><b>${M.name}</b><span>${M.desc}</span><small>${mastered ? 'Yours: you have mastered ' + ELEMENTS[el].name + '.' : `Choose ${MASTERY_PICKS} ${ELEMENTS[el].name} skills to master it (${count(el)} so far).`}</small></div>` : ''}
+      ${canReset ? `<div class="st2-reset"><span>Reset the tree in town for <b>${cost} gold</b>; ranks above 1 come back as skill points.</span><button ${me.gold < cost ? 'disabled title="Not enough gold"' : ''}>${SK.confirmReset ? 'Click again to reset' : 'Reset tree'}</button></div>` : ''}`;
+    det.querySelector('.st2-btn .go')?.addEventListener('click', e => { const a = e.currentTarget.dataset.a; if (a === 'pick') send({ t: 'path', lvl: l, el }); else send({ t: 'learn', s: s2 }); });
+    det.querySelector('.st2-reset button')?.addEventListener('click', () => { if (!SK.confirmReset) { SK.confirmReset = true; renderSkillsDark(); setTimeout(() => { SK.confirmReset = false; renderSkillsDark(); }, 3000); return; } SK.confirmReset = false; send({ t: 'respec' }); });
+    // cells: click to select; a learned skill's icon can be dragged to the hotbar
+    grid.querySelectorAll('.st2-cell, .st2-root').forEach(c => { const id = c.dataset.s;
+      c.addEventListener('click', () => { SK.stSel = id; renderSkillsDark(); });
+      c.querySelector('.st2-ic').addEventListener('pointerdown', e => { if (own && me.skills[id]) startDrag(e, { skill: id }, `<div class="slotg">${icon(id)}</div>`); }); });
+    grid.querySelectorAll('.st2-zoom button').forEach(b => b.onclick = () => { SK.stZoom = Math.max(0.55, Math.min(1.4, k + 0.1 * +b.dataset.z)); renderSkillsDark(); });
+    grid.querySelector('.st2-rv').onclick = () => { SK.stZoom = null; renderSkillsDark(); };   // back to fitting the window
   }
   function renderSkillsDark() {
     const me = S.me; if (!me) return; if (!SK.built) buildSkillsWindow();
@@ -731,6 +768,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     wSk.querySelector('.sk-pts .p1').classList.toggle('has', me.skillPts > 0); wSk.querySelector('.sk-pts .p2').classList.toggle('has', me.passivePts > 0);
     wSk.querySelectorAll('.sk-tabs button').forEach(t => t.classList.toggle('sel', t.dataset.t === SK.tab));
     wSk.querySelectorAll('.sk-pane').forEach(p => p.style.display = p.classList.contains('sk-' + SK.tab) ? '' : 'none');
+    wSk.querySelector('.sk-body').classList.toggle('paths', SK.tab === 'paths');   // the skill tree takes the whole window (no class sidebar, its own footer)
     wSk.querySelector('.pt-side').style.display = SK.tab === 'passive' ? '' : 'none'; wSk.querySelector('.sk-banner').style.display = SK.tab === 'passive' ? 'none' : '';
     const L = loadL(); wSk.querySelectorAll('.sk-lbtns button').forEach(t => t.classList.toggle('sel', +t.dataset.l === L.active));
     // class sidebar: your class, and the other class to look at
