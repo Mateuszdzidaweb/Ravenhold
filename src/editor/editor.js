@@ -36,7 +36,13 @@ const pack = { size: 4, lo: 1, hi: 3 };
 let search = '';
 
 // ---------------------------------------------------------------- loading
-const [meta, m0, d0] = await Promise.all(['/editor/api/meta', '/editor/api/map', '/editor/api/dungeons'].map(u => fetch(u).then(r => r.json())));
+// the editor's data comes from the dev server (server.js, RAVENHOLD_DEV=1). A server started before the editor existed, or
+// without dev mode, doesn't have it: say so instead of leaving a blank page
+const [meta, m0, d0] = await Promise.all(['/editor/api/meta', '/editor/api/map', '/editor/api/dungeons'].map(u => fetch(u).then(r => r.json()))).catch(() => {
+  document.querySelector('.ed').innerHTML = `<div style="grid-column:1/-1;display:grid;place-items:center;padding:40px;text-align:center"><div style="max-width:620px"><h3>The map editor can't reach its server</h3>
+    <p style="color:var(--dim)">It needs a server started with the current code and <b>RAVENHOLD_DEV=1</b>, for example:<br><code>RAVENHOLD_DEV=1 PORT=5280 DATA_DIR=&lt;scratch folder&gt; node server.js</code><br>then open <b>/editor</b> on that port. A server started before the editor existed (15 Nov 2026) has to be restarted first.</p></div></div>`;
+  throw new Error('editor API not available');
+});
 META = meta; map = m0;
 // which map is being edited: the town ('town') or a dungeon ('dungeon', DGE.key); each file has its own unsaved state
 let mode = 'town', dirtyDg = false, doorFor = null;
