@@ -54,3 +54,4 @@ input, select { padding: 4px 6px; } input[type=number] { width: 78px; }
 #warns div.old { opacity: .55; } #warns .more { margin-top: 6px; font-size: 12.5px; padding: 3px 8px; } .perf small { font-size: 11.5px; }
 #props .chk { display: flex; gap: 6px; align-items: center; font-size: 13px; } #props .chk small { color: var(--dim); }
 #props .inside { margin-top: 8px; font-size: 13px; color: var(--dim); } #props .inside b { color: var(--text); } #props .note { margin-top: 6px; font-size: 12px; color: var(--dim); font-style: italic; }
+.brand select.zone { font: 14px var(--body); color: var(--gold2); background: #0d0a07; border: 1px solid var(--line); border-radius: 12px; padding: 3px 10px; }

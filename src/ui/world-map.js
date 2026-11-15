@@ -211,6 +211,11 @@ function paintTown(c, b) {
     x.fillStyle = g; x.beginPath(); x.arc(cx, cz, A * 8, 0, 7); x.fill();
     for (let i = 0; i < 9; i++) { const a = -1.3 + i * 0.32, r = A * rr(2.6, 4); x.fillStyle = i % 2 ? '#7fc6e6' : '#b8e4f6'; x.beginPath(); x.moveTo(cx + A * 1.2 + Math.cos(a) * r, cz + Math.sin(a) * r); x.lineTo(cx + A * 1.2 + Math.cos(a - 0.12) * (r - A * 1.4), cz + Math.sin(a - 0.12) * (r - A * 1.4)); x.lineTo(cx + A * 1.2 + Math.cos(a + 0.12) * (r - A * 1.4), cz + Math.sin(a + 0.12) * (r - A * 1.4)); x.fill(); }
     x.fillStyle = '#0a1a26'; x.beginPath(); x.ellipse(cx + A * 0.4, cz, A * 1.5, A * 1.9, 0, 0, 7); x.fill(); }
+  // the doors of dungeons made in /editor (shared/maps/dungeons.json): a dark way in, on snow or rock by theme (no random
+  // draws, so the rest of the map is painted the same with or without them)
+  for (const D of Object.values(DUNGEONS)) if (D !== CAVE && D !== GLACIER) { const [cx, cz] = P(D.mouth.x, D.mouth.z), ice = D.theme === 'ice';
+    x.fillStyle = ice ? 'rgba(222,234,244,0.9)' : 'rgba(70,60,50,0.9)'; x.beginPath(); x.arc(cx, cz, A * 3.2, 0, 7); x.fill();
+    x.fillStyle = ice ? '#0a1a26' : '#0b0806'; x.beginPath(); x.ellipse(cx, cz, A * 1.4, A * 1.8, 0, 0, 7); x.fill(); }
   // paper grain and a darkened rim
   for (let i = 0; i < W * H / 220; i++) { x.fillStyle = rnd() < 0.5 ? 'rgba(255,240,200,0.035)' : 'rgba(0,0,0,0.05)'; x.fillRect(rnd() * W, rnd() * H, 2, 2); }
   const vg = x.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(10,6,0,0.5)'); x.fillStyle = vg; x.fillRect(0, 0, W, H);
@@ -220,8 +225,8 @@ function paintTown(c, b) {
 // black rock for the cave), a shaded rim where the walls rise, the floor with grain and drifts, and each place's
 // landmarks; then paper grain and a darkened rim. Soft parts are drawn on a layer and blurred once (never a filter per shape).
 function paintCave(c, b, DG = CAVE) {
-  const x = c.getContext('2d'), A = ART, P = (px, pz) => [(px - b.minX) * A, (pz - b.minZ) * A], ice = DG === GLACIER, W = c.width, H = c.height;
-  const rnd = seeded(ice ? 811 : 377), rr = (a, z) => a + rnd() * (z - a), solid = { ...DG, holes: [] };
+  const x = c.getContext('2d'), A = ART, P = (px, pz) => [(px - b.minX) * A, (pz - b.minZ) * A], ice = DG.theme === 'ice', W = c.width, H = c.height;   // by theme; the glacier's own landmarks only where its places are
+  const rnd = seeded(ice ? 811 : 377), rr = (a, z) => a + rnd() * (z - a), solid = { ...DG, holes: [] }, holes = DG.holes || [], room = id => DG.rooms.find(q => q.id === id);
   const layer = () => { const l = document.createElement('canvas'); l.width = W; l.height = H; return l; };
   // the ground beyond: a chasm of blue murk / bare black rock, with a mottled texture
   x.fillStyle = ice ? '#0c1822' : '#0b0907'; x.fillRect(0, 0, W, H);
@@ -245,19 +250,19 @@ function paintCave(c, b, DG = CAVE) {
     g.globalCompositeOperation = 'source-over'; const m = layer(), h = m.getContext('2d'); drawDungeon(h, solid, P, A, '#000', null, 0.2); h.globalCompositeOperation = 'source-in'; h.globalAlpha = ice ? 0.35 : 0.22; h.filter = 'blur(5px)'; h.drawImage(l, 0, 0); h.filter = 'none'; x.drawImage(m, 0, 0); }
   if (ice) {
     // the frozen lake: blue ice, darker in the middle, white cracks
-    const lake = DG.polys.find(p => p.id === 'lake'); x.save(); x.beginPath(); lake.pts.forEach(([px, pz], i) => { const [X, Z] = P(px, pz); i ? x.lineTo(X, Z) : x.moveTo(X, Z); }); x.closePath(); x.clip();
+    const lake = (DG.polys || []).find(p => p.id === 'lake'); if (lake) { x.save(); x.beginPath(); lake.pts.forEach(([px, pz], i) => { const [X, Z] = P(px, pz); i ? x.lineTo(X, Z) : x.moveTo(X, Z); }); x.closePath(); x.clip();
     const [lx, lz] = P(lake.x, lake.z), lg = x.createRadialGradient(lx, lz, 0, lx, lz, lake.r * 1.4 * A); lg.addColorStop(0, '#3a6c86'); lg.addColorStop(0.7, '#5e92ac'); lg.addColorStop(1, '#a8cadb'); x.fillStyle = lg; x.fillRect(0, 0, W, H);
     x.strokeStyle = 'rgba(235,248,255,0.55)'; x.lineWidth = 1.6; for (let i = 0; i < 40; i++) { let [X, Z] = P(lake.x + rr(-30, 30), lake.z + rr(-18, 18)), a = rr(0, 6.28); x.beginPath(); x.moveTo(X, Z); for (let k = 0; k < 5; k++) { a += rr(-0.6, 0.6); X += Math.cos(a) * rr(A * 1.5, A * 4); Z += Math.sin(a) * rr(A * 1.5, A * 4); x.lineTo(X, Z); } x.stroke(); }
-    x.restore();
+    x.restore(); }
     // open water and the crevasse
-    for (const h of DG.holes) { if (h.pts) { x.save(); x.beginPath(); h.pts.forEach(([px, pz], i) => { const [X, Z] = P(px, pz); i ? x.lineTo(X, Z) : x.moveTo(X, Z); }); x.closePath(); x.clip(); x.fillStyle = '#04090e'; x.fillRect(0, 0, W, H); x.restore();
+    for (const h of holes) { if (h.pts) { x.save(); x.beginPath(); h.pts.forEach(([px, pz], i) => { const [X, Z] = P(px, pz); i ? x.lineTo(X, Z) : x.moveTo(X, Z); }); x.closePath(); x.clip(); x.fillStyle = '#04090e'; x.fillRect(0, 0, W, H); x.restore();
         x.strokeStyle = '#5c7488'; x.lineWidth = A * 0.5; x.beginPath(); h.pts.forEach(([px, pz], i) => { const [X, Z] = P(px, pz); i ? x.lineTo(X, Z) : x.moveTo(X, Z); }); x.closePath(); x.stroke(); continue; }
       const [X, Z] = P(h.x, h.z), wg = x.createRadialGradient(X, Z, 0, X, Z, h.r * A); wg.addColorStop(0, '#0c2a38'); wg.addColorStop(0.85, '#1e5468'); wg.addColorStop(1, '#e8f4fa'); x.fillStyle = wg; x.beginPath(); x.arc(X, Z, h.r * A, 0, 7); x.fill(); }
     // the rock spans over the crevasse, snow down the middle
-    x.lineCap = 'butt'; for (const t of DG.bridges) { const [x1, z1] = P(t.x1, t.z1), [x2, z2] = P(t.x2, t.z2); for (const [w, col] of [[t.w + 0.6, '#3e4652'], [t.w * 0.7, '#dfe8ef']]) { x.strokeStyle = col; x.lineWidth = w * A; x.beginPath(); x.moveTo(x1, z1); x.lineTo(x2, z2); x.stroke(); } }
+    x.lineCap = 'butt'; for (const t of DG.bridges || []) { const [x1, z1] = P(t.x1, t.z1), [x2, z2] = P(t.x2, t.z2); for (const [w, col] of [[t.w + 0.6, '#3e4652'], [t.w * 0.7, '#dfe8ef']]) { x.strokeStyle = col; x.lineWidth = w * A; x.beginPath(); x.moveTo(x1, z1); x.lineTo(x2, z2); x.stroke(); } }
     // frosted pines on the ground beyond the paths: dark spires with white-rimed tips
     const pines = [];
-    for (let i = 0; i < 2600; i++) { const px = rr(b.minX, b.maxX), pz = rr(b.minZ, b.maxZ); if (insideDungeon(DG, px, pz, -2.2) || !insideDungeon(DG, px, pz, -14)) continue; if (DG.holes.some(h => h.pts && inPoly(h.pts, px, pz))) continue; pines.push([px, pz, rr(1.1, 1.9)]); if (pines.length > 420) break; }
+    for (let i = 0; i < 2600; i++) { const px = rr(b.minX, b.maxX), pz = rr(b.minZ, b.maxZ); if (insideDungeon(DG, px, pz, -2.2) || !insideDungeon(DG, px, pz, -14)) continue; if (holes.some(h => h.pts && inPoly(h.pts, px, pz))) continue; pines.push([px, pz, rr(1.1, 1.9)]); if (pines.length > 420) break; }
     pines.sort((p, q) => p[1] - q[1]).forEach(([px, pz, s]) => { const [X, Z] = P(px, pz), h = A * 2.6 * s, w = A * 0.9 * s;
       x.fillStyle = 'rgba(0,0,0,0.35)'; x.beginPath(); x.ellipse(X + w * 0.5, Z + w * 0.15, w * 0.9, w * 0.35, 0, 0, 7); x.fill();
       x.fillStyle = '#1c2a34'; x.beginPath(); x.moveTo(X, Z - h); x.lineTo(X + w, Z); x.lineTo(X - w, Z); x.closePath(); x.fill();
@@ -266,12 +271,12 @@ function paintCave(c, b, DG = CAVE) {
     const glow = (px, pz, r, col) => { const [X, Z] = P(px, pz), g = x.createRadialGradient(X, Z, 0, X, Z, r * A); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(X - r * A, Z - r * A, 2 * r * A, 2 * r * A); };
     const crystal = (px, pz, s, col) => { const [X, Z] = P(px, pz); x.fillStyle = col; x.strokeStyle = '#0c2230'; x.lineWidth = 1.2;   // a cluster of three spikes
       for (const [a, h] of [[-0.45, 0.8], [0.4, 0.75], [0, 1.15]]) { x.save(); x.translate(X, Z); x.rotate(a); x.beginPath(); x.moveTo(0, -A * h * s); x.lineTo(A * 0.2 * s, -A * 0.2 * s); x.lineTo(0, A * 0.1 * s); x.lineTo(-A * 0.2 * s, -A * 0.2 * s); x.closePath(); x.fill(); x.stroke(); x.restore(); } };
-    for (const [id, n, col] of [['grotto', 9, '#9ff0ff'], ['geode', 7, '#e2c8ff'], ['grotto_deep', 5, '#9ff0ff'], ['frost_hall', 4, '#9ff0ff']]) { const r = DG.rooms.find(q => q.id === id); for (let i = 0; i < n; i++) { const a = i / n * 6.28 + 0.3, px = r.x + Math.cos(a) * r.r * 0.8, pz = r.z + Math.sin(a) * r.r * 0.8; glow(px, pz, 3, id === 'geode' ? 'rgba(170,120,255,0.45)' : 'rgba(110,210,255,0.45)'); crystal(px, pz, rr(0.8, 1.3), col); } }
-    { const sh = DG.rooms.find(q => q.id === 'shrine'), [X, Z] = P(sh.x, sh.z); x.strokeStyle = 'rgba(160,210,235,0.6)'; x.lineWidth = A * 0.25; x.beginPath(); x.arc(X, Z, sh.r * 0.72 * A, 0, 7); x.stroke();
+    for (const [id, n, col] of [['grotto', 9, '#9ff0ff'], ['geode', 7, '#e2c8ff'], ['grotto_deep', 5, '#9ff0ff'], ['frost_hall', 4, '#9ff0ff']]) { const r = room(id); if (r) for (let i = 0; i < n; i++) { const a = i / n * 6.28 + 0.3, px = r.x + Math.cos(a) * r.r * 0.8, pz = r.z + Math.sin(a) * r.r * 0.8; glow(px, pz, 3, id === 'geode' ? 'rgba(170,120,255,0.45)' : 'rgba(110,210,255,0.45)'); crystal(px, pz, rr(0.8, 1.3), col); } }
+    if (room('shrine')) { const sh = room('shrine'), [X, Z] = P(sh.x, sh.z); x.strokeStyle = 'rgba(160,210,235,0.6)'; x.lineWidth = A * 0.25; x.beginPath(); x.arc(X, Z, sh.r * 0.72 * A, 0, 7); x.stroke();
       for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + 0.3; crystal(sh.x + Math.cos(a) * sh.r * 0.72, sh.z + Math.sin(a) * sh.r * 0.72, 1.1, '#cfefff'); }
       x.fillStyle = '#3e4652'; x.fillRect(X - A * 1.1, Z - A * 0.6, A * 2.2, A * 1.2); x.fillStyle = '#e2eaf0'; x.fillRect(X - A, Z - A * 0.5, A * 2, A * 0.5); glow(sh.x, sh.z, 3, 'rgba(110,210,255,0.5)'); }
-    { const f = DG.rooms.find(q => q.id === 'falls'); for (let i = 0; i < 14; i++) { const a = rr(-0.9, 0.9), [X, Z] = P(f.x + Math.cos(a) * (f.r + 0.5), f.z + Math.sin(a) * (f.r + 0.5)); x.strokeStyle = i % 2 ? 'rgba(230,248,255,0.9)' : 'rgba(150,215,240,0.9)'; x.lineWidth = A * 0.5; x.beginPath(); x.moveTo(X, Z); x.lineTo(X + A * rr(1.5, 3), Z + A * rr(-0.4, 0.4)); x.stroke(); } }
-    { const th = DG.rooms.find(q => q.id === 'throne'), [X, Z] = P(th.x, th.z); x.strokeStyle = 'rgba(150,220,255,0.7)'; x.lineWidth = A * 0.3; for (const f of [0.5, 0.56]) { x.beginPath(); x.arc(X, Z, th.r * f * A, 0, 7); x.stroke(); }
+    if (room('falls')) { const f = room('falls'); for (let i = 0; i < 14; i++) { const a = rr(-0.9, 0.9), [X, Z] = P(f.x + Math.cos(a) * (f.r + 0.5), f.z + Math.sin(a) * (f.r + 0.5)); x.strokeStyle = i % 2 ? 'rgba(230,248,255,0.9)' : 'rgba(150,215,240,0.9)'; x.lineWidth = A * 0.5; x.beginPath(); x.moveTo(X, Z); x.lineTo(X + A * rr(1.5, 3), Z + A * rr(-0.4, 0.4)); x.stroke(); } }
+    if (room('throne')) { const th = room('throne'), [X, Z] = P(th.x, th.z); x.strokeStyle = 'rgba(150,220,255,0.7)'; x.lineWidth = A * 0.3; for (const f of [0.5, 0.56]) { x.beginPath(); x.arc(X, Z, th.r * f * A, 0, 7); x.stroke(); }
       x.fillStyle = 'rgba(150,220,255,0.7)'; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28; x.save(); x.translate(X + Math.cos(a) * th.r * 0.53 * A, Z + Math.sin(a) * th.r * 0.53 * A); x.rotate(a); x.fillRect(-A * 0.15, -A * 0.5, A * 0.3, A); x.restore(); }
       for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; crystal(th.x + Math.cos(a) * th.r * 0.88, th.z + Math.sin(a) * th.r * 0.88, 1.5, '#e0f6ff'); } }
   } else {
@@ -423,6 +428,7 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
       for (const r of REGIONS) { const [X, Y] = W2S(r.x + (r.lx || 0), r.z + (r.lz || 0) - 4); text(r.name, X, Y - fs * 0.5, fs, '#f3e6c4'); text(`${WHAT[r.kind].toUpperCase()} · YOUR LEVEL`, X, Y + fs * 0.62, fs * 0.6, '#e2d2a8', 500); }
       { const [X, Y] = W2S(0, -26.5); text('Ravenhold', X, Y, fs * 1.15, '#f6e8c4'); }
       { const [X, Y] = W2S(CAVE.mouth.x, CAVE.mouth.z - 5); text(CAVE.name, X, Y - fs * 0.5, fs, '#f3c8a4'); text('DUNGEON · YOUR LEVEL', X, Y + fs * 0.62, fs * 0.6, '#e2b890', 500); }
+      for (const D of Object.values(DUNGEONS)) if (D !== CAVE && D !== GLACIER) { const [X, Y] = W2S(D.mouth.x, D.mouth.z - 5), ice = D.theme === 'ice'; text(D.name, X, Y - fs * 0.5, fs, ice ? '#c8e4f8' : '#f3c8a4'); text(D.minLevel > 1 ? `DUNGEON · LEVEL ${D.minLevel}+` : 'DUNGEON · YOUR LEVEL', X, Y + fs * 0.62, fs * 0.6, ice ? '#a8cce8' : '#e2b890', 500); }
       { const [X, Y] = W2S(GLACIER.mouth.x - 6, GLACIER.mouth.z - 6); text(GLACIER.name, X, Y - fs * 0.5, fs, '#c8e4f8'); text(`DUNGEON · LEVEL ${GLACIER.minLevel}+`, X, Y + fs * 0.62, fs * 0.6, '#a8cce8', 500); }
       { const [X, Y] = W2S(QUAY_X - 5, -42); x.save(); x.translate(X, Y); x.rotate(-Math.PI / 2); x.letterSpacing = `${fs * 0.25}px`; text('The Harbour', 0, 0, fs * 0.8, '#d8e6e4', 500); x.letterSpacing = '0px'; x.restore(); }
     }

@@ -46,7 +46,8 @@ LMB move / attack (hold to keep walking) · click the tavern door to enter · **
 ```
 shared/world.js   map data: zones, buildings, props, portals, nav-grid builder
 shared/roads.js   streets and dirt paths as polylines with a width: segments, on-road tests, outlines
-shared/maps/      the town's editable lists (town.json), its format and validation; edited at /editor (RAVENHOLD_DEV=1 only)
+shared/maps/      the map files: town.json (the town's lists) and dungeons.json (every dungeon), their format and validation; edited at /editor (RAVENHOLD_DEV=1 only)
+src/editor/       the map editor: editor.js (town, roads, regions), dungeon.js (dungeons)
 shared/path.js    8-way A* + line-of-sight smoothing
 shared/sim.js     authoritative game rules (movement, combat, AI, XP, skills)
 server.js         HTTP + WebSocket server (Vite middleware in dev)

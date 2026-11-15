@@ -7,8 +7,11 @@
 import { ZONES, WALLS, WALL_THICK, TOWERS, PORTALS, NPCS, VENDORS, QUAY_X, PIER, CELL, buildGrid, applyTownMap } from '../../shared/world.js';
 import { validateMap } from '../../shared/maps/validate.js';
 import { roadPath, onRoad } from '../../shared/roads.js';
+import { validateDungeons } from '../../shared/maps/validate.js';
+import { insideDungeon } from '../../shared/dshape.js';
+import { createDungeonEditor } from './dungeon.js';
 // saving rewrites shared/maps/town.json, which world.js imports: take the change here without reloading the editor
-if (import.meta.hot) import.meta.hot.accept('../../shared/world.js', () => {});
+if (import.meta.hot) import.meta.hot.accept(['../../shared/world.js', '../../shared/dungeon.js', '../../shared/glacier.js'], () => {});   // (and dungeons.json, through dungeon.js)
 
 const $ = s => document.querySelector(s), cv = $('#map'), g = cv.getContext('2d');
 const B = ZONES.town.bounds, SPAWN = ZONES.town.spawn;
@@ -33,8 +36,15 @@ const pack = { size: 4, lo: 1, hi: 3 };
 let search = '';
 
 // ---------------------------------------------------------------- loading
-const [meta, m0] = await Promise.all([fetch('/editor/api/meta').then(r => r.json()), fetch('/editor/api/map').then(r => r.json())]);
+const [meta, m0, d0] = await Promise.all(['/editor/api/meta', '/editor/api/map', '/editor/api/dungeons'].map(u => fetch(u).then(r => r.json())));
 META = meta; map = m0;
+// which map is being edited: the town ('town') or a dungeon ('dungeon', DGE.key); each file has its own unsaved state
+let mode = 'town', dirtyDg = false, doorFor = null;
+const DGE = createDungeonEditor({ view, toS: (x, z) => toS(x, z), toW: (a, b) => toW(a, b), W: () => W(), H: () => H(), r1, hue, kindPic, META, $,
+  snapshot: () => snapshot(), changed: () => { dirtyDg = true; status(); refresh(); }, refresh: () => refresh(), draw: () => draw(), status: (m, c) => status(m, c),
+  mouseW: () => mouse && toW(mouse.x, mouse.y), pickDoor: d => { doorFor = d.key; setMode('town'); place = { door: d.key }; refresh(); } });
+DGE.file = d0;
+const validateDg = () => validateDungeons(DGE.file, META.known, ZONES.town.bounds, { tavern: ZONES.tavern.bounds }, insideDungeon);
 const SAVED = new Set(ALL.flatMap(L => map[L].map(o => L + JSON.stringify(o))));   // entries as loaded: warnings about these are older than this edit
 let savedPerf = null, showOld = false;
 
@@ -64,10 +74,13 @@ const label = (L, o) => isRoad(L) ? `${ROAD[L].name}${o.id ? ' ' + o.id : ''} ($
 const matches = (L, o) => !search || [o.type, o.kind, o.pack, o.id, o.name, isRoad(L) && ROAD[L].name].some(v => v && String(v).toLowerCase().includes(search));
 
 // ---------------------------------------------------------------- history
-function snapshot() { hist.push(JSON.stringify(map)); if (hist.length > 200) hist.shift(); fut = []; }
-function changed() { dirty = true; status(); refresh(); }
-function undo() { if (!hist.length) return; fut.push(JSON.stringify(map)); map = JSON.parse(hist.pop()); sel = []; changed(); }
-function redo() { if (!fut.length) return; hist.push(JSON.stringify(map)); map = JSON.parse(fut.pop()); sel = []; changed(); }
+// the history holds both files (the town map and the dungeons), so undo works the same in either mode
+const state = () => JSON.stringify({ m: map, d: DGE.file, k: DGE.key });
+function restore(j) { const o = JSON.parse(j); map = o.m; DGE.file = o.d; if (o.k !== DGE.key) DGE.key = o.k; sel = []; }
+function snapshot() { hist.push(state()); if (hist.length > 200) hist.shift(); fut = []; }
+function changed() { if (mode === 'town') dirty = true; else dirtyDg = true; status(); refresh(); }
+function undo() { if (!hist.length) return; fut.push(state()); restore(hist.pop()); dirty = true; dirtyDg = true; status(); refresh(); }
+function redo() { if (!fut.length) return; hist.push(state()); restore(fut.pop()); dirty = true; dirtyDg = true; status(); refresh(); }
 
 // ---------------------------------------------------------------- view
 const W = () => cv.clientWidth, H = () => cv.clientHeight;
@@ -89,6 +102,8 @@ function handles() {
 const handleAt = (sx, sy) => handles().find(h => Math.hypot(h.sx[0] - sx, h.sx[1] - sy) <= 7);
 function draw() {
   const w = W(), h = H(); g.fillStyle = '#0a0806'; g.fillRect(0, 0, w, h);
+  if (mode === 'dungeon') { DGE.draw(g); if (DGE.place && mouse && !DGE.place.pts) { g.strokeStyle = '#ecd49a'; g.beginPath(); g.arc(mouse.x, mouse.y, 8, 0, Math.PI * 2); g.stroke(); }
+    if (place?.play && mouse) { g.strokeStyle = '#7ad07a'; g.beginPath(); g.arc(mouse.x, mouse.y, 9, 0, Math.PI * 2); g.stroke(); } return; }
   const k = view.k, rect = (x0, z0, x1, z1) => { const [a, b] = toS(x0, z0), [c, d] = toS(x1, z1); return [a, b, c - a, d - b]; };
   // the zone: ground, water west of the quay, the pier
   g.fillStyle = '#1c1a14'; g.fillRect(...rect(B.minX, B.minZ, B.maxX, B.maxZ));
@@ -142,6 +157,9 @@ function draw() {
   if (layers.fixed) {
     for (const p of PORTALS) if (p.zone === 'town') { const [x, y] = toS(p.x, p.z); g.fillStyle = '#5ab0ff'; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 6, y); g.lineTo(x, y + 7); g.lineTo(x - 6, y); g.fill(); }
     for (const n of NPCS) if (n.zone === 'town') { const [x, y] = toS(n.x, n.z); g.fillStyle = '#e8e0f0'; g.beginPath(); g.arc(x, y, 3.5, 0, Math.PI * 2); g.fill(); }
+    for (const D of DGE.file.dungeons) { const [x, y] = toS(D.mouth.x, D.mouth.z), ice = D.theme === 'ice'; g.fillStyle = ice ? '#bfe6ff' : '#d8a060'; g.strokeStyle = '#000'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(x, y - 9); g.lineTo(x + 8, y); g.lineTo(x, y + 9); g.lineTo(x - 8, y); g.closePath(); g.fill(); g.stroke();
+      if (view.k > 1.6) { g.fillStyle = ice ? '#c8e4f8' : '#f3c8a4'; g.font = `600 ${Math.min(14, 6 + view.k)}px Cinzel`; g.textAlign = 'center'; g.fillText(D.name, x, y - 13); } }
     const [sx, sy] = toS(SPAWN.x, SPAWN.z); g.strokeStyle = '#7ad07a'; g.lineWidth = 2; g.beginPath(); g.arc(sx, sy, 7, 0, Math.PI * 2); g.stroke();
   }
   // handles: the selected roads' points (and a + between each two, to add one), the selected regions' rims
@@ -165,7 +183,10 @@ cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId); const [x, z] = toW(e.offsetX, e.offsetY);
   if (e.button === 2 || e.button === 1 || space) { drag = { pan: true, sx: e.offsetX, sy: e.offsetY, vx: view.x, vz: view.z }; cv.classList.add('pan'); return; }
-  if (place) { if (place.play) return playAt(x, z); if (place.cat === 'road') return roadPoint(x, z); doPlace(x, z); return; }
+  if (place?.play) return playAt(x, z);
+  if (mode === 'dungeon') { DGE.down(e, x, z); return; }
+  if (place?.door) return setDoor(x, z);
+  if (place) { if (place.cat === 'road') return roadPoint(x, z); doPlace(x, z); return; }
   const hd = handleAt(e.offsetX, e.offsetY);
   if (hd?.rim) { drag = { rim: hd.rim, moved: false }; return; }
   if (hd && hd.ins != null) { snapshot(); hd.o.pts.splice(hd.ins + 1, 0, [r1(x), r1(z)]); sel = [{ L: hd.L, o: hd.o, pt: hd.ins + 1 }];   // a new point, dragged at once
@@ -180,6 +201,7 @@ cv.addEventListener('pointerdown', e => {
 });
 cv.addEventListener('pointermove', e => {
   mouse = { x: e.offsetX, y: e.offsetY }; const [x, z] = toW(e.offsetX, e.offsetY); $('#coords').textContent = `x ${x.toFixed(1)}  z ${z.toFixed(1)}`;
+  if (mode === 'dungeon' && !drag?.pan) { if (!DGE.move(e, x, z)) draw(); return; }
   if (!drag) { const h = under(x, z); if ((h?.o || null) !== (hover?.o || null)) hover = h; draw(); return; }
   if (drag.pan) { view.x = drag.vx - (e.offsetX - drag.sx) / view.k; view.z = drag.vz - (e.offsetY - drag.sy) / view.k; draw(); return; }
   if (drag.move) { const dx = x - drag.x0, dz = z - drag.z0; if (!drag.moved && Math.hypot(dx, dz) * view.k < 3) return;
@@ -189,12 +211,13 @@ cv.addEventListener('pointermove', e => {
 });
 cv.addEventListener('pointerup', e => {
   cv.classList.remove('pan');
+  if (mode === 'dungeon' && !drag?.pan) { DGE.up(e); drag = null; refresh(); return; }
   if (drag?.box) { const b = drag.box, [ax, az] = toW(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1)), [bx, bz] = toW(Math.max(b.x0, b.x1), Math.max(b.y0, b.y1));
     if (Math.abs(b.x1 - b.x0) > 3) for (const L of LISTS) { if (!layers[L]) continue; for (const o of map[L]) { if (L === 'props' && (o.zone || 'town') !== 'town') continue; const p = posOf(L, o); if (p.x >= ax && p.x <= bx && p.z >= az && p.z <= bz && !isSel(L, o)) sel.push({ L, o }); } } }
   if ((drag?.move || drag?.rim) && drag.moved) changed();
   drag = null; refresh();
 });
-cv.addEventListener('dblclick', e => { if (place?.cat === 'road') return finishRoad(); const [x, z] = toW(e.offsetX, e.offsetY), h = under(x, z); if (h?.L === 'enemySpawns' && h.o.pack) { sel = map.enemySpawns.filter(o => o.pack === h.o.pack).map(o => ({ L: 'enemySpawns', o })); refresh(); } });
+cv.addEventListener('dblclick', e => { if (mode === 'dungeon') { const [x, z] = toW(e.offsetX, e.offsetY); return DGE.dbl(e, x, z); } if (place?.cat === 'road') return finishRoad(); const [x, z] = toW(e.offsetX, e.offsetY), h = under(x, z); if (h?.L === 'enemySpawns' && h.o.pack) { sel = map.enemySpawns.filter(o => o.pack === h.o.pack).map(o => ({ L: 'enemySpawns', o })); refresh(); } });
 cv.addEventListener('wheel', e => { e.preventDefault(); const [x, z] = toW(e.offsetX, e.offsetY); view.k = Math.max(0.8, Math.min(60, view.k * Math.exp(-e.deltaY * 0.0015)));
   const [x2, z2] = toW(e.offsetX, e.offsetY); view.x += x - x2; view.z += z - z2; draw(); }, { passive: false });
 
@@ -205,7 +228,8 @@ addEventListener('keydown', e => {
   if (e.key === ' ') { space = true; e.preventDefault(); return; }
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
-  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); save(); return; }
+  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveAll(); return; }
+  if (mode === 'dungeon') { if (e.key === 'Escape' && place?.play) { place = null; refresh(); return; } DGE.keyDown(e); return; }
   if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicate(); return; }
   if (e.key === 'Enter' && place?.cat === 'road') { finishRoad(); return; }
   if (e.key === 'Escape') { if (place?.cat === 'road' && place.pts.length >= 2) return finishRoad(); place = null; sel = []; refresh(); return; }
@@ -261,6 +285,7 @@ function doPlace(x, z) {
 
 // ---------------------------------------------------------------- palette
 function buildPalette() {
+  if (mode === 'dungeon') { DGE.palette($('#palette')); return; }
   const pic = (cat, t) => { const f = cat === 'kinds' ? kindPic(t) : PREVIEW.has(t) ? t : null;
     return f ? `<img src="/assets/previews/${f}.png" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'sw'}))">` : `<i class="sw" style="background:${cat === 'kinds' ? `hsl(${hue(t)} 65% 48%)` : cat === 'chests' ? (t === 'iron' ? '#8a8a96' : '#b08040') : LCOL[cat === 'props' ? 'props' : 'decor']}"></i>`; };
   const sec = (title, cat, list, name = t => t.replace(/_/g, ' ')) => `<h4>${title}</h4><div class="grid">${list.map(t => `<div class="it" data-cat="${cat}" data-t="${t}" title="${name(t)}"><span class="ic">${pic(cat, t)}</span>${name(t)}</div>`).join('')}</div>`;
@@ -279,6 +304,7 @@ function buildPalette() {
 // ---------------------------------------------------------------- the selection panel
 function propsPanel() {
   const el = $('#props');
+  if (mode === 'dungeon') { DGE.panel(el); return; }
   if (!sel.length) { el.innerHTML = `<div class="none">Nothing selected. Click something on the map, or drag a box.</div>`; return; }
   const one = sel.length === 1 ? sel[0] : null, Ls = new Set(sel.map(s => s.L)), field = (k, v, attrs = '') => `<input data-k="${k}" value="${v ?? ''}" ${attrs}>`;
   let h = `<div class="ttl">${one ? label(one.L, one.o) : `${sel.length} selected`}</div>`;
@@ -335,6 +361,7 @@ function propsPanel() {
 
 // ---------------------------------------------------------------- layers
 function buildLayers() {
+  if (mode === 'dungeon') { $('#layers').innerHTML = DGE.layersHtml(); document.querySelectorAll('#layers input').forEach(c => c.onchange = () => { DGE.setLayer(c.dataset.dl, c.checked); refresh(); }); return; }
   $('#layers').innerHTML = Object.entries(LAYER).map(([k, n]) => `<label><input type="checkbox" data-l="${k}" ${layers[k] ? 'checked' : ''}><i style="background:${LCOL[k]}"></i>${n}</label>`).join('');
   document.querySelectorAll('#layers input').forEach(c => c.onchange = () => { layers[c.dataset.l] = c.checked; if (c.dataset.l === 'grid' && c.checked) computeGrid(); refresh(); });
 }
@@ -360,6 +387,11 @@ const overlap = (a, b) => { // two collision shapes (props: circles 'c', rectang
   if (A && Bx) return A.x0 < Bx.x1 - 0.05 && A.x1 > Bx.x0 + 0.05 && A.z0 < Bx.z1 - 0.05 && A.z1 > Bx.z0 + 0.05;
   const c = A ? b : a, R = A || Bx, nx = Math.max(R.x0, Math.min(c.x, R.x1)), nz = Math.max(R.z0, Math.min(c.z, R.z1)); return Math.hypot(c.x - nx, c.z - nz) < c.r - 0.05; };
 function computeWarnings() {
+  if (mode === 'dungeon') { warns = DGE.checkAll(validateDg).map(w => ({ ...w, old: false }));
+    const d = DGE.D(), near = map.enemySpawns.filter(e => Math.hypot(e.x - d.mouth.x, e.z - d.mouth.z) < 10).length;   // its door on the main map
+    if (!walkableTown(d.mouth.x, d.mouth.z) || !walkableTown(d.outside.x, d.outside.z)) warns.unshift({ bad: true, t: 'Its door on the main map is blocked or can\'t be reached (Pick on the main map)', old: false });
+    if (near) warns.push({ bad: false, t: `${near} wild creature${near === 1 ? '' : 's'} spawn within 10 m of its door on the main map: you'd come out into a fight`, old: false });
+    showWarnings(); return; }
   computeGrid(); const out = [], G = gridImg.G;
   const props = map.props.filter(p => (p.zone || 'town') === 'town'), bld = map.buildings.map(b => ({ x: b.cx, z: b.cz, w: b.w, d: b.d, shape: 'r', id: b.id }));
   for (let i = 0; i < props.length; i++) { const a = props[i];
@@ -383,7 +415,7 @@ function showWarnings() {
     + warns.map((w, i) => w.old && !showOld ? '' : `<div class="${w.bad ? 'bad' : ''} ${w.old ? 'old' : ''}" data-i="${i}">${w.t}</div>`).join('')
     + (old ? `<button class="more" id="w-old">${showOld ? 'Hide' : 'Show'} the ${old} in the saved map</button>` : '');
   if (old) $('#w-old').onclick = () => { showOld = !showOld; showWarnings(); };
-  el.querySelectorAll('[data-i]').forEach(d => d.onclick = () => { const w = warns[+d.dataset.i]; if (!w.L) return; sel = [{ L: w.L, o: w.o }]; const p = posOf(w.L, w.o); view.x = p.x; view.z = p.z; view.k = Math.max(view.k, 12); refresh(); });
+  el.querySelectorAll('[data-i]').forEach(d => d.onclick = () => { const w = warns[+d.dataset.i]; if (mode === 'dungeon') { DGE.focus(w); refresh(); return; } if (!w.L) return; sel = [{ L: w.L, o: w.o }]; const p = posOf(w.L, w.o); view.x = p.x; view.z = p.z; view.k = Math.max(view.k, 12); refresh(); });
 }
 
 // ---------------------------------------------------------------- performance estimate (PERFORMANCE.md budgets)
@@ -402,6 +434,7 @@ function busiest() {
   return { best, bestCre };
 }
 function computePerf() {
+  if (mode === 'dungeon') { $('#perf').innerHTML = DGE.perfHtml(); return; }
   const { best, bestCre } = busiest(); const lights = map.props.filter(p => p.light).length; savedPerf ??= { best, bestCre, lights }; perfInfo = { best, bestCre, lights, saved: savedPerf }; const town = map.props.filter(p => (p.zone || 'town') === 'town').length;
   // warn on what this edit adds: over budget, or the busiest view up by more than 10%
   const cls = (v, budget, was) => v > budget ? 'bad' : v > was * 1.1 || v > budget * 0.9 ? 'warn' : '';
@@ -413,7 +446,16 @@ function computePerf() {
 }
 
 // ---------------------------------------------------------------- save, play here
-function status(msg, cls) { const s = $('#status'); s.className = cls || (dirty ? 'dirty' : ''); s.textContent = msg || (dirty ? 'Unsaved changes' : 'Saved'); }
+function status(msg, cls) { const s = $('#status'), any = dirty || dirtyDg; s.className = cls || (any ? 'dirty' : ''); s.textContent = msg || (dirty && dirtyDg ? 'Unsaved changes (town and dungeons)' : dirty ? 'Unsaved changes (town)' : dirtyDg ? 'Unsaved changes (dungeons)' : 'Saved'); }
+// the dungeons file: validated here and on the server, then written (with a backup); the dev server takes it at once
+async function saveDungeons() {
+  const errs = validateDg(); if (errs.length) { status(`Can't save the dungeons: ${errs[0]}`, 'err'); return false; }
+  status('Saving the dungeons…'); const r = await fetch('/editor/api/save-dungeons', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(DGE.file) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { status(`Save failed: ${(j.errors || [r.status]).join('; ')}`, 'err'); return false; }
+  dirtyDg = false; status(`Saved (backup ${j.backup})`); refresh(); return true;
+}
+async function saveAll() { if (dirty && !await save()) return false; if (dirtyDg && !await saveDungeons()) return false; if (!dirty && !dirtyDg) status('Nothing to save'); return true; }
 async function save() {
   const errs = validateMap(map, META.known, Object.fromEntries(Object.entries(ZONES).map(([k, z]) => [k, z.bounds])));
   if (errs.length) { status(`Can't save: ${errs[0]}`, 'err'); return false; }
@@ -425,26 +467,66 @@ async function save() {
   return true;
 }
 async function playAt(x, z) {
+  if (mode === 'dungeon') {   // into a fresh copy of this dungeon (dev command), then to the spot
+    const d = DGE.D(); if (!insideDungeon(d, x, z, 0.4)) { status('That spot is in the rock: pick open ground.', 'err'); return; }
+    place = null; refresh(); if (!await saveAll()) return;
+    window.open(`/?dg=${d.key}&tp=${x.toFixed(1)},${z.toFixed(1)}`, 'ravenhold-game'); status(`Saved. The game opens in ${d.name}${d.minLevel > 1 ? ` (level ${d.minLevel}+: a lower character is turned away)` : ''}.`); return; }
   computeGrid(); const i = cellOf(x, z);   // the game's teleport doesn't check the spot: only offer walkable ones
   if (i < 0 || gridImg.G.blocked[i] || !gridImg.reach[i]) { status(i < 0 ? 'That spot is off the map.' : gridImg.G.blocked[i] ? 'Something stands there: pick an open spot.' : 'That spot can\'t be reached from the town: pick another.', 'err'); return; }
-  place = null; refresh(); if (dirty && !await save()) return; window.open(`/?tp=${x.toFixed(1)},${z.toFixed(1)}`, 'ravenhold-game'); status('Saved. The game opens with you at the spot.'); }
-$('#save').onclick = save; $('#undo').onclick = undo; $('#redo').onclick = redo;
+  place = null; refresh(); if (!await saveAll()) return; window.open(`/?tp=${x.toFixed(1)},${z.toFixed(1)}`, 'ravenhold-game'); status('Saved. The game opens with you at the spot.'); }
+$('#save').onclick = saveAll; $('#undo').onclick = undo; $('#redo').onclick = redo;
 $('#play').onclick = () => { place = place?.play ? null : { play: true }; refresh(); };
 $('#search').oninput = e => { search = e.target.value.trim().toLowerCase(); draw(); };
-addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+addEventListener('beforeunload', e => { if (dirty || dirtyDg) { e.preventDefault(); e.returnValue = ''; } });
 
 // ---------------------------------------------------------------- refresh
 let slowT = 0;
 function refresh() {
   document.querySelectorAll('.pal .it').forEach(d => d.classList.toggle('on', !!place && place.cat === d.dataset.cat && place.type === d.dataset.t));
   $('#play').classList.toggle('on', !!place?.play); cv.classList.toggle('place', !!place);
-  $('#hint').textContent = place?.play ? 'Click where you want to start: it saves, then opens the game there.'
+  if (mode === 'dungeon') document.querySelectorAll('.pal .it').forEach(d => d.classList.toggle('on', !!DGE.place && DGE.place.type === d.dataset.t && (DGE.place.kind === d.dataset.dk)));
+  cv.classList.toggle('place', !!place || (mode === 'dungeon' && !!DGE.place));
+  $('#hint').textContent = place?.play ? `Click where you want to start: it saves, then opens the game there${mode === 'dungeon' ? ', inside the dungeon' : ''}.`
+    : place?.door ? `Click the main map where the door of ${DGE.file.dungeons.find(d => d.key === place.door)?.name} goes. Esc to cancel.`
+    : mode === 'dungeon' ? DGE.hint()
     : place?.cat === 'road' ? `Drawing a ${ROAD[place.type].name.toLowerCase()}: click to add points (${place.pts.length} so far). Enter or double-click to finish, Esc to stop.`
     : place?.cat === 'region' ? 'Click the map where the new region\'s middle goes. Drag its rim handle to size it.' : place ? `Placing ${place.cat === 'kinds' ? `a pack of ${pack.size} ${META.enemy[place.type].name} (levels ${pack.lo}–${pack.hi})` : place.type.replace(/_/g, ' ')}: click the map. Esc to stop.` : '';
   $('#undo').disabled = !hist.length; $('#redo').disabled = !fut.length;
+  if (mode === 'dungeon' || [...$('#mapsel').options].length !== DGE.file.dungeons.length + 3) buildMapPicker();   // names and keys can change
   propsPanel(); draw();
   clearTimeout(slowT); slowT = setTimeout(() => { computeWarnings(); computePerf(); draw(); }, 250);   // the grid and the counts, once things settle
 }
+// switching between the town and the dungeons (the map picker in the top bar)
+function setMode(m, k) {
+  mode = m; if (k) DGE.key = k; sel = []; hover = null; if (!place?.door) place = null; DGE.place = null;
+  $('#mapsel').value = m === 'town' ? 'town' : DGE.key; document.body.dataset.mode = m;
+  buildPalette(); buildLayers(); m === 'dungeon' ? DGE.fit() : fit(); refresh();
+}
+function buildMapPicker() {
+  $('#mapsel').innerHTML = `<option value="town">Town &amp; wilds</option>` + DGE.file.dungeons.map(d => `<option value="${d.key}">${d.name}</option>`).join('')
+    + `<option value="+cave">+ New cave dungeon</option><option value="+ice">+ New ice dungeon</option>`;
+  $('#mapsel').value = mode === 'town' ? 'town' : DGE.key;
+}
+$('#mapsel').onchange = e => { const v = e.target.value;
+  if (v === 'town') return setMode('town');
+  if (v[0] === '+') { const d = DGE.newDungeon(v.slice(1)); buildMapPicker(); return setMode('dungeon', d.key); }
+  setMode('dungeon', v); };
+// a dungeon's door on the main map ("Pick on the main map" in the dungeon's panel): click, then back to the dungeon
+function setDoor(x, z) {
+  const d = DGE.file.dungeons.find(q => q.key === place.door); if (!d) return;
+  if (!walkableTown(x, z)) { status('The door needs open ground on the main map.', 'err'); return; }
+  snapshot(); d.mouth = { x: r1(x), z: r1(z) }; d.outside = { x: r1(x), z: r1(z + 3) }; if (!walkableTown(d.outside.x, d.outside.z)) d.outside = { x: r1(x), z: r1(z - 3) };
+  dirtyDg = true; place = null; setMode('dungeon', d.key); status(`${d.name}'s door is at ${d.mouth.x}, ${d.mouth.z}.`, 'dirty');
+}
+function walkableTown(x, z) { computeGrid(); const i = cellOf(x, z); return i >= 0 && !gridImg.G.blocked[i] && gridImg.reach[i]; }
 function fit() { view.x = (B.minX + B.maxX) / 2; view.z = (B.minZ + B.maxZ) / 2; view.k = Math.min(W() / (B.maxX - B.minX), H() / (B.maxZ - B.minZ)) * 0.96; }
-buildPalette(); buildLayers(); fit(); resize(); status(); refresh();
-window.__ed = { get map() { return map; }, get sel() { return sel; }, set sel(v) { sel = v; refresh(); }, view, refresh, save, doPlace, setPlace: p => { place = p; refresh(); }, get warns() { return warns; }, get perf() { return perfInfo; } };   // for tests
+// where you were (the map, the dungeon, the view): kept in this tab, so the page comes back to it after a save (Vite reloads
+// every open page when a map file changes) or a refresh. A per-tab convenience only; the maps themselves are the files.
+const UI_KEY = 'ravenhold-editor-ui';
+function rememberUi() { try { sessionStorage.setItem(UI_KEY, JSON.stringify({ mode, key: DGE.key, view: { x: view.x, z: view.z, k: view.k } })); } catch {} }
+buildMapPicker(); buildPalette(); buildLayers(); fit(); resize(); status();
+{ let u = null; try { u = JSON.parse(sessionStorage.getItem(UI_KEY) || 'null'); } catch {}
+  if (u?.mode === 'dungeon' && DGE.file.dungeons.some(d => d.key === u.key)) setMode('dungeon', u.key);
+  if (u?.view && (u.mode === 'town' || mode === 'dungeon')) Object.assign(view, u.view); }
+refresh(); setInterval(rememberUi, 1000); addEventListener('pagehide', rememberUi);
+window.__ed = { get mode() { return mode; }, setMode, DGE, saveAll, get map() { return map; }, get sel() { return sel; }, set sel(v) { sel = v; refresh(); }, view, refresh, save, doPlace, setPlace: p => { place = p; refresh(); }, get warns() { return warns; }, get perf() { return perfInfo; } };   // for tests

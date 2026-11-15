@@ -8,15 +8,19 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Sim, TICK } from './shared/sim.js';
 import { DUNGEONS, baseZone } from './shared/dungeon.js';
-const DG_KEYS = Object.keys(DUNGEONS).join('|'), DG_RE = new RegExp(`"(${DG_KEYS})~\\d+"`), DG_ALL = new RegExp(`"(${DG_KEYS})~\\d+"`, 'g');   // a dungeon copy's zone in a message
+// a dungeon copy's zone in a message ("cave~3"), for the dungeons there are now (the map editor can add one while running)
+let dgKeys = '', DG_RE, DG_ALL;
+const dgRes = () => { const k = Object.keys(DUNGEONS).join('|'); if (k !== dgKeys) { dgKeys = k; DG_RE = new RegExp(`"(${k})~\\d+"`); DG_ALL = new RegExp(`"(${k})~\\d+"`, 'g'); } };
 import crypto from 'node:crypto';
 import { createSaveStore } from './server/saves.js';
 import { createAccounts } from './server/accounts.js';
-import { applyTownMap, ZONES as WORLD_ZONES, PROPS as WORLD_PROPS, DECOR as WORLD_DECOR } from './shared/world.js';
+import { applyTownMap, applyDungeonZones, ZONES as WORLD_ZONES, PROPS as WORLD_PROPS, DECOR as WORLD_DECOR } from './shared/world.js';
+import { applyDungeons } from './shared/dungeon.js';
+import { insideDungeon } from './shared/dshape.js';
 import { ENEMY } from './shared/sim.js';
 import { CHEST } from './shared/chests.js';
-import { formatMap } from './shared/maps/format.js';
-import { validateMap } from './shared/maps/validate.js';
+import { formatMap, formatDungeons } from './shared/maps/format.js';
+import { validateMap, validateDungeons } from './shared/maps/validate.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +process.env.PORT || 5173;
@@ -93,11 +97,28 @@ const editorKnown = () => ({
   decor: [...new Set([...WORLD_DECOR.map(d => d.type), ...MODEL_PROPS.filter(k => !/^chest_|rift_stone/.test(k))])],
   kinds: Object.entries(ENEMY).filter(([, d]) => !d.boss && !d.mini && !d.still).map(([k]) => k),
   chests: Object.keys(CHEST),
+  bosses: Object.entries(ENEMY).filter(([, d]) => d.boss).map(([k]) => k),
 });
 async function editorApi(req, res, bare) {
   const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
   if (bare === '/editor/api/meta') return send(200, { known: editorKnown(), enemy: Object.fromEntries(Object.entries(ENEMY).map(([k, d]) => [k, { name: d.name, hp: d.hp, elite: !!d.elite, boss: !!d.boss, mini: !!d.mini, still: !!d.still, ranged: !!d.ranged }])), chest: CHEST });
   if (bare === '/editor/api/map') return send(200, JSON.parse(fs.readFileSync(path.join(MAPS, 'town.json'), 'utf8')));
+  if (bare === '/editor/api/dungeons') return send(200, JSON.parse(fs.readFileSync(path.join(MAPS, 'dungeons.json'), 'utf8')));
+  if (bare === '/editor/api/save-dungeons' && req.method === 'POST') {   // phase 3: the dungeons file
+    let body = ''; for await (const c of req) { body += c; if (body.length > 4e6) return send(413, { errors: ['too big'] }); }
+    let file; try { file = JSON.parse(body); } catch { return send(400, { errors: ['not JSON'] }); }
+    const errors = validateDungeons(file, editorKnown(), WORLD_ZONES.town.bounds, { tavern: WORLD_ZONES.tavern.bounds }, insideDungeon);
+    if (errors.length) return send(400, { errors: errors.slice(0, 50) });
+    const out = path.join(MAPS, 'dungeons.json'), backups = path.join(MAPS, 'backups');
+    if (!out.startsWith(MAPS + path.sep)) return send(500, { errors: ['bad path'] });
+    fs.mkdirSync(backups, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 23);
+    fs.copyFileSync(out, path.join(backups, `dungeons-${stamp}.json`));
+    fs.writeFileSync(out, formatDungeons(file));
+    applyDungeons(file); applyDungeonZones(); sim.reloadDungeons();   // the running game takes it: new runs use the new shapes
+    console.log(`editor: saved shared/maps/dungeons.json (${file.dungeons.map(d => d.key).join(', ')}); backup dungeons-${stamp}.json`);
+    return send(200, { ok: true, backup: `dungeons-${stamp}.json` });
+  }
   if (bare === '/editor/api/save' && req.method === 'POST') {
     let body = ''; for await (const c of req) { body += c; if (body.length > 4e6) return send(413, { errors: ['too big'] }); }
     let map; try { map = JSON.parse(body); } catch { return send(400, { errors: ['not JSON'] }); }
@@ -218,7 +239,7 @@ setInterval(() => {
     const withChests = c.chestVer !== shared.chestVer; c.chestVer = shared.chestVer;
     let msg = (withChests ? (chestHead ||= head + ',"chests":' + JSON.stringify(sim.chestList())) : head) + ',"ents":[' + pick.join(',') + '],"me":' + JSON.stringify(sim.privateFor(c.playerId) || null) + '}';
     // dungeon copies: your own is just its dungeon's name to you ('cave', 'glacier'); anyone else's is somewhere you can't see ('away')
-    if (DG_RE.test(msg)) { if (me?.zone?.includes('~')) msg = msg.split(`"${me.zone}"`).join(`"${baseZone(me.zone)}"`); msg = msg.replace(DG_ALL, '"away"'); }
+    dgRes(); if (DG_RE.test(msg)) { if (me?.zone?.includes('~')) msg = msg.split(`"${me.zone}"`).join(`"${baseZone(me.zone)}"`); msg = msg.replace(DG_ALL, '"away"'); }
     c.send(msg);
   }
 }, TICK * 1000);

@@ -1,7 +1,7 @@
 // Builds the visible world (town + tavern interior) from shared/world.js data.
 import * as THREE from 'three';
 import { Batch, boxGeo, gableGeo } from './builder.js';
-import { CAVE, GLACIER } from '../../shared/dungeon.js';
+import { GLACIER, DUNGEONS } from '../../shared/dungeon.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { textTexture } from './textures.js';
 import { propInstance, MODELS } from './models.js';
@@ -877,7 +877,7 @@ export function buildWorld(T, shared) {
   // and every enemy's spawn point clear (shared/world.js REGIONS and ENEMY_SPAWNS); denser in Wolfwood and the hills
   const WB = ZONES.town.bounds;
   const onRoad = (x, z) => DIRT_PATHS.some(p => nearRoad(p, x, z, 2));
-  const clear = (x, z) => onRoad(x, z) || Math.hypot(x - CAVE.mouth.x, z - CAVE.mouth.z) < 9 || Math.hypot(x - GLACIER.mouth.x, z - GLACIER.mouth.z) < 9 || REGIONS.some(r => Math.hypot(x - r.x, z - r.z) < r.r * 0.5) || ENEMY_SPAWNS.some(e => Math.hypot(x - e.x, z - e.z) < 3)
+  const clear = (x, z) => onRoad(x, z) || Object.values(DUNGEONS).some(D => Math.hypot(x - D.mouth.x, z - D.mouth.z) < 9) || REGIONS.some(r => Math.hypot(x - r.x, z - r.z) < r.r * 0.5) || ENEMY_SPAWNS.some(e => Math.hypot(x - e.x, z - e.z) < 3)
     || (x < 36 && Math.abs(z) < 37) || (Math.hypot(x - 2, z - 4) < 4);
   const wild = () => [rr(36, WB.maxX - 1), rr(WB.minZ + 1, WB.maxZ - 1)];
   for (let k = 0; k < 220; k++) { const [x, z] = wild(); if (!clear(x, z)) bush(tb, x, z, rr(0.8, 1.5)); }

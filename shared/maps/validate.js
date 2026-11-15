@@ -40,3 +40,47 @@ export function validateMap(m, known, bounds) {
     if (!Array.isArray(e.lvl) || e.lvl.length !== 2 || !(e.lvl[0] >= 1) || !(e.lvl[1] >= e.lvl[0])) errs.push(where('enemySpawns', i, e) + ': bad level range'); });
   return errs;
 }
+
+// The dungeons file (map editor phase 3, 15 Nov 2026): { dungeons: [...] }. Every dungeon needs a unique key, a theme,
+// sound shapes inside its bounds, its start, exit and boss on walkable ground, packs of known creatures on walkable
+// ground, and a door (mouth) and `outside` spot on the main map. Bounds may not overlap any other zone's (each dungeon
+// has its own stretch of coordinates). The Hollow Deep and Frostfang Glacier can't be removed.
+// known: { kinds, bosses, chests }; town: the main map's bounds; others: { zone: bounds } of the zones that aren't dungeons;
+// inside(D, x, z, margin): the walkable test (shared/dshape.js insideDungeon)
+export function validateDungeons(file, known, town, others, inside) {
+  const errs = [], fin = v => typeof v === 'number' && Number.isFinite(v), pt = p => p && fin(p.x) && fin(p.z);
+  if (!file || !Array.isArray(file.dungeons)) return ['not a dungeons file'];
+  const keys = file.dungeons.map(d => d?.key);
+  for (const k of ['cave', 'glacier']) if (!keys.includes(k)) errs.push(`the dungeon "${k}" can't be removed`);
+  if (new Set(keys).size !== keys.length) errs.push('two dungeons share a key');
+  const walkErrs = [];
+  file.dungeons.forEach((D, i) => {
+    const at = `dungeon ${D?.key || i + 1}`;
+    if (!D || typeof D !== 'object') { errs.push(at + ': not a dungeon'); return; }
+    if (!/^[a-z][a-z0-9_]{1,23}$/.test(D.key || '') || ['town', 'tavern'].includes(D.key)) errs.push(at + ': key must be 2-24 letters, digits or _ (and not town or tavern)');
+    if (D.zone !== D.key) errs.push(at + ': zone must equal key');
+    if (!D.name || typeof D.name !== 'string') errs.push(at + ': needs a name');
+    if (!['cave', 'ice'].includes(D.theme)) errs.push(at + ': theme must be cave or ice');
+    if (!(Number.isInteger(D.minLevel) && D.minLevel >= 1 && D.minLevel <= 60)) errs.push(at + ': minLevel must be 1-60');
+    const B = D.bounds; if (!B || ![B.minX, B.maxX, B.minZ, B.maxZ].every(fin) || B.minX >= B.maxX || B.minZ >= B.maxZ) { errs.push(at + ': bad bounds'); return; }
+    if (B.maxX - B.minX > 420 || B.maxZ - B.minZ > 300) errs.push(at + ': bigger than 420 × 300 m');
+    for (const [z, O] of [['town', town], ...Object.entries(others), ...file.dungeons.filter(E => E !== D && E?.bounds).map(E => [E.key, E.bounds])])
+      if (O && B.minX < O.maxX && B.maxX > O.minX && B.minZ < O.maxZ && B.maxZ > O.minZ) errs.push(`${at}: its bounds overlap ${z}'s`);
+    const inB = (x, z, m = 0) => x - m >= B.minX && x + m <= B.maxX && z - m >= B.minZ && z + m <= B.maxZ;
+    if (!Array.isArray(D.rooms) || !Array.isArray(D.tunnels) || !Array.isArray(D.packs)) { errs.push(at + ': needs rooms, tunnels and packs'); return; }
+    D.rooms.forEach((r, j) => { if (!r.id || !pt(r) || !(r.r > 0)) errs.push(`${at}: room ${j + 1} needs id, x, z, r`); else if (!inB(r.x, r.z, r.r)) errs.push(`${at}: room ${r.id} goes past the bounds`); });
+    const rid = D.rooms.map(r => r.id); if (new Set(rid).size !== rid.length) errs.push(at + ': two rooms share an id');
+    for (const [list, name] of [[D.tunnels, 'tunnel'], [D.bridges || [], 'bridge']]) list.forEach((t, j) => {
+      if (![t.x1, t.z1, t.x2, t.z2].every(fin) || !(t.w > 0)) errs.push(`${at}: ${name} ${j + 1} needs x1, z1, x2, z2, w`); else if (!inB(t.x1, t.z1) || !inB(t.x2, t.z2)) errs.push(`${at}: ${name} ${j + 1} goes past the bounds`); });
+    (D.polys || []).forEach((p, j) => { if (!Array.isArray(p.pts) || p.pts.length < 3 || !p.pts.every(q => q.length === 2 && q.every(fin))) errs.push(`${at}: area ${j + 1} needs three or more points`); else if (!p.pts.every(q => inB(q[0], q[1]))) errs.push(`${at}: area ${j + 1} goes past the bounds`); });
+    (D.holes || []).forEach((h, j) => { if (h.pts ? !(h.pts.length >= 3 && h.pts.every(q => q.length === 2 && q.every(fin))) : !(pt(h) && h.r > 0)) errs.push(`${at}: hole ${j + 1} is a circle (x, z, r) or three or more points`); });
+    for (const k of ['start', 'exit']) if (!pt(D[k])) errs.push(`${at}: needs ${k}`); else if (!inside(D, D[k].x, D[k].z, 0.3)) walkErrs.push(`${at}: its ${k} isn't on walkable ground`);
+    for (const k of ['mouth', 'outside']) if (!pt(D[k])) errs.push(`${at}: needs ${k}`); else if (!(D[k].x >= town.minX && D[k].x <= town.maxX && D[k].z >= town.minZ && D[k].z <= town.maxZ)) errs.push(`${at}: its ${k} must be on the main map`);
+    if (!D.boss || !pt(D.boss) || !known.bosses.includes(D.boss.kind)) errs.push(`${at}: needs a boss (a boss kind, x, z)`); else if (!inside(D, D.boss.x, D.boss.z, 0.3)) walkErrs.push(`${at}: its boss isn't on walkable ground`);
+    D.packs.forEach((P, j) => { if (!known.kinds.includes(P.kind)) errs.push(`${at}: pack ${j + 1} (${P.kind}): unknown creature`);
+      if (!Array.isArray(P.pts) || !P.pts.length || !P.pts.every(q => Array.isArray(q) && q.length === 2 && q.every(fin))) errs.push(`${at}: pack ${j + 1} needs points`);
+      else if (P.pts.some(q => !inside(D, q[0], q[1], 0))) walkErrs.push(`${at}: pack ${j + 1} (${P.kind}) has creatures off walkable ground`); });
+    (D.chests || []).forEach((c, j) => { if (!pt(c) || (c.kind && !known.chests.includes(c.kind))) errs.push(`${at}: chest ${j + 1} needs x, z (and a known kind)`); else if (!inside(D, c.x, c.z, 0.5)) walkErrs.push(`${at}: chest ${j + 1} isn't on walkable ground`); });
+  });
+  return [...errs, ...walkErrs];
+}

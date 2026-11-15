@@ -6,7 +6,7 @@ import { RIFT } from './rift.js';
 import { CHEST, CHEST_RULES, chestLoot } from './chests.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, questRewardItem } from './quests.js';
 import { findPath, walkable, toCell, nearestFree, cellCenter, lineOfSight } from './path.js';
-import { CAVE, CAVE_MONSTERS, baseZone, inCave, DUNGEONS, dungeonOf } from './dungeon.js';
+import { CAVE, baseZone, DUNGEONS, dungeonOf } from './dungeon.js';
 import { BELT, POTION_TIERS, POTION_TIME, potionAmount, potionTier, MATS, canSalvage, salvageYield, forgeMats } from './items.js';
 import { LEGENDARIES, SLOTS, BASES, genItem, genPotion, canForge, forgeCost, forgeChance, upOf, itemName, rollLoot, vendorStock, canEquip, sellPrice, buyPrice, POTIONS, canReroll, rerollCost, rerollValues, itemQuality } from './items.js';
 import { CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, computeStats, armourDR, aimOf, respecCost, hasTreePicks, PATH_LEVELS, PATHS, TALENT, MASTERY, masteries, canPickPath } from './skills.js';
@@ -131,6 +131,11 @@ export class Sim {
   // the dev server's map editor saved a new town map (shared/world.js applyTownMap): rebuild what was made from it. The
   // walkable grid, the wild creatures (all of them, at their new spots), the wild chests and Rift Stones; players stay
   // where they are (moved to the nearest walkable spot if something now stands on them)
+  // the dungeons file was saved in the map editor (shared/dungeon.js applyDungeons): rebuild their walkable grids. Copies
+  // already running keep their creatures; new runs use the new shapes and packs.
+  reloadDungeons() {
+    for (const k of Object.keys(DUNGEONS)) this.grids[k] = buildGrid(k);
+  }
   reloadTown() {
     this.grids.town = buildGrid('town'); const g = this.grids.town;
     for (const [id, e] of this.ents) if (e.kind !== 'player' && e.kind !== 'escort' && e.zone === 'town') this.ents.delete(id);
@@ -149,9 +154,12 @@ export class Sim {
     if (!free.length) return; const s = free[Math.floor(Math.random() * free.length)];
     this.addChest({ zone: 'town', x: s.x, z: s.z, kind: s.kind });
   }
-  // a few chambers of a new cave copy hold an iron-bound chest, different ones each run (not the mouth, not the throne)
+  // a few chambers of a new cave copy hold an iron-bound chest, different ones each run (not the mouth, not the throne).
+  // A dungeon with chest spots of its own (`chests`, placed in /editor) has a chest on every one of them instead.
   caveChests(D) {
-    const DG = DUNGEONS[D.key] || CAVE, rooms = DG.rooms.filter(r => r !== DG.rooms[0] && !r.arena && r.id !== 'throne').sort(() => Math.random() - 0.5).slice(0, CHEST_RULES.cave);
+    const DG = DUNGEONS[D.key] || CAVE;
+    if (DG.chests?.length) { for (const c of DG.chests) this.addChest({ zone: D.zone, x: c.x, z: c.z, kind: c.kind || 'iron', dg: D.id }); return; }
+    const rooms = DG.rooms.filter(r => r !== DG.rooms[0] && !r.arena && r.id !== 'throne').sort(() => Math.random() - 0.5).slice(0, CHEST_RULES.cave);
     for (const r of rooms) for (let k = 0; k < 60; k++) {
       const a = Math.random() * Math.PI * 2, d = r.r * (0.35 + Math.random() * 0.35), x = +(r.x + Math.cos(a) * d).toFixed(1), z = +(r.z + Math.sin(a) * d).toFixed(1);
       if (DG.inside(x, z, 1.4) && walkable(this.grids[D.zone], x, z)) { this.addChest({ zone: D.zone, x, z, kind: 'iron', dg: D.id }); break; }
@@ -348,6 +356,7 @@ export class Sim {
     let at = null;
     if (D) {   // a dungeon run: in a room that isn't the first or the boss's
       const DG = DUNGEONS[D.key], rooms = DG.rooms.filter((r, i) => i > 0 && !r.arena && r.id !== 'throne' && r.id !== 'gate' && r.r >= 6);
+      if (!rooms.length) return;   // a small dungeon (made in /editor) may have no room for one
       for (let k = 0; k < 60 && !at; k++) { const r = rooms[Math.floor(Math.random() * rooms.length)], a = Math.random() * Math.PI * 2, d = Math.random() * r.r * 0.5, x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d;
         if (walkable(g, x, z) && DG.inside(x, z, 2) && far(x, z) && [...(DG.minis || []), ...(DG.braziers || []), DG.boss].every(o => Math.hypot(o.x - x, o.z - z) >= 12)) at = { x, z }; }   // clear of guardians and braziers
     } else {   // the wilds: anywhere outside the walls, clear of camps' props

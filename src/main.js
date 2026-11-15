@@ -119,20 +119,20 @@ setChestFx(fx);   // chests' motes
 const emitters = [...world.emitters];
 const motes = { type: THEME.world.wisps ? 'wisps' : 'motes', zone: 'town', pos: new THREE.Vector3(), rate: THEME.world.dust ? 14 : THEME.world.wisps ? 10 : 0 };
 emitters.push(motes); fx.setEmitters(emitters);
-// the Hollow Deep (shared/dungeon.js): its mouth on the main map now; the cave itself the first time someone goes in
-world.town.add(buildCaveMouth({ emitters, pickables: world.pickables }));
-// Frostfang Glacier (shared/glacier.js): the ice cave in the side of Frostfang Ridge; the glacier itself is built the first time
-{ const o = { emitters, pickables: world.pickables }; world.town.add(buildGlacierMouth(o)); (scene.userData.noAO ||= []).push(...(o.noAO || [])); }
+// every dungeon's door on the main map now (shared/maps/dungeons.json): the Hollow Deep's cave mouth, Frostfang Glacier's ice
+// cave in the side of Frostfang Ridge, and any made in /editor, by theme ('cave' or 'ice'); the dungeon itself is built
+// the first time someone goes in
+for (const D of Object.values(DUNGEONS)) { const o = { emitters, pickables: world.pickables }; world.town.add(D.theme === 'ice' ? buildGlacierMouth(o, D) : buildCaveMouth(o, D)); (scene.userData.noAO ||= []).push(...(o.noAO || [])); }
 // the loading screen while going into or out of the cave, or waking outside it after dying (src/ui/loading-screen.js)
 const loadScreen = makeLoadingScreen();
 let dgPhase = null, caveWait = false;   // the cave's objective phase ('clear' | 'boss' | 'done'), so leaving a cleared cave says so
 // the dungeons' own scenes, built the first time someone goes into each (world.dg[key]; the Hollow Deep's is also world.cave)
 world.dg = {};
 function ensureDungeon(key) { if (world.dg[key]) return world.dg[key];
-  const o = { emitters, pickables: world.pickables, uTime: shared.uTime, motesPos: motes.pos }, g = key === 'glacier' ? buildGlacier(o) : buildCave(o);
+  const D = DUNGEONS[key], o = { emitters, pickables: world.pickables, uTime: shared.uTime, motesPos: motes.pos }, g = D.theme === 'ice' ? buildGlacier(o, D) : buildCave(o, D);
   world.dg[key] = g; if (key === 'cave') world.cave = g; if (o.glacierObj) world.glacierObj = o.glacierObj; scene.add(g);
   (scene.userData.noAO ||= []).push(...(o.noAO || []));
-  if (key === 'cave') emitters.push({ type: 'motes', zone: 'cave', pos: motes.pos, rate: 9 });   // dust drifting in the torchlight round the hero
+  if (D.theme !== 'ice') emitters.push({ type: 'motes', zone: key, pos: motes.pos, rate: 9 });   // dust drifting in the torchlight round the hero
   return g; }
 const ensureCave = () => ensureDungeon('cave');
 const DGN = z => DUNGEONS[z] || null;
@@ -463,7 +463,8 @@ function questRows(m, all = false) {
       else rows.push({ title: GLACIER.name, task: 'Defeat the Glacial Colossus', count: '', hint: !D.bp ? 'The Colossus Seal is broken. He waits in his hall, north-east.' : D.bp === 1 ? 'Step out of the red circles: icicles fall.' : D.bp === 2 ? (D.ba ? 'Ice armour: lead him past one of the burning braziers in his hall.' : 'His armour is broken: hit him hard before it forms again.') : 'Whiteout: keep moving, and kill the golems that come.' });
     }
   }
-  else if (D) rows.push({ title: CAVE.name, task: D.ph === 'clear' ? 'Kill all the monsters in the cave' : D.ph === 'boss' ? 'Defeat The Hollow King' : 'The cave is cleared', count: D.ph === 'clear' ? `${D.k}/${D.n}` : D.ph === 'boss' ? '' : '✓', hint: D.ph === 'boss' ? 'He waits in the deepest chamber.' : D.ph === 'clear' ? '' : 'Take the treasure, then step into the golden portal where he fell (or leave by the cave mouth).', done: D.ph === 'done' });
+  else if (D) { const DG = DUNGEONS[D.dk] || CAVE, cave = DG.theme !== 'ice', boss = ENEMY[DG.boss?.kind]?.name || 'the boss';
+    rows.push({ title: DG.name, task: D.ph === 'clear' ? (cave ? 'Kill all the monsters in the cave' : 'Kill every creature here') : D.ph === 'boss' ? `Defeat ${boss}` : `${DG.key === 'cave' ? 'The cave' : DG.name} is cleared`, count: D.ph === 'clear' ? `${D.k}/${D.n}` : D.ph === 'boss' ? '' : '✓', hint: D.ph === 'boss' ? 'He waits in the deepest chamber.' : D.ph === 'clear' ? '' : `Take the treasure, then step into the golden portal where he fell (or leave by the ${cave ? 'cave mouth' : 'way you came in'}).`, done: D.ph === 'done' }); }
   for (const id of ACT1) {
     const Q = QUESTS[id], st = questState(m, id); if (st !== 'active' && st !== 'ready') continue;
     if (st === 'ready') { rows.push({ title: Q.title, task: `Return to ${npcName(Q.to)}`, count: '✓', done: true }); continue; }
@@ -671,8 +672,8 @@ function handleEvent(e) {
     case 'regrow': if (myZone === 'glacier') { fx.sparkle(new THREE.Vector3(e.x, 0, e.z), 0xb890ff); snd.play('icecrack', { x: e.x, z: e.z }, { gain: 0.6, rate: 1.3 }); if (ents.get(e.id)?.d.aggro !== undefined) notice('The Matron grows a crystal pillar back'); } break;
     case 'knock': if (mine) { shake = 0.4; fx.dustBurst(new THREE.Vector3(e.x, 0, e.z), 1); } break;
     case 'dgstart': if (mine) { if (e.dk === 'glacier') { toast(`${GLACIER.name}<br><small style="font-size:18px">Light the three braziers to melt the Ice Wall</small>`); log(`You enter <b>${GLACIER.name}</b>. An Ice Wall seals the way on from the Frozen Lake: light the three braziers on the lake to melt it.`, 'quest'); glacierFresh = true; }
-      else { toast(`${CAVE.name}<br><small style="font-size:18px">Kill all the monsters in the cave</small>`); log(`You enter <b>${CAVE.name}</b>. Kill every creature in the cave.`, 'quest'); } } break;
-    case 'bossrise': if (mine) { snd.ui('roar', { rate: 0.55, gain: 1 }); { const ice = myZone === 'glacier'; toast(`${e.name} awakens<br><small style="font-size:18px">${ice ? 'The seal is broken. The ice itself stirs.' : 'The cave is clear. Its master comes.'}</small>`); log(`<b>${e.name}</b> has woken in the deepest chamber.`, 'quest'); shake = 0.6; fx.shock(new THREE.Vector3(e.x, 0, e.z), 6, ice ? 0x9fd8f0 : 0x8a6a4a); } } break;
+      else { const DG = DUNGEONS[e.dk] || CAVE, where = DG.theme === 'ice' ? 'here' : 'in the cave'; toast(`${DG.name}<br><small style="font-size:18px">Kill all the monsters ${where}</small>`); log(`You enter <b>${DG.name}</b>. Kill every creature ${where}.`, 'quest'); } } break;
+    case 'bossrise': if (mine) { snd.ui('roar', { rate: 0.55, gain: 1 }); { const ice = DGN(myZone)?.theme === 'ice'; toast(`${e.name} awakens<br><small style="font-size:18px">${myZone === 'glacier' ? 'The seal is broken. The ice itself stirs.' : ice ? 'The ice is clear. Its master comes.' : 'The cave is clear. Its master comes.'}</small>`); log(`<b>${e.name}</b> has woken in the deepest chamber.`, 'quest'); shake = 0.6; fx.shock(new THREE.Vector3(e.x, 0, e.z), 6, ice ? 0x9fd8f0 : 0x8a6a4a); } } break;
     case 'dgclear': if (mine) { snd.ui('quest', { gain: 1 }); snd.ui('levelup', { rate: 0.8 }); const dn = (DGN(myZone) || CAVE).name; toast(`${e.name} has fallen<br><small style="font-size:18px">${dn} is cleared</small>`); log(`<b>${e.name}</b> has fallen. ${dn} is cleared — take its treasure and leave the way you came in.`, 'quest'); } break;
     case 'tele': if (v?.zone === myZone) { snd.play('roar', v, { rate: 0.7, gain: 1.1 }); fx.warn(e.x, e.z, e.r, e.t); v.c.roar?.(); } break;   // the boss's slam: a red circle, get out
     case 'charge': if (v?.zone === myZone) { snd.play('roar', v, { rate: 0.85 }); fx.warnLine(v.x, v.z, e.x, e.z, e.t); v.c.roar?.(); } break;   // lowers its head, then charges along the line
@@ -720,8 +721,11 @@ function enterGame(o) {   // from the landing page: { name, cls, look, key (gues
   net = connect({
     name: o.name, look: o.look | 0, cls: o.cls, key: o.key || null, token: o.token || null, char: o.char || null, create: o.create || null,
     onWelcome: (id, w) => { myId = id; landing.noteChar(w?.charId);
-      const tp = /^(-?[\d.]+),(-?[\d.]+)$/.exec(new URLSearchParams(location.search).get('tp') || '');   // ?tp=x,z: the map editor's "Play here" (dev servers only; others ignore it)
-      if (tp) { setTimeout(() => net.send({ t: 'dev', c: 'tp', x: +tp[1], z: +tp[2] }), 300); history.replaceState(null, '', location.pathname); }
+      // ?tp=x,z (and ?dg=key: into a fresh copy of that dungeon first): the map editor's "Play here" (dev servers only; others ignore it)
+      const Q = new URLSearchParams(location.search), tp = /^(-?[\d.]+),(-?[\d.]+)$/.exec(Q.get('tp') || ''), dgq = /^[a-z][a-z0-9_]*$/.test(Q.get('dg') || '') ? Q.get('dg') : null;
+      if (dgq) setTimeout(() => net.send({ t: 'dev', c: 'dungeon', k: dgq }), 300);
+      if (tp) setTimeout(() => net.send({ t: 'dev', c: 'tp', x: +tp[1], z: +tp[2] }), dgq ? 2500 : 300);
+      if (tp || dgq) history.replaceState(null, '', location.pathname);
       if (w?.loaded) { if (myKey) touchChar(myKey, { name: w.name, cls: w.cls, level: w.level }); log(`Welcome back, <b>${esc(w.name)}</b>.`, 'sys'); return; }
       log(FAN ? 'Welcome to Ravenhold. Strange green light flickers beyond the east gate…' : 'Welcome to Ravenhold. The harbourmaster is looking for a sellsword…', 'sys'); },
     onSnap, onMode: (m, msg) => {
@@ -875,11 +879,11 @@ function applyLighting(dt) {
   const inside = myZone !== 'town', n = night;
   mixC(sun.color, 'sun'); mixC(hemi.color, 'hemiS'); mixC(hemi.groundColor, 'hemiG');
   sun.intensity = inside ? 0.0 : mixS('sunI');
-  const dgz = DGN(myZone), glacier = myZone === 'glacier';
+  const dgz = DGN(myZone), glacier = dgz?.theme === 'ice';   // the dungeons' light goes by their theme: 'cave' or 'ice' (shared/maps/dungeons.json)
   sun.castShadow = !dgz || glacier;   // no sun in a cave: don't draw its shadow either (the switch recompiles shaders, hidden by the loading screen); the glacier is open to the sky
   hemi.intensity = inside ? 0.5 : mixS('hemiI');
   if (inside) { hemi.color.set(0xffd0a0); hemi.groundColor.set(0x2a1a10); }
-  if (myZone === 'cave') { hemi.color.set(0xb0a898); hemi.groundColor.set(0x3a2e24); hemi.intensity = 2.0; }   // the cave: cold, even light from above (no light sources of its own)
+  if (dgz && !glacier) { hemi.color.set(0xb0a898); hemi.groundColor.set(0x3a2e24); hemi.intensity = 2.0; }   // the cave: cold, even light from above (no light sources of its own)
   if (glacier) { sun.intensity = 1.9; sun.color.set(0xdce8ff); hemi.color.set(0x8aa8d0); hemi.groundColor.set(0x1c2838); hemi.intensity = 0.85; }   // the glacier: cold blue dusk, bright snow on dark rock
   scene.environmentIntensity = dgz ? 0.35 : inside ? 0.06 : mixS('env');
   mixC(fog.color, 'fog'); if (inside) fog.color.set(glacier ? 0x4a6078 : 0x000000);   // the glacier: blue-grey haze
@@ -961,7 +965,7 @@ function drawMinimap() {
   const W = mmc.width, S = MM.S, b = ZONES[myZone].bounds, img = mapImage(myZone), round = !DARKHUD;
   mx.clearRect(0, 0, W, W); mx.save();
   if (round) { mx.beginPath(); mx.arc(W / 2, W / 2, W / 2, 0, 7); mx.clip(); mx.fillStyle = '#5a6a3a'; mx.fillRect(0, 0, W, W); }
-  if (PAINTED_MM) { mx.fillStyle = myZone === 'glacier' ? '#0c1822' : DGN(myZone) ? '#0b0907' : '#14120c'; mx.fillRect(0, 0, W, W); }   // past the map's edge
+  if (PAINTED_MM) { mx.fillStyle = DGN(myZone)?.theme === 'ice' ? '#0c1822' : DGN(myZone) ? '#0b0907' : '#14120c'; mx.fillRect(0, 0, W, W); }   // past the map's edge
   mx.translate(W / 2, W / 2); mx.rotate(CAM.yaw); mx.scale(ui.state.mapZoom || 1, ui.state.mapZoom || 1); mx.translate(-(me.x - b.minX) * S, -(me.z - b.minZ) * S);
   mx.drawImage(img, 0, 0);
   const dot = (wx, wz, r, col, ring) => { mx.beginPath(); mx.arc((wx - b.minX) * S, (wz - b.minZ) * S, r, 0, 7); mx.fillStyle = col; mx.fill(); if (ring) { mx.strokeStyle = ring; mx.lineWidth = 2; mx.stroke(); } };
@@ -1108,7 +1112,7 @@ function frame(now = performance.now()) {
 
   // entities
   townPortals.update(camera); if (tpCasting > 0) tpCasting = Math.max(0, tpCasting - dt);
-  snd.setScene({ zone: myZone === 'glacier' ? 'glacier' : DGN(myZone) ? 'cave' : myZone, inTown: inTownWalls(), night, boss: !!DGN(myZone) && dgPhase === 'boss' }); snd.tick(dt); footsteps(ents.get(myId));   // every dungeon sounds like one
+  snd.setScene({ zone: DGN(myZone)?.theme === 'ice' ? 'glacier' : DGN(myZone) ? 'cave' : myZone, inTown: inTownWalls(), night, boss: !!DGN(myZone) && dgPhase === 'boss' }); snd.tick(dt); footsteps(ents.get(myId));   // every dungeon sounds like one
   ui.setTownPortal({ casting: tpCasting > 0 ? 2.5 : 0, ret: !!myTp && inTownWalls() });
   camera.updateMatrixWorld(); VIEW.setFromProjectionMatrix(VIEW_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const v of ents.values()) {

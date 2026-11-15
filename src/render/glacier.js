@@ -3,8 +3,11 @@
 // snow falling. Built like the Hollow Deep (src/render/cave.js, PERFORMANCE.md): the land is one height-mapped mesh
 // with the floor texture on the paths, rocks, shards and pines are instanced in 40 m chunks, the rest a few instanced
 // meshes; glowing crystals and the light under them are emissive materials and one additive mesh, no lights of its own.
+// Since 15 Nov 2026 (map editor phase 3) it builds any dungeon with the 'ice' theme (shared/maps/dungeons.json): the
+// glacier's own places (the lake, the crevasse, the falls, the shrine, the Colossus's hall...) are furnished where a
+// dungeon has them, and the objectives (braziers, gates) where it lists them.
 import * as THREE from 'three';
-import { GLACIER, inGlacier, glacierPlace } from '../../shared/glacier.js';
+import { GLACIER } from '../../shared/glacier.js';
 import { drawDungeon, inPoly, insideShape } from '../../shared/dshape.js';
 import { many, lightPools } from './cave.js';
 import { modelCharacter } from './models.js';
@@ -12,7 +15,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 const R = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2;
-const G = GLACIER, place = glacierPlace;
+const placeIn = G => id => G.rooms.find(r => r.id === id) || (G.polys || []).find(p => p.id === id) || null;
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 // a long faceted ice shard (an octahedron drawn out), and a lumpy rock
 const SHARD = (() => { const g = new THREE.OctahedronGeometry(0.5, 0); g.scale(0.55, 1.8, 0.5); g.translate(0, 0.9, 0); return g; })();
@@ -47,7 +50,7 @@ function chunked(geo, mat, list, g, tint, shadow = true) {
 }
 
 // ---------------------------------------------------------------- the ice cave in Frostfang Ridge (main map)
-export function buildGlacierMouth(out) {
+export function buildGlacierMouth(out, G = GLACIER) {
   const M = G.mouth, g = new THREE.Group(); g.position.set(M.x, 0, M.z); g.name = 'glacier-mouth';
   // a mound of snowy rock with blue ice shards bursting out of it, open to the west (towards the wilds)
   const rocks = [], shards = [];
@@ -73,14 +76,14 @@ export function buildGlacierMouth(out) {
   out.emitters.push({ type: 'snow', zone: 'town', pos: new THREE.Vector3(M.x, 0, M.z), rate: 10, r: 9 });   // a flurry round the mouth
   const glow = new THREE.Mesh(new THREE.CircleGeometry(1.6, 24).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9fc4dc, emissive: 0x000000, transparent: true, opacity: 0.18, depthWrite: false })); glow.position.set(-1.4, 0.05, 0); g.add(glow);
   const pick = new THREE.Mesh(new THREE.BoxGeometry(3.6, 3.4, 4), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(-0.4, 1.6, 0); g.add(pick);
-  out.pickables.push({ mesh: pick, kind: 'portal', id: 'glacier-in', label: `Enter ${G.name} (dungeon, level ${G.minLevel}+)`, glow });
+  out.pickables.push({ mesh: pick, kind: 'portal', id: `${G.key}-in`, label: `Enter ${G.name} (dungeon, level ${G.minLevel}+)`, glow });
   return g;
 }
 
 // ---------------------------------------------------------------- the glacier
 // the floor: packed snow over the walkable ground, the lake's blue ice with cracks, open water black-blue, the crevasse
 // falling away to deep blue; snow drifts and sastrugi streaks. Drawn sharp, blurred once (never filter many shapes)
-function floorTexture() {
+function floorTexture(G) {
   const B = G.bounds, S = 4, W = Math.round((B.maxX - B.minX) * S), H = Math.round((B.maxZ - B.minZ) * S);
   const a = document.createElement('canvas'); a.width = W; a.height = H; const g = a.getContext('2d'), P = (x, z) => [(x - B.minX) * S, (z - B.minZ) * S];
   g.fillStyle = '#e4ebf0'; g.fillRect(0, 0, W, H);   // outside the paths the land's own colours (terrain) do the work
@@ -97,14 +100,16 @@ function floorTexture() {
     const n = Math.hypot(x2 - x1, y2 - y1) / 3; for (let i = 0; i < n; i++) { const t2 = i / n, px = x1 + (x2 - x1) * t2 + R(-2, 2), py = y1 + (y2 - y1) * t2 + R(-2, 2); g.fillStyle = 'rgba(70,95,120,0.3)'; g.fillRect(px, py, 1.5, 2); } }
   g.globalCompositeOperation = 'source-over';
   // the lake: clear blue ice, darker in the middle, white frost at the shore, cracks
-  const lake = G.polys[0];
+  const lake = (G.polys || [])[0];
+  if (lake) {
   g.save(); g.beginPath(); lake.pts.forEach(([x, z], i) => { const [p, q] = P(x, z); i ? g.lineTo(p, q) : g.moveTo(p, q); }); g.closePath(); g.clip();
   const [lx, lz] = P(lake.x, lake.z), lg = g.createRadialGradient(lx, lz, 0, lx, lz, lake.r * 1.5 * S); lg.addColorStop(0, '#2e5a70'); lg.addColorStop(0.65, '#4c7c92'); lg.addColorStop(1, '#9ab8c6'); g.fillStyle = lg; g.fillRect(0, 0, W, H);
   g.strokeStyle = 'rgba(235,248,255,0.55)'; g.lineWidth = 1.4;
   for (let i = 0; i < 70; i++) { let [x, y] = P(lake.x + R(-30, 30), lake.z + R(-18, 18)), ang = R(0, TAU); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) { ang += R(-0.6, 0.6); x += Math.cos(ang) * R(8, 22); y += Math.sin(ang) * R(8, 22); g.lineTo(x, y); } g.stroke(); }
   g.restore();
+  }
   // the Colossus's hall and the Frost Hall: floors of old blue ice, rings of frost runes, cracks running out from the middle
-  for (const [id, k] of [['throne', 1], ['frost_hall', 0.7], ['shrine', 0.6]]) { const r = G.rooms.find(q => q.id === id), [x, y] = P(r.x, r.z), rr = r.r * S;
+  for (const [id, k] of [['throne', 1], ['frost_hall', 0.7], ['shrine', 0.6]]) { const r = G.rooms.find(q => q.id === id); if (!r) continue; const [x, y] = P(r.x, r.z), rr = r.r * S;
     const ig = g.createRadialGradient(x, y, 0, x, y, rr * 0.9); ig.addColorStop(0, '#24506a'); ig.addColorStop(0.7, '#3e7290'); ig.addColorStop(1, 'rgba(120,160,185,0)');
     g.globalAlpha = k; g.fillStyle = ig; g.beginPath(); g.arc(x, y, rr * 0.9, 0, TAU); g.fill(); g.globalAlpha = 1;
     g.strokeStyle = 'rgba(200,236,255,0.7)'; g.lineWidth = 2.5; for (const f of [0.38, 0.62]) { g.beginPath(); g.arc(x, y, rr * f, 0, TAU); g.stroke(); }
@@ -112,9 +117,9 @@ function floorTexture() {
     g.strokeStyle = 'rgba(225,245,255,0.5)'; g.lineWidth = 1.3;
     for (let i = 0; i < 14; i++) { let px = x, py = y, ang = R(0, TAU); g.beginPath(); g.moveTo(px, py); for (let j = 0; j < 5; j++) { ang += R(-0.5, 0.5); px += Math.cos(ang) * rr * 0.17; py += Math.sin(ang) * rr * 0.17; g.lineTo(px, py); } g.stroke(); } }
   // open water and the crevasse
-  for (const h of G.holes) {
-    if (h.pts) { const [cx, cy] = P(855, 6); g.save(); g.beginPath(); h.pts.forEach(([x, z], i) => { const [p, q] = P(x, z); i ? g.lineTo(p, q) : g.moveTo(p, q); }); g.closePath(); g.clip();
-      const cg = g.createLinearGradient(P(848, 0)[0], 0, P(864, 0)[0], 0); cg.addColorStop(0, '#2a5a78'); cg.addColorStop(0.25, '#0a1e2c'); cg.addColorStop(0.5, '#02070c'); cg.addColorStop(0.75, '#0a1e2c'); cg.addColorStop(1, '#2a5a78'); g.fillStyle = cg; g.fillRect(0, 0, W, H); g.restore(); continue; }
+  for (const h of G.holes || []) {
+    if (h.pts) { const hx = h.pts.map(p => p[0]), x0 = Math.min(...hx), x1 = Math.max(...hx); g.save(); g.beginPath(); h.pts.forEach(([x, z], i) => { const [p, q] = P(x, z); i ? g.lineTo(p, q) : g.moveTo(p, q); }); g.closePath(); g.clip();
+      const cg = g.createLinearGradient(P(x0, 0)[0], 0, P(x1, 0)[0], 0); cg.addColorStop(0, '#2a5a78'); cg.addColorStop(0.25, '#0a1e2c'); cg.addColorStop(0.5, '#02070c'); cg.addColorStop(0.75, '#0a1e2c'); cg.addColorStop(1, '#2a5a78'); g.fillStyle = cg; g.fillRect(0, 0, W, H); g.restore(); continue; }
     const [x, y] = P(h.x, h.z), r = h.r * S, wg = g.createRadialGradient(x, y, 0, x, y, r * 1.15); wg.addColorStop(0, '#061822'); wg.addColorStop(0.8, '#0c2a3a'); wg.addColorStop(0.92, '#d8eef8'); wg.addColorStop(1, 'rgba(216,238,248,0)');
     g.fillStyle = wg; g.beginPath(); g.arc(x, y, r * 1.15, 0, TAU); g.fill(); }
   const b = document.createElement('canvas'); b.width = W; b.height = H; const bx = b.getContext('2d'); bx.filter = 'blur(1.2px)'; bx.drawImage(a, 0, 0);
@@ -124,11 +129,11 @@ function floorTexture() {
 // ground is flat at 0; beyond it the land rises in snow-capped rock cliffs on the far side (away from the camera, which
 // looks from +x +z, so they never hide the hero) and drops into misty chasms on the near side; the crevasse is a real drop.
 // Heights come from each point's distance to the paths (a distance transform on a 0.5 m grid), so cliffs follow every edge.
-export function terrain() {
+export function terrain(G = GLACIER) {
   const B = G.bounds, pad = 26, s = 0.5, x0 = B.minX - pad, z0 = B.minZ - pad, nx = Math.ceil((B.maxX - B.minX + 2 * pad) / s) + 1, nz = Math.ceil((B.maxZ - B.minZ + 2 * pad) / s) + 1;
-  const cre = G.holes.find(h => h.pts), D = new Float32Array(nx * nz), INF = 1e9;
+  const cre = (G.holes || []).find(h => h.pts), D = new Float32Array(nx * nz), INF = 1e9, polys = G.polys || [];
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + i * s, z = z0 + j * s;
-    const walk = (insideShape(G.rooms, G.tunnels, x, z) || G.polys.some(p => inPoly(p.pts, x, z))) && !inPoly(cre.pts, x, z);
+    const walk = (insideShape(G.rooms, G.tunnels, x, z) || polys.some(p => inPoly(p.pts, x, z))) && !(cre && inPoly(cre.pts, x, z));
     D[j * nx + i] = walk ? 0 : INF; }
   // two-pass chamfer distance, in metres
   const a = s, b = s * Math.SQRT2;
@@ -140,7 +145,7 @@ export function terrain() {
   // height at a point: rise (strata ledges) or fall (a cliff, then a slope down to a forest far below), by which way the edge faces
   const height = (x, z) => { const [d, gx, gz] = dist(x, z); if (d <= 0.15) return [0, d, 0];
     const gl = Math.hypot(gx, gz) || 1, face = (gx + gz) / gl * 0.7071 + (noise(x * 0.05, z * 0.05) - 0.5) * 0.9;
-    let w = THREE.MathUtils.smoothstep(face, -0.15, 0.3); if (inPoly(cre.pts, x, z)) w = 1;
+    let w = THREE.MathUtils.smoothstep(face, -0.15, 0.3); if (cre && inPoly(cre.pts, x, z)) w = 1;
     const tall = 6 + 10 * noise(x * 0.07 + 9, z * 0.07), t = tall * THREE.MathUtils.smoothstep(d, 0.2, 4) / 2.4, up = (Math.floor(t) + THREE.MathUtils.smoothstep(t - Math.floor(t), 0.3, 1)) * 2.4 + noise(x * 0.4, z * 0.4) * 0.6 * Math.min(1, d / 3);
     const down = -8 * THREE.MathUtils.smoothstep(d, 0.2, 1.5) - 12 * THREE.MathUtils.smoothstep(d, 3, 20) + noise(x * 0.2, z * 0.2) * 1.5 * Math.min(1, d / 6);
     return [up + (down - up) * w, d, w]; };
@@ -168,7 +173,7 @@ export function terrain() {
 // ---- the objectives (milestone 1): three iron braziers on the lake, frosted over until lit, and the Ice Wall. Their state
 // comes from the server (me.dg: br, open) through set(); the fire is the shared particle pool, the glow one additive disc
 // each, the wall one instanced mesh per barrier. No lights.
-function objectives(g, out) {
+function objectives(g, out, G) {
   const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,170,90,1)'); gr.addColorStop(0.4, 'rgba(255,110,40,0.5)'); gr.addColorStop(1, 'rgba(255,80,20,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const stone = new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: 0.85, flatShading: true }), iron = new THREE.MeshStandardMaterial({ color: 0x2a2624, roughness: 0.6, metalness: 0.6, flatShading: true });
@@ -186,20 +191,20 @@ function objectives(g, out) {
     glow.position.set(B.x, 0.06, B.z); g.add(glow);
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
     halo.position.set(B.x, 1.7, B.z); g.add(halo);
-    const em = { type: 'fire', zone: 'glacier', pos: new THREE.Vector3(B.x, 1.3, B.z), rate: 0, scale: 0.9 }; out.emitters.push(em);
+    const em = { type: 'fire', zone: G.key, pos: new THREE.Vector3(B.x, 1.3, B.z), rate: 0, scale: 0.9 }; out.emitters.push(em);
     const pick = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2, 1.6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(B.x, 1, B.z); g.add(pick);
     pick.userData.brazier = i;
     return { pick, coalMat, frost, glow, halo, em, lit: false };
   };
   const light = (b, lit) => { b.lit = lit; b.em.rate = lit ? 34 : 0; b.coalMat.emissive.set(lit ? 0xff5a14 : 0x2a0a02); b.coalMat.emissiveIntensity = lit ? 2.2 : 0.4; b.frost.visible = !lit; b.glow.material.opacity = lit ? 0.6 : 0; b.halo.material.opacity = lit ? 0.45 : 0; };
-  const braziers = G.braziers.map(makeBrazier);
+  const braziers = (G.braziers || []).map(makeBrazier);
   // the Colossus's hall: four braziers that always burn (his ice armour melts beside them)
   const hall = (G.hallBraziers || []).map(B => { const b = makeBrazier(B, -1); b.pick.removeFromParent(); light(b, true); return b; });
   // the Ice Wall: blocks of clear blue ice across each barrier, jagged spikes along the top; bottoms at y = 0 so it can sink
   const BLOCK = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), wallMat = iceMat(0xbfe6ff, { emissive: 0x1a4a6a, emissiveIntensity: 0.7, roughness: 0.1, transparent: true, opacity: 0.88 });
   const sealMat = iceMat(0x8cb8ff, { emissive: 0x2a5ab0, emissiveIntensity: 1.1, roughness: 0.08, transparent: true, opacity: 0.9 });
   const runeOff = new THREE.MeshStandardMaterial({ color: 0x1c2a3a, emissive: 0x0a1420, roughness: 0.6, flatShading: true }), runeOn = new THREE.MeshStandardMaterial({ color: 0xbff2ff, emissive: 0x40b8ff, emissiveIntensity: 2.2, roughness: 0.2, flatShading: true });
-  const walls = G.gates.map(gate => {
+  const walls = (G.gates || []).map(gate => {
     const grp = new THREE.Group(); g.add(grp); const blocks = [], spikes = [], runes = [];
     for (const t of gate.segs) { const L = Math.hypot(t.x2 - t.x1, t.z2 - t.z1), n = Math.ceil(L / 1.05), ry = Math.atan2(t.x2 - t.x1, t.z2 - t.z1) + Math.PI / 2;
       for (let i = 0; i <= n; i++) { const k = i / n, x = t.x1 + (t.x2 - t.x1) * k, z = t.z1 + (t.z2 - t.z1) * k, h = R(2.6, 3.8);
@@ -242,10 +247,10 @@ export function pillarView() {
     hurt() { flash = 1; }, setDead() {}, swing() {}, roar() {}, shoot() {}, play() {}, setSit() {},
     dispose() { mat.dispose(); base.material.dispose(); glow.geometry.dispose(); glow.material.dispose(); } };
 }
-export function buildGlacier(out) {
-  const g = new THREE.Group(); g.name = 'glacier'; const B = G.bounds, uTime = out.uTime || { value: 0 };
-  const T = terrain();
-  const landMat = new THREE.MeshStandardMaterial({ map: floorTexture(), vertexColors: true, roughness: 0.75, metalness: 0.02 });
+export function buildGlacier(out, G = GLACIER) {
+  const g = new THREE.Group(); g.name = G.key; const B = G.bounds, uTime = out.uTime || { value: 0 }, inGlacier = G.inside, place = placeIn(G), Z = G.key;
+  const T = terrain(G);
+  const landMat = new THREE.MeshStandardMaterial({ map: floorTexture(G), vertexColors: true, roughness: 0.75, metalness: 0.02 });
   // detail no texture could hold at this size, worked out per pixel from the world position: grain and banding in the rock
   // faces, soft unevenness in the snow, and glints: a few specks of snow that catch the light and twinkle
   landMat.onBeforeCompile = sh => {
@@ -295,7 +300,7 @@ export function buildGlacier(out) {
   // ---- every place gets its furniture: clusters of ice crystals, snow-capped rocks, tall crystal spikes,
   // kept off the middle so fights have room
   const clusters = [], boulders = [];
-  for (const r of [...G.rooms, ...G.polys]) { const arena = r.id === 'throne', n = Math.round(r.r * (arena ? 0.7 : 0.9));
+  for (const r of [...G.rooms, ...(G.polys || [])]) { const arena = r.id === 'throne', n = Math.round(r.r * (arena ? 0.7 : 0.9));
     for (let i = 0; i < n; i++) { const a = R(0, TAU), d = r.r * (arena ? R(0.8, 0.95) : R(0.45, 0.9)), x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d; if (!inGlacier(x, z, 0.8)) continue; const k = Math.random();
       if (k < 0.65) for (let j = 0; j < 4; j++) clusters.push({ x: x + R(-0.5, 0.5), y: -0.1, z: z + R(-0.5, 0.5), s: R(0.45, 1.1), rx: R(-0.5, 0.5), ry: R(0, TAU), rz: R(-0.5, 0.5) });
       else if (k < 0.9) boulders.push({ x, y: R(0.2, 0.5), z, sx: R(0.6, 1.3), sy: R(0.5, 0.9), sz: R(0.6, 1.2), ry: R(0, TAU) });
@@ -305,7 +310,7 @@ export function buildGlacier(out) {
   // ---- crystals that glow (the grotto, the geode, the Colossus's hall): emissive, with cool light pooled under them
   const glowing = [], pools = [];
   for (const [id, n, col] of [['grotto', 9, [0.1, 0.32, 0.46]], ['geode', 7, [0.22, 0.12, 0.42]], ['grotto_deep', 5, [0.1, 0.3, 0.44]], ['throne', 8, [0.12, 0.28, 0.44]], ['frost_hall', 4, [0.1, 0.28, 0.4]]]) {
-    const r = place(id);
+    const r = place(id); if (!r) continue;
     for (let i = 0; i < n; i++) { const a = i / n * TAU + R(-0.2, 0.2), d = r.r * R(0.72, 0.9), x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d; if (!inGlacier(x, z, 0.3)) continue;
       glowing.push({ x, y: 0, z, s: R(1.0, 1.9), rx: R(-0.25, 0.25), ry: R(0, TAU), rz: R(-0.25, 0.25), purple: id === 'geode' }); pools.push({ x, z, r: 3.2, col, flick: 0 }); }
   }
@@ -313,23 +318,23 @@ export function buildGlacier(out) {
   g.add(many(SHARD, glowMat(0xbff2ff, 0x2a9ccc), glowing.filter(c => !c.purple)));
   g.add(many(SHARD, glowMat(0xe6ccff, 0x7a3ad0), glowing.filter(c => c.purple)));
   // ---- the frozen lake: wrecked fishing boats held in the ice, a broken hut, posts sticking up
-  const wood = [], lake = G.polys[0];
-  for (const [x, z, ry] of [[786, 12, 0.6], [812, -1, 2.1], [798, 4, -0.4]]) { if (!inGlacier(x, z, 1.2)) continue;
+  const wood = [], lake = (G.polys || [])[0];
+  for (const [x, z, ry] of [[786, 12, 0.6], [812, -1, 2.1], [798, 4, -0.4]]) { if (!lake || !inGlacier(x, z, 1.2)) continue;
     wood.push({ x, y: 0.25, z, sx: 1.4, sy: 0.5, sz: 3.4, ry, rz: 0.15 }, { x: x + Math.sin(ry) * 0.2, y: 0.55, z: z + Math.cos(ry) * 0.2, sx: 0.12, sy: 1.6, sz: 0.12, ry }); }
-  for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, x = lake.x + Math.cos(a) * 30, z = lake.z + Math.sin(a) * 18.5; if (inPoly(lake.pts, x, z)) wood.push({ x, y: 0.6, z, sx: 0.18, sy: 1.2, sz: 0.18, rz: R(-0.2, 0.2) }); }
+  if (lake) for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, x = lake.x + Math.cos(a) * 30, z = lake.z + Math.sin(a) * 18.5; if (inPoly(lake.pts, x, z)) wood.push({ x, y: 0.6, z, sx: 0.18, sy: 1.2, sz: 0.18, rz: R(-0.2, 0.2) }); }
   g.add(many(BOX, new THREE.MeshStandardMaterial({ color: 0x5e4a3a, roughness: 0.9 }), wood));
   g.add(many(BOX, new THREE.MeshStandardMaterial({ color: 0xdfe8ef, roughness: 0.95 }), wood.filter(w => w.sy < 1).map(w => ({ ...w, y: w.y + w.sy / 2 + 0.04, sy: 0.1, sx: w.sx * 0.85, sz: w.sz * 0.9 }))));   // snow lying on the boats
   // open water: dark, faintly moving, a rim of slush
   const waterMat = new THREE.MeshStandardMaterial({ color: 0x1e5468, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.88, depthWrite: false });
-  for (const h of G.holes) if (!h.pts) { const w = new THREE.Mesh(new THREE.CircleGeometry(h.r, 32).rotateX(-Math.PI / 2), waterMat); w.position.set(h.x, 0.03, h.z); w.renderOrder = 1; g.add(w); }
+  for (const h of G.holes || []) if (!h.pts) { const w = new THREE.Mesh(new THREE.CircleGeometry(h.r, 32).rotateX(-Math.PI / 2), waterMat); w.position.set(h.x, 0.03, h.z); w.renderOrder = 1; g.add(w); }
   // ---- the crevasse: ice teeth leaning out over the drop on both sides, and the two bridges of packed ice across it
-  const cre = G.holes.find(h => h.pts), teeth = [];
-  for (let i = 0; i < cre.pts.length; i++) { const [ax, az] = cre.pts[i], [bx, bz] = cre.pts[(i + 1) % cre.pts.length];
-    for (let k = 0; k < 4; k++) { const t = k / 4, x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (G.bridges.some(b => Math.abs(z - b.z1) < b.w)) continue; teeth.push({ x, y: -0.6, z, s: R(0.8, 1.6), rx: R(-0.6, 0.6), ry: R(0, TAU), rz: R(-0.6, 0.6) }); } }
+  const cre = (G.holes || []).find(h => h.pts), teeth = [];
+  if (cre) for (let i = 0; i < cre.pts.length; i++) { const [ax, az] = cre.pts[i], [bx, bz] = cre.pts[(i + 1) % cre.pts.length];
+    for (let k = 0; k < 4; k++) { const t = k / 4, x = ax + (bx - ax) * t, z = az + (bz - az) * t; if ((G.bridges || []).some(b => Math.abs(z - b.z1) < b.w)) continue; teeth.push({ x, y: -0.6, z, s: R(0.8, 1.6), rx: R(-0.6, 0.6), ry: R(0, TAU), rz: R(-0.6, 0.6) }); } }
   g.add(many(SHARD, iceMat(0x7fbcd8), teeth));
   // the bridges: natural spans of rock over the drop, snow packed on top, rock bulging underneath, icicles hanging off
   const slabs = [], under = [], icicles = [];
-  for (const b of G.bridges) { const L = Math.hypot(b.x2 - b.x1, b.z2 - b.z1), n = Math.ceil(L / 1.2);
+  for (const b of G.bridges || []) { const L = Math.hypot(b.x2 - b.x1, b.z2 - b.z1), n = Math.ceil(L / 1.2);
     for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x = b.x1 + (b.x2 - b.x1) * t, z = b.z1 + (b.z2 - b.z1) * t, sag = Math.sin(t * Math.PI);
       slabs.push({ x, y: -0.1, z: z + R(-0.05, 0.05), sx: L / n * 1.02, sy: 0.24, sz: b.w + R(0, 0.2), ry: R(-0.04, 0.04) });
       const sy = 1.0 + (1 - sag) * 2.6; under.push({ x, y: -0.3 - sy, z, sx: L / n * 0.9 + 0.4, sy, sz: b.w * R(0.45, 0.55), ry: R(0, TAU) });
@@ -339,13 +344,14 @@ export function buildGlacier(out) {
   g.add(many(SHARD, iceMat(0xcfeefa), icicles));
   // ---- the Frozen Falls: a cascade of ice down the east wall, mist at its foot
   const fl = place('falls'), fall = [];
-  for (let i = 0; i < 26; i++) { const a = R(-0.9, 0.9), d = fl.r + R(0.2, 2.5); fall.push({ x: fl.x + Math.cos(a) * d, y: R(0, 1.5), z: fl.z + Math.sin(a) * d, sx: R(1.2, 2.2), sy: R(3.5, 7), sz: R(0.9, 1.6), ry: R(0, TAU), rx: R(-0.15, 0.15) }); }
+  if (fl) for (let i = 0; i < 26; i++) { const a = R(-0.9, 0.9), d = fl.r + R(0.2, 2.5); fall.push({ x: fl.x + Math.cos(a) * d, y: R(0, 1.5), z: fl.z + Math.sin(a) * d, sx: R(1.2, 2.2), sy: R(3.5, 7), sz: R(0.9, 1.6), ry: R(0, TAU), rx: R(-0.15, 0.15) }); }
   g.add(many(SHARD, iceMat(0xe8faff, { emissiveIntensity: 1.0 }), fall.map(f => ({ ...f, s: undefined }))));
-  for (let i = 0; i < 3; i++) out.emitters.push({ type: 'mist', zone: 'glacier', pos: new THREE.Vector3(fl.x + fl.r - 2, 0.3, fl.z + (i - 1) * 4), rate: 5 });
+  if (fl) for (let i = 0; i < 3; i++) out.emitters.push({ type: 'mist', zone: Z, pos: new THREE.Vector3(fl.x + fl.r - 2, 0.3, fl.z + (i - 1) * 4), rate: 5 });
   // ---- the Frozen Shrine: a ring of frozen statues (warriors held in the ice), an altar
   const sh = place('shrine'), statues = [];
   // warriors caught in the ice mid-swing, facing the altar, each held in a clear block: posed once and never animated
   const blocks = [];
+  if (sh) {
   for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.3, x = sh.x + Math.cos(a) * sh.r * 0.72, z = sh.z + Math.sin(a) * sh.r * 0.72, face = Math.atan2(-Math.cos(a), -Math.sin(a));
     const c = modelCharacter('frozen_warrior');
     if (c) { c.root.position.set(x, 0, z); c.root.rotation.y = face; c.swing(); c.update(0.22 + (i % 3) * 0.12, 0); c.root.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.add(c.root); }
@@ -358,22 +364,25 @@ export function buildGlacier(out) {
   g.add(many(BOX, new THREE.MeshStandardMaterial({ color: 0xe2eaf0, roughness: 0.95 }), [{ x: sh.x, y: 0.93, z: sh.z, sx: 2.1, sy: 0.08, sz: 1.1 }, { x: sh.x - 1.1, y: 0.26, z: sh.z, sx: 0.9, sy: 0.05, sz: 1.9 }]));
   g.add(many(SHARD, glowMat(0xbff2ff, 0x2a9ccc), [{ x: sh.x, y: 0.95, z: sh.z, s: 0.7, ry: 0.4 }, { x: sh.x + 0.3, y: 0.95, z: sh.z + 0.15, s: 0.45, rz: 0.4 }, { x: sh.x - 0.3, y: 0.95, z: sh.z - 0.1, s: 0.4, rz: -0.35 }]));
   pools.push({ x: sh.x, z: sh.z, r: 5, col: [0.12, 0.3, 0.46], flick: 0 });
+  }
   // ---- the Colossus's hall: a ring of tall ice pillars and a throne of piled shards
   const th = place('throne'), pillars = [];
+  if (th) {
   for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, x = th.x + Math.cos(a) * th.r * 0.88, z = th.z + Math.sin(a) * th.r * 0.88; if (!inGlacier(x, z, 0.4)) continue; pillars.push({ x, y: 0, z, s: R(2.8, 3.6) }); }
   g.add(many(SHARD, iceMat(0xd8f4ff), pillars));
   for (const r of [th.r * 0.5, th.r * 0.56]) { const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.08, r, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending })); ring.position.set(th.x, 0.05, th.z); g.add(ring); }
+  }
   // light pooled under the glowing crystals, and the daylight at the Ice Gate
   g.add(lightPools(pools, uTime));
   // snow falling everywhere you look, and a few drifting ice motes
-  out.emitters.push({ type: 'snow', zone: 'glacier', pos: out.motesPos || new THREE.Vector3(), rate: 70, r: 18 });
-  out.emitters.push({ type: 'gust', zone: 'glacier', pos: out.motesPos || new THREE.Vector3(), rate: 40, r: 14 });   // and blown low along the ground
-  out.glacierObj = objectives(g, out);
+  out.emitters.push({ type: 'snow', zone: Z, pos: out.motesPos || new THREE.Vector3(), rate: 70, r: 18 });
+  out.emitters.push({ type: 'gust', zone: Z, pos: out.motesPos || new THREE.Vector3(), rate: 40, r: 14 });   // and blown low along the ground
+  if (G.braziers?.length || G.gates?.length) out.glacierObj = objectives(g, out, G);   // the objectives, where a dungeon has them (Frostfang Glacier)
   // the way out: back through the Ice Gate
   const E = G.exit;
   const glow = new THREE.Mesh(new THREE.CircleGeometry(1.4, 24).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2a3a48, emissive: 0x000000, transparent: true, opacity: 0.3 })); glow.position.set(E.x, 0.06, E.z); g.add(glow);
   const pick = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3.4), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(E.x, 1.5, E.z); g.add(pick);
-  out.pickables.push({ mesh: pick, kind: 'portal', id: 'glacier-out', label: 'Leave the glacier', glow });
+  out.pickables.push({ mesh: pick, kind: 'portal', id: `${G.key}-out`, label: `Leave ${G.key === 'glacier' ? 'the glacier' : G.name}`, glow });
   g.traverse(o => { if (o.isMesh && o.material?.transparent) (out.noAO ||= []).push(o); });
   g.visible = false;
   return g;

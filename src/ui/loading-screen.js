@@ -4,7 +4,8 @@
 // card with the dungeon's name, what waits inside, a progress bar and a tip.
 // Cheap: the art is built once per kind and kept; every animation is transform or opacity only, so it keeps running
 // while the cave is being built on the main thread; when hidden the whole thing is display: none (nothing animates).
-import { CAVE, CAVE_MONSTERS } from '../../shared/dungeon.js';
+import { CAVE } from '../../shared/dungeon.js';
+import { ENEMY } from '../../shared/sim.js';
 import { REGIONS } from '../../shared/world.js';
 import { THEME } from '../theme.js';
 
@@ -16,7 +17,7 @@ const PAINT = THEME.id === 'dark' ? { glacier: '/img/loading/glacier.webp', cave
 const PAINT_MOTE = { glacier: '#eaf6ff', frostfang: '#eaf6ff', cave: '#ffb25a', town: '#ffc870', wilds: '#fff0b0' };
 // which painting: where you'll be when the screen lifts
 function paintFor(kind, opt) {
-  const ice = opt.dg?.key === 'glacier';
+  const ice = opt.dg?.theme === 'ice';   // a dungeon's painting goes by its theme (shared/maps/dungeons.json)
   if (kind === 'enter') return ice ? 'glacier' : 'cave';                        // into the dungeon
   if (kind === 'tptown') return 'town';                                         // a town portal home
   if (kind === 'tpback') return opt.cave ? (ice ? 'glacier' : 'cave') : 'wilds'; // back through the portal
@@ -149,18 +150,18 @@ export function makeLoadingScreen() {
   return {
     get on() { return el.classList.contains('show'); },
     show(kind = 'enter', opt = {}) {
-      const iceArt = opt.dg?.key === 'glacier' && ICE[kind], K = iceArt ? { ...(KINDS[kind] || KINDS.enter), ...ICE[kind] } : KINDS[kind] || KINDS.enter; clearTimeout(hideT); clearTimeout(goneT);
+      const iceArt = opt.dg?.theme === 'ice' && ICE[kind], K = iceArt ? { ...(KINDS[kind] || KINDS.enter), ...ICE[kind] } : KINDS[kind] || KINDS.enter; clearTimeout(hideT); clearTimeout(goneT);
       bg.innerHTML = arts[kind + (iceArt ? '-ice' : '')] ||= art(K, 1000 + Object.keys(KINDS).indexOf(kind) * 77);
       el.style.setProperty('--ember', K.ember); el.style.setProperty('--glow', K.glow); el.dataset.kind = kind;
       if (PAINT) { const p = paintFor(kind, opt), src = PAINT[p]; el.dataset.paint = p; el.style.setProperty('--ember', PAINT_MOTE[p] || K.ember);
         if (!img.src.endsWith(src)) { el.classList.remove('painted'); img.src = src; } else if (img.complete) el.classList.add('painted'); }
       q('.ls-label').textContent = K.label;
-      const DG = opt.dg || CAVE, ice = DG.key === 'glacier';
+      const DG = opt.dg || CAVE, ice = DG.key === 'glacier', iceT = DG.theme === 'ice', BOSS = ENEMY[DG.boss?.kind]?.name || 'Its master';   // ice: Frostfang Glacier's own words; iceT: any ice dungeon
       q('h1').textContent = opt.title || (kind === 'enter' || kind === 'death' ? DG.name : kind === 'tptown' ? 'Ravenhold' : outsideOf(DG));
-      q('.ls-sub').textContent = ice && kind === 'enter' ? 'Into the glacier, where the snow never stops…' : ice && kind === 'death' && opt.cp ? 'The cold lets you go… you wake at the Ice Gate.' : ice && kind === 'death' ? 'The cold lets you go… you wake at the foot of the ridge.' : K.sub;
-      q('.ls-facts').innerHTML = kind === 'enter' ? (ice ? `golems, Rime Casters and the Pale King's cultists · <b>three guardians</b> · <b>the Glacial Colossus</b> · <b>level ${DG.minLevel}+</b>` : `<b>${CAVE_MONSTERS}</b> creatures · <b>${BOSS}</b> waits at the end · all at <b>your level</b>`)
+      q('.ls-sub').textContent = ice && kind === 'enter' ? 'Into the glacier, where the snow never stops…' : ice && kind === 'death' && opt.cp ? 'The cold lets you go… you wake at the Ice Gate.' : ice && kind === 'death' ? 'The cold lets you go… you wake at the foot of the ridge.' : iceT && kind === 'enter' ? 'Into the ice…' : iceT && kind === 'death' ? 'The cold lets you go…' : K.sub;
+      q('.ls-facts').innerHTML = kind === 'enter' ? (ice ? `golems, Rime Casters and the Pale King's cultists · <b>three guardians</b> · <b>the Glacial Colossus</b> · <b>level ${DG.minLevel}+</b>` : `<b>${DG.total}</b> creatures · <b>${BOSS}</b> waits at the end · all at <b>your level</b>${DG.minLevel > 1 ? ` · <b>level ${DG.minLevel}+</b>` : ''}`)
         : kind === 'cleared' ? `<b>${DG.name}</b> is cleared. ${ice ? 'The Glacial Colossus' : BOSS} has fallen.`
-        : kind === 'death' ? (opt.cp ? 'What you have done here stays done: the braziers burn, the runes are yours.' : `${ice ? 'The glacier' : 'The cave'} forgets you. Going back in starts it afresh.`)
+        : kind === 'death' ? (opt.cp ? 'What you have done here stays done: the braziers burn, the runes are yours.' : `${ice ? 'The glacier' : DG.key === 'cave' ? 'The cave' : DG.name} forgets you. Going back in starts it afresh.`)
         : kind === 'tptown' ? (opt.cave ? `Your portal stays open, and so does your copy of ${DG.name}. Walk back through it to return.` : 'Your portal stays open on the town square. Walk back through it to return.')
         : kind === 'tpback' ? 'The portal closes behind you.'
         : `You leave ${DG.name}. Going back in starts it afresh.`;

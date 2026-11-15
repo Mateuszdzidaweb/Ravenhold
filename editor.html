@@ -10,7 +10,7 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand"><b>Ravenhold</b><i></i><em>Map Editor</em><span class="zone">Town &amp; wilds</span></div>
+    <div class="brand"><b>Ravenhold</b><i></i><em>Map Editor</em><select id="mapsel" class="zone" title="Which map: the town and wilds, or a dungeon"></select></div>
     <div class="tools">
       <button id="undo" title="Undo (Ctrl/Cmd+Z)">↶ Undo</button>
       <button id="redo" title="Redo (Ctrl/Cmd+Shift+Z)">↷ Redo</button>
@@ -30,7 +30,7 @@
       <section><h3>Selection</h3><div id="props"></div></section>
       <section><h3>Layers</h3><div id="layers"></div></section>
       <section><h3>Warnings <small id="wcount"></small></h3><div id="warns"></div></section>
-      <section class="keys"><h3>Keys</h3><p>Drag to move · Shift-click or drag a box to select more · <b>Del</b> delete · <b>Ctrl/Cmd+D</b> duplicate · <b>R</b> / <b>Shift+R</b> rotate · <b>[</b> <b>]</b> size · arrows nudge · right-drag or Space-drag to pan · wheel to zoom · double-click a creature for its whole pack · roads: drag a square point, drag a + to add one · regions: drag the middle, or the rim handle to size · <b>Enter</b> finish a road · <b>Esc</b> stop placing</p></section>
+      <section class="keys"><h3>Keys</h3><p>Drag to move · Shift-click or drag a box to select more · <b>Del</b> delete · <b>Ctrl/Cmd+D</b> duplicate · <b>R</b> / <b>Shift+R</b> rotate · <b>[</b> <b>]</b> size · arrows nudge · right-drag or Space-drag to pan · wheel to zoom · double-click a creature for its whole pack · roads: drag a square point, drag a + to add one · regions: drag the middle, or the rim handle to size · <b>Enter</b> finish a road · <b>Esc</b> stop placing</p><p>Dungeons: pick one (or make one) in the top bar. Click empty ground for the dungeon's own settings; drag handles to reshape; double-click a creature for its pack.</p></section>
     </aside>
   </div>
   <script type="module" src="/src/editor/editor.js"></script>

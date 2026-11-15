@@ -339,6 +339,36 @@ New zones follow the same pattern: a bounds rectangle, a navigation grid built f
     - a region with no creatures in it is a warning
   - **After a save:** game pages reload with it, so the ground, the trees and the maps follow the new roads. There's no 3D preview inside the editor; "Play here" is the preview.
 
+- **Dungeons (phase 3, 15 Nov 2026).**
+  - **The file:** every dungeon is in `shared/maps/dungeons.json` (key, name, theme `cave` or `ice`, minimum level, bounds, start, way out, door on the main map and the spot outside it, the boss, rooms, tunnels, areas, holes, bridges, creature packs, chest spots). The glacier also holds where its objectives stand (braziers, the Ice Wall and the Colossus Seal, the three guardians and the Matron's pillars, the hall braziers).
+    - `shared/dungeon.js` makes `DUNGEONS` from the file; `shared/glacier.js` keeps the glacier's mechanics (gate rules, hints) and exports its lists from it.
+    - The Hollow Deep's creature spots used to be drawn with a seeded random, and the Frozen Lake's shore with a formula; both are plain entries now (`tools/dungeon-export.mjs` wrote them once).
+  - **Checked unchanged:**
+    - A dump of `DUNGEONS` (every field), the glacier's objective lists and both dungeons' walkable grids was identical before and after; the only addition is `theme`.
+    - The 3D builders, run with a seeded random before and after: every mesh, instance and texture of the Hollow Deep, the glacier and both doors was byte-identical. So were both dungeons' world-map paintings.
+    - `check:quests`, `check:rift` and `check:glacier` pass.
+  - **Any dungeon now works by its data and theme**, not its name:
+    - its zone and doors come from the file (`dungeonZone`, `dungeonDoors` in `shared/world.js`)
+    - the 3D builders take the dungeon (`buildCave(out, D)`, `buildGlacier(out, D)`, and their doors). The Hollow Deep's and the glacier's named places (shrine, mine, lake, falls, throne...) are furnished where a room has that id, and the objectives are built where a dungeon lists them.
+    - so does what follows the theme: the light, the sound, the minimap and world map, the loading screen and the quest tracker
+    - a dungeon's door on the main map, its name on the world map, and the trees cleared round it
+    - `chests` (spots placed in the editor) get a chest each run; without them, a few rooms at random, as before
+    - the rule stays `clear` (kill everything, then the boss rises) unless a dungeon's code says otherwise (the glacier's `gates`)
+    - either boss works anywhere; the Glacial Colossus melts only by hall braziers, which only the glacier has
+  - **In the editor**, pick a dungeon in the top bar, or "+ New cave dungeon" / "+ New ice dungeon":
+    - a new dungeon starts as three rooms in a row with a pack and the Hollow King, in its own stretch of coordinates east of every other zone
+    - draw rooms, tunnels (two clicks), areas and chasms (click the points, Enter), holes and bridges
+    - drag to move; drag handles to resize rooms and holes, move tunnel ends, and move, add or delete polygon points
+    - place creature packs (size, levels above the player), chest spots, the start, the way out and the boss
+    - the dungeon's panel (click empty ground) sets the name, key (new dungeons only), theme, minimum level, the boss and his levels, and the door: "Pick on the main map" switches to the town, takes a click on open ground, and comes back
+    - the glacier's objectives can be moved (a guardian takes her pillars along), not added or removed
+    - the bounds grow to hold what you draw (never shrink)
+    - **warnings:** start, way out and boss off walkable ground or unreachable from the start; creatures in the rock or unreachable; chest spots; every room an arena; open ground you can't reach (an overlay); a door on the main map that's blocked, or within 10 m of wild creature spawns
+    - **counter:** rooms, creatures, packs, the most creatures on one screen (the glacier's busiest view has about 17-24), the dungeon's size (what the 3D land is built from)
+    - **Save** checks everything (`validateDungeons`: unique keys; the Hollow Deep and the glacier can't be removed; bounds may not overlap another zone's; shapes inside the bounds; points on walkable ground; known creatures and bosses; door on the main map), keeps a backup, writes the file, and the dev server takes it at once (`applyDungeons`, `applyDungeonZones`, `Sim.reloadDungeons`): new runs use it
+    - **Play here** opens the game with `?dg=key&tp=x,z`: into a fresh copy of that dungeon, then to the spot. A character below its minimum level is turned away; the editor doesn't level them up.
+    - the page remembers its map, dungeon and view in the tab, since Vite reloads open pages when a map file changes
+
 ---
 
 ## 4. Gameplay

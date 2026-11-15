@@ -2,7 +2,7 @@
 // and by the client renderer (so what you see is exactly what you collide with).
 // Units are metres. x = east, z = south, y = up. The hero is ~1.75 m tall.
 
-import { CAVE, inCave, GLACIER, inGlacier } from './dungeon.js';
+import { DUNGEONS, GLACIER } from './dungeon.js';
 // The town map's editable lists live in shared/maps/town.json (15 Nov 2026; edited with /editor on a dev server):
 // buildings, props (the tavern's too), decoration, streets, dirt paths, regions, chest spots and enemy spawns. This
 // file exports them under their old names; walls, towers, portals, the quay, the pier and the people stay in code.
@@ -31,11 +31,11 @@ export const ZONES = {
     outdoor: false,
     room: { minX: 190, maxX: 206, minZ: -6, maxZ: 6 }, // interior walls
   },
-  // the first dungeon (shared/dungeon.js): each player who enters gets a private copy of it
-  cave: { name: CAVE.name, bounds: CAVE.bounds, spawn: CAVE.start, outdoor: false, cave: true, inside: inCave },
-  // the second, Frostfang Glacier (shared/glacier.js), level 15 and up: an ice world under an open sky
-  glacier: { name: GLACIER.name, bounds: GLACIER.bounds, spawn: GLACIER.start, outdoor: false, cave: true, inside: inGlacier },
+  // and one zone per dungeon (shared/maps/dungeons.json): the Hollow Deep, Frostfang Glacier, any made in /editor.
+  // Each player who enters one gets a private copy of it.
 };
+export const dungeonZone = D => ({ name: D.name, bounds: D.bounds, spawn: D.start, outdoor: false, cave: true, inside: D.inside });
+for (const D of Object.values(DUNGEONS)) ZONES[D.key] = dungeonZone(D);
 
 // ---------------------------------------------------------------- buildings
 // cx/cz = centre, w along x, d along z, floors = storeys (3 m each), style drives visuals.
@@ -62,13 +62,20 @@ export function dayLight(phase) {
 export const PORTALS = [
   { id: 'tavern-in', zone: 'town', x: -17, z: -4.6, to: 'tavern', tx: 202, tz: 4.2 },
   { id: 'tavern-out', zone: 'tavern', x: 202, z: 5.8, to: 'town', tx: -17, tz: -3.4 },
-  // the cave mouth on the northern edge, and the way back out (going in makes you a fresh copy of the cave)
-  { id: 'cave-in', zone: 'town', x: CAVE.mouth.x, z: CAVE.mouth.z, to: 'cave', tx: CAVE.start.x, tz: CAVE.start.z, dungeon: 'cave' },
-  { id: 'cave-out', zone: 'cave', x: CAVE.exit.x, z: CAVE.exit.z, to: 'town', tx: CAVE.mouth.x, tz: CAVE.mouth.z + 3, leave: 'cave' },
-  // Frostfang Glacier: the ice cave in the side of Frostfang Ridge, and the way back out
-  { id: 'glacier-in', zone: 'town', x: GLACIER.mouth.x, z: GLACIER.mouth.z, to: 'glacier', tx: GLACIER.start.x, tz: GLACIER.start.z, dungeon: 'glacier' },
-  { id: 'glacier-out', zone: 'glacier', x: GLACIER.exit.x, z: GLACIER.exit.z, to: 'town', tx: GLACIER.outside.x, tz: GLACIER.outside.z, leave: 'glacier' },
+  // each dungeon's door on the main map (its `mouth`: the cave mouth on the northern edge, the ice cave in Frostfang
+  // Ridge, ...) and the way back out, to `outside` (going in makes you a fresh copy of the dungeon)
 ];
+export const dungeonDoors = D => [
+  { id: `${D.key}-in`, zone: 'town', x: D.mouth.x, z: D.mouth.z, to: D.key, tx: D.start.x, tz: D.start.z, dungeon: D.key },
+  { id: `${D.key}-out`, zone: D.key, x: D.exit.x, z: D.exit.z, to: 'town', tx: D.outside.x, tz: D.outside.z, leave: D.key },
+];
+for (const D of Object.values(DUNGEONS)) PORTALS.push(...dungeonDoors(D));
+// after the map editor saved the dungeons (shared/dungeon.js applyDungeons): their zones and doors again
+export function applyDungeonZones() {
+  for (const k of Object.keys(ZONES)) if (ZONES[k].cave && !DUNGEONS[k]) delete ZONES[k];
+  for (const D of Object.values(DUNGEONS)) ZONES[D.key] = dungeonZone(D);
+  PORTALS.splice(0, PORTALS.length, ...PORTALS.filter(p => !p.dungeon && !p.leave), ...Object.values(DUNGEONS).flatMap(dungeonDoors));
+}
 
 // ---------------------------------------------------------------- town walls (axis aligned segments)
 export const WALLS = [
