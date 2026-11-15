@@ -7,6 +7,7 @@ import { CHEST, CHEST_RULES, chestLoot } from './chests.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, questRewardItem } from './quests.js';
 import { findPath, walkable, toCell, nearestFree, cellCenter, lineOfSight } from './path.js';
 import { CAVE, CAVE_MONSTERS, baseZone, inCave, DUNGEONS, dungeonOf } from './dungeon.js';
+import { BELT, POTION_TIERS, POTION_TIME, potionAmount, potionTier } from './items.js';
 import { LEGENDARIES, SLOTS, BASES, genItem, genPotion, canForge, forgeCost, forgeChance, upOf, itemName, rollLoot, vendorStock, canEquip, sellPrice, buyPrice, POTIONS, canReroll, rerollCost, rerollValues, itemQuality } from './items.js';
 import { CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, computeStats, armourDR, aimOf, respecCost, hasTreePicks, PATH_LEVELS, PATHS, TALENT, MASTERY, masteries, canPickPath } from './skills.js';
 
@@ -67,7 +68,7 @@ export const ENEMY = {
   crystal_pillar: { name: 'Crystal Pillar', hp: 70, dmg: [0, 0], speed: 0, atkRate: 99, xp: 20, aggro: 0, reach: 0, hit: 0, still: true, noLoot: true },   // shields the Matron while it stands
   bridge_warden: { name: 'The Bridge Warden', hp: 520, dmg: [9, 13], speed: 1.55, atkRate: 1.9, xp: 560, aggro: 9, reach: 2.5, hit: 0.55, roar: 1.4, elite: true, mini: true, resist: { frost: 25 } },
   pale_herald: { name: 'The Pale Herald', hp: 480, dmg: [4, 7], speed: 1.8, atkRate: 1.5, xp: 520, aggro: 9, reach: 2.0, hit: 0.4, elite: true, mini: true, resist: { fire: 25 } },
-  rift_stone: { name: 'Rift Stone', hp: 200, dmg: [0, 0], speed: 0, atkRate: 99, xp: 120, aggro: 0, reach: 0, hit: 0, still: true, stone: true },   // shared/rift.js: break it and creatures pour out
+  rift_stone: { name: 'Rift Stone', hp: 520, dmg: [0, 0], speed: 0, atkRate: 99, xp: 120, aggro: 0, reach: 0, hit: 0, still: true, stone: true },   // shared/rift.js: break it and creatures pour out
   rime_caster: { name: 'Rime Caster', hp: 45, dmg: [5, 8], speed: 2.0, atkRate: 2.6, xp: 60, aggro: 9, reach: 9, hit: 0.3, pack: true, ranged: true, resist: { frost: 25 } },   // keeps its distance and throws ice shards (tickCaster)
   pale_cultist: { name: 'Pale Cultist', hp: 70, dmg: [3, 5], speed: 2.15, atkRate: 1.3, xp: 55, aggro: 7, reach: 1.7, hit: 0.3, pack: true, resist: { fire: 25 } },   // the Pale King's masked servants
   warlord: { name: 'Warlord Brannoc', hp: 600, dmg: [13, 20], speed: 1.65, atkRate: 1.5, xp: 450, aggro: 5.5, reach: 1.9, elite: true, resist: { frost: 25 } },
@@ -300,11 +301,19 @@ export class Sim {
     if (this.grids[D.zone] !== this.grids[D.key]) delete this.grids[D.zone];   // the copy's own grid (gates)
     const p = this.ents.get(D.owner); if (p?.dg === id) p.dg = null;
   }
+  // the way out (15 Nov 2026): when a dungeon's boss falls, a portal opens a few steps from where he fell; step into it
+  // and you're back outside the dungeon's door in the world (Sim.leaveDungeon), the copy done with
+  openWayOut(D, t) {
+    const g = this.grids[D.zone], p = this.ents.get(D.owner), a = p ? Math.atan2(p.x - t.x, p.z - t.z) : 0;
+    for (const r of [3, 2, 4, 1.5]) for (const turn of [0, 0.8, -0.8, 1.6, -1.6, Math.PI]) { const x = t.x + Math.sin(a + turn) * r, z = t.z + Math.cos(a + turn) * r;
+      if (walkable(g, x, z)) { D.home = { x: +x.toFixed(2), z: +z.toFixed(2) }; this.events.push({ e: 'wayout', id: D.owner, x: D.home.x, z: D.home.z }); return; } }
+    D.home = { x: t.x, z: t.z }; this.events.push({ e: 'wayout', id: D.owner, x: t.x, z: t.z });
+  }
   // a monster in a copy died: count it. Each dungeon has its own rule (DUNGEONS[key].rule): in the Hollow Deep ('clear')
   // the last one wakes the boss; in Frostfang Glacier ('gates') you open the way with objectives instead, and kills only count
   dgKill(t) {
     const D = this.dungeons.get(t.dg); if (!D) return;
-    if (t.def.boss) { D.phase = 'done'; this.events.push({ e: 'dgclear', id: D.owner, name: t.name }); this.firstClear(D, t); this.qEvent(this.ents.get(D.owner), 'dungeon', { ev: 'boss', dk: D.key }); return; }
+    if (t.def.boss) { D.phase = 'done'; this.events.push({ e: 'dgclear', id: D.owner, name: t.name }); this.firstClear(D, t); this.qEvent(this.ents.get(D.owner), 'dungeon', { ev: 'boss', dk: D.key }); this.openWayOut(D, t); return; }
     if (t.mini && D.ob) this.miniDown(D, t);
     if (t.minion) return;   // the creatures a boss calls don't count
     D.killed++;
@@ -678,6 +687,7 @@ export class Sim {
     else { p.equip.weapon = genItem(1, { base: 'bow', rarity: 0 }); p.skills.power = 1; p.bar.rmb = 'power'; }
     p.skillPts = 0;
     p.equip.body = genItem(1, { base: 'body', rarity: 0 });
+    p.ptier = { hp_potion: 1, mp_potion: 1 };   // the potion size you've reached (bigger bottles are bought from Mira)
     this.addToInv(p, genPotion('hp_potion', 4)); this.addToInv(p, genPotion('mp_potion', 3));
     p.vendor = vendorStock(1, cls);
     if (save) this.restore(p, save);
@@ -704,7 +714,7 @@ export class Sim {
     this.tally(p);
     return { v: SAVE_VERSION, pos: this.placeOf(p), name: p.name, cls: p.cls, look: p.look, level: p.level, xp: Math.floor(p.xp), gold: p.gold, kills: p.kills, play: p.play,
       quests: p.quests, qstate: p.qstate, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts,
-      passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, tree: TREE_VERSION, vendor: p.vendor, clears: p.clears || {}, savedAt: Date.now() };
+      passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, tree: TREE_VERSION, vendor: p.vendor, clears: p.clears || {}, ptier: p.ptier, savedAt: Date.now() };
   }
   restore(p, s) {
     const num = (v, d, lo = 0, hi = 1e9) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : d;
@@ -717,6 +727,12 @@ export class Sim {
     if (s.qstate && typeof s.qstate === 'object') for (const [k, st] of Object.entries(s.qstate)) if (QUESTS[k] && !p.quests[k] && st && typeof st === 'object')
       p.qstate[k] = { s: num(st.s, 0, 0, QUESTS[k].steps.length), n: num(st.n, 0), got: Array.isArray(st.got) ? st.got.filter(Number.isInteger) : [] };
     if (Array.isArray(s.inv)) { p.inv = new Array(INV_SIZE).fill(null); s.inv.slice(0, INV_SIZE).forEach((it, i) => { if (it && typeof it === 'object') p.inv[i] = it; }); }
+    // the potion belt (15 Nov 2026): a save from before it may carry more than BELT of a kind; the rest are sold for you
+    for (const base of ['hp_potion', 'mp_potion']) { let have = 0;
+      for (let i = 0; i < p.inv.length; i++) { const it = p.inv[i]; if (!it || it.base !== base) continue; it.tier = potionTier(it); const keep = Math.max(0, Math.min(it.qty, BELT - have));
+        if (keep < it.qty) p.gold += sellPrice({ ...it, qty: it.qty - keep }); have += keep; if (keep) it.qty = keep; else p.inv[i] = null; } }
+    if (s.ptier && typeof s.ptier === 'object') for (const b of ['hp_potion', 'mp_potion']) p.ptier[b] = num(s.ptier[b], 1, 1, POTION_TIERS.length);
+    for (const it of p.inv) if (it?.slot === 'potion') p.ptier[it.base] = Math.max(p.ptier[it.base] || 1, potionTier(it));   // at least the size you carry
     if (s.equip && typeof s.equip === 'object') for (const k of SLOTS) p.equip[k] = s.equip[k] && typeof s.equip[k] === 'object' ? s.equip[k] : null;
     if (s.skills && typeof s.skills === 'object') { p.skills = {}; for (const [k, r] of Object.entries(s.skills)) if (ACTIVE[k]?.cls === p.cls) p.skills[k] = num(r, 1, 1, MAX_RANK); }
     if (s.bar && typeof s.bar === 'object') for (const k of BAR_KEYS) p.bar[k] = p.skills[s.bar[k]] ? s.bar[k] : null;
@@ -753,10 +769,20 @@ export class Sim {
   }
   removePlayer(id) { const pl = this.ents.get(id); if (pl?.dg) this.endDungeon(pl.dg); this.ents.delete(id); for (const e of [...this.ents.values()]) { if (e.aggro === id) e.aggro = null; if (e.kind === 'escort' && e.owner === id) this.ents.delete(e.id); } }
   recalc(p) { p.S = computeStats(p); p.maxHp = p.S.maxHp; p.maxMp = p.S.maxMp; p.maxSt = p.S.maxSt; p.hp = Math.min(p.hp ?? p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp); p.st = Math.min(p.st ?? p.maxSt, p.maxSt); p.dirty = true; }
+  // potions go on the belt: at most BELT of each kind (any sizes together). Returns true when all of it went in; 'part'
+  // when only some did (the rest stays in `it`, which then holds what's left over); false when none did
   addToInv(p, it) {
-    if (it.slot === 'potion') { const st = p.inv.find(x => x && x.base === it.base && x.qty < POTIONS[it.base].stack); if (st) { st.qty += it.qty; p.dirty = true; return true; } }
+    if (it.slot === 'potion') {
+      const room = BELT - this.potCount(p, it.base); if (room <= 0) return false;
+      const n = Math.min(it.qty, room), st = p.inv.find(x => x && x.base === it.base && potionTier(x) === potionTier(it));
+      if (st) st.qty += n; else { const i = p.inv.indexOf(null); if (i < 0) return false; p.inv[i] = { ...it, qty: n, uid: it.qty > n ? it.uid + 'b' : it.uid }; }
+      p.dirty = true; if (n < it.qty) { it.qty -= n; return 'part'; } return true;
+    }
     const i = p.inv.indexOf(null); if (i < 0) return false; p.inv[i] = it; p.dirty = true; return true;
   }
+  potCount(p, base) { return p.inv.reduce((a, x) => a + (x && x.base === base ? x.qty : 0), 0); }
+  // a potion found or given comes in your size: the biggest bottle of that kind you've bought (p.ptier)
+  retier(p, it) { if (it?.slot !== 'potion' || !p?.ptier) return it; const t = p.ptier[it.base] || 1; if (potionTier(it) !== t) Object.assign(it, genPotion(it.base, it.qty, t), { uid: it.uid }); return it; }
   canHurt(a, t) { // PvP only between flagged players outside the walls
     if (t?.kind === 'escort') return false; // the people you escort are never targets for players
     if (!t || t === a || t.hp <= 0 || t.zone !== a.zone) return false;
@@ -811,6 +837,7 @@ export class Sim {
     else if (m.t === 'portal' && (m.id === 'tp-back' || m.id === 'tp-home')) {   // your town portal: the town end takes you back, the far end home
       const T = p.tp, at = !T ? null : m.id === 'tp-back' && p.zone === 'town' ? T.home : m.id === 'tp-home' && p.zone === T.from.zone ? T.from : null;
       if (at) { clear(); p.portal = m.id; this.pathTo(p, at.x, at.z); } }
+    else if (m.t === 'portal' && m.id === 'dg-home') { const D = p.dg && this.dungeons.get(p.dg); if (D?.home && p.zone === D.zone) { clear(); p.portal = 'dg-home'; this.pathTo(p, D.home.x, D.home.z); } }   // the way out after the boss
     else if (m.t === 'portal') { const po = PORTALS.find(q => q.id === m.id && q.zone === baseZone(p.zone)); if (po) { clear(); p.portal = po.id; this.pathTo(p, po.x, po.z); } }
     else if (m.t === 'townportal') this.startTownPortal(p);
     else if (m.t === 'pickup') { const l = this.loot.get(m.id); if (l && l.zone === p.zone) { clear(); p.pickup = l.id; this.pathTo(p, l.x, l.z); } }
@@ -870,19 +897,25 @@ export class Sim {
       this.events.push({ e: 'reroll', id: p.id, from, to: itemQuality(A), name: itemName(A), cost, uid: A.uid });
     } else if (m.op === 'buy') {
       const V = nearVendor(m.v); if (!V) return;
-      const it = V.kind === 'potions' ? genPotion(m.i === 0 ? 'hp_potion' : 'mp_potion', 1) : p.vendor[m.i]; if (!it) return;
+      // Mira's potions: [Small healing, Small mana, Medium healing, Medium mana, Large healing, Large mana]
+      const tier = V.kind === 'potions' ? (m.i >> 1) + 1 : 0, it = V.kind === 'potions' ? POTION_TIERS[tier - 1] && genPotion(m.i % 2 ? 'mp_potion' : 'hp_potion', 1, tier) : p.vendor[m.i]; if (!it) return;
+      if (tier && p.level < POTION_TIERS[tier - 1].lvl) { this.events.push({ e: 'deny', id: p.id, msg: `${POTION_TIERS[tier - 1].size} bottles from level ${POTION_TIERS[tier - 1].lvl}` }); return; }
       const price = buyPrice(it); if (p.gold < price) { this.events.push({ e: 'deny', id: p.id, msg: 'Not enough gold' }); return; }
-      if (!this.addToInv(p, it)) { this.events.push({ e: 'deny', id: p.id, msg: 'Inventory full' }); return; }
+      if (this.addToInv(p, it) !== true) { this.events.push({ e: 'deny', id: p.id, msg: it.slot === 'potion' ? `Your belt holds ${BELT} ${it.base === 'hp_potion' ? 'healing' : 'mana'} potions` : 'Inventory full' }); return; }
+      if (tier) p.ptier[it.base] = Math.max(p.ptier[it.base] || 1, tier);   // that's your size now
       p.gold -= price; if (V.kind !== 'potions') p.vendor.splice(m.i, 1); p.dirty = true;
     }
   }
   drink(p, base) {
     if (p.potCd > 0 || p.hp <= 0) return;
-    const i = p.inv.findIndex(x => x && x.base === base); if (i < 0) { this.events.push({ e: 'deny', id: p.id, msg: base === 'hp_potion' ? 'No healing potions' : 'No mana potions' }); return; }
+    let i = -1; p.inv.forEach((x, j) => { if (x && x.base === base && (i < 0 || potionTier(x) > potionTier(p.inv[i]))) i = j; });   // the biggest bottle first
+    if (i < 0) { this.events.push({ e: 'deny', id: p.id, msg: base === 'hp_potion' ? 'No healing potions' : 'No mana potions' }); return; }
     const it = p.inv[i]; it.qty--; if (it.qty <= 0) p.inv[i] = null; p.potCd = 0.8; p.dirty = true;
     this.qEvent(p, 'potion');
-    if (base === 'hp_potion') { const amt = Math.round(Math.min(p.maxHp - p.hp, p.maxHp * 0.3 + 25)); p.hp += amt; this.events.push({ e: 'heal', id: p.id, amt }); }
-    else { const amt = Math.round(Math.min(p.maxMp - p.mp, p.maxMp * 0.4 + 15)); p.mp += amt; this.events.push({ e: 'mana', id: p.id, amt }); }
+    // it restores over POTION_TIME seconds (the light part of the bar on screen); another drunk meanwhile adds to it
+    const H = base === 'hp_potion' ? (p.hotHp ||= { left: 0, rate: 0 }) : (p.hotMp ||= { left: 0, rate: 0 }), amt = potionAmount(it, base === 'hp_potion' ? p.maxHp : p.maxMp);
+    H.left += amt; H.rate = Math.max(H.rate, H.left / POTION_TIME);
+    this.events.push({ e: base === 'hp_potion' ? 'heal' : 'mana', id: p.id, amt });
   }
   dropLoot(zone, x, z, d) {
     const g = this.grids[zone]; if (!walkable(g, x, z)) { x += rnd(-0.5, 0.5); z += rnd(-0.5, 0.5); }
@@ -1069,7 +1102,7 @@ export class Sim {
       this.events.push({ e: 'die', id: t.id, by: by?.id }); t.path = []; t.state = 'dead';
       if (t.fx) this.onDeathFx(t); t.fx = null;
       if (t.kind === 'escort') return this.escortDied(t);
-      if (t.kind === 'player') { t.deadT = 4; t.target = null; t.skill = null; t.roll = null; t.leap = null; for (const e of this.ents.values()) if (e.aggro === t.id) e.aggro = null; }
+      if (t.kind === 'player') { t.deadT = 4; t.hotHp = t.hotMp = null; t.target = null; t.skill = null; t.roll = null; t.leap = null; for (const e of this.ents.values()) if (e.aggro === t.id) e.aggro = null; }
       else {
         t.respawnT = RESPAWN; t.aggro = null; if (t.dg) this.dgKill(t);
         if (by?.kind === 'escort') by = this.ents.get(by.owner); // whoever you escort fights for you
@@ -1079,6 +1112,7 @@ export class Sim {
           this.qEvent(by, 'kill', { kind: t.kind }); this.qEvent(by, 'loot', { kind: t.kind, zone: t.zone, x: t.x, z: t.z });
           if (t.def.stone) this.events.push({ e: 'stonebreak', id: t.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2) });
           const drops = t.def.noLoot ? [] : t.def.stone ? this.stoneLoot(by, t) : t.def.boss ? this.bossLoot(by, t) : t.def.mini ? this.miniLoot(by, t) : rollLoot(t.level, { elite: !!t.def.elite, mf: by.S.mf, gf: by.S.gf, cls: by.cls });
+          if (by.kind === 'player') for (const d of drops) this.retier(by, d.item);   // potions in the killer's size
           drops.forEach((d, i) => { const a = i * 2.1 + Math.random(); this.dropLoot(t.zone, t.x + Math.cos(a) * 0.9, t.z + Math.sin(a) * 0.9, d); });
         }
       }
@@ -1319,8 +1353,8 @@ export class Sim {
     const R = QUESTS[id].reward; p.quests[id] = true; delete p.qstate[id];
     p.gold += R.gold; this.events.push({ e: 'gold', id: p.id, amt: R.gold, why: 'quest' });
     for (const [i, r] of R.items.entries()) {
-      const it = questRewardItem(p, id, i);
-      if (!this.addToInv(p, it)) this.dropLoot(p.zone, p.x, p.z, { item: it }); // bag full: it lands at your feet
+      const it = this.retier(p, questRewardItem(p, id, i)), got = this.addToInv(p, it);
+      if (got !== true) this.dropLoot(p.zone, p.x, p.z, { item: it }); // bag (or belt) full: it, or what's left of it, lands at your feet
       this.events.push({ e: 'picked', id: p.id, n: r.potion ? `${it.name} ×${r.qty}` : it.name, r: it.rarity || 0 });
     }
     this.giveXp(p, R.xp); p.dirty = true; this.events.push({ e: 'questdone', id: p.id, q: id });
@@ -1419,6 +1453,7 @@ export class Sim {
     }
     p.hp = Math.min(p.maxHp, p.hp + (this.time - p.lastHurt > 5 ? p.S.regen + 2 : p.S.regen) * dt);
     p.mp = Math.min(p.maxMp, p.mp + p.S.manaRegen * dt);
+    for (const [H, k, m] of [[p.hotHp, 'hp', 'maxHp'], [p.hotMp, 'mp', 'maxMp']]) if (H?.left > 0) { const d = Math.min(H.left, H.rate * dt); H.left -= d; p[k] = Math.min(p[m], p[k] + d); if (H.left <= 0) H.rate = 0; }   // potions restoring
     if (p.tpCast > 0) { p.path = []; if ((p.tpCast -= dt) <= 0) this.openTownPortal(p); }   // casting the town portal
     if (p.shroudT > 0) p.shroudT -= dt; if (p.pilgrimT > 0) p.pilgrimT -= dt;                 // Legendary timers (Nightfall, the Grey Pilgrim)
     if (p.tp && (p.tp.t -= dt) <= 0) this.closeTownPortal(p);                            // left open too long
@@ -1498,8 +1533,10 @@ export class Sim {
           else if (l.rune) { this.loot.delete(l.id); this.takeRune(p); }
           else { this.loot.delete(l.id); const step = p.qstate[l.q] && stepOf(p, l.q); if (step?.type === 'loot' && step.item === l.qi) { this.events.push({ e: 'qitem', id: p.id, q: l.q, item: l.qi }); this.qAdvance(p, l.q, 1); } }
         }
-        else if (this.addToInv(p, l.item)) { this.loot.delete(l.id); this.events.push({ e: 'picked', id: p.id, n: itemName(l.item), r: l.item.rarity }); }
-        else this.events.push({ e: 'deny', id: p.id, msg: 'Inventory full' });
+        else { const got = this.addToInv(p, l.item);
+          if (got === true) { this.loot.delete(l.id); this.events.push({ e: 'picked', id: p.id, n: itemName(l.item), r: l.item.rarity }); }
+          else if (got === 'part') this.events.push({ e: 'picked', id: p.id, n: itemName(l.item) + ' (your belt is full)', r: 0 });
+          else this.events.push({ e: 'deny', id: p.id, msg: l.item.slot === 'potion' ? `Your belt holds ${BELT} ${l.item.base === 'hp_potion' ? 'healing' : 'mana'} potions` : 'Inventory full' }); }
       } else if (!moving) this.pathTo(p, l.x, l.z);
     }
     if (p.portal === 'tp-back' || p.portal === 'tp-home') {
@@ -1510,6 +1547,8 @@ export class Sim {
         else { p.portal = null; Object.assign(p, { zone: 'town', x: T.home.x + 0.8, z: T.home.z + 0.8, path: [] }); this.events.push({ e: 'portal', id: p.id, zone: 'town', via: 'tp' }); }
       } else if (!moving) p.portal = null;
     }
+    else if (p.portal === 'dg-home') { const D = p.dg && this.dungeons.get(p.dg);
+      if (!D?.home) p.portal = null; else if (Math.hypot(p.x - D.home.x, p.z - D.home.z) < 0.9) { p.portal = null; this.leaveDungeon(p); } else if (!moving) p.portal = null; }
     else if (p.portal) {
       const po = PORTALS.find(q => q.id === p.portal);
       if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6 && po.dungeon) { p.portal = null; this.enterDungeon(p, po.dungeon); }
@@ -1639,8 +1678,9 @@ export class Sim {
   privateFor(id) {
     const p = this.ents.get(id); if (!p || p.kind !== 'player') return null;
     const me = { cds: Object.fromEntries(Object.entries(p.cds).map(([k, v]) => [k, +v.toFixed(2)])), roll: +p.rollCd.toFixed(2), pot: +p.potCd.toFixed(2),
-      buffs: p.buffs.map(b => ({ s: b.s, t: +b.t.toFixed(1) })), hp: Math.ceil(p.hp), mp: Math.floor(p.mp), st: Math.floor(p.st), mst: p.maxSt };
-    const D = p.dg && this.dungeons.get(p.dg); me.dg = D ? { k: D.killed, n: D.total, ph: D.phase, dk: D.key, ...(D.ob && { br: D.ob.br, open: Object.keys(D.ob.open), ru: D.ob.runes, mini: D.ob.minis }), ...(D.boss?.bs?.phase && D.boss.hp > 0 && { bp: D.boss.bs.phase, ba: D.boss.armour ? 1 : 0 }) } : null;   // the cave's objective, for the tracker
+      buffs: p.buffs.map(b => ({ s: b.s, t: +b.t.toFixed(1) })), hp: Math.ceil(p.hp), mp: Math.floor(p.mp), st: Math.floor(p.st), mst: p.maxSt,
+      ...(p.hotHp?.left > 0 && { hpp: Math.round(p.hotHp.left) }), ...(p.hotMp?.left > 0 && { mpp: Math.round(p.hotMp.left) }), ptier: p.ptier };   // hpp/mpp: what potions are still restoring
+    const D = p.dg && this.dungeons.get(p.dg); me.dg = D ? { k: D.killed, n: D.total, ph: D.phase, dk: D.key, ...(D.home && { ho: [D.home.x, D.home.z] }), ...(D.ob && { br: D.ob.br, open: Object.keys(D.ob.open), ru: D.ob.runes, mini: D.ob.minis }), ...(D.boss?.bs?.phase && D.boss.hp > 0 && { bp: D.boss.bs.phase, ba: D.boss.armour ? 1 : 0 }) } : null;   // the cave's objective, for the tracker
     if (p.dirty) {
       p.dirty = false;
       Object.assign(me, { full: true, name: p.name, cls: p.cls, level: p.level, gold: p.gold, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts,

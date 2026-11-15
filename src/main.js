@@ -327,7 +327,8 @@ function lootMesh(l) {
   const model = ARMOUR_SLOTS.includes(b) ? armourGroundModel(b, tierOf(l.lv)) : groundModel(b, variantOf(l.lv), tierOf(l.lv)); // Blender model lying on the ground, when there is one
   if (model) { model.rotation.y = [...String(l.id)].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7) % 628 / 100; g.add(model); } // loot ids are strings: hash one into a stable angle
   const add = (geo, x, y, z, rx = 0, rz = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.set(rx, 0, rz); me.castShadow = true; g.add(me); };
-  if (b === 'hp_potion' || b === 'mp_potion') { const pm = new THREE.MeshStandardMaterial({ color: b === 'hp_potion' ? 0xc02020 : 0x2040c0, emissive: b === 'hp_potion' ? 0x400000 : 0x000840, roughness: 0.2 }); const f = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), pm); f.position.y = 0.11; g.add(f); return g; }
+  if (b === 'hp_potion' || b === 'mp_potion') { const pm = new THREE.MeshStandardMaterial({ color: b === 'hp_potion' ? 0xc02020 : 0x2040c0, emissive: b === 'hp_potion' ? 0x400000 : 0x000840, roughness: 0.2 }); const k = l.lv >= 30 ? 1.45 : l.lv >= 15 ? 1.2 : 1;   // a bigger bottle for a bigger potion
+    const f = new THREE.Mesh(new THREE.SphereGeometry(0.11 * k, 10, 8), pm); f.position.y = 0.11 * k; g.add(f); return g; }
   if (model) { /* the Blender model is already in */ } else if (['sword1', 'sword2', 'hammer', 'bow', 'crossbow'].includes(b)) add(new THREE.BoxGeometry(0.9, 0.04, 0.08), 0, 0.04, 0);
   else if (b === 'shield') add(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 12), 0, 0.03, 0);
   else if (b === 'helmet') add(new THREE.SphereGeometry(0.16, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0, 0);
@@ -450,7 +451,7 @@ function questRows(m, all = false) {
   if (D && D.dk === 'glacier') {   // Frostfang Glacier: objectives, one at a time (milestone 1: the braziers, then the Colossus)
     const lit = (D.br || []).filter(Boolean).length, of = (D.br || []).length || 3;
     const open = D.open || [], ru = D.ru || 0, left = GLACIER.minis.filter(M => !D.mini?.[M.id]);
-    if (D.ph === 'done') rows.push({ title: GLACIER.name, task: 'The glacier is quiet', count: '✓', hint: 'Take the treasure and leave by the Ice Gate.', done: true });
+    if (D.ph === 'done') rows.push({ title: GLACIER.name, task: 'The glacier is quiet', count: '✓', hint: 'Take the treasure, then step into the golden portal where he fell (or leave by the Ice Gate).', done: true });
     else {
       if (!open.includes('icewall')) rows.push({ title: GLACIER.name, task: 'Light the braziers', count: `${lit}/${of}`, hint: 'Press F beside one, or hit it with a fire skill. Together they melt the Ice Wall.' });
       if (!open.includes('colossus')) rows.push({ title: open.includes('icewall') ? GLACIER.name : '', task: 'Frost Runes', count: `${ru}/${GLACIER.minis.length}`,
@@ -458,7 +459,7 @@ function questRows(m, all = false) {
       else rows.push({ title: GLACIER.name, task: 'Defeat the Glacial Colossus', count: '', hint: !D.bp ? 'The Colossus Seal is broken. He waits in his hall, north-east.' : D.bp === 1 ? 'Step out of the red circles: icicles fall.' : D.bp === 2 ? (D.ba ? 'Ice armour: lead him past one of the burning braziers in his hall.' : 'His armour is broken: hit him hard before it forms again.') : 'Whiteout: keep moving, and kill the golems that come.' });
     }
   }
-  else if (D) rows.push({ title: CAVE.name, task: D.ph === 'clear' ? 'Kill all the monsters in the cave' : D.ph === 'boss' ? 'Defeat The Hollow King' : 'The cave is cleared', count: D.ph === 'clear' ? `${D.k}/${D.n}` : D.ph === 'boss' ? '' : '✓', hint: D.ph === 'boss' ? 'He waits in the deepest chamber.' : D.ph === 'clear' ? '' : 'Take the treasure and leave by the cave mouth.', done: D.ph === 'done' });
+  else if (D) rows.push({ title: CAVE.name, task: D.ph === 'clear' ? 'Kill all the monsters in the cave' : D.ph === 'boss' ? 'Defeat The Hollow King' : 'The cave is cleared', count: D.ph === 'clear' ? `${D.k}/${D.n}` : D.ph === 'boss' ? '' : '✓', hint: D.ph === 'boss' ? 'He waits in the deepest chamber.' : D.ph === 'clear' ? '' : 'Take the treasure, then step into the golden portal where he fell (or leave by the cave mouth).', done: D.ph === 'done' });
   for (const id of ACT1) {
     const Q = QUESTS[id], st = questState(m, id); if (st !== 'active' && st !== 'ready') continue;
     if (st === 'ready') { rows.push({ title: Q.title, task: `Return to ${npcName(Q.to)}`, count: '✓', done: true }); continue; }
@@ -559,7 +560,7 @@ function onSnap(s) {
   if (s.me?.full) { renderQuest(); syncGather(); journal.render(); } // after ui.update, so it reads the new quest state
   syncLoot(s.loot || []); if (s.chests) syncChests(s.chests);
   if (s.dp != null) { dayP = s.dp; dayAt = performance.now(); }
-  townPortals.sync(s.tps, myZone, myId); lastTps = s.tps || [];
+  const wo = s.me?.dg?.ho; townPortals.sync(wo ? [...(s.tps || []), [myId, 'The way out', myZone, wo[0], wo[1], 0, 1]] : s.tps, myZone, myId); lastTps = s.tps || [];   // after a dungeon's boss: its gold way out
   { const mine2 = (s.tps || []).filter(t => t[0] === myId); myTp = mine2.length ? { home: mine2.find(t => t[5]), far: mine2.find(t => !t[5]) } : null; if (myTp?.far) lastTpFar = myTp.far; }
   for (const e of s.ev) handleEvent(e);
 }
@@ -660,6 +661,7 @@ function handleEvent(e) {
     case 'firstclear': if (mine) { setTimeout(() => toast(`First clear of ${e.name}<br><small style="font-size:18px">+${e.xp} experience, and a Unique at the Colossus's feet</small>`), 2600); log(`Your first clear of <b>${e.name}</b>: +${e.xp} experience, and a Unique lies at the Colossus's feet.`, 'quest'); } break;
     case 'stonewave': if (v && v.zone === myZone) { v.c.wave?.(); snd.play('roar', v, { rate: 0.7, gain: 0.8, far: 40 }); snd.play('magic', v, { rate: 0.6, gain: 0.7 }); if (Math.hypot(v.x - (me?.x ?? 0), v.z - (me?.z ?? 0)) < 30) notice(e.i === 2 ? 'The rift tears wide: its last wave comes out' : 'The Rift Stone cracks, and creatures pour out'); } break;
     case 'stonebreak': if (v && v.zone === myZone && Math.hypot(v.x - (me?.x ?? 0), v.z - (me?.z ?? 0)) < 30) { toast('The Rift Stone breaks<br><small style="font-size:18px">Its treasure lies scattered</small>'); log('The <b>Rift Stone</b> breaks, and its treasure spills out.', 'quest'); snd.ui('quest', { gain: 0.6 }); } break;
+    case 'wayout': if (mine) { notice('A way out has opened where the boss fell'); log('A golden portal has opened where the boss fell: step into it to leave, back to the dungeon\'s door.', 'quest'); snd.ui('magic', { rate: 0.8, gain: 0.9 }); fx.aura(new THREE.Vector3(e.x, 0, e.z), 0xffb040); } break;
     case 'minidown': if (mine) { toast(`${e.name} falls<br><small style="font-size:18px">Take the Frost Rune</small>`); log(`<b>${e.name}</b> falls, and a Frost Rune lies where it stood.`, 'quest'); snd.ui('quest', { gain: 0.7 }); } break;
     case 'rune': if (mine) { snd.play('icecast', me, { gain: 0.9, rate: 1.2 }); notice(`Frost Rune (${e.n}/${e.of})`); log(e.n < e.of ? `You take a Frost Rune (${e.n}/${e.of}).` : 'You hold all three Frost Runes. The Colossus Seal gives way.', 'quest'); } break;
     case 'regrow': if (myZone === 'glacier') { fx.sparkle(new THREE.Vector3(e.x, 0, e.z), 0xb890ff); snd.play('icecrack', { x: e.x, z: e.z }, { gain: 0.6, rate: 1.3 }); if (ents.get(e.id)?.d.aggro !== undefined) notice('The Matron grows a crystal pillar back'); } break;
@@ -756,6 +758,7 @@ canvas.addEventListener('pointerdown', e => {
   else if (p.kind === 'vendor') { talkVendor = p.V; const a = Math.atan2(me.x - p.V.x, me.z - p.V.z); net.send({ t: 'move', x: p.V.x + Math.sin(a) * 1.6, z: p.V.z + Math.cos(a) * 1.6 }); fx.clickAt(p.V.x, p.V.z, 0xffd27a); }
   else if (p.kind === 'npc') { talkTo = p.n; const a = Math.atan2(me.x - p.n.x, me.z - p.n.z); net.send({ t: 'move', x: p.n.x + Math.sin(a) * 1.4, z: p.n.z + Math.cos(a) * 1.4 }); fx.clickAt(p.n.x, p.n.z, 0xffd27a); }
   else if (p.kind === 'gather') { const g = gatherViews.get(p.k); if (g) { gatherTo = p.k; net.send({ t: 'move', x: g.x, z: g.z }); fx.clickAt(g.x, g.z, 0xffd27a); } }
+  else if (p.kind === 'tp' && p.v.dg) { net.send({ t: 'portal', id: 'dg-home' }); fx.clickAt(p.v.x, p.v.z, 0xffc060); }   // the dungeon's way out
   else if (p.kind === 'tp') { if (p.v.owner !== myId) notice(`${p.v.name}'s portal`); else { net.send({ t: 'portal', id: p.v.home ? 'tp-back' : 'tp-home' }); fx.clickAt(p.v.x, p.v.z, 0x6ab0ff); } }
   else if (p.kind === 'chest') { net.send({ t: 'chest', id: p.v.id }); fx.clickAt(p.v.x, p.v.z, 0xffd27a); }
   else if (p.kind === 'brazier') { net.send({ t: 'brazier', i: p.i }); const B = GLACIER.braziers[p.i]; fx.clickAt(B.x, B.z, 0xff9a4a); }
@@ -1051,7 +1054,7 @@ function updateHud() {
   const mmp = me.mmp || 100, mp = me.mp ?? mmp;
   $('mpfill').style.height = (Math.max(0, mp / mmp) * 100).toFixed(1) + '%'; $('mptxt').textContent = `${mp} / ${mmp}`;
   $('lvl').textContent = me.lv; const need = me.xpn || me.lv * 100; $('xpfill').style.width = (me.xp / need * 100) + '%'; $('xptxt').textContent = `${me.xp} / ${need} xp`;
-  ui.tickBar(); ui.setVitals(me.hp, me.mhp, mp, mmp, me.lv, me.xp, need);
+  ui.tickBar(); ui.setVitals(me.hp, me.mhp, mp, mmp, me.lv, me.xp, need, ui.state.me?.hpp || 0, ui.state.me?.mpp || 0);
   const t = targetId && ents.get(targetId); if (t && t.d.hp <= 0) targetId = null;
   ui.setTarget(t && t.d.hp > 0 ? { name: dname(t.d), lv: t.d.lv, hp: t.d.hp, mhp: t.d.mhp } : null);
   $('targetbox').innerHTML = t ? `${esc(dname(t.d))} · level ${t.d.lv}<br>${t.d.hp} / ${t.d.mhp}` : '';

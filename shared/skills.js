@@ -198,7 +198,7 @@ export function computeStats(p) {
     weapon: w ? w.base : null, shield: !!sh,
     crit: Math.min(75, +(5 + (add.crit || 0) + dex * ATTR.dex.crit).toFixed(1)), critMulti: 150 + (add.critMulti || 0),
     ms: +(2.85 * (1 + (add.msPct || 0) / 100)).toFixed(2), // base walking pace 2.85 m/s; boots, necklaces and Agility raise it
-    regen: +(1 + (add.regen || 0)).toFixed(1), manaRegen: +(2.8 + (add.manaRegen || 0) + int * ATTR.int.manaRegen).toFixed(1), // base 2.8 mana a second
+    regen: +(1 + (add.regen || 0)).toFixed(1), manaRegen: +(1.5 + (add.manaRegen || 0) + int * ATTR.int.manaRegen).toFixed(1), // base 1.5 mana a second (2.8 before 15 Nov 2026: mana came back too fast)
     maxSt: Math.round(STAMINA.max + (add.stamina || 0)), stRegen: +(STAMINA.regen + (add.stRegen || 0)).toFixed(1),   // stamina: what rolling spends
     lifeOnHit: add.lifeOnHit || 0, mf: add.mf || 0, gf: add.gf || 0,
     block: sh ? Math.min(60, sh.stats.block || 0) : 0,   // a shield's own block bonus is already in its stats

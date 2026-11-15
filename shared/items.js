@@ -30,9 +30,22 @@ export const BASES = {
   amulet: { slot: 'amulet', label: 'Necklace', names: ['Bone Charm', 'Copper Amulet', 'Silver Pendant', 'Gold Locket', 'Jewelled Torc'] },
 };
 export const POTIONS = {
-  hp_potion: { name: 'Healing Potion', label: 'Potion', desc: 'Restores 30% life +25', price: 15, stack: 20 },
-  mp_potion: { name: 'Mana Potion', label: 'Potion', desc: 'Restores 40% mana +15', price: 12, stack: 20 },
+  hp_potion: { name: 'Healing Potion', label: 'Potion', desc: 'Restores 30% life +25', price: 15, stack: 5 },
+  mp_potion: { name: 'Mana Potion', label: 'Potion', desc: 'Restores 40% mana +15', price: 12, stack: 5 },
 };
+// Potions (15 Nov 2026): a belt that holds BELT healing and BELT mana potions, and three bottle sizes. A bigger bottle
+// can be bought from Mira at its level; once you have, that's your size: the potions you find and are given are that
+// size too (Sim.retier). A potion restores over POTION_TIME seconds, not at once; it isn't lost if you're hit.
+export const BELT = 5, POTION_TIME = 3;
+export const POTION_TIERS = [
+  { size: 'Small', lvl: 1, hp: [0.25, 30], mp: [0.30, 20], price: { hp_potion: 15, mp_potion: 12 } },
+  { size: 'Medium', lvl: 15, hp: [0.35, 120], mp: [0.40, 60], price: { hp_potion: 70, mp_potion: 55 } },
+  { size: 'Large', lvl: 30, hp: [0.45, 300], mp: [0.50, 140], price: { hp_potion: 220, mp_potion: 170 } },
+];
+export const potionTier = it => Math.max(1, Math.min(POTION_TIERS.length, it?.tier | 0 || 1));
+// what a potion restores: share of the maximum + a flat amount
+export const potionAmount = (it, max) => { const T = POTION_TIERS[potionTier(it) - 1], [f, add] = it.base === 'hp_potion' ? T.hp : T.mp; return Math.round(max * f + add); };
+export const potionDesc = it => { const T = POTION_TIERS[potionTier(it) - 1], [f, add] = it.base === 'hp_potion' ? T.hp : T.mp; return `Restores ${Math.round(f * 100)}% ${it.base === 'hp_potion' ? 'life' : 'mana'} +${add} over ${POTION_TIME} seconds`; };
 
 const W = ['sword1', 'sword2', 'hammer', 'bow', 'crossbow'], ARMOUR = ['body', 'helmet', 'boots', 'gloves', 'shield', 'a_body', 'a_helmet', 'a_boots', 'a_gloves'];
 // stat key, label, allowed bases, roll range at item level 1, growth per level
@@ -47,7 +60,7 @@ export const AFFIXES = {
   critMulti: { label: v => `+${v}% Critical Strike Multiplier`, on: [...W, 'amulet'], r: [8, 18], g: 0.03, pct: true },
   msPct: { label: v => `+${v}% increased Movement Speed`, on: ['boots', 'amulet'], r: [6, 14], g: 0.02, pct: true }, // the way to move faster than the base pace
   regen: { label: v => `Regenerate ${v} Life per second`, on: ['body', 'helmet', 'amulet', 'shield'], r: [0.5, 1.5], g: 0.15, dec: true },
-  manaRegen: { label: v => `Regenerate ${v} Mana per second`, on: ['helmet', 'amulet', 'gloves'], r: [0.5, 1.5], g: 0.12, dec: true },
+  manaRegen: { label: v => `Regenerate ${v} Mana per second`, on: ['helmet', 'amulet', 'gloves'], r: [0.3, 0.8], g: 0.06, dec: true },   // halved 15 Nov 2026 (mana came back too fast)
   stamina: { label: v => `+${v} to maximum Stamina`, on: ['boots', 'body', 'amulet'], r: [8, 16], g: 0.2 },   // more rolls before you're winded
   stRegen: { label: v => `Regenerate ${v} Stamina per second`, on: ['boots', 'amulet', 'helmet'], r: [1, 3], g: 0.1, dec: true },
   lifeOnHit: { label: v => `Gain ${v} Life per Hit`, on: [...W, 'gloves'], r: [1, 3], g: 0.15 },
@@ -245,7 +258,8 @@ export function rerollValues(it) {
   return it;
 }
 
-export function genPotion(kind, qty = 1) { return { uid: newUid(), base: kind, slot: 'potion', cls: 'any', name: POTIONS[kind].name, rarity: 0, lvl: 1, qty, stats: {}, mods: {}, value: POTIONS[kind].price }; }
+export function genPotion(kind, qty = 1, tier = 1) { const T = POTION_TIERS[Math.max(1, Math.min(POTION_TIERS.length, tier)) - 1];
+  return { uid: newUid(), base: kind, slot: 'potion', cls: 'any', name: `${T.size} ${POTIONS[kind].name}`, rarity: 0, lvl: T.lvl, tier: POTION_TIERS.indexOf(T) + 1, qty: Math.min(qty, BELT), stats: {}, mods: {}, value: T.price[kind] }; }
 
 // ---- the forge (Oswin the Smith): an item goes up to +9. Every try costs gold and can fail; a failed try drops the item
 // back one level (+2 failing goes back to +1; a +0 stays +0). The higher it is, the lower the chance.
@@ -270,13 +284,13 @@ export function forged(it, up = upOf(it)) {
 }
 
 export const sellPrice = it => Math.max(1, Math.floor((it.value || 1) * (it.slot === 'potion' ? 0.4 * (it.qty || 1) : 0.25 * (1 + 0.15 * upOf(it)))));
-export const buyPrice = it => it.slot === 'potion' ? POTIONS[it.base].price : Math.max(5, Math.round(it.value * 1.0));
+export const buyPrice = it => it.slot === 'potion' ? POTION_TIERS[potionTier(it) - 1].price[it.base] : Math.max(5, Math.round(it.value * 1.0));
 export const canEquip = (it, cls, level) => it && it.slot !== 'potion' && (it.cls === 'any' || it.cls === cls) && level >= it.lvl;
 
 // human-readable stat lines for tooltips
 export function itemLines(it) {
   const s = it.stats, L = [], f = forged(it);
-  if (it.slot === 'potion') return [POTIONS[it.base].desc];
+  if (it.slot === 'potion') return [potionDesc(it)];
   if (s.dmgMin != null) { L.push({ t: `Damage: ${f.dmgMin}–${f.dmgMax}`, base: true }); L.push({ t: `Attacks per second: ${s.aps.toFixed(2)}`, base: true }); L.push({ t: `Range: ${s.range} m`, base: true }); }
   if (BASES[it.base]?.armor) L.push({ t: `Armour: ${f.armor}`, base: true });
   if (BASES[it.base]?.block) L.push({ t: `Chance to Block: ${BASES[it.base].block}%`, base: true });

@@ -1,5 +1,6 @@
 // In-game interface: character/inventory, vendors, active skill tree, passive tree, hotbar, tooltips, drag & drop.
 // The UI never changes game state itself — every action is a request to the server.
+import { BELT, POTION_TIERS, genPotion, potionTier } from '../../shared/items.js';
 import { SLOTS, RARITY, BASES, POTIONS, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, itemQuality, qualityTier, canReroll, rerollCost } from '../../shared/items.js';
 import { ATTR, BRANCHES, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
 import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
@@ -23,8 +24,12 @@ const ICON = {
   boots: '<path d="M14 6 L26 6 L26 30 L40 34 L40 42 L12 42Z" fill="#4a3424" stroke="#222"/><path d="M14 18 L26 18" stroke="#2a1a10" stroke-width="3"/>',
   gloves: '<path d="M14 42 L14 20 Q14 14 18 14 L18 10 Q20 6 23 10 L24 8 Q27 5 29 9 L30 9 Q33 7 34 12 L34 22 L38 18 Q42 20 38 26 L32 42Z" fill="#5a4030" stroke="#222"/>',
   amulet: '<path d="M10 6 Q24 30 38 6" fill="none" stroke="#c9a24a" stroke-width="2"/><path d="M24 26 L32 34 L24 44 L16 34Z" fill="#b8323a" stroke="#f0d080" stroke-width="2"/>',
-  hp_potion: '<path d="M20 6 H28 V14 Q38 19 38 29 Q38 42 24 42 Q10 42 10 29 Q10 19 20 14Z" fill="#5a0a0a" stroke="#222"/><path d="M13 29 Q24 25 35 29 Q35 39 24 39 Q13 39 13 29Z" fill="#e0302a"/>',
-  mp_potion: '<path d="M20 6 H28 V14 Q38 19 38 29 Q38 42 24 42 Q10 42 10 29 Q10 19 20 14Z" fill="#0a1a4a" stroke="#222"/><path d="M13 29 Q24 25 35 29 Q35 39 24 39 Q13 39 13 29Z" fill="#3a6aff"/>',
+  hp_potion: '<g transform="translate(24 28) scale(.78) translate(-24 -26)"><path d="M20 6 H28 V14 Q38 19 38 29 Q38 42 24 42 Q10 42 10 29 Q10 19 20 14Z" fill="#5a0a0a" stroke="#222"/><path d="M13 29 Q24 25 35 29 Q35 39 24 39 Q13 39 13 29Z" fill="#e0302a"/><rect x="20" y="3" width="8" height="5" rx="1" fill="#7a5230"/></g>',
+  hp_potion2: '<path d="M19 6 H29 V12 Q36 13 36 20 V38 Q36 44 30 44 H18 Q12 44 12 38 V20 Q12 13 19 12Z" fill="#5a0a0a" stroke="#222"/><path d="M14 25 H34 V38 Q34 42 30 42 H18 Q14 42 14 38Z" fill="#e0302a"/><rect x="18.5" y="2" width="11" height="6" rx="1.5" fill="#7a5230"/><path d="M16 17 V36" stroke="#fff6" stroke-width="2"/>',
+  hp_potion3: '<path d="M18 7 H30 V12 Q45 18 45 31 Q45 47 24 47 Q3 47 3 31 Q3 18 18 12Z" fill="#5a0a0a" stroke="#222"/><path d="M6 30 Q24 24 42 30 Q42 44 24 44 Q6 44 6 30Z" fill="#e0302a"/><rect x="17" y="2" width="14" height="7" rx="2" fill="#7a5230"/><rect x="17" y="10" width="14" height="3" fill="#c9a24a"/><path d="M10 22 Q8 30 11 37" stroke="#fff6" stroke-width="2.5" fill="none"/>',
+  mp_potion: '<g transform="translate(24 28) scale(.78) translate(-24 -26)"><path d="M20 6 H28 V14 Q38 19 38 29 Q38 42 24 42 Q10 42 10 29 Q10 19 20 14Z" fill="#0a1a4a" stroke="#222"/><path d="M13 29 Q24 25 35 29 Q35 39 24 39 Q13 39 13 29Z" fill="#3a6aff"/><rect x="20" y="3" width="8" height="5" rx="1" fill="#7a5230"/></g>',
+  mp_potion2: '<path d="M19 6 H29 V12 Q36 13 36 20 V38 Q36 44 30 44 H18 Q12 44 12 38 V20 Q12 13 19 12Z" fill="#0a1a4a" stroke="#222"/><path d="M14 25 H34 V38 Q34 42 30 42 H18 Q14 42 14 38Z" fill="#3a6aff"/><rect x="18.5" y="2" width="11" height="6" rx="1.5" fill="#7a5230"/><path d="M16 17 V36" stroke="#fff6" stroke-width="2"/>',
+  mp_potion3: '<path d="M18 7 H30 V12 Q45 18 45 31 Q45 47 24 47 Q3 47 3 31 Q3 18 18 12Z" fill="#0a1a4a" stroke="#222"/><path d="M6 30 Q24 24 42 30 Q42 44 24 44 Q6 44 6 30Z" fill="#3a6aff"/><rect x="17" y="2" width="14" height="7" rx="2" fill="#7a5230"/><rect x="17" y="10" width="14" height="3" fill="#c9a24a"/><path d="M10 22 Q8 30 11 37" stroke="#fff6" stroke-width="2.5" fill="none"/>',
   gold: '<ellipse cx="22" cy="30" rx="12" ry="6" fill="#a8801a"/><ellipse cx="22" cy="27" rx="12" ry="6" fill="#e0b84a"/><ellipse cx="28" cy="21" rx="11" ry="5.5" fill="#f0c860" stroke="#a8801a"/>',
   // skills
   attack: '<path d="M8 40 L34 10 M40 40 L14 10" stroke="#ddd" stroke-width="4"/><path d="M8 32 L16 40 M40 32 L32 40" stroke="#c9a24a" stroke-width="4"/>',
@@ -238,7 +243,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     hud = el('div', 'hudbar', `
       <div class="hb-menu"></div>
       <div class="hb-main">
-        <div class="hb-res"><div class="hb-life"><div class="fill"></div><span>${ui(MI.heart)}<b class="v">–</b></span></div><div class="hb-crest">${ui(MI.crest)}</div><div class="hb-mana"><div class="fill"></div><span>${ui(MI.drop)}<b class="v">–</b></span></div><div class="hb-stam" title="Stamina: rolling (Space) uses it"><div class="fill"></div></div></div>
+        <div class="hb-res"><div class="hb-life"><div class="pend"></div><div class="fill"></div><span>${ui(MI.heart)}<b class="v">–</b></span></div><div class="hb-crest">${ui(MI.crest)}</div><div class="hb-mana"><div class="pend"></div><div class="fill"></div><span>${ui(MI.drop)}<b class="v">–</b></span></div><div class="hb-stam" title="Stamina: rolling (Space) uses it"><div class="fill"></div></div></div>
         <div class="hb-slots"></div>
         <div class="hb-xp"><span class="lv">Lv 1</span><div class="bar"><div class="fill"></div><span class="t"></span></div></div>
       </div>
@@ -309,7 +314,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   for (const k of BAR_KEYS) bar[k].addEventListener('pointerdown', e => { const s = S.me?.bar?.[k]; if (s && e.button === 0) startDrag(e, { barKey: k }, `<div class="slotg">${icon(s)}</div>`); });
 
   // weapons and shields show the icon rendered from their Blender model (look follows the item tier); the rest keep drawn icons
-  const art = it => { const u = itemIconUrl(it.base, it.lvl, it.rarity, S.me?.cls, it); return u ? `<img src="${u}" alt="" draggable="false">` : icon(it.base); };
+  const potIcon = (base, tier) => icon(base + (tier > 1 ? tier : ''));   // bottle sizes: small, medium, large
+  const art = it => { if (it.slot === 'potion') return potIcon(it.base, potionTier(it)); const u = itemIconUrl(it.base, it.lvl, it.rarity, S.me?.cls, it); return u ? `<img src="${u}" alt="" draggable="false">` : icon(it.base); };
   const qBadge = it => { const q = itemQuality(it); return q == null ? '' : `<i class="iq q-${qualityTier(q)}">${q}%</i>`; };   // the item's quality, bottom right
   const cellHtml = it => it ? `<div class="it r${it.rarity}">${art(it)}${it.qty > 1 ? `<b>${it.qty}</b>` : qBadge(it)}${upOf(it) ? `<u class="up">+${upOf(it)}</u>` : ''}</div>` : '';
   function bindItemCell(d, it, from, mode) {
@@ -445,9 +451,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function renderVendor() {
     if (!S.vendor || !S.me) return; const b = wVen.querySelector('.gwb'), me = S.me;
     if (S.vendor.id === 'smith' && S.venTab === 'forge') return renderForge(b, me);
-    const list = S.vendor.kind === 'potions' ? [{ ...POTIONS.hp_potion, base: 'hp_potion', slot: 'potion', rarity: 0, qty: 1, stats: {}, mods: {}, value: POTIONS.hp_potion.price }, { ...POTIONS.mp_potion, base: 'mp_potion', slot: 'potion', rarity: 0, qty: 1, stats: {}, mods: {}, value: POTIONS.mp_potion.price }] : me.vendor;
-    b.innerHTML = `<div class="vhint">${S.vendor.kind === 'potions' ? 'Potions and remedies.' : 'Stock changes every time you gain a level.'} Click to buy · right-click or drag your items here to sell.</div>
-      <div class="vgrid" data-drop="vendor">${list.map((it, i) => `<div class="vcell" data-i="${i}">${cellHtml(it)}<em class="${me.gold >= buyPrice(it) ? '' : 'bad'}">${buyPrice(it)}</em></div>`).join('') || '<div class="vhint">Sold out — come back after your next level.</div>'}</div>
+    const list = S.vendor.kind === 'potions' ? POTION_TIERS.flatMap((T, i) => ['hp_potion', 'mp_potion'].map(b => genPotion(b, 1, i + 1))) : me.vendor;   // Small, Medium, Large: [hp, mp] each
+    b.innerHTML = `<div class="vhint">${S.vendor.kind === 'potions' ? `Potions and remedies. Your belt holds ${BELT} of each; a bigger bottle becomes your size, and the potions you find come in it.` : 'Stock changes every time you gain a level.'} Click to buy · right-click or drag your items here to sell.</div>
+      <div class="vgrid" data-drop="vendor">${list.map((it, i) => { const lock = it.slot === 'potion' && me.level < it.lvl; return `<div class="vcell${lock ? ' locked' : ''}" data-i="${i}">${cellHtml(it)}${lock ? `<i class="lockv">Lv ${it.lvl}</i>` : ''}<em class="${me.gold >= buyPrice(it) && !lock ? '' : 'bad'}">${buyPrice(it)}</em></div>`; }).join('') || '<div class="vhint">Sold out — come back after your next level.</div>'}</div>
       <div class="goldline">${icon('gold')}<b>${me.gold}</b> gold</div>`;
     if (S.vendor.id === 'smith') { b.insertAdjacentHTML('afterbegin', venTabs()); bindVenTabs(b); }
     b.querySelectorAll('.vcell').forEach(d => { const it = list[+d.dataset.i];
@@ -767,7 +773,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     bar.lmb.querySelector('.ic').innerHTML = icon(me.stats.weapon || 'attack');
     for (const k of BAR_KEYS) { const s = ACTIVE[me.bar[k]] ? me.bar[k] : null; bar[k].querySelector('.ic').innerHTML = s ? icon(s) : ''; bar[k].classList.toggle('empty', !s); }
     const count = b => me.inv.filter(x => x && x.base === b).reduce((a, x) => a + x.qty, 0);
-    bar.q.querySelector('.qty').textContent = count('hp_potion'); bar.e.querySelector('.qty').textContent = count('mp_potion');
+    bar.q.querySelector('.qty').textContent = `${count('hp_potion')}/${BELT}`; bar.e.querySelector('.qty').textContent = `${count('mp_potion')}/${BELT}`;
+    for (const [btn, b] of [[bar.q, 'hp_potion'], [bar.e, 'mp_potion']]) { const t = Math.max(0, ...me.inv.filter(x => x && x.base === b).map(potionTier)) || me.ptier?.[b] || 1;
+      if (btn.dataset.tier !== String(t)) { btn.dataset.tier = t; btn.querySelector('.ic').innerHTML = potIcon(b, t); } }
     const badge = (btn, n) => { const i = btn.querySelector('.badge'); i.textContent = n || ''; i.style.display = n ? 'block' : 'none'; };
     badge(bSk, me.skillPts + pathsWaiting(me)); badge(bPa, me.passivePts); badge(bInv, 0);
     if (NEW_HUD) { bPvp.classList.toggle('on', !!me.pvp); bPvp.querySelector('span').textContent = me.pvp ? 'PvP on' : 'PvP'; bPvp.title = me.pvp ? 'PvP is on: other flagged players outside the walls can attack you' : 'Turn PvP on'; }
@@ -788,8 +796,10 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   }
   // life, mana, level and xp on the bottom bar (called by the game every frame)
   let vitKey = '';
-  function setVitals(hp, mhp, mp, mmp, lv, xp, xpn) {
-    if (!hud) return; const k = [hp, mhp, mp, mmp, lv, xp, xpn].join(); if (k === vitKey) return; vitKey = k;
+  function setVitals(hp, mhp, mp, mmp, lv, xp, xpn, hpp = 0, mpp = 0) {
+    if (!hud) return; const k = [hp, mhp, mp, mmp, lv, xp, xpn, hpp, mpp].join(); if (k === vitKey) return; vitKey = k;
+    const pl = hud.querySelector('.hb-life .pend'), pm = hud.querySelector('.hb-mana .pend'), hk = Math.max(0, hp / mhp * 100), mk = Math.max(0, mp / mmp * 100);   // potions restoring: a lighter band ahead of the fill
+    pl.style.left = hk + '%'; pl.style.width = Math.min(100 - hk, hpp / mhp * 100) + '%'; pm.style.right = mk + '%'; pm.style.width = Math.min(100 - mk, mpp / mmp * 100) + '%';
     hud.querySelector('.hb-life .fill').style.width = Math.max(0, hp / mhp * 100) + '%'; hud.querySelector('.hb-life .v').textContent = `${Math.max(0, hp)} / ${mhp}`;
     hud.querySelector('.hb-mana .fill').style.width = Math.max(0, mp / mmp * 100) + '%'; hud.querySelector('.hb-mana .v').textContent = `${mp} / ${mmp}`;
     hud.querySelector('.hb-xp .lv').textContent = 'Lv ' + lv; hud.querySelector('.hb-xp .fill').style.width = Math.min(100, xp / xpn * 100) + '%'; hud.querySelector('.hb-xp .t').textContent = `XP ${xp} / ${xpn}`;

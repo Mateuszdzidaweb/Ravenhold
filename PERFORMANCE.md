@@ -82,6 +82,8 @@ With them, measured in place (two rounds): at the gate with Oswin, Hale, Fenn an
 
 **Painted loading screens (15 Nov 2026).** Five WebP paintings (1.4 MB together), fetched a few seconds after the game starts and kept by the browser; one `<img>`, shown only while the loading screen is (display: none otherwise), so nothing in play changes. The drift is a CSS transform, so it keeps moving while a dungeon is built on the main thread. `npm run perf` after: all PASS (town 3.64 / fighting 2.81 ms with shadows, GPU busy 5.3 / 5.6 ms, browser 1689 MB, no leaks).
 
+**Potions, way out, more glacier creatures (15 Nov 2026).** Potions restoring over time are a few lines of the server's player tick; the bars' light band is one more element each, moved only when the numbers change. The way-out portal is one more town-portal view (shared shapes and shader, a gold material). The glacier's creatures went from 49 to 93: players are sent only creatures within 34-40 m, so on the Frozen Lake about 12 are on screen at once; frame at full speed there 1.67-1.84 ms (1.53-1.66 before), +0.15 ms. Server: a glacier copy holds 44 more creatures (a tick with 20 players and 6 copies was 1.6 ms of 50). `npm run perf` after: all PASS (town 2.15 / fighting 2.84 ms with shadows, GPU busy 7.6 / 9.4 ms, browser 1601 MB, no leaks).
+
 **Reading the numbers.** At 60 fps the Mac's graphics chip slows its clock to save power, so the GPU timer's "busy" time stretches. It tells you about heat, but it can't show what a frame costs; frames with less work can even read slower. To compare changes, use **frame at full speed**: frames drawn back to back, so the chip runs flat out.
 
 Where the time goes at 1440×900:

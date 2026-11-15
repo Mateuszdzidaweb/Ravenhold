@@ -297,6 +297,10 @@ body.c-door #game, body.c-npc #game { cursor: url("data:image/svg+xml;utf8,<svg 
 .hb-life, .hb-mana { position: relative; width: 300px; height: 40px; background: #070505; border: 1px solid #000; box-shadow: inset 0 0 0 1px #4a3a26, 0 0 0 1px #8a6a3a, 0 -4px 14px #000a; overflow: hidden; }
 .hb-life { border-radius: 60px 6px 0 0; } .hb-mana { border-radius: 6px 60px 0 0; }
 .hb-life .fill, .hb-mana .fill { position: absolute; top: 0; bottom: 0; transition: width .25s; }
+.hb-life .pend, .hb-mana .pend { position: absolute; top: 0; bottom: 0; width: 0; transition: width .2s; animation: pendglow 1s ease-in-out infinite alternate; }   /* what potions are still restoring */
+.hb-life .pend { left: 0; background: linear-gradient(#ff9a86, #d0503a 60%, #8a2a1a); opacity: .55; }
+.hb-mana .pend { right: 0; background: linear-gradient(#9ac4ff, #3a6ad0 60%, #1a3a8a); opacity: .55; }
+@keyframes pendglow { to { opacity: .8; } }
 .hb-life .fill { left: 0; background: linear-gradient(#e2412e, #8a0d08 55%, #4a0404); box-shadow: inset 0 2px 0 #ff8a6a66; }
 .hb-mana .fill { right: 0; background: linear-gradient(#4a8aff, #12409a 55%, #061a4a); box-shadow: inset 0 2px 0 #9ac0ff66; }
 .hb-life > span, .hb-mana > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font: 500 20px 'Alegreya Sans'; color: #fff; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
@@ -840,3 +844,7 @@ body.zone-bright #chatlog > div { background: rgba(8, 12, 18, 0.5); padding: 1px
 .whiteout { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .9s ease;
   background: radial-gradient(circle at 50% 50%, rgba(230,238,246,0) 0, rgba(230,238,246,0) 10vmin, rgba(222,232,242,.72) 22vmin, rgba(236,243,250,.95) 42vmin); }
 .whiteout.on { opacity: 1; }
+
+/* Mira's bigger bottles before their level (15 Nov 2026) */
+.vcell.locked .it { filter: grayscale(1) brightness(.55); }
+.vcell .lockv { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font: 700 11px 'Cinzel', serif; color: #e8c88a; text-shadow: 0 1px 3px #000; font-style: normal; pointer-events: none; }

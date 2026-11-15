@@ -18,14 +18,14 @@ const GLOW = `uniform vec3 uCol; uniform float uTime; varying vec2 vUv;
 void main(){ float r = length(vUv - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - r), 2.2) * (0.85 + 0.15 * sin(uTime * 3.0)); if (a < 0.004) discard; gl_FragColor = vec4(uCol * a, 1.0); }`;
 
 export function makeTownPortals(scene, uTime) {
-  const mine = new THREE.Color(0x2a7cff), other = new THREE.Color(0x7a5aff);
+  const mine = new THREE.Color(0x2a7cff), other = new THREE.Color(0x7a5aff), gold = new THREE.Color(0x9a5a12);   // (dim: it's drawn additively and bloomed, so a bright gold went white)   // gold: a dungeon's way out after its boss
   const disc = new THREE.PlaneGeometry(1, 1), ring = new THREE.TorusGeometry(0.5, 0.035, 6, 48), ground = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
   const mats = {};
   const matsFor = own => mats[own] ||= {
-    swirl: new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: SWIRL, uniforms: { uTime, uCol: { value: (own ? mine : other).clone() } }, side: THREE.DoubleSide, ...add }),
-    glow: new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: GLOW, uniforms: { uTime, uCol: { value: (own ? mine : other).clone().multiplyScalar(0.4) } }, ...add }),
-    rim: new THREE.MeshBasicMaterial({ color: (own ? new THREE.Color(0xbfe0ff) : new THREE.Color(0xd8c8ff)) }),
+    swirl: new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: SWIRL, uniforms: { uTime, uCol: { value: (own === 'dg' ? gold : own ? mine : other).clone() } }, side: THREE.DoubleSide, ...add }),
+    glow: new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: GLOW, uniforms: { uTime, uCol: { value: (own === 'dg' ? gold : own ? mine : other).clone().multiplyScalar(0.4) } }, ...add }),
+    rim: new THREE.MeshBasicMaterial({ color: own === 'dg' ? new THREE.Color(0xffe2a0) : own ? new THREE.Color(0xbfe0ff) : new THREE.Color(0xd8c8ff) }),
   };
   const pickMat = new THREE.MeshBasicMaterial({ visible: false }), pickGeo = new THREE.BoxGeometry(1.8, 2.8, 1.2);
   const views = new Map(), noAO = (scene.userData.noAO ||= []);
@@ -45,11 +45,11 @@ export function makeTownPortals(scene, uTime) {
     // from each snapshot: [owner id, owner name, zone, x, z, 1 if the town end]; only the ends in your zone are drawn
     sync(list, myZone, myId) {
       const seen = new Set();
-      for (const [owner, name, zone, x, z, home] of list || []) {
+      for (const [owner, name, zone, x, z, home, dg] of list || []) {   // dg: a dungeon's way out (gold), not a town portal
         if (zone !== myZone) continue;
-        const k = owner + (home ? ':home' : ':far'); seen.add(k);
+        const k = owner + (dg ? ':dg' : home ? ':home' : ':far'); seen.add(k);
         let v = views.get(k);
-        if (!v) { v = build(owner === myId); v.owner = owner; v.name = name; v.home = !!home; v.pick.userData.tp = v; views.set(k, v); scene.add(v.g); v.born = performance.now(); }
+        if (!v) { v = build(dg ? 'dg' : owner === myId); v.owner = owner; v.name = name; v.home = !!home; v.dg = !!dg; v.pick.userData.tp = v; views.set(k, v); scene.add(v.g); v.born = performance.now(); }
         v.g.position.set(x, 0, z); v.x = x; v.z = z;
       }
       for (const k of [...views.keys()]) if (!seen.has(k)) drop(k);
