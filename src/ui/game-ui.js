@@ -83,7 +83,7 @@ for (const [id, A] of Object.entries(ACTIVE)) if (A.el) ICON[id] = (TREE_ICON[id
 export const icon = k => `<svg viewBox="0 0 48 48">${ICON[k] || ''}</svg>`;
 // skills with a painted icon (15 Nov 2026, the user's art: public/img/skills/<id>.webp, 256 px, transparent); the rest keep
 // their drawn one. Used wherever a skill's icon sits in HTML (the tree, the hotbar, the skill cards, loadouts, drag ghosts)
-const SKILL_ART = new Set(['power', 'explode', 'incend', 'larrow', 'kindle', 'vault', 'multi', 'meteor', 'rod', 'phoenix', 'mark', 'rain', 'orb', 'storm', 'gas', 'venom', 'leech', 'barrage', 'contagion', 'trap']);
+const SKILL_ART = new Set(['power', 'explode', 'incend', 'larrow', 'kindle', 'vault', 'multi', 'meteor', 'rod', 'phoenix', 'mark', 'rain', 'orb', 'storm', 'gas', 'venom', 'leech', 'barrage', 'contagion', 'trap', 'bloom', 'ward', 'iceshot', 'nova', 'blizzard']);
 export const skillIcon = s => SKILL_ART.has(s) ? `<img class="skart" src="/img/skills/${s}.webp" alt="" draggable="false">` : icon(s);
 // small line/solid glyphs for the Dark fantasy HUD and windows (inherit currentColor)
 const MI = {
