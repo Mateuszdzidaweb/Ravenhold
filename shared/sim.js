@@ -1,6 +1,6 @@
 // Authoritative game simulation. Runs on the Node server (multiplayer) or in the
 // browser as an offline fallback — the client never decides outcomes itself.
-import { ZONES, PORTALS, ENEMY_SPAWNS, VENDORS, DAY, DECOR, buildGrid, CELL, AGENT_RADIUS } from './world.js';
+import { ZONES, PORTALS, ENEMY_SPAWNS, VENDORS, DAY, DECOR, CHEST_SPOTS, buildGrid, CELL, AGENT_RADIUS } from './world.js';
 import { gateCovers, GATE_HINT } from './glacier.js';
 import { RIFT } from './rift.js';
 import { CHEST, CHEST_RULES, chestLoot } from './chests.js';
@@ -123,28 +123,25 @@ export class Sim {
     for (const s of ENEMY_SPAWNS) this.spawnEnemy(s);
     // treasure chests (shared/chests.js): spots by the camps, some of them filled at a time
     this.chests = new Map(); this.chestVer = 1; this.chestDue = [];
-    this.chestSpots = this.findChestSpots();
+    this.chestSpots = CHEST_SPOTS.map(c => ({ x: c.x, z: c.z, kind: c.kind }));   // shared/maps/town.json (one beside each big pack; editable in /editor)
     for (let i = 0; i < CHEST_RULES.wild; i++) this.placeWildChest();
     this.stoneDue = []; for (let i = 0; i < RIFT.wild; i++) this.placeStone('town');   // Rift Stones in the wilds
   }
 
-  // ------------------------------------------------------------ treasure chests
-  // a spot beside every pack of four or more: iron-bound by bandits, wooden by wolves; clear of the camp's tents and props
-  findChestSpots() {
-    const g = this.grids.town, packs = new Map();
-    for (const s of ENEMY_SPAWNS) if (s.pack && s.pack !== 'road') (packs.get(s.pack) || packs.set(s.pack, []).get(s.pack)).push(s);
-    const spots = [];
-    for (const list of packs.values()) {
-      if (list.length < 4) continue;
-      const cx = list.reduce((a, s) => a + s.x, 0) / list.length, cz = list.reduce((a, s) => a + s.z, 0) / list.length;
-      const kind = list.some(s => s.kind === 'bandit' || s.kind === 'captain') ? 'iron' : 'wood';
-      for (let k = 0; k < 40; k++) {
-        const a = Math.random() * Math.PI * 2, d = 0.8 + Math.random() * 1.8, x = +(cx + Math.cos(a) * d).toFixed(1), z = +(cz + Math.sin(a) * d).toFixed(1);
-        if (walkable(g, x, z) && DECOR.every(o => Math.hypot(o.x - x, o.z - z) > 1.8)) { spots.push({ x, z, kind }); break; }
-      }
-    }
-    return spots;
+  // the dev server's map editor saved a new town map (shared/world.js applyTownMap): rebuild what was made from it. The
+  // walkable grid, the wild creatures (all of them, at their new spots), the wild chests and Rift Stones; players stay
+  // where they are (moved to the nearest walkable spot if something now stands on them)
+  reloadTown() {
+    this.grids.town = buildGrid('town'); const g = this.grids.town;
+    for (const [id, e] of this.ents) if (e.kind !== 'player' && e.kind !== 'escort' && e.zone === 'town') this.ents.delete(id);
+    for (const s of ENEMY_SPAWNS) this.spawnEnemy(s);
+    for (const [id, c] of this.chests) if (c.zone === 'town' && !c.dg) this.chests.delete(id);
+    this.chestDue = []; this.chestSpots = CHEST_SPOTS.map(c => ({ x: c.x, z: c.z, kind: c.kind })); this.chestVer++;
+    for (let i = 0; i < CHEST_RULES.wild; i++) this.placeWildChest();
+    this.stoneDue = []; for (let i = 0; i < RIFT.wild; i++) this.placeStone('town');
+    for (const p of this.ents.values()) if (p.kind === 'player' && p.zone === 'town' && !walkable(g, p.x, p.z)) { const [c, r] = toCell(g, p.x, p.z), f = nearestFree(g, c, r, 12); if (f) { const [x, z] = cellCenter(g, f[0], f[1]); Object.assign(p, { x, z, path: [] }); } }
   }
+  // ------------------------------------------------------------ treasure chests
   addChest(c) { const id = 'c' + this.nextId++; this.chests.set(id, { id, open: false, t: 0, rot: Math.random() * Math.PI * 2, ...c }); this.chestVer++; return id; }
   placeWildChest() {
     const live = [...this.chests.values()].filter(c => c.zone === 'town');

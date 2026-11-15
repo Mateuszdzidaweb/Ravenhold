@@ -12,6 +12,11 @@ const DG_KEYS = Object.keys(DUNGEONS).join('|'), DG_RE = new RegExp(`"(${DG_KEYS
 import crypto from 'node:crypto';
 import { createSaveStore } from './server/saves.js';
 import { createAccounts } from './server/accounts.js';
+import { applyTownMap, ZONES as WORLD_ZONES, PROPS as WORLD_PROPS, DECOR as WORLD_DECOR } from './shared/world.js';
+import { ENEMY } from './shared/sim.js';
+import { CHEST } from './shared/chests.js';
+import { formatMap } from './shared/maps/format.js';
+import { validateMap } from './shared/maps/validate.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +process.env.PORT || 5173;
@@ -74,7 +79,50 @@ async function api(req, res) {
   send(404, { error: 'Not found.' });
 }
 
+// ---- the map editor (15 Nov 2026): /editor and its endpoints exist only on a dev server started with RAVENHOLD_DEV=1;
+// otherwise every path of it is a 404. Saving writes only shared/maps/town.json (and a backup in shared/maps/backups).
+const DEV = process.env.RAVENHOLD_DEV === '1', MAPS = path.join(__dirname, 'shared', 'maps');
+// Paths are compared decoded, lower-case and normalised: the Mac's file system ignores case and Vite decodes the URL, so
+// /EDITOR, /editor%2ehtml, //src/editor/x.js and /@fs/<project>/editor.html would otherwise all reach the files.
+const EDITOR_PATH = /(^|\/)editor(\.html)?(\/|$)|\/src\/editor\//;
+const normPath = p => { let s = p; try { s = decodeURIComponent(p); } catch {} return path.posix.normalize(s.replace(/\\/g, '/').replace(/\/+/g, '/')).toLowerCase(); };
+// what the editor may place: prop and decor types the game draws, creatures (not bosses, guardians or things), chests
+const MODEL_PROPS = (() => { try { return Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, 'public/models/index.json'), 'utf8')).props || {}); } catch { return []; } })();
+const editorKnown = () => ({
+  props: [...new Set([...WORLD_PROPS.map(p => p.type), 'well', 'stall', 'lamp', 'barrel', 'crate', 'anvil', 'cart', 'bench', 'tree', 'cypress', 'tent', 'campfire', 'rock'])],
+  decor: [...new Set([...WORLD_DECOR.map(d => d.type), ...MODEL_PROPS.filter(k => !/^chest_|rift_stone/.test(k))])],
+  kinds: Object.entries(ENEMY).filter(([, d]) => !d.boss && !d.mini && !d.still).map(([k]) => k),
+  chests: Object.keys(CHEST),
+});
+async function editorApi(req, res, bare) {
+  const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+  if (bare === '/editor/api/meta') return send(200, { known: editorKnown(), enemy: Object.fromEntries(Object.entries(ENEMY).map(([k, d]) => [k, { name: d.name, hp: d.hp, elite: !!d.elite, boss: !!d.boss, mini: !!d.mini, still: !!d.still, ranged: !!d.ranged }])), chest: CHEST });
+  if (bare === '/editor/api/map') return send(200, JSON.parse(fs.readFileSync(path.join(MAPS, 'town.json'), 'utf8')));
+  if (bare === '/editor/api/save' && req.method === 'POST') {
+    let body = ''; for await (const c of req) { body += c; if (body.length > 4e6) return send(413, { errors: ['too big'] }); }
+    let map; try { map = JSON.parse(body); } catch { return send(400, { errors: ['not JSON'] }); }
+    const errors = validateMap(map, editorKnown(), Object.fromEntries(Object.entries(WORLD_ZONES).map(([k, z]) => [k, z.bounds])));
+    if (errors.length) return send(400, { errors: errors.slice(0, 50) });
+    const file = path.join(MAPS, 'town.json'), backups = path.join(MAPS, 'backups');
+    if (!file.startsWith(MAPS + path.sep)) return send(500, { errors: ['bad path'] });
+    fs.mkdirSync(backups, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 23);   // to the millisecond: two quick saves keep both copies
+    fs.copyFileSync(file, path.join(backups, `town-${stamp}.json`));
+    fs.writeFileSync(file, formatMap(map));
+    applyTownMap(map); sim.reloadTown();   // the running game takes it at once: grid, creatures, chests, Rift Stones
+    console.log(`editor: saved shared/maps/town.json (${map.props.length} props, ${map.decor.length} decor, ${map.enemySpawns.length} spawns); backup town-${stamp}.json`);
+    return send(200, { ok: true, backup: `town-${stamp}.json` });
+  }
+  send(404, { error: 'Not found.' });
+}
+
 const server = http.createServer((req, res) => {
+  { const bare0 = normPath(req.url.split('?')[0]);
+    if (EDITOR_PATH.test(bare0)) {
+      if (!DEV) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
+      if (bare0.startsWith('/editor/api/')) return void editorApi(req, res, bare0).catch(e => { console.error('editor api error:', e.message); if (!res.headersSent) { res.writeHead(500); res.end('{}'); } });
+      if (bare0 === '/editor' || bare0 === '/editor/') req.url = '/editor.html' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '');
+    } }
   if (req.url.startsWith('/api/')) return void api(req, res).catch(e => { console.error('api error:', e.message); if (!res.headersSent) { res.writeHead(500); res.end('{}'); } });
   // /dashboard: the content review page (dashboard.html)
   const bare = req.url.split('?')[0];

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ravenhold Map Editor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Cinzel:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/editor/editor.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><b>Ravenhold</b><i></i><em>Map Editor</em><span class="zone">Town &amp; wilds</span></div>
+    <div class="tools">
+      <button id="undo" title="Undo (Ctrl/Cmd+Z)">↶ Undo</button>
+      <button id="redo" title="Redo (Ctrl/Cmd+Shift+Z)">↷ Redo</button>
+      <button id="save" class="gold" title="Save to shared/maps/town.json (Ctrl/Cmd+S)">Save</button>
+      <button id="play" title="Save, then open the game with you at a spot you click">▶ Play here</button>
+      <span id="status"></span>
+    </div>
+    <div id="perf" class="perf"></div>
+  </header>
+  <div class="ed">
+    <aside class="pal">
+      <label class="search"><input id="search" type="search" placeholder="Search: type, kind, pack, id…" /></label>
+      <div id="palette"></div>
+    </aside>
+    <main class="mapwrap"><canvas id="map"></canvas><div id="hint" class="hint"></div><div id="coords" class="coords"></div></main>
+    <aside class="side">
+      <section><h3>Selection</h3><div id="props"></div></section>
+      <section><h3>Layers</h3><div id="layers"></div></section>
+      <section><h3>Warnings <small id="wcount"></small></h3><div id="warns"></div></section>
+      <section class="keys"><h3>Keys</h3><p>Drag to move · Shift-click or drag a box to select more · <b>Del</b> delete · <b>Ctrl/Cmd+D</b> duplicate · <b>R</b> / <b>Shift+R</b> rotate · <b>[</b> <b>]</b> size · arrows nudge · right-drag or Space-drag to pan · wheel to zoom · double-click a creature for its whole pack · <b>Esc</b> stop placing</p></section>
+    </aside>
+  </div>
+  <script type="module" src="/src/editor/editor.js"></script>
+</body>
+</html>

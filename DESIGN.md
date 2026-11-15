@@ -288,6 +288,39 @@ About 110 × 76 m, at a scale of 1 unit = 1 m.
 
 New zones follow the same pattern: a bounds rectangle, a navigation grid built from shared data, and portals (doors) linking them.
 
+### 3.3 Map files and the map editor (15 Nov 2026)
+- **Map files.** The town's editable lists live in `shared/maps/town.json`: buildings (12), props (54), decoration (62), streets (5), dirt paths (28), regions (11), chest spots (91) and creature spawns (687), one entry per line. `shared/world.js` imports it (`with { type: 'json' }`, Node and Vite alike) and exports the same names as before (`BUILDINGS`, `PROPS`, `DECOR`, `STREETS`, `DIRT_PATHS`, `REGIONS`, `ENEMY_SPAWNS`, plus `CHEST_SPOTS`), so nothing else changed. Walls, towers, portals, people, the pier, the clock and `buildGrid` stay in code.
+- **The move was checked:** every exported list and the walkable grids of the town and the tavern were dumped before and after (`tools/map-dump.mjs`) and were identical.
+- **One deliberate change:** wild chest spots were a random draw at each server start (`findChestSpots`). They are now one fixed draw of the same rule, written into the file (`chestSpots`), so they can be edited. `tools/gen-spawns.mjs` is retired; its packs are plain entries in the file.
+- **The map editor:** `/editor`, on a server started with `RAVENHOLD_DEV=1` only (`editor.html`, `src/editor/`). Without it, every editor path is a 404, checked decoded, case-folded and normalised, since the Mac's file system ignores case. The production build doesn't contain it.
+  - **The view:** the town and the wilds from above, at real size. Buildings, props (their collision shapes), decoration, chest spots and creatures are drawn in their own colours. The roads, regions, walls, people and portals are drawn for reference, and the walkable grid can be shown.
+  - **Editing:**
+    - select, shift-select or box-select; drag to move; arrows nudge
+    - **R** rotates decoration (props have no rotation: their collision is axis-aligned); **[ ]** sizes it
+    - Ctrl/Cmd+D duplicates; Delete removes; Ctrl/Cmd+Z undoes and Shift+Ctrl/Cmd+Z redoes
+    - a properties panel, layer toggles and a search
+    - buildings move but aren't added or removed
+  - **The palette:** every prop and decoration type, wood and iron chest spots, and every creature that isn't a boss, guardian or fixed thing, with the game's pictures where they exist. Creature packs take a kind, a level range and a size.
+  - **New lamps** come without a light, because each lamp light is a real PointLight. "Casts light" turns one on, and the counter flags it.
+  - **Warnings:**
+    - props overlapping each other or standing inside a building
+    - props on a road or path
+    - creatures, chest spots, people or portals that are blocked or can't be reached from the town's spawn (the game's own `buildGrid`)
+    - anything that would fail validation
+    - warnings about things already in the saved map are listed apart
+  - **The performance counter:**
+    - counts of each kind, and the lamp lights
+    - estimated draw calls in the busiest spot of the map, against the 600 budget. The costs were fitted to the game's own draw calls measured at 18 spots (a base of ~70, a building ~43, a prop ~6, a decoration ~2.5, a creature ~1.7, within ~24 × 20 m of the hero; mean error ~28 calls).
+    - the most creatures on one screen (~70 is the limit, see `PERFORMANCE.md`)
+    - each shows the change against the saved map
+  - **Save:**
+    - validates the map (`shared/maps/validate.js`: numbers, inside the zone, known types and kinds, level ranges) in the page and again on the server
+    - keeps a timestamped copy in `shared/maps/backups/` (not in git)
+    - writes the file in a fixed key order (`shared/maps/format.js`)
+    - the running dev server takes it at once (`applyTownMap` + `Sim.reloadTown`: the grid, creatures, chests and Rift Stones are rebuilt)
+    - open game pages reload with it (Vite)
+  - **Play here:** saves if needed, then opens the game with `?tp=x,z`. After joining, the game sends the dev `tp` command, which other servers ignore. Spots that are blocked or can't be reached are refused.
+
 ---
 
 ## 4. Gameplay
@@ -552,7 +585,7 @@ Speeds are in m/s. The player moves at 4.4 m/s (before boots and passives), so a
 - **Faster kills (13 Nov 2026):** weapons deal 10% more damage than they roll (`WEAPON_DMG` in `shared/items.js`, applied when damage is read, so weapons you already have get it too), and every creature has 10% less life (`ENEMY_HP` in `shared/sim.js`). Together, fights end about 18% sooner.
 - **Stronger skills, more potions (13 Nov 2026):** every skill does 15% more damage (`SKILL_DMG` in `shared/skills.js`; the skill tooltips show it), and potions drop 20% more often (`POTION_DROP` in `shared/items.js`): 2.2% of normal kills instead of 1.8%, 22.6% of elites instead of 18.8%, without fewer items.
 
-**Many more enemies (13 Nov 2026):** 127 to 274 creatures. `tools/gen-spawns.mjs` places 53 extra packs (147 creatures) and writes them into `shared/world.js` between its GENERATED markers:
+**Many more enemies (13 Nov 2026):** 127 to 274 creatures. (Since 15 Nov 2026 every spawn is a plain entry in `shared/maps/town.json`, edited in `/editor`; the tool below is retired.) `tools/gen-spawns.mjs` placed 53 extra packs (147 creatures) and writes them into `shared/world.js` between its GENERATED markers:
 - **Regions:** more wolf packs and bandit bands in every region, more lone bears in the bear regions.
 - **Between regions:** new wolf packs in the land between them, as tough as the regions either side.
 - **Placement:** every pack stands on walkable ground at least 7 m from any other. A pack only calls its own members for help, so neighbouring packs stay separate fights.

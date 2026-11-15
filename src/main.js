@@ -719,6 +719,8 @@ function enterGame(o) {   // from the landing page: { name, cls, look, key (gues
   net = connect({
     name: o.name, look: o.look | 0, cls: o.cls, key: o.key || null, token: o.token || null, char: o.char || null, create: o.create || null,
     onWelcome: (id, w) => { myId = id; landing.noteChar(w?.charId);
+      const tp = /^(-?[\d.]+),(-?[\d.]+)$/.exec(new URLSearchParams(location.search).get('tp') || '');   // ?tp=x,z: the map editor's "Play here" (dev servers only; others ignore it)
+      if (tp) { setTimeout(() => net.send({ t: 'dev', c: 'tp', x: +tp[1], z: +tp[2] }), 300); history.replaceState(null, '', location.pathname); }
       if (w?.loaded) { if (myKey) touchChar(myKey, { name: w.name, cls: w.cls, level: w.level }); log(`Welcome back, <b>${esc(w.name)}</b>.`, 'sys'); return; }
       log(FAN ? 'Welcome to Ravenhold. Strange green light flickers beyond the east gate…' : 'Welcome to Ravenhold. The harbourmaster is looking for a sellsword…', 'sys'); },
     onSnap, onMode: (m, msg) => {

@@ -1,3 +1,8 @@
+// RETIRED 15 Nov 2026: the town map moved to shared/maps/town.json, and the packs this tool placed are plain entries
+// there now (edit them in /editor on a dev server). It wrote between markers in shared/world.js that no longer exist,
+// so it stops here instead of doing anything. Kept for the record of how the packs were laid out (PLAN, GROW).
+console.error('tools/gen-spawns.mjs is retired: the enemy spawns are in shared/maps/town.json now; edit them in /editor (RAVENHOLD_DEV=1).');
+process.exit(1);
 // Places extra enemy packs across the wilds and writes them into shared/world.js (between the GENERATED markers).
 //   node tools/gen-spawns.mjs            (re-run after changing PLAN below; same seed → same places)
 // Each pack lands on a walkable spot inside its area, at least SPACE m from every other spawn (so packs don't merge into
