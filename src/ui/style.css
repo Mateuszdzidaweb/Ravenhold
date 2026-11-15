@@ -693,6 +693,26 @@ body.help-open .world-dark .help, .world-dark body.help-open .help { display: bl
 @keyframes ls-fill { from { transform: scaleX(0); } to { transform: scaleX(.9); } }
 #dgload .ls-tip { font: 15px 'Alegreya Sans', sans-serif; color: #9a8c74; margin: 18px auto 0; max-width: 520px; }
 #dgload .ls-tip b { font: 700 11px 'Cinzel', serif; letter-spacing: .2em; text-transform: uppercase; color: var(--ember); margin-right: 8px; }
+/* the painted scenes (Dark fantasy; src/ui/loading-screen.js PAINT): fade in over the SVG art when loaded, drift slowly closer */
+#dgload .ls-paint { position: absolute; inset: 0; overflow: hidden; }
+#dgload .ls-paint img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; opacity: 0; transition: opacity .5s; transform: scale(1.02); }
+#dgload.painted .ls-paint img { opacity: 1; }
+#dgload.on .ls-paint img { animation: ls-drift 14s ease-out forwards; }
+@keyframes ls-drift { from { transform: scale(1.02); } to { transform: scale(1.09) translateY(-1%); } }
+#dgload .ls-paint::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.25) 0%, transparent 22%, transparent 48%, rgba(4,4,6,.82) 78%, rgba(4,4,6,.95) 100%); }
+#dgload[data-kind=death] .ls-paint::after { background: radial-gradient(ellipse at 50% 42%, transparent 25%, rgba(90,8,4,.55) 75%), linear-gradient(180deg, transparent 45%, rgba(8,2,2,.9) 80%); }
+#dgload[data-kind^=tp] .ls-paint::after { background: radial-gradient(ellipse at 50% 42%, rgba(90,170,255,.28), transparent 45%), linear-gradient(180deg, transparent 45%, rgba(3,5,12,.9) 80%); }
+#dgload.painted .ls-art { opacity: 0; transition: opacity .5s; }
+/* the loading bar: a framed bar, wider over the paintings */
+#dgload .ls-load { font: 700 12px 'Cinzel', serif; letter-spacing: .3em; text-transform: uppercase; color: var(--ember); opacity: .85; margin: 0 0 8px; }
+#dgload .ls-load i { font-style: normal; animation: ls-dot 1.2s infinite; opacity: .2; }
+#dgload .ls-load i:nth-child(2) { animation-delay: .2s; } #dgload .ls-load i:nth-child(3) { animation-delay: .4s; }
+@keyframes ls-dot { 40% { opacity: 1; } }
+#dgload.done .ls-load { visibility: hidden; }
+#dgload[data-paint] .ls-card { width: min(900px, calc(100% - 32px)); }   /* room for a long name on one line */
+#dgload[data-paint] .ls-bar { width: min(720px, 100%); height: 10px; border: 1px solid rgba(240,210,150,.45); border-radius: 5px; padding: 2px; background: rgba(0,0,0,.65); box-shadow: 0 0 0 1px rgba(0,0,0,.8), 0 0 18px rgba(0,0,0,.9); }
+#dgload[data-paint] .ls-bar i { border-radius: 3px; background: linear-gradient(90deg, #8a5a20, var(--ember) 85%, #fff); }
+#dgload[data-paint=glacier] .ls-bar i, #dgload[data-paint=frostfang] .ls-bar i { background: linear-gradient(90deg, #2a6a9a, #9ad6ff 85%, #fff); }
 @media (max-width: 600px) { #dgload .ls-sub { font-size: 17px; } #dgload .ls-facts { font-size: 14px; } #dgload .ls-orn span { width: 60px; } }
 
 /* the forge (a tab at Oswin the Smith) */

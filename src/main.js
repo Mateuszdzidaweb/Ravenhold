@@ -700,7 +700,8 @@ function handleEvent(e) {
         const back = e.via === 'tpback', dgz = back ? DGN(e.zone) : DGN(myZone), cave = !!dgz;
         loadScreen.show(back ? 'tpback' : 'tptown', { title: back ? (cave ? dgz.name : placeName(lastTpFar?.[3], lastTpFar?.[4])) : 'Ravenhold', cave, dg: dgz });
         if (e.zone === myZone) loadScreen.hide(); }
-      else if (mine && (DGN(e.zone) || DGN(myZone))) { const dgz = DGN(e.zone) || DGN(myZone); loadScreen.show(DGN(e.zone) ? 'enter' : dgPhase === 'done' ? 'cleared' : 'leave', { dg: dgz }); if (e.zone === myZone) setTimeout(() => loadScreen.hide(), 900); }   // a fresh copy of the dungeon you're in: no zone change will hide it if (mine) { $('fade').style.opacity = 1; setTimeout(() => $('fade').style.opacity = 0, 280); } break;
+      else if (mine && (DGN(e.zone) || DGN(myZone))) { const dgz = DGN(e.zone) || DGN(myZone); loadScreen.show(DGN(e.zone) ? 'enter' : dgPhase === 'done' ? 'cleared' : 'leave', { dg: dgz }); if (e.zone === myZone) setTimeout(() => loadScreen.hide(), 900); }   // (a fresh copy of the dungeon you're in: no zone change will hide it)
+      if (mine) { $('fade').style.opacity = 1; setTimeout(() => $('fade').style.opacity = 0, 280); } break;   // (this break was lost inside the comment above from 14 Nov: leaving a dungeon fell through to 'respawn' and showed the death screen)
     case 'respawn': if (mine && e.cp) { const dgz = DGN(myZone); loadScreen.show('death', { dg: dgz, cp: true }); setTimeout(() => loadScreen.hide(), 1800); log('You wake at the Ice Gate. Everything you have done here stays done.', 'sys'); }   // a dungeon checkpoint: same copy, back at its gate
     else if (mine) { if (DGN(myZone)) { const dgz = DGN(myZone); loadScreen.show('death', { dg: dgz }); log(`You wake outside ${dgz.name}. Going back in starts it afresh.`, 'sys'); }   // died in a dungeon
       $('fade').style.opacity = 1; setTimeout(() => $('fade').style.opacity = 0, 300); } break;

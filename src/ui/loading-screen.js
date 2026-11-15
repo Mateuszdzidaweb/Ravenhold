@@ -6,6 +6,23 @@
 // while the cave is being built on the main thread; when hidden the whole thing is display: none (nothing animates).
 import { CAVE, CAVE_MONSTERS } from '../../shared/dungeon.js';
 import { REGIONS } from '../../shared/world.js';
+import { THEME } from '../theme.js';
+
+// Painted scenes (15 Nov 2026, the user's art; Dark fantasy only): the place you're going to, behind the card. The SVG
+// art below stays underneath, for the moment before a painting has loaded (and for the other themes).
+// public/img/loading/*.webp, 1672x941, 240-310 KB each; fetched in the background a few seconds after the game starts.
+const PAINT = THEME.id === 'dark' ? { glacier: '/img/loading/glacier.webp', cave: '/img/loading/cave.webp', town: '/img/loading/town.webp', wilds: '/img/loading/wilds.webp', frostfang: '/img/loading/frostfang.webp' } : null;
+// the colour of the motes drifting up over each painting
+const PAINT_MOTE = { glacier: '#eaf6ff', frostfang: '#eaf6ff', cave: '#ffb25a', town: '#ffc870', wilds: '#fff0b0' };
+// which painting: where you'll be when the screen lifts
+function paintFor(kind, opt) {
+  const ice = opt.dg?.key === 'glacier';
+  if (kind === 'enter') return ice ? 'glacier' : 'cave';                        // into the dungeon
+  if (kind === 'tptown') return 'town';                                         // a town portal home
+  if (kind === 'tpback') return opt.cave ? (ice ? 'glacier' : 'cave') : 'wilds'; // back through the portal
+  if (kind === 'death') return opt.cp ? 'glacier' : ice ? 'frostfang' : 'wilds'; // woken at the Ice Gate, or outside the door
+  return ice ? 'frostfang' : 'wilds';                                           // leaving (or clearing) it: outside its door
+}
 
 const BOSS = 'The Hollow King';
 const TIPS = {
@@ -114,11 +131,15 @@ function art(K, seed) {
 export function makeLoadingScreen() {
   const el = document.getElementById('dgload'); el.innerHTML = '';
   const bg = document.createElement('div'); bg.className = 'ls-art'; el.appendChild(bg);
+  const paint = document.createElement('div'); paint.className = 'ls-paint'; el.appendChild(paint);
+  const img = document.createElement('img'); img.alt = ''; img.decoding = 'async'; paint.appendChild(img);
+  img.onload = () => el.classList.add('painted');
+  if (PAINT) setTimeout(() => { for (const u of Object.values(PAINT)) { const i = new Image(); i.decoding = 'async'; i.src = u; } }, 4000);   // into the browser's cache, so the first screen shows its painting at once
   const embers = document.createElement('div'); embers.className = 'ls-embers'; el.appendChild(embers);
   for (let i = 0; i < 26; i++) { const e = document.createElement('i'); const R = Math.random;
     e.style.cssText = `left:${(8 + R() * 84).toFixed(1)}%;animation-duration:${(4 + R() * 5).toFixed(2)}s;animation-delay:${(-R() * 8).toFixed(2)}s;--dx:${((R() - 0.5) * 140).toFixed(0)}px;--s:${(0.5 + R()).toFixed(2)}`; embers.appendChild(e); }
   const card = document.createElement('div'); card.className = 'ls-card'; el.appendChild(card);
-  card.innerHTML = '<div class="ls-label"></div><h1></h1><div class="ls-orn"><span></span><b>◆</b><span></span></div><p class="ls-sub"></p><p class="ls-facts"></p><div class="ls-bar"><i></i></div><p class="ls-tip"></p>';
+  card.innerHTML = '<div class="ls-label"></div><h1></h1><div class="ls-orn"><span></span><b>◆</b><span></span></div><p class="ls-sub"></p><p class="ls-facts"></p><div class="ls-load">Loading<i>.</i><i>.</i><i>.</i></div><div class="ls-bar"><i></i></div><p class="ls-tip"></p>';
   const q = c => card.querySelector(c), arts = {};
   let shownAt = 0, hideT = 0, goneT = 0, minMs = 1500;
   // the place outside the cave mouth, by the world map's regions
@@ -131,6 +152,8 @@ export function makeLoadingScreen() {
       const iceArt = opt.dg?.key === 'glacier' && ICE[kind], K = iceArt ? { ...(KINDS[kind] || KINDS.enter), ...ICE[kind] } : KINDS[kind] || KINDS.enter; clearTimeout(hideT); clearTimeout(goneT);
       bg.innerHTML = arts[kind + (iceArt ? '-ice' : '')] ||= art(K, 1000 + Object.keys(KINDS).indexOf(kind) * 77);
       el.style.setProperty('--ember', K.ember); el.style.setProperty('--glow', K.glow); el.dataset.kind = kind;
+      if (PAINT) { const p = paintFor(kind, opt), src = PAINT[p]; el.dataset.paint = p; el.style.setProperty('--ember', PAINT_MOTE[p] || K.ember);
+        if (!img.src.endsWith(src)) { el.classList.remove('painted'); img.src = src; } else if (img.complete) el.classList.add('painted'); }
       q('.ls-label').textContent = K.label;
       const DG = opt.dg || CAVE, ice = DG.key === 'glacier';
       q('h1').textContent = opt.title || (kind === 'enter' || kind === 'death' ? DG.name : kind === 'tptown' ? 'Ravenhold' : outsideOf(DG));
