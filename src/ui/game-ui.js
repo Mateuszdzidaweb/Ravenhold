@@ -1,7 +1,7 @@
 // In-game interface: character/inventory, vendors, active skill tree, passive tree, hotbar, tooltips, drag & drop.
 // The UI never changes game state itself — every action is a request to the server.
 import { BELT, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats } from '../../shared/items.js';
-import { SLOTS, RARITY, BASES, POTIONS, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, itemQuality, qualityTier, canReroll, rerollCost } from '../../shared/items.js';
+import { SLOTS, RARITY, BASES, POTIONS, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, AFFIXES, itemQuality, qualityTier, canReroll, rerollCost } from '../../shared/items.js';
 import { ATTR, BRANCHES, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
 import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
 import { VENDORS } from '../../shared/world.js';
@@ -158,12 +158,12 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (!L.length && !sets.length) return '';
     return `<div class="box"><h4>${ui(MI.crest)}Set &amp; Legendary</h4>${sets.map(([id, n]) => `<div class="srow"><span style="color:${SETS[id].color}">${SETS[id].name}</span><b>${n}/${Object.keys(SETS[id].pieces).length}</b></div>` + Object.entries(SETS[id].text).map(([need, t]) => `<div class="srow sbon ${n >= +need ? 'on' : ''}"><span>(${need}) ${t}</span></div>`).join('')).join('')}${L.map(l => `<div class="srow sleg"><span><b>${l.name}</b>: ${l.desc}</span></div>`).join('')}</div>`;
   };
-  const itemTipHtml = (it, mode) => {
+  const itemTipHtml = (it, mode, cmp = true) => {
     const R = RARITY[it.rarity], me = S.me, B = BASES[it.base], SET = it.set && SETS[it.set];
     let h = `<div class="tn" style="color:${SET ? SET.color : R.color}">${esc(itemName(it))}${it.qty > 1 ? ` ×${it.qty}` : ''}</div><div class="tr">${it.slot === 'potion' ? 'Potion' : `${SET ? 'Set' : R.name} ${B?.label || ''}`}</div>`;
     const q = itemQuality(it);
     if (q != null) {   // its quality, and against what you wear in that slot
-      const cur = mode !== 'equipped' && S.me?.equip?.[it.slot], cq = cur && cur.uid !== it.uid ? itemQuality(cur) : null, d = cq == null ? null : q - cq;
+      const cur = cmp && mode !== 'equipped' && S.me?.equip?.[it.slot], cq = cur && cur.uid !== it.uid ? itemQuality(cur) : null, d = cq == null ? null : q - cq;
       h += `<div class="tqual q-${qualityTier(q)}">Quality ${q}%${q >= 100 ? ' · Perfect' : ''}${d ? ` <small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d)}% vs worn</small>` : ''}</div>`;
     }
     if (it.slot !== 'potion') {
@@ -180,19 +180,57 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     }
     if (mode === 'buy') h += `<div class="tsep"></div><div class="tprice">Buy: ${buyPrice(it)} gold</div>`;
     else if (mode === 'sell') h += `<div class="tsep"></div><div class="tprice">Sells for ${sellPrice(it)} gold · right-click to sell</div>`;
-    else if (mode === 'inv') h += `<div class="thint">Right-click to ${it.slot === 'potion' ? 'drink' : 'equip'} · drag to the ground to drop</div>`;
+    else if (mode === 'inv') h += `<div class="thint">${!AUTO_CMP && !cmp && it.slot !== 'potion' ? 'Click to compare · ' : ''}Right-click to ${it.slot === 'potion' ? 'drink' : 'equip'} · drag to the ground to drop</div>`;
     return h;
+  };
+  // 16 Nov 2026 (Dark fantasy): hovering an item shows its own stats only; click it in the bag and choose "Compare with
+  // current" to see it beside what you wear, with what would change. Classic and High fantasy keep comparing on hover.
+  const AUTO_CMP = THEME.id !== 'dark';
+  const signedAffix = (k, d) => { const t = AFFIXES[k].label(Math.abs(d)), sg = d > 0 ? '+' : '−'; return t.includes('+') ? t.replace('+', sg) : t.replace(/\d+(\.\d+)?/, m => sg + m); };
+  const r1 = v => Math.round(v * 100) / 100;
+  // what equipping `it` instead of `cur` changes, line by line (green gained, red lost)
+  const diffHtml = (it, cur) => {
+    const a = forged(it), b = forged(cur), sa = it.stats || {}, sb = cur.stats || {}, L = [];
+    const line = (d, t) => { if (d) L.push(`<div class="tdiff ${d > 0 ? 'up' : 'down'}">${t}</div>`); };
+    if (a.dmgMin != null || b.dmgMin != null) { const d = Math.round(((a.dmgMin || 0) + (a.dmgMax || 0)) / 2 - ((b.dmgMin || 0) + (b.dmgMax || 0)) / 2); line(d, `${d > 0 ? '+' : '−'}${Math.abs(d)} average Damage`);
+      const s2 = r1((sa.aps || 0) - (sb.aps || 0)); line(s2, `${s2 > 0 ? '+' : '−'}${Math.abs(s2)} Attacks per second`); }
+    if (a.armor != null || b.armor != null) { const d = (a.armor || 0) - (b.armor || 0); line(d, `${d > 0 ? '+' : '−'}${Math.abs(d)} Armour`); }
+    for (const k of new Set([...Object.keys(a.mods), ...Object.keys(b.mods)])) if (AFFIXES[k]) { const d = r1((a.mods[k] || 0) - (b.mods[k] || 0)); line(d, signedAffix(k, d)); }
+    if (it.leg !== cur.leg) { if (cur.leg && LEGENDARIES[cur.leg]) L.push(`<div class="tdiff down">Lose ${esc(LEGENDARIES[cur.leg].name)}'s effect</div>`); if (it.leg && LEGENDARIES[it.leg]) L.push(`<div class="tdiff up">Gain ${esc(LEGENDARIES[it.leg].name)}'s effect</div>`); }
+    return `<div class="tsep"></div><div class="tcmp">If you equip this</div>${L.join('') || '<div class="tdiff">No change</div>'}`;
   };
   // while an item is compared with what you wear, that equipped slot glows in the Character window
   const markCompared = slot => { document.querySelectorAll('.eq.cmp').forEach(d => d.classList.remove('cmp')); if (slot) document.querySelectorAll(`.eq[data-i="${slot}"]`).forEach(d => d.classList.add('cmp')); };
-  const showItemTip = (it, e, mode) => {
-    tip.innerHTML = itemTipHtml(it, mode); tip.style.display = 'block';
-    const cur = it.slot !== 'potion' && mode !== 'equipped' && S.me?.equip?.[it.slot];
-    if (cur && cur.uid !== it.uid) { tip2.innerHTML = '<div class="teq">Currently equipped</div>' + itemTipHtml(cur, 'equipped'); tip2.style.display = 'block'; markCompared(it.slot); } else { tip2.style.display = 'none'; markCompared(null); }
+  let pinned = false;   // a comparison the player asked for: stays until a click elsewhere or Esc
+  const showItemTip = (it, e, mode, cmp = AUTO_CMP || mode === 'buy') => {
+    if (pinned) return;
+    const cur = cmp && it.slot !== 'potion' && mode !== 'equipped' && S.me?.equip?.[it.slot], both = cur && cur.uid !== it.uid;
+    tip.innerHTML = itemTipHtml(it, mode, cmp) + (both && !AUTO_CMP ? diffHtml(it, cur) : ''); tip.style.display = 'block';
+    if (both) { tip2.innerHTML = '<div class="teq">Currently equipped</div>' + itemTipHtml(cur, 'equipped'); tip2.style.display = 'block'; markCompared(it.slot); } else { tip2.style.display = 'none'; markCompared(null); }
     placeTip(e);
   };
-  const showTextTip = (html, e) => { tip.innerHTML = html; tip.style.display = 'block'; tip2.style.display = 'none'; placeTip(e); };
-  const hideTip = () => { tip.style.display = 'none'; tip2.style.display = 'none'; markCompared(null); };
+  const showTextTip = (html, e) => { if (pinned) return; tip.innerHTML = html; tip.style.display = 'block'; tip2.style.display = 'none'; placeTip(e); };
+  const hideTip = () => { if (pinned) return; tip.style.display = 'none'; tip2.style.display = 'none'; markCompared(null); };
+  // the click menu on a bag item, and the pinned comparison it opens
+  const imenu = el('div', 'imenu'); document.body.appendChild(imenu);
+  const closeMenu = () => { imenu.style.display = 'none'; };
+  const unpin = () => { if (!pinned) return; pinned = false; tip.classList.remove('pinned'); tip2.classList.remove('pinned'); hideTip(); };
+  function compareAt(it, mode, cell) {
+    const r = cell.getBoundingClientRect(); unpin();
+    showItemTip(it, { clientX: r.right - 10, clientY: r.top - 6 }, mode, true);
+    tip.insertAdjacentHTML('beforeend', '<div class="thint">Click anywhere or press Esc to close</div>');
+    placeTip({ clientX: r.right - 10, clientY: r.top - 6 });
+    pinned = true; tip.classList.add('pinned'); tip2.classList.add('pinned');
+  }
+  function itemMenu(it, mode, cell, e) {
+    const cur = S.me?.equip?.[it.slot], can = !!cur && cur.uid !== it.uid;
+    imenu.innerHTML = `<button data-a="cmp"${can ? '' : ' disabled'}>${ui(MI.swords)}${can ? 'Compare with current' : `Nothing worn to compare`}</button>`;
+    imenu.style.display = 'block';
+    const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px';
+    imenu.querySelector('[data-a=cmp]').onclick = () => { closeMenu(); if (can) compareAt(it, mode, cell); };
+  }
+  addEventListener('pointerdown', e => { if (imenu.contains(e.target)) return; closeMenu(); unpin(); }, true);
+  addEventListener('keydown', e => { if (e.key === 'Escape' && (pinned || imenu.style.display === 'block')) { closeMenu(); unpin(); e.stopImmediatePropagation(); } }, true);
 
   // ---------------- windows
   // Windows can be dragged by their title bar; positions are remembered per window (double-click the title to reset).
@@ -318,7 +356,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       if (live) { ghost.style.left = ev.clientX - 22 + 'px'; ghost.style.top = ev.clientY - 22 + 'px'; } };
     const up = ev => {
       removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
-      if (!live) return; ghost.style.display = 'none'; S.drag = null; mark(false);
+      if (!live) { payload.onClick?.(ev); return; } ghost.style.display = 'none'; S.drag = null; mark(false);
       const t = document.elementFromPoint(ev.clientX, ev.clientY), cell = t?.closest('[data-c],[data-bar],[data-drop]');
       if (payload.skill) { if (cell?.dataset.bar && BAR_KEYS.includes(cell.dataset.bar)) send({ t: 'bind', key: cell.dataset.bar, s: payload.skill }); return; }
       if (payload.barKey) { if (cell?.dataset.bar && BAR_KEYS.includes(cell.dataset.bar)) send({ t: 'bind', key: cell.dataset.bar, s: S.me.bar[payload.barKey] }); else if (!cell) send({ t: 'bind', key: payload.barKey, s: null }); return; }
@@ -340,8 +378,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function bindItemCell(d, it, from, mode) {
     if (!it) return;
     d.addEventListener('pointerenter', e => showItemTip(it, e, S.vendor && S.venTab !== 'forge' && from.c === 'inv' ? 'sell' : mode)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
-    d.addEventListener('pointerdown', e => { if (e.button === 0) startDrag(e, { from, item: it }, cellHtml(it)); });
-    d.addEventListener('contextmenu', e => { e.preventDefault(); hideTip();
+    const onClick = !AUTO_CMP && from.c === 'inv' && it.slot !== 'potion' ? ev => { hideTip(); itemMenu(it, mode, d, ev); } : null;
+    d.addEventListener('pointerdown', e => { if (e.button === 0) startDrag(e, { from, item: it, onClick }, cellHtml(it)); });
+    d.addEventListener('contextmenu', e => { e.preventDefault(); closeMenu(); unpin(); hideTip();
       if (S.vendor && S.venTab === 'forge') { S.forge = { uid: it.uid, res: null }; render(); }   // forge open: right-click puts it on the anvil
       else if (from.c === 'eq') send({ t: 'inv', op: 'unequip', slot: from.i });
       else if (S.vendor) send({ t: 'inv', op: 'sell', v: S.vendor.id, i: from.i });

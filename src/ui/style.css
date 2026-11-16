@@ -967,3 +967,11 @@ img.skart { display: block; width: 100%; height: 100%; object-fit: contain; poin
 .sall { display: block; margin: 22px auto 6px; padding: 7px 16px; font: 600 13px 'Cinzel'; color: #e8dcc0; background: linear-gradient(#2a1f14, #120d08); border: 1px solid #8a6a3a; cursor: pointer; }
 .sall svg { width: 16px; height: 16px; vertical-align: -3px; } .sall:disabled { opacity: .45; cursor: default; }
 .loot.mat.gstone { text-shadow: 0 0 6px #f2c84a88, 0 1px 2px #000; }
+
+/* 16 Nov 2026: comparing on request (Dark fantasy). The click menu on a bag item, and what equipping it would change */
+.imenu { position: fixed; display: none; z-index: 95; min-width: 180px; padding: 4px; background: #0e0c0af5; border: 1px solid #5a4a32; box-shadow: 0 0 0 1px #000, 0 8px 24px #000c; }
+.imenu button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; background: none; border: none; color: #e8dcc0; font: 600 14px 'Alegreya Sans', sans-serif; text-align: left; cursor: pointer; }
+.imenu button .mi { width: 15px; height: 15px; color: #c8a25a; } .imenu button:hover:not(:disabled) { background: #2a2216; color: #fff2d0; } .imenu button:disabled { color: #6a604c; cursor: default; }
+.tip .tcmp { color: #e8c890; font: 600 12.5px 'Cinzel', serif; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 2px; }
+.tip .tdiff { color: #a89e88; } .tip .tdiff.up { color: #7ee07a; } .tip .tdiff.down { color: #e0705a; }
+.tip.pinned { border-color: #8a6a3a; }
