@@ -583,9 +583,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     }
     const resHtml = res?.reroll ? `<div class="fres ${res.to >= res.from ? 'ok' : 'bad'}">Rerolled: quality ${res.from}% → ${res.to}%</div>` : res ? `<div class="fres ${res.ok ? 'ok' : 'bad'}">${res.ok ? `Success! ${esc(res.name)}` : `The forging failed — ${up0(res)}`}</div>` : '';
     if (THEME.id === 'dark') b.innerHTML = venTabs() + `<div class="fw-main">
-        <div class="fw-scene"><i class="fw-glow"></i>${FW_SCENE}
+        <div class="fw-scene"><i class="fw-glow"></i>
           <div class="anvil fw-slot${it ? ' full' : ''}" data-drop="anvil">${it ? cellHtml(it) : FW_ANVIL}</div>
-          <div class="fw-plate">${it ? `<h3 style="color:${RARITY[it.rarity].color}">${esc(itemName(it))}</h3><div class="fw-dvd"><i></i></div><p>Right-click the anvil to take it off, or drag another item here.</p>`
+          <div class="fw-plate">${it ? `<h3 class="nm" style="color:${RARITY[it.rarity].color}">${esc(itemName(it))}</h3><div class="fw-dvd"><i></i></div><p>Right-click the anvil to take it off, or drag another item here.</p>`
             : '<h3>Drag an item here</h3><div class="fw-dvd"><i></i></div><p>Drop equipment from your inventory to inspect upgrades, or right-click it in your bag.</p>'}</div></div>
         <div class="fw-card">${it ? `<div class="fcard">${resHtml}${card}</div>` : `<div class="fw-ready">${FW_READY}<h3>Ready when you are</h3><div class="fw-dvd"><i></i></div><p>Place an item on the anvil to view its stats, upgrade costs and success chance.</p></div>`}</div>
       </div>` + goldLine(me);
@@ -598,29 +598,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     b.querySelector('.fgo')?.addEventListener('click', () => { const G = findItem(S.forge.uid); if (G) send({ t: 'inv', op: 'forge', a: G.at }); });
     b.querySelector('.frr')?.addEventListener('click', () => { const G = findItem(S.forge.uid); if (G) send({ t: 'inv', op: 'reroll', a: G.at }); });
   }
-  // the workshop's drawings (no painting yet): the anvil in the slot, the one over "Ready when you are", and the scene's
-  // big anvil on its stump, lit from the forge on the left
+  // the anvil drawn in the slot and over "Ready when you are" (the scene itself is the painting, public/img/forge/workshop.webp)
   const FW_ANVIL = `<svg class="fw-ic" viewBox="0 0 64 64"><path d="M8 30h30q10 0 18-6v6q-6 8-18 8h-2v6l6 8H18l6-8v-6h-4q-10 0-12-8z" fill="currentColor"/><path d="M36 10l14 14-5 5L31 15z" fill="currentColor"/><path d="M41 25L26 40" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M14 22l-4-5M20 18l-1-6M8 27l-6-2" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>`;
   const FW_READY = `<svg class="fw-ric" viewBox="0 0 120 90"><path d="M60 4v14M40 12l7 10M80 12l-7 10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M12 38h66q16 0 30-10v10q-10 14-30 14h-4v10l10 14H38l10-14V52h-8q-24 0-28-14z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>`;
-  const FW_SCENE = `<svg class="fw-art" viewBox="0 0 480 420" preserveAspectRatio="xMidYMax meet"><defs>
-      <linearGradient id="fwIron" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a3a2c"/><stop offset=".25" stop-color="#2a221b"/><stop offset="1" stop-color="#120e0b"/></linearGradient>
-      <linearGradient id="fwFace" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c8783a"/><stop offset=".55" stop-color="#7a4a26"/><stop offset="1" stop-color="#3a2a1c"/></linearGradient>
-      <linearGradient id="fwWood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5a3a22"/><stop offset=".45" stop-color="#3a2616"/><stop offset="1" stop-color="#1c120a"/></linearGradient>
-      <radialGradient id="fwFire" cx=".5" cy="1" r="1"><stop offset="0" stop-color="#ffd27a"/><stop offset=".3" stop-color="#f07a26"/><stop offset=".65" stop-color="#7a2a0c"/><stop offset="1" stop-color="#1a0a04"/></radialGradient></defs>
-    <path d="M14 250V138q0-58 70-58t70 58v112z" fill="#2a2018" stroke="#3e3022" stroke-width="3"/>
-    <path d="M14 138q0-58 70-58t70 58" fill="none" stroke="#140e0a" stroke-width="2" stroke-dasharray="14 4"/>
-    <path d="M36 250V146q0-40 48-40t48 40v104z" fill="url(#fwFire)"/>
-    <path class="fw-flame" d="M52 236q-6-30 10-48 2 18 12 22-4-26 14-44 0 26 16 36 8-14 4-26 16 20 10 60z" fill="#ffb24a" opacity=".85"/>
-    <path d="M40 236h88M48 228l20 8M120 226l-20 10" stroke="#1a0c06" stroke-width="5" stroke-linecap="round"/>
-    <ellipse cx="240" cy="404" rx="210" ry="18" fill="#000" opacity=".55"/>
-    <path d="M110 330h260v70q-130 22-260 0z" fill="url(#fwWood)"/><ellipse cx="240" cy="330" rx="130" ry="16" fill="#4a3220"/><ellipse cx="240" cy="330" rx="112" ry="11" fill="#2e1e12"/>
-    <path d="M140 338v62M172 342v64M206 344v66M240 345v66M274 344v66M308 342v64M340 338v62" stroke="#140c06" stroke-width="2" opacity=".7"/>
-    <path d="M184 332l12-20h88l12 20z" fill="url(#fwIron)"/>
-    <path d="M30 238q40-10 90-12h300q30 0 40 8v44q-6 30-36 36H120q-50-6-90-76z" fill="url(#fwIron)"/>
-    <path d="M30 238q40-10 90-12h300q30 0 40 8v44q-6 30-36 36H120q-50-6-90-76z" fill="none" stroke="#0a0806" stroke-width="2"/>
-    <path d="M30 238q40-10 90-12h300q30 0 40 8" fill="none" stroke="url(#fwFace)" stroke-width="5" stroke-linecap="round"/>
-    <path d="M58 246q30 8 62 8h296" fill="none" stroke="#6a4a30" stroke-width="1.5" opacity=".6"/>
-    <path d="M120 226h300q30 0 40 8l-6 4q-8-5-34-5H120z" fill="#000" opacity=".25"/></svg>`;
   const up0 = r => r.up === r.from ? `${esc(r.name)} is unchanged` : `it fell back to +${r.up}`;
 
   // ---------------- active skill tree
