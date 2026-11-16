@@ -975,3 +975,44 @@ img.skart { display: block; width: 100%; height: 100%; object-fit: contain; poin
 .tip .tcmp { color: #e8c890; font: 600 12.5px 'Cinzel', serif; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 2px; }
 .tip .tdiff { color: #a89e88; } .tip .tdiff.up { color: #7ee07a; } .tip .tdiff.down { color: #e0705a; }
 .tip.pinned { border-color: #8a6a3a; }
+
+/* 16 Nov 2026: Oswin's window in Dark fantasy (the user's design concept): a centred title with a subtitle, framed tabs, a
+   materials bar along the bottom; the Forge tab widens into a workshop (the anvil scene on the left, the upgrade card right) */
+.smith-dk .gwh { justify-content: center; position: relative; padding: 10px 44px 8px; background: linear-gradient(#211a12, #0e0b08); border-bottom: 1px solid #5a4630; }
+.smith-dk .gwh > span { display: flex; align-items: center; justify-content: center; gap: 14px; flex: 1; }
+.smith-dk .gwh .ttl { display: flex; flex-direction: column; align-items: center; line-height: 1.1; } .smith-dk .gwh .ttl b { font: 700 21px 'Cinzel', serif; color: #f0dcae; letter-spacing: 1.5px; text-shadow: 0 2px 6px #000; }
+.smith-dk .gwh .ttl small { font: 500 13.5px 'Alegreya Sans', sans-serif; color: #cdbf9e; letter-spacing: .5px; margin-top: 2px; }
+.smith-dk .gwh .fl { flex: 0 1 90px; height: 1px; background: linear-gradient(90deg, transparent, #a8844a); } .smith-dk .gwh .fl:last-child { transform: scaleX(-1); }
+.smith-dk .gwh .gx { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
+.smith-dk .vtabs { gap: 10px; margin: 0 -2px 10px; padding: 0 6% 8px; border-bottom: 1px solid #3a3022; }
+.smith-dk .vtabs button { padding: 7px 0; background: linear-gradient(#1a1510, #0e0b08); border: 1px solid #4a3c2a; border-radius: 3px; color: #cdbf9e; font: 700 15px 'Cinzel', serif; letter-spacing: 1.5px; text-transform: uppercase; box-shadow: inset 0 0 10px #000; }
+.smith-dk .vtabs button:hover { color: #f0e2bc; border-color: #7a6040; }
+.smith-dk .vtabs button.sel { background: linear-gradient(#5a3a16, #2e1c0a); border-color: #e0a84a; color: #ffe6b0; box-shadow: 0 0 12px #e0a84a66, inset 0 0 10px #0008; text-shadow: 0 0 8px #ffb84a88; }
+.goldline.fw-foot { justify-content: center; gap: 0; margin: 10px -12px -12px; padding: 9px 12px; border-top: 1px solid #3a3022; background: linear-gradient(#120f0b, #0a0806); font: 500 15.5px 'Alegreya Sans', sans-serif; color: #e8dcc0; }
+.fw-foot > span { display: inline-flex; align-items: center; gap: 7px; margin: 0 !important; } .fw-foot > i { width: 1px; height: 22px; margin: 0 22px; background: #4a3c2a; }
+.fw-foot svg { width: 22px !important; height: 22px !important; } .fw-foot b { color: #f2d24a; font-weight: 700; } .fw-foot .mats b { color: #f0e8d8; } .fw-foot .mats.g { color: #8fe08a; } .fw-foot .mats.g b { color: #f2c84a; }
+.gwin.left.fw-wide { width: min(900px, calc(100vw - 600px)); min-width: 640px; }
+.fw-main { display: flex; gap: 10px; height: 430px; }
+.fw-scene { position: relative; flex: 1.15; min-width: 0; overflow: hidden; border: 1px solid #2e2418; border-radius: 3px;
+  background: radial-gradient(ellipse 45% 40% at 18% 40%, #b8501a66, transparent 70%), radial-gradient(ellipse 80% 60% at 50% 30%, #3a2a1c, transparent 75%),
+    repeating-linear-gradient(0deg, #0000 0 26px, #0006 26px 28px), linear-gradient(#22190f 0 62%, #14100b 62% 100%); box-shadow: inset 0 0 60px #000; }
+.fw-glow { will-change: opacity; position: absolute; left: -10%; top: 12%; width: 60%; height: 60%; border-radius: 50%; background: radial-gradient(#ff8a2a55, transparent 65%); animation: fwflick 3.2s ease-in-out infinite alternate; pointer-events: none; }
+@keyframes fwflick { 0% { opacity: .65; } 40% { opacity: 1; } 70% { opacity: .8; } 100% { opacity: .95; } }
+.fw-art { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; pointer-events: none; }
+.fw-slot.anvil { position: absolute; left: 50%; top: 9%; width: 132px; height: 132px; margin: 0 0 0 -66px; border: 2px dashed #e8b45a; border-radius: 10px; background: radial-gradient(#2a2016, #120e0a); box-shadow: 0 0 0 2px #0008, 0 0 26px #e09a3a99, inset 0 0 18px #000; color: #b8a27a; }
+.fw-slot.anvil.full { border-style: solid; } .fw-slot .fw-ic { width: 66px; height: 66px; } .fw-slot .it { transform: scale(1.9); }
+.fw-plate { position: absolute; left: 20%; right: 8%; top: 56%; text-align: center; color: #e8dcc0; }
+.fw-plate h3, .fw-ready h3 { margin: 0; font: 700 22px 'Cinzel', serif; color: #f6ead0; text-shadow: 0 2px 6px #000; }
+.fw-plate p { margin: 4px 0 0; font-size: 13px; line-height: 1.35; color: #d8ccb0; text-shadow: 0 1px 3px #000; }
+.fw-dvd { display: flex; align-items: center; justify-content: center; margin: 6px auto; width: 70%; } .fw-dvd::before, .fw-dvd::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #c8963e); } .fw-dvd::after { transform: scaleX(-1); }
+.fw-dvd i { width: 7px; height: 7px; margin: 0 6px; border: 1.5px solid #e0a84a; transform: rotate(45deg); }
+.fw-card { flex: 1; min-width: 0; overflow-y: auto; padding: 14px 16px; border: 1px solid #3a3022; border-radius: 3px; background: linear-gradient(#17130e, #0d0b08); box-shadow: inset 0 0 30px #000; scrollbar-width: thin; scrollbar-color: #5a4a32 #0a0907; }
+.fw-ready { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 8px 30px; }
+.fw-ric { width: 110px; height: 82px; color: #d9b066; margin-bottom: 10px; } .fw-ready p { margin: 2px 0 0; font-size: 15px; line-height: 1.45; color: #d8ccb0; }
+.fw-card .fname { text-align: center; font-size: 18px; } .fw-card .fstep { text-align: center; font: 600 20px 'Cinzel', serif; margin: 2px 0 10px; }
+.fw-card .fstats td { padding: 4px 4px; font-size: 14.5px; } .fw-card .frisk { font-size: 14px; padding: 3px 0; } .fw-card .fres { margin: 0 0 10px; text-align: center; }
+.fw-card .fgo { margin-top: 12px; padding: 10px 0; background: linear-gradient(#6a4418, #3a2410); border-color: #e0a84a; box-shadow: 0 0 10px #e0a84a44; font-size: 16px; letter-spacing: 1px; text-transform: uppercase; }
+.fw-hold .cw-side { display: none !important; } .fw-hold .cw-sidetab { color: #d9c08a !important; background: linear-gradient(90deg, #15120d, #0c0a08) !important; }
+.smith-dk .gwh .ttl b, .fw-foot > span { white-space: nowrap; } .smith-dk .gwh .fl { min-width: 0; flex: 0 1 70px; }
+.smith-dk:not(.fw-wide) .fw-foot { font-size: 14px; } .smith-dk:not(.fw-wide) .fw-foot > i { margin: 0 10px; } .smith-dk:not(.fw-wide) .fw-foot svg { width: 18px !important; height: 18px !important; }
+.smith-dk:not(.fw-wide) .gwh .ttl b { font-size: 19px; }

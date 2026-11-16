@@ -272,7 +272,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   const key2win = { inv: wInv, skills: wSk, passives: wPa };
   const SK = { tab: 'skills', viewCls: null };
   function close(id) {
-    if (id === 'w-vendor') { S.vendor = null; wVen.classList.remove('open'); return; }
+    if (id === 'w-vendor') { S.vendor = null; wVen.classList.remove('open', 'fw-wide', 'smith-dk'); wVen._wide = false; wInv.classList.remove('fw-hold'); return; }
     for (const k in key2win) if (key2win[k].id === id) { S.open[k] = false; key2win[k].classList.remove('open', 'pt-full'); }
     if (id === 'w-inv') { preview?.stop(); clearInterval(portraitTimer); }
     hideTip();
@@ -441,7 +441,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       wInv.insertAdjacentHTML('beforeend', `<button class="cw-sidetab" title="Offence, defence, attributes, elements, set and Legendary bonuses">${ui(MI.laurel)}<span>Stats</span></button><div class="cw-side"><div class="cw-stats side"></div></div>`);
       let open = true; try { open = localStorage.getItem('rh-cwside') !== '0'; } catch {}   // open unless closed before
       wInv.classList.toggle('side-open', open);
-      wInv.querySelector('.cw-sidetab').onclick = () => { const o = !wInv.classList.contains('side-open'); wInv.classList.toggle('side-open', o); try { localStorage.setItem('rh-cwside', o ? '1' : '0'); } catch {} };
+      wInv.querySelector('.cw-sidetab').onclick = () => { if (wInv.classList.contains('fw-hold')) { wInv.classList.remove('fw-hold'); if (wInv.classList.contains('side-open')) return; } const o = !wInv.classList.contains('side-open'); wInv.classList.toggle('side-open', o); try { localStorage.setItem('rh-cwside', o ? '1' : '0'); } catch {} };
     }
     const head = wInv.querySelector('.gwh span');
     head.innerHTML = `<canvas class="cw-portrait" width="112" height="112"></canvas><div class="cw-who"><b class="nm"></b><small>${ui(MI.swords)}<span class="lc"></span></small></div><div class="cw-gold">${icon('gold')}<b></b></div>`;
@@ -506,9 +506,14 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   }
 
   // ---------------- vendor window
-  function openVendor(v) { S.vendor = v; S.venTab = 'shop'; wVen.querySelector('.gwh span').textContent = v.name; wVen.classList.add('open'); place(wVen); front(wVen); if (!S.open.inv) toggle('inv'); S.open.skills = false; wSk.classList.remove('open'); render(); }
+  const DARK_SMITH = () => THEME.id === 'dark' && S.vendor?.id === 'smith';
+  function openVendor(v) { S.vendor = v; S.venTab = 'shop'; const hs = wVen.querySelector('.gwh span');
+    if (THEME.id === 'dark' && v.id === 'smith') hs.innerHTML = `<i class="fl"></i><span class="ttl"><b>${esc(v.name)}</b><small>Equipment workshop</small></span><i class="fl"></i>`; else hs.textContent = v.name; wVen.classList.add('open'); place(wVen); front(wVen); if (!S.open.inv) toggle('inv'); S.open.skills = false; wSk.classList.remove('open'); render(); }
   function renderVendor() {
     if (!S.vendor || !S.me) return; const b = wVen.querySelector('.gwb'), me = S.me;
+    const wide = DARK_SMITH() && S.venTab === 'forge';
+    wVen.classList.toggle('smith-dk', DARK_SMITH()); wVen.classList.toggle('fw-wide', wide);
+    if (wide !== wVen._wide) { wVen._wide = wide; wInv.classList.toggle('fw-hold', wide); }   // the wide forge would sit under the Stats panel: tuck it away (its tab brings it back)
     if (S.vendor.id === 'smith' && S.venTab === 'forge') return renderForge(b, me);
     if (S.vendor.id === 'smith' && S.venTab === 'salvage') return renderSalvage(b, me);
     const list = S.vendor.kind === 'potions' ? POTION_TIERS.flatMap((T, i) => ['hp_potion', 'mp_potion'].map(b => genPotion(b, 1, i + 1))) : me.vendor;   // Small, Medium, Large: [hp, mp] each
@@ -527,7 +532,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // ---------------- the forge (a tab at Oswin the Smith; rules in shared/items.js FORGE, the roll on the server)
   const venTabs = () => `<div class="vtabs"><button data-t="shop" class="${S.venTab !== 'forge' && S.venTab !== 'salvage' ? 'sel' : ''}">Shop</button><button data-t="forge" class="${S.venTab === 'forge' ? 'sel' : ''}">Forge</button><button data-t="salvage" class="${S.venTab === 'salvage' ? 'sel' : ''}">Salvage</button></div>`;
   // gold and salvage materials, shown together under the bag, the shop and the forge
-  const goldLine = me => `<div class="goldline">${icon('gold')}<b>${me.gold}</b> gold<span class="mats" title="${MATS.scrap.desc}">${icon('scrap')}<b>${me.mats?.scrap || 0}</b> ${MATS.scrap.name}</span><span class="mats g" title="${MATS.gstone.desc}">${icon('gstone')}<b>${me.mats?.gstone || 0}</b> ${MATS.gstone.name}${(me.mats?.gstone || 0) === 1 ? '' : 's'}</span></div>`;
+  const goldLine = me => DARK_SMITH() ? `<div class="goldline fw-foot"><span>${icon('gold')}<b>${(me.gold || 0).toLocaleString('en-US')}</b> Gold</span><i></i><span class="mats" title="${MATS.scrap.desc}">${icon('scrap')}<b>${(me.mats?.scrap || 0).toLocaleString('en-US')}</b> ${MATS.scrap.name}</span><i></i><span class="mats g" title="${MATS.gstone.desc}">${icon('gstone')}<b>${me.mats?.gstone || 0}</b> ${MATS.gstone.name}${(me.mats?.gstone || 0) === 1 ? '' : 's'}</span></div>`
+    : `<div class="goldline">${icon('gold')}<b>${me.gold}</b> gold<span class="mats" title="${MATS.scrap.desc}">${icon('scrap')}<b>${me.mats?.scrap || 0}</b> ${MATS.scrap.name}</span><span class="mats g" title="${MATS.gstone.desc}">${icon('gstone')}<b>${me.mats?.gstone || 0}</b> ${MATS.gstone.name}${(me.mats?.gstone || 0) === 1 ? '' : 's'}</span></div>`;
   const bindVenTabs = b => b.querySelectorAll('.vtabs button').forEach(t => t.addEventListener('click', () => { S.venTab = t.dataset.t; hideTip(); render(); }));
   const findItem = uid => { const me = S.me; for (const s of SLOTS) if (me.equip[s]?.uid === uid) return { it: me.equip[s], at: { c: 'eq', i: s } };
     const i = me.inv.findIndex(x => x?.uid === uid); return i >= 0 ? { it: me.inv[i], at: { c: 'inv', i } } : null; };
@@ -575,15 +581,46 @@ export function createGameUI({ send, notify, getHover, getMe }) {
           <div class="fhint">Reroll gives every bonus a new random value within its range. It can go up or down.</div>
           <button class="frr"${me.gold >= rc ? '' : ' disabled'}>Reroll values · ${icon('gold')} ${rc}</button></div>`; }
     }
-    b.innerHTML = venTabs() + `<div class="forge"><div class="anvil" data-drop="anvil">${it ? cellHtml(it) : '<i class="aslot"></i>'}</div><div class="fcard">${card}</div></div>`
+    const resHtml = res?.reroll ? `<div class="fres ${res.to >= res.from ? 'ok' : 'bad'}">Rerolled: quality ${res.from}% → ${res.to}%</div>` : res ? `<div class="fres ${res.ok ? 'ok' : 'bad'}">${res.ok ? `Success! ${esc(res.name)}` : `The forging failed — ${up0(res)}`}</div>` : '';
+    if (THEME.id === 'dark') b.innerHTML = venTabs() + `<div class="fw-main">
+        <div class="fw-scene"><i class="fw-glow"></i>${FW_SCENE}
+          <div class="anvil fw-slot${it ? ' full' : ''}" data-drop="anvil">${it ? cellHtml(it) : FW_ANVIL}</div>
+          <div class="fw-plate">${it ? `<h3 style="color:${RARITY[it.rarity].color}">${esc(itemName(it))}</h3><div class="fw-dvd"><i></i></div><p>Right-click the anvil to take it off, or drag another item here.</p>`
+            : '<h3>Drag an item here</h3><div class="fw-dvd"><i></i></div><p>Drop equipment from your inventory to inspect upgrades, or right-click it in your bag.</p>'}</div></div>
+        <div class="fw-card">${it ? `<div class="fcard">${resHtml}${card}</div>` : `<div class="fw-ready">${FW_READY}<h3>Ready when you are</h3><div class="fw-dvd"><i></i></div><p>Place an item on the anvil to view its stats, upgrade costs and success chance.</p></div>`}</div>
+      </div>` + goldLine(me);
+    else b.innerHTML = venTabs() + `<div class="forge"><div class="anvil" data-drop="anvil">${it ? cellHtml(it) : '<i class="aslot"></i>'}</div><div class="fcard">${card}</div></div>`
       + (res?.reroll ? `<div class="fres ${res.to >= res.from ? 'ok' : 'bad'}">Rerolled: quality ${res.from}% → ${res.to}%</div>` : res ? `<div class="fres ${res.ok ? 'ok' : 'bad'}">${res.ok ? `Success! ${esc(res.name)}` : `The forging failed — ${up0(res)}`}</div>` : '')
       + goldLine(me);
     bindVenTabs(b);
-    const a = b.querySelector('.anvil'); if (it) { a.addEventListener('pointerenter', e => showItemTip(it, e, F.at.c === 'eq' ? 'equipped' : 'inv')); a.addEventListener('pointermove', placeTip); a.addEventListener('pointerleave', hideTip);
+    const a = b.querySelector('.anvil'); if (it) { a.addEventListener('pointerenter', e => showItemTip(it, e, F.at.c === 'eq' ? 'equipped' : THEME.id === 'dark' ? 'anvil' : 'inv')); a.addEventListener('pointermove', placeTip); a.addEventListener('pointerleave', hideTip);
       a.addEventListener('contextmenu', e => { e.preventDefault(); hideTip(); S.forge = null; render(); }); }   // right-click the anvil: take it off
     b.querySelector('.fgo')?.addEventListener('click', () => { const G = findItem(S.forge.uid); if (G) send({ t: 'inv', op: 'forge', a: G.at }); });
     b.querySelector('.frr')?.addEventListener('click', () => { const G = findItem(S.forge.uid); if (G) send({ t: 'inv', op: 'reroll', a: G.at }); });
   }
+  // the workshop's drawings (no painting yet): the anvil in the slot, the one over "Ready when you are", and the scene's
+  // big anvil on its stump, lit from the forge on the left
+  const FW_ANVIL = `<svg class="fw-ic" viewBox="0 0 64 64"><path d="M8 30h30q10 0 18-6v6q-6 8-18 8h-2v6l6 8H18l6-8v-6h-4q-10 0-12-8z" fill="currentColor"/><path d="M36 10l14 14-5 5L31 15z" fill="currentColor"/><path d="M41 25L26 40" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M14 22l-4-5M20 18l-1-6M8 27l-6-2" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+  const FW_READY = `<svg class="fw-ric" viewBox="0 0 120 90"><path d="M60 4v14M40 12l7 10M80 12l-7 10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M12 38h66q16 0 30-10v10q-10 14-30 14h-4v10l10 14H38l10-14V52h-8q-24 0-28-14z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>`;
+  const FW_SCENE = `<svg class="fw-art" viewBox="0 0 480 420" preserveAspectRatio="xMidYMax meet"><defs>
+      <linearGradient id="fwIron" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a3a2c"/><stop offset=".25" stop-color="#2a221b"/><stop offset="1" stop-color="#120e0b"/></linearGradient>
+      <linearGradient id="fwFace" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c8783a"/><stop offset=".55" stop-color="#7a4a26"/><stop offset="1" stop-color="#3a2a1c"/></linearGradient>
+      <linearGradient id="fwWood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5a3a22"/><stop offset=".45" stop-color="#3a2616"/><stop offset="1" stop-color="#1c120a"/></linearGradient>
+      <radialGradient id="fwFire" cx=".5" cy="1" r="1"><stop offset="0" stop-color="#ffd27a"/><stop offset=".3" stop-color="#f07a26"/><stop offset=".65" stop-color="#7a2a0c"/><stop offset="1" stop-color="#1a0a04"/></radialGradient></defs>
+    <path d="M14 250V138q0-58 70-58t70 58v112z" fill="#2a2018" stroke="#3e3022" stroke-width="3"/>
+    <path d="M14 138q0-58 70-58t70 58" fill="none" stroke="#140e0a" stroke-width="2" stroke-dasharray="14 4"/>
+    <path d="M36 250V146q0-40 48-40t48 40v104z" fill="url(#fwFire)"/>
+    <path class="fw-flame" d="M52 236q-6-30 10-48 2 18 12 22-4-26 14-44 0 26 16 36 8-14 4-26 16 20 10 60z" fill="#ffb24a" opacity=".85"/>
+    <path d="M40 236h88M48 228l20 8M120 226l-20 10" stroke="#1a0c06" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="240" cy="404" rx="210" ry="18" fill="#000" opacity=".55"/>
+    <path d="M110 330h260v70q-130 22-260 0z" fill="url(#fwWood)"/><ellipse cx="240" cy="330" rx="130" ry="16" fill="#4a3220"/><ellipse cx="240" cy="330" rx="112" ry="11" fill="#2e1e12"/>
+    <path d="M140 338v62M172 342v64M206 344v66M240 345v66M274 344v66M308 342v64M340 338v62" stroke="#140c06" stroke-width="2" opacity=".7"/>
+    <path d="M184 332l12-20h88l12 20z" fill="url(#fwIron)"/>
+    <path d="M30 238q40-10 90-12h300q30 0 40 8v44q-6 30-36 36H120q-50-6-90-76z" fill="url(#fwIron)"/>
+    <path d="M30 238q40-10 90-12h300q30 0 40 8v44q-6 30-36 36H120q-50-6-90-76z" fill="none" stroke="#0a0806" stroke-width="2"/>
+    <path d="M30 238q40-10 90-12h300q30 0 40 8" fill="none" stroke="url(#fwFace)" stroke-width="5" stroke-linecap="round"/>
+    <path d="M58 246q30 8 62 8h296" fill="none" stroke="#6a4a30" stroke-width="1.5" opacity=".6"/>
+    <path d="M120 226h300q30 0 40 8l-6 4q-8-5-34-5H120z" fill="#000" opacity=".25"/></svg>`;
   const up0 = r => r.up === r.from ? `${esc(r.name)} is unchanged` : `it fell back to +${r.up}`;
 
   // ---------------- active skill tree
