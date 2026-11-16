@@ -71,7 +71,15 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); graphicsP
 canvas.addEventListener('webglcontextrestored', () => { const d = document.getElementById('gfx-error'); if (d) d.hidden = true; });
 // render resolution: at most 1.5x, and never more than ~4.2 million pixels (about 2720 x 1530). AO and bloom on a huge
 // Retina window (13M+ pixels) run the GPU out of memory and Chrome drops the WebGL context; the browser upscales instead.
-const pixelRatio = () => Math.min(devicePixelRatio, 1.5, Math.sqrt(3.2e6 / (innerWidth * innerHeight)));   // at most ~3.2 million pixels (was 4.2): Retina screens otherwise keep the GPU flat out
+// Graphics (16 Nov 2026; the user: "the laptop fans start spinning"): three presets, chosen in the Help menu and kept in
+// this browser. High is how the game was: 60 frames a second, up to 3.2 million pixels (1.5x), ambient occlusion every
+// frame, edge smoothing. Balanced (the default) draws up to 2.2 million pixels (1.25x) and works out the ambient
+// occlusion every other frame, and draws 30 frames a second while things are calm (see `calm` below). Battery saver: 30 frames a second, up to 1.4 million pixels (1x), no ambient occlusion
+// or edge smoothing. Measured in PERFORMANCE.md.
+const GFX = { high: { fps: 60, px: 3.2e6, pr: 1.5, ao: 1, aa: true }, balanced: { fps: 60, px: 2.2e6, pr: 1.25, ao: 0.5, aa: true, calm30: true }, battery: { fps: 30, px: 1.4e6, pr: 1.0, ao: 0, aa: false } };
+let gfxKey = 'balanced'; try { const k = localStorage.getItem('rh-gfx'); if (GFX[k]) gfxKey = k; } catch {}
+let gfx = GFX[gfxKey];
+const pixelRatio = () => Math.min(devicePixelRatio, gfx.pr, Math.sqrt(gfx.px / (innerWidth * innerHeight)));   // the preset's cap (High: at most ~3.2 million pixels, was 4.2: Retina screens otherwise keep the GPU flat out)
 renderer.setPixelRatio(pixelRatio());
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -178,7 +186,11 @@ function townPortalKey() {
   net.send({ t: 'townportal' });
 }
 const post = makePost(renderer, scene, camera);
+post.setQuality(gfx);
 let fxOn = true;
+// a preset picked in the Help menu (src/ui/game-ui.js): the resolution, the effects and the frame rate change at once
+addEventListener('rh-gfx', e => { if (!GFX[e.detail]) return; gfxKey = e.detail; gfx = GFX[gfxKey]; try { localStorage.setItem('rh-gfx', gfxKey); } catch {}
+  renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); post.setQuality(gfx); });
 
 // lights
 const sun = new THREE.DirectionalLight(THEME.day.sun, THEME.day.sunI);
@@ -1084,11 +1096,23 @@ function toScreen(p) { proj.copy(p).project(camera); return [(proj.x * 0.5 + 0.5
 // isn't in focus; the sun's shadow map is redrawn every other frame (it's about a third of the frame's GPU time)
 let lastFrameAt = 0, frameNo = 0;
 renderer.shadowMap.autoUpdate = false;
+// Balanced (16 Nov 2026): 30 frames a second while it's calm: a window open (the bag, skills, the map, the journal), or the
+// hero standing still for 1.5 s with no creature within 20 m and no input. Any click, key, wheel or mouse move, or the
+// hero moving, brings 60 back on the next frame. Checked four times a second.
+let calm = false, calmAt = 0, heroAt = [NaN, NaN], heroMovedAt = 0, inputAt = 0;
+for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(ev, () => { inputAt = performance.now(); if (calm) { calm = false; calmAt = inputAt; } }, { passive: true, capture: true });
+function checkCalm(now) {
+  calmAt = now; const me = ents.get(myId); if (!me) { calm = false; return; }
+  if (Math.hypot(me.x - heroAt[0], me.z - heroAt[1]) > 0.05 || !(heroAt[0] === heroAt[0])) { heroAt = [me.x, me.z]; heroMovedAt = now; }
+  let foe = false; for (const v of ents.values()) if (v !== me && v.d?.k !== 'player' && v.d?.hp > 0 && v.zone === me.zone && Math.abs(v.x - me.x) < 20 && Math.abs(v.z - me.z) < 20 && Math.hypot(v.x - me.x, v.z - me.z) < 20) { foe = true; break; }
+  calm = ui.isOpen() || worldMap.isOpen() || journal.isOpen() || (!foe && now - heroMovedAt > 1500 && now - inputAt > 1500);
+}
 function frame(now = performance.now()) {
-  const minGap = document.hasFocus() ? 1000 / 70 : 1000 / 20;   // 70: a 60 Hz screen never skips, a 120 Hz one draws every other refresh
+  if (gfx.calm30 && now - calmAt > 250) checkCalm(now);
+  const minGap = !document.hasFocus() ? 1000 / 20 : gfx.fps >= 60 && !(gfx.calm30 && calm) ? 1000 / 70 : 1000 / 35;   // 70: a 60 Hz screen never skips, a 120 Hz one draws every other refresh; 35: every other (every fourth at 120 Hz)
   if (now - lastFrameAt < minGap) { requestAnimationFrame(frame); return; }
   lastFrameAt = now; frameNo++;
-  renderer.shadowMap.needsUpdate = frameNo % 2 === 0 || frameNo < 3;
+  renderer.shadowMap.needsUpdate = gfx.fps < 60 || (gfx.calm30 && calm) || frameNo % 2 === 0 || frameNo < 3;   // at 30 a second, every frame (the shadows still move 30 times a second)
   const dt = Math.min(0.05, clock.getDelta()); time += dt; shared.uTime.value = time;
   const mv = ents.get(myId);
   if (mv && mv.zone !== myZone) { myZone = mv.zone;

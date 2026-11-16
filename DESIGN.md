@@ -238,7 +238,11 @@ Blackened iron with worn gilt. Fonts: **Cinzel** for headings and names, **Alegr
   - **Passive Tree tab:** the full tree. Every link and node is drawn in its branch colour (Might red, Fortitude amber, Agility green, Precision blue, Fortune lime, Arcana violet), dim until allocated; the centre glows gold.
   - **Loadout tab:** three saved hotbars (RMB and 1–4). Switching saves the current bar into the active loadout and puts the chosen one on the bar. They're kept per character in this browser.
   - **Footer:** a "Drag to hotbar" hint and Loadout 1 / 2 / 3 buttons.
-- **UI size:** in the Help panel (H), choose **Small**, **Medium** (default) or **Large**. It scales the bottom bar, minimap, quest panel and title plaque. At 1672×941 on Medium, the bar takes about 137 px of height and the minimap about 187 px. The setting is remembered in this browser (`rh-uisize`).
+- **UI size:** in the Help panel (H), choose **Small**, **Medium** (default) or **Large**. It scales the bottom bar, minimap, quest panel and title plaque.
+- **Graphics (16 Nov 2026):** in the Help panel (H), choose **High**, **Balanced** (default) or **Battery saver**; kept in this browser (`GFX` in `src/main.js`).
+  - **High:** how the game was before: 60 frames a second, up to 3.2 million pixels (1.5×), ambient occlusion every frame, edge smoothing.
+  - **Balanced:** up to 2.2 million pixels (1.25×), ambient occlusion worked out every other frame (the last frame's is laid on again in between). It drops to 30 frames a second while it's calm: a window open (bag, skills, map, journal), or the hero standing still for 1.5 s with no creature within 20 m and no input. Any click, key, wheel or mouse move, or the hero moving, brings 60 back at once.
+  - **Battery saver:** 30 frames a second, up to 1.4 million pixels (1×), no ambient occlusion or edge smoothing. At 1672×941 on Medium, the bar takes about 137 px of height and the minimap about 187 px. The setting is remembered in this browser (`rh-uisize`).
 - **All windows** can be dragged by their title bar and remember where they were left. The Skills window opens anchored above the bottom bar.
 - **Keys:** O toggles PvP (post-effects moved to Shift+F) and H toggles help. Typing in a text field (inventory search) never triggers hotkeys.
 - **In the world:** nameplates on dark plates, health bars only when damaged, hovered or targeted, floating damage numbers, and a red rotating ring under the current target.

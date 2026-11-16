@@ -215,6 +215,7 @@ for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => {
 setInterval(() => {
   sim.tick(TICK);
   for (const e of sim.events) if (e.e === 'lvl' || e.e === 'questdone') for (const ws of playing.values()) if (ws.playerId === e.id) saveOf(ws);
+  if (!wss.clients.size) { sim.events.length = 0; return; }   // nobody connected: the world goes on, but there's no snapshot to build or send (16 Nov 2026)
   const shared = sim.snapshot(), online = wss.clients.size;
   // Each player is sent only the creatures near them (PERFORMANCE.md): every creature on the map to every player
   // 20 times a second was ~215 KB/s per player and grew with every enemy added. Players and escorts always go

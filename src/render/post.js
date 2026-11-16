@@ -96,7 +96,14 @@ export function makePost(renderer, scene, camera) {
   // particles (THREE.Points) must not enter the AO normal/depth pass: the override material sets no
   // point size, so drivers rasterise them at arbitrary sizes and the AO smears into screen-wide lines
   const aoRender = ao.render.bind(ao);
-  ao.render = (...args) => { const hide = (scene.userData.noAO || []).filter(o => o.visible); hide.forEach(o => o.visible = false); aoRender(...args); hide.forEach(o => o.visible = true); };
+  // every other frame (the Balanced graphics setting, 16 Nov 2026): the shading from the last frame is laid on again, without
+  // the second draw of the scene (normals and depth) or the AO itself. It changes slowly, so a frame's lag doesn't show.
+  let aoN = 0, aoReady = false; ao.halfRate = false;
+  ao.render = (renderer, writeBuffer, readBuffer, ...rest) => {
+    if (ao.halfRate && aoReady && (aoN++ & 1)) { const out = ao.renderToScreen ? null : writeBuffer;
+      ao.copyMaterial.uniforms.tDiffuse.value = readBuffer.texture; ao.copyMaterial.blending = THREE.NoBlending; ao.renderPass(renderer, ao.copyMaterial, out);
+      ao.blendMaterial.uniforms.intensity.value = ao.blendIntensity; ao.blendMaterial.uniforms.tDiffuse.value = ao.pdRenderTarget.texture; ao.renderPass(renderer, ao.blendMaterial, out); return; }
+    const hide = (scene.userData.noAO || []).filter(o => o.visible); hide.forEach(o => o.visible = false); aoRender(renderer, writeBuffer, readBuffer, ...rest); hide.forEach(o => o.visible = true); aoReady = true; };
   // three's GTAOPass also hides points and lines itself, by walking the whole scene twice a frame and remembering every
   // object's visibility in a Map (~8,600 objects in the wilds: about 0.4 ms a frame). The list above already covers the
   // particles; anything else of that sort is found by a walk every 60 frames instead (14 Nov 2026)
@@ -121,6 +128,8 @@ export function makePost(renderer, scene, camera) {
   let smaa = null; if (THEME.aa) { smaa = new SMAAPass(size.x * pr, size.y * pr); composer.addPass(smaa); }
   return {
     composer, ao, bloom, grade,
+    // the graphics setting (src/main.js GFX): ambient occlusion every frame (1), every other (0.5) or off (0); edge smoothing on or off
+    setQuality(q) { ao.enabled = q.ao > 0; ao.halfRate = q.ao > 0 && q.ao < 1; if (smaa) smaa.enabled = !!q.aa; },
     setSize(w, h) { composer.setSize(w, h); const p = renderer.getPixelRatio(); grade.uniforms.uTexel.value.set(1 / (w * p), 1 / (h * p)); },
     render() { composer.render(); },
   };
