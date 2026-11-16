@@ -997,7 +997,7 @@ img.skart { display: block; width: 100%; height: 100%; object-fit: contain; poin
 .fw-glow { will-change: opacity; position: absolute; left: 14%; top: 4%; width: 44%; height: 44%; border-radius: 50%; background: radial-gradient(#ff8a2a55, transparent 65%); animation: fwflick 3.2s ease-in-out infinite alternate; pointer-events: none; }
 @keyframes fwflick { 0% { opacity: .65; } 40% { opacity: 1; } 70% { opacity: .8; } 100% { opacity: .95; } }
 .fw-slot.anvil { position: absolute; left: 52%; top: 6%; width: 132px; height: 132px; margin: 0 0 0 -66px; border: 2px dashed #e8b45a; border-radius: 10px; background: radial-gradient(#2a2016, #120e0a); box-shadow: 0 0 0 2px #0008, 0 0 26px #e09a3a99, inset 0 0 18px #000; color: #b8a27a; }
-.fw-slot.anvil.full { border-style: solid; } .fw-slot .fw-ic { width: 66px; height: 66px; } .fw-slot .it { transform: scale(1.9); }
+.fw-slot.anvil.full { border-style: solid; } .fw-slot .fw-ic { width: 66px; height: 66px; } .fw-slot .it { flex: none; width: 56px; height: 56px; transform: none; }   /* the bag's size: an item doesn't grow on the anvil */
 .fw-plate { position: absolute; left: 22%; right: 18%; top: 41%; padding: 6px 4px; text-align: center; color: #e8dcc0; background: radial-gradient(ellipse 60% 70%, #0009, transparent 75%); }
 .fw-plate h3, .fw-ready h3 { margin: 0; font: 700 22px 'Cinzel', serif; color: #f6ead0; text-shadow: 0 2px 6px #000; }
 .fw-plate p { margin: 4px 0 0; font-size: 13px; line-height: 1.35; color: #d8ccb0; text-shadow: 0 1px 3px #000; }

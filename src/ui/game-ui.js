@@ -353,8 +353,10 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const sx = e.clientX, sy = e.clientY; let live = false;
     const mark = on => wInv.querySelectorAll('.eq').forEach(d => { const it = payload.item, fits = on && it && it.slot === d.dataset.i;
       d.classList.toggle('can', !!fits && canEquip(it, S.me.cls, S.me.level)); d.classList.toggle('cant', !!fits && !canEquip(it, S.me.cls, S.me.level)); });
-    const mv = ev => { if (!live && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 5) { live = true; ghost.innerHTML = html; ghost.style.display = 'block'; hideTip(); S.drag = payload; mark(true); }
-      if (live) { ghost.style.left = ev.clientX - 22 + 'px'; ghost.style.top = ev.clientY - 22 + 'px'; } };
+    // Dark fantasy (16 Nov 2026): an item keeps the size of the cell it was picked up from, held where it was grabbed
+    const r = THEME.id === 'dark' && payload.item && e.currentTarget?.getBoundingClientRect?.(), ox = r ? sx - r.left : 22, oy = r ? sy - r.top : 22;
+    const mv = ev => { if (!live && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 5) { live = true; ghost.innerHTML = html; ghost.style.width = r ? r.width + 'px' : ''; ghost.style.height = r ? r.height + 'px' : ''; ghost.style.display = 'block'; hideTip(); S.drag = payload; mark(true); }
+      if (live) { ghost.style.left = ev.clientX - ox + 'px'; ghost.style.top = ev.clientY - oy + 'px'; } };
     const up = ev => {
       removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
       if (!live) { payload.onClick?.(ev); return; } ghost.style.display = 'none'; S.drag = null; mark(false);
