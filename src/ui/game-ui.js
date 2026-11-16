@@ -202,7 +202,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // while an item is compared with what you wear, that equipped slot glows in the Character window
   const markCompared = slot => { document.querySelectorAll('.eq.cmp').forEach(d => d.classList.remove('cmp')); if (slot) document.querySelectorAll(`.eq[data-i="${slot}"]`).forEach(d => d.classList.add('cmp')); };
   let pinned = false;   // a comparison the player asked for: stays until a click elsewhere or Esc
-  const showItemTip = (it, e, mode, cmp = AUTO_CMP || mode === 'buy') => {
+  const showItemTip = (it, e, mode, cmp = AUTO_CMP) => {
     if (pinned) return;
     const cur = cmp && it.slot !== 'potion' && mode !== 'equipped' && S.me?.equip?.[it.slot], both = cur && cur.uid !== it.uid;
     tip.innerHTML = itemTipHtml(it, mode, cmp) + (both && !AUTO_CMP ? diffHtml(it, cur) : ''); tip.style.display = 'block';
@@ -222,9 +222,10 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     placeTip({ clientX: r.right - 10, clientY: r.top - 6 });
     pinned = true; tip.classList.add('pinned'); tip2.classList.add('pinned');
   }
-  function itemMenu(it, mode, cell, e) {
+  function itemMenu(it, mode, cell, e, buy) {   // buy: the shop's Buy action, listed first
     const cur = S.me?.equip?.[it.slot], can = !!cur && cur.uid !== it.uid;
-    imenu.innerHTML = `<button data-a="cmp"${can ? '' : ' disabled'}>${ui(MI.swords)}${can ? 'Compare with current' : `Nothing worn to compare`}</button>`;
+    imenu.innerHTML = (buy ? `<button data-a="buy"${buy.ok ? '' : ' disabled'}>${icon('gold')}${buy.label}</button>` : '') + `<button data-a="cmp"${can ? '' : ' disabled'}>${ui(MI.swords)}${can ? 'Compare with current' : `Nothing worn to compare`}</button>`;
+    if (buy) imenu.querySelector('[data-a=buy]').onclick = () => { closeMenu(); buy.fn(); };
     imenu.style.display = 'block';
     const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px';
     imenu.querySelector('[data-a=cmp]').onclick = () => { closeMenu(); if (can) compareAt(it, mode, cell); };
@@ -511,13 +512,16 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (S.vendor.id === 'smith' && S.venTab === 'forge') return renderForge(b, me);
     if (S.vendor.id === 'smith' && S.venTab === 'salvage') return renderSalvage(b, me);
     const list = S.vendor.kind === 'potions' ? POTION_TIERS.flatMap((T, i) => ['hp_potion', 'mp_potion'].map(b => genPotion(b, 1, i + 1))) : me.vendor;   // Small, Medium, Large: [hp, mp] each
-    b.innerHTML = `<div class="vhint">${S.vendor.kind === 'potions' ? `Potions and remedies. Your belt holds ${BELT} of each; a bigger bottle becomes your size, and the potions you find come in it.` : 'Stock changes every time you gain a level.'} Click to buy · right-click or drag your items here to sell.</div>
+    b.innerHTML = `<div class="vhint">${S.vendor.kind === 'potions' ? `Potions and remedies. Your belt holds ${BELT} of each; a bigger bottle becomes your size, and the potions you find come in it.` : `Stock changes every time you gain a level.${AUTO_CMP ? '' : ' Click an item to buy it or compare it with yours.'}`} ${AUTO_CMP || S.vendor.kind === 'potions' ? 'Click to buy · right-click' : 'Right-click'} or drag your items here to sell.</div>
       <div class="vgrid" data-drop="vendor">${list.map((it, i) => { const lock = it.slot === 'potion' && me.level < it.lvl; return `<div class="vcell${lock ? ' locked' : ''}" data-i="${i}">${cellHtml(it)}${lock ? `<i class="lockv">Lv ${it.lvl}</i>` : ''}<em class="${me.gold >= buyPrice(it) && !lock ? '' : 'bad'}">${buyPrice(it)}</em></div>`; }).join('') || '<div class="vhint">Sold out — come back after your next level.</div>'}</div>
       ${goldLine(me)}`;
     if (S.vendor.id === 'smith') { b.insertAdjacentHTML('afterbegin', venTabs()); bindVenTabs(b); }
     b.querySelectorAll('.vcell').forEach(d => { const it = list[+d.dataset.i];
       d.addEventListener('pointerenter', e => showItemTip(it, e, 'buy')); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
-      d.addEventListener('click', () => send({ t: 'inv', op: 'buy', v: S.vendor.id, i: +d.dataset.i })); });
+      const buy = () => send({ t: 'inv', op: 'buy', v: S.vendor.id, i: +d.dataset.i });
+      // Dark fantasy: gear opens the menu (Buy, Compare with current); potions are bought straight away
+      d.addEventListener('click', e => { if (AUTO_CMP || it.slot === 'potion') return buy(); hideTip();
+        itemMenu(it, 'buy', d, e, { label: `Buy for ${buyPrice(it)} gold`, ok: S.me.gold >= buyPrice(it), fn: buy }); }); });
   }
 
   // ---------------- the forge (a tab at Oswin the Smith; rules in shared/items.js FORGE, the roll on the server)
