@@ -6,7 +6,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { textTexture } from './textures.js';
 import { propInstance, MODELS } from './models.js';
 import { THEME } from '../theme.js';
-import { makeGrass, makeTree, treeMaterials } from './nature.js';
+import { makeGrass, makeTree, treeMaterials, natureSeed } from './nature.js';
 import {
   ZONES, BUILDINGS, PORTALS, WALLS, WALL_THICK, WALL_HEIGHT, TOWERS, QUAY_X, STREETS, DIRT_PATHS, PIER, PROPS, DECOR, REGIONS, ENEMY_SPAWNS,
 } from '../../shared/world.js';
@@ -17,7 +17,9 @@ const std = o => new THREE.MeshStandardMaterial(o);
 let rs = 7; const rnd = () => ((rs = (rs * 16807) % 2147483647) - 1) / 2147483646;
 const rr = (a, b) => a + rnd() * (b - a);
 
+let rs0 = null;   // the seed the first build started from (the map editor's 3D view builds again after each edit: the same draws)
 export function buildWorld(T, shared) {
+  if (rs0 === null) rs0 = rs; else rs = rs0; natureSeed();
   const town = new THREE.Group(), tavern = new THREE.Group();
   const out = { town, tavern, lamps: [], windowMats: [], emitters: [], fadeables: [], pickables: [], swing: [], fireLights: [], dayOnly: [] };
   const uTime = shared.uTime;
@@ -101,6 +103,7 @@ export function buildWorld(T, shared) {
   const splatData = new Uint8Array(G.res * G.res * 4);
   for (let i = 0; i < G.res * G.res; i++) { splatData[i * 4] = cob[i * 4]; splatData[i * 4 + 1] = dirt[i * 4]; splatData[i * 4 + 2] = ruts[i * 4]; splatData[i * 4 + 3] = 255; }
   const splat = new THREE.DataTexture(splatData, G.res, G.res); splat.magFilter = splat.minFilter = THREE.LinearFilter; splat.needsUpdate = true;
+  out.ownTextures = [splat];   // textures only a shader holds (onBeforeCompile): the map editor's 3D view frees them when it rebuilds
   const sampleMask = (arr, x, z) => { const i = Math.floor(pz(z)) * G.res + Math.floor(px(x)); return i >= 0 && i < G.res * G.res ? arr[i * 4] / 255 : 0; };
 
   const groundMat = std({ map: T.grass.map, roughness: 0.95 });

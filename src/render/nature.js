@@ -5,6 +5,9 @@ import { Batch } from './builder.js';
 
 const PI = Math.PI;
 let seed = 4242; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+// the map editor's 3D view builds the world more than once (16 Nov 2026): buildWorld keeps the seed it started with and
+// starts every later build from it, so trees and grass come out where the game puts them (the game builds once)
+let seed0 = null; export function natureSeed() { if (seed0 === null) seed0 = seed; else seed = seed0; }
 const rr = (a, b) => a + rnd() * (b - a);
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
 const vnoise = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi, u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);

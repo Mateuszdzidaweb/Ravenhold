@@ -10,6 +10,7 @@ import { roadPath, onRoad } from '../../shared/roads.js';
 import { validateDungeons } from '../../shared/maps/validate.js';
 import { insideDungeon } from '../../shared/dshape.js';
 import { createDungeonEditor } from './dungeon.js';
+import { createView3D } from './view3d.js';
 // saving rewrites shared/maps/town.json, which world.js imports: take the change here without reloading the editor
 if (import.meta.hot) import.meta.hot.accept(['../../shared/world.js', '../../shared/dungeon.js', '../../shared/glacier.js'], () => {});   // (and dungeons.json, through dungeon.js)
 
@@ -47,7 +48,7 @@ META = meta; map = m0;
 // which map is being edited: the town ('town') or a dungeon ('dungeon', DGE.key); each file has its own unsaved state
 let mode = 'town', dirtyDg = false, doorFor = null;
 const DGE = createDungeonEditor({ view, toS: (x, z) => toS(x, z), toW: (a, b) => toW(a, b), W: () => W(), H: () => H(), r1, hue, kindPic, META, $,
-  snapshot: () => snapshot(), changed: () => { dirtyDg = true; status(); refresh(); }, refresh: () => refresh(), draw: () => draw(), status: (m, c) => status(m, c),
+  snapshot: () => snapshot(), changed: () => { dirtyDg = true; status(); v3.changed(true); refresh(); }, refresh: () => refresh(), draw: () => draw(), status: (m, c) => status(m, c),
   mouseW: () => mouse && toW(mouse.x, mouse.y), pickDoor: d => { doorFor = d.key; setMode('town'); place = { door: d.key }; refresh(); } });
 DGE.file = d0;
 const validateDg = () => validateDungeons(DGE.file, META.known, ZONES.town.bounds, { tavern: ZONES.tavern.bounds }, insideDungeon);
@@ -84,9 +85,9 @@ const matches = (L, o) => !search || [o.type, o.kind, o.pack, o.id, o.name, isRo
 const state = () => JSON.stringify({ m: map, d: DGE.file, k: DGE.key });
 function restore(j) { const o = JSON.parse(j); map = o.m; DGE.file = o.d; if (o.k !== DGE.key) DGE.key = o.k; sel = []; }
 function snapshot() { hist.push(state()); if (hist.length > 200) hist.shift(); fut = []; }
-function changed() { if (mode === 'town') dirty = true; else dirtyDg = true; status(); refresh(); }
-function undo() { if (!hist.length) return; fut.push(state()); restore(hist.pop()); dirty = true; dirtyDg = true; status(); refresh(); }
-function redo() { if (!fut.length) return; hist.push(state()); restore(fut.pop()); dirty = true; dirtyDg = true; status(); refresh(); }
+function changed() { if (mode === 'town') dirty = true; else dirtyDg = true; status(); v3.changed(true); refresh(); }
+function undo() { if (!hist.length) return; fut.push(state()); restore(hist.pop()); dirty = true; dirtyDg = true; status(); v3.changed(true); refresh(); }
+function redo() { if (!fut.length) return; hist.push(state()); restore(fut.pop()); dirty = true; dirtyDg = true; status(); v3.changed(true); refresh(); }
 
 // ---------------------------------------------------------------- view
 const W = () => cv.clientWidth, H = () => cv.clientHeight;
@@ -209,7 +210,7 @@ cv.addEventListener('pointermove', e => {
   mouse = { x: e.offsetX, y: e.offsetY }; const [x, z] = toW(e.offsetX, e.offsetY); $('#coords').textContent = `x ${x.toFixed(1)}  z ${z.toFixed(1)}`;
   if (mode === 'dungeon' && !drag?.pan) { if (!DGE.move(e, x, z)) draw(); return; }
   if (!drag) { const h = under(x, z); if ((h?.o || null) !== (hover?.o || null)) hover = h; draw(); return; }
-  if (drag.pan) { view.x = drag.vx - (e.offsetX - drag.sx) / view.k; view.z = drag.vz - (e.offsetY - drag.sy) / view.k; draw(); return; }
+  if (drag.pan) { view.x = drag.vx - (e.offsetX - drag.sx) / view.k; view.z = drag.vz - (e.offsetY - drag.sy) / view.k; draw(); if (vmode === 'split') v3.focus(view.x, view.z); return; }
   if (drag.move) { const dx = x - drag.x0, dz = z - drag.z0; if (!drag.moved && Math.hypot(dx, dz) * view.k < 3) return;
     if (!drag.moved) { snapshot(); drag.moved = true; } for (const st of drag.start) moveBy(st.s, st.snap, dx, dz); draw(); return; }
   if (drag.rim) { if (!drag.moved) { snapshot(); drag.moved = true; } drag.rim.r = r1(Math.max(2, Math.hypot(x - drag.rim.x, z - drag.rim.z))); draw(); return; }
@@ -499,14 +500,14 @@ function refresh() {
     : place?.cat === 'region' ? 'Click the map where the new region\'s middle goes. Drag its rim handle to size it.' : place ? `Placing ${place.cat === 'kinds' ? `a pack of ${pack.size} ${META.enemy[place.type].name} (levels ${pack.lo}–${pack.hi})` : place.type.replace(/_/g, ' ')}: click the map. Esc to stop.` : '';
   $('#undo').disabled = !hist.length; $('#redo').disabled = !fut.length;
   if (mode === 'dungeon' || [...$('#mapsel').options].length !== DGE.file.dungeons.length + 3) buildMapPicker();   // names and keys can change
-  propsPanel(); draw();
+  propsPanel(); draw(); v3.selection();
   clearTimeout(slowT); slowT = setTimeout(() => { computeWarnings(); computePerf(); draw(); }, 250);   // the grid and the counts, once things settle
 }
 // switching between the town and the dungeons (the map picker in the top bar)
 function setMode(m, k) {
   mode = m; if (k) DGE.key = k; sel = []; hover = null; if (!place?.door) place = null; DGE.place = null;
   $('#mapsel').value = m === 'town' ? 'town' : DGE.key; document.body.dataset.mode = m;
-  buildPalette(); buildLayers(); m === 'dungeon' ? DGE.fit() : fit(); refresh();
+  buildPalette(); buildLayers(); m === 'dungeon' ? DGE.fit() : fit(); refresh(); v3.modeChanged(view.x, view.z);
 }
 function buildMapPicker() {
   $('#mapsel').innerHTML = `<option value="town">Town &amp; wilds</option>` + DGE.file.dungeons.map(d => `<option value="${d.key}">${d.name}</option>`).join('')
@@ -526,6 +527,22 @@ function setDoor(x, z) {
 }
 function walkableTown(x, z) { computeGrid(); const i = cellOf(x, z); return i >= 0 && !gridImg.G.blocked[i] && gridImg.reach[i]; }
 function fit() { view.x = (B.minX + B.maxX) / 2; view.z = (B.minZ + B.maxZ) / 2; view.k = Math.min(W() / (B.maxX - B.minX), H() / (B.maxZ - B.minZ)) * 0.96; }
+// the 3D view (src/editor/view3d.js): the map as the game draws it, beside or instead of the plan. A click in it selects
+// what's there (as a click on the plan would); in split, moving either view moves the other.
+let vmode = '2d';
+const v3 = createView3D({ el: $('#view3d'), hue,
+  S: () => ({ mode, map, dfile: DGE.file, key: DGE.key, sel: mode === 'town' ? sel : DGE.sel, layers: mode === 'town' ? layers : { packs: true } }),
+  onPick: (x, z, shift) => { if (mode === 'dungeon') { const h = DGE.under(x, z); DGE.sel = h ? (shift ? [...DGE.sel, h] : [h]) : []; }
+    else { const h = under(x, z); sel = h ? (shift ? [...sel.filter(q => q.o !== h.o), h] : [h]) : []; }
+    if (vmode === 'split') { view.x = x; view.z = z; } refresh(); },
+  onMove: (x, z) => { if (vmode === 'split') { view.x = x; view.z = z; draw(); } },
+  status: m => status(m) });
+function setView(v) {
+  vmode = v; document.querySelectorAll('#vmode button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('#mapwrap').classList.toggle('split', v === 'split'); $('#mapwrap').classList.toggle('v3', v === '3d');
+  resize(); v3.show(v !== '2d', view.x, view.z); if (v !== '2d') v3.focus(view.x, view.z);
+}
+$('#vmode').onclick = e => { const v = e.target.dataset.v; if (v) setView(v); };
 // where you were (the map, the dungeon, the view): kept in this tab, so the page comes back to it after a save (Vite reloads
 // every open page when a map file changes) or a refresh. A per-tab convenience only; the maps themselves are the files.
 const UI_KEY = 'ravenhold-editor-ui';
@@ -535,4 +552,4 @@ buildMapPicker(); buildPalette(); buildLayers(); fit(); resize(); status();
   if (u?.mode === 'dungeon' && DGE.file.dungeons.some(d => d.key === u.key)) setMode('dungeon', u.key);
   if (u?.view && (u.mode === 'town' || mode === 'dungeon')) Object.assign(view, u.view); }
 refresh(); setInterval(rememberUi, 1000); addEventListener('pagehide', rememberUi);
-window.__ed = { get mode() { return mode; }, setMode, DGE, saveAll, get map() { return map; }, get sel() { return sel; }, set sel(v) { sel = v; refresh(); }, view, refresh, save, doPlace, setPlace: p => { place = p; refresh(); }, get warns() { return warns; }, get perf() { return perfInfo; } };   // for tests
+window.__ed = { get mode() { return mode; }, setMode, setView, v3, DGE, saveAll, get map() { return map; }, get sel() { return sel; }, set sel(v) { sel = v; refresh(); }, view, refresh, save, doPlace, setPlace: p => { place = p; refresh(); }, get warns() { return warns; }, get perf() { return perfInfo; } };   // for tests

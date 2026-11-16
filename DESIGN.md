@@ -369,6 +369,17 @@ New zones follow the same pattern: a bounds rectangle, a navigation grid built f
     - **Play here** opens the game with `?dg=key&tp=x,z`: into a fresh copy of that dungeon, then to the spot. A character below its minimum level is turned away; the editor doesn't level them up.
     - the page remembers its map, dungeon and view in the tab, since Vite reloads open pages when a map file changes
 
+- **The 3D view (16 Nov 2026; `src/editor/view3d.js`).** A 2D / Split / 3D switch in the top bar.
+  - **What it shows:** the map as the game draws it, made by the game's own code from what's being edited (not just what's saved):
+    - the town with `buildWorld` (buildings, Meshy props and decoration, roads painted into the ground, trees, grass) and every dungeon's door
+    - or the dungeon being edited, with its cave or ice builder
+  - **On top:** simple markers for creature spawns (coloured by kind), chest spots, the dungeon's start / way out / boss, braziers and guardians. What's selected gets a gold ring that shows through roofs.
+  - **Camera:** drag pans, right-drag turns, the wheel zooms. "Game camera" puts it at the players' angle, distance and lens (34°, 16.5 m); "Top" looks straight down.
+  - **Clicking:** a click (not a drag) selects what's there, as a click on the plan would. In Split, moving either view moves the other.
+  - **Rebuilding:** markers and the ring update at once; the world rebuilds 0.9 s after the last edit (the town takes about 0.9 s to build). There's no post-processing (the game adds ambient occlusion, bloom and its colour grade) and no fire or snow particles.
+  - **Matches the game:** `buildWorld` (and the nature builder) keep the random seeds they started with and restart from them on every later build, so a rebuild puts every tree and tuft where the game does. The game builds once, so nothing changes there. Checked: the game's town and the editor's (first build and a rebuild) have identical instance fingerprints, 56,161 instances.
+  - **Cost:** it draws only when something changes (no frames while idle or hidden). A rebuild frees the last one; the GPU's texture count stayed at 51 over six rebuilds, after freeing the ground's splat texture that only a shader held (`out.ownTextures` in `buildWorld`).
+
 ---
 
 ## 4. Gameplay

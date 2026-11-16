@@ -16,6 +16,7 @@
       <button id="redo" title="Redo (Ctrl/Cmd+Shift+Z)">↷ Redo</button>
       <button id="save" class="gold" title="Save to shared/maps/town.json (Ctrl/Cmd+S)">Save</button>
       <button id="play" title="Save, then open the game with you at a spot you click">▶ Play here</button>
+      <span class="vmode" id="vmode" title="The plan, the plan and the 3D view side by side, or the 3D view (as the game draws it)"><button data-v="2d" class="on">2D</button><button data-v="split">Split</button><button data-v="3d">3D</button></span>
       <span id="status"></span>
     </div>
     <div id="perf" class="perf"></div>
@@ -25,7 +26,7 @@
       <label class="search"><input id="search" type="search" placeholder="Search: type, kind, pack, id…" /></label>
       <div id="palette"></div>
     </aside>
-    <main class="mapwrap"><canvas id="map"></canvas><div id="hint" class="hint"></div><div id="coords" class="coords"></div></main>
+    <main class="mapwrap" id="mapwrap"><canvas id="map"></canvas><div id="view3d" class="view3d"></div><div id="hint" class="hint"></div><div id="coords" class="coords"></div></main>
     <aside class="side">
       <section><h3>Selection</h3><div id="props"></div></section>
       <section><h3>Layers</h3><div id="layers"></div></section>
