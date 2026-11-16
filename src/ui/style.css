@@ -383,11 +383,11 @@ body.help-open .world-dark .help, .world-dark body.help-open .help { display: bl
 .cw-who small { display: flex; align-items: center; gap: 6px; font: 500 13px 'Cinzel'; color: #b8a888; letter-spacing: 1px; text-transform: uppercase; } .cw-who small .mi { color: #8a7a5a; }
 .cw-gold { display: flex; align-items: center; gap: 6px; font: 600 16px 'Alegreya Sans'; color: #f2d24a; margin-right: 18px; } .cw-gold svg { width: 24px; height: 24px; }
 .cw .gwb { padding: 0 14px 14px; }
-.cw-tabs { display: flex; border-bottom: 1px solid #3a3022; margin: 0 -14px 10px; }
+.cw-tabs { display: flex; border-bottom: 1px solid #3a3022; margin: 0 -14px 6px; }
 .cw-tabs button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px; font: 600 15px 'Cinzel'; letter-spacing: 1px; color: #8a7e66; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; text-transform: uppercase; }
 .cw-tabs button .mi { font-size: 17px; } .cw-tabs button.sel { color: #f0d49a; border-bottom-color: #d9b060; background: linear-gradient(transparent, #2a22168a); } .cw-tabs button:hover { color: #e8dcc0; }
 .cw.tab-inv .cw-char { display: none; }
-.cw .paper { grid-template-columns: 68px 220px 68px; gap: 0 24px; margin: 2px 0 10px; }
+.cw .paper { grid-template-columns: 68px 220px 68px; gap: 0 24px; margin: 2px 0 6px; }
 .cw .pcol { height: 292px; } .cw .eq { width: 68px; height: 66px; } .cw .eq.tall { height: 92px; }
 .cw .figure { width: 220px; height: 292px; background: radial-gradient(ellipse 55% 42% at 50% 45%, #4a3a26 0%, #1c1711 55%, #0a0907 100%); }
 .cw-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
@@ -395,10 +395,10 @@ body.help-open .world-dark .help, .world-dark body.help-open .help { display: bl
 .cw-stats h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font: 600 14px 'Cinzel'; color: #e8c890; letter-spacing: 1px; text-transform: uppercase; } .cw-stats h4 .mi { color: #c8a25a; }
 .cw-stats .box > div { display: flex; align-items: center; gap: 8px; font-size: 13.5px; line-height: 19px; } .cw-stats i { width: 15px; height: 15px; display: flex; color: #9a8a6a; } .cw-stats i svg { width: 15px; height: 15px; }
 .cw-stats span { flex: 1; color: #b0a68f; } .cw-stats b { color: #f2ead6; font-weight: 500; }
-.cw-invhead { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-top: 1px solid #3a3022; font: 600 17px 'Cinzel'; color: #e8c890; letter-spacing: 1px; text-transform: uppercase; }
+.cw-invhead { display: flex; align-items: center; gap: 10px; padding: 6px 2px; border-top: 1px solid #3a3022; font: 600 17px 'Cinzel'; color: #e8c890; letter-spacing: 1px; text-transform: uppercase; }
 .cw-invhead > .mi { color: #c8a25a; font-size: 20px; } .cw-invhead .h { flex: 1; }
 .cw-invhead .cnt, .cw-invhead .gold { display: flex; align-items: center; gap: 5px; font: 500 14px 'Alegreya Sans'; color: #d8ccb0; letter-spacing: 0; text-transform: none; } .cw-invhead .gold { color: #f2d24a; padding-left: 12px; border-left: 1px solid #3a3022; } .cw-invhead .gold svg { width: 20px; height: 20px; }
-.cw-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.cw-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .cw-filters { display: flex; gap: 2px; flex: 1; }
 .cw-filters button { height: 30px; min-width: 30px; padding: 0 5px; display: flex; align-items: center; justify-content: center; gap: 4px; background: #0b0a08; border: 1px solid #2e2618; color: #c8b890; font: 600 12px 'Alegreya Sans'; cursor: pointer; }
 .cw-filters button svg { width: 20px; height: 20px; } .cw-filters button .mi { width: 13px; height: 13px; }
@@ -406,8 +406,12 @@ body.help-open .world-dark .help, .world-dark body.help-open .help { display: bl
 .cw-search { display: flex; align-items: center; gap: 6px; width: 120px; height: 30px; padding: 0 8px; background: #070605; border: 1px solid #3a3022; color: #8a7e66; }
 .cw-search input { width: 100%; background: none; border: none; outline: none; color: #e8dcc0; font: 13px 'Alegreya Sans'; }
 .cw-sort { height: 30px; background: #0b0a08; border: 1px solid #3a3022; color: #d8ccb0; font: 13px 'Alegreya Sans'; padding: 0 4px; }
-.cw .cw-bag { grid-template-columns: repeat(8, 56px); gap: 6px; justify-content: space-between; max-height: 186px; overflow-y: auto; padding-right: 2px; scrollbar-width: thin; scrollbar-color: #5a4a32 #0a0907; }
-.cw.tab-inv .cw-bag { max-height: none; }
+.cw .cw-bag { grid-template-columns: repeat(8, 56px); gap: 6px; justify-content: space-between; overflow-y: auto; padding-right: 2px; scrollbar-width: thin; scrollbar-color: #5a4a32 #0a0907; }
+/* 16 Nov 2026: the window grows to show the whole bag (5 rows of 8) under the paper doll. Only when the screen is too short
+   for that does the bag itself scroll (never below 2 rows), so the doll, filters and search stay in view */
+.cw .gwb { display: flex; flex-direction: column; min-height: 0; } .cw .gwb > * { flex-shrink: 0; }
+.cw .gwb > .cw-inv { flex-shrink: 1; min-height: 0; display: flex; flex-direction: column; } .cw-inv > * { flex-shrink: 0; }
+.cw .cw-inv > .cw-bag { flex-shrink: 1; min-height: 118px; }
 .cw .cell { width: 56px; height: 56px; background: radial-gradient(#141210, #070605); border: 1px solid #2e2618; }
 .cw .cell:hover { border-color: #c8a25a; }
 

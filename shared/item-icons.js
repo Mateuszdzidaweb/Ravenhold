@@ -18,8 +18,11 @@ export const modelIconUrl = (base, lvl) => hasModel(base) ? `/models/items/icons
 // it: the item's own `leg` (a Legendary has its own picture) and `cls` (14 Nov 2026: armour is by class; leather shows
 // the painted archer pieces and plate the plate renders, whoever looks; armour from before, for both, follows the viewer)
 export const legendIconUrl = id => `/models/items/icons/legend/${id}.png`;
+// Legendaries with their own painting in public/models/items/icons/legend/; the rest (the newer boss drops: prism,
+// wardenstride, heraldveil, glacierbreaker) show their base item's picture until they get one (add the id here then)
+export const LEGEND_ART = new Set(['emberheart', 'sorrowmaker', 'widow', 'blacktide', 'pilgrim', 'nightfall', 'wolfsbane', 'oathbreaker', 'hangman', 'saintsruin']);
 export const itemIconUrl = (base, lvl, rarity = 0, cls, it = {}) => {
-  if (it.leg) return legendIconUrl(it.leg);
+  if (it.leg && LEGEND_ART.has(it.leg)) return legendIconUrl(it.leg);
   if (base === 'bow' || base?.startsWith('a_')) return archerIconUrl(base, rarity);
   if (it.cls === 'warrior' && ARMOUR_SLOTS.includes(base)) return modelIconUrl(base, lvl);
   return cls === 'archer' && ARCHER_SET.includes(base) ? archerIconUrl(base, rarity) : modelIconUrl(base, lvl);
