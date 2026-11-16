@@ -86,9 +86,9 @@ for (const [id, A] of Object.entries(ACTIVE)) if (A.el) ICON[id] = (TREE_ICON[id
 // painted potion bottles (15 Nov 2026, the user's art: public/img/potions/<hp|mp>_<1|2|3>.webp, 128 px, transparent; Dark
 // fantasy only): small = the pear flask, medium = the square bottle, large = the big round flask. Inside the same SVG
 // frame as the drawn icons, so every place that sizes an icon (belt, bag, shop, rewards, tooltips) sizes these too.
-const POTION_ART = /^(hp|mp)_potion([23]?)$/;
+const POTION_ART = /^(hp|mp)_potion([23]?)(_empty)?$/;   // <base><tier>_empty: the drained bottle (the belt with none left)
 export const icon = k => { const P = THEME.id === 'dark' && POTION_ART.exec(k);
-  return P ? `<svg class="pot-art" viewBox="0 0 48 48"><image href="/img/potions/${P[1]}_${P[2] || 1}.webp" x="0" y="0" width="48" height="48"/></svg>` : `<svg viewBox="0 0 48 48">${ICON[k] || ''}</svg>`; };
+  return P ? `<svg class="pot-art" viewBox="0 0 48 48"><image href="/img/potions/${P[1]}_${P[2] || 1}${P[3] || ''}.webp" x="0" y="0" width="48" height="48"/></svg>` : `<svg viewBox="0 0 48 48">${ICON[k] || ''}</svg>`; };
 // skills with a painted icon (15 Nov 2026, the user's art: public/img/skills/<id>.webp, 256 px, transparent); the rest keep
 // their drawn one. Used wherever a skill's icon sits in HTML (the tree, the hotbar, the skill cards, loadouts, drag ghosts)
 const SKILL_ART = new Set(['power', 'explode', 'incend', 'larrow', 'kindle', 'vault', 'multi', 'meteor', 'rod', 'phoenix', 'mark', 'rain', 'orb', 'storm', 'gas', 'venom', 'leech', 'barrage', 'contagion', 'trap', 'bloom', 'ward', 'iceshot', 'nova', 'blizzard']);
@@ -849,8 +849,10 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     for (const k of BAR_KEYS) { const s = ACTIVE[me.bar[k]] ? me.bar[k] : null; bar[k].querySelector('.ic').innerHTML = s ? skillIcon(s) : ''; bar[k].classList.toggle('empty', !s); }
     const count = b => me.inv.filter(x => x && x.base === b).reduce((a, x) => a + x.qty, 0);
     bar.q.querySelector('.qty').textContent = `${count('hp_potion')}/${BELT}`; bar.e.querySelector('.qty').textContent = `${count('mp_potion')}/${BELT}`;
+    // the biggest bottle you carry; none left: the drained bottle of the size you last had (Dark fantasy; the user's art)
     for (const [btn, b] of [[bar.q, 'hp_potion'], [bar.e, 'mp_potion']]) { const t = Math.max(0, ...me.inv.filter(x => x && x.base === b).map(potionTier)) || me.ptier?.[b] || 1;
-      if (btn.dataset.tier !== String(t)) { btn.dataset.tier = t; btn.querySelector('.ic').innerHTML = potIcon(b, t); } }
+      const empty = !count(b) && THEME.id === 'dark', key = t + (empty ? 'e' : '');
+      if (btn.dataset.tier !== key) { btn.dataset.tier = key; btn.querySelector('.ic').innerHTML = empty ? icon(b + (t > 1 ? t : '') + '_empty') : potIcon(b, t); btn.classList.toggle('pot-out', empty); } }
     const badge = (btn, n) => { const i = btn.querySelector('.badge'); i.textContent = n || ''; i.style.display = n ? 'block' : 'none'; };
     badge(bSk, me.skillPts + pathsWaiting(me)); badge(bPa, me.passivePts); badge(bInv, 0);
     if (NEW_HUD) { bPvp.classList.toggle('on', !!me.pvp); bPvp.querySelector('span').textContent = me.pvp ? 'PvP on' : 'PvP'; bPvp.title = me.pvp ? 'PvP is on: other flagged players outside the walls can attack you' : 'Turn PvP on'; }
