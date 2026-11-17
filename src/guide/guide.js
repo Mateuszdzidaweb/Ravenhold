@@ -163,7 +163,7 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
   sec('legendary', 'Legendaries', 'Legendaries, Uniques and sets', 'A <b class="r3">Legendary</b> is always the same hand-made item: its name, its special effect and its two own bonuses never change, and it rolls two random affixes besides. Some only drop from one boss.',
     `<div class="ggrid">${cards}</div>
     <div class="cols"><div class="box"><h3 class="r2">Unique name bonuses</h3><p>A Unique’s name says which bonus it always carries, on top of its random affixes (if its type can roll that affix).</p><table class="ub">${ub}</table></div>
-    ${sets}<div class="box"><h3>Set pieces</h3><p>A set piece is a Unique with a fixed name: about ${Math.round(SET_CHANCE * 100)}% of Uniques of the right type, for the right class, are one. The more pieces you wear, the more the set gives.</p></div></div>`);
+    ${sets}<div class="box"><h3>Set pieces</h3><p>A set piece is a Unique with a fixed name: each set has its own ${Math.round(SET_CHANCE * 100)}% chance on a Unique of one of its types, for its class (so leather armour can be either set). The more pieces you wear, the more the set gives.</p></div></div>`);
 }
 
 // ---- 8. tips: loot filter, bag, quest items

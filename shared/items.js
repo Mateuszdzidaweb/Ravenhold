@@ -179,9 +179,9 @@ export const SETS = {
     text: { 2: '+15% Frost Damage and +15% Frost Resistance', 4: 'Your Chill slows 25% more, and +1 to Frost skills', 6: '+25% Frost Damage, and Frost Damage ignores 15% of enemy Frost Resistance' },
   },
 };
-export const SET_CHANCE = 0.3;   // a Unique of a set's base, found by (or for) its class, is a set piece this often
-// the set a Unique of this base could belong to, for this class: one of them at random when two sets share the base (17 Nov 2026)
-const setOf = (base, cls) => { const fits = Object.entries(SETS).filter(([, S]) => cls === S.cls && Object.entries(S.pieces).some(([sl]) => (S.base?.[sl] || sl) === base)); return fits.length ? pick(fits) : undefined; };
+export const SET_CHANCE = 0.3;   // a Unique of a set's base, found by (or for) its class, is a piece of that set this often: each set its own chance (17 Nov 2026)
+// the sets a Unique of this base could belong to, for this class (two share the archer's armour and necklace since 17 Nov 2026)
+const setsOf = (base, cls) => Object.entries(SETS).filter(([, S]) => cls === S.cls && Object.entries(S.pieces).some(([sl]) => (S.base?.[sl] || sl) === base));
 // how many pieces of each set someone wears: { hunter: 4 }
 export function setCounts(equip) { const n = {}; for (const sl of SLOTS) { const it = equip?.[sl]; if (it?.set) n[it.set] = (n[it.set] || 0) + 1; } return n; }
 
@@ -243,7 +243,8 @@ export function genItem(ilvl, { rarity, mf = 0, cls, base, leg: want } = {}) {
     if (fits.length) { [legId, leg] = pick(fits); base = forced ? base : leg.bases ? (cls === 'archer' ? leg.bases[1] : cls === 'warrior' ? leg.bases[0] : pick(leg.bases)) : leg.base; }
   }
   // a Unique may be a set piece of its base, for its set's class
-  if (rar === 2 && (setPiece = setOf(base, cls)) && rand() >= SET_CHANCE) setPiece = null;
+  // each set its own chance (17 Nov 2026): with two sets on the base, 30% one, 30% the other, 40% neither
+  if (rar === 2) { const fits = setsOf(base, cls); if (fits.length) { const r = rand(); setPiece = r < SET_CHANCE * fits.length ? fits[Math.min(fits.length - 1, Math.floor(r / SET_CHANCE))] : null; } }
   const B = BASES[base], RR = RARITY[rar];
   const tier = Math.min(4, Math.floor((ilvl - 1) / 4)), s = scale(ilvl, 0.14) * RR.baseMul;
   const st = {};

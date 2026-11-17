@@ -618,7 +618,7 @@ Percentages are of weapon damage at rank 1; every rank adds roughly 6–15%.
   - 4 pieces: your Chill slows 25% more, and +1 to Frost skills
   - 6 pieces: +25% Frost Damage, and Frost Damage ignores 15% of enemy Frost Resistance
 
-  All six together: +40% Frost Damage, +15% Frost Resistance, +25% Chill strength, +1 Frost skills and 15% Frost penetration. Where two sets share a base (the armour pieces and the necklace), a set piece is one of them at random (`setOf`). Each set's armour therefore drops half as often as the Huntsman's did alone; the bow is always the Huntsman's and the crossbow the Rimewalker's. `SET_CHANCE` (30% of a set base's Uniques) is unchanged.
+  All six together: +40% Frost Damage, +15% Frost Resistance, +25% Chill strength, +1 Frost skills and 15% Frost penetration. Each set has its own chance (`SET_CHANCE`, 30%; `setsOf` in `genItem`). A leather armour or necklace Unique found by an archer is a Huntsman's piece 30% of the time, a Rimewalker's 30%, and a plain Unique 40%. The bow is a Huntsman's 30% of the time, and the crossbow a Rimewalker's 30%. The Huntsman's pieces drop as often as before the second set; plain archer Uniques of those bases are rarer (40% instead of 70%).
 - **The Bitter Remedy (17 Nov 2026; `LEGENDARIES.remedy`, the belt's Legendary, both classes):** "Your potions work 40% faster, and drinking one shakes off Chill and keeps it off you for 4 s."
   - **Bonuses:** fixed +1–2 to maximum Healing Potions and +12–20 to maximum Life. Its two random affixes come from the belt's own list (Mana Potions, Stamina Regeneration).
   - **How it works:** in `Sim.drink`, the potion's restore rate is ×1.4. Any Chill is removed (a small green puff, the `unchill` fx), and `chillProof` keeps new Chill off for 4 s.
