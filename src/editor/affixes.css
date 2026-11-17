@@ -1,0 +1,46 @@
+/* /editor/affixes — which affixes each item type can roll (dev servers only). Builds on editor.css */
+html, body.affx { overflow: auto; height: auto; min-height: 100%; }
+.affx .top { position: sticky; top: 0; z-index: 5; }
+.affx .back { margin-left: auto; color: var(--gold); text-decoration: none; font-size: 14px; white-space: nowrap; } .affx .back:hover { color: var(--gold2); }
+.affx .wrap { padding: 14px 18px 40px; max-width: 1500px; }
+.affx .intro { margin: 0 0 12px; color: var(--dim); font-size: 14.5px; max-width: 1100px; } .affx .intro b { color: var(--text); font-weight: 500; }
+.affx .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 10px; }
+.affx .bar input[type=search] { width: 240px; }
+.affx .chk { display: flex; gap: 6px; align-items: center; font-size: 13.5px; color: var(--dim); cursor: pointer; }
+.affx .legend { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dim); flex-wrap: wrap; }
+.affx .legend .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid #5a4a32; margin-left: 8px; }
+.sw.on { background: #3a2a14; border-color: var(--gold) !important; } .sw.add { background: #2c3a14; border-color: #9cd06a !important; }
+.sw.del { background: #3a1814; border-color: var(--red) !important; } .sw.dead { background: repeating-linear-gradient(45deg, #2a2116 0 3px, #120e0a 3px 6px); }
+
+.affx .scroll { overflow: auto; max-height: calc(100vh - 190px); border: 1px solid var(--line); border-radius: 6px; background: var(--panel); scrollbar-width: thin; scrollbar-color: #5a4a32 #0a0907; }
+table.mx { border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+.mx th, .mx td { border-bottom: 1px solid #2a2117; padding: 0; }
+.mx thead th { position: sticky; top: 0; z-index: 3; background: #0d0a07; border-bottom: 1px solid var(--line); vertical-align: bottom; padding: 8px 4px 6px; min-width: 74px; font-weight: 400; }
+.mx thead th.aff { left: 0; z-index: 4; text-align: left; padding-left: 12px; min-width: 330px; font: 700 12px var(--head); letter-spacing: 1px; text-transform: uppercase; color: var(--gold); }
+.mx .ty { display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: default; }
+.mx .ty img { width: 38px; height: 38px; object-fit: contain; } .mx .ty .noimg { width: 38px; height: 38px; }
+.mx .ty b { font: 600 13px var(--head); color: var(--gold2); white-space: nowrap; } .mx .ty small { font-size: 11px; color: var(--dim); white-space: nowrap; }
+.mx .ty .n { font-size: 12px; color: var(--text); margin-top: 2px; } .mx .ty .n.low { color: var(--amber); } .mx .ty .n.zero { color: var(--red); }
+.mx tbody th { position: sticky; left: 0; z-index: 2; background: var(--panel); text-align: left; font-weight: 400; padding: 5px 12px; border-right: 1px solid var(--line); }
+.mx tbody th .lb { color: var(--text); } .mx tbody th .meta { display: block; font-size: 11.5px; color: var(--dim); }
+.mx tbody th .tag { font-size: 10.5px; padding: 0 5px; border-radius: 8px; margin-left: 6px; border: 1px solid #5a4a32; color: var(--dim); vertical-align: 1px; }
+.mx tbody th .tag.el-fire { color: #f08a4a; border-color: #8a4a24; } .mx tbody th .tag.el-lightning { color: #9cc4ff; border-color: #3a5a8a; }
+.mx tbody th .tag.el-poison { color: #9cd06a; border-color: #4a6a2a; } .mx tbody th .tag.el-frost { color: #8ae0f0; border-color: #2a6a7a; }
+.mx tr.grp th { position: sticky; left: 0; background: #1a140d; font: 700 12px var(--head); letter-spacing: 1px; text-transform: uppercase; color: var(--gold); padding: 9px 12px 5px; }
+.mx tr.grp td { background: #1a140d; }
+.mx td.c { text-align: center; cursor: pointer; user-select: none; }
+.mx td.c span { display: inline-block; width: 22px; height: 22px; margin: 4px; border-radius: 4px; border: 1px solid #3a2f20; background: #0d0a07; line-height: 20px; font-size: 14px; color: transparent; }
+.mx td.c:hover span { border-color: var(--gold); }
+.mx td.c.on span { background: #3a2a14; border-color: var(--gold); color: var(--gold2); }
+.mx td.c.add span { background: #2c3a14; border-color: #9cd06a; color: #c4f09a; }
+.mx td.c.del span { background: #3a1814; border-color: var(--red); color: var(--red); }
+.mx td.c.dead span { background: repeating-linear-gradient(45deg, #2a2116 0 3px, #120e0a 3px 6px); }
+.mx td.c.dead.on span, .mx td.c.dead.add span { opacity: .55; }
+.mx tbody tr:hover th, .mx tbody tr:hover td { background-color: #241b11; }
+.mx .hcol { background-color: #201810 !important; }
+.mx tr.hide { display: none; }
+
+.affx .warn { margin-top: 16px; max-width: 1100px; }
+.affx #warns div { padding: 4px 8px; margin: 3px 0; border-left: 3px solid var(--amber); background: #ffffff06; font-size: 13.5px; }
+.affx #warns div.bad { border-color: var(--red); } .affx #warns .ok { border: 0; color: #7ac07a; }
+@media (max-width: 700px) { .affx .wrap { padding: 12px 16px 30px; } .mx thead th.aff { min-width: 200px; } .affx .legend { display: none; } }

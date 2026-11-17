@@ -13,7 +13,7 @@ const round = (v, dec) => dec ? Math.round(v * 10) / 10 : Math.max(1, Math.round
 const total = RARITY_WEIGHTS.reduce((a, b) => a + b);
 
 export const RARITIES = RARITY.map((R, i) => ({ ...R, dropPct: RARITY_WEIGHTS[i] / total * 100 }));
-export const affixCount = (base, rarity) => (base === 'amulet' || base === 'belt') && rarity === 0 ? [1, 1] : RARITY[rarity].affixes;
+export const affixCount = (base, rarity) => RARITY[rarity].affixes;
 export const affixPool = base => Object.keys(AFFIXES).filter(k => AFFIXES[k].on.includes(base));
 // the range an affix can roll at an item level and rarity, e.g. [9, 21]
 export function affixRange(key, ilvl, rarity) {

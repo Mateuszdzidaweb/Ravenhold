@@ -1,9 +1,10 @@
 // Items: bases, rarity, affixes, level requirements, prices, loot rolls.
 // Shared by server (authoritative generation) and client (tooltips, icons).
+import POOLS from './maps/affixes.json' with { type: 'json' };
 
 export const SLOTS = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'belt'];
 export const RARITY = [
-  { id: 0, name: 'Normal', color: '#d8d4cc', affixes: [0, 0], baseMul: 1.0, affMul: 1.0, value: 1 },
+  { id: 0, name: 'Normal', color: '#d8d4cc', affixes: [1, 1], baseMul: 1.0, affMul: 1.0, value: 1 },
   { id: 1, name: 'Rare', color: '#f2d24a', affixes: [2, 3], baseMul: 1.05, affMul: 1.0, value: 3 },
   { id: 2, name: 'Unique', color: '#e08a3a', affixes: [3, 4], baseMul: 1.15, affMul: 1.25, value: 8 },
   { id: 3, name: 'Legendary', color: '#ff5a3a', affixes: [4, 5], baseMul: 1.3, affMul: 1.5, value: 20 },
@@ -44,66 +45,74 @@ export const POTION_TIERS = [
   { size: 'Medium', lvl: 15, hp: [0.35, 120], mp: [0.40, 60], price: { hp_potion: 70, mp_potion: 55 } },
   { size: 'Large', lvl: 30, hp: [0.45, 300], mp: [0.50, 140], price: { hp_potion: 220, mp_potion: 170 } },
 ];
-// how many potions of a kind fit on your belt: BELT, plus what a worn belt adds (hpPots / mpPots)
+// how many potions of a kind fit on your belt: BELT, plus what worn items add (hpPots / mpPots; only belts roll them as shipped)
 export const BELT_AFFIXES = ['hpPots', 'mpPots', 'stRegenPct'];
-export const beltCap = (equip, base) => BELT + ((equip?.belt?.mods || {})[base === 'hp_potion' ? 'hpPots' : 'mpPots'] || 0);
+export const beltCap = (equip, base) => { const k = base === 'hp_potion' ? 'hpPots' : 'mpPots'; let n = BELT; for (const s in equip || {}) n += equip[s]?.mods?.[k] || 0; return n; };   // from any worn item, should /editor/affixes put them elsewhere
 export const potionTier = it => Math.max(1, Math.min(POTION_TIERS.length, it?.tier | 0 || 1));
 // what a potion restores: share of the maximum + a flat amount
 export const potionAmount = (it, max) => { const T = POTION_TIERS[potionTier(it) - 1], [f, add] = it.base === 'hp_potion' ? T.hp : T.mp; return Math.round(max * f + add); };
 export const potionDesc = it => { const T = POTION_TIERS[potionTier(it) - 1], [f, add] = it.base === 'hp_potion' ? T.hp : T.mp; return `Restores ${Math.round(f * 100)}% ${it.base === 'hp_potion' ? 'life' : 'mana'} +${add} over ${POTION_TIME} seconds`; };
 
-const W = ['sword1', 'sword2', 'hammer', 'bow', 'crossbow'], ARMOUR = ['body', 'helmet', 'boots', 'gloves', 'shield', 'a_body', 'a_helmet', 'a_boots', 'a_gloves'];
-// stat key, label, allowed bases, roll range at item level 1, growth per level
+// stat key, label, roll range at item level 1, growth per level. Which item types roll each one: shared/maps/affixes.json
+// (17 Nov 2026; edited at /editor/affixes), read into each affix's `on` by applyAffixPools below.
 export const AFFIXES = {
-  life: { label: v => `+${v} to maximum Life`, on: [...ARMOUR, 'amulet'], r: [6, 12], g: 0.22 },
-  mana: { label: v => `+${v} to maximum Mana`, on: ['helmet', 'body', 'amulet', 'gloves'], r: [5, 10], g: 0.2 },
-  armor: { label: v => `+${v} to Armour`, on: ARMOUR, r: [3, 8], g: 0.2 },
-  flatDmg: { label: v => `Adds +${v} Damage`, on: [...W, 'gloves', 'amulet'], r: [1, 3], g: 0.2 },
-  dmgPct: { label: v => `+${v}% increased Damage`, on: [...W, 'gloves', 'amulet'], r: [6, 14], g: 0.03, pct: true },
-  asPct: { label: v => `+${v}% increased Attack Speed`, on: [...W, 'gloves'], r: [3, 7], g: 0.015, pct: true },   // lowered 14 Nov 2026 (was 4-9, +2%/level)
-  crit: { label: v => `+${v}% Critical Strike Chance`, on: [...W, 'helmet', 'amulet', 'gloves'], r: [1, 3], g: 0.03, pct: true },
-  critMulti: { label: v => `+${v}% Critical Strike Multiplier`, on: [...W, 'amulet'], r: [8, 18], g: 0.03, pct: true },
-  msPct: { label: v => `+${v}% increased Movement Speed`, on: ['boots', 'amulet'], r: [6, 14], g: 0.02, pct: true }, // the way to move faster than the base pace
-  regen: { label: v => `Regenerate ${v} Life per second`, on: ['body', 'helmet', 'amulet', 'shield'], r: [0.5, 1.5], g: 0.15, dec: true },
-  manaRegen: { label: v => `Regenerate ${v} Mana per second`, on: ['helmet', 'amulet', 'gloves'], r: [0.3, 0.8], g: 0.06, dec: true },   // halved 15 Nov 2026 (mana came back too fast)
-  stamina: { label: v => `+${v} to maximum Stamina`, on: ['boots', 'body', 'amulet'], r: [8, 16], g: 0.2 },   // more rolls before you're winded
-  stRegen: { label: v => `Regenerate ${v} Stamina per second`, on: ['boots', 'amulet', 'helmet'], r: [1, 3], g: 0.1, dec: true },
-  lifeOnHit: { label: v => `Gain ${v} Life per Hit`, on: [...W, 'gloves'], r: [1, 3], g: 0.15 },
-  block: { label: v => `+${v}% Chance to Block`, on: ['shield'], r: [3, 7], g: 0.02, pct: true },
+  life: { label: v => `+${v} to maximum Life`, r: [6, 12], g: 0.22 },
+  mana: { label: v => `+${v} to maximum Mana`, r: [5, 10], g: 0.2 },
+  armor: { label: v => `+${v} to Armour`, r: [3, 8], g: 0.2 },
+  flatDmg: { label: v => `Adds +${v} Damage`, r: [1, 3], g: 0.2 },
+  dmgPct: { label: v => `+${v}% increased Damage`, r: [6, 14], g: 0.03, pct: true },
+  asPct: { label: v => `+${v}% increased Attack Speed`, r: [3, 7], g: 0.015, pct: true },   // lowered 14 Nov 2026 (was 4-9, +2%/level)
+  crit: { label: v => `+${v}% Critical Strike Chance`, r: [1, 3], g: 0.03, pct: true },
+  critMulti: { label: v => `+${v}% Critical Strike Multiplier`, r: [8, 18], g: 0.03, pct: true },
+  msPct: { label: v => `+${v}% increased Movement Speed`, r: [6, 14], g: 0.02, pct: true }, // the way to move faster than the base pace
+  regen: { label: v => `Regenerate ${v} Life per second`, r: [0.5, 1.5], g: 0.15, dec: true },
+  manaRegen: { label: v => `Regenerate ${v} Mana per second`, r: [0.3, 0.8], g: 0.06, dec: true },   // halved 15 Nov 2026 (mana came back too fast)
+  stamina: { label: v => `+${v} to maximum Stamina`, r: [8, 16], g: 0.2 },   // more rolls before you're winded
+  stRegen: { label: v => `Regenerate ${v} Stamina per second`, r: [1, 3], g: 0.1, dec: true },
+  lifeOnHit: { label: v => `Gain ${v} Life per Hit`, r: [1, 3], g: 0.15 },
+  block: { label: v => `+${v}% Chance to Block`, r: [3, 7], g: 0.02, pct: true },
   // lowered 14 Nov 2026 (were 6-14% and 10-25%, +3% per item level; a full set stacked far too high), and rarer to roll
-  mf: { label: v => `+${v}% increased Rarity of Items found`, on: [...ARMOUR, 'amulet'], r: [3, 7], g: 0.015, pct: true, w: 0.6 },
-  gf: { label: v => `+${v}% increased Gold found`, on: [...ARMOUR, 'amulet'], r: [5, 12], g: 0.015, pct: true, w: 0.6 },
+  mf: { label: v => `+${v}% increased Rarity of Items found`, r: [3, 7], g: 0.015, pct: true, w: 0.6 },
+  gf: { label: v => `+${v}% increased Gold found`, r: [5, 12], g: 0.015, pct: true, w: 0.6 },
   // attributes (14 Nov 2026; what they do: skills.js ATTR). Not tied to a class: each is some use to both
-  str: { label: v => `+${v} to Strength`, on: ['sword1', 'sword2', 'hammer', 'shield', 'body', 'helmet', 'gloves', 'boots', 'amulet'], r: [2, 5], g: 0.07 },   // lowered 14 Nov 2026 (was 3-6, +12%/level)
-  dex: { label: v => `+${v} to Dexterity`, on: ['bow', 'crossbow', 'gloves', 'boots', 'helmet', 'amulet', 'body'], r: [2, 5], g: 0.07 },
-  int: { label: v => `+${v} to Intelligence`, on: ['bow', 'crossbow', 'helmet', 'amulet', 'gloves', 'body'], r: [2, 5], g: 0.07 },
-  allAttr: { label: v => `+${v} to all Attributes`, on: ['amulet'], r: [1, 3], g: 0.06, w: 0.3 },
+  str: { label: v => `+${v} to Strength`, r: [2, 5], g: 0.07 },   // lowered 14 Nov 2026 (was 3-6, +12%/level)
+  dex: { label: v => `+${v} to Dexterity`, r: [2, 5], g: 0.07 },
+  int: { label: v => `+${v} to Intelligence`, r: [2, 5], g: 0.07 },
+  allAttr: { label: v => `+${v} to all Attributes`, r: [1, 3], g: 0.06, w: 0.3 },
   // the archer's elements (14 Nov 2026): gear that follows the skill tree. They roll only on items found by archers (or
   // for no class in particular), mostly on bows, crossbows, gloves, helmets and necklaces; `w` is how often they come up
   // against the other affixes (1 = as often). How each works: Sim.damage, Sim.ignite / poison / chill, Sim.imbue.
-  fireDmg: { label: v => `+${v}% Fire Damage`, on: ['bow', 'crossbow', 'gloves', 'amulet', 'helmet'], r: [6, 12], g: 0.02, pct: true, cls: 'archer', el: 'fire' },
-  lightDmg: { label: v => `+${v}% Lightning Damage`, on: ['bow', 'crossbow', 'gloves', 'amulet', 'helmet'], r: [6, 12], g: 0.02, pct: true, cls: 'archer', el: 'lightning' },
-  psnDmg: { label: v => `+${v}% Poison Damage`, on: ['bow', 'crossbow', 'gloves', 'amulet', 'helmet'], r: [6, 12], g: 0.02, pct: true, cls: 'archer', el: 'poison' },
-  frostDmg: { label: v => `+${v}% Frost Damage`, on: ['bow', 'crossbow', 'gloves', 'amulet', 'helmet'], r: [6, 12], g: 0.02, pct: true, cls: 'archer', el: 'frost' },
-  firePen: { label: v => `Fire Damage ignores ${v}% of enemy Fire Resistance`, on: ['bow', 'crossbow', 'amulet', 'gloves'], r: [5, 10], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'fire' },
-  lightPen: { label: v => `Lightning Damage ignores ${v}% of enemy Lightning Resistance`, on: ['bow', 'crossbow', 'amulet', 'gloves'], r: [5, 10], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'lightning' },
-  psnPen: { label: v => `Poison Damage ignores ${v}% of enemy Poison Resistance`, on: ['bow', 'crossbow', 'amulet', 'gloves'], r: [5, 10], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'poison' },
-  frostPen: { label: v => `Frost Damage ignores ${v}% of enemy Frost Resistance`, on: ['bow', 'crossbow', 'amulet', 'gloves'], r: [5, 10], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'frost' },
-  fireSkills: { label: v => `+${v} to Fire skills`, on: ['bow', 'crossbow', 'amulet', 'helmet'], r: [1, 1], g: 0, cls: 'archer', w: 0.3, el: 'fire' },
-  lightSkills: { label: v => `+${v} to Lightning skills`, on: ['bow', 'crossbow', 'amulet', 'helmet'], r: [1, 1], g: 0, cls: 'archer', w: 0.3, el: 'lightning' },
-  psnSkills: { label: v => `+${v} to Poison skills`, on: ['bow', 'crossbow', 'amulet', 'helmet'], r: [1, 1], g: 0, cls: 'archer', w: 0.3, el: 'poison' },
-  frostSkills: { label: v => `+${v} to Frost skills`, on: ['bow', 'crossbow', 'amulet', 'helmet'], r: [1, 1], g: 0, cls: 'archer', w: 0.3, el: 'frost' },
-  ignDur: { label: v => `Your Ignites last ${v}% longer`, on: ['gloves', 'amulet', 'body', 'bow'], r: [12, 24], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'fire' },
-  chillEff: { label: v => `Your Chill slows ${v}% more`, on: ['gloves', 'amulet', 'helmet', 'crossbow'], r: [10, 20], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'frost' },
-  psnCap: { label: v => `+${v} to maximum Poison stacks on an enemy`, on: ['gloves', 'amulet', 'bow'], r: [1, 1], g: 0, cls: 'archer', w: 0.5, el: 'poison' },
-  chains: { label: v => `Your Lightning arcs to ${v} more ${v > 1 ? 'enemies' : 'enemy'}`, on: ['bow', 'crossbow', 'amulet'], r: [1, 1], g: 0, cls: 'archer', w: 0.5, el: 'lightning' },
+  fireDmg: { label: v => `+${v}% Fire Damage`, r: [6, 12], g: 0.02, pct: true, cls: 'archer', el: 'fire' },
+  lightDmg: { label: v => `+${v}% Lightning Damage`, r: [6, 12], g: 0.02, pct: true, cls: 'archer', el: 'lightning' },
+  psnDmg: { label: v => `+${v}% Poison Damage`, r: [6, 12], g: 0.02, pct: true, cls: 'archer', el: 'poison' },
+  frostDmg: { label: v => `+${v}% Frost Damage`, r: [6, 12], g: 0.02, pct: true, cls: 'archer', el: 'frost' },
+  firePen: { label: v => `Fire Damage ignores ${v}% of enemy Fire Resistance`, r: [5, 10], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'fire' },
+  lightPen: { label: v => `Lightning Damage ignores ${v}% of enemy Lightning Resistance`, r: [5, 10], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'lightning' },
+  psnPen: { label: v => `Poison Damage ignores ${v}% of enemy Poison Resistance`, r: [5, 10], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'poison' },
+  frostPen: { label: v => `Frost Damage ignores ${v}% of enemy Frost Resistance`, r: [5, 10], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'frost' },
+  fireSkills: { label: v => `+${v} to Fire skills`, r: [1, 1], g: 0, cls: 'archer', w: 0.3, el: 'fire' },
+  lightSkills: { label: v => `+${v} to Lightning skills`, r: [1, 1], g: 0, cls: 'archer', w: 0.3, el: 'lightning' },
+  psnSkills: { label: v => `+${v} to Poison skills`, r: [1, 1], g: 0, cls: 'archer', w: 0.3, el: 'poison' },
+  frostSkills: { label: v => `+${v} to Frost skills`, r: [1, 1], g: 0, cls: 'archer', w: 0.3, el: 'frost' },
+  ignDur: { label: v => `Your Ignites last ${v}% longer`, r: [12, 24], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'fire' },
+  chillEff: { label: v => `Your Chill slows ${v}% more`, r: [10, 20], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'frost' },
+  psnCap: { label: v => `+${v} to maximum Poison stacks on an enemy`, r: [1, 1], g: 0, cls: 'archer', w: 0.5, el: 'poison' },
+  chains: { label: v => `Your Lightning arcs to ${v} more ${v > 1 ? 'enemies' : 'enemy'}`, r: [1, 1], g: 0, cls: 'archer', w: 0.5, el: 'lightning' },
   // the belt's own, and the only ones it rolls (17 Nov 2026): more potions on the belt, stamina back faster
-  hpPots: { label: v => `+${v} to maximum Healing Potions`, on: ['belt'], r: [1, 2], g: 0.04 },
-  mpPots: { label: v => `+${v} to maximum Mana Potions`, on: ['belt'], r: [1, 2], g: 0.04 },
-  stRegenPct: { label: v => `+${v}% increased Stamina Regeneration`, on: ['belt'], r: [8, 16], g: 0.02, pct: true },
+  hpPots: { label: v => `+${v} to maximum Healing Potions`, r: [1, 2], g: 0.04 },
+  mpPots: { label: v => `+${v} to maximum Mana Potions`, r: [1, 2], g: 0.04 },
+  stRegenPct: { label: v => `+${v}% increased Stamina Regeneration`, r: [8, 16], g: 0.02, pct: true },
 };
-// the archer's leather bases take whatever the plate base of their slot can roll
-for (const A of Object.values(AFFIXES)) for (const b of ['helmet', 'body', 'gloves', 'boots']) if (A.on.includes(b) && !A.on.includes('a_' + b)) A.on.push('a_' + b);
+// which item types roll which affixes (shared/maps/affixes.json: { pools: { itemType: [affix keys] } }). The archer's leather
+// bases take whatever the plate base of their slot can roll. Called again when /editor/affixes saves (dev servers only).
+export const AFFIX_TYPES = Object.keys(BASES).filter(b => !b.startsWith('a_'));
+export function applyAffixPools(file) {
+  for (const A of Object.values(AFFIXES)) A.on = [];
+  for (const [t, keys] of Object.entries(file.pools || {})) for (const k of keys) if (AFFIXES[k] && BASES[t]) {
+    AFFIXES[k].on.push(t); if (BASES['a_' + t]) AFFIXES[k].on.push('a_' + t);
+  }
+}
+applyAffixPools(POOLS);
 // an armour base's slot name (the leather ones are a_<slot>): pictures and ground models are by slot
 export const slotBase = base => base?.startsWith('a_') ? base.slice(2) : base;
 // each element's stats, by element (Sim.damage looks a hit's element up here)
@@ -209,7 +218,7 @@ export function genItem(ilvl, { rarity, mf = 0, cls, base, leg: want } = {}) {
   const roll = (k, range = AFFIXES[k].r, mul = RR.affMul) => { const A = AFFIXES[k], b = affixBounds(k, ilvl, range, mul); rng[k] = rng[k] ? [rng[k][0] + b[0], rng[k][1] + b[1]] : b;
     return roundAff(A, R(range[0], range[1]) * scale(ilvl, A.g) * mul); };
   if (leg) for (const [k, range] of Object.entries(leg.fixed)) mods[k] = roll(k, range, 1);   // a Legendary's own bonuses, listed first
-  const n = leg ? 2 : (base === 'amulet' || base === 'belt') && rar === 0 ? 1 : RI(RR.affixes[0], RR.affixes[1]);
+  const n = leg ? 2 : RI(RR.affixes[0], RR.affixes[1]);   // 17 Nov 2026: Normal items roll 1 too (was 0; necklaces and belts already had 1)
   for (let i = 0; i < n && options.length; i++) {
     let r = rand() * options.reduce((a, k) => a + (AFFIXES[k].w ?? 1), 0), j = 0;
     while (j < options.length - 1 && (r -= AFFIXES[options[j]].w ?? 1) > 0) j++;

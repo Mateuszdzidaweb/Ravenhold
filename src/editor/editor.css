@@ -63,3 +63,4 @@ input, select { padding: 4px 6px; } input[type=number] { width: 78px; }
 .mapwrap.v3 #map { visibility: hidden; } .mapwrap.v3 #coords { display: none; }
 .v3-badge { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); padding: 8px 14px; font-size: 14px; color: var(--gold2); background: #0d0a07e0; border: 1px solid #6a5434; border-radius: 4px; pointer-events: none; display: none; }
 .v3-tools { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; } .v3-tools button { font-size: 12.5px; padding: 3px 9px; background: #0d0a07cc; }
+.brand .lnk { color: var(--gold); text-decoration: none; font-size: 14px; white-space: nowrap; } .brand .lnk:hover { color: var(--gold2); }

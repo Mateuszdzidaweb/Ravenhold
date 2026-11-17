@@ -19,8 +19,9 @@ import { applyDungeons } from './shared/dungeon.js';
 import { insideDungeon } from './shared/dshape.js';
 import { ENEMY } from './shared/sim.js';
 import { CHEST } from './shared/chests.js';
-import { formatMap, formatDungeons } from './shared/maps/format.js';
-import { validateMap, validateDungeons } from './shared/maps/validate.js';
+import { formatMap, formatDungeons, formatAffixes } from './shared/maps/format.js';
+import { validateMap, validateDungeons, validateAffixes } from './shared/maps/validate.js';
+import { AFFIXES, AFFIX_TYPES, applyAffixPools } from './shared/items.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +process.env.PORT || 5173;
@@ -84,7 +85,7 @@ async function api(req, res) {
 }
 
 // ---- the map editor (15 Nov 2026): /editor and its endpoints exist only on a dev server started with RAVENHOLD_DEV=1;
-// otherwise every path of it is a 404. Saving writes only shared/maps/town.json (and a backup in shared/maps/backups).
+// otherwise every path of it is a 404. Saving writes only inside shared/maps (town.json, dungeons.json, affixes.json, and backups).
 const DEV = process.env.RAVENHOLD_DEV === '1', MAPS = path.join(__dirname, 'shared', 'maps');
 // Paths are compared decoded, lower-case and normalised: the Mac's file system ignores case and Vite decodes the URL, so
 // /EDITOR, /editor%2ehtml, //src/editor/x.js and /@fs/<project>/editor.html would otherwise all reach the files.
@@ -119,6 +120,24 @@ async function editorApi(req, res, bare) {
     console.log(`editor: saved shared/maps/dungeons.json (${file.dungeons.map(d => d.key).join(', ')}); backup dungeons-${stamp}.json`);
     return send(200, { ok: true, backup: `dungeons-${stamp}.json` });
   }
+  // the affix pools (17 Nov 2026, /editor/affixes): which affixes each item type rolls; writes shared/maps/affixes.json
+  if (bare === '/editor/api/affixes') return send(200, JSON.parse(fs.readFileSync(path.join(MAPS, 'affixes.json'), 'utf8')));
+  if (bare === '/editor/api/save-affixes' && req.method === 'POST') {
+    let body = ''; for await (const c of req) { body += c; if (body.length > 2e5) return send(413, { errors: ['too big'] }); }
+    let file; try { file = JSON.parse(body); } catch { return send(400, { errors: ['not JSON'] }); }
+    const errors = validateAffixes(file, AFFIX_TYPES, Object.keys(AFFIXES));
+    if (errors.length) return send(400, { errors: errors.slice(0, 50) });
+    const out = path.join(MAPS, 'affixes.json'), backups = path.join(MAPS, 'backups');
+    if (!out.startsWith(MAPS + path.sep)) return send(500, { errors: ['bad path'] });
+    fs.mkdirSync(backups, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 23);
+    fs.copyFileSync(out, path.join(backups, `affixes-${stamp}.json`));
+    const clean = { ...(typeof file.note === 'string' ? { note: file.note } : {}), pools: Object.fromEntries(AFFIX_TYPES.map(t => [t, Object.keys(AFFIXES).filter(k => file.pools[t].includes(k))])) };
+    fs.writeFileSync(out, formatAffixes(clean));
+    applyAffixPools(clean);   // items dropped from now on use the new lists; items already found keep their affixes
+    console.log(`editor: saved shared/maps/affixes.json; backup affixes-${stamp}.json`);
+    return send(200, { ok: true, backup: `affixes-${stamp}.json` });
+  }
   if (bare === '/editor/api/save' && req.method === 'POST') {
     let body = ''; for await (const c of req) { body += c; if (body.length > 4e6) return send(413, { errors: ['too big'] }); }
     let map; try { map = JSON.parse(body); } catch { return send(400, { errors: ['not JSON'] }); }
@@ -142,6 +161,7 @@ const server = http.createServer((req, res) => {
     if (EDITOR_PATH.test(bare0)) {
       if (!DEV) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
       if (bare0.startsWith('/editor/api/')) return void editorApi(req, res, bare0).catch(e => { console.error('editor api error:', e.message); if (!res.headersSent) { res.writeHead(500); res.end('{}'); } });
+      if (bare0 === '/editor/affixes' || bare0 === '/editor/affixes/') req.url = '/src/editor/affixes.html' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '');
       if (bare0 === '/editor' || bare0 === '/editor/') req.url = '/editor.html' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '');
     } }
   if (req.url.startsWith('/api/')) return void api(req, res).catch(e => { console.error('api error:', e.message); if (!res.headersSent) { res.writeHead(500); res.end('{}'); } });

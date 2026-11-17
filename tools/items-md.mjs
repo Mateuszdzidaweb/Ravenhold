@@ -15,7 +15,7 @@ const L = [
   '## Rarity', '',
   '| Rarity | Share of dropped items | Affixes | Base stats | Affix values | Price |', '|---|---|---|---|---|---|',
   ...RARITIES.map((R, r) => `| **${R.name}** | ${R.dropPct < 1 ? R.dropPct.toFixed(2) : R.dropPct.toFixed(1)}%${r === 3 ? ` (1 in ${Math.round(100 / R.dropPct)})` : ''} | ${R.affixes[0]}–${R.affixes[1]} | ×${R.baseMul} | ×${R.affMul} | ×${R.value} |`),
-  '', 'A normal creature drops an item 12% of the time; an elite always drops one and has a 25% chance of a second. Item Rarity found raises the odds of everything above Normal. Necklaces always have at least one affix.', '',
+  '', 'A normal creature drops an item 12% of the time; an elite always drops one and has a 25% chance of a second. Item Rarity found raises the odds of everything above Normal. Every item has at least one affix.', '',
   '## Item types', '',
   '| | Item | Slot | Class | Base stats (item level 1) |', '|---|---|---|---|---|',
   ...ITEMS.map(T => { const b = T.base; return `| ${pic(T.rarities[3].icon, 40)} | [${T.label}](#${T.label.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-')}) | ${T.slotLabel} | ${T.clsLabel} | ${[b.dmg && `Damage ${b.dmg[0]}–${b.dmg[1]}`, b.aps && `${b.aps}/s`, b.range && `${b.range} m`, b.armor && `Armour ${b.armor}`, b.block && `Block ${b.block}%`].filter(Boolean).join(', ') || '—'} |`; }),
@@ -25,7 +25,7 @@ for (const T of ITEMS) {
   const b = T.base;
   L.push(`## ${T.label}`, '', `${T.slotLabel} · ${T.clsLabel}${T.hands ? ` · ${T.hands}-handed` : ''}${b.range ? ` · range ${b.range} m · ${b.aps} attacks per second` : ''}${b.block ? ` · ${b.block}% chance to block` : ''}`, '');
   L.push('| ' + T.rarities.map(R => R.name).join(' | ') + ' |', '|' + T.rarities.map(() => ':---:').join('|') + '|', '| ' + T.rarities.map(R => pic(R.icon, 72)).join(' | ') + ' |',
-    '| ' + T.rarities.map(R => `${R.affixes[0] === R.affixes[1] ? R.affixes[0] : R.affixes[0] + '–' + R.affixes[1]} affixes, base ×${R.baseMul}`).join(' | ') + ' |', '');
+    '| ' + T.rarities.map(R => `${R.affixes[0] === R.affixes[1] ? R.affixes[0] : R.affixes[0] + '–' + R.affixes[1]} affix${R.affixes[1] === 1 ? '' : 'es'}, base ×${R.baseMul}`).join(' | ') + ' |', '');
   const key = T.tiers[0].rarities[0].dmg ? 'dmg' : T.tiers[0].rarities[0].armor ? 'armor' : null;
   if (key) {
     L.push(`**${key === 'dmg' ? 'Damage' : 'Armour'} by tier** (at the lowest → highest item level of the tier)`, '', `| | Tier | Item level | ${RARITIES.map(R => R.name).join(' | ')} | Price (Normal → Legendary) |`, '|---|---|---|' + RARITIES.map(() => '---|').join('') + '---|');

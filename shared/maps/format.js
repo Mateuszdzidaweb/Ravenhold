@@ -29,3 +29,10 @@ export function formatDungeons(file) {
   const head = Object.keys(file).filter(k => k !== 'dungeons').map(k => `  ${JSON.stringify(k)}: ${JSON.stringify(file[k])}`);
   return '{\n' + [...head, `  "dungeons": [\n${file.dungeons.map(one).join(',\n')}\n  ]`].join(',\n') + '\n}\n';
 }
+
+// the affix pools file (17 Nov 2026, /editor/affixes): { note, pools: { itemType: [affix keys] } }, one item type per line
+export function formatAffixes(file) {
+  const head = Object.keys(file).filter(k => k !== 'pools').map(k => `  ${JSON.stringify(k)}: ${JSON.stringify(file[k])}`);
+  const pools = Object.entries(file.pools).map(([t, l]) => `    ${JSON.stringify(t)}: ${JSON.stringify(l)}`).join(',\n');
+  return '{\n' + [...head, `  "pools": {\n${pools}\n  }`].join(',\n') + '\n}\n';
+}

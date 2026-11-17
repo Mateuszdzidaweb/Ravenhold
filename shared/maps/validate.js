@@ -84,3 +84,18 @@ export function validateDungeons(file, known, town, others, inside) {
   });
   return [...errs, ...walkErrs];
 }
+
+// the affix pools file (17 Nov 2026): every item type present, each a list of known affixes with no repeats
+export function validateAffixes(file, types, affixes) {
+  if (!file || typeof file !== 'object' || !file.pools || typeof file.pools !== 'object' || Array.isArray(file.pools)) return ['pools is missing'];
+  const errs = [];
+  for (const t of Object.keys(file.pools)) if (!types.includes(t)) errs.push(`${t}: not an item type`);
+  for (const t of types) {
+    const l = file.pools[t];
+    if (!Array.isArray(l)) { errs.push(`${t}: missing`); continue; }
+    for (const k of l) if (!affixes.includes(k)) errs.push(`${t}: unknown affix ${JSON.stringify(k)}`);
+    if (new Set(l).size !== l.length) errs.push(`${t}: an affix is listed twice`);
+  }
+  for (const k of Object.keys(file)) if (k !== 'pools' && k !== 'note') errs.push(`${k}: unknown field`);
+  return errs;
+}

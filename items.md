@@ -2,7 +2,7 @@
 
 <!-- Generated from shared/items.js by `npm run items:md`. Edit the items there, then run it again. The same data is on /dashboard. -->
 
-**15 item types** · 5 tiers each (named by item level) · 4 rarities · 37 affixes · 300 type × tier × rarity combinations
+**16 item types** · 5 tiers each (named by item level) · 4 rarities · 40 affixes · 320 type × tier × rarity combinations
 
 Every item is rolled when it drops: its type and item level fix the name and base stats, its rarity multiplies them and decides how many random affixes it gets. The ranges below are exactly what the generator can roll.
 
@@ -10,12 +10,12 @@ Every item is rolled when it drops: its type and item level fix the name and bas
 
 | Rarity | Share of dropped items | Affixes | Base stats | Affix values | Price |
 |---|---|---|---|---|---|
-| **Normal** | 78.0% | 0–0 | ×1 | ×1 | ×1 |
+| **Normal** | 78.0% | 1–1 | ×1 | ×1 | ×1 |
 | **Rare** | 18.0% | 2–3 | ×1.05 | ×1 | ×3 |
 | **Unique** | 3.8% | 3–4 | ×1.15 | ×1.25 | ×8 |
 | **Legendary** | 0.20% (1 in 500) | 4–5 | ×1.3 | ×1.5 | ×20 |
 
-A normal creature drops an item 12% of the time; an elite always drops one and has a 25% chance of a second. Item Rarity found raises the odds of everything above Normal. Necklaces always have at least one affix.
+A normal creature drops an item 12% of the time; an elite always drops one and has a 25% chance of a second. Item Rarity found raises the odds of everything above Normal. Every item has at least one affix.
 
 ## Item types
 
@@ -36,6 +36,7 @@ A normal creature drops an item 12% of the time; an elite always drops one and h
 | — | [Leather Boots](#leather-boots) | Boots | Archer | Armour 4 |
 | — | [Leather Gloves](#leather-gloves) | Gloves | Archer | Armour 3 |
 | <img src="public/models/items/icons/archer/amulet_r3.png" width="40" alt=""> | [Necklace](#necklace) | Necklace | Any class | — |
+| — | [Belt](#belt) | Belt | Any class | Armour 2.5 |
 
 ## One-handed Sword
 
@@ -44,7 +45,7 @@ Weapon · Warrior · 1-handed · range 1.8 m · 1.3 attacks per second
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
 | <img src="public/models/items/icons/sword1_v1.png" width="72" alt=""> | <img src="public/models/items/icons/sword1_v1.png" width="72" alt=""> | <img src="public/models/items/icons/sword1_v1.png" width="72" alt=""> | <img src="public/models/items/icons/sword1_v1.png" width="72" alt=""> |
-| 0 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+| 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
 
 **Damage by tier** (at the lowest → highest item level of the tier)
 
@@ -75,7 +76,7 @@ Weapon · Warrior · 2-handed · range 2.1 m · 1 attacks per second
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
 | <img src="public/models/items/icons/sword2_v1.png" width="72" alt=""> | <img src="public/models/items/icons/sword2_v1.png" width="72" alt=""> | <img src="public/models/items/icons/sword2_v1.png" width="72" alt=""> | <img src="public/models/items/icons/sword2_v1.png" width="72" alt=""> |
-| 0 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+| 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
 
 **Damage by tier** (at the lowest → highest item level of the tier)
 
@@ -106,7 +107,7 @@ Weapon · Warrior · 2-handed · range 1.9 m · 0.85 attacks per second
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
 | <img src="public/models/items/icons/hammer_v1.png" width="72" alt=""> | <img src="public/models/items/icons/hammer_v1.png" width="72" alt=""> | <img src="public/models/items/icons/hammer_v1.png" width="72" alt=""> | <img src="public/models/items/icons/hammer_v1.png" width="72" alt=""> |
-| 0 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+| 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
 
 **Damage by tier** (at the lowest → highest item level of the tier)
 
@@ -137,7 +138,7 @@ Weapon · Archer · 2-handed · range 11 m · 1.15 attacks per second
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
 | <img src="public/models/items/icons/archer/bow_r0.png" width="72" alt=""> | <img src="public/models/items/icons/archer/bow_r1.png" width="72" alt=""> | <img src="public/models/items/icons/archer/bow_r2.png" width="72" alt=""> | <img src="public/models/items/icons/archer/bow_r3.png" width="72" alt=""> |
-| 0 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+| 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
 
 **Damage by tier** (at the lowest → highest item level of the tier)
 
@@ -184,7 +185,7 @@ Weapon · Archer · 2-handed · range 13 m · 0.75 attacks per second
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
 | <img src="public/models/items/icons/crossbow_v1.png" width="72" alt=""> | <img src="public/models/items/icons/crossbow_v1.png" width="72" alt=""> | <img src="public/models/items/icons/crossbow_v1.png" width="72" alt=""> | <img src="public/models/items/icons/crossbow_v1.png" width="72" alt=""> |
-| 0 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+| 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
 
 **Damage by tier** (at the lowest → highest item level of the tier)
 
@@ -230,7 +231,7 @@ Off-hand · Warrior · 15% chance to block
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
 | <img src="public/models/items/icons/shield_v1.png" width="72" alt=""> | <img src="public/models/items/icons/shield_v1.png" width="72" alt=""> | <img src="public/models/items/icons/shield_v1.png" width="72" alt=""> | <img src="public/models/items/icons/shield_v1.png" width="72" alt=""> |
-| 0 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+| 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
 
 **Armour by tier** (at the lowest → highest item level of the tier)
 
@@ -261,7 +262,7 @@ Body armour · Warrior
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
 | <img src="public/models/items/icons/archer/body_r0.png" width="72" alt=""> | <img src="public/models/items/icons/archer/body_r1.png" width="72" alt=""> | <img src="public/models/items/icons/archer/body_r2.png" width="72" alt=""> | <img src="public/models/items/icons/archer/body_r3.png" width="72" alt=""> |
-| 0 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+| 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
 
 **Armour by tier** (at the lowest → highest item level of the tier)
 
@@ -296,7 +297,7 @@ Helmet · Warrior
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
 | <img src="public/models/items/icons/archer/helmet_r0.png" width="72" alt=""> | <img src="public/models/items/icons/archer/helmet_r1.png" width="72" alt=""> | <img src="public/models/items/icons/archer/helmet_r2.png" width="72" alt=""> | <img src="public/models/items/icons/archer/helmet_r3.png" width="72" alt=""> |
-| 0 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+| 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
 
 **Armour by tier** (at the lowest → highest item level of the tier)
 
@@ -317,7 +318,7 @@ Helmet · Warrior
 | +# to Armour | +3–8 to Armour | +7–19 to Armour | +11–30 to Armour | +17–46 to Armour |
 | +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | Regenerate # Life per second | Regenerate 0.5–1.5 Life per second | Regenerate 1–3.1 Life per second | Regenerate 1.6–4.7 Life per second | Regenerate 2.3–7 Life per second |
-| Regenerate # Mana per second | Regenerate 0.5–1.5 Mana per second | Regenerate 0.9–2.8 Mana per second | Regenerate 1.3–4 Mana per second | Regenerate 2–6 Mana per second |
+| Regenerate # Mana per second | Regenerate 0.3–0.8 Mana per second | Regenerate 0.4–1.1 Mana per second | Regenerate 0.6–1.5 Mana per second | Regenerate 0.8–2.2 Mana per second |
 | Regenerate # Stamina per second | Regenerate 1–3 Stamina per second | Regenerate 1.7–5.1 Stamina per second | Regenerate 2.4–7.2 Stamina per second | Regenerate 3.6–10.8 Stamina per second |
 | +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
 | +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
@@ -341,7 +342,7 @@ Boots · Warrior
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
 | <img src="public/models/items/icons/archer/boots_r0.png" width="72" alt=""> | <img src="public/models/items/icons/archer/boots_r1.png" width="72" alt=""> | <img src="public/models/items/icons/archer/boots_r2.png" width="72" alt=""> | <img src="public/models/items/icons/archer/boots_r3.png" width="72" alt=""> |
-| 0 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+| 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
 
 **Armour by tier** (at the lowest → highest item level of the tier)
 
@@ -374,7 +375,7 @@ Gloves · Warrior
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
 | <img src="public/models/items/icons/archer/gloves_r0.png" width="72" alt=""> | <img src="public/models/items/icons/archer/gloves_r1.png" width="72" alt=""> | <img src="public/models/items/icons/archer/gloves_r2.png" width="72" alt=""> | <img src="public/models/items/icons/archer/gloves_r3.png" width="72" alt=""> |
-| 0 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+| 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
 
 **Armour by tier** (at the lowest → highest item level of the tier)
 
@@ -397,7 +398,7 @@ Gloves · Warrior
 | +#% increased Damage | +6–14% increased Damage | +7–17% increased Damage | +9–20% increased Damage | +13–30% increased Damage |
 | +#% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +4–8% increased Attack Speed | +5–13% increased Attack Speed |
 | +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
-| Regenerate # Mana per second | Regenerate 0.5–1.5 Mana per second | Regenerate 0.9–2.8 Mana per second | Regenerate 1.3–4 Mana per second | Regenerate 2–6 Mana per second |
+| Regenerate # Mana per second | Regenerate 0.3–0.8 Mana per second | Regenerate 0.4–1.1 Mana per second | Regenerate 0.6–1.5 Mana per second | Regenerate 0.8–2.2 Mana per second |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
 | +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
 | +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
@@ -423,7 +424,7 @@ Body armour · Archer
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
 | — | — | — | — |
-| 0 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+| 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
 
 **Armour by tier** (at the lowest → highest item level of the tier)
 
@@ -458,7 +459,7 @@ Helmet · Archer
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
 | — | — | — | — |
-| 0 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+| 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
 
 **Armour by tier** (at the lowest → highest item level of the tier)
 
@@ -479,7 +480,7 @@ Helmet · Archer
 | +# to Armour | +3–8 to Armour | +7–19 to Armour | +11–30 to Armour | +17–46 to Armour |
 | +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | Regenerate # Life per second | Regenerate 0.5–1.5 Life per second | Regenerate 1–3.1 Life per second | Regenerate 1.6–4.7 Life per second | Regenerate 2.3–7 Life per second |
-| Regenerate # Mana per second | Regenerate 0.5–1.5 Mana per second | Regenerate 0.9–2.8 Mana per second | Regenerate 1.3–4 Mana per second | Regenerate 2–6 Mana per second |
+| Regenerate # Mana per second | Regenerate 0.3–0.8 Mana per second | Regenerate 0.4–1.1 Mana per second | Regenerate 0.6–1.5 Mana per second | Regenerate 0.8–2.2 Mana per second |
 | Regenerate # Stamina per second | Regenerate 1–3 Stamina per second | Regenerate 1.7–5.1 Stamina per second | Regenerate 2.4–7.2 Stamina per second | Regenerate 3.6–10.8 Stamina per second |
 | +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
 | +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
@@ -503,7 +504,7 @@ Boots · Archer
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
 | — | — | — | — |
-| 0 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+| 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
 
 **Armour by tier** (at the lowest → highest item level of the tier)
 
@@ -536,7 +537,7 @@ Gloves · Archer
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
 | — | — | — | — |
-| 0 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+| 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
 
 **Armour by tier** (at the lowest → highest item level of the tier)
 
@@ -559,7 +560,7 @@ Gloves · Archer
 | +#% increased Damage | +6–14% increased Damage | +7–17% increased Damage | +9–20% increased Damage | +13–30% increased Damage |
 | +#% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +4–8% increased Attack Speed | +5–13% increased Attack Speed |
 | +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
-| Regenerate # Mana per second | Regenerate 0.5–1.5 Mana per second | Regenerate 0.9–2.8 Mana per second | Regenerate 1.3–4 Mana per second | Regenerate 2–6 Mana per second |
+| Regenerate # Mana per second | Regenerate 0.3–0.8 Mana per second | Regenerate 0.4–1.1 Mana per second | Regenerate 0.6–1.5 Mana per second | Regenerate 0.8–2.2 Mana per second |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
 | +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
 | +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
@@ -585,7 +586,7 @@ Necklace · Any class
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
 | <img src="public/models/items/icons/archer/amulet_r0.png" width="72" alt=""> | <img src="public/models/items/icons/archer/amulet_r1.png" width="72" alt=""> | <img src="public/models/items/icons/archer/amulet_r2.png" width="72" alt=""> | <img src="public/models/items/icons/archer/amulet_r3.png" width="72" alt=""> |
-| 1 affixes, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+| 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
 
 **Names by tier**
 
@@ -609,7 +610,7 @@ Necklace · Any class
 | +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +10–22% Critical Strike Multiplier | +11–26% Critical Strike Multiplier | +17–38% Critical Strike Multiplier |
 | +#% increased Movement Speed | +6–14% increased Movement Speed | +7–16% increased Movement Speed | +8–18% increased Movement Speed | +12–27% increased Movement Speed |
 | Regenerate # Life per second | Regenerate 0.5–1.5 Life per second | Regenerate 1–3.1 Life per second | Regenerate 1.6–4.7 Life per second | Regenerate 2.3–7 Life per second |
-| Regenerate # Mana per second | Regenerate 0.5–1.5 Mana per second | Regenerate 0.9–2.8 Mana per second | Regenerate 1.3–4 Mana per second | Regenerate 2–6 Mana per second |
+| Regenerate # Mana per second | Regenerate 0.3–0.8 Mana per second | Regenerate 0.4–1.1 Mana per second | Regenerate 0.6–1.5 Mana per second | Regenerate 0.8–2.2 Mana per second |
 | +# to maximum Stamina | +8–16 to maximum Stamina | +19–38 to maximum Stamina | +30–61 to maximum Stamina | +46–91 to maximum Stamina |
 | Regenerate # Stamina per second | Regenerate 1–3 Stamina per second | Regenerate 1.7–5.1 Stamina per second | Regenerate 2.4–7.2 Stamina per second | Regenerate 3.6–10.8 Stamina per second |
 | +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
@@ -635,12 +636,39 @@ Necklace · Any class
 | +# to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +2 to maximum Poison stacks on an enemy |
 | Your Lightning arcs to # more enemy | Your Lightning arcs to 1 more enemy | Your Lightning arcs to 1 more enemy | Your Lightning arcs to 1 more enemy | Your Lightning arcs to 2 more enemies |
 
+## Belt
+
+Belt · Any class
+
+| Normal | Rare | Unique | Legendary |
+|:---:|:---:|:---:|:---:|
+| — | — | — | — |
+| 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+
+**Armour by tier** (at the lowest → highest item level of the tier)
+
+| | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
+|---|---|---|---|---|---|---|---|
+| — | Rope Belt | 1–4 | 3 → 4 | 3 → 4 | 3 → 4 | 3 → 5 | 10–61 → 200–1,213 |
+| — | Leather Belt | 5–8 | 4 → 6 | 5 → 6 | 5 → 6 | 6 → 7 | 81–149 → 1,621–2,986 |
+| — | Studded Belt | 9–12 | 6 → 7 | 6 → 8 | 7 → 9 | 8 → 10 | 174–253 → 3,480–5,058 |
+| — | Plated Belt | 13–16 | 8 → 9 | 8 → 10 | 9 → 11 | 10 → 12 | 281–368 → 5,612–7,352 |
+| — | Warden Girdle | 17–20 | 10 → 11 | 10 → 12 | 11 → 13 | 13 → 14 | 398–491 → 7,955–9,826 |
+
+**Affixes it can roll** (3; Unique values ×1.25, Legendary ×1.5)
+
+| Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
+|---|---|---|---|---|
+| +# to maximum Healing Potions | +1–2 to maximum Healing Potions | +1–3 to maximum Healing Potions | +2–3 to maximum Healing Potions | +2–5 to maximum Healing Potions |
+| +# to maximum Mana Potions | +1–2 to maximum Mana Potions | +1–3 to maximum Mana Potions | +2–3 to maximum Mana Potions | +2–5 to maximum Mana Potions |
+| +#% increased Stamina Regeneration | +8–16% increased Stamina Regeneration | +9–18% increased Stamina Regeneration | +10–20% increased Stamina Regeneration | +15–31% increased Stamina Regeneration |
+
 ## Potions
 
 | Potion | Effect | Price | Stack |
 |---|---|---|---|
-| Healing Potion | Restores 30% life +25 | 15 gold | 20 |
-| Mana Potion | Restores 40% mana +15 | 12 gold | 20 |
+| Healing Potion | Restores 30% life +25 | 15 gold | 5 |
+| Mana Potion | Restores 40% mana +15 | 12 gold | 5 |
 
 ## Names
 
