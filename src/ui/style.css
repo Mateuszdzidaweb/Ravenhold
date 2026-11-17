@@ -1057,3 +1057,17 @@ body.chat-only #chatlog > div:not(.chat) { display: none; }
 .world-dark .bubble.me { background: linear-gradient(#f6ecc8, #e8d49a); }
 .world-dark .bubble.out { opacity: 0; }
 @keyframes bubIn { from { opacity: 0; margin-top: 6px; } to { opacity: 1; margin-top: 0; } }
+/* the forge, easier to read (17 Nov 2026, the user: "increase font so it's clear to read"): every line of Oswin's Forge tab
+   a size or two up, the panel a little taller to hold it (Dark fantasy only: .smith-dk) */
+.smith-dk .fw-main { height: min(530px, calc(100vh - 300px)); min-height: 380px; }   /* everything shows without scrolling (the Reroll button too); on a short screen it scrolls instead of running off the bottom */
+.smith-dk .fw-card { padding: 16px 18px; }
+.smith-dk .fw-card .fname { font-size: 21px; } .smith-dk .fw-card .fstep { font-size: 23px; margin: 4px 0 12px; }
+.smith-dk .fw-card .fstats td { font-size: 17px; padding: 6px 4px; }
+.smith-dk .fw-card .frisk { font-size: 16.5px; padding: 4px 0; }
+.smith-dk .fw-card .fneed { font-size: 17.5px; margin: 10px 0 8px; } .smith-dk .fw-card .fneed svg { width: 21px; height: 21px; }
+.smith-dk .fw-card .fhint, .smith-dk .freroll .fhint { font-size: 15.5px; line-height: 1.4; color: #a89c84; }
+.smith-dk .fw-card .fres { font-size: 16px; }
+.smith-dk .fw-card .fgo { font-size: 18px; padding: 11px 0; } .smith-dk .fw-card .frr { font-size: 16px; padding: 9px; }
+.smith-dk .fw-plate h3.nm { font-size: 20px; } .smith-dk .fw-plate p { font-size: 15.5px; line-height: 1.4; }
+.smith-dk .fw-ready p { font-size: 16.5px; }
+.smith-dk.fw-wide .fw-foot { font-size: 17px; }
