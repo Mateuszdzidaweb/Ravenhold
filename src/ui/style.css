@@ -1115,3 +1115,9 @@ body.chat-only #chatlog > div:not(.chat) { display: none; }
 .sv-go svg { width: 26px; height: 26px; } .sv-go:hover:not(:disabled) { filter: brightness(1.15); } .sv-go:disabled { opacity: .45; cursor: default; }
 .sv-go.ask { background: linear-gradient(#a8341e, #5a1408); border-color: #ff8a5a; box-shadow: 0 0 16px #ff5a3a88; animation: eqpulse 1s ease-in-out infinite; }
 .sv-fine, .sv-done { margin: 8px 0 0; text-align: center; font: 500 15px 'Alegreya Sans', sans-serif; color: #a89c84; } .sv-done { color: #c8f0b0; } .sv-done b { color: #f0e8d8; } .sv-done b.g { color: #f2c84a; }
+/* the inventory header's currencies (17 Nov 2026): Iron Scrap and Golden Stones beside the gold, each explained on hover */
+.cw-invhead .mat { display: flex; align-items: center; gap: 4px; padding-left: 10px; border-left: 1px solid #3a3022; font: 600 14px 'Alegreya Sans'; color: #e8e0d0; letter-spacing: 0; text-transform: none; }
+.cw-invhead .mat svg { width: 19px; height: 19px; } .cw-invhead .mat.g b { color: #f2c84a; }
+.cw-invhead [data-tip], .cw-gold[data-tip] { cursor: help; } .cw-invhead [data-tip]:hover b, .cw-gold[data-tip]:hover b { text-decoration: underline dotted; text-underline-offset: 3px; }
+.cw-invhead .gold { padding-left: 10px; gap: 4px; } .cw-invhead { gap: 8px; }
+.tip .cur-tip { max-width: 260px; color: #c8bca0; font-size: 13.5px; line-height: 1.35; }

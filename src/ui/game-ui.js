@@ -479,12 +479,12 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       wInv.querySelector('.cw-sidetab').onclick = () => { if (wInv.classList.contains('fw-hold')) { wInv.classList.remove('fw-hold'); if (wInv.classList.contains('side-open')) return; } const o = !wInv.classList.contains('side-open'); wInv.classList.toggle('side-open', o); try { localStorage.setItem('rh-cwside', o ? '1' : '0'); } catch {} };
     }
     const head = wInv.querySelector('.gwh span');
-    head.innerHTML = `<canvas class="cw-portrait" width="112" height="112"></canvas><div class="cw-who"><b class="nm"></b><small>${ui(MI.swords)}<span class="lc"></span></small></div><div class="cw-gold">${icon('gold')}<b></b></div>`;
+    head.innerHTML = `<canvas class="cw-portrait" width="112" height="112"></canvas><div class="cw-who"><b class="nm"></b><small>${ui(MI.swords)}<span class="lc"></span></small></div><div class="cw-gold" data-tip="gold">${icon('gold')}<b></b></div>`;
     wInv.querySelector('.gwb').innerHTML = `
       <div class="cw-tabs"><button data-t="char">${ui(MI.user)}Character</button><button data-t="inv">${ui(MI.chest)}Inventory</button></div>
       <div class="cw-char"><div class="cw-doll"></div><div class="cw-stats"></div></div>
       <div class="cw-inv">
-        <div class="cw-invhead">${ui(MI.bag)}<span class="h">Inventory</span><span class="cnt"></span><span class="gold">${icon('gold')}<b></b></span></div>
+        <div class="cw-invhead">${ui(MI.bag)}<span class="h">Inventory</span><span class="cnt" data-tip="bag"></span><span class="gold" data-tip="gold">${icon('gold')}<b></b></span><span class="mat" data-tip="scrap">${icon('scrap')}<b></b></span><span class="mat g" data-tip="gstone">${icon('gstone')}<b></b></span></div>
         <div class="cw-tools"><div class="cw-filters">${FILTERS.map(([k, label, ic]) => `<button data-f="${k}" title="${label}">${ic ? icon(ic) : ui(MI.grid) + '<span>All</span>'}</button>`).join('')}</div>
           <label class="cw-search">${ui(MI.search)}<input type="text" placeholder="Search…" spellcheck="false"></label>
           <select class="cw-sort"><option value="default">Sort: Bag</option><option value="type">Sort: Type</option><option value="rarity">Sort: Rarity</option><option value="level">Sort: Level</option><option value="quality">Sort: Quality</option></select></div>
@@ -495,7 +495,20 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     b.querySelectorAll('.cw-filters button').forEach(t => t.onclick = () => { CW.filter = t.dataset.f; renderInvDark(); });
     b.querySelector('.cw-search input').oninput = e => { CW.search = e.target.value.trim().toLowerCase(); renderBag(); };
     b.querySelector('.cw-sort').onchange = e => { CW.sort = e.target.value; renderBag(); };
+    // what each currency in the header is, on hover (17 Nov 2026): gold, Iron Scrap, Golden Stones and the bag's space
+    wInv.querySelectorAll('[data-tip]').forEach(d => { d.addEventListener('pointerenter', e => showTextTip(currencyTip(d.dataset.tip), e)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip); });
     CW.built = true;
+  }
+  const fmtN = n => (n || 0).toLocaleString('en-US');
+  function currencyTip(k) {
+    const me = S.me || {}, m = me.mats || {}, used = (me.inv || []).filter(Boolean).length;
+    const T = {
+      gold: ['#f2d24a', 'Gold', `You have <b>${fmtN(me.gold)}</b>.`, 'Spent at the vendors, on forging and rerolling at Oswin\'s, and on stash tabs. Creatures, chests, Rift Stones and quests give it, and selling gear.'],
+      scrap: ['#e8e0d0', MATS.scrap.name, `You have <b>${fmtN(m.scrap)}</b>.`, `${MATS.scrap.desc} Get more by salvaging gear at Oswin's (the Salvage tab); bosses, guardians, Rift Stones and chests drop it too.`],
+      gstone: ['#f2c84a', MATS.gstone.name + 's', `You have <b>${fmtN(m.gstone)}</b>.`, `${MATS.gstone.desc} Salvaging Unique and Legendary gear can give one; bosses, Rift Stones and iron-bound chests drop them.`],
+      bag: ['#e8c890', 'Bag', `<b>${used}</b> of ${INV_SIZE} cells used.`, 'Potions and crafting stones stack in one cell; gold and materials take no space. Your house\'s stash holds more.'],
+    }[k]; if (!T) return '';
+    return `<div class="tn" style="color:${T[0]}">${esc(T[1])}</div><div class="tq">${T[2]}</div><div class="tsep"></div><div class="ta cur-tip">${T[3]}</div>`;
   }
   const statRow = (ic, label, val) => `<div><i>${ic}</i><span>${label}</span><b>${val}</b></div>`;
   function renderBag() {
@@ -518,7 +531,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const st = me.stats, who = getMe?.() || {}, b = wInv.querySelector('.gwb');
     wInv.querySelector('.cw-who .nm').textContent = who.name || '';
     wInv.querySelector('.cw-who .lc').textContent = `Level ${me.level} · ${CLASSES[me.cls].name}`;
-    wInv.querySelectorAll('.cw-gold b, .cw-invhead .gold b').forEach(e => e.textContent = me.gold);
+    wInv.querySelectorAll('.cw-gold b, .cw-invhead .gold b').forEach(e => e.textContent = fmtN(me.gold));
+    { const H = wInv.querySelector('.cw-invhead'); if (H) { H.querySelector('[data-tip=scrap] b').textContent = fmtN(me.mats?.scrap); H.querySelector('[data-tip=gstone] b').textContent = fmtN(me.mats?.gstone); } }   // materials beside the gold
     wInv.classList.toggle('tab-inv', CW.tab === 'inv');
     b.querySelectorAll('.cw-tabs button').forEach(t => t.classList.toggle('sel', t.dataset.t === CW.tab));
     b.querySelectorAll('.cw-filters button').forEach(t => t.classList.toggle('sel', t.dataset.f === CW.filter));
