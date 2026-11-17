@@ -547,7 +547,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (THEME.id === 'dark' && v.id === 'smith') hs.innerHTML = `<i class="fl"></i><span class="ttl"><b>${esc(v.name)}</b><small>Equipment workshop</small></span><i class="fl"></i>`; else hs.textContent = v.name; wVen.classList.add('open'); place(wVen); front(wVen); if (!S.open.inv) toggle('inv'); S.open.skills = false; wSk.classList.remove('open'); render(); }
   function renderVendor() {
     if (!S.vendor || !S.me) return; const b = wVen.querySelector('.gwb'), me = S.me;
-    const wide = DARK_SMITH() && S.venTab === 'forge';
+    const wide = DARK_SMITH() && (S.venTab === 'forge' || S.venTab === 'salvage');   // the Salvage tab is wide too (17 Nov 2026)
     wVen.classList.toggle('smith-dk', DARK_SMITH()); wVen.classList.toggle('fw-wide', wide);
     const hold = wide || S.vendor.kind === 'stash';   // the stash, like the wide forge, would sit under the Stats panel
     if (hold !== wVen._wide) { wVen._wide = hold; wInv.classList.toggle('fw-hold', hold); }   // the wide forge would sit under the Stats panel: tuck it away (its tab brings it back)
@@ -594,7 +594,56 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // ---------------- salvage (a tab at Oswin's, 15 Nov 2026; rules in shared/items.js salvageYield, done on the server)
   // the gear in your bag, each with what it gives; click to break it down (Unique and Legendary ask twice); or all
   // Normal and Rare at once
+  // ---------------- the Salvage tab, Dark fantasy (17 Nov 2026, from the user's design concept): choose items on the left
+  // (filters by rarity, Select Normal & Rare, Clear), see on the right what they'd give, then Salvage (a second click to
+  // confirm: they're destroyed). The server takes [bag index, uid] pairs (Sim invOp 'salvageList'), so a changed bag
+  // can't cost the wrong item. Worn gear isn't in the bag, so it's never offered.
+  const SV = { sel: new Set(), filter: 'all', confirm: false, confirmT: 0 };
+  const SV_F = [['all', 'All'], ['0', 'Normal'], ['1', 'Rare'], ['2', 'Unique'], ['3', 'Legendary']];
+  function renderSalvageDark(b, me) {
+    const list = me.inv.map((it, i) => ({ it, i })).filter(x => canSalvage(x.it));
+    for (const uid of [...SV.sel]) if (!list.some(x => x.it.uid === uid)) SV.sel.delete(uid);   // salvaged, sold or moved away
+    const shown = SV.filter === 'all' ? list : list.filter(x => (x.it.rarity | 0) === +SV.filter), picked = list.filter(x => SV.sel.has(x.it.uid));
+    const scrap = picked.reduce((a, x) => a + salvageYield(x.it).scrap, 0), sure = picked.reduce((a, x) => a + salvageYield(x.it).gstone, 0);
+    const maybe = picked.map(x => salvageYield(x.it).chance).filter(c => c > 0), pct = maybe.length ? Math.round(maybe.reduce((a, c) => a + c, 0) / maybe.length * 100) : 0;
+    const gtext = !sure && !maybe.length ? '<span class="dim">None from the selected gear</span>'
+      : `${sure ? `<b>+${sure}</b>` : ''}${maybe.length ? `<span class="dim">${sure ? ' and ' : ''}${maybe.length === 1 ? `a ${pct}% chance of ${sure ? 'one more' : 'one'}` : `up to ${maybe.length} more, ${pct}% chance each`}</span>` : ''}`;
+    const n = picked.length, res = S.salvRes, flow = picked.slice(0, 3), rest = n - flow.length;
+    const card = ({ it, i }) => { const q = itemQuality(it), on = SV.sel.has(it.uid);
+      return `<div class="sv-card r${it.rarity | 0}${on ? ' on' : ''}" data-i="${i}">${on ? '<i class="ck">✓</i>' : ''}<div class="sv-ic">${art(it)}</div><b style="color:${RARITY[it.rarity | 0].color}">${esc(itemName(it))}</b>${q != null ? `<small>${q}%</small>` : ''}</div>`; };
+    b.innerHTML = venTabs() + `<div class="sv-main">
+      <div class="sv-pick">
+        <h3>Choose equipment</h3><p class="sv-sub">Select items to see what salvaging them gives.</p>
+        <div class="sv-filt">${SV_F.map(([k, t]) => `<button data-f="${k}" class="f${k}${SV.filter === k ? ' sel' : ''}">${t}</button>`).join('')}</div>
+        <p class="sv-note">${icon('shield')}Equipped items are excluded.</p>
+        <div class="sv-grid">${shown.map(card).join('') || `<p class="sv-empty">${list.length ? 'No items of that rarity in your bag.' : 'Nothing to salvage in your bag.'}</p>`}</div>
+        <div class="sv-btns"><button class="sv-easy"${list.some(x => x.it.rarity <= 1) ? '' : ' disabled'}>Select Normal &amp; Rare</button><button class="sv-clear"${n ? '' : ' disabled'}>Clear selection</button></div>
+      </div>
+      <div class="sv-side">
+        <div class="sv-scene"><div class="sv-flow">${flow.map(x => `<div class="sv-fi r${x.it.rarity | 0}">${art(x.it)}</div>`).join('')}${rest > 0 ? `<div class="sv-fi more">+${rest}</div>` : ''}${n ? '' : '<div class="sv-fi none"></div>'}<i class="sv-arrow">➜</i><div class="sv-fi out">${icon('scrap')}</div></div></div>
+        <div class="sv-prev">
+          <h3>Salvage preview</h3><p class="sv-sub">${n ? `${n} item${n > 1 ? 's' : ''} selected.` : 'No items selected.'}</p>
+          <div class="sv-row">${icon('scrap')}<span>${MATS.scrap.name}</span><b>+${scrap}</b><em class="tag">Guaranteed</em></div>
+          <div class="sv-row">${icon('gstone')}<span>${MATS.gstone.name}s</span><span class="gv">${n ? gtext : '<span class="dim">—</span>'}</span></div>
+          ${n ? `<div class="sv-warn">⚠ Selected items will be permanently destroyed.</div>` : ''}
+          <button class="sv-go${SV.confirm ? ' ask' : ''}"${n ? '' : ' disabled'}>${icon('scrap')}${SV.confirm ? `Confirm: destroy ${n} item${n > 1 ? 's' : ''}` : `Salvage ${n || ''} item${n === 1 ? '' : 's'}`}</button>
+          ${res ? `<p class="sv-done">Salvaged ${res.n} item${res.n > 1 ? 's' : ''}: <b>+${res.scrap} ${MATS.scrap.name}</b>${res.gstone ? `, <b class="g">+${res.gstone} ${MATS.gstone.name}${res.gstone > 1 ? 's' : ''}</b>` : ''}</p>` : `<p class="sv-fine">${!n ? 'Choose items on the left.' : SV.confirm ? 'Click again to destroy them for good.' : 'Review, then confirm before salvaging.'}</p>`}
+        </div>
+      </div></div>
+      ${goldLine(me)}`;
+    bindVenTabs(b);
+    b.querySelectorAll('.sv-filt button').forEach(x => x.onclick = () => { SV.filter = x.dataset.f; render(); });
+    b.querySelectorAll('.sv-card').forEach(d => { const it = me.inv[+d.dataset.i];
+      d.addEventListener('pointerenter', e => showItemTip(it, e, 'inv')); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
+      d.addEventListener('click', () => { if (SV.sel.has(it.uid)) SV.sel.delete(it.uid); else SV.sel.add(it.uid); SV.confirm = false; S.salvRes = null; render(); }); });
+    b.querySelector('.sv-easy').onclick = () => { for (const x of list) if (x.it.rarity <= 1) SV.sel.add(x.it.uid); SV.confirm = false; S.salvRes = null; render(); };
+    b.querySelector('.sv-clear').onclick = () => { SV.sel.clear(); SV.confirm = false; render(); };
+    b.querySelector('.sv-go').onclick = () => { if (!n) return; hideTip();
+      if (!SV.confirm) { SV.confirm = true; clearTimeout(SV.confirmT); SV.confirmT = setTimeout(() => { SV.confirm = false; render(); }, 4000); render(); return; }
+      clearTimeout(SV.confirmT); SV.confirm = false; send({ t: 'inv', op: 'salvageList', list: picked.map(x => [x.i, x.it.uid]) }); };
+  }
   function renderSalvage(b, me) {
+    if (DARK_SMITH()) return renderSalvageDark(b, me);
     const list = me.inv.map((it, i) => ({ it, i })).filter(x => canSalvage(x.it));
     const easy = list.filter(x => x.it.rarity <= 1), sum = easy.reduce((a, x) => a + salvageYield(x.it).scrap, 0);
     const res = S.salvRes;

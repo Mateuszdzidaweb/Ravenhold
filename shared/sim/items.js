@@ -86,14 +86,16 @@ export class ItemsPart {
       A.up = ok ? before + 1 : Math.max(0, before - 1); if (!A.up) delete A.up;
       if (m.a.c === 'eq') this.recalc(p); p.dirty = true;
       this.events.push({ e: 'forge', id: p.id, ok, from: before, up: upOf(A), name: itemName(A), cost, uid: A.uid });
-    } else if (m.op === 'salvage' || m.op === 'salvageAll') {   // Oswin breaks gear down into materials (shared/items.js salvageYield)
+    } else if (m.op === 'salvage' || m.op === 'salvageAll' || m.op === 'salvageList') {   // Oswin breaks gear down into materials (shared/items.js salvageYield)
       const deny = msg => this.events.push({ e: 'deny', id: p.id, msg });
       if (!nearVendor('smith')) return deny('Stand at Oswin the Smith to salvage');
-      const idx = m.op === 'salvage' ? (Number.isInteger(m.i) && m.i >= 0 && m.i < p.inv.length ? [m.i] : []) : p.inv.map((it, i) => i).filter(i => canSalvage(p.inv[i]) && p.inv[i].rarity <= 1);   // "all": every Normal and Rare in the bag
+      const idx = m.op === 'salvage' ? (Number.isInteger(m.i) && m.i >= 0 && m.i < p.inv.length ? [m.i] : [])
+        : m.op === 'salvageList' ? salvagePicks(p, m.list)   // the Salvage tab's chosen items (17 Nov 2026)
+        : p.inv.map((it, i) => i).filter(i => canSalvage(p.inv[i]) && p.inv[i].rarity <= 1);   // "all": every Normal and Rare in the bag
       const got = { scrap: 0, gstone: 0, n: 0 };
       for (const i of idx) { const it = p.inv[i]; if (!canSalvage(it)) continue; const y = salvageYield(it);
         got.scrap += y.scrap; got.gstone += y.gstone + (Math.random() < y.chance ? 1 : 0); got.n++; p.inv[i] = null; }
-      if (!got.n) return deny(m.op === 'salvage' ? 'That cannot be salvaged' : 'No Normal or Rare items in your bag');
+      if (!got.n) return deny(m.op === 'salvage' ? 'That cannot be salvaged' : m.op === 'salvageList' ? 'Choose items to salvage' : 'No Normal or Rare items in your bag');
       p.mats.scrap += got.scrap; p.mats.gstone += got.gstone; p.dirty = true;
       this.events.push({ e: 'salvage', id: p.id, ...got });
     } else if (m.op === 'reroll') {   // Oswin rolls every affix of an item again, within its range (shared/items.js rerollValues)
@@ -151,4 +153,13 @@ export class ItemsPart {
     this.events.push({ e: 'drop', id, x, z, r: d.item ? d.item.rarity : d.rune ? 3 : -1, ...(d.item && d.item.slot !== 'potion' && d.item.slot !== 'stone' ? { g: 1 } : {}) });   // g: gear (the client's loot filter)
     return l;
   }
+}
+
+// the Salvage tab's chosen items: [[bag index, item uid], ...]. An item is taken only if it's still in that cell (the bag may
+// have changed since the player chose), at most once, and only bag items (worn gear is never in the bag list)
+function salvagePicks(p, list) {
+  if (!Array.isArray(list)) return [];
+  const out = new Set();
+  for (const e of list.slice(0, p.inv.length)) { if (!Array.isArray(e)) continue; const [i, uid] = e; if (Number.isInteger(i) && i >= 0 && i < p.inv.length && typeof uid === 'string' && p.inv[i]?.uid === uid) out.add(i); }
+  return [...out];
 }

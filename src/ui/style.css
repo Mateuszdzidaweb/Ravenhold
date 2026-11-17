@@ -1071,3 +1071,47 @@ body.chat-only #chatlog > div:not(.chat) { display: none; }
 .smith-dk .fw-plate h3.nm { font-size: 20px; } .smith-dk .fw-plate p { font-size: 15.5px; line-height: 1.4; }
 .smith-dk .fw-ready p { font-size: 16.5px; }
 .smith-dk.fw-wide .fw-foot { font-size: 17px; }
+/* the Salvage tab, Dark fantasy (17 Nov 2026, from the user's design concept): choose items on the left, the preview and
+   the Salvage button on the right. Rarity colours are the game's (RARITY in shared/items.js) */
+.smith-dk .sv-main { display: flex; gap: 10px; height: min(530px, calc(100vh - 300px)); min-height: 380px; }
+.sv-pick, .sv-prev { border: 1px solid #3a3022; border-radius: 3px; background: linear-gradient(#17130e, #0d0b08); box-shadow: inset 0 0 30px #000; }
+.sv-pick { flex: 1.15; min-width: 0; display: flex; flex-direction: column; padding: 12px 14px; }
+.sv-pick h3, .sv-prev h3 { margin: 0; font: 700 21px 'Cinzel', serif; color: #f0dcae; letter-spacing: .5px; text-shadow: 0 2px 4px #000; }
+.sv-sub { margin: 2px 0 8px; font: 500 15px 'Alegreya Sans', sans-serif; color: #b8ab8e; }
+.sv-filt { display: flex; gap: 5px; flex-wrap: wrap; }
+.sv-filt button { flex: 1; min-width: 0; padding: 4px 4px; font: 600 14px 'Alegreya Sans', sans-serif; color: #c8bca0; background: #0c0a08; border: 1px solid #4a3c2a; border-radius: 3px; cursor: pointer; }
+.sv-filt .f0 { color: #d8d4cc; } .sv-filt .f1 { color: #f2d24a; border-color: #6a5a20; } .sv-filt .f2 { color: #e08a3a; border-color: #6a3a18; } .sv-filt .f3 { color: #ff6a4a; border-color: #6a2418; }
+.sv-filt button.sel { background: #2a2016; border-color: #e0a84a; box-shadow: 0 0 8px #e0a84a55; color: #ffe6b0; }
+.sv-note { display: flex; align-items: center; gap: 6px; margin: 8px 0 6px; font: 500 14px 'Alegreya Sans', sans-serif; color: #b8ab8e; } .sv-note svg { width: 17px; height: 17px; }
+.sv-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 7px; align-content: start; padding: 2px 2px 4px; scrollbar-width: thin; scrollbar-color: #5a4a32 #0a0907; }
+.sv-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px 5px; border: 1.5px solid #4a4238; border-radius: 4px; background: radial-gradient(#211b14, #0c0a08); cursor: pointer; text-align: center; }
+.sv-card.r1 { border-color: #8a7420; } .sv-card.r2 { border-color: #9a5420; } .sv-card.r3 { border-color: #a8341e; }
+.sv-card:hover { filter: brightness(1.15); }
+.sv-card.on { border-color: #f2c25a; box-shadow: 0 0 0 1px #f2c25a, 0 0 12px #e0a84a88; background: radial-gradient(#3a2a14, #120d08); }
+.sv-card .ck { position: absolute; right: 4px; top: 4px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 700 13px/1 'Alegreya Sans'; font-style: normal; color: #2a1800; background: #f2c25a; box-shadow: 0 0 6px #000; }
+.sv-card .sv-ic { width: 56px; height: 56px; } .sv-card .sv-ic img, .sv-card .sv-ic svg { width: 100%; height: 100%; object-fit: contain; }
+.sv-card b { font: 600 13.5px/1.15 'Alegreya Sans', sans-serif; max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sv-card small { font: 600 13px 'Alegreya Sans', sans-serif; color: #e8dcc0; }
+.sv-empty { grid-column: 1 / -1; margin: 20px 0; text-align: center; font: 500 15px 'Alegreya Sans'; color: #8a8270; }
+.sv-btns { display: flex; gap: 8px; margin-top: 8px; }
+.sv-btns button { flex: 1; padding: 8px 4px; font: 600 15px 'Alegreya Sans', sans-serif; color: #f0e2bc; background: linear-gradient(#2a2418, #15120d); border: 1px solid #6a5434; border-radius: 3px; cursor: pointer; }
+.sv-btns button:hover:not(:disabled) { border-color: #e0a84a; } .sv-btns button:disabled { opacity: .4; cursor: default; }
+.sv-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.sv-scene { position: relative; flex: 0 0 33%; min-height: 110px; border: 1px solid #2e2418; border-radius: 3px; background: #1a120c url(/img/forge/workshop.webp) center 30% / cover no-repeat; box-shadow: inset 0 0 40px #000c; overflow: hidden; }
+.sv-flow { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; gap: 6px; }
+.sv-fi { width: 58px; height: 58px; padding: 4px; border: 1.5px solid #8a7a5a; border-radius: 4px; background: #0c0a08d8; box-shadow: 0 2px 8px #000; display: grid; place-items: center; }
+.sv-fi img, .sv-fi svg { width: 100%; height: 100%; object-fit: contain; }
+.sv-fi.r1 { border-color: #c8a83a; } .sv-fi.r2 { border-color: #e08a3a; } .sv-fi.r3 { border-color: #ff5a3a; }
+.sv-fi.more { font: 700 17px 'Alegreya Sans'; color: #f0e2bc; } .sv-fi.none { border-style: dashed; opacity: .6; }
+.sv-fi.out { width: 70px; height: 70px; border: 2px solid #e0a84a; box-shadow: 0 0 14px #e0a84a66; }
+.sv-arrow { font-style: normal; font-size: 30px; color: #f2c25a; text-shadow: 0 2px 6px #000; margin: 0 4px; }
+.sv-prev { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 16px 8px; display: flex; flex-direction: column; }
+.sv-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; margin-top: 6px; border: 1px solid #3a3022; border-radius: 3px; background: #0c0a08aa; font: 600 17px 'Alegreya Sans', sans-serif; color: #e8dcc0; }
+.sv-row svg { width: 26px; height: 26px; flex: none; } .sv-row > span:first-of-type { flex: 1; white-space: nowrap; }
+.sv-row b { font-size: 20px; color: #f6ead0; } .sv-row .gv { flex: 2 !important; text-align: right; font-size: 15.5px; } .sv-row .gv b { color: #f2c84a; font-size: 18px; } .sv-row .dim { color: #a89c84; font-weight: 500; }
+.sv-row .tag { font: 600 13px 'Alegreya Sans'; font-style: normal; color: #b8f0a0; padding: 2px 10px; border: 1px solid #4a8a3a; border-radius: 10px; background: #12200c; margin-left: 8px; }
+.sv-warn { margin-top: 10px; padding: 7px 10px; border: 1px solid #a8341e; border-radius: 3px; background: #2a0e08; font: 600 15.5px 'Alegreya Sans', sans-serif; color: #f0a07a; text-align: center; }
+.sv-go { margin-top: 10px; padding: 11px 0; display: flex; align-items: center; justify-content: center; gap: 10px; font: 700 21px 'Cinzel', serif; letter-spacing: .5px; color: #ffe6b0; background: linear-gradient(#8a4a1e, #4a240e); border: 1.5px solid #e0a84a; border-radius: 4px; box-shadow: 0 0 14px #e0a84a44, inset 0 1px 0 #ffd08a44; cursor: pointer; text-shadow: 0 2px 4px #000; }
+.sv-go svg { width: 26px; height: 26px; } .sv-go:hover:not(:disabled) { filter: brightness(1.15); } .sv-go:disabled { opacity: .45; cursor: default; }
+.sv-go.ask { background: linear-gradient(#a8341e, #5a1408); border-color: #ff8a5a; box-shadow: 0 0 16px #ff5a3a88; animation: eqpulse 1s ease-in-out infinite; }
+.sv-fine, .sv-done { margin: 8px 0 0; text-align: center; font: 500 15px 'Alegreya Sans', sans-serif; color: #a89c84; } .sv-done { color: #c8f0b0; } .sv-done b { color: #f0e8d8; } .sv-done b.g { color: #f2c84a; }
