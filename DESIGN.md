@@ -649,6 +649,32 @@ Percentages are of weapon damage at rank 1; every rank adds roughly 6–15%.
     | Critical Strike Multiplier | 0.03 | 0.02 | 13–28% (was 15–34%) |
 
     A high-level item's worth is in its defences, and a low-level one can still roll speed and crit. `npm run check:rift` passed 4/4 in town at levels 5, 10 and 15 and in the cave, and 3/4 on the glacier.
+- **Frost Resistance (17 Nov 2026; `frostRes` in `AFFIXES`, `RES_CAP` in `shared/items.js`; `S.res` in `computeStats`; the `frost` share on creatures and the split in `Sim.damage`):** the first player resistance. Defence used to be only Life, Armour and Block, and nothing helped against the glacier's frost.
+  - **Frost blows:** each glacier creature's blow is partly frost: its `frost` share in `ENEMY`.
+
+    | Creature | Frost share |
+    |---|---|
+    | Rime Caster | 0.6 |
+    | Crystal Matron | 0.5 |
+    | Ice Golem, the Glacial Colossus | 0.4 |
+    | Shard Golem, Bridge Warden, Frostfang Wolf | 0.3 |
+
+    Armour reduces only the physical part. Frost Resistance reduces the frost part. A blow that was at least a third frost shows its number in icy blue over you, and the hit event carries `fp`, the frost part.
+  - **Same difficulty without it:** a frosty blow is scaled by `FROST_K`, so that with typical armour and no Frost Resistance it lands as hard as before frost existed. Typical armour is `FROST_DR0`, a 32% reduction: what an archer in rare gear at the glacier's levels stops, measured at levels 15–22. Frost Resistance therefore only ever helps.
+  - **Effect against a level-17 creature:** 50% resistance cuts damage taken by 20% (Shard Golem) to 35% (Rime Caster); 75% cuts it by 30–50%.
+  - **Balance check:** `npm run balance:glacier --runs=8` before and after, levels 15, 16 and 18, with no resistance on the archer:
+
+    | Measure | Before | After |
+    |---|---|---|
+    | "Play well" wins | 351 | 352 |
+    | Damage taken per second (sum) | 197 | 194 |
+    | Potions | 24.1 | 26.6 |
+    | Colossus wins (levels 15/16/18) | 5/4/6 | 4/5/7 |
+
+    Without the scaling, the Colossus fell to 2/1/2 of 8 wins.
+  - **Chill:** Frost Resistance also shortens Chill on you by the same share. Wardenstride still halves how much it slows.
+  - **The affix:** "+#% Frost Resistance", 4–8% at level 1, +2% per level. It rolls on helmets, body armour, gloves, boots, shields and necklaces (`shared/maps/affixes.json`, editable at `/editor/affixes`), not belts. Resistance stops at **75%**. The character sheet shows it under Defence, and what's above the cap in brackets.
+  - **Still to come:** Fire, Lightning and Poison would work the same way (`S.res` already has room for them), once some creatures deal that damage.
 - **Your house (17 Nov 2026; `ZONES.home`, the `home-in` / `home-out` portals and `HOME_PROPS` in `shared/world.js`; `buildHome` in `src/render/world.js`):** houseC, by the market square, can be entered (town.json: `portal: 'home'`, `name: 'Your House'`). It will become the player's house; for now it holds the stash.
   - **Private:** each player who goes in gets their own copy of the zone, `home~<n>` (`Sim.homeZone`, like a dungeon's copy). The server shows it as `home` to you and as `away` to everyone else (`dgRes` in `server.js`), and offline play renames it the same way (`src/net.js`). Saving keeps you in your house next time (`placeOf` saves `home`; `restore` makes your copy). It is a safe zone (no PvP, no town portal).
   - **Inside:** a 10 × 8 m room like the tavern, with the front walls cut away. It has a plank floor, plaster walls with timber framing, two daylit windows, a bed, a table with a candle and a letter, a chair, a shelf, a rug and a hearth with fire. The stash chest stands against the back wall. Three point lights with the hearth's casting a shadow, like the tavern; the shadow updates only while you're inside. Its shaders are compiled in the background a few seconds after you enter the world (`renderer.compileAsync`), with no frame over 25 ms while it happens. Warming up at load added about 40 shaders and a longer load; with no warm-up, the first entry froze for 1.6 s. The first entry now peaks at about 100 ms. The house's lantern outside is unlit: only the tavern's lantern adds a light in town.

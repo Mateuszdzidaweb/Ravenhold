@@ -1,5 +1,5 @@
 // Classes, active skill trees, passive tree, and derived character stats.
-import { SLOTS, forged, SETS, setCounts } from './items.js';
+import { SLOTS, forged, SETS, setCounts, RES_CAP } from './items.js';
 
 export const CLASSES = {
   warrior: { name: 'Warrior', life: 120, lifeLvl: 14, mana: 60, manaLvl: 5, armor: 6, attr: { str: [15, 1.5], dex: [8, 0.5], int: [5, 0.3] }, desc: 'Two-handed swords and hammers, or a sword and shield. Close-quarters brawler.' },
@@ -208,6 +208,8 @@ export function computeStats(p) {
     str, dex, int,
     elPen: { fire: add.firePen || 0, lightning: add.lightPen || 0, poison: add.psnPen || 0, frost: add.frostPen || 0 },
     elSkills: { fire: add.fireSkills || 0, lightning: add.lightSkills || 0, poison: add.psnSkills || 0, frost: add.frostSkills || 0 },
+    // resistances (17 Nov 2026): what's taken off elemental damage you take (Sim.damage), capped; resRaw before the cap
+    res: { frost: Math.min(RES_CAP, add.frostRes || 0) }, resRaw: { frost: add.frostRes || 0 },
     ignDur: add.ignDur || 0, chillEff: add.chillEff || 0, psnCap: add.psnCap || 0, chains: add.chains || 0, statusDur: add.statusDur || 0, extraArrows: add.extraArrows || 0,
     sets, leg,
   };

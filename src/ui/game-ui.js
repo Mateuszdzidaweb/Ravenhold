@@ -1,6 +1,6 @@
 // In-game interface: character/inventory, vendors, active skill tree, passive tree, hotbar, tooltips, drag & drop.
 // The UI never changes game state itself — every action is a request to the server.
-import { beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats, STONES, STONE_STACK, isStack, stoneFits, randomAffixes, STASH_SIZE, STASH_TABS, STASH_TAB_COST, canStash, affixTier, TIER_COL } from '../../shared/items.js';
+import { beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats, STONES, STONE_STACK, isStack, stoneFits, randomAffixes, STASH_SIZE, STASH_TABS, STASH_TAB_COST, canStash, affixTier, TIER_COL, RES_CAP } from '../../shared/items.js';
 import { SLOTS, RARITY, BASES, POTIONS, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, AFFIXES, itemQuality, qualityTier, canReroll, rerollCost } from '../../shared/items.js';
 import { ATTR, BRANCHES, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
 import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
@@ -138,7 +138,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // the character sheet's Offence and Defence boxes (in the side panel)
   const statBoxes = (me, st) => `
         <div class="box"><h4>${ui(MI.swords)}Offence</h4>${statRow(icon('sword1'), 'Damage', `${st.dmgMin} – ${st.dmgMax}`)}${statRow(ui(MI.bolt), 'Attacks/s', st.aps)}${statRow(ui(MI.bolt), 'Attack speed', `+${st.asBonus ?? 0}%`)}${statRow(ui(MI.star), 'Crit', `${st.crit}% (×${st.critMulti}%)`)}${statRow(ui(MI.boot), 'Move speed', st.ms)}${statRow(ui(MI.boot), 'Stamina', `${Math.floor(me.st ?? st.maxSt)} / ${st.maxSt} (+${st.stRegen}/s)`)}</div>
-        <div class="box"><h4>${ui(MI.pvp)}Defence / Utility</h4>${statRow(ui(MI.heart), 'Life', `${me.hp ?? ''} / ${st.maxHp}`)}${statRow(icon('shield'), 'Armour', st.armor)}${statRow(icon('shield'), 'Block', st.block + '%')}${statRow(ui(MI.gem), 'Item rarity', '+' + st.mf + '%')}${statRow(icon('gold'), 'Gold found', '+' + st.gf + '%')}${statRow(icon('belt'), 'Potion belt', `${beltCap(me.equip, 'hp_potion')} healing · ${beltCap(me.equip, 'mp_potion')} mana`)}</div>`;
+        <div class="box"><h4>${ui(MI.pvp)}Defence / Utility</h4>${statRow(ui(MI.heart), 'Life', `${me.hp ?? ''} / ${st.maxHp}`)}${statRow(icon('shield'), 'Armour', st.armor)}${statRow(icon('shield'), 'Block', st.block + '%')}${statRow(ui(MI.star), 'Frost resistance', `${st.res?.frost || 0}%${(st.resRaw?.frost || 0) > (st.res?.frost || 0) ? ` <small title="capped at ${RES_CAP}%">(${st.resRaw.frost}%, max ${RES_CAP})</small>` : ''}`)}${statRow(ui(MI.gem), 'Item rarity', '+' + st.mf + '%')}${statRow(icon('gold'), 'Gold found', '+' + st.gf + '%')}${statRow(icon('belt'), 'Potion belt', `${beltCap(me.equip, 'hp_potion')} healing · ${beltCap(me.equip, 'mp_potion')} mana`)}</div>`;
   // the character sheet: attributes, with what each gives you now (hover)
   const attrBox = st => {
     if (st.str == null) return '';

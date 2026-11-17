@@ -6,12 +6,12 @@
     "hammer": ["flatDmg","dmgPct","asPct","crit","critMulti","lifeOnHit","str"],
     "bow": ["flatDmg","dmgPct","asPct","crit","critMulti","lifeOnHit","dex","int","fireDmg","lightDmg","psnDmg","frostDmg","firePen","lightPen","psnPen","frostPen","fireSkills","lightSkills","psnSkills","frostSkills","ignDur","psnCap","chains"],
     "crossbow": ["flatDmg","dmgPct","asPct","crit","critMulti","lifeOnHit","dex","int","fireDmg","lightDmg","psnDmg","frostDmg","firePen","lightPen","psnPen","frostPen","fireSkills","lightSkills","psnSkills","frostSkills","chillEff","chains"],
-    "shield": ["life","armor","regen","block","mf","gf","str"],
-    "body": ["life","mana","armor","regen","stamina","mf","gf","str","dex","int","ignDur"],
-    "helmet": ["life","mana","armor","crit","regen","manaRegen","stRegen","mf","gf","str","dex","int","fireDmg","lightDmg","psnDmg","frostDmg","fireSkills","lightSkills","psnSkills","frostSkills","chillEff"],
-    "boots": ["life","armor","msPct","stamina","stRegen","mf","gf","str","dex"],
-    "gloves": ["life","mana","armor","flatDmg","dmgPct","asPct","crit","manaRegen","lifeOnHit","mf","gf","str","dex","int","fireDmg","lightDmg","psnDmg","frostDmg","firePen","lightPen","psnPen","frostPen","ignDur","chillEff","psnCap"],
-    "amulet": ["life","mana","flatDmg","dmgPct","crit","critMulti","msPct","regen","manaRegen","stamina","stRegen","mf","gf","str","dex","int","allAttr","fireDmg","lightDmg","psnDmg","frostDmg","firePen","lightPen","psnPen","frostPen","fireSkills","lightSkills","psnSkills","frostSkills","ignDur","chillEff","psnCap","chains"],
+    "shield": ["life","armor","frostRes","regen","block","mf","gf","str"],
+    "body": ["life","mana","armor","frostRes","regen","stamina","mf","gf","str","dex","int","ignDur"],
+    "helmet": ["life","mana","armor","frostRes","crit","regen","manaRegen","stRegen","mf","gf","str","dex","int","fireDmg","lightDmg","psnDmg","frostDmg","fireSkills","lightSkills","psnSkills","frostSkills","chillEff"],
+    "boots": ["life","armor","frostRes","msPct","stamina","stRegen","mf","gf","str","dex"],
+    "gloves": ["life","mana","armor","frostRes","flatDmg","dmgPct","asPct","crit","manaRegen","lifeOnHit","mf","gf","str","dex","int","fireDmg","lightDmg","psnDmg","frostDmg","firePen","lightPen","psnPen","frostPen","ignDur","chillEff","psnCap"],
+    "amulet": ["life","frostRes","mana","flatDmg","dmgPct","crit","critMulti","msPct","regen","manaRegen","stamina","stRegen","mf","gf","str","dex","int","allAttr","fireDmg","lightDmg","psnDmg","frostDmg","firePen","lightPen","psnPen","frostPen","fireSkills","lightSkills","psnSkills","frostSkills","ignDur","chillEff","psnCap","chains"],
     "belt": ["hpPots","mpPots","stRegenPct"]
   }
 }

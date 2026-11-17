@@ -100,6 +100,9 @@ export const AFFIXES = {
   chillEff: { label: v => `Your Chill slows ${v}% more`, r: [10, 20], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'frost' },
   psnCap: { label: v => `+${v} to maximum Poison stacks on an enemy`, r: [1, 1], g: 0, cls: 'archer', w: 0.5, el: 'poison' },
   chains: { label: v => `Your Lightning arcs to ${v} more ${v > 1 ? 'enemies' : 'enemy'}`, r: [1, 1], g: 0, cls: 'archer', w: 0.5, el: 'lightning' },
+  // resistances (17 Nov 2026), Frost first: the glacier's creatures turn part of each blow to frost (ENEMY `frost` in
+  // shared/sim.js), which armour doesn't stop and this does; it also shortens Chill on you. Capped at RES_CAP
+  frostRes: { label: v => `+${v}% Frost Resistance`, r: [4, 8], g: 0.02, pct: true },
   // the belt's own, and the only ones it rolls (17 Nov 2026): more potions on the belt, stamina back faster
   hpPots: { label: v => `+${v} to maximum Healing Potions`, r: [1, 2], g: 0.04 },
   mpPots: { label: v => `+${v} to maximum Mana Potions`, r: [1, 2], g: 0.04 },
@@ -107,6 +110,7 @@ export const AFFIXES = {
 };
 // which item types roll which affixes (shared/maps/affixes.json: { pools: { itemType: [affix keys] } }). The archer's leather
 // bases take whatever the plate base of their slot can roll. Called again when /editor/affixes saves (dev servers only).
+export const RES_CAP = 75;   // the most resistance to an element anyone can have, in %
 export const AFFIX_TYPES = Object.keys(BASES).filter(b => !b.startsWith('a_'));
 export function applyAffixPools(file) {
   for (const A of Object.values(AFFIXES)) A.on = [];

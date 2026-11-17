@@ -36,6 +36,7 @@ export const SKILLS = { pistol: { name: 'Skill', cd: 6, range: 11, dmg: [38, 50]
 
 // speed: chase speed in m/s (half the original pace, so fights are slower and readable; players move at 2.64 m/s base)
 // aggro: how close (m) you can get before it notices you and attacks; pack wolves within 7 m of it join in
+// frost: the share of its blows that is frost (17 Nov 2026): armour doesn't stop that part, Frost Resistance does;
 // reach: attack distance; hit: delay from swing to damage; pack: a pack (wolves) or band (bandits) joins a fight together;
 // roar: seconds a bear stands its ground roaring when it first spots you
 export const ENEMY = {
@@ -51,7 +52,7 @@ export const ENEMY = {
   cave_bear: { name: 'Cave Bear', hp: 360, dmg: [15, 23], speed: 1.4, atkRate: 2.2, xp: 240, aggro: 4, reach: 2.5, hit: 0.5, roar: 1.8, elite: true },
   // the deep wilds (levels 7-15). resist: % less damage from that element (docs/archer-paths.md §4), never more than 25
   blight_wolf: { name: 'Blighted Wolf', hp: 70, dmg: [4, 7], speed: 2.15, atkRate: 1.3, xp: 40, aggro: 5, reach: 1.6, hit: 0.28, pack: true, resist: { poison: 25 } },
-  frost_wolf: { name: 'Frostfang Wolf', hp: 75, dmg: [5, 8], speed: 2.2, atkRate: 1.3, xp: 44, aggro: 5, reach: 1.6, hit: 0.28, pack: true, resist: { frost: 25 } },
+  frost_wolf: { name: 'Frostfang Wolf', frost: 0.3, hp: 75, dmg: [5, 8], speed: 2.2, atkRate: 1.3, xp: 44, aggro: 5, reach: 1.6, hit: 0.28, pack: true, resist: { frost: 25 } },
   ash_bear: { name: 'Ashen Bear', hp: 175, dmg: [10, 15], speed: 1.5, atkRate: 2.0, xp: 95, aggro: 4, reach: 2.2, hit: 0.45, roar: 1.3, resist: { fire: 25 } },
   storm_bear: { name: 'Stormhide Bear', hp: 400, dmg: [16, 24], speed: 1.5, atkRate: 2.1, xp: 280, aggro: 4.5, reach: 2.6, hit: 0.5, roar: 1.8, elite: true, resist: { lightning: 25 } },
   // the Hollow Deep (shared/dungeon.js): cave creatures, and its boss. Levels are set by the player who enters
@@ -62,16 +63,16 @@ export const ENEMY = {
   hollow_king: { name: 'The Hollow King', hp: 900, dmg: [10, 15], speed: 1.6, atkRate: 1.8, xp: 700, aggro: 16, reach: 2.9, hit: 0.5, roar: 2.0, elite: true, boss: true },
   // Frostfang Glacier (shared/glacier.js): golems of glacier ice, 25% frost resistance (every archer build works; fire is
   // best). Tuned 14 Nov 2026 with npm run balance:glacier: a level-15 archer in rare gear should get through with potions
-  shard_golem: { name: 'Shard Golem', hp: 60, dmg: [3, 5], speed: 2.3, atkRate: 1.2, xp: 48, aggro: 5.5, reach: 1.7, hit: 0.3, pack: true, resist: { frost: 25 } },
-  ice_golem: { name: 'Ice Golem', hp: 220, dmg: [8, 12], speed: 1.25, atkRate: 2.3, xp: 135, aggro: 6, reach: 2.3, hit: 0.5, pack: true, resist: { frost: 25 } },   // slow, heavy blows
-  frost_colossus: { name: 'The Glacial Colossus', hp: 1800, dmg: [7, 11], speed: 1.5, atkRate: 2.3, xp: 950, aggro: 18, reach: 3.4, hit: 0.55, roar: 2.0, elite: true, boss: true, resist: { frost: 35 } },
+  shard_golem: { name: 'Shard Golem', frost: 0.3, hp: 60, dmg: [3, 5], speed: 2.3, atkRate: 1.2, xp: 48, aggro: 5.5, reach: 1.7, hit: 0.3, pack: true, resist: { frost: 25 } },
+  ice_golem: { name: 'Ice Golem', frost: 0.4, hp: 220, dmg: [8, 12], speed: 1.25, atkRate: 2.3, xp: 135, aggro: 6, reach: 2.3, hit: 0.5, pack: true, resist: { frost: 25 } },   // slow, heavy blows
+  frost_colossus: { name: 'The Glacial Colossus', frost: 0.4, hp: 1800, dmg: [7, 11], speed: 1.5, atkRate: 2.3, xp: 950, aggro: 18, reach: 3.4, hit: 0.55, roar: 2.0, elite: true, boss: true, resist: { frost: 35 } },
   // Frostfang Glacier's three guardians (milestone 2, 14 Nov 2026), each holding a Frost Rune; their fights are in BOSS_AI
-  crystal_matron: { name: 'The Crystal Matron', hp: 650, dmg: [4, 7], speed: 1.5, atkRate: 1.8, xp: 520, aggro: 9, reach: 2.3, hit: 0.5, elite: true, mini: true, resist: { frost: 25 } },
+  crystal_matron: { name: 'The Crystal Matron', frost: 0.5, hp: 650, dmg: [4, 7], speed: 1.5, atkRate: 1.8, xp: 520, aggro: 9, reach: 2.3, hit: 0.5, elite: true, mini: true, resist: { frost: 25 } },
   crystal_pillar: { name: 'Crystal Pillar', hp: 70, dmg: [0, 0], speed: 0, atkRate: 99, xp: 20, aggro: 0, reach: 0, hit: 0, still: true, noLoot: true },   // shields the Matron while it stands
-  bridge_warden: { name: 'The Bridge Warden', hp: 520, dmg: [9, 13], speed: 1.55, atkRate: 1.9, xp: 560, aggro: 9, reach: 2.5, hit: 0.55, roar: 1.4, elite: true, mini: true, resist: { frost: 25 } },
+  bridge_warden: { name: 'The Bridge Warden', frost: 0.3, hp: 520, dmg: [9, 13], speed: 1.55, atkRate: 1.9, xp: 560, aggro: 9, reach: 2.5, hit: 0.55, roar: 1.4, elite: true, mini: true, resist: { frost: 25 } },
   pale_herald: { name: 'The Pale Herald', hp: 480, dmg: [4, 7], speed: 1.8, atkRate: 1.5, xp: 520, aggro: 9, reach: 2.0, hit: 0.4, elite: true, mini: true, resist: { fire: 25 } },
   rift_stone: { name: 'Rift Stone', hp: 520, dmg: [0, 0], speed: 0, atkRate: 99, xp: 120, aggro: 0, reach: 0, hit: 0, still: true, stone: true },   // shared/rift.js: break it and creatures pour out
-  rime_caster: { name: 'Rime Caster', hp: 45, dmg: [5, 8], speed: 2.0, atkRate: 2.6, xp: 60, aggro: 9, reach: 9, hit: 0.3, pack: true, ranged: true, resist: { frost: 25 } },   // keeps its distance and throws ice shards (tickCaster)
+  rime_caster: { name: 'Rime Caster', frost: 0.6, hp: 45, dmg: [5, 8], speed: 2.0, atkRate: 2.6, xp: 60, aggro: 9, reach: 9, hit: 0.3, pack: true, ranged: true, resist: { frost: 25 } },   // keeps its distance and throws ice shards (tickCaster)
   pale_cultist: { name: 'Pale Cultist', hp: 70, dmg: [3, 5], speed: 2.15, atkRate: 1.3, xp: 55, aggro: 7, reach: 1.7, hit: 0.3, pack: true, resist: { fire: 25 } },   // the Pale King's masked servants
   warlord: { name: 'Warlord Brannoc', hp: 600, dmg: [13, 20], speed: 1.65, atkRate: 1.5, xp: 450, aggro: 5.5, reach: 1.9, elite: true, resist: { frost: 25 } },
 };
@@ -114,6 +115,9 @@ const RESPAWN = 300; // seconds before a slain creature returns to its spot (5 m
 const xpNeed = lvl => Math.round(100 * Math.pow(lvl, 1.25) * (1 + Math.pow((lvl - 1) / 18, 1.7)));
 const SAFE = (z, x) => z === 'tavern' || baseZone(z) === 'home' || (z === 'town' && x < 33.5); // inside the walls (and indoors): no PvP
 // your house (17 Nov 2026): your own copy of the 'home' zone, so nobody else walks in (the server shows it as 'home' to you, 'away' to others)
+// frosty blows (17 Nov 2026): the frost part skips armour. To keep the glacier as hard as it was for someone with typical
+// armour (FROST_DR0: what an archer in rare gear of the glacier's levels stops, measured 17 Nov 2026) and no Frost Resistance, a frosty blow is scaled by this; resistance only helps
+const FROST_DR0 = 0.32, FROST_K = f => 1 / ((1 - f) + f / (1 - FROST_DR0));
 const homeZone = p => 'home~' + (String(p.id).replace(/\D/g, '') || '0');
 
 export class Sim {
@@ -1161,7 +1165,7 @@ export class Sim {
   // chain, or 'dot:<element>' for burning and poison (which can't be dodged and ignore armour)
   damage(t, amount, by, crit, src) {
     if (t.hp <= 0) return;
-    const dot = src?.startsWith('dot:') ? src.slice(4) : null, raw = amount;
+    const dot = src?.startsWith('dot:') ? src.slice(4) : null, raw = amount; let frostPart = 0;
     if (dot) amount = Math.max(1, amount);
     else {
       if (t.kind === 'player') {
@@ -1175,7 +1179,10 @@ export class Sim {
           }
           return;
         }
-        amount *= 1 - armourDR(t.S.armor, by?.level || 1);
+        // a glacier creature's blow is part frost (its `frost` share): armour takes the rest, Frost Resistance takes that part
+        // (scaled by FROST_K, so that with typical armour and no resistance a blow lands as hard as before frost existed)
+        const fr = by && by.kind !== 'player' ? by.def?.frost || 0 : 0, k = fr ? FROST_K(fr) : 1, phys = amount * k * (1 - fr) * (1 - armourDR(t.S.armor, by?.level || 1)), cold = amount * k * fr * (1 - (t.S.res?.frost || 0) / 100);
+        amount = phys + cold; if (fr) frostPart = cold;
       } else amount *= 1 - armourDR(t.armor, by?.level || 1);
       amount = Math.max(1, amount);
     }
@@ -1202,7 +1209,7 @@ export class Sim {
     if (by?.S?.leg?.hangman && t.kind !== 'player' && t.kind !== 'escort' && !t.def?.elite && t.hp > 0 && t.hp < t.maxHp * 0.15) t.hp = 0;   // Hangman's Mercy
     if (dot === 'poison' && by?.kind === 'player') { const b = by.buffs.find(b2 => b2.leech); if (b && by.hp > 0) by.hp = Math.min(by.maxHp, by.hp + amount * b.leech); }
     if (!dot && by?.kind === 'player' && by.S.lifeOnHit) by.hp = Math.min(by.maxHp, by.hp + by.S.lifeOnHit);
-    this.events.push(dot ? { e: 'hit', id: t.id, by: by?.id, dmg: Math.round(amount), dot } : { e: 'hit', id: t.id, by: by?.id, dmg: Math.round(amount), crit: !!crit });
+    this.events.push(dot ? { e: 'hit', id: t.id, by: by?.id, dmg: Math.round(amount), dot } : { e: 'hit', id: t.id, by: by?.id, dmg: Math.round(amount), crit: !!crit, ...(frostPart >= 0.5 && { fp: Math.round(frostPart) }) });   // fp: how much of it was frost
     if (!dot && !NO_PROC.has(src) && by?.kind === 'player') this.procs(by, t, raw, amount, src, crit);
     if (!dot && t.kind === 'player' && by && by.kind !== 'player' && t.buffs.some(b => b.ward)) this.chill(by, 0.3, 2); // Frost Ward
     if (!dot && t.kind === 'player' && by && by.kind !== 'player' && by.hp > 0 && t.S.leg?.heraldveil) this.chill(by, 0.3, 2); // The Herald's Veil
@@ -1379,6 +1386,7 @@ export class Sim {
   chill(t, k, dur, by) {
     const f = t.fx ||= {}; if (t.kind === 'player' || t.def?.elite) k /= 2;
     if (t.S?.leg?.wardenstride) k /= 2;   // Wardenstride: Chill slows you half as much
+    if (t.kind === 'player' && t.S?.res?.frost) dur *= 1 - t.S.res.frost / 100;   // Frost Resistance: Chill wears off sooner
     if (by?.S) { k = Math.min(0.6, k * (1 + (by.S.chillEff || 0) / 100)); dur *= 1 + (by.S.statusDur || 0) / 100; }   // gear: stronger, longer chill
     if (!f.chill) this.events.push({ e: 'fx', id: t.id, k: 'chill' });
     if (!f.chill || k >= f.chill.k) f.chill = { k, t: dur }; else f.chill.t = Math.max(f.chill.t, dur);
