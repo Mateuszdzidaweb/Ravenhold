@@ -190,13 +190,15 @@ export function rollRarity(mf = 0) {
 // (shared/maps/affixes.json; elemental ones only for archers, or no class in particular), with no repeats. Each roll also
 // keeps the range it came from (rng: what it could have been, lowest to highest), for its quality. `roll` is returned for
 // a Unique's name bonus. Used by genItem and by Wyrdstones (rerollAffixes).
-function rollMods(base, rar, ilvl, itemCls, leg) {
+function rollMods(base, rar, ilvl, itemCls, leg, keep = {}) {   // keep: { key: [value, range] } already on the item, left as they are (stones)
   const RR = RARITY[rar], mods = {}, rng = {};
-  const options = Object.keys(AFFIXES).filter(k => AFFIXES[k].on.includes(base) && (!AFFIXES[k].cls || !itemCls || AFFIXES[k].cls === itemCls) && !(leg?.fixed?.[k]));
+  for (const [k, [v, r]] of Object.entries(keep)) { mods[k] = v; rng[k] = r; }
+  const options = Object.keys(AFFIXES).filter(k => AFFIXES[k].on.includes(base) && (!AFFIXES[k].cls || !itemCls || AFFIXES[k].cls === itemCls) && !(leg?.fixed?.[k]) && !(k in keep));
   const roll = (k, range = AFFIXES[k].r, mul = RR.affMul) => { const A = AFFIXES[k], b = affixBounds(k, ilvl, range, mul); rng[k] = rng[k] ? [rng[k][0] + b[0], rng[k][1] + b[1]] : b;
     return roundAff(A, R(range[0], range[1]) * scale(ilvl, A.g) * mul); };
-  if (leg) for (const [k, range] of Object.entries(leg.fixed)) mods[k] = roll(k, range, 1);   // a Legendary's own bonuses, listed first
-  const n = leg ? 2 : RI(RR.affixes[0], RR.affixes[1]);   // 17 Nov 2026: Normal items roll 1 too (was 0; necklaces and belts already had 1)
+  if (leg) for (const [k, range] of Object.entries(leg.fixed)) if (!(k in keep)) mods[k] = roll(k, range, 1);   // a Legendary's own bonuses, listed first
+  const kept = Object.keys(keep).filter(k => !leg?.fixed?.[k]).length;   // kept random affixes count toward the item's number
+  const n = (leg ? 2 : RI(RR.affixes[0], RR.affixes[1])) - kept;   // 17 Nov 2026: Normal items roll 1 too (was 0; necklaces and belts already had 1)
   for (let i = 0; i < n && options.length; i++) {
     let r = rand() * options.reduce((a, k) => a + (AFFIXES[k].w ?? 1), 0), j = 0;
     while (j < options.length - 1 && (r -= AFFIXES[options[j]].w ?? 1) > 0) j++;
@@ -267,31 +269,80 @@ export function itemQuality(it) {
 export function affixMax(it, k, up = upOf(it)) { const r = affixRange(it, k); if (!r) return null; const km = it.slot === 'amulet' ? 1 + FORGE.aff * up : 1; return km === 1 ? r[1] : roundAff(AFFIXES[k], r[1] * km); }
 export const qualityTier = q => q == null ? '' : q >= 100 ? 'perfect' : q >= 95 ? 'gold' : q >= 80 ? 'good' : q >= 50 ? 'fair' : 'poor';
 
-// ---- Wyrdstones (17 Nov 2026): a stone that rolls an item's affixes anew. They stack in the bag (up to WYRD.stack in a
-// cell); drag one onto an item, in the bag or worn, and its random affixes are replaced by a fresh roll for its rarity
-// and level, as if it had just dropped (rollMods). Base stats, rarity, name, forge level and set stay; a Unique rolls its
-// name's bonus again; a Legendary keeps its own fixed bonuses as they are. Found in Rift Stones, guardians and bosses,
-// now and then on creatures (WYRD.drop).
-export const WYRD = { name: 'Wyrdstone', stack: 250, col: '#b48cff',
-  desc: 'A dark stone with a rune that will not keep still. Drag it onto an item to roll new affixes for it.',
-  drop: { creature: 0.02, elite: 0.1, stone: [2, 4], mini: [2, 3], boss: [4, 6] } };
-export const genWyrd = (qty = 1) => ({ uid: newUid(), base: 'wyrd', slot: 'stone', cls: 'any', name: WYRD.name, rarity: 0, lvl: 1, qty: Math.max(1, Math.min(qty | 0, WYRD.stack)), stats: {}, mods: {}, value: 0 });
-export const isStack = it => it?.slot === 'potion' || it?.slot === 'stone';   // potions and Wyrdstones: counted, not gear
-export const canWyrd = it => !!it && !isStack(it) && !it.qi && !!BASES[it.base];
-export function rerollAffixes(it, cls) {
-  const B = BASES[it.base], leg = it.leg ? LEGENDARIES[it.leg] : null, keep = {}, keepRng = {};
+// ---- crafting stones (17 Nov 2026). Bag items (slot 'stone', base = their kind) that stack up to STONE_STACK in a cell;
+// drag one onto an item, in the bag or worn, to change its affixes (Sim.useStone). Only an item's random affixes are
+// touched: a Legendary's own fixed bonuses and a Unique's name bonus stay. Found in Rift Stones, guardians and bosses,
+// and now and then on creatures (STONE_DROP; the kind is picked by `w`).
+export const STONE_STACK = 250;
+export const STONES = {
+  wyrd: { name: 'Wyrdstone', col: '#b48cff', glow: 0x7a4cff, w: 50, desc: "Rolls an item's affixes anew, as if it had just dropped." },
+  graft: { name: 'Graftstone', col: '#8fd47a', glow: 0x38a838, w: 20, desc: 'Adds one random affix to an item with room for it (Normal 1, Rare 3, Unique 4, Legendary 2 besides its own).' },
+  hollow: { name: 'Hollowstone', col: '#a8b8cc', glow: 0x5a7090, w: 20, desc: 'Takes one random affix off an item.' },
+  crown: { name: 'Crownstone', col: '#ff9a4a', glow: 0xd8601a, w: 6, chance: 0.25, desc: 'Makes a Normal item Rare. On a Rare: a 1 in 4 chance to make it Unique, or the stone crumbles.' },
+  seal: { name: 'Sealstone', col: '#5ad2c8', glow: 0x1a9a90, w: 4, desc: 'Keeps the one affix you choose and rolls all the others anew.' },
+};
+export const STONE_DROP = { creature: 0.03, elite: 0.15, stone: [3, 5], mini: [3, 4], boss: [5, 8] };   // a creature: the chance of one; the rest: how many
+export const genStone = (kind, qty = 1) => ({ uid: newUid(), base: kind, slot: 'stone', cls: 'any', name: STONES[kind].name, rarity: 0, lvl: 1, qty: Math.max(1, Math.min(qty | 0, STONE_STACK)), stats: {}, mods: {}, value: 0 });
+export const pickStone = () => { let r = rand() * Object.values(STONES).reduce((a, S) => a + S.w, 0); for (const [k, S] of Object.entries(STONES)) if ((r -= S.w) <= 0) return k; return 'wyrd'; };
+// n stones of random kinds, as drops: one stack per kind
+export const stoneDrops = n => { const c = {}; for (let i = 0; i < n; i++) { const k = pickStone(); c[k] = (c[k] || 0) + 1; } return Object.entries(c).map(([k, q]) => ({ item: genStone(k, q) })); };
+export const isStack = it => it?.slot === 'potion' || it?.slot === 'stone';   // potions and stones: counted, not gear
+export const canStone = it => !!it && !isStack(it) && !it.qi && !!BASES[it.base];
+const itemClsOf = (it, cls) => BASES[it.base]?.cls || (it.cls && it.cls !== 'any' ? it.cls : cls);
+const nameBonusKey = it => { const suf = it.rarity === 2 && !it.set && UNIQUE_OF.find(u => it.name.endsWith(u)), k = suf && UNIQUE_BONUS[suf]; return k && AFFIXES[k]?.on.includes(it.base) ? k : null; };
+// the affixes a stone may touch: not a Legendary's fixed ones, not a Unique's name bonus
+export const randomAffixes = it => Object.keys(it?.mods || {}).filter(k => AFFIXES[k] && !(it.leg && LEGENDARIES[it.leg]?.fixed?.[k]) && k !== nameBonusKey(it));
+export const affixRoom = it => (it.leg ? 2 : RARITY[it.rarity | 0].affixes[1]) - randomAffixes(it).length;
+// whether a stone can work on an item (the bag lights those up while you drag it; Sim.useStone checks the same)
+export const stoneFits = (kind, it) => canStone(it) && (kind === 'graft' ? affixRoom(it) > 0 : kind === 'hollow' || kind === 'seal' ? randomAffixes(it).length > 0 : kind === 'crown' ? (it.rarity | 0) < 2 && !it.leg && !it.set : true);
+const rollOne = (k, ilvl, range, mul) => [roundAff(AFFIXES[k], R(range[0], range[1]) * scale(ilvl, AFFIXES[k].g) * mul), affixBounds(k, ilvl, range, mul)];
+const setStat = (it, k, v) => { v = AFFIXES[k]?.dec ? Math.round(v * 10) / 10 : v; if (Math.abs(v) < 1e-9 && !(k in BASE_STAT)) delete it.stats[k]; else it.stats[k] = v; };
+const BASE_STAT = { dmgMin: 1, dmgMax: 1, aps: 1, range: 1, armor: 1, block: 1 };
+function takeAffix(it, k) { if (k in it.stats) setStat(it, k, it.stats[k] - it.mods[k]); delete it.mods[k]; if (it.rng) delete it.rng[k]; }
+function putAffix(it, k, [v, b]) { it.mods[k] = (it.mods[k] || 0) + v; it.rng ||= {}; it.rng[k] = it.rng[k] ? [it.rng[k][0] + b[0], it.rng[k][1] + b[1]] : b; setStat(it, k, (it.stats[k] || 0) + v); }
+// Wyrdstone (and Sealstone with `seal`, the affix to keep): the random affixes rolled anew for the item's rarity and level
+export function rerollAffixes(it, cls, seal = null) {
+  const leg = it.leg ? LEGENDARIES[it.leg] : null, keep = {}, uk = nameBonusKey(it);
   it.stats ||= {}; it.mods ||= {};
-  for (const k in it.mods) {   // take the old affixes out of the item's stats
-    if (leg?.fixed?.[k]) { keep[k] = it.mods[k]; keepRng[k] = it.rng?.[k] || affixRange(it, k); continue; }
-    if (k in it.stats) { const v = it.stats[k] - it.mods[k]; it.stats[k] = AFFIXES[k]?.dec ? Math.round(v * 10) / 10 : v; if (Math.abs(it.stats[k]) < 1e-9) delete it.stats[k]; }
+  for (const k of Object.keys(it.mods)) {
+    if (leg?.fixed?.[k] || k === seal) { keep[k] = [it.mods[k], it.rng?.[k] || affixRange(it, k)]; continue; }
+    if (k in it.stats) setStat(it, k, it.stats[k] - it.mods[k]);   // the old ones out of the item's stats
   }
-  const { mods, rng, roll } = rollMods(it.base, it.rarity | 0, it.lvl || 1, B.cls || (it.cls !== 'any' ? it.cls : cls), leg);
-  for (const k in keep) { mods[k] = keep[k]; rng[k] = keepRng[k]; }
-  const suf = it.rarity === 2 && !it.set && UNIQUE_OF.find(u => it.name.endsWith(u)), uk = suf && UNIQUE_BONUS[suf];
-  if (uk && AFFIXES[uk].on.includes(it.base)) mods[uk] = (mods[uk] || 0) + roll(uk, AFFIXES[uk].r, 0.8);
-  for (const k in mods) if (!keep[k]) it.stats[k] = (it.stats[k] || 0) + mods[k];
+  const { mods, rng, roll } = rollMods(it.base, it.rarity | 0, it.lvl || 1, itemClsOf(it, cls), leg, keep);
+  if (uk && uk !== seal) mods[uk] = (mods[uk] || 0) + roll(uk, AFFIXES[uk].r, 0.8);   // a Unique's name bonus, again
+  for (const k in mods) if (!keep[k]) setStat(it, k, (it.stats[k] || 0) + mods[k]);
   it.mods = mods; it.rng = rng;
   return it;
+}
+// Graftstone: one more random affix, if the item has room. Returns its key, or null
+export function addAffix(it, cls) {
+  if (affixRoom(it) <= 0) return null;
+  const leg = it.leg ? LEGENDARIES[it.leg] : null, ic = itemClsOf(it, cls);
+  const options = Object.keys(AFFIXES).filter(k => AFFIXES[k].on.includes(it.base) && (!AFFIXES[k].cls || !ic || AFFIXES[k].cls === ic) && !(k in (it.mods || {})) && !leg?.fixed?.[k]);
+  if (!options.length) return null;
+  let r = rand() * options.reduce((a, k) => a + (AFFIXES[k].w ?? 1), 0), j = 0;
+  while (j < options.length - 1 && (r -= AFFIXES[options[j]].w ?? 1) > 0) j++;
+  const k = options[j]; it.stats ||= {}; it.mods ||= {};
+  putAffix(it, k, rollOne(k, it.lvl || 1, AFFIXES[k].r, RARITY[it.rarity | 0].affMul));
+  return k;
+}
+// Hollowstone: one random affix off. Returns its key, or null
+export function removeAffix(it) { const L = randomAffixes(it); if (!L.length) return null; const k = pick(L); it.stats ||= {}; takeAffix(it, k); return k; }
+// Crownstone: Normal -> Rare; Rare -> Unique (STONES.crown.chance). The base stats grow with the new rarity, the name
+// changes, a new Unique gets its name's bonus, and new affixes fill up to the new rarity's number. Returns the new rarity, or 0 when it crumbled
+export function raiseRarity(it, cls) {
+  const from = it.rarity | 0; if (from >= 2 || it.leg || it.set) return null;
+  if (from === 1 && rand() >= STONES.crown.chance) return 0;
+  const B = BASES[it.base], to = from + 1, RR = RARITY[to], L = it.lvl || 1, tier = Math.min(4, Math.floor((L - 1) / 4));
+  it.stats ||= {}; it.mods ||= {}; it.rarity = to;
+  if (B.dmg) { const s = scale(L, 0.14) * RR.baseMul; it.stats.dmgMin = Math.round(B.dmg[0] * s); it.stats.dmgMax = Math.round(B.dmg[1] * s); }
+  if (B.armor) it.stats.armor = Math.round(B.armor * scale(L, 0.18) * RR.baseMul) + (it.mods.armor || 0);
+  if (to === 1) it.name = pick(RARE_A) + ' ' + pick(RARE_B);
+  else { const suf = pick(UNIQUE_OF), k = UNIQUE_BONUS[suf]; it.name = B.names[tier] + ' ' + suf; if (k && AFFIXES[k].on.includes(it.base)) putAffix(it, k, rollOne(k, L, AFFIXES[k].r, 0.8)); }
+  const want = RI(RR.affixes[0], RR.affixes[1]);
+  while (randomAffixes(it).length < want && addAffix(it, cls));
+  it.value = Math.round(10 * Math.pow(L, 1.3) * RR.value);
+  return to;
 }
 
 // ---- rerolling at Oswin's forge: every affix gets a new value within its range; the affixes themselves stay
@@ -359,7 +410,7 @@ export const canEquip = (it, cls, level) => it && !isStack(it) && (it.cls === 'a
 export function itemLines(it) {
   const s = it.stats, L = [], f = forged(it);
   if (it.slot === 'potion') return [potionDesc(it)];
-  if (it.slot === 'stone') return [{ t: WYRD.desc }];
+  if (it.slot === 'stone') return [{ t: STONES[it.base]?.desc || '' }];
   if (s.dmgMin != null) { L.push({ t: `Damage: ${f.dmgMin}–${f.dmgMax}`, base: true }); L.push({ t: `Attacks per second: ${s.aps.toFixed(2)}`, base: true }); L.push({ t: `Range: ${s.range} m`, base: true }); }
   if (BASES[it.base]?.armor) L.push({ t: `Armour: ${f.armor}`, base: true });
   if (BASES[it.base]?.block) L.push({ t: `Chance to Block: ${BASES[it.base].block}%`, base: true });
@@ -383,7 +434,7 @@ export function rollLoot(elvl, { elite = false, mf = 0, gf = 0, cls } = {}) {
   // potions drop 20% more often (13 Nov 2026): the extra is its own roll, so items don't drop any less
   const potionBase = elite ? 0.15 + 0.25 * 0.15 : itemChance * 0.15;
   if (Math.random() < potionBase * (POTION_DROP - 1)) drops.push({ item: genPotion(Math.random() < 0.6 ? 'hp_potion' : 'mp_potion', 1) });
-  if (Math.random() < (elite ? WYRD.drop.elite : WYRD.drop.creature)) drops.push({ item: genWyrd(1) });   // now and then a Wyrdstone
+  if (Math.random() < (elite ? STONE_DROP.elite : STONE_DROP.creature)) drops.push(...stoneDrops(1));   // now and then a crafting stone
   return drops;
 }
 

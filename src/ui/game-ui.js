@@ -1,6 +1,6 @@
 // In-game interface: character/inventory, vendors, active skill tree, passive tree, hotbar, tooltips, drag & drop.
 // The UI never changes game state itself — every action is a request to the server.
-import { beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats, WYRD, isStack, canWyrd } from '../../shared/items.js';
+import { beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats, STONES, STONE_STACK, isStack, stoneFits, randomAffixes } from '../../shared/items.js';
 import { SLOTS, RARITY, BASES, POTIONS, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, AFFIXES, itemQuality, qualityTier, canReroll, rerollCost } from '../../shared/items.js';
 import { ATTR, BRANCHES, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
 import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
@@ -161,7 +161,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   };
   const itemTipHtml = (it, mode, cmp = true) => {
     const R = RARITY[it.rarity], me = S.me, B = BASES[it.base], SET = it.set && SETS[it.set];
-    let h = `<div class="tn" style="color:${it.slot === 'stone' ? WYRD.col : SET ? SET.color : R.color}">${esc(itemName(it))}${it.qty > 1 ? ` ×${it.qty}` : ''}</div><div class="tr">${it.slot === 'potion' ? 'Potion' : it.slot === 'stone' ? `Stackable · up to ${WYRD.stack}` : `${SET ? 'Set' : R.name} ${B?.label || ''}`}</div>`;
+    let h = `<div class="tn" style="color:${it.slot === 'stone' ? STONES[it.base]?.col : SET ? SET.color : R.color}">${esc(itemName(it))}${it.qty > 1 ? ` ×${it.qty}` : ''}</div><div class="tr">${it.slot === 'potion' ? 'Potion' : it.slot === 'stone' ? `Crafting stone · stacks up to ${STONE_STACK}` : `${SET ? 'Set' : R.name} ${B?.label || ''}`}</div>`;
     const q = itemQuality(it);
     if (q != null) {   // its quality, and against what you wear in that slot
       const cur = cmp && mode !== 'equipped' && S.me?.equip?.[it.slot], cq = cur && cur.uid !== it.uid ? itemQuality(cur) : null, d = cq == null ? null : q - cq;
@@ -181,7 +181,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     }
     if (mode === 'buy') h += `<div class="tsep"></div><div class="tprice">Buy: ${buyPrice(it)} gold</div>`;
     else if (mode === 'sell') h += `<div class="tsep"></div><div class="tprice">Sells for ${sellPrice(it)} gold · right-click to sell</div>`;
-    else if (mode === 'inv' && it.slot === 'stone') h += `<div class="thint">Drag onto an item (in your bag or worn) to roll its affixes · onto another stack to join them</div>`;
+    else if (mode === 'inv' && it.slot === 'stone') h += `<div class="thint">Drag onto an item, in your bag or worn${it.base === 'seal' ? ', then choose the affix to keep' : ''} · onto a stack of the same stone to join them</div>`;
     else if (mode === 'inv') h += `<div class="thint">${!AUTO_CMP && !cmp && it.slot !== 'potion' ? 'Click to compare · ' : ''}Right-click to ${it.slot === 'potion' ? 'drink' : 'equip'} · drag to the ground to drop</div>`;
     return h;
   };
@@ -223,6 +223,15 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     tip.insertAdjacentHTML('beforeend', '<div class="thint">Click anywhere or press Esc to close</div>');
     placeTip({ clientX: r.right - 10, clientY: r.top - 6 });
     pinned = true; tip.classList.add('pinned'); tip2.classList.add('pinned');
+  }
+  // the Sealstone's picker (17 Nov 2026): which of the item's affixes to keep while the rest are rolled anew
+  function sealPicker(from, to, it, e) {
+    const keys = randomAffixes(it);
+    if (!keys.length) { send({ t: 'inv', op: 'move', a: from, b: to }); return; }   // the server says why not
+    imenu.innerHTML = `<div class="imhead" style="color:${STONES.seal.col}">Keep which affix?</div>` + keys.map(k => `<button data-k="${k}">${esc(AFFIXES[k].label(it.mods[k]))}</button>`).join('');
+    imenu.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { closeMenu(); send({ t: 'inv', op: 'stone', a: from, b: to, key: b.dataset.k }); });
+    imenu.style.display = 'block';
+    const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px';
   }
   function itemMenu(it, mode, cell, e, buy) {   // buy: the shop's Buy action, listed first
     const cur = S.me?.equip?.[it.slot], can = !!cur && cur.uid !== it.uid;
@@ -319,6 +328,12 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       help.insertAdjacentHTML('beforeend', `<span class="ui-size gfx" title="High: as sharp as it gets. Balanced: nearly the same, much lighter. Battery saver: 30 frames a second, no shadowing or edge smoothing effects: the coolest and quietest."><em>· Graphics</em>${G.map(([k, n]) => `<button data-g="${k}">${n}</button>`).join('')}</span>`);
       help.querySelectorAll('.gfx button').forEach(b2 => b2.onclick = () => { mark(b2.dataset.g); dispatchEvent(new CustomEvent('rh-gfx', { detail: b2.dataset.g })); });
       mark(g0); }
+    // Loot filter (17 Nov 2026): which gear shows on the ground (src/main.js lootShown); hold Alt to see everything
+    if (help && !help.querySelector('.lootf')) { let f0 = 'all'; try { f0 = localStorage.getItem('rh-loot') || 'all'; } catch {}
+      const F = [['all', 'All'], ['rare', 'Hide Normal'], ['unique', 'Unique+']], markF = k => help.querySelectorAll('.lootf button').forEach(b2 => b2.classList.toggle('sel', b2.dataset.f === k));
+      help.insertAdjacentHTML('beforeend', `<span class="ui-size lootf" title="Which gear lying on the ground shows its name: everything, Rare and better, or Unique and better. Gold, potions, stones and quest items always show. Hold Alt to see everything."><em>· Loot</em>${F.map(([k, n]) => `<button data-f="${k}">${n}</button>`).join('')}</span>`);
+      help.querySelectorAll('.lootf button').forEach(b2 => b2.onclick = () => { markF(b2.dataset.f); try { localStorage.setItem('rh-loot', b2.dataset.f); } catch {} dispatchEvent(new CustomEvent('rh-loot', { detail: b2.dataset.f })); });
+      markF(f0); }
     applySize(size0);
     if (tl && !tl.querySelector('.hb-helpbtn')) { const hb = el('button', 'hb-helpbtn', `${ui(MI.help)}<span>Help [H]</span>${ui(MI.chev)}`); hb.onclick = () => document.body.classList.toggle('help-open'); tl.querySelector('#zone')?.after(hb); tl.querySelector('#zone')?.insertAdjacentHTML('afterbegin', `<i class="zicon">${ui(MI.castle)}</i>`); }
     const mb = document.getElementById('mapbox');
@@ -354,7 +369,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function startDrag(e, payload, html) {
     const sx = e.clientX, sy = e.clientY; let live = false;
     const stone = payload.item?.slot === 'stone';
-    const mark = on => { if (stone) { wInv.querySelectorAll('[data-c]').forEach(d => d.classList.toggle('wyrd-ok', on && canWyrd(d.dataset.c === 'eq' ? S.me.equip[d.dataset.i] : S.me.inv[+d.dataset.i]))); return; }   // a Wyrdstone: the gear it can roll
+    const mark = on => { if (stone) { wInv.style.setProperty('--sc', STONES[payload.item.base]?.col || '#b48cff');   // a stone: the gear it can work on
+        wInv.querySelectorAll('[data-c]').forEach(d => d.classList.toggle('stone-ok', on && stoneFits(payload.item.base, d.dataset.c === 'eq' ? S.me.equip[d.dataset.i] : S.me.inv[+d.dataset.i]))); return; }
       wInv.querySelectorAll('.eq').forEach(d => { const it = payload.item, fits = on && it && it.slot === d.dataset.i;
       d.classList.toggle('can', !!fits && canEquip(it, S.me.cls, S.me.level)); d.classList.toggle('cant', !!fits && !canEquip(it, S.me.cls, S.me.level)); }); };
     // Dark fantasy (16 Nov 2026): an item keeps the size of the cell it was picked up from, held where it was grabbed
@@ -367,7 +383,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       const t = document.elementFromPoint(ev.clientX, ev.clientY), cell = t?.closest('[data-c],[data-bar],[data-drop]');
       if (payload.skill) { if (cell?.dataset.bar && BAR_KEYS.includes(cell.dataset.bar)) send({ t: 'bind', key: cell.dataset.bar, s: payload.skill }); return; }
       if (payload.barKey) { if (cell?.dataset.bar && BAR_KEYS.includes(cell.dataset.bar)) send({ t: 'bind', key: cell.dataset.bar, s: S.me.bar[payload.barKey] }); else if (!cell) send({ t: 'bind', key: payload.barKey, s: null }); return; }
-      if (cell?.dataset.c) send({ t: 'inv', op: 'move', a: payload.from, b: { c: cell.dataset.c, i: cell.dataset.c === 'inv' ? +cell.dataset.i : cell.dataset.i } });
+      const to = cell?.dataset.c && { c: cell.dataset.c, i: cell.dataset.c === 'inv' ? +cell.dataset.i : cell.dataset.i }, onto = to && (to.c === 'eq' ? S.me.equip[to.i] : S.me.inv[to.i]);
+      if (stone && payload.item.base === 'seal' && onto && !isStack(onto)) sealPicker(payload.from, to, onto, ev);   // a Sealstone: choose the affix to keep first
+      else if (to) send({ t: 'inv', op: 'move', a: payload.from, b: to });
       else if (cell?.dataset.drop === 'anvil' && payload.item && !stone) { S.forge = { uid: payload.item.uid, res: null }; render(); }   // onto Oswin's anvil
       else if (cell?.dataset.drop === 'vendor' && payload.from.c === 'inv' && S.vendor) send({ t: 'inv', op: 'sell', v: S.vendor.id, i: payload.from.i });
       else if (t?.id === 'game') send({ t: 'inv', op: 'drop', a: payload.from });
@@ -379,9 +397,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
 
   // weapons and shields show the icon rendered from their Blender model (look follows the item tier); the rest keep drawn icons
   const potIcon = (base, tier) => icon(base + (tier > 1 ? tier : ''));   // bottle sizes: small, medium, large
-  const art = it => { if (it.slot === 'potion') return potIcon(it.base, potionTier(it)); if (it.slot === 'stone') return '<img src="/img/items/wyrdstone.png" alt="" draggable="false">'; const u = itemIconUrl(it.base, it.lvl, it.rarity, S.me?.cls, it); return u ? `<img src="${u}" alt="" draggable="false">` : icon(it.base); };
+  const art = it => { if (it.slot === 'potion') return potIcon(it.base, potionTier(it)); if (it.slot === 'stone') return `<img src="/img/items/${it.base}stone.png" alt="" draggable="false">`; const u = itemIconUrl(it.base, it.lvl, it.rarity, S.me?.cls, it); return u ? `<img src="${u}" alt="" draggable="false">` : icon(it.base); };
   const qBadge = it => { const q = itemQuality(it); return q == null ? '' : `<i class="iq q-${qualityTier(q)}">${q}%</i>`; };   // the item's quality, bottom right
-  const cellHtml = it => it ? `<div class="it r${it.rarity}${it.slot === 'stone' ? ' wyrd' : ''}">${art(it)}${it.qty > 1 ? `<b>${it.qty}</b>` : qBadge(it)}${upOf(it) ? `<u class="up">+${upOf(it)}</u>` : ''}</div>` : '';
+  const cellHtml = it => it ? `<div class="it r${it.rarity}${it.slot === 'stone' ? ' stone' : ''}"${it.slot === 'stone' ? ` style="--sc:${STONES[it.base]?.col}"` : ''}>${art(it)}${it.qty > 1 ? `<b>${it.qty}</b>` : qBadge(it)}${upOf(it) ? `<u class="up">+${upOf(it)}</u>` : ''}</div>` : '';
   function bindItemCell(d, it, from, mode) {
     if (!it) return;
     d.addEventListener('pointerenter', e => showItemTip(it, e, S.vendor && S.venTab !== 'forge' && from.c === 'inv' ? 'sell' : mode)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
@@ -438,7 +456,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // paper doll with the live figure, offence and defence stats, and a filterable, searchable, sortable bag.
   const CW = { tab: 'char', filter: 'all', search: '', sort: 'default', built: false };
   const FILTERS = [['all', 'All', null], ['weapon', 'Weapons', 'sword1'], ['body', 'Body armour', 'body'], ['helmet', 'Helmets', 'helmet'], ['gloves', 'Gloves', 'gloves'],
-    ['boots', 'Boots', 'boots'], ['offhand', 'Shields', 'shield'], ['amulet', 'Necklaces', 'amulet'], ['belt', 'Belts', 'belt'], ['potion', 'Potions and Wyrdstones', 'hp_potion']];
+    ['boots', 'Boots', 'boots'], ['offhand', 'Shields', 'shield'], ['amulet', 'Necklaces', 'amulet'], ['belt', 'Belts', 'belt'], ['potion', 'Potions and stones', 'hp_potion']];
   const SLOT_ORDER = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'belt', 'potion', 'stone'];
   let portraitTimer = 0;
   function buildCharWindow() {

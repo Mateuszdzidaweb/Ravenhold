@@ -620,14 +620,25 @@ Percentages are of weapon damage at rank 1; every rank adds roughly 6–15%.
   - **Forging now costs materials too:** Iron Scrap for every item, (3 + 3 × forge level) × (1 + item level / 30): at item level 20, 5 for +1 and 45 for +9. Unique items also need Golden Stones, 1 for +1 to +3, 2 for +4 to +6, 3 for +7 to +9; Legendary one more. Normal and Rare need no stones. The forge card shows each cost with what you have, in red when short.
   - **Drops** (more scrap at higher levels, × (1 + level / 30)): bosses 15-25 Iron Scrap, a Golden Stone and half the time another; guardians 8-12 and a 30% chance of a stone; Rift Stones 4-8 and a 15% chance; iron-bound chests 3-6 and a 10% chance; wooden chests 2-4 Iron Scrap six times in ten. On the ground: a few bits of metal, or a glowing gold crystal in a beam.
 - **Rerolling at Oswin (the Forge tab):** "Reroll values" gives every affix a new random value within its range. The affixes stay the same, and quality can go up or down. The cost rises with item level, rarity and quality (×4 at 100%), so a perfect item is dear to chase.
-- **Wyrdstones (17 Nov 2026; `WYRD`, `genWyrd`, `rerollAffixes` in `shared/items.js`, `Sim.useWyrd`):** a stone that rolls an item's affixes anew, where Oswin's reroll only changes their values.
-  - **In the bag:** a real bag item (`slot: 'stone'`), stacked up to **250** in a cell. Picked-up stones fill your stacks first, then empty cells; drag one stack onto another to join them. They can't be sold (a right-click with a shop open would sell the whole stack), equipped, salvaged or forged. The bag's Potions filter shows them too.
-  - **Using one:** drag the stack onto an item, in the bag or worn. One stone is used and the item's random affixes are replaced by a fresh roll for its rarity, level and type, as if it had just dropped (Normal 1, Rare 2–3, Unique 3–4, Legendary 2 random). Base stats, rarity, name, forge level and set stay. A Unique rolls its name's bonus again; a Legendary keeps its own two fixed bonuses as they are. While you drag a stone, the gear it can roll glows violet. The log says "The Wyrdstone's rune flares: <item> rolls N new affixes" and how many are left in the stack.
-  - **Where they drop:** a Rift Stone 2–4, a guardian 2–3, a boss 4–6, a creature 2% (an elite 10%) one stone (`WYRD.drop`). On the ground: a dark pebble with a violet glow and beam, labelled in violet.
-  - **Picture:** `public/img/items/wyrdstone.png` (160 px), a dark slate stone with a glowing violet rune, painted in code by `tools/paint-wyrdstone.py`.
+- **Crafting stones (17 Nov 2026; `STONES`, `STONE_DROP`, `genStone` and the stone functions in `shared/items.js`, `Sim.useStone`):** five stones that change an item's affixes, where Oswin's reroll only changes their values.
+
+  | Stone | What it does | Colour | Share of drops |
+  |---|---|---|---|
+  | **Wyrdstone** | Rolls all the item's affixes anew, as if it had just dropped | violet | 50% |
+  | **Graftstone** | Adds one random affix, if the item has room: Normal 1, Rare 3, Unique 4, Legendary 2 besides its own | green | 20% |
+  | **Hollowstone** | Takes one random affix off | pale steel | 20% |
+  | **Crownstone** | Normal → Rare (new Rare name, base stats ×1.05, affixes filled to 2–3). On a Rare, a 1 in 4 chance of Unique (name with its bonus, base ×1.15, filled to 3–4); otherwise the stone crumbles | orange | 6% |
+  | **Sealstone** | Keeps the one affix you choose (a picker opens when you drop it) and rolls the others anew | teal | 4% |
+
+  - **Rules:** only an item's random affixes are touched: a Legendary's own fixed bonuses and a Unique's name bonus stay (a Wyrdstone rolls the name bonus again). A stone that can't work on an item isn't used up (Graft on a full item, Crown on a Unique, Legendary or set piece). New affixes roll at the item's rarity (Unique ×1.25, Legendary ×1.5).
+  - **In the bag:** real bag items (`slot: 'stone'`, `base` = the kind), stacked up to **250** a cell, each kind on its own. Picked-up stones fill your stacks of that kind first; drag a stack onto another of its kind to join them. They can't be sold, equipped, salvaged or forged; the Potions filter shows them. Each cell is tinted the stone's colour.
+  - **Using one:** drag the stack onto an item, in the bag or worn. While you drag, only the items it can work on glow, in its colour (`stoneFits`). The log says what happened: "Graftstone: Ember Ward gains +12 to maximum Life. (19 left)".
+  - **Where they drop** (`STONE_DROP`, the kind picked by the shares above): a Rift Stone 3–5, a guardian 3–4, a boss 5–8, a creature 3% (an elite 15%) one. On the ground: a dark pebble glowing in the stone's colour, in a beam of it, with its name in that colour.
+  - **Pictures:** `public/img/items/<kind>stone.png` (160 px): a dark stone with a glowing rune (a branching stave, a sprouting branch, an open ring, a crown, a sealed diamond), painted in code by `tools/paint-stones.py`.
   - **Not done:** splitting a stack; no vendor sells them.
-- **Chat log fix (17 Nov 2026):** log lines with the `loot` class (picked-up gold, Oswin's forge, reroll and salvage, Wyrdstones) were taking the ground labels' `.loot` style and drawn off screen; `#chatlog div.loot` now resets it.
-- **Testing:** on a test server, `{t:'dev', c:'item', r, base, lvl, set}` makes an item (`set: 1` keeps rolling until it's a set piece); `{t:'dev', c:'wyrd', n}` gives n Wyrdstones.
+- **Loot filter (17 Nov 2026; Help panel, "Loot", remembered in the browser):** All / Hide Normal / Unique+. Gear below the choice lies on the ground unseen: no label, no model, no drop sound or sparkle (`lootShown` in `src/main.js`; the server marks gear drops with `g`). Gold, potions, materials, stones and quest items always show. **Hold Alt** to see everything. Default: All.
+- **Chat log fix (17 Nov 2026):** log lines with the `loot` class (picked-up gold, Oswin's forge, reroll and salvage, crafting stones) were taking the ground labels' `.loot` style and drawn off screen; `#chatlog div.loot` now resets it.
+- **Testing:** on a test server, `{t:'dev', c:'item', r, base, lvl, set}` makes an item (`set: 1` keeps rolling until it's a set piece); `{t:'dev', c:'stones', k, n}` gives n crafting stones of kind k (wyrd, graft, hollow, crown, seal).
 
 ### 4.7 Enemies
 **The first map's enemies are wolves and bears** (decided November 2026). Bandits and other humans move to later maps; their stats stay in `shared/sim.js`.

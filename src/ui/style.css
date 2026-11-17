@@ -1015,7 +1015,8 @@ img.skart { display: block; width: 100%; height: 100%; object-fit: contain; poin
 .smith-dk:not(.fw-wide) .fw-foot { font-size: 14px; } .smith-dk:not(.fw-wide) .fw-foot > i { margin: 0 10px; } .smith-dk:not(.fw-wide) .fw-foot svg { width: 18px !important; height: 18px !important; }
 .smith-dk:not(.fw-wide) .gwh .ttl b { font-size: 19px; }
 .fw-plate h3.nm { font-size: 17px; line-height: 1.2; } .fw-plate p { font-size: 12.5px; }
-/* Wyrdstones (17 Nov 2026): their cell, and the gear a dragged one can roll */
-.it.wyrd { background: radial-gradient(#2e2244, #110c18); box-shadow: inset 0 0 0 1px #b48cff66; }
-.cell.wyrd-ok, .eq.wyrd-ok { outline: 2px solid #b48cff; outline-offset: -1px; box-shadow: 0 0 14px #9a6cffcc; animation: eqpulse 1s ease-in-out infinite alternate; }
-.wyrd-ok > .it { box-shadow: inset 0 0 0 1px #d8c4ff, inset 0 0 20px #8a5cffaa; }
+/* crafting stones (17 Nov 2026): their cell in the stone's colour (--sc), and the gear a dragged one can work on */
+.it.stone { background: radial-gradient(color-mix(in srgb, var(--sc) 20%, #141016), #0c0a0e); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sc) 45%, transparent); }
+.cell.stone-ok, .eq.stone-ok { outline: 2px solid var(--sc, #b48cff); outline-offset: -1px; box-shadow: 0 0 14px color-mix(in srgb, var(--sc, #b48cff) 80%, transparent); animation: eqpulse 1s ease-in-out infinite alternate; }
+.stone-ok > .it { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sc, #b48cff) 60%, #fff), inset 0 0 20px color-mix(in srgb, var(--sc, #b48cff) 65%, transparent); }
+.imenu .imhead { padding: 6px 10px 4px; font: 700 13px 'Cinzel', serif; letter-spacing: .5px; }

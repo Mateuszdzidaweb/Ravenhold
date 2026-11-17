@@ -8,7 +8,7 @@ import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, questRewardItem
 import { findPath, walkable, toCell, nearestFree, cellCenter, lineOfSight } from './path.js';
 import { CAVE, baseZone, DUNGEONS, dungeonOf } from './dungeon.js';
 import { BELT, beltCap, POTION_TIERS, POTION_TIME, potionAmount, potionTier, MATS, canSalvage, salvageYield, forgeMats } from './items.js';
-import { WYRD, genWyrd, canWyrd, rerollAffixes } from './items.js';
+import { STONES, STONE_STACK, STONE_DROP, genStone, stoneDrops, canStone, randomAffixes, affixRoom, rerollAffixes, addAffix, removeAffix, raiseRarity } from './items.js';
 import { LEGENDARIES, SLOTS, BASES, genItem, genPotion, canForge, forgeCost, forgeChance, upOf, itemName, rollLoot, vendorStock, canEquip, sellPrice, buyPrice, POTIONS, canReroll, rerollCost, rerollValues, itemQuality } from './items.js';
 import { CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, computeStats, armourDR, aimOf, respecCost, hasTreePicks, PATH_LEVELS, PATHS, TALENT, MASTERY, masteries, canPickPath } from './skills.js';
 
@@ -221,7 +221,7 @@ export class Sim {
     else if (m.c === 'gold') { p.gold += 100000; p.dirty = true; }
     else if (m.c === 'clear') { for (const e of [...this.ents.values()]) if (e.dg && e.dg === p.dg && e.hp > 0 && !e.def?.boss && e.kind !== 'player') this.damage(e, 1e9, p); }
     else if (m.c === 'time') { this.dayShift = (this.dayShift || 0) + ((((+m.h / 24) - this.dayPhase()) % 1 + 1) % 1) * DAY.len; }   // set the hour for everyone
-    else if (m.c === 'wyrd') { for (let n = Math.min(+m.n || 10, 5000); n > 0; n -= WYRD.stack) this.addToInv(p, genWyrd(Math.min(n, WYRD.stack))); p.dirty = true; }   // Wyrdstones for testing (n of them)
+    else if (m.c === 'wyrd' || m.c === 'stones') { const k = STONES[m.k] ? m.k : 'wyrd'; for (let n = Math.min(+m.n || 10, 5000); n > 0; n -= STONE_STACK) this.addToInv(p, genStone(k, Math.min(n, STONE_STACK))); p.dirty = true; }   // crafting stones for testing: k kind (wyrd, graft, hollow, crown, seal), n of them
     else if (m.c === 'item') { let it, n = 0; do { it = genItem(+m.lvl || p.level, { rarity: +m.r || 0, base: m.base, cls: p.cls }); } while (m.set && !it.set && ++n < 200); this.addToInv(p, it); p.dirty = true; }   // an item for testing (set: 1 = keep rolling until a set piece)
     else if (m.c === 'xp') this.giveXp(p, Math.max(0, +m.n || 0));   // levels, for testing
     else if (m.c === 'dungeon') { const key = DUNGEONS[m.k] ? m.k : 'glacier', lv = p.level; if (+m.lv) { p.level = Math.max(p.level, +m.lv); this.recalc(p); } this.enterDungeon(p, key); if (+m.lv && lv !== p.level) p.dirty = true; }   // straight into a fresh copy: dungeon [cave|glacier] [lvl]
@@ -395,7 +395,7 @@ export class Sim {
     drops.push({ item: genItem(L, { mf: p.S.mf + 60, cls: Math.random() < 0.6 ? p.cls : undefined }) });
     drops.push({ item: genPotion('hp_potion', 2) }); if (Math.random() < 0.5) drops.push({ item: genPotion('mp_potion', 1) });
     drops.push(...this.matDrops(L, [4, 8], 0.15));   // scrap, and now and then a Golden Stone
-    drops.push(this.wyrdDrop(WYRD.drop.stone));   // Wyrdstones
+    drops.push(...this.stoneDrop(STONE_DROP.stone));   // crafting stones
     if (!t.dg) this.stoneDue.push(this.time + rnd(RIFT.respawn[0], RIFT.respawn[1]));   // another turns up somewhere else
     return drops;
   }
@@ -653,7 +653,7 @@ export class Sim {
   // a guardian's drop: better than an elite's (a Unique for your class, 15% a Legendary, one more item with +100% rarity);
   // its Frost Rune drops separately (dgKill)
   // materials in a drop (15 Nov 2026): Iron Scrap [min, max] (more at higher levels), and a chance of Golden Stones
-  wyrdDrop([a, b]) { return { item: genWyrd(a + Math.floor(Math.random() * (b - a + 1))) }; }   // a few Wyrdstones, a to b
+  stoneDrop([a, b]) { return stoneDrops(a + Math.floor(Math.random() * (b - a + 1))); }   // a to b crafting stones, of random kinds
   matDrops(L, scrap, gstone) { const out = [], k = 1 + L / 30, n = Math.round(rnd(scrap[0], scrap[1]) * k);
     if (n > 0) out.push({ mat: 'scrap', n }); const g = Math.floor(gstone) + (Math.random() < gstone % 1 ? 1 : 0); if (g > 0) out.push({ mat: 'gstone', n: g }); return out; }
   miniLoot(p, t) {
@@ -663,7 +663,7 @@ export class Sim {
     drops.push({ item: genItem(L, { mf: p.S.mf + 100, cls: Math.random() < 0.7 ? p.cls : undefined }) });
     if (Math.random() < 0.5) drops.push({ item: genPotion('hp_potion', 1) });
     drops.push(...this.matDrops(L, [8, 12], 0.3));   // a guardian: some scrap, now and then a Golden Stone
-    drops.push(this.wyrdDrop(WYRD.drop.mini));
+    drops.push(...this.stoneDrop(STONE_DROP.mini));
     return drops;
   }
   bossLoot(p, t) {
@@ -673,7 +673,7 @@ export class Sim {
     for (let i = 0; i < 3; i++) drops.push({ item: genItem(Math.max(1, L + Math.floor(rnd(0, 3))), { mf: p.S.mf + 150, cls: Math.random() < 0.7 ? p.cls : undefined }) });
     drops.push({ item: genPotion('hp_potion', 2) });
     drops.push(...this.matDrops(L, [15, 25], 1.5));   // a boss: a pile of scrap, a Golden Stone and half the time another
-    drops.push(this.wyrdDrop(WYRD.drop.boss));
+    drops.push(...this.stoneDrop(STONE_DROP.boss));
     return drops;
   }
 
@@ -800,10 +800,10 @@ export class Sim {
       if (st) st.qty += n; else { const i = p.inv.indexOf(null); if (i < 0) return false; p.inv[i] = { ...it, qty: n, uid: it.qty > n ? it.uid + 'b' : it.uid }; }
       p.dirty = true; if (n < it.qty) { it.qty -= n; return 'part'; } return true;
     }
-    if (it.slot === 'stone') {   // Wyrdstones: onto the stacks you have (up to WYRD.stack each), then into empty cells
+    if (it.slot === 'stone') {   // crafting stones: onto the stacks of that kind you have (up to STONE_STACK each), then into empty cells
       const total = it.qty;
-      for (const x of p.inv) if (x && x.slot === 'stone' && x.qty < WYRD.stack && it.qty > 0) { const n = Math.min(it.qty, WYRD.stack - x.qty); x.qty += n; it.qty -= n; }
-      while (it.qty > 0) { const i = p.inv.indexOf(null); if (i < 0) break; const n = Math.min(it.qty, WYRD.stack); p.inv[i] = { ...it, qty: n, uid: it.uid + (it.qty > n ? 's' + i : '') }; it.qty -= n; }
+      for (const x of p.inv) if (x && x.slot === 'stone' && x.base === it.base && x.qty < STONE_STACK && it.qty > 0) { const n = Math.min(it.qty, STONE_STACK - x.qty); x.qty += n; it.qty -= n; }
+      while (it.qty > 0) { const i = p.inv.indexOf(null); if (i < 0) break; const n = Math.min(it.qty, STONE_STACK); p.inv[i] = { ...it, qty: n, uid: it.uid + (it.qty > n ? 's' + i : '') }; it.qty -= n; }
       if (it.qty < total) p.dirty = true;
       return it.qty <= 0 ? true : it.qty < total ? 'part' : false;
     }
@@ -887,11 +887,11 @@ export class Sim {
     if (m.op === 'move') {
       if (!valid(m.a) || !valid(m.b)) return;
       const A = get(m.a), B = get(m.b); if (!A) return;
-      if (A.slot === 'stone' && B) {   // a Wyrdstone dropped on a stack (they merge) or on an item (it rolls new affixes)
-        if (B.slot === 'stone') { const n = Math.min(A.qty, WYRD.stack - B.qty); if (n <= 0) return; B.qty += n; A.qty -= n; if (A.qty <= 0) set(m.a, null); p.dirty = true; return; }
-        return this.useWyrd(p, m.a, A, m.b, B);
+      if (A.slot === 'stone' && B) {   // a stone dropped on a stack of its kind (they merge), another kind (they swap) or an item (it works on it)
+        if (B.slot === 'stone' && B.base === A.base) { const n = Math.min(A.qty, STONE_STACK - B.qty); if (n <= 0) return; B.qty += n; A.qty -= n; if (A.qty <= 0) set(m.a, null); p.dirty = true; return; }
+        if (B.slot !== 'stone') return this.useStone(p, m.a, A, m.b, B, m.key);
       }
-      if (A.slot === 'stone' && m.b.c === 'eq') { this.events.push({ e: 'deny', id: p.id, msg: 'Drop the Wyrdstone on an item to roll its affixes' }); return; }
+      if (A.slot === 'stone' && m.b.c === 'eq') { this.events.push({ e: 'deny', id: p.id, msg: `Drop the ${A.name} on an item` }); return; }
       if (!fits(A, m.b) || !fits(B, m.a)) { this.events.push({ e: 'deny', id: p.id, msg: !canEquip(A, p.cls, p.level) ? (A.lvl > p.level ? `Requires level ${A.lvl}` : 'Your class cannot use this') : 'Cannot place there' }); return; }
       // two-handed weapons and shields exclude each other
       if (m.b.c === 'eq' && m.b.i === 'weapon' && (A.base === 'sword2' || A.base === 'hammer' || A.base === 'bow' || A.base === 'crossbow') && p.equip.offhand) {
@@ -900,10 +900,13 @@ export class Sim {
       if (m.b.c === 'eq' && m.b.i === 'offhand' && p.equip.weapon && ['sword2', 'hammer', 'bow', 'crossbow'].includes(p.equip.weapon.base)) { this.events.push({ e: 'deny', id: p.id, msg: 'Needs a one-handed weapon' }); return; }
       set(m.a, B); set(m.b, A); this.recalc(p);
       if (m.b.c === 'eq' || m.a.c === 'eq') this.qEvent(p, 'equip');
+    } else if (m.op === 'stone') {   // a Sealstone, after choosing the affix to keep in the picker
+      if (!valid(m.a) || !valid(m.b)) return; const A = get(m.a), B = get(m.b); if (A?.slot !== 'stone' || !B) return;
+      this.useStone(p, m.a, A, m.b, B, m.key);
     } else if (m.op === 'equip') { // right-click: send to its slot
       const A = p.inv[m.i]; if (!A) return;
       if (A.slot === 'potion') return this.drink(p, A.base);
-      if (A.slot === 'stone') { this.events.push({ e: 'deny', id: p.id, msg: 'Drag the Wyrdstone onto an item to roll its affixes' }); return; }
+      if (A.slot === 'stone') { this.events.push({ e: 'deny', id: p.id, msg: `Drag the ${A.name} onto an item` }); return; }
       this.invOp(p, { op: 'move', a: { c: 'inv', i: m.i }, b: { c: 'eq', i: A.slot } });
     } else if (m.op === 'unequip') {
       const A = p.equip[m.slot]; if (!A) return; const i = p.inv.indexOf(null); if (i < 0) return;
@@ -913,7 +916,7 @@ export class Sim {
       this.dropLoot(p.zone, p.x + rnd(-0.6, 0.6), p.z + rnd(-0.6, 0.6), { item: A });
     } else if (m.op === 'sell') {
       if (!nearVendor(m.v)) return; const A = p.inv[m.i]; if (!A) return;
-      if (A.slot === 'stone') { this.events.push({ e: 'deny', id: p.id, msg: 'Wyrdstones cannot be sold' }); return; }
+      if (A.slot === 'stone') { this.events.push({ e: 'deny', id: p.id, msg: 'Stones cannot be sold' }); return; }
       p.inv[m.i] = null; p.gold += sellPrice(A); p.dirty = true; this.events.push({ e: 'gold', id: p.id, amt: sellPrice(A), why: 'sold' });
     } else if (m.op === 'forge') {   // Oswin's anvil: pay, roll; success +1, failure -1 (shared/items.js FORGE)
       const deny = msg => this.events.push({ e: 'deny', id: p.id, msg });
@@ -955,13 +958,20 @@ export class Sim {
       p.gold -= price; if (V.kind !== 'potions') p.vendor.splice(m.i, 1); p.dirty = true;
     }
   }
-  // a Wyrdstone used on an item (shared/items.js rerollAffixes): one stone from the stack, new affixes for the item
-  useWyrd(p, from, A, to, B) {
-    if (!canWyrd(B)) { this.events.push({ e: 'deny', id: p.id, msg: 'A Wyrdstone works only on gear' }); return; }
-    rerollAffixes(B, p.cls); A.qty--;
-    if (A.qty <= 0) { if (from.c === 'inv') p.inv[from.i] = null; }
+  // a crafting stone used on an item (shared/items.js STONES): one stone from the stack when it does something (a Crownstone
+  // that crumbles is used up too); nothing is used when it can't work on that item. `key`: the affix a Sealstone keeps
+  useStone(p, from, A, to, B, key) {
+    const deny = msg => this.events.push({ e: 'deny', id: p.id, msg }), kind = A.base, S = STONES[kind];
+    if (!S) return; if (!canStone(B)) return deny(`A ${S.name} works only on gear`);
+    const ev = { e: 'stone', id: p.id, kind, uid: B.uid };
+    if (kind === 'wyrd') { rerollAffixes(B, p.cls); ev.res = 'reroll'; }
+    else if (kind === 'seal') { if (!randomAffixes(B).includes(key)) return deny('Choose the affix to keep'); rerollAffixes(B, p.cls, key); ev.res = 'seal'; ev.k = key; ev.v = B.mods[key]; }
+    else if (kind === 'graft') { if (affixRoom(B) <= 0) return deny(B.rarity === 0 ? 'A Normal item holds 1 affix: a Crownstone makes it Rare' : 'That item has no room for another affix'); const k = addAffix(B, p.cls); if (!k) return deny('No affix left that it could take'); ev.res = 'add'; ev.k = k; ev.v = B.mods[k]; }
+    else if (kind === 'hollow') { const v0 = { ...B.mods }, k = removeAffix(B); if (!k) return deny('That item has no affix a Hollowstone can take'); ev.res = 'remove'; ev.k = k; ev.v = v0[k]; }
+    else if (kind === 'crown') { if (B.rarity >= 2 || B.leg || B.set) return deny('A Crownstone works on Normal and Rare items'); const r = raiseRarity(B, p.cls); ev.res = r === 0 ? 'crumble' : r === 1 ? 'rare' : 'unique'; }
+    A.qty--; if (A.qty <= 0 && from.c === 'inv') p.inv[from.i] = null;
     if (to.c === 'eq') this.recalc(p); p.dirty = true;
-    this.events.push({ e: 'wyrd', id: p.id, uid: B.uid, name: itemName(B), n: Object.keys(B.mods).length, left: A.qty > 0 ? A.qty : 0 });
+    this.events.push({ ...ev, name: itemName(B), r: B.rarity, n: Object.keys(B.mods).length, left: Math.max(0, A.qty) });
   }
   drink(p, base) {
     if (p.potCd > 0 || p.hp <= 0) return;
@@ -977,7 +987,7 @@ export class Sim {
   dropLoot(zone, x, z, d) {
     const g = this.grids[zone]; if (!walkable(g, x, z)) { x += rnd(-0.5, 0.5); z += rnd(-0.5, 0.5); }
     const id = 'l' + this.nextId++, l = { id, zone, x, z, ...d, t: d.rune ? 1e9 : 180 }; this.loot.set(id, l);
-    this.events.push({ e: 'drop', id, x, z, r: d.item ? d.item.rarity : d.rune ? 3 : -1 });
+    this.events.push({ e: 'drop', id, x, z, r: d.item ? d.item.rarity : d.rune ? 3 : -1, ...(d.item && d.item.slot !== 'potion' && d.item.slot !== 'stone' ? { g: 1 } : {}) });   // g: gear (the client's loot filter)
     return l;
   }
 
@@ -1592,8 +1602,8 @@ export class Sim {
           else { this.loot.delete(l.id); const step = p.qstate[l.q] && stepOf(p, l.q); if (step?.type === 'loot' && step.item === l.qi) { this.events.push({ e: 'qitem', id: p.id, q: l.q, item: l.qi }); this.qAdvance(p, l.q, 1); } }
         }
         else { const q0 = l.item.qty, stone = l.item.slot === 'stone', got = this.addToInv(p, l.item);
-          if (got === true) { this.loot.delete(l.id); this.events.push({ e: 'picked', id: p.id, n: stone ? `${WYRD.name} ×${q0}` : itemName(l.item), r: l.item.rarity, ...(stone ? { c: WYRD.col } : {}) }); }
-          else if (got === 'part') this.events.push({ e: 'picked', id: p.id, n: stone ? `${WYRD.name} ×${q0 - l.item.qty} (your bag is full)` : itemName(l.item) + ' (your belt is full)', r: 0, ...(stone ? { c: WYRD.col } : {}) });
+          if (got === true) { this.loot.delete(l.id); this.events.push({ e: 'picked', id: p.id, n: stone ? `${l.item.name} ×${q0}` : itemName(l.item), r: l.item.rarity, ...(stone ? { c: STONES[l.item.base]?.col } : {}) }); }
+          else if (got === 'part') this.events.push({ e: 'picked', id: p.id, n: stone ? `${l.item.name} ×${q0 - l.item.qty} (your bag is full)` : itemName(l.item) + ' (your belt is full)', r: 0, ...(stone ? { c: STONES[l.item.base]?.col } : {}) });
           else this.events.push({ e: 'deny', id: p.id, msg: l.item.slot === 'potion' ? `Your belt holds ${beltCap(p.equip, l.item.base)} ${l.item.base === 'hp_potion' ? 'healing' : 'mana'} potions` : 'Inventory full' }); }
       } else if (!moving) this.pathTo(p, l.x, l.z);
     }
