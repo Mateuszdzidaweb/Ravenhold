@@ -209,7 +209,7 @@ export function computeStats(p) {
     elPen: { fire: add.firePen || 0, lightning: add.lightPen || 0, poison: add.psnPen || 0, frost: add.frostPen || 0 },
     elSkills: { fire: add.fireSkills || 0, lightning: add.lightSkills || 0, poison: add.psnSkills || 0, frost: add.frostSkills || 0 },
     // resistances (17 Nov 2026): what's taken off elemental damage you take (Sim.damage), capped; resRaw before the cap
-    res: { frost: Math.min(RES_CAP, add.frostRes || 0) }, resRaw: { frost: add.frostRes || 0 },
+    res: { frost: Math.min(RES_CAP, add.frostRes || 0), fire: Math.min(RES_CAP, add.fireRes || 0) }, resRaw: { frost: add.frostRes || 0, fire: add.fireRes || 0 },
     ignDur: add.ignDur || 0, chillEff: add.chillEff || 0, psnCap: add.psnCap || 0, chains: add.chains || 0, statusDur: add.statusDur || 0, extraArrows: add.extraArrows || 0,
     sets, leg,
   };

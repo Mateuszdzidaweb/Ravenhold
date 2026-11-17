@@ -13,7 +13,7 @@ const TYPES = [...ORDER.filter(t => AFFIX_TYPES.includes(t)), ...AFFIX_TYPES.fil
 const sub = t => BASES['a_' + t] ? 'plate + leather' : BASES[t].cls === 'archer' ? 'archer' : BASES[t].cls === 'warrior' ? 'warrior' : 'both classes';
 const warriorOnly = t => BASES[t].cls === 'warrior' && !BASES['a_' + t];   // swords, hammer, shield: archer-only affixes never roll there
 const GROUPS = [
-  ['Life and defence', ['life', 'mana', 'armor', 'frostRes', 'regen', 'manaRegen', 'block']],
+  ['Life and defence', ['life', 'mana', 'armor', 'frostRes', 'fireRes', 'regen', 'manaRegen', 'block']],
   ['Offence', ['flatDmg', 'dmgPct', 'asPct', 'crit', 'critMulti', 'lifeOnHit']],
   ['Movement and stamina', ['msPct', 'stamina', 'stRegen', 'stRegenPct']],
   ['Attributes', ['str', 'dex', 'int', 'allAttr']],

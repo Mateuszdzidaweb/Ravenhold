@@ -2,7 +2,7 @@
 
 <!-- Generated from shared/items.js by `npm run items:md`. Edit the items there, then run it again. The same data is on /dashboard. -->
 
-**16 item types** · 5 tiers each (named by item level) · 4 rarities · 41 affixes · 320 type × tier × rarity combinations
+**16 item types** · 5 tiers each (named by item level) · 4 rarities · 42 affixes · 320 type × tier × rarity combinations
 
 Every item is rolled when it drops: its type and item level fix the name and base stats, its rarity multiplies them and decides how many random affixes it gets. The ranges below are exactly what the generator can roll.
 
@@ -243,7 +243,7 @@ Off-hand · Warrior · 15% chance to block
 | <img src="public/models/items/icons/shield_v2.png" width="32" alt=""> | Knight Shield | 13–16 | 25 → 30 | 27 → 31 | 29 → 34 | 33 → 38 | 281–368 → 5,612–7,352 |
 | <img src="public/models/items/icons/shield_v2.png" width="32" alt=""> | Aegis | 17–20 | 31 → 35 | 33 → 37 | 36 → 41 | 40 → 46 | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (8; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (9; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -255,6 +255,7 @@ Off-hand · Warrior · 15% chance to block
 | +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
 | +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
 | +#% Frost Resistance | +4–8% Frost Resistance | +5–9% Frost Resistance | +5–10% Frost Resistance | +8–15% Frost Resistance |
+| +#% Fire Resistance | +4–8% Fire Resistance | +5–9% Fire Resistance | +5–10% Fire Resistance | +8–15% Fire Resistance |
 
 ## Body Armour
 
@@ -275,7 +276,7 @@ Body armour · Warrior
 | <img src="public/models/armour/icons/body_t3.png" width="32" alt=""> | Brigandine | 13–16 | 46 → 53 | 48 → 56 | 52 → 61 | 59 → 69 | 281–368 → 5,612–7,352 |
 | <img src="public/models/armour/icons/body_t4.png" width="32" alt=""> | Plate Cuirass | 17–20 | 56 → 64 | 59 → 67 | 64 → 73 | 73 → 83 | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (12; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (13; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -291,6 +292,7 @@ Body armour · Warrior
 | +# to Intelligence | +2–5 to Intelligence | +3–7 to Intelligence | +4–10 to Intelligence | +6–15 to Intelligence |
 | Your Ignites last #% longer | Your Ignites last 12–24% longer | Your Ignites last 14–27% longer | Your Ignites last 15–31% longer | Your Ignites last 23–46% longer |
 | +#% Frost Resistance | +4–8% Frost Resistance | +5–9% Frost Resistance | +5–10% Frost Resistance | +8–15% Frost Resistance |
+| +#% Fire Resistance | +4–8% Fire Resistance | +5–9% Fire Resistance | +5–10% Fire Resistance | +8–15% Fire Resistance |
 
 ## Helmet
 
@@ -311,7 +313,7 @@ Helmet · Warrior
 | <img src="public/models/armour/icons/helmet_t3.png" width="32" alt=""> | Barbute | 13–16 | 19 → 22 | 20 → 23 | 22 → 26 | 25 → 29 | 281–368 → 5,612–7,352 |
 | <img src="public/models/armour/icons/helmet_t4.png" width="32" alt=""> | Great Helm | 17–20 | 23 → 27 | 24 → 28 | 27 → 30 | 30 → 34 | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (22; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (23; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -337,6 +339,7 @@ Helmet · Warrior
 | +# to Frost skills | +1 to Frost skills | +1 to Frost skills | +1 to Frost skills | +2 to Frost skills |
 | Your Chill slows #% more | Your Chill slows 10–20% more | Your Chill slows 11–23% more | Your Chill slows 13–26% more | Your Chill slows 19–38% more |
 | +#% Frost Resistance | +4–8% Frost Resistance | +5–9% Frost Resistance | +5–10% Frost Resistance | +8–15% Frost Resistance |
+| +#% Fire Resistance | +4–8% Fire Resistance | +5–9% Fire Resistance | +5–10% Fire Resistance | +8–15% Fire Resistance |
 
 ## Boots
 
@@ -357,7 +360,7 @@ Boots · Warrior
 | <img src="public/models/armour/icons/boots_t3.png" width="32" alt=""> | Plated Sabatons | 13–16 | 15 → 18 | 16 → 19 | 17 → 20 | 20 → 23 | 281–368 → 5,612–7,352 |
 | <img src="public/models/armour/icons/boots_t4.png" width="32" alt=""> | Knight Sabatons | 17–20 | 19 → 21 | 20 → 22 | 21 → 24 | 24 → 28 | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (10; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (11; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -371,6 +374,7 @@ Boots · Warrior
 | +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
 | +# to Dexterity | +2–5 to Dexterity | +3–7 to Dexterity | +4–10 to Dexterity | +6–15 to Dexterity |
 | +#% Frost Resistance | +4–8% Frost Resistance | +5–9% Frost Resistance | +5–10% Frost Resistance | +8–15% Frost Resistance |
+| +#% Fire Resistance | +4–8% Fire Resistance | +5–9% Fire Resistance | +5–10% Fire Resistance | +8–15% Fire Resistance |
 
 ## Gauntlets
 
@@ -391,7 +395,7 @@ Gloves · Warrior
 | <img src="public/models/armour/icons/gloves_t3.png" width="32" alt=""> | Plate Gauntlets | 13–16 | 11 → 13 | 12 → 14 | 13 → 15 | 15 → 17 | 281–368 → 5,612–7,352 |
 | <img src="public/models/armour/icons/gloves_t4.png" width="32" alt=""> | Knight Gauntlets | 17–20 | 14 → 16 | 15 → 17 | 16 → 18 | 18 → 21 | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (26; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (27; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -421,6 +425,7 @@ Gloves · Warrior
 | Your Chill slows #% more | Your Chill slows 10–20% more | Your Chill slows 11–23% more | Your Chill slows 13–26% more | Your Chill slows 19–38% more |
 | +# to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +2 to maximum Poison stacks on an enemy |
 | +#% Frost Resistance | +4–8% Frost Resistance | +5–9% Frost Resistance | +5–10% Frost Resistance | +8–15% Frost Resistance |
+| +#% Fire Resistance | +4–8% Fire Resistance | +5–9% Fire Resistance | +5–10% Fire Resistance | +8–15% Fire Resistance |
 
 ## Leather Armour
 
@@ -441,7 +446,7 @@ Body armour · Archer
 | — | Ranger Coat | 13–16 | 38 → 44 | 40 → 47 | 44 → 51 | 49 → 58 | 281–368 → 5,612–7,352 |
 | — | Warden Leathers | 17–20 | 47 → 53 | 49 → 56 | 54 → 61 | 61 → 69 | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (12; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (13; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -457,6 +462,7 @@ Body armour · Archer
 | +# to Intelligence | +2–5 to Intelligence | +3–7 to Intelligence | +4–10 to Intelligence | +6–15 to Intelligence |
 | Your Ignites last #% longer | Your Ignites last 12–24% longer | Your Ignites last 14–27% longer | Your Ignites last 15–31% longer | Your Ignites last 23–46% longer |
 | +#% Frost Resistance | +4–8% Frost Resistance | +5–9% Frost Resistance | +5–10% Frost Resistance | +8–15% Frost Resistance |
+| +#% Fire Resistance | +4–8% Fire Resistance | +5–9% Fire Resistance | +5–10% Fire Resistance | +8–15% Fire Resistance |
 
 ## Hood
 
@@ -477,7 +483,7 @@ Helmet · Archer
 | — | Ranger Cowl | 13–16 | 16 → 19 | 17 → 19 | 18 → 21 | 21 → 24 | 281–368 → 5,612–7,352 |
 | — | Warden Hood | 17–20 | 19 → 22 | 20 → 23 | 22 → 25 | 25 → 29 | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (22; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (23; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -503,6 +509,7 @@ Helmet · Archer
 | +# to Frost skills | +1 to Frost skills | +1 to Frost skills | +1 to Frost skills | +2 to Frost skills |
 | Your Chill slows #% more | Your Chill slows 10–20% more | Your Chill slows 11–23% more | Your Chill slows 13–26% more | Your Chill slows 19–38% more |
 | +#% Frost Resistance | +4–8% Frost Resistance | +5–9% Frost Resistance | +5–10% Frost Resistance | +8–15% Frost Resistance |
+| +#% Fire Resistance | +4–8% Fire Resistance | +5–9% Fire Resistance | +5–10% Fire Resistance | +8–15% Fire Resistance |
 
 ## Leather Boots
 
@@ -523,7 +530,7 @@ Boots · Archer
 | — | Ranger Treads | 13–16 | 13 → 15 | 13 → 16 | 15 → 17 | 16 → 19 | 281–368 → 5,612–7,352 |
 | — | Warden Treads | 17–20 | 16 → 18 | 16 → 19 | 18 → 20 | 20 → 23 | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (10; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (11; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -537,6 +544,7 @@ Boots · Archer
 | +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
 | +# to Dexterity | +2–5 to Dexterity | +3–7 to Dexterity | +4–10 to Dexterity | +6–15 to Dexterity |
 | +#% Frost Resistance | +4–8% Frost Resistance | +5–9% Frost Resistance | +5–10% Frost Resistance | +8–15% Frost Resistance |
+| +#% Fire Resistance | +4–8% Fire Resistance | +5–9% Fire Resistance | +5–10% Fire Resistance | +8–15% Fire Resistance |
 
 ## Leather Gloves
 
@@ -557,7 +565,7 @@ Gloves · Archer
 | — | Ranger Bracers | 13–16 | 9 → 11 | 10 → 12 | 11 → 13 | 12 → 14 | 281–368 → 5,612–7,352 |
 | — | Warden Grips | 17–20 | 12 → 13 | 12 → 14 | 13 → 15 | 15 → 17 | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (26; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (27; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -587,6 +595,7 @@ Gloves · Archer
 | Your Chill slows #% more | Your Chill slows 10–20% more | Your Chill slows 11–23% more | Your Chill slows 13–26% more | Your Chill slows 19–38% more |
 | +# to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +2 to maximum Poison stacks on an enemy |
 | +#% Frost Resistance | +4–8% Frost Resistance | +5–9% Frost Resistance | +5–10% Frost Resistance | +8–15% Frost Resistance |
+| +#% Fire Resistance | +4–8% Fire Resistance | +5–9% Fire Resistance | +5–10% Fire Resistance | +8–15% Fire Resistance |
 
 ## Necklace
 
@@ -607,7 +616,7 @@ Necklace · Any class
 | Gold Locket | 13–16 | 281–368 → 5,612–7,352 |
 | Jewelled Torc | 17–20 | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (34; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (35; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -645,6 +654,7 @@ Necklace · Any class
 | +# to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +1 to maximum Poison stacks on an enemy | +2 to maximum Poison stacks on an enemy |
 | Your Lightning arcs to # more enemy | Your Lightning arcs to 1 more enemy | Your Lightning arcs to 1 more enemy | Your Lightning arcs to 1 more enemy | Your Lightning arcs to 2 more enemies |
 | +#% Frost Resistance | +4–8% Frost Resistance | +5–9% Frost Resistance | +5–10% Frost Resistance | +8–15% Frost Resistance |
+| +#% Fire Resistance | +4–8% Fire Resistance | +5–9% Fire Resistance | +5–10% Fire Resistance | +8–15% Fire Resistance |
 
 ## Belt
 

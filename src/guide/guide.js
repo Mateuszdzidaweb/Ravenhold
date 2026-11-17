@@ -20,7 +20,7 @@ const typeName = t => SHORT[t] || BASES[t].label;
 const leather = t => BASES['a_' + t];
 // short names for the chips on the cards (the full line is in the chip's tooltip and the Affixes table); a new affix
 // without one here shows its full line
-const AFF_SHORT = { life: 'Life', mana: 'Mana', armor: 'Armour', frostRes: 'Frost Resistance', flatDmg: 'Added Damage', dmgPct: 'Increased Damage', asPct: 'Attack Speed', crit: 'Critical Chance',
+const AFF_SHORT = { life: 'Life', mana: 'Mana', armor: 'Armour', frostRes: 'Frost Resistance', fireRes: 'Fire Resistance', flatDmg: 'Added Damage', dmgPct: 'Increased Damage', asPct: 'Attack Speed', crit: 'Critical Chance',
   critMulti: 'Critical Multiplier', msPct: 'Movement Speed', regen: 'Life per second', manaRegen: 'Mana per second', stamina: 'Stamina', stRegen: 'Stamina per second',
   lifeOnHit: 'Life per Hit', block: 'Block Chance', mf: 'Item Rarity', gf: 'Gold found', str: 'Strength', dex: 'Dexterity', int: 'Intelligence', allAttr: 'All Attributes',
   fireDmg: 'Fire Damage', lightDmg: 'Lightning Damage', psnDmg: 'Poison Damage', frostDmg: 'Frost Damage', firePen: 'Fire Penetration', lightPen: 'Lightning Penetration',
@@ -53,8 +53,8 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
         A T1 roll is worth keeping: seal it with a Sealstone and roll the rest.</p>
         <p class="qrow">${Array.from({ length: AFFIX_TIERS }, (_, i) => `<span style="color:${TIER_COL[i + 1]}">T${i + 1}</span>`).join(' ')}</p>
         <p>The small % in the corner of an item is all its rolls together: 0% means every affix rolled its lowest, 100% its highest.</p></div>
-      <div class="box"><h3>Frost Resistance</h3><p>The creatures of Frostfang Glacier and the Frostfang wolves strike partly with frost: those numbers show in icy blue when you're hit.
-        Armour does nothing against frost; <b>Frost Resistance</b> takes its share off, and makes Chill wear off sooner. It rolls on armour, shields and necklaces, and stops at <b>${RES_CAP}%</b>.</p></div>
+      <div class="box"><h3>Resistances</h3><p>Some creatures strike partly with an element, and armour does nothing against that part. <b>Frost</b>: Frostfang Glacier's creatures and the Frostfang wolves (icy-blue numbers when you're hit). <b>Fire</b>: the Ashen Bears and the Hollow Deep's cultists and king (orange numbers).
+        <b>Frost Resistance</b> and <b>Fire Resistance</b> take their share off; Frost Resistance also makes Chill wear off sooner. They roll on armour, shields and necklaces, and stop at <b>${RES_CAP}%</b>.</p></div>
       <div class="box"><h3>Item Rarity and Gold found</h3><p><b>Item Rarity</b> raises the chance of everything better than Normal: +50% makes each of them roughly half as likely again. <b>Gold found</b> raises the gold you pick up.</p>
         <p>Elites drop better loot, and bosses better still.</p></div>
     </div>`);
@@ -87,7 +87,7 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
 
 // ---- 3. affixes
 {
-  const GROUPS = [['Life and defence', ['life', 'mana', 'armor', 'frostRes', 'regen', 'manaRegen', 'block']], ['Offence', ['flatDmg', 'dmgPct', 'asPct', 'crit', 'critMulti', 'lifeOnHit']],
+  const GROUPS = [['Life and defence', ['life', 'mana', 'armor', 'frostRes', 'fireRes', 'regen', 'manaRegen', 'block']], ['Offence', ['flatDmg', 'dmgPct', 'asPct', 'crit', 'critMulti', 'lifeOnHit']],
     ['Movement and stamina', ['msPct', 'stamina', 'stRegen', 'stRegenPct']], ['Attributes', ['str', 'dex', 'int', 'allAttr']], ['Loot', ['mf', 'gf']], ['Potions', ['hpPots', 'mpPots']],
     ['Archer elements', Object.keys(AFFIXES).filter(k => AFFIXES[k].el)]];
   const seen = new Set(GROUPS.flatMap(g => g[1])), rest = Object.keys(AFFIXES).filter(k => !seen.has(k)); if (rest.length) GROUPS.push(['Other', rest]);

@@ -103,6 +103,8 @@ export const AFFIXES = {
   // resistances (17 Nov 2026), Frost first: the glacier's creatures turn part of each blow to frost (ENEMY `frost` in
   // shared/sim.js), which armour doesn't stop and this does; it also shortens Chill on you. Capped at RES_CAP
   frostRes: { label: v => `+${v}% Frost Resistance`, r: [4, 8], g: 0.02, pct: true },
+  // and fire (17 Nov 2026): the Ashen Bears and the Hollow Deep's cultists and king strike partly with fire (ENEMY `fire`)
+  fireRes: { label: v => `+${v}% Fire Resistance`, r: [4, 8], g: 0.02, pct: true },
   // the belt's own, and the only ones it rolls (17 Nov 2026): more potions on the belt, stamina back faster
   hpPots: { label: v => `+${v} to maximum Healing Potions`, r: [1, 2], g: 0.04 },
   mpPots: { label: v => `+${v} to maximum Mana Potions`, r: [1, 2], g: 0.04 },

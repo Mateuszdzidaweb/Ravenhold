@@ -652,7 +652,7 @@ function handleEvent(e) {
       if (v.c.rift && e.by === myId && !riftHint) { riftHint = true; notice('Rift Stone: creatures pour out as it cracks — break it for its treasure'); }
       v.c.hurt(); if (GOLEM.test(v.d.k)) fx.iceChips(headPos(v, 1.25), e.crit ? 18 : 10); else if (v.c.rift) fx.sparks(headPos(v, 1.3), e.crit ? 16 : 9); else fx.blood(headPos(v, 1.25), e.crit ? 22 : 12);
       if (e.by) { const a = ents.get(e.by); if (a && a.d.k === 'player') fx.sparks(headPos(v, 1.3), 5); }
-      if (mine || e.by === myId || v.zone === myZone) floatText(headPos(v, 2.1), e.dmg + (e.crit ? '!' : ''), mine ? (e.fp * 3 >= e.dmg ? 'hurt frosty' : 'hurt') : e.crit ? 'crit' : 'dmg');   // a third or more of it frost: icy blue
+      if (mine || e.by === myId || v.zone === myZone) floatText(headPos(v, 2.1), e.dmg + (e.crit ? '!' : ''), mine ? (e.fp * 3 >= e.dmg ? 'hurt frosty' : e.bp * 3 >= e.dmg ? 'hurt burning' : 'hurt') : e.crit ? 'crit' : 'dmg');   // a third or more of it frost: icy blue; fire: ember orange
       if (mine) shake = 0.25;
       break;
     }
