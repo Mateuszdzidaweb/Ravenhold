@@ -10,7 +10,8 @@ import { Sim, TICK } from './shared/sim.js';
 import { DUNGEONS, baseZone } from './shared/dungeon.js';
 // a dungeon copy's zone in a message ("cave~3"), for the dungeons there are now (the map editor can add one while running)
 let dgKeys = '', DG_RE, DG_ALL;
-const dgRes = () => { const k = Object.keys(DUNGEONS).join('|'); if (k !== dgKeys) { dgKeys = k; DG_RE = new RegExp(`"(${k})~\\d+"`); DG_ALL = new RegExp(`"(${k})~\\d+"`, 'g'); } };
+// private copies: each dungeon's, and each player's house (17 Nov 2026)
+const dgRes = () => { const k = [...Object.keys(DUNGEONS), 'home'].join('|'); if (k !== dgKeys) { dgKeys = k; DG_RE = new RegExp(`"(${k})~\\d+"`); DG_ALL = new RegExp(`"(${k})~\\d+"`, 'g'); } };
 import crypto from 'node:crypto';
 import { createSaveStore } from './server/saves.js';
 import { createAccounts } from './server/accounts.js';

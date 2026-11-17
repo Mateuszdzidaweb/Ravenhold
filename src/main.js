@@ -121,7 +121,7 @@ await new Promise(r => setTimeout(r, 0));
 const shared = { uTime: { value: 0 } };
 const T = makeTextures(THEME.tex);
 const world = buildWorld(T, shared);
-scene.add(world.town, world.tavern);
+scene.add(world.town, world.tavern, world.home);
 const fx = new Effects(scene, T); fx.camera = camera;   // fire.js turns its flames to face it
 setChestFx(fx);   // chests' motes
 const emitters = [...world.emitters];
@@ -158,7 +158,7 @@ function footsteps(mv) {
   if (d > 3 || mv.d.st === 'roll') { stepLeft = 0; return; }   // a jump (teleport, zone change) or a roll: no steps
   if ((stepLeft -= d) > 0) return; stepLeft = d / 0.016 > 4.2 ? 1.5 : 1.15;   // stride: longer when running
   const grass = myZone === 'town' && !inTownWalls();   // cobbles in town, earth and grass outside, boards in the tavern, rock in the cave
-  snd.play(grass ? 'step_grass' : 'step_stone', { x: mv.x, z: mv.z }, { gain: 0.8, rate: myZone === 'tavern' ? 0.85 : DGN(myZone) ? 0.9 : 1 });
+  snd.play(grass ? 'step_grass' : 'step_stone', { x: mv.x, z: mv.z }, { gain: 0.8, rate: myZone === 'tavern' || myZone === 'home' ? 0.85 : DGN(myZone) ? 0.9 : 1 });
 }
 // the sound of each skill, by its element, or what it does for the warrior's
 const SKILL_SND = { heavy: ['swing', 0.8], cleave: ['swing', 0.9], slam: ['rubble', 0.8, 0.38], leap: ['roll', 0.8], warcry: ['warcry', 1], whirl: ['swing', 1.1] };
@@ -175,7 +175,7 @@ function skillSound(e, v) {
 // town portals (shared/sim.js "Town portal"): drawn from the snapshot's list; T or the bar button opens one or takes you back
 const townPortals = makeTownPortals(scene, shared.uTime);
 let myTp = null, tpCasting = 0, lastTpFar = null, lastTps = [];   // your open portal ([owner, name, zone, x, z, home] of its town end, and its far end); seconds of cast left
-const inTownWalls = () => myZone === 'tavern' || (myZone === 'town' && me && me.x < 34.5 && Math.abs(me.z) < 34.5);
+const inTownWalls = () => myZone === 'tavern' || myZone === 'home' || (myZone === 'town' && me && me.x < 34.5 && Math.abs(me.z) < 34.5);
 // a spot on the main map by name: its region, the town, or the wilds
 const placeName = (x, z) => { if (x == null) return 'The Wilds'; if (x < 34.5 && Math.abs(z) < 34.5) return 'Ravenhold';
   let best = null, bd = 1.5; for (const r of REGIONS) { const d = Math.hypot(x - r.x, z - r.z) / r.r; if (d < bd) { bd = d; best = r; } } return best ? best.name : 'The Wilds'; };
@@ -238,10 +238,10 @@ const npcs = []; const questNpcs = []; const vendorNpcs = [];
 const NPC_LOOK = { barkeep: 'barkeep', sailor: 'sailor', sailor2: 'sailor2', merchant: 'merchant', noble: 'noble', woman: 'woman', smith: 'smith', guard: 'guard', harbour: 'harbour' };
 // the Meshy figures of the quest people and the vendors (14 Nov 2026); everyone else keeps the code-built figure
 const NPC_MODEL = { wend: 'harbourmaster', hale: 'captain_hale', aldous: 'aldous', hesk: 'tanner', fenn: 'fenn', tamsin: 'tamsin', corin: 'corin', smith: 'smith', herbalist: 'herbalist' };
-// the stash chest in the town square (17 Nov 2026): an iron-bound chest, a bit larger than the ones in the wilds; clicked
-// like a vendor, it opens your stash (game-ui renderStash). Built once, never opens or animates: it costs nothing per frame
+// the stash chest in your house (17 Nov 2026; STASH.zone): an iron-bound chest, a bit larger than the ones in the wilds;
+// clicked like a vendor, it opens your stash (game-ui renderStash). Built once, never opens or animates: it costs nothing per frame
 { const v = makeChest({ id: 'stash', zn: 'town', x: STASH.x, z: STASH.z, k: 'iron', r: STASH.r, o: false }); v.g.scale.setScalar(1.3); v.glint.visible = false; v.glow.visible = false;
-  v.hit.userData.chest = null; v.hit.userData.vendor = STASH; world.town.add(v.g);
+  v.hit.userData.chest = null; v.hit.userData.vendor = STASH; world.home.add(v.g);
   const el = document.createElement('div'); el.className = 'lbl npc'; el.innerHTML = `<div class="nm">${esc(STASH.name)}</div>`; $('labels').appendChild(el);
   vendorNpcs.push({ V: { ...STASH, labelY: 1.35 }, c: null, hit: v.hit, el }); }
 const npcModels = [];   // { c, n, V, rot }: those with a Meshy figure (they talk while you speak to them; Oswin hammers at his anvil)
@@ -789,7 +789,7 @@ function pick() {
   if (ui.state.me?.pvp) for (const v of ents.values()) if (v.d.k === 'player' && v.d.id !== myId && v.d.pvp && v.zone === myZone && v.d.hp > 0 && v.c.root.visible) hitMeshes.push(v.hit);
   const h = ray.intersectObjects(hitMeshes, false)[0];
   if (h) return { kind: 'enemy', view: h.object.userData.view };
-  if (myZone === 'town') { const vh = ray.intersectObjects(vendorNpcs.map(q => q.hit), false)[0]; if (vh) return { kind: 'vendor', V: vh.object.userData.vendor }; }
+  { const vh = ray.intersectObjects(vendorNpcs.filter(q => (q.V.zone || 'town') === myZone).map(q => q.hit), false)[0]; if (vh) return { kind: 'vendor', V: vh.object.userData.vendor }; }   // the vendors in town, the stash at home
   if (myZone === 'town') { const nh = ray.intersectObjects(questNpcs.map(q => q.hit), false)[0]; if (nh) return { kind: 'npc', n: nh.object.userData.npc }; }
   if (myZone === 'town' && gatherViews.size) { const gh = ray.intersectObjects([...gatherViews.values()].map(g => g.hit), false)[0]; if (gh) return { kind: 'gather', k: gh.object.userData.gather }; }
   if (townPortals.size) { const th = ray.intersectObjects(townPortals.pickMeshes(), false)[0]; if (th) return { kind: 'tp', v: th.object.userData.tp }; }
@@ -1013,7 +1013,11 @@ function drawMinimap() {
   mx.translate(W / 2, W / 2); mx.rotate(CAM.yaw); mx.scale(ui.state.mapZoom || 1, ui.state.mapZoom || 1); mx.translate(-(me.x - b.minX) * S, -(me.z - b.minZ) * S);
   mx.drawImage(img, 0, 0);
   const dot = (wx, wz, r, col, ring) => { mx.beginPath(); mx.arc((wx - b.minX) * S, (wz - b.minZ) * S, r, 0, 7); mx.fillStyle = col; mx.fill(); if (ring) { mx.strokeStyle = ring; mx.lineWidth = 2; mx.stroke(); } };
-  for (const p of PORTALS) if (p.zone === myZone) dot(p.x, p.z, 7, '#c9a24a', '#000');
+  // your house (17 Nov 2026): a gold house at its door in town, the stash chest inside; drawn upright whichever way the map turns
+  const glyph = (wx, wz, path) => { mx.save(); mx.translate((wx - b.minX) * S, (wz - b.minZ) * S); mx.rotate(-CAM.yaw); mx.beginPath(); mx.arc(0, 0, 17, 0, 7); mx.fillStyle = 'rgba(40,24,6,0.85)'; mx.fill(); mx.strokeStyle = '#c9a24a'; mx.lineWidth = 2; mx.stroke(); mx.scale(1.05, 1.05); mx.translate(-12, -12.5); mx.lineJoin = 'round'; mx.lineWidth = 3.5; mx.strokeStyle = '#1a0e02'; mx.stroke(path); mx.fillStyle = '#f0c060'; mx.fill(path); mx.restore(); };
+  if (myZone === 'town') { const H = PORTALS.find(p => p.id === 'home-in'); glyph(H.x, H.z - 1.2, MM.house ||= new Path2D('M12 2.5 L22 11 H19 V21.5 H5 V11 H2 Z')); }
+  if (myZone === STASH.zone) glyph(STASH.x, STASH.z, MM.chest ||= new Path2D('M3 9 Q3 5 7 5 H17 Q21 5 21 9 V20 H3 Z'));
+  for (const p of PORTALS) if (p.zone === myZone && p.id !== 'home-in') dot(p.x, p.z, 7, '#c9a24a', '#000');
   if (myZone === 'glacier' && world.glacierObj) {   // the Ice Wall while it stands, and the braziers (lit: orange)
     const G2 = world.glacierObj; mx.lineCap = 'round';
     for (const w of G2.walls) if (!w.open) for (const t of w.gate.segs) { for (const [lw, col] of [[9, '#0c2230'], [6, '#bfe6ff']]) { mx.strokeStyle = col; mx.lineWidth = lw; mx.beginPath(); mx.moveTo((t.x1 - b.minX) * S, (t.z1 - b.minZ) * S); mx.lineTo((t.x2 - b.minX) * S, (t.z2 - b.minZ) * S); mx.stroke(); } }
@@ -1152,7 +1156,7 @@ function frame(now = performance.now()) {
     // building a dungeon takes about a second the first time: let the loading screen paint first, then build it behind it
     const dgz = DGN(myZone);
     if (dgz && !world.dg[myZone] && !caveWait) { caveWait = true; world.town.visible = false; const want = myZone; requestAnimationFrame(() => setTimeout(() => { caveWait = false; if (myZone !== want) return; ensureDungeon(want).visible = true; sun.castShadow = false; renderer.compile(scene, camera); loadScreen.hide(); }, 30)); }
-    else { for (const [k, g] of Object.entries(world.dg)) g.visible = myZone === k; if (dgz || Object.keys(world.dg).length) { sun.castShadow = !dgz; renderer.compile(scene, camera); } loadScreen.hide(); } world.town.visible = myZone === 'town'; world.tavern.visible = myZone === 'tavern'; $('zone').textContent = THEME.zones?.[myZone] || ZONES[myZone].name; if (world.fireplaceLight) world.fireplaceLight.shadow.autoUpdate = myZone === 'tavern'; }
+    else { for (const [k, g] of Object.entries(world.dg)) g.visible = myZone === k; if (dgz || Object.keys(world.dg).length) { sun.castShadow = !dgz; renderer.compile(scene, camera); } loadScreen.hide(); } world.town.visible = myZone === 'town'; world.tavern.visible = myZone === 'tavern'; world.home.visible = myZone === 'home'; $('zone').textContent = THEME.zones?.[myZone] || ZONES[myZone].name; if (world.fireplaceLight) world.fireplaceLight.shadow.autoUpdate = myZone === 'tavern'; if (world.homeHearth) world.homeHearth.shadow.autoUpdate = myZone === 'home'; }
   zoom = damp(zoom, zoomT, 8, dt);
   if (PERSP) { camera.aspect = aspect(); camera.updateProjectionMatrix(); }
   else { const vh = CAM.viewH / zoom; camera.left = -vh * aspect() / 2; camera.right = vh * aspect() / 2; camera.top = vh / 2; camera.bottom = -vh / 2; camera.updateProjectionMatrix(); }
@@ -1253,7 +1257,7 @@ function frame(now = performance.now()) {
     f.el.style.left = (sx + f.dx * f.t) + 'px'; f.el.style.top = (sy - f.t * 60) + 'px'; f.el.style.opacity = Math.min(1, 2.2 - f.t * 2);
     if (f.t > 1.1) { f.el.remove(); floats.splice(i, 1); }
   }
-  for (const vn of vendorNpcs) { const vis = myZone === 'town'; vn.el.style.display = vis ? 'block' : 'none'; if (vis) { const [sx, sy] = toScreen(new THREE.Vector3(vn.V.x, vn.V.labelY || 2.15, vn.V.z)); vn.el.style.left = sx + 'px'; vn.el.style.top = sy + 'px'; } }
+  for (const vn of vendorNpcs) { const vis = (vn.V.zone || 'town') === myZone; vn.el.style.display = vis ? 'block' : 'none'; if (vis) { const [sx, sy] = toScreen(new THREE.Vector3(vn.V.x, vn.V.labelY || 2.15, vn.V.z)); vn.el.style.left = sx + 'px'; vn.el.style.top = sy + 'px'; } }
   if (talkVendor && me && Math.hypot(me.x - talkVendor.x, me.z - talkVendor.z) < 3.2) { ui.openVendor(talkVendor); talkVendor = null; }
   if (ui.state.vendor && me && Math.hypot(me.x - ui.state.vendor.x, me.z - ui.state.vendor.z) > 6) ui.closeAll();
   for (const c of chestViews.values()) { const vis = c.zn === myZone; c.g.visible = vis; if (vis) { VIEW_S.center.set(c.x, 0.5, c.z); if (VIEW.intersectsSphere(VIEW_S)) c.update(dt); } }
@@ -1273,7 +1277,16 @@ function frame(now = performance.now()) {
 }
 
 // warm-up: compile shaders for both zones before the player clicks Play
-{ const cw = chestWarmup(); scene.add(cw); world.tavern.visible = true; renderer.compile(scene, camera); world.tavern.visible = false; scene.remove(cw); cw.userData.dispose(); }
+{ const cw = chestWarmup(); scene.add(cw); world.tavern.visible = true; renderer.compile(scene, camera); world.tavern.visible = false;
+  scene.remove(cw); cw.userData.dispose(); }
+// your house (17 Nov 2026): its shaders (the indoor lights' set) are compiled in the background a few seconds after you're in,
+// not at load (+40 shaders, a longer load) and not on the way in (a 1.6 s freeze the first time). compileAsync starts the
+// compiles in this tick with the town hidden and the house shown, then the browser finishes them off the main thread.
+setTimeout(function warmHome() {
+  if (!me || myZone !== 'town' || !renderer.compileAsync) return void setTimeout(warmHome, 3000);
+  world.town.visible = false; world.home.visible = true;
+  try { renderer.compileAsync(scene, camera).catch(() => {}); } finally { world.home.visible = false; world.town.visible = true; }
+}, 4000);
 // the town's people (Meshy quest givers, vendors, townsfolk): send their textures to the graphics card now, behind the
 // loading screen, not the first time each one comes on screen (a small hitch each, and the perf check read them as growth)
 { const up = new Set(); for (const r of [...npcModels.map(M => M.c.root), ...(folk?.people || []).map(P => P.c.root)]) r.traverse(o => { if (o.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) { const t = o.material[k]; if (t && !up.has(t)) { up.add(t); renderer.initTexture(t); } } }); }

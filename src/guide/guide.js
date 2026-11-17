@@ -168,7 +168,7 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
 sec('tips', 'Tips', 'Stash, bag and loot', '',
   `<div class="cols">
     <div class="box"><h3>Loot filter</h3><p>In the Help panel (<b>H</b>), choose <b>Loot: All / Hide Normal / Unique+</b> to hide lesser gear on the ground. Gold, potions, materials, stones and quest items always show. Hold <b>Alt</b> to see everything.</p></div>
-    <div class="box"><h3>Stash</h3><p>The iron-bound chest in the town square, by the market stall. It holds ${STASH_SIZE} items a tab and is shared by every character on your account, so you can pass gear between them (a guest character has its own).
+    <div class="box"><h3>Your house and stash</h3><p>Your house is by the market square: the door with the gold house on the map. Nobody else can come in. The iron-bound chest inside is your stash. It holds ${STASH_SIZE} items a tab and is shared by every character on your account, so you can pass gear between them (a guest character has its own).
       Your first tab is free; more cost ${STASH_TAB_COST.slice(1).map(c => c.toLocaleString('en-US')).join(', ')} gold, up to ${STASH_TABS}. Drag items across or right-click to send them. Potions stay on your belt.</p></div>
     <div class="box"><h3>Your bag</h3><p>Open it with <b>I</b>. Hover an item to read it, click it for its options, right-click to wear it (or, at a shop, to sell it). Drag an item out onto the ground to drop it.</p></div>
     <div class="box"><h3>Quest items</h3><p>Things a quest asks you to collect, like a Frost Rune. Only you can see and pick up yours, and only while the quest still needs them.</p></div>

@@ -17,7 +17,7 @@ export function touchChar(key, patch) { const a = loadChars(); const c = a.find(
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const armourCode = it => it ? Math.min(4, Math.floor((it.lvl - 1) / 4)) * 4 + it.rarity + 1 : 0;
 const hm = s => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}h ${String(m).padStart(2, '0')}m` : m ? `${m}m` : s ? '<1m' : '0m'; };
-const PLACE = { town: 'Lower Town', tavern: 'The Drowned Raven', cave: 'The Hollow Deep' };
+const PLACE = { town: 'Lower Town', tavern: 'The Drowned Raven', home: 'Your House', cave: 'The Hollow Deep' };
 
 // ---- the raven crest and the small icons (inline SVG, currentColor)
 const CREST = `<svg viewBox="0 0 40 46" fill="none"><path d="M20 2 L37 8 V24 C37 34 29 41 20 44 C11 41 3 34 3 24 V8 Z" fill="#3a1a18" stroke="#c9a24a" stroke-width="2"/><path d="M20 5 L34 10 V24 C34 32 28 38 20 41 C12 38 6 32 6 24 V10 Z" fill="#5a2320"/><path d="M14 30 C13 24 15 19 20 17 C22 16 23 13 26 12 C27 12 28 13 28 14 L26 15 L29 16 L26 17 C26 20 25 23 23 25 L24 31 L21 29 L20 32 L18 29 L14 31 Z" fill="#e8cf8a"/></svg>`;

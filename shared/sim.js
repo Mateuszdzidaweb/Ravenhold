@@ -84,7 +84,7 @@ const FIGHT = { speed: 1.2, swing: 0.85 };
 // (in the Hollow Deep, to your own copy, which is kept while the portal is open). Then it closes.
 const TP = { cast: 2.5, life: 900, ring: 3.2 };   // s to cast; s a portal stays open; m from the town spawn to the portal spots
 // inside the walls of Ravenhold (the main map, zone 'town', is the town and the wilds round it) or in the tavern
-const inTownWalls = p => p.zone === 'tavern' || (p.zone === 'town' && p.x < 34.5 && Math.abs(p.z) < 34.5);
+const inTownWalls = p => p.zone === 'tavern' || baseZone(p.zone) === 'home' || (p.zone === 'town' && p.x < 34.5 && Math.abs(p.z) < 34.5);
 const TREE_VERSION = 2;   // the passive tree's shape; a save from an older one has its points refunded (restore)
 const SCALE_NEAR = 22;   // m: an idle creature takes the level of the nearest player this close (see scaleTo)
 // every creature has 10% less life than its table says (13 Nov 2026, with weapons 10% stronger: fights were too long)
@@ -112,7 +112,9 @@ const RESPAWN = 300; // seconds before a slain creature returns to its spot (5 m
 // barely rise (26 black wolves at level 40). Since 14 Nov 2026 the climb steepens: about the same to level 5, twice the
 // kills at 20, nearly five times at 40 (123 black wolves a level).
 const xpNeed = lvl => Math.round(100 * Math.pow(lvl, 1.25) * (1 + Math.pow((lvl - 1) / 18, 1.7)));
-const SAFE = (z, x) => z === 'tavern' || (z === 'town' && x < 33.5); // inside the walls: no PvP
+const SAFE = (z, x) => z === 'tavern' || baseZone(z) === 'home' || (z === 'town' && x < 33.5); // inside the walls (and indoors): no PvP
+// your house (17 Nov 2026): your own copy of the 'home' zone, so nobody else walks in (the server shows it as 'home' to you, 'away' to others)
+const homeZone = p => 'home~' + (String(p.id).replace(/\D/g, '') || '0');
 
 export class Sim {
   constructor() {
@@ -731,7 +733,7 @@ export class Sim {
     const DG = dungeonOf(p.zone), inCaveNow = p.dg || !!DG, O = (DG || CAVE).outside, out = { zone: 'town', x: O.x, z: O.z, rot: 0 };
     if (p.hp <= 0) return inCaveNow ? out : null;
     if (inCaveNow) return out;
-    return { zone: p.zone, x: +p.x.toFixed(2), z: +p.z.toFixed(2), rot: +(p.rot || 0).toFixed(2) };
+    return { zone: baseZone(p.zone) === 'home' ? 'home' : p.zone, x: +p.x.toFixed(2), z: +p.z.toFixed(2), rot: +(p.rot || 0).toFixed(2) };   // your house: its own copy again next time
   }
   serialize(p) {
     this.tally(p);
@@ -771,7 +773,7 @@ export class Sim {
     const P = s.pos;
     if (P && typeof P === 'object' && ZONES[P.zone] && !ZONES[P.zone].cave && Number.isFinite(P.x) && Number.isFinite(P.z)) {
       const g = this.grids[P.zone], [c, r] = toCell(g, P.x, P.z), free = walkable(g, P.x, P.z) ? [c, r] : nearestFree(g, c, r, 8);
-      if (free) { const [x, z] = free[0] === c && free[1] === r ? [P.x, P.z] : cellCenter(g, free[0], free[1]); Object.assign(p, { zone: P.zone, x, z, rot: Number.isFinite(P.rot) ? P.rot : 0 }); }
+      if (free) { const [x, z] = free[0] === c && free[1] === r ? [P.x, P.z] : cellCenter(g, free[0], free[1]); Object.assign(p, { zone: P.zone === 'home' ? homeZone(p) : P.zone, x, z, rot: Number.isFinite(P.rot) ? P.rot : 0 }); }
     }
     // archer skill tree: picks are replayed in order through the same rule as picking, so a bad save can't
     // skip one. A save from before the tree (no `tree`) gets every skill but Power Shot refunded to choose again.
@@ -899,11 +901,11 @@ export class Sim {
     const valid = a => a && ((a.c === 'inv' && a.i >= 0 && a.i < INV_SIZE) || (a.c === 'eq' && SLOTS.includes(a.i)) || (a.c === 'st' && ST && Number.isInteger(a.t) && a.t >= 0 && a.t < ST.tabs.length && Number.isInteger(a.i) && a.i >= 0 && a.i < STASH_SIZE));
     const fits = (it, a) => !it || a.c === 'inv' || (a.c === 'st' && canStash(it)) || (it.slot === a.i && canEquip(it, p.cls, p.level));
     const nearVendor = v => { const V = VENDORS.find(x => x.id === v); return V && p.zone === 'town' && Math.hypot(p.x - V.x, p.z - V.z) < 4.5 ? V : null; };
-    const nearStash = () => p.zone === 'town' && Math.hypot(p.x - STASH.x, p.z - STASH.z) < 4.5;
+    const nearStash = () => baseZone(p.zone) === STASH.zone;   // anywhere in your house: it's yours alone
     const touched = (...a) => { if (a.some(x => x?.c === 'st')) this.stashChanged(p); };
     if ([m.a, m.b].some(a => a?.c === 'st') || m.op === 'deposit' || m.op === 'withdraw' || m.op === 'stashTab') {   // anything in the stash: only at the chest
       if (!ST) return deny('You have no stash here');
-      if (!nearStash()) return deny('Stand at the stash chest in the town square');
+      if (!nearStash()) return deny('Your stash is in your house, by the market square');
     }
     if (m.op === 'move') {
       if (!valid(m.a) || !valid(m.b)) return;
@@ -1662,7 +1664,8 @@ export class Sim {
       const po = PORTALS.find(q => q.id === p.portal);
       if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6 && po.dungeon) { p.portal = null; this.enterDungeon(p, po.dungeon); }
       else if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6 && po.leave) { p.portal = null; this.leaveDungeon(p); }
-      else if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6) { Object.assign(p, { zone: po.to, x: po.tx, z: po.tz, path: [], portal: null, rot: po.to === 'tavern' ? Math.PI : 0 }); this.events.push({ e: 'portal', id: p.id, zone: po.to }); }
+      else if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6) { const to = po.to === 'home' ? homeZone(p) : po.to;
+        Object.assign(p, { zone: to, x: po.tx, z: po.tz, path: [], portal: null, rot: po.to === 'tavern' || po.to === 'home' ? Math.PI : 0 }); this.events.push({ e: 'portal', id: p.id, zone: to }); }
       else if (!moving) p.portal = null;
     }
   }

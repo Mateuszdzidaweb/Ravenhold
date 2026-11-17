@@ -31,6 +31,15 @@ export const ZONES = {
     outdoor: false,
     room: { minX: 190, maxX: 206, minZ: -6, maxZ: 6 }, // interior walls
   },
+  // the player's house (17 Nov 2026): houseC by the market square (town.json: portal 'home'). Private: each player who
+  // goes in gets their own copy, 'home~<n>' (Sim.homeZone), like a dungeon's; for now it holds the stash (STASH)
+  home: {
+    name: 'Your House',
+    bounds: { minX: 219, maxX: 233, minZ: -6, maxZ: 6 },
+    spawn: { x: 226, z: 2.4 },
+    outdoor: false,
+    room: { minX: 221, maxX: 231, minZ: -4, maxZ: 4 },   // interior walls: 10 × 8 m, like the house outside
+  },
   // and one zone per dungeon (shared/maps/dungeons.json): the Hollow Deep, Frostfang Glacier, any made in /editor.
   // Each player who enters one gets a private copy of it.
 };
@@ -62,6 +71,8 @@ export function dayLight(phase) {
 export const PORTALS = [
   { id: 'tavern-in', zone: 'town', x: -17, z: -4.6, to: 'tavern', tx: 202, tz: 4.2 },
   { id: 'tavern-out', zone: 'tavern', x: 202, z: 5.8, to: 'town', tx: -17, tz: -3.4 },
+  { id: 'home-in', zone: 'town', x: 18, z: 6.6, to: 'home', tx: 226, tz: 2.4 },     // houseC's north door
+  { id: 'home-out', zone: 'home', x: 226, z: 3.8, to: 'town', tx: 18, tz: 5.6 },
   // each dungeon's door on the main map (its `mouth`: the cave mouth on the northern edge, the ice cave in Frostfang
   // Ridge, ...) and the way back out, to `outside` (going in makes you a fresh copy of the dungeon)
 ];
@@ -141,8 +152,10 @@ export const VENDORS = [
   { id: 'herbalist', name: 'Mira the Herbalist', kind: 'potions', x: -6.5, z: 5.2, npc: 'woman' },
 ];
 
-// the stash chest (17 Nov 2026): in the town square, by the east stall; click it to open your stash (shared/items.js)
-export const STASH = { id: 'stash', name: 'Stash', kind: 'stash', x: 4.6, z: 7.9, r: Math.PI, w: 1.3, d: 0.8 };
+// the stash chest (17 Nov 2026): in your house, against the back wall; click it to open your stash (shared/items.js)
+export const STASH = { id: 'stash', name: 'Stash', kind: 'stash', zone: 'home', x: 226, z: -3.1, r: 0, w: 1.3, d: 0.8 };
+// the house's furniture (drawn in src/render/world.js buildHome, painted on the maps, and solid): [type, x, z, w, d]
+export const HOME_PROPS = [['bed', 229.4, -2.6, 1.6, 2.3], ['table', 223.6, -0.2, 1.6, 1.0], ['hearth', 221.6, -2.4, 0.9, 2.0], ['shelf', 223.2, -3.6, 2.0, 0.5], ['chair', 223.6, 0.75, 0.5, 0.5]];
 
 // ---------------------------------------------------------------- nav grid
 export function buildGrid(zoneId) {
@@ -191,7 +204,8 @@ export function buildGrid(zoneId) {
     rect(b.minX, rm.minX, b.minZ, b.maxZ); rect(rm.maxX, b.maxX, b.minZ, b.maxZ);
     rect(b.minX, b.maxX, b.minZ, rm.minZ); rect(b.minX, b.maxX, rm.maxZ, b.maxZ);
   }
-  if (zoneId === 'town') rect(STASH.x - STASH.w / 2, STASH.x + STASH.w / 2, STASH.z - STASH.d / 2, STASH.z + STASH.d / 2);   // the stash chest
+  if (zoneId === STASH.zone) rect(STASH.x - STASH.w / 2, STASH.x + STASH.w / 2, STASH.z - STASH.d / 2, STASH.z + STASH.d / 2);   // the stash chest
+  if (zoneId === 'home') for (const [, x, z, w, d] of HOME_PROPS) rect(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
   for (const p of PROPS) {
     if (p.zone !== zoneId) continue;
     if (p.shape === 'c') circle(p.x, p.z, p.r);

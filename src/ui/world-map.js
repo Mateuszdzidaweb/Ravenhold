@@ -4,7 +4,7 @@
 // Creatures are not shown (the region names say what lives where). Filters (quests, traders), zoom (wheel, +/-), drag to pan, click to travel.
 import { CAVE, DUNGEONS, GLACIER } from '../../shared/dungeon.js';
 import { drawDungeon, insideDungeon, inPoly } from '../../shared/dshape.js';
-import { ZONES, BUILDINGS, WALLS, TOWERS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, REGIONS, ENEMY_SPAWNS, VENDORS, questTargets } from '../../shared/world.js';
+import { ZONES, BUILDINGS, WALLS, TOWERS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, REGIONS, ENEMY_SPAWNS, VENDORS, questTargets, STASH, HOME_PROPS } from '../../shared/world.js';
 import { roadSegs, roadPath, roadWalk, onRoad as nearRoad } from '../../shared/roads.js';
 import { QUEST_NPCS, questState, stepOf, npcQuests } from '../../shared/quests.js';
 
@@ -20,13 +20,19 @@ const ICON = {
   bear: (() => { const p = new Path2D(); p.arc(6.2, 6.5, 3.6, 0, 7); p.moveTo(21.4, 6.5); p.arc(17.8, 6.5, 3.6, 0, 7); p.ellipse(12, 13.5, 8.6, 8, 0, 0, 7); return p; })(),
   raider: new Path2D('M2 3 C3 8 5 10 7.5 11 L7.5 11 C7 7 9 4.5 12 4.5 C15 4.5 17 7 16.5 11 C19 10 21 8 22 3 C22.5 9 20 13 17 14 L17 19 L14 21.5 L10 21.5 L7 19 L7 14 C4 13 1.5 9 2 3 Z'),
   bag: new Path2D('M8.5 3 H15.5 L14 6.5 C18.5 8.5 20.5 12.5 20.5 16.5 C20.5 20 17 21.5 12 21.5 C7 21.5 3.5 20 3.5 16.5 C3.5 12.5 5.5 8.5 10 6.5 Z'),
+  house: new Path2D('M12 2.5 L22 11 H19 V21.5 H5 V11 H2 Z'),   // your house (17 Nov 2026)
+  chest: new Path2D('M3 9 Q3 5 7 5 H17 Q21 5 21 9 V20 H3 Z'),   // the stash
 };
 const ICON_DETAIL = {
   wolf: (x, c) => { x.fillStyle = c; x.beginPath(); x.arc(9.2, 11.5, 1.2, 0, 7); x.arc(14.8, 11.5, 1.2, 0, 7); x.fill(); },
   bear: (x, c) => { x.fillStyle = c; x.beginPath(); x.ellipse(12, 16.5, 3.6, 2.6, 0, 0, 7); x.fill(); },
   raider: (x, c) => { x.fillStyle = c; x.fillRect(9, 12, 6, 1.8); x.fillRect(11.1, 12, 1.8, 6); },
   bag: (x, c) => { x.strokeStyle = c; x.lineWidth = 1.6; x.beginPath(); x.moveTo(9.5, 6.8); x.lineTo(14.5, 6.8); x.stroke(); },
+  house: (x, c) => { x.fillStyle = c; x.fillRect(10, 14.5, 4, 7); },
+  chest: (x, c) => { x.fillStyle = c; x.fillRect(3, 10.5, 18, 1.8); x.fillRect(10.5, 9, 3, 5); },
 };
+// where your house's door is (the 'home-in' portal), for its marker
+const HOME_DOOR = () => PORTALS.find(p => p.id === 'home-in');
 function drawIcon(x, kind, cx, cy, size, fill, edge = '#1a0b06', detail = 'rgba(0,0,0,0.55)') {
   x.save(); x.translate(cx - size / 2, cy - size / 2); x.scale(size / 24, size / 24);
   x.lineJoin = 'round'; x.lineWidth = 3.2; x.strokeStyle = edge; x.stroke(ICON[kind]); x.fillStyle = fill; x.fill(ICON[kind]);
@@ -34,7 +40,7 @@ function drawIcon(x, kind, cx, cy, size, fill, edge = '#1a0b06', detail = 'rgba(
 }
 export const iconSvg = (kind, fill) => {
   const d = { wolf: 'M3.5 2.5 L9 8.2 L15 8.2 L20.5 2.5 L20 12 L16 16.5 L12 22 L8 16.5 L4 12 Z', raider: 'M2 3 C3 8 5 10 7.5 11 C7 7 9 4.5 12 4.5 C15 4.5 17 7 16.5 11 C19 10 21 8 22 3 C22.5 9 20 13 17 14 L17 19 L14 21.5 L10 21.5 L7 19 L7 14 C4 13 1.5 9 2 3 Z',
-    bag: 'M8.5 3 H15.5 L14 6.5 C18.5 8.5 20.5 12.5 20.5 16.5 C20.5 20 17 21.5 12 21.5 C7 21.5 3.5 20 3.5 16.5 C3.5 12.5 5.5 8.5 10 6.5 Z' }[kind];
+    bag: 'M8.5 3 H15.5 L14 6.5 C18.5 8.5 20.5 12.5 20.5 16.5 C20.5 20 17 21.5 12 21.5 C7 21.5 3.5 20 3.5 16.5 C3.5 12.5 5.5 8.5 10 6.5 Z', house: 'M12 2.5 L22 11 H19 V21.5 H5 V11 H2 Z' }[kind];
   const body = kind === 'bear' ? '<circle cx="6.2" cy="6.5" r="3.6"/><circle cx="17.8" cy="6.5" r="3.6"/><ellipse cx="12" cy="13.5" rx="8.6" ry="8"/>' : `<path d="${d}"/>`;
   return `<svg viewBox="0 0 24 24" width="18" height="18"><g fill="${fill}" stroke="#1a0b06" stroke-width="1.6" stroke-linejoin="round">${body}</g></svg>`;
 };
@@ -294,6 +300,10 @@ function paintRoom(c, b, zone) {
   x.fillStyle = '#6a4a2c'; x.fillRect(x0, z0, w, d); x.strokeStyle = 'rgba(30,18,8,0.5)'; x.lineWidth = A * 0.08; for (let k = 0; k < d; k += A * 0.45) { x.beginPath(); x.moveTo(x0, z0 + k); x.lineTo(x0 + w, z0 + k); x.stroke(); }
   x.strokeStyle = '#d8c8a0'; x.lineWidth = A * 0.4; x.strokeRect(x0, z0, w, d);
   for (const p of PROPS) if (p.zone === zone) { x.fillStyle = '#3a2614'; if (p.shape === 'r') { const [px, pz] = P(p.x - p.w / 2, p.z - p.d / 2); x.fillRect(px, pz, p.w * A, p.d * A); } else { const [px, pz] = P(p.x, p.z); x.beginPath(); x.arc(px, pz, p.r * A, 0, 7); x.fill(); } }
+  if (zone === 'home') {   // your house: the rug, the furniture (HOME_PROPS) and the stash chest
+    { const [px, pz] = P(STASH.x - 1.3, STASH.z + 0.7); x.fillStyle = '#6a2420'; x.fillRect(px, pz, 2.6 * A, 1.6 * A); }
+    for (const [type, fx, fz, fw, fd] of HOME_PROPS) { const [px, pz] = P(fx - fw / 2, fz - fd / 2); x.fillStyle = type === 'hearth' ? '#5a5650' : type === 'bed' ? '#4a5a7a' : '#3a2614'; x.fillRect(px, pz, fw * A, fd * A); }
+  }
 }
 
 // ---------------------------------------------------------------- the map window
@@ -328,6 +338,7 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
       <span><i class="wm-quest">!</i>Quest</span>
       <span><svg viewBox="-10 -28 20 30" width="12" height="18"><path d="M0 0 C-3-6-9-10-9-17 A9 9 0 0 1 9-17 C9-10 3-6 0 0Z" fill="#f0b840" stroke="#2a1600" stroke-width="1.6"/><circle cy="-17" r="3.6" fill="#2a1600"/></svg>Where to go</span>
       <span>${iconSvg('bag', '#4ec8b0')}Trader</span>
+      <span>${iconSvg('house', '#f0c060')}Your house</span>
       <span><i class="wm-player"></i>Player</span>
       <span class="wm-tip">Click to travel · drag to look around · M / Esc to close</span>
     </div></div>`;
@@ -407,7 +418,9 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
       }
     }
     if (z === 'town' && S.filter.traders) for (const v of VENDORS) { const [X, Y] = W2S(v.x, v.z); x.beginPath(); x.arc(X, Y, 10 * d, 0, 7); x.fillStyle = 'rgba(8,24,22,0.75)'; x.fill(); drawIcon(x, 'bag', X, Y, 15 * d, '#4ec8b0', '#06201c', '#063a32'); }
-    for (const p of PORTALS) if (p.zone === z) { const [X, Y] = W2S(p.x, p.z); x.fillStyle = '#c9a24a'; x.strokeStyle = '#1a1206'; x.lineWidth = 2 * d; x.beginPath(); x.roundRect(X - 4 * d, Y - 6 * d, 8 * d, 11 * d, [4 * d, 4 * d, 0, 0]); x.fill(); x.stroke(); }
+    if (z === 'town') { const H = HOME_DOOR(), [X, Y] = W2S(H.x, H.z - 1.2); x.beginPath(); x.arc(X, Y, 12 * d, 0, 7); x.fillStyle = 'rgba(40,24,6,0.8)'; x.fill(); drawIcon(x, 'house', X, Y, 17 * d, '#f0c060', '#2a1600', '#5a3a10'); }   // your house
+    if (z === 'home') { const [X, Y] = W2S(STASH.x, STASH.z); x.beginPath(); x.arc(X, Y, 12 * d, 0, 7); x.fillStyle = 'rgba(40,24,6,0.8)'; x.fill(); drawIcon(x, 'chest', X, Y, 16 * d, '#f0c060', '#2a1600', '#5a3a10'); }   // the stash
+    for (const p of PORTALS) if (p.zone === z && p.id !== 'home-in') { const [X, Y] = W2S(p.x, p.z); x.fillStyle = '#c9a24a'; x.strokeStyle = '#1a1206'; x.lineWidth = 2 * d; x.beginPath(); x.roundRect(X - 4 * d, Y - 6 * d, 8 * d, 11 * d, [4 * d, 4 * d, 0, 0]); x.fill(); x.stroke(); }
     // open town portals: a ring of blue light at each end (yours brighter); your portal's far end in your cave copy shows at the cave mouth
     for (const t of portals?.() || []) {
       let [owner, , zn, px, pz, home] = t; const own = owner === myId();
@@ -427,6 +440,7 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
       const text = (s, X, Y, size, col, weight = 700, font = 'Cinzel') => { x.font = `${weight} ${size}px ${font}, Georgia, serif`; x.lineWidth = Math.max(3, size / 3.4); x.strokeStyle = 'rgba(12,8,4,0.92)'; x.strokeText(s, X, Y); x.fillStyle = col; x.fillText(s, X, Y); };
       for (const r of REGIONS) { const [X, Y] = W2S(r.x + (r.lx || 0), r.z + (r.lz || 0) - 4); text(r.name, X, Y - fs * 0.5, fs, '#f3e6c4'); text(`${WHAT[r.kind].toUpperCase()} · YOUR LEVEL`, X, Y + fs * 0.62, fs * 0.6, '#e2d2a8', 500); }
       { const [X, Y] = W2S(0, -26.5); text('Ravenhold', X, Y, fs * 1.15, '#f6e8c4'); }
+      { const H = HOME_DOOR(), [X, Y] = W2S(H.x, H.z + 4.4); text('Your House', X, Y, fs * 0.72, '#f0d08a'); text('STASH', X, Y + fs * 0.6, fs * 0.5, '#e2d2a8', 500); }
       { const [X, Y] = W2S(CAVE.mouth.x, CAVE.mouth.z - 5); text(CAVE.name, X, Y - fs * 0.5, fs, '#f3c8a4'); text('DUNGEON · YOUR LEVEL', X, Y + fs * 0.62, fs * 0.6, '#e2b890', 500); }
       for (const D of Object.values(DUNGEONS)) if (D !== CAVE && D !== GLACIER) { const [X, Y] = W2S(D.mouth.x, D.mouth.z - 5), ice = D.theme === 'ice'; text(D.name, X, Y - fs * 0.5, fs, ice ? '#c8e4f8' : '#f3c8a4'); text(D.minLevel > 1 ? `DUNGEON · LEVEL ${D.minLevel}+` : 'DUNGEON · YOUR LEVEL', X, Y + fs * 0.62, fs * 0.6, ice ? '#a8cce8' : '#e2b890', 500); }
       { const [X, Y] = W2S(GLACIER.mouth.x - 6, GLACIER.mouth.z - 6); text(GLACIER.name, X, Y - fs * 0.5, fs, '#c8e4f8'); text(`DUNGEON · LEVEL ${GLACIER.minLevel}+`, X, Y + fs * 0.62, fs * 0.6, '#a8cce8', 500); }

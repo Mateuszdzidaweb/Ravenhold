@@ -21,7 +21,9 @@ export function connect({ name, look, cls, key, token, char, create, onWelcome, 
     setInterval(() => {
       local.tick(TICK);
       if (local.events.some(e => e.id === id && (e.e === 'lvl' || e.e === 'questdone' || e.e === 'stash'))) persist();
-      onSnap({ ...local.snapshot(), online: 1, me: local.privateFor(id) });
+      let snap = { ...local.snapshot(), online: 1, me: local.privateFor(id) };
+      if (p.zone.includes('~')) snap = JSON.parse(JSON.stringify(snap).split(`"${p.zone}"`).join(`"${p.zone.slice(0, p.zone.indexOf('~'))}"`));   // your private copy (a dungeon, your house) by its plain name, as the server does
+      onSnap(snap);
     }, TICK * 1000);
     setInterval(persist, 10000); addEventListener('pagehide', persist);
   };
