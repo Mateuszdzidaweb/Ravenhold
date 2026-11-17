@@ -11,8 +11,10 @@ import { THEME } from '../theme.js';
 import { makeTextures } from '../render/textures.js';
 import { buildWorld } from '../render/world.js';
 import { loadModels } from '../render/models.js';
-import { buildCaveMouth, buildCave } from '../render/cave.js';
-import { buildGlacierMouth, buildGlacier } from '../render/glacier.js';
+import { buildCaveMouth } from '../render/cave.js';
+import { buildCave } from '../render/dungeons/cave-interior.js';
+import { buildGlacierMouth } from '../render/glacier.js';
+import { buildGlacier } from '../render/dungeons/glacier-interior.js';
 import { applyTownMap, applyDungeonZones } from '../../shared/world.js';
 import { applyDungeons, DUNGEONS } from '../../shared/dungeon.js';
 

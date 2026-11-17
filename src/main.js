@@ -6,9 +6,9 @@ import { makeCharacter } from './render/characters.js';
 import { makeFantasyCharacter, F_LOOKS } from './render/fantasy-characters.js';
 import { loadModels, modelCharacter } from './render/models.js';
 import { Effects } from './render/effects.js';
-import { buildCaveMouth, buildCave } from './render/cave.js';
+import { buildCaveMouth } from './render/cave.js';
 import { CAVE, DUNGEONS, GLACIER } from '../shared/dungeon.js';
-import { buildGlacierMouth, buildGlacier, pillarView } from './render/glacier.js';
+import { buildGlacierMouth, pillarView } from './render/glacier.js';
 import { riftView, RIFT_COLOUR } from './render/rift.js';
 import { createTownsfolk } from './render/townsfolk.js';
 import { makeLoadingScreen } from './ui/loading-screen.js';
@@ -136,13 +136,19 @@ const loadScreen = makeLoadingScreen();
 let dgPhase = null, caveWait = false;   // the cave's objective phase ('clear' | 'boss' | 'done'), so leaving a cleared cave says so
 // the dungeons' own scenes, built the first time someone goes into each (world.dg[key]; the Hollow Deep's is also world.cave)
 world.dg = {};
-function ensureDungeon(key) { if (world.dg[key]) return world.dg[key];
-  const D = DUNGEONS[key], o = { emitters, pickables: world.pickables, uTime: shared.uTime, motesPos: motes.pos }, g = D.theme === 'ice' ? buildGlacier(o, D) : buildCave(o, D);
+// Their code (src/render/dungeons/) isn't in the first download (17 Nov 2026): it's fetched the first time it's needed, while the
+// loading screen shows, or a little earlier when you walk up to a dungeon's mouth (dungeonCode below)
+const DG_CODE = { ice: () => import('./render/dungeons/glacier-interior.js').then(m => m.buildGlacier), cave: () => import('./render/dungeons/cave-interior.js').then(m => m.buildCave) }, dgCode = {};
+const dungeonCode = theme => dgCode[theme] ||= DG_CODE[theme === 'ice' ? 'ice' : 'cave']();
+async function ensureDungeon(key) { if (world.dg[key]) return world.dg[key];
+  const D = DUNGEONS[key], build = await dungeonCode(D.theme); if (world.dg[key]) return world.dg[key];
+  const o = { emitters, pickables: world.pickables, uTime: shared.uTime, motesPos: motes.pos }, g = build(o, D);
   world.dg[key] = g; if (key === 'cave') world.cave = g; if (o.glacierObj) world.glacierObj = o.glacierObj; scene.add(g);
   (scene.userData.noAO ||= []).push(...(o.noAO || []));
   if (D.theme !== 'ice') emitters.push({ type: 'motes', zone: key, pos: motes.pos, rate: 9 });   // dust drifting in the torchlight round the hero
   return g; }
-const ensureCave = () => ensureDungeon('cave');
+// walking up to a dungeon's mouth fetches its code (checked every 2 s; nothing once both are here)
+setInterval(() => { if (!me || myZone !== 'town' || (dgCode.ice && dgCode.cave)) return; for (const D of Object.values(DUNGEONS)) if (Math.hypot(me.x - D.mouth.x, me.z - D.mouth.z) < 30) dungeonCode(D.theme); }, 2000);
 const DGN = z => DUNGEONS[z] || null;
 const GOLEM = /golem|frost_colossus|crystal|bridge_warden|rime_caster/;   // Frostfang Glacier's creatures made of ice or crystal: they chip and shatter   // the dungeon a (client) zone is, if any
 // sound (src/audio/sound.js): made in code, switched on by the first click or key (browsers allow nothing before)
@@ -1178,7 +1184,7 @@ function frame(now = performance.now()) {
     // building the cave takes about a second the first time: let the loading screen paint first, then build it behind it
     // building a dungeon takes about a second the first time: let the loading screen paint first, then build it behind it
     const dgz = DGN(myZone);
-    if (dgz && !world.dg[myZone] && !caveWait) { caveWait = true; world.town.visible = false; const want = myZone; requestAnimationFrame(() => setTimeout(() => { caveWait = false; if (myZone !== want) return; ensureDungeon(want).visible = true; sun.castShadow = false; renderer.compile(scene, camera); loadScreen.hide(); }, 30)); }
+    if (dgz && !world.dg[myZone] && !caveWait) { caveWait = true; world.town.visible = false; const want = myZone; requestAnimationFrame(() => setTimeout(() => ensureDungeon(want).then(g => { caveWait = false; if (myZone !== want) return; g.visible = true; sun.castShadow = false; renderer.compile(scene, camera); loadScreen.hide(); }, e => { caveWait = false; console.error('dungeon failed to load', e); loadScreen.hide(); }), 30)); }
     else { for (const [k, g] of Object.entries(world.dg)) g.visible = myZone === k; if (dgz || Object.keys(world.dg).length) { sun.castShadow = !dgz; renderer.compile(scene, camera); } loadScreen.hide(); } world.town.visible = myZone === 'town'; world.tavern.visible = myZone === 'tavern'; world.home.visible = myZone === 'home'; $('zone').textContent = THEME.zones?.[myZone] || ZONES[myZone].name; if (world.fireplaceLight) world.fireplaceLight.shadow.autoUpdate = myZone === 'tavern'; if (world.homeHearth) world.homeHearth.shadow.autoUpdate = myZone === 'home'; }
   zoom = damp(zoom, zoomT, 8, dt);
   if (PERSP) { camera.aspect = aspect(); camera.updateProjectionMatrix(); }
