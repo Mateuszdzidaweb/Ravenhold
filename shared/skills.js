@@ -250,7 +250,7 @@ export const masteries = p => p.cls !== 'archer' ? [] : EL_ORDER.filter(el => pi
 // can this archer take `el` at tree level `lvl`? Levels are taken in order; level 20 needs 3 picks of that element
 export function canPickPath(p, lvl, el) {
   lvl = +lvl; const picks = p.paths || {};
-  if (!PATHS[lvl]?.[el] || p.cls !== 'archer' || p.level < lvl || picks[lvl]) return false;
+  if (typeof el !== 'string' || !Object.hasOwn(PATHS[lvl] || {}, el) || p.cls !== 'archer' || p.level < lvl || picks[lvl]) return false;
   if (!PATH_LEVELS.filter(l => l < lvl).every(l => picks[l])) return false;
   return lvl !== 20 || picksOf(picks, el, 20) >= CAPSTONE_PICKS;
 }

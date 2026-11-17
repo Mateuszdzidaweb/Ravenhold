@@ -199,9 +199,19 @@ const server = http.createServer((req, res) => {
 
 // ---- game
 const sim = new Sim();
-const wss = new WebSocketServer({ server, path: '/ws' });
+// A player's message can never take the server down (17 Nov 2026): one malformed message used to throw out of the
+// handler and stop the whole process, kicking everyone. Messages are capped in size (MSG.bytes; the biggest real one is
+// well under 1 KB) and in rate (a bucket of MSG.burst that refills at MSG.perSec; holding the mouse to walk sends ~7 a
+// second); anything over is dropped. A message that still throws is dropped and logged (once per kind of error).
+const MSG = { bytes: 16 * 1024, burst: 80, perSec: 40 };
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MSG.bytes });
 let nextPlayer = 1;
 const playing = new Map(); // save key -> ws
+const seenErr = new Map();   // 'where: message' -> how many times
+function logErr(where, err, extra = '') {
+  const k = `${where}: ${err?.message || err}`, n = (seenErr.get(k) || 0) + 1; seenErr.set(k, n);
+  if (n === 1 || n % 1000 === 0) console.error(`! ${k}${n > 1 ? ` (×${n})` : ''}${extra ? ' ' + extra : ''}\n${err?.stack?.split('\n').slice(1, 3).join('\n') || ''}`);
+}
 
 function saveOf(ws) {
   const p = ws.saveKey && sim.ents.get(ws.playerId);
@@ -210,8 +220,16 @@ function saveOf(ws) {
 
 wss.on('connection', ws => {
   const id = 'p' + nextPlayer++; ws.playerId = id;
+  const bucket = { n: MSG.burst, at: Date.now() };
+  ws.on('error', err => logErr('socket', err));   // e.g. a message over MSG.bytes: ws closes that connection (1009); without a listener the error would stop the server
   ws.on('message', raw => {
+    const now = Date.now(); bucket.n = Math.min(MSG.burst, bucket.n + (now - bucket.at) / 1000 * MSG.perSec); bucket.at = now;
+    if (bucket.n < 1) return; bucket.n--;
     let m; try { m = JSON.parse(raw); } catch { return; }
+    if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.t !== 'string') return;
+    try { onMessage(m); } catch (err) { logErr(`message '${m.t.slice(0, 20)}'`, err, `from ${id}`); }
+  });
+  function onMessage(m) {
     if (m.t === 'hello') {
       if (sim.ents.has(id)) return;
       let key = null, charId, acc = null;
@@ -237,7 +255,7 @@ wss.on('connection', ws => {
       return;
     }
     sim.handle(id, m);
-  });
+  }
   ws.on('close', () => {
     saveOf(ws);
     if (ws.saveKey && playing.get(ws.saveKey) === ws) playing.delete(ws.saveKey);
@@ -254,8 +272,16 @@ for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => {
   for (const ws of playing.values()) saveOf(ws); for (const o of sim.stashes.keys()) saveStash(o);
   console.log(`saved ${playing.size} character(s), bye`); process.exit(0);
 });
+// anything that still slips through: save everyone first, then stop (a process in an unknown state shouldn't keep running)
+process.on('uncaughtException', err => {
+  console.error('! uncaught:', err);
+  if (!shuttingDown) { shuttingDown = true; try { for (const ws of playing.values()) saveOf(ws); for (const o of sim.stashes.keys()) saveStash(o); console.log(`saved ${playing.size} character(s) before stopping`); } catch (e) { console.error('! saving failed:', e.message); } }
+  process.exit(1);
+});
 
-setInterval(() => {
+// one game tick: a bug in it is logged and the next tick goes on, rather than stopping the server for everyone
+setInterval(() => { try { gameTick(); } catch (err) { sim.events.length = 0; logErr('tick', err); } }, TICK * 1000);
+function gameTick() {
   sim.tick(TICK);
   for (const e of sim.events) if (e.e === 'lvl' || e.e === 'questdone' || e.e === 'stash') for (const ws of playing.values()) if (ws.playerId === e.id) saveOf(ws);
   // the stash changed: it and the character are saved together, at once, so an item can't end up in both after a crash
@@ -288,7 +314,7 @@ setInterval(() => {
     dgRes(); if (DG_RE.test(msg)) { if (me?.zone?.includes('~')) msg = msg.split(`"${me.zone}"`).join(`"${baseZone(me.zone)}"`); msg = msg.replace(DG_ALL, '"away"'); }
     c.send(msg);
   }
-}, TICK * 1000);
+}
 let tickNo = 0;
 const NEAR = { in: 34, far: 40 };
 sim.dev = process.env.RAVENHOLD_DEV === '1';   // test commands (shared/sim.js devCmd); never set this on a real server

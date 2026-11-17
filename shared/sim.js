@@ -704,7 +704,7 @@ export class Sim {
     if (save && CLASSES[save.cls]) { name = save.name; look = save.look; cls = save.cls; }
     cls = CLASSES[cls] ? cls : 'warrior';
     const sp = ZONES.town.spawn;
-    const p = { id, kind: 'player', cls, name: (name || 'Stranger').slice(0, 18), look: look | 0, zone: 'town',
+    const p = { id, kind: 'player', cls, name: (typeof name === 'string' && name.trim() ? name.trim() : 'Stranger').slice(0, 18), look: look | 0, zone: 'town',
       x: sp.x + rnd(-1.5, 1.5), z: sp.z + rnd(-1.5, 1.5), rot: 0, level: 1, xp: 0, gold: 50,
       path: [], state: 'idle', target: null, skill: null, skillPos: null, portal: null, pickup: null, atkCd: 0, repathT: 0,
       lastHurt: -99, deadT: 0, hitQ: [], kills: 0, quests: {}, qstate: {}, emberN: 0, oathN: 0, shroudT: 0, pilgrimT: 0,
@@ -849,12 +849,14 @@ export class Sim {
       if (T.length >= CHAT.max) return void this.events.push({ e: 'deny', id, msg: 'You are sending messages too fast' });
       T.push(now); this.events.push({ e: 'chat', id, text }); return; }
     // quests (shared/quests.js): the server decides; the client only asks
-    const nearNpc = npc => { const N = QUEST_NPCS[npc]; return N && p.zone === 'town' && Math.hypot(p.x - N.x, p.z - N.z) < 5; };
-    if (m.t === 'questaccept') { const Q = QUESTS[m.id]; if (Q && !Q.auto && questState(p, m.id) === 'offer' && nearNpc(Q.from)) this.startQuest(p, m.id); return; }
-    if (m.t === 'quest') { const Q = QUESTS[m.id]; if (Q && Q.to && questState(p, m.id) === 'ready' && nearNpc(Q.to)) this.completeQuest(p, m.id); return; }
+    // ids from a message are looked up only as the object's own keys: '__proto__' or 'constructor' must find nothing
+    const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k) ? o[k] : undefined;
+    const nearNpc = npc => { const N = own(QUEST_NPCS, npc); return N && p.zone === 'town' && Math.hypot(p.x - N.x, p.z - N.z) < 5; };
+    if (m.t === 'questaccept') { const Q = own(QUESTS, m.id); if (Q && !Q.auto && questState(p, m.id) === 'offer' && nearNpc(Q.from)) this.startQuest(p, m.id); return; }
+    if (m.t === 'quest') { const Q = own(QUESTS, m.id); if (Q && Q.to && questState(p, m.id) === 'ready' && nearNpc(Q.to)) this.completeQuest(p, m.id); return; }
     if (m.t === 'talk') { if (nearNpc(m.npc)) this.qEvent(p, 'talk', { npc: m.npc }); return; }
     if (m.t === 'gather') { // pick up a quest item lying in the world
-      const st = p.qstate[m.q], step = st && stepOf(p, m.q), spot = step?.type === 'collect' && step.spots[m.i];
+      const st = own(p.qstate, m.q), step = st && stepOf(p, m.q), spot = step?.type === 'collect' && step.spots[m.i];
       if (!spot || st.got.includes(m.i) || p.zone !== 'town' || Math.hypot(p.x - spot[0], p.z - spot[1]) > 2.5) return;
       st.got.push(m.i); this.events.push({ e: 'gather', id, q: m.q, i: m.i, s: st.s, item: step.item }); this.qAdvance(p, m.q, 1); return;
     }
@@ -863,14 +865,14 @@ export class Sim {
       try { return this.devCmd(p, m); } catch (err) { this.events.push({ e: 'deny', id: p.id, msg: `Test command failed: ${err.message}` }); return; } }   // a bad test command (a typo, a potion as an item base) mustn't take the server down
     if (m.t === 'inv') return this.invOp(p, m);
     if (m.t === 'learn') return this.learn(p, m.s);
-    if (m.t === 'bind') { if (BAR_KEYS.includes(m.key) && (m.s === null || p.skills[m.s])) { for (const k of BAR_KEYS) if (p.bar[k] === m.s && m.s) p.bar[k] = null; p.bar[m.key] = m.s; p.dirty = true; if (m.s) this.qEvent(p, 'bind'); } return; }
+    if (m.t === 'bind') { if (BAR_KEYS.includes(m.key) && (m.s === null || own(p.skills, m.s))) { for (const k of BAR_KEYS) if (p.bar[k] === m.s && m.s) p.bar[k] = null; p.bar[m.key] = m.s; p.dirty = true; if (m.s) this.qEvent(p, 'bind'); } return; }
     if (m.t === 'passive') { if (p.passivePts > 0 && canAllocate(p.passives, m.id)) { p.passives.add(m.id); p.passivePts--; this.recalc(p); this.qEvent(p, 'passive'); } return; }
     if (m.t === 'respec') { // reset the archer tree, in town, for gold: every rank above the free first one comes back as points
       const deny = msg => this.events.push({ e: 'deny', id, msg });
       if (p.cls !== 'archer' || !hasTreePicks(p)) return deny('Nothing to reset');
       if (!SAFE(p.zone, p.x)) return deny('The skill tree can only be reset in town');
       const cost = respecCost(p); if (p.gold < cost) return deny(`Resetting costs ${cost} gold`);
-      for (const k in p.skills) if (ACTIVE[k].path) { p.skillPts += p.skills[k] - 1; delete p.skills[k]; }
+      for (const k in p.skills) if (ACTIVE[k]?.path) { p.skillPts += p.skills[k] - 1; delete p.skills[k]; }
       for (const k of BAR_KEYS) if (!p.skills[p.bar[k]]) p.bar[k] = null;
       p.paths = {}; p.mastery = []; p.buffs = p.buffs.filter(b => !ACTIVE[b.s]?.path); p.gold -= cost; this.recalc(p);
       this.events.push({ e: 'respec', id, cost }); return;
