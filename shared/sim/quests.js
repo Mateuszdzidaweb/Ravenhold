@@ -1,0 +1,113 @@
+// Quests (Act 1, shared/quests.js), escorts and experience.
+// Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
+// and they call each other and the rest of it as before.
+import { SLOTS, vendorStock } from '../items.js';
+import { ACT1, QUESTS, QUEST_NPCS, questRewardItem, questState, stepGoal, stepOf } from '../quests.js';
+import { ESCORT, dist, xpNeed } from './common.js';
+
+export class QuestsPart {
+  // ------------------------------------------------------------ quests (Act 1, shared/quests.js)
+  startQuest(p, id) { p.qstate[id] = { s: 0, n: 0, got: [] }; p.dirty = true; this.events.push({ e: 'questaccept', id: p.id, q: id }); this.onStep(p, id); }
+  // quests marked auto (the tutorial) start as soon as they can
+  autoQuests(p) { for (const id of ACT1) if (QUESTS[id].auto && questState(p, id) === 'offer') this.startQuest(p, id); }
+  // something happened that a quest step may be waiting for
+  qEvent(p, type, d = {}) {
+    for (const id of Object.keys(p.qstate)) {
+      const step = QUESTS[id].steps[p.qstate[id].s]; if (!step || step.type !== type) continue;
+      if ((type === 'kill' || type === 'loot') && !step.kinds.includes(d.kind)) continue;
+      if (type === 'talk' && step.npc !== d.npc) continue;
+      if (type === 'dungeon') { if (step.ev !== d.ev || (step.dk || 'glacier') !== d.dk) continue;   // a dungeon's objectives (Frostfang Glacier): counts can only go up
+        const want = d.n ?? p.qstate[id].n + 1, k = want - p.qstate[id].n; if (k > 0) this.qAdvance(p, id, k); continue; }
+      if (type === 'loot') { this.dropQuestItem(p, id, step, d); continue; }
+      this.qAdvance(p, id, 1);
+    }
+  }
+  // a "collect from enemies" step: the item drops at the body for that player only, to be picked up by hand.
+  // Every miss raises the next chance by a quarter, so a pack of spawns always gives enough before it's cleared.
+  dropQuestItem(p, id, step, d) {
+    const st = p.qstate[id], onGround = [...this.loot.values()].filter(l => l.qi && l.owner === p.id && l.q === id).length;
+    if (st.n + onGround >= step.goal) return;
+    if (Math.random() >= step.chance + 0.25 * (st.miss || 0)) { st.miss = (st.miss || 0) + 1; return; }
+    st.miss = 0;
+    const a = Math.random() * Math.PI * 2;
+    this.dropLoot(d.zone, d.x + Math.cos(a) * 0.6, d.z + Math.sin(a) * 0.6, { qi: step.item, q: id, owner: p.id });
+  }
+  qReach(p) {
+    for (const id of Object.keys(p.qstate)) { const step = stepOf(p, id); if (step?.type === 'reach' && p.zone === 'town' && Math.hypot(p.x - step.x, p.z - step.z) < step.r) this.qAdvance(p, id, 1); }
+  }
+  qAdvance(p, id, k) {
+    const Q = QUESTS[id], st = p.qstate[id], step = Q.steps[st.s]; if (!step) return;
+    st.n += k; p.dirty = true; this.events.push({ e: 'qprog', id: p.id, q: id, s: st.s, n: st.n });
+    if (st.n < stepGoal(step)) return;
+    st.s++; st.n = 0; st.got = [];
+    if (st.s < Q.steps.length) { this.events.push({ e: 'qstep', id: p.id, q: id, s: st.s }); this.onStep(p, id); }
+    else if (!Q.to) this.completeQuest(p, id);
+    else this.events.push({ e: 'qready', id: p.id, q: id });
+  }
+  // a step begins: an escort sets off; a tutorial step already done counts at once
+  onStep(p, id) {
+    const step = stepOf(p, id); if (!step) return;
+    if (step.type === 'escort') this.spawnEscort(p, id);
+    else if (step.type === 'equip' && SLOTS.some(sl => sl !== 'weapon' && sl !== 'body' && p.equip[sl])) this.qAdvance(p, id, 1);
+    else if (step.type === 'dungeon') this.dungeonProgress(p);   // already done in the copy you're in: it counts at once
+  }
+  // hand in: gold, items and experience
+  completeQuest(p, id) {
+    const R = QUESTS[id].reward; p.quests[id] = true; delete p.qstate[id];
+    p.gold += R.gold; this.events.push({ e: 'gold', id: p.id, amt: R.gold, why: 'quest' });
+    for (const [i, r] of R.items.entries()) {
+      const it = this.retier(p, questRewardItem(p, id, i)), got = this.addToInv(p, it);
+      if (got !== true) this.dropLoot(p.zone, p.x, p.z, { item: it }); // bag (or belt) full: it, or what's left of it, lands at your feet
+      this.events.push({ e: 'picked', id: p.id, n: r.potion ? `${it.name} ×${r.qty}` : it.name, r: it.rarity || 0 });
+    }
+    this.giveXp(p, R.xp); p.dirty = true; this.events.push({ e: 'questdone', id: p.id, q: id });
+    this.autoQuests(p);
+  }
+  // ---- escorts: someone walks a path while you keep them alive; they wait whenever you're more than 10 m away
+  spawnEscort(p, qid) {
+    const step = stepOf(p, qid), N = QUEST_NPCS[step.npc], id = 'x' + this.nextId++, [x, z] = step.path[0];
+    for (const e of [...this.ents.values()]) if (e.kind === 'escort' && e.owner === p.id && e.qid === qid) this.ents.delete(e.id);
+    this.ents.set(id, { id, kind: 'escort', owner: p.id, qid, npc: step.npc, name: N.name, look: N.look, zone: 'town', x, z, rot: 0, level: p.level, hp: step.hp, maxHp: step.hp,
+      armor: 2 * p.level, path: [], wp: 1, repathT: 0, atkCd: 0, state: 'idle', hitQ: [], lastHurt: -99, fx: null, def: {}, buffs: [] });
+  }
+  tickEscort(e, dt) {
+    const p = this.ents.get(e.owner), step = p?.qstate?.[e.qid] && stepOf(p, e.qid);
+    if (!step || step.type !== 'escort') { this.ents.delete(e.id); return; }
+    if (e.hp < e.maxHp && this.time - e.lastHurt > 4) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.02 * dt);
+    // fights back when something comes for him, with weak blows: you are the one who has to win the fight
+    e.atkCd = Math.max(0, e.atkCd - dt);
+    let foe = null, fd = ESCORT.fightRange;
+    for (const o of this.ents.values()) if (o.aggro === e.id && o.hp > 0 && o.zone === e.zone) { const d = dist(o, e); if (d < fd) { fd = d; foe = o; } }
+    if (foe) {
+      e.rot = Math.atan2(foe.x - e.x, foe.z - e.z);
+      if (fd > ESCORT.reach) { if (!e.path.length || (e.repathT -= dt) <= 0) { this.pathTo(e, foe.x, foe.z); e.repathT = 0.4; } e.state = this.stepPath(e, ESCORT.speed, dt) ? 'walk' : 'fight'; }
+      else { e.path = []; e.state = 'fight'; if (e.atkCd <= 0) { e.atkCd = ESCORT.atkRate; this.events.push({ e: 'swing', id: e.id }); this.damage(foe, ESCORT.dmg[0] + Math.random() * (ESCORT.dmg[1] - ESCORT.dmg[0]) + e.level * ESCORT.dmgLvl, e, false, 'escort'); } }
+      return;
+    }
+    if (p.zone !== e.zone || p.hp <= 0 || dist(p, e) > ESCORT.leash) { e.path = []; e.state = 'idle'; return; } // waits for you
+    let [gx, gz] = step.path[e.wp];
+    if (Math.hypot(gx - e.x, gz - e.z) < 1) {
+      if (++e.wp >= step.path.length) { this.ents.delete(e.id); this.events.push({ e: 'escorted', id: p.id, q: e.qid }); this.qAdvance(p, e.qid, 1); return; }
+      [gx, gz] = step.path[e.wp]; e.path = [];
+    }
+    if (!e.path.length || (e.repathT -= dt) <= 0) { this.pathTo(e, gx, gz); e.repathT = 1; }
+    e.state = this.stepPath(e, ESCORT.speed * (1 - this.slowOf(e)), dt) ? 'walk' : 'idle'; // well under the player's 2.85, so you can keep up
+  }
+  escortDied(e) {
+    const p = this.ents.get(e.owner); this.ents.delete(e.id);
+    for (const o of this.ents.values()) if (o.aggro === e.id) o.aggro = null;
+    if (p?.qstate?.[e.qid]) { delete p.qstate[e.qid]; p.dirty = true; this.events.push({ e: 'questfail', id: p.id, q: e.qid, npc: e.npc }); }
+  }
+
+  giveXp(p, xp) {
+    p.xp += xp; this.events.push({ e: 'xp', id: p.id, amt: xp });
+    while (p.xp >= xpNeed(p.level)) {
+      p.xp -= xpNeed(p.level); p.level++; p.skillPts++; p.passivePts++;
+      p.vendor = vendorStock(p.level, p.cls); // the smith restocks every time you level
+      this.recalc(p); p.hp = p.maxHp; p.mp = p.maxMp;
+      this.events.push({ e: 'lvl', id: p.id, lvl: p.level });
+      this.autoQuests(p); // some tutorial quests wait for a level
+    }
+    p.dirty = true;
+  }
+}

@@ -1,0 +1,165 @@
+// Players: joining, saving and loading, the stash, stats, the bag's potion belt, who can hurt whom.
+// Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
+// and they call each other and the rest of it as before.
+import { CAVE, DUNGEONS, baseZone, dungeonOf } from '../dungeon.js';
+import { BELT, POTION_TIERS, SLOTS, STONE_STACK, beltCap, cleanStash, genItem, genPotion, potionTier, sellPrice, vendorStock } from '../items.js';
+import { cellCenter, nearestFree, toCell, walkable } from '../path.js';
+import { QUESTS } from '../quests.js';
+import { ACTIVE, CLASSES, MAX_RANK, PASSIVES, PATHS, PATH_LEVELS, canPickPath, computeStats, masteries, maxRank } from '../skills.js';
+import { ZONES } from '../world.js';
+import { BAR_KEYS, INV_SIZE, SAFE, SAVE_VERSION, TREE_VERSION, homeZone, rnd, xpNeed } from './common.js';
+
+export class PlayersPart {
+  // ------------------------------------------------------------ players
+  addPlayer(id, name, look, cls, save = null) {
+    const p = this.makePlayer(id, name, look, cls, save);
+    this.ents.set(id, p);
+    this.autoQuests(p); for (const q in p.qstate) this.onStep(p, q); // the tutorial starts by itself; an escort under way starts again
+    return p;
+  }
+  // a saved character as the dashboard shows it, without putting them in the world (server: POST /api/summary)
+  preview(save) {
+    const p = this.makePlayer('preview', save?.name, save?.look, save?.cls, save);
+    const S = { ...p.S }; delete S.leg; delete S.sets;
+    return { name: p.name, cls: p.cls, look: p.look, level: p.level, xp: p.xp, xpn: xpNeed(p.level), gold: p.gold, kills: p.kills, stats: S, equip: p.equip, quests: p.quests, qstate: p.qstate, play: p.play, zone: p.zone, savedAt: save?.savedAt || null };
+  }
+  makePlayer(id, name, look, cls, save = null) {
+    if (save && CLASSES[save.cls]) { name = save.name; look = save.look; cls = save.cls; }
+    cls = CLASSES[cls] ? cls : 'warrior';
+    const sp = ZONES.town.spawn;
+    const p = { id, kind: 'player', cls, name: (typeof name === 'string' && name.trim() ? name.trim() : 'Stranger').slice(0, 18), look: look | 0, zone: 'town',
+      x: sp.x + rnd(-1.5, 1.5), z: sp.z + rnd(-1.5, 1.5), rot: 0, level: 1, xp: 0, gold: 50,
+      path: [], state: 'idle', target: null, skill: null, skillPos: null, portal: null, pickup: null, atkCd: 0, repathT: 0,
+      lastHurt: -99, deadT: 0, hitQ: [], kills: 0, quests: {}, qstate: {}, emberN: 0, oathN: 0, shroudT: 0, pilgrimT: 0,
+      inv: new Array(INV_SIZE).fill(null), equip: Object.fromEntries(SLOTS.map(s => [s, null])),
+      skills: {}, bar: { rmb: null, k1: null, k2: null, k3: null, k4: null }, skillPts: 1, passives: new Set(['root']), passivePts: 0, paths: {}, mastery: [],
+      cds: {}, buffs: [], roll: null, rollCd: 0, leap: null, pvp: false, potCd: 0, vendor: [], dirty: true,
+      play: { total: 0, days: {}, session: 0, last: 0 }, playMark: Date.now() };   // playtime in seconds: all time, per day (last 14 days), this session, the previous session
+    // starting kit
+    if (cls === 'warrior') { p.equip.weapon = genItem(1, { base: 'sword1', rarity: 0 }); p.equip.offhand = genItem(1, { base: 'shield', rarity: 0 }); p.skills.heavy = 1; p.bar.rmb = 'heavy'; }
+    else { p.equip.weapon = genItem(1, { base: 'bow', rarity: 0 }); p.skills.power = 1; p.bar.rmb = 'power'; }
+    p.skillPts = 0;
+    p.equip.body = genItem(1, { base: 'body', rarity: 0 });
+    p.ptier = { hp_potion: 1, mp_potion: 1 };
+    p.mats = { scrap: 0, gstone: 0 };   // salvage materials (Iron Scrap, Golden Stones)   // the potion size you've reached (bigger bottles are bought from Mira)
+    this.addToInv(p, genPotion('hp_potion', 4)); this.addToInv(p, genPotion('mp_potion', 3));
+    p.vendor = vendorStock(1, cls);
+    if (save) this.restore(p, save);
+    this.recalc(p); p.hp = p.S.maxHp; p.mp = p.S.maxMp;
+    return p;
+  }
+  // time played, counted up to now (called when the character is saved)
+  tally(p) {
+    const now = Date.now(), add = Math.max(0, Math.min(3600, (now - (p.playMark || now)) / 1000)); p.playMark = now;
+    const P = p.play ||= { total: 0, days: {}, session: 0, last: 0 }, day = new Date(now).toISOString().slice(0, 10);
+    P.total += add; P.session += add; P.days[day] = (P.days[day] || 0) + add;
+    for (const d of Object.keys(P.days).sort().slice(0, -14)) delete P.days[d];
+  }
+  // ---- saving: everything a character keeps between sessions, and where they were (fights are not kept)
+  // where to put a character next time: where they stand; outside the cave mouth if they were in the dungeon (their
+  // copy ends when they go); nowhere (the town square) if they quit while dead outside it
+  placeOf(p) {
+    const DG = dungeonOf(p.zone), inCaveNow = p.dg || !!DG, O = (DG || CAVE).outside, out = { zone: 'town', x: O.x, z: O.z, rot: 0 };
+    if (p.hp <= 0) return inCaveNow ? out : null;
+    if (inCaveNow) return out;
+    return { zone: baseZone(p.zone) === 'home' ? 'home' : p.zone, x: +p.x.toFixed(2), z: +p.z.toFixed(2), rot: +(p.rot || 0).toFixed(2) };   // your house: its own copy again next time
+  }
+  serialize(p) {
+    this.tally(p);
+    return { v: SAVE_VERSION, pos: this.placeOf(p), name: p.name, cls: p.cls, look: p.look, level: p.level, xp: Math.floor(p.xp), gold: p.gold, kills: p.kills, play: p.play,
+      quests: p.quests, qstate: p.qstate, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts,
+      passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, tree: TREE_VERSION, vendor: p.vendor, clears: p.clears || {}, ptier: p.ptier, mats: p.mats, savedAt: Date.now() };
+  }
+  restore(p, s) {
+    const num = (v, d, lo = 0, hi = 1e9) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : d;
+    p.level = num(s.level, 1, 1, 100); p.xp = num(s.xp, 0); p.gold = num(s.gold, 0); p.kills = num(s.kills, 0);
+    if (s.play && typeof s.play === 'object') { const P = s.play, days = {}; for (const [d, v] of Object.entries(P.days || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(v)) days[d] = Math.max(0, v);
+      p.play = { total: num(P.total, 0), days, session: 0, last: num(P.session, 0) || num(P.last, 0) }; }   // the session that just ended becomes "last"; a new one starts at 0
+    if (s.quests && typeof s.quests === 'object') p.quests = { ...s.quests };
+    if (s.clears && typeof s.clears === 'object') p.clears = Object.fromEntries(Object.entries(s.clears).filter(([k, v]) => DUNGEONS[k] && Number.isFinite(v)).map(([k, v]) => [k, num(v, 0)]));   // dungeons cleared (first-clear rewards)
+    // quests in progress: kills counted so far, for quests that exist and aren't done
+    if (s.qstate && typeof s.qstate === 'object') for (const [k, st] of Object.entries(s.qstate)) if (QUESTS[k] && !p.quests[k] && st && typeof st === 'object')
+      p.qstate[k] = { s: num(st.s, 0, 0, QUESTS[k].steps.length), n: num(st.n, 0), got: Array.isArray(st.got) ? st.got.filter(Number.isInteger) : [] };
+    if (Array.isArray(s.inv)) { p.inv = new Array(INV_SIZE).fill(null); s.inv.slice(0, INV_SIZE).forEach((it, i) => { if (it && typeof it === 'object') p.inv[i] = it; }); }
+    if (s.equip && typeof s.equip === 'object') for (const k of SLOTS) p.equip[k] = s.equip[k] && typeof s.equip[k] === 'object' ? s.equip[k] : null;   // before the belt check: a worn belt holds more
+    // the potion belt (15 Nov 2026): a save from before it may carry more than fits (BELT, plus a worn belt's bonus); the rest are sold for you
+    for (const base of ['hp_potion', 'mp_potion']) { let have = 0;
+      for (let i = 0; i < p.inv.length; i++) { const it = p.inv[i]; if (!it || it.base !== base) continue; it.tier = potionTier(it); const keep = Math.max(0, Math.min(it.qty, beltCap(p.equip, base) - have));
+        if (keep < it.qty) p.gold += sellPrice({ ...it, qty: it.qty - keep }); have += keep; if (keep) it.qty = keep; else p.inv[i] = null; } }
+    if (s.mats && typeof s.mats === 'object') p.mats = { scrap: num(s.mats.scrap, 0), gstone: num(s.mats.gstone, 0) };
+    if (s.ptier && typeof s.ptier === 'object') for (const b of ['hp_potion', 'mp_potion']) p.ptier[b] = num(s.ptier[b], 1, 1, POTION_TIERS.length);
+    for (const it of p.inv) if (it?.slot === 'potion') p.ptier[it.base] = Math.max(p.ptier[it.base] || 1, potionTier(it));   // at least the size you carry
+    if (s.skills && typeof s.skills === 'object') { p.skills = {}; for (const [k, r] of Object.entries(s.skills)) if (ACTIVE[k]?.cls === p.cls) p.skills[k] = num(r, 1, 1, MAX_RANK); }
+    if (s.bar && typeof s.bar === 'object') for (const k of BAR_KEYS) p.bar[k] = p.skills[s.bar[k]] ? s.bar[k] : null;
+    p.skillPts = num(s.skillPts, 0, 0, 200);
+    // the passive tree was redone on 14 Nov 2026 (TREE_VERSION 2): a character from the old one gets every point back to
+    // spend afresh; after that, only nodes that no longer exist are refunded
+    let lost = 0;
+    if (Array.isArray(s.passives)) { p.passives = new Set(['root']); for (const n of s.passives) { if (n === 'root') continue; if (s.tree === TREE_VERSION && PASSIVES[n]) p.passives.add(n); else lost++; } }
+    p.passivePts = num(s.passivePts, 0, 0, 200) + lost;
+    // back where they left off: a zone that exists (not a dungeon copy), on walkable ground; if the map has changed
+    // under them, the nearest walkable spot; failing that, the town square
+    const P = s.pos;
+    if (P && typeof P === 'object' && ZONES[P.zone] && !ZONES[P.zone].cave && Number.isFinite(P.x) && Number.isFinite(P.z)) {
+      const g = this.grids[P.zone], [c, r] = toCell(g, P.x, P.z), free = walkable(g, P.x, P.z) ? [c, r] : nearestFree(g, c, r, 8);
+      if (free) { const [x, z] = free[0] === c && free[1] === r ? [P.x, P.z] : cellCenter(g, free[0], free[1]); Object.assign(p, { zone: P.zone === 'home' ? homeZone(p) : P.zone, x, z, rot: Number.isFinite(P.rot) ? P.rot : 0 }); }
+    }
+    // archer skill tree: picks are replayed in order through the same rule as picking, so a bad save can't
+    // skip one. A save from before the tree (no `tree`) gets every skill but Power Shot refunded to choose again.
+    p.paths = {};
+    if (p.cls === 'archer') {
+      if (s.tree && s.paths && typeof s.paths === 'object') {
+        for (const l of PATH_LEVELS) if (canPickPath(p, l, s.paths[l])) p.paths[l] = s.paths[l];
+        for (const [k, r] of Object.entries(s.skills || {})) if (!ACTIVE[k]) p.skillPts += Math.max(0, (r | 0) - 1); // a tree skill that was replaced
+      }
+      else for (const k in p.skills) if (k !== 'power') { p.skillPts += p.skills[k]; delete p.skills[k]; }
+      const picked = new Set(PATH_LEVELS.map(l => PATHS[l][p.paths[l]]).filter(Boolean));
+      for (const k in p.skills) if (ACTIVE[k].path && !picked.has(k)) { p.skillPts += p.skills[k] - 1; delete p.skills[k]; } // rank 1 came free with the pick
+      for (const k of picked) p.skills[k] ||= 1;
+      for (const k in p.skills) if (p.skills[k] > maxRank(k)) { p.skillPts += p.skills[k] - maxRank(k); p.skills[k] = maxRank(k); } // ranks above 5 are refunded
+      for (const k of BAR_KEYS) if (!p.skills[p.bar[k]]) p.bar[k] = null;
+    }
+    p.mastery = masteries(p);
+    p.vendor = Array.isArray(s.vendor) && s.vendor.length ? s.vendor : vendorStock(p.level, p.cls);
+  }
+  // ---- the stash (17 Nov 2026; rules in shared/items.js). The server attaches each player to their owner's stash after
+  // addPlayer (an account's: 'a:<user>', a guest's own: 'g:<key>'); characters of one account online at once share the
+  // same object. Every change bumps `ver` (privateFor sends it again) and pushes a 'stash' event (the server saves).
+  attachStash(p, owner, data) {
+    let st = this.stashes.get(owner); if (!st) { st = cleanStash(data); this.stashes.set(owner, st); }
+    p.stashOwner = owner; p.stashSent = 0; return st;
+  }
+  stashOf(p) { return p?.stashOwner ? this.stashes.get(p.stashOwner) || null : null; }
+  stashChanged(p) { const st = this.stashOf(p); if (!st) return; st.ver++; this.events.push({ e: 'stash', id: p.id }); }   // never the owner: events go to everyone, and a guest's owner holds their save key
+  // when nobody of that owner is online any more: what to save, and the stash leaves memory
+  releaseStash(owner) { for (const e of this.ents.values()) if (e.kind === 'player' && e.stashOwner === owner) return null; const st = this.stashes.get(owner); this.stashes.delete(owner); return st || null; }
+  removePlayer(id) { const pl = this.ents.get(id); if (pl?.dg) this.endDungeon(pl.dg); this.ents.delete(id); for (const e of [...this.ents.values()]) { if (e.aggro === id) e.aggro = null; if (e.kind === 'escort' && e.owner === id) this.ents.delete(e.id); } }
+  recalc(p) { p.S = computeStats(p); p.maxHp = p.S.maxHp; p.maxMp = p.S.maxMp; p.maxSt = p.S.maxSt; p.hp = Math.min(p.hp ?? p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp); p.st = Math.min(p.st ?? p.maxSt, p.maxSt); p.dirty = true; }
+  // potions go on the belt: at most BELT of each kind (any sizes together), more with a belt worn (beltCap). Returns true when all of it went in; 'part'
+  // when only some did (the rest stays in `it`, which then holds what's left over); false when none did
+  addToInv(p, it) {
+    if (it.slot === 'potion') {
+      const room = beltCap(p.equip, it.base) - this.potCount(p, it.base); if (room <= 0) return false;
+      const n = Math.min(it.qty, room), st = p.inv.find(x => x && x.base === it.base && potionTier(x) === potionTier(it));
+      if (st) st.qty += n; else { const i = p.inv.indexOf(null); if (i < 0) return false; p.inv[i] = { ...it, qty: n, uid: it.qty > n ? it.uid + 'b' : it.uid }; }
+      p.dirty = true; if (n < it.qty) { it.qty -= n; return 'part'; } return true;
+    }
+    if (it.slot === 'stone') {   // crafting stones: onto the stacks of that kind you have (up to STONE_STACK each), then into empty cells
+      const total = it.qty;
+      for (const x of p.inv) if (x && x.slot === 'stone' && x.base === it.base && x.qty < STONE_STACK && it.qty > 0) { const n = Math.min(it.qty, STONE_STACK - x.qty); x.qty += n; it.qty -= n; }
+      while (it.qty > 0) { const i = p.inv.indexOf(null); if (i < 0) break; const n = Math.min(it.qty, STONE_STACK); p.inv[i] = { ...it, qty: n, uid: it.uid + (it.qty > n ? 's' + i : '') }; it.qty -= n; }
+      if (it.qty < total) p.dirty = true;
+      return it.qty <= 0 ? true : it.qty < total ? 'part' : false;
+    }
+    const i = p.inv.indexOf(null); if (i < 0) return false; p.inv[i] = it; p.dirty = true; return true;
+  }
+  potCount(p, base) { return p.inv.reduce((a, x) => a + (x && x.base === base ? x.qty : 0), 0); }
+  // a potion found or given comes in your size: the biggest bottle of that kind you've bought (p.ptier)
+  retier(p, it) { if (it?.slot !== 'potion' || !p?.ptier) return it; const t = p.ptier[it.base] || 1; if (potionTier(it) !== t) Object.assign(it, genPotion(it.base, it.qty, t), { uid: it.uid }); return it; }
+  canHurt(a, t) { // PvP only between flagged players outside the walls
+    if (t?.kind === 'escort') return false; // the people you escort are never targets for players
+    if (!t || t === a || t.hp <= 0 || t.zone !== a.zone) return false;
+    if (t.kind !== 'player') return a.kind === 'player';
+    return a.kind === 'player' && a.pvp && t.pvp && !SAFE(a.zone, a.x) && !SAFE(t.zone, t.x);
+  }
+}

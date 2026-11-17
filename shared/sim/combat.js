@@ -1,0 +1,382 @@
+// Combat: skills, attacks, damage (armour, resistances, elemental blows), the archer tree's effects, Legendary effects, statuses.
+// Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
+// and they call each other and the rest of it as before.
+import { DUNGEONS } from '../dungeon.js';
+import { LEGENDARIES, rollLoot } from '../items.js';
+import { walkable } from '../path.js';
+import { ACTIVE, MASTERY, STAMINA, TALENT, aimOf, armourDR, maxRank, rankReq, skillMult, skillRadius } from '../skills.js';
+import { ARROW_KINDS, BAR_KEYS, COLOSSUS, ELEM_K, MARK_ARC, MATRON_SHIELD, NO_PROC, RESPAWN, SRC_EL, dist, rankOf, rnd } from './common.js';
+
+export class CombatPart {
+  // ------------------------------------------------------------ skills
+  learn(p, s) {
+    const S = ACTIVE[s]; if (!S || S.cls !== p.cls || p.skillPts <= 0 || (S.path && !p.skills[s])) return;
+    const next = (p.skills[s] || 0) + 1; if (next > maxRank(s) || p.level < rankReq(s, next)) return;
+    p.skills[s] = next; p.skillPts--; p.dirty = true;
+    if (next === 1) { const free = BAR_KEYS.find(k => !p.bar[k]); if (free) p.bar[free] = s; }
+    this.qEvent(p, 'learn');
+  }
+  cast(p, m) {
+    const s = m.s, S = ACTIVE[s], rank = p.skills[s]; if (!S || !rank) return;
+    if ((p.cds[s] || 0) > 0) return;
+    if (p.mp < S.mana) { this.events.push({ e: 'nomana', id: p.id }); return; }
+    p.target = null; p.skill = null; p.skillPos = null; p.portal = null; p.pickup = null;
+    const aim = aimOf(s);
+    if (aim === 'self') return this.fire(p, s, null, null);
+    if (aim === 'ground') {
+      // a spot on the ground; sent an enemy instead (or nothing), aim where that enemy (or your target) stands
+      let x = +m.x, z = +m.z;
+      if (!Number.isFinite(x) || !Number.isFinite(z)) { let t = this.ents.get(m.id || p.lastTarget); if (!this.canHurt(p, t)) t = this.nearestFoe(p, S.range + 2); if (!t) return this.events.push({ e: 'deny', id: p.id, msg: 'No target in range' }); x = t.x; z = t.z; }
+      if (S.kind === 'vault') { const dx = x - p.x, dz = z - p.z, k = Math.min(1, S.range / (Math.hypot(dx, dz) || 1)); return this.fire(p, s, null, { x: p.x + dx * k, z: p.z + dz * k }); }
+      p.skill = s; p.skillPos = { x, z }; return;
+    }
+    // no target given, or it's gone: the nearest enemy in reach
+    let t = this.ents.get(m.id || p.lastTarget); if (!this.canHurt(p, t)) t = this.nearestFoe(p, this.skillRange(p, s) + 2);
+    if (!t) return this.events.push({ e: 'deny', id: p.id, msg: 'No target in range' });
+    p.skill = s; p.target = t.id; p.repathT = 0;
+  }
+  nearestFoe(p, r) { let best = null, bd = r; for (const t of this.ents.values()) { if (!this.canHurt(p, t)) continue; const d = dist(p, t); if (d < bd) { bd = d; best = t; } } return best; }
+  skillRange(p, s) { const S = ACTIVE[s]; if (aimOf(s) === 'ground') return S.range; return p.S.ranged || S.kind === 'multishot' || S.kind === 'barrage' ? p.S.range : p.S.range; }
+  rollHit(p, mult) { const crit = Math.random() * 100 < p.S.crit; return { dmg: rnd(p.S.dmgMin, p.S.dmgMax) * mult * (crit ? p.S.critMulti / 100 : 1), crit }; }
+  hitTargets(p, cx, cz, radius, arcDir = null) {
+    const out = [];
+    for (const t of this.ents.values()) {
+      if (!this.canHurt(p, t)) continue; const d = Math.hypot(t.x - cx, t.z - cz); if (d > radius) continue;
+      if (arcDir != null) { const a = Math.atan2(t.x - p.x, t.z - p.z); let da = Math.abs(((a - arcDir + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (da > 1.2 && d > 1.0) continue; }
+      out.push(t);
+    }
+    return out;
+  }
+  fire(p, s, t, pos) {
+    const S = ACTIVE[s], rank = rankOf(p, s), mult = skillMult(s, rank);
+    p.mp -= S.mana; p.cds[s] = S.cd || 0.25; p.atkCd = 1 / p.S.aps; p.dirty = true;
+    if (p.kind === 'player') this.qEvent(p, 'cast');
+    const ev = { e: 'skill', id: p.id, s }; if (t) ev.tid = t.id; if (pos) { ev.x = +pos.x.toFixed(2); ev.z = +pos.z.toFixed(2); }
+    this.events.push(ev);
+    const travel = t => p.S.ranged ? dist(p, t) / 32 : 0.25;
+    if (S.kind === 'single') { const h = this.rollHit(p, mult); p.hitQ.push({ t: travel(t), tid: t.id, ...h, any: p.S.ranged || true, src: s, bloom: S.bloom }); }
+    else if (S.kind === 'buff') { p.buffs = p.buffs.filter(b => b.s !== s); const k = 1 + S.per * (rank - 1); p.buffs.push({ s, t: S.dur, stats: Object.fromEntries(Object.entries(S.buff).map(([a, v]) => [a, Math.round(v * k)])), imb: S.imbue, ward: S.ward, leech: S.leech }); this.recalc(p); }
+    else if (S.kind === 'fork') {
+      // the arrow hits its target, then forks to the nearest others (Lightning Arrow) or jumps on from enemy to enemy (Chain Lightning)
+      const t0 = travel(t), hit = new Set([t.id]); let from = t, k = S.share;
+      p.hitQ.push({ t: t0, tid: t.id, ...this.rollHit(p, mult), any: true, src: s });
+      for (let i = 0; i < S.forks + (p.S.chains || 0); i++) {
+        let best = null, bd = S.reach;
+        for (const o of this.ents.values()) if (!hit.has(o.id) && o.zone === t.zone && this.canHurt(p, o)) { const d = dist(o, from); if (d < bd) { bd = d; best = o; } }
+        if (!best) break; hit.add(best.id);
+        p.hitQ.push({ t: t0 + 0.08 * (S.chain ? i + 1 : 1), tid: best.id, ...this.rollHit(p, mult * k), any: true, src: 'chain', arc: from.id });
+        if (S.chain) { from = best; k *= S.share; }
+      }
+    } else if (S.kind === 'cone') {
+      // hits the target, then shards fly on in a 60° cone behind it
+      const t0 = travel(t), a = Math.atan2(t.x - p.x, t.z - p.z);
+      p.hitQ.push({ t: t0, tid: t.id, ...this.rollHit(p, mult), any: true, src: s });
+      for (const o of this.ents.values()) {
+        if (o === t || !this.canHurt(p, o)) continue; const dx = o.x - t.x, dz = o.z - t.z, d = Math.hypot(dx, dz); if (d > S.reach || d < 0.01) continue;
+        const da = Math.abs(((Math.atan2(dx, dz) - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (da < 0.52) p.hitQ.push({ t: t0 + d / 40, tid: o.id, ...this.rollHit(p, mult * S.share), any: true, src: s });
+      }
+    } else if (S.kind === 'pierce') {
+      // passes through every enemy in a line towards the target
+      const a = Math.atan2(t.x - p.x, t.z - p.z), sa = Math.sin(a), ca = Math.cos(a);
+      for (const o of this.ents.values()) { if (!this.canHurt(p, o)) continue; const dx = o.x - p.x, dz = o.z - p.z, along = dx * sa + dz * ca, off = Math.abs(dx * ca - dz * sa);
+        if (along > 0 && along < S.len && off < S.width) p.hitQ.push({ t: 0.15 + along / 36, tid: o.id, ...this.rollHit(p, mult), any: true, src: s }); }
+      if (S.el === 'fire') { const D = p.dg && this.dungeons.get(p.dg); if (D?.ob) for (const B of DUNGEONS[D.key].braziers) { const dx = B.x - p.x, dz = B.z - p.z, along = dx * sa + dz * ca; if (along > 0 && along < S.len && Math.abs(dx * ca - dz * sa) < S.width + 0.6) this.fireAt(p, B.x, B.z, 0); } }   // a burning arrow through a brazier lights it
+    } else if (S.kind === 'zone') this.spawnZone(p, s, pos.x, pos.z, mult, Math.hypot(pos.x - p.x, pos.z - p.z) / 30 + 0.2);
+    else if (S.kind === 'orb') { // Ball Lightning drifts from the archer towards the target
+      const a = Math.atan2(t.x - p.x, t.z - p.z), v = S.zone.speed;
+      this.spawnZone(p, s, p.x + Math.sin(a), p.z + Math.cos(a), mult, 0.15, S.zone, { vx: Math.sin(a) * v, vz: Math.cos(a) * v });
+    }
+    else if (S.kind === 'selfAoe') {
+      const hits = S.hits || 1;
+      for (let i = 0; i < hits; i++) for (const e of this.hitTargets(p, p.x, p.z, S.radius, S.arc ? p.rot : null)) p.hitQ.push({ t: 0.22 + i * 0.25, tid: e.id, ...this.rollHit(p, mult), any: true, src: s });
+    } else if (S.kind === 'groundAoe') {
+      const hits = S.hits || 1, d0 = Math.hypot(pos.x - p.x, pos.z - p.z) / 30;
+      for (let i = 0; i < hits; i++) p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * 0.35, x: pos.x, z: pos.z, r: S.radius, mult, src: s, after: i === hits - 1 ? S.after : undefined }]);
+    } else if (S.kind === 'leap' || S.kind === 'vault') {
+      const g = this.grids[p.zone]; let tx = pos.x, tz = pos.z; if (!walkable(g, tx, tz)) { tx = p.x; tz = p.z; }
+      if (S.kind === 'vault') this.spawnZone(p, s, p.x, p.z, mult); // fire where you stood
+      p.leap = { fx: p.x, fz: p.z, tx, tz, t: 0, dur: 0.55, mult, r: S.radius || 0 }; p.path = []; p.target = null; p.rot = Math.atan2(tx - p.x, tz - p.z);
+    } else if (S.kind === 'multishot') {
+      const base = Math.atan2(t.x - p.x, t.z - p.z), n = S.arrows + (p.S.extraArrows || 0);   // the Huntsman's set adds an arrow
+      for (let i = 0; i < n; i++) {
+        const a = base + (i / (n - 1) - 0.5) * S.spread;
+        // first enemy along each arrow's line within range
+        let best = null, bd = 1e9;
+        for (const e of this.ents.values()) { if (!this.canHurt(p, e)) continue; const dx = e.x - p.x, dz = e.z - p.z, along = dx * Math.sin(a) + dz * Math.cos(a), off = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)); if (along > 0 && along < p.S.range && off < 0.8 && along < bd) { bd = along; best = e; } }
+        if (best) p.hitQ.push({ t: bd / 32, tid: best.id, ...this.rollHit(p, mult), any: true, src: s });
+      }
+    } else if (S.kind === 'barrage') { for (let i = 0; i < S.arrows; i++) p.hitQ.push({ t: dist(p, t) / 32 + i * 0.09, tid: t.id, ...this.rollHit(p, mult), any: true, src: s }); }
+  }
+  startRoll(p, x, z) {
+    if (p.rollCd > 0 || p.roll || p.leap) return;
+    if (p.st < STAMINA.roll) { this.events.push({ e: 'nostam', id: p.id }); return; }   // winded
+    p.st -= STAMINA.roll; p.stWait = STAMINA.delay;
+    let dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < 0.1) { dx = Math.sin(p.rot); dz = Math.cos(p.rot); d = 1; }
+    p.roll = { dx: dx / d, dz: dz / d, t: 0.42 }; p.rollCd = 1.1; p.path = []; p.target = null; p.skill = null; p.rot = Math.atan2(dx, dz);
+    this.events.push({ e: 'roll', id: p.id });
+    if (p.S.leg?.pilgrim) p.pilgrimT = 2.9;   // the Grey Pilgrim: the next hit within 2.5 s of the roll's end
+  }
+
+
+  // `src` is what dealt the hit: a skill id, 'atk' for a basic attack, 'chain' for a lightning
+  // chain, or 'dot:<element>' for burning and poison (which can't be dodged and ignore armour)
+  damage(t, amount, by, crit, src) {
+    if (t.hp <= 0) return;
+    const dot = src?.startsWith('dot:') ? src.slice(4) : null, raw = amount; let frostPart = 0, firePart = 0;
+    if (dot) amount = Math.max(1, amount);
+    else {
+      if (t.kind === 'player') {
+        if (t.roll) { this.events.push({ e: 'dodge', id: t.id }); return; }
+        if (t.tpCast > 0 && by) this.cancelTownPortal(t, 'hit');   // a blow breaks the portal spell
+        if (t.S.block && by && by.kind !== 'player' && Math.random() * 100 < t.S.block) {
+          this.events.push({ e: 'block', id: t.id });
+          if (t.S.leg?.saintsruin && !(t.saintAt > this.time)) {   // Saint's Ruin: a holy shock around you, at most once a second
+            t.saintAt = this.time + 1; this.events.push({ e: 'boom', x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: 'holy' });
+            for (const o of this.hitTargets(t, t.x, t.z, 3)) if (o.zone === t.zone) { const h = this.rollHit(t, 1); this.damage(o, h.dmg, t, h.crit, 'holy'); }
+          }
+          return;
+        }
+        // a creature's blow can be part frost or fire (its `frost` / `fire` share): armour takes the rest, each resistance its part
+        // (scaled by ELEM_K, so that with typical armour and no resistance a blow lands as hard as before)
+        const mob = by && by.kind !== 'player', fr = mob ? by.def?.frost || 0 : 0, fi = mob ? by.def?.fire || 0 : 0, f = fr + fi, k = f ? ELEM_K(f) : 1;
+        const phys = amount * k * (1 - f) * (1 - armourDR(t.S.armor, by?.level || 1)), cold = amount * k * fr * (1 - (t.S.res?.frost || 0) / 100), heat = amount * k * fi * (1 - (t.S.res?.fire || 0) / 100);
+        amount = phys + cold + heat; frostPart = cold; firePart = heat;
+      } else amount *= 1 - armourDR(t.armor, by?.level || 1);
+      amount = Math.max(1, amount);
+    }
+    if (t.fx?.mark > 0) amount *= t.kind === 'player' ? 1.12 : 1.25; // Conductive Mark
+    if (t.fx?.frz > 0 && !dot) amount *= 1 + TALENT.chill.frozenDmg / 100; // frozen solid: every hit lands harder
+    const el = dot || ACTIVE[src]?.el || SRC_EL[src] || null; let res = t.def?.resist?.[el] || 0; // creatures that resist an element
+    if (by?.kind === 'player' && by.S) {
+      if (el) { res = Math.max(0, res - (by.S.elPen?.[el] || 0)); amount *= 1 + (by.S.elDmg?.[el] || 0) / 100; }   // gear: +% element damage, resistance ignored
+      const L = by.S.leg;
+      if (L?.wolfsbane && /wolf|bear|hollow_king/.test(t.kind)) amount *= 1.4;
+      if (L?.pilgrim && by.pilgrimT > 0 && !dot && !NO_PROC.has(src)) { amount *= 1.5; by.pilgrimT = 0; }   // the first hit after a roll
+    }
+    if (res) amount *= 1 - res / 100;
+    if (t.shield) amount *= 1 - MATRON_SHIELD;   // the Crystal Matron behind her pillars' shield
+    if (t.armour) amount *= 1 - COLOSSUS.ARMOUR;   // the Colossus in his ice armour
+    if (el === 'fire' && by?.kind === 'player' && t.dg) this.fireAt(by, t.x, t.z, 1.2);   // something burning beside a brazier lights it
+    if (t.fx?.widow > 0) amount *= 1.15;                       // poisoned by someone wearing Widow's Kiss
+    if (t.kind === 'player' && t.shroudT > 0) amount *= 0.5;   // Nightfall
+    if (t.def?.stone && !t.waves && t.hp === t.maxHp) this.scaleTo(t, by);   // a wild stone takes the level of whoever starts on it
+    t.hp = Math.max(0, t.hp - amount); t.lastHurt = this.time;
+    if (t.def?.stone && t.hp > 0) this.stoneWaves(t, by);
+    if (t.kind === 'player' && t.S.leg?.nightfall && t.hp > 0 && t.hp < t.maxHp * 0.3 && !(t.nightAt > this.time)) {   // Nightfall: half damage for 3 s
+      t.shroudT = 3; t.nightAt = this.time + 20; this.events.push({ e: 'fx', id: t.id, k: 'shroud' }); }
+    if (by?.S?.leg?.hangman && t.kind !== 'player' && t.kind !== 'escort' && !t.def?.elite && t.hp > 0 && t.hp < t.maxHp * 0.15) t.hp = 0;   // Hangman's Mercy
+    if (dot === 'poison' && by?.kind === 'player') { const b = by.buffs.find(b2 => b2.leech); if (b && by.hp > 0) by.hp = Math.min(by.maxHp, by.hp + amount * b.leech); }
+    if (!dot && by?.kind === 'player' && by.S.lifeOnHit) by.hp = Math.min(by.maxHp, by.hp + by.S.lifeOnHit);
+    this.events.push(dot ? { e: 'hit', id: t.id, by: by?.id, dmg: Math.round(amount), dot } : { e: 'hit', id: t.id, by: by?.id, dmg: Math.round(amount), crit: !!crit, ...(frostPart >= 0.5 && { fp: Math.round(frostPart) }), ...(firePart >= 0.5 && { bp: Math.round(firePart) }) });   // fp / bp: how much of it was frost / fire
+    if (!dot && !NO_PROC.has(src) && by?.kind === 'player') this.procs(by, t, raw, amount, src, crit);
+    if (!dot && t.kind === 'player' && by && by.kind !== 'player' && t.buffs.some(b => b.ward)) this.chill(by, 0.3, 2); // Frost Ward
+    if (!dot && t.kind === 'player' && by && by.kind !== 'player' && by.hp > 0 && t.S.leg?.heraldveil) this.chill(by, 0.3, 2); // The Herald's Veil
+    if (t.kind !== 'player' && t.kind !== 'escort' && by && !t.aggro) this.engage(t, by.id);
+    if (t.hp <= 0) {
+      const wasChilled = !!t.fx?.chill;
+      this.events.push({ e: 'die', id: t.id, by: by?.id }); t.path = []; t.state = 'dead';
+      if (t.fx) this.onDeathFx(t); t.fx = null;
+      if (t.kind === 'escort') return this.escortDied(t);
+      if (t.kind === 'player') { t.deadT = 4; t.hotHp = t.hotMp = null; t.target = null; t.skill = null; t.roll = null; t.leap = null; for (const e of this.ents.values()) if (e.aggro === t.id) e.aggro = null; }
+      else {
+        t.respawnT = RESPAWN; t.aggro = null; if (t.dg) this.dgKill(t);
+        if (by?.kind === 'escort') by = this.ents.get(by.owner); // whoever you escort fights for you
+        if (by?.kind === 'player') {
+          if (wasChilled && by.S.leg?.blacktide) this.shatter(by, t);   // The Black Tide
+          by.kills++; this.giveXp(by, t.xp);
+          this.qEvent(by, 'kill', { kind: t.kind }); this.qEvent(by, 'loot', { kind: t.kind, zone: t.zone, x: t.x, z: t.z });
+          if (t.def.stone) this.events.push({ e: 'stonebreak', id: t.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2) });
+          const drops = t.def.noLoot ? [] : t.def.stone ? this.stoneLoot(by, t) : t.def.boss ? this.bossLoot(by, t) : t.def.mini ? this.miniLoot(by, t) : rollLoot(t.level, { elite: !!t.def.elite, mf: by.S.mf, gf: by.S.gf, cls: by.cls });
+          if (by.kind === 'player') for (const d of drops) this.retier(by, d.item);   // potions in the killer's size
+          drops.forEach((d, i) => { const a = i * 2.1 + Math.random(); this.dropLoot(t.zone, t.x + Math.cos(a) * 0.9, t.z + Math.sin(a) * 0.9, d); });
+        }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ archer skill tree: element effects and statuses
+  // Every hit an archer lands can carry element effects ("imbues"): from the skill that fired it,
+  // from buffs (Kindle, Storm Focus, Envenom, Stormcaller), and from mastered elements. `raw` is the
+  // hit before armour (a chain meets the next enemy's armour afresh); `dealt` is after it (burns and
+  // poison work from that).
+  procs(p, t, raw, dealt, src, crit) {
+    const S = ACTIVE[src], L = p.S.leg;
+    if (L?.emberheart && p.S.ranged && (src === 'atk' || ARROW_KINDS.has(S?.kind)) && ++p.emberN % 4 === 0) this.fireburst(p, t, raw);   // every 4th arrow
+    if (L?.sorrowmaker && crit) {   // a critical hit calls lightning down
+      this.events.push({ e: 'strike', x: +t.x.toFixed(2), z: +t.z.toFixed(2) });
+      for (const o of this.hitTargets(p, t.x, t.z, 2.5)) if (o.zone === t.zone) this.damage(o, raw * 0.6, p, false, 'thunder');
+    }
+    if (L?.prism && crit && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.02);   // The Matron's Prism
+    if (L?.glacierbreaker && t.hp > 0 && t.fx?.chill && !(t.fx.frz > 0) && Math.random() < 0.2) this.freeze(t, 1, p);   // Glacierbreaker
+    if (S?.imbue) this.imbue(p, t, raw, dealt, S.imbue);
+    for (const b of p.buffs) if (b.imb) this.imbue(p, t, raw, dealt, b.imb);
+    for (const el of p.mastery) this.imbue(p, t, raw, dealt, MASTERY[el].imbue);
+    if (t.fx?.mark > 0 && src !== 'mark') this.imbue(p, t, raw, dealt, MARK_ARC); // anyone's hits on a marked enemy may arc
+  }
+  imbue(p, t, raw, dealt, im) {
+    const roll = c => Math.random() * 100 < c, alive = t.hp > 0;
+    if (im.ign && alive && roll(im.ign)) { this.ignite(t, p, dealt * TALENT.ignite.share, TALENT.ignite.dur); this.gasBurst(p, t); }
+    if (im.psn && alive && roll(im.psnChance ?? 100)) for (let i = 0; i < im.psn; i++) this.poison(t, p, dealt * TALENT.poison.share, TALENT.poison.dur);
+    if (im.chill && alive) { if (t.fx?.chill && roll(im.frz || 0)) this.freeze(t, TALENT.chill.freeze, p); if (roll(im.chill)) this.chill(t, im.slow || TALENT.chill.slow, TALENT.chill.dur, p); }
+    if (im.freeze && alive) this.freeze(t, im.freeze, p);
+    if (im.infect && alive) (t.fx ||= {}).infect = { t: im.infect, by: p.id };
+    if (im.pyre && alive) (t.fx ||= {}).pyre = { t: im.pyre, by: p.id };
+    if (im.mark && alive) { if (!(t.fx?.mark > 0)) this.events.push({ e: 'fx', id: t.id, k: 'mark' }); (t.fx ||= {}).mark = im.mark; }
+    if (im.chain && roll(im.chain)) {
+      let best = null, bd = TALENT.chain.range;
+      for (const o of this.ents.values()) if (o !== t && o.zone === t.zone && this.canHurt(p, o)) { const d = dist(o, t); if (d < bd) { bd = d; best = o; } }
+      if (best) {
+        this.events.push({ e: 'arc', id: t.id, to: best.id }); this.damage(best, raw * TALENT.chain.share, p, false, 'chain');
+        const hit = new Set([t.id, best.id]); let from = best;
+        for (let i = 0; i < (p.S.chains || 0); i++) {   // gear: the arc jumps on to more enemies
+          let next = null, nd = TALENT.chain.range;
+          for (const o of this.ents.values()) if (!hit.has(o.id) && o.zone === t.zone && this.canHurt(p, o)) { const d = dist(o, from); if (d < nd) { nd = d; next = o; } }
+          if (!next) break; hit.add(next.id); this.events.push({ e: 'arc', id: from.id, to: next.id }); this.damage(next, raw * TALENT.chain.share, p, false, 'chain'); from = next;
+        }
+      }
+    }
+    if (im.strike) { // Stormcaller: lightning from the sky on the target
+      this.events.push({ e: 'strike', x: +t.x.toFixed(2), z: +t.z.toFixed(2) });
+      for (const o of this.hitTargets(p, t.x, t.z, 2.5)) if (o.zone === t.zone) this.damage(o, raw * im.strike, p, false, 'chain');
+    }
+  }
+  // ---- Legendary effects (items.js LEGENDARIES)
+  fireburst(p, t, raw) {   // Emberheart
+    this.events.push({ e: 'boom', x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: 'fire' });
+    for (const o of this.hitTargets(p, t.x, t.z, 2.5)) if (o.zone === t.zone) { this.damage(o, raw * 0.6, p, false, 'fireburst'); if (o.hp > 0) this.ignite(o, p, raw * 0.6 * TALENT.ignite.share, TALENT.ignite.dur); }
+  }
+  shatter(p, t) {          // The Black Tide: a chilled enemy dies and freezes those around it
+    this.events.push({ e: 'boom', x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: 'frost' });
+    const avg = (p.S.dmgMin + p.S.dmgMax) / 2;
+    for (const o of this.hitTargets(p, t.x, t.z, 3.5)) if (o !== t && o.zone === t.zone) { this.damage(o, avg * 0.5, p, false, 'shatter'); if (o.hp > 0) this.freeze(o, 1.2, p); }
+  }
+  // fire touching a Gas Arrow cloud makes it explode
+  gasBurst(p, t) {
+    for (let i = this.zones.length - 1; i >= 0; i--) {
+      const z = this.zones[i]; if (z.k !== 'gas' || !z.on || z.zone !== t.zone || Math.hypot(t.x - z.x, t.z - z.z) > z.r) continue;
+      const owner = this.ents.get(z.owner) || p; this.zones.splice(i, 1);
+      this.events.push({ e: 'zoneend', zid: z.id }, { e: 'boom', x: +z.x.toFixed(2), z: +z.z.toFixed(2), el: 'gas' });
+      for (const o of this.hitTargets(owner, z.x, z.z, z.r)) if (o.zone === z.zone) { const h = this.rollHit(owner, 1.5); this.damage(o, h.dmg, owner, h.crit, 'chain'); }
+    }
+  }
+  // Phoenix Arrow's marked enemies explode; a Contagion Shot target spreads its poison
+  onDeathFx(t) {
+    const f = t.fx, near = (p, r) => this.hitTargets(p, t.x, t.z, r).filter(o => o !== t && o.zone === t.zone);
+    if (f.pyre) { const p = this.ents.get(f.pyre.by); if (p) { this.events.push({ e: 'boom', x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: 'fire' }); for (const o of near(p, 3)) { const h = this.rollHit(p, 1); this.damage(o, h.dmg, p, h.crit, 'chain'); } } }
+    if (f.infect && f.psn) { const p = this.ents.get(f.infect.by); if (p) { this.events.push({ e: 'spread', id: t.id }); for (const o of near(p, 5)) for (const st of f.psn) this.poison(o, p, st.dps * st.t, st.t); } }
+  }
+  // Toxic Bloom: the arrow, then all the target's poison at once (×1.5), half of it to those within 4 m
+  bloom(p, t, h) {
+    const f = t.fx, left = f?.psn ? f.psn.reduce((a, st) => a + st.dps * st.t, 0) : 0;
+    if (f) f.psn = null;
+    this.damage(t, h.dmg, p, h.crit, 'bloom');
+    const hit = [t, ...this.hitTargets(p, t.x, t.z, 4).filter(o => o !== t && o.zone === t.zone)];
+    this.events.push({ e: 'bloom', id: t.id });
+    if (left > 0) hit.forEach((o, i) => { if (o.hp > 0) this.damage(o, left * 1.5 * (i ? 0.5 : 1), p, false, 'dot:poison'); });
+    for (const o of hit) if (o.hp > 0) (o.fx ||= {}).weak = 5;
+  }
+  // ---- lasting ground skills
+  spawnZone(p, s, x, z, mult, delay = 0, Z = ACTIVE[s].zone, move = null) {
+    const keep = { rod: 1, trap: 2 }[Z.k], mine = this.zones.filter(q => q.owner === p.id && q.k === Z.k); // one storm rod and two traps each
+    if (keep) for (const q of mine.slice(0, Math.max(0, mine.length - keep + 1))) { this.events.push({ e: 'zoneend', zid: q.id }); this.zones.splice(this.zones.indexOf(q), 1); }
+    const r = Z === ACTIVE[s]?.zone ? skillRadius(s, rankOf(p, s) || 1) : Z.r; // a skill's own ground area grows with its rank (rPer)
+    this.zones.push({ id: 'z' + this.nextId++, owner: p.id, s, Z, k: Z.k, zone: p.zone, x, z, r, t: Z.dur, tick: Z.tick, acc: 0, age: 0, mult, delay, on: false, inside: {}, ...move });
+  }
+  tickZones(dt) {
+    for (let i = this.zones.length - 1; i >= 0; i--) {
+      const z = this.zones[i], p = this.ents.get(z.owner), Z = z.Z;
+      if (!p) { this.zones.splice(i, 1); this.events.push({ e: 'zoneend', zid: z.id }); continue; }
+      if (z.delay > 0) { z.delay -= dt; continue; }
+      if (!z.on) { z.on = true; z.acc = z.tick; this.events.push({ e: 'zone', zid: z.id, k: z.k, zn: z.zone, x: +z.x.toFixed(2), z: +z.z.toFixed(2), r: z.r, dur: z.t, vx: z.vx, vz: z.vz }); }
+      z.t -= dt; z.acc += dt; z.age += dt;
+      if (z.vx) { z.x += z.vx * dt; z.z += z.vz * dt; }
+      while (z.acc >= z.tick && this.zones[i] === z && z.t > 0) { z.acc -= z.tick; this.zonePulse(p, z, Z); if (z.k === 'fire') this.fireAt(p, z.x, z.z, z.r); }
+      if (this.zones[i] !== z) continue; // a gas cloud can explode during its own pulse
+      if (z.t <= 0) {
+        if (Z.endFreeze) for (const o of this.hitTargets(p, z.x, z.z, z.r)) if (o.zone === z.zone) this.freeze(o, Z.endFreeze);
+        this.zones.splice(i, 1); this.events.push({ e: 'zoneend', zid: z.id });
+      }
+    }
+  }
+  zonePulse(p, z, Z) {
+    const inside = this.hitTargets(p, z.x, z.z, z.r).filter(o => o.zone === z.zone);
+    if (z.k === 'rod') { // strikes the nearest enemy
+      let best = null, bd = 1e9; for (const o of inside) { const d = Math.hypot(o.x - z.x, o.z - z.z); if (d < bd) { bd = d; best = o; } }
+      if (best) { this.events.push({ e: 'arc', x: +z.x.toFixed(2), z: +z.z.toFixed(2), to: best.id }); const h = this.rollHit(p, z.mult); this.damage(best, h.dmg, p, h.crit, z.s); }
+      return;
+    }
+    if (z.k === 'gas') { const avg = (p.S.dmgMin + p.S.dmgMax) / 2; for (const o of inside) this.poison(o, p, avg * z.mult, TALENT.poison.dur); return; }
+    if (z.k === 'orb') { // zaps the nearest few
+      for (const o of inside.sort((a, b) => Math.hypot(a.x - z.x, a.z - z.z) - Math.hypot(b.x - z.x, b.z - z.z)).slice(0, Z.zaps)) {
+        this.events.push({ e: 'arc', x: +z.x.toFixed(2), z: +z.z.toFixed(2), to: o.id }); const h = this.rollHit(p, z.mult); this.damage(o, h.dmg, p, h.crit, z.s);
+      }
+      return;
+    }
+    if (z.k === 'trap') { // armed after a moment; the first enemy near it springs it
+      if (z.age < Z.arm || !inside.some(o => Math.hypot(o.x - z.x, o.z - z.z) < Z.trigger)) return;
+      this.events.push({ e: 'boom', x: +z.x.toFixed(2), z: +z.z.toFixed(2), el: 'frost' });
+      for (const o of inside) { const h = this.rollHit(p, z.mult); this.damage(o, h.dmg, p, h.crit, z.s); if (o.hp > 0) this.freeze(o, Z.freeze); }
+      z.t = 0; return;
+    }
+    for (const o of inside) {
+      const h = this.rollHit(p, z.mult); this.damage(o, h.dmg, p, h.crit, z.s);
+      if (Z.freezeAfter && o.hp > 0 && (z.inside[o.id] = (z.inside[o.id] || 0) + z.tick) >= Z.freezeAfter) { this.freeze(o, Z.freeze || 1); z.inside[o.id] = 0; }
+    }
+  }
+  // Statuses live on the target, capped per target (not per archer), so several players can't stack
+  // them past the caps. Players hit in PvP take half damage from burns and poison, half the slow,
+  // and are never frozen; elite enemies take half the slow and freeze for at most 0.6 s.
+  ignite(t, by, total, dur) {
+    const f = t.fx ||= {}; if (t.kind === 'player') total /= 2;
+    const k = 1 + ((by?.S?.ignDur || 0) + (by?.S?.statusDur || 0)) / 100; total *= k; dur *= k;   // gear: longer burns, as hot
+    if (!f.ign) this.events.push({ e: 'fx', id: t.id, k: 'ign' });
+    // one burn per target: a new one restarts it, keeping whichever burns hotter
+    f.ign = { dps: Math.max(total / dur, f.ign?.dps || 0), t: dur, by: by.id };
+  }
+  poison(t, by, total, dur) {
+    const f = t.fx ||= {}, st = f.psn ||= []; if (t.kind === 'player') total /= 2;
+    const k = 1 + (by?.S?.statusDur || 0) / 100; total *= k; dur *= k;
+    if (by?.S?.leg?.widow) f.widow = Math.max(f.widow || 0, dur);   // Widow's Kiss: it takes more damage while poisoned
+    const s = { dps: total / dur, t: dur, by: by.id };
+    if (st.length < TALENT.poison.cap + (by?.S?.psnCap || 0)) st.push(s);
+    else { let i = 0; for (let j = 1; j < st.length; j++) if (st[j].t < st[i].t) i = j; st[i] = s; } // full: the stack nearest its end makes way
+  }
+  chill(t, k, dur, by) {
+    if (t.chillProof > this.time) return;   // The Bitter Remedy, just drunk
+    const f = t.fx ||= {}; if (t.kind === 'player' || t.def?.elite) k /= 2;
+    if (t.S?.leg?.wardenstride) k /= 2;   // Wardenstride: Chill slows you half as much
+    if (t.kind === 'player' && t.S?.res?.frost) dur *= 1 - t.S.res.frost / 100;   // Frost Resistance: Chill wears off sooner
+    if (by?.S) { k = Math.min(0.6, k * (1 + (by.S.chillEff || 0) / 100)); dur *= 1 + (by.S.statusDur || 0) / 100; }   // gear: stronger, longer chill
+    if (!f.chill) this.events.push({ e: 'fx', id: t.id, k: 'chill' });
+    if (!f.chill || k >= f.chill.k) f.chill = { k, t: dur }; else f.chill.t = Math.max(f.chill.t, dur);
+  }
+  freeze(t, dur, by) {
+    const f = t.fx ||= {}; if (by?.S?.statusDur) dur *= 1 + by.S.statusDur / 100;
+    if (t.kind === 'player') return this.chill(t, 0.5, 1.5);
+    if (f.frzImm > 0) return;
+    if (t.def?.elite) dur = Math.min(dur, 0.6);
+    f.frz = dur; f.frzImm = dur + TALENT.chill.immune; t.path = [];
+    this.events.push({ e: 'fx', id: t.id, k: 'frz' });
+  }
+  // runs every tick for anyone with a status: timers, and burn and poison damage dealt twice a second
+  tickStatus(e, dt) {
+    const f = e.fx;
+    if (f.frz > 0) f.frz -= dt;
+    if (f.frzImm > 0) f.frzImm -= dt;
+    if (f.chill && (f.chill.t -= dt) <= 0) f.chill = null;
+    if (f.weak > 0) f.weak -= dt;
+    if (f.widow > 0) f.widow -= dt;
+    if (f.mark > 0) f.mark -= dt;
+    if (f.infect && (f.infect.t -= dt) <= 0) f.infect = null;
+    if (f.pyre && (f.pyre.t -= dt) <= 0) f.pyre = null;
+    if (f.ign) { f.fireAcc = (f.fireAcc || 0) + f.ign.dps * Math.min(dt, f.ign.t); f.fireBy = f.ign.by; if ((f.ign.t -= dt) <= 0) f.ign = null; }
+    if (f.psn) { for (const s of f.psn) { f.psnAcc = (f.psnAcc || 0) + s.dps * Math.min(dt, s.t); f.psnBy = s.by; s.t -= dt; } f.psn = f.psn.filter(s => s.t > 0); if (!f.psn.length) f.psn = null; }
+    if ((f.acc = (f.acc || 0) + dt) < 0.5) return;
+    f.acc = 0;
+    // small amounts carry over to the next half second rather than showing as a string of 1s
+    const deal = (key, by, el, on) => { const v = f[key]; if (!v || (v < 1 && on)) return; f[key] = 0; if (v >= 0.5 && e.hp > 0) this.damage(e, v, this.ents.get(by), false, 'dot:' + el); };
+    deal('fireAcc', f.fireBy, 'fire', !!f.ign);
+    deal('psnAcc', f.psnBy, 'poison', !!f.psn);
+  }
+  slowOf(e) { return e.fx?.chill ? e.fx.chill.k : 0; }
+}

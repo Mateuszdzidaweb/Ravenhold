@@ -1,0 +1,116 @@
+// The simulation's constants and small helpers (split out of shared/sim.js 17 Nov 2026): the creatures (ENEMY), the
+// boss tunings, the safe zones, chat limits, elemental blows. Every part of the Sim (shared/sim/*.js) imports from here.
+import { baseZone } from '../dungeon.js';
+import { LEGENDARIES } from '../items.js';
+import { ACTIVE } from '../skills.js';
+import { ZONES } from '../world.js';
+
+
+// how close a player has to walk to a pile of gold to pick it up without clicking
+export const GOLD_REACH = 1.6;
+
+export const TICK = 1 / 20;
+export const MARK_ARC = { chain: 30 }; // Conductive Mark: hits on a marked enemy arc 30% of the time
+// hits made by Legendary effects (items.js LEGENDARIES): their element, and they set nothing else off (no procs, so no chains of effects)
+export const SRC_EL = { chain: 'lightning', fireburst: 'fire', thunder: 'lightning', shatter: 'frost' };
+export const NO_PROC = new Set(['chain', 'fireburst', 'thunder', 'shatter', 'holy', 'oath']);
+export const ARROW_KINDS = new Set(['single', 'fork', 'cone', 'pierce', 'multishot', 'barrage']);
+// a skill's rank with the +skill levels from gear for its element (items.js: fireSkills, ...)
+export const rankOf = (p, s) => { const r = p.skills[s]; if (!r) return 0; const el = ACTIVE[s]?.el; return r + (el ? p.S?.elSkills?.[el] || 0 : 0); };
+export const rnd = (a, b) => a + Math.random() * (b - a);
+export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+export const INV_SIZE = 40;
+export const SAVE_VERSION = 1;
+export const ARMOUR_SLOTS = ['helmet', 'body', 'gloves', 'boots']; // shown on the character, sent as tier*4+rarity+1
+export const BAR_KEYS = ['rmb', 'k1', 'k2', 'k3', 'k4'];
+
+// kept for the older themes' HUD
+export const SKILLS = { pistol: { name: 'Skill', cd: 6, range: 11, dmg: [38, 50], mana: 25 }, potion: { name: 'Healing Potion', cd: 1, heal: 45 } };
+
+// speed: chase speed in m/s (half the original pace, so fights are slower and readable; players move at 2.64 m/s base)
+// aggro: how close (m) you can get before it notices you and attacks; pack wolves within 7 m of it join in
+// frost / fire: the share of its blows that is frost / fire (17 Nov 2026): armour doesn't stop that part, the resistance does;
+// reach: attack distance; hit: delay from swing to damage; pack: a pack (wolves) or band (bandits) joins a fight together;
+// roar: seconds a bear stands its ground roaring when it first spots you
+export const ENEMY = {
+  bandit: { name: 'Bandit', hp: 60, dmg: [4, 7], speed: 1.6, atkRate: 1.6, xp: 35, aggro: 4, pack: true },
+  captain: { name: 'Bandit Captain', hp: 150, dmg: [7, 11], speed: 1.5, atkRate: 1.8, xp: 110, aggro: 4.5, elite: true, pack: true },
+  // first map: wolves hunt in packs, bears are alone and hit hard
+  wolf: { name: 'Grey Wolf', hp: 36, dmg: [2, 5], speed: 2.1, atkRate: 1.4, xp: 28, aggro: 5, reach: 1.5, hit: 0.28, pack: true },
+  wolf_black: { name: 'Black Wolf', hp: 55, dmg: [3, 6], speed: 2.175, atkRate: 1.3, xp: 36, aggro: 5, reach: 1.55, hit: 0.28, pack: true },
+  dire_wolf: { name: 'Dire Wolf', hp: 95, dmg: [6, 10], speed: 2, atkRate: 1.4, xp: 62, aggro: 5, reach: 1.8, hit: 0.3, pack: true },
+  pack_leader: { name: 'Pack Leader', hp: 190, dmg: [8, 13], speed: 2.05, atkRate: 1.3, xp: 140, aggro: 5.5, reach: 1.9, hit: 0.3, pack: true, elite: true },
+  bear: { name: 'Brown Bear', hp: 150, dmg: [9, 14], speed: 1.45, atkRate: 2.0, xp: 80, aggro: 3.5, reach: 2.1, hit: 0.45, roar: 1.3 },
+  bear_black: { name: 'Black Bear', hp: 170, dmg: [10, 15], speed: 1.5, atkRate: 1.9, xp: 92, aggro: 3.5, reach: 2.1, hit: 0.45, roar: 1.3 },
+  cave_bear: { name: 'Cave Bear', hp: 360, dmg: [15, 23], speed: 1.4, atkRate: 2.2, xp: 240, aggro: 4, reach: 2.5, hit: 0.5, roar: 1.8, elite: true },
+  // the deep wilds (levels 7-15). resist: % less damage from that element (docs/archer-paths.md §4), never more than 25
+  blight_wolf: { name: 'Blighted Wolf', hp: 70, dmg: [4, 7], speed: 2.15, atkRate: 1.3, xp: 40, aggro: 5, reach: 1.6, hit: 0.28, pack: true, resist: { poison: 25 } },
+  frost_wolf: { name: 'Frostfang Wolf', frost: 0.3, hp: 75, dmg: [5, 8], speed: 2.2, atkRate: 1.3, xp: 44, aggro: 5, reach: 1.6, hit: 0.28, pack: true, resist: { frost: 25 } },
+  ash_bear: { name: 'Ashen Bear', fire: 0.4, hp: 175, dmg: [10, 15], speed: 1.5, atkRate: 2.0, xp: 95, aggro: 4, reach: 2.2, hit: 0.45, roar: 1.3, resist: { fire: 25 } },
+  storm_bear: { name: 'Stormhide Bear', hp: 400, dmg: [16, 24], speed: 1.5, atkRate: 2.1, xp: 280, aggro: 4.5, reach: 2.6, hit: 0.5, roar: 1.8, elite: true, resist: { lightning: 25 } },
+  // the Hollow Deep (shared/dungeon.js): cave creatures, and its boss. Levels are set by the player who enters
+  cave_wolf: { name: 'Cave Wolf', hp: 58, dmg: [3, 6], speed: 2.15, atkRate: 1.3, xp: 40, aggro: 6.5, reach: 1.6, hit: 0.28, pack: true },
+  cultist: { name: 'Hollow Cultist', fire: 0.3, hp: 66, dmg: [4, 7], speed: 1.7, atkRate: 1.5, xp: 44, aggro: 6.5, pack: true },
+  brute: { name: 'Hollow Brute', hp: 210, dmg: [9, 14], speed: 1.45, atkRate: 1.9, xp: 120, aggro: 7, reach: 2.0, hit: 0.45, pack: true, elite: true },   // big, slow, hits hard
+  // slams the ground where you stand, charges, and calls cave wolves at two thirds and one third of its life (tickHollow, BOSS_AI)
+  hollow_king: { name: 'The Hollow King', fire: 0.3, hp: 900, dmg: [10, 15], speed: 1.6, atkRate: 1.8, xp: 700, aggro: 16, reach: 2.9, hit: 0.5, roar: 2.0, elite: true, boss: true },
+  // Frostfang Glacier (shared/glacier.js): golems of glacier ice, 25% frost resistance (every archer build works; fire is
+  // best). Tuned 14 Nov 2026 with npm run balance:glacier: a level-15 archer in rare gear should get through with potions
+  shard_golem: { name: 'Shard Golem', frost: 0.3, hp: 60, dmg: [3, 5], speed: 2.3, atkRate: 1.2, xp: 48, aggro: 5.5, reach: 1.7, hit: 0.3, pack: true, resist: { frost: 25 } },
+  ice_golem: { name: 'Ice Golem', frost: 0.4, hp: 220, dmg: [8, 12], speed: 1.25, atkRate: 2.3, xp: 135, aggro: 6, reach: 2.3, hit: 0.5, pack: true, resist: { frost: 25 } },   // slow, heavy blows
+  frost_colossus: { name: 'The Glacial Colossus', frost: 0.4, hp: 1800, dmg: [7, 11], speed: 1.5, atkRate: 2.3, xp: 950, aggro: 18, reach: 3.4, hit: 0.55, roar: 2.0, elite: true, boss: true, resist: { frost: 35 } },
+  // Frostfang Glacier's three guardians (milestone 2, 14 Nov 2026), each holding a Frost Rune; their fights are in BOSS_AI
+  crystal_matron: { name: 'The Crystal Matron', frost: 0.5, hp: 650, dmg: [4, 7], speed: 1.5, atkRate: 1.8, xp: 520, aggro: 9, reach: 2.3, hit: 0.5, elite: true, mini: true, resist: { frost: 25 } },
+  crystal_pillar: { name: 'Crystal Pillar', hp: 70, dmg: [0, 0], speed: 0, atkRate: 99, xp: 20, aggro: 0, reach: 0, hit: 0, still: true, noLoot: true },   // shields the Matron while it stands
+  bridge_warden: { name: 'The Bridge Warden', frost: 0.3, hp: 520, dmg: [9, 13], speed: 1.55, atkRate: 1.9, xp: 560, aggro: 9, reach: 2.5, hit: 0.55, roar: 1.4, elite: true, mini: true, resist: { frost: 25 } },
+  pale_herald: { name: 'The Pale Herald', hp: 480, dmg: [4, 7], speed: 1.8, atkRate: 1.5, xp: 520, aggro: 9, reach: 2.0, hit: 0.4, elite: true, mini: true, resist: { fire: 25 } },
+  rift_stone: { name: 'Rift Stone', hp: 520, dmg: [0, 0], speed: 0, atkRate: 99, xp: 120, aggro: 0, reach: 0, hit: 0, still: true, stone: true },   // shared/rift.js: break it and creatures pour out
+  rime_caster: { name: 'Rime Caster', frost: 0.6, hp: 45, dmg: [5, 8], speed: 2.0, atkRate: 2.6, xp: 60, aggro: 9, reach: 9, hit: 0.3, pack: true, ranged: true, resist: { frost: 25 } },   // keeps its distance and throws ice shards (tickCaster)
+  pale_cultist: { name: 'Pale Cultist', hp: 70, dmg: [3, 5], speed: 2.15, atkRate: 1.3, xp: 55, aggro: 7, reach: 1.7, hit: 0.3, pack: true, resist: { fire: 25 } },   // the Pale King's masked servants
+  warlord: { name: 'Warlord Brannoc', hp: 600, dmg: [13, 20], speed: 1.65, atkRate: 1.5, xp: 450, aggro: 5.5, reach: 1.9, elite: true, resist: { frost: 25 } },
+};
+// the people you escort: walking pace, how far ahead of you they go before waiting, and their (weak) fighting
+export const ESCORT = { speed: 1.7, leash: 6, fightRange: 6, reach: 1.7, atkRate: 1.5, dmg: [2, 4], dmgLvl: 0.5 };
+// once a creature is fighting someone it is a little quicker: chases faster and swings more often (13 Nov 2026)
+export const FIGHT = { speed: 1.2, swing: 0.85 };
+// Town portal (13 Nov 2026): T (or the button at the right of the bottom bar) opens a portal home after a short cast;
+// you step out on the town square beside your end of it, and walking back through it returns you to the spot you left
+// (in the Hollow Deep, to your own copy, which is kept while the portal is open). Then it closes.
+export const TP = { cast: 2.5, life: 900, ring: 3.2 };   // s to cast; s a portal stays open; m from the town spawn to the portal spots
+// inside the walls of Ravenhold (the main map, zone 'town', is the town and the wilds round it) or in the tavern
+export const inTownWalls = p => p.zone === 'tavern' || baseZone(p.zone) === 'home' || (p.zone === 'town' && p.x < 34.5 && Math.abs(p.z) < 34.5);
+export const TREE_VERSION = 2;   // the passive tree's shape; a save from an older one has its points refunded (restore)
+export const SCALE_NEAR = 22;   // m: an idle creature takes the level of the nearest player this close (see scaleTo)
+// every creature has 10% less life than its table says (13 Nov 2026, with weapons 10% stronger: fights were too long)
+export const ENEMY_HP = 0.9;
+// each boss's own fight (milestone 2): the method that runs its abilities while it fights; true = it acted this tick.
+// The Hollow King: slam, charge, calling its pack. The Glacial Colossus (milestone 3): three phases (COLOSSUS)
+export const BOSS_AI = { rime_caster: 'tickCaster', hollow_king: 'tickHollow', frost_colossus: 'tickColossus', crystal_matron: 'tickMatron', bridge_warden: 'tickWarden', pale_herald: 'tickHerald' };
+// the Glacial Colossus's fight (milestone 3, 14 Nov 2026): by his life, three phases.
+// 1 (100-60%): his slam, and icicles: red circles round you, the ice falls ICICLE_T later.
+// 2 (60-30%): ice armour (ARMOUR less damage) until he comes within ARMOUR_REACH of one of his hall's four burning braziers;
+//   it shatters, and forms again ARMOUR_BACK s later.
+// 3 (30-0%): a whiteout every WHITEOUT_EVERY s for WHITEOUT_T s (you see only round yourself), Shard Golems join him, and he
+//   swings faster. After ENRAGE_T s of fighting he rages: every blow ENRAGE_DMG times as hard.
+export const COLOSSUS = { ICICLE_T: 1.2, ICICLE_R: 1.7, ARMOUR: 0.7, ARMOUR_REACH: 2.6, ARMOUR_BACK: 20, WHITEOUT_EVERY: 25, WHITEOUT_T: 8, ENRAGE_T: 420, ENRAGE_DMG: 2.5, FAST: 0.7 };
+// the Rime Caster's ice shard (milestone 4): it aims for AIM s (a red line along the throw), then the shard flies at SPEED
+// m/s up to RANGE m, hitting the first player within R of it; a roll dodges it, walls stop it. It backs off inside BACK m
+export const RIME = { AIM: 0.45, SPEED: 10, RANGE: 11, R: 0.6, BACK: 4.5 };
+// each boss's own named Legendary (shared/items.js LEGENDARIES, `boss`): how often it drops; and the first clear's bonus
+export const BOSS_LEG_CHANCE = { mini: 0.1, boss: 0.15 }, FIRST_CLEAR_XP = 3000;
+export const MATRON_SHIELD = 0.85;   // how much less damage the Crystal Matron takes while any of her pillars stands
+export const PILLAR_REGROW = 30;     // seconds between the pillars she grows back
+export const ZONE_I = Object.fromEntries(Object.keys(ZONES).map((z, i) => [z, i]));   // zone → number, for separate()'s grid
+export const RESPAWN = 300; // seconds before a slain creature returns to its spot (5 minutes)
+// XP to the next level. Creatures give XP growing with their level, and they scale to yours, so kills per level used to
+// barely rise (26 black wolves at level 40). Since 14 Nov 2026 the climb steepens: about the same to level 5, twice the
+// kills at 20, nearly five times at 40 (123 black wolves a level).
+export const xpNeed = lvl => Math.round(100 * Math.pow(lvl, 1.25) * (1 + Math.pow((lvl - 1) / 18, 1.7)));
+export const SAFE = (z, x) => z === 'tavern' || baseZone(z) === 'home' || (z === 'town' && x < 33.5); // inside the walls (and indoors): no PvP
+// your house (17 Nov 2026): your own copy of the 'home' zone, so nobody else walks in (the server shows it as 'home' to you, 'away' to others)
+// elemental blows (17 Nov 2026: frost, then fire): the elemental part skips armour. To keep every fight as hard as it was for
+// someone with typical armour (ELEM_DR0: what an archer in rare gear stops, measured 17 Nov 2026: 0.31 at levels 8-12, 0.32 at
+// 15-22) and no resistance, such a blow is scaled by this; resistance only helps
+export const ELEM_DR0 = 0.32, ELEM_K = f => 1 / ((1 - f) + f / (1 - ELEM_DR0));
+export const CHAT = { len: 160, max: 5, per: 8 };   // chat: longest message, and at most `max` messages per `per` seconds each (17 Nov 2026)
+export const homeZone = p => 'home~' + (String(p.id).replace(/\D/g, '') || '0');

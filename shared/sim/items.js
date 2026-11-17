@@ -1,0 +1,154 @@
+// The bag, worn gear, vendors, the forge, salvage, crafting stones, potions and dropping loot.
+// Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
+// and they call each other and the rest of it as before.
+import { baseZone } from '../dungeon.js';
+import { POTION_TIERS, POTION_TIME, SLOTS, STASH_SIZE, STASH_TABS, STASH_TAB_COST, STONES, STONE_STACK, addAffix, affixRoom, affixTier, beltCap, buyPrice, canEquip, canForge, canReroll, canSalvage, canStash, canStone, forgeChance, forgeCost, forgeMats, genPotion, itemName, itemQuality, potionAmount, potionTier, raiseRarity, randomAffixes, removeAffix, rerollAffixes, rerollCost, rerollValues, salvageYield, sellPrice, upOf } from '../items.js';
+import { walkable } from '../path.js';
+import { STASH, VENDORS } from '../world.js';
+import { INV_SIZE, rnd } from './common.js';
+
+export class ItemsPart {
+  // ------------------------------------------------------------ inventory / vendors
+  invOp(p, m) {
+    // places: the bag ({c:'inv', i}), what you wear ({c:'eq', i: slot}) and the stash ({c:'st', t: tab, i}), only at the chest
+    const ST = this.stashOf(p), deny = msg => this.events.push({ e: 'deny', id: p.id, msg });
+    const get = a => a.c === 'inv' ? p.inv[a.i] : a.c === 'eq' ? p.equip[a.i] : a.c === 'st' ? ST.tabs[a.t][a.i] : null;
+    const set = (a, v) => { if (a.c === 'inv') p.inv[a.i] = v; else if (a.c === 'st') ST.tabs[a.t][a.i] = v; else p.equip[a.i] = v; };
+    const valid = a => a && ((a.c === 'inv' && a.i >= 0 && a.i < INV_SIZE) || (a.c === 'eq' && SLOTS.includes(a.i)) || (a.c === 'st' && ST && Number.isInteger(a.t) && a.t >= 0 && a.t < ST.tabs.length && Number.isInteger(a.i) && a.i >= 0 && a.i < STASH_SIZE));
+    const fits = (it, a) => !it || a.c === 'inv' || (a.c === 'st' && canStash(it)) || (it.slot === a.i && canEquip(it, p.cls, p.level));
+    const nearVendor = v => { const V = VENDORS.find(x => x.id === v); return V && p.zone === 'town' && Math.hypot(p.x - V.x, p.z - V.z) < 4.5 ? V : null; };
+    const nearStash = () => baseZone(p.zone) === STASH.zone;   // anywhere in your house: it's yours alone
+    const touched = (...a) => { if (a.some(x => x?.c === 'st')) this.stashChanged(p); };
+    if ([m.a, m.b].some(a => a?.c === 'st') || m.op === 'deposit' || m.op === 'withdraw' || m.op === 'stashTab') {   // anything in the stash: only at the chest
+      if (!ST) return deny('You have no stash here');
+      if (!nearStash()) return deny('Your stash is in your house, by the market square');
+    }
+    if (m.op === 'move') {
+      if (!valid(m.a) || !valid(m.b)) return;
+      const A = get(m.a), B = get(m.b); if (!A) return;
+      if (A.slot === 'stone' && B) {   // a stone dropped on a stack of its kind (they merge), another kind (they swap) or an item (it works on it)
+        if (B.slot === 'stone' && B.base === A.base) { const n = Math.min(A.qty, STONE_STACK - B.qty); if (n <= 0) return; B.qty += n; A.qty -= n; if (A.qty <= 0) set(m.a, null); p.dirty = true; touched(m.a, m.b); return; }
+        if (B.slot !== 'stone') { this.useStone(p, m.a, A, m.b, B, m.key, () => set(m.a, null)); touched(m.a, m.b); return; }
+      }
+      if ((m.a.c === 'st' || m.b.c === 'st') && (!fits(A, m.b) || !fits(B, m.a))) return deny([A, B].some(x => x?.slot === 'potion') ? 'Potions stay on your belt' : 'That cannot go in the stash');
+      if (A.slot === 'stone' && m.b.c === 'eq') { this.events.push({ e: 'deny', id: p.id, msg: `Drop the ${A.name} on an item` }); return; }
+      if (!fits(A, m.b) || !fits(B, m.a)) { this.events.push({ e: 'deny', id: p.id, msg: !canEquip(A, p.cls, p.level) ? (A.lvl > p.level ? `Requires level ${A.lvl}` : 'Your class cannot use this') : 'Cannot place there' }); return; }
+      // two-handed weapons and shields exclude each other
+      if (m.b.c === 'eq' && m.b.i === 'weapon' && (A.base === 'sword2' || A.base === 'hammer' || A.base === 'bow' || A.base === 'crossbow') && p.equip.offhand) {
+        if (!this.addToInv(p, p.equip.offhand)) return; p.equip.offhand = null;
+      }
+      if (m.b.c === 'eq' && m.b.i === 'offhand' && p.equip.weapon && ['sword2', 'hammer', 'bow', 'crossbow'].includes(p.equip.weapon.base)) { this.events.push({ e: 'deny', id: p.id, msg: 'Needs a one-handed weapon' }); return; }
+      set(m.a, B); set(m.b, A); this.recalc(p); touched(m.a, m.b);
+      if (m.b.c === 'eq' || m.a.c === 'eq') this.qEvent(p, 'equip');
+    } else if (m.op === 'stone') {   // a Sealstone, after choosing the affix to keep in the picker
+      if (!valid(m.a) || !valid(m.b)) return; const A = get(m.a), B = get(m.b); if (A?.slot !== 'stone' || !B) return;
+      this.useStone(p, m.a, A, m.b, B, m.key, () => set(m.a, null)); touched(m.a, m.b);
+    } else if (m.op === 'deposit') {   // right-click in the bag at the stash: into the open tab (stones onto their stacks first), else any tab with room
+      const A = p.inv[m.i]; if (!A || !Number.isInteger(m.i)) return; if (!canStash(A)) return deny(A.slot === 'potion' ? 'Potions stay on your belt' : 'That cannot go in the stash');
+      const t0 = Number.isInteger(m.tab) && m.tab >= 0 && m.tab < ST.tabs.length ? m.tab : 0, order = [t0, ...ST.tabs.keys()].filter((t, k, a) => a.indexOf(t) === k);
+      if (A.slot === 'stone') for (const t of order) for (const B of ST.tabs[t]) if (A.qty > 0 && B?.slot === 'stone' && B.base === A.base && B.qty < STONE_STACK) { const n = Math.min(A.qty, STONE_STACK - B.qty); B.qty += n; A.qty -= n; }
+      if (A.qty === 0) { p.inv[m.i] = null; p.dirty = true; this.stashChanged(p); return; }
+      for (const t of order) { const j = ST.tabs[t].indexOf(null); if (j >= 0) { ST.tabs[t][j] = A; p.inv[m.i] = null; p.dirty = true; this.stashChanged(p); return; } }
+      p.dirty = true; this.stashChanged(p); deny('Your stash is full');
+    } else if (m.op === 'withdraw') {   // right-click in the stash: into the bag (stones onto their stacks first)
+      const a = { c: 'st', t: m.tab, i: m.i }; if (!valid(a)) return; const A = get(a); if (!A) return;   // (`tab`, not `t`: that's the message's type)
+      if (A.slot === 'stone') { const r = this.addToInv(p, A); if (r === true) set(a, null); else if (r === false) return deny('Inventory full'); }
+      else { const j = p.inv.indexOf(null); if (j < 0) return deny('Inventory full'); p.inv[j] = A; set(a, null); }
+      p.dirty = true; this.stashChanged(p);
+    } else if (m.op === 'stashTab') {   // buy the next tab
+      const n = ST.tabs.length; if (n >= STASH_TABS) return deny('Your stash has every tab');
+      const cost = STASH_TAB_COST[n]; if (p.gold < cost) return deny(`A new stash tab costs ${cost} gold`);
+      p.gold -= cost; ST.tabs.push(new Array(STASH_SIZE).fill(null)); p.dirty = true; this.stashChanged(p);
+      this.events.push({ e: 'stashtab', id: p.id, n: ST.tabs.length, cost });
+    } else if (m.op === 'equip') { // right-click: send to its slot
+      const A = p.inv[m.i]; if (!A) return;
+      if (A.slot === 'potion') return this.drink(p, A.base);
+      if (A.slot === 'stone') { this.events.push({ e: 'deny', id: p.id, msg: `Drag the ${A.name} onto an item` }); return; }
+      this.invOp(p, { op: 'move', a: { c: 'inv', i: m.i }, b: { c: 'eq', i: A.slot } });
+    } else if (m.op === 'unequip') {
+      const A = p.equip[m.slot]; if (!A) return; const i = p.inv.indexOf(null); if (i < 0) return;
+      p.inv[i] = A; p.equip[m.slot] = null; this.recalc(p);
+    } else if (m.op === 'drop') {
+      if (!valid(m.a)) return; const A = get(m.a); if (!A) return; set(m.a, null); this.recalc(p);
+      this.dropLoot(p.zone, p.x + rnd(-0.6, 0.6), p.z + rnd(-0.6, 0.6), { item: A });
+    } else if (m.op === 'sell') {
+      if (!nearVendor(m.v)) return; const A = p.inv[m.i]; if (!A) return;
+      if (A.slot === 'stone') { this.events.push({ e: 'deny', id: p.id, msg: 'Stones cannot be sold' }); return; }
+      p.inv[m.i] = null; p.gold += sellPrice(A); p.dirty = true; this.events.push({ e: 'gold', id: p.id, amt: sellPrice(A), why: 'sold' });
+    } else if (m.op === 'forge') {   // Oswin's anvil: pay, roll; success +1, failure -1 (shared/items.js FORGE)
+      const deny = msg => this.events.push({ e: 'deny', id: p.id, msg });
+      if (!nearVendor('smith')) return deny('Stand at Oswin the Smith to use the forge');
+      if (!valid(m.a)) return; const A = get(m.a); if (!canForge(A)) return deny(A && upOf(A) >= 9 ? 'That item is fully forged' : 'That cannot be forged');
+      const cost = forgeCost(A), need = forgeMats(A), have = p.mats; if (p.gold < cost) return deny(`Forging costs ${cost} gold`);
+      if (have.scrap < need.scrap) return deny(`Forging needs ${need.scrap} Iron Scrap (you have ${have.scrap})`);
+      if (have.gstone < need.gstone) return deny(`Forging needs ${need.gstone} Golden Stone${need.gstone > 1 ? 's' : ''} (you have ${have.gstone})`);
+      const before = upOf(A), ok = Math.random() * 100 < forgeChance(A); p.gold -= cost; have.scrap -= need.scrap; have.gstone -= need.gstone;
+      A.up = ok ? before + 1 : Math.max(0, before - 1); if (!A.up) delete A.up;
+      if (m.a.c === 'eq') this.recalc(p); p.dirty = true;
+      this.events.push({ e: 'forge', id: p.id, ok, from: before, up: upOf(A), name: itemName(A), cost, uid: A.uid });
+    } else if (m.op === 'salvage' || m.op === 'salvageAll') {   // Oswin breaks gear down into materials (shared/items.js salvageYield)
+      const deny = msg => this.events.push({ e: 'deny', id: p.id, msg });
+      if (!nearVendor('smith')) return deny('Stand at Oswin the Smith to salvage');
+      const idx = m.op === 'salvage' ? (Number.isInteger(m.i) && m.i >= 0 && m.i < p.inv.length ? [m.i] : []) : p.inv.map((it, i) => i).filter(i => canSalvage(p.inv[i]) && p.inv[i].rarity <= 1);   // "all": every Normal and Rare in the bag
+      const got = { scrap: 0, gstone: 0, n: 0 };
+      for (const i of idx) { const it = p.inv[i]; if (!canSalvage(it)) continue; const y = salvageYield(it);
+        got.scrap += y.scrap; got.gstone += y.gstone + (Math.random() < y.chance ? 1 : 0); got.n++; p.inv[i] = null; }
+      if (!got.n) return deny(m.op === 'salvage' ? 'That cannot be salvaged' : 'No Normal or Rare items in your bag');
+      p.mats.scrap += got.scrap; p.mats.gstone += got.gstone; p.dirty = true;
+      this.events.push({ e: 'salvage', id: p.id, ...got });
+    } else if (m.op === 'reroll') {   // Oswin rolls every affix of an item again, within its range (shared/items.js rerollValues)
+      const deny = msg => this.events.push({ e: 'deny', id: p.id, msg });
+      if (!nearVendor('smith')) return deny('Stand at Oswin the Smith to use the forge');
+      if (!valid(m.a)) return; const A = get(m.a); if (!A || !canReroll(A)) return deny('That item has nothing to reroll');
+      const cost = rerollCost(A); if (p.gold < cost) return deny(`Rerolling costs ${cost} gold`);
+      const from = itemQuality(A); p.gold -= cost; rerollValues(A);
+      if (m.a.c === 'eq') this.recalc(p); p.dirty = true;
+      this.events.push({ e: 'reroll', id: p.id, from, to: itemQuality(A), name: itemName(A), cost, uid: A.uid });
+    } else if (m.op === 'buy') {
+      const V = nearVendor(m.v); if (!V) return;
+      // Mira's potions: [Small healing, Small mana, Medium healing, Medium mana, Large healing, Large mana]
+      const tier = V.kind === 'potions' ? (m.i >> 1) + 1 : 0, it = V.kind === 'potions' ? POTION_TIERS[tier - 1] && genPotion(m.i % 2 ? 'mp_potion' : 'hp_potion', 1, tier) : p.vendor[m.i]; if (!it) return;
+      if (tier && p.level < POTION_TIERS[tier - 1].lvl) { this.events.push({ e: 'deny', id: p.id, msg: `${POTION_TIERS[tier - 1].size} bottles from level ${POTION_TIERS[tier - 1].lvl}` }); return; }
+      const price = buyPrice(it); if (p.gold < price) { this.events.push({ e: 'deny', id: p.id, msg: 'Not enough gold' }); return; }
+      if (this.addToInv(p, it) !== true) { this.events.push({ e: 'deny', id: p.id, msg: it.slot === 'potion' ? `Your belt holds ${beltCap(p.equip, it.base)} ${it.base === 'hp_potion' ? 'healing' : 'mana'} potions` : 'Inventory full' }); return; }
+      if (tier) p.ptier[it.base] = Math.max(p.ptier[it.base] || 1, tier);   // that's your size now
+      p.gold -= price; if (V.kind !== 'potions') p.vendor.splice(m.i, 1); p.dirty = true;
+    }
+  }
+  // a crafting stone used on an item (shared/items.js STONES): one stone from the stack when it does something (a Crownstone
+  // that crumbles is used up too); nothing is used when it can't work on that item. `key`: the affix a Sealstone keeps
+  useStone(p, from, A, to, B, key, clear = () => { if (from.c === 'inv') p.inv[from.i] = null; }) {   // clear: empties the stone's cell once the stack is used up
+    const deny = msg => this.events.push({ e: 'deny', id: p.id, msg }), kind = A.base, S = STONES[kind];
+    if (!S) return; if (!canStone(B)) return deny(`A ${S.name} works only on gear`);
+    const ev = { e: 'stone', id: p.id, kind, uid: B.uid };
+    if (kind === 'wyrd') { rerollAffixes(B, p.cls); ev.res = 'reroll'; }
+    else if (kind === 'seal') { if (!randomAffixes(B).includes(key)) return deny('Choose the affix to keep'); rerollAffixes(B, p.cls, key); ev.res = 'seal'; ev.k = key; ev.v = B.mods[key]; }
+    else if (kind === 'graft') { if (affixRoom(B) <= 0) return deny(B.rarity === 0 ? 'A Normal item holds 1 affix: a Crownstone makes it Rare' : 'That item has no room for another affix'); const k = addAffix(B, p.cls); if (!k) return deny('No affix left that it could take'); ev.res = 'add'; ev.k = k; ev.v = B.mods[k]; }
+    else if (kind === 'hollow') { const v0 = { ...B.mods }, k = removeAffix(B); if (!k) return deny('That item has no affix a Hollowstone can take'); ev.res = 'remove'; ev.k = k; ev.v = v0[k]; }
+    else if (kind === 'crown') { if (B.rarity >= 2 || B.leg || B.set) return deny('A Crownstone works on Normal and Rare items'); const r = raiseRarity(B, p.cls); ev.res = r === 0 ? 'crumble' : r === 1 ? 'rare' : 'unique'; }
+    A.qty--; if (A.qty <= 0) clear();
+    if (to.c === 'eq') this.recalc(p); p.dirty = true;
+    if (ev.k && ev.res === 'add') ev.t = affixTier(B, ev.k);
+    if (ev.res === 'reroll' || ev.res === 'seal' || ev.res === 'rare' || ev.res === 'unique') ev.ts = randomAffixes(B).filter(k => k !== ev.k).map(k => affixTier(B, k)).filter(Boolean).sort();   // the new rolls' tiers, best first
+    this.events.push({ ...ev, name: itemName(B), r: B.rarity, n: Object.keys(B.mods).length, left: Math.max(0, A.qty) });
+  }
+  drink(p, base) {
+    if (p.potCd > 0 || p.hp <= 0) return;
+    let i = -1; p.inv.forEach((x, j) => { if (x && x.base === base && (i < 0 || potionTier(x) > potionTier(p.inv[i]))) i = j; });   // the biggest bottle first
+    if (i < 0) { this.events.push({ e: 'deny', id: p.id, msg: base === 'hp_potion' ? 'No healing potions' : 'No mana potions' }); return; }
+    const it = p.inv[i]; it.qty--; if (it.qty <= 0) p.inv[i] = null; p.potCd = 0.8; p.dirty = true;
+    this.qEvent(p, 'potion');
+    // it restores over POTION_TIME seconds (the light part of the bar on screen); another drunk meanwhile adds to it
+    const H = base === 'hp_potion' ? (p.hotHp ||= { left: 0, rate: 0 }) : (p.hotMp ||= { left: 0, rate: 0 }), amt = potionAmount(it, base === 'hp_potion' ? p.maxHp : p.maxMp);
+    const R = p.S.leg?.remedy;   // The Bitter Remedy: 40% faster, and Chill shaken off and kept off for 4 s
+    H.left += amt; H.rate = Math.max(H.rate, H.left / (POTION_TIME / (R ? 1.4 : 1)));
+    if (R) { if (p.fx?.chill) { p.fx.chill = null; this.events.push({ e: 'fx', id: p.id, k: 'unchill' }); } p.chillProof = this.time + 4; }
+    this.events.push({ e: base === 'hp_potion' ? 'heal' : 'mana', id: p.id, amt });
+  }
+  dropLoot(zone, x, z, d) {
+    const g = this.grids[zone]; if (!walkable(g, x, z)) { x += rnd(-0.5, 0.5); z += rnd(-0.5, 0.5); }
+    const id = 'l' + this.nextId++, l = { id, zone, x, z, ...d, t: d.rune ? 1e9 : 180 }; this.loot.set(id, l);
+    this.events.push({ e: 'drop', id, x, z, r: d.item ? d.item.rarity : d.rune ? 3 : -1, ...(d.item && d.item.slot !== 'potion' && d.item.slot !== 'stone' ? { g: 1 } : {}) });   // g: gear (the client's loot filter)
+    return l;
+  }
+}
