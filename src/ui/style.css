@@ -400,10 +400,10 @@ body.help-open .world-dark .help, .world-dark body.help-open .help { display: bl
 .cw-invhead .cnt, .cw-invhead .gold { display: flex; align-items: center; gap: 5px; font: 500 14px 'Alegreya Sans'; color: #d8ccb0; letter-spacing: 0; text-transform: none; } .cw-invhead .gold { color: #f2d24a; padding-left: 12px; border-left: 1px solid #3a3022; } .cw-invhead .gold svg { width: 20px; height: 20px; }
 .cw-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .cw-filters { display: flex; gap: 2px; flex: 1; }
-.cw-filters button { height: 30px; min-width: 30px; padding: 0 5px; display: flex; align-items: center; justify-content: center; gap: 4px; background: #0b0a08; border: 1px solid #2e2618; color: #c8b890; font: 600 12px 'Alegreya Sans'; cursor: pointer; }
-.cw-filters button svg { width: 20px; height: 20px; } .cw-filters button .mi { width: 13px; height: 13px; }
+.cw-filters button { height: 30px; min-width: 28px; padding: 0 4px; display: flex; align-items: center; justify-content: center; gap: 4px; background: #0b0a08; border: 1px solid #2e2618; color: #c8b890; font: 600 12px 'Alegreya Sans'; cursor: pointer; }
+.cw-filters button svg { width: 19px; height: 19px; } .cw-filters button .mi { width: 13px; height: 13px; }
 .cw-filters button.sel { border-color: #c8a25a; background: #2a2216; color: #f0d49a; box-shadow: 0 0 8px #c8a25a44; } .cw-filters button:hover { border-color: #8a6a3a; }
-.cw-search { display: flex; align-items: center; gap: 6px; width: 120px; height: 30px; padding: 0 8px; background: #070605; border: 1px solid #3a3022; color: #8a7e66; }
+.cw-search { display: flex; align-items: center; gap: 6px; width: 120px; min-width: 92px; flex-shrink: 0.4; height: 30px; padding: 0 8px; background: #070605; border: 1px solid #3a3022; color: #8a7e66; }
 .cw-search input { width: 100%; background: none; border: none; outline: none; color: #e8dcc0; font: 13px 'Alegreya Sans'; }
 .cw-sort { height: 30px; background: #0b0a08; border: 1px solid #3a3022; color: #d8ccb0; font: 13px 'Alegreya Sans'; padding: 0 4px; }
 .cw .cw-bag { grid-template-columns: repeat(8, 56px); gap: 6px; justify-content: space-between; overflow-y: auto; padding-right: 2px; scrollbar-width: thin; scrollbar-color: #5a4a32 #0a0907; }

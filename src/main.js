@@ -349,6 +349,7 @@ function lootMesh(l) {
   else if (b === 'shield') add(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 12), 0, 0.03, 0);
   else if (b === 'helmet') add(new THREE.SphereGeometry(0.16, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0, 0);
   else if (b === 'amulet') add(new THREE.TorusGeometry(0.12, 0.015, 4, 12), 0, 0.02, 0, Math.PI / 2);
+  else if (b === 'belt') { add(new THREE.TorusGeometry(0.17, 0.03, 3, 14), 0, 0.03, 0, Math.PI / 2); add(new THREE.BoxGeometry(0.08, 0.03, 0.1), 0.17, 0.05, 0); }   // a coiled strap and its buckle
   else add(new THREE.BoxGeometry(0.4, 0.08, 0.32), 0, 0.04, 0);
   if (l.r >= 2) { const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.18, 4, 8, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(RARITY[l.r].color).multiplyScalar(1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 2; g.add(beam); }
   return g;

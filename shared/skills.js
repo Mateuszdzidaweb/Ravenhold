@@ -150,7 +150,8 @@ export const STAT_LABEL = {
   life: v => `+${v} maximum Life`, mana: v => `+${v} maximum Mana`, armor: v => `+${v} Armour`, dmgPct: v => `+${v}% increased Damage`, flatDmg: v => `Adds +${v} Damage`,
   asPct: v => `+${v}% Attack Speed`, crit: v => `+${v}% Critical Chance`, critMulti: v => `+${v}% Critical Multiplier`, msPct: v => `+${v}% Movement Speed`,
   mf: v => `+${v}% Rarity of Items found`, gf: v => `+${v}% Gold found`, manaRegen: v => `+${v} Mana Regeneration`, regen: v => `+${v} Life Regeneration`,
-  stamina: v => `+${v} maximum Stamina`, stRegen: v => `+${v} Stamina Regeneration`,
+  stamina: v => `+${v} maximum Stamina`, stRegen: v => `+${v} Stamina Regeneration`, stRegenPct: v => `+${v}% Stamina Regeneration`,
+  hpPots: v => `+${v} Healing Potions on the belt`, mpPots: v => `+${v} Mana Potions on the belt`,
   str: v => `+${v} Strength`, dex: v => `+${v} Dexterity`, int: v => `+${v} Intelligence`, allAttr: v => `+${v} to all Attributes`,
   lifePct: v => `+${v}% maximum Life`, armorPct: v => `+${v}% Armour`, statusDur: v => `+${v}% Status duration`,
   fireDmg: v => `+${v}% Fire Damage`, lightDmg: v => `+${v}% Lightning Damage`, psnDmg: v => `+${v}% Poison Damage`, frostDmg: v => `+${v}% Frost Damage`,
@@ -180,7 +181,7 @@ export function computeStats(p) {
   const at = k => Math.floor((C.attr?.[k]?.[0] || 0) + (C.attr?.[k]?.[1] || 0) * (p.level - 1) + (add[k] || 0) + (add.allAttr || 0));   // whole points
   const str = at('str'), dex = at('dex'), int = at('int'), isRanged = !!(w && BASES_RANGED.includes(w.base));
   let armor = C.armor + (add.armor || 0);
-  for (const sl of ['helmet', 'body', 'gloves', 'boots', 'offhand']) { const it = p.equip?.[sl]; if (it?.stats.armor) armor += forged(it).armor ?? (it.stats.armor - (it.mods.armor || 0)); }   // base armour, with its forge level
+  for (const sl of ['helmet', 'body', 'gloves', 'boots', 'offhand', 'belt']) { const it = p.equip?.[sl]; if (it?.stats.armor) armor += forged(it).armor ?? (it.stats.armor - (it.mods.armor || 0)); }   // base armour, with its forge level
   armor *= 1 + str * ATTR.str.armorPct / 100;                                                            // Strength
   armor = Math.max(0, armor * (1 + (add.armorPct || 0) / 100));                                           // keystones: ± % armour
   const dmgMul = 1 + ((add.dmgPct || 0) + (isRanged ? dex * ATTR.dex.rangedDmg : str * ATTR.str.meleeDmg)) / 100;   // Dexterity for bows, Strength in melee
@@ -199,7 +200,7 @@ export function computeStats(p) {
     crit: Math.min(75, +(5 + (add.crit || 0) + dex * ATTR.dex.crit).toFixed(1)), critMulti: 150 + (add.critMulti || 0),
     ms: +(2.85 * (1 + (add.msPct || 0) / 100)).toFixed(2), // base walking pace 2.85 m/s; boots, necklaces and Agility raise it
     regen: +(1 + (add.regen || 0)).toFixed(1), manaRegen: +(1.5 + (add.manaRegen || 0) + int * ATTR.int.manaRegen).toFixed(1), // base 1.5 mana a second (2.8 before 15 Nov 2026: mana came back too fast)
-    maxSt: Math.round(STAMINA.max + (add.stamina || 0)), stRegen: +(STAMINA.regen + (add.stRegen || 0)).toFixed(1),   // stamina: what rolling spends
+    maxSt: Math.round(STAMINA.max + (add.stamina || 0)), stRegen: +((STAMINA.regen + (add.stRegen || 0)) * (1 + (add.stRegenPct || 0) / 100)).toFixed(1),   // stamina: what rolling spends
     lifeOnHit: add.lifeOnHit || 0, mf: add.mf || 0, gf: add.gf || 0,
     block: sh ? Math.min(60, sh.stats.block || 0) : 0,   // a shield's own block bonus is already in its stats
     // the archer's elements (items: EL_STATS): % more damage, resistance ignored, skill levels; and status tweaks

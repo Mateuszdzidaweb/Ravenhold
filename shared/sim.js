@@ -7,7 +7,7 @@ import { CHEST, CHEST_RULES, chestLoot } from './chests.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, questRewardItem } from './quests.js';
 import { findPath, walkable, toCell, nearestFree, cellCenter, lineOfSight } from './path.js';
 import { CAVE, baseZone, DUNGEONS, dungeonOf } from './dungeon.js';
-import { BELT, POTION_TIERS, POTION_TIME, potionAmount, potionTier, MATS, canSalvage, salvageYield, forgeMats } from './items.js';
+import { BELT, beltCap, POTION_TIERS, POTION_TIME, potionAmount, potionTier, MATS, canSalvage, salvageYield, forgeMats } from './items.js';
 import { LEGENDARIES, SLOTS, BASES, genItem, genPotion, canForge, forgeCost, forgeChance, upOf, itemName, rollLoot, vendorStock, canEquip, sellPrice, buyPrice, POTIONS, canReroll, rerollCost, rerollValues, itemQuality } from './items.js';
 import { CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, computeStats, armourDR, aimOf, respecCost, hasTreePicks, PATH_LEVELS, PATHS, TALENT, MASTERY, masteries, canPickPath } from './skills.js';
 
@@ -742,14 +742,14 @@ export class Sim {
     if (s.qstate && typeof s.qstate === 'object') for (const [k, st] of Object.entries(s.qstate)) if (QUESTS[k] && !p.quests[k] && st && typeof st === 'object')
       p.qstate[k] = { s: num(st.s, 0, 0, QUESTS[k].steps.length), n: num(st.n, 0), got: Array.isArray(st.got) ? st.got.filter(Number.isInteger) : [] };
     if (Array.isArray(s.inv)) { p.inv = new Array(INV_SIZE).fill(null); s.inv.slice(0, INV_SIZE).forEach((it, i) => { if (it && typeof it === 'object') p.inv[i] = it; }); }
-    // the potion belt (15 Nov 2026): a save from before it may carry more than BELT of a kind; the rest are sold for you
+    if (s.equip && typeof s.equip === 'object') for (const k of SLOTS) p.equip[k] = s.equip[k] && typeof s.equip[k] === 'object' ? s.equip[k] : null;   // before the belt check: a worn belt holds more
+    // the potion belt (15 Nov 2026): a save from before it may carry more than fits (BELT, plus a worn belt's bonus); the rest are sold for you
     for (const base of ['hp_potion', 'mp_potion']) { let have = 0;
-      for (let i = 0; i < p.inv.length; i++) { const it = p.inv[i]; if (!it || it.base !== base) continue; it.tier = potionTier(it); const keep = Math.max(0, Math.min(it.qty, BELT - have));
+      for (let i = 0; i < p.inv.length; i++) { const it = p.inv[i]; if (!it || it.base !== base) continue; it.tier = potionTier(it); const keep = Math.max(0, Math.min(it.qty, beltCap(p.equip, base) - have));
         if (keep < it.qty) p.gold += sellPrice({ ...it, qty: it.qty - keep }); have += keep; if (keep) it.qty = keep; else p.inv[i] = null; } }
     if (s.mats && typeof s.mats === 'object') p.mats = { scrap: num(s.mats.scrap, 0), gstone: num(s.mats.gstone, 0) };
     if (s.ptier && typeof s.ptier === 'object') for (const b of ['hp_potion', 'mp_potion']) p.ptier[b] = num(s.ptier[b], 1, 1, POTION_TIERS.length);
     for (const it of p.inv) if (it?.slot === 'potion') p.ptier[it.base] = Math.max(p.ptier[it.base] || 1, potionTier(it));   // at least the size you carry
-    if (s.equip && typeof s.equip === 'object') for (const k of SLOTS) p.equip[k] = s.equip[k] && typeof s.equip[k] === 'object' ? s.equip[k] : null;
     if (s.skills && typeof s.skills === 'object') { p.skills = {}; for (const [k, r] of Object.entries(s.skills)) if (ACTIVE[k]?.cls === p.cls) p.skills[k] = num(r, 1, 1, MAX_RANK); }
     if (s.bar && typeof s.bar === 'object') for (const k of BAR_KEYS) p.bar[k] = p.skills[s.bar[k]] ? s.bar[k] : null;
     p.skillPts = num(s.skillPts, 0, 0, 200);
@@ -785,11 +785,11 @@ export class Sim {
   }
   removePlayer(id) { const pl = this.ents.get(id); if (pl?.dg) this.endDungeon(pl.dg); this.ents.delete(id); for (const e of [...this.ents.values()]) { if (e.aggro === id) e.aggro = null; if (e.kind === 'escort' && e.owner === id) this.ents.delete(e.id); } }
   recalc(p) { p.S = computeStats(p); p.maxHp = p.S.maxHp; p.maxMp = p.S.maxMp; p.maxSt = p.S.maxSt; p.hp = Math.min(p.hp ?? p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp); p.st = Math.min(p.st ?? p.maxSt, p.maxSt); p.dirty = true; }
-  // potions go on the belt: at most BELT of each kind (any sizes together). Returns true when all of it went in; 'part'
+  // potions go on the belt: at most BELT of each kind (any sizes together), more with a belt worn (beltCap). Returns true when all of it went in; 'part'
   // when only some did (the rest stays in `it`, which then holds what's left over); false when none did
   addToInv(p, it) {
     if (it.slot === 'potion') {
-      const room = BELT - this.potCount(p, it.base); if (room <= 0) return false;
+      const room = beltCap(p.equip, it.base) - this.potCount(p, it.base); if (room <= 0) return false;
       const n = Math.min(it.qty, room), st = p.inv.find(x => x && x.base === it.base && potionTier(x) === potionTier(it));
       if (st) st.qty += n; else { const i = p.inv.indexOf(null); if (i < 0) return false; p.inv[i] = { ...it, qty: n, uid: it.qty > n ? it.uid + 'b' : it.uid }; }
       p.dirty = true; if (n < it.qty) { it.qty -= n; return 'part'; } return true;
@@ -930,7 +930,7 @@ export class Sim {
       const tier = V.kind === 'potions' ? (m.i >> 1) + 1 : 0, it = V.kind === 'potions' ? POTION_TIERS[tier - 1] && genPotion(m.i % 2 ? 'mp_potion' : 'hp_potion', 1, tier) : p.vendor[m.i]; if (!it) return;
       if (tier && p.level < POTION_TIERS[tier - 1].lvl) { this.events.push({ e: 'deny', id: p.id, msg: `${POTION_TIERS[tier - 1].size} bottles from level ${POTION_TIERS[tier - 1].lvl}` }); return; }
       const price = buyPrice(it); if (p.gold < price) { this.events.push({ e: 'deny', id: p.id, msg: 'Not enough gold' }); return; }
-      if (this.addToInv(p, it) !== true) { this.events.push({ e: 'deny', id: p.id, msg: it.slot === 'potion' ? `Your belt holds ${BELT} ${it.base === 'hp_potion' ? 'healing' : 'mana'} potions` : 'Inventory full' }); return; }
+      if (this.addToInv(p, it) !== true) { this.events.push({ e: 'deny', id: p.id, msg: it.slot === 'potion' ? `Your belt holds ${beltCap(p.equip, it.base)} ${it.base === 'hp_potion' ? 'healing' : 'mana'} potions` : 'Inventory full' }); return; }
       if (tier) p.ptier[it.base] = Math.max(p.ptier[it.base] || 1, tier);   // that's your size now
       p.gold -= price; if (V.kind !== 'potions') p.vendor.splice(m.i, 1); p.dirty = true;
     }
@@ -1566,7 +1566,7 @@ export class Sim {
         else { const got = this.addToInv(p, l.item);
           if (got === true) { this.loot.delete(l.id); this.events.push({ e: 'picked', id: p.id, n: itemName(l.item), r: l.item.rarity }); }
           else if (got === 'part') this.events.push({ e: 'picked', id: p.id, n: itemName(l.item) + ' (your belt is full)', r: 0 });
-          else this.events.push({ e: 'deny', id: p.id, msg: l.item.slot === 'potion' ? `Your belt holds ${BELT} ${l.item.base === 'hp_potion' ? 'healing' : 'mana'} potions` : 'Inventory full' }); }
+          else this.events.push({ e: 'deny', id: p.id, msg: l.item.slot === 'potion' ? `Your belt holds ${beltCap(p.equip, l.item.base)} ${l.item.base === 'hp_potion' ? 'healing' : 'mana'} potions` : 'Inventory full' }); }
       } else if (!moving) this.pathTo(p, l.x, l.z);
     }
     if (p.portal === 'tp-back' || p.portal === 'tp-home') {

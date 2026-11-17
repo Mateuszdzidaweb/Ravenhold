@@ -1,7 +1,7 @@
 // Items: bases, rarity, affixes, level requirements, prices, loot rolls.
 // Shared by server (authoritative generation) and client (tooltips, icons).
 
-export const SLOTS = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet'];
+export const SLOTS = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'belt'];
 export const RARITY = [
   { id: 0, name: 'Normal', color: '#d8d4cc', affixes: [0, 0], baseMul: 1.0, affMul: 1.0, value: 1 },
   { id: 1, name: 'Rare', color: '#f2d24a', affixes: [2, 3], baseMul: 1.05, affMul: 1.0, value: 3 },
@@ -28,6 +28,8 @@ export const BASES = {
   a_boots: { slot: 'boots', cls: 'archer', label: 'Leather Boots', armor: 4, names: ['Foot Wraps', 'Soft Boots', 'Hunter Boots', 'Ranger Treads', 'Warden Treads'] },
   a_gloves: { slot: 'gloves', cls: 'archer', label: 'Leather Gloves', armor: 3, names: ['Rag Wraps', 'Leather Gloves', 'Hunter Grips', 'Ranger Bracers', 'Warden Grips'] },
   amulet: { slot: 'amulet', label: 'Necklace', names: ['Bone Charm', 'Copper Amulet', 'Silver Pendant', 'Gold Locket', 'Jewelled Torc'] },
+  // belts (17 Nov 2026): for both classes; a little armour, and only the belt's own three affixes (BELT_AFFIXES)
+  belt: { slot: 'belt', label: 'Belt', armor: 2.5, names: ['Rope Belt', 'Leather Belt', 'Studded Belt', 'Plated Belt', 'Warden Girdle'] },
 };
 export const POTIONS = {
   hp_potion: { name: 'Healing Potion', label: 'Potion', desc: 'Restores 30% life +25', price: 15, stack: 5 },
@@ -42,6 +44,9 @@ export const POTION_TIERS = [
   { size: 'Medium', lvl: 15, hp: [0.35, 120], mp: [0.40, 60], price: { hp_potion: 70, mp_potion: 55 } },
   { size: 'Large', lvl: 30, hp: [0.45, 300], mp: [0.50, 140], price: { hp_potion: 220, mp_potion: 170 } },
 ];
+// how many potions of a kind fit on your belt: BELT, plus what a worn belt adds (hpPots / mpPots)
+export const BELT_AFFIXES = ['hpPots', 'mpPots', 'stRegenPct'];
+export const beltCap = (equip, base) => BELT + ((equip?.belt?.mods || {})[base === 'hp_potion' ? 'hpPots' : 'mpPots'] || 0);
 export const potionTier = it => Math.max(1, Math.min(POTION_TIERS.length, it?.tier | 0 || 1));
 // what a potion restores: share of the maximum + a flat amount
 export const potionAmount = (it, max) => { const T = POTION_TIERS[potionTier(it) - 1], [f, add] = it.base === 'hp_potion' ? T.hp : T.mp; return Math.round(max * f + add); };
@@ -92,6 +97,10 @@ export const AFFIXES = {
   chillEff: { label: v => `Your Chill slows ${v}% more`, on: ['gloves', 'amulet', 'helmet', 'crossbow'], r: [10, 20], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'frost' },
   psnCap: { label: v => `+${v} to maximum Poison stacks on an enemy`, on: ['gloves', 'amulet', 'bow'], r: [1, 1], g: 0, cls: 'archer', w: 0.5, el: 'poison' },
   chains: { label: v => `Your Lightning arcs to ${v} more ${v > 1 ? 'enemies' : 'enemy'}`, on: ['bow', 'crossbow', 'amulet'], r: [1, 1], g: 0, cls: 'archer', w: 0.5, el: 'lightning' },
+  // the belt's own, and the only ones it rolls (17 Nov 2026): more potions on the belt, stamina back faster
+  hpPots: { label: v => `+${v} to maximum Healing Potions`, on: ['belt'], r: [1, 2], g: 0.04 },
+  mpPots: { label: v => `+${v} to maximum Mana Potions`, on: ['belt'], r: [1, 2], g: 0.04 },
+  stRegenPct: { label: v => `+${v}% increased Stamina Regeneration`, on: ['belt'], r: [8, 16], g: 0.02, pct: true },
 };
 // the archer's leather bases take whatever the plate base of their slot can roll
 for (const A of Object.values(AFFIXES)) for (const b of ['helmet', 'body', 'gloves', 'boots']) if (A.on.includes(b) && !A.on.includes('a_' + b)) A.on.push('a_' + b);
@@ -200,7 +209,7 @@ export function genItem(ilvl, { rarity, mf = 0, cls, base, leg: want } = {}) {
   const roll = (k, range = AFFIXES[k].r, mul = RR.affMul) => { const A = AFFIXES[k], b = affixBounds(k, ilvl, range, mul); rng[k] = rng[k] ? [rng[k][0] + b[0], rng[k][1] + b[1]] : b;
     return roundAff(A, R(range[0], range[1]) * scale(ilvl, A.g) * mul); };
   if (leg) for (const [k, range] of Object.entries(leg.fixed)) mods[k] = roll(k, range, 1);   // a Legendary's own bonuses, listed first
-  const n = leg ? 2 : base === 'amulet' && rar === 0 ? 1 : RI(RR.affixes[0], RR.affixes[1]);
+  const n = leg ? 2 : (base === 'amulet' || base === 'belt') && rar === 0 ? 1 : RI(RR.affixes[0], RR.affixes[1]);
   for (let i = 0; i < n && options.length; i++) {
     let r = rand() * options.reduce((a, k) => a + (AFFIXES[k].w ?? 1), 0), j = 0;
     while (j < options.length - 1 && (r -= AFFIXES[options[j]].w ?? 1) > 0) j++;
@@ -209,7 +218,7 @@ export function genItem(ilvl, { rarity, mf = 0, cls, base, leg: want } = {}) {
   let name = B.names[tier], extra = {};
   if (rar === 1) name = pick(RARE_A) + ' ' + pick(RARE_B);
   if (rar === 2 && setPiece) { const [id, S] = setPiece; name = S.pieces[B.slot]; extra = { set: id, cls: S.cls }; }
-  else if (rar === 2) { const suf = pick(UNIQUE_OF), k = UNIQUE_BONUS[suf]; name = B.names[tier] + ' ' + suf; if (k) mods[k] = (mods[k] || 0) + roll(k, AFFIXES[k].r, 0.8); }   // its name's bonus
+  else if (rar === 2) { const suf = pick(UNIQUE_OF), k = UNIQUE_BONUS[suf]; name = B.names[tier] + ' ' + suf; if (k && AFFIXES[k].on.includes(base)) mods[k] = (mods[k] || 0) + roll(k, AFFIXES[k].r, 0.8); }   // its name's bonus (a belt keeps to its own three)
   if (leg) { name = leg.name; extra = { leg: legId, ...(leg.bases ? { cls: 'any' } : {}) }; }   // the both-class ones stay wearable by either
   else if (rar === 3) name = B.names[tier] + ' of Legend';   // a base no hand-made Legendary uses (only when the base is forced)
   for (const k in mods) st[k] = (st[k] || 0) + mods[k];
