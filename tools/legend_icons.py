@@ -1,7 +1,7 @@
 # A picture for each Legendary (shared/items.js LEGENDARIES), made from its base's best painted or rendered picture:
 # its own colour grade, a glow in its colour round the outline, and small accents (embers, sparks, drips, frost, stars,
 # holy rays). Writes public/models/items/icons/legend/<id>.png at 160 px; shared/item-icons.js legendIconUrl finds them.
-#   python3 tools/legend_icons.py
+#   python3 tools/legend_icons.py [ids]   (no ids: every one; existing pictures come out the same, so new ones can be added alone)
 import os, math, random
 from PIL import Image, ImageFilter, ImageDraw, ImageChops
 
@@ -22,7 +22,15 @@ LEG = {
     'oathbreaker': ('items/icons/sword2_v2.png',         [(30, 4, 4), (150, 20, 20), (255, 170, 140)], 0.7, (230, 40, 30), 'embers'),
     'hangman':     ('items/icons/hammer_v2.png',         [(8, 6, 6), (70, 50, 48), (210, 170, 160)], 0.75, (110, 210, 170), 'drips_dark', 1.4),
     'saintsruin':  ('items/icons/shield_v2.png',         [(40, 26, 6), (200, 150, 50), (255, 245, 200)], 0.7, (255, 210, 110), 'rays'),
+    # Frostfang Glacier's bosses' own (17 Nov 2026), and the Legendary belt
+    'prism':          ('items/icons/archer/amulet_r3.png', [(14, 6, 28), (120, 70, 200), (240, 220, 255)], 0.8, (190, 140, 255), 'crystals'),
+    'wardenstride':   ('items/icons/archer/boots_r3.png',  [(8, 14, 22), (70, 110, 140), (220, 240, 255)], 0.8, (140, 200, 240), 'frost'),
+    'heraldveil':     ('items/icons/archer/helmet_r3.png', [(14, 12, 20), (150, 140, 170), (250, 245, 255)], 0.85, (200, 185, 255), 'motes'),
+    'glacierbreaker': ('items/icons/archer/bow_r3.png',    [(4, 14, 28), (60, 130, 200), (225, 245, 255)], 0.8, (120, 210, 255), 'frost', 1.2),
+    'remedy':         ('items/icons/archer/belt_r3.png',   [(10, 18, 10), (60, 130, 70), (230, 255, 200)], 0.6, (140, 230, 120), 'bubbles'),
 }
+import sys
+ONLY = set(sys.argv[1:])
 
 def grade(im, stops, k):
     r, g, b, a = im.split(); L = Image.merge('RGB', (r, g, b)).convert('L')
@@ -71,6 +79,15 @@ def accents(kind, col, seed, alpha):
         for _ in range(12):
             x, y, r = rnd.uniform(x0 - 10, x1 + 10), rnd.uniform(y0 - 10, y1 + 10), rnd.uniform(3, 7)
             d.polygon([(x, y - r * 1.8), (x + r * 0.6, y), (x, y + r * 1.8), (x - r * 0.6, y)], fill=(220, 240, 255, rnd.randint(160, 240)))
+    elif kind == 'crystals':   # violet shards round it (the Matron's crystals)
+        for _ in range(9):
+            x, y, r = rnd.uniform(x0 - 12, x1 + 12), rnd.uniform(y0 - 12, y1 + 12), rnd.uniform(4, 9); t = rnd.uniform(-0.6, 0.6)
+            pts = [(x + math.sin(t) * r * 2.2, y - math.cos(t) * r * 2.2), (x + math.cos(t) * r * 0.7, y + math.sin(t) * r * 0.7), (x - math.sin(t) * r * 1.2, y + math.cos(t) * r * 1.2), (x - math.cos(t) * r * 0.7, y - math.sin(t) * r * 0.7)]
+            d.polygon(pts, fill=col + (rnd.randint(170, 240),)); d.line(pts[:2], fill=(250, 240, 255, 220), width=1)
+    elif kind == 'bubbles':   # rising bubbles: potions
+        for _ in range(14):
+            x, y, r = rnd.uniform(x0 - 8, x1 + 8), rnd.uniform(y0 - 24, y1), rnd.uniform(2.5, 6)
+            d.ellipse((x - r, y - r, x + r, y + r), outline=col + (rnd.randint(170, 240),), width=2); d.ellipse((x - r * 0.45, y - r * 0.55, x - r * 0.1, y - r * 0.2), fill=(240, 255, 230, 200))
     elif kind == 'rays':
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
         for i in range(14):
@@ -79,6 +96,7 @@ def accents(kind, col, seed, alpha):
     return layer.resize((SIZE, SIZE), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.6))
 
 for i, (lid, (src, stops, k, gcol, kind, *gs)) in enumerate(LEG.items()):
+    if ONLY and lid not in ONLY: continue
     gs = gs[0] if gs else 1.0
     im = fit(Image.open(os.path.join(M, src)).convert('RGBA'))
     a = im.split()[3]

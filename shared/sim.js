@@ -1029,7 +1029,9 @@ export class Sim {
     this.qEvent(p, 'potion');
     // it restores over POTION_TIME seconds (the light part of the bar on screen); another drunk meanwhile adds to it
     const H = base === 'hp_potion' ? (p.hotHp ||= { left: 0, rate: 0 }) : (p.hotMp ||= { left: 0, rate: 0 }), amt = potionAmount(it, base === 'hp_potion' ? p.maxHp : p.maxMp);
-    H.left += amt; H.rate = Math.max(H.rate, H.left / POTION_TIME);
+    const R = p.S.leg?.remedy;   // The Bitter Remedy: 40% faster, and Chill shaken off and kept off for 4 s
+    H.left += amt; H.rate = Math.max(H.rate, H.left / (POTION_TIME / (R ? 1.4 : 1)));
+    if (R) { if (p.fx?.chill) { p.fx.chill = null; this.events.push({ e: 'fx', id: p.id, k: 'unchill' }); } p.chillProof = this.time + 4; }
     this.events.push({ e: base === 'hp_potion' ? 'heal' : 'mana', id: p.id, amt });
   }
   dropLoot(zone, x, z, d) {
@@ -1386,6 +1388,7 @@ export class Sim {
     else { let i = 0; for (let j = 1; j < st.length; j++) if (st[j].t < st[i].t) i = j; st[i] = s; } // full: the stack nearest its end makes way
   }
   chill(t, k, dur, by) {
+    if (t.chillProof > this.time) return;   // The Bitter Remedy, just drunk
     const f = t.fx ||= {}; if (t.kind === 'player' || t.def?.elite) k /= 2;
     if (t.S?.leg?.wardenstride) k /= 2;   // Wardenstride: Chill slows you half as much
     if (t.kind === 'player' && t.S?.res?.frost) dur *= 1 - t.S.res.frost / 100;   // Frost Resistance: Chill wears off sooner

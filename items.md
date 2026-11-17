@@ -697,4 +697,4 @@ Normal items use the tier name. Rare items take a random first and second word, 
 - **Rare, first word:** Grim, Dread, Storm, Blood, Raven, Ash, Iron, Gloom, Wolf, Bone, Rust, Ember, Hollow, Crow
 - **Rare, second word:** Bite, Fang, Ward, Edge, Shroud, Song, Call, Brand, Veil, Mark, Thorn, Grip, Stride, Cowl, Coil
 - **Unique suffix:** of the Watch, of Saint Aldo, of the Drowned, of Harrowmere, of the Gallows, of the Last Light, of the Tide, of Ravenhold
-- **Legendary:** Emberheart, Sorrowmaker, Widow's Kiss, The Black Tide, The Grey Pilgrim, Nightfall, Wolfsbane, Oathbreaker, Hangman's Mercy, The Matron's Prism, Wardenstride, The Herald's Veil, Glacierbreaker, Saint's Ruin
+- **Legendary:** Emberheart, Sorrowmaker, Widow's Kiss, The Black Tide, The Grey Pilgrim, Nightfall, Wolfsbane, Oathbreaker, Hangman's Mercy, The Matron's Prism, Wardenstride, The Herald's Veil, Glacierbreaker, The Bitter Remedy, Saint's Ruin

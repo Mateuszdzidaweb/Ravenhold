@@ -153,6 +153,8 @@ export const LEGENDARIES = {
   wardenstride: { name: 'Wardenstride', base: 'a_boots', bases: ['boots', 'a_boots'], boss: 'bridge_warden', desc: 'Nothing can knock you back, and Chill slows you half as much.', fixed: { armor: [10, 16], msPct: [6, 10] } },
   heraldveil: { name: "The Herald's Veil", base: 'a_helmet', bases: ['helmet', 'a_helmet'], boss: 'pale_herald', desc: 'Whatever strikes you is chilled for 2 s.', fixed: { life: [12, 20], armor: [8, 14] } },
   glacierbreaker: { name: 'Glacierbreaker', base: 'bow', boss: 'frost_colossus', desc: 'Your hits on chilled enemies have a 20% chance to freeze them for 1 s.', fixed: { frostDmg: [20, 30], crit: [3, 5] } },
+  // the belt's (17 Nov 2026): for both classes, the potion slot made interesting
+  remedy: { name: 'The Bitter Remedy', base: 'belt', desc: 'Your potions work 40% faster, and drinking one shakes off Chill and keeps it off you for 4 s.', fixed: { hpPots: [1, 2], life: [12, 20] } },
   saintsruin: { name: "Saint's Ruin", base: 'shield', desc: 'Blocking a hit sends out a holy shock: your weapon damage to every enemy within 3 m. At most once a second.', fixed: { block: [5, 9], armor: [10, 16] } },
 };
 export const LEGEND = Object.values(LEGENDARIES).map(L => L.name);
@@ -167,9 +169,19 @@ export const SETS = {
     bonus: { 2: { msPct: 10 }, 4: { extraArrows: 1 }, 6: { statusDur: 30 } },
     text: { 2: '+10% Movement Speed', 4: 'Forked Volley fires 1 more arrow', 6: 'Your Ignite, Poison, Chill and Freeze last 30% longer' },
   },
+  // the second archer set (17 Nov 2026), built round one element, Frost: for the frost path and the glacier. A crossbow,
+  // where the Huntsman's is a bow, so both weapons have a set
+  rime: {
+    name: "The Rimewalker's Vigil", cls: 'archer', color: '#7fd4f0',
+    pieces: { helmet: "Rimewalker's Cowl", body: "Rimewalker's Mantle", gloves: "Rimewalker's Grasp", boots: "Rimewalker's Treads", weapon: "Rimewalker's Arbalest", amulet: "Rimewalker's Shard" },
+    base: { weapon: 'crossbow', helmet: 'a_helmet', body: 'a_body', gloves: 'a_gloves', boots: 'a_boots' },
+    bonus: { 2: { frostDmg: 15, frostRes: 15 }, 4: { chillEff: 25, frostSkills: 1 }, 6: { frostDmg: 25, frostPen: 15 } },
+    text: { 2: '+15% Frost Damage and +15% Frost Resistance', 4: 'Your Chill slows 25% more, and +1 to Frost skills', 6: '+25% Frost Damage, and Frost Damage ignores 15% of enemy Frost Resistance' },
+  },
 };
 export const SET_CHANCE = 0.3;   // a Unique of a set's base, found by (or for) its class, is a set piece this often
-const setOf = (base, cls) => Object.entries(SETS).find(([, S]) => cls === S.cls && Object.entries(S.pieces).some(([sl]) => (S.base?.[sl] || sl) === base));
+// the set a Unique of this base could belong to, for this class: one of them at random when two sets share the base (17 Nov 2026)
+const setOf = (base, cls) => { const fits = Object.entries(SETS).filter(([, S]) => cls === S.cls && Object.entries(S.pieces).some(([sl]) => (S.base?.[sl] || sl) === base)); return fits.length ? pick(fits) : undefined; };
 // how many pieces of each set someone wears: { hunter: 4 }
 export function setCounts(equip) { const n = {}; for (const sl of SLOTS) { const it = equip?.[sl]; if (it?.set) n[it.set] = (n[it.set] || 0) + 1; } return n; }
 

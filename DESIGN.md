@@ -600,14 +600,29 @@ Percentages are of weapon damage at rank 1; every rank adds roughly 6–15%.
   - The Black Tide: frost shards
   - Nightfall: stars
   - Saint's Ruin: holy rays
+  - The Matron's Prism (17 Nov 2026): violet, with crystal shards
+  - Wardenstride: steel-blue, with frost shards
+  - The Herald's Veil: pale violet, with motes
+  - Glacierbreaker: icy blue, with frost shards (the same bow as Emberheart, graded cold)
+  - The Bitter Remedy: green, with rising bubbles
 
-  The shapes are the base's; new shapes would need new models. On the ground and when worn, a Legendary still looks like its base.
+  The four glacier bosses' Legendaries showed their base's picture until 17 Nov 2026. `python3 tools/legend_icons.py <ids>` paints only those named; the others come out the same, so adding one leaves the rest alone. The shapes are the base's; new shapes would need new models. On the ground and when worn, a Legendary still looks like its base.
 - **Sets (`SETS`): The Huntsman's Garb (archers):** Huntsman's Hood, Jerkin, Grips, Treads, Longbow (a bow) and Fang (a necklace). A Unique of one of those bases found by an archer is a set piece 30% of the time.
   - 2 pieces: +10% movement speed
   - 4 pieces: Forked Volley fires one more arrow
   - 6 pieces: your Ignite, Poison, Chill and Freeze last 30% longer
 
   Set names are green. The tooltip lists the pieces (worn ones lit) and the bonuses (active ones lit), and the character sheet has a Set & Legendary box.
+- **The Rimewalker's Vigil (17 Nov 2026; `SETS.rime`, archers, icy blue):** the second set, built around Frost for the frost path and the glacier. Rimewalker's Cowl, Mantle, Grasp, Treads, Arbalest (a crossbow, where the Huntsman's has the bow) and Shard (a necklace).
+  - 2 pieces: +15% Frost Damage and +15% Frost Resistance
+  - 4 pieces: your Chill slows 25% more, and +1 to Frost skills
+  - 6 pieces: +25% Frost Damage, and Frost Damage ignores 15% of enemy Frost Resistance
+
+  All six together: +40% Frost Damage, +15% Frost Resistance, +25% Chill strength, +1 Frost skills and 15% Frost penetration. Where two sets share a base (the armour pieces and the necklace), a set piece is one of them at random (`setOf`). Each set's armour therefore drops half as often as the Huntsman's did alone; the bow is always the Huntsman's and the crossbow the Rimewalker's. `SET_CHANCE` (30% of a set base's Uniques) is unchanged.
+- **The Bitter Remedy (17 Nov 2026; `LEGENDARIES.remedy`, the belt's Legendary, both classes):** "Your potions work 40% faster, and drinking one shakes off Chill and keeps it off you for 4 s."
+  - **Bonuses:** fixed +1–2 to maximum Healing Potions and +12–20 to maximum Life. Its two random affixes come from the belt's own list (Mana Potions, Stamina Regeneration).
+  - **How it works:** in `Sim.drink`, the potion's restore rate is ×1.4. Any Chill is removed (a small green puff, the `unchill` fx), and `chillProof` keeps new Chill off for 4 s.
+  - **Drops:** it drops like any random Legendary; for an archer it is 1 in 8 of them.
 - **Item quality (14 Nov 2026; `itemQuality`, `affixRange` in `shared/items.js`):** every affix shows the most it could have rolled on that item, e.g. "+10% Critical Strike Chance (max 15)", gold when it's at the top.
   - **Quality %** is the average over the item's affixes of where each value sits in its range: 0% is the lowest it could roll, 100% the highest. Affixes that can only be one value, like "+1 to Fire skills", don't count.
   - **Display:** quality shows in the tooltip, with ▲/▼ against what you wear while comparing, and as a badge on every slot. Colours: grey below 50%, white, green from 80%, gold from 95%, orange "Perfect" at 100%. The bag can be sorted by quality.
