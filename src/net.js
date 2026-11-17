@@ -13,12 +13,14 @@ export function connect({ name, look, cls, key, token, char, create, onWelcome, 
     local = new Sim(); const id = 'p1';
     let save = null; try { save = JSON.parse(localStorage.getItem(LOCAL_SAVE(key)) || 'null'); } catch {}
     const p = local.addPlayer(id, name, look, cls, save);
-    const persist = () => { try { localStorage.setItem(LOCAL_SAVE(key), JSON.stringify(local.serialize(p))); } catch {} };
+    let stash = null; try { stash = JSON.parse(localStorage.getItem('rh-stash') || 'null'); } catch {}
+    local.attachStash(p, 'local', stash);   // offline: one stash for every character on this browser
+    const persist = () => { try { localStorage.setItem(LOCAL_SAVE(key), JSON.stringify(local.serialize(p))); localStorage.setItem('rh-stash', JSON.stringify({ tabs: local.stashes.get('local').tabs })); } catch {} };
     if (!save) persist();
     onMode('offline'); onWelcome(id, { loaded: !!save, name: p.name, cls: p.cls, level: p.level });
     setInterval(() => {
       local.tick(TICK);
-      if (local.events.some(e => e.id === id && (e.e === 'lvl' || e.e === 'questdone'))) persist();
+      if (local.events.some(e => e.id === id && (e.e === 'lvl' || e.e === 'questdone' || e.e === 'stash'))) persist();
       onSnap({ ...local.snapshot(), online: 1, me: local.privateFor(id) });
     }, TICK * 1000);
     setInterval(persist, 10000); addEventListener('pagehide', persist);

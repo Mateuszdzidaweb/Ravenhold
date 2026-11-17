@@ -1,6 +1,6 @@
 // Authoritative game simulation. Runs on the Node server (multiplayer) or in the
 // browser as an offline fallback — the client never decides outcomes itself.
-import { ZONES, PORTALS, ENEMY_SPAWNS, VENDORS, DAY, DECOR, CHEST_SPOTS, buildGrid, CELL, AGENT_RADIUS } from './world.js';
+import { ZONES, PORTALS, ENEMY_SPAWNS, VENDORS, STASH, DAY, DECOR, CHEST_SPOTS, buildGrid, CELL, AGENT_RADIUS } from './world.js';
 import { gateCovers, GATE_HINT } from './glacier.js';
 import { RIFT } from './rift.js';
 import { CHEST, CHEST_RULES, chestLoot } from './chests.js';
@@ -8,6 +8,7 @@ import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, questRewardItem
 import { findPath, walkable, toCell, nearestFree, cellCenter, lineOfSight } from './path.js';
 import { CAVE, baseZone, DUNGEONS, dungeonOf } from './dungeon.js';
 import { BELT, beltCap, POTION_TIERS, POTION_TIME, potionAmount, potionTier, MATS, canSalvage, salvageYield, forgeMats } from './items.js';
+import { STASH_SIZE, STASH_TABS, STASH_TAB_COST, canStash, cleanStash, affixTier } from './items.js';
 import { STONES, STONE_STACK, STONE_DROP, genStone, stoneDrops, canStone, randomAffixes, affixRoom, rerollAffixes, addAffix, removeAffix, raiseRarity } from './items.js';
 import { LEGENDARIES, SLOTS, BASES, genItem, genPotion, canForge, forgeCost, forgeChance, upOf, itemName, rollLoot, vendorStock, canEquip, sellPrice, buyPrice, POTIONS, canReroll, rerollCost, rerollValues, itemQuality } from './items.js';
 import { CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, computeStats, armourDR, aimOf, respecCost, hasTreePicks, PATH_LEVELS, PATHS, TALENT, MASTERY, masteries, canPickPath } from './skills.js';
@@ -119,6 +120,7 @@ export class Sim {
     this.grids = new Proxy({}, { get: (g, k) => g[k] ?? g[baseZone(k)] }); for (const z in ZONES) this.grids[z] = buildGrid(z);
     this.dungeons = new Map(); this.dgSeq = 0;
     this.ents = new Map(); this.loot = new Map(); this.events = []; this.nextId = 1; this.time = 0;
+    this.stashes = new Map();   // owner -> stash ({ tabs, ver }): shared by every character of an account that's online (attachStash)
     this.shots = []; // creatures' projectiles in flight (the Rime Caster's ice shards)
     this.zones = []; // lasting ground skills: burning ground, gas clouds, storm rods, frozen ground, blizzards
     for (const s of ENEMY_SPAWNS) this.spawnEnemy(s);
@@ -789,6 +791,17 @@ export class Sim {
     p.mastery = masteries(p);
     p.vendor = Array.isArray(s.vendor) && s.vendor.length ? s.vendor : vendorStock(p.level, p.cls);
   }
+  // ---- the stash (17 Nov 2026; rules in shared/items.js). The server attaches each player to their owner's stash after
+  // addPlayer (an account's: 'a:<user>', a guest's own: 'g:<key>'); characters of one account online at once share the
+  // same object. Every change bumps `ver` (privateFor sends it again) and pushes a 'stash' event (the server saves).
+  attachStash(p, owner, data) {
+    let st = this.stashes.get(owner); if (!st) { st = cleanStash(data); this.stashes.set(owner, st); }
+    p.stashOwner = owner; p.stashSent = 0; return st;
+  }
+  stashOf(p) { return p?.stashOwner ? this.stashes.get(p.stashOwner) || null : null; }
+  stashChanged(p) { const st = this.stashOf(p); if (!st) return; st.ver++; this.events.push({ e: 'stash', id: p.id }); }   // never the owner: events go to everyone, and a guest's owner holds their save key
+  // when nobody of that owner is online any more: what to save, and the stash leaves memory
+  releaseStash(owner) { for (const e of this.ents.values()) if (e.kind === 'player' && e.stashOwner === owner) return null; const st = this.stashes.get(owner); this.stashes.delete(owner); return st || null; }
   removePlayer(id) { const pl = this.ents.get(id); if (pl?.dg) this.endDungeon(pl.dg); this.ents.delete(id); for (const e of [...this.ents.values()]) { if (e.aggro === id) e.aggro = null; if (e.kind === 'escort' && e.owner === id) this.ents.delete(e.id); } }
   recalc(p) { p.S = computeStats(p); p.maxHp = p.S.maxHp; p.maxMp = p.S.maxMp; p.maxSt = p.S.maxSt; p.hp = Math.min(p.hp ?? p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp); p.st = Math.min(p.st ?? p.maxSt, p.maxSt); p.dirty = true; }
   // potions go on the belt: at most BELT of each kind (any sizes together), more with a belt worn (beltCap). Returns true when all of it went in; 'part'
@@ -879,18 +892,27 @@ export class Sim {
 
   // ------------------------------------------------------------ inventory / vendors
   invOp(p, m) {
-    const get = a => a.c === 'inv' ? p.inv[a.i] : a.c === 'eq' ? p.equip[a.i] : null;
-    const set = (a, v) => { if (a.c === 'inv') p.inv[a.i] = v; else p.equip[a.i] = v; };
-    const valid = a => a && ((a.c === 'inv' && a.i >= 0 && a.i < INV_SIZE) || (a.c === 'eq' && SLOTS.includes(a.i)));
-    const fits = (it, a) => !it || a.c === 'inv' || (it.slot === a.i && canEquip(it, p.cls, p.level));
+    // places: the bag ({c:'inv', i}), what you wear ({c:'eq', i: slot}) and the stash ({c:'st', t: tab, i}), only at the chest
+    const ST = this.stashOf(p), deny = msg => this.events.push({ e: 'deny', id: p.id, msg });
+    const get = a => a.c === 'inv' ? p.inv[a.i] : a.c === 'eq' ? p.equip[a.i] : a.c === 'st' ? ST.tabs[a.t][a.i] : null;
+    const set = (a, v) => { if (a.c === 'inv') p.inv[a.i] = v; else if (a.c === 'st') ST.tabs[a.t][a.i] = v; else p.equip[a.i] = v; };
+    const valid = a => a && ((a.c === 'inv' && a.i >= 0 && a.i < INV_SIZE) || (a.c === 'eq' && SLOTS.includes(a.i)) || (a.c === 'st' && ST && Number.isInteger(a.t) && a.t >= 0 && a.t < ST.tabs.length && Number.isInteger(a.i) && a.i >= 0 && a.i < STASH_SIZE));
+    const fits = (it, a) => !it || a.c === 'inv' || (a.c === 'st' && canStash(it)) || (it.slot === a.i && canEquip(it, p.cls, p.level));
     const nearVendor = v => { const V = VENDORS.find(x => x.id === v); return V && p.zone === 'town' && Math.hypot(p.x - V.x, p.z - V.z) < 4.5 ? V : null; };
+    const nearStash = () => p.zone === 'town' && Math.hypot(p.x - STASH.x, p.z - STASH.z) < 4.5;
+    const touched = (...a) => { if (a.some(x => x?.c === 'st')) this.stashChanged(p); };
+    if ([m.a, m.b].some(a => a?.c === 'st') || m.op === 'deposit' || m.op === 'withdraw' || m.op === 'stashTab') {   // anything in the stash: only at the chest
+      if (!ST) return deny('You have no stash here');
+      if (!nearStash()) return deny('Stand at the stash chest in the town square');
+    }
     if (m.op === 'move') {
       if (!valid(m.a) || !valid(m.b)) return;
       const A = get(m.a), B = get(m.b); if (!A) return;
       if (A.slot === 'stone' && B) {   // a stone dropped on a stack of its kind (they merge), another kind (they swap) or an item (it works on it)
-        if (B.slot === 'stone' && B.base === A.base) { const n = Math.min(A.qty, STONE_STACK - B.qty); if (n <= 0) return; B.qty += n; A.qty -= n; if (A.qty <= 0) set(m.a, null); p.dirty = true; return; }
-        if (B.slot !== 'stone') return this.useStone(p, m.a, A, m.b, B, m.key);
+        if (B.slot === 'stone' && B.base === A.base) { const n = Math.min(A.qty, STONE_STACK - B.qty); if (n <= 0) return; B.qty += n; A.qty -= n; if (A.qty <= 0) set(m.a, null); p.dirty = true; touched(m.a, m.b); return; }
+        if (B.slot !== 'stone') { this.useStone(p, m.a, A, m.b, B, m.key, () => set(m.a, null)); touched(m.a, m.b); return; }
       }
+      if ((m.a.c === 'st' || m.b.c === 'st') && (!fits(A, m.b) || !fits(B, m.a))) return deny([A, B].some(x => x?.slot === 'potion') ? 'Potions stay on your belt' : 'That cannot go in the stash');
       if (A.slot === 'stone' && m.b.c === 'eq') { this.events.push({ e: 'deny', id: p.id, msg: `Drop the ${A.name} on an item` }); return; }
       if (!fits(A, m.b) || !fits(B, m.a)) { this.events.push({ e: 'deny', id: p.id, msg: !canEquip(A, p.cls, p.level) ? (A.lvl > p.level ? `Requires level ${A.lvl}` : 'Your class cannot use this') : 'Cannot place there' }); return; }
       // two-handed weapons and shields exclude each other
@@ -898,11 +920,28 @@ export class Sim {
         if (!this.addToInv(p, p.equip.offhand)) return; p.equip.offhand = null;
       }
       if (m.b.c === 'eq' && m.b.i === 'offhand' && p.equip.weapon && ['sword2', 'hammer', 'bow', 'crossbow'].includes(p.equip.weapon.base)) { this.events.push({ e: 'deny', id: p.id, msg: 'Needs a one-handed weapon' }); return; }
-      set(m.a, B); set(m.b, A); this.recalc(p);
+      set(m.a, B); set(m.b, A); this.recalc(p); touched(m.a, m.b);
       if (m.b.c === 'eq' || m.a.c === 'eq') this.qEvent(p, 'equip');
     } else if (m.op === 'stone') {   // a Sealstone, after choosing the affix to keep in the picker
       if (!valid(m.a) || !valid(m.b)) return; const A = get(m.a), B = get(m.b); if (A?.slot !== 'stone' || !B) return;
-      this.useStone(p, m.a, A, m.b, B, m.key);
+      this.useStone(p, m.a, A, m.b, B, m.key, () => set(m.a, null)); touched(m.a, m.b);
+    } else if (m.op === 'deposit') {   // right-click in the bag at the stash: into the open tab (stones onto their stacks first), else any tab with room
+      const A = p.inv[m.i]; if (!A || !Number.isInteger(m.i)) return; if (!canStash(A)) return deny(A.slot === 'potion' ? 'Potions stay on your belt' : 'That cannot go in the stash');
+      const t0 = Number.isInteger(m.tab) && m.tab >= 0 && m.tab < ST.tabs.length ? m.tab : 0, order = [t0, ...ST.tabs.keys()].filter((t, k, a) => a.indexOf(t) === k);
+      if (A.slot === 'stone') for (const t of order) for (const B of ST.tabs[t]) if (A.qty > 0 && B?.slot === 'stone' && B.base === A.base && B.qty < STONE_STACK) { const n = Math.min(A.qty, STONE_STACK - B.qty); B.qty += n; A.qty -= n; }
+      if (A.qty === 0) { p.inv[m.i] = null; p.dirty = true; this.stashChanged(p); return; }
+      for (const t of order) { const j = ST.tabs[t].indexOf(null); if (j >= 0) { ST.tabs[t][j] = A; p.inv[m.i] = null; p.dirty = true; this.stashChanged(p); return; } }
+      p.dirty = true; this.stashChanged(p); deny('Your stash is full');
+    } else if (m.op === 'withdraw') {   // right-click in the stash: into the bag (stones onto their stacks first)
+      const a = { c: 'st', t: m.tab, i: m.i }; if (!valid(a)) return; const A = get(a); if (!A) return;   // (`tab`, not `t`: that's the message's type)
+      if (A.slot === 'stone') { const r = this.addToInv(p, A); if (r === true) set(a, null); else if (r === false) return deny('Inventory full'); }
+      else { const j = p.inv.indexOf(null); if (j < 0) return deny('Inventory full'); p.inv[j] = A; set(a, null); }
+      p.dirty = true; this.stashChanged(p);
+    } else if (m.op === 'stashTab') {   // buy the next tab
+      const n = ST.tabs.length; if (n >= STASH_TABS) return deny('Your stash has every tab');
+      const cost = STASH_TAB_COST[n]; if (p.gold < cost) return deny(`A new stash tab costs ${cost} gold`);
+      p.gold -= cost; ST.tabs.push(new Array(STASH_SIZE).fill(null)); p.dirty = true; this.stashChanged(p);
+      this.events.push({ e: 'stashtab', id: p.id, n: ST.tabs.length, cost });
     } else if (m.op === 'equip') { // right-click: send to its slot
       const A = p.inv[m.i]; if (!A) return;
       if (A.slot === 'potion') return this.drink(p, A.base);
@@ -960,7 +999,7 @@ export class Sim {
   }
   // a crafting stone used on an item (shared/items.js STONES): one stone from the stack when it does something (a Crownstone
   // that crumbles is used up too); nothing is used when it can't work on that item. `key`: the affix a Sealstone keeps
-  useStone(p, from, A, to, B, key) {
+  useStone(p, from, A, to, B, key, clear = () => { if (from.c === 'inv') p.inv[from.i] = null; }) {   // clear: empties the stone's cell once the stack is used up
     const deny = msg => this.events.push({ e: 'deny', id: p.id, msg }), kind = A.base, S = STONES[kind];
     if (!S) return; if (!canStone(B)) return deny(`A ${S.name} works only on gear`);
     const ev = { e: 'stone', id: p.id, kind, uid: B.uid };
@@ -969,8 +1008,10 @@ export class Sim {
     else if (kind === 'graft') { if (affixRoom(B) <= 0) return deny(B.rarity === 0 ? 'A Normal item holds 1 affix: a Crownstone makes it Rare' : 'That item has no room for another affix'); const k = addAffix(B, p.cls); if (!k) return deny('No affix left that it could take'); ev.res = 'add'; ev.k = k; ev.v = B.mods[k]; }
     else if (kind === 'hollow') { const v0 = { ...B.mods }, k = removeAffix(B); if (!k) return deny('That item has no affix a Hollowstone can take'); ev.res = 'remove'; ev.k = k; ev.v = v0[k]; }
     else if (kind === 'crown') { if (B.rarity >= 2 || B.leg || B.set) return deny('A Crownstone works on Normal and Rare items'); const r = raiseRarity(B, p.cls); ev.res = r === 0 ? 'crumble' : r === 1 ? 'rare' : 'unique'; }
-    A.qty--; if (A.qty <= 0 && from.c === 'inv') p.inv[from.i] = null;
+    A.qty--; if (A.qty <= 0) clear();
     if (to.c === 'eq') this.recalc(p); p.dirty = true;
+    if (ev.k && ev.res === 'add') ev.t = affixTier(B, ev.k);
+    if (ev.res === 'reroll' || ev.res === 'seal' || ev.res === 'rare' || ev.res === 'unique') ev.ts = randomAffixes(B).filter(k => k !== ev.k).map(k => affixTier(B, k)).filter(Boolean).sort();   // the new rolls' tiers, best first
     this.events.push({ ...ev, name: itemName(B), r: B.rarity, n: Object.keys(B.mods).length, left: Math.max(0, A.qty) });
   }
   drink(p, base) {
@@ -1749,6 +1790,7 @@ export class Sim {
       buffs: p.buffs.map(b => ({ s: b.s, t: +b.t.toFixed(1) })), hp: Math.ceil(p.hp), mp: Math.floor(p.mp), st: Math.floor(p.st), mst: p.maxSt,
       ...(p.hotHp?.left > 0 && { hpp: Math.round(p.hotHp.left) }), ...(p.hotMp?.left > 0 && { mpp: Math.round(p.hotMp.left) }), ptier: p.ptier };   // hpp/mpp: what potions are still restoring
     const D = p.dg && this.dungeons.get(p.dg); me.dg = D ? { k: D.killed, n: D.total, ph: D.phase, dk: D.key, ...(D.home && { ho: [D.home.x, D.home.z] }), ...(D.ob && { br: D.ob.br, open: Object.keys(D.ob.open), ru: D.ob.runes, mini: D.ob.minis }), ...(D.boss?.bs?.phase && D.boss.hp > 0 && { bp: D.boss.bs.phase, ba: D.boss.armour ? 1 : 0 }) } : null;   // the cave's objective, for the tracker
+    const st = this.stashOf(p); if (st && p.stashSent !== st.ver) { p.stashSent = st.ver; me.stash = st.tabs; }   // the whole stash, when it has changed
     if (p.dirty) {
       p.dirty = false;
       Object.assign(me, { full: true, name: p.name, cls: p.cls, level: p.level, gold: p.gold, mats: p.mats, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts,

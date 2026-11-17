@@ -141,6 +141,9 @@ export const VENDORS = [
   { id: 'herbalist', name: 'Mira the Herbalist', kind: 'potions', x: -6.5, z: 5.2, npc: 'woman' },
 ];
 
+// the stash chest (17 Nov 2026): in the town square, by the east stall; click it to open your stash (shared/items.js)
+export const STASH = { id: 'stash', name: 'Stash', kind: 'stash', x: 4.6, z: 7.9, r: Math.PI, w: 1.3, d: 0.8 };
+
 // ---------------------------------------------------------------- nav grid
 export function buildGrid(zoneId) {
   const z = ZONES[zoneId];
@@ -188,6 +191,7 @@ export function buildGrid(zoneId) {
     rect(b.minX, rm.minX, b.minZ, b.maxZ); rect(rm.maxX, b.maxX, b.minZ, b.maxZ);
     rect(b.minX, b.maxX, b.minZ, rm.minZ); rect(b.minX, b.maxX, rm.maxZ, b.maxZ);
   }
+  if (zoneId === 'town') rect(STASH.x - STASH.w / 2, STASH.x + STASH.w / 2, STASH.z - STASH.d / 2, STASH.z + STASH.d / 2);   // the stash chest
   for (const p of PROPS) {
     if (p.zone !== zoneId) continue;
     if (p.shape === 'c') circle(p.x, p.z, p.r);

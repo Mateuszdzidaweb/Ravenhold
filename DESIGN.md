@@ -636,6 +636,25 @@ Percentages are of weapon damage at rank 1; every rank adds roughly 6–15%.
   - **Where they drop** (`STONE_DROP`, the kind picked by the shares above): a Rift Stone 3–5, a guardian 3–4, a boss 5–8, a creature 3% (an elite 15%) one. On the ground: a dark pebble glowing in the stone's colour, in a beam of it, with its name in that colour.
   - **Pictures:** `public/img/items/<kind>stone.png` (160 px): a dark stone with a glowing rune (a branching stave, a sprouting branch, an open ring, a crown, a sealed diamond), painted in code by `tools/paint-stones.py`.
   - **Not done:** splitting a stack; no vendor sells them.
+- **Affix tiers and uneven scaling (17 Nov 2026; `affixTier`, `TIER_COL` in `shared/items.js`):** every affix line shows its tier before it, **T1 to T5**. The tier is where the number sits in the range it could have rolled on that item (its level and rarity), in five equal bands: T1 is the top fifth, T5 the bottom. It is the same measure as quality, per affix (`affixQuality`), so items from before have tiers too; affixes that can only be one number (+1 to Fire skills) have none.
+  - **Where it shows:** the tooltip (a small coloured tag: T1 orange, T2 gold, T3 green, T4 pale, T5 grey), the Sealstone picker ("Keep which affix?" lists each with its tier), and the stones' log lines: "Graftstone: X gains T2 +12 to maximum Life", "Wyrdstone: X rolls 3 new affixes (T1 T3 T4)".
+  - **Uneven scaling:** growth per item level (`g`) changed. Existing items keep their numbers and ranges.
+
+    | Affix | Old growth | New growth | Level 30 range |
+    |---|---|---|---|
+    | Life | 0.22 | 0.26 | 51–102 (was 44–89) |
+    | Armour | 0.2 | 0.24 | 24–64 |
+    | Attack Speed | 0.015 | 0.01 | 4–9% |
+    | Critical Strike Chance | 0.03 | 0.02 | 2–5% |
+    | Critical Strike Multiplier | 0.03 | 0.02 | 13–28% (was 15–34%) |
+
+    A high-level item's worth is in its defences, and a low-level one can still roll speed and crit. `npm run check:rift` passed 4/4 in town at levels 5, 10 and 15 and in the cave, and 3/4 on the glacier.
+- **Stash (17 Nov 2026; `STASH`, `STASH_SIZE`, `STASH_TAB_COST`, `cleanStash` in `shared/items.js` and `shared/world.js`; `Sim` stash ops; `server/stashes.js`):** an iron-bound chest in the town square, by the east market stall (`STASH`: x 4.6, z 7.9; it blocks the nav grid). Click it like a vendor: the vendor window opens as the stash (wider, `stash-w`) with your bag beside it, and the Stats side panel tucks away.
+  - **Shared:** an account's stash is shared by all its characters (owner `a:<user>`); a guest character has its own (`g:<save key>`); offline play keeps one in the browser (`rh-stash`). Characters of one account online at once share the same object in memory, so both see every change. A guest character claimed into an account brings its stash along: its items and the tabs it bought (`mergeStash` in `server.js`).
+  - **Tabs:** 48 cells each (8 × 6). The first is free; more cost 250, 1,000, 3,000, 8,000 and 20,000 gold, up to 6. The buy button asks twice ("Buy for 250?").
+  - **Moving things:** drag between the stash and the bag (or straight onto what you wear), or right-click: in the bag it goes to the open tab (stones top up their stacks first), in the stash it comes to the bag. Crafting stones work on items in the stash. Potions stay on the belt; quest items aren't in the bag anyway.
+  - **Server:** only at the chest (4.5 m). Ops `move` (with `{c:'st', t, i}` places), `deposit`, `withdraw` and `stashTab` in `Sim.invOp` (the tab is `tab` in the message: `t` is the message's type). Every change bumps the stash's `ver`, and `privateFor` sends the whole stash to each of its characters again.
+  - **Saving:** `data/stashes/<sha256(owner)>.json`. A change saves the stash and the character in the same tick, so an item can't end up in both after a crash. Stashes are also saved every 15 s and on shutdown, and leave memory when the owner's last character logs off. The `stash` event carries no owner, because events go to every client and a guest's owner contains their save key.
 - **Item Guide (17 Nov 2026; `/guide`: `guide.html`, `src/guide/guide.js`, `guide.css`):** a page for players on what every item does. Linked from the Help panel ("Item guide ↗", Dark fantasy only) and from How to Play on the front page, and it opens in a new tab so the game keeps running.
   - **Sections:**
     - Basics: rarity, item level, class, quality, Item Rarity.

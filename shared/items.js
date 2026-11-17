@@ -56,14 +56,16 @@ export const potionDesc = it => { const T = POTION_TIERS[potionTier(it) - 1], [f
 // stat key, label, roll range at item level 1, growth per level. Which item types roll each one: shared/maps/affixes.json
 // (17 Nov 2026; edited at /editor/affixes), read into each affix's `on` by applyAffixPools below.
 export const AFFIXES = {
-  life: { label: v => `+${v} to maximum Life`, r: [6, 12], g: 0.22 },
+  // growth per item level (`g`) made uneven 17 Nov 2026: Life and Armour grow faster (were 0.22 and 0.2), Attack Speed and
+  // the crits flatter (were 0.015 and 0.03), so a high-level item's worth is in its defences and a low one can still roll speed
+  life: { label: v => `+${v} to maximum Life`, r: [6, 12], g: 0.26 },
   mana: { label: v => `+${v} to maximum Mana`, r: [5, 10], g: 0.2 },
-  armor: { label: v => `+${v} to Armour`, r: [3, 8], g: 0.2 },
+  armor: { label: v => `+${v} to Armour`, r: [3, 8], g: 0.24 },
   flatDmg: { label: v => `Adds +${v} Damage`, r: [1, 3], g: 0.2 },
   dmgPct: { label: v => `+${v}% increased Damage`, r: [6, 14], g: 0.03, pct: true },
-  asPct: { label: v => `+${v}% increased Attack Speed`, r: [3, 7], g: 0.015, pct: true },   // lowered 14 Nov 2026 (was 4-9, +2%/level)
-  crit: { label: v => `+${v}% Critical Strike Chance`, r: [1, 3], g: 0.03, pct: true },
-  critMulti: { label: v => `+${v}% Critical Strike Multiplier`, r: [8, 18], g: 0.03, pct: true },
+  asPct: { label: v => `+${v}% increased Attack Speed`, r: [3, 7], g: 0.01, pct: true },   // lowered 14 Nov 2026 (was 4-9, +2%/level)
+  crit: { label: v => `+${v}% Critical Strike Chance`, r: [1, 3], g: 0.02, pct: true },
+  critMulti: { label: v => `+${v}% Critical Strike Multiplier`, r: [8, 18], g: 0.02, pct: true },
   msPct: { label: v => `+${v}% increased Movement Speed`, r: [6, 14], g: 0.02, pct: true }, // the way to move faster than the base pace
   regen: { label: v => `Regenerate ${v} Life per second`, r: [0.5, 1.5], g: 0.15, dec: true },
   manaRegen: { label: v => `Regenerate ${v} Mana per second`, r: [0.3, 0.8], g: 0.06, dec: true },   // halved 15 Nov 2026 (mana came back too fast)
@@ -267,6 +269,12 @@ export function itemQuality(it) {
 }
 // the highest an affix could be on this item, at its forge level (only necklaces' bonuses grow with the forge)
 export function affixMax(it, k, up = upOf(it)) { const r = affixRange(it, k); if (!r) return null; const km = it.slot === 'amulet' ? 1 + FORGE.aff * up : 1; return km === 1 ? r[1] : roundAff(AFFIXES[k], r[1] * km); }
+// ---- affix tiers (17 Nov 2026): where an affix's number sits in the range it could have rolled on that item (its level
+// and rarity), in five equal bands: T1 the top fifth, T5 the bottom. Shown on every affix line, in the Sealstone picker and
+// in the stones' log lines, so a player can tell a roll worth keeping. Affixes that can only be one number have none.
+export const AFFIX_TIERS = 5;
+export const TIER_COL = ['', '#ff9a4a', '#f2d24a', '#8fd47a', '#c8c2b4', '#8a8270'];   // T1..T5
+export const affixTier = (it, k) => { const q = affixQuality(it, k); return q == null ? null : AFFIX_TIERS - Math.min(AFFIX_TIERS - 1, Math.floor(q * AFFIX_TIERS)); };
 export const qualityTier = q => q == null ? '' : q >= 100 ? 'perfect' : q >= 95 ? 'gold' : q >= 80 ? 'good' : q >= 50 ? 'fair' : 'poor';
 
 // ---- crafting stones (17 Nov 2026). Bag items (slot 'stone', base = their kind) that stack up to STONE_STACK in a cell;
@@ -345,6 +353,19 @@ export function raiseRarity(it, cls) {
   return to;
 }
 
+// ---- the stash (17 Nov 2026): a chest in the town square shared by all of an account's characters (a guest's is their
+// own). Tabs of STASH_SIZE cells; the first is free and more are bought for gold (STASH_TAB_COST[n] buys tab n+1).
+// Potions stay on the belt. The server keeps it in data/stashes/ (server/stashes.js); the rules are in Sim (stash ops).
+export const STASH_SIZE = 48, STASH_TABS = 6;
+export const STASH_TAB_COST = [0, 250, 1000, 3000, 8000, 20000];
+export const canStash = it => !!it && it.slot !== 'potion' && !it.qi;
+// a stash read from disk (or made new): tabs of STASH_SIZE cells holding item objects or null
+export function cleanStash(d) {
+  const n = Math.max(1, Math.min(STASH_TABS, Array.isArray(d?.tabs) ? d.tabs.length : 1));
+  const tabs = Array.from({ length: n }, (_, t) => Array.from({ length: STASH_SIZE }, (_, i) => { const it = d?.tabs?.[t]?.[i]; return it && typeof it === 'object' && it.uid ? it : null; }));
+  return { tabs, ver: 1 };
+}
+
 // ---- rerolling at Oswin's forge: every affix gets a new value within its range; the affixes themselves stay
 export const canReroll = it => itemQuality(it) != null;
 export const rerollCost = it => Math.round((20 + it.lvl * 6) * (1 + (RARITY[it.rarity].value - 1) * 0.15) * (1 + 3 * Math.pow((itemQuality(it) || 0) / 100, 3)));
@@ -414,7 +435,7 @@ export function itemLines(it) {
   if (s.dmgMin != null) { L.push({ t: `Damage: ${f.dmgMin}–${f.dmgMax}`, base: true }); L.push({ t: `Attacks per second: ${s.aps.toFixed(2)}`, base: true }); L.push({ t: `Range: ${s.range} m`, base: true }); }
   if (BASES[it.base]?.armor) L.push({ t: `Armour: ${f.armor}`, base: true });
   if (BASES[it.base]?.block) L.push({ t: `Chance to Block: ${BASES[it.base].block}%`, base: true });
-  for (const k in it.mods) if (AFFIXES[k]) { const q = affixQuality(it, k); L.push({ t: AFFIXES[k].label(f.mods[k]), el: AFFIXES[k].el, max: q == null ? null : affixMax(it, k), q }); }
+  for (const k in it.mods) if (AFFIXES[k]) { const q = affixQuality(it, k); L.push({ t: AFFIXES[k].label(f.mods[k]), el: AFFIXES[k].el, max: q == null ? null : affixMax(it, k), q, tier: affixTier(it, k) }); }
   if (it.leg && LEGENDARIES[it.leg]) L.push({ t: LEGENDARIES[it.leg].desc, special: true });
   return L;
 }

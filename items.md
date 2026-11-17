@@ -63,9 +63,9 @@ Weapon · Warrior · 1-handed · range 1.8 m · 1.3 attacks per second
 |---|---|---|---|---|
 | Adds +# Damage | Adds +1–3 Damage | Adds +2–7 Damage | Adds +4–11 Damage | Adds +6–17 Damage |
 | +#% increased Damage | +6–14% increased Damage | +7–17% increased Damage | +9–20% increased Damage | +13–30% increased Damage |
-| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +4–8% increased Attack Speed | +5–13% increased Attack Speed |
-| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
-| +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +10–22% Critical Strike Multiplier | +11–26% Critical Strike Multiplier | +17–38% Critical Strike Multiplier |
+| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +5–12% increased Attack Speed |
+| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
+| +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +9–21% Critical Strike Multiplier | +10–23% Critical Strike Multiplier | +15–35% Critical Strike Multiplier |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
 | +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
 
@@ -94,9 +94,9 @@ Weapon · Warrior · 2-handed · range 2.1 m · 1 attacks per second
 |---|---|---|---|---|
 | Adds +# Damage | Adds +1–3 Damage | Adds +2–7 Damage | Adds +4–11 Damage | Adds +6–17 Damage |
 | +#% increased Damage | +6–14% increased Damage | +7–17% increased Damage | +9–20% increased Damage | +13–30% increased Damage |
-| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +4–8% increased Attack Speed | +5–13% increased Attack Speed |
-| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
-| +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +10–22% Critical Strike Multiplier | +11–26% Critical Strike Multiplier | +17–38% Critical Strike Multiplier |
+| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +5–12% increased Attack Speed |
+| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
+| +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +9–21% Critical Strike Multiplier | +10–23% Critical Strike Multiplier | +15–35% Critical Strike Multiplier |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
 | +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
 
@@ -125,9 +125,9 @@ Weapon · Warrior · 2-handed · range 1.9 m · 0.85 attacks per second
 |---|---|---|---|---|
 | Adds +# Damage | Adds +1–3 Damage | Adds +2–7 Damage | Adds +4–11 Damage | Adds +6–17 Damage |
 | +#% increased Damage | +6–14% increased Damage | +7–17% increased Damage | +9–20% increased Damage | +13–30% increased Damage |
-| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +4–8% increased Attack Speed | +5–13% increased Attack Speed |
-| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
-| +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +10–22% Critical Strike Multiplier | +11–26% Critical Strike Multiplier | +17–38% Critical Strike Multiplier |
+| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +5–12% increased Attack Speed |
+| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
+| +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +9–21% Critical Strike Multiplier | +10–23% Critical Strike Multiplier | +15–35% Critical Strike Multiplier |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
 | +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
 
@@ -156,9 +156,9 @@ Weapon · Archer · 2-handed · range 11 m · 1.15 attacks per second
 |---|---|---|---|---|
 | Adds +# Damage | Adds +1–3 Damage | Adds +2–7 Damage | Adds +4–11 Damage | Adds +6–17 Damage |
 | +#% increased Damage | +6–14% increased Damage | +7–17% increased Damage | +9–20% increased Damage | +13–30% increased Damage |
-| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +4–8% increased Attack Speed | +5–13% increased Attack Speed |
-| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
-| +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +10–22% Critical Strike Multiplier | +11–26% Critical Strike Multiplier | +17–38% Critical Strike Multiplier |
+| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +5–12% increased Attack Speed |
+| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
+| +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +9–21% Critical Strike Multiplier | +10–23% Critical Strike Multiplier | +15–35% Critical Strike Multiplier |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
 | +# to Dexterity | +2–5 to Dexterity | +3–7 to Dexterity | +4–10 to Dexterity | +6–15 to Dexterity |
 | +# to Intelligence | +2–5 to Intelligence | +3–7 to Intelligence | +4–10 to Intelligence | +6–15 to Intelligence |
@@ -203,9 +203,9 @@ Weapon · Archer · 2-handed · range 13 m · 0.75 attacks per second
 |---|---|---|---|---|
 | Adds +# Damage | Adds +1–3 Damage | Adds +2–7 Damage | Adds +4–11 Damage | Adds +6–17 Damage |
 | +#% increased Damage | +6–14% increased Damage | +7–17% increased Damage | +9–20% increased Damage | +13–30% increased Damage |
-| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +4–8% increased Attack Speed | +5–13% increased Attack Speed |
-| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
-| +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +10–22% Critical Strike Multiplier | +11–26% Critical Strike Multiplier | +17–38% Critical Strike Multiplier |
+| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +5–12% increased Attack Speed |
+| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
+| +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +9–21% Critical Strike Multiplier | +10–23% Critical Strike Multiplier | +15–35% Critical Strike Multiplier |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
 | +# to Dexterity | +2–5 to Dexterity | +3–7 to Dexterity | +4–10 to Dexterity | +6–15 to Dexterity |
 | +# to Intelligence | +2–5 to Intelligence | +3–7 to Intelligence | +4–10 to Intelligence | +6–15 to Intelligence |
@@ -247,8 +247,8 @@ Off-hand · Warrior · 15% chance to block
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
-| +# to maximum Life | +6–12 to maximum Life | +15–30 to maximum Life | +24–49 to maximum Life | +37–73 to maximum Life |
-| +# to Armour | +3–8 to Armour | +7–19 to Armour | +11–30 to Armour | +17–46 to Armour |
+| +# to maximum Life | +6–12 to maximum Life | +17–34 to maximum Life | +28–56 to maximum Life | +42–84 to maximum Life |
+| +# to Armour | +3–8 to Armour | +8–21 to Armour | +13–35 to Armour | +20–52 to Armour |
 | Regenerate # Life per second | Regenerate 0.5–1.5 Life per second | Regenerate 1–3.1 Life per second | Regenerate 1.6–4.7 Life per second | Regenerate 2.3–7 Life per second |
 | +#% Chance to Block | +3–7% Chance to Block | +3–8% Chance to Block | +4–9% Chance to Block | +6–13% Chance to Block |
 | +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
@@ -278,9 +278,9 @@ Body armour · Warrior
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
-| +# to maximum Life | +6–12 to maximum Life | +15–30 to maximum Life | +24–49 to maximum Life | +37–73 to maximum Life |
+| +# to maximum Life | +6–12 to maximum Life | +17–34 to maximum Life | +28–56 to maximum Life | +42–84 to maximum Life |
 | +# to maximum Mana | +5–10 to maximum Mana | +12–24 to maximum Mana | +19–38 to maximum Mana | +29–57 to maximum Mana |
-| +# to Armour | +3–8 to Armour | +7–19 to Armour | +11–30 to Armour | +17–46 to Armour |
+| +# to Armour | +3–8 to Armour | +8–21 to Armour | +13–35 to Armour | +20–52 to Armour |
 | Regenerate # Life per second | Regenerate 0.5–1.5 Life per second | Regenerate 1–3.1 Life per second | Regenerate 1.6–4.7 Life per second | Regenerate 2.3–7 Life per second |
 | +# to maximum Stamina | +8–16 to maximum Stamina | +19–38 to maximum Stamina | +30–61 to maximum Stamina | +46–91 to maximum Stamina |
 | +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
@@ -313,10 +313,10 @@ Helmet · Warrior
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
-| +# to maximum Life | +6–12 to maximum Life | +15–30 to maximum Life | +24–49 to maximum Life | +37–73 to maximum Life |
+| +# to maximum Life | +6–12 to maximum Life | +17–34 to maximum Life | +28–56 to maximum Life | +42–84 to maximum Life |
 | +# to maximum Mana | +5–10 to maximum Mana | +12–24 to maximum Mana | +19–38 to maximum Mana | +29–57 to maximum Mana |
-| +# to Armour | +3–8 to Armour | +7–19 to Armour | +11–30 to Armour | +17–46 to Armour |
-| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
+| +# to Armour | +3–8 to Armour | +8–21 to Armour | +13–35 to Armour | +20–52 to Armour |
+| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | Regenerate # Life per second | Regenerate 0.5–1.5 Life per second | Regenerate 1–3.1 Life per second | Regenerate 1.6–4.7 Life per second | Regenerate 2.3–7 Life per second |
 | Regenerate # Mana per second | Regenerate 0.3–0.8 Mana per second | Regenerate 0.4–1.1 Mana per second | Regenerate 0.6–1.5 Mana per second | Regenerate 0.8–2.2 Mana per second |
 | Regenerate # Stamina per second | Regenerate 1–3 Stamina per second | Regenerate 1.7–5.1 Stamina per second | Regenerate 2.4–7.2 Stamina per second | Regenerate 3.6–10.8 Stamina per second |
@@ -358,8 +358,8 @@ Boots · Warrior
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
-| +# to maximum Life | +6–12 to maximum Life | +15–30 to maximum Life | +24–49 to maximum Life | +37–73 to maximum Life |
-| +# to Armour | +3–8 to Armour | +7–19 to Armour | +11–30 to Armour | +17–46 to Armour |
+| +# to maximum Life | +6–12 to maximum Life | +17–34 to maximum Life | +28–56 to maximum Life | +42–84 to maximum Life |
+| +# to Armour | +3–8 to Armour | +8–21 to Armour | +13–35 to Armour | +20–52 to Armour |
 | +#% increased Movement Speed | +6–14% increased Movement Speed | +7–16% increased Movement Speed | +8–18% increased Movement Speed | +12–27% increased Movement Speed |
 | +# to maximum Stamina | +8–16 to maximum Stamina | +19–38 to maximum Stamina | +30–61 to maximum Stamina | +46–91 to maximum Stamina |
 | Regenerate # Stamina per second | Regenerate 1–3 Stamina per second | Regenerate 1.7–5.1 Stamina per second | Regenerate 2.4–7.2 Stamina per second | Regenerate 3.6–10.8 Stamina per second |
@@ -391,13 +391,13 @@ Gloves · Warrior
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
-| +# to maximum Life | +6–12 to maximum Life | +15–30 to maximum Life | +24–49 to maximum Life | +37–73 to maximum Life |
+| +# to maximum Life | +6–12 to maximum Life | +17–34 to maximum Life | +28–56 to maximum Life | +42–84 to maximum Life |
 | +# to maximum Mana | +5–10 to maximum Mana | +12–24 to maximum Mana | +19–38 to maximum Mana | +29–57 to maximum Mana |
-| +# to Armour | +3–8 to Armour | +7–19 to Armour | +11–30 to Armour | +17–46 to Armour |
+| +# to Armour | +3–8 to Armour | +8–21 to Armour | +13–35 to Armour | +20–52 to Armour |
 | Adds +# Damage | Adds +1–3 Damage | Adds +2–7 Damage | Adds +4–11 Damage | Adds +6–17 Damage |
 | +#% increased Damage | +6–14% increased Damage | +7–17% increased Damage | +9–20% increased Damage | +13–30% increased Damage |
-| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +4–8% increased Attack Speed | +5–13% increased Attack Speed |
-| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
+| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +5–12% increased Attack Speed |
+| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | Regenerate # Mana per second | Regenerate 0.3–0.8 Mana per second | Regenerate 0.4–1.1 Mana per second | Regenerate 0.6–1.5 Mana per second | Regenerate 0.8–2.2 Mana per second |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
 | +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
@@ -440,9 +440,9 @@ Body armour · Archer
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
-| +# to maximum Life | +6–12 to maximum Life | +15–30 to maximum Life | +24–49 to maximum Life | +37–73 to maximum Life |
+| +# to maximum Life | +6–12 to maximum Life | +17–34 to maximum Life | +28–56 to maximum Life | +42–84 to maximum Life |
 | +# to maximum Mana | +5–10 to maximum Mana | +12–24 to maximum Mana | +19–38 to maximum Mana | +29–57 to maximum Mana |
-| +# to Armour | +3–8 to Armour | +7–19 to Armour | +11–30 to Armour | +17–46 to Armour |
+| +# to Armour | +3–8 to Armour | +8–21 to Armour | +13–35 to Armour | +20–52 to Armour |
 | Regenerate # Life per second | Regenerate 0.5–1.5 Life per second | Regenerate 1–3.1 Life per second | Regenerate 1.6–4.7 Life per second | Regenerate 2.3–7 Life per second |
 | +# to maximum Stamina | +8–16 to maximum Stamina | +19–38 to maximum Stamina | +30–61 to maximum Stamina | +46–91 to maximum Stamina |
 | +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
@@ -475,10 +475,10 @@ Helmet · Archer
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
-| +# to maximum Life | +6–12 to maximum Life | +15–30 to maximum Life | +24–49 to maximum Life | +37–73 to maximum Life |
+| +# to maximum Life | +6–12 to maximum Life | +17–34 to maximum Life | +28–56 to maximum Life | +42–84 to maximum Life |
 | +# to maximum Mana | +5–10 to maximum Mana | +12–24 to maximum Mana | +19–38 to maximum Mana | +29–57 to maximum Mana |
-| +# to Armour | +3–8 to Armour | +7–19 to Armour | +11–30 to Armour | +17–46 to Armour |
-| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
+| +# to Armour | +3–8 to Armour | +8–21 to Armour | +13–35 to Armour | +20–52 to Armour |
+| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | Regenerate # Life per second | Regenerate 0.5–1.5 Life per second | Regenerate 1–3.1 Life per second | Regenerate 1.6–4.7 Life per second | Regenerate 2.3–7 Life per second |
 | Regenerate # Mana per second | Regenerate 0.3–0.8 Mana per second | Regenerate 0.4–1.1 Mana per second | Regenerate 0.6–1.5 Mana per second | Regenerate 0.8–2.2 Mana per second |
 | Regenerate # Stamina per second | Regenerate 1–3 Stamina per second | Regenerate 1.7–5.1 Stamina per second | Regenerate 2.4–7.2 Stamina per second | Regenerate 3.6–10.8 Stamina per second |
@@ -520,8 +520,8 @@ Boots · Archer
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
-| +# to maximum Life | +6–12 to maximum Life | +15–30 to maximum Life | +24–49 to maximum Life | +37–73 to maximum Life |
-| +# to Armour | +3–8 to Armour | +7–19 to Armour | +11–30 to Armour | +17–46 to Armour |
+| +# to maximum Life | +6–12 to maximum Life | +17–34 to maximum Life | +28–56 to maximum Life | +42–84 to maximum Life |
+| +# to Armour | +3–8 to Armour | +8–21 to Armour | +13–35 to Armour | +20–52 to Armour |
 | +#% increased Movement Speed | +6–14% increased Movement Speed | +7–16% increased Movement Speed | +8–18% increased Movement Speed | +12–27% increased Movement Speed |
 | +# to maximum Stamina | +8–16 to maximum Stamina | +19–38 to maximum Stamina | +30–61 to maximum Stamina | +46–91 to maximum Stamina |
 | Regenerate # Stamina per second | Regenerate 1–3 Stamina per second | Regenerate 1.7–5.1 Stamina per second | Regenerate 2.4–7.2 Stamina per second | Regenerate 3.6–10.8 Stamina per second |
@@ -553,13 +553,13 @@ Gloves · Archer
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
-| +# to maximum Life | +6–12 to maximum Life | +15–30 to maximum Life | +24–49 to maximum Life | +37–73 to maximum Life |
+| +# to maximum Life | +6–12 to maximum Life | +17–34 to maximum Life | +28–56 to maximum Life | +42–84 to maximum Life |
 | +# to maximum Mana | +5–10 to maximum Mana | +12–24 to maximum Mana | +19–38 to maximum Mana | +29–57 to maximum Mana |
-| +# to Armour | +3–8 to Armour | +7–19 to Armour | +11–30 to Armour | +17–46 to Armour |
+| +# to Armour | +3–8 to Armour | +8–21 to Armour | +13–35 to Armour | +20–52 to Armour |
 | Adds +# Damage | Adds +1–3 Damage | Adds +2–7 Damage | Adds +4–11 Damage | Adds +6–17 Damage |
 | +#% increased Damage | +6–14% increased Damage | +7–17% increased Damage | +9–20% increased Damage | +13–30% increased Damage |
-| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +4–8% increased Attack Speed | +5–13% increased Attack Speed |
-| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
+| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +5–12% increased Attack Speed |
+| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | Regenerate # Mana per second | Regenerate 0.3–0.8 Mana per second | Regenerate 0.4–1.1 Mana per second | Regenerate 0.6–1.5 Mana per second | Regenerate 0.8–2.2 Mana per second |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
 | +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
@@ -602,12 +602,12 @@ Necklace · Any class
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
-| +# to maximum Life | +6–12 to maximum Life | +15–30 to maximum Life | +24–49 to maximum Life | +37–73 to maximum Life |
+| +# to maximum Life | +6–12 to maximum Life | +17–34 to maximum Life | +28–56 to maximum Life | +42–84 to maximum Life |
 | +# to maximum Mana | +5–10 to maximum Mana | +12–24 to maximum Mana | +19–38 to maximum Mana | +29–57 to maximum Mana |
 | Adds +# Damage | Adds +1–3 Damage | Adds +2–7 Damage | Adds +4–11 Damage | Adds +6–17 Damage |
 | +#% increased Damage | +6–14% increased Damage | +7–17% increased Damage | +9–20% increased Damage | +13–30% increased Damage |
-| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
-| +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +10–22% Critical Strike Multiplier | +11–26% Critical Strike Multiplier | +17–38% Critical Strike Multiplier |
+| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
+| +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +9–21% Critical Strike Multiplier | +10–23% Critical Strike Multiplier | +15–35% Critical Strike Multiplier |
 | +#% increased Movement Speed | +6–14% increased Movement Speed | +7–16% increased Movement Speed | +8–18% increased Movement Speed | +12–27% increased Movement Speed |
 | Regenerate # Life per second | Regenerate 0.5–1.5 Life per second | Regenerate 1–3.1 Life per second | Regenerate 1.6–4.7 Life per second | Regenerate 2.3–7 Life per second |
 | Regenerate # Mana per second | Regenerate 0.3–0.8 Mana per second | Regenerate 0.4–1.1 Mana per second | Regenerate 0.6–1.5 Mana per second | Regenerate 0.8–2.2 Mana per second |

@@ -19,11 +19,11 @@ import { makePost } from './render/post.js';
 import { connect } from './net.js';
 import { ZONES, NPCS, BUILDINGS, WALLS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, questTargets } from '../shared/world.js';
 import { SKILLS, ENEMY } from '../shared/sim.js';
-import { VENDORS, REGIONS, DAY as DAYC, dayLight } from '../shared/world.js';
+import { VENDORS, STASH, REGIONS, DAY as DAYC, dayLight } from '../shared/world.js';
 import { roadPath } from '../shared/roads.js';
 import { ACTIVE, CLASSES, ELEMENTS, aimOf } from '../shared/skills.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, npcQuests, questRewardItem } from '../shared/quests.js';
-import { RARITY, MATS, STONES, AFFIXES } from '../shared/items.js';
+import { RARITY, MATS, STONES, AFFIXES, TIER_COL } from '../shared/items.js';
 import { createGameUI, icon } from './ui/game-ui.js';
 import { createWorldMap, zoneArt, zoneArtReady } from './ui/world-map.js';
 import { createQuestJournal, rewardHtml, objectivesHtml } from './ui/quest-journal.js';
@@ -238,6 +238,12 @@ const npcs = []; const questNpcs = []; const vendorNpcs = [];
 const NPC_LOOK = { barkeep: 'barkeep', sailor: 'sailor', sailor2: 'sailor2', merchant: 'merchant', noble: 'noble', woman: 'woman', smith: 'smith', guard: 'guard', harbour: 'harbour' };
 // the Meshy figures of the quest people and the vendors (14 Nov 2026); everyone else keeps the code-built figure
 const NPC_MODEL = { wend: 'harbourmaster', hale: 'captain_hale', aldous: 'aldous', hesk: 'tanner', fenn: 'fenn', tamsin: 'tamsin', corin: 'corin', smith: 'smith', herbalist: 'herbalist' };
+// the stash chest in the town square (17 Nov 2026): an iron-bound chest, a bit larger than the ones in the wilds; clicked
+// like a vendor, it opens your stash (game-ui renderStash). Built once, never opens or animates: it costs nothing per frame
+{ const v = makeChest({ id: 'stash', zn: 'town', x: STASH.x, z: STASH.z, k: 'iron', r: STASH.r, o: false }); v.g.scale.setScalar(1.3); v.glint.visible = false; v.glow.visible = false;
+  v.hit.userData.chest = null; v.hit.userData.vendor = STASH; world.town.add(v.g);
+  const el = document.createElement('div'); el.className = 'lbl npc'; el.innerHTML = `<div class="nm">${esc(STASH.name)}</div>`; $('labels').appendChild(el);
+  vendorNpcs.push({ V: { ...STASH, labelY: 1.35 }, c: null, hit: v.hit, el }); }
 const npcModels = [];   // { c, n, V, rot }: those with a Meshy figure (they talk while you speak to them; Oswin hammers at his anvil)
 for (const n of NPCS) {
   const V0 = VENDORS.find(v => v.npc === n.look && Math.hypot(v.x - n.x, v.z - n.z) < 1.5), mid = n.zone === 'town' ? NPC_MODEL[n.id || V0?.id] : null;
@@ -627,8 +633,9 @@ function handleEvent(e) {
     case 'picked': if (mine) snd.ui('drop', { rate: 1.3, gain: 0.6 }); if (mine) log(`Picked up <b style="color:${e.c || RARITY[e.r].color}">${esc(e.n)}</b>`); break;
     case 'stone': if (mine) { const S = STONES[e.kind], nm = `<b style="color:${RARITY[e.r]?.color}">${esc(e.name)}</b>`, af = e.k && AFFIXES[e.k] ? `<b>${esc(AFFIXES[e.k].label(e.v ?? '#'))}</b>` : '';
       snd.ui('anvil', { gain: 0.7, rate: e.res === 'crumble' ? 0.8 : 1.5 });
-      const what = { reroll: `${nm} rolls ${e.n} new affix${e.n === 1 ? '' : 'es'}`, seal: `${nm} keeps ${af} and rolls the rest anew`, add: `${nm} gains ${af}`, remove: `${nm} loses ${af}`,
-        rare: `${nm} rises to Rare`, unique: `${nm} rises to Unique!`, crumble: `the stone crumbles; ${nm} stays Rare` }[e.res] || nm;
+      const ts = e.ts?.length ? ` (${e.ts.map(t => `<b style="color:${TIER_COL[t]}">T${t}</b>`).join(' ')})` : '', tg = e.t ? `<b style="color:${TIER_COL[e.t]}">T${e.t}</b> ` : '';   // the new rolls' tiers
+      const what = { reroll: `${nm} rolls ${e.n} new affix${e.n === 1 ? '' : 'es'}${ts}`, seal: `${nm} keeps ${af} and rolls the rest anew${ts}`, add: `${nm} gains ${tg}${af}`, remove: `${nm} loses ${af}`,
+        rare: `${nm} rises to Rare${ts}`, unique: `${nm} rises to Unique!${ts}`, crumble: `the stone crumbles; ${nm} stays Rare` }[e.res] || nm;
       log(`<span style="color:${S?.col}">${S?.name || 'Stone'}</span>: ${what}.${e.left ? ` (${e.left} left)` : ''}`, 'loot'); } break;
     case 'deny': if (mine) { notice(e.msg); snd.ui('deny'); } break;
     case 'chestopen': { const c = chestViews.get(e.cid); c?.openNow(); if (c && c.zn === myZone) { chestBurst(fx, e.x, e.z); snd.play('click', e, { rate: 0.8 }); snd.play('anvil', e, { gain: 0.35, rate: 1.6, at: 0.08 }); snd.play('coins', e, { at: 0.3 }); }
@@ -724,6 +731,7 @@ function handleEvent(e) {
     case 'lvl': if (mine) snd.ui('levelup', { gain: 1 }); if (v) { fx.levelUp(headPos(v, 0)); if (mine) toast(`Level ${e.lvl}<br><small style="font-size:18px">+1 skill point · +1 passive point · the smith has new stock</small>`); else log(`${esc(v.d.n)} reached level ${e.lvl}.`, 'sys'); } break;
     case 'nomana': if (mine) { notice('Not enough mana'); snd.ui('deny'); } break;
     case 'reroll': if (mine) { snd.ui('anvil', { gain: 1, rate: 1.15 }); ui.rerollResult?.(e); log(`Oswin rerolls <b>${esc(e.name)}</b>: quality ${e.from}% → ${e.to}%.`, 'loot'); } break;
+    case 'stashtab': if (mine) { snd.ui('coins'); log(`Your stash has a new tab (tab ${e.n}) for <b class="gold">${e.cost.toLocaleString('en-US')} gold</b>.`, 'loot'); } break;
     case 'salvage': if (mine) { snd.ui('anvil', { gain: 0.9, rate: 0.85 }); ui.salvageResult?.(e); log(`Oswin breaks down ${e.n} item${e.n > 1 ? 's' : ''}: <b>+${e.scrap} Iron Scrap</b>${e.gstone ? `, <b style="color:#f2c84a">+${e.gstone} Golden Stone${e.gstone > 1 ? 's' : ''}</b>` : ''}.`, 'loot'); } break;
     case 'forge': if (mine) { snd.ui(e.ok ? 'anvil' : 'crack', { gain: 1 }); ui.forgeResult?.(e); if (e.ok) log(`The forge holds: <b>${esc(e.name)}</b>.`, 'loot'); else log(`The forging failed${e.up < e.from ? `; it fell back to <b>+${e.up}</b>` : ''}.`, 'sys'); } break;
     case 'nostam': if (mine) { snd.ui('deny'); notice('Too winded to roll'); ui.winded?.(); } break;
@@ -1245,7 +1253,7 @@ function frame(now = performance.now()) {
     f.el.style.left = (sx + f.dx * f.t) + 'px'; f.el.style.top = (sy - f.t * 60) + 'px'; f.el.style.opacity = Math.min(1, 2.2 - f.t * 2);
     if (f.t > 1.1) { f.el.remove(); floats.splice(i, 1); }
   }
-  for (const vn of vendorNpcs) { const vis = myZone === 'town'; vn.el.style.display = vis ? 'block' : 'none'; if (vis) { const [sx, sy] = toScreen(new THREE.Vector3(vn.V.x, 2.15, vn.V.z)); vn.el.style.left = sx + 'px'; vn.el.style.top = sy + 'px'; } }
+  for (const vn of vendorNpcs) { const vis = myZone === 'town'; vn.el.style.display = vis ? 'block' : 'none'; if (vis) { const [sx, sy] = toScreen(new THREE.Vector3(vn.V.x, vn.V.labelY || 2.15, vn.V.z)); vn.el.style.left = sx + 'px'; vn.el.style.top = sy + 'px'; } }
   if (talkVendor && me && Math.hypot(me.x - talkVendor.x, me.z - talkVendor.z) < 3.2) { ui.openVendor(talkVendor); talkVendor = null; }
   if (ui.state.vendor && me && Math.hypot(me.x - ui.state.vendor.x, me.z - ui.state.vendor.z) > 6) ui.closeAll();
   for (const c of chestViews.values()) { const vis = c.zn === myZone; c.g.visible = vis; if (vis) { VIEW_S.center.set(c.x, 0.5, c.z); if (VIEW.intersectsSphere(VIEW_S)) c.update(dt); } }

@@ -1,6 +1,6 @@
 // In-game interface: character/inventory, vendors, active skill tree, passive tree, hotbar, tooltips, drag & drop.
 // The UI never changes game state itself — every action is a request to the server.
-import { beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats, STONES, STONE_STACK, isStack, stoneFits, randomAffixes } from '../../shared/items.js';
+import { beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats, STONES, STONE_STACK, isStack, stoneFits, randomAffixes, STASH_SIZE, STASH_TABS, STASH_TAB_COST, canStash, affixTier, TIER_COL } from '../../shared/items.js';
 import { SLOTS, RARITY, BASES, POTIONS, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, AFFIXES, itemQuality, qualityTier, canReroll, rerollCost } from '../../shared/items.js';
 import { ATTR, BRANCHES, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
 import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
@@ -159,6 +159,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (!L.length && !sets.length) return '';
     return `<div class="box"><h4>${ui(MI.crest)}Set &amp; Legendary</h4>${sets.map(([id, n]) => `<div class="srow"><span style="color:${SETS[id].color}">${SETS[id].name}</span><b>${n}/${Object.keys(SETS[id].pieces).length}</b></div>` + Object.entries(SETS[id].text).map(([need, t]) => `<div class="srow sbon ${n >= +need ? 'on' : ''}"><span>(${need}) ${t}</span></div>`).join('')).join('')}${L.map(l => `<div class="srow sleg"><span><b>${l.name}</b>: ${l.desc}</span></div>`).join('')}</div>`;
   };
+  // an affix's tier (shared/items.js affixTier): T1 the top fifth of what it could roll on that item, T5 the bottom
+  const tierTag = t => t ? `<i class="ttier" style="--tc:${TIER_COL[t]}" title="Tier ${t} of 5: ${['', 'the top fifth', 'the second fifth', 'the middle', 'the fourth fifth', 'the bottom fifth'][t]} of what it could roll">T${t}</i>` : '';
   const itemTipHtml = (it, mode, cmp = true) => {
     const R = RARITY[it.rarity], me = S.me, B = BASES[it.base], SET = it.set && SETS[it.set];
     let h = `<div class="tn" style="color:${it.slot === 'stone' ? STONES[it.base]?.col : SET ? SET.color : R.color}">${esc(itemName(it))}${it.qty > 1 ? ` ×${it.qty}` : ''}</div><div class="tr">${it.slot === 'potion' ? 'Potion' : it.slot === 'stone' ? `Crafting stone · stacks up to ${STONE_STACK}` : `${SET ? 'Set' : R.name} ${B?.label || ''}`}</div>`;
@@ -172,7 +174,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       h += `<div class="tq ${lvlOk ? '' : 'bad'}">Requires Level ${it.lvl}</div>`;
       if (it.cls !== 'any') h += `<div class="tq ${clsOk ? '' : 'bad'}">${CLASSES[it.cls].name} only</div>`;
     }
-    h += '<div class="tsep"></div>' + itemLines(it).map(l => l.special ? `<div class="tleg">${esc(l.t)}</div>` : `<div class="${l.base ? 'tb' : 'ta'}"${l.el ? ` style="color:${ELEMENTS[l.el].col}"` : ''}>${esc(l.t)}${l.max != null ? ` <span class="tmax${l.q >= 1 ? ' top' : ''}">(max ${l.max})</span>` : ''}</div>`).join('');
+    h += '<div class="tsep"></div>' + itemLines(it).map(l => l.special ? `<div class="tleg">${esc(l.t)}</div>` : `<div class="${l.base ? 'tb' : 'ta'}"${l.el ? ` style="color:${ELEMENTS[l.el].col}"` : ''}>${tierTag(l.tier)}${esc(l.t)}${l.max != null ? ` <span class="tmax${l.q >= 1 ? ' top' : ''}">(max ${l.max})</span>` : ''}</div>`).join('');
     if (SET) {   // the set: its pieces (the ones you wear lit) and its bonuses (the ones you have lit)
       const n = setCounts(me?.equip)[it.set] || 0;
       h += `<div class="tsep"></div><div class="tset" style="color:${SET.color}">${esc(SET.name)} (${n}/${Object.keys(SET.pieces).length})</div>`;
@@ -182,6 +184,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (mode === 'buy') h += `<div class="tsep"></div><div class="tprice">Buy: ${buyPrice(it)} gold</div>`;
     else if (mode === 'sell') h += `<div class="tsep"></div><div class="tprice">Sells for ${sellPrice(it)} gold · right-click to sell</div>`;
     else if (mode === 'inv' && it.slot === 'stone') h += `<div class="thint">Drag onto an item, in your bag or worn${it.base === 'seal' ? ', then choose the affix to keep' : ''} · onto a stack of the same stone to join them</div>`;
+    else if (mode === 'stash') h += `<div class="thint">Right-click to take it into your bag · drag it to the bag or onto an item</div>`;
+    else if (mode === 'inv' && S.vendor?.kind === 'stash') h += `<div class="thint">${it.slot === 'potion' ? 'Potions stay on your belt' : 'Right-click to put it in the stash'}</div>`;
     else if (mode === 'inv') h += `<div class="thint">${!AUTO_CMP && !cmp && it.slot !== 'potion' ? 'Click to compare · ' : ''}Right-click to ${it.slot === 'potion' ? 'drink' : 'equip'} · drag to the ground to drop</div>`;
     return h;
   };
@@ -228,7 +232,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function sealPicker(from, to, it, e) {
     const keys = randomAffixes(it);
     if (!keys.length) { send({ t: 'inv', op: 'move', a: from, b: to }); return; }   // the server says why not
-    imenu.innerHTML = `<div class="imhead" style="color:${STONES.seal.col}">Keep which affix?</div>` + keys.map(k => `<button data-k="${k}">${esc(AFFIXES[k].label(it.mods[k]))}</button>`).join('');
+    imenu.innerHTML = `<div class="imhead" style="color:${STONES.seal.col}">Keep which affix?</div>` + keys.map(k => `<button data-k="${k}">${tierTag(affixTier(it, k))}${esc(AFFIXES[k].label(it.mods[k]))}</button>`).join('');
     imenu.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { closeMenu(); send({ t: 'inv', op: 'stone', a: from, b: to, key: b.dataset.k }); });
     imenu.style.display = 'block';
     const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px';
@@ -283,7 +287,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   const key2win = { inv: wInv, skills: wSk, passives: wPa };
   const SK = { tab: 'skills', viewCls: null };
   function close(id) {
-    if (id === 'w-vendor') { S.vendor = null; wVen.classList.remove('open', 'fw-wide', 'smith-dk'); wVen._wide = false; wInv.classList.remove('fw-hold'); return; }
+    if (id === 'w-vendor') { S.vendor = null; wVen.classList.remove('open', 'fw-wide', 'smith-dk', 'stash-w'); wVen._wide = false; wInv.classList.remove('fw-hold'); return; }
     for (const k in key2win) if (key2win[k].id === id) { S.open[k] = false; key2win[k].classList.remove('open', 'pt-full'); }
     if (id === 'w-inv') { preview?.stop(); clearInterval(portraitTimer); }
     hideTip();
@@ -368,11 +372,14 @@ export function createGameUI({ send, notify, getHover, getMe }) {
 
   // ---------------- drag & drop (inventory, equipment, vendor, ground, hotbar)
   const ghost = el('div', 'ghost'); document.body.appendChild(ghost);
+  // the item in a bag, worn or stash cell element
+  const cellItem = d => d.dataset.c === 'eq' ? S.me.equip[d.dataset.i] : d.dataset.c === 'st' ? S.me.stash?.[+d.dataset.t]?.[+d.dataset.i] : S.me.inv[+d.dataset.i];
   function startDrag(e, payload, html) {
     const sx = e.clientX, sy = e.clientY; let live = false;
     const stone = payload.item?.slot === 'stone';
     const mark = on => { if (stone) { wInv.style.setProperty('--sc', STONES[payload.item.base]?.col || '#b48cff');   // a stone: the gear it can work on
-        wInv.querySelectorAll('[data-c]').forEach(d => d.classList.toggle('stone-ok', on && stoneFits(payload.item.base, d.dataset.c === 'eq' ? S.me.equip[d.dataset.i] : S.me.inv[+d.dataset.i]))); return; }
+        wVen.style.setProperty('--sc', STONES[payload.item.base]?.col || '#b48cff');
+        document.querySelectorAll('#w-inv [data-c], #w-vendor [data-c]').forEach(d => d.classList.toggle('stone-ok', on && stoneFits(payload.item.base, cellItem(d)))); return; }
       wInv.querySelectorAll('.eq').forEach(d => { const it = payload.item, fits = on && it && it.slot === d.dataset.i;
       d.classList.toggle('can', !!fits && canEquip(it, S.me.cls, S.me.level)); d.classList.toggle('cant', !!fits && !canEquip(it, S.me.cls, S.me.level)); }); };
     // Dark fantasy (16 Nov 2026): an item keeps the size of the cell it was picked up from, held where it was grabbed
@@ -385,7 +392,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       const t = document.elementFromPoint(ev.clientX, ev.clientY), cell = t?.closest('[data-c],[data-bar],[data-drop]');
       if (payload.skill) { if (cell?.dataset.bar && BAR_KEYS.includes(cell.dataset.bar)) send({ t: 'bind', key: cell.dataset.bar, s: payload.skill }); return; }
       if (payload.barKey) { if (cell?.dataset.bar && BAR_KEYS.includes(cell.dataset.bar)) send({ t: 'bind', key: cell.dataset.bar, s: S.me.bar[payload.barKey] }); else if (!cell) send({ t: 'bind', key: payload.barKey, s: null }); return; }
-      const to = cell?.dataset.c && { c: cell.dataset.c, i: cell.dataset.c === 'inv' ? +cell.dataset.i : cell.dataset.i }, onto = to && (to.c === 'eq' ? S.me.equip[to.i] : S.me.inv[to.i]);
+      const to = cell?.dataset.c && (cell.dataset.c === 'st' ? { c: 'st', t: +cell.dataset.t, i: +cell.dataset.i } : { c: cell.dataset.c, i: cell.dataset.c === 'inv' ? +cell.dataset.i : cell.dataset.i }), onto = to && cellItem(cell);
       if (stone && payload.item.base === 'seal' && onto && !isStack(onto)) sealPicker(payload.from, to, onto, ev);   // a Sealstone: choose the affix to keep first
       else if (to) send({ t: 'inv', op: 'move', a: payload.from, b: to });
       else if (cell?.dataset.drop === 'anvil' && payload.item && !stone) { S.forge = { uid: payload.item.uid, res: null }; render(); }   // onto Oswin's anvil
@@ -404,12 +411,14 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   const cellHtml = it => it ? `<div class="it r${it.rarity}${it.slot === 'stone' ? ' stone' : ''}"${it.slot === 'stone' ? ` style="--sc:${STONES[it.base]?.col}"` : ''}>${art(it)}${it.qty > 1 ? `<b>${it.qty}</b>` : qBadge(it)}${upOf(it) ? `<u class="up">+${upOf(it)}</u>` : ''}</div>` : '';
   function bindItemCell(d, it, from, mode) {
     if (!it) return;
-    d.addEventListener('pointerenter', e => showItemTip(it, e, S.vendor && S.venTab !== 'forge' && from.c === 'inv' ? 'sell' : mode)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
+    d.addEventListener('pointerenter', e => showItemTip(it, e, S.vendor && S.vendor.kind !== 'stash' && S.venTab !== 'forge' && from.c === 'inv' ? 'sell' : mode)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
     const onClick = !AUTO_CMP && from.c === 'inv' && !isStack(it) ? ev => { hideTip(); itemMenu(it, mode, d, ev); } : null;
     d.addEventListener('pointerdown', e => { if (e.button === 0) startDrag(e, { from, item: it, onClick }, cellHtml(it)); });
     d.addEventListener('contextmenu', e => { e.preventDefault(); closeMenu(); unpin(); hideTip();
       if (S.vendor && S.venTab === 'forge') { if (it.slot !== 'stone') { S.forge = { uid: it.uid, res: null }; render(); } }   // forge open: right-click puts it on the anvil
       else if (from.c === 'eq') send({ t: 'inv', op: 'unequip', slot: from.i });
+      else if (from.c === 'st') send({ t: 'inv', op: 'withdraw', tab: from.t, i: from.i });   // the stash: into the bag
+      else if (S.vendor?.kind === 'stash') send({ t: 'inv', op: 'deposit', i: from.i, tab: S.stTab | 0 });   // at the stash: the bag into the open tab
       else if (S.vendor) send({ t: 'inv', op: 'sell', v: S.vendor.id, i: from.i });
       else send({ t: 'inv', op: 'equip', i: from.i }); });
   }
@@ -534,12 +543,16 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // ---------------- vendor window
   const DARK_SMITH = () => THEME.id === 'dark' && S.vendor?.id === 'smith';
   function openVendor(v) { S.vendor = v; S.venTab = 'shop'; const hs = wVen.querySelector('.gwh span');
+    if (v.kind === 'stash') { CW.tab = 'inv'; S.stTab = Math.min(S.stTab | 0, (S.me?.stash?.length || 1) - 1); S.stBuy = false; }   // the bag beside it
     if (THEME.id === 'dark' && v.id === 'smith') hs.innerHTML = `<i class="fl"></i><span class="ttl"><b>${esc(v.name)}</b><small>Equipment workshop</small></span><i class="fl"></i>`; else hs.textContent = v.name; wVen.classList.add('open'); place(wVen); front(wVen); if (!S.open.inv) toggle('inv'); S.open.skills = false; wSk.classList.remove('open'); render(); }
   function renderVendor() {
     if (!S.vendor || !S.me) return; const b = wVen.querySelector('.gwb'), me = S.me;
     const wide = DARK_SMITH() && S.venTab === 'forge';
     wVen.classList.toggle('smith-dk', DARK_SMITH()); wVen.classList.toggle('fw-wide', wide);
-    if (wide !== wVen._wide) { wVen._wide = wide; wInv.classList.toggle('fw-hold', wide); }   // the wide forge would sit under the Stats panel: tuck it away (its tab brings it back)
+    const hold = wide || S.vendor.kind === 'stash';   // the stash, like the wide forge, would sit under the Stats panel
+    if (hold !== wVen._wide) { wVen._wide = hold; wInv.classList.toggle('fw-hold', hold); }   // the wide forge would sit under the Stats panel: tuck it away (its tab brings it back)
+    wVen.classList.toggle('stash-w', S.vendor.kind === 'stash');
+    if (S.vendor.kind === 'stash') return renderStash(b, me);
     if (S.vendor.id === 'smith' && S.venTab === 'forge') return renderForge(b, me);
     if (S.vendor.id === 'smith' && S.venTab === 'salvage') return renderSalvage(b, me);
     const list = S.vendor.kind === 'potions' ? POTION_TIERS.flatMap((T, i) => ['hp_potion', 'mp_potion'].map(b => genPotion(b, 1, i + 1))) : me.vendor;   // Small, Medium, Large: [hp, mp] each
@@ -553,6 +566,21 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       // Dark fantasy: gear opens the menu (Buy, Compare with current); potions are bought straight away
       d.addEventListener('click', e => { if (AUTO_CMP || it.slot === 'potion') return buy(); hideTip();
         itemMenu(it, 'buy', d, e, { label: `Buy for ${buyPrice(it)} gold`, ok: S.me.gold >= buyPrice(it), fn: buy }); }); });
+  }
+
+  // ---------------- the stash (17 Nov 2026; rules in shared/items.js and Sim): tabs of STASH_SIZE cells, shared by an
+  // account's characters. Drag between it and the bag, or right-click to send an item across. More tabs cost gold.
+  function renderStash(b, me) {
+    const tabs = me.stash || [new Array(STASH_SIZE).fill(null)], t = S.stTab = Math.max(0, Math.min(S.stTab | 0, tabs.length - 1)), cells = tabs[t] || [];
+    const cost = STASH_TAB_COST[tabs.length], more = tabs.length < STASH_TABS, used = cells.filter(Boolean).length;
+    b.innerHTML = `<div class="vtabs st-tabs">${tabs.map((T, k) => `<button data-t="${k}" class="${k === t ? 'sel' : ''}" title="${T.filter(Boolean).length} / ${STASH_SIZE}">${k + 1}</button>`).join('')}
+        ${more ? `<button class="st-buy${S.stBuy ? ' ask' : ''}${me.gold < cost ? ' bad' : ''}" title="Buy another tab">${S.stBuy ? `Buy for ${cost.toLocaleString('en-US')}?` : `+ ${icon('gold')}${cost.toLocaleString('en-US')}`}</button>` : ''}</div>
+      <div class="vhint">Shared by all your characters. Drag items across, or right-click to send one to the bag or back. Potions stay on your belt. <b>${used} / ${STASH_SIZE}</b></div>
+      <div class="bag stash">${cells.map((it, i) => `<div class="cell" data-c="st" data-t="${t}" data-i="${i}">${cellHtml(it)}</div>`).join('')}</div>
+      ${goldLine(me)}`;
+    b.querySelectorAll('.st-tabs button[data-t]').forEach(x => x.onclick = () => { S.stTab = +x.dataset.t; S.stBuy = false; render(); });
+    const buy = b.querySelector('.st-buy'); if (buy) buy.onclick = () => { if (!S.stBuy) { S.stBuy = true; render(); return; } S.stBuy = false; send({ t: 'inv', op: 'stashTab' }); };   // a second click to pay
+    b.querySelectorAll('.cell').forEach(d => bindItemCell(d, cells[+d.dataset.i], { c: 'st', t, i: +d.dataset.i }, 'stash'));
   }
 
   // ---------------- the forge (a tab at Oswin the Smith; rules in shared/items.js FORGE, the roll on the server)
@@ -1014,7 +1042,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       if (!S.me) S.me = {};
       Object.assign(S.me, me);
       if (!('hpp' in me)) S.me.hpp = 0; if (!('mpp' in me)) S.me.mpp = 0;   // the server sends what potions are still restoring only while they are (sim.js snapshot)
-      if (full) render();
+      if (full || ('stash' in me && S.vendor?.kind === 'stash')) render();
     },
     winded() { const s = hud?.querySelector('.hb-stam'); if (!s) return; s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); },   // a roll refused: not enough stamina
     rerollResult(e) { if (S.forge && S.forge.uid === e.uid) { S.forge.res = { reroll: true, from: e.from, to: e.to }; render(); wVen.querySelector('.anvil')?.classList.add(e.to >= e.from ? 'spark' : 'crack'); } },

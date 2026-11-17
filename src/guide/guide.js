@@ -1,7 +1,7 @@
 // /guide (17 Nov 2026): the player's item guide. Everything on it is read from the game's own rules (shared/items.js,
 // the affix lists in shared/maps/affixes.json, shared/skills.js, shared/sim.js), so it changes when they do.
 // A plain page, not part of the game's frame: it costs the game nothing.
-import { RARITY, RARITY_WEIGHTS, BASES, AFFIXES, AFFIX_TYPES, affixBounds, LEGENDARIES, SETS, SET_CHANCE, UNIQUE_BONUS, STONES, STONE_STACK, STONE_DROP,
+import { RARITY, RARITY_WEIGHTS, BASES, AFFIXES, AFFIX_TYPES, affixBounds, AFFIX_TIERS, TIER_COL, STASH_SIZE, STASH_TABS, STASH_TAB_COST, LEGENDARIES, SETS, SET_CHANCE, UNIQUE_BONUS, STONES, STONE_STACK, STONE_DROP,
   POTION_TIERS, POTION_TIME, BELT, MATS, FORGE, WEAPON_DMG } from '../../shared/items.js';
 import { itemIconUrl, archerIconUrl, modelIconUrl, legendIconUrl, LEGEND_ART } from '../../shared/item-icons.js';
 import { ATTR } from '../../shared/skills.js';
@@ -49,8 +49,10 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
         <p>The name of a Normal or Unique item tells you its band: <i>Short Bow</i> is level 1–4, <i>Warden Bow</i> 17 and up.</p></div>
       <div class="box"><h3>Class</h3><p><b>Archers</b> use bows, crossbows and leather armour. <b>Warriors</b> use swords, hammers, shields and plate. Necklaces and belts are for both.</p>
         <p>Fire, Lightning, Poison and Frost affixes follow the archer’s skill tree, so they only roll on archer gear.</p></div>
-      <div class="box"><h3>Quality</h3><p>The small % in the corner of an item is how good its rolls are: 0% means every affix rolled its lowest, 100% its highest.</p>
-        <p class="qrow"><span class="q-poor">poor</span> <span class="q-fair">50%+</span> <span class="q-good">80%+</span> <span class="q-gold">95%+</span> <span class="q-perfect">100%</span></p></div>
+      <div class="box"><h3>Tiers and quality</h3><p>Every affix shows its <b>tier</b>: where its number sits in what it could have rolled on that item. <b>T1</b> is the top fifth, <b>T${AFFIX_TIERS}</b> the bottom.
+        A T1 roll is worth keeping: seal it with a Sealstone and roll the rest.</p>
+        <p class="qrow">${Array.from({ length: AFFIX_TIERS }, (_, i) => `<span style="color:${TIER_COL[i + 1]}">T${i + 1}</span>`).join(' ')}</p>
+        <p>The small % in the corner of an item is all its rolls together: 0% means every affix rolled its lowest, 100% its highest.</p></div>
       <div class="box"><h3>Item Rarity and Gold found</h3><p><b>Item Rarity</b> raises the chance of everything better than Normal: +50% makes each of them roughly half as likely again. <b>Gold found</b> raises the gold you pick up.</p>
         <p>Elites drop better loot, and bosses better still.</p></div>
     </div>`);
@@ -96,7 +98,7 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
     return n.length ? `<small class="nt">${esc(n.join(' · '))}</small>` : ''; };
   const rows = GROUPS.map(([g, keys]) => `<tbody><tr class="grp"><th colspan="4">${g}</th></tr>${keys.filter(k => AFFIXES[k]).map(k => `<tr data-q="${esc((AFFIXES[k].label('#') + ' ' + g + ' ' + (AFFIXES[k].el || '')).toLowerCase())}">
     <td class="an${AFFIXES[k].el ? ' el-' + AFFIXES[k].el : ''}">${esc(AFFIXES[k].label('#'))}${note(k)}</td><td class="num">${rangeTxt(k, 1)}</td><td class="num">${rangeTxt(k, 30)}</td><td class="on">${on(k)}</td></tr>`).join('')}</tbody>`).join('');
-  sec('affixes', 'Affixes', 'Affixes', `Each item picks its affixes at random from its type’s list, never the same one twice. The <b>#</b> is the rolled number: the table shows what it can be on a Normal or Rare item at level 1 and level 30 (Uniques roll ${Math.round((RARITY[2].affMul - 1) * 100)}% higher, Legendaries ${Math.round((RARITY[3].affMul - 1) * 100)}%).`,
+  sec('affixes', 'Affixes', 'Affixes', `Each item picks its affixes at random from its type’s list, never the same one twice. The <b>#</b> is the rolled number: the table shows what it can be on a Normal or Rare item at level 1 and level 30. Life and Armour grow the most with level; Attack Speed and the crits barely grow, so a low-level item can still roll them well (Uniques roll ${Math.round((RARITY[2].affMul - 1) * 100)}% higher, Legendaries ${Math.round((RARITY[3].affMul - 1) * 100)}%).`,
     `<input id="afind" type="search" placeholder="Find an affix…" aria-label="Find an affix"><div class="tscroll"><table class="aff"><thead><tr><th>Affix</th><th>Level 1</th><th>Level 30</th><th>Rolls on</th></tr></thead>${rows}</table></div>`);
 }
 
@@ -105,7 +107,7 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
   const tot = Object.values(STONES).reduce((a, s) => a + s.w, 0);
   const how = { wyrd: 'Use it when an item has the right base but the wrong affixes.', graft: 'Use it on an item that hasn’t got all the affixes its rarity allows.',
     hollow: 'Use it to clear out a bad affix, then add a better one with a Graftstone. Which affix goes is random.', crown: 'A Normal item always becomes Rare and gains affixes to match. A Rare that becomes Unique gets a new name and its name’s bonus.',
-    seal: 'Drop it on an item and a small menu asks which affix to keep. Everything else rolls anew.' };
+    seal: 'Drop it on an item and a small menu asks which affix to keep, showing each one’s tier. Keep your T1 and roll the rest.' };
   const cards = Object.entries(STONES).map(([k, s]) => `<article class="stone" style="--sc:${s.col}"><div class="si">${img(`/img/items/${k}stone.png`)}</div><div>
     <h3>${s.name}</h3><p>${esc(s.desc)}</p><p class="dim">${how[k] || ''}</p><p class="odds">${pct(s.w, tot)}% of stones found</p></div></article>`).join('');
   sec('stones', 'Stones', 'Crafting stones', `Stones stack up to ${STONE_STACK} in one bag slot. <b>Drag a stone onto an item</b>, in your bag or worn, to use it; while you drag, the items it can work on glow in its colour. A stone that can’t work on an item is not used up.`,
@@ -163,9 +165,11 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
 }
 
 // ---- 8. tips: loot filter, bag, quest items
-sec('tips', 'Tips', 'Bag and loot tips', '',
+sec('tips', 'Tips', 'Stash, bag and loot', '',
   `<div class="cols">
     <div class="box"><h3>Loot filter</h3><p>In the Help panel (<b>H</b>), choose <b>Loot: All / Hide Normal / Unique+</b> to hide lesser gear on the ground. Gold, potions, materials, stones and quest items always show. Hold <b>Alt</b> to see everything.</p></div>
+    <div class="box"><h3>Stash</h3><p>The iron-bound chest in the town square, by the market stall. It holds ${STASH_SIZE} items a tab and is shared by every character on your account, so you can pass gear between them (a guest character has its own).
+      Your first tab is free; more cost ${STASH_TAB_COST.slice(1).map(c => c.toLocaleString('en-US')).join(', ')} gold, up to ${STASH_TABS}. Drag items across or right-click to send them. Potions stay on your belt.</p></div>
     <div class="box"><h3>Your bag</h3><p>Open it with <b>I</b>. Hover an item to read it, click it for its options, right-click to wear it (or, at a shop, to sell it). Drag an item out onto the ground to drop it.</p></div>
     <div class="box"><h3>Quest items</h3><p>Things a quest asks you to collect, like a Frost Rune. Only you can see and pick up yours, and only while the quest still needs them.</p></div>
   </div>`);

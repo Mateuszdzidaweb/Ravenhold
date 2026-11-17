@@ -14,6 +14,7 @@ const dgRes = () => { const k = Object.keys(DUNGEONS).join('|'); if (k !== dgKey
 import crypto from 'node:crypto';
 import { createSaveStore } from './server/saves.js';
 import { createAccounts } from './server/accounts.js';
+import { createStashStore } from './server/stashes.js';
 import { applyTownMap, applyDungeonZones, ZONES as WORLD_ZONES, PROPS as WORLD_PROPS, DECOR as WORLD_DECOR } from './shared/world.js';
 import { applyDungeons } from './shared/dungeon.js';
 import { insideDungeon } from './shared/dshape.js';
@@ -21,7 +22,7 @@ import { ENEMY } from './shared/sim.js';
 import { CHEST } from './shared/chests.js';
 import { formatMap, formatDungeons, formatAffixes } from './shared/maps/format.js';
 import { validateMap, validateDungeons, validateAffixes } from './shared/maps/validate.js';
-import { AFFIXES, AFFIX_TYPES, applyAffixPools } from './shared/items.js';
+import { AFFIXES, AFFIX_TYPES, applyAffixPools, STASH_SIZE, STASH_TABS, cleanStash } from './shared/items.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +process.env.PORT || 5173;
@@ -37,6 +38,24 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const saves = createSaveStore(process.env.SAVE_DIR || path.join(DATA, 'saves'));
 const accounts = createAccounts(DATA);
+const stashStore = createStashStore(path.join(DATA, 'stashes'));
+// the stash (17 Nov 2026): an account's is shared by its characters; a guest character has its own
+const stashOwner = (a, key) => a ? 'a:' + a.user.toLowerCase() : key ? 'g:' + key : null;
+function saveStash(owner) { const st = sim.stashes.get(owner); if (st && st.saved !== st.ver) { stashStore.save(owner, st); st.saved = st.ver; } }
+// a guest character claimed into an account: what was in its stash moves into the account's, with as many tabs as the
+// guest had bought (and a new tab, free, when there's still no room); anything that still doesn't fit stays in the guest stash
+function mergeStash(from, to) {
+  const live = sim.stashes.get(from), src = live || (stashStore.load(from) && cleanStash(stashStore.load(from)));
+  if (!src || !src.tabs.some(t => t.some(Boolean))) return;
+  const dst = sim.stashes.get(to) || cleanStash(stashStore.load(to));
+  while (dst.tabs.length < Math.min(STASH_TABS, src.tabs.length)) dst.tabs.push(new Array(STASH_SIZE).fill(null));   // tabs the guest bought come along
+  for (const tab of src.tabs) for (let i = 0; i < tab.length; i++) { if (!tab[i]) continue;
+    let t = dst.tabs.findIndex(x => x.includes(null));
+    if (t < 0 && dst.tabs.length < STASH_TABS) { dst.tabs.push(new Array(STASH_SIZE).fill(null)); t = dst.tabs.length - 1; }
+    if (t < 0) break; dst.tabs[t][dst.tabs[t].indexOf(null)] = tab[i]; tab[i] = null; }
+  dst.ver++; src.ver++; stashStore.save(to, dst); dst.saved = dst.ver;
+  if (src.tabs.some(t => t.some(Boolean))) { stashStore.save(from, src); src.saved = src.ver; } else stashStore.remove(from);
+}
 
 // ---- account API (JSON). Auth: "Authorization: Bearer <token>"
 const charSummary = c => { const s = saves.load(c.key); return { id: c.id, name: s?.name || '?', cls: s?.cls || 'warrior', level: s?.level || 1, look: s?.look | 0 }; };
@@ -71,7 +90,7 @@ async function api(req, res) {
     for (const key of Array.isArray(b.keys) ? b.keys.slice(0, 20) : []) {
       if (!saves.valid(key)) continue;
       if (accounts.isOwned(key) || !saves.load(key)) gone.push(key); // already someone's, or never saved: unusable as a guest anyway
-      else if (accounts.addChar(a, key)) claimed.push(key);
+      else if (accounts.addChar(a, key)) { claimed.push(key); mergeStash(stashOwner(null, key), stashOwner(a)); }
     }
     return send(200, { claimed, gone, ...meOf(a) });
   }
@@ -194,10 +213,10 @@ wss.on('connection', ws => {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (m.t === 'hello') {
       if (sim.ents.has(id)) return;
-      let key = null, charId;
+      let key = null, charId, acc = null;
       const refuse = msg => { ws.send(JSON.stringify({ t: 'refused', msg })); ws.close(4003, 'refused'); };
       if (m.token) { // logged in: play one of the account's characters, or create one
-        const a = accounts.auth(m.token); if (!a) return refuse('Your login has expired. Please log in again.');
+        const a = accounts.auth(m.token); if (!a) return refuse('Your login has expired. Please log in again.'); acc = a;
         if (m.create) { key = crypto.randomBytes(20).toString('hex'); charId = accounts.addChar(a, key); if (!charId) return refuse(`You already have ${accounts.MAX_CHARS} characters.`); }
         else { const c = a.chars.find(x => x.id === m.char); if (!c) return refuse('That character was not found on your account.'); key = c.key; charId = c.id; }
         m = { ...m, ...(m.create || {}) };
@@ -210,6 +229,7 @@ wss.on('connection', ws => {
       }
       const save = key ? saves.load(key) : null;
       const p = sim.addPlayer(id, m.name, m.look, m.cls, save);
+      const owner = stashOwner(acc, key); if (owner) { sim.attachStash(p, owner, sim.stashes.has(owner) ? null : stashStore.load(owner)); ws.stashOwner = owner; }
       if (key) { ws.saveKey = key; playing.set(key, ws); if (!save) saveOf(ws); }
       ws.send(JSON.stringify({ t: 'welcome', id, loaded: !!save, name: p.name, cls: p.cls, level: p.level, charId }));
       console.log(`+ ${id} "${p.name}" ${save ? 'loaded (level ' + p.level + ')' : 'new'} (${wss.clients.size} online)`);
@@ -220,22 +240,25 @@ wss.on('connection', ws => {
   ws.on('close', () => {
     saveOf(ws);
     if (ws.saveKey && playing.get(ws.saveKey) === ws) playing.delete(ws.saveKey);
-    sim.removePlayer(id); console.log(`- ${id} left (${wss.clients.size} online)`);
+    sim.removePlayer(id);
+    if (ws.stashOwner) { saveStash(ws.stashOwner); sim.releaseStash(ws.stashOwner); }   // out of memory once nobody of that owner is on console.log(`- ${id} left (${wss.clients.size} online)`);
   });
 });
 
 // autosave every 15 s, plus on level-up, disconnect and shutdown
-setInterval(() => { for (const ws of playing.values()) saveOf(ws); }, 15000);
+setInterval(() => { for (const ws of playing.values()) saveOf(ws); for (const o of sim.stashes.keys()) saveStash(o); }, 15000);
 let shuttingDown = false;
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => {
   if (shuttingDown) return; shuttingDown = true;
-  for (const ws of playing.values()) saveOf(ws);
+  for (const ws of playing.values()) saveOf(ws); for (const o of sim.stashes.keys()) saveStash(o);
   console.log(`saved ${playing.size} character(s), bye`); process.exit(0);
 });
 
 setInterval(() => {
   sim.tick(TICK);
-  for (const e of sim.events) if (e.e === 'lvl' || e.e === 'questdone') for (const ws of playing.values()) if (ws.playerId === e.id) saveOf(ws);
+  for (const e of sim.events) if (e.e === 'lvl' || e.e === 'questdone' || e.e === 'stash') for (const ws of playing.values()) if (ws.playerId === e.id) saveOf(ws);
+  // the stash changed: it and the character are saved together, at once, so an item can't end up in both after a crash
+  for (const e of sim.events) if (e.e === 'stash') { const o = sim.ents.get(e.id)?.stashOwner; if (o) saveStash(o); }
   if (!wss.clients.size) { sim.events.length = 0; return; }   // nobody connected: the world goes on, but there's no snapshot to build or send (16 Nov 2026)
   const shared = sim.snapshot(), online = wss.clients.size;
   // Each player is sent only the creatures near them (PERFORMANCE.md): every creature on the map to every player
