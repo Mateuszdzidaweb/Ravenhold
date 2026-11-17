@@ -1,0 +1,85 @@
+// Loot and treasure chests on the ground (split out of src/main.js 17 Nov 2026): item models and labels, the loot filter
+// (Help panel; Alt shows everything), crafting stones, and the chests' models from the server's list.
+import { STONES, RARITY, MATS } from '../../shared/items.js';
+import { makeChest } from '../render/chests.js';
+import { ARMOUR_SLOTS, armourGroundModel, tierOf, groundModel, variantOf } from '../render/item-models.js';
+import * as THREE from 'three';
+
+let game;   // src/main.js's shared state (see its `game`), set before anything here runs
+export function initLoot(g) { game = g; }
+
+// loot lying on the ground: small item model + clickable label coloured by rarity
+export const lootViews = new Map();
+// the loot filter (17 Nov 2026; chosen in the Help panel, remembered in this browser): gear below this rarity lies on the
+// ground unseen (no label, no model, no drop sound); gold, potions, materials, stones and quest items always show. Alt shows it all.
+const LOOT_MIN = { all: 0, rare: 1, unique: 2 };
+export let lootMin = 0;
+try { lootMin = LOOT_MIN[localStorage.getItem('rh-loot')] || 0; } catch {}
+let lootAll = false;
+addEventListener('rh-loot', e => { lootMin = LOOT_MIN[e.detail] || 0; });
+addEventListener('keydown', e => { if (e.key === 'Alt') { lootAll = true; e.preventDefault(); } });
+addEventListener('keyup', e => { if (e.key === 'Alt') lootAll = false; });
+addEventListener('blur', () => { lootAll = false; });
+const isGearLoot = l => !!l.b && !STONES[l.b] && l.b !== 'hp_potion' && l.b !== 'mp_potion';
+export const lootShown = v => !v.gear || lootAll || v.r >= lootMin;
+// treasure chests (shared/chests.js, src/render/chests.js): the server sends the whole list when it changes
+export const chestViews = new Map();
+export function syncChests(list) {
+  const seen = new Set();
+  for (const d of list) { seen.add(d.id); let v = chestViews.get(d.id);
+    if (!v) { v = makeChest(d); chestViews.set(d.id, v); game.scene.add(v.g); }
+    else if (d.o && !v.open) v.openNow();
+    v.zn = d.zn; }
+  for (const [id, v] of chestViews) if (!seen.has(id) && !v.gone) { v.gone = true; setTimeout(() => { game.scene.remove(v.g); v.dispose(); chestViews.delete(id); }, 700); }
+}
+const LOOT_MAT = RARITY.map(r => new THREE.MeshStandardMaterial({ color: 0x6a6258, roughness: 0.5, metalness: 0.6, emissive: new THREE.Color(r.color), emissiveIntensity: 0.25 }));
+const COIN = new THREE.MeshStandardMaterial({ color: 0xe0b84a, metalness: 0.9, roughness: 0.3, emissive: 0x3a2a00 });
+// a quest item on the ground (a pelt, a sample, a letter): a small sack with a faint gold beam, shared geometry and materials
+const QI = { sack: new THREE.SphereGeometry(0.16, 10, 8), knot: new THREE.CylinderGeometry(0.05, 0.08, 0.1, 8), beam: new THREE.CylinderGeometry(0.05, 0.14, 2.6, 8, 1, true),
+  cloth: new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: 0.9, emissive: 0x3a2400, emissiveIntensity: 0.4 }),
+  glow: new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }) };
+const RUNE = { geo: new THREE.OctahedronGeometry(0.22, 0), mat: new THREE.MeshStandardMaterial({ color: 0xbff2ff, emissive: 0x40b8ff, emissiveIntensity: 2, roughness: 0.2, flatShading: true }), beam: new THREE.MeshBasicMaterial({ color: 0x7fd4ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }) };
+const MATM = { scrap: new THREE.MeshStandardMaterial({ color: 0x8a847a, roughness: 0.6, metalness: 0.7 }), gstone: new THREE.MeshStandardMaterial({ color: 0xf2c84a, emissive: 0xb07a10, emissiveIntensity: 1.4, roughness: 0.25, flatShading: true }), box: new THREE.BoxGeometry(0.16, 0.06, 0.1) };
+// a crafting stone on the ground: a dark pebble glowing in its stone's colour, in a beam of it (one geometry; a material
+// pair per kind, made the first time one drops and kept)
+const STONEM = { geo: new THREE.DodecahedronGeometry(0.11, 0), kinds: {} };
+const stoneMats = k => STONEM.kinds[k] ||= { mat: new THREE.MeshStandardMaterial({ color: 0x3a3644, emissive: STONES[k]?.glow ?? 0x7a4cff, emissiveIntensity: 0.6, roughness: 0.7, flatShading: true }),
+  beam: new THREE.MeshBasicMaterial({ color: new THREE.Color(STONES[k]?.col || '#b48cff'), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }) };
+function lootMesh(l) {
+  const g = new THREE.Group();
+  if (STONES[l.b]) { const M = stoneMats(l.b), s = new THREE.Mesh(STONEM.geo, M.mat); s.scale.set(1.2, 0.75, 1); s.position.y = 0.08; s.castShadow = true; const b = new THREE.Mesh(QI.beam, M.beam); b.position.y = 1.3; g.add(s, b); return g; }
+  if (l.m === 'gstone') { const s = new THREE.Mesh(RUNE.geo, MATM.gstone); s.userData.sharedGeo = true; s.scale.set(0.8, 1.3, 0.8); s.position.y = 0.3; const b = new THREE.Mesh(QI.beam, QI.glow); b.position.y = 1.3; g.add(s, b); return g; }   // a Golden Stone: a glowing gold crystal in a beam
+  if (l.m) { for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(MATM.box, MATM.scrap); c.position.set((Math.random() - 0.5) * 0.25, 0.03 + (i > 2 ? 0.05 : 0), (Math.random() - 0.5) * 0.25); c.rotation.y = Math.random() * 3; c.castShadow = true; g.add(c); } return g; }   // Iron Scrap: a few bits of metal
+  if (l.qi === 'Frost Rune') { const r = new THREE.Mesh(RUNE.geo, RUNE.mat); r.scale.y = 1.5; r.position.y = 0.45; const b = new THREE.Mesh(QI.beam, RUNE.beam); b.position.y = 1.3; g.add(r, b); return g; }   // a Frost Rune: a glowing blue stone in a beam
+  if (l.qi) { const s = new THREE.Mesh(QI.sack, QI.cloth); s.scale.y = 0.8; s.position.y = 0.13; s.castShadow = true; const k = new THREE.Mesh(QI.knot, QI.cloth); k.position.y = 0.28; const b = new THREE.Mesh(QI.beam, QI.glow); b.position.y = 1.3; g.add(s, k, b); return g; }
+  if (l.g) { for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 10), COIN); c.position.set((Math.random() - 0.5) * 0.25, 0.02 + i * 0.012, (Math.random() - 0.5) * 0.25); c.rotation.set(Math.random() * 0.4, 0, Math.random() * 0.4); g.add(c); } return g; }
+  const m = LOOT_MAT[l.r] || LOOT_MAT[0], b = l.b?.startsWith('a_') ? l.b.slice(2) : l.b;   // leather armour (a_<slot>) lies on the ground like its slot's piece
+  const model = ARMOUR_SLOTS.includes(b) ? armourGroundModel(b, tierOf(l.lv)) : groundModel(b, variantOf(l.lv), tierOf(l.lv)); // Blender model lying on the ground, when there is one
+  if (model) { model.rotation.y = [...String(l.id)].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7) % 628 / 100; g.add(model); } // loot ids are strings: hash one into a stable angle
+  const add = (geo, x, y, z, rx = 0, rz = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.set(rx, 0, rz); me.castShadow = true; g.add(me); };
+  if (b === 'hp_potion' || b === 'mp_potion') { const pm = new THREE.MeshStandardMaterial({ color: b === 'hp_potion' ? 0xc02020 : 0x2040c0, emissive: b === 'hp_potion' ? 0x400000 : 0x000840, roughness: 0.2 }); const k = l.lv >= 30 ? 1.45 : l.lv >= 15 ? 1.2 : 1;   // a bigger bottle for a bigger potion
+    const f = new THREE.Mesh(new THREE.SphereGeometry(0.11 * k, 10, 8), pm); f.position.y = 0.11 * k; g.add(f); return g; }
+  if (model) { /* the Blender model is already in */ } else if (['sword1', 'sword2', 'hammer', 'bow', 'crossbow'].includes(b)) add(new THREE.BoxGeometry(0.9, 0.04, 0.08), 0, 0.04, 0);
+  else if (b === 'shield') add(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 12), 0, 0.03, 0);
+  else if (b === 'helmet') add(new THREE.SphereGeometry(0.16, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0, 0);
+  else if (b === 'amulet') add(new THREE.TorusGeometry(0.12, 0.015, 4, 12), 0, 0.02, 0, Math.PI / 2);
+  else if (b === 'belt') { add(new THREE.TorusGeometry(0.17, 0.03, 3, 14), 0, 0.03, 0, Math.PI / 2); add(new THREE.BoxGeometry(0.08, 0.03, 0.1), 0.17, 0.05, 0); }   // a coiled strap and its buckle
+  else add(new THREE.BoxGeometry(0.4, 0.08, 0.32), 0, 0.04, 0);
+  if (l.r >= 2) { const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.18, 4, 8, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(RARITY[l.r].color).multiplyScalar(1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 2; g.add(beam); }
+  return g;
+}
+export function syncLoot(list) {
+  const seen = new Set();
+  for (const l of list) {
+    if (l.qi && l.o !== game.myId) continue; // someone else's quest item
+    seen.add(l.id); if (lootViews.has(l.id)) continue;
+    const mesh = lootMesh(l); mesh.position.set(l.x, 0, l.z); game.scene.add(mesh);
+    const el = document.createElement('div'); el.className = l.qi ? 'loot qitem' : l.m ? 'loot mat ' + l.m : 'loot r' + (l.g ? 0 : l.r);
+    el.style.color = l.qi === 'Frost Rune' ? '#9fdcff' : l.qi ? '#ffd27a' : l.g ? '#f2d24a' : l.m ? MATS[l.m].col : STONES[l.b] ? STONES[l.b].col : RARITY[l.r].color; el.textContent = l.qi ? `◆ ${l.qi}` : l.g ? `${l.g} Gold` : l.m ? `${MATS[l.m].name} ×${l.mn}` : (l.q > 1 ? `${l.n} ×${l.q}` : l.n);
+    el.onclick = ev => { ev.stopPropagation(); game.net?.send({ t: 'pickup', id: l.id }); };
+    el.onpointerdown = ev => ev.stopPropagation();
+    game.$('labels').appendChild(el);
+    lootViews.set(l.id, { mesh, el, pos: new THREE.Vector3(l.x, 0, l.z), zn: l.zn, gear: isGearLoot(l), r: l.r | 0 });
+  }
+  for (const [id, v] of lootViews) if (!seen.has(id)) { game.scene.remove(v.mesh); v.el.remove(); lootViews.delete(id); }
+}

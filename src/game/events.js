@@ -1,0 +1,173 @@
+// The client's side of the server's events (split out of src/main.js 17 Nov 2026): hits, deaths, skills, loot, quests,
+// dungeons, chat... each turned into sound, effects, log lines and screens. Everything it shares with main.js goes
+// through `game` (see main.js).
+import { GLACIER, DUNGEONS, CAVE } from '../../shared/dungeon.js';
+import { RARITY, STONES, AFFIXES, TIER_COL } from '../../shared/items.js';
+import { QUESTS, stepGoal, ACT1 } from '../../shared/quests.js';
+import { ACTIVE, ELEMENTS } from '../../shared/skills.js';
+import { ZONES } from '../../shared/world.js';
+import { chestBurst } from '../render/chests.js';
+import { THEME } from '../theme.js';
+import * as THREE from 'three';
+
+let game;   // src/main.js's shared state (see its `game`), set before anything here runs
+export function initEvents(g) { game = g; }
+
+// archer paths: arrows take their element's colour, and frozen enemies stand inside rough, pale ice
+export const EL_ARROW = { fire: 0xffa04a, lightning: 0xb8c8ff, poison: 0xa8b04a, frost: 0xd4e4ec };
+export const ICE_GEO = new THREE.IcosahedronGeometry(0.7, 1);
+export const ICE_MAT = new THREE.MeshStandardMaterial({ color: 0x9fb4be, transparent: true, opacity: 0.26, roughness: 0.1, metalness: 0, flatShading: true, depthWrite: false });
+export function handleEvent(e) {
+  const v = game.ents.get(e.id), mine = e.id === game.myId;
+  switch (e.e) {
+    case 'swing': if (!v) break; v.c.swing?.(); game.snd.play('swing', v, e.big ? { rate: 0.6, gain: 1.2 } : { rate: v.d.k === 'player' ? 1 : 0.9 }); if (e.c) game.snd.play('swing', v, { rate: 0.65, gain: 1.1, at: e.c });
+      // the boss's paw: a claw sweep in front of him (e.big), and every third blow a second swipe right after (e.c seconds later)
+      if (e.big && v.zone === game.myZone) { const sweep = () => game.fx.slash(game.headPos(v, 0.9), v.rot, 2.9, 0x9a78d8); setTimeout(sweep, 230);
+        if (e.c) setTimeout(() => { if (v.d.hp > 0) { v.c.swing?.(); setTimeout(sweep, 230); } }, e.c * 1000); }
+      break;
+    case 'aggro': if (v && /bear/.test(v.d.k) && v.zone === game.myZone) v.c.roar?.();
+      if (v && v.zone === game.myZone) game.snd.play(/bear|hollow_king/.test(v.d.k) ? 'roar' : /wolf/.test(v.d.k) ? 'growl' : 'grunt', v, /bear/.test(v.d.k) ? { rate: 0.95 } : { gain: 0.8 }); break;   // bears rear up and roar when they spot you
+    case 'shoot': { const t = game.ents.get(e.tid); if (!v || !t) break; game.snd.play('bow', v, { rate: e.w === 'crossbow' ? 0.8 : 1 }); game.snd.play('arrow', v, { at: 0.04, rate: e.w === 'crossbow' ? 0.9 : 1.15 }); v.c.play(e.w === 'crossbow' ? 'xbow' : 'bow', e.w === 'crossbow' ? 0.45 : 0.5);
+      setTimeout(() => game.fx.arrow(game.handPos(v), game.headPos(t, 1.2), e.w === 'crossbow', EL_ARROW[e.el], e.el), e.w === 'crossbow' ? 120 : 220); break; }
+    case 'skill': game.playSkill(e, v); game.skillSound(e, v); break;
+    case 'roll': if (v) game.snd.play('roll', v); v?.c.play('roll', 0.42); if (v) game.fx.dust(v.c.root.position); break;
+    case 'land': if (v) { game.snd.play('thump', v, { gain: 0.7, rate: 1.2 }); game.snd.play('rubble', v, { gain: 0.5, rate: 1.1 }); if (game.DARK && v.d.cls === 'archer') { if (v.zone === game.myZone) game.fx.fire.land(game.headPos(v, 0)); if (mine) game.shake = 0.2; break; }   // Flame Vault coming down
+      if (!v.c.skill?.('land')) v.c.play('slam', 0.35); game.fx.shock(game.headPos(v, 0), 3, 0xffb060); if (mine) game.shake = 0.3; } break;
+    case 'dodge': if (v) game.floatText(game.headPos(v, 2.2), 'Dodge', 'xp'); break;
+    case 'block': if (v) { game.snd.play('block', v); game.floatText(game.headPos(v, 2.2), 'Block', 'dmg'); game.fx.sparks(game.headPos(v, 1.2), 10); } break;
+    case 'mana': if (mine) game.snd.ui('potion'); if (v) game.floatText(game.headPos(v, 2.1), '+' + e.amt + ' mana', 'xp'); break;
+    case 'gold': if (mine) { game.snd.ui('coins'); if (v) game.floatText(game.headPos(v, 2.3), `+${e.amt} gold`, 'gold'); game.log(`Picked up <b class="gold">${e.amt} gold</b>`, 'loot'); } break;
+    case 'picked': if (mine) game.snd.ui('drop', { rate: 1.3, gain: 0.6 }); if (mine) game.log(`Picked up <b style="color:${e.c || RARITY[e.r].color}">${game.esc(e.n)}</b>`); break;
+    case 'stone': if (mine) { const S = STONES[e.kind], nm = `<b style="color:${RARITY[e.r]?.color}">${game.esc(e.name)}</b>`, af = e.k && AFFIXES[e.k] ? `<b>${game.esc(AFFIXES[e.k].label(e.v ?? '#'))}</b>` : '';
+      game.snd.ui('anvil', { gain: 0.7, rate: e.res === 'crumble' ? 0.8 : 1.5 });
+      const ts = e.ts?.length ? ` (${e.ts.map(t => `<b style="color:${TIER_COL[t]}">T${t}</b>`).join(' ')})` : '', tg = e.t ? `<b style="color:${TIER_COL[e.t]}">T${e.t}</b> ` : '';   // the new rolls' tiers
+      const what = { reroll: `${nm} rolls ${e.n} new affix${e.n === 1 ? '' : 'es'}${ts}`, seal: `${nm} keeps ${af} and rolls the rest anew${ts}`, add: `${nm} gains ${tg}${af}`, remove: `${nm} loses ${af}`,
+        rare: `${nm} rises to Rare${ts}`, unique: `${nm} rises to Unique!${ts}`, crumble: `the stone crumbles; ${nm} stays Rare` }[e.res] || nm;
+      game.log(`<span style="color:${S?.col}">${S?.name || 'Stone'}</span>: ${what}.${e.left ? ` (${e.left} left)` : ''}`, 'loot'); } break;
+    case 'deny': if (mine) { game.notice(e.msg); game.snd.ui('deny'); } break;
+    case 'chestopen': { const c = game.chestViews.get(e.cid); c?.openNow(); if (c && c.zn === game.myZone) { chestBurst(game.fx, e.x, e.z); game.snd.play('click', e, { rate: 0.8 }); game.snd.play('anvil', e, { gain: 0.35, rate: 1.6, at: 0.08 }); game.snd.play('coins', e, { at: 0.3 }); }
+      if (mine) { v?.c.play?.('pickup', 0.6); game.floatText(new THREE.Vector3(e.x, 1.6, e.z), e.k === 'iron' ? 'Iron-bound Chest' : 'Wooden Chest', 'gold'); } break; }
+    case 'drop': if (e.g && e.r < game.lootMin) break;   // filtered gear: no sound or sparkle
+      if (game.me && Math.hypot(e.x - game.me.x, e.z - game.me.z) < 30) game.snd.play(e.r >= 2 ? 'rare' : 'drop', e, { gain: e.r >= 2 ? 0.8 : 0.6, far: 40 }); if (e.r >= 1) setTimeout(() => { const l = game.lootViews.get(e.id); if (l) game.fx.sparkle(l.pos, RARITY[e.r].color); }, 60); break;
+    case 'pvp': if (v) game.log(`${game.esc(v.d.n)} ${e.on ? 'is now open to PvP' : 'left PvP'}.`, 'sys'); break;
+    case 'hit': {
+      if (!v) break;
+      if (!e.dot) { game.snd.play('hit', v); if (e.crit) game.snd.play('crit', v); if (mine && Math.random() < 0.3) game.snd.play('grunt', v, { gain: 0.6 }); }
+      if (e.dot) { if (mine || e.by === game.myId) game.floatText(game.headPos(v, 1.9), e.dmg, mine ? 'hurt' : e.dot === 'fire' ? 'burn' : 'venom'); break; }
+      if (v.d.ms && e.by === game.myId && !(game.shieldHintAt > game.time)) { game.shieldHintAt = game.time + 6; game.notice('Shielded: break her crystal pillars first'); }
+      if (v.d.ia && e.by === game.myId && !(game.shieldHintAt > game.time)) { game.shieldHintAt = game.time + 6; game.notice('Ice armour: lead him past a burning brazier'); }
+      if (v.c.rift && e.by === game.myId && !game.riftHint) { game.riftHint = true; game.notice('Rift Stone: creatures pour out as it cracks — break it for its treasure'); }
+      v.c.hurt(); if (game.GOLEM.test(v.d.k)) game.fx.iceChips(game.headPos(v, 1.25), e.crit ? 18 : 10); else if (v.c.rift) game.fx.sparks(game.headPos(v, 1.3), e.crit ? 16 : 9); else game.fx.blood(game.headPos(v, 1.25), e.crit ? 22 : 12);
+      if (e.by) { const a = game.ents.get(e.by); if (a && a.d.k === 'player') game.fx.sparks(game.headPos(v, 1.3), 5); }
+      if (mine || e.by === game.myId || v.zone === game.myZone) game.floatText(game.headPos(v, 2.1), e.dmg + (e.crit ? '!' : ''), mine ? (e.fp * 3 >= e.dmg ? 'hurt frosty' : e.bp * 3 >= e.dmg ? 'hurt burning' : 'hurt') : e.crit ? 'crit' : 'dmg');   // a third or more of it frost: icy blue; fire: ember orange
+      if (mine) game.shake = 0.25;
+      break;
+    }
+    case 'shot': {
+      const t = game.ents.get(e.tid); if (!v || !t) break; v.c.shoot();
+      setTimeout(() => { const from = new THREE.Vector3(); v.c.muzzle.getWorldPosition(from); if (from.y < 0.5) from.set(v.x + Math.sin(v.rot) * 0.6, 1.35, v.z + Math.cos(v.rot) * 0.6); if (game.FAN) game.fx.bolt(from, game.headPos(t, 1.25), THEME.skill.bolt); else game.fx.muzzle(from, game.headPos(t, 1.3)); }, 180);
+      if (mine) game.shake = 0.18;
+      break;
+    }
+    case 'die':
+      if (v && v.zone === game.myZone && game.GOLEM.test(v.d.k)) {   // a golem shatters: shards, glints and frost, the crack of breaking ice
+        const s = v.d.k === 'frost_colossus' ? 2.6 : /ice_golem|matron|warden/.test(v.d.k) ? 1.5 : v.d.k === 'crystal_pillar' ? 1.1 : 0.8; game.fx.shatter(new THREE.Vector3(v.x, 0, v.z), s);
+        game.snd.play('shatter', v, { rate: 1.15 - s * 0.18, gain: 0.7 + s * 0.15, far: 40 }); game.snd.play('icecrack', v, { rate: 0.8, gain: 0.6 }); if (s > 2) game.shake = 0.5; setTimeout(() => { v.gone = true; }, 120); }
+      else if (v && v.zone === game.myZone && v.c.rift) { game.snd.play('rubble', v, { gain: 1.1, far: 45 }); game.snd.play('shatter', v, { rate: 0.6, gain: 0.8, far: 45 }); game.shake = Math.max(game.shake, 0.35); }   // a Rift Stone breaks
+      else if (v && v.zone === game.myZone) { const k = v.d.k;   // a last cry: a wolf's, a beast's, or a man's
+        game.snd.play(/wolf/.test(k) ? 'wdeath' : /bear|hollow_king/.test(k) ? 'bdeath' : 'hdeath', v, /hollow_king/.test(k) ? { rate: 0.75, gain: 1.2, far: 45 } : {}); }
+      if (v && v.d.k !== 'player' && e.by === game.myId) {
+        game.log(`You defeated <b>${game.esc(game.dname(v.d))}</b>.`);
+      }
+      if (mine) game.log('You were struck down.', 'sys');
+      break;
+    case 'arc': { const t = game.ents.get(e.to); if (!t || t.zone !== game.myZone) break; game.snd.play('lightning', t, { gain: 0.5, rate: 1.3 }); const from = e.x != null ? new THREE.Vector3(e.x, 1.25, e.z) : v ? game.headPos(v, 1.2) : null; if (from) game.fx.arc(from, game.headPos(t, 1.2)); break; }
+    case 'zone': if (e.zn === game.myZone) game.fx.zoneStart(e.zid, e.k, e.x, e.z, e.r, e.dur, e.vx, e.vz); break;
+    case 'zoneend': game.fx.zoneEnd(e.zid); break;
+    case 'boom': { const at2 = new THREE.Vector3(e.x, 0, e.z);
+      if (e.el === 'nova') { game.snd.play('freeze', e, { far: 45 }); game.snd.play('shatter', e, { far: 45, gain: 0.7 }); game.fx.shock(at2, e.r || 5, 0xa8dcff); game.fx.iceSpikes(at2, (e.r || 5) * 0.8, 16); game.fx.frost?.wave?.(at2, e.r || 5); break; }   // a frost nova or a crystal burst (the glacier's guardians)
+      if (e.el === 'frost' && game.DARK) {   // a Frost Trap springing: a column of ice up the middle, a dome of frost that shatters, crystals round it
+        game.snd.play('freeze', e, { far: 45 }); game.snd.play('thump', e, { far: 45, gain: 0.6 }); setTimeout(() => game.snd.play('shatter', e, { far: 45, gain: 0.8 }), 440);
+        game.fx.frost.column(at2, 2.4); game.fx.frost.dome(at2, 3.4, 0.5, true); game.fx.frost.spikes(at2, 2.4, 10, 1); game.fx.frost.wave(at2, 3.5); game.fx.frost.decal(at2, 3.4, 3.5); game.fx.statusBurst(at2.clone().setY(0.6), 'frz'); break; }
+      game.snd.play('thump', e, { far: 45 }); game.snd.play('rubble', e, { far: 45, rate: 0.8 });
+      if (e.el === 'frost') { game.fx.iceSpikes(at2, 2.4, 10); game.fx.shock(at2, 3.5, 0xc8dce6); game.fx.statusBurst(at2.clone().setY(0.6), 'frz'); game.fx.shards(at2.clone().setY(0.5), at2.clone().setY(0.5).add(new THREE.Vector3(0.01, 0, 0)), 3.5, Math.PI); break; }
+      if (e.el === 'holy') { game.fx.shock(at2, 3, 0xffe2a0); game.fx.shock(at2, 1.6, 0xfff6e0); game.fx.aura(at2, 0xffd27a); break; }   // Saint's Ruin
+      if (e.el === 'slam') { game.fx.shock(at2, 3.6, 0xb08a5a); game.fx.shock(at2, 2.2, 0xffd0a0); game.fx.dustBurst(at2, 3.4); game.shake = Math.max(game.shake, 0.45); break; }   // the boss's slam lands
+      if (e.el === 'fire' && game.DARK) { game.fx.fire.burst(at2, 2.6); break; }   // a burning enemy going up (Phoenix Arrow's pyre)
+      game.fx.boom(at2, e.el === 'gas' ? 0xc8a040 : 0xff7a2a); game.fx.shock(at2, 3, e.el === 'gas' ? 0xa6b04a : 0xff8a3a); break; }
+    case 'strike': game.snd.play('lightning', e, { far: 45 }); game.fx.skyBolt(new THREE.Vector3(e.x, 0, e.z)); break;
+    // the dungeon
+    case 'brazier': if (mine) { const at = new THREE.Vector3(e.x, 1.2, e.z); game.snd.play('fire', { x: e.x, z: e.z }, { gain: 1, rate: 0.85 }); game.snd.play('thump', { x: e.x, z: e.z }, { gain: 0.5 }); game.fx.boom(at, 0xff7a2a);
+      game.notice(`Brazier lit (${e.n}/${e.of})`); game.log(e.n < e.of ? `A brazier flares up on the lake (${e.n}/${e.of}).` : 'The third brazier flares up.', 'quest'); } break;
+    case 'gate': if (mine) { const seal = e.g === 'colossus';
+      game.toast(seal ? `${e.name} breaks<br><small style="font-size:18px">The way into the Colossus's hall is open</small>` : `${e.name} melts<br><small style="font-size:18px">The ways north and east are open</small>`);
+      game.log(seal ? `<b>${e.name}</b> breaks under the three runes. The way into the Hall of the Colossus is open.` : `<b>${e.name}</b> melts away. The ways north to the Crystal Grotto and east to the Crevasse are open.`, 'quest');
+      game.snd.ui('quest', { gain: 0.8 }); const w = game.world.glacierObj?.walls.find(q => q.gate.id === e.g); if (w) { game.snd.play('icecrack', { x: w.pts[0][0], z: w.pts[0][1] }, { gain: 1, rate: 0.8, far: 60 }); w.pts.forEach(([x, z], i) => i % 2 || game.fx.shatter(new THREE.Vector3(x, 0, z), 0.9)); } game.shake = 0.35; } break;
+    case 'aim': if (v?.zone === game.myZone) { game.fx.warnLine(e.x, e.z, e.tx, e.tz, e.t); v.c.shoot?.(); } break;   // a Rime Caster about to throw: a red line along the throw
+    case 'iceshard': if (v?.zone === game.myZone) { const m = new THREE.Mesh(game.SHOT.geo, game.ICICLE.mat); m.position.set(e.x, 1.25, e.z); m.rotation.y = Math.atan2(e.vx, e.vz); game.scene.add(m); game.SHOT.live.set(e.sid, { m, vx: e.vx, vz: e.vz, t: e.t }); game.snd.play('icecast', v, { gain: 0.5, rate: 1.4, far: 30 }); } break;
+    case 'shardend': { const q = game.SHOT.live.get(e.sid); if (q) { game.scene.remove(q.m); game.SHOT.live.delete(e.sid); game.fx.iceChips(new THREE.Vector3(e.x, 1.1, e.z), 8); } } break;
+    case 'icicles': if (v?.zone === game.myZone) { for (const [x, z] of e.pts) { game.fx.warn(x, z, e.r, e.t); game.dropIcicle(x, z, e.t); } game.snd.play('icecast', v, { rate: 0.6, gain: 0.8, far: 40 }); setTimeout(() => game.snd.play('shatter', game.me || v, { gain: 0.9, rate: 0.9 }), e.t * 1000); } break;
+    case 'phase': if (v?.zone === game.myZone) { game.shake = 0.5; game.snd.play('roar', v, { rate: 0.55, gain: 1.1, far: 60 });
+      if (e.n === 2) { game.toast('His ice armour forms<br><small style="font-size:18px">Lead him past a burning brazier to melt it</small>'); game.log('The Colossus grows a shell of ice. It melts beside the burning braziers in his hall.', 'quest'); }
+      if (e.n === 3) { game.toast('The storm breaks<br><small style="font-size:18px">Whiteouts, and golems out of the snow</small>'); game.log('The Colossus calls the storm: whiteouts, and Shard Golems out of the snow. He strikes faster now.', 'quest'); } } break;
+    case 'armour': if (v?.zone === game.myZone) { if (e.on) game.notice('His ice armour forms again'); else { game.notice('His ice armour shatters!'); game.fx.shatter(new THREE.Vector3(e.x, 0, e.z), 2.2); game.snd.play('shatter', v, { gain: 1, rate: 0.8, far: 60 }); game.snd.play('icecrack', v, { gain: 0.8, far: 60 }); game.shake = 0.3; } } break;
+    case 'whiteout': if (mine) game.whiteout(e.t); break;
+    case 'enrage': if (v?.zone === game.myZone) { game.toast('The Colossus rages<br><small style="font-size:18px">His blows are far harder now</small>'); game.log('The Colossus rages: every blow far harder now.', 'quest'); game.snd.play('roar', v, { rate: 0.5, gain: 1.2, far: 80 }); game.shake = 0.6; } break;
+    case 'firstclear': if (mine) { setTimeout(() => game.toast(`First clear of ${e.name}<br><small style="font-size:18px">+${e.xp} experience, and a Unique at the Colossus's feet</small>`), 2600); game.log(`Your first clear of <b>${e.name}</b>: +${e.xp} experience, and a Unique lies at the Colossus's feet.`, 'quest'); } break;
+    case 'stonewave': if (v && v.zone === game.myZone) { v.c.wave?.(); game.snd.play('roar', v, { rate: 0.7, gain: 0.8, far: 40 }); game.snd.play('magic', v, { rate: 0.6, gain: 0.7 }); if (Math.hypot(v.x - (game.me?.x ?? 0), v.z - (game.me?.z ?? 0)) < 30) game.notice(e.i === 2 ? 'The rift tears wide: its last wave comes out' : 'The Rift Stone cracks, and creatures pour out'); } break;
+    case 'stonebreak': if (v && v.zone === game.myZone && Math.hypot(v.x - (game.me?.x ?? 0), v.z - (game.me?.z ?? 0)) < 30) { game.toast('The Rift Stone breaks<br><small style="font-size:18px">Its treasure lies scattered</small>'); game.log('The <b>Rift Stone</b> breaks, and its treasure spills out.', 'quest'); game.snd.ui('quest', { gain: 0.6 }); } break;
+    case 'wayout': if (mine) { game.notice('A way out has opened where the boss fell'); game.log('A golden portal has opened where the boss fell: step into it to leave, back to the dungeon\'s door.', 'quest'); game.snd.ui('magic', { rate: 0.8, gain: 0.9 }); game.fx.aura(new THREE.Vector3(e.x, 0, e.z), 0xffb040); } break;
+    case 'minidown': if (mine) { game.toast(`${e.name} falls<br><small style="font-size:18px">Take the Frost Rune</small>`); game.log(`<b>${e.name}</b> falls, and a Frost Rune lies where it stood.`, 'quest'); game.snd.ui('quest', { gain: 0.7 }); } break;
+    case 'rune': if (mine) { game.snd.play('icecast', game.me, { gain: 0.9, rate: 1.2 }); game.notice(`Frost Rune (${e.n}/${e.of})`); game.log(e.n < e.of ? `You take a Frost Rune (${e.n}/${e.of}).` : 'You hold all three Frost Runes. The Colossus Seal gives way.', 'quest'); } break;
+    case 'regrow': if (game.myZone === 'glacier') { game.fx.sparkle(new THREE.Vector3(e.x, 0, e.z), 0xb890ff); game.snd.play('icecrack', { x: e.x, z: e.z }, { gain: 0.6, rate: 1.3 }); if (game.ents.get(e.id)?.d.aggro !== undefined) game.notice('The Matron grows a crystal pillar back'); } break;
+    case 'knock': if (mine) { game.shake = 0.4; game.fx.dustBurst(new THREE.Vector3(e.x, 0, e.z), 1); } break;
+    case 'dgstart': if (mine) { if (e.dk === 'glacier') { game.toast(`${GLACIER.name}<br><small style="font-size:18px">Light the three braziers to melt the Ice Wall</small>`); game.log(`You enter <b>${GLACIER.name}</b>. An Ice Wall seals the way on from the Frozen Lake: light the three braziers on the lake to melt it.`, 'quest'); game.glacierFresh = true; }
+      else { const DG = DUNGEONS[e.dk] || CAVE, where = DG.theme === 'ice' ? 'here' : 'in the cave'; game.toast(`${DG.name}<br><small style="font-size:18px">Kill all the monsters ${where}</small>`); game.log(`You enter <b>${DG.name}</b>. Kill every creature ${where}.`, 'quest'); } } break;
+    case 'bossrise': if (mine) { game.snd.ui('roar', { rate: 0.55, gain: 1 }); { const ice = game.DGN(game.myZone)?.theme === 'ice'; game.toast(`${e.name} awakens<br><small style="font-size:18px">${game.myZone === 'glacier' ? 'The seal is broken. The ice itself stirs.' : ice ? 'The ice is clear. Its master comes.' : 'The cave is clear. Its master comes.'}</small>`); game.log(`<b>${e.name}</b> has woken in the deepest chamber.`, 'quest'); game.shake = 0.6; game.fx.shock(new THREE.Vector3(e.x, 0, e.z), 6, ice ? 0x9fd8f0 : 0x8a6a4a); } } break;
+    case 'dgclear': if (mine) { game.snd.ui('quest', { gain: 1 }); game.snd.ui('levelup', { rate: 0.8 }); const dn = (game.DGN(game.myZone) || CAVE).name; game.toast(`${e.name} has fallen<br><small style="font-size:18px">${dn} is cleared</small>`); game.log(`<b>${e.name}</b> has fallen. ${dn} is cleared — take its treasure and leave the way you came in.`, 'quest'); } break;
+    case 'tele': if (v?.zone === game.myZone) { game.snd.play('roar', v, { rate: 0.7, gain: 1.1 }); game.fx.warn(e.x, e.z, e.r, e.t); v.c.roar?.(); } break;   // the boss's slam: a red circle, get out
+    case 'charge': if (v?.zone === game.myZone) { game.snd.play('roar', v, { rate: 0.85 }); game.fx.warnLine(v.x, v.z, e.x, e.z, e.t); v.c.roar?.(); } break;   // lowers its head, then charges along the line
+    case 'summon': if (v?.zone === game.myZone) { game.snd.play('howl', v, { gain: 0.9 }); game.snd.play('roar', v, { rate: 0.65, at: 0.3 }); v.c.roar?.(); game.fx.shock(game.headPos(v, 0), 7, 0x6a5a8a); if (mine || v.d.aggro) game.shake = 0.35; } break;   // calls wolves out of the dark
+    case 'bloom': if (v) { game.fx.boom(game.headPos(v, 0), 0x8aa040); game.fx.shock(game.headPos(v, 0), 4, 0xa6b04a); } break;
+    case 'spread': if (v) game.fx.shock(game.headPos(v, 0), 5, 0xa6b04a); break;
+    case 'fx': if (v && v.zone === game.myZone) { if (e.k === 'shroud') { game.fx.aura(game.headPos(v, 0), 0x6a5aaa); game.snd.play('magic', v, { rate: 0.5 }); if (e.id === game.myId) game.notice('Nightfall shrouds you'); } else { game.fx.statusBurst(game.headPos(v, 1.1), e.k); if (e.k === 'frz') { game.snd.play('freeze', v, { gain: 0.45, rate: 1.15 }); if (game.DARK) game.fx.frost.burst(game.headPos(v, 1.0), 5, 0.5); } } } break;
+    case 'respec': if (mine) { game.toast(`Skill tree reset<br><small style="font-size:18px">${e.cost} gold · choose again</small>`); game.log(`You reset your skill tree for <b>${e.cost} gold</b>.`, 'quest'); } break;
+    case 'pathpick': if (mine) { const A = ACTIVE[e.s]; game.toast(`${A.name}<br><small style="font-size:18px">${ELEMENTS[e.el].name} skill unlocked</small>`); game.log(`You unlocked <b style="color:${ELEMENTS[e.el].col}">${A.name}</b>.`, 'quest'); } break;
+    case 'heal': if (mine) game.snd.ui('potion'); if (v) { game.fx.heal(game.headPos(v, 0.2)); game.floatText(game.headPos(v, 2.1), '+' + e.amt, 'heal'); } break;
+    case 'xp': if (mine) game.floatText(game.headPos(v, 2.4), '+' + e.amt + ' xp', 'xp'); break;
+    case 'lvl': if (mine) game.snd.ui('levelup', { gain: 1 }); if (v) { game.fx.levelUp(game.headPos(v, 0)); if (mine) game.toast(`Level ${e.lvl}<br><small style="font-size:18px">+1 skill point · +1 passive point · the smith has new stock</small>`); else game.log(`${game.esc(v.d.n)} reached level ${e.lvl}.`, 'sys'); } break;
+    case 'nomana': if (mine) { game.notice('Not enough mana'); game.snd.ui('deny'); } break;
+    case 'reroll': if (mine) { game.snd.ui('anvil', { gain: 1, rate: 1.15 }); game.ui.rerollResult?.(e); game.log(`Oswin rerolls <b>${game.esc(e.name)}</b>: quality ${e.from}% → ${e.to}%.`, 'loot'); } break;
+    case 'stashtab': if (mine) { game.snd.ui('coins'); game.log(`Your stash has a new tab (tab ${e.n}) for <b class="gold">${e.cost.toLocaleString('en-US')} gold</b>.`, 'loot'); } break;
+    case 'salvage': if (mine) { game.snd.ui('anvil', { gain: 0.9, rate: 0.85 }); game.ui.salvageResult?.(e); game.log(`Oswin breaks down ${e.n} item${e.n > 1 ? 's' : ''}: <b>+${e.scrap} Iron Scrap</b>${e.gstone ? `, <b style="color:#f2c84a">+${e.gstone} Golden Stone${e.gstone > 1 ? 's' : ''}</b>` : ''}.`, 'loot'); } break;
+    case 'forge': if (mine) { game.snd.ui(e.ok ? 'anvil' : 'crack', { gain: 1 }); game.ui.forgeResult?.(e); if (e.ok) game.log(`The forge holds: <b>${game.esc(e.name)}</b>.`, 'loot'); else game.log(`The forging failed${e.up < e.from ? `; it fell back to <b>+${e.up}</b>` : ''}.`, 'sys'); } break;
+    case 'nostam': if (mine) { game.snd.ui('deny'); game.notice('Too winded to roll'); game.ui.winded?.(); } break;
+    case 'questaccept': if (mine) { game.snd.ui('page'); game.log(`Quest accepted: <b>${QUESTS[e.q].title}</b>`, 'quest'); if (QUESTS[e.q].auto) game.toast(`${QUESTS[e.q].title}<br><small style="font-size:18px">${QUESTS[e.q].steps[0].text}</small>`); } break;
+    case 'qprog': if (mine) { const step = QUESTS[e.q].steps[e.s], goal = stepGoal(step); if (goal > 1 && e.n < goal) game.log(`${step.text}: ${e.n}/${goal}`, 'quest'); if (step.type === 'reach' && step.lore && e.n >= goal) game.showLore(step.place || QUESTS[e.q].title, step.lore); } break;
+    case 'qstep': if (mine) game.toast(`New objective<br><small style="font-size:18px">${QUESTS[e.q].steps[e.s].text}</small>`); break;
+    case 'qready': if (mine) game.snd.ui('quest', { gain: 0.7 }); if (mine) game.toast(`Objective complete<br><small style="font-size:18px">Return to ${game.npcName(QUESTS[e.q].to)}</small>`); break;
+    case 'qitem': if (mine && v) { game.floatText(game.headPos(v, 2.4), '+ ' + e.item, 'gold'); game.fx.sparkle(game.headPos(v, 0), 0xffd27a); } break;
+    case 'gather': if (mine) { const lore = QUESTS[e.q].steps[e.s]?.lore?.[e.i]; if (lore) setTimeout(() => game.showLore(e.item, lore), 700); }
+      if (mine && v) { v.c.play('pickup', 0.75); game.floatText(game.headPos(v, 2.4), '+ ' + e.item, 'gold'); const g = game.gatherViews.get(e.q + ':' + e.i); if (g) { game.fx.sparkle(g.g.position, 0xffd27a); game.world.town.remove(g.g); game.gatherViews.delete(e.q + ':' + e.i); } } break;
+    case 'escorted': if (mine) game.log(`${game.npcName(QUESTS[e.q].steps.find(s2 => s2.type === 'escort').npc)} made it safely.`, 'quest'); break;
+    case 'questfail': if (mine) { game.toast(`Quest failed<br><small style="font-size:18px">${game.npcName(e.npc)} has fallen. Speak to them to try again.</small>`); game.log(`<b>${QUESTS[e.q].title}</b> failed: ${game.npcName(e.npc)} has fallen.`, 'sys'); } break;
+    case 'questdone': if (mine) { game.snd.ui('quest', { gain: 1 }); const q = QUESTS[e.q]; game.toast(e.q === ACT1.at(-1) ? `Act 1 complete<br><small style="font-size:18px">${q.title}</small>` : `Quest complete<br><small style="font-size:18px">${q.title}</small>`); game.log(`Quest complete: <b>${q.title}</b>`, 'quest'); } break;
+    case 'chat': {   // everyone reads it in the log (with where the speaker is, if not here); those in the same place see it over their head
+      const here = v && v.zone === game.myZone, where = v && !here ? ` <i class="where">· ${game.esc(v.zone === 'away' ? 'elsewhere' : THEME.zones?.[v.zone] || ZONES[v.zone]?.name || 'elsewhere')}</i>` : '';
+      game.log(`<b class="${mine ? 'me' : ''}">${game.esc(v?.d.n || 'Someone')}:</b> ${game.esc(e.text)}${where}`, 'chat');
+      if (here) { v.bubble?.el.remove(); const el = document.createElement('div'); el.className = 'bubble' + (mine ? ' me' : ''); el.textContent = e.text; game.labels.appendChild(el); v.bubble = { el, t: Math.min(9, 4 + e.text.length * 0.06) }; }
+      if (!mine && game.DARK) game.snd.ui('click', { gain: 0.35, rate: 1.6 });
+      break; }
+    case 'tpcast': if (v && v.zone === game.myZone) { game.fx.aura(game.headPos(v, 0), 0x4aa0ff); game.snd.play('magic', v, { rate: 0.6, gain: 0.8 }); } if (mine) { game.tpCasting = e.t; game.notice('Opening a portal to town\u2026'); } break;
+    case 'tpcancel': if (mine) { game.tpCasting = 0; game.notice(e.why === 'hit' ? 'The portal spell was broken' : 'Town portal cancelled'); } break;
+    case 'portal': if (v) game.fx.portal(game.headPos(v, 0)); if (mine) game.snd.ui('magic', { rate: 0.7, gain: 0.9 }); if (mine && e.via) { game.tpCasting = 0;   // through a town portal: its own loading screen, gone again once you're there
+        const back = e.via === 'tpback', dgz = back ? game.DGN(e.zone) : game.DGN(game.myZone), cave = !!dgz;
+        game.loadScreen.show(back ? 'tpback' : 'tptown', { title: back ? (cave ? dgz.name : game.placeName(game.lastTpFar?.[3], game.lastTpFar?.[4])) : 'Ravenhold', cave, dg: dgz });
+        if (e.zone === game.myZone) game.loadScreen.hide(); }
+      else if (mine && (game.DGN(e.zone) || game.DGN(game.myZone))) { const dgz = game.DGN(e.zone) || game.DGN(game.myZone); game.loadScreen.show(game.DGN(e.zone) ? 'enter' : game.dgPhase === 'done' ? 'cleared' : 'leave', { dg: dgz }); if (e.zone === game.myZone) setTimeout(() => game.loadScreen.hide(), 900); }   // (a fresh copy of the dungeon you're in: no zone change will hide it)
+      if (mine) { game.$('fade').style.opacity = 1; setTimeout(() => game.$('fade').style.opacity = 0, 280); } break;   // (this break was lost inside the comment above from 14 Nov: leaving a dungeon fell through to 'respawn' and showed the death screen)
+    case 'respawn': if (mine && e.cp) { const dgz = game.DGN(game.myZone); game.loadScreen.show('death', { dg: dgz, cp: true }); setTimeout(() => game.loadScreen.hide(), 1800); game.log('You wake at the Ice Gate. Everything you have done here stays done.', 'sys'); }   // a dungeon checkpoint: same copy, back at its gate
+    else if (mine) { if (game.DGN(game.myZone)) { const dgz = game.DGN(game.myZone); game.loadScreen.show('death', { dg: dgz }); game.log(`You wake outside ${dgz.name}. Going back in starts it afresh.`, 'sys'); }   // died in a dungeon
+      game.$('fade').style.opacity = 1; setTimeout(() => game.$('fade').style.opacity = 0, 300); } break;
+  }
+}
