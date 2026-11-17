@@ -1,0 +1,84 @@
+# Ravenhold design: Enemies
+
+Creatures, levels, packs, balance, models, and the Rift Stones. Part of the design document, split by system on 17 Nov 2026; the index, known issues and roadmap are in [DESIGN.md](../../DESIGN.md). Section numbers are the old document's, so references like "DESIGN.md 3.3" still find their place.
+
+### 4.7 Enemies
+**The first map's enemies are wolves and bears** (decided November 2026). Bandits and other humans move to later maps; their stats stay in `shared/sim.js`.
+
+**Levels scale to the player** (13 Nov 2026, so you always gain XP; `scaleTo` in `shared/sim.js`). The levels in the table below are only where creatures start, before anyone comes near.
+- An idle creature takes the level of the nearest player within 22 m (checked once a second, only at full life). The world map says "your level" for every region.
+- When a fight starts, the creature (and the pack it calls) takes the level of whoever it fights, and keeps it until it dies or gives up. Life keeps the same share of the new maximum.
+- Elites are one level above you. Dungeon monsters already scale to whoever entered the copy.
+- In a group of different levels, a creature fights at the level of the player who started the fight.
+- XP needed per level steepens with level (`xpNeed` in `shared/sim.js`, 14 Nov 2026), so high levels take much longer. Black wolves per level:
+
+  | Level | 1 | 5 | 10 | 20 | 30 | 40 | 50 |
+  |---|---|---|---|---|---|---|---|
+  | Black wolves | 3 | 11 | 20 | 43 | 77 | 123 | 181 |
+
+  Bears count for about a third as many kills. Before, the count barely rose: 26 at level 40.
+
+| Area | Enemies | Levels |
+|---|---|---|
+| Road by the gate | a lone grey wolf (the gentle first fight) | 1 |
+| Old carters' camp by the gate | wolf pack: 3 grey wolves and a dire-wolf leader | 1–2, leader 3 |
+| North-east woods | wolf pack: 2 black wolves, a dire wolf, the white **Pack Leader** (elite) | 4–7, leader 8 |
+| Southern fields | brown bear, black bear, the **Cave Bear** (elite), each on its own | 3–6, cave bear 7–8 |
+
+| Animal | Life | Damage | Speed | Attack | Notes |
+|---|---:|---:|---:|---|---|
+| Grey wolf | 36 | 2–5 | 4.2 | bite every 1.4 s, reach 1.5 m | pack |
+| Black wolf | 55 | 3–6 | 4.35 | bite every 1.3 s | pack |
+| Dire wolf | 95 | 6–10 | 4.0 | bite every 1.4 s, reach 1.8 m | pack |
+| Pack Leader | 190 | 8–13 | 4.1 | bite every 1.3 s | pack, elite |
+| Brown bear | 150 | 9–14 | 2.9 | paw swipe every 2 s, reach 2.1 m | roars 1.3 s first |
+| Black bear | 170 | 10–15 | 3.0 | paw swipe every 1.9 s | roars first |
+| Cave bear | 360 | 15–23 | 2.8 | paw swipe every 2.2 s, reach 2.5 m | roars 1.8 s first, elite |
+
+Speeds are in m/s. The player moves at 4.4 m/s (before boots and passives), so a fresh character is only just faster than the wolves and can slowly pull away from them. Wandering animals amble at 1.1 m/s.
+
+**Bigger groups, quicker fights (13 Nov 2026):**
+- **More enemies:** 89 to 127 creatures. Wolf packs grow to 3–7, with three new packs in the Southern Copse and the woods. The gate pack grows only by one, and the lone wolf by the road stays alone. Bears stay loners.
+- **Bandit bands:** bandits now gather into bands (two on Marauders' Road, four in the Warcamp) and come to each other's aid like a wolf pack.
+- **Quicker in combat** (`FIGHT` in `shared/sim.js`): a creature that is fighting someone chases 20% faster and swings 15% more often.
+- **Speeds:** chasing wolves top out at 2.64 m/s (Frostfang), so a fresh character (2.85 m/s in the code; the table above lists older doubled numbers) can still pull away.
+- **Difficulty:** a whole pack attacking at once now does 1.4–2.4× the damage per second it did.
+- **Faster kills (13 Nov 2026):** weapons deal 10% more damage than they roll (`WEAPON_DMG` in `shared/items.js`, applied when damage is read, so weapons you already have get it too), and every creature has 10% less life (`ENEMY_HP` in `shared/sim.js`). Together, fights end about 18% sooner.
+- **Stronger skills, more potions (13 Nov 2026):** every skill does 15% more damage (`SKILL_DMG` in `shared/skills.js`; the skill tooltips show it), and potions drop 20% more often (`POTION_DROP` in `shared/items.js`): 2.2% of normal kills instead of 1.8%, 22.6% of elites instead of 18.8%, without fewer items.
+
+**Many more enemies (13 Nov 2026):** 127 to 274 creatures. (Since 15 Nov 2026 every spawn is a plain entry in `shared/maps/town.json`, edited in `/editor`; the tool below is retired.) `tools/gen-spawns.mjs` placed 53 extra packs (147 creatures) and writes them into `shared/world.js` between its GENERATED markers:
+- **Regions:** more wolf packs and bandit bands in every region, more lone bears in the bear regions.
+- **Between regions:** new wolf packs in the land between them, as tough as the regions either side.
+- **Placement:** every pack stands on walkable ground at least 7 m from any other. A pack only calls its own members for help, so neighbouring packs stay separate fights.
+- **Changing it:** edit `PLAN` in the tool and re-run it; the same seed puts everything in the same places.
+- **Doubled again (13 Nov 2026), to 403 creatures:** every area gets twice the packs (where there's room), and six new areas sit in open land near the map's edges (south-west, north-west, south-east and north-east wolves, bandits east of the Warcamp).
+- **Bigger packs (14 Nov 2026), to 687 creatures:** every wolf and bandit pack, hand-placed or generated, grows by 60% plus one, up to nine (packs of 3–5 became 6–9), with the new members of the pack's own kind and levels in a ring 2–5 m round its middle (`grow()` lines, `tools/gen-spawns.mjs`). Bears, captains, pack leaders and the Warlord stay as they were. A pack still calls only its own members, so the fights are bigger, not merged.
+- **Auto-target:** a skill used with no enemy under the cursor and no live target goes for the nearest enemy in reach and makes it the target. A ground skill with nothing under the cursor lands on the nearest enemy. With nothing in reach: "No target in range".
+
+- **Packs:** when one wolf notices you, or is hit, every member of its pack within 12 m joins the fight.
+- **Bears:** a bear that spots you rears up and roars, standing its ground for a moment, then charges. The roar is a visible warning and a window to back off.
+- **Balance check:** a simulated fresh level-1 warrior or archer clears the gate camp with about 58% life left, drinking potions below 35% life (20 runs each, both classes 20/20).
+- **Models:** the wolf and bear are **Meshy models** (approved 12 Nov 2026), rigged and animated by `tools/blender_creature.py`, which fits our four-legged skeleton to them (`npm run creatures` rebuilds them from the Meshy bodies in `assets/raw/`; `STANDIN=1 npm run creatures` builds the sculpted stand-ins instead). The script's own stand-ins are with a four-legged skeleton and clips (idle, walk, gallop, lunge bite or paw swipe, hit, death rolling onto the side, and a rear-up roar for bears). Variants are size and coat-colour changes of these two: black wolf, dire wolf (×1.38), white pack leader (×1.52), black bear, grey cave bear (×1.32). They're stand-ins until the Meshy models (`assets/meshy-month1.md`), which will reuse this skeleton and animation code.
+- **Archer weapons (14 Nov 2026):** all five bow tiers and crossbow tiers 1–4 are Meshy models fitted by `tools/blender_meshy_items.py` (the Siege Crossbow, tier 5, is still code-built). Notes and credits in `assets/meshy-month1.md`.
+- **Fight motion** (13 Nov 2026; `modelCharacter` in `src/render/models.js`): laid over the clips for every creature model. While it fights (server state `fight`) a creature crouches, leans in, shifts its weight and plays its idle faster; each attack rocks back, lunges forward (about a fifth of its height for men, more for beasts) and recovers; each hit knocks it back a little. It's maths on the body's position and rotation: no new clips or allocations.
+
+Scaling with level:
+- life +30% per level
+- damage +18% per level
+- armour 3 × level
+- experience +25% per level
+
+Enemies respawn 20 s after death, with a new level rolled within their range.
+
+### 4.7a Rift Stones (14 Nov 2026; rules in `shared/rift.js`, the server's side in `Sim.placeStone` / `stoneWaves` / `stoneLoot`, the look in `src/render/rift.js`)
+
+Cursed standing stones split by glowing veins. Each map has its own colour of rift: yellow-green in the wilds, violet in the Hollow Deep, ice-blue in Frostfang Glacier.
+
+- **Where:** four at a time in the wilds, at random spots outside the walls, at least 18 m from each other and 12 m from a dungeon door; one in each run of the Hollow Deep and two in each run of the glacier, in a random room that isn't the first or the boss's, 12 m or more from guardians and braziers. A broken wild stone is replaced somewhere else after 3 to 5 minutes.
+- **The fight:** a stone never moves or hits back; it has a health bar that always shows near it. When its life falls below 75%, 50% and 25%, a wave pours out: 2, then 3, then 3 creatures of the kinds that live nearby (the dungeon's own in a dungeon); the last wave brings one big one (a bear, a brute, an ice golem) where big ones live. They come straight for whoever broke the stone open. Left alone for 30 s, wave creatures go back into the rift; killed, they don't come back.
+- **Level:** a wild stone keeps to the level of the nearest player within 22 m, rechecked every second until someone starts on it (as the wild creatures do), so its life, its waves and its loot always fit whoever finds it; in a dungeon, the run's level. Base life 520 (200 until 15 Nov 2026: "too easy to destroy"; on screen about 1,170 at level 5 and 2,440 at level 15). A stone now takes an archer who stands and shoots 50-70 s and 2-4 potions (`npm run check:rift`); 120 experience at level 1.
+- **What it leaves:** gold (14-22 × level), two items (one is Rare, 10% of the time Unique; the other rolled with +60% magic find), two healing potions, and half the time a mana potion.
+- **On screen:** one line the first time you hit one ("Rift Stone: creatures pour out as it cracks — break it for its treasure"), one at each wave, a banner when it breaks; a diamond on the minimap in its colour.
+- **Animations** (all on the client, cheap): the veins breathe and widen as it loses life; five shards circle it, faster as it weakens; a ring of runes turns on the ground; motes rise off it; a hit flashes and jolts it; each wave bursts out of it in a shock ring; when it breaks, the stone sinks into the ground and its shards fly off.
+- **Balance** (`npm run check:rift`, an archer in rare gear a level below who stands and shoots): all survived at levels 5, 10 and 15 in the wilds, 8 in the Hollow Deep and 16 in the glacier, 20-50 s and 0.3-3.5 potions a stone (level 5 uses the most).
+- **Model:** the Meshy shape (`rift_stone` in `assets/manifest.month1.json`, second try, meshy-7.1, untextured for now): a broad boulder split down the middle with crystal spikes bursting from its top, 2.6 m across in the game; cut to 4,000 triangles by `tools/blender_rift_stone.py`, 111 KB: `public/models/rift_stone.glb`. The veins and the glowing crystals are drawn by a shader from the stone's own coordinates, so it needs no texture.

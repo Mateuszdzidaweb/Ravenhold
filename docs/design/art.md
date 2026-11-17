@@ -1,0 +1,122 @@
+# Ravenhold design: Art direction
+
+Camera, lighting, the colour grade, palette, surfaces, buildings, plants and characters. Part of the design document, split by system on 17 Nov 2026; the index, known issues and roadmap are in [DESIGN.md](../../DESIGN.md). Section numbers are the old document's, so references like "DESIGN.md 3.3" still find their place.
+
+## 2. Art direction
+
+### 2.1 Camera
+| Setting | Value | Why |
+|---|---|---|
+| Type | Perspective | Gives depth and parallax on buildings, unlike flat isometric |
+| Field of view | 34° | Narrow enough to feel close to isometric, wide enough for depth |
+| Pitch | 0.92 rad (~53°) | Steep top-down view, like the reference |
+| Yaw | 45° (camera at south-east, looking north-west) | Standard diagonal ARPG view |
+| Distance | 16.5 m; wheel zoom ×0.72–1.75 (about 23 m to 9.5 m) | Closer than before so the hero reads clearly; about 12–15% of screen height |
+| Follow | Exponential smoothing (k = 6), snaps when teleporting | |
+| Shake | Short, small, on taking damage and on firing | |
+
+Rule: anything that comes between the camera and the hero (buildings, walls, trees) fades to 22% opacity. The check is a ray against the real geometry, not the bounding box.
+
+### 2.2 Lighting
+| | Day | Night (N key) |
+|---|---|---|
+| Sun / moon colour | `#ffeed4` warm white | `#8aa4ff` moonlight |
+| Sun intensity | 5.0 | 1.6 |
+| Sun direction | from east, slightly south `(30, 30, 4)` | `(24, 40, 14)` |
+| Sky fill (hemisphere) | `#a8b8d4` / ground `#5a4a3a`, 1.05 | `#34487a` / `#1e1810`, 0.75 |
+| Environment reflections | 0.5 | 0.18 |
+| Exposure (ACES filmic) | 1.0 | 1.45 |
+| Fog | `#7a7468`, 50–110 m | `#0a101c` |
+| Street lamps | off | ×2.2 boost, warm `#ffa04a` |
+
+- The sun **must light the faces the camera sees** (south and east). Back-lighting was tried and threw every facade into black.
+- Shadows: 4096 px map that follows the hero and is snapped to whole texels so it doesn't shimmer, with sharp edges (radius 1).
+- Shadows should be deep but readable. Target: shadowed cobbles at about 20–25% of the brightness of lit ones, never pure black.
+- Interiors turn the sun off. Firelight and candles carry the scene, with exposure at 1.4.
+
+### 2.3 Post-processing and colour grade
+In order: scene → ground-truth ambient occlusion (strength 1.0) → bloom (0.55, radius 0.5, threshold 0.9) → grade with a light sharpen (0.32) → SMAA edge anti-aliasing → ACES tone mapping. Particles, weapon trails and contact shadows are kept out of the AO pass.
+
+| Grade setting | Value | Effect |
+|---|---|---|
+| Saturation | 0.8 | Muted, earthy |
+| Contrast | 1.12 around mid-grey | Punchy lights, deep darks |
+| Highlights | warm ×1.06 | Sunlit stone reads gold |
+| Shadows | teal 0.08 | Cool shadows against warm light |
+| Vignette | 0.55 | Draws the eye to the hero |
+| Film grain | ±0.6% | Hides banding in dark gradients |
+
+Cobblestones are drawn at 2.7 m per texture tile, so a stone is about the size of a boot. Grass is an olive moor grass whose blades aren't lit straight from above, so it doesn't glare white under the top-down camera.
+
+Characters and props are a further **45% desaturated** (`desat: 0.45`) so the hero's red and the UI gold stay the only strong colours.
+
+### 2.4 Palette
+| Role | Colours |
+|---|---|
+| Stone, cobbles | warm grey-brown `#6e665a` → `#9a9286` (stone tint), dark grit joints |
+| Plaster | desaturated grey-beige, brightness 0.60–0.72 |
+| Roofs (slate and old tile) | `#4b4f55` `#5c4b40` `#41454c` `#664a3a` `#50504c` |
+| Wood | weathered grey-brown, darker timber `#4b3424` |
+| Vegetation | dry olive: grass hue 0.14, leaves hue 0.19 |
+| Accent: blood, banners | `#7a1e1e` |
+| Accent: fire, lamps, UI gold | `#ffa04a`, `#d9c08a`, `#a88a52` |
+| Life / mana | `#9a0606` red, `#12389a` blue |
+
+### 2.5 Surfaces and textures
+All textures are currently painted by code at load time (`src/render/textures.js`, dark mode `grim: true`). Every surface gets a **normal map** made from its height data, so hard light picks out relief.
+
+- **Cobblestones (the signature surface):** rounded, worn stones with domed tops, cut-off corners and a slight random tilt per stone, so each catches light differently. Thin joints packed with dark grit. 1024 px, repeating every 4.6 m, with large-scale variation on top so the repeat isn't visible.
+- **Plaster:** stained, with drip marks; patches have fallen away to show the stone underneath.
+- **Stone blocks:** darker, irregular, with weathered mortar.
+- **Ground blending:** cobbles, packed dirt and grass are blended per pixel from a painted mask with noisy edges. Hard edges between materials are not allowed.
+
+Standard: replace these with scanned or hand-authored texture sets (2K colour + normal + roughness) once there is an art budget, without changing how materials are set up.
+
+### 2.6 Architecture
+Late-medieval to early-modern harbour town, worn and lived-in (`buildHouse` in `src/render/world.js`):
+- Stone ground floors, plaster or half-timbered upper floors, with upper floors sticking out over the street.
+- Pitched slate and old-tile roofs with chimneys; some chimneys smoke.
+- Shuttered windows with stone sills and flower boxes. Glass glows warm at night, about 60% of windows lit.
+- Stone town walls with battlements, round towers and a gatehouse arch with red banners.
+- The tavern (The Drowned Raven) has a hanging sign, a lantern, and an interior with the front walls cut away.
+- **Street clutter is required:** sacks, crates, barrels and firewood along the walls, and loose stones on the cobbles. An empty street reads as unfinished.
+
+### 2.7 Vegetation
+`src/render/nature.js`:
+- **Grass:** instanced clumps of 9 real curved blades, darker at the root and lighter at the tip, swaying in wind gusts. Grows in uneven, natural patches with a few wildflowers. Dark fantasy uses about 28% of the density of Classic, so the town reads as paved and trodden.
+- **Trees:** generated branching trunks with root flares. Leaf cards sit at the branch tips and their lighting points outward from the canopy, with darker leaves deeper inside. Species: oak, birch, pine, cypress, bush. Every tree fades when it hides the hero.
+- **Wind:** one shared time value drives grass, leaves (sway plus flutter) and banners.
+
+### 2.8 Characters
+- Target height 1.8 m. Every humanoid has the same joint hierarchy (hips, torso, neck and head, shoulder → elbow → hand, hip → knee → ankle), so animations and armour work on all of them.
+- **Dark fantasy figure** (`src/render/hero.js`, used for the player, other players and townsfolk):
+  - **Body:** limbs and torso are turned profiles with real muscle shape (calf, thigh, forearm, chest), not capsules. Broad trapezius slope, deltoids, flattened chest, pelvis.
+  - **Face:** brow, eyes, nose, ears, mouth, a cropped hairline, and an optional trimmed beard.
+  - **Hands and feet:** hands with curled fingers and a thumb; tall boots with a turned cuff, sole and heel.
+  - **Clothing:** a tunic whose front and back panels swing with the legs so they never cut through them, a belt with buckle and pouch, bracers, and a collar.
+  - **Cape (heroes):** simulated every frame. It hangs at rest, streams back when running, lifts in a leap, flutters, and is pushed clear of the back leg.
+  - **Materials:** cloth weave and leather grain detail normal maps. A cool rim light on every character material keeps silhouettes readable on dark cobbles, and a soft contact shadow sits under the feet.
+  - **Weapons:** tapered blades with a fuller, cross-guard and pommel; a flanged war hammer; a recurve bow on a curve; a crossbow with a steel prod; and a painted heater shield with a boss.
+  - **Draw calls:** static parts of each joint are merged into one mesh per material.
+- **Animation** (keyframed poses blended over a procedural base, all in `hero.js`):
+  - **Locomotion:** stride-matched walk and run, so feet don't slide. Pelvis bob, sway and yaw, counter-rotating chest, forward lean when running, arm swing with elbow bend, ankles that keep the feet flat, and a lean into turns.
+  - **Idle:** breathing, a slow weight shift and looking around. After any fight action the character drops into a **combat stance** for 4 s: knees bent, weapon up, shield forward.
+  - **Attacks alternate by weapon:** one-handed diagonal slash and backhand; two-handed overhead chop and horizontal sweep; hammer overhead smash; bow draw to the cheek and release; crossbow shoulder-and-recoil.
+  - **Skills:** Heavy Strike (big overhead with a lunge), Cleave (wide sweep), Ground Slam (hop and smash into a deep crouch), Leap Slam (crouch, launch, tucked in the air, impact landing), War Cry (gather, then roar with arms wide and a shake), Whirlwind (three spins, arms out), Rain of Arrows (bow aimed high), Focus (arrow drawn to the chest, head bowed), Power Shot (long draw).
+  - **Other moves:** dodge roll (a tucked forward roll around the body's centre), hit flinch, and death (stagger, knees buckle, fall backwards with a small bounce).
+  - **Weapon trails:** swords and hammers leave a warm additive ribbon during the strike window of each swing.
+- **Goal:** skinned 3D models with motion-captured animation, made with Meshy and cleaned up in Blender. The **bandit** already uses a Meshy model with six animations: idle, walk, run, sword slash, hit reaction and dying backwards. Anything without a model falls back to the code-built figure.
+- **Player archer (Dark fantasy, Meshy):** `public/models/player_archer.glb`, driven by `src/render/meshy-hero.js` with the same interface as `hero.js`. It has 14 motion-captured clips from Meshy's library: idle, archery aim (combat stance), walk, run, three archery shots, two draw-from-back shots, a charged cast, forward roll and fire, drinking, hit with bow, and dying backwards. Each game move plays a trimmed piece of a clip, rescaled so the string is released when the arrow fires (220 ms after the shot). The basic shot draws from the waist, holds and releases. Power Shot uses a deep draw. Rain of Arrows throws both arms at the sky, Focus is a crouched gather, the dodge is a dive-roll that comes up kneeling, then hit and death. The clips stand side-on, so the body turns about 80° into the shot; while walking only the spine twists, and shots play on the upper body so the legs keep walking. Four more library clips were added on 14 Nov 2026 for the Frost skills' own casts (`slam`, Charged Ground Slam, for Frost Nova; `sweep`, Skill 1, for Frost Ward; `throw`, Crouch Charge and Throw, for Frost Trap; `hurl`, Crouch Pull and Throw, for Blizzard; 3 credits each; the pipeline keeps old clips' batches and only orders new ones). The bow sits in the left hand and the crossbow lies level along the aim. His rig has no finger bones and Meshy animated him with open hands, so a weapon across the palm looked as if it floated: at load the fingers are bent round in the bind pose (`curlFingers` in `meshy-hero.js`: a fist on the bow hand, half closed on the string hand; worn gloves are bent the same way), the grip is placed in the hollow of the fist (`fistPose`, from a frame read off the hand mesh itself), and each frame the wrist is turned by up to 63° so the bow stands upright with the string away from where he faces, or the crossbow points level the way he faces (`holdWeapon`). All five bow tiers (Short Bow, Hunting Bow, Longbow, Recurve Bow, Warden Bow) and the Light and Heavy Crossbows are Meshy models (`public/models/items/bow_m0-4.glb`, `crossbow_v0-1.glb`, Dark fantasy only; `MESHY_TIERS` in `src/render/item-models.js`, fitted by `tools/blender_meshy_items.py` with the grip at the origin), used in his hand and as loot on the ground; they carry no string, so the archer draws a live one between their nocks that bends back to his drawing hand during the draw and snaps straight on release. Archers wear their own armour pieces where one exists for the item's rarity (one look per slot and rarity, matching the painted archer icons; Normal is done: leather cap, quilted vest, bracers, boots). They're fitted in Blender (`tools/blender_archer_armour.py`): placed from his measurements, the inner lining removed, shrunk onto his body (smoothed, so the relief survives) and skinned with the body's own bone weights; the game rebinds them to the live archer's bones (`wear` in `src/render/meshy-armour.js`), so they bend with him like his clothes. While a vest or cap is worn, the body underneath stops drawing (chest and back, or the top of the hair: `aZone`), so his jerkin straps and hair can't poke through. `tools/blender_wear_review.py` renders him wearing pieces in any animation pose. Other rarities fall back to the shared sets. Shared armour shows on him too: `src/render/meshy-armour.js` hangs an empty for each armour joint on the matching Meshy bone, placed and sized from the vertices that bone moves (limb lengths and girths, chest width and depth, head size), so the same Blender sets fit this body over its clothes. The four archer looks share the model and differ by colour: his shirt, sleeves and shoulder mantle take the look's coat colour (oxblood, slate blue, olive, plum-grey), picked out in the shader as the low-saturation blue-grey cloth of the texture, so skin, leather, hair and trousers keep their own colours.
+- Hero looks (picked on the start screen): oxblood coat, slate-blue coat, olive coat, or a hooded grey.
+- **Worn armour shows on the character** (`src/render/armour.js`): helmet, body armour, gloves and boots, with five looks per slot that follow the item names, so a level band reads at a glance:
+
+  | Tier (item level) | Helmet | Body | Gloves | Boots |
+  |---|---|---|---|---|
+  | 0 (1–4) | Leather cap | Quilted padded jack | Cloth rags | Leg wraps |
+  | 1 (5–8) | Mail coif | Leather jerkin with cross straps | Leather gloves | Leather boots |
+  | 2 (9–12) | Pointed nasal helm | Mail hauberk with short sleeves | Studded gloves | Tall riding boots |
+  | 3 (13–16) | Barbute with a T-shaped opening | Riveted brigandine, steel shoulder caps | Mail gauntlets | Steel greaves and knee cops |
+  | 4 (17+) | Flat-topped great helm | Plate cuirass, layered pauldrons, gorget | Plate gauntlets | Plated sabatons |
+
+  Trim colour shows rarity: brass (normal), gold (rare), bronze (unique), glowing red-gold (legendary). A helmet replaces the archer's hood; closed helms (tier 3+) hide the beard. Steel is kept dark and matte to sit in the grim palette. Other players see your armour too: the server sends it as `ar: [helmet, body, gloves, boots]`, each `tier × 4 + rarity + 1` (0 = nothing).
+- Enemies must be recognisable by silhouette and colour alone, before you read their name: bandits wear a red bandana, the captain is larger and darker.

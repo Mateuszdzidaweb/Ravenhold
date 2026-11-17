@@ -18,7 +18,7 @@ for (const [pack, list] of packs) {
   for (let k = 0; k < 40; k++) { const a = rnd() * Math.PI * 2, d = 0.8 + rnd() * 1.8, x = +(cx + Math.cos(a) * d).toFixed(1), z = +(cz + Math.sin(a) * d).toFixed(1);
     if (walkable(g, x, z) && DECOR.every(o => Math.hypot(o.x - x, o.z - z) > 1.8)) { chestSpots.push({ kind, x, z, pack }); break; } }
 }
-const map = { version: 1, zone: 'town', note: 'Ravenhold and the wilds east of it. Edited with /editor (dev server); see docs in DESIGN.md "Map files".',
+const map = { version: 1, zone: 'town', note: 'Ravenhold and the wilds east of it. Edited with /editor (dev server); see docs/design/map-editor.md.',
   buildings: BUILDINGS, props: PROPS, decor: DECOR, streets: STREETS, dirtPaths: DIRT_PATHS, regions: REGIONS, chestSpots, enemySpawns: ENEMY_SPAWNS };
 fs.writeFileSync('shared/maps/town.json', formatMap(JSON.parse(JSON.stringify(map))));
 console.log('wrote shared/maps/town.json:', Object.entries(map).filter(([, v]) => Array.isArray(v)).map(([k, v]) => `${k} ${v.length}`).join(', '));

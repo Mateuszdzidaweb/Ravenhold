@@ -1,0 +1,97 @@
+# Ravenhold design: Map files and the map editor
+
+shared/maps/*.json and /editor: the town, the dungeons, the affix lists. Part of the design document, split by system on 17 Nov 2026; the index, known issues and roadmap are in [DESIGN.md](../../DESIGN.md). Section numbers are the old document's, so references like "DESIGN.md 3.3" still find their place.
+
+### 3.3 Map files and the map editor (15 Nov 2026)
+- **Map files.** The town's editable lists live in `shared/maps/town.json`: buildings (12), props (54), decoration (62), streets (5), dirt paths (28), regions (11), chest spots (91) and creature spawns (687), one entry per line. `shared/world.js` imports it (`with { type: 'json' }`, Node and Vite alike) and exports the same names as before (`BUILDINGS`, `PROPS`, `DECOR`, `STREETS`, `DIRT_PATHS`, `REGIONS`, `ENEMY_SPAWNS`, plus `CHEST_SPOTS`), so nothing else changed. Walls, towers, portals, people, the pier, the clock and `buildGrid` stay in code.
+- **The move was checked:** every exported list and the walkable grids of the town and the tavern were dumped before and after (`tools/map-dump.mjs`) and were identical.
+- **One deliberate change:** wild chest spots were a random draw at each server start (`findChestSpots`). They are now one fixed draw of the same rule, written into the file (`chestSpots`), so they can be edited. `tools/gen-spawns.mjs` is retired; its packs are plain entries in the file.
+- **The map editor:** `/editor` (and `/editor/affixes`, the affix lists: section 4.6), on a server started with `RAVENHOLD_DEV=1` only (`editor.html`, `src/editor/`). Without it, every editor path is a 404, checked decoded, case-folded and normalised, since the Mac's file system ignores case. The production build doesn't contain it.
+  - **The view:** the town and the wilds from above, at real size. Buildings, props (their collision shapes), decoration, chest spots and creatures are drawn in their own colours. The roads, regions, walls, people and portals are drawn for reference, and the walkable grid can be shown.
+  - **Editing:**
+    - select, shift-select or box-select; drag to move; arrows nudge
+    - **R** rotates decoration (props have no rotation: their collision is axis-aligned); **[ ]** sizes it
+    - Ctrl/Cmd+D duplicates; Delete removes; Ctrl/Cmd+Z undoes and Shift+Ctrl/Cmd+Z redoes
+    - a properties panel, layer toggles and a search
+    - buildings move but aren't added or removed
+  - **The palette:** every prop and decoration type, wood and iron chest spots, and every creature that isn't a boss, guardian or fixed thing, with the game's pictures where they exist. Creature packs take a kind, a level range and a size.
+  - **New lamps** come without a light, because each lamp light is a real PointLight. "Casts light" turns one on, and the counter flags it.
+  - **Warnings:**
+    - props overlapping each other or standing inside a building
+    - props on a road or path
+    - creatures, chest spots, people or portals that are blocked or can't be reached from the town's spawn (the game's own `buildGrid`)
+    - anything that would fail validation
+    - warnings about things already in the saved map are listed apart
+  - **The performance counter:**
+    - counts of each kind, and the lamp lights
+    - estimated draw calls in the busiest spot of the map, against the 600 budget. The costs were fitted to the game's own draw calls measured at 18 spots (a base of ~70, a building ~43, a prop ~6, a decoration ~2.5, a creature ~1.7, within ~24 × 20 m of the hero; mean error ~28 calls).
+    - the most creatures on one screen (~70 is the limit, see `PERFORMANCE.md`)
+    - each shows the change against the saved map
+  - **Save:**
+    - validates the map (`shared/maps/validate.js`: numbers, inside the zone, known types and kinds, level ranges) in the page and again on the server
+    - keeps a timestamped copy in `shared/maps/backups/` (not in git)
+    - writes the file in a fixed key order (`shared/maps/format.js`)
+    - the running dev server takes it at once (`applyTownMap` + `Sim.reloadTown`: the grid, creatures, chests and Rift Stones are rebuilt)
+    - open game pages reload with it (Vite)
+  - **Play here:** saves if needed, then opens the game with `?tp=x,z`. After joining, the game sends the dev `tp` command, which other servers ignore. Spots that are blocked or can't be reached are refused.
+
+- **Roads and regions (phase 2, 15 Nov 2026).**
+  - **Roads:** streets and dirt paths are polylines with a width, `{ id?, w, pts: [[x, z], ...] }` (map version 2; `shared/roads.js`). A road covers each segment's rectangle, with flat ends, and a disc at every bend.
+    - The old rectangles became 2-point roads covering the same ground. The streets got ids (`main`, `cross`, `market`, `quay`, `lane`); the townsfolk find the market by its id and stroll the streets 3 m or wider.
+    - Everything that reads roads walks them segment by segment: the 3D ground (cobbles, dirt tracks, wheel ruts), the wild trees that keep off the paths, the flat minimap, the painted world map (roads, forest clearing, cobble speckle) and the townsfolk.
+  - **Checked unchanged:** with the converted map, the ground masks, the world-map painting, the flat minimap and all 56,161 trees, bushes and grass tufts were byte-identical to the old code's. The town and tavern walkable grids are identical too. A first try filled straight streets as paths instead of rectangles, and about 6,000 edge pixels came out a shade different (up to 14/255). Straight stretches are now filled as rectangles, as before.
+  - **In the editor:**
+    - click a road to select it; drag it to move it; drag a square to move a point; drag a + to add a point; select a point and press Delete to remove it (a road keeps two)
+    - the panel sets the kind (street or dirt path), the width and a street's id
+    - draw a new road from the palette: click points, then Enter or double-click
+  - **Regions:**
+    - select one by its middle or its rim; drag the middle to move it, or the rim handle to size it
+    - the panel sets the name, id, creatures (wolves, bears or raiders), levels, place and radius
+    - it lists the creature spawns inside (count, kinds, levels; they're ringed on the map), with a button to select them, and notes when their levels stray from the region's
+    - new regions come from the palette
+    - the world map paints the starting regions' ground by id, and a removed one's art is simply left out
+    - a region with no creatures in it is a warning
+  - **After a save:** game pages reload with it, so the ground, the trees and the maps follow the new roads. There's no 3D preview inside the editor; "Play here" is the preview.
+
+- **Dungeons (phase 3, 15 Nov 2026).**
+  - **The file:** every dungeon is in `shared/maps/dungeons.json` (key, name, theme `cave` or `ice`, minimum level, bounds, start, way out, door on the main map and the spot outside it, the boss, rooms, tunnels, areas, holes, bridges, creature packs, chest spots). The glacier also holds where its objectives stand (braziers, the Ice Wall and the Colossus Seal, the three guardians and the Matron's pillars, the hall braziers).
+    - `shared/dungeon.js` makes `DUNGEONS` from the file; `shared/glacier.js` keeps the glacier's mechanics (gate rules, hints) and exports its lists from it.
+    - The Hollow Deep's creature spots used to be drawn with a seeded random, and the Frozen Lake's shore with a formula; both are plain entries now (`tools/dungeon-export.mjs` wrote them once).
+  - **Checked unchanged:**
+    - A dump of `DUNGEONS` (every field), the glacier's objective lists and both dungeons' walkable grids was identical before and after; the only addition is `theme`.
+    - The 3D builders, run with a seeded random before and after: every mesh, instance and texture of the Hollow Deep, the glacier and both doors was byte-identical. So were both dungeons' world-map paintings.
+    - `check:quests`, `check:rift` and `check:glacier` pass.
+  - **Any dungeon now works by its data and theme**, not its name:
+    - its zone and doors come from the file (`dungeonZone`, `dungeonDoors` in `shared/world.js`)
+    - the 3D builders take the dungeon (`buildCave(out, D)`, `buildGlacier(out, D)`, and their doors). The Hollow Deep's and the glacier's named places (shrine, mine, lake, falls, throne...) are furnished where a room has that id, and the objectives are built where a dungeon lists them.
+    - so does what follows the theme: the light, the sound, the minimap and world map, the loading screen and the quest tracker
+    - a dungeon's door on the main map, its name on the world map, and the trees cleared round it
+    - `chests` (spots placed in the editor) get a chest each run; without them, a few rooms at random, as before
+    - the rule stays `clear` (kill everything, then the boss rises) unless a dungeon's code says otherwise (the glacier's `gates`)
+    - either boss works anywhere; the Glacial Colossus melts only by hall braziers, which only the glacier has
+  - **In the editor**, pick a dungeon in the top bar, or "+ New cave dungeon" / "+ New ice dungeon":
+    - a new dungeon starts as three rooms in a row with a pack and the Hollow King, in its own stretch of coordinates east of every other zone
+    - draw rooms, tunnels (two clicks), areas and chasms (click the points, Enter), holes and bridges
+    - drag to move; drag handles to resize rooms and holes, move tunnel ends, and move, add or delete polygon points
+    - place creature packs (size, levels above the player), chest spots, the start, the way out and the boss
+    - the dungeon's panel (click empty ground) sets the name, key (new dungeons only), theme, minimum level, the boss and his levels, and the door: "Pick on the main map" switches to the town, takes a click on open ground, and comes back
+    - the glacier's objectives can be moved (a guardian takes her pillars along), not added or removed
+    - the bounds grow to hold what you draw (never shrink)
+    - **warnings:** start, way out and boss off walkable ground or unreachable from the start; creatures in the rock or unreachable; chest spots; every room an arena; open ground you can't reach (an overlay); a door on the main map that's blocked, or within 10 m of wild creature spawns
+    - **counter:** rooms, creatures, packs, the most creatures on one screen (the glacier's busiest view has about 17-24), the dungeon's size (what the 3D land is built from)
+    - **Save** checks everything (`validateDungeons`: unique keys; the Hollow Deep and the glacier can't be removed; bounds may not overlap another zone's; shapes inside the bounds; points on walkable ground; known creatures and bosses; door on the main map), keeps a backup, writes the file, and the dev server takes it at once (`applyDungeons`, `applyDungeonZones`, `Sim.reloadDungeons`): new runs use it
+    - **Play here** opens the game with `?dg=key&tp=x,z`: into a fresh copy of that dungeon, then to the spot. A character below its minimum level is turned away; the editor doesn't level them up.
+    - the page remembers its map, dungeon and view in the tab, since Vite reloads open pages when a map file changes
+
+- **The 3D view (16 Nov 2026; `src/editor/view3d.js`).** A 2D / Split / 3D switch in the top bar.
+  - **What it shows:** the map as the game draws it, made by the game's own code from what's being edited (not just what's saved):
+    - the town with `buildWorld` (buildings, Meshy props and decoration, roads painted into the ground, trees, grass) and every dungeon's door
+    - or the dungeon being edited, with its cave or ice builder
+  - **On top:** simple markers for creature spawns (coloured by kind), chest spots, the dungeon's start / way out / boss, braziers and guardians. What's selected gets a gold ring that shows through roofs.
+  - **Camera:** drag pans, right-drag turns, the wheel zooms. "Game camera" puts it at the players' angle, distance and lens (34°, 16.5 m); "Top" looks straight down.
+  - **Clicking:** a click (not a drag) selects what's there, as a click on the plan would. In Split, moving either view moves the other.
+  - **Rebuilding:** markers and the ring update at once; the world rebuilds 0.9 s after the last edit (the town takes about 0.9 s to build). There's no post-processing (the game adds ambient occlusion, bloom and its colour grade) and no fire or snow particles.
+  - **Matches the game:** `buildWorld` (and the nature builder) keep the random seeds they started with and restart from them on every later build, so a rebuild puts every tree and tuft where the game does. The game builds once, so nothing changes there. Checked: the game's town and the editor's (first build and a rebuild) have identical instance fingerprints, 56,161 instances.
+  - **Cost:** it draws only when something changes (no frames while idle or hidden). A rebuild frees the last one; the GPU's texture count stayed at 51 over six rebuilds, after freeing the ground's splat texture that only a shader held (`out.ownTextures` in `buildWorld`).
+
+---

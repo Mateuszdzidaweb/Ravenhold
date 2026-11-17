@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "The dungeons. Edited with /editor (dev server); see DESIGN.md 3.3. Mechanics (gates, braziers, guardians, the bosses' fights) are in code; this holds where things are.",
+  "note": "The dungeons. Edited with /editor (dev server); see docs/design/map-editor.md. Mechanics (gates, braziers, guardians, the bosses' fights) are in code; this holds where things are.",
   "dungeons": [
     {
       "key": "cave",

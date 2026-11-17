@@ -1,7 +1,7 @@
 {
   "version": 2,
   "zone": "town",
-  "note": "Ravenhold and the wilds east of it. Edited with /editor (dev server); see docs in DESIGN.md \"Map files\".",
+  "note": "Ravenhold and the wilds east of it. Edited with /editor (dev server); see docs/design/map-editor.md.",
   "buildings": [
     {"id":"tavern","name":"The Drowned Raven","cx":-17,"cz":-9.5,"w":12,"d":9,"door":{"at":0,"side":"s"},"floors":2,"portal":"tavern","roof":10765867,"shutter":3103290,"sign":true,"style":"timber"},
     {"id":"warehouse","cx":-27,"cz":-17,"w":6,"d":10,"door":{"at":2,"side":"e"},"floors":2,"roof":9325107,"shutter":4864554,"style":"stone"},

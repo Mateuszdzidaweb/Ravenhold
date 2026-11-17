@@ -1,0 +1,151 @@
+# Ravenhold design: Gameplay and combat
+
+The core loop, controls, classes, attributes, active skills, the passive tree and resistances. Part of the design document, split by system on 17 Nov 2026; the index, known issues and roadmap are in [DESIGN.md](../../DESIGN.md). Section numbers are the old document's, so references like "DESIGN.md 3.3" still find their place.
+
+## 4. Gameplay
+
+### 4.1 Core loop
+Take work in town → walk out of the gate → fight → earn experience and level up → return and claim the reward → rest, trade and socialise in town.
+
+### 4.2 Controls
+| Input | Action |
+|---|---|
+| Left click | Move, basic attack, use a door, talk to an NPC or vendor, pick up loot (click its label). Hold to keep walking |
+| Right click | Use the skill on the right-click slot |
+| 1–4 | Use the skill on that slot |
+| Q / E | Healing potion / mana potion |
+| Space | Dodge roll towards the cursor (about 3.8 m; you can't be hit while rolling; 1.1 s cooldown; costs 40 stamina) |
+| I (or C) | Character and inventory |
+| K | Active skill tree |
+| P | Passive tree |
+| Esc | Close windows |
+| N | Day / dusk |
+| Enter | Chat |
+| Mouse wheel | Zoom |
+
+**Stamina (13 Nov 2026):** rolling costs stamina, so it can't be done all the time (`STAMINA` in `shared/skills.js`).
+- **Numbers:** 100 stamina; a roll costs 40; it refills at 12 a second, starting 0.6 s after the last roll. That's about three quick rolls, then one every three seconds or so.
+- **On screen:** a thin gold bar above the mana bar, dimmed (with the Space slot greyed) when there isn't enough for a roll. A refused roll shakes the bar and says "Too winded to roll".
+- **Items:** two bonuses can roll on them: **+maximum Stamina** (boots, body armour, necklaces; 8–16 at item level 1, up to about 91 on the best Legendary) and **Stamina regeneration** (boots, necklaces, helmets; 1–3 a second, up to about 11).
+- **Character sheet:** shows stamina and its regeneration.
+
+### 4.3 Classes and combat (server-authoritative)
+The rules live in `shared/sim.js`, `shared/skills.js` and `shared/items.js`.
+
+| | Warrior | Archer |
+|---|---|---|
+| Life (+ per level) | 120 (+14) | 90 (+10) |
+| Mana (+ per level) | 60 (+5) | 80 (+7) |
+| Base armour | 6 | 3 |
+| Weapons | One-handed sword (+ shield), two-handed sword, two-handed hammer | Bow, crossbow |
+| Starting kit | Rusty Sword, Buckler, Padded Jack, Heavy Strike | Short Bow, Padded Jack, Power Shot |
+
+- **Attack speed and reach come from the weapon.** Bows and crossbows fire real arrows; damage lands when the arrow arrives.
+- **Armour** reduces incoming damage by `armour / (armour + 50 + 12 × attacker level)`, capped at 75%.
+- **Shields** give a chance to block melee hits completely.
+- **Critical hits:** 5% base chance, ×150% damage.
+- **Regeneration:** life 1/s (+2/s after 5 s without taking damage); mana 4/s.
+- **Levelling:** experience needed is `100 × level^1.25`. Each level gives +1 skill point, +1 passive point, full life and mana, and new stock at the smith.
+- **PvP:** opt in with the PvP button. Only players who have both opted in can hurt each other, and only outside the town walls.
+
+### 4.3a Attributes (14 Nov 2026; `ATTR` and `computeStats` in `shared/skills.js`)
+
+**Mana regeneration (15 Nov 2026):** halved, the user found mana came back too quickly. Base 1.5 mana a second (was 2.8); the gear bonus "Regenerate X Mana per second" rolls 0.3-0.8 at item level 1, +0.06 a level (was 0.5-1.5, +0.12); items already rolled keep their numbers. With ordinary rare gear an archer now gets about 1.8 a second at level 1 and 2.7 at level 20 (3.3 and 5.2 before).
+Strength, Dexterity and Intelligence. Each class starts with some and gains more every level automatically (warrior Str 15 +1.5, Dex 8 +0.5, Int 5 +0.3; archer Str 8 +0.5, Dex 15 +1.5, Int 10 +1; halved on 14 Nov 2026 after a level-42 archer came out far too strong).
+- **Sources:** gear (+X Strength / Dexterity / Intelligence on most slots, and "+X to all Attributes" on necklaces, rarely) and the passive tree. Fortitude nodes give +3 Strength (the notable +10), Agility +Dexterity, Arcana +Intelligence.
+
+| Attribute | Per point |
+|---|---|
+| Strength | +0.4% armour; +0.2% damage with melee weapons |
+| Dexterity | +0.2% damage with bows and crossbows; +0.04% attack speed; +0.02% crit chance |
+| Intelligence | +0.25% Fire, Lightning, Poison and Frost damage; +1 maximum mana; +0.02 mana per second |
+
+- **Balance (plain gear):** attributes add about +10% damage per second at level 20 and +16–19% at level 40, plus +7% (level 20) and +12% (level 40) elemental damage for an archer. Warriors get +17% / +29% armour. Attribute affixes roll 2–5 (+7% per item level) and "all Attributes" 1–3.
+- **The rebalance of 14 Nov 2026, measured on a level-42 archer with Emberheart:**
+  - Dexterity 164 → 104
+  - attack speed +58.6% → +39.6% (1.82 → 1.60 attacks a second)
+  - fire +89% → +70%
+  - basic damage per second −23%, fire skills about −31%
+
+  Other changes in the same pass:
+  - Agility passives: 1.5% attack speed (the Fleetfoot notable 6%)
+  - attack speed affixes: 3–7% (+1.5% per item level)
+  - elemental damage affixes: 6–12% (+2% per item level)
+
+  Items that dropped before keep their rolls.
+- **Item rarity and gold found affixes (lowered 14 Nov 2026):** item rarity rolls 3–7% and gold found 5–12%, each growing +1.5% per item level (they were 6–14% and 10–25%, +3% per item level). They also come up less often (weight 0.6). On a level-29 Rare, that's 4–10% rarity and 7–17% gold (it was 11–26% and 18–46%). Items that dropped before keep their rolls.
+- **Character sheet:** an Attributes box shows each attribute and what it gives you now.
+
+### 4.4 Active skills
+
+**The archer's Skill Tree window (15 Nov 2026, from the user's concept; `renderPaths` in `src/ui/game-ui.js`, styles `.st2-*` in `src/ui/style.css`).** The Skill Tree tab takes the whole Skills window: "Archer Skill Tree" with Power Shot at the root, its lines running to four element banners (Fire, Lightning, Poison, Frost; each shows "n / 6 Learned", or "Mastered" once two are chosen), then a row per tree level (Lv 2, 5, 8, 11, 15, 20) with each element's skill: its icon in a frame, its name and rank (n / 5). Learned skills glow in their element's colour and are joined by a glowing line from pick to pick; skills you can learn now pulse; the rest carry a padlock; a skill you can raise has a gold +. Clicking a skill shows it in the panel on the right: a big icon, its element and tier (Basic, Adept, Expert, Veteran, Master, Ultimate), rank, what it does, one button (Learn it / Raise to the next rank / Mastered / why not yet), its requirements ticked or crossed (level, a pick at each earlier level, three of its element for the level-20 skill, the level and skill point for the next rank), the element's mastery, and the paid reset. Footer: Learned / Available / Locked, Zoom - and +, Reset view. The tree fits the window by default (the window sits above the hotbar, so on a 900 px tall screen it shows at about 75%); zoom changes that. A learned skill's icon can be dragged to the hotbar. The rules are unchanged. **Painted skill icons (15 Nov 2026, the user's art):** `public/img/skills/<id>.webp` (cropped to the painting, 256 px, transparent, about 30 KB each), shown wherever a skill's icon sits in the interface (the tree, its detail panel, the hotbar, the skill cards, loadouts, buffs, drag ghosts) by `skillIcon` in `src/ui/game-ui.js`; a skill without one keeps its drawn icon (`SKILL_ART` lists those with one).
+
+- **The archer's level-2 skills are its standard shots (14 Nov 2026):** Explosive Arrow, Lightning Arrow, Venom Shot and Ice Shot have no cooldown and fire at attack speed like a basic attack, paid for in mana. They keep their full damage (115–155% of weapon damage at rank 1, 218–283% at rank 5). Lowering it was tried the same day and reverted: a strong character's damage came from its Legendary bow.
+One point per level. Each skill has 10 ranks; rank *n* needs the skill's level requirement + (*n* − 1). Learned skills are dragged onto the right-click and 1–4 slots.
+
+| Warrior | Lvl | Kind | Archer | Lvl | Kind |
+|---|---|---|---|---|---|
+| Heavy Strike | 1 | Single target, 160% | Power Shot | 1 | Single target, 170% |
+| Cleave | 1 | Arc in front, 110% | Multishot | 1 | 5-arrow fan, 70% each |
+| Ground Slam | 3 | Circle around you, 4.2 m, 140% | Explosive Arrow | 3 | Area at a point, 3 m, 130% |
+| Leap Slam | 6 | Jump up to 9 m, area on landing | Rain of Arrows | 6 | Area at a point, 4.5 m, 3 waves |
+| War Cry | 10 | Buff: +20% damage, +30 armour for 6 s | Focus | 10 | Buff: +25% attack speed, +10% crit for 6 s |
+| Whirlwind | 15 | Spin, 3 hits around you | Barrage | 15 | 8 rapid arrows at one target |
+
+Percentages are of weapon damage at rank 1; every rank adds roughly 6–15%.
+
+### 4.5 Passive tree (reworked 14 Nov 2026; `BRANCHES` and `PASSIVES` in `shared/skills.js`, drawn in `src/ui/game-ui.js`)
+- **Shape:** 151 nodes, one point per level. You start at the centre and can only take a node connected to one you already have.
+- **Branches:** six, each in its colour: Might (damage, red), Fortitude (life and armour, amber), Agility (attack and movement speed, green), Precision (critical hits, blue), Fortune (item rarity and gold found, lime) and Arcana (mana and the elements, violet).
+- **Each branch:** a spine of four small nodes (the third double strength), three clusters hanging off it, each a short path to a **notable** with a big bonus (Brutality, Iron Hide, Fleetfoot, Deadeye, Treasure Hunter, Wellspring and twelve more) and one node beyond, and a **keystone** at the tip, five points from the centre, with a trade-off:
+
+  | Keystone | Branch | Gives | Costs |
+  |---|---|---|---|
+  | Berserker's Oath | Might | +30% damage, +10% attack speed | −25% armour |
+  | Unbreakable | Fortitude | +15% life, +25% armour | −8% movement speed |
+  | Blur | Agility | +15% attack speed, +12% movement speed | −10% life |
+  | Assassin's Mark | Precision | +10% crit chance, +50% crit multiplier | −10% damage |
+  | Fate's Favour | Fortune | +30% item rarity, +40% gold found, +3% crit | |
+  | Archmage | Arcana | +20 Intelligence, +15% to every element, +50 mana | |
+
+- **Attribute nodes (36):** small hexagons giving +5 to the branch's attribute, one beyond each cluster and one across the spine from it: Strength on Might and Fortitude, Dexterity on Agility and Precision, Intelligence on Fortune and Arcana.
+- **Bridges:** mixed nodes join neighbouring branches at the third and fourth rings, so a build can spread sideways.
+- **The map:** your class's weapon (a bow or a two-handed sword) in an ornamented ring at the centre, with a clover mark at each branch's gate; curved links and nodes in their branch colour, dim until taken and glowing once they are. Every node carries an icon for what it mainly gives (swords for damage, a star for crits, a bolt for attack speed, a boot for speed and stamina, a heart for life, a shield for armour, a gem for item rarity, a coin for gold, a drop for mana, a flame for the elements, a laurel for attributes); keystones are hexagons with a crest; available nodes pulse. Drag to move, wheel to zoom (0.6–3.2×), with +, − and fit buttons. The Skills tab shows the same map small. Tooltips give the node's kind, stats (penalties in red) and a keystone's description.
+- **The tab's layout (after a mock-up, 14 Nov 2026):** three columns.
+  - Left: the class list, then **branch filters** (a tick per branch; unticked branches fade on the map) and a **node legend** (allocated, available, locked).
+  - Middle: a **search box** ("Find a passive…": nodes whose name, bonus or description don't match fade), the map with +, − and fit buttons, and a footer with the pan/zoom hint, a Reset view button and legend chips.
+  - Right: the **details panel** for the node you clicked: its name in the branch colour, a large icon tile, "BRANCH · KIND", a line about it (a keystone's description), each bonus in its own box, an ALLOCATED / AVAILABLE / LOCKED pill, the cost against your points, an **Allocate point** button when it's available, how it connects to your path, and "Next from here": the unallocated nodes beyond it, clickable.
+  - Clicking a node selects it (allocation is the button); hovering still shows the tooltip. Clicking the small map on the Skills tab jumps to the Passive Tree tab with that node selected. (Selection happens on pointer-up over the node the press started on: the map captures the pointer for dragging, so a node's own click never fires. A drag of more than 4 px selects nothing.)
+  - **Full screen:** the ⛶ button on the map makes the whole Skills window fill the screen, with a taller map; ⤡ or closing the window (Esc) leaves it.
+- **Cost:** the map is built when its tab opens (about 40 ms) and adds about 0.1 ms to a frame while it's open.
+- **Old characters:** a character saved with the old tree (`tree` 1 in the save) gets every passive point back to spend afresh. Nodes that later vanish are refunded one by one.
+- There is no paid respec of passives yet (the archer's skill tree has one).
+
+- **Resistances: Frost, then Fire (17 Nov 2026; `frostRes`, `fireRes` in `AFFIXES`, `RES_CAP` in `shared/items.js`; `S.res` in `computeStats`; the `frost` / `fire` shares on creatures and the split in `Sim.damage`):** the first player resistances. Defence used to be only Life, Armour and Block, and nothing helped against the glacier's frost.
+  - **Frost blows:** each glacier creature's blow is partly frost: its `frost` share in `ENEMY`.
+
+    | Creature | Frost share |
+    |---|---|
+    | Rime Caster | 0.6 |
+    | Crystal Matron | 0.5 |
+    | Ice Golem, the Glacial Colossus | 0.4 |
+    | Shard Golem, Bridge Warden, Frostfang Wolf | 0.3 |
+
+    Armour reduces only the physical part. Frost Resistance reduces the frost part. A blow that was at least a third frost shows its number in icy blue over you, and the hit event carries `fp`, the frost part.
+  - **Fire blows:** the Ashen Bears of the Ashen Glade (0.4), and the Hollow Deep's cultists (0.3) and the Hollow King (0.3), whose shrine keeps a fire pit and forge. Fire Resistance reduces that part. A blow that was at least a third fire shows in ember orange, and the hit event carries `bp`. The Pale cultists and the Herald stay as they were: the glacier is frost.
+  - **Fire Resistance's effect:** at level 8–11 against a typical archer with no resistance, every fire creature hits within 1% of before. 30% Fire Resistance cuts damage taken by 12% (cultists) to 14% (Ashen Bears); 75% cuts it by 29–37%. `npm run check:rift` cave at level 8: 4/4 survived.
+  - **Same difficulty without it:** an elemental blow is scaled by `ELEM_K`, so that with typical armour and no Frost Resistance it lands as hard as before frost existed. Typical armour is `ELEM_DR0`, a 32% reduction: what an archer in rare gear stops, measured at 0.31 for levels 8–12 and 0.32 for 15–22. A resistance therefore only ever helps.
+  - **Effect against a level-17 creature:** 50% resistance cuts damage taken by 20% (Shard Golem) to 35% (Rime Caster); 75% cuts it by 30–50%.
+  - **Balance check:** `npm run balance:glacier --runs=8` before and after, levels 15, 16 and 18, with no resistance on the archer:
+
+    | Measure | Before | After |
+    |---|---|---|
+    | "Play well" wins | 351 | 352 |
+    | Damage taken per second (sum) | 197 | 194 |
+    | Potions | 24.1 | 26.6 |
+    | Colossus wins (levels 15/16/18) | 5/4/6 | 4/5/7 |
+
+    Without the scaling, the Colossus fell to 2/1/2 of 8 wins.
+  - **Chill:** Frost Resistance also shortens Chill on you by the same share. Wardenstride still halves how much it slows.
+  - **The affixes:** "+#% Frost Resistance" and "+#% Fire Resistance", 4–8% at level 1, +2% per level. It rolls on helmets, body armour, gloves, boots, shields and necklaces (`shared/maps/affixes.json`, editable at `/editor/affixes`), not belts. Resistance stops at **75%**. The character sheet shows both under Defence, with anything above the cap in brackets.
+  - **Still to come:** Lightning and Poison would work the same way, once some creatures deal that damage. The Blighted Wolves are the natural fit for poison.

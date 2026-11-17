@@ -91,7 +91,7 @@ With them, measured in place (two rounds): at the gate with Oswin, Hale, Fenn an
 **Graphics presets: the laptop's fans (16 Nov 2026).** The user's fans spun up after 15 minutes of play. Measured in a Retina-sized window (1512 × 982 at 2×, as a 14-inch MacBook Pro; our usual tests run at 1×, a third of the pixels):
 - **Before:** in town the game kept the M4 Pro's GPU at 57% busy (11% with nothing running) and the browser's processes at about 41% CPU; in a wilds fight (60 creatures on screen) 66-68% and 55-65%. The main thread was about 27% busy in the fight (4.8 ms a frame: 3.1 ms of updates, 1.75 ms preparing ~340 draw calls and 2 million triangles), spread thin: no single hot spot.
 - **Where the frame goes:** on the M4 Pro the frame is mostly the CPU's work of submitting draws, so a lower resolution barely changed it; on a slower GPU the pixels count for more. Ambient occlusion was the biggest piece (~1 ms: it draws the whole scene a second time), edge smoothing ~0.6 ms, bloom ~0.1 ms.
-- **The fix: three presets** (DESIGN.md): High (as before), Balanced (default), Battery saver.
+- **The fix: three presets** (`docs/design/ui.md`): High (as before), Balanced (default), Battery saver.
 - **Results** (GPU busy / browser CPU):
 
   | Situation | High | Balanced | Battery saver |
