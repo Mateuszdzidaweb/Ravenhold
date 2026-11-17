@@ -23,7 +23,7 @@ import { VENDORS, REGIONS, DAY as DAYC, dayLight } from '../shared/world.js';
 import { roadPath } from '../shared/roads.js';
 import { ACTIVE, CLASSES, ELEMENTS, aimOf } from '../shared/skills.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, npcQuests, questRewardItem } from '../shared/quests.js';
-import { RARITY, MATS } from '../shared/items.js';
+import { RARITY, MATS, WYRD } from '../shared/items.js';
 import { createGameUI, icon } from './ui/game-ui.js';
 import { createWorldMap, zoneArt, zoneArtReady } from './ui/world-map.js';
 import { createQuestJournal, rewardHtml, objectivesHtml } from './ui/quest-journal.js';
@@ -332,8 +332,11 @@ const QI = { sack: new THREE.SphereGeometry(0.16, 10, 8), knot: new THREE.Cylind
   glow: new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }) };
 const RUNE = { geo: new THREE.OctahedronGeometry(0.22, 0), mat: new THREE.MeshStandardMaterial({ color: 0xbff2ff, emissive: 0x40b8ff, emissiveIntensity: 2, roughness: 0.2, flatShading: true }), beam: new THREE.MeshBasicMaterial({ color: 0x7fd4ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }) };
 const MATM = { scrap: new THREE.MeshStandardMaterial({ color: 0x8a847a, roughness: 0.6, metalness: 0.7 }), gstone: new THREE.MeshStandardMaterial({ color: 0xf2c84a, emissive: 0xb07a10, emissiveIntensity: 1.4, roughness: 0.25, flatShading: true }), box: new THREE.BoxGeometry(0.16, 0.06, 0.1) };   // salvage materials on the ground
+const WYRDM = { geo: new THREE.DodecahedronGeometry(0.11, 0), mat: new THREE.MeshStandardMaterial({ color: 0x3a3644, emissive: 0x7a4cff, emissiveIntensity: 0.6, roughness: 0.7, flatShading: true }),
+  beam: new THREE.MeshBasicMaterial({ color: 0xb48cff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }) };   // a Wyrdstone on the ground: a dark pebble with a violet glow, in a beam
 function lootMesh(l) {
   const g = new THREE.Group();
+  if (l.b === 'wyrd') { const s = new THREE.Mesh(WYRDM.geo, WYRDM.mat); s.scale.set(1.2, 0.75, 1); s.position.y = 0.08; s.castShadow = true; const b = new THREE.Mesh(QI.beam, WYRDM.beam); b.position.y = 1.3; g.add(s, b); return g; }
   if (l.m === 'gstone') { const s = new THREE.Mesh(RUNE.geo, MATM.gstone); s.userData.sharedGeo = true; s.scale.set(0.8, 1.3, 0.8); s.position.y = 0.3; const b = new THREE.Mesh(QI.beam, QI.glow); b.position.y = 1.3; g.add(s, b); return g; }   // a Golden Stone: a glowing gold crystal in a beam
   if (l.m) { for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(MATM.box, MATM.scrap); c.position.set((Math.random() - 0.5) * 0.25, 0.03 + (i > 2 ? 0.05 : 0), (Math.random() - 0.5) * 0.25); c.rotation.y = Math.random() * 3; c.castShadow = true; g.add(c); } return g; }   // Iron Scrap: a few bits of metal
   if (l.qi === 'Frost Rune') { const r = new THREE.Mesh(RUNE.geo, RUNE.mat); r.scale.y = 1.5; r.position.y = 0.45; const b = new THREE.Mesh(QI.beam, RUNE.beam); b.position.y = 1.3; g.add(r, b); return g; }   // a Frost Rune: a glowing blue stone in a beam
@@ -361,7 +364,7 @@ function syncLoot(list) {
     seen.add(l.id); if (lootViews.has(l.id)) continue;
     const mesh = lootMesh(l); mesh.position.set(l.x, 0, l.z); scene.add(mesh);
     const el = document.createElement('div'); el.className = l.qi ? 'loot qitem' : l.m ? 'loot mat ' + l.m : 'loot r' + (l.g ? 0 : l.r);
-    el.style.color = l.qi === 'Frost Rune' ? '#9fdcff' : l.qi ? '#ffd27a' : l.g ? '#f2d24a' : l.m ? MATS[l.m].col : RARITY[l.r].color; el.textContent = l.qi ? `◆ ${l.qi}` : l.g ? `${l.g} Gold` : l.m ? `${MATS[l.m].name} ×${l.mn}` : (l.q > 1 ? `${l.n} ×${l.q}` : l.n);
+    el.style.color = l.qi === 'Frost Rune' ? '#9fdcff' : l.qi ? '#ffd27a' : l.g ? '#f2d24a' : l.m ? MATS[l.m].col : l.b === 'wyrd' ? WYRD.col : RARITY[l.r].color; el.textContent = l.qi ? `◆ ${l.qi}` : l.g ? `${l.g} Gold` : l.m ? `${MATS[l.m].name} ×${l.mn}` : (l.q > 1 ? `${l.n} ×${l.q}` : l.n);
     el.onclick = ev => { ev.stopPropagation(); net?.send({ t: 'pickup', id: l.id }); };
     el.onpointerdown = ev => ev.stopPropagation();
     $('labels').appendChild(el);
@@ -607,7 +610,8 @@ function handleEvent(e) {
     case 'block': if (v) { snd.play('block', v); floatText(headPos(v, 2.2), 'Block', 'dmg'); fx.sparks(headPos(v, 1.2), 10); } break;
     case 'mana': if (mine) snd.ui('potion'); if (v) floatText(headPos(v, 2.1), '+' + e.amt + ' mana', 'xp'); break;
     case 'gold': if (mine) { snd.ui('coins'); if (v) floatText(headPos(v, 2.3), `+${e.amt} gold`, 'gold'); log(`Picked up <b class="gold">${e.amt} gold</b>`, 'loot'); } break;
-    case 'picked': if (mine) snd.ui('drop', { rate: 1.3, gain: 0.6 }); if (mine) log(`Picked up <b style="color:${RARITY[e.r].color}">${esc(e.n)}</b>`); break;
+    case 'picked': if (mine) snd.ui('drop', { rate: 1.3, gain: 0.6 }); if (mine) log(`Picked up <b style="color:${e.c || RARITY[e.r].color}">${esc(e.n)}</b>`); break;
+    case 'wyrd': if (mine) { snd.ui('anvil', { gain: 0.7, rate: 1.5 }); log(`The Wyrdstone's rune flares: <b>${esc(e.name)}</b> rolls ${e.n} new affix${e.n === 1 ? '' : 'es'}.${e.left ? ` (${e.left} left in that stack)` : ''}`, 'loot'); } break;
     case 'deny': if (mine) { notice(e.msg); snd.ui('deny'); } break;
     case 'chestopen': { const c = chestViews.get(e.cid); c?.openNow(); if (c && c.zn === myZone) { chestBurst(fx, e.x, e.z); snd.play('click', e, { rate: 0.8 }); snd.play('anvil', e, { gain: 0.35, rate: 1.6, at: 0.08 }); snd.play('coins', e, { at: 0.3 }); }
       if (mine) { v?.c.play?.('pickup', 0.6); floatText(new THREE.Vector3(e.x, 1.6, e.z), e.k === 'iron' ? 'Iron-bound Chest' : 'Wooden Chest', 'gold'); } break; }

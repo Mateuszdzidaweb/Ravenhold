@@ -32,6 +32,7 @@ body.c-door #game, body.c-npc #game { cursor: url("data:image/svg+xml;utf8,<svg 
 #chatlog { position: fixed; left: 14px; bottom: 190px; width: 380px; max-height: 180px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; font-size: 14px; text-shadow: 0 1px 2px #000; pointer-events: none; }
 #chatlog div { padding: 1px 0; } #chatlog b { color: var(--gold2); font-weight: normal; } #chatlog .sys { color: #b8c8e8; font-style: italic; } #chatlog .quest { color: #ffd27a; }
 #chatlog .loot b.gold, .theme-dark #chatlog .loot b.gold { color: #f2c94c; font-weight: 600; }
+#chatlog div.loot { position: static; transform: none; padding: 1px 0; font: inherit; background: none; border: 0; box-shadow: none; white-space: normal; cursor: default; pointer-events: none; }   /* 17 Nov 2026: loot lines in the log were taking the ground labels' .loot style (absolute, shifted off screen) */
 #chatin { position: fixed; left: 14px; bottom: 160px; width: 380px; display: none; padding: 6px 10px; background: #120c06e6; border: 1px solid var(--gold); color: var(--parch); font: inherit; outline: none; border-radius: 3px; }
 
 /* minimap + quest tracker */
@@ -1014,3 +1015,7 @@ img.skart { display: block; width: 100%; height: 100%; object-fit: contain; poin
 .smith-dk:not(.fw-wide) .fw-foot { font-size: 14px; } .smith-dk:not(.fw-wide) .fw-foot > i { margin: 0 10px; } .smith-dk:not(.fw-wide) .fw-foot svg { width: 18px !important; height: 18px !important; }
 .smith-dk:not(.fw-wide) .gwh .ttl b { font-size: 19px; }
 .fw-plate h3.nm { font-size: 17px; line-height: 1.2; } .fw-plate p { font-size: 12.5px; }
+/* Wyrdstones (17 Nov 2026): their cell, and the gear a dragged one can roll */
+.it.wyrd { background: radial-gradient(#2e2244, #110c18); box-shadow: inset 0 0 0 1px #b48cff66; }
+.cell.wyrd-ok, .eq.wyrd-ok { outline: 2px solid #b48cff; outline-offset: -1px; box-shadow: 0 0 14px #9a6cffcc; animation: eqpulse 1s ease-in-out infinite alternate; }
+.wyrd-ok > .it { box-shadow: inset 0 0 0 1px #d8c4ff, inset 0 0 20px #8a5cffaa; }

@@ -186,6 +186,24 @@ export function rollRarity(mf = 0) {
   let r = rand() * tot; for (let i = 0; i < 4; i++) { if ((r -= w[i]) < 0) return i; } return 0;
 }
 
+// an item's affixes: a Legendary's fixed bonuses first, then the random ones, picked by weight from those its type can roll
+// (shared/maps/affixes.json; elemental ones only for archers, or no class in particular), with no repeats. Each roll also
+// keeps the range it came from (rng: what it could have been, lowest to highest), for its quality. `roll` is returned for
+// a Unique's name bonus. Used by genItem and by Wyrdstones (rerollAffixes).
+function rollMods(base, rar, ilvl, itemCls, leg) {
+  const RR = RARITY[rar], mods = {}, rng = {};
+  const options = Object.keys(AFFIXES).filter(k => AFFIXES[k].on.includes(base) && (!AFFIXES[k].cls || !itemCls || AFFIXES[k].cls === itemCls) && !(leg?.fixed?.[k]));
+  const roll = (k, range = AFFIXES[k].r, mul = RR.affMul) => { const A = AFFIXES[k], b = affixBounds(k, ilvl, range, mul); rng[k] = rng[k] ? [rng[k][0] + b[0], rng[k][1] + b[1]] : b;
+    return roundAff(A, R(range[0], range[1]) * scale(ilvl, A.g) * mul); };
+  if (leg) for (const [k, range] of Object.entries(leg.fixed)) mods[k] = roll(k, range, 1);   // a Legendary's own bonuses, listed first
+  const n = leg ? 2 : RI(RR.affixes[0], RR.affixes[1]);   // 17 Nov 2026: Normal items roll 1 too (was 0; necklaces and belts already had 1)
+  for (let i = 0; i < n && options.length; i++) {
+    let r = rand() * options.reduce((a, k) => a + (AFFIXES[k].w ?? 1), 0), j = 0;
+    while (j < options.length - 1 && (r -= AFFIXES[options[j]].w ?? 1) > 0) j++;
+    const k = options.splice(j, 1)[0]; mods[k] = roll(k);
+  }
+  return { mods, rng, roll };
+}
 export function genItem(ilvl, { rarity, mf = 0, cls, base, leg: want } = {}) {
   ilvl = Math.max(1, Math.round(ilvl));
   const forced = !!base;
@@ -210,20 +228,7 @@ export function genItem(ilvl, { rarity, mf = 0, cls, base, leg: want } = {}) {
   if (B.dmg) { st.dmgMin = Math.round(B.dmg[0] * s); st.dmgMax = Math.round(B.dmg[1] * s); st.aps = B.aps; st.range = B.range; }
   if (B.armor) st.armor = Math.round(B.armor * scale(ilvl, 0.18) * RR.baseMul);
   if (B.block) st.block = B.block;
-  // affixes: picked by weight from those allowed on the base (elemental ones only for archers, or no class in particular)
-  const itemCls = B.cls || cls;
-  const options = Object.keys(AFFIXES).filter(k => AFFIXES[k].on.includes(base) && (!AFFIXES[k].cls || !itemCls || AFFIXES[k].cls === itemCls) && !(leg?.fixed?.[k])), mods = {};
-  // each roll also keeps the range it came from (rng: what it could have been, lowest to highest), for its quality
-  const rng = {};
-  const roll = (k, range = AFFIXES[k].r, mul = RR.affMul) => { const A = AFFIXES[k], b = affixBounds(k, ilvl, range, mul); rng[k] = rng[k] ? [rng[k][0] + b[0], rng[k][1] + b[1]] : b;
-    return roundAff(A, R(range[0], range[1]) * scale(ilvl, A.g) * mul); };
-  if (leg) for (const [k, range] of Object.entries(leg.fixed)) mods[k] = roll(k, range, 1);   // a Legendary's own bonuses, listed first
-  const n = leg ? 2 : RI(RR.affixes[0], RR.affixes[1]);   // 17 Nov 2026: Normal items roll 1 too (was 0; necklaces and belts already had 1)
-  for (let i = 0; i < n && options.length; i++) {
-    let r = rand() * options.reduce((a, k) => a + (AFFIXES[k].w ?? 1), 0), j = 0;
-    while (j < options.length - 1 && (r -= AFFIXES[options[j]].w ?? 1) > 0) j++;
-    const k = options.splice(j, 1)[0]; mods[k] = roll(k);
-  }
+  const { mods, rng, roll } = rollMods(base, rar, ilvl, B.cls || cls, leg);
   let name = B.names[tier], extra = {};
   if (rar === 1) name = pick(RARE_A) + ' ' + pick(RARE_B);
   if (rar === 2 && setPiece) { const [id, S] = setPiece; name = S.pieces[B.slot]; extra = { set: id, cls: S.cls }; }
@@ -254,13 +259,40 @@ export function affixRange(it, k) {
 export function affixQuality(it, k) { const r = affixRange(it, k); if (!r || r[1] <= r[0]) return null; return Math.max(0, Math.min(1, (it.mods[k] - r[0]) / (r[1] - r[0]))); }
 // the item's quality in %, or null when it has nothing to roll
 export function itemQuality(it) {
-  if (!it || it.slot === 'potion') return null;
+  if (!it || isStack(it)) return null;
   const q = Object.keys(it.mods || {}).map(k => affixQuality(it, k)).filter(v => v != null);
   return q.length ? Math.round(q.reduce((a, b) => a + b, 0) / q.length * 100) : null;
 }
 // the highest an affix could be on this item, at its forge level (only necklaces' bonuses grow with the forge)
 export function affixMax(it, k, up = upOf(it)) { const r = affixRange(it, k); if (!r) return null; const km = it.slot === 'amulet' ? 1 + FORGE.aff * up : 1; return km === 1 ? r[1] : roundAff(AFFIXES[k], r[1] * km); }
 export const qualityTier = q => q == null ? '' : q >= 100 ? 'perfect' : q >= 95 ? 'gold' : q >= 80 ? 'good' : q >= 50 ? 'fair' : 'poor';
+
+// ---- Wyrdstones (17 Nov 2026): a stone that rolls an item's affixes anew. They stack in the bag (up to WYRD.stack in a
+// cell); drag one onto an item, in the bag or worn, and its random affixes are replaced by a fresh roll for its rarity
+// and level, as if it had just dropped (rollMods). Base stats, rarity, name, forge level and set stay; a Unique rolls its
+// name's bonus again; a Legendary keeps its own fixed bonuses as they are. Found in Rift Stones, guardians and bosses,
+// now and then on creatures (WYRD.drop).
+export const WYRD = { name: 'Wyrdstone', stack: 250, col: '#b48cff',
+  desc: 'A dark stone with a rune that will not keep still. Drag it onto an item to roll new affixes for it.',
+  drop: { creature: 0.02, elite: 0.1, stone: [2, 4], mini: [2, 3], boss: [4, 6] } };
+export const genWyrd = (qty = 1) => ({ uid: newUid(), base: 'wyrd', slot: 'stone', cls: 'any', name: WYRD.name, rarity: 0, lvl: 1, qty: Math.max(1, Math.min(qty | 0, WYRD.stack)), stats: {}, mods: {}, value: 0 });
+export const isStack = it => it?.slot === 'potion' || it?.slot === 'stone';   // potions and Wyrdstones: counted, not gear
+export const canWyrd = it => !!it && !isStack(it) && !it.qi && !!BASES[it.base];
+export function rerollAffixes(it, cls) {
+  const B = BASES[it.base], leg = it.leg ? LEGENDARIES[it.leg] : null, keep = {}, keepRng = {};
+  it.stats ||= {}; it.mods ||= {};
+  for (const k in it.mods) {   // take the old affixes out of the item's stats
+    if (leg?.fixed?.[k]) { keep[k] = it.mods[k]; keepRng[k] = it.rng?.[k] || affixRange(it, k); continue; }
+    if (k in it.stats) { const v = it.stats[k] - it.mods[k]; it.stats[k] = AFFIXES[k]?.dec ? Math.round(v * 10) / 10 : v; if (Math.abs(it.stats[k]) < 1e-9) delete it.stats[k]; }
+  }
+  const { mods, rng, roll } = rollMods(it.base, it.rarity | 0, it.lvl || 1, B.cls || (it.cls !== 'any' ? it.cls : cls), leg);
+  for (const k in keep) { mods[k] = keep[k]; rng[k] = keepRng[k]; }
+  const suf = it.rarity === 2 && !it.set && UNIQUE_OF.find(u => it.name.endsWith(u)), uk = suf && UNIQUE_BONUS[suf];
+  if (uk && AFFIXES[uk].on.includes(it.base)) mods[uk] = (mods[uk] || 0) + roll(uk, AFFIXES[uk].r, 0.8);
+  for (const k in mods) if (!keep[k]) it.stats[k] = (it.stats[k] || 0) + mods[k];
+  it.mods = mods; it.rng = rng;
+  return it;
+}
 
 // ---- rerolling at Oswin's forge: every affix gets a new value within its range; the affixes themselves stay
 export const canReroll = it => itemQuality(it) != null;
@@ -289,7 +321,7 @@ export const FORGE = { max: 9, chance: [95, 90, 82, 74, 65, 55, 45, 35, 25], dmg
 export const upOf = it => Math.max(0, Math.min(FORGE.max, (it && it.up) | 0));
 export const forgeChance = it => FORGE.chance[upOf(it)] ?? 0;   // % to reach the next level
 export const forgeCost = it => Math.round((12 + it.lvl * 5) * (1 + (RARITY[it.rarity].value - 1) * 0.12) * Math.pow(1.55, upOf(it)));
-export const canForge = it => !!it && it.slot !== 'potion' && upOf(it) < FORGE.max;
+export const canForge = it => !!it && !isStack(it) && upOf(it) < FORGE.max;
 // ---- materials and salvage (15 Nov 2026). Oswin breaks gear down into Iron Scrap; Unique and Legendary gear can also
 // give up a Golden Stone. Forging costs Iron Scrap on top of gold, and Unique and Legendary gear Golden Stones too.
 // They also drop from bosses and guardians, Rift Stones and chests (Sim.matDrops). Kept as counts (p.mats), not in the bag.
@@ -298,7 +330,7 @@ export const MATS = {
   gstone: { name: 'Golden Stone', col: '#f2c84a', desc: 'A rare stone found in Unique and Legendary gear. Needed to forge them.' },
 };
 const SALVAGE = { scrap: [2, 4, 8, 14], gstone: [0, 0, 0.35, 1.35] };   // Iron Scrap by rarity at item level 1; Golden Stones: the whole part is certain, the rest a chance
-export const canSalvage = it => !!it && it.slot !== 'potion' && !it.qi;
+export const canSalvage = it => !!it && !isStack(it) && !it.qi;
 // what salvaging an item gives: { scrap, gstone (certain), chance (of one more) }
 export function salvageYield(it) {
   const r = Math.max(0, Math.min(3, it.rarity | 0)), g = SALVAGE.gstone[r];
@@ -319,14 +351,15 @@ export function forged(it, up = upOf(it)) {
   return out;
 }
 
-export const sellPrice = it => Math.max(1, Math.floor((it.value || 1) * (it.slot === 'potion' ? 0.4 * (it.qty || 1) : 0.25 * (1 + 0.15 * upOf(it)))));
+export const sellPrice = it => it.slot === 'stone' ? 0 : Math.max(1, Math.floor((it.value || 1) * (it.slot === 'potion' ? 0.4 * (it.qty || 1) : 0.25 * (1 + 0.15 * upOf(it)))));
 export const buyPrice = it => it.slot === 'potion' ? POTION_TIERS[potionTier(it) - 1].price[it.base] : Math.max(5, Math.round(it.value * 1.0));
-export const canEquip = (it, cls, level) => it && it.slot !== 'potion' && (it.cls === 'any' || it.cls === cls) && level >= it.lvl;
+export const canEquip = (it, cls, level) => it && !isStack(it) && (it.cls === 'any' || it.cls === cls) && level >= it.lvl;
 
 // human-readable stat lines for tooltips
 export function itemLines(it) {
   const s = it.stats, L = [], f = forged(it);
   if (it.slot === 'potion') return [potionDesc(it)];
+  if (it.slot === 'stone') return [{ t: WYRD.desc }];
   if (s.dmgMin != null) { L.push({ t: `Damage: ${f.dmgMin}–${f.dmgMax}`, base: true }); L.push({ t: `Attacks per second: ${s.aps.toFixed(2)}`, base: true }); L.push({ t: `Range: ${s.range} m`, base: true }); }
   if (BASES[it.base]?.armor) L.push({ t: `Armour: ${f.armor}`, base: true });
   if (BASES[it.base]?.block) L.push({ t: `Chance to Block: ${BASES[it.base].block}%`, base: true });
@@ -350,6 +383,7 @@ export function rollLoot(elvl, { elite = false, mf = 0, gf = 0, cls } = {}) {
   // potions drop 20% more often (13 Nov 2026): the extra is its own roll, so items don't drop any less
   const potionBase = elite ? 0.15 + 0.25 * 0.15 : itemChance * 0.15;
   if (Math.random() < potionBase * (POTION_DROP - 1)) drops.push({ item: genPotion(Math.random() < 0.6 ? 'hp_potion' : 'mp_potion', 1) });
+  if (Math.random() < (elite ? WYRD.drop.elite : WYRD.drop.creature)) drops.push({ item: genWyrd(1) });   // now and then a Wyrdstone
   return drops;
 }
 
