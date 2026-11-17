@@ -472,7 +472,25 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
 const floats = [];
 function floatText(pos, text, cls) { const el = document.createElement('div'); el.className = 'float ' + cls; el.textContent = text; labels.appendChild(el); floats.push({ el, pos: pos.clone(), t: 0, dx: (Math.random() - 0.5) * 30 }); }
 function toast(text) { const t = $('toast'); t.innerHTML = text; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 2400); }
-function log(html, cls = '') { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; $('chatlog').appendChild(d); while ($('chatlog').children.length > 9) $('chatlog').firstChild.remove(); }
+// the log under the chat (17 Nov 2026, Dark fantasy): 80 lines kept, scrollable while you're chatting; elsewhere the last 9
+function log(html, cls = '') { const L = $('chatlog'), atEnd = L.scrollTop + L.clientHeight >= L.scrollHeight - 4, d = document.createElement('div'); d.className = cls; d.innerHTML = html; L.appendChild(d);
+  while (L.children.length > (DARK ? 80 : 9)) L.firstChild.remove(); if (atEnd) L.scrollTop = L.scrollHeight; }
+// chat (17 Nov 2026): Enter (or the bar under the log) opens the line; Dark fantasy adds All / Chat tabs and a scrollable log
+const chatUI = (() => {
+  const inp = $('chatin'), L = $('chatlog');
+  if (DARK) {
+    inp.placeholder = 'Say something to everyone…  (Enter to send, Esc to close)'; inp.maxLength = 160;
+    const bar = document.createElement('div'); bar.id = 'chatbar'; bar.innerHTML = '<span class="k">Enter</span> to chat'; document.body.appendChild(bar);
+    const tabs = document.createElement('div'); tabs.id = 'chattabs'; tabs.innerHTML = '<button data-f="all" class="sel">All</button><button data-f="chat">Chat</button>'; document.body.appendChild(tabs);
+    bar.onclick = () => open();
+    tabs.addEventListener('pointerdown', e => e.preventDefault());   // keep the typing line focused
+    tabs.querySelectorAll('button').forEach(b => b.onclick = () => { tabs.querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); document.body.classList.toggle('chat-only', b.dataset.f === 'chat'); L.scrollTop = L.scrollHeight; });
+    inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) close(); }, 0));
+  }
+  function open() { inp.style.display = 'block'; inp.focus(); document.body.classList.add('chat-open'); L.scrollTop = L.scrollHeight; }
+  function close() { inp.value = ''; inp.style.display = 'none'; if (document.activeElement === inp) inp.blur(); document.body.classList.remove('chat-open'); L.scrollTop = L.scrollHeight; }
+  return { open, close };
+})();
 
 // ------------------------------------------------------------------ quests (shared/quests.js; the server tracks progress and pays rewards)
 const meQ = () => ui.state.me || { level: 1, quests: {}, qstate: {} };
@@ -745,7 +763,12 @@ function handleEvent(e) {
     case 'escorted': if (mine) log(`${npcName(QUESTS[e.q].steps.find(s2 => s2.type === 'escort').npc)} made it safely.`, 'quest'); break;
     case 'questfail': if (mine) { toast(`Quest failed<br><small style="font-size:18px">${npcName(e.npc)} has fallen. Speak to them to try again.</small>`); log(`<b>${QUESTS[e.q].title}</b> failed: ${npcName(e.npc)} has fallen.`, 'sys'); } break;
     case 'questdone': if (mine) { snd.ui('quest', { gain: 1 }); const q = QUESTS[e.q]; toast(e.q === ACT1.at(-1) ? `Act 1 complete<br><small style="font-size:18px">${q.title}</small>` : `Quest complete<br><small style="font-size:18px">${q.title}</small>`); log(`Quest complete: <b>${q.title}</b>`, 'quest'); } break;
-    case 'chat': if (v) { log(`<b>${esc(v.d.n)}:</b> ${esc(e.text)}`); v.bubble?.el.remove(); const el = document.createElement('div'); el.className = 'bubble'; el.textContent = e.text; labels.appendChild(el); v.bubble = { el, t: 5 }; } break;
+    case 'chat': {   // everyone reads it in the log (with where the speaker is, if not here); those in the same place see it over their head
+      const here = v && v.zone === myZone, where = v && !here ? ` <i class="where">· ${esc(v.zone === 'away' ? 'elsewhere' : THEME.zones?.[v.zone] || ZONES[v.zone]?.name || 'elsewhere')}</i>` : '';
+      log(`<b class="${mine ? 'me' : ''}">${esc(v?.d.n || 'Someone')}:</b> ${esc(e.text)}${where}`, 'chat');
+      if (here) { v.bubble?.el.remove(); const el = document.createElement('div'); el.className = 'bubble' + (mine ? ' me' : ''); el.textContent = e.text; labels.appendChild(el); v.bubble = { el, t: Math.min(9, 4 + e.text.length * 0.06) }; }
+      if (!mine && DARK) snd.ui('click', { gain: 0.35, rate: 1.6 });
+      break; }
     case 'tpcast': if (v && v.zone === myZone) { fx.aura(headPos(v, 0), 0x4aa0ff); snd.play('magic', v, { rate: 0.6, gain: 0.8 }); } if (mine) { tpCasting = e.t; notice('Opening a portal to town\u2026'); } break;
     case 'tpcancel': if (mine) { tpCasting = 0; notice(e.why === 'hit' ? 'The portal spell was broken' : 'Town portal cancelled'); } break;
     case 'portal': if (v) fx.portal(headPos(v, 0)); if (mine) snd.ui('magic', { rate: 0.7, gain: 0.9 }); if (mine && e.via) { tpCasting = 0;   // through a town portal: its own loading screen, gone again once you're there
@@ -845,8 +868,8 @@ addEventListener('keydown', e => {
   if (!e.repeat && 'ikcpjmIKCPJM'.includes(e.key) && e.key.length === 1 && net && document.activeElement?.tagName !== 'INPUT') snd.ui('page');
   const chat = $('chatin');
   if (document.activeElement === chat) {
-    if (e.key === 'Enter') { const t = chat.value.trim(); if (t) net?.send({ t: 'chat', text: t }); chat.value = ''; chat.style.display = 'none'; chat.blur(); }
-    else if (e.key === 'Escape') { chat.value = ''; chat.style.display = 'none'; chat.blur(); }
+    if (e.key === 'Enter') { const t = chat.value.trim(); if (t) net?.send({ t: 'chat', text: t }); chatUI.close(); }
+    else if (e.key === 'Escape') chatUI.close();
     return;
   }
   if (!net) return;
@@ -856,7 +879,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'j' || e.key === 'J') journal.toggle();
   else if (e.key === 'm' || e.key === 'M') worldMap.toggle();
   else if (e.key === 'Escape') { if (dialogNpc) { $('dialog').classList.remove('open'); dialogNpc = null; } else ui.closeAll(); }
-  else if (e.key === 'Enter') { chat.style.display = 'block'; chat.focus(); e.preventDefault(); }
+  else if (e.key === 'Enter') { chatUI.open(); e.preventDefault(); }
   else if (['1', '2', '3', '4'].includes(e.key)) castBar('k' + e.key);
   else if (e.key === 'q' || e.key === 'Q') { net.send({ t: 'potion', kind: 'hp' }); ui.flash('q'); }
   else if (e.key === 'e' || e.key === 'E') { net.send({ t: 'potion', kind: 'mp' }); ui.flash('e'); }
@@ -1208,8 +1231,8 @@ function frame(now = performance.now()) {
       v.hpw.style.display = v.d.k === 'player' && v.d.hp >= v.d.mhp ? 'none' : 'block';
     }
     if (v.bubble) {
-      v.bubble.t -= dt; const [sx, sy] = toScreen(headPos(v, 2.5)); v.bubble.el.style.left = sx + 'px'; v.bubble.el.style.top = sy + 'px';
-      v.bubble.el.style.display = v.c.root.visible ? 'block' : 'none'; if (v.bubble.t <= 0) { v.bubble.el.remove(); v.bubble = null; }
+      v.bubble.t -= dt; const [sx, sy] = toScreen(headPos(v, DARK ? d2label(v.d.k) : 2.5)); v.bubble.el.style.left = sx + 'px'; v.bubble.el.style.top = sy + 'px';   // Dark: just above the name (style.css lifts it)
+      v.bubble.el.style.display = v.c.root.visible && v.zone === myZone ? 'block' : 'none'; if (v.bubble.t < 0.4) v.bubble.el.classList.add('out'); if (v.bubble.t <= 0) { v.bubble.el.remove(); v.bubble = null; }
     }
   }
   for (const M of npcModels) {   // the Meshy figures: talk while you're in their dialogue or their shop; Oswin works at his anvil unless someone's close

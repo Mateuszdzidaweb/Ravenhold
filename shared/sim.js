@@ -119,6 +119,7 @@ const SAFE = (z, x) => z === 'tavern' || baseZone(z) === 'home' || (z === 'town'
 // someone with typical armour (ELEM_DR0: what an archer in rare gear stops, measured 17 Nov 2026: 0.31 at levels 8-12, 0.32 at
 // 15-22) and no resistance, such a blow is scaled by this; resistance only helps
 const ELEM_DR0 = 0.32, ELEM_K = f => 1 / ((1 - f) + f / (1 - ELEM_DR0));
+export const CHAT = { len: 160, max: 5, per: 8 };   // chat: longest message, and at most `max` messages per `per` seconds each (17 Nov 2026)
 const homeZone = p => 'home~' + (String(p.id).replace(/\D/g, '') || '0');
 
 export class Sim {
@@ -842,7 +843,11 @@ export class Sim {
   // ------------------------------------------------------------ input from a client
   handle(id, m) {
     const p = this.ents.get(id); if (!p || p.kind !== 'player') return;
-    if (m.t === 'chat') { const text = String(m.text || '').slice(0, 120).trim(); if (text) this.events.push({ e: 'chat', id, text }); return; }
+    if (m.t === 'chat') {   // chat (17 Nov 2026): everyone reads it in the log, and it shows over your head to those near you
+      const text = String(m.text || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e]/g, '').replace(/\s+/g, ' ').trim().slice(0, CHAT.len); if (!text) return;
+      const P = this.ents.get(id); if (!P) return; const now = this.time, T = P.chatT ||= []; while (T.length && T[0] < now - CHAT.per) T.shift();
+      if (T.length >= CHAT.max) return void this.events.push({ e: 'deny', id, msg: 'You are sending messages too fast' });
+      T.push(now); this.events.push({ e: 'chat', id, text }); return; }
     // quests (shared/quests.js): the server decides; the client only asks
     const nearNpc = npc => { const N = QUEST_NPCS[npc]; return N && p.zone === 'town' && Math.hypot(p.x - N.x, p.z - N.z) < 5; };
     if (m.t === 'questaccept') { const Q = QUESTS[m.id]; if (Q && !Q.auto && questState(p, m.id) === 'offer' && nearNpc(Q.from)) this.startQuest(p, m.id); return; }

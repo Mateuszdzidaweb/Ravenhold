@@ -1036,3 +1036,24 @@ img.skart { display: block; width: 100%; height: 100%; object-fit: contain; poin
 .imenu .ttier { margin-right: 6px; }
 .float.hurt.frosty { color: #8fd8ff; }   /* a blow that was mostly frost (17 Nov 2026) */
 .float.hurt.burning { color: #ffa040; }   /* a blow that was a third or more fire (17 Nov 2026) */
+/* chat (17 Nov 2026, Dark fantasy): the bar under the log, the typing line, the log as a scrollable panel while you chat,
+   All / Chat tabs, and speech bubbles just above the speaker's name */
+.world-dark #chatlog .chat b { color: #9fdc7a; } .world-dark #chatlog .chat b.me { color: #f2d27a; }
+.world-dark #chatlog .chat .where { color: #8a8270; font-size: 12px; font-style: italic; }
+.world-dark #chatin { bottom: calc(-16px + 168px * var(--hs)); width: 380px; padding: 5px 10px; font: 500 14px 'Alegreya Sans', sans-serif; background: #0c0a08f0; border: 1px solid #8a6a3a; border-radius: 3px; box-shadow: 0 0 10px #000a; }
+#chatbar { position: fixed; left: 14px; bottom: calc(-12px + 168px * var(--hs)); padding: 1px 9px 2px; font: 500 12.5px 'Alegreya Sans', sans-serif; color: #a89c80; background: #0c0a08b0; border: 1px solid #3a3022; border-radius: 3px; cursor: pointer; user-select: none; }
+#chatbar .k { color: #e8cf8a; border: 1px solid #5a4a32; border-radius: 3px; padding: 0 4px; margin-right: 5px; font-size: 11.5px; }
+#chatbar:hover { color: #e8dcc0; border-color: #7a6040; }
+body.chat-open #chatbar { display: none; }
+#chattabs { display: none; position: fixed; left: 14px; bottom: calc(324px + 168px * var(--hs)); gap: 3px; }
+#chattabs button { padding: 2px 12px; font: 600 12.5px 'Alegreya Sans', sans-serif; color: #b8a888; background: #0c0a08e0; border: 1px solid #3a3022; border-bottom: 0; border-radius: 3px 3px 0 0; cursor: pointer; }
+#chattabs button.sel { color: #f0e2bc; background: #2a2016; border-color: #8a6a3a; }
+body.chat-open #chattabs { display: flex; }
+.world-dark body.chat-open #chatlog { display: block; height: 300px; max-height: 300px; overflow-y: auto; pointer-events: auto; padding: 6px 9px; background: linear-gradient(#0c0a08d0, #0c0a08ee); border: 1px solid #3a3022; border-radius: 0 3px 3px 3px; scrollbar-width: thin; scrollbar-color: #5a4a32 transparent; }
+body.chat-only #chatlog > div:not(.chat) { display: none; }
+.world-dark .bubble { transform: translate(-50%, calc(-100% - 30px)); max-width: 230px; padding: 5px 11px 6px; background: linear-gradient(#f3e8cf, #e2d1ab); color: #2a1a0a; border: 1px solid #8a6a3a; border-radius: 7px;
+  font: 500 14px/1.3 'Alegreya Sans', sans-serif; text-align: center; box-shadow: 0 3px 10px #000a; overflow-wrap: anywhere; animation: bubIn .18s ease-out; transition: opacity .4s; }
+.world-dark .bubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -6px; border: 6px solid transparent; border-top-color: #e2d1ab; border-bottom: 0; }
+.world-dark .bubble.me { background: linear-gradient(#f6ecc8, #e8d49a); }
+.world-dark .bubble.out { opacity: 0; }
+@keyframes bubIn { from { opacity: 0; margin-top: 6px; } to { opacity: 1; margin-top: 0; } }
