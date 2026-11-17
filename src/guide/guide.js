@@ -1,0 +1,185 @@
+// /guide (17 Nov 2026): the player's item guide. Everything on it is read from the game's own rules (shared/items.js,
+// the affix lists in shared/maps/affixes.json, shared/skills.js, shared/sim.js), so it changes when they do.
+// A plain page, not part of the game's frame: it costs the game nothing.
+import { RARITY, RARITY_WEIGHTS, BASES, AFFIXES, AFFIX_TYPES, affixBounds, LEGENDARIES, SETS, SET_CHANCE, UNIQUE_BONUS, STONES, STONE_STACK, STONE_DROP,
+  POTION_TIERS, POTION_TIME, BELT, MATS, FORGE, WEAPON_DMG } from '../../shared/items.js';
+import { itemIconUrl, archerIconUrl, modelIconUrl, legendIconUrl, LEGEND_ART } from '../../shared/item-icons.js';
+import { ATTR } from '../../shared/skills.js';
+import { ENEMY } from '../../shared/sim.js';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pct = (a, b) => Math.round(a / b * 1000) / 10;
+const rc = r => `r${r}`;
+const img = (src, cls = '') => src ? `<img class="${cls}" src="${src}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '';
+const TIERS = ['1–4', '5–8', '9–12', '13–16', '17+'];
+const ORDER = ['bow', 'crossbow', 'sword1', 'sword2', 'hammer', 'shield', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'belt'];
+const TYPES = [...ORDER.filter(t => AFFIX_TYPES.includes(t)), ...AFFIX_TYPES.filter(t => !ORDER.includes(t))];
+const SHORT = { sword1: 'One-handed Sword', sword2: 'Two-handed Sword', hammer: 'Two-handed Hammer', amulet: 'Necklace' };
+const typeName = t => SHORT[t] || BASES[t].label;
+const leather = t => BASES['a_' + t];
+// short names for the chips on the cards (the full line is in the chip's tooltip and the Affixes table); a new affix
+// without one here shows its full line
+const AFF_SHORT = { life: 'Life', mana: 'Mana', armor: 'Armour', flatDmg: 'Added Damage', dmgPct: 'Increased Damage', asPct: 'Attack Speed', crit: 'Critical Chance',
+  critMulti: 'Critical Multiplier', msPct: 'Movement Speed', regen: 'Life per second', manaRegen: 'Mana per second', stamina: 'Stamina', stRegen: 'Stamina per second',
+  lifeOnHit: 'Life per Hit', block: 'Block Chance', mf: 'Item Rarity', gf: 'Gold found', str: 'Strength', dex: 'Dexterity', int: 'Intelligence', allAttr: 'All Attributes',
+  fireDmg: 'Fire Damage', lightDmg: 'Lightning Damage', psnDmg: 'Poison Damage', frostDmg: 'Frost Damage', firePen: 'Fire Penetration', lightPen: 'Lightning Penetration',
+  psnPen: 'Poison Penetration', frostPen: 'Frost Penetration', fireSkills: '+1 Fire skills', lightSkills: '+1 Lightning skills', psnSkills: '+1 Poison skills', frostSkills: '+1 Frost skills',
+  ignDur: 'Ignite Duration', chillEff: 'Chill Effect', psnCap: 'Poison Stacks', chains: 'Lightning Chains', hpPots: 'Healing Potion slots', mpPots: 'Mana Potion slots', stRegenPct: 'Stamina Regeneration' };
+const affLabel = k => AFF_SHORT[k] || AFFIXES[k].label('#');
+const rangeTxt = (k, lvl) => { const A = AFFIXES[k], [a, b] = affixBounds(k, lvl, A.r, 1); return (a === b ? `${a}` : `${a}–${b}`) + (A.pct ? '%' : ''); };
+const EL = { fire: 'Fire', lightning: 'Lightning', poison: 'Poison', frost: 'Frost' };
+
+// ---- the sections, in order: [id, menu name, html]
+const S = [];
+const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${id}"><h2>${title}</h2>${intro ? `<p class="lead">${intro}</p>` : ''}${body}</section>`]);
+
+// ---- 1. the basics: rarity, level, class, quality
+{
+  const tot = RARITY_WEIGHTS.reduce((a, b) => a + b, 0);
+  const cnt = r => { const [a, b] = RARITY[r].affixes; return a === b ? `${a}` : `${a}–${b}`; };
+  const rar = RARITY.map((R, i) => `<div class="rcard ${rc(i)}"><h3>${R.name}</h3>
+    <p><b>${i === 3 ? '2 of its own + 2' : cnt(i)}</b> affix${i === 0 ? '' : 'es'}${i === 2 ? ', plus its name’s bonus' : ''}</p>
+    <p>${R.baseMul > 1 ? `+${Math.round((R.baseMul - 1) * 100)}% base damage or armour` : 'Plain base damage or armour'}${R.affMul > 1 ? `; affixes ${Math.round((R.affMul - 1) * 100)}% stronger` : ''}</p>
+    <p class="odds">${pct(RARITY_WEIGHTS[i], tot)}% of gear drops${i === 3 ? ` (1 in ${Math.round(tot / RARITY_WEIGHTS[i])})` : ''}</p></div>`).join('');
+  sec('basics', 'Basics', 'How gear works', 'Every piece of gear has a type (bow, helmet, belt…), a rarity, a level and a few random <b>affixes</b>: the bonus lines under its base stats. Hover an item in your bag to see all of it.',
+    `<div class="rgrid">${rar}</div>
+    <div class="cols">
+      <div class="box"><h3>Item level</h3><p>An item’s level is also the level you need to wear it. Gear drops within 3 levels of the creature that dropped it, and higher-level gear rolls bigger numbers on everything.</p>
+        <p>The name of a Normal or Unique item tells you its band: <i>Short Bow</i> is level 1–4, <i>Warden Bow</i> 17 and up.</p></div>
+      <div class="box"><h3>Class</h3><p><b>Archers</b> use bows, crossbows and leather armour. <b>Warriors</b> use swords, hammers, shields and plate. Necklaces and belts are for both.</p>
+        <p>Fire, Lightning, Poison and Frost affixes follow the archer’s skill tree, so they only roll on archer gear.</p></div>
+      <div class="box"><h3>Quality</h3><p>The small % in the corner of an item is how good its rolls are: 0% means every affix rolled its lowest, 100% its highest.</p>
+        <p class="qrow"><span class="q-poor">poor</span> <span class="q-fair">50%+</span> <span class="q-good">80%+</span> <span class="q-gold">95%+</span> <span class="q-perfect">100%</span></p></div>
+      <div class="box"><h3>Item Rarity and Gold found</h3><p><b>Item Rarity</b> raises the chance of everything better than Normal: +50% makes each of them roughly half as likely again. <b>Gold found</b> raises the gold you pick up.</p>
+        <p>Elites drop better loot, and bosses better still.</p></div>
+    </div>`);
+}
+
+// ---- 2. gear types
+{
+  const stats = t => { const B = BASES[t], L = leather(t), out = [];
+    if (B.dmg) out.push(`Damage <b>${Math.round(B.dmg[0] * WEAPON_DMG)}–${Math.round(B.dmg[1] * WEAPON_DMG)}</b>`, `<b>${B.aps}</b> attacks a second`, `Range <b>${B.range} m</b>`);
+    if (B.armor) out.push(L ? `Armour <b>${Math.round(B.armor)}</b> plate, <b>${Math.round(L.armor)}</b> leather` : `Armour <b>${Math.round(B.armor)}</b>`);
+    if (B.block) out.push(`<b>${B.block}%</b> chance to block`);
+    if (!out.length) out.push('No base stats: its affixes are the whole item');
+    return out; };
+  const who = t => leather(t) ? 'Both classes: plate for warriors, leather for archers' : BASES[t].cls === 'archer' ? 'Archers' : BASES[t].cls === 'warrior' ? 'Warriors' : 'Both classes';
+  const what = { bow: 'Fast and long-ranged: the archer’s everyday weapon.', crossbow: 'Slower than a bow but hits much harder, from a little further away.',
+    sword1: 'Quick, and leaves the other hand free for a shield.', sword2: 'Slower and heavier, with a longer reach.', hammer: 'The slowest and hardest-hitting weapon.',
+    shield: 'Worn with a one-handed sword. Blocking stops a hit outright.', helmet: 'Armour for the head.', body: 'The biggest piece of armour.', gloves: 'Armour for the hands.',
+    boots: 'Armour for the feet; the best place for movement speed.', amulet: 'No armour, but rolls the widest choice of affixes.', belt: 'A little armour, and the only item that adds potion slots to your belt.' };
+  const icon = t => leather(t) ? `${img(modelIconUrl(t, 9))}${img(archerIconUrl('a_' + t, 1))}` : img(itemIconUrl(t, 9, 1, BASES[t].cls === 'warrior' ? 'warrior' : 'archer'));
+  const chips = t => { const L = AFFIXES ? Object.keys(AFFIXES).filter(k => AFFIXES[k].on.includes(t) && !(AFFIXES[k].cls === 'archer' && BASES[t].cls === 'warrior' && !leather(t))) : [];
+    return L.length ? L.map(k => `<span class="chip${AFFIXES[k].el ? ' el-' + AFFIXES[k].el : ''}" title="${esc(AFFIXES[k].label('#'))}">${esc(affLabel(k))}</span>`).join('') : '<span class="none">none</span>'; };
+  const names = t => { const B = BASES[t], L = leather(t); return B.names.map((n, i) => `<span><small>${TIERS[i]}</small> ${esc(n)}${L ? ` / ${esc(L.names[i])}` : ''}</span>`).join(''); };
+  const cards = TYPES.map(t => `<article class="gear" id="g-${t}"><div class="gi">${icon(t)}</div><div class="gb">
+    <h3>${esc(typeName(t))}</h3><p class="who">${who(t)} · ${BASES[t].hands === 2 ? 'two hands' : BASES[t].hands === 1 ? 'one hand' : esc(BASES[t].slot === 'amulet' ? 'neck' : BASES[t].slot)}</p>
+    <p>${what[t] || ''}</p><p class="st">${stats(t).join(' · ')} <small>(Normal, level 1)</small></p>
+    <details><summary>Names by level</summary><div class="names">${names(t)}</div></details>
+    <div class="can"><small>Can roll</small>${chips(t)}</div></div></article>`).join('');
+  sec('gear', 'Gear', 'Gear types', 'What each kind of item is for. Numbers are for a Normal item at level 1: they grow with level and rarity, and at the forge.', `<div class="ggrid">${cards}</div>`);
+}
+
+// ---- 3. affixes
+{
+  const GROUPS = [['Life and defence', ['life', 'mana', 'armor', 'regen', 'manaRegen', 'block']], ['Offence', ['flatDmg', 'dmgPct', 'asPct', 'crit', 'critMulti', 'lifeOnHit']],
+    ['Movement and stamina', ['msPct', 'stamina', 'stRegen', 'stRegenPct']], ['Attributes', ['str', 'dex', 'int', 'allAttr']], ['Loot', ['mf', 'gf']], ['Potions', ['hpPots', 'mpPots']],
+    ['Archer elements', Object.keys(AFFIXES).filter(k => AFFIXES[k].el)]];
+  const seen = new Set(GROUPS.flatMap(g => g[1])), rest = Object.keys(AFFIXES).filter(k => !seen.has(k)); if (rest.length) GROUPS.push(['Other', rest]);
+  const on = k => { const L = TYPES.filter(t => AFFIXES[k].on.includes(t) && !(AFFIXES[k].cls === 'archer' && BASES[t].cls === 'warrior' && !leather(t)));
+    return L.length === TYPES.length ? 'Any item' : L.length ? L.map(typeName).join(', ') : '<span class="none">nothing at the moment</span>'; };
+  const note = k => { const A = AFFIXES[k], n = [];
+    if (A.w != null && A.w < 1) n.push(A.w <= 0.3 ? 'very rare' : 'rarer');
+    if (ATTR[k]) n.push(`each point: ${ATTR[k].desc}`);
+    if (k === 'allAttr') n.push('Strength, Dexterity and Intelligence each');
+    return n.length ? `<small class="nt">${esc(n.join(' · '))}</small>` : ''; };
+  const rows = GROUPS.map(([g, keys]) => `<tbody><tr class="grp"><th colspan="4">${g}</th></tr>${keys.filter(k => AFFIXES[k]).map(k => `<tr data-q="${esc((AFFIXES[k].label('#') + ' ' + g + ' ' + (AFFIXES[k].el || '')).toLowerCase())}">
+    <td class="an${AFFIXES[k].el ? ' el-' + AFFIXES[k].el : ''}">${esc(AFFIXES[k].label('#'))}${note(k)}</td><td class="num">${rangeTxt(k, 1)}</td><td class="num">${rangeTxt(k, 30)}</td><td class="on">${on(k)}</td></tr>`).join('')}</tbody>`).join('');
+  sec('affixes', 'Affixes', 'Affixes', `Each item picks its affixes at random from its type’s list, never the same one twice. The <b>#</b> is the rolled number: the table shows what it can be on a Normal or Rare item at level 1 and level 30 (Uniques roll ${Math.round((RARITY[2].affMul - 1) * 100)}% higher, Legendaries ${Math.round((RARITY[3].affMul - 1) * 100)}%).`,
+    `<input id="afind" type="search" placeholder="Find an affix…" aria-label="Find an affix"><div class="tscroll"><table class="aff"><thead><tr><th>Affix</th><th>Level 1</th><th>Level 30</th><th>Rolls on</th></tr></thead>${rows}</table></div>`);
+}
+
+// ---- 4. crafting stones
+{
+  const tot = Object.values(STONES).reduce((a, s) => a + s.w, 0);
+  const how = { wyrd: 'Use it when an item has the right base but the wrong affixes.', graft: 'Use it on an item that hasn’t got all the affixes its rarity allows.',
+    hollow: 'Use it to clear out a bad affix, then add a better one with a Graftstone. Which affix goes is random.', crown: 'A Normal item always becomes Rare and gains affixes to match. A Rare that becomes Unique gets a new name and its name’s bonus.',
+    seal: 'Drop it on an item and a small menu asks which affix to keep. Everything else rolls anew.' };
+  const cards = Object.entries(STONES).map(([k, s]) => `<article class="stone" style="--sc:${s.col}"><div class="si">${img(`/img/items/${k}stone.png`)}</div><div>
+    <h3>${s.name}</h3><p>${esc(s.desc)}</p><p class="dim">${how[k] || ''}</p><p class="odds">${pct(s.w, tot)}% of stones found</p></div></article>`).join('');
+  sec('stones', 'Stones', 'Crafting stones', `Stones stack up to ${STONE_STACK} in one bag slot. <b>Drag a stone onto an item</b>, in your bag or worn, to use it; while you drag, the items it can work on glow in its colour. A stone that can’t work on an item is not used up.`,
+    `<div class="sgrid">${cards}</div>
+    <div class="cols"><div class="box"><h3>Where they drop</h3><ul>
+      <li>Rift Stones: ${STONE_DROP.stone[0]}–${STONE_DROP.stone[1]} each</li><li>Dungeon guardians: ${STONE_DROP.mini[0]}–${STONE_DROP.mini[1]}</li><li>Bosses: ${STONE_DROP.boss[0]}–${STONE_DROP.boss[1]}</li>
+      <li>Any creature: a ${Math.round(STONE_DROP.creature * 100)}% chance of one; elites ${Math.round(STONE_DROP.elite * 100)}%</li></ul></div>
+    <div class="box"><h3>What stones never touch</h3><p>A Legendary’s own two bonuses and a Unique’s name bonus always stay. Stones change affixes, not the item’s level, base damage or armour (except a Crownstone, which raises its rarity).</p>
+      <p>Stones can’t be sold, and don’t work on potions, quest items or other stones.</p></div></div>`);
+}
+
+// ---- 5. potions
+{
+  const row = (T, i) => `<tr><td><span class="pots">${img(`/img/potions/hp_${i + 1}.webp`)}${img(`/img/potions/mp_${i + 1}.webp`)}</span> ${T.size}</td><td class="num">${T.lvl}</td>
+    <td>${Math.round(T.hp[0] * 100)}% of life +${T.hp[1]}</td><td>${Math.round(T.mp[0] * 100)}% of mana +${T.mp[1]}</td></tr>`;
+  sec('potions', 'Potions', 'Potions', `Drink a Healing Potion with <b>Q</b> and a Mana Potion with <b>E</b>. A potion restores over ${POTION_TIME} seconds, and being hit doesn’t stop it.`,
+    `<div class="tscroll"><table class="aff pt"><thead><tr><th>Bottle</th><th>From level</th><th>Healing Potion</th><th>Mana Potion</th></tr></thead><tbody>${POTION_TIERS.map(row).join('')}</tbody></table></div>
+    <div class="cols"><div class="box"><h3>Your belt</h3><p>You carry up to <b>${BELT}</b> of each kind. Belts can roll <i>+1 or +2 to maximum Healing (or Mana) Potions</i> to carry more.</p></div>
+    <div class="box"><h3>Bigger bottles</h3><p>Mira sells bigger bottles once you reach their level. After you buy one, that size is yours: every potion you find or are given from then on is that size too.</p></div></div>`);
+}
+
+// ---- 6. materials, the forge and salvage
+{
+  const MI = { scrap: '<svg viewBox="0 0 48 48"><path d="M8 32 L20 26 L30 30 L18 36Z" fill="#8a847a" stroke="#222"/><path d="M8 32 L18 36 L18 41 L8 37Z" fill="#5a554e" stroke="#222"/><path d="M18 36 L30 30 L30 35 L18 41Z" fill="#6e6860" stroke="#222"/><path d="M22 20 L34 15 L42 19 L30 24Z" fill="#9a948a" stroke="#222"/></svg>',
+    gstone: '<svg viewBox="0 0 48 48"><path d="M24 4 L38 18 L24 44 L10 18Z" fill="#c8901a" stroke="#3a2600" stroke-width="1.5"/><path d="M24 4 L30 18 L24 44 L18 18Z" fill="#f2c84a"/><path d="M10 18 H38" stroke="#7a5208" stroke-width="1.5"/></svg>' };
+  const mats = Object.entries(MATS).map(([k, m]) => `<article class="stone" style="--sc:${m.col}"><div class="si">${MI[k] || ''}</div><div><h3>${m.name}</h3><p>${esc(m.desc)}</p></div></article>`).join('');
+  const chance = FORGE.chance.map((c, i) => `<td><small>+${i} → +${i + 1}</small><b>${c}%</b></td>`).join('');
+  sec('forge', 'Forge', 'Materials, the forge and salvage', 'Oswin the Smith, in town, does three things with your gear. Materials don’t take bag space: they’re counted under your bag.',
+    `<div class="sgrid two">${mats}</div>
+    <div class="cols">
+      <div class="box"><h3>Forge</h3><p>Raises an item one step, up to <b>+${FORGE.max}</b>. Each step makes weapons deal <b>${Math.round(FORGE.dmg * 100)}%</b> more damage, armour and shields give <b>${Math.round(FORGE.armor * 100)}%</b> more armour, and necklaces’ affixes grow <b>${Math.round(FORGE.aff * 100)}%</b>.</p>
+        <p>It costs gold and Iron Scrap (Uniques and Legendaries need Golden Stones too), and can fail: a failed try drops the item back one step.</p></div>
+      <div class="box"><h3>Reroll</h3><p>Gives every affix a new number within its range; the affixes themselves stay. It can go up or down, and costs more the better the item already is. To change <i>which</i> affixes an item has, use crafting stones.</p></div>
+      <div class="box"><h3>Salvage</h3><p>Breaks gear down into Iron Scrap: more for higher rarity, level and forge steps. Uniques have a 1 in 3 chance of a Golden Stone; Legendaries always give one, sometimes two.</p></div>
+    </div>
+    <h3 class="sub">Chance of each forge step</h3><div class="tscroll"><table class="fc"><tr>${chance}</tr></table></div>`);
+}
+
+// ---- 7. Legendaries and sets
+{
+  const bossName = id => ENEMY[id]?.name || id;
+  const fixed = L => Object.entries(L.fixed || {}).map(([k, r]) => `<span class="chip${AFFIXES[k].el ? ' el-' + AFFIXES[k].el : ''}">${esc(AFFIXES[k].label(r[0] === r[1] ? r[0] : `${r[0]}–${r[1]}`))}</span>`).join('');
+  const cards = Object.entries(LEGENDARIES).map(([id, L]) => { const b = L.bases ? L.bases[L.bases.length - 1] : L.base;
+    const who = L.bases ? 'Both classes' : BASES[L.base].cls === 'archer' ? 'Archers' : BASES[L.base].cls === 'warrior' ? 'Warriors' : 'Both classes';
+    return `<article class="leg"><div class="gi">${img(LEGEND_ART.has(id) ? legendIconUrl(id) : itemIconUrl(b, 13, 3, BASES[b].cls || 'archer'))}</div><div class="gb">
+      <h3>${esc(L.name)}</h3><p class="who">${esc(typeName(L.base.replace(/^a_/, '')))} · ${who}${L.boss ? ` · only from ${esc(bossName(L.boss))}` : ''}</p>
+      <p class="fx">${esc(L.desc)}</p><div class="can">${fixed(L)}<span class="chip more">+ 2 random affixes</span></div></div></article>`; }).join('');
+  const sets = Object.values(SETS).map(St => `<div class="box set" style="--sc:${St.color}"><h3>${esc(St.name)}</h3><p class="who">${St.cls === 'archer' ? 'Archers' : 'Warriors'} · ${Object.keys(St.pieces).length} pieces</p>
+    <p>${Object.values(St.pieces).map(esc).join(' · ')}</p><ul>${Object.entries(St.text).map(([n, t]) => `<li><b>${n} pieces:</b> ${esc(t)}</li>`).join('')}</ul></div>`).join('');
+  const ub = Object.entries(UNIQUE_BONUS).map(([suf, k]) => `<tr><td><i>…${esc(suf)}</i></td><td>${esc(AFFIXES[k].label('#'))}</td></tr>`).join('');
+  sec('legendary', 'Legendaries', 'Legendaries, Uniques and sets', 'A <b class="r3">Legendary</b> is always the same hand-made item: its name, its special effect and its two own bonuses never change, and it rolls two random affixes besides. Some only drop from one boss.',
+    `<div class="ggrid">${cards}</div>
+    <div class="cols"><div class="box"><h3 class="r2">Unique name bonuses</h3><p>A Unique’s name says which bonus it always carries, on top of its random affixes (if its type can roll that affix).</p><table class="ub">${ub}</table></div>
+    ${sets}<div class="box"><h3>Set pieces</h3><p>A set piece is a Unique with a fixed name: about ${Math.round(SET_CHANCE * 100)}% of Uniques of the right type, for the right class, are one. The more pieces you wear, the more the set gives.</p></div></div>`);
+}
+
+// ---- 8. tips: loot filter, bag, quest items
+sec('tips', 'Tips', 'Bag and loot tips', '',
+  `<div class="cols">
+    <div class="box"><h3>Loot filter</h3><p>In the Help panel (<b>H</b>), choose <b>Loot: All / Hide Normal / Unique+</b> to hide lesser gear on the ground. Gold, potions, materials, stones and quest items always show. Hold <b>Alt</b> to see everything.</p></div>
+    <div class="box"><h3>Your bag</h3><p>Open it with <b>I</b>. Hover an item to read it, click it for its options, right-click to wear it (or, at a shop, to sell it). Drag an item out onto the ground to drop it.</p></div>
+    <div class="box"><h3>Quest items</h3><p>Things a quest asks you to collect, like a Frost Rune. Only you can see and pick up yours, and only while the quest still needs them.</p></div>
+  </div>`);
+
+$('#guide').innerHTML = `<div class="hero"><h1>Item Guide</h1><p>Everything you can find in Ravenhold and what it does. This page reads the game’s own rules, so it is always up to date.</p></div>` + S.map(s => s[2]).join('');
+$('#toc').innerHTML = S.map(([id, n]) => `<a href="#${id}">${n}</a>`).join('');
+
+// the affix finder
+$('#afind').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase();
+  for (const tb of document.querySelectorAll('table.aff:not(.pt) tbody')) { let any = false;
+    for (const tr of tb.querySelectorAll('tr[data-q]')) { const show = !q || tr.dataset.q.includes(q); tr.hidden = !show; any ||= show; }
+    tb.hidden = !any; } });
+// the menu marks the section you're reading
+const links = [...document.querySelectorAll('#toc a')];
+const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) for (const a of links) a.classList.toggle('on', a.hash === '#' + e.target.id); }, { rootMargin: '-30% 0px -65% 0px' });
+document.querySelectorAll('main section').forEach(s => io.observe(s));
+if (location.hash) document.querySelector(location.hash)?.scrollIntoView();

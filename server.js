@@ -168,6 +168,7 @@ const server = http.createServer((req, res) => {
   // /dashboard: the content review page (dashboard.html)
   const bare = req.url.split('?')[0];
   if (bare === '/dashboard' || bare === '/dashboard/') req.url = '/dashboard.html' + req.url.slice(bare.length);
+  if (bare === '/guide' || bare === '/guide/') req.url = '/guide.html' + req.url.slice(bare.length);   // the players' item guide (guide.html)
   if (vite) return vite.middlewares(req, res);
   const dist = path.join(__dirname, 'dist');
   let file = path.join(dist, decodeURIComponent(req.url.split('?')[0]));

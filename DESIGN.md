@@ -636,6 +636,18 @@ Percentages are of weapon damage at rank 1; every rank adds roughly 6–15%.
   - **Where they drop** (`STONE_DROP`, the kind picked by the shares above): a Rift Stone 3–5, a guardian 3–4, a boss 5–8, a creature 3% (an elite 15%) one. On the ground: a dark pebble glowing in the stone's colour, in a beam of it, with its name in that colour.
   - **Pictures:** `public/img/items/<kind>stone.png` (160 px): a dark stone with a glowing rune (a branching stave, a sprouting branch, an open ring, a crown, a sealed diamond), painted in code by `tools/paint-stones.py`.
   - **Not done:** splitting a stack; no vendor sells them.
+- **Item Guide (17 Nov 2026; `/guide`: `guide.html`, `src/guide/guide.js`, `guide.css`):** a page for players on what every item does. Linked from the Help panel ("Item guide ↗", Dark fantasy only) and from How to Play on the front page, and it opens in a new tab so the game keeps running.
+  - **Sections:**
+    - Basics: rarity, item level, class, quality, Item Rarity.
+    - Gear types: a card per type with its pictures, base stats, names by level and the affixes it can roll.
+    - Affixes: a table with the level-1 and level-30 ranges and which types roll each, plus a finder.
+    - Crafting stones.
+    - Potions: bottle sizes and the belt.
+    - Materials, the forge and salvage: including the chance of each forge step.
+    - Legendaries, Uniques and sets: every Legendary's effect and bonuses, the Unique name bonuses and the Huntsman's Garb.
+    - Tips: loot filter, bag, quest items.
+  - **Always current:** every number and list is read from the game's own rules (`shared/items.js`, `shared/maps/affixes.json`, `ATTR`, `ENEMY` for the boss names). Changes to items, affixes or stones show up there without editing the page. Only the short descriptions of each gear type and stone, and the chip names (`AFF_SHORT`), are written in the page.
+  - **No cost to the game:** it is a separate page and doesn't run inside the game. It is public (not a dev page) and is built by `vite build` beside the dashboard.
 - **Loot filter (17 Nov 2026; Help panel, "Loot", remembered in the browser):** All / Hide Normal / Unique+. Gear below the choice lies on the ground unseen: no label, no model, no drop sound or sparkle (`lootShown` in `src/main.js`; the server marks gear drops with `g`). Gold, potions, materials, stones and quest items always show. **Hold Alt** to see everything. Default: All.
 - **Chat log fix (17 Nov 2026):** log lines with the `loot` class (picked-up gold, Oswin's forge, reroll and salvage, crafting stones) were taking the ground labels' `.loot` style and drawn off screen; `#chatlog div.loot` now resets it.
 - **Testing:** on a test server, `{t:'dev', c:'item', r, base, lvl, set}` makes an item (`set: 1` keeps rolling until it's a set piece); `{t:'dev', c:'stones', k, n}` gives n crafting stones of kind k (wyrd, graft, hollow, crown, seal).

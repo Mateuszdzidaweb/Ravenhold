@@ -334,6 +334,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       help.insertAdjacentHTML('beforeend', `<span class="ui-size lootf" title="Which gear lying on the ground shows its name: everything, Rare and better, or Unique and better. Gold, potions, stones and quest items always show. Hold Alt to see everything."><em>· Loot</em>${F.map(([k, n]) => `<button data-f="${k}">${n}</button>`).join('')}</span>`);
       help.querySelectorAll('.lootf button').forEach(b2 => b2.onclick = () => { markF(b2.dataset.f); try { localStorage.setItem('rh-loot', b2.dataset.f); } catch {} dispatchEvent(new CustomEvent('rh-loot', { detail: b2.dataset.f })); });
       markF(f0); }
+    // the item guide (17 Nov 2026, /guide: what every item does), in a new tab so the game keeps running; Dark fantasy only
+    if (help && THEME.id === 'dark' && !help.querySelector('.guide-lnk')) help.insertAdjacentHTML('beforeend', `<a class="guide-lnk" href="/guide" target="_blank" rel="noopener" title="What every item, affix, stone and potion does">· Item guide ↗</a>`);
     applySize(size0);
     if (tl && !tl.querySelector('.hb-helpbtn')) { const hb = el('button', 'hb-helpbtn', `${ui(MI.help)}<span>Help [H]</span>${ui(MI.chev)}`); hb.onclick = () => document.body.classList.toggle('help-open'); tl.querySelector('#zone')?.after(hb); tl.querySelector('#zone')?.insertAdjacentHTML('afterbegin', `<i class="zicon">${ui(MI.castle)}</i>`); }
     const mb = document.getElementById('mapbox');
