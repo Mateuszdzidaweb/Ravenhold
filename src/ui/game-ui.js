@@ -475,8 +475,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
 
   // ---------------- Dark fantasy character window: portrait header, Character / Inventory tabs,
   // paper doll with the live figure, offence and defence stats, and a filterable, searchable, sortable bag.
-  const CW = { tab: 'char', filter: 'all', search: '', sort: 'default', built: false, stats: false };
-  try { CW.stats = localStorage.getItem('rh-cwstats') === '1'; } catch {}
+  const CW = { tab: 'char', filter: 'all', search: '', sort: 'default', built: false };
   const FILTERS = [['all', 'All', null], ['weapon', 'Weapons', 'sword1'], ['body', 'Body armour', 'body'], ['helmet', 'Helmets', 'helmet'], ['gloves', 'Gloves', 'gloves'],
     ['boots', 'Boots', 'boots'], ['offhand', 'Shields', 'shield'], ['amulet', 'Necklaces', 'amulet'], ['belt', 'Belts', 'belt'], ['potion', 'Potions and stones', 'hp_potion']];
   const SLOT_ORDER = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'belt', 'potion', 'stone'];
@@ -484,8 +483,21 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // ---------------- the character window, Dark fantasy (18 Nov 2026, the top from the user's design concept): one window, no tabs.
   // The header (class emblem, name, level and class), the equipment round the live figure with each slot named and a
   // Character stats bar that folds the numbers out; under them the inventory as it was (gold and materials, filters, the bag).
+  function toggleSide() {
+    if (wInv.classList.contains('fw-hold')) { wInv.classList.remove('fw-hold'); if (wInv.classList.contains('side-open')) return syncSideBar(); }   // hidden beside the forge: show it again
+    const o = !wInv.classList.contains('side-open'); wInv.classList.toggle('side-open', o); try { localStorage.setItem('rh-cwside', o ? '1' : '0'); } catch {}
+    syncSideBar();
+  }
+  const syncSideBar = () => wInv.querySelector('.cw2-sbar')?.classList.toggle('open', wInv.classList.contains('side-open') && !wInv.classList.contains('fw-hold'));
   function buildCharWindow() {
-    wInv.querySelector('.cw-side')?.remove(); wInv.querySelector('.cw-sidetab')?.remove(); wInv.classList.remove('side-open');
+    // the stats side panel: Offence, Defence, Attributes, Elements, Set & Legendary, slid out from the window's left edge by its
+    // tab or the Character stats bar (open or closed is remembered)
+    if (!wInv.querySelector('.cw-side')) {
+      wInv.insertAdjacentHTML('beforeend', `<button class="cw-sidetab" title="Offence, defence, attributes, elements, set and Legendary bonuses">${ui(MI.laurel)}<span>Stats</span></button><div class="cw-side"><div class="cw-stats side"></div></div>`);
+      let open = true; try { open = localStorage.getItem('rh-cwside') !== '0'; } catch {}   // open unless closed before
+      wInv.classList.toggle('side-open', open);
+      wInv.querySelector('.cw-sidetab').onclick = toggleSide;
+    }
     wInv.classList.add('cw2w');
     const head = wInv.querySelector('.gwh span');
     head.innerHTML = `<i class="cw-emb"></i><div class="cw-who"><b class="nm"></b><small>${ui(MI.swords)}<span class="lc"></span></small></div>`;
@@ -494,7 +506,6 @@ export function createGameUI({ send, notify, getHover, getMe }) {
         <div class="cw2-h"><h3>Character</h3><em>Equipment</em><i></i></div>
         <div class="cw2-doll"><div class="cw2-col l"></div><div class="figure"></div><div class="cw2-col r"></div></div>
         <button class="cw2-sbar">${ui(MI.bolt)}<span>Character stats</span>${ui(MI.chev)}</button>
-        <div class="cw2-stats"></div>
       </section>
       <div class="cw-inv">
         <div class="cw-invhead">${ui(MI.bag)}<span class="h">Inventory</span><span class="cnt" data-tip="bag"></span><span class="gold" data-tip="gold">${icon('gold')}<b></b></span><span class="mat" data-tip="scrap">${icon('scrap')}<b></b></span><span class="mat g" data-tip="gstone">${icon('gstone')}<b></b></span></div>
@@ -507,7 +518,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     b.querySelectorAll('.cw-filters button').forEach(t => t.onclick = () => { CW.filter = t.dataset.f; renderInvDark(); });
     b.querySelector('.cw-search input').oninput = e => { CW.search = e.target.value.trim().toLowerCase(); renderBag(); };
     b.querySelector('.cw-sort').onchange = e => { CW.sort = e.target.value; renderBag(); };
-    b.querySelector('.cw2-sbar').onclick = () => { CW.stats = !CW.stats; try { localStorage.setItem('rh-cwstats', CW.stats ? '1' : '0'); } catch {} renderInvDark(); };
+    b.querySelector('.cw2-sbar').onclick = toggleSide;
     // what each currency in the inventory's header is, on hover: gold, Iron Scrap, Golden Stones and the bag's space
     wInv.querySelectorAll('[data-tip]').forEach(d => { d.addEventListener('pointerenter', e => showTextTip(currencyTip(d.dataset.tip), e)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip); });
     CW.built = true;
@@ -558,9 +569,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (!figBox.querySelector('.fig-hint2')) { figBox.querySelector('.fig-hint')?.remove(); figBox.insertAdjacentHTML('beforeend', `<div class="fig-hint2">${ui(MI.move)}Drag to rotate</div>`); }
     updatePreview(me);
     b.querySelectorAll('.cw2-doll .eq').forEach(d => bindItemCell(d, me.equip[d.dataset.i], { c: 'eq', i: d.dataset.i }, 'equipped'));
-    // the numbers, folded out from the Character stats bar
-    b.querySelector('.cw2-sbar').classList.toggle('open', CW.stats);
-    const sp = b.querySelector('.cw2-stats'); sp.classList.toggle('open', CW.stats); sp.innerHTML = CW.stats ? `<div class="cw-stats side">${statBoxes(me, st) + attrBox(st) + elementsBox(st) + specialBox(st)}</div>` : '';
+    // the numbers, in the side panel
+    const side = wInv.querySelector('.cw-side .cw-stats'); if (side) side.innerHTML = statBoxes(me, st) + attrBox(st) + elementsBox(st) + specialBox(st);
+    syncSideBar();
     clearInterval(portraitTimer);
     renderBag();
   }
@@ -586,7 +597,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const wide = DARK_SHOP();   // every Dark fantasy shop tab is wide: the shop (17 Nov 2026), the forge and salvage
     wVen.classList.toggle('smith-dk', DARK_SHOP()); wVen.classList.toggle('fw-wide', wide);
     const hold = wide || S.vendor.kind === 'stash';   // the stash, like the wide forge, would sit under the Stats panel
-    if (hold !== wVen._wide) { wVen._wide = hold; wInv.classList.toggle('fw-hold', hold); }   // the wide forge would sit under the Stats panel: tuck it away (its tab brings it back)
+    if (hold !== wVen._wide) { wVen._wide = hold; wInv.classList.toggle('fw-hold', hold); syncSideBar(); }   // the wide forge would sit under the Stats panel: tuck it away (its tab brings it back)
     wVen.classList.toggle('stash-w', S.vendor.kind === 'stash');
     syncSmithHeader();
     if (S.vendor.kind === 'stash') return renderStash(b, me);

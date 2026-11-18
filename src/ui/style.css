@@ -1206,8 +1206,6 @@ body.chat-only #chatlog > div:not(.chat) { display: none; }
 .cw2-sbar { width: 100%; display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 8px 12px; background: #0b0a08; border: 1px solid #3a3022; color: #e8c890; font: 600 14px 'Cinzel'; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
 .cw2-sbar span { flex: 1; text-align: left; } .cw2-sbar .mi:last-child { transition: transform .15s; } .cw2-sbar.open .mi:last-child { transform: rotate(180deg); }
 .cw2-sbar:hover { border-color: #8a6a3a; color: #f0d49a; }
-.cw2-stats { display: none; } .cw2-stats.open { display: block; padding-top: 8px; }
-.cw2-stats .cw-stats { grid-template-columns: 1fr 1fr; margin: 0; }
 .cw.cw2w { background: linear-gradient(#1b1813, #0d0b09); }
 .cw2-h { display: flex; align-items: baseline; gap: 10px; margin: 10px 0 6px; }
 .cw2-h h3 { margin: 0; font: 600 16px 'Cinzel'; color: #e8c890; letter-spacing: 2px; text-transform: uppercase; }
