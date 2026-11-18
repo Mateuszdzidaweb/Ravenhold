@@ -1093,7 +1093,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   const KIND_TEXT = { small: 'A small step along the path.', attr: 'A point of raw ability. Attributes feed your damage, armour and mana.', notable: 'A notable: a large bonus worth building towards.', keystone: 'A keystone: a defining bonus with a cost. There is one at the tip of each branch.' };
   function detailHtml(me) {
     const have = new Set(me.passives), id = PT.sel, n = id && PASSIVES[id];
-    if (!n || n.kind === 'root') return `<div class="pt-empty">${ui(MI.tree)}<p>Click a node on the map to see what it gives.</p><p class="pt-pts">${me.passivePts} point${me.passivePts === 1 ? '' : 's'} to spend</p></div>`;
+    if (!n || n.kind === 'root') return `<div class="pt-empty">${ui(MI.tree)}<h3>Choose a Passive</h3><p>Select a node to view its bonuses and requirements.</p><p class="pt-pts">${me.passivePts} point${me.passivePts === 1 ? '' : 's'} available</p>
+      <div class="pt-legend2"><div><i class="got"></i><b>Allocated</b><small>Learned (active)</small></div><div><i class="av"></i><b>Available</b><small>Connected, costs a point</small></div><div><i class="lk">${ui(MI.lock)}</i><b>Locked</b><small>Not reachable yet</small></div></div></div>`;
     const B = BRANCHES[n.branch], col = B?.col || '#e8c46a', st = STATE_OF(me, have, id), lines = Object.entries(n.stats).map(([k, v]) => `<div class="pt-line ${v < 0 ? 'neg' : ''}"><i>${ui(glyphFor({ kind: 'small', stats: { [k]: v } }))}</i>${(STAT_LABEL[k] ? STAT_LABEL[k](v) : k + ' ' + v).replace('+-', '−')}</div>`).join('');
     const nextIds = n.links.filter(l => !have.has(l) && l !== 'root').slice(0, 3);
     const next = nextIds.map(l => { const m = PASSIVES[l], [k, v] = Object.entries(m.stats)[0] || []; return `<button class="pt-next" data-id="${l}"><i>${ui(glyphFor(m))}</i><span><b>${m.name}</b><small>${k ? (STAT_LABEL[k] ? STAT_LABEL[k](v) : k).replace('+-', '−') : ''}</small></span>${have.has(l) ? '' : ui(MI.lock)}</button>`; }).join('');
@@ -1112,7 +1113,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   }
   // the map's left column: branch filters and the node legend
   const sideHtml = () => `<div class="h">Branch filters</div><div class="pt-filters">${BRANCHES.map((B, k) => `<label style="--bc:${B.col}"><i>${ui(MI[B.glyph])}</i><span>${B.name}</span><input type="checkbox" data-b="${k}" ${PT.hide.has(k) ? '' : 'checked'}></label>`).join('')}</div>
-    <div class="h">Node legend</div><div class="pt-legend"><div><i class="got"></i><span><b>Allocated</b><small>Learned (active)</small></span></div><div><i class="av"></i><span><b>Available</b><small>Connected, costs a point</small></span></div><div><i class="lk"></i><span><b>Locked</b><small>Not reachable yet</small></span></div></div>`;
+    <div class="h" hidden>Node legend</div><div class="pt-legend" hidden><div><i class="got"></i><span><b>Allocated</b><small>Learned (active)</small></span></div><div><i class="av"></i><span><b>Available</b><small>Connected, costs a point</small></span></div><div><i class="lk"></i><span><b>Locked</b><small>Not reachable yet</small></span></div></div>`;
   // dragging and the wheel move and zoom the tree; the view is kept between renders
   const TV = { x: 0, y: 0, k: 1 };
   const PT = { sel: null, hide: new Set(), q: '' };   // the passive tree's selected node, hidden branches and search text
@@ -1150,24 +1151,26 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       <div class="sk-pts"><span class="p1">${ui(MI.swords)}<b>0</b> Skill Points</span><span class="p2">${ui(MI.tree)}<b>0</b> Passive Points</span></div>`;
     wSk.querySelector('.gwb').innerHTML = `<div class="sk-body"><aside class="sk-side"><div class="h">Class / Weapon</div><div class="sk-classes"></div><div class="pt-side"></div><div class="sk-banner"></div></aside>
       <section class="sk-main"><div class="sk-pane sk-skills"><div class="sk-col"><div class="sk-head">${ui(MI.swords)}<h3>Skills</h3><p>Active combat abilities. Spend <b>Skill Points</b> to increase their rank.</p></div><div class="sk-grid"></div></div>
-        <div class="sk-col sk-minitree"><div class="sk-head">${ui(MI.tree)}<h3>Passive Tree</h3><p>Long-term progression. Spend <b>Passive Points</b> to grow your power and specialise your build.</p></div><div class="sk-tree"></div><div class="sk-legend">${BRANCHES.map(B => `<span><i style="background:${B.col}"></i>${B.name}</span>`).join('')}</div></div></div>
+        <div class="sk-col sk-minitree"><div class="sk-head">${ui(MI.tree)}<h3>Passive Tree Overview</h3><p>Long-term progression. Spend <b>Passive Points</b> to grow your build.</p></div><div class="sk-ovbox"><div class="sk-tree"></div><button class="sk-open" data-go="passive">${ui(MI.tree)}Open Passive Tree</button></div><div class="sk-stcard"></div><div class="sk-legend" hidden>${BRANCHES.map(B => `<span><i style="background:${B.col}"></i>${B.name}</span>`).join('')}</div></div></div>
         <div class="sk-pane sk-passive"><div class="pt-top"><div class="sk-head">${ui(MI.tree)}<h3>Passive Tree</h3><p>Start in the centre and grow outward. One point per level; bridges between branches force a choice.</p></div><label class="pt-search">${ui(MI.search)}<input type="text" placeholder="Find a passive…" maxlength="40"></label></div>
           <div class="pt-grid"><div class="pt-map"><div class="sk-tree big"></div><div class="pt-foot"><span class="pt-hint">${ui(MI.move)} Drag to pan · Scroll to zoom</span><button class="pt-reset">Reset view</button><span class="pt-chips"><i class="got"></i>Allocated <i class="av"></i>Available <i class="lk"></i>Locked</span></div></div><aside class="pt-detail"></aside></div></div>
         <div class="sk-pane sk-paths"><div class="sk-pgrid"></div></div>
         <div class="sk-pane sk-loadout"><div class="sk-head">${ui(MI.chest)}<h3>Loadouts</h3><p>Three saved hotbars. Switching loadout swaps the skills on RMB and 1–4.</p></div><div class="sk-lrows"></div></div>
-        <div class="sk-foot">${ui(MI.move)}<b>Drag to hotbar</b><span>Drag any skill to a hotbar slot to equip it.</span><em>Loadout</em><div class="sk-lbtns">${[0, 1, 2].map(i => `<button data-l="${i}">${i + 1}</button>`).join('')}</div></div>
+        <div class="sk-foot">${ui(MI.chest)}<b>Loadout</b><span>Drag a learned skill to your hotbar.</span><div class="sk-fskills"></div><em>Set</em><div class="sk-lbtns">${[0, 1, 2].map(i => `<button data-l="${i}" title="Loadout ${i + 1}">${i + 1}</button>`).join('')}</div></div>
       </section></div>`;
     wSk.querySelectorAll('.sk-tabs button').forEach(t => t.onclick = () => { SK.tab = t.dataset.t; renderSkillsDark(); });
+    wSk.querySelector('.sk-open').onclick = () => { SK.tab = 'passive'; renderSkillsDark(); };
     wSk.querySelectorAll('.sk-lbtns button').forEach(t => t.onclick = () => useLoadout(+t.dataset.l));
     SK.built = true;
   }
   function skillCard(s, A, me, own) {
-    const r = own ? me.skills[s] || 0 : 0, locked = me.level < A.req, nextReq = rankReq(s, r + 1), can = own && me.skillPts > 0 && r < maxRank(s) && me.level >= nextReq;
-    const status = !own ? `${ui(MI.lock)}${CLASSES[A.cls].name} skill` : locked ? `${ui(MI.lock)}Unlocks: Level ${A.req}` : r >= maxRank(s) ? 'Mastered' : r ? `Next rank: level ${nextReq}` : 'Ready to learn';
-    return `<div class="sk-card ${r ? 'known' : ''} ${locked || !own ? 'locked' : ''}" data-s="${s}">
-      <div class="sk-ic c-${A.cls}">${skillIcon(s)}</div><div class="sk-name">${A.name}</div><div class="sk-rank">Rank ${r}/${maxRank(s)}</div>
-      <div class="sk-req ${locked ? 'lock' : ''}">${status}</div><div class="sk-desc">${A.desc}</div>
-      <button class="sk-up" ${can ? '' : 'disabled'}>${ui(MI.up)}Upgrade (${own ? me.skillPts : 0})</button></div>`;
+    const r = own ? me.skills[s] || 0 : 0, mr = maxRank(s), locked = me.level < A.req, nextReq = rankReq(s, r + 1), can = own && me.skillPts > 0 && r < mr && me.level >= nextReq;
+    // the button says what the next step is (18 Nov 2026, the user's concept): Upgrade, ✱ Mastered ✱, or what's missing
+    const btn = !own ? `${ui(MI.lock)}${CLASSES[A.cls].name} skill` : locked ? `${ui(MI.lock)}Level ${A.req}` : r >= mr ? '✱ Mastered ✱' : can ? (r ? 'Upgrade' : 'Learn') : me.skillPts ? `Rank ${r + 1} at level ${nextReq}` : 'No skill points';
+    return `<div class="sk-card ${r ? 'known' : ''} ${locked || !own ? 'locked' : ''} ${r >= mr ? 'mast' : ''}" data-s="${s}">
+      <div class="sk-ic c-${A.cls}">${skillIcon(s)}</div><div class="sk-name">${A.name}</div><div class="sk-rank">Rank ${r} / ${mr}</div>
+      <div class="sk-dots">${Array.from({ length: mr }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</div><div class="sk-desc">${A.desc}</div>
+      <button class="sk-up ${r >= mr ? 'mast' : ''}" ${can ? '' : 'disabled'}>${btn}</button></div>`;
   }
   // ---------------- the archer skill tree (15 Nov 2026, the user's concept): Power Shot at the root feeding four element
   // banners; a row per tree level (Lv 2 ... Lv 20), a cell per element; your picks glow and are joined by a line; a panel on
@@ -1257,14 +1260,21 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     wSk.querySelector('.sk-body').classList.toggle('paths', SK.tab === 'paths');   // the skill tree takes the whole window (no class sidebar, its own footer)
     wSk.querySelector('.pt-side').style.display = SK.tab === 'passive' ? '' : 'none'; wSk.querySelector('.sk-banner').style.display = SK.tab === 'passive' ? 'none' : '';
     const L = loadL(); wSk.querySelectorAll('.sk-lbtns button').forEach(t => t.classList.toggle('sel', +t.dataset.l === L.active));
+    { const fs = wSk.querySelector('.sk-fskills'), learned = Object.entries(ACTIVE).filter(([s2, A]) => A.cls === me.cls && me.skills[s2]).sort((a, b2) => a[1].req - b2[1].req || (a[1].path || 0) - (b2[1].path || 0));
+      fs.innerHTML = learned.map(([s2, A], i) => `<div class="sk-fs" data-s="${s2}" title="${A.name}: drag to the hotbar"><i>${i + 1}</i>${skillIcon(s2)}</div>`).join('');
+      fs.querySelectorAll('.sk-fs').forEach(d => { const s2 = d.dataset.s; d.addEventListener('pointerdown', e => { if (e.button === 0) startDrag(e, { skill: s2 }, `<div class="slotg">${skillIcon(s2)}</div>`); });
+        d.addEventListener('pointerenter', e => showTextTip(skillTip(s2), e)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip); }); }
     // class sidebar: your class, and the other class to look at
     const cls = wSk.querySelector('.sk-classes');
     cls.innerHTML = Object.entries(CLASSES).map(([k, C2]) => `<button data-c="${k}" class="${k === view ? 'sel' : ''}">${icon(k === 'archer' ? 'bow' : 'sword1')}<span>${C2.name}${k === me.cls ? '<small>Your class</small>' : '<small>View only</small>'}</span></button>`).join('');
     cls.querySelectorAll('button').forEach(bt => bt.onclick = () => { SK.viewCls = bt.dataset.c; renderSkillsDark(); });
     if (SK.tab === 'skills') {
       const list = Object.entries(ACTIVE).filter(([s2, A]) => A.cls === view && (!A.path || (own && me.skills[s2]))).sort((a, b2) => a[1].req - b2[1].req || a[1].tier - b2[1].tier || a[1].col - b2[1].col);
-      const grid = wSk.querySelector('.sk-grid'); grid.innerHTML = list.map(([s2, A]) => skillCard(s2, A, me, own)).join('') + (view === 'archer' ? `<div class="sk-card sk-more" data-go="paths"><div class="sk-name">Skill Tree</div><div class="sk-desc">${own && pathsWaiting(me) ? `<b>${pathsWaiting(me)} new skill${pathsWaiting(me) > 1 ? 's' : ''} to choose.</b> ` : ''}Unlock Fire, Lightning, Poison and Frost skills at levels 2, 5, 8, 11, 15 and 20.</div><button class="sk-up">Open the tree</button></div>` : '');
-      grid.querySelector('.sk-more')?.addEventListener('click', () => { SK.tab = 'paths'; renderSkillsDark(); });
+      // the Skill Tree card on the right (Dark fantasy, 18 Nov 2026): its picture is your latest tree skill (Power Shot before any)
+      { const pk = me.paths || {}, last = [...PATH_LEVELS].reverse().find(l => pk[l]), art = own && last ? PATHS[last][pk[last]] : 'power', wait = own ? pathsWaiting(me) : 0;
+        const sc = wSk.querySelector('.sk-stcard'); sc.innerHTML = view === 'archer' ? `<div class="sk-start">${skillIcon(art)}</div><div class="sk-head">${ui(MI.crest)}<h3>Skill Tree</h3><p>${wait ? `<b>${wait} new skill${wait > 1 ? 's' : ''} to choose.</b> ` : ''}Explore elemental specialisations.</p></div><button class="sk-open" data-go="paths">${ui(MI.crest)}Open Skill Tree</button>` : '';
+        sc.style.display = view === 'archer' ? '' : 'none'; sc.querySelector('.sk-open')?.addEventListener('click', () => { SK.tab = 'paths'; renderSkillsDark(); }); }
+      const grid = wSk.querySelector('.sk-grid'); grid.innerHTML = list.map(([s2, A]) => skillCard(s2, A, me, own)).join('');   // (the Skill Tree has its own card on the right now)
       grid.querySelectorAll('.sk-card[data-s]').forEach(d => { const s2 = d.dataset.s;
         d.addEventListener('pointerenter', e => showTextTip(skillTip(s2), e)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
         d.querySelector('.sk-up').onclick = ev => { ev.stopPropagation(); send({ t: 'learn', s: s2 }); };

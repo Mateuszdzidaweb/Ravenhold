@@ -1482,3 +1482,79 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 .theme-dark .dlg-x:hover { color: #fff2d0; border-color: #e0c070; }
 #escmenu .em-x { position: absolute; top: -4px; right: -4px; z-index: 4; width: 32px; height: 32px; padding: 0; background: linear-gradient(#211a12, #120e0a); border: 1px solid #a8874e; border-radius: 3px; color: #ecd6a0; font-size: 15px; line-height: 30px; cursor: pointer; }
 #escmenu .em-x:hover { color: #fff2d0; border-color: #e0c070; }
+
+/* ---- the Skills window, restyled from the user's design concept (18 Nov 2026; Dark fantasy only: .skw) ---- */
+/* the chamfered gilt frame, drawn on the window itself with its dark inside (frame-fill.webp), so it holds when the window scrolls */
+.gwin.center.skw { width: min(1244px, 97vw); border: 32px solid transparent; border-image: url(/img/quests/frame-fill.webp) 44 fill / 32px round; background: none; box-shadow: none; filter: drop-shadow(0 14px 30px #000b); }
+.skw .gwh { padding: 2px 4px 12px; border-bottom: 1px solid #4e3d26; background: none; }
+.skw .sk-tabs { gap: 6px; } .skw .sk-tabs button { padding: 9px 16px; white-space: nowrap; }
+.skw .sk-pts span { white-space: nowrap; }
+.skw .sk-side { background: none; } .skw .sk-banner { display: none !important; }
+/* Skills tab: the cards on the left; the passive tree overview and the Skill Tree card on the right */
+.skw .sk-skills { grid-template-columns: 1fr 380px; }
+.skw .sk-card { grid-template-columns: 72px 1fr; grid-template-rows: auto auto auto 1fr auto; min-height: 0; padding: 10px 12px 12px; border-color: #4e3d26; box-shadow: inset 0 0 0 3px #0a0908, inset 0 0 0 4px #2e251a, inset 0 0 14px #000; }
+.skw .sk-card.known { border-color: #8a6a3a; } .skw .sk-card.mast { border-color: #a8874e; }
+.skw .sk-ic { width: 72px; height: 72px; padding: 0; overflow: hidden; } .skw .sk-ic .skart { width: 100%; height: 100%; object-fit: cover; display: block; }
+.skw .sk-name { align-self: end; font-size: 16px; } .skw .sk-rank { font-size: 14px; color: #d8ccb2; }
+.skw .sk-dots { display: flex; gap: 6px; margin-top: 4px; } .skw .sk-dots i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #a8874e; background: #0a0907; }
+.skw .sk-dots i.on { border-color: #f0d080; background: radial-gradient(circle at 40% 35%, #fff0b0, #d9a030 60%, #8a5a10); box-shadow: 0 0 6px #e0b04a88; }
+.skw .sk-desc { margin-top: 10px; font-size: 14px; line-height: 1.4; color: #d8ccb2; }
+.skw .sk-up { justify-self: stretch; justify-content: center; margin-top: 10px; padding: 7px 10px; font-size: 13.5px; }
+.skw .sk-up.mast:disabled { color: #f0d49a; border-color: #8a6a3a; background: linear-gradient(#211a12, #120e0a); }
+.skw .sk-minitree { display: flex; flex-direction: column; gap: 12px; padding-left: 16px; }
+.skw .sk-ovbox { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 1px solid #4e3d26; background: #0a0907; box-shadow: inset 0 0 16px #000; }
+.skw .sk-ovbox .sk-tree .ptree { max-width: 330px; }
+.skw .sk-open { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 10px; border: 1px solid #a8874e; border-radius: 3px; background: linear-gradient(#2a2117, #17120c); color: #f6e4b8; font: 600 15px 'Cinzel', serif; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; }
+.skw .sk-open:hover { border-color: #e0c070; color: #fff2d0; } .skw .sk-open .mi { font-size: 18px; color: #e0bd6a; }
+.skw .sk-stcard { position: relative; overflow: hidden; padding: 14px 14px 12px; border: 1px solid #4e3d26; background: #0a0907; box-shadow: inset 0 0 16px #000; }
+.skw .sk-start { position: absolute; right: -10px; top: -14px; width: 150px; height: 150px; opacity: .55; -webkit-mask: radial-gradient(circle at 60% 40%, #000 30%, transparent 70%); mask: radial-gradient(circle at 60% 40%, #000 30%, transparent 70%); pointer-events: none; }
+.skw .sk-start img, .skw .sk-start svg { width: 100%; height: 100%; object-fit: cover; }
+.skw .sk-stcard > * { position: relative; } .skw .sk-stcard .sk-start { position: absolute; }
+.skw .sk-stcard .sk-head { margin-bottom: 14px; }
+/* the footer: your learned skills, numbered, to drag to the hotbar; the three saved loadouts on the right */
+.skw .sk-foot > span { flex: none; }
+.skw .sk-fskills { display: flex; gap: 8px; flex: 1; flex-wrap: wrap; padding: 0 10px; border-right: 1px solid #3a3022; }
+.skw .sk-fs { position: relative; width: 50px; height: 50px; border: 1px solid #8a6a3a; background: radial-gradient(#1a1610, #070605); cursor: grab; }
+.skw .sk-fs:hover { border-color: #e0c070; box-shadow: 0 0 8px #c8a25a55; }
+.skw .sk-fs img, .skw .sk-fs svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.skw .sk-fs i { position: absolute; left: -1px; top: -1px; z-index: 1; padding: 0 5px; font: 600 11px/16px 'Cinzel', serif; font-style: normal; color: #f0dcae; background: #0a0907; border: 1px solid #8a6a3a; }
+/* Passive Tree tab: the legend lives in the panel on the right ("Choose a passive"), the footer keeps pan / zoom / reset */
+.skw .pt-chips { display: none; }
+.skw .pt-empty { padding: 34px 14px 18px; text-align: center; } .skw .pt-empty .mi { font-size: 46px; color: #c8a25a; }
+.skw .pt-empty h3 { margin: 14px 0 6px; font: 600 21px 'Cinzel', serif; letter-spacing: 1px; text-transform: uppercase; color: #f0dcae; }
+.skw .pt-empty p { color: #c8bfa8; font-size: 15px; }
+.skw .pt-empty .pt-pts { margin: 18px 0 0; padding: 14px 0; border-top: 1px solid #3a3022; border-bottom: 1px solid #3a3022; font-size: 18px; color: #f2d24a; }
+.skw .pt-legend2 { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; text-align: left; }
+.skw .pt-legend2 div { display: grid; grid-template-columns: 30px 90px 1fr; align-items: center; gap: 10px; } .skw .pt-legend2 b { font-weight: 500; color: #f0e4c8; font-size: 15.5px; } .skw .pt-legend2 small { color: #a99b80; font-size: 13px; }
+.skw .pt-legend2 i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; }
+.skw .pt-legend2 i.got { background: radial-gradient(#8ac8ff, #2a6ad0); border: 2px solid #e8c890; } .skw .pt-legend2 i.av { border: 2px solid #f0d890; background: #0b0a08; }
+.skw .pt-legend2 i.lk { border: 1.5px solid #5a4a32; background: #14110d; color: #a99b80; font-size: 11px; }
+/* Skill Tree tab: the class sidebar stays, as on the other tabs */
+.skw .sk-body.paths { grid-template-columns: 190px 1fr; } .skw .sk-body.paths .sk-side { display: flex; }
+/* fitting it on a 1440 × 900 screen: a little wider and higher, a slimmer frame, a tighter header; the Skill Tree tab's
+   sidebar is slimmer so the four element columns keep room for their names */
+.gwin.center.skw { width: min(1340px, 97vw); top: 30px; max-height: calc(100vh - 36px - 168px * var(--hs)); border-width: 26px; border-image-width: 26px; }
+.skw .sk-crest { width: 34px; height: 40px; font-size: 28px; } .skw .sk-title { font-size: 21px; padding-right: 12px; }
+.skw .gwh > span { gap: 10px; }
+.skw .sk-tabs button { padding: 8px 13px; font-size: 14px; gap: 7px; }
+.skw .sk-pts { gap: 6px; margin-right: 8px; } .skw .sk-pts span { padding: 5px 11px; font-size: 13px; }
+.skw .sk-skills .ptv { max-width: 270px; }
+.skw .sk-body.paths { grid-template-columns: 150px 1fr; } .skw .sk-body.paths .sk-classes button { padding: 12px 12px; gap: 8px; font-size: 15px; } .skw .sk-body.paths .sk-side .h { padding: 0 12px 10px; font-size: 13px; }
+.skw .pt-legend2 i.lk svg { width: 12px; height: 12px; }
+/* heights: the overview tree and the big passive map take what the screen leaves, so the window doesn't scroll */
+.skw .sk-skills .ptv { max-width: max(180px, min(260px, calc(100vh - 168px * var(--hs) - 500px))); }
+.skw .sk-stcard { padding: 10px 12px; } .skw .sk-stcard .sk-head { margin-bottom: 10px; } .skw .sk-minitree { gap: 10px; }
+.skw .sk-minitree > .sk-head, .skw .sk-skills > .sk-col > .sk-head { margin-bottom: 8px; }
+.skw .pt-map .ptv.big { height: max(320px, min(560px, calc(100vh - 168px * var(--hs) - 372px))); }
+.skw .sk-pane { padding: 12px 16px; }
+.skw .sk-skills .ptv { max-width: max(170px, min(260px, calc(100vh - 168px * var(--hs) - 565px))); }
+.skw .sk-open { padding: 8px; font-size: 14px; } .skw .sk-ovbox { gap: 8px; padding: 8px; }
+.skw .sk-minitree > .sk-head p { font-size: 13px; }
+.skw .sk-foot { margin: 0 16px 2px; padding: 7px 14px; }
+.skw .sk-body.paths .sk-paths { padding: 6px 16px 6px; }
+.skw .sk-legend { display: none !important; }
+.skw .sk-skills .ptv { max-width: max(170px, min(270px, calc(100vh - 168px * var(--hs) - 500px))); }
+/* many skills: the card grid scrolls inside its column (the window, the overview and the loadout strip stay put);
+   a card shows three lines of its description, the whole of it is in the tooltip */
+.skw .sk-grid { max-height: max(230px, calc(100vh - 168px * var(--hs) - 300px)); overflow-y: auto; padding-right: 4px; scrollbar-width: thin; scrollbar-color: #6a5636 transparent; align-content: start; }
+.skw .sk-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
