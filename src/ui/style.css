@@ -1670,3 +1670,5 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 .world-dark .hb-stam.low .fill { background: linear-gradient(#ff8a6a, #c42a1c 60%, #6a0e08); }
 .world-dark .hb-stam.shake { animation: stamflash-dk .45s ease-out; }
 @keyframes stamflash-dk { 25% { box-shadow: 0 0 0 1px #ff7a5a, 0 0 16px #ff3a1a, 0 2px 6px #000a; filter: brightness(1.5); } }
+/* the target and buffs sit just above the right panel (Quests, PvP, Town), as wide as it (18 Nov 2026, the user's request) */
+.world-dark .hb-info { right: -13px; bottom: calc(100% + 13px + 8px); width: calc(100% + 26px); }
