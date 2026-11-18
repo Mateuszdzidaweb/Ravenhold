@@ -478,7 +478,7 @@ export function dropLevel(plvl) {
   return Math.max(1, plvl);
 }
 // loot from an enemy of level `elvl`: gold by its level; items by the killer's level (`plvl`, dropLevel), else within ±3 of the enemy's
-export const POTION_DROP = 1.2;   // potions drop this many times as often as they used to
+export const POTION_DROP = 4;   // potions drop this many times as often as they used to (1.2 until 18 Nov 2026; the user: more potions)
 export const GOLD_DROP = 0.6, GEAR_DROP = [0.6, 0.75];   // creatures' gold and gear (normal, elite), lowered 18 Nov 2026
 export function rollLoot(elvl, { elite = false, mf = 0, gf = 0, cls, plvl = 0 } = {}) {
   const drops = [];
@@ -492,7 +492,8 @@ export function rollLoot(elvl, { elite = false, mf = 0, gf = 0, cls, plvl = 0 } 
     if (Math.random() < 0.15) drops.push({ item: genPotion(Math.random() < 0.6 ? 'hp_potion' : 'mp_potion', 1) });
     else if (Math.random() < GEAR_DROP[elite ? 1 : 0]) drops.push({ item: genItem(ilvl, { mf: mf + (elite ? 40 : 0), cls }) });
   }
-  // potions drop 20% more often (13 Nov 2026): the extra is its own roll, so items don't drop any less
+  // potions drop more often (POTION_DROP: 20% more from 13 Nov 2026, four times as often from 18 Nov): the extra is its own
+  // roll, so items don't drop any less. A normal kill: about 7%; an elite: one potion 75% of the time
   const potionBase = elite ? 0.15 + 0.25 * 0.15 : itemChance * 0.15;
   if (Math.random() < potionBase * (POTION_DROP - 1)) drops.push({ item: genPotion(Math.random() < 0.6 ? 'hp_potion' : 'mp_potion', 1) });
   if (Math.random() < (elite ? STONE_DROP.elite : STONE_DROP.creature)) drops.push(...stoneDrops(1));   // now and then a crafting stone
