@@ -311,7 +311,9 @@ export class Sim {
     const d = e.def;
     if (!e.aggro && !e.returning) {
       let best = null, bd = d.aggro;
-      for (const p of this.targets) if (p.hp > 0 && p.zone === e.zone) { const dd = dist(p, e); if (dd < bd) { bd = dd; best = p; } }
+      // on the main map (18 Nov 2026, the user): creatures leave players alone until attacked (damage() makes them, and
+      // their pack, fight back); they still go for someone you escort. In the dungeons they attack on sight, as before.
+      for (const p of this.targets) if (p.hp > 0 && p.zone === e.zone && (e.dg || p.kind !== 'player')) { const dd = dist(p, e); if (dd < bd) { bd = dd; best = p; } }
       if (best) this.engage(e, best.id);
       else if (!e.dg && (e.scaleT -= dt) <= 0 && e.hp >= e.maxHp) {   // to the level of the nearest player (see scaleTo)
         e.scaleT = 1; let near = null, nd = SCALE_NEAR;
