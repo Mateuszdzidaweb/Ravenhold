@@ -265,7 +265,7 @@ export function makeMeshyHero(lookId) {
   function endSeq() { if (cur) cur.fadeOut(0.22); cur = null; seq = null; }
   function play(list, kind) {
     if (state.dead) return true;
-    upperOnly = speedS > 0.4; seq = list; segI = 0; seqStart = clock; seq.kind = kind; startSeg(); state.combat = 4; return true;
+    upperOnly = kind !== 'roll' && speedS > 0.4; seq = list; segI = 0; seqStart = clock; seq.kind = kind; startSeg(); state.combat = 4; return true;   // a roll is always the whole body (18 Nov 2026: rolling from a run only moved his arms; the legs kept running)
   }
   const bowShot = (dur = 0.5) => {
     // rapid fire (Barrage): still at full draw from the last arrow, so just loose again

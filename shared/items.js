@@ -450,7 +450,9 @@ export function forged(it, up = upOf(it)) {
 }
 
 export const sellPrice = it => it.slot === 'stone' ? 0 : Math.max(1, Math.floor((it.value || 1) * (it.slot === 'potion' ? 0.4 * (it.qty || 1) : 0.25 * (1 + 0.15 * upOf(it)))));
-export const buyPrice = it => it.slot === 'potion' ? POTION_TIERS[potionTier(it) - 1].price[it.base] : Math.max(5, Math.round(it.value * 1.0));
+// gear in the shops costs 2.5 times its value (18 Nov 2026, the user: too cheap; the quests alone paid for a dozen Rares by level 22); potions keep their prices
+export const GEAR_PRICE = 2.5;
+export const buyPrice = it => it.slot === 'potion' ? POTION_TIERS[potionTier(it) - 1].price[it.base] : Math.max(5, Math.round(it.value * GEAR_PRICE));
 export const canEquip = (it, cls, level) => it && !isStack(it) && (it.cls === 'any' || it.cls === cls) && level >= it.lvl;
 
 // human-readable stat lines for tooltips

@@ -15,7 +15,7 @@ Take work in town → walk out of the gate → fight → earn experience and lev
 | 1–5 | Use the skill on that slot (5 added 18 Nov 2026) |
 | Q / E | Healing potion / mana potion |
 | Mouse wheel | Zoom. Hold it and drag to turn the camera (sideways, all the way round) and tilt it (up and down, 41°–74°); double-click it for the usual view. Outdoors only; the cursor turns into two arrows while you drag (Dark fantasy, 18 Nov 2026) |
-| Space | Dodge roll towards the cursor (about 3.8 m; you can't be hit while rolling; 1.1 s cooldown; costs 40 stamina) |
+| Space | Dodge roll towards the cursor (about 3.8 m; you can't be hit while rolling; 1.1 s cooldown; costs 40 stamina). Works standing, walking, running or fighting; the dive-roll always plays on the whole body (18 Nov 2026: from a run only the arms moved, so it didn't look like a roll) |
 | I (or C) | Character and inventory |
 | K | Active skill tree |
 | P | Passive tree |
