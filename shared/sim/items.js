@@ -110,6 +110,7 @@ export class ItemsPart {
       const V = nearVendor(m.v); if (!V) return;
       // Mira's potions: [Small healing, Small mana, Medium healing, Medium mana, Large healing, Large mana]
       const tier = V.kind === 'potions' ? (m.i >> 1) + 1 : 0, it = V.kind === 'potions' ? POTION_TIERS[tier - 1] && genPotion(m.i % 2 ? 'mp_potion' : 'hp_potion', 1, tier) : p.vendor[m.i]; if (!it) return;
+      if (V.kind !== 'potions' && m.uid != null && it.uid !== m.uid) { this.events.push({ e: 'deny', id: p.id, msg: 'That item has just gone from the stock' }); return; }   // the shop names the item it showed (17 Nov 2026)
       if (tier && p.level < POTION_TIERS[tier - 1].lvl) { this.events.push({ e: 'deny', id: p.id, msg: `${POTION_TIERS[tier - 1].size} bottles from level ${POTION_TIERS[tier - 1].lvl}` }); return; }
       const price = buyPrice(it); if (p.gold < price) { this.events.push({ e: 'deny', id: p.id, msg: 'Not enough gold' }); return; }
       if (this.addToInv(p, it) !== true) { this.events.push({ e: 'deny', id: p.id, msg: it.slot === 'potion' ? `Your belt holds ${beltCap(p.equip, it.base)} ${it.base === 'hp_potion' ? 'healing' : 'mana'} potions` : 'Inventory full' }); return; }

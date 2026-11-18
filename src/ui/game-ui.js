@@ -397,6 +397,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       else if (to) send({ t: 'inv', op: 'move', a: payload.from, b: to });
       else if (cell?.dataset.drop === 'anvil' && payload.item && !stone) { S.forge = { uid: payload.item.uid, res: null }; render(); }   // onto Oswin's anvil
       else if (cell?.dataset.drop === 'vendor' && payload.from.c === 'inv' && S.vendor) send({ t: 'inv', op: 'sell', v: S.vendor.id, i: payload.from.i });
+      else if (cell?.dataset.drop === 'sellzone' && payload.from.c === 'inv' && payload.item) { SH.sellUid = payload.item.uid; render(); }   // the shop's sell area: see what it's worth first
       else if (t?.id === 'game') send({ t: 'inv', op: 'drop', a: payload.from });
     };
     addEventListener('pointermove', mv); addEventListener('pointerup', up);
@@ -556,19 +557,22 @@ export function createGameUI({ send, notify, getHover, getMe }) {
 
   // ---------------- vendor window
   const DARK_SMITH = () => THEME.id === 'dark' && S.vendor?.id === 'smith';
+  const DARK_SHOP = () => THEME.id === 'dark' && !!S.vendor && S.vendor.kind !== 'stash';   // Oswin's and Mira's windows, Dark fantasy (17 Nov 2026: one look for both)
   function openVendor(v) { S.vendor = v; S.venTab = 'shop'; const hs = wVen.querySelector('.gwh span');
     if (v.kind === 'stash') { CW.tab = 'inv'; S.stTab = Math.min(S.stTab | 0, (S.me?.stash?.length || 1) - 1); S.stBuy = false; }   // the bag beside it
-    if (THEME.id === 'dark' && v.id === 'smith') hs.innerHTML = `<i class="fl"></i><span class="ttl"><b>${esc(v.name)}</b><small>Equipment workshop</small></span><i class="fl"></i>`; else hs.textContent = v.name; wVen.classList.add('open'); place(wVen); front(wVen); if (!S.open.inv) toggle('inv'); S.open.skills = false; wSk.classList.remove('open'); render(); }
+    if (v.kind !== 'stash') { SH.filter = 'all'; SH.sel = null; SH.sellUid = null; }   // the shop starts on All, the first item chosen
+    if (THEME.id === 'dark' && v.kind !== 'stash') hs.innerHTML = `<i class="fl"></i><span class="ttl"><b>${esc(v.name)}</b><small>${v.kind === 'potions' ? 'Potions and remedies' : 'Equipment workshop'}</small></span><i class="fl"></i>`; else hs.textContent = v.name; wVen.classList.add('open'); place(wVen); front(wVen); if (!S.open.inv) toggle('inv'); S.open.skills = false; wSk.classList.remove('open'); render(); }
   function renderVendor() {
     if (!S.vendor || !S.me) return; const b = wVen.querySelector('.gwb'), me = S.me;
-    const wide = DARK_SMITH() && (S.venTab === 'forge' || S.venTab === 'salvage');   // the Salvage tab is wide too (17 Nov 2026)
-    wVen.classList.toggle('smith-dk', DARK_SMITH()); wVen.classList.toggle('fw-wide', wide);
+    const wide = DARK_SHOP();   // every Dark fantasy shop tab is wide: the shop (17 Nov 2026), the forge and salvage
+    wVen.classList.toggle('smith-dk', DARK_SHOP()); wVen.classList.toggle('fw-wide', wide);
     const hold = wide || S.vendor.kind === 'stash';   // the stash, like the wide forge, would sit under the Stats panel
     if (hold !== wVen._wide) { wVen._wide = hold; wInv.classList.toggle('fw-hold', hold); }   // the wide forge would sit under the Stats panel: tuck it away (its tab brings it back)
     wVen.classList.toggle('stash-w', S.vendor.kind === 'stash');
     if (S.vendor.kind === 'stash') return renderStash(b, me);
     if (S.vendor.id === 'smith' && S.venTab === 'forge') return renderForge(b, me);
     if (S.vendor.id === 'smith' && S.venTab === 'salvage') return renderSalvage(b, me);
+    if (DARK_SHOP()) return renderShopDark(b, me);
     const list = S.vendor.kind === 'potions' ? POTION_TIERS.flatMap((T, i) => ['hp_potion', 'mp_potion'].map(b => genPotion(b, 1, i + 1))) : me.vendor;   // Small, Medium, Large: [hp, mp] each
     b.innerHTML = `<div class="vhint">${S.vendor.kind === 'potions' ? `Potions and remedies. Your belt holds ${beltCap(S.me?.equip, 'hp_potion')} healing and ${beltCap(S.me?.equip, 'mp_potion')} mana potions; a bigger bottle becomes your size, and the potions you find come in it.` : `Stock changes every time you gain a level.${AUTO_CMP ? '' : ' Click an item to buy it or compare it with yours.'}`} ${AUTO_CMP || S.vendor.kind === 'potions' ? 'Click to buy · right-click' : 'Right-click'} or drag your items here to sell.</div>
       <div class="vgrid" data-drop="vendor">${list.map((it, i) => { const lock = it.slot === 'potion' && me.level < it.lvl; return `<div class="vcell${lock ? ' locked' : ''}" data-i="${i}">${cellHtml(it)}${lock ? `<i class="lockv">Lv ${it.lvl}</i>` : ''}<em class="${me.gold >= buyPrice(it) && !lock ? '' : 'bad'}">${buyPrice(it)}</em></div>`; }).join('') || '<div class="vhint">Sold out — come back after your next level.</div>'}</div>
@@ -580,6 +584,77 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       // Dark fantasy: gear opens the menu (Buy, Compare with current); potions are bought straight away
       d.addEventListener('click', e => { if (AUTO_CMP || it.slot === 'potion') return buy(); hideTip();
         itemMenu(it, 'buy', d, e, { label: `Buy for ${buyPrice(it)} gold`, ok: S.me.gold >= buyPrice(it), fn: buy }); }); });
+  }
+
+  // ---------------- the shops, Dark fantasy (17 Nov 2026, from the user's design concept; Oswin's gear and Mira's potions):
+  // "Merchant stock" on the left (filters, cards with price), a sell area under it (drop an item from the bag to see
+  // what it's worth, then Sell), and the chosen item on the right: its picture, rarity and slot, quality, a table of its
+  // numbers against what you wear in that slot, its affixes, and Buy. Buying gear names the item's uid as well as its
+  // place in the stock, so a stock that changed meanwhile can't sell you the wrong one.
+  const SH = { filter: 'all', sel: null, sellUid: null };
+  const SH_F = { gear: [['all', 'All', null], ['weapon', 'Weapons', 'sword1'], ['armour', 'Armour', 'shield'], ['acc', 'Accessories', 'amulet']], potions: [['all', 'All', null], ['hp', 'Healing', 'hp_potion'], ['mp', 'Mana', 'mp_potion']] };
+  const shopKind = it => it.slot === 'potion' ? (it.base === 'hp_potion' ? 'hp' : 'mp') : it.slot === 'weapon' ? 'weapon' : it.slot === 'amulet' || it.slot === 'belt' ? 'acc' : 'armour';
+  const SLOT_NAME = { weapon: 'Weapon', offhand: 'Shield', helmet: 'Head', body: 'Body', gloves: 'Hands', boots: 'Feet', amulet: 'Neck', belt: 'Waist', potion: 'Potion' };
+  // the selected item against what you wear in its slot: [icon, label, worn, this, difference, decimals]
+  function shopRows(it, cur) {
+    const a = forged(it), c = cur ? forged(cur) : null, rows = [], B = BASES[it.base] || {};
+    if (it.stats?.dmgMin != null) { const avg = x => (x.dmgMin + x.dmgMax) / 2;
+      rows.push([icon('sword1'), 'Damage', c?.dmgMin != null ? `${c.dmgMin}–${c.dmgMax}` : '—', `${a.dmgMin}–${a.dmgMax}`, c?.dmgMin != null ? Math.round(avg(a) - avg(c)) : null, 0]);
+      rows.push([ui(MI.bolt), 'Attacks/s', cur?.stats?.aps != null ? cur.stats.aps.toFixed(2) : '—', it.stats.aps.toFixed(2), cur?.stats?.aps != null ? it.stats.aps - cur.stats.aps : null, 2]); }
+    if (B.armor) rows.push([icon('shield'), 'Armour', c?.armor ?? '—', a.armor, c?.armor != null ? a.armor - c.armor : null, 0]);
+    if (B.block) rows.push([icon('shield'), 'Block', cur?.stats?.block != null ? cur.stats.block + '%' : '—', B.block + '%', cur?.stats?.block != null ? B.block - cur.stats.block : null, 0]);
+    const q = itemQuality(it), cq = cur ? itemQuality(cur) : null;
+    if (q != null) rows.push([ui(MI.star), 'Quality', cq != null ? cq + '%' : '—', q + '%', cq != null ? q - cq : null, 0]);
+    return rows;
+  }
+  const delta = (d, dec) => d == null ? '' : Math.abs(d) < 1e-9 ? '<i class="d0">±0</i>' : `<i class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(dec)}</i>`;
+  function renderShopDark(b, me) {
+    const pots = S.vendor.kind === 'potions', list = pots ? POTION_TIERS.flatMap((T, i) => ['hp_potion', 'mp_potion'].map(x => genPotion(x, 1, i + 1))) : me.vendor || [];
+    const F = SH_F[pots ? 'potions' : 'gear'], shown = list.map((it, i) => ({ it, i })).filter(x => SH.filter === 'all' || shopKind(x.it) === SH.filter);
+    const key = x => pots ? x.i : x.it.uid;   // potions are chosen by place (they're made fresh), gear by uid (the stock changes)
+    let sel = shown.find(x => key(x) === SH.sel) || shown[0] || null; SH.sel = sel ? key(sel) : null;
+    const locked = it => it.slot === 'potion' ? me.level < it.lvl : !canEquip(it, me.cls, me.level);
+    const card = x => { const it = x.it, price = buyPrice(it), lk = it.slot === 'potion' && me.level < it.lvl;
+      return `<div class="sh-card${sel && key(sel) === key(x) ? ' on' : ''}${lk ? ' locked' : ''}" data-i="${x.i}"><div class="sh-ic">${art(it)}</div><div class="sh-tx"><b style="color:${it.slot === 'potion' ? '#e8dcc0' : RARITY[it.rarity | 0].color}">${esc(itemName(it))}</b>
+        <span class="pr${me.gold >= price ? '' : ' bad'}">${icon('gold')}${price.toLocaleString('en-US')}</span>${lk ? `<em class="lv">Level ${it.lvl}</em>` : locked(it) ? `<em class="lv">${it.lvl > me.level ? 'Level ' + it.lvl : it.cls !== 'any' ? CLASSES[it.cls]?.name + ' only' : ''}</em>` : ''}</div></div>`; };
+    // the sell area: an item dropped there (still in the bag) shows its price, then Sell
+    const sellIt = SH.sellUid && me.inv.find(x => x?.uid === SH.sellUid); if (!sellIt) SH.sellUid = null;
+    const sellBox = sellIt ? `<div class="sh-sell has" data-drop="sellzone"><div class="sh-ic">${art(sellIt)}</div><div class="sh-st"><b style="color:${sellIt.slot === 'potion' ? '#e8dcc0' : RARITY[sellIt.rarity | 0].color}">${esc(itemName(sellIt))}</b>
+        <span>${sellIt.slot === 'stone' ? 'Crafting stones can\'t be sold.' : `Sells for ${icon('gold')}<b>${sellPrice(sellIt).toLocaleString('en-US')}</b> gold`}</span></div><div class="sh-sb">${sellIt.slot === 'stone' ? '' : '<button class="sh-sellgo">Sell</button>'}<button class="sh-sellx" title="Put it back">✕</button></div></div>`
+      : `<div class="sh-sell" data-drop="sellzone">${ui(MI.bag)}<div class="sh-st"><b>Sell ${pots ? 'items' : 'equipment'}</b><span>Drag an item from your bag here to see what it's worth. Right-click one to sell it at once.</span></div></div>`;
+    // the chosen item
+    let side = '<div class="sh-none">Choose an item to see it here.</div>';
+    if (sel) { const it = sel.it, price = buyPrice(it), cur = it.slot !== 'potion' ? me.equip?.[it.slot] : null, q = itemQuality(it), lk = locked(it);
+      const lines = it.slot === 'potion' ? [] : itemLines(it).filter(l => !l.base);
+      const rows = it.slot === 'potion' ? [] : shopRows(it, cur);
+      const potInfo = it.slot === 'potion' ? `<p class="sh-pot">${esc(itemLines(it)[0])}.</p><p class="sh-pot dim">Your belt holds ${beltCap(me.equip, it.base)} ${it.base === 'hp_potion' ? 'healing' : 'mana'} potions. Buying a bigger bottle makes it your size: the potions you find come in it too.${me.ptier?.[it.base] ? ` Your size now: <b>${POTION_TIERS[me.ptier[it.base] - 1].size}</b>.` : ''}</p>` : '';
+      const why = it.slot === 'potion' ? (lk ? `Bottles this size from level ${it.lvl}.` : '') : it.cls !== 'any' && it.cls !== me.cls ? `${CLASSES[it.cls]?.name} only: you can't wear it.` : it.lvl > me.level ? `Requires level ${it.lvl}.` : '';
+      side = `<div class="sh-show${pots ? ' herb' : ''}"><div class="sh-big">${art(it)}</div></div>
+        <div class="sh-det"><div class="sh-head"><div><h3 style="color:${it.slot === 'potion' ? '#f0e2bc' : RARITY[it.rarity | 0].color}">${esc(itemName(it))}</h3>
+          <p class="sh-kind">${it.slot === 'potion' ? 'Potion' : `<span style="color:${RARITY[it.rarity | 0].color}">${it.set ? 'Set' : RARITY[it.rarity | 0].name}</span> · ${SLOT_NAME[it.slot] || ''} · Level ${it.lvl}`}</p></div>${q != null ? `<span class="sh-q">Quality ${q}%</span>` : ''}</div>
+          ${rows.length ? `<table class="sh-cmp"><tr><th>Stat</th><th>Equipped</th><th>Selected</th></tr>${rows.map(([ic, l, w, v, d, dec]) => `<tr><td>${ic}${l}</td><td>${w}</td><td><b>${v}</b>${delta(d, dec)}</td></tr>`).join('')}</table>` : ''}
+          ${lines.length ? `<div class="sh-aff">${lines.map(l => l.special ? `<div class="tleg">${esc(l.t)}</div>` : `<div${l.el ? ` style="color:${ELEMENTS[l.el].col}"` : ''}>${tierTag(l.tier)}${esc(l.t)}</div>`).join('')}</div>` : ''}${potInfo}
+          ${why ? `<p class="sh-why">${why}</p>` : ''}
+          <div class="sh-price"><span>Price</span><b class="${me.gold >= price ? '' : 'bad'}">${icon('gold')}${price.toLocaleString('en-US')}</b></div>
+          <button class="sh-buy"${me.gold >= price && !(it.slot === 'potion' && lk) ? '' : ' disabled'}>${me.gold >= price ? `Buy for ${price.toLocaleString('en-US')} gold` : 'Not enough gold'}</button>
+          <p class="sh-fine">${pots ? 'It goes on your belt.' : 'It goes into your bag.'}${!pots ? ' New stock when you gain a level.' : ''}</p></div>`; }
+    b.innerHTML = (S.vendor.id === 'smith' ? venTabs() : '') + `<div class="sh-main">
+      <div class="sh-left">
+        <div class="sh-top"><h3>Merchant stock</h3><span>${pots ? 'Small, Medium and Large bottles' : 'New stock when you gain a level'}</span></div>
+        <div class="sh-filt">${F.map(([k, t, ic]) => `<button data-f="${k}" class="${SH.filter === k ? 'sel' : ''}">${ic ? icon(ic) : ''}${t}</button>`).join('')}</div>
+        <div class="sh-grid">${shown.map(card).join('') || `<p class="sh-empty">${list.length ? 'Nothing of that kind in stock.' : 'Sold out — come back after your next level.'}</p>`}</div>
+        ${sellBox}
+      </div>
+      <div class="sh-right">${side}</div></div>
+      ${goldLine(me)}`;
+    if (S.vendor.id === 'smith') bindVenTabs(b);
+    b.querySelectorAll('.sh-filt button').forEach(x => x.onclick = () => { SH.filter = x.dataset.f; SH.sel = null; render(); });
+    b.querySelectorAll('.sh-card').forEach(d => { const x = list[+d.dataset.i], k = pots ? +d.dataset.i : x.uid;
+      d.addEventListener('pointerenter', e => showItemTip(x, e, 'buy')); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
+      d.addEventListener('click', () => { SH.sel = k; render(); }); });
+    const buyB = b.querySelector('.sh-buy'); if (buyB && sel) buyB.onclick = () => send({ t: 'inv', op: 'buy', v: S.vendor.id, i: sel.i, ...(pots ? {} : { uid: sel.it.uid }) });
+    const sg = b.querySelector('.sh-sellgo'); if (sg) sg.onclick = () => { const i = me.inv.findIndex(x => x?.uid === SH.sellUid); SH.sellUid = null; if (i >= 0) send({ t: 'inv', op: 'sell', v: S.vendor.id, i }); };
+    const sx = b.querySelector('.sh-sellx'); if (sx) sx.onclick = () => { SH.sellUid = null; render(); };
   }
 
   // ---------------- the stash (17 Nov 2026; rules in shared/items.js and Sim): tabs of STASH_SIZE cells, shared by an
@@ -600,7 +675,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // ---------------- the forge (a tab at Oswin the Smith; rules in shared/items.js FORGE, the roll on the server)
   const venTabs = () => `<div class="vtabs"><button data-t="shop" class="${S.venTab !== 'forge' && S.venTab !== 'salvage' ? 'sel' : ''}">Shop</button><button data-t="forge" class="${S.venTab === 'forge' ? 'sel' : ''}">Forge</button><button data-t="salvage" class="${S.venTab === 'salvage' ? 'sel' : ''}">Salvage</button></div>`;
   // gold and salvage materials, shown together under the bag, the shop and the forge
-  const goldLine = me => DARK_SMITH() ? `<div class="goldline fw-foot"><span>${icon('gold')}<b>${(me.gold || 0).toLocaleString('en-US')}</b> Gold</span><i></i><span class="mats" title="${MATS.scrap.desc}">${icon('scrap')}<b>${(me.mats?.scrap || 0).toLocaleString('en-US')}</b> ${MATS.scrap.name}</span><i></i><span class="mats g" title="${MATS.gstone.desc}">${icon('gstone')}<b>${me.mats?.gstone || 0}</b> ${MATS.gstone.name}${(me.mats?.gstone || 0) === 1 ? '' : 's'}</span></div>`
+  const goldLine = me => DARK_SHOP() ? `<div class="goldline fw-foot"><span>${icon('gold')}<b>${(me.gold || 0).toLocaleString('en-US')}</b> Gold</span><i></i><span class="mats" title="${MATS.scrap.desc}">${icon('scrap')}<b>${(me.mats?.scrap || 0).toLocaleString('en-US')}</b> ${MATS.scrap.name}</span><i></i><span class="mats g" title="${MATS.gstone.desc}">${icon('gstone')}<b>${me.mats?.gstone || 0}</b> ${MATS.gstone.name}${(me.mats?.gstone || 0) === 1 ? '' : 's'}</span></div>`
     : `<div class="goldline">${icon('gold')}<b>${me.gold}</b> gold<span class="mats" title="${MATS.scrap.desc}">${icon('scrap')}<b>${me.mats?.scrap || 0}</b> ${MATS.scrap.name}</span><span class="mats g" title="${MATS.gstone.desc}">${icon('gstone')}<b>${me.mats?.gstone || 0}</b> ${MATS.gstone.name}${(me.mats?.gstone || 0) === 1 ? '' : 's'}</span></div>`;
   const bindVenTabs = b => b.querySelectorAll('.vtabs button').forEach(t => t.addEventListener('click', () => { S.venTab = t.dataset.t; hideTip(); render(); }));
   const findItem = uid => { const me = S.me; for (const s of SLOTS) if (me.equip[s]?.uid === uid) return { it: me.equip[s], at: { c: 'eq', i: s } };

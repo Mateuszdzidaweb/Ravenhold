@@ -60,6 +60,12 @@ Chests, slots, belts, potions, rarity, affixes, drops, vendors, Uniques, Legenda
   - **Mira the Herbalist:** healing potions (15 gold) and mana potions (12 gold).
   - Selling pays 25% of an item's value: right-click it in the bag, or drag it onto the vendor window.
 
+- **The shops, redone (17 Nov 2026, from the user's design concept; Dark fantasy, `renderShopDark` in `src/ui/game-ui.js`):** Oswin's Shop tab and Mira's potions share one wide layout.
+  - **Left, "Merchant stock":** filters (Oswin: All, Weapons, Armour, Accessories; Mira: All, Healing, Mana) and the stock as cards: picture, name in its rarity's colour, price (red if you can't afford it), and the level or class it needs in red. Clicking a card chooses it; hovering shows the full tooltip.
+  - **The sell area** under the stock: drop an item from your bag there to see what it sells for, then **Sell** (✕ puts it back). Right-clicking a bag item still sells it at once, and a sale now logs "Sold for N gold".
+  - **Right, the chosen item:** a large picture (on the workshop; a green glow at Mira's), its name, rarity, slot and level, a quality badge, and a table of **Equipped vs Selected** for damage and attacks per second, armour, block and quality, with the difference in green or red. Its affixes follow, with tiers and any Legendary effect, then what stops you wearing it (class or level), the price, and **Buy for N gold**. Potions show what they restore, the belt's room and your bottle size.
+  - **Server:** buying gear sends the item's uid too, and the server refuses if it's no longer at that place in the stock (`invOp` 'buy' in `shared/sim/items.js`).
+  - **Other themes:** they keep the old grids.
 - **Gear that follows the archer's skill tree (14 Nov 2026; `AFFIXES` in `shared/items.js`):** 16 elemental affixes. They roll only on items found by archers (or for no class), mostly on bows, crossbows, gloves, helmets and necklaces, and less often than the general ones (`w` weights):
   - for each element: +% damage; "ignores X% of enemy resistance" against the creatures that resist 25%; "+1 to <element> skills", which raises the rank the skill fires at
   - Fire: Ignites last longer (the same damage per second, for longer)

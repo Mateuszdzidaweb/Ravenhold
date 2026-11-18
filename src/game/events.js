@@ -36,7 +36,7 @@ export function handleEvent(e) {
     case 'dodge': if (v) game.floatText(game.headPos(v, 2.2), 'Dodge', 'xp'); break;
     case 'block': if (v) { game.snd.play('block', v); game.floatText(game.headPos(v, 2.2), 'Block', 'dmg'); game.fx.sparks(game.headPos(v, 1.2), 10); } break;
     case 'mana': if (mine) game.snd.ui('potion'); if (v) game.floatText(game.headPos(v, 2.1), '+' + e.amt + ' mana', 'xp'); break;
-    case 'gold': if (mine) { game.snd.ui('coins'); if (v) game.floatText(game.headPos(v, 2.3), `+${e.amt} gold`, 'gold'); game.log(`Picked up <b class="gold">${e.amt} gold</b>`, 'loot'); } break;
+    case 'gold': if (mine) { game.snd.ui('coins'); if (v) game.floatText(game.headPos(v, 2.3), `+${e.amt} gold`, 'gold'); game.log(e.why === 'sold' ? `Sold for <b class="gold">${e.amt} gold</b>` : `Picked up <b class="gold">${e.amt} gold</b>`, 'loot'); } break;   // a sale said "Picked up" until 17 Nov 2026
     case 'picked': if (mine) game.snd.ui('drop', { rate: 1.3, gain: 0.6 }); if (mine) game.log(`Picked up <b style="color:${e.c || RARITY[e.r].color}">${game.esc(e.n)}</b>`); break;
     case 'stone': if (mine) { const S = STONES[e.kind], nm = `<b style="color:${RARITY[e.r]?.color}">${game.esc(e.name)}</b>`, af = e.k && AFFIXES[e.k] ? `<b>${game.esc(AFFIXES[e.k].label(e.v ?? '#'))}</b>` : '';
       game.snd.ui('anvil', { gain: 0.7, rate: e.res === 'crumble' ? 0.8 : 1.5 });
