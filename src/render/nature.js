@@ -30,7 +30,81 @@ function windLeaves(mat, uTime, flutter = 1) {
 }
 
 // ---------------------------------------------------------------- grass
-export function makeGrass({ uTime, count, accept, area, palette = 'lush', chunk = 0 }) {
+// Grass that bends when walked through (Dark fantasy, 18 Nov 2026): eight pushers, (x, 0, z, strength). Slot 0 is the hero
+// now, 1-5 the hero's last steps (springing back up with a little sway as they age), 6-7 the nearest other walkers.
+export const GRASS_PUSH = { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -9999, 0)) };
+const trail = []; let trailT = 0;
+export function grassPush(dt, hero, others = []) {
+  const P = GRASS_PUSH.value; trailT -= dt;
+  for (const t of trail) t.age += dt;
+  if (hero && trailT <= 0 && (!trail[0] || Math.hypot(trail[0].x - hero.x, trail[0].z - hero.z) > 0.35)) { trail.unshift({ x: hero.x, z: hero.z, age: 0 }); trailT = 0.09; }
+  while (trail.length > 5 || (trail.length && trail[trail.length - 1].age > 1.8)) trail.pop();
+  if (hero) P[0].set(hero.x, 0, hero.z, 1); else P[0].w = 0;
+  for (let i = 0; i < 5; i++) { const t = trail[i]; if (!t) { P[1 + i].w = 0; continue; }
+    const a = t.age + 0.12; P[1 + i].set(t.x, 0, t.z, Math.max(-0.25, Math.exp(-2.3 * a) * Math.cos(4.2 * a))); }   // springs back, overshoots a little
+  for (let i = 0; i < 2; i++) { const o = others[i]; if (o) P[6 + i].set(o.x, 0, o.z, 0.8); else P[6 + i].w = 0; }
+}
+// photographed tufts on cards (Dark fantasy, 18 Nov 2026): each clump is five cards leaning out and one upright (12 triangles), each showing one
+// of five tufts from public/img/nature/grass_tufts.webp (tools/grass_atlas.py; green on the top row, dried below)
+function makeGrassCards({ uTime, count, accept, area, tufts, chunk }) {
+  const pos = [], nor = [], uv = [], idx = [];
+  // five cards round the middle, each leaning out like a petal (seen from the high camera, upright cards were thin crosses),
+  // and one upright through the middle so the clump has no hole in it
+  for (let k = 0; k < 6; k++) {
+    const mid = k === 5, a = mid ? 0.9 : k * PI * 2 / 5 + 0.3, ox = -Math.sin(a), oz = Math.cos(a), rx = Math.cos(a), rz = Math.sin(a), tilt = mid ? 0.05 : 0.62, b = pos.length / 3;
+    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+      const out = (mid ? 0 : 0.02) + Math.sin(tilt) * v * 0.5, up = Math.cos(tilt) * v * 0.5 + v * 0.06;
+      pos.push((u - 0.5) * 0.8 * rx + ox * out, up, (u - 0.5) * 0.8 * rz + oz * out); nor.push(0, 1, 0); uv.push(u, v);
+    }
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  const g0 = new THREE.BufferGeometry();
+  g0.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g0.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g0.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g0.setIndex(idx);
+  const mat = new THREE.MeshStandardMaterial({ map: tufts, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.88 });
+  mat.onBeforeCompile = s => {
+    s.uniforms.uTime = uTime; s.uniforms.uPush = GRASS_PUSH;
+    s.vertexShader = 'uniform float uTime; uniform vec4 uPush[8]; attribute float aCell; attribute float aDry; varying float vGH;\n' + s.vertexShader
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = vec2((aCell + uv.x) / 5.0, (1.0 - aDry) * 0.5 + uv.y * 0.498); vGH = uv.y;')
+      .replace('#include <project_vertex>', `
+        vec4 wp = modelMatrix * instanceMatrix * vec4(transformed, 1.0), iw = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.);
+        float hh = uv.y * uv.y;
+        // wind: gusts rolling across the meadow, all blowing one way
+        float gust = sin(uTime * 1.6 + iw.x * 0.21 + iw.z * 0.13) * 0.6 + sin(uTime * 3.1 + iw.x * 0.9 + iw.z * 0.7) * 0.25 + 0.25;
+        wp.x += gust * 0.085 * hh; wp.z += gust * 0.05 * hh;
+        // walked through: pushed away from each pusher and pressed down, springing back behind
+        vec2 push = vec2(0.0); float press = 0.0;
+        for (int i = 0; i < 8; i++) { vec4 P = uPush[i]; vec2 d = iw.xz - P.xz; float L = length(d) + 1e-4, f = P.w * (1.0 - smoothstep(0.2, 1.15, L)); push += d / L * f; press = max(press, f); }
+        wp.xz += push * 0.38 * hh; wp.y -= press * 0.22 * uv.y * (wp.y - iw.y + 0.1);
+        vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;`);
+    s.fragmentShader = 'varying float vGH;\n' + s.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(0.5, 1.08, smoothstep(0.0, 0.7, vGH));')   // darker in the roots
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(0.15, 1.0, 0.1, 0.0)).xyz);');   // lit like the ground it grows from, from both sides
+  };
+  mat.customProgramCacheKey = () => 'grasscards';
+  const list = []; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  let tries = 0;
+  while (list.length < count && tries < count * 6) {
+    tries++;
+    const x = rr(area.minX, area.maxX), z = rr(area.minZ, area.maxZ), d = accept(x, z); if (d <= 0) continue;
+    const f = field(x, z); if (rnd() > d * (0.35 + f * 0.9)) continue;
+    const w = rr(0.55, 1.15) * (0.8 + f * 0.4), dry = rnd() < 0.05 + (1 - f) * 0.1 ? 1 : 0, cell = Math.floor(rnd() * 5);
+    q.setFromAxisAngle(Y, rr(0, PI * 2)); sc.set(w * rr(0.8, 1.25), w * rr(0.75, 1.2), w * rr(0.8, 1.25)); m4.compose(p.set(x, 0, z), q, sc);   // each clump stretched its own way
+    const t = new THREE.Color().setHSL(0, 0, (0.74 + f * 0.26) * (dry ? 0.72 : 1)).multiply(new THREE.Color(rr(0.92, 1.05), 1, rr(0.85, 1.0)));
+    list.push([m4.clone(), t, cell, dry]);
+  }
+  const grp = new THREE.Group(), cells = new Map();
+  for (const it of list) { p.setFromMatrixPosition(it[0]); const k = Math.floor(p.x / chunk) + ',' + Math.floor(p.z / chunk); (cells.get(k) || cells.set(k, []).get(k)).push(it); }
+  for (const ids of cells.values()) {
+    const g = g0.clone(), ac = new Float32Array(ids.length), ad = new Float32Array(ids.length);
+    const part = new THREE.InstancedMesh(g, mat, ids.length);
+    ids.forEach(([mm, c, cell, dry], j) => { part.setMatrixAt(j, mm); part.setColorAt(j, c); ac[j] = cell; ad[j] = dry; });
+    g.setAttribute('aCell', new THREE.InstancedBufferAttribute(ac, 1)); g.setAttribute('aDry', new THREE.InstancedBufferAttribute(ad, 1));
+    part.receiveShadow = true; part.computeBoundingSphere(); part.boundingSphere.radius += 1.2; grp.add(part);
+  }
+  g0.dispose(); return { grp, n: list.length };
+}
+export function makeGrass({ uTime, count, accept, area, palette = 'lush', chunk = 0, tufts = null }) {
+  if (tufts && chunk) return makeGrassCards({ uTime, count: Math.round(count * 1.4), accept, area, tufts, chunk }).grp;   // 40% more clumps: cards are cheap
   // one clump = 9 curved, tapering blades; uv.y = height fraction (drives wind + colour)
   const pos = [], nor = [], uv = [], col = [], idx = [];
   const P = { lush: [[0.25, 0.6, 0.1], [0.23, 0.55, 0.36]], dry: [[0.2, 0.45, 0.05], [0.18, 0.36, 0.16]],   // Dark fantasy (18 Nov 2026): olive, matching the photo meadow

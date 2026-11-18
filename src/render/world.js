@@ -230,7 +230,7 @@ export function buildWorld(T, shared) {
       if (DARK) { dt *= 1 - sampleMask(strip, x, z) * 0.85; verge = Math.max(0, 1 - Math.abs(dt - 0.32) / 0.22); }   // grass on a cart track's middle, and thicker along road edges (18 Nov 2026)
       return Math.max(0, 1 - cb * 6) * Math.max(0, 1 - dt * 1.3) * (1 + verge * 0.9);
     };
-    town.add(makeGrass({ uTime, count: Math.round(64000 * THEME.world.grass), accept, area: { minX: -34, maxX: 154, minZ: -98, maxZ: 98 }, palette: VEG, chunk: DARK ? 10 : 0 }));
+    town.add(makeGrass({ uTime, count: Math.round(64000 * THEME.world.grass), accept, area: { minX: -34, maxX: 154, minZ: -98, maxZ: 98 }, palette: VEG, chunk: DARK ? 10 : 0, tufts: DARK ? T.grassTufts : null }));
     // stones on the dirt roads (Dark fantasy, 18 Nov 2026): mostly towards the edges and in the ruts, half sunk; instanced
     // in 20 m chunks so the ones off screen aren't drawn, no shadows of their own
     if (DARK && T.rockP) {

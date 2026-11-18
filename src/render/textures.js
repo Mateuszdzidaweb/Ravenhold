@@ -74,6 +74,7 @@ export function makeTextures(opts = {}) {
   if (opts.photoNature) {
     const tl = new THREE.TextureLoader(), photo = (url, srgb) => { const t = tl.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
     for (const k of ['meadow', 'track', 'bark', 'rock']) T[k + 'P'] = { map: photo(`/img/nature/${k}_c.webp`, true), normal: photo(`/img/nature/${k}_n.webp`) };
+    T.grassTufts = photo('/img/nature/grass_tufts.webp', true); T.grassTufts.wrapS = T.grassTufts.wrapT = THREE.ClampToEdgeWrapping;   // photographed tufts (tools/grass_atlas.py)
   }
   // cobblestone: rounded setts with dark mortar and moss in the joints
   // Dark fantasy: a photo-scanned street (Poly Haven's "Cobblestone Floor 08" by Rob Tuytel, CC0; 2 m square), its colour

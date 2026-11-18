@@ -36,6 +36,8 @@ import { initSkillFx, playSkill } from './game/skill-fx.js';
 import { initLoot, lootViews, lootMin, lootShown, chestViews, syncChests, syncLoot } from './game/loot.js';
 import { createMinimap } from './ui/minimap.js';
 import { createLighting } from './game/lighting.js';
+import { grassPush } from './render/nature.js';
+const GRASS_OTHERS = [null, null];   // reused every frame
 
 // The game's shared state, for the parts of the client in their own files (split out of this file 17 Nov 2026):
 // they read and change these through `game.<name>`. Getters, so they always see the current value.
@@ -820,6 +822,12 @@ function frame(now = performance.now()) {
   renderer.shadowMap.needsUpdate = gfx.fps < 60 || (gfx.calm30 && calm) || frameNo % 2 === 0 || frameNo < 3;   // at 30 a second, every frame (the shadows still move 30 times a second)
   const dt = Math.min(0.05, clock.getDelta()); time += dt; shared.uTime.value = time;
   const mv = ents.get(myId);
+  if (THEME.id === 'dark') {   // grass bends round the hero and the two nearest moving walkers (Dark fantasy, 18 Nov 2026; src/render/nature.js)
+    const here = mv && myZone === 'town' ? mv : null; let a = null, b = null, da = 144, db = 144;
+    if (here) for (const e of ents.values()) { if (e === mv || e.zone !== 'town' || Math.abs(e.tx - e.x) + Math.abs(e.tz - e.z) < 0.02) continue;
+      const d2 = (e.x - mv.x) ** 2 + (e.z - mv.z) ** 2; if (d2 < da) { b = a; db = da; a = e; da = d2; } else if (d2 < db) { b = e; db = d2; } }
+    GRASS_OTHERS[0] = a; GRASS_OTHERS[1] = b; grassPush(dt, here, GRASS_OTHERS);
+  }
   if (mv && mv.zone !== myZone) { myZone = mv.zone;
     // building the cave takes about a second the first time: let the loading screen paint first, then build it behind it
     // building a dungeon takes about a second the first time: let the loading screen paint first, then build it behind it
