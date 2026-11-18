@@ -130,7 +130,7 @@ const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&
 // ------------------------------------------------------------------ start screen (src/ui/landing.js builds the pages; this keeps the in-game help text)
 const LOOK_COLORS = FAN ? ['#8a1a1a', '#2a2a7a', '#2f4a2a', '#d8c890'] : THEME.id === 'dark' ? ['#4a1a16', '#23303e', '#2e3428', '#2a2228'] : ['#7a1f1f', '#1f3a6a', '#2f4a2a', '#3a2a3e'];
 if (FAN) { document.querySelector('.help').innerHTML = 'LMB move / attack · hold to walk · <b>1</b> arcane bolt · <b>2</b> elixir · RMB bolt · <b>N</b> night · <b>Enter</b> chat · wheel zoom'; const sl = $('slot-pistol'); sl.title = 'Arcane Bolt — 25 mana, 11 m, 6 s cooldown'; sl.querySelector('svg').outerHTML = '<svg viewBox="0 0 48 48"><defs><radialGradient id="ab"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#b9a2ff"/><stop offset="1" stop-color="#3a1a8a" stop-opacity="0"/></radialGradient></defs><circle cx="28" cy="20" r="14" fill="url(#ab)"/><path d="M6 42 L24 24" stroke="#b9a2ff" stroke-width="3" stroke-linecap="round" opacity=".8"/><path d="M10 44 L22 30" stroke="#8a6aff" stroke-width="2" opacity=".6"/></svg>'; $('slot-potion').title = 'Healing Elixir — +45 life, 14 s cooldown'; }
-if (DARK_UI) document.querySelector('.help').innerHTML = '<b>LMB</b> move / attack · hold to walk · <b>RMB</b> and <b>1–4</b> skills · <b>Q</b> / <b>E</b> potions · <b>Space</b> roll · <b>T</b> town portal · <b>I</b> character · <b>K</b> skills · <b>P</b> passives · <b>O</b> PvP · <b>H</b> help · <b>Enter</b> chat · wheel zoom · hold the <b>wheel</b> and drag to turn and tilt the camera outdoors (double-click it to reset) · <b>Shift+F</b> effects';
+if (DARK_UI) document.querySelector('.help').innerHTML = '<b>LMB</b> move / attack · hold to walk · <b>RMB</b> and <b>1–5</b> skills · <b>Q</b> / <b>E</b> potions · <b>Space</b> roll · <b>T</b> town portal · <b>I</b> character · <b>K</b> skills · <b>P</b> passives · <b>O</b> PvP · <b>H</b> help · <b>Enter</b> chat · wheel zoom · hold the <b>wheel</b> and drag to turn and tilt the camera outdoors (double-click it to reset) · <b>Shift+F</b> effects';
 // ---- accounts, characters and the dashboard live in src/ui/landing.js; it calls back with what to play
 let landing = null;
 let loadMsg = 'Loading…', gameReady = false;
@@ -691,7 +691,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'm' || e.key === 'M') worldMap.toggle();
   else if (e.key === 'Escape') { if (dialogNpc) { $('dialog').classList.remove('open'); dialogNpc = null; } else if (escMenu && !ui.isOpen()) escMenu.open(); else ui.closeAll(); }   // nothing open: the Esc menu
   else if (e.key === 'Enter') { chatUI.open(); e.preventDefault(); }
-  else if (['1', '2', '3', '4'].includes(e.key)) castBar('k' + e.key);
+  else if (['1', '2', '3', '4', '5'].includes(e.key)) castBar('k' + e.key);
   else if (e.key === 'q' || e.key === 'Q') { net.send({ t: 'potion', kind: 'hp' }); ui.flash('q'); }
   else if (e.key === 'e' || e.key === 'E') { net.send({ t: 'potion', kind: 'mp' }); ui.flash('e'); }
   else if (e.key === ' ') { const g = groundUnderMouse(); if (g) net.send({ t: 'roll', x: g.x, z: g.z }); ui.flash('space'); e.preventDefault(); }

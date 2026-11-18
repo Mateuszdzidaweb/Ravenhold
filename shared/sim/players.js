@@ -32,7 +32,7 @@ export class PlayersPart {
       path: [], state: 'idle', target: null, skill: null, skillPos: null, portal: null, pickup: null, atkCd: 0, repathT: 0,
       lastHurt: -99, deadT: 0, hitQ: [], kills: 0, quests: {}, qstate: {}, flags: {}, qv: QUEST_VERSION, emberN: 0, oathN: 0, shroudT: 0, pilgrimT: 0,
       inv: new Array(INV_SIZE).fill(null), equip: Object.fromEntries(SLOTS.map(s => [s, null])),
-      skills: {}, bar: { rmb: null, k1: null, k2: null, k3: null, k4: null }, skillPts: 1, passives: new Set(['root']), passivePts: 0, paths: {}, mastery: [],
+      skills: {}, bar: { rmb: null, k1: null, k2: null, k3: null, k4: null, k5: null }, skillPts: 1, passives: new Set(['root']), passivePts: 0, paths: {}, mastery: [],
       cds: {}, buffs: [], roll: null, rollCd: 0, leap: null, pvp: false, potCd: 0, vendor: [], dirty: true,
       play: { total: 0, days: {}, session: 0, last: 0 }, playMark: Date.now() };   // playtime in seconds: all time, per day (last 14 days), this session, the previous session
     // starting kit

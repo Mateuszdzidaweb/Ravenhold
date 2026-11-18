@@ -474,6 +474,10 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const applySize = k => { const [h, m] = SIZES[k] || SIZES.medium; document.documentElement.style.setProperty('--hs', h); document.documentElement.style.setProperty('--ms', m);
       try { localStorage.setItem('rh-uisize', k); } catch {} (setBox || document).querySelectorAll('.ui-size button[data-k]').forEach(b2 => b2.classList.toggle('sel', b2.dataset.k === k)); };   // only its own buttons (the Graphics and Loot rows share the class)
     let size0 = 'medium'; try { size0 = localStorage.getItem('rh-uisize') || 'medium'; } catch {}
+    // the bar shrinks below the chosen size only when the window is too narrow for it (18 Nov 2026: with slot 5 the Large
+    // bar is 1,303 px wide); --hbfit caps the scale in the Dark fantasy bar's transform
+    const fitBar = () => { const hb = hud?.querySelector('.hudbar') || document.querySelector('.hudbar'); if (!hb || !hb.offsetWidth) return; document.documentElement.style.setProperty('--hbfit', ((innerWidth - 16) / hb.offsetWidth).toFixed(3)); };
+    addEventListener('resize', fitBar); requestAnimationFrame(fitBar); setTimeout(fitBar, 1500);
     // Dark fantasy (18 Nov 2026): these settings live in the Esc menu's Settings (setBox, src/ui/esc-menu.js), not the Help line
     const help = THEME.id === 'dark' ? setBox : tl?.querySelector('.help');
     if (help && !help.querySelector('.ui-size')) { help.insertAdjacentHTML('beforeend', `<span class="ui-size"><em>· UI size</em>${Object.keys(SIZES).map(k => `<button data-k="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</span>`);
@@ -516,7 +520,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   const mkSlot = (key, label, cls = '') => { const d = el('div', 'slot ' + cls); d.dataset.bar = key; d.innerHTML = `<div class="ic"></div><div class="cd"></div><span class="key">${label}</span><span class="qty"></span>`; slots.appendChild(d); bar[key] = d;
     d.addEventListener('pointerenter', e => { const s = key === 'lmb' ? null : ACTIVE[S.me?.bar?.[key]] ? S.me.bar[key] : null; if (key === 'lmb') showTextTip('<div class="tn">Attack</div><div class="ta">Basic weapon attack. Left-click an enemy.</div>', e); else if (s) showTextTip(skillTip(s), e); else if (BAR_KEYS.includes(key)) showTextTip('<div class="ta">Empty — drag a learned skill here from the Skills window (K)</div>', e); });
     d.addEventListener('pointerleave', hideTip); return d; };
-  mkSlot('lmb', 'LMB'); for (const [k, l] of [['rmb', 'RMB'], ['k1', '1'], ['k2', '2'], ['k3', '3'], ['k4', '4']]) mkSlot(k, l);
+  mkSlot('lmb', 'LMB'); for (const [k, l] of [['rmb', 'RMB'], ['k1', '1'], ['k2', '2'], ['k3', '3'], ['k4', '4'], ['k5', '5']]) mkSlot(k, l);
   slots.appendChild(el('div', 'sep'));
   mkSlot('q', 'Q', 'pot'); mkSlot('e', 'E', 'pot'); mkSlot('space', 'Space', 'roll');
   for (const [k, c] of [['q', 'hp'], ['e', 'mp']]) { const r = document.createElement('i'); r.className = 'restore ' + c; bar[k].appendChild(r); }   // how much of the potion is still restoring (drains over POTION_TIME)
@@ -1141,7 +1145,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       if (b.dataset.z === 'full') { wSk.classList.toggle('pt-full'); TV.x = 0; TV.y = 0; TV.k = 1; renderSkillsDark(); }   // the whole window fills the screen
       else if (b.dataset.z === 'fit') { TV.x = 0; TV.y = 0; TV.k = 1; apply(); } else zoomAt(b.dataset.z === 'in' ? 1.3 : 1 / 1.3, cx, cy); });
   }
-  // hotbar loadouts: three saved sets of RMB / 1–4 bindings per character, kept in this browser
+  // hotbar loadouts: three saved sets of RMB / 1–5 bindings per character, kept in this browser
   const LKEY = () => 'rh-loadouts:' + (getMe?.()?.name || 'default');
   const loadL = () => { try { return JSON.parse(localStorage.getItem(LKEY())) || { active: 0, sets: [null, null, null] }; } catch { return { active: 0, sets: [null, null, null] }; } };
   const saveL = L => { try { localStorage.setItem(LKEY(), JSON.stringify(L)); } catch {} };
@@ -1162,7 +1166,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
         <div class="sk-pane sk-passive"><div class="pt-top"><div class="sk-head">${ui(MI.tree)}<h3>Passive Tree</h3><p>Start in the centre and grow outward. One point per level; bridges between branches force a choice.</p></div><label class="pt-search">${ui(MI.search)}<input type="text" placeholder="Find a passive…" maxlength="40"></label></div>
           <div class="pt-grid"><div class="pt-map"><div class="sk-tree big"></div><div class="pt-foot"><span class="pt-hint">${ui(MI.move)} Drag to pan · Scroll to zoom</span><button class="pt-reset">Reset view</button><span class="pt-chips"><i class="got"></i>Allocated <i class="av"></i>Available <i class="lk"></i>Locked</span></div></div><aside class="pt-detail"></aside></div></div>
         <div class="sk-pane sk-paths"><div class="sk-pgrid"></div></div>
-        <div class="sk-pane sk-loadout"><div class="sk-head">${ui(MI.chest)}<h3>Loadouts</h3><p>Three saved hotbars. Switching swaps RMB and keys 1–4.</p></div><div class="sk-lrows"></div>
+        <div class="sk-pane sk-loadout"><div class="sk-head">${ui(MI.chest)}<h3>Loadouts</h3><p>Three saved hotbars. Switching swaps RMB and keys 1–5.</p></div><div class="sk-lrows"></div>
           <div class="sk-lfoot">${ui(MI.move)}<span>Change assigned skills from the Skills tab: drag a skill onto the hotbar.</span><button class="sk-lgo">Open Skills</button></div></div>
         <div class="sk-foot">${ui(MI.chest)}<b>Loadout</b><span>Drag a learned skill to your hotbar.</span><div class="sk-fskills"></div><em>Set</em><div class="sk-lbtns">${[0, 1, 2].map(i => `<button data-l="${i}" title="Loadout ${i + 1}">${i + 1}</button>`).join('')}</div></div>
       </section></div>`;

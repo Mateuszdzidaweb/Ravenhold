@@ -22,7 +22,7 @@ export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const INV_SIZE = 40;
 export const SAVE_VERSION = 1;
 export const ARMOUR_SLOTS = ['helmet', 'body', 'gloves', 'boots']; // shown on the character, sent as tier*4+rarity+1
-export const BAR_KEYS = ['rmb', 'k1', 'k2', 'k3', 'k4'];
+export const BAR_KEYS = ['rmb', 'k1', 'k2', 'k3', 'k4', 'k5'];   // k5 (key 5) added 18 Nov 2026; older saves load it empty
 
 // kept for the older themes' HUD
 export const SKILLS = { pistol: { name: 'Skill', cd: 6, range: 11, dmg: [38, 50], mana: 25 }, potion: { name: 'Healing Potion', cd: 1, heal: 45 } };

@@ -136,7 +136,7 @@ Levels 1–3 · 8 quests
 2. Put a skill on your hotbar
    *In the Skills window (K), drag a skill onto a hotbar slot at the bottom of the screen.*
 3. Use your skills in a fight (3 times)
-   *Point at an enemy and press the skill's key (1-4), or right-click for the RMB slot.*
+   *Point at an enemy and press the skill's key (1-5), or right-click for the RMB slot.*
 
 **Rewards**
 

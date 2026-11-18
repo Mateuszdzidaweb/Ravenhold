@@ -106,7 +106,7 @@ export const QUESTS = {
     steps: [
       { type: 'learn', text: 'Learn or improve a skill', hint: 'Every level gives a skill point. Press K. Archers: open the Skill Tree tab and pick a level-2 skill. Warriors: press Upgrade on a skill.' },
       { type: 'bind', text: 'Put a skill on your hotbar', hint: 'In the Skills window (K), drag a skill onto a hotbar slot at the bottom of the screen.' },
-      { type: 'cast', goal: 3, text: 'Use your skills in a fight', hint: 'Point at an enemy and press the skill\'s key (1-4), or right-click for the RMB slot.' },
+      { type: 'cast', goal: 3, text: 'Use your skills in a fight', hint: 'Point at an enemy and press the skill\'s key (1-5), or right-click for the RMB slot.' },
     ],
     reward: { xp: X(2, 0.25), gold: G(2), items: [{ slot: 'boots', rarity: 0, lvl: 2 }, { potion: 'mp_potion', qty: 3 }] } },
   shelf: { chapter: 1, title: 'The Infirmary Shelf', from: 'aldous', to: 'aldous', after: 'firstblood', level: 2,

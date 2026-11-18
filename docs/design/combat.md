@@ -12,7 +12,7 @@ Take work in town → walk out of the gate → fight → earn experience and lev
 |---|---|
 | Left click | Move, basic attack, use a door, talk to an NPC or vendor, pick up loot (click its label). Hold to keep walking |
 | Right click | Use the skill on the right-click slot |
-| 1–4 | Use the skill on that slot |
+| 1–5 | Use the skill on that slot (5 added 18 Nov 2026) |
 | Q / E | Healing potion / mana potion |
 | Mouse wheel | Zoom. Hold it and drag to turn the camera (sideways, all the way round) and tilt it (up and down, 41°–74°); double-click it for the usual view. Outdoors only; the cursor turns into two arrows while you drag (Dark fantasy, 18 Nov 2026) |
 | Space | Dodge roll towards the cursor (about 3.8 m; you can't be hit while rolling; 1.1 s cooldown; costs 40 stamina) |
@@ -82,7 +82,7 @@ Strength, Dexterity and Intelligence. Each class starts with some and gains more
 **The archer's Skill Tree window (15 Nov 2026, from the user's concept; `renderPaths` in `src/ui/game-ui.js`, styles `.st2-*` in `src/ui/style.css`).** The Skill Tree tab takes the whole Skills window: "Archer Skill Tree" with Power Shot at the root, its lines running to four element banners (Fire, Lightning, Poison, Frost; each shows "n / 6 Learned", or "Mastered" once two are chosen), then a row per tree level (Lv 2, 5, 8, 11, 15, 20) with each element's skill: its icon in a frame, its name and rank (n / 5). Learned skills glow in their element's colour and are joined by a glowing line from pick to pick; skills you can learn now pulse; the rest carry a padlock; a skill you can raise has a gold +. Clicking a skill shows it in the panel on the right: a big icon, its element and tier (Basic, Adept, Expert, Veteran, Master, Ultimate), rank, what it does, one button (Learn it / Raise to the next rank / Mastered / why not yet), its requirements ticked or crossed (level, a pick at each earlier level, three of its element for the level-20 skill, the level and skill point for the next rank), the element's mastery, and the paid reset. Footer: Learned / Available / Locked, Zoom - and +, Reset view. The tree fits the window by default (the window sits above the hotbar, so on a 900 px tall screen it shows at about 75%); zoom changes that. A learned skill's icon can be dragged to the hotbar. The rules are unchanged. **Painted skill icons (15 Nov 2026, the user's art):** `public/img/skills/<id>.webp` (cropped to the painting, 256 px, transparent, about 30 KB each), shown wherever a skill's icon sits in the interface (the tree, its detail panel, the hotbar, the skill cards, loadouts, buffs, drag ghosts) by `skillIcon` in `src/ui/game-ui.js`; a skill without one keeps its drawn icon (`SKILL_ART` lists those with one).
 
 - **The archer's level-2 skills are its standard shots (14 Nov 2026):** Explosive Arrow, Lightning Arrow, Venom Shot and Ice Shot have no cooldown and fire at attack speed like a basic attack, paid for in mana. They keep their full damage (115–155% of weapon damage at rank 1, 218–283% at rank 5). Lowering it was tried the same day and reverted: a strong character's damage came from its Legendary bow.
-One point per level. Each skill has 10 ranks; rank *n* needs the skill's level requirement + (*n* − 1). Learned skills are dragged onto the right-click and 1–4 slots.
+One point per level. Each skill has 10 ranks; rank *n* needs the skill's level requirement + (*n* − 1). Learned skills are dragged onto the right-click and 1–5 slots.
 
 | Warrior | Lvl | Kind | Archer | Lvl | Kind |
 |---|---|---|---|---|---|
