@@ -87,8 +87,8 @@ function makeGrassCards({ uTime, count, accept, area, tufts, chunk }) {
   while (list.length < count && tries < count * 6) {
     tries++;
     const x = rr(area.minX, area.maxX), z = rr(area.minZ, area.maxZ), d = accept(x, z); if (d <= 0) continue;
-    const f = field(x, z); if (rnd() > d * (0.35 + f * 0.9)) continue;
-    const w = rr(0.55, 1.15) * (0.8 + f * 0.4), dry = rnd() < 0.05 + (1 - f) * 0.1 ? 1 : 0, cell = Math.floor(rnd() * 5);
+    const f = field(x, z); if (rnd() > d * (0.6 + f * 0.7)) continue;   // thicker (18 Nov 2026, the user): fewer bare patches
+    const w = rr(0.7, 1.4) * (0.82 + f * 0.36), dry = rnd() < 0.05 + (1 - f) * 0.1 ? 1 : 0, cell = Math.floor(rnd() * 5);
     q.setFromAxisAngle(Y, rr(0, PI * 2)); sc.set(w * rr(0.8, 1.25), w * rr(0.75, 1.2), w * rr(0.8, 1.25)); m4.compose(p.set(x, 0, z), q, sc);   // each clump stretched its own way
     const t = new THREE.Color().setHSL(0, 0, (0.74 + f * 0.26) * (dry ? 0.72 : 1)).multiply(new THREE.Color(rr(0.92, 1.05), 1, rr(0.85, 1.0)));
     list.push([m4.clone(), t, cell, dry]);
@@ -105,7 +105,7 @@ function makeGrassCards({ uTime, count, accept, area, tufts, chunk }) {
   g0.dispose(); return { grp, n: list.length };
 }
 export function makeGrass({ uTime, count, accept, area, palette = 'lush', chunk = 0, tufts = null }) {
-  if (tufts && chunk) return makeGrassCards({ uTime, count: Math.round(count * 1.4), accept, area, tufts, chunk }).grp;   // 40% more clumps: cards are cheap
+  if (tufts && chunk) return makeGrassCards({ uTime, count: Math.round(count * 1.7), accept, area, tufts, chunk }).grp;   // 70% more clumps than the blades had (1.4 until the user asked for thicker grass)
   // one clump = 9 curved, tapering blades; uv.y = height fraction (drives wind + colour)
   const pos = [], nor = [], uv = [], col = [], idx = [];
   const P = { lush: [[0.25, 0.6, 0.1], [0.23, 0.55, 0.36]], dry: [[0.2, 0.45, 0.05], [0.18, 0.36, 0.16]],   // Dark fantasy (18 Nov 2026): olive, matching the photo meadow
