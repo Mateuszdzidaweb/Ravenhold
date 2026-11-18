@@ -558,11 +558,14 @@ export function buildWorld(T, shared) {
           if (!bd.portal) { b.addMatrix(mats.wood, DOORG, base.clone().multiply(M4().makeTranslation(0, 0, 0.08)));
             for (const yy of [0.5, 1.6]) put(mats.iron, boxGeo(0.9, 0.05, 0.02), base, -0.1, yy, 0.1); put(M.brass, new THREE.SphereGeometry(0.05, 8, 6), base, 0.4, 1.1, 0.12); }
           put(field, boxGeo(1.9, 0.18, 0.7, 2), base, 0, 0.09, 0.35);
-          if (!bd.portal && side === 's' && rnd() < 0.6) { // hanging shop sign
-            put(mats.iron, boxGeo(0.05, 0.05, 0.9), base, -1.2, 2.9, 0.45);
+          // your house still draws the random numbers it did as the merchant's (so the rest of the town keeps its look), but hangs no sign
+          if ((!bd.portal || bd.portal === 'home') && side === 's' && rnd() < 0.6) { // hanging shop sign
             const sc = SIGNS[Math.floor(rnd() * SIGNS.length)];
-            const st = textTexture((c, w2, h2) => { c.fillStyle = '#4a3020'; c.fillRect(0, 0, w2, h2); c.strokeStyle = sc; c.lineWidth = 12; c.strokeRect(10, 10, w2 - 20, h2 - 20); c.fillStyle = sc; c.beginPath(); c.arc(w2 / 2, h2 / 2, h2 * 0.28, 0, 7); c.fill(); }, 256, 160);
-            put(std({ map: st, roughness: 0.7 }), boxGeo(0.06, 0.5, 0.8), base, -1.2, 2.5, 0.75);
+            if (!bd.portal) {
+              put(mats.iron, boxGeo(0.05, 0.05, 0.9), base, -1.2, 2.9, 0.45);
+              const st = textTexture((c, w2, h2) => { c.fillStyle = '#4a3020'; c.fillRect(0, 0, w2, h2); c.strokeStyle = sc; c.lineWidth = 12; c.strokeRect(10, 10, w2 - 20, h2 - 20); c.fillStyle = sc; c.beginPath(); c.arc(w2 / 2, h2 / 2, h2 * 0.28, 0, 7); c.fill(); }, 256, 160);
+              put(std({ map: st, roughness: 0.7 }), boxGeo(0.06, 0.5, 0.8), base, -1.2, 2.5, 0.75);
+            }
           }
         }
       }

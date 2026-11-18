@@ -1,5 +1,6 @@
 // Light (split out of src/main.js 17 Nov 2026): the day and night cycle from the server's clock, the sun's path and
-// shadow, sky and fog colours per theme, indoors and in dungeons, the clock on the minimap, the hero's night glow.
+// shadow, sky and fog colours per theme, indoors and in dungeons, the clock on the minimap. (The hero's night glow, a
+// warm disc on the ground round them, was removed on 18 Nov 2026.)
 import { DAY as DAYC, dayLight } from '../../shared/world.js';
 import { THEME } from '../theme.js';
 import * as THREE from 'three';
@@ -39,15 +40,6 @@ function updateClock(dt) {
   clockEl.className = 'mm-time ' + part.toLowerCase();
   clockEl.innerHTML = (part === 'Night' ? MOON_SVG : SUN_SVG) + `<span>${part}</span><b>${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</b>`;
 }
-// at night, a soft pool of warm light on the ground round the hero, as if carrying a lantern (14 Nov 2026): one additive
-// textured disc that follows them, no real light; it fades in with the night and stays off by day, indoors and in the cave
-const heroGlow = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  gr.addColorStop(0, 'rgba(255,214,150,0.9)'); gr.addColorStop(0.35, 'rgba(255,180,110,0.45)'); gr.addColorStop(0.7, 'rgba(220,140,80,0.12)'); gr.addColorStop(1, 'rgba(200,120,60,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-  m.position.y = 0.04; m.renderOrder = 2; m.visible = false; (game.scene.userData.noAO ||= []).push(m); game.scene.add(m); return m;
-})();
 function applyLighting(dt) {
   updateClock(dt);
   if (CYCLE) { const [h, n, d] = dayLight(dayNow()); game.dayHour = h; game.night = n; game.dusk = d; }
@@ -71,8 +63,6 @@ function applyLighting(dt) {
   for (const m of game.world.windowMats) m.emissiveIntensity = game.lerp(0.0, 2.6, n);
   game.world.lanternMat.emissiveIntensity = game.lerp(0.4, 5, n);
   game.post.grade.uniforms.uNight.value = inside ? 0.2 : n; game.post.grade.uniforms.uInterior.value = inside ? 1 : 0;
-  const hv = game.ents.get(game.myId), gl = !hv || inside ? 0 : n * (THEME.night.heroGlow || 0);
-  heroGlow.visible = gl > 0.01; if (heroGlow.visible) { heroGlow.material.opacity = gl; heroGlow.position.x = hv.x; heroGlow.position.z = hv.z; }
 }
 return { DAY, CYCLE, sunFor, applyLighting };
 }

@@ -22,7 +22,7 @@ export const THEMES = {
     day: { sun: C(0xffeed4), sunI: 5.0, hemiS: C(0xa8b8d4), hemiG: C(0x5a4a3a), hemiI: 1.05, fog: C(0x7a7468), env: 0.5, exp: 1.0 },
     // night (brightened 14 Nov 2026: the wilds were near black, ~2% screen brightness against 15% at noon): a strong
     // silver-blue moon, a clear blue sky light, and more exposure, so it reads as moonlight, not darkness
-    night: { sun: C(0xa0b6ff), sunI: 1.9, hemiS: C(0x40548a), hemiG: C(0x201c16), hemiI: 0.8, fog: C(0x0c1424), env: 0.22, exp: 1.38, lampMul: 2.2, heroGlow: 0.14 },
+    night: { sun: C(0xa0b6ff), sunI: 1.9, hemiS: C(0x40548a), hemiG: C(0x201c16), hemiI: 0.8, fog: C(0x0c1424), env: 0.22, exp: 1.38, lampMul: 2.2 },
     // dawn and dusk (the day/night cycle, DAY in shared/world.js): a low amber sun, a violet sky, long warm light
     dusk: { sun: C(0xffc488), sunI: 3.8, hemiS: C(0xa09ca8), hemiG: C(0x4a3e32), hemiI: 1.05, fog: C(0x6a5848), env: 0.36, exp: 1.15 },
     sunDir: [30, 30, 4], shadowRadius: 1, fogRange: [50, 110],

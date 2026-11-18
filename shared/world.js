@@ -31,8 +31,8 @@ export const ZONES = {
     outdoor: false,
     room: { minX: 190, maxX: 206, minZ: -6, maxZ: 6 }, // interior walls
   },
-  // the player's house (17 Nov 2026): houseC by the market square (town.json: portal 'home'). Private: each player who
-  // goes in gets their own copy, 'home~<n>' (Sim.homeZone), like a dungeon's; for now it holds the stash (STASH)
+  // the player's house (17 Nov 2026; moved 18 Nov to the old merchant's house on the market square, whose door faces
+  // the camera; town.json: portal 'home'). Private: each player who goes in gets their own copy, 'home~<n>' (Sim.homeZone), like a dungeon's; for now it holds the stash (STASH)
   home: {
     name: 'Your House',
     bounds: { minX: 219, maxX: 233, minZ: -6, maxZ: 6 },
@@ -71,8 +71,8 @@ export function dayLight(phase) {
 export const PORTALS = [
   { id: 'tavern-in', zone: 'town', x: -17, z: -4.6, to: 'tavern', tx: 202, tz: 4.2 },
   { id: 'tavern-out', zone: 'tavern', x: 202, z: 5.8, to: 'town', tx: -17, tz: -3.4 },
-  { id: 'home-in', zone: 'town', x: 18, z: 6.6, to: 'home', tx: 226, tz: 2.4 },     // houseC's north door
-  { id: 'home-out', zone: 'home', x: 226, z: 3.8, to: 'town', tx: 18, tz: 5.6 },
+  { id: 'home-in', zone: 'town', x: 19, z: -5.1, to: 'home', tx: 226, tz: 2.4 },    // the old merchant's house's south door, on the market square
+  { id: 'home-out', zone: 'home', x: 226, z: 3.8, to: 'town', tx: 19, tz: -4.1 },
   // each dungeon's door on the main map (its `mouth`: the cave mouth on the northern edge, the ice cave in Frostfang
   // Ridge, ...) and the way back out, to `outside` (going in makes you a fresh copy of the dungeon)
 ];

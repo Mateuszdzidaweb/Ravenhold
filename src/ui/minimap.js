@@ -6,6 +6,8 @@ import { ENEMY } from '../../shared/sim.js';
 import { ZONES, QUAY_X, PIER, DIRT_PATHS, STREETS, WALLS, BUILDINGS, PROPS, PORTALS, STASH, questTargets } from '../../shared/world.js';
 import { RIFT_COLOUR } from '../render/rift.js';
 import { THEME } from '../theme.js';
+// which way your house's door faces (from the door to where you step out), for placing its marker outside it
+const homeOut = H => { const o = PORTALS.find(p => p.id === 'home-out'), dx = o.tx - H.x, dz = o.tz - H.z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
 import { zoneArtReady, zoneArt } from './world-map.js';
 
 export function createMinimap(game) {   // (not indented: multi-line template strings stay as they were)
@@ -60,7 +62,7 @@ function drawMinimap() {
   const dot = (wx, wz, r, col, ring) => { mx.beginPath(); mx.arc((wx - b.minX) * S, (wz - b.minZ) * S, r, 0, 7); mx.fillStyle = col; mx.fill(); if (ring) { mx.strokeStyle = ring; mx.lineWidth = 2; mx.stroke(); } };
   // your house (17 Nov 2026): a gold house at its door in town, the stash chest inside; drawn upright whichever way the map turns
   const glyph = (wx, wz, path) => { mx.save(); mx.translate((wx - b.minX) * S, (wz - b.minZ) * S); mx.rotate(-game.CAM.yaw); mx.beginPath(); mx.arc(0, 0, 17, 0, 7); mx.fillStyle = 'rgba(40,24,6,0.85)'; mx.fill(); mx.strokeStyle = '#c9a24a'; mx.lineWidth = 2; mx.stroke(); mx.scale(1.05, 1.05); mx.translate(-12, -12.5); mx.lineJoin = 'round'; mx.lineWidth = 3.5; mx.strokeStyle = '#1a0e02'; mx.stroke(path); mx.fillStyle = '#f0c060'; mx.fill(path); mx.restore(); };
-  if (game.myZone === 'town') { const H = PORTALS.find(p => p.id === 'home-in'); glyph(H.x, H.z - 1.2, MM.house ||= new Path2D('M12 2.5 L22 11 H19 V21.5 H5 V11 H2 Z')); }
+  if (game.myZone === 'town') { const H = PORTALS.find(p => p.id === 'home-in'), O = homeOut(H); glyph(H.x + O[0] * 1.2, H.z + O[1] * 1.2, MM.house ||= new Path2D('M12 2.5 L22 11 H19 V21.5 H5 V11 H2 Z')); }
   if (game.myZone === STASH.zone) glyph(STASH.x, STASH.z, MM.chest ||= new Path2D('M3 9 Q3 5 7 5 H17 Q21 5 21 9 V20 H3 Z'));
   for (const p of PORTALS) if (p.zone === game.myZone && p.id !== 'home-in') dot(p.x, p.z, 7, '#c9a24a', '#000');
   if (game.myZone === 'glacier' && game.world.glacierObj) {   // the Ice Wall while it stands, and the braziers (lit: orange)

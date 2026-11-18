@@ -30,8 +30,8 @@ function doorOf(b) {   // just outside a building's door, facing it
   if (d.side === 'e') return { x: b.cx + b.w / 2 + o, z: b.cz + d.at, face: -Math.PI / 2 };
   return { x: b.cx - b.w / 2 - o, z: b.cz + d.at, face: Math.PI / 2 };
 }
-const HOMES = BUILDINGS.filter(b => /^house/.test(b.id)).map(b => ({ id: b.id, ...doorOf(b) }));
-const SHOPS = BUILDINGS.filter(b => /tavern|merchant|smithy|warehouse|hall/.test(b.id)).map(b => ({ id: b.id, ...doorOf(b) }));
+const HOMES = BUILDINGS.filter(b => /^house/.test(b.id) && b.portal !== 'home').map(b => ({ id: b.id, ...doorOf(b) }));
+const SHOPS = BUILDINGS.filter(b => /tavern|merchant|smithy|warehouse|hall/.test(b.id) && b.portal !== 'home').map(b => ({ id: b.id, ...doorOf(b) }));
 // the market square, and the streets wide enough to stroll (3 m or more: not the tavern lane); shared/maps/town.json
 const MARKET = STREETS.find(s => s.id === 'market') || STREETS[0], ROADS = STREETS.filter(s => s.w >= 3);
 

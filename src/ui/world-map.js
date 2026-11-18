@@ -33,6 +33,8 @@ const ICON_DETAIL = {
 };
 // where your house's door is (the 'home-in' portal), for its marker
 const HOME_DOOR = () => PORTALS.find(p => p.id === 'home-in');
+// which way it faces (from the door to where you step out): the marker goes outside it, the label over the house
+const HOME_OUT = () => { const H = HOME_DOOR(), o = PORTALS.find(p => p.id === 'home-out'), dx = o.tx - H.x, dz = o.tz - H.z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
 function drawIcon(x, kind, cx, cy, size, fill, edge = '#1a0b06', detail = 'rgba(0,0,0,0.55)') {
   x.save(); x.translate(cx - size / 2, cy - size / 2); x.scale(size / 24, size / 24);
   x.lineJoin = 'round'; x.lineWidth = 3.2; x.strokeStyle = edge; x.stroke(ICON[kind]); x.fillStyle = fill; x.fill(ICON[kind]);
@@ -418,7 +420,7 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
       }
     }
     if (z === 'town' && S.filter.traders) for (const v of VENDORS) { const [X, Y] = W2S(v.x, v.z); x.beginPath(); x.arc(X, Y, 10 * d, 0, 7); x.fillStyle = 'rgba(8,24,22,0.75)'; x.fill(); drawIcon(x, 'bag', X, Y, 15 * d, '#4ec8b0', '#06201c', '#063a32'); }
-    if (z === 'town') { const H = HOME_DOOR(), [X, Y] = W2S(H.x, H.z - 1.2); x.beginPath(); x.arc(X, Y, 12 * d, 0, 7); x.fillStyle = 'rgba(40,24,6,0.8)'; x.fill(); drawIcon(x, 'house', X, Y, 17 * d, '#f0c060', '#2a1600', '#5a3a10'); }   // your house
+    if (z === 'town') { const H = HOME_DOOR(), O = HOME_OUT(), [X, Y] = W2S(H.x + O[0] * 1.2, H.z + O[1] * 1.2); x.beginPath(); x.arc(X, Y, 12 * d, 0, 7); x.fillStyle = 'rgba(40,24,6,0.8)'; x.fill(); drawIcon(x, 'house', X, Y, 17 * d, '#f0c060', '#2a1600', '#5a3a10'); }   // your house
     if (z === 'home') { const [X, Y] = W2S(STASH.x, STASH.z); x.beginPath(); x.arc(X, Y, 12 * d, 0, 7); x.fillStyle = 'rgba(40,24,6,0.8)'; x.fill(); drawIcon(x, 'chest', X, Y, 16 * d, '#f0c060', '#2a1600', '#5a3a10'); }   // the stash
     for (const p of PORTALS) if (p.zone === z && p.id !== 'home-in') { const [X, Y] = W2S(p.x, p.z); x.fillStyle = '#c9a24a'; x.strokeStyle = '#1a1206'; x.lineWidth = 2 * d; x.beginPath(); x.roundRect(X - 4 * d, Y - 6 * d, 8 * d, 11 * d, [4 * d, 4 * d, 0, 0]); x.fill(); x.stroke(); }
     // open town portals: a ring of blue light at each end (yours brighter); your portal's far end in your cave copy shows at the cave mouth
@@ -440,7 +442,7 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
       const text = (s, X, Y, size, col, weight = 700, font = 'Cinzel') => { x.font = `${weight} ${size}px ${font}, Georgia, serif`; x.lineWidth = Math.max(3, size / 3.4); x.strokeStyle = 'rgba(12,8,4,0.92)'; x.strokeText(s, X, Y); x.fillStyle = col; x.fillText(s, X, Y); };
       for (const r of REGIONS) { const [X, Y] = W2S(r.x + (r.lx || 0), r.z + (r.lz || 0) - 4); text(r.name, X, Y - fs * 0.5, fs, '#f3e6c4'); text(`${WHAT[r.kind].toUpperCase()} · YOUR LEVEL`, X, Y + fs * 0.62, fs * 0.6, '#e2d2a8', 500); }
       { const [X, Y] = W2S(0, -26.5); text('Ravenhold', X, Y, fs * 1.15, '#f6e8c4'); }
-      { const H = HOME_DOOR(), [X, Y] = W2S(H.x, H.z + 4.4); text('Your House', X, Y, fs * 0.72, '#f0d08a'); text('STASH', X, Y + fs * 0.6, fs * 0.5, '#e2d2a8', 500); }
+      { const H = HOME_DOOR(), O = HOME_OUT(), [X, Y] = W2S(H.x - O[0] * 4.4, H.z - O[1] * 4.4); text('Your House', X, Y, fs * 0.72, '#f0d08a'); text('STASH', X, Y + fs * 0.6, fs * 0.5, '#e2d2a8', 500); }
       { const [X, Y] = W2S(CAVE.mouth.x, CAVE.mouth.z - 5); text(CAVE.name, X, Y - fs * 0.5, fs, '#f3c8a4'); text('DUNGEON · YOUR LEVEL', X, Y + fs * 0.62, fs * 0.6, '#e2b890', 500); }
       for (const D of Object.values(DUNGEONS)) if (D !== CAVE && D !== GLACIER) { const [X, Y] = W2S(D.mouth.x, D.mouth.z - 5), ice = D.theme === 'ice'; text(D.name, X, Y - fs * 0.5, fs, ice ? '#c8e4f8' : '#f3c8a4'); text(D.minLevel > 1 ? `DUNGEON · LEVEL ${D.minLevel}+` : 'DUNGEON · YOUR LEVEL', X, Y + fs * 0.62, fs * 0.6, ice ? '#a8cce8' : '#e2b890', 500); }
       { const [X, Y] = W2S(GLACIER.mouth.x - 6, GLACIER.mouth.z - 6); text(GLACIER.name, X, Y - fs * 0.5, fs, '#c8e4f8'); text(`DUNGEON · LEVEL ${GLACIER.minLevel}+`, X, Y + fs * 0.62, fs * 0.6, '#a8cce8', 500); }
