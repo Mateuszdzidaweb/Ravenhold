@@ -92,6 +92,12 @@ Late-medieval to early-modern harbour town, worn and lived-in (`buildHouse` in `
 - **Grass:** instanced clumps of 9 real curved blades, darker at the root and lighter at the tip, swaying in wind gusts. Grows in uneven, natural patches with a few wildflowers. Dark fantasy uses about 28% of the density of Classic, so the town reads as paved and trodden.
 - **Trees:** generated branching trunks with root flares. Leaf cards sit at the branch tips and their lighting points outward from the canopy, with darker leaves deeper inside. Species: oak, birch, pine, cypress, bush. Every tree fades when it hides the hero.
 - **Wind:** one shared time value drives grass, leaves (sway plus flutter) and banners.
+- **The wilds in photo scans (18 Nov 2026, Dark fantasy):** Poly Haven scans (CC0) chosen with the user, prepared by `tools/nature_textures.py` into 1024 px webp in `public/img/nature/` (3.3 MB):
+  - **Meadow floor:** `sparse_grass`, nudged towards olive green. **Dirt tracks:** `forest_ground_04`. Both are sampled at two scales, one turned, so the repeat doesn't show, and only where the cobbles don't cover them (the ground shader in `src/render/world.js`, `uPhoto`); their normal maps too.
+  - **Grass blades:** olive (root to tip) to sit in the photo meadow, about a quarter of the clumps dried to straw; no pale tips.
+  - **Trees:** oak and pine bark is `bark_brown_02`; every tree gets its own shade of green and about one in six turns autumn rust. Birches keep their painted bark.
+  - **Boulders:** lumpy, smooth-shaded and wrapped in `mossy_rock` with a world-space (triplanar) mapping.
+  - **Cost:** none measurable (alternating runs with and without it on a busy machine).
 
 ### 2.8 Characters
 - Target height 1.8 m. Every humanoid has the same joint hierarchy (hips, torso, neck and head, shoulder → elbow → hand, hip → knee → ankle), so animations and armour work on all of them.

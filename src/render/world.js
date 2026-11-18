@@ -18,6 +18,25 @@ let rs = 7; const rnd = () => ((rs = (rs * 16807) % 2147483647) - 1) / 214748364
 const rr = (a, b) => a + rnd() * (b - a);
 
 let rs0 = null;   // the seed the first build started from (the map editor's 3D view builds again after each edit: the same draws)
+
+// a world-space (triplanar) texture for shapes with no UVs worth using, e.g. boulders merged into a Batch (18 Nov 2026)
+function triplanar(mat, size) {
+  mat.onBeforeCompile = s => {
+    s.vertexShader = 'varying vec3 vTpP, vTpN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTpP = (modelMatrix * vec4(transformed, 1.0)).xyz; vTpN = normalize(mat3(modelMatrix) * objectNormal);');
+    s.fragmentShader = 'varying vec3 vTpP, vTpN;\n' + s.fragmentShader.replace('#include <map_fragment>', `
+      vec3 tw = pow(abs(normalize(vTpN)), vec3(4.0)); tw /= tw.x + tw.y + tw.z;
+      diffuseColor *= texture2D(map, vTpP.zy / ${size.toFixed(2)}) * tw.x + texture2D(map, vTpP.xz / ${size.toFixed(2)}) * tw.y + texture2D(map, vTpP.xy / ${size.toFixed(2)}) * tw.z;`);
+  };
+  mat.customProgramCacheKey = () => 'triplanar' + size;
+  return mat;
+}
+// a lumpy, smooth-shaded unit boulder (the photo-textured rocks)
+const LUMPY = (() => {
+  const g = mergeVertices(new THREE.IcosahedronGeometry(1, 3).deleteAttribute('normal').deleteAttribute('uv')), p = g.attributes.position;   // welded, so the normals come out smooth
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + Math.sin(x * 2.7 + z * 1.9) * 0.13 + Math.cos(y * 3.6 + x * 1.3) * 0.09 + Math.sin(z * 5.1 + y * 2.2) * 0.04; p.setXYZ(i, x * k, y * k, z * k); }
+  g.computeVertexNormals(); return g;
+})();
+
 export function buildWorld(T, shared) {
   if (rs0 === null) rs0 = rs; else rs = rs0; natureSeed();
   const town = new THREE.Group(), tavern = new THREE.Group(), home = new THREE.Group();
@@ -41,7 +60,7 @@ export function buildWorld(T, shared) {
     flame: new THREE.MeshBasicMaterial({ color: 0xffb04a }),
     lanternGlass: std({ color: 0x332211, emissive: 0xffa040, emissiveIntensity: 0.2, roughness: 0.3 }),
     bark: std({ map: T.bark.map, color: 0x8a7a68, roughness: 0.95 }),
-    rock: std({ color: 0x8b877e, roughness: 0.95, flatShading: true }),
+    rock: T.rockP ? triplanar(std({ map: T.rockP.map, color: 0xb8b2a8, roughness: 0.95 }), 2.2) : std({ color: 0x8b877e, roughness: 0.95, flatShading: true }),   // Dark fantasy: photo mossy rock (18 Nov 2026)
   };
   M.lanternGlass.userData.noShadow = true; M.flame.userData.noShadow = true;
   out.lanternMat = M.lanternGlass;
@@ -108,10 +127,10 @@ export function buildWorld(T, shared) {
 
   const groundMat = std({ map: T.grass.map, roughness: 0.95 });
   groundMat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { tCob: { value: T.cobble.map }, tDirt: { value: T.dirt.map }, tSplat: { value: splat }, tCobB: { value: T.cobble.bump }, tCobN: { value: T.cobble.normal }, tDirtN: { value: T.dirt.normal }, uNS: { value: NM ? 1.0 : 0.0 }, uCS: { value: THEME.cobbleScale || (NM ? 4.6 : 3.2) }, uMacro: { value: NM ? 1.0 : 0.0 }, uDark: { value: DARK ? 1.0 : 0.0 },
+    Object.assign(s.uniforms, { tCob: { value: T.cobble.map }, tDirt: { value: T.dirt.map }, tSplat: { value: splat }, tCobB: { value: T.cobble.bump }, tCobN: { value: T.cobble.normal }, tDirtN: { value: T.dirt.normal }, uNS: { value: NM ? 1.0 : 0.0 }, uCS: { value: THEME.cobbleScale || (NM ? 4.6 : 3.2) }, uMacro: { value: NM ? 1.0 : 0.0 }, uDark: { value: DARK ? 1.0 : 0.0 }, uPhoto: { value: T.meadowP ? 1.0 : 0.0 }, tMead: { value: T.meadowP?.map || T.grass.map }, tMeadN: { value: T.meadowP?.normal || T.dirt.normal }, tTrack: { value: T.trackP?.map || T.dirt.map }, tTrackN: { value: T.trackP?.normal || T.dirt.normal },
       uMin: { value: new THREE.Vector2(G.minX, G.minZ) }, uSize: { value: new THREE.Vector2(G.sx, G.sz) } });
     s.vertexShader = 'varying vec3 vWP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(position,1.0)).xyz;');
-    s.fragmentShader = 'varying vec3 vWP; uniform sampler2D tCob, tDirt, tSplat, tCobB, tCobN, tDirtN; uniform vec2 uMin, uSize; uniform float uNS, uCS, uMacro, uDark; float gCw, gDw, gPud; vec2 gRutG;\n' + s.fragmentShader
+    s.fragmentShader = 'varying vec3 vWP; uniform sampler2D tCob, tDirt, tSplat, tCobB, tCobN, tDirtN, tMead, tMeadN, tTrack, tTrackN; uniform vec2 uMin, uSize; uniform float uNS, uCS, uMacro, uDark, uPhoto; float gCw, gDw, gPud; vec2 gRutG;\n' + s.fragmentShader
       .replace('#include <map_fragment>', `
         vec2 wuv = vWP.xz;
         vec3 grass = texture2D(map, wuv / 7.0).rgb;
@@ -129,6 +148,11 @@ export function buildWorld(T, shared) {
           float cwr = smoothstep(0.32, 0.6, sp.r + (brk - 0.42) * 0.5 + (h - 0.35) * 0.9);
           float verge = smoothstep(0.03, 0.3, sp.r) * (1.0 - cwr);            // a muddy, trodden strip along the cobbles
           cw = cwr; dw = max(dw, verge * 0.85);
+          if (uPhoto > 0.5 && cw < 0.999) {   // Dark fantasy's photo-scanned meadow and tracks (18 Nov 2026), only where the cobbles don't cover them; two scales, turned, so the repeat doesn't show
+            vec2 r2 = vec2(wuv.x * 0.8 - wuv.y * 0.6, wuv.x * 0.6 + wuv.y * 0.8);
+            if (dw < 0.999) grass = mix(texture2D(tMead, wuv / 3.2).rgb, texture2D(tMead, r2 / 7.7 + 0.31).rgb, 0.4);
+            if (dw > 0.001) dirtC = mix(texture2D(tTrack, wuv / 3.0).rgb, texture2D(tTrack, r2 / 6.9 + 0.57).rgb, 0.35);
+          }
           // meadow: lush, dry and mossy patches at a large scale
           float m1 = texture2D(tDirt, wuv / 61.0 + 0.13).r, m2 = texture2D(tDirt, wuv / 23.0 + 0.71).r;
           grass *= mix(vec3(0.82, 0.9, 0.7), vec3(1.18, 1.08, 0.86), smoothstep(0.35, 0.65, m1));
@@ -152,7 +176,9 @@ export function buildWorld(T, shared) {
         if (uNS > 0.0) {
           vec3 nc = texture2D(tCobN, vWP.xz / uCS).xyz * 2.0 - 1.0;
           vec3 nd = texture2D(tDirtN, vWP.xz / 5.0).xyz * 2.0 - 1.0;
-          vec3 tn = normalize(mix(mix(mix(vec3(0., 0., 1.), nd * vec3(0.6, 0.6, 1.), gDw), nc * vec3(1.6, 1.6, 1.), gCw), vec3(0., 0., 1.), gPud));
+          vec3 ng = vec3(0., 0., 1.);
+          if (uPhoto > 0.5 && gCw < 0.999) { if (gDw > 0.001) nd = texture2D(tTrackN, vWP.xz / 3.0).xyz * 2.0 - 1.0; if (gDw < 0.999) ng = texture2D(tMeadN, vWP.xz / 3.2).xyz * 2.0 - 1.0; }
+          vec3 tn = normalize(mix(mix(mix(ng * vec3(0.8, 0.8, 1.), nd * vec3(0.6, 0.6, 1.), gDw), nc * vec3(1.6, 1.6, 1.), gCw), vec3(0., 0., 1.), gPud));
           // ground plane: tangent = +x, bitangent = +z (world uv = xz), normal = +y
           vec3 nw = normalize(vec3(tn.x + gRutG.x * 2.5, tn.z, tn.y + gRutG.y * 2.5));   // ruts: grooves catch the light
           normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz);
@@ -845,7 +871,7 @@ export function buildWorld(T, shared) {
       case 'bench': if (model(tb, 'bench', x, z, 0)) break; tb.add(M.wood, boxGeo(p.w, 0.08, 0.45), x, 0.46, z); for (const s of [-1, 1]) tb.add(M.woodDark, boxGeo(0.08, 0.44, 0.4), x + s * (p.w / 2 - 0.2), 0.22, z); break;
       case 'tree': tree(x, z, p.s || 1); break;
       case 'cypress': cypress(x, z); break;
-      case 'rock': tb.add(M.rock, new THREE.DodecahedronGeometry(p.r, 1), x, p.r * 0.3, z, rr(0, 3), rr(0, 3), 0, 1, 0.6, 1.2); break;
+      case 'rock': if (T.rockP) tb.add(M.rock, LUMPY, x, p.r * 0.3, z, rr(0, 3), rr(0, 3), 0, p.r, p.r * 0.6, p.r * 1.2); else tb.add(M.rock, new THREE.DodecahedronGeometry(p.r, 1), x, p.r * 0.3, z, rr(0, 3), rr(0, 3), 0, 1, 0.6, 1.2); break;
       case 'tent': {
         if (model(tb, 'tent', x, z, 0)) break;
         const prism = new THREE.CylinderGeometry(p.d / 1.6, p.d / 1.6, p.w, 3, 1, true); prism.rotateZ(PI / 2); prism.rotateX(PI / 6 + PI);

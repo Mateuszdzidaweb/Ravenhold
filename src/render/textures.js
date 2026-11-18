@@ -69,6 +69,12 @@ function voronoi(u, v, n, jitter = 0.8, sx = 1) {
 export function makeTextures(opts = {}) {
   const T = {}; const G = !!opts.grim;
 
+  // Dark fantasy's wilds (18 Nov 2026, Poly Haven scans chosen with the user, CC0; tools/nature_textures.py): the meadow
+  // floor (sparse_grass), dirt tracks (forest_ground_04), oak and pine bark (bark_brown_02) and boulders (mossy_rock)
+  if (opts.photoNature) {
+    const tl = new THREE.TextureLoader(), photo = (url, srgb) => { const t = tl.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+    for (const k of ['meadow', 'track', 'bark', 'rock']) T[k + 'P'] = { map: photo(`/img/nature/${k}_c.webp`, true), normal: photo(`/img/nature/${k}_n.webp`) };
+  }
   // cobblestone: rounded setts with dark mortar and moss in the joints
   // Dark fantasy: a photo-scanned street (Poly Haven's "Cobblestone Floor 08" by Rob Tuytel, CC0; 2 m square), its colour
   // darkened and warmed towards the user's concept (18 Nov 2026). Shrunk to 1024 px webp in public/img/ground/ (690 KB).

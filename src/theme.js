@@ -28,7 +28,7 @@ export const THEMES = {
     sunDir: [30, 30, 4], shadowRadius: 1, fogRange: [50, 110],
     grade: { sat: 0.8, contrast: 1.12, vignette: 0.55, warm: 1.06, teal: 0.08 },
     ao: 1.0, bloom: [0.55, 0.5, 0.9],
-    tex: { grim: true, photoCobble: true }, normalMaps: true,
+    tex: { grim: true, photoCobble: true, photoNature: true }, normalMaps: true,
     world: { grass: 0.85, clutter: true, banners: true, dust: true,
       roofs: [0x4b4f55, 0x5c4b40, 0x41454c, 0x664a3a, 0x50504c], plasterL: [0.6, 0.72], plasterS: 0.08, stoneTint: 0x9a9286 },
     desat: 0.45,

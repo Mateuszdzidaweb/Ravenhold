@@ -33,7 +33,8 @@ function windLeaves(mat, uTime, flutter = 1) {
 export function makeGrass({ uTime, count, accept, area, palette = 'lush', chunk = 0 }) {
   // one clump = 9 curved, tapering blades; uv.y = height fraction (drives wind + colour)
   const pos = [], nor = [], uv = [], col = [], idx = [];
-  const P = { lush: [[0.25, 0.6, 0.1], [0.23, 0.55, 0.36]], dry: [[0.22, 0.5, 0.06], [0.2, 0.42, 0.2]], fae: [[0.27, 0.6, 0.1], [0.25, 0.55, 0.36]] }[palette] || [[0.25, 0.6, 0.1], [0.23, 0.55, 0.36]];
+  const P = { lush: [[0.25, 0.6, 0.1], [0.23, 0.55, 0.36]], dry: [[0.2, 0.45, 0.05], [0.18, 0.36, 0.16]],   // Dark fantasy (18 Nov 2026): olive, matching the photo meadow
+              fae: [[0.27, 0.6, 0.1], [0.25, 0.55, 0.36]] }[palette] || [[0.25, 0.6, 0.1], [0.23, 0.55, 0.36]];
   const cRoot = new THREE.Color().setHSL(...P[0]), cTip = new THREE.Color().setHSL(...P[1]), c = new THREE.Color();
   for (let b = 0; b < 9; b++) {
     const bx = rr(-0.18, 0.18), bz = rr(-0.18, 0.18), h = rr(0.16, 0.42), w = rr(0.025, 0.045), lean = rr(0, PI * 2), curve = rr(0.15, 0.5), face = rr(0, PI);
@@ -67,7 +68,9 @@ export function makeGrass({ uTime, count, accept, area, palette = 'lush', chunk 
     const s = rr(0.8, 1.15) * (0.8 + f * 0.4);
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rr(0, PI * 2)); sc.set(s, s * rr(0.8, 1.3), s); p.set(x, 0, z);
     m4.compose(p, q, sc); im.setMatrixAt(n, m4);
-    ic.setHSL(0, 0, 0.72 + f * 0.3).lerp(new THREE.Color(1.0, 0.95, 0.75), (1 - f) * 0.12); im.setColorAt(n, ic);
+    ic.setHSL(0, 0, 0.72 + f * 0.3).lerp(new THREE.Color(1.0, 0.95, 0.75), (1 - f) * 0.12);
+    if (palette === 'dry') { ic.setHSL(0, 0, 0.62 + f * 0.3); if (rnd() < 0.22 + (1 - f) * 0.25) ic.multiply(new THREE.Color(1.25, 1.0, 0.55)); }   // some clumps dried to straw
+    im.setColorAt(n, ic);
     if (f > 0.55 && rnd() < 0.07) flowers.push([x + rr(-0.3, 0.3), z + rr(-0.3, 0.3)]);
     n++;
   }
@@ -107,7 +110,8 @@ export function makeGrass({ uTime, count, accept, area, palette = 'lush', chunk 
 // ---------------------------------------------------------------- trees
 export function treeMaterials(T, uTime, palette = 'lush') {
   return {
-    bark: new THREE.MeshStandardMaterial({ map: T.bark.map, normalMap: T.bark.normal, color: 0x9a8a78, roughness: 0.95 }),
+    bark: T.barkP ? new THREE.MeshStandardMaterial({ map: T.barkP.map, normalMap: T.barkP.normal, color: 0xd8d0c4, roughness: 0.95 })   // Dark fantasy: photo bark (18 Nov 2026)
+      : new THREE.MeshStandardMaterial({ map: T.bark.map, normalMap: T.bark.normal, color: 0x9a8a78, roughness: 0.95 }),
     birch: new THREE.MeshStandardMaterial({ map: T.birch.map, normalMap: T.birch.normal, roughness: 0.85 }),
     leaf: windLeaves(new THREE.MeshStandardMaterial({ map: T.leaves2, alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true, roughness: 0.75 }), uTime, 1),
     needle: windLeaves(new THREE.MeshStandardMaterial({ map: T.needles, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true, roughness: 0.85 }), uTime, 0.4),
@@ -160,11 +164,14 @@ function cards(b, mat, centre, crown, crownR, count, radius, size, hue, light, c
   b.addMatrix(mat, g, new THREE.Matrix4());
 }
 
-const PALS = { lush: { hue: 0.25, sat: 0.45, light: 0.42 }, dry: { hue: 0.19, sat: 0.33, light: 0.38 }, fae: { hue: 0.28, sat: 0.5, light: 0.4 } };
+const PALS = { lush: { hue: 0.25, sat: 0.45, light: 0.42 }, dry: { hue: 0.2, sat: 0.3, light: 0.33 }, fae: { hue: 0.28, sat: 0.5, light: 0.4 } };
 
 // returns a Batch the caller builds (so it can be faded individually)
 export function makeTree(species, x, z, s, M) {
-  const b = new Batch(); const pal = PALS[M.palette] || PALS.lush; const base = new THREE.Vector3(x, 0, z);
+  const b = new Batch(); let pal = PALS[M.palette] || PALS.lush; const base = new THREE.Vector3(x, 0, z);
+  if (M.palette === 'dry') {   // Dark fantasy (18 Nov 2026): every tree its own shade of green, about one in six turning autumn rust
+    pal = rnd() < 0.16 ? { hue: rr(0.035, 0.075), sat: rr(0.55, 0.7), light: pal.light * rr(0.75, 0.9) } : { hue: pal.hue + rr(-0.03, 0.025), sat: pal.sat * rr(0.85, 1.15), light: pal.light * rr(0.85, 1.1) };
+  }
   if (species === 'oak' || species === 'birch') {
     const birch = species === 'birch';
     const H = (birch ? 5.5 : 3.4) * s, R = (birch ? 0.15 : 0.32) * s;
