@@ -570,7 +570,16 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function openVendor(v) { S.vendor = v; S.venTab = 'shop'; const hs = wVen.querySelector('.gwh span');
     if (v.kind === 'stash') { CW.tab = 'inv'; S.stTab = Math.min(S.stTab | 0, (S.me?.stash?.length || 1) - 1); S.stBuy = false; }   // the bag beside it
     if (v.kind !== 'stash') { SH.filter = 'all'; SH.sel = null; SH.sellUid = null; }   // the shop starts on All, the first item chosen
-    if (THEME.id === 'dark' && v.kind !== 'stash') hs.innerHTML = `<i class="fl"></i><span class="ttl"><b>${esc(v.name)}</b><small>${v.kind === 'potions' ? 'Potions and remedies' : 'Equipment workshop'}</small></span><i class="fl"></i>`; else hs.textContent = v.name; wVen.classList.add('open'); place(wVen); front(wVen); if (!S.open.inv) toggle('inv'); S.open.skills = false; wSk.classList.remove('open'); render(); }
+    wVen.classList.toggle('smith-hdr', THEME.id === 'dark' && v.id === 'smith');   // Oswin's banner header (17 Nov 2026, the user's art)
+    if (THEME.id === 'dark' && v.kind !== 'stash') hs.innerHTML = `<i class="fl"></i><span class="ttl">${v.id === 'smith' ? `<i class="crest">${ui(MI.crest)}</i>` : ''}<b>${esc(v.name)}</b><small>${v.kind === 'potions' ? 'Potions and remedies' : 'Equipment workshop'}</small></span><i class="fl"></i>`; else hs.textContent = v.name; wVen.classList.add('open'); place(wVen); front(wVen); if (!S.open.inv) toggle('inv'); S.open.skills = false; wSk.classList.remove('open'); render(); }
+  // Oswin's Dark fantasy header (17 Nov 2026): his banner behind the title, and the Shop / Forge / Salvage tabs inside it
+  function syncSmithHeader() {
+    const hd = wVen.querySelector('.gwh'); let ht = hd.querySelector('.htabs');
+    if (!DARK_SMITH()) { wVen.classList.remove('smith-hdr'); ht?.remove(); return; }
+    wVen.classList.add('smith-hdr');
+    if (!ht) { hd.insertAdjacentHTML('beforeend', '<div class="vtabs htabs"></div>'); ht = hd.querySelector('.htabs'); }
+    ht.innerHTML = tabBtns(); bindVenTabs(ht);
+  }
   function renderVendor() {
     if (!S.vendor || !S.me) return; const b = wVen.querySelector('.gwb'), me = S.me;
     const wide = DARK_SHOP();   // every Dark fantasy shop tab is wide: the shop (17 Nov 2026), the forge and salvage
@@ -578,6 +587,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const hold = wide || S.vendor.kind === 'stash';   // the stash, like the wide forge, would sit under the Stats panel
     if (hold !== wVen._wide) { wVen._wide = hold; wInv.classList.toggle('fw-hold', hold); }   // the wide forge would sit under the Stats panel: tuck it away (its tab brings it back)
     wVen.classList.toggle('stash-w', S.vendor.kind === 'stash');
+    syncSmithHeader();
     if (S.vendor.kind === 'stash') return renderStash(b, me);
     if (S.vendor.id === 'smith' && S.venTab === 'forge') return renderForge(b, me);
     if (S.vendor.id === 'smith' && S.venTab === 'salvage') return renderSalvage(b, me);
@@ -630,7 +640,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const sellIt = SH.sellUid && me.inv.find(x => x?.uid === SH.sellUid); if (!sellIt) SH.sellUid = null;
     const sellBox = sellIt ? `<div class="sh-sell has" data-drop="sellzone"><div class="sh-ic">${art(sellIt)}</div><div class="sh-st"><b style="color:${sellIt.slot === 'potion' ? '#e8dcc0' : RARITY[sellIt.rarity | 0].color}">${esc(itemName(sellIt))}</b>
         <span>${sellIt.slot === 'stone' ? 'Crafting stones can\'t be sold.' : `Sells for ${icon('gold')}<b>${sellPrice(sellIt).toLocaleString('en-US')}</b> gold`}</span></div><div class="sh-sb">${sellIt.slot === 'stone' ? '' : '<button class="sh-sellgo">Sell</button>'}<button class="sh-sellx" title="Put it back">✕</button></div></div>`
-      : `<div class="sh-sell" data-drop="sellzone">${ui(MI.bag)}<div class="sh-st"><b>Sell ${pots ? 'items' : 'equipment'}</b><span>Drag an item from your bag here to see what it's worth. Right-click one to sell it at once.</span></div></div>`;
+      : `<div class="sh-sell" data-drop="sellzone"><img class="pouch" src="/img/shop/pouch.webp" alt="" draggable="false"><div class="sh-st"><b>Sell ${pots ? 'items' : 'equipment'}</b><span>Drag an item from your bag here to see what it's worth. Right-click one to sell it at once.</span></div></div>`;
     // the chosen item
     let side = '<div class="sh-none">Choose an item to see it here.</div>';
     if (sel) { const it = sel.it, price = buyPrice(it), cur = it.slot !== 'potion' ? me.equip?.[it.slot] : null, q = itemQuality(it), lk = locked(it);
@@ -682,7 +692,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   }
 
   // ---------------- the forge (a tab at Oswin the Smith; rules in shared/items.js FORGE, the roll on the server)
-  const venTabs = () => `<div class="vtabs"><button data-t="shop" class="${S.venTab !== 'forge' && S.venTab !== 'salvage' ? 'sel' : ''}">Shop</button><button data-t="forge" class="${S.venTab === 'forge' ? 'sel' : ''}">Forge</button><button data-t="salvage" class="${S.venTab === 'salvage' ? 'sel' : ''}">Salvage</button></div>`;
+  const tabBtns = () => `<button data-t="shop" class="${S.venTab !== 'forge' && S.venTab !== 'salvage' ? 'sel' : ''}">Shop</button><button data-t="forge" class="${S.venTab === 'forge' ? 'sel' : ''}">Forge</button><button data-t="salvage" class="${S.venTab === 'salvage' ? 'sel' : ''}">Salvage</button>`;
+  const venTabs = () => DARK_SMITH() ? '' : `<div class="vtabs">${tabBtns()}</div>`;   // Oswin's Dark fantasy window has them in its header (syncSmithHeader)
   // gold and salvage materials, shown together under the bag, the shop and the forge
   const goldLine = me => DARK_SHOP() ? `<div class="goldline fw-foot"><span>${icon('gold')}<b>${(me.gold || 0).toLocaleString('en-US')}</b> Gold</span><i></i><span class="mats" title="${MATS.scrap.desc}">${icon('scrap')}<b>${(me.mats?.scrap || 0).toLocaleString('en-US')}</b> ${MATS.scrap.name}</span><i></i><span class="mats g" title="${MATS.gstone.desc}">${icon('gstone')}<b>${me.mats?.gstone || 0}</b> ${MATS.gstone.name}${(me.mats?.gstone || 0) === 1 ? '' : 's'}</span></div>`
     : `<div class="goldline">${icon('gold')}<b>${me.gold}</b> gold<span class="mats" title="${MATS.scrap.desc}">${icon('scrap')}<b>${me.mats?.scrap || 0}</b> ${MATS.scrap.name}</span><span class="mats g" title="${MATS.gstone.desc}">${icon('gstone')}<b>${me.mats?.gstone || 0}</b> ${MATS.gstone.name}${(me.mats?.gstone || 0) === 1 ? '' : 's'}</span></div>`;

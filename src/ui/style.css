@@ -1170,3 +1170,18 @@ body.chat-only #chatlog > div:not(.chat) { display: none; }
 .sh-fine { margin: 6px 0 0; text-align: center; font: italic 500 14px 'Alegreya Sans'; color: #a89c84; }
 /* the bag item menu's Equip and Drop (17 Nov 2026): Drop's arrow points down, and it turns red when it asks again */
 .imenu button.danger .mi { transform: rotate(180deg); } .imenu button.danger:hover { color: #ffb89a; } .imenu button.danger.ask { color: #ffb89a; background: #3a1408; }
+/* Oswin's window with the user's art (17 Nov 2026): his banner as the header with the tabs on it, the chosen item shown on
+   the red cloth, and the coin pouch in the sell area. Images in public/img/shop/ */
+.world-dark .gwin.smith-hdr .gwh, .smith-hdr .gwh { height: 152px; align-items: flex-start; padding: 12px 64px 0; background: #0c0906 url(/img/shop/smith-header.webp) center 32% / cover no-repeat; border-bottom: 1px solid #7a6040; box-shadow: inset 0 -40px 40px -24px #000d; }
+.smith-hdr .gwh > span { position: relative; }
+.smith-hdr .gwh .ttl { padding: 0 26px 4px; background: radial-gradient(ellipse 60% 70% at 50% 55%, #000b, transparent 72%); }
+.smith-hdr .gwh .ttl .crest { display: grid; place-items: center; width: 34px; height: 34px; margin: 0 auto 2px; border: 1.5px solid #c8a25a; border-radius: 50%; background: radial-gradient(#2a1e10, #0c0906); box-shadow: 0 0 10px #000; color: #e8cf8a; font-size: 18px; }
+.smith-hdr .gwh .ttl b { font-size: 27px; letter-spacing: 2px; } .smith-hdr .gwh .ttl small { font: italic 500 16px 'IM Fell English', serif; color: #e8dcc0; }
+.smith-hdr .gwh .fl { align-self: center; margin-top: 20px; }
+.smith-hdr .gwh .gx { top: 12px; transform: none; width: 34px; height: 34px; border: 1px solid #a8844a; border-radius: 3px; background: #0c0a08cc; color: #e8dcc0; font-size: 18px; line-height: 30px; }
+.smith-hdr .htabs { position: absolute; left: 50%; bottom: 9px; transform: translateX(-50%); width: min(560px, 64%); margin: 0; padding: 0; border: 0; gap: 10px; }
+.smith-hdr .htabs button { padding: 6px 0; background: linear-gradient(#1a1510ee, #0e0b08ee); }
+.smith-hdr .fw-main, .smith-hdr .sv-main, .smith-hdr .sh-main { height: min(500px, calc(100vh - 330px)); }
+.smith-hdr .sh-show { flex: 0 0 37%; background: #1a120c url(/img/shop/display.webp) center 62% / cover no-repeat; box-shadow: inset 0 0 30px #000c; place-items: end center; padding-bottom: 6%; }
+.smith-hdr .sh-big { width: 124px; height: 124px; filter: drop-shadow(0 10px 8px #000d); }
+.sh-sell .pouch { width: 64px; height: auto; flex: none; filter: drop-shadow(0 4px 6px #000); }
