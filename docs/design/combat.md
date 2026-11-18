@@ -39,7 +39,9 @@ The rules live in `shared/sim.js`, `shared/skills.js` and `shared/items.js`.
 | Mana (+ per level) | 60 (+5) | 80 (+7) |
 | Base armour | 6 | 3 |
 | Weapons | One-handed sword (+ shield), two-handed sword, two-handed hammer | Bow, crossbow |
-| Starting kit | Rusty Sword, Buckler, Padded Jack, Heavy Strike | Short Bow, Padded Jack, Power Shot |
+| Starting kit | Rusty Sword, Buckler, Padded Jack, Heavy Strike | Short Bow, Padded Tunic (archer leather), Power Shot |
+
+Until 18 Nov 2026 every new character was given the warrior's Padded Jack, which an archer can't wear. On loading, a character still wearing that untouched starting piece gets its own class's instead, and any other gear its class can't wear moves to the bag if there's room (`restore` in `shared/sim/players.js`).
 
 - **Attack speed and reach come from the weapon.** Bows and crossbows fire real arrows; damage lands when the arrow arrives.
 - **Armour** reduces incoming damage by `armour / (armour + 50 + 12 × attacker level)`, capped at 75%.

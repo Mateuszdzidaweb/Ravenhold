@@ -9,6 +9,9 @@ import { ACTIVE, CLASSES, MAX_RANK, PASSIVES, PATHS, PATH_LEVELS, canPickPath, c
 import { ZONES } from '../world.js';
 import { BAR_KEYS, INV_SIZE, SAFE, SAVE_VERSION, TREE_VERSION, homeZone, rnd, xpNeed } from './common.js';
 
+// each class's starting body armour ('body' is the warrior's, 'a_body' the archer's leather)
+const STARTER_BODY = { warrior: 'body', archer: 'a_body' };
+
 export class PlayersPart {
   // ------------------------------------------------------------ players
   addPlayer(id, name, look, cls, save = null) {
@@ -39,7 +42,7 @@ export class PlayersPart {
     if (cls === 'warrior') { p.equip.weapon = genItem(1, { base: 'sword1', rarity: 0 }); p.equip.offhand = genItem(1, { base: 'shield', rarity: 0 }); p.skills.heavy = 1; p.bar.rmb = 'heavy'; }
     else { p.equip.weapon = genItem(1, { base: 'bow', rarity: 0 }); p.skills.power = 1; p.bar.rmb = 'power'; }
     p.skillPts = 0;
-    p.equip.body = genItem(1, { base: 'body', rarity: 0 });
+    p.equip.body = genItem(1, { base: STARTER_BODY[cls] || 'body', rarity: 0 });   // the class's own (18 Nov 2026: every class got the warrior's)
     p.ptier = { hp_potion: 1, mp_potion: 1 };
     p.mats = { scrap: 0, gstone: 0 };   // salvage materials (Iron Scrap, Golden Stones)   // the potion size you've reached (bigger bottles are bought from Mira)
     this.addToInv(p, genPotion('hp_potion', 4)); this.addToInv(p, genPotion('mp_potion', 3));
@@ -87,6 +90,11 @@ export class PlayersPart {
     p.qv = QUEST_VERSION;
     if (Array.isArray(s.inv)) { p.inv = new Array(INV_SIZE).fill(null); s.inv.slice(0, INV_SIZE).forEach((it, i) => { if (it && typeof it === 'object') p.inv[i] = it; }); }
     if (s.equip && typeof s.equip === 'object') for (const k of SLOTS) p.equip[k] = s.equip[k] && typeof s.equip[k] === 'object' ? s.equip[k] : null;   // before the belt check: a worn belt holds more
+    // gear the class can't wear (18 Nov 2026: new characters of every class were given the warrior's body armour): the
+    // untouched starting piece is swapped for the class's own; anything else goes to the bag if there's room
+    for (const k of SLOTS) { const it = p.equip[k]; if (!it || !it.cls || it.cls === 'any' || it.cls === p.cls) continue;
+      if (k === 'body' && it.base === 'body' && !(it.rarity | 0) && (it.lvl | 0) <= 1 && STARTER_BODY[p.cls]) { p.equip.body = genItem(1, { base: STARTER_BODY[p.cls], rarity: 0 }); continue; }
+      const i = p.inv.indexOf(null); if (i >= 0) { p.inv[i] = it; p.equip[k] = null; } }
     // the potion belt (15 Nov 2026): a save from before it may carry more than fits (BELT, plus a worn belt's bonus); the rest are sold for you
     for (const base of ['hp_potion', 'mp_potion']) { let have = 0;
       for (let i = 0; i < p.inv.length; i++) { const it = p.inv[i]; if (!it || it.base !== base) continue; it.tier = potionTier(it); const keep = Math.max(0, Math.min(it.qty, beltCap(p.equip, base) - have));
