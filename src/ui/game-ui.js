@@ -1,7 +1,7 @@
 // In-game interface: character/inventory, vendors, active skill tree, passive tree, hotbar, tooltips, drag & drop.
 // The UI never changes game state itself — every action is a request to the server.
 import { beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats, STONES, STONE_STACK, isStack, stoneFits, randomAffixes, STASH_SIZE, STASH_TABS, STASH_TAB_COST, canStash, affixTier, TIER_COL, RES_CAP } from '../../shared/items.js';
-import { SLOTS, RARITY, BASES, POTIONS, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, AFFIXES, itemQuality, qualityTier, canReroll, rerollCost } from '../../shared/items.js';
+import { SLOTS, RARITY, BASES, POTIONS, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, AFFIXES, itemQuality, qualityTier, canReroll, rerollCost, openAffixSlots } from '../../shared/items.js';
 import { ATTR, armourDR, BRANCHES, TREE_TIP, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
 import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
 import { VENDORS } from '../../shared/world.js';
@@ -249,7 +249,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const q = itemQuality(it);
     if (q != null) {   // its quality, and against what you wear in that slot
       const cur = cmp && mode !== 'equipped' && S.me?.equip?.[it.slot], cq = cur && cur.uid !== it.uid ? itemQuality(cur) : null, d = cq == null ? null : q - cq;
-      h += `<div class="tqual q-${qualityTier(q)}">Quality ${q}%${q >= 100 ? ' · Perfect' : ''}${d ? ` <small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d)}% vs worn</small>` : ''}</div>`;
+      const open = openAffixSlots(it);
+      h += `<div class="tqual q-${qualityTier(q)}">Quality ${q}%${q >= 100 ? ' · Perfect' : ''}${d ? ` <small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d)}% vs worn</small>` : ''}</div>`
+        + (open ? `<div class="tq">${open} empty affix slot${open > 1 ? 's' : ''} · a Graftstone fills one</div>` : '');
     }
     if (!isStack(it)) {
       const lvlOk = me ? me.level >= it.lvl : true, clsOk = it.cls === 'any' || !me || it.cls === me.cls;

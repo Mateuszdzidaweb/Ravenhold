@@ -52,7 +52,7 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
       <div class="box"><h3>Tiers and quality</h3><p>Every affix shows its <b>tier</b>: where its number sits in what it could have rolled on that item. <b>T1</b> is the top fifth, <b>T${AFFIX_TIERS}</b> the bottom.
         A T1 roll is worth keeping: seal it with a Sealstone and roll the rest.</p>
         <p class="qrow">${Array.from({ length: AFFIX_TIERS }, (_, i) => `<span style="color:${TIER_COL[i + 1]}">T${i + 1}</span>`).join(' ')}</p>
-        <p>The small % in the corner of an item is all its rolls together: 0% means every affix rolled its lowest, 100% its highest.</p></div>
+        <p>The small % in the corner of an item is all its rolls together: 0% means every affix rolled its lowest, 100% its highest. An empty affix slot counts as 0%, so only an item with all the affixes its rarity allows can be 100%; a <b>Graftstone</b> fills one.</p></div>
       <div class="box"><h3>Resistances</h3><p>Some creatures strike partly with an element, and armour does nothing against that part. <b>Frost</b>: Frostfang Glacier's creatures and the Frostfang wolves (icy-blue numbers when you're hit). <b>Fire</b>: the Ashen Bears and the Hollow Deep's cultists and king (orange numbers).
         <b>Frost Resistance</b> and <b>Fire Resistance</b> take their share off; Frost Resistance also makes Chill wear off sooner. They roll on armour, shields and necklaces, and stop at <b>${RES_CAP}%</b>.</p></div>
       <div class="box"><h3>Item Rarity and Gold found</h3><p><b>Item Rarity</b> raises the chance of everything better than Normal: +50% makes each of them roughly half as likely again. <b>Gold found</b> raises the gold you pick up.</p>

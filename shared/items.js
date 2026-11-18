@@ -280,11 +280,12 @@ export function affixRange(it, k) {
   return b;
 }
 export function affixQuality(it, k) { const r = affixRange(it, k); if (!r || r[1] <= r[0]) return null; return Math.max(0, Math.min(1, (it.mods[k] - r[0]) / (r[1] - r[0]))); }
-// the item's quality in %, or null when it has nothing to roll
+// the item's quality in %, or null when it has nothing to roll. 18 Nov 2026: each affix slot its rarity still has free
+// (openAffixSlots, which a Graftstone can fill) counts as a 0% roll, so only a full item can be 100%
 export function itemQuality(it) {
   if (!it || isStack(it)) return null;
-  const q = Object.keys(it.mods || {}).map(k => affixQuality(it, k)).filter(v => v != null);
-  return q.length ? Math.round(q.reduce((a, b) => a + b, 0) / q.length * 100) : null;
+  const q = Object.keys(it.mods || {}).map(k => affixQuality(it, k)).filter(v => v != null), open = openAffixSlots(it);
+  return q.length || open ? Math.round(q.reduce((a, b) => a + b, 0) / (q.length + open) * 100) : null;
 }
 // the highest an affix could be on this item, at its forge level (only necklaces' bonuses grow with the forge)
 export function affixMax(it, k, up = upOf(it)) { const r = affixRange(it, k); if (!r) return null; const km = it.slot === 'amulet' ? 1 + FORGE.aff * up : 1; return km === 1 ? r[1] : roundAff(AFFIXES[k], r[1] * km); }
@@ -320,6 +321,11 @@ const nameBonusKey = it => { const suf = it.rarity === 2 && !it.set && UNIQUE_OF
 // the affixes a stone may touch: not a Legendary's fixed ones, not a Unique's name bonus
 export const randomAffixes = it => Object.keys(it?.mods || {}).filter(k => AFFIXES[k] && !(it.leg && LEGENDARIES[it.leg]?.fixed?.[k]) && k !== nameBonusKey(it));
 export const affixRoom = it => (it.leg ? 2 : RARITY[it.rarity | 0].affixes[1]) - randomAffixes(it).length;
+// the affixes a Graftstone could add: ones its type rolls, for its class, not already on it
+const graftOptions = (it, cls) => { const leg = it.leg ? LEGENDARIES[it.leg] : null, ic = itemClsOf(it, cls);
+  return Object.keys(AFFIXES).filter(k => AFFIXES[k].on.includes(it.base) && (!AFFIXES[k].cls || !ic || AFFIXES[k].cls === ic) && !(k in (it.mods || {})) && !leg?.fixed?.[k]); };
+// how many more random affixes the item could take (its rarity's most, less what it has, if its type has any left to roll)
+export const openAffixSlots = it => !it || isStack(it) || !BASES[it.base] ? 0 : Math.max(0, Math.min(affixRoom(it), graftOptions(it).length));
 // whether a stone can work on an item (the bag lights those up while you drag it; Sim.useStone checks the same)
 export const stoneFits = (kind, it) => canStone(it) && (kind === 'graft' ? affixRoom(it) > 0 : kind === 'hollow' || kind === 'seal' ? randomAffixes(it).length > 0 : kind === 'crown' ? (it.rarity | 0) < 2 && !it.leg && !it.set : true);
 const rollOne = (k, ilvl, range, mul) => [roundAff(AFFIXES[k], R(range[0], range[1]) * scale(ilvl, AFFIXES[k].g) * mul), affixBounds(k, ilvl, range, mul)];
@@ -344,8 +350,7 @@ export function rerollAffixes(it, cls, seal = null) {
 // Graftstone: one more random affix, if the item has room. Returns its key, or null
 export function addAffix(it, cls) {
   if (affixRoom(it) <= 0) return null;
-  const leg = it.leg ? LEGENDARIES[it.leg] : null, ic = itemClsOf(it, cls);
-  const options = Object.keys(AFFIXES).filter(k => AFFIXES[k].on.includes(it.base) && (!AFFIXES[k].cls || !ic || AFFIXES[k].cls === ic) && !(k in (it.mods || {})) && !leg?.fixed?.[k]);
+  const options = graftOptions(it, cls);
   if (!options.length) return null;
   let r = rand() * options.reduce((a, k) => a + (AFFIXES[k].w ?? 1), 0), j = 0;
   while (j < options.length - 1 && (r -= AFFIXES[options[j]].w ?? 1) > 0) j++;
@@ -386,7 +391,9 @@ export function cleanStash(d) {
 }
 
 // ---- rerolling at Oswin's forge: every affix gets a new value within its range; the affixes themselves stay
-export const canReroll = it => itemQuality(it) != null;
+// something for Oswin to reroll: an affix with a range to roll in (not itemQuality != null: since empty slots count in the
+// quality, an item can have a quality with nothing to reroll)
+export const canReroll = it => !!it && !isStack(it) && Object.keys(it.mods || {}).some(k => affixQuality(it, k) != null);
 export const rerollCost = it => Math.round((20 + it.lvl * 6) * (1 + (RARITY[it.rarity].value - 1) * 0.15) * (1 + 3 * Math.pow((itemQuality(it) || 0) / 100, 3)));
 export function rerollValues(it) {
   it.rng ||= {};
