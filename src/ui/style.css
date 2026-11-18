@@ -1225,3 +1225,5 @@ body.chat-only #chatlog > div:not(.chat) { display: none; }
 .herb-hdr .gwh .fl { align-self: center; margin-top: 20px; }
 .herb-hdr .gwh .gx { top: 12px; transform: none; width: 34px; height: 34px; border: 1px solid #a8844a; border-radius: 3px; background: #0c0a08cc; color: #e8dcc0; font-size: 18px; line-height: 30px; }
 .herb-hdr .sh-main { height: min(500px, calc(100vh - 330px)); }
+/* turning the camera (18 Nov 2026): two gold arrows going round, while the wheel is held */
+body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><g fill='none' stroke-linecap='round' stroke-linejoin='round'><path d='M25.5 12 A10 10 0 0 0 7 11 M6.5 20 A10 10 0 0 0 25 21' stroke='%23000' stroke-width='5'/><path d='M7 5 L7 11 L13 11 M25 27 L25 21 L19 21' stroke='%23000' stroke-width='5'/><path d='M25.5 12 A10 10 0 0 0 7 11 M6.5 20 A10 10 0 0 0 25 21' stroke='%23ffd27a' stroke-width='2.5'/><path d='M7 5 L7 11 L13 11 M25 27 L25 21 L19 21' stroke='%23ffd27a' stroke-width='2.5'/></g><circle cx='16' cy='16' r='2' fill='%23ffd27a' stroke='%23000'/></svg>") 16 16, move !important; }

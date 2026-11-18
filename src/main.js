@@ -127,7 +127,7 @@ const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&
 // ------------------------------------------------------------------ start screen (src/ui/landing.js builds the pages; this keeps the in-game help text)
 const LOOK_COLORS = FAN ? ['#8a1a1a', '#2a2a7a', '#2f4a2a', '#d8c890'] : THEME.id === 'dark' ? ['#4a1a16', '#23303e', '#2e3428', '#2a2228'] : ['#7a1f1f', '#1f3a6a', '#2f4a2a', '#3a2a3e'];
 if (FAN) { document.querySelector('.help').innerHTML = 'LMB move / attack · hold to walk · <b>1</b> arcane bolt · <b>2</b> elixir · RMB bolt · <b>N</b> night · <b>Enter</b> chat · wheel zoom'; const sl = $('slot-pistol'); sl.title = 'Arcane Bolt — 25 mana, 11 m, 6 s cooldown'; sl.querySelector('svg').outerHTML = '<svg viewBox="0 0 48 48"><defs><radialGradient id="ab"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#b9a2ff"/><stop offset="1" stop-color="#3a1a8a" stop-opacity="0"/></radialGradient></defs><circle cx="28" cy="20" r="14" fill="url(#ab)"/><path d="M6 42 L24 24" stroke="#b9a2ff" stroke-width="3" stroke-linecap="round" opacity=".8"/><path d="M10 44 L22 30" stroke="#8a6aff" stroke-width="2" opacity=".6"/></svg>'; $('slot-potion').title = 'Healing Elixir — +45 life, 14 s cooldown'; }
-if (DARK_UI) document.querySelector('.help').innerHTML = '<b>LMB</b> move / attack · hold to walk · <b>RMB</b> and <b>1–4</b> skills · <b>Q</b> / <b>E</b> potions · <b>Space</b> roll · <b>T</b> town portal · <b>I</b> character · <b>K</b> skills · <b>P</b> passives · <b>O</b> PvP · <b>H</b> help · <b>Enter</b> chat · wheel zoom · <b>Shift+F</b> effects';
+if (DARK_UI) document.querySelector('.help').innerHTML = '<b>LMB</b> move / attack · hold to walk · <b>RMB</b> and <b>1–4</b> skills · <b>Q</b> / <b>E</b> potions · <b>Space</b> roll · <b>T</b> town portal · <b>I</b> character · <b>K</b> skills · <b>P</b> passives · <b>O</b> PvP · <b>H</b> help · <b>Enter</b> chat · wheel zoom · hold the <b>wheel</b> and drag to turn and tilt the camera outdoors (double-click it to reset) · <b>Shift+F</b> effects';
 // ---- accounts, characters and the dashboard live in src/ui/landing.js; it calls back with what to play
 let landing = null;
 let loadMsg = 'Loading…', gameReady = false;
@@ -184,6 +184,15 @@ let zoom = 1, zoomT = 1;
 const aspect = () => innerWidth / innerHeight;
 const camera = PERSP ? new THREE.PerspectiveCamera(CAM.fov, aspect(), 1, 300) : new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 400);
 const CAM_DIR = new THREE.Vector3(Math.sin(CAM.yaw) * Math.cos(CAM.pitch), Math.sin(CAM.pitch), Math.cos(CAM.yaw) * Math.cos(CAM.pitch)).normalize();
+// turning the camera (18 Nov 2026, Dark fantasy): hold the middle mouse button (the wheel) and drag: sideways turns it all the
+// way round, up and down tilts it between 41° and 74° (the usual view is 53°; lower showed so much more of the town that a frame
+// cost 3 ms more at 34°, against +0.2 ms at 41°); a double-click of it goes back to the usual view.
+// While you drag, the cursor is a turning arrow (body.c-turn). Only outdoors (town and wilds): the house, tavern and dungeons are built for
+// the usual view (their near walls are cut away), so there it uses that one and your angle comes back when you step out.
+// CAM.yaw is what the minimap turns by, so it follows.
+const CAM_TURN = { on: THEME.id === 'dark', yaw0: CAM.yaw, pitch0: CAM.pitch, outdoor: CAM.yaw, tilt: CAM.pitch, pMin: 0.72, pMax: 1.3, drag: null, lastDown: 0, zone: null };
+const camOut = zone => CAM_TURN.on && zone === 'town';
+function setCamView(y, p) { if (y === CAM.yaw && p === CAM.pitch) return; CAM.yaw = y; CAM.pitch = p; CAM_DIR.set(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)).normalize(); }
 const camDist = () => PERSP ? CAM.dist / zoom : 90;
 const camTarget = new THREE.Vector3(2, 0, 4);
 
@@ -610,6 +619,20 @@ canvas.addEventListener('pointerdown', e => {
   else { net.send({ t: 'move', x: p.point.x, z: p.point.z }); fx.clickAt(p.point.x, p.point.z); targetId = null; holding = true; lastMoveSend = performance.now(); }
 });
 addEventListener('pointerup', () => holding = false);
+if (CAM_TURN.on) {
+  canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });   // no auto-scroll on a middle click
+  canvas.addEventListener('pointerdown', e => {
+    if (e.button !== 1) return; e.preventDefault();
+    const now = performance.now(); if (now - CAM_TURN.lastDown < 320) { CAM_TURN.outdoor = CAM_TURN.yaw0; CAM_TURN.tilt = CAM_TURN.pitch0; CAM_TURN.lastDown = 0; return; }   // double-click: the usual view
+    CAM_TURN.lastDown = now; CAM_TURN.drag = { x: e.clientX, y: e.clientY, y0: CAM_TURN.outdoor, p0: CAM_TURN.tilt, id: e.pointerId }; try { canvas.setPointerCapture(e.pointerId); } catch {}
+    document.body.classList.add('c-turn');
+  });
+  canvas.addEventListener('pointermove', e => { const d = CAM_TURN.drag; if (!d || e.pointerId !== d.id) return;
+    CAM_TURN.outdoor = d.y0 - (e.clientX - d.x) * 0.006;   // a screen's width ≈ one and a half turns
+    CAM_TURN.tilt = Math.min(CAM_TURN.pMax, Math.max(CAM_TURN.pMin, d.p0 + (e.clientY - d.y) * 0.004)); });   // drag down: more from above
+  const end = e => { if (CAM_TURN.drag?.id === e.pointerId) { CAM_TURN.drag = null; document.body.classList.remove('c-turn'); } };
+  canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
+}
 canvas.addEventListener('wheel', e => { zoomT = Math.min(CAM.zoomMax, Math.max(CAM.zoomMin, zoomT * (e.deltaY > 0 ? 0.9 : 1.1))); }, { passive: true });
 // cast the skill bound to a bar key: enemy-targeted, ground-targeted or self-centred
 function castBar(key, pk) {
@@ -788,6 +811,10 @@ function frame(now = performance.now()) {
   else { const vh = CAM.viewH / zoom; camera.left = -vh * aspect() / 2; camera.right = vh * aspect() / 2; camera.top = vh / 2; camera.bottom = -vh / 2; camera.updateProjectionMatrix(); }
   if (mv) { const k = Math.hypot(mv.x - camTarget.x, mv.z - camTarget.z) > 20 ? 1 : 1 - Math.exp(-6 * dt); camTarget.x = lerp(camTarget.x, mv.x, k); camTarget.z = lerp(camTarget.z, mv.z, k); }
   shake = Math.max(0, shake - dt); const sh = shake * shake * (PERSP ? 0.6 : 1.2);
+  { const out = camOut(myZone), wy = out ? CAM_TURN.outdoor : CAM_TURN.yaw0, wp = out ? CAM_TURN.tilt : CAM_TURN.pitch0;   // the camera's turn and tilt:
+    if (myZone !== CAM_TURN.zone) { CAM_TURN.zone = myZone; setCamView(wy, wp); }   // at once when the zone changes, else eased towards where you dragged it
+    else if (Math.abs(wy - CAM.yaw) > 1e-4 || Math.abs(wp - CAM.pitch) > 1e-4) { const k = 1 - Math.exp(-14 * dt); setCamView(CAM.yaw + (wy - CAM.yaw) * k, CAM.pitch + (wp - CAM.pitch) * k); }
+    else setCamView(wy, wp); }
   camera.position.copy(camTarget).addScaledVector(CAM_DIR, camDist()).add(new THREE.Vector3((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, 0));
   camera.lookAt(camTarget.x, camTarget.y + (PERSP ? 0.6 : 0), camTarget.z);
   // sun follows focus so the shadow map stays sharp around the hero

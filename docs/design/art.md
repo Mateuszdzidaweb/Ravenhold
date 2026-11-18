@@ -11,6 +11,7 @@ Camera, lighting, the colour grade, palette, surfaces, buildings, plants and cha
 | Field of view | 34° | Narrow enough to feel close to isometric, wide enough for depth |
 | Pitch | 0.92 rad (~53°) | Steep top-down view, like the reference |
 | Yaw | 45° (camera at south-east, looking north-west) | Standard diagonal ARPG view |
+| Turning (18 Nov 2026, Dark fantasy) | Hold the wheel and drag: yaw all the way round, pitch 41°–74°; double-click the wheel for the usual view. Outdoors only (`CAM_TURN` in `src/main.js`) | To see doors and paths on the far side of buildings. The house, tavern and dungeons keep the usual view: their near walls are cut away for it. The minimap turns with the camera. A lower tilt (34°) cost 3 ms more per frame in town (it shows much more); 41° costs at most 0.2 ms |
 | Distance | 16.5 m; wheel zoom ×0.72–1.75 (about 23 m to 9.5 m) | Closer than before so the hero reads clearly; about 12–15% of screen height |
 | Follow | Exponential smoothing (k = 6), snaps when teleporting | |
 | Shake | Short, small, on taking damage and on firing | |
