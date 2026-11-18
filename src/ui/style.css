@@ -1172,7 +1172,7 @@ body.chat-only #chatlog > div:not(.chat) { display: none; }
 .imenu button.danger .mi { transform: rotate(180deg); } .imenu button.danger:hover { color: #ffb89a; } .imenu button.danger.ask { color: #ffb89a; background: #3a1408; }
 /* Oswin's window with the user's art (17 Nov 2026): his banner as the header with the tabs on it, the chosen item shown on
    the red cloth, and the coin pouch in the sell area. Images in public/img/shop/ */
-.world-dark .gwin.smith-hdr .gwh, .smith-hdr .gwh { height: 152px; align-items: flex-start; padding: 12px 64px 0; background: #0c0906 url(/img/shop/smith-header.webp) center 32% / cover no-repeat; border-bottom: 1px solid #7a6040; box-shadow: inset 0 -40px 40px -24px #000d; }
+.world-dark .gwin.smith-hdr .gwh, .smith-hdr .gwh { height: 152px; align-items: flex-start; padding: 12px 64px 0; background: #0c0906 url(/img/shop/smith-header.webp) center 0% / cover no-repeat;   /* from the top: Oswin's face is in its top third */ border-bottom: 1px solid #7a6040; box-shadow: inset 0 -40px 40px -24px #000d; }
 .smith-hdr .gwh > span { position: relative; }
 .smith-hdr .gwh .ttl { padding: 0 26px 4px; background: radial-gradient(ellipse 60% 70% at 50% 55%, #000b, transparent 72%); }
 .smith-hdr .gwh .ttl .crest { display: grid; place-items: center; width: 34px; height: 34px; margin: 0 auto 2px; border: 1.5px solid #c8a25a; border-radius: 50%; background: radial-gradient(#2a1e10, #0c0906); box-shadow: 0 0 10px #000; color: #e8cf8a; font-size: 18px; }
