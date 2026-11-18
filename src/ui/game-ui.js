@@ -237,10 +237,19 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     imenu.style.display = 'block';
     const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px';
   }
-  function itemMenu(it, mode, cell, e, buy) {   // buy: the shop's Buy action, listed first
-    const cur = S.me?.equip?.[it.slot], can = !!cur && cur.uid !== it.uid;
-    imenu.innerHTML = (buy ? `<button data-a="buy"${buy.ok ? '' : ' disabled'}>${icon('gold')}${buy.label}</button>` : '') + `<button data-a="cmp"${can ? '' : ' disabled'}>${ui(MI.swords)}${can ? 'Compare with current' : `Nothing worn to compare`}</button>`;
+  function itemMenu(it, mode, cell, e, buy, from) {   // buy: the shop's Buy action, listed first; from: the bag cell (Equip and Drop, 17 Nov 2026)
+    const cur = S.me?.equip?.[it.slot], can = !!cur && cur.uid !== it.uid, bag = from?.c === 'inv' && !isStack(it);
+    const me = S.me || {}, wear = bag && canEquip(it, me.cls, me.level), why = bag && !wear ? (it.cls !== 'any' && it.cls !== me.cls ? `${CLASSES[it.cls]?.name || 'Another class'} only` : it.lvl > me.level ? `Requires level ${it.lvl}` : 'Can\'t be worn') : '';
+    imenu.innerHTML = (buy ? `<button data-a="buy"${buy.ok ? '' : ' disabled'}>${icon('gold')}${buy.label}</button>` : '')
+      + (bag ? `<button data-a="eq"${wear ? '' : ' disabled'}>${ui(MI.helm)}${wear ? (cur ? 'Equip (swap with worn)' : 'Equip') : why}</button>` : '')
+      + `<button data-a="cmp"${can ? '' : ' disabled'}>${ui(MI.swords)}${can ? 'Compare with current' : `Nothing worn to compare`}</button>`
+      + (bag ? `<button data-a="drop" class="danger">${ui(MI.up)}Drop on the ground</button>` : '');
     if (buy) imenu.querySelector('[data-a=buy]').onclick = () => { closeMenu(); buy.fn(); };
+    if (bag) {
+      imenu.querySelector('[data-a=eq]').onclick = () => { closeMenu(); if (wear) send({ t: 'inv', op: 'equip', i: from.i }); };
+      // dropping asks once: the first click says what it does, the second drops it (it lies there 3 minutes)
+      const dr = imenu.querySelector('[data-a=drop]'); dr.onclick = () => { if (!dr.dataset.ask) { dr.dataset.ask = 1; dr.innerHTML = `${ui(MI.up)}Click again to drop it`; dr.classList.add('ask'); return; } closeMenu(); send({ t: 'inv', op: 'drop', a: { c: 'inv', i: from.i } }); };
+    }
     imenu.style.display = 'block';
     const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px';
     imenu.querySelector('[data-a=cmp]').onclick = () => { closeMenu(); if (can) compareAt(it, mode, cell); };
@@ -413,7 +422,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function bindItemCell(d, it, from, mode) {
     if (!it) return;
     d.addEventListener('pointerenter', e => showItemTip(it, e, S.vendor && S.vendor.kind !== 'stash' && S.venTab !== 'forge' && from.c === 'inv' ? 'sell' : mode)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
-    const onClick = !AUTO_CMP && from.c === 'inv' && !isStack(it) ? ev => { hideTip(); itemMenu(it, mode, d, ev); } : null;
+    const onClick = !AUTO_CMP && from.c === 'inv' && !isStack(it) ? ev => { hideTip(); itemMenu(it, mode, d, ev, null, from); } : null;
     d.addEventListener('pointerdown', e => { if (e.button === 0) startDrag(e, { from, item: it, onClick }, cellHtml(it)); });
     d.addEventListener('contextmenu', e => { e.preventDefault(); closeMenu(); unpin(); hideTip();
       if (S.vendor && S.venTab === 'forge') { if (it.slot !== 'stone') { S.forge = { uid: it.uid, res: null }; render(); } }   // forge open: right-click puts it on the anvil
