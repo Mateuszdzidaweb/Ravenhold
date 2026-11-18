@@ -12,11 +12,12 @@ Blackened iron with worn gilt. Fonts: **Cinzel** for headings and names, **Alegr
   - **Low life:** below 30% life, the life bar pulses red.
 - **Top left:** a "Ravenhold" plaque with a castle icon (it shows the zone name) and a **Help [H]** pill that shows or hides the controls line.
 - **Top right:** a square minimap in a gilt-cornered frame, with a north marker (the map is turned 45° with the camera, so north is at the top-right corner) and a magnifier that zooms the map ×1.8. The quest tracker sits in its own framed panel below.
-- **Character window (I):**
-  - **Header:** a round portrait (a live head-and-shoulders crop of the 3D figure), the name, "Level n · Class", and gold.
-  - **Character tab:** the figure with equipment slots around it (helmet, weapon, gloves and boots on the left; necklace, armour, belt and shield on the right), **Offence** (damage, attacks per second, crit, move speed) and **Defence / Utility** (life, armour, block, item rarity, gold found, potion belt) boxes, and the inventory below with three rows showing.
-  - **Inventory tab:** the full bag.
-  - **Bag tools:** filters (all, weapons, body armour, helmets, gloves, boots, shields, necklaces, belts, potions), a search box, and sort by bag order, type, rarity or level. Sorting only changes the display, and items keep their real bag slot, so drag and drop works the same.
+- **Character window (I)** (one page, no tabs; the top redone on 18 Nov 2026 from the user's concept):
+  - **Header:** a round class emblem (bow or sword), the name and "Level n · Class".
+  - **Character / Equipment:** the live 3D figure ("Drag to rotate"; it redraws at most 20 times a second unless it's turning) with the slots named around it: Hood, Bow (Crossbow when one is worn), Gloves and Boots on the left; Necklace, Armour, Belt and, for warriors only, Shield on the right (warriors see Helmet, Weapon and Gauntlets). A worn item's slot is edged in its rarity colour.
+  - **Character stats:** a bar that folds out the Offence, Defence / Utility, Attributes, Elements and set / Legendary boxes; open or closed is remembered in this browser (`rh-cwstats`). It replaces the old Stats panel on the window's left edge.
+  - **Inventory** (as before): the bag's space, gold, Iron Scrap and Golden Stones in its header (each with a tooltip), the bag tools and the bag. Clicking a bag item opens its menu (Equip, Compare, Drop); right-click equips, sells or stashes as before.
+  - **Bag tools:** filters (all, weapons, body armour, helmets, gloves, boots, shields, necklaces, belts, potions), a search box, and sort by bag order, type, rarity, level or quality. Sorting only changes the display, and items keep their real bag slot, so drag and drop works the same.
 - **Skills window (K for Skills, P for Passive Tree):**
   - **Header:** a red crest, three tabs (**Skills**, **Passive Tree**, **Loadout**), and pills for unspent skill and passive points.
   - **Left sidebar:** Class / Weapon. Your class is selected, and you can look at the other class's skills (view only).

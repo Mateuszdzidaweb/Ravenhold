@@ -475,24 +475,27 @@ export function createGameUI({ send, notify, getHover, getMe }) {
 
   // ---------------- Dark fantasy character window: portrait header, Character / Inventory tabs,
   // paper doll with the live figure, offence and defence stats, and a filterable, searchable, sortable bag.
-  const CW = { tab: 'char', filter: 'all', search: '', sort: 'default', built: false };
+  const CW = { tab: 'char', filter: 'all', search: '', sort: 'default', built: false, stats: false };
+  try { CW.stats = localStorage.getItem('rh-cwstats') === '1'; } catch {}
   const FILTERS = [['all', 'All', null], ['weapon', 'Weapons', 'sword1'], ['body', 'Body armour', 'body'], ['helmet', 'Helmets', 'helmet'], ['gloves', 'Gloves', 'gloves'],
     ['boots', 'Boots', 'boots'], ['offhand', 'Shields', 'shield'], ['amulet', 'Necklaces', 'amulet'], ['belt', 'Belts', 'belt'], ['potion', 'Potions and stones', 'hp_potion']];
   const SLOT_ORDER = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'belt', 'potion', 'stone'];
   let portraitTimer = 0;
+  // ---------------- the character window, Dark fantasy (18 Nov 2026, the top from the user's design concept): one window, no tabs.
+  // The header (class emblem, name, level and class), the equipment round the live figure with each slot named and a
+  // Character stats bar that folds the numbers out; under them the inventory as it was (gold and materials, filters, the bag).
   function buildCharWindow() {
-    // the side panel: Attributes, Elements, Set & Legendary, slid out from the window's left edge by its tab (remembered)
-    if (!wInv.querySelector('.cw-side')) {
-      wInv.insertAdjacentHTML('beforeend', `<button class="cw-sidetab" title="Offence, defence, attributes, elements, set and Legendary bonuses">${ui(MI.laurel)}<span>Stats</span></button><div class="cw-side"><div class="cw-stats side"></div></div>`);
-      let open = true; try { open = localStorage.getItem('rh-cwside') !== '0'; } catch {}   // open unless closed before
-      wInv.classList.toggle('side-open', open);
-      wInv.querySelector('.cw-sidetab').onclick = () => { if (wInv.classList.contains('fw-hold')) { wInv.classList.remove('fw-hold'); if (wInv.classList.contains('side-open')) return; } const o = !wInv.classList.contains('side-open'); wInv.classList.toggle('side-open', o); try { localStorage.setItem('rh-cwside', o ? '1' : '0'); } catch {} };
-    }
+    wInv.querySelector('.cw-side')?.remove(); wInv.querySelector('.cw-sidetab')?.remove(); wInv.classList.remove('side-open');
+    wInv.classList.add('cw2w');
     const head = wInv.querySelector('.gwh span');
-    head.innerHTML = `<canvas class="cw-portrait" width="112" height="112"></canvas><div class="cw-who"><b class="nm"></b><small>${ui(MI.swords)}<span class="lc"></span></small></div><div class="cw-gold" data-tip="gold">${icon('gold')}<b></b></div>`;
+    head.innerHTML = `<i class="cw-emb"></i><div class="cw-who"><b class="nm"></b><small>${ui(MI.swords)}<span class="lc"></span></small></div>`;
     wInv.querySelector('.gwb').innerHTML = `
-      <div class="cw-tabs"><button data-t="char">${ui(MI.user)}Character</button><button data-t="inv">${ui(MI.chest)}Inventory</button></div>
-      <div class="cw-char"><div class="cw-doll"></div><div class="cw-stats"></div></div>
+      <section class="cw2-char">
+        <div class="cw2-h"><h3>Character</h3><em>Equipment</em><i></i></div>
+        <div class="cw2-doll"><div class="cw2-col l"></div><div class="figure"></div><div class="cw2-col r"></div></div>
+        <button class="cw2-sbar">${ui(MI.bolt)}<span>Character stats</span>${ui(MI.chev)}</button>
+        <div class="cw2-stats"></div>
+      </section>
       <div class="cw-inv">
         <div class="cw-invhead">${ui(MI.bag)}<span class="h">Inventory</span><span class="cnt" data-tip="bag"></span><span class="gold" data-tip="gold">${icon('gold')}<b></b></span><span class="mat" data-tip="scrap">${icon('scrap')}<b></b></span><span class="mat g" data-tip="gstone">${icon('gstone')}<b></b></span></div>
         <div class="cw-tools"><div class="cw-filters">${FILTERS.map(([k, label, ic]) => `<button data-f="${k}" title="${label}">${ic ? icon(ic) : ui(MI.grid) + '<span>All</span>'}</button>`).join('')}</div>
@@ -501,11 +504,11 @@ export function createGameUI({ send, notify, getHover, getMe }) {
         <div class="bag cw-bag"></div>
       </div>`;
     const b = wInv.querySelector('.gwb');
-    b.querySelectorAll('.cw-tabs button').forEach(t => t.onclick = () => { CW.tab = t.dataset.t; renderInvDark(); });
     b.querySelectorAll('.cw-filters button').forEach(t => t.onclick = () => { CW.filter = t.dataset.f; renderInvDark(); });
     b.querySelector('.cw-search input').oninput = e => { CW.search = e.target.value.trim().toLowerCase(); renderBag(); };
     b.querySelector('.cw-sort').onchange = e => { CW.sort = e.target.value; renderBag(); };
-    // what each currency in the header is, on hover (17 Nov 2026): gold, Iron Scrap, Golden Stones and the bag's space
+    b.querySelector('.cw2-sbar').onclick = () => { CW.stats = !CW.stats; try { localStorage.setItem('rh-cwstats', CW.stats ? '1' : '0'); } catch {} renderInvDark(); };
+    // what each currency in the inventory's header is, on hover: gold, Iron Scrap, Golden Stones and the bag's space
     wInv.querySelectorAll('[data-tip]').forEach(d => { d.addEventListener('pointerenter', e => showTextTip(currencyTip(d.dataset.tip), e)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip); });
     CW.built = true;
   }
@@ -538,29 +541,27 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   }
   function renderInvDark() {
     const me = S.me; if (!me) return; if (!CW.built) buildCharWindow();
-    const st = me.stats, who = getMe?.() || {}, b = wInv.querySelector('.gwb');
+    const st = me.stats, who = getMe?.() || {}, b = wInv.querySelector('.gwb'), archer = me.cls === 'archer';
+    wInv.querySelector('.cw-emb').innerHTML = icon(archer ? 'bow' : 'sword1');
     wInv.querySelector('.cw-who .nm').textContent = who.name || '';
     wInv.querySelector('.cw-who .lc').textContent = `Level ${me.level} · ${CLASSES[me.cls].name}`;
-    wInv.querySelectorAll('.cw-gold b, .cw-invhead .gold b').forEach(e => e.textContent = fmtN(me.gold));
-    { const H = wInv.querySelector('.cw-invhead'); if (H) { H.querySelector('[data-tip=scrap] b').textContent = fmtN(me.mats?.scrap); H.querySelector('[data-tip=gstone] b').textContent = fmtN(me.mats?.gstone); } }   // materials beside the gold
-    wInv.classList.toggle('tab-inv', CW.tab === 'inv');
-    b.querySelectorAll('.cw-tabs button').forEach(t => t.classList.toggle('sel', t.dataset.t === CW.tab));
+    { const H = wInv.querySelector('.cw-invhead'); H.querySelector('.gold b').textContent = fmtN(me.gold); H.querySelector('[data-tip=scrap] b').textContent = fmtN(me.mats?.scrap); H.querySelector('[data-tip=gstone] b').textContent = fmtN(me.mats?.gstone); }
     b.querySelectorAll('.cw-filters button').forEach(t => t.classList.toggle('sel', t.dataset.f === CW.filter));
-    const side = wInv.querySelector('.cw-side .cw-stats'); if (side) side.innerHTML = statBoxes(me, st) + attrBox(st) + elementsBox(st) + specialBox(st);   // the side panel: all the numbers
-    if (CW.tab === 'char') {
-      const slotIc = { weapon: me.cls === 'archer' ? 'bow' : 'sword1', offhand: 'shield', helmet: 'helmet', body: 'body', gloves: 'gloves', boots: 'boots', amulet: 'amulet', belt: 'belt' };
-      const label = { weapon: 'Weapon', offhand: 'Shield', helmet: 'Helmet', body: 'Armour', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace', belt: 'Belt' };
-      const eq = (sl, cls = '') => { const it = me.equip[sl], na = sl === 'offhand' && me.cls === 'archer';
-        return `<div class="eq eq-${sl} ${cls}${it ? ' full' : ''}${na ? ' na' : ''}" data-c="eq" data-i="${sl}"><i class="eqbg">${icon(slotIc[sl])}</i><span>${na ? 'Warrior only' : label[sl]}</span>${cellHtml(it)}</div>`; };
-      b.querySelector('.cw-doll').innerHTML = `<div class="paper"><div class="pcol">${eq('helmet')}${eq('weapon', 'tall')}${eq('gloves')}${eq('boots')}</div><div class="figure"></div><div class="pcol">${eq('amulet')}${eq('body', 'tall')}${eq('belt')}${eq('offhand')}</div></div>`;
-      b.querySelector('.cw-doll .figure').replaceWith(figBox);
-      b.querySelector('.cw-stats').innerHTML = '';   // the stats live in the side panel (Attributes tab)
-      updatePreview(me);
-      b.querySelectorAll('.eq').forEach(d => bindItemCell(d, me.equip[d.dataset.i], { c: 'eq', i: d.dataset.i }, 'equipped'));
-      clearInterval(portraitTimer);
-      const pc = wInv.querySelector('.cw-portrait'), px = pc.getContext('2d');
-      portraitTimer = setInterval(() => preview?.drawPortrait?.(px, pc.width), 400);
-    } else { preview?.stop(); }
+    // the equipment, named, round the figure (a shield only for warriors)
+    const slotIc = { weapon: archer ? 'bow' : 'sword1', offhand: 'shield', helmet: 'helmet', body: 'body', gloves: 'gloves', boots: 'boots', amulet: 'amulet', belt: 'belt' };
+    const label = { weapon: archer ? (me.equip.weapon?.base === 'crossbow' ? 'Crossbow' : 'Bow') : 'Weapon', offhand: 'Shield', helmet: archer ? 'Hood' : 'Helmet', body: 'Armour', gloves: archer ? 'Gloves' : 'Gauntlets', boots: 'Boots', amulet: 'Necklace', belt: 'Belt' };
+    const eq = sl => { const it = me.equip[sl];
+      return `<div class="cw2-slot"><span>${label[sl]}</span><div class="eq eq-${sl}${it ? ' full r' + (it.rarity | 0) : ''}" data-c="eq" data-i="${sl}"><i class="eqbg">${icon(slotIc[sl])}</i>${cellHtml(it)}</div></div>`; };
+    b.querySelector('.cw2-col.l').innerHTML = ['helmet', 'weapon', 'gloves', 'boots'].map(eq).join('');
+    b.querySelector('.cw2-col.r').innerHTML = ['amulet', 'body', 'belt', ...(archer ? [] : ['offhand'])].map(eq).join('');
+    const fig = b.querySelector('.cw2-doll .figure'); if (fig && fig !== figBox) fig.replaceWith(figBox);
+    if (!figBox.querySelector('.fig-hint2')) { figBox.querySelector('.fig-hint')?.remove(); figBox.insertAdjacentHTML('beforeend', `<div class="fig-hint2">${ui(MI.move)}Drag to rotate</div>`); }
+    updatePreview(me);
+    b.querySelectorAll('.cw2-doll .eq').forEach(d => bindItemCell(d, me.equip[d.dataset.i], { c: 'eq', i: d.dataset.i }, 'equipped'));
+    // the numbers, folded out from the Character stats bar
+    b.querySelector('.cw2-sbar').classList.toggle('open', CW.stats);
+    const sp = b.querySelector('.cw2-stats'); sp.classList.toggle('open', CW.stats); sp.innerHTML = CW.stats ? `<div class="cw-stats side">${statBoxes(me, st) + attrBox(st) + elementsBox(st) + specialBox(st)}</div>` : '';
+    clearInterval(portraitTimer);
     renderBag();
   }
 

@@ -49,12 +49,17 @@ export function createPreview(width = 200, height = 300) {
     el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up);
   });
 
+  // drawn at most 20 times a second while it stands idle (17 Nov 2026: the character window now shows it whenever your bag
+  // is open, shopping too), at full speed while it's turning
+  let since = 1;
   function frame(t) {
     if (!running) return; raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
     if (!ch) return;
-    yaw += (yawT - yaw) * Math.min(1, dt * 8);
-    ch.root.rotation.y = yaw; ch.update(dt, 0);
+    since += dt; const turning = Math.abs(yawT - yaw) > 0.002;
+    if (!turning && since < 0.05) return;
+    yaw += (yawT - yaw) * Math.min(1, since * 8);
+    ch.root.rotation.y = yaw; ch.update(Math.min(0.1, since), 0); since = 0;
     renderer.render(scene, camera);
   }
   return {
