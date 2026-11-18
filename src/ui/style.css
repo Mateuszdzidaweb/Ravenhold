@@ -1442,3 +1442,37 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 #journal.jr2 .jr2-head button, #journal.jr2 .jr2-head input { cursor: pointer; }
 #journal.jr2 .jr-frame.moved { position: absolute; margin: 0; }
 #journal.jr2 .jr-frame.dragging { user-select: none; }
+
+/* ---- the Esc menu (18 Nov 2026, Dark fantasy; src/ui/esc-menu.js): the chamfered gilt frame and leather, as the journal */
+#escmenu { position: fixed; inset: 0; z-index: 70; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.5); font-family: 'Alegreya Sans', sans-serif; }
+#escmenu.open { display: flex; }
+#escmenu .em-panel { position: relative; isolation: isolate; width: 380px; max-width: 94vw; border: 32px solid transparent; color: #e6dcc6; }
+#escmenu[data-view=settings] .em-panel { width: 560px; }
+#escmenu .em-panel::before { content: ''; position: absolute; inset: -22px; z-index: -1; background: #0b0a09 url(/img/stats/leather.webp) center / cover; box-shadow: 0 20px 60px #000d; }
+#escmenu .em-panel::after { content: ''; position: absolute; inset: -32px; z-index: 3; border: 32px solid transparent; border-image: url(/img/quests/frame.webp) 44 / 32px round; pointer-events: none; }
+#escmenu .em-set, #escmenu[data-view=settings] .em-main { display: none; }
+#escmenu[data-view=settings] .em-set { display: block; }
+#escmenu h2 { margin: 2px 0 0; text-align: center; font: 700 26px 'Cinzel', serif; letter-spacing: 2px; text-transform: uppercase; color: #f0d39a; text-shadow: 0 2px 6px #000; display: flex; align-items: center; justify-content: center; gap: 12px; }
+#escmenu h2::before, #escmenu h2::after { content: ''; flex: 0 1 50px; height: 1px; background: linear-gradient(90deg, transparent, #a8874e); } #escmenu h2::after { transform: scaleX(-1); }
+#escmenu .em-sub { margin: 2px 0 16px; text-align: center; color: #a99b80; font-size: 14px; font-style: italic; }
+#escmenu .em-main button, #escmenu .em-back { display: flex; align-items: center; gap: 14px; width: 100%; margin: 0 0 10px; padding: 12px 18px; border: 1px solid #6a5636; border-radius: 4px; background: linear-gradient(#211a12, #120e0a); box-shadow: inset 0 0 0 1px #0a0908, inset 0 0 12px #000a; color: #f0e4c8; font: 600 18px 'Cinzel', serif; letter-spacing: .5px; text-align: left; cursor: pointer; }
+#escmenu .em-main button:hover, #escmenu .em-back:hover { border-color: #e0c070; color: #fff2d0; background: linear-gradient(#2e2418, #17120c); }
+#escmenu .em-main button svg, #escmenu .em-back svg { width: 22px; height: 22px; flex: none; color: #e0bd6a; }
+#escmenu .em-main button[data-a=resume] { background: linear-gradient(#e8c470, #b48a3a); border-color: #f0d890; color: #1e1406; box-shadow: 0 2px 8px #0008, inset 0 1px 0 #fff4c8; }
+#escmenu .em-main button[data-a=resume] svg { color: #1e1406; } #escmenu .em-main button[data-a=resume]:hover { filter: brightness(1.08); color: #1e1406; }
+#escmenu .em-out { margin-top: 18px !important; } #escmenu .em-out svg { color: #e07a5a !important; }
+#escmenu.leaving button { pointer-events: none; opacity: .7; }
+#escmenu .em-hint { margin: 6px 0 0; text-align: center; color: #8a7d64; font-size: 13px; font-style: italic; }
+#escmenu .em-back { justify-content: center; margin: 16px 0 0; font-size: 16px; }
+/* Settings: one labelled row each (the controls are the ones that used to sit in the Help line) */
+#escmenu .em-box { padding: 6px 16px; border: 1px solid #8a6d3e; border-radius: 4px; background: #0a0908e6; box-shadow: inset 0 0 0 3px #0a0908, inset 0 0 0 4px #4e3d26, inset 0 0 16px #000; }
+#escmenu .esc-set { display: flex; flex-direction: column; }
+#escmenu .esc-set > span { display: grid; grid-template-columns: 130px repeat(3, 1fr); align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid #2a2218; }
+#escmenu .esc-set > span:last-child { border-bottom: 0; }
+#escmenu .esc-set .snd-ctl { order: 0; grid-template-columns: 130px 1fr; row-gap: 14px; }
+#escmenu .esc-set .gfx { order: 1; } #escmenu .esc-set .ui-size:not(.gfx):not(.lootf) { order: 2; } #escmenu .esc-set .lootf { order: 3; }
+#escmenu .esc-set em { font: 600 15px 'Cinzel', serif; font-style: normal; color: #e8d3a8; white-space: nowrap; }
+#escmenu .esc-set button { margin: 0; padding: 8px 6px; border: 1px solid #5a4630; border-radius: 4px; background: linear-gradient(#1c1610, #100c09); color: #d8ccb2; font: 500 14.5px 'Alegreya Sans', sans-serif; cursor: pointer; }
+#escmenu .esc-set button:hover { border-color: #c8a25a; color: #fff2d0; }
+#escmenu .esc-set button.sel { border-color: #e0c070; background: linear-gradient(#4a3a1e, #2a2012); color: #fff2d0; box-shadow: 0 0 8px #c8a25a44; }
+#escmenu .esc-set input[type=range] { width: 100%; accent-color: #d9b25a; }

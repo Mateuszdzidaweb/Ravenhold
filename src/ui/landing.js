@@ -317,6 +317,16 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
       if (Number.isFinite(j.online)) { online = j.online; const el = root.querySelector('#ldOnline'); if (el) el.outerHTML = onlineLine(); } })
     .catch(() => { hasServer = false; session = null; guest = true; view = 'dash'; r(); });
   if (!session) { try { const s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); if (s?.token) { session = s; view = 'dash'; } } catch {} }   // "remember me" off: this tab only
+  // back from the game's Esc menu (leave() below): the dashboard (as the guest you were, or your account) or the log-in page
+  { let after = null; try { after = sessionStorage.getItem('rh-after'); sessionStorage.removeItem('rh-after'); } catch {}
+    if (after === 'guest') { guest = true; session = null; view = 'dash'; } else if (after === 'dash' && session) view = 'dash'; else if (after === 'login') view = 'login'; }
   r(); refreshAccount();
-  return { touchChar, refresh, get guest() { return guest; }, noteChar(id) { if (id) lsSet('rh-lastchar', id); } };
+  // Leaving the game from its Esc menu (18 Nov 2026): the page reloads (the server saves the character when the connection
+  // closes) and opens on the dashboard, or, after logging out, on the log-in page. A guest's characters stay in this browser.
+  async function leaveGame(to) {
+    if (to === 'logout') { if (session) { try { await api('POST', '/api/logout'); } catch {} } lsSet(SESSION_KEY, null); try { sessionStorage.removeItem(SESSION_KEY); } catch {} }
+    try { sessionStorage.setItem('rh-after', to === 'logout' ? 'login' : guest ? 'guest' : 'dash'); } catch {}
+    location.reload();
+  }
+  return { touchChar, refresh, leaveGame, get guest() { return guest; }, noteChar(id) { if (id) lsSet('rh-lastchar', id); } };
 }

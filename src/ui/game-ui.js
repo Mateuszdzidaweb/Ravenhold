@@ -131,6 +131,7 @@ const ui = path => `<svg class="mi" viewBox="0 0 48 48">${path}</svg>`;
 
 export function createGameUI({ send, notify, getHover, getMe }) {
   const S = { me: null, vendor: null, open: { inv: false, skills: false, passives: false }, drag: null };
+  const setBox = THEME.id === 'dark' ? el('div', 'esc-set') : null;   // the Esc menu's Settings (Dark fantasy): UI size, graphics, loot, and the sound sliders (src/main.js)
   const root = el('div', 'gui'); document.body.appendChild(root);
 
   // ---------------- tooltip
@@ -466,9 +467,10 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     // UI size: scales the bottom bar, minimap and title plaque; remembered in this browser
     const SIZES = { small: [0.68, 0.66], medium: [0.8, 0.78], large: [1, 1] };
     const applySize = k => { const [h, m] = SIZES[k] || SIZES.medium; document.documentElement.style.setProperty('--hs', h); document.documentElement.style.setProperty('--ms', m);
-      try { localStorage.setItem('rh-uisize', k); } catch {} document.querySelectorAll('.ui-size button').forEach(b2 => b2.classList.toggle('sel', b2.dataset.k === k)); };
+      try { localStorage.setItem('rh-uisize', k); } catch {} (setBox || document).querySelectorAll('.ui-size button[data-k]').forEach(b2 => b2.classList.toggle('sel', b2.dataset.k === k)); };   // only its own buttons (the Graphics and Loot rows share the class)
     let size0 = 'medium'; try { size0 = localStorage.getItem('rh-uisize') || 'medium'; } catch {}
-    const help = tl?.querySelector('.help');
+    // Dark fantasy (18 Nov 2026): these settings live in the Esc menu's Settings (setBox, src/ui/esc-menu.js), not the Help line
+    const help = THEME.id === 'dark' ? setBox : tl?.querySelector('.help');
     if (help && !help.querySelector('.ui-size')) { help.insertAdjacentHTML('beforeend', `<span class="ui-size"><em>· UI size</em>${Object.keys(SIZES).map(k => `<button data-k="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</span>`);
       help.querySelectorAll('.ui-size button').forEach(b2 => b2.onclick = () => applySize(b2.dataset.k)); }
     // Graphics (16 Nov 2026): the presets are in src/main.js (GFX); this sends the choice there and shows which is on
@@ -484,7 +486,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       help.querySelectorAll('.lootf button').forEach(b2 => b2.onclick = () => { markF(b2.dataset.f); try { localStorage.setItem('rh-loot', b2.dataset.f); } catch {} dispatchEvent(new CustomEvent('rh-loot', { detail: b2.dataset.f })); });
       markF(f0); }
     // the item guide (17 Nov 2026, /guide: what every item does), in a new tab so the game keeps running; Dark fantasy only
-    if (help && THEME.id === 'dark' && !help.querySelector('.guide-lnk')) help.insertAdjacentHTML('beforeend', `<a class="guide-lnk" href="/guide" target="_blank" rel="noopener" title="What every item, affix, stone and potion does">· Item guide ↗</a>`);
+    const helpLine = tl?.querySelector('.help');
+    if (helpLine && THEME.id === 'dark' && !helpLine.querySelector('.guide-lnk')) helpLine.insertAdjacentHTML('beforeend', `<a class="guide-lnk" href="/guide" target="_blank" rel="noopener" title="What every item, affix, stone and potion does">· Item guide ↗</a>`);
     applySize(size0);
     if (tl && !tl.querySelector('.hb-helpbtn')) { const hb = el('button', 'hb-helpbtn', `${ui(MI.help)}<span>Help [H]</span>${ui(MI.chev)}`); hb.onclick = () => document.body.classList.toggle('help-open'); tl.querySelector('#zone')?.after(hb); tl.querySelector('#zone')?.insertAdjacentHTML('afterbegin', `<i class="zicon">${ui(MI.castle)}</i>`); }
     const mb = document.getElementById('mapbox');
@@ -1363,7 +1366,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       b.querySelector('span').textContent = ret ? 'Return' : 'Town';
       if (casting > 0) { const f = b.querySelector('.tp-fill'); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = ''; }
     },
-    state: S, toggle, closeAll, openVendor, hideTip, showItemTip, placeTip, tickBar, setVitals, setTarget, togglePvp, newHud: NEW_HUD,
+    state: S, settingsEl: setBox, toggle, closeAll, openVendor, hideTip, showItemTip, placeTip, tickBar, setVitals, setTarget, togglePvp, newHud: NEW_HUD,
     isOpen: () => S.open.inv || S.open.skills || S.open.passives || !!S.vendor,
     update(me) {
       if (!me) return;

@@ -28,6 +28,7 @@ import { createGameUI, icon } from './ui/game-ui.js';
 import { createWorldMap, zoneArt, zoneArtReady } from './ui/world-map.js';
 import { createQuestJournal, rewardHtml, objectivesHtml } from './ui/quest-journal.js';
 import { createLanding, touchChar } from './ui/landing.js';
+import { createEscMenu } from './ui/esc-menu.js';
 import { log, chatUI } from './ui/chat.js';
 import { groundModel, variantOf, tierOf, preloadItemModels, preloadArmour, armourGroundModel, ARMOUR_SLOTS, MODEL_BASES } from './render/item-models.js';
 import { initEvents, EL_ARROW, ICE_GEO, ICE_MAT, handleEvent } from './game/events.js';
@@ -482,11 +483,13 @@ document.addEventListener('pointerout', e => { const card = e.target.closest?.('
 // the quest journal (J); its button and tracker click are set up with the world map below
 ui.state.onTownPortal = () => townPortalKey();
 // sound and music volume, in the Help line (H); remembered in this browser
-{ const help = document.querySelector('.help');
+{ const help = ui.settingsEl || document.querySelector('.help');   // Dark fantasy: in the Esc menu's Settings
   if (help && !help.querySelector('.snd-ctl')) {
     help.insertAdjacentHTML('beforeend', `<span class="snd-ctl"><em>· Sound</em><input type="range" min="0" max="100" data-k="master" value="${Math.round(snd.vol.master * 100)}"><em>Music</em><input type="range" min="0" max="100" data-k="music" value="${Math.round(snd.vol.music * 100)}"></span>`);
     help.querySelectorAll('.snd-ctl input').forEach(r => r.addEventListener('input', () => { snd.unlock(); snd.setVolume(r.dataset.k, r.value / 100); }));
   } }
+// the Esc menu (Dark fantasy): Resume, Settings, Back to dashboard, Log out (src/ui/esc-menu.js)
+const escMenu = DARK_UI ? createEscMenu({ settingsEl: ui.settingsEl, onLeave: to => landing.leaveGame(to) }) : null;
 const journal = createQuestJournal({ player: () => meQ(), potionIcon: icon, onShowMap: () => worldMap.open(), tracked: getTracked, onTrack: setTracked });
 let dialogNpc = null;
 // what someone says depends on what they have for you: a reward to hand over, something to tell you, work to offer, or small talk
@@ -669,11 +672,12 @@ addEventListener('keydown', e => {
   }
   if (!net) return;
   if (e.target?.matches?.('input, textarea')) { if (e.key === 'Escape') e.target.blur(); return; } // typing in a UI field (inventory search) isn't a hotkey
+  if (escMenu?.isOpen()) { if (e.key === 'Escape') escMenu.back(); return; }   // the Esc menu is up: only Esc (back out of Settings, then close)
   if (e.key === 'Escape' && worldMap.isOpen()) worldMap.close();
   else if (e.key === 'Escape' && journal.isOpen()) journal.close();
   else if (e.key === 'j' || e.key === 'J') journal.toggle();
   else if (e.key === 'm' || e.key === 'M') worldMap.toggle();
-  else if (e.key === 'Escape') { if (dialogNpc) { $('dialog').classList.remove('open'); dialogNpc = null; } else ui.closeAll(); }
+  else if (e.key === 'Escape') { if (dialogNpc) { $('dialog').classList.remove('open'); dialogNpc = null; } else if (escMenu && !ui.isOpen()) escMenu.open(); else ui.closeAll(); }   // nothing open: the Esc menu
   else if (e.key === 'Enter') { chatUI.open(); e.preventDefault(); }
   else if (['1', '2', '3', '4'].includes(e.key)) castBar('k' + e.key);
   else if (e.key === 'q' || e.key === 'Q') { net.send({ t: 'potion', kind: 'hp' }); ui.flash('q'); }

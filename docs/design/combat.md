@@ -19,7 +19,7 @@ Take work in town → walk out of the gate → fight → earn experience and lev
 | I (or C) | Character and inventory |
 | K | Active skill tree |
 | P | Passive tree |
-| Esc | Close windows |
+| Esc | Close windows; with none open, the menu (Resume, Settings, Back to dashboard, Log out; Dark fantasy) |
 | N | Day / dusk |
 | Enter | Chat |
 | Mouse wheel | Zoom |
