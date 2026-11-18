@@ -1214,3 +1214,14 @@ body.chat-only #chatlog > div:not(.chat) { display: none; }
 .cw2w .figure { background: radial-gradient(ellipse 48% 42% at 50% 46%, #3e2f1e 0%, #241c13 45%, transparent 75%); box-shadow: none; overflow: visible; }
 .cw2w .figure::before, .cw2w .figure::after { display: none; }
 .cw2w .fig-hint2 { bottom: 4px; font-size: 13px; color: #a89a7c; } .cw2w .fig-hint2 .mi { font-size: 15px; }
+
+/* ---- Mira's banner header (18 Nov 2026, the user's art): like Oswin's, with no tabs; she's on the left, the counter of herbs and
+   bottles on the right */
+.world-dark .gwin.herb-hdr .gwh, .herb-hdr .gwh { height: 152px; align-items: flex-start; padding: 12px 64px 0; background: #0c0906 url(/img/shop/herbalist-header.webp) center 8% / cover no-repeat; border-bottom: 1px solid #7a5a32; }
+.herb-hdr .gwh > span { position: relative; }
+.herb-hdr .gwh .ttl { padding: 0 26px 4px; background: radial-gradient(ellipse 60% 70% at 50% 55%, #000b, transparent 72%); }
+.herb-hdr .gwh .ttl .crest { display: grid; place-items: center; width: 34px; height: 34px; margin: 0 auto 2px; border: 1.5px solid #c8a25a; border-radius: 50%; background: radial-gradient(#2a1e10, #0c0906); box-shadow: 0 0 10px #000; color: #e8cf8a; font-size: 18px; }
+.herb-hdr .gwh .ttl b { font-size: 27px; letter-spacing: 2px; } .herb-hdr .gwh .ttl small { font: italic 500 16px 'IM Fell English', serif; color: #e8dcc0; }
+.herb-hdr .gwh .fl { align-self: center; margin-top: 20px; }
+.herb-hdr .gwh .gx { top: 12px; transform: none; width: 34px; height: 34px; border: 1px solid #a8844a; border-radius: 3px; background: #0c0a08cc; color: #e8dcc0; font-size: 18px; line-height: 30px; }
+.herb-hdr .sh-main { height: min(500px, calc(100vh - 330px)); }

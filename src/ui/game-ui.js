@@ -584,10 +584,12 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (v.kind === 'stash') { CW.tab = 'inv'; S.stTab = Math.min(S.stTab | 0, (S.me?.stash?.length || 1) - 1); S.stBuy = false; }   // the bag beside it
     if (v.kind !== 'stash') { SH.filter = 'all'; SH.sel = null; SH.sellUid = null; }   // the shop starts on All, the first item chosen
     wVen.classList.toggle('smith-hdr', THEME.id === 'dark' && v.id === 'smith');   // Oswin's banner header (17 Nov 2026, the user's art)
-    if (THEME.id === 'dark' && v.kind !== 'stash') hs.innerHTML = `<i class="fl"></i><span class="ttl">${v.id === 'smith' ? `<i class="crest">${ui(MI.crest)}</i>` : ''}<b>${esc(v.name)}</b><small>${v.kind === 'potions' ? 'Potions and remedies' : 'Equipment workshop'}</small></span><i class="fl"></i>`; else hs.textContent = v.name; wVen.classList.add('open'); place(wVen); front(wVen); if (!S.open.inv) toggle('inv'); S.open.skills = false; wSk.classList.remove('open'); render(); }
+    wVen.classList.toggle('herb-hdr', THEME.id === 'dark' && v.id === 'herbalist');   // and Mira's (18 Nov 2026), the same way without tabs
+    if (THEME.id === 'dark' && v.kind !== 'stash') hs.innerHTML = `<i class="fl"></i><span class="ttl">${v.id === 'smith' ? `<i class="crest">${ui(MI.crest)}</i>` : v.id === 'herbalist' && THEME.id === 'dark' ? `<i class="crest">${ui(MI.drop)}</i>` : ''}<b>${esc(v.name)}</b><small>${v.kind === 'potions' ? 'Potions and remedies' : 'Equipment workshop'}</small></span><i class="fl"></i>`; else hs.textContent = v.name; wVen.classList.add('open'); place(wVen); front(wVen); if (!S.open.inv) toggle('inv'); S.open.skills = false; wSk.classList.remove('open'); render(); }
   // Oswin's Dark fantasy header (17 Nov 2026): his banner behind the title, and the Shop / Forge / Salvage tabs inside it
   function syncSmithHeader() {
     const hd = wVen.querySelector('.gwh'); let ht = hd.querySelector('.htabs');
+    wVen.classList.toggle('herb-hdr', THEME.id === 'dark' && S.vendor?.id === 'herbalist');
     if (!DARK_SMITH()) { wVen.classList.remove('smith-hdr'); ht?.remove(); return; }
     wVen.classList.add('smith-hdr');
     if (!ht) { hd.insertAdjacentHTML('beforeend', '<div class="vtabs htabs"></div>'); ht = hd.querySelector('.htabs'); }
