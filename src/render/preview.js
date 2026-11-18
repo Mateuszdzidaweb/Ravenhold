@@ -37,7 +37,7 @@ export function createPreview(width = 200, height = 300, opts = {}) {
   function setLook(id) {
     if (!id || id === lookId) return; lookId = id;
     if (ch) { scene.remove(ch.root); }
-    ch = makeCharacter(id); scene.add(ch.root);
+    ch = makeCharacter(id); ch.holdOut?.(); scene.add(ch.root);   // the archer shows his weapon in hand here, not on his back
     ch.root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     lastGear = null; apply();
   }

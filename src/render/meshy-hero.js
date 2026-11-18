@@ -265,6 +265,8 @@ export function makeMeshyHero(lookId) {
   function endSeq() { if (cur) cur.fadeOut(0.22); cur = null; seq = null; }
   function play(list, kind) {
     if (state.dead) return true;
+    if (kind !== 'roll' && kind !== 'drink') { sheath.to = 0; sheath.delay = 0; }   // a shot or a skill: the weapon off his back at once
+    if (kind !== 'drink') sheath.calm = 0;
     upperOnly = kind !== 'roll' && speedS > 0.4; seq = list; segI = 0; seqStart = clock; seq.kind = kind; startSeg(); state.combat = 4; return true;   // a roll is always the whole body (18 Nov 2026: rolling from a run only moved his arms; the legs kept running)
   }
   const bowShot = (dur = 0.5) => {
@@ -275,14 +277,14 @@ export function makeMeshyHero(lookId) {
 
   // ---- weapons: the bow sits in the left hand (Meshy's archery clips hold the bow left, draw right)
   function buildWeapon(kind, wq) {
-    for (const g of [bowG, mainG]) for (const c of [...g.children]) if (c !== muzzle) { g.remove(c); c.traverse?.(o => { if (!o.userData.shared) o.geometry?.dispose(); }); }
+    for (const g of [bowG, mainG, backG]) for (const c of [...g.children]) if (c !== muzzle) { g.remove(c); c.traverse?.(o => { if (!o.userData.shared) o.geometry?.dispose(); }); }
     bowString = null; held = null;
     const wm = kind ? itemModel(kind, variantOfCode(wq), tierOfCode(wq)) : null;
     if (wm) wm.traverse(o => { o.userData.shared = true; });
     if (kind === 'bow' || kind === 'crossbow') {
       const g = new THREE.Group(); bowG.add(g);
       // in the hollow of the closed hand (fistPose); the fixed constants are the fallback for a model whose hands weren't read
-      if (P.hands.LeftHand) { const fp = fistPose(P.hands.LeftHand, kind); g.position.copy(fp.pos); g.quaternion.copy(fp.quat); held = { g, kind }; }
+      if (P.hands.LeftHand) { const fp = fistPose(P.hands.LeftHand, kind); g.position.copy(fp.pos); g.quaternion.copy(fp.quat); held = { g, kind, pos: fp.pos.clone(), q: fp.quat.clone() }; }
       else if (kind === 'crossbow') { g.rotation.set(...XBOW_ROT); g.position.set(...XBOW_POS); } else { g.rotation.set(...BOW_ROT); g.position.set(...BOW_POS); }
       if (wm) g.add(wm);
       // bows that come without a string (the Meshy ones) mark their nocks: draw a live string between them
@@ -325,8 +327,47 @@ export function makeMeshyHero(lookId) {
       hq.multiplyQuaternions(pq, lHand.quaternion); kw.copy(fr.K).applyQuaternion(hq);
       sd.copy(fw).negate(); sd.addScaledVector(kw, -sd.dot(kw)); if (sd.lengthSq() < 1e-4) return;
       sd.normalize().applyQuaternion(q1.copy(hq).invert());
-      held.g.quaternion.setFromRotationMatrix(basis.makeBasis(sd, fr.K, t1.crossVectors(sd, fr.K)));
+      held.q.setFromRotationMatrix(basis.makeBasis(sd, fr.K, t1.crossVectors(sd, fr.K)));
     }
+  }
+
+  // ---- the weapon on his back (18 Nov 2026, the user: put it away when not fighting, take it up at once to shoot).
+  // SHEATHE_AFTER s after his last shot, skill, roll or hit he reaches back over his shoulder (the upper body only, so
+  // he can keep walking) while the weapon swings in an arc from his hand onto his back, slung across it. His next shot
+  // or skill swings it back into his hand in TO_HAND s, under the draw, so the arrow isn't held back. On his back it
+  // rides the upper spine. In his own frame (+Z ahead, +Y up, +X his left): a bow's string side (+X of the weapon's
+  // group, see holdWeapon) against his back and its top over his left shoulder (crossing the quiver, which runs to his right one); a
+  // crossbow's muzzle (+Y) up over the left shoulder, its top (-Z) facing out.
+  const SHEATHE_AFTER = 5, TO_BACK = 0.45, TO_HAND = 0.16, TILT = 0.45;
+  const backG = new THREE.Group(); backG.name = 'back'; root.add(backG);
+  const sheath = { t: 1, to: 1, delay: 0, calm: SHEATHE_AFTER };   // t: 0 in the hand, 1 on the back; calm: seconds since he last fought
+  const DIAG = new THREE.Vector3(Math.sin(TILT), Math.cos(TILT), 0), FWD = new THREE.Vector3(0, 0, 1);
+  const BACK_Q = {
+    bow: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(FWD, DIAG, new THREE.Vector3().crossVectors(FWD, DIAG))),
+    crossbow: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(DIAG, FWD), DIAG, FWD)),
+  };
+  const BACK_AT = { bow: new THREE.Vector3(0, -0.04, -0.21), crossbow: new THREE.Vector3(-0.04, -0.12, -0.22) };   // metres from the upper spine, his frame
+  const mA = new THREE.Matrix4(), mB = new THREE.Matrix4(), pH = new THREE.Vector3(), qH = new THREE.Quaternion(), sH = new THREE.Vector3(), pB = new THREE.Vector3(), pC = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
+  function placeWeapon() {
+    const g = held.g, s = sheath.t;
+    if (s <= 0) { if (g.parent !== bowG) bowG.add(g); g.position.copy(held.pos); g.quaternion.copy(held.q); g.scale.setScalar(1); return; }
+    bowG.updateWorldMatrix(true, false);   // (and the spine and his root above it)
+    mA.copy(root.matrixWorld).invert().multiply(bowG.matrixWorld).multiply(mB.compose(held.pos, held.q, ONE)).decompose(pH, qH, sH);
+    spine[0].getWorldPosition(pB); root.worldToLocal(pB).add(BACK_AT[held.kind]);
+    const k = s * s * (3 - 2 * s), u = 1 - k;
+    pC.addVectors(pH, pB).multiplyScalar(0.5); pC.y += 0.3;   // over the shoulder, not through him
+    g.position.set(0, 0, 0).addScaledVector(pH, u * u).addScaledVector(pC, 2 * u * k).addScaledVector(pB, k * k);
+    g.quaternion.slerpQuaternions(qH, BACK_Q[held.kind] || BACK_Q.bow, k); g.scale.copy(sH);
+    if (g.parent !== backG) backG.add(g);
+  }
+  function sheatheTick(dt) {
+    if (sheath.keep) return;   // the character window's figure: always in hand (api.holdOut)
+    sheath.calm += dt;
+    if (sheath.to === 0 && sheath.calm > SHEATHE_AFTER && !seq) {   // put it away: reach back over the shoulder as it goes
+      sheath.to = 1; sheath.delay = 0.12; upperOnly = true; seq = [{ seg: 'quiver', dur: 0.62 }]; segI = 0; seqStart = clock; seq.kind = 'sheathe'; startSeg();
+    }
+    if (sheath.delay > 0) sheath.delay -= dt;
+    else if (sheath.t !== sheath.to) sheath.t = sheath.to ? Math.min(1, sheath.t + dt / TO_BACK) : Math.max(0, sheath.t - dt / TO_HAND);
   }
 
   // the string follows the drawing hand while an arrow is drawn or held, and snaps straight on release
@@ -371,7 +412,8 @@ export function makeMeshyHero(lookId) {
       return false;
     },
     shoot() { return bowShot(0.5); },
-    hurt() { hitT = 0.18; state.combat = 4; if (!seq && !state.dead) { upperOnly = true; seq = [{ seg: 'hit', dur: 0.6 }]; segI = 0; seqStart = clock; seq.kind = 'hit'; startSeg(); } },
+    holdOut() { sheath.keep = true; sheath.t = sheath.to = 0; },   // never put the weapon away (the character window's figure)
+    hurt() { hitT = 0.18; state.combat = 4; sheath.calm = 0; if (!seq && !state.dead) { upperOnly = true; seq = [{ seg: 'hit', dur: 0.6 }]; segI = 0; seqStart = clock; seq.kind = 'hit'; startSeg(); } },
     setDead(d) {
       if (d && !state.dead) { state.dead = true; endSeq(); if (base) base.fadeOut(0.12); A.death.reset().setEffectiveWeight(1).fadeIn(0.12).play(); base = A.death; }
       else if (!d && state.dead) { state.dead = false; A.death.stop(); base = null; fadeBase('idle'); }
@@ -410,7 +452,7 @@ export function makeMeshyHero(lookId) {
         // gait with a margin either side of each switch, so a speed that hovers near a threshold doesn't flip
         // walk and run every few frames; the player's normal pace (2.64 m/s and up) is a run
         gait = gait === 'run' ? (speedS < 1.5 ? 'walk' : 'run') : speedS > 1.9 ? 'run' : gait === 'walk' ? (speedS < 0.3 ? 'idle' : 'walk') : speedS > 0.5 ? 'walk' : 'idle';
-        const n = gait === 'idle' ? (state.combat > 0 ? 'aim' : 'idle') : gait;
+        const n = gait === 'idle' ? (state.combat > 0 && sheath.to === 0 ? 'aim' : 'idle') : gait;   // no aiming stance with the bow on his back
         fadeBase(n);
         if (n === 'run') A.run.timeScale = THREE.MathUtils.clamp(speedS / GAIT_RUN, 0.55, 1.6);
         if (n === 'walk') A.walk.timeScale = THREE.MathUtils.clamp(speedS / GAIT_WALK, 0.6, 2.2);
@@ -429,7 +471,8 @@ export function makeMeshyHero(lookId) {
       mixer.update(dt);
       const twist = yaw * (1 - stand);
       if (Math.abs(twist) > 1e-3) { twistQ.setFromAxisAngle(UPV, twist / spine.length); for (const b of spine) b.quaternion.multiply(twistQ); }
-      if (held && !state.dead) holdWeapon();
+      if (held && !state.dead) { sheatheTick(dt); if (sheath.t < 1) holdWeapon(); }
+      if (held) placeWeapon();
       if (bowString) updateString(dt);
       tickWard(dt);
     },
@@ -470,7 +513,7 @@ export function makeMeshyHero(lookId) {
   const worn = {}; let wornKey = null, lastAr = null, pieceIdx = null;
   archerIndex().then(i => { pieceIdx = i; if (lastAr) api.setArmour(lastAr, true); });
   onItemModel(() => { if (api.modelled === false) buildWeapon(api.weapon, api.wq); });
-  api.debug = { mixer, P, A, lHand, bowG };
+  api.debug = { mixer, P, A, lHand, bowG, backG, sheath };
   return api;
 }
 
