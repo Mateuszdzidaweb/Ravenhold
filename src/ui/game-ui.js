@@ -2,7 +2,7 @@
 // The UI never changes game state itself — every action is a request to the server.
 import { beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats, STONES, STONE_STACK, isStack, stoneFits, randomAffixes, STASH_SIZE, STASH_TABS, STASH_TAB_COST, canStash, affixTier, TIER_COL, RES_CAP } from '../../shared/items.js';
 import { SLOTS, RARITY, BASES, POTIONS, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, AFFIXES, itemQuality, qualityTier, canReroll, rerollCost } from '../../shared/items.js';
-import { ATTR, BRANCHES, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
+import { ATTR, armourDR, BRANCHES, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
 import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
 import { VENDORS } from '../../shared/world.js';
 import { createPreview } from '../render/preview.js';
@@ -124,6 +124,8 @@ const MI = {
   gem: '<path d="M12 8 H36 L44 20 L24 44 L4 20Z" fill="currentColor"/><path d="M4 20 H44 M18 8 L14 20 L24 44 L34 20 L30 8" fill="none" stroke="#0007" stroke-width="2"/>',
   boot: '<path d="M14 4 H28 V28 L42 32 Q44 34 44 38 V42 H10 V30Z" fill="currentColor"/>',
   bolt: '<path d="M28 2 L10 28 H22 L18 46 L38 18 H26Z" fill="currentColor"/>',
+  snow: '<g stroke="currentColor" stroke-width="3.5" stroke-linecap="round" fill="none"><path d="M24 4 V44 M6.7 14 L41.3 34 M6.7 34 L41.3 14"/><path d="M18 8 L24 13 L30 8 M18 40 L24 35 L30 40 M7 21 L12.5 18 L9.5 11 M41 27 L35.5 30 L38.5 37 M7 27 L12.5 30 L9.5 37 M41 21 L35.5 18 L38.5 11"/></g>',
+  info: '<circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="24" cy="14.5" r="2.6" fill="currentColor"/><path d="M24 21 V35" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
 };
 const ui = path => `<svg class="mi" viewBox="0 0 48 48">${path}</svg>`;
 
@@ -160,6 +162,79 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (!L.length && !sets.length) return '';
     return `<div class="box"><h4>${ui(MI.crest)}Set &amp; Legendary</h4>${sets.map(([id, n]) => `<div class="srow"><span style="color:${SETS[id].color}">${SETS[id].name}</span><b>${n}/${Object.keys(SETS[id].pieces).length}</b></div>` + Object.entries(SETS[id].text).map(([need, t]) => `<div class="srow sbon ${n >= +need ? 'on' : ''}"><span>(${need}) ${t}</span></div>`).join('')).join('')}${L.map(l => `<div class="srow sleg"><span><b>${l.name}</b>: ${l.desc}</span></div>`).join('')}</div>`;
   };
+  // ---------------- the Character stats panel, Dark fantasy (18 Nov 2026, from the user's design concept): a header, Life,
+  // Stamina and Armour cards with bars, Offence and Defence & Utility, Attributes and Elemental bonuses (two columns when
+  // there's room beside the Character window, one when there isn't), Set & Legendary with the item's picture, and a
+  // footer. Every number explains itself on hover (statTip).
+  const EL_IC = { fire: 'flame', lightning: 'bolt', poison: 'drop', frost: 'snow' };
+  const csRow = (k, ic, label, val, col) => `<div class="cs2-r" data-st="${k}"><i${col ? ` style="color:${col}"` : ''}>${ic}</i><span${col ? ` style="color:${col}"` : ''}>${label}</span><b>${val}</b></div>`;
+  function statsSheet(me, st) {
+    const archer = me.cls === 'archer', hp = me.hp ?? st.maxHp, sta = Math.floor(me.st ?? st.maxSt);
+    const pct = (a, b) => Math.max(0, Math.min(100, b ? a / b * 100 : 0)).toFixed(1);
+    const res = el => `${st.res?.[el] || 0}%${(st.resRaw?.[el] || 0) > (st.res?.[el] || 0) ? ` <small>(${st.resRaw[el]}%)</small>` : ''}`;
+    const fx = { str: v => `+${(v * ATTR.str.armorPct).toFixed(0)}% armour · +${(v * ATTR.str.meleeDmg).toFixed(1)}% melee damage`,
+      dex: v => `+${(v * ATTR.dex.rangedDmg).toFixed(1)}% bow damage<br>+${(v * ATTR.dex.asPct).toFixed(1)}% attack speed · +${(v * ATTR.dex.crit).toFixed(1)}% crit`,
+      int: v => `+${(v * ATTR.int.elDmg).toFixed(1)}% elemental damage · +${v * ATTR.int.mana} mana` };
+    const extra = [
+      ...Object.entries(ELEMENTS).filter(([el]) => st.elPen?.[el]).map(([el, E]) => csRow('pen-' + el, ui(MI[EL_IC[el]]), `${E.name} penetration`, `${st.elPen[el]}%`)),
+      ...Object.entries(ELEMENTS).filter(([el]) => st.elSkills?.[el]).map(([el, E]) => csRow('skl-' + el, ui(MI[EL_IC[el]]), `${E.name} skills`, `+${st.elSkills[el]}`)),
+      st.ignDur && csRow('ignDur', ui(MI.flame), 'Ignite duration', `+${st.ignDur}%`), st.chillEff && csRow('chillEff', ui(MI.snow), 'Chill effect', `+${st.chillEff}%`),
+      st.psnCap && csRow('psnCap', ui(MI.drop), 'Poison stacks', `+${st.psnCap}`), st.chains && csRow('chains', ui(MI.bolt), 'Lightning arcs', `+${st.chains}`),
+      st.statusDur && csRow('statusDur', ui(MI.star), 'Status duration', `+${st.statusDur}%`)].filter(Boolean);
+    // the Set & Legendary box: each Legendary worn with its picture, each set with its pieces and bonuses
+    const legs = SLOTS.map(sl => me.equip?.[sl]).filter(it => it?.leg && LEGENDARIES[it.leg]), sets = Object.entries(st.sets || {}).filter(([id]) => SETS[id]);
+    const special = legs.map(it => { const L = LEGENDARIES[it.leg];
+        return `<div class="cs2-leg"><div class="cs2-pic">${art(it)}</div><div class="cs2-lt"><b>${esc(L.name)}</b><span>${esc(L.desc)}</span></div><button class="cs2-view" data-uid="${it.uid}">View full effect ${ui(MI.chev)}</button></div>`; }).join('')
+      + sets.map(([id, n]) => { const T = SETS[id];
+        return `<div class="cs2-set"><div class="cs2-sh"><b style="color:${T.color}">${esc(T.name)}</b><span>${n} / ${Object.keys(T.pieces).length} worn</span></div>${Object.entries(T.text).map(([need, t]) => `<div class="cs2-sb${n >= +need ? ' on' : ''}"><i>${need}</i>${esc(t)}</div>`).join('')}</div>`; }).join('');
+    return `<button class="cs2-x" title="Close">×</button>
+      <div class="cs2-head"><h3>Character Stats</h3><div class="cs2-lc">${icon(archer ? 'bow' : 'sword1')}<span>Level ${me.level} · ${CLASSES[me.cls].name}</span></div></div>
+      <div class="cs2-cards">
+        <div class="cs2-card life" data-st="life"><i>${ui(MI.heart)}</i><div><em>Life</em><b>${hp} / ${st.maxHp}</b></div><u style="--p:${pct(hp, st.maxHp)}%"></u></div>
+        <div class="cs2-card sta" data-st="stamina"><i>${icon('boots')}</i><div><em>Stamina</em><b>${sta} / ${st.maxSt}</b><small>+${st.stRegen} / sec</small></div><u style="--p:${pct(sta, st.maxSt)}%"></u></div>
+        <div class="cs2-card arm" data-st="armour"><i>${icon('shield')}</i><div><em>Armour</em><b>${st.armor}</b></div></div>
+      </div>
+      <div class="cs2-grid">
+        <section><h4>${ui(MI.swords)}Offence</h4>${csRow('dmg', icon('sword1'), 'Damage', `${st.dmgMin} – ${st.dmgMax}`)}${csRow('aps', ui(MI.bolt), 'Attacks / sec', st.aps)}${csRow('as', ui(MI.bolt), 'Attack speed', `+${st.asBonus ?? 0}%`)}${csRow('crit', ui(MI.star), 'Critical chance', `${st.crit}%`)}${csRow('critMulti', ui(MI.star), 'Critical damage', `${st.critMulti}%`)}${csRow('ms', ui(MI.boot), 'Move speed', st.ms)}</section>
+        <section><h4>${ui(MI.pvp)}Defence &amp; Utility</h4>${csRow('block', icon('shield'), 'Block chance', st.block + '%')}${csRow('res-frost', ui(MI.snow), 'Frost resistance', res('frost'), null)}${csRow('res-fire', ui(MI.flame), 'Fire resistance', res('fire'))}${csRow('mf', ui(MI.gem), 'Item rarity', '+' + st.mf + '%')}${csRow('gf', icon('gold'), 'Gold found', '+' + st.gf + '%')}${csRow('belt', icon('belt'), 'Potion belt', `${beltCap(me.equip, 'hp_potion')} healing · ${beltCap(me.equip, 'mp_potion')} mana`)}</section>
+        ${st.str == null ? '' : `<section class="cs2-attrs"><h4>${ui(MI.laurel)}Attributes</h4>${['str', 'dex', 'int'].map(k => `<div class="cs2-a" data-st="attr-${k}"><span>${ATTR[k].name}</span><b>${st[k]}</b><em>${fx[k](st[k])}</em></div>`).join('')}</section>`}
+        <section class="cs2-els"><h4>${ui(MI.flame)}Elemental Bonuses</h4>${Object.entries(ELEMENTS).map(([el, E]) => csRow('el-' + el, ui(MI[EL_IC[el]]), E.name, `+${st.elDmg?.[el] || 0}%`, E.col)).join('')}${extra.length ? `<hr>${extra.join('')}` : ''}</section>
+      </div>
+      <section class="cs2-special"><h4>${ui(MI.star)}Set &amp; Legendary</h4>${special || '<p class="cs2-none">Wear a Legendary or pieces of a set and their bonuses show here.</p>'}</section>
+      <div class="cs2-foot">${ui(MI.info)}<span>Hover a stat to see what it does</span></div>`;
+  }
+  // what each number on the stats panel means and where it comes from, on hover
+  function statTip(k) {
+    const me = S.me, st = me?.stats; if (!st) return '';
+    const T = (name, val, desc, col = '#e8c890') => `<div class="tn" style="color:${col}">${name}</div>${val ? `<div class="tq">${val}</div>` : ''}<div class="tsep"></div><div class="ta cur-tip">${desc}</div>`;
+    const archer = me.cls === 'archer', dr = Math.round(armourDR(st.armor, me.level) * 100);
+    if (k.startsWith('attr-')) { const a = k.slice(5); return T(ATTR[a].name, `<b>${st[a]}</b> points`, `${ATTR[a].desc} (per point). Your class gains some every level; gear and passives add more.`); }
+    if (k.startsWith('el-')) { const el = k.slice(3), E = ELEMENTS[el]; return T(E.name, `<b>+${st.elDmg[el]}%</b> damage`, `How much more ${E.name.toLowerCase()} damage your ${E.name.toLowerCase()} skills deal: gear with ${E.name.toLowerCase()} damage, plus Intelligence (+${ATTR.int.elDmg}% to every element per point).`, E.col); }
+    if (k.startsWith('pen-')) { const E = ELEMENTS[k.slice(4)]; return T(`${E.name} penetration`, `<b>${st.elPen[k.slice(4)]}%</b>`, `Your ${E.name.toLowerCase()} hits ignore this much of a creature's ${E.name.toLowerCase()} resistance.`, E.col); }
+    if (k.startsWith('skl-')) { const E = ELEMENTS[k.slice(4)]; return T(`${E.name} skills`, `<b>+${st.elSkills[k.slice(4)]}</b> levels`, `Added to the level of every ${E.name.toLowerCase()} skill you have, past what you've spent on it.`, E.col); }
+    if (k.startsWith('res-')) { const el = k.slice(4); return T(`${ELEMENTS[el].name} resistance`, `<b>${st.res[el]}%</b>${st.resRaw[el] > st.res[el] ? ` (${st.resRaw[el]}% from gear, capped)` : ''}`, `Takes this much off the ${el} damage you take. It can't go above ${RES_CAP}%.`, ELEMENTS[el].col); }
+    const D = {
+      life: ['Life', `<b>${me.hp ?? st.maxHp}</b> of ${st.maxHp}`, 'At 0 you fall and wake in town. It grows with your level; gear and passives add more. Healing potions and life on hit bring it back.', '#e86a5a'],
+      stamina: ['Stamina', `<b>${Math.floor(me.st ?? st.maxSt)}</b> of ${st.maxSt}, +${st.stRegen} a second`, `Rolling (Space) spends it. It starts filling again a moment after your last roll. Gear can raise both numbers.`, '#8fd46a'],
+      armour: ['Armour', `<b>${st.armor}</b>`, `Takes about <b>${dr}%</b> off physical hits from a level ${me.level} creature (less against stronger ones; at most 75%). It comes from your worn armour, and Strength adds ${ATTR.str.armorPct}% per point.`],
+      dmg: ['Damage', `<b>${st.dmgMin} – ${st.dmgMax}</b> a hit`, `Your ${archer ? 'bow' : 'weapon'}'s damage plus flat damage from gear, raised by % damage and by ${archer ? 'Dexterity (bows)' : 'Strength (melee)'}. Skills multiply it.`],
+      aps: ['Attacks / sec', `<b>${st.aps}</b>`, 'How many basic attacks you make a second: your weapon\'s speed, raised by attack speed.'],
+      as: ['Attack speed', `<b>+${st.asBonus ?? 0}%</b>`, `From gear, passives and Dexterity (+${ATTR.dex.asPct}% per point).`],
+      crit: ['Critical chance', `<b>${st.crit}%</b>`, `The chance a hit is critical. 5% to start, plus gear, passives and Dexterity (+${ATTR.dex.crit}% per point), at most 75%.`],
+      critMulti: ['Critical damage', `<b>${st.critMulti}%</b>`, 'A critical hit deals this much of a normal hit: 150% to start, more from gear and passives.'],
+      ms: ['Move speed', `<b>${st.ms}</b> m a second`, 'Walking pace: 2.85 to start, faster with boots, necklaces, passives and set bonuses.'],
+      block: ['Block chance', `<b>${st.block}%</b>`, archer ? 'Only shields block, and archers carry none.' : 'The chance a shield stops a hit. At most 60%.'],
+      mf: ['Item rarity', `<b>+${st.mf}%</b>`, 'Raises the chance that what drops is Magic, Rare or better.'],
+      gf: ['Gold found', `<b>+${st.gf}%</b>`, 'More gold from creatures and chests.'],
+      belt: ['Potion belt', `<b>${beltCap(me.equip, 'hp_potion')}</b> healing · <b>${beltCap(me.equip, 'mp_potion')}</b> mana`, 'How many potions of each kind you can drink from the bar (Q and E). A better belt holds more.'],
+      ignDur: ['Ignite duration', `<b>+${st.ignDur}%</b>`, 'Burning from your fire lasts this much longer.', ELEMENTS.fire.col],
+      chillEff: ['Chill effect', `<b>+${st.chillEff}%</b>`, 'Your chills slow creatures this much more.', ELEMENTS.frost.col],
+      psnCap: ['Poison stacks', `<b>+${st.psnCap}</b>`, 'More of your poisons can stack on one creature.', ELEMENTS.poison.col],
+      chains: ['Lightning arcs', `<b>+${st.chains}</b>`, 'Your lightning jumps to this many more creatures.', ELEMENTS.lightning.col],
+      statusDur: ['Status duration', `<b>+${st.statusDur}%</b>`, 'Burning, chills, shocks and poisons from you last this much longer.'],
+    }[k];
+    return D ? T(...D) : '';
+  }
   // an affix's tier (shared/items.js affixTier): T1 the top fifth of what it could roll on that item, T5 the bottom
   const tierTag = t => t ? `<i class="ttier" style="--tc:${TIER_COL[t]}" title="Tier ${t} of 5: ${['', 'the top fifth', 'the second fifth', 'the middle', 'the fourth fifth', 'the bottom fifth'][t]} of what it could roll">T${t}</i>` : '';
   const itemTipHtml = (it, mode, cmp = true) => {
@@ -337,12 +412,12 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       if (e.button !== 0 || e.target.closest('.gx, button, input, select, canvas, .nodrag')) return; e.preventDefault(); hideTip();
       const r = w.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
       w.classList.add('moved', 'dragging'); w.style.left = r.left + 'px'; w.style.top = r.top + 'px';
-      const mv = ev => { const [x, y] = clampPos(w, ev.clientX - ox, ev.clientY - oy); w.style.left = x + 'px'; w.style.top = y + 'px'; };
+      const mv = ev => { const [x, y] = clampPos(w, ev.clientX - ox, ev.clientY - oy); w.style.left = x + 'px'; w.style.top = y + 'px'; if (w === wInv) fitSide(); };
       const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); w.classList.remove('dragging');
         winPos[id] = { x: parseFloat(w.style.left), y: parseFloat(w.style.top) }; savePos(); };
       addEventListener('pointermove', mv); addEventListener('pointerup', up);
     });
-    head.addEventListener('dblclick', e => { if (e.target.closest('.gx')) return; delete winPos[id]; savePos(); place(w); });
+    head.addEventListener('dblclick', e => { if (e.target.closest('.gx')) return; delete winPos[id]; savePos(); place(w); if (w === wInv) fitSide(); });
     place(w); return w;
   };
   addEventListener('resize', () => document.querySelectorAll('.gwin').forEach(place));
@@ -544,8 +619,12 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function toggleSide() {
     if (wInv.classList.contains('fw-hold')) { wInv.classList.remove('fw-hold'); if (wInv.classList.contains('side-open')) return syncSideBar(); }   // hidden beside the forge: show it again
     const o = !wInv.classList.contains('side-open'); wInv.classList.toggle('side-open', o); try { localStorage.setItem('rh-cwside', o ? '1' : '0'); } catch {}
-    syncSideBar();
+    syncSideBar(); fitSide();
   }
+  // the stats panel takes two columns when there's room for them left of the Character window, one when there isn't
+  // (checked on each redraw, while the window is dragged and when the browser window changes size)
+  function fitSide() { if (!wInv.classList.contains('cw2w') || !wInv.classList.contains('side-open')) return; wInv.classList.toggle('cs-wide', wInv.getBoundingClientRect().left - 46 >= 620); }
+  addEventListener('resize', () => { if (S.open.inv) fitSide(); });
   const syncSideBar = () => wInv.querySelector('.cw2-sbar')?.classList.toggle('open', wInv.classList.contains('side-open') && !wInv.classList.contains('fw-hold'));
   function buildCharWindow() {
     // the stats side panel: Offence, Defence, Attributes, Elements, Set & Legendary, slid out from the window's left edge by its
@@ -555,6 +634,18 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       let open = true; try { open = localStorage.getItem('rh-cwside') !== '0'; } catch {}   // open unless closed before
       wInv.classList.toggle('side-open', open);
       wInv.querySelector('.cw-sidetab').onclick = toggleSide;
+      const sideEl = wInv.querySelector('.cw-side'); let tipK = null;
+      sideEl.addEventListener('pointermove', e => { const d = e.target.closest?.('[data-st]'), k = d?.dataset.st || null;
+        if (k !== tipK) { tipK = k; if (k) showTextTip(statTip(k), e); else hideTip(); } else if (k) placeTip(e); });
+      sideEl.addEventListener('pointerleave', () => { tipK = null; hideTip(); });
+      sideEl.addEventListener('click', e => {
+        if (e.target.closest('.cs2-x')) return toggleSide();
+        const v = e.target.closest('.cs2-view'); if (!v) return;
+        const it = SLOTS.map(sl => S.me?.equip?.[sl]).find(x => x?.uid == v.dataset.uid); if (!it) return;
+        const r = v.getBoundingClientRect(); unpin(); showItemTip(it, { clientX: r.right, clientY: r.top }, 'equipped', false);
+        tip.insertAdjacentHTML('beforeend', '<div class="thint">Click anywhere or press Esc to close</div>'); placeTip({ clientX: r.right, clientY: r.top - 40 });
+        pinned = true; tip.classList.add('pinned'); e.stopPropagation();
+      });
     }
     wInv.classList.add('cw2w');
     const head = wInv.querySelector('.gwh span');
@@ -628,7 +719,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     updatePreview(me);
     b.querySelectorAll('.cw2-doll .eq').forEach(d => bindItemCell(d, me.equip[d.dataset.i], { c: 'eq', i: d.dataset.i }, 'equipped'));
     // the numbers, in the side panel
-    const side = wInv.querySelector('.cw-side .cw-stats'); if (side) side.innerHTML = statBoxes(me, st) + attrBox(st) + elementsBox(st) + specialBox(st);
+    const side = wInv.querySelector('.cw-side .cw-stats');
+    if (side) { const h = statsSheet(me, st); if (h !== side._h) { side._h = h; side.innerHTML = h; }
+      fitSide(); }
     syncSideBar();
     clearInterval(portraitTimer);
     renderBag();
