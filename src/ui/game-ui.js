@@ -128,6 +128,9 @@ const MI = {
   info: '<circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="24" cy="14.5" r="2.6" fill="currentColor"/><path d="M24 21 V35" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
 };
 const ui = path => `<svg class="mi" viewBox="0 0 48 48">${path}</svg>`;
+// the bottom bar's painted icons (the user's pictures, 18 Nov 2026; Dark fantasy only)
+export const hudIc = n => `<img class="hic" src="/img/hud/${n}.webp" alt="" draggable="false">`;
+const HUD_IC = { helm: 'character', laurel: 'passives' };
 
 export function createGameUI({ send, notify, getHover, getMe }) {
   const S = { me: null, vendor: null, open: { inv: false, skills: false, passives: false }, drag: null };
@@ -459,7 +462,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
         <div class="hb-slots"></div>
         <div class="hb-xp"><span class="lv">LV 1</span><div class="bar"><div class="fill"></div><span class="t"></span></div><span class="xt"></span></div>
       </div>
-      <div class="hb-side"><div class="hb-info"><div class="hb-target"></div><div class="hb-buffs"></div></div><button class="hbm tp" title="Town portal (T): open a portal home; walk back through it to return"><i class="tp-fill"></i>${ui(MI.portal)}<span>Town</span><kbd>T</kbd></button></div>`);
+      <div class="hb-side"><div class="hb-info"><div class="hb-target"></div><div class="hb-buffs"></div></div><button class="hbm tp" title="Town portal (T): open a portal home; walk back through it to return"><i class="tp-fill"></i>${hudIc('town')}<span>Town</span><kbd>T</kbd></button></div>`);
     hud.querySelector('.hbm.tp').onclick = () => S.onTownPortal?.();
     root.appendChild(hud);
     // title badge with a Help toggle (H), framed minimap with north marker and zoom
@@ -498,11 +501,11 @@ export function createGameUI({ send, notify, getHover, getMe }) {
 
   // ---------------- menu buttons (with point badges)
   let mbtn;
-  if (NEW_HUD) mbtn = (k, label, key, ic) => { const b = el('button', 'hbm', `${ui(MI[ic])}<span>${label}</span><kbd>${key}</kbd><em class="badge"></em>`); b.onclick = () => toggle(k); hud.querySelector('.hb-menu').appendChild(b); return b; };
+  if (NEW_HUD) mbtn = (k, label, key, ic) => { const b = el('button', 'hbm', `${HUD_IC[ic] ? hudIc(HUD_IC[ic]) : ui(MI[ic])}<span>${label}</span><kbd>${key}</kbd><em class="badge"></em>`); b.onclick = () => toggle(k); hud.querySelector('.hb-menu').appendChild(b); return b; };
   else { const menu = el('div', 'gmenu'); root.appendChild(menu); mbtn = (k, label, key) => { const b = el('button', 'gmb', `${label}<kbd>${key}</kbd><i class="badge"></i>`); b.onclick = () => toggle(k); menu.appendChild(b); return b; }; }
   const bInv = mbtn('inv', 'Character', 'I', 'helm'), bSk = mbtn('skills', 'Skills', 'K', 'swords'), bPa = mbtn('passives', 'Passives', 'P', 'laurel');
   const togglePvp = () => send({ t: 'pvp', on: !S.me?.pvp });
-  const bPvp = NEW_HUD ? el('button', 'hbm pvp', `${ui(MI.pvp)}<span>PvP</span><kbd>O</kbd>`) : el('button', 'gmb pvp', 'PvP <b>off</b>');
+  const bPvp = NEW_HUD ? el('button', 'hbm pvp', `${hudIc('pvp')}<span>PvP</span><kbd>O</kbd>`) : el('button', 'gmb pvp', 'PvP <b>off</b>');
   bPvp.onclick = togglePvp; (NEW_HUD ? hud.querySelector('.hb-menu') : root.querySelector('.gmenu')).appendChild(bPvp);
 
   // ---------------- hotbar
@@ -515,7 +518,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   slots.appendChild(el('div', 'sep'));
   mkSlot('q', 'Q', 'pot'); mkSlot('e', 'E', 'pot'); mkSlot('space', 'Space', 'roll');
   for (const [k, c] of [['q', 'hp'], ['e', 'mp']]) { const r = document.createElement('i'); r.className = 'restore ' + c; bar[k].appendChild(r); }   // how much of the potion is still restoring (drains over POTION_TIME)
-  bar.q.querySelector('.ic').innerHTML = icon('hp_potion'); bar.e.querySelector('.ic').innerHTML = icon('mp_potion'); bar.space.querySelector('.ic').innerHTML = icon('roll');
+  bar.q.querySelector('.ic').innerHTML = icon('hp_potion'); bar.e.querySelector('.ic').innerHTML = icon('mp_potion'); bar.space.querySelector('.ic').innerHTML = NEW_HUD ? hudIc('roll').replace('hic', 'skart') : icon('roll');
   bar.q.onclick = () => send({ t: 'potion', kind: 'hp' }); bar.e.onclick = () => send({ t: 'potion', kind: 'mp' });
 
   // ---------------- drag & drop (inventory, equipment, vendor, ground, hotbar)

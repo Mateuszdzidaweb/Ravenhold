@@ -772,9 +772,8 @@ const worldMap = createWorldMap({
 mmc.style.pointerEvents = 'auto'; mmc.style.cursor = 'pointer'; mmc.title = 'Open the map (M)'; mmc.addEventListener('click', () => worldMap.open());
 // the quest journal (J): opens from the key, the quest tracker under the minimap, or the Quests button on the HUD
 { const tr = $('quest'); tr.style.pointerEvents = 'auto'; tr.style.cursor = 'pointer'; tr.title = 'Open the quest journal (J)'; tr.addEventListener('click', () => journal.open());
-  const scroll = '<path d="M14 8 H34 Q38 8 38 12 V36 Q38 40 34 40 H14 Q10 40 10 36 V12 Q10 8 14 8Z M16 16 H32 M16 22 H32 M16 28 H26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="33" cy="31" r="4" fill="currentColor"/>';
   const menu = document.querySelector('.hb-menu'), old = document.querySelector('.gmenu');
-  if (menu) { const b = document.createElement('button'); b.className = 'hbm'; b.innerHTML = `<svg class="mi" viewBox="0 0 48 48">${scroll}</svg><span>Quests</span><kbd>J</kbd>`; b.onclick = () => journal.toggle(); menu.insertBefore(b, menu.children[3] || null); }
+  if (menu) { const b = document.createElement('button'); b.className = 'hbm'; b.innerHTML = `<img class="hic" src="/img/hud/quests.webp" alt="" draggable="false"><span>Quests</span><kbd>J</kbd>`; b.onclick = () => journal.toggle(); menu.insertBefore(b, menu.children[3] || null); }
   else if (old) { const b = document.createElement('button'); b.className = 'gmb'; b.innerHTML = 'Quests<kbd>J</kbd>'; b.onclick = () => journal.toggle(); old.appendChild(b); } }
 
 // ------------------------------------------------------------------ HUD
