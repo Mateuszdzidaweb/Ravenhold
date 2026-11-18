@@ -916,7 +916,7 @@ function frame(now = performance.now()) {
   for (const q of questNpcs) {
     const vis = myZone === 'town'; q.el.style.display = vis ? 'block' : 'none';
     if (vis) { const [sx, sy] = toScreen(new THREE.Vector3(q.n.x, 2.15, q.n.z)); q.el.style.left = sx + 'px'; q.el.style.top = sy + 'px'; }
-    q.has = npcQuests(meQ(), q.n.id).some(x => x.kind !== 'active'); const beamOn = q.has; q.beam.visible = beamOn; q.ring.visible = beamOn; q.ring.rotation.y = time;
+    const nq = npcQuests(meQ(), q.n.id); q.has = nq.some(x => x.kind !== 'active'); q.offer = nq.some(x => x.kind === 'offer'); const beamOn = q.has; q.beam.visible = beamOn; q.ring.visible = beamOn; q.ring.rotation.y = time;
     if (false) {}
     if (talkTo === q.n && me && Math.hypot(me.x - q.n.x, me.z - q.n.z) < 2.2) { talkTo = null; q.c.root.rotation.y = Math.atan2(me.x - q.n.x, me.z - q.n.z); openDialog(q.n); }
   }

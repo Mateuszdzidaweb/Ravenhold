@@ -74,7 +74,6 @@ function drawMinimap() {
     for (const B of GLACIER.hallBraziers) dot(B.x, B.z, 7, '#ff8a2a', '#ffe0a0');
   }
   for (const t of game.lastTps) if (t[2] === game.myZone) dot(t[3], t[4], t[0] === game.myId ? 8 : 6, t[0] === game.myId ? '#3a8cff' : '#6a5ac8', '#d8ecff');   // town portals
-  if (game.myZone === 'town') for (const q of game.questNpcs) if (q.has) dot(q.n.x, q.n.z, 9, '#ffd060', '#3a2a00');
   for (const c of game.chestViews.values()) if (c.zn === game.myZone && !c.open) { const cx = (c.x - b.minX) * S, cz = (c.z - b.minZ) * S; mx.fillStyle = '#e8b84a'; mx.strokeStyle = '#2a1600'; mx.lineWidth = 2; mx.strokeRect(cx - 5, cz - 4, 10, 8); mx.fillRect(cx - 5, cz - 4, 10, 8); mx.fillStyle = '#5a3a10'; mx.fillRect(cx - 5, cz - 1, 10, 1.5); }   // treasure chests
   for (const v of game.ents.values()) if (v.zone === game.myZone && v.d.hp > 0 && v.d.id !== game.myId) {
     const k = v.d.k, E = ENEMY[k];
@@ -98,10 +97,20 @@ function drawMinimap() {
   const k = S * (game.ui.state.mapZoom || 1), ca = Math.cos(game.CAM.yaw), sa = Math.sin(game.CAM.yaw), edge = W / 2 - 14, near = new Map();
   for (const T of game.questGoals) { const d = Math.hypot(T.x - game.me.x, T.z - game.me.z) - (T.kind === 'hunt' ? T.r : 0); if (!near.has(T.q) || d < near.get(T.q).d) near.set(T.q, { T, d }); }
   const pulse = 0.6 + 0.4 * Math.sin(game.time * 5);
+  // an "i" over whoever has a quest for you (18 Nov 2026): gold = a new quest to take, green = go back to them (to hand a
+  // quest in, or a step that's talking to them; the vendors too when a step sends you to their shop). Upright, in view only
+  const toMap = (x, z) => { const dx = (x - game.me.x) * k, dz = (z - game.me.z) * k; return [dx * ca - dz * sa, dx * sa + dz * ca]; };
+  const inView = (sx, sy) => round ? Math.hypot(sx, sy) < edge : Math.abs(sx) < edge && Math.abs(sy) < edge;
+  const info = (sx, sy, go) => {
+    mx.save(); mx.translate(W / 2 + sx, W / 2 + sy); mx.beginPath(); mx.arc(0, 0, 15, 0, 7); mx.fillStyle = go ? '#3d8a2a' : '#c9962e'; mx.fill();
+    mx.lineWidth = 3; mx.strokeStyle = '#1a1206'; mx.stroke(); mx.beginPath(); mx.arc(0, 0, 12, 0, 7); mx.lineWidth = 1.5; mx.strokeStyle = go ? '#c8f0a0' : '#ffe6a0'; mx.stroke();
+    mx.fillStyle = '#fff8e6'; mx.font = "700 22px Georgia, 'Times New Roman', serif"; mx.textAlign = 'center'; mx.textBaseline = 'middle'; mx.fillText('i', 0, 1); mx.restore();
+  };
+  if (game.myZone === 'town') for (const q of game.questNpcs) if (q.offer && !game.questGoals.some(T => (T.kind === 'turnin' || T.kind === 'talk') && T.x === q.n.x && T.z === q.n.z)) { const [sx, sy] = toMap(q.n.x, q.n.z); if (inView(sx, sy)) info(sx, sy, false); }
   for (const T of game.questGoals) {
-    const dx = (T.x - game.me.x) * k, dz = (T.z - game.me.z) * k, sx = dx * ca - dz * sa, sy = dx * sa + dz * ca;
-    const inside = round ? Math.hypot(sx, sy) < edge : Math.abs(sx) < edge && Math.abs(sy) < edge;
-    if (inside) { mx.save(); mx.translate(W / 2 + sx, W / 2 + sy); mx.rotate(Math.PI / 4); mx.fillStyle = `rgba(255,214,96,${pulse})`; mx.strokeStyle = '#2a1600'; mx.lineWidth = 2.5; mx.fillRect(-6, -6, 12, 12); mx.strokeRect(-6, -6, 12, 12); mx.restore(); }
+    const [sx, sy] = toMap(T.x, T.z), inside = inView(sx, sy);
+    if (inside && (T.kind === 'turnin' || T.kind === 'talk')) info(sx, sy, true);
+    else if (inside) { mx.save(); mx.translate(W / 2 + sx, W / 2 + sy); mx.rotate(Math.PI / 4); mx.fillStyle = `rgba(255,214,96,${pulse})`; mx.strokeStyle = '#2a1600'; mx.lineWidth = 2.5; mx.fillRect(-6, -6, 12, 12); mx.strokeRect(-6, -6, 12, 12); mx.restore(); }
     else if (near.get(T.q)?.T === T) {
       const a = Math.atan2(sy, sx), f = round ? edge / Math.hypot(sx, sy) : edge / Math.max(Math.abs(sx), Math.abs(sy)), ex = W / 2 + sx * f, ey = W / 2 + sy * f;
       mx.save(); mx.translate(ex, ey); mx.rotate(a); mx.beginPath(); mx.moveTo(11, 0); mx.lineTo(-7, -9); mx.lineTo(-3, 0); mx.lineTo(-7, 9); mx.closePath();
