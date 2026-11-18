@@ -26,16 +26,18 @@ export class CombatPart {
     if (aim === 'ground') {
       // a spot on the ground; sent an enemy instead (or nothing), aim where that enemy (or your target) stands
       let x = +m.x, z = +m.z;
-      if (!Number.isFinite(x) || !Number.isFinite(z)) { let t = this.ents.get(m.id || p.lastTarget); if (!this.canHurt(p, t)) t = this.nearestFoe(p, S.range + 2); if (!t) return this.events.push({ e: 'deny', id: p.id, msg: 'No target in range' }); x = t.x; z = t.z; }
+      if (!Number.isFinite(x) || !Number.isFinite(z)) { let t = this.ents.get(m.id || p.lastTarget); if (!this.canHurt(p, t)) t = this.nearestFoe(p, S.range + 2); if (!t) return this.events.push({ e: 'deny', id: p.id, msg: 'No target' }); x = t.x; z = t.z; }
       if (S.kind === 'vault') { const dx = x - p.x, dz = z - p.z, k = Math.min(1, S.range / (Math.hypot(dx, dz) || 1)); return this.fire(p, s, null, { x: p.x + dx * k, z: p.z + dz * k }); }
       p.skill = s; p.skillPos = { x, z }; return;
     }
-    // no target given, or it's gone: the nearest enemy in reach
+    // no target given, or it's gone: the nearest creature in reach that is fighting
     let t = this.ents.get(m.id || p.lastTarget); if (!this.canHurt(p, t)) t = this.nearestFoe(p, this.skillRange(p, s) + 2);
-    if (!t) return this.events.push({ e: 'deny', id: p.id, msg: 'No target in range' });
+    if (!t) return this.events.push({ e: 'deny', id: p.id, msg: 'No target' });
     p.skill = s; p.target = t.id; p.repathT = 0;
   }
-  nearestFoe(p, r) { let best = null, bd = r; for (const t of this.ents.values()) { if (!this.canHurt(p, t)) continue; const d = dist(p, t); if (d < bd) { bd = d; best = t; } } return best; }
+  // the nearest foe in reach for a skill cast at nothing: only creatures already fighting (18 Nov 2026, the user: auto-target
+  // only attacking enemies; a calm one has to be clicked), or a player in PvP
+  nearestFoe(p, r) { let best = null, bd = r; for (const t of this.ents.values()) { if (!this.canHurt(p, t) || (t.kind !== 'player' && !t.aggro)) continue; const d = dist(p, t); if (d < bd) { bd = d; best = t; } } return best; }
   skillRange(p, s) { const S = ACTIVE[s]; if (aimOf(s) === 'ground') return S.range; return p.S.ranged || S.kind === 'multishot' || S.kind === 'barrage' ? p.S.range : p.S.range; }
   rollHit(p, mult) { const crit = Math.random() * 100 < p.S.crit, lucky = p.S.luckyHit > 0 && Math.random() * 100 < p.S.luckyHit;   // Lucky Strike (passive tree): double damage
     return { dmg: rnd(p.S.dmgMin, p.S.dmgMax) * mult * (crit ? p.S.critMulti / 100 : 1) * (lucky ? 2 : 1), crit }; }

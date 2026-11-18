@@ -55,7 +55,7 @@ Speeds are in m/s. The player moves at 4.4 m/s (before boots and passives), so a
 - **Changing it:** edit `PLAN` in the tool and re-run it; the same seed puts everything in the same places.
 - **Doubled again (13 Nov 2026), to 403 creatures:** every area gets twice the packs (where there's room), and six new areas sit in open land near the map's edges (south-west, north-west, south-east and north-east wolves, bandits east of the Warcamp).
 - **Bigger packs (14 Nov 2026), to 687 creatures:** every wolf and bandit pack, hand-placed or generated, grows by 60% plus one, up to nine (packs of 3–5 became 6–9), with the new members of the pack's own kind and levels in a ring 2–5 m round its middle (`grow()` lines, `tools/gen-spawns.mjs`). Bears, captains, pack leaders and the Warlord stay as they were. A pack still calls only its own members, so the fights are bigger, not merged.
-- **Auto-target:** a skill used with no enemy under the cursor and no live target goes for the nearest enemy in reach and makes it the target. A ground skill with nothing under the cursor lands on the nearest enemy. With nothing in reach: "No target in range".
+- **Auto-target:** a skill used with no enemy under the cursor and no live target goes for the nearest enemy in reach **that is fighting** (someone, not only you) and makes it the target. A ground skill with nothing under the cursor lands on the nearest fighting enemy. With none fighting in reach: "No target", and nothing is cast. Since 18 Nov 2026 (the user: only target attacking enemies), a calm creature is never picked by itself: click it to start a fight. The snapshot flags fighting creatures `fg` (`snapshot` in `shared/sim.js`); `nearestFoe` in `shared/sim/combat.js` and `castBar` in `src/main.js` read it.
 
 - **Peaceful until attacked on the main map (18 Nov 2026, the user: creatures on the first map should leave the player alone unless attacked; `tickEnemy` in `shared/sim.js`):** wolves, bears and raiders on the town's map no longer notice players who come near. They fight back when you hit them, and so does their whole pack (below). They still go for someone you're escorting (Old Fenn, Tamsin), so escort quests keep their danger. Rift Stone waves still come straight for whoever broke the stone open, and in the dungeons creatures attack on sight as before.
 - **Packs:** when one wolf notices you, or is hit, every member of its pack within 12 m joins the fight.
@@ -65,10 +65,11 @@ Speeds are in m/s. The player moves at 4.4 m/s (before boots and passives), so a
 - **Archer weapons (14 Nov 2026):** all five bow tiers and crossbow tiers 1–4 are Meshy models fitted by `tools/blender_meshy_items.py` (the Siege Crossbow, tier 5, is still code-built). Notes and credits in `assets/meshy-month1.md`.
 - **Fight motion** (13 Nov 2026; `modelCharacter` in `src/render/models.js`): laid over the clips for every creature model. While it fights (server state `fight`) a creature crouches, leans in, shifts its weight and plays its idle faster; each attack rocks back, lunges forward (about a fifth of its height for men, more for beasts) and recovers; each hit knocks it back a little. It's maths on the body's position and rotation: no new clips or allocations.
 
-Scaling with level:
-- life +30% per level
-- damage +18% per level
-- armour 3 × level
+Scaling with level (`ENEMY_GROW` in `shared/sim/common.js`; lowered 18 Nov 2026, the user: creatures got too strong with the level scaling, the player should outgrow them; until then +30% life, +18% damage and 3 armour a level):
+- life +13% per level
+- damage +10% per level
+- armour 2 × level
+- What that does (an archer with a Magic bow of their level, no passives or skills): the time to kill a wolf drifts down from 2.4 s at level 1 to 2.1 s at 30 (it rose to 4.8 s before), and the time a wolf takes to kill the archer rises from 31 s to 33 s (it fell to 21 s). Passives, skills and better gear widen the gap. `npm run check:rift` passes at every level.
 - experience +25% per level
 
 Enemies respawn 20 s after death, with a new level rolled within their range.

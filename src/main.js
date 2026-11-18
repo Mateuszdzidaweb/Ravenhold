@@ -668,12 +668,13 @@ function castBar(key, pk) {
   const A = ACTIVE[s], aim = aimOf(s); if (!A) return; pk = pk || pick(); ui.flash(key);
   if (aim === 'self') return net.send({ t: 'cast', s });
   if (aim === 'ground') { const pt = pk?.kind === 'enemy' ? { x: pk.view.x, z: pk.view.z } : pk?.point; if (pt) { net.send({ t: 'cast', s, x: pt.x, z: pt.z }); fx.clickAt(pt.x, pt.z, 0xffb060); } else net.send({ t: 'cast', s }); return; }   // nothing under the cursor: the server aims at the nearest enemy
-  // the enemy under the cursor, else the current target if it's still alive here, else the nearest enemy in reach
+  // the enemy under the cursor, else the current target if it's still alive here, else the nearest enemy in reach that is
+  // fighting (18 Nov 2026, the user: never pick a calm one by itself; with none fighting, say so and do nothing)
   const live = v => v && v.d.hp > 0 && v.zone === myZone;
   let id = pk?.kind === 'enemy' ? pk.view.d.id : live(ents.get(targetId)) ? targetId : null;
   if (!id) { const reach = (ui.state.me?.stats?.range || 10) + 2; let bd = reach;
-    for (const v of ents.values()) { if (!live(v) || v.d.k === 'player' || v.d.k === 'escort') continue; const d = Math.hypot(v.x - me.x, v.z - me.z); if (d < bd) { bd = d; id = v.d.id; } } }
-  if (!id) { notice('No target in range'); return; }
+    for (const v of ents.values()) { if (!live(v) || !v.d.fg || v.d.k === 'player' || v.d.k === 'escort') continue; const d = Math.hypot(v.x - me.x, v.z - me.z); if (d < bd) { bd = d; id = v.d.id; } } }
+  if (!id) { notice('No target'); return; }
   targetId = id; net.send({ t: 'cast', s, id });
 }
 const flashSlot = () => {};
