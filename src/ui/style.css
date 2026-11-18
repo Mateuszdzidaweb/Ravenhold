@@ -1437,3 +1437,8 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 .cw2w.cs-wide.side-open .cw-side { width: 656px; }
 .cw2w.side-open .cw-side::before { left: -22px; right: -22px; top: -22px; bottom: -22px; width: auto; height: auto; margin: 0; z-index: -1; background: #0b0a09 url(/img/stats/leather.webp) center / cover; box-shadow: -10px 10px 30px #000c; }
 .cw2w.side-open .cw-side::after { content: ''; position: absolute; inset: -32px; z-index: 3; border: 32px solid transparent; border-image: url(/img/quests/frame.webp) 44 / 32px round; pointer-events: none; }
+/* the journal can be dragged by its header (18 Nov 2026); once moved it sits where it was left */
+#journal.jr2 .jr2-head { cursor: grab; } #journal.jr2 .jr-frame.dragging .jr2-head { cursor: grabbing; }
+#journal.jr2 .jr2-head button, #journal.jr2 .jr2-head input { cursor: pointer; }
+#journal.jr2 .jr-frame.moved { position: absolute; margin: 0; }
+#journal.jr2 .jr-frame.dragging { user-select: none; }

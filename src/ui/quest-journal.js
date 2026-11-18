@@ -153,14 +153,33 @@ function darkJournal({ el, player, potionIcon, onShowMap, tracked, onTrack }) {
       </div>
       <div class="jr2-foot"><i>${SVG.pin}</i><span>${who}</span>${st !== 'done' ? '<button class="jr2-map">Show on map</button>' : ''}${live ? `<button class="jr2-track${trk ? ' on' : ''}">${trk ? SVG.check + 'Tracking' : SVG.pin + 'Track quest'}</button>` : ''}</div>`;
   }
-  function open(on = !S.open, id) { S.open = on; el.classList.toggle('open', on); if (id) S.sel = id; render(); }
+  function open(on = !S.open, id) { S.open = on; el.classList.toggle('open', on); if (id) S.sel = id; if (on) place(pos); render(); }
   el.addEventListener('click', e => {
+    if (dragged) { dragged = false; return; }
     if (e.target === el || e.target.closest('.jr-x')) return open(false);
     const q = e.target.closest('[data-q]'); if (q) { S.sel = q.dataset.q; render(); return; }
     const f = e.target.closest('[data-fold]'); if (f?.dataset.fold) { S.fold[f.dataset.fold] = !S.fold[f.dataset.fold]; render(); return; }
     if (e.target.closest('.jr2-map')) { open(false); onShowMap(S.sel); return; }
     if (e.target.closest('.jr2-track')) { onTrack(tracked() === S.sel ? null : S.sel); render(); }
   });
+  // moving it (18 Nov 2026): drag the header to move the journal anywhere on screen; where you leave it is remembered in
+  // this browser (rh-jrpos), and a double-click on the header puts it back in the middle
+  const frame = $('.jr-frame'), head = $('.jr2-head'), POS = 'rh-jrpos';
+  const clamp = (x, y) => [Math.max(80 - frame.offsetWidth, Math.min(innerWidth - 80, x)), Math.max(0, Math.min(innerHeight - 60, y))];
+  const place = p => { if (!p) { frame.classList.remove('moved'); frame.style.left = frame.style.top = ''; return; } const [x, y] = clamp(p.x, p.y); frame.classList.add('moved'); frame.style.left = x + 'px'; frame.style.top = y + 'px'; };
+  let pos = null, dragged = false; try { pos = JSON.parse(localStorage.getItem(POS) || 'null'); } catch {}
+  head.title = 'Drag to move · double-click to put it back in the middle';
+  head.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.target.closest('button, input')) return; e.preventDefault();
+    const r = frame.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top, sx = e.clientX, sy = e.clientY; frame.classList.add('moved', 'dragging');
+    const mv = ev => { const [x, y] = clamp(ev.clientX - ox, ev.clientY - oy); frame.style.left = x + 'px'; frame.style.top = y + 'px'; };
+    // a drag let go over the dark backdrop isn't a click on it (that would close the journal)
+    const up = ev => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); frame.classList.remove('dragging'); dragged = Math.hypot(ev.clientX - sx, ev.clientY - sy) > 3;
+      pos = { x: parseFloat(frame.style.left), y: parseFloat(frame.style.top) }; try { localStorage.setItem(POS, JSON.stringify(pos)); } catch {} };
+    mv(e); addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  });
+  head.addEventListener('dblclick', e => { if (e.target.closest('button, input')) return; pos = null; try { localStorage.removeItem(POS); } catch {} place(null); });
+  addEventListener('resize', () => { if (S.open && pos) place(pos); });
   $('.jr2-search input').addEventListener('input', e => { S.q = e.target.value; render(); });
   $('.jr2-search input').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { e.target.blur(); } });
   return { open: id => open(true, id), close: () => open(false), toggle: () => open(), isOpen: () => S.open, render };
