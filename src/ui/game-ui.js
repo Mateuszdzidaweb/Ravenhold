@@ -234,7 +234,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const keys = randomAffixes(it);
     if (!keys.length) { send({ t: 'inv', op: 'move', a: from, b: to }); return; }   // the server says why not
     imenu.innerHTML = `<div class="imhead" style="color:${STONES.seal.col}">Keep which affix?</div>` + keys.map(k => `<button data-k="${k}">${tierTag(affixTier(it, k))}${esc(AFFIXES[k].label(it.mods[k]))}</button>`).join('');
-    imenu.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { closeMenu(); send({ t: 'inv', op: 'stone', a: from, b: to, key: b.dataset.k }); });
+    imenu.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { closeMenu(); send({ t: 'inv', op: 'stone', a: from, b: to, key: b.dataset.k }); hitAt(to, 'seal'); });
     imenu.style.display = 'block';
     const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px';
   }
@@ -267,13 +267,31 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     document.querySelectorAll('#w-inv [data-c], #w-vendor [data-c]').forEach(d => d.classList.toggle('stone-ok', on && stoneFits(base, cellItem(d))));
   }
   const aimMove = e => { aimTag.style.left = Math.min(e.clientX + 14, innerWidth - aimTag.offsetWidth - 6) + 'px'; aimTag.style.top = Math.min(e.clientY + 12, innerHeight - aimTag.offsetHeight - 6) + 'px'; };   // kept on screen
+  // the stone in use keeps a ring and an "In use" tag while you choose; the item it works on flashes in the stone's colour
+  // when it's used (0.9 s, carried across the bag's redraws by starting the animation part-way through)
+  let hit = null;   // { sel, t, col }
+  const cellSel = to => to.c === 'st' ? `#w-vendor [data-c="st"][data-t="${to.t}"][data-i="${to.i}"]` : `#w-inv [data-c="${to.c}"][data-i="${to.i}"]`;
+  function markSrc() {
+    document.querySelectorAll('.stone-src').forEach(d => d.classList.remove('stone-src'));
+    const d = aim && document.querySelector(cellSel(aim.from)); if (d) { d.classList.add('stone-src'); d.style.setProperty('--sc', STONES[aim.it.base]?.col || '#b48cff'); }
+  }
+  function markHit() {
+    if (!hit) return; const age = performance.now() - hit.t;
+    if (age > 900) { hit = null; document.querySelectorAll('.stone-hit').forEach(d => d.classList.remove('stone-hit')); return; }
+    const d = document.querySelector(hit.sel); if (!d) return;
+    d.style.setProperty('--sc', hit.col); d.style.setProperty('--hd', -age + 'ms'); d.classList.add('stone-hit');
+  }
+  const hitAt = (to, base) => {   // a fresh flash, even on a cell that kept the last one's class
+    document.querySelectorAll('.stone-hit').forEach(d => d.classList.remove('stone-hit')); void document.body.offsetWidth;
+    hit = { sel: cellSel(to), t: performance.now(), col: STONES[base]?.col || '#b48cff' }; markHit(); setTimeout(markHit, 950);   // then tidy up
+  };
   function startAim(it, from, e) {
     aim = { from, it };
     aimTag.innerHTML = `<img src="/img/items/${it.base}stone.png" alt=""><span><i>Click an item to use the <b style="color:${STONES[it.base]?.col}">${esc(itemName(it))}</b> on it</i><small>Esc or right-click to cancel</small></span>`;
-    aimTag.style.display = 'flex'; aimMove(e); addEventListener('pointermove', aimMove); document.body.classList.add('c-aim'); markStones(it.base, true);
+    aimTag.style.display = 'flex'; aimMove(e); addEventListener('pointermove', aimMove); document.body.classList.add('c-aim'); markStones(it.base, true); markSrc();
   }
   function endAim() {
-    if (!aim) return; aim = null; aimTag.style.display = 'none'; removeEventListener('pointermove', aimMove); document.body.classList.remove('c-aim'); markStones('', false);
+    if (!aim) return; aim = null; aimTag.style.display = 'none'; removeEventListener('pointermove', aimMove); document.body.classList.remove('c-aim'); markStones('', false); markSrc();
   }
   function stoneMenu(it, e, from) {
     const me = S.me || {}, any = [...(me.inv || []), ...Object.values(me.equip || {})].some(x => x && stoneFits(it.base, x));
@@ -292,7 +310,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const cell = e.target.closest?.('#w-inv [data-c], #w-vendor [data-c]'), onto = cell && cellItem(cell);
     if (!onto || !stoneFits(A.it.base, onto)) return;
     const to = cell.dataset.c === 'st' ? { c: 'st', t: +cell.dataset.t, i: +cell.dataset.i } : { c: cell.dataset.c, i: cell.dataset.c === 'inv' ? +cell.dataset.i : cell.dataset.i };
-    if (A.it.base === 'seal') sealPicker(A.from, to, onto, e); else send({ t: 'inv', op: 'move', a: A.from, b: to });
+    if (A.it.base === 'seal') sealPicker(A.from, to, onto, e); else { send({ t: 'inv', op: 'move', a: A.from, b: to }); hitAt(to, A.it.base); }
   }, true);
   addEventListener('contextmenu', e => { if (aim || eatCtx) { e.preventDefault(); e.stopImmediatePropagation(); eatCtx = false; endAim(); } }, true);
   addEventListener('keydown', e => { if (aim && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); endAim(); } }, true);
@@ -442,7 +460,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       if (payload.barKey) { if (cell?.dataset.bar && BAR_KEYS.includes(cell.dataset.bar)) send({ t: 'bind', key: cell.dataset.bar, s: S.me.bar[payload.barKey] }); else if (!cell) send({ t: 'bind', key: payload.barKey, s: null }); return; }
       const to = cell?.dataset.c && (cell.dataset.c === 'st' ? { c: 'st', t: +cell.dataset.t, i: +cell.dataset.i } : { c: cell.dataset.c, i: cell.dataset.c === 'inv' ? +cell.dataset.i : cell.dataset.i }), onto = to && cellItem(cell);
       if (stone && payload.item.base === 'seal' && onto && !isStack(onto)) sealPicker(payload.from, to, onto, ev);   // a Sealstone: choose the affix to keep first
-      else if (to) send({ t: 'inv', op: 'move', a: payload.from, b: to });
+      else if (to) { send({ t: 'inv', op: 'move', a: payload.from, b: to }); if (stone && onto && stoneFits(payload.item.base, onto)) hitAt(to, payload.item.base); }
       else if (cell?.dataset.drop === 'anvil' && payload.item && !stone) { S.forge = { uid: payload.item.uid, res: null }; render(); }   // onto Oswin's anvil
       else if (cell?.dataset.drop === 'vendor' && payload.from.c === 'inv' && S.vendor) send({ t: 'inv', op: 'sell', v: S.vendor.id, i: payload.from.i });
       else if (cell?.dataset.drop === 'sellzone' && payload.from.c === 'inv' && payload.item) { SH.sellUid = payload.item.uid; render(); }   // the shop's sell area: see what it's worth first
@@ -1235,7 +1253,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function render() {
     renderBar();
     if (NEW_HUD) { if (S.open.inv) renderInvDark(); if (S.open.skills) renderSkillsDark(); if (S.vendor) renderVendor();
-      if (aim) { const cur = S.open.inv && S.me?.inv?.[aim.from.i]; if (cur?.slot === 'stone' && cur.base === aim.it.base) markStones(cur.base, true); else endAim(); }
+      if (aim) { const cur = S.open.inv && S.me?.inv?.[aim.from.i]; if (cur?.slot === 'stone' && cur.base === aim.it.base) { markStones(cur.base, true); markSrc(); } else endAim(); }
+      markHit();
       return; }
     if (S.open.inv) renderInv(); if (S.open.skills) renderSkills(); if (S.open.passives) renderPassives(); if (S.vendor) renderVendor();
   }
