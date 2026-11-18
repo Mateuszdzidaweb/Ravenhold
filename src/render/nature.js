@@ -41,7 +41,7 @@ export function grassPush(dt, hero, others = []) {
   while (trail.length > 5 || (trail.length && trail[trail.length - 1].age > 1.8)) trail.pop();
   if (hero) P[0].set(hero.x, 0, hero.z, 1); else P[0].w = 0;
   for (let i = 0; i < 5; i++) { const t = trail[i]; if (!t) { P[1 + i].w = 0; continue; }
-    const a = t.age + 0.12; P[1 + i].set(t.x, 0, t.z, Math.max(-0.25, Math.exp(-2.3 * a) * Math.cos(4.2 * a))); }   // springs back, overshoots a little
+    const a = t.age + 0.12; P[1 + i].set(t.x, 0, t.z, Math.max(-0.12, Math.exp(-2.3 * a) * Math.cos(4.2 * a))); }   // springs back, overshoots a little
   for (let i = 0; i < 2; i++) { const o = others[i]; if (o) P[6 + i].set(o.x, 0, o.z, 0.8); else P[6 + i].w = 0; }
 }
 // photographed tufts on cards (Dark fantasy, 18 Nov 2026): each clump is five cards leaning out and one upright (12 triangles), each showing one
@@ -73,8 +73,9 @@ function makeGrassCards({ uTime, count, accept, area, tufts, chunk }) {
         wp.x += gust * 0.085 * hh; wp.z += gust * 0.05 * hh;
         // walked through: pushed away from each pusher and pressed down, springing back behind
         vec2 push = vec2(0.0); float press = 0.0;
-        for (int i = 0; i < 8; i++) { vec4 P = uPush[i]; vec2 d = iw.xz - P.xz; float L = length(d) + 1e-4, f = P.w * (1.0 - smoothstep(0.2, 1.15, L)); push += d / L * f; press = max(press, f); }
-        wp.xz += push * 0.38 * hh; wp.y -= press * 0.22 * uv.y * (wp.y - iw.y + 0.1);
+        for (int i = 0; i < 8; i++) { vec4 P = uPush[i]; vec2 d = iw.xz - P.xz; float L = length(d) + 1e-4, f = P.w * (1.0 - smoothstep(0.15, 0.85, L)); push += d / L * f; press = max(press, f); }
+        push /= max(1.0, length(push));   // the hero and their last steps overlap: never more than one push
+        wp.xz += push * 0.15 * hh; wp.y -= press * 0.08 * uv.y * (wp.y - iw.y + 0.1);   // a gentle lean and press (softened 18 Nov 2026, the user: too big)
         vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;`);
     s.fragmentShader = 'varying float vGH;\n' + s.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(0.5, 1.08, smoothstep(0.0, 0.7, vGH));')   // darker in the roots
