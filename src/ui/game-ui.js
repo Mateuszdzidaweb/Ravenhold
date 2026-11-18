@@ -184,7 +184,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     }
     if (mode === 'buy') h += `<div class="tsep"></div><div class="tprice">Buy: ${buyPrice(it)} gold</div>`;
     else if (mode === 'sell') h += `<div class="tsep"></div><div class="tprice">Sells for ${sellPrice(it)} gold · right-click to sell</div>`;
-    else if (mode === 'inv' && it.slot === 'stone') h += `<div class="thint">Drag onto an item, in your bag or worn${it.base === 'seal' ? ', then choose the affix to keep' : ''} · onto a stack of the same stone to join them</div>`;
+    else if (mode === 'inv' && it.slot === 'stone') h += `<div class="thint">${THEME.id === 'dark' ? 'Click, then Use on an item, or drag' : 'Drag'} onto an item, in your bag or worn${it.base === 'seal' ? ', then choose the affix to keep' : ''} · onto a stack of the same stone to join them</div>`;
     else if (mode === 'stash') h += `<div class="thint">Right-click to take it into your bag · drag it to the bag or onto an item</div>`;
     else if (mode === 'inv' && S.vendor?.kind === 'stash') h += `<div class="thint">${it.slot === 'potion' ? 'Potions stay on your belt' : 'Right-click to put it in the stash'}</div>`;
     else if (mode === 'inv') h += `<div class="thint">${!AUTO_CMP && !cmp && it.slot !== 'potion' ? 'Click to compare · ' : ''}Right-click to ${it.slot === 'potion' ? 'drink' : 'equip'} · drag to the ground to drop</div>`;
@@ -256,6 +256,46 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     imenu.querySelector('[data-a=cmp]').onclick = () => { closeMenu(); if (can) compareAt(it, mode, cell); };
   }
   addEventListener('pointerdown', e => { if (imenu.contains(e.target)) return; closeMenu(); unpin(); }, true);
+
+  // Using a crafting stone by clicking (18 Nov 2026, Dark fantasy): click the stone in the bag, choose "Use on an item",
+  // then click the item. While choosing, the stone rides beside the pointer and the gear it can work on glows as when
+  // dragging it. Esc, right-click or a click anywhere else puts the stone back; nothing is used until an item is clicked.
+  let aim = null, eatCtx = false;   // aim: { from, it } while choosing the item
+  const aimTag = el('div', 'stone-aim'); document.body.appendChild(aimTag);
+  function markStones(base, on) {   // light up the gear a stone can work on (bag, worn, an open stash)
+    const col = STONES[base]?.col || '#b48cff'; wInv.style.setProperty('--sc', col); wVen.style.setProperty('--sc', col);
+    document.querySelectorAll('#w-inv [data-c], #w-vendor [data-c]').forEach(d => d.classList.toggle('stone-ok', on && stoneFits(base, cellItem(d))));
+  }
+  const aimMove = e => { aimTag.style.left = Math.min(e.clientX + 14, innerWidth - aimTag.offsetWidth - 6) + 'px'; aimTag.style.top = Math.min(e.clientY + 12, innerHeight - aimTag.offsetHeight - 6) + 'px'; };   // kept on screen
+  function startAim(it, from, e) {
+    aim = { from, it };
+    aimTag.innerHTML = `<img src="/img/items/${it.base}stone.png" alt=""><span><i>Click an item to use the <b style="color:${STONES[it.base]?.col}">${esc(itemName(it))}</b> on it</i><small>Esc or right-click to cancel</small></span>`;
+    aimTag.style.display = 'flex'; aimMove(e); addEventListener('pointermove', aimMove); document.body.classList.add('c-aim'); markStones(it.base, true);
+  }
+  function endAim() {
+    if (!aim) return; aim = null; aimTag.style.display = 'none'; removeEventListener('pointermove', aimMove); document.body.classList.remove('c-aim'); markStones('', false);
+  }
+  function stoneMenu(it, e, from) {
+    const me = S.me || {}, any = [...(me.inv || []), ...Object.values(me.equip || {})].some(x => x && stoneFits(it.base, x));
+    imenu.innerHTML = `<div class="imhead" style="color:${STONES[it.base]?.col}">${esc(itemName(it))}${it.qty > 1 ? ` ×${it.qty}` : ''}</div>`
+      + `<button data-a="use"${any ? '' : ' disabled'}>${ui(MI.gem)}${any ? 'Use on an item' : 'Nothing it can work on'}</button>`
+      + `<button data-a="drop" class="danger">${ui(MI.up)}Drop on the ground</button>`;
+    imenu.querySelector('[data-a=use]').onclick = ev => { closeMenu(); if (any) startAim(it, from, ev); };
+    const dr = imenu.querySelector('[data-a=drop]'); dr.onclick = () => { if (!dr.dataset.ask) { dr.dataset.ask = 1; dr.innerHTML = `${ui(MI.up)}Click again to drop ${it.qty > 1 ? 'them' : 'it'}`; dr.classList.add('ask'); return; } closeMenu(); send({ t: 'inv', op: 'drop', a: { c: 'inv', i: from.i } }); };
+    imenu.style.display = 'block';
+    const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px';
+  }
+  // while choosing, the next press is the choice: it never reaches the cell (no drag) or the world (no walking)
+  addEventListener('pointerdown', e => {
+    if (!aim) return; e.preventDefault(); e.stopImmediatePropagation(); hideTip();
+    const A = aim; endAim(); if (e.button !== 0) { eatCtx = e.button === 2; return; }
+    const cell = e.target.closest?.('#w-inv [data-c], #w-vendor [data-c]'), onto = cell && cellItem(cell);
+    if (!onto || !stoneFits(A.it.base, onto)) return;
+    const to = cell.dataset.c === 'st' ? { c: 'st', t: +cell.dataset.t, i: +cell.dataset.i } : { c: cell.dataset.c, i: cell.dataset.c === 'inv' ? +cell.dataset.i : cell.dataset.i };
+    if (A.it.base === 'seal') sealPicker(A.from, to, onto, e); else send({ t: 'inv', op: 'move', a: A.from, b: to });
+  }, true);
+  addEventListener('contextmenu', e => { if (aim || eatCtx) { e.preventDefault(); e.stopImmediatePropagation(); eatCtx = false; endAim(); } }, true);
+  addEventListener('keydown', e => { if (aim && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); endAim(); } }, true);
   addEventListener('keydown', e => { if (e.key === 'Escape' && (pinned || imenu.style.display === 'block')) { closeMenu(); unpin(); e.stopImmediatePropagation(); } }, true);
 
   // ---------------- windows
@@ -387,9 +427,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function startDrag(e, payload, html) {
     const sx = e.clientX, sy = e.clientY; let live = false;
     const stone = payload.item?.slot === 'stone';
-    const mark = on => { if (stone) { wInv.style.setProperty('--sc', STONES[payload.item.base]?.col || '#b48cff');   // a stone: the gear it can work on
-        wVen.style.setProperty('--sc', STONES[payload.item.base]?.col || '#b48cff');
-        document.querySelectorAll('#w-inv [data-c], #w-vendor [data-c]').forEach(d => d.classList.toggle('stone-ok', on && stoneFits(payload.item.base, cellItem(d)))); return; }
+    const mark = on => { if (stone) { markStones(payload.item.base, on); return; }   // a stone: the gear it can work on
       wInv.querySelectorAll('.eq').forEach(d => { const it = payload.item, fits = on && it && it.slot === d.dataset.i;
       d.classList.toggle('can', !!fits && canEquip(it, S.me.cls, S.me.level)); d.classList.toggle('cant', !!fits && !canEquip(it, S.me.cls, S.me.level)); }); };
     // Dark fantasy (16 Nov 2026): an item keeps the size of the cell it was picked up from, held where it was grabbed
@@ -423,7 +461,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function bindItemCell(d, it, from, mode) {
     if (!it) return;
     d.addEventListener('pointerenter', e => showItemTip(it, e, S.vendor && S.vendor.kind !== 'stash' && S.venTab !== 'forge' && from.c === 'inv' ? 'sell' : mode)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
-    const onClick = !AUTO_CMP && from.c === 'inv' && !isStack(it) ? ev => { hideTip(); itemMenu(it, mode, d, ev, null, from); } : null;
+    const onClick = !AUTO_CMP && from.c === 'inv' && it.slot === 'stone' ? ev => { hideTip(); stoneMenu(it, ev, from); }
+      : !AUTO_CMP && from.c === 'inv' && !isStack(it) ? ev => { hideTip(); itemMenu(it, mode, d, ev, null, from); } : null;
     d.addEventListener('pointerdown', e => { if (e.button === 0) startDrag(e, { from, item: it, onClick }, cellHtml(it)); });
     d.addEventListener('contextmenu', e => { e.preventDefault(); closeMenu(); unpin(); hideTip();
       if (S.vendor && S.venTab === 'forge') { if (it.slot !== 'stone') { S.forge = { uid: it.uid, res: null }; render(); } }   // forge open: right-click puts it on the anvil
@@ -1195,7 +1234,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
 
   function render() {
     renderBar();
-    if (NEW_HUD) { if (S.open.inv) renderInvDark(); if (S.open.skills) renderSkillsDark(); if (S.vendor) renderVendor(); return; }
+    if (NEW_HUD) { if (S.open.inv) renderInvDark(); if (S.open.skills) renderSkillsDark(); if (S.vendor) renderVendor();
+      if (aim) { const cur = S.open.inv && S.me?.inv?.[aim.from.i]; if (cur?.slot === 'stone' && cur.base === aim.it.base) markStones(cur.base, true); else endAim(); }
+      return; }
     if (S.open.inv) renderInv(); if (S.open.skills) renderSkills(); if (S.open.passives) renderPassives(); if (S.vendor) renderVendor();
   }
 
