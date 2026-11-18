@@ -698,6 +698,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const gtext = !sure && !maybe.length ? '<span class="dim">None from the selected gear</span>'
       : `${sure ? `<b>+${sure}</b>` : ''}${maybe.length ? `<span class="dim">${sure ? ' and ' : ''}${maybe.length === 1 ? `a ${pct}% chance of ${sure ? 'one more' : 'one'}` : `up to ${maybe.length} more, ${pct}% chance each`}</span>` : ''}`;
     const n = picked.length, res = S.salvRes, flow = picked.slice(0, 3), rest = n - flow.length;
+    const easy = list.filter(x => x.it.rarity <= 1), allEasy = easy.length > 0 && easy.every(x => SV.sel.has(x.it.uid));   // all Normal and Rare chosen: the button deselects them
     const card = ({ it, i }) => { const q = itemQuality(it), on = SV.sel.has(it.uid);
       return `<div class="sv-card r${it.rarity | 0}${on ? ' on' : ''}" data-i="${i}">${on ? '<i class="ck">✓</i>' : ''}<div class="sv-ic">${art(it)}</div><b style="color:${RARITY[it.rarity | 0].color}">${esc(itemName(it))}</b>${q != null ? `<small>${q}%</small>` : ''}</div>`; };
     b.innerHTML = venTabs() + `<div class="sv-main">
@@ -706,7 +707,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
         <div class="sv-filt">${SV_F.map(([k, t]) => `<button data-f="${k}" class="f${k}${SV.filter === k ? ' sel' : ''}">${t}</button>`).join('')}</div>
         <p class="sv-note">${icon('shield')}Equipped items are excluded.</p>
         <div class="sv-grid">${shown.map(card).join('') || `<p class="sv-empty">${list.length ? 'No items of that rarity in your bag.' : 'Nothing to salvage in your bag.'}</p>`}</div>
-        <div class="sv-btns"><button class="sv-easy"${list.some(x => x.it.rarity <= 1) ? '' : ' disabled'}>Select Normal &amp; Rare</button><button class="sv-clear"${n ? '' : ' disabled'}>Clear selection</button></div>
+        <div class="sv-btns"><button class="sv-easy"${easy.length ? '' : ' disabled'}>${allEasy ? 'Deselect' : 'Select'} Normal &amp; Rare</button><button class="sv-clear"${n ? '' : ' disabled'}>Clear selection</button></div>
       </div>
       <div class="sv-side">
         <div class="sv-scene"><div class="sv-flow">${flow.map(x => `<div class="sv-fi r${x.it.rarity | 0}">${art(x.it)}</div>`).join('')}${rest > 0 ? `<div class="sv-fi more">+${rest}</div>` : ''}${n ? '' : '<div class="sv-fi none"></div>'}<i class="sv-arrow">➜</i><div class="sv-fi out">${icon('scrap')}</div></div></div>
@@ -725,7 +726,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     b.querySelectorAll('.sv-card').forEach(d => { const it = me.inv[+d.dataset.i];
       d.addEventListener('pointerenter', e => showItemTip(it, e, 'inv')); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
       d.addEventListener('click', () => { if (SV.sel.has(it.uid)) SV.sel.delete(it.uid); else SV.sel.add(it.uid); SV.confirm = false; S.salvRes = null; render(); }); });
-    b.querySelector('.sv-easy').onclick = () => { for (const x of list) if (x.it.rarity <= 1) SV.sel.add(x.it.uid); SV.confirm = false; S.salvRes = null; render(); };
+    b.querySelector('.sv-easy').onclick = () => { for (const x of easy) allEasy ? SV.sel.delete(x.it.uid) : SV.sel.add(x.it.uid); SV.confirm = false; S.salvRes = null; render(); };
     b.querySelector('.sv-clear').onclick = () => { SV.sel.clear(); SV.confirm = false; render(); };
     b.querySelector('.sv-go').onclick = () => { if (!n) return; hideTip();
       if (!SV.confirm) { SV.confirm = true; clearTimeout(SV.confirmT); SV.confirmT = setTimeout(() => { SV.confirm = false; render(); }, 4000); render(); return; }
