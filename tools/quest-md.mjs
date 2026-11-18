@@ -2,7 +2,7 @@
 // straight from shared/quests.js, so it always matches the game. Same content as the quest page.
 import { writeFileSync } from 'node:fs';
 import { QUESTS, ACT1, QUEST_NPCS, CHAPTERS, WORLD_LORE } from '../shared/quests.js';
-import { objective, rewardParts, typesOf, TUTORIAL, whoText, afterIds, blurbOf } from './quest-text.mjs';
+import { objective, rewardParts, typesOf, TUTORIAL, whoText, afterIds, blurbOf, ACT_STORY, levelSpan } from './quest-text.mjs';
 
 const out = process.argv[2] || new URL('../quest.md', import.meta.url).pathname;
 const md = s => String(s).replace(/\|/g, '\\|');
@@ -16,8 +16,8 @@ const num = Object.fromEntries(ACT1.map((id, i) => [id, i + 1]));
 const lines = [
   '# Ravenhold, Act 1: Smoke over Ravenhold', '',
   '<!-- Generated from shared/quests.js by `npm run quests:md`. Edit the quests there, then run it again. -->', '',
-  'You come ashore on the last ship into Ravenhold, a harbour town at the edge of a war. Wolves hold the road past the gate, raiders under Warlord Brannoc tax the carts in blood, and a sickness is spreading through the wild. The garrison is too thin to leave the walls, so Harbourmaster Wend hires you. As you push east you learn that Brannoc knows every caravan\'s route, because someone inside the town is selling them. The act ends with the warlord dead, the traitor exposed, and a pale seal on a letter pointing north.', '',
-  `**${ACT1.length} quests** · levels 1–15 · ${total.gold.toLocaleString('en-GB')} gold · ${total.xp.toLocaleString('en-GB')} experience · ${total.items} item rewards`, '',
+  ACT_STORY, '',
+  `**${ACT1.length} quests** · levels ${levelSpan()} · ${total.gold.toLocaleString('en-GB')} gold · ${total.xp.toLocaleString('en-GB')} experience · ${total.items} item rewards`, '',
   '## All quests', '',
   '| # | Quest | Chapter | Level | Given by | Type |', '|---|---|---|---|---|---|',
   ...ACT1.map(id => { const Q = QUESTS[id]; return `| ${num[id]} | [${md(Q.title)}](#${num[id]}-${Q.title.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-')}) | ${ROMAN[Q.chapter - 1]}. ${md(CHAPTERS[Q.chapter])} | ${Q.level} | ${Q.auto ? 'starts by itself' : md(QUEST_NPCS[Q.from].name)} | ${typesOf(Q).join(', ')} |`; }),
@@ -34,7 +34,7 @@ for (const [c, title] of Object.entries(CHAPTERS)) {
     const blurb = blurbOf(Q); if (blurb) lines.push(`> ${blurb}`, '');
     lines.push('**Objectives**', '');
     Q.steps.forEach((s, i) => { lines.push(`${i + 1}. ${objective(s)}`); if (s.hint && TUTORIAL.concat('reach').includes(s.type)) lines.push(`   *${s.hint}*`); });
-    lines.push('', '**Rewards**', '', `- ${R.gold} gold`, `- ${R.xp} experience`, ...R.items.map(r => `- ${reward(r)}`), '');
+    lines.push('', '**Rewards**', '', `- ${R.gold} gold`, `- ${R.xp} experience`, ...(R.mats?.scrap ? [`- ${R.mats.scrap} Iron Scrap`] : []), ...(R.mats?.gstone ? [`- ${R.mats.gstone} Golden Stone${R.mats.gstone > 1 ? 's' : ''}`] : []), ...R.items.map(r => `- ${reward(r)}`), '');
   }
 }
 

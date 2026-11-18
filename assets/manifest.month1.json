@@ -270,6 +270,54 @@
         "talk=313"
       ],
       "prompt": "precise harbour customs clerk, neat dark blue coat with brass buttons and a high collar, round spectacles, thin moustache, ink-stained fingers, small ledger hanging from the belt, full body, A-pose, game character"
+    },
+    {
+      "id": "ysolde",
+      "note": "Quest NPCs (18 Nov 2026, the rebuilt questline): stand at their spots; idle, and talk while you speak to them (src/main.js). Shape first, shown before texturing. Ysolde Marr, the town clerk.",
+      "height": 1.7,
+      "model": "meshy-7.1",
+      "polycount": 12000,
+      "animations": [
+        "idle=0",
+        "talk=313"
+      ],
+      "prompt": "middle-aged woman town clerk, sober dark grey high-necked dress under a long dark velvet overcoat, a brass chain of office with a small seal, hair pinned up in a tight bun, a quill tucked behind one ear, ink-stained cuffs, composed stern face, full body, A-pose, game character"
+    },
+    {
+      "id": "bram",
+      "note": "Quest NPCs (18 Nov 2026, the rebuilt questline): stand at their spots; idle, and talk while you speak to them (src/main.js). Shape first, shown before texturing. Bram, Oswin's apprentice.",
+      "height": 1.8,
+      "model": "meshy-7.1",
+      "polycount": 12000,
+      "animations": [
+        "idle=0",
+        "talk=313"
+      ],
+      "prompt": "broad-shouldered young apprentice blacksmith, soot-smudged face, short messy hair, heavy scorched leather apron over a rolled-sleeve linen shirt, thick leather gloves tucked in the belt, iron tongs hanging at the hip, sturdy boots, full body, A-pose, game character"
+    },
+    {
+      "id": "orla",
+      "note": "Quest NPCs (18 Nov 2026, the rebuilt questline): stand at their spots; idle, and talk while you speak to them (src/main.js). Shape first, shown before texturing. Orla Venn, a scholar from the capital who studies the Rift Stones.",
+      "height": 1.7,
+      "model": "meshy-7.1",
+      "polycount": 12000,
+      "animations": [
+        "idle=0",
+        "talk=313"
+      ],
+      "prompt": "travelling woman scholar from the capital, long dark travelling coat with many pockets over a scholar's robe, a leather satchel stuffed with scrolls, a brass lens on a cord around her neck, short dark hair, sharp curious face, fingerless gloves, full body, A-pose, game character"
+    },
+    {
+      "id": "jory",
+      "note": "Quest NPCs (18 Nov 2026, the rebuilt questline): stand at their spots; idle, and talk while you speak to them (src/main.js). Shape first, shown before texturing. Jory, a dead carter's son.",
+      "height": 1.45,
+      "model": "meshy-7.1",
+      "polycount": 12000,
+      "animations": [
+        "idle=0",
+        "talk=313"
+      ],
+      "prompt": "thin teenage boy, a carter's son, patched brown wool tunic too big for him, rope belt, worn boots, flat wool cap, small knife at the belt, freckled serious face, full body, A-pose, game character"
     }
   ],
   "props": [

@@ -1,12 +1,14 @@
 // Plain-language wording for quests, shared by the quest page (quest-page.mjs) and quest.md (quest-md.mjs).
 import { QUESTS, QUEST_NPCS, stepGoal } from '../shared/quests.js';
 import { ENEMY } from '../shared/sim.js';
-import { RARITY, POTIONS } from '../shared/items.js';
+import { RARITY, POTIONS, STONES } from '../shared/items.js';
+import { REGIONS } from '../shared/world.js';
+const REGION_NAME = Object.fromEntries(REGIONS.map(R => [R.id, R.name]));
 
 export const npc = id => QUEST_NPCS[id]?.name || '';
 export const names = kinds => [...new Set(kinds.map(k => ENEMY[k]?.name || k))].join(', ');
-export const TUTORIAL = ['equip', 'learn', 'bind', 'cast', 'passive', 'potion'];
-const TYPE = { kill: 'Hunt', loot: 'Loot', collect: 'Search', escort: 'Escort', talk: 'Story', reach: 'Explore', dungeon: 'Dungeon' };
+export const TUTORIAL = ['equip', 'learn', 'bind', 'cast', 'passive', 'potion', 'tut', 'buy', 'sell', 'salvage', 'forge', 'craft', 'home', 'stash'];
+const TYPE = { kill: 'Hunt', loot: 'Loot', collect: 'Search', escort: 'Escort', talk: 'Story', reach: 'Explore', dungeon: 'Dungeon', chest: 'Treasure', stone: 'Rift' };
 export const typesOf = Q => [...new Set([...(Q.story ? ['Story'] : []), ...Q.steps.map(s => TUTORIAL.includes(s.type) ? 'Tutorial' : TYPE[s.type])])];
 const SLOT = { helmet: 'Helmet', body: 'Body armour', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace' };
 
@@ -20,14 +22,21 @@ export function objective(s) {
     case 'escort': return `Escort ${npc(s.npc)} safely (${s.hp} life; they must not die)`;
     case 'cast': return `${s.text} (${s.goal} times)`;
     case 'dungeon': return s.goal > 1 ? `${s.text}: ${s.goal}` : s.text;
+    case 'chest': return `Open ${s.goal || 1} ${s.kind === 'iron' ? 'iron-bound ' : ''}chest${(s.goal || 1) > 1 ? 's' : ''}${s.region ? ` in ${REGION_NAME[s.region] || s.region}` : s.kind === 'iron' ? ' in the raiders\' camps' : ' in the wilds'}`;
+    case 'stone': return `Break ${(s.goal || 1) > 1 ? s.goal + ' Rift Stones' : 'a Rift Stone'}${s.dk === 'cave' ? ' in the Hollow Deep' : s.dk ? ' in the dungeon' : ''}`;
+    case 'salvage': case 'forge': case 'buy': case 'sell': case 'stash': return (s.goal || 1) > 1 ? `${s.text}: ${s.goal}` : s.text;
     default: return s.text;
   }
 }
 // a reward item in parts, so each format can style the rarity its own way
 export function rewardParts(r) {
   if (r.potion) return { text: `${POTIONS[r.potion].name} × ${r.qty}` };
+  if (r.stone) return { text: `${STONES[r.stone]?.name || r.stone} × ${r.qty || 1} (crafting stone)` };
   return { rarity: r.rarity, rarityName: RARITY[r.rarity]?.name || 'Normal', what: r.weapon ? 'weapon for your class' : SLOT[r.slot] || r.slot, lvl: r.lvl };
 }
+// the levels Act 1 spans, and its story in short (the quest page and quest.md)
+export const levelSpan = () => { const L = Object.values(QUESTS).map(Q => Q.level); return `${Math.min(...L)}–${Math.max(...L)}`; };
+export const ACT_STORY = 'You come ashore on the last ship into Ravenhold, a harbour town at the edge of a war. Wolves hold the road past the gate, raiders under Warlord Brannoc tax the carts in blood, black Rift Stones split the earth and spill creatures, and a sickness spreads through the wild. The town gives you a dead merchant\'s house and a reason to stay. As you push east you learn that someone in the harbour sells the caravans to Brannoc, that the Rift Stones run in a line to the ice under Frostfang Ridge, and that the Pale King, whose crown was broken there a hundred years ago, is not dead. The act ends in the glacier, and with the raven back over the harbour.';
 export const whoText = Q => `${Q.auto ? 'Starts by itself' : `From ${npc(Q.from)}`} · ${Q.to ? `hand in to ${npc(Q.to)}` : 'completes by itself'}`;
 export const afterIds = Q => [].concat(Q.after || []);
 export const blurbOf = Q => Q.offer?.[0] || Q.steps.find(s => s.say)?.say[0] || Q.steps[0].hint || '';

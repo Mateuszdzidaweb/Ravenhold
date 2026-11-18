@@ -13,10 +13,12 @@ const npcName = id => QUEST_NPCS[id]?.name || '';
 export function rewardHtml(id, p, potionIcon) {
   const R = QUESTS[id].reward;
   // the exact item you will get (hover it for its stats: src/main.js)
-  const items = R.items.map((r, i) => { const it = questRewardItem(p, id, i), potion = it.slot === 'potion', url = potion ? null : itemIconUrl(it.base, it.lvl, it.rarity, p.cls, it);
-    return `<div class="qr-item r${it.rarity}" data-rq="${id}" data-ri="${i}"><span class="qr-pic">${url ? `<img src="${url}" alt="">` : potionIcon(it.base)}</span><span><b class="rar r${it.rarity}">${esc(potion ? `${it.name} ×${it.qty}` : it.name)}</b>${potion ? '<small>Potion</small>' : `<small>Item level ${it.lvl}</small>`}</span></div>`; }).join('');
-  return `<div class="qr"><div class="qr-head">Rewards</div><div class="qr-main"><span class="qr-gold"><i></i>${R.gold.toLocaleString('en-GB')} gold</span><span class="qr-xp"><i></i>${R.xp.toLocaleString('en-GB')} experience</span></div><div class="qr-items">${items}</div></div>`;
+  const items = R.items.map((r, i) => { const it = questRewardItem(p, id, i), potion = it.slot === 'potion', stone = it.slot === 'stone', url = potion ? null : stone ? `/img/items/${it.base}stone.png` : itemIconUrl(it.base, it.lvl, it.rarity, p.cls, it);
+    return `<div class="qr-item r${it.rarity}" data-rq="${id}" data-ri="${i}"><span class="qr-pic">${url ? `<img src="${url}" alt="">` : potionIcon(it.base)}</span><span><b class="rar r${it.rarity}">${esc(potion || stone ? `${it.name} ×${it.qty}` : it.name)}</b>${potion ? '<small>Potion</small>' : stone ? '<small>Crafting stone</small>' : `<small>Item level ${it.lvl}</small>`}</span></div>`; }).join('');
+  return `<div class="qr"><div class="qr-head">Rewards</div><div class="qr-main"><span class="qr-gold"><i></i>${R.gold.toLocaleString('en-GB')} gold</span><span class="qr-xp"><i></i>${R.xp.toLocaleString('en-GB')} experience</span>${matsText(R) ? `<span class="qr-mats">${matsText(R)}</span>` : ''}</div><div class="qr-items">${items}</div></div>`;
 }
+// a reward's materials, in words ("40 Iron Scrap, 1 Golden Stone")
+const matsText = R => [R.mats?.scrap && `${R.mats.scrap} Iron Scrap`, R.mats?.gstone && `${R.mats.gstone} Golden Stone${R.mats.gstone > 1 ? 's' : ''}`].filter(Boolean).join(', ');
 export const objectivesHtml = id => `<ul class="qo-list">${QUESTS[id].steps.map(s => `<li>${esc(objective(s))}</li>`).join('')}</ul>`;
 
 // ---------------- the Dark fantasy journal (18 Nov 2026, from the user's design concept)
@@ -138,8 +140,8 @@ function darkJournal({ el, player, potionIcon, onShowMap, tracked, onTrack }) {
       const k = i < cur ? 'done' : i === cur ? 'now' : 'later', hint = i === cur && s.hint ? s.hint : '';
       return `<div class="jr2-obj ${k}"><i class="jr2-box">${k === 'done' ? SVG.check : k === 'now' ? SVG.pin : ''}</i><span><b>${esc(t)}</b>${small || hint ? `<small>${esc([small, hint].filter(Boolean).join(' · '))}</small>` : ''}</span><em>${counted(s) && k !== 'later' ? `${n} / ${goal}` : k === 'now' ? 'Next step' : ''}</em></div>`; }).join('')
       + (st === 'ready' && to ? `<div class="jr2-obj now"><i class="jr2-box">${SVG.pin}</i><span><b>Return to ${esc(to)}</b></span><em>Next step</em></div>` : '');
-    const R = Q.reward, items = R.items.map((r, i) => { const it = questRewardItem(p, id, i), potion = it.slot === 'potion', url = potion ? null : itemIconUrl(it.base, it.lvl, it.rarity, p.cls, it);
-      return `<div class="qr-item jr2-item r${it.rarity}" data-rq="${id}" data-ri="${i}"><span class="qr-pic">${url ? `<img src="${url}" alt="">` : potionIcon(it.base)}</span><span><b class="rar r${it.rarity}">${esc(it.name)}</b><small>${potion ? `×${it.qty}` : `Item level ${it.lvl}`}</small></span></div>`; }).join('');
+    const R = Q.reward, items = R.items.map((r, i) => { const it = questRewardItem(p, id, i), potion = it.slot === 'potion', stone = it.slot === 'stone', url = potion ? null : stone ? `/img/items/${it.base}stone.png` : itemIconUrl(it.base, it.lvl, it.rarity, p.cls, it);
+      return `<div class="qr-item jr2-item r${it.rarity}" data-rq="${id}" data-ri="${i}"><span class="qr-pic">${url ? `<img src="${url}" alt="">` : potionIcon(it.base)}</span><span><b class="rar r${it.rarity}">${esc(it.name)}</b><small>${potion || stone ? `×${it.qty}${stone ? ' · crafting stone' : ''}` : `Item level ${it.lvl}`}</small></span></div>`; }).join('');
     const who = st === 'offer' ? (Q.auto ? 'Starts by itself' : `Offered by <b>${esc(npcName(Q.from))}</b>`) : st === 'done' ? (to ? `Handed in to <b>${esc(to)}</b>` : 'Completed') : to ? `Hand in to <b>${esc(to)}</b>` : 'Completes by itself';
     const live = st === 'active' || st === 'ready', trk = tracked() === id;
     $('.jr2-detail').innerHTML = `<div class="jr2-banner" style="background-image:url(${bannerOf(id, Q)})"><span class="jr2-lv">Level ${Q.level}</span><h2>${esc(Q.title)}</h2><p>Chapter ${ROMAN[Q.chapter - 1]} · ${esc(CHAPTERS[Q.chapter])} · ${typesOf(Q).join(', ')}</p></div>
@@ -148,7 +150,7 @@ function darkJournal({ el, player, potionIcon, onShowMap, tracked, onTrack }) {
         ${story ? `<p class="jr2-story">${esc(story)}</p>` : ''}
         <h4 class="jr2-h">Objectives<i></i></h4>${steps}
         <h4 class="jr2-h">Rewards<i></i></h4>
-        <div class="jr2-chips"><span class="jr2-chip"><img src="/img/stats/gold.webp" alt="">${R.gold.toLocaleString('en-GB')} Gold</span><span class="jr2-chip">${SVG.xp}${R.xp.toLocaleString('en-GB')} XP</span></div>
+        <div class="jr2-chips"><span class="jr2-chip"><img src="/img/stats/gold.webp" alt="">${R.gold.toLocaleString('en-GB')} Gold</span><span class="jr2-chip">${SVG.xp}${R.xp.toLocaleString('en-GB')} XP</span>${R.mats?.scrap ? `<span class="jr2-chip mat"><i class="scrap"></i>${R.mats.scrap} Iron Scrap</span>` : ''}${R.mats?.gstone ? `<span class="jr2-chip mat"><i class="gst"></i>${R.mats.gstone} Golden Stone${R.mats.gstone > 1 ? 's' : ''}</span>` : ''}</div>
         ${items ? `<div class="jr2-items">${items}</div>` : ''}
       </div>
       <div class="jr2-foot"><i>${SVG.pin}</i><span>${who}</span>${st !== 'done' ? '<button class="jr2-map">Show on map</button>' : ''}${live ? `<button class="jr2-track${trk ? ' on' : ''}">${trk ? SVG.check + 'Tracking' : SVG.pin + 'Track quest'}</button>` : ''}</div>`;

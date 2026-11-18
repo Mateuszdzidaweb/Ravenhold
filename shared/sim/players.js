@@ -4,7 +4,7 @@
 import { CAVE, DUNGEONS, baseZone, dungeonOf } from '../dungeon.js';
 import { BELT, POTION_TIERS, SLOTS, STONE_STACK, beltCap, cleanStash, genItem, genPotion, potionTier, sellPrice, vendorStock } from '../items.js';
 import { cellCenter, nearestFree, toCell, walkable } from '../path.js';
-import { QUESTS } from '../quests.js';
+import { ACT1, QUESTS, QUEST_VERSION } from '../quests.js';
 import { ACTIVE, CLASSES, MAX_RANK, PASSIVES, PATHS, PATH_LEVELS, canPickPath, computeStats, masteries, maxRank } from '../skills.js';
 import { ZONES } from '../world.js';
 import { BAR_KEYS, INV_SIZE, SAFE, SAVE_VERSION, TREE_VERSION, homeZone, rnd, xpNeed } from './common.js';
@@ -30,7 +30,7 @@ export class PlayersPart {
     const p = { id, kind: 'player', cls, name: (typeof name === 'string' && name.trim() ? name.trim() : 'Stranger').slice(0, 18), look: look | 0, zone: 'town',
       x: sp.x + rnd(-1.5, 1.5), z: sp.z + rnd(-1.5, 1.5), rot: 0, level: 1, xp: 0, gold: 50,
       path: [], state: 'idle', target: null, skill: null, skillPos: null, portal: null, pickup: null, atkCd: 0, repathT: 0,
-      lastHurt: -99, deadT: 0, hitQ: [], kills: 0, quests: {}, qstate: {}, emberN: 0, oathN: 0, shroudT: 0, pilgrimT: 0,
+      lastHurt: -99, deadT: 0, hitQ: [], kills: 0, quests: {}, qstate: {}, flags: {}, qv: QUEST_VERSION, emberN: 0, oathN: 0, shroudT: 0, pilgrimT: 0,
       inv: new Array(INV_SIZE).fill(null), equip: Object.fromEntries(SLOTS.map(s => [s, null])),
       skills: {}, bar: { rmb: null, k1: null, k2: null, k3: null, k4: null }, skillPts: 1, passives: new Set(['root']), passivePts: 0, paths: {}, mastery: [],
       cds: {}, buffs: [], roll: null, rollCd: 0, leap: null, pvp: false, potCd: 0, vendor: [], dirty: true,
@@ -67,7 +67,7 @@ export class PlayersPart {
   serialize(p) {
     this.tally(p);
     return { v: SAVE_VERSION, pos: this.placeOf(p), name: p.name, cls: p.cls, look: p.look, level: p.level, xp: Math.floor(p.xp), gold: p.gold, kills: p.kills, play: p.play,
-      quests: p.quests, qstate: p.qstate, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts,
+      quests: p.quests, qstate: p.qstate, flags: p.flags, qv: p.qv, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts,
       passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, tree: TREE_VERSION, vendor: p.vendor, clears: p.clears || {}, ptier: p.ptier, mats: p.mats, savedAt: Date.now() };
   }
   restore(p, s) {
@@ -80,6 +80,11 @@ export class PlayersPart {
     // quests in progress: kills counted so far, for quests that exist and aren't done
     if (s.qstate && typeof s.qstate === 'object') for (const [k, st] of Object.entries(s.qstate)) if (QUESTS[k] && !p.quests[k] && st && typeof st === 'object')
       p.qstate[k] = { s: num(st.s, 0, 0, QUESTS[k].steps.length), n: num(st.n, 0), got: Array.isArray(st.got) ? st.got.filter(Number.isInteger) : [] };
+    if (s.flags && typeof s.flags === 'object') p.flags = { home: !!s.flags.home };
+    // a character from before the questline was rebuilt (18 Nov 2026, QUEST_VERSION 2): they keep their house and stash, and
+    // every new quest below their level counts as done, so they pick the story up at their own level
+    if (s.qv !== QUEST_VERSION) { p.flags.home = true; p.quests = {}; p.qstate = {}; for (const id of ACT1) if (QUESTS[id].level < p.level) p.quests[id] = true; }
+    p.qv = QUEST_VERSION;
     if (Array.isArray(s.inv)) { p.inv = new Array(INV_SIZE).fill(null); s.inv.slice(0, INV_SIZE).forEach((it, i) => { if (it && typeof it === 'object') p.inv[i] = it; }); }
     if (s.equip && typeof s.equip === 'object') for (const k of SLOTS) p.equip[k] = s.equip[k] && typeof s.equip[k] === 'object' ? s.equip[k] : null;   // before the belt check: a worn belt holds more
     // the potion belt (15 Nov 2026): a save from before it may carry more than fits (BELT, plus a worn belt's bonus); the rest are sold for you

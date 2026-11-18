@@ -2,7 +2,7 @@
 // straight from shared/quests.js, so the page always matches the game.
 import { writeFileSync } from 'node:fs';
 import { QUESTS, ACT1, QUEST_NPCS, CHAPTERS, WORLD_LORE } from '../shared/quests.js';
-import { objective, rewardParts, typesOf, TUTORIAL, npc } from './quest-text.mjs';
+import { objective, rewardParts, typesOf, TUTORIAL, npc, ACT_STORY, levelSpan } from './quest-text.mjs';
 
 const out = process.argv[2] || new URL('../docs/act1-quests.html', import.meta.url).pathname;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -119,8 +119,8 @@ ol, ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
   <section class="intro">
     <span class="eyebrow">Ravenhold · Act 1</span>
     <h1>Smoke over Ravenhold</h1>
-    <p class="story">You come ashore on the last ship into Ravenhold, a harbour town at the edge of a war. Wolves hold the road past the gate, raiders under Warlord Brannoc tax the carts in blood, and a sickness is spreading through the wild. The garrison is too thin to leave the walls, so Harbourmaster Wend hires you. As you push east you learn that Brannoc knows every caravan's route, because someone inside the town is selling them. The act ends with the warlord dead, the traitor exposed, and a pale seal on a letter pointing north.</p>
-    <div class="facts"><span><b>${ACT1.length}</b> quests</span><span>Levels <b>1–15</b></span><span><b>${total.gold.toLocaleString('en-GB')}</b> gold</span><span><b>${total.xp.toLocaleString('en-GB')}</b> experience</span><span><b>${total.items}</b> item rewards</span></div>
+    <p class="story">${ACT_STORY}</p>
+    <div class="facts"><span><b>${ACT1.length}</b> quests</span><span>Levels <b>${levelSpan()}</b></span><span><b>${total.gold.toLocaleString('en-GB')}</b> gold</span><span><b>${total.xp.toLocaleString('en-GB')}</b> experience</span><span><b>${total.items}</b> item rewards</span></div>
     <div class="filters" role="group" aria-label="Filter quests by type"><span>Show</span><button id="f-all" aria-pressed="true" data-t="">All</button>${allTypes.map(t => `<button id="f-${t.toLowerCase()}" aria-pressed="false" data-t="${t}">${t}</button>`).join('')}</div>
   </section>
 ${chapters}

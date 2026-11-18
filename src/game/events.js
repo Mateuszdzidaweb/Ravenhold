@@ -139,6 +139,7 @@ export function handleEvent(e) {
     case 'nomana': if (mine) { game.notice('Not enough mana'); game.snd.ui('deny'); } break;
     case 'reroll': if (mine) { game.snd.ui('anvil', { gain: 1, rate: 1.15 }); game.ui.rerollResult?.(e); game.log(`Oswin rerolls <b>${game.esc(e.name)}</b>: quality ${e.from}% → ${e.to}%.`, 'loot'); } break;
     case 'stashtab': if (mine) { game.snd.ui('coins'); game.log(`Your stash has a new tab (tab ${e.n}) for <b class="gold">${e.cost.toLocaleString('en-US')} gold</b>.`, 'loot'); } break;
+    case 'mats': if (mine) game.log(`Received ${[e.scrap && `<b>${e.scrap} Iron Scrap</b>`, e.gstone && `<b class="gold">${e.gstone} Golden Stone${e.gstone > 1 ? 's' : ''}</b>`].filter(Boolean).join(' and ')}`, 'loot'); break;   // a quest's materials
     case 'salvage': if (mine) { game.snd.ui('anvil', { gain: 0.9, rate: 0.85 }); game.ui.salvageResult?.(e); game.log(`Oswin breaks down ${e.n} item${e.n > 1 ? 's' : ''}: <b>+${e.scrap} Iron Scrap</b>${e.gstone ? `, <b style="color:#f2c84a">+${e.gstone} Golden Stone${e.gstone > 1 ? 's' : ''}</b>` : ''}.`, 'loot'); } break;
     case 'forge': if (mine) { game.snd.ui(e.ok ? 'anvil' : 'crack', { gain: 1 }); game.ui.forgeResult?.(e); if (e.ok) game.log(`The forge holds: <b>${game.esc(e.name)}</b>.`, 'loot'); else game.log(`The forging failed${e.up < e.from ? `; it fell back to <b>+${e.up}</b>` : ''}.`, 'sys'); } break;
     case 'nostam': if (mine) { game.snd.ui('deny'); game.notice('Too winded to roll'); game.ui.winded?.(); } break;

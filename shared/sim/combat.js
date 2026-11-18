@@ -185,7 +185,7 @@ export class CombatPart {
           if (wasChilled && by.S.leg?.blacktide) this.shatter(by, t);   // The Black Tide
           by.kills++; this.giveXp(by, t.xp);
           this.qEvent(by, 'kill', { kind: t.kind }); this.qEvent(by, 'loot', { kind: t.kind, zone: t.zone, x: t.x, z: t.z });
-          if (t.def.stone) this.events.push({ e: 'stonebreak', id: t.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2) });
+          if (t.def.stone) { this.events.push({ e: 'stonebreak', id: t.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2) }); if (by?.kind === 'player') this.qEvent(by, 'stone', { dk: t.dg ? this.dungeons.get(t.dg)?.key : null }); }
           const drops = t.def.noLoot ? [] : t.def.stone ? this.stoneLoot(by, t) : t.def.boss ? this.bossLoot(by, t) : t.def.mini ? this.miniLoot(by, t) : rollLoot(t.level, { elite: !!t.def.elite, mf: by.S.mf, gf: by.S.gf, cls: by.cls });
           if (by.kind === 'player') for (const d of drops) this.retier(by, d.item);   // potions in the killer's size
           drops.forEach((d, i) => { const a = i * 2.1 + Math.random(); this.dropLoot(t.zone, t.x + Math.cos(a) * 0.9, t.z + Math.sin(a) * 0.9, d); });

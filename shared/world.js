@@ -137,6 +137,8 @@ export { QUESTS, ACT1, QUEST_NPCS } from './quests.js';
 // Near the gate there are only wolves; bears live far out, in the fields to the south, the hills to the north and beyond.
 // Each region is named on the world map (M). r = rough radius in metres, lvl = the levels you meet there.
 export const REGIONS = TOWN.regions;
+// the region of the wilds a spot is in (the nearest whose circle, a quarter wider, holds it), or null (quests: chests opened in a region)
+export const regionAt = (x, z) => { let best = null, bd = Infinity; for (const R of REGIONS) { const d = Math.hypot(x - R.x, z - R.z); if (d < R.r * 1.25 && d < bd) { bd = d; best = R; } } return best; };
 
 // Enemy spawn points (server-authoritative). pack: creatures of one pack (wolves) or band (bandits) come to each other's aid.
 // Groups were made bigger and more frequent on 13 Nov 2026 (89 -> 130 creatures); bears stay loners.
@@ -242,9 +244,14 @@ export function questTargets(p) {
     const s = stepOf(p, id); if (!s) continue;
     if (s.type === 'reach') add(s.x, s.z, s.place || s.text, 'reach', s.r || 2);
     else if (s.type === 'talk') { const N = QUEST_NPCS_FOR_WORLD[s.npc]; add(N.x, N.z, `Talk to ${N.name}`, 'talk'); }
-    else if (s.type === 'collect') s.spots.forEach(([x, z], i) => { if (!p.qstate[id]?.got?.includes(i)) add(x, z, s.item, 'collect', 1.5); });
+    else if (s.type === 'collect' && !s.zone) s.spots.forEach(([x, z], i) => { if (!p.qstate[id]?.got?.includes(i)) add(x, z, s.item, 'collect', 1.5); });
     else if (s.type === 'escort') { const [x, z] = s.path[s.path.length - 1]; add(x, z, s.text, 'escort', 3); }
-    else if (s.type === 'dungeon' && s.ev === 'enter') add(GLACIER.mouth.x, GLACIER.mouth.z, 'The ice cave on Frostfang Ridge', 'reach', 3);   // Frostfang Glacier's door
+    else if (s.type === 'dungeon' && s.ev === 'enter') { const D = s.dk === 'cave' ? Object.values(DUNGEONS).find(d => d.key === 'cave') : GLACIER; if (D?.mouth) add(D.mouth.x, D.mouth.z, s.dk === 'cave' ? 'The Hollow Deep' : 'The ice cave on Frostfang Ridge', 'reach', 3); }   // the dungeon's door
+    // the rebuilt questline's steps (18 Nov 2026): your house, the vendors and the forge, and chests in a region
+    else if (s.type === 'home' || (s.type === 'stash' && p.zone === 'town') || (s.type === 'collect' && s.zone === 'home' && p.zone === 'town')) { const H = PORTALS.find(q => q.id === 'home-in'); if (H) add(H.x, H.z, 'Your house', 'reach', 2); }
+    else if (s.type === 'buy' || s.type === 'sell') { const V = VENDORS.find(v => v.id === 'herbalist'); if (V) add(V.x, V.z, 'Mira the Herbalist', 'talk'); }
+    else if (s.type === 'salvage' || s.type === 'forge') { const V = VENDORS.find(v => v.id === 'smith'); if (V) add(V.x, V.z, 'Oswin the Smith', 'talk'); }
+    else if (s.type === 'chest' && s.region) { const R = REGIONS.find(r => r.id === s.region); if (R) add(R.x, R.z, s.text, 'hunt', R.r); }
     else if (s.kinds) for (const R of regionsOf(s.kinds, Q.level)) add(R.x, R.z, s.text, 'hunt', R.r);
   }
   return out;

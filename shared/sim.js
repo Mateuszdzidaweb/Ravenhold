@@ -9,7 +9,7 @@ import { CHEST_RULES } from './chests.js';
 import { DUNGEONS, baseZone, dungeonOf } from './dungeon.js';
 import { MATS, STONES, beltCap, itemName } from './items.js';
 import { cellCenter, findPath, nearestFree, toCell, walkable } from './path.js';
-import { QUESTS, QUEST_NPCS, questState, stepOf } from './quests.js';
+import { QUESTS, QUEST_NPCS, questState, stepOf, hasHome } from './quests.js';
 import { RIFT } from './rift.js';
 import { ACTIVE, PATHS, canAllocate, canPickPath, hasTreePicks, masteries, respecCost, skillMult } from './skills.js';
 import { CHEST_SPOTS, ENEMY_SPAWNS, PORTALS, ZONES, buildGrid } from './world.js';
@@ -73,9 +73,11 @@ export class Sim {
     if (m.t === 'questaccept') { const Q = own(QUESTS, m.id); if (Q && !Q.auto && questState(p, m.id) === 'offer' && nearNpc(Q.from)) this.startQuest(p, m.id); return; }
     if (m.t === 'quest') { const Q = own(QUESTS, m.id); if (Q && Q.to && questState(p, m.id) === 'ready' && nearNpc(Q.to)) this.completeQuest(p, m.id); return; }
     if (m.t === 'talk') { if (nearNpc(m.npc)) this.qEvent(p, 'talk', { npc: m.npc }); return; }
+    // the controls tutorial (18 Nov 2026): the client says when you held to walk, zoomed, turned the camera, opened the map or journal
+    if (m.t === 'tut') { if (['hold', 'zoom', 'turn', 'map', 'journal'].includes(m.k)) this.qEvent(p, 'tut', { k: m.k }); return; }
     if (m.t === 'gather') { // pick up a quest item lying in the world
       const st = own(p.qstate, m.q), step = st && stepOf(p, m.q), spot = step?.type === 'collect' && step.spots[m.i];
-      if (!spot || st.got.includes(m.i) || p.zone !== 'town' || Math.hypot(p.x - spot[0], p.z - spot[1]) > 2.5) return;
+      if (!spot || st.got.includes(m.i) || baseZone(p.zone) !== (step.zone || 'town') || Math.hypot(p.x - spot[0], p.z - spot[1]) > 2.5) return;   // in town, or (zone 'home') in your house
       st.got.push(m.i); this.events.push({ e: 'gather', id, q: m.q, i: m.i, s: st.s, item: step.item }); this.qAdvance(p, m.q, 1); return;
     }
     if (m.t === 'pvp') { p.pvp = !!m.on; p.dirty = true; this.events.push({ e: 'pvp', id, on: p.pvp }); return; }
@@ -104,7 +106,7 @@ export class Sim {
     }
     if (p.hp <= 0) return;
     if (m.t === 'potion') return this.drink(p, m.kind === 'mp' ? 'mp_potion' : 'hp_potion');
-    if (m.t === 'roll') { if (p.tpCast > 0) this.cancelTownPortal(p); return this.startRoll(p, +m.x, +m.z); }
+    if (m.t === 'roll') { if (p.tpCast > 0) this.cancelTownPortal(p); const r = this.startRoll(p, +m.x, +m.z); if (p.roll) this.qEvent(p, 'tut', { k: 'roll' }); return r; }
     if (p.roll || p.leap) return; // committed to a roll/leap
     const clear = () => { p.target = null; p.skill = null; p.skillPos = null; p.portal = null; p.pickup = null; p.chest = null; p.brz = null; if (p.tpCast > 0) this.cancelTownPortal(p); };
     if (m.t === 'move') { clear(); this.pathTo(p, +m.x, +m.z); if (!p.path.length && Math.hypot(+m.x - p.x, +m.z - p.z) > 2) this.gateHint(p, true); }   // no way there: if a gate is shut, say what opens it
@@ -113,7 +115,9 @@ export class Sim {
       const T = p.tp, at = !T ? null : m.id === 'tp-back' && p.zone === 'town' ? T.home : m.id === 'tp-home' && p.zone === T.from.zone ? T.from : null;
       if (at) { clear(); p.portal = m.id; this.pathTo(p, at.x, at.z); } }
     else if (m.t === 'portal' && m.id === 'dg-home') { const D = p.dg && this.dungeons.get(p.dg); if (D?.home && p.zone === D.zone) { clear(); p.portal = 'dg-home'; this.pathTo(p, D.home.x, D.home.z); } }   // the way out after the boss
-    else if (m.t === 'portal') { const po = PORTALS.find(q => q.id === m.id && q.zone === baseZone(p.zone)); if (po) { clear(); p.portal = po.id; this.pathTo(p, po.x, po.z); } }
+    else if (m.t === 'portal') { const po = PORTALS.find(q => q.id === m.id && q.zone === baseZone(p.zone));
+      if (po?.to === 'home' && !hasHome(p)) { this.events.push({ e: 'deny', id: p.id, msg: 'Locked. Ysolde Marr, the town clerk, holds the key' }); return; }   // your house: yours once its quest starts
+      if (po) { clear(); p.portal = po.id; this.pathTo(p, po.x, po.z); } }
     else if (m.t === 'townportal') this.startTownPortal(p);
     else if (m.t === 'pickup') { const l = this.loot.get(m.id); if (l && l.zone === p.zone) { clear(); p.pickup = l.id; this.pathTo(p, l.x, l.z); } }
     else if (m.t === 'chest') { const c = this.chests.get(m.id); if (c && c.zone === p.zone && !c.open) { clear(); p.chest = c.id; if (Math.hypot(p.x - c.x, p.z - c.z) > CHEST_RULES.reach) this.pathTo(p, c.x, c.z); } }
@@ -283,7 +287,8 @@ export class Sim {
       if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6 && po.dungeon) { p.portal = null; this.enterDungeon(p, po.dungeon); }
       else if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6 && po.leave) { p.portal = null; this.leaveDungeon(p); }
       else if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6) { const to = po.to === 'home' ? homeZone(p) : po.to;
-        Object.assign(p, { zone: to, x: po.tx, z: po.tz, path: [], portal: null, rot: po.to === 'tavern' || po.to === 'home' ? Math.PI : 0 }); this.events.push({ e: 'portal', id: p.id, zone: to }); }
+        Object.assign(p, { zone: to, x: po.tx, z: po.tz, path: [], portal: null, rot: po.to === 'tavern' || po.to === 'home' ? Math.PI : 0 }); this.events.push({ e: 'portal', id: p.id, zone: to });
+        if (po.to === 'home') this.qEvent(p, 'home'); }
       else if (!moving) p.portal = null;
     }
   }

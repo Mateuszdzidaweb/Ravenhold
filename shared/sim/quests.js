@@ -2,6 +2,7 @@
 // Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
 // and they call each other and the rest of it as before.
 import { SLOTS, vendorStock } from '../items.js';
+import { baseZone } from '../dungeon.js';
 import { ACT1, QUESTS, QUEST_NPCS, questRewardItem, questState, stepGoal, stepOf } from '../quests.js';
 import { ESCORT, dist, xpNeed } from './common.js';
 
@@ -16,6 +17,9 @@ export class QuestsPart {
       const step = QUESTS[id].steps[p.qstate[id].s]; if (!step || step.type !== type) continue;
       if ((type === 'kill' || type === 'loot') && !step.kinds.includes(d.kind)) continue;
       if (type === 'talk' && step.npc !== d.npc) continue;
+      if (type === 'tut' && step.k !== d.k) continue;                                     // a control learned (tutorial)
+      if (type === 'chest' && ((step.region && step.region !== d.region) || (step.kind && step.kind !== d.kind))) continue;   // a chest in that region / of that kind
+      if (type === 'stone' && step.dk && step.dk !== d.dk) continue;                       // a Rift Stone inside that dungeon
       if (type === 'dungeon') { if (step.ev !== d.ev || (step.dk || 'glacier') !== d.dk) continue;   // a dungeon's objectives (Frostfang Glacier): counts can only go up
         const want = d.n ?? p.qstate[id].n + 1, k = want - p.qstate[id].n; if (k > 0) this.qAdvance(p, id, k); continue; }
       if (type === 'loot') { this.dropQuestItem(p, id, step, d); continue; }
@@ -32,8 +36,8 @@ export class QuestsPart {
     const a = Math.random() * Math.PI * 2;
     this.dropLoot(d.zone, d.x + Math.cos(a) * 0.6, d.z + Math.sin(a) * 0.6, { qi: step.item, q: id, owner: p.id });
   }
-  qReach(p) {
-    for (const id of Object.keys(p.qstate)) { const step = stepOf(p, id); if (step?.type === 'reach' && p.zone === 'town' && Math.hypot(p.x - step.x, p.z - step.z) < step.r) this.qAdvance(p, id, 1); }
+  qReach(p) {   // a place in town, or (zone 'home') in your house
+    for (const id of Object.keys(p.qstate)) { const step = stepOf(p, id); if (step?.type === 'reach' && baseZone(p.zone) === (step.zone || 'town') && Math.hypot(p.x - step.x, p.z - step.z) < step.r) this.qAdvance(p, id, 1); }
   }
   qAdvance(p, id, k) {
     const Q = QUESTS[id], st = p.qstate[id], step = Q.steps[st.s]; if (!step) return;
@@ -50,15 +54,17 @@ export class QuestsPart {
     if (step.type === 'escort') this.spawnEscort(p, id);
     else if (step.type === 'equip' && SLOTS.some(sl => sl !== 'weapon' && sl !== 'body' && p.equip[sl])) this.qAdvance(p, id, 1);
     else if (step.type === 'dungeon') this.dungeonProgress(p);   // already done in the copy you're in: it counts at once
+    else if (step.type === 'home' && baseZone(p.zone) === 'home') this.qAdvance(p, id, 1);   // already in your house
   }
   // hand in: gold, items and experience
   completeQuest(p, id) {
     const R = QUESTS[id].reward; p.quests[id] = true; delete p.qstate[id];
     p.gold += R.gold; this.events.push({ e: 'gold', id: p.id, amt: R.gold, why: 'quest' });
+    if (R.mats) { p.mats.scrap += R.mats.scrap || 0; p.mats.gstone += R.mats.gstone || 0; this.events.push({ e: 'mats', id: p.id, scrap: R.mats.scrap || 0, gstone: R.mats.gstone || 0, why: 'quest' }); }   // Iron Scrap and Golden Stones
     for (const [i, r] of R.items.entries()) {
       const it = this.retier(p, questRewardItem(p, id, i)), got = this.addToInv(p, it);
       if (got !== true) this.dropLoot(p.zone, p.x, p.z, { item: it }); // bag (or belt) full: it, or what's left of it, lands at your feet
-      this.events.push({ e: 'picked', id: p.id, n: r.potion ? `${it.name} ×${r.qty}` : it.name, r: it.rarity || 0 });
+      this.events.push({ e: 'picked', id: p.id, n: r.potion || r.stone ? `${it.name} ×${r.qty || 1}` : it.name, r: it.rarity || 0 });
     }
     this.giveXp(p, R.xp); p.dirty = true; this.events.push({ e: 'questdone', id: p.id, q: id });
     this.autoQuests(p);

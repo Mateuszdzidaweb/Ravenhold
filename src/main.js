@@ -433,7 +433,14 @@ const meQ = () => ui.state.me || { level: 1, quests: {}, qstate: {} };
 var trackedQ;
 function getTracked() { if (trackedQ === undefined) try { trackedQ = localStorage.getItem('rh-qtrack') || null; } catch { trackedQ = null; } return trackedQ; }
 function setTracked(id) { trackedQ = id || null; try { if (trackedQ) localStorage.setItem('rh-qtrack', trackedQ); else localStorage.removeItem('rh-qtrack'); } catch {} renderQuest(); }
-function npcName(id) { return QUEST_NPCS[id]?.name || id; }   // a declaration: the landing page may render quests before this line runs
+function npcName(id) { return QUEST_NPCS[id]?.name || id; }
+// the controls tutorial (18 Nov 2026): when a quest step is waiting for one of these, tell the server you've done it
+// ('hold' to walk, 'zoom', 'turn' the camera, open the 'map' or 'journal'); at most once a second and a half each
+const tutSent = {};
+function tut(k) {
+  const now = performance.now(); if (!net || (tutSent[k] && now - tutSent[k] < 1500)) return;
+  const m = meQ(); for (const id in m.qstate || {}) { const s = stepOf(m, id); if (s?.type === 'tut' && s.k === k) { tutSent[k] = now; net.send({ t: 'tut', k }); return; } }
+}   // a declaration: the landing page may render quests before this line runs
 // what the tracker asks you to do: kill and collect steps are written as results in the quest data
 // ("Cave Bear slain", "Wolf Pelts gathered"), so turn them into the task; other steps already are one
 function trackerTask(step) {
@@ -490,7 +497,8 @@ ui.state.onTownPortal = () => townPortalKey();
   } }
 // the Esc menu (Dark fantasy): Resume, Settings, Back to dashboard, Log out (src/ui/esc-menu.js)
 const escMenu = DARK_UI ? createEscMenu({ settingsEl: ui.settingsEl, onLeave: to => landing.leaveGame(to) }) : null;
-const journal = createQuestJournal({ player: () => meQ(), potionIcon: icon, onShowMap: () => worldMap.open(), tracked: getTracked, onTrack: setTracked });
+const journal0 = createQuestJournal({ player: () => meQ(), potionIcon: icon, onShowMap: () => worldMap.open(), tracked: getTracked, onTrack: setTracked });
+const journal = { ...journal0, open: id => { journal0.open(id); tut('journal'); }, toggle: () => { journal0.toggle(); if (journal0.isOpen()) tut('journal'); } };   // opening it counts for the tutorial
 let dialogNpc = null;
 $('dlgX').onclick = () => { $('dialog').classList.remove('open'); dialogNpc = null; };   // its × (18 Nov 2026), like Farewell or Esc
 // what someone says depends on what they have for you: a reward to hand over, something to tell you, work to offer, or small talk
@@ -521,22 +529,22 @@ function showLore(title, lines) {
 // quest items lying in the world, for collect steps under way: a glowing crate, herb or book you click to pick up
 const gatherViews = new Map(); let gatherTo = null;
 const GATHER_MAT = { crate: new THREE.MeshStandardMaterial({ color: 0x6a4a2a, roughness: 0.8 }), herb: new THREE.MeshStandardMaterial({ color: 0xc8d8d0, emissive: 0x405a55, roughness: 0.4 }), book: new THREE.MeshStandardMaterial({ color: 0x5a1a14, roughness: 0.6 }) };
-function makeGather(item, x, z) {
+function makeGather(item, x, z, zone = 'town') {   // zone 'home': inside your house (Marsh's letter)
   const g = new THREE.Group(), kind = /moonwort/i.test(item) ? 'herb' : /ledger|letter/i.test(item) ? 'book' : 'crate';
   if (kind === 'crate') { const b = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.4, 0.45), GATHER_MAT.crate); b.position.y = 0.2; b.rotation.y = 0.5; b.castShadow = true; g.add(b); }
   else if (kind === 'herb') for (let i = 0; i < 6; i++) { const l = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.45, 5), GATHER_MAT.herb); const a = i / 6 * 6.28; l.position.set(Math.cos(a) * 0.08, 0.22, Math.sin(a) * 0.08); l.rotation.set(Math.sin(a) * 0.4, 0, Math.cos(a) * 0.4); g.add(l); }
   else { const b = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.26), GATHER_MAT.book); b.position.y = 0.05; b.rotation.y = 0.3; g.add(b); }
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.6, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })); ring.position.y = 0.04; g.add(ring);
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.2, 8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.6; g.add(hit);
-  g.position.set(x, 0, z); world.town.add(g);
-  return { g, ring, hit, x, z, item };
+  g.position.set(x, 0, z); (zone === 'home' ? world.home : world.town).add(g);
+  return { g, ring, hit, x, z, item, zn: zone };
 }
 function syncGather() {
   const m = meQ(), want = new Set();
   for (const id of Object.keys(m.qstate || {})) { const step = stepOf(m, id); if (step?.type !== 'collect') continue;
     step.spots.forEach(([x, z], i) => { if (m.qstate[id].got.includes(i)) return; const k = id + ':' + i; want.add(k);
-      if (!gatherViews.has(k)) { const v = makeGather(step.item, x, z); v.q = id; v.i = i; v.hit.userData.gather = k; gatherViews.set(k, v); } }); }
-  for (const [k, v] of gatherViews) if (!want.has(k)) { world.town.remove(v.g); gatherViews.delete(k); }
+      if (!gatherViews.has(k)) { const v = makeGather(step.item, x, z, step.zone || 'town'); v.q = id; v.i = i; v.hit.userData.gather = k; gatherViews.set(k, v); } }); }
+  for (const [k, v] of gatherViews) if (!want.has(k)) { v.g.parent?.remove(v.g); gatherViews.delete(k); }
 }
 
 // ------------------------------------------------------------------ network
@@ -589,7 +597,7 @@ function enterGame(o) {   // from the landing page: { name, cls, look, key (gues
 
 // ------------------------------------------------------------------ input
 const ray = new THREE.Raycaster(); const mouse = new THREE.Vector2(); let mouseIn = false;
-let hover = null, holding = false, lastMoveSend = 0, targetId = null, shake = 0, talkTo = null;
+let hover = null, holding = false, holdAt = 0, lastMoveSend = 0, targetId = null, shake = 0, talkTo = null;
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 function pick() {
   ray.setFromCamera(mouse, camera);
@@ -599,7 +607,7 @@ function pick() {
   if (h) return { kind: 'enemy', view: h.object.userData.view };
   { const vh = ray.intersectObjects(vendorNpcs.filter(q => (q.V.zone || 'town') === myZone).map(q => q.hit), false)[0]; if (vh) return { kind: 'vendor', V: vh.object.userData.vendor }; }   // the vendors in town, the stash at home
   if (myZone === 'town') { const nh = ray.intersectObjects(questNpcs.map(q => q.hit), false)[0]; if (nh) return { kind: 'npc', n: nh.object.userData.npc }; }
-  if (myZone === 'town' && gatherViews.size) { const gh = ray.intersectObjects([...gatherViews.values()].map(g => g.hit), false)[0]; if (gh) return { kind: 'gather', k: gh.object.userData.gather }; }
+  if (gatherViews.size) { const gh = ray.intersectObjects([...gatherViews.values()].filter(g => g.zn === myZone).map(g => g.hit), false)[0]; if (gh) return { kind: 'gather', k: gh.object.userData.gather }; }
   if (townPortals.size) { const th = ray.intersectObjects(townPortals.pickMeshes(), false)[0]; if (th) return { kind: 'tp', v: th.object.userData.tp }; }
   if (chestViews.size) { const hits = []; for (const v of chestViews.values()) if (v.zn === myZone && !v.open && v.g.visible) hits.push(v.hit); const ch = ray.intersectObjects(hits, false)[0]; if (ch) return { kind: 'chest', v: ch.object.userData.chest }; }
   if (myZone === 'glacier' && world.glacierObj) { const bz = world.glacierObj.braziers.filter(b => !b.lit), bh = ray.intersectObjects(bz.map(b => b.pick), false)[0]; if (bh) return { kind: 'brazier', i: bh.object.userData.brazier }; }   // an unlit brazier
@@ -626,7 +634,7 @@ canvas.addEventListener('pointerdown', e => {
   else if (p.kind === 'chest') { net.send({ t: 'chest', id: p.v.id }); fx.clickAt(p.v.x, p.v.z, 0xffd27a); }
   else if (p.kind === 'brazier') { net.send({ t: 'brazier', i: p.i }); const B = GLACIER.braziers[p.i]; fx.clickAt(B.x, B.z, 0xff9a4a); }
   else if (p.kind === 'portal') { net.send({ t: 'portal', id: p.p.id }); const wp = p.p.mesh.getWorldPosition(new THREE.Vector3()); fx.clickAt(wp.x, wp.z); }
-  else { net.send({ t: 'move', x: p.point.x, z: p.point.z }); fx.clickAt(p.point.x, p.point.z); targetId = null; holding = true; lastMoveSend = performance.now(); }
+  else { net.send({ t: 'move', x: p.point.x, z: p.point.z }); fx.clickAt(p.point.x, p.point.z); targetId = null; holding = true; lastMoveSend = holdAt = performance.now(); }
 });
 addEventListener('pointerup', () => holding = false);
 if (CAM_TURN.on) {
@@ -639,11 +647,12 @@ if (CAM_TURN.on) {
   });
   canvas.addEventListener('pointermove', e => { const d = CAM_TURN.drag; if (!d || e.pointerId !== d.id) return;
     CAM_TURN.outdoor = d.y0 - (e.clientX - d.x) * 0.006;   // a screen's width ≈ one and a half turns
-    CAM_TURN.tilt = Math.min(CAM_TURN.pMax, Math.max(CAM_TURN.pMin, d.p0 + (e.clientY - d.y) * 0.004)); });   // drag down: more from above
+    CAM_TURN.tilt = Math.min(CAM_TURN.pMax, Math.max(CAM_TURN.pMin, d.p0 + (e.clientY - d.y) * 0.004));   // drag down: more from above
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 60) tut('turn'); });
   const end = e => { if (CAM_TURN.drag?.id === e.pointerId) { CAM_TURN.drag = null; document.body.classList.remove('c-turn'); } };
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
 }
-canvas.addEventListener('wheel', e => { zoomT = Math.min(CAM.zoomMax, Math.max(CAM.zoomMin, zoomT * (e.deltaY > 0 ? 0.9 : 1.1))); }, { passive: true });
+canvas.addEventListener('wheel', e => { zoomT = Math.min(CAM.zoomMax, Math.max(CAM.zoomMin, zoomT * (e.deltaY > 0 ? 0.9 : 1.1))); tut('zoom'); }, { passive: true });
 // cast the skill bound to a bar key: enemy-targeted, ground-targeted or self-centred
 function castBar(key, pk) {
   const s = ui.state.me?.bar?.[key]; if (!s) { ui.flash(key); notice('No skill on this slot — open Skills (K)'); return; }
@@ -759,6 +768,7 @@ const worldMap = createWorldMap({
   portals: () => lastTps,
   onTravel: (x, z) => { if (!me || me.hp <= 0) return; net.send({ t: 'move', x, z }); fx.clickAt(x, z, 0xffd27a); },
 });
+{ const o = worldMap.open, t = worldMap.toggle; worldMap.open = () => { o(); tut('map'); }; worldMap.toggle = () => { t(); if (worldMap.isOpen()) tut('map'); }; }   // opening it counts for the tutorial
 mmc.style.pointerEvents = 'auto'; mmc.style.cursor = 'pointer'; mmc.title = 'Open the map (M)'; mmc.addEventListener('click', () => worldMap.open());
 // the quest journal (J): opens from the key, the quest tracker under the minimap, or the Quests button on the HUD
 { const tr = $('quest'); tr.style.pointerEvents = 'auto'; tr.style.cursor = 'pointer'; tr.title = 'Open the quest journal (J)'; tr.addEventListener('click', () => journal.open());
@@ -905,7 +915,7 @@ function frame(now = performance.now()) {
   if (mouseIn && net && hoverT <= 0) {
     hoverT = 0.05; const p = pick(); hover = p && p.kind !== 'ground' ? p : null;
     document.body.classList.toggle('c-attack', hover?.kind === 'enemy'); document.body.classList.toggle('c-door', hover?.kind === 'portal' || hover?.kind === 'tp' || hover?.kind === 'chest' || hover?.kind === 'brazier'); document.body.classList.toggle('c-npc', hover?.kind === 'npc');
-    if (holding && p?.kind === 'ground' && performance.now() - lastMoveSend > 140) { net.send({ t: 'move', x: p.point.x, z: p.point.z }); lastMoveSend = performance.now(); }
+    if (holding && p?.kind === 'ground' && performance.now() - lastMoveSend > 140) { net.send({ t: 'move', x: p.point.x, z: p.point.z }); lastMoveSend = performance.now(); if (lastMoveSend - holdAt > 900) tut('hold'); }
   }
   for (const pk of world.pickables) { const m = pk.glow.material; if (m.emissive) m.emissive.setRGB(hover?.p === pk ? 0.35 : 0, hover?.p === pk ? 0.22 : 0, 0); }
   const hv = hover?.kind === 'enemy' ? hover.view : null; fx.hoverRing.visible = !!hv; if (hv) fx.hoverRing.position.set(hv.x, 0.05, hv.z);

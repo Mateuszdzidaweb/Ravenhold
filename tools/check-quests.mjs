@@ -4,7 +4,8 @@
 // reachable from the town square. Fails if any quest can't be finished or pays nothing.
 import { Sim, TICK } from '../shared/sim.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf } from '../shared/quests.js';
-import { buildGrid, ENEMY_SPAWNS } from '../shared/world.js';
+import { buildGrid, ENEMY_SPAWNS, PORTALS, VENDORS, regionAt } from '../shared/world.js';
+import { genItem, genStone } from '../shared/items.js';
 import { walkable, findPath } from '../shared/path.js';
 import { GLACIER } from '../shared/glacier.js';
 
@@ -12,15 +13,17 @@ const problems = [];
 const g = buildGrid('town'), ok = (x, z) => walkable(g, x, z) && findPath(g, 2, 4, x, z)?.length;
 for (const [id, N] of Object.entries(QUEST_NPCS)) if (!ok(N.x, N.z)) problems.push(`NPC ${id} stands somewhere unreachable`);
 for (const id of ACT1) for (const st of QUESTS[id].steps) {
-  for (const [x, z] of st.spots || []) if (!ok(x, z)) problems.push(`${id}: item spot ${x},${z} unreachable`);
+  if (!st.zone) for (const [x, z] of st.spots || []) if (!ok(x, z)) problems.push(`${id}: item spot ${x},${z} unreachable`);   // (spots in your house: checked on its own grid below)
   for (const [x, z] of st.path || []) if (!ok(x, z)) problems.push(`${id}: escort waypoint ${x},${z} unreachable`);
   if (st.type === 'reach' && !ok(st.x, st.z)) problems.push(`${id}: reach target unreachable`);
 }
+{ const gh = buildGrid('home'); for (const id of ACT1) for (const st of QUESTS[id].steps) if (st.zone === 'home') for (const [x, z] of st.spots || []) if (!walkable(gh, x, z)) problems.push(`${id}: item spot ${x},${z} in the house is blocked`); }
 for (const e of ENEMY_SPAWNS) if (!ok(e.x, e.z)) problems.push(`${e.kind} spawns somewhere unreachable (${e.x}, ${e.z})`);
 for (const id of ACT1) { const R = QUESTS[id].reward; if (!(R.gold > 0) || !R.items?.length) problems.push(`${id}: reward needs gold and at least one item`); }
 
 const sim = new Sim(), ev = [];
 const p = sim.addPlayer('p1', 'Hero', 0, 'archer', null);
+sim.attachStash(p, 'g:check', null);   // a stash, as the server gives every character (the house quest stores something)
 const flush = () => { const s = sim.snapshot(); for (const e of s.ev) if (e.id === 'p1') ev.push(e); };
 const tick = (n = 1) => { for (let i = 0; i < n; i++) { p.hp = p.maxHp; sim.tick(TICK); } flush(); };
 const goTo = (x, z) => { p.x = x; p.z = z; p.path = []; tick(); };
@@ -34,6 +37,11 @@ const talkTo = npc => { const N = QUEST_NPCS[npc]; goTo(N.x + 1, N.z); sim.handl
 const accept = id => { const N = QUEST_NPCS[QUESTS[id].from]; goTo(N.x + 1, N.z); sim.handle('p1', { t: 'questaccept', id }); flush(); };
 const handIn = id => { const N = QUEST_NPCS[QUESTS[id].to]; goTo(N.x + 1, N.z); sim.handle('p1', { t: 'quest', id }); flush(); };
 
+// an item from the bag to sell, salvage or store (made if there is none)
+const spareItem = () => { let j = p.inv.findIndex(it => it && it.slot !== 'potion' && it.slot !== 'stone' && it.rarity < 2); if (j < 0) { j = p.inv.indexOf(null); p.inv[j] = genItem(p.level, { rarity: 0, base: 'a_boots' }); } return j; };
+const goOut = () => { if (String(p.zone).startsWith('home')) { const O = PORTALS.find(q => q.id === 'home-out'); goTo(O.x, O.z - 0.6); sim.handle('p1', { t: 'portal', id: 'home-out' }); tick(20 * 3); } if (p.dg) { sim.leaveDungeon(p); tick(); } };
+const atSmith = () => { const V = VENDORS.find(v => v.id === 'smith'); goOut(); goTo(V.x + 1.2, V.z); };
+const leaveTown = () => { goOut(); if (p.zone === 'town' && p.x < 40) goTo(60, 4); };
 function playStep(id) {
   const st = stepOf(p, id);
   switch (st.type) {
@@ -58,7 +66,11 @@ function playStep(id) {
       }
       break;
     }
-    case 'dungeon': {   // Frostfang Glacier, played through: in, the braziers (F), each guardian's rune, the Colossus, and out again
+    case 'dungeon': if (st.dk === 'cave') {   // the Hollow Deep: in through the cave mouth; the Hollow King wakes when the last creature dies
+      if (st.ev === 'enter') { goOut(); const po = PORTALS.find(q => q.id === 'cave-in'); goTo(po.x, po.z + 1); sim.handle('p1', { t: 'portal', id: 'cave-in' }); tick(20 * 12); if (!p.dg) problems.push(`${id}: could not enter the Hollow Deep`); }
+      else if (st.ev === 'boss') { for (let k = 0; k < 6 && stepOf(p, id) === st; k++) { for (const e of [...sim.ents.values()]) if (e.dg === p.dg && e.hp > 0 && e.kind !== 'player') { e.armor = 0; sim.damage(e, 1e9, p, false, 'atk'); } tick(20 * 3); } }
+      break;
+    } else {   // Frostfang Glacier, played through: in, the braziers (F), each guardian's rune, the Colossus, and out again
       const D = () => sim.dungeons.get(p.dg), foe = k => [...sim.ents.values()].find(e => e.dg === p.dg && e.kind === k && e.hp > 0);
       if (st.ev === 'enter') { goTo(142, 40); sim.handle('p1', { t: 'portal', id: 'glacier-in' }); tick(20 * 12); if (!D()) problems.push(`${id}: could not enter the glacier (level ${p.level})`); }
       else if (st.ev === 'icewall') GLACIER.braziers.forEach(B => { p.zone = D().zone; goTo(B.x + 1.2, B.z); sim.handle('p1', { t: 'interact' }); flush(); });
@@ -68,6 +80,31 @@ function playStep(id) {
       else if (st.ev === 'boss') { const e = foe('frost_colossus'); if (!e) problems.push(`${id}: the Colossus never woke`); else { e.armour = false; sim.damage(e, 1e9, p, false, 'atk'); tick(); } sim.leaveDungeon(p); tick(); }
       break;
     }
+    // ---- the rebuilt questline's steps (18 Nov 2026)
+    case 'tut': {
+      if (st.k === 'roll') { p.st = p.maxSt || 100; p.rollCd = 0; sim.handle('p1', { t: 'roll', x: p.x + 3, z: p.z }); tick(15); }
+      else if (st.k === 'portal') { leaveTown(); sim.handle('p1', { t: 'townportal' }); tick(20 * 5); }
+      else { sim.handle('p1', { t: 'tut', k: st.k }); flush(); }
+      break; }
+    case 'buy': for (let i = 0; i < (st.goal || 1); i++) { const V = VENDORS.find(v => v.id === 'smith'); goOut(); goTo(V.x + 1.2, V.z); p.gold = Math.max(p.gold, 5000); sim.handle('p1', { t: 'inv', op: 'buy', v: V.id, i: 0 }); flush(); } break;   // gear from Oswin (a full potion belt can't take more)
+    case 'sell': for (let i = 0; i < (st.goal || 1); i++) { const V = VENDORS.find(v => v.id === 'herbalist'); goOut(); goTo(V.x + 1.2, V.z); const j = spareItem(); sim.handle('p1', { t: 'inv', op: 'sell', v: V.id, i: j }); flush(); } break;
+    case 'salvage': { atSmith(); for (let i = 0; i < (st.goal || 1); i++) { const j = spareItem(); sim.handle('p1', { t: 'inv', op: 'salvage', i: j }); flush(); } break; }
+    case 'forge': { atSmith(); for (let i = 0; i < (st.goal || 1); i++) { p.gold = Math.max(p.gold, 5000); p.mats.scrap += 200; p.mats.gstone += 5; sim.handle('p1', { t: 'inv', op: 'forge', a: { c: 'eq', i: 'weapon' } }); flush(); } break; }
+    case 'craft': { const j = p.inv.indexOf(null); p.inv[j] = genStone('wyrd', 1); sim.handle('p1', { t: 'inv', op: 'move', a: { c: 'inv', i: j }, b: { c: 'eq', i: 'weapon' } }); flush(); break; }
+    case 'home': { goOut(); const H = PORTALS.find(q => q.id === 'home-in'); goTo(H.x, H.z + 0.8); sim.handle('p1', { t: 'portal', id: 'home-in' }); tick(20 * 3); if (!String(p.zone).startsWith('home')) problems.push(`${id}: could not get into the house`); break; }
+    case 'stash': { if (!String(p.zone).startsWith('home')) { const H = PORTALS.find(q => q.id === 'home-in'); goTo(H.x, H.z + 0.8); sim.handle('p1', { t: 'portal', id: 'home-in' }); tick(20 * 3); }
+      for (let i = 0; i < (st.goal || 1); i++) { const j = spareItem(); sim.handle('p1', { t: 'inv', op: 'deposit', i: j, tab: 0 }); flush(); }
+      goOut(); break; }
+    case 'chest': for (let i = 0; i < (st.goal || 1) && stepOf(p, id) === st; i++) {
+      goOut(); const c = [...sim.chests.values()].find(c => !c.open && c.zone === 'town' && !c.dg && (!st.region || regionAt(c.x, c.z)?.id === st.region) && (!st.kind || c.kind === st.kind));
+      if (!c) { problems.push(`${id}: no closed chest${st.region ? ' in ' + st.region : ''}`); break; }
+      for (const e of sim.ents.values()) if (e.kind !== 'player' && e.zone === c.zone && e.hp > 0 && Math.hypot(e.x - c.x, e.z - c.z) < 14) { e.armor = 0; sim.damage(e, 1e9, p, false, 'atk'); }
+      goTo(c.x + 0.8, c.z); sim.handle('p1', { t: 'chest', id: c.id }); tick(20 * 2); } break;
+    case 'stone': for (let i = 0; i < (st.goal || 1) && stepOf(p, id) === st; i++) {
+      if (!st.dk && ![...sim.ents.values()].some(e => e.def?.stone && e.hp > 0 && !e.dg)) sim.placeStone('town');   // a broken wild stone comes back minutes later: don't wait
+      const e = [...sim.ents.values()].find(e => e.def?.stone && e.hp > 0 && (st.dk ? e.dg === p.dg : !e.dg));
+      if (!e) { problems.push(`${id}: no Rift Stone ${st.dk ? 'in the ' + st.dk : 'in the wilds'}`); break; }
+      e.armor = 0; sim.damage(e, 1e9, p, false, 'atk'); tick(); } break;
     default: problems.push(`${id}: unknown step type ${st.type}`);
   }
 }

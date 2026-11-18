@@ -6,7 +6,7 @@
 **Status:** Playable vertical slice.
 - **World:** one town with a tavern and your own house, the wilds with nine creature regions, and two dungeons with bosses: the Hollow Deep (the Hollow King) and Frostfang Glacier (three guardians and the Glacial Colossus, fought in phases).
 - **Characters:** two classes, the archer's four-element skill tree and a passive tree.
-- **Items:** Act 1's 29 quests; items with affix tiers, Legendaries, two sets, crafting stones, a shared stash and resistances.
+- **Items:** Act 1's 40 quests (rebuilt 18 Nov 2026: a controls tutorial, the house unlocked by a quest, chests, Rift Stones and both dungeons in the story); items with affix tiers, Legendaries, two sets, crafting stones, a shared stash and resistances.
 - **Online:** accounts, saved characters, chat and Rift Stones.
 
 > The Classic and High fantasy themes stay in the code as references. New art and features are built for Dark fantasy first, and nothing new has to work in the other two.
@@ -31,7 +31,7 @@ Split out of this file on 17 Nov 2026, when it had grown to 143 KB. Each file ke
 | [items.md](docs/design/items.md) | Chests, slots, belts, potions, rarity, affixes, drops, vendors, Legendaries, sets, quality, stash, loot filter | 4.6 |
 | [crafting.md](docs/design/crafting.md) | Salvage, forging materials, rerolling, crafting stones, affix tiers and scaling | 4.6 |
 | [enemies.md](docs/design/enemies.md) | Creatures, levels, packs, balance, models, Rift Stones | 4.7, 4.7a |
-| [quests.md](docs/design/quests.md) | The quest system (the Act 1 text: `quest.md`, `docs/act1-quests.html`) | 4.8 |
+| [quests.md](docs/design/quests.md) | The quest system and Act 1's rebuilt questline (the full text: `quest.md`, `docs/act1-quests.html`) | 4.8 |
 | [tech.md](docs/design/tech.md) | Architecture, accounts and saves, rendering, performance budget | 5 |
 | [assets.md](docs/design/assets.md) | Models, textures, icons and sounds: the tools and where things go | 6 |
 

@@ -1583,3 +1583,7 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 .skw .sk-lgo { padding: 8px 22px; border: 1px solid #a8874e; border-radius: 3px; background: linear-gradient(#2a2117, #17120c); color: #f6e4b8; font: 600 15px 'Cinzel', serif; cursor: pointer; }
 .skw .sk-lgo:hover { border-color: #e0c070; color: #fff2d0; }
 .skw .sk-lfoot > svg.mi { width: 26px; height: 26px; box-sizing: content-box; }
+/* quest rewards' materials (18 Nov 2026): Iron Scrap and Golden Stones beside the gold and XP */
+.qr-mats { color: #d8ccb2; }
+#journal.jr2 .jr2-chip.mat i { width: 18px; height: 18px; border-radius: 3px; transform: rotate(45deg); }
+#journal.jr2 .jr2-chip.mat i.scrap { background: linear-gradient(135deg, #e8e0d0, #7a746a); } #journal.jr2 .jr2-chip.mat i.gst { background: linear-gradient(135deg, #fff0a0, #c8901a); }

@@ -6,7 +6,7 @@ import { CAVE, DUNGEONS, dungeonOf } from '../dungeon.js';
 import { STONES, STONE_STACK, genItem, genStone } from '../items.js';
 import { cellCenter, nearestFree, toCell, walkable } from '../path.js';
 import { ACT1, QUESTS } from '../quests.js';
-import { DAY, ZONES } from '../world.js';
+import { DAY, ZONES, regionAt } from '../world.js';
 import { COLOSSUS, ENEMY, ENEMY_HP, SCALE_NEAR, TP, inTownWalls, rnd } from './common.js';
 
 export class CreaturesPart {
@@ -33,6 +33,7 @@ export class CreaturesPart {
     const guard = [...this.ents.values()].find(e => e.kind !== 'player' && e.kind !== 'escort' && e.hp > 0 && e.zone === c.zone && Math.hypot(e.x - c.x, e.z - c.z) < CHEST_RULES.guard);
     if (guard) { this.events.push({ e: 'deny', id: p.id, msg: 'Guarded: clear the camp first' }); return; }
     c.open = true; c.t = CHEST_RULES.linger; this.chestVer++;
+    this.qEvent(p, 'chest', { region: c.dg ? null : regionAt(c.x, c.z)?.id, kind: c.kind });   // quests: chests opened (in a region of the wilds)
     const L = c.dg ? (this.dungeons.get(c.dg)?.level ?? p.level) : p.level;
     const drops = chestLoot(c.kind, L, { mf: p.S.mf, gf: p.S.gf, cls: p.cls });
     if (c.kind === 'iron') drops.push(...this.matDrops(L, [3, 6], 0.1)); else if (Math.random() < 0.6) drops.push(...this.matDrops(L, [2, 4], 0));   // salvage materials
@@ -124,7 +125,7 @@ export class CreaturesPart {
     p.tp = { slot, from: { zone: p.zone, x: p.x, z: p.z, dg: p.dg || null }, home, t: TP.life };
     const out = { x: home.x + (sp.x - home.x) * 0.35, z: home.z + (sp.z - home.z) * 0.35 };   // a step out of it, towards the square
     Object.assign(p, { zone: 'town', x: out.x, z: out.z, rot: Math.atan2(sp.x - home.x, sp.z - home.z), path: [], target: null, skill: null, portal: null, pickup: null });
-    this.events.push({ e: 'portal', id: p.id, zone: 'town', via: 'tp' });
+    this.events.push({ e: 'portal', id: p.id, zone: 'town', via: 'tp' }); this.qEvent(p, 'tut', { k: 'portal' });
   }
   // through the town end: back where you were (a dungeon copy that has ended closes the portal instead)
   useTownPortal(p) {
