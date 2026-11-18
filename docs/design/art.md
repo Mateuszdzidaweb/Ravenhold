@@ -104,6 +104,12 @@ Late-medieval to early-modern harbour town, worn and lived-in (`buildHouse` in `
     - **Wind:** gusts roll across the meadow in one direction.
     - **Walked through** (`GRASS_PUSH`, `grassPush` in `src/render/nature.js`, fed each frame from `src/main.js`): the grass leans away from and is pressed down round the hero, and the hero's last five steps spring back up with a little sway over about 1.5 s. The two nearest moving creatures or players push it too. Softened the same evening at the user's word: a gentle lean (0.15 of a blade's height) and press (0.08), within 0.85 m, and the hero's steps never add up to more than one push.
     - **Cost:** in a meadow, measured frame at full speed with the grass on and off, the new grass costs about 0.5 ms a frame against the old blades' 0.43 ms (about 5,000 clumps, 61,000 triangles on screen).
+  - **Bushes and ferns (18 Nov 2026, the user: bushes like the grass):** Poly Haven's `shrub_02`, `shrub_03`, `shrub_04` and `fern_02` (CC0) hold single photographed leaves and whole fronds, so `tools/bush_atlas.py` composes six leaf clusters (about 150 leaves of one kind each, deeper ones darker, over a few twigs; narrow, heart and oval leaves, the heart ones toned down) into `public/img/nature/bush_clusters.webp`, and cuts the fronds into `fern_fronds.webp` (620 KB together).
+    - **Bushes:** a dome of nine cards each (three upright, five leaning out, one across the top for the high camera), 18 triangles, each bush one cluster, its own size and shade; they cast leaf-shaped shadows (a matching shadow material).
+    - **Ferns:** rosettes of seven arching fronds (two lengths each) round about half the wild trees, in their shade, off the roads.
+    - **Movement:** both sway in the wind and lean gently aside when walked through (the grass's pushers).
+    - **Placement:** every place that had a bush still has one (390). The old builder still runs, unused, so the trees' shapes and everything placed after them stay as they were.
+    - **Cost:** about 0.02 ms a frame at the bushiest spot, lighter than the old leaf-card bushes they replace (`makeBushes` in `src/render/nature.js`).
   - **Trees:** oak and pine bark is `bark_brown_02`; every tree gets its own shade of green and about one in six turns autumn rust. Birches keep their painted bark.
   - **Boulders:** lumpy, smooth-shaded and wrapped in `mossy_rock` with a world-space (triplanar) mapping.
   - **Cost:** none measurable (alternating runs with and without it on a busy machine).

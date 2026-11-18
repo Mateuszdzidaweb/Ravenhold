@@ -301,3 +301,81 @@ export function makeTree(species, x, z, s, M) {
   }
   return b;
 }
+
+// ---------------------------------------------------------------- bushes and ferns on cards (Dark fantasy, 18 Nov 2026)
+// Photographed plants like the grass (tools/bush_atlas.py; Poly Haven shrub_02-04 and fern_02, CC0): a bush is a dome of
+// nine cards (three upright, five leaning out, one across the top) showing one of six leaf clusters; a fern is a rosette
+// of seven arching fronds. Both sway in the wind and are brushed aside by the same pushers as the grass (GRASS_PUSH).
+function cardPlants({ uTime, list, tex, cols, rows, cards, vary, sway, pushK, shadow, chunk = 20, tint }) {
+  const pos = [], uv = [], nor = [], card = [], idx = [];
+  cards.forEach((c, k) => { const b = pos.length / 3;
+    c.v.forEach((p, i) => { pos.push(...p); uv.push(...c.uv[i]); nor.push(0, 1, 0); card.push(k); });
+    for (let q = 0; q < c.v.length - 2; q += 2) idx.push(b + q, b + q + 1, b + q + 3, b + q, b + q + 3, b + q + 2); });
+  const g0 = new THREE.BufferGeometry();
+  g0.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g0.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g0.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g0.setAttribute('aCard', new THREE.Float32BufferAttribute(card, 1)); g0.setIndex(idx);
+  const cellUv = `float cell = mod(aCell + aCard * ${vary.toFixed(1)}, ${(cols * rows).toFixed(1)}); vMapUv = vec2((mod(cell, ${cols.toFixed(1)}) + uv.x) / ${cols.toFixed(1)}, 1.0 - (floor(cell / ${cols.toFixed(1)}) + 1.0 - uv.y) / ${rows.toFixed(1)});`;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.86 });
+  mat.onBeforeCompile = s => {
+    s.uniforms.uTime = uTime; s.uniforms.uPush = GRASS_PUSH;
+    s.vertexShader = 'uniform float uTime; uniform vec4 uPush[8]; attribute float aCell; attribute float aCard; varying float vGH;\n' + s.vertexShader
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\n ' + cellUv + ' vGH = clamp(position.y / 0.9, 0.0, 1.0);')
+      .replace('#include <project_vertex>', `
+        vec4 wp = modelMatrix * instanceMatrix * vec4(transformed, 1.0), iw = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.);
+        float hh = clamp(position.y, 0.0, 1.2); hh *= hh;
+        float gust = sin(uTime * 1.3 + iw.x * 0.19 + iw.z * 0.11) * 0.6 + sin(uTime * 2.7 + iw.x * 0.8 + position.x * 3.0) * 0.3 + 0.2;
+        wp.x += gust * ${sway.toFixed(3)} * hh; wp.z += gust * ${(sway * 0.6).toFixed(3)} * hh;
+        vec2 push = vec2(0.0);
+        for (int i = 0; i < 8; i++) { vec4 P = uPush[i]; vec2 d = iw.xz - P.xz; float L = length(d) + 1e-4; push += d / L * P.w * (1.0 - smoothstep(0.3, 1.4, L)); }
+        push /= max(1.0, length(push)); wp.xz += push * ${pushK.toFixed(3)} * hh;
+        vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;`);
+    s.fragmentShader = 'varying float vGH;\n' + s.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(0.45, 1.06, smoothstep(0.0, 0.85, vGH));')   // shaded deep inside and low down
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(0.2, 1.0, 0.15, 0.0)).xyz);');
+  };
+  mat.customProgramCacheKey = () => 'cardplants' + cols + rows + vary;
+  // shadows with the leaves' shapes (the shadow pass needs the same cell lookup)
+  const depth = shadow ? new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.45, side: THREE.DoubleSide }) : null;
+  if (depth) { depth.onBeforeCompile = s => { s.vertexShader = 'attribute float aCell; attribute float aCard;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n ' + cellUv); }; depth.customProgramCacheKey = () => 'cardplantsdepth' + cols + rows + vary; }
+  const grp = new THREE.Group(), cells = new Map(), o = new THREE.Object3D(), c = new THREE.Color();
+  for (const it of list) { const k = Math.floor(it.x / chunk) + ',' + Math.floor(it.z / chunk); (cells.get(k) || cells.set(k, []).get(k)).push(it); }
+  for (const part of cells.values()) {
+    const g = g0.clone(), ac = new Float32Array(part.length), m = new THREE.InstancedMesh(g, mat, part.length);
+    part.forEach((it, j) => { o.position.set(it.x, 0, it.z); o.rotation.set(0, it.ry, 0); o.scale.set(it.sx, it.sy, it.sz); o.updateMatrix(); m.setMatrixAt(j, o.matrix); m.setColorAt(j, tint(c, it)); ac[j] = it.cell; });
+    g.setAttribute('aCell', new THREE.InstancedBufferAttribute(ac, 1));
+    m.receiveShadow = true; m.castShadow = !!shadow; if (depth) m.customDepthMaterial = depth; m.computeBoundingSphere(); m.boundingSphere.radius += 1.5; grp.add(m);
+  }
+  g0.dispose(); return grp;
+}
+// a card: four corners (bottom-left, bottom-right, top-left, top-right) in local space, rows of two from the bottom up
+const quad = (bl, br, tl, tr) => ({ v: [bl, br, tl, tr], uv: [[0, 0], [1, 0], [0, 1], [1, 1]] });
+function bushCards() {
+  const C = [];
+  for (let k = 0; k < 3; k++) { const a = k * PI / 3, x = Math.cos(a) * 0.5, z = Math.sin(a) * 0.5; C.push(quad([-x, -0.04, -z], [x, -0.04, z], [-x, 0.96, -z], [x, 0.96, z])); }
+  for (let k = 0; k < 5; k++) { const a = k * PI * 2 / 5 + 0.4, ox = -Math.sin(a), oz = Math.cos(a), rx = Math.cos(a) * 0.43, rz = Math.sin(a) * 0.43, t = 0.85;
+    const b0 = [ox * 0.06, -0.02, oz * 0.06], top = [ox * (0.06 + Math.sin(t) * 0.85), Math.cos(t) * 0.85, oz * (0.06 + Math.sin(t) * 0.85)];
+    C.push(quad([b0[0] - rx, b0[1], b0[2] - rz], [b0[0] + rx, b0[1], b0[2] + rz], [top[0] - rx, top[1], top[2] - rz], [top[0] + rx, top[1], top[2] + rz])); }
+  C.push(quad([-0.42, 0.62, 0.36], [0.42, 0.62, 0.36], [-0.42, 0.74, -0.36], [0.42, 0.74, -0.36]));   // across the top, for the high camera
+  return C;
+}
+function fernCards() {
+  const C = [];
+  for (let k = 0; k < 7; k++) {
+    const a = k * PI * 2 / 7 + (k % 2) * 0.2, ox = Math.cos(a), oz = Math.sin(a), rx = -oz * 0.12, rz = ox * 0.12, t1 = 0.7 + (k % 3) * 0.15, t2 = t1 + 0.45, L = 0.5;
+    const p0 = [0, 0, 0], p1 = [ox * Math.sin(t1) * L, Math.cos(t1) * L, oz * Math.sin(t1) * L], p2 = [p1[0] + ox * Math.sin(t2) * L, p1[1] + Math.cos(t2) * L, p1[2] + oz * Math.sin(t2) * L];
+    C.push({ v: [[p0[0] - rx, 0, p0[2] - rz], [p0[0] + rx, 0, p0[2] + rz], [p1[0] - rx, p1[1], p1[2] - rz], [p1[0] + rx, p1[1], p1[2] + rz], [p2[0] - rx * 0.7, p2[1], p2[2] - rz * 0.7], [p2[0] + rx * 0.7, p2[1], p2[2] + rz * 0.7]],
+      uv: [[0, 0], [1, 0], [0, 0.5], [1, 0.5], [0, 1], [1, 1]] });   // each frond arches: two lengths, the upper one bent further out
+  }
+  return C;
+}
+export function makeBushes({ uTime, bushes, ferns, T }) {
+  let s = 7331; const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;   // their own sequence
+  const grp = new THREE.Group();
+  if (bushes.length) grp.add(cardPlants({ uTime, tex: T.bushCards, cols: 3, rows: 2, cards: bushCards(), vary: 0, sway: 0.035, pushK: 0.12, shadow: true,
+    list: bushes.map(([x, z, k]) => { const w = 1.15 * k; return { x, z, ry: r() * PI * 2, sx: w * (0.85 + r() * 0.3), sy: w * (0.75 + r() * 0.3), sz: w * (0.85 + r() * 0.3), cell: Math.floor(r() * 6), l: 0.8 + r() * 0.28 }; }),
+    tint: (c, it) => c.setHSL(0.1, 0.12, it.l * 0.5).multiplyScalar(2) }));
+  if (ferns.length) grp.add(cardPlants({ uTime, tex: T.fernCards, cols: 5, rows: 1, cards: fernCards(), vary: 1, sway: 0.08, pushK: 0.22, shadow: false,
+    list: ferns.map(([x, z, k]) => ({ x, z, ry: r() * PI * 2, sx: k, sy: k * (0.85 + r() * 0.3), sz: k, cell: Math.floor(r() * 5), l: 0.7 + r() * 0.25 })),
+    tint: (c, it) => c.setRGB(it.l, it.l, it.l * 0.92) }));
+  return grp;
+}

@@ -6,7 +6,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { textTexture } from './textures.js';
 import { propInstance, MODELS } from './models.js';
 import { THEME } from '../theme.js';
-import { makeGrass, makeTree, treeMaterials, natureSeed } from './nature.js';
+import { makeGrass, makeTree, treeMaterials, natureSeed, makeBushes } from './nature.js';
 import {
   ZONES, BUILDINGS, PORTALS, WALLS, WALL_THICK, WALL_HEIGHT, TOWERS, QUAY_X, STREETS, DIRT_PATHS, PIER, PROPS, DECOR, REGIONS, ENEMY_SPAWNS, STASH, HOME_PROPS,
 } from '../../shared/world.js';
@@ -812,9 +812,12 @@ export function buildWorld(T, shared) {
     const g = b.build(); town.add(g); g.updateMatrixWorld(true);
     out.fadeables.push({ group: g, box: new THREE.Box3().setFromObject(g), mats: [...b.groups.keys()], opacity: 1, tree: true });
   };
-  const tree = (x, z, s = 1, species) => finishOwn(makeTree(species || (x > 34 ? (rnd() < 0.35 ? 'pine' : rnd() < 0.3 ? 'birch' : 'oak') : (rnd() < 0.3 ? 'birch' : 'oak')), x, z, s, TM));
+  // Dark fantasy (18 Nov 2026): bushes are photographed card bushes, built together at the end (src/render/nature.js makeBushes),
+  // with ferns round the wild trees. makeTree('bush') still runs, unused, so the random sequence the trees' shapes come from stays the same.
+  const CARD_BUSH = DARK && !!T.bushCards, bushList = [], treeSpots = [];
+  const tree = (x, z, s = 1, species) => { if (CARD_BUSH && x > 36) treeSpots.push([x, z]); return finishOwn(makeTree(species || (x > 34 ? (rnd() < 0.35 ? 'pine' : rnd() < 0.3 ? 'birch' : 'oak') : (rnd() < 0.3 ? 'birch' : 'oak')), x, z, s, TM)); };
   const cypress = (x, z) => finishOwn(makeTree('cypress', x, z, 1, TM));
-  const bush = (bt, x, z, s) => { const bb = makeTree('bush', x, z, s, TM); for (const [m, l] of bb.groups) { if (!bt.groups.has(m)) bt.groups.set(m, []); bt.groups.get(m).push(...l); } };
+  const bush = (bt, x, z, s) => { const bb = makeTree('bush', x, z, s, TM); if (CARD_BUSH) { bushList.push([x, z, s]); return; } for (const [m, l] of bb.groups) { if (!bt.groups.has(m)) bt.groups.set(m, []); bt.groups.get(m).push(...l); } };
 
   for (const p of PROPS) {
     const grp = p.zone === 'town' ? null : 'tavern';
@@ -981,6 +984,11 @@ export function buildWorld(T, shared) {
   }
   if (THEME.world.clutter) clutter();
   town.add(tb.build());
+  if (CARD_BUSH) {   // the card bushes, and ferns in the shade round about half the wild trees (their own random sequence; not on roads)
+    let fs = 5051; const fr = () => ((fs = (fs * 16807) % 2147483647) - 1) / 2147483646, ferns = [];
+    for (const [x, z] of treeSpots) { if (fr() > 0.5) continue; for (let i = 0, n = 1 + Math.floor(fr() * 3); i < n; i++) { const a = fr() * PI * 2, d = 1.1 + fr() * 2.6, fx = x + Math.cos(a) * d, fz = z + Math.sin(a) * d; if (!onRoad(fx, fz)) ferns.push([fx, fz, 0.75 + fr() * 0.55]); } }
+    town.add(makeBushes({ uTime, bushes: bushList, ferns, T }));
+  }
 
   // street clutter hugging the walls: sacks, crates, barrels, firewood, debris (visual only)
   function clutter() {
