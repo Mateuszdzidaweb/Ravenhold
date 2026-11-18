@@ -1210,3 +1210,7 @@ body.chat-only #chatlog > div:not(.chat) { display: none; }
 .cw2-h { display: flex; align-items: baseline; gap: 10px; margin: 10px 0 6px; }
 .cw2-h h3 { margin: 0; font: 600 16px 'Cinzel'; color: #e8c890; letter-spacing: 2px; text-transform: uppercase; }
 .cw2-char { margin-bottom: 8px; }
+/* the figure without a frame (18 Nov 2026): a warm glow behind it fading into the window; it stands on the preview's cobbles */
+.cw2w .figure { background: radial-gradient(ellipse 48% 42% at 50% 46%, #3e2f1e 0%, #241c13 45%, transparent 75%); box-shadow: none; overflow: visible; }
+.cw2w .figure::before, .cw2w .figure::after { display: none; }
+.cw2w .fig-hint2 { bottom: 4px; font-size: 13px; color: #a89a7c; } .cw2w .fig-hint2 .mi { font-size: 15px; }

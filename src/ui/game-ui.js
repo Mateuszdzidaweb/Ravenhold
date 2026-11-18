@@ -115,6 +115,7 @@ const MI = {
   bag: '<path d="M10 18 Q10 12 16 12 H32 Q38 12 38 18 L41 42 H7Z" fill="currentColor"/><path d="M17 12 Q17 5 24 5 Q31 5 31 12" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 24 H32" stroke="#0008" stroke-width="3"/>',
   chest: '<path d="M6 20 Q6 8 24 8 Q42 8 42 20Z" fill="currentColor" opacity=".8"/><rect x="6" y="20" width="36" height="20" fill="currentColor"/><rect x="21" y="18" width="6" height="9" fill="#0009"/>',
   tree: '<circle cx="24" cy="10" r="5" fill="currentColor"/><circle cx="10" cy="36" r="5" fill="currentColor"/><circle cx="38" cy="36" r="5" fill="currentColor"/><path d="M24 10 L10 36 H38Z" fill="none" stroke="currentColor" stroke-width="3"/>',
+  rotate: '<path d="M38 18 A15 15 0 1 0 39 30" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><path d="M40 8 L39 19 L28 17" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>',
   move: '<path d="M24 4 L30 11 H26 V22 H37 V18 L44 24 L37 30 V26 H26 V37 H30 L24 44 L18 37 H22 V26 H11 V30 L4 24 L11 18 V22 H22 V11 H18Z" fill="currentColor"/>',
   lock: '<rect x="11" y="21" width="26" height="21" rx="3" fill="currentColor"/><path d="M16 21 V15 Q16 7 24 7 Q32 7 32 15 V21" fill="none" stroke="currentColor" stroke-width="4"/>',
   up: '<path d="M24 8 L38 24 H29 V40 H19 V24 H10Z" fill="currentColor"/>',
@@ -441,7 +442,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   const armourCode = it => it ? Math.min(4, Math.floor((it.lvl - 1) / 4)) * 4 + it.rarity + 1 : 0;
   function updatePreview(me) {
     if (!getMe) return;
-    if (!preview) { try { preview = NEW_HUD ? createPreview(220, 292) : createPreview(196, 300); figBox.prepend(preview.el); } catch { return; } }
+    if (!preview) { try { preview = NEW_HUD ? createPreview(220, 292, { stage: 'cobble' }) : createPreview(196, 300); figBox.prepend(preview.el); } catch { return; } }
     const who = getMe(); if (who?.look) preview.setLook(who.look);
     preview.setEquip(me.equip.weapon?.base, me.equip.offhand?.base === 'shield', ['helmet', 'body', 'gloves', 'boots'].map(k => armourCode(me.equip[k])), armourCode(me.equip.weapon), armourCode(me.equip.offhand));
     preview.start();
@@ -566,7 +567,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     b.querySelector('.cw2-col.l').innerHTML = ['helmet', 'weapon', 'gloves', 'boots'].map(eq).join('');
     b.querySelector('.cw2-col.r').innerHTML = ['amulet', 'body', 'belt', ...(archer ? [] : ['offhand'])].map(eq).join('');
     const fig = b.querySelector('.cw2-doll .figure'); if (fig && fig !== figBox) fig.replaceWith(figBox);
-    if (!figBox.querySelector('.fig-hint2')) { figBox.querySelector('.fig-hint')?.remove(); figBox.insertAdjacentHTML('beforeend', `<div class="fig-hint2">${ui(MI.move)}Drag to rotate</div>`); }
+    if (!figBox.querySelector('.fig-hint2')) { figBox.querySelector('.fig-hint')?.remove(); figBox.insertAdjacentHTML('beforeend', `<div class="fig-hint2">${ui(MI.rotate)}Drag to rotate</div>`); }
     updatePreview(me);
     b.querySelectorAll('.cw2-doll .eq').forEach(d => bindItemCell(d, me.equip[d.dataset.i], { c: 'eq', i: d.dataset.i }, 'equipped'));
     // the numbers, in the side panel
