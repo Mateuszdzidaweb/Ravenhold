@@ -80,6 +80,7 @@ Late-medieval to early-modern harbour town, worn and lived-in (`buildHouse` in `
 - Shuttered windows with stone sills and flower boxes. Glass glows warm at night, about 60% of windows lit.
 - Stone town walls with battlements, round towers and a gatehouse arch with red banners.
 - The tavern (The Drowned Raven) has a hanging sign, a lantern, and an interior with the front walls cut away.
+- **Photo-scanned surfaces (18 Nov 2026, Dark fantasy):** the Blender kit (`tools/blender_buildings.py`) dresses the buildings in Poly Haven scans (CC0), chosen with the user: rubble stone `castle_wall_slates`, plaster `plastered_wall` (with rain streaks, grime and damp patches added), beams `wood_planks_dirt` (turned so the grain runs along the beam), doors and shutters `medieval_wood`, tile roofs `roof_09`, the hall's slate `roof_slates_02`. `tools/building_textures.py` tones them (brightness and saturation the game's per-building roof and plaster tints expect) into 1024 px JPGs in `assets/tex/buildings/`; the 2 K originals aren't kept. Surfaces without a scan keep the kit's painted textures. `buildings.glb` grew from 4.1 to 7.7 MB.
 - **Street clutter is required:** sacks, crates, barrels and firewood along the walls, and loose stones on the cobbles. An empty street reads as unfinished.
 
 ### 2.7 Vegetation

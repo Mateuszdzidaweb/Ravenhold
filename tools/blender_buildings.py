@@ -134,14 +134,28 @@ SPEC = {'stone': (tex_stone, 2.2, 0.9, 0, 6), 'plaster': (tex_plaster, 3.0, 0.95
         'iron': (tex_iron, 0.5, 0.45, 0.8, 1), 'clock': (tex_clock, 0, 0.7, 0, 1),
         'glass': (None, 1, 0.08, 0.5, 0), 'glassLit': (None, 1, 0.1, 0.4, 0), 'dark': (None, 1, 1.0, 0, 0), 'flowers': (None, 1, 0.8, 0, 0), 'leaves': (None, 1, 0.85, 0, 0)}
 FLATC = {'glass': (0.035, 0.045, 0.05), 'glassLit': (0.05, 0.045, 0.035), 'dark': (0.012, 0.01, 0.009), 'flowers': (0.6, 0.12, 0.1), 'leaves': (0.12, 0.2, 0.07)}
-SCALE = {k: v[1] for k, v in SPEC.items()}
+# Photo scans (Poly Haven, CC0; toned by tools/building_textures.py into assets/tex/buildings/, 18 Nov 2026) replace the
+# painted textures for these surfaces: (metres per repeat, normal strength)
+PHOTO = {'stone': (2.5, 1.0), 'plaster': (2.0, 0.8), 'timber': (1.6, 1.0), 'wood': (1.6, 1.0), 'roof': (3.0, 1.0), 'slate': (2.4, 1.0)}
+TEXDIR = os.path.join(os.path.dirname(os.path.abspath(sys.argv[sys.argv.index('-P') + 1])), '..', 'assets', 'tex', 'buildings')
+PHOTO = {k: v for k, v in PHOTO.items() if os.path.exists(os.path.join(TEXDIR, k + '_c.jpg'))}
+SCALE = {k: (PHOTO[k][0] if k in PHOTO else v[1]) for k, v in SPEC.items()}
+def photo_image(name, non_color=False):
+    img = bpy.data.images.load(os.path.join(TEXDIR, name + '.jpg')); img.name = name
+    if non_color: img.colorspace_settings.name = 'Non-Color'
+    img.pack(); return img
 def material(key):
     m = bpy.data.materials.get(key)
     if m: return m
     fn, _, rough, metal, nk = SPEC[key]
     m = bpy.data.materials.new(key); m.use_nodes = True; nt = m.node_tree; p = nt.nodes['Principled BSDF']
     p.inputs['Roughness'].default_value = rough; p.inputs['Metallic'].default_value = metal
-    if fn:
+    if key in PHOTO:
+        t = nt.nodes.new('ShaderNodeTexImage'); t.image = photo_image(key + '_c'); nt.links.new(t.outputs['Color'], p.inputs['Base Color'])
+        tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = photo_image(key + '_n', True)
+        nm = nt.nodes.new('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = PHOTO[key][1]
+        nt.links.new(tn.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], p.inputs['Normal'])
+    elif fn:
         c, h = fn(); c = c[::-1]; h = h[::-1]   # image rows go bottom-up
         t = nt.nodes.new('ShaderNodeTexImage'); t.image = image(key + '_c', c); nt.links.new(t.outputs['Color'], p.inputs['Base Color'])
         tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = image(key + '_n', normal_from(h, nk), True)
