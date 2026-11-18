@@ -26,7 +26,7 @@ Take work in town → walk out of the gate → fight → earn experience and lev
 
 **Stamina (13 Nov 2026):** rolling costs stamina, so it can't be done all the time (`STAMINA` in `shared/skills.js`).
 - **Numbers:** 100 stamina; a roll costs 40; it refills at 12 a second, starting 0.6 s after the last roll. That's about three quick rolls, then one every three seconds or so.
-- **On screen:** a thin gold bar above the mana bar, dimmed (with the Space slot greyed) when there isn't enough for a roll. A refused roll shakes the bar and says "Too winded to roll".
+- **On screen:** a thin gold bar above the middle of the bottom bar. When there isn't enough for a roll it turns red with a red glow (and the Space slot greys). A refused roll flashes it brighter in place (it used to shake, which in the new centred bar made it jump) and says "Too winded to roll".
 - **Items:** two bonuses can roll on them: **+maximum Stamina** (boots, body armour, necklaces; 8–16 at item level 1, up to about 91 on the best Legendary) and **Stamina regeneration** (boots, necklaces, helmets; 1–3 a second, up to about 11).
 - **Character sheet:** shows stamina and its regeneration.
 

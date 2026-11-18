@@ -19,11 +19,12 @@ if (CYCLE) for (const k of ['sun', 'hemiS', 'hemiG', 'fog']) DUSK[k] = C(THEME.d
 const dayNow = () => game.dayP + (performance.now() - game.dayAt) / 1000 / DAYC.len;
 const mixS = k => game.lerp(game.lerp(DAY[k], DUSK[k], game.dusk), NIGHT[k], game.night);
 const mixC = (out, k) => out.copy(DAY[k]).lerp(DUSK[k], game.dusk).lerp(NIGHT[k], game.night);
-// where the sun is: it rises in the east at 5, crosses high at noon and sets at 20; small steps (every ~2 s of play),
-// so shadow edges don't crawl. At night the moon's fixed direction (SUN_NIGHT) takes over.
+// where the sun is: it rises in the east at 5, crosses high at noon and sets at 20. It moves a little every frame
+// (18 Nov 2026: it used to step every ~2 s of play, which made shadows visibly jump); the shadow map is redrawn every
+// other frame anyway, so this costs nothing. At night the moon's fixed direction (SUN_NIGHT) takes over.
 let sunAtH = -1;
 function sunFor(h) {
-  if (Math.abs(h - sunAtH) < 0.02) return; sunAtH = h;
+  if (h === sunAtH) return; sunAtH = h;
   const f = THREE.MathUtils.clamp((h - 5) / 15, 0, 1), az = (f - 0.5) * 1.7, up = 0.5 + 0.65 * Math.sin(Math.PI * f), ca = Math.cos(az), sa = Math.sin(az);
   game.sunOff.set(game.SUN_DAY.x * ca - game.SUN_DAY.z * sa, game.SUN_DAY.y * up, game.SUN_DAY.x * sa + game.SUN_DAY.z * ca).lerp(game.SUN_NIGHT, game.night);
 }
