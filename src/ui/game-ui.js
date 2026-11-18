@@ -457,7 +457,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       <div class="hb-main">
         <div class="hb-res"><div class="hb-life"><div class="pend"></div><div class="fill"></div><span>${ui(MI.heart)}<b class="v">–</b></span></div><div class="hb-crest">${ui(MI.crest)}</div><div class="hb-mana"><div class="pend"></div><div class="fill"></div><span>${ui(MI.drop)}<b class="v">–</b></span></div><div class="hb-stam" title="Stamina: rolling (Space) uses it"><div class="fill"></div></div></div>
         <div class="hb-slots"></div>
-        <div class="hb-xp"><span class="lv">Lv 1</span><div class="bar"><div class="fill"></div><span class="t"></span></div></div>
+        <div class="hb-xp"><span class="lv">LV 1</span><div class="bar"><div class="fill"></div><span class="t"></span></div><span class="xt"></span></div>
       </div>
       <div class="hb-side"><div class="hb-info"><div class="hb-target"></div><div class="hb-buffs"></div></div><button class="hbm tp" title="Town portal (T): open a portal home; walk back through it to return"><i class="tp-fill"></i>${ui(MI.portal)}<span>Town</span><kbd>T</kbd></button></div>`);
     hud.querySelector('.hbm.tp').onclick = () => S.onTownPortal?.();
@@ -1350,10 +1350,10 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (!hud) return; const k = [hp, mhp, mp, mmp, lv, xp, xpn, hpp, mpp].join(); if (k === vitKey) return; vitKey = k;
     potionShow('hp', hpp, hud.querySelector('.hb-life'), bar.q.querySelector('.restore')); potionShow('mp', mpp, hud.querySelector('.hb-mana'), bar.e.querySelector('.restore'));
     const pl = hud.querySelector('.hb-life .pend'), pm = hud.querySelector('.hb-mana .pend'), hk = Math.max(0, hp / mhp * 100), mk = Math.max(0, mp / mmp * 100);   // potions restoring: a lighter band ahead of the fill
-    pl.style.left = hk + '%'; pl.style.width = Math.min(100 - hk, hpp / mhp * 100) + '%'; pm.style.right = mk + '%'; pm.style.width = Math.min(100 - mk, mpp / mmp * 100) + '%';
+    pl.style.left = hk + '%'; pl.style.width = Math.min(100 - hk, hpp / mhp * 100) + '%'; pm.style.left = mk + '%'; pm.style.right = 'auto'; pm.style.width = Math.min(100 - mk, mpp / mmp * 100) + '%';   // (both bars fill from the left since 18 Nov 2026)
     hud.querySelector('.hb-life .fill').style.width = Math.max(0, hp / mhp * 100) + '%'; hud.querySelector('.hb-life .v').textContent = `${Math.max(0, hp)} / ${mhp}`;
     hud.querySelector('.hb-mana .fill').style.width = Math.max(0, mp / mmp * 100) + '%'; hud.querySelector('.hb-mana .v').textContent = `${mp} / ${mmp}`;
-    hud.querySelector('.hb-xp .lv').textContent = 'Lv ' + lv; hud.querySelector('.hb-xp .fill').style.width = Math.min(100, xp / xpn * 100) + '%'; hud.querySelector('.hb-xp .t').textContent = `XP ${xp} / ${xpn}`;
+    hud.querySelector('.hb-xp .lv').textContent = 'LV ' + lv; hud.querySelector('.hb-xp .fill').style.width = Math.min(100, xp / xpn * 100) + '%'; hud.querySelector('.hb-xp .xt').textContent = `${xp.toLocaleString('en-US')} / ${xpn.toLocaleString('en-US')} XP`;   // beside the bar (18 Nov 2026, the user's concept)
     hud.classList.toggle('low', hp / mhp < 0.3);
   }
   let tgtKey = '';

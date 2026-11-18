@@ -1590,3 +1590,52 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 /* the passive tree's playstyle nodes (18 Nov 2026): a diamond with a gold ring, so they stand out from notables and keystones */
 .ptree .pn.mech .ring { stroke: #e0bd6a; stroke-width: 3; } .ptree .pn.mech .core { fill: #1a140c; } .ptree .pn.mech .halo { fill: none; stroke: color-mix(in srgb, var(--bc) 60%, #e0bd6a); stroke-width: 2; opacity: .55; }
 .ptree .pn.mech .pg { color: #e0bd6a; } .ptree .pn.mech.got .core { fill: var(--bc); } .ptree .pn.mech.got .pg { color: #fff6e0; }
+
+/* ---- the bottom bar, redone from the user's design concept (18 Nov 2026; Dark fantasy): three panels in the chamfered gilt
+   frame (menu · life, mana, hotbar and XP · Town), straight life and mana bars side by side, a thin gold stamina bar above
+   the middle panel, slots with their key on a tab below, and the XP numbers beside the bar */
+.world-dark .hudbar { width: auto; height: auto; display: flex; justify-content: center; align-items: flex-end; gap: 12px; padding: 0; background: none; border: 0; box-shadow: none; }
+.world-dark .hudbar::before, .world-dark .hudbar::after { display: none; }
+.world-dark .hb-menu, .world-dark .hb-main, .world-dark .hb-side { border: 14px solid transparent; border-image: url(/img/quests/frame-fill.webp) 44 fill / 14px round; background: none; box-shadow: none; filter: drop-shadow(0 6px 14px #000b); }
+/* the menu: icon, name and key */
+.world-dark .hb-menu { align-self: flex-end; gap: 0; padding: 2px 0; }
+.world-dark .hbm { width: 84px; height: 100px; gap: 5px; background: none; border-right: 1px solid #3a3022; font: 400 16px 'IM Fell English', Georgia, serif; letter-spacing: 0; text-transform: none; color: #e8d3a8; }
+.world-dark .hbm:last-child { border-right: 0; }
+.world-dark .hbm:hover { background: linear-gradient(#2a2218aa, #120f0baa); color: #fff2d0; }
+.world-dark .hbm .mi { font-size: 32px; color: #c8a25a; }
+.world-dark .hbm kbd { min-width: 22px; padding: 0 5px; font: 600 12px/20px 'Alegreya Sans', sans-serif; color: #f0dcae; background: #0a0908; border: 1px solid #6a5636; border-radius: 3px; }
+.world-dark .hbm .badge { right: 10px; top: 8px; min-width: 22px; height: 22px; border-radius: 11px; padding: 0 4px; background: radial-gradient(circle at 40% 35%, #ffe28a, #c8901a 70%); color: #1e1406; font: 700 12px/22px 'Alegreya Sans', sans-serif; box-shadow: 0 0 0 1px #3a2600, 0 0 8px #e0b04a88; }
+/* the middle: life and mana, the hotbar, the XP */
+.world-dark .hb-main { gap: 8px; padding: 2px 6px 4px; }
+.world-dark .hb-res { position: static; transform: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; width: 100%; }
+.world-dark .hb-life, .world-dark .hb-mana { width: auto; height: 30px; border-radius: 3px; border: 1px solid #000; box-shadow: inset 0 0 0 1px #4a3a26, 0 0 0 1px #8a6a3a; }
+.world-dark .hb-mana .fill { left: 0; right: auto; }
+.world-dark .hb-life > span, .world-dark .hb-mana > span { justify-content: flex-start; padding-left: 14px; gap: 10px; font: 600 19px 'Alegreya Sans', sans-serif; }
+.world-dark .hb-crest { width: 1px; height: 22px; margin: 0; background: #5a4630; font-size: 0; filter: none; } .world-dark .hb-crest > * { display: none; }
+.world-dark .hb-stam { left: 50%; right: auto; top: -32px; bottom: auto; width: 340px; height: 9px; transform: translateX(-50%); border-radius: 3px; box-shadow: 0 0 0 1px #6a5230, 0 2px 6px #000a; }
+.world-dark .hb-slots { gap: 10px; margin-top: 2px; padding: 2px 2px 12px; background: none; border: 0; box-shadow: none; }
+.world-dark .hb-slots .slot, .world-dark .hb-slots .slot.pot, .world-dark .hb-slots .slot.roll { width: 66px; height: 66px; border: 1px solid #000; box-shadow: inset 0 0 0 1px #4a3a26, inset 0 0 14px #000, 0 0 0 1px #6a5636; }
+.world-dark .hb-slots .slot svg, .world-dark .hb-slots .slot .skart { inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); }
+.world-dark .hb-slots .slot .key { bottom: -2px; min-width: 26px; padding: 0 7px; font: 600 12px/17px 'Alegreya Sans', sans-serif; color: #f0dcae; text-align: center; background: #0a0908; border: 1px solid #6a5636; border-radius: 3px; }
+.world-dark .hb-slots .slot .qty { position: absolute; left: auto; right: 4px; top: 2px; font: 600 13px 'Alegreya Sans', sans-serif; color: #f2e6c8; }
+.world-dark .hb-slots .sep { width: 1px; height: 54px; margin: 0 4px; border-left: 1px solid #6a5636; }
+.world-dark .hb-xp { gap: 14px; padding: 0 4px; }
+.world-dark .hb-xp .lv { min-width: 0; font: 600 19px 'Cinzel', serif; color: #f0dcae; white-space: nowrap; }
+.world-dark .hb-xp .bar { height: 12px; border-color: #4a3a26; }
+.world-dark .hb-xp .t { display: none; }
+.world-dark .hb-xp .xt { font: 500 15px 'Alegreya Sans', sans-serif; color: #e8dcc0; white-space: nowrap; }
+/* the right: Town; the target and your buffs float just above it */
+.world-dark .hb-side { position: relative; width: auto; max-width: none; height: auto; padding: 2px 0; gap: 0; align-self: flex-end; }
+.world-dark .hb-side .hbm.tp { border-right: 0; }
+.world-dark .hb-info { position: absolute; right: -14px; bottom: calc(100% + 104px); width: 300px; pointer-events: none; }   /* above the middle panel's top edge, which stands higher */
+.world-dark .hb-target:not(:empty) { padding: 6px 10px 8px; background: #0a0908e6; border: 1px solid #5a4630; border-radius: 3px; box-shadow: 0 4px 12px #000a; }
+.world-dark .hb-buffs:not(:empty) { justify-content: flex-end; }
+/* compact enough to stand where the old bar stood (168 px × UI size), so the windows above it keep their room */
+.world-dark .hb-menu, .world-dark .hb-main, .world-dark .hb-side { border-width: 12px; border-image-width: 12px; }
+.world-dark .hb-main { gap: 6px; padding: 0 4px 2px; }
+.world-dark .hb-life, .world-dark .hb-mana { height: 26px; } .world-dark .hb-life > span, .world-dark .hb-mana > span { font-size: 17px; }
+.world-dark .hb-slots { padding: 0 2px 10px; margin-top: 0; }
+.world-dark .hb-slots .slot, .world-dark .hb-slots .slot.pot, .world-dark .hb-slots .slot.roll { width: 60px; height: 60px; }
+.world-dark .hb-xp .lv { font-size: 17px; } .world-dark .hb-xp .xt { font-size: 14px; }
+.world-dark .hbm { height: 92px; width: 80px; }
+.world-dark .hb-stam { top: -26px; }
