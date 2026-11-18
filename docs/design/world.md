@@ -10,7 +10,7 @@ About 110 × 76 m, at a scale of 1 unit = 1 m.
 - **Main street** east–west, from the harbour quay to the **east gate**.
 - **Cross street** north–south, from the town hall and clock tower to the south houses.
 - **Harbour** (west): stone quay, pier, rowboats.
-- **Buildings:** 12 in total, including the tavern (enterable), warehouse, town hall, clock tower, your house (enterable) and smithy (with a working forge).
+- **Buildings:** 13 in total, including the tavern (enterable), warehouse, town hall, clock tower, your house (enterable) and smithy (with a working forge). Twelve come from the Blender kit; **houseM** (18 Nov 2026), north-east of your house with a dirt path down to the main street between your house and the smithy, is the Meshy-made test house (`house_meshy`, 6.3 x 8 m, 8.3 m tall, door to the south; `tools/blender_meshy_house.py`), added so the user can judge a Meshy building in the town.
 - **Town walls** on the north, east and south sides, with corner and gate towers.
 - **Beyond the gate:** a bandit camp with tents, a campfire and log seats, plus trees and rocks.
 

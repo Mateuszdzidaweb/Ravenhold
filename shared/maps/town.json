@@ -14,7 +14,8 @@
     {"id":"houseD","cx":-9,"cz":23,"w":8,"d":7,"door":{"at":0,"side":"n"},"floors":2,"roof":11557427,"shutter":2837114,"style":"plaster"},
     {"id":"houseE","cx":9,"cz":24,"w":8,"d":8,"door":{"at":0,"side":"n"},"floors":3,"roof":10504748,"shutter":6958890,"style":"timber"},
     {"id":"houseF","cx":-26,"cz":23,"w":7,"d":8,"door":{"at":0,"side":"n"},"floors":2,"roof":9390896,"shutter":3103290,"style":"stone"},
-    {"id":"houseG","cx":26,"cz":24,"w":8,"d":7,"door":{"at":0,"side":"w"},"floors":2,"roof":11817775,"shutter":2899546,"style":"plaster"}
+    {"id":"houseG","cx":26,"cz":24,"w":8,"d":7,"door":{"at":0,"side":"w"},"floors":2,"roof":11817775,"shutter":2899546,"style":"plaster"},
+    {"id":"houseM","cx":23.5,"cz":-24,"w":6.3,"d":8,"door":{"at":0,"side":"s"},"floors":2,"model":"house_meshy","roof":10765867,"shutter":3103290,"style":"timber"}
   ],
   "props": [
     {"type":"well","zone":"town","x":0,"z":0,"r":1.3,"shape":"c"},
@@ -144,6 +145,7 @@
     {"id":"lane","w":2,"pts":[[-24,-4],[-10,-4]]}
   ],
   "dirtPaths": [
+    {"w":2.4,"pts":[[23.5,-19.6],[23.5,-3]]},
     {"w":5,"pts":[[34,0],[52,0]]},
     {"w":12,"pts":[[50,2.5],[50,20]]},
     {"w":4.4,"pts":[[52,0],[146,0]]},

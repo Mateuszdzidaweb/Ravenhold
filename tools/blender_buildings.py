@@ -447,6 +447,7 @@ B = json.load(open(SRC))
 total = 0; roots = []
 for bd in B:
     if ONLY and bd['id'] not in ONLY: continue
+    if bd.get('model'): continue   # has its own model file (town.json "model"), e.g. the Meshy-made houseM
     root, tris = build(bd); roots.append(root); total += tris; print('BUILDING', bd['id'], tris, 'tris')
 for o in bpy.data.objects:   # dedupe material slots (renames above can repeat a material)
     if o.type == 'MESH':

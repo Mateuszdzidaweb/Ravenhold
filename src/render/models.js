@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { THEME } from '../theme.js';
+import { BUILDINGS } from '../../shared/world.js';
 
 const loader = new GLTFLoader();
 const draco = new DRACOLoader(); draco.setDecoderPath('/draco/'); loader.setDRACOLoader(draco);
@@ -30,12 +31,12 @@ export async function loadModels(onProgress) {
       o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; if (m.material.map) m.material.map.anisotropy = 8; } });
       MODELS.buildings[o.name.replace(/\.\d+$/, '')] = o;
     }
-    // test switch (18 Nov 2026): ?meshyhouse in the address puts the Meshy-made house in place of the kit's houseC, to compare
-    if (new URLSearchParams(location.search).has('meshyhouse')) try {
-      const h = await loader.loadAsync('/models/house_meshy.glb'), n = h.scene.children[0];
+    // a building with its own model file (town.json "model"; 18 Nov 2026: the Meshy-made houseM) instead of the kit's
+    await Promise.all(BUILDINGS.filter(b => b.model).map(b => loader.loadAsync(`/models/${b.model}.glb`).then(h => {
+      const n = h.scene.children[0];
       n.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; if (m.material.map) m.material.map.anisotropy = 8; } });
-      MODELS.buildings.houseC = n;
-    } catch (err) { console.warn('meshy house failed', err); }
+      MODELS.buildings[b.id] = n;
+    }).catch(err => console.warn('building model failed', b.id, err))));
     onProgress?.('buildings');
   }).catch(err => console.warn('buildings failed', err)));
   await Promise.all(jobs);

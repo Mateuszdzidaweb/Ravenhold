@@ -1,11 +1,11 @@
-# The Meshy test house (18 Nov 2026), fitted in place of the Blender kit's houseC for a side-by-side look:
-# joins Meshy's parts, cuts off the round ground disc it stands on, turns its door to the north (houseC's door side),
-# scales it to houseC's 9 x 8 m plot, shrinks its textures to 1024 px and exports one GLB node named houseC.
-#   blender -b -P tools/blender_meshy_house.py -- assets/raw/house_meshy/model.glb public/models/house_meshy.glb
+# The Meshy-made house (18 Nov 2026; houseM in shared/maps/town.json, north-east of the merchant's): joins Meshy's
+# parts, cuts off the round ground disc it stands on, turns its door to the given side, scales it to fit a W x D plot,
+# shrinks its textures to 1024 px and exports one GLB node named after the building.
+#   blender -b -P tools/blender_meshy_house.py -- assets/raw/house_meshy/model.glb public/models/house_meshy.glb houseM s 9 8
 import bpy, bmesh, sys, math
 from mathutils import Vector, Matrix
-argv = sys.argv[sys.argv.index('--') + 1:]; SRC, OUT = argv[0], argv[1]
-W, D, DISC = 9.0, 8.0, 0.02          # houseC's plot (game x, z) and how much of the height the disc takes
+argv = sys.argv[sys.argv.index('--') + 1:]; SRC, OUT, NAME, FACE = argv[0], argv[1], argv[2], argv[3]
+W, D, DISC = float(argv[4]), float(argv[5]), 0.02   # the plot (game x, z) and how much of the height the disc takes
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=SRC)
 obs = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 bpy.ops.object.select_all(action='DESELECT')
@@ -23,11 +23,12 @@ pts = [v.co.copy() for v in bm.verts]
 lo = Vector([min(p[i] for p in pts) for i in range(3)]); hi = Vector([max(p[i] for p in pts) for i in range(3)])
 c = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
 s = min(W / (hi.x - lo.x), D / (hi.y - lo.y)) * 1.0
-M = Matrix.Scale(s, 4) @ Matrix.Rotation(math.pi, 4, 'Z') @ Matrix.Translation(-c)   # door (Blender -Y, game south) turned to the north
+TURN = {'s': 0, 'e': math.pi / 2, 'n': math.pi, 'w': -math.pi / 2}[FACE]   # Meshy's door faces Blender -Y = game south
+M = Matrix.Scale(s, 4) @ Matrix.Rotation(TURN, 4, 'Z') @ Matrix.Translation(-c)
 bmesh.ops.transform(bm, matrix=M, verts=bm.verts)
 bm.to_mesh(me); bm.free()
 print('FITTED', 'scale', round(s, 2), 'size', [round(v * s, 2) for v in (hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)], 'tris', sum(len(p.vertices) - 2 for p in me.polygons))
-root = bpy.data.objects.new('houseC', None); bpy.context.collection.objects.link(root); ob.parent = root; ob.name = 'houseC_meshy'
+root = bpy.data.objects.new(NAME, None); bpy.context.collection.objects.link(root); ob.parent = root; ob.name = NAME + '_mesh'
 for im in bpy.data.images:
     if im.size[0] > 1024: im.scale(1024, 1024)
     im.file_format = 'JPEG'
