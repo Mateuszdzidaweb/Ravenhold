@@ -1155,11 +1155,13 @@ export function createGameUI({ send, notify, getHover, getMe }) {
         <div class="sk-pane sk-passive"><div class="pt-top"><div class="sk-head">${ui(MI.tree)}<h3>Passive Tree</h3><p>Start in the centre and grow outward. One point per level; bridges between branches force a choice.</p></div><label class="pt-search">${ui(MI.search)}<input type="text" placeholder="Find a passive…" maxlength="40"></label></div>
           <div class="pt-grid"><div class="pt-map"><div class="sk-tree big"></div><div class="pt-foot"><span class="pt-hint">${ui(MI.move)} Drag to pan · Scroll to zoom</span><button class="pt-reset">Reset view</button><span class="pt-chips"><i class="got"></i>Allocated <i class="av"></i>Available <i class="lk"></i>Locked</span></div></div><aside class="pt-detail"></aside></div></div>
         <div class="sk-pane sk-paths"><div class="sk-pgrid"></div></div>
-        <div class="sk-pane sk-loadout"><div class="sk-head">${ui(MI.chest)}<h3>Loadouts</h3><p>Three saved hotbars. Switching loadout swaps the skills on RMB and 1–4.</p></div><div class="sk-lrows"></div></div>
+        <div class="sk-pane sk-loadout"><div class="sk-head">${ui(MI.chest)}<h3>Loadouts</h3><p>Three saved hotbars. Switching swaps RMB and keys 1–4.</p></div><div class="sk-lrows"></div>
+          <div class="sk-lfoot">${ui(MI.move)}<span>Change assigned skills from the Skills tab: drag a skill onto the hotbar.</span><button class="sk-lgo">Open Skills</button></div></div>
         <div class="sk-foot">${ui(MI.chest)}<b>Loadout</b><span>Drag a learned skill to your hotbar.</span><div class="sk-fskills"></div><em>Set</em><div class="sk-lbtns">${[0, 1, 2].map(i => `<button data-l="${i}" title="Loadout ${i + 1}">${i + 1}</button>`).join('')}</div></div>
       </section></div>`;
     wSk.querySelectorAll('.sk-tabs button').forEach(t => t.onclick = () => { SK.tab = t.dataset.t; renderSkillsDark(); });
     wSk.querySelector('.sk-open').onclick = () => { SK.tab = 'passive'; renderSkillsDark(); };
+    wSk.querySelector('.sk-lgo').onclick = () => { SK.tab = 'skills'; renderSkillsDark(); };
     wSk.querySelectorAll('.sk-lbtns button').forEach(t => t.onclick = () => useLoadout(+t.dataset.l));
     SK.built = true;
   }
@@ -1257,7 +1259,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     wSk.querySelector('.sk-pts .p1').classList.toggle('has', me.skillPts > 0); wSk.querySelector('.sk-pts .p2').classList.toggle('has', me.passivePts > 0);
     wSk.querySelectorAll('.sk-tabs button').forEach(t => t.classList.toggle('sel', t.dataset.t === SK.tab));
     wSk.querySelectorAll('.sk-pane').forEach(p => p.style.display = p.classList.contains('sk-' + SK.tab) ? '' : 'none');
-    wSk.querySelector('.sk-body').classList.toggle('paths', SK.tab === 'paths');   // the skill tree takes the whole window (no class sidebar, its own footer)
+    wSk.querySelector('.sk-body').classList.toggle('paths', SK.tab === 'paths'); wSk.querySelector('.sk-body').classList.toggle('lo', SK.tab === 'loadout');   // the skill tree takes the whole window (no class sidebar, its own footer)
     wSk.querySelector('.pt-side').style.display = SK.tab === 'passive' ? '' : 'none'; wSk.querySelector('.sk-banner').style.display = SK.tab === 'passive' ? 'none' : '';
     const L = loadL(); wSk.querySelectorAll('.sk-lbtns button').forEach(t => t.classList.toggle('sel', +t.dataset.l === L.active));
     { const fs = wSk.querySelector('.sk-fskills'), learned = Object.entries(ACTIVE).filter(([s2, A]) => A.cls === me.cls && me.skills[s2]).sort((a, b2) => a[1].req - b2[1].req || (a[1].path || 0) - (b2[1].path || 0));
@@ -1295,8 +1297,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     } else {
       const rows = wSk.querySelector('.sk-lrows'); L.sets[L.active] = { ...me.bar };
       rows.innerHTML = [0, 1, 2].map(i => { const set = L.sets[i];
-        return `<div class="sk-lrow ${i === L.active ? 'sel' : ''}"><b>Loadout ${i + 1}</b>${i === L.active ? '<small>Active</small>' : ''}<div class="sk-lslots">${BAR_KEYS.map(k => `<div class="sk-lslot"><span>${k === 'rmb' ? 'RMB' : k.slice(1)}</span>${set?.[k] ? skillIcon(set[k]) : ''}</div>`).join('')}</div>
-          <button data-l="${i}" ${i === L.active ? 'disabled' : ''}>${set ? 'Equip' : 'Use (empty)'}</button></div>`; }).join('');
+        return `<div class="sk-lrow ${i === L.active ? 'sel' : ''}"><div class="sk-lname"><b>Loadout ${i + 1}</b>${i === L.active ? '<small>✓ Active</small>' : ''}</div><div class="sk-lslots">${BAR_KEYS.map(k => `<div class="sk-lslot"><span>${k === 'rmb' ? 'RMB' : k.slice(1)}</span><div class="sk-lic">${set?.[k] ? skillIcon(set[k]) : ''}</div><em>${set?.[k] ? ACTIVE[set[k]]?.name || '' : 'Empty'}</em></div>`).join('')}</div>
+          <button data-l="${i}" ${i === L.active ? 'disabled' : ''}>${i === L.active ? 'Equipped' : set ? 'Equip' : 'Use (empty)'}</button></div>`; }).join('');
       rows.querySelectorAll('button[data-l]').forEach(bt => bt.onclick = () => useLoadout(+bt.dataset.l));
     }
   }
