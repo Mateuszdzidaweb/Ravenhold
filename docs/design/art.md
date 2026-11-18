@@ -70,6 +70,11 @@ Textures are painted by code at load time (`src/render/textures.js`, dark mode `
 - **Plaster:** stained, with drip marks; patches have fallen away to show the stone underneath.
 - **Stone blocks:** darker, irregular, with weathered mortar.
 - **Ground blending:** cobbles, packed dirt and grass are blended per pixel from a painted mask with noisy edges. Hard edges between materials are not allowed.
+- **Dirt roads in the wilds (18 Nov 2026, Dark fantasy; `src/render/world.js`):** the road data stays straight (`shared/maps/town.json`, which also places spawns and keeps trees off the roads), but each road is painted wandering in long, gentle curves, up to about 1.4 m either side. The curve straightens out over the last 10 m at each end, and every road is painted 3 m past its ends, so junctions still join.
+  - **Cart tracks** (the 3.5 m roads) have two wheel ruts and a grassy strip down the middle (the ground mask's alpha), with grass blades growing on it. The wide roads have ruts and no strip; the 1.6 m footpaths have neither.
+  - **Edges:** where grass meets road, each surface's photo decides: bright blades reach into the track, its stones into the grass. Grass grows thicker along road edges.
+  - **Stones:** about 280 small stones (80 triangles each) lie on the roads, mostly at the edges and in the ruts, half sunk. They're instanced in 20 m chunks so the ones off screen aren't drawn, cast no shadows, and use the mossy-rock photo.
+  - **Placement unchanged:** the road painter and the stones use random sequences of their own, so the trees and decoration placed after them stay where they were.
 
 Standard: replace these with scanned or hand-authored texture sets (2K colour + normal + roughness) once there is an art budget, without changing how materials are set up.
 

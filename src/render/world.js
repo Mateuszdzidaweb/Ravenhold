@@ -10,7 +10,7 @@ import { makeGrass, makeTree, treeMaterials, natureSeed } from './nature.js';
 import {
   ZONES, BUILDINGS, PORTALS, WALLS, WALL_THICK, WALL_HEIGHT, TOWERS, QUAY_X, STREETS, DIRT_PATHS, PIER, PROPS, DECOR, REGIONS, ENEMY_SPAWNS, STASH, HOME_PROPS,
 } from '../../shared/world.js';
-import { roadSegs, roadPath, roadWalk, segBox, straight, onRoad as nearRoad } from '../../shared/roads.js';
+import { roadSegs, roadPath, segBox, straight, onRoad as nearRoad } from '../../shared/roads.js';
 
 const PI = Math.PI;
 const std = o => new THREE.MeshStandardMaterial(o);
@@ -22,7 +22,12 @@ let rs0 = null;   // the seed the first build started from (the map editor's 3D 
 // a world-space (triplanar) texture for shapes with no UVs worth using, e.g. boulders merged into a Batch (18 Nov 2026)
 function triplanar(mat, size) {
   mat.onBeforeCompile = s => {
-    s.vertexShader = 'varying vec3 vTpP, vTpN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTpP = (modelMatrix * vec4(transformed, 1.0)).xyz; vTpN = normalize(mat3(modelMatrix) * objectNormal);');
+    s.vertexShader = 'varying vec3 vTpP, vTpN;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vTpP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vTpN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);
+      #else
+        vTpP = (modelMatrix * vec4(transformed, 1.0)).xyz; vTpN = normalize(mat3(modelMatrix) * objectNormal);
+      #endif`);
     s.fragmentShader = 'varying vec3 vTpP, vTpN;\n' + s.fragmentShader.replace('#include <map_fragment>', `
       vec3 tw = pow(abs(normalize(vTpN)), vec3(4.0)); tw /= tw.x + tw.y + tw.z;
       diffuseColor *= texture2D(map, vTpP.zy / ${size.toFixed(2)}) * tw.x + texture2D(map, vTpP.xz / ${size.toFixed(2)}) * tw.y + texture2D(map, vTpP.xy / ${size.toFixed(2)}) * tw.z;`);
@@ -30,6 +35,12 @@ function triplanar(mat, size) {
   mat.customProgramCacheKey = () => 'triplanar' + size;
   return mat;
 }
+// a small lumpy stone for the roads (80 triangles)
+const PEBBLE = (() => {
+  const g = mergeVertices(new THREE.IcosahedronGeometry(1, 1).deleteAttribute('normal').deleteAttribute('uv')), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + Math.sin(x * 3.3 + z * 2.1) * 0.16 + Math.cos(y * 4.1 + x * 1.9) * 0.1; p.setXYZ(i, x * k, y * k * 0.62, z * k); }
+  g.computeVertexNormals(); return g;
+})();
 // a lumpy, smooth-shaded unit boulder (the photo-textured rocks)
 const LUMPY = (() => {
   const g = mergeVertices(new THREE.IcosahedronGeometry(1, 3).deleteAttribute('normal').deleteAttribute('uv')), p = g.attributes.position;   // welded, so the normals come out smooth
@@ -103,14 +114,28 @@ export function buildWorld(T, shared) {
     const [c2, y] = cpu2d(); y.fillStyle = '#000'; y.fillRect(0, 0, G.res, G.res); y.filter = `blur(${r}px)`; y.drawImage(c, 0, 0);
     const d = y.getImageData(0, 0, G.res, G.res); for (let i = 0; i < d.data.length; i += 4) { const v = d.data[i] > 127 ? 255 : 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; } y.putImageData(d, 0, 0); return c2; };
   const cob = mask(ctx => { if (DARK) ctx.drawImage(rounded(x => { for (const s of STREETS) roadM(x, s); }, 16), 0, 0); else for (const s of STREETS) roadM(ctx, s); });
+  // Dark fantasy's dirt roads (18 Nov 2026): they wander in long, gentle curves (the road data stays straight: only the
+  // painting moves), straightening out towards each end so they still meet the roads they join; each is drawn from 3 m
+  // before its start to 3 m past its end, so the joins overlap. The blobs, ruts, the cart tracks' grassy middle and the
+  // stones all follow the same line.
+  const wander = (s, t) => { const amp = s.h * 2 >= 4 ? 0.9 : s.h * 2 >= 3 ? 1.35 : 0.8, taper = Math.min(1, Math.max(0, t / 10), Math.max(0, (s.L - t) / 10));
+    return (Math.sin(t * 0.075 + s.phase * 0.37) + Math.sin(t * 0.19 + s.phase) * 0.45 + Math.sin(t * 0.61 + s.phase * 1.7) * 0.12) * amp * taper; };
+  const walkRoad = (road, step, f) => { for (const s of roadSegs(road)) for (let t = -3; t <= s.L + 3; t += step) { const o = wander(s, t); f(s.ax + s.dx * t + s.nx * o, s.az + s.dz * t + s.nz * o, t, s); } };
+  const cart = s => s.h * 2 >= 3 && s.h * 2 < 4;   // the 3.5 m cart tracks: two ruts and grass down the middle
   // a dirt track drawn as a chain of overlapping blobs: ragged, slightly wandering edges
-  const track = (ctx, road, wob = 1.1) => roadWalk(road, 0.6, (t, s) => Math.sin(t * 0.21 + s.phase) * wob + Math.sin(t * 0.67) * 0.25, (cx, cz, t, s) => {
-    const r = s.h * rr(0.75, 1.15); ctx.beginPath(); ctx.ellipse(px(cx), pz(cz), r / G.sx * G.res, r / G.sz * G.res, 0, 0, 7); ctx.fill(); });
-  // wheel ruts along the dirt tracks (Dark fantasy)
-  const ruts = mask(ctx => { if (!DARK) return; ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.65 / G.sx * G.res;
-    for (const road of DIRT_PATHS) for (const s of roadSegs(road)) for (const o of [-0.75, 0.75]) { ctx.beginPath();
-      for (let t = 0; t <= s.L; t += 0.5) { const off = Math.sin(t * 0.21 + s.phase) * 1.1 + Math.sin(t * 0.67) * 0.25 + o, cx = s.ax + s.dx * t + s.nx * off, cz = s.az + s.dz * t + s.nz * off; t ? ctx.lineTo(px(cx), pz(cz)) : ctx.moveTo(px(cx), pz(cz)); }
-      ctx.stroke(); } }, 2);
+  // (its blobs take their sizes from a sequence of their own, and it draws from the world's exactly as often as it used
+  // to, so the trees and decoration placed after it, from the world's sequence, stay where they were)
+  let ts = 4049; const trnd = () => ((ts = (ts * 16807) % 2147483647) - 1) / 2147483646;
+  const track = (ctx, road) => { for (const s of roadSegs(road)) for (let t = 0; t <= s.L; t += 0.6) rnd();
+    walkRoad(road, 0.6, (cx, cz, t, s) => { const r = s.h * (0.8 + trnd() * 0.32); ctx.beginPath(); ctx.ellipse(px(cx), pz(cz), r / G.sx * G.res, r / G.sz * G.res, 0, 0, 7); ctx.fill(); }); };
+  // a line along a road's wandering middle, offset sideways by o metres
+  const roadLine = (ctx, s, o) => { ctx.beginPath(); for (let t = -3; t <= s.L + 3; t += 0.5) { const off = wander(s, t) + o, cx = s.ax + s.dx * t + s.nx * off, cz = s.az + s.dz * t + s.nz * off; t > -3 ? ctx.lineTo(px(cx), pz(cz)) : ctx.moveTo(px(cx), pz(cz)); } ctx.stroke(); };
+  // wheel ruts along the roads that carts use (not the 1.6 m footpaths)
+  const ruts = mask(ctx => { if (!DARK) return; ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.6 / G.sx * G.res;
+    for (const road of DIRT_PATHS) for (const s of roadSegs(road)) if (s.h * 2 >= 3) for (const o of [-0.78, 0.78]) roadLine(ctx, s, o); }, 2);
+  // the grassy hump between a cart track's ruts (the splat's alpha)
+  const strip = mask(ctx => { if (!DARK) return; ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.75 / G.sx * G.res;
+    for (const road of DIRT_PATHS) for (const s of roadSegs(road)) if (cart(s)) roadLine(ctx, s, 0); }, 2);
   const dirt = mask(ctx => {
     for (const s of DIRT_PATHS) DARK ? track(ctx, s) : roadM(ctx, s);
     ctx.beginPath(); ctx.ellipse(px(52), pz(13), 9 / G.sx * G.res, 8 / G.sz * G.res, 0, 0, 7); ctx.fill();
@@ -120,7 +145,7 @@ export function buildWorld(T, shared) {
     ctx.globalAlpha = 1;
   });
   const splatData = new Uint8Array(G.res * G.res * 4);
-  for (let i = 0; i < G.res * G.res; i++) { splatData[i * 4] = cob[i * 4]; splatData[i * 4 + 1] = dirt[i * 4]; splatData[i * 4 + 2] = ruts[i * 4]; splatData[i * 4 + 3] = 255; }
+  for (let i = 0; i < G.res * G.res; i++) { splatData[i * 4] = cob[i * 4]; splatData[i * 4 + 1] = dirt[i * 4]; splatData[i * 4 + 2] = ruts[i * 4]; splatData[i * 4 + 3] = DARK ? strip[i * 4] : 255; }
   const splat = new THREE.DataTexture(splatData, G.res, G.res); splat.magFilter = splat.minFilter = THREE.LinearFilter; splat.needsUpdate = true;
   out.ownTextures = [splat];   // textures only a shader holds (onBeforeCompile): the map editor's 3D view frees them when it rebuilds
   const sampleMask = (arr, x, z) => { const i = Math.floor(pz(z)) * G.res + Math.floor(px(x)); return i >= 0 && i < G.res * G.res ? arr[i * 4] / 255 : 0; };
@@ -150,8 +175,13 @@ export function buildWorld(T, shared) {
           cw = cwr; dw = max(dw, verge * 0.85);
           if (uPhoto > 0.5 && cw < 0.999) {   // Dark fantasy's photo-scanned meadow and tracks (18 Nov 2026), only where the cobbles don't cover them; two scales, turned, so the repeat doesn't show
             vec2 r2 = vec2(wuv.x * 0.8 - wuv.y * 0.6, wuv.x * 0.6 + wuv.y * 0.8);
-            if (dw < 0.999) grass = mix(texture2D(tMead, wuv / 3.2).rgb, texture2D(tMead, r2 / 7.7 + 0.31).rgb, 0.4);
+            float strip = texture2D(tSplat, (wuv - uMin) / uSize).a;   // the grassy middle of a cart track
+            if (dw < 0.999 || strip > 0.01) grass = mix(texture2D(tMead, wuv / 3.2).rgb, texture2D(tMead, r2 / 7.7 + 0.31).rgb, 0.4);
             if (dw > 0.001) dirtC = mix(texture2D(tTrack, wuv / 3.0).rgb, texture2D(tTrack, r2 / 6.9 + 0.57).rgb, 0.35);
+            // where grass meets road, each one's texture decides: bright blades reach into the track, its stones into the grass
+            float gl = dot(grass, vec3(0.3, 0.59, 0.11)) / 0.055 - 1.0, dl = dot(dirtC, vec3(0.3, 0.59, 0.11)) / 0.1 - 1.0, eb = dw * (1.0 - dw) * 4.0;
+            dw = clamp(dw + (dl - gl) * 0.45 * eb, 0.0, 1.0);
+            dw *= 1.0 - smoothstep(0.3, 0.7, strip + gl * 0.25 + (brk - 0.42) * 0.6) * 0.92;
           }
           // meadow: lush, dry and mossy patches at a large scale
           float m1 = texture2D(tDirt, wuv / 61.0 + 0.13).r, m2 = texture2D(tDirt, wuv / 23.0 + 0.71).r;
@@ -196,10 +226,29 @@ export function buildWorld(T, shared) {
       if (x < QUAY_X + 1.5 || inBuilding(x, z)) return 0;
       { const d = Math.hypot(x - GLACIER.mouth.x - 0.5, z - GLACIER.mouth.z); if (d < 7.5) return Math.max(0, (d - 5.5) / 2); }   // the snow round the glacier's mouth
       if (x < 34.8 && (Math.abs(z) > 33.2 || x > 33.2) && !(x > 33 && Math.abs(z) < 3.5)) return 0; // walls
-      const cb = sampleMask(cob, x, z), dt = sampleMask(dirt, x, z);
-      return Math.max(0, 1 - cb * 6) * Math.max(0, 1 - dt * 1.3);
+      const cb = sampleMask(cob, x, z); let dt = sampleMask(dirt, x, z), verge = 0;
+      if (DARK) { dt *= 1 - sampleMask(strip, x, z) * 0.85; verge = Math.max(0, 1 - Math.abs(dt - 0.32) / 0.22); }   // grass on a cart track's middle, and thicker along road edges (18 Nov 2026)
+      return Math.max(0, 1 - cb * 6) * Math.max(0, 1 - dt * 1.3) * (1 + verge * 0.9);
     };
     town.add(makeGrass({ uTime, count: Math.round(64000 * THEME.world.grass), accept, area: { minX: -34, maxX: 154, minZ: -98, maxZ: 98 }, palette: VEG, chunk: DARK ? 10 : 0 }));
+    // stones on the dirt roads (Dark fantasy, 18 Nov 2026): mostly towards the edges and in the ruts, half sunk; instanced
+    // in 20 m chunks so the ones off screen aren't drawn, no shadows of their own
+    if (DARK && T.rockP) {
+      const cells = new Map(), o = new THREE.Object3D();
+      let ps = 911; const rnd = () => ((ps = (ps * 16807) % 2147483647) - 1) / 2147483646, rr = (a, b) => a + rnd() * (b - a);   // their own sequence, so the world's (trees, decoration) stays as it was
+      for (const road of DIRT_PATHS) walkRoad(road, 1.1, (cx, cz, t, s) => {
+        if (rnd() > (s.h * 2 >= 3 ? 0.3 : 0.1)) return;
+        const side = rnd() < 0.5 ? -1 : 1, u = rnd(), across = u < 0.55 ? side * s.h * rr(0.6, 1.05) : u < 0.8 && s.h * 2 >= 3 ? side * rr(0.6, 0.95) : rr(-0.8, 0.8) * s.h;
+        const x = cx + s.nx * across + rr(-0.3, 0.3), z = cz + s.nz * across + rr(-0.3, 0.3), r = rnd() < 0.12 ? rr(0.18, 0.32) : rr(0.05, 0.16);
+        const k = Math.floor(x / 20) + ':' + Math.floor(z / 20); (cells.get(k) || cells.set(k, []).get(k)).push([x, z, r]);
+      });
+      const pm = triplanar(std({ map: T.rockP.map, color: 0x9a948a, roughness: 0.92 }), 0.9);
+      for (const list of cells.values()) {
+        const m = new THREE.InstancedMesh(PEBBLE, pm, list.length);
+        list.forEach(([x, z, r], i) => { o.position.set(x, -r * 0.25, z); o.rotation.set(rr(-0.3, 0.3), rr(0, 6.3), rr(-0.3, 0.3)); o.scale.set(r * rr(0.8, 1.3), r, r * rr(0.8, 1.3)); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
+        m.receiveShadow = true; m.computeBoundingSphere(); town.add(m);
+      }
+    }
   }
 
   // =========================================================== WATER + QUAY + PIER
