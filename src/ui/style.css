@@ -1684,3 +1684,34 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 #toast .lvlup b { font: 700 78px/1 'Cinzel', serif; color: #f6d27a; text-shadow: 0 0 22px #ffaa3a99, 0 0 6px #ffd88a66, 0 3px 3px #000; }
 #toast .lvlup small { font: 500 17px 'Alegreya Sans', sans-serif; color: #e8dcc0; letter-spacing: .02em; }
 @keyframes lvlin { from { transform: scale(1.35); opacity: 0; filter: blur(3px); } 60% { opacity: 1; filter: none; } to { transform: scale(1); } }
+/* bigger text (18 Nov 2026, the user): the quest tracker under the minimap and the quest journal */
+.world-dark #quest .qt { font-size: 21px; } .world-dark #quest .qo { font-size: 19px; } .world-dark #quest .qo .qn { font-size: 16px; } .world-dark #quest .qh { font-size: 17px; }
+#journal.jr2 .jr2-q b { font-size: 18px; } #journal.jr2 .jr2-q small { font-size: 16px; } #journal.jr2 .jr2-none { font-size: 16px; }
+#journal.jr2 .jr2-banner p { font-size: 17px; } #journal.jr2 .jr2-status b { font-size: 21px; } #journal.jr2 .jr2-status small { font-size: 17px; }
+#journal.jr2 .jr2-story { font-size: 18px; } #journal.jr2 .jr2-h { font-size: 17px; }
+#journal.jr2 .jr2-obj b { font-size: 18.5px; } #journal.jr2 .jr2-obj small { font-size: 16px; } #journal.jr2 .jr2-obj em { font-size: 19px; } #journal.jr2 .jr2-obj.now em:not(:empty) { font-size: 16px; }
+#journal.jr2 .jr2-item b { font-size: 19px; } #journal.jr2 .jr2-item small { font-size: 16px; } #journal.jr2 .jr2-foot > span { font-size: 18px; }
+#journal.jr2 .jr2-list h4 { font-size: 16px; } #journal.jr2 .jr2-search input { font-size: 16.5px; }
+
+/* ---- stats window, 18 Nov 2026: four cards (Life, Stamina, Armour, Damage) and bigger text throughout. Each card is icon +
+   label on top, the number on its own line below, so four fit across the wide panel (two by two on the narrow one). */
+.cw2w .cs2-cards { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.cw2w.cs-wide .cs2-cards { grid-template-columns: repeat(4, 1fr); }
+.cw2w .cs2-card, .cw2w.cs-wide .cs2-card, .cw2w .cs2-card.arm, .cw2w.cs-wide .cs2-card.arm { display: grid; grid-template-columns: auto 1fr; align-items: center; align-content: start; gap: 4px 8px; padding: 8px 10px 20px; }
+.cw2w .cs2-card > div { display: contents; }
+.cw2w .cs2-card > i, .cw2w:not(.cs-wide) .cs2-card > i, .cw2w.cs-wide .cs2-card > i, .cw2w.cs-wide .cs2-card.arm > i { display: flex; grid-row: 1; width: 32px; height: 32px; }
+.cw2w .cs2-card em, .cw2w.cs-wide .cs2-card em { grid-row: 1; font-size: 13px; }
+.cw2w .cs2-card b, .cw2w:not(.cs-wide) .cs2-card b, .cw2w.cs-wide .cs2-card b { grid-column: 1 / -1; font-size: 18px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; }
+.cw2w .cs2-card small, .cw2w.cs-wide .cs2-card small { grid-column: 1 / -1; margin-top: -2px; font-size: 13px; }
+.cw2w .cs2-card u, .cw2w.cs-wide .cs2-card u { left: 10px; right: 10px; bottom: 8px; height: 7px; }
+.cw2w .cs2-card.arm, .cw2w .cs2-card.dmg { padding-bottom: 10px; }
+.cw2w .cs2-card.dmg { background: linear-gradient(#3a2812, #170f07); border-color: #8a6430; }
+.cw2w .cs2-card.dmg small { color: #f0c27a; }
+.cw2w .cs2-head h3 { font-size: 21px; } .cw2w.cs-wide .cs2-head h3 { font-size: 28px; }
+.cw2w .cs2-lc { font-size: 16px; } .cw2w.cs-wide .cs2-lc { font-size: 18px; }
+.cw2w .cw-side section h4 { font-size: 17px !important; }
+.cw2w .cs2-r { font-size: 16px; line-height: 23px; } .cw2w .cs2-r small { font-size: 13px; }
+.cw2w .cs2-a span, .cw2w .cs2-a b { font-size: 17px; } .cw2w .cs2-a em { font-size: 14px; }
+.cw2w .cs2-lt b { font-size: 18px; } .cw2w .cs2-lt span { font-size: 15px; } .cw2w .cs2-view { font-size: 14px; }
+.cw2w .cs2-sh b { font-size: 17px; } .cw2w .cs2-sh span { font-size: 14px; } .cw2w .cs2-sb { font-size: 14.5px; }
+.cw2w .cs2-none, .cw2w .cs2-foot { font-size: 14.5px; }

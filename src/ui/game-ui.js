@@ -199,6 +199,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
         <div class="cs2-card life" data-st="life"><i>${sic('life')}</i><div><em>Life</em><b>${hp} / ${st.maxHp}</b></div><u style="--p:${pct(hp, st.maxHp)}%"></u></div>
         <div class="cs2-card sta" data-st="stamina"><i>${sic('stamina')}</i><div><em>Stamina</em><b>${sta} / ${st.maxSt}</b><small>+${st.stRegen} / sec</small></div><u style="--p:${pct(sta, st.maxSt)}%"></u></div>
         <div class="cs2-card arm" data-st="armour"><i>${sic('armour')}</i><div><em>Armour</em><b>${st.armor}</b></div></div>
+        <div class="cs2-card dmg" data-st="dmg"><i>${sic('damage')}</i><div><em>Damage</em><b>${st.dmgMin} – ${st.dmgMax}</b><small>${st.aps} attacks / sec</small></div></div>
       </div>
       <div class="cs2-grid">
         <section><h4>${sic('offence')}Offence</h4>${csRow('dmg', sic('damage'), 'Damage', `${st.dmgMin} – ${st.dmgMax}`)}${csRow('aps', sic('speed'), 'Attacks / sec', st.aps)}${csRow('as', sic('speed'), 'Attack speed', `+${st.asBonus ?? 0}%`)}${csRow('crit', sic('star'), 'Critical chance', `${st.crit}%`)}${csRow('critMulti', sic('star'), 'Critical damage', `${st.critMulti}%`)}${csRow('ms', sic('stamina'), 'Move speed', st.ms)}</section>

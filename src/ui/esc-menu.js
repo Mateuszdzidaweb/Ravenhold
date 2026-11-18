@@ -2,6 +2,7 @@
 //   Resume                 closes it (so do Esc and a click beside it)
 //   Settings               volume and music, graphics preset, interface size and loot labels (moved here from the Help
 //                          line: game-ui.js builds them into ui.settingsEl, the sound sliders come from src/main.js)
+//   Guide                  the Item Guide (/guide: every item, affix, stone and potion) in a new tab, so the game keeps running
 //   Back to dashboard      the front page's dashboard, to pick or make a character
 //   Log out                the log-in page
 // Leaving reloads the page (landing.leaveGame); the server saves the character when the connection closes. While the menu
@@ -12,6 +13,7 @@ const ICON = {
   gear: '<svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7zm8.4 4.6l1.6 1.2-1.8 3.2-1.9-.7a7.6 7.6 0 01-1.7 1l-.3 2h-3.6l-.3-2a7.6 7.6 0 01-1.7-1l-1.9.7-1.8-3.2 1.6-1.2a7.5 7.5 0 010-2l-1.6-1.2 1.8-3.2 1.9.7a7.6 7.6 0 011.7-1l.3-2h3.6l.3 2a7.6 7.6 0 011.7 1l1.9-.7 1.8 3.2-1.6 1.2a7.5 7.5 0 010 2z" fill="currentColor"/></svg>',
   home: '<svg viewBox="0 0 24 24"><path d="M3 11.5L12 4l9 7.5V20a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1z" fill="currentColor"/></svg>',
   door: '<svg viewBox="0 0 24 24"><path d="M5 3h9v18H5zM15 7h2v10h-2z" fill="currentColor"/><path d="M17 12h5m-2-2.5L22.5 12 20 14.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="1" fill="#120e0a"/></svg>',
+  book: '<svg viewBox="0 0 24 24"><path d="M4 4.5A1.5 1.5 0 015.5 3H11v17H5.5A1.5 1.5 0 004 21.5zM20 4.5A1.5 1.5 0 0018.5 3H13v17h5.5a1.5 1.5 0 011.5 1.5z" fill="currentColor"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 export function createEscMenu({ settingsEl, onLeave }) {
@@ -20,6 +22,7 @@ export function createEscMenu({ settingsEl, onLeave }) {
     <div class="em-main"><h2>Ravenhold</h2><p class="em-sub">Menu</p>
       <button data-a="resume">${ICON.play}Resume</button>
       <button data-a="settings">${ICON.gear}Settings</button>
+      <button data-a="guide" title="Every item, affix, stone and potion (opens in a new tab)">${ICON.book}Guide</button>
       <button data-a="dash">${ICON.home}Back to dashboard</button>
       <button data-a="logout" class="em-out">${ICON.door}Log out</button>
       <p class="em-hint">Your character is saved when you leave.</p></div>
@@ -37,6 +40,7 @@ export function createEscMenu({ settingsEl, onLeave }) {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a || S.busy) return;
     if (a === 'resume') open(false);
     else if (a === 'settings') show('settings');
+    else if (a === 'guide') window.open('/guide', '_blank', 'noopener');
     else if (a === 'back') show('main');
     else if (a === 'dash' || a === 'logout') { S.busy = true; el.classList.add('leaving'); e.target.closest('button').textContent = a === 'dash' ? 'Saving…' : 'Logging out…'; onLeave(a); }
   });
