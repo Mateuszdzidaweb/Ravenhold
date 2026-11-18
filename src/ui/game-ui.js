@@ -166,7 +166,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // Stamina and Armour cards with bars, Offence and Defence & Utility, Attributes and Elemental bonuses (two columns when
   // there's room beside the Character window, one when there isn't), Set & Legendary with the item's picture, and a
   // footer. Every number explains itself on hover (statTip).
-  const EL_IC = { fire: 'flame', lightning: 'bolt', poison: 'drop', frost: 'snow' };
+  // its pictures (18 Nov 2026, the user's painted icons: public/img/stats/<name>.webp, 96 px, the cards' 128 px)
+  const sic = n => `<img class="cs2-ic" src="/img/stats/${n}.webp" alt="" draggable="false">`;
+  const EL_IC = { fire: 'fire', lightning: 'speed', poison: 'poison', frost: 'frost' };
   const csRow = (k, ic, label, val, col) => `<div class="cs2-r" data-st="${k}"><i${col ? ` style="color:${col}"` : ''}>${ic}</i><span${col ? ` style="color:${col}"` : ''}>${label}</span><b>${val}</b></div>`;
   function statsSheet(me, st) {
     const archer = me.cls === 'archer', hp = me.hp ?? st.maxHp, sta = Math.floor(me.st ?? st.maxSt);
@@ -176,11 +178,11 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       dex: v => `+${(v * ATTR.dex.rangedDmg).toFixed(1)}% bow damage<br>+${(v * ATTR.dex.asPct).toFixed(1)}% attack speed · +${(v * ATTR.dex.crit).toFixed(1)}% crit`,
       int: v => `+${(v * ATTR.int.elDmg).toFixed(1)}% elemental damage · +${v * ATTR.int.mana} mana` };
     const extra = [
-      ...Object.entries(ELEMENTS).filter(([el]) => st.elPen?.[el]).map(([el, E]) => csRow('pen-' + el, ui(MI[EL_IC[el]]), `${E.name} penetration`, `${st.elPen[el]}%`)),
-      ...Object.entries(ELEMENTS).filter(([el]) => st.elSkills?.[el]).map(([el, E]) => csRow('skl-' + el, ui(MI[EL_IC[el]]), `${E.name} skills`, `+${st.elSkills[el]}`)),
-      st.ignDur && csRow('ignDur', ui(MI.flame), 'Ignite duration', `+${st.ignDur}%`), st.chillEff && csRow('chillEff', ui(MI.snow), 'Chill effect', `+${st.chillEff}%`),
-      st.psnCap && csRow('psnCap', ui(MI.drop), 'Poison stacks', `+${st.psnCap}`), st.chains && csRow('chains', ui(MI.bolt), 'Lightning arcs', `+${st.chains}`),
-      st.statusDur && csRow('statusDur', ui(MI.star), 'Status duration', `+${st.statusDur}%`)].filter(Boolean);
+      ...Object.entries(ELEMENTS).filter(([el]) => st.elPen?.[el]).map(([el, E]) => csRow('pen-' + el, sic(EL_IC[el]), `${E.name} penetration`, `${st.elPen[el]}%`)),
+      ...Object.entries(ELEMENTS).filter(([el]) => st.elSkills?.[el]).map(([el, E]) => csRow('skl-' + el, sic(EL_IC[el]), `${E.name} skills`, `+${st.elSkills[el]}`)),
+      st.ignDur && csRow('ignDur', sic('duration'), 'Ignite duration', `+${st.ignDur}%`), st.chillEff && csRow('chillEff', sic('frost'), 'Chill effect', `+${st.chillEff}%`),
+      st.psnCap && csRow('psnCap', sic('poison'), 'Poison stacks', `+${st.psnCap}`), st.chains && csRow('chains', sic('speed'), 'Lightning arcs', `+${st.chains}`),
+      st.statusDur && csRow('statusDur', sic('duration'), 'Status duration', `+${st.statusDur}%`)].filter(Boolean);
     // the Set & Legendary box: each Legendary worn with its picture, each set with its pieces and bonuses
     const legs = SLOTS.map(sl => me.equip?.[sl]).filter(it => it?.leg && LEGENDARIES[it.leg]), sets = Object.entries(st.sets || {}).filter(([id]) => SETS[id]);
     const special = legs.map(it => { const L = LEGENDARIES[it.leg];
@@ -188,19 +190,19 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       + sets.map(([id, n]) => { const T = SETS[id];
         return `<div class="cs2-set"><div class="cs2-sh"><b style="color:${T.color}">${esc(T.name)}</b><span>${n} / ${Object.keys(T.pieces).length} worn</span></div>${Object.entries(T.text).map(([need, t]) => `<div class="cs2-sb${n >= +need ? ' on' : ''}"><i>${need}</i>${esc(t)}</div>`).join('')}</div>`; }).join('');
     return `<button class="cs2-x" title="Close">×</button>
-      <div class="cs2-head"><h3>Character Stats</h3><div class="cs2-lc">${icon(archer ? 'bow' : 'sword1')}<span>Level ${me.level} · ${CLASSES[me.cls].name}</span></div></div>
+      <div class="cs2-head"><h3>Character Stats</h3><div class="cs2-lc">${sic(archer ? 'archer' : 'damage')}<span>Level ${me.level} · ${CLASSES[me.cls].name}</span></div></div>
       <div class="cs2-cards">
-        <div class="cs2-card life" data-st="life"><i>${ui(MI.heart)}</i><div><em>Life</em><b>${hp} / ${st.maxHp}</b></div><u style="--p:${pct(hp, st.maxHp)}%"></u></div>
-        <div class="cs2-card sta" data-st="stamina"><i>${icon('boots')}</i><div><em>Stamina</em><b>${sta} / ${st.maxSt}</b><small>+${st.stRegen} / sec</small></div><u style="--p:${pct(sta, st.maxSt)}%"></u></div>
-        <div class="cs2-card arm" data-st="armour"><i>${icon('shield')}</i><div><em>Armour</em><b>${st.armor}</b></div></div>
+        <div class="cs2-card life" data-st="life"><i>${sic('life')}</i><div><em>Life</em><b>${hp} / ${st.maxHp}</b></div><u style="--p:${pct(hp, st.maxHp)}%"></u></div>
+        <div class="cs2-card sta" data-st="stamina"><i>${sic('stamina')}</i><div><em>Stamina</em><b>${sta} / ${st.maxSt}</b><small>+${st.stRegen} / sec</small></div><u style="--p:${pct(sta, st.maxSt)}%"></u></div>
+        <div class="cs2-card arm" data-st="armour"><i>${sic('armour')}</i><div><em>Armour</em><b>${st.armor}</b></div></div>
       </div>
       <div class="cs2-grid">
-        <section><h4>${ui(MI.swords)}Offence</h4>${csRow('dmg', icon('sword1'), 'Damage', `${st.dmgMin} – ${st.dmgMax}`)}${csRow('aps', ui(MI.bolt), 'Attacks / sec', st.aps)}${csRow('as', ui(MI.bolt), 'Attack speed', `+${st.asBonus ?? 0}%`)}${csRow('crit', ui(MI.star), 'Critical chance', `${st.crit}%`)}${csRow('critMulti', ui(MI.star), 'Critical damage', `${st.critMulti}%`)}${csRow('ms', ui(MI.boot), 'Move speed', st.ms)}</section>
-        <section><h4>${ui(MI.pvp)}Defence &amp; Utility</h4>${csRow('block', icon('shield'), 'Block chance', st.block + '%')}${csRow('res-frost', ui(MI.snow), 'Frost resistance', res('frost'), null)}${csRow('res-fire', ui(MI.flame), 'Fire resistance', res('fire'))}${csRow('mf', ui(MI.gem), 'Item rarity', '+' + st.mf + '%')}${csRow('gf', icon('gold'), 'Gold found', '+' + st.gf + '%')}${csRow('belt', icon('belt'), 'Potion belt', `${beltCap(me.equip, 'hp_potion')} healing · ${beltCap(me.equip, 'mp_potion')} mana`)}</section>
-        ${st.str == null ? '' : `<section class="cs2-attrs"><h4>${ui(MI.laurel)}Attributes</h4>${['str', 'dex', 'int'].map(k => `<div class="cs2-a" data-st="attr-${k}"><span>${ATTR[k].name}</span><b>${st[k]}</b><em>${fx[k](st[k])}</em></div>`).join('')}</section>`}
-        <section class="cs2-els"><h4>${ui(MI.flame)}Elemental Bonuses</h4>${Object.entries(ELEMENTS).map(([el, E]) => csRow('el-' + el, ui(MI[EL_IC[el]]), E.name, `+${st.elDmg?.[el] || 0}%`, E.col)).join('')}${extra.length ? `<hr>${extra.join('')}` : ''}</section>
+        <section><h4>${sic('offence')}Offence</h4>${csRow('dmg', sic('damage'), 'Damage', `${st.dmgMin} – ${st.dmgMax}`)}${csRow('aps', sic('speed'), 'Attacks / sec', st.aps)}${csRow('as', sic('speed'), 'Attack speed', `+${st.asBonus ?? 0}%`)}${csRow('crit', sic('star'), 'Critical chance', `${st.crit}%`)}${csRow('critMulti', sic('star'), 'Critical damage', `${st.critMulti}%`)}${csRow('ms', sic('stamina'), 'Move speed', st.ms)}</section>
+        <section><h4>${sic('defence')}Defence &amp; Utility</h4>${csRow('block', sic('defence'), 'Block chance', st.block + '%')}${csRow('res-frost', sic('frost'), 'Frost resistance', res('frost'))}${csRow('res-fire', sic('fire'), 'Fire resistance', res('fire'))}${csRow('mf', sic('rarity'), 'Item rarity', '+' + st.mf + '%')}${csRow('gf', sic('gold'), 'Gold found', '+' + st.gf + '%')}${csRow('belt', sic('belt'), 'Potion belt', `${beltCap(me.equip, 'hp_potion')} healing · ${beltCap(me.equip, 'mp_potion')} mana`)}</section>
+        ${st.str == null ? '' : `<section class="cs2-attrs"><h4>${sic('attributes')}Attributes</h4>${['str', 'dex', 'int'].map(k => `<div class="cs2-a" data-st="attr-${k}"><span>${ATTR[k].name}</span><b>${st[k]}</b><em>${fx[k](st[k])}</em></div>`).join('')}</section>`}
+        <section class="cs2-els"><h4>${sic('fire')}Elemental Bonuses</h4>${Object.entries(ELEMENTS).map(([el, E]) => csRow('el-' + el, sic(EL_IC[el]), E.name, `+${st.elDmg?.[el] || 0}%`, E.col)).join('')}${extra.length ? `<hr>${extra.join('')}` : ''}</section>
       </div>
-      <section class="cs2-special"><h4>${ui(MI.star)}Set &amp; Legendary</h4>${special || '<p class="cs2-none">Wear a Legendary or pieces of a set and their bonuses show here.</p>'}</section>
+      <section class="cs2-special"><h4>${sic('star')}Set &amp; Legendary</h4>${special || '<p class="cs2-none">Wear a Legendary or pieces of a set and their bonuses show here.</p>'}</section>
       <div class="cs2-foot">${ui(MI.info)}<span>Hover a stat to see what it does</span></div>`;
   }
   // what each number on the stats panel means and where it comes from, on hover

@@ -1323,3 +1323,21 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 .cw2w:not(.cs-wide) .cs2-card > i { display: none; }
 .cw2w:not(.cs-wide) .cs2-card b { font-size: 14px; }
 .cw2w:not(.cs-wide) .cs2-card.arm { align-items: flex-start; padding-bottom: 18px; }
+/* the panel in the user's painted art (18 Nov 2026): the gilt leather frame (public/img/stats/frame.webp, the diamond laid
+   on separately so it isn't stretched), leather inside, painted icons; the panel's inside scrolls, the frame stays */
+.cw2w.side-open .cw-side { display: flex; flex-direction: column; overflow: visible; padding: 0; border-style: solid; border-width: 24px; border-image: url(/img/stats/frame.webp) 56 / 24px stretch; background: #0b0a09 url(/img/stats/leather.webp) center / cover; box-shadow: -10px 10px 30px #000c; }
+.cw2w.side-open .cw-side::before { content: ''; position: absolute; left: 50%; top: -24px; width: 34px; height: 18px; margin-left: -17px; background: url(/img/stats/diamond.webp) center / contain no-repeat; pointer-events: none; }
+.cw2w .cw-side .cw-stats.side { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 6px 2px 2px; scrollbar-width: thin; scrollbar-color: #6a5636 transparent; }
+.cw2w.cs-wide .cw-side { padding: 0; }
+.cw2w .cs2-x { right: 0; top: 0; }
+/* the boxes: a thin gilt double line on dark leather, as in the concept */
+.cw2w .cw-side section { border: 1px solid #8a6d3e; background: #0a0908e6; box-shadow: inset 0 0 0 3px #0a0908, inset 0 0 0 4px #4e3d26, inset 0 0 16px #000; }
+.cw2w .cw-side section h4 { border-bottom-color: #3a2f20; }
+/* painted icons */
+.cw2w .cw-side img.cs2-ic { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 1px 2px #000); }
+.cw2w .cs2-r > i { width: 20px; height: 20px; }
+.cw2w .cw-side section h4 > img.cs2-ic { width: 24px; height: 24px; flex: none; }
+.cw2w .cs2-lc > img.cs2-ic { width: 24px; height: 24px; }
+.cw2w .cs2-card > i { width: 30px; height: 30px; filter: none; }
+.cw2w.cs-wide .cs2-card > i { width: 42px; height: 42px; }
+.cw2w.cs-wide .cs2-card.arm > i { width: 40px; height: 44px; }
