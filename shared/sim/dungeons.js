@@ -3,7 +3,7 @@
 // and they call each other and the rest of it as before.
 import { CAVE, DUNGEONS, baseZone, dungeonOf } from '../dungeon.js';
 import { GATE_HINT, gateCovers } from '../glacier.js';
-import { LEGENDARIES, STONE_DROP, genItem, genPotion, stoneDrops } from '../items.js';
+import { LEGENDARIES, STONE_DROP, dropLevel, genItem, genPotion, stoneDrops } from '../items.js';
 import { cellCenter, lineOfSight, toCell, walkable } from '../path.js';
 import { RIFT } from '../rift.js';
 import { AGENT_RADIUS, CELL, DECOR, ENEMY_SPAWNS, PORTALS, ZONES } from '../world.js';
@@ -129,8 +129,8 @@ export class DungeonsPart {
   // what a broken stone leaves: gold, two items (at least one Rare, and a Unique now and then), potions
   stoneLoot(p, t) {
     const L = t.level, drops = [{ gold: Math.round(rnd(14, 22) * L * (1 + p.S.gf / 100)) }];
-    drops.push({ item: genItem(L, { rarity: Math.random() < 0.1 ? 2 : 1, cls: Math.random() < 0.75 ? p.cls : undefined }) });
-    drops.push({ item: genItem(L, { mf: p.S.mf + 60, cls: Math.random() < 0.6 ? p.cls : undefined }) });
+    drops.push({ item: genItem(dropLevel(p.level), { rarity: Math.random() < 0.1 ? 2 : 1, cls: Math.random() < 0.75 ? p.cls : undefined }) });   // items at the player's level (dropLevel), 18 Nov 2026
+    drops.push({ item: genItem(dropLevel(p.level), { mf: p.S.mf + 60, cls: Math.random() < 0.6 ? p.cls : undefined }) });
     drops.push({ item: genPotion('hp_potion', 2) }); if (Math.random() < 0.5) drops.push({ item: genPotion('mp_potion', 1) });
     drops.push(...this.matDrops(L, [4, 8], 0.15));   // scrap, and now and then a Golden Stone
     drops.push(...this.stoneDrop(STONE_DROP.stone));   // crafting stones
@@ -397,8 +397,8 @@ export class DungeonsPart {
   miniLoot(p, t) {
     const L = t.level, drops = [{ gold: Math.round(rnd(22, 34) * L * (1 + p.S.gf / 100)) }];
     const own = Object.keys(LEGENDARIES).find(k => LEGENDARIES[k].boss === t.kind);   // its own Legendary, now and then
-    drops.push({ item: own && Math.random() < BOSS_LEG_CHANCE.mini ? genItem(L, { leg: own, cls: p.cls }) : genItem(L, { rarity: Math.random() < 0.15 ? 3 : 2, cls: p.cls }) });
-    drops.push({ item: genItem(L, { mf: p.S.mf + 100, cls: Math.random() < 0.7 ? p.cls : undefined }) });
+    drops.push({ item: own && Math.random() < BOSS_LEG_CHANCE.mini ? genItem(dropLevel(p.level), { leg: own, cls: p.cls }) : genItem(dropLevel(p.level), { rarity: Math.random() < 0.15 ? 3 : 2, cls: p.cls }) });   // items at the player's level
+    drops.push({ item: genItem(dropLevel(p.level), { mf: p.S.mf + 100, cls: Math.random() < 0.7 ? p.cls : undefined }) });
     if (Math.random() < 0.5) drops.push({ item: genPotion('hp_potion', 1) });
     drops.push(...this.matDrops(L, [8, 12], 0.3));   // a guardian: some scrap, now and then a Golden Stone
     drops.push(...this.stoneDrop(STONE_DROP.mini));
@@ -407,8 +407,8 @@ export class DungeonsPart {
   bossLoot(p, t) {
     const L = t.level, drops = [{ gold: Math.round(rnd(45, 70) * L * (1 + p.S.gf / 100)) }];
     const own = Object.keys(LEGENDARIES).find(k => LEGENDARIES[k].boss === t.kind);   // the Colossus's own Legendary, now and then
-    drops.push({ item: own && Math.random() < BOSS_LEG_CHANCE.boss ? genItem(L, { leg: own, cls: p.cls }) : genItem(L, { rarity: Math.random() < 0.3 ? 3 : 2, cls: p.cls }) });
-    for (let i = 0; i < 3; i++) drops.push({ item: genItem(Math.max(1, L + Math.floor(rnd(0, 3))), { mf: p.S.mf + 150, cls: Math.random() < 0.7 ? p.cls : undefined }) });
+    drops.push({ item: own && Math.random() < BOSS_LEG_CHANCE.boss ? genItem(dropLevel(p.level), { leg: own, cls: p.cls }) : genItem(dropLevel(p.level), { rarity: Math.random() < 0.3 ? 3 : 2, cls: p.cls }) });   // items at the player's level
+    for (let i = 0; i < 3; i++) drops.push({ item: genItem(dropLevel(p.level), { mf: p.S.mf + 150, cls: Math.random() < 0.7 ? p.cls : undefined }) });
     drops.push({ item: genPotion('hp_potion', 2) });
     drops.push(...this.matDrops(L, [15, 25], 1.5));   // a boss: a pile of scrap, a Golden Stone and half the time another
     drops.push(...this.stoneDrop(STONE_DROP.boss));

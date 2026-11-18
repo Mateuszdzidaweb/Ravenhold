@@ -309,7 +309,7 @@ export const STONES = {
   crown: { name: 'Crownstone', col: '#ff9a4a', glow: 0xd8601a, w: 6, chance: 0.25, desc: 'Makes a Normal item Rare. On a Rare: a 1 in 4 chance to make it Unique, or the stone crumbles.' },
   seal: { name: 'Sealstone', col: '#5ad2c8', glow: 0x1a9a90, w: 4, desc: 'Keeps the one affix you choose and rolls all the others anew.' },
 };
-export const STONE_DROP = { creature: 0.03, elite: 0.15, stone: [3, 5], mini: [3, 4], boss: [5, 8] };   // a creature: the chance of one; the rest: how many
+export const STONE_DROP = { creature: 0.015, elite: 0.07, stone: [2, 3], mini: [1, 2], boss: [3, 4] };   // a creature: the chance of one; the rest: how many. About halved 18 Nov 2026 (was 0.03, 0.15, 3-5, 3-4, 5-8)
 export const genStone = (kind, qty = 1) => ({ uid: newUid(), base: kind, slot: 'stone', cls: 'any', name: STONES[kind].name, rarity: 0, lvl: 1, qty: Math.max(1, Math.min(qty | 0, STONE_STACK)), stats: {}, mods: {}, value: 0 });
 export const pickStone = () => { let r = rand() * Object.values(STONES).reduce((a, S) => a + S.w, 0); for (const [k, S] of Object.entries(STONES)) if ((r -= S.w) <= 0) return k; return 'wyrd'; };
 // n stones of random kinds, as drops: one stack per kind
@@ -466,10 +466,19 @@ export function itemLines(it) {
   return L;
 }
 
-// loot from an enemy of level `elvl`: items within ±3 levels, gold
+// the level of an item a creature drops for a player of level `plvl` (18 Nov 2026, the user: drops near the player's
+// own level, items 3+ above it rare): 5 below to 5 above, most within 2; 3 to 5 above together about 5 in 100
+const DROP_OFFSETS = [[-5, 5], [-4, 7], [-3, 9], [-2, 11], [-1, 12], [0, 13], [1, 9], [2, 6], [3, 2], [4, 1.2], [5, 0.8]];
+const DROP_WSUM = DROP_OFFSETS.reduce((a, [, w]) => a + w, 0);
+export function dropLevel(plvl) {
+  let r = Math.random() * DROP_WSUM;
+  for (const [o, w] of DROP_OFFSETS) { if ((r -= w) < 0) return Math.max(1, plvl + o); }
+  return Math.max(1, plvl);
+}
+// loot from an enemy of level `elvl`: gold by its level; items by the killer's level (`plvl`, dropLevel), else within ±3 of the enemy's
 export const POTION_DROP = 1.2;   // potions drop this many times as often as they used to
 export const GOLD_DROP = 0.6, GEAR_DROP = [0.6, 0.75];   // creatures' gold and gear (normal, elite), lowered 18 Nov 2026
-export function rollLoot(elvl, { elite = false, mf = 0, gf = 0, cls } = {}) {
+export function rollLoot(elvl, { elite = false, mf = 0, gf = 0, cls, plvl = 0 } = {}) {
   const drops = [];
   // a normal creature: 35% gold, 12% an item; an elite: always gold and one item, 25% a second item.
   // Less of it (18 Nov 2026, the user: too many items and too much gold): gold 45% -> 35% of kills and 40% smaller
@@ -477,7 +486,7 @@ export function rollLoot(elvl, { elite = false, mf = 0, gf = 0, cls } = {}) {
   if (Math.random() < (elite ? 1 : 0.35)) drops.push({ gold: Math.max(1, Math.round(R(3, 8) * GOLD_DROP * elvl * (elite ? 3 : 1) * (1 + gf / 100))) });
   const itemChance = elite ? 1 : 0.12, n = elite ? 2 : 1;
   for (let i = 0; i < n; i++) if (Math.random() < (i ? 0.25 : itemChance)) {
-    const ilvl = Math.max(1, elvl + RI(-3, 3));
+    const ilvl = plvl ? dropLevel(plvl) : Math.max(1, elvl + RI(-3, 3));
     if (Math.random() < 0.15) drops.push({ item: genPotion(Math.random() < 0.6 ? 'hp_potion' : 'mp_potion', 1) });
     else if (Math.random() < GEAR_DROP[elite ? 1 : 0]) drops.push({ item: genItem(ilvl, { mf: mf + (elite ? 40 : 0), cls }) });
   }

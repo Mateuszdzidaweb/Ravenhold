@@ -44,7 +44,7 @@ Chests, slots, belts, potions, rarity, affixes, drops, vendors, Uniques, Legenda
   - every enemy has a level, and its stats scale with it
   - a kill drops gold 35% of the time and an item 12% of the time (gear only 60% of those since 18 Nov 2026); an elite always drops gold and an item
   - **Less loot and gold (18 Nov 2026, the user: too many items, too much gold; `GOLD_DROP`, `GEAR_DROP` in `shared/items.js`):** gold from kills drops 45% → 35% of the time and is 40% smaller; gear is 40% rarer from ordinary creatures and 25% rarer from elites; potions and crafting stones drop as before. Measured over 5,000 level-10 kills: per 100 ordinary kills, gold 2,519 → 1,174 and gear 9.9 → 6.2; per 100 elite kills, gold 16,541 → 9,831 and gear 106 → 80. Chests, Rift Stones and bosses are unchanged.
-  - item level is the enemy's level ±3, and 15% of item drops are potions
+  - **item level follows the killer's level** (18 Nov 2026, the user; `dropLevel` in `shared/items.js`): from 5 below to 5 above, most within 2 (about 67%), and 3 to 5 above only about 5 in 100, since those can't be worn yet. It used to be the enemy's level ±3, so weaker enemies dropped gear far below you. Rift Stones, guardians and bosses drop their items the same way; gold and forging materials still follow the enemy's level. 15% of item drops are potions
   - captains are elite: guaranteed gold and one or two items with better rarity
 - **On the ground:** loot lies there for 3 minutes as a small model with a label coloured by rarity; uniques and legendaries also get a light pillar. Click the label to walk over and pick it up.
 - **Dropping:** drag an item from the bag onto the ground.
