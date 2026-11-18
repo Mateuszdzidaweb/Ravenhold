@@ -25,11 +25,17 @@ export async function loadModels(onProgress) {
     }).catch(err => console.warn('model failed', id, err)));
   }
   // town buildings (Blender kit, Dark fantasy only): one file, a top-level node per building id
-  if (index.buildings && THEME.id === 'dark') jobs.push(loader.loadAsync(index.buildings.file).then(g => {
+  if (index.buildings && THEME.id === 'dark') jobs.push(loader.loadAsync(index.buildings.file).then(async g => {
     for (const o of g.scene.children) {
       o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; if (m.material.map) m.material.map.anisotropy = 8; } });
       MODELS.buildings[o.name.replace(/\.\d+$/, '')] = o;
     }
+    // test switch (18 Nov 2026): ?meshyhouse in the address puts the Meshy-made house in place of the kit's houseC, to compare
+    if (new URLSearchParams(location.search).has('meshyhouse')) try {
+      const h = await loader.loadAsync('/models/house_meshy.glb'), n = h.scene.children[0];
+      n.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; if (m.material.map) m.material.map.anisotropy = 8; } });
+      MODELS.buildings.houseC = n;
+    } catch (err) { console.warn('meshy house failed', err); }
     onProgress?.('buildings');
   }).catch(err => console.warn('buildings failed', err)));
   await Promise.all(jobs);

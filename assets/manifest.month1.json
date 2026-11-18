@@ -621,6 +621,13 @@
       "polycount": 10000,
       "prompt": "a cursed rift stone: a massive jagged monolith of dark basalt rock, broad and chunky, split open down the middle by deep wide cracks, clusters of sharp glowing crystal shards bursting out of the cracks and out of its top, angular fractured faces, heavy broken chunks around its foot, a few loose rock fragments hovering just above it, ancient carved rune marks on its faces, ominous, single object, no base, no plinth, dark fantasy game prop",
       "model": "meshy-7.1"
+    },
+    {
+      "id": "house_meshy",
+      "height": 9.5,
+      "polycount": 20000,
+      "model": "meshy-7.1",
+      "prompt": "a single two-storey medieval half-timbered townhouse, rectangular footprint about 9 by 8 metres, rough rubble-stone ground floor with a heavy plank wooden door and small shuttered windows, jettied upper floor overhanging on carved wooden brackets, dark oak timber framing with diagonal braces and limewashed plaster panels, steep gabled clay-tile roof with mossy patches, a stone chimney, one dormer window, wooden shutters and a flower box, weathered and lived-in, complete building, game building asset"
     }
   ],
   "later_enemies_humanoid": [

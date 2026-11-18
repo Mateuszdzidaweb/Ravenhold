@@ -174,3 +174,10 @@ Leave out the IDs to run the whole list. Each asset is resumable: re-running nev
 - Finished: textures (10), rig (5), idle (#0) and talk (#313 "Talk with Hands Open") each, plus Oswin's work loop (#128 "Heavy Hammer Swing"): 192 credits.
 - Packed with `TEX_MAX=512` (textures 512 px: 0.4-0.5 MB each); the three townsfolk were packed again the same way.
 - **Spent:** 372 credits; balance 786.
+
+## Test house, Meshy against the Blender kit (18 Nov 2026)
+
+- `house_meshy` (prop, meshy-7.1, 20,000-triangle target): a two-storey half-timbered townhouse, to compare with the Blender kit's houseC. Shape (20) shown to the user and textured at their word (10).
+- `tools/blender_meshy_house.py` joins it, cuts off the round ground disc it stood on, turns its door north and scales it to houseC's plot (6.3 x 8 m, 8.3 m tall; Meshy made it tall and narrow), with textures at 1024 px: `public/models/house_meshy.glb` (1.5 MB, 17,900 triangles against houseC's 5,700).
+- In the game only with `?meshyhouse` in the address (`src/render/models.js`), in place of houseC. Side by side: its shapes are livelier (crossing gables, uneven walls), but its textures are soft up close (blurry plaster, flat black timbers, smeared tiles) and its bright, clean colours stand out from the gritty photo-scanned street.
+- **Spent:** 30 credits; balance 592.
