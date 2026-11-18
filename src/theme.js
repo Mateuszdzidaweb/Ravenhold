@@ -18,7 +18,7 @@ export const THEMES = {
   dark: {
     id: 'dark', label: 'Dark fantasy', sub: 'gritty · hard light · close action camera',
     camera: { type: 'persp', fov: 34, pitch: 0.92, yaw: Math.PI / 4, dist: 16.5, zoomMin: 0.72, zoomMax: 1.75 },
-    cobbleScale: 2.7, aa: true, sharpen: 0.32,
+    cobbleScale: 3.8, aa: true, sharpen: 0.32,
     day: { sun: C(0xffeed4), sunI: 5.0, hemiS: C(0xa8b8d4), hemiG: C(0x5a4a3a), hemiI: 1.05, fog: C(0x7a7468), env: 0.5, exp: 1.0 },
     // night (brightened 14 Nov 2026: the wilds were near black, ~2% screen brightness against 15% at noon): a strong
     // silver-blue moon, a clear blue sky light, and more exposure, so it reads as moonlight, not darkness
@@ -28,7 +28,7 @@ export const THEMES = {
     sunDir: [30, 30, 4], shadowRadius: 1, fogRange: [50, 110],
     grade: { sat: 0.8, contrast: 1.12, vignette: 0.55, warm: 1.06, teal: 0.08 },
     ao: 1.0, bloom: [0.55, 0.5, 0.9],
-    tex: { grim: true }, normalMaps: true,
+    tex: { grim: true, photoCobble: true }, normalMaps: true,
     world: { grass: 0.85, clutter: true, banners: true, dust: true,
       roofs: [0x4b4f55, 0x5c4b40, 0x41454c, 0x664a3a, 0x50504c], plasterL: [0.6, 0.72], plasterS: 0.08, stoneTint: 0x9a9286 },
     desat: 0.45,

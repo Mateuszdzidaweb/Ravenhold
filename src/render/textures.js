@@ -55,49 +55,48 @@ function paint(size, fn, nStrength = 3) {
 // tileable jittered-grid voronoi: returns [F1, F2, cellId]
 function voronoi(u, v, n, jitter = 0.8, sx = 1) {
   const x = u * n * sx, y = v * n, xi = Math.floor(x), yi = Math.floor(y);
-  let f1 = 9, f2 = 9, id = 0, ox = 0, oy = 0; const nx = Math.round(n * sx);
+  let f1 = 9, f2 = 9, id = 0; const nx = Math.round(n * sx);
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
     const cx = xi + i, cy = yi + j, wx = ((cx % nx) + nx) % nx, wy = ((cy % n) + n) % n;
     const hsh = PERM[(PERM[wx & 255] + wy) & 511], hsh2 = PERM[(hsh + 71) & 511];
     const px = cx + 0.5 + (hsh / 255 - 0.5) * jitter, py = cy + 0.5 + (hsh2 / 255 - 0.5) * jitter;
     const d = Math.hypot((x - px) / 1, y - py);
-    if (d < f1) { f2 = f1; f1 = d; id = hsh * 7 + hsh2; ox = x - px; oy = y - py; } else if (d < f2) f2 = d;
+    if (d < f1) { f2 = f1; f1 = d; id = hsh * 7 + hsh2; } else if (d < f2) f2 = d;
   }
-  return [f1, f2, id, ox, oy];
+  return [f1, f2, id];
 }
 
 export function makeTextures(opts = {}) {
   const T = {}; const G = !!opts.grim;
 
   // cobblestone: rounded setts with dark mortar and moss in the joints
-  if (G) T.cobble = paint(1024, (u, v) => {
-    // worn field stones, redone 18 Nov 2026 from the user's concept: irregular stones of mixed sizes (the cell grid is
-    // warped), each its own grey, brown or tan with a slight tilt from its own centre; domed and worn smooth on top,
-    // darkening into deep joints of dark grit with a little moss. Height drives the normal map.
-    const N = 9, wu = u + (fbm(u, v, 4, 3) - 0.5) * 0.04, wv = v + (fbm(u + 0.37, v + 0.71, 4, 3) - 0.5) * 0.04;
-    const [f1, f2, id, ox, oy] = voronoi(wu, wv, N, 0.95);
-    const edge = f2 - f1, r1 = (id % 97) / 97, r2 = ((id * 7) % 31) / 31, r3 = ((id * 13) % 17) / 17, r4 = ((id * 29) % 23) / 23;
-    // distance in from the stone's rim: the cell's edge, rounded off by a radius of its own, so stones are pebble-round
-    const e = Math.min(edge * 0.5, 0.64 + r3 * 0.12 - f1);
-    const stone = smooth(0.006, 0.026, e);
-    const R = 0.64 + r3 * 0.12, dome = (1 - Math.pow(clamp(f1 / R), 3)) * smooth(0.0, 0.06, e);   // a smooth round crown (from the centre, so no creases), dropping steeply at the rim
-    const a = r4 * 6.283, tilt = (Math.cos(a) * ox + Math.sin(a) * oy) * (0.15 + r2 * 0.25);
-    const n = fbm(u, v, 32, 4), mot = fbm(u + 0.21, v + 0.53, 16, 4), fine = vnoise(u * 420, v * 420, 420), pit = vnoise(u * 160, v * 160, 160);
-    // the stone's colour: one of six field-stone tones, nudged towards a neighbour tone
-    const P = [[0.44, 0.41, 0.37], [0.47, 0.40, 0.32], [0.52, 0.47, 0.39], [0.36, 0.33, 0.30], [0.41, 0.39, 0.36], [0.45, 0.38, 0.31]];
-    const k = Math.floor(r1 * 6), c1 = P[k], c2 = P[(k + 1 + Math.floor(r3 * 4)) % 6], m = r2 * 0.35;
-    let sh = (0.88 + r3 * 0.22) * (0.86 + (mot - 0.5) * 0.5) * (0.94 + (fine - 0.5) * 0.18);
-    sh *= 0.62 + 0.5 * dome;                                                   // baked occlusion towards the joints
-    sh += smooth(0.75, 1, dome) * 0.06 * (0.5 + r2);                           // crowns polished by feet
-    if (pit > 0.84) sh *= 1 - smooth(0.84, 0.92, pit) * 0.22;                  // a few chips and pits
-    let r = (c1[0] * (1 - m) + c2[0] * m) * sh, g = (c1[1] * (1 - m) + c2[1] * m) * sh, b = (c1[2] * (1 - m) + c2[2] * m) * sh;
-    // the joints: dark grit, mossy in places
-    const moss = smooth(0.52, 0.68, fbm(u + 0.3, v + 0.1, 4, 3)) * 0.8, j = 0.7 + n * 0.6;
-    const jr = (0.085 * (1 - moss) + 0.085 * moss) * j, jg = (0.075 * (1 - moss) + 0.1 * moss) * j, jb = (0.065 * (1 - moss) + 0.05 * moss) * j;
-    r = r * stone + jr * (1 - stone); g = g * stone + jg * (1 - stone); b = b * stone + jb * (1 - stone);
-    const hgt = stone * (0.22 + dome * 0.6 + tilt * 0.35) + (1 - stone) * 0.03 + (n - 0.5) * 0.05 + (fine - 0.5) * 0.025 - smooth(0.84, 0.92, pit) * 0.03;
-    return [r, g, b, hgt];
-  }, 5);
+  // Dark fantasy: a photo-scanned street (Poly Haven's "Cobblestone Floor 08" by Rob Tuytel, CC0; 2 m square), its colour
+  // darkened and warmed towards the user's concept (18 Nov 2026). Shrunk to 1024 px webp in public/img/ground/ (690 KB).
+  // The loader hands back the textures at once and fills them when the files arrive.
+  if (opts.photoCobble) {
+    const tl = new THREE.TextureLoader(), photo = (url, srgb) => { const t = tl.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+    T.cobble = { map: photo('/img/ground/cobble_c.webp', true), normal: photo('/img/ground/cobble_n.webp'), bump: photo('/img/ground/cobble_h.webp') };
+  }
+  else if (G) T.cobble = paint(1024, (u, v) => {   // High fantasy keeps its original painted cobbles
+    // rounded setts: polygon cells with their corners eaten away, domed crowns, a random tilt per stone,
+    // grit packed in the joints. Height drives the normal map, so the sun rakes across every stone.
+    const N = 12, [f1, f2, id] = voronoi(u, v, N, 0.85);
+    const edge = f2 - f1;
+    const round = 1 - smooth(0.42, 0.62, f1);                   // cut corners -> rounded outline
+    const stone = smooth(0.015, 0.07, edge) * round;
+    const dome = Math.sqrt(Math.max(0, Math.min(1, edge / 0.34))) * (1 - Math.pow(Math.min(1, f1 / 0.62), 2) * 0.6);
+    const a = (id % 360) * 0.01745, tilt = ((id * 31) % 100) / 100 * 0.25;
+    const tiltH = (Math.cos(a) * ((u * N) % 1) + Math.sin(a) * ((v * N) % 1)) * tilt;
+    const n = fbm(u, v, 64, 4), n2 = fbm(u + 0.7, v + 0.3, 8, 4), fine = vnoise(u * 400, v * 400, 400);
+    const tint = (id % 97) / 97, warm = ((id * 7) % 31) / 31, dk = ((id * 13) % 17) / 17;
+    let base = 0.3 + tint * 0.17 - (dk < 0.15 ? 0.1 : 0) + (n - 0.5) * 0.12 + (fine - 0.5) * 0.06;
+    base *= 0.72 + 0.36 * dome;
+    base *= 0.85 + 0.2 * (1 - smooth(0.5, 0.8, n2));
+    let r = base * (1.12 + warm * 0.1), g = base * 1.0, b = base * (0.84 - warm * 0.08);
+    const gap = 0.13 + n * 0.07, sand = [gap * 1.3, gap * 1.1, gap * 0.8];
+    r = r * stone + sand[0] * (1 - stone); g = g * stone + sand[1] * (1 - stone); b = b * stone + sand[2] * (1 - stone);
+    return [r, g, b, stone * (0.2 + dome * 0.6 + tiltH) + (1 - stone) * 0.05 + (n - 0.5) * 0.06 + (fine - 0.5) * 0.03];
+  }, 3.5);
   else T.cobble = paint(512, (u, v) => {
     const [f1, f2, id] = voronoi(u, v, 14, 0.75);
     const edge = f2 - f1, stone = smooth(0.04, 0.16, edge);

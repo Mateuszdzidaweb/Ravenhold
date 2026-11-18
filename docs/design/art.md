@@ -47,7 +47,7 @@ In order: scene → ground-truth ambient occlusion (strength 1.0) → bloom (0.5
 | Vignette | 0.55 | Draws the eye to the hero |
 | Film grain | ±0.6% | Hides banding in dark gradients |
 
-Cobblestones are drawn at 2.7 m per texture tile, 9 stones across, so a stone is about 30 cm. Grass is an olive moor grass whose blades aren't lit straight from above, so it doesn't glare white under the top-down camera.
+Cobblestones are drawn at 3.8 m per texture tile (Dark fantasy's photo scan; High fantasy 2.7 m). Grass is an olive moor grass whose blades aren't lit straight from above, so it doesn't glare white under the top-down camera.
 
 Characters and props are a further **45% desaturated** (`desat: 0.45`) so the hero's red and the UI gold stay the only strong colours.
 
@@ -64,9 +64,9 @@ Characters and props are a further **45% desaturated** (`desat: 0.45`) so the he
 | Life / mana | `#9a0606` red, `#12389a` blue |
 
 ### 2.5 Surfaces and textures
-All textures are currently painted by code at load time (`src/render/textures.js`, dark mode `grim: true`). Every surface gets a **normal map** made from its height data, so hard light picks out relief.
+Textures are painted by code at load time (`src/render/textures.js`, dark mode `grim: true`), except Dark fantasy's photo-scanned cobblestones. Every surface gets a **normal map** made from its height data, so hard light picks out relief.
 
-- **Cobblestones (the signature surface):** redone 18 Nov 2026 from the user's concept. Irregular field stones of mixed sizes (a warped cell grid, 9 stones across a 2.7 m tile, so about 30 cm each), each one of six warm grey, brown and tan tones. Each has a smooth round crown, worn lighter on top, with a slight tilt from its own centre, and drops steeply at the rim into thin joints of dark grit with a little moss. A few chips and pits. 1024 px, height-derived normal map. Painting it adds about 0.17 s to loading; nothing per frame.
+- **Cobblestones (the signature surface):** since 18 Nov 2026 Dark fantasy uses a **photo scan**, Poly Haven's *Cobblestone Floor 08* by Rob Tuytel (CC0), chosen with the user to match their concept: rounded, irregular stones with dark grit joints. Its colour is darkened and warmed towards the concept's brown-grey street (`cobble_c.webp`); the normal map (`cobble_n.webp`, already in our shader's convention) and height (`cobble_h.webp`, which also breaks up the street edges) are as scanned. 1024 px webp in `public/img/ground/`, 690 KB together; the 2 K originals aren't kept in the repo. The scan is 2 m square, drawn at 3.8 m a tile so the stones match the concept's size. Loading is faster than painting the old texture. High fantasy keeps its painted cobbles.
 - **Plaster:** stained, with drip marks; patches have fallen away to show the stone underneath.
 - **Stone blocks:** darker, irregular, with weathered mortar.
 - **Ground blending:** cobbles, packed dirt and grass are blended per pixel from a painted mask with noisy edges. Hard edges between materials are not allowed.
