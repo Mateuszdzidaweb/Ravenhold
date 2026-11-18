@@ -85,6 +85,11 @@ export const TREE_VERSION = 3;   // the passive tree's shape; a save from an old
 export const SCALE_NEAR = 22;   // m: an idle creature takes the level of the nearest player this close (see scaleTo)
 // every creature has 10% less life than its table says (13 Nov 2026, with weapons 10% stronger: fights were too long)
 export const ENEMY_HP = 0.9;
+// how a creature grows each level above 1 (18 Nov 2026, the user: creatures got too strong with the level scaling; the
+// player should outgrow them). Was +30% life, +18% damage and 3 armour a level; now a level-30 creature has about half
+// the life and two thirds the damage it had, so an archer kills one about as fast at 30 as at 1 before passives and
+// better gear, and takes longer to wear down
+export const ENEMY_GROW = { hp: 0.13, dmg: 0.10, armor: 2 };
 // each boss's own fight (milestone 2): the method that runs its abilities while it fights; true = it acted this tick.
 // The Hollow King: slam, charge, calling its pack. The Glacial Colossus (milestone 3): three phases (COLOSSUS)
 export const BOSS_AI = { rime_caster: 'tickCaster', hollow_king: 'tickHollow', frost_colossus: 'tickColossus', crystal_matron: 'tickMatron', bridge_warden: 'tickWarden', pale_herald: 'tickHerald' };

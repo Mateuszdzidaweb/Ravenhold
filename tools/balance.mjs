@@ -6,6 +6,7 @@
 import { Sim, TICK } from '../shared/sim.js';
 import { ACTIVE, PATHS, PATH_LEVELS, aimOf, maxRank } from '../shared/skills.js';
 import { genItem } from '../shared/items.js';
+import { ENEMY_GROW } from '../shared/sim/common.js';
 
 const SECONDS = 12, RUNS = 6;
 
@@ -20,7 +21,7 @@ function fight(s, lvl, rank, pack) {
   // skills used up close (Frost Nova, and Flame Vault as an escape) are measured with the enemies close by
   const n = pack ? 4 : 1, foes = [], near = S.kind === 'selfAoe' || S.kind === 'vault', d0 = near ? 2.5 : 7;
   for (let i = 0; i < n; i++) {
-    const e = { ...tmpl, id: 'f' + i, hitQ: [], fx: null, path: [], level: lvl, armor: 3 * lvl };
+    const e = { ...tmpl, id: 'f' + i, hitQ: [], fx: null, path: [], level: lvl, armor: ENEMY_GROW.armor * lvl };
     Object.assign(e, { x: p.x + d0 + (i % 2) * 1.1, z: p.z + Math.floor(i / 2) * 1.1, hp: 1e6, maxHp: 1e6, aggro: null, atkCd: 99, wanderT: 99, returning: false });
     e.home = { x: e.x, z: e.z }; sim.ents.set(e.id, e); foes.push(e);
   }
