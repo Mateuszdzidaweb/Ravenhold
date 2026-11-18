@@ -494,6 +494,12 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       help.insertAdjacentHTML('beforeend', `<span class="ui-size lootf" title="Which gear lying on the ground shows its name: everything, Rare and better, or Unique and better. Gold, potions, stones and quest items always show. Hold Alt to see everything."><em>· Loot</em>${F.map(([k, n]) => `<button data-f="${k}">${n}</button>`).join('')}</span>`);
       help.querySelectorAll('.lootf button').forEach(b2 => b2.onclick = () => { markF(b2.dataset.f); try { localStorage.setItem('rh-loot', b2.dataset.f); } catch {} dispatchEvent(new CustomEvent('rh-loot', { detail: b2.dataset.f })); });
       markF(f0); }
+    // creature names (18 Nov 2026): only when needed (hurt, pointed at, targeted), or every creature near you; passive ones in yellow
+    if (help && !help.querySelector('.namesf')) { let n0 = 'need'; try { n0 = localStorage.getItem('rh-names') || 'need'; } catch {}
+      const N = [['need', 'When needed'], ['all', 'Show all']], markN = k => help.querySelectorAll('.namesf button').forEach(b2 => b2.classList.toggle('sel', b2.dataset.n === k));
+      help.insertAdjacentHTML('beforeend', `<span class="ui-size namesf" title="Creature names: only when hurt, pointed at or targeted, or every creature near you. Passive ones (they leave you alone until attacked) show in yellow."><em>· Names</em>${N.map(([k, n]) => `<button data-n="${k}">${n}</button>`).join('')}</span>`);
+      help.querySelectorAll('.namesf button').forEach(b2 => b2.onclick = () => { markN(b2.dataset.n); try { localStorage.setItem('rh-names', b2.dataset.n); } catch {} dispatchEvent(new CustomEvent('rh-names', { detail: b2.dataset.n })); });
+      markN(n0); }
     // the item guide (17 Nov 2026, /guide: what every item does), in a new tab so the game keeps running; Dark fantasy only
     const helpLine = tl?.querySelector('.help');
     if (helpLine && THEME.id === 'dark' && !helpLine.querySelector('.guide-lnk')) helpLine.insertAdjacentHTML('beforeend', `<a class="guide-lnk" href="/guide" target="_blank" rel="noopener" title="What every item, affix, stone and potion does">· Item guide ↗</a>`);

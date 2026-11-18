@@ -494,6 +494,9 @@ document.addEventListener('pointerout', e => { const card = e.target.closest?.('
 ui.state.onTownPortal = () => townPortalKey();
 // spoken NPC dialogue (Dark fantasy, 18 Nov 2026; src/audio/voice.js)
 const voice = DARK_UI ? createVoices({ snd }) : null;
+// creature names: Settings → Names (src/ui/game-ui.js); 'all' shows every creature near you
+const SHOW_NAMES = { all: false }; try { SHOW_NAMES.all = localStorage.getItem('rh-names') === 'all'; } catch {}
+addEventListener('rh-names', e => { SHOW_NAMES.all = e.detail === 'all'; });
 // sound and music volume, in the Help line (H); remembered in this browser
 { const help = ui.settingsEl || document.querySelector('.help');   // Dark fantasy: in the Esc menu's Settings
   if (help && !help.querySelector('.snd-ctl')) {
@@ -884,12 +887,15 @@ function frame(now = performance.now()) {
     if (v.wardOn && !wardOn && DARK && v.zone === myZone) { fx.frost.shards(headPos(v, 1.0), new THREE.Vector3(1, 0, 0), 1.6, Math.PI, 18); snd.play('shatter', v, { gain: 0.6 }); }
     v.wardOn = wardOn; v.c.setWard?.(wardOn);
     if (sp > 3 && v.c.root.visible && myZone === 'town') { v.stepT -= dt; if (v.stepT <= 0) { fx.dust(v.c.root.position); v.stepT = 0.18; } }
-    const show = v.c.root.visible && (v.d.k === 'player' || v.c.rift || v.d.hp < v.d.mhp || hover?.view === v || targetId === v.d.id) && v.d.hp > 0;
+    const allNames = SHOW_NAMES.all && v.d.k !== 'player' && mv && (v.x - mv.x) ** 2 + (v.z - mv.z) ** 2 < 900;   // Settings → Names: Show all (within 30 m)
+    const show = v.c.root.visible && (v.d.k === 'player' || v.c.rift || v.d.hp < v.d.mhp || hover?.view === v || targetId === v.d.id || allNames) && v.d.hp > 0;
     v.el.style.display = show ? 'block' : 'none';
     if (show) {
       const [sx, sy] = toScreen(headPos(v, d2label(v.d.k)));
       v.el.style.left = sx + 'px'; v.el.style.top = sy + 'px';
-      v.nm.textContent = v.d.k === 'player' ? `${v.d.n}  ·  ${v.d.lv}${v.d.pvp ? '  ⚔' : ''}` : `${dname(v.d)}  ·  ${v.d.lv}`; v.hpb.style.width = (v.d.hp / v.d.mhp * 100) + '%';
+      const txt = v.d.k === 'player' ? `${v.d.n}  ·  ${v.d.lv}${v.d.pvp ? '  ⚔' : ''}` : `${dname(v.d)}  ·  ${v.d.lv}`; if (txt !== v.nmText) { v.nm.textContent = txt; v.nmText = txt; }
+      const calm = v.d.k !== 'player' && v.d.k !== 'escort' && !v.d.ag && !v.c.rift; if (calm !== v.calm) { v.el.classList.toggle('calm', calm); v.calm = calm; }   // passive creatures' names in yellow
+      v.hpb.style.width = (v.d.hp / v.d.mhp * 100) + '%';
       v.hpw.style.display = v.d.k === 'player' && v.d.hp >= v.d.mhp ? 'none' : 'block';
     }
     if (v.bubble) {

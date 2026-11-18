@@ -1674,3 +1674,5 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 .world-dark .hb-info { right: -13px; bottom: calc(100% + 13px + 8px); width: calc(100% + 26px); }
 /* never wider than the window: the bar's scale is capped by --hbfit (set in game-ui.js from the window and the bar's own width) */
 .world-dark .hudbar { transform: translateX(-50%) scale(min(var(--hs), var(--hbfit, 9))); }
+/* passive creatures (they leave you alone until attacked): names in yellow (18 Nov 2026) */
+.theme-dark .lbl.enemy.calm .nm { color: #ffd84a; border-color: #6a5a1a; }

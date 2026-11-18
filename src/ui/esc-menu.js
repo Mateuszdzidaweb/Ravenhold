@@ -6,7 +6,7 @@
 //   Log out                the log-in page
 // Leaving reloads the page (landing.leaveGame); the server saves the character when the connection closes. While the menu
 // is open the game's other keys are ignored (src/main.js).
-const LABELS = { '· Sound': 'Volume', 'Sound': 'Volume', '· Graphics': 'Graphics', '· UI size': 'Interface size', '· Loot': 'Loot labels' };
+const LABELS = { '· Sound': 'Volume', 'Sound': 'Volume', '· Graphics': 'Graphics', '· UI size': 'Interface size', '· Loot': 'Loot labels', '· Names': 'Names' };
 const ICON = {
   play: '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7zm8.4 4.6l1.6 1.2-1.8 3.2-1.9-.7a7.6 7.6 0 01-1.7 1l-.3 2h-3.6l-.3-2a7.6 7.6 0 01-1.7-1l-1.9.7-1.8-3.2 1.6-1.2a7.5 7.5 0 010-2l-1.6-1.2 1.8-3.2 1.9.7a7.6 7.6 0 011.7-1l.3-2h3.6l.3 2a7.6 7.6 0 011.7 1l1.9-.7 1.8 3.2-1.6 1.2a7.5 7.5 0 010 2z" fill="currentColor"/></svg>',
