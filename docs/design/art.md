@@ -81,6 +81,10 @@ Late-medieval to early-modern harbour town, worn and lived-in (`buildHouse` in `
 - Stone town walls with battlements, round towers and a gatehouse arch with red banners.
 - The tavern (The Drowned Raven) has a hanging sign, a lantern, and an interior with the front walls cut away.
 - **Photo-scanned surfaces (18 Nov 2026, Dark fantasy):** the Blender kit (`tools/blender_buildings.py`) dresses the buildings in Poly Haven scans (CC0), chosen with the user: rubble stone `castle_wall_slates`, plaster `plastered_wall` (with rain streaks, grime and damp patches added), beams `wood_planks_dirt` (turned so the grain runs along the beam), doors and shutters `medieval_wood`, tile roofs `roof_09`, the hall's slate `roof_slates_02`. `tools/building_textures.py` tones them (brightness and saturation the game's per-building roof and plaster tints expect) into 1024 px JPGs in `assets/tex/buildings/`; the 2 K originals aren't kept. Surfaces without a scan keep the kit's painted textures. `buildings.glb` grew from 4.1 to 7.7 MB.
+- **Detail pass (18 Nov 2026, Dark fantasy kit):**
+  - **Roofs:** dormer windows on the bigger roofs (glass lit at night like the rest), exposed rafter ends under every eave, and on unjettied houses an iron gutter with a downpipe and spout.
+  - **Walls:** dressed stone lintels with keystones over windows in stone walls, tiled canopies on struts over doors (not on jettied houses), hanging shop signs on iron brackets at the merchant and the smithy, and ivy climbing some stone ground floors (single two-sided leaf cards, to keep it cheap).
+  - **Cost:** the town's buildings went from 53k to 65k triangles; `buildings.glb` 8.5 MB.
 - **Street clutter is required:** sacks, crates, barrels and firewood along the walls, and loose stones on the cobbles. An empty street reads as unfinished.
 
 ### 2.7 Vegetation

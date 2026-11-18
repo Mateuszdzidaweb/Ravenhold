@@ -133,7 +133,7 @@ SPEC = {'stone': (tex_stone, 2.2, 0.9, 0, 6), 'plaster': (tex_plaster, 3.0, 0.95
         'wood': (tex_planks, 1.0, 0.8, 0, 4), 'roof': (lambda: tex_tiles(False), 1.6, 0.8, 0, 8), 'slate': (lambda: tex_tiles(True), 1.4, 0.6, 0, 8),
         'iron': (tex_iron, 0.5, 0.45, 0.8, 1), 'clock': (tex_clock, 0, 0.7, 0, 1),
         'glass': (None, 1, 0.08, 0.5, 0), 'glassLit': (None, 1, 0.1, 0.4, 0), 'dark': (None, 1, 1.0, 0, 0), 'flowers': (None, 1, 0.8, 0, 0), 'leaves': (None, 1, 0.85, 0, 0)}
-FLATC = {'glass': (0.035, 0.045, 0.05), 'glassLit': (0.05, 0.045, 0.035), 'dark': (0.012, 0.01, 0.009), 'flowers': (0.6, 0.12, 0.1), 'leaves': (0.12, 0.2, 0.07)}
+FLATC = {'glass': (0.035, 0.045, 0.05), 'glassLit': (0.05, 0.045, 0.035), 'dark': (0.012, 0.01, 0.009), 'flowers': (0.6, 0.12, 0.1), 'leaves': (0.06, 0.11, 0.035)}
 # Photo scans (Poly Haven, CC0; toned by tools/building_textures.py into assets/tex/buildings/, 18 Nov 2026) replace the
 # painted textures for these surfaces: (metres per repeat, normal strength)
 PHOTO = {'stone': (2.5, 1.0), 'plaster': (2.0, 0.8), 'timber': (1.6, 1.0), 'wood': (1.6, 1.0), 'roof': (3.0, 1.0), 'slate': (2.4, 1.0)}
@@ -161,6 +161,7 @@ def material(key):
         tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = image(key + '_n', normal_from(h, nk), True)
         nm = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(tn.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], p.inputs['Normal'])
     else: p.inputs['Base Color'].default_value = (*FLATC[key], 1)
+    if key == 'leaves': m.use_backface_culling = False   # ivy leaves are single cards, seen from either side
     return m
 
 # ------------------------------------------------------------------ geometry
@@ -183,6 +184,11 @@ class Mesh:
             for g in r['geom']:
                 if isinstance(g, bmesh.types.BMFace): g.material_index = self.mi(mat)
         return f
+    def quad(self, M, c, w, h, mat, rot=None):
+        """A single flat card (two triangles) in the local XZ plane, facing local +Y: for leaves (its material is two-sided)."""
+        T = M @ Matrix.Translation(c) @ (rot or Matrix.Identity(4))
+        vs = [self.bm.verts.new(T @ Vector(p)) for p in ((-w / 2, 0, -h / 2), (w / 2, 0, -h / 2), (w / 2, 0, h / 2), (-w / 2, 0, h / 2))]
+        self.bm.faces.new(vs).material_index = self.mi(mat)
     def cyl(self, M, c, r, h, mat, seg=10, rot=None):
         T = Matrix.Translation(c) @ (rot or Matrix.Identity(4))
         res = bmesh.ops.create_cone(self.bm, cap_ends=True, segments=seg, radius1=r, radius2=r, depth=h, matrix=M @ T)
@@ -215,11 +221,13 @@ def rotZ(a): return Matrix.Rotation(a, 4, 'Z')
 def rotX(a): return Matrix.Rotation(a, 4, 'X')
 
 # ------------------------------------------------------------------ parts
-def window(m, M, a, y, rnd, lit, shutters=True, flower=False, big=False):
+def window(m, M, a, y, rnd, lit, shutters=True, flower=False, big=False, stone_wall=False):
     w, h = (0.95, 1.35) if not big else (1.1, 1.8)
     m.box(M, (a, 0.0, y), (w - 0.1, 0.04, h - 0.1), 'glassLit' if lit else 'glass')  # panes
     for dx in (-w / 2, w / 2): m.box(M, (a + dx, 0.05, y), (0.1, 0.14, h + 0.1), 'timber')
-    m.box(M, (a, 0.05, y + h / 2), (w + 0.2, 0.16, 0.12), 'timber')                   # lintel
+    if stone_wall:   # a dressed stone lintel with a keystone (detail pass, 18 Nov 2026)
+        m.box(M, (a, 0.07, y + h / 2 + 0.12), (w + 0.55, 0.2, 0.3), 'stone'); m.box(M, (a, 0.1, y + h / 2 + 0.16), (0.28, 0.24, 0.4), 'stone')
+    else: m.box(M, (a, 0.05, y + h / 2), (w + 0.2, 0.16, 0.12), 'timber')                   # lintel
     m.box(M, (a, 0.04, y), (0.05, 0.08, h - 0.1), 'timber'); m.box(M, (a, 0.04, y + h * 0.12), (w - 0.1, 0.08, 0.05), 'timber')   # mullion + transom
     m.box(M, (a, 0.12, y - h / 2 - 0.05), (w + 0.3, 0.26, 0.1), 'stone')              # sill
     if shutters:
@@ -244,6 +252,60 @@ def door(m, M, a, portal, style):
         m.box(M, (a, -0.01, 1.28), (1.32, 0.08, 2.55), 'wood')
         for z in (0.5, 1.3, 2.1): m.box(M, (a - 0.05, 0.04, z), (1.1, 0.03, 0.07), 'iron')
         m.cyl(M, (a + 0.45, 0.06, 1.2), 0.06, 0.04, 'iron', 8, rot=rotX(PI / 2))
+
+# ---- detail pass (18 Nov 2026): canopies, signs, ivy, rafter ends, gutters, dormers
+SIGNS = {'merchant', 'smithy'}
+def canopy(m, M, a):
+    """A small tiled pent roof on two brackets over the door."""
+    m.box(M, (a, 0.48, 3.12), (2.5, 1.05, 0.07), 'roof', rot=rotX(-0.38))
+    m.box(M, (a, 0.97, 2.93), (2.55, 0.08, 0.16), 'timber')
+    for dx in (-1.05, 1.05):
+        m.box(M, (a + dx, 0.42, 2.78), (0.1, 0.1, 0.95), 'timber', rot=rotX(-0.85))   # diagonal strut
+        m.box(M, (a + dx, 0.45, 3.0), (0.1, 0.9, 0.1), 'timber')
+def shop_sign(m, M, a, z):
+    """An iron bracket out from the wall with a board hanging on two chains."""
+    m.box(M, (a, 0.55, z), (0.06, 1.1, 0.06), 'iron'); m.box(M, (a, 0.3, z - 0.28), (0.05, 0.05, 0.6), 'iron', rot=rotX(0.75))
+    for dy in (0.32, 0.9): m.box(M, (a, dy, z - 0.14), (0.02, 0.02, 0.28), 'iron')
+    m.box(M, (a, 0.61, z - 0.6), (0.06, 0.82, 0.58), 'wood'); m.box(M, (a, 0.61, z - 0.3), (0.08, 0.86, 0.05), 'timber')
+def ivy(m, M, L, rnd):
+    """A patch of ivy climbing from the ground near one corner of the wall."""
+    cx = rnd.choice((-1, 1)) * (L / 2 - rnd.uniform(0.6, 1.4)); top = rnd.uniform(2.2, 4.2)
+    stems = [(cx + rnd.uniform(-0.3, 0.3), rnd.uniform(0.6, 1.0) * top) for _ in range(3)]
+    for sx, sh in stems:   # each stem climbs and wanders, leaves crowd round it
+        x = sx
+        for k in range(int(sh / 0.08)):
+            z = 0.25 + k * 0.08; x += rnd.uniform(-0.06, 0.06)
+            for _ in range(2):
+                lx = x + rnd.gauss(0, 0.22 + 0.25 * math.sin(min(1, z / sh) * PI))
+                if abs(lx) > L / 2 - 0.05: continue
+                m.quad(M, (lx, 0.05 + rnd.random() * 0.07, z + rnd.uniform(-0.05, 0.05)), 0.26, 0.22, 'leaves', rot=rotY(rnd.uniform(-1, 1)) @ rotX(rnd.uniform(-0.3, 0.3)))
+def eave_details(m, F, L, S, H, a, o, jet, rnd, gutter=True):
+    """Rafter ends under the eaves on both sides and, on unjettied houses, a gutter and a downpipe."""
+    n = max(2, int(L / 0.6))
+    for sg in (1, -1):
+        for k in range(n + 1):
+            x = -L / 2 + k * L / n
+            m.box(F, (x, sg * (S / 2 + 0.22), H - math.tan(a) * 0.22 - 0.1), (0.1, 0.55, 0.12), 'timber', rot=rotX(-sg * a))
+        if not gutter: continue
+        ey = sg * (S / 2 + o * math.cos(a) + 0.04); ez = H - o * math.sin(a) - 0.1
+        m.cyl(F, (0, ey, ez), 0.08, L + 2 * o - 0.1, 'iron', 8, rot=rotY(PI / 2))
+        px = rnd.choice((-1, 1)) * (L / 2 - 0.25); wy = sg * (S / 2 + 0.1)
+        m.box(F, (px, (ey + wy) / 2, ez - 0.25), (0.1, abs(ey - wy) + 0.1, 0.1), 'iron', rot=rotX(sg * 0.6))   # swan neck back to the wall
+        m.cyl(F, (px, wy, (ez - 0.4) / 2), 0.06, ez - 0.4, 'iron', 8)
+        m.box(F, (px, wy + sg * 0.12, 0.12), (0.14, 0.3, 0.08), 'iron')                                     # spout at the foot
+def dormer(m, F, x, sg, S, H, rise, a, rnd):
+    """A dormer window standing out of the roof halfway up the slope."""
+    hd = S / 4; zr = H + rise * (1 - hd / (S / 2)); hgt = 1.25; depth = hgt / math.tan(a) + 0.2
+    m.box(F, (x, sg * (hd - depth / 2), zr + hgt / 2 - 0.15), (1.5, depth, hgt + 0.3), 'GABLE')
+    Mf = Matrix(((1, 0, 0, 0), (0, sg, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)))
+    W = F @ Matrix.Translation((x, sg * hd, zr)) @ Mf
+    m.box(W, (0, 0.0, 0.62), (0.62, 0.04, 0.72), 'glassLit' if rnd.random() < 0.5 else 'glass')
+    for dx in (-0.36, 0.36): m.box(W, (dx, 0.04, 0.62), (0.1, 0.1, 0.86), 'timber')
+    m.box(W, (0, 0.04, 1.05), (0.82, 0.1, 0.1), 'timber'); m.box(W, (0, 0.08, 0.18), (0.9, 0.18, 0.08), 'timber')
+    for sx in (-1, 1):
+        m.box(W, (sx * 0.42, -depth / 2 + 0.25, hgt + 0.2), (0.95, depth + 0.4, 0.07), 'roof', rot=rotY(sx * 0.62))
+    m.box(W, (0, 0.18, hgt + 0.22), (0.08, 0.1, 0.6), 'timber', rot=rotY(0))
+    for sx in (-1, 1): m.box(W, (sx * 0.4, 0.2, hgt + 0.2), (0.95, 0.06, 0.16), 'timber', rot=rotY(sx * 0.62))   # bargeboards
 
 def timber_frame(m, M, L, y0, xs):
     T = 0.16
@@ -273,6 +335,10 @@ def roof(m, W, D, H, jet, mat, rnd, chimney=True):
         for gx in (-1, 1):
             m.box(F, (gx * (L / 2 + o - 0.04), sg * math.cos(a) * slope / 2, H + rise - math.sin(a) * slope / 2 + 0.02), (0.08, slope + 0.1, 0.28), 'timber', rot=rotX(-sg * a))
         m.box(F, (0, sg * math.cos(a) * slope, H + rise - math.sin(a) * slope - 0.05), (L + 2 * o, 0.1, 0.22), 'timber')
+    eave_details(m, F, L, S, H, a, o, jet, rnd, gutter=jet == 0)
+    if S >= 7.5 and L >= 8:   # dormers on the bigger roofs
+        for sg in (1, -1):
+            if rnd.random() < 0.7: dormer(m, F, rnd.choice((-1, 1)) * L * rnd.uniform(0.05, 0.22), sg, S, H, rise, a, rnd)
     # roof underside (so it looks solid from low angles) and ridge tiles
     for sg in (1, -1): m.box(F, (0, sg * math.cos(a) * (slope - o) / 2, H + rise / 2 - 0.02), (L + 2 * o - 0.1, math.hypot(S / 2, rise) + 0.1, 0.05), 'timber', rot=rotX(-sg * a))
     n = int((L + 2 * o) / 0.42)
@@ -319,12 +385,16 @@ def body(m, bd, rnd):
             is_door = f == 0 and side == door_side
             for i, x in enumerate(xs):
                 if is_door and abs(x - door_at) < 1.5: continue
-                window(m, M, x, y0 + (1.55 if f == 0 else 1.7), rnd, rnd.random() < 0.6, flower=f > 0 and rnd.random() < 0.3)
+                window(m, M, x, y0 + (1.55 if f == 0 else 1.7), rnd, rnd.random() < 0.6, flower=f > 0 and rnd.random() < 0.3, stone_wall=wall == 'stone')
                 if f > 0 and bd['id'] == 'tavern' and side == 's' and i == 1:   # balcony
                     m.box(M, (x, 0.45, y0 + 0.95), (1.8, 0.8, 0.12), 'timber')
                     for k in range(7): m.box(M, (x - 0.85 + k * 0.28, 0.82, y0 + 1.35), (0.05, 0.05, 0.75), 'timber')
                     m.box(M, (x, 0.82, y0 + 1.73), (1.8, 0.08, 0.08), 'timber')
-            if is_door: door(m, M, door_at, bool(bd.get('portal')), style)
+            if is_door:
+                door(m, M, door_at, bool(bd.get('portal')), style)
+                if not jet: canopy(m, M, door_at)
+                if bd['id'] in SIGNS: shop_sign(m, M, door_at + (1.75 if door_at + 1.75 < L / 2 - 0.4 else -1.75), 2.75 if not jet else 2.6)
+            if f == 0 and wall == 'stone' and rnd.random() < 0.3: ivy(m, M, L, rnd)
     return H, jet
 
 def tower(m, bd, rnd):
