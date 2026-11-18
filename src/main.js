@@ -773,7 +773,7 @@ mmc.style.pointerEvents = 'auto'; mmc.style.cursor = 'pointer'; mmc.title = 'Ope
 // the quest journal (J): opens from the key, the quest tracker under the minimap, or the Quests button on the HUD
 { const tr = $('quest'); tr.style.pointerEvents = 'auto'; tr.style.cursor = 'pointer'; tr.title = 'Open the quest journal (J)'; tr.addEventListener('click', () => journal.open());
   const menu = document.querySelector('.hb-menu'), old = document.querySelector('.gmenu');
-  if (menu) { const b = document.createElement('button'); b.className = 'hbm'; b.innerHTML = `<img class="hic" src="/img/hud/quests.webp" alt="" draggable="false"><span>Quests</span><kbd>J</kbd>`; b.onclick = () => journal.toggle(); menu.insertBefore(b, menu.children[3] || null); }
+  if (menu) { const b = document.createElement('button'); b.className = 'hbm'; b.innerHTML = `<img class="hic" src="/img/hud/quests.webp" alt="" draggable="false"><span>Quests</span><kbd>J</kbd>`; b.onclick = () => journal.toggle(); const side = document.querySelector('.hb-side'); side.insertBefore(b, side.querySelector('.hbm.pvp') || side.querySelector('.hbm.tp')); }   // the right panel: Quests, PvP, Town
   else if (old) { const b = document.createElement('button'); b.className = 'gmb'; b.innerHTML = 'Quests<kbd>J</kbd>'; b.onclick = () => journal.toggle(); old.appendChild(b); } }
 
 // ------------------------------------------------------------------ HUD

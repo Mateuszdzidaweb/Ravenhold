@@ -275,7 +275,7 @@ body.c-door #game, body.c-npc #game { cursor: url("data:image/svg+xml;utf8,<svg 
 /* =========================================================================
    Dark fantasy HUD and windows (redesign) — scoped to .world-dark
    ========================================================================= */
-.world-dark { --hs: 0.8; --ms: 0.78; --fr-dark: #0b0a08; --fr-mid: #1a1712; --fr-line: #5a4a32; --fr-gold: #c8a25a; --fr-gold2: #e8cf8f; }
+.world-dark { --hs: 0.9; --ms: 0.78; --fr-dark: #0b0a08; --fr-mid: #1a1712; --fr-line: #5a4a32; --fr-gold: #c8a25a; --fr-gold2: #e8cf8f; }
 .world-dark #hud, .world-dark .gmenu { display: none !important; }
 .mi { width: 1em; height: 1em; display: inline-block; vertical-align: -0.15em; flex: none; }
 /* frame mixin look */
@@ -1661,3 +1661,5 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 .world-dark .hb-slots .slot .ic { position: absolute; inset: 7px; display: flex; align-items: center; justify-content: center; }
 .world-dark .hb-slots .slot .ic > svg, .world-dark .hb-slots .slot .ic > .skart { position: static; inset: auto; width: 100%; height: 100%; }
 .world-dark .hb-slots .slot.roll .ic { inset: 12px; } .world-dark .hb-slots .slot.roll .ic > .skart { inset: auto; width: 100%; height: 100%; }
+/* three buttons a side (Character, Skills, Passives · Quests, PvP, Town), so the middle panel stands at the screen's centre */
+.world-dark .hb-side .hbm { border-right: 1px solid #2e261b; } .world-dark .hb-side .hbm:last-child { border-right: 0; }

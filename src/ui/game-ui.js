@@ -468,7 +468,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     // title badge with a Help toggle (H), framed minimap with north marker and zoom
     const tl = document.getElementById('topleft');
     // UI size: scales the bottom bar, minimap and title plaque; remembered in this browser
-    const SIZES = { small: [0.68, 0.66], medium: [0.8, 0.78], large: [1, 1] };
+    const SIZES = { small: [0.68, 0.66], medium: [0.9, 0.78], large: [1, 1] };   // Medium's bar raised from 0.8 (18 Nov 2026)
     const applySize = k => { const [h, m] = SIZES[k] || SIZES.medium; document.documentElement.style.setProperty('--hs', h); document.documentElement.style.setProperty('--ms', m);
       try { localStorage.setItem('rh-uisize', k); } catch {} (setBox || document).querySelectorAll('.ui-size button[data-k]').forEach(b2 => b2.classList.toggle('sel', b2.dataset.k === k)); };   // only its own buttons (the Graphics and Loot rows share the class)
     let size0 = 'medium'; try { size0 = localStorage.getItem('rh-uisize') || 'medium'; } catch {}
@@ -506,7 +506,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   const bInv = mbtn('inv', 'Character', 'I', 'helm'), bSk = mbtn('skills', 'Skills', 'K', 'swords'), bPa = mbtn('passives', 'Passives', 'P', 'laurel');
   const togglePvp = () => send({ t: 'pvp', on: !S.me?.pvp });
   const bPvp = NEW_HUD ? el('button', 'hbm pvp', `${hudIc('pvp')}<span>PvP</span><kbd>O</kbd>`) : el('button', 'gmb pvp', 'PvP <b>off</b>');
-  bPvp.onclick = togglePvp; (NEW_HUD ? hud.querySelector('.hb-menu') : root.querySelector('.gmenu')).appendChild(bPvp);
+  bPvp.onclick = togglePvp; if (NEW_HUD) hud.querySelector('.hb-side').insertBefore(bPvp, hud.querySelector('.hbm.tp')); else root.querySelector('.gmenu').appendChild(bPvp);   // Dark fantasy: PvP sits in the right panel beside Town (18 Nov 2026)
 
   // ---------------- hotbar
   const slots = NEW_HUD ? hud.querySelector('.hb-slots') : document.querySelector('#hud .slots'); slots.innerHTML = '';
