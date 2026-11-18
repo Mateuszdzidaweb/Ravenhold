@@ -492,6 +492,7 @@ ui.state.onTownPortal = () => townPortalKey();
 const escMenu = DARK_UI ? createEscMenu({ settingsEl: ui.settingsEl, onLeave: to => landing.leaveGame(to) }) : null;
 const journal = createQuestJournal({ player: () => meQ(), potionIcon: icon, onShowMap: () => worldMap.open(), tracked: getTracked, onTrack: setTracked });
 let dialogNpc = null;
+$('dlgX').onclick = () => { $('dialog').classList.remove('open'); dialogNpc = null; };   // its × (18 Nov 2026), like Farewell or Esc
 // what someone says depends on what they have for you: a reward to hand over, something to tell you, work to offer, or small talk
 function openDialog(n) {
   const m = meQ(), N = QUEST_NPCS[n.id], top = npcQuests(m, n.id)[0]; dialogNpc = n;

@@ -53,6 +53,7 @@ Blackened iron with worn gilt. Fonts: **Cinzel** for headings and names, **Alegr
 - **Keys:** O toggles PvP (post-effects moved to Shift+F) and H toggles help. Typing in a text field (inventory search) never triggers hotkeys.
 - **In the world:** nameplates on dark plates, health bars only when damaged, hovered or targeted, floating damage numbers, and a red rotating ring under the current target.
 - **Cursors:** a sword over enemies, a door over doors, and an NPC cursor over people and other things you can use.
+- **Close buttons (18 Nov 2026, Dark fantasy):** every window has a × at its top right: Character (and its stats panel), Skills, the vendors and stash, the world map, the quest journal, the NPC dialogue box (the same as Farewell or Esc; other themes keep just those) and the Esc menu (the same as Resume).
 - **Windows** (Character, Skills, vendors) remember their position (`localStorage` `rh-winpos`); double-click the title bar to reset.
 
 ---

@@ -16,7 +16,7 @@ const ICON = {
 };
 export function createEscMenu({ settingsEl, onLeave }) {
   const el = document.createElement('div'); el.id = 'escmenu';
-  el.innerHTML = `<div class="em-panel">
+  el.innerHTML = `<div class="em-panel"><button class="em-x" data-a="resume" title="Close (Esc)">✕</button>
     <div class="em-main"><h2>Ravenhold</h2><p class="em-sub">Menu</p>
       <button data-a="resume">${ICON.play}Resume</button>
       <button data-a="settings">${ICON.gear}Settings</button>
