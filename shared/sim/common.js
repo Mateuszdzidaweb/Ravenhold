@@ -79,6 +79,8 @@ export const FIGHT = { speed: 1.2, swing: 0.85 };
 export const TP = { cast: 2.5, life: 900, ring: 3.2 };   // s to cast; s a portal stays open; m from the town spawn to the portal spots
 // inside the walls of Ravenhold (the main map, zone 'town', is the town and the wilds round it) or in the tavern
 export const inTownWalls = p => p.zone === 'tavern' || baseZone(p.zone) === 'home' || (p.zone === 'town' && p.x < 34.5 && Math.abs(p.z) < 34.5);
+// experience from kills (18 Nov 2026, the user: too much): 60% of what each creature gave before, at every level
+export const KILL_XP = 0.6;
 export const TREE_VERSION = 3;   // the passive tree's shape; a save from an older one has its points refunded (restore). 3: rebuilt bigger, 18 Nov 2026
 export const SCALE_NEAR = 22;   // m: an idle creature takes the level of the nearest player this close (see scaleTo)
 // every creature has 10% less life than its table says (13 Nov 2026, with weapons 10% stronger: fights were too long)

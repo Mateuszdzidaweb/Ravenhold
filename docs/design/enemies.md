@@ -10,7 +10,8 @@ Creatures, levels, packs, balance, models, and the Rift Stones. Part of the desi
 - When a fight starts, the creature (and the pack it calls) takes the level of whoever it fights, and keeps it until it dies or gives up. Life keeps the same share of the new maximum.
 - Elites are one level above you. Dungeon monsters already scale to whoever entered the copy.
 - In a group of different levels, a creature fights at the level of the player who started the fight.
-- XP needed per level steepens with level (`xpNeed` in `shared/sim.js`, 14 Nov 2026), so high levels take much longer. Black wolves per level:
+- **Experience from kills was cut by 40% (18 Nov 2026, the user: too much; `KILL_XP` in `shared/sim/common.js`):** every creature gives 60% of what it did, at every level (a level-10 black wolf 117 → 70, a brown bear 260 → 156), so the wolf counts below are now about 1.7 times higher. Quests give about the same share of a level as before, so they matter more.
+- XP needed per level steepens with level (`xpNeed` in `shared/sim.js`, 14 Nov 2026), so high levels take much longer. Black wolves per level (before the 40% cut):
 
   | Level | 1 | 5 | 10 | 20 | 30 | 40 | 50 |
   |---|---|---|---|---|---|---|---|

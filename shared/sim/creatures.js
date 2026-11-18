@@ -7,7 +7,7 @@ import { STONES, STONE_STACK, genItem, genStone } from '../items.js';
 import { cellCenter, nearestFree, toCell, walkable } from '../path.js';
 import { ACT1, QUESTS } from '../quests.js';
 import { DAY, ZONES, regionAt } from '../world.js';
-import { COLOSSUS, ENEMY, ENEMY_HP, SCALE_NEAR, TP, inTownWalls, rnd } from './common.js';
+import { COLOSSUS, ENEMY, ENEMY_HP, KILL_XP, SCALE_NEAR, TP, inTownWalls, rnd } from './common.js';
 
 export class CreaturesPart {
   // ------------------------------------------------------------ treasure chests
@@ -67,7 +67,7 @@ export class CreaturesPart {
   // a creature's level and everything that follows from it; its life keeps the same share of the new maximum
   setLevel(e, lvl) {
     const d = e.def, m = (1 + 0.3 * (lvl - 1)) * ENEMY_HP, maxHp = Math.round(d.hp * m), frac = e.maxHp ? e.hp / e.maxHp : 1;
-    Object.assign(e, { level: lvl, maxHp, hp: frac <= 0 ? e.hp : Math.max(1, Math.round(maxHp * frac)), armor: 3 * lvl, dmgMul: 1 + 0.18 * (lvl - 1), xp: Math.round(d.xp * (1 + 0.25 * (lvl - 1))) });
+    Object.assign(e, { level: lvl, maxHp, hp: frac <= 0 ? e.hp : Math.max(1, Math.round(maxHp * frac)), armor: 3 * lvl, dmgMul: 1 + 0.18 * (lvl - 1), xp: Math.round(d.xp * (1 + 0.25 * (lvl - 1)) * KILL_XP) });
   }
   // Monsters in the open world scale to the player (13 Nov 2026: "so the player can gain xp all the time"): an idle one
   // takes the level of the nearest player within SCALE_NEAR m, checked once a second; when a fight starts it takes the

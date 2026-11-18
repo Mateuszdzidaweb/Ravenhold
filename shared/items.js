@@ -461,15 +461,18 @@ export function itemLines(it) {
 
 // loot from an enemy of level `elvl`: items within ±3 levels, gold
 export const POTION_DROP = 1.2;   // potions drop this many times as often as they used to
+export const GOLD_DROP = 0.6, GEAR_DROP = [0.6, 0.75];   // creatures' gold and gear (normal, elite), lowered 18 Nov 2026
 export function rollLoot(elvl, { elite = false, mf = 0, gf = 0, cls } = {}) {
   const drops = [];
-  // a normal creature: 45% gold, 12% an item; an elite: always gold and one item, 25% a second item
-  if (Math.random() < (elite ? 1 : 0.45)) drops.push({ gold: Math.max(1, Math.round(R(3, 8) * elvl * (elite ? 3 : 1) * (1 + gf / 100))) });
+  // a normal creature: 35% gold, 12% an item; an elite: always gold and one item, 25% a second item.
+  // Less of it (18 Nov 2026, the user: too many items and too much gold): gold 45% -> 35% of kills and 40% smaller
+  // (GOLD_DROP); gear 40% rarer from normal creatures and 25% from elites (GEAR_DROP). Potions as before.
+  if (Math.random() < (elite ? 1 : 0.35)) drops.push({ gold: Math.max(1, Math.round(R(3, 8) * GOLD_DROP * elvl * (elite ? 3 : 1) * (1 + gf / 100))) });
   const itemChance = elite ? 1 : 0.12, n = elite ? 2 : 1;
   for (let i = 0; i < n; i++) if (Math.random() < (i ? 0.25 : itemChance)) {
     const ilvl = Math.max(1, elvl + RI(-3, 3));
     if (Math.random() < 0.15) drops.push({ item: genPotion(Math.random() < 0.6 ? 'hp_potion' : 'mp_potion', 1) });
-    else drops.push({ item: genItem(ilvl, { mf: mf + (elite ? 40 : 0), cls }) });
+    else if (Math.random() < GEAR_DROP[elite ? 1 : 0]) drops.push({ item: genItem(ilvl, { mf: mf + (elite ? 40 : 0), cls }) });
   }
   // potions drop 20% more often (13 Nov 2026): the extra is its own roll, so items don't drop any less
   const potionBase = elite ? 0.15 + 0.25 * 0.15 : itemChance * 0.15;
