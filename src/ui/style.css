@@ -1431,3 +1431,9 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 #journal.jr2 .jr-frame { isolation: isolate; border: 32px solid transparent; border-image: none; background: none; box-shadow: none; }
 #journal.jr2 .jr-frame::after { content: ''; position: absolute; inset: -32px; z-index: 3; border: 32px solid transparent; border-image: url(/img/quests/frame.webp) 44 / 32px round; pointer-events: none; }
 #journal.jr2 .jr-frame::before { content: ''; position: absolute; inset: -22px; z-index: -1; background: #0b0a09 url(/img/stats/leather.webp) center / cover; box-shadow: 0 20px 60px #000d; pointer-events: none; }
+/* the stats panel in the same chamfered gilt frame as the quest journal (18 Nov 2026): the frame on a layer over the panel,
+   the leather on one under it just inside the band; 8 px wider each way so the inside keeps its room */
+.cw2w.side-open .cw-side { isolation: isolate; width: 366px; border: 32px solid transparent; border-image: none; background: none; box-shadow: none; }
+.cw2w.cs-wide.side-open .cw-side { width: 656px; }
+.cw2w.side-open .cw-side::before { left: -22px; right: -22px; top: -22px; bottom: -22px; width: auto; height: auto; margin: 0; z-index: -1; background: #0b0a09 url(/img/stats/leather.webp) center / cover; box-shadow: -10px 10px 30px #000c; }
+.cw2w.side-open .cw-side::after { content: ''; position: absolute; inset: -32px; z-index: 3; border: 32px solid transparent; border-image: url(/img/quests/frame.webp) 44 / 32px round; pointer-events: none; }
