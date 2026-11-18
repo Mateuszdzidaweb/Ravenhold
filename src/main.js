@@ -37,6 +37,7 @@ import { initLoot, lootViews, lootMin, lootShown, chestViews, syncChests, syncLo
 import { createMinimap } from './ui/minimap.js';
 import { createLighting } from './game/lighting.js';
 import { grassPush } from './render/nature.js';
+import { createVoices } from './audio/voice.js';
 const GRASS_OTHERS = [null, null];   // reused every frame
 
 // The game's shared state, for the parts of the client in their own files (split out of this file 17 Nov 2026):
@@ -491,24 +492,27 @@ document.addEventListener('pointermove', e => { if (e.target.closest?.('.qr-item
 document.addEventListener('pointerout', e => { const card = e.target.closest?.('.qr-item[data-rq]'); if (card && !card.contains(e.relatedTarget)) ui.hideTip(); });
 // the quest journal (J); its button and tracker click are set up with the world map below
 ui.state.onTownPortal = () => townPortalKey();
+// spoken NPC dialogue (Dark fantasy, 18 Nov 2026; src/audio/voice.js)
+const voice = DARK_UI ? createVoices({ snd }) : null;
 // sound and music volume, in the Help line (H); remembered in this browser
 { const help = ui.settingsEl || document.querySelector('.help');   // Dark fantasy: in the Esc menu's Settings
   if (help && !help.querySelector('.snd-ctl')) {
-    help.insertAdjacentHTML('beforeend', `<span class="snd-ctl"><em>· Sound</em><input type="range" min="0" max="100" data-k="master" value="${Math.round(snd.vol.master * 100)}"><em>Music</em><input type="range" min="0" max="100" data-k="music" value="${Math.round(snd.vol.music * 100)}"></span>`);
-    help.querySelectorAll('.snd-ctl input').forEach(r => r.addEventListener('input', () => { snd.unlock(); snd.setVolume(r.dataset.k, r.value / 100); }));
+    help.insertAdjacentHTML('beforeend', `<span class="snd-ctl"><em>· Sound</em><input type="range" min="0" max="100" data-k="master" value="${Math.round(snd.vol.master * 100)}"><em>Music</em><input type="range" min="0" max="100" data-k="music" value="${Math.round(snd.vol.music * 100)}">${voice ? `<em><label class="vo-on"><input type="checkbox" data-voices ${voice.on ? 'checked' : ''}> Voices</label></em><input type="range" min="0" max="100" data-k="voice" value="${Math.round(snd.vol.voice * 100)}">` : ''}</span>`);
+    help.querySelectorAll('.snd-ctl input[type=range]').forEach(r => r.addEventListener('input', () => { snd.unlock(); if (r.dataset.k === 'voice') voice?.setVolume(r.value / 100); else snd.setVolume(r.dataset.k, r.value / 100); }));
+    help.querySelector('.snd-ctl input[data-voices]')?.addEventListener('change', e => voice?.setOn(e.target.checked));
   } }
 // the Esc menu (Dark fantasy): Resume, Settings, Back to dashboard, Log out (src/ui/esc-menu.js)
 const escMenu = DARK_UI ? createEscMenu({ settingsEl: ui.settingsEl, onLeave: to => landing.leaveGame(to) }) : null;
 const journal0 = createQuestJournal({ player: () => meQ(), potionIcon: icon, onShowMap: () => worldMap.open(), tracked: getTracked, onTrack: setTracked });
 const journal = { ...journal0, open: id => { journal0.open(id); tut('journal'); }, toggle: () => { journal0.toggle(); if (journal0.isOpen()) tut('journal'); } };   // opening it counts for the tutorial
 let dialogNpc = null;
-$('dlgX').onclick = () => { $('dialog').classList.remove('open'); dialogNpc = null; };   // its × (18 Nov 2026), like Farewell or Esc
+$('dlgX').onclick = () => { $('dialog').classList.remove('open'); dialogNpc = null; voice?.stop(); };   // its × (18 Nov 2026), like Farewell or Esc
 // what someone says depends on what they have for you: a reward to hand over, something to tell you, work to offer, or small talk
 function openDialog(n) {
   const m = meQ(), N = QUEST_NPCS[n.id], top = npcQuests(m, n.id)[0]; dialogNpc = n;
   $('dlgName').textContent = N.name; $('dlgPortrait').textContent = N.name.split(' ').pop()[0];
-  const act = $('dlgActions'); const show = (text, buttons, extra = '') => { $('dlgText').textContent = text; $('dlgExtra').innerHTML = extra; act.innerHTML = ''; for (const [label, fn] of buttons) { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; act.appendChild(b); } $('dialog').classList.add('open'); };
-  const close = () => { $('dialog').classList.remove('open'); dialogNpc = null; };
+  const act = $('dlgActions'); const show = (text, buttons, extra = '', said = text) => { voice?.say(n.id, said); $('dlgText').textContent = text; $('dlgExtra').innerHTML = extra; act.innerHTML = ''; for (const [label, fn] of buttons) { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; act.appendChild(b); } $('dialog').classList.add('open'); };
+  const close = () => { $('dialog').classList.remove('open'); dialogNpc = null; voice?.stop(); };
   const lines = (list, last, extra) => { let i = 0; const step = () => i < list.length - 1 ? show(list[i++], [['Continue', step]]) : show(list[i], last, extra); step(); };
   if (!top) return show(N.idle, [['Farewell', close]]);
   const Q = QUESTS[top.id];
@@ -516,7 +520,7 @@ function openDialog(n) {
   else if (top.kind === 'talk') lines(stepOf(m, top.id).say, [['Continue', () => { net.send({ t: 'talk', npc: n.id }); close(); }]]);
   // before you accept: what the quest asks of you, and what it pays
   else if (top.kind === 'offer') lines(Q.offer, [['Accept', () => { net.send({ t: 'questaccept', id: top.id }); close(); }], ['Not now', close]], `<div class="dlg-q"><div class="dlg-qt">${Q.title} <small>level ${Q.level}</small></div>${objectivesHtml(top.id)}${rewardHtml(top.id, m, icon)}</div>`);
-  else { const step = stepOf(m, top.id), goal = stepGoal(step); show(Q.active + (goal > 1 ? ` (${Math.min(m.qstate[top.id].n, goal)}/${goal})` : ''), [['Farewell', close]]); }
+  else { const step = stepOf(m, top.id), goal = stepGoal(step); show(Q.active + (goal > 1 ? ` (${Math.min(m.qstate[top.id].n, goal)}/${goal})` : ''), [['Farewell', close]], '', Q.active); }   // spoken without the count
 }
 // story text found in the world (an inscription, a journal page, a letter), read in the dialogue box like a page
 function showLore(title, lines) {
@@ -689,7 +693,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'Escape' && journal.isOpen()) journal.close();
   else if (e.key === 'j' || e.key === 'J') journal.toggle();
   else if (e.key === 'm' || e.key === 'M') worldMap.toggle();
-  else if (e.key === 'Escape') { if (dialogNpc) { $('dialog').classList.remove('open'); dialogNpc = null; } else if (escMenu && !ui.isOpen()) escMenu.open(); else ui.closeAll(); }   // nothing open: the Esc menu
+  else if (e.key === 'Escape') { if (dialogNpc) { $('dialog').classList.remove('open'); dialogNpc = null; voice?.stop(); } else if (escMenu && !ui.isOpen()) escMenu.open(); else ui.closeAll(); }   // nothing open: the Esc menu
   else if (e.key === 'Enter') { chatUI.open(); e.preventDefault(); }
   else if (['1', '2', '3', '4', '5'].includes(e.key)) castBar('k' + e.key);
   else if (e.key === 'q' || e.key === 'Q') { net.send({ t: 'potion', kind: 'hp' }); ui.flash('q'); }
@@ -910,7 +914,7 @@ function frame(now = performance.now()) {
     if (false) {}
     if (talkTo === q.n && me && Math.hypot(me.x - q.n.x, me.z - q.n.z) < 2.2) { talkTo = null; q.c.root.rotation.y = Math.atan2(me.x - q.n.x, me.z - q.n.z); openDialog(q.n); }
   }
-  if (dialogNpc && me && Math.hypot(me.x - dialogNpc.x, me.z - dialogNpc.z) > 4) { $('dialog').classList.remove('open'); dialogNpc = null; }
+  if (dialogNpc && me && Math.hypot(me.x - dialogNpc.x, me.z - dialogNpc.z) > 4) { $('dialog').classList.remove('open'); dialogNpc = null; voice?.stop(); }
   for (const s of world.swing) s.rotation.x = Math.sin(time * 1.7) * 0.08;
   for (const sp of world.spin || []) { if (sp.axis === 'z') sp.obj.rotation.z += dt * sp.speed; else { sp.obj.rotation.y += dt * sp.speed; if (sp.bob) sp.obj.position.y = sp.y + Math.sin(time * 1.3) * sp.bob; } }
   for (const pu of world.pulse || []) { pu.mat.opacity = pu.base + Math.sin(time * pu.speed) * pu.amp; if (pu.rot) pu.rot.rotation.z = time * 0.05; }
