@@ -3,7 +3,8 @@
 import { QUESTS, ACT1, QUEST_NPCS, CHAPTERS, questState, stepOf, stepGoal, questRewardItem } from '../../shared/quests.js';
 import { BASES, RARITY, POTIONS } from '../../shared/items.js';
 import { itemIconUrl } from '../../shared/item-icons.js';
-import { objective, typesOf } from '../../tools/quest-text.mjs';
+import { objective, typesOf, names } from '../../tools/quest-text.mjs';
+import { THEME } from '../theme.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const SLOT = { helmet: 'Helmet', body: 'Body Armour', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace', offhand: 'Shield' };
@@ -18,8 +19,36 @@ export function rewardHtml(id, p, potionIcon) {
 }
 export const objectivesHtml = id => `<ul class="qo-list">${QUESTS[id].steps.map(s => `<li>${esc(objective(s))}</li>`).join('')}</ul>`;
 
-export function createQuestJournal({ player, potionIcon, onShowMap }) {
+// ---------------- the Dark fantasy journal (18 Nov 2026, from the user's design concept)
+// A book-and-laurel crest, "n / 29 completed" with a bar; on the left a search box and the quests in progress (the chosen one
+// with a pin), available and completed (folding), over a faint sketch of the country; on the right the quest's banner
+// painting with its title, level and chapter, a status bar, the story, its objectives (done, next, still to come),
+// its rewards, and who to hand it in to, with Show on map and Track quest.
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+// each quest's banner: one painting for now (the Blighted Hollow's wilds); more can be added per quest or chapter here
+const BANNER = { default: '/img/quests/banner-wilds.webp' };
+const bannerOf = (id, Q) => BANNER[id] || BANNER['ch' + Q.chapter] || BANNER.default;
+const SVG = {
+  pin: '<svg viewBox="0 0 24 24"><path d="M12 2.5c-4 0-7 3-7 6.9 0 5 7 12.1 7 12.1s7-7.1 7-12.1c0-3.9-3-6.9-7-6.9z" fill="currentColor"/><circle cx="12" cy="9.4" r="2.6" fill="#1a1208"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  tri: '<svg viewBox="0 0 24 24"><path d="M8 5l9 7-9 7z" fill="currentColor"/></svg>',
+  xp: '<svg viewBox="0 0 40 40"><path d="M20 2L38 20 20 38 2 20z" fill="#2a1d0c" stroke="#d9b25a" stroke-width="2"/><path d="M20 7L33 20 20 33 7 20z" fill="none" stroke="#8a6a32" stroke-width="1"/><text x="20" y="24.5" text-anchor="middle" font-family="Cinzel, serif" font-weight="700" font-size="11" fill="#f0d39a">XP</text></svg>',
+};
+// an objective as a title and a smaller line under it
+function stepParts(s) {
+  switch (s.type) {
+    case 'kill': return [`Kill ${names(s.kinds)}`, ''];
+    case 'loot': return [`Collect ${s.item}${stepGoal(s) > 1 && !/s$/.test(s.item) ? 's' : ''}`, `Dropped by ${names(s.kinds)} · ${Math.round(s.chance * 100)}% chance`];
+    case 'reach': return [s.text, s.place || ''];
+    case 'escort': return [`Escort ${npcName(s.npc)}`, `${s.hp} life; they must not die`];
+    default: return [objective(s), ''];
+  }
+}
+
+export function createQuestJournal({ player, potionIcon, onShowMap, tracked = () => null, onTrack = () => {} }) {
   const el = document.createElement('div'); el.id = 'journal';
+  if (THEME.id === 'dark') return darkJournal({ el, player, potionIcon, onShowMap, tracked, onTrack });
   el.innerHTML = `<div class="jr-frame"><div class="jr-head"><b>Quest Journal</b><span class="jr-count"></span><button class="jr-x" title="Close (J or Esc)">✕</button></div>
     <div class="jr-body"><div class="jr-list"></div><div class="jr-detail"></div></div></div>`;
   document.body.appendChild(el);
@@ -63,5 +92,76 @@ export function createQuestJournal({ player, potionIcon, onShowMap }) {
     if (e.target.closest('[data-tog]')) { S.showDone = !S.showDone; render(); return; }
     if (e.target.closest('.jr-map')) { open(false); onShowMap(S.sel); }
   });
+  return { open: id => open(true, id), close: () => open(false), toggle: () => open(), isOpen: () => S.open, render };
+}
+
+function darkJournal({ el, player, potionIcon, onShowMap, tracked, onTrack }) {
+  el.className = 'jr2';
+  el.innerHTML = `<div class="jr-frame"><div class="jr2-head"><img class="jr2-crest" src="/img/quests/journal.webp" alt=""><b>Quest Journal</b><i class="jr2-sep"></i><span class="jr2-count"></span><span class="jr2-bar"><u></u></span><button class="jr-x" title="Close (J or Esc)">✕</button></div>
+    <div class="jr2-body"><div class="jr2-side"><label class="jr2-search">${SVG.search}<input type="text" placeholder="Search quests…" spellcheck="false"></label><div class="jr2-list"></div></div><div class="jr2-detail"></div></div></div>`;
+  document.body.appendChild(el);
+  const $ = s => el.querySelector(s);
+  const S = { open: false, sel: null, fold: { offer: false, done: true }, q: '' };
+  const groups = p => {
+    const g = { active: [], offer: [], done: [] };
+    for (const id of ACT1) { const st = questState(p, id); if (st === 'active' || st === 'ready') g.active.push(id); else if (st === 'offer') g.offer.push(id); else if (st === 'done') g.done.push(id); }
+    return g;
+  };
+  const counted = s => stepGoal(s) > 1 || s.type === 'kill' || s.type === 'loot';
+  function render() {
+    if (!S.open) return; const p = player(), g = groups(p);
+    if (!S.sel || !ACT1.includes(S.sel) || questState(p, S.sel) === 'locked') S.sel = g.active[0] || g.offer[0] || g.done[g.done.length - 1] || null;
+    $('.jr2-count').textContent = `${g.done.length} / ${ACT1.length} completed`; $('.jr2-bar u').style.width = (g.done.length / ACT1.length * 100).toFixed(1) + '%';
+    // the list: searching shows every match, folded or not
+    const q = S.q.trim().toLowerCase(), hit = id => !q || QUESTS[id].title.toLowerCase().includes(q);
+    const sub = (id, Q, st) => {
+      if (st === 'ready') return '<em class="ok">Ready to turn in</em>';
+      if (st === 'active') { const s = stepOf(p, id), goal = stepGoal(s), n = p.qstate[id]?.n || 0; return esc(s.text) + (counted(s) ? ` · ${Math.min(n, goal)} / ${goal}` : ''); }
+      if (st === 'offer') return Q.auto ? 'Starts by itself' : `${esc(npcName(Q.from))} · level ${Q.level}`;
+      return 'Completed';
+    };
+    const row = id => { const Q = QUESTS[id], st = questState(p, id), on = S.sel === id;
+      return `<button class="jr2-q ${st}${on ? ' on' : ''}" data-q="${id}"><i class="jr2-pin">${on ? SVG.pin : ''}</i><span><b>${esc(Q.title)}${tracked() === id ? '<em class="jr2-trk" title="Tracked">' + SVG.pin + '</em>' : ''}</b><small>${sub(id, Q, st)}</small></span></button>`; };
+    const sec = (key, label, ids, foldable) => { const list = ids.filter(hit), open = q || !foldable || !S.fold[key];
+      return `<h4 class="${foldable ? 'fold' : ''}${open ? ' open' : ''}" data-fold="${foldable ? key : ''}">${foldable ? SVG.tri : ''}<span>${label} · ${list.length}</span><i></i></h4>${open ? list.map(row).join('') || (key === 'active' && !q ? '<p class="jr2-none">Nothing under way. Look for a gold beam over someone in town.</p>' : '') : ''}`; };
+    $('.jr2-list').innerHTML = sec('active', 'In progress', g.active, false) + sec('offer', 'Available', g.offer, true) + sec('done', 'Completed', g.done, true);
+    const id = S.sel; if (!id) { $('.jr2-detail').innerHTML = '<p class="jr2-none">No quests yet.</p>'; return; }
+    // the quest
+    const Q = QUESTS[id], st = questState(p, id), cur = st === 'active' ? (p.qstate[id]?.s ?? 0) : st === 'ready' || st === 'done' ? Q.steps.length : -1;
+    const to = Q.to ? npcName(Q.to) : '';
+    const bar = { ready: ['ok', SVG.check, 'Ready to turn in', `Return to ${to}`],
+      active: ['go', SVG.pin, 'In progress', (() => { const s = stepOf(p, id); return stepParts(s)[0]; })()],
+      offer: ['new', SVG.pin, 'Available', Q.auto ? 'Starts by itself' : `Offered by ${npcName(Q.from)} · accept it from them`],
+      done: ['done', SVG.check, 'Completed', to ? `Handed in to ${to}` : 'Done'] }[st];
+    const story = st === 'offer' ? Q.offer?.[0] : st === 'done' ? Q.turnIn?.[Q.turnIn.length - 1] : Q.active || Q.offer?.[0];
+    const steps = Q.steps.map((s, i) => { const [t, small] = stepParts(s), goal = stepGoal(s), n = i < cur ? goal : i === cur ? Math.min(p.qstate[id]?.n || 0, goal) : 0;
+      const k = i < cur ? 'done' : i === cur ? 'now' : 'later', hint = i === cur && s.hint ? s.hint : '';
+      return `<div class="jr2-obj ${k}"><i class="jr2-box">${k === 'done' ? SVG.check : k === 'now' ? SVG.pin : ''}</i><span><b>${esc(t)}</b>${small || hint ? `<small>${esc([small, hint].filter(Boolean).join(' · '))}</small>` : ''}</span><em>${counted(s) && k !== 'later' ? `${n} / ${goal}` : k === 'now' ? 'Next step' : ''}</em></div>`; }).join('')
+      + (st === 'ready' && to ? `<div class="jr2-obj now"><i class="jr2-box">${SVG.pin}</i><span><b>Return to ${esc(to)}</b></span><em>Next step</em></div>` : '');
+    const R = Q.reward, items = R.items.map((r, i) => { const it = questRewardItem(p, id, i), potion = it.slot === 'potion', url = potion ? null : itemIconUrl(it.base, it.lvl, it.rarity, p.cls, it);
+      return `<div class="qr-item jr2-item r${it.rarity}" data-rq="${id}" data-ri="${i}"><span class="qr-pic">${url ? `<img src="${url}" alt="">` : potionIcon(it.base)}</span><span><b class="rar r${it.rarity}">${esc(it.name)}</b><small>${potion ? `×${it.qty}` : `Item level ${it.lvl}`}</small></span></div>`; }).join('');
+    const who = st === 'offer' ? (Q.auto ? 'Starts by itself' : `Offered by <b>${esc(npcName(Q.from))}</b>`) : st === 'done' ? (to ? `Handed in to <b>${esc(to)}</b>` : 'Completed') : to ? `Hand in to <b>${esc(to)}</b>` : 'Completes by itself';
+    const live = st === 'active' || st === 'ready', trk = tracked() === id;
+    $('.jr2-detail').innerHTML = `<div class="jr2-banner" style="background-image:url(${bannerOf(id, Q)})"><span class="jr2-lv">Level ${Q.level}</span><h2>${esc(Q.title)}</h2><p>Chapter ${ROMAN[Q.chapter - 1]} · ${esc(CHAPTERS[Q.chapter])} · ${typesOf(Q).join(', ')}</p></div>
+      <div class="jr2-in">
+        <div class="jr2-status ${bar[0]}"><i>${bar[1]}</i><span><b>${bar[2]}</b><small>${esc(bar[3])}</small></span></div>
+        ${story ? `<p class="jr2-story">${esc(story)}</p>` : ''}
+        <h4 class="jr2-h">Objectives<i></i></h4>${steps}
+        <h4 class="jr2-h">Rewards<i></i></h4>
+        <div class="jr2-chips"><span class="jr2-chip"><img src="/img/stats/gold.webp" alt="">${R.gold.toLocaleString('en-GB')} Gold</span><span class="jr2-chip">${SVG.xp}${R.xp.toLocaleString('en-GB')} XP</span></div>
+        ${items ? `<div class="jr2-items">${items}</div>` : ''}
+      </div>
+      <div class="jr2-foot"><i>${SVG.pin}</i><span>${who}</span>${st !== 'done' ? '<button class="jr2-map">Show on map</button>' : ''}${live ? `<button class="jr2-track${trk ? ' on' : ''}">${trk ? SVG.check + 'Tracking' : SVG.pin + 'Track quest'}</button>` : ''}</div>`;
+  }
+  function open(on = !S.open, id) { S.open = on; el.classList.toggle('open', on); if (id) S.sel = id; render(); }
+  el.addEventListener('click', e => {
+    if (e.target === el || e.target.closest('.jr-x')) return open(false);
+    const q = e.target.closest('[data-q]'); if (q) { S.sel = q.dataset.q; render(); return; }
+    const f = e.target.closest('[data-fold]'); if (f?.dataset.fold) { S.fold[f.dataset.fold] = !S.fold[f.dataset.fold]; render(); return; }
+    if (e.target.closest('.jr2-map')) { open(false); onShowMap(S.sel); return; }
+    if (e.target.closest('.jr2-track')) { onTrack(tracked() === S.sel ? null : S.sel); render(); }
+  });
+  $('.jr2-search input').addEventListener('input', e => { S.q = e.target.value; render(); });
+  $('.jr2-search input').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { e.target.blur(); } });
   return { open: id => open(true, id), close: () => open(false), toggle: () => open(), isOpen: () => S.open, render };
 }

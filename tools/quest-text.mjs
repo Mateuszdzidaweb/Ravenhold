@@ -4,7 +4,7 @@ import { ENEMY } from '../shared/sim.js';
 import { RARITY, POTIONS } from '../shared/items.js';
 
 export const npc = id => QUEST_NPCS[id]?.name || '';
-const names = kinds => [...new Set(kinds.map(k => ENEMY[k]?.name || k))].join(', ');
+export const names = kinds => [...new Set(kinds.map(k => ENEMY[k]?.name || k))].join(', ');
 export const TUTORIAL = ['equip', 'learn', 'bind', 'cast', 'passive', 'potion'];
 const TYPE = { kill: 'Hunt', loot: 'Loot', collect: 'Search', escort: 'Escort', talk: 'Story', reach: 'Explore', dungeon: 'Dungeon' };
 export const typesOf = Q => [...new Set([...(Q.story ? ['Story'] : []), ...Q.steps.map(s => TUTORIAL.includes(s.type) ? 'Tutorial' : TYPE[s.type])])];

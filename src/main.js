@@ -427,6 +427,11 @@ function toast(text) { const t = $('toast'); t.innerHTML = text; t.style.opacity
 
 // ------------------------------------------------------------------ quests (shared/quests.js; the server tracks progress and pays rewards)
 const meQ = () => ui.state.me || { level: 1, quests: {}, qstate: {} };
+// the quest you track from the journal (Track quest, 18 Nov 2026): first in the tracker with a pin; kept in this browser
+// (var and a function: the front page's dashboard builds its quest card with questRows before these lines run)
+var trackedQ;
+function getTracked() { if (trackedQ === undefined) try { trackedQ = localStorage.getItem('rh-qtrack') || null; } catch { trackedQ = null; } return trackedQ; }
+function setTracked(id) { trackedQ = id || null; try { if (trackedQ) localStorage.setItem('rh-qtrack', trackedQ); else localStorage.removeItem('rh-qtrack'); } catch {} renderQuest(); }
 function npcName(id) { return QUEST_NPCS[id]?.name || id; }   // a declaration: the landing page may render quests before this line runs
 // what the tracker asks you to do: kill and collect steps are written as results in the quest data
 // ("Cave Bear slain", "Wolf Pelts gathered"), so turn them into the task; other steps already are one
@@ -452,18 +457,19 @@ function questRows(m, all = false) {
   }
   else if (D) { const DG = DUNGEONS[D.dk] || CAVE, cave = DG.theme !== 'ice', boss = ENEMY[DG.boss?.kind]?.name || 'the boss';
     rows.push({ title: DG.name, task: D.ph === 'clear' ? (cave ? 'Kill all the monsters in the cave' : 'Kill every creature here') : D.ph === 'boss' ? `Defeat ${boss}` : `${DG.key === 'cave' ? 'The cave' : DG.name} is cleared`, count: D.ph === 'clear' ? `${D.k}/${D.n}` : D.ph === 'boss' ? '' : '✓', hint: D.ph === 'boss' ? 'He waits in the deepest chamber.' : D.ph === 'clear' ? '' : `Take the treasure, then step into the golden portal where he fell (or leave by the ${cave ? 'cave mouth' : 'way you came in'}).`, done: D.ph === 'done' }); }
-  for (const id of ACT1) {
+  const tq = getTracked();
+  for (const id of tq && ACT1.includes(tq) ? [tq, ...ACT1.filter(x => x !== tq)] : ACT1) {
     const Q = QUESTS[id], st = questState(m, id); if (st !== 'active' && st !== 'ready') continue;
-    if (st === 'ready') { rows.push({ title: Q.title, task: `Return to ${npcName(Q.to)}`, count: '✓', done: true }); continue; }
+    if (st === 'ready') { rows.push({ title: Q.title, task: `Return to ${npcName(Q.to)}`, count: '✓', done: true, pin: id === tq }); continue; }
     const step = stepOf(m, id), n = m.qstate[id].n, goal = stepGoal(step);
     const counted = goal > 1 || step.type === 'kill' || step.type === 'loot';
-    rows.push({ title: Q.title, task: trackerTask(step), count: counted ? `${Math.min(n, goal)}/${goal}` : '', hint: step.hint || '' });
+    rows.push({ title: Q.title, task: trackerTask(step), count: counted ? `${Math.min(n, goal)}/${goal}` : '', hint: step.hint || '', pin: id === tq });
   }
   if (!rows.length) { const next = ACT1.find(id => questState(m, id) === 'offer' && !QUESTS[id].auto); if (next) rows.push({ title: QUESTS[next].title, task: `Speak with ${npcName(QUESTS[next].from)}` }); }
   return all ? rows : rows.slice(0, 4);
 }
 function renderQuest() {
-  $('quest').innerHTML = questRows(meQ()).map(q => `${q.title ? `<div class="qt">${q.title}</div>` : ''}<div class="qo ${q.done ? 'done' : ''}"><span>${q.task}</span>${q.count ? `<b class="qn">${q.count}</b>` : ''}</div>${q.hint ? `<div class="qh">${q.hint}</div>` : ''}`).join('<div class="qsep"></div>');
+  $('quest').innerHTML = questRows(meQ()).map(q => `${q.title ? `<div class="qt${q.pin ? ' pin' : ''}">${q.title}</div>` : ''}<div class="qo ${q.done ? 'done' : ''}"><span>${q.task}</span>${q.count ? `<b class="qn">${q.count}</b>` : ''}</div>${q.hint ? `<div class="qh">${q.hint}</div>` : ''}`).join('<div class="qsep"></div>');
 }
 renderQuest();
 // hovering a quest reward (dialogue or journal) shows that exact item's stats, as in the inventory
@@ -481,7 +487,7 @@ ui.state.onTownPortal = () => townPortalKey();
     help.insertAdjacentHTML('beforeend', `<span class="snd-ctl"><em>· Sound</em><input type="range" min="0" max="100" data-k="master" value="${Math.round(snd.vol.master * 100)}"><em>Music</em><input type="range" min="0" max="100" data-k="music" value="${Math.round(snd.vol.music * 100)}"></span>`);
     help.querySelectorAll('.snd-ctl input').forEach(r => r.addEventListener('input', () => { snd.unlock(); snd.setVolume(r.dataset.k, r.value / 100); }));
   } }
-const journal = createQuestJournal({ player: () => meQ(), potionIcon: icon, onShowMap: () => worldMap.open() });
+const journal = createQuestJournal({ player: () => meQ(), potionIcon: icon, onShowMap: () => worldMap.open(), tracked: getTracked, onTrack: setTracked });
 let dialogNpc = null;
 // what someone says depends on what they have for you: a reward to hand over, something to tell you, work to offer, or small talk
 function openDialog(n) {
