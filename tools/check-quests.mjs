@@ -96,7 +96,9 @@ function playStep(id) {
       for (let i = 0; i < (st.goal || 1); i++) { const j = spareItem(); sim.handle('p1', { t: 'inv', op: 'deposit', i: j, tab: 0 }); flush(); }
       goOut(); break; }
     case 'chest': for (let i = 0; i < (st.goal || 1) && stepOf(p, id) === st; i++) {
-      goOut(); const c = [...sim.chests.values()].find(c => !c.open && c.zone === 'town' && !c.dg && (!st.region || regionAt(c.x, c.z)?.id === st.region) && (!st.kind || c.kind === st.kind));
+      goOut(); const want = c => !c.open && c.zone === 'town' && !c.dg && (!st.region || regionAt(c.x, c.z)?.id === st.region) && (!st.kind || c.kind === st.kind);
+      if (![...sim.chests.values()].some(want)) sim.placeWildChest();   // an opened chest is replaced minutes later: don't wait
+      const c = [...sim.chests.values()].find(c => !c.open && c.zone === 'town' && !c.dg && (!st.region || regionAt(c.x, c.z)?.id === st.region) && (!st.kind || c.kind === st.kind));
       if (!c) { problems.push(`${id}: no closed chest${st.region ? ' in ' + st.region : ''}`); break; }
       for (const e of sim.ents.values()) if (e.kind !== 'player' && e.zone === c.zone && e.hp > 0 && Math.hypot(e.x - c.x, e.z - c.z) < 14) { e.armor = 0; sim.damage(e, 1e9, p, false, 'atk'); }
       goTo(c.x + 0.8, c.z); sim.handle('p1', { t: 'chest', id: c.id }); tick(20 * 2); } break;

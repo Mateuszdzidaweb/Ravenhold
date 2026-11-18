@@ -84,7 +84,7 @@ const STAND_INS = {
   frost_colossus: ['ice_golem', 1.9, [1.3, 1.4, 1.5]],   // paler, so he stands out on his hall's blue floor
 };
 // Meshy models that fight with their fists: no sabre in the right hand
-const UNARMED = new Set(['ice_golem', 'townswoman', 'labourer', 'townsman', 'smith', 'herbalist', 'harbourmaster', 'captain_hale', 'aldous', 'tanner', 'fenn', 'tamsin', 'corin']);   // no sword in the hand: the golems, the townsfolk, the quest people and vendors
+const UNARMED = new Set(['ice_golem', 'townswoman', 'labourer', 'townsman', 'smith', 'herbalist', 'harbourmaster', 'captain_hale', 'aldous', 'tanner', 'fenn', 'tamsin', 'corin', 'ysolde', 'bram', 'orla', 'jory']);   // no sword in the hand: the golems, the townsfolk, the quest people and vendors
 // what to use when a stand-in's own base isn't there either (the golem sizes before the Meshy golem exists)
 const STAND_BACKUP = { shard_golem: ['bandit', 0.95, 'ice'], frost_colossus: ['bandit', 2.4, 'ice'] };
 

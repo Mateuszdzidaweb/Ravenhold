@@ -45,7 +45,7 @@ export const QUEST_NPCS = {
   ysolde: { name: 'Ysolde Marr', look: 'woman', x: -6.2, z: -16.4, rot: 0, idle: 'Deeds, debts and burials. The council meets on Thursdays; it decides nothing on Thursdays.' },
   bram: { name: 'Bram', look: 'smith', x: 23.8, z: -7.8, rot: 0.4, idle: 'Oswin does the fine work. I do the heavy work. Today it is all heavy work.' },
   orla: { name: 'Orla Venn', look: 'woman', x: 2.4, z: 2.6, rot: -2.39, idle: 'The capital sent me to count stones. The stones did not wait to be counted.' },
-  jory: { name: 'Jory', look: 'sailor', x: 31.5, z: 3.8, rot: -Math.PI / 2, idle: 'Da drove the Ravenhold cart for nine years. I know every rut in that road.' },
+  jory: { name: 'Jory', look: 'sailor', x: 28.6, z: 2.2, rot: -Math.PI / 2, idle: 'Da drove the Ravenhold cart for nine years. I know every rut in that road.' },
 };
 
 // where the scattered things lie (all walkable; checked by tools/check-quests.mjs)

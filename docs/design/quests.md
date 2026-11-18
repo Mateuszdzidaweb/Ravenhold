@@ -22,7 +22,7 @@ The story stays the one the game already tells (the Drowning of Corvanne, the Ni
 | **Orla Venn**, scholar from the capital | the well in the square | Studies the Rift Stones; her thread leads to the glacier |
 | **Jory**, a carter's boy | by the east gate | Chests: his dead father's strongboxes, later Brannoc's war chests |
 
-Until their Meshy models are in, they use the code-built townsfolk figures (`look` in `QUEST_NPCS`). Their untextured shapes were made on 18 Nov 2026 (`ysolde`, `bram`, `orla`, `jory` in `assets/manifest.month1.json`, 80 credits) and wait for the user's approval before texturing.
+They have their own Meshy figures (`ysolde`, `bram`, `orla`, `jory`: shapes approved by the user, then textured, rigged and animated; `NPC_MODEL` in `src/main.js`, docs/design/world.md 4.6c).
 
 ## New kinds of quest step
 
@@ -81,7 +81,7 @@ Until their Meshy models are in, they use the code-built townsfolk figures (`loo
 32. **Raider Iron** (Hale, L13): 5 bars of warcamp iron; Bram forges them for the garrison.
 33. **The Stormhide** (Tamsin, L14).
 34. **Wil's Last Letter** (Tamsin, L14) ★ story: the cage at the warcamp.
-35. **The Stolen Carts** (Jory, L15) ★: Brannoc's men keep the carters' goods in war chests: open 2 iron-bound chests (they stand only in the raiders' camps, on the old road and in the Warcamp: only 16 of the map's 91 chest spots hold a chest at a time, so "two in the Warcamp" could have kept a player waiting); bring Davin's tally to his marker; it names his killer.
+35. **The Stolen Carts** (Jory, L15) ★: Brannoc's men keep the carters' goods in war chests: open 2 iron-bound chests (they stand only in the raiders' camps, on the old road and in the Warcamp: only 16 of the map's 91 chest spots hold a chest at a time, so "two in the Warcamp" could have kept a player waiting; and the wilds now always keep at least two iron-bound chests standing, `placeWildChest`); bring Davin's tally to his marker; it names his killer.
 36. **Brannoc's End** (Hale, L16) ★: kill the warlord; take the letter from his tent; bring the news to Wend.
 37. **Smoke Clears** (Wend, L16) ★: show the pale seal to Aldous, Hale and Orla (it matches the stones).
 

@@ -211,6 +211,42 @@
         "idle",
         "talk"
       ]
+    },
+    "ysolde": {
+      "yaw": 0,
+      "file": "/models/ysolde.glb",
+      "height": 1.7,
+      "clips": [
+        "idle",
+        "talk"
+      ]
+    },
+    "bram": {
+      "yaw": 0,
+      "file": "/models/bram.glb",
+      "height": 1.8,
+      "clips": [
+        "idle",
+        "talk"
+      ]
+    },
+    "orla": {
+      "yaw": 0,
+      "file": "/models/orla.glb",
+      "height": 1.7,
+      "clips": [
+        "idle",
+        "talk"
+      ]
+    },
+    "jory": {
+      "yaw": 0,
+      "file": "/models/jory.glb",
+      "height": 1.45,
+      "clips": [
+        "idle",
+        "talk"
+      ]
     }
   },
   "props": {

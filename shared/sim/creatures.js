@@ -14,7 +14,10 @@ export class CreaturesPart {
   addChest(c) { const id = 'c' + this.nextId++; this.chests.set(id, { id, open: false, t: 0, rot: Math.random() * Math.PI * 2, ...c }); this.chestVer++; return id; }
   placeWildChest() {
     const live = [...this.chests.values()].filter(c => c.zone === 'town');
-    const free = this.chestSpots.filter(s => live.every(c => Math.hypot(c.x - s.x, c.z - s.z) >= CHEST_RULES.apart));
+    let free = this.chestSpots.filter(s => live.every(c => Math.hypot(c.x - s.x, c.z - s.z) >= CHEST_RULES.apart));
+    // at least two of the raiders' iron-bound war chests always stand somewhere (18 Nov 2026: "The Stolen Carts" asks for two,
+    // and with 16 chests drawn at random from 91 spots there were sometimes none)
+    if (live.filter(c => c.kind === 'iron' && !c.open).length < 2 && free.some(s => s.kind === 'iron')) free = free.filter(s => s.kind === 'iron');
     if (!free.length) return; const s = free[Math.floor(Math.random() * free.length)];
     this.addChest({ zone: 'town', x: s.x, z: s.z, kind: s.kind });
   }
