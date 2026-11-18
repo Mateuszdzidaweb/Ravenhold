@@ -140,7 +140,8 @@ export class ItemsPart {
     if (p.potCd > 0 || p.hp <= 0) return;
     let i = -1; p.inv.forEach((x, j) => { if (x && x.base === base && (i < 0 || potionTier(x) > potionTier(p.inv[i]))) i = j; });   // the biggest bottle first
     if (i < 0) { this.events.push({ e: 'deny', id: p.id, msg: base === 'hp_potion' ? 'No healing potions' : 'No mana potions' }); return; }
-    const it = p.inv[i]; it.qty--; if (it.qty <= 0) p.inv[i] = null; p.potCd = 0.8; p.dirty = true;
+    const it = p.inv[i], keep = p.S.potionKeep > 0 && Math.random() * 100 < p.S.potionKeep;   // Thrifty (passive tree): sometimes not used up
+    if (keep) this.events.push({ e: 'potkeep', id: p.id }); else { it.qty--; if (it.qty <= 0) p.inv[i] = null; } p.potCd = 0.8; p.dirty = true;
     this.qEvent(p, 'potion');
     // it restores over POTION_TIME seconds (the light part of the bar on screen); another drunk meanwhile adds to it
     const H = base === 'hp_potion' ? (p.hotHp ||= { left: 0, rate: 0 }) : (p.hotMp ||= { left: 0, rate: 0 }), amt = potionAmount(it, base === 'hp_potion' ? p.maxHp : p.maxMp);

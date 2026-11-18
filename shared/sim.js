@@ -223,8 +223,8 @@ export class Sim {
           if (p.skill) { if (p.atkCd <= 0.15) { this.fire(p, p.skill, t, null); p.skill = null; } }
           else if (p.atkCd <= 0) {
             const h = this.rollHit(p, 1); p.atkCd = 1 / p.S.aps;
-            if (p.S.ranged) { this.events.push({ e: 'shoot', id: p.id, tid: t.id, w: p.S.weapon, el: p.mastery?.[0] }); p.hitQ.push({ t: 0.18 + d / 32, tid: t.id, ...h, any: true, src: 'atk' }); }
-            else { this.events.push({ e: 'swing', id: p.id }); p.hitQ.push({ t: 0.26, tid: t.id, ...h, src: 'atk' });
+            if (p.S.ranged) { this.events.push({ e: 'shoot', id: p.id, tid: t.id, w: p.S.weapon, el: p.mastery?.[0] }); p.hitQ.push({ t: 0.18 + d / 32, tid: t.id, ...h, any: true, src: 'atk' }); this.attackExtras(p, t, h, 0.18 + d / 32, 'atk'); }
+            else { this.events.push({ e: 'swing', id: p.id }); p.hitQ.push({ t: 0.26, tid: t.id, ...h, src: 'atk' }); this.attackExtras(p, t, h, 0.26, 'atk');
               if (p.S.leg?.oathbreaker && ++p.oathN % 3 === 0) {   // Oathbreaker: every 3rd blow cleaves all around
                 this.events.push({ e: 'skill', id: p.id, s: 'cleave' });
                 for (const o of this.hitTargets(p, p.x, p.z, 2.8)) if (o !== t) p.hitQ.push({ t: 0.3, tid: o.id, dmg: h.dmg * 0.5, crit: h.crit, any: true, src: 'oath' });

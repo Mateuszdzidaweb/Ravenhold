@@ -53,7 +53,7 @@ The rules live in `shared/sim.js`, `shared/skills.js` and `shared/items.js`.
 
 **Mana regeneration (15 Nov 2026):** halved, the user found mana came back too quickly. Base 1.5 mana a second (was 2.8); the gear bonus "Regenerate X Mana per second" rolls 0.3-0.8 at item level 1, +0.06 a level (was 0.5-1.5, +0.12); items already rolled keep their numbers. With ordinary rare gear an archer now gets about 1.8 a second at level 1 and 2.7 at level 20 (3.3 and 5.2 before).
 Strength, Dexterity and Intelligence. Each class starts with some and gains more every level automatically (warrior Str 15 +1.5, Dex 8 +0.5, Int 5 +0.3; archer Str 8 +0.5, Dex 15 +1.5, Int 10 +1; halved on 14 Nov 2026 after a level-42 archer came out far too strong).
-- **Sources:** gear (+X Strength / Dexterity / Intelligence on most slots, and "+X to all Attributes" on necklaces, rarely) and the passive tree. Fortitude nodes give +3 Strength (the notable +10), Agility +Dexterity, Arcana +Intelligence.
+- **Sources:** gear (+X Strength / Dexterity / Intelligence on most slots, and "+X to all Attributes" on necklaces, rarely) and the passive tree. The passive tree's attribute nodes give +2 (Strength on Might and Fortitude, Dexterity on Agility and Precision, Intelligence on Fortune and Arcana).
 
 | Attribute | Per point |
 |---|---|
@@ -95,22 +95,42 @@ One point per level. Each skill has 10 ranks; rank *n* needs the skill's level r
 
 Percentages are of weapon damage at rank 1; every rank adds roughly 6–15%.
 
-### 4.5 Passive tree (reworked 14 Nov 2026; `BRANCHES` and `PASSIVES` in `shared/skills.js`, drawn in `src/ui/game-ui.js`)
-- **Shape:** 151 nodes, one point per level. You start at the centre and can only take a node connected to one you already have.
+### 4.5 Passive tree (reworked 14 Nov 2026, rebuilt bigger 18 Nov 2026, TREE_VERSION 3; `BRANCHES` and `PASSIVES` in `shared/skills.js`, drawn in `src/ui/game-ui.js`)
+- **Why rebuilt (the user):** the passives gave too much too early, so the tree should be bigger with smaller bonuses and a slower climb, plus a few key nodes that change how a character plays (chances to pierce, to loose two arrows...).
+- **Shape:** 253 nodes (151 before), one point per level. You start at the centre and can only take a node connected to one you already have. The keystones sit at radius 720 (520 before); the map frames the whole tree.
 - **Branches:** six, each in its colour: Might (damage, red), Fortitude (life and armour, amber), Agility (attack and movement speed, green), Precision (critical hits, blue), Fortune (item rarity and gold found, lime) and Arcana (mana and the elements, violet).
-- **Each branch:** a spine of four small nodes (the third double strength), three clusters hanging off it, each a short path to a **notable** with a big bonus (Brutality, Iron Hide, Fleetfoot, Deadeye, Treasure Hunter, Wellspring and twelve more) and one node beyond, and a **keystone** at the tip, five points from the centre, with a trade-off:
+- **Each branch:** a spine of seven small nodes (the 3rd and 6th "Greater", double strength), five clusters hanging off it on alternating sides (two smalls, a **notable**, a small beyond it, and attribute nodes), two **playstyle nodes** at the far ends of the 2nd and 4th clusters, and the **keystone** at the tip.
+- **Smaller steps:** a small node gives about 40% of what it did: Might +1.2% damage (was 3), Fortitude +5 life (10), Agility +0.6% attack speed (1.5), Precision +0.5% crit (1.2), Fortune +2% rarity and +3% gold (4 / 6), Arcana +4 mana and +0.1 mana regeneration (8 / 0.3). Attribute nodes give +2 (was +5). Notables are about 60% of what they were (Brutality +7% damage and +1 damage, Iron Hide +25 life and +12 armour...), and there are five per branch.
+- **Playstyle nodes (12, two per branch; gold-ringed diamonds on the map, "PLAYSTYLE" in the details panel):**
+
+  | Node | Branch | What it does |
+  |---|---|---|
+  | Bloodthirst | Might | Every kill gives back 2% of your maximum life |
+  | Shrapnel | Might | 15% chance a slain enemy bursts, dealing a quarter of its maximum life to enemies within 3 m (never a chain of bursts; not stones or bosses) |
+  | Last Stand | Fortitude | Below 30% life you recover a quarter of it at once; once every 45 s |
+  | Thorns | Fortitude | Enemies that hit you take 15% of the damage back |
+  | Twin Shot | Agility | 12% chance an attack (or a single-arrow skill) looses a second arrow at another enemy within 6 m of the target (or the same one); in melee, a second blow |
+  | Evasion | Agility | 7% chance to evade a creature's hit completely ("Evaded") |
+  | Piercing Shots | Precision | 20% chance an arrow passes through its target to the next enemy within 8 m behind it, for 70% damage; in melee, a second enemy beside you for 50% |
+  | Ricochet | Precision | 25% chance an arrow that kills flies on to the nearest enemy within 7 m |
+  | Lucky Strike | Fortune | 6% chance a hit deals double damage |
+  | Thrifty | Fortune | 15% chance a potion you drink is not used up |
+  | Quickened Mind | Arcana | Skills recharge 10% faster |
+  | Spellweaver | Arcana | Skills cost 15% less mana |
+
+  Caps if gear ever adds to them: Twin Shot 50%, Evasion 30%, Piercing and Ricochet 75%, Lucky Strike 30%, Thrifty 50%, recharge 40%, mana cost at least half. Twin Shot and Piercing Shots work on basic attacks and single-target skills (`attackExtras` in `shared/sim/combat.js`); Bloodthirst, Shrapnel and Ricochet on kills (`killPerks`); Evasion, Thorns and Last Stand when you're hit (`damage`); Thrifty in `drink`; the skill ones in `cast` / `fire`.
 
   | Keystone | Branch | Gives | Costs |
   |---|---|---|---|
-  | Berserker's Oath | Might | +30% damage, +10% attack speed | −25% armour |
-  | Unbreakable | Fortitude | +15% life, +25% armour | −8% movement speed |
-  | Blur | Agility | +15% attack speed, +12% movement speed | −10% life |
-  | Assassin's Mark | Precision | +10% crit chance, +50% crit multiplier | −10% damage |
-  | Fate's Favour | Fortune | +30% item rarity, +40% gold found, +3% crit | |
-  | Archmage | Arcana | +20 Intelligence, +15% to every element, +50 mana | |
+  | Berserker's Oath | Might | +22% damage, +7% attack speed | −25% armour |
+  | Unbreakable | Fortitude | +10% life, +18% armour | −8% movement speed |
+  | Blur | Agility | +10% attack speed, +8% movement speed | −10% life |
+  | Assassin's Mark | Precision | +7% crit chance, +35% crit multiplier | −10% damage |
+  | Fate's Favour | Fortune | +22% item rarity, +30% gold found, +2% crit | |
+  | Archmage | Arcana | +14 Intelligence, +10% to every element, +35 mana | |
 
-- **Attribute nodes (36):** small hexagons giving +5 to the branch's attribute, one beyond each cluster and one across the spine from it: Strength on Might and Fortitude, Dexterity on Agility and Precision, Intelligence on Fortune and Arcana.
-- **Bridges:** mixed nodes join neighbouring branches at the third and fourth rings, so a build can spread sideways.
+- **Attribute nodes (60):** small hexagons giving +2 to the branch's attribute (+5 before the rebuild), one beyond each cluster and one across the spine from it: Strength on Might and Fortitude, Dexterity on Agility and Precision, Intelligence on Fortune and Arcana.
+- **Bridges:** mixed nodes join neighbouring branches at the fifth and seventh rings, so a build can spread sideways.
 - **The map:** your class's weapon (a bow or a two-handed sword) in an ornamented ring at the centre, with a clover mark at each branch's gate; curved links and nodes in their branch colour, dim until taken and glowing once they are. Every node carries an icon for what it mainly gives (swords for damage, a star for crits, a bolt for attack speed, a boot for speed and stamina, a heart for life, a shield for armour, a gem for item rarity, a coin for gold, a drop for mana, a flame for the elements, a laurel for attributes); keystones are hexagons with a crest; available nodes pulse. Drag to move, wheel to zoom (0.6–3.2×), with +, − and fit buttons. The Skills tab shows the same map small. Tooltips give the node's kind, stats (penalties in red) and a keystone's description.
 - **The tab's layout (after a mock-up, 14 Nov 2026):** three columns.
   - Left: the class list, then **branch filters** (a tick per branch; unticked branches fade on the map) and a **node legend** (allocated, available, locked).
@@ -119,7 +139,7 @@ Percentages are of weapon damage at rank 1; every rank adds roughly 6–15%.
   - Clicking a node selects it (allocation is the button); hovering still shows the tooltip. Clicking the small map on the Skills tab jumps to the Passive Tree tab with that node selected. (Selection happens on pointer-up over the node the press started on: the map captures the pointer for dragging, so a node's own click never fires. A drag of more than 4 px selects nothing.)
   - **Full screen:** the ⛶ button on the map makes the whole Skills window fill the screen, with a taller map; ⤡ or closing the window (Esc) leaves it.
 - **Cost:** the map is built when its tab opens (about 40 ms) and adds about 0.1 ms to a frame while it's open.
-- **Old characters:** a character saved with the old tree (`tree` 1 in the save) gets every passive point back to spend afresh. Nodes that later vanish are refunded one by one.
+- **Old characters:** a character saved with an older tree (`tree` below 3 in the save) gets every passive point back to spend afresh (checked: a level-20 save got its 19 points back). Nodes that later vanish are refunded one by one.
 - There is no paid respec of passives yet (the archer's skill tree has one).
 
 - **Resistances: Frost, then Fire (17 Nov 2026; `frostRes`, `fireRes` in `AFFIXES`, `RES_CAP` in `shared/items.js`; `S.res` in `computeStats`; the `frost` / `fire` shares on creatures and the split in `Sim.damage`):** the first player resistances. Defence used to be only Life, Armour and Block, and nothing helped against the glacier's frost.

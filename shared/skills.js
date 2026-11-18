@@ -82,62 +82,80 @@ export const SKILL_DMG = 1.15;
 export const skillMult = (s, rank) => ACTIVE[s].mult ? (ACTIVE[s].mult + ACTIVE[s].per * (rank - 1)) * SKILL_DMG : 0;
 
 // ---------------------------------------------------------------- passive tree
-// Reworked 14 Nov 2026 (the old one was six straight lines of 7 nodes). You start at the centre; six branches radiate
-// out. Each has a spine of small nodes, three clusters hanging off it (each round a notable), and a keystone at the tip
-// with a big trade-off. Attribute nodes (+5 to the branch's attribute: Strength for Might and Fortitude, Dexterity for
-// Agility and Precision, Intelligence for Fortune and Arcana) sit beyond each cluster and across the spine from it. Bridges join neighbouring branches at the third and fourth rings. One point a level; a node
-// needs a neighbour you already have (canAllocate). Positions are in tree units (the drawing is src/ui/game-ui.js).
+// Rebuilt 18 Nov 2026 (TREE_VERSION 3; the user: "those passive skills give too much boost... more passive skills with
+// smaller bonuses, so the progress is slower, and a few key bonuses that change how the character plays"). Six branches
+// radiate from the centre, each longer than before: a spine of seven small nodes (the 3rd and 6th "Greater"), five clusters
+// hanging off it on alternating sides (two smalls, a notable, a small, and attribute nodes beside them), two playstyle
+// nodes ('mech': a new way to fight, like Piercing Shots or Twin Shot) at the end of the 2nd and 4th clusters, and the
+// keystone with its big trade-off at the tip. Bridges join neighbouring branches at two rings. About 265 nodes (151 before),
+// each small one giving about 40% of what it did, so a point a level buys less and the tree lasts much longer.
+// One point a level; a node needs a neighbour you already have (canAllocate). Positions are in tree units (drawn in src/ui/game-ui.js).
 export const BRANCHES = [
-  { key: 'might', name: 'Might', col: '#d0453a', glyph: 'swords', attr: 'str', small: { dmgPct: 3 },
-    notes: [{ name: 'Brutality', dmgPct: 12, flatDmg: 2 }, { name: 'Bloodletter', dmgPct: 8, lifeOnHit: 2 }, { name: 'Executioner', critMulti: 20, dmgPct: 6 }],
-    key_: { name: "Berserker's Oath", desc: 'Fight with abandon: far more damage and faster swings, but your armour counts for less.', dmgPct: 30, asPct: 10, armorPct: -25 } },
-  { key: 'fort', name: 'Fortitude', col: '#d39a3a', glyph: 'heart', attr: 'str', small: { life: 10 },
-    notes: [{ name: 'Iron Hide', life: 40, armor: 20 }, { name: 'Second Wind', regen: 3, life: 25 }, { name: 'Bulwark', armor: 35, str: 8 }],
-    key_: { name: 'Unbreakable', desc: 'A wall of a body: more life and armour, but you move a little slower.', lifePct: 15, armorPct: 25, msPct: -8 } },
-  { key: 'agi', name: 'Agility', col: '#6fb04a', glyph: 'boot', attr: 'dex', small: { asPct: 1.5 },
-    notes: [{ name: 'Fleetfoot', msPct: 8, asPct: 5 }, { name: 'Quickdraw', asPct: 8, dex: 6 }, { name: 'Wind Dancer', stRegen: 4, stamina: 30, msPct: 5 }],
-    key_: { name: 'Blur', desc: 'Faster than anything on the field, at the cost of a thinner skin.', asPct: 15, msPct: 12, lifePct: -10 } },
-  { key: 'prec', name: 'Precision', col: '#4a8ad8', glyph: 'star', attr: 'dex', small: { crit: 1.2 },
-    notes: [{ name: 'Deadeye', crit: 5, critMulti: 25 }, { name: 'Weak Spot', critMulti: 35 }, { name: 'Hawk Eye', crit: 4, dex: 6 }],
-    key_: { name: "Assassin's Mark", desc: 'Everything rides on the critical hit: far more of them, and far harder, but ordinary hits are weaker.', crit: 10, critMulti: 50, dmgPct: -10 } },
-  { key: 'fortune', name: 'Fortune', col: '#a8c040', glyph: 'gem', attr: 'int', small: { mf: 4, gf: 6 },
-    notes: [{ name: 'Treasure Hunter', mf: 15, gf: 25 }, { name: 'Golden Touch', gf: 40 }, { name: 'Lucky Find', mf: 20 }],
-    key_: { name: "Fate's Favour", desc: 'The world turns your way: rarer loot, more gold, and the odd lucky strike.', mf: 30, gf: 40, crit: 3 } },
-  { key: 'arcana', name: 'Arcana', col: '#9a5ad0', glyph: 'drop', attr: 'int', small: { mana: 8, manaRegen: 0.3 },
-    notes: [{ name: 'Wellspring', mana: 35, manaRegen: 1.5 }, { name: 'Elemental Focus', fireDmg: 6, lightDmg: 6, psnDmg: 6, frostDmg: 6 }, { name: 'Lingering Spells', statusDur: 15, int: 6 }],
-    key_: { name: 'Archmage', desc: 'Mind over matter: much stronger elements and a deep well of mana.', int: 20, fireDmg: 15, lightDmg: 15, psnDmg: 15, frostDmg: 15, mana: 50 } },
+  { key: 'might', name: 'Might', col: '#d0453a', glyph: 'swords', attr: 'str', small: { dmgPct: 1.2 },
+    notes: [{ name: 'Brutality', dmgPct: 7, flatDmg: 1 }, { name: 'Bloodletter', dmgPct: 5, lifeOnHit: 1 }, { name: 'Executioner', critMulti: 12, dmgPct: 4 }, { name: 'Heavy Draw', dmgPct: 6, flatDmg: 2 }, { name: 'Warpath', dmgPct: 5, asPct: 3 }],
+    mech: [{ name: 'Bloodthirst', desc: 'Every enemy you kill gives back 2% of your maximum Life.', killHeal: 2 },
+      { name: 'Shrapnel', desc: '15% chance that an enemy you kill bursts apart, dealing a quarter of its maximum Life to the enemies around it (3 m).', burstCh: 15 }],
+    key_: { name: "Berserker's Oath", desc: 'Fight with abandon: far more damage and faster attacks, but your armour counts for less.', dmgPct: 22, asPct: 7, armorPct: -25 } },
+  { key: 'fort', name: 'Fortitude', col: '#d39a3a', glyph: 'heart', attr: 'str', small: { life: 5 },
+    notes: [{ name: 'Iron Hide', life: 25, armor: 12 }, { name: 'Second Wind', regen: 2, life: 15 }, { name: 'Bulwark', armor: 20, str: 4 }, { name: 'Thick Skin', lifePct: 4 }, { name: 'Stalwart', armor: 15, regen: 1 }],
+    mech: [{ name: 'Last Stand', desc: 'When your Life falls below 30%, you recover a quarter of it at once. Once every 45 seconds.', lastStand: 1 },
+      { name: 'Thorns', desc: 'Enemies that hit you take 15% of the damage back.', thorns: 15 }],
+    key_: { name: 'Unbreakable', desc: 'A wall of a body: more life and armour, but you move a little slower.', lifePct: 10, armorPct: 18, msPct: -8 } },
+  { key: 'agi', name: 'Agility', col: '#6fb04a', glyph: 'boot', attr: 'dex', small: { asPct: 0.6 },
+    notes: [{ name: 'Fleetfoot', msPct: 5, asPct: 3 }, { name: 'Quickdraw', asPct: 5, dex: 4 }, { name: 'Wind Dancer', stRegen: 3, stamina: 20, msPct: 3 }, { name: 'Light Step', msPct: 4, stamina: 15 }, { name: 'Nimble', asPct: 4, stRegenPct: 10 }],
+    mech: [{ name: 'Twin Shot', desc: 'Each attack has a 12% chance to loose a second arrow at another enemy nearby (or the same one). In melee: to strike twice.', twinCh: 12 },
+      { name: 'Evasion', desc: '7% chance to evade an enemy\'s hit completely.', evadeCh: 7 }],
+    key_: { name: 'Blur', desc: 'Faster than anything on the field, at the cost of a thinner skin.', asPct: 10, msPct: 8, lifePct: -10 } },
+  { key: 'prec', name: 'Precision', col: '#4a8ad8', glyph: 'star', attr: 'dex', small: { crit: 0.5 },
+    notes: [{ name: 'Deadeye', crit: 3, critMulti: 15 }, { name: 'Weak Spot', critMulti: 22 }, { name: 'Hawk Eye', crit: 2.5, dex: 4 }, { name: 'Steady Aim', crit: 2, dmgPct: 3 }, { name: 'Killer Instinct', critMulti: 15, crit: 1.5 }],
+    mech: [{ name: 'Piercing Shots', desc: 'Your arrows have a 20% chance to pass through their target and hit the next enemy behind it, for 70% damage. In melee: to hit a second enemy beside it.', pierceCh: 20 },
+      { name: 'Ricochet', desc: 'When your arrow kills an enemy, it has a 25% chance to fly on to the nearest enemy within 7 m.', ricoCh: 25 }],
+    key_: { name: "Assassin's Mark", desc: 'Everything rides on the critical hit: far more of them, and far harder, but ordinary hits are weaker.', crit: 7, critMulti: 35, dmgPct: -10 } },
+  { key: 'fortune', name: 'Fortune', col: '#a8c040', glyph: 'gem', attr: 'int', small: { mf: 2, gf: 3 },
+    notes: [{ name: 'Treasure Hunter', mf: 9, gf: 15 }, { name: 'Golden Touch', gf: 25 }, { name: 'Lucky Find', mf: 12 }, { name: 'Scavenger', mf: 6, gf: 10 }, { name: 'Prospector', gf: 15, mf: 4 }],
+    mech: [{ name: 'Lucky Strike', desc: '6% chance that a hit deals double damage.', luckyHit: 6 },
+      { name: 'Thrifty', desc: '15% chance that a potion you drink is not used up.', potionKeep: 15 }],
+    key_: { name: "Fate's Favour", desc: 'The world turns your way: rarer loot, more gold, and the odd lucky strike.', mf: 22, gf: 30, crit: 2 } },
+  { key: 'arcana', name: 'Arcana', col: '#9a5ad0', glyph: 'drop', attr: 'int', small: { mana: 4, manaRegen: 0.1 },
+    notes: [{ name: 'Wellspring', mana: 20, manaRegen: 1 }, { name: 'Elemental Focus', fireDmg: 4, lightDmg: 4, psnDmg: 4, frostDmg: 4 }, { name: 'Lingering Spells', statusDur: 9, int: 4 }, { name: 'Deep Well', mana: 25 }, { name: 'Attunement', fireDmg: 3, lightDmg: 3, psnDmg: 3, frostDmg: 3, manaRegen: 0.5 }],
+    mech: [{ name: 'Quickened Mind', desc: 'Your skills recharge 10% faster.', cdr: 10 },
+      { name: 'Spellweaver', desc: 'Your skills cost 15% less mana.', manaCostPct: -15 }],
+    key_: { name: 'Archmage', desc: 'Mind over matter: much stronger elements and a deep well of mana.', int: 14, fireDmg: 10, lightDmg: 10, psnDmg: 10, frostDmg: 10, mana: 35 } },
 ];
 const statsOf = o => Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'name' && k !== 'desc'));
 const scaleStats = (o, k) => Object.fromEntries(Object.entries(o).map(([a, v]) => [a, Math.round(v * k * 10) / 10]));
 export const PASSIVES = { root: { x: 0, y: 0, name: 'Origin', stats: {}, links: [], kind: 'root' } };
+export const TREE_TIP = 720;   // the keystones' radius (the drawing frames the tree from this)
 {
   const D = Math.PI / 180, link = (a, b) => { PASSIVES[a].links.push(b); PASSIVES[b].links.push(a); };
   const put = (id, r, ang, o) => { PASSIVES[id] = { x: Math.round(Math.cos(ang * D) * r), y: Math.round(Math.sin(ang * D) * r), links: [], ...o }; return id; };
+  const RINGS = [170, 245, 320, 395, 470, 545, 620];   // the spine's seven small nodes
   BRANCHES.forEach((B, k) => {
     const A = k * 60 - 90, S = { ...B.small };   // this branch's angle (Might at the top), and its small node
-    // the spine: four small nodes out from the centre, the third one stronger, then the keystone at the tip
-    const spine = [190, 265, 345, 430].map((r, i) => put(`${B.key}${i + 1}`, r, A, { name: i === 2 ? `Greater ${B.name}` : B.name, stats: i === 2 ? scaleStats(S, 2) : S, branch: k, kind: 'small' }));
-    link('root', spine[0]); for (let i = 1; i < 4; i++) link(spine[i - 1], spine[i]);
-    const ks = put(`${B.key}K`, 520, A, { name: B.key_.name, desc: B.key_.desc, stats: statsOf(B.key_), branch: k, kind: 'keystone' }); link(spine[3], ks);
-    // three clusters: off the 2nd, 3rd and 4th spine nodes, on alternating sides; a short path of smalls to a notable, and one beyond it
+    const AT = { str: 'Strength', dex: 'Dexterity', int: 'Intelligence' }[B.attr];
+    const spine = RINGS.map((r, i) => put(`${B.key}${i + 1}`, r, A, { name: i === 2 || i === 5 ? `Greater ${B.name}` : B.name, stats: i === 2 || i === 5 ? scaleStats(S, 2) : S, branch: k, kind: 'small' }));
+    link('root', spine[0]); for (let i = 1; i < spine.length; i++) link(spine[i - 1], spine[i]);
+    const ks = put(`${B.key}K`, TREE_TIP, A, { name: B.key_.name, desc: B.key_.desc, stats: statsOf(B.key_), branch: k, kind: 'keystone' }); link(spine[6], ks);
+    // five clusters, off the 2nd to 6th spine nodes, on alternating sides (the same side for every branch at a ring, so
+    // neighbours' clusters never meet): two smalls, a notable, a small beyond it, and +2 to the branch's attribute twice
     B.notes.forEach((N, j) => {
-      // the same side for every branch at a ring, so neighbours' clusters never meet in the gap between them
-      const from = spine[j + 1], side = j % 2 ? -1 : 1, r0 = [265, 345, 430][j], da = side * [13, 10, 8][j];
+      const from = spine[j + 1], side = j % 2 ? -1 : 1, r0 = RINGS[j + 1], da = side * [12, 9.5, 8, 7, 6][j];
       const c1 = put(`${B.key}c${j}a`, r0 + 12, A + da, { name: B.name, stats: S, branch: k, kind: 'small' });
-      const c2 = put(`${B.key}c${j}b`, r0 + 44, A + da * 1.5, { name: B.name, stats: S, branch: k, kind: 'small' });
-      const n = put(`${B.key}n${j}`, r0 + 68, A + da * 2.1, { name: N.name, stats: statsOf(N), branch: k, kind: 'notable' });
-      const c3 = put(`${B.key}c${j}c`, r0 + 104, A + da * 1.7, { name: B.name, stats: S, branch: k, kind: 'small' });
+      const c2 = put(`${B.key}c${j}b`, r0 + 38, A + da * 1.55, { name: B.name, stats: S, branch: k, kind: 'small' });
+      const n = put(`${B.key}n${j}`, r0 + 60, A + da * 2.05, { name: N.name, stats: statsOf(N), branch: k, kind: 'notable' });
+      const c3 = put(`${B.key}c${j}c`, r0 + 90, A + da * 1.7, { name: B.name, stats: S, branch: k, kind: 'small' });
       link(from, c1); link(c1, c2); link(c2, n); link(n, c3);
-      // +5 to the branch's attribute: one beyond the cluster, one across the spine from it
-      const AT = { str: 'Strength', dex: 'Dexterity', int: 'Intelligence' }[B.attr], a1 = put(`${B.key}a${j}`, r0 + 140, A + da * 1.3, { name: AT, stats: { [B.attr]: 5 }, branch: k, kind: 'attr' });
-      const a2 = put(`${B.key}s${j}`, r0 + 24, A - da * 0.8, { name: AT, stats: { [B.attr]: 5 }, branch: k, kind: 'attr' });
+      const a1 = put(`${B.key}a${j}`, r0 + 118, A + da * 1.25, { name: AT, stats: { [B.attr]: 2 }, branch: k, kind: 'attr' });
+      const a2 = put(`${B.key}s${j}`, r0 + 22, A - da * 0.8, { name: AT, stats: { [B.attr]: 2 }, branch: k, kind: 'attr' });
       link(c3, a1); link(from, a2);
+      // the playstyle nodes, at the far end of the 2nd and 4th clusters
+      if (j === 1 || j === 3) { const M = B.mech[j === 1 ? 0 : 1], m = put(`${B.key}m${j === 1 ? 0 : 1}`, r0 + 128, A + da * 2.35, { name: M.name, desc: M.desc, stats: statsOf(M), branch: k, kind: 'mech' }); link(c3, m); }
     });
   });
-  // bridges between neighbours: a mixed node at the 3rd and 4th rings, halfway round, joined to both spines
+  // bridges between neighbours: a mixed node at the 5th and 7th rings, halfway round, joined to both spines
   BRANCHES.forEach((B, k) => {
     const nb = BRANCHES[(k + 1) % 6], A = k * 60 - 60;
-    for (const [r, i] of [[392, 3], [470, 4]]) {
+    for (const [r, i] of [[500, 5], [650, 7]]) {
       const id = put(`${B.key}-${nb.key}${i}`, r, A, { name: `${B.name} & ${nb.name}`, stats: { ...scaleStats(B.small, 0.6), ...scaleStats(nb.small, 0.6) }, bridge: true, kind: 'small' });
       link(`${B.key}${i}`, id); link(id, `${nb.key}${i}`);
     }
@@ -159,6 +177,11 @@ export const STAT_LABEL = {
   fireSkills: v => `+${v} Fire skills`, lightSkills: v => `+${v} Lightning skills`, psnSkills: v => `+${v} Poison skills`, frostSkills: v => `+${v} Frost skills`,
   ignDur: v => `+${v}% Ignite duration`, chillEff: v => `+${v}% Chill strength`, psnCap: v => `+${v} Poison stacks`, chains: v => `+${v} Lightning arcs`,
   lifeOnHit: v => `+${v} Life per Hit`, block: v => `+${v}% Block`,
+  // the playstyle nodes (18 Nov 2026)
+  killHeal: v => `Kills restore ${v}% of your Life`, burstCh: v => `${v}% chance slain enemies burst apart`, lastStand: () => 'Last Stand: recover 25% Life below 30% (45 s)',
+  thorns: v => `Attackers take ${v}% of their damage back`, twinCh: v => `${v}% chance to loose a second arrow`, evadeCh: v => `${v}% chance to evade a hit`,
+  pierceCh: v => `${v}% chance your arrows pierce`, ricoCh: v => `${v}% chance a killing arrow flies on`, luckyHit: v => `${v}% chance to deal double damage`,
+  potionKeep: v => `${v}% chance a potion is not used up`, cdr: v => `Skills recharge ${v}% faster`, manaCostPct: v => `Skills cost ${Math.abs(v)}% ${v < 0 ? 'less' : 'more'} mana`,
 };
 
 // ---------------------------------------------------------------- derived stats
@@ -211,6 +234,10 @@ export function computeStats(p) {
     // resistances (17 Nov 2026): what's taken off elemental damage you take (Sim.damage), capped; resRaw before the cap
     res: { frost: Math.min(RES_CAP, add.frostRes || 0), fire: Math.min(RES_CAP, add.fireRes || 0) }, resRaw: { frost: add.frostRes || 0, fire: add.fireRes || 0 },
     ignDur: add.ignDur || 0, chillEff: add.chillEff || 0, psnCap: add.psnCap || 0, chains: add.chains || 0, statusDur: add.statusDur || 0, extraArrows: add.extraArrows || 0,
+    // the passive tree's playstyle nodes (18 Nov 2026; used in shared/sim/combat.js, sim.js and items.js)
+    killHeal: add.killHeal || 0, burstCh: add.burstCh || 0, lastStand: add.lastStand ? 1 : 0, thorns: add.thorns || 0, twinCh: Math.min(50, add.twinCh || 0),
+    evadeCh: Math.min(30, add.evadeCh || 0), pierceCh: Math.min(75, add.pierceCh || 0), ricoCh: Math.min(75, add.ricoCh || 0), luckyHit: Math.min(30, add.luckyHit || 0),
+    potionKeep: Math.min(50, add.potionKeep || 0), cdr: Math.min(40, add.cdr || 0), manaCost: Math.max(0.5, 1 + (add.manaCostPct || 0) / 100),
     sets, leg,
   };
   return S;

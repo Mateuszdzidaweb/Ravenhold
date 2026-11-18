@@ -19,7 +19,7 @@ export class CombatPart {
   cast(p, m) {
     const s = m.s, S = ACTIVE[s], rank = p.skills[s]; if (!S || !rank) return;
     if ((p.cds[s] || 0) > 0) return;
-    if (p.mp < S.mana) { this.events.push({ e: 'nomana', id: p.id }); return; }
+    if (p.mp < S.mana * (p.S.manaCost ?? 1)) { this.events.push({ e: 'nomana', id: p.id }); return; }   // (Spellweaver: cheaper)
     p.target = null; p.skill = null; p.skillPos = null; p.portal = null; p.pickup = null;
     const aim = aimOf(s);
     if (aim === 'self') return this.fire(p, s, null, null);
@@ -37,7 +37,25 @@ export class CombatPart {
   }
   nearestFoe(p, r) { let best = null, bd = r; for (const t of this.ents.values()) { if (!this.canHurt(p, t)) continue; const d = dist(p, t); if (d < bd) { bd = d; best = t; } } return best; }
   skillRange(p, s) { const S = ACTIVE[s]; if (aimOf(s) === 'ground') return S.range; return p.S.ranged || S.kind === 'multishot' || S.kind === 'barrage' ? p.S.range : p.S.range; }
-  rollHit(p, mult) { const crit = Math.random() * 100 < p.S.crit; return { dmg: rnd(p.S.dmgMin, p.S.dmgMax) * mult * (crit ? p.S.critMulti / 100 : 1), crit }; }
+  rollHit(p, mult) { const crit = Math.random() * 100 < p.S.crit, lucky = p.S.luckyHit > 0 && Math.random() * 100 < p.S.luckyHit;   // Lucky Strike (passive tree): double damage
+    return { dmg: rnd(p.S.dmgMin, p.S.dmgMax) * mult * (crit ? p.S.critMulti / 100 : 1) * (lucky ? 2 : 1), crit }; }
+  // the passive tree's playstyle nodes on an attack or a single arrow (18 Nov 2026): Twin Shot (a second arrow at another enemy
+  // nearby, or a second blow in melee) and Piercing Shots (on through the target to the next enemy behind it; in melee, one beside it)
+  attackExtras(p, t, h, t0, src, mult = 1) {
+    const S = p.S, roll = c => c > 0 && Math.random() * 100 < c;
+    if (roll(S.twinCh)) {
+      if (S.ranged) { let o = null, bd = 6; for (const e of this.ents.values()) if (e !== t && e.zone === t.zone && this.canHurt(p, e)) { const d = dist(e, t); if (d < bd && dist(p, e) <= S.range) { bd = d; o = e; } }
+        const tt = o || t; this.events.push({ e: 'shoot', id: p.id, tid: tt.id, w: S.weapon, el: p.mastery?.[0], twin: 1 }); p.hitQ.push({ t: t0 + 0.12, tid: tt.id, ...this.rollHit(p, mult), any: true, src }); }
+      else p.hitQ.push({ t: t0 + 0.2, tid: t.id, ...this.rollHit(p, mult), src });
+    }
+    if (roll(S.pierceCh)) {
+      let o = null, bd = S.ranged ? 8 : 2.6;
+      if (S.ranged) { const a = Math.atan2(t.x - p.x, t.z - p.z), sa = Math.sin(a), ca = Math.cos(a);
+        for (const e of this.ents.values()) { if (e === t || e.zone !== t.zone || !this.canHurt(p, e)) continue; const dx = e.x - t.x, dz = e.z - t.z, along = dx * sa + dz * ca; if (along > 0 && along < bd && Math.abs(dx * ca - dz * sa) < 1.0) { bd = along; o = e; } } }
+      else for (const e of this.ents.values()) { if (e === t || e.zone !== p.zone || !this.canHurt(p, e)) continue; const d = dist(e, p); if (d < bd) { bd = d; o = e; } }
+      if (o) p.hitQ.push({ t: t0 + (S.ranged ? bd / 32 : 0.05), tid: o.id, dmg: h.dmg * (S.ranged ? 0.7 : 0.5), crit: h.crit, any: true, src: 'pierce' });
+    }
+  }
   hitTargets(p, cx, cz, radius, arcDir = null) {
     const out = [];
     for (const t of this.ents.values()) {
@@ -49,12 +67,12 @@ export class CombatPart {
   }
   fire(p, s, t, pos) {
     const S = ACTIVE[s], rank = rankOf(p, s), mult = skillMult(s, rank);
-    p.mp -= S.mana; p.cds[s] = S.cd || 0.25; p.atkCd = 1 / p.S.aps; p.dirty = true;
+    p.mp -= S.mana * (p.S.manaCost ?? 1); p.cds[s] = (S.cd || 0.25) * (1 - (p.S.cdr || 0) / 100); p.atkCd = 1 / p.S.aps; p.dirty = true;   // Spellweaver, Quickened Mind (passive tree)
     if (p.kind === 'player') this.qEvent(p, 'cast');
     const ev = { e: 'skill', id: p.id, s }; if (t) ev.tid = t.id; if (pos) { ev.x = +pos.x.toFixed(2); ev.z = +pos.z.toFixed(2); }
     this.events.push(ev);
     const travel = t => p.S.ranged ? dist(p, t) / 32 : 0.25;
-    if (S.kind === 'single') { const h = this.rollHit(p, mult); p.hitQ.push({ t: travel(t), tid: t.id, ...h, any: p.S.ranged || true, src: s, bloom: S.bloom }); }
+    if (S.kind === 'single') { const h = this.rollHit(p, mult); p.hitQ.push({ t: travel(t), tid: t.id, ...h, any: p.S.ranged || true, src: s, bloom: S.bloom }); if (p.kind === 'player') this.attackExtras(p, t, h, travel(t), s, mult); }
     else if (S.kind === 'buff') { p.buffs = p.buffs.filter(b => b.s !== s); const k = 1 + S.per * (rank - 1); p.buffs.push({ s, t: S.dur, stats: Object.fromEntries(Object.entries(S.buff).map(([a, v]) => [a, Math.round(v * k)])), imb: S.imbue, ward: S.ward, leech: S.leech }); this.recalc(p); }
     else if (S.kind === 'fork') {
       // the arrow hits its target, then forks to the nearest others (Lightning Arrow) or jumps on from enemy to enemy (Chain Lightning)
@@ -127,6 +145,7 @@ export class CombatPart {
     else {
       if (t.kind === 'player') {
         if (t.roll) { this.events.push({ e: 'dodge', id: t.id }); return; }
+        if (t.S.evadeCh && by && by.kind !== 'player' && Math.random() * 100 < t.S.evadeCh) { this.events.push({ e: 'dodge', id: t.id, ev: 1 }); return; }   // Evasion (passive tree)
         if (t.tpCast > 0 && by) this.cancelTownPortal(t, 'hit');   // a blow breaks the portal spell
         if (t.S.block && by && by.kind !== 'player' && Math.random() * 100 < t.S.block) {
           this.events.push({ e: 'block', id: t.id });
@@ -162,6 +181,9 @@ export class CombatPart {
     if (t.def?.stone && !t.waves && t.hp === t.maxHp) this.scaleTo(t, by);   // a wild stone takes the level of whoever starts on it
     t.hp = Math.max(0, t.hp - amount); t.lastHurt = this.time;
     if (t.def?.stone && t.hp > 0) this.stoneWaves(t, by);
+    if (t.kind === 'player' && t.S.lastStand && t.hp > 0 && t.hp < t.maxHp * 0.3 && !(t.lastStandAt > this.time)) {   // Last Stand (passive tree): a quarter of your life back, once every 45 s
+      t.hp = Math.min(t.maxHp, t.hp + t.maxHp * 0.25); t.lastStandAt = this.time + 45; this.events.push({ e: 'laststand', id: t.id }); }
+    if (!dot && t.kind === 'player' && t.S.thorns && by && by.kind !== 'player' && by.hp > 0 && src !== 'thorns') this.damage(by, amount * t.S.thorns / 100, t, false, 'thorns');   // Thorns (passive tree)
     if (t.kind === 'player' && t.S.leg?.nightfall && t.hp > 0 && t.hp < t.maxHp * 0.3 && !(t.nightAt > this.time)) {   // Nightfall: half damage for 3 s
       t.shroudT = 3; t.nightAt = this.time + 20; this.events.push({ e: 'fx', id: t.id, k: 'shroud' }); }
     if (by?.S?.leg?.hangman && t.kind !== 'player' && t.kind !== 'escort' && !t.def?.elite && t.hp > 0 && t.hp < t.maxHp * 0.15) t.hp = 0;   // Hangman's Mercy
@@ -183,6 +205,7 @@ export class CombatPart {
         if (by?.kind === 'escort') by = this.ents.get(by.owner); // whoever you escort fights for you
         if (by?.kind === 'player') {
           if (wasChilled && by.S.leg?.blacktide) this.shatter(by, t);   // The Black Tide
+          this.killPerks(by, t, src);   // the passive tree's Bloodthirst, Shrapnel and Ricochet
           by.kills++; this.giveXp(by, t.xp);
           this.qEvent(by, 'kill', { kind: t.kind }); this.qEvent(by, 'loot', { kind: t.kind, zone: t.zone, x: t.x, z: t.z });
           if (t.def.stone) { this.events.push({ e: 'stonebreak', id: t.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2) }); if (by?.kind === 'player') this.qEvent(by, 'stone', { dk: t.dg ? this.dungeons.get(t.dg)?.key : null }); }
@@ -238,6 +261,19 @@ export class CombatPart {
     if (im.strike) { // Stormcaller: lightning from the sky on the target
       this.events.push({ e: 'strike', x: +t.x.toFixed(2), z: +t.z.toFixed(2) });
       for (const o of this.hitTargets(p, t.x, t.z, 2.5)) if (o.zone === t.zone) this.damage(o, raw * im.strike, p, false, 'chain');
+    }
+  }
+  // the passive tree's playstyle nodes when you kill something (18 Nov 2026)
+  killPerks(p, t, src) {
+    const S = p.S, roll = c => c > 0 && Math.random() * 100 < c;
+    if (S.killHeal && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * S.killHeal / 100);   // Bloodthirst
+    if (roll(S.burstCh) && !t.def.stone && !t.def.boss && src !== 'shrapnel') {   // Shrapnel: the body bursts (never a chain of bursts)
+      this.events.push({ e: 'boom', x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: 'burst' });
+      for (const o of this.hitTargets(p, t.x, t.z, 3)) if (o !== t && o.zone === t.zone) this.damage(o, t.maxHp * 0.25, p, false, 'shrapnel');
+    }
+    if (roll(S.ricoCh) && S.ranged && (src === 'atk' || src === 'rico' || src === 'pierce' || ARROW_KINDS.has(ACTIVE[src]?.kind))) {   // Ricochet: the arrow flies on
+      let o = null, bd = 7; for (const e of this.ents.values()) if (e !== t && e.hp > 0 && e.zone === t.zone && this.canHurt(p, e)) { const d = dist(e, t); if (d < bd) { bd = d; o = e; } }
+      if (o) p.hitQ.push({ t: 0.08 + bd / 32, tid: o.id, ...this.rollHit(p, 1), any: true, src: 'rico' });
     }
   }
   // ---- Legendary effects (items.js LEGENDARIES)

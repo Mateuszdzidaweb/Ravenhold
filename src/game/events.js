@@ -33,7 +33,9 @@ export function handleEvent(e) {
     case 'roll': if (v) game.snd.play('roll', v); v?.c.play('roll', 0.42); if (v) game.fx.dust(v.c.root.position); break;
     case 'land': if (v) { game.snd.play('thump', v, { gain: 0.7, rate: 1.2 }); game.snd.play('rubble', v, { gain: 0.5, rate: 1.1 }); if (game.DARK && v.d.cls === 'archer') { if (v.zone === game.myZone) game.fx.fire.land(game.headPos(v, 0)); if (mine) game.shake = 0.2; break; }   // Flame Vault coming down
       if (!v.c.skill?.('land')) v.c.play('slam', 0.35); game.fx.shock(game.headPos(v, 0), 3, 0xffb060); if (mine) game.shake = 0.3; } break;
-    case 'dodge': if (v) game.floatText(game.headPos(v, 2.2), 'Dodge', 'xp'); break;
+    case 'dodge': if (v) game.floatText(game.headPos(v, 2.2), e.ev ? 'Evaded' : 'Dodge', 'xp'); break;   // ev: Evasion (passive tree)
+    case 'laststand': if (v) { game.floatText(game.headPos(v, 2.4), 'Last Stand', 'gold'); game.fx.aura(v.c.root.position, 0xffd27a); } if (mine) { game.snd.ui('magic', { rate: 1.1, gain: 0.8 }); game.log('<b class="gold">Last Stand</b>: you recover a quarter of your life'); } break;
+    case 'potkeep': if (mine) game.log('Thrifty: <b>the potion was not used up</b>'); break;
     case 'block': if (v) { game.snd.play('block', v); game.floatText(game.headPos(v, 2.2), 'Block', 'dmg'); game.fx.sparks(game.headPos(v, 1.2), 10); } break;
     case 'mana': if (mine) game.snd.ui('potion'); if (v) game.floatText(game.headPos(v, 2.1), '+' + e.amt + ' mana', 'xp'); break;
     case 'gold': if (mine) { game.snd.ui('coins'); if (v) game.floatText(game.headPos(v, 2.3), `+${e.amt} gold`, 'gold'); game.log(e.why === 'sold' ? `Sold for <b class="gold">${e.amt} gold</b>` : `Picked up <b class="gold">${e.amt} gold</b>`, 'loot'); } break;   // a sale said "Picked up" until 17 Nov 2026
@@ -91,6 +93,7 @@ export function handleEvent(e) {
         game.fx.frost.column(at2, 2.4); game.fx.frost.dome(at2, 3.4, 0.5, true); game.fx.frost.spikes(at2, 2.4, 10, 1); game.fx.frost.wave(at2, 3.5); game.fx.frost.decal(at2, 3.4, 3.5); game.fx.statusBurst(at2.clone().setY(0.6), 'frz'); break; }
       game.snd.play('thump', e, { far: 45 }); game.snd.play('rubble', e, { far: 45, rate: 0.8 });
       if (e.el === 'frost') { game.fx.iceSpikes(at2, 2.4, 10); game.fx.shock(at2, 3.5, 0xc8dce6); game.fx.statusBurst(at2.clone().setY(0.6), 'frz'); game.fx.shards(at2.clone().setY(0.5), at2.clone().setY(0.5).add(new THREE.Vector3(0.01, 0, 0)), 3.5, Math.PI); break; }
+      if (e.el === 'burst') { game.fx.boom(at2, 0xc83a2a); game.fx.shock(at2, 3, 0xd0453a); break; }   // Shrapnel (passive tree): a slain enemy bursts
       if (e.el === 'holy') { game.fx.shock(at2, 3, 0xffe2a0); game.fx.shock(at2, 1.6, 0xfff6e0); game.fx.aura(at2, 0xffd27a); break; }   // Saint's Ruin
       if (e.el === 'slam') { game.fx.shock(at2, 3.6, 0xb08a5a); game.fx.shock(at2, 2.2, 0xffd0a0); game.fx.dustBurst(at2, 3.4); game.shake = Math.max(game.shake, 0.45); break; }   // the boss's slam lands
       if (e.el === 'fire' && game.DARK) { game.fx.fire.burst(at2, 2.6); break; }   // a burning enemy going up (Phoenix Arrow's pyre)

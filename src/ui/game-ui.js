@@ -2,7 +2,7 @@
 // The UI never changes game state itself — every action is a request to the server.
 import { beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats, STONES, STONE_STACK, isStack, stoneFits, randomAffixes, STASH_SIZE, STASH_TABS, STASH_TAB_COST, canStash, affixTier, TIER_COL, RES_CAP } from '../../shared/items.js';
 import { SLOTS, RARITY, BASES, POTIONS, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, AFFIXES, itemQuality, qualityTier, canReroll, rerollCost } from '../../shared/items.js';
-import { ATTR, armourDR, BRANCHES, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
+import { ATTR, armourDR, BRANCHES, TREE_TIP, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
 import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
 import { VENDORS } from '../../shared/world.js';
 import { createPreview } from '../render/preview.js';
@@ -1032,13 +1032,14 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // The passive tree (shared/skills.js PASSIVES, reworked 14 Nov 2026): a map you can drag and zoom. Your portrait sits in
   // an ornamented ring at the centre; six branches radiate out, every link and node in its branch colour, dim until
   // taken. Small nodes are plain rings, notables carry their branch's glyph, keystones are hexagons with a crest.
-  const TREE_R = 640;
+  const TREE_R = TREE_TIP + 120;   // the drawing frames the whole tree (rebuilt bigger on 18 Nov 2026: keystones at 720)
   // the icon on a node: what it mainly gives (14 Nov 2026: every node has one)
   const NODE_GLYPHS = [[['dmgPct', 'flatDmg'], 'swords'], [['crit', 'critMulti'], 'star'], [['asPct'], 'bolt'], [['msPct', 'stamina', 'stRegen'], 'boot'], [['life', 'lifePct', 'regen', 'lifeOnHit'], 'heart'],
     [['armor', 'armorPct'], 'shield'], [['mf'], 'gem'], [['gf'], 'coin'], [['mana', 'manaRegen'], 'drop'], [['fireDmg', 'lightDmg', 'psnDmg', 'frostDmg', 'statusDur'], 'flame'], [['str', 'dex', 'int'], 'laurel']];
   const glyphFor = n => { if (n.kind === 'keystone') return MI.crest; for (const [keys, g] of NODE_GLYPHS) if (keys.some(k => n.stats[k])) return MI[g]; return MI.star; };
   const glyphSvg = (x, y, size, path) => `<svg x="${(x - size / 2).toFixed(1)}" y="${(y - size / 2).toFixed(1)}" width="${size}" height="${size}" viewBox="0 0 48 48" class="pg">${path}</svg>`;
   const polar = (r, deg) => [Math.cos(deg * Math.PI / 180) * r, Math.sin(deg * Math.PI / 180) * r];
+  const dia = (x, y, r) => `${x},${y - r} ${x + r},${y} ${x},${y + r} ${x - r},${y}`;   // a diamond (the playstyle nodes)
   const hexPts = (x, y, r) => [0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3 - Math.PI / 2; return `${(x + Math.cos(a) * r).toFixed(1)},${(y + Math.sin(a) * r).toFixed(1)}`; }).join(' ');
   let portraitUrl = null;
   function treeSvg(me) {
@@ -1055,7 +1056,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       if (n.kind === 'root') continue;   // the portrait ring stands for the centre
       const got = have.has(id), av = !got && canAllocate(have, id);
       let body;
-      if (n.kind === 'keystone') body = `<polygon points="${hexPts(n.x, n.y, 27)}" class="halo"/><polygon points="${hexPts(n.x, n.y, 24)}" class="ring"/><polygon points="${hexPts(n.x, n.y, 18)}" class="core"/>${glyphSvg(n.x, n.y, 24, MI.crest)}`;
+      if (n.kind === 'mech') body = `<polygon points="${dia(n.x, n.y, 30)}" class="halo"/><polygon points="${dia(n.x, n.y, 26)}" class="ring"/><polygon points="${dia(n.x, n.y, 19)}" class="core"/>${glyphSvg(n.x, n.y, 20, MI.bolt)}`;   // a playstyle node: a diamond with a gold ring
+      else if (n.kind === 'keystone') body = `<polygon points="${hexPts(n.x, n.y, 27)}" class="halo"/><polygon points="${hexPts(n.x, n.y, 24)}" class="ring"/><polygon points="${hexPts(n.x, n.y, 18)}" class="core"/>${glyphSvg(n.x, n.y, 24, MI.crest)}`;
       else if (n.kind === 'notable') body = `<circle cx="${n.x}" cy="${n.y}" r="21" class="halo"/><circle cx="${n.x}" cy="${n.y}" r="18" class="ring"/><circle cx="${n.x}" cy="${n.y}" r="14" class="core"/>${glyphSvg(n.x, n.y, 19, glyphFor(n))}`;
       else if (n.kind === 'attr') body = `<circle cx="${n.x}" cy="${n.y}" r="13" class="halo"/><polygon points="${hexPts(n.x, n.y, 11)}" class="ring"/><polygon points="${hexPts(n.x, n.y, 8)}" class="core"/>${glyphSvg(n.x, n.y, 11, glyphFor(n))}`;
       else body = `<circle cx="${n.x}" cy="${n.y}" r="14" class="halo"/><circle cx="${n.x}" cy="${n.y}" r="11.5" class="ring"/><circle cx="${n.x}" cy="${n.y}" r="8.5" class="core"/>${glyphSvg(n.x, n.y, 12, glyphFor(n))}`;
@@ -1063,14 +1065,14 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     }
     // the centre: an ornamented ring with a clover mark at each branch's gate, your portrait inside
     const clovers = BRANCHES.map((B, k) => { const [x, y] = polar(132, k * 60 - 90); return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${k * 60})"><circle r="11" class="cl"/><circle cx="0" cy="-5" r="4" class="cl2"/><circle cx="-5" cy="2" r="4" class="cl2"/><circle cx="5" cy="2" r="4" class="cl2"/></g>`; }).join('');
-    const labels = BRANCHES.map((B, k) => { const [x, y] = polar(612, k * 60 - 90), w = B.name.length * 9 + 22; return `<g class="lbl" style="fill:${B.col};stroke:${B.col}"><line x1="${(x - w - 26).toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x - w).toFixed(1)}" y2="${y.toFixed(1)}"/><line x1="${(x + w).toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x + w + 26).toFixed(1)}" y2="${y.toFixed(1)}"/><text x="${x.toFixed(1)}" y="${(y + 7).toFixed(1)}">${B.name.toUpperCase()}</text></g>`; }).join('');
+    const labels = BRANCHES.map((B, k) => { const [x, y] = polar(TREE_R - 30, k * 60 - 90), w = B.name.length * 9 + 22; return `<g class="lbl" style="fill:${B.col};stroke:${B.col}"><line x1="${(x - w - 26).toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x - w).toFixed(1)}" y2="${y.toFixed(1)}"/><line x1="${(x + w).toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x + w + 26).toFixed(1)}" y2="${y.toFixed(1)}"/><text x="${x.toFixed(1)}" y="${(y + 7).toFixed(1)}">${B.name.toUpperCase()}</text></g>`; }).join('');
     const rays = BRANCHES.map((B, k) => { const [x1, y1] = polar(150, k * 60 - 60), [x2, y2] = polar(TREE_R, k * 60 - 60); return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" class="ray"/>`; }).join('');
     return `<svg class="ptree" viewBox="${-TREE_R} ${-TREE_R} ${TREE_R * 2} ${TREE_R * 2}">
       <defs><radialGradient id="ptbg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#1a1710"/><stop offset=".45" stop-color="#0c0b09"/><stop offset="1" stop-color="#050505"/></radialGradient>
         <radialGradient id="ptc" cx="50%" cy="50%" r="50%"><stop offset=".6" stop-color="#0a0806"/><stop offset="1" stop-color="#2a2010"/></radialGradient>
         <clipPath id="ptclip"><circle r="112"/></clipPath></defs>
       <rect x="${-TREE_R}" y="${-TREE_R}" width="${TREE_R * 2}" height="${TREE_R * 2}" fill="url(#ptbg)"/>
-      <g class="decor">${[265, 345, 430, 520].map(r => `<circle r="${r}" class="orbit"/>`).join('')}${rays}</g>
+      <g class="decor">${[320, 470, 620, TREE_TIP].map(r => `<circle r="${r}" class="orbit"/>`).join('')}${rays}</g>
       ${links.join('')}${nodes.join('')}
       <g class="centre"><circle r="122" fill="url(#ptc)" class="c0"/><image href="${me.cls === 'warrior' ? '/models/items/icons/sword2_v2.png' : '/models/items/icons/archer/bow_r3.png'}" x="-104" y="-104" width="208" height="208" clip-path="url(#ptclip)"/><circle r="118" class="c2"/><circle r="128" class="c1"/>${clovers}</g>
       ${labels}</svg>`;
@@ -1082,7 +1084,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function bindTree(container, me) {
     const have = new Set(me.passives);
     container.querySelectorAll('.pn').forEach(c => { const id = c.dataset.id, n = PASSIVES[id];
-      const kind = n.kind === 'keystone' ? 'Keystone' : n.kind === 'notable' ? 'Notable' : n.bridge ? 'Bridge' : BRANCHES[n.branch]?.name || '';
+      const kind = n.kind === 'keystone' ? 'Keystone' : n.kind === 'mech' ? 'Playstyle' : n.kind === 'notable' ? 'Notable' : n.bridge ? 'Bridge' : BRANCHES[n.branch]?.name || '';
       c.addEventListener('pointerenter', e => showTextTip(`<div class="tn" style="color:${BRANCHES[n.branch]?.col || '#e8c46a'}">${n.name}</div><div class="tr">${kind}</div>${n.desc ? `<div class="tleg">${n.desc}</div>` : ''}${Object.entries(n.stats).map(([k, v]) => `<div class="ta ${v < 0 ? 'neg' : ''}">${(STAT_LABEL[k] ? STAT_LABEL[k](v) : k + ' ' + v).replace('+-', '−')}</div>`).join('')}${have.has(id) ? '<div class="thint">Allocated</div>' : canAllocate(have, id) ? (me.passivePts ? '<div class="thint">Click to allocate</div>' : '<div class="thint">No points left — level up</div>') : '<div class="thint">Connect to it from a node you have</div>'}`, e));
       c.addEventListener('pointermove', placeTip); c.addEventListener('pointerleave', hideTip);
     });
@@ -1090,7 +1092,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   }
   // the panel beside the map: the selected node, what it gives, whether you can take it, and what lies beyond it
   const STATE_OF = (me, have, id) => have.has(id) ? 'allocated' : canAllocate(have, id) ? 'available' : 'locked';
-  const KIND_TEXT = { small: 'A small step along the path.', attr: 'A point of raw ability. Attributes feed your damage, armour and mana.', notable: 'A notable: a large bonus worth building towards.', keystone: 'A keystone: a defining bonus with a cost. There is one at the tip of each branch.' };
+  const KIND_TEXT = { small: 'A small step along the path.', attr: 'A point of raw ability. Attributes feed your damage, armour and mana.', notable: 'A notable: a large bonus worth building towards.', keystone: 'A keystone: a defining bonus with a cost. There is one at the tip of each branch.' , mech: 'A playstyle node: it changes how you fight, not just how hard.'};
   function detailHtml(me) {
     const have = new Set(me.passives), id = PT.sel, n = id && PASSIVES[id];
     if (!n || n.kind === 'root') return `<div class="pt-empty">${ui(MI.tree)}<h3>Choose a Passive</h3><p>Select a node to view its bonuses and requirements.</p><p class="pt-pts">${me.passivePts} point${me.passivePts === 1 ? '' : 's'} available</p>
@@ -1101,7 +1103,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const via = st === 'locked' ? n.links.find(l => have.has(l) || canAllocate(have, l)) : null;
     return `<div class="pt-name" style="color:${col}">${n.name}</div>
       <div class="pt-tile" style="--bc:${col}">${ui(glyphFor(n))}</div>
-      <div class="pt-kind"><span style="color:${col}">${(B?.name || (n.bridge ? 'Bridge' : 'Centre')).toUpperCase()}</span> · ${n.kind === 'attr' ? 'ATTRIBUTE' : n.kind.toUpperCase()}</div>
+      <div class="pt-kind"><span style="color:${col}">${(B?.name || (n.bridge ? 'Bridge' : 'Centre')).toUpperCase()}</span> · ${n.kind === 'attr' ? 'ATTRIBUTE' : n.kind === 'mech' ? 'PLAYSTYLE' : n.kind.toUpperCase()}</div>
       <div class="pt-orn"></div>
       <p class="pt-desc">${n.desc || KIND_TEXT[n.kind] || ''}</p>
       ${lines}

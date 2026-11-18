@@ -1587,3 +1587,6 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 .qr-mats { color: #d8ccb2; }
 #journal.jr2 .jr2-chip.mat i { width: 18px; height: 18px; border-radius: 3px; transform: rotate(45deg); }
 #journal.jr2 .jr2-chip.mat i.scrap { background: linear-gradient(135deg, #e8e0d0, #7a746a); } #journal.jr2 .jr2-chip.mat i.gst { background: linear-gradient(135deg, #fff0a0, #c8901a); }
+/* the passive tree's playstyle nodes (18 Nov 2026): a diamond with a gold ring, so they stand out from notables and keystones */
+.ptree .pn.mech .ring { stroke: #e0bd6a; stroke-width: 3; } .ptree .pn.mech .core { fill: #1a140c; } .ptree .pn.mech .halo { fill: none; stroke: color-mix(in srgb, var(--bc) 60%, #e0bd6a); stroke-width: 2; opacity: .55; }
+.ptree .pn.mech .pg { color: #e0bd6a; } .ptree .pn.mech.got .core { fill: var(--bc); } .ptree .pn.mech.got .pg { color: #fff6e0; }

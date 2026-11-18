@@ -13,7 +13,7 @@ export const TICK = 1 / 20;
 export const MARK_ARC = { chain: 30 }; // Conductive Mark: hits on a marked enemy arc 30% of the time
 // hits made by Legendary effects (items.js LEGENDARIES): their element, and they set nothing else off (no procs, so no chains of effects)
 export const SRC_EL = { chain: 'lightning', fireburst: 'fire', thunder: 'lightning', shatter: 'frost' };
-export const NO_PROC = new Set(['chain', 'fireburst', 'thunder', 'shatter', 'holy', 'oath']);
+export const NO_PROC = new Set(['chain', 'fireburst', 'thunder', 'shatter', 'holy', 'oath', 'shrapnel', 'thorns']);   // (shrapnel, thorns: the passive tree's, 18 Nov 2026)
 export const ARROW_KINDS = new Set(['single', 'fork', 'cone', 'pierce', 'multishot', 'barrage']);
 // a skill's rank with the +skill levels from gear for its element (items.js: fireSkills, ...)
 export const rankOf = (p, s) => { const r = p.skills[s]; if (!r) return 0; const el = ACTIVE[s]?.el; return r + (el ? p.S?.elSkills?.[el] || 0 : 0); };
@@ -79,7 +79,7 @@ export const FIGHT = { speed: 1.2, swing: 0.85 };
 export const TP = { cast: 2.5, life: 900, ring: 3.2 };   // s to cast; s a portal stays open; m from the town spawn to the portal spots
 // inside the walls of Ravenhold (the main map, zone 'town', is the town and the wilds round it) or in the tavern
 export const inTownWalls = p => p.zone === 'tavern' || baseZone(p.zone) === 'home' || (p.zone === 'town' && p.x < 34.5 && Math.abs(p.z) < 34.5);
-export const TREE_VERSION = 2;   // the passive tree's shape; a save from an older one has its points refunded (restore)
+export const TREE_VERSION = 3;   // the passive tree's shape; a save from an older one has its points refunded (restore). 3: rebuilt bigger, 18 Nov 2026
 export const SCALE_NEAR = 22;   // m: an idle creature takes the level of the nearest player this close (see scaleTo)
 // every creature has 10% less life than its table says (13 Nov 2026, with weapons 10% stronger: fights were too long)
 export const ENEMY_HP = 0.9;
