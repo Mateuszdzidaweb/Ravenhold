@@ -427,7 +427,7 @@ const handPos = v => { const p = new THREE.Vector3(); v.c.muzzle.getWorldPositio
 
 const floats = [];
 function floatText(pos, text, cls) { const el = document.createElement('div'); el.className = 'float ' + cls; el.textContent = text; labels.appendChild(el); floats.push({ el, pos: pos.clone(), t: 0, dx: (Math.random() - 0.5) * 30 }); }
-function toast(text) { const t = $('toast'); t.innerHTML = text; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 2400); }
+function toast(text, ms = 2400) { const t = $('toast'); t.innerHTML = text; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, ms); }
 
 // ------------------------------------------------------------------ quests (shared/quests.js; the server tracks progress and pays rewards)
 const meQ = () => ui.state.me || { level: 1, quests: {}, qstate: {} };

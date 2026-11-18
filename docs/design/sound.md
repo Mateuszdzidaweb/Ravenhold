@@ -20,6 +20,7 @@ Real recordings, all **CC0** from opengameart.org. Sources and authors are in `p
   The cave has a long echo, the tavern a short one and the open air a little.
 - **Music:** a medieval inn tune in town and the tavern, an ambient forest piece in the wilds, dungeon ambience in the cave, louder with drums under the Hollow King.
 - **Still made in code (no fitting recording):** the level-up and quest fanfares, the boss drums, the deep thump under slams and the lightning crack.
+- **Level-up (redone 18 Nov 2026, the user: the bright chime didn't fit the theme):** a low boom, a tolling bell on D (minor-third bell partials, two copies a hair apart so it beats), a slow swell of open fifths on D that warms as its filter opens and resolves up to F# and A, a rising whoosh and a few high sparkles; about 3.6 s, built once when sound is unlocked (about 0.1 s).
 - **Volume:** Sound and Music sliders in the Help line (H), remembered in the browser.
 - **Format:** Ogg Vorbis, which Chrome, Edge and Firefox play. Older Safari versions may not.
 

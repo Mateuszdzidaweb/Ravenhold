@@ -1676,3 +1676,11 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 .world-dark .hudbar { transform: translateX(-50%) scale(min(var(--hs), var(--hbfit, 9))); }
 /* passive creatures (they leave you alone until attacked): names in yellow (18 Nov 2026) */
 .theme-dark .lbl.enemy.calm .nm { color: #ffd84a; border-color: #6a5a1a; }
+/* the level-up banner (18 Nov 2026): a big gold number between two ornamental lines, easing in */
+#toast .lvlup { display: flex; flex-direction: column; align-items: center; gap: 2px; animation: lvlin .7s cubic-bezier(.2, 1.4, .4, 1); }
+#toast .lvlup em { font: 600 20px 'Cinzel', serif; font-style: normal; letter-spacing: .45em; text-transform: uppercase; color: #d8b870; display: flex; align-items: center; gap: 14px; }
+#toast .lvlup em::before, #toast .lvlup em::after { content: ''; width: 90px; height: 1px; background: linear-gradient(90deg, transparent, #e8c070); }
+#toast .lvlup em::after { transform: scaleX(-1); }
+#toast .lvlup b { font: 700 78px/1 'Cinzel', serif; color: #f6d27a; text-shadow: 0 0 22px #ffaa3a99, 0 0 6px #ffd88a66, 0 3px 3px #000; }
+#toast .lvlup small { font: 500 17px 'Alegreya Sans', sans-serif; color: #e8dcc0; letter-spacing: .02em; }
+@keyframes lvlin { from { transform: scale(1.35); opacity: 0; filter: blur(3px); } 60% { opacity: 1; filter: none; } to { transform: scale(1); } }

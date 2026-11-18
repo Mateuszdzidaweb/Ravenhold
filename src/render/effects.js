@@ -380,9 +380,32 @@ export class Effects {
   }
   sparks(p, n = 8) { for (let i = 0; i < n; i++) this.add.spawn(p.x, p.y, p.z, R(-3, 3), R(0, 3), R(-3, 3), R(0.15, 0.35), 0.12, 0.02, [1, 0.9, 0.6, 1], [1, 0.4, 0.1, 0], 8); }
   heal(p) { for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, r = R(0.2, 0.6); this.add.spawn(p.x + Math.cos(a) * r, p.y + R(0, 0.4), p.z + Math.sin(a) * r, 0, R(0.8, 1.8), 0, R(0.6, 1.1), 0.18, 0.04, [0.4, 1, 0.5, 0.9], [0.2, 0.8, 0.3, 0]); } }
+  // reaching a level (18 Nov 2026, the user: a nicer effect): a pillar of golden light that rises and thins, a glowing
+  // ring sweeping out over the ground, embers spiralling up round the hero, and a burst of sparks from the top of the
+  // pillar a moment later. Everything here is freed when it ends (transients); no lights of its own beyond the shared flash.
   levelUp(p) {
-    for (let i = 0; i < 80; i++) { const a = i / 80 * 6.28; this.add.spawn(p.x + Math.cos(a) * 0.6, p.y + 0.1, p.z + Math.sin(a) * 0.6, Math.cos(a) * 0.6, R(1.5, 3.5), Math.sin(a) * 0.6, R(0.8, 1.4), 0.25, 0.05, [1, 0.85, 0.4, 1], [1, 0.6, 0.1, 0]); }
-    this.flash.position.set(p.x, p.y + 1, p.z); this.flash.intensity = 20;
+    // the pillar: a soft beam turned to face the camera, bright down its middle, fading to the sides and upwards
+    if (!this.lvlGrad) { const W = 64, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = Math.abs(x / (W - 1) - 0.5) * 2, v = 1 - y / (H - 1), a = Math.pow(Math.max(0, 1 - u), 1.8) * Math.pow(1 - v, 1.3) * (v < 0.04 ? v / 0.04 : 1), i = (y * W + x) * 4;
+        im.data[i] = im.data[i + 1] = im.data[i + 2] = 255; im.data[i + 3] = Math.round(a * 255); }
+      g.putImageData(im, 0, 0); this.lvlGrad = new THREE.CanvasTexture(c); }
+    const pillar = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 7), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.66, 0.24), map: this.lvlGrad, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    pillar.position.set(p.x, p.y + 3.5, p.z); this.scene.add(pillar);
+    this.transients.push({ obj: pillar, t: 0, dur: 1.9, onUpdate: k => { const up = Math.min(1, k / 0.18); pillar.scale.set(1 - k * 0.5, up, 1); pillar.position.y = p.y + 3.5 * up;
+      if (this.camera) pillar.lookAt(this.camera.position.x, pillar.position.y, this.camera.position.z);
+      pillar.material.opacity = 0.95 * up * (1 - Math.max(0, (k - 0.3) / 0.7)); } });
+    // the ring sweeping out over the ground
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.0, 72), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.62, 0.2), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, p.y + 0.06, p.z); this.scene.add(ring);
+    this.transients.push({ obj: ring, t: 0, dur: 1.3, onUpdate: k => { const e = 1 - Math.pow(1 - k, 3); ring.scale.setScalar(0.6 + e * 3.4); ring.material.opacity = 0.85 * (1 - k) * (1 - k); } });
+    // embers spiralling up round the hero
+    for (let i = 0; i < 70; i++) { const a = i / 70 * Math.PI * 6 + R(-0.2, 0.2), r = R(0.45, 0.75), sw = R(1.0, 1.6);
+      this.add.spawn(p.x + Math.cos(a) * r, p.y + R(0, 0.5), p.z + Math.sin(a) * r, -Math.sin(a) * sw, R(2.2, 4.4), Math.cos(a) * sw, R(0.9, 1.6), R(0.16, 0.26), 0.03, [1, 0.88, 0.5, 1], [1, 0.42, 0.08, 0]); }
+    // ...and a burst of sparks from the top of the pillar a moment later
+    const top = new THREE.Object3D(); this.scene.add(top); let burst = false;
+    this.transients.push({ obj: top, t: 0, dur: 0.5, onUpdate: k => { if (burst || k < 0.6) return; burst = true;
+      for (let i = 0; i < 50; i++) { const a = R(0, Math.PI * 2), sp = R(1.5, 3.8); this.add.spawn(p.x, p.y + 3.2, p.z, Math.cos(a) * sp, R(-0.5, 2.5), Math.sin(a) * sp, R(0.6, 1.2), R(0.12, 0.2), 0.02, [1, 0.95, 0.7, 1], [1, 0.5, 0.15, 0], 4); } } });
+    this.flash.color.setRGB(1, 0.8, 0.45); this.flash.position.set(p.x, p.y + 1.2, p.z); this.flash.intensity = 32;
   }
   dust(p) { for (let i = 0; i < 2; i++) this.norm.spawn(p.x + R(-0.15, 0.15), 0.05, p.z + R(-0.15, 0.15), R(-0.3, 0.3), R(0.2, 0.5), R(-0.3, 0.3), R(0.5, 0.9), 0.15, 0.5, [0.55, 0.5, 0.42, 0.25], [0.55, 0.5, 0.42, 0], 0, 2); }
   portal(p) { for (let i = 0; i < 25; i++) this.norm.spawn(p.x + R(-0.4, 0.4), R(0.1, 1.6), p.z + R(-0.4, 0.4), R(-0.3, 0.3), R(0.1, 0.4), R(-0.3, 0.3), R(0.5, 1), 0.3, 0.9, [0.9, 0.85, 0.7, 0.3], [0.9, 0.85, 0.7, 0], 0, 1); }

@@ -33,8 +33,23 @@ function ring(s, f, parts) { const x = arr(s); for (const [r, g, d] of parts) { 
 function mix(...xs) { const n = Math.max(...xs.map(([x, , at = 0]) => x.length + Math.round(at * SR))), y = new Float32Array(n); for (const [x, g = 1, at = 0] of xs) { const o = Math.round(at * SR); for (let i = 0; i < x.length; i++) y[i + o] += x[i] * g; } return y; }
 function norm(x, peak = 0.8) { let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); if (m > 0) for (let i = 0; i < x.length; i++) x[i] *= peak / m; return x; }
 const MADE = {
-  levelup: () => { const p = [[523, 0], [659, 0.1], [784, 0.2], [1047, 0.32]].map(([f, at]) => [ring(1.6, f, [[1, 0.5, 0.6], [2, 0.25, 0.35], [3, 0.12, 0.2]]), 1, at]);
-    p.push([env(filt(noise(1.4), 'bp', t => 3000 + 3000 * t, 3), 0.2, 0.4), 0.25]); return norm(mix(...p), 0.6); },
+  // level up (18 Nov 2026, the user: the bright chime didn't fit): a low boom, a tolling bell (minor-third bell partials on D,
+  // two copies a hair apart so it beats), a slow swell of open fifths on D that warms as it opens and resolves up to F# and
+  // A, a rising whoosh and a few sparkles high above. About 3.6 s; built once when sound is unlocked.
+  levelup: () => {
+    const D = 3.6, boom = env(osc(1.2, t => 34 + 26 * Math.exp(-t * 6)), 0.004, 0.42), thud = env(filt(noise(0.6), 'lp', t => 500 * Math.exp(-t * 6) + 80), 0.003, 0.18);
+    const BELL = [[0.5, 0.35, 3.2], [1, 0.5, 2.6], [1.2, 0.32, 1.9], [1.5, 0.22, 1.5], [2, 0.3, 1.3], [2.51, 0.14, 0.8], [3, 0.1, 0.6], [4.07, 0.06, 0.4]];
+    const bell = mix([ring(D, 146.8, BELL), 1], [ring(D, 147.3, BELL), 0.7]);
+    // one warm voice: five harmonics (1/n), a slow vibrato, its filter opening over the first 1.2 s, in over 0.55 s and out over the last 1.6
+    const voice = (f, at, dur, g) => { const x = arr(dur); let ph = Math.random();
+      for (let i = 0; i < x.length; i++) { const t = i / SR; ph += f * (1 + 0.004 * Math.sin(TAU * 5.1 * t)) / SR; const a = TAU * ph; x[i] = Math.sin(a) + Math.sin(2 * a) / 2 + Math.sin(3 * a) / 3 + Math.sin(4 * a) / 4 + Math.sin(5 * a) / 5; }
+      const y = filt(x, 'lp', t => 350 + 1900 * Math.min(1, t / 1.2), 0.8);
+      for (let i = 0; i < y.length; i++) { const t = i / SR; y[i] *= Math.min(1, t / 0.55) * (t < dur - 1.6 ? 1 : Math.max(0, (dur - t) / 1.6)); }
+      return [y, g, at]; };
+    const pad = [voice(73.4, 0.05, 3.4, 0.5), voice(110, 0.05, 3.4, 0.4), voice(146.8, 0.1, 3.3, 0.38), voice(220, 0.15, 3.2, 0.3), voice(293.7, 0.25, 3.1, 0.26), voice(370, 0.7, 2.6, 0.22), voice(440, 0.75, 2.5, 0.18)];
+    const whoosh = env(filt(noise(1.4), 'bp', t => 400 * Math.pow(12, Math.min(1, t / 1.1)), 1.4), 0.6, 0.35);
+    const sparkles = []; for (let k = 0; k < 9; k++) sparkles.push([ring(0.9, rnd(1800, 3600), [[1, 0.5, 0.25], [2.01, 0.15, 0.12]]), 0.12, 0.5 + k * 0.13 + rnd(0, 0.06)]);
+    return norm(mix([boom, 0.9], [thud, 0.5], [bell, 0.55, 0.02], ...pad, [whoosh, 0.18], ...sparkles), 0.85); },
   quest: () => norm(mix([ring(1.6, 392, [[1, 0.5, 0.7], [2, 0.25, 0.4]]), 1], [ring(1.6, 494, [[1, 0.5, 0.7], [2, 0.2, 0.4]]), 0.9, 0.06], [ring(1.6, 587, [[1, 0.5, 0.7], [2, 0.2, 0.4]]), 0.9, 0.12], [ring(1.6, 784, [[1, 0.4, 0.8]]), 0.7, 0.24]), 0.5),
   drum: () => norm(mix([env(osc(0.45, t => 42 + 50 * Math.exp(-t * 14)), 0.002, 0.16), 1], [env(filt(noise(0.08), 'lp', 400), 0.001, 0.02), 0.5]), 0.8),
   thump: () => norm(mix([env(osc(0.7, t => 30 + 60 * Math.exp(-t * 8)), 0.003, 0.25), 1], [env(filt(noise(1.0), 'lp', t => 700 * Math.exp(-t * 3) + 100), 0.004, 0.3), 0.7]), 0.9),
