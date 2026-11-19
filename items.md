@@ -21,23 +21,23 @@ A normal creature drops an item 12% of the time; an elite always drops one and h
 
 | | Item | Slot | Class | Base stats (item level 1) |
 |---|---|---|---|---|
-| <img src="public/models/items/icons/sword1_v1.png" width="40" alt=""> | [One-handed Sword](#one-handed-sword) | Weapon | Warrior | Damage 6–11, 1.3/s, 1.8 m |
-| <img src="public/models/items/icons/sword2_v1.png" width="40" alt=""> | [Two-handed Sword](#two-handed-sword) | Weapon | Warrior | Damage 11–19, 1/s, 2.1 m |
-| <img src="public/models/items/icons/hammer_v1.png" width="40" alt=""> | [Two-handed Hammer](#two-handed-hammer) | Weapon | Warrior | Damage 14–23, 0.85/s, 1.9 m |
-| <img src="public/models/items/icons/archer/bow_r3.png" width="40" alt=""> | [Bow](#bow) | Weapon | Archer | Damage 7–12, 1.15/s, 11 m |
-| <img src="public/models/items/icons/crossbow_v1.png" width="40" alt=""> | [Crossbow](#crossbow) | Weapon | Archer | Damage 12–20, 0.75/s, 13 m |
-| <img src="public/models/items/icons/shield_v1.png" width="40" alt=""> | [Shield](#shield) | Off-hand | Warrior | Armour 8, Block 15% |
-| <img src="public/models/items/icons/archer/body_r3.png" width="40" alt=""> | [Body Armour](#body-armour) | Body armour | Warrior | Armour 14.4 |
-| <img src="public/models/items/icons/archer/helmet_r3.png" width="40" alt=""> | [Helmet](#helmet) | Helmet | Warrior | Armour 6 |
-| <img src="public/models/items/icons/archer/boots_r3.png" width="40" alt=""> | [Boots](#boots) | Boots | Warrior | Armour 4.8 |
-| <img src="public/models/items/icons/archer/gloves_r3.png" width="40" alt=""> | [Gauntlets](#gauntlets) | Gloves | Warrior | Armour 3.6 |
-| — | [Leather Armour](#leather-armour) | Body armour | Archer | Armour 12 |
-| — | [Hood](#hood) | Helmet | Archer | Armour 5 |
-| — | [Leather Boots](#leather-boots) | Boots | Archer | Armour 4 |
+| <img src="public/models/items/icons/sword1_v1.png" width="40" alt=""> | [One-handed Sword](#one-handed-sword) | Weapon | Warrior | Damage 8–14, 1.3/s, 1.8 m |
+| <img src="public/models/items/icons/sword2_v1.png" width="40" alt=""> | [Two-handed Sword](#two-handed-sword) | Weapon | Warrior | Damage 14–24, 1/s, 2.1 m |
+| <img src="public/models/items/icons/hammer_v1.png" width="40" alt=""> | [Two-handed Hammer](#two-handed-hammer) | Weapon | Warrior | Damage 18–29, 0.85/s, 1.9 m |
+| <img src="public/models/items/icons/archer/bow_r3.png" width="40" alt=""> | [Bow](#bow) | Weapon | Archer | Damage 9–15, 1.15/s, 11 m |
+| <img src="public/models/items/icons/crossbow_v1.png" width="40" alt=""> | [Crossbow](#crossbow) | Weapon | Archer | Damage 15–25, 0.75/s, 13 m |
+| <img src="public/models/items/icons/shield_v1.png" width="40" alt=""> | [Shield](#shield) | Off-hand | Warrior | Armour 9, Block 15% |
+| <img src="public/models/items/icons/archer/body_r3.png" width="40" alt=""> | [Body Armour](#body-armour) | Body armour | Warrior | Armour 17 |
+| <img src="public/models/items/icons/archer/helmet_r3.png" width="40" alt=""> | [Helmet](#helmet) | Helmet | Warrior | Armour 7 |
+| <img src="public/models/items/icons/archer/boots_r3.png" width="40" alt=""> | [Boots](#boots) | Boots | Warrior | Armour 6 |
+| <img src="public/models/items/icons/archer/gloves_r3.png" width="40" alt=""> | [Gauntlets](#gauntlets) | Gloves | Warrior | Armour 4 |
+| — | [Leather Armour](#leather-armour) | Body armour | Archer | Armour 14 |
+| — | [Hood](#hood) | Helmet | Archer | Armour 6 |
+| — | [Leather Boots](#leather-boots) | Boots | Archer | Armour 5 |
 | — | [Leather Gloves](#leather-gloves) | Gloves | Archer | Armour 3 |
-| <img src="public/models/items/icons/archer/amulet_r3.png" width="40" alt=""> | [Necklace](#necklace) | Necklace | Any class | Life +7, Mana +5 |
-| <img src="public/models/items/icons/archer/ring_r3.png" width="40" alt=""> | [Ring](#ring) | Ring | Any class | Life +5, Mana +7 |
-| <img src="public/models/items/icons/archer/belt_r3.png" width="40" alt=""> | [Belt](#belt) | Belt | Any class | Armour 2.5 |
+| <img src="public/models/items/icons/archer/amulet_r3.png" width="40" alt=""> | [Necklace](#necklace) | Necklace | Any class | Life +8, Mana +6 |
+| <img src="public/models/items/icons/archer/ring_r3.png" width="40" alt=""> | [Ring](#ring) | Ring | Any class | Life +6, Mana +8 |
+| <img src="public/models/items/icons/archer/belt_r3.png" width="40" alt=""> | [Belt](#belt) | Belt | Any class | Armour 3 |
 
 ## One-handed Sword
 
@@ -52,11 +52,11 @@ Weapon · Warrior · 1-handed · range 1.8 m · 1.3 attacks per second
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/items/icons/sword1_v0.png" width="32" alt=""> | Rusty Sword | 1–4 | 6–11 → 9–16 <br><sub>11.1–16.3 dps</sub> | 6–12 → 9–16 <br><sub>11.7–16.3 dps</sub> | 7–13 → 10–18 <br><sub>13–18.2 dps</sub> | 8–14 → 11–20 <br><sub>14.3–20.2 dps</sub> | 10–61 → 200–1,213 |
-| <img src="public/models/items/icons/sword1_v1.png" width="32" alt=""> | Arming Sword | 5–8 | 9–17 → 12–22 <br><sub>16.9–22.1 dps</sub> | 10–18 → 12–23 <br><sub>18.2–22.8 dps</sub> | 11–20 → 14–25 <br><sub>20.2–25.4 dps</sub> | 12–22 → 15–28 <br><sub>22.1–27.9 dps</sub> | 81–149 → 1,621–2,986 |
-| <img src="public/models/items/icons/sword1_v1.png" width="32" alt=""> | Broadsword | 9–12 | 13–23 → 15–28 <br><sub>23.4–27.9 dps</sub> | 13–24 → 16–29 <br><sub>24.1–29.3 dps</sub> | 15–27 → 18–32 <br><sub>27.3–32.5 dps</sub> | 17–30 → 20–36 <br><sub>30.6–36.4 dps</sub> | 174–253 → 3,480–5,058 |
-| <img src="public/models/items/icons/sword1_v2.png" width="32" alt=""> | Knight Sword | 13–16 | 16–29 → 19–34 <br><sub>29.3–34.5 dps</sub> | 17–31 → 20–36 <br><sub>31.2–36.4 dps</sub> | 18–34 → 21–39 <br><sub>33.8–39 dps</sub> | 21–38 → 24–44 <br><sub>38.4–44.2 dps</sub> | 281–368 → 5,612–7,352 |
-| <img src="public/models/items/icons/sword1_v2.png" width="32" alt=""> | Runed Blade | 17–20 | 19–36 → 22–40 <br><sub>35.8–40.3 dps</sub> | 20–37 → 23–42 <br><sub>37.1–42.3 dps</sub> | 22–41 → 25–46 <br><sub>41–46.1 dps</sub> | 25–46 → 29–52 <br><sub>46.1–52.6 dps</sub> | 398–491 → 7,955–9,826 |
+| <img src="public/models/items/icons/sword1_v0.png" width="32" alt=""> | Rusty Sword | 1–4 | 8–14 → 11–20 <br><sub>14.3–20.2 dps</sub> | 8–15 → 11–20 <br><sub>15–20.2 dps</sub> | 9–16 → 13–23 <br><sub>16.3–23.4 dps</sub> | 10–18 → 14–25 <br><sub>18.2–25.4 dps</sub> | 10–61 → 200–1,213 |
+| <img src="public/models/items/icons/sword1_v1.png" width="32" alt=""> | Arming Sword | 5–8 | 11–22 → 15–28 <br><sub>21.4–27.9 dps</sub> | 13–23 → 15–29 <br><sub>23.4–28.6 dps</sub> | 14–25 → 18–32 <br><sub>25.4–32.5 dps</sub> | 15–28 → 19–35 <br><sub>27.9–35.1 dps</sub> | 81–149 → 1,621–2,986 |
+| <img src="public/models/items/icons/sword1_v1.png" width="32" alt=""> | Broadsword | 9–12 | 16–29 → 19–35 <br><sub>29.3–35.1 dps</sub> | 16–30 → 20–37 <br><sub>29.9–37.1 dps</sub> | 19–34 → 23–40 <br><sub>34.5–41 dps</sub> | 22–38 → 25–46 <br><sub>39–46.1 dps</sub> | 174–253 → 3,480–5,058 |
+| <img src="public/models/items/icons/sword1_v2.png" width="32" alt=""> | Knight Sword | 13–16 | 20–37 → 24–43 <br><sub>37.1–43.6 dps</sub> | 22–39 → 25–46 <br><sub>39.6–46.1 dps</sub> | 23–43 → 27–49 <br><sub>42.9–49.4 dps</sub> | 27–48 → 30–56 <br><sub>48.8–55.9 dps</sub> | 281–368 → 5,612–7,352 |
+| <img src="public/models/items/icons/sword1_v2.png" width="32" alt=""> | Runed Blade | 17–20 | 24–46 → 28–51 <br><sub>45.5–51.4 dps</sub> | 25–47 → 29–53 <br><sub>46.8–53.3 dps</sub> | 28–52 → 32–58 <br><sub>52–58.5 dps</sub> | 32–58 → 37–66 <br><sub>58.5–67 dps</sub> | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (8; Unique values ×1.25, Legendary ×1.5)
 
@@ -84,11 +84,11 @@ Weapon · Warrior · 2-handed · range 2.1 m · 1 attacks per second
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/items/icons/sword2_v0.png" width="32" alt=""> | Old Greatsword | 1–4 | 11–19 → 16–27 <br><sub>15–21.5 dps</sub> | 12–20 → 16–28 <br><sub>16–22 dps</sub> | 13–22 → 18–31 <br><sub>17.5–24.5 dps</sub> | 14–25 → 20–35 <br><sub>19.5–27.5 dps</sub> | 10–61 → 200–1,213 |
-| <img src="public/models/items/icons/sword2_v1.png" width="32" alt=""> | Claymore | 5–8 | 17–30 → 22–38 <br><sub>23.5–30 dps</sub> | 18–31 → 23–40 <br><sub>24.5–31.5 dps</sub> | 20–34 → 25–43 <br><sub>27–34 dps</sub> | 22–39 → 28–49 <br><sub>30.5–38.5 dps</sub> | 81–149 → 1,621–2,986 |
-| <img src="public/models/items/icons/sword2_v1.png" width="32" alt=""> | Zweihander | 9–12 | 23–40 → 28–48 <br><sub>31.5–38 dps</sub> | 24–42 → 29–51 <br><sub>33–40 dps</sub> | 27–46 → 32–55 <br><sub>36.5–43.5 dps</sub> | 30–52 → 36–63 <br><sub>41–49.5 dps</sub> | 174–253 → 3,480–5,058 |
-| <img src="public/models/items/icons/sword2_v2.png" width="32" alt=""> | Executioner Blade | 13–16 | 29–51 → 34–59 <br><sub>40–46.5 dps</sub> | 31–53 → 36–62 <br><sub>42–49 dps</sub> | 34–59 → 39–68 <br><sub>46.5–53.5 dps</sub> | 38–66 → 44–77 <br><sub>52–60.5 dps</sub> | 281–368 → 5,612–7,352 |
-| <img src="public/models/items/icons/sword2_v2.png" width="32" alt=""> | Kingsbane | 17–20 | 36–62 → 40–70 <br><sub>49–55 dps</sub> | 37–65 → 42–73 <br><sub>51–57.5 dps</sub> | 41–71 → 46–80 <br><sub>56–63 dps</sub> | 46–80 → 52–90 <br><sub>63–71 dps</sub> | 398–491 → 7,955–9,826 |
+| <img src="public/models/items/icons/sword2_v0.png" width="32" alt=""> | Old Greatsword | 1–4 | 14–24 → 20–34 <br><sub>19–27 dps</sub> | 15–25 → 20–35 <br><sub>20–27.5 dps</sub> | 16–28 → 23–39 <br><sub>22–31 dps</sub> | 18–32 → 25–44 <br><sub>25–34.5 dps</sub> | 10–61 → 200–1,213 |
+| <img src="public/models/items/icons/sword2_v1.png" width="32" alt=""> | Claymore | 5–8 | 22–38 → 28–48 <br><sub>30–38 dps</sub> | 23–39 → 29–51 <br><sub>31–40 dps</sub> | 25–43 → 32–54 <br><sub>34–43 dps</sub> | 28–49 → 35–62 <br><sub>38.5–48.5 dps</sub> | 81–149 → 1,621–2,986 |
+| <img src="public/models/items/icons/sword2_v1.png" width="32" alt=""> | Zweihander | 9–12 | 29–51 → 35–61 <br><sub>40–48 dps</sub> | 30–53 → 37–65 <br><sub>41.5–51 dps</sub> | 34–58 → 40–70 <br><sub>46–55 dps</sub> | 38–66 → 46–80 <br><sub>52–63 dps</sub> | 174–253 → 3,480–5,058 |
+| <img src="public/models/items/icons/sword2_v2.png" width="32" alt=""> | Executioner Blade | 13–16 | 37–65 → 43–75 <br><sub>51–59 dps</sub> | 39–67 → 46–78 <br><sub>53–62 dps</sub> | 43–75 → 49–86 <br><sub>59–67.5 dps</sub> | 48–83 → 56–97 <br><sub>65.5–76.5 dps</sub> | 281–368 → 5,612–7,352 |
+| <img src="public/models/items/icons/sword2_v2.png" width="32" alt=""> | Kingsbane | 17–20 | 46–78 → 51–89 <br><sub>62–70 dps</sub> | 47–82 → 53–92 <br><sub>64.5–72.5 dps</sub> | 52–90 → 58–101 <br><sub>71–79.5 dps</sub> | 58–101 → 66–114 <br><sub>79.5–90 dps</sub> | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (8; Unique values ×1.25, Legendary ×1.5)
 
@@ -116,11 +116,11 @@ Weapon · Warrior · 2-handed · range 1.9 m · 0.85 attacks per second
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/items/icons/hammer_v0.png" width="32" alt=""> | Mallet | 1–4 | 14–23 → 20–33 <br><sub>15.7–22.5 dps</sub> | 15–24 → 21–34 <br><sub>16.6–23.4 dps</sub> | 16–26 → 23–38 <br><sub>17.8–25.9 dps</sub> | 18–30 → 26–42 <br><sub>20.4–28.9 dps</sub> | 10–61 → 200–1,213 |
-| <img src="public/models/items/icons/hammer_v1.png" width="32" alt=""> | War Maul | 5–8 | 22–36 → 28–46 <br><sub>24.6–31.4 dps</sub> | 23–38 → 29–48 <br><sub>25.9–32.7 dps</sub> | 25–41 → 32–52 <br><sub>28.1–35.7 dps</sub> | 28–47 → 36–59 <br><sub>31.9–40.4 dps</sub> | 81–149 → 1,621–2,986 |
-| <img src="public/models/items/icons/hammer_v1.png" width="32" alt=""> | Great Hammer | 9–12 | 30–49 → 36–58 <br><sub>33.6–39.9 dps</sub> | 31–51 → 37–61 <br><sub>34.9–41.6 dps</sub> | 34–56 → 41–67 <br><sub>38.3–45.9 dps</sub> | 39–63 → 46–76 <br><sub>43.4–51.9 dps</sub> | 174–253 → 3,480–5,058 |
-| <img src="public/models/items/icons/hammer_v2.png" width="32" alt=""> | Skull Crusher | 13–16 | 38–62 → 43–71 <br><sub>42.5–48.4 dps</sub> | 39–65 → 46–75 <br><sub>44.2–51.4 dps</sub> | 43–71 → 50–82 <br><sub>48.4–56.1 dps</sub> | 49–80 → 56–93 <br><sub>54.8–63.3 dps</sub> | 281–368 → 5,612–7,352 |
-| <img src="public/models/items/icons/hammer_v2.png" width="32" alt=""> | Doom Hammer | 17–20 | 45–75 → 51–84 <br><sub>51–57.4 dps</sub> | 48–78 → 54–88 <br><sub>53.5–60.4 dps</sub> | 52–86 → 59–97 <br><sub>58.6–66.3 dps</sub> | 59–97 → 67–109 <br><sub>66.3–74.8 dps</sub> | 398–491 → 7,955–9,826 |
+| <img src="public/models/items/icons/hammer_v0.png" width="32" alt=""> | Mallet | 1–4 | 18–29 → 25–42 <br><sub>20–28.5 dps</sub> | 19–30 → 27–43 <br><sub>20.8–29.8 dps</sub> | 20–33 → 29–48 <br><sub>22.5–32.7 dps</sub> | 23–38 → 33–53 <br><sub>25.9–36.5 dps</sub> | 10–61 → 200–1,213 |
+| <img src="public/models/items/icons/hammer_v1.png" width="32" alt=""> | War Maul | 5–8 | 28–46 → 35–58 <br><sub>31.4–39.5 dps</sub> | 29–48 → 37–61 <br><sub>32.7–41.6 dps</sub> | 32–52 → 40–66 <br><sub>35.7–45 dps</sub> | 35–59 → 46–75 <br><sub>39.9–51.4 dps</sub> | 81–149 → 1,621–2,986 |
+| <img src="public/models/items/icons/hammer_v1.png" width="32" alt=""> | Great Hammer | 9–12 | 38–62 → 46–73 <br><sub>42.5–50.6 dps</sub> | 39–65 → 47–77 <br><sub>44.2–52.7 dps</sub> | 43–71 → 52–85 <br><sub>48.4–58.2 dps</sub> | 49–80 → 58–96 <br><sub>54.8–65.5 dps</sub> | 174–253 → 3,480–5,058 |
+| <img src="public/models/items/icons/hammer_v2.png" width="32" alt=""> | Skull Crusher | 13–16 | 48–78 → 54–90 <br><sub>53.5–61.2 dps</sub> | 49–82 → 58–95 <br><sub>55.7–65 dps</sub> | 54–90 → 63–104 <br><sub>61.2–71 dps</sub> | 62–101 → 71–118 <br><sub>69.3–80.3 dps</sub> | 281–368 → 5,612–7,352 |
+| <img src="public/models/items/icons/hammer_v2.png" width="32" alt=""> | Doom Hammer | 17–20 | 57–95 → 65–106 <br><sub>64.6–72.7 dps</sub> | 61–99 → 68–111 <br><sub>68–76.1 dps</sub> | 66–109 → 75–123 <br><sub>74.4–84.1 dps</sub> | 75–123 → 85–138 <br><sub>84.1–94.8 dps</sub> | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (8; Unique values ×1.25, Legendary ×1.5)
 
@@ -148,11 +148,11 @@ Weapon · Archer · 2-handed · range 11 m · 1.15 attacks per second
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/items/icons/bow_v0.png" width="32" alt=""> | Short Bow | 1–4 | 7–12 → 10–17 <br><sub>10.9–15.5 dps</sub> | 7–13 → 10–18 <br><sub>11.5–16.1 dps</sub> | 8–14 → 11–20 <br><sub>12.6–17.8 dps</sub> | 9–16 → 13–22 <br><sub>14.4–20.1 dps</sub> | 10–61 → 200–1,213 |
-| <img src="public/models/items/icons/bow_v1.png" width="32" alt=""> | Hunting Bow | 5–8 | 11–19 → 14–24 <br><sub>17.3–21.8 dps</sub> | 11–20 → 15–25 <br><sub>17.8–23 dps</sub> | 13–22 → 16–27 <br><sub>20.1–24.7 dps</sub> | 14–24 → 18–31 <br><sub>21.8–28.2 dps</sub> | 81–149 → 1,621–2,986 |
-| <img src="public/models/items/icons/bow_v1.png" width="32" alt=""> | Longbow | 9–12 | 15–25 → 18–30 <br><sub>23–27.6 dps</sub> | 16–27 → 19–32 <br><sub>24.7–29.3 dps</sub> | 17–29 → 20–35 <br><sub>26.4–31.6 dps</sub> | 19–33 → 23–40 <br><sub>29.9–36.2 dps</sub> | 174–253 → 3,480–5,058 |
-| <img src="public/models/items/icons/bow_v2.png" width="32" alt=""> | Recurve Bow | 13–16 | 19–32 → 22–37 <br><sub>29.3–33.9 dps</sub> | 20–34 → 23–39 <br><sub>31–35.6 dps</sub> | 22–37 → 25–43 <br><sub>33.9–39.1 dps</sub> | 24–42 → 28–48 <br><sub>37.9–43.7 dps</sub> | 281–368 → 5,612–7,352 |
-| <img src="public/models/items/icons/bow_v2.png" width="32" alt=""> | Warden Bow | 17–20 | 23–39 → 26–44 <br><sub>35.6–40.3 dps</sub> | 24–41 → 27–46 <br><sub>37.4–42 dps</sub> | 26–45 → 29–51 <br><sub>40.8–46 dps</sub> | 29–51 → 33–57 <br><sub>46–51.7 dps</sub> | 398–491 → 7,955–9,826 |
+| <img src="public/models/items/icons/bow_v0.png" width="32" alt=""> | Short Bow | 1–4 | 9–15 → 13–22 <br><sub>13.8–20.1 dps</sub> | 9–16 → 13–23 <br><sub>14.4–20.7 dps</sub> | 10–18 → 14–25 <br><sub>16.1–22.4 dps</sub> | 11–20 → 16–28 <br><sub>17.8–25.3 dps</sub> | 10–61 → 200–1,213 |
+| <img src="public/models/items/icons/bow_v1.png" width="32" alt=""> | Hunting Bow | 5–8 | 14–24 → 18–30 <br><sub>21.8–27.6 dps</sub> | 14–25 → 19–32 <br><sub>22.4–29.3 dps</sub> | 16–28 → 20–34 <br><sub>25.3–31 dps</sub> | 18–30 → 23–39 <br><sub>27.6–35.6 dps</sub> | 81–149 → 1,621–2,986 |
+| <img src="public/models/items/icons/bow_v1.png" width="32" alt=""> | Longbow | 9–12 | 19–32 → 23–38 <br><sub>29.3–35.1 dps</sub> | 20–34 → 24–40 <br><sub>31–36.8 dps</sub> | 22–37 → 25–44 <br><sub>33.9–39.7 dps</sub> | 24–42 → 29–51 <br><sub>37.9–46 dps</sub> | 174–253 → 3,480–5,058 |
+| <img src="public/models/items/icons/bow_v2.png" width="32" alt=""> | Recurve Bow | 13–16 | 24–40 → 28–47 <br><sub>36.8–43.1 dps</sub> | 25–43 → 29–49 <br><sub>39.1–44.8 dps</sub> | 28–47 → 32–54 <br><sub>43.1–49.4 dps</sub> | 30–53 → 35–61 <br><sub>47.7–55.2 dps</sub> | 281–368 → 5,612–7,352 |
+| <img src="public/models/items/icons/bow_v2.png" width="32" alt=""> | Warden Bow | 17–20 | 29–49 → 33–56 <br><sub>44.8–51.2 dps</sub> | 30–52 → 34–58 <br><sub>47.1–52.9 dps</sub> | 33–57 → 37–65 <br><sub>51.7–58.6 dps</sub> | 37–65 → 42–72 <br><sub>58.6–65.5 dps</sub> | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (24; Unique values ×1.25, Legendary ×1.5)
 
@@ -196,11 +196,11 @@ Weapon · Archer · 2-handed · range 13 m · 0.75 attacks per second
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/items/icons/crossbow_v0.png" width="32" alt=""> | Light Crossbow | 1–4 | 12–20 → 17–28 <br><sub>12–16.9 dps</sub> | 13–21 → 18–30 <br><sub>12.8–18 dps</sub> | 14–23 → 20–33 <br><sub>13.9–19.9 dps</sub> | 16–26 → 22–37 <br><sub>15.8–22.1 dps</sub> | 10–61 → 200–1,213 |
-| <img src="public/models/items/icons/crossbow_v1.png" width="32" alt=""> | Arbalest | 5–8 | 19–31 → 24–40 <br><sub>18.8–24 dps</sub> | 20–33 → 25–42 <br><sub>19.9–25.1 dps</sub> | 22–36 → 27–46 <br><sub>21.8–27.4 dps</sub> | 24–41 → 31–51 <br><sub>24.4–30.8 dps</sub> | 81–149 → 1,621–2,986 |
-| <img src="public/models/items/icons/crossbow_v1.png" width="32" alt=""> | Heavy Crossbow | 9–12 | 25–42 → 30–51 <br><sub>25.1–30.4 dps</sub> | 27–45 → 32–53 <br><sub>27–31.9 dps</sub> | 29–49 → 35–58 <br><sub>29.3–34.9 dps</sub> | 33–55 → 40–66 <br><sub>33–39.8 dps</sub> | 174–253 → 3,480–5,058 |
-| <img src="public/models/items/icons/crossbow_v2.png" width="32" alt=""> | Siege Crossbow | 13–16 | 32–54 → 37–62 <br><sub>32.3–37.1 dps</sub> | 34–56 → 39–65 <br><sub>33.8–39 dps</sub> | 37–62 → 43–71 <br><sub>37.1–42.8 dps</sub> | 42–70 → 48–81 <br><sub>42–48.4 dps</sub> | 281–368 → 5,612–7,352 |
-| <img src="public/models/items/icons/crossbow_v2.png" width="32" alt=""> | Ballista Crossbow | 17–20 | 39–65 → 44–73 <br><sub>39–43.9 dps</sub> | 41–68 → 46–77 <br><sub>40.9–46.1 dps</sub> | 45–75 → 51–84 <br><sub>45–50.6 dps</sub> | 51–84 → 57–95 <br><sub>50.6–57 dps</sub> | 398–491 → 7,955–9,826 |
+| <img src="public/models/items/icons/crossbow_v0.png" width="32" alt=""> | Light Crossbow | 1–4 | 15–25 → 22–35 <br><sub>15–21.4 dps</sub> | 16–27 → 23–38 <br><sub>16.1–22.9 dps</sub> | 18–29 → 25–42 <br><sub>17.6–25.1 dps</sub> | 20–33 → 28–47 <br><sub>19.9–28.1 dps</sub> | 10–61 → 200–1,213 |
+| <img src="public/models/items/icons/crossbow_v1.png" width="32" alt=""> | Arbalest | 5–8 | 24–39 → 30–51 <br><sub>23.6–30.4 dps</sub> | 25–42 → 32–53 <br><sub>25.1–31.9 dps</sub> | 28–46 → 34–58 <br><sub>27.8–34.5 dps</sub> | 30–52 → 39–65 <br><sub>30.8–39 dps</sub> | 81–149 → 1,621–2,986 |
+| <img src="public/models/items/icons/crossbow_v1.png" width="32" alt=""> | Heavy Crossbow | 9–12 | 32–53 → 38–65 <br><sub>31.9–38.6 dps</sub> | 34–57 → 40–67 <br><sub>34.1–40.1 dps</sub> | 37–62 → 44–73 <br><sub>37.1–43.9 dps</sub> | 42–70 → 51–83 <br><sub>42–50.3 dps</sub> | 174–253 → 3,480–5,058 |
+| <img src="public/models/items/icons/crossbow_v2.png" width="32" alt=""> | Siege Crossbow | 13–16 | 40–68 → 47–78 <br><sub>40.5–46.9 dps</sub> | 43–71 → 49–82 <br><sub>42.8–49.1 dps</sub> | 47–78 → 54–90 <br><sub>46.9–54 dps</sub> | 53–89 → 61–102 <br><sub>53.3–61.1 dps</sub> | 281–368 → 5,612–7,352 |
+| <img src="public/models/items/icons/crossbow_v2.png" width="32" alt=""> | Ballista Crossbow | 17–20 | 49–82 → 56–92 <br><sub>49.1–55.5 dps</sub> | 52–86 → 58–97 <br><sub>51.8–58.1 dps</sub> | 57–95 → 65–106 <br><sub>57–64.1 dps</sub> | 65–106 → 72–120 <br><sub>64.1–72 dps</sub> | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (23; Unique values ×1.25, Legendary ×1.5)
 
@@ -243,11 +243,11 @@ Off-hand · Warrior · 15% chance to block
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/items/icons/shield_v0.png" width="32" alt=""> | Buckler | 1–4 | 8 → 12 | 8 → 13 | 9 → 14 | 10 → 16 | 10–61 → 200–1,213 |
-| <img src="public/models/items/icons/shield_v1.png" width="32" alt=""> | Kite Shield | 5–8 | 14 → 18 | 14 → 19 | 16 → 21 | 18 → 24 | 81–149 → 1,621–2,986 |
-| <img src="public/models/items/icons/shield_v1.png" width="32" alt=""> | Tower Shield | 9–12 | 20 → 24 | 20 → 25 | 22 → 27 | 25 → 31 | 174–253 → 3,480–5,058 |
-| <img src="public/models/items/icons/shield_v2.png" width="32" alt=""> | Knight Shield | 13–16 | 25 → 30 | 27 → 31 | 29 → 34 | 33 → 38 | 281–368 → 5,612–7,352 |
-| <img src="public/models/items/icons/shield_v2.png" width="32" alt=""> | Aegis | 17–20 | 31 → 35 | 33 → 37 | 36 → 41 | 40 → 46 | 398–491 → 7,955–9,826 |
+| <img src="public/models/items/icons/shield_v0.png" width="32" alt=""> | Buckler | 1–4 | 9 → 14 | 9 → 15 | 10 → 16 | 12 → 18 | 10–61 → 200–1,213 |
+| <img src="public/models/items/icons/shield_v1.png" width="32" alt=""> | Kite Shield | 5–8 | 16 → 21 | 16 → 22 | 18 → 24 | 21 → 28 | 81–149 → 1,621–2,986 |
+| <img src="public/models/items/icons/shield_v1.png" width="32" alt=""> | Tower Shield | 9–12 | 23 → 28 | 23 → 29 | 25 → 31 | 29 → 36 | 174–253 → 3,480–5,058 |
+| <img src="public/models/items/icons/shield_v2.png" width="32" alt=""> | Knight Shield | 13–16 | 29 → 35 | 31 → 36 | 33 → 39 | 38 → 44 | 281–368 → 5,612–7,352 |
+| <img src="public/models/items/icons/shield_v2.png" width="32" alt=""> | Aegis | 17–20 | 36 → 40 | 38 → 43 | 41 → 47 | 46 → 53 | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (9; Unique values ×1.25, Legendary ×1.5)
 
@@ -276,11 +276,11 @@ Body armour · Warrior
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/armour/icons/body_t0.png" width="32" alt=""> | Padded Jack | 1–4 | 14 → 22 | 15 → 23 | 17 → 26 | 19 → 29 | 10–61 → 200–1,213 |
-| <img src="public/models/armour/icons/body_t1.png" width="32" alt=""> | Chain Shirt | 5–8 | 25 → 33 | 26 → 34 | 28 → 37 | 32 → 42 | 81–149 → 1,621–2,986 |
-| <img src="public/models/armour/icons/body_t2.png" width="32" alt=""> | Chain Hauberk | 9–12 | 35 → 43 | 37 → 45 | 40 → 49 | 46 → 56 | 174–253 → 3,480–5,058 |
-| <img src="public/models/armour/icons/body_t3.png" width="32" alt=""> | Brigandine | 13–16 | 46 → 53 | 48 → 56 | 52 → 61 | 59 → 69 | 281–368 → 5,612–7,352 |
-| <img src="public/models/armour/icons/body_t4.png" width="32" alt=""> | Plate Cuirass | 17–20 | 56 → 64 | 59 → 67 | 64 → 73 | 73 → 83 | 398–491 → 7,955–9,826 |
+| <img src="public/models/armour/icons/body_t0.png" width="32" alt=""> | Padded Jack | 1–4 | 16 → 25 | 17 → 26 | 20 → 30 | 22 → 33 | 10–61 → 200–1,213 |
+| <img src="public/models/armour/icons/body_t1.png" width="32" alt=""> | Chain Shirt | 5–8 | 29 → 38 | 30 → 39 | 32 → 43 | 37 → 48 | 81–149 → 1,621–2,986 |
+| <img src="public/models/armour/icons/body_t2.png" width="32" alt=""> | Chain Hauberk | 9–12 | 40 → 49 | 43 → 52 | 46 → 56 | 53 → 64 | 174–253 → 3,480–5,058 |
+| <img src="public/models/armour/icons/body_t3.png" width="32" alt=""> | Brigandine | 13–16 | 53 → 61 | 55 → 64 | 60 → 70 | 68 → 79 | 281–368 → 5,612–7,352 |
+| <img src="public/models/armour/icons/body_t4.png" width="32" alt=""> | Plate Cuirass | 17–20 | 64 → 74 | 68 → 77 | 74 → 84 | 84 → 95 | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (13; Unique values ×1.25, Legendary ×1.5)
 
@@ -313,11 +313,11 @@ Helmet · Warrior
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/armour/icons/helmet_t0.png" width="32" alt=""> | Iron Cap | 1–4 | 6 → 9 | 6 → 10 | 7 → 11 | 8 → 12 | 10–61 → 200–1,213 |
-| <img src="public/models/armour/icons/helmet_t1.png" width="32" alt=""> | Iron Coif | 5–8 | 10 → 14 | 11 → 14 | 12 → 16 | 13 → 18 | 81–149 → 1,621–2,986 |
-| <img src="public/models/armour/icons/helmet_t2.png" width="32" alt=""> | Nasal Helm | 9–12 | 15 → 18 | 15 → 19 | 17 → 21 | 19 → 23 | 174–253 → 3,480–5,058 |
-| <img src="public/models/armour/icons/helmet_t3.png" width="32" alt=""> | Barbute | 13–16 | 19 → 22 | 20 → 23 | 22 → 26 | 25 → 29 | 281–368 → 5,612–7,352 |
-| <img src="public/models/armour/icons/helmet_t4.png" width="32" alt=""> | Great Helm | 17–20 | 23 → 27 | 24 → 28 | 27 → 30 | 30 → 34 | 398–491 → 7,955–9,826 |
+| <img src="public/models/armour/icons/helmet_t0.png" width="32" alt=""> | Iron Cap | 1–4 | 7 → 10 | 7 → 12 | 8 → 13 | 9 → 14 | 10–61 → 200–1,213 |
+| <img src="public/models/armour/icons/helmet_t1.png" width="32" alt=""> | Iron Coif | 5–8 | 12 → 16 | 13 → 16 | 14 → 18 | 15 → 21 | 81–149 → 1,621–2,986 |
+| <img src="public/models/armour/icons/helmet_t2.png" width="32" alt=""> | Nasal Helm | 9–12 | 17 → 21 | 17 → 22 | 20 → 24 | 22 → 26 | 174–253 → 3,480–5,058 |
+| <img src="public/models/armour/icons/helmet_t3.png" width="32" alt=""> | Barbute | 13–16 | 22 → 25 | 23 → 26 | 25 → 30 | 29 → 33 | 281–368 → 5,612–7,352 |
+| <img src="public/models/armour/icons/helmet_t4.png" width="32" alt=""> | Great Helm | 17–20 | 26 → 31 | 28 → 32 | 31 → 35 | 35 → 39 | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (23; Unique values ×1.25, Legendary ×1.5)
 
@@ -360,11 +360,11 @@ Boots · Warrior
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/armour/icons/boots_t0.png" width="32" alt=""> | Iron Boots | 1–4 | 5 → 7 | 5 → 8 | 6 → 9 | 6 → 10 | 10–61 → 200–1,213 |
-| <img src="public/models/armour/icons/boots_t1.png" width="32" alt=""> | Chain Boots | 5–8 | 8 → 11 | 9 → 11 | 9 → 12 | 11 → 14 | 81–149 → 1,621–2,986 |
-| <img src="public/models/armour/icons/boots_t2.png" width="32" alt=""> | Greaves | 9–12 | 12 → 14 | 12 → 15 | 13 → 16 | 15 → 19 | 174–253 → 3,480–5,058 |
-| <img src="public/models/armour/icons/boots_t3.png" width="32" alt=""> | Plated Sabatons | 13–16 | 15 → 18 | 16 → 19 | 17 → 20 | 20 → 23 | 281–368 → 5,612–7,352 |
-| <img src="public/models/armour/icons/boots_t4.png" width="32" alt=""> | Knight Sabatons | 17–20 | 19 → 21 | 20 → 22 | 21 → 24 | 24 → 28 | 398–491 → 7,955–9,826 |
+| <img src="public/models/armour/icons/boots_t0.png" width="32" alt=""> | Iron Boots | 1–4 | 6 → 8 | 6 → 9 | 7 → 10 | 7 → 12 | 10–61 → 200–1,213 |
+| <img src="public/models/armour/icons/boots_t1.png" width="32" alt=""> | Chain Boots | 5–8 | 9 → 13 | 10 → 13 | 10 → 14 | 13 → 16 | 81–149 → 1,621–2,986 |
+| <img src="public/models/armour/icons/boots_t2.png" width="32" alt=""> | Greaves | 9–12 | 14 → 16 | 14 → 17 | 15 → 18 | 17 → 22 | 174–253 → 3,480–5,058 |
+| <img src="public/models/armour/icons/boots_t3.png" width="32" alt=""> | Plated Sabatons | 13–16 | 17 → 21 | 18 → 22 | 20 → 23 | 23 → 26 | 281–368 → 5,612–7,352 |
+| <img src="public/models/armour/icons/boots_t4.png" width="32" alt=""> | Knight Sabatons | 17–20 | 22 → 24 | 23 → 25 | 24 → 28 | 28 → 32 | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (11; Unique values ×1.25, Legendary ×1.5)
 
@@ -395,11 +395,11 @@ Gloves · Warrior
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/armour/icons/gloves_t0.png" width="32" alt=""> | Iron Mitts | 1–4 | 4 → 6 | 4 → 6 | 4 → 6 | 5 → 7 | 10–61 → 200–1,213 |
-| <img src="public/models/armour/icons/gloves_t1.png" width="32" alt=""> | Mail Gloves | 5–8 | 6 → 8 | 7 → 9 | 7 → 9 | 8 → 11 | 81–149 → 1,621–2,986 |
-| <img src="public/models/armour/icons/gloves_t2.png" width="32" alt=""> | Mail Gauntlets | 9–12 | 9 → 11 | 9 → 11 | 10 → 12 | 11 → 14 | 174–253 → 3,480–5,058 |
-| <img src="public/models/armour/icons/gloves_t3.png" width="32" alt=""> | Plate Gauntlets | 13–16 | 11 → 13 | 12 → 14 | 13 → 15 | 15 → 17 | 281–368 → 5,612–7,352 |
-| <img src="public/models/armour/icons/gloves_t4.png" width="32" alt=""> | Knight Gauntlets | 17–20 | 14 → 16 | 15 → 17 | 16 → 18 | 18 → 21 | 398–491 → 7,955–9,826 |
+| <img src="public/models/armour/icons/gloves_t0.png" width="32" alt=""> | Iron Mitts | 1–4 | 5 → 7 | 5 → 7 | 5 → 7 | 6 → 8 | 10–61 → 200–1,213 |
+| <img src="public/models/armour/icons/gloves_t1.png" width="32" alt=""> | Mail Gloves | 5–8 | 7 → 9 | 8 → 10 | 8 → 10 | 9 → 13 | 81–149 → 1,621–2,986 |
+| <img src="public/models/armour/icons/gloves_t2.png" width="32" alt=""> | Mail Gauntlets | 9–12 | 10 → 13 | 10 → 13 | 12 → 14 | 13 → 16 | 174–253 → 3,480–5,058 |
+| <img src="public/models/armour/icons/gloves_t3.png" width="32" alt=""> | Plate Gauntlets | 13–16 | 13 → 15 | 14 → 16 | 15 → 17 | 17 → 20 | 281–368 → 5,612–7,352 |
+| <img src="public/models/armour/icons/gloves_t4.png" width="32" alt=""> | Knight Gauntlets | 17–20 | 16 → 18 | 17 → 20 | 18 → 21 | 21 → 24 | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (28; Unique values ×1.25, Legendary ×1.5)
 
@@ -447,11 +447,11 @@ Body armour · Archer
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| — | Padded Tunic | 1–4 | 12 → 18 | 13 → 19 | 14 → 21 | 16 → 24 | 10–61 → 200–1,213 |
-| — | Leather Jerkin | 5–8 | 21 → 27 | 22 → 28 | 24 → 31 | 27 → 35 | 81–149 → 1,621–2,986 |
-| — | Hunter Jerkin | 9–12 | 29 → 36 | 31 → 38 | 34 → 41 | 38 → 46 | 174–253 → 3,480–5,058 |
-| — | Ranger Coat | 13–16 | 38 → 44 | 40 → 47 | 44 → 51 | 49 → 58 | 281–368 → 5,612–7,352 |
-| — | Warden Leathers | 17–20 | 47 → 53 | 49 → 56 | 54 → 61 | 61 → 69 | 398–491 → 7,955–9,826 |
+| — | Padded Tunic | 1–4 | 14 → 21 | 15 → 22 | 16 → 24 | 18 → 28 | 10–61 → 200–1,213 |
+| — | Leather Jerkin | 5–8 | 24 → 31 | 25 → 32 | 28 → 36 | 31 → 40 | 81–149 → 1,621–2,986 |
+| — | Hunter Jerkin | 9–12 | 33 → 41 | 36 → 44 | 39 → 47 | 44 → 53 | 174–253 → 3,480–5,058 |
+| — | Ranger Coat | 13–16 | 44 → 51 | 46 → 54 | 51 → 59 | 56 → 67 | 281–368 → 5,612–7,352 |
+| — | Warden Leathers | 17–20 | 54 → 61 | 56 → 64 | 62 → 70 | 70 → 79 | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (13; Unique values ×1.25, Legendary ×1.5)
 
@@ -484,11 +484,11 @@ Helmet · Archer
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| — | Cloth Hood | 1–4 | 5 → 8 | 5 → 8 | 6 → 9 | 7 → 10 | 10–61 → 200–1,213 |
-| — | Leather Hood | 5–8 | 9 → 11 | 9 → 12 | 10 → 13 | 11 → 15 | 81–149 → 1,621–2,986 |
-| — | Hunter Hood | 9–12 | 12 → 15 | 13 → 16 | 14 → 17 | 16 → 19 | 174–253 → 3,480–5,058 |
-| — | Ranger Cowl | 13–16 | 16 → 19 | 17 → 19 | 18 → 21 | 21 → 24 | 281–368 → 5,612–7,352 |
-| — | Warden Hood | 17–20 | 19 → 22 | 20 → 23 | 22 → 25 | 25 → 29 | 398–491 → 7,955–9,826 |
+| — | Cloth Hood | 1–4 | 6 → 9 | 6 → 9 | 7 → 10 | 8 → 12 | 10–61 → 200–1,213 |
+| — | Leather Hood | 5–8 | 10 → 13 | 10 → 14 | 12 → 15 | 13 → 17 | 81–149 → 1,621–2,986 |
+| — | Hunter Hood | 9–12 | 14 → 17 | 15 → 18 | 16 → 20 | 18 → 22 | 174–253 → 3,480–5,058 |
+| — | Ranger Cowl | 13–16 | 18 → 22 | 20 → 22 | 21 → 24 | 24 → 28 | 281–368 → 5,612–7,352 |
+| — | Warden Hood | 17–20 | 22 → 25 | 23 → 26 | 25 → 29 | 29 → 33 | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (23; Unique values ×1.25, Legendary ×1.5)
 
@@ -531,11 +531,11 @@ Boots · Archer
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| — | Foot Wraps | 1–4 | 4 → 6 | 4 → 6 | 5 → 7 | 5 → 8 | 10–61 → 200–1,213 |
-| — | Soft Boots | 5–8 | 7 → 9 | 7 → 9 | 8 → 10 | 9 → 12 | 81–149 → 1,621–2,986 |
-| — | Hunter Boots | 9–12 | 10 → 12 | 10 → 13 | 11 → 14 | 13 → 15 | 174–253 → 3,480–5,058 |
-| — | Ranger Treads | 13–16 | 13 → 15 | 13 → 16 | 15 → 17 | 16 → 19 | 281–368 → 5,612–7,352 |
-| — | Warden Treads | 17–20 | 16 → 18 | 16 → 19 | 18 → 20 | 20 → 23 | 398–491 → 7,955–9,826 |
+| — | Foot Wraps | 1–4 | 5 → 7 | 5 → 7 | 6 → 8 | 6 → 9 | 10–61 → 200–1,213 |
+| — | Soft Boots | 5–8 | 8 → 10 | 8 → 10 | 9 → 12 | 10 → 14 | 81–149 → 1,621–2,986 |
+| — | Hunter Boots | 9–12 | 12 → 14 | 12 → 15 | 13 → 16 | 15 → 17 | 174–253 → 3,480–5,058 |
+| — | Ranger Treads | 13–16 | 15 → 17 | 15 → 18 | 17 → 20 | 18 → 22 | 281–368 → 5,612–7,352 |
+| — | Warden Treads | 17–20 | 18 → 21 | 18 → 22 | 21 → 23 | 23 → 26 | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (11; Unique values ×1.25, Legendary ×1.5)
 
@@ -566,11 +566,11 @@ Gloves · Archer
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| — | Rag Wraps | 1–4 | 3 → 5 | 3 → 5 | 3 → 5 | 4 → 6 | 10–61 → 200–1,213 |
-| — | Leather Gloves | 5–8 | 5 → 7 | 5 → 7 | 6 → 8 | 7 → 9 | 81–149 → 1,621–2,986 |
-| — | Hunter Grips | 9–12 | 7 → 9 | 8 → 9 | 8 → 10 | 10 → 12 | 174–253 → 3,480–5,058 |
-| — | Ranger Bracers | 13–16 | 9 → 11 | 10 → 12 | 11 → 13 | 12 → 14 | 281–368 → 5,612–7,352 |
-| — | Warden Grips | 17–20 | 12 → 13 | 12 → 14 | 13 → 15 | 15 → 17 | 398–491 → 7,955–9,826 |
+| — | Rag Wraps | 1–4 | 3 → 6 | 3 → 6 | 3 → 6 | 5 → 7 | 10–61 → 200–1,213 |
+| — | Leather Gloves | 5–8 | 6 → 8 | 6 → 8 | 7 → 9 | 8 → 10 | 81–149 → 1,621–2,986 |
+| — | Hunter Grips | 9–12 | 8 → 10 | 9 → 10 | 9 → 12 | 12 → 14 | 174–253 → 3,480–5,058 |
+| — | Ranger Bracers | 13–16 | 10 → 13 | 12 → 14 | 13 → 15 | 14 → 16 | 281–368 → 5,612–7,352 |
+| — | Warden Grips | 17–20 | 14 → 15 | 14 → 16 | 15 → 17 | 17 → 20 | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (28; Unique values ×1.25, Legendary ×1.5)
 
@@ -618,11 +618,11 @@ Necklace · Any class
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| — | Bone Charm | 1–4 | 7 → 11 <br><sub>mana 5 → 8</sub> | 7 → 11 <br><sub>mana 5 → 8</sub> | 8 → 12 <br><sub>mana 6 → 9</sub> | 9 → 14 <br><sub>mana 7 → 10</sub> | 10–61 → 200–1,213 |
-| — | Copper Amulet | 5–8 | 12 → 16 <br><sub>mana 9 → 11</sub> | 13 → 17 <br><sub>mana 9 → 12</sub> | 14 → 18 <br><sub>mana 10 → 13</sub> | 16 → 21 <br><sub>mana 11 → 15</sub> | 81–149 → 1,621–2,986 |
-| — | Silver Pendant | 9–12 | 17 → 21 <br><sub>mana 12 → 15</sub> | 18 → 22 <br><sub>mana 13 → 16</sub> | 20 → 24 <br><sub>mana 14 → 17</sub> | 22 → 27 <br><sub>mana 16 → 19</sub> | 174–253 → 3,480–5,058 |
-| — | Gold Locket | 13–16 | 22 → 26 <br><sub>mana 16 → 19</sub> | 23 → 27 <br><sub>mana 17 → 19</sub> | 25 → 30 <br><sub>mana 18 → 21</sub> | 29 → 34 <br><sub>mana 21 → 24</sub> | 281–368 → 5,612–7,352 |
-| — | Jewelled Torc | 17–20 | 27 → 31 <br><sub>mana 19 → 22</sub> | 29 → 32 <br><sub>mana 20 → 23</sub> | 31 → 36 <br><sub>mana 22 → 25</sub> | 35 → 40 <br><sub>mana 25 → 29</sub> | 398–491 → 7,955–9,826 |
+| — | Bone Charm | 1–4 | 8 → 12 <br><sub>mana 6 → 9</sub> | 8 → 13 <br><sub>mana 6 → 9</sub> | 9 → 14 <br><sub>mana 7 → 10</sub> | 10 → 16 <br><sub>mana 7 → 12</sub> | 10–61 → 200–1,213 |
+| — | Copper Amulet | 5–8 | 14 → 18 <br><sub>mana 10 → 13</sub> | 15 → 19 <br><sub>mana 10 → 14</sub> | 16 → 21 <br><sub>mana 11 → 15</sub> | 18 → 24 <br><sub>mana 13 → 17</sub> | 81–149 → 1,621–2,986 |
+| — | Silver Pendant | 9–12 | 20 → 24 <br><sub>mana 14 → 17</sub> | 21 → 25 <br><sub>mana 15 → 18</sub> | 23 → 28 <br><sub>mana 16 → 20</sub> | 26 → 31 <br><sub>mana 18 → 22</sub> | 174–253 → 3,480–5,058 |
+| — | Gold Locket | 13–16 | 25 → 30 <br><sub>mana 18 → 21</sub> | 27 → 31 <br><sub>mana 19 → 22</sub> | 29 → 34 <br><sub>mana 21 → 24</sub> | 33 → 39 <br><sub>mana 24 → 28</sub> | 281–368 → 5,612–7,352 |
+| — | Jewelled Torc | 17–20 | 31 → 36 <br><sub>mana 22 → 25</sub> | 33 → 37 <br><sub>mana 23 → 27</sub> | 36 → 41 <br><sub>mana 26 → 29</sub> | 41 → 46 <br><sub>mana 29 → 33</sub> | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (37; Unique values ×1.25, Legendary ×1.5)
 
@@ -679,11 +679,11 @@ Ring · Any class
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| — | Iron Band | 1–4 | 5 → 8 <br><sub>mana 7 → 11</sub> | 5 → 8 <br><sub>mana 7 → 11</sub> | 6 → 9 <br><sub>mana 8 → 12</sub> | 7 → 10 <br><sub>mana 9 → 14</sub> | 10–61 → 200–1,213 |
-| — | Copper Ring | 5–8 | 9 → 11 <br><sub>mana 12 → 16</sub> | 9 → 12 <br><sub>mana 13 → 17</sub> | 10 → 13 <br><sub>mana 14 → 18</sub> | 11 → 15 <br><sub>mana 16 → 21</sub> | 81–149 → 1,621–2,986 |
-| — | Silver Ring | 9–12 | 12 → 15 <br><sub>mana 17 → 21</sub> | 13 → 16 <br><sub>mana 18 → 22</sub> | 14 → 17 <br><sub>mana 20 → 24</sub> | 16 → 19 <br><sub>mana 22 → 27</sub> | 174–253 → 3,480–5,058 |
-| — | Gold Signet | 13–16 | 16 → 19 <br><sub>mana 22 → 26</sub> | 17 → 19 <br><sub>mana 23 → 27</sub> | 18 → 21 <br><sub>mana 25 → 30</sub> | 21 → 24 <br><sub>mana 29 → 34</sub> | 281–368 → 5,612–7,352 |
-| — | Jewelled Ring | 17–20 | 19 → 22 <br><sub>mana 27 → 31</sub> | 20 → 23 <br><sub>mana 29 → 32</sub> | 22 → 25 <br><sub>mana 31 → 36</sub> | 25 → 29 <br><sub>mana 35 → 40</sub> | 398–491 → 7,955–9,826 |
+| — | Iron Band | 1–4 | 6 → 9 <br><sub>mana 8 → 12</sub> | 6 → 9 <br><sub>mana 8 → 13</sub> | 7 → 10 <br><sub>mana 9 → 14</sub> | 7 → 12 <br><sub>mana 10 → 16</sub> | 10–61 → 200–1,213 |
+| — | Copper Ring | 5–8 | 10 → 13 <br><sub>mana 14 → 18</sub> | 10 → 14 <br><sub>mana 15 → 19</sub> | 11 → 15 <br><sub>mana 16 → 21</sub> | 13 → 17 <br><sub>mana 18 → 24</sub> | 81–149 → 1,621–2,986 |
+| — | Silver Ring | 9–12 | 14 → 17 <br><sub>mana 20 → 24</sub> | 15 → 18 <br><sub>mana 21 → 25</sub> | 16 → 20 <br><sub>mana 23 → 28</sub> | 18 → 22 <br><sub>mana 26 → 31</sub> | 174–253 → 3,480–5,058 |
+| — | Gold Signet | 13–16 | 18 → 21 <br><sub>mana 25 → 30</sub> | 19 → 22 <br><sub>mana 27 → 31</sub> | 21 → 24 <br><sub>mana 29 → 34</sub> | 24 → 28 <br><sub>mana 33 → 39</sub> | 281–368 → 5,612–7,352 |
+| — | Jewelled Ring | 17–20 | 22 → 25 <br><sub>mana 31 → 36</sub> | 23 → 27 <br><sub>mana 33 → 37</sub> | 26 → 29 <br><sub>mana 36 → 41</sub> | 29 → 33 <br><sub>mana 41 → 46</sub> | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (23; Unique values ×1.25, Legendary ×1.5)
 
@@ -726,11 +726,11 @@ Belt · Any class
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| — | Rope Belt | 1–4 | 3 → 4 | 3 → 4 | 3 → 4 | 3 → 5 | 10–61 → 200–1,213 |
-| — | Leather Belt | 5–8 | 4 → 6 | 5 → 6 | 5 → 6 | 6 → 7 | 81–149 → 1,621–2,986 |
-| — | Studded Belt | 9–12 | 6 → 7 | 6 → 8 | 7 → 9 | 8 → 10 | 174–253 → 3,480–5,058 |
-| — | Plated Belt | 13–16 | 8 → 9 | 8 → 10 | 9 → 11 | 10 → 12 | 281–368 → 5,612–7,352 |
-| — | Warden Girdle | 17–20 | 10 → 11 | 10 → 12 | 11 → 13 | 13 → 14 | 398–491 → 7,955–9,826 |
+| — | Rope Belt | 1–4 | 3 → 5 | 3 → 5 | 3 → 5 | 3 → 6 | 10–61 → 200–1,213 |
+| — | Leather Belt | 5–8 | 5 → 7 | 6 → 7 | 6 → 7 | 7 → 8 | 81–149 → 1,621–2,986 |
+| — | Studded Belt | 9–12 | 7 → 8 | 7 → 9 | 8 → 10 | 9 → 12 | 174–253 → 3,480–5,058 |
+| — | Plated Belt | 13–16 | 9 → 10 | 9 → 12 | 10 → 13 | 12 → 14 | 281–368 → 5,612–7,352 |
+| — | Warden Girdle | 17–20 | 12 → 13 | 12 → 14 | 13 → 15 | 15 → 16 | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (3; Unique values ×1.25, Legendary ×1.5)
 

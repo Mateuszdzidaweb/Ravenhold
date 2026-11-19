@@ -2,7 +2,7 @@
 // the affix lists in shared/maps/affixes.json, shared/skills.js, shared/sim.js), so it changes when they do.
 // A plain page, not part of the game's frame: it costs the game nothing.
 import { RES_CAP, RARITY, RARITY_WEIGHTS, BASES, AFFIXES, AFFIX_TYPES, affixBounds, AFFIX_TIERS, TIER_COL, STASH_SIZE, STASH_TABS, STASH_TAB_COST, LEGENDARIES, SETS, SET_CHANCE, UNIQUE_BONUS, STONES, STONE_STACK, STONE_DROP,
-  POTION_TIERS, POTION_TIME, BELT, MATS, FORGE, WEAPON_DMG } from '../../shared/items.js';
+  POTION_TIERS, POTION_TIME, BELT, MATS, FORGE, WEAPON_DMG, BASE_BOOST } from '../../shared/items.js';
 import { itemIconUrl, archerIconUrl, modelIconUrl, legendIconUrl, LEGEND_ART } from '../../shared/item-icons.js';
 import { ATTR } from '../../shared/skills.js';
 import { ENEMY } from '../../shared/sim.js';
@@ -64,9 +64,9 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
 {
   const stats = t => { const B = BASES[t], L = leather(t), out = [];
     if (B.dmg) out.push(`Damage <b>${Math.round(B.dmg[0] * WEAPON_DMG)}–${Math.round(B.dmg[1] * WEAPON_DMG)}</b>`, `<b>${B.aps}</b> attacks a second`, `Range <b>${B.range} m</b>`);
-    if (B.armor) out.push(L ? `Armour <b>${Math.round(B.armor)}</b> plate, <b>${Math.round(L.armor)}</b> leather` : `Armour <b>${Math.round(B.armor)}</b>`);
+    if (B.armor) out.push(L ? `Armour <b>${Math.round(B.armor * BASE_BOOST)}</b> plate, <b>${Math.round(L.armor * BASE_BOOST)}</b> leather` : `Armour <b>${Math.round(B.armor * BASE_BOOST)}</b>`);
     if (B.block) out.push(`<b>${B.block}%</b> chance to block`);
-    if (B.imp) out.push(`Maximum Life <b>+${B.imp.life}</b>`, `Maximum Mana <b>+${B.imp.mana}</b>`);
+    if (B.imp) out.push(`Maximum Life <b>+${Math.round(B.imp.life * BASE_BOOST)}</b>`, `Maximum Mana <b>+${Math.round(B.imp.mana * BASE_BOOST)}</b>`);
     if (!out.length) out.push('No base stats: its affixes are the whole item');
     return out; };
   const who = t => leather(t) ? 'Both classes: plate for warriors, leather for archers' : BASES[t].cls === 'archer' ? 'Archers' : BASES[t].cls === 'warrior' ? 'Warriors' : 'Both classes';

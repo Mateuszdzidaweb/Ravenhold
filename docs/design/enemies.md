@@ -44,7 +44,7 @@ Speeds are in m/s. The player moves at 4.4 m/s (before boots and passives), so a
 - **Quicker in combat** (`FIGHT` in `shared/sim.js`): a creature that is fighting someone chases 20% faster and swings 15% more often.
 - **Speeds:** chasing wolves top out at 2.64 m/s (Frostfang), so a fresh character (2.85 m/s in the code; the table above lists older doubled numbers) can still pull away.
 - **Difficulty:** a whole pack attacking at once now does 1.4–2.4× the damage per second it did.
-- **Faster kills (13 Nov 2026):** weapons deal 10% more damage than they roll (`WEAPON_DMG` in `shared/items.js`, applied when damage is read, so weapons you already have get it too), and every creature has 10% less life (`ENEMY_HP` in `shared/sim.js`). Together, fights end about 18% sooner.
+- **Faster kills (13 Nov 2026):** weapons deal 10% more damage than they roll (since 19 Nov 2026 another 15% on top with every item's base stats, `BASE_BOOST`; items.md) (`WEAPON_DMG` in `shared/items.js`, applied when damage is read, so weapons you already have get it too), and every creature has 10% less life (`ENEMY_HP` in `shared/sim.js`). Together, fights end about 18% sooner.
 - **Stronger skills, more potions (13 Nov 2026):** every skill does 15% more damage (`SKILL_DMG` in `shared/skills.js`; the skill tooltips show it), and potions drop 20% more often (`POTION_DROP` in `shared/items.js`): 2.2% of normal kills instead of 1.8%, 22.6% of elites instead of 18.8%, without fewer items.
 - **Four times the potions (18 Nov 2026; the user: potions should drop more often):** `POTION_DROP` 1.2 → 4: about 7.1% of normal kills drop a potion (one in 14) and 75% of elites, still without fewer items. The belt still holds 5 of each.
 

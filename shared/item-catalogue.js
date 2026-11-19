@@ -1,7 +1,7 @@
 // The item catalogue: every item type the game can make, at every tier and rarity, with the stat ranges the
 // generator (genItem in shared/items.js) can roll. Used by the /dashboard page and tools/items-md.mjs (items.md),
 // so both always match the game. Nothing here is random.
-import { BASES, RARITY, AFFIXES, POTIONS, RARITY_WEIGHTS, RARE_A, RARE_B, UNIQUE_OF, LEGEND } from './items.js';
+import { BASES, RARITY, AFFIXES, POTIONS, RARITY_WEIGHTS, RARE_A, RARE_B, UNIQUE_OF, LEGEND, WEAPON_DMG, BASE_BOOST } from './items.js';
 import { itemIconUrl, archerIconUrl, modelIconUrl, ARCHER_SET } from './item-icons.js';
 
 // item level ranges of the five tiers (each tier has its own name); enemies drop up to about level 18
@@ -21,13 +21,14 @@ export function affixRange(key, ilvl, rarity) {
   return [round(A.r[0] * k, A.dec), round(A.r[1] * k, A.dec)];
 }
 export const affixText = (key, [a, b]) => AFFIXES[key].label(a === b ? a : `${a}–${b}`).replace(/\+\+/g, '+');
-// base stats (before affixes) at one item level and rarity
+// base stats (before affixes) at one item level and rarity, as the game shows them (weapons ×WEAPON_DMG, armour and the
+// jewellery's Life and Mana ×BASE_BOOST: shared/items.js)
 export function baseStats(base, ilvl, rarity) {
   const B = BASES[base], m = RARITY[rarity].baseMul, s = scale(ilvl, 0.14) * m, st = {};
-  if (B.dmg) Object.assign(st, { dmgMin: Math.round(B.dmg[0] * s), dmgMax: Math.round(B.dmg[1] * s), aps: B.aps, range: B.range });
-  if (B.armor) st.armor = Math.round(B.armor * scale(ilvl, 0.18) * m);
+  if (B.dmg) Object.assign(st, { dmgMin: Math.round(Math.round(B.dmg[0] * s) * WEAPON_DMG), dmgMax: Math.round(Math.round(B.dmg[1] * s) * WEAPON_DMG), aps: B.aps, range: B.range });
+  if (B.armor) st.armor = Math.round(Math.round(B.armor * scale(ilvl, 0.18) * m) * BASE_BOOST);
   if (B.block) st.block = B.block;
-  if (B.imp) { const k = scale(ilvl, 0.18) * m; st.life = Math.round(B.imp.life * k); st.mana = Math.round(B.imp.mana * k); }   // necklaces' and rings' own Life and Mana
+  if (B.imp) { const k = scale(ilvl, 0.18) * m * BASE_BOOST; st.life = Math.round(B.imp.life * k); st.mana = Math.round(B.imp.mana * k); }   // necklaces' and rings' own Life and Mana
   return st;
 }
 // the same over a tier's whole level range: { dmg: [[min at low], [at high]], armor: [low, high], ... }
@@ -53,7 +54,7 @@ export { BASES, RARITY, AFFIXES, POTIONS };
 export function catalogue() {
   return Object.entries(BASES).map(([id, B]) => ({
     id, label: B.label, slot: B.slot, slotLabel: SLOT_LABEL[B.slot], cls: B.cls || 'any', clsLabel: CLASS_LABEL[B.cls || 'any'], hands: B.hands, ranged: !!B.ranged,
-    base: { dmg: B.dmg, aps: B.aps, range: B.range, armor: B.armor, block: B.block, life: B.imp?.life, mana: B.imp?.mana },
+    base: { dmg: B.dmg && B.dmg.map(v => Math.round(v * WEAPON_DMG)), aps: B.aps, range: B.range, armor: B.armor && Math.round(B.armor * BASE_BOOST), block: B.block, life: B.imp && Math.round(B.imp.life * BASE_BOOST), mana: B.imp && Math.round(B.imp.mana * BASE_BOOST) },
     pool: affixPool(id),
     tiers: TIERS.map(([lo, hi], t) => ({ t, lo, hi, name: B.names[t], icon: modelIconUrl(id, lo), rarities: RARITY.map((R, r) => ({ r, ...tierStats(id, t, r), price: [price(lo, r), price(hi, r)] })) })),
     rarities: RARITY.map((R, r) => ({ r, name: R.name, color: R.color, affixes: affixCount(id, r), baseMul: R.baseMul, affMul: R.affMul, icon: ARCHER_SET.includes(id) || id === 'belt' || id === 'ring' ? archerIconUrl(id, r) : modelIconUrl(id, 9), nameRule: nameRule(id, 2, r) })),

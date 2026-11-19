@@ -422,9 +422,14 @@ export function genPotion(kind, qty = 1, tier = 1) { const T = POTION_TIERS[Math
 // ---- the forge (Oswin the Smith): an item goes up to +9. Every try costs gold and can fail; a failed try drops the item
 // back one level (+2 failing goes back to +1; a +0 stays +0). The higher it is, the lower the chance.
 //   weapons +7% damage per level, armour and shields +9% armour, necklaces and rings +5% to their bonuses and base Life and Mana
-// weapons hit 10% harder than their rolled damage (13 Nov 2026: players were doing too little); applied where damage is
-// read, so weapons already in bags and saves get it too
-export const WEAPON_DMG = 1.1;
+// every item's base stats are 15% higher than they roll (19 Nov 2026, the user: "boost a bit the base stats of all items,
+// like armour and damage on weapons"): weapon damage, base armour (armour, shields, belts) and necklaces' and rings' own
+// Life and Mana. Affixes, block, attack speed and range are unchanged. Applied where they're read (forged, implicitOf), so
+// items already in bags, stashes and saves get it too
+export const BASE_BOOST = 1.15;
+// weapons hit 10% harder than their rolled damage (13 Nov 2026: players were doing too little), and BASE_BOOST on top;
+// applied where damage is read, so weapons already in bags and saves get it too
+export const WEAPON_DMG = 1.1 * BASE_BOOST;
 export const FORGE = { max: 9, chance: [95, 90, 82, 74, 65, 55, 45, 35, 25], dmg: 0.07, armor: 0.09, aff: 0.05 };
 export const upOf = it => Math.max(0, Math.min(FORGE.max, (it && it.up) | 0));
 export const forgeChance = it => FORGE.chance[upOf(it)] ?? 0;   // % to reach the next level
@@ -455,14 +460,14 @@ export const isJewel = it => it?.slot === 'amulet' || it?.slot === 'ring';
 // necklaces found before 19 Nov 2026 have them too. null for other items
 export function implicitOf(it, up = upOf(it)) {
   const I = BASES[it?.base]?.imp; if (!I) return null;
-  const k = scale(Math.max(1, it.lvl || 1), 0.18) * (RARITY[it.rarity | 0]?.baseMul || 1) * (1 + FORGE.aff * up);
+  const k = scale(Math.max(1, it.lvl || 1), 0.18) * (RARITY[it.rarity | 0]?.baseMul || 1) * (1 + FORGE.aff * up) * BASE_BOOST;
   return { life: Math.round(I.life * k), mana: Math.round(I.mana * k) };
 }
 // an item's numbers at a forge level: weapon damage, base armour, base Life and Mana, its bonuses (scaled on necklaces and rings only)
 export function forged(it, up = upOf(it)) {
   const s = it.stats || {}, out = { mods: {} };
   if (s.dmgMin != null) { const k = (1 + FORGE.dmg * up) * WEAPON_DMG; out.dmgMin = Math.round(s.dmgMin * k); out.dmgMax = Math.round(s.dmgMax * k); }
-  if (BASES[it.base]?.armor) out.armor = Math.round((s.armor - (it.mods?.armor || 0)) * (1 + FORGE.armor * up));
+  if (BASES[it.base]?.armor) out.armor = Math.round((s.armor - (it.mods?.armor || 0)) * (1 + FORGE.armor * up) * BASE_BOOST);
   const imp = implicitOf(it, up); if (imp) out.imp = imp;
   const km = isJewel(it) ? 1 + FORGE.aff * up : 1;
   for (const k in it.mods || {}) { const v = it.mods[k] * km; out.mods[k] = km === 1 ? it.mods[k] : AFFIXES[k]?.dec ? Math.round(v * 10) / 10 : Math.round(v); }
