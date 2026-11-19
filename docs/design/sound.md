@@ -20,7 +20,11 @@ Real recordings, all **CC0** from opengameart.org. Sources and authors are in `p
   The cave has a long echo, the tavern a short one and the open air a little.
 - **Music:** a medieval inn tune in town and the tavern, an ambient forest piece in the wilds, dungeon ambience in the cave, louder with drums under the Hollow King.
 - **Still made in code (no fitting recording):** the level-up and quest fanfares, the boss drums, the deep thump under slams and the lightning crack.
-- **Level-up (redone 18 Nov 2026, the user: the bright chime didn't fit the theme):** a low boom, a tolling bell on D (minor-third bell partials, two copies a hair apart so it beats), a slow swell of open fifths on D that warms as its filter opens and resolves up to F# and A, a rising whoosh and a few high sparkles; about 3.6 s, built once when sound is unlocked (about 0.1 s).
+- **Level-up and quest fanfares (redone again late on 18 Nov 2026; the user: a better level-up sound, and a quest sound that fits the game; `MADE` in `src/audio/sound.js`):** both are synthesized from new parts: **brass** (three polyBLEP saws a few cents apart, a filter that opens as the note swells, a late vibrato), a **choir** singing "ah" (four saws through the vowel's three formants), a **kettle drum**, a church **bell** (two copies a hair apart so it beats), and a **hall** (a small Freeverb) round everything.
+  - **Level-up** (about 3.6 s plus a 1.6 s tail): the drum, a low boom and a soft crash, then a brass choir swelling on D major (D, A, D, F#, with the top A lifting in 0.4 s later), the choir above it, the bell from 0.4 s and a few sparkles.
+  - **Quest done** (about 2.3 s plus a tail; it was a bright four-note chime): a horn's pick-up on A, then a soft drum, the bell and the brass and choir settling on D major.
+  - **No clicks:** every part's last 25 ms now fades out (`mix`), so a bell or drum cut off before it has died away doesn't click (the earlier level-up sound clicked where its bells and sparkles ended), and the silent end is trimmed.
+  - **Cost:** built once when sound is unlocked, one at a time with a pause between: 137 ms for the level-up and 60 ms for the quest sound in Chrome (the earlier level-up took about 95 ms). 0.9 MB of samples together. Recordings would sound richer still: CC0 fanfares would need a download (not done).
 - **Volume:** Sound and Music sliders in the Help line (H), remembered in the browser.
 - **Format:** Ogg Vorbis, which Chrome, Edge and Firefox play. Older Safari versions may not.
 

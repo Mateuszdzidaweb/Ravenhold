@@ -1,6 +1,7 @@
 // Sound (13 Nov 2026; recorded since the same day): real recordings, all CC0, prepared by tools/blender_sfx.py into
 // public/sfx/ (sources in public/sfx/CREDITS.md). A few things the packs don't have are still made in code: the
-// level-up and quest fanfares, the boss drums, and a deep thump under lightning and slams.
+// level-up and quest fanfares (synthesized brass, choir and a hall: 18 Nov 2026), the boss drums, and a deep thump under
+// lightning and slams.
 //   const snd = makeSound(); snd.unlock() on the first click or key (browsers allow no sound before one);
 //   snd.play('hit', { x, z }) for a sound in the world (quieter and panned with distance), snd.ui('click') for the UI;
 //   snd.setScene({ zone, inTown, night, boss }) and snd.tick(dt) every frame, for the ambience, echo and music.
@@ -30,27 +31,82 @@ function filt(x, type, f, q = 0.7) {
 function env(x, a, d) { for (let i = 0; i < x.length; i++) { const t = i / SR; x[i] *= t < a ? t / a : Math.exp(-(t - a) / d); } return x; }
 function osc(s, f) { const x = arr(s); let ph = 0; for (let i = 0; i < x.length; i++) { ph += f(i / SR) / SR; x[i] = Math.sin(TAU * (ph - Math.floor(ph))); } return x; }
 function ring(s, f, parts) { const x = arr(s); for (const [r, g, d] of parts) { const w = TAU * f * r / SR; for (let i = 0; i < x.length; i++) x[i] += g * Math.sin(w * i) * Math.exp(-i / SR / d); } return x; }
-function mix(...xs) { const n = Math.max(...xs.map(([x, , at = 0]) => x.length + Math.round(at * SR))), y = new Float32Array(n); for (const [x, g = 1, at = 0] of xs) { const o = Math.round(at * SR); for (let i = 0; i < x.length; i++) y[i + o] += x[i] * g; } return y; }
+// (each part's last 25 ms fades out, so a ring or a drum cut off before it has died away doesn't click: 18 Nov 2026)
+function mix(...xs) { const n = Math.max(...xs.map(([x, , at = 0]) => x.length + Math.round(at * SR))), y = new Float32Array(n);
+  for (const [x, g = 1, at = 0] of xs) { const o = Math.round(at * SR), T = Math.min(x.length, Math.round(0.025 * SR)), e = x.length - T; for (let i = 0; i < x.length; i++) y[i + o] += x[i] * g * (i < e ? 1 : (x.length - i) / T); }
+  return y; }
+// drop the near-silent end (after norm)
+function trim(x, floor = 0.002) { let n = x.length; while (n > 1 && Math.abs(x[n - 1]) < floor) n--; const y = n < x.length ? x.slice(0, n) : x, T = Math.min(y.length, 441); for (let i = 0; i < T; i++) y[y.length - 1 - i] *= i / T; return y; }
 function norm(x, peak = 0.8) { let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); if (m > 0) for (let i = 0; i < x.length; i++) x[i] *= peak / m; return x; }
+// a band-limited sawtooth (polyBLEP), its pitch a function of time: the raw tone for the brass and the choir
+function saw(s, f) {
+  const x = arr(s); let ph = Math.random();
+  for (let i = 0; i < x.length; i++) {
+    const dt = f(i / SR) / SR; ph += dt; if (ph >= 1) ph -= 1;
+    let v = 2 * ph - 1;
+    if (ph < dt) { const t = ph / dt; v -= t + t - t * t - 1; } else if (ph > 1 - dt) { const t = (ph - 1) / dt; v -= t * t + t + t + 1; }
+    x[i] = v;
+  }
+  return x;
+}
+const fade = (t, dur, att, rel) => Math.min(1, t / att) * (t < dur - rel ? 1 : Math.max(0, (dur - t) / rel));
+// brass: three saws a few cents apart; the filter opens as it swells (the blare) and closes as it dies; a late, slight vibrato
+function brass(f, dur, { att = 0.25, rel = 0.9, bright = 2200, g = 1 } = {}) {
+  const x = arr(dur);
+  for (const d of [0.9965, 1, 1.0035]) { const s = saw(dur, t => f * d * (1 + 0.0045 * Math.sin(TAU * 5.2 * t + d * 40) * Math.min(1, t / 0.9))); for (let i = 0; i < x.length; i++) x[i] += s[i] / 3; }
+  const y = filt(x, 'lp', t => 160 + f * 1.4 + bright * Math.pow(fade(t, dur, att, rel), 1.3), 0.9);
+  for (let i = 0; i < y.length; i++) y[i] *= g * Math.pow(fade(i / SR, dur, att, rel), 1.4);
+  return y;
+}
+// a choir singing "ah": four saws a little apart through the vowel's three formants, breathing in slowly
+const AH = [[780, 1, 5], [1150, 0.55, 7], [2850, 0.2, 9]];   // [Hz, gain, Q]
+function choir(f, dur, { att = 0.6, rel = 1.3, g = 1 } = {}) {
+  const x = arr(dur);
+  for (const d of [0.993, 0.998, 1.003, 1.008]) { const s = saw(dur, t => f * d * (1 + 0.005 * Math.sin(TAU * (4.4 + d) * t + d * 11))); for (let i = 0; i < x.length; i++) x[i] += s[i] / 4; }
+  const y = arr(dur); for (const [F, gg, q] of AH) { const b = filt(x, 'bp', F, q); for (let i = 0; i < y.length; i++) y[i] += b[i] * gg; }
+  for (let i = 0; i < y.length; i++) y[i] *= g * fade(i / SR, dur, att, rel);
+  return y;
+}
+// a kettle drum: a low note that sags a little as it rings, two of its inharmonic partials, and the felt mallet's thud
+function timp(f, dur = 1.8) {
+  const p = (r, d, sag) => env(osc(dur, t => f * r * (1 + sag * Math.exp(-t * 7))), 0.003, d);
+  return mix([p(1, 0.75, 0.05), 1], [p(1.5, 0.4, 0.04), 0.45], [p(1.98, 0.28, 0.03), 0.22], [env(filt(noise(0.2), 'lp', 320), 0.002, 0.05), 0.7]);
+}
+const cymbal = (dur, dec) => env(filt(filt(noise(dur), 'hp', 3800), 'lp', 10500), 0.004, dec);
+// a hall round it all (a small Freeverb: eight damped combs into four allpasses); the result is the dry sound plus its tail
+function hall(x, wet = 0.3, tail = 2.2, size = 0.85, damp = 0.3) {
+  const n = x.length + Math.round(tail * SR), y = new Float32Array(n);
+  const C = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617].map(d => [new Float32Array(d), 0, 0]), A = [556, 441, 341, 225].map(d => [new Float32Array(d), 0]);
+  for (let k = 0; k < n; k++) {
+    const dry = k < x.length ? x[k] : 0, inp = dry * 0.015; let out = 0;
+    for (const c of C) { const b = c[0], o = b[c[1]]; c[2] = o * (1 - damp) + c[2] * damp; b[c[1]] = inp + c[2] * size; if (++c[1] >= b.length) c[1] = 0; out += o; }
+    for (const a of A) { const b = a[0], bo = b[a[1]], o = bo - out; b[a[1]] = out + bo * 0.5; if (++a[1] >= b.length) a[1] = 0; out = o; }
+    y[k] = dry + out * wet * 3;
+  }
+  return y;
+}
+const BELL = [[0.5, 0.35, 3.2], [1, 0.5, 2.6], [1.2, 0.32, 1.9], [1.5, 0.22, 1.5], [2, 0.3, 1.3], [2.51, 0.14, 0.8], [3, 0.1, 0.6], [4.07, 0.06, 0.4]];   // a church bell's partials: [ratio, gain, seconds]
 const MADE = {
-  // level up (18 Nov 2026, the user: the bright chime didn't fit): a low boom, a tolling bell (minor-third bell partials on D,
-  // two copies a hair apart so it beats), a slow swell of open fifths on D that warms as it opens and resolves up to F# and
-  // A, a rising whoosh and a few sparkles high above. About 3.6 s; built once when sound is unlocked.
+  // level up (18 Nov 2026; redone the same evening, the user: "a better sound for level up"): a kettle drum and a crash,
+  // then a brass choir swelling on D major (D, A, D, F#, with the top A lifting in a moment later), a sung "ah" above it,
+  // a tolling bell and a few sparkles, all in a hall. About 3.6 s and a 2 s tail; built once when sound is unlocked.
   levelup: () => {
-    const D = 3.6, boom = env(osc(1.2, t => 34 + 26 * Math.exp(-t * 6)), 0.004, 0.42), thud = env(filt(noise(0.6), 'lp', t => 500 * Math.exp(-t * 6) + 80), 0.003, 0.18);
-    const BELL = [[0.5, 0.35, 3.2], [1, 0.5, 2.6], [1.2, 0.32, 1.9], [1.5, 0.22, 1.5], [2, 0.3, 1.3], [2.51, 0.14, 0.8], [3, 0.1, 0.6], [4.07, 0.06, 0.4]];
-    const bell = mix([ring(D, 146.8, BELL), 1], [ring(D, 147.3, BELL), 0.7]);
-    // one warm voice: five harmonics (1/n), a slow vibrato, its filter opening over the first 1.2 s, in over 0.55 s and out over the last 1.6
-    const voice = (f, at, dur, g) => { const x = arr(dur); let ph = Math.random();
-      for (let i = 0; i < x.length; i++) { const t = i / SR; ph += f * (1 + 0.004 * Math.sin(TAU * 5.1 * t)) / SR; const a = TAU * ph; x[i] = Math.sin(a) + Math.sin(2 * a) / 2 + Math.sin(3 * a) / 3 + Math.sin(4 * a) / 4 + Math.sin(5 * a) / 5; }
-      const y = filt(x, 'lp', t => 350 + 1900 * Math.min(1, t / 1.2), 0.8);
-      for (let i = 0; i < y.length; i++) { const t = i / SR; y[i] *= Math.min(1, t / 0.55) * (t < dur - 1.6 ? 1 : Math.max(0, (dur - t) / 1.6)); }
-      return [y, g, at]; };
-    const pad = [voice(73.4, 0.05, 3.4, 0.5), voice(110, 0.05, 3.4, 0.4), voice(146.8, 0.1, 3.3, 0.38), voice(220, 0.15, 3.2, 0.3), voice(293.7, 0.25, 3.1, 0.26), voice(370, 0.7, 2.6, 0.22), voice(440, 0.75, 2.5, 0.18)];
-    const whoosh = env(filt(noise(1.4), 'bp', t => 400 * Math.pow(12, Math.min(1, t / 1.1)), 1.4), 0.6, 0.35);
-    const sparkles = []; for (let k = 0; k < 9; k++) sparkles.push([ring(0.9, rnd(1800, 3600), [[1, 0.5, 0.25], [2.01, 0.15, 0.12]]), 0.12, 0.5 + k * 0.13 + rnd(0, 0.06)]);
-    return norm(mix([boom, 0.9], [thud, 0.5], [bell, 0.55, 0.02], ...pad, [whoosh, 0.18], ...sparkles), 0.85); },
-  quest: () => norm(mix([ring(1.6, 392, [[1, 0.5, 0.7], [2, 0.25, 0.4]]), 1], [ring(1.6, 494, [[1, 0.5, 0.7], [2, 0.2, 0.4]]), 0.9, 0.06], [ring(1.6, 587, [[1, 0.5, 0.7], [2, 0.2, 0.4]]), 0.9, 0.12], [ring(1.6, 784, [[1, 0.4, 0.8]]), 0.7, 0.24]), 0.5),
+    const boom = env(osc(1.2, t => 34 + 26 * Math.exp(-t * 6)), 0.004, 0.42);
+    const horns = [[73.4, 0.04, 3.3, 0.35, 900], [146.8, 0.05, 3.3, 0.5, 1800], [220, 0.06, 3.25, 0.42, 2000], [293.7, 0.08, 3.2, 0.36, 2200], [370, 0.1, 3.1, 0.3, 2300], [440, 0.42, 2.8, 0.3, 2500]]
+      .map(([f, at, dur, g, br]) => [brass(f, dur, { att: 0.32, rel: 1.1, bright: br }), g, at]);
+    const voices = [[293.7, 0.25], [370, 0.22], [440, 0.2], [587.3, 0.12]].map(([f, g], k) => [choir(f, 3.3, { att: 0.7, rel: 1.4 }), g, 0.2 + k * 0.05]);
+    const bell = mix([ring(4.6, 587.3, BELL), 1], [ring(4.6, 588.1, BELL), 0.6]);
+    const sparkles = []; for (let k = 0; k < 7; k++) sparkles.push([ring(0.8, rnd(2200, 3800), [[1, 0.5, 0.22], [2.01, 0.15, 0.1]]), 0.06, 0.7 + k * 0.15 + rnd(0, 0.06)]);
+    const dry = mix([timp(73.4), 0.9], [boom, 0.55], [cymbal(2.4, 0.6), 0.09], ...horns, ...voices, [bell, 0.16, 0.42], ...sparkles);
+    return trim(norm(hall(dry, 0.32, 2.0), 0.85)); },
+  // a quest done (18 Nov 2026, the user: a sound that fits the game; it was a bright four-note chime): a horn's pick-up on A,
+  // then a soft drum, a bell and the brass and choir settling on D major below it, in the same hall. About 2 s and a tail.
+  quest: () => {
+    const pick = [brass(220, 0.42, { att: 0.07, rel: 0.2, bright: 1700 }), 0.42, 0];
+    const chord = [[146.8, 0.42], [220, 0.36], [293.7, 0.3], [370, 0.22]].map(([f, g]) => [brass(f, 1.9, { att: 0.14, rel: 1.0, bright: 1600 }), g, 0.34]);
+    const ah = [[293.7, 0.16], [440, 0.12]].map(([f, g]) => [choir(f, 1.9, { att: 0.35, rel: 1.0 }), g, 0.38]);
+    const dry = mix(pick, ...chord, ...ah, [timp(73.4, 2.2), 0.5, 0.33], [mix([ring(3.4, 587.3, BELL), 1], [ring(3.4, 588.2, BELL), 0.6]), 0.12, 0.35]);
+    return trim(norm(hall(dry, 0.3, 1.8), 0.8)); },
   drum: () => norm(mix([env(osc(0.45, t => 42 + 50 * Math.exp(-t * 14)), 0.002, 0.16), 1], [env(filt(noise(0.08), 'lp', 400), 0.001, 0.02), 0.5]), 0.8),
   thump: () => norm(mix([env(osc(0.7, t => 30 + 60 * Math.exp(-t * 8)), 0.003, 0.25), 1], [env(filt(noise(1.0), 'lp', t => 700 * Math.exp(-t * 3) + 100), 0.004, 0.3), 0.7]), 0.9),
   lightning: () => norm(mix([env(filt(noise(0.08), 'hp', 900), 0.0005, 0.02), 1.2], [env(filt(noise(0.9), 'lp', 220), 0.02, 0.35), 0.9, 0.03], [env(filt(noise(0.2), 'bp', 3200, 2), 0.001, 0.04), 0.5, 0.01]), 0.9),
@@ -77,7 +133,7 @@ export function makeSound() {
     for (const [k, n] of Object.entries(index.fx)) for (let i = 1; i <= n; i++) jobs.push([k, `/sfx/${k}_${i}.ogg`]);
     const one = async ([k, url]) => { try { const buf = await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer()); (B[k] ||= []).push(buf); } catch (e) { console.warn('sound', url, e?.message); } };
     for (let i = 0; i < jobs.length; i += 6) await Promise.all(jobs.slice(i, i + 6).map(one));
-    for (const [k, f] of Object.entries(MADE)) { const x = f(), b = ctx.createBuffer(1, x.length, SR); b.copyToChannel(x, 0); B[k] = [b]; }
+    for (const [k, f] of Object.entries(MADE)) { await new Promise(r => setTimeout(r, 0)); const x = f(), b = ctx.createBuffer(1, x.length, SR); b.copyToChannel(x, 0); B[k] = [b]; }   // one at a time, so the page keeps drawing between them (the fanfares take 0.1-0.2 s each)
     for (const name of index.beds) beds[name] = makeBed(name);
     ready = true;
   }
