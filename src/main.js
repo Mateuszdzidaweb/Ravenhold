@@ -892,6 +892,7 @@ function frame(now = performance.now()) {
     if (v.d.ia && !v.armourM) { v.armourM = new THREE.Mesh(ARMOUR.geo, ARMOUR.mat); v.armourM.position.y = 1.5; v.c.root.add(v.armourM); }   // the Colossus's ice armour
     if (v.armourM) { v.armourM.visible = !!v.d.ia && v.d.hp > 0; if (v.armourM.visible) v.armourM.rotation.y -= dt * 0.3; }
     if (v.c.rift) v.c.setLife(v.d.hp / (v.d.mhp || 1));
+    if (v.d.st === 'run') v.c.cutRoll?.();   // running again after a roll: no getting up while he moves (the archer model)
     if (!frozen && v.c.root.visible) v.c.update(dt, v.d.hp > 0 ? (v.d.st === 'run' || v.d.st === 'walk' ? Math.max(sp, 0.5) : sp * 0.3) : 0, v.d.st === 'fight');
     if (frozen && !v.ice) { // sized from the creature's body (BODY): a wolf is low, a man tall and narrow
       if (DARK) v.ice = fx.frost.encase(br, bh);   // a block of ice with crystals jutting out of it (frost.js)

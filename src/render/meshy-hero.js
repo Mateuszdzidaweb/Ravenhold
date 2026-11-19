@@ -27,7 +27,12 @@ const SEG = {
   rainUp: ['rain', 1.45, 2.55],        // both arms thrown up at the sky
   focus: ['rain', 0.55, 1.45],         // crouched, gathering
   nova: ['rain', 0.3, 0.75],           // arms thrown up, then slammed down into a crouch (Frost Nova)
-  roll: ['roll', 0.1, 1.75],         // dive, roll over and come up kneeling (blends back to standing)
+  // the dodge roll (19 Nov 2026, the user: he slid after a roll): the clip from the dive (its first 0.45 s are a run-up,
+  // which looked like gliding upright at the roll's speed) to the bottom of the roll, timed to the roll's movement; then
+  // rising to one knee, which is cut short if he runs off (cutRoll). It used to be one 0.1-1.75 s piece over 0.76 s, so
+  // he crouched and knelt for half a second after the roll had ended, gliding along if he moved on
+  roll: ['roll', 0.45, 1.05],
+  rise: ['roll', 1.05, 1.5],
   hit: ['hit', 0.0, 1.25],
   drink: ['drink', 2.0, 4.8],
   // the Frost skills' own casts (Meshy library clips added 14 Nov 2026)
@@ -262,7 +267,7 @@ export function makeMeshyHero(lookId) {
     if (cur && cur !== a) cur.fadeOut(0.08);
     cur = a; segT = 0;
   }
-  function endSeq() { if (cur) cur.fadeOut(0.22); cur = null; seq = null; }
+  function endSeq(fade = 0.22) { if (cur) cur.fadeOut(fade); cur = null; seq = null; }
   function play(list, kind) {
     if (state.dead) return true;
     if (kind !== 'roll' && kind !== 'drink') { sheath.to = 0; sheath.delay = 0; }   // a shot or a skill: the weapon off his back at once
@@ -395,7 +400,7 @@ export function makeMeshyHero(lookId) {
     swing() { return bowShot(0.5); },
     play(name, dur) {
       if (name === 'bow' || name === 'xbow') return bowShot(dur);
-      if (name === 'roll') return play([{ seg: 'roll', dur: (dur || 0.42) * 1.8 }], 'roll');
+      if (name === 'roll') return play([{ seg: 'roll', dur: (dur || 0.42) * 1.12 }, { seg: 'rise', dur: 0.26 }], 'roll');   // the roll lasts as long as its movement (and the client's catch-up), then the rise
       if (name === 'drink') return play([{ seg: 'drink', dur: dur || 1.4 }], 'drink');
       return false;
     },
@@ -444,6 +449,8 @@ export function makeMeshyHero(lookId) {
       });
       armour.set(rest); for (const mm of mats) addRim(mm);
     },
+    // the server says he's running again after a roll: drop the rise at once (src/main.js calls it while he runs)
+    cutRoll() { if (seq?.kind === 'roll' && clock - seqStart > 0.3) endSeq(0.1); },
     update(dt, speed) {
       dt = Math.max(1e-4, Math.min(dt || 0, 0.05)); clock += dt;
       speedS += (speed - speedS) * Math.min(1, dt * 10);
