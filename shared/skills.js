@@ -1,5 +1,5 @@
 // Classes, active skill trees, passive tree, and derived character stats.
-import { SLOTS, forged, SETS, setCounts, RES_CAP } from './items.js';
+import { SLOTS, forged, isJewel, implicitOf, SETS, setCounts, RES_CAP } from './items.js';
 
 export const CLASSES = {
   warrior: { name: 'Warrior', life: 120, lifeLvl: 14, mana: 60, manaLvl: 5, armor: 6, attr: { str: [15, 1.5], dex: [8, 0.5], int: [5, 0.3] }, desc: 'Two-handed swords and hammers, or a sword and shield. Close-quarters brawler.' },
@@ -176,7 +176,7 @@ export const STAT_LABEL = {
   firePen: v => `+${v}% Fire Penetration`, lightPen: v => `+${v}% Lightning Penetration`, psnPen: v => `+${v}% Poison Penetration`, frostPen: v => `+${v}% Frost Penetration`,
   fireSkills: v => `+${v} Fire skills`, lightSkills: v => `+${v} Lightning skills`, psnSkills: v => `+${v} Poison skills`, frostSkills: v => `+${v} Frost skills`,
   ignDur: v => `+${v}% Ignite duration`, chillEff: v => `+${v}% Chill strength`, psnCap: v => `+${v} Poison stacks`, chains: v => `+${v} Lightning arcs`,
-  lifeOnHit: v => `+${v} Life per Hit`, block: v => `+${v}% Block`,
+  lifeOnHit: v => `+${v} Life per Hit`, manaOnHit: v => `+${v} Mana per Hit`, block: v => `+${v}% Block`,
   // the playstyle nodes (18 Nov 2026)
   killHeal: v => `Kills restore ${v}% of your Life`, burstCh: v => `${v}% chance slain enemies burst apart`, lastStand: () => 'Last Stand: recover 25% Life below 30% (45 s)',
   thorns: v => `Attackers take ${v}% of their damage back`, twinCh: v => `${v}% chance to loose a second arrow`, evadeCh: v => `${v}% chance to evade a hit`,
@@ -191,7 +191,8 @@ export const STAMINA = { max: 100, regen: 12, roll: 40, delay: 0.6 };   // pool,
 export function computeStats(p) {
   const C = CLASSES[p.cls] || CLASSES.warrior, add = {};
   const acc = o => { for (const k in o) if (typeof o[k] === 'number') add[k] = (add[k] || 0) + o[k]; };
-  for (const sl of SLOTS) { const it = p.equip?.[sl]; if (it) acc(it.slot === 'amulet' && it.up ? forged(it).mods : it.mods); }   // a forged necklace's bonuses are stronger
+  for (const sl of SLOTS) { const it = p.equip?.[sl]; if (!it) continue; acc(isJewel(it) && it.up ? forged(it).mods : it.mods);   // a forged necklace's or ring's bonuses are stronger
+    const imp = implicitOf(it); if (imp) acc(imp); }   // and their base maximum Life and Mana (19 Nov 2026)
   for (const id of p.passives || []) acc(PASSIVES[id]?.stats || {});
   for (const b of p.buffs || []) acc(b.stats);
   // set bonuses: each threshold reached adds its stats (msPct, extraArrows, statusDur)
@@ -224,7 +225,7 @@ export function computeStats(p) {
     ms: +(2.85 * (1 + (add.msPct || 0) / 100)).toFixed(2), // base walking pace 2.85 m/s; boots, necklaces and Agility raise it
     regen: +(1 + (add.regen || 0)).toFixed(1), manaRegen: +(1.5 + (add.manaRegen || 0) + int * ATTR.int.manaRegen).toFixed(1), // base 1.5 mana a second (2.8 before 15 Nov 2026: mana came back too fast)
     maxSt: Math.round(STAMINA.max + (add.stamina || 0)), stRegen: +((STAMINA.regen + (add.stRegen || 0)) * (1 + (add.stRegenPct || 0) / 100)).toFixed(1),   // stamina: what rolling spends
-    lifeOnHit: add.lifeOnHit || 0, mf: add.mf || 0, gf: add.gf || 0,
+    lifeOnHit: add.lifeOnHit || 0, manaOnHit: add.manaOnHit || 0, mf: add.mf || 0, gf: add.gf || 0,
     block: sh ? Math.min(60, sh.stats.block || 0) : 0,   // a shield's own block bonus is already in its stats
     // the archer's elements (items: EL_STATS): % more damage, resistance ignored, skill levels; and status tweaks
     elDmg: { fire: +((add.fireDmg || 0) + elInt).toFixed(1), lightning: +((add.lightDmg || 0) + elInt).toFixed(1), poison: +((add.psnDmg || 0) + elInt).toFixed(1), frost: +((add.frostDmg || 0) + elInt).toFixed(1) },

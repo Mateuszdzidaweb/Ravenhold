@@ -26,6 +26,7 @@ export const itemIconUrl = (base, lvl, rarity = 0, cls, it = {}) => {
   if (it.leg && LEGEND_ART.has(it.leg)) return legendIconUrl(it.leg);
   if (base === 'bow' || base?.startsWith('a_')) return archerIconUrl(base, rarity);
   if (base === 'belt') return archerIconUrl(base, rarity);   // painted by tools/paint-belt-icons.py, for both classes (17 Nov 2026)
+  if (base === 'ring') return archerIconUrl(base, rarity);   // painted by tools/paint-ring-icons.py, for both classes (19 Nov 2026)
   if (it.cls === 'warrior' && ARMOUR_SLOTS.includes(base)) return modelIconUrl(base, lvl);
   return cls === 'archer' && ARCHER_SET.includes(base) ? archerIconUrl(base, rarity) : modelIconUrl(base, lvl);
 };

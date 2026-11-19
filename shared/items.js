@@ -2,7 +2,7 @@
 // Shared by server (authoritative generation) and client (tooltips, icons).
 import POOLS from './maps/affixes.json' with { type: 'json' };
 
-export const SLOTS = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'belt'];
+export const SLOTS = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'ring', 'belt'];
 export const RARITY = [
   { id: 0, name: 'Normal', color: '#d8d4cc', affixes: [1, 1], baseMul: 1.0, affMul: 1.0, value: 1 },
   { id: 1, name: 'Rare', color: '#f2d24a', affixes: [2, 3], baseMul: 1.05, affMul: 1.0, value: 3 },
@@ -28,7 +28,10 @@ export const BASES = {
   a_helmet: { slot: 'helmet', cls: 'archer', label: 'Hood', armor: 5, names: ['Cloth Hood', 'Leather Hood', 'Hunter Hood', 'Ranger Cowl', 'Warden Hood'] },
   a_boots: { slot: 'boots', cls: 'archer', label: 'Leather Boots', armor: 4, names: ['Foot Wraps', 'Soft Boots', 'Hunter Boots', 'Ranger Treads', 'Warden Treads'] },
   a_gloves: { slot: 'gloves', cls: 'archer', label: 'Leather Gloves', armor: 3, names: ['Rag Wraps', 'Leather Gloves', 'Hunter Grips', 'Ranger Bracers', 'Warden Grips'] },
-  amulet: { slot: 'amulet', label: 'Necklace', names: ['Bone Charm', 'Copper Amulet', 'Silver Pendant', 'Gold Locket', 'Jewelled Torc'] },
+  // necklaces and rings (rings 19 Nov 2026, for both classes) carry maximum Life and Mana as base stats (`imp`, at item
+  // level 1; it grows like armour does, and with the forge like their affixes: implicitOf). A necklace leans to life, a ring to mana
+  amulet: { slot: 'amulet', label: 'Necklace', imp: { life: 7, mana: 5 }, names: ['Bone Charm', 'Copper Amulet', 'Silver Pendant', 'Gold Locket', 'Jewelled Torc'] },
+  ring: { slot: 'ring', label: 'Ring', imp: { life: 5, mana: 7 }, names: ['Iron Band', 'Copper Ring', 'Silver Ring', 'Gold Signet', 'Jewelled Ring'] },
   // belts (17 Nov 2026): for both classes; a little armour, and only the belt's own three affixes (BELT_AFFIXES)
   belt: { slot: 'belt', label: 'Belt', armor: 2.5, names: ['Rope Belt', 'Leather Belt', 'Studded Belt', 'Plated Belt', 'Warden Girdle'] },
 };
@@ -72,6 +75,8 @@ export const AFFIXES = {
   stamina: { label: v => `+${v} to maximum Stamina`, r: [8, 16], g: 0.2 },   // more rolls before you're winded
   stRegen: { label: v => `Regenerate ${v} Stamina per second`, r: [1, 3], g: 0.1, dec: true },
   lifeOnHit: { label: v => `Gain ${v} Life per Hit`, r: [1, 3], g: 0.15 },
+  // 19 Nov 2026 (the user): mana back with every hit, like Life per Hit (each hit that isn't damage over time). Smaller, as mana pools are
+  manaOnHit: { label: v => `Gain ${v} Mana per Hit`, r: [1, 2], g: 0.08 },
   block: { label: v => `+${v}% Chance to Block`, r: [3, 7], g: 0.02, pct: true },
   // lowered 14 Nov 2026 (were 6-14% and 10-25%, +3% per item level; a full set stacked far too high), and rarer to roll
   mf: { label: v => `+${v}% increased Rarity of Items found`, r: [3, 7], g: 0.015, pct: true, w: 0.6 },
@@ -287,8 +292,8 @@ export function itemQuality(it) {
   const q = Object.keys(it.mods || {}).map(k => affixQuality(it, k)).filter(v => v != null), open = openAffixSlots(it);
   return q.length || open ? Math.round(q.reduce((a, b) => a + b, 0) / (q.length + open) * 100) : null;
 }
-// the highest an affix could be on this item, at its forge level (only necklaces' bonuses grow with the forge)
-export function affixMax(it, k, up = upOf(it)) { const r = affixRange(it, k); if (!r) return null; const km = it.slot === 'amulet' ? 1 + FORGE.aff * up : 1; return km === 1 ? r[1] : roundAff(AFFIXES[k], r[1] * km); }
+// the highest an affix could be on this item, at its forge level (only necklaces' and rings' bonuses grow with the forge)
+export function affixMax(it, k, up = upOf(it)) { const r = affixRange(it, k); if (!r) return null; const km = isJewel(it) ? 1 + FORGE.aff * up : 1; return km === 1 ? r[1] : roundAff(AFFIXES[k], r[1] * km); }
 // ---- affix tiers (17 Nov 2026): where an affix's number sits in the range it could have rolled on that item (its level
 // and rarity), in five equal bands: T1 the top fifth, T5 the bottom. Shown on every affix line, in the Sealstone picker and
 // in the stones' log lines, so a player can tell a roll worth keeping. Affixes that can only be one number have none.
@@ -411,7 +416,7 @@ export function genPotion(kind, qty = 1, tier = 1) { const T = POTION_TIERS[Math
 
 // ---- the forge (Oswin the Smith): an item goes up to +9. Every try costs gold and can fail; a failed try drops the item
 // back one level (+2 failing goes back to +1; a +0 stays +0). The higher it is, the lower the chance.
-//   weapons +7% damage per level, armour and shields +9% armour, necklaces +5% to their bonuses
+//   weapons +7% damage per level, armour and shields +9% armour, necklaces and rings +5% to their bonuses and base Life and Mana
 // weapons hit 10% harder than their rolled damage (13 Nov 2026: players were doing too little); applied where damage is
 // read, so weapons already in bags and saves get it too
 export const WEAPON_DMG = 1.1;
@@ -439,12 +444,22 @@ export function forgeMats(it) {
   const up = upOf(it); return { scrap: Math.round((3 + 3 * up) * (1 + (it.lvl || 1) / 30)), gstone: it.rarity >= 2 ? 1 + Math.floor(up / 3) + (it.rarity >= 3 ? 1 : 0) : 0 };
 }
 export const itemName = it => (upOf(it) ? `+${upOf(it)} ` : '') + it.name;
-// an item's numbers at a forge level: weapon damage, base armour, its bonuses (scaled on necklaces only)
+// necklaces and rings: the jewellery, whose bonuses the forge raises (and whose base stats are Life and Mana)
+export const isJewel = it => it?.slot === 'amulet' || it?.slot === 'ring';
+// a necklace's or ring's base maximum Life and Mana at its level, rarity and forge level: worked out, not stored, so the
+// necklaces found before 19 Nov 2026 have them too. null for other items
+export function implicitOf(it, up = upOf(it)) {
+  const I = BASES[it?.base]?.imp; if (!I) return null;
+  const k = scale(Math.max(1, it.lvl || 1), 0.18) * (RARITY[it.rarity | 0]?.baseMul || 1) * (1 + FORGE.aff * up);
+  return { life: Math.round(I.life * k), mana: Math.round(I.mana * k) };
+}
+// an item's numbers at a forge level: weapon damage, base armour, base Life and Mana, its bonuses (scaled on necklaces and rings only)
 export function forged(it, up = upOf(it)) {
   const s = it.stats || {}, out = { mods: {} };
   if (s.dmgMin != null) { const k = (1 + FORGE.dmg * up) * WEAPON_DMG; out.dmgMin = Math.round(s.dmgMin * k); out.dmgMax = Math.round(s.dmgMax * k); }
   if (BASES[it.base]?.armor) out.armor = Math.round((s.armor - (it.mods?.armor || 0)) * (1 + FORGE.armor * up));
-  const km = it.slot === 'amulet' ? 1 + FORGE.aff * up : 1;
+  const imp = implicitOf(it, up); if (imp) out.imp = imp;
+  const km = isJewel(it) ? 1 + FORGE.aff * up : 1;
   for (const k in it.mods || {}) { const v = it.mods[k] * km; out.mods[k] = km === 1 ? it.mods[k] : AFFIXES[k]?.dec ? Math.round(v * 10) / 10 : Math.round(v); }
   return out;
 }
@@ -463,6 +478,7 @@ export function itemLines(it) {
   if (s.dmgMin != null) { L.push({ t: `Damage: ${f.dmgMin}–${f.dmgMax}`, base: true }); L.push({ t: `Attacks per second: ${s.aps.toFixed(2)}`, base: true }); L.push({ t: `Range: ${s.range} m`, base: true }); }
   if (BASES[it.base]?.armor) L.push({ t: `Armour: ${f.armor}`, base: true });
   if (BASES[it.base]?.block) L.push({ t: `Chance to Block: ${BASES[it.base].block}%`, base: true });
+  if (f.imp) L.push({ t: `Maximum Life: +${f.imp.life}`, base: true }, { t: `Maximum Mana: +${f.imp.mana}`, base: true });
   for (const k in it.mods) if (AFFIXES[k]) { const q = affixQuality(it, k); L.push({ t: AFFIXES[k].label(f.mods[k]), el: AFFIXES[k].el, max: q == null ? null : affixMax(it, k), q, tier: affixTier(it, k) }); }
   if (it.leg && LEGENDARIES[it.leg]) L.push({ t: LEGENDARIES[it.leg].desc, special: true });
   return L;

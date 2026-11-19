@@ -64,7 +64,7 @@ function questList() {
 // ---------------------------------------------------------------- items
 const IS = { cls: 'all', slot: 'all', q: '' };
 function items() {
-  const slots = [['all', 'All'], ['weapon', 'Weapons'], ['offhand', 'Shields'], ['helmet', 'Helmets'], ['body', 'Body armour'], ['gloves', 'Gloves'], ['boots', 'Boots'], ['amulet', 'Necklaces']];
+  const slots = [['all', 'All'], ['weapon', 'Weapons'], ['offhand', 'Shields'], ['helmet', 'Helmets'], ['body', 'Body armour'], ['gloves', 'Gloves'], ['boots', 'Boots'], ['amulet', 'Necklaces'], ['ring', 'Rings']];
   return `<div class="bar"><input id="isearch" type="search" placeholder="Search items, names, affixes…" value="${esc(IS.q)}">
     <div class="chips">${[['all', 'All classes'], ['archer', 'Archer'], ['warrior', 'Warrior'], ['any', 'Any class']].map(([k, l]) => `<button class="chip ${IS.cls === k ? 'on' : ''}" data-ic="${k}">${l}</button>`).join('')}</div>
     <div class="chips">${slots.map(([k, l]) => `<button class="chip ${IS.slot === k ? 'on' : ''}" data-is="${k}">${l}</button>`).join('')}</div></div>
@@ -79,8 +79,8 @@ function itemList() {
     (!q || [T.label, T.slotLabel, T.clsLabel, ...T.tiers.map(t => t.name), ...T.pool.map(k => AFFIXES[k].label('x'))].join(' ').toLowerCase().includes(q)));
   if (!list.length) return '<p class="empty">No item matches.</p>';
   return list.map(T => {
-    const b = T.base, baseLine = [b.dmg && `Damage ${b.dmg[0]}–${b.dmg[1]}`, b.aps && `${b.aps} attacks/s`, b.range && `range ${b.range} m`, b.armor && `Armour ${b.armor}`, b.block && `Block ${b.block}%`, T.hands && `${T.hands}-handed`].filter(Boolean).join(' · ');
-    const stat = c => c.dmg ? `<b>${c.dmg[0]}</b> → <b>${c.dmg[1]}</b><small>${c.dps[0]}–${c.dps[1]} dps</small>` : c.armor ? `<b>${c.armor[0]}</b> → <b>${c.armor[1]}</b><small>armour</small>` : '<small>no base stats</small>';
+    const b = T.base, baseLine = [b.dmg && `Damage ${b.dmg[0]}–${b.dmg[1]}`, b.aps && `${b.aps} attacks/s`, b.range && `range ${b.range} m`, b.armor && `Armour ${b.armor}`, b.block && `Block ${b.block}%`, b.life && `Life +${b.life}, Mana +${b.mana}`, T.hands && `${T.hands}-handed`].filter(Boolean).join(' · ');
+    const stat = c => c.dmg ? `<b>${c.dmg[0]}</b> → <b>${c.dmg[1]}</b><small>${c.dps[0]}–${c.dps[1]} dps</small>` : c.armor ? `<b>${c.armor[0]}</b> → <b>${c.armor[1]}</b><small>armour</small>` : c.life ? `<b>${c.life[0]}</b> → <b>${c.life[1]}</b><small>life, mana ${c.mana[0]} → ${c.mana[1]}</small>` : '<small>no base stats</small>';
     return `<article class="itype" id="i-${T.id}">
       <header>${img(T.rarities[3].icon, 'big')}<div><h2>${esc(T.label)}</h2><p>${esc(T.slotLabel)} · ${esc(T.clsLabel)}${baseLine ? ' · ' + esc(baseLine) + ' <small>(at item level 1)</small>' : ''}</p></div></header>
       <div class="rars">${T.rarities.map(R => `<div class="rcard r${R.r}">${img(R.icon)}<div>${rar(R.r)}<p>${R.affixes[0] === R.affixes[1] ? R.affixes[0] : R.affixes[0] + '–' + R.affixes[1]} affix${R.affixes[1] === 1 ? '' : 'es'} · base ×${R.baseMul} · affixes ×${R.affMul}</p><p class="nm">${esc(R.nameRule)}</p><button class="roll" data-roll="${T.id}" data-r="${R.r}">Roll an example</button></div></div>`).join('')}</div>

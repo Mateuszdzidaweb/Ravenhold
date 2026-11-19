@@ -90,6 +90,9 @@ export const ENEMY_HP = 0.9;
 // the life and two thirds the damage it had, so an archer kills one about as fast at 30 as at 1 before passives and
 // better gear, and takes longer to wear down
 export const ENEMY_GROW = { hp: 0.13, dmg: 0.10, armor: 2 };
+// and weaker again (19 Nov 2026, the user: "weaken the enemies a bit more"): every creature that fights has 12% less life
+// and deals 15% less damage, at every level. Things that stand still (Rift Stones, the Matron's pillars) keep their life
+export const ENEMY_EASE = { hp: 0.88, dmg: 0.85 };
 // each boss's own fight (milestone 2): the method that runs its abilities while it fights; true = it acted this tick.
 // The Hollow King: slam, charge, calling its pack. The Glacial Colossus (milestone 3): three phases (COLOSSUS)
 export const BOSS_AI = { rime_caster: 'tickCaster', hollow_king: 'tickHollow', frost_colossus: 'tickColossus', crystal_matron: 'tickMatron', bridge_warden: 'tickWarden', pale_herald: 'tickHerald' };

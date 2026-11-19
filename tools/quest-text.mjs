@@ -10,7 +10,7 @@ export const names = kinds => [...new Set(kinds.map(k => ENEMY[k]?.name || k))].
 export const TUTORIAL = ['equip', 'learn', 'bind', 'cast', 'passive', 'potion', 'tut', 'buy', 'sell', 'salvage', 'forge', 'craft', 'home', 'stash'];
 const TYPE = { kill: 'Hunt', loot: 'Loot', collect: 'Search', escort: 'Escort', talk: 'Story', reach: 'Explore', dungeon: 'Dungeon', chest: 'Treasure', stone: 'Rift' };
 export const typesOf = Q => [...new Set([...(Q.story ? ['Story'] : []), ...Q.steps.map(s => TUTORIAL.includes(s.type) ? 'Tutorial' : TYPE[s.type])])];
-const SLOT = { helmet: 'Helmet', body: 'Body armour', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace' };
+const SLOT = { helmet: 'Helmet', body: 'Body armour', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace', ring: 'Ring' };
 
 export function objective(s) {
   switch (s.type) {

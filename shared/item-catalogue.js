@@ -6,7 +6,7 @@ import { itemIconUrl, archerIconUrl, modelIconUrl, ARCHER_SET } from './item-ico
 
 // item level ranges of the five tiers (each tier has its own name); enemies drop up to about level 18
 export const TIERS = [[1, 4], [5, 8], [9, 12], [13, 16], [17, 20]];
-export const SLOT_LABEL = { weapon: 'Weapon', offhand: 'Off-hand', helmet: 'Helmet', body: 'Body armour', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace', belt: 'Belt' };
+export const SLOT_LABEL = { weapon: 'Weapon', offhand: 'Off-hand', helmet: 'Helmet', body: 'Body armour', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace', ring: 'Ring', belt: 'Belt' };
 export const CLASS_LABEL = { warrior: 'Warrior', archer: 'Archer', any: 'Any class' };
 const scale = (lvl, g) => 1 + g * (lvl - 1);
 const round = (v, dec) => dec ? Math.round(v * 10) / 10 : Math.max(1, Math.round(v));
@@ -27,6 +27,7 @@ export function baseStats(base, ilvl, rarity) {
   if (B.dmg) Object.assign(st, { dmgMin: Math.round(B.dmg[0] * s), dmgMax: Math.round(B.dmg[1] * s), aps: B.aps, range: B.range });
   if (B.armor) st.armor = Math.round(B.armor * scale(ilvl, 0.18) * m);
   if (B.block) st.block = B.block;
+  if (B.imp) { const k = scale(ilvl, 0.18) * m; st.life = Math.round(B.imp.life * k); st.mana = Math.round(B.imp.mana * k); }   // necklaces' and rings' own Life and Mana
   return st;
 }
 // the same over a tier's whole level range: { dmg: [[min at low], [at high]], armor: [low, high], ... }
@@ -34,6 +35,7 @@ export function tierStats(base, t, rarity) {
   const [lo, hi] = TIERS[t], a = baseStats(base, lo, rarity), b = baseStats(base, hi, rarity), out = {};
   if (a.dmgMin != null) out.dmg = [`${a.dmgMin}–${a.dmgMax}`, `${b.dmgMin}–${b.dmgMax}`], out.dps = [(a.dmgMin + a.dmgMax) / 2 * a.aps, (b.dmgMin + b.dmgMax) / 2 * b.aps].map(v => +v.toFixed(1));
   if (a.armor != null) out.armor = [a.armor, b.armor];
+  if (a.life != null) { out.life = [a.life, b.life]; out.mana = [a.mana, b.mana]; }
   return out;
 }
 export const price = (ilvl, rarity) => Math.round(10 * Math.pow(ilvl, 1.3) * RARITY[rarity].value);
@@ -51,9 +53,9 @@ export { BASES, RARITY, AFFIXES, POTIONS };
 export function catalogue() {
   return Object.entries(BASES).map(([id, B]) => ({
     id, label: B.label, slot: B.slot, slotLabel: SLOT_LABEL[B.slot], cls: B.cls || 'any', clsLabel: CLASS_LABEL[B.cls || 'any'], hands: B.hands, ranged: !!B.ranged,
-    base: { dmg: B.dmg, aps: B.aps, range: B.range, armor: B.armor, block: B.block },
+    base: { dmg: B.dmg, aps: B.aps, range: B.range, armor: B.armor, block: B.block, life: B.imp?.life, mana: B.imp?.mana },
     pool: affixPool(id),
     tiers: TIERS.map(([lo, hi], t) => ({ t, lo, hi, name: B.names[t], icon: modelIconUrl(id, lo), rarities: RARITY.map((R, r) => ({ r, ...tierStats(id, t, r), price: [price(lo, r), price(hi, r)] })) })),
-    rarities: RARITY.map((R, r) => ({ r, name: R.name, color: R.color, affixes: affixCount(id, r), baseMul: R.baseMul, affMul: R.affMul, icon: ARCHER_SET.includes(id) ? archerIconUrl(id, r) : modelIconUrl(id, 9), nameRule: nameRule(id, 2, r) })),
+    rarities: RARITY.map((R, r) => ({ r, name: R.name, color: R.color, affixes: affixCount(id, r), baseMul: R.baseMul, affMul: R.affMul, icon: ARCHER_SET.includes(id) || id === 'belt' || id === 'ring' ? archerIconUrl(id, r) : modelIconUrl(id, 9), nameRule: nameRule(id, 2, r) })),
   }));
 }

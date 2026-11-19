@@ -7,14 +7,14 @@ import { itemIconUrl } from '../../shared/item-icons.js';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KEYS = Object.keys(AFFIXES);
-const SHORT = { sword1: '1H Sword', sword2: '2H Sword', hammer: 'Hammer', bow: 'Bow', crossbow: 'Crossbow', shield: 'Shield', helmet: 'Helmet', body: 'Body', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace', belt: 'Belt' };
-const ORDER = ['bow', 'crossbow', 'sword1', 'sword2', 'hammer', 'shield', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'belt'];
+const SHORT = { sword1: '1H Sword', sword2: '2H Sword', hammer: 'Hammer', bow: 'Bow', crossbow: 'Crossbow', shield: 'Shield', helmet: 'Helmet', body: 'Body', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace', ring: 'Ring', belt: 'Belt' };
+const ORDER = ['bow', 'crossbow', 'sword1', 'sword2', 'hammer', 'shield', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'ring', 'belt'];
 const TYPES = [...ORDER.filter(t => AFFIX_TYPES.includes(t)), ...AFFIX_TYPES.filter(t => !ORDER.includes(t))];
 const sub = t => BASES['a_' + t] ? 'plate + leather' : BASES[t].cls === 'archer' ? 'archer' : BASES[t].cls === 'warrior' ? 'warrior' : 'both classes';
 const warriorOnly = t => BASES[t].cls === 'warrior' && !BASES['a_' + t];   // swords, hammer, shield: archer-only affixes never roll there
 const GROUPS = [
   ['Life and defence', ['life', 'mana', 'armor', 'frostRes', 'fireRes', 'regen', 'manaRegen', 'block']],
-  ['Offence', ['flatDmg', 'dmgPct', 'asPct', 'crit', 'critMulti', 'lifeOnHit']],
+  ['Offence', ['flatDmg', 'dmgPct', 'asPct', 'crit', 'critMulti', 'lifeOnHit', 'manaOnHit']],
   ['Movement and stamina', ['msPct', 'stamina', 'stRegen', 'stRegenPct']],
   ['Attributes', ['str', 'dex', 'int', 'allAttr']],
   ['Loot', ['mf', 'gf']],

@@ -2,7 +2,7 @@
 
 <!-- Generated from shared/items.js by `npm run items:md`. Edit the items there, then run it again. The same data is on /dashboard. -->
 
-**16 item types** · 5 tiers each (named by item level) · 4 rarities · 42 affixes · 320 type × tier × rarity combinations
+**17 item types** · 5 tiers each (named by item level) · 4 rarities · 43 affixes · 340 type × tier × rarity combinations
 
 Every item is rolled when it drops: its type and item level fix the name and base stats, its rarity multiplies them and decides how many random affixes it gets. The ranges below are exactly what the generator can roll.
 
@@ -35,8 +35,9 @@ A normal creature drops an item 12% of the time; an elite always drops one and h
 | — | [Hood](#hood) | Helmet | Archer | Armour 5 |
 | — | [Leather Boots](#leather-boots) | Boots | Archer | Armour 4 |
 | — | [Leather Gloves](#leather-gloves) | Gloves | Archer | Armour 3 |
-| <img src="public/models/items/icons/archer/amulet_r3.png" width="40" alt=""> | [Necklace](#necklace) | Necklace | Any class | — |
-| — | [Belt](#belt) | Belt | Any class | Armour 2.5 |
+| <img src="public/models/items/icons/archer/amulet_r3.png" width="40" alt=""> | [Necklace](#necklace) | Necklace | Any class | Life +7, Mana +5 |
+| <img src="public/models/items/icons/archer/ring_r3.png" width="40" alt=""> | [Ring](#ring) | Ring | Any class | Life +5, Mana +7 |
+| <img src="public/models/items/icons/archer/belt_r3.png" width="40" alt=""> | [Belt](#belt) | Belt | Any class | Armour 2.5 |
 
 ## One-handed Sword
 
@@ -57,7 +58,7 @@ Weapon · Warrior · 1-handed · range 1.8 m · 1.3 attacks per second
 | <img src="public/models/items/icons/sword1_v2.png" width="32" alt=""> | Knight Sword | 13–16 | 16–29 → 19–34 <br><sub>29.3–34.5 dps</sub> | 17–31 → 20–36 <br><sub>31.2–36.4 dps</sub> | 18–34 → 21–39 <br><sub>33.8–39 dps</sub> | 21–38 → 24–44 <br><sub>38.4–44.2 dps</sub> | 281–368 → 5,612–7,352 |
 | <img src="public/models/items/icons/sword1_v2.png" width="32" alt=""> | Runed Blade | 17–20 | 19–36 → 22–40 <br><sub>35.8–40.3 dps</sub> | 20–37 → 23–42 <br><sub>37.1–42.3 dps</sub> | 22–41 → 25–46 <br><sub>41–46.1 dps</sub> | 25–46 → 29–52 <br><sub>46.1–52.6 dps</sub> | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (7; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (8; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -67,6 +68,7 @@ Weapon · Warrior · 1-handed · range 1.8 m · 1.3 attacks per second
 | +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +9–21% Critical Strike Multiplier | +10–23% Critical Strike Multiplier | +15–35% Critical Strike Multiplier |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
+| Gain # Mana per Hit | Gain 1–2 Mana per Hit | Gain 2–3 Mana per Hit | Gain 2–4 Mana per Hit | Gain 3–6 Mana per Hit |
 | +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
 
 ## Two-handed Sword
@@ -88,7 +90,7 @@ Weapon · Warrior · 2-handed · range 2.1 m · 1 attacks per second
 | <img src="public/models/items/icons/sword2_v2.png" width="32" alt=""> | Executioner Blade | 13–16 | 29–51 → 34–59 <br><sub>40–46.5 dps</sub> | 31–53 → 36–62 <br><sub>42–49 dps</sub> | 34–59 → 39–68 <br><sub>46.5–53.5 dps</sub> | 38–66 → 44–77 <br><sub>52–60.5 dps</sub> | 281–368 → 5,612–7,352 |
 | <img src="public/models/items/icons/sword2_v2.png" width="32" alt=""> | Kingsbane | 17–20 | 36–62 → 40–70 <br><sub>49–55 dps</sub> | 37–65 → 42–73 <br><sub>51–57.5 dps</sub> | 41–71 → 46–80 <br><sub>56–63 dps</sub> | 46–80 → 52–90 <br><sub>63–71 dps</sub> | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (7; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (8; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -98,6 +100,7 @@ Weapon · Warrior · 2-handed · range 2.1 m · 1 attacks per second
 | +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +9–21% Critical Strike Multiplier | +10–23% Critical Strike Multiplier | +15–35% Critical Strike Multiplier |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
+| Gain # Mana per Hit | Gain 1–2 Mana per Hit | Gain 2–3 Mana per Hit | Gain 2–4 Mana per Hit | Gain 3–6 Mana per Hit |
 | +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
 
 ## Two-handed Hammer
@@ -119,7 +122,7 @@ Weapon · Warrior · 2-handed · range 1.9 m · 0.85 attacks per second
 | <img src="public/models/items/icons/hammer_v2.png" width="32" alt=""> | Skull Crusher | 13–16 | 38–62 → 43–71 <br><sub>42.5–48.4 dps</sub> | 39–65 → 46–75 <br><sub>44.2–51.4 dps</sub> | 43–71 → 50–82 <br><sub>48.4–56.1 dps</sub> | 49–80 → 56–93 <br><sub>54.8–63.3 dps</sub> | 281–368 → 5,612–7,352 |
 | <img src="public/models/items/icons/hammer_v2.png" width="32" alt=""> | Doom Hammer | 17–20 | 45–75 → 51–84 <br><sub>51–57.4 dps</sub> | 48–78 → 54–88 <br><sub>53.5–60.4 dps</sub> | 52–86 → 59–97 <br><sub>58.6–66.3 dps</sub> | 59–97 → 67–109 <br><sub>66.3–74.8 dps</sub> | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (7; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (8; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -129,6 +132,7 @@ Weapon · Warrior · 2-handed · range 1.9 m · 0.85 attacks per second
 | +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +9–21% Critical Strike Multiplier | +10–23% Critical Strike Multiplier | +15–35% Critical Strike Multiplier |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
+| Gain # Mana per Hit | Gain 1–2 Mana per Hit | Gain 2–3 Mana per Hit | Gain 2–4 Mana per Hit | Gain 3–6 Mana per Hit |
 | +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
 
 ## Bow
@@ -150,7 +154,7 @@ Weapon · Archer · 2-handed · range 11 m · 1.15 attacks per second
 | <img src="public/models/items/icons/bow_v2.png" width="32" alt=""> | Recurve Bow | 13–16 | 19–32 → 22–37 <br><sub>29.3–33.9 dps</sub> | 20–34 → 23–39 <br><sub>31–35.6 dps</sub> | 22–37 → 25–43 <br><sub>33.9–39.1 dps</sub> | 24–42 → 28–48 <br><sub>37.9–43.7 dps</sub> | 281–368 → 5,612–7,352 |
 | <img src="public/models/items/icons/bow_v2.png" width="32" alt=""> | Warden Bow | 17–20 | 23–39 → 26–44 <br><sub>35.6–40.3 dps</sub> | 24–41 → 27–46 <br><sub>37.4–42 dps</sub> | 26–45 → 29–51 <br><sub>40.8–46 dps</sub> | 29–51 → 33–57 <br><sub>46–51.7 dps</sub> | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (23; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (24; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -160,6 +164,7 @@ Weapon · Archer · 2-handed · range 11 m · 1.15 attacks per second
 | +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +9–21% Critical Strike Multiplier | +10–23% Critical Strike Multiplier | +15–35% Critical Strike Multiplier |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
+| Gain # Mana per Hit | Gain 1–2 Mana per Hit | Gain 2–3 Mana per Hit | Gain 2–4 Mana per Hit | Gain 3–6 Mana per Hit |
 | +# to Dexterity | +2–5 to Dexterity | +3–7 to Dexterity | +4–10 to Dexterity | +6–15 to Dexterity |
 | +# to Intelligence | +2–5 to Intelligence | +3–7 to Intelligence | +4–10 to Intelligence | +6–15 to Intelligence |
 | +#% Fire Damage | +6–12% Fire Damage | +7–14% Fire Damage | +8–15% Fire Damage | +12–23% Fire Damage |
@@ -197,7 +202,7 @@ Weapon · Archer · 2-handed · range 13 m · 0.75 attacks per second
 | <img src="public/models/items/icons/crossbow_v2.png" width="32" alt=""> | Siege Crossbow | 13–16 | 32–54 → 37–62 <br><sub>32.3–37.1 dps</sub> | 34–56 → 39–65 <br><sub>33.8–39 dps</sub> | 37–62 → 43–71 <br><sub>37.1–42.8 dps</sub> | 42–70 → 48–81 <br><sub>42–48.4 dps</sub> | 281–368 → 5,612–7,352 |
 | <img src="public/models/items/icons/crossbow_v2.png" width="32" alt=""> | Ballista Crossbow | 17–20 | 39–65 → 44–73 <br><sub>39–43.9 dps</sub> | 41–68 → 46–77 <br><sub>40.9–46.1 dps</sub> | 45–75 → 51–84 <br><sub>45–50.6 dps</sub> | 51–84 → 57–95 <br><sub>50.6–57 dps</sub> | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (22; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (23; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -207,6 +212,7 @@ Weapon · Archer · 2-handed · range 13 m · 0.75 attacks per second
 | +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +9–21% Critical Strike Multiplier | +10–23% Critical Strike Multiplier | +15–35% Critical Strike Multiplier |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
+| Gain # Mana per Hit | Gain 1–2 Mana per Hit | Gain 2–3 Mana per Hit | Gain 2–4 Mana per Hit | Gain 3–6 Mana per Hit |
 | +# to Dexterity | +2–5 to Dexterity | +3–7 to Dexterity | +4–10 to Dexterity | +6–15 to Dexterity |
 | +# to Intelligence | +2–5 to Intelligence | +3–7 to Intelligence | +4–10 to Intelligence | +6–15 to Intelligence |
 | +#% Fire Damage | +6–12% Fire Damage | +7–14% Fire Damage | +8–15% Fire Damage | +12–23% Fire Damage |
@@ -395,7 +401,7 @@ Gloves · Warrior
 | <img src="public/models/armour/icons/gloves_t3.png" width="32" alt=""> | Plate Gauntlets | 13–16 | 11 → 13 | 12 → 14 | 13 → 15 | 15 → 17 | 281–368 → 5,612–7,352 |
 | <img src="public/models/armour/icons/gloves_t4.png" width="32" alt=""> | Knight Gauntlets | 17–20 | 14 → 16 | 15 → 17 | 16 → 18 | 18 → 21 | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (27; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (28; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -408,6 +414,7 @@ Gloves · Warrior
 | +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | Regenerate # Mana per second | Regenerate 0.3–0.8 Mana per second | Regenerate 0.4–1.1 Mana per second | Regenerate 0.6–1.5 Mana per second | Regenerate 0.8–2.2 Mana per second |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
+| Gain # Mana per Hit | Gain 1–2 Mana per Hit | Gain 2–3 Mana per Hit | Gain 2–4 Mana per Hit | Gain 3–6 Mana per Hit |
 | +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
 | +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
 | +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
@@ -565,7 +572,7 @@ Gloves · Archer
 | — | Ranger Bracers | 13–16 | 9 → 11 | 10 → 12 | 11 → 13 | 12 → 14 | 281–368 → 5,612–7,352 |
 | — | Warden Grips | 17–20 | 12 → 13 | 12 → 14 | 13 → 15 | 15 → 17 | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (27; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (28; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -578,6 +585,7 @@ Gloves · Archer
 | +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
 | Regenerate # Mana per second | Regenerate 0.3–0.8 Mana per second | Regenerate 0.4–1.1 Mana per second | Regenerate 0.6–1.5 Mana per second | Regenerate 0.8–2.2 Mana per second |
 | Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
+| Gain # Mana per Hit | Gain 1–2 Mana per Hit | Gain 2–3 Mana per Hit | Gain 2–4 Mana per Hit | Gain 3–6 Mana per Hit |
 | +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
 | +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
 | +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
@@ -606,17 +614,17 @@ Necklace · Any class
 | <img src="public/models/items/icons/archer/amulet_r0.png" width="72" alt=""> | <img src="public/models/items/icons/archer/amulet_r1.png" width="72" alt=""> | <img src="public/models/items/icons/archer/amulet_r2.png" width="72" alt=""> | <img src="public/models/items/icons/archer/amulet_r3.png" width="72" alt=""> |
 | 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
 
-**Names by tier**
+**Life and Mana by tier** (at the lowest → highest item level of the tier)
 
-| Tier | Item level | Price (Normal → Legendary) |
-|---|---|---|
-| Bone Charm | 1–4 | 10–61 → 200–1,213 |
-| Copper Amulet | 5–8 | 81–149 → 1,621–2,986 |
-| Silver Pendant | 9–12 | 174–253 → 3,480–5,058 |
-| Gold Locket | 13–16 | 281–368 → 5,612–7,352 |
-| Jewelled Torc | 17–20 | 398–491 → 7,955–9,826 |
+| | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
+|---|---|---|---|---|---|---|---|
+| — | Bone Charm | 1–4 | 7 → 11 <br><sub>mana 5 → 8</sub> | 7 → 11 <br><sub>mana 5 → 8</sub> | 8 → 12 <br><sub>mana 6 → 9</sub> | 9 → 14 <br><sub>mana 7 → 10</sub> | 10–61 → 200–1,213 |
+| — | Copper Amulet | 5–8 | 12 → 16 <br><sub>mana 9 → 11</sub> | 13 → 17 <br><sub>mana 9 → 12</sub> | 14 → 18 <br><sub>mana 10 → 13</sub> | 16 → 21 <br><sub>mana 11 → 15</sub> | 81–149 → 1,621–2,986 |
+| — | Silver Pendant | 9–12 | 17 → 21 <br><sub>mana 12 → 15</sub> | 18 → 22 <br><sub>mana 13 → 16</sub> | 20 → 24 <br><sub>mana 14 → 17</sub> | 22 → 27 <br><sub>mana 16 → 19</sub> | 174–253 → 3,480–5,058 |
+| — | Gold Locket | 13–16 | 22 → 26 <br><sub>mana 16 → 19</sub> | 23 → 27 <br><sub>mana 17 → 19</sub> | 25 → 30 <br><sub>mana 18 → 21</sub> | 29 → 34 <br><sub>mana 21 → 24</sub> | 281–368 → 5,612–7,352 |
+| — | Jewelled Torc | 17–20 | 27 → 31 <br><sub>mana 19 → 22</sub> | 29 → 32 <br><sub>mana 20 → 23</sub> | 31 → 36 <br><sub>mana 22 → 25</sub> | 35 → 40 <br><sub>mana 25 → 29</sub> | 398–491 → 7,955–9,826 |
 
-**Affixes it can roll** (35; Unique values ×1.25, Legendary ×1.5)
+**Affixes it can roll** (37; Unique values ×1.25, Legendary ×1.5)
 
 | Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
 |---|---|---|---|---|
@@ -631,6 +639,8 @@ Necklace · Any class
 | Regenerate # Mana per second | Regenerate 0.3–0.8 Mana per second | Regenerate 0.4–1.1 Mana per second | Regenerate 0.6–1.5 Mana per second | Regenerate 0.8–2.2 Mana per second |
 | +# to maximum Stamina | +8–16 to maximum Stamina | +19–38 to maximum Stamina | +30–61 to maximum Stamina | +46–91 to maximum Stamina |
 | Regenerate # Stamina per second | Regenerate 1–3 Stamina per second | Regenerate 1.7–5.1 Stamina per second | Regenerate 2.4–7.2 Stamina per second | Regenerate 3.6–10.8 Stamina per second |
+| Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
+| Gain # Mana per Hit | Gain 1–2 Mana per Hit | Gain 2–3 Mana per Hit | Gain 2–4 Mana per Hit | Gain 3–6 Mana per Hit |
 | +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
 | +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
 | +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
@@ -656,13 +666,60 @@ Necklace · Any class
 | +#% Frost Resistance | +4–8% Frost Resistance | +5–9% Frost Resistance | +5–10% Frost Resistance | +8–15% Frost Resistance |
 | +#% Fire Resistance | +4–8% Fire Resistance | +5–9% Fire Resistance | +5–10% Fire Resistance | +8–15% Fire Resistance |
 
+## Ring
+
+Ring · Any class
+
+| Normal | Rare | Unique | Legendary |
+|:---:|:---:|:---:|:---:|
+| <img src="public/models/items/icons/archer/ring_r0.png" width="72" alt=""> | <img src="public/models/items/icons/archer/ring_r1.png" width="72" alt=""> | <img src="public/models/items/icons/archer/ring_r2.png" width="72" alt=""> | <img src="public/models/items/icons/archer/ring_r3.png" width="72" alt=""> |
+| 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
+
+**Life and Mana by tier** (at the lowest → highest item level of the tier)
+
+| | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
+|---|---|---|---|---|---|---|---|
+| — | Iron Band | 1–4 | 5 → 8 <br><sub>mana 7 → 11</sub> | 5 → 8 <br><sub>mana 7 → 11</sub> | 6 → 9 <br><sub>mana 8 → 12</sub> | 7 → 10 <br><sub>mana 9 → 14</sub> | 10–61 → 200–1,213 |
+| — | Copper Ring | 5–8 | 9 → 11 <br><sub>mana 12 → 16</sub> | 9 → 12 <br><sub>mana 13 → 17</sub> | 10 → 13 <br><sub>mana 14 → 18</sub> | 11 → 15 <br><sub>mana 16 → 21</sub> | 81–149 → 1,621–2,986 |
+| — | Silver Ring | 9–12 | 12 → 15 <br><sub>mana 17 → 21</sub> | 13 → 16 <br><sub>mana 18 → 22</sub> | 14 → 17 <br><sub>mana 20 → 24</sub> | 16 → 19 <br><sub>mana 22 → 27</sub> | 174–253 → 3,480–5,058 |
+| — | Gold Signet | 13–16 | 16 → 19 <br><sub>mana 22 → 26</sub> | 17 → 19 <br><sub>mana 23 → 27</sub> | 18 → 21 <br><sub>mana 25 → 30</sub> | 21 → 24 <br><sub>mana 29 → 34</sub> | 281–368 → 5,612–7,352 |
+| — | Jewelled Ring | 17–20 | 19 → 22 <br><sub>mana 27 → 31</sub> | 20 → 23 <br><sub>mana 29 → 32</sub> | 22 → 25 <br><sub>mana 31 → 36</sub> | 25 → 29 <br><sub>mana 35 → 40</sub> | 398–491 → 7,955–9,826 |
+
+**Affixes it can roll** (23; Unique values ×1.25, Legendary ×1.5)
+
+| Affix | Item level 1 | Item level 8 | Item level 15 | Legendary, level 15 |
+|---|---|---|---|---|
+| +# to maximum Life | +6–12 to maximum Life | +17–34 to maximum Life | +28–56 to maximum Life | +42–84 to maximum Life |
+| +# to maximum Mana | +5–10 to maximum Mana | +12–24 to maximum Mana | +19–38 to maximum Mana | +29–57 to maximum Mana |
+| Adds +# Damage | Adds +1–3 Damage | Adds +2–7 Damage | Adds +4–11 Damage | Adds +6–17 Damage |
+| +#% increased Damage | +6–14% increased Damage | +7–17% increased Damage | +9–20% increased Damage | +13–30% increased Damage |
+| +#% increased Attack Speed | +3–7% increased Attack Speed | +3–7% increased Attack Speed | +3–8% increased Attack Speed | +5–12% increased Attack Speed |
+| +#% Critical Strike Chance | +1–3% Critical Strike Chance | +1–3% Critical Strike Chance | +1–4% Critical Strike Chance | +2–6% Critical Strike Chance |
+| +#% Critical Strike Multiplier | +8–18% Critical Strike Multiplier | +9–21% Critical Strike Multiplier | +10–23% Critical Strike Multiplier | +15–35% Critical Strike Multiplier |
+| Regenerate # Life per second | Regenerate 0.5–1.5 Life per second | Regenerate 1–3.1 Life per second | Regenerate 1.6–4.7 Life per second | Regenerate 2.3–7 Life per second |
+| Regenerate # Mana per second | Regenerate 0.3–0.8 Mana per second | Regenerate 0.4–1.1 Mana per second | Regenerate 0.6–1.5 Mana per second | Regenerate 0.8–2.2 Mana per second |
+| Gain # Life per Hit | Gain 1–3 Life per Hit | Gain 2–6 Life per Hit | Gain 3–9 Life per Hit | Gain 5–14 Life per Hit |
+| Gain # Mana per Hit | Gain 1–2 Mana per Hit | Gain 2–3 Mana per Hit | Gain 2–4 Mana per Hit | Gain 3–6 Mana per Hit |
+| +#% increased Rarity of Items found | +3–7% increased Rarity of Items found | +3–8% increased Rarity of Items found | +4–8% increased Rarity of Items found | +5–13% increased Rarity of Items found |
+| +#% increased Gold found | +5–12% increased Gold found | +6–13% increased Gold found | +6–15% increased Gold found | +9–22% increased Gold found |
+| +# to Strength | +2–5 to Strength | +3–7 to Strength | +4–10 to Strength | +6–15 to Strength |
+| +# to Dexterity | +2–5 to Dexterity | +3–7 to Dexterity | +4–10 to Dexterity | +6–15 to Dexterity |
+| +# to Intelligence | +2–5 to Intelligence | +3–7 to Intelligence | +4–10 to Intelligence | +6–15 to Intelligence |
+| +# to all Attributes | +1–3 to all Attributes | +1–4 to all Attributes | +2–6 to all Attributes | +3–8 to all Attributes |
+| +#% Fire Damage | +6–12% Fire Damage | +7–14% Fire Damage | +8–15% Fire Damage | +12–23% Fire Damage |
+| +#% Lightning Damage | +6–12% Lightning Damage | +7–14% Lightning Damage | +8–15% Lightning Damage | +12–23% Lightning Damage |
+| +#% Poison Damage | +6–12% Poison Damage | +7–14% Poison Damage | +8–15% Poison Damage | +12–23% Poison Damage |
+| +#% Frost Damage | +6–12% Frost Damage | +7–14% Frost Damage | +8–15% Frost Damage | +12–23% Frost Damage |
+| +#% Frost Resistance | +4–8% Frost Resistance | +5–9% Frost Resistance | +5–10% Frost Resistance | +8–15% Frost Resistance |
+| +#% Fire Resistance | +4–8% Fire Resistance | +5–9% Fire Resistance | +5–10% Fire Resistance | +8–15% Fire Resistance |
+
 ## Belt
 
 Belt · Any class
 
 | Normal | Rare | Unique | Legendary |
 |:---:|:---:|:---:|:---:|
-| — | — | — | — |
+| <img src="public/models/items/icons/archer/belt_r0.png" width="72" alt=""> | <img src="public/models/items/icons/archer/belt_r1.png" width="72" alt=""> | <img src="public/models/items/icons/archer/belt_r2.png" width="72" alt=""> | <img src="public/models/items/icons/archer/belt_r3.png" width="72" alt=""> |
 | 1 affix, base ×1 | 2–3 affixes, base ×1.05 | 3–4 affixes, base ×1.15 | 4–5 affixes, base ×1.3 |
 
 **Armour by tier** (at the lowest → highest item level of the tier)

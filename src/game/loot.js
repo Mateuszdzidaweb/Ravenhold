@@ -45,6 +45,8 @@ const MATM = { scrap: new THREE.MeshStandardMaterial({ color: 0x8a847a, roughnes
 const STONEM = { geo: new THREE.DodecahedronGeometry(0.11, 0), kinds: {} };
 const stoneMats = k => STONEM.kinds[k] ||= { mat: new THREE.MeshStandardMaterial({ color: 0x3a3644, emissive: STONES[k]?.glow ?? 0x7a4cff, emissiveIntensity: 0.6, roughness: 0.7, flatShading: true }),
   beam: new THREE.MeshBasicMaterial({ color: new THREE.Color(STONES[k]?.col || '#b48cff'), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }) };
+// a ring on the ground (19 Nov 2026): a small band and its stone in the rarity's colour; one geometry each for every ring
+const RINGM = { band: new THREE.TorusGeometry(0.075, 0.018, 6, 16), gem: new THREE.OctahedronGeometry(0.035, 0) };
 function lootMesh(l) {
   const g = new THREE.Group();
   if (STONES[l.b]) { const M = stoneMats(l.b), s = new THREE.Mesh(STONEM.geo, M.mat); s.scale.set(1.2, 0.75, 1); s.position.y = 0.08; s.castShadow = true; const b = new THREE.Mesh(QI.beam, M.beam); b.position.y = 1.3; g.add(s, b); return g; }
@@ -63,6 +65,7 @@ function lootMesh(l) {
   else if (b === 'shield') add(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 12), 0, 0.03, 0);
   else if (b === 'helmet') add(new THREE.SphereGeometry(0.16, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0, 0);
   else if (b === 'amulet') add(new THREE.TorusGeometry(0.12, 0.015, 4, 12), 0, 0.02, 0, Math.PI / 2);
+  else if (b === 'ring') { add(RINGM.band, 0, 0.02, 0, Math.PI / 2); add(RINGM.gem, 0.075, 0.05, 0); }
   else if (b === 'belt') { add(new THREE.TorusGeometry(0.17, 0.03, 3, 14), 0, 0.03, 0, Math.PI / 2); add(new THREE.BoxGeometry(0.08, 0.03, 0.1), 0.17, 0.05, 0); }   // a coiled strap and its buckle
   else add(new THREE.BoxGeometry(0.4, 0.08, 0.32), 0, 0.04, 0);
   if (l.r >= 2) { const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.18, 4, 8, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(RARITY[l.r].color).multiplyScalar(1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 2; g.add(beam); }

@@ -1,17 +1,18 @@
 {
   "note": "Which affixes each item type can roll. Edited at /editor/affixes on a RAVENHOLD_DEV=1 server. Leather (archer) armour takes its plate type's list. What each affix does, its range and weight: AFFIXES in shared/items.js.",
   "pools": {
-    "sword1": ["flatDmg","dmgPct","asPct","crit","critMulti","lifeOnHit","str"],
-    "sword2": ["flatDmg","dmgPct","asPct","crit","critMulti","lifeOnHit","str"],
-    "hammer": ["flatDmg","dmgPct","asPct","crit","critMulti","lifeOnHit","str"],
-    "bow": ["flatDmg","dmgPct","asPct","crit","critMulti","lifeOnHit","dex","int","fireDmg","lightDmg","psnDmg","frostDmg","firePen","lightPen","psnPen","frostPen","fireSkills","lightSkills","psnSkills","frostSkills","ignDur","psnCap","chains"],
-    "crossbow": ["flatDmg","dmgPct","asPct","crit","critMulti","lifeOnHit","dex","int","fireDmg","lightDmg","psnDmg","frostDmg","firePen","lightPen","psnPen","frostPen","fireSkills","lightSkills","psnSkills","frostSkills","chillEff","chains"],
+    "sword1": ["flatDmg","dmgPct","asPct","crit","critMulti","lifeOnHit","manaOnHit","str"],
+    "sword2": ["flatDmg","dmgPct","asPct","crit","critMulti","lifeOnHit","manaOnHit","str"],
+    "hammer": ["flatDmg","dmgPct","asPct","crit","critMulti","lifeOnHit","manaOnHit","str"],
+    "bow": ["flatDmg","dmgPct","asPct","crit","critMulti","lifeOnHit","manaOnHit","dex","int","fireDmg","lightDmg","psnDmg","frostDmg","firePen","lightPen","psnPen","frostPen","fireSkills","lightSkills","psnSkills","frostSkills","ignDur","psnCap","chains"],
+    "crossbow": ["flatDmg","dmgPct","asPct","crit","critMulti","lifeOnHit","manaOnHit","dex","int","fireDmg","lightDmg","psnDmg","frostDmg","firePen","lightPen","psnPen","frostPen","fireSkills","lightSkills","psnSkills","frostSkills","chillEff","chains"],
     "shield": ["life","armor","frostRes","fireRes","regen","block","mf","gf","str"],
     "body": ["life","mana","armor","frostRes","fireRes","regen","stamina","mf","gf","str","dex","int","ignDur"],
     "helmet": ["life","mana","armor","frostRes","fireRes","crit","regen","manaRegen","stRegen","mf","gf","str","dex","int","fireDmg","lightDmg","psnDmg","frostDmg","fireSkills","lightSkills","psnSkills","frostSkills","chillEff"],
     "boots": ["life","armor","frostRes","fireRes","msPct","stamina","stRegen","mf","gf","str","dex"],
-    "gloves": ["life","mana","armor","frostRes","fireRes","flatDmg","dmgPct","asPct","crit","manaRegen","lifeOnHit","mf","gf","str","dex","int","fireDmg","lightDmg","psnDmg","frostDmg","firePen","lightPen","psnPen","frostPen","ignDur","chillEff","psnCap"],
-    "amulet": ["life","frostRes","fireRes","mana","flatDmg","dmgPct","crit","critMulti","msPct","regen","manaRegen","stamina","stRegen","mf","gf","str","dex","int","allAttr","fireDmg","lightDmg","psnDmg","frostDmg","firePen","lightPen","psnPen","frostPen","fireSkills","lightSkills","psnSkills","frostSkills","ignDur","chillEff","psnCap","chains"],
+    "gloves": ["life","mana","armor","frostRes","fireRes","flatDmg","dmgPct","asPct","crit","manaRegen","lifeOnHit","manaOnHit","mf","gf","str","dex","int","fireDmg","lightDmg","psnDmg","frostDmg","firePen","lightPen","psnPen","frostPen","ignDur","chillEff","psnCap"],
+    "amulet": ["life","frostRes","fireRes","mana","flatDmg","dmgPct","crit","critMulti","lifeOnHit","manaOnHit","msPct","regen","manaRegen","stamina","stRegen","mf","gf","str","dex","int","allAttr","fireDmg","lightDmg","psnDmg","frostDmg","firePen","lightPen","psnPen","frostPen","fireSkills","lightSkills","psnSkills","frostSkills","ignDur","chillEff","psnCap","chains"],
+    "ring": ["life","mana","frostRes","fireRes","flatDmg","dmgPct","asPct","crit","critMulti","regen","manaRegen","lifeOnHit","manaOnHit","mf","gf","str","dex","int","allAttr","fireDmg","lightDmg","psnDmg","frostDmg"],
     "belt": ["hpPots","mpPots","stRegenPct"]
   }
 }

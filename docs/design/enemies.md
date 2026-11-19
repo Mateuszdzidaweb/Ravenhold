@@ -73,6 +73,18 @@ Scaling with level (`ENEMY_GROW` in `shared/sim/common.js`; lowered 18 Nov 2026,
 - What that does (an archer with a Magic bow of their level, no passives or skills): the time to kill a wolf drifts down from 2.4 s at level 1 to 2.1 s at 30 (it rose to 4.8 s before), and the time a wolf takes to kill the archer rises from 31 s to 33 s (it fell to 21 s). Passives, skills and better gear widen the gap. `npm run check:rift` passes at every level.
 - experience +25% per level
 
+**Weaker again (19 Nov 2026; the user: "weaken the enemies a bit more"; `ENEMY_EASE` in `shared/sim/common.js`, applied in `setLevel`):** every creature that fights has 12% less life and deals 15% less damage, at every level, bosses and dungeon creatures included. Rift Stones and the Matron's crystal pillars keep their life. Kills take about 12% less time and a creature takes about 18% longer to wear you down. Some numbers, before → after:
+
+| Creature | Level | Life | Damage a bite or swipe |
+|---|---:|---|---|
+| Grey wolf | 1 | 32 → 29 | 2–5 → 1.7–4.3 |
+| Black wolf | 10 | 107 → 95 | 5.7–11.4 → 4.8–9.7 |
+| Dire wolf | 17 | 263 → 232 | 15.6–26 → 13.3–22.1 |
+| Brown bear | 10 | 293 → 258 | 17.1–26.6 → 14.5–22.6 |
+| Cave bear | 20 | 1124 → 989 | 43.5–66.7 → 37–56.7 |
+
+`npm run check:rift` still passes at every level (fresh archers clear the town's stones at levels 5, 10 and 15, the cave's at 8 and the glacier's at 16).
+
 Enemies respawn 20 s after death, with a new level rolled within their range.
 
 ### 4.7a Rift Stones (14 Nov 2026; rules in `shared/rift.js`, the server's side in `Sim.placeStone` / `stoneWaves` / `stoneLoot`, the look in `src/render/rift.js`)

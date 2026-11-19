@@ -13,7 +13,7 @@ const pct = (a, b) => Math.round(a / b * 1000) / 10;
 const rc = r => `r${r}`;
 const img = (src, cls = '') => src ? `<img class="${cls}" src="${src}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '';
 const TIERS = ['1–4', '5–8', '9–12', '13–16', '17+'];
-const ORDER = ['bow', 'crossbow', 'sword1', 'sword2', 'hammer', 'shield', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'belt'];
+const ORDER = ['bow', 'crossbow', 'sword1', 'sword2', 'hammer', 'shield', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'ring', 'belt'];
 const TYPES = [...ORDER.filter(t => AFFIX_TYPES.includes(t)), ...AFFIX_TYPES.filter(t => !ORDER.includes(t))];
 const SHORT = { sword1: 'One-handed Sword', sword2: 'Two-handed Sword', hammer: 'Two-handed Hammer', amulet: 'Necklace' };
 const typeName = t => SHORT[t] || BASES[t].label;
@@ -22,7 +22,7 @@ const leather = t => BASES['a_' + t];
 // without one here shows its full line
 const AFF_SHORT = { life: 'Life', mana: 'Mana', armor: 'Armour', frostRes: 'Frost Resistance', fireRes: 'Fire Resistance', flatDmg: 'Added Damage', dmgPct: 'Increased Damage', asPct: 'Attack Speed', crit: 'Critical Chance',
   critMulti: 'Critical Multiplier', msPct: 'Movement Speed', regen: 'Life per second', manaRegen: 'Mana per second', stamina: 'Stamina', stRegen: 'Stamina per second',
-  lifeOnHit: 'Life per Hit', block: 'Block Chance', mf: 'Item Rarity', gf: 'Gold found', str: 'Strength', dex: 'Dexterity', int: 'Intelligence', allAttr: 'All Attributes',
+  lifeOnHit: 'Life per Hit', manaOnHit: 'Mana per Hit', block: 'Block Chance', mf: 'Item Rarity', gf: 'Gold found', str: 'Strength', dex: 'Dexterity', int: 'Intelligence', allAttr: 'All Attributes',
   fireDmg: 'Fire Damage', lightDmg: 'Lightning Damage', psnDmg: 'Poison Damage', frostDmg: 'Frost Damage', firePen: 'Fire Penetration', lightPen: 'Lightning Penetration',
   psnPen: 'Poison Penetration', frostPen: 'Frost Penetration', fireSkills: '+1 Fire skills', lightSkills: '+1 Lightning skills', psnSkills: '+1 Poison skills', frostSkills: '+1 Frost skills',
   ignDur: 'Ignite Duration', chillEff: 'Chill Effect', psnCap: 'Poison Stacks', chains: 'Lightning Chains', hpPots: 'Healing Potion slots', mpPots: 'Mana Potion slots', stRegenPct: 'Stamina Regeneration' };
@@ -54,7 +54,7 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
         <p class="qrow">${Array.from({ length: AFFIX_TIERS }, (_, i) => `<span style="color:${TIER_COL[i + 1]}">T${i + 1}</span>`).join(' ')}</p>
         <p>The small % in the corner of an item is all its rolls together: 0% means every affix rolled its lowest, 100% its highest. An empty affix slot counts as 0%, so only an item with all the affixes its rarity allows can be 100%; a <b>Graftstone</b> fills one.</p></div>
       <div class="box"><h3>Resistances</h3><p>Some creatures strike partly with an element, and armour does nothing against that part. <b>Frost</b>: Frostfang Glacier's creatures and the Frostfang wolves (icy-blue numbers when you're hit). <b>Fire</b>: the Ashen Bears and the Hollow Deep's cultists and king (orange numbers).
-        <b>Frost Resistance</b> and <b>Fire Resistance</b> take their share off; Frost Resistance also makes Chill wear off sooner. They roll on armour, shields and necklaces, and stop at <b>${RES_CAP}%</b>.</p></div>
+        <b>Frost Resistance</b> and <b>Fire Resistance</b> take their share off; Frost Resistance also makes Chill wear off sooner. They roll on armour, shields, necklaces and rings, and stop at <b>${RES_CAP}%</b>.</p></div>
       <div class="box"><h3>Item Rarity and Gold found</h3><p><b>Item Rarity</b> raises the chance of everything better than Normal: +50% makes each of them roughly half as likely again. <b>Gold found</b> raises the gold you pick up.</p>
         <p>Elites drop better loot, and bosses better still.</p></div>
     </div>`);
@@ -66,19 +66,20 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
     if (B.dmg) out.push(`Damage <b>${Math.round(B.dmg[0] * WEAPON_DMG)}–${Math.round(B.dmg[1] * WEAPON_DMG)}</b>`, `<b>${B.aps}</b> attacks a second`, `Range <b>${B.range} m</b>`);
     if (B.armor) out.push(L ? `Armour <b>${Math.round(B.armor)}</b> plate, <b>${Math.round(L.armor)}</b> leather` : `Armour <b>${Math.round(B.armor)}</b>`);
     if (B.block) out.push(`<b>${B.block}%</b> chance to block`);
+    if (B.imp) out.push(`Maximum Life <b>+${B.imp.life}</b>`, `Maximum Mana <b>+${B.imp.mana}</b>`);
     if (!out.length) out.push('No base stats: its affixes are the whole item');
     return out; };
   const who = t => leather(t) ? 'Both classes: plate for warriors, leather for archers' : BASES[t].cls === 'archer' ? 'Archers' : BASES[t].cls === 'warrior' ? 'Warriors' : 'Both classes';
   const what = { bow: 'Fast and long-ranged: the archer’s everyday weapon.', crossbow: 'Slower than a bow but hits much harder, from a little further away.',
     sword1: 'Quick, and leaves the other hand free for a shield.', sword2: 'Slower and heavier, with a longer reach.', hammer: 'The slowest and hardest-hitting weapon.',
     shield: 'Worn with a one-handed sword. Blocking stops a hit outright.', helmet: 'Armour for the head.', body: 'The biggest piece of armour.', gloves: 'Armour for the hands.',
-    boots: 'Armour for the feet; the best place for movement speed.', amulet: 'No armour, but rolls the widest choice of affixes.', belt: 'A little armour, and the only item that adds potion slots to your belt.' };
+    boots: 'Armour for the feet; the best place for movement speed.', amulet: 'No armour, but maximum Life and Mana of its own, and the widest choice of affixes.', ring: 'Maximum Life and Mana of its own (more Mana than a necklace), and a wide choice of affixes, Life and Mana per Hit among them.', belt: 'A little armour, and the only item that adds potion slots to your belt.' };
   const icon = t => leather(t) ? `${img(modelIconUrl(t, 9))}${img(archerIconUrl('a_' + t, 1))}` : img(itemIconUrl(t, 9, 1, BASES[t].cls === 'warrior' ? 'warrior' : 'archer'));
   const chips = t => { const L = AFFIXES ? Object.keys(AFFIXES).filter(k => AFFIXES[k].on.includes(t) && !(AFFIXES[k].cls === 'archer' && BASES[t].cls === 'warrior' && !leather(t))) : [];
     return L.length ? L.map(k => `<span class="chip${AFFIXES[k].el ? ' el-' + AFFIXES[k].el : ''}" title="${esc(AFFIXES[k].label('#'))}">${esc(affLabel(k))}</span>`).join('') : '<span class="none">none</span>'; };
   const names = t => { const B = BASES[t], L = leather(t); return B.names.map((n, i) => `<span><small>${TIERS[i]}</small> ${esc(n)}${L ? ` / ${esc(L.names[i])}` : ''}</span>`).join(''); };
   const cards = TYPES.map(t => `<article class="gear" id="g-${t}"><div class="gi">${icon(t)}</div><div class="gb">
-    <h3>${esc(typeName(t))}</h3><p class="who">${who(t)} · ${BASES[t].hands === 2 ? 'two hands' : BASES[t].hands === 1 ? 'one hand' : esc(BASES[t].slot === 'amulet' ? 'neck' : BASES[t].slot)}</p>
+    <h3>${esc(typeName(t))}</h3><p class="who">${who(t)} · ${BASES[t].hands === 2 ? 'two hands' : BASES[t].hands === 1 ? 'one hand' : esc(BASES[t].slot === 'amulet' ? 'neck' : BASES[t].slot === 'ring' ? 'finger' : BASES[t].slot)}</p>
     <p>${what[t] || ''}</p><p class="st">${stats(t).join(' · ')} <small>(Normal, level 1)</small></p>
     <details><summary>Names by level</summary><div class="names">${names(t)}</div></details>
     <div class="can"><small>Can roll</small>${chips(t)}</div></div></article>`).join('');
@@ -87,7 +88,7 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
 
 // ---- 3. affixes
 {
-  const GROUPS = [['Life and defence', ['life', 'mana', 'armor', 'frostRes', 'fireRes', 'regen', 'manaRegen', 'block']], ['Offence', ['flatDmg', 'dmgPct', 'asPct', 'crit', 'critMulti', 'lifeOnHit']],
+  const GROUPS = [['Life and defence', ['life', 'mana', 'armor', 'frostRes', 'fireRes', 'regen', 'manaRegen', 'block']], ['Offence', ['flatDmg', 'dmgPct', 'asPct', 'crit', 'critMulti', 'lifeOnHit', 'manaOnHit']],
     ['Movement and stamina', ['msPct', 'stamina', 'stRegen', 'stRegenPct']], ['Attributes', ['str', 'dex', 'int', 'allAttr']], ['Loot', ['mf', 'gf']], ['Potions', ['hpPots', 'mpPots']],
     ['Archer elements', Object.keys(AFFIXES).filter(k => AFFIXES[k].el)]];
   const seen = new Set(GROUPS.flatMap(g => g[1])), rest = Object.keys(AFFIXES).filter(k => !seen.has(k)); if (rest.length) GROUPS.push(['Other', rest]);

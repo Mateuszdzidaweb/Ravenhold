@@ -18,7 +18,7 @@ const L = [
   '', 'A normal creature drops an item 12% of the time; an elite always drops one and has a 25% chance of a second. Item Rarity found raises the odds of everything above Normal. Every item has at least one affix.', '',
   '## Item types', '',
   '| | Item | Slot | Class | Base stats (item level 1) |', '|---|---|---|---|---|',
-  ...ITEMS.map(T => { const b = T.base; return `| ${pic(T.rarities[3].icon, 40)} | [${T.label}](#${T.label.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-')}) | ${T.slotLabel} | ${T.clsLabel} | ${[b.dmg && `Damage ${b.dmg[0]}–${b.dmg[1]}`, b.aps && `${b.aps}/s`, b.range && `${b.range} m`, b.armor && `Armour ${b.armor}`, b.block && `Block ${b.block}%`].filter(Boolean).join(', ') || '—'} |`; }),
+  ...ITEMS.map(T => { const b = T.base; return `| ${pic(T.rarities[3].icon, 40)} | [${T.label}](#${T.label.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-')}) | ${T.slotLabel} | ${T.clsLabel} | ${[b.dmg && `Damage ${b.dmg[0]}–${b.dmg[1]}`, b.aps && `${b.aps}/s`, b.range && `${b.range} m`, b.armor && `Armour ${b.armor}`, b.block && `Block ${b.block}%`, b.life && `Life +${b.life}, Mana +${b.mana}`].filter(Boolean).join(', ') || '—'} |`; }),
   '',
 ];
 for (const T of ITEMS) {
@@ -26,10 +26,10 @@ for (const T of ITEMS) {
   L.push(`## ${T.label}`, '', `${T.slotLabel} · ${T.clsLabel}${T.hands ? ` · ${T.hands}-handed` : ''}${b.range ? ` · range ${b.range} m · ${b.aps} attacks per second` : ''}${b.block ? ` · ${b.block}% chance to block` : ''}`, '');
   L.push('| ' + T.rarities.map(R => R.name).join(' | ') + ' |', '|' + T.rarities.map(() => ':---:').join('|') + '|', '| ' + T.rarities.map(R => pic(R.icon, 72)).join(' | ') + ' |',
     '| ' + T.rarities.map(R => `${R.affixes[0] === R.affixes[1] ? R.affixes[0] : R.affixes[0] + '–' + R.affixes[1]} affix${R.affixes[1] === 1 ? '' : 'es'}, base ×${R.baseMul}`).join(' | ') + ' |', '');
-  const key = T.tiers[0].rarities[0].dmg ? 'dmg' : T.tiers[0].rarities[0].armor ? 'armor' : null;
+  const key = T.tiers[0].rarities[0].dmg ? 'dmg' : T.tiers[0].rarities[0].armor ? 'armor' : T.tiers[0].rarities[0].life ? 'life' : null;
   if (key) {
-    L.push(`**${key === 'dmg' ? 'Damage' : 'Armour'} by tier** (at the lowest → highest item level of the tier)`, '', `| | Tier | Item level | ${RARITIES.map(R => R.name).join(' | ')} | Price (Normal → Legendary) |`, '|---|---|---|' + RARITIES.map(() => '---|').join('') + '---|');
-    for (const t of T.tiers) L.push(`| ${pic(t.icon, 32)} | ${t.name} | ${t.lo}–${t.hi} | ${t.rarities.map(c => key === 'dmg' ? `${c.dmg[0]} → ${c.dmg[1]} <br><sub>${c.dps[0]}–${c.dps[1]} dps</sub>` : `${c.armor[0]} → ${c.armor[1]}`).join(' | ')} | ${n0(t.rarities[0].price[0])}–${n0(t.rarities[0].price[1])} → ${n0(t.rarities[3].price[0])}–${n0(t.rarities[3].price[1])} |`);
+    L.push(`**${key === 'dmg' ? 'Damage' : key === 'life' ? 'Life and Mana' : 'Armour'} by tier** (at the lowest → highest item level of the tier)`, '', `| | Tier | Item level | ${RARITIES.map(R => R.name).join(' | ')} | Price (Normal → Legendary) |`, '|---|---|---|' + RARITIES.map(() => '---|').join('') + '---|');
+    for (const t of T.tiers) L.push(`| ${pic(t.icon, 32)} | ${t.name} | ${t.lo}–${t.hi} | ${t.rarities.map(c => key === 'dmg' ? `${c.dmg[0]} → ${c.dmg[1]} <br><sub>${c.dps[0]}–${c.dps[1]} dps</sub>` : key === 'life' ? `${c.life[0]} → ${c.life[1]} <br><sub>mana ${c.mana[0]} → ${c.mana[1]}</sub>` : `${c.armor[0]} → ${c.armor[1]}`).join(' | ')} | ${n0(t.rarities[0].price[0])}–${n0(t.rarities[0].price[1])} → ${n0(t.rarities[3].price[0])}–${n0(t.rarities[3].price[1])} |`);
   } else {
     L.push('**Names by tier**', '', '| Tier | Item level | Price (Normal → Legendary) |', '|---|---|---|');
     for (const t of T.tiers) L.push(`| ${t.name} | ${t.lo}–${t.hi} | ${n0(t.rarities[0].price[0])}–${n0(t.rarities[0].price[1])} → ${n0(t.rarities[3].price[0])}–${n0(t.rarities[3].price[1])} |`);

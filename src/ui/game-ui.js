@@ -1,7 +1,7 @@
 // In-game interface: character/inventory, vendors, active skill tree, passive tree, hotbar, tooltips, drag & drop.
 // The UI never changes game state itself — every action is a request to the server.
 import { beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats, STONES, STONE_STACK, isStack, stoneFits, randomAffixes, STASH_SIZE, STASH_TABS, STASH_TAB_COST, canStash, affixTier, TIER_COL, RES_CAP } from '../../shared/items.js';
-import { SLOTS, RARITY, BASES, POTIONS, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, AFFIXES, itemQuality, qualityTier, canReroll, rerollCost, openAffixSlots } from '../../shared/items.js';
+import { SLOTS, RARITY, BASES, POTIONS, isJewel, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, AFFIXES, itemQuality, qualityTier, canReroll, rerollCost, openAffixSlots } from '../../shared/items.js';
 import { ATTR, armourDR, BRANCHES, TREE_TIP, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
 import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
 import { VENDORS } from '../../shared/world.js';
@@ -26,6 +26,7 @@ const ICON = {
   gloves: '<path d="M14 42 L14 20 Q14 14 18 14 L18 10 Q20 6 23 10 L24 8 Q27 5 29 9 L30 9 Q33 7 34 12 L34 22 L38 18 Q42 20 38 26 L32 42Z" fill="#5a4030" stroke="#222"/>',
   belt: '<path d="M4 20 Q24 15 44 20 L44 30 Q24 25 4 30Z" fill="#5a3a22" stroke="#1a0e06" stroke-width="1.5"/><path d="M6 23 Q24 18.5 42 23" fill="none" stroke="#8a6040" stroke-dasharray="2 2"/><rect x="17" y="15" width="14" height="16" rx="2" fill="none" stroke="#c9a24a" stroke-width="3"/><path d="M24 17 V29" stroke="#e8cf80" stroke-width="2"/><rect x="34" y="26" width="7" height="12" rx="1.5" fill="#4a2e1a" stroke="#1a0e06"/>',
   amulet: '<path d="M10 6 Q24 30 38 6" fill="none" stroke="#c9a24a" stroke-width="2"/><path d="M24 26 L32 34 L24 44 L16 34Z" fill="#b8323a" stroke="#f0d080" stroke-width="2"/>',
+  ring: '<ellipse cx="24" cy="30" rx="15" ry="10" fill="none" stroke="#c9a24a" stroke-width="4"/><ellipse cx="24" cy="30" rx="15" ry="10" fill="none" stroke="#f0d080" stroke-width="1" stroke-dasharray="10 40"/><path d="M18 18 L24 12 L30 18 L24 24Z" fill="#b8323a" stroke="#f0d080" stroke-width="1.5"/>',
   hp_potion: '<g transform="translate(24 28) scale(.78) translate(-24 -26)"><path d="M20 6 H28 V14 Q38 19 38 29 Q38 42 24 42 Q10 42 10 29 Q10 19 20 14Z" fill="#5a0a0a" stroke="#222"/><path d="M13 29 Q24 25 35 29 Q35 39 24 39 Q13 39 13 29Z" fill="#e0302a"/><rect x="20" y="3" width="8" height="5" rx="1" fill="#7a5230"/></g>',
   hp_potion2: '<path d="M19 6 H29 V12 Q36 13 36 20 V38 Q36 44 30 44 H18 Q12 44 12 38 V20 Q12 13 19 12Z" fill="#5a0a0a" stroke="#222"/><path d="M14 25 H34 V38 Q34 42 30 42 H18 Q14 42 14 38Z" fill="#e0302a"/><rect x="18.5" y="2" width="11" height="6" rx="1.5" fill="#7a5230"/><path d="M16 17 V36" stroke="#fff6" stroke-width="2"/>',
   hp_potion3: '<path d="M18 7 H30 V12 Q45 18 45 31 Q45 47 24 47 Q3 47 3 31 Q3 18 18 12Z" fill="#5a0a0a" stroke="#222"/><path d="M6 30 Q24 24 42 30 Q42 44 24 44 Q6 44 6 30Z" fill="#e0302a"/><rect x="17" y="2" width="14" height="7" rx="2" fill="#7a5230"/><rect x="17" y="10" width="14" height="3" fill="#c9a24a"/><path d="M10 22 Q8 30 11 37" stroke="#fff6" stroke-width="2.5" fill="none"/>',
@@ -202,7 +203,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
         <div class="cs2-card dmg" data-st="dmg"><i>${sic('damage')}</i><div><em>Damage</em><b>${st.dmgMin} – ${st.dmgMax}</b><small>${st.aps} attacks / sec</small></div></div>
       </div>
       <div class="cs2-grid">
-        <section><h4>${sic('offence')}Offence</h4>${csRow('dmg', sic('damage'), 'Damage', `${st.dmgMin} – ${st.dmgMax}`)}${csRow('aps', sic('speed'), 'Attacks / sec', st.aps)}${csRow('as', sic('speed'), 'Attack speed', `+${st.asBonus ?? 0}%`)}${csRow('crit', sic('star'), 'Critical chance', `${st.crit}%`)}${csRow('critMulti', sic('star'), 'Critical damage', `${st.critMulti}%`)}${csRow('ms', sic('stamina'), 'Move speed', st.ms)}</section>
+        <section><h4>${sic('offence')}Offence</h4>${csRow('dmg', sic('damage'), 'Damage', `${st.dmgMin} – ${st.dmgMax}`)}${csRow('aps', sic('speed'), 'Attacks / sec', st.aps)}${csRow('as', sic('speed'), 'Attack speed', `+${st.asBonus ?? 0}%`)}${csRow('crit', sic('star'), 'Critical chance', `${st.crit}%`)}${csRow('critMulti', sic('star'), 'Critical damage', `${st.critMulti}%`)}${csRow('ms', sic('stamina'), 'Move speed', st.ms)}${st.lifeOnHit ? csRow('lifeOnHit', sic('life'), 'Life per hit', '+' + st.lifeOnHit) : ''}${st.manaOnHit ? csRow('manaOnHit', sic('diamond'), 'Mana per hit', '+' + st.manaOnHit) : ''}</section>
         <section><h4>${sic('defence')}Defence &amp; Utility</h4>${csRow('block', sic('defence'), 'Block chance', st.block + '%')}${csRow('res-frost', sic('frost'), 'Frost resistance', res('frost'))}${csRow('res-fire', sic('fire'), 'Fire resistance', res('fire'))}${csRow('mf', sic('rarity'), 'Item rarity', '+' + st.mf + '%')}${csRow('gf', sic('gold'), 'Gold found', '+' + st.gf + '%')}${csRow('belt', sic('belt'), 'Potion belt', `${beltCap(me.equip, 'hp_potion')} healing · ${beltCap(me.equip, 'mp_potion')} mana`)}</section>
         ${st.str == null ? '' : `<section class="cs2-attrs"><h4>${sic('attributes')}Attributes</h4>${['str', 'dex', 'int'].map(k => `<div class="cs2-a" data-st="attr-${k}"><span>${ATTR[k].name}</span><b>${st[k]}</b><em>${fx[k](st[k])}</em></div>`).join('')}</section>`}
         <section class="cs2-els"><h4>${sic('fire')}Elemental Bonuses</h4>${Object.entries(ELEMENTS).map(([el, E]) => csRow('el-' + el, sic(EL_IC[el]), E.name, `+${st.elDmg?.[el] || 0}%`, E.col)).join('')}${extra.length ? `<hr>${extra.join('')}` : ''}</section>
@@ -233,6 +234,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       block: ['Block chance', `<b>${st.block}%</b>`, archer ? 'Only shields block, and archers carry none.' : 'The chance a shield stops a hit. At most 60%.'],
       mf: ['Item rarity', `<b>+${st.mf}%</b>`, 'Raises the chance that what drops is Magic, Rare or better.'],
       gf: ['Gold found', `<b>+${st.gf}%</b>`, 'More gold from creatures and chests.'],
+      lifeOnHit: ['Life per hit', `<b>+${st.lifeOnHit}</b> a hit`, 'Life you get back with every hit you land (not from burning or poison). From weapons, gloves, necklaces and rings.', '#e86a5a'],
+      manaOnHit: ['Mana per hit', `<b>+${st.manaOnHit}</b> a hit`, 'Mana you get back with every hit you land (not from burning or poison). From weapons, gloves, necklaces and rings.', '#6a9ae8'],
       belt: ['Potion belt', `<b>${beltCap(me.equip, 'hp_potion')}</b> healing · <b>${beltCap(me.equip, 'mp_potion')}</b> mana`, 'How many potions of each kind you can drink from the bar (Q and E). A better belt holds more.'],
       ignDur: ['Ignite duration', `<b>+${st.ignDur}%</b>`, 'Burning from your fire lasts this much longer.', ELEMENTS.fire.col],
       chillEff: ['Chill effect', `<b>+${st.chillEff}%</b>`, 'Your chills slow creatures this much more.', ELEMENTS.frost.col],
@@ -286,6 +289,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (a.dmgMin != null || b.dmgMin != null) { const d = Math.round(((a.dmgMin || 0) + (a.dmgMax || 0)) / 2 - ((b.dmgMin || 0) + (b.dmgMax || 0)) / 2); line(d, `${d > 0 ? '+' : '−'}${Math.abs(d)} average Damage`);
       const s2 = r1((sa.aps || 0) - (sb.aps || 0)); line(s2, `${s2 > 0 ? '+' : '−'}${Math.abs(s2)} Attacks per second`); }
     if (a.armor != null || b.armor != null) { const d = (a.armor || 0) - (b.armor || 0); line(d, `${d > 0 ? '+' : '−'}${Math.abs(d)} Armour`); }
+    if (a.imp || b.imp) for (const [k, l] of [['life', 'maximum Life'], ['mana', 'maximum Mana']]) { const d = (a.imp?.[k] || 0) - (b.imp?.[k] || 0); line(d, `${d > 0 ? '+' : '−'}${Math.abs(d)} ${l}`); }
     for (const k of new Set([...Object.keys(a.mods), ...Object.keys(b.mods)])) if (AFFIXES[k]) { const d = r1((a.mods[k] || 0) - (b.mods[k] || 0)); line(d, signedAffix(k, d)); }
     if (it.leg !== cur.leg) { if (cur.leg && LEGENDARIES[cur.leg]) L.push(`<div class="tdiff down">Lose ${esc(LEGENDARIES[cur.leg].name)}'s effect</div>`); if (it.leg && LEGENDARIES[it.leg]) L.push(`<div class="tdiff up">Gain ${esc(LEGENDARIES[it.leg].name)}'s effect</div>`); }
     return `<div class="tsep"></div><div class="tcmp">If you equip this</div>${L.join('') || '<div class="tdiff">No change</div>'}`;
@@ -588,7 +592,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   }
 
   // ---------------- character / inventory window
-  const SLOT_LABEL = { weapon: 'Weapon', offhand: 'Shield', helmet: 'Helmet', body: 'Body', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace', belt: 'Belt' };
+  const SLOT_LABEL = { weapon: 'Weapon', offhand: 'Shield', helmet: 'Helmet', body: 'Body', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace', ring: 'Ring', belt: 'Belt' };
   // live 3D figure in the middle of the character window (kept between re-renders)
   let preview = null; const figBox = el('div', 'figure');
   figBox.innerHTML = '<div class="fig-hint">drag to turn</div>';
@@ -603,7 +607,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function renderInv() {
     const me = S.me, b = wInv.querySelector('.gwb'); if (!me) return;
     const st = me.stats, who = getMe?.() || {};
-    const slotIc = { weapon: me.cls === 'archer' ? 'bow' : 'sword1', offhand: 'shield', helmet: 'helmet', body: 'body', gloves: 'gloves', boots: 'boots', amulet: 'amulet', belt: 'belt' };
+    const slotIc = { weapon: me.cls === 'archer' ? 'bow' : 'sword1', offhand: 'shield', helmet: 'helmet', body: 'body', gloves: 'gloves', boots: 'boots', amulet: 'amulet', ring: 'ring', belt: 'belt' };
     const eq = (s, cls = '') => { const it = me.equip[s], na = s === 'offhand' && me.cls === 'archer';
       return `<div class="eq eq-${s} ${cls}${it ? ' full' : ''}${na ? ' na' : ''}" data-c="eq" data-i="${s}"><i class="eqbg">${icon(slotIc[s])}</i><span>${na ? 'Warrior only' : SLOT_LABEL[s]}</span>${cellHtml(it)}</div>`; };
     b.innerHTML = `<div class="who"><b>${esc(who.name || '')}</b><small>Level ${me.level} ${CLASSES[me.cls].name}</small></div>
@@ -631,8 +635,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // paper doll with the live figure, offence and defence stats, and a filterable, searchable, sortable bag.
   const CW = { tab: 'char', filter: 'all', search: '', sort: 'default', built: false };
   const FILTERS = [['all', 'All', null], ['weapon', 'Weapons', 'sword1'], ['body', 'Body armour', 'body'], ['helmet', 'Helmets', 'helmet'], ['gloves', 'Gloves', 'gloves'],
-    ['boots', 'Boots', 'boots'], ['offhand', 'Shields', 'shield'], ['amulet', 'Necklaces', 'amulet'], ['belt', 'Belts', 'belt'], ['potion', 'Potions and stones', 'hp_potion']];
-  const SLOT_ORDER = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'belt', 'potion', 'stone'];
+    ['boots', 'Boots', 'boots'], ['offhand', 'Shields', 'shield'], ['amulet', 'Necklaces and rings', 'amulet'], ['belt', 'Belts', 'belt'], ['potion', 'Potions and stones', 'hp_potion']];
+  const SLOT_ORDER = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'ring', 'belt', 'potion', 'stone'];
   let portraitTimer = 0;
   // ---------------- the character window, Dark fantasy (18 Nov 2026, the top from the user's design concept): one window, no tabs.
   // The header (class emblem, name, level and class), the equipment round the live figure with each slot named and a
@@ -707,7 +711,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   const statRow = (ic, label, val) => `<div><i>${ic}</i><span>${label}</span><b>${val}</b></div>`;
   function renderBag() {
     const me = S.me, bag = wInv.querySelector('.cw-bag'); if (!me || !bag) return;
-    const match = it => it && (CW.filter === 'all' || it.slot === CW.filter || (CW.filter === 'potion' && it.slot === 'stone')) && (!CW.search || it.name.toLowerCase().includes(CW.search) || (BASES[it.base]?.label || '').toLowerCase().includes(CW.search));
+    const match = it => it && (CW.filter === 'all' || it.slot === CW.filter || (CW.filter === 'potion' && it.slot === 'stone') || (CW.filter === 'amulet' && it.slot === 'ring')) && (!CW.search || it.name.toLowerCase().includes(CW.search) || (BASES[it.base]?.label || '').toLowerCase().includes(CW.search));
     let order = Array.from({ length: INV_SIZE }, (_, i) => i);
     if (CW.filter !== 'all' || CW.search || CW.sort !== 'default') {
       const hits = order.filter(i => match(me.inv[i]));
@@ -729,12 +733,12 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     { const H = wInv.querySelector('.cw-invhead'); H.querySelector('.gold b').textContent = fmtN(me.gold); H.querySelector('[data-tip=scrap] b').textContent = fmtN(me.mats?.scrap); H.querySelector('[data-tip=gstone] b').textContent = fmtN(me.mats?.gstone); }
     b.querySelectorAll('.cw-filters button').forEach(t => t.classList.toggle('sel', t.dataset.f === CW.filter));
     // the equipment, named, round the figure (a shield only for warriors)
-    const slotIc = { weapon: archer ? 'bow' : 'sword1', offhand: 'shield', helmet: 'helmet', body: 'body', gloves: 'gloves', boots: 'boots', amulet: 'amulet', belt: 'belt' };
-    const label = { weapon: archer ? (me.equip.weapon?.base === 'crossbow' ? 'Crossbow' : 'Bow') : 'Weapon', offhand: 'Shield', helmet: archer ? 'Hood' : 'Helmet', body: 'Armour', gloves: archer ? 'Gloves' : 'Gauntlets', boots: 'Boots', amulet: 'Necklace', belt: 'Belt' };
+    const slotIc = { weapon: archer ? 'bow' : 'sword1', offhand: 'shield', helmet: 'helmet', body: 'body', gloves: 'gloves', boots: 'boots', amulet: 'amulet', ring: 'ring', belt: 'belt' };
+    const label = { weapon: archer ? (me.equip.weapon?.base === 'crossbow' ? 'Crossbow' : 'Bow') : 'Weapon', offhand: 'Shield', helmet: archer ? 'Hood' : 'Helmet', body: 'Armour', gloves: archer ? 'Gloves' : 'Gauntlets', boots: 'Boots', amulet: 'Necklace', ring: 'Ring', belt: 'Belt' };
     const eq = sl => { const it = me.equip[sl];
       return `<div class="cw2-slot"><span>${label[sl]}</span><div class="eq eq-${sl}${it ? ' full r' + (it.rarity | 0) : ''}" data-c="eq" data-i="${sl}"><i class="eqbg">${icon(slotIc[sl])}</i>${cellHtml(it)}</div></div>`; };
     b.querySelector('.cw2-col.l').innerHTML = ['helmet', 'weapon', 'gloves', 'boots'].map(eq).join('');
-    b.querySelector('.cw2-col.r').innerHTML = ['amulet', 'body', 'belt', ...(archer ? [] : ['offhand'])].map(eq).join('');
+    b.querySelector('.cw2-col.r').innerHTML = `<div class="cw2-pair">${eq('amulet')}${eq('ring')}</div>` + ['body', 'belt', ...(archer ? [] : ['offhand'])].map(eq).join('');   // the jewellery side by side (19 Nov 2026)
     const fig = b.querySelector('.cw2-doll .figure'); if (fig && fig !== figBox) fig.replaceWith(figBox);
     if (!figBox.querySelector('.fig-hint2')) { figBox.querySelector('.fig-hint')?.remove(); figBox.insertAdjacentHTML('beforeend', `<div class="fig-hint2">${ui(MI.rotate)}Drag to rotate</div>`); }
     updatePreview(me);
@@ -798,8 +802,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // place in the stock, so a stock that changed meanwhile can't sell you the wrong one.
   const SH = { filter: 'all', sel: null, sellUid: null };
   const SH_F = { gear: [['all', 'All', null], ['weapon', 'Weapons', 'sword1'], ['armour', 'Armour', 'shield'], ['acc', 'Accessories', 'amulet']], potions: [['all', 'All', null], ['hp', 'Healing', 'hp_potion'], ['mp', 'Mana', 'mp_potion']] };
-  const shopKind = it => it.slot === 'potion' ? (it.base === 'hp_potion' ? 'hp' : 'mp') : it.slot === 'weapon' ? 'weapon' : it.slot === 'amulet' || it.slot === 'belt' ? 'acc' : 'armour';
-  const SLOT_NAME = { weapon: 'Weapon', offhand: 'Shield', helmet: 'Head', body: 'Body', gloves: 'Hands', boots: 'Feet', amulet: 'Neck', belt: 'Waist', potion: 'Potion' };
+  const shopKind = it => it.slot === 'potion' ? (it.base === 'hp_potion' ? 'hp' : 'mp') : it.slot === 'weapon' ? 'weapon' : it.slot === 'amulet' || it.slot === 'ring' || it.slot === 'belt' ? 'acc' : 'armour';
+  const SLOT_NAME = { weapon: 'Weapon', offhand: 'Shield', helmet: 'Head', body: 'Body', gloves: 'Hands', boots: 'Feet', amulet: 'Neck', ring: 'Finger', belt: 'Waist', potion: 'Potion' };
   // the selected item against what you wear in its slot: [icon, label, worn, this, difference, decimals]
   function shopRows(it, cur) {
     const a = forged(it), c = cur ? forged(cur) : null, rows = [], B = BASES[it.base] || {};
@@ -808,6 +812,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       rows.push([ui(MI.bolt), 'Attacks/s', cur?.stats?.aps != null ? cur.stats.aps.toFixed(2) : '—', it.stats.aps.toFixed(2), cur?.stats?.aps != null ? it.stats.aps - cur.stats.aps : null, 2]); }
     if (B.armor) rows.push([icon('shield'), 'Armour', c?.armor ?? '—', a.armor, c?.armor != null ? a.armor - c.armor : null, 0]);
     if (B.block) rows.push([icon('shield'), 'Block', cur?.stats?.block != null ? cur.stats.block + '%' : '—', B.block + '%', cur?.stats?.block != null ? B.block - cur.stats.block : null, 0]);
+    if (a.imp) for (const [k, l, ic] of [['life', 'Life', MI.heart], ['mana', 'Mana', MI.drop]]) rows.push([ui(ic), l, c?.imp ? c.imp[k] : '—', a.imp[k], c?.imp ? a.imp[k] - c.imp[k] : null, 0]);   // a necklace's or ring's own
     const q = itemQuality(it), cq = cur ? itemQuality(cur) : null;
     if (q != null) rows.push([ui(MI.star), 'Quality', cq != null ? cq + '%' : '—', q + '%', cq != null ? q - cq : null, 0]);
     return rows;
@@ -964,7 +969,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       const rows = [];
       if (cur.dmgMin != null) rows.push(['Damage', `${cur.dmgMin}–${cur.dmgMax}`, `${nxt.dmgMin}–${nxt.dmgMax}`]);
       if (cur.armor != null) rows.push(['Armour', cur.armor, nxt.armor]);
-      if (it.slot === 'amulet') for (const k in it.mods) rows.push([STAT_LABEL[k] ? STAT_LABEL[k]('#').replace(/^\+#\s*%?\s*|^\+#\s*/, '') : k, cur.mods[k], nxt.mods[k]]);
+      if (cur.imp) rows.push(['Life', cur.imp.life, nxt.imp.life], ['Mana', cur.imp.mana, nxt.imp.mana]);
+      if (isJewel(it)) for (const k in it.mods) rows.push([STAT_LABEL[k] ? STAT_LABEL[k]('#').replace(/^\+#\s*%?\s*|^\+#\s*/, '') : k, cur.mods[k], nxt.mods[k]]);
       card = `<div class="fname" style="color:${RARITY[it.rarity].color}">${esc(itemName(it))}</div>`
         + (max ? '<div class="fmax">Fully forged. Oswin has nothing more to give it.</div>'
         : `<div class="fstep"><b>+${up}</b> → <b class="g">+${up + 1}</b></div>
