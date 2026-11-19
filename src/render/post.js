@@ -130,7 +130,11 @@ export function makePost(renderer, scene, camera) {
     composer, ao, bloom, grade,
     // the graphics setting (src/main.js GFX): ambient occlusion every frame (1), every other (0.5) or off (0); edge smoothing on or off
     setQuality(q) { ao.enabled = q.ao > 0; ao.halfRate = q.ao > 0 && q.ao < 1; if (smaa) smaa.enabled = !!q.aa; },
-    setSize(w, h) { composer.setSize(w, h); const p = renderer.getPixelRatio(); grade.uniforms.uTexel.value.set(1 / (w * p), 1 / (h * p)); },
+    // the composer keeps its own pixel ratio, taken from the renderer once when it was made: without passing the new one on,
+    // a window made bigger after loading (maximised, full screen on a big monitor) kept a canvas capped by the preset but
+    // drew every pass at the old ratio of the new size (19 Nov 2026: 4200×2362 buffers for a 1977×1112 canvas on a 6K
+    // screen, 16 ms a frame instead of 5.6), and a preset changed in play didn't change the passes' resolution
+    setSize(w, h) { const p = renderer.getPixelRatio(); if (composer._pixelRatio !== p) composer.setPixelRatio(p); composer.setSize(w, h); grade.uniforms.uTexel.value.set(1 / (w * p), 1 / (h * p)); },
     render() { composer.render(); },
   };
 }

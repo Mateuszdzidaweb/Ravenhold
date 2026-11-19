@@ -713,7 +713,11 @@ addEventListener('keydown', e => {
   else if (DARK_UI && (e.key === 'h' || e.key === 'H')) document.body.classList.toggle('help-open');
   else if ((e.key === 'o' || e.key === 'O') || (DARK_UI && (e.key === 'f' || e.key === 'F') && e.shiftKey)) { fxOn = !fxOn; toast(fxOn ? 'Post-FX on' : 'Post-FX off'); }
 });
-addEventListener('resize', () => { renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); });
+const fitView = () => { renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); };
+addEventListener('resize', fitView);
+// a window moved to a screen of another scale (a Retina laptop and a 1× monitor) changes devicePixelRatio, which doesn't
+// always come with a resize event
+{ const watchScale = () => matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { fitView(); watchScale(); }, { once: true }); watchScale(); }
 
 const { DAY, CYCLE, sunFor, applyLighting } = createLighting(game);   // src/game/lighting.js
 let dusk = 0, dayHour = 9, dayP = 0.375, dayAt = performance.now();
@@ -819,15 +823,22 @@ for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventLis
 function checkCalm(now) {
   calmAt = now; const me = ents.get(myId); if (!me) { calm = false; return; }
   if (Math.hypot(me.x - heroAt[0], me.z - heroAt[1]) > 0.05 || !(heroAt[0] === heroAt[0])) { heroAt = [me.x, me.z]; heroMovedAt = now; }
-  let foe = false; for (const v of ents.values()) if (v !== me && v.d?.k !== 'player' && v.d?.hp > 0 && v.zone === me.zone && Math.abs(v.x - me.x) < 20 && Math.abs(v.z - me.z) < 20 && Math.hypot(v.x - me.x, v.z - me.z) < 20) { foe = true; break; }
+  // only a creature that's fighting (fg: after someone, 19 Nov 2026) keeps the 60: the main map's creatures leave you alone
+  // until attacked, so a calm pack wandering 15 m off kept the town gate at 60 for nothing; one that turns on you is
+  // fighting by the next check (a quarter of a second)
+  let foe = false; for (const v of ents.values()) if (v !== me && v.d?.k !== 'player' && v.d?.hp > 0 && v.d.fg && v.zone === me.zone && Math.abs(v.x - me.x) < 20 && Math.abs(v.z - me.z) < 20 && Math.hypot(v.x - me.x, v.z - me.z) < 20) { foe = true; break; }
   calm = ui.isOpen() || worldMap.isOpen() || journal.isOpen() || (!foe && now - heroMovedAt > 1500 && now - inputAt > 1500);
 }
+// the window not in focus (another app in front, the game on a second screen): 20 frames a second, and 10 after 3 s of
+// that (19 Nov 2026): nobody's playing, and 20 cost about half of what playing does
+let blurAt = 0;
 function frame(now = performance.now()) {
   if (gfx.calm30 && now - calmAt > 250) checkCalm(now);
-  const minGap = !document.hasFocus() ? 1000 / 20 : gfx.fps >= 60 && !(gfx.calm30 && calm) ? 1000 / 70 : 1000 / 35;   // 70: a 60 Hz screen never skips, a 120 Hz one draws every other refresh; 35: every other (every fourth at 120 Hz)
+  const away = !document.hasFocus(); if (!away) blurAt = 0; else if (!blurAt) blurAt = now;
+  const minGap = away ? (now - blurAt > 3000 ? 1000 / 10 : 1000 / 20) : gfx.fps >= 60 && !(gfx.calm30 && calm) ? 1000 / 70 : 1000 / 35;   // 70: a 60 Hz screen never skips, a 120 Hz one draws every other refresh; 35: every other (every fourth at 120 Hz)
   if (now - lastFrameAt < minGap) { requestAnimationFrame(frame); return; }
   lastFrameAt = now; frameNo++;
-  renderer.shadowMap.needsUpdate = gfx.fps < 60 || (gfx.calm30 && calm) || frameNo % 2 === 0 || frameNo < 3;   // at 30 a second, every frame (the shadows still move 30 times a second)
+  renderer.shadowMap.needsUpdate = gfx.fps < 60 || (gfx.calm30 && calm) || away || frameNo % 2 === 0 || frameNo < 3;   // at 30 a second, every frame (the shadows still move 30 times a second)
   const dt = Math.min(0.05, clock.getDelta()); time += dt; shared.uTime.value = time;
   const mv = ents.get(myId);
   if (THEME.id === 'dark') {   // grass bends round the hero and the two nearest moving walkers (Dark fantasy, 18 Nov 2026; src/render/nature.js)
