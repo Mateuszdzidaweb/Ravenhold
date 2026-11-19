@@ -8,6 +8,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MODELS } from './models.js';
 import { addRim } from './hero.js';
+import { dressBow, BOW_T } from './bow-look.js';
 import { itemModel, variantOfCode, tierOfCode, hasModel, onItemModel } from './item-models.js';
 import { makeArmour } from './armour.js';
 import { fitArmourJoints } from './meshy-armour.js';
@@ -373,7 +374,7 @@ export function makeMeshyHero(lookId) {
   };
 
   // ---- weapons: the bow sits in the left hand (Meshy's archery clips hold the bow left, draw right)
-  function buildWeapon(kind, wq) {
+  function buildWeapon(kind, wq, wl) {
     for (const g of [bowG, mainG, backG]) for (const c of [...g.children]) if (c !== muzzle) { g.remove(c); c.traverse?.(o => { if (!o.userData.shared) o.geometry?.dispose(); }); }
     bowString = null; held = null;
     const wm = kind ? itemModel(kind, variantOfCode(wq), tierOfCode(wq)) : null;
@@ -384,10 +385,12 @@ export function makeMeshyHero(lookId) {
       if (P.hands.LeftHand) { const fp = fistPose(P.hands.LeftHand, kind); g.position.copy(fp.pos); g.quaternion.copy(fp.quat); held = { g, kind, pos: fp.pos.clone(), q: fp.quat.clone() }; }
       else if (kind === 'crossbow') { g.rotation.set(...XBOW_ROT); g.position.set(...XBOW_POS); } else { g.rotation.set(...BOW_ROT); g.position.set(...BOW_POS); }
       if (wm) g.add(wm);
+      const look = wm ? dressBow(wm, ((wq | 0) - 1) % 4, wl, { crossbow: kind === 'crossbow' }) : null;   // its rarity (and Legendary or set) on it (bow-look.js)
+      api.bowFx = look?.fx || null;
       // bows that come without a string (the Meshy ones) mark their nocks: draw a live string between them
       const top = wm?.getObjectByName('nock_top'), bot = wm?.getObjectByName('nock_bot');
       if (top && bot) {
-        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]), STRING_MAT);
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]), look ? new THREE.LineBasicMaterial({ color: new THREE.Color(0xcfc6b0).lerp(look.col, Math.min(1, look.string * 0.5)).multiplyScalar(1 + look.string * 0.6) }) : STRING_MAT);   // a rarer bow's string glows in its colour
         line.frustumCulled = false; g.add(line); bowString = { line, top, bot, g, pull: 0 };
       }
       if (!wm && kind === 'bow') {
@@ -398,7 +401,8 @@ export function makeMeshyHero(lookId) {
       }
       muzzle.position.copy(g.position);
     } else if (wm) { const g = new THREE.Group(); g.rotation.set(PI / 2 - 0.2, 0, 0); g.add(wm); mainG.add(g); }
-    api.weapon = kind; api.wq = wq; api.modelled = !kind || !hasModel(kind) || !!wm;
+    api.weapon = kind; api.wq = wq; api.wl = wl || null; api.modelled = !kind || !hasModel(kind) || !!wm;
+    if (!(kind === 'bow' || kind === 'crossbow') || !wm) api.bowFx = null;
   }
 
   // the clips were animated for an open hand, so the fist's hollow (and the weapon in it) tips about as the arm moves.
@@ -488,6 +492,7 @@ export function makeMeshyHero(lookId) {
   }
 
   const api = {
+    bowPos: new THREE.Vector3(), bowFx: null,   // a Legendary bow's particles: where and what colour (src/main.js)
     root, body, mats, muzzle, state, weapon: null, shield: false, skinned: true, meshy: true, onStep: null,
     swing() { return bowShot(0.5); },
     play(name, dur) {
@@ -522,7 +527,7 @@ export function makeMeshyHero(lookId) {
     setStyle() {},
     setWard,
     setLift(y) { state.lift = y; },
-    setGear(kind, shield, wq = 0) { if (kind !== api.weapon || (wq | 0) !== (api.wq | 0)) buildWeapon(kind, wq | 0); },
+    setGear(kind, shield, wq = 0, sq, wl = null) { if (kind !== api.weapon || (wq | 0) !== (api.wq | 0) || (wl || null) !== api.wl) buildWeapon(kind, wq | 0, wl || null); },   // wl: the weapon's Legendary or set id
     setArmour(ar, force) {
       const key = String(ar || ''); if (!force && key === wornKey) return; wornKey = key; lastAr = ar;
       const rest = [...(ar || [0, 0, 0, 0])];
@@ -578,7 +583,7 @@ export function makeMeshyHero(lookId) {
       if (hitT > 0) { hitT -= dt; for (const mm of mats) mm.emissive?.setRGB(Math.max(0, hitT) * 3, 0, 0); }
       mixer.update(dt);
       if (headBone) headBone.scale.setScalar(HEAD_SCALE);   // (after the clips, which may key it)
-      PREMIUM_T.value = performance.now() * 0.001; if (aura.visible) aura.material.opacity = 0.16 + 0.08 * Math.sin(PREMIUM_T.value * 2.1);
+      PREMIUM_T.value = BOW_T.value = performance.now() * 0.001; if (api.bowFx && held) held.g.getWorldPosition(api.bowPos); if (aura.visible) aura.material.opacity = 0.16 + 0.08 * Math.sin(PREMIUM_T.value * 2.1);
       const twist = yaw * (1 - stand);
       if (Math.abs(twist) > 1e-3) { twistQ.setFromAxisAngle(UPV, twist / spine.length); for (const b of spine) b.quaternion.multiply(twistQ); }
       if (held && !state.dead) { sheatheTick(dt); if (sheath.t < 1) holdWeapon(); }
@@ -622,7 +627,7 @@ export function makeMeshyHero(lookId) {
   const armour = makeArmour({ ...fit, allMats: mats });
   const worn = {}; let wornKey = null, lastAr = null, pieceIdx = null;
   archerIndex().then(i => { pieceIdx = i; if (lastAr) api.setArmour(lastAr, true); });
-  onItemModel(() => { if (api.modelled === false) buildWeapon(api.weapon, api.wq); });
+  onItemModel(() => { if (api.modelled === false) buildWeapon(api.weapon, api.wq, api.wl); });
   api.debug = { mixer, P, A, lHand, bowG, backG, sheath };
   return api;
 }

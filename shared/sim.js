@@ -399,7 +399,7 @@ export class Sim {
       if (e.aggro && e.kind !== 'player' && e.kind !== 'escort') o.fg = 1;   // fighting someone right now: the only creatures a skill picks by itself (auto-target, 18 Nov 2026)
       if (e.kind === 'player') {
         Object.assign(o, { lk: e.look, cls: e.cls, xp: e.xp, xpn: xpNeed(e.level), mp: Math.floor(e.mp), mmp: e.maxMp, tg: e.target, dt: +e.deadT.toFixed(1), pvp: e.pvp,
-          wp: e.S.weapon, sh: e.S.shield, wq: e.equip.weapon ? Math.min(4, Math.floor((e.equip.weapon.lvl - 1) / 4)) * 4 + e.equip.weapon.rarity + 1 : 0, sq: e.equip.offhand ? Math.min(4, Math.floor((e.equip.offhand.lvl - 1) / 4)) * 4 + e.equip.offhand.rarity + 1 : 0, ar: ARMOUR_SLOTS.map(k => { const it = e.equip[k]; return it ? Math.min(4, Math.floor((it.lvl - 1) / 4)) * 4 + it.rarity + 1 : 0; }), bf: e.buffs.map(b => b.s), lp: e.leap ? +(e.leap.t / e.leap.dur).toFixed(2) : undefined,
+          wp: e.S.weapon, sh: e.S.shield, wq: e.equip.weapon ? Math.min(4, Math.floor((e.equip.weapon.lvl - 1) / 4)) * 4 + e.equip.weapon.rarity + 1 : 0, wl: e.equip.weapon?.leg || e.equip.weapon?.set || undefined, sq: e.equip.offhand ? Math.min(4, Math.floor((e.equip.offhand.lvl - 1) / 4)) * 4 + e.equip.offhand.rarity + 1 : 0, ar: ARMOUR_SLOTS.map(k => { const it = e.equip[k]; return it ? Math.min(4, Math.floor((it.lvl - 1) / 4)) * 4 + it.rarity + 1 : 0; }), bf: e.buffs.map(b => b.s), lp: e.leap ? +(e.leap.t / e.leap.dur).toFixed(2) : undefined,
           cd: { p: 0, h: +e.potCd.toFixed(2) } });
       }
       ents.push(o);

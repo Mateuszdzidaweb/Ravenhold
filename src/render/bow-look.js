@@ -1,0 +1,82 @@
+// Bows and crossbows by rarity (19 Nov 2026, the user: bows should look more unique and premium by rarity). Applied to
+// the archer's held weapon (src/render/meshy-hero.js), the character window's figure and bows lying on the ground
+// (src/game/loot.js). The models stay the same Meshy / Blender ones; each look builds on the one below:
+//   Normal     as it comes
+//   Rare       lacquered wood (richer, glossier), its metal fittings polished, a faint gold string
+//   Unique     dark-stained wood, an edge glow and a glowing string in the rarity's orange (or its set's colour), a light
+//              running along the limbs, a gem set in the grip, ribbons at the limb tips
+//   Legendary  near-black wood with glowing veins that breathe, a bright gem, the same in its own colour: Emberheart's
+//              fire, Glacierbreaker's frost, Sorrowmaker's lightning (red-gold for any other); and its particles drifting
+//              off it (src/main.js, the shared particle pool)
+// Cost: own copies of the bow's materials (shared shader programs), a gem and two ribbons (shared shapes), a few lines of
+// shader. Nothing per frame on the CPU but one shared time uniform.
+import * as THREE from 'three';
+
+export const BOW_T = { value: 0 };   // seconds; set each frame by any archer (meshy-hero.js) or the loot (loot.js)
+const THEMES = {
+  emberheart: { col: 0xff7a2a, fx: [1, 0.6, 0.25, 1] }, glacierbreaker: { col: 0x8fd8ff, fx: [0.75, 0.92, 1, 1] }, sorrowmaker: { col: 0xa8ccff, fx: [0.8, 0.88, 1, 1] },
+  hunter: { col: 0x6fd36f }, rime: { col: 0x7fd4f0 },   // the sets' own bows (Huntsman's Longbow, Rimewalker's Arbalest)
+};
+const RAR_COL = [0xffffff, 0xf2d24a, 0xe08a3a, 0xff5a3a];
+//            stain  sat   lacquer metalShine rim  sweep veins string
+const LOOK = [null,
+  { stain: 0.0, sat: 1.15, rough: 0.38, shine: 0.85, rim: 0.0, sweep: 0.0, veins: 0.0, string: 0.35 },
+  { stain: 0.35, sat: 1.1, rough: 0.34, shine: 1.0, rim: 0.32, sweep: 0.55, veins: 0.0, string: 1.4 },
+  { stain: 0.62, sat: 1.0, rough: 0.3, shine: 1.0, rim: 0.55, sweep: 0.7, veins: 1.0, string: 2.6 }];
+export function bowTheme(rarity, wl) { const T = THEMES[wl]; return { col: new THREE.Color(T?.col ?? RAR_COL[rarity] ?? 0xffffff), fx: T?.fx || null }; }
+
+function bowMat(src, L, U) {
+  const m = src.clone();
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBo;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vBo = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      uniform float uBT, uStain, uSat, uRough, uShine, uRim, uSweep, uVeins; uniform vec3 uBCol; varying vec3 vBo;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      float bMetal; { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = (mx - mn) / max(mx, 1e-4), l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        bMetal = max(smoothstep(0.35, 0.6, sat) * step(c.b, c.g) * smoothstep(0.55, 0.75, c.g / max(c.r, 1e-4)) * smoothstep(0.08, 0.18, l), (1.0 - smoothstep(0.08, 0.18, sat)) * smoothstep(0.12, 0.25, l));
+        vec3 w = mix(c, vec3(l) * vec3(0.62, 0.5, 0.46), uStain);   // the wood stained darker
+        w = max(mix(vec3(dot(w, vec3(0.2126, 0.7152, 0.0722))), w, uSat), 0.0);
+        diffuseColor.rgb = mix(w, c, bMetal); }`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+      metalnessFactor = mix(metalnessFactor, 0.92, bMetal * uShine);
+      roughnessFactor = mix(min(roughnessFactor, uRough), 0.22, bMetal * uShine);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.4) * uRim;
+        float band = uSweep * smoothstep(0.07, 0.0, abs(vBo.y - (fract(uBT * 0.32) * 1.8 - 0.9)));
+        float vein = uVeins * (1.0 - smoothstep(0.0, 0.09, abs(sin(vBo.y * 36.0 + sin(vBo.x * 71.0) * 1.8 + sin(vBo.z * 63.0) * 1.4)))) * (1.0 - bMetal) * (0.55 + 0.45 * sin(uBT * 2.3 + vBo.y * 5.0));
+        totalEmissiveRadiance += uBCol * (rim + band * (0.4 + bMetal) + vein * 0.9 + bMetal * uRim * 0.2); }`);
+  };
+  m.customProgramCacheKey = () => (src.customProgramCacheKey?.() || '') + '|bowlook';
+  return m;
+}
+
+// a gem set in the grip, and ribbons tied below the limb tips (shared shapes; the ribbons sway in their shader)
+const GEM = new THREE.OctahedronGeometry(1, 0);
+const RIBBON = new THREE.PlaneGeometry(0.022, 0.24, 1, 6).translate(0, -0.12, 0);
+function ribbonMat(col, U) {
+  const m = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, roughness: 0.6, side: THREE.DoubleSide });
+  m.onBeforeCompile = sh => { sh.uniforms.uBT = U.uBT;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uBT;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  float k = -position.y / 0.24; transformed.x += sin(uBT * 3.1 + position.y * 18.0) * 0.025 * k; transformed.z += cos(uBT * 2.3 + position.y * 11.0) * 0.018 * k;'); };
+  m.customProgramCacheKey = () => 'bowribbon';
+  return m;
+}
+
+// dress a bow or crossbow model (already in its holder group) for its rarity (0-3) and Legendary or set id. Returns
+// { col, fx } (fx: its particle colour, Legendary only) or null when there's nothing to do (Normal)
+export function dressBow(model, rarity, wl, opts = {}) {   // opts: crossbow, root (the item model inside a holder, for the gem and ribbons)
+  const L = LOOK[rarity]; if (!model || !L) return null;
+  const th = bowTheme(rarity, wl), lin = th.col.clone().convertSRGBToLinear();
+  const U = { uBT: BOW_T, uBCol: { value: lin }, uStain: { value: L.stain }, uSat: { value: L.sat }, uRough: { value: L.rough }, uShine: { value: L.shine },
+    uRim: { value: L.rim * (opts.crossbow ? 0.5 : 1) }, uSweep: { value: L.sweep }, uVeins: { value: L.veins * (opts.crossbow ? 0.6 : 1) } };   // a crossbow is mostly steel and broad: less edge glow
+  model.traverse(o => { if (o.isMesh && o.material) o.material = Array.isArray(o.material) ? o.material.map(mm => bowMat(mm, L, U)) : bowMat(o.material, L, U); });
+  if (rarity >= 2) {
+    const gemM = new THREE.MeshStandardMaterial({ color: th.col, emissive: th.col, emissiveIntensity: rarity >= 3 ? 2.2 : 1.2, roughness: 0.15, metalness: 0.2, flatShading: true });
+    const root = opts.root || model, gem = new THREE.Mesh(GEM, gemM); gem.scale.setScalar(rarity >= 3 ? 0.03 : 0.022); if (opts.crossbow) gem.position.set(0, 0.1, 0.09); else gem.position.set(-0.045, 0.1, 0);   // above the hand on the bow's back; on top of a crossbow's stock gem.userData.shared = true; root.add(gem);
+    const top = root.getObjectByName('nock_top'), bot = root.getObjectByName('nock_bot');
+    if (top && bot && !opts.noRibbons) { const rm = ribbonMat(th.col, U);
+      for (const n of [top, bot]) { const r = new THREE.Mesh(RIBBON, rm); r.position.copy(n.position).multiplyScalar(0.86); r.position.x -= 0.02; if (n === bot) r.rotation.z = Math.PI; r.userData.shared = true; root.add(r); } }
+  }
+  return { col: th.col, string: L.string, fx: rarity >= 3 ? (th.fx || [lin.r * 1.6, lin.g * 1.6, lin.b * 1.6, 1]) : null };
+}

@@ -33,6 +33,7 @@ import { log, chatUI } from './ui/chat.js';
 import { groundModel, variantOf, tierOf, preloadItemModels, preloadArmour, armourGroundModel, ARMOUR_SLOTS, MODEL_BASES } from './render/item-models.js';
 import { initEvents, EL_ARROW, ICE_GEO, ICE_MAT, handleEvent } from './game/events.js';
 import { initSkillFx, playSkill } from './game/skill-fx.js';
+import { BOW_T } from './render/bow-look.js';
 import { initLoot, lootViews, lootMin, lootShown, chestViews, syncChests, syncLoot } from './game/loot.js';
 import { createMinimap } from './ui/minimap.js';
 import { createLighting } from './game/lighting.js';
@@ -573,9 +574,9 @@ function onSnap(s) {
     v.d = d; v.tx = d.x; v.tz = d.z; v.trot = d.r; v.zone = d.zn;
     if (jumped) { v.x = d.x; v.z = d.z; v.rot = d.r; }
     v.c.setDead(d.hp <= 0);
-    if (d.k === 'player' && v.c.setGear) { v.c.setGear(d.wp, d.sh, d.wq, d.sq); v.c.setArmour?.(d.ar); v.c.setStyle?.(d.wp === 'sword2' || d.wp === 'hammer' ? 'melee2' : 'melee1'); }
+    if (d.k === 'player' && v.c.setGear) { v.c.setGear(d.wp, d.sh, d.wq, d.sq, d.wl); v.c.setArmour?.(d.ar); v.c.setStyle?.(d.wp === 'sword2' || d.wp === 'hammer' ? 'melee2' : 'melee1'); }
   }
-  for (const [id, v] of ents) if (!seen.has(id)) { if (v.d.k === 'player') log(`${esc(v.d.n)} has left.`, 'sys'); if (v.emb) { emitters.splice(emitters.indexOf(v.emb), 1); v.emb = null; } removeView(v); ents.delete(id); }
+  for (const [id, v] of ents) if (!seen.has(id)) { if (v.d.k === 'player') log(`${esc(v.d.n)} has left.`, 'sys'); if (v.emb) { emitters.splice(emitters.indexOf(v.emb), 1); v.emb = null; } if (v.bemb) { emitters.splice(emitters.indexOf(v.bemb), 1); v.bemb = null; } removeView(v); ents.delete(id); }
   me = ents.get(myId)?.d || null;
   if (s.me && JSON.stringify(s.me.dg ?? null) !== dgKey) { dgKey = JSON.stringify(s.me.dg ?? null); if (s.me.dg?.dk === 'glacier' && world.glacierObj) { world.glacierObj.set(s.me.dg, glacierFresh); glacierFresh = false; } if (s.me.dg) dgPhase = s.me.dg.ph; ui.state.me && (ui.state.me.dg = s.me.dg); setTimeout(renderQuest, 0); }   // the cave's objective changed
   if (s.me) { ui.update(s.me); if (s.me.full && s.me.level) { if (s.me.level !== myLevel && myKey) touchChar(myKey, { level: s.me.level }); myLevel = s.me.level; } }
@@ -842,7 +843,7 @@ function frame(now = performance.now()) {
   if (now - lastFrameAt < minGap) { requestAnimationFrame(frame); return; }
   lastFrameAt = now; frameNo++;
   renderer.shadowMap.needsUpdate = gfx.fps < 60 || (gfx.calm30 && calm) || away || frameNo % 2 === 0 || frameNo < 3;   // at 30 a second, every frame (the shadows still move 30 times a second)
-  const dt = Math.min(0.05, clock.getDelta()); time += dt; shared.uTime.value = time;
+  const dt = Math.min(0.05, clock.getDelta()); time += dt; shared.uTime.value = time; BOW_T.value = performance.now() * 0.001;   // the bow looks' clock (bow-look.js), whoever is playing
   const mv = ents.get(myId);
   if (THEME.id === 'dark') {   // grass bends round the hero and the two nearest moving walkers (Dark fantasy, 18 Nov 2026; src/render/nature.js)
     const here = mv && myZone === 'town' ? mv : null; let a = null, b = null, da = 144, db = 144;
@@ -895,6 +896,8 @@ function frame(now = performance.now()) {
     if (v.d.st === 'run') v.c.cutRoll?.();   // running again after a roll: no getting up while he moves (the archer model)
     if (v.c.legendary && v.d.hp > 0 && v.zone === myZone) { if (!v.emb) { v.emb = { type: 'ember', zone: myZone, pos: new THREE.Vector3(), rate: 2.5 }; emitters.push(v.emb); } v.emb.zone = myZone; v.emb.pos.set(v.x, 0.5, v.z); }   // Legendary armour: embers rising round him (the shared particle pool)
     else if (v.emb) { emitters.splice(emitters.indexOf(v.emb), 1); v.emb = null; }
+    if (v.c.bowFx && v.d.hp > 0 && v.zone === myZone) { if (!v.bemb) { v.bemb = { type: 'ember', zone: myZone, pos: v.c.bowPos, rate: 3, r: 0.15, col: v.c.bowFx }; emitters.push(v.bemb); } v.bemb.zone = myZone; v.bemb.col = v.c.bowFx; }   // a Legendary bow's own particles (bow-look.js)
+    else if (v.bemb) { emitters.splice(emitters.indexOf(v.bemb), 1); v.bemb = null; }
     if (!frozen && v.c.root.visible) v.c.update(dt, v.d.hp > 0 ? (v.d.st === 'run' || v.d.st === 'walk' ? Math.max(sp, 0.5) : sp * 0.3) : 0, v.d.st === 'fight');
     if (frozen && !v.ice) { // sized from the creature's body (BODY): a wolf is low, a man tall and narrow
       if (DARK) v.ice = fx.frost.encase(br, bh);   // a block of ice with crystals jutting out of it (frost.js)

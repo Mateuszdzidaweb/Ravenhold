@@ -436,7 +436,8 @@ export class Effects {
       this.add.spawn(p.x + Math.cos(a) * r, p.y, p.z + Math.sin(a) * r, R(-0.1, 0.1), R(1.0, 2.0) * s, R(-0.1, 0.1), R(0.35, 0.8), R(0.45, 0.75) * s, 0.08, g ? [0.35, 1, 0.5, 0.9] : [1, 0.62, 0.22, 0.9], g ? [0.05, 0.5, 0.25, 0] : [0.9, 0.15, 0.02, 0]);
       if (Math.random() < 0.15) this.add.spawn(p.x, p.y + 0.2, p.z, R(-0.4, 0.4), R(1.5, 3), R(-0.4, 0.4), R(0.8, 1.6), 0.07, 0.02, [1, 0.8, 0.4, 1], [1, 0.3, 0, 0], -0.2);
     } else if (e.type === 'ember') {
-      this.add.spawn(p.x + R(-0.4, 0.4), p.y, p.z + R(-0.3, 0.3), R(-0.3, 0.3), R(0.8, 2.0), R(-0.3, 0.3), R(0.6, 1.4), 0.08, 0.02, [1, 0.7, 0.3, 1], [1, 0.2, 0, 0]);
+      const r = e.r ?? 0.4, c = e.col;   // col: another colour (a Legendary bow's: bow-look.js); r: how far round
+      this.add.spawn(p.x + R(-r, r), p.y, p.z + R(-r * 0.75, r * 0.75), R(-0.3, 0.3), R(0.8, 2.0), R(-0.3, 0.3), R(0.6, 1.4), 0.08, 0.02, c ? [c[0], c[1], c[2], 1] : [1, 0.7, 0.3, 1], c ? [c[0] * 0.8, c[1] * 0.5, c[2] * 0.5, 0] : [1, 0.2, 0, 0]);
     } else if (e.type === 'wisps') {
       // drifting will-o'-wisps: soft glowing motes, gold in town
       const c = Math.random() < 0.7 ? [1, 0.8, 0.45, 0.9] : [0.55, 0.85, 1, 0.9];

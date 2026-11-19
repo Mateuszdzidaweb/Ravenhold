@@ -602,7 +602,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (!getMe) return;
     if (!preview) { try { preview = NEW_HUD ? createPreview(220, 292, { stage: 'cobble' }) : createPreview(196, 300); figBox.prepend(preview.el); } catch { return; } }
     const who = getMe(); if (who?.look) preview.setLook(who.look);
-    preview.setEquip(me.equip.weapon?.base, me.equip.offhand?.base === 'shield', ['helmet', 'body', 'gloves', 'boots'].map(k => armourCode(me.equip[k])), armourCode(me.equip.weapon), armourCode(me.equip.offhand));
+    preview.setEquip(me.equip.weapon?.base, me.equip.offhand?.base === 'shield', ['helmet', 'body', 'gloves', 'boots'].map(k => armourCode(me.equip[k])), armourCode(me.equip.weapon), armourCode(me.equip.offhand), me.equip.weapon?.leg || me.equip.weapon?.set || null);
     preview.start();
   }
   function renderInv() {

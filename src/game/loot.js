@@ -3,6 +3,7 @@
 import { STONES, RARITY, MATS } from '../../shared/items.js';
 import { makeChest } from '../render/chests.js';
 import { ARMOUR_SLOTS, armourGroundModel, tierOf, groundModel, variantOf } from '../render/item-models.js';
+import { dressBow } from '../render/bow-look.js';
 import * as THREE from 'three';
 
 let game;   // src/main.js's shared state (see its `game`), set before anything here runs
@@ -70,6 +71,7 @@ function lootMesh(l) {
   const m = LOOT_MAT[l.r] || LOOT_MAT[0], b = l.b?.startsWith('a_') ? l.b.slice(2) : l.b;   // leather armour (a_<slot>) lies on the ground like its slot's piece
   const model = ARMOUR_SLOTS.includes(b) ? armourGroundModel(b, tierOf(l.lv)) : groundModel(b, variantOf(l.lv), tierOf(l.lv)); // Blender model lying on the ground, when there is one
   if (model) { model.rotation.y = [...String(l.id)].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7) % 628 / 100; g.add(model); } // loot ids are strings: hash one into a stable angle
+  if (model && (b === 'bow' || b === 'crossbow') && l.r >= 1) dressBow(model, l.r, null, { crossbow: b === 'crossbow', root: model.children[0]?.children[0] });   // a rarer bow on the ground looks it too (bow-look.js; its own material copies, shared shapes)
   const add = (geo, x, y, z, rx = 0, rz = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.set(rx, 0, rz); me.castShadow = true; g.add(me); };
   if (b === 'hp_potion' || b === 'mp_potion') { const k = l.lv >= 30 ? 1.45 : l.lv >= 15 ? 1.2 : 1;   // a bigger bottle for a bigger potion
     const f = new THREE.Mesh(LG.potion, POTM[b]); f.scale.setScalar(k); f.position.y = 0.11 * k; g.add(f); return g; }

@@ -44,9 +44,9 @@ export function createPreview(width = 200, height = 300, opts = {}) {
   let lastGear = null;
   function apply() {
     if (!ch) return; const k = JSON.stringify(want); if (k === lastGear) return; lastGear = k;
-    ch.setGear?.(want.wp, want.sh, want.wq, want.sq); ch.setStyle?.(want.wp === 'sword2' || want.wp === 'hammer' ? 'melee2' : 'melee1'); ch.setArmour?.(want.ar);
+    ch.setGear?.(want.wp, want.sh, want.wq, want.sq, want.wl); ch.setStyle?.(want.wp === 'sword2' || want.wp === 'hammer' ? 'melee2' : 'melee1'); ch.setArmour?.(want.ar);
   }
-  function setEquip(wp, sh, ar, wq = 0, sq = 0) { want = { wp: wp || null, sh: !!sh, ar: ar || [0, 0, 0, 0], wq, sq }; apply(); }
+  function setEquip(wp, sh, ar, wq = 0, sq = 0, wl = null) { want = { wp: wp || null, sh: !!sh, ar: ar || [0, 0, 0, 0], wq, sq, wl }; apply(); }   // wl: the weapon's Legendary or set id (its bow look)
 
   // turn by dragging
   el.addEventListener('pointerdown', e => {
