@@ -5,6 +5,101 @@ import * as THREE from 'three';
 import { CAVE } from '../../../shared/dungeon.js';
 import { propInstance } from '../models.js';
 import { R, TAU, ROCK, rockMat, rocks, chunkedRocks, many, lightPools } from '../cave.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+// ---------------------------------------------------------------- the new look (19 Nov 2026, the user: the first dungeon
+// "too boring"). Until then the cave was lit by one even grey light from above, with a smooth beige floor and flat-coloured
+// boulders, so nothing had depth. Now (Dark fantasy; PERFORMANCE.md has the numbers):
+//  - light: a dim cold ambient, and CAVE_LIGHTS real point lights (no shadows) that follow the torches, braziers, crystals
+//    and mushrooms nearest the hero, fading in and out so none pops (caveLights);
+//  - surfaces: the wilds' photographed dirt-and-gravel (track) on the floor, with its normal map, under the cave's own layout
+//    (darker by the walls, damp, moss, cracks); their photographed rock on the walls and stalagmites, projected from three
+//    sides (no UVs on the boulders). The textures are the ones the wilds already load: shared, no new downloads;
+//  - air: shafts of pale light from cracks in the ceiling, with dust in them, and embers over the fires (mist was tried
+//    over the lake and the grotto: the particle sprites read as square blotches in the dark, so it was left out);
+//  - props: the cart, anvils, barrels, crates and carcasses the game already has, shaped stalagmites, crystals lit at the tips.
+const CAVE_LIGHTS = 6, LIGHT_REACH = 18;
+const TILE_FLOOR = 3.2, TILE_ROCK = 4.5;
+// the floor: the layout canvas (map) times the photographed dirt, tiled every TILE_FLOOR m in world space, and its relief
+function floorMat(layout, P) {
+  // matte (Lambert: no shine to work out per light, which is most of a light's cost on the biggest surface in view)
+  const m = new THREE.MeshLambertMaterial({ map: layout });
+  if (!P) return m;
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uDet = { value: P.map }; sh.uniforms.uDetN = { value: P.normal };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWuv;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vWuv = (modelMatrix * vec4(transformed, 1.0)).xz / ${TILE_FLOOR.toFixed(2)};`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; uniform sampler2D uDetN; varying vec2 vWuv;')
+      .replace('#include <map_fragment>', `vec4 sampledDiffuseColor = texture2D(map, vMapUv);
+  vec3 det = texture2D(uDet, vWuv).rgb; det = mix(vec3(dot(det, vec3(0.299, 0.587, 0.114))), det, 0.35) * 8.0;   // the scan's own brightness evened out: it adds detail, not light
+  diffuseColor *= vec4(sampledDiffuseColor.rgb * det, 1.0);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  { vec3 nm = texture2D(uDetN, vWuv).xyz * 2.0 - 1.0; normal = normalize((viewMatrix * vec4(normalize(vec3(nm.x * 1.3, nm.z, -nm.y * 1.3)), 0.0)).xyz); }`);
+  };
+  m.customProgramCacheKey = () => 'caveFloor';
+  return m;
+}
+// rock with the photographed scan projected from three sides (the boulders have no UVs), greyed and tinted by the
+// material's colour and each boulder's own
+function scanRockMat(hex, P, key) {
+  const m = new THREE.MeshLambertMaterial({ color: hex, flatShading: true });   // matte, like the floor
+  if (!P) return m;
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uRock = { value: P.map };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+  { mat4 mm = modelMatrix;
+  #ifdef USE_INSTANCING
+    mm = mm * instanceMatrix;
+  #endif
+    vWp = (mm * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(mm) * objectNormal); }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRock; varying vec3 vWp; varying vec3 vWn;')
+      .replace('#include <map_fragment>', `{ vec3 w = pow(abs(normalize(vWn)), vec3(4.0)); w /= w.x + w.y + w.z; vec3 q = vWp / ${TILE_ROCK.toFixed(2)};
+  vec3 c = texture2D(uRock, q.zy).rgb * w.x + texture2D(uRock, q.xz).rgb * w.y + texture2D(uRock, q.xy).rgb * w.z;
+  diffuseColor.rgb *= mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 0.2) * 6.4; }`);
+  };
+  m.customProgramCacheKey = () => 'caveRock' + key;
+  return m;
+}
+// a stalagmite: a lumpy, slightly bent cone (one shape for all of them)
+const STALAG = (() => {
+  const g = new THREE.ConeGeometry(1, 1, 9, 6).translate(0, 0.5, 0), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.2 * Math.sin(x * 6 + y * 9) + 0.14 * Math.cos(z * 7 + y * 13), bend = 0.12 * y * y;
+    p.setXYZ(i, x * k + bend, y, z * k); }
+  g.computeVertexNormals(); return g;
+})();
+// the CAVE_LIGHTS real lights, kept on the light sources nearest the hero (sources: { x, y, z, col, i, dist, flick }).
+// Each light stays on its source while that source is among the nearest; a source's light fades with its distance against
+// the first one left out, so one coming in starts dark and one going out has gone dark: nothing pops. No allocation per frame
+function caveLights(g, sources) {
+  const lights = [], held = new Array(CAVE_LIGHTS).fill(null);
+  for (let i = 0; i < CAVE_LIGHTS; i++) { const l = new THREE.PointLight(0xffffff, 0, 10, 1.8); l.castShadow = false; g.add(l); lights.push(l); }
+  sources.forEach((s, i) => { s.slot = -1; s.ph = i * 1.37; s.top = 0; });
+  let t = 0, frame = 0;
+  return (dt, at) => {
+    t += dt; frame++;
+    for (const s of sources) { s.d = Math.hypot(s.x - at.x, s.z - at.z); s.k = s.d - s.i * 0.6; }   // nearest first, a strong fire before a faint crystal
+    let cut = LIGHT_REACH;   // the distance of the nearest source left without a light
+    for (let k = 0; k <= CAVE_LIGHTS; k++) { let b = null; for (const s of sources) if (s.top !== frame && s.d < LIGHT_REACH && (!b || s.k < b.k)) b = s;
+      if (!b) break; if (k === CAVE_LIGHTS) { cut = b.k; break; } b.top = frame; }
+    for (let i = 0; i < CAVE_LIGHTS; i++) { const s = held[i]; if (s && s.top !== frame) { s.slot = -1; held[i] = null; } }
+    for (const s of sources) if (s.top === frame && s.slot < 0) { const i = held.indexOf(null); if (i < 0) break;
+      held[i] = s; s.slot = i; const l = lights[i]; l.position.set(s.x, s.y, s.z); l.color.setHex(s.col); l.distance = s.dist; }
+    for (let i = 0; i < CAVE_LIGHTS; i++) { const s = held[i], l = lights[i]; if (!s) { l.intensity = 0; continue; }
+      const fade = Math.min(1, Math.max(0, (cut - s.k) / 1.5), (LIGHT_REACH - s.d) / 4), fl = s.flick ? 1 - 0.13 * Math.sin(t * 9 + s.ph) * Math.sin(t * 5.3 + s.ph * 0.3) - 0.06 * Math.sin(t * 23 + s.ph * 2) : 1;
+      l.intensity = s.i * fl * fade; }
+  };
+}
+// shafts of pale light from cracks in the ceiling: open cones, brightest at the floor, fading upward and at their edges
+// (all of them one merged mesh, one draw call)
+const SHAFT_VERT = 'varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }';
+const SHAFT_FRAG = 'uniform float uTime; varying vec2 vUv; varying vec3 vN, vV; void main(){ float edge = pow(abs(dot(normalize(vN), normalize(vV))), 1.6); float a = edge * pow(1.0 - vUv.y, 2.6) * (0.85 + 0.15 * sin(uTime * 0.7 + vUv.x * 25.0)); gl_FragColor = vec4(vec3(0.55, 0.62, 0.72) * a * 0.075, 1.0); }';
+function shafts(list, uTime) {
+  if (!list.length) return null;
+  const geo = mergeGeometries(list.map(s => new THREE.CylinderGeometry(s.r * 0.45, s.r, 9, 16, 1, true).translate(s.x, 4.5, s.z)));
+  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: SHAFT_VERT, fragmentShader: SHAFT_FRAG, uniforms: { uTime }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  m.renderOrder = 3; return m;
+}
 
 // ---------------------------------------------------------------- the cave
 // the cave's open shape drawn on a canvas: rooms grown or shrunk by `grow` metres, tunnels widened by 2×grow
@@ -16,7 +111,7 @@ function shape(D, g, P, S, grow, style) {
 // the floor: darker towards the walls (as if the light can't reach there), lighter in the middle of each chamber, with
 // grit, cracks, damp and moss. Drawn sharp, blurred once (PERFORMANCE.md: never filter many shapes)
 function floorTexture(D) {
-  const B = D.bounds, S = 5, W = Math.round((B.maxX - B.minX) * S), H = Math.round((B.maxZ - B.minZ) * S);
+  const B = D.bounds, S = 6, W = Math.round((B.maxX - B.minX) * S), H = Math.round((B.maxZ - B.minZ) * S);
   const a = document.createElement('canvas'); a.width = W; a.height = H; const g = a.getContext('2d'), P = (x, z) => [(x - B.minX) * S, (z - B.minZ) * S];
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
   shape(D, g, P, S, 1.0, '#2a241e'); shape(D, g, P, S, -0.6, '#4a4036'); shape(D, g, P, S, -2.4, '#655748');
@@ -27,14 +122,24 @@ function floorTexture(D) {
   g.strokeStyle = 'rgba(10,8,6,0.55)'; g.lineWidth = 1.2;
   for (let i = 0; i < 520; i++) { let x = Math.random() * W, y = Math.random() * H, ang = Math.random() * TAU; g.beginPath(); g.moveTo(x, y);
     for (let k = 0; k < 4; k++) { ang += R(-0.7, 0.7); x += Math.cos(ang) * R(4, 10); y += Math.sin(ang) * R(4, 10); g.lineTo(x, y); } g.stroke(); }   // cracks
-  const b = document.createElement('canvas'); b.width = W; b.height = H; const bx = b.getContext('2d'); bx.filter = 'blur(4px)'; bx.drawImage(a, 0, 0);
+  // what happened here, painted into the floor (19 Nov 2026): old blood where beasts and the king feed, soot round the forge's
+  // pit, pale bone dust in the burial chambers, the cultists' dark rune circle in the shrine
+  const at = id => D.rooms.find(r => r.id === id), blot = (x, y, r, col) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); };
+  for (const [id, n, col] of [['den', 9, 'rgba(60,8,6,0.55)'], ['nest', 7, 'rgba(60,8,6,0.5)'], ['throne', 14, 'rgba(70,6,6,0.5)'], ['pit', 5, 'rgba(50,8,6,0.45)'], ['catacomb', 10, 'rgba(200,190,170,0.16)'], ['ossuary', 10, 'rgba(200,190,170,0.16)']]) {
+    const r = at(id); if (!r) continue; for (let i = 0; i < n; i++) { const a2 = R(0, TAU), d = R(0, r.r * 0.75), [x, y] = P(r.x + Math.cos(a2) * d, r.z + Math.sin(a2) * d); blot(x, y, R(5, 16), col); } }
+  { const r = at('forge'); if (r) { const [x, y] = P(r.x, r.z); blot(x, y, 6 * S, 'rgba(6,4,3,0.85)'); } }
+  { const r = at('shrine'); if (r) { const [x, y] = P(r.x, r.z); g.strokeStyle = 'rgba(30,6,30,0.6)'; g.lineWidth = 3;
+    for (const rr of [3.4, 2.6]) { g.beginPath(); g.arc(x, y, rr * S, 0, TAU); g.stroke(); }
+    g.beginPath(); for (let k = 0; k <= 5; k++) { const a2 = -Math.PI / 2 + k * TAU * 2 / 5; g.lineTo(x + Math.cos(a2) * 2.6 * S, y + Math.sin(a2) * 2.6 * S); } g.stroke(); } }
+  const b = document.createElement('canvas'); b.width = W; b.height = H; const bx = b.getContext('2d'); bx.filter = 'blur(3px)'; bx.drawImage(a, 0, 0);
   const t = new THREE.CanvasTexture(b); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 const caveRockMat = hex => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.95, flatShading: true });   // (a canvas rock texture rendered these black on instanced boulders; plain colour with per-rock tints reads well from above)
 
 export function buildCave(out, D = CAVE) {
   const g = new THREE.Group(); g.name = D.key; const B = D.bounds, uTime = out.uTime || { value: 0 }, inCave = D.inside, room = id => D.rooms.find(r => r.id === id), Z = D.key;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(B.maxX - B.minX, B.maxZ - B.minZ).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: floorTexture(D), roughness: 1 }));
+  const P = out.tex || {}, lightSrc = [];   // the wilds' photo scans (src/render/textures.js), and the light sources caveLights follows
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(B.maxX - B.minX, B.maxZ - B.minZ).rotateX(-Math.PI / 2), floorMat(floorTexture(D), P.trackP));
   floor.position.set((B.minX + B.maxX) / 2, 0, (B.minZ + B.maxZ) / 2); floor.receiveShadow = true; g.add(floor);
   // the walls: boulders all round the open space, two rows deep, taller further out (in chunks, so off-screen ones aren't drawn)
   const walls = [];
@@ -44,39 +149,46 @@ export function buildCave(out, D = CAVE) {
     if (inCave(px, pz, -2.3)) walls.push({ x: px, y: R(0.4, 0.9), z: pz, sx: R(0.75, 1.15), sy: R(1.1, 1.9), sz: R(0.75, 1.15), ry: R(0, TAU) });
     else if (inCave(px, pz, -4.2) && Math.random() < 0.75) walls.push({ x: px, y: R(1.2, 2.2), z: pz, sx: R(1.3, 2.0), sy: R(2.0, 3.4), sz: R(1.3, 2.0), ry: R(0, TAU) });
   }
-  chunkedRocks(walls, caveRockMat(0x6e655c), g);
+  const wallMat = scanRockMat(0x7a7068, P.rockP, 'w'); chunkedRocks(walls, wallMat, g);
   // stalagmites and fallen rocks inside the chambers, kept off the middle so they don't block fights
   const stal = [], small = [];
   for (const r of D.rooms) {
     if (r.id === 'mouth' || r.id === 'lake') continue;
     for (let i = 0; i < Math.round(r.r * 0.9); i++) { const a = R(0, TAU), d = r.r * R(0.72, 0.92), x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d; if (!inCave(x, z, 0.4)) continue;
-      stal.push({ x, z, sx: R(0.25, 0.45), sy: R(0.8, 2.2), sz: R(0.25, 0.45), rx: R(-0.1, 0.1), ry: R(0, TAU), rz: R(-0.1, 0.1) }); }
+      const big = R(0.8, 2.4); stal.push({ x, z, sx: R(0.28, 0.48), sy: big, sz: R(0.28, 0.48), rx: R(-0.1, 0.1), ry: R(0, TAU), rz: R(-0.1, 0.1) });
+      for (let k = 0; k < 2; k++) { const x2 = x + R(-0.7, 0.7), z2 = z + R(-0.7, 0.7); if (inCave(x2, z2, 0.4)) stal.push({ x: x2, z: z2, sx: R(0.14, 0.26), sy: big * R(0.3, 0.6), sz: R(0.14, 0.26), ry: R(0, TAU) }); } }   // smaller ones at its foot
     for (let i = 0; i < Math.round(r.r * 1.4); i++) { const a = R(0, TAU), d = r.r * R(0.3, 0.95), x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d; if (!inCave(x, z, 0.3)) continue;
       small.push({ x, y: 0.08, z, sx: R(0.12, 0.35), sy: R(0.08, 0.2), sz: R(0.12, 0.35), ry: R(0, TAU) }); }
   }
-  g.add(many(new THREE.ConeGeometry(1, 1, 7, 2).translate(0, 0.5, 0), caveRockMat(0x7a7064), stal));
-  g.add(rocks(small, caveRockMat(0x6e665c)));
+  g.add(many(STALAG, scanRockMat(0x8a7e70, P.rockP, 's'), stal));
+  g.add(rocks(small, wallMat));
   const pools = [];   // light on the floor, filled in as things are placed
   // glowing crystals: two clusters against the wall of every chamber (blue and violet); their light is the bloom and a pool
   const cry = [], cols = [];
   D.rooms.forEach((r, i) => { for (let k = 0; k < 2; k++) { const a = i * 2.3 + k * 2.9, d = r.r * 0.86, cx = r.x + Math.cos(a) * d, cz = r.z + Math.sin(a) * d; if (!inCave(cx, cz, 0.2)) continue;
     const col = (i + k) % 2 ? 0xb07aff : 0x6ad0ff; pools.push({ x: cx, z: cz, r: 3.2, col: new THREE.Color(col).multiplyScalar(0.2).toArray(), flick: 0 });
+    lightSrc.push({ x: cx, y: 1.2, z: cz, col, i: 4.5, dist: 10, flick: 0 });
     for (let n = 0; n < 5; n++) { cry.push({ x: cx + R(-0.6, 0.6), z: cz + R(-0.6, 0.6), s: R(0.4, 1.1), rx: R(-0.5, 0.5), ry: R(0, TAU), rz: R(-0.5, 0.5) }); cols.push(col); } } });
-  { const m = many(new THREE.OctahedronGeometry(0.5, 0).scale(0.35, 1.6, 0.35).translate(0, 0.6, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), cry, false), c = new THREE.Color();
+  { const cm = new THREE.MeshBasicMaterial({ color: 0xffffff });   // dim at the foot, blazing at the tip
+    cm.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vH = position.y;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= 0.35 + 1.1 * smoothstep(0.0, 1.4, vH);'); };
+    cm.customProgramCacheKey = () => 'caveCrystal';
+    const m = many(new THREE.OctahedronGeometry(0.5, 0).scale(0.35, 1.6, 0.35).translate(0, 0.6, 0), cm, cry, false), c = new THREE.Color();
     cols.forEach((col, i) => m.setColorAt(i, c.set(col).multiplyScalar(1.5))); g.add(m); }
   // torches: beside the far end of every tunnel, against its wall
   const torches = D.tunnels.map(t => { const dx = t.x2 - t.x1, dz = t.z2 - t.z1, L = Math.hypot(dx, dz), side = t.w / 2 - 0.35; return [t.x2 - dx / L * 1.2 - dz / L * side, t.z2 - dz / L * 1.2 + dx / L * side]; });
-  const fire = (x, z, y, rate, scale, pool = 5.5) => { out.emitters.push({ type: 'fire', zone: Z, pos: new THREE.Vector3(x, y, z), rate, scale }); pools.push({ x, z, r: pool, col: [0.3, 0.14, 0.04], flick: 1 }); };
+  const fire = (x, z, y, rate, scale, pool = 5.5, light = 7) => { out.emitters.push({ type: 'fire', zone: Z, pos: new THREE.Vector3(x, y, z), rate, scale }); pools.push({ x, z, r: pool, col: [0.3, 0.14, 0.04], flick: 1 });
+    if (light) lightSrc.push({ x, y: y + 0.3, z, col: 0xff9348, i: light * 1.4, dist: pool * 2.9, flick: 1 }); };
   for (const [x, z] of torches) fire(x, z, 1.65, 22, 0.5, 4.8);
   g.add(many(new THREE.CylinderGeometry(0.05, 0.07, 1.6, 6).translate(0, 0.8, 0), new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.9 }), torches.map(([x, z]) => ({ x, z }))));
   const props = { wood: [], stone: [], bone: [], skull: [], cloth: [] };   // collected, then drawn as one instanced mesh each
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 0.85 }), stoneMat = caveRockMat(0x5a524a);
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 0.85 }), stoneMat = scanRockMat(0x6a6058, P.rockP, 'b');   // cut stone (altar, coffins, plinths): the scanned rock too
   // ---- the shrine: the cultists' altar with candles and a purple rune on the floor (red rings mean the boss is about to hit)
   const sh = room('shrine');
   if (sh) {
   props.stone.push({ x: sh.x + 2, y: 0.45, z: sh.z - 4, sx: 2.2, sy: 0.9, sz: 1.1 });
   for (let i = 0; i < 5; i++) out.emitters.push({ type: 'fire', zone: Z, pos: new THREE.Vector3(sh.x + 1.2 + i * 0.4, 1.0, sh.z - 4 + R(-0.3, 0.3)), rate: 6, scale: 0.18 });
-  pools.push({ x: sh.x + 2, z: sh.z - 4, r: 3.5, col: [0.24, 0.12, 0.035], flick: 1 });
+  pools.push({ x: sh.x + 2, z: sh.z - 4, r: 3.5, col: [0.24, 0.12, 0.035], flick: 1 }); lightSrc.push({ x: sh.x + 2, y: 1.4, z: sh.z - 4, col: 0xffa060, i: 5, dist: 9, flick: 1 });
   const rune = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.45, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7a3aa8).multiplyScalar(1.2), transparent: true, opacity: 0.35, depthWrite: false }));
   rune.position.set(sh.x, 0.05, sh.z); g.add(rune);
   }
@@ -92,8 +204,13 @@ export function buildCave(out, D = CAVE) {
     for (const s of [-0.45, 0.45]) rail.push({ x: (t.x1 + t.x2) / 2 - uz * s, y: 0.08, z: (t.z1 + t.z2) / 2 + ux * s, sx: 0.06, sy: 0.05, sz: L, ry: Math.atan2(ux, uz) });
     for (let k = 1.5; k < L - 1; k += 3.2) for (const s of [-1, 1]) { const off = (t.w / 2 - 0.2) * s; props.wood.push({ x: t.x1 + ux * k - uz * off, y: 1.2, z: t.z1 + uz * k + ux * off, sx: 0.22, sy: 2.4, sz: 0.22 }); } }   // props
   g.add(many(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x6a6460, roughness: 0.4, metalness: 0.8 }), rail, false));
-  if (mi) props.wood.push({ x: mi.x + 2, y: 0.55, z: mi.z - 1, sx: 1.2, sy: 0.8, sz: 1.8, ry: 0.4 });   // the cart
-  if (mi) for (const a of [0.8, 2.6, 4.4]) fire(mi.x + Math.cos(a) * mi.r * 0.8, mi.z + Math.sin(a) * mi.r * 0.8, 1.4, 10, 0.3, 3.5);
+  // the game's own props (already loaded with it; propInstance clones share their shapes and materials), where they fit
+  const prop = (type, x, z, ry = R(0, TAU), s = 1) => { const o = propInstance(type, x, z, ry, s); if (o) { o.traverse(c => { if (c.isMesh) { c.castShadow = false; c.receiveShadow = true; } }); g.add(o); } return !!o; };
+  if (mi && !prop('cart', mi.x + 2, mi.z - 1, 0.4, 0.9)) props.wood.push({ x: mi.x + 2, y: 0.55, z: mi.z - 1, sx: 1.2, sy: 0.8, sz: 1.8, ry: 0.4 });   // the cart
+  if (mi) for (const [a, t] of [[1.6, 'crate'], [1.85, 'crate'], [3.4, 'barrel'], [3.6, 'barrel'], [5.4, 'crate']]) prop(t, mi.x + Math.cos(a) * mi.r * 0.72, mi.z + Math.sin(a) * mi.r * 0.72);
+  { const dn = room('den'); if (dn) { prop('deer_carcass', dn.x - 2, dn.z + 2.5, 0.8); prop('deer_carcass', dn.x + 3.5, dn.z - 2, 2.6, 0.9); } }
+  { const ns = room('nest'); if (ns) prop('deer_carcass', ns.x + 1.5, ns.z - 2, 4.1, 0.85); }
+  if (mi) for (const a of [0.8, 2.6, 4.4]) fire(mi.x + Math.cos(a) * mi.r * 0.8, mi.z + Math.sin(a) * mi.r * 0.8, 1.4, 10, 0.3, 3.5, 4);
   // ---- the lake: a flooded chamber you wade through
   const lk = room('lake');
   if (lk) {
@@ -104,7 +221,7 @@ export function buildCave(out, D = CAVE) {
   // ---- the grotto: glowing mushrooms in clumps, and drifting spores
   const gr = room('grotto'), stems = [], caps = [];
   if (gr) for (let c = 0; c < 9; c++) { const a = R(0, TAU), d = R(gr.r * 0.4, gr.r * 0.9), cx = gr.x + Math.cos(a) * d, cz = gr.z + Math.sin(a) * d; if (!inCave(cx, cz, 0.4)) continue;
-    pools.push({ x: cx, z: cz, r: 2.6, col: [0.04, 0.18, 0.15], flick: 0 });
+    pools.push({ x: cx, z: cz, r: 2.6, col: [0.04, 0.18, 0.15], flick: 0 }); if (c % 2 === 0) lightSrc.push({ x: cx, y: 0.9, z: cz, col: 0x3ae0b8, i: 2.6, dist: 7, flick: 0 });
     for (let n = 0; n < 6; n++) { const x = cx + R(-0.7, 0.7), z = cz + R(-0.7, 0.7), h = R(0.25, 0.9); stems.push({ x, z, sx: 0.06 + h * 0.06, sy: h, sz: 0.06 + h * 0.06 }); caps.push({ x, y: h, z, sx: 0.18 + h * 0.3, sy: 0.12 + h * 0.12, sz: 0.18 + h * 0.3 }); } }
   g.add(many(new THREE.CylinderGeometry(1, 1.2, 1, 6).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: 0xc8c0b0, roughness: 0.8 }), stems, false));
   g.add(many(new THREE.SphereGeometry(1, 10, 6, 0, TAU, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x2aa890).multiplyScalar(0.85) }), caps, false));
@@ -112,10 +229,12 @@ export function buildCave(out, D = CAVE) {
   // ---- the forge: the cultists' fire pit ringed with stones, anvils, banners on the walls
   const fo = room('forge');
   if (fo) {
-  for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; props.stone.push({ x: fo.x + Math.cos(a) * 1.6, y: 0.2, z: fo.z + Math.sin(a) * 1.6, sx: 0.45, sy: 0.4, sz: 0.45, ry: a }); }
+  { const ring = []; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + R(-0.08, 0.08); ring.push({ x: fo.x + Math.cos(a) * 1.65, y: 0.18, z: fo.z + Math.sin(a) * 1.65, sx: R(0.32, 0.42), sy: R(0.24, 0.34), sz: R(0.3, 0.4), ry: R(0, TAU) }); } g.add(rocks(ring, scanRockMat(0x4a4038, P.rockP, 'w'))); }   // the pit's ring of stones
   for (let i = 0; i < 3; i++) out.emitters.push({ type: 'fire', zone: Z, pos: new THREE.Vector3(fo.x + R(-0.4, 0.4), 0.25, fo.z + R(-0.4, 0.4)), rate: 30, scale: 1.0 });
-  pools.push({ x: fo.x, z: fo.z, r: 8, col: [0.42, 0.17, 0.04], flick: 1 });
-  for (const a of [1.2, 3.9]) props.stone.push({ x: fo.x + Math.cos(a) * 5, y: 0.45, z: fo.z + Math.sin(a) * 5, sx: 0.6, sy: 0.9, sz: 1.2, ry: a });   // anvils
+  pools.push({ x: fo.x, z: fo.z, r: 8, col: [0.42, 0.17, 0.04], flick: 1 }); lightSrc.push({ x: fo.x, y: 1.4, z: fo.z, col: 0xff7a2a, i: 10, dist: 15, flick: 1 });
+  out.emitters.push({ type: 'ember', zone: Z, pos: new THREE.Vector3(fo.x, 0.6, fo.z), rate: 7 });
+  for (const a of [1.2, 3.9]) if (!prop('anvil', fo.x + Math.cos(a) * 5, fo.z + Math.sin(a) * 5, a)) props.stone.push({ x: fo.x + Math.cos(a) * 5, y: 0.45, z: fo.z + Math.sin(a) * 5, sx: 0.6, sy: 0.9, sz: 1.2, ry: a });   // anvils
+  for (const [a, t] of [[2.4, 'barrel'], [2.6, 'barrel'], [5.2, 'crate'], [5.5, 'barrel']]) prop(t, fo.x + Math.cos(a) * fo.r * 0.78, fo.z + Math.sin(a) * fo.r * 0.78);
   }
   for (const [rid, n] of [['forge', 4], ['shrine', 3], ['hall', 2], ['gate', 2]]) { const r = room(rid); if (!r) continue;
     for (let i = 0; i < n; i++) { const a = i / n * TAU + 0.6, x = r.x + Math.cos(a) * (r.r - 0.55), z = r.z + Math.sin(a) * (r.r - 0.55); if (!inCave(x, z, 0.1)) continue;
@@ -124,7 +243,7 @@ export function buildCave(out, D = CAVE) {
   const th = room('throne');
   if (th) {
   for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.5, x = th.x + Math.cos(a) * th.r * 0.82, z = th.z + Math.sin(a) * th.r * 0.82;
-    props.stone.push({ x, y: 0.5, z, sx: 0.5, sy: 1.0, sz: 0.5 }); fire(x, z, 1.15, 26, 0.65, 6.5); }
+    props.stone.push({ x, y: 0.5, z, sx: 0.5, sy: 1.0, sz: 0.5 }); fire(x, z, 1.15, 26, 0.65, 6.5, 9); out.emitters.push({ type: 'ember', zone: Z, pos: new THREE.Vector3(x, 1.2, z), rate: 1.5 }); }
   for (const r of [th.r * 0.55, th.r * 0.6]) { const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.08, r, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xb08a3a).multiplyScalar(1.1), transparent: true, opacity: 0.45, depthWrite: false })); ring.position.set(th.x, 0.05, th.z); g.add(ring); }
   const thr = [];
   for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.3; thr.push({ x: th.x + 9.5 + Math.cos(a) * 1.6, y: R(0.8, 1.6), z: th.z + Math.sin(a) * 2.4, sx: R(0.9, 1.3), sy: R(1.6, 2.6), sz: R(0.8, 1.1), ry: R(0, TAU) }); }
@@ -135,12 +254,21 @@ export function buildCave(out, D = CAVE) {
   // draw the collected props, one instanced mesh each
   g.add(many(new THREE.BoxGeometry(1, 1, 1), woodMat, props.wood));
   g.add(many(new THREE.BoxGeometry(1, 1, 1), stoneMat, props.stone));
-  g.add(many(new THREE.CylinderGeometry(0.035, 0.03, 0.55, 5).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xc8bea8, roughness: 0.8 }), props.bone, false));
-  g.add(many(new THREE.SphereGeometry(0.13, 8, 6).scale(1, 0.85, 1.15), new THREE.MeshStandardMaterial({ color: 0xd8ceb8, roughness: 0.7 }), props.skull, false));
+  g.add(many(new THREE.CylinderGeometry(0.035, 0.03, 0.55, 5).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8a8272, roughness: 0.85 }), props.bone, false));   // old, dirty bone (19 Nov 2026: was near white, stark in the dark)
+  g.add(many(new THREE.SphereGeometry(0.13, 8, 6).scale(1, 0.85, 1.15), new THREE.MeshStandardMaterial({ color: 0x9c9482, roughness: 0.8 }), props.skull, false));
   g.add(many(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x5a1418, roughness: 0.9, side: THREE.DoubleSide }), props.cloth, false));
   // the way out: daylight falling in at the mouth
   const E = D.exit;
-  pools.push({ x: E.x + 1, z: E.z, r: 5, col: [0.3, 0.29, 0.24], flick: 0 });
+  pools.push({ x: E.x + 1, z: E.z, r: 5, col: [0.3, 0.29, 0.24], flick: 0 }); lightSrc.push({ x: E.x + 1.5, y: 3, z: E.z, col: 0xe6ecff, i: 7, dist: 14, flick: 0 });
+  // shafts of pale light through cracks in the ceiling, with dust drifting in them, in the bigger open chambers
+  const shaftList = [];
+  for (const rid of ['hall', 'crossing', 'gallery', 'hub', 'pool', 'ossuary']) { const r = room(rid); if (!r) continue;
+    const x = r.x + R(-0.3, 0.3) * r.r, z = r.z + R(-0.3, 0.3) * r.r, rr = R(1.0, 1.4); shaftList.push({ x, z, r: rr });
+    pools.push({ x, z, r: rr * 1.9, col: [0.1, 0.12, 0.15], flick: 0 }); lightSrc.push({ x, y: 4, z, col: 0xc4d4ff, i: 6, dist: 13, flick: 0 });
+    out.emitters.push({ type: 'motes', zone: Z, pos: new THREE.Vector3(x, 0, z), rate: 2.2, r: rr }); }
+  { const m = shafts(shaftList, uTime); if (m) g.add(m); }
+
+  for (const q of pools) q.col = q.col.map(v => v * 0.55);   // (19 Nov 2026: the real lights do most of it now)
   g.add(lightPools(pools, uTime));
   const glow = new THREE.Mesh(new THREE.CircleGeometry(1.4, 24).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0x000000, transparent: true, opacity: 0.4 })); glow.position.set(E.x, 0.06, E.z); g.add(glow);
   const pick = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(E.x, 1.5, E.z); g.add(pick);
@@ -148,6 +276,7 @@ export function buildCave(out, D = CAVE) {
   // see-through overlays (light pools, water, rune rings, the exit's glow) must stay out of the ambient-occlusion pass,
   // or it treats them as solid floor and darkens everything round them
   g.traverse(o => { if (o.isMesh && o.material?.transparent) (out.noAO ||= []).push(o); });
+  g.userData.tick = caveLights(g, lightSrc);   // src/main.js calls it every frame while you're in here, with the camera's focus
   g.visible = false;
   return g;
 }

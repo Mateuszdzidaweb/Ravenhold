@@ -238,7 +238,7 @@ const DG_CODE = { ice: () => import('./render/dungeons/glacier-interior.js').the
 const dungeonCode = theme => dgCode[theme] ||= DG_CODE[theme === 'ice' ? 'ice' : 'cave']();
 async function ensureDungeon(key) { if (world.dg[key]) return world.dg[key];
   const D = DUNGEONS[key], build = await dungeonCode(D.theme); if (world.dg[key]) return world.dg[key];
-  const o = { emitters, pickables: world.pickables, uTime: shared.uTime, motesPos: motes.pos }, g = build(o, D);
+  const o = { emitters, pickables: world.pickables, uTime: shared.uTime, motesPos: motes.pos, tex: T }, g = build(o, D);   // tex: the wilds' photo scans, which the cave shares
   world.dg[key] = g; if (key === 'cave') world.cave = g; if (o.glacierObj) world.glacierObj = o.glacierObj; scene.add(g);
   (scene.userData.noAO ||= []).push(...(o.noAO || []));
   if (D.theme !== 'ice') emitters.push({ type: 'motes', zone: key, pos: motes.pos, rate: 9 });   // dust drifting in the torchlight round the hero
@@ -869,6 +869,7 @@ function frame(now = performance.now()) {
   fitSunShadow(camTarget, sunOff);
   applyLighting(dt);
   motes.pos.copy(camTarget);
+  { const dg = world.dg[myZone]; if (dg?.visible) dg.userData.tick?.(dt, camTarget); }   // a dungeon's own per-frame work (the cave's lights follow the hero)
 
   // entities
   townPortals.update(camera); if (tpCasting > 0) tpCasting = Math.max(0, tpCasting - dt);

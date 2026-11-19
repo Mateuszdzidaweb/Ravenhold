@@ -7,7 +7,7 @@ import * as THREE from 'three';
 
 export function createLighting(game) {   // (not indented: multi-line template strings stay as they were)
 // ------------------------------------------------------------------ lighting
-const C = h => new THREE.Color(h);
+const C = h => new THREE.Color(h), BLACK = new THREE.Color(0x000000);
 const DAY = Object.fromEntries(Object.entries(THEME.day).map(([k, v]) => [k, typeof v === 'number' && v > 255 ? C(v) : v]));
 const NIGHT = Object.fromEntries(Object.entries(THEME.night).map(([k, v]) => [k, typeof v === 'number' && v > 255 ? C(v) : v]));
 for (const k of ['sun', 'hemiS', 'hemiG', 'fog']) { DAY[k] = C(THEME.day[k]); NIGHT[k] = C(THEME.night[k]); }
@@ -52,11 +52,11 @@ function applyLighting(dt) {
   game.sun.castShadow = !dgz || glacier;   // no sun in a cave: don't draw its shadow either (the switch recompiles shaders, hidden by the loading screen); the glacier is open to the sky
   game.hemi.intensity = inside ? 0.5 : mixS('hemiI');
   if (inside) { game.hemi.color.set(0xffd0a0); game.hemi.groundColor.set(0x2a1a10); }
-  if (dgz && !glacier) { game.hemi.color.set(0xb0a898); game.hemi.groundColor.set(0x3a2e24); game.hemi.intensity = 2.0; }   // the cave: cold, even light from above (no light sources of its own)
+  if (dgz && !glacier) { game.hemi.color.set(0x8c96a8); game.hemi.groundColor.set(0x2a2018); game.hemi.intensity = 2.6; }   // the cave: a dim cold light from above; its torches, braziers and crystals do the rest (19 Nov 2026: real lights, cave-interior.js caveLights; was an even 2.0)
   if (glacier) { game.sun.intensity = 1.9; game.sun.color.set(0xdce8ff); game.hemi.color.set(0x8aa8d0); game.hemi.groundColor.set(0x1c2838); game.hemi.intensity = 0.85; }   // the glacier: cold blue dusk, bright snow on dark rock
-  game.scene.environmentIntensity = dgz ? 0.35 : inside ? 0.06 : mixS('env');
+  game.scene.environmentIntensity = dgz ? (glacier ? 0.35 : 0.15) : inside ? 0.06 : mixS('env');
   mixC(game.fog.color, 'fog'); if (inside) game.fog.color.set(glacier ? 0x4a6078 : 0x000000);   // the glacier: blue-grey haze
-  game.scene.background = inside && !glacier ? new THREE.Color(0x000000) : game.fog.color;
+  game.scene.background = inside && !glacier ? BLACK : game.fog.color;   // (one colour, not a new one every frame)
   document.body.classList.toggle('zone-bright', glacier);   // white snow: chat lines get a dark backing (style.css)
   game.fog.near = glacier ? 32 : THEME.fogRange[0]; game.fog.far = glacier ? 88 : THEME.fogRange[1];   // the glacier: blue haze that deepens down the chasms
   game.renderer.toneMappingExposure = glacier ? 0.92 : dgz ? 1.55 : inside ? 1.4 : mixS('exp');

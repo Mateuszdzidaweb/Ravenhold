@@ -2,7 +2,8 @@
 // (map editor phase 3) it builds any dungeon with the 'cave' theme (shared/maps/dungeons.json): the furnishings of the
 // Hollow Deep's named chambers (shrine, catacomb, mine, lake, grotto, forge, throne...) appear where a room has that id.
 // Light on purpose (PERFORMANCE.md): the walls are one instanced mesh of rocks, the floor one textured plane in the
-// cave's shape, decorations a few more instanced meshes; no lights of their own (torches are particle emitters).
+// cave's shape, decorations a few more instanced meshes; torches are particle emitters, and since 19 Nov 2026 six real
+// lights follow the light sources nearest the hero (cave-interior.js caveLights).
 // The cave is only built the first time someone goes in, from src/render/dungeons/cave-interior.js (17 Nov 2026: loaded
 // then too, not with the game); this file keeps the mouth and the helpers both dungeon themes use.
 import * as THREE from 'three';

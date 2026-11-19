@@ -443,7 +443,7 @@ export class Effects {
       this.add.spawn(p.x + R(-14, 14), R(0.4, 3.5), p.z + R(-14, 14), R(-0.3, 0.3), R(-0.05, 0.25), R(-0.3, 0.3), R(3, 6), R(0.08, 0.16), 0.02, c, [c[0], c[1], c[2], 0]);
     } else if (e.type === 'motes') {
       // sunlit dust drifting around the camera focus
-      this.add.spawn(p.x + R(-12, 12), R(0.3, 4), p.z + R(-12, 12), R(-0.15, 0.15), R(-0.05, 0.1), R(-0.15, 0.15), R(4, 8), 0.05, 0.05, [1, 0.92, 0.75, 0.55], [1, 0.9, 0.7, 0]);
+      const r = e.r || 12; this.add.spawn(p.x + R(-r, r), R(0.3, 4), p.z + R(-r, r), R(-0.15, 0.15), R(-0.05, 0.1), R(-0.15, 0.15), R(4, 8), 0.05, 0.05, [1, 0.92, 0.75, 0.55], [1, 0.9, 0.7, 0]);   // r: how far round (the cave's light shafts: their own width)
     } else if (e.type === 'snow') {   // flakes falling and drifting, round the emitter (Frostfang Glacier, its cave mouth)
       const r = e.r || 14; this.norm.spawn(p.x + R(-r, r), R(5, 9), p.z + R(-r, r), R(-0.9, -0.3), R(-1.6, -1.0), R(-0.3, 0.3), R(4, 6.5), R(0.05, 0.11), 0.05, [1, 1, 1, 0.95], [0.92, 0.96, 1, 0]);
     } else if (e.type === 'gust') {   // snow blown low along the ground by the wind (Frostfang Glacier)
