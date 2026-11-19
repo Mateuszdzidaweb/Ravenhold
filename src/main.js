@@ -329,6 +329,9 @@ function fitSunShadow(focus, off) {
   sun.target.position.set(focus.x, 0, focus.z).addScaledVector(SH.r, Math.round(lx / tx) * tx - lx).addScaledVector(SH.u, Math.round(ly / ty) * ty - ly);
   sun.position.copy(sun.target.position).add(off);
 }
+// the glacier's sun (19 Nov 2026): low and on the far side, so shadows stretch towards the camera where you can see them
+// (the day's sun stands behind the camera there, and its shadows hid behind what cast them)
+const ICE_SUN = new THREE.Vector3(-36, 23, -5);
 const SUN_DAY = new THREE.Vector3(...THEME.sunDir), SUN_NIGHT = new THREE.Vector3(...(DARKHUD ? [24, 40, 14] : [26, 50, -18])), sunOff = new THREE.Vector3();
 sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.04; sun.shadow.radius = THEME.shadowRadius;
 scene.add(sun, sun.target);
@@ -866,6 +869,7 @@ function frame(now = performance.now()) {
   camera.lookAt(camTarget.x, camTarget.y + (PERSP ? 0.6 : 0), camTarget.z);
   // sun follows focus so the shadow map stays sharp around the hero
   if (CYCLE) sunFor(dayHour); else sunOff.copy(SUN_DAY).lerp(SUN_NIGHT, night);
+  if (DGN(myZone)?.theme === 'ice') sunOff.copy(ICE_SUN);   // the glacier's own low sun, whatever the hour (19 Nov 2026)
   fitSunShadow(camTarget, sunOff);
   applyLighting(dt);
   motes.pos.copy(camTarget);

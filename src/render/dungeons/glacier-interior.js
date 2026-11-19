@@ -7,7 +7,67 @@ import { drawDungeon, inPoly, insideShape } from '../../../shared/dshape.js';
 import { many, lightPools } from '../cave.js';
 import { modelCharacter } from '../models.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { R, TAU, placeIn, BOX, SHARD, ROCK, SNOWROCK, rockMat, PINE, hash, noise, iceMat, chunked } from '../glacier.js';
+import { R, TAU, placeIn, BOX, SHARD, ROCK, SNOWROCK, rockMat as plainRockMat, PINE, hash, noise, iceMat as plainIceMat, chunked } from '../glacier.js';
+import { propInstance } from '../models.js';
+
+// ---------------------------------------------------------------- the new look (19 Nov 2026, the user: improve the frost
+// dungeon too). It was pale and flat: snow with no texture, low-poly boulders in flat colours, a soft blue light that
+// washed the shadows out. Now (Dark fantasy; PERFORMANCE.md has the numbers):
+//  - light: a low, warm winter sun and a dim blue sky light, so the sun's shadows lie deep blue on the snow (lighting.js);
+//  - snow: wind ripples and grain in a small normal map made here (no download), so the low sun picks them out;
+//  - rock: the wilds' photographed rock (shared with them) projected from three sides onto the cliffs, crags and boulders,
+//    the snow on their tops kept white;
+//  - ice: dark blue at the foot, bright at the tips, a pale rim where it turns away from you;
+//  - the Ice Gate: a frozen camp (a tent, crates, a barrel) round a campfire, the one warm light in the glacier.
+const TILE_ROCK = 5.0;
+// wind-rippled snow, 256 px, tiling: ripples bent by a slower wave, and grain; its normals packed into a texture
+function snowNormals() {
+  const N = 256, h = new Float32Array(N * N), grain = new Float32Array(64 * 64);
+  for (let i = 0; i < grain.length; i++) grain[i] = Math.random();
+  const gv = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, a = (i, j) => grain[((j & 63) * 64) + (i & 63)];
+    return (a(xi, yi) * (1 - fx) + a(xi + 1, yi) * fx) * (1 - fy) + (a(xi, yi + 1) * (1 - fx) + a(xi + 1, yi + 1) * fx) * fy; };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = i / N, v = j / N;
+    const rip = Math.sin(TAU * (u * 2 + v * 7) + 1.6 * Math.sin(TAU * (u * 3 - v * 1)) + 0.8 * Math.sin(TAU * (v * 2 + u * 1)));
+    h[j * N + i] = 0.55 * Math.pow(0.5 + 0.5 * rip, 1.6) + 0.35 * gv(u * 64, v * 64) + 0.12 * gv(u * 16, v * 16); }
+  const data = new Uint8Array(N * N * 4), at = (i, j) => h[((j + N) % N) * N + ((i + N) % N)];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const dx = (at(i + 1, j) - at(i - 1, j)) * 2.2, dy = (at(i, j + 1) - at(i, j - 1)) * 2.2, l = Math.hypot(dx, dy, 1), k = (j * N + i) * 4;
+    data[k] = (-dx / l * 0.5 + 0.5) * 255; data[k + 1] = (-dy / l * 0.5 + 0.5) * 255; data[k + 2] = (1 / l * 0.5 + 0.5) * 255; data[k + 3] = 255; }
+  const t = new THREE.DataTexture(data, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+// the rock scan projected from three sides, as GLSL: c = the scan's colour at world position p with world normal n
+const TRI_GLSL = `vec3 triRock(sampler2D t, vec3 p, vec3 n) { vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z; vec3 q = p / ${TILE_ROCK.toFixed(1)};
+  vec3 c = texture2D(t, q.zy).rgb * w.x + texture2D(t, q.xz).rgb * w.y + texture2D(t, q.xy).rgb * w.z; return mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 0.15) * 6.4; }`;
+// snow-capped rock (the SNOWROCK shape's vertex colours say where the snow lies): the scan on the rock, the snow left white
+function rockMat(P) {
+  const m = plainRockMat(); if (!P) return m;
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uRock = { value: P.map };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;').replace('#include <begin_vertex>', `#include <begin_vertex>
+  { mat4 mm = modelMatrix;
+  #ifdef USE_INSTANCING
+    mm = mm * instanceMatrix;
+  #endif
+    vWp = (mm * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(mm) * objectNormal); }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRock; varying vec3 vWp; varying vec3 vWn;\n' + TRI_GLSL)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  { float rk = 1.0 - smoothstep(0.45, 0.8, dot(vColor.rgb, vec3(0.333))); diffuseColor.rgb *= mix(vec3(1.0), triRock(uRock, vWp, normalize(vWn)) * 1.15, rk); }`);
+  };
+  m.customProgramCacheKey = () => 'iceRock'; return m;
+}
+// ice: deep blue at the foot, bright at the tips (the SHARD shape stands 0 to 1.8 high), a pale rim where it turns away
+function iceMat(hex, o = {}) {
+  const m = plainIceMat(hex, o);
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vIceY;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vIceY = position.y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vIceY;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n  float iy = smoothstep(0.0, 1.8, vIceY); diffuseColor.rgb *= 0.45 + 0.75 * iy;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  { float fr = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0); totalEmissiveRadiance += vec3(0.55, 0.8, 1.0) * (fr * 0.55 + iy * 0.12); }`);
+  };
+  m.customProgramCacheKey = () => 'iceShard'; return m;
+}
+
 
 // ---------------------------------------------------------------- the glacier
 // the floor: packed snow over the walkable ground, the lake's blue ice with cracks, open water black-blue, the crevasse
@@ -166,20 +226,27 @@ function objectives(g, out, G) {
 export function buildGlacier(out, G = GLACIER) {
   const g = new THREE.Group(); g.name = G.key; const B = G.bounds, uTime = out.uTime || { value: 0 }, inGlacier = G.inside, place = placeIn(G), Z = G.key;
   const T = terrain(G);
+  const P = out.tex?.rockP, snowN = snowNormals();
   const landMat = new THREE.MeshStandardMaterial({ map: floorTexture(G), vertexColors: true, roughness: 0.75, metalness: 0.02 });
   // detail no texture could hold at this size, worked out per pixel from the world position: grain and banding in the rock
   // faces, soft unevenness in the snow, and glints: a few specks of snow that catch the light and twinkle
   landMat.onBeforeCompile = sh => {
-    sh.uniforms.uTime = uTime;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.uniforms.uTime = uTime; sh.uniforms.uSnowN = { value: snowN }; sh.uniforms.uRock = { value: P?.map || snowN };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWp; uniform float uTime;
+      varying vec3 vWp; varying vec3 vWn; uniform float uTime; uniform sampler2D uSnowN; uniform sampler2D uRock;
+      ${TRI_GLSL}
       float gH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float gN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gH(i), gH(i + vec2(1, 0)), f.x), mix(gH(i + vec2(0, 1)), gH(i + vec2(1, 1)), f.x), f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       float rk = 1.0 - smoothstep(0.4, 0.75, dot(vColor.rgb, vec3(0.333)));
       float n1 = gN(vWp.xz * 0.9 + vWp.y * 0.6), n2 = gN(vWp.xz * 3.7 - vWp.y * 2.9), n3 = gN(vWp.xz * 0.25);
-      diffuseColor.rgb *= mix(0.93 + 0.12 * n1 + 0.06 * n3, 0.62 + 0.42 * n1 * (0.6 + 0.8 * n2) + 0.12 * sin(vWp.y * 7.0 + n1 * 6.0), rk);`)
+      diffuseColor.rgb *= mix(0.93 + 0.12 * n1 + 0.06 * n3, 0.62 + 0.42 * n1 * (0.6 + 0.8 * n2) + 0.12 * sin(vWp.y * 7.0 + n1 * 6.0), rk);
+      ${P ? 'if (rk > 0.02) diffuseColor.rgb *= mix(vec3(1.0), triRock(uRock, vWp, normalize(vWn)), rk * 0.9);' : ''}   // the photographed rock on the cliffs`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { float sn = (1.0 - rk) * smoothstep(0.5, 0.9, normalize(vWn).y);   // wind ripples and grain in the snow, which the low sun picks out
+        vec3 a = texture2D(uSnowN, vWp.xz / 5.5).xyz * 2.0 - 1.0, b = texture2D(uSnowN, vWp.xz / 1.9 + 0.37).xyz * 2.0 - 1.0;
+        vec3 d = vec3(a.x + b.x * 0.5, 0.0, -(a.y + b.y * 0.5)) * 0.55 * sn; normal = normalize(normal + (viewMatrix * vec4(d, 0.0)).xyz); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec2 c = vWp.xz * 7.0, ci = floor(c); float h = gH(ci); vec2 o = vec2(gH(ci + 17.0), gH(ci + 31.0)) * 0.6 + 0.2;
         float d = length(fract(c) - o), tw = 0.5 + 0.5 * sin(uTime * (2.0 + h * 3.0) + h * 60.0);
@@ -201,8 +268,9 @@ export function buildGlacier(out, G = GLACIER) {
     // frosted dead pines: thin on the cliff tops, a forest on the slopes far below the ledges
     if (d > 2.5 && ((h > 1 && Math.random() < 0.035) || (h < -7 && d > 5 && Math.random() < 0.045))) pines.push({ x: px + R(-0.5, 0.5), y: h - 0.2, z: pz + R(-0.5, 0.5), s: h > 0 ? R(5, 9.5) : Math.min(R(5, 9.5), -h - 1.5), rx: R(-0.06, 0.06), ry: R(0, TAU), rz: R(-0.06, 0.06) });   // down in the chasms their tops stay below the path
   }
-  chunked(SNOWROCK, rockMat(), rocks, g, c => c.setHSL(0.6, R(0.05, 0.15), R(0.75, 0.95)));
-  chunked(SNOWROCK, rockMat(), crags, g, c => c.setHSL(0.6, R(0.05, 0.12), R(0.6, 0.85)));
+  const rockM = rockMat(P);
+  chunked(SNOWROCK, rockM, rocks, g, c => c.setHSL(0.6, R(0.05, 0.15), R(0.75, 0.95)));
+  chunked(SNOWROCK, rockM, crags, g, c => c.setHSL(0.6, R(0.05, 0.12), R(0.6, 0.85)));
   chunked(SHARD, iceMat(0xffffff), shards, g, c => c.setHSL(R(0.53, 0.58), R(0.5, 0.8), R(0.45, 0.72)));
   const pineMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), pineTint = c => c.setHSL(0.6, 0.1, R(0.6, 1));
   chunked(PINE, pineMat, pines.filter(p => p.y > 0), g, pineTint); chunked(PINE, pineMat, pines.filter(p => p.y <= 0), g, pineTint, false);   // down in the chasms their shadows fall on nothing you see
@@ -216,13 +284,14 @@ export function buildGlacier(out, G = GLACIER) {
   // ---- every place gets its furniture: clusters of ice crystals, snow-capped rocks, tall crystal spikes,
   // kept off the middle so fights have room
   const clusters = [], boulders = [];
+  const gt = place('gate'), clearOfCamp = (x, z) => !gt || Math.hypot(x - (gt.x - 2.5), z - (gt.z + 4)) > 4;   // the Ice Gate's camp keeps its ground
   for (const r of [...G.rooms, ...(G.polys || [])]) { const arena = r.id === 'throne', n = Math.round(r.r * (arena ? 0.7 : 0.9));
-    for (let i = 0; i < n; i++) { const a = R(0, TAU), d = r.r * (arena ? R(0.8, 0.95) : R(0.45, 0.9)), x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d; if (!inGlacier(x, z, 0.8)) continue; const k = Math.random();
+    for (let i = 0; i < n; i++) { const a = R(0, TAU), d = r.r * (arena ? R(0.8, 0.95) : R(0.45, 0.9)), x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d; if (!inGlacier(x, z, 0.8) || !clearOfCamp(x, z)) continue; const k = Math.random();
       if (k < 0.65) for (let j = 0; j < 4; j++) clusters.push({ x: x + R(-0.5, 0.5), y: -0.1, z: z + R(-0.5, 0.5), s: R(0.45, 1.1), rx: R(-0.5, 0.5), ry: R(0, TAU), rz: R(-0.5, 0.5) });
       else if (k < 0.9) boulders.push({ x, y: R(0.2, 0.5), z, sx: R(0.6, 1.3), sy: R(0.5, 0.9), sz: R(0.6, 1.2), ry: R(0, TAU) });
       else for (let j = 0; j < 3; j++) clusters.push({ x: x + R(-0.4, 0.4), y: -0.1, z: z + R(-0.4, 0.4), s: R(1.2, 1.9), rx: R(-0.3, 0.3), ry: R(0, TAU), rz: R(-0.3, 0.3) }); } }   // a tall crystal spike
   g.add(many(SHARD, iceMat(0x8ccbe6), clusters));
-  { const m = many(SNOWROCK, rockMat(), boulders), c = new THREE.Color(); boulders.forEach((_, i) => m.setColorAt(i, c.setHSL(0.6, 0.08, R(0.7, 0.95)))); g.add(m); }
+  { const m = many(SNOWROCK, rockM, boulders), c = new THREE.Color(); boulders.forEach((_, i) => m.setColorAt(i, c.setHSL(0.6, 0.08, R(0.7, 0.95)))); g.add(m); }
   // ---- crystals that glow (the grotto, the geode, the Colossus's hall): emissive, with cool light pooled under them
   const glowing = [], pools = [];
   for (const [id, n, col] of [['grotto', 9, [0.1, 0.32, 0.46]], ['geode', 7, [0.22, 0.12, 0.42]], ['grotto_deep', 5, [0.1, 0.3, 0.44]], ['throne', 8, [0.12, 0.28, 0.44]], ['frost_hall', 4, [0.1, 0.28, 0.4]]]) {
@@ -256,12 +325,12 @@ export function buildGlacier(out, G = GLACIER) {
       const sy = 1.0 + (1 - sag) * 2.6; under.push({ x, y: -0.3 - sy, z, sx: L / n * 0.9 + 0.4, sy, sz: b.w * R(0.45, 0.55), ry: R(0, TAU) });
       if (Math.random() < 0.7) icicles.push({ x: x + R(-0.4, 0.4), y: -0.4, z: z + (Math.random() < 0.5 ? -1 : 1) * b.w * 0.45, s: R(0.5, 1.0), rx: Math.PI }); } }
   g.add(many(BOX, new THREE.MeshStandardMaterial({ color: 0xdfe8ef, roughness: 0.9 }), slabs));
-  g.add(many(SNOWROCK, rockMat(), under));
+  g.add(many(SNOWROCK, rockM, under));
   g.add(many(SHARD, iceMat(0xcfeefa), icicles));
   // ---- the Frozen Falls: a cascade of ice down the east wall, mist at its foot
   const fl = place('falls'), fall = [];
   if (fl) for (let i = 0; i < 26; i++) { const a = R(-0.9, 0.9), d = fl.r + R(0.2, 2.5); fall.push({ x: fl.x + Math.cos(a) * d, y: R(0, 1.5), z: fl.z + Math.sin(a) * d, sx: R(1.2, 2.2), sy: R(3.5, 7), sz: R(0.9, 1.6), ry: R(0, TAU), rx: R(-0.15, 0.15) }); }
-  g.add(many(SHARD, iceMat(0xe8faff, { emissiveIntensity: 1.0 }), fall.map(f => ({ ...f, s: undefined }))));
+  g.add(many(SHARD, iceMat(0xd8f0fa, { emissiveIntensity: 0.4 }), fall.map(f => ({ ...f, s: undefined }))));   // (glowing less since 19 Nov 2026, so the sun shapes its facets)
   if (fl) for (let i = 0; i < 3; i++) out.emitters.push({ type: 'mist', zone: Z, pos: new THREE.Vector3(fl.x + fl.r - 2, 0.3, fl.z + (i - 1) * 4), rate: 5 });
   // ---- the Frozen Shrine: a ring of frozen statues (warriors held in the ice), an altar
   const sh = place('shrine'), statues = [];
@@ -276,7 +345,7 @@ export function buildGlacier(out, G = GLACIER) {
   if (statues.length) g.add(many(BOX, new THREE.MeshStandardMaterial({ color: 0xa8c8d8, roughness: 0.25, transparent: true, opacity: 0.8 }), statues));
   g.add(many(SHARD, new THREE.MeshStandardMaterial({ color: 0xc8ecff, emissive: 0x15405c, emissiveIntensity: 0.6, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.38, depthWrite: false, flatShading: true }), blocks, false));
   // the altar: two steps of dark stone, snow lying on top, a crystal glowing on it
-  g.add(many(BOX, new THREE.MeshStandardMaterial({ color: 0x3e4652, roughness: 0.85 }), [{ x: sh.x, y: 0.12, z: sh.z, sx: 3.2, sy: 0.24, sz: 2.0 }, { x: sh.x, y: 0.55, z: sh.z, sx: 2.2, sy: 0.7, sz: 1.2 }]));
+  g.add(many(BOX, new THREE.MeshStandardMaterial({ color: 0x66707e, roughness: 0.85 }), [{ x: sh.x, y: 0.12, z: sh.z, sx: 3.2, sy: 0.24, sz: 2.0 }, { x: sh.x, y: 0.55, z: sh.z, sx: 2.2, sy: 0.7, sz: 1.2 }]));
   g.add(many(BOX, new THREE.MeshStandardMaterial({ color: 0xe2eaf0, roughness: 0.95 }), [{ x: sh.x, y: 0.93, z: sh.z, sx: 2.1, sy: 0.08, sz: 1.1 }, { x: sh.x - 1.1, y: 0.26, z: sh.z, sx: 0.9, sy: 0.05, sz: 1.9 }]));
   g.add(many(SHARD, glowMat(0xbff2ff, 0x2a9ccc), [{ x: sh.x, y: 0.95, z: sh.z, s: 0.7, ry: 0.4 }, { x: sh.x + 0.3, y: 0.95, z: sh.z + 0.15, s: 0.45, rz: 0.4 }, { x: sh.x - 0.3, y: 0.95, z: sh.z - 0.1, s: 0.4, rz: -0.35 }]));
   pools.push({ x: sh.x, z: sh.z, r: 5, col: [0.12, 0.3, 0.46], flick: 0 });
@@ -288,7 +357,20 @@ export function buildGlacier(out, G = GLACIER) {
   g.add(many(SHARD, iceMat(0xd8f4ff), pillars));
   for (const r of [th.r * 0.5, th.r * 0.56]) { const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.08, r, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending })); ring.position.set(th.x, 0.05, th.z); g.add(ring); }
   }
-  // light pooled under the glowing crystals, and the daylight at the Ice Gate
+  // ---- the Ice Gate: the last camp before the ice, a tent, crates and a barrel round a campfire (the game's own props),
+  // its fire the one warm light in the glacier: a real light, flickering (a single one: PERFORMANCE.md)
+  const gate = place('gate'); let camp = null;
+  if (gate) {
+    const fx = gate.x - 1, fz = gate.z + 3.6, put = (type, x, z, ry, s = 1) => { const o = propInstance(type, x, z, ry, s); if (o) { o.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } }); g.add(o); } };
+    put('campfire', fx, fz, 0.4); put('tent', gate.x - 4.2, gate.z + 4.4, 0.5, 0.9); put('crate', gate.x + 2.4, gate.z + 4.6, 0.3); put('crate', gate.x + 3.1, gate.z + 3.8, 1.1, 0.8); put('barrel', gate.x - 5.2, gate.z + 1.8, 0);
+    out.emitters.push({ type: 'fire', zone: Z, pos: new THREE.Vector3(fx, 0.35, fz), rate: 22, scale: 0.6 }, { type: 'ember', zone: Z, pos: new THREE.Vector3(fx, 0.6, fz), rate: 2 });
+    pools.push({ x: fx, z: fz, r: 4.5, col: [0.32, 0.15, 0.05], flick: 1 });
+    camp = new THREE.PointLight(0xff9548, 8, 11, 1.8); camp.position.set(fx, 1.2, fz); g.add(camp);
+  }
+  { let t = 0; g.userData.tick = dt => { t += dt; if (camp) camp.intensity = 8 * (1 - 0.13 * Math.sin(t * 9) * Math.sin(t * 5.3) - 0.06 * Math.sin(t * 23)); }; }   // src/main.js calls it while you're here
+  // light pooled under the glowing crystals, and the daylight at the Ice Gate (half as strong since 19 Nov 2026: with the
+  // dimmer sky light they read as loud discs)
+  for (const q of pools) if (q.flick === 0) q.col = q.col.map(v => v * 0.5);
   g.add(lightPools(pools, uTime));
   // snow falling everywhere you look, and a few drifting ice motes
   out.emitters.push({ type: 'snow', zone: Z, pos: out.motesPos || new THREE.Vector3(), rate: 70, r: 18 });

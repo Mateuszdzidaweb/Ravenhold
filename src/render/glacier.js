@@ -2,7 +2,8 @@
 // glacier itself: snowy ledges between dark snow-capped cliffs and misty chasms, frosted dead pines, cold blue dusk and
 // snow falling. Built like the Hollow Deep (src/render/cave.js, PERFORMANCE.md): the land is one height-mapped mesh
 // with the floor texture on the paths, rocks, shards and pines are instanced in 40 m chunks, the rest a few instanced
-// meshes; glowing crystals and the light under them are emissive materials and one additive mesh, no lights of its own.
+// meshes; glowing crystals and the light under them are emissive materials and one additive mesh; its one real light is
+// the campfire at the Ice Gate (19 Nov 2026).
 // Since 15 Nov 2026 (map editor phase 3) it builds any dungeon with the 'ice' theme (shared/maps/dungeons.json): the
 // glacier's own places (the lake, the crevasse, the falls, the shrine, the Colossus's hall...) are furnished where a
 // dungeon has them, and the objectives (braziers, gates) where it lists them. Since 17 Nov 2026 the inside is in

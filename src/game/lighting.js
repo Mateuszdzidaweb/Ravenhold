@@ -53,8 +53,8 @@ function applyLighting(dt) {
   game.hemi.intensity = inside ? 0.5 : mixS('hemiI');
   if (inside) { game.hemi.color.set(0xffd0a0); game.hemi.groundColor.set(0x2a1a10); }
   if (dgz && !glacier) { game.hemi.color.set(0x8c96a8); game.hemi.groundColor.set(0x2a2018); game.hemi.intensity = 2.6; }   // the cave: a dim cold light from above; its torches, braziers and crystals do the rest (19 Nov 2026: real lights, cave-interior.js caveLights; was an even 2.0)
-  if (glacier) { game.sun.intensity = 1.9; game.sun.color.set(0xdce8ff); game.hemi.color.set(0x8aa8d0); game.hemi.groundColor.set(0x1c2838); game.hemi.intensity = 0.85; }   // the glacier: cold blue dusk, bright snow on dark rock
-  game.scene.environmentIntensity = dgz ? (glacier ? 0.35 : 0.15) : inside ? 0.06 : mixS('env');
+  if (glacier) { game.sun.intensity = 2.5; game.sun.color.set(0xffe2c2); game.hemi.color.set(0x7090c0); game.hemi.groundColor.set(0x182230); game.hemi.intensity = 0.5; }   // the glacier: a low warm winter sun and deep blue shadows on bright snow (19 Nov 2026: was a cold white sun at 1.9 and a blue sky light at 0.85, which washed the shadows out)
+  game.scene.environmentIntensity = dgz ? (glacier ? 0.2 : 0.15) : inside ? 0.06 : mixS('env');
   mixC(game.fog.color, 'fog'); if (inside) game.fog.color.set(glacier ? 0x4a6078 : 0x000000);   // the glacier: blue-grey haze
   game.scene.background = inside && !glacier ? BLACK : game.fog.color;   // (one colour, not a new one every frame)
   document.body.classList.toggle('zone-bright', glacier);   // white snow: chat lines get a dark backing (style.css)
