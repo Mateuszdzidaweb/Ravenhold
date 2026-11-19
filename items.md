@@ -21,11 +21,11 @@ A normal creature drops an item 12% of the time; an elite always drops one and h
 
 | | Item | Slot | Class | Base stats (item level 1) |
 |---|---|---|---|---|
-| <img src="public/models/items/icons/sword1_v1.png" width="40" alt=""> | [One-handed Sword](#one-handed-sword) | Weapon | Warrior | Damage 8–14, 1.3/s, 1.8 m |
-| <img src="public/models/items/icons/sword2_v1.png" width="40" alt=""> | [Two-handed Sword](#two-handed-sword) | Weapon | Warrior | Damage 14–24, 1/s, 2.1 m |
-| <img src="public/models/items/icons/hammer_v1.png" width="40" alt=""> | [Two-handed Hammer](#two-handed-hammer) | Weapon | Warrior | Damage 18–29, 0.85/s, 1.9 m |
-| <img src="public/models/items/icons/archer/bow_r3.png" width="40" alt=""> | [Bow](#bow) | Weapon | Archer | Damage 9–15, 1.15/s, 11 m |
-| <img src="public/models/items/icons/crossbow_v1.png" width="40" alt=""> | [Crossbow](#crossbow) | Weapon | Archer | Damage 15–25, 0.75/s, 13 m |
+| <img src="public/models/items/icons/sword1_v1.png" width="40" alt=""> | [One-handed Sword](#one-handed-sword) | Weapon | Warrior | Damage 7–13, 1.3/s, 1.8 m |
+| <img src="public/models/items/icons/sword2_v1.png" width="40" alt=""> | [Two-handed Sword](#two-handed-sword) | Weapon | Warrior | Damage 13–22, 1/s, 2.1 m |
+| <img src="public/models/items/icons/hammer_v1.png" width="40" alt=""> | [Two-handed Hammer](#two-handed-hammer) | Weapon | Warrior | Damage 16–27, 0.85/s, 1.9 m |
+| <img src="public/models/items/icons/archer/bow_r3.png" width="40" alt=""> | [Bow](#bow) | Weapon | Archer | Damage 8–14, 1.15/s, 11 m |
+| <img src="public/models/items/icons/crossbow_v1.png" width="40" alt=""> | [Crossbow](#crossbow) | Weapon | Archer | Damage 14–23, 0.75/s, 13 m |
 | <img src="public/models/items/icons/shield_v1.png" width="40" alt=""> | [Shield](#shield) | Off-hand | Warrior | Armour 9, Block 15% |
 | <img src="public/models/items/icons/archer/body_r3.png" width="40" alt=""> | [Body Armour](#body-armour) | Body armour | Warrior | Armour 17 |
 | <img src="public/models/items/icons/archer/helmet_r3.png" width="40" alt=""> | [Helmet](#helmet) | Helmet | Warrior | Armour 7 |
@@ -52,11 +52,11 @@ Weapon · Warrior · 1-handed · range 1.8 m · 1.3 attacks per second
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/items/icons/sword1_v0.png" width="32" alt=""> | Rusty Sword | 1–4 | 8–14 → 11–20 <br><sub>14.3–20.2 dps</sub> | 8–15 → 11–20 <br><sub>15–20.2 dps</sub> | 9–16 → 13–23 <br><sub>16.3–23.4 dps</sub> | 10–18 → 14–25 <br><sub>18.2–25.4 dps</sub> | 10–61 → 200–1,213 |
-| <img src="public/models/items/icons/sword1_v1.png" width="32" alt=""> | Arming Sword | 5–8 | 11–22 → 15–28 <br><sub>21.4–27.9 dps</sub> | 13–23 → 15–29 <br><sub>23.4–28.6 dps</sub> | 14–25 → 18–32 <br><sub>25.4–32.5 dps</sub> | 15–28 → 19–35 <br><sub>27.9–35.1 dps</sub> | 81–149 → 1,621–2,986 |
-| <img src="public/models/items/icons/sword1_v1.png" width="32" alt=""> | Broadsword | 9–12 | 16–29 → 19–35 <br><sub>29.3–35.1 dps</sub> | 16–30 → 20–37 <br><sub>29.9–37.1 dps</sub> | 19–34 → 23–40 <br><sub>34.5–41 dps</sub> | 22–38 → 25–46 <br><sub>39–46.1 dps</sub> | 174–253 → 3,480–5,058 |
-| <img src="public/models/items/icons/sword1_v2.png" width="32" alt=""> | Knight Sword | 13–16 | 20–37 → 24–43 <br><sub>37.1–43.6 dps</sub> | 22–39 → 25–46 <br><sub>39.6–46.1 dps</sub> | 23–43 → 27–49 <br><sub>42.9–49.4 dps</sub> | 27–48 → 30–56 <br><sub>48.8–55.9 dps</sub> | 281–368 → 5,612–7,352 |
-| <img src="public/models/items/icons/sword1_v2.png" width="32" alt=""> | Runed Blade | 17–20 | 24–46 → 28–51 <br><sub>45.5–51.4 dps</sub> | 25–47 → 29–53 <br><sub>46.8–53.3 dps</sub> | 28–52 → 32–58 <br><sub>52–58.5 dps</sub> | 32–58 → 37–66 <br><sub>58.5–67 dps</sub> | 398–491 → 7,955–9,826 |
+| <img src="public/models/items/icons/sword1_v0.png" width="32" alt=""> | Rusty Sword | 1–4 | 7–13 → 10–18 <br><sub>13–18.2 dps</sub> | 7–14 → 10–18 <br><sub>13.7–18.2 dps</sub> | 8–15 → 12–21 <br><sub>15–21.4 dps</sub> | 9–16 → 13–23 <br><sub>16.3–23.4 dps</sub> | 10–61 → 200–1,213 |
+| <img src="public/models/items/icons/sword1_v1.png" width="32" alt=""> | Arming Sword | 5–8 | 10–20 → 14–25 <br><sub>19.5–25.4 dps</sub> | 12–21 → 14–27 <br><sub>21.4–26.7 dps</sub> | 13–23 → 16–29 <br><sub>23.4–29.3 dps</sub> | 14–25 → 17–32 <br><sub>25.4–31.9 dps</sub> | 81–149 → 1,621–2,986 |
+| <img src="public/models/items/icons/sword1_v1.png" width="32" alt=""> | Broadsword | 9–12 | 15–27 → 17–32 <br><sub>27.3–31.9 dps</sub> | 15–28 → 18–33 <br><sub>27.9–33.1 dps</sub> | 17–31 → 21–37 <br><sub>31.2–37.7 dps</sub> | 20–35 → 23–42 <br><sub>35.8–42.3 dps</sub> | 174–253 → 3,480–5,058 |
+| <img src="public/models/items/icons/sword1_v2.png" width="32" alt=""> | Knight Sword | 13–16 | 18–33 → 22–39 <br><sub>33.1–39.6 dps</sub> | 20–36 → 23–42 <br><sub>36.4–42.3 dps</sub> | 21–39 → 24–45 <br><sub>39–44.9 dps</sub> | 24–44 → 28–51 <br><sub>44.2–51.4 dps</sub> | 281–368 → 5,612–7,352 |
+| <img src="public/models/items/icons/sword1_v2.png" width="32" alt=""> | Runed Blade | 17–20 | 22–42 → 25–46 <br><sub>41.6–46.1 dps</sub> | 23–43 → 27–49 <br><sub>42.9–49.4 dps</sub> | 25–47 → 29–53 <br><sub>46.8–53.3 dps</sub> | 29–53 → 33–60 <br><sub>53.3–60.5 dps</sub> | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (8; Unique values ×1.25, Legendary ×1.5)
 
@@ -84,11 +84,11 @@ Weapon · Warrior · 2-handed · range 2.1 m · 1 attacks per second
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/items/icons/sword2_v0.png" width="32" alt=""> | Old Greatsword | 1–4 | 14–24 → 20–34 <br><sub>19–27 dps</sub> | 15–25 → 20–35 <br><sub>20–27.5 dps</sub> | 16–28 → 23–39 <br><sub>22–31 dps</sub> | 18–32 → 25–44 <br><sub>25–34.5 dps</sub> | 10–61 → 200–1,213 |
-| <img src="public/models/items/icons/sword2_v1.png" width="32" alt=""> | Claymore | 5–8 | 22–38 → 28–48 <br><sub>30–38 dps</sub> | 23–39 → 29–51 <br><sub>31–40 dps</sub> | 25–43 → 32–54 <br><sub>34–43 dps</sub> | 28–49 → 35–62 <br><sub>38.5–48.5 dps</sub> | 81–149 → 1,621–2,986 |
-| <img src="public/models/items/icons/sword2_v1.png" width="32" alt=""> | Zweihander | 9–12 | 29–51 → 35–61 <br><sub>40–48 dps</sub> | 30–53 → 37–65 <br><sub>41.5–51 dps</sub> | 34–58 → 40–70 <br><sub>46–55 dps</sub> | 38–66 → 46–80 <br><sub>52–63 dps</sub> | 174–253 → 3,480–5,058 |
-| <img src="public/models/items/icons/sword2_v2.png" width="32" alt=""> | Executioner Blade | 13–16 | 37–65 → 43–75 <br><sub>51–59 dps</sub> | 39–67 → 46–78 <br><sub>53–62 dps</sub> | 43–75 → 49–86 <br><sub>59–67.5 dps</sub> | 48–83 → 56–97 <br><sub>65.5–76.5 dps</sub> | 281–368 → 5,612–7,352 |
-| <img src="public/models/items/icons/sword2_v2.png" width="32" alt=""> | Kingsbane | 17–20 | 46–78 → 51–89 <br><sub>62–70 dps</sub> | 47–82 → 53–92 <br><sub>64.5–72.5 dps</sub> | 52–90 → 58–101 <br><sub>71–79.5 dps</sub> | 58–101 → 66–114 <br><sub>79.5–90 dps</sub> | 398–491 → 7,955–9,826 |
+| <img src="public/models/items/icons/sword2_v0.png" width="32" alt=""> | Old Greatsword | 1–4 | 13–22 → 18–31 <br><sub>17.5–24.5 dps</sub> | 14–23 → 18–32 <br><sub>18.5–25 dps</sub> | 15–25 → 21–36 <br><sub>20–28.5 dps</sub> | 16–29 → 23–40 <br><sub>22.5–31.5 dps</sub> | 10–61 → 200–1,213 |
+| <img src="public/models/items/icons/sword2_v1.png" width="32" alt=""> | Claymore | 5–8 | 20–35 → 25–44 <br><sub>27.5–34.5 dps</sub> | 21–36 → 27–46 <br><sub>28.5–36.5 dps</sub> | 23–39 → 29–50 <br><sub>31–39.5 dps</sub> | 25–45 → 32–57 <br><sub>35–44.5 dps</sub> | 81–149 → 1,621–2,986 |
+| <img src="public/models/items/icons/sword2_v1.png" width="32" alt=""> | Zweihander | 9–12 | 27–46 → 32–55 <br><sub>36.5–43.5 dps</sub> | 28–49 → 33–59 <br><sub>38.5–46 dps</sub> | 31–53 → 37–64 <br><sub>42–50.5 dps</sub> | 35–60 → 42–73 <br><sub>47.5–57.5 dps</sub> | 174–253 → 3,480–5,058 |
+| <img src="public/models/items/icons/sword2_v2.png" width="32" alt=""> | Executioner Blade | 13–16 | 33–59 → 39–68 <br><sub>46–53.5 dps</sub> | 36–61 → 42–72 <br><sub>48.5–57 dps</sub> | 39–68 → 45–79 <br><sub>53.5–62 dps</sub> | 44–76 → 51–89 <br><sub>60–70 dps</sub> | 281–368 → 5,612–7,352 |
+| <img src="public/models/items/icons/sword2_v2.png" width="32" alt=""> | Kingsbane | 17–20 | 42–72 → 46–81 <br><sub>57–63.5 dps</sub> | 43–75 → 49–84 <br><sub>59–66.5 dps</sub> | 47–82 → 53–92 <br><sub>64.5–72.5 dps</sub> | 53–92 → 60–104 <br><sub>72.5–82 dps</sub> | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (8; Unique values ×1.25, Legendary ×1.5)
 
@@ -116,11 +116,11 @@ Weapon · Warrior · 2-handed · range 1.9 m · 0.85 attacks per second
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/items/icons/hammer_v0.png" width="32" alt=""> | Mallet | 1–4 | 18–29 → 25–42 <br><sub>20–28.5 dps</sub> | 19–30 → 27–43 <br><sub>20.8–29.8 dps</sub> | 20–33 → 29–48 <br><sub>22.5–32.7 dps</sub> | 23–38 → 33–53 <br><sub>25.9–36.5 dps</sub> | 10–61 → 200–1,213 |
-| <img src="public/models/items/icons/hammer_v1.png" width="32" alt=""> | War Maul | 5–8 | 28–46 → 35–58 <br><sub>31.4–39.5 dps</sub> | 29–48 → 37–61 <br><sub>32.7–41.6 dps</sub> | 32–52 → 40–66 <br><sub>35.7–45 dps</sub> | 35–59 → 46–75 <br><sub>39.9–51.4 dps</sub> | 81–149 → 1,621–2,986 |
-| <img src="public/models/items/icons/hammer_v1.png" width="32" alt=""> | Great Hammer | 9–12 | 38–62 → 46–73 <br><sub>42.5–50.6 dps</sub> | 39–65 → 47–77 <br><sub>44.2–52.7 dps</sub> | 43–71 → 52–85 <br><sub>48.4–58.2 dps</sub> | 49–80 → 58–96 <br><sub>54.8–65.5 dps</sub> | 174–253 → 3,480–5,058 |
-| <img src="public/models/items/icons/hammer_v2.png" width="32" alt=""> | Skull Crusher | 13–16 | 48–78 → 54–90 <br><sub>53.5–61.2 dps</sub> | 49–82 → 58–95 <br><sub>55.7–65 dps</sub> | 54–90 → 63–104 <br><sub>61.2–71 dps</sub> | 62–101 → 71–118 <br><sub>69.3–80.3 dps</sub> | 281–368 → 5,612–7,352 |
-| <img src="public/models/items/icons/hammer_v2.png" width="32" alt=""> | Doom Hammer | 17–20 | 57–95 → 65–106 <br><sub>64.6–72.7 dps</sub> | 61–99 → 68–111 <br><sub>68–76.1 dps</sub> | 66–109 → 75–123 <br><sub>74.4–84.1 dps</sub> | 75–123 → 85–138 <br><sub>84.1–94.8 dps</sub> | 398–491 → 7,955–9,826 |
+| <img src="public/models/items/icons/hammer_v0.png" width="32" alt=""> | Mallet | 1–4 | 16–27 → 23–38 <br><sub>18.3–25.9 dps</sub> | 17–28 → 24–39 <br><sub>19.1–26.8 dps</sub> | 18–30 → 27–44 <br><sub>20.4–30.2 dps</sub> | 21–35 → 30–49 <br><sub>23.8–33.6 dps</sub> | 10–61 → 200–1,213 |
+| <img src="public/models/items/icons/hammer_v1.png" width="32" alt=""> | War Maul | 5–8 | 25–42 → 32–53 <br><sub>28.5–36.1 dps</sub> | 27–44 → 33–55 <br><sub>30.2–37.4 dps</sub> | 29–47 → 37–60 <br><sub>32.3–41.2 dps</sub> | 32–54 → 42–68 <br><sub>36.5–46.8 dps</sub> | 81–149 → 1,621–2,986 |
+| <img src="public/models/items/icons/hammer_v1.png" width="32" alt=""> | Great Hammer | 9–12 | 35–57 → 42–67 <br><sub>39.1–46.3 dps</sub> | 36–59 → 43–70 <br><sub>40.4–48 dps</sub> | 39–65 → 47–77 <br><sub>44.2–52.7 dps</sub> | 45–73 → 53–88 <br><sub>50.1–59.9 dps</sub> | 174–253 → 3,480–5,058 |
+| <img src="public/models/items/icons/hammer_v2.png" width="32" alt=""> | Skull Crusher | 13–16 | 44–72 → 50–82 <br><sub>49.3–56.1 dps</sub> | 45–75 → 53–87 <br><sub>51–59.5 dps</sub> | 50–82 → 58–95 <br><sub>56.1–65 dps</sub> | 57–92 → 65–107 <br><sub>63.3–73.1 dps</sub> | 281–368 → 5,612–7,352 |
+| <img src="public/models/items/icons/hammer_v2.png" width="32" alt=""> | Doom Hammer | 17–20 | 52–87 → 59–97 <br><sub>59.1–66.3 dps</sub> | 55–90 → 62–102 <br><sub>61.6–69.7 dps</sub> | 60–99 → 68–112 <br><sub>67.6–76.5 dps</sub> | 68–112 → 77–126 <br><sub>76.5–86.3 dps</sub> | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (8; Unique values ×1.25, Legendary ×1.5)
 
@@ -148,11 +148,11 @@ Weapon · Archer · 2-handed · range 11 m · 1.15 attacks per second
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/items/icons/bow_v0.png" width="32" alt=""> | Short Bow | 1–4 | 9–15 → 13–22 <br><sub>13.8–20.1 dps</sub> | 9–16 → 13–23 <br><sub>14.4–20.7 dps</sub> | 10–18 → 14–25 <br><sub>16.1–22.4 dps</sub> | 11–20 → 16–28 <br><sub>17.8–25.3 dps</sub> | 10–61 → 200–1,213 |
-| <img src="public/models/items/icons/bow_v1.png" width="32" alt=""> | Hunting Bow | 5–8 | 14–24 → 18–30 <br><sub>21.8–27.6 dps</sub> | 14–25 → 19–32 <br><sub>22.4–29.3 dps</sub> | 16–28 → 20–34 <br><sub>25.3–31 dps</sub> | 18–30 → 23–39 <br><sub>27.6–35.6 dps</sub> | 81–149 → 1,621–2,986 |
-| <img src="public/models/items/icons/bow_v1.png" width="32" alt=""> | Longbow | 9–12 | 19–32 → 23–38 <br><sub>29.3–35.1 dps</sub> | 20–34 → 24–40 <br><sub>31–36.8 dps</sub> | 22–37 → 25–44 <br><sub>33.9–39.7 dps</sub> | 24–42 → 29–51 <br><sub>37.9–46 dps</sub> | 174–253 → 3,480–5,058 |
-| <img src="public/models/items/icons/bow_v2.png" width="32" alt=""> | Recurve Bow | 13–16 | 24–40 → 28–47 <br><sub>36.8–43.1 dps</sub> | 25–43 → 29–49 <br><sub>39.1–44.8 dps</sub> | 28–47 → 32–54 <br><sub>43.1–49.4 dps</sub> | 30–53 → 35–61 <br><sub>47.7–55.2 dps</sub> | 281–368 → 5,612–7,352 |
-| <img src="public/models/items/icons/bow_v2.png" width="32" alt=""> | Warden Bow | 17–20 | 29–49 → 33–56 <br><sub>44.8–51.2 dps</sub> | 30–52 → 34–58 <br><sub>47.1–52.9 dps</sub> | 33–57 → 37–65 <br><sub>51.7–58.6 dps</sub> | 37–65 → 42–72 <br><sub>58.6–65.5 dps</sub> | 398–491 → 7,955–9,826 |
+| <img src="public/models/items/icons/bow_v0.png" width="32" alt=""> | Short Bow | 1–4 | 8–14 → 12–20 <br><sub>12.6–18.4 dps</sub> | 8–15 → 12–21 <br><sub>13.2–19 dps</sub> | 9–16 → 13–23 <br><sub>14.4–20.7 dps</sub> | 10–18 → 15–25 <br><sub>16.1–23 dps</sub> | 10–61 → 200–1,213 |
+| <img src="public/models/items/icons/bow_v1.png" width="32" alt=""> | Hunting Bow | 5–8 | 13–22 → 16–28 <br><sub>20.1–25.3 dps</sub> | 13–23 → 17–29 <br><sub>20.7–26.4 dps</sub> | 15–25 → 18–31 <br><sub>23–28.2 dps</sub> | 16–28 → 21–36 <br><sub>25.3–32.8 dps</sub> | 81–149 → 1,621–2,986 |
+| <img src="public/models/items/icons/bow_v1.png" width="32" alt=""> | Longbow | 9–12 | 17–29 → 21–35 <br><sub>26.4–32.2 dps</sub> | 18–31 → 22–37 <br><sub>28.2–33.9 dps</sub> | 20–33 → 23–40 <br><sub>30.5–36.2 dps</sub> | 22–38 → 27–46 <br><sub>34.5–42 dps</sub> | 174–253 → 3,480–5,058 |
+| <img src="public/models/items/icons/bow_v2.png" width="32" alt=""> | Recurve Bow | 13–16 | 22–37 → 25–43 <br><sub>33.9–39.1 dps</sub> | 23–39 → 27–45 <br><sub>35.6–41.4 dps</sub> | 25–43 → 29–50 <br><sub>39.1–45.4 dps</sub> | 28–49 → 32–55 <br><sub>44.3–50 dps</sub> | 281–368 → 5,612–7,352 |
+| <img src="public/models/items/icons/bow_v2.png" width="32" alt=""> | Warden Bow | 17–20 | 27–45 → 30–51 <br><sub>41.4–46.6 dps</sub> | 28–47 → 31–53 <br><sub>43.1–48.3 dps</sub> | 30–52 → 33–59 <br><sub>47.1–52.9 dps</sub> | 33–59 → 38–66 <br><sub>52.9–59.8 dps</sub> | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (24; Unique values ×1.25, Legendary ×1.5)
 
@@ -196,11 +196,11 @@ Weapon · Archer · 2-handed · range 13 m · 0.75 attacks per second
 
 | | Tier | Item level | Normal | Rare | Unique | Legendary | Price (Normal → Legendary) |
 |---|---|---|---|---|---|---|---|
-| <img src="public/models/items/icons/crossbow_v0.png" width="32" alt=""> | Light Crossbow | 1–4 | 15–25 → 22–35 <br><sub>15–21.4 dps</sub> | 16–27 → 23–38 <br><sub>16.1–22.9 dps</sub> | 18–29 → 25–42 <br><sub>17.6–25.1 dps</sub> | 20–33 → 28–47 <br><sub>19.9–28.1 dps</sub> | 10–61 → 200–1,213 |
-| <img src="public/models/items/icons/crossbow_v1.png" width="32" alt=""> | Arbalest | 5–8 | 24–39 → 30–51 <br><sub>23.6–30.4 dps</sub> | 25–42 → 32–53 <br><sub>25.1–31.9 dps</sub> | 28–46 → 34–58 <br><sub>27.8–34.5 dps</sub> | 30–52 → 39–65 <br><sub>30.8–39 dps</sub> | 81–149 → 1,621–2,986 |
-| <img src="public/models/items/icons/crossbow_v1.png" width="32" alt=""> | Heavy Crossbow | 9–12 | 32–53 → 38–65 <br><sub>31.9–38.6 dps</sub> | 34–57 → 40–67 <br><sub>34.1–40.1 dps</sub> | 37–62 → 44–73 <br><sub>37.1–43.9 dps</sub> | 42–70 → 51–83 <br><sub>42–50.3 dps</sub> | 174–253 → 3,480–5,058 |
-| <img src="public/models/items/icons/crossbow_v2.png" width="32" alt=""> | Siege Crossbow | 13–16 | 40–68 → 47–78 <br><sub>40.5–46.9 dps</sub> | 43–71 → 49–82 <br><sub>42.8–49.1 dps</sub> | 47–78 → 54–90 <br><sub>46.9–54 dps</sub> | 53–89 → 61–102 <br><sub>53.3–61.1 dps</sub> | 281–368 → 5,612–7,352 |
-| <img src="public/models/items/icons/crossbow_v2.png" width="32" alt=""> | Ballista Crossbow | 17–20 | 49–82 → 56–92 <br><sub>49.1–55.5 dps</sub> | 52–86 → 58–97 <br><sub>51.8–58.1 dps</sub> | 57–95 → 65–106 <br><sub>57–64.1 dps</sub> | 65–106 → 72–120 <br><sub>64.1–72 dps</sub> | 398–491 → 7,955–9,826 |
+| <img src="public/models/items/icons/crossbow_v0.png" width="32" alt=""> | Light Crossbow | 1–4 | 14–23 → 20–32 <br><sub>13.9–19.5 dps</sub> | 15–24 → 21–35 <br><sub>14.6–21 dps</sub> | 16–27 → 23–38 <br><sub>16.1–22.9 dps</sub> | 18–30 → 25–43 <br><sub>18–25.5 dps</sub> | 10–61 → 200–1,213 |
+| <img src="public/models/items/icons/crossbow_v1.png" width="32" alt=""> | Arbalest | 5–8 | 22–36 → 28–46 <br><sub>21.8–27.8 dps</sub> | 23–38 → 29–49 <br><sub>22.9–29.3 dps</sub> | 25–42 → 31–53 <br><sub>25.1–31.5 dps</sub> | 28–47 → 36–59 <br><sub>28.1–35.6 dps</sub> | 81–149 → 1,621–2,986 |
+| <img src="public/models/items/icons/crossbow_v1.png" width="32" alt=""> | Heavy Crossbow | 9–12 | 29–49 → 35–59 <br><sub>29.3–35.3 dps</sub> | 31–52 → 37–61 <br><sub>31.1–36.8 dps</sub> | 33–57 → 40–67 <br><sub>33.8–40.1 dps</sub> | 38–64 → 46–76 <br><sub>38.3–45.8 dps</sub> | 174–253 → 3,480–5,058 |
+| <img src="public/models/items/icons/crossbow_v2.png" width="32" alt=""> | Siege Crossbow | 13–16 | 37–62 → 43–72 <br><sub>37.1–43.1 dps</sub> | 39–65 → 45–75 <br><sub>39–45 dps</sub> | 43–72 → 50–82 <br><sub>43.1–49.5 dps</sub> | 49–81 → 55–94 <br><sub>48.8–55.9 dps</sub> | 281–368 → 5,612–7,352 |
+| <img src="public/models/items/icons/crossbow_v2.png" width="32" alt=""> | Ballista Crossbow | 17–20 | 45–75 → 51–84 <br><sub>45–50.6 dps</sub> | 47–79 → 53–89 <br><sub>47.3–53.3 dps</sub> | 52–87 → 59–97 <br><sub>52.1–58.5 dps</sub> | 59–97 → 66–110 <br><sub>58.5–66 dps</sub> | 398–491 → 7,955–9,826 |
 
 **Affixes it can roll** (23; Unique values ×1.25, Legendary ×1.5)
 

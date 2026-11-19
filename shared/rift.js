@@ -6,8 +6,10 @@ export const RIFT = {
   respawn: [180, 300],          // seconds before a broken one is replaced, somewhere else
   apart: 18,                    // metres from each other, from chests and from the dungeon doors
   dungeon: { cave: 1, glacier: 2 },   // stones in each run of a dungeon, in rooms other than the first and the boss's
-  waves: [0.75, 0.5, 0.25],     // a wave each time its life falls below these
-  waveSize: [2, 3, 3],          // creatures in each wave: quick ones (life up to `light`); the last wave brings one big one with it
+  // 19 Nov 2026 (the user: stones should take longer to break and bring more creatures): four waves, not three, and 14
+  // creatures, not 8; the stone's own life 60% more (rift_stone in shared/sim/common.js)
+  waves: [0.8, 0.6, 0.4, 0.2],  // a wave each time its life falls below these
+  waveSize: [3, 3, 4, 4],       // creatures in each wave: quick ones (life up to `light`); the last wave brings one big one with it
   light: 100,                   // a creature with more base life than this is a big one (bears, brutes, ice golems)
   waveR: [2.5, 4.5],            // how far from the stone they come out
   fade: 30,                     // wave creatures left alone this long go back into the rift

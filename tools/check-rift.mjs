@@ -25,7 +25,7 @@ const D2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   while (t < 200 && s.hp > 0) { if (p.target !== s.id) sim.handle('p1', { t: 'attack', id: s.id }); sim.tick(TICK); for (const e of sim.events) if (/^stone/.test(e.e)) evs.push(e); sim.events.length = 0; t += TICK; }
   ok(s.level === 12, `a wild stone takes the level of whoever starts on it (${s.level})`);
   const waves = evs.filter(e => e.e === 'stonewave');
-  ok(waves.length === 3 && waves.map(w => w.n).join() === RIFT.waveSize.join(), `three waves of ${RIFT.waveSize.join(', ')} (${waves.map(w => w.n).join(', ')})`);
+  ok(waves.length === RIFT.waves.length && waves.map(w => w.n).join() === RIFT.waveSize.join(), `${RIFT.waves.length} waves of ${RIFT.waveSize.join(', ')} (${waves.map(w => w.n).join(', ')})`);
   ok(evs.at(-1)?.e === 'stonebreak', 'it breaks');
   const W = [...sim.ents.values()].filter(e => e.temp);
   ok(W.length === RIFT.waveSize.reduce((a, b) => a + b, 0) && W.every(w => w.aggro === p.id), `the wave creatures (${W.length}) all come for the archer`);

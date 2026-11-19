@@ -423,17 +423,19 @@ export function genPotion(kind, qty = 1, tier = 1) { const T = POTION_TIERS[Math
 // back one level (+2 failing goes back to +1; a +0 stays +0). The higher it is, the lower the chance.
 //   weapons +7% damage per level, armour and shields +9% armour, necklaces and rings +5% to their bonuses and base Life and Mana
 // every item's base stats are 15% higher than they roll (19 Nov 2026, the user: "boost a bit the base stats of all items,
-// like armour and damage on weapons"): weapon damage, base armour (armour, shields, belts) and necklaces' and rings' own
-// Life and Mana. Affixes, block, attack speed and range are unchanged. Applied where they're read (forged, implicitOf), so
-// items already in bags, stashes and saves get it too
-export const BASE_BOOST = 1.15;
-// weapons hit 10% harder than their rolled damage (13 Nov 2026: players were doing too little), and BASE_BOOST on top;
+// like armour and damage on weapons"): base armour (armour, shields, belts) and necklaces' and rings' own Life and Mana.
+// Weapons got it too, then only 5% (WEAPON_BOOST) the same day (the user: weapon damage "a bit too big now"). Affixes,
+// block, attack speed and range are unchanged. Applied where they're read (forged, implicitOf), so items already in bags,
+// stashes and saves get it too
+export const BASE_BOOST = 1.15, WEAPON_BOOST = 1.05;
+// weapons hit 10% harder than their rolled damage (13 Nov 2026: players were doing too little), and WEAPON_BOOST on top;
 // applied where damage is read, so weapons already in bags and saves get it too
-export const WEAPON_DMG = 1.1 * BASE_BOOST;
-export const FORGE = { max: 9, chance: [95, 90, 82, 74, 65, 55, 45, 35, 25], dmg: 0.07, armor: 0.09, aff: 0.05 };
+export const WEAPON_DMG = 1.1 * WEAPON_BOOST;
+export const FORGE = { max: 9, chance: [95, 90, 82, 74, 65, 55, 45, 35, 25], dmg: 0.07, armor: 0.09, aff: 0.05, gold: 1.5 };
 export const upOf = it => Math.max(0, Math.min(FORGE.max, (it && it.up) | 0));
 export const forgeChance = it => FORGE.chance[upOf(it)] ?? 0;   // % to reach the next level
-export const forgeCost = it => Math.round((12 + it.lvl * 5) * (1 + (RARITY[it.rarity].value - 1) * 0.12) * Math.pow(1.55, upOf(it)));
+// gold for the next forging: half as much again since 19 Nov 2026 (FORGE.gold; the user: upgrades should cost more)
+export const forgeCost = it => Math.round((12 + it.lvl * 5) * (1 + (RARITY[it.rarity].value - 1) * 0.12) * Math.pow(1.55, upOf(it)) * FORGE.gold);
 export const canForge = it => !!it && !isStack(it) && upOf(it) < FORGE.max;
 // ---- materials and salvage (15 Nov 2026). Oswin breaks gear down into Iron Scrap; Unique and Legendary gear can also
 // give up a Golden Stone. Forging costs Iron Scrap on top of gold, and Unique and Legendary gear Golden Stones too.
@@ -504,7 +506,7 @@ export function dropLevel(plvl) {
   return Math.max(1, plvl);
 }
 // loot from an enemy of level `elvl`: gold by its level; items by the killer's level (`plvl`, dropLevel), else within ±3 of the enemy's
-export const POTION_DROP = 4;   // potions drop this many times as often as they used to (1.2 until 18 Nov 2026; the user: more potions)
+export const POTION_DROP = 2.5;   // potions drop this many times as often as they used to (1.2 until 18 Nov 2026; the user: more potions; 4 until 19 Nov 2026, the user: fewer)
 export const GOLD_DROP = 0.6, GEAR_DROP = [0.6, 0.75];   // creatures' gold and gear (normal, elite), lowered 18 Nov 2026
 export function rollLoot(elvl, { elite = false, mf = 0, gf = 0, cls, plvl = 0 } = {}) {
   const drops = [];
