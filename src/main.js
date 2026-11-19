@@ -964,7 +964,7 @@ function frame(now = performance.now()) {
   if (talkVendor && me && Math.hypot(me.x - talkVendor.x, me.z - talkVendor.z) < 3.2) { ui.openVendor(talkVendor); talkVendor = null; }
   if (ui.state.vendor && me && Math.hypot(me.x - ui.state.vendor.x, me.z - ui.state.vendor.z) > 6) ui.closeAll();
   for (const c of chestViews.values()) { const vis = c.zn === myZone; c.g.visible = vis; if (vis) { VIEW_S.center.set(c.x, 0.5, c.z); if (VIEW.intersectsSphere(VIEW_S)) c.update(dt); } }
-  for (const l of lootViews.values()) { const vis = l.zn === myZone && lootShown(l); l.el.style.display = vis ? 'block' : 'none'; l.mesh.visible = vis; if (vis) { const [sx, sy] = toScreen(l.pos.clone().setY(0.55)); l.el.style.left = sx + 'px'; l.el.style.top = sy + 'px'; } l.mesh.rotation.y += dt * 0.6; }
+  for (const l of lootViews.values()) { const vis = l.zn === myZone && lootShown(l); if (vis !== l.vis) { l.vis = vis; l.el.style.display = vis ? 'block' : 'none'; l.mesh.visible = vis; } if (vis) { const [sx, sy] = toScreen(l.lab); l.el.style.left = sx + 'px'; l.el.style.top = sy + 'px'; } l.mesh.rotation.y += dt * 0.6; }   // display only when it changes; no new vector each frame
   for (const v of ents.values()) if (v.d.k === 'player') { v.c.setLift?.(v.d.lp != null ? Math.sin(v.d.lp * Math.PI) * 2.2 : 0);
     if (v.d.lp != null && DARK && v.d.cls === 'archer' && v.zone === myZone) fx.fire.trail(LEAP_P.set(v.x, Math.sin(v.d.lp * Math.PI) * 2.2, v.z)); }   // Flame Vault: fire trailing him through the air
   updateHud();

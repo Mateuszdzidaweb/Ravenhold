@@ -47,6 +47,18 @@ const stoneMats = k => STONEM.kinds[k] ||= { mat: new THREE.MeshStandardMaterial
   beam: new THREE.MeshBasicMaterial({ color: new THREE.Color(STONES[k]?.col || '#b48cff'), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }) };
 // a ring on the ground (19 Nov 2026): a small band and its stone in the rarity's colour; one geometry each for every ring
 const RINGM = { band: new THREE.TorusGeometry(0.075, 0.018, 6, 16), gem: new THREE.OctahedronGeometry(0.035, 0) };
+// every other shape and material loot is drawn with, made once and shared (19 Nov 2026): until then each gold pile made five
+// coin geometries, each potion a sphere and a material, each stand-in and Unique beam their own, and none were freed when
+// the loot went, so the GPU's geometry count grew with every kill until the page was reloaded. Nothing here is per drop now,
+// so nothing needs freeing (the Blender models are clones that share their geometry and materials too)
+const LG = {
+  coin: new THREE.CylinderGeometry(0.07, 0.07, 0.02, 10), potion: new THREE.SphereGeometry(0.11, 10, 8),
+  blade: new THREE.BoxGeometry(0.9, 0.04, 0.08), shield: new THREE.CylinderGeometry(0.3, 0.3, 0.05, 12), helmet: new THREE.SphereGeometry(0.16, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+  amulet: new THREE.TorusGeometry(0.12, 0.015, 4, 12), strap: new THREE.TorusGeometry(0.17, 0.03, 3, 14), buckle: new THREE.BoxGeometry(0.08, 0.03, 0.1), box: new THREE.BoxGeometry(0.4, 0.08, 0.32),
+  beam: new THREE.CylinderGeometry(0.06, 0.18, 4, 8, 1, true),
+};
+const POTM = { hp_potion: new THREE.MeshStandardMaterial({ color: 0xc02020, emissive: 0x400000, roughness: 0.2 }), mp_potion: new THREE.MeshStandardMaterial({ color: 0x2040c0, emissive: 0x000840, roughness: 0.2 }) };
+const BEAMM = RARITY.map(r => new THREE.MeshBasicMaterial({ color: new THREE.Color(r.color).multiplyScalar(1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));   // Unique and Legendary use theirs
 function lootMesh(l) {
   const g = new THREE.Group();
   if (STONES[l.b]) { const M = stoneMats(l.b), s = new THREE.Mesh(STONEM.geo, M.mat); s.scale.set(1.2, 0.75, 1); s.position.y = 0.08; s.castShadow = true; const b = new THREE.Mesh(QI.beam, M.beam); b.position.y = 1.3; g.add(s, b); return g; }
@@ -54,21 +66,21 @@ function lootMesh(l) {
   if (l.m) { for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(MATM.box, MATM.scrap); c.position.set((Math.random() - 0.5) * 0.25, 0.03 + (i > 2 ? 0.05 : 0), (Math.random() - 0.5) * 0.25); c.rotation.y = Math.random() * 3; c.castShadow = true; g.add(c); } return g; }   // Iron Scrap: a few bits of metal
   if (l.qi === 'Frost Rune') { const r = new THREE.Mesh(RUNE.geo, RUNE.mat); r.scale.y = 1.5; r.position.y = 0.45; const b = new THREE.Mesh(QI.beam, RUNE.beam); b.position.y = 1.3; g.add(r, b); return g; }   // a Frost Rune: a glowing blue stone in a beam
   if (l.qi) { const s = new THREE.Mesh(QI.sack, QI.cloth); s.scale.y = 0.8; s.position.y = 0.13; s.castShadow = true; const k = new THREE.Mesh(QI.knot, QI.cloth); k.position.y = 0.28; const b = new THREE.Mesh(QI.beam, QI.glow); b.position.y = 1.3; g.add(s, k, b); return g; }
-  if (l.g) { for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 10), COIN); c.position.set((Math.random() - 0.5) * 0.25, 0.02 + i * 0.012, (Math.random() - 0.5) * 0.25); c.rotation.set(Math.random() * 0.4, 0, Math.random() * 0.4); g.add(c); } return g; }
+  if (l.g) { for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(LG.coin, COIN); c.position.set((Math.random() - 0.5) * 0.25, 0.02 + i * 0.012, (Math.random() - 0.5) * 0.25); c.rotation.set(Math.random() * 0.4, 0, Math.random() * 0.4); g.add(c); } return g; }
   const m = LOOT_MAT[l.r] || LOOT_MAT[0], b = l.b?.startsWith('a_') ? l.b.slice(2) : l.b;   // leather armour (a_<slot>) lies on the ground like its slot's piece
   const model = ARMOUR_SLOTS.includes(b) ? armourGroundModel(b, tierOf(l.lv)) : groundModel(b, variantOf(l.lv), tierOf(l.lv)); // Blender model lying on the ground, when there is one
   if (model) { model.rotation.y = [...String(l.id)].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7) % 628 / 100; g.add(model); } // loot ids are strings: hash one into a stable angle
   const add = (geo, x, y, z, rx = 0, rz = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.set(rx, 0, rz); me.castShadow = true; g.add(me); };
-  if (b === 'hp_potion' || b === 'mp_potion') { const pm = new THREE.MeshStandardMaterial({ color: b === 'hp_potion' ? 0xc02020 : 0x2040c0, emissive: b === 'hp_potion' ? 0x400000 : 0x000840, roughness: 0.2 }); const k = l.lv >= 30 ? 1.45 : l.lv >= 15 ? 1.2 : 1;   // a bigger bottle for a bigger potion
-    const f = new THREE.Mesh(new THREE.SphereGeometry(0.11 * k, 10, 8), pm); f.position.y = 0.11 * k; g.add(f); return g; }
-  if (model) { /* the Blender model is already in */ } else if (['sword1', 'sword2', 'hammer', 'bow', 'crossbow'].includes(b)) add(new THREE.BoxGeometry(0.9, 0.04, 0.08), 0, 0.04, 0);
-  else if (b === 'shield') add(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 12), 0, 0.03, 0);
-  else if (b === 'helmet') add(new THREE.SphereGeometry(0.16, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0, 0);
-  else if (b === 'amulet') add(new THREE.TorusGeometry(0.12, 0.015, 4, 12), 0, 0.02, 0, Math.PI / 2);
+  if (b === 'hp_potion' || b === 'mp_potion') { const k = l.lv >= 30 ? 1.45 : l.lv >= 15 ? 1.2 : 1;   // a bigger bottle for a bigger potion
+    const f = new THREE.Mesh(LG.potion, POTM[b]); f.scale.setScalar(k); f.position.y = 0.11 * k; g.add(f); return g; }
+  if (model) { /* the Blender model is already in */ } else if (['sword1', 'sword2', 'hammer', 'bow', 'crossbow'].includes(b)) add(LG.blade, 0, 0.04, 0);
+  else if (b === 'shield') add(LG.shield, 0, 0.03, 0);
+  else if (b === 'helmet') add(LG.helmet, 0, 0, 0);
+  else if (b === 'amulet') add(LG.amulet, 0, 0.02, 0, Math.PI / 2);
   else if (b === 'ring') { add(RINGM.band, 0, 0.02, 0, Math.PI / 2); add(RINGM.gem, 0.075, 0.05, 0); }
-  else if (b === 'belt') { add(new THREE.TorusGeometry(0.17, 0.03, 3, 14), 0, 0.03, 0, Math.PI / 2); add(new THREE.BoxGeometry(0.08, 0.03, 0.1), 0.17, 0.05, 0); }   // a coiled strap and its buckle
-  else add(new THREE.BoxGeometry(0.4, 0.08, 0.32), 0, 0.04, 0);
-  if (l.r >= 2) { const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.18, 4, 8, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(RARITY[l.r].color).multiplyScalar(1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.y = 2; g.add(beam); }
+  else if (b === 'belt') { add(LG.strap, 0, 0.03, 0, Math.PI / 2); add(LG.buckle, 0.17, 0.05, 0); }   // a coiled strap and its buckle
+  else add(LG.box, 0, 0.04, 0);
+  if (l.r >= 2) { const beam = new THREE.Mesh(LG.beam, BEAMM[l.r] || BEAMM[2]); beam.position.y = 2; g.add(beam); }
   return g;
 }
 export function syncLoot(list) {
@@ -82,7 +94,7 @@ export function syncLoot(list) {
     el.onclick = ev => { ev.stopPropagation(); game.net?.send({ t: 'pickup', id: l.id }); };
     el.onpointerdown = ev => ev.stopPropagation();
     game.$('labels').appendChild(el);
-    lootViews.set(l.id, { mesh, el, pos: new THREE.Vector3(l.x, 0, l.z), zn: l.zn, gear: isGearLoot(l), r: l.r | 0 });
+    lootViews.set(l.id, { mesh, el, pos: new THREE.Vector3(l.x, 0, l.z), lab: new THREE.Vector3(l.x, 0.55, l.z), vis: null, zn: l.zn, gear: isGearLoot(l), r: l.r | 0 });   // lab: where its label sits
   }
-  for (const [id, v] of lootViews) if (!seen.has(id)) { game.scene.remove(v.mesh); v.el.remove(); lootViews.delete(id); }
+  for (const [id, v] of lootViews) if (!seen.has(id)) { game.scene.remove(v.mesh); v.el.remove(); lootViews.delete(id); }   // all its shapes are shared: nothing to free
 }
