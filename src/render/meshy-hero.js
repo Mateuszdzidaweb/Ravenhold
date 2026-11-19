@@ -33,6 +33,14 @@ const SEG = {
   // he crouched and knelt for half a second after the roll had ended, gliding along if he moved on
   roll: ['roll', 0.45, 1.05],
   rise: ['roll', 1.05, 1.5],
+  // everyday moments (Meshy library clips added 19 Nov 2026, the user: more animations): picking up loot (the bend and
+  // grab of #276; the rest of it is standing), a fist pump on a level (#403), talking with open hands to traders and quest
+  // givers (#313), and two ways of breathing and looking round while he stands about (#336, #338)
+  pickup: ['pickup', 0.5, 2.6],
+  cheer: ['cheer', 0.0, 1.5],
+  talk: ['talk', 0.2, 2.8],
+  fidget: ['fidget', 0.0, 5.5],
+  fidget2: ['fidget2', 0.0, 4.5],
   hit: ['hit', 0.0, 1.25],
   drink: ['drink', 2.0, 4.8],
   // the Frost skills' own casts (Meshy library clips added 14 Nov 2026)
@@ -46,6 +54,10 @@ const UPPER = /^(Spine|Spine01|Spine02|neck|Head|head_end|headfront|LeftShoulder
 
 // Meshy's archery clips stand side-on and aim off the left shoulder: how far to turn so the shot points ahead
 const AIM_YAW = { bow: -1.43, aim: -1.45, power: -0.9, rain: -0.5 };
+// moments that aren't fighting: they don't take the bow off his back or put him in his combat stance, and they stop as
+// soon as he walks off (their legs would otherwise stand still under him)
+const AMBIENT = new Set(['pickup', 'cheer', 'talk', 'fidget']);
+const FIDGET_AFTER = [9, 16];   // s standing still out of a fight before he breathes and looks round (each time a new wait in this range)
 const SPINE = ['Spine02', 'Spine01', 'Spine'];
 // three.js averages overlapping clips by weight: a heavy weight lets a move override the loop beneath it
 // (on the bones it animates; while walking, shots animate only the upper body so the legs keep the walk)
@@ -191,6 +203,81 @@ function tintCloth(m, tint) {
   return m;
 }
 
+// ---- the look pass (19 Nov 2026, the user: improve the look and model of the character, no credits). Meshy's relief
+// maps on the archer and his armour are nearly blank (a spread of 1-3 in 255), so he read flat; and its hood textures
+// carry near-black patches and near-white bits (which bloomed into a glowing tip). Now each of his materials:
+//  - takes its colour texture as a bump map too: three.js works the relief out from it per pixel, so seams, straps,
+//    folds and quilting stand out under the light (the blank normal map is dropped: one texture fewer to sample);
+//  - runs its colours through a curve: a touch more saturation, the near-black patches lifted, the near-white kept from
+//    blooming (a soft knee), so the hoods read as cloth and he stands out from the ground.
+// Applied after the look's cloth tint (it picks cloth out by colour). Cost: a few lines per pixel of the hero only.
+// floor: the darkest a texel may be (linear), raised keeping its hue; hoods get more (their painted patches)
+export const POLISH = { bump: 2.2, sat: 1.14, floor: 0.012, hoodFloor: 0.032, knee: 0.36, soft: 1.8 };
+function polish(m, floor = POLISH.floor) {
+  if (!m || m.userData.polish || !m.map) return m; m.userData.polish = true;
+  m.normalMap = null; m.bumpMap = m.map; m.bumpScale = POLISH.bump;
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `{ vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        c = max(mix(vec3(l), c, ${POLISH.sat.toFixed(2)}), 0.0);
+        float l2 = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = l2 > 1e-4 ? c * max(1.0, min(4.0, ${floor.toFixed(3)} / l2)) : vec3(${(floor * 0.8).toFixed(3)}, ${(floor * 0.9).toFixed(3)}, ${floor.toFixed(3)});   // the darkest patches raised to the floor, keeping their hue
+        c = c / (1.0 + max(c - ${POLISH.knee.toFixed(2)}, 0.0) * ${POLISH.soft.toFixed(1)});
+        diffuseColor.rgb = c; }
+      #include <color_fragment>`);
+  };
+  const key = m.customProgramCacheKey?.bind(m);
+  m.customProgramCacheKey = () => (key ? key() : '') + '|polish' + floor;
+  m.needsUpdate = true;
+  return m;
+}
+// ---- premium armour (19 Nov 2026, the user: more equipment looks on the body, rarer should look more premium). Each worn
+// piece knows its rarity and item level (the armour code: tier * 4 + rarity + 1), and shows both:
+//  - item level: tiers 1-2 worn (duller, a little dusty, rougher), tiers 4-5 polished (richer, glossier);
+//  - Rare: the metal in it (gold, brass and silver, picked out of the texture by colour) shines like metal;
+//  - Unique: and glows softly in the rarity's orange, and a band of light sweeps up him every few seconds;
+//  - Legendary: a stronger red-gold glow that breathes, the sweep, and (the hero, below) a glow on the ground and embers.
+// All of it numbers in one shader (one program for every piece); the time is one shared uniform.
+const PREMIUM_T = { value: 0 };
+const PREMIUM = [   // by rarity: metal shine, trim glow, sweep, colour (the rarity's own, RARITY in shared/items.js)
+  { shine: 0, glow: 0, sweep: 0, col: 0x000000 },
+  { shine: 0.85, glow: 0, sweep: 0, col: 0xf2d24a },
+  { shine: 1, glow: 0.35, sweep: 0.5, col: 0xe08a3a },
+  { shine: 1, glow: 0.6, sweep: 0.6, col: 0xff5a3a },
+];
+function premium(m, rarity, tier) {
+  if (!m || m.userData.premium) return m; m.userData.premium = true;
+  const R = PREMIUM[rarity] || PREMIUM[0], wear = Math.max(0, (1.5 - tier) / 1.5), shine = Math.max(0, (tier - 2) / 2);
+  const U = { uPT: PREMIUM_T, uPCol: { value: new THREE.Color(R.col).convertSRGBToLinear() }, uPShine: { value: R.shine }, uPGlow: { value: R.glow }, uPSweep: { value: R.sweep },
+    uPWear: { value: wear }, uPPolish: { value: shine } };
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vPy;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\n  vPy = (modelMatrix * vec4(transformed, 1.0)).y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uPT, uPShine, uPGlow, uPSweep, uPWear, uPPolish; uniform vec3 uPCol; varying float vPy;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      float pMask; { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = (mx - mn) / max(mx, 1e-4), l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        float gold = smoothstep(0.35, 0.6, sat) * step(c.b, c.g) * smoothstep(0.55, 0.75, c.g / max(c.r, 1e-4)) * smoothstep(0.08, 0.18, l);   // gold and brass: yellow (not leather's brown, not red), saturated, bright
+        float silver = (1.0 - smoothstep(0.08, 0.18, sat)) * smoothstep(0.12, 0.25, l);                         // silver and steel: grey and bright
+        pMask = max(gold, silver);
+        vec3 dull = mix(c, vec3(l) * vec3(1.04, 1.0, 0.94), 0.4) * 0.9;                                         // worn: greyer, dustier, darker
+        diffuseColor.rgb = mix(c, dull, uPWear) * (1.0 + 0.12 * uPPolish); }`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+      metalnessFactor = mix(metalnessFactor, 0.9, pMask * uPShine);
+      roughnessFactor = clamp(mix(roughnessFactor, 0.26, pMask * uPShine) + uPWear * 0.18 - uPPolish * 0.2, 0.06, 1.0);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float breathe = 0.55 + 0.45 * sin(uPT * 2.1), band = smoothstep(0.16, 0.0, abs(vPy - (fract(uPT * 0.22) * 2.8 - 0.3)));
+        totalEmissiveRadiance += uPCol * (pMask * uPGlow * breathe * 0.9 + band * uPSweep * (0.18 + pMask * 0.9)); }`);
+  };
+  const key = m.customProgramCacheKey?.bind(m);
+  m.customProgramCacheKey = () => (key ? key() : '') + '|premium';
+  return m;
+}
+// his head a little bigger than life: the game's camera looks down from high up, where a true-size head (in a hood)
+// shrank to a dot; heroes in this kind of game are drawn the same way. Set on the bone after each animation frame
+const HEAD_SCALE = 1.07;
+
 // parts of the body covered by the archer's own armour stop drawing while it's worn (aZone: 1 chest, 2 hair, 3 shins and feet;
 // set up in meshy-armour.js), so his jerkin straps and hair can't poke through a vest or a cap
 function hideZones(m, U) {
@@ -230,9 +317,13 @@ export function makeMeshyHero(lookId) {
   const mats = [];
   const tint = clothTint(LOOKS[lookId]?.coat);
   const hideU = { value: new THREE.Vector3(0, 0, 0) };
-  body.traverse(o => { if (o.isMesh) { o.material = addRim(hideZones(tintCloth(o.material.clone(), tint), hideU)); mats.push(o.material); o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; } });
+  body.traverse(o => { if (o.isMesh) { o.material = addRim(polish(hideZones(tintCloth(o.material.clone(), tint), hideU))); mats.push(o.material); o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; } });
+  const headBone = body.getObjectByName('Head');
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), new THREE.MeshBasicMaterial({ map: blobTexture(), color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }));
   blob.rotation.x = -PI / 2; blob.position.y = 0.012; blob.renderOrder = 1; root.add(blob);
+  // wearing Legendary armour: a red-gold glow on the ground under him, breathing with the armour's own glow
+  const aura = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), new THREE.MeshBasicMaterial({ map: blobTexture(), color: 0xff5a3a, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false }));
+  aura.rotation.x = -PI / 2; aura.position.y = 0.016; aura.renderOrder = 2; aura.visible = false; root.add(aura);
 
   const bone = n => { let b = null; body.traverse(o => { if (!b && o.isBone && o.name === n) b = o; }); return b; };
   const lHand = bone('LeftHand'), rHand = bone('RightHand'), spine = SPINE.map(bone).filter(Boolean);
@@ -250,7 +341,7 @@ export function makeMeshyHero(lookId) {
   const GAIT_WALK = 1.1, GAIT_RUN = 3.5;   // ground speed of the walk and run clips at 1x (measured from the planted foot)
 
   const state = { combat: 0, dead: false, lift: 0, sit: false };
-  let base = null, speedS = 0, hitT = 0, gait = 'idle';
+  let base = null, speedS = 0, hitT = 0, gait = 'idle', idleT = 0, fidgetAt = FIDGET_AFTER[0] + Math.random() * (FIDGET_AFTER[1] - FIDGET_AFTER[0]);
   let bowString = null;
   const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vH = new THREE.Vector3(), vM = new THREE.Vector3();
   // one-shot sequence: [{ seg, dur }] played back to back over the base loop
@@ -270,9 +361,10 @@ export function makeMeshyHero(lookId) {
   function endSeq(fade = 0.22) { if (cur) cur.fadeOut(fade); cur = null; seq = null; }
   function play(list, kind) {
     if (state.dead) return true;
-    if (kind !== 'roll' && kind !== 'drink') { sheath.to = 0; sheath.delay = 0; }   // a shot or a skill: the weapon off his back at once
-    if (kind !== 'drink') sheath.calm = 0;
-    upperOnly = kind !== 'roll' && speedS > 0.4; seq = list; segI = 0; seqStart = clock; seq.kind = kind; startSeg(); state.combat = 4; return true;   // a roll is always the whole body (18 Nov 2026: rolling from a run only moved his arms; the legs kept running)
+    const ambient = AMBIENT.has(kind);
+    if (kind !== 'roll' && kind !== 'drink' && !ambient) { sheath.to = 0; sheath.delay = 0; }   // a shot or a skill: the weapon off his back at once
+    if (kind !== 'drink' && !ambient) sheath.calm = 0;
+    upperOnly = kind !== 'roll' && speedS > 0.4; seq = list; segI = 0; seqStart = clock; seq.kind = kind; startSeg(); if (!ambient) state.combat = 4; idleT = 0; return true;   // a roll is always the whole body (18 Nov 2026: rolling from a run only moved his arms; the legs kept running)
   }
   const bowShot = (dur = 0.5) => {
     // rapid fire (Barrage): still at full draw from the last arrow, so just loose again
@@ -402,6 +494,9 @@ export function makeMeshyHero(lookId) {
       if (name === 'bow' || name === 'xbow') return bowShot(dur);
       if (name === 'roll') return play([{ seg: 'roll', dur: (dur || 0.42) * 1.12 }, { seg: 'rise', dur: 0.26 }], 'roll');   // the roll lasts as long as its movement (and the client's catch-up), then the rise
       if (name === 'drink') return play([{ seg: 'drink', dur: dur || 1.4 }], 'drink');
+      if (name === 'pickup') return play([{ seg: 'pickup', dur: 1.15 }], 'pickup');
+      if (name === 'cheer') return play([{ seg: 'cheer', dur: 1.5 }], 'cheer');
+      if (name === 'talk') return play([{ seg: 'talk', dur: 2.6 }], 'talk');
       return false;
     },
     skill(name) {
@@ -434,20 +529,21 @@ export function makeMeshyHero(lookId) {
       ARCHER_SLOTS.forEach((slot, i) => {
         const v = (ar && ar[i]) | 0, pk = v && pieceIdx?.[`${slot}_r${(v - 1) % 4}`] ? `${slot}_r${(v - 1) % 4}` : null;
         if (pk) rest[i] = 0;
-        if ((worn[slot]?.key ?? null) === pk) return;
+        if ((worn[slot]?.key ?? null) === pk && (!pk || worn[slot].v === v)) return;   // the same piece at the same item level (the level changes its look too)
         if (slot === 'body') hideU.value.x = 0; if (slot === 'helmet') hideU.value.y = 0; if (slot === 'boots') hideU.value.z = 0;
         for (const o of worn[slot]?.objs || []) { o.parent?.remove(o); o.traverse(m => { if (m.isMesh) { const k = mats.indexOf(m.material); if (k >= 0) mats.splice(k, 1); } }); }
-        worn[slot] = { key: pk, objs: [] };
+        worn[slot] = { key: pk, v, objs: [] };
         if (pk) archerPiece(pk, pieceIdx[pk].v).then(scene => {
           if (!scene || worn[slot].key !== pk) return;
           worn[slot].objs = fit.wear(slot, scene);
           if (slot === 'gloves') for (const o of worn[slot].objs) for (const [n, b] of [['LeftHand', lHand], ['RightHand', rHand]]) if (b && P.hands[n]) curlFingers(o, b, P.hands[n], CURL[n]);
-          if (worn[slot].objs.length) { if (slot === 'body') hideU.value.x = 1; if (slot === 'helmet' && pieceIdx[pk].hideHair !== false) hideU.value.y = 1;   // a loose hood leaves the hair drawn
+          if (worn[slot].objs.length) { if (slot === 'body') hideU.value.x = 1; if (slot === 'helmet') hideU.value.y = 1;   // the hair stops drawing under any hood or helm (19 Nov 2026: loose hoods used to leave it drawn, for the face opening, but it poked through their tops as dark holes; the face reads fine without it)
            if (slot === 'boots') hideU.value.z = 1; }
-          for (const o of worn[slot].objs) o.traverse(m => { if (m.isMesh) { m.material = addRim(m.material.clone()); m.material.side = THREE.DoubleSide; m.material.emissiveMap = null; m.material.emissive?.setRGB(0, 0, 0); mats.push(m.material); } }); // own copy: hit flashes stay on this archer
+          for (const o of worn[slot].objs) o.traverse(m => { if (m.isMesh) { m.material = addRim(premium(polish(m.material.clone(), slot === 'helmet' ? POLISH.hoodFloor : POLISH.floor), (v - 1) % 4, Math.floor((v - 1) / 4))); m.material.side = THREE.DoubleSide; m.material.emissiveMap = null; m.material.emissive?.setRGB(0, 0, 0); mats.push(m.material); } }); // own copy: hit flashes stay on this archer
         });
       });
       armour.set(rest); for (const mm of mats) addRim(mm);
+      api.legendary = (ar || []).some(v => v && (v - 1) % 4 === 3); aura.visible = api.legendary;   // a Legendary piece worn: the glow under him, and embers (src/main.js)
     },
     // the server says he's running again after a roll: drop the rise at once (src/main.js calls it while he runs)
     cutRoll() { if (seq?.kind === 'roll' && clock - seqStart > 0.3) endSeq(0.1); },
@@ -468,6 +564,11 @@ export function makeMeshyHero(lookId) {
         if (g && api.onStep) { const ph = Math.floor(g.time / g.getClip().duration * 2); if (ph !== api._ph) { api._ph = ph; api.onStep(ph & 1); } }
       }
       if (seq) { segT += dt; if (segT >= seq[segI].dur) { segI++; if (segI < seq.length) startSeg(); else endSeq(); } }
+      if (seq && AMBIENT.has(seq.kind) && !upperOnly && speedS > 0.8 && clock - seqStart > 0.1) endSeq(0.15);   // he walked off
+      // standing about out of a fight: now and then he breathes and looks round
+      if (!seq && !state.dead && gait === 'idle' && state.combat <= 0 && !state.sit) { idleT += dt;
+        if (idleT > fidgetAt) { idleT = 0; fidgetAt = FIDGET_AFTER[0] + Math.random() * (FIDGET_AFTER[1] - FIDGET_AFTER[0]); const two = Math.random() < 0.5; play([{ seg: two ? 'fidget2' : 'fidget', dur: two ? 4.5 : 5.5 }], 'fidget'); } }
+      else if (!seq || seq.kind !== 'fidget') idleT = 0;
       body.position.y = -m.minY * m.scale + state.lift;
       // turn into the side-on archery stance: the whole body when standing, only the spine while walking
       const want = state.dead ? 0 : seq ? (AIM_YAW[seq.kind] ?? (seq.kind === 'hit' ? yaw : 0)) : base === A.aim ? AIM_YAW.aim : 0;
@@ -476,6 +577,8 @@ export function makeMeshyHero(lookId) {
       body.rotation.y = (m.yaw || 0) + yaw * stand;
       if (hitT > 0) { hitT -= dt; for (const mm of mats) mm.emissive?.setRGB(Math.max(0, hitT) * 3, 0, 0); }
       mixer.update(dt);
+      if (headBone) headBone.scale.setScalar(HEAD_SCALE);   // (after the clips, which may key it)
+      PREMIUM_T.value = performance.now() * 0.001; if (aura.visible) aura.material.opacity = 0.16 + 0.08 * Math.sin(PREMIUM_T.value * 2.1);
       const twist = yaw * (1 - stand);
       if (Math.abs(twist) > 1e-3) { twistQ.setFromAxisAngle(UPV, twist / spine.length); for (const b of spine) b.quaternion.multiply(twistQ); }
       if (held && !state.dead) { sheatheTick(dt); if (sheath.t < 1) holdWeapon(); }

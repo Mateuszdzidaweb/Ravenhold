@@ -575,7 +575,7 @@ function onSnap(s) {
     v.c.setDead(d.hp <= 0);
     if (d.k === 'player' && v.c.setGear) { v.c.setGear(d.wp, d.sh, d.wq, d.sq); v.c.setArmour?.(d.ar); v.c.setStyle?.(d.wp === 'sword2' || d.wp === 'hammer' ? 'melee2' : 'melee1'); }
   }
-  for (const [id, v] of ents) if (!seen.has(id)) { if (v.d.k === 'player') log(`${esc(v.d.n)} has left.`, 'sys'); removeView(v); ents.delete(id); }
+  for (const [id, v] of ents) if (!seen.has(id)) { if (v.d.k === 'player') log(`${esc(v.d.n)} has left.`, 'sys'); if (v.emb) { emitters.splice(emitters.indexOf(v.emb), 1); v.emb = null; } removeView(v); ents.delete(id); }
   me = ents.get(myId)?.d || null;
   if (s.me && JSON.stringify(s.me.dg ?? null) !== dgKey) { dgKey = JSON.stringify(s.me.dg ?? null); if (s.me.dg?.dk === 'glacier' && world.glacierObj) { world.glacierObj.set(s.me.dg, glacierFresh); glacierFresh = false; } if (s.me.dg) dgPhase = s.me.dg.ph; ui.state.me && (ui.state.me.dg = s.me.dg); setTimeout(renderQuest, 0); }   // the cave's objective changed
   if (s.me) { ui.update(s.me); if (s.me.full && s.me.level) { if (s.me.level !== myLevel && myKey) touchChar(myKey, { level: s.me.level }); myLevel = s.me.level; } }
@@ -893,6 +893,8 @@ function frame(now = performance.now()) {
     if (v.armourM) { v.armourM.visible = !!v.d.ia && v.d.hp > 0; if (v.armourM.visible) v.armourM.rotation.y -= dt * 0.3; }
     if (v.c.rift) v.c.setLife(v.d.hp / (v.d.mhp || 1));
     if (v.d.st === 'run') v.c.cutRoll?.();   // running again after a roll: no getting up while he moves (the archer model)
+    if (v.c.legendary && v.d.hp > 0 && v.zone === myZone) { if (!v.emb) { v.emb = { type: 'ember', zone: myZone, pos: new THREE.Vector3(), rate: 2.5 }; emitters.push(v.emb); } v.emb.zone = myZone; v.emb.pos.set(v.x, 0.5, v.z); }   // Legendary armour: embers rising round him (the shared particle pool)
+    else if (v.emb) { emitters.splice(emitters.indexOf(v.emb), 1); v.emb = null; }
     if (!frozen && v.c.root.visible) v.c.update(dt, v.d.hp > 0 ? (v.d.st === 'run' || v.d.st === 'walk' ? Math.max(sp, 0.5) : sp * 0.3) : 0, v.d.st === 'fight');
     if (frozen && !v.ice) { // sized from the creature's body (BODY): a wolf is low, a man tall and narrow
       if (DARK) v.ice = fx.frost.encase(br, bh);   // a block of ice with crystals jutting out of it (frost.js)
@@ -936,7 +938,7 @@ function frame(now = performance.now()) {
     if (vis) { const [sx, sy] = toScreen(new THREE.Vector3(q.n.x, 2.15, q.n.z)); q.el.style.left = sx + 'px'; q.el.style.top = sy + 'px'; }
     const nq = npcQuests(meQ(), q.n.id); q.has = nq.some(x => x.kind !== 'active'); q.offer = nq.some(x => x.kind === 'offer'); const beamOn = q.has; q.beam.visible = beamOn; q.ring.visible = beamOn; q.ring.rotation.y = time;
     if (false) {}
-    if (talkTo === q.n && me && Math.hypot(me.x - q.n.x, me.z - q.n.z) < 2.2) { talkTo = null; q.c.root.rotation.y = Math.atan2(me.x - q.n.x, me.z - q.n.z); openDialog(q.n); }
+    if (talkTo === q.n && me && Math.hypot(me.x - q.n.x, me.z - q.n.z) < 2.2) { talkTo = null; q.c.root.rotation.y = Math.atan2(me.x - q.n.x, me.z - q.n.z); openDialog(q.n); ents.get(myId)?.c.play?.('talk'); }   // he talks with his hands (the archer model)
   }
   if (dialogNpc && me && Math.hypot(me.x - dialogNpc.x, me.z - dialogNpc.z) > 4) { $('dialog').classList.remove('open'); dialogNpc = null; voice?.stop(); }
   for (const s of world.swing) s.rotation.x = Math.sin(time * 1.7) * 0.08;
@@ -967,7 +969,7 @@ function frame(now = performance.now()) {
     if (f.t > 1.1) { f.el.remove(); floats.splice(i, 1); }
   }
   for (const vn of vendorNpcs) { const vis = (vn.V.zone || 'town') === myZone; vn.el.style.display = vis ? 'block' : 'none'; if (vis) { const [sx, sy] = toScreen(new THREE.Vector3(vn.V.x, vn.V.labelY || 2.15, vn.V.z)); vn.el.style.left = sx + 'px'; vn.el.style.top = sy + 'px'; } }
-  if (talkVendor && me && Math.hypot(me.x - talkVendor.x, me.z - talkVendor.z) < 3.2) { ui.openVendor(talkVendor); talkVendor = null; }
+  if (talkVendor && me && Math.hypot(me.x - talkVendor.x, me.z - talkVendor.z) < 3.2) { ui.openVendor(talkVendor); talkVendor = null; ents.get(myId)?.c.play?.('talk'); }
   if (ui.state.vendor && me && Math.hypot(me.x - ui.state.vendor.x, me.z - ui.state.vendor.z) > 6) ui.closeAll();
   for (const c of chestViews.values()) { const vis = c.zn === myZone; c.g.visible = vis; if (vis) { VIEW_S.center.set(c.x, 0.5, c.z); if (VIEW.intersectsSphere(VIEW_S)) c.update(dt); } }
   for (const l of lootViews.values()) { const vis = l.zn === myZone && lootShown(l); if (vis !== l.vis) { l.vis = vis; l.el.style.display = vis ? 'block' : 'none'; l.mesh.visible = vis; } if (vis) { const [sx, sy] = toScreen(l.lab); l.el.style.left = sx + 'px'; l.el.style.top = sy + 'px'; } l.mesh.rotation.y += dt * 0.6; }   // display only when it changes; no new vector each frame

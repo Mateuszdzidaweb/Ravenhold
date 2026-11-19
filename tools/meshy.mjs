@@ -128,49 +128,80 @@ async function build(asset, kind, style) {
       ...(isChar ? { pose_mode: 'a-pose' } : {}), origin_at: 'bottom',
     })).result; save();
   }
-  const pv = await wait('/v2/text-to-3d', st.preview, `${tag} mesh`);
+  // a step whose file is already here isn't asked about again: Meshy deletes tasks after about a week (19 Nov 2026), and
+  // asking about a deleted one stopped the whole run
   const pvFile = path.join(dir, 'preview.glb');
-  if (!fs.existsSync(pvFile) && pv.model_urls?.glb) await download(pv.model_urls.glb, pvFile);
-  if (pv.thumbnail_url && !fs.existsSync(path.join(dir, 'preview_thumb.png'))) await download(pv.thumbnail_url, path.join(dir, 'preview_thumb.png'));
+  if (!fs.existsSync(pvFile) || (PREVIEW_ONLY && !fs.existsSync(path.join(dir, 'preview_thumb.png')))) {
+    const pv = await wait('/v2/text-to-3d', st.preview, `${tag} mesh`);
+    if (!fs.existsSync(pvFile) && pv.model_urls?.glb) await download(pv.model_urls.glb, pvFile);
+    if (pv.thumbnail_url && !fs.existsSync(path.join(dir, 'preview_thumb.png'))) await download(pv.thumbnail_url, path.join(dir, 'preview_thumb.png'));
+  }
   if (PREVIEW_ONLY) { console.log(`${tag} shape ready for review: assets/raw/${asset.id}/preview.glb`); return; }
   if (APPROVAL && !st.approved) { console.log(`${tag} not refined: shape not approved yet (use --refine ${asset.id})`); return; }
   if (!st.refine) {
     st.refine = (await req('POST', '/v2/text-to-3d', { mode: 'refine', preview_task_id: st.preview, enable_pbr: true, texture_resolution: '2k', ...(asset.textureImage ? { texture_image_url: 'data:image/png;base64,' + fs.readFileSync(path.resolve(ROOT, asset.textureImage)).toString('base64') } : {}), ...((asset.model || 'meshy-6') === 'meshy-6' ? { remove_lighting: true } : {}) })).result; save();
   }
-  const ref = await wait('/v2/text-to-3d', st.refine, `${tag} texture`);
   const meshFile = path.join(dir, 'model.glb');
-  if (!fs.existsSync(meshFile)) await download(ref.model_urls.glb, meshFile);
-  if (ref.thumbnail_url && !fs.existsSync(path.join(dir, 'thumb.png'))) await download(ref.thumbnail_url, path.join(dir, 'thumb.png'));
+  if (!fs.existsSync(meshFile)) {
+    const ref = await wait('/v2/text-to-3d', st.refine, `${tag} texture`);
+    await download(ref.model_urls.glb, meshFile);
+    if (ref.thumbnail_url && !fs.existsSync(path.join(dir, 'thumb.png'))) await download(ref.thumbnail_url, path.join(dir, 'thumb.png'));
+  }
   if (!isChar) return;
 
   if (!st.rig) { st.rig = (await req('POST', '/v1/rigging', { input_task_id: st.refine, height_meters: asset.height })).result; save(); }
-  const rig = await wait('/v1/rigging', st.rig, `${tag} rig`);
   const rigFile = path.join(dir, 'rigged.glb');
-  if (!fs.existsSync(rigFile)) await download(rig.result.rigged_character_glb_url, rigFile);
+  if (!fs.existsSync(rigFile)) { const rig = await wait('/v1/rigging', st.rig, `${tag} rig`); await download(rig.result.rigged_character_glb_url, rigFile); }
 
   const ids = await resolveActions(asset.animations);
-  // Meshy takes at most 10 actions per request: batch them -> animated.glb, animated_2.glb, ... Clips animated on an
-  // earlier run (state.clips) keep their batches; clips added to the manifest since go into new batches after them,
-  // so adding a clip costs only that clip (3 credits), never a redo of the old ones.
-  const done = (st.clips || []).filter(c => asset.animations.includes(c)), fresh = asset.animations.filter(c => !done.includes(c));
-  const idOf = c => ids[asset.animations.indexOf(c)], chunk = list => { const out = []; for (let i = 0; i < list.length; i += 10) out.push(list.slice(i, i + 10)); return out; };
-  const batches = [...chunk(done.map(idOf)), ...chunk(fresh.map(idOf))];
-  if (fresh.length && done.length) console.log(`${tag} new clips: ${fresh.join(', ')}`);
-  st.clips = [...done, ...fresh]; save();
+  // Meshy takes at most 10 actions per request: batch them -> animated.glb, animated_2.glb, ... Each batch's clips are kept
+  // in state.batches, so batches ordered on earlier runs are reused as they are, and clips added to the manifest since go
+  // into new batches after them: adding a clip costs only that clip (3 credits), never a redo of the old ones.
+  // (19 Nov 2026: the batches used to be worked out again from state.clips in tens, which went wrong from the second
+  // addition on: the third batch, the Frost clips, would have been taken for a batch of new clips. A state with batches
+  // but no state.batches must have it written in by hand first.)
+  const chunk = list => { const out = []; for (let i = 0; i < list.length; i += 10) out.push(list.slice(i, i + 10)); return out; };
+  if (!st.batches && st.anim?.length) {
+    const legacy = chunk(st.clips || []);
+    if (legacy.length !== [].concat(st.anim).length) throw new Error(`${tag}: ${[].concat(st.anim).length} animation batches but no state.batches: write in which clips each holds`);
+    st.batches = legacy;
+  }
+  const known = st.batches || [], have = new Set(known.flat()), fresh = asset.animations.filter(c => !have.has(c));
+  const idOf = c => ids[asset.animations.indexOf(c)];
+  if (fresh.length && known.length) console.log(`${tag} new clips: ${fresh.join(', ')}`);
+  st.batches = [...known, ...chunk(fresh)]; st.clips = st.batches.flat(); save();
+  const batches = st.batches.map(b => b.map(idOf));
   if (st.anim && !Array.isArray(st.anim)) st.anim = [st.anim];
   st.anim ||= [];
   for (let b = 0; b < batches.length; b++) {
+    const animFile = path.join(dir, b ? `animated_${b + 1}.glb` : 'animated.glb');
+    if (fs.existsSync(animFile)) continue;
     if (!st.anim[b]) { st.anim[b] = (await req('POST', '/v1/animations', { rig_task_id: st.rig, action_ids: batches[b], post_process: { operation_type: 'change_fps', fps: 30 } })).result; save(); }
     const an = await wait('/v1/animations', st.anim[b], `${tag} animations ${b + 1}/${batches.length}`);
-    const animFile = path.join(dir, b ? `animated_${b + 1}.glb` : 'animated.glb');
     const url = an.result?.animation_glb_url || an.animation_glb_url;
-    if (!fs.existsSync(animFile)) await download(url, animFile);
+    await download(url, animFile);
   }
 }
 
 // ---- main
 let args = process.argv.slice(2);
 if (args[0] === '--library') { console.log(JSON.stringify((await library(args[1])).slice(0, 25), null, 1)); process.exit(0); }
+// --rerig <id>: rig a character again from its textured model (assets/raw/<id>/model.glb), when Meshy has deleted the old rig
+// task and new animations are wanted (they're made on a rig task). 5 credits. The new rig's file is rigged_2.glb (the old
+// rigged.glb stays, the game's skeleton came from it); new animation batches are then made on the new rig.
+if (args[0] === '--rerig') {
+  for (const id of args.slice(1)) {
+    const man0 = JSON.parse(fs.readFileSync(path.resolve(ROOT, process.env.MANIFEST || 'assets/manifest.json'), 'utf8')), asset = man0.characters.find(a => a.id === id);
+    const dir = path.join(RAW, id), sf = path.join(dir, 'state.json'), st = JSON.parse(fs.readFileSync(sf, 'utf8')), save = () => fs.writeFileSync(sf, JSON.stringify(st, null, 2));
+    if (!st.rigNew) { st.rigOld = st.rigOld || st.rig;
+      const uri = 'data:application/octet-stream;base64,' + fs.readFileSync(path.join(dir, 'model.glb')).toString('base64');
+      st.rigNew = (await req('POST', '/v1/rigging', { model_url: uri, height_meters: asset.height })).result; st.rig = st.rigNew; save(); }
+    const rig = await wait('/v1/rigging', st.rigNew, `[${id}] new rig`);
+    const f = path.join(dir, 'rigged_2.glb'); if (!fs.existsSync(f)) await download(rig.result.rigged_character_glb_url, f);
+    console.log(`[${id}] rigged again: ${f}`);
+  }
+  process.exit(0);
+}
 if (args[0] === '--balance') { const b = await req('GET', '/v1/balance'); console.log('Meshy credits:', b.balance ?? JSON.stringify(b)); process.exit(0); }
 if (args[0] === '--retry') {   // keep a record of the rejected attempt, then clear it
   for (const id of args.slice(1)) { const sf = path.join(RAW, id, 'state.json'); if (!fs.existsSync(sf)) continue; const st = JSON.parse(fs.readFileSync(sf, 'utf8'));

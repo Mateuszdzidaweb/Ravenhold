@@ -39,7 +39,8 @@ export function handleEvent(e) {
     case 'block': if (v) { game.snd.play('block', v); game.floatText(game.headPos(v, 2.2), 'Block', 'dmg'); game.fx.sparks(game.headPos(v, 1.2), 10); } break;
     case 'mana': if (mine) game.snd.ui('potion'); if (v) game.floatText(game.headPos(v, 2.1), '+' + e.amt + ' mana', 'xp'); break;
     case 'gold': if (mine) { game.snd.ui('coins'); if (v) game.floatText(game.headPos(v, 2.3), `+${e.amt} gold`, 'gold'); game.log(e.why === 'sold' ? `Sold for <b class="gold">${e.amt} gold</b>` : `Picked up <b class="gold">${e.amt} gold</b>`, 'loot'); } break;   // a sale said "Picked up" until 17 Nov 2026
-    case 'picked': if (mine) game.snd.ui('drop', { rate: 1.3, gain: 0.6 }); if (mine) game.log(`Picked up <b style="color:${e.c || RARITY[e.r].color}">${game.esc(e.n)}</b>`); break;
+    case 'picked': v?.c.play?.('pickup'); if (mine) game.snd.ui('drop', { rate: 1.3, gain: 0.6 });   // he bends for it (the archer model)
+      if (mine) game.log(`Picked up <b style="color:${e.c || RARITY[e.r].color}">${game.esc(e.n)}</b>`); break;
     case 'stone': if (mine) { const S = STONES[e.kind], nm = `<b style="color:${RARITY[e.r]?.color}">${game.esc(e.name)}</b>`, af = e.k && AFFIXES[e.k] ? `<b>${game.esc(AFFIXES[e.k].label(e.v ?? '#'))}</b>` : '';
       game.snd.ui('anvil', { gain: 0.7, rate: e.res === 'crumble' ? 0.8 : 1.5 });
       const ts = e.ts?.length ? ` (${e.ts.map(t => `<b style="color:${TIER_COL[t]}">T${t}</b>`).join(' ')})` : '', tg = e.t ? `<b style="color:${TIER_COL[e.t]}">T${e.t}</b> ` : '';   // the new rolls' tiers
@@ -139,7 +140,8 @@ export function handleEvent(e) {
     case 'pathpick': if (mine) { const A = ACTIVE[e.s]; game.toast(`${A.name}<br><small style="font-size:18px">${ELEMENTS[e.el].name} skill unlocked</small>`); game.log(`You unlocked <b style="color:${ELEMENTS[e.el].col}">${A.name}</b>.`, 'quest'); } break;
     case 'heal': if (mine) game.snd.ui('potion'); if (v) { game.fx.heal(game.headPos(v, 0.2)); game.floatText(game.headPos(v, 2.1), '+' + e.amt, 'heal'); } break;
     case 'xp': if (mine) game.floatText(game.headPos(v, 2.4), '+' + e.amt + ' xp', 'xp'); break;
-    case 'lvl': if (mine) game.snd.ui('levelup', { gain: 1 }); if (v) { game.fx.levelUp(game.headPos(v, 0)); if (mine) game.toast(THEME.id === 'dark' ? `<div class="lvlup"><em>Level</em><b>${e.lvl}</b><small>+1 skill point · +1 passive point · the smith has new stock</small></div>` : `Level ${e.lvl}<br><small style="font-size:18px">+1 skill point · +1 passive point · the smith has new stock</small>`, 3600); else game.log(`${game.esc(v.d.n)} reached level ${e.lvl}.`, 'sys'); } break;
+    case 'lvl': if (mine) game.snd.ui('levelup', { gain: 1 }); v?.c.play?.('cheer'); if (v) {   // a fist pump (the archer model)
+      game.fx.levelUp(game.headPos(v, 0)); if (mine) game.toast(THEME.id === 'dark' ? `<div class="lvlup"><em>Level</em><b>${e.lvl}</b><small>+1 skill point · +1 passive point · the smith has new stock</small></div>` : `Level ${e.lvl}<br><small style="font-size:18px">+1 skill point · +1 passive point · the smith has new stock</small>`, 3600); else game.log(`${game.esc(v.d.n)} reached level ${e.lvl}.`, 'sys'); } break;
     case 'nomana': if (mine) { game.notice('Not enough mana'); game.snd.ui('deny'); } break;
     case 'reroll': if (mine) { game.snd.ui('anvil', { gain: 1, rate: 1.15 }); game.ui.rerollResult?.(e); game.log(`Oswin rerolls <b>${game.esc(e.name)}</b>: quality ${e.from}% → ${e.to}%.`, 'loot'); } break;
     case 'stashtab': if (mine) { game.snd.ui('coins'); game.log(`Your stash has a new tab (tab ${e.n}) for <b class="gold">${e.cost.toLocaleString('en-US')} gold</b>.`, 'loot'); } break;

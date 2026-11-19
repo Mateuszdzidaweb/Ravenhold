@@ -71,13 +71,17 @@
       "height": 1.78,
       "clips": [
         "aim",
+        "cheer",
         "death",
         "drink",
         "explode",
+        "fidget",
+        "fidget2",
         "hit",
         "hurl",
         "idle",
         "multi",
+        "pickup",
         "power",
         "rain",
         "roll",
@@ -86,6 +90,7 @@
         "shot2",
         "slam",
         "sweep",
+        "talk",
         "throw",
         "walk"
       ]

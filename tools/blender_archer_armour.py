@@ -305,7 +305,7 @@ for aid in ids:
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, use_selection=True, export_skins=True,
                               export_animations=False, export_image_format='JPEG', export_jpeg_quality=86)
     index[f'{slot}_r{rar}'] = {'skinned': True, 'parts': [p.name for p in pieces], 'kb': os.path.getsize(path) // 1024, 'v': int(os.path.getmtime(path)),  # v: cache-buster
-                               'src': aid, **({'hideHair': False} if kind == 'hood' else {})}   # a loose hood leaves the hair drawn (it shows at the face opening)
+                               'src': aid, **({'hideHair': False} if kind == 'hood' else {})}   # (the game no longer reads this: since 19 Nov 2026 the hair is hidden under every hood, src/render/meshy-hero.js)
     print('PIECE', aid, '->', path, index[f'{slot}_r{rar}'])
 
 ip = os.path.join(OUT, 'index.json')

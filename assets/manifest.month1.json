@@ -57,7 +57,12 @@
         "slam=127",
         "sweep=17",
         "throw=398",
-        "hurl=239"
+        "hurl=239",
+        "fidget=336",
+        "fidget2=338",
+        "pickup=276",
+        "cheer=403",
+        "talk=313"
       ]
     },
     {
