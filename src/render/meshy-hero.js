@@ -237,7 +237,7 @@ function polish(m, floor = POLISH.floor) {
 //  - item level: tiers 1-2 worn (duller, a little dusty, rougher), tiers 4-5 polished (richer, glossier);
 //  - Rare: the metal in it (gold, brass and silver, picked out of the texture by colour) shines like metal;
 //  - Unique: and glows softly in the rarity's orange, and a band of light sweeps up him every few seconds;
-//  - Legendary: a stronger red-gold glow that breathes, the sweep, and (the hero, below) a glow on the ground and embers.
+//  - Legendary: a stronger red-gold glow that breathes, the sweep, and (the hero, below) embers.
 // All of it numbers in one shader (one program for every piece); the time is one shared uniform.
 const PREMIUM_T = { value: 0 };
 const PREMIUM = [   // by rarity: metal shine, trim glow, sweep, colour (the rarity's own, RARITY in shared/items.js)
@@ -322,9 +322,6 @@ export function makeMeshyHero(lookId) {
   const headBone = body.getObjectByName('Head');
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), new THREE.MeshBasicMaterial({ map: blobTexture(), color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }));
   blob.rotation.x = -PI / 2; blob.position.y = 0.012; blob.renderOrder = 1; root.add(blob);
-  // wearing Legendary armour: a red-gold glow on the ground under him, breathing with the armour's own glow
-  const aura = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), new THREE.MeshBasicMaterial({ map: blobTexture(), color: 0xff5a3a, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false }));
-  aura.rotation.x = -PI / 2; aura.position.y = 0.016; aura.renderOrder = 2; aura.visible = false; root.add(aura);
 
   const bone = n => { let b = null; body.traverse(o => { if (!b && o.isBone && o.name === n) b = o; }); return b; };
   const lHand = bone('LeftHand'), rHand = bone('RightHand'), spine = SPINE.map(bone).filter(Boolean);
@@ -548,7 +545,7 @@ export function makeMeshyHero(lookId) {
         });
       });
       armour.set(rest); for (const mm of mats) addRim(mm);
-      api.legendary = (ar || []).some(v => v && (v - 1) % 4 === 3); aura.visible = api.legendary;   // a Legendary piece worn: the glow under him, and embers (src/main.js)
+      api.legendary = (ar || []).some(v => v && (v - 1) % 4 === 3);   // a Legendary piece worn: embers round him (src/main.js); the red glow on the ground under him was removed 19 Nov 2026 (the user)
     },
     // the server says he's running again after a roll: drop the rise at once (src/main.js calls it while he runs)
     cutRoll() { if (seq?.kind === 'roll' && clock - seqStart > 0.3) endSeq(0.1); },
@@ -583,7 +580,7 @@ export function makeMeshyHero(lookId) {
       if (hitT > 0) { hitT -= dt; for (const mm of mats) mm.emissive?.setRGB(Math.max(0, hitT) * 3, 0, 0); }
       mixer.update(dt);
       if (headBone) headBone.scale.setScalar(HEAD_SCALE);   // (after the clips, which may key it)
-      PREMIUM_T.value = BOW_T.value = performance.now() * 0.001; if (api.bowFx && held) held.g.getWorldPosition(api.bowPos); if (aura.visible) aura.material.opacity = 0.16 + 0.08 * Math.sin(PREMIUM_T.value * 2.1);
+      PREMIUM_T.value = BOW_T.value = performance.now() * 0.001; if (api.bowFx && held) held.g.getWorldPosition(api.bowPos);
       const twist = yaw * (1 - stand);
       if (Math.abs(twist) > 1e-3) { twistQ.setFromAxisAngle(UPV, twist / spine.length); for (const b of spine) b.quaternion.multiply(twistQ); }
       if (held && !state.dead) { sheatheTick(dt); if (sheath.t < 1) holdWeapon(); }
