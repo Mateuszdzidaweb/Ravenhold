@@ -62,7 +62,10 @@
         "fidget2=338",
         "pickup=276",
         "cheer=403",
-        "talk=313"
+        "talk=313",
+        "summon=129",
+        "push=132",
+        "javelin=133"
       ]
     },
     {

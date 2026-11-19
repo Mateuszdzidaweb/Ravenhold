@@ -110,12 +110,25 @@ const MADE = {
   drum: () => norm(mix([env(osc(0.45, t => 42 + 50 * Math.exp(-t * 14)), 0.002, 0.16), 1], [env(filt(noise(0.08), 'lp', 400), 0.001, 0.02), 0.5]), 0.8),
   thump: () => norm(mix([env(osc(0.7, t => 30 + 60 * Math.exp(-t * 8)), 0.003, 0.25), 1], [env(filt(noise(1.0), 'lp', t => 700 * Math.exp(-t * 3) + 100), 0.004, 0.3), 0.7]), 0.9),
   lightning: () => norm(mix([env(filt(noise(0.08), 'hp', 900), 0.0005, 0.02), 1.2], [env(filt(noise(0.9), 'lp', 220), 0.02, 0.35), 0.9, 0.03], [env(filt(noise(0.2), 'bp', 3200, 2), 0.001, 0.04), 0.5, 0.01]), 0.9),
+  // the archer's Lightning skills (19 Nov 2026): a crackling zap (a buzz that stutters at mains hum rate, a snap on top),
+  // power gathering (a buzz rising in pitch and brightness, crackles through it) and thunder (a crack, then a long low
+  // rumble that swells and fades unevenly)
+  zap: () => { const b = filt(noise(0.24), 'bp', 2600, 1.1); for (let i = 0; i < b.length; i++) b[i] *= (Math.sin(TAU * 58 * i / SR) > -0.2 ? 1 : 0.15) * (Math.random() < 0.985 ? 1 : 0);
+    return trim(norm(mix([env(b, 0.001, 0.07), 1], [env(filt(noise(0.03), 'hp', 2400), 0.0004, 0.007), 0.9], [env(filt(noise(0.12), 'lp', 400), 0.002, 0.05), 0.35]), 0.8)); },
+  charge: () => { const d = 0.55, x = saw(d, t => 70 + 240 * (t / d) ** 1.4), y = filt(x, 'bp', t => 500 + 2600 * (t / d), 1.6), c = filt(noise(d), 'hp', 3000);
+    for (let i = 0; i < y.length; i++) { const t = i / SR, f = Math.min(1, t / (d * 0.85)) * (t > d - 0.04 ? (d - t) / 0.04 : 1); y[i] *= f * f; c[i] *= f * (Math.random() < 0.02 ? 1 : 0.04); }
+    return trim(norm(mix([y, 1], [c, 0.7]), 0.7)); },
+  thunder: () => { const d = 2.8, r = filt(noise(d), 'lp', t => 90 + 380 * Math.exp(-t * 1.6), 0.8), w = [Math.random() * 6, Math.random() * 6, Math.random() * 6];
+    for (let i = 0; i < r.length; i++) { const t = i / SR, sw = 0.55 + 0.45 * Math.sin(TAU * 2.1 * t + w[0]) * Math.sin(TAU * 0.7 * t + w[1]) + 0.25 * Math.sin(TAU * 4.3 * t + w[2]); r[i] *= Math.max(0.1, sw) * Math.min(1, t / 0.05) * Math.exp(-t / 1.1); }
+    return trim(norm(mix([env(filt(noise(0.09), 'hp', 1200), 0.0005, 0.025), 1.1], [env(filt(noise(0.35), 'bp', 900, 0.9), 0.002, 0.09), 0.7, 0.01], [r, 1.2, 0.03],
+      [env(osc(0.9, t => 34 + 30 * Math.exp(-t * 5)), 0.005, 0.35), 0.8, 0.02]), 0.9)); },
 };
 // how loud each recording sits in the mix (the files are all levelled to the same peak)
 const LEVEL = { swing: 0.55, hit: 0.75, crit: 0.6, block: 0.55, bow: 0.6, arrow: 0.3, thunk: 0.6, roll: 0.5, fire: 0.6, frost: 0.55, magic: 0.55, poison: 0.5,
   rubble: 0.8, potion: 0.55, warcry: 0.7, growl: 0.5, howl: 0.5, roar: 0.75, grunt: 0.5, wdeath: 0.55, bdeath: 0.7, hdeath: 0.6, step_stone: 0.28, step_grass: 0.3, coins: 0.55, drop: 0.45,
   rare: 0.6, deny: 0.5, click: 0.35, page: 0.45, close: 0.4, anvil: 0.7, crack: 0.7, gull: 0.35, levelup: 0.9, quest: 0.9, drum: 0.8, thump: 0.7, lightning: 0.8,
-  icecast: 0.6, freeze: 0.7, shatter: 0.65, icecrack: 0.6, gale: 0.55 };   // the archer's Frost skills (14 Nov 2026)
+  icecast: 0.6, freeze: 0.7, shatter: 0.65, icecrack: 0.6, gale: 0.55,   // the archer's Frost skills (14 Nov 2026)
+  zap: 0.5, charge: 0.4, thunder: 0.85 };   // the archer's Lightning skills (19 Nov 2026)
 
 export function makeSound() {
   let ctx = null, ready = false;

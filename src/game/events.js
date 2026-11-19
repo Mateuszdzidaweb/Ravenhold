@@ -104,7 +104,8 @@ export function handleEvent(e) {
       }
       if (mine) game.log('You were struck down.', 'sys');
       break;
-    case 'arc': { const t = game.ents.get(e.to); if (!t || t.zone !== game.myZone) break; game.snd.play('lightning', t, { gain: 0.5, rate: 1.3 }); const from = e.x != null ? new THREE.Vector3(e.x, 1.25, e.z) : v ? game.headPos(v, 1.2) : null; if (from) game.fx.arc(from, game.headPos(t, 1.2)); break; }
+    case 'arc': { const t = game.ents.get(e.to); if (!t || t.zone !== game.myZone) break; if (game.DARK) game.snd.play('zap', t, { gain: 0.55, rate: 0.9 + Math.random() * 0.3 }); else game.snd.play('lightning', t, { gain: 0.5, rate: 1.3 });
+      const from = e.x != null ? new THREE.Vector3(e.x, game.fx.zoneTop?.(e.x, e.z) ?? 1.25, e.z) : v ? game.headPos(v, 1.2) : null; if (from) game.fx.arc(from, game.headPos(t, 1.2)); break; }   // from a Storm Rod's crystal or a Ball Lightning's heart
     case 'zone': if (e.zn === game.myZone) game.fx.zoneStart(e.zid, e.k, e.x, e.z, e.r, e.dur, e.vx, e.vz); break;
     case 'zoneend': game.fx.zoneEnd(e.zid); break;
     case 'boom': { const at2 = new THREE.Vector3(e.x, 0, e.z);

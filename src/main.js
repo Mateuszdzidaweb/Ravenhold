@@ -274,6 +274,8 @@ function skillSound(e, v) {
   const el = e.el || A.el;
   if (el === 'frost') { snd.play('icecast', p); snd.play('frost', p, { gain: 0.35 }); }   // a cold rush, with a faint chime
   else if (el === 'fire' || el === 'poison') snd.play(el, p);
+  else if (el === 'lightning' && game.DARK) {   // (19 Nov 2026) power gathering, deeper for the bigger casts; the arrows loosed with the bow. The thunder comes with the strike (skill-fx.js)
+    const deep = { rod: 1.05, orb: 0.85, storm: 0.7 }[e.s]; snd.play('charge', p, { rate: deep || 1.6, gain: deep ? 0.55 : 0.32 }); if (!deep) { snd.play('bow', p, { at: 0.2 }); snd.play('zap', p, { at: 0.22, gain: 0.35, rate: 1.4 }); } }
   else if (el === 'lightning') { snd.play('lightning', p, { gain: 0.7 }); snd.play('magic', p, { rate: 1.3, gain: 0.6 }); }
   else if (A.kind === 'multishot' || A.kind === 'barrage' || A.kind === 'pierce') { snd.play('bow', p); snd.play('arrow', p, { at: 0.08, rate: 1.1 }); }
   else snd.play('magic', p);

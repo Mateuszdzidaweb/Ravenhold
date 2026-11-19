@@ -23,11 +23,13 @@ export function playSkill(e, v) {
 // archer skills, drawn by their kind of shot in their element's colour (docs/archer-paths.md)
 function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
   const col = game.EL_ARROW[A.el] || 0xffd060, el = A.el, anim = name => { if (!v.c.skill?.(name)) bowAnim(); };
-  const FIRE = game.DARK && el === 'fire', near = v.zone === game.myZone;   // the Fire path's skills draw with fire.js
+  const FIRE = game.DARK && el === 'fire', LIGHT = game.DARK && el === 'lightning', near = v.zone === game.myZone;   // (the Lightning path's skills draw with lightning.js)
+  const rhand = () => { const p = new THREE.Vector3(); return v.c.handR?.(p) && p.y > 0.3 ? p : game.handPos(v); };   // his right hand, where the Lightning casts leave from   // the Fire path's skills draw with fire.js
   const fly = (to, heavy, then) => setTimeout(() => { game.fx.arrow(game.handPos(v), to, heavy, col, el); if (then) setTimeout(then, game.handPos(v).distanceTo(to) / 32 * 1000); }, 220);
-  if (el && near && !FIRE) setTimeout(() => game.fx.castFlash(game.handPos(v), el), 160);
+  if (el && near && !FIRE && !LIGHT) setTimeout(() => game.fx.castFlash(game.handPos(v), el), 160);
   switch (A.kind) {
-    case 'single': case 'fork': anim('power'); if (t) fly(game.headPos(t, 1.2), true); break;
+    case 'single': case 'fork': anim('power'); if (LIGHT && near) game.fx.light.charge(game.handPos(v), 0.22);   // Lightning Arrow, Conductive Mark: lightning drawn into the arrow; it crackles in flight and bursts in arcs on the target
+      if (t) fly(game.headPos(t, 1.2), true); break;
     case 'cone': anim('power'); if (t) { const to = game.headPos(t, 1.2);
       if (game.DARK && el === 'frost') { if (near) game.fx.frost.charge(game.handPos(v), 0.22);   // Ice Shot: frost drawn into the arrow; it bursts into crystals on the target, splinters of real ice flying on behind
         fly(to, true, () => { if (v.zone !== game.myZone) return; const dir = to.clone().sub(game.handPos(v)).setY(0).normalize(); game.fx.frost.burst(to, 7, 0.8); game.fx.frost.shards(to, dir, A.reach, 0.5, 30); game.fx.frost.decal(to, 1.4, 2.5); game.snd.play('shatter', t, { gain: 0.7 }); }); }
@@ -39,7 +41,13 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       setTimeout(() => { game.fx.arrow(from, to, true, col, el); game.fx.streak(from, to, col, A.big);
         if (A.big) { const side = new THREE.Vector3(-dir.z, 0, dir.x); for (const w of [-1, 1]) { const o = side.clone().multiplyScalar(w * 0.7).setY(0.25); game.fx.streak(from.clone().add(o.clone().multiplyScalar(0.3)), to.clone().add(o), col, false); } } // Phoenix Arrow's wings
       }, 220); if (mine) game.shake = A.big ? 0.3 : 0.15; } break;
-    case 'multishot': bowAnim(); if (t) { const base = Math.atan2(t.x - v.x, t.z - v.z); setTimeout(() => { for (let i = 0; i < A.arrows; i++) { const a = base + (i / (A.arrows - 1) - 0.5) * A.spread; game.fx.arrow(game.handPos(v), new THREE.Vector3(v.x + Math.sin(a) * 11, 1.2, v.z + Math.cos(a) * 11), false, col, el); } }, 220); } break;
+    case 'multishot': bowAnim(); if (t) { const base = Math.atan2(t.x - v.x, t.z - v.z); if (LIGHT && near) game.fx.light.charge(game.handPos(v), 0.2);
+      setTimeout(() => { const from = game.handPos(v), ends = [];
+        for (let i = 0; i < A.arrows; i++) { const a = base + (i / (A.arrows - 1) - 0.5) * A.spread, to = new THREE.Vector3(v.x + Math.sin(a) * 11, 1.2, v.z + Math.cos(a) * 11); ends.push(to); game.fx.arrow(from, to, false, col, el); }
+        // Forked Volley: arcs leaping between neighbouring arrows of the fan as it flies (where fx.arrow has them: its line and its small lift)
+        if (LIGHT && near) for (const k of [0.22, 0.45, 0.68, 0.9]) setTimeout(() => { if (v.zone !== game.myZone) return; const lift = Math.sin(k * Math.PI) * 0.33;
+          for (let i = 0; i < ends.length - 1; i++) if (Math.random() < 0.6) game.fx.light.arc(from.clone().lerp(ends[i], k).setY(1.2 + lift), from.clone().lerp(ends[i + 1], k).setY(1.2 + lift), true); }, k * from.distanceTo(ends[0]) / 32 * 1000);
+      }, 220); } break;
     case 'barrage': if (t && game.DARK && el === 'frost' && near) game.fx.frost.charge(game.handPos(v), 0.15);   // Hail Barrage: a breath of frost first; each hailstone cracks on the target, the last freezes it in a burst of crystals
       if (t) for (let i = 0; i < A.arrows; i++) setTimeout(() => { bowAnim(); const to = game.headPos(t, 1.2); game.fx.arrow(game.handPos(v), to, false, col, el);
         if (game.DARK && el === 'frost' && near) { const last = i === A.arrows - 1; setTimeout(() => { if (v.zone !== game.myZone) return; if (last) { game.fx.frost.burst(to, 8, 0.9); game.fx.frost.decal(to, 1.6, 2.5); game.snd.play('freeze', t, { gain: 0.6, rate: 1.2 }); } else game.snd.play('shatter', t, { gain: 0.3, rate: 1.3 + Math.random() * 0.3 }); }, game.handPos(v).distanceTo(to) / 32 * 1000); } }, i * 90); break;
@@ -62,6 +70,11 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         if (!v.c.skill?.('blizzard')) anim('rain');
         if (near) { game.snd.play('icecast', v, { gain: 0.8, rate: 0.8 }); setTimeout(() => { if (v.zone !== game.myZone) return;
           game.fx.frost.orb(game.headPos(v, 1.3), at.clone().setY(6.8), 0.7, () => { if (v.zone !== game.myZone) return; game.snd.play('icecrack', at, { gain: 0.9, far: 45 }); game.snd.play('gale', at, { gain: 0.9, far: 45 }); if (mine) game.shake = 0.25; }); }, 500); }
+      } else if (A.zone?.k === 'rod' && LIGHT) {   // Storm Rod: lightning gathers in his hand, he hurls a crackling iron rod like a javelin, and the sky finds it where it lands
+        if (!v.c.skill?.('rod')) bowAnim();
+        if (near) { game.fx.light.charge(rhand(), 0.3, 0.8);
+          setTimeout(() => { if (v.zone !== game.myZone) return; game.fx.light.throwRod(rhand(), at.clone().setY(0.8), 0.42, () => { if (v.zone !== game.myZone) return;
+            game.snd.play('thunder', at, { gain: 0.65, rate: 1.3, far: 45 }); game.snd.play('zap', at, { gain: 0.6 }); if (mine) game.shake = Math.max(game.shake, 0.3); }); }, 320); }
       } else { if (A.zone?.k === 'trap') bowAnim(); else anim('rain'); fly(at.clone().setY(0.2), true); }   // a trap is shot into the ground; the rest called down from the sky
       break;
     case 'buff': if (game.DARK && el === 'frost') {   // Frost Ward: arms flung out, a dome of frost closing over him and crystals rising round his feet; the coat of ice itself is drawn on the archer (meshy-hero setWard)
@@ -69,10 +82,18 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         if (near) { game.snd.play('icecast', v, { gain: 0.7 }); game.fx.frost.charge(game.headPos(v, 1.1), 0.35);
           setTimeout(() => { if (v.zone !== game.myZone) return; const c = game.headPos(v, 0); game.fx.frost.dome(c, 1.35, 0.8, false); game.fx.frost.spikes(c, 1.1, 8, 1, 1.4); game.fx.frost.decal(c, 1.5, 2); game.snd.play('freeze', v, { gain: 0.55, rate: 1.1 }); }, 330); }
         break; }
+      if (LIGHT) {   // Stormcaller: power gathering in his raised hand, then a bolt from the sky into it, down through him into the ground
+        if (!v.c.skill?.('storm')) anim('focus');
+        if (near) { setTimeout(() => { if (v.zone === game.myZone) game.fx.light.charge(rhand(), 0.28, 1.3); }, 180);
+          setTimeout(() => { if (v.zone !== game.myZone) return; const h = rhand(); if (h.y < 1.7) h.set(v.x, 2.2, v.z); game.fx.light.called(h, game.headPos(v, 0));
+            game.snd.play('thunder', v, { gain: 0.9, far: 50 }); game.snd.play('zap', v, { gain: 0.6, rate: 0.9 }); if (mine) game.shake = Math.max(game.shake, 0.35); }, 500); }
+        break; }
       anim('focus'); if (FIRE) { if (near) game.fx.fire.pillar(here); break; }   // Kindle: a pillar of fire; the sigil at his feet comes with the buff
       game.fx.aura(here, col); break;
     case 'vault': v.c.skill?.('leap'); if (FIRE) { if (near) game.fx.fire.launch(here); break; } game.fx.boom(here, col); break; // the fire left behind comes as a zone
-    case 'orb': anim('power'); break; // the orb itself comes as a zone
+    case 'orb': if (LIGHT) { if (!v.c.skill?.('orb')) anim('power');   // Ball Lightning: it gathers between his hands and he pushes it off (the orb: a zone, lightning.js, gathering for 0.45 s)
+        if (near) setTimeout(() => { if (v.zone !== game.myZone) return; game.snd.play('zap', v, { gain: 0.7, rate: 0.75 }); game.snd.play('magic', v, { rate: 1.4, gain: 0.35 }); }, 450); break; }
+      anim('power'); break; // the orb itself comes as a zone
     case 'selfAoe': if (game.DARK && el === 'frost') { if (!v.c.skill?.('nova')) anim('focus');   // Frost Nova: his fist hits the ground; a dome of ice swells out and shatters, a shockwave, two rings of crystals, rime left behind
         if (near) game.snd.play('icecast', v, { gain: 0.6, rate: 0.9 });
         setTimeout(() => { if (v.zone !== game.myZone) return; const c = game.headPos(v, 0); game.fx.frost.dome(c, A.radius, 0.6, true); game.fx.frost.wave(c, A.radius); game.fx.frost.spikes(c, A.radius * 0.9, 13, 2); game.fx.frost.decal(c, A.radius, 3.5); game.fx.statusBurst(game.headPos(v, 0.8), 'frz');

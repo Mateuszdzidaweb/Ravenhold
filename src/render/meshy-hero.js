@@ -49,12 +49,19 @@ const SEG = {
   sweep: ['sweep', 0.0, 1.04],         // Frost Ward: arms flung out and up, then a crouch as the dome closes over him
   throwT: ['throw', 0.3, 1.9],         // Frost Trap: a crouch and a throw along the ground (release about 60% in)
   hurl: ['hurl', 2.4, 4.4],            // Blizzard: both arms hurl the orb at the sky (halfway in)
+  // the Lightning skills' own casts (Meshy library clips added 19 Nov 2026, the user: better lightning skill animations;
+  // picked from the library's preview GIFs). Measured on the skeleton: the javelin's throwing hand passes straight ahead
+  // about 0.58 s in (0.38 rad to his right, so AIM_YAW turns him back); the push has both arms out straight ahead at 1.1 s;
+  // the summon's right hand is straight up 0.8-1.0 s in, his chest turned 0.4 rad right
+  rodThrow: ['javelin', 0.1, 1.3],     // Storm Rod: arm cocked back, a lunge and an overhand throw (release 40% in)
+  orbPush: ['push', 0.45, 1.6],        // Ball Lightning: hands drawn in, then a lunge pushing both out (arms out 57% in)
+  stormCall: ['summon', 0.15, 1.3],    // Stormcaller: the right hand thrust up at the sky (top about 60% in)
 };
 // bones that make up the upper body: shots play on these alone while walking, so the legs keep stepping
 const UPPER = /^(Spine|Spine01|Spine02|neck|Head|head_end|headfront|LeftShoulder|LeftArm|LeftForeArm|LeftHand|RightShoulder|RightArm|RightForeArm|RightHand)\./;
 
 // Meshy's archery clips stand side-on and aim off the left shoulder: how far to turn so the shot points ahead
-const AIM_YAW = { bow: -1.43, aim: -1.45, power: -0.9, rain: -0.5 };
+const AIM_YAW = { bow: -1.43, aim: -1.45, power: -0.9, rain: -0.5, rod: 0.38, orb: 0, storm: 0.4 };
 // moments that aren't fighting: they don't take the bow off his back or put him in his combat stance, and they stop as
 // soon as he walks off (their legs would otherwise stand still under him)
 const AMBIENT = new Set(['pickup', 'cheer', 'talk', 'fidget']);
@@ -509,11 +516,17 @@ export function makeMeshyHero(lookId) {
       if (name === 'ward') return play([{ seg: 'sweep', dur: 0.85 }], 'ward');
       if (name === 'trap') return play([{ seg: 'throwT', dur: 0.75 }], 'trap');
       if (name === 'blizzard') return play([{ seg: 'hurl', dur: 1.1 }], 'blizzard');
+      // the Lightning skills (src/game/skill-fx.js times the effects to these: the rod leaves the hand 0.32 s in, the orb
+      // 0.45 s in, the bolt meets the raised hand 0.5 s in)
+      if (name === 'rod') return play([{ seg: 'rodThrow', dur: 0.8 }], 'rod');
+      if (name === 'orb') return play([{ seg: 'orbPush', dur: 0.8 }], 'orb');
+      if (name === 'storm') return play([{ seg: 'stormCall', dur: 0.85 }], 'storm');
       // Flame Vault (the server lifts him for 0.55 s): arms thrown up as he springs, landing in a crouch
       if (name === 'leap') return play([{ seg: 'nova', dur: 0.5 }, { seg: 'focus', dur: 0.3 }], 'leap');
       return false;
     },
     shoot() { return bowShot(0.5); },
+    handR(out) { return rHand ? rHand.getWorldPosition(out) : null; },   // where his right (string) hand is: the Lightning casts leave from it
     holdOut() { sheath.keep = true; sheath.t = sheath.to = 0; },   // never put the weapon away (the character window's figure)
     hurt() { hitT = 0.18; state.combat = 4; sheath.calm = 0; if (!seq && !state.dead) { upperOnly = true; seq = [{ seg: 'hit', dur: 0.6 }]; segI = 0; seqStart = clock; seq.kind = 'hit'; startSeg(); } },
     setDead(d) {

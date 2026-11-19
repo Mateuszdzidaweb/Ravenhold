@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { THEME } from '../theme.js';
 import { Frost, iceHead } from './frost.js';
 import { Fire } from './fire.js';
+import { Lightning } from './lightning.js';
 const DARK = THEME.id === 'dark';
 
 const VERT = `
@@ -102,6 +103,7 @@ export class Effects {
       for (const m of [ARROW.shaftMat]) { const k = new THREE.Mesh(g, m); k.position.y = -500; scene.add(k); } }
     this.frost = new Frost(this);   // the Frost path's ice (frost.js)
     this.fire = new Fire(this);     // the Fire path's flames (fire.js); this.camera is set by main.js
+    this.light = new Lightning(this);   // the Lightning path's bolts, rod, orb and rune (lightning.js, Dark fantasy)
     // click marker + target rings
     const ringGeo = new THREE.RingGeometry(0.32, 0.42, 40); ringGeo.rotateX(-Math.PI / 2);
     this.marker = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0, depthWrite: false })); this.marker.position.y = 0.04; scene.add(this.marker); this.markerT = 1;
@@ -156,6 +158,7 @@ export class Effects {
     const FIRE = el === 'fire' && DARK;   // a burning head of real flame (fire.js)
     this.transients.push({ obj: m, t: 0, dur, onUpdate: k => { m.position.lerpVectors(from, to, k); m.position.y += Math.sin(k * Math.PI) * d * 0.03;
       if (FIRE) this.fire.arrowTick(m.position, heavy);
+      else if (el === 'lightning' && DARK) this.light.arrowTick(m.position, heavy);   // crackling (lightning.js)
       else if (el) this.trail(m.position, el, heavy);
       else if (heavy || Math.random() < 0.5) this.add.spawn(m.position.x, m.position.y, m.position.z, 0, 0, 0, 0.25, heavy ? 0.25 : 0.12, 0.02, [c.r, c.g, c.b, 0.8], [c.r, c.g, c.b, 0]); },
       onEnd: () => FIRE ? this.fire.hit(to, heavy) : el ? this.impact(to, el, heavy) : this.sparks(to, heavy ? 12 : 5) });
@@ -176,6 +179,7 @@ export class Effects {
     const k = heavy ? 1.6 : 1;
     if (el === 'fire') { for (let i = 0; i < 14 * k; i++) this.add.spawn(p.x, p.y, p.z, R(-2, 2), R(0.5, 3), R(-2, 2), R(0.25, 0.5), R(0.2, 0.35), 0.04, [1, 0.7, 0.3, 1], [0.9, 0.2, 0.02, 0], 2, 1.5);
       this.flash.color.set(0xff8a3a); this.flash.position.copy(p); this.flash.intensity = Math.max(this.flash.intensity, 14 * k); }
+    else if (el === 'lightning' && DARK) this.light.hit(p, heavy);
     else if (el === 'lightning') { for (let i = 0; i < 3; i++) { const a = R(0, 6.28), to = p.clone().add(new THREE.Vector3(Math.cos(a) * R(0.5, 1.1), R(-0.6, 0.3), Math.sin(a) * R(0.5, 1.1))); this.arc(p, to, true); } }
     else if (el === 'poison') { for (let i = 0; i < 16 * k; i++) this.norm.spawn(p.x, p.y, p.z, R(-1.6, 1.6), R(0.5, 2.2), R(-1.6, 1.6), R(0.4, 0.8), R(0.08, 0.14), 0.04, [0.62, 0.66, 0.22, 0.95], [0.4, 0.44, 0.12, 0], 7);
       this.norm.spawn(p.x, p.y, p.z, 0, 0.3, 0, 0.9, 0.3, 1.0, [0.5, 0.54, 0.2, 0.35], [0.45, 0.48, 0.18, 0], 0, 1); }
@@ -191,6 +195,7 @@ export class Effects {
   // while an archer's buff lasts: a slow swirl of its element around them
   buffAura(p, el, dt) {
     if (el === 'fire' && DARK) this.fire.sigil(p, p, dt);   // Kindle: the fire sigil turning at their feet (p is the same object every frame)
+    if (el === 'lightning' && DARK) this.light.aura(p, dt);   // Stormcaller: arcs flickering round him
     if (Math.random() > dt * 22) return;
     const a = performance.now() / 260 + R(0, 6.28), r = R(0.45, 0.65), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, y = R(0.2, 1.7);
     if (el === 'fire') this.add.spawn(x, y, z, -Math.sin(a) * 0.6, R(0.6, 1.4), Math.cos(a) * 0.6, R(0.4, 0.7), R(0.1, 0.16), 0.02, [1, 0.62, 0.22, 0.9], [0.9, 0.2, 0.02, 0]);
@@ -266,6 +271,7 @@ export class Effects {
   // ---- archer path elements (docs/archer-paths.md): kept muted to sit in the dark palette
   // a forked lightning arc from one enemy to the next: a few jagged lines, gone in a blink
   arc(from, to, small = false) {
+    if (DARK) return this.light.arc(from, to, small);   // real bolts (lightning.js)
     if (!small) for (let i = 0; i <= 6; i++) { const p = from.clone().lerp(to, i / 6); this.add.spawn(p.x, p.y, p.z, 0, 0, 0, 0.16, 0.32, 0.1, [0.75, 0.82, 1, 0.55], [0.5, 0.6, 1, 0]); }
     for (let f = 0; f < (small ? 1 : 3); f++) {
       const pts = [from.clone()], n = 7;
@@ -280,6 +286,7 @@ export class Effects {
   }
   // a bolt from the sky (Stormcaller)
   skyBolt(p) {
+    if (DARK) return this.light.strike(p);
     const top = new THREE.Vector3(p.x + R(-0.6, 0.6), 9, p.z + R(-0.6, 0.6)), to = new THREE.Vector3(p.x, 0.1, p.z);
     this.arc(top, to); this.shock(to, 2.2, 0x8aa4ff);
   }
@@ -296,6 +303,8 @@ export class Effects {
     for (let i = 0; i < n; i++) { const k = i / n, x = from.x + (to.x - from.x) * k, y = from.y + (to.y - from.y) * k, z = from.z + (to.z - from.z) * k;
       setTimeout(() => this.add.spawn(x + R(-0.1, 0.1), y + R(-0.1, 0.1), z + R(-0.1, 0.1), R(-0.3, 0.3), R(0.3, 1.2), R(-0.3, 0.3), R(0.3, 0.7), big ? R(0.35, 0.6) : R(0.18, 0.3), 0.04, [c.r, c.g, c.b, 0.9], [c.r * 0.8, c.g * 0.3, c.b * 0.1, 0]), k * from.distanceTo(to) / 36 * 1000); }
   }
+  // the height an arc leaves a lasting skill at x, z: a Storm Rod's crystal or a Ball Lightning (null: none there)
+  zoneTop(x, z) { if (this.zones) for (const Z of this.zones.values()) { if (Z.k === 'rod' && Math.hypot(Z.x - x, Z.z - z) < 0.6) return 1.45; if (Z.k === 'orb' && Z.mesh && Math.hypot(Z.x - x, Z.z - z) < 1) return Z.mesh.position.y; } return null; }
   // lasting ground skills: shown from the server's 'zone' event until 'zoneend' (or their time runs out)
   zoneStart(id, k, x, z, r, dur, vx = 0, vz = 0) {
     let mesh = null;
@@ -304,6 +313,8 @@ export class Effects {
       const col = k === 'fire' ? 0x1a0e08 : 0xb8ccd6;
       mesh = new THREE.Mesh(new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false }));
       mesh.position.set(x, 0.035, z); this.scene.add(mesh);
+    } else if (k === 'rod' && DARK) { mesh = this.light.rod(x, z, r); this.scene.add(mesh);   // Storm Rod: an iron rod, crystal and coils, its reach ringed on the ground (lightning.js)
+    } else if (k === 'orb' && DARK) { mesh = this.light.orb(); mesh.position.set(x, 1.1, z); this.scene.add(mesh);   // Ball Lightning: a ball of plasma (lightning.js)
     } else if (k === 'rod') { // the storm rod: an arrow standing in the ground, crackling
       mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.3, 5), new THREE.MeshBasicMaterial({ color: 0xc8d4ff })); mesh.position.set(x, 0.65, z); this.scene.add(mesh);
     } else if (k === 'trap' && DARK) { mesh = this.frost.trap(x, z); this.scene.add(mesh);
@@ -315,11 +326,14 @@ export class Effects {
     let cloud = null, hail = null, showAt = 0;
     if (k === 'blizzard' && DARK) { cloud = this.frost.cloud(x, z, r); this.scene.add(cloud); this.frost.decal({ x, z }, r * 1.05, dur + 1); hail = this.frost.hail(x, z, r); this.scene.add(hail); }
     // the thing is still on its way: the trap tumbling through the air (frost.throwTrap), the orb rising to open the Blizzard (frost.orb)
-    if (DARK && (k === 'trap' || k === 'blizzard')) { showAt = k === 'trap' ? 0.72 : 1.2; for (const o of [mesh, cloud, hail]) if (o) o.visible = false; }
-    (this.zones ||= new Map()).set(id, { k, x, z, r, t: 0, dur, mesh, vx, vz, cloud, hail, showAt });
+    // (a Storm Rod: the server announces it once the throw would have arrived, 0.2 s + its distance / 30 after the cast,
+    // which is before the hurled rod lands (lightning.throwRod, 0.74 s): it shows when that lands; 0.9 s if no throw was seen)
+    if (DARK && (k === 'trap' || k === 'blizzard' || k === 'rod')) { showAt = k === 'trap' ? 0.72 : k === 'rod' ? 0.9 : 1.2; for (const o of [mesh, cloud, hail]) if (o) o.visible = false; }
+    (this.zones ||= new Map()).set(id, { k, x, z, r, t: 0, dur, mesh, vx, vz, cloud, hail, showAt, x0: x, z0: z });
   }
   zoneEnd(id) {
     const Z = this.zones?.get(id); if (!Z) return;
+    if (Z.k === 'orb' && DARK && Z.mesh) this.light.pop(Z.mesh.position);   // Ball Lightning bursts
     for (const o of [Z.mesh, Z.cloud, Z.hail]) if (o) { this.scene.remove(o); if (o.userData.dispose) o.userData.dispose(); else { o.geometry?.dispose(); o.material?.dispose(); } }
     this.zones.delete(id);
   }
@@ -328,6 +342,10 @@ export class Effects {
     for (const [id, Z] of this.zones) {
       Z.t += dt; if (Z.t > Z.dur + 0.5) { this.zoneEnd(id); continue; }
       if (Z.vx || Z.vz) { Z.x += Z.vx * dt; Z.z += Z.vz * dt; Z.mesh?.position.set(Z.x, 1.1 + Math.sin(Z.t * 9) * 0.06, Z.z); }
+      if (Z.k === 'orb' && DARK && Z.mesh) {   // Ball Lightning: gathering in his hands until the push (the server sends it 0.15 s after the cast; the arms are out 0.45 s in), then sent off to where it really is
+        const sp = Math.hypot(Z.vx, Z.vz) || 1, hx = Z.x0 - Z.vx / sp * 0.35, hz = Z.z0 - Z.vz / sp * 0.35, REL = 0.3, end = Math.min(1, Math.max(0, (Z.dur - Z.t) * 5));
+        if (Z.t < REL) { Z.mesh.position.set(hx, 1.25, hz); Z.mesh.scale.setScalar(0.25 + 0.35 * Z.t / REL); }
+        else { const k = Math.min(1, (Z.t - REL) / 0.22); Z.mesh.position.set(hx + (Z.x - hx) * k, 1.25 + (Z.mesh.position.y - 1.25) * k, hz + (Z.z - hz) * k); Z.mesh.scale.setScalar((0.6 + 0.4 * k) * Math.max(0.05, end)); } }
       const on = rate => Math.random() < rate * dt * Z.r, pt = () => { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * Z.r; return [Z.x + Math.cos(a) * d, Z.z + Math.sin(a) * d]; };
       if (Z.showAt) { const show = Z.t >= Z.showAt; for (const o of [Z.mesh, Z.cloud, Z.hail]) if (o && o.visible !== show) { o.visible = show; if (show && Z.k === 'trap') this.frost.decal({ x: Z.x, z: Z.z }, 1.2, 1.5); } }
       const fade = Math.max(0, Math.min(1, (Z.t - Z.showAt) * 1.5, (Z.dur - Z.t) * 1.5));
@@ -342,15 +360,17 @@ export class Effects {
       else if (Z.k === 'blizzard' && Z.t >= Z.showAt) { if (on(16)) { const [x, z] = pt(); this.norm.spawn(x, R(3, 5), z, R(-1.5, -0.5), R(-3, -2), R(-0.5, 0.5), R(1.2, 1.8), R(0.05, 0.1), 0.05, [0.9, 0.94, 0.96, 0.85], [0.85, 0.9, 0.94, 0]); }
         if (Math.random() < dt * (DARK ? 6 : 2.5)) { const [x, z] = pt(); this.arrow(new THREE.Vector3(x - 1, 7, z), new THREE.Vector3(x, 0.05, z), false, 0xd4e4ec, DARK ? 'frost' : null); }   // ice arrows out of the cloud, bursting where they land
         if (DARK && on(10)) { const a = Z.t * 2 + Math.random() * 6.28, d = Math.random() * Z.r; this.norm.spawn(Z.x + Math.cos(a) * d, R(0.3, 2.5), Z.z + Math.sin(a) * d, -Math.sin(a) * 3, R(-0.3, 0.3), Math.cos(a) * 3, R(0.8, 1.4), R(0.08, 0.14), 0.05, [0.92, 0.95, 0.97, 0.8], [0.88, 0.92, 0.95, 0]); } }   // snow whirling round
+      else if (Z.k === 'orb' && DARK) { this.flash.color.set(0x8aa4ff); this.flash.position.copy(Z.mesh.position); this.flash.intensity = Math.max(this.flash.intensity, 14); }
       else if (Z.k === 'orb') { for (let i = 0; i < 3; i++) this.add.spawn(Z.x + R(-0.2, 0.2), 1.1 + R(-0.2, 0.2), Z.z + R(-0.2, 0.2), R(-1.5, 1.5), R(-1, 1.5), R(-1.5, 1.5), R(0.1, 0.25), 0.12, 0.02, [0.85, 0.9, 1, 1], [0.5, 0.6, 1, 0]);
         this.flash.color.set(0x8aa4ff); this.flash.position.set(Z.x, 1.2, Z.z); this.flash.intensity = Math.max(this.flash.intensity, 14); }
       else if (Z.k === 'trap') { if (Math.random() < dt * 3) this.norm.spawn(Z.x + R(-0.4, 0.4), 0.1, Z.z + R(-0.4, 0.4), 0, R(0.1, 0.3), 0, R(0.8, 1.3), 0.2, 0.5, [0.84, 0.9, 0.93, 0.5], [0.8, 0.86, 0.9, 0]); }
-      else if (Z.k === 'rod' && Math.random() < dt * 10) this.add.spawn(Z.x + R(-0.1, 0.1), R(0.8, 1.3), Z.z + R(-0.1, 0.1), R(-1, 1), R(-0.5, 1), R(-1, 1), R(0.1, 0.2), 0.1, 0.02, [0.85, 0.9, 1, 1], [0.5, 0.6, 1, 0]);
+      else if (Z.k === 'rod' && !DARK && Math.random() < dt * 10) this.add.spawn(Z.x + R(-0.1, 0.1), R(0.8, 1.3), Z.z + R(-0.1, 0.1), R(-1, 1), R(-0.5, 1), R(-1, 1), R(0.1, 0.2), 0.1, 0.02, [0.85, 0.9, 1, 1], [0.5, 0.6, 1, 0]);
     }
   }
   // a status taking hold: a short burst in the element's colour
   statusBurst(p, k) {
-    if (k === 'mark') { this.shock(new THREE.Vector3(p.x, 0, p.z), 1.6, 0x8aa4ff); for (let i = 0; i < 14; i++) this.add.spawn(p.x, 2.2, p.z, R(-1, 1), R(0, 1), R(-1, 1), R(0.2, 0.4), 0.1, 0.02, [0.85, 0.9, 1, 1], [0.5, 0.6, 1, 0]); }
+    if (k === 'mark' && DARK) this.light.markBurst(p, null);
+    else if (k === 'mark') { this.shock(new THREE.Vector3(p.x, 0, p.z), 1.6, 0x8aa4ff); for (let i = 0; i < 14; i++) this.add.spawn(p.x, 2.2, p.z, R(-1, 1), R(0, 1), R(-1, 1), R(0.2, 0.4), 0.1, 0.02, [0.85, 0.9, 1, 1], [0.5, 0.6, 1, 0]); }
     else if (k === 'ign') { for (let i = 0; i < 16; i++) this.add.spawn(p.x + R(-0.2, 0.2), p.y + R(-0.3, 0.3), p.z + R(-0.2, 0.2), R(-0.6, 0.6), R(0.8, 2.2), R(-0.6, 0.6), R(0.3, 0.6), R(0.2, 0.35), 0.04, [1, 0.62, 0.22, 0.9], [0.9, 0.15, 0.02, 0]); }
     else if (k === 'chill') { for (let i = 0; i < 14; i++) this.norm.spawn(p.x + R(-0.3, 0.3), p.y + R(-0.4, 0.4), p.z + R(-0.3, 0.3), R(-0.4, 0.4), R(-0.2, 0.4), R(-0.4, 0.4), R(0.5, 0.9), 0.12, 0.3, [0.82, 0.88, 0.9, 0.7], [0.75, 0.84, 0.88, 0]); }
     else if (k === 'unchill') { for (let i = 0; i < 12; i++) this.add.spawn(p.x + R(-0.3, 0.3), p.y + R(-0.3, 0.5), p.z + R(-0.3, 0.3), R(-0.3, 0.3), R(0.6, 1.4), R(-0.3, 0.3), R(0.4, 0.7), R(0.06, 0.12), 0.02, [0.6, 1, 0.55, 0.85], [0.3, 0.8, 0.3, 0]); }   // The Bitter Remedy shakes off Chill (17 Nov 2026)
@@ -366,7 +386,8 @@ export class Effects {
     else if (flags & 1) { if (on(26)) this.add.spawn(p.x + R(-0.25, 0.25), R(0.4, 1.6), p.z + R(-0.25, 0.25), R(-0.2, 0.2), R(0.8, 1.8), R(-0.2, 0.2), R(0.35, 0.7), R(0.18, 0.3), 0.04, [1, 0.6, 0.2, 0.85], [0.8, 0.12, 0.02, 0]);
       if (on(5)) this.norm.spawn(p.x, 1.7, p.z, R(-0.1, 0.1), R(0.5, 0.9), R(-0.1, 0.1), R(1, 1.8), 0.25, 0.7, [0.2, 0.18, 0.16, 0.35], [0.3, 0.3, 0.3, 0], -0.05, 0.5); }
     if (flags & 2 && on(9)) this.norm.spawn(p.x + R(-0.25, 0.25), R(0.6, 1.5), p.z + R(-0.25, 0.25), R(-0.1, 0.1), R(-0.4, 0), R(-0.1, 0.1), R(0.5, 0.9), R(0.07, 0.12), 0.03, [0.6, 0.64, 0.22, 0.85], [0.42, 0.46, 0.14, 0], 5);
-    if (flags & 16 && on(14)) { const a = performance.now() / 300 + Math.random() * 0.4; this.add.spawn(p.x + Math.cos(a) * 0.45, 2.25, p.z + Math.sin(a) * 0.45, 0, 0.1, 0, R(0.3, 0.5), 0.12, 0.04, [0.75, 0.82, 1, 1], [0.5, 0.6, 1, 0]); }
+    if (flags & 16 && DARK) this.light.markTick(p, body, dt);   // the rune over it, arcs crawling over it (lightning.js)
+    else if (flags & 16 && on(14)) { const a = performance.now() / 300 + Math.random() * 0.4; this.add.spawn(p.x + Math.cos(a) * 0.45, 2.25, p.z + Math.sin(a) * 0.45, 0, 0.1, 0, R(0.3, 0.5), 0.12, 0.04, [0.75, 0.82, 1, 1], [0.5, 0.6, 1, 0]); }
     if (flags & 4 && on(10)) this.norm.spawn(p.x + R(-0.35, 0.35), R(0.2, 1.7), p.z + R(-0.35, 0.35), R(-0.1, 0.1), R(-0.15, 0.1), R(-0.1, 0.1), R(0.7, 1.2), R(0.05, 0.09), 0.02, [0.84, 0.9, 0.93, 0.8], [0.8, 0.86, 0.9, 0]);
   }
   sparkle(pos, col) { const c = new THREE.Color(col); for (let i = 0; i < 18; i++) this.add.spawn(pos.x, 0.3, pos.z, R(-1, 1), R(1, 3), R(-1, 1), R(0.4, 0.8), 0.15, 0.03, [c.r, c.g, c.b, 1], [c.r, c.g, c.b, 0], 3); }
@@ -417,7 +438,7 @@ export class Effects {
       while (a >= 1) { a -= 1; this.emit(e); }
       this.acc.set(e, a);
     }
-    this.tickZones(dt, zone); this.frost.update(dt); this.fire.update(dt, this.camera);
+    this.tickZones(dt, zone); this.frost.update(dt); this.fire.update(dt, this.camera); this.light.update(dt);
     this.add.update(dt); this.norm.update(dt);
     this.flash.intensity *= Math.max(0, 1 - dt * 14);
     this.markerT += dt * 2.2; const m = this.markerT;
