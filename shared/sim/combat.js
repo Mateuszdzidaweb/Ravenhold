@@ -2,7 +2,7 @@
 // Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
 // and they call each other and the rest of it as before.
 import { DUNGEONS } from '../dungeon.js';
-import { LEGENDARIES, rollLoot } from '../items.js';
+import { LEGENDARIES, OURO, rollLoot } from '../items.js';
 import { walkable } from '../path.js';
 import { ACTIVE, MASTERY, STAMINA, TALENT, aimOf, armourDR, maxRank, rankReq, skillMult, skillRadius } from '../skills.js';
 import { ARROW_KINDS, BAR_KEYS, COLOSSUS, ELEM_K, MARK_ARC, MATRON_SHIELD, NO_PROC, RESPAWN, SRC_EL, dist, rankOf, rnd } from './common.js';
@@ -19,7 +19,7 @@ export class CombatPart {
   cast(p, m) {
     const s = m.s, S = ACTIVE[s], rank = p.skills[s]; if (!S || !rank) return;
     if ((p.cds[s] || 0) > 0) return;
-    if (p.mp < S.mana * (p.S.manaCost ?? 1)) { this.events.push({ e: 'nomana', id: p.id }); return; }   // (Spellweaver: cheaper)
+    if (!this.serpent(p) && p.mp < S.mana * (p.S.manaCost ?? 1)) { this.events.push({ e: 'nomana', id: p.id }); return; }   // (Spellweaver: cheaper; The Ouroboros: free)
     p.target = null; p.skill = null; p.skillPos = null; p.portal = null; p.pickup = null;
     const aim = aimOf(s);
     if (aim === 'self') return this.fire(p, s, null, null);
@@ -37,6 +37,8 @@ export class CombatPart {
   }
   // the nearest foe in reach for a skill cast at nothing: only creatures already fighting (18 Nov 2026, the user: auto-target
   // only attacking enemies; a calm one has to be clicked), or a player in PvP
+  // The Ouroboros (the Legendary ring) awake on a player: its window of free skills
+  serpent(p) { return !!(p.S?.leg?.ouroboros && p.buffs?.some(b => b.s === 'ouro')); }
   nearestFoe(p, r) { let best = null, bd = r; for (const t of this.ents.values()) { if (!this.canHurt(p, t) || (t.kind !== 'player' && !t.aggro)) continue; const d = dist(p, t); if (d < bd) { bd = d; best = t; } } return best; }
   skillRange(p, s) { const S = ACTIVE[s]; if (aimOf(s) === 'ground') return S.range; return p.S.ranged || S.kind === 'multishot' || S.kind === 'barrage' ? p.S.range : p.S.range; }
   rollHit(p, mult) { const crit = Math.random() * 100 < p.S.crit, lucky = p.S.luckyHit > 0 && Math.random() * 100 < p.S.luckyHit;   // Lucky Strike (passive tree): double damage
@@ -69,7 +71,10 @@ export class CombatPart {
   }
   fire(p, s, t, pos) {
     const S = ACTIVE[s], rank = rankOf(p, s), mult = skillMult(s, rank);
-    p.mp -= S.mana * (p.S.manaCost ?? 1); p.cds[s] = (S.cd || 0.25) * (1 - (p.S.cdr || 0) / 100); p.atkCd = 1 / p.S.aps; p.dirty = true;   // Spellweaver, Quickened Mind (passive tree)
+    const cost = this.serpent(p) ? 0 : S.mana * (p.S.manaCost ?? 1); p.mp -= cost;   // The Ouroboros awake: skills are free
+    if (cost && p.S.leg?.ouroboros && (p.ouroMp = (p.ouroMp || 0) + cost) >= OURO.mana) {   // ...and every OURO.mana spent wakes it
+      p.ouroMp = 0; p.buffs.push({ s: 'ouro', t: OURO.dur, stats: {} }); this.events.push({ e: 'fx', id: p.id, k: 'ouro' }); }
+    p.cds[s] = (S.cd || 0.25) * (1 - (p.S.cdr || 0) / 100); p.atkCd = 1 / p.S.aps; p.dirty = true;   // Spellweaver, Quickened Mind (passive tree)
     if (p.kind === 'player') this.qEvent(p, 'cast');
     const ev = { e: 'skill', id: p.id, s }; if (t) ev.tid = t.id; if (pos) { ev.x = +pos.x.toFixed(2); ev.z = +pos.z.toFixed(2); }
     this.events.push(ev);
@@ -190,8 +195,9 @@ export class CombatPart {
       t.shroudT = 3; t.nightAt = this.time + 20; this.events.push({ e: 'fx', id: t.id, k: 'shroud' }); }
     if (by?.S?.leg?.hangman && t.kind !== 'player' && t.kind !== 'escort' && !t.def?.elite && t.hp > 0 && t.hp < t.maxHp * 0.15) t.hp = 0;   // Hangman's Mercy
     if (dot === 'poison' && by?.kind === 'player') { const b = by.buffs.find(b2 => b2.leech); if (b && by.hp > 0) by.hp = Math.min(by.maxHp, by.hp + amount * b.leech); }
-    if (!dot && by?.kind === 'player' && by.S.lifeOnHit) by.hp = Math.min(by.maxHp, by.hp + by.S.lifeOnHit);
-    if (!dot && by?.kind === 'player' && by.S.manaOnHit) by.mp = Math.min(by.maxMp, by.mp + by.S.manaOnHit);   // Mana per Hit (19 Nov 2026)
+    if (!dot && by?.kind === 'player' && (by.S.lifeOnHit || by.S.manaOnHit)) { const k = this.serpent(by) ? OURO.perHit : 1;   // The Ouroboros awake: twice as much
+      if (by.S.lifeOnHit) by.hp = Math.min(by.maxHp, by.hp + by.S.lifeOnHit * k);
+      if (by.S.manaOnHit) by.mp = Math.min(by.maxMp, by.mp + by.S.manaOnHit * k); }   // Mana per Hit (19 Nov 2026)
     this.events.push(dot ? { e: 'hit', id: t.id, by: by?.id, dmg: Math.round(amount), dot } : { e: 'hit', id: t.id, by: by?.id, dmg: Math.round(amount), crit: !!crit, ...(frostPart >= 0.5 && { fp: Math.round(frostPart) }), ...(firePart >= 0.5 && { bp: Math.round(firePart) }) });   // fp / bp: how much of it was frost / fire
     if (!dot && !NO_PROC.has(src) && by?.kind === 'player') this.procs(by, t, raw, amount, src, crit);
     if (!dot && t.kind === 'player' && by && by.kind !== 'player' && t.buffs.some(b => b.ward)) this.chill(by, 0.3, 2); // Frost Ward

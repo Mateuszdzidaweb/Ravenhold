@@ -21,7 +21,7 @@ export const legendIconUrl = id => `/models/items/icons/legend/${id}.png`;
 // Legendaries with their own picture in public/models/items/icons/legend/ (tools/legend_icons.py); a new one shows its base
 // item's picture until it gets one (add the id here then). The glacier bosses' four and the belt got theirs 17 Nov 2026
 export const LEGEND_ART = new Set(['emberheart', 'sorrowmaker', 'widow', 'blacktide', 'pilgrim', 'nightfall', 'wolfsbane', 'oathbreaker', 'hangman', 'saintsruin',
-  'prism', 'wardenstride', 'heraldveil', 'glacierbreaker', 'remedy']);
+  'prism', 'wardenstride', 'heraldveil', 'glacierbreaker', 'remedy', 'ouroboros']);
 export const itemIconUrl = (base, lvl, rarity = 0, cls, it = {}) => {
   if (it.leg && LEGEND_ART.has(it.leg)) return legendIconUrl(it.leg);
   if (base === 'bow' || base?.startsWith('a_')) return archerIconUrl(base, rarity);

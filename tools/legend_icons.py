@@ -28,6 +28,7 @@ LEG = {
     'heraldveil':     ('items/icons/archer/helmet_r3.png', [(14, 12, 20), (150, 140, 170), (250, 245, 255)], 0.85, (200, 185, 255), 'motes'),
     'glacierbreaker': ('items/icons/archer/bow_r3.png',    [(4, 14, 28), (60, 130, 200), (225, 245, 255)], 0.8, (120, 210, 255), 'frost', 1.2),
     'remedy':         ('items/icons/archer/belt_r3.png',   [(10, 18, 10), (60, 130, 70), (230, 255, 200)], 0.6, (140, 230, 120), 'bubbles'),
+    # (the Legendary ring, The Ouroboros, is painted whole by tools/paint-ring-icons.py ouroboros)
 }
 import sys
 ONLY = set(sys.argv[1:])

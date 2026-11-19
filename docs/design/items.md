@@ -106,6 +106,7 @@ Chests, slots, belts, potions, rarity, affixes, drops, vendors, Uniques, Legenda
   | Oathbreaker | two-handed sword | every 3rd attack cleaves everything around for 50% | damage, life per hit |
   | Hangman's Mercy | hammer | hits execute non-elite enemies below 15% life | damage, crit multiplier |
   | Saint's Ruin | shield | a block sends a holy shock: weapon damage within 3 m, at most once a second | block, armour |
+  | The Ouroboros (19 Nov 2026) | ring | every 150 mana spent on skills: 4 s of free skills and doubled Life and Mana per Hit | Life per Hit, Mana per Hit |
 
   Effects are in `Sim` (`fireburst`, `shatter`, `procs`, `damage`). Their own hits set nothing else off, so effects can't chain. Legendaries from before 14 Nov keep their random rolls.
 - **Armour by class (14 Nov 2026; `BASES` in `shared/items.js`):** warriors wear mail and plate (`helmet`, `body`, `gloves`, `boots`, 20% more armour than before), archers leather (`a_helmet` Hood, `a_body` Leather Armour, `a_gloves`, `a_boots`, each with its own names by tier, the old armour values).
@@ -125,6 +126,7 @@ Chests, slots, belts, potions, rarity, affixes, drops, vendors, Uniques, Legenda
   - The Herald's Veil: pale violet, with motes
   - Glacierbreaker: icy blue, with frost shards (the same bow as Emberheart, graded cold)
   - The Bitter Remedy: green, with rising bubbles
+  - The Ouroboros (19 Nov 2026): not regraded but painted whole by `python3 tools/paint-ring-icons.py ouroboros`: a gold serpent with emerald scales and eye, biting its own tail, in a green glow with motes
 
   The four glacier bosses' Legendaries showed their base's picture until 17 Nov 2026. `python3 tools/legend_icons.py <ids>` paints only those named; the others come out the same, so adding one leaves the rest alone. The shapes are the base's; new shapes would need new models. On the ground and when worn, a Legendary still looks like its base.
 - **Sets (`SETS`): The Huntsman's Garb (archers):** Huntsman's Hood, Jerkin, Grips, Treads, Longbow (a bow) and Fang (a necklace). A Unique of one of those bases found by an archer is a set piece 30% of the time.
@@ -143,6 +145,12 @@ Chests, slots, belts, potions, rarity, affixes, drops, vendors, Uniques, Legenda
   - **Bonuses:** fixed +1–2 to maximum Healing Potions and +12–20 to maximum Life. Its two random affixes come from the belt's own list (Mana Potions, Stamina Regeneration).
   - **How it works:** in `Sim.drink`, the potion's restore rate is ×1.4. Any Chill is removed (a small green puff, the `unchill` fx), and `chillProof` keeps new Chill off for 4 s.
   - **Drops:** it drops like any random Legendary; for an archer it is 1 in 8 of them.
+- **The Ouroboros (19 Nov 2026; the user: "add a legendary ring"; `LEGENDARIES.ouroboros` and `OURO` in `shared/items.js`, the ring's Legendary, both classes):** "Every 150 mana you spend on skills wakes the serpent: for 4 s your skills cost no mana, and your Life and Mana per Hit are doubled."
+  - **Bonuses:** fixed Life per Hit (2–4 at item level 1; 8–15 at level 20) and Mana per Hit (2–3; 5–8 at level 20), the ring's own Life and Mana, and two random affixes from the ring's list.
+  - **How it works:** `Sim.fire` adds each skill's mana cost to `p.ouroMp`; at 150 it empties and the player gets the `ouro` buff for 4 s (`Sim.serpent`). While it lasts, `fire` charges nothing and `cast` doesn't turn a skill down for want of mana, so nothing builds toward the next one, and `damage` gives Life and Mana per Hit twice over. Basic attacks cost nothing, so only skills count. Taking the ring off ends the free skills at once.
+  - **Feel:** an archer firing Power Shot (8 mana) wakes it every 19 shots, about every 17 s at level 17; an 11-mana main skill every 14 shots. Burst from it: a green aura and ring of light round the player, the "magic" sound and "The Ouroboros wakes: skills cost no mana". The HUD's buff row shows the serpent ring counting down, and the skill buttons don't grey out for mana while it's awake.
+  - **Tested (archer, level 17):** in the simulation, shots cost 8 mana and a hit gave 4 mana and 5 life; on the 19th shot it woke, shots then cost 0 even at 0 mana and a hit gave 8 and 10. In the test browser the notice, the aura and the HUD countdown all showed. `npm run perf`: town 1.83 ms, fighting 2.80 ms a frame, every budget passed (the run before it, on the same scene without the ring: 1.75 / 2.58; today's runs have spread 1.75–1.83 and 2.58–3.02).
+  - **Drops:** like any random Legendary, for either class: about 1 in 9 of an archer's Legendaries, 1 in 10 of a warrior's.
 - **Item quality (14 Nov 2026; `itemQuality`, `affixRange` in `shared/items.js`):** every affix shows the most it could have rolled on that item, e.g. "+10% Critical Strike Chance (max 15)", gold when it's at the top.
   - **Quality %** is the average over the item's affixes of where each value sits in its range: 0% is the lowest it could roll, 100% the highest. Affixes that can only be one value, like "+1 to Fire skills", don't count. Since 18 Nov 2026 each affix slot the item's rarity still has free (`openAffixSlots`: room for another random affix, if its type has any left to roll) counts as a 0% roll, so only a full item can be 100%; the tooltip says "1 empty affix slot · a Graftstone fills one". Oswin rerolls only items with an affix that has a range (`canReroll`), so an item whose quality comes only from empty slots isn't offered a reroll that would change nothing.
   - **Display:** quality shows in the tooltip, with ▲/▼ against what you wear while comparing, and as a badge on every slot. Colours: grey below 50%, white, green from 80%, gold from 95%, orange "Perfect" at 100%. The bag can be sorted by quality.

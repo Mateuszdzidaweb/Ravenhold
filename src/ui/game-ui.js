@@ -7,6 +7,7 @@ import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
 import { VENDORS } from '../../shared/world.js';
 import { createPreview } from '../render/preview.js';
 import { itemIconUrl } from '../render/item-models.js';
+import { legendIconUrl } from '../../shared/item-icons.js';
 import { THEME } from '../theme.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1347,14 +1348,15 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const me = S.me; if (!me) return;
     for (const k of BAR_KEYS) { const s = ACTIVE[me.bar[k]] ? me.bar[k] : null, c = bar[k].querySelector('.cd'); if (!s) { c.style.background = 'none'; c.textContent = ''; continue; }
       const A = ACTIVE[s], v = me.cds?.[s] || 0; c.style.background = v > 0 && A.cd ? `conic-gradient(#000b ${v / A.cd * 360}deg, transparent 0)` : 'none'; c.textContent = v > 0.05 && A.cd ? Math.ceil(v) : '';
-      bar[k].classList.toggle('nomana', me.mp < A.mana); }
+      bar[k].classList.toggle('nomana', me.mp < A.mana && !me.buffs?.some(b2 => b2.s === 'ouro')); }   // The Ouroboros awake: skills are free
     if (me.mst) { const k = Math.max(0, Math.min(1, me.st / me.mst)), w = Math.round(k * 1000);   // stamina (rolling spends it)
       if (w !== S.stamW && hud) { S.stamW = w; hud.querySelector('.hb-stam .fill').style.width = (w / 10) + '%'; }
       const low = me.st < STAMINA.roll; if (low !== S.stamLow) { S.stamLow = low; bar.space.classList.toggle('winded', low); hud?.querySelector('.hb-stam').classList.toggle('low', low); } }
     const rc = bar.space.querySelector('.cd'), rv = me.roll || 0; rc.style.background = rv > 0 ? `conic-gradient(#000b ${rv / 1.1 * 360}deg, transparent 0)` : 'none';
     for (const k of ['q', 'e']) { const c = bar[k].querySelector('.cd'); c.style.background = me.pot > 0 ? `conic-gradient(#000b ${me.pot / 0.8 * 360}deg, transparent 0)` : 'none'; }
     if (hud) { const key = (me.buffs || []).map(b2 => b2.s + Math.ceil(b2.t)).join();
-      if (key !== S.buffKey) { S.buffKey = key; hud.querySelector('.hb-buffs').innerHTML = (me.buffs || []).map(b2 => `<div class="hb-buff" title="${ACTIVE[b2.s]?.name || ''}">${skillIcon(b2.s)}<b>${Math.ceil(b2.t)}</b></div>`).join(''); } }
+      if (key !== S.buffKey) { S.buffKey = key; hud.querySelector('.hb-buffs').innerHTML = (me.buffs || []).map(b2 => b2.s === 'ouro' ? `<div class="hb-buff" title="The Ouroboros: skills cost no mana, Life and Mana per Hit doubled"><img class="skart" src="${legendIconUrl('ouroboros')}" alt="" draggable="false"><b>${Math.ceil(b2.t)}</b></div>`
+          : `<div class="hb-buff" title="${ACTIVE[b2.s]?.name || ''}">${skillIcon(b2.s)}<b>${Math.ceil(b2.t)}</b></div>`).join(''); } }
   }
   // life, mana, level and xp on the bottom bar (called by the game every frame)
   let vitKey = '';

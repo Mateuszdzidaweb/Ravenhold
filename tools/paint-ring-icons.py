@@ -3,6 +3,7 @@
 #   r0 an iron band and a pale stone         r1 a gold band and an amber stone
 #   r2 a silver band, a blue gem, silver wings at its shoulders    r3 copper-gold, an orange gem and flame-like wings
 # Run: python3 tools/paint-ring-icons.py [out folder]   (needs numpy, Pillow; writes ring_r*.png)
+#      python3 tools/paint-ring-icons.py ouroboros   (the Legendary ring's own picture, legend/ouroboros.png)
 import math, os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -131,7 +132,77 @@ def ring(look):
   side = int(max(im.size) * 1.12); sq = Image.new('RGBA', (side, side), (0, 0, 0, 0)); sq.paste(im, ((side - im.size[0]) // 2, (side - im.size[1]) // 2))
   return sq.resize((160, 160), Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.2, 60, 2))
 
+# ---- The Ouroboros, the Legendary ring (19 Nov 2026): a gold serpent with emerald scales biting its own tail, glowing green.
+# Written as its Legendary picture (public/models/items/icons/legend/ouroboros.png; shared/item-icons.js LEGEND_ART)
+def serpent():
+  C = Canvas()
+  cx, cy, R, elev = 320, 392, 214, math.radians(34)
+  gold, edge = (196, 156, 62), (34, 96, 58)
+  t_head, t_tail = -math.pi / 2 + 0.16, -math.pi / 2 - 0.26 + 2 * math.pi      # the body runs from behind the head round to the tail in its mouth
+  ts = np.linspace(t_head, t_tail, 2000)
+  pts = []
+  for i, t in enumerate(ts):
+    u = i / (len(ts) - 1); x, zf = R * math.cos(t), R * math.sin(t)
+    pts.append((zf, cx + x, cy + zf * math.sin(elev), u))
+  pts.sort()
+  arcl = R * (t_tail - t_head)
+  band_rgb = np.zeros((S, S, 3), np.float32); band_a = np.zeros((S, S), np.float32)
+  for zf, x, y, u in pts:
+    rx = ry = 30 * (1 - 0.78 * u ** 1.4)                 # thick behind the head, tapering to the tail
+    x0, x1, y0, y1 = int(x - rx) - 1, int(x + rx) + 2, int(y - ry) - 1, int(y + ry) + 2
+    dx = (XX[y0:y1, x0:x1] - x) / rx; dy = (YY[y0:y1, x0:x1] - y) / ry
+    rr = dx * dx + dy * dy; m = rr < 1
+    n = np.stack([dx, dy, np.sqrt(np.clip(1 - rr, 0, 1))], -1)
+    col = metal(n, gold, spec=1.0) * (0.78 + 0.22 * (zf / R + 1) / 2)
+    a = u * arcl / 15                                     # diamond scales along the body
+    s1, s2 = (a + dy * 1.1) % 1, (a - dy * 1.1) % 1
+    e = np.minimum(np.minimum(s1, 1 - s1), np.minimum(s2, 1 - s2))
+    k = np.clip((0.12 - e) / 0.12, 0, 1)[..., None] * 0.85
+    col = col * (1 - k) + np.asarray(edge, np.float32) * k * (0.5 + 0.5 * n[..., 2:3])
+    band_rgb[y0:y1, x0:x1][m] = col[m]; band_a[y0:y1, x0:x1][m] = 1
+  band_a = np.asarray(Image.fromarray((band_a * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.9)), np.float32) / 255
+  C.put(band_a, band_rgb); C.rgb *= (1 - outline(band_a, 5, 0.55))[..., None]
+
+  # ---- the head, on the far side, facing left with the tail in its jaws
+  hx, hy = cx + 22, cy - R * math.sin(elev) - 20
+  def part(pts, cxy, sc):
+    m = poly_mask(pts, 1)
+    n = np.stack([(XX - cxy[0]) / sc[0], (YY - cxy[1]) / sc[1] - 0.15, np.ones_like(XX) * 0.9], -1)
+    col = metal(n, gold, spec=1.1) * (1 + 0.05 * GRAIN)[..., None]
+    C.put(m, col); C.rgb *= (1 - outline(m, 4, 0.6))[..., None]
+    return m
+  P = lambda L: [(hx + a * 1.35, hy + b * 1.35) for a, b in L]
+  part(P([(-58, 30), (-30, 34), (10, 40), (40, 44), (52, 54), (20, 60), (-20, 50), (-50, 40)]), (hx, hy + 44), (60, 20))   # the lower jaw
+  m = part(P([(-70, 18), (-60, 2), (-36, -16), (0, -28), (40, -30), (70, -18), (84, 6), (76, 32), (46, 40), (10, 32), (-30, 26), (-62, 26)]), (hx + 6, hy), (80, 34))   # the head
+  for a, b in [(-2, -10), (24, -14), (50, -6), (10, 10), (38, 14), (62, 18)]:   # its scales
+    C.put(ellipse_mask(hx + a * 1.35, hy + b * 1.35, 17, 12) * m * 0.5, np.zeros((S, S, 3), np.float32) + edge)
+  ex, ey = hx - 24, hy - 8                                   # an emerald eye with a slit
+  em = ellipse_mask(ex, ey, 15, 11)
+  glow = np.exp(-(((XX - ex + 4) / 7) ** 2 + ((YY - ey + 4) / 6) ** 2))[..., None]
+  C.put(em, np.asarray((30, 200, 110), np.float32) * (1 - glow) + np.asarray((210, 255, 220), np.float32) * glow)
+  C.put(ellipse_mask(ex + 1, ey, 3, 9), np.zeros((S, S, 3), np.float32) + (8, 20, 12))
+  C.rgb *= (1 - outline(em, 3, 0.6))[..., None]
+  C.put(poly_mask(P([(-36, -12), (-14, -20), (6, -16), (-12, -12)]), 1), np.zeros((S, S, 3), np.float32) + (70, 50, 20), 0.8)   # its brow
+  for fx in (-58, -46):                                      # fangs over the tail
+    C.put(poly_mask(P([(fx, 24), (fx + 6, 24), (fx + 3, 36)]), 0.6), np.zeros((S, S, 3), np.float32) + (240, 236, 220))
+
+  img = np.nan_to_num(np.dstack([np.clip(C.rgb, 0, 255), C.a * 255])).astype(np.uint8)
+  im = Image.fromarray(img); im = im.crop(im.getbbox())
+  side = int(max(im.size) * 1.2); sq = Image.new('RGBA', (side, side), (0, 0, 0, 0)); sq.paste(im, ((side - im.size[0]) // 2, (side - im.size[1]) // 2))
+  sq = sq.resize((160, 160), Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.2, 60, 2))
+  # a green glow round it and a few motes, like the other Legendaries' pictures
+  a = np.asarray(sq.split()[3].filter(ImageFilter.GaussianBlur(7)), np.float32) / 255
+  out = np.zeros((160, 160, 4), np.float32); out[..., 0:3] = (60, 220, 150); out[..., 3] = np.clip(a * 1.6, 0, 1) * 200
+  glow = Image.fromarray(out.astype(np.uint8)); d = ImageDraw.Draw(glow)
+  r2 = np.random.default_rng(5)
+  for _ in range(9):
+    x, y, rr = r2.uniform(12, 148), r2.uniform(12, 148), r2.uniform(1.2, 2.4); d.ellipse([x - rr, y - rr, x + rr, y + rr], fill=(150, 255, 200, 210))
+  glow.alpha_composite(sq)
+  return glow
+
 if __name__ == '__main__':
+  if 'ouroboros' in sys.argv[1:]:
+    p = os.path.join(OUT, '..', 'legend', 'ouroboros.png'); serpent().save(p, optimize=True); print('wrote', os.path.normpath(p)); sys.exit()
   out = sys.argv[1] if len(sys.argv) > 1 else OUT
   for r in range(4):
     ring(LOOKS[r]).save(os.path.join(out, f'ring_r{r}.png'), optimize=True)

@@ -143,6 +143,9 @@ export const UNIQUE_BONUS = { 'of the Watch': 'armor', 'of Saint Aldo': 'regen',
 // effect that changes how you play (Sim: `p.S.leg[id]`); ones with `bases` are for both classes (plate when a warrior finds it,
 // leather for an archer), fixed bonuses ([min, max], scaled with item level like any
 // affix), and two more random affixes. Class-bound ones only drop for that class (or for no class in particular).
+// The Ouroboros, the Legendary ring (19 Nov 2026): every `mana` you spend on skills wakes the serpent for `dur` s, in which
+// skills cost nothing and Life and Mana per Hit count `perHit` times (Sim.fire, Sim.damage; shown as the 'ouro' buff)
+export const OURO = { mana: 150, dur: 4, perHit: 2 };
 export const LEGENDARIES = {
   emberheart: { name: 'Emberheart', base: 'bow', desc: 'Every 4th arrow explodes in fire: 60% of its damage to enemies within 2.5 m, setting them alight.', fixed: { fireDmg: [20, 30], ignDur: [20, 30] } },
   sorrowmaker: { name: 'Sorrowmaker', base: 'crossbow', desc: 'Critical hits call lightning down on the target: 60% of the hit to every enemy within 2.5 m.', fixed: { lightDmg: [20, 30], crit: [3, 5] } },
@@ -160,6 +163,8 @@ export const LEGENDARIES = {
   glacierbreaker: { name: 'Glacierbreaker', base: 'bow', boss: 'frost_colossus', desc: 'Your hits on chilled enemies have a 20% chance to freeze them for 1 s.', fixed: { frostDmg: [20, 30], crit: [3, 5] } },
   // the belt's (17 Nov 2026): for both classes, the potion slot made interesting
   remedy: { name: 'The Bitter Remedy', base: 'belt', desc: 'Your potions work 40% faster, and drinking one shakes off Chill and keeps it off you for 4 s.', fixed: { hpPots: [1, 2], life: [12, 20] } },
+  // the ring's (19 Nov 2026, the user: "add a legendary ring"): for both classes, built on Life and Mana per Hit
+  ouroboros: { name: 'The Ouroboros', base: 'ring', desc: `Every ${OURO.mana} mana you spend on skills wakes the serpent: for ${OURO.dur} s your skills cost no mana, and your Life and Mana per Hit are doubled.`, fixed: { lifeOnHit: [2, 4], manaOnHit: [2, 3] } },
   saintsruin: { name: "Saint's Ruin", base: 'shield', desc: 'Blocking a hit sends out a holy shock: your weapon damage to every enemy within 3 m. At most once a second.', fixed: { block: [5, 9], armor: [10, 16] } },
 };
 export const LEGEND = Object.values(LEGENDARIES).map(L => L.name);
