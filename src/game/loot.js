@@ -85,6 +85,7 @@ function lootMesh(l) {
   if (l.r >= 2) { const beam = new THREE.Mesh(LG.beam, BEAMM[l.r] || BEAMM[2]); beam.position.y = 2; g.add(beam); }
   return g;
 }
+let firstSync = true;   // what's already lying there when you arrive doesn't burst out of anything
 export function syncLoot(list) {
   const seen = new Set();
   for (const l of list) {
@@ -96,7 +97,13 @@ export function syncLoot(list) {
     el.onclick = ev => { ev.stopPropagation(); game.net?.send({ t: 'pickup', id: l.id }); };
     el.onpointerdown = ev => ev.stopPropagation();
     game.$('labels').appendChild(el);
-    lootViews.set(l.id, { mesh, el, pos: new THREE.Vector3(l.x, 0, l.z), lab: new THREE.Vector3(l.x, 0.55, l.z), vis: null, zn: l.zn, gear: isGearLoot(l), r: l.r | 0 });   // lab: where its label sits
+    const view = { mesh, el, pos: new THREE.Vector3(l.x, 0, l.z), lab: new THREE.Vector3(l.x, 0.55, l.z), vis: null, zn: l.zn, gear: isGearLoot(l), r: l.r | 0 };   // lab: where its label sits
+    // a fresh drop bursts out of the body it came from (19 Nov 2026, combat feel): from the nearest corpse within 3.5 m, an
+    // arc up and over to where it lies (src/main.js moves it; the label shows once it lands)
+    if (!firstSync && !l.qi && l.zn === game.myZone) { let best = null, bd = 3.5; for (const v of game.ents.values()) { if (v.d.hp > 0 || v.d.k === 'player' || v.zone !== l.zn) continue; const d = Math.hypot(v.c.root.position.x - l.x, v.c.root.position.z - l.z); if (d < bd) { bd = d; best = v; } }
+      if (best) { view.arc = { t: 0, sx: best.c.root.position.x, sz: best.c.root.position.z, h: 0.9 + Math.random() * 0.6 }; mesh.position.set(view.arc.sx, 0.3, view.arc.sz); } }
+    lootViews.set(l.id, view);
   }
   for (const [id, v] of lootViews) if (!seen.has(id)) { game.scene.remove(v.mesh); v.el.remove(); lootViews.delete(id); }   // all its shapes are shared: nothing to free
+  firstSync = false;
 }

@@ -7,6 +7,7 @@ import { QUESTS, stepGoal, ACT1 } from '../../shared/quests.js';
 import { ACTIVE, ELEMENTS } from '../../shared/skills.js';
 import { ZONES } from '../../shared/world.js';
 import { chestBurst } from '../render/chests.js';
+import { stickArrow, bloodAt } from './combat-feel.js';
 import { THEME } from '../theme.js';
 import * as THREE from 'three';
 
@@ -51,7 +52,7 @@ export function handleEvent(e) {
     case 'chestopen': { const c = game.chestViews.get(e.cid); c?.openNow(); if (c && c.zn === game.myZone) { chestBurst(game.fx, e.x, e.z); game.snd.play('click', e, { rate: 0.8 }); game.snd.play('anvil', e, { gain: 0.35, rate: 1.6, at: 0.08 }); game.snd.play('coins', e, { at: 0.3 }); }
       if (mine) { v?.c.play?.('pickup', 0.6); game.floatText(new THREE.Vector3(e.x, 1.6, e.z), e.k === 'iron' ? 'Iron-bound Chest' : 'Wooden Chest', 'gold'); } break; }
     case 'drop': if (e.g && e.r < game.lootMin) break;   // filtered gear: no sound or sparkle
-      if (game.me && Math.hypot(e.x - game.me.x, e.z - game.me.z) < 30) game.snd.play(e.r >= 2 ? 'rare' : 'drop', e, { gain: e.r >= 2 ? 0.8 : 0.6, far: 40 }); if (e.r >= 1) setTimeout(() => { const l = game.lootViews.get(e.id); if (l) game.fx.sparkle(l.pos, RARITY[e.r].color); }, 60); break;
+      if (game.me && Math.hypot(e.x - game.me.x, e.z - game.me.z) < 30) game.snd.play(e.r >= 1 ? 'rare' : 'drop', e, { gain: e.r >= 2 ? 0.8 : 0.6, far: 40 }); if (e.r >= 1) setTimeout(() => { const l = game.lootViews.get(e.id); if (l) game.fx.sparkle(l.pos, RARITY[e.r].color); }, 60); break;
     case 'pvp': if (v) game.log(`${game.esc(v.d.n)} ${e.on ? 'is now open to PvP' : 'left PvP'}.`, 'sys'); break;
     case 'hit': {
       if (!v) break;
@@ -60,9 +61,15 @@ export function handleEvent(e) {
       if (v.d.ms && e.by === game.myId && !(game.shieldHintAt > game.time)) { game.shieldHintAt = game.time + 6; game.notice('Shielded: break her crystal pillars first'); }
       if (v.d.ia && e.by === game.myId && !(game.shieldHintAt > game.time)) { game.shieldHintAt = game.time + 6; game.notice('Ice armour: lead him past a burning brazier'); }
       if (v.c.rift && e.by === game.myId && !game.riftHint) { game.riftHint = true; game.notice('Rift Stone: creatures pour out as it cracks — break it for its treasure'); }
+      // the blow lands (19 Nov 2026, combat feel): a crit of yours holds it still a moment and jolts the camera; an arrow
+      // from any archer stays in it (src/game/combat-feel.js)
+      if (e.crit && e.by === game.myId && v.d.k !== 'player') { v.stopT = Math.max(v.stopT || 0, 0.05); game.shake = Math.max(game.shake, 0.14); }
+      { const a = e.by && game.ents.get(e.by);
+        if (a?.d.k === 'player' && (a.d.wp === 'bow' || a.d.wp === 'crossbow') && v.d.k !== 'player' && !game.GOLEM.test(v.d.k) && !v.c.rift && !(v.arrowAt > game.time - 0.2)) {
+          v.arrowAt = game.time; stickArrow(v, a.x, a.z, (game.BODY[v.d.k] || game.BODY.default)[2] * 0.55); } }
       v.c.hurt(); if (game.GOLEM.test(v.d.k)) game.fx.iceChips(game.headPos(v, 1.25), e.crit ? 18 : 10); else if (v.c.rift) game.fx.sparks(game.headPos(v, 1.3), e.crit ? 16 : 9); else game.fx.blood(game.headPos(v, 1.25), e.crit ? 22 : 12);
       if (e.by) { const a = game.ents.get(e.by); if (a && a.d.k === 'player') game.fx.sparks(game.headPos(v, 1.3), 5); }
-      if (mine || e.by === game.myId || v.zone === game.myZone) game.floatText(game.headPos(v, 2.1), e.dmg + (e.crit ? '!' : ''), mine ? (e.fp * 3 >= e.dmg ? 'hurt frosty' : e.bp * 3 >= e.dmg ? 'hurt burning' : 'hurt') : e.crit ? 'crit' : 'dmg');   // a third or more of it frost: icy blue; fire: ember orange
+      if (mine || e.by === game.myId || v.zone === game.myZone) game.floatText(game.headPos(v, 2.1), e.dmg + (e.crit ? '!' : ''), mine ? (e.fp * 3 >= e.dmg ? 'hurt frosty' : e.bp * 3 >= e.dmg ? 'hurt burning' : 'hurt') : e.crit ? 'crit' : 'dmg', !mine && e.by === game.myId ? { key: v.d.id, amt: e.dmg, crit: !!e.crit } : null);   // your hits arc away and add up (main.js floatText)   // a third or more of it frost: icy blue; fire: ember orange
       if (mine) game.shake = 0.25;
       break;
     }
@@ -81,6 +88,19 @@ export function handleEvent(e) {
         game.snd.play(/wolf/.test(k) ? 'wdeath' : /bear|hollow_king/.test(k) ? 'bdeath' : 'hdeath', v, /hollow_king/.test(k) ? { rate: 0.75, gain: 1.2, far: 45 } : {}); }
       if (v && v.d.k !== 'player' && e.by === game.myId) {
         game.log(`You defeated <b>${game.esc(game.dname(v.d))}</b>.`);
+      }
+      // the killing blow (19 Nov 2026, combat feel): it holds still a moment in a white flash, a deeper thud under its cry
+      // when it was yours, a bigger burst, the body knocked back along the shot (a wolf off its feet), blood where it lands
+      if (v && v.d.k !== 'player' && v.d.k !== 'escort' && v.zone === game.myZone) {
+        v.stopT = 0.08; v.c.flash?.();
+        if (e.by === game.myId) { game.shake = Math.max(game.shake, 0.2); game.snd.play('hit', v, { rate: 0.55, gain: 0.95 }); game.snd.play('thunk', v, { rate: 0.6, gain: 0.8 }); }
+        if (!game.GOLEM.test(v.d.k) && !v.c.rift && !v.d.still) {
+          const [, br, bh] = game.BODY[v.d.k] || game.BODY.default, by = e.by && game.ents.get(e.by);
+          game.fx.blood(game.headPos(v, bh * 0.6), 34);
+          if (by) { let dx = v.x - by.x, dz = v.z - by.z; const d = Math.hypot(dx, dz) || 1; const kind = bh <= 1.2 ? [1.1, 0.35] : bh <= 2.2 && br < 0.8 ? [0.7, 0.12] : [0.4, 0.05];
+            v.kb = { dx: dx / d, dz: dz / d, d: kind[0], hop: kind[1], t: 0 }; }
+          bloodAt(v.x + (v.kb ? v.kb.dx * v.kb.d : 0), v.z + (v.kb ? v.kb.dz * v.kb.d : 0), br * 2.6, game.myZone);
+        }
       }
       if (mine) game.log('You were struck down.', 'sys');
       break;

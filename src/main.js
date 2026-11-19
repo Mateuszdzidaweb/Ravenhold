@@ -34,6 +34,7 @@ import { groundModel, variantOf, tierOf, preloadItemModels, preloadArmour, armou
 import { initEvents, EL_ARROW, ICE_GEO, ICE_MAT, handleEvent } from './game/events.js';
 import { initSkillFx, playSkill } from './game/skill-fx.js';
 import { BOW_T } from './render/bow-look.js';
+import { initCombatFeel, tickCombatFeel } from './game/combat-feel.js';
 import { initLoot, lootViews, lootMin, lootShown, chestViews, syncChests, syncLoot } from './game/loot.js';
 import { createMinimap } from './ui/minimap.js';
 import { createLighting } from './game/lighting.js';
@@ -44,6 +45,7 @@ const GRASS_OTHERS = [null, null];   // reused every frame
 // The game's shared state, for the parts of the client in their own files (split out of this file 17 Nov 2026):
 // they read and change these through `game.<name>`. Getters, so they always see the current value.
 const game = {
+  get BODY() { return BODY; },
   get $() { return $; },
   get CAM() { return CAM; },
   get DARK() { return DARK; },
@@ -220,6 +222,7 @@ const T = makeTextures(THEME.tex);
 const world = buildWorld(T, shared);
 scene.add(world.town, world.tavern, world.home);
 const fx = new Effects(scene, T); fx.camera = camera;   // fire.js turns its flames to face it
+initCombatFeel(game);   // stuck arrows and blood on the ground (src/game/combat-feel.js)
 setChestFx(fx);   // chests' motes
 const emitters = [...world.emitters];
 const motes = { type: THEME.world.wisps ? 'wisps' : 'motes', zone: 'town', pos: new THREE.Vector3(), rate: THEME.world.dust ? 14 : THEME.world.wisps ? 10 : 0 };
@@ -430,7 +433,16 @@ const handPos = v => { const p = new THREE.Vector3(); v.c.muzzle.getWorldPositio
 
 
 const floats = [];
-function floatText(pos, text, cls) { const el = document.createElement('div'); el.className = 'float ' + cls; el.textContent = text; labels.appendChild(el); floats.push({ el, pos: pos.clone(), t: 0, dx: (Math.random() - 0.5) * 30 }); }
+// floating numbers. Your hits (19 Nov 2026, combat feel; m = { key: the target, amt, crit }): they arc away to one side, a
+// crit pops out big and gold, and quick hits on one target add into one number that pops again (POP) as it grows
+const POP = [{ transform: 'translate(-50%, -50%) scale(1.35)' }, { transform: 'translate(-50%, -50%) scale(1)' }], POP_BIG = [{ transform: 'translate(-50%, -50%) scale(1.9)' }, { transform: 'translate(-50%, -50%) scale(1)' }];
+function floatText(pos, text, cls, m) {
+  if (m) { const f = floats.find(q => q.key === m.key && q.t < 0.45);
+    if (f) { f.sum += m.amt; if (m.crit && !f.crit) { f.crit = true; f.el.className = 'float crit'; } f.el.textContent = f.sum + (f.crit ? '!' : ''); f.t = Math.min(f.t, 0.12); f.el.animate?.(m.crit ? POP_BIG : POP, 170); return; } }
+  const el = document.createElement('div'); el.className = 'float ' + cls; el.textContent = text; labels.appendChild(el);
+  floats.push({ el, pos: pos.clone(), t: 0, dx: m ? (Math.random() < 0.5 ? -1 : 1) * (28 + Math.random() * 22) : (Math.random() - 0.5) * 30, key: m?.key, sum: m?.amt || 0, crit: !!m?.crit, arc: !!m });
+  if (/\bcrit\b/.test(cls)) el.animate?.(POP_BIG, 230);
+}
 function toast(text, ms = 2400) { const t = $('toast'); t.innerHTML = text; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, ms); }
 
 // ------------------------------------------------------------------ quests (shared/quests.js; the server tracks progress and pays rewards)
@@ -883,9 +895,16 @@ function frame(now = performance.now()) {
   camera.updateMatrixWorld(); VIEW.setFromProjectionMatrix(VIEW_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const v of ents.values()) {
     const k = 1 - Math.exp(-14 * dt), ox = v.x, oz = v.z;
-    v.x = lerp(v.x, v.tx, k); v.z = lerp(v.z, v.tz, k); v.rot = angLerp(v.rot, v.trot, 1 - Math.exp(-16 * dt));
+    // hit-stop (19 Nov 2026, combat feel): a crit or a killing blow holds the creature still for a few hundredths of a
+    // second, the blow landing (src/game/events.js sets stopT); it catches up after
+    const stop = v.stopT > 0; if (stop) v.stopT -= dt;
+    if (!stop) { v.x = lerp(v.x, v.tx, k); v.z = lerp(v.z, v.tz, k); v.rot = angLerp(v.rot, v.trot, 1 - Math.exp(-16 * dt)); }
     const sp = Math.hypot(v.x - ox, v.z - oz) / Math.max(dt, 1e-4);
-    v.c.root.position.set(v.x, 0, v.z); v.c.root.rotation.y = v.rot; v.c.root.visible = v.zone === myZone && !(v.gone && v.d.hp <= 0);   // gone: a golem that shattered
+    // a killing blow knocks the body back along the shot, a small creature off its feet (events.js sets kb); the corpse
+    // stays where it lands, and comes back to its place when the creature does
+    let kx = 0, ky = 0, kz = 0;
+    if (v.kb) { if (v.d.hp > 0) v.kb = null; else { const K = v.kb; if (!stop) K.t = Math.min(1, K.t + dt / 0.4); const e = 1 - (1 - K.t) ** 3; kx = K.dx * K.d * e; kz = K.dz * K.d * e; ky = K.hop * 4 * K.t * (1 - K.t); } }
+    v.c.root.position.set(v.x + kx, ky, v.z + kz); v.c.root.rotation.y = v.rot; v.c.root.visible = v.zone === myZone && !(v.gone && v.d.hp <= 0);   // gone: a golem that shattered
     if (v.c.root.visible && v.d.k !== 'player') { VIEW_S.center.set(v.x, 1, v.z); if (!VIEW.intersectsSphere(VIEW_S)) v.c.root.visible = false; } // off screen: don't draw or animate it (character models never cull themselves, and the wilds hold ~90 creatures)
     const frozen = !!(v.d.hp > 0 && (v.d.fx & 8)), [, br, bh] = BODY[v.d.k] || BODY.default;
     if (v.d.ms && !v.shieldM) { v.shieldM = new THREE.Mesh(SHIELD.geo, SHIELD.mat); v.shieldM.position.y = 1.9; v.c.root.add(v.shieldM); }   // the Crystal Matron's shield
@@ -898,7 +917,7 @@ function frame(now = performance.now()) {
     else if (v.emb) { emitters.splice(emitters.indexOf(v.emb), 1); v.emb = null; }
     if (v.c.bowFx && v.d.hp > 0 && v.zone === myZone) { if (!v.bemb) { v.bemb = { type: 'ember', zone: myZone, pos: v.c.bowPos, rate: 3, r: 0.15, col: v.c.bowFx }; emitters.push(v.bemb); } v.bemb.zone = myZone; v.bemb.col = v.c.bowFx; }   // a Legendary bow's own particles (bow-look.js)
     else if (v.bemb) { emitters.splice(emitters.indexOf(v.bemb), 1); v.bemb = null; }
-    if (!frozen && v.c.root.visible) v.c.update(dt, v.d.hp > 0 ? (v.d.st === 'run' || v.d.st === 'walk' ? Math.max(sp, 0.5) : sp * 0.3) : 0, v.d.st === 'fight');
+    if (!frozen && v.c.root.visible) v.c.update(stop ? 0 : dt, v.d.hp > 0 ? (v.d.st === 'run' || v.d.st === 'walk' ? Math.max(sp, 0.5) : sp * 0.3) : 0, v.d.st === 'fight');
     if (frozen && !v.ice) { // sized from the creature's body (BODY): a wolf is low, a man tall and narrow
       if (DARK) v.ice = fx.frost.encase(br, bh);   // a block of ice with crystals jutting out of it (frost.js)
       else { const k = 1 / 0.7; v.ice = new THREE.Mesh(ICE_GEO, ICE_MAT); v.ice.userData.sharedMat = true; v.ice.scale.set(br * 1.2 * k, bh * 0.58 * k, br * 1.2 * k); v.ice.position.y = bh * 0.5; } // ICE_GEO has a radius of 0.7
@@ -966,16 +985,25 @@ function frame(now = performance.now()) {
   else fx.setScale(renderer.getPixelRatio() * innerHeight / (camera.top - camera.bottom), false);
   fx.update(dt, myZone, time);
 
+  tickCombatFeel(dt);   // stuck arrows follow their bones, blood fades (src/game/combat-feel.js)
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i]; f.t += dt; const [sx, sy] = toScreen(f.pos);
-    f.el.style.left = (sx + f.dx * f.t) + 'px'; f.el.style.top = (sy - f.t * 60) + 'px'; f.el.style.opacity = Math.min(1, 2.2 - f.t * 2);
+    if (f.arc) { f.el.style.left = (sx + f.dx * f.t * 1.25) + 'px'; f.el.style.top = (sy - f.t * 78 + f.t * f.t * 44) + 'px'; }   // up and away to one side, easing
+    else { f.el.style.left = (sx + f.dx * f.t) + 'px'; f.el.style.top = (sy - f.t * 60) + 'px'; }
+    f.el.style.opacity = Math.min(1, 2.2 - f.t * 2);
     if (f.t > 1.1) { f.el.remove(); floats.splice(i, 1); }
   }
   for (const vn of vendorNpcs) { const vis = (vn.V.zone || 'town') === myZone; vn.el.style.display = vis ? 'block' : 'none'; if (vis) { const [sx, sy] = toScreen(new THREE.Vector3(vn.V.x, vn.V.labelY || 2.15, vn.V.z)); vn.el.style.left = sx + 'px'; vn.el.style.top = sy + 'px'; } }
   if (talkVendor && me && Math.hypot(me.x - talkVendor.x, me.z - talkVendor.z) < 3.2) { ui.openVendor(talkVendor); talkVendor = null; ents.get(myId)?.c.play?.('talk'); }
   if (ui.state.vendor && me && Math.hypot(me.x - ui.state.vendor.x, me.z - ui.state.vendor.z) > 6) ui.closeAll();
   for (const c of chestViews.values()) { const vis = c.zn === myZone; c.g.visible = vis; if (vis) { VIEW_S.center.set(c.x, 0.5, c.z); if (VIEW.intersectsSphere(VIEW_S)) c.update(dt); } }
-  for (const l of lootViews.values()) { const vis = l.zn === myZone && lootShown(l); if (vis !== l.vis) { l.vis = vis; l.el.style.display = vis ? 'block' : 'none'; l.mesh.visible = vis; } if (vis) { const [sx, sy] = toScreen(l.lab); l.el.style.left = sx + 'px'; l.el.style.top = sy + 'px'; } l.mesh.rotation.y += dt * 0.6; }   // display only when it changes; no new vector each frame
+  for (const l of lootViews.values()) {
+    if (l.arc) { const A = l.arc; A.t = Math.min(1, A.t + dt / 0.5); const t = A.t;   // bursting out of the body (loot.js): an arc to where it lands, spinning
+      l.mesh.position.set(A.sx + (l.pos.x - A.sx) * t, A.h * 4 * t * (1 - t), A.sz + (l.pos.z - A.sz) * t); l.mesh.rotation.y += dt * 9;
+      if (t >= 1) { l.arc = null; l.mesh.position.copy(l.pos); l.vis = null; if (l.zn === myZone) { fx.dust(l.pos); fx.dust(l.pos); } } }   // a small puff where it lands (4 particles; dustBurst is 50)
+    const vis = l.zn === myZone && lootShown(l), lab = vis && !l.arc;
+    if (lab !== l.vis) { l.vis = lab; l.el.style.display = lab ? 'block' : 'none'; } l.mesh.visible = vis;
+    if (lab) { const [sx, sy] = toScreen(l.lab); l.el.style.left = sx + 'px'; l.el.style.top = sy + 'px'; } l.mesh.rotation.y += dt * 0.6; }   // the label once it has landed; display only when it changes; no new vector each frame
   for (const v of ents.values()) if (v.d.k === 'player') { v.c.setLift?.(v.d.lp != null ? Math.sin(v.d.lp * Math.PI) * 2.2 : 0);
     if (v.d.lp != null && DARK && v.d.cls === 'archer' && v.zone === myZone) fx.fire.trail(LEAP_P.set(v.x, Math.sin(v.d.lp * Math.PI) * 2.2, v.z)); }   // Flame Vault: fire trailing him through the air
   updateHud();
@@ -1009,4 +1037,4 @@ gameReady = true; loadMsg = ''; landing.refresh();
 setTimeout(() => { preloadItemModels(MODEL_BASES.flatMap(b => [0, 1, 2].map(v => [b, v]))); preloadArmour([0, 1, 2]); }, 1500); // higher armour tiers load when first worn or dropped
 requestAnimationFrame(frame);
 // debug handle
-window.__rh = { THREE, fx, folk, npcModels, snd, CAM_DIR, world, ents, camera, scene, get quests() { const m = meQ(); return Object.fromEntries(ACT1.map(id => [id, questState(m, id)])); }, ui, VENDORS, post, renderer, modelCharacter, get me() { return me; }, get net() { return net; }, setZoom(z) { zoomT = z; } };
+window.__rh = { THREE, fx, folk, npcModels, snd, CAM_DIR, world, ents, lootViews, camera, scene, get quests() { const m = meQ(); return Object.fromEntries(ACT1.map(id => [id, questState(m, id)])); }, ui, VENDORS, post, renderer, modelCharacter, get me() { return me; }, get net() { return net; }, setZoom(z) { zoomT = z; } };
