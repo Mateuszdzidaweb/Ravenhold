@@ -52,8 +52,9 @@ export const ENEMY = {
   cave_wolf: { name: 'Cave Wolf', hp: 58, dmg: [3, 6], speed: 2.15, atkRate: 1.3, xp: 40, aggro: 6.5, reach: 1.6, hit: 0.28, pack: true },
   cultist: { name: 'Hollow Cultist', fire: 0.3, hp: 66, dmg: [4, 7], speed: 1.7, atkRate: 1.5, xp: 44, aggro: 6.5, pack: true },
   brute: { name: 'Hollow Brute', hp: 210, dmg: [9, 14], speed: 1.45, atkRate: 1.9, xp: 120, aggro: 7, reach: 2.0, hit: 0.45, pack: true, elite: true },   // big, slow, hits hard
-  // slams the ground where you stand, charges, and calls cave wolves at two thirds and one third of its life (tickHollow, BOSS_AI)
-  hollow_king: { name: 'The Hollow King', fire: 0.3, hp: 900, dmg: [10, 15], speed: 1.6, atkRate: 1.8, xp: 700, aggro: 16, reach: 2.9, hit: 0.5, roar: 2.0, elite: true, boss: true },
+  // slams the ground where you stand, charges, and calls cave wolves at two thirds and one third of its life (tickHollow, BOSS_AI).
+  // Life 900 until 19 Nov 2026 (npm run balance:play): an archer in rare gear of its level killed it in 7-40 s, in uniques in 6-18 s
+  hollow_king: { name: 'The Hollow King', fire: 0.3, hp: 1600, dmg: [10, 15], speed: 1.6, atkRate: 1.8, xp: 700, aggro: 16, reach: 2.9, hit: 0.5, roar: 2.0, elite: true, boss: true },
   // Frostfang Glacier (shared/glacier.js): golems of glacier ice, 25% frost resistance (every archer build works; fire is
   // best). Tuned 14 Nov 2026 with npm run balance:glacier: a level-15 archer in rare gear should get through with potions
   shard_golem: { name: 'Shard Golem', frost: 0.3, hp: 60, dmg: [3, 5], speed: 2.3, atkRate: 1.2, xp: 48, aggro: 5.5, reach: 1.7, hit: 0.3, pack: true, resist: { frost: 25 } },
@@ -90,6 +91,15 @@ export const ENEMY_HP = 0.9;
 // the life and two thirds the damage it had, so an archer kills one about as fast at 30 as at 1 before passives and
 // better gear, and takes longer to wear down
 export const ENEMY_GROW = { hp: 0.13, dmg: 0.10, armor: 2 };
+// ...by where they are (19 Nov 2026, the user: rebalance, not too easy and not too difficult; npm run balance:play, an archer
+// bot playing levels 3-40 in four gear sets). ENEMY_GROW stays the curve of the dungeons' creatures (their packs are built
+// dense: 10-14 to a room). In the open world, where packs are three or four, creatures hit harder as they rise (WILD_GROW),
+// and the lone elites leading them grow much tougher (WILD_ELITE_GROW): on the old curve a Pack Leader or a Bandit Captain fell
+// in 2-3 s from level 10 on, as an archer's skills, passives and gear stacked up, and landed nothing. The bosses and guardians
+// grow a little faster (BOSS_GROW; the Hollow King also has more life, ENEMY). hp2: a squared term in life (an elite's
+// keeps pace with an archer's damage, which compounds as his skills, passives and gear stack up: about 16 s for an elite at
+// level 3, 10-20 s from 6 to 40 in rare gear). At level 1 everything is as before
+export const WILD_GROW = { hp: 0.15, dmg: 0.15 }, WILD_ELITE_GROW = { hp: 0.45, hp2: 0.02, dmg: 0.15 }, BOSS_GROW = { hp: 0.18, dmg: 0.12 };
 // and weaker again (19 Nov 2026, the user: "weaken the enemies a bit more"): every creature that fights has 12% less life
 // and deals 15% less damage, at every level. Things that stand still (Rift Stones, the Matron's pillars) keep their life
 export const ENEMY_EASE = { hp: 0.88, dmg: 0.85 };

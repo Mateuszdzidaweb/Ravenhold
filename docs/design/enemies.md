@@ -86,6 +86,20 @@ Scaling with level (`ENEMY_GROW` in `shared/sim/common.js`; lowered 18 Nov 2026,
 
 `npm run check:rift` still passes at every level (fresh archers clear the town's stones at levels 5, 10 and 15, the cave's at 8 and the glacier's at 16).
 
+**Rebalanced by where they are (19 Nov 2026; the user: play the game with different levels, gear and skills and rebalance it, "not too easy but also not too difficult"; `WILD_GROW`, `WILD_ELITE_GROW`, `BOSS_GROW` in `shared/sim/common.js`, chosen in `setLevel`).** Measured with `npm run balance:play` (`tools/play-balance.mjs`): a bot plays the real simulation as an archer of levels 3 to 40, built as a player would (every tree pick in one element, skill points into the main skill first, passive points along Precision, Agility and Fortitude), in four gear sets (poor: white items four levels behind; typical: rares two behind; good: uniques of its level; best: Legendaries), each of the four elements, two ways of playing (skilled: opens from 9 m, rolls back when reached; careless: walks up to 5 m and stands), through three of the wilds' packs for its level, the area's elite and its pack, the whole Hollow Deep and the whole of Frostfang Glacier, counting time, life lost, potions and deaths.
+- **What it found:** almost everything was too easy, and gear decided the rest. An archer's damage compounds with level (skills at rank 5, more skills, passives, better gear) while creatures grew in a straight line, so from level 6 an elite died in 2-5 s and landed nothing, and the Hollow King died in 7-40 s in rares, 3-18 s in uniques. Three wolves of his level needed 20 s to kill an archer standing still at level 3 but 33-46 s at 20-40. Only the Hollow Deep's crowded rooms (10-14 creatures) punished poor gear or careless play.
+- **The change:** dungeon creatures keep the old curve (their rooms are already dense). In the open world, creatures gain 15% life and 15% damage a level (were 13% and 10%), and the lone elites leading packs (Pack Leader, Bandit Captain, the bears, Warlord Brannoc) gain life on a steeper, slightly curving line (45% a level plus a squared term), so they keep pace with an archer's damage. Bosses and guardians gain 18% life and 12% damage a level (were 13% and 10%), and the Hollow King has 1,600 life at level 1 (was 900). Everything is as before at level 1.
+
+| An archer in rare gear (skilled play) | Before | After |
+|---|---|---|
+| A wild elite and its pack, levels 6-40 | 2-5 s | 8-10 s (careless play loses a third of a life bar) |
+| The Hollow King, levels 10-20 | 7-24 s | 40-57 s |
+| The Glacial Colossus, levels 15-30 | 30-70 s | 40-115 s |
+| The Hollow Deep and the glacier's packs | as before | as before |
+
+- **Played to check (test browser, level 20, Fire, rares):** the Pack Leader of Frostfang Ridge (level 21, 2,709 life) and his wolves: 8 s, a quarter of the archer's life. The Hollow King (level 22, 6,057 life): 30 s, down to 37% of his life at worst, two potions.
+- **Still the case:** wild packs of three or four are quick for any archer; gear four levels behind is punished in the dungeons (that's where upgrades pay); Legendary gear still makes short work of everything (bosses in 6-20 s). `npm run check:rift`, `check:glacier`, `check:quests` and `check:skills` pass.
+
 Enemies respawn 20 s after death, with a new level rolled within their range.
 
 ### 4.7a Rift Stones (14 Nov 2026; rules in `shared/rift.js`, the server's side in `Sim.placeStone` / `stoneWaves` / `stoneLoot`, the look in `src/render/rift.js`)

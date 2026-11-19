@@ -1,0 +1,216 @@
+// npm run balance:play — how hard is the game for an archer, by level, gear and element? (19 Nov 2026, the user: play the
+// game with different levels, gear and skills and rebalance it: not too easy, not too difficult.)
+// A bot plays the real simulation (shared/sim.js) like a person: it builds an archer as a player would at that level
+// (every tree pick in one element, skill points into the main skill first, passive points along a sensible route), dresses
+// it in one of four gear sets, and fights:
+//   packs   three real packs of the wilds area for its level, one after another (life carries over, 6 s walk between)
+//   elite   the area's elite with its pack
+//   cave    the Hollow Deep from the first pack to the Hollow King (life and potions carry over, 8 s walk between)
+//   glacier Frostfang Glacier's areas, guardians and Colossus (level 15 up; the fights of tools/glacier-balance.mjs)
+// It shoots, uses every skill it has when it's ready (area skills on groups, the Matron's pillars first), drinks a healing
+// potion below 40% life and rolls back when something gets to it (style skilled; careless: walks up to them and stands).
+// Prints, per level: won, time, life lost (in whole bars), potions drunk, deaths and the boss's time (dungeons).
+// Options: --levels=3,6,10 --gear=poor,typical,good,best --el=fire,lightning,frost,poison|mix --style=skilled,casual --runs=4
+//   --caveruns=2 --only=packs,elite,cave,glacier; try other numbers without editing the game: --wild=hp,dmg[,hp2]
+//   --welite=hp,dmg[,hp2] --boss=hp,dmg --grow=hp,dmg --ease=hp,dmg. A full run takes a while: split the levels over a few
+//   processes (zsh: give each option as its own word). docs/design/enemies.md has what it found on 19 Nov 2026.
+import fs from 'node:fs';
+import { Sim, TICK } from '../shared/sim.js';
+import { ACTIVE, PATHS, PATH_LEVELS, PASSIVES, canAllocate, maxRank, aimOf } from '../shared/skills.js';
+import { genItem, genPotion } from '../shared/items.js';
+import { DUNGEONS } from '../shared/dungeon.js';
+import { xpNeed, ENEMY_GROW, WILD_GROW, WILD_ELITE_GROW, BOSS_GROW, ENEMY_EASE } from '../shared/sim/common.js';
+
+const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
+const STYLE = { skilled: { start: 9, roll: true }, casual: { start: 5, roll: false } };   // opens from range and rolls back / walks up to them and stands
+let style = STYLE.skilled;
+const LEVELS = arg('levels', '3,6,10,15,20,25,30,40').split(',').map(Number), GEARS = arg('gear', 'poor,typical,good,best').split(','), ELS = arg('el', 'fire,lightning,frost,poison').split(','), RUNS = +arg('runs', 3), ONLY = arg('only', 'packs,elite,cave').split(',');
+// trying other numbers without editing the game: --grow=hp,dmg (dungeon creatures), --wild=hp,dmg, --welite=hp,dmg (open world),
+// --boss=hp,dmg, --ease=hp,dmg (shared/sim/common.js)
+for (const [k, O] of [['grow', ENEMY_GROW], ['wild', WILD_GROW], ['welite', WILD_ELITE_GROW], ['boss', BOSS_GROW], ['ease', ENEMY_EASE]]) { const v = arg(k, null); if (v) { const [h, d, h2] = v.split(',').map(Number); O.hp = h; O.dmg = d; if (h2 != null) O.hp2 = h2; } }
+const TOWN = JSON.parse(fs.readFileSync(new URL('../shared/maps/town.json', import.meta.url)));
+
+// ---- the archer
+// gear: [base, rarity, item level below his]
+const GEAR = {
+  poor: [['bow', 0, 4], ['a_body', 0, 4], ['a_helmet', 0, 4], ['a_boots', 0, 4], ['a_gloves', 0, 4]],   // white, a few levels behind, no jewellery
+  typical: [['bow', 1, 2], ['a_body', 1, 2], ['a_helmet', 1, 2], ['a_boots', 1, 2], ['a_gloves', 1, 2], ['amulet', 1, 2], ['ring', 1, 2], ['belt', 1, 2]],   // rare, a couple of levels behind
+  good: [['bow', 2, 0], ['a_body', 2, 0], ['a_helmet', 1, 0], ['a_boots', 2, 0], ['a_gloves', 1, 0], ['amulet', 2, 0], ['ring', 1, 0], ['belt', 1, 0]],   // uniques and rares of his level
+  best: [['bow', 3, 0], ['a_body', 2, 0], ['a_helmet', 2, 0], ['a_boots', 2, 0], ['a_gloves', 2, 0], ['amulet', 3, 0], ['ring', 3, 0], ['belt', 2, 0]],   // Legendaries and uniques
+};
+// passive points: the notables an archer would head for, in order (each reached by the shortest way from what he has)
+const ROUTE = ['precn0', 'agin1', 'fortn0', 'precn1', 'agin0', 'fortn3', 'precm0', 'agim0', 'arcanan1', 'precn2', 'precn3', 'fortn1', 'agin4', 'precn4', 'fortn4', 'agin3', 'arcanan4', 'fortm0', 'prec7', 'agi7', 'precm1', 'agim1'];
+function allocate(n) {
+  const have = new Set(['root']);
+  const walk = goal => {   // breadth-first from what he has to the goal, through nodes he hasn't taken
+    const prev = new Map(), q = [...have]; for (const h of have) prev.set(h, null);
+    while (q.length) { const c = q.shift(); if (c === goal) break; for (const l of PASSIVES[c].links) if (!prev.has(l)) { prev.set(l, c); q.push(l); } }
+    const path = []; for (let c = goal; c && !have.has(c); c = prev.get(c)) path.unshift(c); return path;
+  };
+  for (const g of ROUTE) { if (!PASSIVES[g] || have.has(g)) continue; for (const id of walk(g)) { if (have.size - 1 >= n) return [...have]; if (canAllocate(have, id)) have.add(id); } }
+  return [...have];
+}
+// skills: every tree pick in one element; skill points (one a level) into the main skill, then the others in order
+function skillsFor(L, el) {
+  const paths = {}, skills = { power: 1 }; let pts = L - 1;
+  for (const l of PATH_LEVELS) if (L >= l) { paths[l] = el; skills[PATHS[l][el]] = 1; }
+  const order = PATH_LEVELS.filter(l => L >= l).map(l => PATHS[l][el]);
+  for (const s of order) { const l = PATH_LEVELS.find(l => PATHS[l][el] === s), cap = Math.min(maxRank(s), 1 + (L - l)); while (pts > 0 && skills[s] < cap) { skills[s]++; pts--; } }
+  return { paths, skills };
+}
+function archer(sim, L, gear, el) {
+  const { paths, skills } = skillsFor(L, el);
+  const p = sim.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: L, tree: 3, paths, skills, passives: allocate(L - 1) });
+  for (const [base, rarity, behind] of GEAR[gear]) { const it = genItem(Math.max(1, L - behind), { base, rarity, cls: 'archer' }); p.equip[it.slot] = it; }
+  p.inv = p.inv.map(() => null); p.inv[0] = genPotion('hp_potion', gear === 'poor' ? 3 : 5, L < 15 ? 1 : L < 30 ? 2 : 3);
+  sim.recalc(p); p.hp = p.maxHp; p.mp = p.maxMp; return p;
+}
+
+// ---- playing: one tick of a person at the keys
+const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+function brain(sim, p, foes, anchor) {
+  const live = foes.filter(e => e.hp > 0 && e.zone === p.zone).sort((a, b) => d2(a, p) - d2(b, p));
+  if (!live.length) return;
+  const pots = p.inv.find(i => i?.base === 'hp_potion')?.qty || 0;
+  if (p.hp < p.maxHp * 0.4 && !(p.potCd > 0) && pots) sim.handle('p1', { t: 'potion', kind: 'hp' });
+  const n0 = live[0], close = !n0.def.ranged && d2(n0, p) < (n0.def.reach || 1.6) + 1.0;
+  const away = far => { const a = Math.atan2(p.x - n0.x, p.z - n0.z); for (const turn of [0, 0.7, -0.7, Math.PI / 2, -Math.PI / 2]) { const b = a + turn, x = p.x + Math.sin(b) * far, z = p.z + Math.cos(b) * far; if (Math.hypot(x - anchor.x, z - anchor.z) <= 14) return { x, z }; } return { x: anchor.x, z: anchor.z }; };
+  if (style.roll && close && !(p.rollCd > 0) && p.st >= 45 && !p.roll) { sim.handle('p1', { t: 'roll', ...away(5) }); return; }
+  if (p.skill || p.roll) return;
+  const inRange = live.filter(e => d2(e, p) < 12), boss = live.find(e => e.def.boss || e.def.mini), pillar = live.some(e => e.kind === 'crystal_matron') && [...sim.ents.values()].filter(e => e.kind === 'crystal_pillar' && e.hp > 0 && e.zone === p.zone).sort((a, b) => d2(a, p) - d2(b, p))[0];
+  const tgt = pillar || (boss && d2(boss, p) < 13 ? boss : live[0]);   // the Crystal Matron's pillars first: they shield her
+  const cost = s => ACTIVE[s].mana * (p.S.manaCost ?? 1);
+  const mine = Object.keys(p.skills).filter(s => s !== 'power' && ACTIVE[s]);
+  // a cluster: the creature with the most others within 3 m (where to drop an area skill)
+  const cluster = () => { let best = tgt, bn = 0; for (const e of inRange) { const n = inRange.filter(o => d2(o, e) < 3).length; if (n > bn) { bn = n; best = e; } } return best; };
+  for (const s of mine) {
+    const A = ACTIVE[s]; if (!(A.cd > 0) || p.cds[s] > 0 || p.mp < cost(s)) continue;
+    const aim = aimOf(s);
+    if (A.kind === 'vault') continue;   // Flame Vault: an escape, not used by the bot
+    if (aim === 'self') { if (A.kind === 'selfAoe' && live.filter(e => d2(e, p) < (A.radius || 4)).length < 2) continue; if (!inRange.length) continue; sim.handle('p1', { t: 'cast', s }); return; }
+    if (!inRange.length) continue;
+    if (aim === 'ground') { const c = cluster(); sim.handle('p1', { t: 'cast', s, x: c.x, z: c.z }); return; }
+    sim.handle('p1', { t: 'cast', s, id: tgt.id }); return;
+  }
+  const main = mine.find(s => !(ACTIVE[s].cd > 0) && ACTIVE[s].path === 2) || mine.find(s => !(ACTIVE[s].cd > 0));
+  if (main && p.mp >= cost(main) && d2(tgt, p) < 12) { const aim = aimOf(main); sim.handle('p1', aim === 'ground' ? { t: 'cast', s: main, x: cluster().x, z: cluster().z } : { t: 'cast', s: main, id: tgt.id }); return; }
+  if (p.target !== tgt.id) sim.handle('p1', { t: 'attack', id: tgt.id });
+}
+// fight `foes` until they're dead, he is, or `limit` s pass; returns what it cost
+function fight(sim, p, foes, limit = 90) {
+  let t = 0, taken = 0, hp = p.hp; const anchor = { x: p.x, z: p.z }, pots0 = p.inv.find(i => i?.base === 'hp_potion')?.qty || 0;
+  while (t < limit && p.hp > 0 && foes.some(e => e.hp > 0)) {
+    if (Math.abs(t % 0.5) < TICK) for (const e of sim.ents.values()) if (e.aggro === p.id && e.hp > 0 && e.kind !== 'player' && !foes.includes(e)) foes.push(e);   // whatever comes at him joins the fight
+    brain(sim, p, foes, anchor); sim.tick(TICK); sim.events.length = 0; t += TICK;
+    if (p.hp < hp) taken += hp - p.hp; hp = p.hp;
+  }
+  return { t, taken, died: p.hp <= 0, cleared: !foes.some(e => e.hp > 0), pots: pots0 - (p.inv.find(i => i?.base === 'hp_potion')?.qty || 0) };
+}
+// walking on to the next: first whatever is still on him (a Rift Stone's last creatures, a pack that joined late), then s seconds
+function rest(sim, p, s, acc) {
+  const on = [...sim.ents.values()].filter(e => e.aggro === p.id && e.hp > 0 && e.kind !== 'player');
+  if (on.length) { const r = fight(sim, p, on, 60); if (acc) { acc.t += r.t; acc.taken += r.taken; acc.pots += r.pots; } if (r.died) return true; }
+  for (let t = 0; t < s; t += TICK) { sim.tick(TICK); sim.events.length = 0; }
+  return false;
+}
+
+// ---- the wilds: packs by area
+const REGIONS = TOWN.regions;
+const regionOf = e => REGIONS.find(R => Math.hypot(e.home.x - R.x, e.home.z - R.z) <= R.r + 4);
+const areaFor = L => L <= 3 ? ['meadow'] : L <= 6 ? ['wolfwood', 'copse'] : L <= 9 ? ['road', 'fields'] : L <= 12 ? ['hollow', 'ridge'] : ['warcamp', 'ridge', 'hills'];
+const ELITES = /pack_leader|captain|cave_bear|storm_bear|warlord/;
+// the packs of the area for his level, as the sim spawned them: three of middling size, or the first with an elite in it
+function packsFor(sim, L, elite) {
+  const groups = {}; for (const e of sim.ents.values()) if (e.kind !== 'player' && e.zone === 'town' && e.spawn?.pack) (groups[e.spawn.pack] ||= []).push(e);
+  let ids = Object.keys(groups).filter(k => { const R = regionOf(groups[k][0]); return R && areaFor(L).includes(R.id); });
+  if (elite) { const any = Object.keys(groups).filter(k => groups[k].some(e => ELITES.test(e.kind))); const here = ids.filter(k => any.includes(k)); return (here.length ? here : any.sort((a, b) => Math.abs(groups[a][0].home.x - 90) - Math.abs(groups[b][0].home.x - 90))).slice(0, 1).map(k => groups[k]); }
+  ids.sort((a, b) => groups[a].length - groups[b].length); const m = ids.length >> 1;
+  return ids.slice(Math.max(0, m - 1), m + 2).map(k => groups[k]);
+}
+function wilds(L, gear, el, elite) {
+  const sim = new Sim(), p = archer(sim, L, gear, el), packs = packsFor(sim, L, elite);
+  if (!packs.length) return null;
+  let t = 0, taken = 0, pots = 0, died = false;
+  for (const foes of packs) {
+    const id = foes[0].spawn.pack;
+    const cx = foes.reduce((a, e) => a + e.x, 0) / foes.length, cz = foes.reduce((a, e) => a + e.z, 0) / foes.length;
+    for (const e of [...sim.ents.values()]) if (e.kind !== 'player' && !packs.some(P => P.includes(e)) && Math.hypot(e.x - cx, e.z - cz) < 30) sim.ents.delete(e.id);   // just this pack (and the ones still to come)
+    const a = Math.atan2(cx - 30, cz); Object.assign(p, { x: cx - Math.sin(a) * style.start, z: cz - Math.cos(a) * style.start, path: [], target: null, skill: null });   // off the pack, from the town side
+    sim.handle('p1', { t: 'attack', id: foes[0].id });   // he opens the fight
+    const r = fight(sim, p, foes); t += r.t; taken += r.taken; pots += r.pots;
+    if (process.env.TRACE) console.log(`    pack ${id}: ${foes.map(e => e.kind + '@' + e.level).join(' ')} -> ${r.cleared ? 'cleared' : r.died ? 'died' : 'left'} ${r.t.toFixed(1)}s lost ${(r.taken / p.maxHp).toFixed(2)} bars, ${r.pots} pots (hp ${p.hp | 0}/${p.maxHp})`);
+    if (r.died) { died = true; break; }
+    const acc = { t: 0, taken: 0, pots: 0 }; if (rest(sim, p, 6, acc)) { died = true; break; } t += acc.t; taken += acc.taken; pots += acc.pots;
+  }
+  return { won: !died, t, bars: taken / p.maxHp, pots, died };
+}
+// ---- the Hollow Deep, start to boss
+function cave(L, gear, el) {
+  const sim = new Sim(), p = archer(sim, L, gear, el); sim.enterDungeon(p, 'cave');
+  const D = sim.dungeons.get(p.dg), all = [...sim.ents.values()].filter(e => e.dg === D.id && e.kind !== 'player');
+  const groups = {}; for (const e of all) { const k = e.def.boss ? '~boss' : e.spawn?.pack || e.id; (groups[k] ||= []).push(e); }
+  const order = Object.keys(groups).sort((a, b) => (a === '~boss') - (b === '~boss') || Math.min(...groups[a].map(e => e.x)) - Math.min(...groups[b].map(e => e.x)));   // west to east, the boss last
+  let t = 0, taken = 0, pots = 0, deaths = 0;
+  for (const k of order) {
+    const foes = groups[k].filter(e => e.hp > 0); if (!foes.length) continue;
+    const cx = foes.reduce((a, e) => a + e.x, 0) / foes.length, cz = foes.reduce((a, e) => a + e.z, 0) / foes.length;
+    Object.assign(p, { x: cx - style.start, z: cz, path: [], target: null, skill: null });
+    if (!D.inside?.(p.x, p.z, 0.5) && DUNGEONS.cave.inside) { for (const dx of [-6, -4, 8, 6]) if (DUNGEONS.cave.inside(cx + dx, cz, 0.5)) { p.x = cx + dx; break; } }
+    sim.handle('p1', { t: 'attack', id: foes[0].id });
+    const r = fight(sim, p, foes, k === '~boss' ? 240 : 90); t += r.t; taken += r.taken; pots += r.pots;
+    if (process.env.TRACE && !r.cleared) console.log(`      state: hp ${p.hp | 0} mp ${p.mp | 0} zone ${p.zone} skill ${p.skill} pos ${JSON.stringify(p.skillPos)} target ${p.target} roll ${!!p.roll} st ${p.state} tp ${p.tpCast} dead ${p.dead}`);
+    if (process.env.TRACE) console.log(`    ${k}: ${foes.length}x ${foes[0].kind}@${foes[0].level} at ${cx.toFixed(0)},${cz.toFixed(0)} me ${p.x.toFixed(0)},${p.z.toFixed(0)} -> ${r.cleared ? 'cleared' : r.died ? 'DIED' : 'left ' + foes.filter(e => e.hp > 0).length} ${r.t.toFixed(1)}s lost ${(r.taken / p.maxHp).toFixed(2)} pots ${r.pots}`);
+    const revive = () => { deaths++; for (const e of sim.ents.values()) if (e.aggro === p.id) e.aggro = null; Object.assign(p, { hp: p.maxHp, mp: p.maxMp, deadT: 0, state: 'idle', target: null, skill: null, path: [] }); };   // (in the game a death sends you out and the cave starts afresh: counted, and he carries on so the rest is measured)
+    if (r.died) revive();
+    const acc = { t: 0, taken: 0, pots: 0 }; if (rest(sim, p, 8, acc)) revive(); t += acc.t; taken += acc.taken; pots += acc.pots;
+  }
+  // stragglers (left behind by a fight that ran out of time), then the Hollow King, who wakes when the last one falls
+  for (let k = 0; k < 6 && !D.boss; k++) { const left = [...sim.ents.values()].filter(e => e.dg === D.id && e.kind !== 'player' && e.hp > 0); if (!left.length) break;
+    Object.assign(p, { x: left[0].x - style.start, z: left[0].z, path: [], target: null, skill: null }); const r = fight(sim, p, left.slice(0, 1)); t += r.t; taken += r.taken; pots += r.pots; if (r.died) { deaths++; Object.assign(p, { hp: p.maxHp, mp: p.maxMp, deadT: 0, state: 'idle', target: null, skill: null, path: [] }); } }
+  const boss = D.boss; let bossT = 0;
+  if (boss) { rest(sim, p, 10); Object.assign(p, { x: boss.x - 10, z: boss.z, path: [], target: null, skill: null }); sim.handle('p1', { t: 'attack', id: boss.id });
+    const r = fight(sim, p, [boss], 240); t += r.t; bossT = r.t; taken += r.taken; pots += r.pots; if (r.died) deaths++;
+    if (process.env.TRACE) console.log(`    BOSS ${boss.kind}@${boss.level} -> ${r.cleared ? 'down' : r.died ? 'DIED' : 'left ' + (boss.hp | 0)} ${r.t.toFixed(1)}s lost ${(r.taken / p.maxHp).toFixed(2)} pots ${r.pots}`); }
+  return { won: !!boss && boss.hp <= 0 && deaths === 0, t, bars: taken / p.maxHp, pots, died: deaths > 0, deaths, bossDown: boss?.hp <= 0, bossT };
+}
+
+// ---- Frostfang Glacier (level 15 up): the fights of tools/glacier-balance.mjs (each area's pack, the three guardians, the
+// Colossus) one after another, life and potions carried from each to the next (each is set up in a sim of its own there)
+process.argv.push('--lib'); const GB = await import('./glacier-balance.mjs'), { GLACIER } = await import('../shared/glacier.js'); process.argv.pop();
+function glacier(L, gear, el) {
+  let t = 0, taken = 0, pots = 0, deaths = 0, hpFrac = 1, potLeft = null, bossT = 0;
+  for (const [name, setup] of GB.FIGHTS) {
+    const sim = new Sim(), p = archer(sim, L, gear, el); sim.enterDungeon(p, 'glacier');
+    const D = sim.dungeons.get(p.dg); D.ob.br = D.ob.br.map(() => 1); for (const g of GLACIER.gates) sim.openGate(D, g);
+    const foes = setup(sim, p, D); sim.events.length = 0;
+    p.hp = Math.max(1, Math.round(p.maxHp * hpFrac)); if (potLeft != null) p.inv[0].qty = potLeft;
+    if (!foes.find(e => e.hp > 0)) continue;
+    sim.handle('p1', { t: 'attack', id: foes.find(e => e.kind !== 'crystal_pillar')?.id || foes[0].id });
+    const r = fight(sim, p, foes.filter(e => e.kind !== 'crystal_pillar'), name === 'colossus' ? 300 : 150); t += r.t; taken += r.taken; pots += r.pots;
+    if (name === 'colossus') bossT = r.t;
+    if (process.env.TRACE) console.log(`    ${name}: ${foes.length}x ${foes[0].kind}@${foes[0].level} -> ${r.cleared ? 'cleared' : r.died ? 'DIED' : 'left'} ${r.t.toFixed(1)}s lost ${(r.taken / p.maxHp).toFixed(2)} pots ${r.pots}`);
+    if (r.died || !r.cleared) { deaths++; hpFrac = 1; } else hpFrac = Math.min(1, p.hp / p.maxHp + 8 * p.S.regen / p.maxHp);   // (a short walk to the next)
+    potLeft = p.inv[0]?.qty ?? 0;
+  }
+  return { won: deaths === 0, t, bars: taken / (archer(new Sim(), L, gear, el).maxHp), pots, died: deaths > 0, deaths, bossT };
+}
+
+// ---- report
+const avg = (rs, k) => rs.reduce((a, r) => a + (r[k] || 0), 0) / Math.max(1, rs.length);
+const fmt = rs => { if (!rs.length) return 'n/a'; const won = rs.filter(r => r.won).length; return `${won}/${rs.length} ${avg(rs, 't').toFixed(0).padStart(3)}s ${avg(rs, 'bars').toFixed(1).padStart(4)}bars ${avg(rs, 'pots').toFixed(1)}pot${rs[0].deaths != null ? ` ${avg(rs, 'deaths').toFixed(1)}dth boss ${avg(rs, 'bossT').toFixed(0)}s` : ''}`; };
+if (!process.argv.includes('--lib')) {
+  console.log(`Archer bot, ${RUNS} runs each. won/runs, time, life lost (in whole life bars; potions and regeneration refill it), potions drunk${ONLY.includes('cave') ? ', deaths (cave)' : ''}`);
+  for (const L of LEVELS) {
+    console.log(`\nlevel ${L} (xp to next ${xpNeed(L)})`);
+    for (const sty of arg('style', 'skilled,casual').split(',')) for (const gear of GEARS) for (const el of ELS) {
+      style = STYLE[sty]; const cols = [];
+      const E = i => el === 'mix' ? ['fire', 'lightning', 'frost', 'poison'][i % 4] : el;   // mix: each run another element
+      if (ONLY.includes('packs')) cols.push('packs ' + fmt(Array.from({ length: RUNS }, (_, i) => wilds(L, gear, E(i), false)).filter(Boolean)));
+      if (ONLY.includes('elite')) cols.push('elite ' + fmt(Array.from({ length: RUNS }, (_, i) => wilds(L, gear, E(i), true)).filter(Boolean)));
+      if (ONLY.includes('cave') && L <= 20) cols.push('cave ' + fmt(Array.from({ length: +arg('caveruns', 1) }, (_, i) => cave(L, gear, E(i + L)))));
+      if (ONLY.includes('glacier') && L >= 15) cols.push('glacier ' + fmt(Array.from({ length: +arg('caveruns', 1) }, (_, i) => glacier(L, gear, E(i + L + 1)))));
+      console.log(`  ${sty.padEnd(8)}${gear.padEnd(8)}${el.padEnd(10)}` + cols.map(c => c.padEnd(40)).join(''));
+    }
+  }
+}
+export { archer, wilds, cave, glacier, fight, brain, allocate, skillsFor };
