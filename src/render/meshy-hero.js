@@ -61,7 +61,7 @@ const SEG = {
 const UPPER = /^(Spine|Spine01|Spine02|neck|Head|head_end|headfront|LeftShoulder|LeftArm|LeftForeArm|LeftHand|RightShoulder|RightArm|RightForeArm|RightHand)\./;
 
 // Meshy's archery clips stand side-on and aim off the left shoulder: how far to turn so the shot points ahead
-const AIM_YAW = { bow: -1.43, aim: -1.45, power: -0.9, rain: -0.5, rod: 0.38, orb: 0, storm: 0.4 };
+const AIM_YAW = { bow: -1.43, aim: -1.45, power: -0.9, rain: -0.5, rod: 0.38, orb: 0, storm: 0.4, barrage: -1.43 };
 // moments that aren't fighting: they don't take the bow off his back or put him in his combat stance, and they stop as
 // soon as he walks off (their legs would otherwise stand still under him)
 const AMBIENT = new Set(['pickup', 'cheer', 'talk', 'fidget']);
@@ -481,7 +481,7 @@ export function makeMeshyHero(lookId) {
     S.top.updateWorldMatrix(true, false); S.bot.updateWorldMatrix(true, false);
     g.worldToLocal(S.top.getWorldPosition(vA)); g.worldToLocal(S.bot.getWorldPosition(vB));
     vM.addVectors(vA, vB).multiplyScalar(0.5);
-    const seg = seq?.[segI]?.seg, drawing = seq && (seq.kind === 'bow' || seq.kind === 'power') && ['draw', 'hold', 'powerDraw'].includes(seg);
+    const seg = seq?.[segI]?.seg, drawing = seq && (seq.kind === 'bow' || seq.kind === 'power' || seq.kind === 'barrage') && ['draw', 'hold', 'powerDraw'].includes(seg);
     let want = 0;
     if (rHand && !state.dead && (drawing || (!seq && base === A.aim))) {
       rHand.updateWorldMatrix(true, false); g.worldToLocal(rHand.getWorldPosition(vH));
@@ -516,6 +516,9 @@ export function makeMeshyHero(lookId) {
       if (name === 'ward') return play([{ seg: 'sweep', dur: 0.85 }], 'ward');
       if (name === 'trap') return play([{ seg: 'throwT', dur: 0.75 }], 'trap');
       if (name === 'blizzard') return play([{ seg: 'hurl', dur: 1.1 }], 'blizzard');
+      // Hail Barrage (20 Nov 2026): one draw, then the bow held at full draw while the six hailstones stream off it, then the
+      // release (it used to restart the whole shot for each of the six)
+      if (name === 'barrage') return play([{ seg: 'draw', dur: 0.16 }, { seg: 'hold', dur: 0.56 }, { seg: 'release', dur: 0.3 }], 'barrage');
       // the Lightning skills (src/game/skill-fx.js times the effects to these: the rod leaves the hand 0.32 s in, the orb
       // 0.45 s in, the bolt meets the raised hand 0.5 s in)
       if (name === 'rod') return play([{ seg: 'rodThrow', dur: 0.8 }], 'rod');

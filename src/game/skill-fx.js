@@ -42,6 +42,10 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       if (t) fly(game.headPos(t, 1.2), true); break;
     case 'cone': anim('power'); if (t) { const to = game.headPos(t, 1.2);
       if (game.DARK && el === 'frost') { if (near) game.fx.frost.charge(game.handPos(v), 0.22);   // Ice Shot: frost drawn into the arrow; it bursts into crystals on the target, splinters of real ice flying on behind
+        // while he draws, the bowstring frosts over, the cold gathering at the arrow's head; a puff of cold off the bow as it goes
+        if (near) { const F = game.fx.frost, d = new THREE.Vector3(t.x - v.x, 0, t.z - v.z).normalize(); let f = 0;
+          F._run(null, 0.22, k => { if (f++ % 2 || !v.c.stringPts?.(SA, SM, SB)) return; F.frostString(SA, SM, SB, k, d); });
+          setTimeout(() => { if (v.zone === game.myZone) F.coldRelease(game.handPos(v), d); }, 220); }
         fly(to, true, () => { if (v.zone !== game.myZone) return; const dir = to.clone().sub(game.handPos(v)).setY(0).normalize(); game.fx.frost.burst(to, 9, 0.9);
           game.fx.frost.shards(to, dir, A.reach, A.cone ?? 0.5, 30, A.burst ? 22 : 0, A.burst);   // the fan on behind, and the burst all round it (one mesh)
           game.fx.frost.decal(to, 1.8, 2.5); game.snd.play('shatter', t, { gain: 0.75 }); }); }
@@ -78,9 +82,14 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         L._run(Math.max(0.08, from.distanceTo(ends[0]) / 32), () => { if (f++ % 2) return; for (let i = 0; i < ms.length - 1; i++) if (ms[i].parent && ms[i + 1].parent) L.bolt(ms[i].position, ms[i + 1].position, O_TETHER); });
       }, 220); } break;
     case 'barrage': if (t && game.DARK && el === 'frost' && near) game.fx.frost.charge(game.handPos(v), 0.15);   // Hail Barrage: a breath of frost first; each hailstone cracks on the target, the last freezes it in a burst of crystals
-      // (each arrow at the enemy the server gave it: e.to, the target and up to three round it)
-      if (t) for (let i = 0; i < A.arrows; i++) setTimeout(() => { bowAnim(); const tt = (e.to?.[i] && game.ents.get(e.to[i])) || t, to = game.headPos(tt, 1.2); game.fx.arrow(game.handPos(v), to, false, col, el);
-        if (game.DARK && el === 'frost' && near) { const last = i === A.arrows - 1; setTimeout(() => { if (v.zone !== game.myZone) return; if (last) { game.fx.frost.burst(to, 8, 0.9); game.fx.frost.decal(to, 1.6, 2.5); game.snd.play('freeze', tt, { gain: 0.6, rate: 1.2 }); } else game.snd.play('shatter', tt, { gain: 0.3, rate: 1.3 + Math.random() * 0.3 }); }, game.handPos(v).distanceTo(to) / 32 * 1000); } }, i * 90); break;
+      // (each arrow at the enemy the server gave it: e.to, the target and up to three round it). One draw held while the six
+      // stream off the bow (meshy-hero.js 'barrage'), the string frosting over, a small puff of cold with each
+      if (t && !v.c.skill?.('barrage')) bowAnim();
+      if (t && game.DARK && el === 'frost' && near) { const F = game.fx.frost, d = new THREE.Vector3(t.x - v.x, 0, t.z - v.z).normalize(); let f = 0;
+        F._run(null, 0.7, k => { if (f++ % 2 || !v.c.stringPts?.(SA, SM, SB)) return; F.frostString(SA, SM, SB, Math.min(1, k * 3), d); }); }
+      if (t) for (let i = 0; i < A.arrows; i++) setTimeout(() => { const tt = (e.to?.[i] && game.ents.get(e.to[i])) || t, to = game.headPos(tt, 1.2), from = game.handPos(v).add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.12)); game.fx.arrow(from, to, false, col, el);
+        if (game.DARK && el === 'frost' && near) game.fx.frost.coldRelease(from, to.clone().sub(from).setY(0).normalize(), 4);
+        if (game.DARK && el === 'frost' && near) { const last = i === A.arrows - 1; setTimeout(() => { if (v.zone !== game.myZone) return; if (last) { game.fx.frost.burst(to, 8, 0.9); game.fx.frost.decal(to, 1.6, 2.5); game.snd.play('freeze', tt, { gain: 0.6, rate: 1.2 }); } else game.snd.play('shatter', tt, { gain: 0.3, rate: 1.3 + Math.random() * 0.3 }); }, game.handPos(v).distanceTo(to) / 32 * 1000); } }, 140 + i * 90); break;   // (after the draw)
     case 'groundAoe': if (!at) break;
       if (A.hits > 1) { anim('rain'); game.fx.rain(at, A.radius, A.hits, col, el); break; }
       if (FIRE && A.big && A.delay) { anim('rain');   // Meteor Arrow: an arrow loosed at the sky, a circle burning on the spot, a meteor crashing into it

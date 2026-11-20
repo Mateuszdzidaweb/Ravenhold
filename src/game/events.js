@@ -28,7 +28,7 @@ export function handleEvent(e) {
       break;
     case 'crystal': if (v?.zone === game.myZone && game.DARK) { const at = new THREE.Vector3(e.x, 0, e.z), D = Math.max(0.2, e.d);   // Ice Shot's crystal: grows, then bursts and freezes (frost.js)
       game.fx.frost.crystal(at, e.r, D); game.snd.play('freeze', at, { gain: 0.25, rate: 1.6 });
-      setTimeout(() => { game.snd.play('shatter', at, { gain: 0.8, rate: 0.85 }); game.snd.play('freeze', at, { gain: 0.6 }); }, D * 1000); } break;
+      setTimeout(() => { game.snd.play('shatter', at, { gain: 0.9, rate: 0.8 }); game.snd.play('freeze', at, { gain: 0.7 }); if (mine) game.shake = Math.max(game.shake || 0, 0.22); }, D * 1000); } break;
     case 'aggro': if (v && /bear/.test(v.d.k) && v.zone === game.myZone) v.c.roar?.();
       if (v && v.zone === game.myZone) game.snd.play(/bear|hollow_king/.test(v.d.k) ? 'roar' : /wolf/.test(v.d.k) ? 'growl' : 'grunt', v, /bear/.test(v.d.k) ? { rate: 0.95 } : { gain: 0.8 }); break;   // bears rear up and roar when they spot you
     case 'shoot': { const t = game.ents.get(e.tid); if (!v || !t) break; game.snd.play('bow', v, { rate: e.w === 'crossbow' ? 0.8 : 1 }); game.snd.play('arrow', v, { at: 0.04, rate: e.w === 'crossbow' ? 0.9 : 1.15 }); v.c.play(e.w === 'crossbow' ? 'xbow' : 'bow', e.w === 'crossbow' ? 0.45 : 0.5);

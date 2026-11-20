@@ -63,8 +63,16 @@ const CRYSTAL = (() => { const g = new THREE.OctahedronGeometry(0.5, 0); g.scale
 const SHARD = (() => { const g = new THREE.OctahedronGeometry(0.5, 0); g.scale(0.25, 0.9, 0.12); return g; })();     // a flat splinter
 const iceMat = (opacity = 0.92) => new THREE.MeshStandardMaterial({ color: 0xcfe6f2, roughness: 0.08, metalness: 0.05, emissive: 0x24465a, emissiveIntensity: 0.9, transparent: true, opacity, flatShading: true, depthWrite: true });
 const ORB = new THREE.IcosahedronGeometry(1, 0), TRAP_RING = new THREE.TorusGeometry(0.55, 0.06, 6, 20).rotateX(-Math.PI / 2);
-const ICE_BLOCK = new THREE.IcosahedronGeometry(0.7, 1);   // shared by every frozen creature
-const ENCASE_MAT = new THREE.MeshStandardMaterial({ color: 0xb4ccd8, transparent: true, opacity: 0.34, roughness: 0.08, metalness: 0, emissive: 0x1c3a4c, emissiveIntensity: 0.5, flatShading: true, depthWrite: false });
+// a frozen creature's shell, shared by all of them (20 Nov 2026: was a smooth pale ball, read as a blob, not ice): a jagged
+// lump (each corner pushed in or out a little, the same for every face that shares it, so it stays closed), clear in the
+// middle, its edges glowing a cold blue (a rim term in the shader)
+const ICE_BLOCK = (() => { const g = new THREE.IcosahedronGeometry(0.7, 1), p = g.attributes.position, seen = new Map();
+  for (let i = 0; i < p.count; i++) { const k = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`; let f = seen.get(k); if (f == null) seen.set(k, f = 0.84 + Math.random() * 0.32); p.setXYZ(i, p.getX(i) * f, p.getY(i) * f, p.getZ(i) * f); }
+  g.computeVertexNormals(); return g; })();
+const ENCASE_MAT = new THREE.MeshStandardMaterial({ color: 0xb4ccd8, transparent: true, opacity: 0.22, roughness: 0.06, metalness: 0, emissive: 0x1c3a4c, emissiveIntensity: 0.5, flatShading: true, depthWrite: false });
+ENCASE_MAT.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  { float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.2); totalEmissiveRadiance += vec3(0.5, 0.78, 1.0) * rim * 0.9; diffuseColor.a = min(1.0, diffuseColor.a + rim * 0.5); }`); };
+ENCASE_MAT.customProgramCacheKey = () => 'iceshell';
 const ENCASE_CRYSTAL = iceMat(0.9);
 // a glassy dome: brightest at its rim, see-through in the middle
 const domeMat = () => new THREE.ShaderMaterial({
@@ -233,18 +241,32 @@ export class Frost {
   // motes rising off it, trembling just before it goes; then it bursts: crystals flung out, a ring of frost rolling out to r,
   // rime left on the ground (one mesh while it grows; the burst is burst + wave + decal)
   crystal(pos, r, d = 0.8) {
-    const n = 6, mat = iceMat(0.95), mesh = new THREE.InstancedMesh(CRYSTAL, mat, n); mesh.frustumCulled = false; mesh.castShadow = true;
+    const n = 8, mat = iceMat(0.95), mesh = new THREE.InstancedMesh(CRYSTAL, mat, n); mesh.frustumCulled = false; mesh.castShadow = true;
     const S = [], m4 = new THREE.Matrix4(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3();
-    S.push({ x: pos.x, z: pos.z, q: new THREE.Quaternion(), h: 1.3, w: 0.32 });
-    for (let i = 1; i < n; i++) { const a = i / (n - 1) * TAU + R(-0.3, 0.3), lean = new THREE.Vector3(Math.cos(a) * 0.5, 1, Math.sin(a) * 0.5).normalize();
-      S.push({ x: pos.x + Math.cos(a) * 0.22, z: pos.z + Math.sin(a) * 0.22, q: new THREE.Quaternion().setFromUnitVectors(up, lean), h: R(0.55, 0.85), w: R(0.32, 0.45) }); }
+    S.push({ x: pos.x, z: pos.z, q: new THREE.Quaternion(), h: 1.75, w: 0.3 });
+    for (let i = 1; i < n; i++) { const a = i / (n - 1) * TAU + R(-0.3, 0.3), lean = new THREE.Vector3(Math.cos(a) * 0.55, 1, Math.sin(a) * 0.55).normalize();
+      S.push({ x: pos.x + Math.cos(a) * 0.26, z: pos.z + Math.sin(a) * 0.26, q: new THREE.Quaternion().setFromUnitVectors(up, lean), h: R(0.7, 1.1), w: R(0.3, 0.42) }); }
     this._run(mesh, d, k => {
       const g = 1 - (1 - k) ** 2, shake = k > 0.75 ? (k - 0.75) * 0.12 : 0;
       for (let i = 0; i < n; i++) { const s = S[i]; p.set(s.x + R(-shake, shake), 0, s.z + R(-shake, shake)); m4.compose(p, s.q, sc.set(s.w * s.h * g + 1e-4, s.h * g + 1e-4, s.w * s.h * g + 1e-4)); mesh.setMatrixAt(i, m4); }
       mesh.instanceMatrix.needsUpdate = true;
       if (Math.random() < 0.5) this.fx.add.spawn(pos.x + R(-0.3, 0.3), R(0.2, 0.2 + g), pos.z + R(-0.3, 0.3), 0, R(0.2, 0.6), 0, R(0.3, 0.5), R(0.06, 0.1), 0.02, [0.85, 0.94, 1, 0.9], [0.6, 0.8, 1, 0]);
     }, [mat, mesh]);
-    setTimeout(() => { this.burst(new THREE.Vector3(pos.x, 0.6, pos.z), 12, 1.2); this.wave(pos, r); this.decal(pos, r * 0.8, 3); }, d * 1000);
+    // the burst (made more of, 20 Nov 2026): crystals flung out, a ring of ice spikes erupting outward through the blast, the
+    // ring of frost rolling out to its reach, rime, a bright cold flash
+    setTimeout(() => { this.burst(new THREE.Vector3(pos.x, 0.7, pos.z), 16, 1.5); this.spikes(pos, r * 0.72, 10, 1, 1.1); this.wave(pos, r); this.decal(pos, r * 0.9, 3.5); this.flash(pos, 34); }, d * 1000);
+  }
+  // the bowstring frosting over while he draws (a, m, b: top nock, the pull point, bottom nock: meshy-hero.js stringPts; k:
+  // how far into the draw): rime glinting along it, thicker as the draw fills, and the cold gathering at the arrow's head
+  frostString(a, m, b, k, d = null) {
+    for (let i = 0; i < 2 + Math.round(k * 3); i++) { const u = Math.random(), from = Math.random() < 0.5 ? a : b;
+      this.fx.add.spawn(from.x + (m.x - from.x) * u, from.y + (m.y - from.y) * u, from.z + (m.z - from.z) * u, R(-0.05, 0.05), R(-0.05, 0.08), R(-0.05, 0.05), R(0.12, 0.22), R(0.035, 0.06), 0.02, [0.85, 0.95, 1, 0.95], [0.6, 0.8, 1, 0]); }
+    if (d && Math.random() < 0.8) { const hx = m.x + d.x * 0.62, hz = m.z + d.z * 0.62; this.fx.add.spawn(hx, m.y, hz, R(-0.1, 0.1), R(-0.05, 0.1), R(-0.1, 0.1), R(0.08, 0.14), 0.07 + 0.05 * k, 0.02, [0.85, 0.95, 1, 1], [0.6, 0.82, 1, 0], 0); }
+  }
+  // the release (p: the bow; d: flat, normalised aim): a puff of cold mist thrown forward, ice glints in a cone (n: how many)
+  coldRelease(p, d, n = 14) {
+    for (let i = 0; i < n; i++) { const sp = R(2, 5.5); this.fx.add.spawn(p.x, p.y, p.z, d.x * sp + R(-1, 1), R(-0.3, 0.9), d.z * sp + R(-1, 1), R(0.15, 0.3), R(0.04, 0.08), 0.02, [0.88, 0.96, 1, 1], [0.6, 0.8, 1, 0], 4); }
+    for (let i = 0; i < Math.ceil(n / 3); i++) this.fx.norm.spawn(p.x, p.y, p.z, d.x * R(1, 2.5) + R(-0.4, 0.4), R(0, 0.4), d.z * R(1, 2.5) + R(-0.4, 0.4), R(0.4, 0.7), R(0.18, 0.28), R(0.5, 0.8), [0.85, 0.92, 0.96, 0.4], [0.8, 0.88, 0.92, 0], 0, 1.5);
   }
 
   // Blizzard's hail: ice splinters streaming down through the area, each one recycled as it lands (one instanced mesh;
