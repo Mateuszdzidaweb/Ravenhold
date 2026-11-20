@@ -153,6 +153,7 @@ export class Sim {
           if (t && e.hp > 0 && t.zone === e.zone && dist(e, t) < reach && (e.kind !== 'player' || this.canHurt(e, t))) {
             if (h.arc) this.events.push(h.bolt ? { e: 'arc', id: h.arc, to: t.id, b: 1 } : { e: 'arc', id: h.arc, to: t.id });   // b: Lightning Arrow's leap, drawn as a bolt
             if (h.bloom) this.bloom(e, t, h); else this.damage(t, h.dmg, e, h.crit, h.src);
+            if (h.splash) for (const o of this.hitTargets(e, t.x, t.z, h.splash.r)) if (o !== t) this.damage(o, h.dmg * h.splash.share, e, false, 'hail');   // Hail Barrage's splash
           }
         }
       }
@@ -190,8 +191,8 @@ export class Sim {
     if (p.shroudT > 0) p.shroudT -= dt; if (p.pilgrimT > 0) p.pilgrimT -= dt;                 // Legendary timers (Nightfall, the Grey Pilgrim)
     if (p.tp && (p.tp.t -= dt) <= 0) this.closeTownPortal(p);                            // left open too long
     if ((p.stWait = Math.max(0, (p.stWait || 0) - dt)) <= 0) p.st = Math.min(p.maxSt, p.st + p.S.stRegen * dt);   // stamina refills a moment after the last roll
-    // delayed ground effects (explosive arrow, rain)
-    if (p.delayed?.length) for (let i = p.delayed.length - 1; i >= 0; i--) { const d = p.delayed[i]; d.t -= dt; if (d.t <= 0) { p.delayed.splice(i, 1); if (ACTIVE[d.src]?.el === 'fire') this.fireAt(p, d.x, d.z, d.r); for (const t of this.hitTargets(p, d.x, d.z, d.r)) { const h = this.rollHit(p, d.mult); this.damage(t, h.dmg, p, h.crit, d.src); } if (d.after) this.spawnZone(p, d.src, d.x, d.z, d.after.mult * skillMult(d.src, p.skills[d.src] || 1) / ACTIVE[d.src].mult, 0, d.after); } }
+    // delayed ground effects (explosive arrow, rain, Ice Shot's crystal: frz freezes what it hits)
+    if (p.delayed?.length) for (let i = p.delayed.length - 1; i >= 0; i--) { const d = p.delayed[i]; d.t -= dt; if (d.t <= 0) { p.delayed.splice(i, 1); if (ACTIVE[d.src]?.el === 'fire') this.fireAt(p, d.x, d.z, d.r); for (const t of this.hitTargets(p, d.x, d.z, d.r)) { const h = this.rollHit(p, d.mult); this.damage(t, h.dmg, p, h.crit, d.src); if (d.frz && t.hp > 0) this.freeze(t, d.frz, p); } if (d.after) this.spawnZone(p, d.src, d.x, d.z, d.after.mult * skillMult(d.src, p.skills[d.src] || 1) / ACTIVE[d.src].mult, 0, d.after); } }
     // dodge roll
     if (p.roll) {
       const g = this.grids[p.zone], step = 9 * dt, nx = p.x + p.roll.dx * step, nz = p.z + p.roll.dz * step;

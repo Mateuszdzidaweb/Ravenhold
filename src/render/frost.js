@@ -229,6 +229,24 @@ export class Frost {
     this.flash(new THREE.Vector3(pos.x, 1, pos.z), 24);
   }
 
+  // Ice Shot's crystal (20 Nov 2026): a cluster of ice growing out of the ground where the arrow struck over d seconds, frost
+  // motes rising off it, trembling just before it goes; then it bursts: crystals flung out, a ring of frost rolling out to r,
+  // rime left on the ground (one mesh while it grows; the burst is burst + wave + decal)
+  crystal(pos, r, d = 0.8) {
+    const n = 6, mat = iceMat(0.95), mesh = new THREE.InstancedMesh(CRYSTAL, mat, n); mesh.frustumCulled = false; mesh.castShadow = true;
+    const S = [], m4 = new THREE.Matrix4(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3();
+    S.push({ x: pos.x, z: pos.z, q: new THREE.Quaternion(), h: 1.3, w: 0.32 });
+    for (let i = 1; i < n; i++) { const a = i / (n - 1) * TAU + R(-0.3, 0.3), lean = new THREE.Vector3(Math.cos(a) * 0.5, 1, Math.sin(a) * 0.5).normalize();
+      S.push({ x: pos.x + Math.cos(a) * 0.22, z: pos.z + Math.sin(a) * 0.22, q: new THREE.Quaternion().setFromUnitVectors(up, lean), h: R(0.55, 0.85), w: R(0.32, 0.45) }); }
+    this._run(mesh, d, k => {
+      const g = 1 - (1 - k) ** 2, shake = k > 0.75 ? (k - 0.75) * 0.12 : 0;
+      for (let i = 0; i < n; i++) { const s = S[i]; p.set(s.x + R(-shake, shake), 0, s.z + R(-shake, shake)); m4.compose(p, s.q, sc.set(s.w * s.h * g + 1e-4, s.h * g + 1e-4, s.w * s.h * g + 1e-4)); mesh.setMatrixAt(i, m4); }
+      mesh.instanceMatrix.needsUpdate = true;
+      if (Math.random() < 0.5) this.fx.add.spawn(pos.x + R(-0.3, 0.3), R(0.2, 0.2 + g), pos.z + R(-0.3, 0.3), 0, R(0.2, 0.6), 0, R(0.3, 0.5), R(0.06, 0.1), 0.02, [0.85, 0.94, 1, 0.9], [0.6, 0.8, 1, 0]);
+    }, [mat, mesh]);
+    setTimeout(() => { this.burst(new THREE.Vector3(pos.x, 0.6, pos.z), 12, 1.2); this.wave(pos, r); this.decal(pos, r * 0.8, 3); }, d * 1000);
+  }
+
   // Blizzard's hail: ice splinters streaming down through the area, each one recycled as it lands (one instanced mesh;
   // the zone ticks it with tick(dt, fade) and frees it with dispose())
   hail(x, z, r, n = 110) {

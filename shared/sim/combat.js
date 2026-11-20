@@ -97,6 +97,10 @@ export class CombatPart {
       // (S.cone radians each side of his aim, S.reach m)
       const t0 = travel(t), a = Math.atan2(t.x - p.x, t.z - p.z), cone = S.cone ?? 0.52;
       p.hitQ.push({ t: t0, tid: t.id, ...this.rollHit(p, mult), any: true, src: s });
+      // now and then an ice crystal grows where it strikes and bursts a moment later (a delayed ground hit, sim.js), freezing
+      const C = S.crystal; if (C && Math.random() * 100 < C.chance) {
+        p.delayed = (p.delayed || []).concat([{ t: t0 + C.delay, x: t.x, z: t.z, r: C.r, mult: mult * C.share, src: 'crystal', frz: C.frz }]);
+        this.events.push({ e: 'crystal', id: p.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), r: C.r, d: +(t0 + C.delay).toFixed(2) }); }
       for (const o of this.ents.values()) {
         if (o === t || !this.canHurt(p, o)) continue; const dx = o.x - t.x, dz = o.z - t.z, d = Math.hypot(dx, dz); if (d > Math.max(S.reach, S.burst || 0) || d < 0.01) continue;
         const da = Math.abs(((Math.atan2(dx, dz) - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d <= (S.burst || 0) || (d <= S.reach && da < cone)) p.hitQ.push({ t: t0 + d / 40, tid: o.id, ...this.rollHit(p, mult * S.share), any: true, src: s });
@@ -141,7 +145,7 @@ export class CombatPart {
       // first (all on the target when it's alone); ev.to: each arrow's enemy, for the client
       const pool = [t]; if (S.spread) { const near = []; for (const o of this.ents.values()) if (o !== t && this.canHurt(p, o) && dist(o, t) <= S.spread) near.push(o); near.sort((x, y) => dist(x, t) - dist(y, t)); pool.push(...near.slice(0, 3)); }
       ev.to = [];
-      for (let i = 0; i < S.arrows; i++) { const e = pool[i % pool.length]; ev.to.push(e.id); p.hitQ.push({ t: dist(p, e) / 32 + i * 0.09, tid: e.id, ...this.rollHit(p, mult), any: true, src: s }); }
+      for (let i = 0; i < S.arrows; i++) { const e = pool[i % pool.length]; ev.to.push(e.id); p.hitQ.push({ t: dist(p, e) / 32 + i * 0.09, tid: e.id, ...this.rollHit(p, mult), any: true, src: s, splash: S.splash }); }   // splash: on those next to it (sim.js)
     }
   }
   startRoll(p, x, z) {
