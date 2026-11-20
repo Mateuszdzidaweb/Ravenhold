@@ -41,17 +41,16 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       setTimeout(() => { game.fx.arrow(from, to, true, col, el); game.fx.streak(from, to, col, A.big);
         if (A.big) { const side = new THREE.Vector3(-dir.z, 0, dir.x); for (const w of [-1, 1]) { const o = side.clone().multiplyScalar(w * 0.7).setY(0.25); game.fx.streak(from.clone().add(o.clone().multiplyScalar(0.3)), to.clone().add(o), col, false); } } // Phoenix Arrow's wings
       }, 220); if (mine) game.shake = A.big ? 0.3 : 0.15; } break;
-    case 'multishot': bowAnim(); if (t) { const base = Math.atan2(t.x - v.x, t.z - v.z); if (LIGHT && near) game.fx.light.charge(game.handPos(v), 0.2);
-      // Forked Volley: one arrow at the target, the others at the enemies the server picked (e.to); one with nobody to go to
-      // veers off to the side (shared/sim/combat.js)
+    case 'multishot': bowAnim(); if (t) { if (LIGHT && near) game.fx.light.charge(game.handPos(v), 0.2);
+      // Forked Volley: one arrow at the target, the others at the enemies the server picked (e.to): one standing close beside
+      // it, else the target again (shared/sim/combat.js)
       setTimeout(() => { const from = game.handPos(v), ends = [game.headPos(t, 1.2)];
-        (e.to || []).forEach((id, i) => { const o = id && game.ents.get(id), a = base + (i % 2 ? -0.32 : 0.32);
-          ends.push(o ? game.headPos(o, 1.2) : new THREE.Vector3(v.x + Math.sin(a) * 11, 1.2, v.z + Math.cos(a) * 11)); });
+        (e.to || []).forEach(id => { const o = id && id !== e.tid && game.ents.get(id); ends.push(o ? game.headPos(o, 1.2) : game.headPos(t, 1.05)); });   // (into the same one: a little lower)
         if (!LIGHT || !near) { for (const to of ends) game.fx.arrow(from, to, false, col, el); return; }
         // Dark fantasy (20 Nov 2026, the user: close up it looked like one arrow; then: a mid-air split and curving halves didn't
         // look natural): two arrows nocked together leave the bow a hand's width apart, each on the side of its own enemy (so
-        // the paths open in a V and never cross), the second a blink after the first, and fly straight, crackling, with arcs
-        // leaping between them
+        // the paths open in a narrow V and never cross, or close in on one enemy), the second a blink after the first, and fly
+        // straight, crackling, with arcs leaping between them
         const dir = new THREE.Vector3(ends[0].x - from.x, 0, ends[0].z - from.z).normalize(), side = new THREE.Vector3(-dir.z, 0, dir.x);
         const sideOf = to => Math.sign((to.x - from.x) * side.x + (to.z - from.z) * side.z) || 1, s1 = ends[1] ? sideOf(ends[1]) : 1;
         const starts = ends.map((to, i) => from.clone().addScaledVector(side, (i === 0 ? -s1 : i === 1 ? s1 : (i % 2 ? 1 : -1) * s1) * 0.08).setY(from.y + (i ? -0.04 : 0.04)));
