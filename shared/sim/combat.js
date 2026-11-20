@@ -93,12 +93,13 @@ export class CombatPart {
         if (S.chain) { from = best; k *= S.share; }
       }
     } else if (S.kind === 'cone') {
-      // hits the target, then shards fly on in a 60° cone behind it
-      const t0 = travel(t), a = Math.atan2(t.x - p.x, t.z - p.z);
+      // hits the target, then shatters: shards burst out all round it (within S.burst m) and fly on in a fan behind it
+      // (S.cone radians each side of his aim, S.reach m)
+      const t0 = travel(t), a = Math.atan2(t.x - p.x, t.z - p.z), cone = S.cone ?? 0.52;
       p.hitQ.push({ t: t0, tid: t.id, ...this.rollHit(p, mult), any: true, src: s });
       for (const o of this.ents.values()) {
-        if (o === t || !this.canHurt(p, o)) continue; const dx = o.x - t.x, dz = o.z - t.z, d = Math.hypot(dx, dz); if (d > S.reach || d < 0.01) continue;
-        const da = Math.abs(((Math.atan2(dx, dz) - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (da < 0.52) p.hitQ.push({ t: t0 + d / 40, tid: o.id, ...this.rollHit(p, mult * S.share), any: true, src: s });
+        if (o === t || !this.canHurt(p, o)) continue; const dx = o.x - t.x, dz = o.z - t.z, d = Math.hypot(dx, dz); if (d > Math.max(S.reach, S.burst || 0) || d < 0.01) continue;
+        const da = Math.abs(((Math.atan2(dx, dz) - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d <= (S.burst || 0) || (d <= S.reach && da < cone)) p.hitQ.push({ t: t0 + d / 40, tid: o.id, ...this.rollHit(p, mult * S.share), any: true, src: s });
       }
     } else if (S.kind === 'pierce') {
       // passes through every enemy in a line towards the target
@@ -135,7 +136,13 @@ export class CombatPart {
         aimed.push(best || t); ev.to.push((best || t).id);
       }
       for (const e of aimed) p.hitQ.push({ t: dist(p, e) / 32, tid: e.id, ...this.rollHit(p, mult), any: true, src: s });   // (loosed together)
-    } else if (S.kind === 'barrage') { for (let i = 0; i < S.arrows; i++) p.hitQ.push({ t: dist(p, t) / 32 + i * 0.09, tid: t.id, ...this.rollHit(p, mult), any: true, src: s }); }
+    } else if (S.kind === 'barrage') {
+      // Hail Barrage: the arrows go round the target and the (up to three) nearest enemies within S.spread m of it, the target
+      // first (all on the target when it's alone); ev.to: each arrow's enemy, for the client
+      const pool = [t]; if (S.spread) { const near = []; for (const o of this.ents.values()) if (o !== t && this.canHurt(p, o) && dist(o, t) <= S.spread) near.push(o); near.sort((x, y) => dist(x, t) - dist(y, t)); pool.push(...near.slice(0, 3)); }
+      ev.to = [];
+      for (let i = 0; i < S.arrows; i++) { const e = pool[i % pool.length]; ev.to.push(e.id); p.hitQ.push({ t: dist(p, e) / 32 + i * 0.09, tid: e.id, ...this.rollHit(p, mult), any: true, src: s }); }
+    }
   }
   startRoll(p, x, z) {
     if (p.rollCd > 0 || p.roll || p.leap) return;
@@ -178,6 +185,7 @@ export class CombatPart {
     if (t.fx?.mark > 0) amount *= t.kind === 'player' ? 1.12 : 1.25; // Conductive Mark
     if (t.fx?.shock) amount *= 1 + t.fx.shock.n * (t.kind === 'player' ? TALENT.shock.pvp : TALENT.shock.per) / 100;   // Forked Volley's Shock
     if (t.fx?.frz > 0 && !dot) amount *= 1 + TALENT.chill.frozenDmg / 100; // frozen solid: every hit lands harder
+    if ((t.fx?.chill || t.fx?.frz > 0) && by?.mastery?.includes('frost')) amount *= 1 + MASTERY.frost.chilledDmg / 100;   // Frost Arrows (mastery): hits on chilled or frozen enemies
     const el = dot || ACTIVE[src]?.el || SRC_EL[src] || null; let res = t.def?.resist?.[el] || 0; // creatures that resist an element
     if (by?.kind === 'player' && by.S) {
       if (el) { res = Math.max(0, res - (by.S.elPen?.[el] || 0)); amount *= 1 + (by.S.elDmg?.[el] || 0) / 100; }   // gear: +% element damage, resistance ignored

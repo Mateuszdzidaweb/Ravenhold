@@ -37,12 +37,16 @@ export const ACTIVE = {
 // 0.65 + 0.056 a rank, was 0.85 + 0.073: with Shock, about 1.5x Lightning Arrow's damage to one enemy, half of it to a pack)
   larrow: { cls: 'archer', el: 'lightning', path: 2, name: 'Lightning Arrow', kind: 'fork', mana: 10, cd: 0, mult: 1.0, per: 0.1, forks: 3, chain: true, share: 0.85, reach: 5, bolt: true, desc: 'A bolt of lightning that strikes one enemy, then leaps from enemy to enemy, up to three more, each leap a little weaker.' },
   venom: { cls: 'archer', el: 'poison', path: 2, name: 'Venom Shot', kind: 'single', mana: 8, cd: 0, mult: 1.2, per: 0.12, imbue: { psn: 2 }, desc: 'A barbed arrow that leaves two stacks of poison.' },
-  iceshot: { cls: 'archer', el: 'frost', path: 2, name: 'Ice Shot', kind: 'cone', mana: 11, cd: 0, mult: 1.35, per: 0.123, share: 0.7, reach: 6, imbue: { chill: 100, frz: 15 }, desc: 'Shatters on impact; shards fly on behind the target. Everything hit is chilled.' },
+  // Frost given damage to groups at range (20 Nov 2026, the user: Lightning does far more range damage than Frost): Ice Shot's
+  // shards burst out all round the target (burst m) as well as flying on behind it in a wider, longer fan (cone: radians each
+  // side, was 0.52 over 6 m); Hail Barrage's arrows are spread over the target and the enemies round it (spread m); Blizzard
+  // hits harder and comes back sooner (0.18 + 0.015 a rank, 20 s before)
+  iceshot: { cls: 'archer', el: 'frost', path: 2, name: 'Ice Shot', kind: 'cone', mana: 11, cd: 0, mult: 1.35, per: 0.123, share: 0.55, reach: 7, cone: 0.79, burst: 3, imbue: { chill: 100, frz: 15 }, desc: 'Shatters on impact: shards burst out all round the target and fly on behind it. Everything hit is chilled.' },
   // level 5 (Multishot, Rain of Arrows and Barrage, reworked)
   incend: { cls: 'archer', el: 'fire', path: 5, name: 'Incendiary Shot', kind: 'pierce', mana: 14, cd: 4, mult: 1.5, per: 0.125, len: 12, width: 0.9, imbue: { ign: 100 }, desc: 'A burning arrow that pierces through every enemy in a line and ignites them.' },
   multi: { cls: 'archer', el: 'lightning', path: 5, name: 'Forked Volley', kind: 'multishot', mana: 10, cd: 0, mult: 0.65, per: 0.056, arrows: 2, reach: 2.5, cone: 0.35, imbue: { chain: 35, shock: 1 }, desc: 'Two charged arrows at your target; if another enemy stands close beside it, the second flies to that one. Each arrow Shocks what it hits: it takes 4% more damage per Shock, up to 5, for 4 s.' },   // (a fan of five until 20 Nov 2026: too strong in a crowd)
   rain: { cls: 'archer', el: 'poison', path: 5, name: 'Toxic Rain', kind: 'groundAoe', mana: 16, cd: 6, mult: 0.6, per: 0.06, radius: 4.5, range: 13, hits: 3, imbue: { psn: 1 }, desc: 'Three waves of tainted arrows fall over an area, poisoning on every wave.' },
-  barrage: { cls: 'archer', el: 'frost', path: 5, name: 'Hail Barrage', kind: 'barrage', mana: 14, cd: 3, mult: 0.45, per: 0.04, arrows: 6, imbue: { chill: 40, frz: 12 }, desc: 'Six rapid frost arrows at one target, chilling it until it freezes.' },
+  barrage: { cls: 'archer', el: 'frost', path: 5, name: 'Hail Barrage', kind: 'barrage', mana: 14, cd: 3, mult: 0.55, per: 0.048, arrows: 6, spread: 3, imbue: { chill: 40, frz: 12 }, desc: 'Six rapid frost arrows rained on your target and up to three enemies around it (all six on a lone one), chilling them until they freeze.' },
   // level 8: ground skills
   vault: { cls: 'archer', el: 'fire', path: 8, name: 'Flame Vault', kind: 'vault', mana: 16, cd: 7, mult: 0.3, per: 0.03, range: 8, zone: { k: 'fire', r: 2.8, dur: 4, tick: 0.5 }, imbue: { ign: 100 }, desc: 'Leap up to 8 m and leave a patch of fire where you stood. Whoever follows you burns.' },
   rod: { cls: 'archer', el: 'lightning', path: 8, name: 'Storm Rod', kind: 'zone', mana: 20, cd: 10, mult: 0.75, per: 0.063, range: 12, zone: { k: 'rod', r: 6, dur: 6, tick: 0.8 }, imbue: { chain: 30 }, desc: 'Plants a charged arrow that strikes the nearest enemy every 0.8 s for 6 s. One rod at a time.' },
@@ -62,7 +66,7 @@ export const ACTIVE = {
   phoenix: { cls: 'archer', el: 'fire', path: 20, name: 'Phoenix Arrow', kind: 'pierce', mana: 30, cd: 12, mult: 3.8, per: 0.253, len: 18, width: 1.4, big: true, imbue: { ign: 100, pyre: 4 }, desc: 'A huge flaming arrow that pierces an 18 m line. Enemies it ignites explode when they die.' },
   storm: { cls: 'archer', el: 'lightning', path: 20, name: 'Stormcaller', kind: 'buff', mana: 30, cd: 20, dur: 8, buff: { asPct: 20 }, per: 0.08, imbue: { strike: 0.6 }, desc: 'For 8 s, shoot faster, and every arrow calls down lightning on its target.' },
   bloom: { cls: 'archer', el: 'poison', path: 20, name: 'Toxic Bloom', kind: 'single', mana: 26, cd: 10, mult: 0.9, per: 0.09, bloom: true, desc: 'Bursts all the poison on the target at once, ×1.5, half of it to enemies nearby. Everyone hit deals 20% less damage for 5 s.' },
-  blizzard: { cls: 'archer', el: 'frost', path: 20, name: 'Blizzard', kind: 'zone', mana: 30, cd: 20, mult: 0.18, per: 0.015, range: 13, zone: { k: 'blizzard', r: 5, dur: 5, tick: 0.5, freezeAfter: 3, freeze: 1.8 }, imbue: { chill: 100, slow: 0.35 }, desc: 'A 5 s blizzard of ice arrows. Enemies who stay in it for 3 s freeze for 1.8 s.' },
+  blizzard: { cls: 'archer', el: 'frost', path: 20, name: 'Blizzard', kind: 'zone', mana: 30, cd: 14, mult: 0.3, per: 0.026, range: 13, zone: { k: 'blizzard', r: 5, dur: 5, tick: 0.5, freezeAfter: 3, freeze: 1.8 }, imbue: { chill: 100, slow: 0.35 }, desc: 'A 5 s blizzard of ice arrows. Enemies who stay in it for 3 s freeze for 1.8 s.' },
 };
 const EL_ORDER = ['fire', 'lightning', 'poison', 'frost'];
 for (const A of Object.values(ACTIVE)) if (A.path) { A.req = A.path; A.tier = [2, 5, 8, 11, 15, 20].indexOf(A.path) + 1; A.col = EL_ORDER.indexOf(A.el); }
@@ -267,7 +271,7 @@ export const MASTERY = {
   fire: { name: 'Ember Arrows', imbue: { ign: 20 }, desc: 'Every hit has a 20% chance to set the enemy alight.' },
   lightning: { name: 'Static Arrows', imbue: { chain: 20 }, desc: 'Every hit has a 20% chance to arc on to a nearby enemy.' },
   poison: { name: 'Venom Arrows', imbue: { psn: 1, psnChance: 30 }, desc: 'Every hit has a 30% chance to add a stack of poison.' },
-  frost: { name: 'Frost Arrows', imbue: { chill: 25, frz: 10 }, desc: 'Every hit has a 25% chance to chill; chilled enemies may freeze.' },
+  frost: { name: 'Frost Arrows', imbue: { chill: 25, frz: 10 }, chilledDmg: 15, desc: 'Every hit has a 25% chance to chill; chilled enemies may freeze. Your hits on chilled enemies deal 15% more damage.' },   // chilledDmg: 20 Nov 2026 (Frost had no damage of its own here)
 };
 export const MASTERY_PICKS = 2, CAPSTONE_PICKS = 3;
 // how the statuses work (seconds, shares of damage, caps)

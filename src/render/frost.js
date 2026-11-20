@@ -94,11 +94,12 @@ export class Frost {
   }
 
   // ice splinters: from `at`, along `dir` within ±spread (π: all round), out to about `reach` metres
-  shards(at, dir, reach = 6, spread = 0.5, n = 28) {
-    const mat = iceMat(), mesh = new THREE.InstancedMesh(SHARD, mat, n); mesh.frustumCulled = false; mesh.castShadow = true;
+  shards(at, dir, reach = 6, spread = 0.5, n = 28, ring = 0, ringReach = 3) {   // ring: as many more flung out all round (to ringReach), in the same mesh
+    const mat = iceMat(), mesh = new THREE.InstancedMesh(SHARD, mat, n + ring); mesh.frustumCulled = false; mesh.castShadow = true;
     const S = [], q = new THREE.Quaternion(), e = new THREE.Euler(), m4 = new THREE.Matrix4(), sc = new THREE.Vector3();
+    n += ring;
     for (let i = 0; i < n; i++) {
-      const a = Math.atan2(dir.z, dir.x) + R(-spread, spread), sp = R(0.5, 1) * reach * 1.6;
+      const round = i >= n - ring, a = round ? R(0, Math.PI * 2) : Math.atan2(dir.z, dir.x) + R(-spread, spread), sp = R(0.5, 1) * (round ? ringReach : reach) * 1.6;
       S.push({ p: at.clone(), v: new THREE.Vector3(Math.cos(a) * sp, R(1, 3.5), Math.sin(a) * sp), r: new THREE.Vector3(R(0, 6), R(0, 6), R(0, 6)), w: new THREE.Vector3(R(-14, 14), R(-14, 14), R(-14, 14)), s: R(0.14, 0.3), down: false });
     }
     this._run(mesh, 1.8, (k, dt) => {
