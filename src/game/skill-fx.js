@@ -5,6 +5,7 @@ import * as THREE from 'three';
 
 let game;   // src/main.js's shared state (see its `game`), set before anything here runs
 const O_TETHER = { w: 0.022, life: 0.045, br: 0, rough: 0.3, every: 1 };   // Forked Volley's tether between its arrows
+const SA = new THREE.Vector3(), SM = new THREE.Vector3(), SB = new THREE.Vector3();   // the bowstring's points (stringPts), reused
 export function initSkillFx(g) { game = g; }
 
 // play a skill's animation and effects from the server's 'skill' event
@@ -30,7 +31,14 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
   if (el && near && !FIRE && !LIGHT) setTimeout(() => game.fx.castFlash(game.handPos(v), el), 160);
   switch (A.kind) {
     case 'single': case 'fork': anim('power'); if (LIGHT && near) game.fx.light.charge(game.handPos(v), 0.22);   // Lightning Arrow, Conductive Mark: lightning drawn into the arrow; it crackles in flight and bursts in arcs on the target
-      if (t && LIGHT && A.bolt) { setTimeout(() => { if (v.zone !== game.myZone) return; game.fx.light.beam(game.handPos(v), game.headPos(t, 1.2), true); game.snd.play('thunder', t, { gain: 0.35, rate: 1.6 }); if (mine) game.shake = 0.18; }, 220); break; }   // Lightning Arrow (Dark fantasy): no arrow, a bolt of lightning; its leaps are drawn by the 'arc' events (events.js)
+      if (t && LIGHT && A.bolt) {   // Lightning Arrow (Dark fantasy): no arrow, a bolt of lightning; its leaps are drawn by the 'arc' events (events.js)
+        // while he draws, the bowstring turns to lightning (redrawn every other frame); on the release, sparks thrown off the bow,
+        // the bolt, the air along it left glowing, and the ground under the enemy scorched
+        if (near) { const L = game.fx.light; let f = 0; L._run(0.22, k => { if (f++ % 2 || !v.c.stringPts?.(SA, SM, SB)) return; L.charString(SA, SM, SB, k); }); }
+        setTimeout(() => { if (v.zone !== game.myZone) return; const from = game.handPos(v), to = game.headPos(t, 1.2), d = new THREE.Vector3(to.x - from.x, 0, to.z - from.z).normalize();
+          game.fx.light.muzzle(from, d, true); game.fx.light.beam(from, to, true); game.fx.fire.scorch({ x: t.x, z: t.z }, 0.55, 4, 0.22);
+          game.snd.play('thunder', t, { gain: 0.35, rate: 1.6 }); if (mine) game.shake = 0.18; }, 220);
+        break; }
       if (t) fly(game.headPos(t, 1.2), true); break;
     case 'cone': anim('power'); if (t) { const to = game.headPos(t, 1.2);
       if (game.DARK && el === 'frost') { if (near) game.fx.frost.charge(game.handPos(v), 0.22);   // Ice Shot: frost drawn into the arrow; it bursts into crystals on the target, splinters of real ice flying on behind
@@ -44,6 +52,8 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         if (A.big) { const side = new THREE.Vector3(-dir.z, 0, dir.x); for (const w of [-1, 1]) { const o = side.clone().multiplyScalar(w * 0.7).setY(0.25); game.fx.streak(from.clone().add(o.clone().multiplyScalar(0.3)), to.clone().add(o), col, false); } } // Phoenix Arrow's wings
       }, 220); if (mine) game.shake = A.big ? 0.3 : 0.15; } break;
     case 'multishot': bowAnim(); if (t) { if (LIGHT && near) game.fx.light.charge(game.handPos(v), 0.2);
+      // Forked Volley (Dark fantasy): while he draws, two arrows of lightning nocked one above the other on the string
+      if (LIGHT && near) { const L = game.fx.light, d = new THREE.Vector3(t.x - v.x, 0, t.z - v.z).normalize(); let f = 0; L._run(0.22, k => { if (f++ % 2 || !v.c.stringPts?.(SA, SM, SB)) return; L.twinNock(SM, d, k); }); }
       // Forked Volley: one arrow at the target, the others at the enemies the server picked (e.to): one standing close beside
       // it, else the target again (shared/sim/combat.js)
       setTimeout(() => { const from = game.handPos(v), ends = [game.headPos(t, 1.2)], same = [false];
@@ -60,6 +70,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         const w = ends.map((to, i) => i === 0 ? -s1 : i === 1 ? s1 : (i % 2 ? 1 : -1) * s1);
         const starts = ends.map((to, i) => from.clone().addScaledVector(side, w[i] * 0.22).setY(from.y + (i ? -0.1 : 0.1)));
         ends.forEach((to, i) => { if (same[i] || (i === 0 && same.includes(true))) to.addScaledVector(side, w[i] * 0.25); });
+        game.fx.light.muzzle(from, dir);   // sparks off the bow as they leave
         const TL = { tail: true }, ms = ends.map((to, i) => game.fx.arrow(starts[i], to, false, col, el, TL)), L = game.fx.light; let f = 0;
         // a crackling tether holding the arrows together all the way (redrawn every other frame while both fly)
         L._run(Math.max(0.08, from.distanceTo(ends[0]) / 32), () => { if (f++ % 2) return; for (let i = 0; i < ms.length - 1; i++) if (ms[i].parent && ms[i + 1].parent) L.bolt(ms[i].position, ms[i + 1].position, O_TETHER); });

@@ -527,6 +527,12 @@ export function makeMeshyHero(lookId) {
     },
     shoot() { return bowShot(0.5); },
     handR(out) { return rHand ? rHand.getWorldPosition(out) : null; },   // where his right (string) hand is: the Lightning casts leave from it
+    // the bowstring's three points in the world: the top nock, where it's pulled to (his hand while he draws), the bottom
+    // nock (the Lightning bow skills light it up while he draws); false for a bow with its own modelled string, or none
+    stringPts(top, mid, bot) {
+      if (!bowString) return false; const S = bowString, pos = S.line.geometry.attributes.position; S.g.updateWorldMatrix(true, false);
+      top.fromBufferAttribute(pos, 0).applyMatrix4(S.g.matrixWorld); mid.fromBufferAttribute(pos, 1).applyMatrix4(S.g.matrixWorld); bot.fromBufferAttribute(pos, 2).applyMatrix4(S.g.matrixWorld); return true;
+    },
     holdOut() { sheath.keep = true; sheath.t = sheath.to = 0; },   // never put the weapon away (the character window's figure)
     hurt() { hitT = 0.18; state.combat = 4; sheath.calm = 0; if (!seq && !state.dead) { upperOnly = true; seq = [{ seg: 'hit', dur: 0.6 }]; segI = 0; seqStart = clock; seq.kind = 'hit'; startSeg(); } },
     setDead(d) {

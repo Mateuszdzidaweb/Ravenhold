@@ -6,7 +6,9 @@
 //   strike    a bolt from the sky: a thick bolt, light on the ground, arcs crawling over it, scorched earth (Stormcaller's arrows)
 //   charge    sparks and small arcs drawn into the hand while the archer draws or casts
 //   arrowTick a charged arrow crackling in flight; hit: a branching burst where it lands
-//   beam      Lightning Arrow: a thick bolt from the bow into the enemy, and from enemy to enemy as it leaps
+//   beam      Lightning Arrow: a thick bolt from the bow into the enemy, and from enemy to enemy as it leaps, the air glowing after
+//   charString Lightning Arrow's draw: the bowstring turned to lightning; twinNock: Forked Volley's two arrows of light on it
+//   muzzle    the release off the bow: sparks thrown ahead, a brief light
 //   shockTick Forked Volley's Shock on an enemy: sparks and small arcs, more with each stack
 //   rod       Storm Rod: an iron rod planted in the ground, crystal at the top, copper coils, its reach marked round it
 //   throwRod  the rod hurled like a javelin, crackling, landing with a crack of thunder
@@ -23,6 +25,7 @@ const TAU = Math.PI * 2;
 const GLOW = new THREE.Color(0.3, 0.46, 1.0);   // the blue of the glow (linear); the core is a blue-white
 // option sets for the small crackles made every frame (reused: nothing allocated per frame)
 const O_SPARK = { w: 0.016, life: 0.05, br: 0, rough: 0.3, every: 1 }, O_CRAWL = { w: 0.018, life: 0.08, br: 0, rough: 0.28, every: 1, a: 0.85 }, O_SHOCK = { w: 0.014, life: 0.06, br: 0, rough: 0.34, every: 1, a: 0.9 }, O_SHOCK5 = { w: 0.022, life: 0.09, br: 1, rough: 0.25, every: 1 },
+  O_AFTER = { w: 0.05, life: 0.45, br: 0, rough: 0.07, every: 0.09, a: 0.42 }, O_STRING = { w: 0.014, life: 0.05, br: 0, rough: 0.2, every: 1, a: 0.7 }, O_NOCK = { w: 0.02, life: 0.05, br: 0, rough: 0.05, every: 1, a: 0.8 },
   O_PULL = { w: 0.014, life: 0.06, br: 0, rough: 0.28, every: 1 }, O_TEND = { w: 0.022, life: 0.07, br: 0, rough: 0.3, every: 1 }, O_GROUND = { w: 0.03, life: 0.12, br: 1, rough: 0.2 },
   O_DOWN = { w: 0.02, life: 0.09, br: 0, rough: 0.25, every: 1 };
 const PA = { x: 0, y: 0, z: 0 }, PB = { x: 0, y: 0, z: 0 }, pt = (o, x, y, z) => { o.x = x; o.y = y; o.z = z; return o; };
@@ -164,16 +167,41 @@ export class Lightning {
     this.glow(to.x, to.z, 1.4, 0.18, 0.5);
   }
   // Lightning Arrow (20 Nov 2026): no arrow, a thick bolt from the bow into the enemy, and the same thick bolt for each leap on
-  // to the next enemy: a heavy jagged main bolt with branches, a thinner one flickering over it, a burst where it strikes
+  // to the next enemy: a heavy jagged main bolt with branches, a thinner one flickering over it, a burst where it strikes; and
+  // the air along it left glowing a moment after (a soft, straighter channel that fades over 0.45 s)
   beam(from, to, first = false) {
     this.bolt(from, to, { w: first ? 0.11 : 0.085, life: first ? 0.22 : 0.18, br: 3, rough: 0.12, every: 0.035, flash: first ? 28 : 20 });
     this.bolt(from, to, { w: 0.04, life: 0.14, br: 1, rough: 0.22, every: 0.03 });
+    this.bolt(from, to, O_AFTER);
     this.hit(to, first);
+  }
+  // Lightning Arrow's draw: the bowstring turned to lightning, brighter and thicker as the draw fills (k 0-1), sparks off his
+  // hand (a, m, b: top nock, the pull point, bottom nock: meshy-hero.js stringPts)
+  charString(a, m, b, k) {
+    O_STRING.a = 0.55 + 0.45 * k; O_STRING.w = 0.012 + 0.014 * k;
+    this.bolt(a, m, O_STRING); this.bolt(m, b, O_STRING);
+    if (Math.random() < 0.6) this.fx.add.spawn(m.x, m.y, m.z, R(-0.8, 0.8), R(-0.4, 0.9), R(-0.8, 0.8), R(0.08, 0.18), R(0.04, 0.07), 0.02, [0.92, 0.95, 1, 1], [0.5, 0.6, 1, 0], 5);
+  }
+  // Forked Volley's draw: two arrows of lightning nocked one above the other on the string (m: the pull point, d: his aim,
+  // flat and normalised), glowing at their heads, brightening as the draw fills (k 0-1)
+  twinNock(m, d, k) {
+    O_NOCK.a = 0.5 + 0.5 * k;
+    for (const s of [-1, 1]) { const y = m.y + s * 0.05, hx = m.x + d.x * 0.62, hz = m.z + d.z * 0.62;
+      this.bolt(pt(PA, m.x, y, m.z), pt(PB, hx, y, hz), O_NOCK);
+      if (Math.random() < 0.7) this.fx.add.spawn(hx, y, hz, R(-0.3, 0.3), R(-0.2, 0.3), R(-0.3, 0.3), R(0.05, 0.1), R(0.07, 0.1), 0.02, [0.92, 0.95, 1, 1], [0.6, 0.7, 1, 0], 4); }
+  }
+  // a release off the bow (p; d: flat, normalised): sparks thrown out ahead in a cone, a brief light (big: Lightning Arrow's)
+  muzzle(p, d, big = false) {
+    for (let i = 0; i < (big ? 16 : 10); i++) { const sp = R(2, 6); this.fx.add.spawn(p.x, p.y, p.z, d.x * sp + R(-1.2, 1.2), R(-0.4, 1.1), d.z * sp + R(-1.2, 1.2), R(0.08, 0.2), R(0.05, 0.09), 0.02, [0.92, 0.95, 1, 1], [0.5, 0.6, 1, 0], 5); }
+    const f = this.fx.flash; f.color.set(0x8aa4ff); f.position.set(p.x, Math.max(1, p.y), p.z); f.intensity = Math.max(f.intensity, big ? 16 : 9);
+    this.glow(p.x, p.z, big ? 1.6 : 1.1, 0.15, 0.6);
   }
   // Forked Volley's Shock on an enemy (n stacks, 1-5): no rune (that's Conductive Mark), sparks snapping over it and small arcs
   // crawling across it, faster and brighter the more it holds; at 5 a jagged arc to the ground now and then
   shockTick(p, body, dt, n = 1) {
     const h = (body?.[2] ?? 1.8), r = (body?.[1] ?? 0.5) * 0.9;
+    // one spark of light circling it for each Shock (you can count them), whiter and bigger when full
+    for (let i = 0; i < n; i++) { const a = this.t * 3.2 + i * TAU / n, rr = r * 1.25 + 0.15; this.fx.add.spawn(p.x + Math.cos(a) * rr, h * 0.62 + Math.sin(this.t * 5 + i) * 0.06, p.z + Math.sin(a) * rr, 0, 0, 0, 0.05, n >= 5 ? 0.12 : 0.085, 0.02, [0.9, 0.95, 1, 1], [0.55, 0.65, 1, 0.6], 0); }
     if (Math.random() < dt * (1.5 + n * 1.6)) { const a = R(0, TAU), b = a + R(0.5, 1.6), y = R(0.25, h * 0.85); this.bolt(pt(PA, p.x + Math.cos(a) * r, y, p.z + Math.sin(a) * r), pt(PB, p.x + Math.cos(b) * r, y + R(-0.3, 0.3), p.z + Math.sin(b) * r), O_SHOCK); }
     if (Math.random() < dt * n * 4) this.fx.add.spawn(p.x + R(-r, r), R(0.3, h * 0.9), p.z + R(-r, r), R(-1.2, 1.2), R(-0.5, 1.2), R(-1.2, 1.2), R(0.08, 0.18), R(0.05, 0.08), 0.02, [0.92, 0.95, 1, 1], [0.5, 0.6, 1, 0], 5);
     if (n >= 5 && Math.random() < dt * 1.2) { const a = R(0, TAU); this.bolt(pt(PA, p.x, h * R(0.4, 0.8), p.z), pt(PB, p.x + Math.cos(a) * R(0.6, 1.1), 0.03, p.z + Math.sin(a) * R(0.6, 1.1)), O_SHOCK5); }
