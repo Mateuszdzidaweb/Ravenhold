@@ -44,20 +44,24 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
     case 'multishot': bowAnim(); if (t) { if (LIGHT && near) game.fx.light.charge(game.handPos(v), 0.2);
       // Forked Volley: one arrow at the target, the others at the enemies the server picked (e.to): one standing close beside
       // it, else the target again (shared/sim/combat.js)
-      setTimeout(() => { const from = game.handPos(v), ends = [game.headPos(t, 1.2)];
-        (e.to || []).forEach(id => { const o = id && id !== e.tid && game.ents.get(id); ends.push(o ? game.headPos(o, 1.2) : game.headPos(t, 1.05)); });   // (into the same one: a little lower)
+      setTimeout(() => { const from = game.handPos(v), ends = [game.headPos(t, 1.2)], same = [false];
+        (e.to || []).forEach(id => { const o = id && id !== e.tid && game.ents.get(id); ends.push(o ? game.headPos(o, 1.2) : game.headPos(t, 1.0)); same.push(!o); });   // (into the same one: lower)
         if (!LIGHT || !near) { for (const to of ends) game.fx.arrow(from, to, false, col, el); return; }
-        // Dark fantasy (20 Nov 2026, the user: close up it looked like one arrow; then: a mid-air split and curving halves didn't
-        // look natural): two arrows nocked together leave the bow a hand's width apart, each on the side of its own enemy (so
-        // the paths open in a narrow V and never cross, or close in on one enemy), the second a blink after the first, and fly
-        // straight, crackling, with arcs leaping between them
+        // Dark fantasy (20 Nov 2026, the user: close up it looked like one arrow; a mid-air split and curving halves didn't look
+        // natural; it still looked like one, two arrows should come out of the bow): two arrows leave the bow half a metre apart, one
+        // above the other and each on the side of its own enemy, the second 70 ms after the first (2 m behind it), and fly
+        // straight, each trailing a streak of lightning (an arrow's dark shaft alone is lost in the dark: you saw only its glowing
+        // tip), with arcs leaping between them; into one enemy they strike two places on it (a shoulder each), so their lanes
+        // stay apart all the way
         const dir = new THREE.Vector3(ends[0].x - from.x, 0, ends[0].z - from.z).normalize(), side = new THREE.Vector3(-dir.z, 0, dir.x);
-        const sideOf = to => Math.sign((to.x - from.x) * side.x + (to.z - from.z) * side.z) || 1, s1 = ends[1] ? sideOf(ends[1]) : 1;
-        const starts = ends.map((to, i) => from.clone().addScaledVector(side, (i === 0 ? -s1 : i === 1 ? s1 : (i % 2 ? 1 : -1) * s1) * 0.08).setY(from.y + (i ? -0.04 : 0.04)));
-        ends.forEach((to, i) => i ? setTimeout(() => { if (v.zone === game.myZone) game.fx.arrow(starts[i], to, false, col, el); }, i * 35) : game.fx.arrow(starts[0], to, false, col, el));
+        const sideOf = to => Math.sign((to.x - from.x) * side.x + (to.z - from.z) * side.z) || 1, s1 = ends[1] && !same[1] ? sideOf(ends[1]) : 1;
+        const w = ends.map((to, i) => i === 0 ? -s1 : i === 1 ? s1 : (i % 2 ? 1 : -1) * s1);
+        const starts = ends.map((to, i) => from.clone().addScaledVector(side, w[i] * 0.22).setY(from.y + (i ? -0.1 : 0.1)));
+        ends.forEach((to, i) => { if (same[i] || (i === 0 && same.includes(true))) to.addScaledVector(side, w[i] * 0.25); });
+        const TL = { tail: true }; ends.forEach((to, i) => i ? setTimeout(() => { if (v.zone === game.myZone) game.fx.arrow(starts[i], to, false, col, el, TL); }, i * 70) : game.fx.arrow(starts[0], to, false, col, el, TL));
         const fly = Math.max(0.08, from.distanceTo(ends[0]) / 32) * 1000;
-        for (const k of [0.3, 0.6, 0.9]) setTimeout(() => { if (v.zone !== game.myZone) return; const lift = Math.sin(k * Math.PI) * 0.33;
-          for (let i = 0; i < ends.length - 1; i++) if (Math.random() < 0.6) game.fx.light.arc(starts[i].clone().lerp(ends[i], k).setY(1.2 + lift), starts[i + 1].clone().lerp(ends[i + 1], k).setY(1.2 + lift), true); }, 35 + k * fly);
+        for (const k of [0.35, 0.65, 0.9]) setTimeout(() => { if (v.zone !== game.myZone) return; const lift = Math.sin(k * Math.PI) * 0.33;
+          for (let i = 0; i < ends.length - 1; i++) if (Math.random() < 0.6) game.fx.light.arc(starts[i].clone().lerp(ends[i], k).setY(1.2 + lift), starts[i + 1].clone().lerp(ends[i + 1], k).setY(1.2 + lift), true); }, 70 + k * fly);
       }, 220); } break;
     case 'barrage': if (t && game.DARK && el === 'frost' && near) game.fx.frost.charge(game.handPos(v), 0.15);   // Hail Barrage: a breath of frost first; each hailstone cracks on the target, the last freezes it in a burst of crystals
       if (t) for (let i = 0; i < A.arrows; i++) setTimeout(() => { bowAnim(); const to = game.headPos(t, 1.2); game.fx.arrow(game.handPos(v), to, false, col, el);

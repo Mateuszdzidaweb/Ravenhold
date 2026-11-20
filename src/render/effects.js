@@ -5,6 +5,7 @@ import { Frost, iceHead } from './frost.js';
 import { Fire } from './fire.js';
 import { Lightning } from './lightning.js';
 const DARK = THEME.id === 'dark';
+const TAIL = new THREE.Vector3(), O_TAIL = { w: 0.045, life: 0.05, br: 0, rough: 0.09 };   // Forked Volley's arrows' streaks (arrow())
 
 const VERT = `
 attribute float aSize; attribute vec4 aColor; varying vec4 vColor; uniform float uScale; uniform float uPersp;
@@ -143,8 +144,8 @@ export class Effects {
       this.flash.position.copy(to); this.flash.intensity = 35;
     } });
   }
-  // arrow / crossbow bolt flying from a to b
-  arrow(from, to, heavy = false, col = 0xffe2a0, el = null) {
+  // arrow / crossbow bolt flying from a to b (o.tail: a lightning streak trailing behind it, Forked Volley's arrows)
+  arrow(from, to, heavy = false, col = 0xffe2a0, el = null, o = null) {
     const len = heavy ? 0.9 : 0.7;
     const m = shared(new THREE.Mesh(ARROW.shaft[heavy ? 1 : 0], ARROW.shaftMat)); this.scene.add(m);
     const tip = shared(new THREE.Mesh(ARROW.tip, ARROW.tipMat)); tip.position.z = len / 2; m.add(tip);
@@ -156,7 +157,9 @@ export class Effects {
     }
     m.position.copy(from); m.lookAt(to);
     const FIRE = el === 'fire' && DARK;   // a burning head of real flame (fire.js)
+    const back = o?.tail && DARK ? to.clone().sub(from).normalize().multiplyScalar(-Math.min(0.9, d * 0.6)) : null;
     this.transients.push({ obj: m, t: 0, dur, onUpdate: k => { m.position.lerpVectors(from, to, k); m.position.y += Math.sin(k * Math.PI) * d * 0.03;
+      if (back) this.light.bolt(TAIL.copy(m.position).add(back), m.position, O_TAIL);   // (a fresh one each frame, gone in a few)
       if (FIRE) this.fire.arrowTick(m.position, heavy);
       else if (el === 'lightning' && DARK) this.light.arrowTick(m.position, heavy);   // crackling (lightning.js)
       else if (el) this.trail(m.position, el, heavy);
