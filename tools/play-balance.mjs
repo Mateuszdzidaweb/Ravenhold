@@ -12,7 +12,8 @@
 // Prints, per level: won, time, life lost (in whole bars), potions drunk, deaths and the boss's time (dungeons).
 // Options: --levels=3,6,10 --gear=poor,typical,good,best --el=fire,lightning,frost,poison|mix --style=skilled,casual --runs=4
 //   --caveruns=2 --only=packs,elite,cave,glacier; try other numbers without editing the game: --wild=hp,dmg[,hp2]
-//   --welite=hp,dmg[,hp2] --boss=hp,dmg --grow=hp,dmg --ease=hp,dmg. A full run takes a while: split the levels over a few
+//   --welite=hp,dmg[,hp2] --boss=hp,dmg --grow=hp,dmg --ease=hp,dmg; --main=multi (the skill it fires between cooldowns),
+//   --skill=multi.arrows=2 (a skill's numbers). A full run takes a while: split the levels over a few
 //   processes (zsh: give each option as its own word). docs/design/enemies.md has what it found on 19 Nov 2026.
 import fs from 'node:fs';
 import { Sim, TICK } from '../shared/sim.js';
@@ -27,6 +28,10 @@ let style = STYLE.skilled;
 const LEVELS = arg('levels', '3,6,10,15,20,25,30,40').split(',').map(Number), GEARS = arg('gear', 'poor,typical,good,best').split(','), ELS = arg('el', 'fire,lightning,frost,poison').split(','), RUNS = +arg('runs', 3), ONLY = arg('only', 'packs,elite,cave').split(',');
 // trying other numbers without editing the game: --grow=hp,dmg (dungeon creatures), --wild=hp,dmg, --welite=hp,dmg (open world),
 // --boss=hp,dmg, --ease=hp,dmg (shared/sim/common.js)
+// --main=multi: the skill it fires between cooldowns (default: its level-2 one); --skill=multi.arrows=2 (as many as wanted): try a
+// skill's numbers without editing shared/skills.js
+const MAIN = arg('main', null);
+for (const a of process.argv.filter(a => a.startsWith('--skill='))) { const [k, v] = a.slice(8).split('='), [s, f] = k.split('.'); ACTIVE[s][f] = +v; }
 for (const [k, O] of [['grow', ENEMY_GROW], ['wild', WILD_GROW], ['welite', WILD_ELITE_GROW], ['boss', BOSS_GROW], ['ease', ENEMY_EASE]]) { const v = arg(k, null); if (v) { const [h, d, h2] = v.split(',').map(Number); O.hp = h; O.dmg = d; if (h2 != null) O.hp2 = h2; } }
 const TOWN = JSON.parse(fs.readFileSync(new URL('../shared/maps/town.json', import.meta.url)));
 
@@ -54,7 +59,7 @@ function allocate(n) {
 function skillsFor(L, el) {
   const paths = {}, skills = { power: 1 }; let pts = L - 1;
   for (const l of PATH_LEVELS) if (L >= l) { paths[l] = el; skills[PATHS[l][el]] = 1; }
-  const order = PATH_LEVELS.filter(l => L >= l).map(l => PATHS[l][el]);
+  const order = PATH_LEVELS.filter(l => L >= l).map(l => PATHS[l][el]).sort((a, b) => (b === MAIN) - (a === MAIN));   // --main's skill gets its points first
   for (const s of order) { const l = PATH_LEVELS.find(l => PATHS[l][el] === s), cap = Math.min(maxRank(s), 1 + (L - l)); while (pts > 0 && skills[s] < cap) { skills[s]++; pts--; } }
   return { paths, skills };
 }
@@ -92,7 +97,7 @@ function brain(sim, p, foes, anchor) {
     if (aim === 'ground') { const c = cluster(); sim.handle('p1', { t: 'cast', s, x: c.x, z: c.z }); return; }
     sim.handle('p1', { t: 'cast', s, id: tgt.id }); return;
   }
-  const main = mine.find(s => !(ACTIVE[s].cd > 0) && ACTIVE[s].path === 2) || mine.find(s => !(ACTIVE[s].cd > 0));
+  const main = (MAIN && mine.includes(MAIN) && MAIN) || mine.find(s => !(ACTIVE[s].cd > 0) && ACTIVE[s].path === 2) || mine.find(s => !(ACTIVE[s].cd > 0));
   if (main && p.mp >= cost(main) && d2(tgt, p) < 12) { const aim = aimOf(main); sim.handle('p1', aim === 'ground' ? { t: 'cast', s: main, x: cluster().x, z: cluster().z } : { t: 'cast', s: main, id: tgt.id }); return; }
   if (p.target !== tgt.id) sim.handle('p1', { t: 'attack', id: tgt.id });
 }

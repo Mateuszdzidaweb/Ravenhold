@@ -42,9 +42,13 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         if (A.big) { const side = new THREE.Vector3(-dir.z, 0, dir.x); for (const w of [-1, 1]) { const o = side.clone().multiplyScalar(w * 0.7).setY(0.25); game.fx.streak(from.clone().add(o.clone().multiplyScalar(0.3)), to.clone().add(o), col, false); } } // Phoenix Arrow's wings
       }, 220); if (mine) game.shake = A.big ? 0.3 : 0.15; } break;
     case 'multishot': bowAnim(); if (t) { const base = Math.atan2(t.x - v.x, t.z - v.z); if (LIGHT && near) game.fx.light.charge(game.handPos(v), 0.2);
-      setTimeout(() => { const from = game.handPos(v), ends = [];
-        for (let i = 0; i < A.arrows; i++) { const a = base + (i / (A.arrows - 1) - 0.5) * A.spread, to = new THREE.Vector3(v.x + Math.sin(a) * 11, 1.2, v.z + Math.cos(a) * 11); ends.push(to); game.fx.arrow(from, to, false, col, el); }
-        // Forked Volley: arcs leaping between neighbouring arrows of the fan as it flies (where fx.arrow has them: its line and its small lift)
+      // Forked Volley: one arrow at the target, the others at the enemies the server picked (e.to); one with nobody to go to
+      // veers off to the side (shared/sim/combat.js)
+      setTimeout(() => { const from = game.handPos(v), ends = [game.headPos(t, 1.2)];
+        (e.to || []).forEach((id, i) => { const o = id && game.ents.get(id), a = base + (i % 2 ? -0.32 : 0.32);
+          ends.push(o ? game.headPos(o, 1.2) : new THREE.Vector3(v.x + Math.sin(a) * 11, 1.2, v.z + Math.cos(a) * 11)); });
+        for (const to of ends) game.fx.arrow(from, to, false, col, el);
+        // arcs leaping between the arrows as they fly (where fx.arrow has them: its line and its small lift)
         if (LIGHT && near) for (const k of [0.22, 0.45, 0.68, 0.9]) setTimeout(() => { if (v.zone !== game.myZone) return; const lift = Math.sin(k * Math.PI) * 0.33;
           for (let i = 0; i < ends.length - 1; i++) if (Math.random() < 0.6) game.fx.light.arc(from.clone().lerp(ends[i], k).setY(1.2 + lift), from.clone().lerp(ends[i + 1], k).setY(1.2 + lift), true); }, k * from.distanceTo(ends[0]) / 32 * 1000);
       }, 220); } break;

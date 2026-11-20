@@ -122,14 +122,18 @@ export class CombatPart {
       if (S.kind === 'vault') this.spawnZone(p, s, p.x, p.z, mult); // fire where you stood
       p.leap = { fx: p.x, fz: p.z, tx, tz, t: 0, dur: 0.55, mult, r: S.radius || 0 }; p.path = []; p.target = null; p.rot = Math.atan2(tx - p.x, tz - p.z);
     } else if (S.kind === 'multishot') {
-      const base = Math.atan2(t.x - p.x, t.z - p.z), n = S.arrows + (p.S.extraArrows || 0);   // the Huntsman's set adds an arrow
-      for (let i = 0; i < n; i++) {
-        const a = base + (i / (n - 1) - 0.5) * S.spread;
-        // first enemy along each arrow's line within range
-        let best = null, bd = 1e9;
-        for (const e of this.ents.values()) { if (!this.canHurt(p, e)) continue; const dx = e.x - p.x, dz = e.z - p.z, along = dx * Math.sin(a) + dz * Math.cos(a), off = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)); if (along > 0 && along < p.S.range && off < 0.8 && along < bd) { bd = along; best = e; } }
-        if (best) p.hitQ.push({ t: bd / 32, tid: best.id, ...this.rollHit(p, mult), any: true, src: s });
+      // Forked Volley (20 Nov 2026, the user: too strong, two arrows instead of a fan of five): the first arrow at the target,
+      // each other at the nearest enemy within S.reach m of it that no arrow is aimed at yet (and in range, in front of him);
+      // with none, it flies off to the side and hits nothing (a lone boss takes one arrow, as it did from the old fan's middle)
+      const n = S.arrows + (p.S.extraArrows || 0), base = Math.atan2(t.x - p.x, t.z - p.z), aimed = [t];   // the Huntsman's set adds an arrow
+      ev.to = [];
+      for (let i = 1; i < n; i++) {
+        let best = null, bd = S.reach;
+        for (const e of this.ents.values()) { if (aimed.includes(e) || !this.canHurt(p, e)) continue; const d = dist(e, t);
+          if (d < bd && dist(p, e) < p.S.range && Math.cos(Math.atan2(e.x - p.x, e.z - p.z) - base) > 0.5) { bd = d; best = e; } }
+        if (best) aimed.push(best); ev.to.push(best ? best.id : 0);
       }
+      for (const e of aimed) p.hitQ.push({ t: dist(p, e) / 32, tid: e.id, ...this.rollHit(p, mult), any: true, src: s });
     } else if (S.kind === 'barrage') { for (let i = 0; i < S.arrows; i++) p.hitQ.push({ t: dist(p, t) / 32 + i * 0.09, tid: t.id, ...this.rollHit(p, mult), any: true, src: s }); }
   }
   startRoll(p, x, z) {
