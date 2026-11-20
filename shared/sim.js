@@ -84,6 +84,7 @@ export class Sim {
     if (m.t === 'dev' && this.dev) {   // testing only: the server must be started with RAVENHOLD_DEV=1
       try { return this.devCmd(p, m); } catch (err) { this.events.push({ e: 'deny', id: p.id, msg: `Test command failed: ${err.message}` }); return; } }   // a bad test command (a typo, a potion as an item base) mustn't take the server down
     if (m.t === 'inv') return this.invOp(p, m);
+    if (m.t === 'gem') return this.gemOp(p, m);   // sockets and skill gems (shared/gems.js, shared/sim/items.js)
     if (m.t === 'learn') return this.learn(p, m.s);
     if (m.t === 'bind') { if (BAR_KEYS.includes(m.key) && (m.s === null || own(p.skills, m.s))) { for (const k of BAR_KEYS) if (p.bar[k] === m.s && m.s) p.bar[k] = null; p.bar[m.key] = m.s; p.dirty = true; if (m.s) this.qEvent(p, 'bind'); } return; }
     if (m.t === 'passive') { if (p.passivePts > 0 && canAllocate(p.passives, m.id)) { p.passives.add(m.id); p.passivePts--; this.recalc(p); this.qEvent(p, 'passive'); } return; }
@@ -92,7 +93,7 @@ export class Sim {
       if (p.cls !== 'archer' || !hasTreePicks(p)) return deny('Nothing to reset');
       if (!SAFE(p.zone, p.x)) return deny('The skill tree can only be reset in town');
       const cost = respecCost(p); if (p.gold < cost) return deny(`Resetting costs ${cost} gold`);
-      for (const k in p.skills) if (ACTIVE[k]?.path) { p.skillPts += p.skills[k] - 1; delete p.skills[k]; }
+      for (const k in p.skills) if (ACTIVE[k]?.path) { this.unsocketAll(p, k); p.skillPts += p.skills[k] - 1; delete p.skills[k]; }   // (its gems go back to the bag)
       for (const k of BAR_KEYS) if (!p.skills[p.bar[k]]) p.bar[k] = null;
       p.paths = {}; p.mastery = []; p.buffs = p.buffs.filter(b => !ACTIVE[b.s]?.path); p.gold -= cost; this.recalc(p);
       this.events.push({ e: 'respec', id, cost }); return;
@@ -191,6 +192,7 @@ export class Sim {
     if (p.shroudT > 0) p.shroudT -= dt; if (p.pilgrimT > 0) p.pilgrimT -= dt;                 // Legendary timers (Nightfall, the Grey Pilgrim)
     if (p.tp && (p.tp.t -= dt) <= 0) this.closeTownPortal(p);                            // left open too long
     if ((p.stWait = Math.max(0, (p.stWait || 0) - dt)) <= 0) p.st = Math.min(p.maxSt, p.st + p.S.stRegen * dt);   // stamina refills a moment after the last roll
+    if (p.echoQ?.length) this.tickEcho(p, dt);   // an Echo gem's recasts (combat.js)
     // delayed ground effects (explosive arrow, rain, Ice Shot's crystal: frz freezes what it hits)
     if (p.delayed?.length) for (let i = p.delayed.length - 1; i >= 0; i--) { const d = p.delayed[i]; d.t -= dt; if (d.t <= 0) { p.delayed.splice(i, 1); if (ACTIVE[d.src]?.el === 'fire') this.fireAt(p, d.x, d.z, d.r); for (const t of this.hitTargets(p, d.x, d.z, d.r)) { const h = this.rollHit(p, d.mult); this.damage(t, h.dmg, p, h.crit, d.src); if (d.frz && t.hp > 0) this.freeze(t, d.frz, p); } if (d.after) this.spawnZone(p, d.src, d.x, d.z, d.after.mult * skillMult(d.src, p.skills[d.src] || 1) / ACTIVE[d.src].mult, 0, d.after); } }
     // dodge roll
@@ -424,7 +426,7 @@ export class Sim {
     const st = this.stashOf(p); if (st && p.stashSent !== st.ver) { p.stashSent = st.ver; me.stash = st.tabs; }   // the whole stash, when it has changed
     if (p.dirty) {
       p.dirty = false;
-      Object.assign(me, { full: true, name: p.name, cls: p.cls, level: p.level, gold: p.gold, mats: p.mats, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts,
+      Object.assign(me, { full: true, name: p.name, cls: p.cls, level: p.level, gold: p.gold, mats: p.mats, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts, sockets: p.sockets || {}, gems: p.gems || {},
         passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, stats: p.S, vendor: p.vendor, pvp: p.pvp, quests: p.quests, qstate: p.qstate });
     }
     return me;

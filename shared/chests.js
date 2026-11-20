@@ -11,6 +11,7 @@
 // Item levels are L-1 to L+1, so a chest never hands out gear above what the area drops anyway. The player's own magic
 // find and gold find count, as they do for kills. In the wilds a chest reappears 8-12 minutes after it's opened, at a
 // different camp; in the cave, a few chambers (different each run) hold one, and they don't come back.
+import { gemDrops } from './gems.js';
 import { genItem, genPotion } from './items.js';
 
 export const CHEST = {
@@ -41,5 +42,6 @@ export function chestLoot(kind, L, { mf = 0, gf = 0, cls } = {}) {
   };
   if (Math.random() < C.itemChance) out.push({ item: item() });
   if (Math.random() < C.second) out.push({ item: item() });
+  out.push(...gemDrops(kind, L));   // now and then a skill gem or a gem socket (shared/gems.js)
   return out;
 }

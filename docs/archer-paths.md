@@ -194,3 +194,6 @@ plays the whole act through the game rules.
   Storm Rod is limited to one per player).
 - The deep wilds have no new models: their creatures are recoloured wolves,
   bears and bandits.
+
+## Gem sockets (20 Nov 2026)
+Every learned skill can hold up to two skill gems (Brutality, Haste, Thrift, Reach, Multiply, Lingering, Executioner, Ambush, Siphon, Overcharge, Echo, Frenzy; three grades each). A Gem Socket I item opens a skill's first socket, a Gem Socket II its second; both are used in the Skills window, under the skill. The rules and numbers are in `docs/design/combat.md` 4.4a.

@@ -33,7 +33,11 @@ export function handleEvent(e) {
       if (v && v.zone === game.myZone) game.snd.play(/bear|hollow_king/.test(v.d.k) ? 'roar' : /wolf/.test(v.d.k) ? 'growl' : 'grunt', v, /bear/.test(v.d.k) ? { rate: 0.95 } : { gain: 0.8 }); break;   // bears rear up and roar when they spot you
     case 'shoot': { const t = game.ents.get(e.tid); if (!v || !t) break; game.snd.play('bow', v, { rate: e.w === 'crossbow' ? 0.8 : 1 }); game.snd.play('arrow', v, { at: 0.04, rate: e.w === 'crossbow' ? 0.9 : 1.15 }); v.c.play(e.w === 'crossbow' ? 'xbow' : 'bow', e.w === 'crossbow' ? 0.45 : 0.5);
       setTimeout(() => game.fx.arrow(game.handPos(v), game.headPos(t, 1.2), e.w === 'crossbow', EL_ARROW[e.el], e.el), e.w === 'crossbow' ? 120 : 220); break; }
-    case 'skill': game.playSkill(e, v); game.skillSound(e, v); break;
+    case 'skill': game.playSkill(e, v); game.skillSound(e, v);
+      if (e.ov && v && v.zone === game.myZone) { game.fx.aura(game.headPos(v, 0), 0xffd060); game.snd.play('crit', v, { gain: 0.7, rate: 0.8 }); if (mine) game.shake = Math.max(game.shake || 0, 0.3); }   // an Overcharge gem's doubled cast
+      break;
+    case 'gem': if (mine) { game.snd.ui('drop', { rate: e.op === 'unset' ? 0.8 : 1.25, gain: 0.7 });   // sockets and skill gems (shared/gems.js)
+      const sk = ACTIVE[e.s]?.name || e.s; game.log(e.op === 'socket' ? `${sk} has ${e.n === 1 ? 'its first' : 'a second'} gem socket.` : e.op === 'set' ? `${game.esc(e.name)} set into ${sk}.` : `${game.esc(e.name)} taken out of ${sk}.`, 'sys'); } break;
     case 'roll': if (v) game.snd.play('roll', v); v?.c.play('roll', 0.42); if (v) game.fx.dust(v.c.root.position); break;
     case 'land': if (v) { game.snd.play('thump', v, { gain: 0.7, rate: 1.2 }); game.snd.play('rubble', v, { gain: 0.5, rate: 1.1 }); if (game.DARK && v.d.cls === 'archer') { if (v.zone === game.myZone) game.fx.fire.land(game.headPos(v, 0)); if (mine) game.shake = 0.2; break; }   // Flame Vault coming down
       if (!v.c.skill?.('land')) v.c.play('slam', 0.35); game.fx.shock(game.headPos(v, 0), 3, 0xffb060); if (mine) game.shake = 0.3; } break;

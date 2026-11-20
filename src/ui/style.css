@@ -1716,3 +1716,18 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 .cw2w .cs2-lt b { font-size: 18px; } .cw2w .cs2-lt span { font-size: 15px; } .cw2w .cs2-view { font-size: 14px; }
 .cw2w .cs2-sh b { font-size: 17px; } .cw2w .cs2-sh span { font-size: 14px; } .cw2w .cs2-sb { font-size: 14.5px; }
 .cw2w .cs2-none, .cw2w .cs2-foot { font-size: 14.5px; }
+
+/* ---- gem sockets and skill gems (20 Nov 2026; shared/gems.js): gems in the bag, the socket row under a skill, the picker */
+.it.gem { background: radial-gradient(color-mix(in srgb, var(--sc) 28%, #141016), #0c0a0e); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sc) 55%, transparent), 0 0 8px color-mix(in srgb, var(--sc) 30%, transparent); }
+.it .grade { position: absolute; left: 3px; top: 1px; font: 700 10px 'Cinzel', serif; font-style: normal; color: #fff; text-shadow: 0 1px 2px #000, 0 0 4px var(--sc); }
+.gs-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 0 4px; }
+.gs-lbl { font: 600 11px 'Cinzel', serif; letter-spacing: 1px; text-transform: uppercase; color: #c8a25a; }
+.gs-slot { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #4a4038; background: radial-gradient(#1c1612, #0b0908); display: grid; place-items: center; position: relative; cursor: pointer; color: #7a6a58; font: 700 18px/1 serif; }
+.gs-slot.locked { opacity: .55; cursor: default; } .gs-slot.locked.can { opacity: 1; cursor: pointer; border-color: #c8a25a; box-shadow: 0 0 8px #c8a25a66; }
+.gs-slot.empty { border-style: dashed; border-color: #8a7a60; } .gs-slot.empty:hover { border-color: #e8cf8a; color: #e8cf8a; }
+.gs-slot.full { border-color: var(--gc); box-shadow: 0 0 10px color-mix(in srgb, var(--gc) 60%, transparent), inset 0 0 6px color-mix(in srgb, var(--gc) 40%, transparent); }
+.gs-slot img { width: 26px; height: 26px; } .gs-slot i { position: absolute; right: -4px; bottom: -5px; font: 700 9px 'Cinzel', serif; font-style: normal; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.gs-slot .mi, .gs-slot svg { width: 14px; height: 14px; }
+.sk-card .gs-row { margin: 4px 0 0; } .sk-card .gs-slot { width: 26px; height: 26px; font-size: 14px; } .sk-card .gs-slot img { width: 20px; height: 20px; }
+.imenu button.gp { align-items: center; } .imenu button.gp img { width: 24px; height: 24px; flex: none; } .imenu button.gp span { text-align: left; } .imenu button.gp small { display: block; color: #a89878; font-weight: 400; font-size: 11px; line-height: 1.3; max-width: 260px; white-space: normal; }
+.tip .tgem { font-size: 12px; color: #d8ccb0; line-height: 1.35; }

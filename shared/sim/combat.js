@@ -5,6 +5,7 @@ import { DUNGEONS } from '../dungeon.js';
 import { LEGENDARIES, OURO, rollLoot } from '../items.js';
 import { walkable } from '../path.js';
 import { ACTIVE, MASTERY, STAMINA, TALENT, aimOf, armourDR, maxRank, rankReq, skillMult, skillRadius } from '../skills.js';
+import { ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS } from '../gems.js';
 import { ARROW_KINDS, BAR_KEYS, COLOSSUS, ELEM_K, MARK_ARC, MATRON_SHIELD, NO_PROC, RESPAWN, SRC_EL, dist, rankOf, rnd } from './common.js';
 
 export class CombatPart {
@@ -69,23 +70,30 @@ export class CombatPart {
     }
     return out;
   }
-  fire(p, s, t, pos) {
-    const S = ACTIVE[s], rank = rankOf(p, s), mult = skillMult(s, rank);
-    const cost = this.serpent(p) ? 0 : S.mana * (p.S.manaCost ?? 1); p.mp -= cost;   // The Ouroboros awake: skills are free
+  // o.free: an Echo gem's recast (no mana, no cooldown, not counted, no echo of its own)
+  fire(p, s, t, pos, o = {}) {
+    const S = ACTIVE[s], rank = rankOf(p, s), G = p.G?.[s] || NO_GEMS; let mult = skillMult(s, rank) * G.dmg, ov = false;
+    // the skill's gems (shared/gems.js): Overcharge doubles every nth cast; Echo queues a free recast; Frenzy stacks attack speed
+    if (!o.free && G !== NO_GEMS) {
+      if (G.nth) { const N = p.gemN ||= {}; N[s] = (N[s] || 0) + 1; if (N[s] % G.nth === 0) { ov = true; mult *= 2; } }
+      if (G.echo && S.kind !== 'leap' && S.kind !== 'vault' && Math.random() < G.echo) (p.echoQ ||= []).push({ t: ECHO_DELAY, s, tid: t?.id, x: pos?.x, z: pos?.z });
+      if (G.frenzy) { const b = p.buffs.find(b => b.s === 'frenzy'); if (b) { b.n = Math.min(FRENZY.max, b.n + 1); b.t = FRENZY.dur; b.stats.asPct = G.frenzy * b.n; } else p.buffs.push({ s: 'frenzy', t: FRENZY.dur, n: 1, stats: { asPct: G.frenzy } }); this.recalc(p); }
+    }
+    const cost = o.free || this.serpent(p) ? 0 : S.mana * (p.S.manaCost ?? 1) * G.mana; p.mp -= cost;   // The Ouroboros awake: skills are free
     if (cost && p.S.leg?.ouroboros && (p.ouroMp = (p.ouroMp || 0) + cost) >= OURO.mana) {   // ...and every OURO.mana spent wakes it
       p.ouroMp = 0; p.buffs.push({ s: 'ouro', t: OURO.dur, stats: {} }); this.events.push({ e: 'fx', id: p.id, k: 'ouro' }); }
-    p.cds[s] = (S.cd || 0.25) * (1 - (p.S.cdr || 0) / 100); p.atkCd = 1 / p.S.aps; p.dirty = true;   // Spellweaver, Quickened Mind (passive tree)
+    if (!o.free) { p.cds[s] = (S.cd || 0.25) * (1 - (p.S.cdr || 0) / 100) * (S.cd ? G.cd : 1); p.atkCd = 1 / p.S.aps * (S.cd ? 1 : G.cast); } p.dirty = true;   // Spellweaver, Quickened Mind (passive tree); Haste (gem)
     if (p.kind === 'player') this.qEvent(p, 'cast');
-    const ev = { e: 'skill', id: p.id, s }; if (t) ev.tid = t.id; if (pos) { ev.x = +pos.x.toFixed(2); ev.z = +pos.z.toFixed(2); }
+    const ev = { e: 'skill', id: p.id, s }; if (t) ev.tid = t.id; if (pos) { ev.x = +pos.x.toFixed(2); ev.z = +pos.z.toFixed(2); } if (ov) ev.ov = 1; if (o.free) ev.echo = 1;
     this.events.push(ev);
     const travel = t => p.S.ranged ? dist(p, t) / 32 : 0.25;
     if (S.kind === 'single') { const h = this.rollHit(p, mult); p.hitQ.push({ t: travel(t), tid: t.id, ...h, any: p.S.ranged || true, src: s, bloom: S.bloom }); if (p.kind === 'player') this.attackExtras(p, t, h, travel(t), s, mult); }
-    else if (S.kind === 'buff') { p.buffs = p.buffs.filter(b => b.s !== s); const k = 1 + S.per * (rank - 1); p.buffs.push({ s, t: S.dur, stats: Object.fromEntries(Object.entries(S.buff).map(([a, v]) => [a, Math.round(v * k)])), imb: S.imbue, ward: S.ward, leech: S.leech }); this.recalc(p); }
+    else if (S.kind === 'buff') { p.buffs = p.buffs.filter(b => b.s !== s); const k = 1 + S.per * (rank - 1); p.buffs.push({ s, t: S.dur * G.zoneDur, stats: Object.fromEntries(Object.entries(S.buff).map(([a, v]) => [a, Math.round(v * k)])), imb: S.imbue, ward: S.ward, leech: S.leech }); this.recalc(p); }
     else if (S.kind === 'fork') {
       // the arrow hits its target, then forks to the nearest others (Lightning Arrow) or jumps on from enemy to enemy (Chain Lightning)
       const t0 = travel(t), hit = new Set([t.id]); let from = t, k = S.share;
       p.hitQ.push({ t: t0, tid: t.id, ...this.rollHit(p, mult), any: true, src: s });
-      for (let i = 0; i < S.forks + (p.S.chains || 0); i++) {
+      for (let i = 0; i < S.forks + (p.S.chains || 0) + G.proj; i++) {
         let best = null, bd = S.reach;
         for (const o of this.ents.values()) if (!hit.has(o.id) && o.zone === t.zone && this.canHurt(p, o)) { const d = dist(o, from); if (d < bd) { bd = d; best = o; } }
         if (!best) break; hit.add(best.id);
@@ -95,21 +103,21 @@ export class CombatPart {
     } else if (S.kind === 'cone') {
       // hits the target, then shatters: shards burst out all round it (within S.burst m) and fly on in a fan behind it
       // (S.cone radians each side of his aim, S.reach m)
-      const t0 = travel(t), a = Math.atan2(t.x - p.x, t.z - p.z), cone = S.cone ?? 0.52;
+      const t0 = travel(t), a = Math.atan2(t.x - p.x, t.z - p.z), cone = S.cone ?? 0.52, reach = S.reach * G.area, burst = (S.burst || 0) * G.area;   // (Reach gem)
       p.hitQ.push({ t: t0, tid: t.id, ...this.rollHit(p, mult), any: true, src: s });
       // now and then an ice crystal grows where it strikes and bursts a moment later (a delayed ground hit, sim.js), freezing
       const C = S.crystal; if (C && Math.random() * 100 < C.chance) {
         p.delayed = (p.delayed || []).concat([{ t: t0 + C.delay, x: t.x, z: t.z, r: C.r, mult: mult * C.share, src: 'crystal', frz: C.frz }]);
         this.events.push({ e: 'crystal', id: p.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), r: C.r, d: +(t0 + C.delay).toFixed(2) }); }
       for (const o of this.ents.values()) {
-        if (o === t || !this.canHurt(p, o)) continue; const dx = o.x - t.x, dz = o.z - t.z, d = Math.hypot(dx, dz); if (d > Math.max(S.reach, S.burst || 0) || d < 0.01) continue;
-        const da = Math.abs(((Math.atan2(dx, dz) - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d <= (S.burst || 0) || (d <= S.reach && da < cone)) p.hitQ.push({ t: t0 + d / 40, tid: o.id, ...this.rollHit(p, mult * S.share), any: true, src: s });
+        if (o === t || !this.canHurt(p, o)) continue; const dx = o.x - t.x, dz = o.z - t.z, d = Math.hypot(dx, dz); if (d > Math.max(reach, burst) || d < 0.01) continue;
+        const da = Math.abs(((Math.atan2(dx, dz) - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d <= burst || (d <= reach && da < cone)) p.hitQ.push({ t: t0 + d / 40, tid: o.id, ...this.rollHit(p, mult * S.share), any: true, src: s });
       }
     } else if (S.kind === 'pierce') {
       // passes through every enemy in a line towards the target
       const a = Math.atan2(t.x - p.x, t.z - p.z), sa = Math.sin(a), ca = Math.cos(a);
       for (const o of this.ents.values()) { if (!this.canHurt(p, o)) continue; const dx = o.x - p.x, dz = o.z - p.z, along = dx * sa + dz * ca, off = Math.abs(dx * ca - dz * sa);
-        if (along > 0 && along < S.len && off < S.width) p.hitQ.push({ t: 0.15 + along / 36, tid: o.id, ...this.rollHit(p, mult), any: true, src: s }); }
+        if (along > 0 && along < S.len * G.area && off < S.width) p.hitQ.push({ t: 0.15 + along / 36, tid: o.id, ...this.rollHit(p, mult), any: true, src: s }); }
       if (S.el === 'fire') { const D = p.dg && this.dungeons.get(p.dg); if (D?.ob) for (const B of DUNGEONS[D.key].braziers) { const dx = B.x - p.x, dz = B.z - p.z, along = dx * sa + dz * ca; if (along > 0 && along < S.len && Math.abs(dx * ca - dz * sa) < S.width + 0.6) this.fireAt(p, B.x, B.z, 0); } }   // a burning arrow through a brazier lights it
     } else if (S.kind === 'zone') this.spawnZone(p, s, pos.x, pos.z, mult, Math.hypot(pos.x - p.x, pos.z - p.z) / 30 + 0.2);
     else if (S.kind === 'orb') { // Ball Lightning drifts from the archer towards the target
@@ -118,10 +126,10 @@ export class CombatPart {
     }
     else if (S.kind === 'selfAoe') {
       const hits = S.hits || 1;
-      for (let i = 0; i < hits; i++) for (const e of this.hitTargets(p, p.x, p.z, S.radius, S.arc ? p.rot : null)) p.hitQ.push({ t: 0.22 + i * 0.25, tid: e.id, ...this.rollHit(p, mult), any: true, src: s });
+      for (let i = 0; i < hits; i++) for (const e of this.hitTargets(p, p.x, p.z, S.radius * G.area, S.arc ? p.rot : null)) p.hitQ.push({ t: 0.22 + i * 0.25, tid: e.id, ...this.rollHit(p, mult), any: true, src: s });
     } else if (S.kind === 'groundAoe') {
-      const hits = S.hits || 1, d0 = Math.hypot(pos.x - p.x, pos.z - p.z) / 30;
-      for (let i = 0; i < hits; i++) p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * 0.35, x: pos.x, z: pos.z, r: S.radius, mult, src: s, after: i === hits - 1 ? S.after : undefined }]);
+      const hits = (S.hits || 1) + (S.hits > 1 ? G.proj : 0), d0 = Math.hypot(pos.x - p.x, pos.z - p.z) / 30;   // (Multiply gem: one more wave)
+      for (let i = 0; i < hits; i++) p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * 0.35, x: pos.x, z: pos.z, r: S.radius * G.area, mult, src: s, after: i === hits - 1 ? S.after : undefined }]);
     } else if (S.kind === 'leap' || S.kind === 'vault') {
       const g = this.grids[p.zone]; let tx = pos.x, tz = pos.z; if (!walkable(g, tx, tz)) { tx = p.x; tz = p.z; }
       if (S.kind === 'vault') this.spawnZone(p, s, p.x, p.z, mult); // fire where you stood
@@ -131,7 +139,7 @@ export class CombatPart {
       // to enemies far apart, only to ones close together, and one enemy can take both): the first arrow at the target; each
       // other at the nearest enemy within S.reach m of the target and within S.cone (radians) of his aim that no arrow is
       // aimed at yet; with none, at the target too
-      const n = S.arrows + (p.S.extraArrows || 0), base = Math.atan2(t.x - p.x, t.z - p.z), aimed = [t];   // the Huntsman's set adds an arrow
+      const n = S.arrows + (p.S.extraArrows || 0) + G.proj, base = Math.atan2(t.x - p.x, t.z - p.z), aimed = [t];   // the Huntsman's set adds an arrow
       ev.to = [];
       for (let i = 1; i < n; i++) {
         let best = null, bd = S.reach;
@@ -145,8 +153,18 @@ export class CombatPart {
       // first (all on the target when it's alone); ev.to: each arrow's enemy, for the client
       const pool = [t]; if (S.spread) { const near = []; for (const o of this.ents.values()) if (o !== t && this.canHurt(p, o) && dist(o, t) <= S.spread) near.push(o); near.sort((x, y) => dist(x, t) - dist(y, t)); pool.push(...near.slice(0, 3)); }
       ev.to = [];
-      for (let i = 0; i < S.arrows; i++) { const e = pool[i % pool.length]; ev.to.push(e.id); p.hitQ.push({ t: dist(p, e) / 32 + i * 0.09, tid: e.id, ...this.rollHit(p, mult), any: true, src: s, splash: S.splash }); }   // splash: on those next to it (sim.js)
+      for (let i = 0; i < S.arrows + G.proj; i++) { const e = pool[i % pool.length]; ev.to.push(e.id); p.hitQ.push({ t: dist(p, e) / 32 + i * 0.09, tid: e.id, ...this.rollHit(p, mult), any: true, src: s, splash: S.splash }); }   // splash: on those next to it (sim.js)
     }
+    // a Multiply gem on a single shot (or a cone's or line's first arrow): a second arrow at the target for part of the damage
+    if (G.twin && t && (S.kind === 'single' || S.kind === 'cone' || S.kind === 'pierce')) p.hitQ.push({ t: travel(t) + 0.12, tid: t.id, ...this.rollHit(p, mult * G.twin), any: true, src: s });
+  }
+  // an Echo gem's queued recasts (fire pushed them): the same skill at the same target or spot, for free
+  tickEcho(p, dt) {
+    for (let i = p.echoQ.length - 1; i >= 0; i--) { const q = p.echoQ[i]; q.t -= dt; if (q.t > 0) continue; p.echoQ.splice(i, 1);
+      if (p.hp <= 0 || !p.skills?.[q.s]) continue; const aim = aimOf(q.s), t = q.tid ? this.ents.get(q.tid) : null;
+      if (aim === 'self') this.fire(p, q.s, null, null, { free: true });
+      else if (aim === 'ground') { if (q.x != null) this.fire(p, q.s, null, { x: q.x, z: q.z }, { free: true }); }
+      else if (t && this.canHurt(p, t)) this.fire(p, q.s, t, null, { free: true }); }
   }
   startRoll(p, x, z) {
     if (p.rollCd > 0 || p.roll || p.leap) return;
@@ -190,6 +208,8 @@ export class CombatPart {
     if (t.fx?.shock) amount *= 1 + t.fx.shock.n * (t.kind === 'player' ? TALENT.shock.pvp : TALENT.shock.per) / 100;   // Forked Volley's Shock
     if (t.fx?.frz > 0 && !dot) amount *= 1 + TALENT.chill.frozenDmg / 100; // frozen solid: every hit lands harder
     if ((t.fx?.chill || t.fx?.frz > 0) && by?.mastery?.includes('frost')) amount *= 1 + MASTERY.frost.chilledDmg / 100;   // Frost Arrows (mastery): hits on chilled or frozen enemies
+    const GM = !dot && by?.kind === 'player' && by.G?.[src] || null;   // the skill's gems (shared/gems.js): Executioner, Ambush; Siphon below
+    if (GM) { if (GM.low && t.hp < t.maxHp * LOW_LIFE) amount *= 1 + GM.low; if (GM.full && t.hp >= t.maxHp) amount *= 1 + GM.full; }
     const el = dot || ACTIVE[src]?.el || SRC_EL[src] || null; let res = t.def?.resist?.[el] || 0; // creatures that resist an element
     if (by?.kind === 'player' && by.S) {
       if (el) { res = Math.max(0, res - (by.S.elPen?.[el] || 0)); amount *= 1 + (by.S.elDmg?.[el] || 0) / 100; }   // gear: +% element damage, resistance ignored
@@ -213,6 +233,7 @@ export class CombatPart {
       t.shroudT = 3; t.nightAt = this.time + 20; this.events.push({ e: 'fx', id: t.id, k: 'shroud' }); }
     if (by?.S?.leg?.hangman && t.kind !== 'player' && t.kind !== 'escort' && !t.def?.elite && t.hp > 0 && t.hp < t.maxHp * 0.15) t.hp = 0;   // Hangman's Mercy
     if (dot === 'poison' && by?.kind === 'player') { const b = by.buffs.find(b2 => b2.leech); if (b && by.hp > 0) by.hp = Math.min(by.maxHp, by.hp + amount * b.leech); }
+    if (GM?.leech && by.hp > 0 && t.kind !== 'player') by.hp = Math.min(by.maxHp, by.hp + by.maxHp * GM.leech / 100 * (t.def?.boss || t.def?.mini ? 1 / 3 : 1));   // Siphon (gem)
     if (!dot && by?.kind === 'player' && (by.S.lifeOnHit || by.S.manaOnHit)) { const k = this.serpent(by) ? OURO.perHit : 1;   // The Ouroboros awake: twice as much
       if (by.S.lifeOnHit) by.hp = Math.min(by.maxHp, by.hp + by.S.lifeOnHit * k);
       if (by.S.manaOnHit) by.mp = Math.min(by.maxMp, by.mp + by.S.manaOnHit * k); }   // Mana per Hit (19 Nov 2026)
@@ -258,21 +279,21 @@ export class CombatPart {
     }
     if (L?.prism && crit && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.02);   // The Matron's Prism
     if (L?.glacierbreaker && t.hp > 0 && t.fx?.chill && !(t.fx.frz > 0) && Math.random() < 0.2) this.freeze(t, 1, p);   // Glacierbreaker
-    if (S?.imbue) this.imbue(p, t, raw, dealt, S.imbue);
+    if (S?.imbue) this.imbue(p, t, raw, dealt, S.imbue, p.G?.[src]?.status || 1);   // (a Lingering gem: its statuses last longer)
     for (const b of p.buffs) if (b.imb) this.imbue(p, t, raw, dealt, b.imb);
     for (const el of p.mastery) this.imbue(p, t, raw, dealt, MASTERY[el].imbue);
     if (t.fx?.mark > 0 && src !== 'mark') this.imbue(p, t, raw, dealt, MARK_ARC); // anyone's hits on a marked enemy may arc
   }
-  imbue(p, t, raw, dealt, im) {
+  imbue(p, t, raw, dealt, im, k = 1) {   // k: how much longer the statuses last (a Lingering gem)
     const roll = c => Math.random() * 100 < c, alive = t.hp > 0;
-    if (im.ign && alive && roll(im.ign)) { this.ignite(t, p, dealt * TALENT.ignite.share, TALENT.ignite.dur); this.gasBurst(p, t); }
-    if (im.psn && alive && roll(im.psnChance ?? 100)) for (let i = 0; i < im.psn; i++) this.poison(t, p, dealt * TALENT.poison.share, TALENT.poison.dur);
-    if (im.chill && alive) { if (t.fx?.chill && roll(im.frz || 0)) this.freeze(t, TALENT.chill.freeze, p); if (roll(im.chill)) this.chill(t, im.slow || TALENT.chill.slow, TALENT.chill.dur, p); }
-    if (im.freeze && alive) this.freeze(t, im.freeze, p);
-    if (im.infect && alive) (t.fx ||= {}).infect = { t: im.infect, by: p.id };
-    if (im.pyre && alive) (t.fx ||= {}).pyre = { t: im.pyre, by: p.id };
-    if (im.shock && alive) { const f = (t.fx ||= {}), sh = f.shock ||= { n: 0, t: 0 }; sh.n = Math.min(TALENT.shock.max, sh.n + im.shock); sh.t = TALENT.shock.dur; }
-    if (im.mark && alive) { if (!(t.fx?.mark > 0)) this.events.push({ e: 'fx', id: t.id, k: 'mark' }); (t.fx ||= {}).mark = im.mark; }
+    if (im.ign && alive && roll(im.ign)) { this.ignite(t, p, dealt * TALENT.ignite.share, TALENT.ignite.dur * k); this.gasBurst(p, t); }
+    if (im.psn && alive && roll(im.psnChance ?? 100)) for (let i = 0; i < im.psn; i++) this.poison(t, p, dealt * TALENT.poison.share, TALENT.poison.dur * k);
+    if (im.chill && alive) { if (t.fx?.chill && roll(im.frz || 0)) this.freeze(t, TALENT.chill.freeze * k, p); if (roll(im.chill)) this.chill(t, im.slow || TALENT.chill.slow, TALENT.chill.dur * k, p); }
+    if (im.freeze && alive) this.freeze(t, im.freeze * k, p);
+    if (im.infect && alive) (t.fx ||= {}).infect = { t: im.infect * k, by: p.id };
+    if (im.pyre && alive) (t.fx ||= {}).pyre = { t: im.pyre * k, by: p.id };
+    if (im.shock && alive) { const f = (t.fx ||= {}), sh = f.shock ||= { n: 0, t: 0 }; sh.n = Math.min(TALENT.shock.max, sh.n + im.shock); sh.t = TALENT.shock.dur * k; }
+    if (im.mark && alive) { if (!(t.fx?.mark > 0)) this.events.push({ e: 'fx', id: t.id, k: 'mark' }); (t.fx ||= {}).mark = im.mark * k; }
     if (im.chain && roll(im.chain)) {
       let best = null, bd = TALENT.chain.range;
       for (const o of this.ents.values()) if (o !== t && o.zone === t.zone && this.canHurt(p, o)) { const d = dist(o, t); if (d < bd) { bd = d; best = o; } }
@@ -343,8 +364,8 @@ export class CombatPart {
   spawnZone(p, s, x, z, mult, delay = 0, Z = ACTIVE[s].zone, move = null) {
     const keep = { rod: 1, trap: 2 }[Z.k], mine = this.zones.filter(q => q.owner === p.id && q.k === Z.k); // one storm rod and two traps each
     if (keep) for (const q of mine.slice(0, Math.max(0, mine.length - keep + 1))) { this.events.push({ e: 'zoneend', zid: q.id }); this.zones.splice(this.zones.indexOf(q), 1); }
-    const r = Z === ACTIVE[s]?.zone ? skillRadius(s, rankOf(p, s) || 1) : Z.r; // a skill's own ground area grows with its rank (rPer)
-    this.zones.push({ id: 'z' + this.nextId++, owner: p.id, s, Z, k: Z.k, zone: p.zone, x, z, r, t: Z.dur, tick: Z.tick, acc: 0, age: 0, mult, delay, on: false, inside: {}, ...move });
+    const G = p.G?.[s] || NO_GEMS, r = (Z === ACTIVE[s]?.zone ? skillRadius(s, rankOf(p, s) || 1) : Z.r) * G.area; // a skill's own ground area grows with its rank (rPer), and with a Reach gem
+    this.zones.push({ id: 'z' + this.nextId++, owner: p.id, s, Z, k: Z.k, zone: p.zone, x, z, r, t: Z.dur * G.zoneDur, tick: Z.tick, zaps: (Z.zaps || 0) + G.proj, acc: 0, age: 0, mult, delay, on: false, inside: {}, ...move });
   }
   tickZones(dt) {
     for (let i = this.zones.length - 1; i >= 0; i--) {
@@ -371,7 +392,7 @@ export class CombatPart {
     }
     if (z.k === 'gas') { const avg = (p.S.dmgMin + p.S.dmgMax) / 2; for (const o of inside) this.poison(o, p, avg * z.mult, TALENT.poison.dur); return; }
     if (z.k === 'orb') { // zaps the nearest few
-      for (const o of inside.sort((a, b) => Math.hypot(a.x - z.x, a.z - z.z) - Math.hypot(b.x - z.x, b.z - z.z)).slice(0, Z.zaps)) {
+      for (const o of inside.sort((a, b) => Math.hypot(a.x - z.x, a.z - z.z) - Math.hypot(b.x - z.x, b.z - z.z)).slice(0, z.zaps ?? Z.zaps)) {   // (a Multiply gem: one more)
         this.events.push({ e: 'arc', x: +z.x.toFixed(2), z: +z.z.toFixed(2), to: o.id }); const h = this.rollHit(p, z.mult); this.damage(o, h.dmg, p, h.crit, z.s);
       }
       return;

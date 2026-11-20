@@ -1,6 +1,7 @@
 // Loot and treasure chests on the ground (split out of src/main.js 17 Nov 2026): item models and labels, the loot filter
 // (Help panel; Alt shows everything), crafting stones, and the chests' models from the server's list.
 import { STONES, RARITY, MATS } from '../../shared/items.js';
+import { GEMS, SOCKETS } from '../../shared/gems.js';
 import { makeChest } from '../render/chests.js';
 import { ARMOUR_SLOTS, armourGroundModel, tierOf, groundModel, variantOf } from '../render/item-models.js';
 import { dressBow } from '../render/bow-look.js';
@@ -21,7 +22,8 @@ addEventListener('rh-loot', e => { lootMin = LOOT_MIN[e.detail] || 0; });
 addEventListener('keydown', e => { if (e.key === 'Alt') { lootAll = true; e.preventDefault(); } });
 addEventListener('keyup', e => { if (e.key === 'Alt') lootAll = false; });
 addEventListener('blur', () => { lootAll = false; });
-const isGearLoot = l => !!l.b && !STONES[l.b] && l.b !== 'hp_potion' && l.b !== 'mp_potion';
+const gemOf = b => b?.startsWith('gem_') ? GEMS[b.slice(4)] : null;   // a skill gem's kind, from its base (shared/gems.js)
+const isGearLoot = l => !!l.b && !STONES[l.b] && !gemOf(l.b) && !SOCKETS[l.b] && l.b !== 'hp_potion' && l.b !== 'mp_potion';
 export const lootShown = v => !v.gear || lootAll || v.r >= lootMin;
 // treasure chests (shared/chests.js, src/render/chests.js): the server sends the whole list when it changes
 export const chestViews = new Map();
@@ -44,6 +46,11 @@ const MATM = { scrap: new THREE.MeshStandardMaterial({ color: 0x8a847a, roughnes
 // a crafting stone on the ground: a dark pebble glowing in its stone's colour, in a beam of it (one geometry; a material
 // pair per kind, made the first time one drops and kept)
 const STONEM = { geo: new THREE.DodecahedronGeometry(0.11, 0), kinds: {} };
+const GEMM = { geo: new THREE.OctahedronGeometry(0.17, 0).scale(1, 1.4, 1), kinds: {} };   // a skill gem on the ground (shared shape; a material per kind)
+const gemMats = b => GEMM.kinds[b] ||= { mat: new THREE.MeshStandardMaterial({ color: new THREE.Color(gemOf(b).col).multiplyScalar(0.7), emissive: gemOf(b).glow, emissiveIntensity: 0.7, roughness: 0.2, metalness: 0.1, flatShading: true }),
+  beam: new THREE.MeshBasicMaterial({ color: new THREE.Color(gemOf(b).col), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }) };
+const socketMats = b => GEMM.kinds[b] ||= { mat: new THREE.MeshStandardMaterial({ color: 0x4a4a52, emissive: SOCKETS[b].glow, emissiveIntensity: 0.35, roughness: 0.6, flatShading: true }),
+  beam: new THREE.MeshBasicMaterial({ color: new THREE.Color(SOCKETS[b].col), transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }) };
 const stoneMats = k => STONEM.kinds[k] ||= { mat: new THREE.MeshStandardMaterial({ color: 0x3a3644, emissive: STONES[k]?.glow ?? 0x7a4cff, emissiveIntensity: 0.6, roughness: 0.7, flatShading: true }),
   beam: new THREE.MeshBasicMaterial({ color: new THREE.Color(STONES[k]?.col || '#b48cff'), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }) };
 // a ring on the ground (19 Nov 2026): a small band and its stone in the rarity's colour; one geometry each for every ring
@@ -63,6 +70,8 @@ const BEAMM = RARITY.map(r => new THREE.MeshBasicMaterial({ color: new THREE.Col
 function lootMesh(l) {
   const g = new THREE.Group();
   if (STONES[l.b]) { const M = stoneMats(l.b), s = new THREE.Mesh(STONEM.geo, M.mat); s.scale.set(1.2, 0.75, 1); s.position.y = 0.08; s.castShadow = true; const b = new THREE.Mesh(QI.beam, M.beam); b.position.y = 1.3; g.add(s, b); return g; }
+  if (gemOf(l.b)) { const M = gemMats(l.b), s = new THREE.Mesh(GEMM.geo, M.mat); s.userData.sharedGeo = true; s.position.y = 0.22; s.rotation.y = Math.random() * 3; s.castShadow = true; const b = new THREE.Mesh(QI.beam, M.beam); b.position.y = 1.3; g.add(s, b); return g; }   // a skill gem: a glowing cut gem in its colour, in a beam of it
+  if (SOCKETS[l.b]) { const M = socketMats(l.b), s = new THREE.Mesh(STONEM.geo, M.mat); s.scale.set(1.1, 0.7, 1.1); s.position.y = 0.08; s.castShadow = true; const b = new THREE.Mesh(QI.beam, M.beam); b.position.y = 1.3; g.add(s, b); return g; }   // a gem socket: a pale stone
   if (l.m === 'gstone') { const s = new THREE.Mesh(RUNE.geo, MATM.gstone); s.userData.sharedGeo = true; s.scale.set(0.8, 1.3, 0.8); s.position.y = 0.3; const b = new THREE.Mesh(QI.beam, QI.glow); b.position.y = 1.3; g.add(s, b); return g; }   // a Golden Stone: a glowing gold crystal in a beam
   if (l.m) { for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(MATM.box, MATM.scrap); c.position.set((Math.random() - 0.5) * 0.25, 0.03 + (i > 2 ? 0.05 : 0), (Math.random() - 0.5) * 0.25); c.rotation.y = Math.random() * 3; c.castShadow = true; g.add(c); } return g; }   // Iron Scrap: a few bits of metal
   if (l.qi === 'Frost Rune') { const r = new THREE.Mesh(RUNE.geo, RUNE.mat); r.scale.y = 1.5; r.position.y = 0.45; const b = new THREE.Mesh(QI.beam, RUNE.beam); b.position.y = 1.3; g.add(r, b); return g; }   // a Frost Rune: a glowing blue stone in a beam
@@ -93,7 +102,7 @@ export function syncLoot(list) {
     seen.add(l.id); if (lootViews.has(l.id)) continue;
     const mesh = lootMesh(l); mesh.position.set(l.x, 0, l.z); game.scene.add(mesh);
     const el = document.createElement('div'); el.className = l.qi ? 'loot qitem' : l.m ? 'loot mat ' + l.m : 'loot r' + (l.g ? 0 : l.r);
-    el.style.color = l.qi === 'Frost Rune' ? '#9fdcff' : l.qi ? '#ffd27a' : l.g ? '#f2d24a' : l.m ? MATS[l.m].col : STONES[l.b] ? STONES[l.b].col : RARITY[l.r].color; el.textContent = l.qi ? `◆ ${l.qi}` : l.g ? `${l.g} Gold` : l.m ? `${MATS[l.m].name} ×${l.mn}` : (l.q > 1 ? `${l.n} ×${l.q}` : l.n);
+    el.style.color = l.qi === 'Frost Rune' ? '#9fdcff' : l.qi ? '#ffd27a' : l.g ? '#f2d24a' : l.m ? MATS[l.m].col : STONES[l.b] ? STONES[l.b].col : gemOf(l.b) ? gemOf(l.b).col : SOCKETS[l.b] ? SOCKETS[l.b].col : RARITY[l.r].color; el.textContent = l.qi ? `◆ ${l.qi}` : l.g ? `${l.g} Gold` : l.m ? `${MATS[l.m].name} ×${l.mn}` : (l.q > 1 ? `${l.n} ×${l.q}` : l.n);
     el.onclick = ev => { ev.stopPropagation(); game.net?.send({ t: 'pickup', id: l.id }); };
     el.onpointerdown = ev => ev.stopPropagation();
     game.$('labels').appendChild(el);

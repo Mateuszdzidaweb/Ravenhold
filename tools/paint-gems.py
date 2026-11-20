@@ -1,0 +1,125 @@
+# Paints the skill gems' and gem sockets' inventory icons (20 Nov 2026; shared/gems.js GEMS, SOCKETS), in the look of the
+# crafting stones' (tools/paint-stones.py): 160 px, transparent, painted at 4x. A gem is a cut stone seen from the front,
+# a flat table and crown facets lit from the upper left, darker pavilion facets running to the point, its colour glowing
+# inside and spilling out round it, with a glyph engraved on the face glowing white-hot. No grade numeral: the game
+# overlays it. A socket is a ring of dark metal seen from above (a bezel with a hollow centre), steel for I, brass for II,
+# notched once or twice at the top.
+# Run: python3 tools/paint-gems.py [ids]   (needs numpy, Pillow; writes public/img/items/gem_<id>.png, socket1.png, socket2.png)
+import math, os, sys
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+S = 640
+OUT = os.path.join(os.path.dirname(__file__), '..', 'public', 'img', 'items')
+YY, XX = np.mgrid[0:S, 0:S].astype(np.float32)
+def hexrgb(h): return np.array([int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16)], np.float32)
+def arc(cx, cy, r, a0, a1, n=12): return [(cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a))) for a in np.linspace(a0, a1, n)]
+
+GLYPHS = {   # strokes (polylines) and rings in the 640 px frame, over the gem's face (centre about 322, 320)
+  'brutality': dict(strokes=[[(322, 222), (294, 330), (322, 412)], [(322, 222), (350, 330), (322, 412)], [(294, 330), (350, 330)]]),
+  'haste': dict(strokes=[[(262, 250), (326, 318), (262, 386)], [(330, 250), (394, 318), (330, 386)]]),
+  'thrift': dict(strokes=[[(322, 226), (322, 400)], [(322, 226), (384, 318), (378, 372), (322, 400)]]),
+  'reach': dict(ring=(322, 326, 62), strokes=[[(368, 280), (424, 224)], [(424, 224), (384, 228)], [(424, 224), (420, 264)]]),
+  'multiply': dict(strokes=[[(322, 404), (322, 330)], [(322, 330), (258, 250)], [(322, 330), (322, 236)], [(322, 330), (386, 250)]]),
+  'lingering': dict(strokes=[[(268, 238), (376, 238)], [(268, 402), (376, 402)], [(268, 238), (376, 402)], [(376, 238), (268, 402)]]),
+  'executioner': dict(strokes=[[(322, 228), (322, 414)], [(322, 262), (404, 292), (410, 352), (322, 382)]]),
+  'ambush': dict(ring=(322, 320, 26), strokes=[[(236, 320), (322, 258), (408, 320), (322, 382), (236, 320)]]),
+  'siphon': dict(strokes=[[(322, 282), (270, 238), (238, 278), (322, 372), (406, 278), (374, 238), (322, 282)], [(322, 392), (322, 424)]]),
+  'overcharge': dict(ring=(322, 320, 88), strokes=[[(342, 250), (298, 328), (338, 328), (302, 400)]]),
+  'echo': dict(strokes=[arc(300, 320, 46, -62, 62), arc(300, 320, 94, -56, 56)]),
+  'frenzy': dict(strokes=[[(258, 252), (298, 402)], [(310, 240), (350, 390)], [(362, 228), (402, 378)]]),
+}
+COLS = { 'brutality': '#ff5a4a', 'haste': '#ffd04a', 'thrift': '#4ad8c8', 'reach': '#ffa040', 'multiply': '#b48cff', 'lingering': '#8ed048',
+  'executioner': '#c82a3a', 'ambush': '#a8c8ff', 'siphon': '#ff6a9a', 'overcharge': '#5ad2ff', 'echo': '#c8a8ff', 'frenzy': '#ff7a2a' }
+
+def poly(pts, blur=1.2):
+  im = Image.new('L', (S, S), 0); ImageDraw.Draw(im).polygon(pts, fill=255)
+  return np.asarray(im.filter(ImageFilter.GaussianBlur(blur)), np.float32) / 255
+def lines(strokes, w, ring=None):
+  im = Image.new('L', (S, S), 0); dr = ImageDraw.Draw(im)
+  if ring: x, y, r = ring; dr.ellipse([x - r, y - r, x + r, y + r], outline=255, width=w)
+  for s in strokes:
+    dr.line(s, fill=255, width=w, joint='curve')
+    for p in s: dr.ellipse([p[0] - w / 2, p[1] - w / 2, p[0] + w / 2, p[1] + w / 2], fill=255)
+  return im
+def blur(a, r): return np.asarray(Image.fromarray(np.clip(a * 255, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r)), np.float32) / 255
+def save(rgb, alpha, name):
+  col = np.where(alpha[..., None] > 1e-3, rgb / np.maximum(alpha[..., None], 1e-3), 0)
+  img = Image.fromarray(np.dstack([np.clip(col, 0, 255), np.clip(alpha, 0, 1) * 255]).astype(np.uint8)).resize((160, 160), Image.LANCZOS)
+  os.makedirs(OUT, exist_ok=True); f = os.path.join(OUT, name); img.save(f, optimize=True); print('wrote', f)
+
+# the gem's shape: a classic cut seen from the front: a table across the top, crown facets to the girdle, pavilion facets to the point
+T0, T1, TY = 206, 438, 150          # the table's left, right and height
+G0, G1, GY = 110, 534, 262          # the girdle's left, right and height
+PX, PY = 322, 548                   # the point
+FACETS = [  # polygon, brightness (lit from the upper left), facet kind for the inner glow
+  ([(T0, TY), (T1, TY), (T1 - 50, GY - 50), (T0 + 50, GY - 50)], 1.00, 'table'),
+  ([(T0, TY), (T0 + 50, GY - 50), (G0, GY)], 1.28, 'crown'), ([(T0, TY), (G0, GY), (G0 - 0, GY), (G0 + 0, GY)], 1.28, 'crown'),
+  ([(T1, TY), (G1, GY), (T1 - 50, GY - 50)], 0.74, 'crown'),
+  ([(T0 + 50, GY - 50), (T1 - 50, GY - 50), (T1 - 90, GY), (T0 + 90, GY)], 1.10, 'crown'),
+  ([(T0 + 50, GY - 50), (T0 + 90, GY), (G0, GY)], 1.18, 'crown'), ([(T1 - 50, GY - 50), (G1, GY), (T1 - 90, GY)], 0.84, 'crown'),
+  ([(G0, GY), (T0 + 90, GY), (PX, PY)], 0.78, 'pav'), ([(T0 + 90, GY), (T1 - 90, GY), (PX, PY)], 0.60, 'pav'), ([(T1 - 90, GY), (G1, GY), (PX, PY)], 0.42, 'pav'),
+]
+OUTLINE = [(T0, TY), (T1, TY), (G1, GY), (PX, PY), (G0, GY)]
+
+def paint_gem(kind):
+  col = hexrgb(COLS[kind]); hot = col * 0.35 + 255 * 0.65; deep = col * 0.45
+  mask = poly(OUTLINE, 1.0)
+  rgb = np.zeros((S, S, 3), np.float32); edge = np.zeros((S, S), np.float32)
+  for pts, br, kind2 in FACETS:
+    m = poly(pts, 0.8)
+    base = deep + (col - deep) * (0.55 if kind2 == 'pav' else 0.85)    # the table and crown read lighter and clearer, the pavilion deep
+    grad = 1 - 0.18 * ((YY - TY) / (PY - TY))                             # darker toward the point
+    rgb += (base * br * grad[..., None])[..., None][..., 0] * m[..., None] if False else base * (br * grad)[..., None] * m[..., None]
+    e = np.asarray(lines([pts + [pts[0]]], 3), np.float32) / 255; edge = np.maximum(edge, e)
+  # inner light: the colour glowing from the heart of the stone, a soft white highlight on the upper-left crown, a glint
+  heart = np.clip(1 - np.hypot(XX - 322, YY - 300) / 230, 0, 1) ** 2
+  rgb += (col * 0.35 + 40) * heart[..., None] * mask[..., None]
+  hi = np.clip(1 - np.hypot((XX - 200) / 70, (YY - 215) / 42), 0, 1) ** 1.6
+  rgb += np.array([255, 255, 255], np.float32) * hi[..., None] * 0.55 * mask[..., None]
+  glint = np.clip(1 - np.hypot(XX - 232, YY - 190) / 16, 0, 1) ** 0.7
+  rgb += 255 * glint[..., None] * mask[..., None]
+  rgb = rgb * (1 - 0.35 * edge[..., None]) + (hot * 0.5) * (edge * 0.45)[..., None]   # facet edges: a dark line with a bright side
+  # the glyph: engraved, glowing white-hot, with bloom spilling over the face and a halo outside the stone
+  G = GLYPHS[kind]; W = 22
+  im = lines(G['strokes'], W, G.get('ring'))
+  cut = np.asarray(im.filter(ImageFilter.GaussianBlur(1.5)), np.float32) / 255 * mask
+  core = np.asarray(im.filter(ImageFilter.MinFilter(11)).filter(ImageFilter.GaussianBlur(2.2)), np.float32) / 255 * mask
+  rgb = rgb * (1 - 0.7 * cut[..., None]) + hot * (cut * 0.7)[..., None]
+  rgb = rgb * (1 - core[..., None]) + np.array([255, 255, 255], np.float32) * core[..., None]
+  bl = blur(cut, 16) * 0.8 + blur(cut, 44) * 0.5
+  rgb += col * (bl * mask)[..., None] * 0.6
+  halo = np.clip(blur(mask, 40) * 1.1 - mask, 0, 1) * 0.55 + np.clip(blur(cut, 70) * 1.4 - mask, 0, 1) * 0.4
+  rgb_out = rgb * mask[..., None] + ((col + hot) / 2) * (halo * (1 - mask))[..., None]
+  save(rgb_out, np.clip(mask + halo * (1 - mask), 0, 1), f'gem_{kind}.png')
+
+def paint_socket(n, col, dark):
+  cx, cy, R, r = 322, 330, 232, 118
+  d = np.hypot(XX - cx, YY - cy)
+  ring = np.clip((R - d) / 4, 0, 1) * np.clip((d - r) / 4, 0, 1)
+  ang = np.arctan2(YY - cy, XX - cx)
+  bevel = 0.5 + 0.5 * np.cos(ang + math.radians(135))                       # lit from the upper left
+  mid = np.clip(1 - np.abs(d - (R + r) / 2) / ((R - r) / 2), 0, 1)          # a rounded profile across the ring
+  tone = 0.45 + 0.75 * bevel * mid + 0.15 * (1 - mid) * (1 - bevel)
+  rgb = (np.array(dark, np.float32) + (np.array(col, np.float32) - np.array(dark, np.float32)) * tone[..., None]) * ring[..., None]
+  spec = np.clip(1 - np.hypot((XX - 200) / 60, (YY - 215) / 30), 0, 1) ** 2 * ring
+  rgb += 255 * spec[..., None] * 0.5
+  # the notches at the top: I or II, cut dark with a bright edge
+  im = Image.new('L', (S, S), 0); dr = ImageDraw.Draw(im)
+  xs = [322] if n == 1 else [300, 344]
+  for x in xs: dr.line([(x, cy - R + 18), (x, cy - r - 18)], fill=255, width=18)
+  cut = np.asarray(im.filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255 * ring
+  rgb = rgb * (1 - 0.75 * cut[..., None]) + np.array(col, np.float32) * (cut * 0.25)[..., None]
+  hole = np.clip((r - 6 - d) / 6, 0, 1)                                      # a faint glow in the hollow, the colour of the metal
+  glow = blur(hole, 30) * 0.5 * hole
+  rgb += np.array(col, np.float32) * glow[..., None] * 0.6
+  halo = np.clip(blur(ring, 36) * 1.1 - ring, 0, 1) * 0.3
+  alpha = np.clip(ring + glow * 0.9 + halo * (1 - ring), 0, 1)
+  rgb_out = rgb + np.array(col, np.float32) * (halo * (1 - ring))[..., None] * 0.8
+  save(rgb_out, alpha, f'socket{n}.png')
+
+want = sys.argv[1:] or list(COLS) + ['socket1', 'socket2']
+for k in want:
+  if k == 'socket1': paint_socket(1, (200, 204, 212), (34, 36, 42))
+  elif k == 'socket2': paint_socket(2, (216, 176, 96), (46, 36, 18))
+  else: paint_gem(k)

@@ -13,12 +13,13 @@
 // Options: --levels=3,6,10 --gear=poor,typical,good,best --el=fire,lightning,frost,poison|mix --style=skilled,casual --runs=4
 //   --caveruns=2 --only=packs,elite,cave,glacier; try other numbers without editing the game: --wild=hp,dmg[,hp2]
 //   --welite=hp,dmg[,hp2] --boss=hp,dmg --grow=hp,dmg --ease=hp,dmg; --main=multi (the skill it fires between cooldowns),
-//   --skill=multi.arrows=2 (a skill's numbers). A full run takes a while: split the levels over a few
+//   --skill=multi.arrows=2 (a skill's numbers), --gems=brutality:3,echo:2 (gems in the main skill, kind:grade). A full run takes a while: split the levels over a few
 //   processes (zsh: give each option as its own word). docs/design/enemies.md has what it found on 19 Nov 2026.
 import fs from 'node:fs';
 import { Sim, TICK } from '../shared/sim.js';
 import { ACTIVE, PATHS, PATH_LEVELS, PASSIVES, canAllocate, maxRank, aimOf } from '../shared/skills.js';
 import { genItem, genPotion } from '../shared/items.js';
+import { genGem } from '../shared/gems.js';
 import { DUNGEONS } from '../shared/dungeon.js';
 import { xpNeed, ENEMY_GROW, WILD_GROW, WILD_ELITE_GROW, BOSS_GROW, ENEMY_EASE } from '../shared/sim/common.js';
 
@@ -68,6 +69,8 @@ function archer(sim, L, gear, el) {
   const p = sim.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: L, tree: 3, paths, skills, passives: allocate(L - 1) });
   for (const [base, rarity, behind] of GEAR[gear]) { const it = genItem(Math.max(1, L - behind), { base, rarity, cls: 'archer' }); p.equip[it.slot] = it; }
   p.inv = p.inv.map(() => null); p.inv[0] = genPotion('hp_potion', gear === 'poor' ? 3 : 5, L < 15 ? 1 : L < 30 ? 2 : 3);
+  // --gems=brutality:3,echo:2: skill gems socketed into his main skill (shared/gems.js), to measure what they do to the fights
+  const gems = arg('gems', ''); if (gems) { const s = (MAIN && skills[MAIN] && MAIN) || PATHS[2][el]; p.sockets = { [s]: 2 }; p.gems = { [s]: gems.split(',').slice(0, 2).map(g => { const [id, gr] = g.split(':'); return genGem(id, +gr || 1); }) }; }
   sim.recalc(p); p.hp = p.maxHp; p.mp = p.maxMp; return p;
 }
 

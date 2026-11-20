@@ -1,6 +1,7 @@
 // /guide (17 Nov 2026): the player's item guide. Everything on it is read from the game's own rules (shared/items.js,
 // the affix lists in shared/maps/affixes.json, shared/skills.js, shared/sim.js), so it changes when they do.
 // A plain page, not part of the game's frame: it costs the game nothing.
+import { GEMS, GEM_DROP } from '../../shared/gems.js';
 import { RES_CAP, RARITY, RARITY_WEIGHTS, BASES, AFFIXES, AFFIX_TYPES, affixBounds, AFFIX_TIERS, TIER_COL, STASH_SIZE, STASH_TABS, STASH_TAB_COST, LEGENDARIES, SETS, SET_CHANCE, UNIQUE_BONUS, STONES, STONE_STACK, STONE_DROP,
   POTION_TIERS, POTION_TIME, BELT, MATS, FORGE, WEAPON_DMG, BASE_BOOST } from '../../shared/items.js';
 import { itemIconUrl, archerIconUrl, modelIconUrl, legendIconUrl, LEGEND_ART } from '../../shared/item-icons.js';
@@ -122,6 +123,24 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
       <p>Stones can’t be sold, and don’t work on potions, quest items or other stones.</p></div></div>`);
 }
 
+// ---- 4a. gem sockets and skill gems (20 Nov 2026; shared/gems.js)
+{
+  const tot = Object.values(GEMS).reduce((a, g) => a + g.w, 0);
+  const cards = Object.entries(GEMS).map(([k, g]) => `<article class="stone gem" style="--sc:${g.col}"><div class="si">${img(`/img/items/gem_${k}.png`)}</div><div>
+    <h3>${g.name} Gem</h3><p>${esc(g.desc(1))}</p><p class="dim">Grade II: ${esc(g.desc(2))}<br>Grade III: ${esc(g.desc(3))}</p><p class="odds">${pct(g.w, tot)}% of gems found</p></div></article>`).join('');
+  const D = GEM_DROP, pc = v => Math.round(v * 100) + '%';
+  sec('gems', 'Gems', 'Gem sockets and skill gems', `A skill can hold up to <b>two gems</b>, each changing what it does or how it is used. First it needs sockets: a <b>Gem Socket I</b> opens a skill's first socket and a <b>Gem Socket II</b> its second (it needs the first). Open <b>Skills (K)</b>: under a learned skill sit its two sockets; click a locked one to open it with a socket from your bag, click an empty one to choose a gem from your bag, and click a gem to take it out again (it goes back to your bag, free). A gem kind goes into a skill once, but the same kind may sit in different skills.<br>
+    Gems come in three grades, <b>I, II and III</b>, found at higher levels (and a grade up from guardians and bosses): the same effect, about one and a half and twice as strong. They sell for 120, 400 and 1,200 gold and can't be salvaged.`,
+    `<div class="sgrid">${cards}</div>
+    <div class="cols"><div class="box"><h3>Where they drop</h3><ul>
+      <li>Bosses: a gem every time (a grade up) and a second one ${pc(D.boss.gem2)} of the time; a Gem Socket I every time, a Socket II ${pc(D.boss.s2)}</li>
+      <li>Dungeon guardians: a gem ${pc(D.mini.gem)} (a grade up); Socket I ${pc(D.mini.s1)}, Socket II ${pc(D.mini.s2)}</li>
+      <li>Rift Stones: a gem ${pc(D.stone.gem)}; Socket I ${pc(D.stone.s1)}, Socket II ${pc(D.stone.s2)}</li>
+      <li>Iron-bound chests: a gem ${pc(D.iron.gem)}, Socket I ${pc(D.iron.s1)}, Socket II ${pc(D.iron.s2)}; wooden chests a gem ${pc(D.wood.gem)}, Socket I ${pc(D.wood.s1)}</li>
+      <li>Any creature: a gem ${(D.creature.gem * 100).toFixed(1)}% (elites ${pc(D.elite.gem)}), a Socket I ${(D.creature.s1 * 100).toFixed(1)}% (elites ${pc(D.elite.s1)}); a Socket II from elites ${(D.elite.s2 * 100).toFixed(1)}%</li></ul></div>
+    <div class="box"><h3>Building with gems</h3><p>Your main attack wants damage and speed (Brutality, Haste, Overcharge, Echo); a boss killer takes Executioner and Siphon; a crowd skill Reach and Multiply; a status skill Lingering. Thrift keeps a costly skill going. Frenzy on the skill you cast most keeps you fast.</p>
+      <p>Sockets stay on a skill when you reset the tree; the gems come back to your bag.</p></div></div>`);
+}
 // ---- 5. potions
 {
   const row = (T, i) => `<tr><td><span class="pots">${img(`/img/potions/hp_${i + 1}.webp`)}${img(`/img/potions/mp_${i + 1}.webp`)}</span> ${T.size}</td><td class="num">${T.lvl}</td>

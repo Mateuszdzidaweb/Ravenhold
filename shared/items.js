@@ -2,6 +2,7 @@
 // Shared by server (authoritative generation) and client (tooltips, icons).
 import POOLS from './maps/affixes.json' with { type: 'json' };
 
+import { gemDrops } from './gems.js';
 export const SLOTS = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'ring', 'belt'];
 export const RARITY = [
   { id: 0, name: 'Normal', color: '#d8d4cc', affixes: [1, 1], baseMul: 1.0, affMul: 1.0, value: 1 },
@@ -324,7 +325,7 @@ export const genStone = (kind, qty = 1) => ({ uid: newUid(), base: kind, slot: '
 export const pickStone = () => { let r = rand() * Object.values(STONES).reduce((a, S) => a + S.w, 0); for (const [k, S] of Object.entries(STONES)) if ((r -= S.w) <= 0) return k; return 'wyrd'; };
 // n stones of random kinds, as drops: one stack per kind
 export const stoneDrops = n => { const c = {}; for (let i = 0; i < n; i++) { const k = pickStone(); c[k] = (c[k] || 0) + 1; } return Object.entries(c).map(([k, q]) => ({ item: genStone(k, q) })); };
-export const isStack = it => it?.slot === 'potion' || it?.slot === 'stone';   // potions and stones: counted, not gear
+export const isStack = it => it?.slot === 'potion' || it?.slot === 'stone' || it?.slot === 'socket';   // potions, stones and gem sockets: counted, not gear
 export const canStone = it => !!it && !isStack(it) && !it.qi && !!BASES[it.base];
 const itemClsOf = (it, cls) => BASES[it.base]?.cls || (it.cls && it.cls !== 'any' ? it.cls : cls);
 const nameBonusKey = it => { const suf = it.rarity === 2 && !it.set && UNIQUE_OF.find(u => it.name.endsWith(u)), k = suf && UNIQUE_BONUS[suf]; return k && AFFIXES[k]?.on.includes(it.base) ? k : null; };
@@ -445,7 +446,7 @@ export const MATS = {
   gstone: { name: 'Golden Stone', col: '#f2c84a', desc: 'A rare stone found in Unique and Legendary gear. Needed to forge them.' },
 };
 const SALVAGE = { scrap: [2, 4, 8, 14], gstone: [0, 0, 0.35, 1.35] };   // Iron Scrap by rarity at item level 1; Golden Stones: the whole part is certain, the rest a chance
-export const canSalvage = it => !!it && !isStack(it) && !it.qi;
+export const canSalvage = it => !!it && !isStack(it) && !it.qi && it.slot !== 'gem';   // (skill gems are sold, not salvaged)
 // what salvaging an item gives: { scrap, gstone (certain), chance (of one more) }
 export function salvageYield(it) {
   const r = Math.max(0, Math.min(3, it.rarity | 0)), g = SALVAGE.gstone[r];
@@ -476,7 +477,7 @@ export function forged(it, up = upOf(it)) {
   return out;
 }
 
-export const sellPrice = it => it.slot === 'stone' ? 0 : Math.max(1, Math.floor((it.value || 1) * (it.slot === 'potion' ? 0.4 * (it.qty || 1) : 0.25 * (1 + 0.15 * upOf(it)))));
+export const sellPrice = it => it.slot === 'stone' || it.slot === 'socket' ? 0 : Math.max(1, Math.floor((it.value || 1) * (it.slot === 'potion' ? 0.4 * (it.qty || 1) : 0.25 * (1 + 0.15 * upOf(it)))));
 // gear in the shops costs 2.5 times its value (18 Nov 2026, the user: too cheap; the quests alone paid for a dozen Rares by level 22); potions keep their prices
 export const GEAR_PRICE = 2.5;
 export const buyPrice = it => it.slot === 'potion' ? POTION_TIERS[potionTier(it) - 1].price[it.base] : Math.max(5, Math.round(it.value * GEAR_PRICE));
@@ -525,6 +526,7 @@ export function rollLoot(elvl, { elite = false, mf = 0, gf = 0, cls, plvl = 0 } 
   const potionBase = elite ? 0.15 + 0.25 * 0.15 : itemChance * 0.15;
   if (Math.random() < potionBase * (POTION_DROP - 1)) drops.push({ item: genPotion(Math.random() < 0.6 ? 'hp_potion' : 'mp_potion', 1) });
   if (Math.random() < (elite ? STONE_DROP.elite : STONE_DROP.creature)) drops.push(...stoneDrops(1));   // now and then a crafting stone
+  drops.push(...gemDrops(elite ? 'elite' : 'creature', elvl));   // rarely a skill gem or a gem socket (shared/gems.js)
   return drops;
 }
 

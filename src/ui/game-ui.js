@@ -4,6 +4,7 @@ import { beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvage
 import { SLOTS, RARITY, BASES, POTIONS, isJewel, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, AFFIXES, itemQuality, qualityTier, canReroll, rerollCost, openAffixSlots } from '../../shared/items.js';
 import { ATTR, armourDR, BRANCHES, TREE_TIP, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
 import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
+import { GEMS, SOCKETS, GRADES, gemId, isGem, isSocketItem, gemDesc, gemGradeName, gemMods, NO_GEMS } from '../../shared/gems.js';
 import { VENDORS } from '../../shared/world.js';
 import { createPreview } from '../render/preview.js';
 import { itemIconUrl } from '../render/item-models.js';
@@ -250,7 +251,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   const tierTag = t => t ? `<i class="ttier" style="--tc:${TIER_COL[t]}" title="Tier ${t} of 5: ${['', 'the top fifth', 'the second fifth', 'the middle', 'the fourth fifth', 'the bottom fifth'][t]} of what it could roll">T${t}</i>` : '';
   const itemTipHtml = (it, mode, cmp = true) => {
     const R = RARITY[it.rarity], me = S.me, B = BASES[it.base], SET = it.set && SETS[it.set];
-    let h = `<div class="tn" style="color:${it.slot === 'stone' ? STONES[it.base]?.col : SET ? SET.color : R.color}">${esc(itemName(it))}${it.qty > 1 ? ` ×${it.qty}` : ''}</div><div class="tr">${it.slot === 'potion' ? 'Potion' : it.slot === 'stone' ? `Crafting stone · stacks up to ${STONE_STACK}` : `${SET ? 'Set' : R.name} ${B?.label || ''}`}</div>`;
+    const GEM = isGem(it) ? GEMS[gemId(it)] : null, SOCK = isSocketItem(it) ? SOCKETS[it.base] : null;   // skill gems and gem sockets (shared/gems.js)
+    let h = `<div class="tn" style="color:${it.slot === 'stone' ? STONES[it.base]?.col : GEM ? GEM.col : SOCK ? SOCK.col : SET ? SET.color : R.color}">${esc(itemName(it))}${GEM ? ` · Grade ${gemGradeName(it)}` : ''}${it.qty > 1 ? ` ×${it.qty}` : ''}</div><div class="tr">${it.slot === 'potion' ? 'Potion' : it.slot === 'stone' ? `Crafting stone · stacks up to ${STONE_STACK}` : GEM ? 'Skill gem · goes into a skill\'s socket' : SOCK ? 'Gem socket · stacks' : `${SET ? 'Set' : R.name} ${B?.label || ''}`}</div>`;
+    if (GEM) h += `<div class="tsep"></div><div class="ta">${esc(gemDesc(it))}</div>`; if (SOCK) h += `<div class="tsep"></div><div class="ta">${esc(SOCK.desc)}</div>`;
     const q = itemQuality(it);
     if (q != null) {   // its quality, and against what you wear in that slot
       const cur = cmp && mode !== 'equipped' && S.me?.equip?.[it.slot], cq = cur && cur.uid !== it.uid ? itemQuality(cur) : null, d = cq == null ? null : q - cq;
@@ -260,7 +263,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     }
     if (!isStack(it)) {
       const lvlOk = me ? me.level >= it.lvl : true, clsOk = it.cls === 'any' || !me || it.cls === me.cls;
-      h += `<div class="tq ${lvlOk ? '' : 'bad'}">Requires Level ${it.lvl}</div>`;
+      if (!GEM && !SOCK) h += `<div class="tq ${lvlOk ? '' : 'bad'}">Requires Level ${it.lvl}</div>`;   // (gems and sockets have no level)
       if (it.cls !== 'any') h += `<div class="tq ${clsOk ? '' : 'bad'}">${CLASSES[it.cls].name} only</div>`;
     }
     h += '<div class="tsep"></div>' + itemLines(it).map(l => l.special ? `<div class="tleg">${esc(l.t)}</div>` : `<div class="${l.base ? 'tb' : 'ta'}"${l.el ? ` style="color:${ELEMENTS[l.el].col}"` : ''}>${tierTag(l.tier)}${esc(l.t)}${l.max != null ? ` <span class="tmax${l.q >= 1 ? ' top' : ''}">(max ${l.max})</span>` : ''}</div>`).join('');
@@ -272,6 +275,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     }
     if (mode === 'buy') h += `<div class="tsep"></div><div class="tprice">Buy: ${buyPrice(it)} gold</div>`;
     else if (mode === 'sell') h += `<div class="tsep"></div><div class="tprice">Sells for ${sellPrice(it)} gold · right-click to sell</div>`;
+    else if (mode === 'inv' && GEM) h += `<div class="thint">Open Skills (K), click an empty socket on a skill and choose this gem</div>`;
+    else if (mode === 'inv' && SOCK) h += `<div class="thint">Open Skills (K) and click a locked socket on a skill to open it with this</div>`;
+    else if (mode === 'socketed') h += `<div class="thint">Click to take it out (it goes back to your bag)</div>`;
     else if (mode === 'inv' && it.slot === 'stone') h += `<div class="thint">${THEME.id === 'dark' ? 'Click, then Use on an item, or drag' : 'Drag'} onto an item, in your bag or worn${it.base === 'seal' ? ', then choose the affix to keep' : ''} · onto a stack of the same stone to join them</div>`;
     else if (mode === 'stash') h += `<div class="thint">Right-click to take it into your bag · drag it to the bag or onto an item</div>`;
     else if (mode === 'inv' && S.vendor?.kind === 'stash') h += `<div class="thint">${it.slot === 'potion' ? 'Potions stay on your belt' : 'Right-click to put it in the stash'}</div>`;
@@ -382,6 +388,28 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function endAim() {
     if (!aim) return; aim = null; aimTag.style.display = 'none'; removeEventListener('pointermove', aimMove); document.body.classList.remove('c-aim'); markStones('', false); markSrc();
   }
+  // ---- gem sockets and skill gems (20 Nov 2026; shared/gems.js): two round sockets under a learned skill, locked (a Gem
+  // Socket I / II from the bag opens the next one), empty (click: pick a gem from the bag) or holding a gem (click: take it out)
+  function gemRow(s, me) { const n = me.sockets?.[s] | 0, gems = me.gems?.[s] || [], bag = me.inv || [], can = k => bag.some(it => it?.base === 'socket' + (k + 1));
+    return `<div class="gs-row" data-s="${s}"><span class="gs-lbl">Gems</span>${[0, 1].map(k => { const open = k < n, it = open && gems[k], D = it && GEMS[gemId(it)];
+      const tip = !open ? (k === n ? (can(k) ? `Open with a Gem Socket ${GRADES[k]} from your bag` : `Needs a Gem Socket ${GRADES[k]}${k ? ' (found on bosses and guardians)' : ''}`) : 'Needs the first socket') : it ? '' : 'Empty socket: click to set a gem';
+      return `<div class="gs-slot ${!open ? 'locked' + (k === n && can(k) ? ' can' : '') : it ? 'full' : 'empty'}" data-s="${s}" data-k="${k}"${D ? ` style="--gc:${D.col}"` : ''} title="${tip}">${it ? `<img src="/img/items/${it.base}.png" alt=""><i>${gemGradeName(it)}</i>` : open ? '+' : ui(MI.lock)}</div>`; }).join('')}</div>`; }
+  function bindGemSlots(root) { root.querySelectorAll('.gs-slot').forEach(d => { const s = d.dataset.s, k = +d.dataset.k, me = S.me || {}, it = me.gems?.[s]?.[k];
+    if (it) { d.addEventListener('pointerenter', e => showItemTip(it, e, 'socketed', false)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip); }
+    d.addEventListener('pointerdown', e => e.stopPropagation());
+    d.addEventListener('click', e => { e.stopPropagation(); hideTip(); closeMenu();
+      if (d.classList.contains('locked')) { if (!d.classList.contains('can')) return; const i = (me.inv || []).findIndex(x => x?.base === 'socket' + (k + 1)); if (i >= 0) send({ t: 'gem', op: 'socket', s, i }); }
+      else if (it) send({ t: 'gem', op: 'unset', s, k });
+      else gemPicker(s, k, e); }); }); }
+  function gemPicker(s, k, e) { const me = S.me || {}, held = (me.gems?.[s] || []).filter(Boolean).map(g => g.base), opts = (me.inv || []).map((it, i) => [it, i]).filter(([it]) => isGem(it));
+    imenu.innerHTML = `<div class="imhead">Set a gem into ${esc(ACTIVE[s].name)}</div>` + (opts.length ? opts.map(([it, i]) => `<button data-i="${i}" class="gp"${held.includes(it.base) ? ' disabled' : ''}><img src="/img/items/${it.base}.png" alt=""><span><b style="color:${GEMS[gemId(it)].col}">${esc(itemName(it))} ${gemGradeName(it)}</b><small>${held.includes(it.base) ? 'Already in this skill' : esc(gemDesc(it))}</small></span></button>`).join('') : '<button disabled>No gems in your bag</button>');
+    imenu.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { closeMenu(); send({ t: 'gem', op: 'set', s, i: +b.dataset.i, k }); });
+    imenu.style.display = 'block'; const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px'; }
+  function gemMenu(it, e, from) { const D = isGem(it) ? GEMS[gemId(it)] : SOCKETS[it.base];
+    imenu.innerHTML = `<div class="imhead" style="color:${D?.col}">${esc(itemName(it))}${isGem(it) ? ` · Grade ${gemGradeName(it)}` : it.qty > 1 ? ` ×${it.qty}` : ''}</div><button data-a="skills">${ui(MI.gem)}Open Skills</button><button data-a="drop" class="danger">${ui(MI.up)}Drop on the ground</button>`;
+    imenu.querySelector('[data-a=skills]').onclick = () => { closeMenu(); toggle('skills'); };
+    const dr = imenu.querySelector('[data-a=drop]'); dr.onclick = () => { if (!dr.dataset.ask) { dr.dataset.ask = 1; dr.innerHTML = `${ui(MI.up)}Click again to drop ${it.qty > 1 ? 'them' : 'it'}`; dr.classList.add('ask'); return; } closeMenu(); send({ t: 'inv', op: 'drop', a: { c: 'inv', i: from.i } }); };
+    imenu.style.display = 'block'; const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px'; }
   function stoneMenu(it, e, from) {
     const me = S.me || {}, any = [...(me.inv || []), ...Object.values(me.equip || {})].some(x => x && stoneFits(it.base, x));
     imenu.innerHTML = `<div class="imhead" style="color:${STONES[it.base]?.col}">${esc(itemName(it))}${it.qty > 1 ? ` ×${it.qty}` : ''}</div>`
@@ -574,13 +602,15 @@ export function createGameUI({ send, notify, getHover, getMe }) {
 
   // weapons and shields show the icon rendered from their Blender model (look follows the item tier); the rest keep drawn icons
   const potIcon = (base, tier) => icon(base + (tier > 1 ? tier : ''));   // bottle sizes: small, medium, large
-  const art = it => { if (it.slot === 'potion') return potIcon(it.base, potionTier(it)); if (it.slot === 'stone') return `<img src="/img/items/${it.base}stone.png" alt="" draggable="false">`; const u = itemIconUrl(it.base, it.lvl, it.rarity, S.me?.cls, it); return u ? `<img src="${u}" alt="" draggable="false">` : icon(it.base); };
+  const art = it => { if (it.slot === 'potion') return potIcon(it.base, potionTier(it)); if (it.slot === 'stone') return `<img src="/img/items/${it.base}stone.png" alt="" draggable="false">`;
+    if (isGem(it)) return `<img src="/img/items/${it.base}.png" alt="" draggable="false"><i class="grade">${gemGradeName(it)}</i>`; if (isSocketItem(it)) return `<img src="/img/items/${it.base}.png" alt="" draggable="false">`;   /* skill gems (their grade in the corner) and gem sockets (shared/gems.js) */ const u = itemIconUrl(it.base, it.lvl, it.rarity, S.me?.cls, it); return u ? `<img src="${u}" alt="" draggable="false">` : icon(it.base); };
   const qBadge = it => { const q = itemQuality(it); return q == null ? '' : `<i class="iq q-${qualityTier(q)}">${q}%</i>`; };   // the item's quality, bottom right
-  const cellHtml = it => it ? `<div class="it r${it.rarity}${it.slot === 'stone' ? ' stone' : ''}"${it.slot === 'stone' ? ` style="--sc:${STONES[it.base]?.col}"` : ''}>${art(it)}${it.qty > 1 ? `<b>${it.qty}</b>` : qBadge(it)}${upOf(it) ? `<u class="up">+${upOf(it)}</u>` : ''}</div>` : '';
+  const cellHtml = it => it ? `<div class="it r${it.rarity}${it.slot === 'stone' || it.slot === 'socket' ? ' stone' : isGem(it) ? ' gem' : ''}"${it.slot === 'stone' ? ` style="--sc:${STONES[it.base]?.col}"` : isGem(it) ? ` style="--sc:${GEMS[gemId(it)].col}"` : it.slot === 'socket' ? ` style="--sc:${SOCKETS[it.base]?.col}"` : ''}>${art(it)}${it.qty > 1 ? `<b>${it.qty}</b>` : qBadge(it)}${upOf(it) ? `<u class="up">+${upOf(it)}</u>` : ''}</div>` : '';
   function bindItemCell(d, it, from, mode) {
     if (!it) return;
     d.addEventListener('pointerenter', e => showItemTip(it, e, S.vendor && S.vendor.kind !== 'stash' && S.venTab !== 'forge' && from.c === 'inv' ? 'sell' : mode)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
-    const onClick = !AUTO_CMP && from.c === 'inv' && it.slot === 'stone' ? ev => { hideTip(); stoneMenu(it, ev, from); }
+    const onClick = !AUTO_CMP && from.c === 'inv' && (isGem(it) || isSocketItem(it)) ? ev => { hideTip(); gemMenu(it, ev, from); }
+      : !AUTO_CMP && from.c === 'inv' && it.slot === 'stone' ? ev => { hideTip(); stoneMenu(it, ev, from); }
       : !AUTO_CMP && from.c === 'inv' && !isStack(it) ? ev => { hideTip(); itemMenu(it, mode, d, ev, null, from); } : null;
     d.addEventListener('pointerdown', e => { if (e.button === 0) startDrag(e, { from, item: it, onClick }, cellHtml(it)); });
     d.addEventListener('contextmenu', e => { e.preventDefault(); closeMenu(); unpin(); hideTip();
@@ -1011,8 +1041,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
 
   // ---------------- active skill tree
   // what a skill does at a rank: its damage (or buff) and its area
-  const skillParts = (s, rank) => { const A = ACTIVE[s], rad = skillRadius(s, rank);
-    const parts = A.mult ? [`${Math.round(skillMult(s, rank) * 100)}% weapon damage${A.hits ? ` ×${A.hits}` : ''}${A.arrows ? ` per arrow (${A.arrows})` : ''}`]
+  const gemsOf = s => gemMods(S.me?.gems?.[s]);   // the skill's gems' modifiers (shared/gems.js)
+  const skillParts = (s, rank) => { const A = ACTIVE[s], G = gemsOf(s), rad = skillRadius(s, rank) == null ? null : +(skillRadius(s, rank) * G.area).toFixed(2);
+    const parts = A.mult ? [`${Math.round(skillMult(s, rank) * G.dmg * 100)}% weapon damage${A.hits ? ` ×${A.hits + (A.hits > 1 ? G.proj : 0)}` : ''}${A.arrows ? ` per arrow (${A.arrows + G.proj})` : ''}`]
       : Object.entries(A.buff || {}).map(([k, v]) => STAT_LABEL[k](Math.round(v * (1 + A.per * (rank - 1)))));
     if (rad != null) parts.push(`radius ${rad} m`);
     return parts; };
@@ -1021,7 +1052,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     let next = '';
     if (r < maxRank(s)) { const after = skillParts(s, r + 1), diff = r ? after.map((v, i) => v !== now[i] ? `${now[i]} → <b>${v}</b>` : null).filter(Boolean) : after;
       if (diff.length) next = `<div class="tsep"></div><div class="tnext"><span>${r ? `Next rank (${r + 1})` : 'At rank 1'}</span>${diff.join('<br>')}</div>`; }
-    return `<div class="tn">${A.name}</div><div class="tr">Rank ${r}/${maxRank(s)} · ${A.mana} mana${A.cd ? ` · ${A.cd}s cooldown` : ''}</div><div class="tsep"></div><div class="ta">${A.desc}</div><div class="tb">${now.join(' · ')}</div>${next}`; };
+    const G = gemsOf(s), gemLine = G === NO_GEMS ? '' : `<div class="tsep"></div><div class="tgem">${(S.me.gems[s] || []).filter(Boolean).map(it => `<b style="color:${GEMS[gemId(it)].col}">${esc(itemName(it))} ${gemGradeName(it)}</b>: ${esc(gemDesc(it))}`).join('<br>')}</div>`;
+    return `<div class="tn">${A.name}</div><div class="tr">Rank ${r}/${maxRank(s)} · ${Math.round(A.mana * G.mana)} mana${A.cd ? ` · ${+(A.cd * G.cd).toFixed(1)}s cooldown` : ''}</div>${gemLine}<div class="tsep"></div><div class="ta">${A.desc}</div><div class="tb">${now.join(' · ')}</div>${next}`; };
   function renderSkills() {
     const me = S.me, b = wSk.querySelector('.gwb'); if (!me) return;
     const list = Object.entries(ACTIVE).filter(([, A]) => A.cls === me.cls).sort((a, b2) => a[1].tier - b2[1].tier || a[1].col - b2[1].col);
@@ -1196,7 +1228,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const btn = !own ? `${ui(MI.lock)}${CLASSES[A.cls].name} skill` : locked ? `${ui(MI.lock)}Level ${A.req}` : r >= mr ? '✱ Mastered ✱' : can ? (r ? 'Upgrade' : 'Learn') : me.skillPts ? `Rank ${r + 1} at level ${nextReq}` : 'No skill points';
     return `<div class="sk-card ${r ? 'known' : ''} ${locked || !own ? 'locked' : ''} ${r >= mr ? 'mast' : ''}" data-s="${s}">
       <div class="sk-ic c-${A.cls}">${skillIcon(s)}</div><div class="sk-name">${A.name}</div><div class="sk-rank">Rank ${r} / ${mr}</div>
-      <div class="sk-dots">${Array.from({ length: mr }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</div><div class="sk-desc">${A.desc}</div>
+      <div class="sk-dots">${Array.from({ length: mr }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</div>${own && r ? gemRow(s, me) : ''}<div class="sk-desc">${A.desc}</div>
       <button class="sk-up ${r >= mr ? 'mast' : ''}" ${can ? '' : 'disabled'}>${btn}</button></div>`;
   }
   // ---------------- the archer skill tree (15 Nov 2026, the user's concept): Power Shot at the root feeding four element
@@ -1264,10 +1296,11 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const M = el && MASTERY[el], mastered = el && count(el) >= MASTERY_PICKS;
     const cost = own ? respecCost(me) : 0, canReset = own && hasTreePicks(me);
     det.innerHTML = `<div class="st2-art" style="--ec:${col}">${skillIcon(s2)}</div><h2>${A.name}</h2><div class="st2-kind" style="--ec:${col}">${el ? elGlyph(el) + ELEMENTS[el].name : 'Archer'} <i>•</i> ${l ? ST_TIER[l] : 'Root'}</div>
-      <div class="st2-rank" style="--ec:${col}">Rank ${r} / ${mr}</div><p class="st2-desc">${A.desc}</p><div class="st2-btn" style="--ec:${col}">${btn}</div>
+      <div class="st2-rank" style="--ec:${col}">Rank ${r} / ${mr}</div>${own && st === 'got' ? gemRow(s2, me) : ''}<p class="st2-desc">${A.desc}</p><div class="st2-btn" style="--ec:${col}">${btn}</div>
       ${req.length ? `<h4>Requirements</h4><ul class="st2-req">${req.map(([ok, t]) => `<li class="${ok ? 'ok' : ''}"><i>${ok ? '✓' : '✗'}</i>${t}</li>`).join('')}</ul>` : ''}
       ${M ? `<div class="st2-mastery${mastered ? ' on' : ''}" style="--ec:${col}"><b>${M.name}</b><span>${M.desc}</span><small>${mastered ? 'Yours: you have mastered ' + ELEMENTS[el].name + '.' : `Choose ${MASTERY_PICKS} ${ELEMENTS[el].name} skills to master it (${count(el)} so far).`}</small></div>` : ''}
       ${canReset ? `<div class="st2-reset"><span>Reset the tree in town for <b>${cost} gold</b>; ranks above 1 come back as skill points.</span><button ${me.gold < cost ? 'disabled title="Not enough gold"' : ''}>${SK.confirmReset ? 'Click again to reset' : 'Reset tree'}</button></div>` : ''}`;
+    bindGemSlots(det);
     det.querySelector('.st2-btn .go')?.addEventListener('click', e => { const a = e.currentTarget.dataset.a; if (a === 'pick') send({ t: 'path', lvl: l, el }); else send({ t: 'learn', s: s2 }); });
     det.querySelector('.st2-reset button')?.addEventListener('click', () => { if (!SK.confirmReset) { SK.confirmReset = true; renderSkillsDark(); setTimeout(() => { SK.confirmReset = false; renderSkillsDark(); }, 3000); return; } SK.confirmReset = false; send({ t: 'respec' }); });
     // cells: click to select; a learned skill's icon can be dragged to the hotbar
@@ -1301,7 +1334,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       { const pk = me.paths || {}, last = [...PATH_LEVELS].reverse().find(l => pk[l]), art = own && last ? PATHS[last][pk[last]] : 'power', wait = own ? pathsWaiting(me) : 0;
         const sc = wSk.querySelector('.sk-stcard'); sc.innerHTML = view === 'archer' ? `<div class="sk-start">${skillIcon(art)}</div><div class="sk-head">${ui(MI.crest)}<h3>Skill Tree</h3><p>${wait ? `<b>${wait} new skill${wait > 1 ? 's' : ''} to choose.</b> ` : ''}Explore elemental specialisations.</p></div><button class="sk-open" data-go="paths">${ui(MI.crest)}Open Skill Tree</button>` : '';
         sc.style.display = view === 'archer' ? '' : 'none'; sc.querySelector('.sk-open')?.addEventListener('click', () => { SK.tab = 'paths'; renderSkillsDark(); }); }
-      const grid = wSk.querySelector('.sk-grid'); grid.innerHTML = list.map(([s2, A]) => skillCard(s2, A, me, own)).join('');   // (the Skill Tree has its own card on the right now)
+      const grid = wSk.querySelector('.sk-grid'); grid.innerHTML = list.map(([s2, A]) => skillCard(s2, A, me, own)).join(''); bindGemSlots(grid);   // (the Skill Tree has its own card on the right now)
       grid.querySelectorAll('.sk-card[data-s]').forEach(d => { const s2 = d.dataset.s;
         d.addEventListener('pointerenter', e => showTextTip(skillTip(s2), e)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
         d.querySelector('.sk-up').onclick = ev => { ev.stopPropagation(); send({ t: 'learn', s: s2 }); };

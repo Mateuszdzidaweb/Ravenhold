@@ -5,7 +5,7 @@
 **Genre:** Isometric action RPG, click-to-move, real-time combat
 **Status:** Playable vertical slice.
 - **World:** one town with a tavern and your own house, the wilds with nine creature regions, and two dungeons with bosses: the Hollow Deep (the Hollow King) and Frostfang Glacier (three guardians and the Glacial Colossus, fought in phases).
-- **Characters:** two classes, the archer's four-element skill tree and a passive tree.
+- **Characters:** two classes, the archer's four-element skill tree, a passive tree, and gem sockets with twelve skill gems in three grades (20 Nov 2026).
 - **Items:** Act 1's 40 quests (rebuilt 18 Nov 2026: a controls tutorial, the house unlocked by a quest, chests, Rift Stones and both dungeons in the story); items with affix tiers, Legendaries, two sets, crafting stones, a shared stash and resistances.
 - **Online:** accounts, saved characters, chat and Rift Stones.
 

@@ -1,6 +1,7 @@
 // Players: joining, saving and loading, the stash, stats, the bag's potion belt, who can hurt whom.
 // Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
 // and they call each other and the rest of it as before.
+import { MAX_SOCKETS, SOCKET_STACK, gemMods, isGem } from '../gems.js';
 import { CAVE, DUNGEONS, baseZone, dungeonOf } from '../dungeon.js';
 import { BELT, POTION_TIERS, SLOTS, STONE_STACK, beltCap, cleanStash, genItem, genPotion, potionTier, sellPrice, vendorStock } from '../items.js';
 import { cellCenter, nearestFree, toCell, walkable } from '../path.js';
@@ -70,7 +71,7 @@ export class PlayersPart {
   serialize(p) {
     this.tally(p);
     return { v: SAVE_VERSION, pos: this.placeOf(p), name: p.name, cls: p.cls, look: p.look, level: p.level, xp: Math.floor(p.xp), gold: p.gold, kills: p.kills, play: p.play,
-      quests: p.quests, qstate: p.qstate, flags: p.flags, qv: p.qv, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts,
+      quests: p.quests, qstate: p.qstate, flags: p.flags, qv: p.qv, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts, sockets: p.sockets || {}, gems: p.gems || {},
       passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, tree: TREE_VERSION, vendor: p.vendor, clears: p.clears || {}, ptier: p.ptier, mats: p.mats, savedAt: Date.now() };
   }
   restore(p, s) {
@@ -132,6 +133,14 @@ export class PlayersPart {
       for (const k in p.skills) if (p.skills[k] > maxRank(k)) { p.skillPts += p.skills[k] - maxRank(k); p.skills[k] = maxRank(k); } // ranks above 5 are refunded
       for (const k of BAR_KEYS) if (!p.skills[p.bar[k]]) p.bar[k] = null;
     }
+    // gem sockets and gems (shared/gems.js): sockets of known skills, gems in open sockets (one of a kind each); a gem that
+    // no longer fits goes back to the bag
+    p.sockets = {}; p.gems = {}; const stray = [];
+    if (s.sockets && typeof s.sockets === 'object') for (const [k, n] of Object.entries(s.sockets)) if (ACTIVE[k]?.cls === p.cls && num(n, 0, 0, MAX_SOCKETS)) p.sockets[k] = num(n, 0, 0, MAX_SOCKETS);
+    if (s.gems && typeof s.gems === 'object') for (const [k, arr] of Object.entries(s.gems)) { if (!Array.isArray(arr)) continue; const ok = ACTIVE[k]?.cls === p.cls && !!p.skills[k], out = [null, null];
+      arr.slice(0, MAX_SOCKETS).forEach((it, i) => { if (!isGem(it)) return; const g = { ...it, g: num(it.g, 1, 1, 3), qty: 1 }; if (ok && i < (p.sockets[k] | 0) && !out.some(x => x && x.base === g.base)) out[i] = g; else stray.push(g); });
+      if (out.some(Boolean)) p.gems[k] = out; }
+    for (const g of stray) { const j = p.inv.indexOf(null); if (j >= 0) p.inv[j] = g; }
     p.mastery = masteries(p);
     p.vendor = Array.isArray(s.vendor) && s.vendor.length ? s.vendor : vendorStock(p.level, p.cls);
   }
@@ -147,7 +156,8 @@ export class PlayersPart {
   // when nobody of that owner is online any more: what to save, and the stash leaves memory
   releaseStash(owner) { for (const e of this.ents.values()) if (e.kind === 'player' && e.stashOwner === owner) return null; const st = this.stashes.get(owner); this.stashes.delete(owner); return st || null; }
   removePlayer(id) { const pl = this.ents.get(id); if (pl?.dg) this.endDungeon(pl.dg); this.ents.delete(id); for (const e of [...this.ents.values()]) { if (e.aggro === id) e.aggro = null; if (e.kind === 'escort' && e.owner === id) this.ents.delete(e.id); } }
-  recalc(p) { p.S = computeStats(p); p.maxHp = p.S.maxHp; p.maxMp = p.S.maxMp; p.maxSt = p.S.maxSt; p.hp = Math.min(p.hp ?? p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp); p.st = Math.min(p.st ?? p.maxSt, p.maxSt); p.dirty = true; }
+  recalc(p) { p.G = {}; for (const s in p.gems || {}) if (p.gems[s]?.some(Boolean)) p.G[s] = gemMods(p.gems[s]);   // the skills' gems (shared/gems.js)
+    p.S = computeStats(p); p.maxHp = p.S.maxHp; p.maxMp = p.S.maxMp; p.maxSt = p.S.maxSt; p.hp = Math.min(p.hp ?? p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp); p.st = Math.min(p.st ?? p.maxSt, p.maxSt); p.dirty = true; }
   // potions go on the belt: at most BELT of each kind (any sizes together), more with a belt worn (beltCap). Returns true when all of it went in; 'part'
   // when only some did (the rest stays in `it`, which then holds what's left over); false when none did
   addToInv(p, it) {
@@ -157,10 +167,10 @@ export class PlayersPart {
       if (st) st.qty += n; else { const i = p.inv.indexOf(null); if (i < 0) return false; p.inv[i] = { ...it, qty: n, uid: it.qty > n ? it.uid + 'b' : it.uid }; }
       p.dirty = true; if (n < it.qty) { it.qty -= n; return 'part'; } return true;
     }
-    if (it.slot === 'stone') {   // crafting stones: onto the stacks of that kind you have (up to STONE_STACK each), then into empty cells
-      const total = it.qty;
-      for (const x of p.inv) if (x && x.slot === 'stone' && x.base === it.base && x.qty < STONE_STACK && it.qty > 0) { const n = Math.min(it.qty, STONE_STACK - x.qty); x.qty += n; it.qty -= n; }
-      while (it.qty > 0) { const i = p.inv.indexOf(null); if (i < 0) break; const n = Math.min(it.qty, STONE_STACK); p.inv[i] = { ...it, qty: n, uid: it.uid + (it.qty > n ? 's' + i : '') }; it.qty -= n; }
+    if (it.slot === 'stone' || it.slot === 'socket') {   // crafting stones and gem sockets: onto the stacks of that kind you have (up to the cap each), then into empty cells
+      const total = it.qty, CAP = it.slot === 'stone' ? STONE_STACK : SOCKET_STACK;
+      for (const x of p.inv) if (x && x.slot === it.slot && x.base === it.base && x.qty < CAP && it.qty > 0) { const n = Math.min(it.qty, CAP - x.qty); x.qty += n; it.qty -= n; }
+      while (it.qty > 0) { const i = p.inv.indexOf(null); if (i < 0) break; const n = Math.min(it.qty, CAP); p.inv[i] = { ...it, qty: n, uid: it.uid + (it.qty > n ? 's' + i : '') }; it.qty -= n; }
       if (it.qty < total) p.dirty = true;
       return it.qty <= 0 ? true : it.qty < total ? 'part' : false;
     }

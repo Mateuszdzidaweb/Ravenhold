@@ -1,6 +1,8 @@
 // The bag, worn gear, vendors, the forge, salvage, crafting stones, potions and dropping loot.
 // Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
 // and they call each other and the rest of it as before.
+import { MAX_SOCKETS, SOCKET_STACK, isGem, isSocketItem } from '../gems.js';
+import { ACTIVE } from '../skills.js';
 import { baseZone } from '../dungeon.js';
 import { POTION_TIERS, POTION_TIME, SLOTS, STASH_SIZE, STASH_TABS, STASH_TAB_COST, STONES, STONE_STACK, addAffix, affixRoom, affixTier, beltCap, buyPrice, canEquip, canForge, canReroll, canSalvage, canStash, canStone, forgeChance, forgeCost, forgeMats, genPotion, itemName, itemQuality, potionAmount, potionTier, raiseRarity, randomAffixes, removeAffix, rerollAffixes, rerollCost, rerollValues, salvageYield, sellPrice, upOf } from '../items.js';
 import { walkable } from '../path.js';
@@ -26,8 +28,9 @@ export class ItemsPart {
     if (m.op === 'move') {
       if (!valid(m.a) || !valid(m.b)) return;
       const A = get(m.a), B = get(m.b); if (!A) return;
-      if (A.slot === 'stone' && B) {   // a stone dropped on a stack of its kind (they merge), another kind (they swap) or an item (it works on it)
-        if (B.slot === 'stone' && B.base === A.base) { const n = Math.min(A.qty, STONE_STACK - B.qty); if (n <= 0) return; B.qty += n; A.qty -= n; if (A.qty <= 0) set(m.a, null); p.dirty = true; touched(m.a, m.b); return; }
+      if ((A.slot === 'stone' || A.slot === 'socket') && B?.slot === A.slot && B.base === A.base) {   // a stone or gem socket dropped on a stack of its kind: they merge
+        const CAP = A.slot === 'stone' ? STONE_STACK : SOCKET_STACK, n = Math.min(A.qty, CAP - B.qty); if (n <= 0) return; B.qty += n; A.qty -= n; if (A.qty <= 0) set(m.a, null); p.dirty = true; touched(m.a, m.b); return; }
+      if (A.slot === 'stone' && B) {   // a stone dropped on another kind (they swap) or an item (it works on it)
         if (B.slot !== 'stone') { this.useStone(p, m.a, A, m.b, B, m.key, () => set(m.a, null)); touched(m.a, m.b); return; }
       }
       if ((m.a.c === 'st' || m.b.c === 'st') && (!fits(A, m.b) || !fits(B, m.a))) return deny([A, B].some(x => x?.slot === 'potion') ? 'Potions stay on your belt' : 'That cannot go in the stash');
@@ -135,6 +138,36 @@ export class ItemsPart {
     if (ev.k && ev.res === 'add') ev.t = affixTier(B, ev.k);
     if (ev.res === 'reroll' || ev.res === 'seal' || ev.res === 'rare' || ev.res === 'unique') ev.ts = randomAffixes(B).filter(k => k !== ev.k).map(k => affixTier(B, k)).filter(Boolean).sort();   // the new rolls' tiers, best first
     this.events.push({ ...ev, name: itemName(B), r: B.rarity, n: Object.keys(B.mods).length, left: Math.max(0, A.qty) }); this.qEvent(p, 'craft');
+  }
+  // ---- gem sockets and skill gems (shared/gems.js): m.s the skill; 'socket' uses the Gem Socket item at bag cell m.i on it
+  // (I opens the first socket, II the second); 'set' puts the gem at bag cell m.i into open socket m.k; 'unset' takes it out
+  gemOp(p, m) {
+    const deny = msg => this.events.push({ e: 'deny', id: p.id, msg }), s = m.s, A = ACTIVE[s];
+    if (!A || !p.skills?.[s]) return deny('Learn the skill first');
+    p.sockets ||= {}; p.gems ||= {};
+    const slots = p.gems[s] ||= [null, null], n = p.sockets[s] | 0, i = Number.isInteger(m.i) ? m.i : -1, k = Number.isInteger(m.k) ? m.k : -1;
+    if (m.op === 'socket') {
+      const it = p.inv[i]; if (!isSocketItem(it)) return; const want = it.base === 'socket1' ? 1 : 2;
+      if (n >= MAX_SOCKETS) return deny(`${A.name} has both its sockets`);
+      if (want !== n + 1) return deny(want === 1 ? `${A.name} has its first socket: the second needs a Gem Socket II` : `${A.name} needs a Gem Socket I first`);
+      p.sockets[s] = n + 1; it.qty--; if (it.qty <= 0) p.inv[i] = null;
+      this.events.push({ e: 'gem', id: p.id, op: 'socket', s, n: n + 1 });
+    } else if (m.op === 'set') {
+      const it = p.inv[i]; if (!isGem(it)) return;
+      if (k < 0 || k >= n) return deny(n ? 'That socket is not open' : `${A.name} has no socket yet: use a Gem Socket I on it`);
+      if (slots[k]) return deny('That socket holds a gem: take it out first');
+      if (slots.some(g => g && g.base === it.base)) return deny(`${A.name} already holds a ${it.name}`);
+      slots[k] = it; p.inv[i] = null; this.events.push({ e: 'gem', id: p.id, op: 'set', s, name: it.name, g: it.g });
+    } else if (m.op === 'unset') {
+      const it = slots[k]; if (!it) return; const j = p.inv.indexOf(null); if (j < 0) return deny('Inventory full');
+      p.inv[j] = it; slots[k] = null; if (!slots.some(Boolean)) delete p.gems[s]; this.events.push({ e: 'gem', id: p.id, op: 'unset', s, name: it.name });
+    } else return;
+    this.recalc(p); p.dirty = true; this.qEvent(p, 'gem');
+  }
+  // a skill's gems back to the bag (the ground at your feet when it's full): when the tree is reset
+  unsocketAll(p, s) {
+    for (const it of p.gems?.[s] || []) if (it && !this.addToInv(p, it)) this.dropLoot(p.zone, p.x + rnd(-0.6, 0.6), p.z + rnd(-0.6, 0.6), { item: it });
+    if (p.gems) delete p.gems[s];
   }
   drink(p, base) {
     if (p.potCd > 0 || p.hp <= 0) return;

@@ -1,0 +1,93 @@
+// npm run check:gems — gem sockets and skill gems (shared/gems.js) on a level-20 Lightning archer, headless: the socket and
+// gem rules (Sim.gemOp), what each of the twelve gems does, measured, and that a save keeps them and a tree reset gives
+// them back. Prints a line per check and fails if any is wrong.
+import { Sim, TICK } from '../shared/sim.js';
+import { ACTIVE, PATH_LEVELS } from '../shared/skills.js';
+import { GEMS, FRENZY, genGem, genSocket, gemMods, NO_GEMS } from '../shared/gems.js';
+
+let bad = 0;
+const ok = (c, what, more = '') => { console.log(`${c ? 'ok  ' : 'FAIL'} ${what}${more ? '  (' + more + ')' : ''}`); if (!c) bad++; };
+const near = (a, b, tol) => Math.abs(a - b) <= tol * b;
+function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod: 5, orb: 1 }) {
+  const sim = new Sim(); sim.scaleTo = () => {}; sim.dev = true; const paths = Object.fromEntries(PATH_LEVELS.map(l => [l, 'lightning']));
+  const p = sim.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: 20, tree: 3, paths, skills });
+  p.mastery = [];
+  const tmpl = [...sim.ents.values()].find(e => e.kind !== 'player' && !e.def.elite);
+  for (const e of sim.ents.values()) if (e.kind !== 'player') sim.ents.delete(e.id);
+  const foes = layout.map(([dx, dz], i) => { const e = { ...tmpl, id: 'f' + i, hitQ: [], fx: null, path: [] }; Object.assign(e, { x: p.x + dx, z: p.z + dz, hp: 1e7, maxHp: 1e7, aggro: null, atkCd: 99, wanderT: 99, returning: false, armor: 0, def: { ...tmpl.def, resist: null } }); e.home = { x: e.x, z: e.z }; sim.ents.set(e.id, e); return e; });
+  const fix = () => { p.S.crit = 0; p.S.luckyHit = 0; p.S.dmgMin = p.S.dmgMax = 100; p.mp = p.maxMp = 9999; p.S.manaRegen = 0; p.S.regen = 0; p.lastHurt = sim.time; };   // (deterministic: fixed damage, no regeneration)
+  const hold = () => { for (const f of foes) { f.atkCd = 99; f.aggro = null; f.path = []; f.x = f.home.x; f.z = f.home.z; } };
+  // one cast of s at f0 (or a spot), ticked through: returns the events and the damage dealt to every foe
+  const cast = (s, pos, keepHp = false) => { fix(); if (!keepHp) for (const f of foes) f.hp = f.maxHp; const hp0 = foes.map(f => f.hp); p.cds = {}; p.atkCd = 0; const ev = []; let cd = null;
+    sim.handle('p1', pos ? { t: 'cast', s, x: pos.x, z: pos.z } : { t: 'cast', s, id: 'f0' });
+    let fired = false, atk = null; for (let i = 0; i < 30; i++) { hold(); if (!fired && !p.skill) { fired = true; atk = p.atkCd; cd = p.cds[s]; } if (fired) { p.target = null; p.atkCd = 99; } const m0 = p.mp; sim.tick(TICK); if (process.env.DBG && p.mp !== m0) console.error('  tick', i, 'mp', m0.toFixed(2), '->', p.mp.toFixed(2), 'regen', p.S.manaRegen, 'hot', !!p.hotMp?.left); ev.push(...sim.snapshot().ev); }
+    return { ev, atk, cd, dmg: foes.map((f, i) => hp0[i] - f.hp), total: foes.reduce((a, f, i) => a + hp0[i] - f.hp, 0) }; };
+  const gem = (id, g = 3) => { const it = genGem(id, g); sim.addToInv(p, it); return p.inv.indexOf(it); };
+  const socket = (s, n) => { sim.addToInv(p, genSocket(n)); sim.handle('p1', { t: 'gem', op: 'socket', s, i: p.inv.findIndex(x => x?.base === 'socket' + n) }); };   // (stacks are copied into the bag: find the cell)
+  const set = (s, k, id, g = 3) => { const i = gem(id, g); sim.handle('p1', { t: 'gem', op: 'set', s, i, k }); fix(); };
+  const unset = (s, k) => { sim.handle('p1', { t: 'gem', op: 'unset', s, k }); fix(); };
+  const denied = () => sim.events.filter(e => e.e === 'deny').map(e => e.msg);
+  return { sim, p, foes, fix, hold, cast, gem, socket, set, unset, denied };
+}
+
+// ---- the rules
+{ const T = setup(); const { sim, p } = T;
+  const i = T.gem('brutality'); sim.handle('p1', { t: 'gem', op: 'set', s: 'larrow', i, k: 0 }); ok(!p.gems?.larrow?.[0] && p.inv[i], 'a gem needs an open socket', T.denied().at(-1));
+  sim.addToInv(p, genSocket(2)); sim.handle('p1', { t: 'gem', op: 'socket', s: 'larrow', i: p.inv.findIndex(x => x?.base === 'socket2') }); ok(!(p.sockets?.larrow), 'a Gem Socket II needs the first socket', T.denied().at(-1));
+  T.socket('larrow', 1); ok(p.sockets?.larrow === 1, 'a Gem Socket I opens the first socket');
+  T.socket('larrow', 1); ok(p.sockets.larrow === 1, 'a second Gem Socket I does nothing', T.denied().at(-1));
+  sim.handle('p1', { t: 'gem', op: 'set', s: 'larrow', i, k: 0 }); ok(p.gems.larrow[0]?.base === 'gem_brutality' && !p.inv[i], 'a gem goes into the open socket and leaves the bag');
+  const j = T.gem('brutality'); sim.handle('p1', { t: 'gem', op: 'set', s: 'larrow', i: j, k: 1 }); ok(p.inv[j], 'the second socket is not open yet', T.denied().at(-1));
+  T.socket('larrow', 2); ok(p.sockets.larrow === 2, 'a Gem Socket II opens the second socket');
+  sim.handle('p1', { t: 'gem', op: 'set', s: 'larrow', i: j, k: 1 }); ok(p.inv[j], 'the same kind of gem only once per skill', T.denied().at(-1));
+  T.set('larrow', 1, 'thrift'); ok(p.gems.larrow[1]?.base === 'gem_thrift', 'a different gem fills the second socket');
+  ok(p.G.larrow && near(p.G.larrow.dmg, 1.6 * 0.9, 0.001) && near(p.G.larrow.mana, 1.15 * 0.3, 0.001), 'the mods fold: Brutality III x Thrift III', JSON.stringify(p.G.larrow));
+  const n0 = p.inv.filter(Boolean).length; T.unset('larrow', 0); ok(!p.gems.larrow[0] && p.inv.filter(Boolean).length === n0 + 1, 'a gem taken out goes back to the bag');
+  sim.handle('p1', { t: 'gem', op: 'set', s: 'power', i: j, k: 0 }); ok(p.inv[j], 'no socket on Power Shot yet', T.denied().at(-1));
+  ok(gemMods([null, null]) === NO_GEMS, 'no gems: the neutral mods');
+}
+// ---- the twelve gems, measured
+{ const T = setup(); const { p } = T;
+  const base = T.cast('larrow').total; T.socket('larrow', 1); T.set('larrow', 0, 'brutality'); const b = T.cast('larrow');
+  ok(near(b.total, base * 1.6, 0.03), 'Brutality III: +60% damage', `${base} -> ${b.total}`);
+  T.cast('larrow'); ok(near(9999 - p.mp, ACTIVE.larrow.mana * 1.15, 0.02), 'Brutality: 15% more mana', `${(9999 - p.mp).toFixed(2)} vs ${ACTIVE.larrow.mana}`);
+  T.unset('larrow', 0); T.set('larrow', 0, 'thrift'); const mp1 = 9999; const th = T.cast('larrow');
+  ok(near(mp1 - p.mp, ACTIVE.larrow.mana * 0.3, 0.05) && near(th.total, base * 0.9, 0.03), 'Thrift III: 70% less mana, 10% less damage', `mana ${mp1 - p.mp}, dmg ${th.total}`);
+  T.unset('larrow', 0); T.set('larrow', 0, 'executioner'); T.foes[0].maxHp = 5e7; const ex = T.cast('larrow', null, true); T.foes[0].maxHp = 1e7;   // (at 20% life)
+  ok(near(ex.total, base * 1.8, 0.03), 'Executioner III: +80% below 35% life', `${ex.total}`);
+  const ex2 = T.cast('larrow'); ok(near(ex2.total, base, 0.03), 'Executioner: nothing at full life', `${ex2.total}`);
+  T.unset('larrow', 0); T.set('larrow', 0, 'ambush'); const am = T.cast('larrow'); ok(near(am.dmg[0], base * 1.7, 0.03), 'Ambush III: +70% on a full-life enemy (the first hit)', `${am.dmg[0]}`);
+  T.unset('larrow', 0); T.set('larrow', 0, 'siphon'); p.hp = p.maxHp * 0.5; T.cast('larrow'); ok(near(p.hp, p.maxHp * 0.5 + p.maxHp * 0.03, 0.02), 'Siphon III: a hit heals 3% of max life', `${p.hp} of ${p.maxHp}`);
+  T.unset('larrow', 0); T.set('larrow', 0, 'overcharge'); const o1 = T.cast('larrow').total, o2 = T.cast('larrow').total; ok(near(o1, base, 0.03) && near(o2, base * 2, 0.03), 'Overcharge III: every 2nd cast double', `${o1}, ${o2}`);
+  T.unset('larrow', 0); T.set('larrow', 0, 'frenzy'); T.cast('larrow'); T.cast('larrow'); T.cast('larrow'); const fb = p.buffs.find(b => b.s === 'frenzy');
+  ok(fb?.n === 3 && fb.stats.asPct === 18, 'Frenzy III: three casts, +18% attack speed', JSON.stringify(fb));
+  for (let i = 0; i < FRENZY.dur / TICK + 5; i++) T.sim.tick(TICK); ok(!p.buffs.find(b => b.s === 'frenzy'), 'Frenzy wears off');
+  T.unset('larrow', 0); T.set('larrow', 0, 'echo'); let echoes = 0; for (let i = 0; i < 60; i++) echoes += T.cast('larrow').ev.filter(e => e.e === 'skill' && e.echo).length;
+  ok(echoes >= 18 && echoes <= 42, 'Echo III: about half the casts echo (60 casts)', `${echoes} echoes`);
+  let spent = 0; for (let i = 0; i < 20; i++) { const m0 = 9999; T.cast('larrow'); spent += m0 - p.mp; } ok(near(spent, 20 * ACTIVE.larrow.mana, 0.02), 'an echo costs no mana (20 casts)', `${spent} vs ${20 * ACTIVE.larrow.mana}`);
+  // Haste on a cooldown skill, cast speed on one without
+  T.unset('larrow', 0); const a0 = T.cast('larrow').atk; T.set('larrow', 0, 'haste'); const a1 = T.cast('larrow').atk; ok(a0 > 0 && near(a1, a0 * 0.8, 0.12), 'Haste III: a no-cooldown skill is cast 20% faster', `${a0?.toFixed(3)} -> ${a1?.toFixed(3)}`);
+  T.socket('rod', 1); T.set('rod', 0, 'haste'); const rc = T.cast('rod', { x: p.x, z: p.z + 6 }).cd; ok(near(rc, ACTIVE.rod.cd * 0.5 * (1 - (p.S.cdr || 0) / 100), 0.06), 'Haste III: Storm Rod cooldown halved', `${rc}`);
+  T.unset('rod', 0); const r0 = T.sim.zones.find(z => z.s === 'rod')?.r; T.set('rod', 0, 'reach'); T.cast('rod', { x: p.x, z: p.z + 6 }); const r1 = T.sim.zones.find(z => z.s === 'rod')?.r;
+  ok(r0 && r1 && near(r1, r0 * 1.7, 0.01), 'Reach III: the rod\'s zone 70% wider', `${r0} -> ${r1}`);
+}
+// Multiply: Lightning Arrow leaps once more; Lingering: Forked Volley's Shock lasts twice as long
+{ const T = setup([[0, 8], [0, 11], [0, 14], [0, 17], [0, 20], [0, 23]]); const { p, foes } = T;
+  const leaps = () => T.cast('larrow').ev.filter(e => e.e === 'arc').length;
+  const l0 = leaps(); T.socket('larrow', 1); T.set('larrow', 0, 'multiply'); const l1 = leaps(); ok(l0 === 3 && l1 === 5, 'Multiply III: Lightning Arrow leaps 3 -> 5 times', `${l0} -> ${l1}`);
+  T.socket('multi', 1); T.cast('multi'); const t0 = foes[0].fx?.shock?.t; T.set('multi', 0, 'lingering'); foes[0].fx = null; T.cast('multi'); const t1 = foes[0].fx?.shock?.t;
+  ok(t0 && t1 && near(t1 - t0, 4, 0.1), 'Lingering III: Shock lasts twice as long (4 s more)', `${t0.toFixed(2)} -> ${t1.toFixed(2)} left after the ticks`);
+  T.socket('power', 1); const s0 = T.cast('power').dmg[0]; T.set('power', 0, 'multiply'); const s1 = T.cast('power').dmg[0];
+  ok(s0 > 0 && near(s1, s0 * 1.8, 0.03), 'Multiply III: a single shot fires a second arrow for 80%', `${s0} -> ${s1}`);
+}
+// ---- saved and restored; a reset gives the gems back
+{ const T = setup(); const { sim, p } = T; T.socket('larrow', 1); T.socket('larrow', 2); T.set('larrow', 0, 'echo', 2); T.set('larrow', 1, 'siphon', 1);
+  const save = sim.serialize(p); save.gems.ghost = [genGem('haste', 3), null]; save.sockets.ghost = 1;   // a gem on a skill that doesn't exist
+  const sim2 = new Sim(); const q = sim2.addPlayer('p2', 'T', 0, 'archer', save);
+  ok(q.sockets.larrow === 2 && q.gems.larrow?.[0]?.base === 'gem_echo' && q.gems.larrow[0].g === 2 && q.gems.larrow[1]?.base === 'gem_siphon', 'a save keeps the sockets and gems');
+  ok(!q.sockets.ghost && !q.gems.ghost && q.inv.some(it => it?.base === 'gem_haste'), 'a gem on an unknown skill is put in the bag');
+  ok(q.G.larrow?.echo === 0.37, 'the mods are rebuilt on load', JSON.stringify(q.G.larrow));
+  q.gold = 1e6; const n0 = q.inv.filter(Boolean).length; sim2.handle('p2', { t: 'respec' }); const d = sim2.events.filter(e => e.e === 'deny').map(e => e.msg);
+  ok(!q.gems.larrow && q.inv.filter(Boolean).length === n0 + 2 && q.sockets.larrow === 2, 'a tree reset returns the gems to the bag and keeps the sockets', d.join('; '));
+}
+console.log(bad ? `${bad} check(s) failed` : 'all gem checks passed'); process.exit(bad ? 1 : 0);
