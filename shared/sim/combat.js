@@ -134,7 +134,7 @@ export class CombatPart {
           if (d < bd && dist(p, e) < p.S.range && Math.cos(Math.atan2(e.x - p.x, e.z - p.z) - base) > Math.cos(S.cone)) { bd = d; best = e; } }
         aimed.push(best || t); ev.to.push((best || t).id);
       }
-      aimed.forEach((e, i) => p.hitQ.push({ t: dist(p, e) / 32 + i * 0.07, tid: e.id, ...this.rollHit(p, mult), any: true, src: s }));   // (each a blink after the one before, as drawn)
+      for (const e of aimed) p.hitQ.push({ t: dist(p, e) / 32, tid: e.id, ...this.rollHit(p, mult), any: true, src: s });   // (loosed together)
     } else if (S.kind === 'barrage') { for (let i = 0; i < S.arrows; i++) p.hitQ.push({ t: dist(p, t) / 32 + i * 0.09, tid: t.id, ...this.rollHit(p, mult), any: true, src: s }); }
   }
   startRoll(p, x, z) {
