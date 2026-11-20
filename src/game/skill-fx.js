@@ -47,10 +47,22 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       setTimeout(() => { const from = game.handPos(v), ends = [game.headPos(t, 1.2)];
         (e.to || []).forEach((id, i) => { const o = id && game.ents.get(id), a = base + (i % 2 ? -0.32 : 0.32);
           ends.push(o ? game.headPos(o, 1.2) : new THREE.Vector3(v.x + Math.sin(a) * 11, 1.2, v.z + Math.cos(a) * 11)); });
-        for (const to of ends) game.fx.arrow(from, to, false, col, el);
-        // arcs leaping between the arrows as they fly (where fx.arrow has them: its line and its small lift)
-        if (LIGHT && near) for (const k of [0.22, 0.45, 0.68, 0.9]) setTimeout(() => { if (v.zone !== game.myZone) return; const lift = Math.sin(k * Math.PI) * 0.33;
-          for (let i = 0; i < ends.length - 1; i++) if (Math.random() < 0.6) game.fx.light.arc(from.clone().lerp(ends[i], k).setY(1.2 + lift), from.clone().lerp(ends[i + 1], k).setY(1.2 + lift), true); }, k * from.distanceTo(ends[0]) / 32 * 1000);
+        if (!LIGHT || !near) { for (const to of ends) game.fx.arrow(from, to, false, col, el); return; }
+        // Dark fantasy (20 Nov 2026, the user: it should visibly split, close up it looked like one arrow): one arrow leaves the
+        // bow, cracks apart a short way out, and its halves curve away from each other to their targets (so they read as two
+        // even when the enemies stand together), with arcs leaping between them as they fly
+        const dir = new THREE.Vector3(ends[0].x - from.x, 0, ends[0].z - from.z).normalize(), side = new THREE.Vector3(-dir.z, 0, dir.x);
+        const d0 = Math.hypot(ends[0].x - from.x, ends[0].z - from.z), split = from.clone().addScaledVector(dir, Math.min(1.6, Math.max(0.2, d0 * 0.25)));   // a short way out (right at the bow when they're on him)
+        split.y = from.y + (ends[0].y - from.y) * 0.3;
+        game.fx.arrow(from, split, false, col, el, { noHit: true, onEnd: () => { if (v.zone !== game.myZone) return;
+          game.fx.light.fork(split, dir); game.snd.play('zap', v, { gain: 0.35, rate: 1.5 });
+          // which way each half bows: the arrow for the enemy on one side of the aim bows out that way, the target's the other
+          const sideOf = to => Math.sign((to.x - split.x) * side.x + (to.z - split.z) * side.z) || 1, s1 = ends[1] ? sideOf(ends[1]) : 1;
+          const ms = ends.map((to, i) => { const l = split.distanceTo(to), w = i === 0 ? -s1 : i === 1 ? s1 : (i % 2 ? 1 : -1) * s1;
+            return game.fx.arrow(split, to, false, col, el, { minDur: 0.2, bend: side.clone().multiplyScalar(w * Math.min(1.2, Math.max(0.7, l * 0.25))) }); });   // (the halves' paths are bend/2 out at their middle)
+          for (const k of [0.3, 0.6, 0.85]) setTimeout(() => { if (v.zone !== game.myZone) return;
+            for (let i = 0; i < ms.length - 1; i++) if (ms[i].parent && ms[i + 1].parent && Math.random() < 0.75) game.fx.light.arc(ms[i].position.clone(), ms[i + 1].position.clone(), true); }, k * Math.max(0.2, split.distanceTo(ends[0]) / 32) * 1000);
+        } });
       }, 220); } break;
     case 'barrage': if (t && game.DARK && el === 'frost' && near) game.fx.frost.charge(game.handPos(v), 0.15);   // Hail Barrage: a breath of frost first; each hailstone cracks on the target, the last freezes it in a burst of crystals
       if (t) for (let i = 0; i < A.arrows; i++) setTimeout(() => { bowAnim(); const to = game.headPos(t, 1.2); game.fx.arrow(game.handPos(v), to, false, col, el);

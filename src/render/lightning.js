@@ -6,6 +6,7 @@
 //   strike    a bolt from the sky: a thick bolt, light on the ground, arcs crawling over it, scorched earth (Stormcaller's arrows)
 //   charge    sparks and small arcs drawn into the hand while the archer draws or casts
 //   arrowTick a charged arrow crackling in flight; hit: a branching burst where it lands
+//   fork      Forked Volley: the crack where its one arrow splits into two
 //   rod       Storm Rod: an iron rod planted in the ground, crystal at the top, copper coils, its reach marked round it
 //   throwRod  the rod hurled like a javelin, crackling, landing with a crack of thunder
 //   orb       Ball Lightning: a swirling ball of plasma with tendrils and arcs to the ground
@@ -178,6 +179,12 @@ export class Lightning {
     this.bolt(p, { x: p.x + R(-0.4, 0.4), y: 0.03, z: p.z + R(-0.4, 0.4) }, { w: 0.04, life: 0.14, br: 1, flash: 20 * k });
     this.glow(p.x, p.z, 1.3 * k, 0.2, 0.6);
     for (let i = 0; i < 12 * k; i++) this.fx.add.spawn(p.x, p.y, p.z, R(-3, 3), R(-0.5, 3), R(-3, 3), R(0.12, 0.3), R(0.06, 0.1), 0.02, [0.9, 0.94, 1, 1], [0.5, 0.6, 1, 0], 7);
+  }
+  // Forked Volley's split: a crack where the one arrow becomes two (a few short arcs, a flash), sparks flung on ahead (dir: flat)
+  fork(p, dir) {
+    for (let i = 0; i < 4; i++) { const a = R(0, TAU), l = R(0.25, 0.55); this.bolt(p, { x: p.x + Math.cos(a) * l, y: p.y + R(-0.25, 0.3), z: p.z + Math.sin(a) * l }, { w: 0.026, life: R(0.07, 0.12), br: 1, rough: 0.26, flash: i ? 0 : 12 }); }
+    for (let i = 0; i < 10; i++) this.fx.add.spawn(p.x, p.y, p.z, dir.x * 3.5 + R(-1.6, 1.6), R(-0.4, 1.2), dir.z * 3.5 + R(-1.6, 1.6), R(0.12, 0.26), R(0.05, 0.09), 0.02, [0.92, 0.95, 1, 1], [0.5, 0.6, 1, 0], 6);
+    this.glow(p.x, p.z, 0.9, 0.15, 0.5);
   }
   // in flight: little arcs jumping off the arrow, sparks behind it
   arrowTick(p, heavy) {

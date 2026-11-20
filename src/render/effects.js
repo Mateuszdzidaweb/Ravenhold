@@ -5,6 +5,7 @@ import { Frost, iceHead } from './frost.js';
 import { Fire } from './fire.js';
 import { Lightning } from './lightning.js';
 const DARK = THEME.id === 'dark';
+const TAN = new THREE.Vector3();   // a curved arrow's heading (arrow())
 
 const VERT = `
 attribute float aSize; attribute vec4 aColor; varying vec4 vColor; uniform float uScale; uniform float uPersp;
@@ -143,25 +144,33 @@ export class Effects {
       this.flash.position.copy(to); this.flash.intensity = 35;
     } });
   }
-  // arrow / crossbow bolt flying from a to b
-  arrow(from, to, heavy = false, col = 0xffe2a0, el = null) {
+  // arrow / crossbow bolt flying from a to b. o (optional): bend (a curved flight: its middle pushed out by this vector),
+  // minDur (s), noHit (no impact where it lands), onEnd. Returns the arrow (its position is where it is in flight)
+  arrow(from, to, heavy = false, col = 0xffe2a0, el = null, o = null) {
     const len = heavy ? 0.9 : 0.7;
     const m = shared(new THREE.Mesh(ARROW.shaft[heavy ? 1 : 0], ARROW.shaftMat)); this.scene.add(m);
     const tip = shared(new THREE.Mesh(ARROW.tip, ARROW.tipMat)); tip.position.z = len / 2; m.add(tip);
-    const d = from.distanceTo(to), dur = Math.max(0.08, d / 32), c = new THREE.Color(col);
+    const d = from.distanceTo(to), dur = Math.max(o?.minDur || 0.08, d / 32), c = new THREE.Color(col);
+    const C = o?.bend ? from.clone().lerp(to, 0.5).add(o.bend) : null;   // a curved flight's control point (Forked Volley's halves)
     if (el === 'frost' && DARK) { const h = iceHead(heavy); h.position.z = len / 2 + 0.05; m.add(h); tip.visible = false; }   // a crystal head
     if (el) { // an element arrow: its head glows in the element's colour
       const glow = shared(new THREE.Mesh(ARROW.glow[heavy ? 1 : 0], glowMat(col)));
       glow.position.z = len / 2 + 0.03; m.add(glow);
     }
-    m.position.copy(from); m.lookAt(to);
+    m.position.copy(from); m.lookAt(C || to);
     const FIRE = el === 'fire' && DARK;   // a burning head of real flame (fire.js)
-    this.transients.push({ obj: m, t: 0, dur, onUpdate: k => { m.position.lerpVectors(from, to, k); m.position.y += Math.sin(k * Math.PI) * d * 0.03;
+    this.transients.push({ obj: m, t: 0, dur, onUpdate: k => {
+      if (C) { const u = 1 - k;   // along the curve, pointing the way it's going
+        m.position.set(from.x * u * u + C.x * 2 * u * k + to.x * k * k, from.y * u * u + C.y * 2 * u * k + to.y * k * k, from.z * u * u + C.z * 2 * u * k + to.z * k * k);
+        m.lookAt(TAN.set((C.x - from.x) * u + (to.x - C.x) * k, (C.y - from.y) * u + (to.y - C.y) * k, (C.z - from.z) * u + (to.z - C.z) * k).add(m.position)); }
+      else m.position.lerpVectors(from, to, k);
+      m.position.y += Math.sin(k * Math.PI) * d * 0.03;
       if (FIRE) this.fire.arrowTick(m.position, heavy);
       else if (el === 'lightning' && DARK) this.light.arrowTick(m.position, heavy);   // crackling (lightning.js)
       else if (el) this.trail(m.position, el, heavy);
       else if (heavy || Math.random() < 0.5) this.add.spawn(m.position.x, m.position.y, m.position.z, 0, 0, 0, 0.25, heavy ? 0.25 : 0.12, 0.02, [c.r, c.g, c.b, 0.8], [c.r, c.g, c.b, 0]); },
-      onEnd: () => FIRE ? this.fire.hit(to, heavy) : el ? this.impact(to, el, heavy) : this.sparks(to, heavy ? 12 : 5) });
+      onEnd: () => { if (!o?.noHit) FIRE ? this.fire.hit(to, heavy) : el ? this.impact(to, el, heavy) : this.sparks(to, heavy ? 12 : 5); o?.onEnd?.(); } });
+    return m;
   }
   // what an element arrow leaves behind in flight
   trail(p, el, heavy) {
