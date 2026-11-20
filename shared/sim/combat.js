@@ -89,7 +89,7 @@ export class CombatPart {
         let best = null, bd = S.reach;
         for (const o of this.ents.values()) if (!hit.has(o.id) && o.zone === t.zone && this.canHurt(p, o)) { const d = dist(o, from); if (d < bd) { bd = d; best = o; } }
         if (!best) break; hit.add(best.id);
-        p.hitQ.push({ t: t0 + 0.08 * (S.chain ? i + 1 : 1), tid: best.id, ...this.rollHit(p, mult * k), any: true, src: 'chain', arc: from.id });
+        p.hitQ.push({ t: t0 + 0.08 * (S.chain ? i + 1 : 1), tid: best.id, ...this.rollHit(p, mult * k), any: true, src: 'chain', arc: from.id, bolt: S.bolt });
         if (S.chain) { from = best; k *= S.share; }
       }
     } else if (S.kind === 'cone') {
@@ -176,6 +176,7 @@ export class CombatPart {
       amount = Math.max(1, amount);
     }
     if (t.fx?.mark > 0) amount *= t.kind === 'player' ? 1.12 : 1.25; // Conductive Mark
+    if (t.fx?.shock) amount *= 1 + t.fx.shock.n * (t.kind === 'player' ? TALENT.shock.pvp : TALENT.shock.per) / 100;   // Forked Volley's Shock
     if (t.fx?.frz > 0 && !dot) amount *= 1 + TALENT.chill.frozenDmg / 100; // frozen solid: every hit lands harder
     const el = dot || ACTIVE[src]?.el || SRC_EL[src] || null; let res = t.def?.resist?.[el] || 0; // creatures that resist an element
     if (by?.kind === 'player' && by.S) {
@@ -258,6 +259,7 @@ export class CombatPart {
     if (im.freeze && alive) this.freeze(t, im.freeze, p);
     if (im.infect && alive) (t.fx ||= {}).infect = { t: im.infect, by: p.id };
     if (im.pyre && alive) (t.fx ||= {}).pyre = { t: im.pyre, by: p.id };
+    if (im.shock && alive) { const f = (t.fx ||= {}), sh = f.shock ||= { n: 0, t: 0 }; sh.n = Math.min(TALENT.shock.max, sh.n + im.shock); sh.t = TALENT.shock.dur; }
     if (im.mark && alive) { if (!(t.fx?.mark > 0)) this.events.push({ e: 'fx', id: t.id, k: 'mark' }); (t.fx ||= {}).mark = im.mark; }
     if (im.chain && roll(im.chain)) {
       let best = null, bd = TALENT.chain.range;
@@ -417,6 +419,7 @@ export class CombatPart {
     if (f.weak > 0) f.weak -= dt;
     if (f.widow > 0) f.widow -= dt;
     if (f.mark > 0) f.mark -= dt;
+    if (f.shock && (f.shock.t -= dt) <= 0) f.shock = null;
     if (f.infect && (f.infect.t -= dt) <= 0) f.infect = null;
     if (f.pyre && (f.pyre.t -= dt) <= 0) f.pyre = null;
     if (f.ign) { f.fireAcc = (f.fireAcc || 0) + f.ign.dps * Math.min(dt, f.ign.t); f.fireBy = f.ign.by; if ((f.ign.t -= dt) <= 0) f.ign = null; }

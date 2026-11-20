@@ -31,12 +31,16 @@ export const ACTIVE = {
   // level 2: the archer's main attacks, so no cooldown (14 Nov 2026): fired at attack speed like a basic attack, paid for in mana
   // (their damage was lowered the same day and put back: a strong character's damage came from its Legendary bow, not these)
   explode: { cls: 'archer', el: 'fire', path: 2, name: 'Explosive Arrow', kind: 'groundAoe', mana: 12, cd: 0, mult: 1.3, per: 0.12, radius: 3, range: 12, imbue: { ign: 100 }, desc: 'An arrow that bursts into flame where it lands, setting everything caught alight.' },
-  larrow: { cls: 'archer', el: 'lightning', path: 2, name: 'Lightning Arrow', kind: 'fork', mana: 10, cd: 0, mult: 1.0, per: 0.1, forks: 3, share: 0.7, reach: 5, desc: 'Strikes one enemy and forks into up to three more nearby.' },
+  // Lightning Arrow and Forked Volley made different (20 Nov 2026, the user): Lightning Arrow is a bolt of lightning that leaps from
+  // enemy to enemy (chain: each leap from the last one hit, a little weaker: 85%, 72%, 61%; it forked from the target at 70% each
+  // before); Forked Volley is two arrows that Shock what they hit (TALENT.shock), for wearing down one tough enemy (per arrow
+// 0.65 + 0.056 a rank, was 0.85 + 0.073: with Shock, about 1.5x Lightning Arrow's damage to one enemy, half of it to a pack)
+  larrow: { cls: 'archer', el: 'lightning', path: 2, name: 'Lightning Arrow', kind: 'fork', mana: 10, cd: 0, mult: 1.0, per: 0.1, forks: 3, chain: true, share: 0.85, reach: 5, bolt: true, desc: 'A bolt of lightning that strikes one enemy, then leaps from enemy to enemy, up to three more, each leap a little weaker.' },
   venom: { cls: 'archer', el: 'poison', path: 2, name: 'Venom Shot', kind: 'single', mana: 8, cd: 0, mult: 1.2, per: 0.12, imbue: { psn: 2 }, desc: 'A barbed arrow that leaves two stacks of poison.' },
   iceshot: { cls: 'archer', el: 'frost', path: 2, name: 'Ice Shot', kind: 'cone', mana: 11, cd: 0, mult: 1.35, per: 0.123, share: 0.7, reach: 6, imbue: { chill: 100, frz: 15 }, desc: 'Shatters on impact; shards fly on behind the target. Everything hit is chilled.' },
   // level 5 (Multishot, Rain of Arrows and Barrage, reworked)
   incend: { cls: 'archer', el: 'fire', path: 5, name: 'Incendiary Shot', kind: 'pierce', mana: 14, cd: 4, mult: 1.5, per: 0.125, len: 12, width: 0.9, imbue: { ign: 100 }, desc: 'A burning arrow that pierces through every enemy in a line and ignites them.' },
-  multi: { cls: 'archer', el: 'lightning', path: 5, name: 'Forked Volley', kind: 'multishot', mana: 10, cd: 0, mult: 0.85, per: 0.073, arrows: 2, reach: 2.5, cone: 0.35, imbue: { chain: 35 }, desc: 'Two charged arrows at your target; if another enemy stands close beside it, the second flies to that one. Each may arc on to another enemy.' },   // (a fan of five until 20 Nov 2026: too strong in a crowd)
+  multi: { cls: 'archer', el: 'lightning', path: 5, name: 'Forked Volley', kind: 'multishot', mana: 10, cd: 0, mult: 0.65, per: 0.056, arrows: 2, reach: 2.5, cone: 0.35, imbue: { chain: 35, shock: 1 }, desc: 'Two charged arrows at your target; if another enemy stands close beside it, the second flies to that one. Each arrow Shocks what it hits: it takes 4% more damage per Shock, up to 5, for 4 s.' },   // (a fan of five until 20 Nov 2026: too strong in a crowd)
   rain: { cls: 'archer', el: 'poison', path: 5, name: 'Toxic Rain', kind: 'groundAoe', mana: 16, cd: 6, mult: 0.6, per: 0.06, radius: 4.5, range: 13, hits: 3, imbue: { psn: 1 }, desc: 'Three waves of tainted arrows fall over an area, poisoning on every wave.' },
   barrage: { cls: 'archer', el: 'frost', path: 5, name: 'Hail Barrage', kind: 'barrage', mana: 14, cd: 3, mult: 0.45, per: 0.04, arrows: 6, imbue: { chill: 40, frz: 12 }, desc: 'Six rapid frost arrows at one target, chilling it until it freezes.' },
   // level 8: ground skills
@@ -270,6 +274,7 @@ export const MASTERY_PICKS = 2, CAPSTONE_PICKS = 3;
 export const TALENT = {
   ignite: { share: 0.6, dur: 4 },
   chain: { share: 0.6, range: 5 },
+  shock: { per: 4, pvp: 2, max: 5, dur: 4 },   // Forked Volley's Shock: % more damage taken per stack (from players: pvp), stacks, seconds (refreshed by each)
   poison: { share: 0.4, dur: 4, cap: 6 },
   chill: { slow: 0.25, dur: 2, freezeChance: 10, freeze: 2.5, immune: 4, frozenDmg: 30 },   // freeze: seconds frozen when a chilled enemy freezes (14 Nov 2026: 2.5, was 1.8) // frozenDmg: % more damage a frozen enemy takes
 };

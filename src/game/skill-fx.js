@@ -4,6 +4,7 @@ import { ACTIVE } from '../../shared/skills.js';
 import * as THREE from 'three';
 
 let game;   // src/main.js's shared state (see its `game`), set before anything here runs
+const O_TETHER = { w: 0.022, life: 0.045, br: 0, rough: 0.3, every: 1 };   // Forked Volley's tether between its arrows
 export function initSkillFx(g) { game = g; }
 
 // play a skill's animation and effects from the server's 'skill' event
@@ -29,6 +30,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
   if (el && near && !FIRE && !LIGHT) setTimeout(() => game.fx.castFlash(game.handPos(v), el), 160);
   switch (A.kind) {
     case 'single': case 'fork': anim('power'); if (LIGHT && near) game.fx.light.charge(game.handPos(v), 0.22);   // Lightning Arrow, Conductive Mark: lightning drawn into the arrow; it crackles in flight and bursts in arcs on the target
+      if (t && LIGHT && A.bolt) { setTimeout(() => { if (v.zone !== game.myZone) return; game.fx.light.beam(game.handPos(v), game.headPos(t, 1.2), true); game.snd.play('thunder', t, { gain: 0.35, rate: 1.6 }); if (mine) game.shake = 0.18; }, 220); break; }   // Lightning Arrow (Dark fantasy): no arrow, a bolt of lightning; its leaps are drawn by the 'arc' events (events.js)
       if (t) fly(game.headPos(t, 1.2), true); break;
     case 'cone': anim('power'); if (t) { const to = game.headPos(t, 1.2);
       if (game.DARK && el === 'frost') { if (near) game.fx.frost.charge(game.handPos(v), 0.22);   // Ice Shot: frost drawn into the arrow; it bursts into crystals on the target, splinters of real ice flying on behind
@@ -51,17 +53,16 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         // natural; it still looked like one, two arrows should come out of the bow; then: at the same time, not one after the other):
         // two arrows leave the bow together, half a metre apart, one above the other and each on the side of its own enemy, and fly
         // straight, each trailing a streak of lightning (an arrow's dark shaft alone is lost in the dark: you saw only its glowing
-        // tip), with arcs leaping between them; into one enemy they strike two places on it (a shoulder each), so their lanes
-        // stay apart all the way
+        // tip), joined by a crackling tether (Lightning Arrow, a bolt, looks nothing like it); into one enemy they strike two places
+        // on it (a shoulder each), so their lanes stay apart all the way
         const dir = new THREE.Vector3(ends[0].x - from.x, 0, ends[0].z - from.z).normalize(), side = new THREE.Vector3(-dir.z, 0, dir.x);
         const sideOf = to => Math.sign((to.x - from.x) * side.x + (to.z - from.z) * side.z) || 1, s1 = ends[1] && !same[1] ? sideOf(ends[1]) : 1;
         const w = ends.map((to, i) => i === 0 ? -s1 : i === 1 ? s1 : (i % 2 ? 1 : -1) * s1);
         const starts = ends.map((to, i) => from.clone().addScaledVector(side, w[i] * 0.22).setY(from.y + (i ? -0.1 : 0.1)));
         ends.forEach((to, i) => { if (same[i] || (i === 0 && same.includes(true))) to.addScaledVector(side, w[i] * 0.25); });
-        const TL = { tail: true }; ends.forEach((to, i) => game.fx.arrow(starts[i], to, false, col, el, TL));
-        const fly = Math.max(0.08, from.distanceTo(ends[0]) / 32) * 1000;
-        for (const k of [0.35, 0.65, 0.9]) setTimeout(() => { if (v.zone !== game.myZone) return; const lift = Math.sin(k * Math.PI) * 0.33;
-          for (let i = 0; i < ends.length - 1; i++) if (Math.random() < 0.6) game.fx.light.arc(starts[i].clone().lerp(ends[i], k).setY(1.2 + lift), starts[i + 1].clone().lerp(ends[i + 1], k).setY(1.2 + lift), true); }, k * fly);
+        const TL = { tail: true }, ms = ends.map((to, i) => game.fx.arrow(starts[i], to, false, col, el, TL)), L = game.fx.light; let f = 0;
+        // a crackling tether holding the arrows together all the way (redrawn every other frame while both fly)
+        L._run(Math.max(0.08, from.distanceTo(ends[0]) / 32), () => { if (f++ % 2) return; for (let i = 0; i < ms.length - 1; i++) if (ms[i].parent && ms[i + 1].parent) L.bolt(ms[i].position, ms[i + 1].position, O_TETHER); });
       }, 220); } break;
     case 'barrage': if (t && game.DARK && el === 'frost' && near) game.fx.frost.charge(game.handPos(v), 0.15);   // Hail Barrage: a breath of frost first; each hailstone cracks on the target, the last freezes it in a burst of crystals
       if (t) for (let i = 0; i < A.arrows; i++) setTimeout(() => { bowAnim(); const to = game.headPos(t, 1.2); game.fx.arrow(game.handPos(v), to, false, col, el);

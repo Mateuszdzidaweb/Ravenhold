@@ -6,6 +6,8 @@
 //   strike    a bolt from the sky: a thick bolt, light on the ground, arcs crawling over it, scorched earth (Stormcaller's arrows)
 //   charge    sparks and small arcs drawn into the hand while the archer draws or casts
 //   arrowTick a charged arrow crackling in flight; hit: a branching burst where it lands
+//   beam      Lightning Arrow: a thick bolt from the bow into the enemy, and from enemy to enemy as it leaps
+//   shockTick Forked Volley's Shock on an enemy: sparks and small arcs, more with each stack
 //   rod       Storm Rod: an iron rod planted in the ground, crystal at the top, copper coils, its reach marked round it
 //   throwRod  the rod hurled like a javelin, crackling, landing with a crack of thunder
 //   orb       Ball Lightning: a swirling ball of plasma with tendrils and arcs to the ground
@@ -20,7 +22,7 @@ const R = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2;
 const GLOW = new THREE.Color(0.3, 0.46, 1.0);   // the blue of the glow (linear); the core is a blue-white
 // option sets for the small crackles made every frame (reused: nothing allocated per frame)
-const O_SPARK = { w: 0.016, life: 0.05, br: 0, rough: 0.3, every: 1 }, O_CRAWL = { w: 0.018, life: 0.08, br: 0, rough: 0.28, every: 1, a: 0.85 },
+const O_SPARK = { w: 0.016, life: 0.05, br: 0, rough: 0.3, every: 1 }, O_CRAWL = { w: 0.018, life: 0.08, br: 0, rough: 0.28, every: 1, a: 0.85 }, O_SHOCK = { w: 0.014, life: 0.06, br: 0, rough: 0.34, every: 1, a: 0.9 }, O_SHOCK5 = { w: 0.022, life: 0.09, br: 1, rough: 0.25, every: 1 },
   O_PULL = { w: 0.014, life: 0.06, br: 0, rough: 0.28, every: 1 }, O_TEND = { w: 0.022, life: 0.07, br: 0, rough: 0.3, every: 1 }, O_GROUND = { w: 0.03, life: 0.12, br: 1, rough: 0.2 },
   O_DOWN = { w: 0.02, life: 0.09, br: 0, rough: 0.25, every: 1 };
 const PA = { x: 0, y: 0, z: 0 }, PB = { x: 0, y: 0, z: 0 }, pt = (o, x, y, z) => { o.x = x; o.y = y; o.z = z; return o; };
@@ -160,6 +162,21 @@ export class Lightning {
     if (small) return;
     for (let i = 0; i < 10; i++) this.fx.add.spawn(to.x, to.y, to.z, R(-3, 3), R(-1, 3), R(-3, 3), R(0.1, 0.25), 0.1, 0.02, [0.85, 0.9, 1, 1], [0.5, 0.6, 1, 0], 6);
     this.glow(to.x, to.z, 1.4, 0.18, 0.5);
+  }
+  // Lightning Arrow (20 Nov 2026): no arrow, a thick bolt from the bow into the enemy, and the same thick bolt for each leap on
+  // to the next enemy: a heavy jagged main bolt with branches, a thinner one flickering over it, a burst where it strikes
+  beam(from, to, first = false) {
+    this.bolt(from, to, { w: first ? 0.11 : 0.085, life: first ? 0.22 : 0.18, br: 3, rough: 0.12, every: 0.035, flash: first ? 28 : 20 });
+    this.bolt(from, to, { w: 0.04, life: 0.14, br: 1, rough: 0.22, every: 0.03 });
+    this.hit(to, first);
+  }
+  // Forked Volley's Shock on an enemy (n stacks, 1-5): no rune (that's Conductive Mark), sparks snapping over it and small arcs
+  // crawling across it, faster and brighter the more it holds; at 5 a jagged arc to the ground now and then
+  shockTick(p, body, dt, n = 1) {
+    const h = (body?.[2] ?? 1.8), r = (body?.[1] ?? 0.5) * 0.9;
+    if (Math.random() < dt * (1.5 + n * 1.6)) { const a = R(0, TAU), b = a + R(0.5, 1.6), y = R(0.25, h * 0.85); this.bolt(pt(PA, p.x + Math.cos(a) * r, y, p.z + Math.sin(a) * r), pt(PB, p.x + Math.cos(b) * r, y + R(-0.3, 0.3), p.z + Math.sin(b) * r), O_SHOCK); }
+    if (Math.random() < dt * n * 4) this.fx.add.spawn(p.x + R(-r, r), R(0.3, h * 0.9), p.z + R(-r, r), R(-1.2, 1.2), R(-0.5, 1.2), R(-1.2, 1.2), R(0.08, 0.18), R(0.05, 0.08), 0.02, [0.92, 0.95, 1, 1], [0.5, 0.6, 1, 0], 5);
+    if (n >= 5 && Math.random() < dt * 1.2) { const a = R(0, TAU); this.bolt(pt(PA, p.x, h * R(0.4, 0.8), p.z), pt(PB, p.x + Math.cos(a) * R(0.6, 1.1), 0.03, p.z + Math.sin(a) * R(0.6, 1.1)), O_SHOCK5); }
   }
   // a bolt from the sky onto the ground at p (Stormcaller's arrows)
   strike(p, big = false) {

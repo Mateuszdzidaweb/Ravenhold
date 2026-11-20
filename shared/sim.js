@@ -151,7 +151,7 @@ export class Sim {
           e.hitQ.splice(i, 1); const t = this.ents.get(h.tid);
           const reach = e.kind === 'player' ? (h.any ? 99 : e.S.range + 1.2) : 2.4;
           if (t && e.hp > 0 && t.zone === e.zone && dist(e, t) < reach && (e.kind !== 'player' || this.canHurt(e, t))) {
-            if (h.arc) this.events.push({ e: 'arc', id: h.arc, to: t.id });
+            if (h.arc) this.events.push(h.bolt ? { e: 'arc', id: h.arc, to: t.id, b: 1 } : { e: 'arc', id: h.arc, to: t.id });   // b: Lightning Arrow's leap, drawn as a bolt
             if (h.bloom) this.bloom(e, t, h); else this.damage(t, h.dmg, e, h.crit, h.src);
           }
         }
@@ -393,7 +393,7 @@ export class Sim {
       const o = { id: e.id, k: e.kind, n: e.name, zn: e.zone, x: +e.x.toFixed(2), z: +e.z.toFixed(2), r: +e.rot.toFixed(2), hp: Math.ceil(e.hp), mhp: e.maxHp, st: e.state, lv: e.level };
       if (e.shield) o.ms = 1;   // the Crystal Matron's shield is up ('sh' is a player's shield item)
       if (e.armour) o.ia = 1;   // the Colossus's ice armour ('ar' is a player's armour pieces)
-      if (e.fx) { const f = e.fx, b = (f.ign ? 1 : 0) | (f.psn ? 2 : 0) | (f.chill ? 4 : 0) | (f.frz > 0 ? 8 : 0) | (f.mark > 0 ? 16 : 0); if (b) { o.fx = b; if (f.psn) o.ps = f.psn.length; } } // 1 burning, 2 poisoned (o.ps stacks), 4 chilled, 8 frozen, 16 marked
+      if (e.fx) { const f = e.fx, b = (f.ign ? 1 : 0) | (f.psn ? 2 : 0) | (f.chill ? 4 : 0) | (f.frz > 0 ? 8 : 0) | (f.mark > 0 ? 16 : 0) | (f.shock ? 32 : 0); if (b) { o.fx = b; if (f.psn) o.ps = f.psn.length; if (f.shock) o.sk = f.shock.n; } } // 1 burning, 2 poisoned (o.ps stacks), 4 chilled, 8 frozen, 16 marked, 32 shocked (o.sk stacks)
       if (e.kind === 'escort') o.lk = e.look;
       if (e.kind !== 'player' && e.kind !== 'escort' && (e.dg || e.aggro)) o.ag = 1;   // hostile: in a dungeon, or fighting someone (main-map creatures are passive until attacked)
       if (e.aggro && e.kind !== 'player' && e.kind !== 'escort') o.fg = 1;   // fighting someone right now: the only creatures a skill picks by itself (auto-target, 18 Nov 2026)

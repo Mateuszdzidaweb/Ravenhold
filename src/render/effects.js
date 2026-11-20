@@ -144,7 +144,7 @@ export class Effects {
       this.flash.position.copy(to); this.flash.intensity = 35;
     } });
   }
-  // arrow / crossbow bolt flying from a to b (o.tail: a lightning streak trailing behind it, Forked Volley's arrows)
+  // arrow / crossbow bolt flying from a to b (o.tail: a lightning streak trailing behind it, Forked Volley's arrows); returns it
   arrow(from, to, heavy = false, col = 0xffe2a0, el = null, o = null) {
     const len = heavy ? 0.9 : 0.7;
     const m = shared(new THREE.Mesh(ARROW.shaft[heavy ? 1 : 0], ARROW.shaftMat)); this.scene.add(m);
@@ -165,6 +165,7 @@ export class Effects {
       else if (el) this.trail(m.position, el, heavy);
       else if (heavy || Math.random() < 0.5) this.add.spawn(m.position.x, m.position.y, m.position.z, 0, 0, 0, 0.25, heavy ? 0.25 : 0.12, 0.02, [c.r, c.g, c.b, 0.8], [c.r, c.g, c.b, 0]); },
       onEnd: () => FIRE ? this.fire.hit(to, heavy) : el ? this.impact(to, el, heavy) : this.sparks(to, heavy ? 12 : 5) });
+    return m;
   }
   // what an element arrow leaves behind in flight
   trail(p, el, heavy) {
@@ -383,7 +384,7 @@ export class Effects {
     }
   }
   // ongoing statuses, called every frame while one is on: embers, dull green drips, frost motes
-  statusTick(p, flags, dt, body) {   // body: [label height, half-width, height] of the creature (BODY in main.js)
+  statusTick(p, flags, dt, body, sk = 1) {   // body: [label height, half-width, height] of the creature (BODY in main.js); sk: Shock stacks
     const on = rate => Math.random() < rate * dt;
     if (flags & 1 && DARK) this.fire.body(p, body?.[1] ?? 0.55, body?.[2] ?? 1.8, dt);   // flames licking up it
     else if (flags & 1) { if (on(26)) this.add.spawn(p.x + R(-0.25, 0.25), R(0.4, 1.6), p.z + R(-0.25, 0.25), R(-0.2, 0.2), R(0.8, 1.8), R(-0.2, 0.2), R(0.35, 0.7), R(0.18, 0.3), 0.04, [1, 0.6, 0.2, 0.85], [0.8, 0.12, 0.02, 0]);
@@ -391,6 +392,7 @@ export class Effects {
     if (flags & 2 && on(9)) this.norm.spawn(p.x + R(-0.25, 0.25), R(0.6, 1.5), p.z + R(-0.25, 0.25), R(-0.1, 0.1), R(-0.4, 0), R(-0.1, 0.1), R(0.5, 0.9), R(0.07, 0.12), 0.03, [0.6, 0.64, 0.22, 0.85], [0.42, 0.46, 0.14, 0], 5);
     if (flags & 16 && DARK) this.light.markTick(p, body, dt);   // the rune over it, arcs crawling over it (lightning.js)
     else if (flags & 16 && on(14)) { const a = performance.now() / 300 + Math.random() * 0.4; this.add.spawn(p.x + Math.cos(a) * 0.45, 2.25, p.z + Math.sin(a) * 0.45, 0, 0.1, 0, R(0.3, 0.5), 0.12, 0.04, [0.75, 0.82, 1, 1], [0.5, 0.6, 1, 0]); }
+    if (flags & 32 && DARK) this.light.shockTick(p, body, dt, sk);   // Forked Volley's Shock (lightning.js)
     if (flags & 4 && on(10)) this.norm.spawn(p.x + R(-0.35, 0.35), R(0.2, 1.7), p.z + R(-0.35, 0.35), R(-0.1, 0.1), R(-0.15, 0.1), R(-0.1, 0.1), R(0.7, 1.2), R(0.05, 0.09), 0.02, [0.84, 0.9, 0.93, 0.8], [0.8, 0.86, 0.9, 0]);
   }
   sparkle(pos, col) { const c = new THREE.Color(col); for (let i = 0; i < 18; i++) this.add.spawn(pos.x, 0.3, pos.z, R(-1, 1), R(1, 3), R(-1, 1), R(0.4, 0.8), 0.15, 0.03, [c.r, c.g, c.b, 1], [c.r, c.g, c.b, 0], 3); }

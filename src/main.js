@@ -925,7 +925,7 @@ function frame(now = performance.now()) {
       else { const k = 1 / 0.7; v.ice = new THREE.Mesh(ICE_GEO, ICE_MAT); v.ice.userData.sharedMat = true; v.ice.scale.set(br * 1.2 * k, bh * 0.58 * k, br * 1.2 * k); v.ice.position.y = bh * 0.5; } // ICE_GEO has a radius of 0.7
       v.ice.visible = false; v.c.root.add(v.ice); }
     if (v.ice && v.ice.visible !== frozen) { v.ice.visible = frozen; if (!frozen && DARK && v.zone === myZone) { fx.frost.thaw(v.c.root.position, br, bh); snd.play('shatter', v, { gain: 0.55 }); } }   // the ice breaks off as it thaws (or dies)
-    if (v.d.fx && v.d.hp > 0 && v.zone === myZone) fx.statusTick(v.c.root.position, v.d.fx, dt, BODY[v.d.k] || BODY.default);
+    if (v.d.fx && v.d.hp > 0 && v.zone === myZone) fx.statusTick(v.c.root.position, v.d.fx, dt, BODY[v.d.k] || BODY.default, v.d.sk);
     if (v.d.bf?.length && v.d.hp > 0 && v.zone === myZone) for (const b of v.d.bf) if (ACTIVE[b]?.el) fx.buffAura(v.c.root.position, ACTIVE[b].el, dt);
     const wardOn = !!(v.d.hp > 0 && v.d.bf?.some(b => ACTIVE[b]?.ward));   // Frost Ward: a coat of ice on the Meshy archer, shattering off him when it ends
     if (v.wardOn && !wardOn && DARK && v.zone === myZone) { fx.frost.shards(headPos(v, 1.0), new THREE.Vector3(1, 0, 0), 1.6, Math.PI, 18); snd.play('shatter', v, { gain: 0.6 }); }
