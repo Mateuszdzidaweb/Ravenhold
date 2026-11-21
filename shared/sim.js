@@ -206,7 +206,7 @@ export class Sim {
     if (p.leap) {
       const L = p.leap; L.t += dt; const k = Math.min(1, L.t / L.dur);
       p.x = L.fx + (L.tx - L.fx) * k; p.z = L.fz + (L.tz - L.fz) * k; p.state = 'leap';
-      if (k >= 1) { p.leap = null; for (const t of this.hitTargets(p, p.x, p.z, L.r)) { const h = this.rollHit(p, L.mult); this.damage(t, h.dmg, p, h.crit); } this.events.push({ e: 'land', id: p.id }); }
+      if (k >= 1) { p.leap = null; if (L.el === 'fire') this.fireAt(p, p.x, p.z, L.r); for (const t of this.hitTargets(p, p.x, p.z, L.r)) { const h = this.rollHit(p, L.mult); this.damage(t, h.dmg, p, h.crit, L.src); if (L.imb) this.imbue(p, t, h.dmg, h.dmg, L.imb); } this.events.push({ e: 'land', id: p.id, ...(L.src && { r: +L.r.toFixed(1), el: L.el }) }); }   // (src, imb, el, r: a Comet gem's Flame Vault lands in a burst of fire, combat.js)
       return;
     }
 
@@ -311,6 +311,7 @@ export class Sim {
     }
     if (e.temp && !e.aggro && (e.idleT = (e.idleT || 0) + dt) > RIFT.fade) { this.ents.delete(e.id); return; } else if (e.aggro) e.idleT = 0;   // a wave creature left alone goes back into the rift
     const slow = this.slowOf(e); e.atkCd = Math.max(0, e.atkCd - dt * (1 - slow));
+    if (e.pull) { const P = e.pull, k = Math.min(1, dt / P.t); e.x += (P.x - e.x) * k; e.z += (P.z - e.z) * k; if ((P.t -= dt) <= 0) e.pull = null; return; }   // dragged in by a Vortex gem's Frost Nova (combat.js vortex): slides to its spot, then goes on
     if (e.fx?.frz > 0) { e.state = 'frozen'; return; } // frozen solid: no moving, no swinging
     const d = e.def;
     if (!e.aggro && !e.returning) {

@@ -3,8 +3,9 @@
 // them back. Prints a line per check and fails if any is wrong.
 import { Sim, TICK } from '../shared/sim.js';
 import { ACTIVE, PATH_LEVELS } from '../shared/skills.js';
-import { GEMS, FRENZY, DEV_PRICE, CHAIN, CHARGE, RAIN, SALVO, devStock, genGem, genSocket, gemMods, NO_GEMS } from '../shared/gems.js';
+import { GEMS, FRENZY, DEV_PRICE, CHAIN, CHARGE, RAIN, SALVO, COMET, MIASMA, VORTEX, devStock, genGem, genSocket, gemMods, NO_GEMS } from '../shared/gems.js';
 import { POTION_TIERS, buyPrice } from '../shared/items.js';
+import { skillMult } from '../shared/skills.js';
 import { VENDORS } from '../shared/world.js';
 
 let bad = 0;
@@ -132,6 +133,51 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   const sim2 = new Sim(); const q = sim2.addPlayer('p2', 'T', 0, 'archer', save); ok(q.gems.larrow?.[0]?.base === 'gem_rain' && !q.gems.rod && q.inv.some(it => it?.base === 'gem_pierce'), 'a saved gem that does not fit its skill goes to the bag');
   ok(q.gems.larrow?.[1]?.base === 'gem_charge' && q.gems.larrow[1].g === 3 && q.inv.some(it => it?.base === 'gem_potency' && it.g === 2) && !q.inv.some(it => it?.base === 'gem_ember'), 'old gem kinds in a save become what replaced them (Crystal -> Charge, Ember -> Potency)');
 }
+// ---- the signature gems (shared/gems.js): each fits one skill and remakes it
+{ const T = setup([[0, 8], [1.3, 4.5], [-1.3, 11.5], [2, 8]], { power: 1, larrow: 5, rod: 5 }); const { sim, p, foes } = T; Object.assign(p.skills, { blizzard: 5, meteor: 5, vault: 5, nova: 5, gas: 5 }); sim.recalc(p);   // f0 midway between a Tether pair of rods at 5 and 11 m, a decoy by each rod (struck instead of f0; 1.3 m off the line, out of the tether's 0.9), f3 2 m off the line
+  const run = (n, keep = true) => { const ev = []; for (let i = 0; i < n; i++) { if (keep) T.hold(); sim.tick(TICK); ev.push(...sim.snapshot().ev); } return ev; }, reset = () => { T.fix(); p.S.elDmg = {}; for (const f of foes) { f.hp = f.maxHp; f.fx = null; f.pull = null; } p.cds = {}; sim.zones.splice(0); }, taken = i => foes[i].maxHp - foes[i].hp, d = f => Math.hypot(f.x - p.x, f.z - p.z);
+  const place = (...at) => { at.forEach(([x, z], i) => { foes[i].home = { x: p.x + x, z: p.z + z }; }); T.hold(); };
+  // the fit: one skill each
+  T.socket('larrow', 1); const ti = T.gem('tether'); sim.handle('p1', { t: 'gem', op: 'set', s: 'larrow', i: ti, k: 0 }); ok(p.inv[ti] && !p.gems.larrow?.[0], 'a Tether gem fits Storm Rod only: refused on Lightning Arrow', T.denied().at(-1));
+  // Tether: two rods at a time, a line of lightning between them
+  T.socket('rod', 1); const rods = () => sim.zones.filter(z => z.k === 'rod'), rodAt = z => { reset(); sim.handle('p1', { t: 'cast', s: 'rod', x: p.x, z: p.z + z }); return run(16); };
+  rodAt(3); p.cds = {}; sim.handle('p1', { t: 'cast', s: 'rod', x: p.x, z: p.z + 12 }); run(16); ok(rods().length === 1, 'Storm Rod alone: the second rod replaces the first');
+  const rodImb = ACTIVE.rod.imbue; ACTIVE.rod.imbue = {};   // (its own arcs off: they would land on anyone)
+  T.set('rod', 0, 'tether'); rodAt(11); for (const f of foes) f.hp = f.maxHp; const tv = run(48); ACTIVE.rod.imbue = rodImb; const rodZ = rods().map(z => (z.z - p.z).toFixed(1)).join(' ');
+  const nT = tv.filter(e => e.e === 'tether').length, strike = 100 * skillMult('rod', 5);
+  ok(rods().length === 2 && nT > 0 && near(taken(0), nT * strike * 0.7, 0.01) && taken(3) === 0, 'Tether III: one cast plants two rods, the second 6 m back; the line between them hits the enemy midway for 70% of a strike each pulse, not the one 2 m off it', `rods ${rods().length} at ${rodZ} m, tethers ${nT}, midway ${taken(0)} vs ${(nT * strike * 0.7).toFixed(1)}, beside ${taken(3)}`);
+  // Mantle: the Blizzard round the archer, following them, freezing sooner
+  T.socket('blizzard', 1); T.set('blizzard', 0, 'mantle'); reset(); place([1, 1], [0, 20], [0, 21], [0, 22]); sim.handle('p1', { t: 'cast', s: 'blizzard', x: p.x, z: p.z + 10 }); run(8);
+  const bz = sim.zones.find(z => z.k === 'blizzard'); ok(bz?.on && bz.follow === 'p1' && Math.hypot(bz.x - p.x, bz.z - p.z) < 0.01 && bz.freezeAfter === 1.6, 'Mantle III: the Blizzard opens on the archer, not where they aimed, freezing after 1.6 s', bz ? `at ${Math.hypot(bz.x - p.x, bz.z - p.z).toFixed(2)} m, freezeAfter ${bz.freezeAfter}` : 'no blizzard');
+  p.x += 1; foes[0].home.x += 1; run(2); ok(bz.x === p.x && bz.z === p.z, 'it keeps over the archer as they move');
+  run(14); const frzEarly = foes[0].fx?.frz > 0; run(12); ok(!frzEarly && foes[0].fx?.frz > 0, 'an enemy inside freezes after 1.6 s (not yet at 1.2 s)', `early ${frzEarly}, frozen ${foes[0].fx?.frz > 0}`);
+  // Shower: five smaller meteors round the spot
+  T.socket('meteor', 1); const aft = ACTIVE.meteor.after, mImb = ACTIVE.meteor.imbue; ACTIVE.meteor.after = undefined; ACTIVE.meteor.imbue = {}; reset();   /* (no burning ground, no burns: the hits alone) */ place([0, 7.5], [0, 20], [0, 21], [0, 22]); const at = { x: foes[0].home.x, z: foes[0].home.z };
+  const m0 = T.cast('meteor', at); run(10); const mb = taken(0); ok(mb > 0 && m0.ev.find(e => e.e === 'skill')?.pts == null, 'Meteor Arrow alone: one meteor', `${mb}`);
+  T.set('meteor', 0, 'shower'); reset(); const sh = T.cast('meteor', at); run(16); const pts = sh.ev.find(e => e.e === 'skill')?.pts;
+  ok(pts?.length === 5 && near(taken(0), mb * 5 * 0.4, 0.02), 'Shower III: five meteors of 40%, all on the enemy at the spot', `${pts?.length} meteors, ${taken(0)} vs ${(mb * 2).toFixed(1)}`);
+  ACTIVE.meteor.after = aft; ACTIVE.meteor.imbue = mImb; reset(); T.cast('meteor', at); run(16); ok(sim.zones.filter(z => z.k === 'fire').length === 1, 'one patch of burning ground under the first meteor');
+  // Comet: the vault lands in a burst of fire
+  T.socket('vault', 1); reset(); const x0 = p.x, z0 = p.z; place([0, 7], [0, 13], [0, 20], [0, 21]); sim.handle('p1', { t: 'cast', s: 'vault', x: p.x, z: p.z + 6 }); run(16);
+  const landed = Math.hypot(p.x - x0, p.z - z0 - 6) < 0.3; ok(landed && taken(0) === 0, 'Flame Vault alone: the landing hurts no one', `landed ${landed}, ${taken(0)}`); p.x = x0; p.z = z0;
+  T.set('vault', 0, 'comet'); reset(); sim.handle('p1', { t: 'cast', s: 'vault', x: p.x, z: p.z + 6 }); const lv = run(16); const want = skillMult('vault', 5) / ACTIVE.vault.mult * 1.2 * 100;
+  ok(near(taken(0), want, 0.02) && foes[0].fx?.ign && taken(1) === 0 && lv.some(e => e.e === 'land' && e.r === COMET.r && e.el === 'fire'), 'Comet III: 120% weapon damage (at the vault\'s rank) within 3 m of the landing, alight; 7 m off, nothing', `${taken(0)} vs ${want.toFixed(1)}, ign ${!!foes[0].fx?.ign}, far ${taken(1)}`); p.x = x0; p.z = z0;
+  // Vortex: the nova drags them in first (nothing holds them in place for this one)
+  T.socket('nova', 1); reset(); place([0, 6.5], [6.5, 0], [0, 12], [-6.5, 0]); foes[3].def = { ...foes[3].def, boss: true }; sim.handle('p1', { t: 'cast', s: 'nova' }); run(14, false);
+  ok(foes.every((f, i) => taken(i) === 0) && near(d(foes[0]), 6.5, 0.01), 'Frost Nova alone: those 6.5 m off are out of its 4.5 m and stay put', foes.map(f => d(f).toFixed(1)).join(' '));
+  T.set('nova', 0, 'vortex'); reset(); T.hold(); sim.handle('p1', { t: 'cast', s: 'nova' }); const vv = run(7, false); const pulled = [d(foes[0]), d(foes[1]), d(foes[2]), d(foes[3])]; run(8, false);
+  ok(near(pulled[0], VORTEX.at, 0.05) && near(pulled[1], VORTEX.at, 0.05) && taken(0) > 0 && taken(1) > 0 && pulled[2] > 11 && taken(2) === 0 && near(pulled[3], 6.5, 0.01) && taken(3) === 0 && vv.some(e => e.e === 'vortex' && e.r === 9), 'Vortex III: those within 9 m dragged to 1.4 m and hit; the boss and the one at 12 m untouched', `at ${pulled.map(x => x.toFixed(1)).join(' ')} m, hit ${foes.map((f, i) => taken(i)).join(' ')}`);
+  foes[3].def = { ...foes[3].def, boss: false };
+  // Miasma: a death in the cloud makes another cloud
+  T.socket('gas', 1); T.set('gas', 0, 'miasma'); reset(); place([0, 6], [1, 6], [-1, 6], [0, 12]); for (const f of foes) { f.xp = 0; f.def = { ...f.def, noLoot: true }; }
+  sim.handle('p1', { t: 'cast', s: 'gas', x: p.x, z: p.z + 6 }); run(16); const gas = () => sim.zones.filter(z => z.k === 'gas'), g0 = gas()[0]; ok(g0?.on && gas().length === 1, 'Gas Arrow: one cloud');
+  const kill = i => { foes[i].hp = 1; sim.damage(foes[i], 5, p, false, 'gas'); return run(8); };
+  const mv = kill(0); ok(gas().length === 2 && near(gas()[1].r, g0.r * MIASMA.r, 0.01) && near(gas()[1].mult, g0.mult, 0.001) && gas()[1].depth === 1 && gas()[1].t <= MIASMA.dur && mv.some(e => e.e === 'boom' && e.el === 'gas'), 'Miasma III: an enemy dying in the cloud leaves a cloud as strong where it stood, three quarters the size, for 3 s', `clouds ${gas().length}`);
+  kill(1); kill(2); ok(gas().length === 4 && g0.kids === 2 && gas()[3].depth === 2, 'two more deaths: the first cloud\'s second child, then a child of a child (two from each cloud, two deep)', `clouds ${gas().length}, kids ${g0.kids}, depths ${gas().map(z => z.depth || 0).join(' ')}`);
+  kill(3); ok(gas().length === 4, 'a death outside every cloud makes none');
+  const sv = sim.serialize(p); sv.gems.larrow = [genGem('tether', 2), null]; const q2 = new Sim().addPlayer('p3', 'T', 0, 'archer', sv); ok(!q2.gems.larrow && q2.inv.some(it => it?.base === 'gem_tether'), 'a saved signature gem on the wrong skill goes to the bag');
+}
+
 // ---- a dev server's test stock: Mira sells both sockets and every gem for DEV_PRICE gold; a real server sells none of it
 { const T = setup(); const { sim, p } = T; const M = VENDORS.find(v => v.id === 'herbalist'); p.zone = 'town'; p.x = M.x + 1; p.z = M.z; p.gold = 100;
   const POTS = POTION_TIERS.length * 2, list = devStock(), buy = i => sim.handle('p1', { t: 'inv', op: 'buy', v: 'herbalist', i });

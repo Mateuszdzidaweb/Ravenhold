@@ -5,7 +5,7 @@ import { DUNGEONS } from '../dungeon.js';
 import { LEGENDARIES, OURO, rollLoot } from '../items.js';
 import { walkable } from '../path.js';
 import { ACTIVE, MASTERY, STAMINA, TALENT, aimOf, armourDR, maxRank, rankReq, skillMult, skillRadius } from '../skills.js';
-import { CHAIN, CHARGE, CHARGE_IMB, ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS, PIERCE_W, POTENCY, RAIN, SALVO, TEMPO } from '../gems.js';
+import { CHAIN, CHARGE, CHARGE_IMB, ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS, PIERCE_W, POTENCY, RAIN, SALVO, TEMPO, TETHER, SHOWER, COMET, VORTEX, MIASMA } from '../gems.js';
 import { ARROW_KINDS, BAR_KEYS, COLOSSUS, ELEM_K, MARK_ARC, MATRON_SHIELD, NO_PROC, RESPAWN, SRC_EL, dist, rankOf, rnd } from './common.js';
 
 export class CombatPart {
@@ -25,6 +25,7 @@ export class CombatPart {
     const aim = aimOf(s);
     if (aim === 'self') return this.fire(p, s, null, null);
     if (aim === 'ground') {
+      if (S.kind === 'zone' && p.G?.[s]?.mantle) return this.fire(p, s, null, { x: p.x, z: p.z });   // a Mantle gem's Blizzard: round the archer, wherever they aimed
       // a spot on the ground; sent an enemy instead (or nothing), aim where that enemy (or your target) stands
       let x = +m.x, z = +m.z;
       if (!Number.isFinite(x) || !Number.isFinite(z)) { let t = this.ents.get(m.id || p.lastTarget); if (!this.canHurt(p, t)) t = this.nearestFoe(p, S.range + 2); if (!t) return this.events.push({ e: 'deny', id: p.id, msg: 'No target' }); x = t.x; z = t.z; }
@@ -123,21 +124,31 @@ export class CombatPart {
       for (const o of this.ents.values()) { if (!this.canHurt(p, o)) continue; const dx = o.x - p.x, dz = o.z - p.z, along = dx * sa + dz * ca, off = Math.abs(dx * ca - dz * sa);
         if (along > 0 && along < S.len * G.area && off < S.width) p.hitQ.push({ t: 0.15 + along / 36, tid: o.id, ...this.rollHit(p, mult), any: true, src: s }); }
       if (S.el === 'fire') { const D = p.dg && this.dungeons.get(p.dg); if (D?.ob) for (const B of DUNGEONS[D.key].braziers) { const dx = B.x - p.x, dz = B.z - p.z, along = dx * sa + dz * ca; if (along > 0 && along < S.len && Math.abs(dx * ca - dz * sa) < S.width + 0.6) this.fireAt(p, B.x, B.z, 0); } }   // a burning arrow through a brazier lights it
-    } else if (S.kind === 'zone') this.spawnZone(p, s, pos.x, pos.z, mult, Math.hypot(pos.x - p.x, pos.z - p.z) / 30 + 0.2);
+    } else if (S.kind === 'zone') {
+      const dly = G.mantle ? 0.2 : Math.hypot(pos.x - p.x, pos.z - p.z) / 30 + 0.2; this.spawnZone(p, s, pos.x, pos.z, mult, dly);   // (a Mantle gem: on the spot, no throw)
+      if (G.tether && S.zone.k === 'rod') { const dx = p.x - pos.x, dz = p.z - pos.z, d = Math.hypot(dx, dz), k = Math.min(1, TETHER.gap / (d || 1)); this.spawnZone(p, s, pos.x + dx * k, pos.z + dz * k, mult, dly + 0.15); }   // a Tether gem: a second rod TETHER.gap m back towards the archer (at the archer if nearer); the line between them: tether()
+    }
     else if (S.kind === 'orb') { // Ball Lightning drifts from the archer towards the target
       const a = Math.atan2(t.x - p.x, t.z - p.z), v = S.zone.speed;
       this.spawnZone(p, s, p.x + Math.sin(a), p.z + Math.cos(a), mult, 0.15, S.zone, { vx: Math.sin(a) * v, vz: Math.cos(a) * v });
     }
     else if (S.kind === 'selfAoe') {
-      const hits = S.hits || 1;
-      for (let i = 0; i < hits; i++) for (const e of this.hitTargets(p, p.x, p.z, S.radius * G.area, S.arc ? p.rot : null)) p.hitQ.push({ t: 0.22 + i * 0.25, tid: e.id, ...this.rollHit(p, mult), any: true, src: s });
+      const hits = S.hits || 1, r = S.radius * G.area; let who = this.hitTargets(p, p.x, p.z, r, S.arc ? p.rot : null), t0 = 0.22;
+      if (G.vortex) { who = this.vortex(p, r, G.vortex * G.area); t0 += VORTEX.t; }   // a Vortex gem (Frost Nova): the enemies around are dragged in first, and the nova bursts on all of them
+      for (let i = 0; i < hits; i++) for (const e of who) p.hitQ.push({ t: t0 + i * 0.25, tid: e.id, ...this.rollHit(p, mult), any: true, src: s });
     } else if (S.kind === 'groundAoe') {
       const hits = (S.hits || 1) + (S.hits > 1 ? G.proj : 0), d0 = Math.hypot(pos.x - p.x, pos.z - p.z) / 30;   // (Multiply gem: one more wave)
-      for (let i = 0; i < hits; i++) p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * 0.35, x: pos.x, z: pos.z, r: S.radius * G.area, mult, src: s, after: i === hits - 1 ? S.after : undefined, prime: 1, cast }]);   // prime, cast: a wave's first hit works the Strike gems (sim.js)
+      if (G.shower && S.big) {   // a Shower gem (Meteor Arrow): G.shower smaller meteors, the first on the spot, the rest on a ring round it, SHOWER.gap s apart; the ground burns under the first; ev.pts for the client
+        const a0 = Math.random() * Math.PI * 2, pts = [];
+        for (let i = 0; i < G.shower; i++) { const a = a0 + (i - 1) / (G.shower - 1) * Math.PI * 2, x = i ? pos.x + Math.sin(a) * SHOWER.ring : pos.x, z = i ? pos.z + Math.cos(a) * SHOWER.ring : pos.z; pts.push([+x.toFixed(2), +z.toFixed(2)]);
+          p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * SHOWER.gap, x, z, r: S.radius * SHOWER.r * G.area, mult: mult * G.showerShare, src: s, after: i ? undefined : S.after, prime: i ? 0 : 1, cast }]); }
+        ev.pts = pts;
+      } else for (let i = 0; i < hits; i++) p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * 0.35, x: pos.x, z: pos.z, r: S.radius * G.area, mult, src: s, after: i === hits - 1 ? S.after : undefined, prime: 1, cast }]);   // prime, cast: a wave's first hit works the Strike gems (sim.js)
     } else if (S.kind === 'leap' || S.kind === 'vault') {
       const g = this.grids[p.zone]; let tx = pos.x, tz = pos.z; if (!walkable(g, tx, tz)) { tx = p.x; tz = p.z; }
       if (S.kind === 'vault') this.spawnZone(p, s, p.x, p.z, mult); // fire where you stood
-      p.leap = { fx: p.x, fz: p.z, tx, tz, t: 0, dur: 0.55, mult, r: S.radius || 0 }; p.path = []; p.target = null; p.rot = Math.atan2(tx - p.x, tz - p.z);
+      const comet = S.kind === 'vault' && G.comet;   // a Comet gem (shared/gems.js): you land in a burst of fire, G.comet of weapon damage within COMET.r m, the skill's ignite (sim.js, the landing)
+      p.leap = { fx: p.x, fz: p.z, tx, tz, t: 0, dur: 0.55, mult: comet ? mult / S.mult * G.comet : mult, r: comet ? COMET.r * G.area : S.radius || 0, ...(comet && { src: s, imb: S.imbue, el: S.el }) }; p.path = []; p.target = null; p.rot = Math.atan2(tx - p.x, tz - p.z);
     } else if (S.kind === 'multishot') {
       // Forked Volley (20 Nov 2026, the user: too strong, two arrows instead of a fan of five; then: no splitting off sideways
       // to enemies far apart, only to ones close together, and one enemy can take both): the first arrow at the target; each
@@ -294,6 +305,7 @@ export class CombatPart {
         if (by?.kind === 'player') {
           if (wasChilled && by.S.leg?.blacktide) this.shatter(by, t);   // The Black Tide
           this.killPerks(by, t, src);   // the passive tree's Bloodthirst, Shrapnel and Ricochet
+          this.miasma(by, t);   // a Miasma gem's Gas Arrow: a death in the cloud makes another cloud
           by.kills++; this.giveXp(by, t.xp);
           this.qEvent(by, 'kill', { kind: t.kind }); this.qEvent(by, 'loot', { kind: t.kind, zone: t.zone, x: t.x, z: t.z });
           if (t.def.stone) { this.events.push({ e: 'stonebreak', id: t.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2) }); if (by?.kind === 'player') this.qEvent(by, 'stone', { dk: t.dg ? this.dungeons.get(t.dg)?.key : null }); }
@@ -405,17 +417,19 @@ export class CombatPart {
   }
   // ---- lasting ground skills
   spawnZone(p, s, x, z, mult, delay = 0, Z = ACTIVE[s].zone, move = null) {
-    const keep = { rod: 1, trap: 2 }[Z.k], mine = this.zones.filter(q => q.owner === p.id && q.k === Z.k); // one storm rod and two traps each
+    const G = p.G?.[s] || NO_GEMS, keep = { rod: G.tether ? 2 : 1, trap: 2 }[Z.k], mine = this.zones.filter(q => q.owner === p.id && q.k === Z.k); // one storm rod (a Tether gem's pair) and two traps each
     if (keep) for (const q of mine.slice(0, Math.max(0, mine.length - keep + 1))) { this.events.push({ e: 'zoneend', zid: q.id }); this.zones.splice(this.zones.indexOf(q), 1); }
-    const G = p.G?.[s] || NO_GEMS, r = (Z === ACTIVE[s]?.zone ? skillRadius(s, rankOf(p, s) || 1) : Z.r) * G.area; // a skill's own ground area grows with its rank (rPer), and with a Reach gem
-    this.zones.push({ id: 'z' + this.nextId++, owner: p.id, s, Z, k: Z.k, zone: p.zone, x, z, r, t: Z.dur * G.zoneDur, tick: Z.tick, zaps: (Z.zaps || 0) + G.proj, acc: 0, age: 0, mult, delay, on: false, inside: {}, ...move });
+    const r = (Z === ACTIVE[s]?.zone ? skillRadius(s, rankOf(p, s) || 1) : Z.r) * G.area; // a skill's own ground area grows with its rank (rPer), and with a Reach gem
+    // follow, freezeAfter: a Mantle gem's Blizzard moves with its archer (tickZones) and freezes sooner (zonePulse); move: a drifting orb's speed, a Miasma cloud's radius and depth
+    this.zones.push({ id: 'z' + this.nextId++, owner: p.id, s, Z, k: Z.k, zone: p.zone, x, z, r, t: Z.dur * G.zoneDur, tick: Z.tick, zaps: (Z.zaps || 0) + G.proj, acc: 0, age: 0, mult, delay, on: false, inside: {}, follow: G.mantle ? p.id : undefined, freezeAfter: G.mantle && Z.freezeAfter ? G.mantle : Z.freezeAfter, ...move });
   }
   tickZones(dt) {
     for (let i = this.zones.length - 1; i >= 0; i--) {
       const z = this.zones[i], p = this.ents.get(z.owner), Z = z.Z;
       if (!p) { this.zones.splice(i, 1); this.events.push({ e: 'zoneend', zid: z.id }); continue; }
       if (z.delay > 0) { z.delay -= dt; continue; }
-      if (!z.on) { z.on = true; z.acc = z.tick; this.events.push({ e: 'zone', zid: z.id, k: z.k, zn: z.zone, x: +z.x.toFixed(2), z: +z.z.toFixed(2), r: z.r, dur: z.t, vx: z.vx, vz: z.vz }); }
+      if (z.follow) { const o = this.ents.get(z.follow); if (o && o.zone === z.zone && o.hp > 0) { z.x = o.x; z.z = o.z; } }   // a Mantle gem's Blizzard keeps over its archer
+      if (!z.on) { z.on = true; z.acc = z.tick; this.events.push({ e: 'zone', zid: z.id, k: z.k, zn: z.zone, x: +z.x.toFixed(2), z: +z.z.toFixed(2), r: z.r, dur: z.t, vx: z.vx, vz: z.vz, ...(z.follow && { fo: z.follow }) }); }
       z.t -= dt; z.acc += dt; z.age += dt;
       if (z.vx) { z.x += z.vx * dt; z.z += z.vz * dt; }
       while (z.acc >= z.tick && this.zones[i] === z && z.t > 0) { z.acc -= z.tick; this.zonePulse(p, z, Z); if (z.k === 'fire') this.fireAt(p, z.x, z.z, z.r); }
@@ -431,7 +445,7 @@ export class CombatPart {
     if (z.k === 'rod') { // strikes the nearest enemy
       let best = null, bd = 1e9; for (const o of inside) { const d = Math.hypot(o.x - z.x, o.z - z.z); if (d < bd) { bd = d; best = o; } }
       if (best) { this.events.push({ e: 'arc', x: +z.x.toFixed(2), z: +z.z.toFixed(2), to: best.id }); const h = this.rollHit(p, z.mult); this.damage(best, h.dmg, p, h.crit, z.s); }
-      return;
+      this.tether(p, z); return;
     }
     if (z.k === 'gas') { const avg = (p.S.dmgMin + p.S.dmgMax) / 2; for (const o of inside) this.poison(o, p, avg * z.mult, TALENT.poison.dur); return; }
     if (z.k === 'orb') { // zaps the nearest few
@@ -448,8 +462,41 @@ export class CombatPart {
     }
     for (const o of inside) {
       const h = this.rollHit(p, z.mult); this.damage(o, h.dmg, p, h.crit, z.s);
-      if (Z.freezeAfter && o.hp > 0 && (z.inside[o.id] = (z.inside[o.id] || 0) + z.tick) >= Z.freezeAfter) { this.freeze(o, Z.freeze || 1); z.inside[o.id] = 0; }
+      if (z.freezeAfter && o.hp > 0 && (z.inside[o.id] = (z.inside[o.id] || 0) + z.tick) >= z.freezeAfter) { this.freeze(o, Z.freeze || 1); z.inside[o.id] = 0; }
     }
+  }
+  // ---- the signature gems (shared/gems.js: one skill each)
+  // Tether on Storm Rod: a cast plants two rods (fire; spawnZone keeps two), and on the newer one's pulse a line of lightning between them,
+  // G.tether of a strike to every enemy within TETHER.w m of it (rods up to TETHER.reach m apart; the 'tether' event)
+  tether(p, z) {
+    const G = p.G?.[z.s]; if (!G?.tether) return;
+    const o = this.zones.find(q => q !== z && q.owner === p.id && q.k === 'rod' && q.on && q.zone === z.zone && this.zones.indexOf(q) < this.zones.indexOf(z) && Math.hypot(q.x - z.x, q.z - z.z) <= TETHER.reach); if (!o) return;
+    const dx = o.x - z.x, dz = o.z - z.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
+    for (const t of this.hitTargets(p, (z.x + o.x) / 2, (z.z + o.z) / 2, L / 2 + TETHER.w)) {
+      const ex = t.x - z.x, ez = t.z - z.z, along = ex * ux + ez * uz; if (t.zone !== z.zone || along < -0.2 || along > L + 0.2 || Math.abs(ex * uz - ez * ux) > TETHER.w) continue;
+      const h = this.rollHit(p, z.mult * G.tether); this.damage(t, h.dmg, p, h.crit, z.s);
+    }
+    this.events.push({ e: 'tether', zn: z.zone, x: +z.x.toFixed(2), z: +z.z.toFixed(2), x2: +o.x.toFixed(2), z2: +o.z.toFixed(2) });
+  }
+  // Vortex on Frost Nova: every enemy within reach m is dragged to VORTEX.at m from the archer over VORTEX.t s (sim.js
+  // tickEnemy slides them; not bosses, nor things that stand still, nor players, nor onto rock); returns who the nova hits:
+  // the dragged, and whoever was within its radius r anyway
+  vortex(p, r, reach) {
+    const who = this.hitTargets(p, p.x, p.z, reach), g = this.grids[p.zone];
+    for (const e of who) {
+      const d = Math.hypot(e.x - p.x, e.z - p.z); if (e.kind === 'player' || e.def?.boss || e.def?.still || d <= VORTEX.at) continue;
+      const k = VORTEX.at / d, x = p.x + (e.x - p.x) * k, z = p.z + (e.z - p.z) * k; if (walkable(g, x, z)) { e.pull = { x, z, t: VORTEX.t }; e.path = []; }
+    }
+    this.events.push({ e: 'vortex', id: p.id, r: +reach.toFixed(1) });
+    return who.filter(e => e.pull || Math.hypot(e.x - p.x, e.z - p.z) <= r);
+  }
+  // Miasma on Gas Arrow: an enemy that dies in the cloud bursts into a new, smaller cloud where it stood (G.miasma of the
+  // poison, MIASMA.dur s), up to MIASMA.kids from each cloud and MIASMA.depth clouds deep (damage, on a kill)
+  miasma(p, t) {
+    const z = this.zones.find(q => q.k === 'gas' && q.owner === p.id && q.on && q.zone === t.zone && (q.depth || 0) < MIASMA.depth && (q.kids || 0) < MIASMA.kids && Math.hypot(t.x - q.x, t.z - q.z) <= q.r), G = z && p.G?.[z.s];
+    if (!G?.miasma) return; z.kids = (z.kids || 0) + 1;
+    this.spawnZone(p, z.s, t.x, t.z, z.mult * G.miasma, MIASMA.delay, { ...z.Z, dur: MIASMA.dur }, { r: z.r * MIASMA.r, depth: (z.depth || 0) + 1 });
+    this.events.push({ e: 'boom', x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: 'gas' });
   }
   // Statuses live on the target, capped per target (not per archer), so several players can't stack
   // them past the caps. Players hit in PvP take half damage from burns and poison, half the slow,

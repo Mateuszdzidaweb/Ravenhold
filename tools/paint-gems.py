@@ -47,11 +47,19 @@ GLYPHS = {   # strokes (polylines) and rings in the 640 px frame, over the gem's
   'charge': dict(ring=(322, 320, 74), strokes=[arc(415, 269, 42, 180, 300)] + rays(436, 232, 10, 38, (240, 300, 0))),   # a round charge, its fuse curling off the top right, a spark at its end
   'potency': dict(strokes=[[(322 - hw, y + h), (322, y), (322 + hw, y + h)] for y, hw, h in ((227, 64, 45), (301, 56, 38), (374, 56, 38))]),   # three chevrons rising, the top one larger
   'tempo': dict(strokes=[[(266, 232), (378, 232), (322, 320), (266, 232)], [(266, 408), (378, 408), (322, 320), (266, 408)], [(293, 320), (351, 320)]]),   # an hourglass, a bar across its waist
+  # the signature gems (21 Nov 2026): one skill each
+  'tether': dict(strokes=[[(258, 236), (258, 408)], [(386, 236), (386, 408)], [(258, 300), (300, 326), (344, 296), (386, 322)], [(244, 236), (272, 236)], [(372, 236), (400, 236)]]),   # two rods, a zigzag of lightning between them
+  'mantle': dict(ring=(322, 322, 18), strokes=[arc(322, 320, 60, 150, 420, 20), arc(322, 320, 98, 300, 470, 16)]),                             # a storm wrapped round a point: two arcs curling about it
+  'shower': dict(strokes=sum([[[(x, y), (x - 44, y + 96)], arc(x - 50, y + 108, 11, 0, 360, 12)] for x, y in ((300, 222), (362, 262), (420, 230))], [])),   # three small comets streaking down-left
+  'comet': dict(ring=(292, 352, 36), strokes=[[(318, 326), (416, 228)], [(330, 352), (432, 282)], [(300, 316), (364, 226)]]),                # a round head low left, three tails off to the top right
+  'vortex': dict(strokes=[[(322 + (104 - 90 * i / 70) * math.cos(math.radians(i * 15)), 320 + (104 - 90 * i / 70) * math.sin(math.radians(i * 15))) for i in range(71)]]),   # a spiral winding in
+  'miasma': dict(strokes=[arc(290, 352, 32, 0, 360, 22), arc(356, 338, 40, 0, 360, 24), arc(318, 272, 26, 0, 360, 18)]),                      # three bubbles of gas
 }
 COLS = { 'brutality': '#ff5a4a', 'haste': '#ffd04a', 'thrift': '#4ad8c8', 'reach': '#ffa040', 'multiply': '#b48cff', 'lingering': '#8ed048',
   'executioner': '#c82a3a', 'ambush': '#a8c8ff', 'siphon': '#ff6a9a', 'overcharge': '#5ad2ff', 'echo': '#c8a8ff', 'frenzy': '#ff7a2a',
   'pierce': '#e0d8c0', 'rain': '#6a9ad8', 'salvo': '#c8a868', 'chain': '#8ab4ff', 'blast': '#f06a30',
-  'charge': '#bfe8ff', 'potency': '#ff9a6a', 'tempo': '#e8c870' }
+  'charge': '#bfe8ff', 'potency': '#ff9a6a', 'tempo': '#e8c870',
+  'tether': '#9ac0ff', 'mantle': '#b8d8ec', 'shower': '#ff8a40', 'comet': '#ffb060', 'vortex': '#7ab8e0', 'miasma': '#a8c850' }
 
 def poly(pts, blur=1.2):
   im = Image.new('L', (S, S), 0); ImageDraw.Draw(im).polygon(pts, fill=255)

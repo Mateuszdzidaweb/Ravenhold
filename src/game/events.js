@@ -42,7 +42,7 @@ export function handleEvent(e) {
     case 'gem': if (mine) { game.snd.ui('drop', { rate: e.op === 'unset' ? 0.8 : 1.25, gain: 0.7 });   // sockets and skill gems (shared/gems.js)
       const sk = ACTIVE[e.s]?.name || e.s; game.log(e.op === 'socket' ? `${sk} has ${e.n === 1 ? 'its first' : 'a second'} gem socket.` : e.op === 'set' ? `${game.esc(e.name)} set into ${sk}.` : `${game.esc(e.name)} taken out of ${sk}.`, 'sys'); } break;
     case 'roll': if (v) game.snd.play('roll', v); v?.c.play('roll', 0.42); if (v) game.fx.dust(v.c.root.position); break;
-    case 'land': if (v) { game.snd.play('thump', v, { gain: 0.7, rate: 1.2 }); game.snd.play('rubble', v, { gain: 0.5, rate: 1.1 }); if (game.DARK && v.d.cls === 'archer') { if (v.zone === game.myZone) game.fx.fire.land(game.headPos(v, 0)); if (mine) game.shake = 0.2; break; }   // Flame Vault coming down
+    case 'land': if (v) { game.snd.play('thump', v, { gain: 0.7, rate: 1.2 }); game.snd.play('rubble', v, { gain: 0.5, rate: 1.1 }); if (game.DARK && v.d.cls === 'archer') { if (v.zone === game.myZone) { game.fx.fire.land(game.headPos(v, 0)); if (e.r) { game.fx.fire.burst(game.headPos(v, 0), e.r, true); game.snd.play('fire', v, { gain: 0.8, rate: 0.9 }); } } if (mine) game.shake = e.r ? 0.45 : 0.2; break; }   // Flame Vault coming down (r, el: a Comet gem's burst of fire)
       if (!v.c.skill?.('land')) v.c.play('slam', 0.35); game.fx.shock(game.headPos(v, 0), 3, 0xffb060); if (mine) game.shake = 0.3; } break;
     case 'dodge': if (v) game.floatText(game.headPos(v, 2.2), e.ev ? 'Evaded' : 'Dodge', 'xp'); break;   // ev: Evasion (passive tree)
     case 'laststand': if (v) { game.floatText(game.headPos(v, 2.4), 'Last Stand', 'gold'); game.fx.aura(v.c.root.position, 0xffd27a); } if (mine) { game.snd.ui('magic', { rate: 1.1, gain: 0.8 }); game.log('<b class="gold">Last Stand</b>: you recover a quarter of your life'); } break;
@@ -118,8 +118,15 @@ export function handleEvent(e) {
       if (elS) game.snd.play(elS === 'frost' ? 'icecrack' : elS === 'plain' ? 'thunk' : elS, t, { gain: 0.45, rate: 1.2 }); else if (game.DARK) game.snd.play('zap', t, { gain: 0.55, rate: 0.9 + Math.random() * 0.3 }); else game.snd.play('lightning', t, { gain: 0.5, rate: 1.3 });
       const from = e.x != null ? new THREE.Vector3(e.x, game.fx.zoneTop?.(e.x, e.z) ?? 1.25, e.z) : v ? game.headPos(v, 1.2) : null;
       if (from && elS) { game.fx.streak(from, game.headPos(t, 1.2), EL_ARROW[elS] || 0xffd060, false); game.fx.impact(game.headPos(t, 1.0), elS === 'plain' ? null : elS, false); } else if (from && e.b && game.DARK) game.fx.light.beam(from, game.headPos(t, 1.2)); else if (from) game.fx.arc(from, game.headPos(t, 1.2)); break; }   // b: Lightning Arrow leaping on   // from a Storm Rod's crystal or a Ball Lightning's heart
-    case 'zone': if (e.zn === game.myZone) game.fx.zoneStart(e.zid, e.k, e.x, e.z, e.r, e.dur, e.vx, e.vz); break;
+    case 'zone': if (e.zn === game.myZone) game.fx.zoneStart(e.zid, e.k, e.x, e.z, e.r, e.dur, e.vx, e.vz, e.fo); break;   // fo: it follows that entity (a Mantle gem's Blizzard)
     case 'zoneend': game.fx.zoneEnd(e.zid); break;
+    case 'tether': { if (e.zn !== game.myZone) break;   // a Tether gem's Storm Rods (shared/gems.js): a line of lightning between the two rods, from crystal to crystal
+      const a = new THREE.Vector3(e.x, game.fx.zoneTop?.(e.x, e.z) ?? 1.25, e.z), b = new THREE.Vector3(e.x2, game.fx.zoneTop?.(e.x2, e.z2) ?? 1.25, e.z2), mid = { x: (e.x + e.x2) / 2, z: (e.z + e.z2) / 2 };
+      if (game.DARK) { game.fx.light.beam(a, b); game.fx.light.glow(mid.x, mid.z, 2.2, 0.25, 0.6); } else game.fx.arc(a, b);
+      game.snd.play('zap', mid, { gain: 0.4, rate: 0.8 + Math.random() * 0.2 }); break; }
+    case 'vortex': if (v?.zone === game.myZone) {   // a Vortex gem's Frost Nova: the cold drags everything in: streaks of frost rushing in from all round to the archer
+      const c = game.headPos(v, 0.7); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + Math.random() * 0.3, d = e.r * (0.75 + Math.random() * 0.3); game.fx.streak(new THREE.Vector3(v.x + Math.sin(a) * d, 0.4 + Math.random() * 1.2, v.z + Math.cos(a) * d), c, 0xa8dcff, false); }
+      game.snd.play('gale', v, { gain: 0.8, rate: 1.4 }); if (mine) game.shake = Math.max(game.shake, 0.2); } break;
     case 'boom': { const at2 = new THREE.Vector3(e.x, 0, e.z);
       if (e.el === 'nova') { game.snd.play('freeze', e, { far: 45 }); game.snd.play('shatter', e, { far: 45, gain: 0.7 }); game.fx.shock(at2, e.r || 5, 0xa8dcff); game.fx.iceSpikes(at2, (e.r || 5) * 0.8, 16); game.fx.frost?.wave?.(at2, e.r || 5); break; }   // a frost nova or a crystal burst (the glacier's guardians)
       if (e.el === 'frost' && game.DARK) {   // a Frost Trap springing: a column of ice up the middle, a dome of frost that shatters, crystals round it

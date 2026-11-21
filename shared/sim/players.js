@@ -138,7 +138,7 @@ export class PlayersPart {
     p.sockets = {}; p.gems = {}; const stray = [];
     if (s.sockets && typeof s.sockets === 'object') for (const [k, n] of Object.entries(s.sockets)) if (ACTIVE[k]?.cls === p.cls && num(n, 0, 0, MAX_SOCKETS)) p.sockets[k] = num(n, 0, 0, MAX_SOCKETS);
     if (s.gems && typeof s.gems === 'object') for (const [k, arr] of Object.entries(s.gems)) { if (!Array.isArray(arr)) continue; const ok = ACTIVE[k]?.cls === p.cls && !!p.skills[k], out = [null, null];
-      arr.slice(0, MAX_SOCKETS).forEach((it, i) => { it = migrateGem(it); if (!isGem(it)) return; const g = { ...it, g: num(it.g, 1, 1, 3), qty: 1 }; if (ok && i < (p.sockets[k] | 0) && !out.some(x => x && x.base === g.base) && gemFits(gemId(g), ACTIVE[k]?.kind, ACTIVE[k]?.el) && !(gemFam(g) && gemFam(g) !== 'strike' && out.some(x => x && gemFam(x) === gemFam(g)))) out[i] = g; else stray.push(g); });   // (a gem that doesn't fit the skill any more, or a second shape/element gem: into the bag)
+      arr.slice(0, MAX_SOCKETS).forEach((it, i) => { it = migrateGem(it); if (!isGem(it)) return; const g = { ...it, g: num(it.g, 1, 1, 3), qty: 1 }; if (ok && i < (p.sockets[k] | 0) && !out.some(x => x && x.base === g.base) && gemFits(gemId(g), ACTIVE[k]?.kind, ACTIVE[k]?.el, k) && !(gemFam(g) && gemFam(g) !== 'strike' && out.some(x => x && gemFam(x) === gemFam(g)))) out[i] = g; else stray.push(g); });   // (a gem that doesn't fit the skill any more, or a second shape/element gem: into the bag)
       if (out.some(Boolean)) p.gems[k] = out; }
     for (const g of stray) { const j = p.inv.indexOf(null); if (j >= 0) p.inv[j] = g; }
     p.mastery = masteries(p);

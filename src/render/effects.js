@@ -310,7 +310,7 @@ export class Effects {
   // the height an arc leaves a lasting skill at x, z: a Storm Rod's crystal or a Ball Lightning (null: none there)
   zoneTop(x, z) { if (this.zones) for (const Z of this.zones.values()) { if (Z.k === 'rod' && Math.hypot(Z.x - x, Z.z - z) < 0.6) return 1.45; if (Z.k === 'orb' && Z.mesh && Math.hypot(Z.x - x, Z.z - z) < 1) return Z.mesh.position.y; } return null; }
   // lasting ground skills: shown from the server's 'zone' event until 'zoneend' (or their time runs out)
-  zoneStart(id, k, x, z, r, dur, vx = 0, vz = 0) {
+  zoneStart(id, k, x, z, r, dur, vx = 0, vz = 0, fo = null) {   // fo: the entity it follows (a Mantle gem's Blizzard: tickZones moves it)
     let mesh = null;
     if (k === 'fire' && DARK) this.fire.scorch({ x, z }, r * 1.05, dur + 1, 1.1);   // burnt ground; the flames come in tickZones
     else if (k === 'glacial' || k === 'blizzard' || k === 'fire') { // a disc on the ground: rime for frost, scorch for fire
@@ -328,12 +328,12 @@ export class Effects {
       mesh = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x9ab4ff).multiplyScalar(2.2), transparent: true, opacity: 0.9 })); mesh.position.set(x, 1.1, z); this.scene.add(mesh);
     }
     let cloud = null, hail = null, showAt = 0;
-    if (k === 'blizzard' && DARK) { cloud = this.frost.cloud(x, z, r); this.scene.add(cloud); this.frost.decal({ x, z }, r * 1.05, dur + 1); hail = this.frost.hail(x, z, r); this.scene.add(hail); }
+    if (k === 'blizzard' && DARK) { cloud = this.frost.cloud(x, z, r); this.scene.add(cloud); if (!fo) this.frost.decal({ x, z }, r * 1.05, dur + 1); hail = this.frost.hail(x, z, r); this.scene.add(hail); }   // (no rime under one that moves)
     // the thing is still on its way: the trap tumbling through the air (frost.throwTrap), the orb rising to open the Blizzard (frost.orb)
     // (a Storm Rod: the server announces it once the throw would have arrived, 0.2 s + its distance / 30 after the cast,
     // which is before the hurled rod lands (lightning.throwRod, 0.74 s): it shows when that lands; 0.9 s if no throw was seen)
     if (DARK && (k === 'trap' || k === 'blizzard' || k === 'rod')) { showAt = k === 'trap' ? 0.72 : k === 'rod' ? 0.9 : 1.2; for (const o of [mesh, cloud, hail]) if (o) o.visible = false; }
-    (this.zones ||= new Map()).set(id, { k, x, z, r, t: 0, dur, mesh, vx, vz, cloud, hail, showAt, x0: x, z0: z });
+    (this.zones ||= new Map()).set(id, { k, x, z, r, t: 0, dur, mesh, vx, vz, cloud, hail, showAt, x0: x, z0: z, fo });
   }
   zoneEnd(id) {
     const Z = this.zones?.get(id); if (!Z) return;
@@ -346,6 +346,7 @@ export class Effects {
     for (const [id, Z] of this.zones) {
       Z.t += dt; if (Z.t > Z.dur + 0.5) { this.zoneEnd(id); continue; }
       if (Z.vx || Z.vz) { Z.x += Z.vx * dt; Z.z += Z.vz * dt; Z.mesh?.position.set(Z.x, 1.1 + Math.sin(Z.t * 9) * 0.06, Z.z); }
+      if (Z.fo && this.posOf) { const o = this.posOf(Z.fo); if (o) { const k = 1 - Math.exp(-5 * dt); Z.x += (o.x - Z.x) * k; Z.z += (o.z - Z.z) * k; Z.mesh?.position.set(Z.x, Z.mesh.position.y, Z.z); Z.cloud?.position.set(Z.x, 7, Z.z); Z.hail?.userData.moveTo?.(Z.x, Z.z); } }   // a Mantle gem's Blizzard keeps over its archer (the server moves the real one)
       if (Z.k === 'orb' && DARK && Z.mesh) {   // Ball Lightning: gathering in his hands until the push (the server sends it 0.15 s after the cast; the arms are out 0.45 s in), then sent off to where it really is
         const sp = Math.hypot(Z.vx, Z.vz) || 1, hx = Z.x0 - Z.vx / sp * 0.35, hz = Z.z0 - Z.vz / sp * 0.35, REL = 0.3, end = Math.min(1, Math.max(0, (Z.dur - Z.t) * 5));
         if (Z.t < REL) { Z.mesh.position.set(hx, 1.25, hz); Z.mesh.scale.setScalar(0.25 + 0.35 * Z.t / REL); }

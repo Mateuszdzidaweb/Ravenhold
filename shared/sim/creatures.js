@@ -86,6 +86,7 @@ export class CreaturesPart {
     if (m.c === 'tp') Object.assign(p, { x: +m.x, z: +m.z, path: [] });
     else if (m.c === 'stone') { const st = [...this.ents.values()].filter(e => e.def?.stone && e.zone === p.zone && e.hp > 0).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (st) Object.assign(p, { x: st.x - 6, z: st.z, path: [], target: null }); }   // go to the nearest Rift Stone
     else if (m.c === 'tough') { p.maxHp = p.hp = 50000; }
+    if (m.c === 'cd') { p.cds = {}; p.atkCd = 0; return; }   // every cooldown cleared (a second Storm Rod for the camera, 21 Nov 2026)
     else if (m.c === 'gold') { p.gold += 100000; p.dirty = true; }
     else if (m.c === 'clear') { for (const e of [...this.ents.values()]) if (e.dg && e.dg === p.dg && e.hp > 0 && !e.def?.boss && e.kind !== 'player') this.damage(e, 1e9, p); }
     else if (m.c === 'time') { this.dayShift = (this.dayShift || 0) + ((((+m.h / 24) - this.dayPhase()) % 1 + 1) % 1) * DAY.len; }   // set the hour for everyone

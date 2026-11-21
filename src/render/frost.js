@@ -274,8 +274,9 @@ export class Frost {
   hail(x, z, r, n = 110) {
     const mat = iceMat(0.9), mesh = new THREE.InstancedMesh(SHARD, mat, n); mesh.frustumCulled = false;
     const S = [], q = new THREE.Quaternion(), e = new THREE.Euler(), m4 = new THREE.Matrix4(), sc = new THREE.Vector3(), p = new THREE.Vector3();
-    const spot = s => { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * r; s.x = x + Math.cos(a) * d; s.z = z + Math.sin(a) * d; };
+    const o = { x, z }, spot = s => { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * r; s.x = o.x + Math.cos(a) * d; s.z = o.z + Math.sin(a) * d; };
     for (let i = 0; i < n; i++) { const s = { x: 0, z: 0, y: R(0.2, 7), vy: -R(9, 13), rx: R(0, 6), ry: R(0, 6), wx: R(-9, 9), wy: R(-9, 9), s: R(0.13, 0.24), land: 0 }; spot(s); S.push(s); }
+    mesh.userData.moveTo = (nx, nz) => { o.x = nx; o.z = nz; };   // the storm moved (a Mantle gem's Blizzard): the next shards fall round the new spot
     let acc = 0;
     mesh.userData.tick = (dt, fade) => {
       acc += dt;
