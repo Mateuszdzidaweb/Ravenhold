@@ -112,7 +112,7 @@ export class CombatPart {
       // hits the target, then shatters: shards burst out all round it (within S.burst m) and fly on in a fan behind it
       // (S.cone radians each side of his aim, S.reach m)
       const t0 = travel(t), a = Math.atan2(t.x - p.x, t.z - p.z), cone = S.cone ?? 0.52, reach = S.reach * G.area, burst = (S.burst || 0) * G.area;   // (Reach gem)
-      if (shaped) this.shapedShot(p, s, t, mult, G, shaped, t0, cast); else p.hitQ.push({ t: t0, tid: t.id, ...this.rollHit(p, mult), any: true, src: s });   // (Ice Shot's crystal: the Crystal gem's since 21 Nov 2026, strikeGems)
+      if (shaped) this.shapedShot(p, s, t, mult, G, shaped, t0, cast); else p.hitQ.push({ t: t0, tid: t.id, ...this.rollHit(p, mult), any: true, src: s });   // (Ice Shot's crystal: the Charge gem's since 21 Nov 2026, strikeGems)
       for (const o of this.ents.values()) {
         if (o === t || !this.canHurt(p, o)) continue; const dx = o.x - t.x, dz = o.z - t.z, d = Math.hypot(dx, dz); if (d > Math.max(reach, burst) || d < 0.01) continue;
         const da = Math.abs(((Math.atan2(dx, dz) - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d <= burst || (d <= reach && da < cone)) p.hitQ.push({ t: t0 + d / 40, tid: o.id, ...this.rollHit(p, mult * S.share), any: true, src: s, mult: mult * S.share });
