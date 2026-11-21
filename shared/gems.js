@@ -78,3 +78,9 @@ export function gemDrops(kind, ilvl) {
   if (T.s2 && Math.random() < T.s2) out.push({ item: genSocket(2) });
   return out;
 }
+// A dev server's test stock (21 Nov 2026, the user: "add them to the NPC that sells potions for 10 gold so I can just buy
+// what I want for testing"): on a RAVENHOLD_DEV=1 server Mira the Herbalist also sells both sockets and every gem in every
+// grade, DEV_PRICE gold each, listed after her six bottles (shared/sim/items.js buy; the client lists them when the
+// welcome message says dev). buyPrice (shared/items.js) is DEV_PRICE for gems and sockets: no real shop sells them.
+export const DEV_PRICE = 10;
+export const devStock = () => [genSocket(1), genSocket(2), ...Object.keys(GEMS).flatMap(id => [1, 2, 3].map(g => genGem(id, g)))];

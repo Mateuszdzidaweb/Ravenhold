@@ -4,7 +4,7 @@ import { beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvage
 import { SLOTS, RARITY, BASES, POTIONS, isJewel, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, AFFIXES, itemQuality, qualityTier, canReroll, rerollCost, openAffixSlots } from '../../shared/items.js';
 import { ATTR, armourDR, BRANCHES, TREE_TIP, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
 import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
-import { GEMS, SOCKETS, GRADES, gemId, isGem, isSocketItem, gemDesc, gemGradeName, gemMods, NO_GEMS } from '../../shared/gems.js';
+import { GEMS, SOCKETS, GRADES, DEV_PRICE, devStock, gemId, isGem, isSocketItem, gemDesc, gemGradeName, gemMods, NO_GEMS } from '../../shared/gems.js';
 import { VENDORS } from '../../shared/world.js';
 import { createPreview } from '../render/preview.js';
 import { itemIconUrl } from '../render/item-models.js';
@@ -833,7 +833,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // place in the stock, so a stock that changed meanwhile can't sell you the wrong one.
   const SH = { filter: 'all', sel: null, sellUid: null };
   const SH_F = { gear: [['all', 'All', null], ['weapon', 'Weapons', 'sword1'], ['armour', 'Armour', 'shield'], ['acc', 'Accessories', 'amulet']], potions: [['all', 'All', null], ['hp', 'Healing', 'hp_potion'], ['mp', 'Mana', 'mp_potion']] };
-  const shopKind = it => it.slot === 'potion' ? (it.base === 'hp_potion' ? 'hp' : 'mp') : it.slot === 'weapon' ? 'weapon' : it.slot === 'amulet' || it.slot === 'ring' || it.slot === 'belt' ? 'acc' : 'armour';
+  const shopKind = it => it.slot === 'potion' ? (it.base === 'hp_potion' ? 'hp' : 'mp') : it.slot === 'gem' || it.slot === 'socket' ? 'gem' : it.slot === 'weapon' ? 'weapon' : it.slot === 'amulet' || it.slot === 'ring' || it.slot === 'belt' ? 'acc' : 'armour';
   const SLOT_NAME = { weapon: 'Weapon', offhand: 'Shield', helmet: 'Head', body: 'Body', gloves: 'Hands', boots: 'Feet', amulet: 'Neck', ring: 'Finger', belt: 'Waist', potion: 'Potion' };
   // the selected item against what you wear in its slot: [icon, label, worn, this, difference, decimals]
   function shopRows(it, cur) {
@@ -850,38 +850,40 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   }
   const delta = (d, dec) => d == null ? '' : Math.abs(d) < 1e-9 ? '<i class="d0">±0</i>' : `<i class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(dec)}</i>`;
   function renderShopDark(b, me) {
-    const pots = S.vendor.kind === 'potions', list = pots ? POTION_TIERS.flatMap((T, i) => ['hp_potion', 'mp_potion'].map(x => genPotion(x, 1, i + 1))) : me.vendor || [];
-    const F = SH_F[pots ? 'potions' : 'gear'], shown = list.map((it, i) => ({ it, i })).filter(x => SH.filter === 'all' || shopKind(x.it) === SH.filter);
+    // Mira's six bottles and, on a dev server (S.dev, from the welcome message), her test stock of gem sockets and skill gems, DEV_PRICE gold each (shared/gems.js devStock; 21 Nov 2026)
+    const pots = S.vendor.kind === 'potions', list = pots ? [...POTION_TIERS.flatMap((T, i) => ['hp_potion', 'mp_potion'].map(x => genPotion(x, 1, i + 1))), ...(S.dev ? devStock() : [])] : me.vendor || [];
+    const isTest = it => it.slot === 'gem' || it.slot === 'socket', shopName = it => it.slot === 'gem' ? `${itemName(it)} ${gemGradeName(it)}` : itemName(it);
+    const F = pots ? (S.dev ? [...SH_F.potions, ['gem', 'Gems', null]] : SH_F.potions) : SH_F.gear, shown = list.map((it, i) => ({ it, i })).filter(x => SH.filter === 'all' || shopKind(x.it) === SH.filter);
     const key = x => pots ? x.i : x.it.uid;   // potions are chosen by place (they're made fresh), gear by uid (the stock changes)
     let sel = shown.find(x => key(x) === SH.sel) || shown[0] || null; SH.sel = sel ? key(sel) : null;
-    const locked = it => it.slot === 'potion' ? me.level < it.lvl : !canEquip(it, me.cls, me.level);
+    const locked = it => it.slot === 'potion' ? me.level < it.lvl : isTest(it) ? false : !canEquip(it, me.cls, me.level);
     const card = x => { const it = x.it, price = buyPrice(it), lk = it.slot === 'potion' && me.level < it.lvl;
-      return `<div class="sh-card${sel && key(sel) === key(x) ? ' on' : ''}${lk ? ' locked' : ''}" data-i="${x.i}"><div class="sh-ic">${art(it)}</div><div class="sh-tx"><b style="color:${it.slot === 'potion' ? '#e8dcc0' : RARITY[it.rarity | 0].color}">${esc(itemName(it))}</b>
+      return `<div class="sh-card${sel && key(sel) === key(x) ? ' on' : ''}${lk ? ' locked' : ''}" data-i="${x.i}"><div class="sh-ic">${art(it)}</div><div class="sh-tx"><b style="color:${it.slot === 'potion' ? '#e8dcc0' : RARITY[it.rarity | 0].color}">${esc(shopName(it))}</b>
         <span class="pr${me.gold >= price ? '' : ' bad'}">${icon('gold')}${price.toLocaleString('en-US')}</span>${lk ? `<em class="lv">Level ${it.lvl}</em>` : locked(it) ? `<em class="lv">${it.lvl > me.level ? 'Level ' + it.lvl : it.cls !== 'any' ? CLASSES[it.cls]?.name + ' only' : ''}</em>` : ''}</div></div>`; };
     // the sell area: an item dropped there (still in the bag) shows its price, then Sell
     const sellIt = SH.sellUid && me.inv.find(x => x?.uid === SH.sellUid); if (!sellIt) SH.sellUid = null;
     const sellBox = sellIt ? `<div class="sh-sell has" data-drop="sellzone"><div class="sh-ic">${art(sellIt)}</div><div class="sh-st"><b style="color:${sellIt.slot === 'potion' ? '#e8dcc0' : RARITY[sellIt.rarity | 0].color}">${esc(itemName(sellIt))}</b>
-        <span>${sellIt.slot === 'stone' ? 'Crafting stones can\'t be sold.' : `Sells for ${icon('gold')}<b>${sellPrice(sellIt).toLocaleString('en-US')}</b> gold`}</span></div><div class="sh-sb">${sellIt.slot === 'stone' ? '' : '<button class="sh-sellgo">Sell</button>'}<button class="sh-sellx" title="Put it back">✕</button></div></div>`
+        <span>${sellIt.slot === 'stone' || sellIt.slot === 'socket' ? `${sellIt.slot === 'stone' ? 'Crafting stones' : 'Gem sockets'} can't be sold.` : `Sells for ${icon('gold')}<b>${sellPrice(sellIt).toLocaleString('en-US')}</b> gold`}</span></div><div class="sh-sb">${sellIt.slot === 'stone' || sellIt.slot === 'socket' ? '' : '<button class="sh-sellgo">Sell</button>'}<button class="sh-sellx" title="Put it back">✕</button></div></div>`
       : `<div class="sh-sell" data-drop="sellzone"><img class="pouch" src="/img/shop/pouch.webp" alt="" draggable="false"><div class="sh-st"><b>Sell ${pots ? 'items' : 'equipment'}</b><span>Drag an item from your bag here to see what it's worth. Right-click one to sell it at once.</span></div></div>`;
     // the chosen item
     let side = '<div class="sh-none">Choose an item to see it here.</div>';
-    if (sel) { const it = sel.it, price = buyPrice(it), cur = it.slot !== 'potion' ? me.equip?.[it.slot] : null, q = itemQuality(it), lk = locked(it);
-      const lines = it.slot === 'potion' ? [] : itemLines(it).filter(l => !l.base);
-      const rows = it.slot === 'potion' ? [] : shopRows(it, cur);
-      const potInfo = it.slot === 'potion' ? `<p class="sh-pot">${esc(itemLines(it)[0])}.</p><p class="sh-pot dim">Your belt holds ${beltCap(me.equip, it.base)} ${it.base === 'hp_potion' ? 'healing' : 'mana'} potions. Buying a bigger bottle makes it your size: the potions you find come in it too.${me.ptier?.[it.base] ? ` Your size now: <b>${POTION_TIERS[me.ptier[it.base] - 1].size}</b>.` : ''}</p>` : '';
+    if (sel) { const it = sel.it, price = buyPrice(it), test = isTest(it), cur = it.slot !== 'potion' && !test ? me.equip?.[it.slot] : null, q = test ? null : itemQuality(it), lk = locked(it);
+      const lines = it.slot === 'potion' ? [] : test ? [{ t: it.slot === 'gem' ? gemDesc(it) : SOCKETS[it.base]?.desc || '' }] : itemLines(it).filter(l => !l.base);
+      const rows = it.slot === 'potion' || test ? [] : shopRows(it, cur);
+      const potInfo = it.slot === 'potion' ? `<p class="sh-pot">${esc(itemLines(it)[0].t)}.</p><p class="sh-pot dim">Your belt holds ${beltCap(me.equip, it.base)} ${it.base === 'hp_potion' ? 'healing' : 'mana'} potions. Buying a bigger bottle makes it your size: the potions you find come in it too.${me.ptier?.[it.base] ? ` Your size now: <b>${POTION_TIERS[me.ptier[it.base] - 1].size}</b>.` : ''}</p>` : '';
       const why = it.slot === 'potion' ? (lk ? `Bottles this size from level ${it.lvl}.` : '') : it.cls !== 'any' && it.cls !== me.cls ? `${CLASSES[it.cls]?.name} only: you can't wear it.` : it.lvl > me.level ? `Requires level ${it.lvl}.` : '';
       side = `<div class="sh-show${pots ? ' herb' : ''}"><div class="sh-big">${art(it)}</div></div>
-        <div class="sh-det"><div class="sh-head"><div><h3 style="color:${it.slot === 'potion' ? '#f0e2bc' : RARITY[it.rarity | 0].color}">${esc(itemName(it))}</h3>
-          <p class="sh-kind">${it.slot === 'potion' ? 'Potion' : `<span style="color:${RARITY[it.rarity | 0].color}">${it.set ? 'Set' : RARITY[it.rarity | 0].name}</span> · ${SLOT_NAME[it.slot] || ''} · Level ${it.lvl}`}</p></div>${q != null ? `<span class="sh-q">Quality ${q}%</span>` : ''}</div>
+        <div class="sh-det"><div class="sh-head"><div><h3 style="color:${it.slot === 'potion' ? '#f0e2bc' : RARITY[it.rarity | 0].color}">${esc(shopName(it))}</h3>
+          <p class="sh-kind">${it.slot === 'potion' ? 'Potion' : it.slot === 'gem' ? `Skill gem · Grade ${gemGradeName(it)} · Test stock` : it.slot === 'socket' ? 'Gem socket · Test stock' : `<span style="color:${RARITY[it.rarity | 0].color}">${it.set ? 'Set' : RARITY[it.rarity | 0].name}</span> · ${SLOT_NAME[it.slot] || ''} · Level ${it.lvl}`}</p></div>${q != null ? `<span class="sh-q">Quality ${q}%</span>` : ''}</div>
           ${rows.length ? `<table class="sh-cmp"><tr><th>Stat</th><th>Equipped</th><th>Selected</th></tr>${rows.map(([ic, l, w, v, d, dec]) => `<tr><td>${ic}${l}</td><td>${w}</td><td><b>${v}</b>${delta(d, dec)}</td></tr>`).join('')}</table>` : ''}
           ${lines.length ? `<div class="sh-aff">${lines.map(l => l.special ? `<div class="tleg">${esc(l.t)}</div>` : `<div${l.el ? ` style="color:${ELEMENTS[l.el].col}"` : ''}>${tierTag(l.tier)}${esc(l.t)}</div>`).join('')}</div>` : ''}${potInfo}
           ${why ? `<p class="sh-why">${why}</p>` : ''}
           <div class="sh-price"><span>Price</span><b class="${me.gold >= price ? '' : 'bad'}">${icon('gold')}${price.toLocaleString('en-US')}</b></div>
           <button class="sh-buy"${me.gold >= price && !(it.slot === 'potion' && lk) ? '' : ' disabled'}>${me.gold >= price ? `Buy for ${price.toLocaleString('en-US')} gold` : 'Not enough gold'}</button>
-          <p class="sh-fine">${pots ? 'It goes on your belt.' : 'It goes into your bag.'}${!pots ? ' New stock when you gain a level.' : ''}</p></div>`; }
+          <p class="sh-fine">${it.slot === 'potion' ? 'It goes on your belt.' : test ? 'It goes into your bag. Open Skills (K) and click a socket under a skill to use it. Sold only on a dev server, for testing.' : 'It goes into your bag. New stock when you gain a level.'}</p></div>`; }
     b.innerHTML = (S.vendor.id === 'smith' ? venTabs() : '') + `<div class="sh-main">
       <div class="sh-left">
-        <div class="sh-top"><h3>Merchant stock</h3><span>${pots ? 'Small, Medium and Large bottles' : 'New stock when you gain a level'}</span></div>
+        <div class="sh-top"><h3>Merchant stock</h3><span>${pots ? S.dev ? `Small, Medium and Large bottles · test stock: both sockets and every gem, ${DEV_PRICE} gold each` : 'Small, Medium and Large bottles' : 'New stock when you gain a level'}</span></div>
         <div class="sh-filt">${F.map(([k, t, ic]) => `<button data-f="${k}" class="${SH.filter === k ? 'sel' : ''}">${ic ? icon(ic) : ''}${t}</button>`).join('')}</div>
         <div class="sh-grid">${shown.map(card).join('') || `<p class="sh-empty">${list.length ? 'Nothing of that kind in stock.' : 'Sold out — come back after your next level.'}</p>`}</div>
         ${sellBox}

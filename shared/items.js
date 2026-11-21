@@ -2,7 +2,7 @@
 // Shared by server (authoritative generation) and client (tooltips, icons).
 import POOLS from './maps/affixes.json' with { type: 'json' };
 
-import { gemDrops } from './gems.js';
+import { DEV_PRICE, gemDrops } from './gems.js';
 export const SLOTS = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'ring', 'belt'];
 export const RARITY = [
   { id: 0, name: 'Normal', color: '#d8d4cc', affixes: [1, 1], baseMul: 1.0, affMul: 1.0, value: 1 },
@@ -480,13 +480,13 @@ export function forged(it, up = upOf(it)) {
 export const sellPrice = it => it.slot === 'stone' || it.slot === 'socket' ? 0 : Math.max(1, Math.floor((it.value || 1) * (it.slot === 'potion' ? 0.4 * (it.qty || 1) : 0.25 * (1 + 0.15 * upOf(it)))));
 // gear in the shops costs 2.5 times its value (18 Nov 2026, the user: too cheap; the quests alone paid for a dozen Rares by level 22); potions keep their prices
 export const GEAR_PRICE = 2.5;
-export const buyPrice = it => it.slot === 'potion' ? POTION_TIERS[potionTier(it) - 1].price[it.base] : Math.max(5, Math.round(it.value * GEAR_PRICE));
+export const buyPrice = it => it.slot === 'potion' ? POTION_TIERS[potionTier(it) - 1].price[it.base] : it.slot === 'gem' || it.slot === 'socket' ? DEV_PRICE : Math.max(5, Math.round(it.value * GEAR_PRICE));   // gems and sockets: only a dev server's test stock sells them (shared/gems.js)
 export const canEquip = (it, cls, level) => it && !isStack(it) && (it.cls === 'any' || it.cls === cls) && level >= it.lvl;
 
 // human-readable stat lines for tooltips
 export function itemLines(it) {
   const s = it.stats, L = [], f = forged(it);
-  if (it.slot === 'potion') return [potionDesc(it)];
+  if (it.slot === 'potion') return [{ t: potionDesc(it) }];
   if (it.slot === 'stone') return [{ t: STONES[it.base]?.desc || '' }];
   if (s.dmgMin != null) { L.push({ t: `Damage: ${f.dmgMin}–${f.dmgMax}`, base: true }); L.push({ t: `Attacks per second: ${s.aps.toFixed(2)}`, base: true }); L.push({ t: `Range: ${s.range} m`, base: true }); }
   if (BASES[it.base]?.armor) L.push({ t: `Armour: ${f.armor}`, base: true });

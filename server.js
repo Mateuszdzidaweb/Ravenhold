@@ -250,7 +250,7 @@ wss.on('connection', ws => {
       const p = sim.addPlayer(id, m.name, m.look, m.cls, save);
       const owner = stashOwner(acc, key); if (owner) { sim.attachStash(p, owner, sim.stashes.has(owner) ? null : stashStore.load(owner)); ws.stashOwner = owner; }
       if (key) { ws.saveKey = key; playing.set(key, ws); if (!save) saveOf(ws); }
-      ws.send(JSON.stringify({ t: 'welcome', id, loaded: !!save, name: p.name, cls: p.cls, level: p.level, charId }));
+      ws.send(JSON.stringify({ t: 'welcome', id, loaded: !!save, name: p.name, cls: p.cls, level: p.level, charId, ...(sim.dev && { dev: 1 }) }));   // dev: Mira's test stock is shown (shared/gems.js)
       console.log(`+ ${id} "${p.name}" ${save ? 'loaded (level ' + p.level + ')' : 'new'} (${wss.clients.size} online)`);
       return;
     }

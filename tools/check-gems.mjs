@@ -3,7 +3,9 @@
 // them back. Prints a line per check and fails if any is wrong.
 import { Sim, TICK } from '../shared/sim.js';
 import { ACTIVE, PATH_LEVELS } from '../shared/skills.js';
-import { GEMS, FRENZY, genGem, genSocket, gemMods, NO_GEMS } from '../shared/gems.js';
+import { GEMS, FRENZY, DEV_PRICE, devStock, genGem, genSocket, gemMods, NO_GEMS } from '../shared/gems.js';
+import { POTION_TIERS, buyPrice } from '../shared/items.js';
+import { VENDORS } from '../shared/world.js';
 
 let bad = 0;
 const ok = (c, what, more = '') => { console.log(`${c ? 'ok  ' : 'FAIL'} ${what}${more ? '  (' + more + ')' : ''}`); if (!c) bad++; };
@@ -89,5 +91,16 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   ok(q.G.larrow?.echo === 0.37, 'the mods are rebuilt on load', JSON.stringify(q.G.larrow));
   q.gold = 1e6; const n0 = q.inv.filter(Boolean).length; sim2.handle('p2', { t: 'respec' }); const d = sim2.events.filter(e => e.e === 'deny').map(e => e.msg);
   ok(!q.gems.larrow && q.inv.filter(Boolean).length === n0 + 2 && q.sockets.larrow === 2, 'a tree reset returns the gems to the bag and keeps the sockets', d.join('; '));
+}
+// ---- a dev server's test stock: Mira sells both sockets and every gem for DEV_PRICE gold; a real server sells none of it
+{ const T = setup(); const { sim, p } = T; const M = VENDORS.find(v => v.id === 'herbalist'); p.zone = 'town'; p.x = M.x + 1; p.z = M.z; p.gold = 100;
+  const POTS = POTION_TIERS.length * 2, list = devStock(), buy = i => sim.handle('p1', { t: 'inv', op: 'buy', v: 'herbalist', i });
+  ok(list.length === Object.keys(GEMS).length * 3 + 2 && list.every(it => buyPrice(it) === DEV_PRICE), `the test stock: ${list.length} items at ${DEV_PRICE} gold`);
+  buy(POTS); buy(POTS + 4);   // a Gem Socket I, then Brutality III
+  ok(p.gold === 100 - 2 * DEV_PRICE && p.inv.some(it => it?.base === 'socket1') && p.inv.some(it => it?.base === 'gem_brutality' && it.g === 3), 'bought a Gem Socket I and a Brutality III from Mira for 10 gold each', 'gold ' + p.gold);
+  buy(POTS + list.length); ok(p.gold === 80, 'past the end of the stock: nothing');
+  sim.dev = false; buy(POTS + 3); ok(p.gold === 80 && !p.inv.some(it => it?.base === 'gem_brutality' && it.g === 2), 'a real server sells no test stock');
+  sim.dev = true; p.x += 10; buy(POTS + 3); ok(p.gold === 80, 'not from afar');
+  p.x -= 10; buy(0); ok(p.gold === 80 - POTION_TIERS[0].price.hp_potion && p.inv.some(it => it?.base === 'hp_potion'), 'her bottles still sell as before');
 }
 console.log(bad ? `${bad} check(s) failed` : 'all gem checks passed'); process.exit(bad ? 1 : 0);

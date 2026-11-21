@@ -1,7 +1,7 @@
 // The bag, worn gear, vendors, the forge, salvage, crafting stones, potions and dropping loot.
 // Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
 // and they call each other and the rest of it as before.
-import { MAX_SOCKETS, SOCKET_STACK, isGem, isSocketItem } from '../gems.js';
+import { MAX_SOCKETS, SOCKET_STACK, devStock, isGem, isSocketItem } from '../gems.js';
 import { ACTIVE } from '../skills.js';
 import { baseZone } from '../dungeon.js';
 import { POTION_TIERS, POTION_TIME, SLOTS, STASH_SIZE, STASH_TABS, STASH_TAB_COST, STONES, STONE_STACK, addAffix, affixRoom, affixTier, beltCap, buyPrice, canEquip, canForge, canReroll, canSalvage, canStash, canStone, forgeChance, forgeCost, forgeMats, genPotion, itemName, itemQuality, potionAmount, potionTier, raiseRarity, randomAffixes, removeAffix, rerollAffixes, rerollCost, rerollValues, salvageYield, sellPrice, upOf } from '../items.js';
@@ -77,7 +77,7 @@ export class ItemsPart {
       this.dropLoot(p.zone, p.x + rnd(-0.6, 0.6), p.z + rnd(-0.6, 0.6), { item: A });
     } else if (m.op === 'sell') {
       if (!nearVendor(m.v)) return; const A = p.inv[m.i]; if (!A) return;
-      if (A.slot === 'stone') { this.events.push({ e: 'deny', id: p.id, msg: 'Stones cannot be sold' }); return; }
+      if (A.slot === 'stone' || A.slot === 'socket') { this.events.push({ e: 'deny', id: p.id, msg: `${A.slot === 'stone' ? 'Stones' : 'Gem sockets'} cannot be sold` }); return; }
       p.inv[m.i] = null; p.gold += sellPrice(A); p.dirty = true; this.events.push({ e: 'gold', id: p.id, amt: sellPrice(A), why: 'sold' }); this.qEvent(p, 'sell');
     } else if (m.op === 'forge') {   // Oswin's anvil: pay, roll; success +1, failure -1 (shared/items.js FORGE)
       const deny = msg => this.events.push({ e: 'deny', id: p.id, msg });
@@ -112,8 +112,10 @@ export class ItemsPart {
       this.events.push({ e: 'reroll', id: p.id, from, to: itemQuality(A), name: itemName(A), cost, uid: A.uid });
     } else if (m.op === 'buy') {
       const V = nearVendor(m.v); if (!V) return;
-      // Mira's potions: [Small healing, Small mana, Medium healing, Medium mana, Large healing, Large mana]
-      const tier = V.kind === 'potions' ? (m.i >> 1) + 1 : 0, it = V.kind === 'potions' ? POTION_TIERS[tier - 1] && genPotion(m.i % 2 ? 'mp_potion' : 'hp_potion', 1, tier) : p.vendor[m.i]; if (!it) return;
+      // Mira's potions: [Small healing, Small mana, Medium healing, Medium mana, Large healing, Large mana], and past them,
+      // on a dev server only, her test stock of gem sockets and skill gems (shared/gems.js devStock; 21 Nov 2026)
+      const POTS = POTION_TIERS.length * 2, test = V.kind === 'potions' && m.i >= POTS; if (test && !this.dev) return;
+      const tier = V.kind === 'potions' && !test ? (m.i >> 1) + 1 : 0, it = test ? devStock()[m.i - POTS] : V.kind === 'potions' ? POTION_TIERS[tier - 1] && genPotion(m.i % 2 ? 'mp_potion' : 'hp_potion', 1, tier) : p.vendor[m.i]; if (!it) return;
       if (V.kind !== 'potions' && m.uid != null && it.uid !== m.uid) { this.events.push({ e: 'deny', id: p.id, msg: 'That item has just gone from the stock' }); return; }   // the shop names the item it showed (17 Nov 2026)
       if (tier && p.level < POTION_TIERS[tier - 1].lvl) { this.events.push({ e: 'deny', id: p.id, msg: `${POTION_TIERS[tier - 1].size} bottles from level ${POTION_TIERS[tier - 1].lvl}` }); return; }
       const price = buyPrice(it); if (p.gold < price) { this.events.push({ e: 'deny', id: p.id, msg: 'Not enough gold' }); return; }

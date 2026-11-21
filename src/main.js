@@ -607,7 +607,7 @@ function enterGame(o) {   // from the landing page: { name, cls, look, key (gues
   if (o.key) { myKey = o.key; touchChar(o.key, { last: Date.now() }); }
   net = connect({
     name: o.name, look: o.look | 0, cls: o.cls, key: o.key || null, token: o.token || null, char: o.char || null, create: o.create || null,
-    onWelcome: (id, w) => { myId = id; landing.noteChar(w?.charId);
+    onWelcome: (id, w) => { myId = id; landing.noteChar(w?.charId); ui.state.dev = !!w?.dev;   // a dev server: Mira's shop lists her test stock of gems and sockets (shared/gems.js)
       // ?tp=x,z (and ?dg=key: into a fresh copy of that dungeon first): the map editor's "Play here" (dev servers only; others ignore it)
       const Q = new URLSearchParams(location.search), tp = /^(-?[\d.]+),(-?[\d.]+)$/.exec(Q.get('tp') || ''), dgq = /^[a-z][a-z0-9_]*$/.test(Q.get('dg') || '') ? Q.get('dg') : null;
       if (dgq) setTimeout(() => net.send({ t: 'dev', c: 'dungeon', k: dgq }), 300);
