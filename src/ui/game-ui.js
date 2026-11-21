@@ -4,7 +4,7 @@ import { beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvage
 import { SLOTS, RARITY, BASES, POTIONS, isJewel, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, AFFIXES, itemQuality, qualityTier, canReroll, rerollCost, openAffixSlots } from '../../shared/items.js';
 import { ATTR, armourDR, BRANCHES, TREE_TIP, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
 import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
-import { GEMS, SOCKETS, GRADES, DEV_PRICE, devStock, gemId, isGem, isSocketItem, gemDesc, gemGradeName, gemMods, NO_GEMS } from '../../shared/gems.js';
+import { GEMS, SOCKETS, GRADES, DEV_PRICE, FAM_NAME, devStock, gemFam, gemFits, gemId, gemWhere, isGem, isSocketItem, gemDesc, gemGradeName, gemMods, NO_GEMS } from '../../shared/gems.js';
 import { VENDORS } from '../../shared/world.js';
 import { createPreview } from '../render/preview.js';
 import { itemIconUrl } from '../render/item-models.js';
@@ -252,7 +252,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   const itemTipHtml = (it, mode, cmp = true) => {
     const R = RARITY[it.rarity], me = S.me, B = BASES[it.base], SET = it.set && SETS[it.set];
     const GEM = isGem(it) ? GEMS[gemId(it)] : null, SOCK = isSocketItem(it) ? SOCKETS[it.base] : null;   // skill gems and gem sockets (shared/gems.js)
-    let h = `<div class="tn" style="color:${it.slot === 'stone' ? STONES[it.base]?.col : GEM ? GEM.col : SOCK ? SOCK.col : SET ? SET.color : R.color}">${esc(itemName(it))}${GEM ? ` · Grade ${gemGradeName(it)}` : ''}${it.qty > 1 ? ` ×${it.qty}` : ''}</div><div class="tr">${it.slot === 'potion' ? 'Potion' : it.slot === 'stone' ? `Crafting stone · stacks up to ${STONE_STACK}` : GEM ? 'Skill gem · goes into a skill\'s socket' : SOCK ? 'Gem socket · stacks' : `${SET ? 'Set' : R.name} ${B?.label || ''}`}</div>`;
+    let h = `<div class="tn" style="color:${it.slot === 'stone' ? STONES[it.base]?.col : GEM ? GEM.col : SOCK ? SOCK.col : SET ? SET.color : R.color}">${esc(itemName(it))}${GEM ? ` · Grade ${gemGradeName(it)}` : ''}${it.qty > 1 ? ` ×${it.qty}` : ''}</div><div class="tr">${it.slot === 'potion' ? 'Potion' : it.slot === 'stone' ? `Crafting stone · stacks up to ${STONE_STACK}` : GEM ? GEM.fam ? `${FAM_NAME[GEM.fam]}${GEM.fam !== 'strike' ? ' · one per skill' : ''} · ${gemWhere(gemId(it))}` : 'Skill gem · goes into a skill\'s socket' : SOCK ? 'Gem socket · stacks' : `${SET ? 'Set' : R.name} ${B?.label || ''}`}</div>`;
     if (GEM) h += `<div class="tsep"></div><div class="ta">${esc(gemDesc(it))}</div>`; if (SOCK) h += `<div class="tsep"></div><div class="ta">${esc(SOCK.desc)}</div>`;
     const q = itemQuality(it);
     if (q != null) {   // its quality, and against what you wear in that slot
@@ -402,7 +402,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       else if (it) send({ t: 'gem', op: 'unset', s, k });
       else gemPicker(s, k, e); }); }); }
   function gemPicker(s, k, e) { const me = S.me || {}, held = (me.gems?.[s] || []).filter(Boolean).map(g => g.base), opts = (me.inv || []).map((it, i) => [it, i]).filter(([it]) => isGem(it));
-    imenu.innerHTML = `<div class="imhead">Set a gem into ${esc(ACTIVE[s].name)}</div>` + (opts.length ? opts.map(([it, i]) => `<button data-i="${i}" class="gp"${held.includes(it.base) ? ' disabled' : ''}><img src="/img/items/${it.base}.png" alt=""><span><b style="color:${GEMS[gemId(it)].col}">${esc(itemName(it))} ${gemGradeName(it)}</b><small>${held.includes(it.base) ? 'Already in this skill' : esc(gemDesc(it))}</small></span></button>`).join('') : '<button disabled>No gems in your bag</button>');
+    const fams = new Set((me.gems?.[s] || []).filter(Boolean).map(gemFam)), why = it => held.includes(it.base) ? 'Already in this skill' : !gemFits(gemId(it), ACTIVE[s].kind) ? 'No effect on this skill' : gemFam(it) && gemFam(it) !== 'strike' && fams.has(gemFam(it)) ? `Already has ${gemFam(it) === 'el' ? 'an element' : 'a shape'} gem` : '';   // (transform gems: where they work, one shape and one element a skill)
+    imenu.innerHTML = `<div class="imhead">Set a gem into ${esc(ACTIVE[s].name)}</div>` + (opts.length ? opts.map(([it, i]) => `<button data-i="${i}" class="gp"${why(it) ? ' disabled' : ''}><img src="/img/items/${it.base}.png" alt=""><span><b style="color:${GEMS[gemId(it)].col}">${esc(itemName(it))} ${gemGradeName(it)}</b><small>${why(it) || esc(gemDesc(it))}</small></span></button>`).join('') : '<button disabled>No gems in your bag</button>');
     imenu.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { closeMenu(); send({ t: 'gem', op: 'set', s, i: +b.dataset.i, k }); });
     imenu.style.display = 'block'; const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px'; }
   function gemMenu(it, e, from) { const D = isGem(it) ? GEMS[gemId(it)] : SOCKETS[it.base];

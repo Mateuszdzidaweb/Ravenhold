@@ -5,7 +5,7 @@ import { DUNGEONS } from '../dungeon.js';
 import { LEGENDARIES, OURO, rollLoot } from '../items.js';
 import { walkable } from '../path.js';
 import { ACTIVE, MASTERY, STAMINA, TALENT, aimOf, armourDR, maxRank, rankReq, skillMult, skillRadius } from '../skills.js';
-import { ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS } from '../gems.js';
+import { CHAIN, CRYSTAL, ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS, PIERCE_W, RAIN, SALVO } from '../gems.js';
 import { ARROW_KINDS, BAR_KEYS, COLOSSUS, ELEM_K, MARK_ARC, MATRON_SHIELD, NO_PROC, RESPAWN, SRC_EL, dist, rankOf, rnd } from './common.js';
 
 export class CombatPart {
@@ -73,6 +73,9 @@ export class CombatPart {
   // o.free: an Echo gem's recast (no mana, no cooldown, not counted, no echo of its own)
   fire(p, s, t, pos, o = {}) {
     const S = ACTIVE[s], rank = rankOf(p, s), G = p.G?.[s] || NO_GEMS; let mult = skillMult(s, rank) * G.dmg, ov = false;
+    // the transform gems (shared/gems.js): an Element gem converts the skill (el); a Shape gem changes how a shot is loosed
+    // (shaped, shapedShot); cast numbers this cast for its Strike gems (once a cast); q0: where its hits start in the queue
+    const el = G.el || S.el, shaped = G.shape && (S.kind === 'single' || S.kind === 'cone') ? G.shape : null, cast = p.castN = (p.castN || 0) + 1, q0 = p.hitQ.length;
     // the skill's gems (shared/gems.js): Overcharge doubles every nth cast; Echo queues a free recast; Frenzy stacks attack speed
     if (!o.free && G !== NO_GEMS) {
       if (G.nth) { const N = p.gemN ||= {}; N[s] = (N[s] || 0) + 1; if (N[s] % G.nth === 0) { ov = true; mult *= 2; } }
@@ -85,9 +88,10 @@ export class CombatPart {
     if (!o.free) { p.cds[s] = (S.cd || 0.25) * (1 - (p.S.cdr || 0) / 100) * (S.cd ? G.cd : 1); p.atkCd = 1 / p.S.aps * (S.cd ? 1 : G.cast); } p.dirty = true;   // Spellweaver, Quickened Mind (passive tree); Haste (gem)
     if (p.kind === 'player') this.qEvent(p, 'cast');
     const ev = { e: 'skill', id: p.id, s }; if (t) ev.tid = t.id; if (pos) { ev.x = +pos.x.toFixed(2); ev.z = +pos.z.toFixed(2); } if (ov) ev.ov = 1; if (o.free) ev.echo = 1;
+    if (G.el) ev.el = G.el; if (shaped) { ev.shape = shaped; if (shaped === 'pierce') ev.len = G.len; }   // for the client's effects
     this.events.push(ev);
     const travel = t => p.S.ranged ? dist(p, t) / 32 : 0.25;
-    if (S.kind === 'single') { const h = this.rollHit(p, mult); p.hitQ.push({ t: travel(t), tid: t.id, ...h, any: p.S.ranged || true, src: s, bloom: S.bloom }); if (p.kind === 'player') this.attackExtras(p, t, h, travel(t), s, mult); }
+    if (S.kind === 'single') { if (shaped) this.shapedShot(p, s, t, mult, G, shaped, travel(t), cast); else { const h = this.rollHit(p, mult); p.hitQ.push({ t: travel(t), tid: t.id, ...h, any: p.S.ranged || true, src: s, bloom: S.bloom }); if (p.kind === 'player') this.attackExtras(p, t, h, travel(t), s, mult); } }
     else if (S.kind === 'buff') { p.buffs = p.buffs.filter(b => b.s !== s); const k = 1 + S.per * (rank - 1); p.buffs.push({ s, t: S.dur * G.zoneDur, stats: Object.fromEntries(Object.entries(S.buff).map(([a, v]) => [a, Math.round(v * k)])), imb: S.imbue, ward: S.ward, leech: S.leech }); this.recalc(p); }
     else if (S.kind === 'fork') {
       // the arrow hits its target, then forks to the nearest others (Lightning Arrow) or jumps on from enemy to enemy (Chain Lightning)
@@ -104,14 +108,10 @@ export class CombatPart {
       // hits the target, then shatters: shards burst out all round it (within S.burst m) and fly on in a fan behind it
       // (S.cone radians each side of his aim, S.reach m)
       const t0 = travel(t), a = Math.atan2(t.x - p.x, t.z - p.z), cone = S.cone ?? 0.52, reach = S.reach * G.area, burst = (S.burst || 0) * G.area;   // (Reach gem)
-      p.hitQ.push({ t: t0, tid: t.id, ...this.rollHit(p, mult), any: true, src: s });
-      // now and then an ice crystal grows where it strikes and bursts a moment later (a delayed ground hit, sim.js), freezing
-      const C = S.crystal; if (C && Math.random() * 100 < C.chance) {
-        p.delayed = (p.delayed || []).concat([{ t: t0 + C.delay, x: t.x, z: t.z, r: C.r, mult: mult * C.share, src: 'crystal', frz: C.frz }]);
-        this.events.push({ e: 'crystal', id: p.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), r: C.r, d: +(t0 + C.delay).toFixed(2) }); }
+      if (shaped) this.shapedShot(p, s, t, mult, G, shaped, t0, cast); else p.hitQ.push({ t: t0, tid: t.id, ...this.rollHit(p, mult), any: true, src: s });   // (Ice Shot's crystal: the Crystal gem's since 21 Nov 2026, strikeGems)
       for (const o of this.ents.values()) {
         if (o === t || !this.canHurt(p, o)) continue; const dx = o.x - t.x, dz = o.z - t.z, d = Math.hypot(dx, dz); if (d > Math.max(reach, burst) || d < 0.01) continue;
-        const da = Math.abs(((Math.atan2(dx, dz) - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d <= burst || (d <= reach && da < cone)) p.hitQ.push({ t: t0 + d / 40, tid: o.id, ...this.rollHit(p, mult * S.share), any: true, src: s });
+        const da = Math.abs(((Math.atan2(dx, dz) - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d <= burst || (d <= reach && da < cone)) p.hitQ.push({ t: t0 + d / 40, tid: o.id, ...this.rollHit(p, mult * S.share), any: true, src: s, mult: mult * S.share });
       }
     } else if (S.kind === 'pierce') {
       // passes through every enemy in a line towards the target
@@ -129,7 +129,7 @@ export class CombatPart {
       for (let i = 0; i < hits; i++) for (const e of this.hitTargets(p, p.x, p.z, S.radius * G.area, S.arc ? p.rot : null)) p.hitQ.push({ t: 0.22 + i * 0.25, tid: e.id, ...this.rollHit(p, mult), any: true, src: s });
     } else if (S.kind === 'groundAoe') {
       const hits = (S.hits || 1) + (S.hits > 1 ? G.proj : 0), d0 = Math.hypot(pos.x - p.x, pos.z - p.z) / 30;   // (Multiply gem: one more wave)
-      for (let i = 0; i < hits; i++) p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * 0.35, x: pos.x, z: pos.z, r: S.radius * G.area, mult, src: s, after: i === hits - 1 ? S.after : undefined }]);
+      for (let i = 0; i < hits; i++) p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * 0.35, x: pos.x, z: pos.z, r: S.radius * G.area, mult, src: s, after: i === hits - 1 ? S.after : undefined, prime: 1, cast }]);   // prime, cast: a wave's first hit works the Strike gems (sim.js)
     } else if (S.kind === 'leap' || S.kind === 'vault') {
       const g = this.grids[p.zone]; let tx = pos.x, tz = pos.z; if (!walkable(g, tx, tz)) { tx = p.x; tz = p.z; }
       if (S.kind === 'vault') this.spawnZone(p, s, p.x, p.z, mult); // fire where you stood
@@ -155,8 +155,43 @@ export class CombatPart {
       ev.to = [];
       for (let i = 0; i < S.arrows + G.proj; i++) { const e = pool[i % pool.length]; ev.to.push(e.id); p.hitQ.push({ t: dist(p, e) / 32 + i * 0.09, tid: e.id, ...this.rollHit(p, mult), any: true, src: s, splash: S.splash }); }   // splash: on those next to it (sim.js)
     }
+    // this cast's own hits (not a leap's): marked for the Strike gems (sim.js calls strikeGems when one lands), with the cast's number
+    for (let i = q0; i < p.hitQ.length; i++) { const h = p.hitQ[i]; if (h.src === s && !h.arc) { h.prime = 1; h.cast = cast; h.mult ??= mult; } }
     // a Multiply gem on a single shot (or a cone's or line's first arrow): a second arrow at the target for part of the damage
     if (G.twin && t && (S.kind === 'single' || S.kind === 'cone' || S.kind === 'pierce')) p.hitQ.push({ t: travel(t) + 0.12, tid: t.id, ...this.rollHit(p, mult * G.twin), any: true, src: s });
+  }
+  // a Shape gem's shot (shared/gems.js): the skill's main hit loosed as a line through everything in its way (Pierce), as a
+  // rain of arrows on the target's spot (Rain: ground waves, sim.js) or as three quick arrows (Salvo); the skill's extras (a
+  // cone's shards, its statuses, a bloom) stay as they are
+  shapedShot(p, s, t, mult, G, shape, t0, cast) {
+    const S = ACTIVE[s];
+    if (shape === 'pierce') this.pierceLine(p, t, G.len, PIERCE_W, mult, s);
+    else if (shape === 'rain') for (let i = 0; i < G.waves; i++) (p.delayed ||= []).push({ t: t0 + RAIN.delay + i * RAIN.gap, x: t.x, z: t.z, r: RAIN.r, mult: mult * G.share, src: s, prime: 1, cast });
+    else if (shape === 'salvo') for (let i = 0; i < G.salvo; i++) { const h = this.rollHit(p, mult * G.share); p.hitQ.push({ t: t0 + i * SALVO.gap, tid: t.id, ...h, any: true, src: s, bloom: S.bloom, mult: mult * G.share }); if (!i && p.kind === 'player') this.attackExtras(p, t, h, t0, s, mult * G.share); }
+  }
+  pierceLine(p, t, len, width, mult, s) {   // hits every enemy in a line from p towards t, len m long and width m wide, in the order the arrow reaches them
+    const a = Math.atan2(t.x - p.x, t.z - p.z), sa = Math.sin(a), ca = Math.cos(a);
+    for (const o of this.ents.values()) { if (!this.canHurt(p, o)) continue; const dx = o.x - p.x, dz = o.z - p.z, along = dx * sa + dz * ca, off = Math.abs(dx * ca - dz * sa);
+      if (along > 0 && along < len && off < width) p.hitQ.push({ t: 0.15 + along / 36, tid: o.id, ...this.rollHit(p, mult), any: true, src: s }); }
+  }
+  // a skill's direct hit landed (sim.js: the hits fire() marked prime, and a ground wave's first): its Strike gems (shared/gems.js).
+  // Chain: the cast's first hit leaps on to the nearest enemies, each leap weaker, drawn as a bolt (lightning) or a streak in
+  // the element's colour (the 'arc' event); Crystal: once a cast, an ice crystal grows on the enemy and bursts a moment later
+  // (a delayed ground hit that freezes); Blast: every hit bursts on the enemies round it. None trigger from another gem's hits.
+  strikeGems(p, t, h) {
+    const G = p.G?.[h.src]; if (!G || !(G.chain || G.crystal || G.blast)) return; const el = G.el || ACTIVE[h.src]?.el || null;
+    if (G.chain && p.chainCast !== h.cast) { p.chainCast = h.cast; const hit = new Set([t.id]); let from = t, k = G.chainShare;
+      for (let i = 0; i < G.chain + G.proj; i++) {   // (a Multiply gem: one more leap)
+        let best = null, bd = CHAIN.reach;
+        for (const o of this.ents.values()) if (!hit.has(o.id) && o.zone === t.zone && this.canHurt(p, o)) { const d = dist(o, from); if (d < bd) { bd = d; best = o; } }
+        if (!best) break; hit.add(best.id);
+        p.hitQ.push({ t: 0.08 * (i + 1), tid: best.id, ...this.rollHit(p, h.mult * k), any: true, src: h.src, arc: from.id, bolt: el === 'lightning' ? 1 : 0, el: el || 'plain' });   // el: the client's streak colour ('plain': no element)
+        from = best; k *= G.chainShare; } }
+    if (G.crystal && p.crystalCast !== h.cast && Math.random() * 100 < G.crystal) { p.crystalCast = h.cast;
+      (p.delayed ||= []).push({ t: CRYSTAL.delay, x: t.x, z: t.z, r: CRYSTAL.r, mult: h.mult * CRYSTAL.share, src: 'crystal', frz: CRYSTAL.frz });
+      this.events.push({ e: 'crystal', id: p.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), r: CRYSTAL.r, d: CRYSTAL.delay }); }
+    if (G.blast) { for (const o of this.hitTargets(p, t.x, t.z, G.blastR)) if (o !== t && o.zone === t.zone) this.damage(o, h.dmg * G.blast, p, false, h.src);
+      this.events.push({ e: 'blast', id: p.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), el, r: G.blastR }); }
   }
   // an Echo gem's queued recasts (fire pushed them): the same skill at the same target or spot, for free
   tickEcho(p, dt) {
@@ -210,7 +245,7 @@ export class CombatPart {
     if ((t.fx?.chill || t.fx?.frz > 0) && by?.mastery?.includes('frost')) amount *= 1 + MASTERY.frost.chilledDmg / 100;   // Frost Arrows (mastery): hits on chilled or frozen enemies
     const GM = !dot && by?.kind === 'player' && by.G?.[src] || null;   // the skill's gems (shared/gems.js): Executioner, Ambush; Siphon below
     if (GM) { if (GM.low && t.hp < t.maxHp * LOW_LIFE) amount *= 1 + GM.low; if (GM.full && t.hp >= t.maxHp) amount *= 1 + GM.full; }
-    const el = dot || ACTIVE[src]?.el || SRC_EL[src] || null; let res = t.def?.resist?.[el] || 0; // creatures that resist an element
+    const el = dot || (by?.kind === 'player' && by.G?.[src]?.el) || ACTIVE[src]?.el || SRC_EL[src] || null; let res = t.def?.resist?.[el] || 0; // creatures that resist an element (an Element gem converts the skill)
     if (by?.kind === 'player' && by.S) {
       if (el) { res = Math.max(0, res - (by.S.elPen?.[el] || 0)); amount *= 1 + (by.S.elDmg?.[el] || 0) / 100; }   // gear: +% element damage, resistance ignored
       const L = by.S.leg;
@@ -279,7 +314,8 @@ export class CombatPart {
     }
     if (L?.prism && crit && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.02);   // The Matron's Prism
     if (L?.glacierbreaker && t.hp > 0 && t.fx?.chill && !(t.fx.frz > 0) && Math.random() < 0.2) this.freeze(t, 1, p);   // Glacierbreaker
-    if (S?.imbue) this.imbue(p, t, raw, dealt, S.imbue, p.G?.[src]?.status || 1);   // (a Lingering gem: its statuses last longer)
+    const GM = p.G?.[src], imb = GM?.el ? GM.elImb : S?.imbue;   // an Element gem: its status in place of the skill's own; a Lingering gem: statuses last longer
+    if (imb) this.imbue(p, t, raw, dealt, imb, GM?.status || 1);
     for (const b of p.buffs) if (b.imb) this.imbue(p, t, raw, dealt, b.imb);
     for (const el of p.mastery) this.imbue(p, t, raw, dealt, MASTERY[el].imbue);
     if (t.fx?.mark > 0 && src !== 'mark') this.imbue(p, t, raw, dealt, MARK_ARC); // anyone's hits on a marked enemy may arc

@@ -111,9 +111,10 @@ export function handleEvent(e) {
       }
       if (mine) game.log('You were struck down.', 'sys');
       break;
-    case 'arc': { const t = game.ents.get(e.to); if (!t || t.zone !== game.myZone) break; if (game.DARK) game.snd.play('zap', t, { gain: 0.55, rate: 0.9 + Math.random() * 0.3 }); else game.snd.play('lightning', t, { gain: 0.5, rate: 1.3 });
+    case 'arc': { const t = game.ents.get(e.to); if (!t || t.zone !== game.myZone) break; const elS = e.el && e.el !== 'lightning' ? e.el : null;   // elS: a Chain gem's leap in another element (a streak in its colour)
+      if (elS) game.snd.play(elS === 'frost' ? 'icecrack' : elS === 'plain' ? 'thunk' : elS, t, { gain: 0.45, rate: 1.2 }); else if (game.DARK) game.snd.play('zap', t, { gain: 0.55, rate: 0.9 + Math.random() * 0.3 }); else game.snd.play('lightning', t, { gain: 0.5, rate: 1.3 });
       const from = e.x != null ? new THREE.Vector3(e.x, game.fx.zoneTop?.(e.x, e.z) ?? 1.25, e.z) : v ? game.headPos(v, 1.2) : null;
-      if (from && e.b && game.DARK) game.fx.light.beam(from, game.headPos(t, 1.2)); else if (from) game.fx.arc(from, game.headPos(t, 1.2)); break; }   // b: Lightning Arrow leaping on   // from a Storm Rod's crystal or a Ball Lightning's heart
+      if (from && elS) { game.fx.streak(from, game.headPos(t, 1.2), EL_ARROW[elS] || 0xffd060, false); game.fx.impact(game.headPos(t, 1.0), elS === 'plain' ? null : elS, false); } else if (from && e.b && game.DARK) game.fx.light.beam(from, game.headPos(t, 1.2)); else if (from) game.fx.arc(from, game.headPos(t, 1.2)); break; }   // b: Lightning Arrow leaping on   // from a Storm Rod's crystal or a Ball Lightning's heart
     case 'zone': if (e.zn === game.myZone) game.fx.zoneStart(e.zid, e.k, e.x, e.z, e.r, e.dur, e.vx, e.vz); break;
     case 'zoneend': game.fx.zoneEnd(e.zid); break;
     case 'boom': { const at2 = new THREE.Vector3(e.x, 0, e.z);
@@ -128,6 +129,13 @@ export function handleEvent(e) {
       if (e.el === 'slam') { game.fx.shock(at2, 3.6, 0xb08a5a); game.fx.shock(at2, 2.2, 0xffd0a0); game.fx.dustBurst(at2, 3.4); game.shake = Math.max(game.shake, 0.45); break; }   // the boss's slam lands
       if (e.el === 'fire' && game.DARK) { game.fx.fire.burst(at2, 2.6); break; }   // a burning enemy going up (Phoenix Arrow's pyre)
       game.fx.boom(at2, e.el === 'gas' ? 0xc8a040 : 0xff7a2a); game.fx.shock(at2, 3, e.el === 'gas' ? 0xa6b04a : 0xff8a3a); break; }
+    case 'blast': { if (v?.zone !== game.myZone) break; const at = new THREE.Vector3(e.x, 0, e.z), r = e.r || 2.5;   // a Blast gem (shared/gems.js): the hit bursts in the skill's element
+      if (e.el === 'fire') { if (game.DARK) game.fx.fire.burst(at, r * 0.8); else game.fx.boom(at, 0xff7a2a); game.snd.play('fire', at, { gain: 0.5, rate: 1.3 }); }
+      else if (e.el === 'frost') { if (game.DARK) { game.fx.frost.burst(at.clone().setY(0.8), 8, 0.8); game.fx.frost.decal(at, r * 0.7, 2); } else game.fx.iceSpikes(at, r * 0.8, 8); game.fx.shock(at, r, 0xc8dce6); game.snd.play('icecrack', at, { gain: 0.5, rate: 1.3 }); }
+      else if (e.el === 'lightning') { if (game.DARK) { game.fx.light.hit(at.clone().setY(0.9), true); game.fx.light.glow(e.x, e.z, r, 0.3); } game.fx.shock(at, r, 0xb8c8ff); game.snd.play('zap', at, { gain: 0.5, rate: 0.8 }); }
+      else if (e.el === 'poison') { game.fx.boom(at, 0xc8a040); game.fx.shock(at, r, 0xa6b04a); game.snd.play('poison', at, { gain: 0.5 }); }
+      else { game.fx.boom(at, 0xffd060); game.fx.shock(at, r, 0xffd060); game.snd.play('thump', at, { gain: 0.4 }); }
+      if (mine) game.shake = Math.max(game.shake || 0, 0.1); break; }
     case 'strike': game.snd.play('lightning', e, { far: 45 }); game.fx.skyBolt(new THREE.Vector3(e.x, 0, e.z)); break;
     // the dungeon
     case 'brazier': if (mine) { const at = new THREE.Vector3(e.x, 1.2, e.z); game.snd.play('fire', { x: e.x, z: e.z }, { gain: 1, rate: 0.85 }); game.snd.play('thump', { x: e.x, z: e.z }, { gain: 0.5 }); game.fx.boom(at, 0xff7a2a);

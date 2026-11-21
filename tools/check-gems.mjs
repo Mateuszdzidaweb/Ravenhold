@@ -3,7 +3,7 @@
 // them back. Prints a line per check and fails if any is wrong.
 import { Sim, TICK } from '../shared/sim.js';
 import { ACTIVE, PATH_LEVELS } from '../shared/skills.js';
-import { GEMS, FRENZY, DEV_PRICE, devStock, genGem, genSocket, gemMods, NO_GEMS } from '../shared/gems.js';
+import { GEMS, FRENZY, DEV_PRICE, CHAIN, CRYSTAL, RAIN, SALVO, devStock, genGem, genSocket, gemMods, NO_GEMS } from '../shared/gems.js';
 import { POTION_TIERS, buyPrice } from '../shared/items.js';
 import { VENDORS } from '../shared/world.js';
 
@@ -73,10 +73,12 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   T.unset('rod', 0); const r0 = T.sim.zones.find(z => z.s === 'rod')?.r; T.set('rod', 0, 'reach'); T.cast('rod', { x: p.x, z: p.z + 6 }); const r1 = T.sim.zones.find(z => z.s === 'rod')?.r;
   ok(r0 && r1 && near(r1, r0 * 1.7, 0.01), 'Reach III: the rod\'s zone 70% wider', `${r0} -> ${r1}`);
 }
-// Multiply: Lightning Arrow leaps once more; Lingering: Forked Volley's Shock lasts twice as long
-{ const T = setup([[0, 8], [0, 11], [0, 14], [0, 17], [0, 20], [0, 23]]); const { p, foes } = T;
+// Multiply: a Chain gem leaps once more; Lingering: Forked Volley's Shock lasts twice as long
+{ const T = setup([[0, 8], [0, 11], [0, 14], [0, 17], [0, 20], [0, 23], [0, 26], [0, 29]]); const { p, foes } = T;
   const leaps = () => T.cast('larrow').ev.filter(e => e.e === 'arc').length;
-  const l0 = leaps(); T.socket('larrow', 1); T.set('larrow', 0, 'multiply'); const l1 = leaps(); ok(l0 === 3 && l1 === 5, 'Multiply III: Lightning Arrow leaps 3 -> 5 times', `${l0} -> ${l1}`);
+  const lb = leaps(); T.socket('larrow', 1); T.set('larrow', 0, 'chain'); const l0 = leaps(); T.socket('larrow', 2); T.set('larrow', 1, 'multiply'); const l1 = leaps();
+  ok(lb === 0 && l0 === 4 && l1 === 6, 'Lightning Arrow leaps 0 times alone, 4 with Chain III, 6 with Multiply III too', `${lb}, ${l0}, ${l1}`);
+  T.unset('larrow', 0); T.unset('larrow', 1);
   T.socket('multi', 1); T.cast('multi'); const t0 = foes[0].fx?.shock?.t; T.set('multi', 0, 'lingering'); foes[0].fx = null; T.cast('multi'); const t1 = foes[0].fx?.shock?.t;
   ok(t0 && t1 && near(t1 - t0, 4, 0.1), 'Lingering III: Shock lasts twice as long (4 s more)', `${t0.toFixed(2)} -> ${t1.toFixed(2)} left after the ticks`);
   T.socket('power', 1); const s0 = T.cast('power').dmg[0]; T.set('power', 0, 'multiply'); const s1 = T.cast('power').dmg[0];
@@ -91,6 +93,28 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   ok(q.G.larrow?.echo === 0.37, 'the mods are rebuilt on load', JSON.stringify(q.G.larrow));
   q.gold = 1e6; const n0 = q.inv.filter(Boolean).length; sim2.handle('p2', { t: 'respec' }); const d = sim2.events.filter(e => e.e === 'deny').map(e => e.msg);
   ok(!q.gems.larrow && q.inv.filter(Boolean).length === n0 + 2 && q.sockets.larrow === 2, 'a tree reset returns the gems to the bag and keeps the sockets', d.join('; '));
+}
+// ---- the transform gems (shared/gems.js): shapes, strikes, elements, and their rules
+{ const T = setup([[0, 6], [0, 9], [0, 12], [2, 6]], { power: 1, larrow: 5, iceshot: 5, rod: 5 }); const { sim, p, foes } = T;   // three in a line 3 m apart, one 2 m beside the first
+  T.socket('larrow', 1); T.socket('larrow', 2); const base = T.cast('larrow').dmg[0]; ok(base > 0 && T.cast('larrow').dmg[1] === 0, 'Lightning Arrow alone: one hit', `${base}`);
+  T.set('larrow', 0, 'pierce'); const pr = T.cast('larrow'); ok(pr.dmg[0] === base && pr.dmg[1] === base && pr.dmg[2] === base && pr.dmg[3] === 0 && pr.ev.find(e => e.e === 'skill')?.shape === 'pierce' && pr.ev.find(e => e.e === 'skill')?.len === 13, 'Pierce III: the three in the line for the full hit, not the one beside', pr.dmg.join(' '));
+  T.set('larrow', 1, 'rain'); ok(p.gems.larrow[1] == null, 'one shape gem per skill', T.denied().at(-1)); T.unset('larrow', 0);
+  T.set('larrow', 0, 'rain'); const rn = T.cast('larrow'); ok(near(rn.dmg[0], base * 3 * 0.45, 0.01) && near(rn.dmg[3], base * 3 * 0.45, 0.01) && rn.dmg[1] === 0 && rn.ev.find(e => e.e === 'skill')?.shape === 'rain', 'Rain III: three waves of 45% on everything within 2.5 m of the target', rn.dmg.join(' '));
+  T.unset('larrow', 0); T.set('larrow', 0, 'salvo'); const sv = T.cast('larrow'); ok(near(sv.dmg[0], base * 3 * 0.55, 0.01) && sv.dmg[1] === 0 && near(9999 - p.mp, ACTIVE.larrow.mana * SALVO.mana, 0.02), 'Salvo III: three arrows of 55%, 25% more mana', `${sv.dmg[0]} vs ${base}, mana ${(9999 - p.mp).toFixed(2)}`);
+  T.unset('larrow', 0); T.set('larrow', 0, 'blast'); const bl = T.cast('larrow'); ok(bl.dmg[0] === base && near(bl.dmg[3], base * 0.6, 0.01) && near(bl.dmg[1], base * 0.6, 0.01) && bl.dmg[2] === 0 && bl.ev.some(e => e.e === 'blast' && e.r === 3), 'Blast III: 60% to those within 3 m of the hit', bl.dmg.join(' '));
+  T.set('larrow', 1, 'chain'); const cb = T.cast('larrow'); ok(cb.ev.filter(e => e.e === 'blast').length === 1 && cb.ev.filter(e => e.e === 'arc' && e.b).length === 3, 'Chain III beside Blast: one blast (a leap is not a direct hit), three leaps', `blasts ${cb.ev.filter(e => e.e === 'blast').length}, arcs ${cb.ev.filter(e => e.e === 'arc').length}`);
+  T.unset('larrow', 0); const ch = T.cast('larrow'); ok(ch.dmg[0] === base && near(ch.dmg[3], base * 0.85, 0.01) && near(ch.dmg[1], base * 0.85 ** 2, 0.01) && near(ch.dmg[2], base * 0.85 ** 3, 0.01), 'Chain III: leaps to the nearest, then on, 85% weaker each', ch.dmg.join(' '));
+  T.set('larrow', 0, 'blast');
+  T.unset('larrow', 0); T.unset('larrow', 1); T.set('larrow', 0, 'crystal'); let cr = null; for (let i = 0; i < 40 && !cr; i++) { const c = T.cast('larrow'); if (c.ev.some(e => e.e === 'crystal')) cr = c; }
+  ok(cr && near(cr.dmg[3], base * CRYSTAL.share, 0.01) && near(cr.dmg[1], base * CRYSTAL.share, 0.01) && foes[3].fx?.frz > 0, 'Crystal III: a crystal bursts 80% on those within 3.4 m and freezes them', cr ? cr.dmg.join(' ') : 'no crystal in 40 casts');
+  T.unset('larrow', 0); let crys = 0; for (let i = 0; i < 30; i++) if (T.cast('iceshot').ev.some(e => e.e === 'crystal')) crys++; ok(crys === 0, 'Ice Shot alone grows no crystal (30 casts)');
+  for (const [id, what] of [['ember', f => f.fx?.ign], ['rime', f => f.fx?.chill], ['spark', f => f.fx?.shock?.n === 1], ['blight', f => f.fx?.psn?.length === 2]]) {
+    T.set('larrow', 0, id); for (const f of foes) f.fx = null; const c = T.cast('larrow'), sk = c.ev.find(e => e.e === 'skill'); ok(sk?.el === GEMS[id].mods(3).el && !!what(foes[0]) && c.dmg[0] >= base, `${GEMS[id].name} III: the skill becomes ${GEMS[id].mods(3).el}, with its status`, `el ${sk?.el}, ${JSON.stringify(foes[0].fx).slice(0, 80)}`); T.unset('larrow', 0); }
+  T.set('larrow', 0, 'ember'); T.set('larrow', 1, 'rime'); ok(p.gems.larrow[1] == null, 'one element gem per skill', T.denied().at(-1)); T.unset('larrow', 0);
+  T.socket('rod', 1); const i = T.gem('pierce'); sim.handle('p1', { t: 'gem', op: 'set', s: 'rod', i, k: 0 }); ok(p.inv[i] && !p.gems.rod?.[0], 'a shape gem does nothing on a zone: refused', T.denied().at(-1));
+  const j = T.gem('brutality'); sim.handle('p1', { t: 'gem', op: 'set', s: 'rod', i: j, k: 0 }); ok(p.gems.rod?.[0]?.base === 'gem_brutality', 'a stat gem still goes on a zone');
+  T.set('larrow', 0, 'rain'); const save = sim.serialize(p); save.gems.larrow[0] = genGem('rain', 3); save.gems.rod = [genGem('pierce', 2), null];
+  const sim2 = new Sim(); const q = sim2.addPlayer('p2', 'T', 0, 'archer', save); ok(q.gems.larrow?.[0]?.base === 'gem_rain' && !q.gems.rod && q.inv.some(it => it?.base === 'gem_pierce'), 'a saved gem that does not fit its skill goes to the bag');
 }
 // ---- a dev server's test stock: Mira sells both sockets and every gem for DEV_PRICE gold; a real server sells none of it
 { const T = setup(); const { sim, p } = T; const M = VENDORS.find(v => v.id === 'herbalist'); p.zone = 'town'; p.x = M.x + 1; p.z = M.z; p.gold = 100;

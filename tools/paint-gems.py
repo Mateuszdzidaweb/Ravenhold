@@ -14,6 +14,24 @@ OUT = os.path.join(os.path.dirname(__file__), '..', 'public', 'img', 'items')
 YY, XX = np.mgrid[0:S, 0:S].astype(np.float32)
 def hexrgb(h): return np.array([int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16)], np.float32)
 def arc(cx, cy, r, a0, a1, n=12): return [(cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a))) for a in np.linspace(a0, a1, n)]
+def oval(cx, cy, rx, ry, rot, n=28):   # a closed ellipse, its long axis turned rot degrees
+  c, s = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+  return [(cx + rx * math.cos(a) * c - ry * math.sin(a) * s, cy + rx * math.cos(a) * s + ry * math.sin(a) * c) for a in np.linspace(0, 2 * math.pi, n)]
+def arrow(x0, y0, x1, y1, h=30, spread=32):   # strokes: a shaft from (x0, y0) to the tip (x1, y1) and two barbs at the tip
+  a = math.atan2(y0 - y1, x0 - x1)
+  return [[(x0, y0), (x1, y1)]] + [[(x1, y1), (x1 + h * math.cos(a + d), y1 + h * math.sin(a + d))] for d in (math.radians(spread), -math.radians(spread))]
+def flame(cx, cy, rx, ry, wave=24, n=48):   # a closed teardrop, point up, round below, its tip flicking in an S
+  pts = []
+  for t in np.linspace(0, 2 * math.pi, n):
+    h = (1 - math.cos(t)) / 2                                                  # 0 at the tip, 1 at the round bottom
+    pts.append((cx + math.sin(t) * math.sqrt(h) * rx + wave * (1 - h) ** 1.5 * math.sin(8 * (1 - h)), cy - ry * math.cos(t)))
+  return pts
+def snowflake(cx, cy, r=94, rt=66, tl=22):   # three crossing arms (one upright) with a pair of ticks branching outward on each of the six ends
+  strokes = [[(cx - r * math.cos(a), cy - r * math.sin(a)), (cx + r * math.cos(a), cy + r * math.sin(a))] for a in (math.radians(d) for d in (90, 30, 150))]
+  for d in range(30, 390, 60):
+    a = math.radians(d); vx, vy = cx + rt * math.cos(a), cy + rt * math.sin(a)
+    strokes += [[(vx, vy), (vx + tl * math.cos(math.radians(d + s)), vy + tl * math.sin(math.radians(d + s)))] for s in (45, -45)]
+  return strokes
 
 GLYPHS = {   # strokes (polylines) and rings in the 640 px frame, over the gem's face (centre about 322, 320)
   'brutality': dict(strokes=[[(322, 222), (294, 330), (322, 412)], [(322, 222), (350, 330), (322, 412)], [(294, 330), (350, 330)]]),
@@ -28,9 +46,23 @@ GLYPHS = {   # strokes (polylines) and rings in the 640 px frame, over the gem's
   'overcharge': dict(ring=(322, 320, 88), strokes=[[(342, 250), (298, 328), (338, 328), (302, 400)]]),
   'echo': dict(strokes=[arc(300, 320, 46, -62, 62), arc(300, 320, 94, -56, 56)]),
   'frenzy': dict(strokes=[[(258, 252), (298, 402)], [(310, 240), (350, 390)], [(362, 228), (402, 378)]]),
+  # the archer's gems (21 Nov 2026)
+  'pierce': dict(ring=(322, 320, 52), strokes=arrow(226, 320, 420, 320, 36, 34)),                        # an arrow straight through a ring
+  'rain': dict(strokes=sum([arrow(x + 14, 232, x - 12, 398) for x in (258, 322, 386)], [])),             # three arrows falling side by side
+  'salvo': dict(strokes=sum([arrow(322, 412, tx, ty, 30, 30) for tx, ty in ((248, 236), (322, 224), (396, 236))], [])),   # a fan from one point
+  'chain': dict(strokes=[oval(x, y, 50, 28, 45) for x, y in ((262, 260), (322, 320), (382, 380))]),      # three oval links on the diagonal
+  'crystal': dict(strokes=[[(322, 214), (376, 266), (376, 374), (322, 426), (268, 374), (268, 266), (322, 214)], [(314, 290), (332, 316), (312, 340), (326, 362)]]),
+  'blast': dict(ring=(322, 320, 36), strokes=[[(322 + 58 * math.cos(math.radians(d)), 320 + 58 * math.sin(math.radians(d))),
+    (322 + (100 if d % 90 == 0 else 86) * math.cos(math.radians(d)), 320 + (100 if d % 90 == 0 else 86) * math.sin(math.radians(d)))] for d in range(0, 360, 45)]),
+  'ember': dict(strokes=[flame(322, 320, 66, 96)]),
+  'rime': dict(strokes=snowflake(322, 320)),
+  'spark': dict(strokes=[[(348, 214), (286, 298), (342, 302), (284, 386), (334, 388), (300, 430)]]),
+  'blight': dict(strokes=[[(322, 218)] + arc(322, 350, 60, -27, 207, 24) + [(322, 218)], arc(302, 348, 3, 0, 360, 9), arc(342, 348, 3, 0, 360, 9)]),   # a drop, two dots for eyes
 }
 COLS = { 'brutality': '#ff5a4a', 'haste': '#ffd04a', 'thrift': '#4ad8c8', 'reach': '#ffa040', 'multiply': '#b48cff', 'lingering': '#8ed048',
-  'executioner': '#c82a3a', 'ambush': '#a8c8ff', 'siphon': '#ff6a9a', 'overcharge': '#5ad2ff', 'echo': '#c8a8ff', 'frenzy': '#ff7a2a' }
+  'executioner': '#c82a3a', 'ambush': '#a8c8ff', 'siphon': '#ff6a9a', 'overcharge': '#5ad2ff', 'echo': '#c8a8ff', 'frenzy': '#ff7a2a',
+  'pierce': '#e0d8c0', 'rain': '#6a9ad8', 'salvo': '#c8a868', 'chain': '#8ab4ff', 'crystal': '#bfe8ff',
+  'blast': '#f06a30', 'ember': '#ffb040', 'rime': '#d8f0ff', 'spark': '#e8e0ff', 'blight': '#b8c840' }
 
 def poly(pts, blur=1.2):
   im = Image.new('L', (S, S), 0); ImageDraw.Draw(im).polygon(pts, fill=255)
@@ -85,10 +117,16 @@ def paint_gem(kind):
   im = lines(G['strokes'], W, G.get('ring'))
   cut = np.asarray(im.filter(ImageFilter.GaussianBlur(1.5)), np.float32) / 255 * mask
   core = np.asarray(im.filter(ImageFilter.MinFilter(11)).filter(ImageFilter.GaussianBlur(2.2)), np.float32) / 255 * mask
+  # a pale stone (near-white face) would swallow the white-hot glyph: shade the groove's walls round the strokes and bloom less,
+  # in proportion to how pale the stone is (nothing at all for stones no paler than ambush/echo)
+  pale = float(np.clip((col.min() / 255 - 0.66) / 0.15, 0, 1))
+  if pale > 0:
+    rim = np.clip(np.asarray(im.filter(ImageFilter.MaxFilter(17)).filter(ImageFilter.GaussianBlur(2.5)), np.float32) / 255 - cut, 0, 1) * mask
+    k = (0.6 * pale * rim)[..., None]; rgb = rgb * (1 - k) + deep * k * 0.6
   rgb = rgb * (1 - 0.7 * cut[..., None]) + hot * (cut * 0.7)[..., None]
   rgb = rgb * (1 - core[..., None]) + np.array([255, 255, 255], np.float32) * core[..., None]
   bl = blur(cut, 16) * 0.8 + blur(cut, 44) * 0.5
-  rgb += col * (bl * mask)[..., None] * 0.6
+  rgb += col * (bl * mask)[..., None] * 0.6 * (1 - 0.5 * pale)
   halo = np.clip(blur(mask, 40) * 1.1 - mask, 0, 1) * 0.55 + np.clip(blur(cut, 70) * 1.4 - mask, 0, 1) * 0.4
   rgb_out = rgb * mask[..., None] + ((col + hot) / 2) * (halo * (1 - mask))[..., None]
   save(rgb_out, np.clip(mask + halo * (1 - mask), 0, 1), f'gem_{kind}.png')

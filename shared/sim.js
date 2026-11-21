@@ -152,8 +152,9 @@ export class Sim {
           e.hitQ.splice(i, 1); const t = this.ents.get(h.tid);
           const reach = e.kind === 'player' ? (h.any ? 99 : e.S.range + 1.2) : 2.4;
           if (t && e.hp > 0 && t.zone === e.zone && dist(e, t) < reach && (e.kind !== 'player' || this.canHurt(e, t))) {
-            if (h.arc) this.events.push(h.bolt ? { e: 'arc', id: h.arc, to: t.id, b: 1 } : { e: 'arc', id: h.arc, to: t.id });   // b: Lightning Arrow's leap, drawn as a bolt
+            if (h.arc) this.events.push({ e: 'arc', id: h.arc, to: t.id, ...(h.bolt && { b: 1 }), ...(h.el && { el: h.el }) });   // a Chain gem's leap: b: drawn as a bolt (lightning), else a streak in el's colour
             if (h.bloom) this.bloom(e, t, h); else this.damage(t, h.dmg, e, h.crit, h.src);
+            if (h.prime && e.kind === 'player') this.strikeGems(e, t, h);   // the skill's Strike gems (combat.js)
             if (h.splash) for (const o of this.hitTargets(e, t.x, t.z, h.splash.r)) if (o !== t) this.damage(o, h.dmg * h.splash.share, e, false, 'hail');   // Hail Barrage's splash
           }
         }
@@ -194,7 +195,7 @@ export class Sim {
     if ((p.stWait = Math.max(0, (p.stWait || 0) - dt)) <= 0) p.st = Math.min(p.maxSt, p.st + p.S.stRegen * dt);   // stamina refills a moment after the last roll
     if (p.echoQ?.length) this.tickEcho(p, dt);   // an Echo gem's recasts (combat.js)
     // delayed ground effects (explosive arrow, rain, Ice Shot's crystal: frz freezes what it hits)
-    if (p.delayed?.length) for (let i = p.delayed.length - 1; i >= 0; i--) { const d = p.delayed[i]; d.t -= dt; if (d.t <= 0) { p.delayed.splice(i, 1); if (ACTIVE[d.src]?.el === 'fire') this.fireAt(p, d.x, d.z, d.r); for (const t of this.hitTargets(p, d.x, d.z, d.r)) { const h = this.rollHit(p, d.mult); this.damage(t, h.dmg, p, h.crit, d.src); if (d.frz && t.hp > 0) this.freeze(t, d.frz, p); } if (d.after) this.spawnZone(p, d.src, d.x, d.z, d.after.mult * skillMult(d.src, p.skills[d.src] || 1) / ACTIVE[d.src].mult, 0, d.after); } }
+    if (p.delayed?.length) for (let i = p.delayed.length - 1; i >= 0; i--) { const d = p.delayed[i]; d.t -= dt; if (d.t <= 0) { p.delayed.splice(i, 1); if ((p.G?.[d.src]?.el || ACTIVE[d.src]?.el) === 'fire') this.fireAt(p, d.x, d.z, d.r); let first = true; for (const t of this.hitTargets(p, d.x, d.z, d.r)) { const h = this.rollHit(p, d.mult); this.damage(t, h.dmg, p, h.crit, d.src); if (d.frz && t.hp > 0) this.freeze(t, d.frz, p); if (d.prime && first) { first = false; this.strikeGems(p, t, { ...h, src: d.src, cast: d.cast, mult: d.mult }); } } if (d.after) this.spawnZone(p, d.src, d.x, d.z, d.after.mult * skillMult(d.src, p.skills[d.src] || 1) / ACTIVE[d.src].mult, 0, d.after); } }
     // dodge roll
     if (p.roll) {
       const g = this.grids[p.zone], step = 9 * dt, nx = p.x + p.roll.dx * step, nz = p.z + p.roll.dz * step;
