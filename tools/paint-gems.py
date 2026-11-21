@@ -20,18 +20,8 @@ def oval(cx, cy, rx, ry, rot, n=28):   # a closed ellipse, its long axis turned 
 def arrow(x0, y0, x1, y1, h=30, spread=32):   # strokes: a shaft from (x0, y0) to the tip (x1, y1) and two barbs at the tip
   a = math.atan2(y0 - y1, x0 - x1)
   return [[(x0, y0), (x1, y1)]] + [[(x1, y1), (x1 + h * math.cos(a + d), y1 + h * math.sin(a + d))] for d in (math.radians(spread), -math.radians(spread))]
-def flame(cx, cy, rx, ry, wave=24, n=48):   # a closed teardrop, point up, round below, its tip flicking in an S
-  pts = []
-  for t in np.linspace(0, 2 * math.pi, n):
-    h = (1 - math.cos(t)) / 2                                                  # 0 at the tip, 1 at the round bottom
-    pts.append((cx + math.sin(t) * math.sqrt(h) * rx + wave * (1 - h) ** 1.5 * math.sin(8 * (1 - h)), cy - ry * math.cos(t)))
-  return pts
-def snowflake(cx, cy, r=94, rt=66, tl=22):   # three crossing arms (one upright) with a pair of ticks branching outward on each of the six ends
-  strokes = [[(cx - r * math.cos(a), cy - r * math.sin(a)), (cx + r * math.cos(a), cy + r * math.sin(a))] for a in (math.radians(d) for d in (90, 30, 150))]
-  for d in range(30, 390, 60):
-    a = math.radians(d); vx, vy = cx + rt * math.cos(a), cy + rt * math.sin(a)
-    strokes += [[(vx, vy), (vx + tl * math.cos(math.radians(d + s)), vy + tl * math.sin(math.radians(d + s)))] for s in (45, -45)]
-  return strokes
+def rays(cx, cy, r0, r1, angles):   # short strokes radiating from (cx, cy), from r0 out to r1, one per angle (degrees)
+  return [[(cx + r0 * math.cos(math.radians(d)), cy + r0 * math.sin(math.radians(d))), (cx + r1 * math.cos(math.radians(d)), cy + r1 * math.sin(math.radians(d)))] for d in angles]
 
 GLYPHS = {   # strokes (polylines) and rings in the 640 px frame, over the gem's face (centre about 322, 320)
   'brutality': dict(strokes=[[(322, 222), (294, 330), (322, 412)], [(322, 222), (350, 330), (322, 412)], [(294, 330), (350, 330)]]),
@@ -51,18 +41,17 @@ GLYPHS = {   # strokes (polylines) and rings in the 640 px frame, over the gem's
   'rain': dict(strokes=sum([arrow(x + 14, 232, x - 12, 398) for x in (258, 322, 386)], [])),             # three arrows falling side by side
   'salvo': dict(strokes=sum([arrow(322, 412, tx, ty, 30, 30) for tx, ty in ((248, 236), (322, 224), (396, 236))], [])),   # a fan from one point
   'chain': dict(strokes=[oval(x, y, 50, 28, 45) for x, y in ((262, 260), (322, 320), (382, 380))]),      # three oval links on the diagonal
-  'crystal': dict(strokes=[[(322, 214), (376, 266), (376, 374), (322, 426), (268, 374), (268, 266), (322, 214)], [(314, 290), (332, 316), (312, 340), (326, 362)]]),
   'blast': dict(ring=(322, 320, 36), strokes=[[(322 + 58 * math.cos(math.radians(d)), 320 + 58 * math.sin(math.radians(d))),
     (322 + (100 if d % 90 == 0 else 86) * math.cos(math.radians(d)), 320 + (100 if d % 90 == 0 else 86) * math.sin(math.radians(d)))] for d in range(0, 360, 45)]),
-  'ember': dict(strokes=[flame(322, 320, 66, 96)]),
-  'rime': dict(strokes=snowflake(322, 320)),
-  'spark': dict(strokes=[[(348, 214), (286, 298), (342, 302), (284, 386), (334, 388), (300, 430)]]),
-  'blight': dict(strokes=[[(322, 218)] + arc(322, 350, 60, -27, 207, 24) + [(322, 218)], arc(302, 348, 3, 0, 360, 9), arc(342, 348, 3, 0, 360, 9)]),   # a drop, two dots for eyes
+  # charge, potency, tempo (21 Nov 2026; charge took crystal's place)
+  'charge': dict(ring=(322, 320, 74), strokes=[arc(415, 269, 42, 180, 300)] + rays(436, 232, 10, 38, (240, 300, 0))),   # a round charge, its fuse curling off the top right, a spark at its end
+  'potency': dict(strokes=[[(322 - hw, y + h), (322, y), (322 + hw, y + h)] for y, hw, h in ((227, 64, 45), (301, 56, 38), (374, 56, 38))]),   # three chevrons rising, the top one larger
+  'tempo': dict(strokes=[[(266, 232), (378, 232), (322, 320), (266, 232)], [(266, 408), (378, 408), (322, 320), (266, 408)], [(293, 320), (351, 320)]]),   # an hourglass, a bar across its waist
 }
 COLS = { 'brutality': '#ff5a4a', 'haste': '#ffd04a', 'thrift': '#4ad8c8', 'reach': '#ffa040', 'multiply': '#b48cff', 'lingering': '#8ed048',
   'executioner': '#c82a3a', 'ambush': '#a8c8ff', 'siphon': '#ff6a9a', 'overcharge': '#5ad2ff', 'echo': '#c8a8ff', 'frenzy': '#ff7a2a',
-  'pierce': '#e0d8c0', 'rain': '#6a9ad8', 'salvo': '#c8a868', 'chain': '#8ab4ff', 'crystal': '#bfe8ff',
-  'blast': '#f06a30', 'ember': '#ffb040', 'rime': '#d8f0ff', 'spark': '#e8e0ff', 'blight': '#b8c840' }
+  'pierce': '#e0d8c0', 'rain': '#6a9ad8', 'salvo': '#c8a868', 'chain': '#8ab4ff', 'blast': '#f06a30',
+  'charge': '#bfe8ff', 'potency': '#ff9a6a', 'tempo': '#e8c870' }
 
 def poly(pts, blur=1.2):
   im = Image.new('L', (S, S), 0); ImageDraw.Draw(im).polygon(pts, fill=255)

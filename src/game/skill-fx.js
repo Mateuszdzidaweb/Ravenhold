@@ -25,7 +25,7 @@ export function playSkill(e, v) {
 }
 // archer skills, drawn by their kind of shot in their element's colour (docs/archer-paths.md)
 function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
-  const el = e.el || A.el, col = game.EL_ARROW[el] || 0xffd060, anim = name => { if (!v.c.skill?.(name)) bowAnim(); };   // e.el: an Element gem converted the skill (shared/gems.js): drawn in that element, its bespoke effects left to its own
+  const el = A.el, col = game.EL_ARROW[el] || 0xffd060, anim = name => { if (!v.c.skill?.(name)) bowAnim(); };
   // a Shape gem (e.shape: Pierce, Rain, Salvo; shared/gems.js) on a single shot or Ice Shot: the arrows it looses instead, and
   // `after` when the first lands on the target (a cone's shards burst there as ever)
   const shaped = e.shape && t && (A.kind === 'single' || A.kind === 'fork' || A.kind === 'cone') ? e.shape : null;
@@ -56,7 +56,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
     case 'cone': if (t) { const to = game.headPos(t, 1.2);
       const shardsAt = game.DARK && el === 'frost' ? () => { if (v.zone !== game.myZone) return; const dir = to.clone().sub(game.handPos(v)).setY(0).normalize(); game.fx.frost.burst(to, 9, 0.9);
           game.fx.frost.shards(to, dir, A.reach, A.cone ?? 0.5, 30, A.burst ? 22 : 0, A.burst); game.fx.frost.decal(to, 1.8, 2.5); game.snd.play('shatter', t, { gain: 0.75 }); }   // the fan on behind, and the burst all round it (one mesh)
-        : () => { if (FIRE && near) game.fx.fire.burst(to, A.burst || 2); game.fx.shards(game.handPos(v), to, A.reach); };   // (converted by an Element gem: a plain burst and fan in its colour)
+        : () => { if (FIRE && near) game.fx.fire.burst(to, A.burst || 2); game.fx.shards(game.handPos(v), to, A.reach); };   // (a cone of another element: a plain burst and fan in its colour)
       if (shaped) { shapedShot(shardsAt); break; }
       anim('power');
       if (game.DARK && el === 'frost') { if (near) game.fx.frost.charge(game.handPos(v), 0.22);   // Ice Shot: frost drawn into the arrow; it bursts into crystals on the target, splinters of real ice flying on behind
@@ -153,7 +153,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         if (near) game.snd.play('icecast', v, { gain: 0.6, rate: 0.9 });
         setTimeout(() => { if (v.zone !== game.myZone) return; const c = game.headPos(v, 0); game.fx.frost.dome(c, A.radius, 0.6, true); game.fx.frost.wave(c, A.radius); game.fx.frost.spikes(c, A.radius * 0.9, 13, 2); game.fx.frost.decal(c, A.radius, 3.5); game.fx.statusBurst(game.headPos(v, 0.8), 'frz');
           game.snd.play('freeze', v, { gain: 1 }); game.snd.play('thump', v, { gain: 0.6 }); setTimeout(() => game.snd.play('shatter', v, { gain: 0.9, rate: 0.9 }), 520); if (mine) game.shake = 0.4; }, 320); break; }
-      anim('focus'); if (el !== 'frost') { if (FIRE && near) game.fx.fire.burst(here, A.radius); else { game.fx.shock(here, A.radius, col); game.fx.boom(here, col); } if (mine) game.shake = 0.3; break; }   // (converted by an Element gem)
+      anim('focus'); if (el !== 'frost') { if (FIRE && near) game.fx.fire.burst(here, A.radius); else { game.fx.shock(here, A.radius, col); game.fx.boom(here, col); } if (mine) game.shake = 0.3; break; }   // (a nova of another element)
       game.fx.iceSpikes(here, A.radius * 0.8, 16); game.fx.shock(here, A.radius, 0xc8dce6); game.fx.statusBurst(game.headPos(v, 0.8), 'frz'); game.fx.shards(here.clone().setY(0.6), here.clone().setY(0.6).add(new THREE.Vector3(0.01, 0, 0)), A.radius, Math.PI); if (mine) game.shake = 0.3; break;
   }
 }

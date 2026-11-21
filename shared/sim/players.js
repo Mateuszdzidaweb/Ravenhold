@@ -1,7 +1,7 @@
 // Players: joining, saving and loading, the stash, stats, the bag's potion belt, who can hurt whom.
 // Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
 // and they call each other and the rest of it as before.
-import { MAX_SOCKETS, SOCKET_STACK, gemFam, gemFits, gemId, gemMods, isGem } from '../gems.js';
+import { MAX_SOCKETS, SOCKET_STACK, gemFam, gemFits, gemId, gemMods, isGem, migrateGem } from '../gems.js';
 import { CAVE, DUNGEONS, baseZone, dungeonOf } from '../dungeon.js';
 import { BELT, POTION_TIERS, SLOTS, STONE_STACK, beltCap, cleanStash, genItem, genPotion, potionTier, sellPrice, vendorStock } from '../items.js';
 import { cellCenter, nearestFree, toCell, walkable } from '../path.js';
@@ -89,7 +89,7 @@ export class PlayersPart {
     // every new quest below their level counts as done, so they pick the story up at their own level
     if (s.qv !== QUEST_VERSION) { p.flags.home = true; p.quests = {}; p.qstate = {}; for (const id of ACT1) if (QUESTS[id].level < p.level) p.quests[id] = true; }
     p.qv = QUEST_VERSION;
-    if (Array.isArray(s.inv)) { p.inv = new Array(INV_SIZE).fill(null); s.inv.slice(0, INV_SIZE).forEach((it, i) => { if (it && typeof it === 'object') p.inv[i] = it; }); }
+    if (Array.isArray(s.inv)) { p.inv = new Array(INV_SIZE).fill(null); s.inv.slice(0, INV_SIZE).forEach((it, i) => { if (it && typeof it === 'object') p.inv[i] = migrateGem(it); }); }   // (migrateGem: a gem kind that no longer exists becomes what replaced it)
     if (s.equip && typeof s.equip === 'object') for (const k of SLOTS) p.equip[k] = s.equip[k] && typeof s.equip[k] === 'object' ? s.equip[k] : null;   // before the belt check: a worn belt holds more
     // gear the class can't wear (18 Nov 2026: new characters of every class were given the warrior's body armour): the
     // untouched starting piece is swapped for the class's own; anything else goes to the bag if there's room
@@ -138,7 +138,7 @@ export class PlayersPart {
     p.sockets = {}; p.gems = {}; const stray = [];
     if (s.sockets && typeof s.sockets === 'object') for (const [k, n] of Object.entries(s.sockets)) if (ACTIVE[k]?.cls === p.cls && num(n, 0, 0, MAX_SOCKETS)) p.sockets[k] = num(n, 0, 0, MAX_SOCKETS);
     if (s.gems && typeof s.gems === 'object') for (const [k, arr] of Object.entries(s.gems)) { if (!Array.isArray(arr)) continue; const ok = ACTIVE[k]?.cls === p.cls && !!p.skills[k], out = [null, null];
-      arr.slice(0, MAX_SOCKETS).forEach((it, i) => { if (!isGem(it)) return; const g = { ...it, g: num(it.g, 1, 1, 3), qty: 1 }; if (ok && i < (p.sockets[k] | 0) && !out.some(x => x && x.base === g.base) && gemFits(gemId(g), ACTIVE[k]?.kind) && !(gemFam(g) && gemFam(g) !== 'strike' && out.some(x => x && gemFam(x) === gemFam(g)))) out[i] = g; else stray.push(g); });   // (a gem that doesn't fit the skill any more, or a second shape/element gem: into the bag)
+      arr.slice(0, MAX_SOCKETS).forEach((it, i) => { it = migrateGem(it); if (!isGem(it)) return; const g = { ...it, g: num(it.g, 1, 1, 3), qty: 1 }; if (ok && i < (p.sockets[k] | 0) && !out.some(x => x && x.base === g.base) && gemFits(gemId(g), ACTIVE[k]?.kind, ACTIVE[k]?.el) && !(gemFam(g) && gemFam(g) !== 'strike' && out.some(x => x && gemFam(x) === gemFam(g)))) out[i] = g; else stray.push(g); });   // (a gem that doesn't fit the skill any more, or a second shape/element gem: into the bag)
       if (out.some(Boolean)) p.gems[k] = out; }
     for (const g of stray) { const j = p.inv.indexOf(null); if (j >= 0) p.inv[j] = g; }
     p.mastery = masteries(p);

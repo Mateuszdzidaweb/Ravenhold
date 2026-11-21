@@ -5,7 +5,7 @@ import { DUNGEONS } from '../dungeon.js';
 import { LEGENDARIES, OURO, rollLoot } from '../items.js';
 import { walkable } from '../path.js';
 import { ACTIVE, MASTERY, STAMINA, TALENT, aimOf, armourDR, maxRank, rankReq, skillMult, skillRadius } from '../skills.js';
-import { CHAIN, CRYSTAL, ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS, PIERCE_W, RAIN, SALVO } from '../gems.js';
+import { CHAIN, CHARGE, CHARGE_IMB, ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS, PIERCE_W, POTENCY, RAIN, SALVO, TEMPO } from '../gems.js';
 import { ARROW_KINDS, BAR_KEYS, COLOSSUS, ELEM_K, MARK_ARC, MATRON_SHIELD, NO_PROC, RESPAWN, SRC_EL, dist, rankOf, rnd } from './common.js';
 
 export class CombatPart {
@@ -73,22 +73,26 @@ export class CombatPart {
   // o.free: an Echo gem's recast (no mana, no cooldown, not counted, no echo of its own)
   fire(p, s, t, pos, o = {}) {
     const S = ACTIVE[s], rank = rankOf(p, s), G = p.G?.[s] || NO_GEMS; let mult = skillMult(s, rank) * G.dmg, ov = false;
-    // the transform gems (shared/gems.js): an Element gem converts the skill (el); a Shape gem changes how a shot is loosed
-    // (shaped, shapedShot); cast numbers this cast for its Strike gems (once a cast); q0: where its hits start in the queue
-    const el = G.el || S.el, shaped = G.shape && (S.kind === 'single' || S.kind === 'cone') ? G.shape : null, cast = p.castN = (p.castN || 0) + 1, q0 = p.hitQ.length;
+    // the transform gems (shared/gems.js): a Shape gem changes how a shot is loosed (shaped, shapedShot); cast numbers this
+    // cast for its Strike gems (once a cast); q0: where its hits start in the queue
+    const shaped = G.shape && (S.kind === 'single' || S.kind === 'cone') ? G.shape : null, cast = p.castN = (p.castN || 0) + 1, q0 = p.hitQ.length;
     // the skill's gems (shared/gems.js): Overcharge doubles every nth cast; Echo queues a free recast; Frenzy stacks attack speed
     if (!o.free && G !== NO_GEMS) {
       if (G.nth) { const N = p.gemN ||= {}; N[s] = (N[s] || 0) + 1; if (N[s] % G.nth === 0) { ov = true; mult *= 2; } }
       if (G.echo && S.kind !== 'leap' && S.kind !== 'vault' && Math.random() < G.echo) (p.echoQ ||= []).push({ t: ECHO_DELAY, s, tid: t?.id, x: pos?.x, z: pos?.z });
       if (G.frenzy) { const b = p.buffs.find(b => b.s === 'frenzy'); if (b) { b.n = Math.min(FRENZY.max, b.n + 1); b.t = FRENZY.dur; b.stats.asPct = G.frenzy * b.n; } else p.buffs.push({ s: 'frenzy', t: FRENZY.dur, n: 1, stats: { asPct: G.frenzy } }); this.recalc(p); }
+      // Tempo on a skill without a cooldown: cast in a row (within TEMPO.window s), it ramps up, TEMPO.max times
+      if (G.tempoRamp && !S.cd) { const T = p.tempo ||= {}, r = T[s], n = r && this.time - r.at <= TEMPO.window ? Math.min(TEMPO.max, r.n + 1) : 1; T[s] = { n, at: this.time }; mult *= 1 + G.tempoRamp * (n - 1); }
     }
+    // Tempo on another skill with a cooldown: this cast shortens it
+    if (!o.free) for (const s2 in p.G || {}) if (s2 !== s && p.G[s2].tempoCd && ACTIVE[s2]?.cd && p.cds[s2] > 0) p.cds[s2] = Math.max(0, p.cds[s2] - p.G[s2].tempoCd);
     const cost = o.free || this.serpent(p) ? 0 : S.mana * (p.S.manaCost ?? 1) * G.mana; p.mp -= cost;   // The Ouroboros awake: skills are free
     if (cost && p.S.leg?.ouroboros && (p.ouroMp = (p.ouroMp || 0) + cost) >= OURO.mana) {   // ...and every OURO.mana spent wakes it
       p.ouroMp = 0; p.buffs.push({ s: 'ouro', t: OURO.dur, stats: {} }); this.events.push({ e: 'fx', id: p.id, k: 'ouro' }); }
     if (!o.free) { p.cds[s] = (S.cd || 0.25) * (1 - (p.S.cdr || 0) / 100) * (S.cd ? G.cd : 1); p.atkCd = 1 / p.S.aps * (S.cd ? 1 : G.cast); } p.dirty = true;   // Spellweaver, Quickened Mind (passive tree); Haste (gem)
     if (p.kind === 'player') this.qEvent(p, 'cast');
     const ev = { e: 'skill', id: p.id, s }; if (t) ev.tid = t.id; if (pos) { ev.x = +pos.x.toFixed(2); ev.z = +pos.z.toFixed(2); } if (ov) ev.ov = 1; if (o.free) ev.echo = 1;
-    if (G.el) ev.el = G.el; if (shaped) { ev.shape = shaped; if (shaped === 'pierce') ev.len = G.len; }   // for the client's effects
+    if (shaped) { ev.shape = shaped; if (shaped === 'pierce') ev.len = G.len; }   // for the client's effects
     this.events.push(ev);
     const travel = t => p.S.ranged ? dist(p, t) / 32 : 0.25;
     if (S.kind === 'single') { if (shaped) this.shapedShot(p, s, t, mult, G, shaped, travel(t), cast); else { const h = this.rollHit(p, mult); p.hitQ.push({ t: travel(t), tid: t.id, ...h, any: p.S.ranged || true, src: s, bloom: S.bloom }); if (p.kind === 'player') this.attackExtras(p, t, h, travel(t), s, mult); } }
@@ -176,10 +180,11 @@ export class CombatPart {
   }
   // a skill's direct hit landed (sim.js: the hits fire() marked prime, and a ground wave's first): its Strike gems (shared/gems.js).
   // Chain: the cast's first hit leaps on to the nearest enemies, each leap weaker, drawn as a bolt (lightning) or a streak in
-  // the element's colour (the 'arc' event); Crystal: once a cast, an ice crystal grows on the enemy and bursts a moment later
-  // (a delayed ground hit that freezes); Blast: every hit bursts on the enemies round it. None trigger from another gem's hits.
+  // the element's colour (the 'arc' event); Charge: once a cast, a charge planted on the enemy bursts a moment later in the
+  // skill's element (a delayed ground hit: it freezes for frost, else a status, CHARGE_IMB); Blast: every hit bursts on the
+  // enemies round it. None trigger from another gem's hits.
   strikeGems(p, t, h) {
-    const G = p.G?.[h.src]; if (!G || !(G.chain || G.crystal || G.blast)) return; const el = G.el || ACTIVE[h.src]?.el || null;
+    const G = p.G?.[h.src]; if (!G || !(G.chain || G.charge || G.blast)) return; const el = ACTIVE[h.src]?.el || null;
     if (G.chain && p.chainCast !== h.cast) { p.chainCast = h.cast; const hit = new Set([t.id]); let from = t, k = G.chainShare;
       for (let i = 0; i < G.chain + G.proj; i++) {   // (a Multiply gem: one more leap)
         let best = null, bd = CHAIN.reach;
@@ -187,9 +192,9 @@ export class CombatPart {
         if (!best) break; hit.add(best.id);
         p.hitQ.push({ t: 0.08 * (i + 1), tid: best.id, ...this.rollHit(p, h.mult * k), any: true, src: h.src, arc: from.id, bolt: el === 'lightning' ? 1 : 0, el: el || 'plain' });   // el: the client's streak colour ('plain': no element)
         from = best; k *= G.chainShare; } }
-    if (G.crystal && p.crystalCast !== h.cast && Math.random() * 100 < G.crystal) { p.crystalCast = h.cast;
-      (p.delayed ||= []).push({ t: CRYSTAL.delay, x: t.x, z: t.z, r: CRYSTAL.r, mult: h.mult * CRYSTAL.share, src: 'crystal', frz: CRYSTAL.frz });
-      this.events.push({ e: 'crystal', id: p.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), r: CRYSTAL.r, d: CRYSTAL.delay }); }
+    if (G.charge && p.chargeCast !== h.cast && Math.random() * 100 < G.charge) { p.chargeCast = h.cast;   // (src: the skill's, so its own statuses come with the burst too)
+      (p.delayed ||= []).push({ t: CHARGE.delay, x: t.x, z: t.z, r: CHARGE.r, mult: h.mult * CHARGE.share, src: h.src, frz: el === 'frost' ? CHARGE.frz : 0, imb: CHARGE_IMB[el] || null });
+      this.events.push({ e: 'charge', id: p.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), r: CHARGE.r, d: CHARGE.delay, el }); }
     if (G.blast) { for (const o of this.hitTargets(p, t.x, t.z, G.blastR)) if (o !== t && o.zone === t.zone) this.damage(o, h.dmg * G.blast, p, false, h.src);
       this.events.push({ e: 'blast', id: p.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), el, r: G.blastR }); }
   }
@@ -245,7 +250,7 @@ export class CombatPart {
     if ((t.fx?.chill || t.fx?.frz > 0) && by?.mastery?.includes('frost')) amount *= 1 + MASTERY.frost.chilledDmg / 100;   // Frost Arrows (mastery): hits on chilled or frozen enemies
     const GM = !dot && by?.kind === 'player' && by.G?.[src] || null;   // the skill's gems (shared/gems.js): Executioner, Ambush; Siphon below
     if (GM) { if (GM.low && t.hp < t.maxHp * LOW_LIFE) amount *= 1 + GM.low; if (GM.full && t.hp >= t.maxHp) amount *= 1 + GM.full; }
-    const el = dot || (by?.kind === 'player' && by.G?.[src]?.el) || ACTIVE[src]?.el || SRC_EL[src] || null; let res = t.def?.resist?.[el] || 0; // creatures that resist an element (an Element gem converts the skill)
+    const el = dot || ACTIVE[src]?.el || SRC_EL[src] || null; let res = t.def?.resist?.[el] || 0; // creatures that resist an element
     if (by?.kind === 'player' && by.S) {
       if (el) { res = Math.max(0, res - (by.S.elPen?.[el] || 0)); amount *= 1 + (by.S.elDmg?.[el] || 0) / 100; }   // gear: +% element damage, resistance ignored
       const L = by.S.leg;
@@ -314,8 +319,8 @@ export class CombatPart {
     }
     if (L?.prism && crit && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.02);   // The Matron's Prism
     if (L?.glacierbreaker && t.hp > 0 && t.fx?.chill && !(t.fx.frz > 0) && Math.random() < 0.2) this.freeze(t, 1, p);   // Glacierbreaker
-    const GM = p.G?.[src], imb = GM?.el ? GM.elImb : S?.imbue;   // an Element gem: its status in place of the skill's own; a Lingering gem: statuses last longer
-    if (imb) this.imbue(p, t, raw, dealt, imb, GM?.status || 1);
+    const GM = p.G?.[src]; if (S?.imbue) this.imbue(p, t, raw, dealt, S.imbue, GM?.status || 1);   // (a Lingering gem: its statuses last longer)
+    if (GM?.potency && S?.el && POTENCY[S.el]) this.imbue(p, t, raw, dealt, POTENCY[S.el](GM.potency), GM?.status || 1);   // a Potency gem: the skill's own status, stronger (shared/gems.js)
     for (const b of p.buffs) if (b.imb) this.imbue(p, t, raw, dealt, b.imb);
     for (const el of p.mastery) this.imbue(p, t, raw, dealt, MASTERY[el].imbue);
     if (t.fx?.mark > 0 && src !== 'mark') this.imbue(p, t, raw, dealt, MARK_ARC); // anyone's hits on a marked enemy may arc
@@ -326,6 +331,8 @@ export class CombatPart {
     if (im.psn && alive && roll(im.psnChance ?? 100)) for (let i = 0; i < im.psn; i++) this.poison(t, p, dealt * TALENT.poison.share, TALENT.poison.dur * k);
     if (im.chill && alive) { if (t.fx?.chill && roll(im.frz || 0)) this.freeze(t, TALENT.chill.freeze * k, p); if (roll(im.chill)) this.chill(t, im.slow || TALENT.chill.slow, TALENT.chill.dur * k, p); }
     if (im.freeze && alive) this.freeze(t, im.freeze * k, p);
+    if (im.frzChilled && alive && t.fx?.chill && roll(im.frzChilled)) this.freeze(t, TALENT.chill.freeze * k, p);   // (a Potency gem on a frost skill)
+    if (im.hotter && alive && t.fx?.ign) t.fx.ign.dps *= 1 + im.hotter;   // (a Potency gem on a fire skill: the burn just lit, hotter)
     if (im.infect && alive) (t.fx ||= {}).infect = { t: im.infect * k, by: p.id };
     if (im.pyre && alive) (t.fx ||= {}).pyre = { t: im.pyre * k, by: p.id };
     if (im.shock && alive) { const f = (t.fx ||= {}), sh = f.shock ||= { n: 0, t: 0 }; sh.n = Math.min(TALENT.shock.max, sh.n + im.shock); sh.t = TALENT.shock.dur * k; }

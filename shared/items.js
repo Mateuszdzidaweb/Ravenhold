@@ -2,7 +2,7 @@
 // Shared by server (authoritative generation) and client (tooltips, icons).
 import POOLS from './maps/affixes.json' with { type: 'json' };
 
-import { DEV_PRICE, gemDrops } from './gems.js';
+import { DEV_PRICE, gemDrops, migrateGem } from './gems.js';
 export const SLOTS = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'ring', 'belt'];
 export const RARITY = [
   { id: 0, name: 'Normal', color: '#d8d4cc', affixes: [1, 1], baseMul: 1.0, affMul: 1.0, value: 1 },
@@ -397,7 +397,7 @@ export const canStash = it => !!it && it.slot !== 'potion' && !it.qi;
 // a stash read from disk (or made new): tabs of STASH_SIZE cells holding item objects or null
 export function cleanStash(d) {
   const n = Math.max(1, Math.min(STASH_TABS, Array.isArray(d?.tabs) ? d.tabs.length : 1));
-  const tabs = Array.from({ length: n }, (_, t) => Array.from({ length: STASH_SIZE }, (_, i) => { const it = d?.tabs?.[t]?.[i]; return it && typeof it === 'object' && it.uid ? it : null; }));
+  const tabs = Array.from({ length: n }, (_, t) => Array.from({ length: STASH_SIZE }, (_, i) => { const it = d?.tabs?.[t]?.[i]; return it && typeof it === 'object' && it.uid ? migrateGem(it) : null; }));   // (a gem kind that no longer exists: what replaced it)
   return { tabs, ver: 1 };
 }
 

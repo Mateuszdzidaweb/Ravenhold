@@ -159,7 +159,7 @@ export class ItemsPart {
       if (k < 0 || k >= n) return deny(n ? 'That socket is not open' : `${A.name} has no socket yet: use a Gem Socket I on it`);
       if (slots[k]) return deny('That socket holds a gem: take it out first');
       if (slots.some(g => g && g.base === it.base)) return deny(`${A.name} already holds a ${it.name}`);
-      if (!gemFits(gemId(it), A.kind)) return deny(`A ${it.name} does nothing on ${A.name}`);   // (a transform gem: only on the kinds of skill it works on)
+      if (!gemFits(gemId(it), A.kind, A.el)) return deny(`A ${it.name} does nothing on ${A.name}`);   // (a transform gem: only on the kinds of skill it works on)
       const fam = gemFam(it), held = fam && fam !== 'strike' && slots.find(g => g && gemFam(g) === fam); if (held) return deny(`${A.name} already holds ${fam === 'el' ? 'an element' : 'a ' + fam} gem, the ${held.name}: take it out first`);   // (strike gems stack freely)
       slots[k] = it; p.inv[i] = null; this.events.push({ e: 'gem', id: p.id, op: 'set', s, name: it.name, g: it.g });
     } else if (m.op === 'unset') {

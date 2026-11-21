@@ -9,17 +9,26 @@
 //                      tooltips use. Where each is applied: shared/sim/combat.js (fire, damage, imbue, spawnZone).
 // Drops: GEM_DROP and gemDrops (shared/items.js rollLoot, shared/chests.js, shared/sim/dungeons.js).
 // Transform gems (21 Nov 2026, the user: the first twelve "don't actually change the build that much"; gems that change how
-// a skill flies, hits and looks, like Path of Exile 2's support gems): three families, each gem listing the skill kinds it
-// works on (gemFits; the picker greys the rest). fam 'shape' (one per skill) changes how a shot is loosed: Pierce, Rain,
-// Salvo; 'strike' adds something to the skill's own hits (any number, each only from direct hits: Sim.strikeGems): Chain,
-// Crystal, Blast; 'el' (one per skill) turns the skill into that element, its own status replaced by the gem's: Ember, Rime,
-// Spark, Blight. Lightning Arrow's leaps and Ice Shot's crystal, built in until today, are the Chain and Crystal gems now.
+// a skill flies, hits and looks, like Path of Exile 2's support gems). A gem is general: read through the skill it sits in,
+// it does different things on different skills (Charge bursts in the skill's element, Potency strengthens the skill's own
+// status, Tempo ramps a skill without a cooldown and shortens one with), and some only work on certain skills (kinds, needEl;
+// gemFits: the picker greys the rest). Families: 'shape' (one per skill) changes how a shot is loosed: Pierce, Rain, Salvo;
+// 'strike' adds something to the skill's own hits (any number, each only from direct hits: Sim.strikeGems): Chain, Charge,
+// Blast. Lightning Arrow's leaps and Ice Shot's crystal, built in until today, are the Chain and Charge gems now. (Four
+// element gems that turned a skill into fire, frost, lightning or poison lasted a few hours the same day: the user: gems
+// shouldn't be split by element; saves still holding them get a Potency gem, GEM_RENAMES.)
 export const MAX_SOCKETS = 2, SOCKET_STACK = 50, GRADES = ['I', 'II', 'III'], GEM_VALUE = [120, 400, 1200];
 const by = (a, b, c) => g => [a, b, c][Math.max(1, Math.min(3, g | 0)) - 1];
 const pct = v => Math.round(v * 100);
 const SHOT = new Set(['single', 'cone']), ARROW = new Set(['single', 'fork', 'cone', 'pierce', 'multishot', 'barrage', 'selfAoe', 'groundAoe']);   // the kinds a shape gem / a strike or element gem works on
-export const CHAIN = { reach: 5, share: 0.85 }, CRYSTAL = { r: 3.4, delay: 0.8, share: 0.8, frz: 1.5 }, RAIN = { r: 2.5, delay: 0.5, gap: 0.3, waves: 3 }, SALVO = { n: 3, gap: 0.15, mana: 1.25 }, PIERCE_W = 0.9;
-export const FAM_NAME = { shape: 'Shape gem', strike: 'Strike gem', el: 'Element gem' };
+export const CHAIN = { reach: 5, share: 0.85 }, CHARGE = { r: 3.4, delay: 0.8, share: 0.8, frz: 1.5 }, RAIN = { r: 2.5, delay: 0.5, gap: 0.3, waves: 3 }, SALVO = { n: 3, gap: 0.15, mana: 1.25 }, PIERCE_W = 0.9, TEMPO = { window: 2, max: 5 };
+export const FAM_NAME = { shape: 'Shape gem', strike: 'Strike gem' };
+// a Charge's burst, by the skill's element: frost freezes (CHARGE.frz), the rest a status (Sim.imbue tables)
+export const CHARGE_IMB = { fire: { ign: 100 }, lightning: { shock: 2 }, poison: { psn: 2 } };
+// a Potency gem, by the skill's element (an extra Sim.imbue table at grade g): lightning Shocks and arcs on; frost freezes a
+// chilled enemy; fire burns hotter (hotter: the burn's damage up by that share); poison leaves one more stack
+export const POTENCY = { lightning: g => ({ shock: 1, chain: by(15, 22, 30)(g) }), frost: g => ({ frzChilled: by(15, 22, 30)(g) }), fire: g => ({ hotter: by(0.5, 0.75, 1)(g) }), poison: () => ({ psn: 1 }) };
+const EL_NAME = { fire: 'fire', lightning: 'lightning', frost: 'frost', poison: 'poison' };
 // mods: the keys of a modifier object (NO_GEMS has the neutral values); desc: the effect at a grade, for tooltips
 export const GEMS = {
   brutality:   { name: 'Brutality', col: '#ff5a4a', glow: 0xd82a1a, w: 12, mod: by(0.3, 0.45, 0.6), mods: g => ({ dmg: 1 + by(0.3, 0.45, 0.6)(g), mana: 1.15 }),
@@ -56,26 +65,25 @@ export const GEMS = {
   // ---- strike gems: more on the skill's own hits (any number; arrow and area skills)
   chain:       { name: 'Chain', col: '#8ab4ff', glow: 0x4a70e0, w: 6, fam: 'strike', kinds: ARROW, mods: g => ({ chain: by(2, 3, 4)(g), chainShare: CHAIN.share }),
                  desc: g => `The first hit of a cast leaps to up to ${by(2, 3, 4)(g)} more enemies within ${CHAIN.reach} m, each leap ${pct(CHAIN.share)}% of the one before.` },
-  crystal:     { name: 'Crystal', col: '#bfe8ff', glow: 0x60b0e0, w: 6, fam: 'strike', kinds: ARROW, mods: g => ({ crystal: by(20, 30, 40)(g) }),
-                 desc: g => `${by(20, 30, 40)(g)}% of hits grow an ice crystal on the enemy that bursts a moment later: ${pct(CRYSTAL.share)}% of the hit to everything within ${CRYSTAL.r} m, freezing it ${CRYSTAL.frz} s. One crystal a cast.` },
+  charge:      { name: 'Charge', col: '#bfe8ff', glow: 0x60b0e0, w: 6, fam: 'strike', kinds: ARROW, mods: g => ({ charge: by(20, 30, 40)(g) }),
+                 desc: g => `${by(20, 30, 40)(g)}% of hits plant a charge on the enemy that bursts a moment later in the skill's element: ${pct(CHARGE.share)}% of the hit to everything within ${CHARGE.r} m, and its status (ice freezes ${CHARGE.frz} s, fire ignites, lightning Shocks, poison poisons). One a cast.`,
+                 descFor: (g, A) => `${by(20, 30, 40)(g)}% of hits plant ${A.el === 'frost' ? 'an ice crystal' : A.el === 'fire' ? 'a fire charge' : A.el === 'lightning' ? 'a lightning charge' : A.el === 'poison' ? 'a spore pod' : 'a charge'} on the enemy that bursts a moment later: ${pct(CHARGE.share)}% of the hit to everything within ${CHARGE.r} m${A.el === 'frost' ? `, freezing it ${CHARGE.frz} s` : A.el === 'fire' ? ', igniting it' : A.el === 'lightning' ? ', Shocking it twice' : A.el === 'poison' ? ', two stacks of poison' : ''}. One a cast.` },
   blast:       { name: 'Blast', col: '#f06a30', glow: 0xc04010, w: 6, fam: 'strike', kinds: ARROW, mods: g => ({ blast: by(0.4, 0.5, 0.6)(g), blastR: by(2, 2.5, 3)(g) }),
                  desc: g => `Every hit bursts: ${pct(by(0.4, 0.5, 0.6)(g))}% of the hit to everything within ${by(2, 2.5, 3)(g)} m, in the skill's element.` },
-  // ---- element gems: the skill becomes that element, its own status replaced (one per skill; arrow and area skills)
-  ember:       { name: 'Ember', col: '#ffb040', glow: 0xe07010, w: 5, fam: 'el', kinds: ARROW, mods: g => ({ el: 'fire', elImb: { ign: by(50, 75, 100)(g) } }),
-                 desc: g => `The skill becomes fire: its hits ignite ${by(50, 75, 100)(g)}% of the time, in place of its own status.` },
-  rime:        { name: 'Rime', col: '#d8f0ff', glow: 0x80b8d8, w: 5, fam: 'el', kinds: ARROW, mods: g => ({ el: 'frost', elImb: { chill: by(50, 75, 100)(g), frz: by(10, 15, 20)(g) } }),
-                 desc: g => `The skill becomes frost: its hits chill ${by(50, 75, 100)(g)}% of the time, and freeze a chilled enemy ${by(10, 15, 20)(g)}% of the time, in place of its own status.` },
-  spark:       { name: 'Spark', col: '#e8e0ff', glow: 0x9080f0, w: 5, fam: 'el', kinds: ARROW, mods: g => ({ el: 'lightning', elImb: { shock: 1, chain: by(20, 30, 40)(g) } }),
-                 desc: g => `The skill becomes lightning: its hits Shock, and arc on to another enemy ${by(20, 30, 40)(g)}% of the time, in place of its own status.` },
-  blight:      { name: 'Blight', col: '#b8c840', glow: 0x70880c, w: 5, fam: 'el', kinds: ARROW, mods: g => ({ el: 'poison', elImb: { psn: by(1, 1, 2)(g), psnChance: by(60, 80, 100)(g) } }),
-                 desc: g => `The skill becomes poison: its hits leave ${by(1, 1, 2)(g)} stack${by(1, 1, 2)(g) > 1 ? 's' : ''} of poison ${by(60, 80, 100)(g)}% of the time, in place of its own status.` },
+  // ---- general gems that read the skill they sit in
+  potency:     { name: 'Potency', col: '#ff9a6a', glow: 0xd05020, w: 7, needEl: true, mods: g => ({ potency: g }),
+                 desc: g => `The skill's own status, stronger: lightning skills Shock harder and arc on ${by(15, 22, 30)(g)}% of the time; frost skills freeze a chilled enemy ${by(15, 22, 30)(g)}% of the time; fire skills burn ${pct(by(0.5, 0.75, 1)(g))}% hotter; poison skills leave one more stack.`,
+                 descFor: (g, A) => A.el === 'lightning' ? `Every hit Shocks (one stack more), and arcs on to another enemy ${by(15, 22, 30)(g)}% of the time.` : A.el === 'frost' ? `A hit freezes a chilled enemy ${by(15, 22, 30)(g)}% of the time.` : A.el === 'fire' ? `Its burns are ${pct(by(0.5, 0.75, 1)(g))}% hotter.` : A.el === 'poison' ? 'Every hit leaves one more stack of poison.' : 'No effect on a skill without an element.' },
+  tempo:       { name: 'Tempo', col: '#e8c870', glow: 0xa08020, w: 7, mods: g => ({ tempoCd: by(0.5, 0.75, 1)(g), tempoRamp: by(0.04, 0.06, 0.08)(g) }),
+                 desc: g => `On a skill with a cooldown: every other skill you cast shortens it by ${by(0.5, 0.75, 1)(g)} s. On one without: each cast in a row (within ${TEMPO.window} s) deals ${pct(by(0.04, 0.06, 0.08)(g))}% more, up to ${TEMPO.max} times.`,
+                 descFor: (g, A) => A.cd ? `Every other skill you cast shortens its cooldown by ${by(0.5, 0.75, 1)(g)} s.` : `Each cast in a row (within ${TEMPO.window} s) deals ${pct(by(0.04, 0.06, 0.08)(g))}% more, up to ${TEMPO.max} times (+${pct(by(0.04, 0.06, 0.08)(g) * (TEMPO.max - 1))}%).` },
 };
 export const FRENZY = { dur: 4, max: 5 }, ECHO_DELAY = 0.35, LOW_LIFE = 0.35;
 export const NO_GEMS = Object.freeze({ dmg: 1, mana: 1, cd: 1, cast: 1, area: 1, proj: 0, twin: 0, status: 1, zoneDur: 1, low: 0, full: 0, leech: 0, nth: 0, echo: 0, frenzy: 0,
-  shape: null, len: 0, waves: 0, share: 0, salvo: 0, chain: 0, chainShare: 0, crystal: 0, blast: 0, blastR: 0, el: null, elImb: null });   // (the transform gems' keys)
-// a skill's socketed gems (an array with nulls) folded into one modifier object: multipliers multiply, a shape's and an
-// element's keys are set (one of each per skill: gemOp refuses a second), the rest add
-const MUL = new Set(['dmg', 'mana', 'cd', 'cast', 'area', 'status', 'zoneDur']), SET = new Set(['shape', 'len', 'waves', 'share', 'salvo', 'chainShare', 'blastR', 'el', 'elImb']);
+  shape: null, len: 0, waves: 0, share: 0, salvo: 0, chain: 0, chainShare: 0, charge: 0, blast: 0, blastR: 0, potency: 0, tempoCd: 0, tempoRamp: 0 });   // (the transform gems' keys)
+// a skill's socketed gems (an array with nulls) folded into one modifier object: multipliers multiply, a shape's keys are
+// set (one shape per skill: gemOp refuses a second), the rest add
+const MUL = new Set(['dmg', 'mana', 'cd', 'cast', 'area', 'status', 'zoneDur']), SET = new Set(['shape', 'len', 'waves', 'share', 'salvo', 'chainShare', 'blastR']);
 export function gemMods(list) {
   if (!list?.some(Boolean)) return NO_GEMS;
   const G = { ...NO_GEMS };
@@ -84,9 +92,14 @@ export function gemMods(list) {
   return G;
 }
 // does a gem do anything on a skill of that kind (a stat gem: always); a gem's family (null for a stat gem)
-export const gemFits = (id, kind) => { const D = GEMS[id]; return !!D && (!D.kinds || D.kinds.has(kind)); };
+export const gemFits = (id, kind, el) => { const D = GEMS[id]; return !!D && (!D.kinds || D.kinds.has(kind)) && !(D.needEl && !el); };   // (el: the skill's element; a Potency gem needs one)
 export const gemFam = it => GEMS[gemId(it)]?.fam || null;
-export const gemWhere = id => { const K = GEMS[id]?.kinds; return K === SHOT ? 'skills that fire one arrow at an enemy' : K === ARROW ? 'arrow and area skills (not zones, buffs or the orb)' : 'any skill'; };
+export const gemWhere = id => { const D = GEMS[id], K = D?.kinds; return K === SHOT ? 'skills that fire one arrow at an enemy' : K === ARROW ? 'arrow and area skills (not zones, buffs or the orb)' : D?.needEl ? 'skills with an element (fire, lightning, poison or frost)' : 'any skill'; };
+// what a gem does on this skill, for its tooltip (a general gem reads the skill; the rest say the same everywhere)
+export const gemDescFor = (it, A) => { const D = GEMS[gemId(it)]; return D ? (D.descFor && A ? D.descFor(it.g || 1, A) : D.desc(it.g || 1)) : ''; };
+// gems that no longer exist, in old saves and stashes: swapped for what replaced them (Sim.restore, cleanStash)
+export const GEM_RENAMES = { ember: 'potency', rime: 'potency', spark: 'potency', blight: 'potency', crystal: 'charge' };
+export const migrateGem = it => { const id = it?.slot === 'gem' && it.base?.startsWith('gem_') ? it.base.slice(4) : null, to = id && GEM_RENAMES[id]; return to ? { ...genGem(to, it.g || 1), uid: it.uid } : it; };
 export const gemId = it => it?.slot === 'gem' && it.base?.startsWith('gem_') ? it.base.slice(4) : null;
 export const isGem = it => !!gemId(it) && !!GEMS[gemId(it)];
 export const isSocketItem = it => it?.slot === 'socket' && (it.base === 'socket1' || it.base === 'socket2');
