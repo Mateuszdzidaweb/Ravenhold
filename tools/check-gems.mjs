@@ -3,7 +3,7 @@
 // them back. Prints a line per check and fails if any is wrong.
 import { Sim, TICK } from '../shared/sim.js';
 import { ACTIVE, PATH_LEVELS } from '../shared/skills.js';
-import { GEMS, FRENZY, DEV_PRICE, CHAIN, CHARGE, RAIN, SALVO, COMET, MIASMA, VORTEX, devStock, genGem, genSocket, gemMods, NO_GEMS } from '../shared/gems.js';
+import { GEMS, GEM_FAMS, GEM_FAMS_LIVE, FRENZY, DEV_PRICE, CHAIN, CHARGE, RAIN, SALVO, COMET, MIASMA, VORTEX, devStock, genGem, genSocket, gemLive, gemMods, liveGems, pickGem, NO_GEMS } from '../shared/gems.js';
 import { POTION_TIERS, buyPrice } from '../shared/items.js';
 import { skillMult } from '../shared/skills.js';
 import { VENDORS } from '../shared/world.js';
@@ -32,6 +32,21 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   const denied = () => sim.events.filter(e => e.e === 'deny').map(e => e.msg);
   return { sim, p, foes, fix, hold, cast, gem, socket, set, unset, denied };
 }
+
+// ---- only the signature gems are in play (GEM_FAMS_LIVE, 22 Nov 2026): what that does, before every family is switched on for the rest
+{ const live = liveGems(); ok(live.length === 6 && live.every(k => GEMS[k].fam === 'sig') && devStock().length === 2 + 3 * live.length, 'only the six signature gems are in play and in the test stock', `${live.join(' ')}; stock ${devStock().length}`);
+  let other = 0; for (let i = 0; i < 600; i++) if (GEMS[pickGem()].fam !== 'sig') other++; ok(other === 0, 'only signature gems drop', `${other} others in 600`);
+  const T = setup([[0, 8]], { power: 1, larrow: 5, rod: 5 }); const { sim, p } = T; T.socket('rod', 1); const i = T.gem('brutality'); sim.handle('p1', { t: 'gem', op: 'set', s: 'rod', i, k: 0 });
+  ok(!p.gems?.rod?.[0] && p.inv[i] && /set aside/.test(T.denied().at(-1) || ''), 'a set-aside gem can\'t be socketed', T.denied().at(-1));
+  T.set('rod', 0, 'tether'); ok(p.gems.rod?.[0]?.base === 'gem_tether' && gemMods(p.gems.rod).tether === 0.7, 'a signature gem still goes in and works');
+  const sim2 = new Sim(); sim2.scaleTo = () => {}; const paths = Object.fromEntries(PATH_LEVELS.map(l => [l, 'lightning']));   // a save made when every gem was in play
+  const q = sim2.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: 20, tree: 3, paths, skills: { power: 1, larrow: 5, rod: 5 }, sockets: { larrow: 2, rod: 1 }, gems: { larrow: [genGem('brutality', 2), genGem('salvo', 1)], rod: [genGem('tether', 1)] }, inv: [genGem('haste', 3)] });
+  const held = (q.gems.larrow || []).filter(Boolean).map(g => g.base).join(' '), M = gemMods(q.gems.larrow);
+  ok(held === 'gem_brutality gem_salvo' && M.dmg === 1 && !M.shape && gemMods(q.gems.rod).tether === 0.4 && q.inv.some(it => it?.base === 'gem_haste'), 'a save keeps its set-aside gems, in sockets and bag, and they do nothing; its signature gem works', `${held}; dmg ${M.dmg} shape ${M.shape}`);
+  sim2.handle('p1', { t: 'gem', op: 'unset', s: 'larrow', k: 0 }); ok(!q.gems.larrow?.[0] && q.inv.filter(it => it?.base === 'gem_brutality').length === 1, 'a set-aside gem still comes out of its socket');
+}
+for (const f of GEM_FAMS) GEM_FAMS_LIVE.add(f);   // every family on for the checks below (gemLive: true for all)
+ok(Object.keys(GEMS).every(gemLive) && devStock().length === 2 + 3 * Object.keys(GEMS).length, 'every family switched on for the rest of the checks', `stock ${devStock().length}`);
 
 // ---- the rules
 { const T = setup(); const { sim, p } = T;

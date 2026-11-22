@@ -22,6 +22,7 @@
 // Shower (Meteor Arrow), Comet (Flame Vault), Vortex (Frost Nova), Miasma (Gas Arrow); fam 'sig', one per skill. Their hooks:
 // combat.js spawnZone, tether, vortex, miasma and the groundAoe and vault branches of fire; sim.js tickEnemy (the pull) and
 // the leap's landing. They drop less often than the rest (w).
+// Set aside (22 Nov 2026): only the signature gems are in play for now; the stat, shape and strike gems wait (GEM_FAMS_LIVE below).
 export const MAX_SOCKETS = 2, SOCKET_STACK = 50, GRADES = ['I', 'II', 'III'], GEM_VALUE = [120, 400, 1200];
 const by = (a, b, c) => g => [a, b, c][Math.max(1, Math.min(3, g | 0)) - 1];
 const pct = v => Math.round(v * 100);
@@ -103,13 +104,22 @@ export const GEMS = {
 export const FRENZY = { dur: 4, max: 5 }, ECHO_DELAY = 0.35, LOW_LIFE = 0.35;
 export const NO_GEMS = Object.freeze({ dmg: 1, mana: 1, cd: 1, cast: 1, area: 1, proj: 0, twin: 0, status: 1, zoneDur: 1, low: 0, full: 0, leech: 0, nth: 0, echo: 0, frenzy: 0,
   shape: null, len: 0, waves: 0, share: 0, salvo: 0, chain: 0, chainShare: 0, charge: 0, blast: 0, blastR: 0, potency: 0, tempoCd: 0, tempoRamp: 0, tether: 0, mantle: 0, shower: 0, showerShare: 0, comet: 0, vortex: 0, miasma: 0 });   // (the transform gems' keys)
+// Which gem families are in the game (22 Nov 2026, the user: "remove all gems for now or disable them and make only
+// signature gems available"): the stat gems (no fam; 'stat' here), the shape and the strike gems are set aside until asked
+// for. A gem of a family not in GEM_FAMS_LIVE doesn't drop (pickGem), isn't in Mira's test stock (devStock), can't be set
+// into a skill (gemOp; the picker: "Set aside for now") and the guide leaves it out. One already in a bag or a socket stays
+// where it is, so a save loses nothing, but does nothing (gemMods skips it; its tooltip and its socket say so; it comes out
+// of the socket as usual). The checks and the balance bot switch every family on. To bring them back: add the families here.
+export const GEM_FAMS = ['stat', 'shape', 'strike', 'sig'], GEM_FAMS_LIVE = new Set(['sig']);
+export const gemLive = id => { const D = GEMS[id]; return !!D && GEM_FAMS_LIVE.has(D.fam || 'stat'); };
+export const liveGems = () => Object.keys(GEMS).filter(gemLive);
 // a skill's socketed gems (an array with nulls) folded into one modifier object: multipliers multiply, a shape's keys are
 // set (one shape per skill: gemOp refuses a second), the rest add
 const MUL = new Set(['dmg', 'mana', 'cd', 'cast', 'area', 'status', 'zoneDur']), SET = new Set(['shape', 'len', 'waves', 'share', 'salvo', 'chainShare', 'blastR']);
 export function gemMods(list) {
   if (!list?.some(Boolean)) return NO_GEMS;
   const G = { ...NO_GEMS };
-  for (const it of list) { const D = it && GEMS[gemId(it)]; if (!D) continue; const M = D.mods(it.g || 1);
+  for (const it of list) { const D = it && GEMS[gemId(it)]; if (!D || !gemLive(gemId(it))) continue; const M = D.mods(it.g || 1);   // (a set-aside gem does nothing)
     for (const [k, v] of Object.entries(M)) if (MUL.has(k)) G[k] *= v; else if (SET.has(k)) G[k] = v; else if (k === 'nth') G[k] = G[k] ? Math.min(G[k], v) : v; else G[k] += v; }
   return G;
 }
@@ -132,7 +142,7 @@ export const genGem = (id, g = 1) => { const D = GEMS[id]; if (!D) return null; 
   return { uid: uid(), base: 'gem_' + id, slot: 'gem', cls: 'any', name: `${D.name} Gem`, rarity: g, lvl: 1, g, qty: 1, stats: {}, mods: {}, value: GEM_VALUE[g - 1] }; };
 export const SOCKETS = { socket1: { name: 'Gem Socket I', col: '#c8ccd4', glow: 0x8090a0, desc: "Opens a skill's first gem socket. Use it in the Skills window." }, socket2: { name: 'Gem Socket II', col: '#d8b060', glow: 0xa07820, desc: "Opens a skill's second gem socket (it needs the first). Use it in the Skills window." } };
 export const genSocket = (n, qty = 1) => ({ uid: uid(), base: 'socket' + n, slot: 'socket', cls: 'any', name: SOCKETS['socket' + n].name, rarity: 0, lvl: 1, qty: Math.max(1, Math.min(qty | 0, SOCKET_STACK)), stats: {}, mods: {}, value: 0 });
-export const pickGem = () => { let r = Math.random() * Object.values(GEMS).reduce((a, D) => a + D.w, 0); for (const [k, D] of Object.entries(GEMS)) if ((r -= D.w) <= 0) return k; return 'brutality'; };
+export const pickGem = () => { const ids = liveGems(); let r = Math.random() * ids.reduce((a, k) => a + GEMS[k].w, 0); for (const k of ids) if ((r -= GEMS[k].w) <= 0) return k; return ids[0] || 'brutality'; };   // (the gems in play, by weight)
 // a dropped gem's grade: by the level it drops at, a step up (boost) from guardians and bosses
 export function gemGrade(ilvl, boost = 0) {
   const r = Math.random(), g = ilvl < 12 ? 1 : ilvl < 25 ? (r < 0.35 ? 2 : 1) : r < 0.25 ? 3 : r < 0.7 ? 2 : 1;
@@ -157,4 +167,4 @@ export function gemDrops(kind, ilvl) {
 // grade, DEV_PRICE gold each, listed after her six bottles (shared/sim/items.js buy; the client lists them when the
 // welcome message says dev). buyPrice (shared/items.js) is DEV_PRICE for gems and sockets: no real shop sells them.
 export const DEV_PRICE = 10;
-export const devStock = () => [genSocket(1), genSocket(2), ...Object.keys(GEMS).flatMap(id => [1, 2, 3].map(g => genGem(id, g)))];
+export const devStock = () => [genSocket(1), genSocket(2), ...liveGems().flatMap(id => [1, 2, 3].map(g => genGem(id, g)))];   // (the gems in play)
