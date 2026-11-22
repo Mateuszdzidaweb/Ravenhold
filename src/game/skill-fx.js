@@ -31,8 +31,9 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
   const shaped = e.shape && t && (A.kind === 'single' || A.kind === 'fork' || A.kind === 'cone') ? e.shape : null;
   const shapedShot = after => { const to = game.headPos(t, 1.2).clone(), flight = () => game.handPos(v).distanceTo(to) / 32 * 1000, near2 = () => v.zone === game.myZone;   // (clone: the shared vector is reused by every call)
     if (shaped === 'pierce') { anim('power'); if (LIGHT && near) game.fx.light.charge(game.handPos(v), 0.22); if (FIRE && near) game.fx.fire.charge(game.handPos(v), 0.22, 20);   // the arrow flies on past the target to the end of its line
-      setTimeout(() => { if (!near2()) return; const from = game.handPos(v), dir = to.clone().sub(from).setY(0).normalize(), end = from.clone().addScaledVector(dir, e.len || 11);
-        game.fx.arrow(from, end, true, col, el, LIGHT ? { tail: true } : null); if (FIRE) game.fx.fire.line(from, end, false); else game.fx.streak(from, end, col, false); if (after) setTimeout(after, flight()); }, 220); if (mine) game.shake = 0.12; }
+      const loose = heavy => { if (!near2()) return; const from = game.handPos(v), dir = to.clone().sub(from).setY(0).normalize(), end = to.clone().addScaledVector(dir, e.len || 6);   // (on past the target, e.len m)
+        game.fx.arrow(from, end, true, col, el, LIGHT ? { tail: true } : null); if (FIRE) game.fx.fire.line(from, end, false); else game.fx.streak(from, end, col, false); };
+      setTimeout(() => { loose(); if (after) setTimeout(after, flight()); if (e.twin) setTimeout(loose, 120); }, 220); if (mine) game.shake = 0.12; }   // (e.twin: a Multiply gem's second arrow down the same line)
     else if (shaped === 'rain') { anim('rain'); const at = game.headPos(t, 0).clone();   // the arrow shot at the sky, then arrows falling on the spot in waves
       if (near) { const h = game.handPos(v); setTimeout(() => game.fx.arrow(h, h.clone().add(new THREE.Vector3(0.5, 9, 0.3)), true, col, el), 150); }
       setTimeout(() => { if (!near2()) return; game.fx.rain(at, RAIN.r, RAIN.waves, col, el); game.snd.play(el === 'frost' ? 'icecrack' : el === 'fire' ? 'fire' : el === 'poison' ? 'poison' : 'arrow', at, { gain: 0.6 }); if (after) after(); }, 220 + RAIN.delay * 1000); }
@@ -50,9 +51,10 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         if (near) { const L = game.fx.light; let f = 0; L._run(0.22, k => { if (f++ % 2 || !v.c.stringPts?.(SA, SM, SB)) return; L.charString(SA, SM, SB, k); }); }
         setTimeout(() => { if (v.zone !== game.myZone) return; const from = game.handPos(v), to = game.headPos(t, 1.2), d = new THREE.Vector3(to.x - from.x, 0, to.z - from.z).normalize();
           game.fx.light.muzzle(from, d, true); game.fx.light.beam(from, to, true); game.fx.fire.scorch({ x: t.x, z: t.z }, 0.55, 4, 0.22);
+          if (e.twin) setTimeout(() => { if (v.zone === game.myZone) game.fx.light.beam(game.handPos(v), game.headPos(t, 1.2), false); }, 120);   // a Multiply gem: a second bolt
           game.snd.play('thunder', t, { gain: 0.35, rate: 1.6 }); if (mine) game.shake = 0.18; }, 220);
         break; }
-      if (t) fly(game.headPos(t, 1.2), true); break;
+      if (t) { fly(game.headPos(t, 1.2), true); if (e.twin) setTimeout(() => fly(game.headPos(t, 1.2), false), 120); } break;   // (e.twin: a Multiply gem's second arrow)
     case 'cone': if (t) { const to = game.headPos(t, 1.2);
       const shardsAt = game.DARK && el === 'frost' ? () => { if (v.zone !== game.myZone) return; const dir = to.clone().sub(game.handPos(v)).setY(0).normalize(); game.fx.frost.burst(to, 9, 0.9);
           game.fx.frost.shards(to, dir, A.reach, A.cone ?? 0.5, 30, A.burst ? 22 : 0, A.burst); game.fx.frost.decal(to, 1.8, 2.5); game.snd.play('shatter', t, { gain: 0.75 }); }   // the fan on behind, and the burst all round it (one mesh)
@@ -65,14 +67,15 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
           F._run(null, 0.22, k => { if (f++ % 2 || !v.c.stringPts?.(SA, SM, SB)) return; F.frostString(SA, SM, SB, k, d); });
           setTimeout(() => { if (v.zone === game.myZone) F.coldRelease(game.handPos(v), d); }, 220); }
         fly(to, true, shardsAt); }
-      else fly(to, true, shardsAt); } else anim('power'); break;
+      else fly(to, true, shardsAt); if (e.twin) { const to2 = to.clone(); setTimeout(() => fly(to2, false), 120); } } else anim('power'); break;   // (e.twin: a Multiply gem's second arrow, no second burst)
     case 'pierce': anim('power'); if (t) { const from = game.handPos(v), dir = game.headPos(t, 1.2).sub(from).setY(0).normalize(), to = from.clone().addScaledVector(dir, A.len);
       if (FIRE) { if (near) { game.fx.fire.charge(from, 0.22, A.big ? 34 : 20);   // Phoenix Arrow: a bird of flame; Incendiary Shot: a burning arrow and fire bursting up along its path
-          setTimeout(() => { if (A.big) game.fx.fire.phoenix(from, to); else { game.fx.arrow(from, to, true, col, el); game.fx.fire.line(from, to, false); } }, 220); }
+          setTimeout(() => { if (A.big) game.fx.fire.phoenix(from, to); else { game.fx.arrow(from, to, true, col, el); game.fx.fire.line(from, to, false); } }, 220);
+          if (e.twin) setTimeout(() => { game.fx.arrow(from, to, false, col, el); game.fx.fire.line(from, to, false); }, 340); }   // (a Multiply gem: a second arrow down the line)
         if (mine) game.shake = A.big ? 0.35 : 0.15; break; }
       setTimeout(() => { game.fx.arrow(from, to, true, col, el); game.fx.streak(from, to, col, A.big);
         if (A.big) { const side = new THREE.Vector3(-dir.z, 0, dir.x); for (const w of [-1, 1]) { const o = side.clone().multiplyScalar(w * 0.7).setY(0.25); game.fx.streak(from.clone().add(o.clone().multiplyScalar(0.3)), to.clone().add(o), col, false); } } // Phoenix Arrow's wings
-      }, 220); if (mine) game.shake = A.big ? 0.3 : 0.15; } break;
+      }, 220); if (e.twin) setTimeout(() => { game.fx.arrow(from, to, false, col, el); game.fx.streak(from, to, col, false); }, 340); if (mine) game.shake = A.big ? 0.3 : 0.15; } break;   // (a Multiply gem: a second arrow down the line)
     case 'multishot': bowAnim(); if (t) { if (LIGHT && near) game.fx.light.charge(game.handPos(v), 0.2);
       // Forked Volley (Dark fantasy): while he draws, two arrows of lightning nocked one above the other on the string
       if (LIGHT && near) { const L = game.fx.light, d = new THREE.Vector3(t.x - v.x, 0, t.z - v.z).normalize(); let f = 0; L._run(0.22, k => { if (f++ % 2 || !v.c.stringPts?.(SA, SM, SB)) return; L.twinNock(SM, d, k); }); }
@@ -80,6 +83,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       // it, else the target again (shared/sim/combat.js)
       setTimeout(() => { const from = game.handPos(v), ends = [game.headPos(t, 1.2)], same = [false];
         (e.to || []).forEach(id => { const o = id && id !== e.tid && game.ents.get(id); ends.push(o ? game.headPos(o, 1.2) : game.headPos(t, 1.0)); same.push(!o); });   // (into the same one: lower)
+        if (e.shape === 'pierce') for (const to of ends) to.addScaledVector(to.clone().sub(from).setY(0).normalize(), e.len || 6);   // a Pierce gem: each arrow on past its enemy
         if (!LIGHT || !near) { for (const to of ends) game.fx.arrow(from, to, false, col, el); return; }
         // Dark fantasy (20 Nov 2026, the user: close up it looked like one arrow; a mid-air split and curving halves didn't look
         // natural; it still looked like one, two arrows should come out of the bow; then: at the same time, not one after the other):
@@ -103,9 +107,12 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       if (t && !v.c.skill?.('barrage')) bowAnim();
       if (t && game.DARK && el === 'frost' && near) { const F = game.fx.frost, d = new THREE.Vector3(t.x - v.x, 0, t.z - v.z).normalize(); let f = 0;
         F._run(null, 0.7, k => { if (f++ % 2 || !v.c.stringPts?.(SA, SM, SB)) return; F.frostString(SA, SM, SB, Math.min(1, k * 3), d); }); }
-      if (t) for (let i = 0; i < A.arrows; i++) setTimeout(() => { const tt = (e.to?.[i] && game.ents.get(e.to[i])) || t, to = game.headPos(tt, 1.2), from = game.handPos(v).add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.12)); game.fx.arrow(from, to, false, col, el);
+      const nA = Math.max(A.arrows, e.to?.length || 0);   // (a Multiply gem: one more hailstone, in e.to)
+      if (t) for (let i = 0; i < nA; i++) setTimeout(() => { const tt = (e.to?.[i] && game.ents.get(e.to[i])) || t, to = game.headPos(tt, 1.2), from = game.handPos(v).add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.12));
+        if (e.shape === 'pierce') to.addScaledVector(to.clone().sub(from).setY(0).normalize(), e.len || 6);   // a Pierce gem: on past its enemy
+        game.fx.arrow(from, to, false, col, el);
         if (game.DARK && el === 'frost' && near) game.fx.frost.coldRelease(from, to.clone().sub(from).setY(0).normalize(), 4);
-        if (game.DARK && el === 'frost' && near) { const last = i === A.arrows - 1; setTimeout(() => { if (v.zone !== game.myZone) return; if (last) { game.fx.frost.burst(to, 8, 0.9); game.fx.frost.decal(to, 1.6, 2.5); game.snd.play('freeze', tt, { gain: 0.6, rate: 1.2 }); } else game.snd.play('shatter', tt, { gain: 0.3, rate: 1.3 + Math.random() * 0.3 }); }, game.handPos(v).distanceTo(to) / 32 * 1000); } }, 140 + i * 90); break;   // (after the draw)
+        if (game.DARK && el === 'frost' && near) { const last = i === nA - 1; setTimeout(() => { if (v.zone !== game.myZone) return; if (last) { game.fx.frost.burst(to, 8, 0.9); game.fx.frost.decal(to, 1.6, 2.5); game.snd.play('freeze', tt, { gain: 0.6, rate: 1.2 }); } else game.snd.play('shatter', tt, { gain: 0.3, rate: 1.3 + Math.random() * 0.3 }); }, game.handPos(v).distanceTo(to) / 32 * 1000); } }, 140 + i * 90); break;   // (after the draw)
     case 'groundAoe': if (!at) break;
       if (A.hits > 1) { anim('rain'); game.fx.rain(at, A.radius, A.hits, col, el); break; }
       if (FIRE && A.big && A.delay) { anim('rain');   // Meteor Arrow: an arrow loosed at the sky, a circle burning on the spot, a meteor crashing into it

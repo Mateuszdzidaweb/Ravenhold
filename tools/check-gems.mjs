@@ -18,11 +18,11 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   const tmpl = [...sim.ents.values()].find(e => e.kind !== 'player' && !e.def.elite);
   for (const e of sim.ents.values()) if (e.kind !== 'player') sim.ents.delete(e.id);
   const foes = layout.map(([dx, dz], i) => { const e = { ...tmpl, id: 'f' + i, hitQ: [], fx: null, path: [] }; Object.assign(e, { x: p.x + dx, z: p.z + dz, hp: 1e7, maxHp: 1e7, aggro: null, atkCd: 99, wanderT: 99, returning: false, armor: 0, def: { ...tmpl.def, resist: null } }); e.home = { x: e.x, z: e.z }; sim.ents.set(e.id, e); return e; });
-  const fix = () => { p.S.crit = 0; p.S.luckyHit = 0; p.S.dmgMin = p.S.dmgMax = 100; p.mp = p.maxMp = 9999; p.S.manaRegen = 0; p.S.regen = 0; p.lastHurt = sim.time; };   // (deterministic: fixed damage, no regeneration)
+  const fix = () => { p.S.crit = 0; p.S.luckyHit = 0; p.S.dmgMin = p.S.dmgMax = 100; p.mp = p.maxMp = 9999; p.S.manaRegen = 0; p.S.regen = 0; p.S.manaCost = 1; p.S.leg = null; p.S.lifeOnHit = 0; p.S.manaOnHit = 0; p.lastHurt = sim.time; };   // (deterministic: fixed damage, no regeneration)
   const hold = () => { for (const f of foes) { f.atkCd = 99; f.aggro = null; f.path = []; f.x = f.home.x; f.z = f.home.z; } };
   // one cast of s at f0 (or a spot), ticked through: returns the events and the damage dealt to every foe
   const cast = (s, pos, keepHp = false) => { fix(); if (!keepHp) for (const f of foes) f.hp = f.maxHp; const hp0 = foes.map(f => f.hp); p.cds = {}; p.atkCd = 0; const ev = []; let cd = null;
-    sim.handle('p1', pos ? { t: 'cast', s, x: pos.x, z: pos.z } : { t: 'cast', s, id: 'f0' });
+    sim.handle('p1', pos ? typeof pos === 'string' ? { t: 'cast', s, id: pos } : { t: 'cast', s, x: pos.x, z: pos.z } : { t: 'cast', s, id: 'f0' });   // (pos: a spot, or another foe's id)
     let fired = false, atk = null; for (let i = 0; i < 30; i++) { hold(); if (!fired && !p.skill) { fired = true; atk = p.atkCd; cd = p.cds[s]; } if (fired) { p.target = null; p.atkCd = 99; } const m0 = p.mp; sim.tick(TICK); if (process.env.DBG && p.mp !== m0) console.error('  tick', i, 'mp', m0.toFixed(2), '->', p.mp.toFixed(2), 'regen', p.S.manaRegen, 'hot', !!p.hotMp?.left); ev.push(...sim.snapshot().ev); }
     return { ev, atk, cd, dmg: foes.map((f, i) => hp0[i] - f.hp), total: foes.reduce((a, f, i) => a + hp0[i] - f.hp, 0) }; };
   const gem = (id, g = 3) => { const it = genGem(id, g); sim.addToInv(p, it); return p.inv.indexOf(it); };
@@ -34,8 +34,8 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
 }
 
 // ---- only the signature gems are in play (GEM_FAMS_LIVE, 22 Nov 2026): what that does, before every family is switched on for the rest
-{ const live = liveGems(); ok(live.length === 6 && live.every(k => GEMS[k].fam === 'sig') && devStock().length === 2 + 3 * live.length, 'only the six signature gems are in play and in the test stock', `${live.join(' ')}; stock ${devStock().length}`);
-  let other = 0; for (let i = 0; i < 600; i++) if (GEMS[pickGem()].fam !== 'sig') other++; ok(other === 0, 'only signature gems drop', `${other} others in 600`);
+{ const live = liveGems(); ok(live.length === 8 && live.every(k => GEMS[k].fam === 'sig' || GEMS[k].fam === 'arrow') && devStock().length === 2 + 3 * live.length, 'only the six signature gems and the two arrow gems are in play and in the test stock', `${live.join(' ')}; stock ${devStock().length}`);
+  let other = 0; for (let i = 0; i < 600; i++) if (!['sig', 'arrow'].includes(GEMS[pickGem()].fam)) other++; ok(other === 0, 'only signature and arrow gems drop', `${other} others in 600`);
   const T = setup([[0, 8]], { power: 1, larrow: 5, rod: 5 }); const { sim, p } = T; T.socket('rod', 1); const i = T.gem('brutality'); sim.handle('p1', { t: 'gem', op: 'set', s: 'rod', i, k: 0 });
   ok(!p.gems?.rod?.[0] && p.inv[i] && /set aside/.test(T.denied().at(-1) || ''), 'a set-aside gem can\'t be socketed', T.denied().at(-1));
   T.set('rod', 0, 'tether'); ok(p.gems.rod?.[0]?.base === 'gem_tether' && gemMods(p.gems.rod).tether === 0.7, 'a signature gem still goes in and works');
@@ -44,6 +44,32 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   const held = (q.gems.larrow || []).filter(Boolean).map(g => g.base).join(' '), M = gemMods(q.gems.larrow);
   ok(held === 'gem_brutality gem_salvo' && M.dmg === 1 && !M.shape && gemMods(q.gems.rod).tether === 0.4 && q.inv.some(it => it?.base === 'gem_haste'), 'a save keeps its set-aside gems, in sockets and bag, and they do nothing; its signature gem works', `${held}; dmg ${M.dmg} shape ${M.shape}`);
   sim2.handle('p1', { t: 'gem', op: 'unset', s: 'larrow', k: 0 }); ok(!q.gems.larrow?.[0] && q.inv.filter(it => it?.base === 'gem_brutality').length === 1, 'a set-aside gem still comes out of its socket');
+}
+// ---- the arrow gems (in play, 22 Nov 2026): Multiply (one more arrow) and Pierce (arrows fly on through their target) on every kind of skill that shoots arrows
+{ const T = setup([[0, 4], [0, 7.2], [0, 10.2], [1.3, 4]], { power: 1, larrow: 5, rod: 5 }); const { sim, p, foes } = T; Object.assign(p.skills, { multi: 5, barrage: 5, incend: 5 }); sim.recalc(p);   // three in a line, f3 beside f0 (in Forked Volley's cone and Hail Barrage's spread, off f0's line)
+  for (const s of ['power', 'multi', 'barrage', 'incend']) { T.socket(s, 1); T.socket(s, 2); }
+  // (deterministic: the skills' own statuses off, since Forked Volley's arcs land at random, chill and burns add damage, and a Shock from one cast would raise the next; the gear's +% element damage off; every foe clean before each cast)
+  const imbs = Object.fromEntries(['multi', 'barrage', 'incend'].map(s => [s, ACTIVE[s].imbue])); for (const s in imbs) ACTIVE[s].imbue = {};
+  const cast = (s, pos) => { for (const f of foes) f.fx = null; p.S.elDmg = {}; return T.cast(s, pos); };
+  const sk = ev => ev.find(e => e.e === 'skill') || {};
+  const b0 = cast('power').dmg[0]; T.set('power', 0, 'pierce', 1); const far = cast('power', 'f2');
+  ok(b0 > 0 && far.dmg[0] === b0 && far.dmg[1] === b0 && far.dmg[2] === b0 && far.dmg[3] === 0 && sk(far.ev).shape === 'pierce' && sk(far.ev).len === 4, 'Pierce I on Power Shot at the far one, 10 m out: the arrow passes through the two before it (the line always reaches its target, then 4 m more)', far.dmg.join(' '));
+  T.unset('power', 0); T.set('power', 0, 'pierce'); T.set('power', 1, 'multiply'); const both = cast('power'); ok(both.dmg[0] === 2 * b0 && both.dmg[1] === 2 * b0 && both.dmg[2] === 2 * b0 && both.dmg[3] === 0 && sk(both.ev).twin === 1, 'Pierce and Multiply III together: two arrows down the line, everything in it hit twice', both.dmg.join(' '));
+  T.unset('power', 0); T.unset('power', 1);
+  const m0 = cast('multi'), h = m0.total / 2; ok(h > 0 && m0.dmg[0] === h && m0.dmg[3] === h, 'Forked Volley alone: one arrow at f0, one at the one beside it', m0.dmg.join(' '));
+  T.set('multi', 0, 'multiply'); const m1 = cast('multi'); ok(near(m1.total, 3 * h, 0.001) && (sk(m1.ev).to || []).length === 2, 'Multiply III: Forked Volley looses three arrows, the third at full damage', `${m1.dmg.join(' ')}; to ${JSON.stringify(sk(m1.ev).to)}`);
+  T.unset('multi', 0); T.set('multi', 0, 'pierce'); const m2 = cast('multi'); ok(m2.dmg[0] === h && m2.dmg[1] === h && m2.dmg[2] === h && m2.dmg[3] === h && sk(m2.ev).shape === 'pierce', 'Pierce III: both of its arrows fly on, the first through the three in its line', m2.dmg.join(' '));
+  T.unset('multi', 0);
+  const spl = ACTIVE.barrage.splash; ACTIVE.barrage.splash = null;   // (its splash off: the hits alone)
+  const g0 = cast('barrage'), hb = g0.dmg[0] / 3; ok(hb > 0 && g0.dmg[3] === 3 * hb && g0.dmg[1] === 0, 'Hail Barrage alone: six hailstones, three on f0 and three on the one beside it', g0.dmg.join(' '));
+  T.set('barrage', 0, 'multiply'); const g1 = cast('barrage'); ok(g1.dmg[0] === 4 * hb && g1.dmg[3] === 3 * hb && (sk(g1.ev).to || []).length === 7, 'Multiply III: a seventh hailstone', g1.dmg.join(' '));
+  T.unset('barrage', 0); T.set('barrage', 0, 'pierce'); const g2 = cast('barrage'); ok(g2.dmg[0] === 3 * hb && g2.dmg[1] === 3 * hb && g2.dmg[2] === 3 * hb && g2.dmg[3] === 3 * hb && sk(g2.ev).shape === 'pierce', 'Pierce III: every hailstone a line, the three at f0 through all three in its line', g2.dmg.join(' '));
+  T.unset('barrage', 0); ACTIVE.barrage.splash = spl;
+  const i = T.gem('pierce'); sim.handle('p1', { t: 'gem', op: 'set', s: 'incend', i, k: 0 }); ok(p.inv[i] && !p.gems.incend?.[0], 'Pierce on Incendiary Shot (it pierces already): refused', T.denied().at(-1));
+  const c0 = cast('incend'), hi = c0.dmg[0]; T.set('incend', 0, 'multiply'); const c1 = cast('incend');
+  ok(hi > 0 && c0.dmg[2] === hi && c1.dmg[0] === 2 * hi && c1.dmg[1] === 2 * hi && c1.dmg[2] === 2 * hi && c1.dmg[3] === 0 && sk(c1.ev).twin === 1, 'Multiply III on Incendiary Shot: a second arrow along the same line', `${c0.dmg.join(' ')} -> ${c1.dmg.join(' ')}`);
+  T.unset('incend', 0); for (const s in imbs) ACTIVE[s].imbue = imbs[s];
+  T.socket('rod', 1); const j = T.gem('multiply'); sim.handle('p1', { t: 'gem', op: 'set', s: 'rod', i: j, k: 0 }); ok(p.inv[j] && !p.gems.rod?.[0], 'Multiply on Storm Rod (no arrows): refused', T.denied().at(-1));
 }
 for (const f of GEM_FAMS) GEM_FAMS_LIVE.add(f);   // every family on for the checks below (gemLive: true for all)
 ok(Object.keys(GEMS).every(gemLive) && devStock().length === 2 + 3 * Object.keys(GEMS).length, 'every family switched on for the rest of the checks', `stock ${devStock().length}`);
@@ -93,12 +119,12 @@ ok(Object.keys(GEMS).every(gemLive) && devStock().length === 2 + 3 * Object.keys
 { const T = setup([[0, 8], [0, 11], [0, 14], [0, 17], [0, 20], [0, 23], [0, 26], [0, 29]]); const { p, foes } = T;
   const leaps = () => T.cast('larrow').ev.filter(e => e.e === 'arc').length;
   const lb = leaps(); T.socket('larrow', 1); T.set('larrow', 0, 'chain'); const l0 = leaps(); T.socket('larrow', 2); T.set('larrow', 1, 'multiply'); const l1 = leaps();
-  ok(lb === 0 && l0 === 4 && l1 === 6, 'Lightning Arrow leaps 0 times alone, 4 with Chain III, 6 with Multiply III too', `${lb}, ${l0}, ${l1}`);
+  ok(lb === 0 && l0 === 4 && l1 === 4, 'Lightning Arrow leaps 0 times alone, 4 with Chain III (a Multiply gem adds arrows, not leaps, since 22 Nov 2026)', `${lb}, ${l0}, ${l1}`);
   T.unset('larrow', 0); T.unset('larrow', 1);
   T.socket('multi', 1); T.cast('multi'); const t0 = foes[0].fx?.shock?.t; T.set('multi', 0, 'lingering'); foes[0].fx = null; T.cast('multi'); const t1 = foes[0].fx?.shock?.t;
   ok(t0 && t1 && near(t1 - t0, 4, 0.1), 'Lingering III: Shock lasts twice as long (4 s more)', `${t0.toFixed(2)} -> ${t1.toFixed(2)} left after the ticks`);
   T.socket('power', 1); const s0 = T.cast('power').dmg[0]; T.set('power', 0, 'multiply'); const s1 = T.cast('power').dmg[0];
-  ok(s0 > 0 && near(s1, s0 * 1.8, 0.03), 'Multiply III: a single shot fires a second arrow for 80%', `${s0} -> ${s1}`);
+  ok(s0 > 0 && near(s1, s0 * 2, 0.001), 'Multiply III: a single shot fires a second arrow for the full hit', `${s0} -> ${s1}`);
 }
 // ---- saved and restored; a reset gives the gems back
 { const T = setup(); const { sim, p } = T; T.socket('larrow', 1); T.socket('larrow', 2); T.set('larrow', 0, 'echo', 2); T.set('larrow', 1, 'siphon', 1);
@@ -113,8 +139,8 @@ ok(Object.keys(GEMS).every(gemLive) && devStock().length === 2 + 3 * Object.keys
 // ---- the transform gems (shared/gems.js): shapes, strikes, elements, and their rules
 { const T = setup([[0, 6], [0, 9], [0, 12], [2, 6]], { power: 1, larrow: 5, rod: 5 }); const { sim, p, foes } = T; Object.assign(p.skills, { iceshot: 5, venom: 5, explode: 5 }); sim.recalc(p);   // three in a line 3 m apart, one 2 m beside the first; (skills off his paths, given directly: a save keeps only the paths' own)
   T.socket('larrow', 1); T.socket('larrow', 2); const base = T.cast('larrow').dmg[0]; ok(base > 0 && T.cast('larrow').dmg[1] === 0, 'Lightning Arrow alone: one hit', `${base}`);
-  T.set('larrow', 0, 'pierce'); const pr = T.cast('larrow'); ok(pr.dmg[0] === base && pr.dmg[1] === base && pr.dmg[2] === base && pr.dmg[3] === 0 && pr.ev.find(e => e.e === 'skill')?.shape === 'pierce' && pr.ev.find(e => e.e === 'skill')?.len === 13, 'Pierce III: the three in the line for the full hit, not the one beside', pr.dmg.join(' '));
-  T.set('larrow', 1, 'rain'); ok(p.gems.larrow[1] == null, 'one shape gem per skill', T.denied().at(-1)); T.unset('larrow', 0);
+  T.set('larrow', 0, 'pierce'); const pr = T.cast('larrow'); ok(pr.dmg[0] === base && pr.dmg[1] === base && pr.dmg[2] === base && pr.dmg[3] === 0 && pr.ev.find(e => e.e === 'skill')?.shape === 'pierce' && pr.ev.find(e => e.e === 'skill')?.len === 8, 'Pierce III: the three in the line for the full hit (the arrow on 8 m past its target), not the one beside', pr.dmg.join(' '));
+  T.set('larrow', 1, 'rain'); ok(p.gems.larrow[1] == null, 'one gem that shapes the shot per skill (Pierce holds off the set-aside Rain)', T.denied().at(-1)); T.unset('larrow', 0);
   T.set('larrow', 0, 'rain'); const rn = T.cast('larrow'); ok(near(rn.dmg[0], base * 3 * 0.45, 0.01) && near(rn.dmg[3], base * 3 * 0.45, 0.01) && rn.dmg[1] === 0 && rn.ev.find(e => e.e === 'skill')?.shape === 'rain', 'Rain III: three waves of 45% on everything within 2.5 m of the target', rn.dmg.join(' '));
   T.unset('larrow', 0); T.set('larrow', 0, 'salvo'); const sv = T.cast('larrow'); ok(near(sv.dmg[0], base * 3 * 0.55, 0.01) && sv.dmg[1] === 0 && near(9999 - p.mp, ACTIVE.larrow.mana * SALVO.mana, 0.02), 'Salvo III: three arrows of 55%, 25% more mana', `${sv.dmg[0]} vs ${base}, mana ${(9999 - p.mp).toFixed(2)}`);
   T.unset('larrow', 0); T.set('larrow', 0, 'blast'); const bl = T.cast('larrow'); ok(bl.dmg[0] === base && near(bl.dmg[3], base * 0.6, 0.01) && near(bl.dmg[1], base * 0.6, 0.01) && bl.dmg[2] === 0 && bl.ev.some(e => e.e === 'blast' && e.r === 3), 'Blast III: 60% to those within 3 m of the hit', bl.dmg.join(' '));
@@ -175,9 +201,12 @@ ok(Object.keys(GEMS).every(gemLive) && devStock().length === 2 + 3 * Object.keys
   // Comet: the vault lands in a burst of fire
   T.socket('vault', 1); reset(); const x0 = p.x, z0 = p.z; place([0, 7], [0, 13], [0, 20], [0, 21]); sim.handle('p1', { t: 'cast', s: 'vault', x: p.x, z: p.z + 6 }); run(16);
   const landed = Math.hypot(p.x - x0, p.z - z0 - 6) < 0.3; ok(landed && taken(0) === 0, 'Flame Vault alone: the landing hurts no one', `landed ${landed}, ${taken(0)}`); p.x = x0; p.z = z0;
-  T.set('vault', 0, 'comet'); reset(); sim.handle('p1', { t: 'cast', s: 'vault', x: p.x, z: p.z + 6 }); const lv = run(16); const want = skillMult('vault', 5) / ACTIVE.vault.mult * 1.2 * 100;
-  ok(near(taken(0), want, 0.02) && foes[0].fx?.ign && taken(1) === 0 && lv.some(e => e.e === 'land' && e.r === COMET.r && e.el === 'fire'), 'Comet III: 120% weapon damage (at the vault\'s rank) within 3 m of the landing, alight; 7 m off, nothing', `${taken(0)} vs ${want.toFixed(1)}, ign ${!!foes[0].fx?.ign}, far ${taken(1)}`); p.x = x0; p.z = z0;
+  const vImb = ACTIVE.vault.imbue; ACTIVE.vault.imbue = {};   // (the burst measured without its burn: how many burn ticks fall inside the run varies with the landing's tick)
+  T.set('vault', 0, 'comet'); reset(); sim.handle('p1', { t: 'cast', s: 'vault', x: p.x, z: p.z + 6 }); const lv = run(16); const want = skillMult('vault', 5) / ACTIVE.vault.mult * 1.2 * 100, hitC = taken(0), farC = taken(1); p.x = x0; p.z = z0;
+  ACTIVE.vault.imbue = vImb; reset(); sim.handle('p1', { t: 'cast', s: 'vault', x: p.x, z: p.z + 6 }); run(16);   // (again with its burn: alight)
+  ok(near(hitC, want, 0.02) && foes[0].fx?.ign && farC === 0 && lv.some(e => e.e === 'land' && e.r === COMET.r && e.el === 'fire'), 'Comet III: 120% weapon damage (at the vault\'s rank) within 3 m of the landing, alight; 7 m off, nothing', `${hitC} vs ${want.toFixed(1)}, ign ${!!foes[0].fx?.ign}, far ${farC}`); p.x = x0; p.z = z0;
   // Vortex: the nova drags them in first (nothing holds them in place for this one)
+  p.x = 0; p.z = 4;   // (an open spot: from the spawn itself, a wall east of it sometimes stood between the archer and the one 6.5 m east, so the nova's drag never saw it)
   T.socket('nova', 1); reset(); place([0, 6.5], [6.5, 0], [0, 12], [-6.5, 0]); foes[3].def = { ...foes[3].def, boss: true }; sim.handle('p1', { t: 'cast', s: 'nova' }); run(14, false);
   ok(foes.every((f, i) => taken(i) === 0) && near(d(foes[0]), 6.5, 0.01), 'Frost Nova alone: those 6.5 m off are out of its 4.5 m and stay put', foes.map(f => d(f).toFixed(1)).join(' '));
   T.set('nova', 0, 'vortex'); reset(); T.hold(); sim.handle('p1', { t: 'cast', s: 'nova' }); const vv = run(7, false); const pulled = [d(foes[0]), d(foes[1]), d(foes[2]), d(foes[3])]; run(8, false);

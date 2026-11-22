@@ -1,7 +1,7 @@
 // The bag, worn gear, vendors, the forge, salvage, crafting stones, potions and dropping loot.
 // Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
 // and they call each other and the rest of it as before.
-import { GEMS, MAX_SOCKETS, SOCKET_STACK, devStock, gemFam, gemFits, gemId, gemLive, gemWhere, isGem, isSocketItem } from '../gems.js';
+import { FAM_MANY, GEMS, MAX_SOCKETS, SOCKET_STACK, devStock, gemFam, gemFits, gemId, gemLive, gemWhere, isGem, isSocketItem } from '../gems.js';
 import { ACTIVE } from '../skills.js';
 import { baseZone } from '../dungeon.js';
 import { POTION_TIERS, POTION_TIME, SLOTS, STASH_SIZE, STASH_TABS, STASH_TAB_COST, STONES, STONE_STACK, addAffix, affixRoom, affixTier, beltCap, buyPrice, canEquip, canForge, canReroll, canSalvage, canStash, canStone, forgeChance, forgeCost, forgeMats, genPotion, itemName, itemQuality, potionAmount, potionTier, raiseRarity, randomAffixes, removeAffix, rerollAffixes, rerollCost, rerollValues, salvageYield, sellPrice, upOf } from '../items.js';
@@ -161,7 +161,8 @@ export class ItemsPart {
       if (slots.some(g => g && g.base === it.base)) return deny(`${A.name} already holds a ${it.name}`);
       if (!gemLive(gemId(it))) return deny(`${it.name}s are set aside for now`);   // (GEM_FAMS_LIVE: only some families are in play)
       if (!gemFits(gemId(it), A.kind, A.el, s)) return deny(GEMS[gemId(it)]?.skills ? `A ${it.name} fits ${gemWhere(gemId(it))}` : `A ${it.name} does nothing on ${A.name}`);   // (a transform gem: only on the kinds of skill it works on; a signature gem: one skill)
-      const fam = gemFam(it), held = fam && fam !== 'strike' && slots.find(g => g && gemFam(g) === fam); if (held) return deny(`${A.name} already holds ${fam === 'el' ? 'an element' : fam === 'sig' ? 'a signature' : 'a ' + fam} gem, the ${held.name}: take it out first`);   // (strike gems stack freely)
+      const fam = gemFam(it), held = fam && !FAM_MANY.has(fam) && slots.find(g => g && gemFam(g) === fam); if (held) return deny(`${A.name} already holds ${fam === 'el' ? 'an element' : fam === 'sig' ? 'a signature' : 'a ' + fam} gem, the ${held.name}: take it out first`);   // (strike and arrow gems stack freely)
+      const shp = GEMS[gemId(it)].mods(1).shape && slots.find(g => g && GEMS[gemId(g)].mods(1).shape); if (shp) return deny(`${A.name} already holds a gem that changes how it shoots, the ${shp.name}: take it out first`);   // (one shot shape a skill: Pierce, or the set-aside Rain and Salvo)
       slots[k] = it; p.inv[i] = null; this.events.push({ e: 'gem', id: p.id, op: 'set', s, name: it.name, g: it.g });
     } else if (m.op === 'unset') {
       const it = slots[k]; if (!it) return; const j = p.inv.indexOf(null); if (j < 0) return deny('Inventory full');

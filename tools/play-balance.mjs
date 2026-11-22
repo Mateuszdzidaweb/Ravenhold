@@ -70,7 +70,7 @@ function archer(sim, L, gear, el) {
   for (const [base, rarity, behind] of GEAR[gear]) { const it = genItem(Math.max(1, L - behind), { base, rarity, cls: 'archer' }); p.equip[it.slot] = it; }
   p.inv = p.inv.map(() => null); p.inv[0] = genPotion('hp_potion', gear === 'poor' ? 3 : 5, L < 15 ? 1 : L < 30 ? 2 : 3);
   // --gems=brutality:3,echo:2: skill gems socketed into his main skill (shared/gems.js), to measure what they do to the fights
-  const gems = arg('gems', ''); if (gems) { for (const f of GEM_FAMS) GEM_FAMS_LIVE.add(f); const s = (MAIN && skills[MAIN] && MAIN) || PATHS[2][el]; p.sockets = { [s]: 2 };   // (every gem family on: the bot measures set-aside gems too) p.gems = { [s]: gems.split(',').slice(0, 2).map(g => { const [id, gr] = g.split(':'); return genGem(id, +gr || 1); }) }; }
+  const gems = arg('gems', ''); if (gems) { for (const f of GEM_FAMS) GEM_FAMS_LIVE.add(f); const s = (MAIN && skills[MAIN] && MAIN) || PATHS[2][el]; p.sockets = { [s]: 2 }; /* (every gem family on: the bot measures set-aside gems too) */ p.gems = { [s]: gems.split(',').slice(0, 2).map(g => { const [id, gr] = g.split(':'); return genGem(id, +gr || 1); }) }; }
   sim.recalc(p); p.hp = p.maxHp; p.mp = p.maxMp; return p;
 }
 

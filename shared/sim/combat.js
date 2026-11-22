@@ -76,7 +76,7 @@ export class CombatPart {
     const S = ACTIVE[s], rank = rankOf(p, s), G = p.G?.[s] || NO_GEMS; let mult = skillMult(s, rank) * G.dmg, ov = false;
     // the transform gems (shared/gems.js): a Shape gem changes how a shot is loosed (shaped, shapedShot); cast numbers this
     // cast for its Strike gems (once a cast); q0: where its hits start in the queue
-    const shaped = G.shape && (S.kind === 'single' || S.kind === 'cone') ? G.shape : null, cast = p.castN = (p.castN || 0) + 1, q0 = p.hitQ.length;
+    const shaped = G.shape && (S.kind === 'single' || S.kind === 'cone') ? G.shape : null, lined = G.shape === 'pierce' && (S.kind === 'multishot' || S.kind === 'barrage'), cast = p.castN = (p.castN || 0) + 1, q0 = p.hitQ.length;   // (lined: a Pierce gem on Forked Volley or Hail Barrage, each arrow a line)
     // the skill's gems (shared/gems.js): Overcharge doubles every nth cast; Echo queues a free recast; Frenzy stacks attack speed
     if (!o.free && G !== NO_GEMS) {
       if (G.nth) { const N = p.gemN ||= {}; N[s] = (N[s] || 0) + 1; if (N[s] % G.nth === 0) { ov = true; mult *= 2; } }
@@ -93,7 +93,8 @@ export class CombatPart {
     if (!o.free) { p.cds[s] = (S.cd || 0.25) * (1 - (p.S.cdr || 0) / 100) * (S.cd ? G.cd : 1); p.atkCd = 1 / p.S.aps * (S.cd ? 1 : G.cast); } p.dirty = true;   // Spellweaver, Quickened Mind (passive tree); Haste (gem)
     if (p.kind === 'player') this.qEvent(p, 'cast');
     const ev = { e: 'skill', id: p.id, s }; if (t) ev.tid = t.id; if (pos) { ev.x = +pos.x.toFixed(2); ev.z = +pos.z.toFixed(2); } if (ov) ev.ov = 1; if (o.free) ev.echo = 1;
-    if (shaped) { ev.shape = shaped; if (shaped === 'pierce') ev.len = G.len; }   // for the client's effects
+    if (shaped || lined) { ev.shape = shaped || 'pierce'; if (ev.shape === 'pierce') ev.len = G.len; }   // for the client's effects (len: how far past its target a piercing arrow flies)
+    if (G.twin && t && (S.kind === 'single' || S.kind === 'cone' || S.kind === 'pierce')) ev.twin = 1;   // a Multiply gem's second arrow (drawn 0.12 s behind the first)
     this.events.push(ev);
     const travel = t => p.S.ranged ? dist(p, t) / 32 : 0.25;
     if (S.kind === 'single') { if (shaped) this.shapedShot(p, s, t, mult, G, shaped, travel(t), cast); else { const h = this.rollHit(p, mult); p.hitQ.push({ t: travel(t), tid: t.id, ...h, any: p.S.ranged || true, src: s, bloom: S.bloom }); if (p.kind === 'player') this.attackExtras(p, t, h, travel(t), s, mult); } }
@@ -102,7 +103,7 @@ export class CombatPart {
       // the arrow hits its target, then forks to the nearest others (Lightning Arrow) or jumps on from enemy to enemy (Chain Lightning)
       const t0 = travel(t), hit = new Set([t.id]); let from = t, k = S.share;
       p.hitQ.push({ t: t0, tid: t.id, ...this.rollHit(p, mult), any: true, src: s });
-      for (let i = 0; i < S.forks + (p.S.chains || 0) + G.proj; i++) {
+      for (let i = 0; i < S.forks + (p.S.chains || 0); i++) {
         let best = null, bd = S.reach;
         for (const o of this.ents.values()) if (!hit.has(o.id) && o.zone === t.zone && this.canHurt(p, o)) { const d = dist(o, from); if (d < bd) { bd = d; best = o; } }
         if (!best) break; hit.add(best.id);
@@ -119,10 +120,7 @@ export class CombatPart {
         const da = Math.abs(((Math.atan2(dx, dz) - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d <= burst || (d <= reach && da < cone)) p.hitQ.push({ t: t0 + d / 40, tid: o.id, ...this.rollHit(p, mult * S.share), any: true, src: s, mult: mult * S.share });
       }
     } else if (S.kind === 'pierce') {
-      // passes through every enemy in a line towards the target
-      const a = Math.atan2(t.x - p.x, t.z - p.z), sa = Math.sin(a), ca = Math.cos(a);
-      for (const o of this.ents.values()) { if (!this.canHurt(p, o)) continue; const dx = o.x - p.x, dz = o.z - p.z, along = dx * sa + dz * ca, off = Math.abs(dx * ca - dz * sa);
-        if (along > 0 && along < S.len * G.area && off < S.width) p.hitQ.push({ t: 0.15 + along / 36, tid: o.id, ...this.rollHit(p, mult), any: true, src: s }); }
+      this.pierceLine(p, t, S.len * G.area, S.width, mult, s);   // passes through every enemy in a line towards the target
       if (S.el === 'fire') { const D = p.dg && this.dungeons.get(p.dg); if (D?.ob) for (const B of DUNGEONS[D.key].braziers) { const dx = B.x - p.x, dz = B.z - p.z, along = dx * sa + dz * ca; if (along > 0 && along < S.len && Math.abs(dx * ca - dz * sa) < S.width + 0.6) this.fireAt(p, B.x, B.z, 0); } }   // a burning arrow through a brazier lights it
     } else if (S.kind === 'zone') {
       const dly = G.mantle ? 0.2 : Math.hypot(pos.x - p.x, pos.z - p.z) / 30 + 0.2; this.spawnZone(p, s, pos.x, pos.z, mult, dly);   // (a Mantle gem: on the spot, no throw)
@@ -137,7 +135,7 @@ export class CombatPart {
       if (G.vortex) { who = this.vortex(p, r, G.vortex * G.area); t0 += VORTEX.t; }   // a Vortex gem (Frost Nova): the enemies around are dragged in first, and the nova bursts on all of them
       for (let i = 0; i < hits; i++) for (const e of who) p.hitQ.push({ t: t0 + i * 0.25, tid: e.id, ...this.rollHit(p, mult), any: true, src: s });
     } else if (S.kind === 'groundAoe') {
-      const hits = (S.hits || 1) + (S.hits > 1 ? G.proj : 0), d0 = Math.hypot(pos.x - p.x, pos.z - p.z) / 30;   // (Multiply gem: one more wave)
+      const hits = S.hits || 1, d0 = Math.hypot(pos.x - p.x, pos.z - p.z) / 30;
       if (G.shower && S.big) {   // a Shower gem (Meteor Arrow): G.shower smaller meteors, the first on the spot, the rest on a ring round it, SHOWER.gap s apart; the ground burns under the first; ev.pts for the client
         const a0 = Math.random() * Math.PI * 2, pts = [];
         for (let i = 0; i < G.shower; i++) { const a = a0 + (i - 1) / (G.shower - 1) * Math.PI * 2, x = i ? pos.x + Math.sin(a) * SHOWER.ring : pos.x, z = i ? pos.z + Math.cos(a) * SHOWER.ring : pos.z; pts.push([+x.toFixed(2), +z.toFixed(2)]);
@@ -162,32 +160,38 @@ export class CombatPart {
           if (d < bd && dist(p, e) < p.S.range && Math.cos(Math.atan2(e.x - p.x, e.z - p.z) - base) > Math.cos(S.cone)) { bd = d; best = e; } }
         aimed.push(best || t); ev.to.push((best || t).id);
       }
-      for (const e of aimed) p.hitQ.push({ t: dist(p, e) / 32, tid: e.id, ...this.rollHit(p, mult), any: true, src: s });   // (loosed together)
+      aimed.forEach((e, i) => { const m = i >= n - G.proj ? mult * G.twin : mult; if (lined) this.pierceLine(p, e, dist(p, e) + G.len, PIERCE_W, m, s); else p.hitQ.push({ t: dist(p, e) / 32, tid: e.id, ...this.rollHit(p, m), any: true, src: s }); });   // (loosed together; a Multiply gem's extra arrow for its share; a Pierce gem: each a line on through its enemy)
     } else if (S.kind === 'barrage') {
       // Hail Barrage: the arrows go round the target and the (up to three) nearest enemies within S.spread m of it, the target
       // first (all on the target when it's alone); ev.to: each arrow's enemy, for the client
       const pool = [t]; if (S.spread) { const near = []; for (const o of this.ents.values()) if (o !== t && this.canHurt(p, o) && dist(o, t) <= S.spread) near.push(o); near.sort((x, y) => dist(x, t) - dist(y, t)); pool.push(...near.slice(0, 3)); }
       ev.to = [];
-      for (let i = 0; i < S.arrows + G.proj; i++) { const e = pool[i % pool.length]; ev.to.push(e.id); p.hitQ.push({ t: dist(p, e) / 32 + i * 0.09, tid: e.id, ...this.rollHit(p, mult), any: true, src: s, splash: S.splash }); }   // splash: on those next to it (sim.js)
+      for (let i = 0; i < S.arrows + G.proj; i++) { const e = pool[i % pool.length], m = i >= S.arrows ? mult * G.twin : mult; ev.to.push(e.id); if (lined) this.pierceLine(p, e, dist(p, e) + G.len, PIERCE_W, m, s, i * 0.09); else p.hitQ.push({ t: dist(p, e) / 32 + i * 0.09, tid: e.id, ...this.rollHit(p, m), any: true, src: s, splash: S.splash }); }   // splash: on those next to it (sim.js); a Multiply gem's extra hailstone for its share; a Pierce gem: each a line on through its enemy (no splash)
     }
     // this cast's own hits (not a leap's): marked for the Strike gems (sim.js calls strikeGems when one lands), with the cast's number
     for (let i = q0; i < p.hitQ.length; i++) { const h = p.hitQ[i]; if (h.src === s && !h.arc) { h.prime = 1; h.cast = cast; h.mult ??= mult; } }
-    // a Multiply gem on a single shot (or a cone's or line's first arrow): a second arrow at the target for part of the damage
-    if (G.twin && t && (S.kind === 'single' || S.kind === 'cone' || S.kind === 'pierce')) p.hitQ.push({ t: travel(t) + 0.12, tid: t.id, ...this.rollHit(p, mult * G.twin), any: true, src: s });
+    // a Multiply gem's extra arrow on a single shot, a cone or a line: 0.12 s behind the first, for its share of the hit (a Pierce
+    // gem's or a piercing skill's second arrow flies the same line); on Forked Volley and Hail Barrage it is one more of theirs (above)
+    if (G.twin && t && (S.kind === 'single' || S.kind === 'cone' || S.kind === 'pierce')) {
+      if (shaped === 'pierce') this.pierceLine(p, t, dist(p, t) + G.len, PIERCE_W, mult * G.twin, s, 0.12);
+      else if (S.kind === 'pierce') this.pierceLine(p, t, S.len * G.area, S.width, mult * G.twin, s, 0.12);
+      else p.hitQ.push({ t: travel(t) + 0.12, tid: t.id, ...this.rollHit(p, mult * G.twin), any: true, src: s });
+    }
   }
   // a Shape gem's shot (shared/gems.js): the skill's main hit loosed as a line through everything in its way (Pierce), as a
   // rain of arrows on the target's spot (Rain: ground waves, sim.js) or as three quick arrows (Salvo); the skill's extras (a
   // cone's shards, its statuses, a bloom) stay as they are
   shapedShot(p, s, t, mult, G, shape, t0, cast) {
     const S = ACTIVE[s];
-    if (shape === 'pierce') this.pierceLine(p, t, G.len, PIERCE_W, mult, s);
+    if (shape === 'pierce') { const h = this.pierceLine(p, t, dist(p, t) + G.len, PIERCE_W, mult, s); if (h && p.kind === 'player') this.attackExtras(p, t, h, t0, s, mult); }   // (on through the target and G.len m past it)
     else if (shape === 'rain') for (let i = 0; i < G.waves; i++) (p.delayed ||= []).push({ t: t0 + RAIN.delay + i * RAIN.gap, x: t.x, z: t.z, r: RAIN.r, mult: mult * G.share, src: s, prime: 1, cast });
     else if (shape === 'salvo') for (let i = 0; i < G.salvo; i++) { const h = this.rollHit(p, mult * G.share); p.hitQ.push({ t: t0 + i * SALVO.gap, tid: t.id, ...h, any: true, src: s, bloom: S.bloom, mult: mult * G.share }); if (!i && p.kind === 'player') this.attackExtras(p, t, h, t0, s, mult * G.share); }
   }
-  pierceLine(p, t, len, width, mult, s) {   // hits every enemy in a line from p towards t, len m long and width m wide, in the order the arrow reaches them
-    const a = Math.atan2(t.x - p.x, t.z - p.z), sa = Math.sin(a), ca = Math.cos(a);
+  pierceLine(p, t, len, width, mult, s, t0 = 0) {   // hits every enemy in a line from p towards t, len m long and width m wide, in the order the arrow (loosed t0 s on) reaches them; returns the target's hit
+    const a = Math.atan2(t.x - p.x, t.z - p.z), sa = Math.sin(a), ca = Math.cos(a); let ht = null;
     for (const o of this.ents.values()) { if (!this.canHurt(p, o)) continue; const dx = o.x - p.x, dz = o.z - p.z, along = dx * sa + dz * ca, off = Math.abs(dx * ca - dz * sa);
-      if (along > 0 && along < len && off < width) p.hitQ.push({ t: 0.15 + along / 36, tid: o.id, ...this.rollHit(p, mult), any: true, src: s }); }
+      if (along > 0 && along < len && off < width) { const h = { t: t0 + 0.15 + along / 36, tid: o.id, ...this.rollHit(p, mult), any: true, src: s }; p.hitQ.push(h); if (o === t) ht = h; } }
+    return ht;
   }
   // a skill's direct hit landed (sim.js: the hits fire() marked prime, and a ground wave's first): its Strike gems (shared/gems.js).
   // Chain: the cast's first hit leaps on to the nearest enemies, each leap weaker, drawn as a bolt (lightning) or a streak in
@@ -197,7 +201,7 @@ export class CombatPart {
   strikeGems(p, t, h) {
     const G = p.G?.[h.src]; if (!G || !(G.chain || G.charge || G.blast)) return; const el = ACTIVE[h.src]?.el || null;
     if (G.chain && p.chainCast !== h.cast) { p.chainCast = h.cast; const hit = new Set([t.id]); let from = t, k = G.chainShare;
-      for (let i = 0; i < G.chain + G.proj; i++) {   // (a Multiply gem: one more leap)
+      for (let i = 0; i < G.chain; i++) {
         let best = null, bd = CHAIN.reach;
         for (const o of this.ents.values()) if (!hit.has(o.id) && o.zone === t.zone && this.canHurt(p, o)) { const d = dist(o, from); if (d < bd) { bd = d; best = o; } }
         if (!best) break; hit.add(best.id);
@@ -421,7 +425,7 @@ export class CombatPart {
     if (keep) for (const q of mine.slice(0, Math.max(0, mine.length - keep + 1))) { this.events.push({ e: 'zoneend', zid: q.id }); this.zones.splice(this.zones.indexOf(q), 1); }
     const r = (Z === ACTIVE[s]?.zone ? skillRadius(s, rankOf(p, s) || 1) : Z.r) * G.area; // a skill's own ground area grows with its rank (rPer), and with a Reach gem
     // follow, freezeAfter: a Mantle gem's Blizzard moves with its archer (tickZones) and freezes sooner (zonePulse); move: a drifting orb's speed, a Miasma cloud's radius and depth
-    this.zones.push({ id: 'z' + this.nextId++, owner: p.id, s, Z, k: Z.k, zone: p.zone, x, z, r, t: Z.dur * G.zoneDur, tick: Z.tick, zaps: (Z.zaps || 0) + G.proj, acc: 0, age: 0, mult, delay, on: false, inside: {}, follow: G.mantle ? p.id : undefined, freezeAfter: G.mantle && Z.freezeAfter ? G.mantle : Z.freezeAfter, ...move });
+    this.zones.push({ id: 'z' + this.nextId++, owner: p.id, s, Z, k: Z.k, zone: p.zone, x, z, r, t: Z.dur * G.zoneDur, tick: Z.tick, zaps: Z.zaps || 0, acc: 0, age: 0, mult, delay, on: false, inside: {}, follow: G.mantle ? p.id : undefined, freezeAfter: G.mantle && Z.freezeAfter ? G.mantle : Z.freezeAfter, ...move });
   }
   tickZones(dt) {
     for (let i = this.zones.length - 1; i >= 0; i--) {

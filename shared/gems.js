@@ -23,16 +23,23 @@
 // combat.js spawnZone, tether, vortex, miasma and the groundAoe and vault branches of fire; sim.js tickEnemy (the pull) and
 // the leap's landing. They drop less often than the rest (w).
 // Set aside (22 Nov 2026): only the signature gems are in play for now; the stat, shape and strike gems wait (GEM_FAMS_LIVE below).
+// Arrow gems (22 Nov 2026, the user: "a gem that fires an additional arrow, 2 instead of 1 or 3 instead of 2, and one that
+// pierces through enemies, both only for skills that shoot arrows"): Multiply and Pierce, reworked from the general gems into a
+// family of their own ('arrow', any number a skill, in play). Multiply looses one more arrow on any skill that shoots arrows at
+// enemies (ARROWS; the extra one for a share of the hit: proj, twin); Pierce makes every arrow of such a skill fly on through
+// its target and len m past it, hitting everything in its path (ARROWS_NP: not the skills that pierce already; shape 'pierce').
+// Their hooks: fire's single, cone, multishot and barrage branches, shapedShot and pierceLine in shared/sim/combat.js.
 export const MAX_SOCKETS = 2, SOCKET_STACK = 50, GRADES = ['I', 'II', 'III'], GEM_VALUE = [120, 400, 1200];
 const by = (a, b, c) => g => [a, b, c][Math.max(1, Math.min(3, g | 0)) - 1];
 const pct = v => Math.round(v * 100);
 const SHOT = new Set(['single', 'cone']), ARROW = new Set(['single', 'fork', 'cone', 'pierce', 'multishot', 'barrage', 'selfAoe', 'groundAoe']);   // the kinds a shape gem / a strike or element gem works on
+const ARROWS = new Set(['single', 'cone', 'pierce', 'multishot', 'barrage']), ARROWS_NP = new Set(['single', 'cone', 'multishot', 'barrage']);   // the skills that shoot arrows at enemies (an arrow gem) / those that don't pierce already (Pierce)
 export const CHAIN = { reach: 5, share: 0.85 }, CHARGE = { r: 3.4, delay: 0.8, share: 0.8, frz: 1.5 }, RAIN = { r: 2.5, delay: 0.5, gap: 0.3, waves: 3 }, SALVO = { n: 3, gap: 0.15, mana: 1.25 }, PIERCE_W = 0.9, TEMPO = { window: 2, max: 5 };
 // the signature gems' numbers: Tether plants its second rod gap m back towards the archer, the line between rods up to reach m apart, w m wide; Shower's meteors r of the radius, on a
 // ring m ring round the spot, gap s apart; Comet's burst r m; Vortex drags over t s to at m from the archer; Miasma's clouds
 // r of the parent's radius, dur s, delay s after the death, at most kids from each cloud and depth clouds deep
 export const TETHER = { gap: 6, reach: 14, w: 0.9 }, SHOWER = { r: 0.65, ring: 1.5, gap: 0.12 }, COMET = { r: 3 }, VORTEX = { t: 0.3, at: 1.4 }, MIASMA = { kids: 2, depth: 2, r: 0.75, dur: 3, delay: 0.15 };
-export const FAM_NAME = { shape: 'Shape gem', strike: 'Strike gem', sig: 'Signature gem' };
+export const FAM_NAME = { shape: 'Shape gem', strike: 'Strike gem', arrow: 'Arrow gem', sig: 'Signature gem' }, FAM_MANY = new Set(['strike', 'arrow']);   // (FAM_MANY: a skill may hold more than one of these)
 // a Charge's burst, by the skill's element: frost freezes (CHARGE.frz), the rest a status (Sim.imbue tables)
 export const CHARGE_IMB = { fire: { ign: 100 }, lightning: { shock: 2 }, poison: { psn: 2 } };
 // a Potency gem, by the skill's element (an extra Sim.imbue table at grade g): lightning Shocks and arcs on; frost freezes a
@@ -49,8 +56,6 @@ export const GEMS = {
                  desc: g => `Costs ${pct(by(0.4, 0.55, 0.7)(g))}% less mana. Deals 10% less damage.` },
   reach:       { name: 'Reach', col: '#ffa040', glow: 0xd87010, w: 10, mods: g => ({ area: 1 + by(0.35, 0.5, 0.7)(g) }),
                  desc: g => `Area and reach +${pct(by(0.35, 0.5, 0.7)(g))}%: blast and zone radius, shard reach, a line's length.` },
-  multiply:    { name: 'Multiply', col: '#b48cff', glow: 0x7a4cff, w: 7, mods: g => ({ proj: by(1, 1, 2)(g), twin: by(0.5, 0.65, 0.8)(g) }),
-                 desc: g => `+${by(1, 1, 2)(g)} arrow, wave or zap for skills that have them, and a leap for a Chain gem. A single shot fires a second arrow for ${pct(by(0.5, 0.65, 0.8)(g))}% of its damage.` },
   lingering:   { name: 'Lingering', col: '#8ed048', glow: 0x48a818, w: 9, mods: g => ({ status: 1 + by(0.5, 0.75, 1)(g), zoneDur: 1 + by(0.3, 0.45, 0.6)(g) }),
                  desc: g => `Its burns, poisons, chills, freezes, Shocks and marks last ${pct(by(0.5, 0.75, 1)(g))}% longer; its zones and buffs ${pct(by(0.3, 0.45, 0.6)(g))}% longer.` },
   executioner: { name: 'Executioner', col: '#c82a3a', glow: 0x90101a, w: 9, mods: g => ({ low: by(0.4, 0.6, 0.8)(g) }),
@@ -66,8 +71,6 @@ export const GEMS = {
   frenzy:      { name: 'Frenzy', col: '#ff7a2a', glow: 0xd84a08, w: 8, mods: g => ({ frenzy: by(4, 5, 6)(g) }),
                  desc: g => `Each cast gives +${by(4, 5, 6)(g)}% attack speed for 4 s, stacking up to 5 times.` },
   // ---- shape gems: how the shot is loosed (one per skill; skills that fire one arrow at an enemy)
-  pierce:      { name: 'Pierce', col: '#e0d8c0', glow: 0xa09070, w: 6, fam: 'shape', kinds: SHOT, mods: g => ({ shape: 'pierce', len: by(9, 11, 13)(g) }),
-                 desc: g => `The arrow flies on through its target and every enemy in its line, ${by(9, 11, 13)(g)} m, each for the full hit.` },
   rain:        { name: 'Rain', col: '#6a9ad8', glow: 0x3060a8, w: 6, fam: 'shape', kinds: SHOT, mods: g => ({ shape: 'rain', waves: RAIN.waves, share: by(0.35, 0.4, 0.45)(g) }),   // (55% at III until the bot showed it beat Salvo on one enemy, 21 Nov 2026)
                  desc: g => `The arrow goes up and comes down as a rain of arrows over ${RAIN.r} m round the target: ${RAIN.waves} waves of ${pct(by(0.35, 0.4, 0.45)(g))}% of the hit.` },
   salvo:       { name: 'Salvo', col: '#c8a868', glow: 0x886830, w: 6, fam: 'shape', kinds: SHOT, mods: g => ({ shape: 'salvo', salvo: SALVO.n, share: by(0.45, 0.5, 0.55)(g), mana: SALVO.mana }),
@@ -87,6 +90,13 @@ export const GEMS = {
   tempo:       { name: 'Tempo', col: '#e8c870', glow: 0xa08020, w: 7, mods: g => ({ tempoCd: by(0.5, 0.75, 1)(g), tempoRamp: by(0.04, 0.06, 0.08)(g) }),
                  desc: g => `On a skill with a cooldown: every other skill you cast shortens it by ${by(0.5, 0.75, 1)(g)} s. On one without: each cast in a row (within ${TEMPO.window} s) deals ${pct(by(0.04, 0.06, 0.08)(g))}% more, up to ${TEMPO.max} times.`,
                  descFor: (g, A) => A.cd ? `Every other skill you cast shortens its cooldown by ${by(0.5, 0.75, 1)(g)} s.` : `Each cast in a row (within ${TEMPO.window} s) deals ${pct(by(0.04, 0.06, 0.08)(g))}% more, up to ${TEMPO.max} times (+${pct(by(0.04, 0.06, 0.08)(g) * (TEMPO.max - 1))}%).` },
+  // ---- arrow gems: for skills that shoot arrows at enemies (any number a skill; in play since 22 Nov 2026)
+  multiply:    { name: 'Multiply', col: '#b48cff', glow: 0x7a4cff, w: 7, fam: 'arrow', kinds: ARROWS, mods: g => ({ proj: 1, twin: by(0.6, 0.8, 1)(g) }),
+                 desc: g => `One more arrow: a skill that shoots one shoots two, one that shoots two shoots three. The extra arrow deals ${pct(by(0.6, 0.8, 1)(g))}% of the hit.`,
+                 descFor: (g, A) => A.arrows ? `${A.name} looses ${A.arrows + 1} arrows instead of ${A.arrows}, the extra one for ${pct(by(0.6, 0.8, 1)(g))}% of the hit.` : `A second arrow follows the first${A.kind === 'pierce' ? ' along the same line' : ''}, for ${pct(by(0.6, 0.8, 1)(g))}% of the hit.` },
+  pierce:      { name: 'Pierce', col: '#e0d8c0', glow: 0xa09070, w: 7, fam: 'arrow', kinds: ARROWS_NP, mods: g => ({ shape: 'pierce', len: by(4, 6, 8)(g) }),
+                 desc: g => `Its arrows fly on through their target and ${by(4, 6, 8)(g)} m past it, hitting everything in their path for the full hit.`,
+                 descFor: (g, A) => `${A.arrows ? 'Each arrow flies' : 'The arrow flies'} on through its target and ${by(4, 6, 8)(g)} m past it, hitting everything in its path for the full hit.` },
   // ---- signature gems: each fits one skill (skills) and remakes it; one per skill (fam 'sig')
   tether:      { name: 'Tether', col: '#9ac0ff', glow: 0x5080e0, w: 3, fam: 'sig', skills: { rod: 'Storm Rod' }, mods: g => ({ tether: by(0.4, 0.55, 0.7)(g) }),
                  desc: g => `Each cast plants two Storm Rods, ${TETHER.gap} m apart, and a line of lightning crackles between them: on every strike, ${pct(by(0.4, 0.55, 0.7)(g))}% of it to everything the line crosses.` },
@@ -106,11 +116,11 @@ export const NO_GEMS = Object.freeze({ dmg: 1, mana: 1, cd: 1, cast: 1, area: 1,
   shape: null, len: 0, waves: 0, share: 0, salvo: 0, chain: 0, chainShare: 0, charge: 0, blast: 0, blastR: 0, potency: 0, tempoCd: 0, tempoRamp: 0, tether: 0, mantle: 0, shower: 0, showerShare: 0, comet: 0, vortex: 0, miasma: 0 });   // (the transform gems' keys)
 // Which gem families are in the game (22 Nov 2026, the user: "remove all gems for now or disable them and make only
 // signature gems available"): the stat gems (no fam; 'stat' here), the shape and the strike gems are set aside until asked
-// for. A gem of a family not in GEM_FAMS_LIVE doesn't drop (pickGem), isn't in Mira's test stock (devStock), can't be set
+// for; the signature and the arrow gems are in play. A gem of a family not in GEM_FAMS_LIVE doesn't drop (pickGem), isn't in Mira's test stock (devStock), can't be set
 // into a skill (gemOp; the picker: "Set aside for now") and the guide leaves it out. One already in a bag or a socket stays
 // where it is, so a save loses nothing, but does nothing (gemMods skips it; its tooltip and its socket say so; it comes out
 // of the socket as usual). The checks and the balance bot switch every family on. To bring them back: add the families here.
-export const GEM_FAMS = ['stat', 'shape', 'strike', 'sig'], GEM_FAMS_LIVE = new Set(['sig']);
+export const GEM_FAMS = ['stat', 'shape', 'strike', 'arrow', 'sig'], GEM_FAMS_LIVE = new Set(['sig', 'arrow']);
 export const gemLive = id => { const D = GEMS[id]; return !!D && GEM_FAMS_LIVE.has(D.fam || 'stat'); };
 export const liveGems = () => Object.keys(GEMS).filter(gemLive);
 // a skill's socketed gems (an array with nulls) folded into one modifier object: multipliers multiply, a shape's keys are
@@ -126,7 +136,7 @@ export function gemMods(list) {
 // does a gem do anything on a skill of that kind (a stat gem: always); a gem's family (null for a stat gem)
 export const gemFits = (id, kind, el, s) => { const D = GEMS[id]; return !!D && (!D.kinds || D.kinds.has(kind)) && !(D.needEl && !el) && (!D.skills || !!D.skills[s]); };   // (el: the skill's element, a Potency gem needs one; s: the skill, a signature gem fits one)
 export const gemFam = it => GEMS[gemId(it)]?.fam || null;
-export const gemWhere = id => { const D = GEMS[id], K = D?.kinds; return D?.skills ? Object.values(D.skills).join(' and ') + ' only' : K === SHOT ? 'skills that fire one arrow at an enemy' : K === ARROW ? 'arrow and area skills (not zones, buffs or the orb)' : D?.needEl ? 'skills with an element (fire, lightning, poison or frost)' : 'any skill'; };
+export const gemWhere = id => { const D = GEMS[id], K = D?.kinds; return D?.skills ? Object.values(D.skills).join(' and ') + ' only' : K === ARROWS ? 'skills that shoot arrows at enemies' : K === ARROWS_NP ? 'skills that shoot arrows at enemies (not ones that pierce already)' : K === SHOT ? 'skills that fire one arrow at an enemy' : K === ARROW ? 'arrow and area skills (not zones, buffs or the orb)' : D?.needEl ? 'skills with an element (fire, lightning, poison or frost)' : 'any skill'; };
 // what a gem does on this skill, for its tooltip (a general gem reads the skill; the rest say the same everywhere)
 export const gemDescFor = (it, A) => { const D = GEMS[gemId(it)]; return D ? (D.descFor && A ? D.descFor(it.g || 1, A) : D.desc(it.g || 1)) : ''; };
 // gems that no longer exist, in old saves and stashes: swapped for what replaced them (Sim.restore, cleanStash)
