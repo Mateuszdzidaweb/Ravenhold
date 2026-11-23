@@ -40,6 +40,7 @@ h3.sub { font-size: 16px; margin: 22px 0 8px; }
 .box, .rcard, .gear, .stone, .leg { background: linear-gradient(#1d160e, #160f09); border: 1px solid var(--line); border-radius: 8px; }
 .box { padding: 14px 16px; } .box h3 { font-size: 16px; margin-bottom: 6px; } .box p { margin: 0 0 8px; } .box p:last-child { margin-bottom: 0; }
 .box ul { margin: 4px 0 0; padding-left: 20px; } .box li { margin: 3px 0; }
+.box .howto { list-style: none; padding: 0; margin: 10px 0 0; border-top: 1px solid var(--line); } .box .howto li { margin: 0; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; line-height: 1.45; white-space: normal; } .box .howto li:last-child { border-bottom: 0; } .box .howto .dim { margin-left: 6px; }   /* how to play each gem (the building box; not .play, the back-to-game button's class) */
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-top: 14px; }
 
 /* rarity */
