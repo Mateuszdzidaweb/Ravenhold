@@ -58,6 +58,11 @@ GLYPHS = {   # strokes (polylines) and rings in the 640 px frame, over the gem's
   'vortex': dict(strokes=[[(322 + (104 - 90 * i / 70) * math.cos(math.radians(i * 15)), 320 + (104 - 90 * i / 70) * math.sin(math.radians(i * 15))) for i in range(71)]]),   # a spiral winding in
   'miasma': dict(strokes=[arc(290, 352, 32, 0, 360, 22), arc(356, 338, 40, 0, 360, 24), arc(318, 272, 26, 0, 360, 18)]),
   'cascade': dict(strokes=[[(246, 232), (318, 296), (276, 324), (336, 378)]] + rays(336, 378, 14, 34, (330, 10, 50, 90, 130))),
+  # the gap fillers (23 Nov 2026): signature gems for the skills no gem fitted
+  'cluster': dict(ring=(322, 320, 26), strokes=[arc(322 + 80 * math.cos(math.radians(d)), 320 + 80 * math.sin(math.radians(d)), 17, 0, 360, 12) for d in (45, 135, 225, 315)] + rays(322, 320, 34, 54, (0, 90, 180, 270))),   # a burst in the middle, four small ones round it
+  'singularity': dict(ring=(322, 320, 20), strokes=[arc(322, 320, 92, a, a + 64, 8) for a in (0, 120, 240)] + [[(322 + 92 * math.cos(math.radians(d)), 320 + 92 * math.sin(math.radians(d))), (322 + 38 * math.cos(math.radians(d)), 320 + 38 * math.sin(math.radians(d)))] for d in (92, 212, 332)]),   # a point with three arcs falling in to it
+  'minefield': dict(strokes=sum([[arc(x, y, 24, 0, 360, 14)] + rays(x, y, 28, 42, (270, 30, 150)) for x, y in ((322, 250), (260, 358), (384, 358))], [])),   # three small traps in a triangle, spikes up
+  'beacon': dict(strokes=[[(322, 424), (322, 304)], [(292, 424), (352, 424)], arc(322, 262, 32, 0, 360, 16)] + rays(322, 262, 42, 68, (0, 45, 90, 135, 180, 225, 270, 315))),   # a post with a light on top, shining all round
   # the reaction gems (23 Nov 2026): one for each element
   'shatter': dict(strokes=[[(322 + 84 * math.cos(math.radians(a)), 320 + 84 * math.sin(math.radians(a))) for a in range(30, 391, 60)], [(322, 236), (298, 296), (342, 330), (310, 404)]]),   # a crystal (a hexagon) with a crack zigzagging down through it
   'wildfire': dict(strokes=[flame(262, 400, 92, 26), flame(322, 406, 162, 34), flame(384, 400, 124, 28)]),   # three tongues of flame, the middle one tallest
@@ -69,7 +74,8 @@ COLS = { 'brutality': '#ff5a4a', 'haste': '#ffd04a', 'thrift': '#4ad8c8', 'reach
   'pierce': '#e0d8c0', 'rain': '#6a9ad8', 'salvo': '#c8a868', 'chain': '#8ab4ff', 'blast': '#f06a30',
   'charge': '#bfe8ff', 'potency': '#ff9a6a', 'tempo': '#e8c870',
   'tether': '#9ac0ff', 'mantle': '#b8d8ec', 'shower': '#ff8a40', 'comet': '#ffb060', 'vortex': '#7ab8e0', 'miasma': '#a8c850', 'cascade': '#a8d0ff',
-  'shatter': '#d0f0ff', 'wildfire': '#ffa030', 'overload': '#eae4ff', 'rot': '#c8d060' }
+  'shatter': '#d0f0ff', 'wildfire': '#ffa030', 'overload': '#eae4ff', 'rot': '#c8d060',
+  'cluster': '#ff9a50', 'singularity': '#c0b0ff', 'minefield': '#b0d0e8', 'beacon': '#ffe08a' }
 
 def poly(pts, blur=1.2):
   im = Image.new('L', (S, S), 0); ImageDraw.Draw(im).polygon(pts, fill=255)

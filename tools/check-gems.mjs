@@ -3,7 +3,7 @@
 // them back. Prints a line per check and fails if any is wrong.
 import { Sim, TICK } from '../shared/sim.js';
 import { ACTIVE, PATH_LEVELS, TALENT } from '../shared/skills.js';
-import { GEMS, GEM_FAMS, GEM_FAMS_LIVE, FRENZY, DEV_PRICE, CHAIN, CHARGE, RAIN, SALVO, COMET, MIASMA, VORTEX, SHATTER, WILDFIRE, OVERLOAD, ROT, devStock, genGem, genSocket, gemFits, gemLive, gemMods, liveGems, pickGem, NO_GEMS } from '../shared/gems.js';
+import { GEMS, GEM_FAMS, GEM_FAMS_LIVE, FRENZY, DEV_PRICE, CHAIN, CHARGE, RAIN, SALVO, COMET, MIASMA, VORTEX, SHATTER, WILDFIRE, OVERLOAD, ROT, CLUSTER, MINEFIELD, devStock, genGem, genSocket, gemFits, gemLive, gemWhere, gemMods, liveGems, pickGem, NO_GEMS } from '../shared/gems.js';
 import { POTION_TIERS, buyPrice } from '../shared/items.js';
 import { skillMult } from '../shared/skills.js';
 import { VENDORS } from '../shared/world.js';
@@ -34,7 +34,7 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
 }
 
 // ---- only the signature gems are in play (GEM_FAMS_LIVE, 22 Nov 2026): what that does, before every family is switched on for the rest
-{ const live = liveGems(); ok(live.length === 13 && live.every(k => ['sig', 'arrow', 'react'].includes(GEMS[k].fam)) && devStock().length === 2 + 3 * live.length, 'only the seven signature gems, the two arrow gems and the four reaction gems are in play and in the test stock', `${live.join(' ')}; stock ${devStock().length}`);
+{ const live = liveGems(); ok(live.length === 17 && live.every(k => ['sig', 'arrow', 'react'].includes(GEMS[k].fam)) && devStock().length === 2 + 3 * live.length, 'only the eleven signature gems, the two arrow gems and the four reaction gems are in play and in the test stock', `${live.join(' ')}; stock ${devStock().length}`);
   let other = 0; for (let i = 0; i < 600; i++) if (!['sig', 'arrow', 'react'].includes(GEMS[pickGem()].fam)) other++; ok(other === 0, 'only signature, arrow and reaction gems drop', `${other} others in 600`);
   const T = setup([[0, 8]], { power: 1, larrow: 5, rod: 5 }); const { sim, p } = T; T.socket('rod', 1); const i = T.gem('brutality'); sim.handle('p1', { t: 'gem', op: 'set', s: 'rod', i, k: 0 });
   ok(!p.gems?.rod?.[0] && p.inv[i] && /set aside/.test(T.denied().at(-1) || ''), 'a set-aside gem can\'t be socketed', T.denied().at(-1));
@@ -128,6 +128,39 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   const sim2 = new Sim(); sim2.scaleTo = () => {}; const paths = Object.fromEntries(PATH_LEVELS.map(l => [l, 'lightning']));
   const q = sim2.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: 20, tree: 3, paths, skills: { power: 1, larrow: 5, rod: 5 }, sockets: { larrow: 1, rod: 1 }, gems: { larrow: [genGem('overload', 2)], rod: [genGem('shatter', 2)] } });
   ok(q.gems.larrow?.[0]?.base === 'gem_overload' && q.G.larrow?.overload === 1.5 && !q.gems.rod && q.inv.some(it => it?.base === 'gem_shatter'), 'a save with an Overload gem in Lightning Arrow restores it (150% at II); a Shatter gem saved in Storm Rod, a lightning skill, goes to the bag', `overload ${q.G.larrow?.overload}`);
+}
+// ---- the gap fillers (in play, 23 Nov 2026): signature gems for the skills no gem fitted: Cluster (Explosive Arrow), Singularity (Ball Lightning), Minefield (Frost Trap), Beacon (the four buffs)
+{ const T = setup([[0, 8], [3.5, 5], [0, 13], [0, 20]], { power: 1, larrow: 5, rod: 5 }); const { sim, p, foes } = T; Object.assign(p.skills, { explode: 5, orb: 5, trap: 5, kindle: 5, meteor: 1 }); sim.recalc(p);   // f0 8 m ahead, f1 3.5 m off the ball's path, f2 13 m out (past the bomblets), f3 20 m out (the one moved onto a trap)
+  const run = (n, keep = true) => { const ev = []; for (let i = 0; i < n; i++) { if (keep) T.hold(); sim.tick(TICK); ev.push(...sim.snapshot().ev); } return ev; }, reset = () => { T.fix(); p.S.elDmg = {}; for (const f of foes) { f.hp = f.maxHp; f.fx = null; f.pull = null; f.x = f.home.x; f.z = f.home.z; f.aggro = null; f.path = []; } p.cds = {}; p.atkCd = 0; p.skill = null; p.target = null; sim.zones.splice(0); };   // (atkCd: T.cast leaves it at 99 to stop the bow; a cast sent by hand needs it clear)
+  ok(gemWhere('beacon') === 'Kindle, Leeching Venom, Frost Ward and Stormcaller only' && gemWhere('cluster') === 'Explosive Arrow only', 'where they fit, named (Beacon: the four buffs)', gemWhere('beacon'));
+  T.socket('meteor', 1); const ci = T.gem('cluster'); sim.handle('p1', { t: 'gem', op: 'set', s: 'meteor', i: ci, k: 0 }); ok(p.inv[ci] && !p.gems.meteor?.[0] && /Explosive Arrow only/.test(T.denied().at(-1) || ''), 'a Cluster gem fits Explosive Arrow only: refused on Meteor Arrow', T.denied().at(-1));
+  // Cluster: bomblets round the spot (the arrow's own burn off: measured clean)
+  const eimb = ACTIVE.explode.imbue; ACTIVE.explode.imbue = {}; const at = { x: foes[0].x, z: foes[0].z }, cast = (s, pos) => { p.S.elDmg = {}; return T.cast(s, pos); };
+  T.socket('explode', 1); reset(); const eb = cast('explode', at); T.set('explode', 0, 'cluster'); reset(); const ec = cast('explode', at), pts = ec.ev.find(e => e.e === 'skill')?.pts;
+  ok(eb.dmg[0] > 0 && pts?.length === 5 && near(ec.dmg[0], eb.dmg[0] * 5 * 0.5, 0.01) && ec.dmg[2] === 0 && near(Math.hypot(pts[1][0] - at.x, pts[1][1] - at.z), CLUSTER.ring, 0.05) && pts[0][0] === +at.x.toFixed(2), 'Cluster III on Explosive Arrow: five bomblets of 50%, the first on the spot and four on a 1.5 m ring, all five on the enemy at the spot, none 5 m out', `${eb.dmg[0].toFixed(1)} -> ${ec.dmg[0].toFixed(1)}; pts ${JSON.stringify(pts)}`);
+  T.unset('explode', 0); ACTIVE.explode.imbue = eimb;
+  // Singularity: the ball drags everything near its path along (f1 3.5 m off it, within 4.5 m, rides with it to where it dies 15 m out; without the gem it only walks at the archer once its packmate is hit; f3 20 m out never moves)
+  const moved = i => Math.hypot(foes[i].x - foes[i].home.x, foes[i].z - foes[i].home.z), drive = () => { let pulled = false; const ev = []; for (let i = 0; i < 56; i++) { sim.tick(TICK); ev.push(...sim.snapshot().ev); if (foes[1].pull) pulled = true; } return { pulled, z: foes[1].z - p.z, far: moved(3), ev }; };
+  T.socket('orb', 1); reset(); sim.handle('p1', { t: 'cast', s: 'orb', id: 'f0' }); const n0 = drive();
+  T.set('orb', 0, 'singularity'); reset(); sim.handle('p1', { t: 'cast', s: 'orb', id: 'f0' }); const n1 = drive(), ze = n1.ev.find(e => e.e === 'zone' && e.k === 'orb');
+  ok(ze?.sg === 4.5 && !n0.pulled && n0.z < 6 && n1.pulled && n1.z > 8 && n1.far < 1, 'Singularity III on Ball Lightning: the one 3.5 m off its path is dragged along with it to where it dies, the one 20 m out is not, and nothing is dragged without the gem', `z ${n0.z.toFixed(1)} -> ${n1.z.toFixed(1)} m at 2.8 s, pulled ${n0.pulled} -> ${n1.pulled}; the far one ${n1.far.toFixed(1)}; reach ${ze?.sg}`);
+  T.unset('orb', 0);
+  // Minefield: three smaller traps round the spot, each springing on its own (f3 moved onto one)
+  const spot = { x: p.x + 9, z: p.z }, traps = () => sim.zones.filter(z => z.k === 'trap'), onto = z => { foes[3].home = { x: z.x, z: z.z }; foes[3].hp = foes[3].maxHp; foes[3].fx = null; return run(12); };
+  T.socket('trap', 1); reset(); sim.handle('p1', { t: 'cast', s: 'trap', x: spot.x, z: spot.z }); run(16); const t1 = traps(); onto(t1[0]); const tb = foes[3].maxHp - foes[3].hp, fz1 = foes[3].fx?.frz > 0;
+  foes[3].home = { x: p.x, z: p.z + 20 }; T.set('trap', 0, 'minefield'); reset(); sim.handle('p1', { t: 'cast', s: 'trap', x: spot.x, z: spot.z }); run(16); const mines = traps(), rT = t1[0].r * MINEFIELD.r;   // (against the bare trap's own size: the gear the setup rolls can raise the skill's rank)
+  ok(t1.length === 1 && tb > 0 && fz1 && mines.length === 3 && mines.every(z => near(Math.hypot(z.x - spot.x, z.z - spot.z), MINEFIELD.ring, 0.02) && near(z.r, rT, 0.01) && z.Z.trigger === MINEFIELD.trigger), 'Minefield III on Frost Trap: three traps on a 2.2 m ring round the spot, each 60% the size with a smaller trigger (one trap alone without it)', `${mines.length} mines, r ${mines[0]?.r.toFixed(2)} vs ${rT.toFixed(2)}`);
+  const sp = onto(mines[0]), tm = foes[3].maxHp - foes[3].hp, bm = sp.find(e => e.e === 'boom' && e.el === 'frost');
+  ok(near(tm, tb, 0.02) && foes[3].fx?.frz > 0 && traps().length === 2 && bm && near(bm.r, rT, 0.05) && foes[0].hp === foes[0].maxHp, 'an enemy on one mine springs it alone: the trap\'s full hit at III, frozen, the other two still armed; the burst names its size', `${tm.toFixed(1)} vs ${tb.toFixed(1)}; ${traps().length} left; r ${bm?.r}`);
+  foes[3].home = { x: p.x, z: p.z + 20 }; T.unset('trap', 0);
+  // Beacon: the buff also covers the allies within 12 m (a second player 6 m off; a third 20 m off; not without the gem; it ends for both)
+  const paths = Object.fromEntries(PATH_LEVELS.map(l => [l, 'lightning'])), ally = (id, dx) => { const q = sim.addPlayer(id, id, 0, 'archer', { cls: 'archer', name: id, look: 0, level: 20, tree: 3, paths, skills: { power: 1 } }); q.x = p.x + dx; q.z = p.z; q.zone = p.zone; return q; };
+  const q2 = ally('p2', 6), q3 = ally('p3', 20), has = q => q.buffs.find(b => b.s === 'kindle');
+  T.socket('kindle', 1); reset(); sim.handle('p1', { t: 'cast', s: 'kindle' }); run(20); const b0 = !!has(q2), bp0 = !!has(p);
+  T.set('kindle', 0, 'beacon'); reset(); p.buffs = []; q2.buffs = []; sim.handle('p1', { t: 'cast', s: 'kindle' }); const be = run(20).find(e => e.e === 'beacon'), bq = has(q2), bp = has(p);
+  ok(bp0 && !b0 && bp && bq && bq.t > 0 && bq.stats.dmgPct === bp.stats.dmgPct && bq.imb === bp.imb && !has(q3) && be?.r === 12 && be.to.includes('p2') && !be.to.includes('p3'), 'Beacon III on Kindle: the ally 6 m off gets the same buff, the one 20 m off does not (nor anyone without the gem)', `to ${JSON.stringify(be?.to)}; ally ${JSON.stringify(bq?.stats)} vs ${JSON.stringify(bp?.stats)}`);
+  run(140); ok(!has(p) && !has(q2), 'it runs out for both together');
+  sim.removePlayer?.('p2'); sim.removePlayer?.('p3');
 }
 for (const f of GEM_FAMS) GEM_FAMS_LIVE.add(f);   // every family on for the checks below (gemLive: true for all)
 ok(Object.keys(GEMS).every(gemLive) && devStock().length === 2 + 3 * Object.keys(GEMS).length, 'every family switched on for the rest of the checks', `stock ${devStock().length}`);
@@ -262,7 +295,7 @@ ok(Object.keys(GEMS).every(gemLive) && devStock().length === 2 + 3 * Object.keys
   const vImb = ACTIVE.vault.imbue; ACTIVE.vault.imbue = {};   // (the burst measured without its burn: how many burn ticks fall inside the run varies with the landing's tick)
   T.set('vault', 0, 'comet'); reset(); sim.handle('p1', { t: 'cast', s: 'vault', x: p.x, z: p.z + 6 }); const lv = run(16); const want = skillMult('vault', 5) / ACTIVE.vault.mult * 1.2 * 100, hitC = taken(0), farC = taken(1); p.x = x0; p.z = z0;
   ACTIVE.vault.imbue = vImb; reset(); sim.handle('p1', { t: 'cast', s: 'vault', x: p.x, z: p.z + 6 }); run(16);   // (again with its burn: alight)
-  ok(near(hitC, want, 0.02) && foes[0].fx?.ign && farC === 0 && lv.some(e => e.e === 'land' && e.r === COMET.r && e.el === 'fire'), 'Comet III: 120% weapon damage (at the vault\'s rank) within 3 m of the landing, alight; 7 m off, nothing', `${hitC} vs ${want.toFixed(1)}, ign ${!!foes[0].fx?.ign}, far ${farC}`); p.x = x0; p.z = z0;
+  ok(near(hitC, want, 0.02) && foes[0].fx?.ign && farC === 0 && lv.some(e => e.e === 'land' && e.r === COMET.r && e.el === 'fire'), 'Comet III: 120% weapon damage (at the vault\'s rank) within 3 m of the landing, alight; 7 m off, nothing', `${hitC} vs ${want.toFixed(1)}, ign ${!!foes[0].fx?.ign}, far ${farC}; hits ${JSON.stringify(lv.filter(e => e.e === 'hit').map(e => [e.id, e.dmg, e.dot || '']))}`); p.x = x0; p.z = z0;   // (the hits listed: it read 293 instead of 262 twice in a row on 23 Nov 2026, then 262 again; the gear the setup rolls is the suspect)
   // Vortex: the nova drags them in first (nothing holds them in place for this one)
   p.x = 0; p.z = 4;   // (an open spot: from the spawn itself, a wall east of it sometimes stood between the archer and the one 6.5 m east, so the nova's drag never saw it)
   T.socket('nova', 1); reset(); place([0, 6.5], [6.5, 0], [0, 12], [-6.5, 0]); foes[3].def = { ...foes[3].def, boss: true }; sim.handle('p1', { t: 'cast', s: 'nova' }); run(14, false);

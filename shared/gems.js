@@ -43,6 +43,11 @@
 // enemy discharges on everything round it, the stacks spent; Rot (poison): the skill's hits deal more for every stack of
 // poison on the enemy. Their hooks: Sim.damage (the two multipliers; reactKill on a kill), Sim.procs (Overload), and
 // Sim.ignite, which remembers the skill that lit a burn (so Wildfire fires whatever kills the burning enemy, the burn too).
+// The gap fillers (23 Nov 2026, the user: "add the gap fillers now too"): four more signature gems for the skills no gem fitted:
+// Cluster (Explosive Arrow bursts into bomblets round the spot: fire's groundAoe branch, like Shower), Singularity (Ball
+// Lightning drags every enemy near it along: tickZones, the Vortex pull), Minefield (Frost Trap lays three smaller traps round
+// the spot, each springing on its own: fire's zone branch, spawnZone keeps three) and Beacon (a buff also covers every ally
+// within reach: fire's buff branch; it fits all four buffs, skills). Their numbers: CLUSTER, SINGULARITY, MINEFIELD below.
 export const MAX_SOCKETS = 2, SOCKET_STACK = 50, GRADES = ['I', 'II', 'III'], GEM_VALUE = [120, 400, 1200];
 const by = (a, b, c) => g => [a, b, c][Math.max(1, Math.min(3, g | 0)) - 1];
 const pct = v => Math.round(v * 100);
@@ -57,6 +62,9 @@ export const TETHER = { gap: 6, reach: 14, w: 0.9 }, SHOWER = { r: 0.65, ring: 1
 // the reaction gems' numbers: Shatter's shards chill within r m; a Wildfire burn passed on lasts dur s (a full burn: TALENT.ignite.dur); Overload discharges at `at`
 // Shock stacks (TALENT.shock.max) on everything within r m, its hits Shocking by imb; Rot's bonus caps with the poison stacks (TALENT.poison.cap). check:gems keeps them equal to the talents'.
 export const SHATTER = { r: 3 }, WILDFIRE = { dur: 4 }, OVERLOAD = { r: 3, at: 5, imb: { shock: 1 } }, ROT = { cap: 6 };
+// the gap fillers' numbers: Cluster's bomblets r of the radius, the rest on a ring m round the spot, gap s apart; Singularity bunches the dragged at m round the ball,
+// each slide over t s (sim.js tickEnemy, the Vortex pull); a Minefield's n traps on a ring m round the spot, r of the trap's size, springing within trigger m
+export const CLUSTER = { r: 0.7, ring: 1.5, gap: 0.08 }, SINGULARITY = { at: 1.2, t: 0.35 }, MINEFIELD = { n: 3, ring: 2.2, r: 0.6, trigger: 1.3 };   // (Cluster's bomblets at 0.6 and 50/45/40% lost to the bare arrow with the bot, 23 Nov 2026: a smaller hit lights a cooler burn)
 export const FAM_NAME = { shape: 'Shape gem', strike: 'Strike gem', arrow: 'Arrow gem', sig: 'Signature gem', react: 'Reaction gem' }, FAM_MANY = new Set(['strike', 'arrow']);   // (FAM_MANY: a skill may hold more than one of these)
 // a Charge's burst, by the skill's element: frost freezes (CHARGE.frz), the rest a status (Sim.imbue tables)
 export const CHARGE_IMB = { fire: { ign: 100 }, lightning: { shock: 2 }, poison: { psn: 2 } };
@@ -140,6 +148,15 @@ export const GEMS = {
   cascade:     { name: 'Cascade', col: '#a8d0ff', glow: 0x5090e0, w: 3, fam: 'sig', skills: CASCADE_SKILLS, mods: (g, s) => CASCADE[s]?.mods(g) || {},
                  desc: g => Object.entries(CASCADE).map(([s, C]) => `${CASCADE_SKILLS[s]}: ${C.desc(g)}.`).join(' '),
                  descFor: (g, A, s) => CASCADE[s] ? `${cap(CASCADE[s].desc(g))}.` : 'No effect on this skill.' },
+  // ---- the gap fillers (23 Nov 2026): signature gems for the skills no gem fitted; Beacon fits the four buffs
+  cluster:     { name: 'Cluster', col: '#ff9a50', glow: 0xd05010, w: 3, fam: 'sig', skills: { explode: 'Explosive Arrow' }, mods: g => ({ cluster: by(3, 4, 5)(g), clusterShare: by(0.6, 0.55, 0.5)(g) }),
+                 desc: g => `The arrow bursts into ${by(3, 4, 5)(g)} bomblets, one on the spot and the rest ${CLUSTER.ring} m round it, each a blast ${pct(CLUSTER.r)}% the size for ${pct(by(0.6, 0.55, 0.5)(g))}% of the hit.` },
+  singularity: { name: 'Singularity', col: '#c0b0ff', glow: 0x7050e0, w: 3, fam: 'sig', skills: { orb: 'Ball Lightning' }, mods: g => ({ singularity: by(3.5, 4, 4.5)(g) }),
+                 desc: g => `The ball drags every enemy within ${by(3.5, 4, 4.5)(g)} m along with it (not bosses), held bunched round it while it drifts.` },
+  minefield:   { name: 'Minefield', col: '#b0d0e8', glow: 0x5080a0, w: 3, fam: 'sig', skills: { trap: 'Frost Trap' }, mods: g => ({ minefield: MINEFIELD.n, mineShare: by(0.6, 0.8, 1)(g) }),
+                 desc: g => `Each cast lays ${MINEFIELD.n} smaller traps in a triangle round the spot, each ${pct(MINEFIELD.r)}% the size and springing on its own, for ${pct(by(0.6, 0.8, 1)(g))}% of the hit. ${MINEFIELD.n} traps at a time.` },
+  beacon:      { name: 'Beacon', col: '#ffe08a', glow: 0xd0a020, w: 3, fam: 'sig', skills: { kindle: 'Kindle', leech: 'Leeching Venom', ward: 'Frost Ward', storm: 'Stormcaller' }, mods: g => ({ beacon: by(8, 10, 12)(g) }),
+                 desc: g => `The buff also covers every ally within ${by(8, 10, 12)(g)} m, as long and as strong.` },
   // ---- reaction gems (23 Nov 2026): one for each element, for every skill of that element that hits enemies (el, HITS); each plays on the statuses the skills leave
   shatter:     { name: 'Shatter', col: '#d0f0ff', glow: 0x70b8e0, w: 4, fam: 'react', el: 'frost', kinds: HITS, mods: g => ({ shatter: by(0.15, 0.25, 0.35)(g) }),
                  desc: g => `Its hits on a chilled or frozen enemy deal ${pct(by(0.15, 0.25, 0.35)(g))}% more. A frozen enemy it kills bursts into shards that chill everything within ${SHATTER.r} m.` },
@@ -152,7 +169,7 @@ export const GEMS = {
 };
 export const FRENZY = { dur: 4, max: 5 }, ECHO_DELAY = 0.35, LOW_LIFE = 0.35;
 export const NO_GEMS = Object.freeze({ dmg: 1, mana: 1, cd: 1, cast: 1, area: 1, proj: 0, twin: 0, status: 1, zoneDur: 1, low: 0, full: 0, leech: 0, nth: 0, echo: 0, frenzy: 0,
-  shape: null, len: 0, waves: 0, share: 0, salvo: 0, chain: 0, chainShare: 0, charge: 0, blast: 0, blastR: 0, potency: 0, tempoCd: 0, tempoRamp: 0, tether: 0, mantle: 0, shower: 0, showerShare: 0, comet: 0, vortex: 0, miasma: 0, shatter: 0, wildfire: 0, overload: 0, rot: 0 });   // (the transform gems' keys)
+  shape: null, len: 0, waves: 0, share: 0, salvo: 0, chain: 0, chainShare: 0, charge: 0, blast: 0, blastR: 0, potency: 0, tempoCd: 0, tempoRamp: 0, tether: 0, mantle: 0, shower: 0, showerShare: 0, comet: 0, vortex: 0, miasma: 0, shatter: 0, wildfire: 0, overload: 0, rot: 0, cluster: 0, clusterShare: 0, singularity: 0, minefield: 0, mineShare: 0, beacon: 0 });   // (the transform gems' keys)
 // Which gem families are in the game (22 Nov 2026, the user: "remove all gems for now or disable them and make only
 // signature gems available"): the stat gems (no fam; 'stat' here), the shape and the strike gems are set aside until asked
 // for; the signature and the arrow gems are in play. A gem of a family not in GEM_FAMS_LIVE doesn't drop (pickGem), isn't in Mira's test stock (devStock), can't be set
@@ -175,7 +192,8 @@ export function gemMods(list, s) {
 // does a gem do anything on a skill of that kind (a stat gem: always); a gem's family (null for a stat gem)
 export const gemFits = (id, kind, el, s) => { const D = GEMS[id]; return !!D && (!D.kinds || D.kinds.has(kind)) && !(D.needEl && !el) && (!D.el || D.el === el) && !(D.not && D.not.has(s)) && (!D.skills || !!D.skills[s]); };   // (el: the skill's element, a Potency gem needs one, a reaction gem its own; s: the skill, a signature gem fits one, a reaction gem skips those in `not`)
 export const gemFam = it => GEMS[gemId(it)]?.fam || null;
-export const gemWhere = id => { const D = GEMS[id], K = D?.kinds; return D?.skills ? Object.values(D.skills).join(' and ') + ' only' : D?.el ? `${D.el} skills that hit enemies (not the buffs${D.notText ? ', ' + D.notText : ''})` : K === ARROWS ? 'skills that shoot arrows at enemies' : K === ARROWS_NP ? 'skills that shoot arrows at enemies (not ones that pierce already)' : K === SHOT ? 'skills that fire one arrow at an enemy' : K === ARROW ? 'arrow and area skills (not zones, buffs or the orb)' : D?.needEl ? 'skills with an element (fire, lightning, poison or frost)' : 'any skill'; };
+const listOf = names => names.length > 2 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names.join(' and ');
+export const gemWhere = id => { const D = GEMS[id], K = D?.kinds; return D?.skills ? listOf(Object.values(D.skills)) + ' only' : D?.el ? `${D.el} skills that hit enemies (not the buffs${D.notText ? ', ' + D.notText : ''})` : K === ARROWS ? 'skills that shoot arrows at enemies' : K === ARROWS_NP ? 'skills that shoot arrows at enemies (not ones that pierce already)' : K === SHOT ? 'skills that fire one arrow at an enemy' : K === ARROW ? 'arrow and area skills (not zones, buffs or the orb)' : D?.needEl ? 'skills with an element (fire, lightning, poison or frost)' : 'any skill'; };
 // what a gem does on this skill, for its tooltip (a general gem reads the skill; the rest say the same everywhere)
 export const gemDescFor = (it, A, s) => { const D = GEMS[gemId(it)]; return D ? (D.descFor && A ? D.descFor(it.g || 1, A, s) : D.desc(it.g || 1)) : ''; };   // (s: the skill's id, for a gem that reads it)
 // gems that no longer exist, in old saves and stashes: swapped for what replaced them (Sim.restore, cleanStash)

@@ -310,7 +310,7 @@ export class Effects {
   // the height an arc leaves a lasting skill at x, z: a Storm Rod's crystal or a Ball Lightning (null: none there)
   zoneTop(x, z) { if (this.zones) for (const Z of this.zones.values()) { if (Z.k === 'rod' && Math.hypot(Z.x - x, Z.z - z) < 0.6) return 1.45; if (Z.k === 'orb' && Z.mesh && Math.hypot(Z.x - x, Z.z - z) < 1) return Z.mesh.position.y; } return null; }
   // lasting ground skills: shown from the server's 'zone' event until 'zoneend' (or their time runs out)
-  zoneStart(id, k, x, z, r, dur, vx = 0, vz = 0, fo = null) {   // fo: the entity it follows (a Mantle gem's Blizzard: tickZones moves it)
+  zoneStart(id, k, x, z, r, dur, vx = 0, vz = 0, fo = null, sg = 0) {   // fo: the entity it follows (a Mantle gem's Blizzard: tickZones moves it); sg: a Singularity gem's reach round a Ball Lightning (streaks drawn in)
     let mesh = null;
     if (k === 'fire' && DARK) this.fire.scorch({ x, z }, r * 1.05, dur + 1, 1.1);   // burnt ground; the flames come in tickZones
     else if (k === 'glacial' || k === 'blizzard' || k === 'fire') { // a disc on the ground: rime for frost, scorch for fire
@@ -333,7 +333,7 @@ export class Effects {
     // (a Storm Rod: the server announces it once the throw would have arrived, 0.2 s + its distance / 30 after the cast,
     // which is before the hurled rod lands (lightning.throwRod, 0.74 s): it shows when that lands; 0.9 s if no throw was seen)
     if (DARK && (k === 'trap' || k === 'blizzard' || k === 'rod')) { showAt = k === 'trap' ? 0.72 : k === 'rod' ? 0.9 : 1.2; for (const o of [mesh, cloud, hail]) if (o) o.visible = false; }
-    (this.zones ||= new Map()).set(id, { k, x, z, r, t: 0, dur, mesh, vx, vz, cloud, hail, showAt, x0: x, z0: z, fo });
+    (this.zones ||= new Map()).set(id, { k, x, z, r, t: 0, dur, mesh, vx, vz, cloud, hail, showAt, x0: x, z0: z, fo, sg });
   }
   zoneEnd(id) {
     const Z = this.zones?.get(id); if (!Z) return;
@@ -351,6 +351,8 @@ export class Effects {
         const sp = Math.hypot(Z.vx, Z.vz) || 1, hx = Z.x0 - Z.vx / sp * 0.35, hz = Z.z0 - Z.vz / sp * 0.35, REL = 0.3, end = Math.min(1, Math.max(0, (Z.dur - Z.t) * 5));
         if (Z.t < REL) { Z.mesh.position.set(hx, 1.25, hz); Z.mesh.scale.setScalar(0.25 + 0.35 * Z.t / REL); }
         else { const k = Math.min(1, (Z.t - REL) / 0.22); Z.mesh.position.set(hx + (Z.x - hx) * k, 1.25 + (Z.mesh.position.y - 1.25) * k, hz + (Z.z - hz) * k); Z.mesh.scale.setScalar((0.6 + 0.4 * k) * Math.max(0.05, end)); } }
+      if (Z.sg && Z.t > 0.5 && (Z.sgT = (Z.sgT || 0) + dt) >= 0.3) { Z.sgT = 0; const c = new THREE.Vector3(Z.x, 1.0, Z.z);   // a Singularity gem: three streaks every 0.3 s drawn in from its reach to the ball
+        for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28, d = Z.sg * (0.7 + Math.random() * 0.3); this.streak(new THREE.Vector3(Z.x + Math.cos(a) * d, 0.5 + Math.random() * 0.8, Z.z + Math.sin(a) * d), c, 0xb0a0ff, false); } }
       const on = rate => Math.random() < rate * dt * Z.r, pt = () => { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * Z.r; return [Z.x + Math.cos(a) * d, Z.z + Math.sin(a) * d]; };
       if (Z.showAt) { const show = Z.t >= Z.showAt; for (const o of [Z.mesh, Z.cloud, Z.hail]) if (o && o.visible !== show) { o.visible = show; if (show && Z.k === 'trap') this.frost.decal({ x: Z.x, z: Z.z }, 1.2, 1.5); } }
       const fade = Math.max(0, Math.min(1, (Z.t - Z.showAt) * 1.5, (Z.dur - Z.t) * 1.5));

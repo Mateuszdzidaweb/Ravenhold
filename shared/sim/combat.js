@@ -5,7 +5,7 @@ import { DUNGEONS } from '../dungeon.js';
 import { LEGENDARIES, OURO, rollLoot } from '../items.js';
 import { walkable } from '../path.js';
 import { ACTIVE, MASTERY, STAMINA, TALENT, aimOf, armourDR, maxRank, rankReq, skillMult, skillRadius } from '../skills.js';
-import { CHAIN, CHARGE, CHARGE_IMB, ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS, PIERCE_W, POTENCY, RAIN, SALVO, TEMPO, TETHER, SHOWER, COMET, VORTEX, MIASMA, SHATTER, WILDFIRE, OVERLOAD } from '../gems.js';
+import { CHAIN, CHARGE, CHARGE_IMB, ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS, PIERCE_W, POTENCY, RAIN, SALVO, TEMPO, TETHER, SHOWER, COMET, VORTEX, MIASMA, SHATTER, WILDFIRE, OVERLOAD, CLUSTER, SINGULARITY, MINEFIELD } from '../gems.js';
 import { ARROW_KINDS, BAR_KEYS, COLOSSUS, ELEM_K, MARK_ARC, MATRON_SHIELD, NO_PROC, RESPAWN, SRC_EL, dist, rankOf, rnd } from './common.js';
 
 export class CombatPart {
@@ -98,7 +98,10 @@ export class CombatPart {
     this.events.push(ev);
     const travel = t => p.S.ranged ? dist(p, t) / 32 : 0.25;
     if (S.kind === 'single') { if (shaped) this.shapedShot(p, s, t, mult, G, shaped, travel(t), cast); else { const h = this.rollHit(p, mult); p.hitQ.push({ t: travel(t), tid: t.id, ...h, any: p.S.ranged || true, src: s, bloom: S.bloom }); if (p.kind === 'player') this.attackExtras(p, t, h, travel(t), s, mult); } }
-    else if (S.kind === 'buff') { p.buffs = p.buffs.filter(b => b.s !== s); const k = 1 + S.per * (rank - 1); p.buffs.push({ s, t: S.dur * G.zoneDur, stats: Object.fromEntries(Object.entries(S.buff).map(([a, v]) => [a, Math.round(v * k)])), imb: S.imbue, ward: S.ward, leech: S.leech }); this.recalc(p); }
+    else if (S.kind === 'buff') { p.buffs = p.buffs.filter(b => b.s !== s); const k = 1 + S.per * (rank - 1), buff = { s, t: S.dur * G.zoneDur, stats: Object.fromEntries(Object.entries(S.buff).map(([a, v]) => [a, Math.round(v * k)])), imb: S.imbue, ward: S.ward, leech: S.leech }; p.buffs.push(buff); this.recalc(p);
+      if (G.beacon) { const to = [];   // a Beacon gem (shared/gems.js): the buff also covers every ally within G.beacon m (the other players in the zone it can't hurt), as long and as strong (the 'beacon' event draws it)
+        for (const q of this.ents.values()) if (q !== p && q.kind === 'player' && q.hp > 0 && q.zone === p.zone && !this.canHurt(p, q) && dist(p, q) <= G.beacon) { q.buffs = q.buffs.filter(b => b.s !== s); q.buffs.push({ ...buff, stats: { ...buff.stats }, from: p.id }); this.recalc(q); to.push(q.id); }
+        this.events.push({ e: 'beacon', id: p.id, s, r: G.beacon, to }); } }
     else if (S.kind === 'fork') {
       // the arrow hits its target, then forks to the nearest others (Lightning Arrow) or jumps on from enemy to enemy (Chain Lightning)
       const t0 = travel(t), hit = new Set([t.id]); let from = t, k = S.share;
@@ -123,12 +126,15 @@ export class CombatPart {
       this.pierceLine(p, t, S.len * G.area, S.width, mult, s);   // passes through every enemy in a line towards the target
       if (S.el === 'fire') { const D = p.dg && this.dungeons.get(p.dg); if (D?.ob) for (const B of DUNGEONS[D.key].braziers) { const dx = B.x - p.x, dz = B.z - p.z, along = dx * sa + dz * ca; if (along > 0 && along < S.len && Math.abs(dx * ca - dz * sa) < S.width + 0.6) this.fireAt(p, B.x, B.z, 0); } }   // a burning arrow through a brazier lights it
     } else if (S.kind === 'zone') {
-      const dly = G.mantle ? 0.2 : Math.hypot(pos.x - p.x, pos.z - p.z) / 30 + 0.2; this.spawnZone(p, s, pos.x, pos.z, mult, dly);   // (a Mantle gem: on the spot, no throw)
+      const dly = G.mantle ? 0.2 : Math.hypot(pos.x - p.x, pos.z - p.z) / 30 + 0.2;
+      if (G.minefield && S.zone.k === 'trap') { const a0 = Math.random() * Math.PI * 2, r = skillRadius(s, rank) * MINEFIELD.r;   // a Minefield gem (shared/gems.js): G.minefield smaller traps on a ring round the spot, each springing on its own (a smaller trigger), G.mineShare of the hit; spawnZone keeps that many
+        for (let i = 0; i < G.minefield; i++) { const a = a0 + i / G.minefield * Math.PI * 2; this.spawnZone(p, s, pos.x + Math.sin(a) * MINEFIELD.ring, pos.z + Math.cos(a) * MINEFIELD.ring, mult * G.mineShare, dly + i * 0.05, { ...S.zone, r, trigger: MINEFIELD.trigger }); } }
+      else this.spawnZone(p, s, pos.x, pos.z, mult, dly);   // (a Mantle gem: on the spot, no throw)
       if (G.tether && S.zone.k === 'rod') { const dx = p.x - pos.x, dz = p.z - pos.z, d = Math.hypot(dx, dz), k = Math.min(1, TETHER.gap / (d || 1)); this.spawnZone(p, s, pos.x + dx * k, pos.z + dz * k, mult, dly + 0.15); }   // a Tether gem: a second rod TETHER.gap m back towards the archer (at the archer if nearer); the line between them: tether()
     }
     else if (S.kind === 'orb') { // Ball Lightning drifts from the archer towards the target
       const a = Math.atan2(t.x - p.x, t.z - p.z), v = S.zone.speed;
-      this.spawnZone(p, s, p.x + Math.sin(a), p.z + Math.cos(a), mult, 0.15, S.zone, { vx: Math.sin(a) * v, vz: Math.cos(a) * v });
+      this.spawnZone(p, s, p.x + Math.sin(a), p.z + Math.cos(a), mult, 0.15, S.zone, { vx: Math.sin(a) * v, vz: Math.cos(a) * v, ...(G.singularity && { sg: G.singularity * G.area }) });   // sg: a Singularity gem's reach (tickZones drags everything in it along)
     }
     else if (S.kind === 'selfAoe') {
       const hits = S.hits || 1, r = S.radius * G.area; let who = this.hitTargets(p, p.x, p.z, r, S.arc ? p.rot : null), t0 = 0.22;
@@ -140,6 +146,11 @@ export class CombatPart {
         const a0 = Math.random() * Math.PI * 2, pts = [];
         for (let i = 0; i < G.shower; i++) { const a = a0 + (i - 1) / (G.shower - 1) * Math.PI * 2, x = i ? pos.x + Math.sin(a) * SHOWER.ring : pos.x, z = i ? pos.z + Math.cos(a) * SHOWER.ring : pos.z; pts.push([+x.toFixed(2), +z.toFixed(2)]);
           p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * SHOWER.gap, x, z, r: S.radius * SHOWER.r * G.area, mult: mult * G.showerShare, src: s, after: i ? undefined : S.after, prime: i ? 0 : 1, cast }]); }
+        ev.pts = pts;
+      } else if (G.cluster && hits === 1 && !S.big) {   // a Cluster gem (Explosive Arrow): G.cluster bomblets, the first on the spot, the rest on a ring round it, CLUSTER.gap s apart, each CLUSTER.r of the radius for G.clusterShare of the hit; ev.pts for the client
+        const a0 = Math.random() * Math.PI * 2, pts = [];
+        for (let i = 0; i < G.cluster; i++) { const a = a0 + (i - 1) / (G.cluster - 1) * Math.PI * 2, x = i ? pos.x + Math.sin(a) * CLUSTER.ring : pos.x, z = i ? pos.z + Math.cos(a) * CLUSTER.ring : pos.z; pts.push([+x.toFixed(2), +z.toFixed(2)]);
+          p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * CLUSTER.gap, x, z, r: S.radius * CLUSTER.r * G.area, mult: mult * G.clusterShare, src: s, after: i ? undefined : S.after, prime: i ? 0 : 1, cast }]); }
         ev.pts = pts;
       } else for (let i = 0; i < hits; i++) p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * 0.35, x: pos.x, z: pos.z, r: S.radius * G.area, mult, src: s, after: i === hits - 1 ? S.after : undefined, prime: 1, cast }]);   // prime, cast: a wave's first hit works the Strike gems (sim.js)
     } else if (S.kind === 'leap' || S.kind === 'vault') {
@@ -438,7 +449,7 @@ export class CombatPart {
   }
   // ---- lasting ground skills
   spawnZone(p, s, x, z, mult, delay = 0, Z = ACTIVE[s].zone, move = null) {
-    const G = p.G?.[s] || NO_GEMS, keep = { rod: G.tether ? 2 : 1, trap: 2 }[Z.k], mine = this.zones.filter(q => q.owner === p.id && q.k === Z.k); // one storm rod (a Tether gem's pair) and two traps each
+    const G = p.G?.[s] || NO_GEMS, keep = { rod: G.tether ? 2 : 1, trap: G.minefield || 2 }[Z.k], mine = this.zones.filter(q => q.owner === p.id && q.k === Z.k); // one storm rod (a Tether gem's pair) and two traps each (a Minefield gem's three)
     if (keep) for (const q of mine.slice(0, Math.max(0, mine.length - keep + 1))) { this.events.push({ e: 'zoneend', zid: q.id }); this.zones.splice(this.zones.indexOf(q), 1); }
     const r = (Z === ACTIVE[s]?.zone ? skillRadius(s, rankOf(p, s) || 1) : Z.r) * G.area; // a skill's own ground area grows with its rank (rPer), and with a Reach gem
     // follow, freezeAfter: a Mantle gem's Blizzard moves with its archer (tickZones) and freezes sooner (zonePulse); move: a drifting orb's speed, a Miasma cloud's radius and depth
@@ -450,9 +461,11 @@ export class CombatPart {
       if (!p) { this.zones.splice(i, 1); this.events.push({ e: 'zoneend', zid: z.id }); continue; }
       if (z.delay > 0) { z.delay -= dt; continue; }
       if (z.follow) { const o = this.ents.get(z.follow); if (o && o.zone === z.zone && o.hp > 0) { z.x = o.x; z.z = o.z; } }   // a Mantle gem's Blizzard keeps over its archer
-      if (!z.on) { z.on = true; z.acc = z.tick; this.events.push({ e: 'zone', zid: z.id, k: z.k, zn: z.zone, x: +z.x.toFixed(2), z: +z.z.toFixed(2), r: z.r, dur: z.t, vx: z.vx, vz: z.vz, ...(z.follow && { fo: z.follow }) }); }
+      if (!z.on) { z.on = true; z.acc = z.tick; this.events.push({ e: 'zone', zid: z.id, k: z.k, zn: z.zone, x: +z.x.toFixed(2), z: +z.z.toFixed(2), r: z.r, dur: z.t, vx: z.vx, vz: z.vz, ...(z.follow && { fo: z.follow }), ...(z.sg && { sg: +z.sg.toFixed(1) }) }); }
       z.t -= dt; z.acc += dt; z.age += dt;
-      if (z.vx) { z.x += z.vx * dt; z.z += z.vz * dt; }
+      if (z.vx || z.vz) { z.x += z.vx * dt; z.z += z.vz * dt; }   // (both: a ball cast dead along one axis has the other at 0; it stood still until 23 Nov 2026)
+      if (z.sg) { const g = this.grids[z.zone];   // a Singularity gem's Ball Lightning (shared/gems.js): every enemy within z.sg m is dragged along, held SINGULARITY.at m round it (sim.js tickEnemy slides the pulled, each slide SINGULARITY.t s; not bosses, nor things that stand still, nor players, nor onto rock)
+        for (const e of this.hitTargets(p, z.x, z.z, z.sg)) { if (e.kind === 'player' || e.def?.boss || e.def?.still || e.zone !== z.zone) continue; const d = Math.hypot(e.x - z.x, e.z - z.z), k = d > SINGULARITY.at ? SINGULARITY.at / d : 1, x = z.x + (e.x - z.x) * k, zz = z.z + (e.z - z.z) * k; if (walkable(g, x, zz)) { e.pull = { x, z: zz, t: SINGULARITY.t }; e.path = []; } } }
       while (z.acc >= z.tick && this.zones[i] === z && z.t > 0) { z.acc -= z.tick; this.zonePulse(p, z, Z); if (z.k === 'fire') this.fireAt(p, z.x, z.z, z.r); }
       if (this.zones[i] !== z) continue; // a gas cloud can explode during its own pulse
       if (z.t <= 0) {
@@ -477,7 +490,7 @@ export class CombatPart {
     }
     if (z.k === 'trap') { // armed after a moment; the first enemy near it springs it
       if (z.age < Z.arm || !inside.some(o => Math.hypot(o.x - z.x, o.z - z.z) < Z.trigger)) return;
-      this.events.push({ e: 'boom', x: +z.x.toFixed(2), z: +z.z.toFixed(2), el: 'frost' });
+      this.events.push({ e: 'boom', x: +z.x.toFixed(2), z: +z.z.toFixed(2), el: 'frost', r: +z.r.toFixed(1) });   // (r: the client scales the burst; a Minefield's traps are smaller)
       for (const o of inside) { const h = this.rollHit(p, z.mult); this.damage(o, h.dmg, p, h.crit, z.s); if (o.hp > 0) this.freeze(o, Z.freeze); }
       z.t = 0; return;
     }

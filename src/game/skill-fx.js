@@ -1,7 +1,7 @@
 // Skills as seen (split out of src/main.js 17 Nov 2026): each skill's animation, projectiles and effects when the server
 // says it was used (the 'skill' event, src/game/events.js).
 import { ACTIVE } from '../../shared/skills.js';
-import { RAIN, SHOWER, SALVO } from '../../shared/gems.js';
+import { RAIN, SHOWER, SALVO, CLUSTER } from '../../shared/gems.js';
 import * as THREE from 'three';
 
 let game;   // src/main.js's shared state (see its `game`), set before anything here runs
@@ -119,8 +119,10 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         const pts = e.pts?.length ? e.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)) : [at], rM = e.pts?.length ? A.radius * SHOWER.r : A.radius;   // a Shower gem (shared/gems.js): several smaller meteors, one after another (pts from the server)
         if (near) { const h = game.handPos(v); setTimeout(() => game.fx.arrow(h, h.clone().add(new THREE.Vector3(0.6, 9, 0.4)), true, col, el), 150); pts.forEach((q, i) => setTimeout(() => { if (v.zone === game.myZone) game.fx.fire.meteor(q, A.delay, rM); }, i * SHOWER.gap * 1000)); }
         pts.forEach((q, i) => setTimeout(() => { if (near) { game.fx.fire.burst(q, rM, i === 0); if (i === 0) game.fx.fire.debris(q); } if (mine) game.shake = i ? Math.max(game.shake, 0.3) : 0.5; }, (A.delay + i * SHOWER.gap) * 1000)); break; }
-      if (FIRE) { anim('power'); if (near) game.fx.fire.charge(game.handPos(v), 0.22);   // Explosive Arrow: the arrow bursts into a fireball where it lands
-        setTimeout(() => { game.fx.arrow(game.handPos(v), at.clone().setY(0.3), true, col, el); setTimeout(() => { if (near) game.fx.fire.burst(at, A.radius); if (mine) game.shake = 0.25; }, here.distanceTo(at) / 32 * 1000); }, 220); break; }
+      if (FIRE) { anim('power'); if (near) game.fx.fire.charge(game.handPos(v), 0.22);   // Explosive Arrow: the arrow bursts into a fireball where it lands (a Cluster gem, shared/gems.js: into bomblets that streak out to burst round it, e.pts from the server)
+        const pts = e.pts?.length ? e.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)) : null, rB = A.radius * CLUSTER.r;
+        setTimeout(() => { game.fx.arrow(game.handPos(v), at.clone().setY(0.3), true, col, el); setTimeout(() => { if (!pts) { if (near) game.fx.fire.burst(at, A.radius); if (mine) game.shake = 0.25; return; }
+          pts.forEach((q, i) => { if (i && near) game.fx.streak(at.clone().setY(0.6), q.clone().setY(0.3), col, false); setTimeout(() => { if (near && v.zone === game.myZone) game.fx.fire.burst(q, rB); if (mine) game.shake = Math.max(game.shake, 0.2); }, i * CLUSTER.gap * 1000 + (i ? 60 : 0)); }); }, here.distanceTo(at) / 32 * 1000); }, 220); break; }
       if (A.big && A.delay) { anim('rain'); game.fx.meteor(at.clone().setY(0.4), A.delay); setTimeout(() => { game.fx.boom(at, col); game.fx.shock(at, A.radius, col); game.fx.impact(at.clone().setY(0.5), el, true); if (mine) game.shake = 0.45; }, A.delay * 1000); break; } // Meteor Arrow
       bowAnim(); setTimeout(() => { const top = A.delay ? at.clone().add(new THREE.Vector3(-2, 10, 1)) : game.handPos(v); game.fx.arrow(top, at.clone().setY(0.3), true, col, el);
         setTimeout(() => { if (el === 'frost') { game.fx.shock(at, A.radius, 0xc8dce6); game.fx.statusBurst(at.clone().setY(0.6), 'frz'); } else game.fx.boom(at, col); if (A.big) { game.fx.shock(at, A.radius, col); if (mine) game.shake = 0.4; } }, (A.delay || here.distanceTo(at) / 32) * 1000); }, 220); break;
