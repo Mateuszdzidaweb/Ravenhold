@@ -1,7 +1,7 @@
 // The bag, worn gear, vendors, the forge, salvage, crafting stones, potions and dropping loot.
 // Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
 // and they call each other and the rest of it as before.
-import { FAM_MANY, GEMS, MAX_SOCKETS, SOCKET_STACK, devStock, gemFam, gemFits, gemId, gemLive, gemWhere, isGem, isSocketItem } from '../gems.js';
+import { FAM_MANY, GEMS, MAX_SOCKETS, SOCKET_STACK, TRADE, devStock, gemFam, gemFits, gemId, gemLive, gemWhere, isGem, isSocketItem, tradeGems } from '../gems.js';
 import { ACTIVE } from '../skills.js';
 import { baseZone } from '../dungeon.js';
 import { POTION_TIERS, POTION_TIME, SLOTS, STASH_SIZE, STASH_TABS, STASH_TAB_COST, STONES, STONE_STACK, addAffix, affixRoom, affixTier, beltCap, buyPrice, canEquip, canForge, canReroll, canSalvage, canStash, canStone, forgeChance, forgeCost, forgeMats, genPotion, itemName, itemQuality, potionAmount, potionTier, raiseRarity, randomAffixes, removeAffix, rerollAffixes, rerollCost, rerollValues, salvageYield, sellPrice, upOf } from '../items.js';
@@ -145,6 +145,11 @@ export class ItemsPart {
   // (I opens the first socket, II the second); 'set' puts the gem at bag cell m.i into open socket m.k; 'unset' takes it out
   gemOp(p, m) {
     const deny = msg => this.events.push({ e: 'deny', id: p.id, msg }), s = m.s, A = ACTIVE[s];
+    if (m.op === 'trade') {   // the gem trader (shared/gems.js tradeGems; shared/world.js VENDORS kind 'gems'): TRADE.n gems from the bag, in distinct cells, for one new gem; the three are gone for good
+      const V = VENDORS.find(x => x.id === m.v); if (!V || V.kind !== 'gems' || p.zone !== 'town' || Math.hypot(p.x - V.x, p.z - V.z) >= 4.5) return;
+      const idx = Array.isArray(m.i) ? m.i.map(Number) : []; if (idx.length !== TRADE.n || new Set(idx).size !== TRADE.n || idx.some(i => !Number.isInteger(i) || i < 0 || i >= p.inv.length) || !idx.every(i => isGem(p.inv[i]))) return deny(`Choose three gems`);
+      const gems = idx.map(i => p.inv[i]), it = tradeGems(gems); for (const i of idx) p.inv[i] = null; this.addToInv(p, it); p.dirty = true;   // (three cells just freed: it fits)
+      this.events.push({ e: 'trade', id: p.id, v: V.id, from: gems.map(g => ({ base: g.base, g: g.g, name: g.name })), to: { base: it.base, g: it.g, name: it.name, uid: it.uid } }); return; }
     if (!A || !p.skills?.[s]) return deny('Learn the skill first');
     p.sockets ||= {}; p.gems ||= {};
     const slots = p.gems[s] ||= [null, null], n = p.sockets[s] | 0, i = Number.isInteger(m.i) ? m.i : -1, k = Number.isInteger(m.k) ? m.k : -1;

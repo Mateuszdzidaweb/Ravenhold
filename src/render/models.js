@@ -58,6 +58,7 @@ function worldScale(o, stop) { let s = 1; for (let p = o; p && p !== stop; p = p
 // stand-ins until a dedicated model exists: [base model, size multiplier, colour tint]
 // (a tint can be [r, g, b] above 1 to lighten the base texture)
 const STAND_INS = {
+  lapidary: ['corin', 0.98, 0x9a86b8],   // Idony the gem trader (23 Nov 2026): Corin's figure in a violet wash until her own Meshy figure is made (assets/manifest.month1.json 'lapidary')
   captain: ['bandit', 1.12, 0x8a7a70],
   // first-map animals: two Blender-made bases, variants by size and coat colour
   wolf_black: ['wolf', 1.05, [0.42, 0.4, 0.4]],

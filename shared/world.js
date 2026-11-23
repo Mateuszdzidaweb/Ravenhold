@@ -122,6 +122,7 @@ export const NPCS = [
   { zone: 'tavern', x: 198.1, z: -2.55, rot: 0, pose: 'sit', look: 'merchant' },
   { zone: 'town', x: 7.2, z: 5.2, rot: 0, pose: 'stand', look: 'merchant' },
   { zone: 'town', x: -6.5, z: 5.2, rot: 0, pose: 'stand', look: 'woman' },
+  { zone: 'town', x: 6.5, z: 5.2, rot: 0, pose: 'stand', look: 'lapidary' },   // Idony the Lapidary, the gem trader (23 Nov 2026)
   { zone: 'town', x: 26.3, z: -7.3, rot: Math.PI / 2, pose: 'stand', look: 'smith' },
   { zone: 'town', x: 33, z: -2.4, rot: -Math.PI / 2, pose: 'stand', look: 'guard' },
   { zone: 'town', x: 33, z: 2.4, rot: -Math.PI / 2, pose: 'stand', look: 'guard' },
@@ -152,6 +153,7 @@ export const DECOR = TOWN.decor;
 export const VENDORS = [
   { id: 'smith', name: 'Oswin the Smith', kind: 'gear', x: 26.3, z: -7.3, npc: 'smith' },
   { id: 'herbalist', name: 'Mira the Herbalist', kind: 'potions', x: -6.5, z: 5.2, npc: 'woman' },
+  { id: 'lapidary', name: 'Idony the Lapidary', kind: 'gems', x: 6.5, z: 5.2, npc: 'lapidary' },   // the gem trader (23 Nov 2026): three skill gems for one new one (shared/gems.js tradeGems), at the stall east of the well, Mira's mirror
 ];
 
 // the stash chest (17 Nov 2026): in your house, against the back wall; click it to open your stash (shared/items.js)

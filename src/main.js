@@ -346,9 +346,9 @@ const fog = new THREE.Fog(THEME.day.fog, ...THEME.fogRange); scene.fog = fog;
 
 // ------------------------------------------------------------------ NPCs (decorative + quest giver)
 const npcs = []; const questNpcs = []; const vendorNpcs = [];
-const NPC_LOOK = { barkeep: 'barkeep', sailor: 'sailor', sailor2: 'sailor2', merchant: 'merchant', noble: 'noble', woman: 'woman', smith: 'smith', guard: 'guard', harbour: 'harbour' };
+const NPC_LOOK = { barkeep: 'barkeep', sailor: 'sailor', sailor2: 'sailor2', merchant: 'merchant', noble: 'noble', woman: 'woman', smith: 'smith', guard: 'guard', harbour: 'harbour', lapidary: 'merchant' };   // (lapidary: the gem trader's code-built fallback, 23 Nov 2026)
 // the Meshy figures of the quest people and the vendors (14 Nov 2026); everyone else keeps the code-built figure
-const NPC_MODEL = { wend: 'harbourmaster', hale: 'captain_hale', aldous: 'aldous', hesk: 'tanner', fenn: 'fenn', tamsin: 'tamsin', corin: 'corin', smith: 'smith', herbalist: 'herbalist', ysolde: 'ysolde', bram: 'bram', orla: 'orla', jory: 'jory' };   // (the last four: the rebuilt questline's people, 18 Nov 2026)
+const NPC_MODEL = { wend: 'harbourmaster', hale: 'captain_hale', aldous: 'aldous', hesk: 'tanner', fenn: 'fenn', tamsin: 'tamsin', corin: 'corin', smith: 'smith', herbalist: 'herbalist', ysolde: 'ysolde', bram: 'bram', orla: 'orla', jory: 'jory', lapidary: 'lapidary' };   // (lapidary: Idony the gem trader, 23 Nov 2026: her own Meshy figure once made, Corin's tinted until then, models.js STAND_INS)   // (the last four: the rebuilt questline's people, 18 Nov 2026)
 // the stash chest in your house (17 Nov 2026; STASH.zone): an iron-bound chest, a bit larger than the ones in the wilds;
 // clicked like a vendor, it opens your stash (game-ui renderStash). Built once, never opens or animates: it costs nothing per frame
 { const v = makeChest({ id: 'stash', zn: 'town', x: STASH.x, z: STASH.z, k: 'iron', r: STASH.r, o: false }); v.g.scale.setScalar(1.3); v.glint.visible = false; v.glow.visible = false;

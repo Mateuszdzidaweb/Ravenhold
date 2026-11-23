@@ -194,3 +194,8 @@ Leave out the IDs to run the whole list. Each asset is resumable: re-running nev
 - Made on the rig from 19 Nov (still on Meshy), as a fifth batch (`animated_5.glb`); packed with `MANIFEST=assets/manifest.month1.json node tools/build-assets.mjs player_archer`. `public/models/player_archer.glb`: 26 clips, 1.91 → 2.02 MB.
 - Measured on the skeleton for the turn each needs (`AIM_YAW`): the javelin's throwing hand passes 0.38 rad right of ahead at the release, the push's arms point straight ahead, the summon's chest is turned 0.4 rad right.
 - **Spent:** 9 credits; balance 572 → 563.
+
+## The gem trader (23 Nov 2026)
+
+- `lapidary` (Idony the Lapidary, the gem trader by the stall east of the well: three skill gems for one new one; `assets/manifest.month1.json`, meshy-7.1, 12,000-triangle target, A-pose): a weathered woman in a long charcoal coat with many pockets, a tool apron, a loupe on a cord, a headscarf, a tray of cut gems at her waist. The shape came out as a long belted coat with big pockets, a scarf and a headscarf; Meshy left off the tray and the loupe, as it left off the labourer's sack. Shown to the user untextured (20); textures, rig and the idle and talk clips (10 + 5 + 6) wait for their word. The user asked for her to be made with Meshy.
+- **Spent:** 20 credits; balance 563 → 543.

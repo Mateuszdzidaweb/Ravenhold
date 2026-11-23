@@ -326,6 +326,18 @@
         "talk=313"
       ],
       "prompt": "thin teenage boy, a carter's son, patched brown wool tunic too big for him, rope belt, worn boots, flat wool cap, small knife at the belt, freckled serious face, full body, A-pose, game character"
+    },
+    {
+      "id": "lapidary",
+      "height": 1.64,
+      "polycount": 12000,
+      "model": "meshy-7.1",
+      "animations": [
+        "idle=0",
+        "talk=313"
+      ],
+      "prompt": "weathered gem trader woman, a lapidary: long charcoal wool coat with many small pockets, leather apron with loops holding tiny tools, a jeweller's loupe on a cord round the neck, fingerless gloves, grey hair tied back under a dark headscarf, a small wooden tray of cut gemstones held at the waist, shrewd lined face, full body, A-pose, game character",
+      "note": "The gem trader (23 Nov 2026, the user: an NPC that swaps three skill gems for a new random one): Idony the Lapidary, by the stall east of the well (shared/world.js VENDORS kind gems). Shape first, shown before texturing, as the others."
     }
   ],
   "props": [

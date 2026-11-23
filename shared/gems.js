@@ -253,4 +253,14 @@ export function gemDrops(kind, ilvl) {
 // grade, DEV_PRICE gold each, listed after her six bottles (shared/sim/items.js buy; the client lists them when the
 // welcome message says dev). buyPrice (shared/items.js) is DEV_PRICE for gems and sockets: no real shop sells them.
 export const DEV_PRICE = 10;
+// The gem trader (23 Nov 2026, the user: "a new NPC in town that exchanges three skill gems for a new random one, for the gems we
+// don't need or that don't fit the game"): Idony the Lapidary, by the stall east of the well (shared/world.js VENDORS, kind
+// 'gems'). tradeGems: three gems of any kind or grade, in play or set aside, for one gem: a kind in play chosen by drop weight,
+// never one of the three handed in (unless they are all there is), at the lowest of their grades (Sim.gemOp 'trade').
+export const TRADE = { n: 3 };
+export function tradeGems(gems) {
+  const out = new Set(gems.map(gemId)); let ids = liveGems().filter(k => !out.has(k)); if (!ids.length) ids = liveGems();
+  let r = Math.random() * ids.reduce((a, k) => a + GEMS[k].w, 0), kind = ids[ids.length - 1]; for (const k of ids) if ((r -= GEMS[k].w) <= 0) { kind = k; break; }
+  return genGem(kind, Math.min(...gems.map(g => Math.max(1, Math.min(3, g.g | 0)))));
+}
 export const devStock = () => [genSocket(1), genSocket(2), ...liveGems().flatMap(id => [1, 2, 3].map(g => genGem(id, g)))];   // (the gems in play)

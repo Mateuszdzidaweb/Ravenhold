@@ -594,6 +594,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       else if (cell?.dataset.drop === 'anvil' && payload.item && !stone) { S.forge = { uid: payload.item.uid, res: null }; render(); }   // onto Oswin's anvil
       else if (cell?.dataset.drop === 'vendor' && payload.from.c === 'inv' && S.vendor) send({ t: 'inv', op: 'sell', v: S.vendor.id, i: payload.from.i });
       else if (cell?.dataset.drop === 'sellzone' && payload.from.c === 'inv' && payload.item) { SH.sellUid = payload.item.uid; render(); }   // the shop's sell area: see what it's worth first
+      else if (cell?.dataset.drop?.startsWith('trade') && payload.from.c === 'inv' && isGem(payload.item)) { const k = +cell.dataset.drop.slice(5); if (!TR.pick.includes(payload.item.uid)) { TR.pick[k] = payload.item.uid; TR.last = null; render(); } }   // the gem trader's slots
       else if (t?.id === 'game') send({ t: 'inv', op: 'drop', a: payload.from });
     };
     addEventListener('pointermove', mv); addEventListener('pointerup', up);
@@ -792,7 +793,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (v.kind !== 'stash') { SH.filter = 'all'; SH.sel = null; SH.sellUid = null; }   // the shop starts on All, the first item chosen
     wVen.classList.toggle('smith-hdr', THEME.id === 'dark' && v.id === 'smith');   // Oswin's banner header (17 Nov 2026, the user's art)
     wVen.classList.toggle('herb-hdr', THEME.id === 'dark' && v.id === 'herbalist');   // and Mira's (18 Nov 2026), the same way without tabs
-    if (THEME.id === 'dark' && v.kind !== 'stash') hs.innerHTML = `<i class="fl"></i><span class="ttl">${v.id === 'smith' ? `<i class="crest">${ui(MI.crest)}</i>` : v.id === 'herbalist' && THEME.id === 'dark' ? `<i class="crest">${ui(MI.drop)}</i>` : ''}<b>${esc(v.name)}</b><small>${v.kind === 'potions' ? 'Potions and remedies' : 'Equipment workshop'}</small></span><i class="fl"></i>`; else hs.textContent = v.name; wVen.classList.add('open'); place(wVen); front(wVen); if (!S.open.inv) toggle('inv'); S.open.skills = false; wSk.classList.remove('open'); render(); }
+    if (THEME.id === 'dark' && v.kind !== 'stash') hs.innerHTML = `<i class="fl"></i><span class="ttl">${v.id === 'smith' ? `<i class="crest">${ui(MI.crest)}</i>` : v.id === 'herbalist' && THEME.id === 'dark' ? `<i class="crest">${ui(MI.drop)}</i>` : ''}<b>${esc(v.name)}</b><small>${v.kind === 'potions' ? 'Potions and remedies' : v.kind === 'gems' ? 'Gem trader · three gems for one' : 'Equipment workshop'}</small></span><i class="fl"></i>`; else hs.textContent = v.name; wVen.classList.add('open'); place(wVen); front(wVen); if (!S.open.inv) toggle('inv'); S.open.skills = false; wSk.classList.remove('open'); render(); }
   // Oswin's Dark fantasy header (17 Nov 2026): his banner behind the title, and the Shop / Forge / Salvage tabs inside it
   function syncSmithHeader() {
     const hd = wVen.querySelector('.gwh'); let ht = hd.querySelector('.htabs');
@@ -811,6 +812,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     wVen.classList.toggle('stash-w', S.vendor.kind === 'stash');
     syncSmithHeader();
     if (S.vendor.kind === 'stash') return renderStash(b, me);
+    if (S.vendor.kind === 'gems') return renderTrader(b, me);   // the gem trader (23 Nov 2026)
     if (S.vendor.id === 'smith' && S.venTab === 'forge') return renderForge(b, me);
     if (S.vendor.id === 'smith' && S.venTab === 'salvage') return renderSalvage(b, me);
     if (DARK_SHOP()) return renderShopDark(b, me);
@@ -850,6 +852,30 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     return rows;
   }
   const delta = (d, dec) => d == null ? '' : Math.abs(d) < 1e-9 ? '<i class="d0">±0</i>' : `<i class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(dec)}</i>`;
+  // the gem trader's window (23 Nov 2026; shared/world.js VENDORS kind 'gems'; the trade: Sim.gemOp 'trade', shared/gems.js
+  // tradeGems): three slots filled from the bag (click one for the picker, or drag a gem onto it; click a filled one to take the
+  // gem out), what you will get, and the Trade button; the gem that came back shows in the result box until the next pick
+  const TR = { pick: [null, null, null], last: null };
+  function renderTrader(b, me) {
+    const inv = me.inv || [], picks = TR.pick.map(uid => (uid && inv.find(x => x?.uid === uid)) || null); TR.pick = picks.map(x => x?.uid || null);
+    const full = picks.every(Boolean), grade = full ? Math.min(...picks.map(x => x.g || 1)) : null, outKinds = new Set(picks.filter(Boolean).map(gemId)), pool = liveGems().filter(k => !outKinds.has(k));
+    const slot = (it, k) => `<div class="tr-slot${it ? ' full' : ''}" data-k="${k}" data-drop="trade${k}" title="${it ? 'Click to take it out' : 'Click to choose a gem from your bag'}">${it ? `${art(it)}<b style="color:${GEMS[gemId(it)].col}">${esc(itemName(it))} ${gemGradeName(it)}</b>${gemLive(gemId(it)) ? '' : '<small>set aside</small>'}` : `<i class="tr-q">${k + 1}</i><span>Click to choose a gem, or drag one here</span>`}</div>`;
+    const out = full ? `<img src="/img/items/socket2.png" alt="" draggable="false"><b>A gem of grade ${GRADES[grade - 1]}</b><small>one of ${pool.length} kinds, at random</small>`
+      : TR.last ? `<img src="/img/items/${TR.last.base}.png" alt="" draggable="false"><b style="color:${GEMS[gemId(TR.last)]?.col || '#f0e2bc'}">${esc(TR.last.name)} ${GRADES[(TR.last.g || 1) - 1]}</b><small>yours now, in your bag</small>` : '<i class="tr-q">?</i><span>Your new gem</span>';
+    b.innerHTML = `<div class="sh-main trader"><div class="sh-left">
+      <div class="sh-top"><h3>Three gems for one</h3><span>Any three skill gems from your bag, of any kind or grade, the set-aside ones too. You get one gem back: a kind in play chosen at random, never one of the three, at the lowest of their grades.</span></div>
+      <div class="tr-row">${picks.map(slot).join('<i class="tr-plus">+</i>')}<i class="tr-arrow">→</i><div class="tr-out${full ? ' ready' : TR.last ? ' got' : ''}">${out}</div></div>
+      <button class="tr-go"${full ? '' : ' disabled'}>${full ? 'Trade the three' : 'Choose three gems'}</button>
+      <p class="sh-fine">${full ? `It could be ${pool.map(k => `<b style="color:${GEMS[k].col}">${GEMS[k].name}</b>`).join(', ')}. The three are gone for good.` : 'The gems you hand in are gone for good. A set-aside gem does nothing in a skill, so those are the ones to trade.'}</p>
+    </div></div>${goldLine(me)}`;
+    b.querySelectorAll('.tr-slot').forEach(d => d.onclick = e => { const k = +d.dataset.k; if (TR.pick[k]) { TR.pick[k] = null; render(); } else traderPicker(k, e); });
+    const go = b.querySelector('.tr-go'); if (go && full) go.onclick = () => { const i = picks.map(x => inv.indexOf(x)); TR.pick = [null, null, null]; send({ t: 'gem', op: 'trade', v: S.vendor.id, i }); };
+  }
+  function traderPicker(k, e) { const me = S.me || {}, taken = new Set(TR.pick.filter(Boolean)), opts = (me.inv || []).map((it, i) => [it, i]).filter(([it]) => isGem(it) && !taken.has(it.uid));
+    imenu.innerHTML = `<div class="imhead">A gem for the trade</div>` + (opts.length ? opts.map(([it, i]) => `<button data-i="${i}" class="gp"><img src="/img/items/${it.base}.png" alt=""><span><b style="color:${GEMS[gemId(it)].col}">${esc(itemName(it))} ${gemGradeName(it)}</b><small>${gemLive(gemId(it)) ? esc(gemWhere(gemId(it))) : 'Set aside: it does nothing in a skill'}</small></span></button>`).join('') : '<button disabled>No gems left in your bag</button>');
+    imenu.querySelectorAll('[data-i]').forEach(bt => bt.onclick = () => { closeMenu(); TR.pick[k] = me.inv[+bt.dataset.i].uid; TR.last = null; render(); });
+    imenu.style.display = 'block'; const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px'; }
+  function tradeResult(e) { TR.last = e.to; TR.pick = [null, null, null]; render(); }
   function renderShopDark(b, me) {
     // Mira's six bottles and, on a dev server (S.dev, from the welcome message), her test stock of gem sockets and skill gems, DEV_PRICE gold each (shared/gems.js devStock; 21 Nov 2026)
     const pots = S.vendor.kind === 'potions', list = pots ? [...POTION_TIERS.flatMap((T, i) => ['hp_potion', 'mp_potion'].map(x => genPotion(x, 1, i + 1))), ...(S.dev ? devStock() : [])] : me.vendor || [];
@@ -1440,7 +1466,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       b.querySelector('span').textContent = ret ? 'Return' : 'Town';
       if (casting > 0) { const f = b.querySelector('.tp-fill'); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = ''; }
     },
-    state: S, settingsEl: setBox, toggle, closeAll, openVendor, hideTip, showItemTip, placeTip, tickBar, setVitals, setTarget, togglePvp, newHud: NEW_HUD,
+    state: S, settingsEl: setBox, toggle, closeAll, openVendor, hideTip, showItemTip, placeTip, tickBar, setVitals, setTarget, togglePvp, newHud: NEW_HUD, tradeResult,
     isOpen: () => S.open.inv || S.open.skills || S.open.passives || !!S.vendor,
     update(me) {
       if (!me) return;

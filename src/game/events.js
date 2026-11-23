@@ -5,7 +5,7 @@ import { GLACIER, DUNGEONS, CAVE } from '../../shared/dungeon.js';
 import { RARITY, STONES, AFFIXES, TIER_COL } from '../../shared/items.js';
 import { QUESTS, stepGoal, ACT1 } from '../../shared/quests.js';
 import { ACTIVE, ELEMENTS } from '../../shared/skills.js';
-import { ZONES } from '../../shared/world.js';
+import { VENDORS, ZONES } from '../../shared/world.js';
 import { chestBurst } from '../render/chests.js';
 import { stickArrow, bloodAt } from './combat-feel.js';
 import { THEME } from '../theme.js';
@@ -205,6 +205,8 @@ export function handleEvent(e) {
     case 'lvl': if (mine) game.snd.ui('levelup', { gain: 1 }); v?.c.play?.('cheer'); if (v) {   // a fist pump (the archer model)
       game.fx.levelUp(game.headPos(v, 0)); if (mine) game.toast(THEME.id === 'dark' ? `<div class="lvlup"><em>Level</em><b>${e.lvl}</b><small>+1 skill point · +1 passive point · the smith has new stock</small></div>` : `Level ${e.lvl}<br><small style="font-size:18px">+1 skill point · +1 passive point · the smith has new stock</small>`, 3600); else game.log(`${game.esc(v.d.n)} reached level ${e.lvl}.`, 'sys'); } break;
     case 'nomana': if (mine) { game.notice('Not enough mana'); game.snd.ui('deny'); } break;
+    case 'trade': if (mine) { game.snd.ui('coins', { gain: 0.7, rate: 1.3 }); game.ui.tradeResult?.(e); const V = VENDORS.find(v => v.id === e.v);   // the gem trader (shared/gems.js tradeGems)
+      game.log(`${game.esc(V?.name.split(' ')[0] || 'The lapidary')} takes ${e.from.map(g => `<b>${game.esc(g.name)} ${['I', 'II', 'III'][(g.g || 1) - 1]}</b>`).join(', ')} and gives you <b style="color:#ffd27a">${game.esc(e.to.name)} ${['I', 'II', 'III'][(e.to.g || 1) - 1]}</b>.`, 'loot'); } break;
     case 'reroll': if (mine) { game.snd.ui('anvil', { gain: 1, rate: 1.15 }); game.ui.rerollResult?.(e); game.log(`Oswin rerolls <b>${game.esc(e.name)}</b>: quality ${e.from}% → ${e.to}%.`, 'loot'); } break;
     case 'stashtab': if (mine) { game.snd.ui('coins'); game.log(`Your stash has a new tab (tab ${e.n}) for <b class="gold">${e.cost.toLocaleString('en-US')} gold</b>.`, 'loot'); } break;
     case 'mats': if (mine) game.log(`Received ${[e.scrap && `<b>${e.scrap} Iron Scrap</b>`, e.gstone && `<b class="gold">${e.gstone} Golden Stone${e.gstone > 1 ? 's' : ''}</b>`].filter(Boolean).join(' and ')}`, 'loot'); break;   // a quest's materials

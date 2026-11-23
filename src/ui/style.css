@@ -1735,3 +1735,12 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 /* Mira's test stock of gems (21 Nov 2026): the grade numeral art() draws sits in the chosen item's big picture, in its
    corner; the small cards leave it out (their name says the grade) */
 .sh-ic .grade { display: none; } .sh-big { position: relative; } .sh-big .grade { position: absolute; left: 8px; top: 4px; font: 700 18px 'Cinzel', serif; font-style: normal; color: #fff; text-shadow: 0 1px 2px #000, 0 0 6px #000; }
+/* the gem trader's window (23 Nov 2026; game-ui renderTrader): three slots, the gem you get, the Trade button */
+.trader .tr-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 16px 0 12px; flex-wrap: wrap; }
+.trader .tr-slot, .trader .tr-out { width: 150px; min-height: 128px; border: 1px dashed #5a4a32; border-radius: 8px; background: #0d0a0788; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 8px; text-align: center; font-size: 12.5px; line-height: 1.3; color: #c8bca4; }
+.trader .tr-slot { cursor: pointer; } .trader .tr-slot:hover { border-color: #c8a25a; } .trader .tr-slot.full { border-style: solid; border-color: #7a6240; }
+.trader .tr-slot img, .trader .tr-out img { width: 56px; height: 56px; } .trader .tr-slot b, .trader .tr-out b { font-size: 13px; } .trader .tr-slot small, .trader .tr-out small { color: #9a8c74; }
+.trader .tr-q { font: 600 26px var(--head, serif); font-style: normal; color: #6a5a44; } .trader .tr-plus, .trader .tr-arrow { font-style: normal; font-size: 24px; color: #8a7a60; }
+.trader .tr-out { width: 176px; border-style: solid; } .trader .tr-out.ready { border-color: #c8a25a; box-shadow: 0 0 14px #c8a25a44 inset; } .trader .tr-out.got { border-color: #ffd27a; }
+.trader .tr-go { display: block; margin: 4px auto 10px; padding: 9px 22px; font: 600 15px var(--head, serif); color: #1a1208; background: linear-gradient(#e2c178, #b88a3a); border: 1px solid #7a5a22; border-radius: 6px; cursor: pointer; }
+.trader .tr-go:disabled { opacity: 0.45; cursor: default; } .trader .sh-fine { text-align: center; }

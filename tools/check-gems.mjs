@@ -3,10 +3,10 @@
 // them back. Prints a line per check and fails if any is wrong.
 import { Sim, TICK } from '../shared/sim.js';
 import { ACTIVE, PATH_LEVELS, TALENT } from '../shared/skills.js';
-import { GEMS, GEM_FAMS, GEM_FAMS_LIVE, FRENZY, DEV_PRICE, CHAIN, CHARGE, RAIN, SALVO, COMET, MIASMA, VORTEX, SHATTER, WILDFIRE, OVERLOAD, ROT, CLUSTER, MINEFIELD, FUSE, BALLISTA, devStock, genGem, genSocket, gemFits, gemLive, gemWhere, gemMods, liveGems, pickGem, NO_GEMS } from '../shared/gems.js';
+import { GEMS, GEM_FAMS, GEM_FAMS_LIVE, FRENZY, DEV_PRICE, CHAIN, CHARGE, RAIN, SALVO, COMET, MIASMA, VORTEX, SHATTER, WILDFIRE, OVERLOAD, ROT, CLUSTER, MINEFIELD, FUSE, BALLISTA, devStock, isGem, gemId, tradeGems, genGem, genSocket, gemFits, gemLive, gemWhere, gemMods, liveGems, pickGem, NO_GEMS } from '../shared/gems.js';
 import { POTION_TIERS, buyPrice } from '../shared/items.js';
 import { skillMult } from '../shared/skills.js';
-import { VENDORS } from '../shared/world.js';
+import { NPCS, VENDORS } from '../shared/world.js';
 
 let bad = 0;
 const ok = (c, what, more = '') => { console.log(`${c ? 'ok  ' : 'FAIL'} ${what}${more ? '  (' + more + ')' : ''}`); if (!c) bad++; };
@@ -191,6 +191,22 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   sim.handle('p1', { t: 'cast', s: 'larrow', id: 'f0' }); p.atkCd = 0; for (let i = 0; i < 8; i++) { T.hold(); sim.tick(TICK); bev2.push(...sim.snapshot().ev); } p.target = null; p.skill = null; p.atkCd = 99;
   ok(bev2.filter(e => e.e === 'bshot').length >= 2 && bev2.filter(e => e.e === 'bshot').every(e => e.twin === 1) && sim.zones.filter(z => z.k === 'ballista').length === 1, 'a Multiply gem beside it: two arrows a shot; a second cast replaces the turret (one at a time)', `shots ${bev2.filter(e => e.e === 'bshot').length}, turrets ${sim.zones.filter(z => z.k === 'ballista').length}`);
   T.unset('larrow', 0); T.unset('larrow', 1); sim.zones.splice(0);
+}
+// ---- the gem trader (23 Nov 2026): Idony the Lapidary in town, three gems for one new one (shared/gems.js tradeGems, Sim.gemOp 'trade')
+{ const T = setup([[0, 8]], { power: 1, larrow: 5, rod: 5 }); const { sim, p } = T; const V = VENDORS.find(v => v.kind === 'gems');
+  ok(!!V && NPCS.some(n => n.zone === 'town' && n.look === V.npc && Math.hypot(n.x - V.x, n.z - V.z) < 0.1), 'a gem trader stands in town at her vendor\'s spot', `${V?.name} at ${V?.x}, ${V?.z}`);
+  p.zone = 'town'; p.x = V.x + 1; p.z = V.z - 1.2; const gemsIn = () => p.inv.filter(isGem), give = ids => ids.map(([k, g]) => { const it = genGem(k, g); sim.addToInv(p, it); return p.inv.indexOf(it); }), trade = i => { sim.events.length = 0; sim.handle('p1', { t: 'gem', op: 'trade', v: V.id, i }); return sim.events.find(e => e.e === 'trade'); };
+  const n0 = p.inv.filter(Boolean).length, idx = give([['brutality', 3], ['salvo', 2], ['chain', 3]]), ev = trade(idx), got = gemsIn();
+  ok(ev && got.length === 1 && got[0].g === 2 && gemLive(gemId(got[0])) && !['brutality', 'salvo', 'chain'].includes(gemId(got[0])) && p.inv.filter(Boolean).length === n0 + 1 && ev.to.uid === got[0].uid && ev.from.length === 3, 'three set-aside gems (III, II, III) traded for one gem in play of grade II, the lowest, of a kind not among the three; the three gone', `${got[0]?.name} ${got[0]?.g}`);
+  const two = give([['multiply', 1], ['pierce', 1]]); ok(!trade(two) && /three gems/.test(T.denied().at(-1) || '') && gemsIn().length === 3, 'two gems: refused', T.denied().at(-1));
+  const one = give([['tether', 1]]); ok(!trade([two[0], two[0], one[0]]) && gemsIn().length === 4, 'the same cell twice: refused');
+  const sock = p.inv.indexOf(null); p.inv[sock] = genSocket(1); ok(!trade([two[0], two[1], sock]) && gemsIn().length === 4, 'a socket among them: refused'); p.inv[sock] = null;
+  p.x = V.x + 10; ok(!trade([...two, one[0]]) && gemsIn().length === 4, 'from afar: nothing happens'); p.x = V.x + 1;
+  ok(!trade([...two, one[0]].map(i => i + 100)) && gemsIn().length === 4, 'cells that do not exist: refused');
+  // never one of the three, at the lowest grade; the kinds spread
+  const seen = new Set(); let wrong = 0; for (let n = 0; n < 60; n++) { const before = new Set(p.inv.filter(Boolean).map(x => x.uid)), ii = give([['multiply', 1], ['pierce', 2], ['tether', 3]]); trade(ii); const nu = p.inv.find(x => x && !before.has(x.uid)); if (!nu || !isGem(nu) || nu.g !== 1 || ['multiply', 'pierce', 'tether'].includes(gemId(nu)) || !gemLive(gemId(nu))) wrong++; else seen.add(gemId(nu)); if (nu) p.inv[p.inv.indexOf(nu)] = null; }
+  ok(wrong === 0 && seen.size >= 8, 'sixty trades of Multiply I, Pierce II and Tether III: always a grade I gem in play of another kind, many kinds', `${seen.size} kinds, ${wrong} wrong`);
+  const all = liveGems().map(k => genGem(k, 2)); ok(gemLive(gemId(tradeGems(all.slice(0, 3)))) && tradeGems(all.slice(0, 3)).g === 2, 'tradeGems on its own: a gem in play at the lowest grade');
 }
 for (const f of GEM_FAMS) GEM_FAMS_LIVE.add(f);   // every family on for the checks below (gemLive: true for all)
 ok(Object.keys(GEMS).every(gemLive) && devStock().length === 2 + 3 * Object.keys(GEMS).length, 'every family switched on for the rest of the checks', `stock ${devStock().length}`);
