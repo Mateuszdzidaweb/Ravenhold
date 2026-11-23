@@ -57,6 +57,11 @@
 // feet instead, a zone ('ballista', spawnZone keeps one) that fires the skill from its own spot at the nearest enemy every
 // BALLISTA.gap s for BALLISTA.dur s, each shot a share of the hit (zonePulse → fire with o.from and o.mult; the 'bshot' event).
 export const MAX_SOCKETS = 2, SOCKET_STACK = 50, GRADES = ['I', 'II', 'III'], GEM_VALUE = [120, 400, 1200];
+// Only grade I for now (23 Nov 2026, the user: "only skill gems level 1 for now"): every gem that is made in play, dropped
+// (gemGrade), sold in Mira's test stock (devStock) or given by Idony (tradeGems), is grade I. The grades' numbers and texts stay
+// (genGem still makes any grade for the checks and the bot; a gem of grade II or III already held keeps working), and the
+// guide shows only grade I. To bring the grades back: GRADE_CAP = 3.
+export const GRADE_CAP = 1, liveGrades = () => [1, 2, 3].slice(0, GRADE_CAP);
 const by = (a, b, c) => g => [a, b, c][Math.max(1, Math.min(3, g | 0)) - 1];
 const pct = v => Math.round(v * 100);
 const SHOT = new Set(['single', 'cone']), ARROW = new Set(['single', 'fork', 'cone', 'pierce', 'multishot', 'barrage', 'selfAoe', 'groundAoe']);   // the kinds a shape gem / a strike or element gem works on
@@ -232,7 +237,7 @@ export const pickGem = () => { const ids = liveGems(); let r = Math.random() * i
 // a dropped gem's grade: by the level it drops at, a step up (boost) from guardians and bosses
 export function gemGrade(ilvl, boost = 0) {
   const r = Math.random(), g = ilvl < 12 ? 1 : ilvl < 25 ? (r < 0.35 ? 2 : 1) : r < 0.25 ? 3 : r < 0.7 ? 2 : 1;
-  return Math.min(3, g + boost);
+  return Math.min(GRADE_CAP, g + boost);   // (GRADE_CAP: only grade I for now)
 }
 // what drops where: a gem's chance (bosses: always, and a second), the sockets' chances, a grade step up
 export const GEM_DROP = {
@@ -261,6 +266,6 @@ export const TRADE = { n: 3 };
 export function tradeGems(gems) {
   const out = new Set(gems.map(gemId)); let ids = liveGems().filter(k => !out.has(k)); if (!ids.length) ids = liveGems();
   let r = Math.random() * ids.reduce((a, k) => a + GEMS[k].w, 0), kind = ids[ids.length - 1]; for (const k of ids) if ((r -= GEMS[k].w) <= 0) { kind = k; break; }
-  return genGem(kind, Math.min(...gems.map(g => Math.max(1, Math.min(3, g.g | 0)))));
+  return genGem(kind, Math.min(GRADE_CAP, ...gems.map(g => Math.max(1, Math.min(3, g.g | 0)))));   // (never above the grade cap)
 }
-export const devStock = () => [genSocket(1), genSocket(2), ...liveGems().flatMap(id => [1, 2, 3].map(g => genGem(id, g)))];   // (the gems in play)
+export const devStock = () => [genSocket(1), genSocket(2), ...liveGems().flatMap(id => liveGrades().map(g => genGem(id, g)))];   // (the gems in play, at the grades in play)

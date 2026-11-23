@@ -3,7 +3,7 @@
 // them back. Prints a line per check and fails if any is wrong.
 import { Sim, TICK } from '../shared/sim.js';
 import { ACTIVE, PATH_LEVELS, TALENT } from '../shared/skills.js';
-import { GEMS, GEM_FAMS, GEM_FAMS_LIVE, FRENZY, DEV_PRICE, CHAIN, CHARGE, RAIN, SALVO, COMET, MIASMA, VORTEX, SHATTER, WILDFIRE, OVERLOAD, ROT, CLUSTER, MINEFIELD, FUSE, BALLISTA, devStock, isGem, gemId, tradeGems, genGem, genSocket, gemFits, gemLive, gemWhere, gemMods, liveGems, pickGem, NO_GEMS } from '../shared/gems.js';
+import { GEMS, GEM_FAMS, GEM_FAMS_LIVE, GRADES, FRENZY, DEV_PRICE, CHAIN, CHARGE, RAIN, SALVO, COMET, MIASMA, VORTEX, SHATTER, WILDFIRE, OVERLOAD, ROT, CLUSTER, MINEFIELD, FUSE, BALLISTA, GRADE_CAP, devStock, isGem, gemId, gemGrade, tradeGems, genGem, genSocket, gemFits, gemLive, gemWhere, gemMods, liveGems, pickGem, NO_GEMS } from '../shared/gems.js';
 import { POTION_TIERS, buyPrice } from '../shared/items.js';
 import { skillMult } from '../shared/skills.js';
 import { NPCS, VENDORS } from '../shared/world.js';
@@ -34,8 +34,9 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
 }
 
 // ---- only the signature gems are in play (GEM_FAMS_LIVE, 22 Nov 2026): what that does, before every family is switched on for the rest
-{ const live = liveGems(); ok(live.length === 20 && live.every(k => ['sig', 'arrow', 'react'].includes(GEMS[k].fam)) && devStock().length === 2 + 3 * live.length, 'only the eleven signature gems, the five arrow gems and the four reaction gems are in play and in the test stock', `${live.join(' ')}; stock ${devStock().length}`);
+{ const live = liveGems(); ok(live.length === 20 && live.every(k => ['sig', 'arrow', 'react'].includes(GEMS[k].fam)) && devStock().length === 2 + GRADE_CAP * live.length && devStock().every(it => it.slot !== 'gem' || it.g <= GRADE_CAP), 'only the eleven signature gems, the five arrow gems and the four reaction gems are in play and in the test stock, at the grades in play', `${live.join(' ')}; stock ${devStock().length}`);
   let other = 0; for (let i = 0; i < 600; i++) if (!['sig', 'arrow', 'react'].includes(GEMS[pickGem()].fam)) other++; ok(other === 0, 'only signature, arrow and reaction gems drop', `${other} others in 600`);
+  let high = 0; for (let i = 0; i < 300; i++) if (gemGrade(40, 1) > GRADE_CAP) high++; ok(high === 0 && GRADE_CAP === 1, 'a dropped gem is never above the grade cap, grade I for now, even at level 40 from a boss', `${high} above in 300`);
   const T = setup([[0, 8]], { power: 1, larrow: 5, rod: 5 }); const { sim, p } = T; T.socket('rod', 1); const i = T.gem('brutality'); sim.handle('p1', { t: 'gem', op: 'set', s: 'rod', i, k: 0 });
   ok(!p.gems?.rod?.[0] && p.inv[i] && /set aside/.test(T.denied().at(-1) || ''), 'a set-aside gem can\'t be socketed', T.denied().at(-1));
   T.set('rod', 0, 'tether'); ok(p.gems.rod?.[0]?.base === 'gem_tether' && gemMods(p.gems.rod).tether === 0.7, 'a signature gem still goes in and works');
@@ -197,7 +198,7 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   ok(!!V && NPCS.some(n => n.zone === 'town' && n.look === V.npc && Math.hypot(n.x - V.x, n.z - V.z) < 0.1), 'a gem trader stands in town at her vendor\'s spot', `${V?.name} at ${V?.x}, ${V?.z}`);
   p.zone = 'town'; p.x = V.x + 1; p.z = V.z - 1.2; const gemsIn = () => p.inv.filter(isGem), give = ids => ids.map(([k, g]) => { const it = genGem(k, g); sim.addToInv(p, it); return p.inv.indexOf(it); }), trade = i => { sim.events.length = 0; sim.handle('p1', { t: 'gem', op: 'trade', v: V.id, i }); return sim.events.find(e => e.e === 'trade'); };
   const n0 = p.inv.filter(Boolean).length, idx = give([['brutality', 3], ['salvo', 2], ['chain', 3]]), ev = trade(idx), got = gemsIn();
-  ok(ev && got.length === 1 && got[0].g === 2 && gemLive(gemId(got[0])) && !['brutality', 'salvo', 'chain'].includes(gemId(got[0])) && p.inv.filter(Boolean).length === n0 + 1 && ev.to.uid === got[0].uid && ev.from.length === 3, 'three set-aside gems (III, II, III) traded for one gem in play of grade II, the lowest, of a kind not among the three; the three gone', `${got[0]?.name} ${got[0]?.g}`);
+  ok(ev && got.length === 1 && got[0].g === Math.min(2, GRADE_CAP) && gemLive(gemId(got[0])) && !['brutality', 'salvo', 'chain'].includes(gemId(got[0])) && p.inv.filter(Boolean).length === n0 + 1 && ev.to.uid === got[0].uid && ev.from.length === 3, 'three set-aside gems (III, II, III) traded for one gem in play of grade II, the lowest, or grade I under the cap, of a kind not among the three; the three gone', `${got[0]?.name} ${got[0]?.g}`);
   const two = give([['multiply', 1], ['pierce', 1]]); ok(!trade(two) && /three gems/.test(T.denied().at(-1) || '') && gemsIn().length === 3, 'two gems: refused', T.denied().at(-1));
   const one = give([['tether', 1]]); ok(!trade([two[0], two[0], one[0]]) && gemsIn().length === 4, 'the same cell twice: refused');
   const sock = p.inv.indexOf(null); p.inv[sock] = genSocket(1); ok(!trade([two[0], two[1], sock]) && gemsIn().length === 4, 'a socket among them: refused'); p.inv[sock] = null;
@@ -206,10 +207,10 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   // never one of the three, at the lowest grade; the kinds spread
   const seen = new Set(); let wrong = 0; for (let n = 0; n < 60; n++) { const before = new Set(p.inv.filter(Boolean).map(x => x.uid)), ii = give([['multiply', 1], ['pierce', 2], ['tether', 3]]); trade(ii); const nu = p.inv.find(x => x && !before.has(x.uid)); if (!nu || !isGem(nu) || nu.g !== 1 || ['multiply', 'pierce', 'tether'].includes(gemId(nu)) || !gemLive(gemId(nu))) wrong++; else seen.add(gemId(nu)); if (nu) p.inv[p.inv.indexOf(nu)] = null; }
   ok(wrong === 0 && seen.size >= 8, 'sixty trades of Multiply I, Pierce II and Tether III: always a grade I gem in play of another kind, many kinds', `${seen.size} kinds, ${wrong} wrong`);
-  const all = liveGems().map(k => genGem(k, 2)); ok(gemLive(gemId(tradeGems(all.slice(0, 3)))) && tradeGems(all.slice(0, 3)).g === 2, 'tradeGems on its own: a gem in play at the lowest grade');
+  const all = liveGems().map(k => genGem(k, 2)); ok(gemLive(gemId(tradeGems(all.slice(0, 3)))) && tradeGems(all.slice(0, 3)).g === Math.min(2, GRADE_CAP), 'tradeGems on its own: a gem in play at the lowest grade, under the cap');
 }
 for (const f of GEM_FAMS) GEM_FAMS_LIVE.add(f);   // every family on for the checks below (gemLive: true for all)
-ok(Object.keys(GEMS).every(gemLive) && devStock().length === 2 + 3 * Object.keys(GEMS).length, 'every family switched on for the rest of the checks', `stock ${devStock().length}`);
+ok(Object.keys(GEMS).every(gemLive) && devStock().length === 2 + GRADE_CAP * Object.keys(GEMS).length, 'every family switched on for the rest of the checks', `stock ${devStock().length}`);
 
 // ---- the rules
 { const T = setup(); const { sim, p } = T;
@@ -362,9 +363,9 @@ ok(Object.keys(GEMS).every(gemLive) && devStock().length === 2 + 3 * Object.keys
 // ---- a dev server's test stock: Mira sells both sockets and every gem for DEV_PRICE gold; a real server sells none of it
 { const T = setup(); const { sim, p } = T; const M = VENDORS.find(v => v.id === 'herbalist'); p.zone = 'town'; p.x = M.x + 1; p.z = M.z; p.gold = 100;
   const POTS = POTION_TIERS.length * 2, list = devStock(), buy = i => sim.handle('p1', { t: 'inv', op: 'buy', v: 'herbalist', i });
-  ok(list.length === Object.keys(GEMS).length * 3 + 2 && list.every(it => buyPrice(it) === DEV_PRICE), `the test stock: ${list.length} items at ${DEV_PRICE} gold`);
-  buy(POTS); buy(POTS + 4);   // a Gem Socket I, then Brutality III
-  ok(p.gold === 100 - 2 * DEV_PRICE && p.inv.some(it => it?.base === 'socket1') && p.inv.some(it => it?.base === 'gem_brutality' && it.g === 3), 'bought a Gem Socket I and a Brutality III from Mira for 10 gold each', 'gold ' + p.gold);
+  ok(list.length === Object.keys(GEMS).length * GRADE_CAP + 2 && list.every(it => buyPrice(it) === DEV_PRICE), `the test stock: ${list.length} items at ${DEV_PRICE} gold`);
+  buy(POTS); buy(POTS + 2 + GRADE_CAP - 1);   // a Gem Socket I, then Brutality at the highest grade in play
+  ok(p.gold === 100 - 2 * DEV_PRICE && p.inv.some(it => it?.base === 'socket1') && p.inv.some(it => it?.base === 'gem_brutality' && it.g === GRADE_CAP), `bought a Gem Socket I and a Brutality ${GRADES[GRADE_CAP - 1]} from Mira for 10 gold each`, 'gold ' + p.gold);
   buy(POTS + list.length); ok(p.gold === 80, 'past the end of the stock: nothing');
   sim.dev = false; buy(POTS + 3); ok(p.gold === 80 && !p.inv.some(it => it?.base === 'gem_brutality' && it.g === 2), 'a real server sells no test stock');
   sim.dev = true; p.x += 10; buy(POTS + 3); ok(p.gold === 80, 'not from afar');
