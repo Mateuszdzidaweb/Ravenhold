@@ -92,6 +92,11 @@ table.ub td { padding: 4px 0; border: 0; font-size: 14px; } table.ub td:first-ch
 .sgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; } .sgrid.two { margin-bottom: 4px; }
 .stone { display: flex; gap: 14px; padding: 14px; border-left: 3px solid var(--sc); }
 .stone h3 { color: var(--sc); font-size: 17px; } .stone p { margin: 4px 0; font-size: 14.5px; } .stone .odds { color: var(--dim); font-size: 13.5px; }
+/* the gems: which skills each fits (the skill in its element's colour), which gems fit each skill, the set-aside gems folded away */
+.stone .fits { font-size: 13.5px; } .gsk { color: var(--ec); white-space: nowrap; }
+.bys { padding: 6px 0 2px; } .bys div { padding: 3px 0; border-bottom: 1px solid var(--line); } .bys div:last-child { border-bottom: 0; } .bys small { color: var(--dim); margin: 0 10px 0 6px; }
+.alist { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 8px; } .arow { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-left: 3px solid var(--sc); border-radius: 6px; font-size: 13.5px; line-height: 1.45; } .arow img { width: 40px; height: 40px; flex: none; } .arow .an { color: var(--sc); }
+@media (min-width: 900px) { .alist { grid-template-columns: 1fr 1fr; } }
 .si { flex: none; width: 64px; height: 64px; display: grid; place-items: center; border-radius: 8px; background: radial-gradient(circle, color-mix(in srgb, var(--sc) 22%, transparent), transparent 70%); }
 .si img, .si svg { width: 58px; height: 58px; object-fit: contain; }
 .set { border-top: 3px solid var(--sc); } .set h3 { color: var(--sc); }

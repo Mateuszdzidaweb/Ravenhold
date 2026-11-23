@@ -1,11 +1,11 @@
 // /guide (17 Nov 2026): the player's item guide. Everything on it is read from the game's own rules (shared/items.js,
 // the affix lists in shared/maps/affixes.json, shared/skills.js, shared/sim.js), so it changes when they do.
 // A plain page, not part of the game's frame: it costs the game nothing.
-import { GEMS, GEM_DROP, FAM_NAME, FAM_MANY, gemLive, gemWhere } from '../../shared/gems.js';
+import { GEMS, GEM_DROP, FAM_NAME, FAM_MANY, gemFits, gemLive, gemWhere } from '../../shared/gems.js';
 import { RES_CAP, RARITY, RARITY_WEIGHTS, BASES, AFFIXES, AFFIX_TYPES, affixBounds, AFFIX_TIERS, TIER_COL, STASH_SIZE, STASH_TABS, STASH_TAB_COST, LEGENDARIES, SETS, SET_CHANCE, UNIQUE_BONUS, STONES, STONE_STACK, STONE_DROP,
   POTION_TIERS, POTION_TIME, BELT, MATS, FORGE, WEAPON_DMG, BASE_BOOST } from '../../shared/items.js';
 import { itemIconUrl, archerIconUrl, modelIconUrl, legendIconUrl, LEGEND_ART } from '../../shared/item-icons.js';
-import { ATTR } from '../../shared/skills.js';
+import { ACTIVE, ATTR, ELEMENTS } from '../../shared/skills.js';
 import { ENEMY } from '../../shared/sim.js';
 
 const $ = s => document.querySelector(s);
@@ -128,12 +128,24 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
   const live = Object.entries(GEMS).filter(([k]) => gemLive(k)), aside = live.length < Object.keys(GEMS).length;   // (the gems in play; GEM_FAMS_LIVE)
   const sigs = live.filter(([, g]) => g.fam === 'sig'), arrows = live.filter(([, g]) => g.fam === 'arrow'), names = l => l.map(([, g]) => `<b>${g.name}</b>`).join(l.length > 2 ? ', ' : ' and ');
   const tot = live.reduce((a, [, g]) => a + g.w, 0);
+  // which skills a gem fits (23 Nov 2026, the user: "add to our guide page all gems, what they do and to what skills they can be
+  // added"): the archer's skills by level and element, each gem's list from the game's own rule (gemFits), and the other way
+  // round; the set-aside gems in a folded list with what they do and where they would fit
+  const EL_ORDER = ['fire', 'lightning', 'poison', 'frost'], SKILLS = Object.entries(ACTIVE).filter(([, A]) => A.cls === 'archer').sort((a, b) => (a[1].path || 0) - (b[1].path || 0) || EL_ORDER.indexOf(a[1].el) - EL_ORDER.indexOf(b[1].el));
+  const skillTag = (s, A) => `<span class="gsk" style="--ec:${A.el ? ELEMENTS[A.el].col : '#e8c88a'}">${esc(A.name)}</span>`, fitting = k => SKILLS.filter(([s, A]) => gemFits(k, A.kind, A.el, s));
+  const fitsLine = k => { const f = fitting(k); return f.length === SKILLS.length ? '<b>Fits every skill.</b>' : f.length ? `<b>Fits:</b> ${f.map(([s, A]) => skillTag(s, A)).join(', ')}` : '<b>Fits no skill.</b>'; };
+  const famLine = (k, g) => g.fam || g.descFor ? `<b>${g.fam ? FAM_NAME[g.fam] : 'Reads the skill it sits in'}</b>${g.fam && !FAM_MANY.has(g.fam) ? ' · one per skill' : ''} · ${esc(gemWhere(k))}` : '<b>Skill gem</b> · any skill';
   const cards = live.map(([k, g]) => `<article class="stone gem" style="--sc:${g.col}"><div class="si">${img(`/img/items/gem_${k}.png`)}</div><div>
-    <h3>${g.name} Gem</h3>${g.fam || g.descFor ? `<p class="dim"><b>${g.fam ? FAM_NAME[g.fam] : 'Reads the skill it sits in'}</b>${g.fam && !FAM_MANY.has(g.fam) ? ' · one per skill' : ''} · works on ${esc(gemWhere(k))}</p>` : ''}<p>${esc(g.desc(1))}</p><p class="dim">Grade II: ${esc(g.desc(2))}<br>Grade III: ${esc(g.desc(3))}</p><p class="odds">${pct(g.w, tot)}% of gems found</p></div></article>`).join('');
+    <h3>${g.name} Gem</h3><p class="dim">${famLine(k, g)}</p><p class="fits">${fitsLine(k)}</p><p>${esc(g.desc(1))}</p><p class="dim">Grade II: ${esc(g.desc(2))}<br>Grade III: ${esc(g.desc(3))}</p><p class="odds">${pct(g.w, tot)}% of gems found</p></div></article>`).join('');
+  const bySkill = `<details><summary>Which gems fit each skill</summary><div class="bys">${SKILLS.map(([s, A]) => { const gs = live.filter(([k]) => gemFits(k, A.kind, A.el, s));
+    return `<div>${skillTag(s, A)}<small>${A.path ? `level ${A.path}` : 'base attack'}</small>${gs.length ? gs.map(([, g]) => `<b style="color:${g.col}">${g.name}</b>`).join(', ') : '<span class="dim">no gem in play fits it</span>'}</div>`; }).join('')}</div></details>`;
+  const asideL = Object.entries(GEMS).filter(([k]) => !gemLive(k));
+  const asideBlock = asideL.length ? `<details><summary>${asideL.length} more gems, set aside for now</summary><p class="dim">These don't drop and can't be set into a skill for now; one you still hold does nothing. What they do (at grade I) and where they would fit:</p>
+    <div class="alist">${asideL.map(([k, g]) => `<div class="arow" style="--sc:${g.col}">${img(`/img/items/gem_${k}.png`)}<div><b class="an">${g.name} Gem</b> <span class="dim">${famLine(k, g)}</span><br>${esc(g.desc(1))}<br>${fitsLine(k)}</div></div>`).join('')}</div></details>` : '';
   const D = GEM_DROP, pc = v => Math.round(v * 100) + '%';
   sec('gems', 'Gems', 'Gem sockets and skill gems', `A skill can hold up to <b>two gems</b>, each changing what it does or how it is used. First it needs sockets: a <b>Gem Socket I</b> opens a skill's first socket and a <b>Gem Socket II</b> its second (it needs the first). Open <b>Skills (K)</b>: under a learned skill sit its two sockets; click a locked one to open it with a socket from your bag, click an empty one to choose a gem from your bag, and click a gem to take it out again (it goes back to your bag, free). A gem kind goes into a skill once, but the same kind may sit in different skills.<br>
     Gems come in three grades, <b>I, II and III</b>, found at higher levels (and a grade up from guardians and bosses): the same effect, about one and a half and twice as strong. They sell for 120, 400 and 1,200 gold and can't be salvaged.${aside ? ` <b>For now ${live.length} gems are in the game</b>: ${sigs.length} signature gems, each made for one skill (Cascade for two, a different thing on each), and ${arrows.length} arrow gems for any skill that shoots arrows at enemies; the general gems are set aside, and one you still hold does nothing.` : ''}`,
-    `<div class="sgrid">${cards}</div>
+    `<div class="sgrid">${cards}</div>${bySkill}${asideBlock}
     <div class="cols"><div class="box"><h3>Where they drop</h3><ul>
       <li>Bosses: a gem every time (a grade up) and a second one ${pc(D.boss.gem2)} of the time; a Gem Socket I every time, a Socket II ${pc(D.boss.s2)}</li>
       <li>Dungeon guardians: a gem ${pc(D.mini.gem)} (a grade up); Socket I ${pc(D.mini.s1)}, Socket II ${pc(D.mini.s2)}</li>
