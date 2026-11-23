@@ -29,6 +29,11 @@
 // enemies (ARROWS; the extra one for a share of the hit: proj, twin); Pierce makes every arrow of such a skill fly on through
 // its target and len m past it, hitting everything in its path (ARROWS_NP: not the skills that pierce already; shape 'pierce').
 // Their hooks: fire's single, cone, multishot and barrage branches, shapedShot and pierceLine in shared/sim/combat.js.
+// Cascade (23 Nov 2026, the user: "a gem that will chain the lightning as we had before, and for Ice Shot it will blow up as we
+// had before; one gem, and list what it will do on each skill"): a signature gem for two skills that does a different thing on
+// each (CASCADE below, by skill id; mods(g, s) and descFor(g, A, s) are given the skill, gemMods(list, s) passes it): Lightning
+// Arrow's old leaps (the set-aside Chain gem's numbers: G.chain, Sim.strikeGems) and Ice Shot's old bursting crystal (the Charge
+// gem's: G.charge). Its description lists each skill's line. More skills: an entry in CASCADE and in its skills.
 export const MAX_SOCKETS = 2, SOCKET_STACK = 50, GRADES = ['I', 'II', 'III'], GEM_VALUE = [120, 400, 1200];
 const by = (a, b, c) => g => [a, b, c][Math.max(1, Math.min(3, g | 0)) - 1];
 const pct = v => Math.round(v * 100);
@@ -46,6 +51,14 @@ export const CHARGE_IMB = { fire: { ign: 100 }, lightning: { shock: 2 }, poison:
 // chilled enemy; fire burns hotter (hotter: the burn's damage up by that share); poison leaves one more stack
 export const POTENCY = { lightning: g => ({ shock: 1, chain: by(15, 22, 30)(g) }), frost: g => ({ frzChilled: by(15, 22, 30)(g) }), fire: g => ({ hotter: by(0.5, 0.75, 1)(g) }), poison: () => ({ psn: 1 }) };
 const EL_NAME = { fire: 'fire', lightning: 'lightning', frost: 'frost', poison: 'poison' };
+// a Cascade gem, by the skill it sits in: mods, the modifier keys the Sim reads (the Chain and Charge gems' keys); desc, the
+// effect at grade g (lowercase, no stop: the gem's texts assemble it)
+const CASCADE_SKILLS = { larrow: 'Lightning Arrow', iceshot: 'Ice Shot' };
+export const CASCADE = {
+  larrow:  { mods: g => ({ chain: by(2, 3, 4)(g), chainShare: CHAIN.share }), desc: g => `the bolt leaps on to up to ${by(2, 3, 4)(g)} more enemies within ${CHAIN.reach} m, each leap ${pct(CHAIN.share)}% of the one before` },
+  iceshot: { mods: g => ({ charge: by(20, 30, 40)(g) }), desc: g => `${by(20, 30, 40)(g)}% of shots grow an ice crystal where they strike, which bursts ${CHARGE.delay} s later: ${pct(CHARGE.share)}% of the hit to everything within ${CHARGE.r} m, freezing it ${CHARGE.frz} s` },
+};
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 // mods: the keys of a modifier object (NO_GEMS has the neutral values); desc: the effect at a grade, for tooltips
 export const GEMS = {
   brutality:   { name: 'Brutality', col: '#ff5a4a', glow: 0xd82a1a, w: 12, mod: by(0.3, 0.45, 0.6), mods: g => ({ dmg: 1 + by(0.3, 0.45, 0.6)(g), mana: 1.15 }),
@@ -110,6 +123,10 @@ export const GEMS = {
                  desc: g => `The nova first drags every enemy within ${by(7, 8, 9)(g)} m to you (not bosses), then bursts on all of them.` },
   miasma:      { name: 'Miasma', col: '#a8c850', glow: 0x60901a, w: 3, fam: 'sig', skills: { gas: 'Gas Arrow' }, mods: g => ({ miasma: by(0.6, 0.8, 1)(g) }),
                  desc: g => `An enemy that dies in the cloud bursts into a new, smaller cloud where it stood: ${pct(by(0.6, 0.8, 1)(g))}% of the poison for ${MIASMA.dur} s. Up to ${MIASMA.kids} from each cloud, and from those again.` },
+  // ---- Cascade: one signature gem for two skills, a different thing on each (CASCADE; mods and descFor read the skill)
+  cascade:     { name: 'Cascade', col: '#a8d0ff', glow: 0x5090e0, w: 3, fam: 'sig', skills: CASCADE_SKILLS, mods: (g, s) => CASCADE[s]?.mods(g) || {},
+                 desc: g => Object.entries(CASCADE).map(([s, C]) => `${CASCADE_SKILLS[s]}: ${C.desc(g)}.`).join(' '),
+                 descFor: (g, A, s) => CASCADE[s] ? `${cap(CASCADE[s].desc(g))}.` : 'No effect on this skill.' },
 };
 export const FRENZY = { dur: 4, max: 5 }, ECHO_DELAY = 0.35, LOW_LIFE = 0.35;
 export const NO_GEMS = Object.freeze({ dmg: 1, mana: 1, cd: 1, cast: 1, area: 1, proj: 0, twin: 0, status: 1, zoneDur: 1, low: 0, full: 0, leech: 0, nth: 0, echo: 0, frenzy: 0,
@@ -124,12 +141,12 @@ export const GEM_FAMS = ['stat', 'shape', 'strike', 'arrow', 'sig'], GEM_FAMS_LI
 export const gemLive = id => { const D = GEMS[id]; return !!D && GEM_FAMS_LIVE.has(D.fam || 'stat'); };
 export const liveGems = () => Object.keys(GEMS).filter(gemLive);
 // a skill's socketed gems (an array with nulls) folded into one modifier object: multipliers multiply, a shape's keys are
-// set (one shape per skill: gemOp refuses a second), the rest add
+// set (one shape per skill: gemOp refuses a second), the rest add. s: the skill they sit in, for a gem that reads it (Cascade)
 const MUL = new Set(['dmg', 'mana', 'cd', 'cast', 'area', 'status', 'zoneDur']), SET = new Set(['shape', 'len', 'waves', 'share', 'salvo', 'chainShare', 'blastR']);
-export function gemMods(list) {
+export function gemMods(list, s) {
   if (!list?.some(Boolean)) return NO_GEMS;
   const G = { ...NO_GEMS };
-  for (const it of list) { const D = it && GEMS[gemId(it)]; if (!D || !gemLive(gemId(it))) continue; const M = D.mods(it.g || 1);   // (a set-aside gem does nothing)
+  for (const it of list) { const D = it && GEMS[gemId(it)]; if (!D || !gemLive(gemId(it))) continue; const M = D.mods(it.g || 1, s);   // (a set-aside gem does nothing)
     for (const [k, v] of Object.entries(M)) if (MUL.has(k)) G[k] *= v; else if (SET.has(k)) G[k] = v; else if (k === 'nth') G[k] = G[k] ? Math.min(G[k], v) : v; else G[k] += v; }
   return G;
 }
@@ -138,7 +155,7 @@ export const gemFits = (id, kind, el, s) => { const D = GEMS[id]; return !!D && 
 export const gemFam = it => GEMS[gemId(it)]?.fam || null;
 export const gemWhere = id => { const D = GEMS[id], K = D?.kinds; return D?.skills ? Object.values(D.skills).join(' and ') + ' only' : K === ARROWS ? 'skills that shoot arrows at enemies' : K === ARROWS_NP ? 'skills that shoot arrows at enemies (not ones that pierce already)' : K === SHOT ? 'skills that fire one arrow at an enemy' : K === ARROW ? 'arrow and area skills (not zones, buffs or the orb)' : D?.needEl ? 'skills with an element (fire, lightning, poison or frost)' : 'any skill'; };
 // what a gem does on this skill, for its tooltip (a general gem reads the skill; the rest say the same everywhere)
-export const gemDescFor = (it, A) => { const D = GEMS[gemId(it)]; return D ? (D.descFor && A ? D.descFor(it.g || 1, A) : D.desc(it.g || 1)) : ''; };
+export const gemDescFor = (it, A, s) => { const D = GEMS[gemId(it)]; return D ? (D.descFor && A ? D.descFor(it.g || 1, A, s) : D.desc(it.g || 1)) : ''; };   // (s: the skill's id, for a gem that reads it)
 // gems that no longer exist, in old saves and stashes: swapped for what replaced them (Sim.restore, cleanStash)
 export const GEM_RENAMES = { ember: 'potency', rime: 'potency', spark: 'potency', blight: 'potency', crystal: 'charge' };
 export const migrateGem = it => { const id = it?.slot === 'gem' && it.base?.startsWith('gem_') ? it.base.slice(4) : null, to = id && GEM_RENAMES[id]; return to ? { ...genGem(to, it.g || 1), uid: it.uid } : it; };

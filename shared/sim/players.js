@@ -156,7 +156,7 @@ export class PlayersPart {
   // when nobody of that owner is online any more: what to save, and the stash leaves memory
   releaseStash(owner) { for (const e of this.ents.values()) if (e.kind === 'player' && e.stashOwner === owner) return null; const st = this.stashes.get(owner); this.stashes.delete(owner); return st || null; }
   removePlayer(id) { const pl = this.ents.get(id); if (pl?.dg) this.endDungeon(pl.dg); this.ents.delete(id); for (const e of [...this.ents.values()]) { if (e.aggro === id) e.aggro = null; if (e.kind === 'escort' && e.owner === id) this.ents.delete(e.id); } }
-  recalc(p) { p.G = {}; for (const s in p.gems || {}) if (p.gems[s]?.some(Boolean)) p.G[s] = gemMods(p.gems[s]);   // the skills' gems (shared/gems.js)
+  recalc(p) { p.G = {}; for (const s in p.gems || {}) if (p.gems[s]?.some(Boolean)) p.G[s] = gemMods(p.gems[s], s);   // the skills' gems (shared/gems.js; s: a Cascade gem reads the skill)
     p.S = computeStats(p); p.maxHp = p.S.maxHp; p.maxMp = p.S.maxMp; p.maxSt = p.S.maxSt; p.hp = Math.min(p.hp ?? p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp); p.st = Math.min(p.st ?? p.maxSt, p.maxSt); p.dirty = true; }
   // potions go on the belt: at most BELT of each kind (any sizes together), more with a belt worn (beltCap). Returns true when all of it went in; 'part'
   // when only some did (the rest stays in `it`, which then holds what's left over); false when none did

@@ -53,13 +53,14 @@ GLYPHS = {   # strokes (polylines) and rings in the 640 px frame, over the gem's
   'shower': dict(strokes=sum([[[(x, y), (x - 44, y + 96)], arc(x - 50, y + 108, 11, 0, 360, 12)] for x, y in ((300, 222), (362, 262), (420, 230))], [])),   # three small comets streaking down-left
   'comet': dict(ring=(292, 352, 36), strokes=[[(318, 326), (416, 228)], [(330, 352), (432, 282)], [(300, 316), (364, 226)]]),                # a round head low left, three tails off to the top right
   'vortex': dict(strokes=[[(322 + (104 - 90 * i / 70) * math.cos(math.radians(i * 15)), 320 + (104 - 90 * i / 70) * math.sin(math.radians(i * 15))) for i in range(71)]]),   # a spiral winding in
-  'miasma': dict(strokes=[arc(290, 352, 32, 0, 360, 22), arc(356, 338, 40, 0, 360, 24), arc(318, 272, 26, 0, 360, 18)]),                      # three bubbles of gas
+  'miasma': dict(strokes=[arc(290, 352, 32, 0, 360, 22), arc(356, 338, 40, 0, 360, 24), arc(318, 272, 26, 0, 360, 18)]),
+  'cascade': dict(strokes=[[(246, 232), (318, 296), (276, 324), (336, 378)]] + rays(336, 378, 14, 34, (330, 10, 50, 90, 130))),      # a bolt zigzagging down to a burst at its tip (lightning leaping on, ice bursting)                      # three bubbles of gas
 }
 COLS = { 'brutality': '#ff5a4a', 'haste': '#ffd04a', 'thrift': '#4ad8c8', 'reach': '#ffa040', 'multiply': '#b48cff', 'lingering': '#8ed048',
   'executioner': '#c82a3a', 'ambush': '#a8c8ff', 'siphon': '#ff6a9a', 'overcharge': '#5ad2ff', 'echo': '#c8a8ff', 'frenzy': '#ff7a2a',
   'pierce': '#e0d8c0', 'rain': '#6a9ad8', 'salvo': '#c8a868', 'chain': '#8ab4ff', 'blast': '#f06a30',
   'charge': '#bfe8ff', 'potency': '#ff9a6a', 'tempo': '#e8c870',
-  'tether': '#9ac0ff', 'mantle': '#b8d8ec', 'shower': '#ff8a40', 'comet': '#ffb060', 'vortex': '#7ab8e0', 'miasma': '#a8c850' }
+  'tether': '#9ac0ff', 'mantle': '#b8d8ec', 'shower': '#ff8a40', 'comet': '#ffb060', 'vortex': '#7ab8e0', 'miasma': '#a8c850', 'cascade': '#a8d0ff' }
 
 def poly(pts, blur=1.2):
   im = Image.new('L', (S, S), 0); ImageDraw.Draw(im).polygon(pts, fill=255)

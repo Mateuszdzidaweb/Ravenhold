@@ -5,7 +5,7 @@
 **Genre:** Isometric action RPG, click-to-move, real-time combat
 **Status:** Playable vertical slice.
 - **World:** one town with a tavern and your own house, the wilds with nine creature regions, and two dungeons with bosses: the Hollow Deep (the Hollow King) and Frostfang Glacier (three guardians and the Glacial Colossus, fought in phases).
-- **Characters:** two classes, the archer's four-element skill tree, a passive tree, and gem sockets with twenty-six skill gems in three grades: eight that change how a skill flies, hits and looks, read through the skill they sit in, and six signature gems that each remake one skill (20–21 Nov 2026); since 22 Nov 2026 only the six signature gems and two arrow gems, Multiply and Pierce, are in play (`GEM_FAMS_LIVE` in `shared/gems.js`), the rest set aside until asked for.
+- **Characters:** two classes, the archer's four-element skill tree, a passive tree, and gem sockets with twenty-seven skill gems in three grades: eight that change how a skill flies, hits and looks, read through the skill they sit in, and seven signature gems that each remake one skill (Cascade two: Lightning Arrow's leaps and Ice Shot's bursting crystal; 20–23 Nov 2026); since 22 Nov 2026 only the seven signature gems and two arrow gems, Multiply and Pierce, are in play (`GEM_FAMS_LIVE` in `shared/gems.js`), the rest set aside until asked for.
 - **Items:** Act 1's 40 quests (rebuilt 18 Nov 2026: a controls tutorial, the house unlocked by a quest, chests, Rift Stones and both dungeons in the story); items with affix tiers, Legendaries, two sets, crafting stones, a shared stash and resistances.
 - **Online:** accounts, saved characters, chat and Rift Stones.
 

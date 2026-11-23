@@ -403,7 +403,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       else gemPicker(s, k, e); }); }); }
   function gemPicker(s, k, e) { const me = S.me || {}, held = (me.gems?.[s] || []).filter(Boolean).map(g => g.base), opts = (me.inv || []).map((it, i) => [it, i]).filter(([it]) => isGem(it));
     const fams = new Set((me.gems?.[s] || []).filter(Boolean).map(gemFam)), why = it => !gemLive(gemId(it)) ? 'Set aside for now' : held.includes(it.base) ? 'Already in this skill' : GEMS[gemId(it)]?.skills && !GEMS[gemId(it)].skills[s] ? gemWhere(gemId(it)) : !gemFits(gemId(it), ACTIVE[s].kind, ACTIVE[s].el, s) ? 'No effect on this skill' : gemFam(it) && !FAM_MANY.has(gemFam(it)) && fams.has(gemFam(it)) ? `Already has ${gemFam(it) === 'sig' ? 'a signature' : 'a ' + gemFam(it)} gem` : GEMS[gemId(it)].mods(1).shape && (me.gems?.[s] || []).some(g => g && GEMS[gemId(g)].mods(1).shape) ? 'Already changes how it shoots' : '';   // (transform gems: where they work, one of most families a skill, one gem that shapes the shot)
-    imenu.innerHTML = `<div class="imhead">Set a gem into ${esc(ACTIVE[s].name)}</div>` + (opts.length ? opts.map(([it, i]) => `<button data-i="${i}" class="gp"${why(it) ? ' disabled' : ''}><img src="/img/items/${it.base}.png" alt=""><span><b style="color:${GEMS[gemId(it)].col}">${esc(itemName(it))} ${gemGradeName(it)}</b><small>${why(it) || esc(gemDescFor(it, ACTIVE[s]))}</small></span></button>`).join('') : '<button disabled>No gems in your bag</button>');
+    imenu.innerHTML = `<div class="imhead">Set a gem into ${esc(ACTIVE[s].name)}</div>` + (opts.length ? opts.map(([it, i]) => `<button data-i="${i}" class="gp"${why(it) ? ' disabled' : ''}><img src="/img/items/${it.base}.png" alt=""><span><b style="color:${GEMS[gemId(it)].col}">${esc(itemName(it))} ${gemGradeName(it)}</b><small>${why(it) || esc(gemDescFor(it, ACTIVE[s], s))}</small></span></button>`).join('') : '<button disabled>No gems in your bag</button>');
     imenu.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { closeMenu(); send({ t: 'gem', op: 'set', s, i: +b.dataset.i, k }); });
     imenu.style.display = 'block'; const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px'; }
   function gemMenu(it, e, from) { const D = isGem(it) ? GEMS[gemId(it)] : SOCKETS[it.base];
@@ -1044,7 +1044,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
 
   // ---------------- active skill tree
   // what a skill does at a rank: its damage (or buff) and its area
-  const gemsOf = s => gemMods(S.me?.gems?.[s]);   // the skill's gems' modifiers (shared/gems.js)
+  const gemsOf = s => gemMods(S.me?.gems?.[s], s);   // the skill's gems' modifiers (shared/gems.js)
   const skillParts = (s, rank) => { const A = ACTIVE[s], G = gemsOf(s), rad = skillRadius(s, rank) == null ? null : +(skillRadius(s, rank) * G.area).toFixed(2);
     const parts = A.mult ? [`${Math.round(skillMult(s, rank) * G.dmg * 100)}% weapon damage${A.hits ? ` ×${A.hits}` : ''}${A.arrows ? ` per arrow (${A.arrows + G.proj})` : G.proj ? ' per arrow (2)' : ''}`]
       : Object.entries(A.buff || {}).map(([k, v]) => STAT_LABEL[k](Math.round(v * (1 + A.per * (rank - 1)))));
@@ -1055,7 +1055,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     let next = '';
     if (r < maxRank(s)) { const after = skillParts(s, r + 1), diff = r ? after.map((v, i) => v !== now[i] ? `${now[i]} → <b>${v}</b>` : null).filter(Boolean) : after;
       if (diff.length) next = `<div class="tsep"></div><div class="tnext"><span>${r ? `Next rank (${r + 1})` : 'At rank 1'}</span>${diff.join('<br>')}</div>`; }
-    const G = gemsOf(s), gemLine = G === NO_GEMS ? '' : `<div class="tsep"></div><div class="tgem">${(S.me.gems[s] || []).filter(it => it && gemLive(gemId(it))).map(it => `<b style="color:${GEMS[gemId(it)].col}">${esc(itemName(it))} ${gemGradeName(it)}</b>: ${esc(gemDescFor(it, ACTIVE[s]))}`).join('<br>')}</div>`;   // (what the gem does on this skill)
+    const G = gemsOf(s), gemLine = G === NO_GEMS ? '' : `<div class="tsep"></div><div class="tgem">${(S.me.gems[s] || []).filter(it => it && gemLive(gemId(it))).map(it => `<b style="color:${GEMS[gemId(it)].col}">${esc(itemName(it))} ${gemGradeName(it)}</b>: ${esc(gemDescFor(it, ACTIVE[s], s))}`).join('<br>')}</div>`;   // (what the gem does on this skill)
     return `<div class="tn">${A.name}</div><div class="tr">Rank ${r}/${maxRank(s)} · ${Math.round(A.mana * G.mana)} mana${A.cd ? ` · ${+(A.cd * G.cd).toFixed(1)}s cooldown` : ''}</div>${gemLine}<div class="tsep"></div><div class="ta">${A.desc}</div><div class="tb">${now.join(' · ')}</div>${next}`; };
   function renderSkills() {
     const me = S.me, b = wSk.querySelector('.gwb'); if (!me) return;

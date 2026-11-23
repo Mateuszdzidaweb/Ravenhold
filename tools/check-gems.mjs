@@ -34,7 +34,7 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
 }
 
 // ---- only the signature gems are in play (GEM_FAMS_LIVE, 22 Nov 2026): what that does, before every family is switched on for the rest
-{ const live = liveGems(); ok(live.length === 8 && live.every(k => GEMS[k].fam === 'sig' || GEMS[k].fam === 'arrow') && devStock().length === 2 + 3 * live.length, 'only the six signature gems and the two arrow gems are in play and in the test stock', `${live.join(' ')}; stock ${devStock().length}`);
+{ const live = liveGems(); ok(live.length === 9 && live.every(k => GEMS[k].fam === 'sig' || GEMS[k].fam === 'arrow') && devStock().length === 2 + 3 * live.length, 'only the seven signature gems and the two arrow gems are in play and in the test stock', `${live.join(' ')}; stock ${devStock().length}`);
   let other = 0; for (let i = 0; i < 600; i++) if (!['sig', 'arrow'].includes(GEMS[pickGem()].fam)) other++; ok(other === 0, 'only signature and arrow gems drop', `${other} others in 600`);
   const T = setup([[0, 8]], { power: 1, larrow: 5, rod: 5 }); const { sim, p } = T; T.socket('rod', 1); const i = T.gem('brutality'); sim.handle('p1', { t: 'gem', op: 'set', s: 'rod', i, k: 0 });
   ok(!p.gems?.rod?.[0] && p.inv[i] && /set aside/.test(T.denied().at(-1) || ''), 'a set-aside gem can\'t be socketed', T.denied().at(-1));
@@ -70,6 +70,25 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   ok(hi > 0 && c0.dmg[2] === hi && c1.dmg[0] === 2 * hi && c1.dmg[1] === 2 * hi && c1.dmg[2] === 2 * hi && c1.dmg[3] === 0 && sk(c1.ev).twin === 1, 'Multiply III on Incendiary Shot: a second arrow along the same line', `${c0.dmg.join(' ')} -> ${c1.dmg.join(' ')}`);
   T.unset('incend', 0); for (const s in imbs) ACTIVE[s].imbue = imbs[s];
   T.socket('rod', 1); const j = T.gem('multiply'); sim.handle('p1', { t: 'gem', op: 'set', s: 'rod', i: j, k: 0 }); ok(p.inv[j] && !p.gems.rod?.[0], 'Multiply on Storm Rod (no arrows): refused', T.denied().at(-1));
+}
+// ---- Cascade (in play, 23 Nov 2026): one signature gem for two skills, a different thing on each: Lightning Arrow's old leaps, Ice Shot's old bursting crystal
+{ const T = setup([[0, 8], [0, 11], [0, 14], [0, 17], [0, 20], [5.5, 8]], { power: 1, larrow: 5, rod: 5 }); const { sim, p, foes } = T; Object.assign(p.skills, { iceshot: 5 }); sim.recalc(p);   // five in a line 3 m apart (each leap's 5 m reaches the next), one 5.5 m beside the first (out of every leap's reach)
+  const cast = (s, pos) => { for (const f of foes) f.fx = null; p.S.elDmg = {}; return T.cast(s, pos); }, leaps = c => c.ev.filter(e => e.e === 'arc' && e.b).length;
+  const C3 = genGem('cascade', 3), ML = gemMods([C3], 'larrow'), MI = gemMods([C3], 'iceshot'), M0 = gemMods([C3]);
+  ok(ML.chain === 4 && ML.chainShare === CHAIN.share && !ML.charge && MI.charge === 40 && !MI.chain && !M0.chain && !M0.charge, 'a Cascade gem reads the skill it sits in: leaps on Lightning Arrow, a crystal on Ice Shot, nothing without a skill', `larrow chain ${ML.chain}, iceshot charge ${MI.charge}, none ${M0.chain}/${M0.charge}`);
+  T.socket('power', 1); const ci = T.gem('cascade'); sim.handle('p1', { t: 'gem', op: 'set', s: 'power', i: ci, k: 0 }); ok(p.inv[ci] && !p.gems.power?.[0] && /Lightning Arrow and Ice Shot only/.test(T.denied().at(-1) || ''), 'a Cascade gem fits Lightning Arrow and Ice Shot only: refused on Power Shot', T.denied().at(-1));
+  const base = cast('larrow').dmg[0]; T.socket('larrow', 1); T.set('larrow', 0, 'cascade', 1); const c1 = cast('larrow');
+  ok(leaps(c1) === 2 && c1.dmg[0] === base && c1.dmg[2] > 0 && c1.dmg[3] === 0 && c1.dmg[5] === 0, 'Cascade I on Lightning Arrow: the bolt leaps to 2 more', `${leaps(c1)} leaps; ${c1.dmg.join(' ')}`);
+  T.unset('larrow', 0); T.set('larrow', 0, 'cascade'); const c3 = cast('larrow');
+  ok(leaps(c3) === 4 && c3.dmg[0] === base && near(c3.dmg[1], base * 0.85, 0.01) && near(c3.dmg[2], base * 0.85 ** 2, 0.01) && near(c3.dmg[3], base * 0.85 ** 3, 0.01) && near(c3.dmg[4], base * 0.85 ** 4, 0.01) && c3.dmg[5] === 0, 'Cascade III on Lightning Arrow: leaps to the nearest, then on, up to 4, 85% weaker each, none beyond 5 m (the old Lightning Arrow at II)', `${leaps(c3)} leaps; ${c3.dmg.join(' ')}`);
+  T.socket('larrow', 2); T.set('larrow', 1, 'multiply'); const cm = cast('larrow');
+  ok(p.gems.larrow?.[1]?.base === 'gem_multiply' && leaps(cm) === 4 && near(cm.dmg[0], base * 2, 0.01) && near(cm.dmg[1], base * 0.85, 0.01), 'Cascade beside Multiply on Lightning Arrow: both go in; the second bolt hits the target but doesn\'t leap again', `${leaps(cm)} leaps; ${cm.dmg.join(' ')}`);
+  T.socket('iceshot', 1); T.set('iceshot', 0, 'cascade'); let cr = null, n = 0; for (; n < 60 && !cr; n++) { const c = cast('iceshot'); if (c.ev.some(e => e.e === 'charge')) cr = c; }
+  const ce = cr?.ev.find(e => e.e === 'charge'); ok(cr && ce.el === 'frost' && near(ce.r, CHARGE.r, 0.01) && foes[0].fx?.frz > 0 && foes[1].fx?.frz > 0 && !(foes[5].fx?.frz > 0), 'Cascade III on Ice Shot: an ice crystal grows where it strikes and bursts, freezing those within 3.4 m (the old Ice Shot at I)', cr ? `in ${n} casts; ` + foes.map(f => f.fx?.frz > 0 ? 'frozen' : 'not').join(' ') : 'no crystal in 60 casts');
+  let crys = 0; T.unset('iceshot', 0); for (let i = 0; i < 30; i++) if (cast('iceshot').ev.some(e => e.e === 'charge')) crys++; ok(crys === 0, 'Ice Shot without it grows no crystal (30 casts)');
+  const sim2 = new Sim(); sim2.scaleTo = () => {}; const paths = Object.fromEntries(PATH_LEVELS.map(l => [l, 'lightning']));
+  const q = sim2.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: 20, tree: 3, paths, skills: { power: 1, larrow: 5, rod: 5 }, sockets: { larrow: 1 }, gems: { larrow: [genGem('cascade', 2)] } });
+  ok(q.gems.larrow?.[0]?.base === 'gem_cascade' && q.G.larrow?.chain === 3 && q.G.larrow?.chainShare === CHAIN.share, 'a save with a Cascade gem in Lightning Arrow restores it, leaping 3 times at II', `chain ${q.G.larrow?.chain}`);
 }
 for (const f of GEM_FAMS) GEM_FAMS_LIVE.add(f);   // every family on for the checks below (gemLive: true for all)
 ok(Object.keys(GEMS).every(gemLive) && devStock().length === 2 + 3 * Object.keys(GEMS).length, 'every family switched on for the rest of the checks', `stock ${devStock().length}`);
