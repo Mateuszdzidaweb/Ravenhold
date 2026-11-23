@@ -255,6 +255,15 @@
         "idle",
         "talk"
       ]
+    },
+    "lapidary": {
+      "yaw": 0,
+      "file": "/models/lapidary.glb",
+      "height": 1.64,
+      "clips": [
+        "idle",
+        "talk"
+      ]
     }
   },
   "props": {
