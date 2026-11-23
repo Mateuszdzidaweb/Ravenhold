@@ -315,7 +315,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   const hideTip = () => { if (pinned) return; tip.style.display = 'none'; tip2.style.display = 'none'; markCompared(null); };
   // the click menu on a bag item, and the pinned comparison it opens
   const imenu = el('div', 'imenu'); document.body.appendChild(imenu);
-  const closeMenu = () => { imenu.style.display = 'none'; };
+  const closeMenu = () => { imenu.style.display = 'none'; imenu.classList.remove('gems'); };
+  // by the pointer, kept on screen; measured from the top-left corner first, or a menu last shown near the right edge wraps narrow
+  const placeMenu = e => { imenu.style.left = imenu.style.top = '0px'; imenu.style.display = 'block'; const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.max(8, Math.min(e.clientY + 6, innerHeight - h - 8)) + 'px'; };
   const unpin = () => { if (!pinned) return; pinned = false; tip.classList.remove('pinned'); tip2.classList.remove('pinned'); hideTip(); };
   function compareAt(it, mode, cell) {
     const r = cell.getBoundingClientRect(); unpin();
@@ -330,8 +332,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (!keys.length) { send({ t: 'inv', op: 'move', a: from, b: to }); return; }   // the server says why not
     imenu.innerHTML = `<div class="imhead" style="color:${STONES.seal.col}">Keep which affix?</div>` + keys.map(k => `<button data-k="${k}">${tierTag(affixTier(it, k))}${esc(AFFIXES[k].label(it.mods[k]))}</button>`).join('');
     imenu.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { closeMenu(); send({ t: 'inv', op: 'stone', a: from, b: to, key: b.dataset.k }); hitAt(to, 'seal'); });
-    imenu.style.display = 'block';
-    const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px';
+    placeMenu(e);
   }
   function itemMenu(it, mode, cell, e, buy, from) {   // buy: the shop's Buy action, listed first; from: the bag cell (Equip and Drop, 17 Nov 2026)
     const cur = S.me?.equip?.[it.slot], can = !!cur && cur.uid !== it.uid, bag = from?.c === 'inv' && !isStack(it);
@@ -346,8 +347,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       // dropping asks once: the first click says what it does, the second drops it (it lies there 3 minutes)
       const dr = imenu.querySelector('[data-a=drop]'); dr.onclick = () => { if (!dr.dataset.ask) { dr.dataset.ask = 1; dr.innerHTML = `${ui(MI.up)}Click again to drop it`; dr.classList.add('ask'); return; } closeMenu(); send({ t: 'inv', op: 'drop', a: { c: 'inv', i: from.i } }); };
     }
-    imenu.style.display = 'block';
-    const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px';
+    placeMenu(e);
     imenu.querySelector('[data-a=cmp]').onclick = () => { closeMenu(); if (can) compareAt(it, mode, cell); };
   }
   addEventListener('pointerdown', e => { if (imenu.contains(e.target)) return; closeMenu(); unpin(); }, true);
@@ -406,12 +406,12 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const fit = opts.filter(([it]) => !why(it));   // only the gems that can go in (23 Nov 2026, the user: the ones that don't fit shouldn't be listed); `why` keeps the reasons for the rest
     imenu.innerHTML = `<div class="imhead">Set a gem into ${esc(ACTIVE[s].name)}</div>` + (fit.length ? fit.map(([it, i]) => `<button data-i="${i}" class="gp"><img src="/img/items/${it.base}.png" alt=""><span><b style="color:${GEMS[gemId(it)].col}">${esc(itemName(it))} ${gemGradeName(it)}</b><small>${esc(gemDescFor(it, ACTIVE[s], s))}</small></span></button>`).join('') : `<button disabled>${opts.length ? `None of your ${opts.length === 1 ? 'gem fits' : opts.length + ' gems fit'} ${esc(ACTIVE[s].name)}` : 'No gems in your bag'}</button>`);
     imenu.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { closeMenu(); send({ t: 'gem', op: 'set', s, i: +b.dataset.i, k }); });
-    imenu.style.display = 'block'; const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px'; }
+    imenu.classList.add('gems'); placeMenu(e); }
   function gemMenu(it, e, from) { const D = isGem(it) ? GEMS[gemId(it)] : SOCKETS[it.base];
     imenu.innerHTML = `<div class="imhead" style="color:${D?.col}">${esc(itemName(it))}${isGem(it) ? ` · Grade ${gemGradeName(it)}` : it.qty > 1 ? ` ×${it.qty}` : ''}</div><button data-a="skills">${ui(MI.gem)}Open Skills</button><button data-a="drop" class="danger">${ui(MI.up)}Drop on the ground</button>`;
     imenu.querySelector('[data-a=skills]').onclick = () => { closeMenu(); toggle('skills'); };
     const dr = imenu.querySelector('[data-a=drop]'); dr.onclick = () => { if (!dr.dataset.ask) { dr.dataset.ask = 1; dr.innerHTML = `${ui(MI.up)}Click again to drop ${it.qty > 1 ? 'them' : 'it'}`; dr.classList.add('ask'); return; } closeMenu(); send({ t: 'inv', op: 'drop', a: { c: 'inv', i: from.i } }); };
-    imenu.style.display = 'block'; const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px'; }
+    placeMenu(e); }
   function stoneMenu(it, e, from) {
     const me = S.me || {}, any = [...(me.inv || []), ...Object.values(me.equip || {})].some(x => x && stoneFits(it.base, x));
     imenu.innerHTML = `<div class="imhead" style="color:${STONES[it.base]?.col}">${esc(itemName(it))}${it.qty > 1 ? ` ×${it.qty}` : ''}</div>`
@@ -419,8 +419,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       + `<button data-a="drop" class="danger">${ui(MI.up)}Drop on the ground</button>`;
     imenu.querySelector('[data-a=use]').onclick = ev => { closeMenu(); if (any) startAim(it, from, ev); };
     const dr = imenu.querySelector('[data-a=drop]'); dr.onclick = () => { if (!dr.dataset.ask) { dr.dataset.ask = 1; dr.innerHTML = `${ui(MI.up)}Click again to drop ${it.qty > 1 ? 'them' : 'it'}`; dr.classList.add('ask'); return; } closeMenu(); send({ t: 'inv', op: 'drop', a: { c: 'inv', i: from.i } }); };
-    imenu.style.display = 'block';
-    const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px';
+    placeMenu(e);
   }
   // while choosing, the next press is the choice: it never reaches the cell (no drag) or the world (no walking)
   addEventListener('pointerdown', e => {
@@ -875,7 +874,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function traderPicker(k, e) { const me = S.me || {}, taken = new Set(TR.pick.filter(Boolean)), opts = (me.inv || []).map((it, i) => [it, i]).filter(([it]) => isGem(it) && !taken.has(it.uid));
     imenu.innerHTML = `<div class="imhead">A gem for the trade</div>` + (opts.length ? opts.map(([it, i]) => `<button data-i="${i}" class="gp"><img src="/img/items/${it.base}.png" alt=""><span><b style="color:${GEMS[gemId(it)].col}">${esc(itemName(it))} ${gemGradeName(it)}</b><small>${gemLive(gemId(it)) ? esc(gemWhere(gemId(it))) : 'Set aside: it does nothing in a skill'}</small></span></button>`).join('') : '<button disabled>No gems left in your bag</button>');
     imenu.querySelectorAll('[data-i]').forEach(bt => bt.onclick = () => { closeMenu(); TR.pick[k] = me.inv[+bt.dataset.i].uid; TR.last = null; render(); });
-    imenu.style.display = 'block'; const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.min(e.clientY + 6, innerHeight - h - 8) + 'px'; }
+    imenu.classList.add('gems'); placeMenu(e); }
   function tradeResult(e) { TR.last = e.to; TR.pick = [null, null, null]; render(); }
   function renderShopDark(b, me) {
     // Mira's six bottles and, on a dev server (S.dev, from the welcome message), her test stock of gem sockets and skill gems, DEV_PRICE gold each (shared/gems.js devStock; 21 Nov 2026)
