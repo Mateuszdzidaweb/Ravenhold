@@ -23,6 +23,9 @@ def arrow(x0, y0, x1, y1, h=30, spread=32):   # strokes: a shaft from (x0, y0) t
 def rays(cx, cy, r0, r1, angles):   # short strokes radiating from (cx, cy), from r0 out to r1, one per angle (degrees)
   return [[(cx + r0 * math.cos(math.radians(d)), cy + r0 * math.sin(math.radians(d))), (cx + r1 * math.cos(math.radians(d)), cy + r1 * math.sin(math.radians(d)))] for d in angles]
 
+def flame(cx, by, h, w):   # a tongue of flame: a closed outline rising from a base at (cx, by), h tall and w half-wide, its tip leaning right
+  return [(cx - w, by), (cx - w * 0.7, by - h * 0.42), (cx - w * 0.25, by - h * 0.3), (cx + w * 0.05, by - h), (cx + w * 0.45, by - h * 0.55), (cx + w * 0.3, by - h * 0.38), (cx + w, by), (cx - w, by)]
+
 GLYPHS = {   # strokes (polylines) and rings in the 640 px frame, over the gem's face (centre about 322, 320)
   'brutality': dict(strokes=[[(322, 222), (294, 330), (322, 412)], [(322, 222), (350, 330), (322, 412)], [(294, 330), (350, 330)]]),
   'haste': dict(strokes=[[(262, 250), (326, 318), (262, 386)], [(330, 250), (394, 318), (330, 386)]]),
@@ -54,13 +57,19 @@ GLYPHS = {   # strokes (polylines) and rings in the 640 px frame, over the gem's
   'comet': dict(ring=(292, 352, 36), strokes=[[(318, 326), (416, 228)], [(330, 352), (432, 282)], [(300, 316), (364, 226)]]),                # a round head low left, three tails off to the top right
   'vortex': dict(strokes=[[(322 + (104 - 90 * i / 70) * math.cos(math.radians(i * 15)), 320 + (104 - 90 * i / 70) * math.sin(math.radians(i * 15))) for i in range(71)]]),   # a spiral winding in
   'miasma': dict(strokes=[arc(290, 352, 32, 0, 360, 22), arc(356, 338, 40, 0, 360, 24), arc(318, 272, 26, 0, 360, 18)]),
-  'cascade': dict(strokes=[[(246, 232), (318, 296), (276, 324), (336, 378)]] + rays(336, 378, 14, 34, (330, 10, 50, 90, 130))),      # a bolt zigzagging down to a burst at its tip (lightning leaping on, ice bursting)                      # three bubbles of gas
+  'cascade': dict(strokes=[[(246, 232), (318, 296), (276, 324), (336, 378)]] + rays(336, 378, 14, 34, (330, 10, 50, 90, 130))),
+  # the reaction gems (23 Nov 2026): one for each element
+  'shatter': dict(strokes=[[(322 + 84 * math.cos(math.radians(a)), 320 + 84 * math.sin(math.radians(a))) for a in range(30, 391, 60)], [(322, 236), (298, 296), (342, 330), (310, 404)]]),   # a crystal (a hexagon) with a crack zigzagging down through it
+  'wildfire': dict(strokes=[flame(262, 400, 92, 26), flame(322, 406, 162, 34), flame(384, 400, 124, 28)]),   # three tongues of flame, the middle one tallest
+  'overload': dict(ring=(322, 320, 70), strokes=[[(340, 266), (306, 322), (338, 322), (304, 378)]] + rays(322, 320, 84, 110, range(0, 360, 45))),   # a bolt in a ring, sparks flying off all round it
+  'rot': dict(strokes=[[(322, 232)] + arc(322, 350, 48, -32, 212, 18) + [(322, 232)], arc(392, 262, 12, 0, 360, 10), arc(252, 286, 9, 0, 360, 10), arc(404, 318, 7, 0, 360, 8)]),   # a drop of venom, bubbles rising off it      # a bolt zigzagging down to a burst at its tip (lightning leaping on, ice bursting)                      # three bubbles of gas
 }
 COLS = { 'brutality': '#ff5a4a', 'haste': '#ffd04a', 'thrift': '#4ad8c8', 'reach': '#ffa040', 'multiply': '#b48cff', 'lingering': '#8ed048',
   'executioner': '#c82a3a', 'ambush': '#a8c8ff', 'siphon': '#ff6a9a', 'overcharge': '#5ad2ff', 'echo': '#c8a8ff', 'frenzy': '#ff7a2a',
   'pierce': '#e0d8c0', 'rain': '#6a9ad8', 'salvo': '#c8a868', 'chain': '#8ab4ff', 'blast': '#f06a30',
   'charge': '#bfe8ff', 'potency': '#ff9a6a', 'tempo': '#e8c870',
-  'tether': '#9ac0ff', 'mantle': '#b8d8ec', 'shower': '#ff8a40', 'comet': '#ffb060', 'vortex': '#7ab8e0', 'miasma': '#a8c850', 'cascade': '#a8d0ff' }
+  'tether': '#9ac0ff', 'mantle': '#b8d8ec', 'shower': '#ff8a40', 'comet': '#ffb060', 'vortex': '#7ab8e0', 'miasma': '#a8c850', 'cascade': '#a8d0ff',
+  'shatter': '#d0f0ff', 'wildfire': '#ffa030', 'overload': '#eae4ff', 'rot': '#c8d060' }
 
 def poly(pts, blur=1.2):
   im = Image.new('L', (S, S), 0); ImageDraw.Draw(im).polygon(pts, fill=255)

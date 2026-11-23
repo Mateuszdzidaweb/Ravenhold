@@ -12,8 +12,8 @@ export const GOLD_REACH = 1.6;
 export const TICK = 1 / 20;
 export const MARK_ARC = { chain: 30 }; // Conductive Mark: hits on a marked enemy arc 30% of the time
 // hits made by Legendary effects (items.js LEGENDARIES): their element, and they set nothing else off (no procs, so no chains of effects)
-export const SRC_EL = { chain: 'lightning', fireburst: 'fire', thunder: 'lightning', shatter: 'frost', crystal: 'frost', hail: 'frost' };   // crystal: Ice Shot's bursting crystal; hail: Hail Barrage's splash
-export const NO_PROC = new Set(['chain', 'fireburst', 'thunder', 'shatter', 'crystal', 'hail', 'holy', 'oath', 'shrapnel', 'thorns']);   // (shrapnel, thorns: the passive tree's, 18 Nov 2026)
+export const SRC_EL = { chain: 'lightning', fireburst: 'fire', thunder: 'lightning', shatter: 'frost', crystal: 'frost', hail: 'frost', overload: 'lightning' };   // crystal: Ice Shot's bursting crystal; hail: Hail Barrage's splash; overload: an Overload gem's discharge
+export const NO_PROC = new Set(['chain', 'fireburst', 'thunder', 'shatter', 'crystal', 'hail', 'holy', 'oath', 'shrapnel', 'thorns', 'overload']);   // (shrapnel, thorns: the passive tree's, 18 Nov 2026; overload: an Overload gem's discharge, 23 Nov 2026)
 export const ARROW_KINDS = new Set(['single', 'fork', 'cone', 'pierce', 'multishot', 'barrage']);
 // a skill's rank with the +skill levels from gear for its element (items.js: fireSkills, ...)
 export const rankOf = (p, s) => { const r = p.skills[s]; if (!r) return 0; const el = ACTIVE[s]?.el; return r + (el ? p.S?.elSkills?.[el] || 0 : 0); };

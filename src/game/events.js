@@ -146,6 +146,11 @@ export function handleEvent(e) {
       else if (e.el === 'poison') { game.fx.boom(at, 0xc8a040); game.fx.shock(at, r, 0xa6b04a); game.snd.play('poison', at, { gain: 0.5 }); }
       else { game.fx.boom(at, 0xffd060); game.fx.shock(at, r, 0xffd060); game.snd.play('thump', at, { gain: 0.4 }); }
       if (mine) game.shake = Math.max(game.shake || 0, 0.1); break; }
+    case 'react': { if (v?.zone !== game.myZone) break; const at = new THREE.Vector3(e.x, 0, e.z), r = e.r || 3;   // a reaction gem (shared/gems.js): Shatter's frozen kill, Wildfire's burn passed on (streaks to each enemy it lights), Overload's discharge
+      if (e.k === 'shatter') { if (game.DARK) { game.fx.frost.burst(at.clone().setY(0.8), 12, 1); game.fx.frost.decal(at, r * 0.7, 2.5); } else game.fx.iceSpikes(at, r * 0.8, 10); game.fx.shock(at, r, 0xc8dce6); game.fx.statusBurst(at.clone().setY(0.6), 'frz'); game.snd.play('shatter', at, { gain: 0.6, rate: 1.25 }); game.snd.play('icecrack', at, { gain: 0.5 }); }
+      else if (e.k === 'wildfire') { if (game.DARK) game.fx.fire.burst(at, r * 0.6); else game.fx.boom(at, 0xff7a2a); for (const id of e.to || []) { const o = game.ents.get(id); if (o) { game.fx.streak(at.clone().setY(1), game.headPos(o, 1), EL_ARROW.fire, false); game.fx.impact(game.headPos(o, 1), 'fire', false); } } game.snd.play('fire', at, { gain: 0.6, rate: 1.1 }); }
+      else if (e.k === 'overload') { if (game.DARK) { game.fx.light.hit(at.clone().setY(0.9), true); game.fx.light.glow(e.x, e.z, r, 0.35); } game.fx.shock(at, r, 0xb8c8ff); game.fx.shock(at, r * 0.5, 0xeeeeff); game.snd.play('zap', at, { gain: 0.6, rate: 0.7 }); game.snd.play('thump', at, { gain: 0.3 }); }
+      if (mine) game.shake = Math.max(game.shake || 0, 0.12); break; }
     case 'strike': game.snd.play('lightning', e, { far: 45 }); game.fx.skyBolt(new THREE.Vector3(e.x, 0, e.z)); break;
     // the dungeon
     case 'brazier': if (mine) { const at = new THREE.Vector3(e.x, 1.2, e.z); game.snd.play('fire', { x: e.x, z: e.z }, { gain: 1, rate: 0.85 }); game.snd.play('thump', { x: e.x, z: e.z }, { gain: 0.5 }); game.fx.boom(at, 0xff7a2a);

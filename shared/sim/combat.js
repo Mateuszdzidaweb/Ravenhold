@@ -5,7 +5,7 @@ import { DUNGEONS } from '../dungeon.js';
 import { LEGENDARIES, OURO, rollLoot } from '../items.js';
 import { walkable } from '../path.js';
 import { ACTIVE, MASTERY, STAMINA, TALENT, aimOf, armourDR, maxRank, rankReq, skillMult, skillRadius } from '../skills.js';
-import { CHAIN, CHARGE, CHARGE_IMB, ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS, PIERCE_W, POTENCY, RAIN, SALVO, TEMPO, TETHER, SHOWER, COMET, VORTEX, MIASMA } from '../gems.js';
+import { CHAIN, CHARGE, CHARGE_IMB, ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS, PIERCE_W, POTENCY, RAIN, SALVO, TEMPO, TETHER, SHOWER, COMET, VORTEX, MIASMA, SHATTER, WILDFIRE, OVERLOAD } from '../gems.js';
 import { ARROW_KINDS, BAR_KEYS, COLOSSUS, ELEM_K, MARK_ARC, MATRON_SHIELD, NO_PROC, RESPAWN, SRC_EL, dist, rankOf, rnd } from './common.js';
 
 export class CombatPart {
@@ -264,7 +264,8 @@ export class CombatPart {
     if (t.fx?.frz > 0 && !dot) amount *= 1 + TALENT.chill.frozenDmg / 100; // frozen solid: every hit lands harder
     if ((t.fx?.chill || t.fx?.frz > 0) && by?.mastery?.includes('frost')) amount *= 1 + MASTERY.frost.chilledDmg / 100;   // Frost Arrows (mastery): hits on chilled or frozen enemies
     const GM = !dot && by?.kind === 'player' && by.G?.[src] || null;   // the skill's gems (shared/gems.js): Executioner, Ambush; Siphon below
-    if (GM) { if (GM.low && t.hp < t.maxHp * LOW_LIFE) amount *= 1 + GM.low; if (GM.full && t.hp >= t.maxHp) amount *= 1 + GM.full; }
+    if (GM) { if (GM.low && t.hp < t.maxHp * LOW_LIFE) amount *= 1 + GM.low; if (GM.full && t.hp >= t.maxHp) amount *= 1 + GM.full;
+      if (GM.shatter && (t.fx?.chill || t.fx?.frz > 0)) amount *= 1 + GM.shatter; if (GM.rot && t.fx?.psn) amount *= 1 + GM.rot * t.fx.psn.length; }   // the reaction gems (shared/gems.js): Shatter on a chilled or frozen enemy, Rot by its stacks of poison
     const el = dot || ACTIVE[src]?.el || SRC_EL[src] || null; let res = t.def?.resist?.[el] || 0; // creatures that resist an element
     if (by?.kind === 'player' && by.S) {
       if (el) { res = Math.max(0, res - (by.S.elPen?.[el] || 0)); amount *= 1 + (by.S.elDmg?.[el] || 0) / 100; }   // gear: +% element damage, resistance ignored
@@ -298,7 +299,7 @@ export class CombatPart {
     if (!dot && t.kind === 'player' && by && by.kind !== 'player' && by.hp > 0 && t.S.leg?.heraldveil) this.chill(by, 0.3, 2); // The Herald's Veil
     if (t.kind !== 'player' && t.kind !== 'escort' && by && !t.aggro) this.engage(t, by.id);
     if (t.hp <= 0) {
-      const wasChilled = !!t.fx?.chill;
+      const wasChilled = !!t.fx?.chill, f0 = t.fx;   // (f0: its statuses as it died, for the reaction gems)
       this.events.push({ e: 'die', id: t.id, by: by?.id }); t.path = []; t.state = 'dead';
       if (t.fx) this.onDeathFx(t); t.fx = null;
       if (t.kind === 'escort') return this.escortDied(t);
@@ -310,6 +311,7 @@ export class CombatPart {
           if (wasChilled && by.S.leg?.blacktide) this.shatter(by, t);   // The Black Tide
           this.killPerks(by, t, src);   // the passive tree's Bloodthirst, Shrapnel and Ricochet
           this.miasma(by, t);   // a Miasma gem's Gas Arrow: a death in the cloud makes another cloud
+          this.reactKill(by, t, src, f0);   // the reaction gems: a frozen kill shatters (Shatter), a burning one passes its burn on (Wildfire)
           by.kills++; this.giveXp(by, t.xp);
           this.qEvent(by, 'kill', { kind: t.kind }); this.qEvent(by, 'loot', { kind: t.kind, zone: t.zone, x: t.x, z: t.z });
           if (t.def.stone) { this.events.push({ e: 'stonebreak', id: t.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2) }); if (by?.kind === 'player') this.qEvent(by, 'stone', { dk: t.dg ? this.dungeons.get(t.dg)?.key : null }); }
@@ -335,15 +337,19 @@ export class CombatPart {
     }
     if (L?.prism && crit && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.02);   // The Matron's Prism
     if (L?.glacierbreaker && t.hp > 0 && t.fx?.chill && !(t.fx.frz > 0) && Math.random() < 0.2) this.freeze(t, 1, p);   // Glacierbreaker
-    const GM = p.G?.[src]; if (S?.imbue) this.imbue(p, t, raw, dealt, S.imbue, GM?.status || 1);   // (a Lingering gem: its statuses last longer)
-    if (GM?.potency && S?.el && POTENCY[S.el]) this.imbue(p, t, raw, dealt, POTENCY[S.el](GM.potency), GM?.status || 1);   // a Potency gem: the skill's own status, stronger (shared/gems.js)
-    for (const b of p.buffs) if (b.imb) this.imbue(p, t, raw, dealt, b.imb);
-    for (const el of p.mastery) this.imbue(p, t, raw, dealt, MASTERY[el].imbue);
+    const GM = p.G?.[src]; if (S?.imbue) this.imbue(p, t, raw, dealt, S.imbue, GM?.status || 1, src);   // (a Lingering gem: its statuses last longer; src: a burn remembers the skill that lit it)
+    if (GM?.potency && S?.el && POTENCY[S.el]) this.imbue(p, t, raw, dealt, POTENCY[S.el](GM.potency), GM?.status || 1, src);   // a Potency gem: the skill's own status, stronger (shared/gems.js)
+    for (const b of p.buffs) if (b.imb) this.imbue(p, t, raw, dealt, b.imb, 1, src);
+    for (const el of p.mastery) this.imbue(p, t, raw, dealt, MASTERY[el].imbue, 1, src);
+    if (GM?.overload) {   // an Overload gem (shared/gems.js): the hit Shocks; at OVERLOAD.at stacks the enemy discharges on everything round it, the stacks spent
+      this.imbue(p, t, raw, dealt, OVERLOAD.imb, GM.status || 1, src);
+      if ((t.fx?.shock?.n || 0) >= OVERLOAD.at) { t.fx.shock = null; this.events.push({ e: 'react', k: 'overload', id: p.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), r: OVERLOAD.r });
+        for (const o of this.hitTargets(p, t.x, t.z, OVERLOAD.r)) if (o.zone === t.zone) this.damage(o, raw * GM.overload, p, false, 'overload'); } }
     if (t.fx?.mark > 0 && src !== 'mark') this.imbue(p, t, raw, dealt, MARK_ARC); // anyone's hits on a marked enemy may arc
   }
-  imbue(p, t, raw, dealt, im, k = 1) {   // k: how much longer the statuses last (a Lingering gem)
+  imbue(p, t, raw, dealt, im, k = 1, src = null) {   // k: how much longer the statuses last (a Lingering gem); src: the skill behind the hit (a burn remembers it, for a Wildfire gem)
     const roll = c => Math.random() * 100 < c, alive = t.hp > 0;
-    if (im.ign && alive && roll(im.ign)) { this.ignite(t, p, dealt * TALENT.ignite.share, TALENT.ignite.dur * k); this.gasBurst(p, t); }
+    if (im.ign && alive && roll(im.ign)) { this.ignite(t, p, dealt * TALENT.ignite.share, TALENT.ignite.dur * k, src); this.gasBurst(p, t); }
     if (im.psn && alive && roll(im.psnChance ?? 100)) for (let i = 0; i < im.psn; i++) this.poison(t, p, dealt * TALENT.poison.share, TALENT.poison.dur * k);
     if (im.chill && alive) { if (t.fx?.chill && roll(im.frz || 0)) this.freeze(t, TALENT.chill.freeze * k, p); if (roll(im.chill)) this.chill(t, im.slow || TALENT.chill.slow, TALENT.chill.dur * k, p); }
     if (im.freeze && alive) this.freeze(t, im.freeze * k, p);
@@ -408,6 +414,17 @@ export class CombatPart {
     const f = t.fx, near = (p, r) => this.hitTargets(p, t.x, t.z, r).filter(o => o !== t && o.zone === t.zone);
     if (f.pyre) { const p = this.ents.get(f.pyre.by); if (p) { this.events.push({ e: 'boom', x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: 'fire' }); for (const o of near(p, 3)) { const h = this.rollHit(p, 1); this.damage(o, h.dmg, p, h.crit, 'chain'); } } }
     if (f.infect && f.psn) { const p = this.ents.get(f.infect.by); if (p) { this.events.push({ e: 'spread', id: t.id }); for (const o of near(p, 5)) for (const st of f.psn) this.poison(o, p, st.dps * st.t, st.t); } }
+  }
+  // the reaction gems on a kill (shared/gems.js; f: the dead one's statuses): Shatter, a frozen enemy killed by the skill bursts
+  // into shards that chill everything within SHATTER.r m; Wildfire, an enemy that dies while burning from the skill (whatever
+  // killed it, the burn itself too: a burn remembers the skill that lit it) passes its burn on, as hot and for a full burn, to
+  // everything within G.wildfire m. The 'react' event draws them (src/game/events.js). Not from things (Rift Stones, pillars).
+  reactKill(p, t, src, f) {
+    if (!f || t.def?.still) return;
+    const near = r => this.hitTargets(p, t.x, t.z, r).filter(o => o !== t && o.zone === t.zone && o.hp > 0), at = { x: +t.x.toFixed(2), z: +t.z.toFixed(2) };
+    if (f.frz > 0 && p.G?.[src]?.shatter) { for (const o of near(SHATTER.r)) this.chill(o, TALENT.chill.slow, TALENT.chill.dur, p); this.events.push({ e: 'react', k: 'shatter', id: p.id, ...at, r: SHATTER.r }); }
+    const GW = f.ign?.src && p.G?.[f.ign.src]; if (GW?.wildfire) { const to = []; for (const o of near(GW.wildfire)) { this.ignite(o, p, f.ign.dps * WILDFIRE.dur, WILDFIRE.dur, f.ign.src); to.push(o.id); }
+      this.events.push({ e: 'react', k: 'wildfire', id: p.id, ...at, r: GW.wildfire, to: to.slice(0, 8) }); }
   }
   // Toxic Bloom: the arrow, then all the target's poison at once (×1.5), half of it to those within 4 m
   bloom(p, t, h) {
@@ -505,12 +522,12 @@ export class CombatPart {
   // Statuses live on the target, capped per target (not per archer), so several players can't stack
   // them past the caps. Players hit in PvP take half damage from burns and poison, half the slow,
   // and are never frozen; elite enemies take half the slow and freeze for at most 0.6 s.
-  ignite(t, by, total, dur) {
+  ignite(t, by, total, dur, src = null) {   // src: the skill that lit it (a Wildfire gem there passes the burn on when it dies)
     const f = t.fx ||= {}; if (t.kind === 'player') total /= 2;
     const k = 1 + ((by?.S?.ignDur || 0) + (by?.S?.statusDur || 0)) / 100; total *= k; dur *= k;   // gear: longer burns, as hot
     if (!f.ign) this.events.push({ e: 'fx', id: t.id, k: 'ign' });
     // one burn per target: a new one restarts it, keeping whichever burns hotter
-    f.ign = { dps: Math.max(total / dur, f.ign?.dps || 0), t: dur, by: by.id };
+    f.ign = { dps: Math.max(total / dur, f.ign?.dps || 0), t: dur, by: by.id, src: src || f.ign?.src || null };
   }
   poison(t, by, total, dur) {
     const f = t.fx ||= {}, st = f.psn ||= []; if (t.kind === 'player') total /= 2;

@@ -2,8 +2,8 @@
 // gem rules (Sim.gemOp), what each of the twelve gems does, measured, and that a save keeps them and a tree reset gives
 // them back. Prints a line per check and fails if any is wrong.
 import { Sim, TICK } from '../shared/sim.js';
-import { ACTIVE, PATH_LEVELS } from '../shared/skills.js';
-import { GEMS, GEM_FAMS, GEM_FAMS_LIVE, FRENZY, DEV_PRICE, CHAIN, CHARGE, RAIN, SALVO, COMET, MIASMA, VORTEX, devStock, genGem, genSocket, gemLive, gemMods, liveGems, pickGem, NO_GEMS } from '../shared/gems.js';
+import { ACTIVE, PATH_LEVELS, TALENT } from '../shared/skills.js';
+import { GEMS, GEM_FAMS, GEM_FAMS_LIVE, FRENZY, DEV_PRICE, CHAIN, CHARGE, RAIN, SALVO, COMET, MIASMA, VORTEX, SHATTER, WILDFIRE, OVERLOAD, ROT, devStock, genGem, genSocket, gemFits, gemLive, gemMods, liveGems, pickGem, NO_GEMS } from '../shared/gems.js';
 import { POTION_TIERS, buyPrice } from '../shared/items.js';
 import { skillMult } from '../shared/skills.js';
 import { VENDORS } from '../shared/world.js';
@@ -34,8 +34,8 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
 }
 
 // ---- only the signature gems are in play (GEM_FAMS_LIVE, 22 Nov 2026): what that does, before every family is switched on for the rest
-{ const live = liveGems(); ok(live.length === 9 && live.every(k => GEMS[k].fam === 'sig' || GEMS[k].fam === 'arrow') && devStock().length === 2 + 3 * live.length, 'only the seven signature gems and the two arrow gems are in play and in the test stock', `${live.join(' ')}; stock ${devStock().length}`);
-  let other = 0; for (let i = 0; i < 600; i++) if (!['sig', 'arrow'].includes(GEMS[pickGem()].fam)) other++; ok(other === 0, 'only signature and arrow gems drop', `${other} others in 600`);
+{ const live = liveGems(); ok(live.length === 13 && live.every(k => ['sig', 'arrow', 'react'].includes(GEMS[k].fam)) && devStock().length === 2 + 3 * live.length, 'only the seven signature gems, the two arrow gems and the four reaction gems are in play and in the test stock', `${live.join(' ')}; stock ${devStock().length}`);
+  let other = 0; for (let i = 0; i < 600; i++) if (!['sig', 'arrow', 'react'].includes(GEMS[pickGem()].fam)) other++; ok(other === 0, 'only signature, arrow and reaction gems drop', `${other} others in 600`);
   const T = setup([[0, 8]], { power: 1, larrow: 5, rod: 5 }); const { sim, p } = T; T.socket('rod', 1); const i = T.gem('brutality'); sim.handle('p1', { t: 'gem', op: 'set', s: 'rod', i, k: 0 });
   ok(!p.gems?.rod?.[0] && p.inv[i] && /set aside/.test(T.denied().at(-1) || ''), 'a set-aside gem can\'t be socketed', T.denied().at(-1));
   T.set('rod', 0, 'tether'); ok(p.gems.rod?.[0]?.base === 'gem_tether' && gemMods(p.gems.rod).tether === 0.7, 'a signature gem still goes in and works');
@@ -89,6 +89,45 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   const sim2 = new Sim(); sim2.scaleTo = () => {}; const paths = Object.fromEntries(PATH_LEVELS.map(l => [l, 'lightning']));
   const q = sim2.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: 20, tree: 3, paths, skills: { power: 1, larrow: 5, rod: 5 }, sockets: { larrow: 1 }, gems: { larrow: [genGem('cascade', 2)] } });
   ok(q.gems.larrow?.[0]?.base === 'gem_cascade' && q.G.larrow?.chain === 3 && q.G.larrow?.chainShare === CHAIN.share, 'a save with a Cascade gem in Lightning Arrow restores it, leaping 3 times at II', `chain ${q.G.larrow?.chain}`);
+}
+// ---- the reaction gems (in play, 23 Nov 2026): one for each element, for every skill of that element that hits enemies; each plays on the statuses the skills leave
+{ const T = setup([[0, 8], [2.5, 8], [-6, 8], [0, 14]], { power: 1, larrow: 5, rod: 5 }); const { sim, p, foes } = T; Object.assign(p.skills, { iceshot: 5, incend: 5, venom: 5, ward: 1 }); sim.recalc(p);   // f1 2.5 m beside f0 (inside every burst), f2 6 m to the other side (outside), f3 6 m behind it (past Incendiary Shot's 12 m line)
+  ok(OVERLOAD.at === TALENT.shock.max && ROT.cap === TALENT.poison.cap && WILDFIRE.dur === TALENT.ignite.dur, 'the reaction gems\' numbers match the talents\' (Shock stacks, the poison cap, a burn\'s length)');
+  const M = id => gemMods([genGem(id, 2)], 'iceshot'); ok(M('shatter').shatter === 0.25 && M('wildfire').wildfire === 3.5 && M('overload').overload === 1.5 && M('rot').rot === 0.03, 'grade II: Shatter +25% on chilled, Wildfire 3.5 m, Overload 150%, Rot +3% a stack');
+  ok(gemFits('shatter', 'cone', 'frost', 'iceshot') && gemFits('shatter', 'zone', 'frost', 'trap') && !gemFits('shatter', 'single', 'lightning', 'larrow') && !gemFits('shatter', 'buff', 'frost', 'ward') && gemFits('rot', 'single', 'poison', 'venom') && !gemFits('rot', 'zone', 'poison', 'gas') && gemFits('overload', 'zone', 'lightning', 'rod') && gemFits('wildfire', 'vault', 'fire', 'vault'),
+    'a reaction gem fits its element\'s skills that hit enemies: not another element\'s, not a buff, and Rot not Gas Arrow');
+  T.socket('larrow', 1); const si = T.gem('shatter'); sim.handle('p1', { t: 'gem', op: 'set', s: 'larrow', i: si, k: 0 }); ok(p.inv[si] && !p.gems.larrow?.[0] && /frost skills/.test(T.denied().at(-1) || ''), 'a Shatter gem is refused on Lightning Arrow, naming frost skills', T.denied().at(-1));
+  const cast = (s, pos, keep) => { p.S.elDmg = {}; return T.cast(s, pos, keep); }, clean = () => { for (const f of foes) { f.fx = null; if (f.hp <= 0) Object.assign(f, { hp: f.maxHp, state: 'idle', respawnT: 0, aggro: null, path: [], returning: false }); } T.hold(); };   // (a dead one revived as it was: resetEnemy would give it a wolf's life and armour)
+  // Shatter: hits on a chilled or frozen enemy harder (Ice Shot's own chill and freeze off: measured clean); a frozen kill bursts
+  const imb0 = ACTIVE.iceshot.imbue; ACTIVE.iceshot.imbue = {};
+  clean(); const base = cast('iceshot').dmg[0]; T.socket('iceshot', 1); T.set('iceshot', 0, 'shatter'); clean(); const un = cast('iceshot').dmg[0];
+  clean(); foes[0].fx = { chill: { k: 0.25, t: 9 } }; const ch = cast('iceshot').dmg[0]; clean(); foes[0].fx = { frz: 9 }; const fz = cast('iceshot').dmg[0]; T.unset('iceshot', 0); clean(); foes[0].fx = { frz: 9 }; const fz0 = cast('iceshot').dmg[0];
+  ok(base > 0 && un === base && near(ch, base * 1.35, 0.01) && near(fz0, base * 1.3, 0.01) && near(fz, fz0 * 1.35, 0.01), 'Shatter III on Ice Shot: +35% on a chilled enemy, and on a frozen one on top of the frozen bonus; nothing on a clean one', `${base} clean -> ${un}; chilled ${ch}; frozen ${fz0} -> ${fz}`);
+  T.set('iceshot', 0, 'shatter'); clean(); foes[0].hp = 1; foes[0].fx = { frz: 9 }; const kl = cast('iceshot', null, true);
+  ok(foes[0].hp <= 0 && kl.ev.some(e => e.e === 'react' && e.k === 'shatter' && e.r === SHATTER.r) && !!foes[1].fx?.chill && !foes[2].fx?.chill, 'Shatter: a frozen enemy killed by Ice Shot bursts, chilling the one 2.5 m away and not the one 6 m away', foes.map(f => f.fx?.chill ? 'chilled' : 'not').join(' '));
+  T.unset('iceshot', 0); clean(); foes[0].hp = 1; foes[0].fx = { frz: 9 }; const kl0 = cast('iceshot', null, true); ok(foes[0].hp <= 0 && !kl0.ev.some(e => e.e === 'react') && !foes[1].fx?.chill, 'without it, a frozen kill is just a kill');
+  ACTIVE.iceshot.imbue = imb0;
+  // Wildfire: an enemy that dies while burning from the skill passes its burn on (Incendiary Shot's line takes f0, not f1 and f2 beside it)
+  T.socket('incend', 1); clean(); cast('incend'); ok(foes[0].fx?.ign?.src === 'incend' && !foes[1].fx?.ign, 'a burn remembers the skill that lit it (Incendiary Shot)', `src ${foes[0].fx?.ign?.src}`);
+  T.set('incend', 0, 'wildfire'); clean(); foes[0].hp = 1; foes[0].fx = { ign: { dps: 20, t: 3, by: 'p1', src: 'incend' } }; const wf = cast('incend', null, true), we = wf.ev.find(e => e.e === 'react' && e.k === 'wildfire');
+  ok(foes[0].hp <= 0 && we && we.r === 4 && we.to.includes('f1') && !we.to.includes('f2') && near(foes[1].fx?.ign?.dps || 0, 20, 0.01) && (foes[1].fx?.ign?.t || 0) > 2 && !foes[2].fx?.ign, 'Wildfire III: the burning enemy Incendiary Shot kills passes its burn, as hot and for a full burn, to the one 2.5 m away, not the one 6 m away', `to ${JSON.stringify(we?.to)}; f1 dps ${foes[1].fx?.ign?.dps} t ${foes[1].fx?.ign?.t?.toFixed(2)}`);
+  clean(); foes[0].hp = 1; foes[0].fx = { ign: { dps: 20, t: 3, by: 'p1', src: 'incend' } }; p.hitQ = []; for (let i = 0; i < 14; i++) { T.hold(); sim.tick(TICK); } sim.events.length = 0;   // (the ticks' events dropped: the next cast would collect them)
+  ok(foes[0].hp <= 0 && !!foes[1].fx?.ign, 'the burn itself killing it passes it on too (the gem sits in the skill that lit it)', `${foes[0].hp <= 0 ? 'dead' : 'alive'}; f1 ${foes[1].fx?.ign ? 'burning' : 'not'}`);
+  T.unset('incend', 0); clean(); foes[0].hp = 1; foes[0].fx = { ign: { dps: 20, t: 3, by: 'p1', src: 'incend' } }; const wf0 = cast('incend', null, true); ok(foes[0].hp <= 0 && !wf0.ev.some(e => e.e === 'react') && !foes[1].fx?.ign, 'without it, the burn dies with it');
+  // Overload: its hits Shock; at 5 stacks the enemy discharges on everything within 3 m, the stacks spent
+  T.set('larrow', 0, 'overload'); clean(); const o1 = cast('larrow'), lb = o1.dmg[0];
+  ok(lb > 0 && foes[0].fx?.shock?.n === 1 && o1.dmg[1] === 0 && !o1.ev.some(e => e.e === 'react'), 'Overload III on Lightning Arrow: the hit Shocks (one stack); no discharge yet', `${lb}; ${foes[0].fx?.shock?.n} stack`);
+  clean(); foes[0].fx = { shock: { n: OVERLOAD.at - 1, t: 9 } }; const ov = cast('larrow');
+  ok(near(ov.dmg[0], lb * (1 + (OVERLOAD.at - 1) * TALENT.shock.per / 100) + lb * 1.8, 0.01) && near(ov.dmg[1], lb * 1.8, 0.01) && ov.dmg[2] === 0 && !foes[0].fx?.shock && ov.ev.some(e => e.e === 'react' && e.k === 'overload' && e.r === OVERLOAD.r), 'the 5th stack discharges: 180% of the hit to the target and the one 2.5 m away, not the one 6 m away; the stacks spent', `${ov.dmg.join(' ')} (hit ${lb}); stacks after: ${foes[0].fx?.shock?.n ?? 0}`);
+  T.unset('larrow', 0); clean(); foes[0].fx = { shock: { n: OVERLOAD.at, t: 9 } }; const ov0 = cast('larrow'); ok(ov0.dmg[1] === 0 && foes[0].fx?.shock?.n === OVERLOAD.at, 'without it, 5 stacks just sit there');
+  // Rot: its hits deal more for every stack of poison on the enemy (Venom Shot's own stacks off: their ticks would blur the measure)
+  const vimb = ACTIVE.venom.imbue; ACTIVE.venom.imbue = {}; T.socket('venom', 1); clean(); const vb = cast('venom').dmg[0]; T.set('venom', 0, 'rot'); clean(); const v0 = cast('venom').dmg[0];
+  clean(); foes[0].fx = { psn: Array.from({ length: ROT.cap }, () => ({ dps: 0.01, t: 9, by: 'p1' })) }; const v6 = cast('venom').dmg[0]; clean(); foes[0].fx = { psn: [{ dps: 0.01, t: 9, by: 'p1' }] }; const v1 = cast('venom').dmg[0]; ACTIVE.venom.imbue = vimb;
+  ok(vb > 0 && v0 === vb && near(v1, vb * 1.04, 0.01) && near(v6, vb * 1.24, 0.01), 'Rot III on Venom Shot: +4% a stack of poison on the enemy, +24% at the cap of 6, nothing on a clean one', `${vb} -> ${v0}; one stack ${v1}; six ${v6}`);
+  // saved and restored; one saved in a skill of another element goes to the bag
+  const sim2 = new Sim(); sim2.scaleTo = () => {}; const paths = Object.fromEntries(PATH_LEVELS.map(l => [l, 'lightning']));
+  const q = sim2.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: 20, tree: 3, paths, skills: { power: 1, larrow: 5, rod: 5 }, sockets: { larrow: 1, rod: 1 }, gems: { larrow: [genGem('overload', 2)], rod: [genGem('shatter', 2)] } });
+  ok(q.gems.larrow?.[0]?.base === 'gem_overload' && q.G.larrow?.overload === 1.5 && !q.gems.rod && q.inv.some(it => it?.base === 'gem_shatter'), 'a save with an Overload gem in Lightning Arrow restores it (150% at II); a Shatter gem saved in Storm Rod, a lightning skill, goes to the bag', `overload ${q.G.larrow?.overload}`);
 }
 for (const f of GEM_FAMS) GEM_FAMS_LIVE.add(f);   // every family on for the checks below (gemLive: true for all)
 ok(Object.keys(GEMS).every(gemLive) && devStock().length === 2 + 3 * Object.keys(GEMS).length, 'every family switched on for the rest of the checks', `stock ${devStock().length}`);

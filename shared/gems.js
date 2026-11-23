@@ -34,17 +34,30 @@
 // each (CASCADE below, by skill id; mods(g, s) and descFor(g, A, s) are given the skill, gemMods(list, s) passes it): Lightning
 // Arrow's old leaps (the set-aside Chain gem's numbers: G.chain, Sim.strikeGems) and Ice Shot's old bursting crystal (the Charge
 // gem's: G.charge). Its description lists each skill's line. More skills: an entry in CASCADE and in its skills.
+// Reaction gems (23 Nov 2026, the user, picking from a list of effects borrowed from other games: "Reaction gems"): four gems,
+// one for each element, that fit every skill of that element which hits enemies (fam 'react', el, kinds HITS: not the buffs;
+// Rot not Gas Arrow, which only poisons: `not`) and play on the statuses the skills leave, so one skill sets a status up and
+// another cashes it in. Shatter (frost): the skill's hits on a chilled or frozen enemy deal more, and a frozen enemy it kills
+// bursts into shards that chill everything round it (SHATTER.r); Wildfire (fire): an enemy that dies while burning from the
+// skill passes its burn on to everything round it; Overload (lightning): the skill's hits Shock, and at OVERLOAD.at stacks the
+// enemy discharges on everything round it, the stacks spent; Rot (poison): the skill's hits deal more for every stack of
+// poison on the enemy. Their hooks: Sim.damage (the two multipliers; reactKill on a kill), Sim.procs (Overload), and
+// Sim.ignite, which remembers the skill that lit a burn (so Wildfire fires whatever kills the burning enemy, the burn too).
 export const MAX_SOCKETS = 2, SOCKET_STACK = 50, GRADES = ['I', 'II', 'III'], GEM_VALUE = [120, 400, 1200];
 const by = (a, b, c) => g => [a, b, c][Math.max(1, Math.min(3, g | 0)) - 1];
 const pct = v => Math.round(v * 100);
 const SHOT = new Set(['single', 'cone']), ARROW = new Set(['single', 'fork', 'cone', 'pierce', 'multishot', 'barrage', 'selfAoe', 'groundAoe']);   // the kinds a shape gem / a strike or element gem works on
 const ARROWS = new Set(['single', 'cone', 'pierce', 'multishot', 'barrage']), ARROWS_NP = new Set(['single', 'cone', 'multishot', 'barrage']);   // the skills that shoot arrows at enemies (an arrow gem) / those that don't pierce already (Pierce)
+const HITS = new Set(['single', 'fork', 'cone', 'pierce', 'multishot', 'barrage', 'selfAoe', 'groundAoe', 'zone', 'orb', 'vault']);   // every kind of skill that hits enemies (a reaction gem): all but the buffs
 export const CHAIN = { reach: 5, share: 0.85 }, CHARGE = { r: 3.4, delay: 0.8, share: 0.8, frz: 1.5 }, RAIN = { r: 2.5, delay: 0.5, gap: 0.3, waves: 3 }, SALVO = { n: 3, gap: 0.15, mana: 1.25 }, PIERCE_W = 0.9, TEMPO = { window: 2, max: 5 };
 // the signature gems' numbers: Tether plants its second rod gap m back towards the archer, the line between rods up to reach m apart, w m wide; Shower's meteors r of the radius, on a
 // ring m ring round the spot, gap s apart; Comet's burst r m; Vortex drags over t s to at m from the archer; Miasma's clouds
 // r of the parent's radius, dur s, delay s after the death, at most kids from each cloud and depth clouds deep
 export const TETHER = { gap: 6, reach: 14, w: 0.9 }, SHOWER = { r: 0.65, ring: 1.5, gap: 0.12 }, COMET = { r: 3 }, VORTEX = { t: 0.3, at: 1.4 }, MIASMA = { kids: 2, depth: 2, r: 0.75, dur: 3, delay: 0.15 };
-export const FAM_NAME = { shape: 'Shape gem', strike: 'Strike gem', arrow: 'Arrow gem', sig: 'Signature gem' }, FAM_MANY = new Set(['strike', 'arrow']);   // (FAM_MANY: a skill may hold more than one of these)
+// the reaction gems' numbers: Shatter's shards chill within r m; a Wildfire burn passed on lasts dur s (a full burn: TALENT.ignite.dur); Overload discharges at `at`
+// Shock stacks (TALENT.shock.max) on everything within r m, its hits Shocking by imb; Rot's bonus caps with the poison stacks (TALENT.poison.cap). check:gems keeps them equal to the talents'.
+export const SHATTER = { r: 3 }, WILDFIRE = { dur: 4 }, OVERLOAD = { r: 3, at: 5, imb: { shock: 1 } }, ROT = { cap: 6 };
+export const FAM_NAME = { shape: 'Shape gem', strike: 'Strike gem', arrow: 'Arrow gem', sig: 'Signature gem', react: 'Reaction gem' }, FAM_MANY = new Set(['strike', 'arrow']);   // (FAM_MANY: a skill may hold more than one of these)
 // a Charge's burst, by the skill's element: frost freezes (CHARGE.frz), the rest a status (Sim.imbue tables)
 export const CHARGE_IMB = { fire: { ign: 100 }, lightning: { shock: 2 }, poison: { psn: 2 } };
 // a Potency gem, by the skill's element (an extra Sim.imbue table at grade g): lightning Shocks and arcs on; frost freezes a
@@ -127,17 +140,26 @@ export const GEMS = {
   cascade:     { name: 'Cascade', col: '#a8d0ff', glow: 0x5090e0, w: 3, fam: 'sig', skills: CASCADE_SKILLS, mods: (g, s) => CASCADE[s]?.mods(g) || {},
                  desc: g => Object.entries(CASCADE).map(([s, C]) => `${CASCADE_SKILLS[s]}: ${C.desc(g)}.`).join(' '),
                  descFor: (g, A, s) => CASCADE[s] ? `${cap(CASCADE[s].desc(g))}.` : 'No effect on this skill.' },
+  // ---- reaction gems (23 Nov 2026): one for each element, for every skill of that element that hits enemies (el, HITS); each plays on the statuses the skills leave
+  shatter:     { name: 'Shatter', col: '#d0f0ff', glow: 0x70b8e0, w: 4, fam: 'react', el: 'frost', kinds: HITS, mods: g => ({ shatter: by(0.15, 0.25, 0.35)(g) }),
+                 desc: g => `Its hits on a chilled or frozen enemy deal ${pct(by(0.15, 0.25, 0.35)(g))}% more. A frozen enemy it kills bursts into shards that chill everything within ${SHATTER.r} m.` },
+  wildfire:    { name: 'Wildfire', col: '#ffa030', glow: 0xe06010, w: 4, fam: 'react', el: 'fire', kinds: HITS, mods: g => ({ wildfire: by(3, 3.5, 4)(g) }),
+                 desc: g => `An enemy that dies while burning from it passes its burn, as hot and for a full ${WILDFIRE.dur} s, to every enemy within ${by(3, 3.5, 4)(g)} m.` },
+  overload:    { name: 'Overload', col: '#eae4ff', glow: 0x9080ff, w: 4, fam: 'react', el: 'lightning', kinds: HITS, mods: g => ({ overload: by(1.2, 1.5, 1.8)(g) }),
+                 desc: g => `Its hits Shock (one stack). At ${OVERLOAD.at} stacks the enemy discharges: ${pct(by(1.2, 1.5, 1.8)(g))}% of the hit to everything within ${OVERLOAD.r} m, and the stacks are spent.` },
+  rot:         { name: 'Rot', col: '#c8d060', glow: 0x7a8a18, w: 4, fam: 'react', el: 'poison', kinds: HITS, not: new Set(['gas']), notText: 'nor Gas Arrow, which only poisons', mods: g => ({ rot: by(0.02, 0.03, 0.04)(g) }),
+                 desc: g => `Its hits deal ${pct(by(0.02, 0.03, 0.04)(g))}% more for every stack of poison on the enemy (+${pct(by(0.02, 0.03, 0.04)(g) * ROT.cap)}% at the cap of ${ROT.cap}).` },
 };
 export const FRENZY = { dur: 4, max: 5 }, ECHO_DELAY = 0.35, LOW_LIFE = 0.35;
 export const NO_GEMS = Object.freeze({ dmg: 1, mana: 1, cd: 1, cast: 1, area: 1, proj: 0, twin: 0, status: 1, zoneDur: 1, low: 0, full: 0, leech: 0, nth: 0, echo: 0, frenzy: 0,
-  shape: null, len: 0, waves: 0, share: 0, salvo: 0, chain: 0, chainShare: 0, charge: 0, blast: 0, blastR: 0, potency: 0, tempoCd: 0, tempoRamp: 0, tether: 0, mantle: 0, shower: 0, showerShare: 0, comet: 0, vortex: 0, miasma: 0 });   // (the transform gems' keys)
+  shape: null, len: 0, waves: 0, share: 0, salvo: 0, chain: 0, chainShare: 0, charge: 0, blast: 0, blastR: 0, potency: 0, tempoCd: 0, tempoRamp: 0, tether: 0, mantle: 0, shower: 0, showerShare: 0, comet: 0, vortex: 0, miasma: 0, shatter: 0, wildfire: 0, overload: 0, rot: 0 });   // (the transform gems' keys)
 // Which gem families are in the game (22 Nov 2026, the user: "remove all gems for now or disable them and make only
 // signature gems available"): the stat gems (no fam; 'stat' here), the shape and the strike gems are set aside until asked
 // for; the signature and the arrow gems are in play. A gem of a family not in GEM_FAMS_LIVE doesn't drop (pickGem), isn't in Mira's test stock (devStock), can't be set
 // into a skill (gemOp; the picker: "Set aside for now") and the guide leaves it out. One already in a bag or a socket stays
 // where it is, so a save loses nothing, but does nothing (gemMods skips it; its tooltip and its socket say so; it comes out
 // of the socket as usual). The checks and the balance bot switch every family on. To bring them back: add the families here.
-export const GEM_FAMS = ['stat', 'shape', 'strike', 'arrow', 'sig'], GEM_FAMS_LIVE = new Set(['sig', 'arrow']);
+export const GEM_FAMS = ['stat', 'shape', 'strike', 'arrow', 'sig', 'react'], GEM_FAMS_LIVE = new Set(['sig', 'arrow', 'react']);   // (react: the reaction gems, in play since 23 Nov 2026)
 export const gemLive = id => { const D = GEMS[id]; return !!D && GEM_FAMS_LIVE.has(D.fam || 'stat'); };
 export const liveGems = () => Object.keys(GEMS).filter(gemLive);
 // a skill's socketed gems (an array with nulls) folded into one modifier object: multipliers multiply, a shape's keys are
@@ -151,9 +173,9 @@ export function gemMods(list, s) {
   return G;
 }
 // does a gem do anything on a skill of that kind (a stat gem: always); a gem's family (null for a stat gem)
-export const gemFits = (id, kind, el, s) => { const D = GEMS[id]; return !!D && (!D.kinds || D.kinds.has(kind)) && !(D.needEl && !el) && (!D.skills || !!D.skills[s]); };   // (el: the skill's element, a Potency gem needs one; s: the skill, a signature gem fits one)
+export const gemFits = (id, kind, el, s) => { const D = GEMS[id]; return !!D && (!D.kinds || D.kinds.has(kind)) && !(D.needEl && !el) && (!D.el || D.el === el) && !(D.not && D.not.has(s)) && (!D.skills || !!D.skills[s]); };   // (el: the skill's element, a Potency gem needs one, a reaction gem its own; s: the skill, a signature gem fits one, a reaction gem skips those in `not`)
 export const gemFam = it => GEMS[gemId(it)]?.fam || null;
-export const gemWhere = id => { const D = GEMS[id], K = D?.kinds; return D?.skills ? Object.values(D.skills).join(' and ') + ' only' : K === ARROWS ? 'skills that shoot arrows at enemies' : K === ARROWS_NP ? 'skills that shoot arrows at enemies (not ones that pierce already)' : K === SHOT ? 'skills that fire one arrow at an enemy' : K === ARROW ? 'arrow and area skills (not zones, buffs or the orb)' : D?.needEl ? 'skills with an element (fire, lightning, poison or frost)' : 'any skill'; };
+export const gemWhere = id => { const D = GEMS[id], K = D?.kinds; return D?.skills ? Object.values(D.skills).join(' and ') + ' only' : D?.el ? `${D.el} skills that hit enemies (not the buffs${D.notText ? ', ' + D.notText : ''})` : K === ARROWS ? 'skills that shoot arrows at enemies' : K === ARROWS_NP ? 'skills that shoot arrows at enemies (not ones that pierce already)' : K === SHOT ? 'skills that fire one arrow at an enemy' : K === ARROW ? 'arrow and area skills (not zones, buffs or the orb)' : D?.needEl ? 'skills with an element (fire, lightning, poison or frost)' : 'any skill'; };
 // what a gem does on this skill, for its tooltip (a general gem reads the skill; the rest say the same everywhere)
 export const gemDescFor = (it, A, s) => { const D = GEMS[gemId(it)]; return D ? (D.descFor && A ? D.descFor(it.g || 1, A, s) : D.desc(it.g || 1)) : ''; };   // (s: the skill's id, for a gem that reads it)
 // gems that no longer exist, in old saves and stashes: swapped for what replaced them (Sim.restore, cleanStash)

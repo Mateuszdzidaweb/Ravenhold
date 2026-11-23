@@ -160,7 +160,7 @@ export class ItemsPart {
       if (slots[k]) return deny('That socket holds a gem: take it out first');
       if (slots.some(g => g && g.base === it.base)) return deny(`${A.name} already holds a ${it.name}`);
       if (!gemLive(gemId(it))) return deny(`${it.name}s are set aside for now`);   // (GEM_FAMS_LIVE: only some families are in play)
-      if (!gemFits(gemId(it), A.kind, A.el, s)) return deny(GEMS[gemId(it)]?.skills ? `A ${it.name} fits ${gemWhere(gemId(it))}` : `A ${it.name} does nothing on ${A.name}`);   // (a transform gem: only on the kinds of skill it works on; a signature gem: one skill)
+      if (!gemFits(gemId(it), A.kind, A.el, s)) return deny(GEMS[gemId(it)]?.skills || GEMS[gemId(it)]?.el ? `A ${it.name} fits ${gemWhere(gemId(it))}` : `A ${it.name} does nothing on ${A.name}`);   // (a transform gem: only on the kinds of skill it works on; a signature gem: one skill)
       const fam = gemFam(it), held = fam && !FAM_MANY.has(fam) && slots.find(g => g && gemFam(g) === fam); if (held) return deny(`${A.name} already holds ${fam === 'el' ? 'an element' : fam === 'sig' ? 'a signature' : 'a ' + fam} gem, the ${held.name}: take it out first`);   // (strike and arrow gems stack freely)
       const shp = GEMS[gemId(it)].mods(1).shape && slots.find(g => g && GEMS[gemId(g)].mods(1).shape); if (shp) return deny(`${A.name} already holds a gem that changes how it shoots, the ${shp.name}: take it out first`);   // (one shot shape a skill: Pierce, or the set-aside Rain and Salvo)
       slots[k] = it; p.inv[i] = null; this.events.push({ e: 'gem', id: p.id, op: 'set', s, name: it.name, g: it.g });
