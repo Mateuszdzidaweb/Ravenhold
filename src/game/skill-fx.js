@@ -32,14 +32,16 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
   const shapedShot = after => { const to = game.headPos(t, 1.2).clone(), flight = () => game.handPos(v).distanceTo(to) / 32 * 1000, near2 = () => v.zone === game.myZone;   // (clone: the shared vector is reused by every call)
     if (shaped === 'pierce') { anim('power'); if (LIGHT && near) game.fx.light.charge(game.handPos(v), 0.22); if (FIRE && near) game.fx.fire.charge(game.handPos(v), 0.22, 20);   // the arrow flies on past the target to the end of its line
       const loose = heavy => { if (!near2()) return; const from = game.handPos(v), dir = to.clone().sub(from).setY(0).normalize(), end = to.clone().addScaledVector(dir, e.len || 6);   // (on past the target, e.len m)
-        game.fx.arrow(from, end, true, col, el, LIGHT ? { tail: true } : null); if (FIRE) game.fx.fire.line(from, end, false); else game.fx.streak(from, end, col, false); };
-      setTimeout(() => { loose(); if (after) setTimeout(after, flight()); if (e.twin) setTimeout(loose, 120); }, 220); if (mine) game.shake = 0.12; }   // (e.twin: a Multiply gem's second arrow down the same line)
+        game.fx.arrow(from, end, true, col, el, LIGHT ? { tail: true } : null); if (FIRE) game.fx.fire.line(from, end, false); else game.fx.streak(from, end, col, false); if (!heavy) back(end, from.distanceTo(end) / 32 * 1000 + 60); };   // (back: a Return gem's arrow from the end of the line)
+      setTimeout(() => { loose(); if (after) setTimeout(after, flight()); if (e.twin) setTimeout(() => loose(true), 120); }, 220); if (mine) game.shake = 0.12; }   // (e.twin: a Multiply gem's second arrow down the same line)
     else if (shaped === 'rain') { anim('rain'); const at = game.headPos(t, 0).clone();   // the arrow shot at the sky, then arrows falling on the spot in waves
       if (near) { const h = game.handPos(v); setTimeout(() => game.fx.arrow(h, h.clone().add(new THREE.Vector3(0.5, 9, 0.3)), true, col, el), 150); }
       setTimeout(() => { if (!near2()) return; game.fx.rain(at, RAIN.r, RAIN.waves, col, el); game.snd.play(el === 'frost' ? 'icecrack' : el === 'fire' ? 'fire' : el === 'poison' ? 'poison' : 'arrow', at, { gain: 0.6 }); if (after) after(); }, 220 + RAIN.delay * 1000); }
     else if (shaped === 'salvo') { if (!v.c.skill?.('barrage')) bowAnim();   // three quick arrows off one held draw
       for (let i = 0; i < SALVO.n; i++) setTimeout(() => { if (!near2()) return; game.fx.arrow(game.handPos(v), game.headPos(t, 1.2), i === 0, col, el, LIGHT ? { tail: true } : null); if (i) game.snd.play('bow', v, { gain: 0.5, rate: 1.1 }); if (!i && after) setTimeout(after, flight()); }, 220 + i * SALVO.gap * 1000); } };
   const FIRE = game.DARK && el === 'fire', LIGHT = game.DARK && el === 'lightning', near = v.zone === game.myZone;   // (the Lightning path's skills draw with lightning.js)
+  if (e.ballista) { if (!v.c.skill?.('trap')) bowAnim(); if (near) game.snd.play('anvil', v, { gain: 0.4, rate: 1.3 }); return; }   // a Ballista gem (shared/gems.js): he crouches and sets the turret (the zone draws it; its shots are 'bshot' events)
+  const back = (end, delay) => { if (!e.ret || !near) return; const e0 = end.clone(); setTimeout(() => { if (v.zone === game.myZone) game.fx.arrow(e0, game.handPos(v), false, col, el); }, delay); };   // a Return gem: the arrow back from where it ended (cloned now: headPos hands out one shared vector)
   const rhand = () => { const p = new THREE.Vector3(); return v.c.handR?.(p) && p.y > 0.3 ? p : game.handPos(v); };   // his right hand, where the Lightning casts leave from   // the Fire path's skills draw with fire.js
   const fly = (to, heavy, then) => setTimeout(() => { game.fx.arrow(game.handPos(v), to, heavy, col, el); if (then) setTimeout(then, game.handPos(v).distanceTo(to) / 32 * 1000); }, 220);
   if (el && near && !FIRE && !LIGHT) setTimeout(() => game.fx.castFlash(game.handPos(v), el), 160);
@@ -52,9 +54,10 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         setTimeout(() => { if (v.zone !== game.myZone) return; const from = game.handPos(v), to = game.headPos(t, 1.2), d = new THREE.Vector3(to.x - from.x, 0, to.z - from.z).normalize();
           game.fx.light.muzzle(from, d, true); game.fx.light.beam(from, to, true); game.fx.fire.scorch({ x: t.x, z: t.z }, 0.55, 4, 0.22);
           if (e.twin) setTimeout(() => { if (v.zone === game.myZone) game.fx.light.beam(game.handPos(v), game.headPos(t, 1.2), false); }, 120);   // a Multiply gem: a second bolt
+          if (e.ret) setTimeout(() => { if (v.zone === game.myZone) game.fx.light.beam(game.headPos(t, 1.2), game.handPos(v), false); }, 160);   // a Return gem: a bolt back
           game.snd.play('thunder', t, { gain: 0.35, rate: 1.6 }); if (mine) game.shake = 0.18; }, 220);
         break; }
-      if (t) { fly(game.headPos(t, 1.2), true); if (e.twin) setTimeout(() => fly(game.headPos(t, 1.2), false), 120); } break;   // (e.twin: a Multiply gem's second arrow)
+      if (t) { fly(game.headPos(t, 1.2), true); if (e.twin) setTimeout(() => fly(game.headPos(t, 1.2), false), 120); back(game.headPos(t, 1.2), 220 + game.handPos(v).distanceTo(game.headPos(t, 1.2)) / 32 * 1000 + 60); } break;   // (e.twin: a Multiply gem's second arrow; back: a Return gem's)
     case 'cone': if (t) { const to = game.headPos(t, 1.2);
       const shardsAt = game.DARK && el === 'frost' ? () => { if (v.zone !== game.myZone) return; const dir = to.clone().sub(game.handPos(v)).setY(0).normalize(); game.fx.frost.burst(to, 9, 0.9);
           game.fx.frost.shards(to, dir, A.reach, A.cone ?? 0.5, 30, A.burst ? 22 : 0, A.burst); game.fx.frost.decal(to, 1.8, 2.5); game.snd.play('shatter', t, { gain: 0.75 }); }   // the fan on behind, and the burst all round it (one mesh)
@@ -67,13 +70,13 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
           F._run(null, 0.22, k => { if (f++ % 2 || !v.c.stringPts?.(SA, SM, SB)) return; F.frostString(SA, SM, SB, k, d); });
           setTimeout(() => { if (v.zone === game.myZone) F.coldRelease(game.handPos(v), d); }, 220); }
         fly(to, true, shardsAt); }
-      else fly(to, true, shardsAt); if (e.twin) { const to2 = to.clone(); setTimeout(() => fly(to2, false), 120); } } else anim('power'); break;   // (e.twin: a Multiply gem's second arrow, no second burst)
+      else fly(to, true, shardsAt); if (e.twin) { const to2 = to.clone(); setTimeout(() => fly(to2, false), 120); } back(to, 220 + game.handPos(v).distanceTo(to) / 32 * 1000 + 60); } else anim('power'); break;   // (e.twin: a Multiply gem's second arrow, no second burst; back: a Return gem's)
     case 'pierce': anim('power'); if (t) { const from = game.handPos(v), dir = game.headPos(t, 1.2).sub(from).setY(0).normalize(), to = from.clone().addScaledVector(dir, A.len);
       if (FIRE) { if (near) { game.fx.fire.charge(from, 0.22, A.big ? 34 : 20);   // Phoenix Arrow: a bird of flame; Incendiary Shot: a burning arrow and fire bursting up along its path
           setTimeout(() => { if (A.big) game.fx.fire.phoenix(from, to); else { game.fx.arrow(from, to, true, col, el); game.fx.fire.line(from, to, false); } }, 220);
           if (e.twin) setTimeout(() => { game.fx.arrow(from, to, false, col, el); game.fx.fire.line(from, to, false); }, 340); }   // (a Multiply gem: a second arrow down the line)
-        if (mine) game.shake = A.big ? 0.35 : 0.15; break; }
-      setTimeout(() => { game.fx.arrow(from, to, true, col, el); game.fx.streak(from, to, col, A.big);
+        back(to, 220 + from.distanceTo(to) / 32 * 1000 + 60); if (mine) game.shake = A.big ? 0.35 : 0.15; break; }
+      back(to, 220 + from.distanceTo(to) / 32 * 1000 + 60); setTimeout(() => { game.fx.arrow(from, to, true, col, el); game.fx.streak(from, to, col, A.big);
         if (A.big) { const side = new THREE.Vector3(-dir.z, 0, dir.x); for (const w of [-1, 1]) { const o = side.clone().multiplyScalar(w * 0.7).setY(0.25); game.fx.streak(from.clone().add(o.clone().multiplyScalar(0.3)), to.clone().add(o), col, false); } } // Phoenix Arrow's wings
       }, 220); if (e.twin) setTimeout(() => { game.fx.arrow(from, to, false, col, el); game.fx.streak(from, to, col, false); }, 340); if (mine) game.shake = A.big ? 0.3 : 0.15; } break;   // (a Multiply gem: a second arrow down the line)
     case 'multishot': bowAnim(); if (t) { if (LIGHT && near) game.fx.light.charge(game.handPos(v), 0.2);

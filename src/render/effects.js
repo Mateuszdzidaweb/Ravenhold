@@ -321,6 +321,7 @@ export class Effects {
     } else if (k === 'orb' && DARK) { mesh = this.light.orb(); mesh.position.set(x, 1.1, z); this.scene.add(mesh);   // Ball Lightning: a ball of plasma (lightning.js)
     } else if (k === 'rod') { // the storm rod: an arrow standing in the ground, crackling
       mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.3, 5), new THREE.MeshBasicMaterial({ color: 0xc8d4ff })); mesh.position.set(x, 0.65, z); this.scene.add(mesh);
+    } else if (k === 'ballista') { mesh = this.ballista(x, z); this.scene.add(mesh);   // a Ballista gem's turret (shared/gems.js)
     } else if (k === 'trap' && DARK) { mesh = this.frost.trap(x, z); this.scene.add(mesh);
     } else if (k === 'trap') { // a pale iron ring set in the ground, spikes up
       mesh = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.06, 6, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9fb4be, roughness: 0.4, metalness: 0.6 })); mesh.position.set(x, 0.05, z); this.scene.add(mesh);
@@ -334,6 +335,20 @@ export class Effects {
     // which is before the hurled rod lands (lightning.throwRod, 0.74 s): it shows when that lands; 0.9 s if no throw was seen)
     if (DARK && (k === 'trap' || k === 'blizzard' || k === 'rod')) { showAt = k === 'trap' ? 0.72 : k === 'rod' ? 0.9 : 1.2; for (const o of [mesh, cloud, hail]) if (o) o.visible = false; }
     (this.zones ||= new Map()).set(id, { k, x, z, r, t: 0, dur, mesh, vx, vz, cloud, hail, showAt, x0: x, z0: z, fo, sg });
+  }
+  // a Ballista gem's turret (shared/gems.js): three iron legs, a wooden stock across the top with a steel bow at its head and a
+  // bolt in the groove; it turns to face each shot (the 'bshot' event). One at a time, so its shapes are its own, freed with it.
+  ballista(x, z) {
+    const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.85 }), iron = new THREE.MeshStandardMaterial({ color: 0x5c6068, roughness: 0.5, metalness: 0.7 });
+    const legGeo = new THREE.CylinderGeometry(0.025, 0.035, 1.05, 6), headGeo = new THREE.CylinderGeometry(0.08, 0.1, 0.12, 8), stockGeo = new THREE.BoxGeometry(0.1, 0.08, 0.9), bowGeo = new THREE.TorusGeometry(0.42, 0.022, 6, 14, Math.PI), boltGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.7, 5);
+    for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + 0.5, leg = new THREE.Mesh(legGeo, iron); leg.position.set(Math.cos(a) * 0.3, 0.5, Math.sin(a) * 0.3); leg.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); leg.castShadow = true; g.add(leg); }
+    const head = new THREE.Mesh(headGeo, iron); head.position.y = 0.98; g.add(head);
+    const stock = new THREE.Mesh(stockGeo, wood); stock.position.set(0, 1.06, 0.1); stock.castShadow = true; g.add(stock);
+    const bow = new THREE.Mesh(bowGeo, iron); bow.position.set(0, 1.06, 0.5); bow.rotation.set(Math.PI / 2, 0, 0); g.add(bow);
+    const bolt = new THREE.Mesh(boltGeo, wood); bolt.position.set(0, 1.12, 0.2); bolt.rotation.x = Math.PI / 2; g.add(bolt);
+    g.position.set(x, 0, z); g.rotation.y = Math.random() * Math.PI * 2;
+    g.userData.dispose = () => { for (const geo of [legGeo, headGeo, stockGeo, bowGeo, boltGeo]) geo.dispose(); wood.dispose(); iron.dispose(); };
+    return g;
   }
   zoneEnd(id) {
     const Z = this.zones?.get(id); if (!Z) return;

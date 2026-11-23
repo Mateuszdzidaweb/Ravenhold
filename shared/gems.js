@@ -48,12 +48,21 @@
 // Lightning drags every enemy near it along: tickZones, the Vortex pull), Minefield (Frost Trap lays three smaller traps round
 // the spot, each springing on its own: fire's zone branch, spawnZone keeps three) and Beacon (a buff also covers every ally
 // within reach: fire's buff branch; it fits all four buffs, skills). Their numbers: CLUSTER, SINGULARITY, MINEFIELD below.
+// Return, Fuse and Ballista (23 Nov 2026, the user: "add the heavier ones too"): three more arrow gems (fam 'arrow', any number
+// a skill). Return (RETURNS: skills that shoot one arrow, and the piercing shots): the arrow flies back to where it was loosed
+// after its flight, striking its target again and everything in its way for a share of the hit (Sim.returnFlight; a piercing
+// arrow turns at the end of its line). Fuse (ARROWS): each direct hit plants a fuse on the enemy, a share of the hit; they go
+// off together FUSE.delay s after the last, in the skill's element, on everything within FUSE.r m, or at once if it dies (Sim.
+// strikeGems plants, tickStatus and onDeathFx burst: fuseBurst). Ballista (ARROWS): the cast plants a ballista at the archer's
+// feet instead, a zone ('ballista', spawnZone keeps one) that fires the skill from its own spot at the nearest enemy every
+// BALLISTA.gap s for BALLISTA.dur s, each shot a share of the hit (zonePulse → fire with o.from and o.mult; the 'bshot' event).
 export const MAX_SOCKETS = 2, SOCKET_STACK = 50, GRADES = ['I', 'II', 'III'], GEM_VALUE = [120, 400, 1200];
 const by = (a, b, c) => g => [a, b, c][Math.max(1, Math.min(3, g | 0)) - 1];
 const pct = v => Math.round(v * 100);
 const SHOT = new Set(['single', 'cone']), ARROW = new Set(['single', 'fork', 'cone', 'pierce', 'multishot', 'barrage', 'selfAoe', 'groundAoe']);   // the kinds a shape gem / a strike or element gem works on
 const ARROWS = new Set(['single', 'cone', 'pierce', 'multishot', 'barrage']), ARROWS_NP = new Set(['single', 'cone', 'multishot', 'barrage']);   // the skills that shoot arrows at enemies (an arrow gem) / those that don't pierce already (Pierce)
 const HITS = new Set(['single', 'fork', 'cone', 'pierce', 'multishot', 'barrage', 'selfAoe', 'groundAoe', 'zone', 'orb', 'vault']);   // every kind of skill that hits enemies (a reaction gem): all but the buffs
+const RETURNS = new Set(['single', 'cone', 'pierce']);   // the skills whose arrow can fly back (a Return gem): one arrow at an enemy, and the piercing shots
 export const CHAIN = { reach: 5, share: 0.85 }, CHARGE = { r: 3.4, delay: 0.8, share: 0.8, frz: 1.5 }, RAIN = { r: 2.5, delay: 0.5, gap: 0.3, waves: 3 }, SALVO = { n: 3, gap: 0.15, mana: 1.25 }, PIERCE_W = 0.9, TEMPO = { window: 2, max: 5 };
 // the signature gems' numbers: Tether plants its second rod gap m back towards the archer, the line between rods up to reach m apart, w m wide; Shower's meteors r of the radius, on a
 // ring m ring round the spot, gap s apart; Comet's burst r m; Vortex drags over t s to at m from the archer; Miasma's clouds
@@ -64,7 +73,9 @@ export const TETHER = { gap: 6, reach: 14, w: 0.9 }, SHOWER = { r: 0.65, ring: 1
 export const SHATTER = { r: 3 }, WILDFIRE = { dur: 4 }, OVERLOAD = { r: 3, at: 5, imb: { shock: 1 } }, ROT = { cap: 6 };
 // the gap fillers' numbers: Cluster's bomblets r of the radius, the rest on a ring m round the spot, gap s apart; Singularity bunches the dragged at m round the ball,
 // each slide over t s (sim.js tickEnemy, the Vortex pull); a Minefield's n traps on a ring m round the spot, r of the trap's size, springing within trigger m
-export const CLUSTER = { r: 0.7, ring: 1.5, gap: 0.08 }, SINGULARITY = { at: 1.2, t: 0.35 }, MINEFIELD = { n: 3, ring: 2.2, r: 0.6, trigger: 1.3 };   // (Cluster's bomblets at 0.6 and 50/45/40% lost to the bare arrow with the bot, 23 Nov 2026: a smaller hit lights a cooler burn)
+export const CLUSTER = { r: 0.7, ring: 1.5, gap: 0.08 }, SINGULARITY = { at: 1.2, t: 0.35 }, MINEFIELD = { n: 3, ring: 2.2, r: 0.6, trigger: 1.3 };
+// Fuse: the fuses go off delay s after the last was planted, at most max on one enemy, on everything within r m; Ballista: the turret lives dur s, fires every gap s at the nearest enemy within range m, the skill costs mana times as much
+export const FUSE = { delay: 1, max: 5, r: 2 }, BALLISTA = { dur: 6, gap: 0.6, range: 12, mana: 1.5 };   // (Cluster's bomblets at 0.6 and 50/45/40% lost to the bare arrow with the bot, 23 Nov 2026: a smaller hit lights a cooler burn)
 export const FAM_NAME = { shape: 'Shape gem', strike: 'Strike gem', arrow: 'Arrow gem', sig: 'Signature gem', react: 'Reaction gem' }, FAM_MANY = new Set(['strike', 'arrow']);   // (FAM_MANY: a skill may hold more than one of these)
 // a Charge's burst, by the skill's element: frost freezes (CHARGE.frz), the rest a status (Sim.imbue tables)
 export const CHARGE_IMB = { fire: { ign: 100 }, lightning: { shock: 2 }, poison: { psn: 2 } };
@@ -131,6 +142,14 @@ export const GEMS = {
   pierce:      { name: 'Pierce', col: '#e0d8c0', glow: 0xa09070, w: 7, fam: 'arrow', kinds: ARROWS_NP, mods: g => ({ shape: 'pierce', len: by(4, 6, 8)(g) }),
                  desc: g => `Its arrows fly on through their target and ${by(4, 6, 8)(g)} m past it, hitting everything in their path for the full hit.`,
                  descFor: (g, A) => `${A.arrows ? 'Each arrow flies' : 'The arrow flies'} on through its target and ${by(4, 6, 8)(g)} m past it, hitting everything in its path for the full hit.` },
+  // ---- Return, Fuse, Ballista (23 Nov 2026): three more arrow gems
+  return:      { name: 'Return', col: '#d8e8c0', glow: 0x90a860, w: 6, fam: 'arrow', kinds: RETURNS, mods: g => ({ ret: by(0.5, 0.65, 0.8)(g) }),
+                 desc: g => `Its arrow flies back to you after its flight, striking its target again and everything in its way for ${pct(by(0.5, 0.65, 0.8)(g))}% of the hit. A piercing arrow turns at the end of its line.`,
+                 descFor: (g, A) => A.kind === 'pierce' ? `The arrow turns at the end of its line and flies back to you, striking everything on it again for ${pct(by(0.5, 0.65, 0.8)(g))}% of the hit.` : `The arrow flies back to you from its target, striking it again and everything in its way for ${pct(by(0.5, 0.65, 0.8)(g))}% of the hit${A.kind === 'cone' ? ' (the shards stay where they burst)' : ''}.` },
+  fuse:        { name: 'Fuse', col: '#ffd070', glow: 0xd09020, w: 6, fam: 'arrow', kinds: ARROWS, mods: g => ({ fuse: by(0.3, 0.35, 0.4)(g) }),
+                 desc: g => `Each hit plants a fuse on the enemy worth ${pct(by(0.3, 0.35, 0.4)(g))}% of the hit, up to ${FUSE.max}. They all go off together ${FUSE.delay} s after the last one, in the skill's element, on everything within ${FUSE.r} m; at once if it dies.` },
+  ballista:    { name: 'Ballista', col: '#c8a878', glow: 0x806040, w: 5, fam: 'arrow', kinds: ARROWS, mods: g => ({ ballista: by(0.5, 0.6, 0.7)(g), mana: BALLISTA.mana }),
+                 desc: g => `Casting it plants a ballista at your feet instead, which fires the skill at the nearest enemy within ${BALLISTA.range} m every ${BALLISTA.gap} s for ${BALLISTA.dur} s, each shot ${pct(by(0.5, 0.6, 0.7)(g))}% of the hit, while you do as you please. One ballista at a time. Costs ${pct(BALLISTA.mana - 1)}% more mana.` },
   // ---- signature gems: each fits one skill (skills) and remakes it; one per skill (fam 'sig')
   tether:      { name: 'Tether', col: '#9ac0ff', glow: 0x5080e0, w: 3, fam: 'sig', skills: { rod: 'Storm Rod' }, mods: g => ({ tether: by(0.4, 0.55, 0.7)(g) }),
                  desc: g => `Each cast plants two Storm Rods, ${TETHER.gap} m apart, and a line of lightning crackles between them: on every strike, ${pct(by(0.4, 0.55, 0.7)(g))}% of it to everything the line crosses.` },
@@ -169,7 +188,7 @@ export const GEMS = {
 };
 export const FRENZY = { dur: 4, max: 5 }, ECHO_DELAY = 0.35, LOW_LIFE = 0.35;
 export const NO_GEMS = Object.freeze({ dmg: 1, mana: 1, cd: 1, cast: 1, area: 1, proj: 0, twin: 0, status: 1, zoneDur: 1, low: 0, full: 0, leech: 0, nth: 0, echo: 0, frenzy: 0,
-  shape: null, len: 0, waves: 0, share: 0, salvo: 0, chain: 0, chainShare: 0, charge: 0, blast: 0, blastR: 0, potency: 0, tempoCd: 0, tempoRamp: 0, tether: 0, mantle: 0, shower: 0, showerShare: 0, comet: 0, vortex: 0, miasma: 0, shatter: 0, wildfire: 0, overload: 0, rot: 0, cluster: 0, clusterShare: 0, singularity: 0, minefield: 0, mineShare: 0, beacon: 0 });   // (the transform gems' keys)
+  shape: null, len: 0, waves: 0, share: 0, salvo: 0, chain: 0, chainShare: 0, charge: 0, blast: 0, blastR: 0, potency: 0, tempoCd: 0, tempoRamp: 0, tether: 0, mantle: 0, shower: 0, showerShare: 0, comet: 0, vortex: 0, miasma: 0, shatter: 0, wildfire: 0, overload: 0, rot: 0, cluster: 0, clusterShare: 0, singularity: 0, minefield: 0, mineShare: 0, beacon: 0, ret: 0, fuse: 0, ballista: 0 });   // (the transform gems' keys)
 // Which gem families are in the game (22 Nov 2026, the user: "remove all gems for now or disable them and make only
 // signature gems available"): the stat gems (no fam; 'stat' here), the shape and the strike gems are set aside until asked
 // for; the signature and the arrow gems are in play. A gem of a family not in GEM_FAMS_LIVE doesn't drop (pickGem), isn't in Mira's test stock (devStock), can't be set
@@ -193,7 +212,7 @@ export function gemMods(list, s) {
 export const gemFits = (id, kind, el, s) => { const D = GEMS[id]; return !!D && (!D.kinds || D.kinds.has(kind)) && !(D.needEl && !el) && (!D.el || D.el === el) && !(D.not && D.not.has(s)) && (!D.skills || !!D.skills[s]); };   // (el: the skill's element, a Potency gem needs one, a reaction gem its own; s: the skill, a signature gem fits one, a reaction gem skips those in `not`)
 export const gemFam = it => GEMS[gemId(it)]?.fam || null;
 const listOf = names => names.length > 2 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names.join(' and ');
-export const gemWhere = id => { const D = GEMS[id], K = D?.kinds; return D?.skills ? listOf(Object.values(D.skills)) + ' only' : D?.el ? `${D.el} skills that hit enemies (not the buffs${D.notText ? ', ' + D.notText : ''})` : K === ARROWS ? 'skills that shoot arrows at enemies' : K === ARROWS_NP ? 'skills that shoot arrows at enemies (not ones that pierce already)' : K === SHOT ? 'skills that fire one arrow at an enemy' : K === ARROW ? 'arrow and area skills (not zones, buffs or the orb)' : D?.needEl ? 'skills with an element (fire, lightning, poison or frost)' : 'any skill'; };
+export const gemWhere = id => { const D = GEMS[id], K = D?.kinds; return D?.skills ? listOf(Object.values(D.skills)) + ' only' : D?.el ? `${D.el} skills that hit enemies (not the buffs${D.notText ? ', ' + D.notText : ''})` : K === ARROWS ? 'skills that shoot arrows at enemies' : K === RETURNS ? 'skills that shoot one arrow at an enemy, and the piercing shots' : K === ARROWS_NP ? 'skills that shoot arrows at enemies (not ones that pierce already)' : K === SHOT ? 'skills that fire one arrow at an enemy' : K === ARROW ? 'arrow and area skills (not zones, buffs or the orb)' : D?.needEl ? 'skills with an element (fire, lightning, poison or frost)' : 'any skill'; };
 // what a gem does on this skill, for its tooltip (a general gem reads the skill; the rest say the same everywhere)
 export const gemDescFor = (it, A, s) => { const D = GEMS[gemId(it)]; return D ? (D.descFor && A ? D.descFor(it.g || 1, A, s) : D.desc(it.g || 1)) : ''; };   // (s: the skill's id, for a gem that reads it)
 // gems that no longer exist, in old saves and stashes: swapped for what replaced them (Sim.restore, cleanStash)

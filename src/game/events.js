@@ -147,6 +147,11 @@ export function handleEvent(e) {
       else if (e.el === 'poison') { game.fx.boom(at, 0xc8a040); game.fx.shock(at, r, 0xa6b04a); game.snd.play('poison', at, { gain: 0.5 }); }
       else { game.fx.boom(at, 0xffd060); game.fx.shock(at, r, 0xffd060); game.snd.play('thump', at, { gain: 0.4 }); }
       if (mine) game.shake = Math.max(game.shake || 0, 0.1); break; }
+    case 'bshot': { const t = game.ents.get(e.tid); if (!t || t.zone !== game.myZone) break; const from = new THREE.Vector3(e.x, 1.08, e.z), to = game.headPos(t, 1.2), el = ACTIVE[e.s]?.el, col = EL_ARROW[el] || 0xffd060;   // a Ballista gem's turret firing (shared/gems.js): an arrow from the turret, a second for a Multiply gem, one back for a Return gem; the turret turns to its target
+      const Z = game.fx.zones?.get(e.zid); if (Z?.mesh) Z.mesh.rotation.y = Math.atan2(t.x - e.x, t.z - e.z);
+      game.fx.arrow(from, to, false, col, el); game.snd.play('bow', { x: e.x, z: e.z }, { gain: 0.4, rate: 1.25 });
+      if (e.twin) setTimeout(() => { const t2 = game.ents.get(e.tid); if (t2 && t2.zone === game.myZone) game.fx.arrow(from.clone(), game.headPos(t2, 1.2), false, col, el); }, 120);
+      if (e.ret) setTimeout(() => { const t2 = game.ents.get(e.tid); if (t2 && t2.zone === game.myZone) game.fx.arrow(game.headPos(t2, 1.2), from.clone(), false, col, el); }, from.distanceTo(to) / 32 * 1000 + 60); break; }
     case 'beacon': { if (v?.zone !== game.myZone) break; const col = EL_ARROW[ACTIVE[e.s]?.el] || 0xffe08a;   // a Beacon gem (shared/gems.js): the buff reaches the allies round the archer: a glow at his feet, a streak to each and a glow at theirs
       game.fx.aura(game.headPos(v, 0), col); for (const id of e.to || []) { const o = game.ents.get(id); if (o) { game.fx.streak(game.headPos(v, 1.2), game.headPos(o, 1.2), col, false); game.fx.aura(game.headPos(o, 0), col); } }
       if ((e.to || []).includes(game.myId)) game.notice(`${ACTIVE[e.s]?.name || 'A buff'} from ${game.esc(v.d.n)}`); break; }
@@ -191,6 +196,7 @@ export function handleEvent(e) {
     case 'bloom': if (v) { game.fx.boom(game.headPos(v, 0), 0x8aa040); game.fx.shock(game.headPos(v, 0), 4, 0xa6b04a); } break;
     case 'spread': if (v) game.fx.shock(game.headPos(v, 0), 5, 0xa6b04a); break;
     case 'fx': if (v && v.zone === game.myZone) { if (e.k === 'shroud') { game.fx.aura(game.headPos(v, 0), 0x6a5aaa); game.snd.play('magic', v, { rate: 0.5 }); if (e.id === game.myId) game.notice('Nightfall shrouds you'); }
+      else if (e.k === 'fuse') game.fx.sparks(game.headPos(v, 1.3), 3 + 2 * (e.n || 1));   // a Fuse gem's fuse planted (shared/gems.js): sparks, more with each
       else if (e.k === 'ouro') { /* the Legendary ring */ game.fx.aura(game.headPos(v, 0), 0x3ad69a); game.fx.shock(game.headPos(v, 0), 2.2, 0x3ad69a); game.snd.play('magic', v, { rate: 0.8 }); if (e.id === game.myId) game.notice('The Ouroboros wakes: skills cost no mana'); } else { game.fx.statusBurst(game.headPos(v, 1.1), e.k); if (e.k === 'frz') { game.snd.play('freeze', v, { gain: 0.45, rate: 1.15 }); if (game.DARK) game.fx.frost.burst(game.headPos(v, 1.0), 5, 0.5); } } } break;
     case 'respec': if (mine) { game.toast(`Skill tree reset<br><small style="font-size:18px">${e.cost} gold · choose again</small>`); game.log(`You reset your skill tree for <b>${e.cost} gold</b>.`, 'quest'); } break;
     case 'pathpick': if (mine) { const A = ACTIVE[e.s]; game.toast(`${A.name}<br><small style="font-size:18px">${ELEMENTS[e.el].name} skill unlocked</small>`); game.log(`You unlocked <b style="color:${ELEMENTS[e.el].col}">${A.name}</b>.`, 'quest'); } break;

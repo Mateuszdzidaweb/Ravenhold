@@ -58,6 +58,10 @@ GLYPHS = {   # strokes (polylines) and rings in the 640 px frame, over the gem's
   'vortex': dict(strokes=[[(322 + (104 - 90 * i / 70) * math.cos(math.radians(i * 15)), 320 + (104 - 90 * i / 70) * math.sin(math.radians(i * 15))) for i in range(71)]]),   # a spiral winding in
   'miasma': dict(strokes=[arc(290, 352, 32, 0, 360, 22), arc(356, 338, 40, 0, 360, 24), arc(318, 272, 26, 0, 360, 18)]),
   'cascade': dict(strokes=[[(246, 232), (318, 296), (276, 324), (336, 378)]] + rays(336, 378, 14, 34, (330, 10, 50, 90, 130))),
+  # Return, Fuse, Ballista (23 Nov 2026): three more arrow gems
+  'return': dict(strokes=[[(246, 294), (384, 294)], arc(384, 324, 30, -90, 90, 10), [(384, 354), (268, 354)], [(268, 354), (298, 334)], [(268, 354), (298, 374)]]),   # an arrow out, turning, and back with its head
+  'fuse': dict(ring=(392, 292, 10), strokes=[[(232, 384), (258, 354), (288, 386), (316, 352), (344, 384), (370, 350), (382, 318)]] + rays(392, 292, 16, 40, (0, 45, 90, 135, 180, 225, 270, 315))),   # a fuse snaking up to a spark
+  'ballista': dict(strokes=[[(322, 302), (266, 414)], [(322, 302), (378, 414)], [(322, 302), (322, 414)], arc(322, 296, 54, 200, 340, 10), [(322, 232), (322, 302)], [(322, 232), (306, 254)], [(322, 232), (338, 254)]]),   # a tripod, a bow across its head, a bolt standing up out of it
   # the gap fillers (23 Nov 2026): signature gems for the skills no gem fitted
   'cluster': dict(ring=(322, 320, 26), strokes=[arc(322 + 80 * math.cos(math.radians(d)), 320 + 80 * math.sin(math.radians(d)), 17, 0, 360, 12) for d in (45, 135, 225, 315)] + rays(322, 320, 34, 54, (0, 90, 180, 270))),   # a burst in the middle, four small ones round it
   'singularity': dict(ring=(322, 320, 20), strokes=[arc(322, 320, 92, a, a + 64, 8) for a in (0, 120, 240)] + [[(322 + 92 * math.cos(math.radians(d)), 320 + 92 * math.sin(math.radians(d))), (322 + 38 * math.cos(math.radians(d)), 320 + 38 * math.sin(math.radians(d)))] for d in (92, 212, 332)]),   # a point with three arcs falling in to it
@@ -75,7 +79,8 @@ COLS = { 'brutality': '#ff5a4a', 'haste': '#ffd04a', 'thrift': '#4ad8c8', 'reach
   'charge': '#bfe8ff', 'potency': '#ff9a6a', 'tempo': '#e8c870',
   'tether': '#9ac0ff', 'mantle': '#b8d8ec', 'shower': '#ff8a40', 'comet': '#ffb060', 'vortex': '#7ab8e0', 'miasma': '#a8c850', 'cascade': '#a8d0ff',
   'shatter': '#d0f0ff', 'wildfire': '#ffa030', 'overload': '#eae4ff', 'rot': '#c8d060',
-  'cluster': '#ff9a50', 'singularity': '#c0b0ff', 'minefield': '#b0d0e8', 'beacon': '#ffe08a' }
+  'cluster': '#ff9a50', 'singularity': '#c0b0ff', 'minefield': '#b0d0e8', 'beacon': '#ffe08a',
+  'return': '#d8e8c0', 'fuse': '#ffd070', 'ballista': '#c8a878' }
 
 def poly(pts, blur=1.2):
   im = Image.new('L', (S, S), 0); ImageDraw.Draw(im).polygon(pts, fill=255)
