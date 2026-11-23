@@ -1734,6 +1734,10 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 .imenu.gems { max-height: calc(100vh - 16px); overflow-y: auto; } .imenu.gems .imhead { padding: 8px 12px 6px; font-size: 16px; } .imenu.gems button { padding: 9px 12px; gap: 12px; font-size: 17px; }
 .imenu button.gp { align-items: center; } .imenu button.gp img { width: 34px; height: 34px; flex: none; } .imenu button.gp span { text-align: left; } .imenu button.gp small { display: block; margin-top: 2px; color: #b4a488; font-weight: 400; font-size: 15px; line-height: 1.35; max-width: 400px; white-space: normal; }
 .tip .tgem { font-size: 12px; color: #d8ccb0; line-height: 1.35; }
+/* the skill tooltips (the bar, the Skills window, the tree) read larger (23 Nov 2026, the user: "make the skill tooltips font bigger too"); the item
+   tips keep their sizes. !important where the 14 Nov tooltip sizes above use it */
+.tip:has(> .tskill) { max-width: 400px !important; } .tip .tskill { font-size: 16.5px; line-height: 1.4; } .tip .tskill .tn { font-size: 19px !important; } .tip .tskill .tr { font-size: 15.5px !important; }
+.tip .tskill .tgem { font-size: 15px; } .tip .tskill .tnext { font-size: 15px; } .tip .tskill .tnext span { font-size: 14px; }
 /* Mira's test stock of gems (21 Nov 2026): the grade numeral art() draws sits in the chosen item's big picture, in its
    corner; the small cards leave it out (their name says the grade) */
 .sh-ic .grade { display: none; } .sh-big { position: relative; } .sh-big .grade { position: absolute; left: 8px; top: 4px; font: 700 18px 'Cinzel', serif; font-style: normal; color: #fff; text-shadow: 0 1px 2px #000, 0 0 6px #000; }

@@ -559,7 +559,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   const slots = NEW_HUD ? hud.querySelector('.hb-slots') : document.querySelector('#hud .slots'); slots.innerHTML = '';
   const bar = {};
   const mkSlot = (key, label, cls = '') => { const d = el('div', 'slot ' + cls); d.dataset.bar = key; d.innerHTML = `<div class="ic"></div><div class="cd"></div><span class="key">${label}</span><span class="qty"></span>`; slots.appendChild(d); bar[key] = d;
-    d.addEventListener('pointerenter', e => { const s = key === 'lmb' ? null : ACTIVE[S.me?.bar?.[key]] ? S.me.bar[key] : null; if (key === 'lmb') showTextTip('<div class="tn">Attack</div><div class="ta">Basic weapon attack. Left-click an enemy.</div>', e); else if (s) showTextTip(skillTip(s), e); else if (BAR_KEYS.includes(key)) showTextTip('<div class="ta">Empty — drag a learned skill here from the Skills window (K)</div>', e); });
+    d.addEventListener('pointerenter', e => { const s = key === 'lmb' ? null : ACTIVE[S.me?.bar?.[key]] ? S.me.bar[key] : null; if (key === 'lmb') showTextTip('<div class="tskill"><div class="tn">Attack</div><div class="ta">Basic weapon attack. Left-click an enemy.</div></div>', e); else if (s) showTextTip(skillTip(s), e); else if (BAR_KEYS.includes(key)) showTextTip('<div class="tskill"><div class="ta">Empty — drag a learned skill here from the Skills window (K)</div></div>', e); });
     d.addEventListener('pointerleave', hideTip); return d; };
   mkSlot('lmb', 'LMB'); for (const [k, l] of [['rmb', 'RMB'], ['k1', '1'], ['k2', '2'], ['k3', '3'], ['k4', '4'], ['k5', '5']]) mkSlot(k, l);
   slots.appendChild(el('div', 'sep'));
@@ -1082,7 +1082,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (r < maxRank(s)) { const after = skillParts(s, r + 1), diff = r ? after.map((v, i) => v !== now[i] ? `${now[i]} → <b>${v}</b>` : null).filter(Boolean) : after;
       if (diff.length) next = `<div class="tsep"></div><div class="tnext"><span>${r ? `Next rank (${r + 1})` : 'At rank 1'}</span>${diff.join('<br>')}</div>`; }
     const G = gemsOf(s), gemLine = G === NO_GEMS ? '' : `<div class="tsep"></div><div class="tgem">${(S.me.gems[s] || []).filter(it => it && gemLive(gemId(it))).map(it => `<b style="color:${GEMS[gemId(it)].col}">${esc(itemName(it))} ${gemGradeName(it)}</b>: ${esc(gemDescFor(it, ACTIVE[s], s))}`).join('<br>')}</div>`;   // (what the gem does on this skill)
-    return `<div class="tn">${A.name}</div><div class="tr">Rank ${r}/${maxRank(s)} · ${Math.round(A.mana * G.mana)} mana${A.cd ? ` · ${+(A.cd * G.cd).toFixed(1)}s cooldown` : ''}</div>${gemLine}<div class="tsep"></div><div class="ta">${A.desc}</div><div class="tb">${now.join(' · ')}</div>${next}`; };
+    return `<div class="tskill"><div class="tn">${A.name}</div><div class="tr">Rank ${r}/${maxRank(s)} · ${Math.round(A.mana * G.mana)} mana${A.cd ? ` · ${+(A.cd * G.cd).toFixed(1)}s cooldown` : ''}</div>${gemLine}<div class="tsep"></div><div class="ta">${A.desc}</div><div class="tb">${now.join(' · ')}</div>${next}</div>`; };   // .tskill: the skill tips' larger text (style.css)
   function renderSkills() {
     const me = S.me, b = wSk.querySelector('.gwb'); if (!me) return;
     const list = Object.entries(ACTIVE).filter(([, A]) => A.cls === me.cls).sort((a, b2) => a[1].tier - b2[1].tier || a[1].col - b2[1].col);
