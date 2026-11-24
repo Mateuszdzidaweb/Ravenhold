@@ -3,7 +3,7 @@
 // them back. Prints a line per check and fails if any is wrong.
 import { Sim, TICK } from '../shared/sim.js';
 import { ACTIVE, PATH_LEVELS, TALENT } from '../shared/skills.js';
-import { GEMS, GEM_FAMS, GEM_FAMS_LIVE, GRADES, FRENZY, DEV_PRICE, CHAIN, CHARGE, RAIN, SALVO, COMET, MIASMA, VORTEX, SHATTER, WILDFIRE, OVERLOAD, ROT, CLUSTER, MINEFIELD, FUSE, BALLISTA, GRADE_CAP, devStock, isGem, gemId, gemGrade, tradeGems, genGem, genSocket, gemFits, gemLive, gemWhere, gemMods, liveGems, pickGem, NO_GEMS } from '../shared/gems.js';
+import { GEMS, GEM_FAMS, GEM_FAMS_LIVE, GRADES, FRENZY, DEV_PRICE, CHAIN, CHARGE, RAIN, SALVO, COMET, MIASMA, VORTEX, SHATTER, WILDFIRE, OVERLOAD, ROT, CLUSTER, MINEFIELD, FUSE, BALLISTA, SNARE, DOWNPOUR, GRADE_CAP, devStock, isGem, gemId, gemGrade, tradeGems, genGem, genSocket, gemFits, gemLive, gemWhere, gemMods, liveGems, pickGem, NO_GEMS } from '../shared/gems.js';
 import { POTION_TIERS, buyPrice } from '../shared/items.js';
 import { skillMult } from '../shared/skills.js';
 import { NPCS, VENDORS } from '../shared/world.js';
@@ -34,7 +34,7 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
 }
 
 // ---- only the signature gems are in play (GEM_FAMS_LIVE, 22 Nov 2026): what that does, before every family is switched on for the rest
-{ const live = liveGems(); ok(live.length === 20 && live.every(k => ['sig', 'arrow', 'react'].includes(GEMS[k].fam)) && devStock().length === 2 + GRADE_CAP * live.length && devStock().every(it => it.slot !== 'gem' || it.g <= GRADE_CAP), 'only the eleven signature gems, the five arrow gems and the four reaction gems are in play and in the test stock, at the grades in play', `${live.join(' ')}; stock ${devStock().length}`);
+{ const live = liveGems(); ok(live.length === 22 && live.every(k => ['sig', 'arrow', 'react'].includes(GEMS[k].fam)) && devStock().length === 2 + GRADE_CAP * live.length && devStock().every(it => it.slot !== 'gem' || it.g <= GRADE_CAP), 'only the thirteen signature gems, the five arrow gems and the four reaction gems are in play and in the test stock, at the grades in play', `${live.join(' ')}; stock ${devStock().length}`);
   let other = 0; for (let i = 0; i < 600; i++) if (!['sig', 'arrow', 'react'].includes(GEMS[pickGem()].fam)) other++; ok(other === 0, 'only signature, arrow and reaction gems drop', `${other} others in 600`);
   let high = 0; for (let i = 0; i < 300; i++) if (gemGrade(40, 1) > GRADE_CAP) high++; ok(high === 0 && GRADE_CAP === 1, 'a dropped gem is never above the grade cap, grade I for now, even at level 40 from a boss', `${high} above in 300`);
   const T = setup([[0, 8]], { power: 1, larrow: 5, rod: 5 }); const { sim, p } = T; T.socket('rod', 1); const i = T.gem('brutality'); sim.handle('p1', { t: 'gem', op: 'set', s: 'rod', i, k: 0 });
@@ -47,10 +47,10 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   sim2.handle('p1', { t: 'gem', op: 'unset', s: 'larrow', k: 0 }); ok(!q.gems.larrow?.[0] && q.inv.filter(it => it?.base === 'gem_brutality').length === 1, 'a set-aside gem still comes out of its socket');
 }
 // ---- the arrow gems (in play, 22 Nov 2026): Multiply (one more arrow) and Pierce (arrows fly on through their target) on every kind of skill that shoots arrows
-{ const T = setup([[0, 4], [0, 7.2], [0, 10.2], [1.3, 4]], { power: 1, larrow: 5, rod: 5 }); const { sim, p, foes } = T; Object.assign(p.skills, { multi: 5, barrage: 5, incend: 5 }); sim.recalc(p);   // three in a line, f3 beside f0 (in Forked Volley's cone and Hail Barrage's spread, off f0's line)
-  for (const s of ['power', 'multi', 'barrage', 'incend']) { T.socket(s, 1); T.socket(s, 2); }
+{ const T = setup([[0, 4], [0, 7.2], [0, 10.2], [1.3, 4]], { power: 1, larrow: 5, rod: 5 }); const { sim, p, foes } = T; Object.assign(p.skills, { multi: 5, barrage: 5, phoenix: 5 }); sim.recalc(p); const pw = ACTIVE.phoenix.width; ACTIVE.phoenix.width = 0.9;   // (Phoenix Arrow the piercing skill, its line as narrow as Incendiary Shot's was before it became a single shot, 24 Nov 2026) three in a line, f3 beside f0 (in Forked Volley's cone and Hail Barrage's spread, off f0's line)
+  for (const s of ['power', 'multi', 'barrage', 'phoenix']) { T.socket(s, 1); T.socket(s, 2); }
   // (deterministic: the skills' own statuses off, since Forked Volley's arcs land at random, chill and burns add damage, and a Shock from one cast would raise the next; the gear's +% element damage off; every foe clean before each cast)
-  const imbs = Object.fromEntries(['multi', 'barrage', 'incend'].map(s => [s, ACTIVE[s].imbue])); for (const s in imbs) ACTIVE[s].imbue = {};
+  const imbs = Object.fromEntries(['multi', 'barrage', 'phoenix'].map(s => [s, ACTIVE[s].imbue])); for (const s in imbs) ACTIVE[s].imbue = {};
   const cast = (s, pos) => { for (const f of foes) f.fx = null; p.S.elDmg = {}; return T.cast(s, pos); };
   const sk = ev => ev.find(e => e.e === 'skill') || {};
   const b0 = cast('power').dmg[0]; T.set('power', 0, 'pierce', 1); const far = cast('power', 'f2');
@@ -66,10 +66,10 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   T.set('barrage', 0, 'multiply'); const g1 = cast('barrage'); ok(g1.dmg[0] === 4 * hb && g1.dmg[3] === 3 * hb && (sk(g1.ev).to || []).length === 7, 'Multiply III: a seventh hailstone', g1.dmg.join(' '));
   T.unset('barrage', 0); T.set('barrage', 0, 'pierce'); const g2 = cast('barrage'); ok(g2.dmg[0] === 3 * hb && g2.dmg[1] === 3 * hb && g2.dmg[2] === 3 * hb && g2.dmg[3] === 3 * hb && sk(g2.ev).shape === 'pierce', 'Pierce III: every hailstone a line, the three at f0 through all three in its line', g2.dmg.join(' '));
   T.unset('barrage', 0); ACTIVE.barrage.splash = spl;
-  const i = T.gem('pierce'); sim.handle('p1', { t: 'gem', op: 'set', s: 'incend', i, k: 0 }); ok(p.inv[i] && !p.gems.incend?.[0], 'Pierce on Incendiary Shot (it pierces already): refused', T.denied().at(-1));
-  const c0 = cast('incend'), hi = c0.dmg[0]; T.set('incend', 0, 'multiply'); const c1 = cast('incend');
-  ok(hi > 0 && c0.dmg[2] === hi && c1.dmg[0] === 2 * hi && c1.dmg[1] === 2 * hi && c1.dmg[2] === 2 * hi && c1.dmg[3] === 0 && sk(c1.ev).twin === 1, 'Multiply III on Incendiary Shot: a second arrow along the same line', `${c0.dmg.join(' ')} -> ${c1.dmg.join(' ')}`);
-  T.unset('incend', 0); for (const s in imbs) ACTIVE[s].imbue = imbs[s];
+  const i = T.gem('pierce'); sim.handle('p1', { t: 'gem', op: 'set', s: 'phoenix', i, k: 0 }); ok(p.inv[i] && !p.gems.phoenix?.[0], 'Pierce on Phoenix Arrow (it pierces already): refused', T.denied().at(-1));
+  const c0 = cast('phoenix'), hi = c0.dmg[0]; T.set('phoenix', 0, 'multiply'); const c1 = cast('phoenix');
+  ok(hi > 0 && c0.dmg[2] === hi && c1.dmg[0] === 2 * hi && c1.dmg[1] === 2 * hi && c1.dmg[2] === 2 * hi && c1.dmg[3] === 0 && sk(c1.ev).twin === 1, 'Multiply III on Phoenix Arrow: a second arrow along the same line', `${c0.dmg.join(' ')} -> ${c1.dmg.join(' ')}`);
+  T.unset('phoenix', 0); for (const s in imbs) ACTIVE[s].imbue = imbs[s]; ACTIVE.phoenix.width = pw;
   T.socket('rod', 1); const j = T.gem('multiply'); sim.handle('p1', { t: 'gem', op: 'set', s: 'rod', i: j, k: 0 }); ok(p.inv[j] && !p.gems.rod?.[0], 'Multiply on Storm Rod (no arrows): refused', T.denied().at(-1));
 }
 // ---- Cascade (in play, 23 Nov 2026): one signature gem for two skills, a different thing on each: Lightning Arrow's old leaps, Ice Shot's old bursting crystal
@@ -85,7 +85,8 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   T.socket('larrow', 2); T.set('larrow', 1, 'multiply'); const cm = cast('larrow');
   ok(p.gems.larrow?.[1]?.base === 'gem_multiply' && leaps(cm) === 4 && near(cm.dmg[0], base * 2, 0.01) && near(cm.dmg[1], base * 0.85, 0.01), 'Cascade beside Multiply on Lightning Arrow: both go in; the second bolt hits the target but doesn\'t leap again', `${leaps(cm)} leaps; ${cm.dmg.join(' ')}`);
   T.socket('iceshot', 1); T.set('iceshot', 0, 'cascade'); let cr = null, n = 0; for (; n < 60 && !cr; n++) { const c = cast('iceshot'); if (c.ev.some(e => e.e === 'charge')) cr = c; }
-  const ce = cr?.ev.find(e => e.e === 'charge'); ok(cr && ce.el === 'frost' && near(ce.r, CHARGE.r, 0.01) && foes[0].fx?.frz > 0 && foes[1].fx?.frz > 0 && !(foes[5].fx?.frz > 0), 'Cascade III on Ice Shot: an ice crystal grows where it strikes and bursts, freezing those within 3.4 m (the old Ice Shot at I)', cr ? `in ${n} casts; ` + foes.map(f => f.fx?.frz > 0 ? 'frozen' : 'not').join(' ') : 'no crystal in 60 casts');
+  const ce = cr?.ev.find(e => e.e === 'charge'), inR = f => ce && Math.hypot(f.x - ce.x, f.z - ce.z) <= CHARGE.r + 0.01;   // (the crystal grows where the first hit of the cast to roll it struck: the target's, or a shard's on a neighbour; the check failed one run in eight reading it as always the target's, until 24 Nov 2026)
+  ok(cr && ce.el === 'frost' && near(ce.r, CHARGE.r, 0.01) && foes.filter(inR).length >= 1 && foes.every(f => !inR(f) || f.fx?.frz > 0), 'Cascade III on Ice Shot: an ice crystal grows where a hit of the cast strikes and bursts, freezing those within 3.4 m of it (the old Ice Shot at I)', cr ? `in ${n} casts, at ${ce.x}, ${ce.z}; ` + foes.map(f => (inR(f) ? 'in:' : 'out:') + (f.fx?.frz > 0 ? 'frozen' : 'not')).join(' ') : 'no crystal in 60 casts');
   let crys = 0; T.unset('iceshot', 0); for (let i = 0; i < 30; i++) if (cast('iceshot').ev.some(e => e.e === 'charge')) crys++; ok(crys === 0, 'Ice Shot without it grows no crystal (30 casts)');
   const sim2 = new Sim(); sim2.scaleTo = () => {}; const paths = Object.fromEntries(PATH_LEVELS.map(l => [l, 'lightning']));
   const q = sim2.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: 20, tree: 3, paths, skills: { power: 1, larrow: 5, rod: 5 }, sockets: { larrow: 1 }, gems: { larrow: [genGem('cascade', 2)] } });
@@ -146,13 +147,15 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   T.set('orb', 0, 'singularity'); reset(); sim.handle('p1', { t: 'cast', s: 'orb', id: 'f0' }); const n1 = drive(), ze = n1.ev.find(e => e.e === 'zone' && e.k === 'orb');
   ok(ze?.sg === 4.5 && !n0.pulled && n0.z < 6 && n1.pulled && n1.z > 8 && n1.far < 1, 'Singularity III on Ball Lightning: the one 3.5 m off its path is dragged along with it to where it dies, the one 20 m out is not, and nothing is dragged without the gem', `z ${n0.z.toFixed(1)} -> ${n1.z.toFixed(1)} m at 2.8 s, pulled ${n0.pulled} -> ${n1.pulled}; the far one ${n1.far.toFixed(1)}; reach ${ze?.sg}`);
   T.unset('orb', 0);
-  // Minefield: three smaller traps round the spot, each springing on its own (f3 moved onto one)
-  const spot = { x: p.x + 9, z: p.z }, traps = () => sim.zones.filter(z => z.k === 'trap'), onto = z => { foes[3].home = { x: z.x, z: z.z }; foes[3].hp = foes[3].maxHp; foes[3].fx = null; return run(12); };
-  T.socket('trap', 1); reset(); sim.handle('p1', { t: 'cast', s: 'trap', x: spot.x, z: spot.z }); run(16); const t1 = traps(); onto(t1[0]); const tb = foes[3].maxHp - foes[3].hp, fz1 = foes[3].fx?.frz > 0;
+  // Minefield: four smaller mines round the spot, each springing on its own, twice (f3 moved onto one); the blast's hit alone is compared (the first 'hit' on f3: the frozen ground the trap leaves cuts it too, 24 Nov 2026)
+  const spot = { x: p.x + 9, z: p.z }, traps = () => sim.zones.filter(z => z.k === 'trap'), onto = z => { foes[3].home = { x: z.x, z: z.z }; foes[3].hp = foes[3].maxHp; foes[3].fx = null; return run(12); }, firstHit = ev => ev.find(e => e.e === 'hit' && e.id === 'f3' && !e.dot)?.dmg || 0;
+  T.socket('trap', 1); reset(); sim.handle('p1', { t: 'cast', s: 'trap', x: spot.x, z: spot.z }); run(16); const t1 = traps(), e1 = onto(t1[0]), tb = firstHit(e1), fz1 = foes[3].fx?.frz > 0;
   foes[3].home = { x: p.x, z: p.z + 20 }; T.set('trap', 0, 'minefield'); reset(); sim.handle('p1', { t: 'cast', s: 'trap', x: spot.x, z: spot.z }); run(16); const mines = traps(), rT = t1[0].r * MINEFIELD.r;   // (against the bare trap's own size: the gear the setup rolls can raise the skill's rank)
-  ok(t1.length === 1 && tb > 0 && fz1 && mines.length === 3 && mines.every(z => near(Math.hypot(z.x - spot.x, z.z - spot.z), MINEFIELD.ring, 0.02) && near(z.r, rT, 0.01) && z.Z.trigger === MINEFIELD.trigger), 'Minefield III on Frost Trap: three traps on a 2.2 m ring round the spot, each 60% the size with a smaller trigger (one trap alone without it)', `${mines.length} mines, r ${mines[0]?.r.toFixed(2)} vs ${rT.toFixed(2)}`);
-  const sp = onto(mines[0]), tm = foes[3].maxHp - foes[3].hp, bm = sp.find(e => e.e === 'boom' && e.el === 'frost');
-  ok(near(tm, tb, 0.02) && foes[3].fx?.frz > 0 && traps().length === 2 && bm && near(bm.r, rT, 0.05) && foes[0].hp === foes[0].maxHp, 'an enemy on one mine springs it alone: the trap\'s full hit at III, frozen, the other two still armed; the burst names its size', `${tm.toFixed(1)} vs ${tb.toFixed(1)}; ${traps().length} left; r ${bm?.r}`);
+  ok(t1.length === 1 && tb > 0 && fz1 && mines.length === MINEFIELD.n && mines.every(z => near(Math.hypot(z.x - spot.x, z.z - spot.z), MINEFIELD.ring, 0.02) && near(z.r, rT, 0.01) && z.Z.trigger === MINEFIELD.trigger), 'Minefield III on Frost Trap: four mines on a 2.3 m ring round the spot, each 60% the size with a smaller trigger (one trap alone without it)', `${mines.length} mines, r ${mines[0]?.r.toFixed(2)} vs ${rT.toFixed(2)}`);
+  const sp = onto(mines[0]), tm = firstHit(sp), bm = sp.find(e => e.e === 'boom' && e.el === 'frost');
+  ok(near(tm, tb * 0.9, 0.03) && foes[3].fx?.frz > 0 && traps().length === MINEFIELD.n && bm && near(bm.r, rT, 0.05) && bm.rearm === MINEFIELD.rearm && bm.zid === mines[0].id && foes[0].hp === foes[0].maxHp, 'an enemy on one mine springs it alone: 90% of the trap\'s hit at III, frozen, the other three still armed and the sprung one re-arming; the burst names its size and the re-arm', `${tm.toFixed(1)} vs ${(tb * 0.9).toFixed(1)}; ${traps().length} left; r ${bm?.r}, rearm ${bm?.rearm}`);
+  foes[3].fx = null; const sp2 = run(44), bm2 = sp2.filter(e => e.e === 'boom' && e.el === 'frost');
+  ok(bm2.length === 1 && !bm2[0].rearm && traps().length === MINEFIELD.n - 1 && foes[3].fx?.frz > 0, 'still standing on it 2 s later: the mine springs again and is gone; three left', `${bm2.length} bursts, ${traps().length} left`);
   foes[3].home = { x: p.x, z: p.z + 20 }; T.unset('trap', 0);
   // Beacon: the buff also covers the allies within 12 m (a second player 6 m off; a third 20 m off; not without the gem; it ends for both)
   const paths = Object.fromEntries(PATH_LEVELS.map(l => [l, 'lightning'])), ally = (id, dx) => { const q = sim.addPlayer(id, id, 0, 'archer', { cls: 'archer', name: id, look: 0, level: 20, tree: 3, paths, skills: { power: 1 } }); q.x = p.x + dx; q.z = p.z; q.zone = p.zone; return q; };
@@ -164,16 +167,16 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   sim.removePlayer?.('p2'); sim.removePlayer?.('p3');
 }
 // ---- Return, Fuse and Ballista (in play, 23 Nov 2026): three more arrow gems
-{ const T = setup([[0, 8], [0, 4], [3, 6], [0, 14], [1.5, 8]], { power: 1, larrow: 5, rod: 5 }); const { sim, p, foes } = T; Object.assign(p.skills, { incend: 5, barrage: 5 }); sim.recalc(p);   // f0 the target 8 m out; f1 4 m out, on the way back; f2 3 m off the line; f3 14 m out, on a piercing line (past Incendiary Shot's 12 m); f4 1.5 m beside f0 (inside a fuse burst, off every line)
+{ const T = setup([[0, 8], [0, 4], [3, 6], [0, 14], [1.5, 8]], { power: 1, larrow: 5, rod: 5 }); const { sim, p, foes } = T; Object.assign(p.skills, { phoenix: 5, barrage: 5 }); sim.recalc(p); const pw = ACTIVE.phoenix.width, pl = ACTIVE.phoenix.len; ACTIVE.phoenix.width = 0.9; ACTIVE.phoenix.len = 12;   // f0 the target 8 m out; f1 4 m out, on the way back; f2 3 m off the line; f3 14 m out, on a piercing line (past the 12 m Phoenix Arrow is cut to here, as Incendiary Shot was before it became a single shot, 24 Nov 2026); f4 1.5 m beside f0 (inside a fuse burst, off every line)
   const cast = (s, pos, keep) => { for (const f of foes) f.fx = null; p.S.elDmg = {}; return T.cast(s, pos, keep); }, sh = c => c.dmg.map(x => (x / c.dmg[0] || 0).toFixed(2)).join(' ');
-  ok(gemWhere('return') === 'skills that shoot one arrow at an enemy, and the piercing shots' && gemFits('return', 'pierce', 'fire', 'incend') && !gemFits('return', 'barrage', 'frost', 'barrage') && gemFits('ballista', 'barrage', 'frost', 'barrage') && !gemFits('fuse', 'zone', 'lightning', 'rod'), 'where they fit: Return the single-arrow and piercing shots, Fuse and Ballista every arrow skill');
+  ok(gemWhere('return') === 'skills that shoot one arrow at an enemy, and the piercing shots' && gemFits('return', 'pierce', 'fire', 'phoenix') && !gemFits('return', 'barrage', 'frost', 'barrage') && gemFits('ballista', 'barrage', 'frost', 'barrage') && !gemFits('fuse', 'zone', 'lightning', 'rod'), 'where they fit: Return the single-arrow and piercing shots, Fuse and Ballista every arrow skill');
   T.socket('power', 1); T.socket('power', 2); const base = cast('power').dmg[0]; ok(base > 0 && cast('power').dmg[1] === 0, 'Power Shot alone: one hit', `${base}`);
   // Return: the arrow flies back from its target to the archer, striking its target again and everything in its way; a piercing arrow turns at the end of its line
   T.set('power', 0, 'return'); const r1 = cast('power'); ok(near(r1.dmg[0], base * 1.8, 0.01) && near(r1.dmg[1], base * 0.8, 0.01) && r1.dmg[2] === 0 && r1.dmg[3] === 0 && r1.dmg[4] === 0 && r1.ev.find(e => e.e === 'skill')?.ret === 1, 'Return III on Power Shot: the target hit and struck again at 80% on the way back, the one 4 m out on the way back for 80%, the ones off the line not', r1.dmg.map(x => (x / base).toFixed(2)).join(' '));
   T.set('power', 1, 'pierce'); const r2 = cast('power'); ok(near(r2.dmg[0], base * 1.8, 0.01) && near(r2.dmg[1], base * 1.8, 0.01) && near(r2.dmg[3], base * 1.8, 0.01) && r2.dmg[2] === 0 && r2.dmg[4] === 0, 'Return beside Pierce III: the arrow pierces the three on its 16 m line and turns at the end, striking all three again at 80%', r2.dmg.map(x => (x / base).toFixed(2)).join(' '));
   T.unset('power', 0); T.unset('power', 1);
-  const iimb = ACTIVE.incend.imbue; ACTIVE.incend.imbue = {}; T.socket('incend', 1); const ib = cast('incend'); T.set('incend', 0, 'return'); const ir = cast('incend'); ACTIVE.incend.imbue = iimb; T.unset('incend', 0);
-  ok(ib.dmg[0] > 0 && ib.dmg[1] === ib.dmg[0] && ib.dmg[3] === 0 && near(ir.dmg[0], ib.dmg[0] * 1.8, 0.01) && near(ir.dmg[1], ib.dmg[0] * 1.8, 0.01) && ir.dmg[3] === 0 && ir.dmg[2] === 0, 'Return III on Incendiary Shot: the two on its 12 m line struck again at 80% from its end; the one at 14 m never', `${sh(ib)} -> ${sh(ir)}`);
+  const iimb = ACTIVE.phoenix.imbue; ACTIVE.phoenix.imbue = {}; T.socket('phoenix', 1); const ib = cast('phoenix'); T.set('phoenix', 0, 'return'); const ir = cast('phoenix'); ACTIVE.phoenix.imbue = iimb; T.unset('phoenix', 0); ACTIVE.phoenix.width = pw; ACTIVE.phoenix.len = pl;
+  ok(ib.dmg[0] > 0 && ib.dmg[1] === ib.dmg[0] && ib.dmg[3] === 0 && near(ir.dmg[0], ib.dmg[0] * 1.8, 0.01) && near(ir.dmg[1], ib.dmg[0] * 1.8, 0.01) && ir.dmg[3] === 0 && ir.dmg[2] === 0, 'Return III on a piercing shot (Phoenix Arrow, its line cut to 12 m): the two on its line struck again at 80% from its end; the one at 14 m never', `${sh(ib)} -> ${sh(ir)}`);
   T.socket('barrage', 1); const bi = T.gem('return'); sim.handle('p1', { t: 'gem', op: 'set', s: 'barrage', i: bi, k: 0 }); ok(p.inv[bi] && !p.gems.barrage?.[0], 'Return does nothing on Hail Barrage: refused', T.denied().at(-1));
   // Fuse: each hit plants a fuse; they go off together a second after the last, on everything within 2 m; five at most; at once on a death
   T.socket('larrow', 1); T.socket('larrow', 2); const lb = cast('larrow').dmg[0]; T.set('larrow', 0, 'fuse');
@@ -360,6 +363,50 @@ ok(Object.keys(GEMS).every(gemLive) && devStock().length === 2 + GRADE_CAP * Obj
   const sv = sim.serialize(p); sv.gems.larrow = [genGem('tether', 2), null]; const q2 = new Sim().addPlayer('p3', 'T', 0, 'archer', sv); ok(!q2.gems.larrow && q2.inv.some(it => it?.base === 'gem_tether'), 'a saved signature gem on the wrong skill goes to the bag');
 }
 
+// ---- Frost Trap's frozen ground, Snare, Downpour, Plague Swarm and Contagion Shot's spreading infection (24 Nov 2026)
+{ const T = setup([[0, 9], [6, 9], [0, 15], [-6, 9], [0, 1.5]], { power: 1, larrow: 5, rod: 5 }); const { sim, p, foes } = T; Object.assign(p.skills, { trap: 5, rain: 5, swarm: 5, contagion: 5 }); sim.recalc(p);   // f0 at the spot 9 m out, f1 and f3 6 m either side of it (outside the rank-5 trap's 4.9 m blast and its trigger, inside a Snare's reach), f2 6 m past it, f4 by the archer
+  const run = (n, keep = true) => { const ev = []; for (let i = 0; i < n; i++) { if (keep) T.hold(); sim.tick(TICK); ev.push(...sim.snapshot().ev); } return ev; };
+  const reset = () => { T.fix(); p.S.elDmg = {}; for (const f of foes) { f.hp = f.maxHp; f.fx = null; f.pull = null; f.x = f.home.x; f.z = f.home.z; f.aggro = null; f.path = []; } p.cds = {}; p.atkCd = 0; p.skill = null; p.target = null; p.delayed = []; sim.zones.splice(0); sim.events.length = 0; };
+  const place = (...at) => { at.forEach(([x, z], i) => { foes[i].home = { x: p.x + x, z: p.z + z }; }); T.hold(); }, taken = i => foes[i].maxHp - foes[i].hp, d = (f, q) => Math.hypot(f.x - q.x, f.z - q.z);
+  const spot = { x: p.x, z: p.z + 9 }, traps = () => sim.zones.filter(z => z.k === 'trap'), ice = () => sim.zones.filter(z => z.k === 'glacial'), far = [[0, 20], [6, 9], [0, 15], [-6, 9], [0, 1.5]];
+  T.socket('trap', 1); T.socket('rain', 1);
+  // the trap alone: f0 on the spot springs it; the ground stays frozen 4 s, chilling and cutting whoever stands on it
+  reset(); place(...far); sim.handle('p1', { t: 'cast', s: 'trap', x: spot.x, z: spot.z }); run(16); const tr = traps()[0]?.r || 0; ok(traps().length === 1 && !ice().length, 'Frost Trap set and armed, nothing sprung', `${traps().length} traps`);
+  place([0, 9]); const t0 = run(6), bt = t0.find(e => e.e === 'boom' && e.el === 'frost'), hit0 = t0.find(e => e.e === 'hit' && e.id === 'f0' && !e.dot)?.dmg || 0;
+  ok(bt && !bt.rearm && foes[0].fx?.frz > 0 && hit0 > 0 && traps().length === 0 && ice().length === 1 && near(ice()[0].r, tr, 0.01) && near(ice()[0].t, 4, 0.1) && taken(1) === 0 && taken(3) === 0, 'f0 steps on it: the blast, f0 frozen, the trap gone, and the ground left frozen its size for 4 s; the two 6 m off untouched', `boom ${JSON.stringify(bt)}, ice ${ice().map(z => z.r.toFixed(2) + ' m ' + z.t.toFixed(1) + ' s').join()}`);
+  foes[0].fx = null; foes[0].hp = foes[0].maxHp; const g0 = run(24), cut = taken(0);
+  ok(foes[0].fx?.chill && !(foes[0].fx?.frz > 0) && cut > 0 && cut < hit0 * 0.5 && g0.filter(e => e.e === 'hit' && e.id === 'f0' && !e.dot).length >= 2, 'standing on the frozen ground: chilled and cut a little each half second, not frozen again', `chill ${!!foes[0].fx?.chill}, frozen ${foes[0].fx?.frz > 0}, ${cut.toFixed(1)} vs the blast's ${hit0.toFixed(1)}`);
+  run(70); ok(!ice().length, 'the frozen ground is gone after 4 s');
+  // Snare: the sprung trap first drags the pack onto it
+  const si = T.gem('snare'); sim.handle('p1', { t: 'gem', op: 'set', s: 'rain', i: si, k: 0 }); ok(p.inv[si] && !p.gems.rain?.[0] && /Frost Trap only/.test(T.denied().at(-1) || ''), 'a Snare gem fits Frost Trap only: refused on Toxic Rain', T.denied().at(-1));
+  T.set('trap', 0, 'snare'); reset(); place(...far); foes[2].def = { ...foes[2].def, boss: true }; sim.handle('p1', { t: 'cast', s: 'trap', x: spot.x, z: spot.z }); run(16);
+  place([0, 9]); const sv = run(9, false), sn = sv.find(e => e.e === 'snare'), pulled = [d(foes[1], spot), d(foes[3], spot), d(foes[2], spot), d(foes[4], spot)];
+  ok(sn && sn.r === 7 && near(pulled[0], SNARE.at, 0.05) && near(pulled[1], SNARE.at, 0.05) && pulled[2] > 5 && pulled[3] > 7 && sv.some(e => e.e === 'boom' && e.el === 'frost') && taken(1) > 0 && taken(3) > 0 && foes[1].fx?.frz > 0 && foes[3].fx?.frz > 0 && taken(2) === 0 && taken(4) === 0, 'Snare III: f0 springs it, the two 6 m off are dragged to 0.9 m and caught in the blast, frozen; the boss 6 m past it stays (it only walks); the one by the archer is out of its 7 m', `pulled to ${pulled.map(x => x.toFixed(1)).join(' ')} m; hit ${foes.map((f, i) => taken(i).toFixed(0)).join(' ')}`);
+  foes[2].def = { ...foes[2].def, boss: false }; T.unset('trap', 0);
+  // Downpour: twice the waves, each a share, following the enemy nearest the spot; every wave of Toxic Rain is announced as it falls
+  const rimb = ACTIVE.rain.imbue; ACTIVE.rain.imbue = {}; reset(); place([0, 9], [20, 20], [20, -20], [-20, 20], [0, 1.5]);
+  const r0 = T.cast('rain', spot); run(10); const rb = taken(0), w0 = r0.ev.filter(e => e.e === 'wave');
+  ok(rb > 0 && w0.length === 3 && w0.every(e => e.s === 'rain' && e.x === +spot.x.toFixed(2) && e.n < 3), 'Toxic Rain alone: three waves on the spot, each announced to the client as it falls', `${w0.length} waves, ${rb.toFixed(0)}`);
+  T.set('rain', 0, 'downpour'); reset(); T.cast('rain', spot); run(20); const rd = taken(0);
+  ok(near(rd, rb * DOWNPOUR.x * 0.9, 0.02) && !p.delayed.length, 'Downpour III: six waves of 90%', `${rd.toFixed(0)} vs ${(rb * 1.8).toFixed(0)}`);
+  reset(); sim.handle('p1', { t: 'cast', s: 'rain', x: spot.x, z: spot.z }); const ev1 = run(8); place([6, 9]); const ev2 = run(46), wx = ev2.filter(e => e.e === 'wave').map(e => e.x - p.x);
+  ok(ev1.some(e => e.e === 'wave' && e.x === +spot.x.toFixed(2)) && wx.length === 5 && wx.every(x => near(x, 6, 0.01)) && taken(0) > rb * 1.5, 'its rain follows f0 when it moves 6 m aside after the first wave: the other five fall on it', `waves at ${wx.map(x => x.toFixed(2)).join(' ')} m aside; ${taken(0).toFixed(0)} vs the plain rain's ${rb.toFixed(0)}`);
+  T.unset('rain', 0); ACTIVE.rain.imbue = rimb;
+  // Plague Swarm: the arrow carries the swarm to the target; it bites twice a second, poisoning; its prey dead, it flies to the next; gone after 8 s
+  reset(); place([0, 9], [3, 9], [0, 15], [-20, 20], [0, 1.5]); for (const f of foes) { f.xp = 0; f.def = { ...f.def, noLoot: true }; }
+  sim.handle('p1', { t: 'cast', s: 'swarm', id: 'f0' }); const sw = run(50), swarm = () => sim.zones.find(z => z.k === 'swarm'), bites = ev => ev.filter(e => e.e === 'bite').length, b1 = bites(sw), zs = sw.find(e => e.e === 'zone' && e.k === 'swarm');
+  ok(swarm() && swarm().hunt === 'f0' && b1 >= 4 && b1 <= 5 && taken(0) > 0 && foes[0].fx?.psn?.length >= 3 && taken(1) === 0 && zs && near(zs.x, foes[0].x, 0.01) && near(zs.z, foes[0].z, 0.01), 'Plague Swarm at f0: the swarm opens on it, four or five bites in 2.5 s, poison stacking with each; the one 3 m off untouched', `${b1} bites, ${foes[0].fx?.psn?.length} stacks, ${taken(0).toFixed(0)}; opened at ${zs?.x}, ${zs?.z} (f0 at ${foes[0].x.toFixed(2)}, ${foes[0].z.toFixed(2)})`);
+  foes[0].hp = 1; sim.damage(foes[0], 5, p, false, 'swarm'); const sw2 = run(30), moved = sw2.filter(e => e.e === 'zmove').length;
+  ok(foes[0].hp <= 0 && swarm()?.hunt === 'f1' && moved >= 3 && bites(sw2) >= 1 && taken(1) > 0 && near(d(swarm(), foes[1]), swarm().r * 0.5, 0.2), 'its prey dead, it flies to the one 3 m off (zmove events on the way) and feeds on it', `hunt ${swarm()?.hunt}, ${moved} moves, ${bites(sw2)} bites, ${swarm() ? d(swarm(), foes[1]).toFixed(2) : '-'} m off it`);
+  run(100); ok(!swarm(), 'gone after 8 s');
+  ok(gemFits('rot', 'swarm', 'poison', 'swarm') && !gemFits('multiply', 'swarm', 'poison', 'swarm') && !gemFits('shatter', 'swarm', 'poison', 'swarm'), 'a Rot gem fits it (its bites deal more by the poison on the enemy), no arrow gem, no other element\'s');
+  // Contagion Shot: three stacks, and the infection spreads while the enemy lives: every 1.5 s a stack to the nearest enemy within 5 m
+  reset(); place([0, 9], [2, 9], [0, 15], [-20, 20], [0, 1.5]); const cs = T.cast('contagion'), st = foes[0].fx?.psn?.length, inf = foes[0].fx?.infect;
+  ok(st === 3 && inf?.t > 4 && cs.ev.some(e => e.e === 'fx' && e.k === 'infect' && e.id === 'f0') && !foes[1].fx?.psn, 'Contagion Shot: three stacks of poison and the infection on the target, none on the one 2 m off yet', `${st} stacks, infect ${JSON.stringify(inf)}`);
+  const ce = run(20), sp1 = ce.find(e => e.e === 'spread'), top = Math.max(...(foes[0].fx?.psn || []).map(s => s.dps));
+  ok(sp1 && sp1.id === 'f0' && sp1.to === 'f1' && foes[1].fx?.psn?.length === 1 && near(foes[1].fx.psn[0].dps, top, 0.01) && taken(1) > 0, 'a second and a half on: its strongest stack jumps to the one 2 m off, as a fresh stack', `${JSON.stringify(sp1)}; f1 ${foes[1].fx?.psn?.length} stack(s) at ${foes[1].fx?.psn?.[0]?.dps.toFixed(1)} dps vs ${top.toFixed(1)}`);
+  run(30); ok(foes[1].fx?.psn?.length === 2 && !foes[2].fx?.psn, 'and again 1.5 s later; the one 6 m off never', `f1 ${foes[1].fx?.psn?.length}, f2 ${foes[2].fx?.psn?.length || 0}`);
+}
 // ---- a dev server's test stock: Mira sells both sockets and every gem for DEV_PRICE gold; a real server sells none of it
 { const T = setup(); const { sim, p } = T; const M = VENDORS.find(v => v.id === 'herbalist'); p.zone = 'town'; p.x = M.x + 1; p.z = M.z; p.gold = 100;
   const POTS = POTION_TIERS.length * 2, list = devStock(), buy = i => sim.handle('p1', { t: 'inv', op: 'buy', v: 'herbalist', i });

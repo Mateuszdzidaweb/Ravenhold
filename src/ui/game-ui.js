@@ -81,7 +81,7 @@ const TREE_ICON = {
   nova: '<circle cx="24" cy="24" r="6" fill="#dce8ee"/><path d="M24 2 V12 M24 36 V46 M2 24 H12 M36 24 H46 M8 8 L15 15 M40 8 L33 15 M8 40 L15 33 M40 40 L33 33" stroke="#dce8ee" stroke-width="3"/>',
   phoenix: '<path d="M4 40 Q16 30 24 32 Q20 22 28 14 Q30 24 36 22 Q34 12 44 6 Q42 22 34 30 Q28 36 18 38Z" fill="#e8823a"/><path d="M14 36 Q22 32 28 30" stroke="#ffd27a" stroke-width="2" fill="none"/>',
   storm: '<path d="M8 18 Q8 8 18 10 Q22 2 32 6 Q42 6 40 16 Q46 22 38 24 H12 Q4 24 8 18Z" fill="#3a4466"/><path d="M22 24 L16 36 L22 36 L18 46 M32 24 L28 32 L33 32 L30 40" stroke="#c8d4ff" stroke-width="2.5" fill="none"/>',
-  bloom: '<path d="M24 24 Q14 4 24 2 Q34 4 24 24 Q44 14 46 24 Q44 34 24 24 Q34 44 24 46 Q14 44 24 24 Q4 34 2 24 Q4 14 24 24Z" fill="#7a8030" stroke="#a6b04a"/><circle cx="24" cy="24" r="5" fill="#9a5aa0"/>',
+  swarm: '<circle cx="24" cy="26" r="7" fill="#5a6424"/><circle cx="12" cy="14" r="3.2" fill="#3e4618"/><circle cx="36" cy="12" r="3.2" fill="#3e4618"/><circle cx="8" cy="30" r="2.6" fill="#3e4618"/><circle cx="40" cy="30" r="2.8" fill="#3e4618"/><circle cx="22" cy="42" r="2.6" fill="#3e4618"/><circle cx="34" cy="40" r="2.4" fill="#3e4618"/><path d="M14 17 L19 21 M34 15 L29 20 M11 29 L17 27 M37 29 L31 27 M23 39 L24 33 M32 38 L29 32" stroke="#a6b04a" stroke-width="1.6"/><circle cx="24" cy="26" r="2.5" fill="#c8e050"/>',   // Plague Swarm (24 Nov 2026): a knot of flies
   blizzard: '<path d="M8 14 Q8 4 18 6 Q24 0 34 4 Q44 6 40 14Z" fill="#46545a"/><path d="M12 20 L8 30 M22 18 L18 30 M32 20 L28 32 M40 18 L36 28 M16 34 L13 42 M28 36 L25 44" stroke="#dce8ee" stroke-width="2"/>',
 };
 const KIND_ICON = { single: 'power', fork: 'power', cone: 'power', pierce: 'power', multishot: 'multi', groundAoe: 'explode', zone: 'rain', buff: 'focus', barrage: 'barrage' };
@@ -95,7 +95,7 @@ export const icon = k => { const P = THEME.id === 'dark' && POTION_ART.exec(k);
   return P ? `<svg class="pot-art" viewBox="0 0 48 48"><image href="/img/potions/${P[1]}_${P[2] || 1}${P[3] || ''}.webp" x="0" y="0" width="48" height="48"/></svg>` : `<svg viewBox="0 0 48 48">${ICON[k] || ''}</svg>`; };
 // skills with a painted icon (15 Nov 2026, the user's art: public/img/skills/<id>.webp, 256 px, transparent); the rest keep
 // their drawn one. Used wherever a skill's icon sits in HTML (the tree, the hotbar, the skill cards, loadouts, drag ghosts)
-const SKILL_ART = new Set(['power', 'explode', 'incend', 'larrow', 'kindle', 'vault', 'multi', 'meteor', 'rod', 'phoenix', 'mark', 'rain', 'orb', 'storm', 'gas', 'venom', 'leech', 'barrage', 'contagion', 'trap', 'bloom', 'ward', 'iceshot', 'nova', 'blizzard']);
+const SKILL_ART = new Set(['power', 'explode', 'incend', 'larrow', 'kindle', 'vault', 'multi', 'meteor', 'rod', 'phoenix', 'mark', 'rain', 'orb', 'storm', 'gas', 'venom', 'leech', 'barrage', 'contagion', 'trap', 'ward', 'iceshot', 'nova', 'blizzard']);   // (Plague Swarm, which replaced Toxic Bloom on 24 Nov 2026, has a drawn icon until it gets painted art; bloom.webp is unused)
 export const skillIcon = s => SKILL_ART.has(s) ? `<img class="skart" src="/img/skills/${s}.webp" alt="" draggable="false">` : icon(s);
 // small line/solid glyphs for the Dark fantasy HUD and windows (inherit currentColor)
 const MI = {
@@ -1072,9 +1072,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // what a skill does at a rank: its damage (or buff) and its area
   const gemsOf = s => gemMods(S.me?.gems?.[s], s);   // the skill's gems' modifiers (shared/gems.js)
   const skillParts = (s, rank) => { const A = ACTIVE[s], G = gemsOf(s), rad = skillRadius(s, rank) == null ? null : +(skillRadius(s, rank) * G.area).toFixed(2);
-    const parts = A.mult ? [`${Math.round(skillMult(s, rank) * G.dmg * 100)}% weapon damage${A.hits ? ` ×${A.hits}` : ''}${A.arrows ? ` per arrow (${A.arrows + G.proj})` : G.proj ? ' per arrow (2)' : ''}`]
+    const parts = A.mult ? [`${Math.round(skillMult(s, rank) * G.dmg * 100)}% weapon damage${A.hits ? ` ×${A.hits}` : ''}${A.arrows ? ` per arrow (${A.arrows + G.proj})` : G.proj ? ' per arrow (2)' : ''}${A.kind === 'swarm' ? ' a bite' : ''}`]
       : Object.entries(A.buff || {}).map(([k, v]) => STAT_LABEL[k](Math.round(v * (1 + A.per * (rank - 1)))));
-    if (rad != null) parts.push(`radius ${rad} m`);
+    if (A.kind === 'swarm') parts.push(`hunts ${+(A.zone.dur * G.zoneDur).toFixed(1)} s`); else if (rad != null) parts.push(`radius ${rad} m`);   // (a Plague Swarm: how long it hunts, not its reach)
     return parts; };
   const skillTip = s => { const A = ACTIVE[s], r = S.me?.skills?.[s] || 0, now = skillParts(s, Math.max(1, r));
     // the next rank (or the first, if not learned yet): only what changes, as "now → next"

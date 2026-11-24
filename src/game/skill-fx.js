@@ -74,7 +74,10 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
           if (e.ret) setTimeout(() => { if (v.zone === game.myZone) game.fx.light.beam(game.headPos(t, 1.2), game.handPos(v), false); }, 160);   // a Return gem: a bolt back
           game.snd.play('thunder', t, { gain: 0.35, rate: 1.6 }); if (mine) game.shake = 0.18; }, 220);
         break; }
-      if (t) { fly(game.headPos(t, 1.2), true); twin(() => game.headPos(t, 1.2)); back(game.headPos(t, 1.2), 220 + game.handPos(v).distanceTo(game.headPos(t, 1.2)) / 32 * 1000 + 60); } break;   // (twin: a Multiply gem's phantom; back: a Return gem's)
+      if (FIRE && near) game.fx.fire.charge(game.handPos(v), 0.22, 20);   // Incendiary Shot (a single burning arrow since 24 Nov 2026): embers pulled into the arrowhead; flames lick up where it strikes
+      if (t) { const then = FIRE && near ? () => { if (v.zone === game.myZone) { game.fx.fire.hit(game.headPos(t, 1.0), true); game.snd.play('fire', t, { gain: 0.45, rate: 1.3 }); } }
+          : el === 'poison' && A.imbue?.infect && near ? () => { if (v.zone !== game.myZone) return; const p = game.headPos(t, 1.0).clone(); game.fx.rotBurst(p, 3); game.fx.shock(game.headPos(t, 0), 1.8, 0x9ab040); game.snd.play('poison', t, { gain: 0.6, rate: 0.9 }); } : null;   // Contagion Shot (24 Nov 2026): spores burst off the hit, a ring of poison at its feet (the infection's own burst comes with the 'fx' event)
+        fly(game.headPos(t, 1.2), true, then); twin(() => game.headPos(t, 1.2)); back(game.headPos(t, 1.2), 220 + game.handPos(v).distanceTo(game.headPos(t, 1.2)) / 32 * 1000 + 60); } break;   // (twin: a Multiply gem's phantom; back: a Return gem's)
     case 'cone': if (t) { const to = game.headPos(t, 1.2);
       const shardsAt = game.DARK && el === 'frost' ? () => { if (v.zone !== game.myZone) return; const dir = to.clone().sub(game.handPos(v)).setY(0).normalize(); game.fx.frost.burst(to, 9, 0.9);
           game.fx.frost.shards(to, dir, A.reach, A.cone ?? 0.5, 30, A.burst ? 22 : 0, A.burst); game.fx.frost.decal(to, 1.8, 2.5); game.snd.play('shatter', t, { gain: 0.75 }); }   // the fan on behind, and the burst all round it (one mesh)
@@ -134,7 +137,9 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         if (game.DARK && el === 'frost' && near) game.fx.frost.coldRelease(from, to.clone().sub(from).setY(0).normalize(), 4);
         if (game.DARK && el === 'frost' && near) { const last = i === nA - 1; setTimeout(() => { if (v.zone !== game.myZone) return; if (last) { game.fx.frost.burst(to, 8, 0.9); game.fx.frost.decal(to, 1.6, 2.5); game.snd.play('freeze', tt, { gain: 0.6, rate: 1.2 }); } else game.snd.play('shatter', tt, { gain: 0.3, rate: 1.3 + Math.random() * 0.3 }); }, game.handPos(v).distanceTo(to) / 32 * 1000); } }, 140 + i * 90); break;   // (after the draw)
     case 'groundAoe': if (!at) break;
-      if (A.hits > 1) { anim('rain'); game.fx.rain(at, A.radius, A.hits, col, el); break; }
+      if (A.hits > 1) { anim('rain');   // Toxic Rain (24 Nov 2026, the user: a nicer effect): the arrow shot at the sky, a sickly cloud gathering over the spot, and each wave of arrows drawn as the server announces it ('wave' events, events.js: fx.rainWave), so a Downpour gem's waves follow the enemy
+        if (near) { const h = game.handPos(v).clone(); setTimeout(() => { if (v.zone === game.myZone) game.fx.arrow(h, h.clone().add(new THREE.Vector3(0.5, 9, 0.3)), true, col, el); }, 150); setTimeout(() => { if (v.zone === game.myZone) game.fx.toxicCloud(at); }, 380); }
+        break; }
       if (FIRE && A.big && A.delay) { anim('rain');   // Meteor Arrow: an arrow loosed at the sky, a circle burning on the spot, a meteor crashing into it
         const pts = e.pts?.length ? e.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)) : [at], rM = e.pts?.length ? A.radius * SHOWER.r : A.radius;   // a Shower gem (shared/gems.js): several smaller meteors, one after another (pts from the server)
         if (near) { const h = game.handPos(v); setTimeout(() => game.fx.arrow(h, h.clone().add(new THREE.Vector3(0.6, 9, 0.4)), true, col, el), 150); pts.forEach((q, i) => setTimeout(() => { if (v.zone === game.myZone) game.fx.fire.meteor(q, A.delay, rM); }, i * SHOWER.gap * 1000)); }
@@ -152,9 +157,15 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         if (near) { game.snd.play('icecast', v, { gain: 0.5, rate: 1.2 }); setTimeout(() => { if (v.zone !== game.myZone) return; game.fx.frost.throwTrap(game.handPos(v), at.clone().setY(0.05), 0.42);
           setTimeout(() => { if (v.zone !== game.myZone) return; game.snd.play('thunk', at, { gain: 0.7 }); game.snd.play('icecrack', at, { gain: 0.5, rate: 1.4 }); }, 420); }, 300); }
       } else if (A.zone?.k === 'blizzard' && game.DARK && el === 'frost') {   // Blizzard: both arms hurl an orb of ice at the sky; it bursts into the storm cloud
+        // (made more of 24 Nov 2026, the user: a nicer animation and effect) the cold gathers between his hands as he winds up, snow spirals up
+        // round him, a puff of cold is thrown up with the orb, and the orb bursts into a crown of crystals in the sky as the cloud forms; the
+        // storm itself (effects.js tickZones): a gust rolling out and a ring of ice crystals at its edge as it opens, snow spiralling in and up,
+        // gusts tearing round it, heavy ice bolts bursting into crystals where they strike, the cloud lit from inside, and a last gust as it dies
         if (!v.c.skill?.('blizzard')) anim('rain');
-        if (near) { game.snd.play('icecast', v, { gain: 0.8, rate: 0.8 }); setTimeout(() => { if (v.zone !== game.myZone) return;
-          game.fx.frost.orb(game.headPos(v, 1.3), at.clone().setY(6.8), 0.7, () => { if (v.zone !== game.myZone) return; game.snd.play('icecrack', at, { gain: 0.9, far: 45 }); game.snd.play('gale', at, { gain: 0.9, far: 45 }); if (mine) game.shake = 0.25; }); }, 500); }
+        if (near) { const F = game.fx.frost; game.snd.play('icecast', v, { gain: 0.8, rate: 0.8 }); F.charge(game.headPos(v, 1.3), 0.5); setTimeout(() => { if (v.zone === game.myZone) F.charge(game.headPos(v, 1.5), 0.25); }, 250);
+          for (let i = 0; i < 16; i++) { const a = i * 0.4, rr = 0.6 + i * 0.03; game.fx.norm.spawn(v.x + Math.cos(a) * rr, 0.1 + i * 0.1, v.z + Math.sin(a) * rr, -Math.sin(a) * 2.2, 1.6, Math.cos(a) * 2.2, 0.5 + Math.random() * 0.2, 0.08, 0.03, [0.9, 0.94, 0.97, 0.85], [0.85, 0.9, 0.95, 0]); }
+          setTimeout(() => { if (v.zone !== game.myZone) return; F.coldRelease(game.headPos(v, 1.5), new THREE.Vector3(0, 1, 0), 10);
+          F.orb(game.headPos(v, 1.3), at.clone().setY(6.8), 0.7, () => { if (v.zone !== game.myZone) return; F.burst(at.clone().setY(6.8), 10, 1.4, 1.1); game.snd.play('icecrack', at, { gain: 0.9, far: 45 }); game.snd.play('gale', at, { gain: 0.9, far: 45 }); if (mine) game.shake = 0.25; }); }, 500); }
       } else if (A.zone?.k === 'rod' && LIGHT) {   // Storm Rod: lightning gathers in his hand, he hurls a crackling iron rod like a javelin, and the sky finds it where it lands
         if (!v.c.skill?.('rod')) bowAnim();
         if (near) { game.fx.light.charge(rhand(), 0.3, 0.8);
@@ -177,6 +188,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       game.fx.aura(here, col); break;
     case 'vault': v.c.skill?.('leap'); if (FIRE) { if (near) { game.fx.fire.launch(here); if (e.comet) { const F = game.fx.fire; F._run(null, 0.55, () => { if (v.zone === game.myZone) F.trail(game.headPos(v, 0.9)); }); F.embers({ x: here.x, y: 0.5, z: here.z }, 20, 3, 4); } } break; }   // a Comet gem (24 Nov 2026): he trails flame through the leap, embers off the launch
       game.fx.boom(here, col); break; // the fire left behind comes as a zone
+    case 'swarm': anim('power'); if (t) { const to = game.headPos(t, 1.0).clone(); fly(to, true, () => { if (v.zone !== game.myZone) return; game.fx.swarmBurst(to); game.snd.play('poison', t, { gain: 0.7, rate: 0.6 }); }); } break;   // Plague Swarm (24 Nov 2026): the arrow carries the swarm to its prey and bursts into flies on it (the swarm itself is a zone, effects.js)
     case 'orb': if (LIGHT) { if (!v.c.skill?.('orb')) anim('power');   // Ball Lightning: it gathers between his hands and he pushes it off (the orb: a zone, lightning.js, gathering for 0.45 s)
         if (near) setTimeout(() => { if (v.zone !== game.myZone) return; game.snd.play('zap', v, { gain: 0.7, rate: 0.75 }); game.snd.play('magic', v, { rate: 1.4, gain: 0.35 }); }, 450); break; }
       anim('power'); break; // the orb itself comes as a zone

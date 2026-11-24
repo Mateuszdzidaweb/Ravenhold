@@ -25,7 +25,7 @@ function fight(s, lvl, rank, pack) {
     Object.assign(e, { x: p.x + d0 + (i % 2) * 1.1, z: p.z + Math.floor(i / 2) * 1.1, hp: 1e6, maxHp: 1e6, aggro: null, atkCd: 99, wanderT: 99, returning: false });
     e.home = { x: e.x, z: e.z }; sim.ents.set(e.id, e); foes.push(e);
   }
-  let frozen = 0, chilled = 0, weak = 0;
+  let frozen = 0, chilled = 0;
   for (let i = 0; i < SECONDS / TICK; i++) {
     p.hp = p.maxHp;
     for (const f of foes) { f.atkCd = 99; f.aggro = null; f.path = []; f.wanderT = 99; f.returning = false; f.x = f.home.x; f.z = f.home.z; }
@@ -37,14 +37,15 @@ function fight(s, lvl, rank, pack) {
       if (S.kind === 'vault') { sim.tick(TICK); p.leap = null; p.x = away.x + 8; } // and come back, so the next vault starts by the pack again
     } else if (!p.target && !p.skill) sim.handle('p1', { t: 'attack', id: foes[0].id });
     sim.tick(TICK); sim.snapshot();
-    for (const f of foes) { if (f.fx?.frz > 0) frozen += TICK; else if (f.fx?.chill) chilled += TICK * f.fx.chill.k; if (f.fx?.weak > 0) weak += TICK; }
+    for (const f of foes) { if (f.fx?.frz > 0) frozen += TICK; else if (f.fx?.chill) chilled += TICK * f.fx.chill.k; }
   }
-  return { dmg: foes.reduce((a, f) => a + (1e6 - f.hp), 0) / SECONDS, frozen, chilled, weak };
+  return { dmg: foes.reduce((a, f) => a + (1e6 - f.hp), 0) / SECONDS, frozen, chilled };
 }
 
-const avg = (s, lvl, rank, pack) => { const r = { dmg: 0, frozen: 0, chilled: 0, weak: 0 }; for (let i = 0; i < RUNS; i++) { const f = fight(s, lvl, rank, pack); for (const k in r) r[k] += f[k] / RUNS; } return r; };
+const avg = (s, lvl, rank, pack) => { const r = { dmg: 0, frozen: 0, chilled: 0 }; for (let i = 0; i < RUNS; i++) { const f = fight(s, lvl, rank, pack); for (const k in r) r[k] += f[k] / RUNS; } return r; };
 // Seconds of control are worth damage: a frozen enemy for a second is worth about a second of its
 // damage not taken; valued here as 60% of the archer's own basic damage per second, chill pro rata.
+// (Toxic Bloom's Weak counted a fifth until 24 Nov 2026, when Plague Swarm replaced it.)
 const out = [];
 for (const L of PATH_LEVELS) {
   const lvl = Math.max(L, Math.min(20, L + 2)), base = avg('power', lvl, 1, false).dmg;
@@ -54,7 +55,7 @@ for (const L of PATH_LEVELS) {
     const s = PATHS[L][el];
     for (const rank of [1, Math.min(maxRank(s), 1 + lvl - L)]) {
       const one = avg(s, lvl, rank, false), four = avg(s, lvl, rank, true);
-      const control = (four.frozen + four.chilled + four.weak * 0.2) / SECONDS * base * 0.6;
+      const control = (four.frozen + four.chilled) / SECONDS * base * 0.6;
       const score = (one.dmg + four.dmg) / 2 + control;
       out.push({ L, s, rank, score });
       console.log(ACTIVE[s].name.padEnd(18), String(rank).padStart(4), one.dmg.toFixed(1).padStart(7), four.dmg.toFixed(1).padStart(7), control.toFixed(1).padStart(8), score.toFixed(1).padStart(7));

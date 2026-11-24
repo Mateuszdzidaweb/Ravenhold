@@ -366,7 +366,13 @@ export class Effects {
   zoneStart(id, k, x, z, r, dur, vx = 0, vz = 0, fo = null, sg = 0, kid = 0) {   // fo: the entity it follows (a Mantle gem's Blizzard: tickZones moves it); sg: a Singularity gem's reach round a Ball Lightning (motes drawn in, a halo); kid: a Miasma gem's cloud out of a death
     let mesh = null, halo = null;
     if (k === 'gas' && kid) { const p = { x, y: 0.7, z }; this.rotBurst(p, 4); this.shock({ x, z }, r, 0xa6b04a); for (let i = 0; i < 14; i++) this.norm.spawn(x, 0.5, z, R(-1.5, 1.5), R(0.3, 1.2), R(-1.5, 1.5), R(1.2, 2), R(0.6, 0.9), R(1.4, 2), [0.48, 0.52, 0.2, 0.4], [0.4, 0.44, 0.16, 0], 0, 1); }   // the body bursts into the cloud (24 Nov 2026)
+    else if (k === 'gas' && DARK) {   // Gas Arrow landing (24 Nov 2026, the user: the cloud was barely visible): the gas billows out from the spot in a ring of thick puffs, a ring on the ground, a sickly flash, spores thrown up
+      this.shock({ x, z }, r, 0xa6b04a); for (let i = 0; i < 26; i++) { const a = i / 26 * 6.28 + R(-0.1, 0.1), sp = r / R(0.5, 0.8); this.norm.spawn(x + Math.cos(a) * 0.3, R(0.2, 0.8), z + Math.sin(a) * 0.3, Math.cos(a) * sp, R(0.1, 0.5), Math.sin(a) * sp, R(1.2, 1.8), R(0.7, 1), R(1.8, 2.6), [0.5, 0.58, 0.2, 0.5], [0.4, 0.46, 0.16, 0], 0, 2.2); }
+      for (let i = 0; i < 18; i++) this.add.spawn(x, 0.4, z, R(-2.5, 2.5), R(1, 3.5), R(-2.5, 2.5), R(0.4, 0.8), R(0.06, 0.1), 0.02, [0.7, 0.95, 0.3, 0.9], [0.4, 0.7, 0.15, 0], 3);
+      this.flash.color.set(0x8ab040); this.flash.position.set(x, 1, z); this.flash.intensity = Math.max(this.flash.intensity, 16); }
     if (k === 'fire' && DARK) this.fire.scorch({ x, z }, r * 1.05, dur + 1, 1.1);   // burnt ground; the flames come in tickZones
+    else if (k === 'glacial' && DARK) { this.frost.decal({ x, z }, r, dur + 0.6); this.frost.flash(new THREE.Vector3(x, 0.5, z), 12);   // Frost Trap's frozen ground (24 Nov 2026): rime the trap's size for as long as it lasts (frost.js decal); glints and frost motes in tickZones
+    } else if (k === 'gas' && DARK) { mesh = new THREE.Mesh(new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4a6618, transparent: true, opacity: 0, depthWrite: false })); mesh.position.set(x, 0.035, z); this.scene.add(mesh); }   // the ground under the cloud stained green (24 Nov 2026)
     else if (k === 'glacial' || k === 'blizzard' || k === 'fire') { // a disc on the ground: rime for frost, scorch for fire
       const col = k === 'fire' ? 0x1a0e08 : 0xb8ccd6;
       mesh = new THREE.Mesh(new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false }));
@@ -389,7 +395,7 @@ export class Effects {
     // which is before the hurled rod lands (lightning.throwRod, 0.74 s): it shows when that lands; 0.9 s if no throw was seen)
     if (DARK && (k === 'trap' || k === 'blizzard' || k === 'rod' || k === 'ballista')) { showAt = k === 'trap' ? 0.72 : k === 'rod' ? 0.9 : k === 'ballista' ? 0.35 : 1.2; for (const o of [mesh, cloud, hail]) if (o) o.visible = false; }   // (a ballista: while he crouches to set it)
     if (sg && DARK) { halo = new THREE.Mesh(PRING, new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7a5cff).multiplyScalar(1.6), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); halo.userData.sharedGeo = true; halo.scale.setScalar(0.9); halo.position.set(x, 1.1, z); this.scene.add(halo); }   // a Singularity's halo: a tilted violet ring turning round the ball
-    (this.zones ||= new Map()).set(id, { k, x, z, r, t: 0, dur, mesh, vx, vz, cloud, hail, showAt, x0: x, z0: z, fo, sg, halo });
+    (this.zones ||= new Map()).set(id, { k, x, z, r, t: 0, dur, mesh, vx, vz, cloud, hail, showAt, x0: x, z0: z, fo, sg, halo, tx: x, tz: z });   // tx, tz: where the server last said a moving zone is (a Plague Swarm: zoneMove)
   }
   // a Ballista gem's turret (shared/gems.js): three iron legs, a wooden stock across the top with a steel bow at its head and a
   // bolt in the groove. One at a time, so its shapes are its own, freed with it. It drops in over a quarter second (24 Nov 2026,
@@ -414,9 +420,36 @@ export class Effects {
     g.userData.dispose = () => { for (const geo of [legGeo, headGeo, stockGeo, bowGeo, boltGeo]) geo.dispose(); wood.dispose(); iron.dispose(); };
     return g;
   }
+  // a moving zone (a Plague Swarm, 24 Nov 2026): the server says where it is ('zmove'); tickZones eases it there
+  zoneMove(id, x, z) { const Z = this.zones?.get(id); if (Z) { Z.tx = x; Z.tz = z; } }
+  // a Minefield gem's mine re-arming after it sprang (24 Nov 2026): its rune dims and its crystals are gone for secs s, then they grow back (tickZones)
+  zoneRearm(id, secs) { const Z = this.zones?.get(id); if (Z && Z.k === 'trap') { Z.rearmT = secs; Z.mesh?.userData.arm?.(0); } }
+  // a wave of Toxic Rain (24 Nov 2026, the user: a nicer effect; drawn from the server's 'wave' events, which come WAVE_LEAD s before the wave
+  // lands): fourteen tainted arrows out of the sky over the spot, and as they land a ring of poison over the ground, mist rolling up and drips
+  rainWave(pos, radius, col = 0xa6b04a, el = 'poison') {
+    for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * radius;
+      const to = new THREE.Vector3(pos.x + Math.cos(a) * r, 0.05, pos.z + Math.sin(a) * r), from = to.clone().add(new THREE.Vector3(R(-1, 1), 9, R(-1, 1)));
+      setTimeout(() => this.arrow(from, to, false, col, el), Math.random() * 120); }
+    const at = pos.clone(); setTimeout(() => { this.shock(at, radius, 0x8ab040);
+      for (let i = 0; i < 16; i++) { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * radius; this.norm.spawn(at.x + Math.cos(a) * d, 0.15, at.z + Math.sin(a) * d, R(-0.2, 0.2), R(0.4, 0.9), R(-0.2, 0.2), R(1, 1.6), R(0.5, 0.8), R(1.2, 1.8), [0.5, 0.58, 0.2, 0.4], [0.4, 0.46, 0.16, 0], 0, 1.5); }
+      for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * radius; this.add.spawn(at.x + Math.cos(a) * d, R(0.6, 1.6), at.z + Math.sin(a) * d, 0, R(-1.5, -0.6), 0, R(0.4, 0.7), R(0.05, 0.09), 0.02, [0.7, 0.95, 0.3, 0.9], [0.4, 0.7, 0.15, 0], 5); } }, 300);
+  }
+  // Toxic Rain's cloud (24 Nov 2026): a sickly cloud gathering over the spot while the arrow climbs, hanging there through the waves
+  toxicCloud(pos) {
+    for (let i = 0; i < 18; i++) { const a = Math.random() * 6.28, d = R(0, 2.5); this.norm.spawn(pos.x + Math.cos(a) * d, R(6.5, 8.5), pos.z + Math.sin(a) * d, Math.cos(a) * 0.6, R(-0.1, 0.1), Math.sin(a) * 0.6, R(2.2, 3.2), R(1.4, 2.2), R(2.6, 3.6), [0.26, 0.32, 0.12, 0.55], [0.3, 0.36, 0.14, 0], 0, 0.8); }
+    for (let i = 0; i < 10; i++) this.add.spawn(pos.x + R(-2, 2), R(6, 8), pos.z + R(-2, 2), 0, R(-0.3, 0.2), 0, R(0.8, 1.4), R(0.08, 0.14), 0.03, [0.6, 0.9, 0.25, 0.7], [0.4, 0.7, 0.15, 0]);
+  }
+  // Plague Swarm loosed (24 Nov 2026): the arrow bursts into flies on the target, a puff of sick air with them
+  swarmBurst(p) {
+    for (let i = 0; i < 30; i++) this.norm.spawn(p.x, p.y, p.z, R(-3, 3), R(-1, 2.5), R(-3, 3), R(0.3, 0.6), R(0.05, 0.08), 0.03, [0.1, 0.12, 0.04, 1], [0.08, 0.1, 0.03, 0], 1);
+    for (let i = 0; i < 6; i++) this.norm.spawn(p.x, p.y, p.z, R(-0.8, 0.8), R(0.2, 0.8), R(-0.8, 0.8), R(0.8, 1.2), R(0.4, 0.6), R(1, 1.4), [0.36, 0.46, 0.14, 0.4], [0.3, 0.4, 0.12, 0], 0, 1);
+    this.rotBurst(p, 3); this.flash.color.set(0x8ab040); this.flash.position.copy(p); this.flash.intensity = Math.max(this.flash.intensity, 12);
+  }
   zoneEnd(id) {
     const Z = this.zones?.get(id); if (!Z) return;
     if (Z.k === 'orb' && DARK && Z.mesh) this.light.pop(Z.mesh.position);   // Ball Lightning bursts
+    if (Z.k === 'blizzard' && DARK && Z.t >= Z.showAt) { this.frost.wave({ x: Z.x, z: Z.z }, Z.r * 0.8, 0.5); }   // the storm blows itself out with a last gust (24 Nov 2026)
+    if (Z.k === 'swarm') { const y = 1.0; for (let i = 0; i < 24; i++) this.norm.spawn(Z.x, y, Z.z, R(-3, 3), R(0.5, 3), R(-3, 3), R(0.4, 0.8), R(0.05, 0.08), 0.03, [0.1, 0.12, 0.04, 1], [0.08, 0.1, 0.03, 0], 0.5); }   // the flies scatter
     for (const o of [Z.mesh, Z.cloud, Z.hail]) if (o) { this.scene.remove(o); if (o.userData.dispose) o.userData.dispose(); else { o.geometry?.dispose(); o.material?.dispose(); } }
     if (Z.halo) { this.scene.remove(Z.halo); Z.halo.material.dispose(); }
     this.zones.delete(id);
@@ -440,23 +473,41 @@ export class Effects {
         if ((Z.sgT = (Z.sgT || 0) + dt) >= 0.3) { Z.sgT = 0; const a = Math.random() * 6.28, d = Z.sg * (0.7 + Math.random() * 0.3); this.streak(new THREE.Vector3(Z.x + Math.cos(a) * d, 0.5 + Math.random() * 0.8, Z.z + Math.sin(a) * d), new THREE.Vector3(Z.x, oy, Z.z), 0xb0a0ff, false); }
         if (Z.halo) { Z.halo.position.set(Z.x, oy, Z.z); Z.halo.rotation.set(1.1 + 0.3 * Math.sin(Z.t * 2.1), Z.t * 2.4, 0); Z.halo.scale.setScalar(0.8 + 0.12 * Math.sin(Z.t * 7)); Z.halo.material.opacity = 0.45 * Math.min(1, (Z.dur - Z.t) * 3); } }
       const on = rate => Math.random() < rate * dt * Z.r, pt = () => { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * Z.r; return [Z.x + Math.cos(a) * d, Z.z + Math.sin(a) * d]; };
-      if (Z.showAt) { const show = Z.t >= Z.showAt; for (const o of [Z.mesh, Z.cloud, Z.hail]) if (o && o.visible !== show) { o.visible = show; if (show && Z.k === 'trap') this.frost.decal({ x: Z.x, z: Z.z }, 1.2, 1.5); } }
+      if (Z.showAt) { const show = Z.t >= Z.showAt; for (const o of [Z.mesh, Z.cloud, Z.hail]) if (o && o.visible !== show) { o.visible = show; if (show && Z.k === 'trap') this.frost.decal({ x: Z.x, z: Z.z }, 1.2, 1.5);
+        if (show && Z.k === 'blizzard' && DARK && !Z.opened) { Z.opened = 1; this.frost.wave({ x: Z.x, z: Z.z }, Z.r, 0.6); if (!Z.fo) this.frost.spikes({ x: Z.x, z: Z.z }, Z.r * 0.95, 8, 1, Math.max(1.5, Z.dur - Z.t)); Z.cloud?.userData.flash?.(); } } }   // the storm opens (24 Nov 2026): a gust of frost rolls out over the ground and a ring of ice crystals grows at its edge for as long as it rages (not round one that moves with its archer)
       const fade = Math.max(0, Math.min(1, (Z.t - Z.showAt) * 1.5, (Z.dur - Z.t) * 1.5));
       Z.mesh?.userData.tick?.(Z.t, dt); Z.cloud?.userData.tick(Z.t, fade); Z.hail?.userData.tick(dt, fade);
-      if (Z.mesh?.material?.opacity != null && Z.k !== 'rod') Z.mesh.material.opacity = Math.min(1, Z.t * 3, (Z.dur - Z.t) * 2) * (Z.k === 'fire' ? 0.55 : 0.35);
+      if (Z.mesh?.material?.opacity != null && Z.k !== 'rod') Z.mesh.material.opacity = Math.min(1, Z.t * 3, (Z.dur - Z.t) * 2) * (Z.k === 'fire' ? 0.55 : Z.k === 'gas' ? 0.28 : 0.35);
       if (Z.k === 'fire' && DARK) this.fire.ground(Z.x, Z.z, Z.r, dt, Math.max(0, Math.min(1, Z.t * 3, (Z.dur - Z.t) * 1.5)));   // flames through it, a wall of flame round the rim
       else if (Z.k === 'fire') { if (on(14)) { const [x, z] = pt(); this.add.spawn(x, 0.1, z, R(-0.1, 0.1), R(1, 2), R(-0.1, 0.1), R(0.35, 0.7), R(0.4, 0.7), 0.08, [1, 0.6, 0.2, 0.9], [0.9, 0.15, 0.02, 0]); }
         if (on(2)) { const [x, z] = pt(); this.norm.spawn(x, 0.8, z, R(-0.2, 0.2), R(0.5, 1), R(-0.2, 0.2), R(1.5, 2.5), 0.5, 1.6, [0.2, 0.18, 0.16, 0.35], [0.3, 0.3, 0.3, 0], -0.05, 0.4); }
         if (Math.random() < dt * 8) { this.flash.color.set(0xff8a3a); this.flash.position.set(Z.x, 1, Z.z); this.flash.intensity = Math.max(this.flash.intensity, 10); } }
+      else if (Z.k === 'gas' && DARK) {   // the cloud (24 Nov 2026, the user: barely visible): thick puffs rolling through it, brighter and denser than before, glowing spores drifting in it and bubbles rising off the ground
+        if (on(9)) { const [x, z] = pt(); this.norm.spawn(x, R(0.2, 1.1), z, R(-0.35, 0.35), R(0.05, 0.3), R(-0.35, 0.35), R(1.6, 2.6), R(1, 1.4), R(1.9, 2.6), [0.5, 0.58, 0.2, 0.5], [0.42, 0.48, 0.16, 0], 0, 0.6); }
+        if (on(5)) { const [x, z] = pt(); this.add.spawn(x, R(0.3, 1.6), z, R(-0.3, 0.3), R(-0.1, 0.2), R(-0.3, 0.3), R(0.8, 1.4), R(0.06, 0.11), 0.03, [0.68, 0.92, 0.28, 0.7], [0.4, 0.7, 0.15, 0]); }
+        if (on(2.5)) { const [x, z] = pt(); this.add.spawn(x, 0.1, z, 0, R(0.6, 1.1), 0, R(0.5, 0.9), 0.05, 0.14, [0.75, 0.95, 0.35, 0.8], [0.5, 0.75, 0.2, 0], 0); }
+        if (Math.random() < dt * 5) { this.flash.color.set(0x7aa030); this.flash.position.set(Z.x, 0.9, Z.z); this.flash.intensity = Math.max(this.flash.intensity, 6); } }
       else if (Z.k === 'gas') { if (on(4)) { const [x, z] = pt(); this.norm.spawn(x, R(0.2, 0.9), z, R(-0.3, 0.3), R(0, 0.25), R(-0.3, 0.3), R(1.4, 2.4), R(0.8, 1.2), R(1.6, 2.2), [0.48, 0.52, 0.2, 0.32], [0.4, 0.44, 0.16, 0], 0, 0.6); } }
-      else if (Z.k === 'glacial') { if (on(6)) { const [x, z] = pt(); this.norm.spawn(x, 0.1, z, R(-0.1, 0.1), R(0.1, 0.4), R(-0.1, 0.1), R(1, 1.8), 0.35, 0.9, [0.84, 0.9, 0.93, 0.4], [0.8, 0.86, 0.9, 0], 0, 0.5); } }
+      else if (Z.k === 'glacial') { if (on(6)) { const [x, z] = pt(); this.norm.spawn(x, 0.1, z, R(-0.1, 0.1), R(0.1, 0.4), R(-0.1, 0.1), R(1, 1.8), 0.35, 0.9, [0.84, 0.9, 0.93, 0.4], [0.8, 0.86, 0.9, 0], 0, 0.5); }
+        if (DARK && on(3)) { const [x, z] = pt(); this.add.spawn(x, 0.08, z, 0, R(0.2, 0.5), 0, R(0.3, 0.5), R(0.05, 0.09), 0.02, [0.85, 0.94, 1, 0.9], [0.6, 0.8, 1, 0]); } }   // Frost Trap's frozen ground (24 Nov 2026): ice glinting off it
+      else if (Z.k === 'swarm') {   // Plague Swarm (24 Nov 2026): a knot of flies, dark specks whirling tight round a heart of sick green haze, glints in it; it eases to wherever the server last said it is (zoneMove)
+        const k = 1 - Math.exp(-9 * dt); Z.x += (Z.tx - Z.x) * k; Z.z += (Z.tz - Z.z) * k; const y = 1.0 + 0.15 * Math.sin(Z.t * 5), end = Math.min(1, (Z.dur - Z.t) * 2);
+        for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28, rr = R(0.15, 0.65), sp = R(1.5, 3.5); this.norm.spawn(Z.x + Math.cos(a) * rr, y + R(-0.4, 0.4), Z.z + Math.sin(a) * rr, -Math.sin(a) * sp + R(-0.8, 0.8), R(-0.6, 0.6), Math.cos(a) * sp + R(-0.8, 0.8), R(0.14, 0.26), R(0.07, 0.11), 0.04, [0.2, 0.24, 0.08, end], [0.14, 0.18, 0.06, 0]); }   // (olive, not black: black specks vanish against the ground)
+        if (Math.random() < dt * 14) this.norm.spawn(Z.x + R(-0.2, 0.2), y + R(-0.2, 0.2), Z.z + R(-0.2, 0.2), 0, 0.15, 0, 0.45, 0.3, 0.55, [0.34, 0.46, 0.14, 0.16 * end], [0.3, 0.4, 0.12, 0], 0, 1);
+        if (Math.random() < dt * 6) this.add.spawn(Z.x + R(-0.4, 0.4), y + R(-0.3, 0.4), Z.z + R(-0.4, 0.4), R(-0.5, 0.5), 0.3, R(-0.5, 0.5), 0.3, 0.06, 0.02, [0.7, 0.95, 0.3, 0.9], [0.4, 0.7, 0.2, 0]); }
       else if (Z.k === 'blizzard' && Z.t >= Z.showAt) { if (on(16)) { const [x, z] = pt(); this.norm.spawn(x, R(3, 5), z, R(-1.5, -0.5), R(-3, -2), R(-0.5, 0.5), R(1.2, 1.8), R(0.05, 0.1), 0.05, [0.9, 0.94, 0.96, 0.85], [0.85, 0.9, 0.94, 0]); }
-        if (Math.random() < dt * (DARK ? 6 : 2.5)) { const [x, z] = pt(); this.arrow(new THREE.Vector3(x - 1, 7, z), new THREE.Vector3(x, 0.05, z), false, 0xd4e4ec, DARK ? 'frost' : null); }   // ice arrows out of the cloud, bursting where they land
-        if (DARK && on(10)) { const a = Z.t * 2 + Math.random() * 6.28, d = Math.random() * Z.r; this.norm.spawn(Z.x + Math.cos(a) * d, R(0.3, 2.5), Z.z + Math.sin(a) * d, -Math.sin(a) * 3, R(-0.3, 0.3), Math.cos(a) * 3, R(0.8, 1.4), R(0.08, 0.14), 0.05, [0.92, 0.95, 0.97, 0.8], [0.88, 0.92, 0.95, 0]); } }   // snow whirling round
+        if (Math.random() < dt * (DARK ? 4 : 2.5)) { const [x, z] = pt(); this.arrow(new THREE.Vector3(x - 1, 7, z), new THREE.Vector3(x, 0.05, z), false, 0xd4e4ec, DARK ? 'frost' : null); }   // ice arrows out of the cloud, bursting where they land
+        if (DARK && on(14)) { const a = Z.t * 2 + Math.random() * 6.28, d = R(0.3, 1) * Z.r, sp = 2.2 + 2.5 * (1 - d / Z.r); this.norm.spawn(Z.x + Math.cos(a) * d, R(0.2, 2.8), Z.z + Math.sin(a) * d, -Math.sin(a) * sp - Math.cos(a) * 0.8, R(0.3, 1.2), Math.cos(a) * sp - Math.sin(a) * 0.8, R(0.8, 1.4), R(0.08, 0.14), 0.05, [0.92, 0.95, 0.97, 0.8], [0.88, 0.92, 0.95, 0]); }   // snow whirling round, faster near the eye and drawn in and up: the storm's spiral (24 Nov 2026)
+        if (DARK && Z.t >= Z.showAt) {   // (24 Nov 2026, the user: a nicer Blizzard) gusts: a streak of pale motes tearing round the edge every third of a second; ice bolts: every half second a heavy ice arrow out of the cloud that bursts into crystals where it strikes; and the cloud lit from inside with each flash of the hail
+          if ((Z.gustT = (Z.gustT || 0) + dt) >= 0.33) { Z.gustT = 0; const a0 = Math.random() * 6.28, d = Z.r * R(0.7, 1), y = R(0.3, 1.6); for (let i = 0; i < 12; i++) { const a = a0 + i * 0.09; this.add.spawn(Z.x + Math.cos(a) * d, y + R(-0.1, 0.1), Z.z + Math.sin(a) * d, -Math.sin(a) * 7, R(0.2, 0.6), Math.cos(a) * 7, R(0.25, 0.4), R(0.07, 0.11), 0.02, [0.85, 0.93, 1, 0.9], [0.7, 0.85, 1, 0]); } }
+          if ((Z.boltT = (Z.boltT || 0) + dt) >= 0.5 && Z.t < Z.dur - 0.4) { Z.boltT = 0; const [x, z] = pt(), to = new THREE.Vector3(x, 0.05, z); this.arrow(new THREE.Vector3(x + R(-1.5, 1.5), 7, z + R(-1.5, 1.5)), to, true, 0xd4e4ec, 'frost', { speed: 30 });
+            setTimeout(() => { if (this.zones?.get(id) === Z) { this.frost.burst(to.clone().setY(0.25), 5, 0.6, 0.7); this.frost.decal(to, 0.8, 1.4); } }, 7 / 30 * 1000); Z.cloud?.userData.flash?.(); }
+          if ((Z.flT = (Z.flT || 0) + dt) >= 0.5) { Z.flT = 0; if (Math.random() < 0.5) Z.cloud?.userData.flash?.(); } } }   // snow whirling round
       else if (Z.k === 'orb' && DARK) { this.flash.color.set(0x8aa4ff); this.flash.position.copy(Z.mesh.position); this.flash.intensity = Math.max(this.flash.intensity, 14); }
       else if (Z.k === 'orb') { for (let i = 0; i < 3; i++) this.add.spawn(Z.x + R(-0.2, 0.2), 1.1 + R(-0.2, 0.2), Z.z + R(-0.2, 0.2), R(-1.5, 1.5), R(-1, 1.5), R(-1.5, 1.5), R(0.1, 0.25), 0.12, 0.02, [0.85, 0.9, 1, 1], [0.5, 0.6, 1, 0]);
         this.flash.color.set(0x8aa4ff); this.flash.position.set(Z.x, 1.2, Z.z); this.flash.intensity = Math.max(this.flash.intensity, 14); }
       else if (Z.k === 'trap') { if (Math.random() < dt * 3) this.norm.spawn(Z.x + R(-0.4, 0.4), 0.1, Z.z + R(-0.4, 0.4), 0, R(0.1, 0.3), 0, R(0.8, 1.3), 0.2, 0.5, [0.84, 0.9, 0.93, 0.5], [0.8, 0.86, 0.9, 0]);
+        if (Z.rearmT > 0 && (Z.rearmT -= dt) <= 0) { Z.rearmT = 0; Z.mesh?.userData.arm?.(1); if (DARK) { this.frost.burst(new THREE.Vector3(Z.x, 0.3, Z.z), 6, 0.6); this.frost.decal({ x: Z.x, z: Z.z }, 1.1, 1.4); } }   // a Minefield gem's mine armed again (24 Nov 2026): its crystals burst back out of the ring
         if (Z.r < 1 && DARK && Z.t >= Z.showAt && (Z.mineT = (Z.mineT || 0) + dt) > 0.9) { Z.mineT = 0; this.frost.decal({ x: Z.x, z: Z.z }, 0.9, 0.9); this.add.spawn(Z.x, 0.25, Z.z, 0, 0.5, 0, 0.4, 0.3, 0.05, [0.8, 0.92, 1, 0.8], [0.6, 0.8, 1, 0]); } }   // a Minefield gem's small traps (24 Nov 2026): rime flashing under each every 0.9 s, a glint rising
       else if (Z.k === 'rod' && !DARK && Math.random() < dt * 10) this.add.spawn(Z.x + R(-0.1, 0.1), R(0.8, 1.3), Z.z + R(-0.1, 0.1), R(-1, 1), R(-0.5, 1), R(-1, 1), R(0.1, 0.2), 0.1, 0.02, [0.85, 0.9, 1, 1], [0.5, 0.6, 1, 0]);
     }
@@ -467,6 +518,9 @@ export class Effects {
     else if (k === 'mark') { this.shock(new THREE.Vector3(p.x, 0, p.z), 1.6, 0x8aa4ff); for (let i = 0; i < 14; i++) this.add.spawn(p.x, 2.2, p.z, R(-1, 1), R(0, 1), R(-1, 1), R(0.2, 0.4), 0.1, 0.02, [0.85, 0.9, 1, 1], [0.5, 0.6, 1, 0]); }
     else if (k === 'ign') { for (let i = 0; i < 16; i++) this.add.spawn(p.x + R(-0.2, 0.2), p.y + R(-0.3, 0.3), p.z + R(-0.2, 0.2), R(-0.6, 0.6), R(0.8, 2.2), R(-0.6, 0.6), R(0.3, 0.6), R(0.2, 0.35), 0.04, [1, 0.62, 0.22, 0.9], [0.9, 0.15, 0.02, 0]); }
     else if (k === 'chill') { for (let i = 0; i < 14; i++) this.norm.spawn(p.x + R(-0.3, 0.3), p.y + R(-0.4, 0.4), p.z + R(-0.3, 0.3), R(-0.4, 0.4), R(-0.2, 0.4), R(-0.4, 0.4), R(0.5, 0.9), 0.12, 0.3, [0.82, 0.88, 0.9, 0.7], [0.75, 0.84, 0.88, 0]); }
+    else if (k === 'infect') { for (let i = 0; i < 22; i++) this.norm.spawn(p.x, p.y, p.z, R(-1.8, 1.8), R(0.3, 2.2), R(-1.8, 1.8), R(0.5, 0.9), R(0.07, 0.12), 0.04, [0.56, 0.64, 0.2, 0.95], [0.38, 0.44, 0.12, 0], 6);   // Contagion Shot's infection taking (24 Nov 2026): a burst of spores, a sick green flash
+      for (let i = 0; i < 8; i++) this.add.spawn(p.x + R(-0.3, 0.3), p.y + R(-0.3, 0.4), p.z + R(-0.3, 0.3), R(-0.4, 0.4), R(0.3, 1), R(-0.4, 0.4), R(0.4, 0.7), R(0.08, 0.14), 0.02, [0.7, 0.95, 0.3, 0.9], [0.4, 0.7, 0.15, 0]);
+      this.flash.color.set(0x8ab040); this.flash.position.copy(p); this.flash.intensity = Math.max(this.flash.intensity, 12); }
     else if (k === 'unchill') { for (let i = 0; i < 12; i++) this.add.spawn(p.x + R(-0.3, 0.3), p.y + R(-0.3, 0.5), p.z + R(-0.3, 0.3), R(-0.3, 0.3), R(0.6, 1.4), R(-0.3, 0.3), R(0.4, 0.7), R(0.06, 0.12), 0.02, [0.6, 1, 0.55, 0.85], [0.3, 0.8, 0.3, 0]); }   // The Bitter Remedy shakes off Chill (17 Nov 2026)
     else if (k === 'frz') {
       for (let i = 0; i < 26; i++) this.norm.spawn(p.x, p.y, p.z, R(-2, 2), R(0, 2.5), R(-2, 2), R(0.4, 0.8), R(0.08, 0.16), 0.02, [0.86, 0.92, 0.95, 0.95], [0.7, 0.8, 0.86, 0], 7);
@@ -484,6 +538,8 @@ export class Effects {
     else if (flags & 16 && on(14)) { const a = performance.now() / 300 + Math.random() * 0.4; this.add.spawn(p.x + Math.cos(a) * 0.45, 2.25, p.z + Math.sin(a) * 0.45, 0, 0.1, 0, R(0.3, 0.5), 0.12, 0.04, [0.75, 0.82, 1, 1], [0.5, 0.6, 1, 0]); }
     if (flags & 32 && DARK) this.light.shockTick(p, body, dt, sk);   // Forked Volley's Shock (lightning.js)
     if (flags & 4 && on(10)) this.norm.spawn(p.x + R(-0.35, 0.35), R(0.2, 1.7), p.z + R(-0.35, 0.35), R(-0.1, 0.1), R(-0.15, 0.1), R(-0.1, 0.1), R(0.7, 1.2), R(0.05, 0.09), 0.02, [0.84, 0.9, 0.93, 0.8], [0.8, 0.86, 0.9, 0]);
+    if (flags & 64) { if (on(14)) { const a = Math.random() * 6.28; this.norm.spawn(p.x + Math.cos(a) * 0.3, R(0.5, 1.6), p.z + Math.sin(a) * 0.3, Math.cos(a) * R(0.4, 0.9), R(0.1, 0.4), Math.sin(a) * R(0.4, 0.9), R(0.6, 1), R(0.06, 0.1), 0.03, [0.52, 0.6, 0.18, 0.85], [0.38, 0.44, 0.12, 0], 1.5); }   // infected (Contagion Shot, 24 Nov 2026): spores drifting off it, a sick glint now and then
+      if (on(2.5)) this.add.spawn(p.x + R(-0.3, 0.3), R(0.6, 1.5), p.z + R(-0.3, 0.3), 0, R(0.3, 0.6), 0, R(0.3, 0.5), R(0.06, 0.1), 0.02, [0.7, 0.95, 0.3, 0.8], [0.4, 0.7, 0.15, 0]); }
   }
   sparkle(pos, col) { const c = new THREE.Color(col); for (let i = 0; i < 18; i++) this.add.spawn(pos.x, 0.3, pos.z, R(-1, 1), R(1, 3), R(-1, 1), R(0.4, 0.8), 0.15, 0.03, [c.r, c.g, c.b, 1], [c.r, c.g, c.b, 0], 3); }
   blood(p, n = 14) { for (let i = 0; i < n; i++) this.norm.spawn(p.x, p.y, p.z, R(-1.5, 1.5), R(0.5, 2.5), R(-1.5, 1.5), R(0.4, 0.8), R(0.12, 0.2), 0.05, [0.45, 0.02, 0.02, 0.95], [0.25, 0.0, 0.0, 0], 9, 0.5); }

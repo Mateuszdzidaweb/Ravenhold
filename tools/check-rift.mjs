@@ -57,9 +57,9 @@ for (const [k, lv] of [['cave', 8], ['glacier', 16]]) {
   ok(S.every(s => DG.inside(s.x, s.z, 1.5) && D2(s, DG.start) > 15 && D2(s, DG.boss) >= 12 && (DG.minis || []).every(M => D2(s, M) >= 12)), `${k}: inside, away from the way in, the boss and the guardians`);
   ok(S.every(s => s.waveKinds.every(w => DG.packs.some(P => P.kind === w))), `${k}: its waves are the dungeon's own creatures`);
 }
-// ---- can an ordinary archer do it? (rare gear a level below, Explosive Arrow and Power Shot, 5 potions; stands and shoots)
+// ---- can an ordinary archer do it? (rare gear a level below, Incendiary Shot and Explosive Arrow (the Fire path's level-2 and level-5 skills since 24 Nov 2026) and Power Shot, 5 potions; stands and shoots)
 function run(lvl, where) {
-  const sim = new Sim(), p = sim.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: lvl, tree: 1, paths: { 2: 'fire' }, skills: { power: Math.min(5, lvl >> 1), explode: Math.min(5, lvl >> 1) } });
+  const sim = new Sim(), p = sim.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: lvl, tree: 1, paths: { 2: 'fire', 5: 'fire' }, skills: { power: Math.min(5, lvl >> 1), incend: Math.min(5, lvl >> 1), explode: Math.min(5, lvl >> 1) } });
   for (const base of ['bow', 'a_body', 'a_helmet', 'a_boots', 'a_gloves', 'amulet']) { const it = genItem(Math.max(1, lvl - 1), { base, rarity: 1, cls: 'archer' }); p.equip[it.slot] = it; }
   p.inv = p.inv.map(() => null); p.inv[0] = genPotion('hp_potion', 5); sim.recalc(p); p.hp = p.maxHp; p.mp = p.maxMp;
   if (where !== 'town') sim.enterDungeon(p, where);
@@ -70,7 +70,8 @@ function run(lvl, where) {
   while (t < 240 && p.hp > 0 && alive().length) {
     const tgt = alive().sort((a, b) => (a.def.stone - b.def.stone) || D2(a, p) - D2(b, p))[0];
     if (p.hp < p.maxHp * 0.4 && !(p.potCd > 0)) sim.handle('p1', { t: 'potion', kind: 'hp' });
-    if (p.mp >= 16 && !(p.cds.explode > 0) && !p.skill) sim.handle('p1', { t: 'cast', s: 'explode', x: tgt.x, z: tgt.z });
+    if (p.mp >= 19 && !(p.cds.explode > 0) && !p.skill) sim.handle('p1', { t: 'cast', s: 'explode', x: tgt.x, z: tgt.z });
+    else if (p.mp >= 30 && !p.skill && !(p.atkCd > 0)) sim.handle('p1', { t: 'cast', s: 'incend', id: tgt.id });   // (the standard shot while there is mana to spare)
     else if (p.target !== tgt.id && !p.skill) sim.handle('p1', { t: 'attack', id: tgt.id });
     sim.tick(TICK); sim.events.length = 0; t += TICK;
   }

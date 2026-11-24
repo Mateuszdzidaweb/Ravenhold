@@ -4,8 +4,8 @@
 import { DUNGEONS } from '../dungeon.js';
 import { LEGENDARIES, OURO, rollLoot } from '../items.js';
 import { walkable } from '../path.js';
-import { ACTIVE, MASTERY, STAMINA, TALENT, aimOf, armourDR, maxRank, rankReq, skillMult, skillRadius } from '../skills.js';
-import { CHAIN, CHARGE, CHARGE_IMB, ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS, PIERCE_W, POTENCY, RAIN, SALVO, TEMPO, TETHER, SHOWER, COMET, VORTEX, MIASMA, SHATTER, WILDFIRE, OVERLOAD, CLUSTER, SINGULARITY, MINEFIELD, FUSE, BALLISTA } from '../gems.js';
+import { ACTIVE, MASTERY, STAMINA, SWARM, TALENT, aimOf, armourDR, maxRank, rankReq, skillMult, skillRadius } from '../skills.js';
+import { CHAIN, CHARGE, CHARGE_IMB, ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS, PIERCE_W, POTENCY, RAIN, SALVO, TEMPO, TETHER, SHOWER, COMET, VORTEX, MIASMA, SHATTER, WILDFIRE, OVERLOAD, CLUSTER, SINGULARITY, MINEFIELD, FUSE, BALLISTA, SNARE, DOWNPOUR } from '../gems.js';
 import { ARROW_KINDS, BAR_KEYS, COLOSSUS, ELEM_K, MARK_ARC, MATRON_SHIELD, NO_PROC, RESPAWN, SRC_EL, dist, rankOf, rnd } from './common.js';
 
 export class CombatPart {
@@ -102,7 +102,7 @@ export class CombatPart {
       this.spawnZone(p, s, ok ? bx : p.x, ok ? bz : p.z, mult * G.ballista, 0.35, { k: 'ballista', r: BALLISTA.range, dur: BALLISTA.dur, tick: BALLISTA.gap }); return; }
     if (o.from) this.events.push({ e: 'bshot', id: p.id, s, tid: t?.id, zid: o.zid, x: +o.from.x.toFixed(2), z: +o.from.z.toFixed(2), ...(ev.twin && { twin: 1 }), ...(ev.ret && { ret: 1 }) }); else this.events.push(ev);   // (a ballista's shot: drawn from the turret, not the archer)
     const travel = t => p.S.ranged ? dist(from, t) / 32 : 0.25;
-    if (S.kind === 'single') { if (shaped) this.shapedShot(p, s, t, mult, G, shaped, travel(t), cast, from); else { const h = this.rollHit(p, mult); p.hitQ.push({ t: travel(t), tid: t.id, ...h, any: p.S.ranged || true, src: s, bloom: S.bloom }); if (p.kind === 'player') this.attackExtras(p, t, h, travel(t), s, mult); if (returning) this.returnFlight(p, from, t, mult * G.ret, s, travel(t)); } }
+    if (S.kind === 'single') { if (shaped) this.shapedShot(p, s, t, mult, G, shaped, travel(t), cast, from); else { const h = this.rollHit(p, mult); p.hitQ.push({ t: travel(t), tid: t.id, ...h, any: p.S.ranged || true, src: s }); if (p.kind === 'player') this.attackExtras(p, t, h, travel(t), s, mult); if (returning) this.returnFlight(p, from, t, mult * G.ret, s, travel(t)); } }
     else if (S.kind === 'buff') { p.buffs = p.buffs.filter(b => b.s !== s); const k = 1 + S.per * (rank - 1), buff = { s, t: S.dur * G.zoneDur, stats: Object.fromEntries(Object.entries(S.buff).map(([a, v]) => [a, Math.round(v * k)])), imb: S.imbue, ward: S.ward, leech: S.leech }; p.buffs.push(buff); this.recalc(p);
       if (G.beacon) { const to = [];   // a Beacon gem (shared/gems.js): the buff also covers every ally within G.beacon m (the other players in the zone it can't hurt), as long and as strong (the 'beacon' event draws it)
         for (const q of this.ents.values()) if (q !== p && q.kind === 'player' && q.hp > 0 && q.zone === p.zone && !this.canHurt(p, q) && dist(p, q) <= G.beacon) { q.buffs = q.buffs.filter(b => b.s !== s); q.buffs.push({ ...buff, stats: { ...buff.stats }, from: p.id }); this.recalc(q); to.push(q.id); }
@@ -130,11 +130,11 @@ export class CombatPart {
     } else if (S.kind === 'pierce') {
       this.pierceLine(p, t, S.len * G.area, S.width, mult, s, 0, from);   // passes through every enemy in a line towards the target
       if (returning) { const L = S.len * G.area, a = Math.atan2(t.x - from.x, t.z - from.z); this.returnFlight(p, from, { x: from.x + Math.sin(a) * L, z: from.z + Math.cos(a) * L }, mult * G.ret, s, 0.15 + L / 36); }   // a Return gem: back from the end of the line
-      if (S.el === 'fire') { const D = p.dg && this.dungeons.get(p.dg); if (D?.ob) for (const B of DUNGEONS[D.key].braziers) { const dx = B.x - p.x, dz = B.z - p.z, along = dx * sa + dz * ca; if (along > 0 && along < S.len && Math.abs(dx * ca - dz * sa) < S.width + 0.6) this.fireAt(p, B.x, B.z, 0); } }   // a burning arrow through a brazier lights it
+      if (S.el === 'fire') { const D = p.dg && this.dungeons.get(p.dg), a = Math.atan2(t.x - from.x, t.z - from.z), sa = Math.sin(a), ca = Math.cos(a); if (D?.ob) for (const B of DUNGEONS[D.key].braziers) { const dx = B.x - p.x, dz = B.z - p.z, along = dx * sa + dz * ca; if (along > 0 && along < S.len && Math.abs(dx * ca - dz * sa) < S.width + 0.6) this.fireAt(p, B.x, B.z, 0); } }   // a burning arrow through a brazier lights it
     } else if (S.kind === 'zone') {
       const dly = G.mantle ? 0.2 : Math.hypot(pos.x - p.x, pos.z - p.z) / 30 + 0.2;
       if (G.minefield && S.zone.k === 'trap') { const a0 = Math.random() * Math.PI * 2, r = skillRadius(s, rank) * MINEFIELD.r;   // a Minefield gem (shared/gems.js): G.minefield smaller traps on a ring round the spot, each springing on its own (a smaller trigger), G.mineShare of the hit; spawnZone keeps that many
-        for (let i = 0; i < G.minefield; i++) { const a = a0 + i / G.minefield * Math.PI * 2; this.spawnZone(p, s, pos.x + Math.sin(a) * MINEFIELD.ring, pos.z + Math.cos(a) * MINEFIELD.ring, mult * G.mineShare, dly + i * 0.05, { ...S.zone, r, trigger: MINEFIELD.trigger }); } }
+        for (let i = 0; i < G.minefield; i++) { const a = a0 + i / G.minefield * Math.PI * 2; this.spawnZone(p, s, pos.x + Math.sin(a) * MINEFIELD.ring, pos.z + Math.cos(a) * MINEFIELD.ring, mult * G.mineShare, dly + i * 0.05, { ...S.zone, r, trigger: MINEFIELD.trigger, rearm: MINEFIELD.rearm }); } }   // (rearm: each mine springs twice, zonePulse)
       else this.spawnZone(p, s, pos.x, pos.z, mult, dly);   // (a Mantle gem: on the spot, no throw)
       if (G.tether && S.zone.k === 'rod') { const dx = p.x - pos.x, dz = p.z - pos.z, d = Math.hypot(dx, dz), k = Math.min(1, TETHER.gap / (d || 1)); this.spawnZone(p, s, pos.x + dx * k, pos.z + dz * k, mult, dly + 0.15); }   // a Tether gem: a second rod TETHER.gap m back towards the archer (at the archer if nearer); the line between them: tether()
     }
@@ -142,6 +142,7 @@ export class CombatPart {
       const a = Math.atan2(t.x - p.x, t.z - p.z), v = S.zone.speed;
       this.spawnZone(p, s, p.x + Math.sin(a), p.z + Math.cos(a), mult, 0.15, S.zone, { vx: Math.sin(a) * v, vz: Math.cos(a) * v, ...(G.singularity && { sg: G.singularity * G.area }) });   // sg: a Singularity gem's reach (tickZones drags everything in it along)
     }
+    else if (S.kind === 'swarm') this.spawnZone(p, s, t.x, t.z, mult, travel(t), S.zone, { hunt: t.id, held: 0 });   // Plague Swarm: the arrow carries the swarm to its target, and it hunts from there (swarmMove, zonePulse)
     else if (S.kind === 'selfAoe') {
       const hits = S.hits || 1, r = S.radius * G.area; let who = this.hitTargets(p, p.x, p.z, r, S.arc ? p.rot : null), t0 = 0.22;
       if (G.vortex) { who = this.vortex(p, r, G.vortex * G.area); t0 += VORTEX.t; }   // a Vortex gem (Frost Nova): the enemies around are dragged in first, and the nova bursts on all of them
@@ -158,7 +159,9 @@ export class CombatPart {
         for (let i = 0; i < G.cluster; i++) { const a = a0 + (i - 1) / (G.cluster - 1) * Math.PI * 2, x = i ? pos.x + Math.sin(a) * CLUSTER.ring : pos.x, z = i ? pos.z + Math.cos(a) * CLUSTER.ring : pos.z; pts.push([+x.toFixed(2), +z.toFixed(2)]);
           p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * CLUSTER.gap, x, z, r: S.radius * CLUSTER.r * G.area, mult: mult * G.clusterShare, src: s, after: i ? undefined : S.after, prime: i ? 0 : 1, cast }]); }
         ev.pts = pts;
-      } else for (let i = 0; i < hits; i++) p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * 0.35, x: pos.x, z: pos.z, r: S.radius * G.area, mult, src: s, after: i === hits - 1 ? S.after : undefined, prime: 1, cast }]);   // prime, cast: a wave's first hit works the Strike gems (sim.js)
+      } else { const n = G.downpour ? hits * DOWNPOUR.x : hits, m = G.downpour ? mult * G.downpour : mult; let tid;   // a Downpour gem (shared/gems.js): twice the waves for a share each, following the enemy nearest the spot (tid: sim.js recentres each wave on it)
+        if (G.downpour) { let bd = S.radius * G.area + 1; for (const o of this.hitTargets(p, pos.x, pos.z, bd)) { const d = Math.hypot(o.x - pos.x, o.z - pos.z); if (d < bd) { bd = d; tid = o.id; } } }
+        for (let i = 0; i < n; i++) p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * 0.35, x: pos.x, z: pos.z, r: S.radius * G.area, mult: m, src: s, after: i === n - 1 ? S.after : undefined, prime: 1, cast, ...(hits > 1 && { wave: i, tid }) }]); }   // prime, cast: a wave's first hit works the Strike gems (sim.js); wave: each wave of Toxic Rain is announced to the client as it falls ('wave', sim.js)
     } else if (S.kind === 'leap' || S.kind === 'vault') {
       const g = this.grids[p.zone]; let tx = pos.x, tz = pos.z; if (!walkable(g, tx, tz)) { tx = p.x; tz = p.z; }
       if (S.kind === 'vault') this.spawnZone(p, s, p.x, p.z, mult); // fire where you stood
@@ -203,7 +206,7 @@ export class CombatPart {
     if (shape === 'pierce') { const L = dist(from, t) + G.len, h = this.pierceLine(p, t, L, PIERCE_W, mult, s, 0, from); if (h && p.kind === 'player') this.attackExtras(p, t, h, t0, s, mult);   // (on through the target and G.len m past it)
       if (G.ret) { const a = Math.atan2(t.x - from.x, t.z - from.z); this.returnFlight(p, from, { x: from.x + Math.sin(a) * L, z: from.z + Math.cos(a) * L }, mult * G.ret, s, 0.15 + L / 36); } }   // a Return gem: back from the end of the line
     else if (shape === 'rain') for (let i = 0; i < G.waves; i++) (p.delayed ||= []).push({ t: t0 + RAIN.delay + i * RAIN.gap, x: t.x, z: t.z, r: RAIN.r, mult: mult * G.share, src: s, prime: 1, cast });
-    else if (shape === 'salvo') for (let i = 0; i < G.salvo; i++) { const h = this.rollHit(p, mult * G.share); p.hitQ.push({ t: t0 + i * SALVO.gap, tid: t.id, ...h, any: true, src: s, bloom: S.bloom, mult: mult * G.share }); if (!i && p.kind === 'player') this.attackExtras(p, t, h, t0, s, mult * G.share); }
+    else if (shape === 'salvo') for (let i = 0; i < G.salvo; i++) { const h = this.rollHit(p, mult * G.share); p.hitQ.push({ t: t0 + i * SALVO.gap, tid: t.id, ...h, any: true, src: s, mult: mult * G.share }); if (!i && p.kind === 'player') this.attackExtras(p, t, h, t0, s, mult * G.share); }
   }
   pierceLine(p, t, len, width, mult, s, t0 = 0, from = p) {   // hits every enemy in a line from `from` (the archer, or a Ballista gem's turret) towards t, len m long and width m wide, in the order the arrow (loosed t0 s on) reaches them; returns the target's hit
     const a = Math.atan2(t.x - from.x, t.z - from.z), sa = Math.sin(a), ca = Math.cos(a); let ht = null;
@@ -374,7 +377,7 @@ export class CombatPart {
     if (im.freeze && alive) this.freeze(t, im.freeze * k, p);
     if (im.frzChilled && alive && t.fx?.chill && roll(im.frzChilled)) this.freeze(t, TALENT.chill.freeze * k, p);   // (a Potency gem on a frost skill)
     if (im.hotter && alive && t.fx?.ign) t.fx.ign.dps *= 1 + im.hotter;   // (a Potency gem on a fire skill: the burn just lit, hotter)
-    if (im.infect && alive) (t.fx ||= {}).infect = { t: im.infect * k, by: p.id };
+    if (im.infect && alive) { if (!t.fx?.infect) this.events.push({ e: 'fx', id: t.id, k: 'infect' }); (t.fx ||= {}).infect = { t: im.infect * k, by: p.id, acc: 0 }; }   // (Contagion Shot; the infection spreads while it lives: tickStatus, infectSpread)
     if (im.pyre && alive) (t.fx ||= {}).pyre = { t: im.pyre * k, by: p.id };
     if (im.shock && alive) { const f = (t.fx ||= {}), sh = f.shock ||= { n: 0, t: 0 }; sh.n = Math.min(TALENT.shock.max, sh.n + im.shock); sh.t = TALENT.shock.dur * k; }
     if (im.mark && alive) { if (!(t.fx?.mark > 0)) this.events.push({ e: 'fx', id: t.id, k: 'mark' }); (t.fx ||= {}).mark = im.mark * k; }
@@ -433,7 +436,7 @@ export class CombatPart {
     const f = t.fx, near = (p, r) => this.hitTargets(p, t.x, t.z, r).filter(o => o !== t && o.zone === t.zone);
     if (f.pyre) { const p = this.ents.get(f.pyre.by); if (p) { this.events.push({ e: 'boom', x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: 'fire' }); for (const o of near(p, 3)) { const h = this.rollHit(p, 1); this.damage(o, h.dmg, p, h.crit, 'chain'); } } }
     if (f.fuse) { const F = f.fuse; f.fuse = null; this.fuseBurst(t, F); }   // a Fuse gem's fuses go off at once on a death
-    if (f.infect && f.psn) { const p = this.ents.get(f.infect.by); if (p) { this.events.push({ e: 'spread', id: t.id }); for (const o of near(p, 5)) for (const st of f.psn) this.poison(o, p, st.dps * st.t, st.t); } }
+    if (f.infect && f.psn) { const p = this.ents.get(f.infect.by); if (p) { this.events.push({ e: 'spread', id: t.id }); for (const o of near(p, TALENT.infect.r)) for (const st of f.psn) this.poison(o, p, st.dps * st.t, st.t); } }
   }
   // the reaction gems on a kill (shared/gems.js; f: the dead one's statuses): Shatter, a frozen enemy killed by the skill bursts
   // into shards that chill everything within SHATTER.r m; Wildfire, an enemy that dies while burning from the skill (whatever
@@ -461,15 +464,35 @@ export class CombatPart {
     this.events.push({ e: 'blast', id: p.id, tid: t.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: ACTIVE[F.src]?.el || null, r: FUSE.r, n: F.n });   // (tid: the client's embers on it rush in)
     for (const o of this.hitTargets(p, t.x, t.z, FUSE.r)) if (o.zone === t.zone) this.damage(o, F.dmg, p, false, F.src);
   }
-  // Toxic Bloom: the arrow, then all the target's poison at once (×1.5), half of it to those within 4 m
-  bloom(p, t, h) {
-    const f = t.fx, left = f?.psn ? f.psn.reduce((a, st) => a + st.dps * st.t, 0) : 0;
-    if (f) f.psn = null;
-    this.damage(t, h.dmg, p, h.crit, 'bloom');
-    const hit = [t, ...this.hitTargets(p, t.x, t.z, 4).filter(o => o !== t && o.zone === t.zone)];
-    this.events.push({ e: 'bloom', id: t.id });
-    if (left > 0) hit.forEach((o, i) => { if (o.hp > 0) this.damage(o, left * 1.5 * (i ? 0.5 : 1), p, false, 'dot:poison'); });
-    for (const o of hit) if (o.hp > 0) (o.fx ||= {}).weak = 5;
+  // Contagion Shot's infection while the enemy lives (24 Nov 2026, the user: too weak): every TALENT.infect.every s its strongest stack of
+  // poison jumps, as a fresh stack, to the nearest enemy within TALENT.infect.r m that isn't infected itself (tickStatus); the 'spread'
+  // event with `to` draws it (the spread on its death, onDeathFx, has no `to`)
+  infectSpread(t, f) {
+    const p = this.ents.get(f.infect.by); if (!p || p.hp <= 0) return;
+    let best = null, bd = TALENT.infect.r; for (const o of this.ents.values()) if (o !== t && o.hp > 0 && o.zone === t.zone && !o.fx?.infect && this.canHurt(p, o)) { const d = dist(o, t); if (d < bd) { bd = d; best = o; } }
+    if (!best) return; let st = f.psn[0]; for (const s of f.psn) if (s.dps * s.t > st.dps * st.t) st = s;
+    this.poison(best, p, st.dps * TALENT.poison.dur, TALENT.poison.dur); this.events.push({ e: 'spread', id: t.id, to: best.id });
+  }
+  // Snare on Frost Trap (shared/gems.js, 24 Nov 2026): the sprung trap first drags every enemy within reach m of it to SNARE.at m from it over
+  // SNARE.t s (sim.js tickEnemy slides them, the Vortex pull; not bosses, nor things that stand still, nor players, nor onto rock), then blasts (zonePulse)
+  snare(p, z, reach) {
+    const g = this.grids[z.zone];
+    for (const e of this.hitTargets(p, z.x, z.z, reach)) { const d = Math.hypot(e.x - z.x, e.z - z.z); if (e.kind === 'player' || e.def?.boss || e.def?.still || e.zone !== z.zone || d <= SNARE.at) continue;
+      const k = SNARE.at / d, x = z.x + (e.x - z.x) * k, zz = z.z + (e.z - z.z) * k; if (walkable(g, x, zz)) { e.pull = { x, z: zz, t: SNARE.t }; e.path = []; } }
+    this.events.push({ e: 'snare', zn: z.zone, x: +z.x.toFixed(2), z: +z.z.toFixed(2), r: +reach.toFixed(1) });
+  }
+  // Plague Swarm (24 Nov 2026): the swarm hunts. z.hunt is the enemy it feeds on: it flies to it at Z.speed m/s (through anything: flies) and
+  // bites it from zonePulse once within z.r; after Z.hold s on one it moves to another within SWARM.seek m if there is one, and when its prey
+  // dies, to the nearest. The 'zmove' event tells the client where it is, every SWARM.tell s while it moves
+  swarmMove(p, z, Z, dt) {
+    const ok = e => e && e.hp > 0 && e.zone === z.zone && this.canHurt(p, e);
+    let t = this.ents.get(z.hunt); if (!ok(t)) t = null;
+    if (!t || (z.held += dt) >= Z.hold) { let best = null, bd = SWARM.seek; for (const o of this.ents.values()) if (o !== t && ok(o)) { const d = Math.hypot(o.x - z.x, o.z - z.z); if (d < bd) { bd = d; best = o; } }
+      if (best) { t = best; z.hunt = t.id; z.held = 0; } else if (t) z.held = 0; else z.hunt = null; }
+    if (!t) return;
+    const dx = t.x - z.x, dz = t.z - z.z, d = Math.hypot(dx, dz); if (d <= z.r * 0.5) return;
+    const step = Math.min(d - z.r * 0.5, Z.speed * dt); z.x += dx / d * step; z.z += dz / d * step;
+    if ((z.tell = (z.tell || 0) + dt) >= SWARM.tell) { z.tell = 0; this.events.push({ e: 'zmove', zid: z.id, zn: z.zone, x: +z.x.toFixed(2), z: +z.z.toFixed(2) }); }
   }
   // ---- lasting ground skills
   spawnZone(p, s, x, z, mult, delay = 0, Z = ACTIVE[s].zone, move = null) {
@@ -487,6 +510,7 @@ export class CombatPart {
       if (z.follow) { const o = this.ents.get(z.follow); if (o && o.zone === z.zone && o.hp > 0) { z.x = o.x; z.z = o.z; } }   // a Mantle gem's Blizzard keeps over its archer
       if (!z.on) { z.on = true; z.acc = z.tick; this.events.push({ e: 'zone', zid: z.id, k: z.k, zn: z.zone, x: +z.x.toFixed(2), z: +z.z.toFixed(2), r: z.r, dur: z.t, vx: z.vx, vz: z.vz, ...(z.follow && { fo: z.follow }), ...(z.sg && { sg: +z.sg.toFixed(1) }), ...(z.k === 'ballista' && { s: z.s }), ...(z.depth && { kid: z.depth }) }); }   // (s: a ballista's skill, for its bolt's colour; kid: a Miasma gem's cloud out of a death, drawn bursting from the body)
       z.t -= dt; z.acc += dt; z.age += dt;
+      if (z.k === 'swarm') this.swarmMove(p, z, Z, dt);   // Plague Swarm: flies to its prey
       if (z.vx || z.vz) { z.x += z.vx * dt; z.z += z.vz * dt; }   // (both: a ball cast dead along one axis has the other at 0; it stood still until 23 Nov 2026)
       if (z.sg) { const g = this.grids[z.zone];   // a Singularity gem's Ball Lightning (shared/gems.js): every enemy within z.sg m is dragged along, held SINGULARITY.at m round it (sim.js tickEnemy slides the pulled, each slide SINGULARITY.t s; not bosses, nor things that stand still, nor players, nor onto rock)
         for (const e of this.hitTargets(p, z.x, z.z, z.sg)) { if (e.kind === 'player' || e.def?.boss || e.def?.still || e.zone !== z.zone) continue; const d = Math.hypot(e.x - z.x, e.z - z.z), k = d > SINGULARITY.at ? SINGULARITY.at / d : 1, x = z.x + (e.x - z.x) * k, zz = z.z + (e.z - z.z) * k; if (walkable(g, x, zz)) { e.pull = { x, z: zz, t: SINGULARITY.t }; e.path = []; } } }
@@ -506,6 +530,7 @@ export class CombatPart {
       this.tether(p, z); return;
     }
     if (z.k === 'gas') { const avg = (p.S.dmgMin + p.S.dmgMax) / 2; for (const o of inside) this.poison(o, p, avg * z.mult, TALENT.poison.dur); return; }
+    if (z.k === 'swarm') { const t = this.ents.get(z.hunt); if (t && t.hp > 0 && t.zone === z.zone && Math.hypot(t.x - z.x, t.z - z.z) <= z.r + 0.5) { const h = this.rollHit(p, z.mult); this.damage(t, h.dmg, p, h.crit, z.s); this.events.push({ e: 'bite', zid: z.id, id: t.id }); } return; }   // Plague Swarm bites its prey (the skill's poison comes with the hit)
     if (z.k === 'ballista') {   // a Ballista gem's turret (shared/gems.js): fires the skill it was planted with at the nearest enemy, from its own spot, for its share of the hit (fire: o.from, o.mult)
       let best = null, bd = 1e9; for (const o of inside) { const d = Math.hypot(o.x - z.x, o.z - z.z); if (d < bd) { bd = d; best = o; } }
       if (best && p.hp > 0 && p.zone === z.zone) this.fire(p, z.s, best, null, { free: true, from: { x: z.x, z: z.z }, mult: z.mult, zid: z.id }); return; }
@@ -515,11 +540,16 @@ export class CombatPart {
       }
       return;
     }
-    if (z.k === 'trap') { // armed after a moment; the first enemy near it springs it
-      if (z.age < Z.arm || !inside.some(o => Math.hypot(o.x - z.x, o.z - z.z) < Z.trigger)) return;
-      this.events.push({ e: 'boom', x: +z.x.toFixed(2), z: +z.z.toFixed(2), el: 'frost', r: +z.r.toFixed(1) });   // (r: the client scales the burst; a Minefield's traps are smaller)
+    if (z.k === 'trap') { // armed after a moment; the first enemy near it springs it (a Snare gem first drags the pack onto it: snare, SNARE.t s before the blast)
+      if (z.age < Z.arm) return;
+      if (z.springAt == null) { if (!inside.some(o => Math.hypot(o.x - z.x, o.z - z.z) < Z.trigger)) return; const G = p.G?.[z.s]; z.springAt = z.age; if (G?.snare) { this.snare(p, z, G.snare * G.area); z.springAt += SNARE.t; return; } }
+      if (z.age < z.springAt) return;
+      const again = !!Z.rearm && !z.rearmed;   // a Minefield gem's mine springs twice: it re-arms once, Z.rearm s on (the client keeps it, dimmed, from the burst's rearm)
+      this.events.push({ e: 'boom', x: +z.x.toFixed(2), z: +z.z.toFixed(2), el: 'frost', r: +z.r.toFixed(1), ...(again && { zid: z.id, rearm: Z.rearm }) });   // (r: the client scales the burst; a Minefield's traps are smaller)
       for (const o of inside) { const h = this.rollHit(p, z.mult); this.damage(o, h.dmg, p, h.crit, z.s); if (o.hp > 0) this.freeze(o, Z.freeze); }
-      z.t = 0; return;
+      if (Z.after) this.spawnZone(p, z.s, z.x, z.z, z.mult * Z.after.mult, 0, { ...Z.after, r: z.r / (p.G?.[z.s]?.area || 1) });   // the ground left frozen (24 Nov 2026): a glacial zone the trap's size, chilling and cutting whoever stands on it (the trap's own chill comes with each tick's hit)
+      if (again) { z.rearmed = 1; z.age = Z.arm - Z.rearm; z.springAt = null; } else z.t = 0;
+      return;
     }
     for (const o of inside) {
       const h = this.rollHit(p, z.mult); this.damage(o, h.dmg, p, h.crit, z.s);
@@ -600,11 +630,10 @@ export class CombatPart {
     if (f.frz > 0) f.frz -= dt;
     if (f.frzImm > 0) f.frzImm -= dt;
     if (f.chill && (f.chill.t -= dt) <= 0) f.chill = null;
-    if (f.weak > 0) f.weak -= dt;
     if (f.widow > 0) f.widow -= dt;
     if (f.mark > 0) f.mark -= dt;
     if (f.shock && (f.shock.t -= dt) <= 0) f.shock = null;
-    if (f.infect && (f.infect.t -= dt) <= 0) f.infect = null;
+    if (f.infect) { if ((f.infect.t -= dt) <= 0) f.infect = null; else if (f.psn && (f.infect.acc = (f.infect.acc || 0) + dt) >= TALENT.infect.every) { f.infect.acc = 0; this.infectSpread(e, f); } }   // Contagion Shot's infection (24 Nov 2026): every so often a stack of its poison jumps to the nearest enemy
     if (f.pyre && (f.pyre.t -= dt) <= 0) f.pyre = null;
     if (f.fuse && (f.fuse.t -= dt) <= 0) { const F = f.fuse; f.fuse = null; this.fuseBurst(e, F); }   // a Fuse gem's fuses go off
     if (f.ign) { f.fireAcc = (f.fireAcc || 0) + f.ign.dps * Math.min(dt, f.ign.t); f.fireBy = f.ign.by; if ((f.ign.t -= dt) <= 0) f.ign = null; }

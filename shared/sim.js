@@ -11,7 +11,7 @@ import { MATS, STONES, beltCap, itemName } from './items.js';
 import { cellCenter, findPath, nearestFree, toCell, walkable } from './path.js';
 import { QUESTS, QUEST_NPCS, questState, stepOf, hasHome } from './quests.js';
 import { RIFT } from './rift.js';
-import { ACTIVE, PATHS, canAllocate, canPickPath, hasTreePicks, masteries, respecCost, skillMult } from './skills.js';
+import { ACTIVE, PATHS, WAVE_LEAD, canAllocate, canPickPath, hasTreePicks, masteries, respecCost, skillMult } from './skills.js';
 import { CHEST_SPOTS, ENEMY_SPAWNS, PORTALS, ZONES, buildGrid } from './world.js';
 import { ARMOUR_SLOTS, BAR_KEYS, BOSS_AI, CHAT, FIGHT, GOLD_REACH, SAFE, SCALE_NEAR, TICK, ZONE_I, dist, homeZone, rnd, xpNeed } from './sim/common.js';
 import { CreaturesPart } from './sim/creatures.js';
@@ -153,7 +153,7 @@ export class Sim {
           const reach = e.kind === 'player' ? (h.any ? 99 : e.S.range + 1.2) : 2.4;
           if (t && e.hp > 0 && t.zone === e.zone && dist(e, t) < reach && (e.kind !== 'player' || this.canHurt(e, t))) {
             if (h.arc) this.events.push({ e: 'arc', id: h.arc, to: t.id, ...(h.bolt && { b: 1 }), ...(h.el && { el: h.el }) });   // a Chain gem's leap: b: drawn as a bolt (lightning), else a streak in el's colour
-            if (h.bloom) this.bloom(e, t, h); else this.damage(t, h.dmg, e, h.crit, h.src);
+            this.damage(t, h.dmg, e, h.crit, h.src);
             if (h.prime && e.kind === 'player') this.strikeGems(e, t, h);   // the skill's Strike gems (combat.js)
             if (h.splash) for (const o of this.hitTargets(e, t.x, t.z, h.splash.r)) if (o !== t) this.damage(o, h.dmg * h.splash.share, e, false, 'hail');   // Hail Barrage's splash
           }
@@ -195,7 +195,9 @@ export class Sim {
     if ((p.stWait = Math.max(0, (p.stWait || 0) - dt)) <= 0) p.st = Math.min(p.maxSt, p.st + p.S.stRegen * dt);   // stamina refills a moment after the last roll
     if (p.echoQ?.length) this.tickEcho(p, dt);   // an Echo gem's recasts (combat.js)
     // delayed ground effects (explosive arrow, rain, Ice Shot's crystal: frz freezes what it hits)
-    if (p.delayed?.length) for (let i = p.delayed.length - 1; i >= 0; i--) { const d = p.delayed[i]; d.t -= dt; if (d.t <= 0) { p.delayed.splice(i, 1); if (ACTIVE[d.src]?.el === 'fire') this.fireAt(p, d.x, d.z, d.r); let first = true; for (const t of this.hitTargets(p, d.x, d.z, d.r)) { const h = this.rollHit(p, d.mult); this.damage(t, h.dmg, p, h.crit, d.src); if (d.frz && t.hp > 0) this.freeze(t, d.frz, p); if (d.imb) this.imbue(p, t, h.dmg, h.dmg, d.imb, 1, d.src); if (d.prime && first) { first = false; this.strikeGems(p, t, { ...h, src: d.src, cast: d.cast, mult: d.mult }); } } if (d.after) this.spawnZone(p, d.src, d.x, d.z, d.after.mult * skillMult(d.src, p.skills[d.src] || 1) / ACTIVE[d.src].mult, 0, d.after); } }
+    if (p.delayed?.length) for (let i = p.delayed.length - 1; i >= 0; i--) { const d = p.delayed[i]; d.t -= dt;
+      if (d.wave != null && !d.told && d.t <= WAVE_LEAD) { d.told = 1; if (d.tid) { const t = this.ents.get(d.tid); if (t && t.hp > 0 && t.zone === p.zone) { d.x = t.x; d.z = t.z; } } this.events.push({ e: 'wave', id: p.id, s: d.src, zn: p.zone, x: +d.x.toFixed(2), z: +d.z.toFixed(2), r: +d.r.toFixed(1), n: d.wave }); }   // a wave of Toxic Rain, announced WAVE_LEAD s before it lands so the client's arrows fall in time (a Downpour gem's waves follow the enemy nearest the spot: tid)
+      if (d.t <= 0) { p.delayed.splice(i, 1); if (ACTIVE[d.src]?.el === 'fire') this.fireAt(p, d.x, d.z, d.r); let first = true; for (const t of this.hitTargets(p, d.x, d.z, d.r)) { const h = this.rollHit(p, d.mult); this.damage(t, h.dmg, p, h.crit, d.src); if (d.frz && t.hp > 0) this.freeze(t, d.frz, p); if (d.imb) this.imbue(p, t, h.dmg, h.dmg, d.imb, 1, d.src); if (d.prime && first) { first = false; this.strikeGems(p, t, { ...h, src: d.src, cast: d.cast, mult: d.mult }); } } if (d.after) this.spawnZone(p, d.src, d.x, d.z, d.after.mult * skillMult(d.src, p.skills[d.src] || 1) / ACTIVE[d.src].mult, 0, d.after); } }
     // dodge roll
     if (p.roll) {
       const g = this.grids[p.zone], step = 9 * dt, nx = p.x + p.roll.dx * step, nz = p.z + p.roll.dz * step;
@@ -335,7 +337,7 @@ export class Sim {
       else if (dist(e, t) <= (d.reach || 1.6)) {
         e.path = []; e.rot = Math.atan2(t.x - e.x, t.z - e.z); acting = true;
         if (e.atkCd <= 0) { e.atkCd = d.atkRate * FIGHT.swing * (e.atkMul || (d.boss && e.hp < e.maxHp * 0.25 ? 0.7 : 1)); /* a boss below a quarter of its life: enraged */
-          const hit = rnd(d.dmg[0], d.dmg[1]) * e.dmgMul * (e.fx?.weak > 0 ? 0.8 : 1); e.swungAt = this.time;
+          const hit = rnd(d.dmg[0], d.dmg[1]) * e.dmgMul; e.swungAt = this.time;
           if (d.boss && (e.combo = (e.combo || 0) + 1) % 3 === 0) {   // the boss: every third blow is a two-swipe maul (a second, lighter swipe 0.5 s later)
             this.events.push({ e: 'swing', id: e.id, big: 1, c: 0.5 }); e.hitQ.push({ t: d.hit || 0.32, tid: t.id, dmg: hit }, { t: (d.hit || 0.32) + 0.5, tid: t.id, dmg: hit * 0.7 }); e.atkCd += 0.5;
           } else { this.events.push(d.boss ? { e: 'swing', id: e.id, big: 1 } : { e: 'swing', id: e.id }); e.hitQ.push({ t: d.hit || 0.32, tid: t.id, dmg: hit }); } }
@@ -398,7 +400,7 @@ export class Sim {
       const o = { id: e.id, k: e.kind, n: e.name, zn: e.zone, x: +e.x.toFixed(2), z: +e.z.toFixed(2), r: +e.rot.toFixed(2), hp: Math.ceil(e.hp), mhp: e.maxHp, st: e.state, lv: e.level };
       if (e.shield) o.ms = 1;   // the Crystal Matron's shield is up ('sh' is a player's shield item)
       if (e.armour) o.ia = 1;   // the Colossus's ice armour ('ar' is a player's armour pieces)
-      if (e.fx) { const f = e.fx, b = (f.ign ? 1 : 0) | (f.psn ? 2 : 0) | (f.chill ? 4 : 0) | (f.frz > 0 ? 8 : 0) | (f.mark > 0 ? 16 : 0) | (f.shock ? 32 : 0); if (b) { o.fx = b; if (f.psn) o.ps = f.psn.length; if (f.shock) o.sk = f.shock.n; } } // 1 burning, 2 poisoned (o.ps stacks), 4 chilled, 8 frozen, 16 marked, 32 shocked (o.sk stacks)
+      if (e.fx) { const f = e.fx, b = (f.ign ? 1 : 0) | (f.psn ? 2 : 0) | (f.chill ? 4 : 0) | (f.frz > 0 ? 8 : 0) | (f.mark > 0 ? 16 : 0) | (f.shock ? 32 : 0) | (f.infect ? 64 : 0); if (b) { o.fx = b; if (f.psn) o.ps = f.psn.length; if (f.shock) o.sk = f.shock.n; } } // 1 burning, 2 poisoned (o.ps stacks), 4 chilled, 8 frozen, 16 marked, 32 shocked (o.sk stacks), 64 infected (Contagion Shot)
       if (e.kind === 'escort') o.lk = e.look;
       if (e.kind !== 'player' && e.kind !== 'escort' && (e.dg || e.aggro)) o.ag = 1;   // hostile: in a dungeon, or fighting someone (main-map creatures are passive until attacked)
       if (e.aggro && e.kind !== 'player' && e.kind !== 'escort') o.fg = 1;   // fighting someone right now: the only creatures a skill picks by itself (auto-target, 18 Nov 2026)

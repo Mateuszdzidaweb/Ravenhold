@@ -183,7 +183,9 @@ export class Frost {
     const rn = new THREE.Mesh(runeGeo, runeMat); rn.position.y = 0.035; rn.renderOrder = 2; g.add(rn);
     const rimeGeo = new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), rimeMat = new THREE.MeshBasicMaterial({ map: rime(), color: 0xe4f2fa, transparent: true, opacity: 0.5, depthWrite: false });
     const rm = new THREE.Mesh(rimeGeo, rimeMat); rm.position.y = 0.03; rm.renderOrder = 1; g.add(rm);
-    g.userData.tick = t => { runeMat.opacity = 0.32 + 0.22 * Math.sin(t * 3); rn.rotation.y = t * 0.15; };
+    let armed = 1;   // a Minefield gem's mine re-arming (24 Nov 2026): the rune dim and the crystals gone until it is armed again (userData.arm)
+    g.userData.tick = t => { runeMat.opacity = armed ? 0.32 + 0.22 * Math.sin(t * 3) : 0.07; rn.rotation.y = t * 0.15; };
+    g.userData.arm = k => { if (k === armed) return; armed = k; for (const c of g.children) if (c.geometry === CRYSTAL) c.visible = !!k; };
     g.userData.dispose = () => { for (const o of [ringGeo, ringMat, imat, runeGeo, runeMat, rimeGeo, rimeMat]) o.dispose(); };
     return g;
   }
@@ -337,7 +339,10 @@ export class Frost {
       const mat = new THREE.MeshBasicMaterial({ map: cloud(), color: i ? 0x8a96a2 : 0x5c6670, transparent: true, opacity: 0, depthWrite: false });
       const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 3, r * 3).rotateX(Math.PI / 2), mat); m.position.y = i * 0.6; m.renderOrder = 4; g.add(m); mats.push(mat);
     }
-    g.userData.tick = (t, fade) => { g.children[0].rotation.y = t * 0.25; g.children[1].rotation.y = -t * 0.18; mats[0].opacity = 0.85 * fade; mats[1].opacity = 0.6 * fade; };
+    const c0 = mats[0].color.clone(), c1 = mats[1].color.clone(); let lastT = 0, fl = 0;   // (24 Nov 2026) lightning inside the cloud: it flashes pale when userData.flash is called, fading over a third of a second
+    g.userData.tick = (t, fade) => { const dt = Math.max(0, t - lastT); lastT = t; fl = Math.max(0, fl - dt * 3.5); g.children[0].rotation.y = t * 0.25; g.children[1].rotation.y = -t * 0.18;
+      mats[0].opacity = 0.85 * fade; mats[1].opacity = 0.6 * fade; mats[0].color.copy(c0).multiplyScalar(1 + fl * 1.4); mats[1].color.copy(c1).multiplyScalar(1 + fl * 1.8); };
+    g.userData.flash = () => { fl = 1; };
     g.userData.dispose = () => { for (const m of g.children) { m.geometry.dispose(); m.material.dispose(); } };
     return g;
   }

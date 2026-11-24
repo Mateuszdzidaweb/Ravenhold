@@ -56,6 +56,11 @@
 // strikeGems plants, tickStatus and onDeathFx burst: fuseBurst). Ballista (ARROWS): the cast plants a ballista at the archer's
 // feet instead, a zone ('ballista', spawnZone keeps one) that fires the skill from its own spot at the nearest enemy every
 // BALLISTA.gap s for BALLISTA.dur s, each shot a share of the hit (zonePulse → fire with o.from and o.mult; the 'bshot' event).
+// Snare and Downpour (24 Nov 2026, the user: Frost Trap wanted a gem that adds an effect, Toxic Rain a gem of its own): two more signature
+// gems. Snare (Frost Trap): the sprung trap first drags every enemy within reach onto it (combat.js snare, the Vortex pull), then blasts.
+// Downpour (Toxic Rain): twice the waves for a share each, following the enemy nearest the spot (combat.js fire's groundAoe branch; sim.js
+// recentres each wave). Minefield lays four mines now that each spring twice (MINEFIELD.rearm; combat.js zonePulse). Plague Swarm (the
+// Poison path's new level-20 skill, kind 'swarm') counts among HITS, so Rot fits it.
 export const MAX_SOCKETS = 2, SOCKET_STACK = 50, GRADES = ['I', 'II', 'III'], GEM_VALUE = [120, 400, 1200];
 // Only grade I for now (23 Nov 2026, the user: "only skill gems level 1 for now"): every gem that is made in play, dropped
 // (gemGrade), sold in Mira's test stock (devStock) or given by Idony (tradeGems), is grade I. The grades' numbers and texts stay
@@ -66,7 +71,7 @@ const by = (a, b, c) => g => [a, b, c][Math.max(1, Math.min(3, g | 0)) - 1];
 const pct = v => Math.round(v * 100);
 const SHOT = new Set(['single', 'cone']), ARROW = new Set(['single', 'fork', 'cone', 'pierce', 'multishot', 'barrage', 'selfAoe', 'groundAoe']);   // the kinds a shape gem / a strike or element gem works on
 const ARROWS = new Set(['single', 'cone', 'pierce', 'multishot', 'barrage']), ARROWS_NP = new Set(['single', 'cone', 'multishot', 'barrage']);   // the skills that shoot arrows at enemies (an arrow gem) / those that don't pierce already (Pierce)
-const HITS = new Set(['single', 'fork', 'cone', 'pierce', 'multishot', 'barrage', 'selfAoe', 'groundAoe', 'zone', 'orb', 'vault']);   // every kind of skill that hits enemies (a reaction gem): all but the buffs
+const HITS = new Set(['single', 'fork', 'cone', 'pierce', 'multishot', 'barrage', 'selfAoe', 'groundAoe', 'zone', 'orb', 'vault', 'swarm']);   // every kind of skill that hits enemies (a reaction gem): all but the buffs
 const RETURNS = new Set(['single', 'cone', 'pierce']);   // the skills whose arrow can fly back (a Return gem): one arrow at an enemy, and the piercing shots
 export const CHAIN = { reach: 5, share: 0.85 }, CHARGE = { r: 3.4, delay: 0.8, share: 0.8, frz: 1.5 }, RAIN = { r: 2.5, delay: 0.5, gap: 0.3, waves: 3 }, SALVO = { n: 3, gap: 0.15, mana: 1.25 }, PIERCE_W = 0.9, TEMPO = { window: 2, max: 5 };
 // the signature gems' numbers: Tether plants its second rod gap m back towards the archer, the line between rods up to reach m apart, w m wide; Shower's meteors r of the radius, on a
@@ -78,7 +83,10 @@ export const TETHER = { gap: 6, reach: 14, w: 0.9 }, SHOWER = { r: 0.65, ring: 1
 export const SHATTER = { r: 3 }, WILDFIRE = { dur: 4 }, OVERLOAD = { r: 3, at: 5, imb: { shock: 1 } }, ROT = { cap: 6 };
 // the gap fillers' numbers: Cluster's bomblets r of the radius, the rest on a ring m round the spot, gap s apart; Singularity bunches the dragged at m round the ball,
 // each slide over t s (sim.js tickEnemy, the Vortex pull); a Minefield's n traps on a ring m round the spot, r of the trap's size, springing within trigger m
-export const CLUSTER = { r: 0.7, ring: 1.5, gap: 0.08 }, SINGULARITY = { at: 1.2, t: 0.35 }, MINEFIELD = { n: 3, ring: 2.2, r: 0.6, trigger: 1.3 };
+export const CLUSTER = { r: 0.7, ring: 1.5, gap: 0.08 }, SINGULARITY = { at: 1.2, t: 0.35 }, MINEFIELD = { n: 4, ring: 2.3, r: 0.6, trigger: 1.3, rearm: 2 };   // (a Minefield since 24 Nov 2026: four mines, each re-arming once rearm s after it springs; three that sprang once before)
+// Snare drags every enemy within the gem's reach to at m from the sprung trap over t s (combat.js snare); a Downpour's rain falls x times as many
+// waves and follows the enemy nearest the spot (24 Nov 2026)
+export const SNARE = { t: 0.3, at: 0.9 }, DOWNPOUR = { x: 2 };
 // Fuse: the fuses go off delay s after the last was planted, at most max on one enemy, on everything within r m; Ballista: the turret lives dur s, fires every gap s at the nearest enemy within range m, the skill costs mana times as much
 export const FUSE = { delay: 1, max: 5, r: 2 }, BALLISTA = { dur: 6, gap: 0.6, range: 12, mana: 1.5 };   // (Cluster's bomblets at 0.6 and 50/45/40% lost to the bare arrow with the bot, 23 Nov 2026: a smaller hit lights a cooler burn)
 export const FAM_NAME = { shape: 'Shape gem', strike: 'Strike gem', arrow: 'Arrow gem', sig: 'Signature gem', react: 'Reaction gem' }, FAM_MANY = new Set(['strike', 'arrow']);   // (FAM_MANY: a skill may hold more than one of these)
@@ -177,8 +185,13 @@ export const GEMS = {
                  desc: g => `The arrow bursts into ${by(3, 4, 5)(g)} bomblets, one on the spot and the rest ${CLUSTER.ring} m round it, each a blast ${pct(CLUSTER.r)}% the size for ${pct(by(0.6, 0.55, 0.5)(g))}% of the hit.` },
   singularity: { name: 'Singularity', col: '#c0b0ff', glow: 0x7050e0, w: 3, fam: 'sig', skills: { orb: 'Ball Lightning' }, mods: g => ({ singularity: by(3.5, 4, 4.5)(g) }),
                  desc: g => `The ball drags every enemy within ${by(3.5, 4, 4.5)(g)} m along with it (not bosses), held bunched round it while it drifts.` },
-  minefield:   { name: 'Minefield', col: '#b0d0e8', glow: 0x5080a0, w: 3, fam: 'sig', skills: { trap: 'Frost Trap' }, mods: g => ({ minefield: MINEFIELD.n, mineShare: by(0.6, 0.8, 1)(g) }),
-                 desc: g => `Each cast lays ${MINEFIELD.n} smaller traps in a triangle round the spot, each ${pct(MINEFIELD.r)}% the size and springing on its own, for ${pct(by(0.6, 0.8, 1)(g))}% of the hit. ${MINEFIELD.n} traps at a time.` },
+  minefield:   { name: 'Minefield', col: '#b0d0e8', glow: 0x5080a0, w: 3, fam: 'sig', skills: { trap: 'Frost Trap' }, mods: g => ({ minefield: MINEFIELD.n, mineShare: by(0.6, 0.75, 0.9)(g) }),
+                 desc: g => `Each cast lays ${MINEFIELD.n} smaller mines in a ring round the spot, each ${pct(MINEFIELD.r)}% the size and springing on its own, for ${pct(by(0.6, 0.75, 0.9)(g))}% of the hit; a sprung mine re-arms itself once, ${MINEFIELD.rearm} s later. ${MINEFIELD.n} mines at a time.` },   // (four mines that spring twice since 24 Nov 2026, the user: three for 60/80/100% before)
+  // ---- Snare and Downpour (24 Nov 2026): a second gem for Frost Trap, which adds an effect, and a gem for Toxic Rain
+  snare:       { name: 'Snare', col: '#9ad8e8', glow: 0x3898b8, w: 3, fam: 'sig', skills: { trap: 'Frost Trap' }, mods: g => ({ snare: by(5, 6, 7)(g) }),
+                 desc: g => `When the trap springs, it first drags every enemy within ${by(5, 6, 7)(g)} m onto it (not bosses), so the whole pack is caught in the blast and frozen.` },
+  downpour:    { name: 'Downpour', col: '#7ab86a', glow: 0x3a7a30, w: 3, fam: 'sig', skills: { rain: 'Toxic Rain' }, mods: g => ({ downpour: by(0.7, 0.8, 0.9)(g) }),
+                 desc: g => `Twice the rain: 6 waves instead of 3, each ${pct(by(0.7, 0.8, 0.9)(g))}% of a wave, and they follow the enemy nearest the spot as it moves.` },
   beacon:      { name: 'Beacon', col: '#ffe08a', glow: 0xd0a020, w: 3, fam: 'sig', skills: { kindle: 'Kindle', leech: 'Leeching Venom', ward: 'Frost Ward', storm: 'Stormcaller' }, mods: g => ({ beacon: by(8, 10, 12)(g) }),
                  desc: g => `The buff also covers every ally within ${by(8, 10, 12)(g)} m, as long and as strong.` },
   // ---- reaction gems (23 Nov 2026): one for each element, for every skill of that element that hits enemies (el, HITS); each plays on the statuses the skills leave
@@ -193,7 +206,7 @@ export const GEMS = {
 };
 export const FRENZY = { dur: 4, max: 5 }, ECHO_DELAY = 0.35, LOW_LIFE = 0.35;
 export const NO_GEMS = Object.freeze({ dmg: 1, mana: 1, cd: 1, cast: 1, area: 1, proj: 0, twin: 0, status: 1, zoneDur: 1, low: 0, full: 0, leech: 0, nth: 0, echo: 0, frenzy: 0,
-  shape: null, len: 0, waves: 0, share: 0, salvo: 0, chain: 0, chainShare: 0, charge: 0, blast: 0, blastR: 0, potency: 0, tempoCd: 0, tempoRamp: 0, tether: 0, mantle: 0, shower: 0, showerShare: 0, comet: 0, vortex: 0, miasma: 0, shatter: 0, wildfire: 0, overload: 0, rot: 0, cluster: 0, clusterShare: 0, singularity: 0, minefield: 0, mineShare: 0, beacon: 0, ret: 0, fuse: 0, ballista: 0 });   // (the transform gems' keys)
+  shape: null, len: 0, waves: 0, share: 0, salvo: 0, chain: 0, chainShare: 0, charge: 0, blast: 0, blastR: 0, potency: 0, tempoCd: 0, tempoRamp: 0, tether: 0, mantle: 0, shower: 0, showerShare: 0, comet: 0, vortex: 0, miasma: 0, shatter: 0, wildfire: 0, overload: 0, rot: 0, cluster: 0, clusterShare: 0, singularity: 0, minefield: 0, mineShare: 0, beacon: 0, ret: 0, fuse: 0, ballista: 0, snare: 0, downpour: 0 });   // (the transform gems' keys)
 // Which gem families are in the game (22 Nov 2026, the user: "remove all gems for now or disable them and make only
 // signature gems available"): the stat gems (no fam; 'stat' here), the shape and the strike gems are set aside until asked
 // for; the signature and the arrow gems are in play. A gem of a family not in GEM_FAMS_LIVE doesn't drop (pickGem), isn't in Mira's test stock (devStock), can't be set

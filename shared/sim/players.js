@@ -6,7 +6,7 @@ import { CAVE, DUNGEONS, baseZone, dungeonOf } from '../dungeon.js';
 import { BELT, POTION_TIERS, SLOTS, STONE_STACK, beltCap, cleanStash, genItem, genPotion, potionTier, sellPrice, vendorStock } from '../items.js';
 import { cellCenter, nearestFree, toCell, walkable } from '../path.js';
 import { ACT1, QUESTS, QUEST_VERSION } from '../quests.js';
-import { ACTIVE, CLASSES, MAX_RANK, PASSIVES, PATHS, PATH_LEVELS, canPickPath, computeStats, masteries, maxRank } from '../skills.js';
+import { ACTIVE, CLASSES, MAX_RANK, PASSIVES, PATHS, PATH_LEVELS, SKILL_RENAMES, canPickPath, computeStats, masteries, maxRank } from '../skills.js';
 import { ZONES } from '../world.js';
 import { BAR_KEYS, INV_SIZE, SAFE, SAVE_VERSION, TREE_VERSION, homeZone, rnd, xpNeed } from './common.js';
 
@@ -103,6 +103,9 @@ export class PlayersPart {
     if (s.mats && typeof s.mats === 'object') p.mats = { scrap: num(s.mats.scrap, 0), gstone: num(s.mats.gstone, 0) };
     if (s.ptier && typeof s.ptier === 'object') for (const b of ['hp_potion', 'mp_potion']) p.ptier[b] = num(s.ptier[b], 1, 1, POTION_TIERS.length);
     for (const it of p.inv) if (it?.slot === 'potion') p.ptier[it.base] = Math.max(p.ptier[it.base] || 1, potionTier(it));   // at least the size you carry
+    // a skill that was replaced (SKILL_RENAMES: Toxic Bloom became Plague Swarm, 24 Nov 2026): its ranks, bar slots, sockets and gems carry over under the new id
+    const SK = k => SKILL_RENAMES[k] || k, keyed = o => o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [SK(k), v])) : o;
+    s = { ...s, skills: keyed(s.skills), sockets: keyed(s.sockets), gems: keyed(s.gems), bar: s.bar && typeof s.bar === 'object' ? Object.fromEntries(Object.entries(s.bar).map(([k, v]) => [k, typeof v === 'string' ? SK(v) : v])) : s.bar };
     if (s.skills && typeof s.skills === 'object') { p.skills = {}; for (const [k, r] of Object.entries(s.skills)) if (ACTIVE[k]?.cls === p.cls) p.skills[k] = num(r, 1, 1, MAX_RANK); }
     if (s.bar && typeof s.bar === 'object') for (const k of BAR_KEYS) p.bar[k] = p.skills[s.bar[k]] ? s.bar[k] : null;
     p.skillPts = num(s.skillPts, 0, 0, 200);
