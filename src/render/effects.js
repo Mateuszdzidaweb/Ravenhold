@@ -80,9 +80,12 @@ function free(obj) {
 // Freeing the last material of a kind frees its shader too, so the next shot compiled it again: about one shader
 // compile a second while an archer fought (~1.5 ms each, a small hitch). Now they share these.
 const ARROW = { shaft: [0.7, 0.9].map(len => new THREE.CylinderGeometry(0.012, 0.012, len, 4).rotateX(Math.PI / 2)), tip: new THREE.ConeGeometry(0.03, 0.1, 4).rotateX(Math.PI / 2),
-  glow: [0.06, 0.09].map(r => new THREE.SphereGeometry(r, 8, 6)), shaftMat: new THREE.MeshBasicMaterial({ color: 0x3a2a1a }), tipMat: new THREE.MeshBasicMaterial({ color: 0x999999 }), glowMats: new Map() };
+  glow: [0.06, 0.09].map(r => new THREE.SphereGeometry(r, 8, 6)), shaftMat: new THREE.MeshBasicMaterial({ color: 0x3a2a1a }), tipMat: new THREE.MeshBasicMaterial({ color: 0x999999 }), glowMats: new Map(), softMats: new Map(),
+  lance: new THREE.CylinderGeometry(0.04, 0.0, 1.35, 6).rotateX(Math.PI / 2), lanceSoft: new THREE.CylinderGeometry(0.13, 0.0, 1.15, 8).rotateX(Math.PI / 2) };   // a Pierce gem's tail of light behind the head (wide at the head, to a point behind)
+const PRING = new THREE.RingGeometry(0.7, 1, 32);   // pierceRing's shape, shared
 const shared = m => { m.userData.sharedGeo = true; m.userData.sharedMat = true; return m; };
 function glowMat(col) { let m = ARROW.glowMats.get(col); if (!m) { m = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(2.4), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }); ARROW.glowMats.set(col, m); } return m; }
+function softMat(col) { let m = ARROW.softMats.get(col); if (!m) { m = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.6), transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false }); ARROW.softMats.set(col, m); } return m; }   // (a faint, wide glow)
 
 export class Effects {
   static persp = { value: 0 };
@@ -144,29 +147,55 @@ export class Effects {
       this.flash.position.copy(to); this.flash.intensity = 35;
     } });
   }
-  // arrow / crossbow bolt flying from a to b (o.tail: a lightning streak trailing behind it, Forked Volley's arrows); returns it
+  // arrow / crossbow bolt flying from a to b; returns it. o: tail (a lightning streak trailing behind it, Forked Volley's arrows),
+  // and the gems' looks (24 Nov 2026, the user: the gems' effects looked plain): ghost (a phantom arrow, shaft and head all glow in
+  // col, a spectral wake behind it: a Multiply gem's second arrow), wake (the wake alone), lance (a long tail of light behind the
+  // head: a Pierce gem), via (it flies a curve through that point: a Return gem's way back) with spin (turning end over end) and
+  // speed (m/s, 32), catchFx (it ends in a hand: a flare there, no impact)
   arrow(from, to, heavy = false, col = 0xffe2a0, el = null, o = null) {
-    const len = heavy ? 0.9 : 0.7;
-    const m = shared(new THREE.Mesh(ARROW.shaft[heavy ? 1 : 0], ARROW.shaftMat)); this.scene.add(m);
-    const tip = shared(new THREE.Mesh(ARROW.tip, ARROW.tipMat)); tip.position.z = len / 2; m.add(tip);
-    const d = from.distanceTo(to), dur = Math.max(0.08, d / 32), c = new THREE.Color(col);
-    if (el === 'frost' && DARK) { const h = iceHead(heavy); h.position.z = len / 2 + 0.05; m.add(h); tip.visible = false; }   // a crystal head
-    if (el) { // an element arrow: its head glows in the element's colour
-      const glow = shared(new THREE.Mesh(ARROW.glow[heavy ? 1 : 0], glowMat(col)));
+    const len = heavy ? 0.9 : 0.7, ghost = !!o?.ghost, gm = ghost ? glowMat(col) : null;
+    const m = shared(new THREE.Mesh(ARROW.shaft[heavy ? 1 : 0], gm || ARROW.shaftMat)); this.scene.add(m);
+    const tip = shared(new THREE.Mesh(ARROW.tip, gm || ARROW.tipMat)); tip.position.z = len / 2; m.add(tip);
+    const d = from.distanceTo(to), dur = Math.max(0.08, d / (o?.speed || 32)), c = new THREE.Color(col);
+    if (el === 'frost' && DARK && !ghost) { const h = iceHead(heavy); h.position.z = len / 2 + 0.05; m.add(h); tip.visible = false; }   // a crystal head
+    if (el || ghost) { // an element arrow: its head glows in the element's colour
+      const glow = shared(new THREE.Mesh(ARROW.glow[heavy || ghost ? 1 : 0], glowMat(col)));
       glow.position.z = len / 2 + 0.03; m.add(glow);
     }
+    if (o?.lance) { const L = shared(new THREE.Mesh(ARROW.lance, glowMat(col))); L.position.z = len / 2 - 0.62; m.add(L); const S = shared(new THREE.Mesh(ARROW.lanceSoft, softMat(col))); S.position.z = len / 2 - 0.5; m.add(S); }
     m.position.copy(from); m.lookAt(to);
-    const FIRE = el === 'fire' && DARK;   // a burning head of real flame (fire.js)
+    const FIRE = el === 'fire' && DARK && !ghost;   // a burning head of real flame (fire.js)
     const back = o?.tail && DARK ? to.clone().sub(from).normalize().multiplyScalar(-Math.min(0.9, d * 0.6)) : null;
-    this.transients.push({ obj: m, t: 0, dur, onUpdate: k => { m.position.lerpVectors(from, to, k); m.position.y += Math.sin(k * Math.PI) * d * 0.03;
+    const via = o?.via || null, wake = ghost || !!o?.wake; let spin = 0;
+    this.transients.push({ obj: m, t: 0, dur, onUpdate: k => {
+      if (via) { const a = 1 - k, P = m.position; P.set(a * a * from.x + 2 * a * k * via.x + k * k * to.x, a * a * from.y + 2 * a * k * via.y + k * k * to.y, a * a * from.z + 2 * a * k * via.z + k * k * to.z);   // along the curve, nose along it
+        TAIL.set(a * (via.x - from.x) + k * (to.x - via.x), a * (via.y - from.y) + k * (to.y - via.y), a * (via.z - from.z) + k * (to.z - via.z)).add(P); m.lookAt(TAIL); if (o.spin) m.rotateX(spin += 0.6); }   // (spin: tumbling end over end, as a thrown blade)
+      else { m.position.lerpVectors(from, to, k); m.position.y += Math.sin(k * Math.PI) * d * 0.03; }
       if (back) this.light.bolt(TAIL.copy(m.position).add(back), m.position, O_TAIL);   // (a fresh one each frame, gone in a few)
-      if (FIRE) this.fire.arrowTick(m.position, heavy);
+      if (wake) for (let i = 0; i < 3; i++) this.add.spawn(m.position.x + R(-0.06, 0.06), m.position.y + R(-0.06, 0.06), m.position.z + R(-0.06, 0.06), R(-0.2, 0.2), R(-0.05, 0.3), R(-0.2, 0.2), ghost ? R(0.3, 0.5) : R(0.45, 0.7), ghost ? 0.22 : 0.2, 0.02, [c.r, c.g, c.b, 0.6], [c.r, c.g, c.b, 0]);   // (the wake lingers along the curve)
+      else if (FIRE) this.fire.arrowTick(m.position, heavy);
       else if (el === 'lightning' && DARK) this.light.arrowTick(m.position, heavy);   // crackling (lightning.js)
       else if (el) this.trail(m.position, el, heavy);
       else if (heavy || Math.random() < 0.5) this.add.spawn(m.position.x, m.position.y, m.position.z, 0, 0, 0, 0.25, heavy ? 0.25 : 0.12, 0.02, [c.r, c.g, c.b, 0.8], [c.r, c.g, c.b, 0]); },
-      onEnd: () => FIRE ? this.fire.hit(to, heavy) : el ? this.impact(to, el, heavy) : this.sparks(to, heavy ? 12 : 5) });
+      onEnd: () => o?.catchFx ? (this.castFlash(to, el), this.sparks(to, 6)) : FIRE ? this.fire.hit(to, heavy) : el ? this.impact(to, el, heavy) : this.sparks(to, heavy ? 12 : 5) });
     return m;
   }
+  // a Pierce gem's arrow punching through an enemy (and a Return gem's turn): a ring in the colour bursts out round the shaft, facing the flight
+  pierceRing(p, dir, col, r = 0.9, dur = 0.28) {
+    const m = new THREE.Mesh(PRING, new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.8), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    m.userData.sharedGeo = true; m.position.copy(p); m.lookAt(p.x + dir.x, p.y + dir.y, p.z + dir.z); this.scene.add(m);
+    this.transients.push({ obj: m, t: 0, dur, onUpdate: k => { const e = 1 - (1 - k) ** 2; m.scale.setScalar(0.2 + e * r); m.material.opacity = 0.9 * (1 - k); } });
+    for (let i = 0; i < 8; i++) { const c = new THREE.Color(col); this.add.spawn(p.x, p.y, p.z, R(-1.5, 1.5), R(-0.5, 1.5), R(-1.5, 1.5), R(0.15, 0.3), 0.1, 0.02, [c.r, c.g, c.b, 1], [c.r, c.g, c.b, 0], 4); }
+  }
+  // a Rot gem's hit on a poisoned enemy (events.js, the hit event's rot: its stacks of poison; 24 Nov 2026): a burst of spores, more the
+  // more stacks, dark drips flung out and a few sick-green glints, a puff of spores drifting up
+  rotBurst(p, n = 1) {
+    for (let i = 0; i < 8 + 5 * n; i++) this.norm.spawn(p.x + R(-0.2, 0.2), p.y + R(-0.3, 0.3), p.z + R(-0.2, 0.2), R(-1.6, 1.6), R(0.2, 1.8), R(-1.6, 1.6), R(0.5, 0.9), R(0.1, 0.18), 0.03, [0.42, 0.5, 0.14, 0.95], [0.25, 0.3, 0.08, 0], 5, 1.5);
+    for (let i = 0; i < 3 + 2 * n; i++) this.add.spawn(p.x, p.y, p.z, R(-1, 1), R(0.5, 2), R(-1, 1), R(0.3, 0.5), 0.1, 0.02, [0.6, 0.95, 0.3, 1], [0.3, 0.6, 0.1, 0], 3);
+    this.norm.spawn(p.x, p.y - 0.2, p.z, 0, 0.25, 0, 0.8, 0.35 + 0.08 * n, 1.1, [0.4, 0.46, 0.16, 0.4], [0.35, 0.4, 0.14, 0], 0, 1);
+  }
+  // a small glowing sphere in a colour, its shapes shared (a Fuse gem's embers, events.js)
+  ember(col, big = false) { return shared(new THREE.Mesh(ARROW.glow[big ? 1 : 0], glowMat(col))); }
   // what an element arrow leaves behind in flight
   trail(p, el, heavy) {
     const n = heavy ? 3 : 2;
@@ -242,6 +271,30 @@ export class Effects {
     for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, sp = R(3, 7); this.norm.spawn(pos.x, 0.15, pos.z, Math.cos(a) * sp, R(0.5, 2), Math.sin(a) * sp, R(0.6, 1.1), 0.4, 1.4, [0.55, 0.5, 0.42, 0.5], [0.55, 0.5, 0.42, 0], 3, 3); }
     this.flash.color.set(col); this.flash.position.set(pos.x, 1, pos.z); this.flash.intensity = 25;
   }
+  // a ring on the ground closing in from radius to the centre (a Vortex gem's pull; events.js)
+  inRing(pos, radius = 4, col = 0xa8dcff, dur = 0.4) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.5), transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.position.set(pos.x, 0.06, pos.z); this.scene.add(m);
+    this.transients.push({ obj: m, t: 0, dur, onUpdate: k => { const e = 1 - (1 - k) ** 2; m.scale.setScalar(Math.max(0.05, radius * (1 - e) + 0.3)); m.material.opacity = 0.2 + 0.7 * k; } });
+  }
+  // a pillar of light (a Beacon gem's: events.js; levelUp's below is the same shape in gold): a soft beam turned to face the camera, bright
+  // down its middle, fading to the sides and upwards; w wide, h tall, dur seconds
+  pillar(p, col = 0xffd27a, h = 5, w = 1.5, dur = 1.2) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col), map: this._grad(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    m.position.set(p.x, p.y + h / 2, p.z); this.scene.add(m);
+    this.transients.push({ obj: m, t: 0, dur, onUpdate: k => { const up = Math.min(1, k / 0.15); m.scale.set(1 - k * 0.4, up, 1); m.position.y = p.y + h / 2 * up;
+      if (this.camera) m.lookAt(this.camera.position.x, m.position.y, this.camera.position.z); m.material.opacity = 0.9 * up * (1 - Math.max(0, (k - 0.35) / 0.65)); } });
+  }
+  _grad() { if (this.lvlGrad) return this.lvlGrad; const W = 64, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = Math.abs(x / (W - 1) - 0.5) * 2, v = 1 - y / (H - 1), a = Math.pow(Math.max(0, 1 - u), 1.8) * Math.pow(1 - v, 1.3) * (v < 0.04 ? v / 0.04 : 1), i = (y * W + x) * 4;
+      im.data[i] = im.data[i + 1] = im.data[i + 2] = 255; im.data[i + 3] = Math.round(a * 255); }
+    g.putImageData(im, 0, 0); return this.lvlGrad = new THREE.CanvasTexture(c); }
+  // a glowing ember lobbed from a to b on an arc h high over dur seconds, embers trailing it (a Cluster gem's bomblets; skill-fx.js)
+  lob(from, to, col, dur = 0.25, h = 0.9) {
+    const m = this.ember(col, true); m.position.copy(from); this.scene.add(m); const c = new THREE.Color(col);
+    this.transients.push({ obj: m, t: 0, dur, onUpdate: k => { m.position.lerpVectors(from, to, k); m.position.y += Math.sin(k * Math.PI) * h; m.scale.setScalar(1.2 - 0.3 * k);
+      this.add.spawn(m.position.x, m.position.y, m.position.z, R(-0.4, 0.4), R(-0.2, 0.6), R(-0.4, 0.4), R(0.2, 0.4), 0.14, 0.02, [c.r, c.g, c.b, 0.9], [c.r * 0.8, c.g * 0.3, 0, 0]); } });
+  }
   // a boss about to hit an area: a red circle filling in until it lands (t seconds)
   warn(x, z, r, t) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.93, r, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.85, depthWrite: false }));
@@ -310,8 +363,9 @@ export class Effects {
   // the height an arc leaves a lasting skill at x, z: a Storm Rod's crystal or a Ball Lightning (null: none there)
   zoneTop(x, z) { if (this.zones) for (const Z of this.zones.values()) { if (Z.k === 'rod' && Math.hypot(Z.x - x, Z.z - z) < 0.6) return 1.45; if (Z.k === 'orb' && Z.mesh && Math.hypot(Z.x - x, Z.z - z) < 1) return Z.mesh.position.y; } return null; }
   // lasting ground skills: shown from the server's 'zone' event until 'zoneend' (or their time runs out)
-  zoneStart(id, k, x, z, r, dur, vx = 0, vz = 0, fo = null, sg = 0) {   // fo: the entity it follows (a Mantle gem's Blizzard: tickZones moves it); sg: a Singularity gem's reach round a Ball Lightning (streaks drawn in)
-    let mesh = null;
+  zoneStart(id, k, x, z, r, dur, vx = 0, vz = 0, fo = null, sg = 0, kid = 0) {   // fo: the entity it follows (a Mantle gem's Blizzard: tickZones moves it); sg: a Singularity gem's reach round a Ball Lightning (motes drawn in, a halo); kid: a Miasma gem's cloud out of a death
+    let mesh = null, halo = null;
+    if (k === 'gas' && kid) { const p = { x, y: 0.7, z }; this.rotBurst(p, 4); this.shock({ x, z }, r, 0xa6b04a); for (let i = 0; i < 14; i++) this.norm.spawn(x, 0.5, z, R(-1.5, 1.5), R(0.3, 1.2), R(-1.5, 1.5), R(1.2, 2), R(0.6, 0.9), R(1.4, 2), [0.48, 0.52, 0.2, 0.4], [0.4, 0.44, 0.16, 0], 0, 1); }   // the body bursts into the cloud (24 Nov 2026)
     if (k === 'fire' && DARK) this.fire.scorch({ x, z }, r * 1.05, dur + 1, 1.1);   // burnt ground; the flames come in tickZones
     else if (k === 'glacial' || k === 'blizzard' || k === 'fire') { // a disc on the ground: rime for frost, scorch for fire
       const col = k === 'fire' ? 0x1a0e08 : 0xb8ccd6;
@@ -333,11 +387,14 @@ export class Effects {
     // the thing is still on its way: the trap tumbling through the air (frost.throwTrap), the orb rising to open the Blizzard (frost.orb)
     // (a Storm Rod: the server announces it once the throw would have arrived, 0.2 s + its distance / 30 after the cast,
     // which is before the hurled rod lands (lightning.throwRod, 0.74 s): it shows when that lands; 0.9 s if no throw was seen)
-    if (DARK && (k === 'trap' || k === 'blizzard' || k === 'rod')) { showAt = k === 'trap' ? 0.72 : k === 'rod' ? 0.9 : 1.2; for (const o of [mesh, cloud, hail]) if (o) o.visible = false; }
-    (this.zones ||= new Map()).set(id, { k, x, z, r, t: 0, dur, mesh, vx, vz, cloud, hail, showAt, x0: x, z0: z, fo, sg });
+    if (DARK && (k === 'trap' || k === 'blizzard' || k === 'rod' || k === 'ballista')) { showAt = k === 'trap' ? 0.72 : k === 'rod' ? 0.9 : k === 'ballista' ? 0.35 : 1.2; for (const o of [mesh, cloud, hail]) if (o) o.visible = false; }   // (a ballista: while he crouches to set it)
+    if (sg && DARK) { halo = new THREE.Mesh(PRING, new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7a5cff).multiplyScalar(1.6), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); halo.userData.sharedGeo = true; halo.scale.setScalar(0.9); halo.position.set(x, 1.1, z); this.scene.add(halo); }   // a Singularity's halo: a tilted violet ring turning round the ball
+    (this.zones ||= new Map()).set(id, { k, x, z, r, t: 0, dur, mesh, vx, vz, cloud, hail, showAt, x0: x, z0: z, fo, sg, halo });
   }
   // a Ballista gem's turret (shared/gems.js): three iron legs, a wooden stock across the top with a steel bow at its head and a
-  // bolt in the groove; it turns to face each shot (the 'bshot' event). One at a time, so its shapes are its own, freed with it.
+  // bolt in the groove. One at a time, so its shapes are its own, freed with it. It drops in over a quarter second (24 Nov 2026,
+  // the user: the gems' effects looked plain), swings smoothly onto each target (userData.aim), and at each shot (userData.shot)
+  // the stock kicks back and the bolt is gone from the groove for a moment, reloaded with its head glowing in the skill's colour
   ballista(x, z) {
     const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.85 }), iron = new THREE.MeshStandardMaterial({ color: 0x5c6068, roughness: 0.5, metalness: 0.7 });
     const legGeo = new THREE.CylinderGeometry(0.025, 0.035, 1.05, 6), headGeo = new THREE.CylinderGeometry(0.08, 0.1, 0.12, 8), stockGeo = new THREE.BoxGeometry(0.1, 0.08, 0.9), bowGeo = new THREE.TorusGeometry(0.42, 0.022, 6, 14, Math.PI), boltGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.7, 5);
@@ -346,7 +403,14 @@ export class Effects {
     const stock = new THREE.Mesh(stockGeo, wood); stock.position.set(0, 1.06, 0.1); stock.castShadow = true; g.add(stock);
     const bow = new THREE.Mesh(bowGeo, iron); bow.position.set(0, 1.06, 0.5); bow.rotation.set(Math.PI / 2, 0, 0); g.add(bow);
     const bolt = new THREE.Mesh(boltGeo, wood); bolt.position.set(0, 1.12, 0.2); bolt.rotation.x = Math.PI / 2; g.add(bolt);
-    g.position.set(x, 0, z); g.rotation.y = Math.random() * Math.PI * 2;
+    const glow = shared(new THREE.Mesh(ARROW.glow[0], glowMat(0xffd060))); glow.position.set(0, 1.12, 0.56); bolt.add(glow); glow.position.set(0, 0.36, 0);   // the bolt's head (along the bolt's own axis)
+    g.position.set(x, 0, z); g.rotation.y = Math.random() * Math.PI * 2; g.scale.setScalar(0.01);
+    let aimTo = g.rotation.y, recoil = 0, reload = 0;
+    g.userData.tick = (t, dt) => { const up = Math.min(1, Math.max(0, t - 0.35) / 0.25); g.scale.setScalar(0.01 + 0.99 * (1 - (1 - up) ** 3));
+      let da = aimTo - g.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); g.rotation.y += da * Math.min(1, dt * 9);
+      if (recoil > 0) recoil = Math.max(0, recoil - dt * 4); stock.position.z = 0.1 - 0.14 * Math.sin(recoil * Math.PI); bow.position.z = 0.5 - 0.1 * Math.sin(recoil * Math.PI);
+      if (reload > 0) reload -= dt; bolt.visible = reload <= 0; glow.scale.setScalar(0.8 + 0.25 * Math.sin(t * 8)); };
+    g.userData.aim = a => { aimTo = a; }; g.userData.shot = col => { recoil = 1; reload = 0.32; glow.material = glowMat(col); };
     g.userData.dispose = () => { for (const geo of [legGeo, headGeo, stockGeo, bowGeo, boltGeo]) geo.dispose(); wood.dispose(); iron.dispose(); };
     return g;
   }
@@ -354,6 +418,7 @@ export class Effects {
     const Z = this.zones?.get(id); if (!Z) return;
     if (Z.k === 'orb' && DARK && Z.mesh) this.light.pop(Z.mesh.position);   // Ball Lightning bursts
     for (const o of [Z.mesh, Z.cloud, Z.hail]) if (o) { this.scene.remove(o); if (o.userData.dispose) o.userData.dispose(); else { o.geometry?.dispose(); o.material?.dispose(); } }
+    if (Z.halo) { this.scene.remove(Z.halo); Z.halo.material.dispose(); }
     this.zones.delete(id);
   }
   tickZones(dt, zone) {
@@ -361,17 +426,23 @@ export class Effects {
     for (const [id, Z] of this.zones) {
       Z.t += dt; if (Z.t > Z.dur + 0.5) { this.zoneEnd(id); continue; }
       if (Z.vx || Z.vz) { Z.x += Z.vx * dt; Z.z += Z.vz * dt; Z.mesh?.position.set(Z.x, 1.1 + Math.sin(Z.t * 9) * 0.06, Z.z); }
-      if (Z.fo && this.posOf) { const o = this.posOf(Z.fo); if (o) { const k = 1 - Math.exp(-5 * dt); Z.x += (o.x - Z.x) * k; Z.z += (o.z - Z.z) * k; Z.mesh?.position.set(Z.x, Z.mesh.position.y, Z.z); Z.cloud?.position.set(Z.x, 7, Z.z); Z.hail?.userData.moveTo?.(Z.x, Z.z); } }   // a Mantle gem's Blizzard keeps over its archer (the server moves the real one)
+      if (Z.fo && this.posOf) { const o = this.posOf(Z.fo); if (o) { const k = 1 - Math.exp(-5 * dt); Z.x += (o.x - Z.x) * k; Z.z += (o.z - Z.z) * k; Z.mesh?.position.set(Z.x, Z.mesh.position.y, Z.z); Z.cloud?.position.set(Z.x, 7, Z.z); Z.hail?.userData.moveTo?.(Z.x, Z.z);   // a Mantle gem's Blizzard keeps over its archer (the server moves the real one)
+        if (DARK && Z.k === 'blizzard' && Z.t >= Z.showAt) {   // (24 Nov 2026) snow whirling tight round the archer, rime flashing under their feet every second
+          for (let i = 0; i < 2; i++) { const a = Z.t * 4 + Math.random() * 6.28, rr = R(0.55, 0.95); this.norm.spawn(o.x + Math.cos(a) * rr, R(0.1, 1.9), o.z + Math.sin(a) * rr, -Math.sin(a) * 2.6, R(-0.2, 0.4), Math.cos(a) * 2.6, R(0.35, 0.55), R(0.06, 0.11), 0.03, [0.92, 0.95, 0.97, 0.85], [0.88, 0.92, 0.95, 0]); }
+          if ((Z.rimeT = (Z.rimeT || 0) + dt) > 1) { Z.rimeT = 0; this.frost.decal({ x: o.x, z: o.z }, 1.2, 1.6); } } } }
       if (Z.k === 'orb' && DARK && Z.mesh) {   // Ball Lightning: gathering in his hands until the push (the server sends it 0.15 s after the cast; the arms are out 0.45 s in), then sent off to where it really is
         const sp = Math.hypot(Z.vx, Z.vz) || 1, hx = Z.x0 - Z.vx / sp * 0.35, hz = Z.z0 - Z.vz / sp * 0.35, REL = 0.3, end = Math.min(1, Math.max(0, (Z.dur - Z.t) * 5));
         if (Z.t < REL) { Z.mesh.position.set(hx, 1.25, hz); Z.mesh.scale.setScalar(0.25 + 0.35 * Z.t / REL); }
         else { const k = Math.min(1, (Z.t - REL) / 0.22); Z.mesh.position.set(hx + (Z.x - hx) * k, 1.25 + (Z.mesh.position.y - 1.25) * k, hz + (Z.z - hz) * k); Z.mesh.scale.setScalar((0.6 + 0.4 * k) * Math.max(0.05, end)); } }
-      if (Z.sg && Z.t > 0.5 && (Z.sgT = (Z.sgT || 0) + dt) >= 0.3) { Z.sgT = 0; const c = new THREE.Vector3(Z.x, 1.0, Z.z);   // a Singularity gem: three streaks every 0.3 s drawn in from its reach to the ball
-        for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28, d = Z.sg * (0.7 + Math.random() * 0.3); this.streak(new THREE.Vector3(Z.x + Math.cos(a) * d, 0.5 + Math.random() * 0.8, Z.z + Math.sin(a) * d), c, 0xb0a0ff, false); } }
+      if (Z.sg && Z.t > 0.5) {   // a Singularity gem (looks redone 24 Nov 2026): violet motes streaming in from its reach to the ball all the while, spiralling a little, a streak every 0.3 s, and its halo turning round the ball
+        const oy = Z.mesh?.position.y ?? 1.0; for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28, d = Z.sg * R(0.75, 1.05), sp = d / 0.5, px = Z.x + Math.cos(a) * d, pz = Z.z + Math.sin(a) * d, py = R(0.2, 1.8);
+          this.add.spawn(px, py, pz, -Math.cos(a) * sp - Math.sin(a) * 1.2, (oy - py) / 0.5, -Math.sin(a) * sp + Math.cos(a) * 1.2, 0.5, R(0.08, 0.14), 0.03, [0.7, 0.6, 1, 0.9], [0.45, 0.3, 0.9, 0]); }
+        if ((Z.sgT = (Z.sgT || 0) + dt) >= 0.3) { Z.sgT = 0; const a = Math.random() * 6.28, d = Z.sg * (0.7 + Math.random() * 0.3); this.streak(new THREE.Vector3(Z.x + Math.cos(a) * d, 0.5 + Math.random() * 0.8, Z.z + Math.sin(a) * d), new THREE.Vector3(Z.x, oy, Z.z), 0xb0a0ff, false); }
+        if (Z.halo) { Z.halo.position.set(Z.x, oy, Z.z); Z.halo.rotation.set(1.1 + 0.3 * Math.sin(Z.t * 2.1), Z.t * 2.4, 0); Z.halo.scale.setScalar(0.8 + 0.12 * Math.sin(Z.t * 7)); Z.halo.material.opacity = 0.45 * Math.min(1, (Z.dur - Z.t) * 3); } }
       const on = rate => Math.random() < rate * dt * Z.r, pt = () => { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * Z.r; return [Z.x + Math.cos(a) * d, Z.z + Math.sin(a) * d]; };
       if (Z.showAt) { const show = Z.t >= Z.showAt; for (const o of [Z.mesh, Z.cloud, Z.hail]) if (o && o.visible !== show) { o.visible = show; if (show && Z.k === 'trap') this.frost.decal({ x: Z.x, z: Z.z }, 1.2, 1.5); } }
       const fade = Math.max(0, Math.min(1, (Z.t - Z.showAt) * 1.5, (Z.dur - Z.t) * 1.5));
-      Z.mesh?.userData.tick?.(Z.t); Z.cloud?.userData.tick(Z.t, fade); Z.hail?.userData.tick(dt, fade);
+      Z.mesh?.userData.tick?.(Z.t, dt); Z.cloud?.userData.tick(Z.t, fade); Z.hail?.userData.tick(dt, fade);
       if (Z.mesh?.material?.opacity != null && Z.k !== 'rod') Z.mesh.material.opacity = Math.min(1, Z.t * 3, (Z.dur - Z.t) * 2) * (Z.k === 'fire' ? 0.55 : 0.35);
       if (Z.k === 'fire' && DARK) this.fire.ground(Z.x, Z.z, Z.r, dt, Math.max(0, Math.min(1, Z.t * 3, (Z.dur - Z.t) * 1.5)));   // flames through it, a wall of flame round the rim
       else if (Z.k === 'fire') { if (on(14)) { const [x, z] = pt(); this.add.spawn(x, 0.1, z, R(-0.1, 0.1), R(1, 2), R(-0.1, 0.1), R(0.35, 0.7), R(0.4, 0.7), 0.08, [1, 0.6, 0.2, 0.9], [0.9, 0.15, 0.02, 0]); }
@@ -385,7 +456,8 @@ export class Effects {
       else if (Z.k === 'orb' && DARK) { this.flash.color.set(0x8aa4ff); this.flash.position.copy(Z.mesh.position); this.flash.intensity = Math.max(this.flash.intensity, 14); }
       else if (Z.k === 'orb') { for (let i = 0; i < 3; i++) this.add.spawn(Z.x + R(-0.2, 0.2), 1.1 + R(-0.2, 0.2), Z.z + R(-0.2, 0.2), R(-1.5, 1.5), R(-1, 1.5), R(-1.5, 1.5), R(0.1, 0.25), 0.12, 0.02, [0.85, 0.9, 1, 1], [0.5, 0.6, 1, 0]);
         this.flash.color.set(0x8aa4ff); this.flash.position.set(Z.x, 1.2, Z.z); this.flash.intensity = Math.max(this.flash.intensity, 14); }
-      else if (Z.k === 'trap') { if (Math.random() < dt * 3) this.norm.spawn(Z.x + R(-0.4, 0.4), 0.1, Z.z + R(-0.4, 0.4), 0, R(0.1, 0.3), 0, R(0.8, 1.3), 0.2, 0.5, [0.84, 0.9, 0.93, 0.5], [0.8, 0.86, 0.9, 0]); }
+      else if (Z.k === 'trap') { if (Math.random() < dt * 3) this.norm.spawn(Z.x + R(-0.4, 0.4), 0.1, Z.z + R(-0.4, 0.4), 0, R(0.1, 0.3), 0, R(0.8, 1.3), 0.2, 0.5, [0.84, 0.9, 0.93, 0.5], [0.8, 0.86, 0.9, 0]);
+        if (Z.r < 1 && DARK && Z.t >= Z.showAt && (Z.mineT = (Z.mineT || 0) + dt) > 0.9) { Z.mineT = 0; this.frost.decal({ x: Z.x, z: Z.z }, 0.9, 0.9); this.add.spawn(Z.x, 0.25, Z.z, 0, 0.5, 0, 0.4, 0.3, 0.05, [0.8, 0.92, 1, 0.8], [0.6, 0.8, 1, 0]); } }   // a Minefield gem's small traps (24 Nov 2026): rime flashing under each every 0.9 s, a glint rising
       else if (Z.k === 'rod' && !DARK && Math.random() < dt * 10) this.add.spawn(Z.x + R(-0.1, 0.1), R(0.8, 1.3), Z.z + R(-0.1, 0.1), R(-1, 1), R(-0.5, 1), R(-1, 1), R(0.1, 0.2), 0.1, 0.02, [0.85, 0.9, 1, 1], [0.5, 0.6, 1, 0]);
     }
   }
@@ -429,11 +501,7 @@ export class Effects {
   // pillar a moment later. Everything here is freed when it ends (transients); no lights of its own beyond the shared flash.
   levelUp(p) {
     // the pillar: a soft beam turned to face the camera, bright down its middle, fading to the sides and upwards
-    if (!this.lvlGrad) { const W = 64, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H);
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = Math.abs(x / (W - 1) - 0.5) * 2, v = 1 - y / (H - 1), a = Math.pow(Math.max(0, 1 - u), 1.8) * Math.pow(1 - v, 1.3) * (v < 0.04 ? v / 0.04 : 1), i = (y * W + x) * 4;
-        im.data[i] = im.data[i + 1] = im.data[i + 2] = 255; im.data[i + 3] = Math.round(a * 255); }
-      g.putImageData(im, 0, 0); this.lvlGrad = new THREE.CanvasTexture(c); }
-    const pillar = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 7), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.66, 0.24), map: this.lvlGrad, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    const pillar = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 7), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.66, 0.24), map: this._grad(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     pillar.position.set(p.x, p.y + 3.5, p.z); this.scene.add(pillar);
     this.transients.push({ obj: pillar, t: 0, dur: 1.9, onUpdate: k => { const up = Math.min(1, k / 0.18); pillar.scale.set(1 - k * 0.5, up, 1); pillar.position.y = p.y + 3.5 * up;
       if (this.camera) pillar.lookAt(this.camera.position.x, pillar.position.y, this.camera.position.z);

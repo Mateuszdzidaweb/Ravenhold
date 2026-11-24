@@ -233,6 +233,16 @@ export class Fire {
     this.light(pos.x, 1.4, pos.z, big ? 55 : 38);
   }
 
+  // flames racing along the ground from a to b (a Wildfire gem's burn passing on, events.js; 24 Nov 2026): like line() but lighter:
+  // no scorched stripe (eight of these at once in a pack fight), embers thrown up with them
+  run(from, to, speed = 22) {
+    const d = Math.hypot(to.x - from.x, to.z - from.z) || 0.1, n = Math.max(2, Math.round(d * 2.2)), dx = (to.x - from.x) / d, dz = (to.z - from.z) / d;
+    const S = []; for (let i = 0; i < n; i++) S.push({ k: (i + Math.random()) / n, done: false }); let t = 0;
+    this._run(null, d / speed + 0.05, (k, dt) => { t += dt; const front = t * speed / d;
+      for (const s of S) if (!s.done && s.k <= front) { s.done = true; const side = R(-0.3, 0.3), x = from.x + (to.x - from.x) * s.k - dz * side, z = from.z + (to.z - from.z) * s.k + dx * side;
+        this.flame(x, 0.03, z, R(0.4, 0.6), R(0.7, 1.2), R(0.5, 0.8), dx * 1.2, R(0.3, 0.8), dz * 1.2, 0.35);
+        this.fx.add.spawn(x, 0.3, z, R(-0.8, 0.8), R(1, 2.5), R(-0.8, 0.8), R(0.4, 0.8), R(0.05, 0.09), 0.02, [1, 0.45, 0.1, 1], [1, 0.1, 0.01, 0], 2); } });
+  }
   // fire bursting up along a line, front to back as the arrow passes (speed m/s)
   line(from, to, big = false, speed = 36, density = 1) {
     const d = Math.hypot(to.x - from.x, to.z - from.z), n = Math.round(d * (big ? 4 : 2.5) * density), w = big ? 1.2 : 0.9;

@@ -5,6 +5,7 @@ import { GLACIER, DUNGEONS, CAVE } from '../../shared/dungeon.js';
 import { RARITY, STONES, AFFIXES, TIER_COL } from '../../shared/items.js';
 import { QUESTS, stepGoal, ACT1 } from '../../shared/quests.js';
 import { ACTIVE, ELEMENTS } from '../../shared/skills.js';
+import { FUSE } from '../../shared/gems.js';
 import { VENDORS, ZONES } from '../../shared/world.js';
 import { chestBurst } from '../render/chests.js';
 import { stickArrow, bloodAt } from './combat-feel.js';
@@ -13,6 +14,23 @@ import * as THREE from 'three';
 
 let game;   // src/main.js's shared state (see its `game`), set before anything here runs
 export function initEvents(g) { game = g; }
+// a Fuse gem's fuses on an enemy, by its id (shared/gems.js; 24 Nov 2026, the user: the gems' effects looked plain): embers in the
+// skill's colour orbiting its chest, one per fuse, pulsing faster as they mount, a mote drifting up off them; when they go off (the
+// 'blast' event with its tid) they rush in over 0.14 s and the burst follows. One group of shared glow spheres, freed with the rest
+const FUSES = new Map();
+function fusePlant(v, n, col) {
+  let F = FUSES.get(v.d.id);
+  if (!F) { const g = new THREE.Group(); game.scene.add(g); const c = new THREE.Color(col); F = { g, v, c, done: false, a0: Math.random() * 6.28, tr: null }; FUSES.set(v.d.id, F);
+    F.tr = { obj: g, t: 0, dur: 0, onUpdate: () => { const t = F.tr.t, p = game.headPos(F.v, 1.05); g.position.set(p.x, p.y, p.z); if ((F.v.d.hp <= 0 || F.v.gone) && !F.done) { F.done = true; F.tr.dur = t + 0.1; }
+        const k = F.done ? Math.min(1, Math.max(0, 1 - (F.tr.dur - t) / 0.14)) : 0, N = g.children.length, r = 0.48 * (1 - k), w = 3 + 1.2 * N;
+        g.children.forEach((m, i) => { const a = F.a0 + t * w + i * 6.2832 / N; m.position.set(Math.cos(a) * r, 0.12 * Math.sin(t * 5 + i * 1.7) * (1 - k), Math.sin(a) * r); m.scale.setScalar((0.75 + 0.3 * Math.sin(t * (6 + 2 * N) + i)) * (1 + k * 0.8)); });
+        if (!F.done && Math.random() < 0.45) { const m = g.children[Math.floor(Math.random() * N)]; if (m) game.fx.add.spawn(g.position.x + m.position.x, g.position.y + m.position.y, g.position.z + m.position.z, 0, 0.2 + Math.random() * 0.3, 0, 0.35, 0.1, 0.02, [F.c.r, F.c.g, F.c.b, 0.8], [F.c.r, F.c.g, F.c.b, 0]); } },
+      onEnd: () => { if (FUSES.get(F.v.d.id) === F) FUSES.delete(F.v.d.id); } };
+    game.fx.transients.push(F.tr); }
+  while (F.g.children.length < Math.min(n, FUSE.max)) F.g.add(game.fx.ember(col));
+  F.tr.dur = F.tr.t + FUSE.delay + 0.3;
+}
+const fuseOff = F => { if (!F.done) { F.done = true; F.tr.dur = F.tr.t + 0.14; } };
 
 // archer paths: arrows take their element's colour, and frozen enemies stand inside rough, pale ice
 export const EL_ARROW = { fire: 0xffa04a, lightning: 0xb8c8ff, poison: 0xa8b04a, frost: 0xd4e4ec };
@@ -42,7 +60,7 @@ export function handleEvent(e) {
     case 'gem': if (mine) { game.snd.ui('drop', { rate: e.op === 'unset' ? 0.8 : 1.25, gain: 0.7 });   // sockets and skill gems (shared/gems.js)
       const sk = ACTIVE[e.s]?.name || e.s; game.log(e.op === 'socket' ? `${sk} has ${e.n === 1 ? 'its first' : 'a second'} gem socket.` : e.op === 'set' ? `${game.esc(e.name)} set into ${sk}.` : `${game.esc(e.name)} taken out of ${sk}.`, 'sys'); } break;
     case 'roll': if (v) game.snd.play('roll', v); v?.c.play('roll', 0.42); if (v) game.fx.dust(v.c.root.position); break;
-    case 'land': if (v) { game.snd.play('thump', v, { gain: 0.7, rate: 1.2 }); game.snd.play('rubble', v, { gain: 0.5, rate: 1.1 }); if (game.DARK && v.d.cls === 'archer') { if (v.zone === game.myZone) { game.fx.fire.land(game.headPos(v, 0)); if (e.r) { game.fx.fire.burst(game.headPos(v, 0), e.r, true); game.snd.play('fire', v, { gain: 0.8, rate: 0.9 }); } } if (mine) game.shake = e.r ? 0.45 : 0.2; break; }   // Flame Vault coming down (r, el: a Comet gem's burst of fire)
+    case 'land': if (v) { game.snd.play('thump', v, { gain: 0.7, rate: 1.2 }); game.snd.play('rubble', v, { gain: 0.5, rate: 1.1 }); if (game.DARK && v.d.cls === 'archer') { if (v.zone === game.myZone) { game.fx.fire.land(game.headPos(v, 0)); if (e.r) { const q = game.headPos(v, 0).clone(); game.fx.fire.burst(q, e.r, true); game.fx.fire.debris(q, 10); game.fx.shock(q, e.r * 1.1, 0xff8a3a); game.snd.play('fire', v, { gain: 0.8, rate: 0.9 }); game.snd.play('thump', v, { gain: 0.6, rate: 0.8 }); } } if (mine) game.shake = e.r ? 0.5 : 0.2; break; }   // Flame Vault coming down (r: a Comet gem's burst of fire, with debris and a dust ring; 24 Nov 2026)
       if (!v.c.skill?.('land')) v.c.play('slam', 0.35); game.fx.shock(game.headPos(v, 0), 3, 0xffb060); if (mine) game.shake = 0.3; } break;
     case 'dodge': if (v) game.floatText(game.headPos(v, 2.2), e.ev ? 'Evaded' : 'Dodge', 'xp'); break;   // ev: Evasion (passive tree)
     case 'laststand': if (v) { game.floatText(game.headPos(v, 2.4), 'Last Stand', 'gold'); game.fx.aura(v.c.root.position, 0xffd27a); } if (mine) { game.snd.ui('magic', { rate: 1.1, gain: 0.8 }); game.log('<b class="gold">Last Stand</b>: you recover a quarter of your life'); } break;
@@ -80,6 +98,7 @@ export function handleEvent(e) {
       v.c.hurt(); if (game.GOLEM.test(v.d.k)) game.fx.iceChips(game.headPos(v, 1.25), e.crit ? 18 : 10); else if (v.c.rift) game.fx.sparks(game.headPos(v, 1.3), e.crit ? 16 : 9); else game.fx.blood(game.headPos(v, 1.25), e.crit ? 22 : 12);
       if (e.by) { const a = game.ents.get(e.by); if (a && a.d.k === 'player') game.fx.sparks(game.headPos(v, 1.3), 5); }
       if (mine || e.by === game.myId || v.zone === game.myZone) game.floatText(game.headPos(v, 2.1), e.dmg + (e.crit ? '!' : ''), mine ? (e.fp * 3 >= e.dmg ? 'hurt frosty' : e.bp * 3 >= e.dmg ? 'hurt burning' : 'hurt') : e.crit ? 'crit' : 'dmg', !mine && e.by === game.myId ? { key: v.d.id, amt: e.dmg, crit: !!e.crit } : null);   // your hits arc away and add up (main.js floatText)   // a third or more of it frost: icy blue; fire: ember orange
+      if (e.rot && v.zone === game.myZone) { game.fx.rotBurst(game.headPos(v, 1.1), e.rot); if (e.by === game.myId && Math.random() < 0.5) game.snd.play('poison', v, { gain: 0.25, rate: 1.5 }); }   // a Rot gem's hit (shared/gems.js; 24 Nov 2026): spores burst off it, more the more stacks of poison
       if (mine) game.shake = 0.25;
       break;
     }
@@ -118,15 +137,20 @@ export function handleEvent(e) {
       if (elS) game.snd.play(elS === 'frost' ? 'icecrack' : elS === 'plain' ? 'thunk' : elS, t, { gain: 0.45, rate: 1.2 }); else if (game.DARK) game.snd.play('zap', t, { gain: 0.55, rate: 0.9 + Math.random() * 0.3 }); else game.snd.play('lightning', t, { gain: 0.5, rate: 1.3 });
       const from = e.x != null ? new THREE.Vector3(e.x, game.fx.zoneTop?.(e.x, e.z) ?? 1.25, e.z) : v ? game.headPos(v, 1.2) : null;
       if (from && elS) { game.fx.streak(from, game.headPos(t, 1.2), EL_ARROW[elS] || 0xffd060, false); game.fx.impact(game.headPos(t, 1.0), elS === 'plain' ? null : elS, false); } else if (from && e.b && game.DARK) game.fx.light.beam(from, game.headPos(t, 1.2)); else if (from) game.fx.arc(from, game.headPos(t, 1.2)); break; }   // b: Lightning Arrow leaping on   // from a Storm Rod's crystal or a Ball Lightning's heart
-    case 'zone': if (e.zn === game.myZone) game.fx.zoneStart(e.zid, e.k, e.x, e.z, e.r, e.dur, e.vx, e.vz, e.fo, e.sg); break;   // sg: a Singularity gem's reach (streaks drawn in to the ball)   // fo: it follows that entity (a Mantle gem's Blizzard)
+    case 'zone': if (e.zn === game.myZone) { game.fx.zoneStart(e.zid, e.k, e.x, e.z, e.r, e.dur, e.vx, e.vz, e.fo, e.sg, e.kid);   // kid: a Miasma gem's cloud out of a death   // sg: a Singularity gem's reach (streaks drawn in to the ball)   // fo: it follows that entity (a Mantle gem's Blizzard)
+      if (e.k === 'ballista') { const at = new THREE.Vector3(e.x, 0, e.z); setTimeout(() => { if (!game.fx.zones?.has(e.zid) || game.myZone !== e.zn) return; game.fx.dustBurst(at, 0.6); game.snd.play('thunk', at, { gain: 0.6, rate: 0.9 }); game.snd.play('rubble', at, { gain: 0.3, rate: 1.2 }); }, 350); } } break;   // a Ballista gem's turret dropping in (effects.js ballista): dust and a thud as it lands
     case 'zoneend': game.fx.zoneEnd(e.zid); break;
     case 'tether': { if (e.zn !== game.myZone) break;   // a Tether gem's Storm Rods (shared/gems.js): a line of lightning between the two rods, from crystal to crystal
       const a = new THREE.Vector3(e.x, game.fx.zoneTop?.(e.x, e.z) ?? 1.25, e.z), b = new THREE.Vector3(e.x2, game.fx.zoneTop?.(e.x2, e.z2) ?? 1.25, e.z2), mid = { x: (e.x + e.x2) / 2, z: (e.z + e.z2) / 2 };
-      if (game.DARK) { game.fx.light.beam(a, b); game.fx.light.glow(mid.x, mid.z, 2.2, 0.25, 0.6); } else game.fx.arc(a, b);
+      if (game.DARK) { const L = game.fx.light; L.beam(a, b); L.glow(mid.x, mid.z, 2.2, 0.25, 0.6); let f = 0; L._run(0.45, () => { if (f++ % 2) return; L.bolt(a, b, { w: 0.03, life: 0.05, br: 0, rough: 0.25 }); });   // (24 Nov 2026) the line keeps crackling between the pulses: a thin bolt redrawn every other frame for 0.45 s
+        for (let i = 0; i < 6; i++) { const k = Math.random(); game.fx.add.spawn(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k, (Math.random() - 0.5) * 1.5, Math.random() * 1.2, (Math.random() - 0.5) * 1.5, 0.2 + Math.random() * 0.2, 0.08, 0.02, [0.9, 0.94, 1, 1], [0.5, 0.6, 1, 0], 5); } } else game.fx.arc(a, b);
       game.snd.play('zap', mid, { gain: 0.4, rate: 0.8 + Math.random() * 0.2 }); break; }
-    case 'vortex': if (v?.zone === game.myZone) {   // a Vortex gem's Frost Nova: the cold drags everything in: streaks of frost rushing in from all round to the archer
-      const c = game.headPos(v, 0.7); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + Math.random() * 0.3, d = e.r * (0.75 + Math.random() * 0.3); game.fx.streak(new THREE.Vector3(v.x + Math.sin(a) * d, 0.4 + Math.random() * 1.2, v.z + Math.cos(a) * d), c, 0xa8dcff, false); }
-      game.snd.play('gale', v, { gain: 0.8, rate: 1.4 }); if (mine) game.shake = Math.max(game.shake, 0.2); } break;
+    case 'vortex': if (v?.zone === game.myZone) {   // a Vortex gem's Frost Nova (looks redone 24 Nov 2026): the cold drags everything in: a ring closing in over the ground, streaks of frost rushing in from all round in a spiral, motes drawn in with them, and the cold rushing back out as a wave
+      const c = game.headPos(v, 0.7).clone(), at = new THREE.Vector3(v.x, 0, v.z), r = e.r; game.fx.inRing(at, r, 0xa8dcff, 0.45);
+      for (let i = 0; i < 20; i++) { const a = i * 0.95 + Math.random() * 0.3, d = r * (0.8 + Math.random() * 0.3), p = new THREE.Vector3(v.x + Math.sin(a) * d, 0.3 + Math.random() * 1.2, v.z + Math.cos(a) * d); setTimeout(() => { if (v.zone === game.myZone) game.fx.streak(p, c, 0xa8dcff, false); }, i * 14); }
+      for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, d = r * (0.7 + Math.random() * 0.4), y = 0.1 + Math.random() * 1.6; game.fx.norm.spawn(v.x + Math.sin(a) * d, y, v.z + Math.cos(a) * d, -Math.sin(a) * d / 0.45, (0.7 - y) / 0.45, -Math.cos(a) * d / 0.45, 0.45, 0.1, 0.03, [0.88, 0.94, 0.98, 0.9], [0.8, 0.9, 1, 0]); }
+      setTimeout(() => { if (v.zone === game.myZone && game.DARK) game.fx.frost.wave(at, r * 0.8); }, 420);
+      game.snd.play('gale', v, { gain: 0.8, rate: 1.4 }); game.snd.play('icecrack', v, { gain: 0.4, rate: 0.9 }); if (mine) game.shake = Math.max(game.shake, 0.2); } break;
     case 'boom': { const at2 = new THREE.Vector3(e.x, 0, e.z);
       if (e.el === 'nova') { game.snd.play('freeze', e, { far: 45 }); game.snd.play('shatter', e, { far: 45, gain: 0.7 }); game.fx.shock(at2, e.r || 5, 0xa8dcff); game.fx.iceSpikes(at2, (e.r || 5) * 0.8, 16); game.fx.frost?.wave?.(at2, e.r || 5); break; }   // a frost nova or a crystal burst (the glacier's guardians)
       if (e.el === 'frost' && game.DARK) {   // a Frost Trap springing: a column of ice up the middle, a dome of frost that shatters, crystals round it
@@ -141,25 +165,39 @@ export function handleEvent(e) {
       if (e.el === 'fire' && game.DARK) { game.fx.fire.burst(at2, 2.6); break; }   // a burning enemy going up (Phoenix Arrow's pyre)
       game.fx.boom(at2, e.el === 'gas' ? 0xc8a040 : 0xff7a2a); game.fx.shock(at2, 3, e.el === 'gas' ? 0xa6b04a : 0xff8a3a); break; }
     case 'blast': { if (v?.zone !== game.myZone) break; const at = new THREE.Vector3(e.x, 0, e.z), r = e.r || 2.5;   // a Blast gem (shared/gems.js): the hit bursts in the skill's element
+      if (e.n) { const F = e.tid && FUSES.get(e.tid); if (F) fuseOff(F); const col = EL_ARROW[e.el] || 0xffd060;   // a Fuse gem's fuses going off (n of them): the embers rush in, a ring out, more sparks the more there were
+        setTimeout(() => { if (v.zone !== game.myZone) return; game.fx.shock(at, r * (0.7 + 0.12 * e.n), col); game.fx.pierceRing(at.clone().setY(1.05), new THREE.Vector3(0, 1, 0), col, 0.5 + 0.15 * e.n, 0.35); game.fx.sparks(at.clone().setY(1), 6 + 4 * e.n); game.snd.play('thump', at, { gain: 0.3 + 0.08 * e.n, rate: 1.1 }); if (mine) game.shake = Math.max(game.shake || 0, 0.08 + 0.04 * e.n); }, F ? 130 : 0); }
       if (e.el === 'fire') { if (game.DARK) game.fx.fire.burst(at, r * 0.8); else game.fx.boom(at, 0xff7a2a); game.snd.play('fire', at, { gain: 0.5, rate: 1.3 }); }
       else if (e.el === 'frost') { if (game.DARK) { game.fx.frost.burst(at.clone().setY(0.8), 8, 0.8); game.fx.frost.decal(at, r * 0.7, 2); } else game.fx.iceSpikes(at, r * 0.8, 8); game.fx.shock(at, r, 0xc8dce6); game.snd.play('icecrack', at, { gain: 0.5, rate: 1.3 }); }
       else if (e.el === 'lightning') { if (game.DARK) { game.fx.light.hit(at.clone().setY(0.9), true); game.fx.light.glow(e.x, e.z, r, 0.3); } game.fx.shock(at, r, 0xb8c8ff); game.snd.play('zap', at, { gain: 0.5, rate: 0.8 }); }
       else if (e.el === 'poison') { game.fx.boom(at, 0xc8a040); game.fx.shock(at, r, 0xa6b04a); game.snd.play('poison', at, { gain: 0.5 }); }
       else { game.fx.boom(at, 0xffd060); game.fx.shock(at, r, 0xffd060); game.snd.play('thump', at, { gain: 0.4 }); }
       if (mine) game.shake = Math.max(game.shake || 0, 0.1); break; }
-    case 'bshot': { const t = game.ents.get(e.tid); if (!t || t.zone !== game.myZone) break; const from = new THREE.Vector3(e.x, 1.08, e.z), to = game.headPos(t, 1.2), el = ACTIVE[e.s]?.el, col = EL_ARROW[el] || 0xffd060;   // a Ballista gem's turret firing (shared/gems.js): an arrow from the turret, a second for a Multiply gem, one back for a Return gem; the turret turns to its target
-      const Z = game.fx.zones?.get(e.zid); if (Z?.mesh) Z.mesh.rotation.y = Math.atan2(t.x - e.x, t.z - e.z);
-      game.fx.arrow(from, to, false, col, el); game.snd.play('bow', { x: e.x, z: e.z }, { gain: 0.4, rate: 1.25 });
-      if (e.twin) setTimeout(() => { const t2 = game.ents.get(e.tid); if (t2 && t2.zone === game.myZone) game.fx.arrow(from.clone(), game.headPos(t2, 1.2), false, col, el); }, 120);
-      if (e.ret) setTimeout(() => { const t2 = game.ents.get(e.tid); if (t2 && t2.zone === game.myZone) game.fx.arrow(game.headPos(t2, 1.2), from.clone(), false, col, el); }, from.distanceTo(to) / 32 * 1000 + 60); break; }
-    case 'beacon': { if (v?.zone !== game.myZone) break; const col = EL_ARROW[ACTIVE[e.s]?.el] || 0xffe08a;   // a Beacon gem (shared/gems.js): the buff reaches the allies round the archer: a glow at his feet, a streak to each and a glow at theirs
-      game.fx.aura(game.headPos(v, 0), col); for (const id of e.to || []) { const o = game.ents.get(id); if (o) { game.fx.streak(game.headPos(v, 1.2), game.headPos(o, 1.2), col, false); game.fx.aura(game.headPos(o, 0), col); } }
+    case 'bshot': { const t = game.ents.get(e.tid); if (!t || t.zone !== game.myZone) break; const from = new THREE.Vector3(e.x, 1.12, e.z), to = game.headPos(t, 1.2).clone(), el = ACTIVE[e.s]?.el, col = EL_ARROW[el] || 0xffd060, at = { x: e.x, z: e.z };   // a Ballista gem's turret firing (shared/gems.js; 24 Nov 2026): it swings onto its target, kicks and reloads (effects.js ballista), a flare at its head and a heavy bolt with the skill's trail; a phantom beside it for a Multiply gem, the bolt curving back to the turret for a Return gem
+      const Z = game.fx.zones?.get(e.zid), d = to.clone().sub(from).setY(0).normalize(); if (Z?.mesh) { Z.mesh.userData.aim?.(Math.atan2(t.x - e.x, t.z - e.z)); Z.mesh.userData.shot?.(col); }
+      from.addScaledVector(d, 0.45); game.fx.arrow(from, to, true, col, el, el === 'lightning' && game.DARK ? { tail: true } : null); game.fx.castFlash(from, el); game.snd.play('bow', at, { gain: 0.5, rate: 0.8 }); game.snd.play('click', at, { gain: 0.35, rate: 1.5 });
+      if (e.twin) setTimeout(() => { const t2 = game.ents.get(e.tid); if (!t2 || t2.zone !== game.myZone) return; const s = new THREE.Vector3(-d.z, 0, d.x).multiplyScalar(0.3); game.fx.arrow(from.clone().add(s), game.headPos(t2, 1.2).clone().addScaledVector(s, 0.5), false, col, el, { ghost: true, tail: el === 'lightning' && game.DARK }); }, 70);
+      if (e.ret) setTimeout(() => { const t2 = game.ents.get(e.tid); if (!t2 || t2.zone !== game.myZone) return; const e0 = game.headPos(t2, 1.2).clone(), h = from.clone(), dd = h.clone().sub(e0), L = dd.length() || 1, side = new THREE.Vector3(-dd.z, 0, dd.x).normalize().multiplyScalar((Math.random() < 0.5 ? -1 : 1) * (0.8 + L * 0.1));
+        game.fx.pierceRing(e0, dd.clone().normalize(), col, 0.6); game.fx.arrow(e0, h, false, col, el, { via: e0.clone().lerp(h, 0.5).add(side).setY(1.9), spin: 1, speed: 24, wake: true, catchFx: true }); }, from.distanceTo(to) / 32 * 1000 + 60); break; }
+    case 'beacon': { if (v?.zone !== game.myZone) break; const col = EL_ARROW[ACTIVE[e.s]?.el] || 0xffe08a;   // a Beacon gem (shared/gems.js; looks redone 24 Nov 2026): the buff reaches the allies round the archer: a pillar of light in the skill's colour at the archer with a ring sweeping out, a streak to each ally and a smaller pillar and glow at theirs
+      game.fx.pillar(game.headPos(v, 0).clone(), col, 5, 1.5, 1.2); game.fx.shock(game.headPos(v, 0), e.r || 8, col); for (const id of e.to || []) { const o = game.ents.get(id); if (o) { game.fx.streak(game.headPos(v, 1.2).clone(), game.headPos(o, 1.2).clone(), col, false); setTimeout(() => { if (o.zone === game.myZone) { game.fx.pillar(game.headPos(o, 0).clone(), col, 3, 1, 0.9); game.fx.aura(game.headPos(o, 0), col); } }, 180); } }
+      game.snd.play('magic', v, { gain: 0.5, rate: 1.2 });
       if ((e.to || []).includes(game.myId)) game.notice(`${ACTIVE[e.s]?.name || 'A buff'} from ${game.esc(v.d.n)}`); break; }
-    case 'react': { if (v?.zone !== game.myZone) break; const at = new THREE.Vector3(e.x, 0, e.z), r = e.r || 3;   // a reaction gem (shared/gems.js): Shatter's frozen kill, Wildfire's burn passed on (streaks to each enemy it lights), Overload's discharge
-      if (e.k === 'shatter') { if (game.DARK) { game.fx.frost.burst(at.clone().setY(0.8), 12, 1); game.fx.frost.decal(at, r * 0.7, 2.5); } else game.fx.iceSpikes(at, r * 0.8, 10); game.fx.shock(at, r, 0xc8dce6); game.fx.statusBurst(at.clone().setY(0.6), 'frz'); game.snd.play('shatter', at, { gain: 0.6, rate: 1.25 }); game.snd.play('icecrack', at, { gain: 0.5 }); }
-      else if (e.k === 'wildfire') { if (game.DARK) game.fx.fire.burst(at, r * 0.6); else game.fx.boom(at, 0xff7a2a); for (const id of e.to || []) { const o = game.ents.get(id); if (o) { game.fx.streak(at.clone().setY(1), game.headPos(o, 1), EL_ARROW.fire, false); game.fx.impact(game.headPos(o, 1), 'fire', false); } } game.snd.play('fire', at, { gain: 0.6, rate: 1.1 }); }
-      else if (e.k === 'overload') { if (game.DARK) { game.fx.light.hit(at.clone().setY(0.9), true); game.fx.light.glow(e.x, e.z, r, 0.35); } game.fx.shock(at, r, 0xb8c8ff); game.fx.shock(at, r * 0.5, 0xeeeeff); game.snd.play('zap', at, { gain: 0.6, rate: 0.7 }); game.snd.play('thump', at, { gain: 0.3 }); }
-      if (mine) game.shake = Math.max(game.shake || 0, 0.12); break; }
+    case 'react': { if (v?.zone !== game.myZone) break; const at = new THREE.Vector3(e.x, 0, e.z), r = e.r || 3, at1 = at.clone().setY(0.9);   // a reaction gem (shared/gems.js; looks redone 24 Nov 2026, the user: the gems' effects looked plain): Shatter's frozen kill, Wildfire's burn passed on, Overload's discharge
+      if (e.k === 'shatter') {   // the frozen body bursts: a dome of ice swelling over it and shattering into shards, crystals up round it, a wave and rime on the ground, chips and glints, a white flash
+        if (game.DARK) { game.fx.frost.dome(at, r * 0.5, 0.28, true); game.fx.frost.spikes(at, r * 0.7, 9, 1, 1.3); game.fx.frost.wave(at, r); game.fx.frost.decal(at, r * 0.8, 3); game.fx.frost.flash(at1, 26); } else game.fx.iceSpikes(at, r * 0.8, 10);
+        game.fx.shatter(at, 0.7); game.fx.shock(at, r, 0xc8dce6); game.fx.statusBurst(at.clone().setY(0.6), 'frz'); game.snd.play('shatter', at, { gain: 0.8, rate: 1.1 }); game.snd.play('icecrack', at, { gain: 0.6 }); game.snd.play('thump', at, { gain: 0.4 }); if (mine) game.shake = Math.max(game.shake || 0, 0.22); }
+      else if (e.k === 'wildfire') {   // the pyre: a burst where it died with embers thrown up, flames racing along the ground to each enemy it lights (e.to) and a ring of fire catching round its feet
+        if (game.DARK) { game.fx.fire.burst(at, r * 0.45); game.fx.fire.embers({ x: at.x, y: 0.6, z: at.z }, 30, 3.5, 5); } else game.fx.boom(at, 0xff7a2a);
+        for (const id of e.to || []) { const o = game.ents.get(id); if (!o) continue; const d = Math.hypot(o.x - at.x, o.z - at.z); if (game.DARK) game.fx.fire.run(at, o, 22); else game.fx.streak(at.clone().setY(1), game.headPos(o, 1), EL_ARROW.fire, false);
+          setTimeout(() => { if (o.zone !== game.myZone) return; const q = game.headPos(o, 0).clone(); if (game.DARK) { game.fx.fire.ring(q, 0.55, 8, 0.9, 0.7, 1.2); game.fx.fire.light(q.x, 1, q.z, 16); } game.fx.statusBurst(game.headPos(o, 0.9), 'ign'); game.snd.play('fire', o, { gain: 0.35, rate: 1.3 }); }, d / 22 * 1000); }
+        game.snd.play('fire', at, { gain: 0.7, rate: 1.05 }); if (mine) game.shake = Math.max(game.shake || 0, 0.12); }
+      else if (e.k === 'overload') {   // the storm answers: a bolt down into the enemy from above, the charge leaping as bolts to each enemy round it (e.to), bolts crawling over the ground, a glow and two rings
+        if (game.DARK) { const L = game.fx.light; L.bolt({ x: e.x + (Math.random() - 0.5), y: 5.5, z: e.z + (Math.random() - 0.5) }, at1, { w: 0.1, life: 0.3, br: 3, down: 0.6, rough: 0.12, every: 0.05, flash: 32 }); L.hit(at1, true); L.glow(e.x, e.z, r, 0.45, 1);
+          for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28, l = 0.8 + Math.random() * 1.2; L.bolt({ x: e.x, y: 0.03, z: e.z }, { x: e.x + Math.cos(a) * l, y: 0.03, z: e.z + Math.sin(a) * l }, { w: 0.024, life: 0.16, br: 0, rough: 0.25 }); }
+          for (const id of e.to || []) { const o = game.ents.get(id); if (o) L.beam(at1, game.headPos(o, 1.1).clone(), false); } }
+        game.fx.shock(at, r, 0xb8c8ff); game.fx.shock(at, r * 0.5, 0xeeeeff); game.snd.play('thunder', at, { gain: 0.5, rate: 1.25 }); game.snd.play('zap', at, { gain: 0.6, rate: 0.7 }); if (mine) game.shake = Math.max(game.shake || 0, 0.25); }
+      break; }
     case 'strike': game.snd.play('lightning', e, { far: 45 }); game.fx.skyBolt(new THREE.Vector3(e.x, 0, e.z)); break;
     // the dungeon
     case 'brazier': if (mine) { const at = new THREE.Vector3(e.x, 1.2, e.z); game.snd.play('fire', { x: e.x, z: e.z }, { gain: 1, rate: 0.85 }); game.snd.play('thump', { x: e.x, z: e.z }, { gain: 0.5 }); game.fx.boom(at, 0xff7a2a);
@@ -196,7 +234,7 @@ export function handleEvent(e) {
     case 'bloom': if (v) { game.fx.boom(game.headPos(v, 0), 0x8aa040); game.fx.shock(game.headPos(v, 0), 4, 0xa6b04a); } break;
     case 'spread': if (v) game.fx.shock(game.headPos(v, 0), 5, 0xa6b04a); break;
     case 'fx': if (v && v.zone === game.myZone) { if (e.k === 'shroud') { game.fx.aura(game.headPos(v, 0), 0x6a5aaa); game.snd.play('magic', v, { rate: 0.5 }); if (e.id === game.myId) game.notice('Nightfall shrouds you'); }
-      else if (e.k === 'fuse') game.fx.sparks(game.headPos(v, 1.3), 3 + 2 * (e.n || 1));   // a Fuse gem's fuse planted (shared/gems.js): sparks, more with each
+      else if (e.k === 'fuse') { fusePlant(v, e.n || 1, EL_ARROW[e.el] || 0xffd060); game.fx.sparks(game.headPos(v, 1.1), 4); game.snd.play('charge', v, { gain: 0.2, rate: 2 }); }   // a Fuse gem's fuse planted (shared/gems.js): an ember set orbiting it (fusePlant)
       else if (e.k === 'ouro') { /* the Legendary ring */ game.fx.aura(game.headPos(v, 0), 0x3ad69a); game.fx.shock(game.headPos(v, 0), 2.2, 0x3ad69a); game.snd.play('magic', v, { rate: 0.8 }); if (e.id === game.myId) game.notice('The Ouroboros wakes: skills cost no mana'); } else { game.fx.statusBurst(game.headPos(v, 1.1), e.k); if (e.k === 'frz') { game.snd.play('freeze', v, { gain: 0.45, rate: 1.15 }); if (game.DARK) game.fx.frost.burst(game.headPos(v, 1.0), 5, 0.5); } } } break;
     case 'respec': if (mine) { game.toast(`Skill tree reset<br><small style="font-size:18px">${e.cost} gold · choose again</small>`); game.log(`You reset your skill tree for <b>${e.cost} gold</b>.`, 'quest'); } break;
     case 'pathpick': if (mine) { const A = ACTIVE[e.s]; game.toast(`${A.name}<br><small style="font-size:18px">${ELEMENTS[e.el].name} skill unlocked</small>`); game.log(`You unlocked <b style="color:${ELEMENTS[e.el].col}">${A.name}</b>.`, 'quest'); } break;

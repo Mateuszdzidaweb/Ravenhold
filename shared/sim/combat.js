@@ -94,7 +94,8 @@ export class CombatPart {
     if (p.kind === 'player') this.qEvent(p, 'cast');
     const ev = { e: 'skill', id: p.id, s }; if (t) ev.tid = t.id; if (pos) { ev.x = +pos.x.toFixed(2); ev.z = +pos.z.toFixed(2); } if (ov) ev.ov = 1; if (o.free) ev.echo = 1;
     if (shaped || lined) { ev.shape = shaped || 'pierce'; if (ev.shape === 'pierce') ev.len = G.len; }   // for the client's effects (len: how far past its target a piercing arrow flies)
-    if (G.twin && t && (S.kind === 'single' || S.kind === 'cone' || S.kind === 'pierce')) ev.twin = 1;   // a Multiply gem's second arrow (drawn 0.12 s behind the first)
+    if (G.twin && t && (S.kind === 'single' || S.kind === 'cone' || S.kind === 'pierce')) ev.twin = 1;   // a Multiply gem's second arrow (the client's phantom)
+    if (G.comet) ev.comet = 1;   // a Comet gem's Flame Vault: the client trails flame through the leap
     const returning = G.ret && t && (S.kind === 'single' || S.kind === 'cone' || S.kind === 'pierce'); if (returning) ev.ret = 1;   // a Return gem (shared/gems.js): the arrow flies back (returnFlight below; the client draws it)
     if (G.ballista && !o.from) {   // a Ballista gem (shared/gems.js): the cast plants a ballista a step ahead of the archer instead, which fires the skill from there at the nearest enemy every BALLISTA.gap s (zonePulse: fire with o.from and o.mult); one at a time (spawnZone)
       ev.ballista = 1; this.events.push(ev); const a = t ? Math.atan2(t.x - p.x, t.z - p.z) : p.rot, bx = p.x + Math.sin(a) * 0.9, bz = p.z + Math.cos(a) * 0.9, ok = walkable(this.grids[p.zone], bx, bz);
@@ -217,7 +218,7 @@ export class CombatPart {
   // enemies round it. None trigger from another gem's hits.
   strikeGems(p, t, h) {
     const G = p.G?.[h.src]; if (!G || !(G.chain || G.charge || G.blast || G.fuse)) return; const el = ACTIVE[h.src]?.el || null;
-    if (G.fuse && t.hp > 0) { const F = (t.fx ||= {}).fuse ||= { n: 0, dmg: 0, by: p.id, src: h.src }; if (F.n < FUSE.max) { F.n++; F.dmg += h.dmg * G.fuse; } F.t = FUSE.delay; F.by = p.id; F.src = h.src; this.events.push({ e: 'fx', id: t.id, k: 'fuse', n: F.n }); }   // a Fuse gem (shared/gems.js): a fuse planted, the clock restarted (tickStatus bursts them: fuseBurst)
+    if (G.fuse && t.hp > 0) { const F = (t.fx ||= {}).fuse ||= { n: 0, dmg: 0, by: p.id, src: h.src }; if (F.n < FUSE.max) { F.n++; F.dmg += h.dmg * G.fuse; } F.t = FUSE.delay; F.by = p.id; F.src = h.src; this.events.push({ e: 'fx', id: t.id, k: 'fuse', n: F.n, el: ACTIVE[h.src]?.el || null }); }   // a Fuse gem (shared/gems.js): a fuse planted, the clock restarted (tickStatus bursts them: fuseBurst)
     if (G.chain && p.chainCast !== h.cast) { p.chainCast = h.cast; const hit = new Set([t.id]); let from = t, k = G.chainShare;
       for (let i = 0; i < G.chain; i++) {
         let best = null, bd = CHAIN.reach;
@@ -281,9 +282,9 @@ export class CombatPart {
     if (t.fx?.shock) amount *= 1 + t.fx.shock.n * (t.kind === 'player' ? TALENT.shock.pvp : TALENT.shock.per) / 100;   // Forked Volley's Shock
     if (t.fx?.frz > 0 && !dot) amount *= 1 + TALENT.chill.frozenDmg / 100; // frozen solid: every hit lands harder
     if ((t.fx?.chill || t.fx?.frz > 0) && by?.mastery?.includes('frost')) amount *= 1 + MASTERY.frost.chilledDmg / 100;   // Frost Arrows (mastery): hits on chilled or frozen enemies
-    const GM = !dot && by?.kind === 'player' && by.G?.[src] || null;   // the skill's gems (shared/gems.js): Executioner, Ambush; Siphon below
+    const GM = !dot && by?.kind === 'player' && by.G?.[src] || null; let rotN = 0;   // the skill's gems (shared/gems.js): Executioner, Ambush; Siphon below
     if (GM) { if (GM.low && t.hp < t.maxHp * LOW_LIFE) amount *= 1 + GM.low; if (GM.full && t.hp >= t.maxHp) amount *= 1 + GM.full;
-      if (GM.shatter && (t.fx?.chill || t.fx?.frz > 0)) amount *= 1 + GM.shatter; if (GM.rot && t.fx?.psn) amount *= 1 + GM.rot * t.fx.psn.length; }   // the reaction gems (shared/gems.js): Shatter on a chilled or frozen enemy, Rot by its stacks of poison
+      if (GM.shatter && (t.fx?.chill || t.fx?.frz > 0)) amount *= 1 + GM.shatter; if (GM.rot && t.fx?.psn) { rotN = t.fx.psn.length; amount *= 1 + GM.rot * rotN; } }   // the reaction gems (shared/gems.js): Shatter on a chilled or frozen enemy, Rot by its stacks of poison (rotN: the hit event says, for its spores)
     const el = dot || ACTIVE[src]?.el || SRC_EL[src] || null; let res = t.def?.resist?.[el] || 0; // creatures that resist an element
     if (by?.kind === 'player' && by.S) {
       if (el) { res = Math.max(0, res - (by.S.elPen?.[el] || 0)); amount *= 1 + (by.S.elDmg?.[el] || 0) / 100; }   // gear: +% element damage, resistance ignored
@@ -311,7 +312,7 @@ export class CombatPart {
     if (!dot && by?.kind === 'player' && (by.S.lifeOnHit || by.S.manaOnHit)) { const k = this.serpent(by) ? OURO.perHit : 1;   // The Ouroboros awake: twice as much
       if (by.S.lifeOnHit) by.hp = Math.min(by.maxHp, by.hp + by.S.lifeOnHit * k);
       if (by.S.manaOnHit) by.mp = Math.min(by.maxMp, by.mp + by.S.manaOnHit * k); }   // Mana per Hit (19 Nov 2026)
-    this.events.push(dot ? { e: 'hit', id: t.id, by: by?.id, dmg: Math.round(amount), dot } : { e: 'hit', id: t.id, by: by?.id, dmg: Math.round(amount), crit: !!crit, ...(frostPart >= 0.5 && { fp: Math.round(frostPart) }), ...(firePart >= 0.5 && { bp: Math.round(firePart) }) });   // fp / bp: how much of it was frost / fire
+    this.events.push(dot ? { e: 'hit', id: t.id, by: by?.id, dmg: Math.round(amount), dot } : { e: 'hit', id: t.id, by: by?.id, dmg: Math.round(amount), crit: !!crit, ...(frostPart >= 0.5 && { fp: Math.round(frostPart) }), ...(firePart >= 0.5 && { bp: Math.round(firePart) }), ...(rotN && { rot: rotN }) });   // fp / bp: how much of it was frost / fire; rot: a Rot gem's hit, by its stacks
     if (!dot && !NO_PROC.has(src) && by?.kind === 'player') this.procs(by, t, raw, amount, src, crit);
     if (!dot && t.kind === 'player' && by && by.kind !== 'player' && t.buffs.some(b => b.ward)) this.chill(by, 0.3, 2); // Frost Ward
     if (!dot && t.kind === 'player' && by && by.kind !== 'player' && by.hp > 0 && t.S.leg?.heraldveil) this.chill(by, 0.3, 2); // The Herald's Veil
@@ -361,8 +362,8 @@ export class CombatPart {
     for (const el of p.mastery) this.imbue(p, t, raw, dealt, MASTERY[el].imbue, 1, src);
     if (GM?.overload) {   // an Overload gem (shared/gems.js): the hit Shocks; at OVERLOAD.at stacks the enemy discharges on everything round it, the stacks spent
       this.imbue(p, t, raw, dealt, OVERLOAD.imb, GM.status || 1, src);
-      if ((t.fx?.shock?.n || 0) >= OVERLOAD.at) { t.fx.shock = null; this.events.push({ e: 'react', k: 'overload', id: p.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), r: OVERLOAD.r });
-        for (const o of this.hitTargets(p, t.x, t.z, OVERLOAD.r)) if (o.zone === t.zone) this.damage(o, raw * GM.overload, p, false, 'overload'); } }
+      if ((t.fx?.shock?.n || 0) >= OVERLOAD.at) { t.fx.shock = null; const to = []; for (const o of this.hitTargets(p, t.x, t.z, OVERLOAD.r)) if (o.zone === t.zone) { this.damage(o, raw * GM.overload, p, false, 'overload'); if (o !== t) to.push(o.id); }
+        this.events.push({ e: 'react', k: 'overload', id: p.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), r: OVERLOAD.r, to: to.slice(0, 8) }); } }   // (to: the client's bolts leap to them)
     if (t.fx?.mark > 0 && src !== 'mark') this.imbue(p, t, raw, dealt, MARK_ARC); // anyone's hits on a marked enemy may arc
   }
   imbue(p, t, raw, dealt, im, k = 1, src = null) {   // k: how much longer the statuses last (a Lingering gem); src: the skill behind the hit (a burn remembers it, for a Wildfire gem)
@@ -457,7 +458,7 @@ export class CombatPart {
   // FUSE.r m, as the skill's hits (its element, its statuses), drawn as a Blast in the element (the 'blast' event)
   fuseBurst(t, F) {
     const p = this.ents.get(F.by); if (!p || p.hp <= 0 || !F.n) return;
-    this.events.push({ e: 'blast', id: p.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: ACTIVE[F.src]?.el || null, r: FUSE.r, n: F.n });
+    this.events.push({ e: 'blast', id: p.id, tid: t.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: ACTIVE[F.src]?.el || null, r: FUSE.r, n: F.n });   // (tid: the client's embers on it rush in)
     for (const o of this.hitTargets(p, t.x, t.z, FUSE.r)) if (o.zone === t.zone) this.damage(o, F.dmg, p, false, F.src);
   }
   // Toxic Bloom: the arrow, then all the target's poison at once (×1.5), half of it to those within 4 m
@@ -484,7 +485,7 @@ export class CombatPart {
       if (!p) { this.zones.splice(i, 1); this.events.push({ e: 'zoneend', zid: z.id }); continue; }
       if (z.delay > 0) { z.delay -= dt; continue; }
       if (z.follow) { const o = this.ents.get(z.follow); if (o && o.zone === z.zone && o.hp > 0) { z.x = o.x; z.z = o.z; } }   // a Mantle gem's Blizzard keeps over its archer
-      if (!z.on) { z.on = true; z.acc = z.tick; this.events.push({ e: 'zone', zid: z.id, k: z.k, zn: z.zone, x: +z.x.toFixed(2), z: +z.z.toFixed(2), r: z.r, dur: z.t, vx: z.vx, vz: z.vz, ...(z.follow && { fo: z.follow }), ...(z.sg && { sg: +z.sg.toFixed(1) }) }); }
+      if (!z.on) { z.on = true; z.acc = z.tick; this.events.push({ e: 'zone', zid: z.id, k: z.k, zn: z.zone, x: +z.x.toFixed(2), z: +z.z.toFixed(2), r: z.r, dur: z.t, vx: z.vx, vz: z.vz, ...(z.follow && { fo: z.follow }), ...(z.sg && { sg: +z.sg.toFixed(1) }), ...(z.k === 'ballista' && { s: z.s }), ...(z.depth && { kid: z.depth }) }); }   // (s: a ballista's skill, for its bolt's colour; kid: a Miasma gem's cloud out of a death, drawn bursting from the body)
       z.t -= dt; z.acc += dt; z.age += dt;
       if (z.vx || z.vz) { z.x += z.vx * dt; z.z += z.vz * dt; }   // (both: a ball cast dead along one axis has the other at 0; it stood still until 23 Nov 2026)
       if (z.sg) { const g = this.grids[z.zone];   // a Singularity gem's Ball Lightning (shared/gems.js): every enemy within z.sg m is dragged along, held SINGULARITY.at m round it (sim.js tickEnemy slides the pulled, each slide SINGULARITY.t s; not bosses, nor things that stand still, nor players, nor onto rock)
