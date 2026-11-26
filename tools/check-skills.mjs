@@ -2,13 +2,13 @@
 // nothing, ground skills send the clicked enemy's position, enemy skills send its id. Then checks that
 // each skill visibly did something.
 import { Sim, TICK } from '../shared/sim.js';
-import { ACTIVE, PATHS, PATH_LEVELS, aimOf } from '../shared/skills.js';
+import { ACTIVE, PATHS, PATH_LEVELS, ROOT_SKILL, aimOf } from '../shared/skills.js';
 const rows = [];
-for (const s of ['power', ...PATH_LEVELS.flatMap(l => Object.values(PATHS[l]))]) {
-  const S = ACTIVE[s], el = S.el || 'fire';
+for (const s of ['power', 'heavy', ...PATH_LEVELS.flatMap(l => Object.values(PATHS[l]))]) {   // (both classes' trees since 26 Nov 2026: each skill cast by its own class)
+  const S = ACTIVE[s], cls = S.cls, el = S.el || (cls === 'warrior' ? 'bulwark' : 'fire');
   const sim = new Sim();
   const paths = Object.fromEntries(PATH_LEVELS.map(l => [l, el]));
-  const p = sim.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: 20, tree: 1, paths, skills: { power: 1 } });
+  const p = sim.addPlayer('p1', 'T', 0, cls, { cls, name: 'T', look: 0, level: 20, tree: 1, paths, skills: { [ROOT_SKILL[cls]]: 1 } });
   p.mastery = []; // judge the skill on its own, without the element's mastery
   const tmpl = [...sim.ents.values()].find(e => e.kind !== 'player' && !e.def.elite);
   for (const e of sim.ents.values()) if (e.kind !== 'player') sim.ents.delete(e.id);

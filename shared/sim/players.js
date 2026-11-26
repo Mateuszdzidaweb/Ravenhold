@@ -6,7 +6,7 @@ import { CAVE, DUNGEONS, baseZone, dungeonOf } from '../dungeon.js';
 import { BELT, POTION_TIERS, SLOTS, STONE_STACK, beltCap, cleanStash, genItem, genPotion, potionTier, sellPrice, vendorStock } from '../items.js';
 import { cellCenter, nearestFree, toCell, walkable } from '../path.js';
 import { ACT1, QUESTS, QUEST_VERSION } from '../quests.js';
-import { ACTIVE, CLASSES, MAX_RANK, PASSIVES, PATHS, PATH_LEVELS, SKILL_RENAMES, canPickPath, computeStats, masteries, maxRank } from '../skills.js';
+import { ACTIVE, CLASSES, MAX_RANK, PASSIVES, PATHS, PATH_LEVELS, ROOT_SKILL, SKILL_RENAMES, canPickPath, computeStats, masteries, maxRank } from '../skills.js';
 import { ZONES } from '../world.js';
 import { BAR_KEYS, INV_SIZE, SAFE, SAVE_VERSION, TREE_VERSION, homeZone, rnd, xpNeed } from './common.js';
 
@@ -125,12 +125,12 @@ export class PlayersPart {
     // archer skill tree: picks are replayed in order through the same rule as picking, so a bad save can't
     // skip one. A save from before the tree (no `tree`) gets every skill but Power Shot refunded to choose again.
     p.paths = {};
-    if (p.cls === 'archer') {
+    if (ROOT_SKILL[p.cls]) {   // (the warrior's tree too, since 26 Nov 2026: an old warrior save with skills learned the old way has them refunded)
       if (s.tree && s.paths && typeof s.paths === 'object') {
         for (const l of PATH_LEVELS) if (canPickPath(p, l, s.paths[l])) p.paths[l] = s.paths[l];
         for (const [k, r] of Object.entries(s.skills || {})) if (!ACTIVE[k]) p.skillPts += Math.max(0, (r | 0) - 1); // a tree skill that was replaced
       }
-      else for (const k in p.skills) if (k !== 'power') { p.skillPts += p.skills[k]; delete p.skills[k]; }
+      else for (const k in p.skills) if (k !== ROOT_SKILL[p.cls]) { p.skillPts += p.skills[k]; delete p.skills[k]; }
       const picked = new Set(PATH_LEVELS.map(l => PATHS[l][p.paths[l]]).filter(Boolean));
       for (const k in p.skills) if (ACTIVE[k].path && !picked.has(k)) { p.skillPts += p.skills[k] - 1; delete p.skills[k]; } // rank 1 came free with the pick
       for (const k of picked) p.skills[k] ||= 1;

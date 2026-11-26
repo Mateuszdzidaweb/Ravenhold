@@ -23,7 +23,15 @@ export function playSkill(e, v) {
     case 'slam': v.c.play('slam', 0.6); setTimeout(() => { game.fx.shock(here, A.radius, 0xffa040); if (mine) game.shake = 0.35; }, 380); break;
     case 'leap': v.c.skill?.('leap'); break; // landing handled by 'land'
     case 'warcry': v.c.play('cry', 0.7); game.fx.aura(here, 0xff4a2a); break;
-    case 'whirl': v.c.play('spin', 0.85); for (let i = 0; i < 3; i++) setTimeout(() => game.fx.slash(game.headPos(v, 0), v.rot + i * 2.1, A.radius), 120 + i * 250); break;
+    case 'whirl': { const n = 3 + (e.n || 0); v.c.play('spin', 0.85); for (let i = 0; i < n; i++) setTimeout(() => game.fx.slash(game.headPos(v, 0), v.rot + i * 2.1, A.radius), 120 + i * 250); break; }
+    // the warrior's tree skills (26 Nov 2026; docs/warrior-paths.md): the Meshy warrior plays its own clips (skill), the code-built figure its nearest move
+    case 'bash': if (!v.c.skill?.('bash')) v.c.swing(); if (t) setTimeout(() => { game.fx.shock(game.headPos(t, 0), 1.4, 0xe8e0c0); game.fx.sparkle(game.headPos(t, 1.8), 0xffe08a); }, 250); break;
+    case 'wall': if (!v.c.skill?.('block')) v.c.play('cry', 0.5); game.fx.aura(here, 0x8ab0d0); game.fx.shock(here, 1.6, 0x8ab0d0); break;
+    case 'riposte': if (!v.c.skill?.('taunt')) v.c.play('cry', 0.5); game.fx.aura(here, 0xb8c8d8); break;
+    case 'charge': v.c.skill?.('charge'); game.fx.dustBurst(here, 1.6); break;   // the arrival: 'land' with ch
+    case 'unbreakable': if (!v.c.skill?.('block')) v.c.play('cry', 0.7); game.fx.aura(here, 0xf0d890); game.fx.shock(here, 2.4, 0xf0d890); break;
+    case 'execute': if (!v.c.skill?.('upslash')) v.c.swing(); if (t) setTimeout(() => { game.fx.slash(game.headPos(t, 0), v.rot, 1.8); game.fx.shock(game.headPos(t, 0), 1.4, 0xc04040); }, 220); break;
+    case 'berserk': if (!v.c.skill?.('taunt')) v.c.play('cry', 0.8); game.fx.aura(here, 0xff3a2a); game.fx.shock(here, 2.6, 0xff6a4a); break;
     default: if (A?.cls === 'archer') archerSkill(e, v, A, t, at, here, mine, bowAnim);
   }
 }

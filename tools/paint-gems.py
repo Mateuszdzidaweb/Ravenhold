@@ -74,6 +74,17 @@ GLYPHS = {   # strokes (polylines) and rings in the 640 px frame, over the gem's
   'wildfire': dict(strokes=[flame(262, 400, 92, 26), flame(322, 406, 162, 34), flame(384, 400, 124, 28)]),   # three tongues of flame, the middle one tallest
   'overload': dict(ring=(322, 320, 70), strokes=[[(340, 266), (306, 322), (338, 322), (304, 378)]] + rays(322, 320, 84, 110, range(0, 360, 45))),   # a bolt in a ring, sparks flying off all round it
   'rot': dict(strokes=[[(322, 232)] + arc(322, 350, 48, -32, 212, 18) + [(322, 232)], arc(392, 262, 12, 0, 360, 10), arc(252, 286, 9, 0, 360, 10), arc(404, 318, 7, 0, 360, 8)]),   # a drop of venom, bubbles rising off it      # a bolt zigzagging down to a burst at its tip (lightning leaping on, ice bursting)                      # three bubbles of gas
+  # the warrior's gems (26 Nov 2026)
+  'sunder': dict(strokes=[[(262, 252), (382, 252), (382, 322), (322, 392), (262, 322), (262, 252)], [(322, 236), (334, 282), (312, 316), (330, 360), (318, 400)]]),   # a shield with a crack down it
+  'concussion': dict(ring=(322, 322, 26), strokes=[arc(322, 322, 70, 0, 360, 16), arc(322, 322, 112, 0, 360, 20)]),   # rings spreading from a knock
+  'aftershock': dict(strokes=[arc(322, 400, 60, 200, 340, 12), arc(322, 400, 110, 205, 335, 14), [(322, 400), (322, 406)]], ring=(322, 400, 14)),   # tremor waves over a spot
+  'rally': dict(strokes=[[(272, 420), (272, 220)], [(272, 226), (392, 262), (272, 298), (272, 226)]]),   # a banner on its pole
+  'widearc': dict(strokes=[arc(322, 340, 110, 200, 340, 16), [(392, 258), (420, 282), (386, 290)]]),   # a wide sweep with its point
+  'shockwave': dict(strokes=[arc(322, 360, 50, 190, 350, 12), arc(322, 360, 85, 195, 345, 14), arc(322, 360, 120, 200, 340, 16)]),   # waves rolling out
+  'cyclone': dict(strokes=[[(322 + r * math.cos(math.radians(a)), 322 + r * math.sin(math.radians(a))) for a, r in zip(np.linspace(0, 720, 48), np.linspace(14, 118, 48))]]),   # a spiral
+  'headsman': dict(strokes=[[(282, 412), (362, 232)], [(362, 232), (412, 222), (420, 282), (372, 300), (362, 232)]]),   # an axe
+  'trample': dict(strokes=[[(252, 282), (322, 342), (392, 282)], [(252, 352), (322, 412), (392, 352)], [(322, 222), (322, 260)]]),   # chevrons driven forward
+  'counter': dict(ring=(322, 322, 30), strokes=[[(242, 242), (402, 402)], [(402, 242), (242, 402)]]),   # crossed blades on a boss
 }
 COLS = { 'brutality': '#ff5a4a', 'haste': '#ffd04a', 'thrift': '#4ad8c8', 'reach': '#ffa040', 'multiply': '#b48cff', 'lingering': '#8ed048',
   'executioner': '#c82a3a', 'ambush': '#a8c8ff', 'siphon': '#ff6a9a', 'overcharge': '#5ad2ff', 'echo': '#c8a8ff', 'frenzy': '#ff7a2a',
@@ -82,7 +93,8 @@ COLS = { 'brutality': '#ff5a4a', 'haste': '#ffd04a', 'thrift': '#4ad8c8', 'reach
   'tether': '#9ac0ff', 'mantle': '#b8d8ec', 'shower': '#ff8a40', 'comet': '#ffb060', 'vortex': '#7ab8e0', 'miasma': '#a8c850', 'cascade': '#a8d0ff',
   'shatter': '#d0f0ff', 'wildfire': '#ffa030', 'overload': '#eae4ff', 'rot': '#c8d060',
   'cluster': '#ff9a50', 'singularity': '#c0b0ff', 'minefield': '#b0d0e8', 'beacon': '#ffe08a', 'snare': '#9ad8e8', 'downpour': '#7ab86a',
-  'return': '#d8e8c0', 'fuse': '#ffd070', 'ballista': '#c8a878' }
+  'return': '#d8e8c0', 'fuse': '#ffd070', 'ballista': '#c8a878',
+  'sunder': '#d8c0a0', 'concussion': '#e8e0c0', 'aftershock': '#c8a070', 'rally': '#f0d890', 'widearc': '#f0c8a0', 'shockwave': '#d0b890', 'cyclone': '#e0d0b0', 'headsman': '#c04040', 'trample': '#c8b8a0', 'counter': '#b8c8d8' }
 
 def poly(pts, blur=1.2):
   im = Image.new('L', (S, S), 0); ImageDraw.Draw(im).polygon(pts, fill=255)

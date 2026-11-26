@@ -3,7 +3,7 @@
 import { beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats, STONES, STONE_STACK, isStack, stoneFits, randomAffixes, STASH_SIZE, STASH_TABS, STASH_TAB_COST, canStash, affixTier, TIER_COL, RES_CAP } from '../../shared/items.js';
 import { BOUNTY, contractText } from '../../shared/bounty.js';
 import { SLOTS, RARITY, BASES, POTIONS, isJewel, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, AFFIXES, itemQuality, qualityTier, canReroll, rerollCost, openAffixSlots } from '../../shared/items.js';
-import { ATTR, armourDR, BRANCHES, TREE_TIP, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
+import { ATTR, armourDR, BRANCHES, TREE_TIP, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, WAYS, pathEls, pathName, ROOT_SKILL, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
 import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
 import { GEMS, SOCKETS, GRADES, DEV_PRICE, FAM_NAME, FAM_MANY, devStock, gemDescFor, gemFam, gemFits, gemId, gemLive, gemWhere, isGem, isSocketItem, gemDesc, gemGradeName, gemMods, liveGems, NO_GEMS } from '../../shared/gems.js';
 import { VENDORS } from '../../shared/world.js';
@@ -47,6 +47,14 @@ const ICON = {
   leap: '<path d="M6 40 Q24 -4 40 32" fill="none" stroke="#ddd" stroke-width="3" stroke-dasharray="4 3"/><path d="M34 34 L42 32 L40 42 Z" fill="#ffb060"/><path d="M30 44 L46 44" stroke="#ffb060" stroke-width="3"/>',
   warcry: '<circle cx="24" cy="24" r="8" fill="#b8323a"/><path d="M24 4 L24 12 M24 36 L24 44 M4 24 L12 24 M36 24 L44 24 M10 10 L15 15 M38 38 L33 33 M38 10 L33 15 M10 38 L15 33" stroke="#ff6a4a" stroke-width="3"/>',
   whirl: '<path d="M24 24 m-16 0 a16 16 0 1 0 32 0 a12 12 0 1 0 -24 0 a8 8 0 1 0 16 0" fill="none" stroke="#ddd" stroke-width="3"/>',
+  // the warrior's tree skills (26 Nov 2026)
+  bash: '<path d="M14 8 L32 12 V26 Q32 38 23 42 Q14 38 14 26 Z" fill="#7a8ea0" stroke="#dde" stroke-width="2"/><path d="M34 18 L44 14 M36 26 L46 26 M34 34 L44 38" stroke="#ffe08a" stroke-width="3"/>',
+  wall: '<path d="M6 10 L18 13 V24 Q18 33 12 36 Q6 33 6 24 Z M18 10 L30 13 V24 Q30 33 24 36 Q18 33 18 24 Z M30 10 L42 13 V24 Q42 33 36 36 Q30 33 30 24 Z" fill="#8ab0d0" stroke="#1a2a3a" stroke-width="1.5"/><path d="M4 42 L44 42" stroke="#ccc" stroke-width="3"/>',
+  riposte: '<path d="M8 40 L36 12" stroke="#ddd" stroke-width="5"/><path d="M40 40 L12 12" stroke="#b8c8d8" stroke-width="5"/><circle cx="24" cy="26" r="5" fill="#ffe08a"/>',
+  charge: '<path d="M4 26 L30 26" stroke="#ddd" stroke-width="4"/><path d="M26 16 L40 26 L26 36 Z" fill="#8ab0d0"/><path d="M4 14 L14 14 M4 38 L14 38 M2 20 L10 20 M2 32 L10 32" stroke="#c8b8a0" stroke-width="2"/>',
+  unbreakable: '<path d="M24 4 L42 10 V24 Q42 38 24 44 Q6 38 6 24 V10 Z" fill="#f0d890" stroke="#5a4010" stroke-width="2"/><path d="M24 12 V36 M14 24 H34" stroke="#5a4010" stroke-width="3"/>',
+  execute: '<path d="M10 40 L34 8" stroke="#ddd" stroke-width="6"/><path d="M26 8 L44 8 L40 20 Z" fill="#c04040"/><path d="M8 42 L16 36" stroke="#7a5a3a" stroke-width="4"/>',
+  berserk: '<circle cx="24" cy="24" r="9" fill="#ff3a2a"/><path d="M24 2 L27 12 L21 12 Z M24 46 L21 36 L27 36 Z M2 24 L12 21 L12 27 Z M46 24 L36 27 L36 21 Z M8 8 L16 14 L12 18 Z M40 8 L36 18 L32 14 Z M8 40 L12 30 L16 34 Z M40 40 L32 34 L36 30 Z" fill="#ffb060"/>',
   power: '<path d="M6 42 L38 10" stroke="#c9b18a" stroke-width="4"/><path d="M38 10 L30 12 L36 18Z" fill="#fff"/><circle cx="38" cy="10" r="7" fill="none" stroke="#ffd060" stroke-width="2"/>',
   multi: '<path d="M8 40 L40 8 M8 40 L44 24 M8 40 L24 4" stroke="#c9b18a" stroke-width="3"/><path d="M40 8 L34 10 L38 14Z M44 24 L38 22 L38 28Z M24 4 L20 10 L26 10Z" fill="#ddd"/>',
   explode: '<path d="M6 42 L26 22" stroke="#c9b18a" stroke-width="3"/><circle cx="32" cy="16" r="10" fill="#ff7a2a"/><circle cx="32" cy="16" r="5" fill="#ffe08a"/>',
@@ -61,6 +69,9 @@ const EL_MARK = {
   lightning: '<path d="M39 27 L32 38 L37 38 L34 47 L43 34 L38 34 L42 27Z" fill="#c8d4ff" stroke="#141a30"/>',
   poison: '<path d="M38 28 Q45 37 45 41 Q45 46 38 46 Q31 46 31 41 Q31 37 38 28Z" fill="#a6b04a" stroke="#1a1c08"/>',
   frost: '<path d="M38 28 V46 M30 32 L46 42 M30 42 L46 32" stroke="#dce8ee" stroke-width="2.5"/><circle cx="38" cy="37" r="2.5" fill="#dce8ee"/>',
+  // the warrior's ways (26 Nov 2026): a shield for Bulwark, crossed blades for Fury
+  bulwark: '<path d="M38 27 L46 30 V38 Q46 44 38 47 Q30 44 30 38 V30 Z" fill="#8ab0d0" stroke="#101820"/><path d="M38 31 V43" stroke="#1c2a38" stroke-width="1.6"/>',
+  fury: '<path d="M30 28 L46 46 M46 28 L30 46" stroke="#e8703a" stroke-width="3"/><path d="M30 28 L46 46 M46 28 L30 46" stroke="#fff1d0" stroke-width="1.2"/>',
 };
 // each tree skill has its own picture; the element's mark sits in the corner
 const TREE_ICON = {
@@ -1095,6 +1106,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const parts = A.mult ? [`${Math.round(skillMult(s, rank) * G.dmg * 100)}% weapon damage${A.hits ? ` ×${A.hits}` : ''}${A.arrows ? ` per arrow (${A.arrows + G.proj})` : G.proj ? ' per arrow (2)' : ''}${A.kind === 'swarm' ? ' a bite' : ''}`]
       : Object.entries(A.buff || {}).map(([k, v]) => STAT_LABEL[k](Math.round(v * (1 + A.per * (rank - 1)))));
     if (A.kind === 'swarm') parts.push(`hunts ${+(A.zone.dur * G.zoneDur).toFixed(1)} s`); else if (rad != null) parts.push(`radius ${rad} m`);   // (a Plague Swarm: how long it hunts, not its reach)
+    if (A.stun) parts.push(`stuns ${+(A.stun * (1 + (G.concussion || 0))).toFixed(1)} s`); if (A.execute) parts.push(`double under ${Math.round((A.execute.below + (G.headsman || 0)) * 100)}% life`); if (A.kind === 'charge') parts.push(`charges up to ${A.range} m`); if (A.leech) parts.push(`heals ${Math.round(A.leech * 100)}% of hits`);   // the warrior's (26 Nov 2026)
     return parts; };
   const skillTip = s => { const A = ACTIVE[s], r = S.me?.skills?.[s] || 0, now = skillParts(s, Math.max(1, r));
     // the next rank (or the first, if not learned yet): only what changes, as "now → next"
@@ -1284,27 +1296,27 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // banners; a row per tree level (Lv 2 ... Lv 20), a cell per element; your picks glow and are joined by a line; a panel on
   // the right shows the selected skill with its rank, what it does and what it needs. Click a cell to select it; the
   // panel's button unlocks it (one per level) or raises its rank. Rules unchanged (canPickPath, shared/skills.js).
-  const ST_COL = { fire: '#ff8a3a', lightning: '#9a8cff', poison: '#8ed048', frost: '#5ad2ff' };   // the banners' colours, brighter than ELEMENTS'
+  const ST_COL = { fire: '#ff8a3a', lightning: '#9a8cff', poison: '#8ed048', frost: '#5ad2ff', bulwark: '#8ab8e0', fury: '#ff8a4a' };   // the banners' colours, brighter than ELEMENTS' (and the warrior's ways')
   const ST_TIER = { 2: 'Basic', 5: 'Adept', 8: 'Expert', 11: 'Veteran', 15: 'Master', 20: 'Ultimate' };
   const elGlyph = el => `<svg viewBox="27 25 21 23">${EL_MARK[el] || ''}</svg>`;
   function renderPaths(grid, me, view) {
-    if (view !== 'archer') { grid.innerHTML = `<div class="pa-none">The ${CLASSES[view].name} skill tree is coming later.</div>`; return; }
-    const own = me.cls === 'archer', picks = own ? me.paths || {} : {}, els = Object.keys(ELEMENTS);
+    if (!ROOT_SKILL[view]) { grid.innerHTML = `<div class="pa-none">The ${CLASSES[view].name} skill tree is coming later.</div>`; return; }
+    const own = me.cls === view, picks = own ? me.paths || {} : {}, els = pathEls(view), root = ROOT_SKILL[view], warrior = view === 'warrior';   // (the warrior's two ways, 26 Nov 2026)
     const count = el => PATH_LEVELS.filter(l => picks[l] === el).length;
     const canRank = s2 => own && me.skills[s2] && me.skillPts > 0 && me.skills[s2] < maxRank(s2) && me.level >= rankReq(s2, me.skills[s2] + 1);
     const state = (l, el) => picks[l] === el ? 'got' : own && canPickPath(me, l, el) ? 'open' : picks[l] ? 'passed' : 'locked';
     const lastPick = [...PATH_LEVELS].reverse().find(l => picks[l]);
-    if (!SK.stSel || !ACTIVE[SK.stSel] || ACTIVE[SK.stSel].cls !== 'archer') SK.stSel = lastPick ? PATHS[lastPick][picks[lastPick]] : 'power';
+    if (!SK.stSel || !ACTIVE[SK.stSel] || ACTIVE[SK.stSel].cls !== view) SK.stSel = lastPick ? PATHS[lastPick][picks[lastPick]] : root;
     const cell = (l, el) => { const s2 = PATHS[l][el], st = state(l, el), r = own ? me.skills[s2] || 0 : 0;
       return `<div class="st2-cell ${st}${SK.stSel === s2 ? ' sel' : ''}${canRank(s2) ? ' up' : ''}" data-s="${s2}" style="--ec:${ST_COL[el]}"><div class="st2-ic">${skillIcon(s2)}${st === 'locked' || st === 'passed' ? `<i class="st2-lock">${ui(MI.lock)}</i>` : ''}${canRank(s2) ? '<i class="st2-plus">+</i>' : ''}</div><div class="st2-tx"><b>${ACTIVE[s2].name}</b><span>${r} / ${maxRank(s2)}</span></div></div>`; };
-    const head = el => { const n = count(el), m = n >= MASTERY_PICKS; return `<div class="st2-head${m ? ' mast' : ''}${n ? ' some' : ''}" data-el="${el}" style="--ec:${ST_COL[el]}"><i>${elGlyph(el)}</i><b>${ELEMENTS[el].name}</b><span>${m ? 'Mastered' : `${n} / ${PATH_LEVELS.length} Learned`}</span></div>`; };
-    const rootR = own ? me.skills.power || 0 : 0;
+    const head = el => { const n = count(el), m = n >= MASTERY_PICKS; return `<div class="st2-head${m ? ' mast' : ''}${n ? ' some' : ''}" data-el="${el}" style="--ec:${ST_COL[el]}"><i>${elGlyph(el)}</i><b>${pathName(el)}</b><span>${m ? 'Mastered' : `${n} / ${PATH_LEVELS.length} Learned`}</span></div>`; };
+    const rootR = own ? me.skills[root] || 0 : 0;
     const open = PATH_LEVELS.reduce((a, l) => a + els.filter(el => state(l, el) === 'open').length, 0), learned = PATH_LEVELS.filter(l => picks[l]).length;
     grid.innerHTML = `<div class="st2"><div class="st2-main">
-        <div class="st2-title"><i></i><h2>Archer Skill Tree</h2><i></i></div>
-        <p class="st2-sub">A specialisation tree for Archers, harnessing Fire, Lightning, Poison and Frost through precise marksmanship.</p>
+        <div class="st2-title"><i></i><h2>${CLASSES[view].name} Skill Tree</h2><i></i></div>
+        <p class="st2-sub">${warrior ? 'Two ways for Warriors: the Bulwark, who holds the line on armour, life and stuns, and the Fury, who ends fights on damage and speed.' : 'A specialisation tree for Archers, harnessing Fire, Lightning, Poison and Frost through precise marksmanship.'}</p>
         <div class="st2-view"><div class="st2-fit"><div class="st2-cam"><svg class="st2-links"></svg>
-          <div class="st2-root${SK.stSel === 'power' ? ' sel' : ''}" data-s="power"><div class="st2-ic">${skillIcon('power')}</div><b>Power Shot</b><span>${rootR} / ${maxRank('power')}</span></div>
+          <div class="st2-root${SK.stSel === root ? ' sel' : ''}" data-s="${root}"><div class="st2-ic">${skillIcon(root)}</div><b>${ACTIVE[root].name}</b><span>${rootR} / ${maxRank(root)}</span></div>
           <div class="st2-heads"><span></span>${els.map(head).join('')}</div>
           ${PATH_LEVELS.map(l => `<div class="st2-row${own && me.level >= l ? ' on' : ''}"><div class="st2-lv">Lv ${l}</div>${els.map(el => cell(l, el)).join('')}</div>`).join('')}
         </div></div></div>
@@ -1328,9 +1340,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     svg.innerHTML = lines.join('');
     // the detail panel for the selected skill
     const det = grid.querySelector('.st2-detail'), s2 = SK.stSel, A = ACTIVE[s2], l = A.path, el = A.el, col = el ? ST_COL[el] : '#e8c88a', r = own ? me.skills[s2] || 0 : 0, mr = maxRank(s2);
-    const st = s2 === 'power' ? (own ? 'got' : 'locked') : state(l, el);
+    const st = s2 === root ? (own ? 'got' : 'locked') : state(l, el);
     let btn;
-    if (!own) btn = `<button disabled>${ui(MI.lock)}Archers only</button>`;
+    if (!own) btn = `<button disabled>${ui(MI.lock)}${CLASSES[view].name}s only</button>`;
     else if (st === 'got' && r >= mr) btn = `<button class="mast" disabled>${el ? elGlyph(el) : ''}Mastered</button>`;
     else if (st === 'got' && canRank(s2)) btn = `<button class="go" data-a="rank">${ui(MI.up)}Raise to rank ${r + 1} <small>(1 skill point)</small></button>`;
     else if (st === 'got') btn = `<button disabled>${me.skillPts ? `Next rank at level ${rankReq(s2, r + 1)}` : 'No skill points: gain a level'}</button>`;
@@ -1340,14 +1352,14 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const req = [];
     if (l) { req.push([own && me.level >= l, `Level ${l}`]); const before = PATH_LEVELS.filter(x => x < l);
       if (before.length) req.push([before.every(x => picks[x]), `A skill chosen at ${before.length > 1 ? `each of levels ${before.join(', ')}` : `level ${before[0]}`}`]);
-      if (l === 20) req.push([PATH_LEVELS.filter(x => x < 20 && picks[x] === el).length >= CAPSTONE_PICKS, `${CAPSTONE_PICKS} ${ELEMENTS[el].name} skills chosen`]); }
+      if (l === 20) req.push([PATH_LEVELS.filter(x => x < 20 && picks[x] === el).length >= CAPSTONE_PICKS, `${CAPSTONE_PICKS} ${pathName(el)} skills chosen`]); }
     if (st === 'got' && r < mr) { req.push([me.level >= rankReq(s2, r + 1), `Level ${rankReq(s2, r + 1)} for rank ${r + 1}`]); req.push([me.skillPts > 0, `A skill point (${me.skillPts} left)`]); }
     const M = el && MASTERY[el], mastered = el && count(el) >= MASTERY_PICKS;
     const cost = own ? respecCost(me) : 0, canReset = own && hasTreePicks(me);
-    det.innerHTML = `<div class="st2-art" style="--ec:${col}">${skillIcon(s2)}</div><h2>${A.name}</h2><div class="st2-kind" style="--ec:${col}">${el ? elGlyph(el) + ELEMENTS[el].name : 'Archer'} <i>•</i> ${l ? ST_TIER[l] : 'Root'}</div>
+    det.innerHTML = `<div class="st2-art" style="--ec:${col}">${skillIcon(s2)}</div><h2>${A.name}</h2><div class="st2-kind" style="--ec:${col}">${el ? elGlyph(el) + pathName(el) : CLASSES[view].name} <i>•</i> ${l ? ST_TIER[l] : 'Root'}</div>
       <div class="st2-rank" style="--ec:${col}">Rank ${r} / ${mr}</div>${own && st === 'got' ? gemRow(s2, me) : ''}<p class="st2-desc">${A.desc}</p><div class="st2-btn" style="--ec:${col}">${btn}</div>
       ${req.length ? `<h4>Requirements</h4><ul class="st2-req">${req.map(([ok, t]) => `<li class="${ok ? 'ok' : ''}"><i>${ok ? '✓' : '✗'}</i>${t}</li>`).join('')}</ul>` : ''}
-      ${M ? `<div class="st2-mastery${mastered ? ' on' : ''}" style="--ec:${col}"><b>${M.name}</b><span>${M.desc}</span><small>${mastered ? 'Yours: you have mastered ' + ELEMENTS[el].name + '.' : `Choose ${MASTERY_PICKS} ${ELEMENTS[el].name} skills to master it (${count(el)} so far).`}</small></div>` : ''}
+      ${M ? `<div class="st2-mastery${mastered ? ' on' : ''}" style="--ec:${col}"><b>${M.name}</b><span>${M.desc}</span><small>${mastered ? 'Yours: you have mastered ' + pathName(el) + '.' : `Choose ${MASTERY_PICKS} ${pathName(el)} skills to master it (${count(el)} so far).`}</small></div>` : ''}
       ${canReset ? `<div class="st2-reset"><span>Reset the tree in town for <b>${cost} gold</b>; ranks above 1 come back as skill points.</span><button ${me.gold < cost ? 'disabled title="Not enough gold"' : ''}>${SK.confirmReset ? 'Click again to reset' : 'Reset tree'}</button></div>` : ''}`;
     bindGemSlots(det);
     det.querySelector('.st2-btn .go')?.addEventListener('click', e => { const a = e.currentTarget.dataset.a; if (a === 'pick') send({ t: 'path', lvl: l, el }); else send({ t: 'learn', s: s2 }); });
@@ -1380,9 +1392,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (SK.tab === 'skills') {
       const list = Object.entries(ACTIVE).filter(([s2, A]) => A.cls === view && (!A.path || (own && me.skills[s2]))).sort((a, b2) => a[1].req - b2[1].req || a[1].tier - b2[1].tier || a[1].col - b2[1].col);
       // the Skill Tree card on the right (Dark fantasy, 18 Nov 2026): its picture is your latest tree skill (Power Shot before any)
-      { const pk = me.paths || {}, last = [...PATH_LEVELS].reverse().find(l => pk[l]), art = own && last ? PATHS[last][pk[last]] : 'power', wait = own ? pathsWaiting(me) : 0;
-        const sc = wSk.querySelector('.sk-stcard'); sc.innerHTML = view === 'archer' ? `<div class="sk-start">${skillIcon(art)}</div><div class="sk-head">${ui(MI.crest)}<h3>Skill Tree</h3><p>${wait ? `<b>${wait} new skill${wait > 1 ? 's' : ''} to choose.</b> ` : ''}Explore elemental specialisations.</p></div><button class="sk-open" data-go="paths">${ui(MI.crest)}Open Skill Tree</button>` : '';
-        sc.style.display = view === 'archer' ? '' : 'none'; sc.querySelector('.sk-open')?.addEventListener('click', () => { SK.tab = 'paths'; renderSkillsDark(); }); }
+      { const pk = me.paths || {}, last = [...PATH_LEVELS].reverse().find(l => pk[l]), art = own && last ? PATHS[last][pk[last]] : ROOT_SKILL[view] || 'power', wait = own ? pathsWaiting(me) : 0;
+        const sc = wSk.querySelector('.sk-stcard'); sc.innerHTML = ROOT_SKILL[view] ? `<div class="sk-start">${skillIcon(art)}</div><div class="sk-head">${ui(MI.crest)}<h3>Skill Tree</h3><p>${wait ? `<b>${wait} new skill${wait > 1 ? 's' : ''} to choose.</b> ` : ''}${view === 'warrior' ? 'Walk the Bulwark or the Fury.' : 'Explore elemental specialisations.'}</p></div><button class="sk-open" data-go="paths">${ui(MI.crest)}Open Skill Tree</button>` : '';
+        sc.style.display = ROOT_SKILL[view] ? '' : 'none'; sc.querySelector('.sk-open')?.addEventListener('click', () => { SK.tab = 'paths'; renderSkillsDark(); }); }
       const grid = wSk.querySelector('.sk-grid'); grid.innerHTML = list.map(([s2, A]) => skillCard(s2, A, me, own)).join(''); bindGemSlots(grid);   // (the Skill Tree has its own card on the right now)
       grid.querySelectorAll('.sk-card[data-s]').forEach(d => { const s2 = d.dataset.s;
         d.addEventListener('pointerenter', e => showTextTip(skillTip(s2), e)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);

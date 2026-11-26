@@ -135,7 +135,7 @@ export class DungeonsPart {
     drops.push({ item: genPotion('hp_potion', 2) }); if (Math.random() < 0.5) drops.push({ item: genPotion('mp_potion', 1) });
     drops.push(...this.matDrops(L, [4, 8], 0.15));   // scrap, and now and then a Golden Stone
     drops.push(...this.stoneDrop(STONE_DROP.stone));   // crafting stones
-    drops.push(...gemDrops('stone', p.level));   // a skill gem or gem sockets, often (shared/gems.js)
+    drops.push(...gemDrops('stone', p.level, p.cls));   // a skill gem or gem sockets, often (shared/gems.js)
     if (!t.dg) this.stoneDue.push(this.time + rnd(RIFT.respawn[0], RIFT.respawn[1]));   // another turns up somewhere else
     return drops;
   }
@@ -404,7 +404,7 @@ export class DungeonsPart {
     if (Math.random() < 0.5) drops.push({ item: genPotion('hp_potion', 1) });
     drops.push(...this.matDrops(L, [8, 12], 0.3));   // a guardian: some scrap, now and then a Golden Stone
     drops.push(...this.stoneDrop(STONE_DROP.mini));
-    drops.push(...gemDrops('mini', p.level));   // a skill gem (a grade up) and sockets, usually
+    drops.push(...gemDrops('mini', p.level, p.cls));   // a skill gem (a grade up) and sockets, usually
     return drops;
   }
   bossLoot(p, t) {
@@ -415,7 +415,7 @@ export class DungeonsPart {
     drops.push({ item: genPotion('hp_potion', 2) });
     drops.push(...this.matDrops(L, [15, 25], 1.5));   // a boss: a pile of scrap, a Golden Stone and half the time another
     drops.push(...this.stoneDrop(STONE_DROP.boss));
-    drops.push(...gemDrops('boss', p.level));   // a skill gem (a grade up), often two, a Gem Socket I and often a II
+    drops.push(...gemDrops('boss', p.level, p.cls));   // a skill gem (a grade up), often two, a Gem Socket I and often a II
     return drops;
   }
 }

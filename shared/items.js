@@ -532,7 +532,7 @@ export function rollLoot(elvl, { elite = false, mf = 0, gf = 0, cls, plvl = 0, d
   const potionBase = elite ? 0.15 + 0.25 * 0.15 : itemChance * 0.15;
   if (Math.random() < potionBase * (POTION_DROP - 1)) drops.push({ item: genPotion(Math.random() < 0.6 ? 'hp_potion' : 'mp_potion', 1) });
   if (Math.random() < (elite ? STONE_DROP.elite : STONE_DROP.creature)) drops.push(...stoneDrops(1));   // now and then a crafting stone
-  drops.push(...gemDrops(elite ? 'elite' : 'creature', elvl));   // rarely a skill gem or a gem socket (shared/gems.js)
+  drops.push(...gemDrops(elite ? 'elite' : 'creature', elvl, cls));   // rarely a skill gem or a gem socket (shared/gems.js)
   return drops;
 }
 

@@ -102,7 +102,7 @@ export class Sim {
     }
     if (m.t === 'path') { // unlock a skill in the archer tree, at rank 1
       if (!canPickPath(p, m.lvl, m.el)) return;
-      const s = PATHS[+m.lvl][m.el]; p.paths[+m.lvl] = m.el; p.skills[s] = 1; p.mastery = masteries(p); p.dirty = true;
+      const s = PATHS[+m.lvl][m.el]; p.paths[+m.lvl] = m.el; p.skills[s] = 1; p.mastery = masteries(p); this.recalc(p); p.dirty = true;   // (recalc: the warrior's masteries are stats)
       const free = BAR_KEYS.find(k => !p.bar[k]); if (free) p.bar[free] = s;
       this.qEvent(p, 'learn');
       this.events.push({ e: 'pathpick', id, lvl: +m.lvl, el: m.el, s }); return;
@@ -156,6 +156,8 @@ export class Sim {
           if (t && e.hp > 0 && t.zone === e.zone && dist(e, t) < reach && (e.kind !== 'player' || this.canHurt(e, t))) {
             if (h.arc) this.events.push({ e: 'arc', id: h.arc, to: t.id, ...(h.bolt && { b: 1 }), ...(h.el && { el: h.el }) });   // a Chain gem's leap: b: drawn as a bolt (lightning), else a streak in el's colour
             this.damage(t, h.dmg, e, h.crit, h.src);
+            if (h.stun && t.hp > 0) { this.stun(t, h.stun, e); if (h.conc) for (const o of this.hitTargets(e, t.x, t.z, h.conc)) if (o !== t) this.stun(o, h.stun / 2, e); }   // the warrior's stuns (a Concussion gem spreads a Shield Bash's)
+            if (h.sunder) this.sunder(t, h.sunder);   // a Sunder gem
             if (h.prime && e.kind === 'player') this.strikeGems(e, t, h);   // the skill's Strike gems (combat.js)
             if (h.splash) for (const o of this.hitTargets(e, t.x, t.z, h.splash.r)) if (o !== t) this.damage(o, h.dmg * h.splash.share, e, false, 'hail');   // Hail Barrage's splash
           }
@@ -176,7 +178,7 @@ export class Sim {
     for (const k in p.cds) p.cds[k] = Math.max(0, p.cds[k] - dt);
     p.atkCd = Math.max(0, p.atkCd - dt * (1 - this.slowOf(p))); p.rollCd = Math.max(0, p.rollCd - dt); p.potCd = Math.max(0, p.potCd - dt);
     if ((p.qReachT = (p.qReachT || 0) + dt) > 0.25) { p.qReachT = 0; this.qReach(p); this.gateHint(p); } // "go to a place" steps, four times a second
-    if (p.buffs.length) { let ch = false; for (const b of p.buffs) b.t -= dt; const before = p.buffs.length; p.buffs = p.buffs.filter(b => b.t > 0); if (p.buffs.length !== before) ch = true; if (ch) this.recalc(p); }
+    if (p.buffs.length) { let ch = false; for (const b of p.buffs) b.t -= dt; const before = p.buffs.length; p.buffs = p.buffs.filter(b => b.t > 0); if (p.buffs.length !== before) ch = true; if (ch) this.recalc(p); }   // (recalc clamps life: a Shield Wall's extra life goes with it)
     if (p.hp <= 0) {
       p.deadT -= dt;
       if (p.deadT <= 0) {
@@ -188,7 +190,7 @@ export class Sim {
         Object.assign(p, { zone: 'town', x: sp.x, z: sp.z, hp: p.maxHp, mp: p.maxMp, path: [], state: 'idle' }); this.events.push({ e: 'respawn', id: p.id }); }
       return;
     }
-    p.hp = Math.min(p.maxHp, p.hp + (this.time - p.lastHurt > 5 ? p.S.regen + 2 : p.S.regen) * dt);
+    p.hp = Math.min(p.maxHp, p.hp + ((this.time - p.lastHurt > 5 ? p.S.regen + 2 : p.S.regen) + p.maxHp * (p.S.regenPct || 0) / 100) * dt);   // (regenPct: Unbreakable)
     p.mp = Math.min(p.maxMp, p.mp + p.S.manaRegen * dt);
     for (const [H, k, m] of [[p.hotHp, 'hp', 'maxHp'], [p.hotMp, 'mp', 'maxMp']]) if (H?.left > 0) { const d = Math.min(H.left, H.rate * dt); H.left -= d; p[k] = Math.min(p[m], p[k] + d); if (H.left <= 0) H.rate = 0; }   // potions restoring
     if (p.tpCast > 0) { p.path = []; if ((p.tpCast -= dt) <= 0) this.openTownPortal(p); }   // casting the town portal
@@ -210,7 +212,7 @@ export class Sim {
     if (p.leap) {
       const L = p.leap; L.t += dt; const k = Math.min(1, L.t / L.dur);
       p.x = L.fx + (L.tx - L.fx) * k; p.z = L.fz + (L.tz - L.fz) * k; p.state = 'leap';
-      if (k >= 1) { p.leap = null; if (L.el === 'fire') this.fireAt(p, p.x, p.z, L.r); for (const t of this.hitTargets(p, p.x, p.z, L.r)) { const h = this.rollHit(p, L.mult); this.damage(t, h.dmg, p, h.crit, L.src); if (L.imb) this.imbue(p, t, h.dmg, h.dmg, L.imb); } this.events.push({ e: 'land', id: p.id, ...(L.src && { r: +L.r.toFixed(1), el: L.el }) }); }   // (src, imb, el, r: a Comet gem's Flame Vault lands in a burst of fire, combat.js)
+      if (k >= 1) { p.leap = null; if (L.charge) this.chargeLand(p, L); else { if (L.el === 'fire') this.fireAt(p, p.x, p.z, L.r); for (const t of this.hitTargets(p, p.x, p.z, L.r)) { const h = this.rollHit(p, L.mult); this.damage(t, h.dmg, p, h.crit, L.src); if (L.imb) this.imbue(p, t, h.dmg, h.dmg, L.imb); if (L.stun && t.hp > 0) this.stun(t, L.stun, p); } } /* charge: Shield Charge's arrival (combat.js chargeLand); stun: a Shockwave gem */ this.events.push({ e: 'land', id: p.id, ...(L.charge && { ch: 1 }), ...(L.src && { r: +L.r.toFixed(1), el: L.el }) }); }   // (src, imb, el, r: a Comet gem's Flame Vault lands in a burst of fire, combat.js)
       return;
     }
 
@@ -316,7 +318,7 @@ export class Sim {
     if (e.temp && !e.aggro && (e.idleT = (e.idleT || 0) + dt) > RIFT.fade) { this.ents.delete(e.id); return; } else if (e.aggro) e.idleT = 0;   // a wave creature left alone goes back into the rift
     const slow = this.slowOf(e); e.atkCd = Math.max(0, e.atkCd - dt * (1 - slow));
     if (e.pull) { const P = e.pull, k = Math.min(1, dt / P.t); e.x += (P.x - e.x) * k; e.z += (P.z - e.z) * k; if ((P.t -= dt) <= 0) e.pull = null; return; }   // dragged in by a Vortex gem's Frost Nova (combat.js vortex): slides to its spot, then goes on
-    if (e.fx?.frz > 0) { e.state = 'frozen'; return; } // frozen solid: no moving, no swinging
+    if (e.fx?.frz > 0 || e.fx?.stun > 0) { e.state = e.fx.frz > 0 ? 'frozen' : 'stunned'; return; } // frozen solid, or stunned (the warrior): no moving, no swinging
     const d = e.def;
     if (!e.aggro && !e.returning) {
       let best = null, bd = d.aggro;
@@ -403,7 +405,7 @@ export class Sim {
       if (e.hunt) o.hn = 1;   // a bounty's hunted creature (shared/sim/bounty.js): named on its label for everyone
       if (e.shield) o.ms = 1;   // the Crystal Matron's shield is up ('sh' is a player's shield item)
       if (e.armour) o.ia = 1;   // the Colossus's ice armour ('ar' is a player's armour pieces)
-      if (e.fx) { const f = e.fx, b = (f.ign ? 1 : 0) | (f.psn ? 2 : 0) | (f.chill ? 4 : 0) | (f.frz > 0 ? 8 : 0) | (f.mark > 0 ? 16 : 0) | (f.shock ? 32 : 0) | (f.infect ? 64 : 0); if (b) { o.fx = b; if (f.psn) o.ps = f.psn.length; if (f.shock) o.sk = f.shock.n; } } // 1 burning, 2 poisoned (o.ps stacks), 4 chilled, 8 frozen, 16 marked, 32 shocked (o.sk stacks), 64 infected (Contagion Shot)
+      if (e.fx) { const f = e.fx, b = (f.ign ? 1 : 0) | (f.psn ? 2 : 0) | (f.chill ? 4 : 0) | (f.frz > 0 ? 8 : 0) | (f.mark > 0 ? 16 : 0) | (f.shock ? 32 : 0) | (f.infect ? 64 : 0) | (f.stun > 0 ? 128 : 0) | (f.sunder ? 256 : 0); if (b) { o.fx = b; if (f.psn) o.ps = f.psn.length; if (f.shock) o.sk = f.shock.n; } } // 1 burning, 2 poisoned (o.ps stacks), 4 chilled, 8 frozen, 16 marked, 32 shocked (o.sk stacks), 64 infected (Contagion Shot)
       if (e.kind === 'escort') o.lk = e.look;
       if (e.kind !== 'player' && e.kind !== 'escort' && (e.dg || e.aggro)) o.ag = 1;   // hostile: in a dungeon, or fighting someone (main-map creatures are passive until attacked)
       if (e.aggro && e.kind !== 'player' && e.kind !== 'escort') o.fg = 1;   // fighting someone right now: the only creatures a skill picks by itself (auto-target, 18 Nov 2026)

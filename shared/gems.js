@@ -192,8 +192,29 @@ export const GEMS = {
                  desc: g => `When the trap springs, it first drags every enemy within ${by(5, 6, 7)(g)} m onto it (not bosses), so the whole pack is caught in the blast and frozen.` },
   downpour:    { name: 'Downpour', col: '#7ab86a', glow: 0x3a7a30, w: 3, fam: 'sig', skills: { rain: 'Toxic Rain' }, mods: g => ({ downpour: by(0.7, 0.8, 0.9)(g) }),
                  desc: g => `Twice the rain: 6 waves instead of 3, each ${pct(by(0.7, 0.8, 0.9)(g))}% of a wave, and they follow the enemy nearest the spot as it moves.` },
-  beacon:      { name: 'Beacon', col: '#ffe08a', glow: 0xd0a020, w: 3, fam: 'sig', skills: { kindle: 'Kindle', leech: 'Leeching Venom', ward: 'Frost Ward', storm: 'Stormcaller' }, mods: g => ({ beacon: by(8, 10, 12)(g) }),
+  beacon:      { name: 'Beacon', col: '#ffe08a', glow: 0xd0a020, w: 3, fam: 'sig', skills: { kindle: 'Kindle', leech: 'Leeching Venom', ward: 'Frost Ward', storm: 'Stormcaller' , wall: 'Shield Wall', warcry: 'War Cry', unbreakable: 'Unbreakable', berserk: 'Berserker Rage'}, mods: g => ({ beacon: by(8, 10, 12)(g) }),
                  desc: g => `The buff also covers every ally within ${by(8, 10, 12)(g)} m, as long and as strong.` },
+  // ---- the warrior's signature gems (26 Nov 2026; cls: they drop for warriors only, pickGem): one for each of his skills, Rally for his buffs
+  sunder:     { name: 'Sunder', col: '#d8c0a0', glow: 0x907050, w: 3, fam: 'sig', cls: 'warrior', skills: { heavy: 'Heavy Strike' }, mods: g => ({ sunder: by(0.25, 0.35, 0.45)(g) }),
+                 desc: g => `Its hits crack the enemy's armour: ${pct(by(0.25, 0.35, 0.45)(g))}% less armour for ${SUNDER.dur} s.` },
+  concussion: { name: 'Concussion', col: '#e8e0c0', glow: 0xa09060, w: 3, fam: 'sig', cls: 'warrior', skills: { bash: 'Shield Bash' }, mods: g => ({ concussion: by(0.5, 0.75, 1)(g) }),
+                 desc: g => `The stun lasts ${pct(by(0.5, 0.75, 1)(g))}% longer, and every enemy within ${CONCUSSION.r} m of the target is stunned for half as long.` },
+  aftershock: { name: 'Aftershock', col: '#c8a070', glow: 0x806030, w: 3, fam: 'sig', cls: 'warrior', skills: { slam: 'Ground Slam' }, mods: g => ({ aftershock: by(0.4, 0.5, 0.6)(g) }),
+                 desc: g => `A second tremor ${AFTERSHOCK.delay} s after the slam, over the same ground, for ${pct(by(0.4, 0.5, 0.6)(g))}% of the hit.` },
+  rally:      { name: 'Rally', col: '#f0d890', glow: 0xb09040, w: 3, fam: 'sig', cls: 'warrior', skills: { wall: 'Shield Wall', warcry: 'War Cry', riposte: 'Riposte', unbreakable: 'Unbreakable', berserk: 'Berserker Rage' }, mods: g => ({ zoneDur: by(1.25, 1.4, 1.5)(g) }),
+                 desc: g => `The buff lasts ${pct(by(1.25, 1.4, 1.5)(g) - 1)}% longer.` },
+  widearc:    { name: 'Wide Arc', col: '#f0c8a0', glow: 0xa07040, w: 3, fam: 'sig', cls: 'warrior', skills: { cleave: 'Cleave' }, mods: g => ({ widearc: 1, area: by(1.1, 1.17, 1.25)(g) }),
+                 desc: g => `The sweep goes all the way round you, ${pct(by(1.1, 1.17, 1.25)(g) - 1)}% wider.` },
+  shockwave:  { name: 'Shockwave', col: '#d0b890', glow: 0x806040, w: 3, fam: 'sig', cls: 'warrior', skills: { leap: 'Leap Slam' }, mods: g => ({ shockwave: by(0.5, 0.7, 0.9)(g) }),
+                 desc: g => `The landing staggers every enemy it hits for ${by(0.5, 0.7, 0.9)(g)} s.` },
+  cyclone:    { name: 'Cyclone', col: '#e0d0b0', glow: 0x908060, w: 3, fam: 'sig', cls: 'warrior', skills: { whirl: 'Whirlwind' }, mods: g => ({ cyclone: by(1, 2, 3)(g), mana: 1.3 }),
+                 desc: g => `${by(1, 2, 3)(g)} more spin${by(1, 2, 3)(g) > 1 ? 's' : ''} at the same damage; it costs 30% more mana.` },
+  headsman:   { name: 'Headsman', col: '#c04040', glow: 0x801010, w: 3, fam: 'sig', cls: 'warrior', skills: { execute: 'Execute' }, mods: g => ({ headsman: by(0.1, 0.15, 0.2)(g), headsmanMp: by(10, 15, 20)(g) }),
+                 desc: g => `The killing blow lands on enemies under ${pct(0.35 + by(0.1, 0.15, 0.2)(g))}% life, and a kill with it restores ${by(10, 15, 20)(g)} mana.` },
+  trample:    { name: 'Trample', col: '#c8b8a0', glow: 0x806850, w: 3, fam: 'sig', cls: 'warrior', skills: { charge: 'Shield Charge' }, mods: g => ({ trample: 1, trampleStun: by(0.5, 0.75, 1)(g) }),
+                 desc: g => `Every enemy you run through takes the full hit and is stunned for ${by(0.5, 0.75, 1)(g)} s.` },
+  counter:    { name: 'Counter', col: '#b8c8d8', glow: 0x607890, w: 3, fam: 'sig', cls: 'warrior', skills: { riposte: 'Riposte' }, mods: g => ({ counter: by(0.5, 0.7, 0.9)(g) }),
+                 desc: g => `Your riposte also stuns the attacker for ${by(0.5, 0.7, 0.9)(g)} s.` },
   // ---- reaction gems (23 Nov 2026): one for each element, for every skill of that element that hits enemies (el, HITS); each plays on the statuses the skills leave
   shatter:     { name: 'Shatter', col: '#d0f0ff', glow: 0x70b8e0, w: 4, fam: 'react', el: 'frost', kinds: HITS, mods: g => ({ shatter: by(0.15, 0.25, 0.35)(g) }),
                  desc: g => `Its hits on a chilled or frozen enemy deal ${pct(by(0.15, 0.25, 0.35)(g))}% more. A frozen enemy it kills bursts into shards that chill everything within ${SHATTER.r} m.` },
@@ -205,7 +226,8 @@ export const GEMS = {
                  desc: g => `Its hits deal ${pct(by(0.02, 0.03, 0.04)(g))}% more for every stack of poison on the enemy (+${pct(by(0.02, 0.03, 0.04)(g) * ROT.cap)}% at the cap of ${ROT.cap}).` },
 };
 export const FRENZY = { dur: 4, max: 5 }, ECHO_DELAY = 0.35, LOW_LIFE = 0.35;
-export const NO_GEMS = Object.freeze({ dmg: 1, mana: 1, cd: 1, cast: 1, area: 1, proj: 0, twin: 0, status: 1, zoneDur: 1, low: 0, full: 0, leech: 0, nth: 0, echo: 0, frenzy: 0,
+export const SUNDER = { dur: 4 }, CONCUSSION = { r: 2 }, AFTERSHOCK = { delay: 0.7 }, CHARGE_W = 1.3;   // the warrior's gems (26 Nov 2026): a Sunder's seconds; a Concussion's spread; an Aftershock's delay; how far either side of a charge's run it hits
+export const NO_GEMS = Object.freeze({ dmg: 1, mana: 1, cd: 1, cast: 1, area: 1, proj: 0, twin: 0, status: 1, zoneDur: 1, low: 0, full: 0, leech: 0, nth: 0, echo: 0, frenzy: 0, sunder: 0, concussion: 0, aftershock: 0, widearc: 0, shockwave: 0, cyclone: 0, headsman: 0, headsmanMp: 0, trample: 0, trampleStun: 0, counter: 0,
   shape: null, len: 0, waves: 0, share: 0, salvo: 0, chain: 0, chainShare: 0, charge: 0, blast: 0, blastR: 0, potency: 0, tempoCd: 0, tempoRamp: 0, tether: 0, mantle: 0, shower: 0, showerShare: 0, comet: 0, vortex: 0, miasma: 0, shatter: 0, wildfire: 0, overload: 0, rot: 0, cluster: 0, clusterShare: 0, singularity: 0, minefield: 0, mineShare: 0, beacon: 0, ret: 0, fuse: 0, ballista: 0, snare: 0, downpour: 0 });   // (the transform gems' keys)
 // Which gem families are in the game (22 Nov 2026, the user: "remove all gems for now or disable them and make only
 // signature gems available"): the stat gems (no fam; 'stat' here), the shape and the strike gems are set aside until asked
@@ -246,7 +268,10 @@ export const genGem = (id, g = 1) => { const D = GEMS[id]; if (!D) return null; 
   return { uid: uid(), base: 'gem_' + id, slot: 'gem', cls: 'any', name: `${D.name} Gem`, rarity: g, lvl: 1, g, qty: 1, stats: {}, mods: {}, value: GEM_VALUE[g - 1] }; };
 export const SOCKETS = { socket1: { name: 'Gem Socket I', col: '#c8ccd4', glow: 0x8090a0, desc: "Opens a skill's first gem socket. Use it in the Skills window." }, socket2: { name: 'Gem Socket II', col: '#d8b060', glow: 0xa07820, desc: "Opens a skill's second gem socket (it needs the first). Use it in the Skills window." } };
 export const genSocket = (n, qty = 1) => ({ uid: uid(), base: 'socket' + n, slot: 'socket', cls: 'any', name: SOCKETS['socket' + n].name, rarity: 0, lvl: 1, qty: Math.max(1, Math.min(qty | 0, SOCKET_STACK)), stats: {}, mods: {}, value: 0 });
-export const pickGem = () => { const ids = liveGems(); let r = Math.random() * ids.reduce((a, k) => a + GEMS[k].w, 0); for (const k of ids) if ((r -= GEMS[k].w) <= 0) return k; return ids[0] || 'brutality'; };   // (the gems in play, by weight)
+// which class a gem is for: its own cls, else the archer's for one tied to arrow skills, elements or his skills; null: anyone's
+export const gemCls = D => D.cls || (D.skills || D.el || D.kinds ? 'archer' : null);
+export const gemsFor = cls => liveGems().filter(k => !cls || !gemCls(GEMS[k]) || gemCls(GEMS[k]) === cls);
+export const pickGem = (cls = null) => { const ids = gemsFor(cls); let r = Math.random() * ids.reduce((a, k) => a + GEMS[k].w, 0); for (const k of ids) if ((r -= GEMS[k].w) <= 0) return k; return ids[0] || 'brutality'; };   // (the gems in play, by weight)
 // a dropped gem's grade: by the level it drops at, a step up (boost) from guardians and bosses
 export function gemGrade(ilvl, boost = 0) {
   const r = Math.random(), g = ilvl < 12 ? 1 : ilvl < 25 ? (r < 0.35 ? 2 : 1) : r < 0.25 ? 3 : r < 0.7 ? 2 : 1;
@@ -258,10 +283,10 @@ export const GEM_DROP = {
   wood: { gem: 0.04, s1: 0.03, s2: 0 }, iron: { gem: 0.1, s1: 0.08, s2: 0.02 },
   stone: { gem: 0.35, s1: 0.4, s2: 0.1 }, mini: { gem: 0.6, s1: 0.5, s2: 0.2, boost: 1 }, boss: { gem: 1, gem2: 0.35, s1: 1, s2: 0.5, boost: 1 },
 };
-export function gemDrops(kind, ilvl) {
+export function gemDrops(kind, ilvl, cls = null) {   // (cls: the player's, so a warrior finds warrior gems and an archer archer gems)
   const T = GEM_DROP[kind]; if (!T) return []; const out = [];
-  if (Math.random() < T.gem) out.push({ item: genGem(pickGem(), gemGrade(ilvl, T.boost || 0)) });
-  if (T.gem2 && Math.random() < T.gem2) out.push({ item: genGem(pickGem(), gemGrade(ilvl, T.boost || 0)) });
+  if (Math.random() < T.gem) out.push({ item: genGem(pickGem(cls), gemGrade(ilvl, T.boost || 0)) });
+  if (T.gem2 && Math.random() < T.gem2) out.push({ item: genGem(pickGem(cls), gemGrade(ilvl, T.boost || 0)) });
   if (Math.random() < T.s1) out.push({ item: genSocket(1) });
   if (T.s2 && Math.random() < T.s2) out.push({ item: genSocket(2) });
   return out;
@@ -276,8 +301,8 @@ export const DEV_PRICE = 10;
 // 'gems'). tradeGems: three gems of any kind or grade, in play or set aside, for one gem: a kind in play chosen by drop weight,
 // never one of the three handed in (unless they are all there is), at the lowest of their grades (Sim.gemOp 'trade').
 export const TRADE = { n: 3 };
-export function tradeGems(gems) {
-  const out = new Set(gems.map(gemId)); let ids = liveGems().filter(k => !out.has(k)); if (!ids.length) ids = liveGems();
+export function tradeGems(gems, cls = null) {   // (cls: the trader's customer, so the new gem is one of their class's)
+  const out = new Set(gems.map(gemId)); let ids = gemsFor(cls).filter(k => !out.has(k)); if (!ids.length) ids = gemsFor(cls);
   let r = Math.random() * ids.reduce((a, k) => a + GEMS[k].w, 0), kind = ids[ids.length - 1]; for (const k of ids) if ((r -= GEMS[k].w) <= 0) { kind = k; break; }
   return genGem(kind, Math.min(GRADE_CAP, ...gems.map(g => Math.max(1, Math.min(3, g.g | 0)))));   // (never above the grade cap)
 }

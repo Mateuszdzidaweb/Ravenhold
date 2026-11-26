@@ -4,7 +4,7 @@
 import { GLACIER, DUNGEONS, CAVE } from '../../shared/dungeon.js';
 import { RARITY, STONES, AFFIXES, TIER_COL } from '../../shared/items.js';
 import { QUESTS, stepGoal, ACT1 } from '../../shared/quests.js';
-import { ACTIVE, ELEMENTS } from '../../shared/skills.js';
+import { ACTIVE, ELEMENTS, pathName, pathCol } from '../../shared/skills.js';
 import { FUSE } from '../../shared/gems.js';
 import { VENDORS, ZONES } from '../../shared/world.js';
 const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -62,7 +62,9 @@ export function handleEvent(e) {
       const sk = ACTIVE[e.s]?.name || e.s; game.log(e.op === 'socket' ? `${sk} has ${e.n === 1 ? 'its first' : 'a second'} gem socket.` : e.op === 'set' ? `${game.esc(e.name)} set into ${sk}.` : `${game.esc(e.name)} taken out of ${sk}.`, 'sys'); } break;
     case 'roll': if (v) game.snd.play('roll', v); v?.c.play('roll', 0.42); if (v) game.fx.dust(v.c.root.position); break;
     case 'land': if (v) { game.snd.play('thump', v, { gain: 0.7, rate: 1.2 }); game.snd.play('rubble', v, { gain: 0.5, rate: 1.1 }); if (game.DARK && v.d.cls === 'archer') { if (v.zone === game.myZone) { game.fx.fire.land(game.headPos(v, 0)); if (e.r) { const q = game.headPos(v, 0).clone(); game.fx.fire.burst(q, e.r, true); game.fx.fire.debris(q, 10); game.fx.shock(q, e.r * 1.1, 0xff8a3a); game.snd.play('fire', v, { gain: 0.8, rate: 0.9 }); game.snd.play('thump', v, { gain: 0.6, rate: 0.8 }); } } if (mine) game.shake = e.r ? 0.5 : 0.2; break; }   // Flame Vault coming down (r: a Comet gem's burst of fire, with debris and a dust ring; 24 Nov 2026)
+      if (e.ch) { game.fx.dustBurst(game.headPos(v, 0), 2.4); game.fx.shock(game.headPos(v, 0), 2, 0xd0c0a0); if (mine) game.shake = 0.25; break; }   // Shield Charge's arrival (the warrior, 26 Nov 2026)
       if (!v.c.skill?.('land')) v.c.play('slam', 0.35); game.fx.shock(game.headPos(v, 0), 3, 0xffb060); if (mine) game.shake = 0.3; } break;
+    case 'riposte': if (v && v.zone === game.myZone) { const a = game.ents.get(e.to); if (a) { game.fx.slash(game.headPos(a, 0), v.rot, 1.6); game.fx.shock(game.headPos(a, 0), 1.2, 0xb8c8d8); } game.snd.play('swing', v, { rate: 1.3, gain: 0.6 }); } break;   // Riposte (the warrior): the blow answered
     case 'dodge': if (v) game.floatText(game.headPos(v, 2.2), e.ev ? 'Evaded' : 'Dodge', 'xp'); break;   // ev: Evasion (passive tree)
     case 'laststand': if (v) { game.floatText(game.headPos(v, 2.4), 'Last Stand', 'gold'); game.fx.aura(v.c.root.position, 0xffd27a); } if (mine) { game.snd.ui('magic', { rate: 1.1, gain: 0.8 }); game.log('<b class="gold">Last Stand</b>: you recover a quarter of your life'); } break;
     case 'potkeep': if (mine) game.log('Thrifty: <b>the potion was not used up</b>'); break;
@@ -249,9 +251,11 @@ export function handleEvent(e) {
     case 'fx': if (v && v.zone === game.myZone) { if (e.k === 'shroud') { game.fx.aura(game.headPos(v, 0), 0x6a5aaa); game.snd.play('magic', v, { rate: 0.5 }); if (e.id === game.myId) game.notice('Nightfall shrouds you'); }
       else if (e.k === 'fuse') { fusePlant(v, e.n || 1, EL_ARROW[e.el] || 0xffd060); game.fx.sparks(game.headPos(v, 1.1), 4); game.snd.play('charge', v, { gain: 0.2, rate: 2 }); }   // a Fuse gem's fuse planted (shared/gems.js): an ember set orbiting it (fusePlant)
       else if (e.k === 'infect') { game.fx.statusBurst(game.headPos(v, 1.0), 'infect'); game.snd.play('poison', v, { gain: 0.5, rate: 1.2 }); }   // Contagion Shot's infection taking hold (24 Nov 2026)
+      else if (e.k === 'stun') { game.fx.sparkle(game.headPos(v, 1.9), 0xffe08a); game.snd.play('thunk', v, { gain: 0.6, rate: 1.4 }); }   // stunned (the warrior's blows, 26 Nov 2026): stars
+      else if (e.k === 'reset') { game.fx.aura(game.headPos(v, 0), 0xc04040); if (e.id === game.myId) game.notice(`${ACTIVE[e.s]?.name || 'Skill'} ready`); }   // Execute's kill ends its cooldown
       else if (e.k === 'ouro') { /* the Legendary ring */ game.fx.aura(game.headPos(v, 0), 0x3ad69a); game.fx.shock(game.headPos(v, 0), 2.2, 0x3ad69a); game.snd.play('magic', v, { rate: 0.8 }); if (e.id === game.myId) game.notice('The Ouroboros wakes: skills cost no mana'); } else { game.fx.statusBurst(game.headPos(v, 1.1), e.k); if (e.k === 'frz') { game.snd.play('freeze', v, { gain: 0.45, rate: 1.15 }); if (game.DARK) game.fx.frost.burst(game.headPos(v, 1.0), 5, 0.5); } } } break;
     case 'respec': if (mine) { game.toast(`Skill tree reset<br><small style="font-size:18px">${e.cost} gold · choose again</small>`); game.log(`You reset your skill tree for <b>${e.cost} gold</b>.`, 'quest'); } break;
-    case 'pathpick': if (mine) { const A = ACTIVE[e.s]; game.toast(`${A.name}<br><small style="font-size:18px">${ELEMENTS[e.el].name} skill unlocked</small>`); game.log(`You unlocked <b style="color:${ELEMENTS[e.el].col}">${A.name}</b>.`, 'quest'); } break;
+    case 'pathpick': if (mine) { const A = ACTIVE[e.s]; game.toast(`${A.name}<br><small style="font-size:18px">${pathName(e.el)} skill unlocked</small>`); game.log(`You unlocked <b style="color:${pathCol(e.el)}">${A.name}</b>.`, 'quest'); } break;
     case 'heal': if (mine) game.snd.ui('potion'); if (v) { game.fx.heal(game.headPos(v, 0.2)); game.floatText(game.headPos(v, 2.1), '+' + e.amt, 'heal'); } break;
     case 'xp': if (mine) game.floatText(game.headPos(v, 2.4), '+' + e.amt + ' xp', 'xp'); break;
     case 'lvl': if (mine) game.snd.ui('levelup', { gain: 1 }); v?.c.play?.('cheer'); if (v) {   // a fist pump (the archer model)

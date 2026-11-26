@@ -19,12 +19,24 @@ export const ATTR = {
 //       buff (self), multishot (cone of arrows at target dir), barrage (many arrows at one target)
 export const ACTIVE = {
   // warrior
+  // ---- the warrior (26 Nov 2026, the user: two paths, one a tank and one a damage dealer, each with a buff; docs/warrior-paths.md).
+  // Heavy Strike is his root; from level 2 each path level offers a Bulwark skill (life, armour, stuns, a riposte) or a Fury
+  // skill (damage, attack and movement speed, reach); two picks of a path give its mastery, three its level-20 skill (like the archer's elements)
   heavy: { cls: 'warrior', name: 'Heavy Strike', kind: 'single', req: 1, mana: 6, cd: 0, mult: 1.6, per: 0.15, desc: 'A crushing blow against one enemy.', tier: 0, col: 0 },
-  cleave: { cls: 'warrior', name: 'Cleave', kind: 'selfAoe', req: 1, mana: 8, cd: 0, mult: 1.1, per: 0.1, radius: 3, arc: true, desc: 'Sweep your weapon through all enemies in front of you.', tier: 0, col: 1 },
-  slam: { cls: 'warrior', name: 'Ground Slam', kind: 'selfAoe', req: 3, mana: 14, cd: 4, mult: 1.4, per: 0.12, radius: 4.2, desc: 'Smash the ground, hitting every enemy around you.', tier: 1, col: 1 },
-  leap: { cls: 'warrior', name: 'Leap Slam', kind: 'leap', req: 6, mana: 16, cd: 5, mult: 1.2, per: 0.1, radius: 3, range: 9, desc: 'Leap to a location and slam down, hitting enemies where you land.', tier: 2, col: 0 },
-  warcry: { cls: 'warrior', name: 'War Cry', kind: 'buff', req: 10, mana: 20, cd: 15, dur: 6, buff: { dmgPct: 20, armor: 30 }, per: 0.1, desc: 'Roar to gain increased damage and armour for a few seconds.', tier: 3, col: 1 },
-  whirl: { cls: 'warrior', name: 'Whirlwind', kind: 'selfAoe', req: 15, mana: 25, cd: 2, mult: 0.75, per: 0.07, radius: 3.6, hits: 3, desc: 'Spin with your weapon, hitting all nearby enemies three times.', tier: 4, col: 0 },
+  // Bulwark
+  bash: { cls: 'warrior', el: 'bulwark', path: 2, name: 'Shield Bash', kind: 'single', mana: 8, cd: 6, mult: 1.3, per: 0.12, stun: 1, desc: 'Slam your shield, or your pommel, into one enemy: a hard hit that stuns it for 1 s.' },
+  slam: { cls: 'warrior', el: 'bulwark', path: 5, name: 'Ground Slam', kind: 'selfAoe', mana: 14, cd: 4, mult: 1.4, per: 0.12, radius: 4.2, stun: 0.6, desc: 'Smash the ground: every enemy around you is hit and staggered for 0.6 s.' },
+  wall: { cls: 'warrior', el: 'bulwark', path: 8, name: 'Shield Wall', kind: 'buff', mana: 18, cd: 18, dur: 8, buff: { armorPct: 50, lifePct: 20 }, per: 0.1, desc: 'For 8 s, half again your armour and a fifth more life.' },
+  riposte: { cls: 'warrior', el: 'bulwark', path: 11, name: 'Riposte', kind: 'buff', mana: 16, cd: 15, dur: 6, buff: { thorns: 60 }, per: 0.1, desc: 'For 6 s every blow that lands on you is answered: the attacker takes 60% of your weapon damage.' },
+  charge: { cls: 'warrior', el: 'bulwark', path: 15, name: 'Shield Charge', kind: 'charge', mana: 16, cd: 8, mult: 1.5, per: 0.13, range: 9, stun: 1.2, share: 0.5, desc: 'Charge an enemy up to 9 m away: it takes the hit and is stunned for 1.2 s; enemies you run through take half.' },
+  unbreakable: { cls: 'warrior', el: 'bulwark', path: 20, name: 'Unbreakable', kind: 'buff', mana: 30, cd: 30, dur: 8, buff: { dr: 40, regenPct: 4 }, per: 0.08, desc: 'For 8 s you take 40% less damage from everything and regain 4% of your life every second.' },
+  // Fury
+  cleave: { cls: 'warrior', el: 'fury', path: 2, name: 'Cleave', kind: 'selfAoe', mana: 8, cd: 0, mult: 1.1, per: 0.1, radius: 3, arc: true, desc: 'Sweep your weapon through all enemies in front of you.' },
+  leap: { cls: 'warrior', el: 'fury', path: 5, name: 'Leap Slam', kind: 'leap', mana: 16, cd: 5, mult: 1.2, per: 0.1, radius: 3, range: 9, desc: 'Leap to a spot and slam down, hitting enemies where you land.' },
+  warcry: { cls: 'warrior', el: 'fury', path: 8, name: 'War Cry', kind: 'buff', mana: 18, cd: 18, dur: 8, buff: { dmgPct: 20, asPct: 15, msPct: 15 }, per: 0.1, desc: 'Roar: for 8 s you hit harder, swing faster and run faster.' },
+  whirl: { cls: 'warrior', el: 'fury', path: 11, name: 'Whirlwind', kind: 'selfAoe', mana: 25, cd: 2, mult: 0.75, per: 0.07, radius: 3.6, hits: 3, desc: 'Spin with your weapon, hitting all nearby enemies three times.' },
+  execute: { cls: 'warrior', el: 'fury', path: 15, name: 'Execute', kind: 'single', mana: 12, cd: 8, mult: 1.8, per: 0.15, execute: { below: 0.35, bonus: 1 }, desc: 'A killing blow: double damage against an enemy under 35% life, and a kill with it ends its cooldown.' },
+  berserk: { cls: 'warrior', el: 'fury', path: 20, name: 'Berserker Rage', kind: 'buff', mana: 30, cd: 30, dur: 10, buff: { dmgPct: 50, asPct: 30, msPct: 20 }, per: 0.08, leech: 0.15, desc: 'For 10 s: half again your damage, a third faster swings, a fifth faster feet, and your hits heal you for 15% of their damage.' },
   // archer: Power Shot for everyone; the rest are unlocked by picking them in the skill tree (PATHS below).
   // `el` is the element, `imbue` what every hit of the skill does (see Sim.imbue), `path` the level it's picked at.
   power: { cls: 'archer', name: 'Power Shot', kind: 'single', req: 1, mana: 6, cd: 0, mult: 1.7, per: 0.15, desc: 'A heavy, slow arrow that hits one enemy hard.', tier: 0, col: 0 },
@@ -80,14 +92,23 @@ export const ACTIVE = {
   blizzard: { cls: 'archer', el: 'frost', path: 20, name: 'Blizzard', kind: 'zone', mana: 30, cd: 14, mult: 0.3, per: 0.026, range: 13, zone: { k: 'blizzard', r: 5, dur: 5, tick: 0.5, freezeAfter: 3, freeze: 1.8 }, imbue: { chill: 100, slow: 0.35 }, desc: 'A 5 s blizzard of ice arrows. Enemies who stay in it for 3 s freeze for 1.8 s.' },
 };
 const EL_ORDER = ['fire', 'lightning', 'poison', 'frost'];
+// the warrior's two paths (26 Nov 2026): what the archer's elements are to him. WAYS: their names and colours; pathEls: a class's path keys
+export const WAYS = {
+  bulwark: { name: 'Bulwark', col: '#8ab0d0', desc: 'Armour, life and holding the line: a shield wall of a man.' },
+  fury: { name: 'Fury', col: '#e8703a', desc: 'Damage, speed and reach: a storm of steel.' },
+};
+export const WAY_ORDER = ['bulwark', 'fury'];
+export const pathEls = cls => cls === 'warrior' ? WAY_ORDER : EL_ORDER;
+export const ROOT_SKILL = { archer: 'power', warrior: 'heavy' };   // each class's first skill, the root of its tree
+export const pathName = el => ELEMENTS[el]?.name || WAYS[el]?.name || el, pathCol = el => ELEMENTS[el]?.col || WAYS[el]?.col || '#e8c88a';   // an element's or a way's name and colour
 // skills that were replaced: a save's ranks, bar slots, sockets and gems carry over under the new id (shared/sim/players.js restore)
 export const SKILL_RENAMES = { bloom: 'swarm' };   // Toxic Bloom became Plague Swarm (24 Nov 2026)
 // Plague Swarm hunts within seek m of itself; the client is told where it is every tell s (combat.js swarmMove). A wave of Toxic Rain is
 // announced WAVE_LEAD s before it lands ('wave', sim.js), so the client's arrows start falling then
 export const SWARM = { seek: 10, tell: 0.1 }, WAVE_LEAD = 0.3;
-for (const A of Object.values(ACTIVE)) if (A.path) { A.req = A.path; A.tier = [2, 5, 8, 11, 15, 20].indexOf(A.path) + 1; A.col = EL_ORDER.indexOf(A.el); }
-// archer skills go to rank 5, not 10, so each rank is worth 9/4 of a warrior rank (rank 5 = the old rank 10)
-for (const A of Object.values(ACTIVE)) if (A.cls === 'archer') { A.maxRank = 5; A.per = +(A.per * 9 / 4).toFixed(4); }
+for (const A of Object.values(ACTIVE)) if (A.path) { A.req = A.path; A.tier = [2, 5, 8, 11, 15, 20].indexOf(A.path) + 1; A.col = pathEls(A.cls).indexOf(A.el); }
+// tree skills go to rank 5, not 10, so each rank is worth 9/4 of an old warrior rank (rank 5 = the old rank 10); the warrior's too since 26 Nov 2026
+for (const A of Object.values(ACTIVE)) if (A.cls === 'archer' || A.cls === 'warrior') { A.maxRank = 5; A.per = +(A.per * 9 / 4).toFixed(4); }
 // skills cost more mana than the numbers above (set when mana regenerated faster); costs are whole numbers
 export const MANA_COST = 1.35;
 for (const A of Object.values(ACTIVE)) A.mana = Math.round(A.mana * MANA_COST);
@@ -189,6 +210,7 @@ export const TREE_NODES = Object.keys(PASSIVES).length;
 export const canAllocate = (have, id) => !have.has(id) && PASSIVES[id] && PASSIVES[id].links.some(l => have.has(l));
 
 export const STAT_LABEL = {
+  thorns: v => `Strikes back for ${v}% weapon damage`, dr: v => `${v}% less damage taken`, regenPct: v => `+${v}% life a second`,
   life: v => `+${v} maximum Life`, mana: v => `+${v} maximum Mana`, armor: v => `+${v} Armour`, dmgPct: v => `+${v}% increased Damage`, flatDmg: v => `Adds +${v} Damage`,
   asPct: v => `+${v}% Attack Speed`, crit: v => `+${v}% Critical Chance`, critMulti: v => `+${v}% Critical Multiplier`, msPct: v => `+${v}% Movement Speed`,
   mf: v => `+${v}% Rarity of Items found`, gf: v => `+${v}% Gold found`, manaRegen: v => `+${v} Mana Regeneration`, regen: v => `+${v} Life Regeneration`,
@@ -219,6 +241,7 @@ export function computeStats(p) {
     const imp = implicitOf(it); if (imp) acc(imp); }   // and their base maximum Life and Mana (19 Nov 2026)
   for (const id of p.passives || []) acc(PASSIVES[id]?.stats || {});
   for (const b of p.buffs || []) acc(b.stats);
+  for (const el of p.mastery || []) acc(MASTERY[el]?.stats || {});   // the warrior's path masteries (always on)
   // set bonuses: each threshold reached adds its stats (msPct, extraArrows, statusDur)
   const sets = setCounts(p.equip);
   for (const [id, n] of Object.entries(sets)) for (const [need, st] of Object.entries(SETS[id]?.bonus || {})) if (n >= +need) acc(st);
@@ -250,6 +273,7 @@ export function computeStats(p) {
     regen: +(1 + (add.regen || 0)).toFixed(1), manaRegen: +(1.5 + (add.manaRegen || 0) + int * ATTR.int.manaRegen).toFixed(1), // base 1.5 mana a second (2.8 before 15 Nov 2026: mana came back too fast)
     maxSt: Math.round(STAMINA.max + (add.stamina || 0)), stRegen: +((STAMINA.regen + (add.stRegen || 0)) * (1 + (add.stRegenPct || 0) / 100)).toFixed(1),   // stamina: what rolling spends
     lifeOnHit: add.lifeOnHit || 0, manaOnHit: add.manaOnHit || 0, mf: add.mf || 0, gf: add.gf || 0,
+    thorns: add.thorns || 0, dr: Math.min(75, add.dr || 0), regenPct: add.regenPct || 0,   // the warrior's buffs (26 Nov 2026): Riposte strikes back for % of weapon damage; Unbreakable: % less damage taken, % of life back a second
     block: sh ? Math.min(60, sh.stats.block || 0) : 0,   // a shield's own block bonus is already in its stats
     // the archer's elements (items: EL_STATS): % more damage, resistance ignored, skill levels; and status tweaks
     elDmg: { fire: +((add.fireDmg || 0) + elInt).toFixed(1), lightning: +((add.lightDmg || 0) + elInt).toFixed(1), poison: +((add.psnDmg || 0) + elInt).toFixed(1), frost: +((add.frostDmg || 0) + elInt).toFixed(1) },
@@ -287,6 +311,9 @@ export const MASTERY = {
   fire: { name: 'Ember Arrows', imbue: { ign: 20 }, desc: 'Every hit has a 20% chance to set the enemy alight.' },
   lightning: { name: 'Static Arrows', imbue: { chain: 20 }, desc: 'Every hit has a 20% chance to arc on to a nearby enemy.' },
   poison: { name: 'Venom Arrows', imbue: { psn: 1, psnChance: 30 }, desc: 'Every hit has a 30% chance to add a stack of poison.' },
+  // the warrior's (26 Nov 2026): no imbue, stats that are always on (computeStats)
+  bulwark: { name: 'Iron Constitution', stats: { lifePct: 10, armorPct: 15 }, desc: 'Always: 10% more life and 15% more armour.' },
+  fury: { name: 'Battle Fury', stats: { dmgPct: 10, asPct: 8 }, desc: 'Always: 10% more damage and 8% faster attacks.' },
   frost: { name: 'Frost Arrows', imbue: { chill: 25, frz: 10 }, chilledDmg: 15, desc: 'Every hit has a 25% chance to chill; chilled enemies may freeze. Your hits on chilled enemies deal 15% more damage.' },   // chilledDmg: 20 Nov 2026 (Frost had no damage of its own here)
 };
 export const MASTERY_PICKS = 2, CAPSTONE_PICKS = 3;
@@ -297,14 +324,15 @@ export const TALENT = {
   shock: { per: 4, pvp: 2, max: 5, dur: 4 },   // Forked Volley's Shock: % more damage taken per stack (from players: pvp), stacks, seconds (refreshed by each)
   poison: { share: 0.4, dur: 4, cap: 6 },
   infect: { every: 1.5, r: 5 },   // Contagion Shot's infection (24 Nov 2026): every `every` s a stack of its poison jumps to the nearest enemy within r m, and all of it on a death
-  chill: { slow: 0.25, dur: 2, freezeChance: 10, freeze: 2.5, immune: 4, frozenDmg: 30 },   // freeze: seconds frozen when a chilled enemy freezes (14 Nov 2026: 2.5, was 1.8) // frozenDmg: % more damage a frozen enemy takes
+  chill: { slow: 0.25, dur: 2, freezeChance: 10, freeze: 2.5, immune: 4, frozenDmg: 30 },
+  stun: { immune: 3, elite: 1, boss: 0.5 },   // the warrior's stuns (26 Nov 2026): seconds of immunity after one; an elite's longest stun; a boss's share of it   // freeze: seconds frozen when a chilled enemy freezes (14 Nov 2026: 2.5, was 1.8) // frozenDmg: % more damage a frozen enemy takes
 };
 const picksOf = (picks, el, below = 99) => PATH_LEVELS.filter(l => l < below && picks[l] === el).length;
-export const masteries = p => p.cls !== 'archer' ? [] : EL_ORDER.filter(el => picksOf(p.paths || {}, el) >= MASTERY_PICKS);
+export const masteries = p => pathEls(p.cls).filter(el => picksOf(p.paths || {}, el) >= MASTERY_PICKS);
 // can this archer take `el` at tree level `lvl`? Levels are taken in order; level 20 needs 3 picks of that element
 export function canPickPath(p, lvl, el) {
   lvl = +lvl; const picks = p.paths || {};
-  if (typeof el !== 'string' || !Object.hasOwn(PATHS[lvl] || {}, el) || p.cls !== 'archer' || p.level < lvl || picks[lvl]) return false;
+  if (typeof el !== 'string' || !Object.hasOwn(PATHS[lvl] || {}, el) || ACTIVE[PATHS[lvl][el]]?.cls !== p.cls || p.level < lvl || picks[lvl]) return false;   // (a path of another class is not his)
   if (!PATH_LEVELS.filter(l => l < lvl).every(l => picks[l])) return false;
   return lvl !== 20 || picksOf(picks, el, 20) >= CAPSTONE_PICKS;
 }
@@ -312,4 +340,4 @@ export function canPickPath(p, lvl, el) {
 export const respecCost = p => 20 * p.level;
 export const hasTreePicks = p => Object.keys(p.paths || {}).length > 0;
 // tree choices waiting to be made (for the badge)
-export const pathsWaiting = p => PATH_LEVELS.filter(l => Object.keys(ELEMENTS).some(el => canPickPath(p, l, el))).length;
+export const pathsWaiting = p => PATH_LEVELS.filter(l => pathEls(p.cls).some(el => canPickPath(p, l, el))).length;

@@ -5,6 +5,7 @@ import { DUNGEONS } from '../dungeon.js';
 import { LEGENDARIES, OURO, isGear, rollLoot } from '../items.js';
 import { walkable } from '../path.js';
 import { ACTIVE, MASTERY, STAMINA, SWARM, TALENT, aimOf, armourDR, maxRank, rankReq, skillMult, skillRadius } from '../skills.js';
+import { SUNDER, CONCUSSION, AFTERSHOCK, CHARGE_W } from '../gems.js';   // the warrior's gems (26 Nov 2026)
 import { CHAIN, CHARGE, CHARGE_IMB, ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS, PIERCE_W, POTENCY, RAIN, SALVO, TEMPO, TETHER, SHOWER, COMET, VORTEX, MIASMA, SHATTER, WILDFIRE, OVERLOAD, CLUSTER, SINGULARITY, MINEFIELD, FUSE, BALLISTA, SNARE, DOWNPOUR } from '../gems.js';
 import { ARROW_KINDS, BAR_KEYS, COLOSSUS, ELEM_K, MARK_ARC, MATRON_SHIELD, NO_PROC, RESPAWN, SRC_EL, dist, rankOf, rnd } from './common.js';
 
@@ -42,7 +43,7 @@ export class CombatPart {
   // The Ouroboros (the Legendary ring) awake on a player: its window of free skills
   serpent(p) { return !!(p.S?.leg?.ouroboros && p.buffs?.some(b => b.s === 'ouro')); }
   nearestFoe(p, r) { let best = null, bd = r; for (const t of this.ents.values()) { if (!this.canHurt(p, t) || (t.kind !== 'player' && !t.aggro)) continue; const d = dist(p, t); if (d < bd) { bd = d; best = t; } } return best; }
-  skillRange(p, s) { const S = ACTIVE[s]; if (aimOf(s) === 'ground') return S.range; return p.S.ranged || S.kind === 'multishot' || S.kind === 'barrage' ? p.S.range : p.S.range; }
+  skillRange(p, s) { const S = ACTIVE[s]; if (aimOf(s) === 'ground' || S.kind === 'charge') return S.range; /* (charge: Shield Charge runs from that far) */ return p.S.ranged || S.kind === 'multishot' || S.kind === 'barrage' ? p.S.range : p.S.range; }
   rollHit(p, mult) { const crit = Math.random() * 100 < p.S.crit, lucky = p.S.luckyHit > 0 && Math.random() * 100 < p.S.luckyHit;   // Lucky Strike (passive tree): double damage
     return { dmg: rnd(p.S.dmgMin, p.S.dmgMax) * mult * (crit ? p.S.critMulti / 100 : 1) * (lucky ? 2 : 1), crit }; }
   // the passive tree's playstyle nodes on an attack or a single arrow (18 Nov 2026): Twin Shot (a second arrow at another enemy
@@ -102,8 +103,9 @@ export class CombatPart {
       this.spawnZone(p, s, ok ? bx : p.x, ok ? bz : p.z, mult * G.ballista, 0.35, { k: 'ballista', r: BALLISTA.range, dur: BALLISTA.dur, tick: BALLISTA.gap }); return; }
     if (o.from) this.events.push({ e: 'bshot', id: p.id, s, tid: t?.id, zid: o.zid, x: +o.from.x.toFixed(2), z: +o.from.z.toFixed(2), ...(ev.twin && { twin: 1 }), ...(ev.ret && { ret: 1 }) }); else this.events.push(ev);   // (a ballista's shot: drawn from the turret, not the archer)
     const travel = t => p.S.ranged ? dist(from, t) / 32 : 0.25;
-    if (S.kind === 'single') { if (shaped) this.shapedShot(p, s, t, mult, G, shaped, travel(t), cast, from); else { const h = this.rollHit(p, mult); p.hitQ.push({ t: travel(t), tid: t.id, ...h, any: p.S.ranged || true, src: s }); if (p.kind === 'player') this.attackExtras(p, t, h, travel(t), s, mult); if (returning) this.returnFlight(p, from, t, mult * G.ret, s, travel(t)); } }
-    else if (S.kind === 'buff') { p.buffs = p.buffs.filter(b => b.s !== s); const k = 1 + S.per * (rank - 1), buff = { s, t: S.dur * G.zoneDur, stats: Object.fromEntries(Object.entries(S.buff).map(([a, v]) => [a, Math.round(v * k)])), imb: S.imbue, ward: S.ward, leech: S.leech }; p.buffs.push(buff); this.recalc(p);
+    if (S.kind === 'single') { if (shaped) this.shapedShot(p, s, t, mult, G, shaped, travel(t), cast, from); else { if (S.execute && t.hp < t.maxHp * (S.execute.below + G.headsman)) mult *= 1 + S.execute.bonus;   /* Execute: double against an enemy that low (a Headsman gem raises the line); stun, conc, sunder: Shield Bash and its Concussion gem, a Sunder gem, applied as the hit lands (sim.js) */
+      const h = this.rollHit(p, mult); p.hitQ.push({ t: travel(t), tid: t.id, ...h, any: p.S.ranged || true, src: s, ...(S.stun && { stun: S.stun * (1 + G.concussion), conc: G.concussion ? CONCUSSION.r : 0 }), ...(G.sunder && { sunder: G.sunder }) }); if (p.kind === 'player') this.attackExtras(p, t, h, travel(t), s, mult); if (returning) this.returnFlight(p, from, t, mult * G.ret, s, travel(t)); } }
+    else if (S.kind === 'buff') { p.buffs = p.buffs.filter(b => b.s !== s); const k = 1 + S.per * (rank - 1), buff = { s, t: S.dur * G.zoneDur, stats: Object.fromEntries(Object.entries(S.buff).map(([a, v]) => [a, Math.round(v * k)])), imb: S.imbue, ward: S.ward, leech: S.leech }; const hp0 = p.maxHp; p.buffs.push(buff); this.recalc(p); if (p.maxHp > hp0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp - hp0);   // (a Shield Wall: its extra life comes with it)
       if (G.beacon) { const to = [];   // a Beacon gem (shared/gems.js): the buff also covers every ally within G.beacon m (the other players in the zone it can't hurt), as long and as strong (the 'beacon' event draws it)
         for (const q of this.ents.values()) if (q !== p && q.kind === 'player' && q.hp > 0 && q.zone === p.zone && !this.canHurt(p, q) && dist(p, q) <= G.beacon) { q.buffs = q.buffs.filter(b => b.s !== s); q.buffs.push({ ...buff, stats: { ...buff.stats }, from: p.id }); this.recalc(q); to.push(q.id); }
         this.events.push({ e: 'beacon', id: p.id, s, r: G.beacon, to }); } }
@@ -144,9 +146,10 @@ export class CombatPart {
     }
     else if (S.kind === 'swarm') this.spawnZone(p, s, t.x, t.z, mult, travel(t), S.zone, { hunt: t.id, held: 0 });   // Plague Swarm: the arrow carries the swarm to its target, and it hunts from there (swarmMove, zonePulse)
     else if (S.kind === 'selfAoe') {
-      const hits = S.hits || 1, r = S.radius * G.area; let who = this.hitTargets(p, p.x, p.z, r, S.arc ? p.rot : null), t0 = 0.22;
+      const hits = (S.hits || 1) + (G.cyclone || 0), r = S.radius * G.area; let who = this.hitTargets(p, p.x, p.z, r, S.arc && !G.widearc ? p.rot : null), t0 = 0.22;   // (cyclone, widearc: the warrior's Whirlwind and Cleave gems)
       if (G.vortex) { who = this.vortex(p, r, G.vortex * G.area); t0 += VORTEX.t; }   // a Vortex gem (Frost Nova): the enemies around are dragged in first, and the nova bursts on all of them
-      for (let i = 0; i < hits; i++) for (const e of who) p.hitQ.push({ t: t0 + i * 0.25, tid: e.id, ...this.rollHit(p, mult), any: true, src: s });
+      for (let i = 0; i < hits; i++) for (const e of who) p.hitQ.push({ t: t0 + i * 0.25, tid: e.id, ...this.rollHit(p, mult), any: true, src: s, ...(S.stun && i === 0 && { stun: S.stun }) });   // (stun: Ground Slam's stagger)
+      if (G.aftershock) p.delayed = (p.delayed || []).concat([{ t: t0 + AFTERSHOCK.delay, x: p.x, z: p.z, r, mult: mult * G.aftershock, src: s, prime: 0, cast }]);   // an Aftershock gem: a second tremor over the same ground
     } else if (S.kind === 'groundAoe') {
       const hits = S.hits || 1, d0 = Math.hypot(pos.x - p.x, pos.z - p.z) / 30;
       if (G.shower && S.big) {   // a Shower gem (Meteor Arrow): G.shower smaller meteors, the first on the spot, the rest on a ring round it, SHOWER.gap s apart; the ground burns under the first; ev.pts for the client
@@ -166,7 +169,12 @@ export class CombatPart {
       const g = this.grids[p.zone]; let tx = pos.x, tz = pos.z; if (!walkable(g, tx, tz)) { tx = p.x; tz = p.z; }
       if (S.kind === 'vault') this.spawnZone(p, s, p.x, p.z, mult); // fire where you stood
       const comet = S.kind === 'vault' && G.comet;   // a Comet gem (shared/gems.js): you land in a burst of fire, G.comet of weapon damage within COMET.r m, the skill's ignite (sim.js, the landing)
-      p.leap = { fx: p.x, fz: p.z, tx, tz, t: 0, dur: 0.55, mult: comet ? mult / S.mult * G.comet : mult, r: comet ? COMET.r * G.area : S.radius || 0, ...(comet && { src: s, imb: S.imbue, el: S.el }) }; p.path = []; p.target = null; p.rot = Math.atan2(tx - p.x, tz - p.z);
+      p.leap = { fx: p.x, fz: p.z, tx, tz, t: 0, dur: 0.55, mult: comet ? mult / S.mult * G.comet : mult, r: comet ? COMET.r * G.area : S.radius || 0, stun: G.shockwave || 0, ...(comet && { src: s, imb: S.imbue, el: S.el }) }; p.path = []; p.target = null; p.rot = Math.atan2(tx - p.x, tz - p.z);
+    } else if (S.kind === 'charge') {   // Shield Charge (the warrior, 26 Nov 2026): a dash at the enemy; the hit and a stun on arrival, enemies run through take S.share (a Trample gem: the full hit, stunned too). The run is the leap's (sim.js), its arrival chargeLand
+      const g = this.grids[p.zone], d = dist(p, t), a = Math.atan2(t.x - p.x, t.z - p.z), run = Math.max(0, Math.min(d - 1.1, S.range)); let tx = p.x + Math.sin(a) * run, tz = p.z + Math.cos(a) * run;
+      for (let k = run; k > 0 && !walkable(g, tx, tz); k -= 0.5) { tx = p.x + Math.sin(a) * k; tz = p.z + Math.cos(a) * k; }
+      if (!walkable(g, tx, tz)) { tx = p.x; tz = p.z; }
+      p.leap = { fx: p.x, fz: p.z, tx, tz, t: 0, dur: Math.max(0.12, Math.min(0.5, run / 18)), mult, r: 0, src: s, charge: 1, tid: t.id, stun: S.stun, share: G.trample ? 1 : S.share, stunAll: G.trampleStun || 0 }; p.path = []; p.target = null; p.rot = a;
     } else if (S.kind === 'multishot') {
       // Forked Volley (20 Nov 2026, the user: too strong, two arrows instead of a fan of five; then: no splitting off sideways
       // to enemies far apart, only to ones close together, and one enemy can take both): the first arrow at the target; each
@@ -278,7 +286,10 @@ export class CombatPart {
         const mob = by && by.kind !== 'player', fr = mob ? by.def?.frost || 0 : 0, fi = mob ? by.def?.fire || 0 : 0, f = fr + fi, k = f ? ELEM_K(f) : 1;
         const phys = amount * k * (1 - f) * (1 - armourDR(t.S.armor, by?.level || 1)), cold = amount * k * fr * (1 - (t.S.res?.frost || 0) / 100), heat = amount * k * fi * (1 - (t.S.res?.fire || 0) / 100);
         amount = phys + cold + heat; frostPart = cold; firePart = heat;
-      } else amount *= 1 - armourDR(t.armor, by?.level || 1);
+        if (t.S.dr) amount *= 1 - t.S.dr / 100;   // Unbreakable (the warrior): less of everything
+        if (t.S.thorns && mob && by.hp > 0 && !by.def?.still) {   // Riposte (the warrior): the attacker takes a share of his weapon damage (a Counter gem: and a stun)
+          const h = this.rollHit(t, t.S.thorns / 100); this.damage(by, h.dmg, t, h.crit, 'riposte'); if (by.hp > 0 && t.G?.riposte?.counter) this.stun(by, t.G.riposte.counter, t); this.events.push({ e: 'riposte', id: t.id, to: by.id }); }
+      } else amount *= 1 - armourDR(t.armor * (1 - (t.fx?.sunder?.k || 0)), by?.level || 1);   // (sunder: armour cracked by a Sunder gem)
       amount = Math.max(1, amount);
     }
     if (t.fx?.mark > 0) amount *= t.kind === 'player' ? 1.12 : 1.25; // Conductive Mark
@@ -288,7 +299,7 @@ export class CombatPart {
     const GM = !dot && by?.kind === 'player' && by.G?.[src] || null; let rotN = 0;   // the skill's gems (shared/gems.js): Executioner, Ambush; Siphon below
     if (GM) { if (GM.low && t.hp < t.maxHp * LOW_LIFE) amount *= 1 + GM.low; if (GM.full && t.hp >= t.maxHp) amount *= 1 + GM.full;
       if (GM.shatter && (t.fx?.chill || t.fx?.frz > 0)) amount *= 1 + GM.shatter; if (GM.rot && t.fx?.psn) { rotN = t.fx.psn.length; amount *= 1 + GM.rot * rotN; } }   // the reaction gems (shared/gems.js): Shatter on a chilled or frozen enemy, Rot by its stacks of poison (rotN: the hit event says, for its spores)
-    const el = dot || ACTIVE[src]?.el || SRC_EL[src] || null; let res = t.def?.resist?.[el] || 0; // creatures that resist an element
+    const el0 = dot || ACTIVE[src]?.el || SRC_EL[src] || null, el = el0 === 'bulwark' || el0 === 'fury' ? null : el0; let res = t.def?.resist?.[el] || 0; // creatures that resist an element (the warrior's paths are no element)
     if (by?.kind === 'player' && by.S) {
       if (el) { res = Math.max(0, res - (by.S.elPen?.[el] || 0)); amount *= 1 + (by.S.elDmg?.[el] || 0) / 100; }   // gear: +% element damage, resistance ignored
       const L = by.S.leg;
@@ -332,6 +343,7 @@ export class CombatPart {
         if (by?.kind === 'player') {
           if (wasChilled && by.S.leg?.blacktide) this.shatter(by, t);   // The Black Tide
           this.killPerks(by, t, src);   // the passive tree's Bloodthirst, Shrapnel and Ricochet
+          if (src === 'execute' && by.cds) { by.cds.execute = 0; const H = by.G?.execute?.headsmanMp; if (H) by.mp = Math.min(by.maxMp, by.mp + H); this.events.push({ e: 'fx', id: by.id, k: 'reset', s: 'execute' }); }   // Execute (the warrior): a kill with it ends its cooldown (a Headsman gem: and gives mana back)
           this.miasma(by, t);   // a Miasma gem's Gas Arrow: a death in the cloud makes another cloud
           this.reactKill(by, t, src, f0);   // the reaction gems: a frozen kill shatters (Shatter), a burning one passes its burn on (Wildfire)
           by.kills++; this.giveXp(by, t.xp);
@@ -362,7 +374,7 @@ export class CombatPart {
     const GM = p.G?.[src]; if (S?.imbue) this.imbue(p, t, raw, dealt, S.imbue, GM?.status || 1, src);   // (a Lingering gem: its statuses last longer; src: a burn remembers the skill that lit it)
     if (GM?.potency && S?.el && POTENCY[S.el]) this.imbue(p, t, raw, dealt, POTENCY[S.el](GM.potency), GM?.status || 1, src);   // a Potency gem: the skill's own status, stronger (shared/gems.js)
     for (const b of p.buffs) if (b.imb) this.imbue(p, t, raw, dealt, b.imb, 1, src);
-    for (const el of p.mastery) this.imbue(p, t, raw, dealt, MASTERY[el].imbue, 1, src);
+    for (const el of p.mastery) if (MASTERY[el]?.imbue) this.imbue(p, t, raw, dealt, MASTERY[el].imbue, 1, src);   // (the warrior's masteries are stats, not imbues)
     if (GM?.overload) {   // an Overload gem (shared/gems.js): the hit Shocks; at OVERLOAD.at stacks the enemy discharges on everything round it, the stacks spent
       this.imbue(p, t, raw, dealt, OVERLOAD.imb, GM.status || 1, src);
       if ((t.fx?.shock?.n || 0) >= OVERLOAD.at) { t.fx.shock = null; const to = []; for (const o of this.hitTargets(p, t.x, t.z, OVERLOAD.r)) if (o.zone === t.zone) { this.damage(o, raw * GM.overload, p, false, 'overload'); if (o !== t) to.push(o.id); }
@@ -616,6 +628,25 @@ export class CombatPart {
     if (!f.chill) this.events.push({ e: 'fx', id: t.id, k: 'chill' });
     if (!f.chill || k >= f.chill.k) f.chill = { k, t: dur }; else f.chill.t = Math.max(f.chill.t, dur);
   }
+  // a stun (26 Nov 2026, the warrior's Shield Bash, Ground Slam, Shield Charge and gems): no moving, no swinging, like frozen
+  // but without the ice (sim.js tickEnemy); a boss takes TALENT.stun.boss of it, an elite at most TALENT.stun.elite s; TALENT.stun.immune s of immunity after one
+  stun(t, dur, by) {
+    if (!(dur > 0) || t.hp <= 0) return; const f = t.fx ||= {}; if (by?.S?.statusDur) dur *= 1 + by.S.statusDur / 100;
+    if (t.kind === 'player') return this.chill(t, 0.5, 1);
+    if (t.def?.boss) dur *= TALENT.stun.boss; else if (t.def?.elite) dur = Math.min(dur, TALENT.stun.elite);
+    if (f.stunImm > 0 || t.def?.still) return;
+    f.stun = Math.max(f.stun || 0, dur); f.stunImm = dur + TALENT.stun.immune; t.path = []; t.atkCd = Math.max(t.atkCd || 0, dur);
+    this.events.push({ e: 'fx', id: t.id, k: 'stun' });
+  }
+  sunder(t, k) { if (t.hp <= 0 || t.kind === 'player') return; const f = t.fx ||= {}; f.sunder = { t: SUNDER.dur, k: Math.max(k, f.sunder?.k || 0) }; }   // a Sunder gem: armour cracked by a share k for SUNDER.dur s
+  // Shield Charge's arrival (sim.js, the leap's end): the target takes the hit and the stun; everything within CHARGE_W m of the run takes L.share of it (a Trample gem: stunned L.stunAll s too)
+  chargeLand(p, L) {
+    const t = this.ents.get(L.tid), hit = new Set();
+    if (t && t.hp > 0 && t.zone === p.zone && this.canHurt(p, t) && dist(p, t) < 3) { const h = this.rollHit(p, L.mult); this.damage(t, h.dmg, p, h.crit, L.src); if (t.hp > 0) this.stun(t, L.stun, p); hit.add(t.id); }
+    const dx = L.tx - L.fx, dz = L.tz - L.fz, len = Math.hypot(dx, dz) || 1, ux = dx / len, uz = dz / len;
+    for (const o of this.ents.values()) { if (hit.has(o.id) || o.hp <= 0 || o.zone !== p.zone || !this.canHurt(p, o)) continue; const ox = o.x - L.fx, oz = o.z - L.fz, along = ox * ux + oz * uz; if (along < -0.5 || along > len + 0.8 || Math.abs(ox * uz - oz * ux) > CHARGE_W) continue;
+      const h = this.rollHit(p, L.mult * L.share); this.damage(o, h.dmg, p, h.crit, L.src); if (L.stunAll && o.hp > 0) this.stun(o, L.stunAll, p); }
+  }
   freeze(t, dur, by) {
     const f = t.fx ||= {}; if (by?.S?.statusDur) dur *= 1 + by.S.statusDur / 100;
     if (t.kind === 'player') return this.chill(t, 0.5, 1.5);
@@ -629,6 +660,7 @@ export class CombatPart {
     const f = e.fx;
     if (f.frz > 0) f.frz -= dt;
     if (f.frzImm > 0) f.frzImm -= dt;
+    if (f.stun > 0) f.stun -= dt; if (f.stunImm > 0) f.stunImm -= dt; if (f.sunder && (f.sunder.t -= dt) <= 0) f.sunder = null;   // the warrior's stuns and a Sunder gem's cracked armour
     if (f.chill && (f.chill.t -= dt) <= 0) f.chill = null;
     if (f.widow > 0) f.widow -= dt;
     if (f.mark > 0) f.mark -= dt;

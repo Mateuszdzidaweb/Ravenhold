@@ -42,6 +42,6 @@ export function chestLoot(kind, L, { mf = 0, gf = 0, cls } = {}) {
   };
   if (Math.random() < C.itemChance) out.push({ item: item() });
   if (Math.random() < C.second) out.push({ item: item() });
-  out.push(...gemDrops(kind, L));   // now and then a skill gem or a gem socket (shared/gems.js)
+  out.push(...gemDrops(kind, L, cls));   // now and then a skill gem or a gem socket (shared/gems.js)
   return out;
 }

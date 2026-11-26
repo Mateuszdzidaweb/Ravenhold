@@ -148,7 +148,7 @@ export class ItemsPart {
     if (m.op === 'trade') {   // the gem trader (shared/gems.js tradeGems; shared/world.js VENDORS kind 'gems'): TRADE.n gems from the bag, in distinct cells, for one new gem; the three are gone for good
       const V = VENDORS.find(x => x.id === m.v); if (!V || V.kind !== 'gems' || p.zone !== 'town' || Math.hypot(p.x - V.x, p.z - V.z) >= 4.5) return;
       const idx = Array.isArray(m.i) ? m.i.map(Number) : []; if (idx.length !== TRADE.n || new Set(idx).size !== TRADE.n || idx.some(i => !Number.isInteger(i) || i < 0 || i >= p.inv.length) || !idx.every(i => isGem(p.inv[i]))) return deny(`Choose three gems`);
-      const gems = idx.map(i => p.inv[i]), it = tradeGems(gems); for (const i of idx) p.inv[i] = null; this.addToInv(p, it); p.dirty = true;   // (three cells just freed: it fits)
+      const gems = idx.map(i => p.inv[i]), it = tradeGems(gems, p.cls); for (const i of idx) p.inv[i] = null; this.addToInv(p, it); p.dirty = true;   // (three cells just freed: it fits)
       this.events.push({ e: 'trade', id: p.id, v: V.id, from: gems.map(g => ({ base: g.base, g: g.g, name: g.name })), to: { base: it.base, g: it.g, name: it.name, uid: it.uid } }); return; }
     if (!A || !p.skills?.[s]) return deny('Learn the skill first');
     p.sockets ||= {}; p.gems ||= {};

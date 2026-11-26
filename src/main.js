@@ -268,7 +268,8 @@ function footsteps(mv) {
   snd.play(grass ? 'step_grass' : 'step_stone', { x: mv.x, z: mv.z }, { gain: 0.8, rate: myZone === 'tavern' || myZone === 'home' ? 0.85 : DGN(myZone) ? 0.9 : 1 });
 }
 // the sound of each skill, by its element, or what it does for the warrior's
-const SKILL_SND = { heavy: ['swing', 0.8], cleave: ['swing', 0.9], slam: ['rubble', 0.8, 0.38], leap: ['roll', 0.8], warcry: ['warcry', 1], whirl: ['swing', 1.1] };
+const SKILL_SND = { heavy: ['swing', 0.8], cleave: ['swing', 0.9], slam: ['rubble', 0.8, 0.38], leap: ['roll', 0.8], warcry: ['warcry', 1], whirl: ['swing', 1.1],
+  bash: ['thunk', 0.9], wall: ['warcry', 0.8], riposte: ['warcry', 0.9], charge: ['roll', 0.9], unbreakable: ['warcry', 0.7], execute: ['swing', 0.7], berserk: ['warcry', 1.1] };   // (the warrior's tree, 26 Nov 2026)
 function skillSound(e, v) {
   const A = ACTIVE[e.s]; if (!A || !v) return; const k = SKILL_SND[e.s], p = { x: v.x, z: v.z };
   if (k) { snd.play(k[0], p, { rate: k[1], at: k[2] || 0 }); if (e.s === 'slam') snd.play('thump', p, { at: 0.38 }); if (e.s === 'whirl') { snd.play('swing', p, { rate: 1.2, at: 0.25 }); snd.play('swing', p, { rate: 1.3, at: 0.5 }); } return; }
