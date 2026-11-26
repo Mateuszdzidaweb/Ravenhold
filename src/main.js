@@ -20,6 +20,7 @@ import { connect } from './net.js';
 import { ZONES, NPCS, BUILDINGS, WALLS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, questTargets } from '../shared/world.js';
 import { SKILLS, ENEMY } from '../shared/sim.js';
 import { VENDORS, STASH, REGIONS, DAY as DAYC, dayLight } from '../shared/world.js';
+import { contractText } from '../shared/bounty.js';
 import { roadPath } from '../shared/roads.js';
 import { ACTIVE, CLASSES, ELEMENTS, aimOf } from '../shared/skills.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, npcQuests, questRewardItem } from '../shared/quests.js';
@@ -128,7 +129,7 @@ const FAN = THEME.world.style === 'fantasy', DARKHUD = THEME.id !== 'classic';
 const DARK = THEME.id === 'dark';   // Dark fantasy-only visuals (the Meshy archer, frost ice)
 const DARK_UI = THEME.id === 'dark'; // the Dark fantasy HUD: bottom bar, framed minimap, tabbed windows
 const mkChar = look => FAN ? makeFantasyCharacter(look) : makeCharacter(look);
-const dname = d => d.k === 'player' ? d.n : (THEME.names?.[d.k] || d.n);
+const dname = d => d.k === 'player' || d.hn ? d.n : (THEME.names?.[d.k] || d.n);   // (hn: a bounty's hunted creature keeps its own name)
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ------------------------------------------------------------------ start screen (src/ui/landing.js builds the pages; this keeps the in-game help text)
@@ -355,6 +356,11 @@ const NPC_MODEL = { wend: 'harbourmaster', hale: 'captain_hale', aldous: 'aldous
   v.hit.userData.chest = null; v.hit.userData.vendor = STASH; world.home.add(v.g);
   const el = document.createElement('div'); el.className = 'lbl npc'; el.innerHTML = `<div class="nm">${esc(STASH.name)}</div>`; $('labels').appendChild(el);
   vendorNpcs.push({ V: { ...STASH, labelY: 1.35 }, c: null, hit: v.hit, el }); }
+// the bounty board by the east gate (26 Nov 2026; shared/bounty.js): the board itself is in the town's batch (src/render/world.js); this is what you click, and its label
+{ const B = VENDORS.find(v => v.kind === 'board'); if (B) {
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.9, 2.6), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(B.x, 1.45, B.z); hit.userData.vendor = B; world.town.add(hit);
+  const el = document.createElement('div'); el.className = 'lbl npc'; el.innerHTML = `<div class="nm">${esc(B.name)}</div>`; $('labels').appendChild(el);
+  vendorNpcs.push({ V: { ...B, labelY: 2.95 }, c: null, hit, el }); } }
 const npcModels = [];   // { c, n, V, rot }: those with a Meshy figure (they talk while you speak to them; Oswin hammers at his anvil)
 for (const n of NPCS) {
   const V0 = VENDORS.find(v => v.npc === n.look && Math.hypot(v.x - n.x, v.z - n.z) < 1.5), mid = n.zone === 'town' ? NPC_MODEL[n.id || V0?.id] : null;
@@ -495,6 +501,7 @@ function questRows(m, all = false) {
     rows.push({ title: Q.title, task: trackerTask(step), count: counted ? `${Math.min(n, goal)}/${goal}` : '', hint: step.hint || '', pin: id === tq });
   }
   if (!rows.length) { const next = ACT1.find(id => questState(m, id) === 'offer' && !QUESTS[id].auto); if (next) rows.push({ title: QUESTS[next].title, task: `Speak with ${npcName(QUESTS[next].from)}` }); }
+  for (const c of m.bounty?.taken || []) rows.push({ title: 'Contract: ' + c.title, task: c.done ? 'Fulfilled: claim it at the Bounty Board' : contractText(c), count: c.done ? '✓' : c.t === 'hunt' ? '' : `${c.got || 0}/${c.n}`, done: !!c.done });   // the bounty board's contracts (26 Nov 2026)
   return all ? rows : rows.slice(0, 4);
 }
 function renderQuest() {
@@ -932,7 +939,9 @@ function frame(now = performance.now()) {
     v.wardOn = wardOn; v.c.setWard?.(wardOn);
     if (sp > 3 && v.c.root.visible && myZone === 'town') { v.stepT -= dt; if (v.stepT <= 0) { fx.dust(v.c.root.position); v.stepT = 0.18; } }
     const allNames = SHOW_NAMES.all && v.d.k !== 'player' && mv && (v.x - mv.x) ** 2 + (v.z - mv.z) ** 2 < 900;   // Settings → Names: Show all (within 30 m)
-    const show = v.c.root.visible && (v.d.k === 'player' || v.c.rift || v.d.hp < v.d.mhp || hover?.view === v || targetId === v.d.id || allNames) && v.d.hp > 0;
+    const hunted = !!v.d.hn && mv && (v.x - mv.x) ** 2 + (v.z - mv.z) ** 2 < 1600;   // a bounty's hunted creature wears its name within 40 m (shared/bounty.js)
+    const show = v.c.root.visible && (v.d.k === 'player' || v.c.rift || v.d.hp < v.d.mhp || hover?.view === v || targetId === v.d.id || allNames || hunted) && v.d.hp > 0;
+    if (hunted !== v.hunted) { v.hunted = hunted; v.el.classList.toggle('hunted', hunted); }
     v.el.style.display = show ? 'block' : 'none';
     if (show) {
       const [sx, sy] = toScreen(headPos(v, d2label(v.d.k)));

@@ -17,6 +17,7 @@
     "check:skills": "node tools/check-skills.mjs",
     "check:gems": "node tools/check-gems.mjs",
     "check:loot": "node tools/check-loot.mjs",
+    "check:bounty": "node tools/check-bounty.mjs",
     "balance": "node tools/balance.mjs",
     "balance:glacier": "node tools/glacier-balance.mjs",
     "balance:play": "node tools/play-balance.mjs",

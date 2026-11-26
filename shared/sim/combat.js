@@ -335,7 +335,7 @@ export class CombatPart {
           this.miasma(by, t);   // a Miasma gem's Gas Arrow: a death in the cloud makes another cloud
           this.reactKill(by, t, src, f0);   // the reaction gems: a frozen kill shatters (Shatter), a burning one passes its burn on (Wildfire)
           by.kills++; this.giveXp(by, t.xp);
-          this.qEvent(by, 'kill', { kind: t.kind }); this.qEvent(by, 'loot', { kind: t.kind, zone: t.zone, x: t.x, z: t.z });
+          this.qEvent(by, 'kill', { kind: t.kind }); this.qEvent(by, 'loot', { kind: t.kind, zone: t.zone, x: t.x, z: t.z }); if (by.kind === 'player') this.bountyKill(by, t);   // (bounty: the board's contracts)
           if (t.def.stone) { this.events.push({ e: 'stonebreak', id: t.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2) }); if (by?.kind === 'player') this.qEvent(by, 'stone', { dk: t.dg ? this.dungeons.get(t.dg)?.key : null }); }
           const drops = t.def.noLoot ? [] : t.def.stone ? this.stoneLoot(by, t) : t.def.boss ? this.bossLoot(by, t) : t.def.mini ? this.miniLoot(by, t) : rollLoot(t.level, { elite: !!t.def.elite, mf: by.S.mf, gf: by.S.gf, cls: by.cls, plvl: by.kind === 'player' ? by.level : 0, dry: by.dry || 0 });
           if (by.kind === 'player') { for (const d of drops) this.retier(by, d.item); if (!t.def.noLoot) by.dry = drops.some(d => isGear(d.item)) ? 0 : (by.dry || 0) + 1; }   // potions in the killer's size; kills since its last piece of gear (items.js DRY)

@@ -1,6 +1,7 @@
 // In-game interface: character/inventory, vendors, active skill tree, passive tree, hotbar, tooltips, drag & drop.
 // The UI never changes game state itself — every action is a request to the server.
 import { beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats, STONES, STONE_STACK, isStack, stoneFits, randomAffixes, STASH_SIZE, STASH_TABS, STASH_TAB_COST, canStash, affixTier, TIER_COL, RES_CAP } from '../../shared/items.js';
+import { BOUNTY, contractText } from '../../shared/bounty.js';
 import { SLOTS, RARITY, BASES, POTIONS, isJewel, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, AFFIXES, itemQuality, qualityTier, canReroll, rerollCost, openAffixSlots } from '../../shared/items.js';
 import { ATTR, armourDR, BRANCHES, TREE_TIP, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
 import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
@@ -793,7 +794,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (v.kind !== 'stash') { SH.filter = 'all'; SH.sel = null; SH.sellUid = null; }   // the shop starts on All, the first item chosen
     wVen.classList.toggle('smith-hdr', THEME.id === 'dark' && v.id === 'smith');   // Oswin's banner header (17 Nov 2026, the user's art)
     wVen.classList.toggle('herb-hdr', THEME.id === 'dark' && v.id === 'herbalist');   // and Mira's (18 Nov 2026), the same way without tabs
-    if (THEME.id === 'dark' && v.kind !== 'stash') hs.innerHTML = `<i class="fl"></i><span class="ttl">${v.id === 'smith' ? `<i class="crest">${ui(MI.crest)}</i>` : v.id === 'herbalist' && THEME.id === 'dark' ? `<i class="crest">${ui(MI.drop)}</i>` : ''}<b>${esc(v.name)}</b><small>${v.kind === 'potions' ? 'Potions and remedies' : v.kind === 'gems' ? 'Gem trader · three gems for one' : 'Equipment workshop'}</small></span><i class="fl"></i>`; else hs.textContent = v.name; wVen.classList.add('open'); place(wVen); front(wVen); if (!S.open.inv) toggle('inv'); S.open.skills = false; wSk.classList.remove('open'); render(); }
+    if (THEME.id === 'dark' && v.kind !== 'stash') hs.innerHTML = `<i class="fl"></i><span class="ttl">${v.kind === 'board' ? `<i class="crest">${ui(MI.laurel)}</i>` : v.id === 'smith' ? `<i class="crest">${ui(MI.crest)}</i>` : v.id === 'herbalist' && THEME.id === 'dark' ? `<i class="crest">${ui(MI.drop)}</i>` : ''}<b>${esc(v.name)}</b><small>${v.kind === 'board' ? 'Contracts of the day' : v.kind === 'potions' ? 'Potions and remedies' : v.kind === 'gems' ? 'Gem trader · three gems for one' : 'Equipment workshop'}</small></span><i class="fl"></i>`; else hs.textContent = v.name; wVen.classList.add('open'); place(wVen); front(wVen); if (!S.open.inv) toggle('inv'); S.open.skills = false; wSk.classList.remove('open'); render(); }
   // Oswin's Dark fantasy header (17 Nov 2026): his banner behind the title, and the Shop / Forge / Salvage tabs inside it
   function syncSmithHeader() {
     const hd = wVen.querySelector('.gwh'); let ht = hd.querySelector('.htabs');
@@ -813,6 +814,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     syncSmithHeader();
     if (S.vendor.kind === 'stash') return renderStash(b, me);
     if (S.vendor.kind === 'gems') return renderTrader(b, me);   // the gem trader (23 Nov 2026)
+    if (S.vendor.kind === 'board') return renderBoard(b, me);   // the bounty board (26 Nov 2026)
     if (S.vendor.id === 'smith' && S.venTab === 'forge') return renderForge(b, me);
     if (S.vendor.id === 'smith' && S.venTab === 'salvage') return renderSalvage(b, me);
     if (DARK_SHOP()) return renderShopDark(b, me);
@@ -856,6 +858,24 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // tradeGems): three slots filled from the bag (click one for the picker, or drag a gem onto it; click a filled one to take the
   // gem out), what you will get, and the Trade button; the gem that came back shows in the result box until the next pick
   const TR = { pick: [null, null, null], last: null };
+  // the bounty board (26 Nov 2026; shared/bounty.js): the day's contracts to take on the left, yours to claim on the right
+  function renderBoard(b, me) {
+    const B = me.bounty || { posted: [], taken: [], done: 0 }, left = Math.max(0, Math.round((me.dawn || 0) - (Date.now() - (me.dawnAt || 0)) / 1000)), mins = Math.ceil(left / 60);
+    const chips = c => { const R = c.rw; return [`<span class="bb-chip gold">${icon('gold')}${R.gold} gold</span>`, `<span class="bb-chip xp">${R.xp} xp</span>`, R.scrap && `<span class="bb-chip">${R.scrap} Iron Scrap</span>`, R.gstone && `<span class="bb-chip gold">${R.gstone} Golden Stone</span>`, R.gear && `<span class="bb-chip rare">A Rare piece of ${me.cls === 'archer' ? "an archer's" : "a warrior's"} gear</span>`].filter(Boolean).join(''); };
+    const card = (c, mine) => `<div class="bb-card ${c.t}${c.done ? ' done' : ''}"><div class="bb-head"><b>${esc(c.title)}</b><small>posted by ${esc(c.by)}</small></div>
+      <div class="bb-task">${esc(contractText(c))}</div>${c.t !== 'hunt' && c.where ? `<div class="bb-where">${esc(c.where)}</div>` : c.t === 'hunt' && mine && !c.done ? `<div class="bb-where">${me.hunt ? 'Marked on your map' : 'Out there somewhere'}</div>` : ''}
+      <div class="bb-rw">${chips(c)}</div>
+      ${mine ? `<div class="bb-prog"><span><u style="width:${Math.min(100, (c.got || 0) / c.n * 100).toFixed(0)}%"></u></span><em>${c.done ? 'Fulfilled' : c.t === 'hunt' ? 'At large' : `${c.got || 0} / ${c.n}`}</em></div>
+        <div class="bb-btns">${c.done ? `<button class="bb-go" data-op="claim" data-id="${c.id}">Claim the reward</button>` : ''}<button class="bb-drop" data-op="drop" data-id="${c.id}">Abandon</button></div>`
+        : `<div class="bb-btns"><button class="bb-go" data-op="take" data-id="${c.id}"${B.taken.length >= BOUNTY.take ? ' disabled' : ''}>Take the contract</button></div>`}</div>`;
+    b.innerHTML = `<div class="sh-main board"><div class="sh-left">
+      <div class="sh-top"><h3>Contracts of the day</h3><span>New contracts at dawn${left ? ` · in ${mins} min` : ''} · ${B.done || 0} fulfilled so far</span></div>
+      <div class="bb-cols"><div class="bb-col"><h4>Posted</h4>${B.posted.map(c => card(c, false)).join('') || '<p class="bb-none">Nothing left on the board today. Come back at dawn.</p>'}</div>
+      <div class="bb-col"><h4>Yours · ${B.taken.length} / ${BOUNTY.take}</h4>${B.taken.map(c => card(c, true)).join('') || '<p class="bb-none">Take a contract, go out of the gate, and come back for the pay.</p>'}</div></div>
+      <p class="sh-fine">A contract you have taken stays yours past dawn; the ones you leave are replaced. A hunt's creature is marked on your map until it is dead; if someone else kills it, it comes back. Rewards are paid here.</p>
+    </div></div>${goldLine(me)}`;
+    b.querySelectorAll('[data-op]').forEach(bt => bt.onclick = () => send({ t: 'bounty', op: bt.dataset.op, id: bt.dataset.id }));
+  }
   function renderTrader(b, me) {
     const inv = me.inv || [], picks = TR.pick.map(uid => (uid && inv.find(x => x?.uid === uid)) || null); TR.pick = picks.map(x => x?.uid || null);
     const full = picks.every(Boolean), grade = full ? Math.min(...picks.map(x => x.g || 1)) : null, outKinds = new Set(picks.filter(Boolean).map(gemId)), pool = liveGems().filter(k => !outKinds.has(k));
@@ -1472,7 +1492,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       if (!me) return;
       const full = me.full;
       if (!S.me) S.me = {};
-      Object.assign(S.me, me);
+      Object.assign(S.me, me); if ('dawn' in me) S.me.dawnAt = Date.now(); if (!('hunt' in me)) S.me.hunt = null;   // (the bounty board: dawn counts down from here; hunt: where your hunted creature is, only while it lives)
       if (!('hpp' in me)) S.me.hpp = 0; if (!('mpp' in me)) S.me.mpp = 0;   // the server sends what potions are still restoring only while they are (sim.js snapshot)
       if (full || ('stash' in me && S.vendor?.kind === 'stash')) render();
     },

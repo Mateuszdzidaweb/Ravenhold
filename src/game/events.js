@@ -7,6 +7,7 @@ import { QUESTS, stepGoal, ACT1 } from '../../shared/quests.js';
 import { ACTIVE, ELEMENTS } from '../../shared/skills.js';
 import { FUSE } from '../../shared/gems.js';
 import { VENDORS, ZONES } from '../../shared/world.js';
+const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 import { chestBurst } from '../render/chests.js';
 import { stickArrow, bloodAt } from './combat-feel.js';
 import { THEME } from '../theme.js';
@@ -268,6 +269,13 @@ export function handleEvent(e) {
     case 'qprog': if (mine) { const step = QUESTS[e.q].steps[e.s], goal = stepGoal(step); if (goal > 1 && e.n < goal) game.log(`${step.text}: ${e.n}/${goal}`, 'quest'); if (step.type === 'reach' && step.lore && e.n >= goal) game.showLore(step.place || QUESTS[e.q].title, step.lore); } break;
     case 'qstep': if (mine) game.toast(`New objective<br><small style="font-size:18px">${QUESTS[e.q].steps[e.s].text}</small>`); break;
     case 'qready': if (mine) game.snd.ui('quest', { gain: 0.7 }); if (mine) game.toast(`Objective complete<br><small style="font-size:18px">Return to ${game.npcName(QUESTS[e.q].to)}</small>`); break;
+    // the bounty board (26 Nov 2026; shared/bounty.js)
+    case 'bountytake': if (mine) { game.snd.ui('page'); game.log(`Contract taken: <b>${esc(e.title)}</b> · ${esc(e.text)}`, 'quest'); } break;
+    case 'bountyprog': if (mine) game.log(`${esc(e.title)}: ${e.n}/${e.goal}`, 'quest'); break;
+    case 'bountydone': if (mine) { game.snd.ui('quest', { gain: 0.7 }); game.toast(`Contract fulfilled<br><small style="font-size:18px">${esc(e.title)} · claim it at the Bounty Board</small>`); } break;
+    case 'bountyclaim': if (mine) { game.snd.ui('quest', { gain: 0.6 }); game.log(`Contract paid: <b>${esc(e.title)}</b>`, 'quest'); } break;
+    case 'bountydrop': if (mine) game.log(`Contract dropped: ${esc(e.title)}`, 'quest'); break;
+    case 'bountynew': if (mine) { game.snd.ui('page'); game.toast('Dawn<br><small style="font-size:18px">New contracts on the Bounty Board</small>'); } break;
     case 'qitem': if (mine && v) { game.floatText(game.headPos(v, 2.4), '+ ' + e.item, 'gold'); game.fx.sparkle(game.headPos(v, 0), 0xffd27a); } break;
     case 'gather': if (mine) { const lore = QUESTS[e.q].steps[e.s]?.lore?.[e.i]; if (lore) setTimeout(() => game.showLore(e.item, lore), 700); }
       if (mine && v) { v.c.play('pickup', 0.75); game.floatText(game.headPos(v, 2.4), '+ ' + e.item, 'gold'); const g = game.gatherViews.get(e.q + ':' + e.i); if (g) { game.fx.sparkle(g.g.position, 0xffd27a); game.world.town.remove(g.g); game.gatherViews.delete(e.q + ':' + e.i); } } break;

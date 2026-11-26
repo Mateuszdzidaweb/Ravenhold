@@ -153,7 +153,9 @@ export const DECOR = TOWN.decor;
 export const VENDORS = [
   { id: 'smith', name: 'Oswin the Smith', kind: 'gear', x: 26.3, z: -7.3, npc: 'smith' },
   { id: 'herbalist', name: 'Mira the Herbalist', kind: 'potions', x: -6.5, z: 5.2, npc: 'woman' },
-  { id: 'lapidary', name: 'Idony the Lapidary', kind: 'gems', x: 6.5, z: 5.2, npc: 'lapidary' },   // the gem trader (23 Nov 2026): three skill gems for one new one (shared/gems.js tradeGems), at the stall east of the well, Mira's mirror
+  { id: 'lapidary', name: 'Idony the Lapidary', kind: 'gems', x: 6.5, z: 5.2, npc: 'lapidary' },
+  { id: 'board', name: 'Bounty Board', kind: 'board', x: 31, z: 8.2 },   // the bounty board (26 Nov 2026; shared/bounty.js): on the open ground just inside the east gate, south of it, facing south towards the town square's road (solid: the `board` prop in shared/maps/town.json)
+   // the gem trader (23 Nov 2026): three skill gems for one new one (shared/gems.js tradeGems), at the stall east of the well, Mira's mirror
 ];
 
 // the stash chest (17 Nov 2026): in your house, against the back wall; click it to open your stash (shared/items.js)
@@ -231,7 +233,7 @@ export function buildGrid(zoneId) {
 //   reach -> the spot; talk -> the person; collect -> each item still lying out; escort -> the destination;
 //   kill / loot -> the regions where those creatures live; ready to hand in -> the person who takes it.
 // Each target: { q, title, x, z, r, label, kind }. Used by the world map, the minimap and the guide arrow.
-const regionsOf = (kinds, lvl) => { const out = []; for (const e of ENEMY_SPAWNS) if (kinds.includes(e.kind)) {
+export const regionsOf = (kinds, lvl) => { const out = []; for (const e of ENEMY_SPAWNS) if (kinds.includes(e.kind)) {
   const r = REGIONS.reduce((b, R) => { const d = Math.hypot(e.x - R.x, e.z - R.z) / R.r; return d < b.d ? { R, d } : b; }, { R: null, d: 1.6 }).R;
   if (r && !out.includes(r)) out.push(r); }
   // where the creatures live in several places, keep the ones whose levels suit the quest
@@ -255,6 +257,13 @@ export function questTargets(p) {
     else if (s.type === 'salvage' || s.type === 'forge') { const V = VENDORS.find(v => v.id === 'smith'); if (V) add(V.x, V.z, 'Oswin the Smith', 'talk'); }
     else if (s.type === 'chest' && s.region) { const R = REGIONS.find(r => r.id === s.region); if (R) add(R.x, R.z, s.text, 'hunt', R.r); }
     else if (s.kinds) for (const R of regionsOf(s.kinds, Q.level)) add(R.x, R.z, s.text, 'hunt', R.r);
+  }
+  // the bounty board's contracts (26 Nov 2026, shared/bounty.js): the creatures' region, the hunted one where it was last seen (p.hunt, or its spawn), or the board once a contract is fulfilled
+  for (const c of p.bounty?.taken || []) {
+    const add = (x, z, label, kind, r = 2) => out.push({ q: 'b:' + c.id, title: c.title, x, z, r, label, kind });
+    if (c.done) { const B = VENDORS.find(v => v.kind === 'board'); if (B) add(B.x, B.z, 'Claim at the Bounty Board', 'turnin'); }
+    else if (c.t === 'hunt') { const [x, z] = p.hunt || [c.sx, c.sz]; add(x, z, c.name, 'hunt', 3); }
+    else for (const R of regionsOf([c.k], c.lvl)) add(R.x, R.z, `${c.got || 0} / ${c.n}`, 'hunt', R.r);
   }
   return out;
 }

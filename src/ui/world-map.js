@@ -419,7 +419,7 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
         x.font = `700 ${12 * d}px Georgia, serif`; x.fillStyle = '#2a1600'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ready ? '?' : '!', X, Y + d);
       }
     }
-    if (z === 'town' && S.filter.traders) for (const v of VENDORS) { const [X, Y] = W2S(v.x, v.z); x.beginPath(); x.arc(X, Y, 10 * d, 0, 7); x.fillStyle = 'rgba(8,24,22,0.75)'; x.fill(); drawIcon(x, 'bag', X, Y, 15 * d, '#4ec8b0', '#06201c', '#063a32'); }
+    if (z === 'town' && S.filter.traders) for (const v of VENDORS) { if (v.kind === 'board') continue; const [X, Y] = W2S(v.x, v.z); x.beginPath(); x.arc(X, Y, 10 * d, 0, 7); x.fillStyle = 'rgba(8,24,22,0.75)'; x.fill(); drawIcon(x, 'bag', X, Y, 15 * d, '#4ec8b0', '#06201c', '#063a32'); }
     // your house's marker and label only once it's yours (hasHome, 18 Nov 2026)
     if (z === 'town' && hasHome(questPlayer())) { const H = HOME_DOOR(), O = HOME_OUT(), [X, Y] = W2S(H.x + O[0] * 1.2, H.z + O[1] * 1.2); x.beginPath(); x.arc(X, Y, 12 * d, 0, 7); x.fillStyle = 'rgba(40,24,6,0.8)'; x.fill(); drawIcon(x, 'house', X, Y, 17 * d, '#f0c060', '#2a1600', '#5a3a10'); }   // your house
     if (z === 'home') { const [X, Y] = W2S(STASH.x, STASH.z); x.beginPath(); x.arc(X, Y, 12 * d, 0, 7); x.fillStyle = 'rgba(40,24,6,0.8)'; x.fill(); drawIcon(x, 'chest', X, Y, 16 * d, '#f0c060', '#2a1600', '#5a3a10'); }   // the stash

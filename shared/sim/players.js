@@ -72,7 +72,7 @@ export class PlayersPart {
     this.tally(p);
     return { v: SAVE_VERSION, pos: this.placeOf(p), name: p.name, cls: p.cls, look: p.look, level: p.level, xp: Math.floor(p.xp), gold: p.gold, kills: p.kills, dry: p.dry || 0, play: p.play,
       quests: p.quests, qstate: p.qstate, flags: p.flags, qv: p.qv, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts, sockets: p.sockets || {}, gems: p.gems || {},
-      passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, tree: TREE_VERSION, vendor: p.vendor, clears: p.clears || {}, ptier: p.ptier, mats: p.mats, savedAt: Date.now() };
+      passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, tree: TREE_VERSION, vendor: p.vendor, clears: p.clears || {}, ptier: p.ptier, mats: p.mats, bounty: this.bountySave(p), savedAt: Date.now() };
   }
   restore(p, s) {
     const num = (v, d, lo = 0, hi = 1e9) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : d;
@@ -101,6 +101,7 @@ export class PlayersPart {
       for (let i = 0; i < p.inv.length; i++) { const it = p.inv[i]; if (!it || it.base !== base) continue; it.tier = potionTier(it); const keep = Math.max(0, Math.min(it.qty, beltCap(p.equip, base) - have));
         if (keep < it.qty) p.gold += sellPrice({ ...it, qty: it.qty - keep }); have += keep; if (keep) it.qty = keep; else p.inv[i] = null; } }
     if (s.mats && typeof s.mats === 'object') p.mats = { scrap: num(s.mats.scrap, 0), gstone: num(s.mats.gstone, 0) };
+    this.bountyRestore(p, s.bounty, num);   // the bounty board's contracts, from their ids (shared/sim/bounty.js)
     if (s.ptier && typeof s.ptier === 'object') for (const b of ['hp_potion', 'mp_potion']) p.ptier[b] = num(s.ptier[b], 1, 1, POTION_TIERS.length);
     for (const it of p.inv) if (it?.slot === 'potion') p.ptier[it.base] = Math.max(p.ptier[it.base] || 1, potionTier(it));   // at least the size you carry
     // a skill that was replaced (SKILL_RENAMES: Toxic Bloom became Plague Swarm, 24 Nov 2026): its ranks, bar slots, sockets and gems carry over under the new id
@@ -158,7 +159,7 @@ export class PlayersPart {
   stashChanged(p) { const st = this.stashOf(p); if (!st) return; st.ver++; this.events.push({ e: 'stash', id: p.id }); }   // never the owner: events go to everyone, and a guest's owner holds their save key
   // when nobody of that owner is online any more: what to save, and the stash leaves memory
   releaseStash(owner) { for (const e of this.ents.values()) if (e.kind === 'player' && e.stashOwner === owner) return null; const st = this.stashes.get(owner); this.stashes.delete(owner); return st || null; }
-  removePlayer(id) { const pl = this.ents.get(id); if (pl?.dg) this.endDungeon(pl.dg); this.ents.delete(id); for (const e of [...this.ents.values()]) { if (e.aggro === id) e.aggro = null; if (e.kind === 'escort' && e.owner === id) this.ents.delete(e.id); } }
+  removePlayer(id) { const pl = this.ents.get(id); if (pl?.dg) this.endDungeon(pl.dg); this.ents.delete(id); for (const e of [...this.ents.values()]) { if (e.hunt === id) { this.ents.delete(e.id); continue; } if (e.aggro === id) e.aggro = null; if (e.kind === 'escort' && e.owner === id) this.ents.delete(e.id); } }
   recalc(p) { p.G = {}; for (const s in p.gems || {}) if (p.gems[s]?.some(Boolean)) p.G[s] = gemMods(p.gems[s], s);   // the skills' gems (shared/gems.js; s: a Cascade gem reads the skill)
     p.S = computeStats(p); p.maxHp = p.S.maxHp; p.maxMp = p.S.maxMp; p.maxSt = p.S.maxSt; p.hp = Math.min(p.hp ?? p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp); p.st = Math.min(p.st ?? p.maxSt, p.maxSt); p.dirty = true; }
   // potions go on the belt: at most BELT of each kind (any sizes together), more with a belt worn (beltCap). Returns true when all of it went in; 'part'

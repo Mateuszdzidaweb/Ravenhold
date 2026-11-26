@@ -20,6 +20,7 @@ import { PlayersPart } from './sim/players.js';
 import { ItemsPart } from './sim/items.js';
 import { CombatPart } from './sim/combat.js';
 import { QuestsPart } from './sim/quests.js';
+import { BountyPart } from './sim/bounty.js';
 export { TICK, INV_SIZE, SAVE_VERSION, BAR_KEYS, SKILLS, ENEMY, CHAT } from './sim/common.js';
 
 export class Sim {
@@ -73,6 +74,7 @@ export class Sim {
     if (m.t === 'questaccept') { const Q = own(QUESTS, m.id); if (Q && !Q.auto && questState(p, m.id) === 'offer' && nearNpc(Q.from)) this.startQuest(p, m.id); return; }
     if (m.t === 'quest') { const Q = own(QUESTS, m.id); if (Q && Q.to && questState(p, m.id) === 'ready' && nearNpc(Q.to)) this.completeQuest(p, m.id); return; }
     if (m.t === 'talk') { if (nearNpc(m.npc)) this.qEvent(p, 'talk', { npc: m.npc }); return; }
+    if (m.t === 'bounty') { this.bountyOp(p, m); return; }   // the bounty board (26 Nov 2026; shared/sim/bounty.js): take, claim, drop
     // the controls tutorial (18 Nov 2026): the client says when you held to walk, zoomed, turned the camera, opened the map or journal
     if (m.t === 'tut') { if (['hold', 'zoom', 'turn', 'map', 'journal'].includes(m.k)) this.qEvent(p, 'tut', { k: m.k }); return; }
     if (m.t === 'gather') { // pick up a quest item lying in the world
@@ -398,6 +400,7 @@ export class Sim {
     const ents = [];
     for (const e of this.ents.values()) {
       const o = { id: e.id, k: e.kind, n: e.name, zn: e.zone, x: +e.x.toFixed(2), z: +e.z.toFixed(2), r: +e.rot.toFixed(2), hp: Math.ceil(e.hp), mhp: e.maxHp, st: e.state, lv: e.level };
+      if (e.hunt) o.hn = 1;   // a bounty's hunted creature (shared/sim/bounty.js): named on its label for everyone
       if (e.shield) o.ms = 1;   // the Crystal Matron's shield is up ('sh' is a player's shield item)
       if (e.armour) o.ia = 1;   // the Colossus's ice armour ('ar' is a player's armour pieces)
       if (e.fx) { const f = e.fx, b = (f.ign ? 1 : 0) | (f.psn ? 2 : 0) | (f.chill ? 4 : 0) | (f.frz > 0 ? 8 : 0) | (f.mark > 0 ? 16 : 0) | (f.shock ? 32 : 0) | (f.infect ? 64 : 0); if (b) { o.fx = b; if (f.psn) o.ps = f.psn.length; if (f.shock) o.sk = f.shock.n; } } // 1 burning, 2 poisoned (o.ps stacks), 4 chilled, 8 frozen, 16 marked, 32 shocked (o.sk stacks), 64 infected (Contagion Shot)
@@ -428,17 +431,18 @@ export class Sim {
       ...(p.hotHp?.left > 0 && { hpp: Math.round(p.hotHp.left) }), ...(p.hotMp?.left > 0 && { mpp: Math.round(p.hotMp.left) }), ptier: p.ptier };   // hpp/mpp: what potions are still restoring
     const D = p.dg && this.dungeons.get(p.dg); me.dg = D ? { k: D.killed, n: D.total, ph: D.phase, dk: D.key, ...(D.home && { ho: [D.home.x, D.home.z] }), ...(D.ob && { br: D.ob.br, open: Object.keys(D.ob.open), ru: D.ob.runes, mini: D.ob.minis }), ...(D.boss?.bs?.phase && D.boss.hp > 0 && { bp: D.boss.bs.phase, ba: D.boss.armour ? 1 : 0 }) } : null;   // the cave's objective, for the tracker
     const st = this.stashOf(p); if (st && p.stashSent !== st.ver) { p.stashSent = st.ver; me.stash = st.tabs; }   // the whole stash, when it has changed
+    const bounty = this.bountyBoard(p), hunt = this.huntPos(p); if (hunt) me.hunt = hunt;   // the board (new contracts at dawn) and where your hunted creature is
     if (p.dirty) {
       p.dirty = false;
       Object.assign(me, { full: true, name: p.name, cls: p.cls, level: p.level, gold: p.gold, mats: p.mats, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts, sockets: p.sockets || {}, gems: p.gems || {},
-        passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, stats: p.S, vendor: p.vendor, pvp: p.pvp, quests: p.quests, qstate: p.qstate });
+        passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, stats: p.S, vendor: p.vendor, pvp: p.pvp, quests: p.quests, qstate: p.qstate, bounty, dawn: this.bountyDawnIn() });
     }
     return me;
   }
 }
 
 // the parts' methods onto the Sim (each part is a class only to hold its methods); a name in two places is an error
-for (const P of [CreaturesPart, DungeonsPart, PlayersPart, ItemsPart, CombatPart, QuestsPart]) for (const k of Object.getOwnPropertyNames(P.prototype)) {
+for (const P of [CreaturesPart, DungeonsPart, PlayersPart, ItemsPart, CombatPart, QuestsPart, BountyPart]) for (const k of Object.getOwnPropertyNames(P.prototype)) {
   if (k === 'constructor') continue;
   if (Object.prototype.hasOwnProperty.call(Sim.prototype, k)) throw new Error('Sim: ' + k + ' is defined twice');
   Object.defineProperty(Sim.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));

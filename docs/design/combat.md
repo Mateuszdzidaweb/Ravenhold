@@ -5,7 +5,7 @@ The core loop, controls, classes, attributes, active skills, the passive tree an
 ## 4. Gameplay
 
 ### 4.1 Core loop
-Take work in town → walk out of the gate → fight → earn experience and level up → return and claim the reward → rest, trade and socialise in town.
+Take work in town (a quest, or a contract from the bounty board by the gate: quests.md) → walk out of the gate → fight → earn experience and level up → return and claim the reward → rest, trade and socialise in town.
 
 ### 4.2 Controls
 | Input | Action |

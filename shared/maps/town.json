@@ -35,6 +35,7 @@
     {"type":"crate","zone":"town","x":-34.5,"z":10.5,"w":1.1,"d":1.1,"shape":"r"},
     {"type":"crate","zone":"town","x":-34.4,"z":11.8,"w":0.9,"d":0.9,"shape":"r"},
     {"type":"barrel","zone":"town","x":-34.6,"z":-8,"r":0.45,"shape":"c"},
+    {"type":"board","zone":"town","x":31,"z":8.2,"w":2.4,"d":0.5,"shape":"r"},
     {"type":"anvil","zone":"town","x":27.5,"z":-6.8,"w":1,"d":0.6,"shape":"r"},
     {"type":"cart","zone":"town","x":23,"z":4.8,"w":3,"d":1.6,"shape":"r"},
     {"type":"barrel","zone":"town","x":12.6,"z":-5,"r":0.45,"shape":"c"},

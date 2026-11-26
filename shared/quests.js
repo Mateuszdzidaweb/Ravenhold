@@ -69,8 +69,8 @@ export const CHAPTERS = { 1: 'Landfall', 2: 'The Carters\' Road', 3: 'The Deep W
 // quest experience and gold, by level and size (f: how big a quest it is; the same curve as xpNeed in shared/sim/common.js):
 // all of Act 1's quests together give about 40% of the experience from level 1 to 19, so most of it comes from fighting
 const XPN = l => Math.round(100 * Math.pow(l, 1.25) * (1 + Math.pow((l - 1) / 18, 1.7)));
-const X = (l, f = 0.3) => Math.round(XPN(l) * f * 0.4 / 5) * 5;   // × 0.4: quests are about 40% of the levelling (88% before, too fast)
-const G = (l, f = 1) => Math.max(10, Math.round(l * 14 * f / 5) * 5);
+export const X = (l, f = 0.3) => Math.round(XPN(l) * f * 0.4 / 5) * 5;   // × 0.4: quests are about 40% of the levelling (88% before, too fast)
+export const G = (l, f = 1) => Math.max(10, Math.round(l * 14 * f / 5) * 5);
 
 export const QUESTS = {
   // ================================================================ Chapter I: Landfall (levels 1-4): learning the game

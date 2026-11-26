@@ -185,6 +185,11 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
 {
   const row = (T, i) => `<tr><td><span class="pots">${img(`/img/potions/hp_${i + 1}.webp`)}${img(`/img/potions/mp_${i + 1}.webp`)}</span> ${T.size}</td><td class="num">${T.lvl}</td>
     <td>${Math.round(T.hp[0] * 100)}% of life +${T.hp[1]}</td><td>${Math.round(T.mp[0] * 100)}% of mana +${T.mp[1]}</td></tr>`;
+  sec('bounties', 'Bounties', 'The bounty board', `A notice board just inside the east gate posts <b>three contracts a day</b> for you: a cull of a kind that lives at your level, one or two of the bigger beasts, and a <b>hunt</b> for a named creature. New contracts go up at dawn.`, `
+    <ul><li><b>Take</b> a contract at the board: up to three at a time, one hunt among them. Your contracts show on the quest tracker, and the map marks the region to hunt in, or the named creature itself, where it was last seen.</li>
+    <li>A <b>hunt</b>'s creature is spawned for you when you take the contract: a level above you, with two and a half times the life and a harder bite, so bring potions. If someone else kills it, it comes back; only your kill counts.</li>
+    <li><b>Claim</b> the reward back at the board: gold and experience for every contract, Iron Scrap for a cull, a Golden Stone for a beast, and a Rare piece of your class's gear for a hunt.</li>
+    <li>A contract you have taken stays yours past dawn; the ones you leave on the board are replaced. Abandon one from the board if you want its place back.</li></ul>`);
   sec('potions', 'Potions', 'Potions', `Drink a Healing Potion with <b>Q</b> and a Mana Potion with <b>E</b>. A potion restores over ${POTION_TIME} seconds, and being hit doesn’t stop it.`,
     `<div class="tscroll"><table class="aff pt"><thead><tr><th>Bottle</th><th>From level</th><th>Healing Potion</th><th>Mana Potion</th></tr></thead><tbody>${POTION_TIERS.map(row).join('')}</tbody></table></div>
     <div class="cols"><div class="box"><h3>Your belt</h3><p>You carry up to <b>${BELT}</b> of each kind. Belts can roll <i>+1 or +2 to maximum Healing (or Mana) Potions</i> to carry more.</p></div>

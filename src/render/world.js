@@ -8,7 +8,7 @@ import { propInstance, MODELS } from './models.js';
 import { THEME } from '../theme.js';
 import { makeGrass, makeTree, treeMaterials, natureSeed, makeBushes } from './nature.js';
 import {
-  ZONES, BUILDINGS, PORTALS, WALLS, WALL_THICK, WALL_HEIGHT, TOWERS, QUAY_X, STREETS, DIRT_PATHS, PIER, PROPS, DECOR, REGIONS, ENEMY_SPAWNS, STASH, HOME_PROPS,
+  ZONES, BUILDINGS, PORTALS, WALLS, WALL_THICK, WALL_HEIGHT, TOWERS, QUAY_X, STREETS, DIRT_PATHS, PIER, PROPS, DECOR, REGIONS, ENEMY_SPAWNS, STASH, HOME_PROPS, VENDORS,
 } from '../../shared/world.js';
 import { roadSegs, roadPath, segBox, straight, onRoad as nearRoad } from '../../shared/roads.js';
 
@@ -983,6 +983,17 @@ export function buildWorld(T, shared) {
     for (let k = 0; k < 10; k++) { const x = rr(38, 62), z = rr(-30, 30); if (Math.abs(z) < 4 || (x > 44 && x < 58 && z > 4 && z < 22)) continue; deadTree(x, z, rr(0.9, 1.4)); }
   }
   if (THEME.world.clutter) clutter();
+  // =========================================================== THE BOUNTY BOARD (26 Nov 2026; shared/bounty.js, VENDORS kind board): on the open ground just inside the east gate, facing south towards the camera and the town; solid through its prop in town.json
+  { const B = VENDORS.find(v => v.kind === 'board'); if (B) {
+    const paper = std({ color: 0xd9ceaa, roughness: 0.95, side: THREE.DoubleSide }), x = B.x, z = B.z;
+    for (const dx of [-1.05, 1.05]) tb.add(M.timber, new THREE.BoxGeometry(0.16, 2.7, 0.16), x + dx, 1.35, z - 0.1);   // the posts
+    tb.add(M.woodDark, new THREE.BoxGeometry(2.2, 1.3, 0.08), x, 1.75, z);   // the board
+    for (const dy of [-0.62, 0.62]) tb.add(M.timber, new THREE.BoxGeometry(2.3, 0.07, 0.12), x, 1.75 + dy, z + 0.02);   // its rails
+    tb.add(M.slate, new THREE.BoxGeometry(2.5, 0.05, 0.45), x, 2.62, z + 0.15, 0.55); tb.add(M.slate, new THREE.BoxGeometry(2.5, 0.05, 0.45), x, 2.62, z - 0.35, -0.55);   // a little pitched roof
+    for (let k = 0; k < 5; k++) { const py = 1.42 + rr(0, 0.55), px = x - 0.84 + k * 0.42 + rr(0, 0.08);   // the notices, nailed on
+      tb.add(paper, new THREE.PlaneGeometry(0.3, 0.4), px, py, z + 0.06, 0, 0, rr(-0.12, 0.12)); tb.add(M.iron, new THREE.SphereGeometry(0.02, 6, 4), px, py + 0.19, z + 0.07); }
+  } }
+
   town.add(tb.build());
   if (CARD_BUSH) {   // the card bushes, and ferns in the shade round about half the wild trees (their own random sequence; not on roads)
     let fs = 5051; const fr = () => ((fs = (fs * 16807) % 2147483647) - 1) / 2147483646, ferns = [];
