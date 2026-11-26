@@ -264,6 +264,38 @@
         "idle",
         "talk"
       ]
+    },
+    "player_warrior": {
+      "yaw": 0,
+      "file": "/models/player_warrior.glb",
+      "height": 1.85,
+      "clips": [
+        "bash",
+        "block",
+        "charge",
+        "cheer",
+        "cry",
+        "death",
+        "drink",
+        "fidget",
+        "fidget2",
+        "hammer",
+        "heavy",
+        "hit",
+        "idle",
+        "leap",
+        "pickup",
+        "roll",
+        "run",
+        "slam",
+        "slash",
+        "slash2",
+        "spin",
+        "talk",
+        "taunt",
+        "upslash",
+        "walk"
+      ]
     }
   },
   "props": {

@@ -659,3 +659,6 @@ export const BOW_ROT = [PI / 2, -PI / 2, 0];
 export const BOW_POS = [0, 0.065, 0];
 export const XBOW_ROT = [0, 0, 0];
 export const XBOW_POS = [0, 0.05, 0];
+
+// shared with the Meshy warrior (src/render/meshy-warrior.js, 26 Nov 2026): the hand fitting, the look passes and the small helpers
+export { handVerts, handFrame, curlFingers, polish, premium, hideZones, tintCloth, clothTint, blobTexture, worldScale, HEAD_SCALE, UPPER, ONESHOT_W, PREMIUM_T, FIDGET_AFTER, AMBIENT, SPINE };

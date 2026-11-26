@@ -5,6 +5,7 @@ import { THEME } from '../theme.js';
 import { makeArmour } from './armour.js';
 import { makeHero } from './hero.js';
 import { makeMeshyHero } from './meshy-hero.js';
+import { makeMeshyWarrior } from './meshy-warrior.js';   // the Meshy warrior (26 Nov 2026)
 
 const PI = Math.PI;
 const std = o => new THREE.MeshStandardMaterial(o);
@@ -44,7 +45,7 @@ for (let i = 0; i < 4; i++) {
 const capsule = (r, len) => new THREE.CapsuleGeometry(r, len, 4, 10);
 
 export function makeCharacter(lookId) {
-  if (THEME.id === 'dark') return makeMeshyHero(lookId) || makeHero(lookId); // archers: the Meshy body (meshy-hero.js) once loaded // Dark fantasy has its own sculpted figure and animation (hero.js)
+  if (THEME.id === 'dark') return makeMeshyWarrior(lookId) || makeMeshyHero(lookId) || makeHero(lookId);   // warriors: the Meshy warrior (meshy-warrior.js) once loaded; // archers: the Meshy body (meshy-hero.js) once loaded // Dark fantasy has its own sculpted figure and animation (hero.js)
   const L = LOOKS[lookId] || LOOKS.hero0;
   const M = {
     coat: std({ color: L.coat, roughness: 0.85 }), trim: std({ color: L.trim, roughness: 0.5, metalness: 0.3 }),
