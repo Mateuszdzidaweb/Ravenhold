@@ -34,7 +34,7 @@ export class PlayersPart {
     const p = { id, kind: 'player', cls, name: (typeof name === 'string' && name.trim() ? name.trim() : 'Stranger').slice(0, 18), look: look | 0, zone: 'town',
       x: sp.x + rnd(-1.5, 1.5), z: sp.z + rnd(-1.5, 1.5), rot: 0, level: 1, xp: 0, gold: 50,
       path: [], state: 'idle', target: null, skill: null, skillPos: null, portal: null, pickup: null, atkCd: 0, repathT: 0,
-      lastHurt: -99, deadT: 0, hitQ: [], kills: 0, quests: {}, qstate: {}, flags: {}, qv: QUEST_VERSION, emberN: 0, oathN: 0, shroudT: 0, pilgrimT: 0,
+      lastHurt: -99, deadT: 0, hitQ: [], kills: 0, dry: 0, quests: {}, qstate: {}, flags: {}, qv: QUEST_VERSION, emberN: 0, oathN: 0, shroudT: 0, pilgrimT: 0,
       inv: new Array(INV_SIZE).fill(null), equip: Object.fromEntries(SLOTS.map(s => [s, null])),
       skills: {}, bar: { rmb: null, k1: null, k2: null, k3: null, k4: null, k5: null }, skillPts: 1, passives: new Set(['root']), passivePts: 0, paths: {}, mastery: [],
       cds: {}, buffs: [], roll: null, rollCd: 0, leap: null, pvp: false, potCd: 0, vendor: [], dirty: true,
@@ -70,13 +70,13 @@ export class PlayersPart {
   }
   serialize(p) {
     this.tally(p);
-    return { v: SAVE_VERSION, pos: this.placeOf(p), name: p.name, cls: p.cls, look: p.look, level: p.level, xp: Math.floor(p.xp), gold: p.gold, kills: p.kills, play: p.play,
+    return { v: SAVE_VERSION, pos: this.placeOf(p), name: p.name, cls: p.cls, look: p.look, level: p.level, xp: Math.floor(p.xp), gold: p.gold, kills: p.kills, dry: p.dry || 0, play: p.play,
       quests: p.quests, qstate: p.qstate, flags: p.flags, qv: p.qv, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts, sockets: p.sockets || {}, gems: p.gems || {},
       passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, tree: TREE_VERSION, vendor: p.vendor, clears: p.clears || {}, ptier: p.ptier, mats: p.mats, savedAt: Date.now() };
   }
   restore(p, s) {
     const num = (v, d, lo = 0, hi = 1e9) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : d;
-    p.level = num(s.level, 1, 1, 100); p.xp = num(s.xp, 0); p.gold = num(s.gold, 0); p.kills = num(s.kills, 0);
+    p.level = num(s.level, 1, 1, 100); p.xp = num(s.xp, 0); p.gold = num(s.gold, 0); p.kills = num(s.kills, 0); p.dry = num(s.dry, 0, 0, 1000);
     if (s.play && typeof s.play === 'object') { const P = s.play, days = {}; for (const [d, v] of Object.entries(P.days || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(v)) days[d] = Math.max(0, v);
       p.play = { total: num(P.total, 0), days, session: 0, last: num(P.session, 0) || num(P.last, 0) }; }   // the session that just ended becomes "last"; a new one starts at 0
     if (s.quests && typeof s.quests === 'object') p.quests = { ...s.quests };

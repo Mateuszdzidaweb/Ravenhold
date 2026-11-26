@@ -508,19 +508,25 @@ export function dropLevel(plvl) {
 }
 // loot from an enemy of level `elvl`: gold by its level; items by the killer's level (`plvl`, dropLevel), else within ±3 of the enemy's
 export const POTION_DROP = 2.5;   // potions drop this many times as often as they used to (1.2 until 18 Nov 2026; the user: more potions; 4 until 19 Nov 2026, the user: fewer)
-export const GOLD_DROP = 0.6, GEAR_DROP = [0.6, 0.75];   // creatures' gold and gear (normal, elite), lowered 18 Nov 2026
-export function rollLoot(elvl, { elite = false, mf = 0, gf = 0, cls, plvl = 0 } = {}) {
+export const GOLD_DROP = 0.6, GEAR_DROP = [0.7, 0.85];   // creatures' gold (lowered 18 Nov 2026) and how much of the item roll is gear (normal, elite; 26 Nov 2026, were 0.6 and 0.75)
+export const DRY = { from: 10, step: 0.1 };   // bad luck protection (26 Nov 2026): from `from` kills without gear on, every kill adds `step` to the chance of a piece
+export const isGear = it => !!it && SLOTS.includes(it.slot);   // a wearable item: not a potion, stone, gem, socket or material
+export function rollLoot(elvl, { elite = false, mf = 0, gf = 0, cls, plvl = 0, dry = 0 } = {}) {
   const drops = [];
-  // a normal creature: 35% gold, 12% an item; an elite: always gold and one item, 25% a second item.
-  // Less of it (18 Nov 2026, the user: too many items and too much gold): gold 45% -> 35% of kills and 40% smaller
-  // (GOLD_DROP); gear 40% rarer from normal creatures and 25% from elites (GEAR_DROP). Potions as before.
+  // a normal creature: 35% gold, 12% an item (15% of those a potion, GEAR_DROP of the rest gear); an elite: always gold and
+  // one item, 25% a second item. Less gold (18 Nov 2026, the user: too much gold): 45% -> 35% of kills and 40% smaller (GOLD_DROP).
+  // Gear was cut to 60% of the item roll the same day (the user: too many items) and raised to 70% on 26 Nov 2026 (the user: level 5
+  // and not one piece in 59 kills), with the dry-streak rule: `dry` is the killer's kills since its last piece of gear (combat.js
+  // keeps it, players.js saves it); from DRY.from dry kills on, a kill that rolled no gear gets another chance of
+  // (dry - DRY.from + 1) * DRY.step, so a piece always comes within DRY.from + 1/DRY.step = 20 kills. About 11 pieces per 100
+  // ordinary kills (7 from the roll itself; 6.2 before), the longest dry streak 19 (it ran past 100).
   if (Math.random() < (elite ? 1 : 0.35)) drops.push({ gold: Math.max(1, Math.round(R(3, 8) * GOLD_DROP * elvl * (elite ? 3 : 1) * (1 + gf / 100))) });
-  const itemChance = elite ? 1 : 0.12, n = elite ? 2 : 1;
+  const itemChance = elite ? 1 : 0.12, n = elite ? 2 : 1, ilvl = () => plvl ? dropLevel(plvl) : Math.max(1, elvl + RI(-3, 3));
   for (let i = 0; i < n; i++) if (Math.random() < (i ? 0.25 : itemChance)) {
-    const ilvl = plvl ? dropLevel(plvl) : Math.max(1, elvl + RI(-3, 3));
     if (Math.random() < 0.15) drops.push({ item: genPotion(Math.random() < 0.6 ? 'hp_potion' : 'mp_potion', 1) });
-    else if (Math.random() < GEAR_DROP[elite ? 1 : 0]) drops.push({ item: genItem(ilvl, { mf: mf + (elite ? 40 : 0), cls }) });
+    else if (Math.random() < GEAR_DROP[elite ? 1 : 0]) drops.push({ item: genItem(ilvl(), { mf: mf + (elite ? 40 : 0), cls }) });
   }
+  if (!elite && dry >= DRY.from && !drops.some(d => isGear(d.item)) && Math.random() < (dry - DRY.from + 1) * DRY.step) drops.push({ item: genItem(ilvl(), { mf, cls }) });   // the dry-streak rule
   // potions drop more often (POTION_DROP: 20% more from 13 Nov 2026, four times as often from 18 Nov): the extra is its own
   // roll, so items don't drop any less. A normal kill: about 7%; an elite: one potion 75% of the time
   const potionBase = elite ? 0.15 + 0.25 * 0.15 : itemChance * 0.15;
