@@ -21,8 +21,8 @@ const BUDGET = {
                        // for a GPU three times slower than the M4 Pro to still make 60 fps (16.7 ms)
   heapMB: 450,         // JavaScript memory
   browserMB: 2500,     // all of the test browser's processes
-  geoGrowth: 40,       // extra GPU geometries after a minute of play (more means a leak)
-  texGrowth: 20,       // extra textures after a minute of play
+  geoGrowth: 40,       // GPU geometries nothing in the scene uses any more, extra after a minute of play (more means a leak)
+  texGrowth: 20,       // textures nothing in the scene uses any more, extra after a minute of play
 };
 
 // ---- playwright: from this project, or the copy installed next to it
@@ -83,8 +83,24 @@ const bench = () => page.evaluate(() => {
   const run = shadow => { const r = []; for (let k = 0; k < 5; k++) { sync(); const t = performance.now(); for (let i = 0; i < 30; i++) { sm.needsUpdate = shadow; R.post.render(); } sync(); r.push((performance.now() - t) / 30); } return +r.sort((a, b) => a - b)[2].toFixed(2); };
   return { shadow: run(true), plain: run(false) };
 });
-const snap = () => page.evaluate(() => { const R = window.__rh, m = R.renderer.info.memory; let objs = 0; R.scene.traverse(() => objs++);
-  return { heapMB: Math.round(performance.memory.usedJSHeapSize / 1048576), geos: m.geometries, texs: m.textures, programs: R.renderer.info.programs.length, objects: objs, lost: window.__perfLost }; });
+// what the graphics card holds (renderer.info.memory) against what the scene and the model caches still refer to. A leak is a
+// geometry or texture the renderer keeps that nothing uses any more: `unrefG`, `unrefT` = held minus those referenced *and* sent
+// to the card (a texture is sent when first drawn: `__webglTexture` in renderer.properties; a geometry once WebGLGeometries listens
+// for its dispose). What's left is the renderer's own working set (the post-processing targets and such, about 26 textures) plus
+// anything leaked, so only its growth means anything. The raw counts are no measure of a leak: they rise with every creature in
+// range (one bone-matrix texture and one hit box each, freed when it leaves) and with each kind of creature, prop or loot drawn
+// for the first time (26 Nov 2026: a warrior's slow melee progress kept meeting creatures for the whole minute). The caches
+// (creature kinds, props, buildings, item and armour models) keep theirs on purpose.
+const snap = () => page.evaluate(() => { const R = window.__rh, m = R.renderer.info.memory, P = R.renderer.properties; let objs = 0, skinned = 0; const refT = new Map(), refG = new Set();
+  const tx = t => { if (t?.isTexture) { const s = t.source || t; refT.set(s, refT.get(s) || !!(P.has(t) && P.get(t).__webglTexture)); } };   // by source, as the renderer counts; sent if any texture of it was
+  const see = o => { if (o.geometry) refG.add(o.geometry); if (o.isSkinnedMesh) tx(o.skeleton?.boneTexture); if (o.isLight && o.shadow?.map) tx(o.shadow.map.texture);
+    for (const mt of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) { for (const k in mt) if (mt[k]?.isTexture) tx(mt[k]); if (mt.uniforms) for (const k in mt.uniforms) if (mt.uniforms[k]?.value?.isTexture) tx(mt.uniforms[k].value); } };
+  R.scene.traverse(o => { objs++; if (o.isSkinnedMesh) skinned++; see(o); });
+  for (const M of [...Object.values(R.MODELS?.characters || {}), ...Object.values(R.MODELS?.props || {})]) M.gltf?.scene.traverse(see);
+  for (const o of [...Object.values(R.MODELS?.buildings || {}), ...(R.cachedItemModels?.() || [])]) o.traverse(see);
+  tx(R.scene.background); tx(R.scene.environment);
+  let sentT = 0, sentG = 0; for (const u of refT.values()) if (u) sentT++; for (const g of refG) if (g._listeners?.dispose?.length) sentG++;
+  return { heapMB: Math.round(performance.memory.usedJSHeapSize / 1048576), geos: m.geometries, texs: m.textures, unrefG: m.geometries - sentG, unrefT: m.textures - sentT, ents: R.ents.size, skinned, programs: R.renderer.info.programs.length, objects: objs, lost: window.__perfLost }; });
 
 const town = { gpu: await gpu(), frame: await bench(), ...(await snap()), browserMB: browserMB() };
 
@@ -101,8 +117,8 @@ await page.evaluate(() => clearInterval(window.__perfBot));
 clearInterval(guard); await ctx.close();
 
 // ---- verdict
-// leak check from 30 s on: creatures are only sent (and loaded) near the hero, so the first walk round the bot's route
-// still meets new kinds of enemy; after that the counts must stay flat
+// leak check from 30 s on, on what the renderer holds that the scene no longer uses (see snap): the hero's first steps out of
+// town compile and send a lot; after that nothing finished should stay on the graphics card
 const warm = series[Math.min(2, series.length - 1)];
 const checks = [
   ['No GPU crash (WebGL context lost)', town.lost == null && fight.lost == null, town.lost ?? fight.lost ?? 'none'],
@@ -110,14 +126,14 @@ const checks = [
   [`Heaviest frame at full speed ≤ ${BUDGET.frameMs} ms (town / fighting)`, Math.max(town.frame.shadow, fight.frame.shadow) <= BUDGET.frameMs, `${town.frame.shadow} / ${fight.frame.shadow} ms`],
   [`JavaScript memory ≤ ${BUDGET.heapMB} MB`, Math.max(...series.map(s => s.heapMB), town.heapMB) <= BUDGET.heapMB, `${Math.max(...series.map(s => s.heapMB), town.heapMB)} MB`],
   [`Test browser memory ≤ ${BUDGET.browserMB} MB`, Math.max(...series.map(s => s.browserMB), town.browserMB) <= BUDGET.browserMB, `${Math.max(...series.map(s => s.browserMB), town.browserMB)} MB`],
-  [`No geometry leak (growth ≤ ${BUDGET.geoGrowth} after warm-up)`, fight.geos - warm.geos <= BUDGET.geoGrowth, `${warm.geos} → ${fight.geos}`],
-  [`No texture leak (growth ≤ ${BUDGET.texGrowth} after warm-up)`, fight.texs - warm.texs <= BUDGET.texGrowth, `${warm.texs} → ${fight.texs}`],
+  [`No geometry leak (geometries nothing uses any more, growth ≤ ${BUDGET.geoGrowth} after warm-up)`, fight.unrefG - warm.unrefG <= BUDGET.geoGrowth, `${warm.unrefG} → ${fight.unrefG} (all geometries ${warm.geos} → ${fight.geos}, creatures in range ${warm.ents} → ${fight.ents})`],
+  [`No texture leak (textures nothing uses any more, growth ≤ ${BUDGET.texGrowth} after warm-up)`, fight.unrefT - warm.unrefT <= BUDGET.texGrowth, `${warm.unrefT} → ${fight.unrefT} (all textures ${warm.texs} → ${fight.texs}, skinned figures ${warm.skinned} → ${fight.skinned})`],
   ['No script errors', !errors.length, errors.length ? errors.slice(0, 3).join(' | ') : 'none'],
 ];
 console.log(`\nRavenhold performance check, ${new Date().toISOString().slice(0, 16)}, ${CLS}, ${W}x${H}, loaded in ${loadSec.toFixed(1)} s`);
 console.log(`town:     frame at full speed ${town.frame.plain} ms (${town.frame.shadow} with shadow redraw); GPU busy at 60 fps ${town.gpu?.avg} ms avg (${town.gpu?.p95} p95), ${town.gpu?.fps} fps, ${town.programs} shaders, ${town.geos} geometries, ${town.texs} textures, ${town.objects} objects`);
 console.log(`fighting: frame at full speed ${fight.frame.plain} ms (${fight.frame.shadow} with shadow redraw); GPU busy at 60 fps ${fight.gpu?.avg} ms avg (${fight.gpu?.p95} p95), ${fight.gpu?.fps} fps`);
-console.log('memory over play (s: JS heap / browser / geometries):', series.map(s => `${s.t}s ${s.heapMB}/${s.browserMB}MB/${s.geos}`).join('  '));
+console.log('memory over play (s: JS heap / browser / geometries / textures / creatures in range):', series.map(s => `${s.t}s ${s.heapMB}/${s.browserMB}MB/${s.geos}/${s.texs}/${s.ents}`).join('  '));
 let ok = true;
 for (const [name, pass, value] of checks) { console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}: ${value}`); ok &&= pass; }
 console.log(ok ? '\nAll within budget.' : '\nOVER BUDGET: see PERFORMANCE.md before adding this.');

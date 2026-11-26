@@ -4,7 +4,7 @@ import { makeTextures } from './render/textures.js';
 import { buildWorld } from './render/world.js';
 import { makeCharacter } from './render/characters.js';
 import { makeFantasyCharacter, F_LOOKS } from './render/fantasy-characters.js';
-import { loadModels, modelCharacter } from './render/models.js';
+import { loadModels, modelCharacter, MODELS } from './render/models.js';
 import { Effects } from './render/effects.js';
 import { buildCaveMouth } from './render/cave.js';
 import { CAVE, DUNGEONS, GLACIER } from '../shared/dungeon.js';
@@ -31,7 +31,7 @@ import { createQuestJournal, rewardHtml, objectivesHtml } from './ui/quest-journ
 import { createLanding, touchChar } from './ui/landing.js';
 import { createEscMenu } from './ui/esc-menu.js';
 import { log, chatUI } from './ui/chat.js';
-import { groundModel, variantOf, tierOf, preloadItemModels, preloadArmour, armourGroundModel, ARMOUR_SLOTS, MODEL_BASES } from './render/item-models.js';
+import { groundModel, variantOf, tierOf, preloadItemModels, preloadArmour, armourGroundModel, ARMOUR_SLOTS, MODEL_BASES, cachedItemModels } from './render/item-models.js';
 import { initEvents, EL_ARROW, ICE_GEO, ICE_MAT, handleEvent } from './game/events.js';
 import { initSkillFx, playSkill } from './game/skill-fx.js';
 import { BOW_T } from './render/bow-look.js';
@@ -1049,4 +1049,4 @@ gameReady = true; loadMsg = ''; landing.refresh();
 setTimeout(() => { preloadItemModels(MODEL_BASES.flatMap(b => [0, 1, 2].map(v => [b, v]))); preloadArmour([0, 1, 2]); }, 1500); // higher armour tiers load when first worn or dropped
 requestAnimationFrame(frame);
 // debug handle
-window.__rh = { THREE, fx, folk, npcModels, snd, CAM_DIR, world, ents, lootViews, camera, scene, get quests() { const m = meQ(); return Object.fromEntries(ACT1.map(id => [id, questState(m, id)])); }, ui, VENDORS, post, renderer, modelCharacter, get me() { return me; }, get net() { return net; }, setZoom(z) { zoomT = z; } };
+window.__rh = { THREE, fx, folk, npcModels, snd, CAM_DIR, world, ents, lootViews, camera, scene, MODELS, cachedItemModels, get quests() { const m = meQ(); return Object.fromEntries(ACT1.map(id => [id, questState(m, id)])); }, ui, VENDORS, post, renderer, modelCharacter, get me() { return me; }, get net() { return net; }, setZoom(z) { zoomT = z; } };

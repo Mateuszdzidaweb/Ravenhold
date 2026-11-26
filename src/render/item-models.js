@@ -50,6 +50,8 @@ export function itemModel(base, variant, tier) {
   load(id); return null;
 }
 export function preloadItemModels(list) { for (const [b, v] of list) if (hasModel(b)) load(`${b}_v${v}`); }
+// every item and armour model loaded so far (tools/perf-check.mjs counts their textures and shapes as in use, cached on purpose)
+export function cachedItemModels() { return [...cache.values()]; }
 
 // A model laid flat on the ground, centred on its bounding box (for loot drops).
 export function groundModel(base, variant, tier) {
