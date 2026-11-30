@@ -429,7 +429,7 @@ export class Sim {
   privateFor(id) {
     const p = this.ents.get(id); if (!p || p.kind !== 'player') return null;
     const me = { cds: Object.fromEntries(Object.entries(p.cds).map(([k, v]) => [k, +v.toFixed(2)])), roll: +p.rollCd.toFixed(2), pot: +p.potCd.toFixed(2),
-      buffs: p.buffs.map(b => ({ s: b.s, t: +b.t.toFixed(1) })), hp: Math.ceil(p.hp), mp: Math.floor(p.mp), st: Math.floor(p.st), mst: p.maxSt,
+      buffs: p.buffs.map(b => ({ s: b.s, t: +b.t.toFixed(1), ...(b.d && { d: +b.d.toFixed(1) }), ...(b.stats && Object.keys(b.stats).length && { st: b.stats }), ...(b.from && { from: 1 }), ...(b.n && { n: b.n }) })),   // (d, st: the buff bar's full length and what it gives, 30 Nov 2026) hp: Math.ceil(p.hp), mp: Math.floor(p.mp), st: Math.floor(p.st), mst: p.maxSt,
       ...(p.hotHp?.left > 0 && { hpp: Math.round(p.hotHp.left) }), ...(p.hotMp?.left > 0 && { mpp: Math.round(p.hotMp.left) }), ptier: p.ptier };   // hpp/mpp: what potions are still restoring
     const D = p.dg && this.dungeons.get(p.dg); me.dg = D ? { k: D.killed, n: D.total, ph: D.phase, dk: D.key, ...(D.home && { ho: [D.home.x, D.home.z] }), ...(D.ob && { br: D.ob.br, open: Object.keys(D.ob.open), ru: D.ob.runes, mini: D.ob.minis }), ...(D.boss?.bs?.phase && D.boss.hp > 0 && { bp: D.boss.bs.phase, ba: D.boss.armour ? 1 : 0 }) } : null;   // the cave's objective, for the tracker
     const st = this.stashOf(p); if (st && p.stashSent !== st.ver) { p.stashSent = st.ver; me.stash = st.tabs; }   // the whole stash, when it has changed

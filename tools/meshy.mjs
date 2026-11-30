@@ -217,7 +217,7 @@ if (REFINE) for (const id of args) { const sf = path.join(RAW, id, 'state.json')
 const man = JSON.parse(fs.readFileSync(path.resolve(ROOT, process.env.MANIFEST || 'assets/manifest.json'), 'utf8')); // MANIFEST=assets/manifest.month1.json to use another list
 // creatures (wolves, bears): Meshy makes the textured model only; its auto-rig is humanoid-only, so the
 // skeleton and animations are done in Blender
-const all = [...man.characters.map(a => [a, 'character']), ...(man.creatures || []).map(a => [a, 'creature']), ...man.props.map(a => [a, 'prop']), ...(man.weapons || []).map(a => [a, 'prop']), ...(man.archerArmour || []).map(a => [a, 'prop'])].filter(([a]) => !args.length || args.includes(a.id));
+const all = [...man.characters.map(a => [a, 'character']), ...(man.creatures || []).map(a => [a, 'creature']), ...man.props.map(a => [a, 'prop']), ...(man.weapons || []).map(a => [a, 'prop']), ...(man.archerArmour || []).map(a => [a, 'prop']), ...(man.warriorArmour || []).map(a => [a, 'prop'])].filter(([a]) => !args.length || args.includes(a.id));
 fs.mkdirSync(RAW, { recursive: true });
 // one at a time: cheaper plans only allow a single queued task
 for (const [a, k] of all) {

@@ -1,3 +1,4 @@
+import { ACTIVE } from './skills.js';   // (gemFits: a skill's class)
 // Skill gems and gem sockets (20 Nov 2026, the user: "take inspiration from Path of Exile 2 and add skill gems": an item
 // that adds a socket to a skill, two sockets at most, and twelve gems that boost a skill or change how it is used, a big
 // part of a character's build, dropping rarely from creatures and from chests, Rift Stones and dungeon bosses).
@@ -249,7 +250,8 @@ export function gemMods(list, s) {
   return G;
 }
 // does a gem do anything on a skill of that kind (a stat gem: always); a gem's family (null for a stat gem)
-export const gemFits = (id, kind, el, s) => { const D = GEMS[id]; return !!D && (!D.kinds || D.kinds.has(kind)) && !(D.needEl && !el) && (!D.el || D.el === el) && !(D.not && D.not.has(s)) && (!D.skills || !!D.skills[s]); };   // (el: the skill's element, a Potency gem needs one, a reaction gem its own; s: the skill, a signature gem fits one, a reaction gem skips those in `not`)
+// a gem tied to kinds of skill (the arrow and reaction gems) is for the class whose skills those are: an archer's Multiply does nothing on a warrior's sword (30 Nov 2026; ACTIVE read at call time, so the import cycle is safe)
+export const gemFits = (id, kind, el, s) => { const D = GEMS[id]; return !!D && (!D.kinds || (D.kinds.has(kind) && (!s || !ACTIVE[s] || ACTIVE[s].cls === (D.cls || 'archer')))) && !(D.needEl && !el) && (!D.el || D.el === el) && !(D.not && D.not.has(s)) && (!D.skills || !!D.skills[s]); };   // (el: the skill's element, a Potency gem needs one, a reaction gem its own; s: the skill, a signature gem fits one, a reaction gem skips those in `not`)
 export const gemFam = it => GEMS[gemId(it)]?.fam || null;
 const listOf = names => names.length > 2 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names.join(' and ');
 export const gemWhere = id => { const D = GEMS[id], K = D?.kinds; return D?.skills ? listOf(Object.values(D.skills)) + ' only' : D?.el ? `${D.el} skills that hit enemies (not the buffs${D.notText ? ', ' + D.notText : ''})` : K === ARROWS ? 'skills that shoot arrows at enemies' : K === RETURNS ? 'skills that shoot one arrow at an enemy, and the piercing shots' : K === ARROWS_NP ? 'skills that shoot arrows at enemies (not ones that pierce already)' : K === SHOT ? 'skills that fire one arrow at an enemy' : K === ARROW ? 'arrow and area skills (not zones, buffs or the orb)' : D?.needEl ? 'skills with an element (fire, lightning, poison or frost)' : 'any skill'; };

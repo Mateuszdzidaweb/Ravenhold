@@ -1,0 +1,37 @@
+// A weapon's swing trail for the Meshy figures (28 Nov 2026; the code-built hero keeps its own in hero.js): a ribbon from the
+// blade's base to its tip over the last TN frames, additive, bright at the tip and fading with age. tick() runs every frame
+// with the weapon's two marks (the `trail_base` / `trail_tip` empties of the item models) and whether a swing is on; the
+// samples are a fixed ring of vectors, so nothing is allocated per frame. One material for every trail.
+import * as THREE from 'three';
+
+const TN = 14;
+let MAT = null;
+export function makeSwingTrail() {
+  const pos = new Float32Array(TN * 2 * 3), alpha = new Float32Array(TN * 2);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('a', new THREE.BufferAttribute(alpha, 1));
+  const idx = []; for (let i = 0; i < TN - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } geo.setIndex(idx);
+  MAT ||= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uC: { value: new THREE.Color(1.25, 1.05, 0.8) } },
+    vertexShader: 'attribute float a; varying float vA; void main(){ vA = a; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 uC; varying float vA; void main(){ gl_FragColor = vec4(uC * vA, vA); }' });
+  const mesh = new THREE.Mesh(geo, MAT); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 5; mesh.userData.sharedMat = true;
+  const free = Array.from({ length: TN + 1 }, () => [new THREE.Vector3(), new THREE.Vector3(), 0]), live = [];   // newest first
+  let scene = null;
+  return {
+    mesh,
+    // dt; on: a swing is happening now; base / tip: the weapon's marks; shown: the figure is drawn (hidden off screen)
+    tick(dt, on, base, tip, shown, root) {
+      if (!scene && root) { let s = root; while (s.parent) s = s.parent; if (s.isScene) { scene = s; scene.add(mesh); (scene.userData.noAO ||= []).push(mesh); } }
+      if (on && base && tip) { const s = free.length ? free.pop() : live.pop(); base.getWorldPosition(s[0]); tip.getWorldPosition(s[1]); s[2] = 1; live.unshift(s); }
+      for (const s of live) s[2] -= dt * (on ? 3 : 7);
+      while (live.length && (live.length > TN || live[live.length - 1][2] <= 0)) free.push(live.pop());
+      const n = live.length;
+      if (n < 2 || !shown) { mesh.visible = false; return; }
+      for (let i = 0; i < TN; i++) { const s = live[Math.min(i, n - 1)];
+        pos.set([s[0].x, s[0].y, s[0].z], i * 6); pos.set([s[1].x, s[1].y, s[1].z], i * 6 + 3);
+        const a = i < n ? Math.max(0, s[2]) * (1 - i / TN) : 0; alpha[i * 2] = a * 0.1; alpha[i * 2 + 1] = a * 0.75; }
+      mesh.visible = true; geo.attributes.position.needsUpdate = true; geo.attributes.a.needsUpdate = true;
+    },
+    dispose() { scene?.remove(mesh); const L = scene?.userData.noAO; if (L) { const i = L.indexOf(mesh); if (i >= 0) L.splice(i, 1); } geo.dispose(); },
+  };
+}

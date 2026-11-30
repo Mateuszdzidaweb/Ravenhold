@@ -204,3 +204,12 @@ Leave out the IDs to run the whole list. Each asset is resumable: re-running nev
 
 - `player_warrior` (the Dark fantasy warrior class's own figure; `assets/manifest.month1.json`, meshy-7.1, 24,000-triangle target, A-pose with empty hands): a broad bearded fighter in a padded gambeson under a worn leather cuirass with riveted iron shoulder plates, mail at the neck, bracers, a heavy belt, wool trousers and strapped boots. The shape was reviewed untextured (`tools/blender_review.py`, clay) and approved; then textures, the skeleton and 25 library clips in four batches: idle 0, walk 30, run 14, slashes 219 and 97, the charged slash 242, the upward slash 221, the hammer swing 128, the ground slam 127, the jump-and-slam 382, the axe spin 238, the shield push 220, the block 138, the sword shout 101, the taunt 88, the charge 510, hit 178, death 189, drink 342, pick up 276, talk 313, cheer 403, fidgets 336 and 338, and the roll 235 (added after, its own batch). Built with `MANIFEST=assets/manifest.month1.json npm run assets -- player_warrior` into `public/models/player_warrior.glb` (1.9 MB); driven by `src/render/meshy-warrior.js` (docs/warrior-paths.md §5).
 - **Spent:** 110 credits (20 shape, 10 textures, 5 skeleton, 75 animations); balance 522 → 412.
+
+## The warrior's gear (28 Nov 2026)
+
+- The user: nice models for what the warrior wears (sword, helmet and so on), and one-handed weapons with a shield as well as two-handers; budget chosen by the user: weapons and one armour look.
+- Shapes (meshy-7.1, 20 each): `wsword1` (arming sword), `wsword2` (greatsword), `whammer` (war maul), `wshield` (heater shield with a boss and a raven), `war_helmet_r0` (nasal helm), `war_body_r0` (cuirass), `war_gloves_r0` (vambrace and half-gauntlet), `war_boots_r0` (riveted boot); `assets/manifest.month1.json` (`weapons`, new `warriorArmour` list, which `tools/meshy.mjs` now reads). Shown to the user untextured. The first cuirass came out as a whole armoured bust with a helm and arms; made again with a stricter prompt (20) and approved.
+- Textured at the user's word: 8 × 10.
+- Three library clips for his two-handed moves on his rig (#4 Attack, #99 Reaping Swing, #102 Sword Judgment), 3 each, as a fifth batch (`animated_5.glb`); packed with `MANIFEST=assets/manifest.month1.json node tools/build-assets.mjs player_warrior`.
+- Fitted: weapons with `tools/blender_meshy_items.py` (`sword1_m0` ...), armour with `npm run warrior-armour`; icons with `npm run warrior-icons`.
+- **Spent:** 180 (shapes) + 80 (textures) + 9 (clips) = 269 credits; balance 412 → 143.

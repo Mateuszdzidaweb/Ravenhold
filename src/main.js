@@ -620,7 +620,8 @@ function enterGame(o) {   // from the landing page: { name, cls, look, key (gues
       const Q = new URLSearchParams(location.search), tp = /^(-?[\d.]+),(-?[\d.]+)$/.exec(Q.get('tp') || ''), dgq = /^[a-z][a-z0-9_]*$/.test(Q.get('dg') || '') ? Q.get('dg') : null;
       if (dgq) setTimeout(() => net.send({ t: 'dev', c: 'dungeon', k: dgq }), 300);
       if (tp) setTimeout(() => net.send({ t: 'dev', c: 'tp', x: +tp[1], z: +tp[2] }), dgq ? 2500 : 300);
-      if (tp || dgq) history.replaceState(null, '', location.pathname);
+      if (Q.get('kit') === 'gems') setTimeout(() => net.send({ t: 'dev', c: 'gemkit' }), 600);   // ?kit=gems (dev servers): every gem your class's skills can take, and sockets (30 Nov 2026)
+      if (tp || dgq || Q.get('kit')) history.replaceState(null, '', location.pathname);
       if (w?.loaded) { if (myKey) touchChar(myKey, { name: w.name, cls: w.cls, level: w.level }); log(`Welcome back, <b>${esc(w.name)}</b>.`, 'sys'); return; }
       log(FAN ? 'Welcome to Ravenhold. Strange green light flickers beyond the east gate…' : 'Welcome to Ravenhold. The harbourmaster is looking for a sellsword…', 'sys'); },
     onSnap, onMode: (m, msg) => {

@@ -324,7 +324,7 @@ export function makeHero(lookId) {
       const prod = new THREE.TorusGeometry(0.32, 0.016, 6, 16, PI * 0.78); prod.rotateZ(PI * 0.11); add(gear, prod, iron, 0, 0.3, 0.0, PI / 2, 0, 0);
       add(gear, new THREE.TorusGeometry(0.05, 0.008, 4, 10), iron, 0, 0.52, 0, 0, PI / 2, 0); // stirrup
     }
-    const sm = shield ? itemModel('shield', variantOfCode(sq)) : null;
+    const sm = shield ? itemModel('shield', variantOfCode(sq), tierOfCode(sq)) : null;
     if (sm) { sm.traverse(o => { o.userData.shared = true; }); const holder = G(offG, -0.07, 0.02, 0.02); holder.rotation.set(0, -PI / 2, 0); holder.add(sm); }
     else if (shield) { // procedural stand-in while the model loads: heater shield with a painted cross, rim and boss
       const s = new THREE.Shape(); s.moveTo(-0.24, 0.26); s.lineTo(0.24, 0.26); s.quadraticCurveTo(0.25, -0.1, 0, -0.34); s.quadraticCurveTo(-0.25, -0.1, -0.24, 0.26);

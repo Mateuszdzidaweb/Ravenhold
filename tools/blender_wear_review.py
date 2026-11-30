@@ -6,7 +6,8 @@ a = sys.argv[sys.argv.index('--') + 1:]; OUT = a[0]; POSE = a[1] if ':' in a[1] 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 def imp(f):
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f); return [o for o in bpy.data.objects if o not in before]
-body = imp('public/models/player_archer.glb'); arm = next(o for o in body if o.type == 'ARMATURE')
+import os
+body = imp(f"public/models/player_{os.environ.get('BODY', 'archer')}.glb"); arm = next(o for o in body if o.type == 'ARMATURE')   # BODY=warrior: the warrior (28 Nov 2026)
 for f in PIECES:
     objs = imp(f); parm = next((o for o in objs if o.type == 'ARMATURE'), None)
     for o in objs:   # drive the piece with the body's skeleton, as the game does

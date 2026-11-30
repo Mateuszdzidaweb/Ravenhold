@@ -6,8 +6,10 @@ import bpy, bmesh, sys, os, math, json
 from mathutils import Vector, Matrix
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-OUT = os.path.join(ROOT, 'public', 'models', 'items', 'icons', 'archer')
-SPEC = {a['id']: a for a in json.load(open(os.path.join(ROOT, 'assets', 'manifest.month1.json'))).get('archerArmour', [])}
+WHO = os.environ.get('BODY', 'archer')   # 28 Nov 2026: BODY=warrior renders the warrior's pieces (manifest warriorArmour) into icons/warrior
+OUT = os.path.join(ROOT, 'public', 'models', 'items', 'icons', WHO)
+SPEC = {a['id']: a for a in json.load(open(os.path.join(ROOT, 'assets', 'manifest.month1.json'))).get('archerArmour' if WHO == 'archer' else WHO + 'Armour', [])}
+os.makedirs(OUT, exist_ok=True)
 PI = math.pi
 
 for aid in sys.argv[sys.argv.index('--') + 1:]:

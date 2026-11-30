@@ -98,7 +98,7 @@ const TREE_ICON = {
 };
 const KIND_ICON = { single: 'power', fork: 'power', cone: 'power', pierce: 'power', multishot: 'multi', groundAoe: 'explode', zone: 'rain', buff: 'focus', barrage: 'barrage' };
 const BASE_ICON = { ...ICON };
-for (const [id, A] of Object.entries(ACTIVE)) if (A.el) ICON[id] = (TREE_ICON[id] || BASE_ICON[KIND_ICON[A.kind]] || '') + EL_MARK[A.el];
+for (const [id, A] of Object.entries(ACTIVE)) if (A.el) ICON[id] = (TREE_ICON[id] || (A.cls === 'warrior' && BASE_ICON[id]) || BASE_ICON[KIND_ICON[A.kind]] || '') + EL_MARK[A.el];   // (the warrior's tree skills keep their own drawn pictures, with their way's mark; 30 Nov 2026)
 // painted potion bottles (15 Nov 2026, the user's art: public/img/potions/<hp|mp>_<1|2|3>.webp, 128 px, transparent; Dark
 // fantasy only): small = the pear flask, medium = the square bottle, large = the big round flask. Inside the same SVG
 // frame as the drawn icons, so every place that sizes an icon (belt, bag, shop, rewards, tooltips) sizes these too.
@@ -1115,6 +1115,40 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       if (diff.length) next = `<div class="tsep"></div><div class="tnext"><span>${r ? `Next rank (${r + 1})` : 'At rank 1'}</span>${diff.join('<br>')}</div>`; }
     const G = gemsOf(s), gemLine = G === NO_GEMS ? '' : `<div class="tsep"></div><div class="tgem">${(S.me.gems[s] || []).filter(it => it && gemLive(gemId(it))).map(it => `<b style="color:${GEMS[gemId(it)].col}">${esc(itemName(it))} ${gemGradeName(it)}</b>: ${esc(gemDescFor(it, ACTIVE[s], s))}`).join('<br>')}</div>`;   // (what the gem does on this skill)
     return `<div class="tskill"><div class="tn">${A.name}</div><div class="tr">Rank ${r}/${maxRank(s)} · ${Math.round(A.mana * G.mana)} mana${A.cd ? ` · ${+(A.cd * G.cd).toFixed(1)}s cooldown` : ''}</div>${gemLine}<div class="tsep"></div><div class="ta">${A.desc}</div><div class="tb">${now.join(' · ')}</div>${next}</div>`; };   // .tskill: the skill tips' larger text (style.css)
+  // ---- the buff bar (30 Nov 2026, the user: show an active buff's icon at the top of the screen; hovering it says what it gives
+  // and for how long). From me.buffs (sim.js snapshot: s, t left, d its full length, st what it gives, n stacks, from an ally's
+  // Beacon). One tile per buff, made when it starts and dropped when it ends; each snapshot only moves its clock and its text
+  const BUFF_EXTRA = { frenzy: { name: 'Frenzy', img: '/img/items/gem_frenzy.png', desc: 'A Frenzy gem: each hit of the skill stacks attack speed for a few seconds.' },
+    ouro: { name: 'Ouroboros', icon: 'ring', desc: 'The serpent ring: your skills cost no mana while it lasts.' } };
+  const buffBar = document.createElement('div'); buffBar.id = 'buffbar'; document.body.appendChild(buffBar);
+  const BB = { tiles: new Map(), hover: null, ev: null };
+  const buffName = b => ACTIVE[b.s]?.name || BUFF_EXTRA[b.s]?.name || b.s;
+  const buffTipHtml = b => {
+    const A = ACTIVE[b.s], X = BUFF_EXTRA[b.s], lines = Object.entries(b.st || {}).filter(([, v]) => v).map(([k, v]) => STAT_LABEL[k] ? STAT_LABEL[k](v) : `${k} ${v > 0 ? '+' : ''}${v}`);
+    if (A?.leech) lines.push(`Hits heal you for ${Math.round(A.leech * 100)}% of their damage`);
+    if (A?.ward) lines.push('A coat of ice over you');
+    const left = Math.max(0, b.t), full = b.d || BB.tiles.get(b.s)?.max || left;
+    return `<div class="tskill"><div class="tn">${esc(buffName(b))}${b.n > 1 ? ` ×${b.n}` : ''}</div><div class="tr">${left.toFixed(1)} s left${full > left + 0.05 ? ` of ${full.toFixed(0)} s` : ''}${b.from ? ' · from an ally\'s Beacon' : ''}</div>
+      ${lines.length ? `<div class="tsep"></div><div class="tb">${lines.join('<br>')}</div>` : ''}${(A?.desc || X?.desc) ? `<div class="tsep"></div><div class="ta">${A?.desc || X.desc}</div>` : ''}</div>`;
+  };
+  function renderBuffs(list) {
+    list = Array.isArray(list) ? list : []; const seen = new Set();
+    for (const b of list) {
+      seen.add(b.s); let T = BB.tiles.get(b.s);
+      if (!T) { const el = document.createElement('div'); el.className = 'bb2'; const X = BUFF_EXTRA[b.s];
+        el.innerHTML = `<div class="bb2-ic">${ACTIVE[b.s] ? skillIcon(b.s) : X?.img ? `<img src="${X.img}" alt="">` : ui(MI[X?.icon] || MI.star)}</div><i class="bb2-sweep"></i><b class="bb2-n"></b><span class="bb2-t"></span>`;
+        el.addEventListener('pointerenter', e => { BB.hover = b.s; BB.ev = e; const cur = S.me?.buffs?.find(x => x.s === BB.hover); if (cur) showTextTip(buffTipHtml(cur), e); });
+        el.addEventListener('pointermove', e => { BB.ev = e; placeTip(e); });
+        el.addEventListener('pointerleave', () => { BB.hover = null; hideTip(); });
+        buffBar.appendChild(el); T = { el, max: 0 }; BB.tiles.set(b.s, T); }
+      T.max = Math.max(T.max, b.d || b.t); const left = Math.max(0, b.t), frac = T.max > 0 ? Math.min(1, left / T.max) : 1;
+      T.el.style.setProperty('--left', (frac * 360).toFixed(1) + 'deg'); T.el.classList.toggle('ending', left < 3);
+      T.el.querySelector('.bb2-t').textContent = left >= 10 ? Math.round(left) + 's' : left.toFixed(1) + 's';
+      T.el.querySelector('.bb2-n').textContent = b.n > 1 ? b.n : '';
+      if (BB.hover === b.s && BB.ev) showTextTip(buffTipHtml(b), BB.ev);   // the tooltip's clock runs while it's open
+    }
+    for (const [s, T] of BB.tiles) if (!seen.has(s)) { T.el.remove(); BB.tiles.delete(s); if (BB.hover === s) { BB.hover = null; hideTip(); } }
+  }
   function renderSkills() {
     const me = S.me, b = wSk.querySelector('.gwb'); if (!me) return;
     const list = Object.entries(ACTIVE).filter(([, A]) => A.cls === me.cls).sort((a, b2) => a[1].tier - b2[1].tier || a[1].col - b2[1].col);
@@ -1505,7 +1539,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       const full = me.full;
       if (!S.me) S.me = {};
       Object.assign(S.me, me); if ('dawn' in me) S.me.dawnAt = Date.now(); if (!('hunt' in me)) S.me.hunt = null;   // (the bounty board: dawn counts down from here; hunt: where your hunted creature is, only while it lives)
-      if (!('hpp' in me)) S.me.hpp = 0; if (!('mpp' in me)) S.me.mpp = 0;   // the server sends what potions are still restoring only while they are (sim.js snapshot)
+      if (!('hpp' in me)) S.me.hpp = 0; if (!('mpp' in me)) S.me.mpp = 0;
+      if ('buffs' in me) renderBuffs(me.buffs);   // the buff bar at the top of the screen   // the server sends what potions are still restoring only while they are (sim.js snapshot)
       if (full || ('stash' in me && S.vendor?.kind === 'stash')) render();
     },
     winded() { const s = hud?.querySelector('.hb-stam'); if (!s) return; s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); },   // a roll refused: not enough stamina

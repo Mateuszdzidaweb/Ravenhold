@@ -1,7 +1,8 @@
 // Treasure chests, creatures (spawning, levels), test commands (devCmd) and the town portal.
 // Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
 // and they call each other and the rest of it as before.
-import { GEMS, SOCKET_STACK, genGem, genSocket, pickGem } from '../gems.js';
+import { GEMS, SOCKET_STACK, genGem, genSocket, pickGem, gemFits, gemLive, liveGrades } from '../gems.js';
+import { ACTIVE } from '../skills.js';
 import { CHEST_RULES, chestLoot } from '../chests.js';
 import { BOUNTY } from '../bounty.js';
 import { CAVE, DUNGEONS, dungeonOf } from '../dungeon.js';
@@ -95,6 +96,10 @@ export class CreaturesPart {
     else if (m.c === 'item') { let it, n = 0; do { it = genItem(+m.lvl || p.level, { rarity: +m.r || 0, base: m.base, cls: p.cls, leg: m.leg }); } while (m.set && !it.set && ++n < 200); this.addToInv(p, it); p.dirty = true; }   // an item for testing (set: 1 = keep rolling until a set piece; leg: a Legendary's id)
     else if (m.c === 'xp') this.giveXp(p, Math.max(0, +m.n || 0));   // levels, for testing
     else if (m.c === 'gem') { const id = GEMS[m.k] ? m.k : pickGem(); for (let i = 0; i < Math.min(+m.n || 1, 20); i++) this.addToInv(p, genGem(id, +m.g || 1)); p.dirty = true; }   // skill gems for testing: k kind, g grade, n of them
+    else if (m.c === 'gemkit') {   // (30 Nov 2026, the user: every gem a warrior's skills can take, to test them) every gem in play that fits a skill of your class, at every grade in play, and a stack of each socket
+      const mine = Object.entries(ACTIVE).filter(([, A]) => A.cls === p.cls), n = mine.length;
+      for (const id of Object.keys(GEMS)) if (gemLive(id) && mine.some(([s, A]) => gemFits(id, A.kind, A.el, s))) for (const g of liveGrades()) this.addToInv(p, genGem(id, g));
+      this.addToInv(p, genSocket(1, Math.min(n, SOCKET_STACK))); this.addToInv(p, genSocket(2, Math.min(n, SOCKET_STACK))); p.dirty = true; }
     else if (m.c === 'socket') { this.addToInv(p, genSocket(+m.n === 2 ? 2 : 1, Math.min(+m.q || 1, SOCKET_STACK))); p.dirty = true; }   // gem sockets for testing: n 1|2, q how many
     else if (m.c === 'dungeon') { const key = DUNGEONS[m.k] ? m.k : 'glacier', lv = p.level; if (+m.lv) { p.level = Math.max(p.level, +m.lv); this.recalc(p); } this.enterDungeon(p, key); if (+m.lv && lv !== p.level) p.dirty = true; }   // straight into a fresh copy: dungeon [cave|glacier] [lvl]
     else if (m.c === 'room') { const DG = dungeonOf(p.zone), r = DG?.rooms.find(q => q.id === m.r) || DG?.polys?.find(q => q.id === m.r); if (r) Object.assign(p, { x: r.x, z: r.z + Math.min(2, r.r * 0.3), path: [] }); else this.events.push({ e: 'deny', id: p.id, msg: DG ? 'Rooms: ' + [...DG.rooms, ...(DG.polys || [])].map(q => q.id).join(' ') : 'Not in a dungeon' }); }   // room <id>: jump to a room of the dungeon you're in

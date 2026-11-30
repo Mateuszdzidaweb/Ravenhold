@@ -7,11 +7,17 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { THEME } from '../theme.js';
 
-import { MODEL_BASES, ARMOUR_SLOTS, tierOf, variantOf, variantOfCode, tierOfCode, hasModel, itemIconUrl } from '../../shared/item-icons.js';
+import { MODEL_BASES, ARMOUR_SLOTS, MESHY_LOOK, tierOf, variantOf, variantOfCode, tierOfCode, hasModel, itemIconUrl } from '../../shared/item-icons.js';
 export { MODEL_BASES, ARMOUR_SLOTS, tierOf, variantOf, variantOfCode, tierOfCode, hasModel, itemIconUrl };
 // Meshy-made 3D models for some tiers (Dark fantasy only; tools/blender_meshy_items.py): base → model id per tier.
 // Tiers without one keep the Blender look for their variant. (Icons are unaffected.)
-const MESHY_TIERS = { bow: ['bow_m0', 'bow_m1', 'bow_m2', 'bow_m3', 'bow_m4'] };   // all five bow tiers (tiers 4 and 5 added 14 Nov 2026)
+const MESHY_TIERS = { bow: ['bow_m0', 'bow_m1', 'bow_m2', 'bow_m3', 'bow_m4'],   // all five bow tiers (tiers 4 and 5 added 14 Nov 2026)
+  // the warrior's gear (28 Nov 2026, the user: nice models for what he wears): one Meshy look for every tier of a sword, a greatsword,
+  // a maul and a shield (tools/blender_meshy_items.py); the inventory shows the same models (MESHY_LOOK, shared/item-icons.js)
+  sword1: Array(5).fill('sword1_m0'), sword2: Array(5).fill('sword2_m0'), hammer: Array(5).fill('hammer_m0'), shield: Array(5).fill('shield_m0') };
+const WARRIOR_GEAR = ['sword1_m0', 'sword2_m0', 'hammer_m0', 'shield_m0'];
+if (THEME.id === 'dark') Object.assign(MESHY_LOOK, { sword1: 'sword1_m0', sword2: 'sword2_m0', hammer: 'hammer_m0', shield: 'shield_m0',
+  helmet: 'warrior/helmet_r0', body: 'warrior/body_r0', gloves: 'warrior/gloves_r0', boots: 'warrior/boots_r0' });   // the warrior's armour pieces, rendered by tools/blender_archer_icons.py (BODY=warrior)
 const meshyId = (base, tier) => (THEME.id === 'dark' && tier != null ? MESHY_TIERS[base]?.[tier] : null) || null;
 // which icon an item uses: shared/item-icons.js
 
@@ -49,7 +55,7 @@ export function itemModel(base, variant, tier) {
   const src = cache.get(id); if (src) return src.clone(true);
   load(id); return null;
 }
-export function preloadItemModels(list) { for (const [b, v] of list) if (hasModel(b)) load(`${b}_v${v}`); }
+export function preloadItemModels(list) { for (const [b, v] of list) if (hasModel(b)) load(`${b}_v${v}`); if (THEME.id === 'dark') for (const id of WARRIOR_GEAR) load(id); }
 // every item and armour model loaded so far (tools/perf-check.mjs counts their textures and shapes as in use, cached on purpose)
 export function cachedItemModels() { return [...cache.values()]; }
 

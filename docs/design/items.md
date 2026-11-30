@@ -31,7 +31,7 @@ Chests, slots, belts, potions, rarity, affixes, drops, vendors, Uniques, Legenda
     - **The bottles (Dark fantasy):** the user's painted art, `public/img/potions/<hp|mp>_<1|2|3>.webp` (128 px; originals in `assets/potions/`). Small is the pear flask, Medium the square bottle, Large the big round flask. They're used everywhere a potion icon shows (`icon()` in `src/ui/game-ui.js`); the other themes keep the drawn bottles.
     - **Out of potions (16 Nov 2026):** with none of a kind left, its belt button (Q or E) shows the drained bottle of the size you last carried, a red or blue trace in the bottom: `public/img/potions/<hp|mp>_<1|2|3>_empty.webp` (the user's art; originals in `assets/potions/`). It turns back to the full bottle as soon as you have one.
     - **Empty bottles (not used yet):** the same three shapes, empty and transparent, kept for later (an empty flask item, a potion being drunk, crafting): `public/img/potions/empty_<1|2|3>.webp` (128 px, cropped like the full ones), originals in `assets/potions/empty_<1|2|3>.webp`.
-- **Level requirement:** equal to the item's level. Class-specific weapons and shields can't be equipped by the other class. A two-handed weapon moves the shield back to the bag.
+- **Level requirement:** equal to the item's level. Class-specific weapons and shields can't be equipped by the other class. A two-handed weapon moves the shield back to the bag, and (28 Nov 2026) a shield put on over a warrior's two-handed sword or hammer moves that to the bag in turn, so he can switch between a sword and shield and a two-hander either way round; only a full bag refuses. An archer's bow still refuses a shield.
 - **Rarity:**
 
   | Rarity | Base roll | Extra bonuses | Typical share |

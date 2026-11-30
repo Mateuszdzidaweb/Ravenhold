@@ -1,0 +1,40 @@
+{
+ "helmet_r0": {
+  "skinned": true,
+  "parts": [
+   "helmet_0"
+  ],
+  "kb": 202,
+  "v": 1795908624,
+  "src": "war_helmet_r0"
+ },
+ "body_r0": {
+  "skinned": true,
+  "parts": [
+   "body_0"
+  ],
+  "kb": 263,
+  "v": 1795908625,
+  "src": "war_body_r0"
+ },
+ "gloves_r0": {
+  "skinned": true,
+  "parts": [
+   "gloves_0",
+   "gloves_1"
+  ],
+  "kb": 318,
+  "v": 1795908625,
+  "src": "war_gloves_r0"
+ },
+ "boots_r0": {
+  "skinned": true,
+  "parts": [
+   "boots_0",
+   "boots_1"
+  ],
+  "kb": 372,
+  "v": 1795908626,
+  "src": "war_boots_r0"
+ }
+}

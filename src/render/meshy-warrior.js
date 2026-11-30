@@ -6,12 +6,22 @@
 // Clip pieces: [clip, from s, to s] (the clips are long; each move plays a trimmed piece, rescaled to the game's timing)
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MODELS } from './models.js';
 import { addRim } from './hero.js';
 import { itemModel, variantOfCode, tierOfCode, hasModel, onItemModel } from './item-models.js';
 import { makeArmour } from './armour.js';
 import { fitArmourJoints } from './meshy-armour.js';
-import { handVerts, handFrame, curlFingers, polish, hideZones, blobTexture, worldScale, HEAD_SCALE, UPPER, ONESHOT_W, PREMIUM_T, FIDGET_AFTER, AMBIENT, SPINE } from './meshy-hero.js';
+import { makeSwingTrail } from './swing-trail.js';
+import { handVerts, handFrame, curlFingers, polish, premium, hideZones, blobTexture, worldScale, HEAD_SCALE, UPPER, ONESHOT_W, PREMIUM_T, FIDGET_AFTER, AMBIENT, SPINE } from './meshy-hero.js';
+
+// ---- his own armour (28 Nov 2026, the user: nice models for what he wears): Meshy pieces fitted and skinned to his body (tools/blender_archer_armour.py
+// with BODY=warrior → public/models/warrior/<slot>_r0.glb), one look per slot worn at every rarity and tier (the premium pass shows those: the
+// rarity's glow and the tier's wear or polish); a slot without a piece falls back to the shared Blender sets (armour.js). Loaded once, shared by every warrior
+const WARRIOR_SLOTS = ['helmet', 'body', 'gloves', 'boots'];
+const pieceLoader = new GLTFLoader(), pieceCache = new Map(); let pieceIndex = null;
+const warriorIndex = () => (pieceIndex ||= fetch('/models/warrior/index.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : {})).catch(() => ({})));
+const warriorPiece = (key, v) => { if (!pieceCache.has(key)) pieceCache.set(key, pieceLoader.loadAsync(`/models/warrior/${key}.glb${v ? '?v=' + v : ''}`).then(g => g.scene).catch(() => null)); return pieceCache.get(key); };
 
 const PI = Math.PI;
 export const MESHY_WARRIOR = 'player_warrior';
@@ -35,17 +45,62 @@ export const SEG = {   // (clip lengths: slash 1.5 s, slash2 3.17, heavy 2.2, up
   drink: ['drink', 2.0, 4.8],
   pickup: ['pickup', 0.5, 2.6], cheer: ['cheer', 0.0, 1.5], talk: ['talk', 0.2, 2.8], fidget: ['fidget', 0.0, 5.5], fidget2: ['fidget2', 0.0, 4.5],
   roll: ['roll', 0.45, 1.05], rise: ['roll', 1.05, 1.5],   // the dodge roll (its clip comes with the last batch)
+  // two-handed clips (28 Nov 2026; Meshy library #4, #99, #102): plain attacks and skills with a greatsword or a maul, both hands on the haft
+  two: ['two', 0.15, 1.5],             // an overhead two-handed cut (both hands on the grip throughout; the blow at 1.05 s)
+  reap: ['reap', 2.3, 3.45],           // the two-handed sweep of a reaping combo (the blow at 3.2 s)
+  judge: ['judge', 0.3, 1.3],          // a leaping two-handed strike (Heavy Strike with a two-hander; the blow at 0.95 s)
 };
 export const CURL = { RightHand: 0.03, LeftHand: 0.045 };   // bend radius of the fingers, metres: a fist on the grip, half closed on the shield strap
 // where the grip sits in the right fist and how the shield hangs on the left forearm (by eye; metres)
 export const GRIP_TWEAK = [0, 0.01, 0.02], SHIELD_TWEAK = [-0.07, -0.06, 0.02];   // the shield: metres out of the back of the hand (-P), towards the wrist (-Y), along the fingers' row (K)
+// two-handed weapons (28 Nov 2026): whenever the left fist comes within TWO_HAND[0] m of the grip in the right one (a two-handed clip), the
+// weapon turns in the right fist so its haft runs from grip to grip; the hold fades out by TWO_HAND[1] m (one-handed clips leave the left hand free)
+export const TWO_HANDED = new Set(['sword2', 'hammer']), TWO_HAND = [0.5, 0.8];
+// ---- the moves (30 Nov 2026, the user: the warrior's skills looked basic). Each is a run of clip pieces { c: clip, a, e: its
+// start and end in the clip, s, dur }; a piece with `imp` (a share of the piece) is the blow: a hit-stop (`stop` s, the clips
+// held almost still) and a lunge (`lunge` m forward, out on the draw-back and in after the blow). The blows were measured on the
+// model (the right hand's fastest moment): slash 0.40 s, slash2 1.07, heavy 0.90, upslash 0.80, hammer 1.20, slam 1.27,
+// leap 0.80, spin 0.70, bash 0.90, two 0.83, reap 2.60 and 3.37, judge 0.77, cry (the raised sword) 0.87, taunt (the pound) 1.70.
+// Each blow lands when the server's hit does (shared/skills.js windup; 0.25 s for plain attacks and the others)
+const X = (c, a, e, dur, more) => ({ c, a, e, dur, ...more });
+const STRIKE = { stop: 0.06, lunge: 0.25 }, HEAVY = { stop: 0.11, lunge: 0.45 }, SLAM = { stop: 0.13, lunge: 0 };
+export const MOVES = {
+  // plain attacks: a three-blow combo (it starts over 1.4 s after the last swing)
+  combo1: [X('slash', 0.05, 0.40, 0.22, { imp: 1, ...STRIKE }), X('slash', 0.40, 0.85, 0.3)],
+  combo2: [X('slash2', 0.75, 1.07, 0.22, { imp: 1, ...STRIKE }), X('slash2', 1.07, 1.5, 0.3)],
+  combo3: [X('heavy', 0.55, 0.90, 0.24, { imp: 1, stop: 0.09, lunge: 0.4 }), X('heavy', 0.90, 1.45, 0.36)],
+  two1: [X('two', 0.4, 0.83, 0.24, { imp: 1, stop: 0.08, lunge: 0.3 }), X('two', 0.83, 1.4, 0.36)],
+  two2: [X('reap', 2.3, 2.6, 0.22, { imp: 1, ...STRIKE }), X('reap', 2.6, 3.0, 0.3)],
+  two3: [X('reap', 3.05, 3.37, 0.24, { imp: 1, stop: 0.09, lunge: 0.35 }), X('reap', 3.37, 3.9, 0.36)],
+  hammer1: [X('hammer', 0.75, 1.2, 0.25, { imp: 1, stop: 0.09, lunge: 0.3 }), X('hammer', 1.2, 1.5, 0.3)],
+  // the skills
+  heavy: [X('heavy', 0.2, 0.9, 0.4, { imp: 1, ...HEAVY }), X('heavy', 0.9, 1.6, 0.45)],
+  heavyTwo: [X('judge', 0.3, 0.77, 0.4, { imp: 1, ...HEAVY }), X('judge', 0.77, 1.4, 0.45)],
+  heavyHammer: [X('hammer', 0.5, 1.2, 0.4, { imp: 1, ...HEAVY }), X('hammer', 1.2, 1.5, 0.35)],
+  cleave: [X('slash2', 0.75, 1.07, 0.25, { imp: 1, stop: 0.07, lunge: 0.2 }), X('slash2', 1.07, 1.7, 0.4)],
+  cleaveTwo: [X('reap', 2.25, 2.6, 0.25, { imp: 1, stop: 0.07, lunge: 0.2 }), X('reap', 2.6, 3.05, 0.35)],
+  bash: [X('charge', 0.0, 0.25, 0.1), X('bash', 0.55, 0.9, 0.2, { imp: 1, stop: 0.1, lunge: 0.55 }), X('bash', 0.9, 1.5, 0.4)],
+  slam: [X('slam', 0.3, 1.27, 0.45, { imp: 1, ...SLAM }), X('slam', 1.27, 2.0, 0.5)],
+  leap: [X('leap', 0.0, 0.72, 0.55)],
+  land: [X('leap', 0.72, 0.8, 0.05, { imp: 1, ...SLAM }), X('leap', 0.8, 1.6, 0.5)],
+  execute: [X('upslash', 0.25, 0.8, 0.4, { imp: 1, stop: 0.14, lunge: 0.4 }), X('upslash', 0.8, 1.5, 0.45)],
+  executeTwo: [X('two', 0.3, 0.83, 0.4, { imp: 1, stop: 0.14, lunge: 0.4 }), X('two', 0.83, 1.45, 0.45)],
+  warcry: [X('taunt', 1.45, 2.05, 0.4), X('cry', 0.45, 0.87, 0.3, { imp: 1, stop: 0.05 }), X('cry', 0.87, 1.7, 0.6)],
+  berserk: [X('taunt', 1.3, 2.7, 0.75), X('cry', 0.45, 0.87, 0.3, { imp: 1, stop: 0.08 }), X('cry', 0.87, 1.9, 0.7)],
+  wall: [X('block', 0.15, 0.77, 0.3, { imp: 1, stop: 0.05 }), X('block', 0.77, 1.7, 0.75)],
+  riposte: [X('block', 0.15, 0.77, 0.28), X('slash', 0.1, 0.40, 0.18, { imp: 1, ...STRIKE }), X('slash', 0.40, 0.9, 0.35)],
+  unbreakable: [X('taunt', 1.55, 2.0, 0.3), X('block', 0.15, 0.77, 0.3, { imp: 1, stop: 0.08 }), X('block', 0.77, 1.8, 0.8)],
+  charge: [X('charge', 0.0, 0.53, 0.25), X('charge', 0.0, 0.53, 0.25)],
+  chargeHit: [X('bash', 0.75, 0.9, 0.06, { imp: 1, stop: 0.12, lunge: 0.3 }), X('bash', 0.9, 1.5, 0.4)],
+};
+const spins = n => [...Array(n)].map((_, i) => X('spin', 0.45, 1.05, 0.25, { imp: 0.42, stop: 0.04, lunge: 0 })).concat([X('spin', 1.05, 1.9, 0.35)]);   // Whirlwind: a spin for each of its hits, 0.25 s apart, the blade passing ahead at each
 
 const prepared = new WeakMap();
 // trimmed clips, shared by every warrior on screen; his hands closed once on the geometry
 function prepare(m) {
   if (prepared.has(m)) return prepared.get(m);
   const src = Object.fromEntries(m.gltf.animations.map(c => [c.name, c]));
-  for (const n of ['roll', 'death', 'charge', 'leap']) {   // moves that travel across the floor: the game moves him, so the hips stay put
+  for (const n of ['roll', 'death', 'charge', 'leap', 'judge', 'reap']) {   // moves that travel across the floor: the game moves him, so the hips stay put
     const t = src[n]?.tracks.find(t => t.name === 'Hips.position'); if (!t) continue;
     const v = t.values; for (let i = 3; i < v.length; i += 3) { v[i] = v[0]; v[i + 2] = v[2]; }
   }
@@ -112,8 +167,15 @@ export function makeMeshyWarrior(lookId) {
   let seq = null, segI = 0, segT = 0, cur = null, seqStart = 0, clock = 0, upperOnly = false;
   const fadeBase = n => { const next = A[n]; if (!next || base === next) return; next.reset().setEffectiveWeight(1).fadeIn(0.22).play(); if (base) base.fadeOut(0.22); base = next; };
   fadeBase('idle');
+  // a clip piece of a move, cut once and shared by every warrior on screen (upper: the upper body only, while he walks)
+  const pieceOf = (s, upper) => { const K = (upper ? 'u:' : 'f:') + s.c + ':' + s.a + ':' + s.e, C = P.cut ||= {}; if (K in C) return C[K];
+    const src = P.src[s.c]; if (!src) return (C[K] = null);
+    const c = THREE.AnimationUtils.subclip(src, K, Math.round(s.a * 30), Math.max(Math.round(s.a * 30) + 1, Math.round(Math.min(s.e, src.duration) * 30)), 30);
+    if (upper) c.tracks = c.tracks.filter(t => UPPER.test(t.name)); return (C[K] = c); };
+  const fx = { stop: 0, lunge: 0, lungeT: 0, lungeIn: 0, out: 0 };   // the blow's hit-stop and lunge
   function startSeg() {
-    const s = seq[segI], clip = (upperOnly ? P.upper : P.full)[s.seg]; if (!clip) { endSeq(); return; }
+    const s = seq[segI], clip = s.c ? pieceOf(s, upperOnly) : (upperOnly ? P.upper : P.full)[s.seg]; if (!clip) { endSeq(); return; }
+    s.hit = false; if (s.lunge && !upperOnly) { fx.lunge = s.lunge; fx.lungeT = 0; fx.lungeIn = s.dur * (s.imp ?? 1); }
     const a = mixer.clipAction(clip); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true;
     a.timeScale = clip.duration / Math.max(0.05, s.dur); a.setEffectiveWeight(ONESHOT_W).fadeIn(segI ? 0.06 : 0.1).play();
     if (cur && cur !== a) cur.fadeOut(0.08);
@@ -122,31 +184,56 @@ export function makeMeshyWarrior(lookId) {
   function endSeq(fade = 0.22) { if (cur) cur.fadeOut(fade); cur = null; seq = null; }
   function play(list, kind) {
     if (state.dead) return true;
-    if (!list.some(s => (P.full[s.seg]))) return false;   // (a clip the model doesn't have)
+    if (!list.some(s => s.c ? !!P.src[s.c] : !!P.full[s.seg])) return false;   // (a clip the model doesn't have)
     const ambient = AMBIENT.has(kind);
-    upperOnly = kind !== 'roll' && kind !== 'charge' && kind !== 'leap' && speedS > 0.4; seq = list; segI = 0; seqStart = clock; seq.kind = kind; startSeg(); if (!ambient) state.combat = 4; idleT = 0; return true;
+    upperOnly = !['roll', 'charge', 'leap', 'land', 'chargeHit', 'slam'].includes(kind) && speedS > 0.4; seq = list; segI = 0; seqStart = clock; seq.kind = kind; startSeg(); if (!ambient) state.combat = 4; idleT = 0; return true;
   }
-  const swing = (dur = 0.45) => { swingN++; const seg = api.weapon === 'hammer' ? 'hammer' : swingN & 1 ? 'slash' : 'slash2'; return play([{ seg, dur: Math.max(0.3, dur) }], 'swing'); };
+  // plain blows: a sword and shield alternate the two slashes; a greatsword the overhead cut and the sweep; a maul its swing and the cut
+  const has = seg => !!P.full[seg];
+  // plain attacks: a three-blow combo for a sword (slash, backslash, a heavy finisher), two cuts and a reaping finisher for a greatsword,
+  // the hammer's swing for a maul; it starts over when he hasn't swung for 1.4 s
+  let comboN = 0, lastSwing = -9;
+  const swing = () => { const w = api.weapon; comboN = clock - lastSwing > 1.4 ? 0 : (comboN + 1) % 3; lastSwing = clock; swingN++;
+    const k = w === 'hammer' ? (comboN === 2 && has('two') ? 'two1' : 'hammer1') : w === 'sword2' && has('two') && has('reap') ? ['two1', 'two2', 'two3'][comboN] : ['combo1', 'combo2', 'combo3'][comboN];
+    return play(MOVES[k], 'swing'); };
 
   // ---- weapons and the shield
   let held = null;
+  // the swing trail (swing-trail.js): drawn between the weapon's trail marks through the striking part of a blow
+  const marks = { base: null, tip: null }, trail = makeSwingTrail(), STRIKE = new Set(['swing', 'heavy', 'cleave', 'upslash', 'spin']);
   function buildWeapon(kind, shield, wq, sq, wl) {
     for (const g of [mainG, offG]) for (const c of [...g.children]) { g.remove(c); c.traverse?.(o => { if (!o.userData.shared) o.geometry?.dispose(); }); }
-    held = null;
+    held = null; marks.base = marks.tip = null;
     const wm = kind && kind !== 'bow' && kind !== 'crossbow' ? itemModel(kind, variantOfCode(wq), tierOfCode(wq)) : null;
     if (wm) { wm.traverse(o => { o.userData.shared = true; }); const g = new THREE.Group(); mainG.add(g); g.add(wm);
       if (P.hands.RightHand) { const gp = gripPose(P.hands.RightHand); g.position.copy(gp.pos); g.quaternion.copy(gp.quat); } else g.rotation.set(PI / 2 - 0.2, 0, 0);
-      held = { g, kind }; }
-    const sm = shield ? itemModel('shield', variantOfCode(sq)) : null;
+      held = { g, kind, pos: g.position.clone(), q: g.quaternion.clone(), two: TWO_HANDED.has(kind) && !!P.hands.LeftHand && !!P.hands.RightHand };
+      marks.base = wm.getObjectByName('trail_base') || null; marks.tip = wm.getObjectByName('trail_tip') || null; }
+    const sm = shield ? itemModel('shield', variantOfCode(sq), tierOfCode(sq)) : null;
     if (sm) { sm.traverse(o => { o.userData.shared = true; }); const g = new THREE.Group(); offG.add(g); g.add(sm);
       if (P.hands.LeftHand) { const sp = shieldPose(P.hands.LeftHand); g.position.copy(sp.pos); g.quaternion.copy(sp.quat); } else { g.position.set(-0.07, 0.02, 0.02); g.rotation.set(0, -PI / 2, 0); } }
     api.weapon = kind; api.shield = !!shield; api.wq = wq; api.sq = sq; api.wl = wl || null;
     api.modelled = (!kind || !hasModel(kind) || !!wm) && (!shield || !!sm);
   }
 
+  // the two-hand hold (TWO_HAND above): the left fist's hollow in the left holder's metres, the right grip in the right holder's; scratch vectors
+  const LGRIP = P.hands.LeftHand ? (({ F, y0, unit, P: Pn }) => new THREE.Vector3(F.x, y0, F.z).multiplyScalar(unit).addScaledVector(Pn, CURL.LeftHand))(P.hands.LeftHand) : null;
+  const lw = new THREE.Vector3(), rw = new THREE.Vector3(), dirL = new THREE.Vector3(), yL = new THREE.Vector3(), inv = new THREE.Matrix4(), qA = new THREE.Quaternion(), qT = new THREE.Quaternion();
+  function twoHandHold() {
+    mainG.updateWorldMatrix(true, false); offG.updateWorldMatrix(true, false);
+    lw.copy(LGRIP).applyMatrix4(offG.matrixWorld); rw.copy(held.pos).applyMatrix4(mainG.matrixWorld);
+    const d = lw.distanceTo(rw); let w = 1 - THREE.MathUtils.smoothstep(d, TWO_HAND[0], TWO_HAND[1]);
+    dirL.copy(lw).applyMatrix4(inv.copy(mainG.matrixWorld).invert()).sub(held.pos).normalize();   // grip to grip, in the right holder's frame
+    yL.set(0, 1, 0).applyQuaternion(held.q);                                                      // the weapon's length as the fist holds it
+    if (dirL.dot(yL) < 0.2) w = 0;                                                                // the left hand behind the pommel: not a hold
+    if (w <= 0) { held.g.quaternion.copy(held.q); return; }
+    qT.copy(held.q).premultiply(qA.setFromUnitVectors(yL, dirL));
+    held.g.quaternion.copy(held.q).slerp(qT, w);
+  }
+
   const api = {
     root, body, mats, state, weapon: null, shield: false, skinned: true, meshy: true, onStep: null, bowFx: null, bowPos: new THREE.Vector3(),
-    swing() { return swing(0.45); },
+    swing() { return swing(); },
     play(name, dur) {
       if (name === 'roll') return play([{ seg: 'roll', dur: (dur || 0.42) * 1.12 }, { seg: 'rise', dur: 0.26 }], 'roll');
       if (name === 'drink') return play([{ seg: 'drink', dur: dur || 1.4 }], 'drink');
@@ -159,19 +246,12 @@ export function makeMeshyWarrior(lookId) {
       if (name === 'hit') return play([{ seg: 'hit', dur: 0.6 }], 'hit');
       return false;
     },
-    skill(name) {
-      if (name === 'heavy') return play([{ seg: api.weapon === 'hammer' ? 'hammer' : 'heavy', dur: 0.7 }], 'heavy');
-      if (name === 'cleave') return play([{ seg: 'slash2', dur: 0.55 }], 'cleave');
-      if (name === 'bash') return play([{ seg: 'bash', dur: 0.55 }], 'bash');
-      if (name === 'slam') return play([{ seg: 'slam', dur: 0.95 }], 'slam');
-      if (name === 'leap') return play([{ seg: 'leapUp', dur: 0.55 }], 'leap');
-      if (name === 'land') return play([{ seg: 'leapDown', dur: 0.5 }], 'land');
-      if (name === 'block') return play([{ seg: 'block', dur: 0.9 }], 'block');
-      if (name === 'taunt') return play([{ seg: 'taunt', dur: 1.0 }], 'taunt');
-      if (name === 'charge') return play([{ seg: 'charge', dur: 0.5 }], 'charge');
-      if (name === 'upslash') return play([{ seg: 'upslash', dur: 0.7 }], 'upslash');
-      if (name === 'spin') return play([{ seg: 'spin', dur: 0.85 }], 'spin');
-      return false;
+    skill(name, n) {
+      const two = TWO_HANDED.has(api.weapon), hammer = api.weapon === 'hammer';
+      const M = { heavy: hammer ? 'heavyHammer' : two && has('judge') ? 'heavyTwo' : 'heavy', cleave: two && has('reap') ? 'cleaveTwo' : 'cleave', execute: two && has('two') ? 'executeTwo' : 'execute',
+        upslash: two && has('two') ? 'executeTwo' : 'execute', block: 'wall' }[name] || name;
+      if (name === 'whirl' || name === 'spin') return play(spins(Math.max(1, n | 0 || 3)), 'whirl');
+      return MOVES[M] ? play(MOVES[M], name) : false;
     },
     handR(out) { return rHand ? rHand.getWorldPosition(out) : null; },
     stringPts() { return false; },
@@ -186,7 +266,26 @@ export function makeMeshyWarrior(lookId) {
     setWard() {},
     setLift(y) { state.lift = y; },
     setGear(kind, shield, wq = 0, sq = 0, wl = null) { if (kind !== api.weapon || !!shield !== api.shield || (wq | 0) !== (api.wq | 0) || (sq | 0) !== (api.sq | 0) || (wl || null) !== api.wl) buildWeapon(kind, shield, wq | 0, sq | 0, wl || null); },
-    setArmour(ar) { armour.set(ar); hideU.value.set(ar?.[1] ? 1 : 0, ar?.[0] ? 1 : 0, ar?.[3] ? 1 : 0); for (const mm of mats) addRim(mm); api.legendary = (ar || []).some(v => v && (v - 1) % 4 === 3); },   // (ar: helmet, body, gloves, boots)
+    // worn armour (ar: helmet, body, gloves, boots, each tier * 4 + rarity + 1): his own Meshy piece where the slot has one, the shared Blender set otherwise;
+    // his chest, hair and shins stop drawing under a body piece, a helm and boots (hideU, the zones of meshy-armour.js)
+    setArmour(ar) {
+      const key = String(ar || ''); if (key === wornKey) return; wornKey = key; lastAr = ar;
+      const rest = [...(ar || [0, 0, 0, 0])];
+      WARRIOR_SLOTS.forEach((slot, i) => {
+        const v = (ar && ar[i]) | 0, pk = v && pieceIdx?.[slot + '_r0'] ? slot + '_r0' : null;
+        if (pk) rest[i] = 0;
+        if ((worn[slot]?.key ?? null) === pk && (!pk || worn[slot].v === v)) return;   // the same piece at the same rarity and tier
+        for (const o of worn[slot]?.objs || []) { o.parent?.remove(o); o.traverse(m => { if (m.isMesh) { const k = mats.indexOf(m.material); if (k >= 0) mats.splice(k, 1); } }); }
+        worn[slot] = { key: pk, v, objs: [] };
+        if (pk) warriorPiece(pk, pieceIdx[pk].v).then(scene => {
+          if (!scene || worn[slot].key !== pk || worn[slot].v !== v) return;
+          worn[slot].objs = fit.wear(slot, scene);
+          if (slot === 'gloves') for (const o of worn[slot].objs) for (const [n, b] of [['LeftHand', lHand], ['RightHand', rHand]]) if (b && P.hands[n]) curlFingers(o, b, P.hands[n], CURL[n]);
+          for (const o of worn[slot].objs) o.traverse(m => { if (m.isMesh) { m.material = addRim(premium(polish(m.material.clone()), (v - 1) % 4, Math.floor((v - 1) / 4))); m.material.side = THREE.DoubleSide; m.material.emissiveMap = null; m.material.emissive?.setRGB(0, 0, 0); mats.push(m.material); } });   // own copies: hit flashes stay on this warrior
+        });
+      });
+      armour.set(rest); hideU.value.set(ar?.[1] ? 1 : 0, ar?.[0] ? 1 : 0, ar?.[3] ? 1 : 0); for (const mm of mats) addRim(mm); api.legendary = (ar || []).some(v => v && (v - 1) % 4 === 3);
+    },
     cutRoll() { if (seq?.kind === 'roll' && clock - seqStart > 0.3) endSeq(0.1); },
     update(dt, speed) {
       dt = Math.max(1e-4, Math.min(dt || 0, 0.05)); clock += dt;
@@ -200,7 +299,12 @@ export function makeMeshyWarrior(lookId) {
         const g = gait === 'run' ? A.run : gait === 'walk' ? A.walk : null;
         if (g && api.onStep) { const ph = Math.floor(g.time / g.getClip().duration * 2); if (ph !== api._ph) { api._ph = ph; api.onStep(ph & 1); } }
       }
-      if (seq) { segT += dt; if (segT >= seq[segI].dur) { segI++; if (segI < seq.length) startSeg(); else endSeq(); } }
+      if (seq) { segT += dt; const s = seq[segI];
+        if (s.imp != null && !s.hit && segT >= s.dur * s.imp) { s.hit = true; fx.stop = s.stop || 0; api.onBlow?.(seq.kind); }   // the blow: a hit-stop
+        if (segT >= s.dur) { segI++; if (segI < seq.length) startSeg(); else endSeq(); } }
+      // the lunge: out over the draw-back to the blow, held through the hit-stop, back over 0.3 s (along his facing; the game keeps his real place)
+      if (fx.lunge) { fx.lungeT += dt; const k = fx.lungeT < fx.lungeIn ? fx.lungeT / Math.max(0.01, fx.lungeIn) : Math.max(0, 1 - (fx.lungeT - fx.lungeIn - fx.stop) / 0.3);
+        fx.out = fx.lunge * (k < 1 && fx.lungeT < fx.lungeIn ? k * k * (3 - 2 * k) : Math.min(1, k)); if (fx.lungeT > fx.lungeIn + fx.stop + 0.3) { fx.lunge = 0; fx.out = 0; } }
       if (seq && AMBIENT.has(seq.kind) && !upperOnly && speedS > 0.8 && clock - seqStart > 0.1) endSeq(0.15);
       if (!seq && !state.dead && gait === 'idle' && state.combat <= 0 && !state.sit) { idleT += dt;
         if (idleT > fidgetAt) { idleT = 0; fidgetAt = FIDGET_AFTER[0] + Math.random() * (FIDGET_AFTER[1] - FIDGET_AFTER[0]); const two = Math.random() < 0.5; play([{ seg: two ? 'fidget2' : 'fidget', dur: two ? 4.5 : 5.5 }], 'fidget'); } }
@@ -208,13 +312,18 @@ export function makeMeshyWarrior(lookId) {
       body.position.y = -m.minY * m.scale + state.lift;
       body.rotation.y = m.yaw || 0;
       if (hitT > 0) { hitT -= dt; for (const mm of mats) mm.emissive?.setRGB(Math.max(0, hitT) * 3, 0, 0); }
-      mixer.update(dt);
+      if (fx.stop > 0) { fx.stop -= dt; mixer.update(dt * 0.06); } else mixer.update(dt);   // a hit-stop: the clips all but still for a few frames
+      body.position.z = fx.out;
+      if (held?.two && !state.dead) twoHandHold();
+      trail.tick(dt, !!(seq && STRIKE.has(seq.kind) && segT > seq[segI].dur * 0.2 && marks.base && marks.tip && !state.dead), marks.base, marks.tip, root.visible !== false, root);
       if (headBone) headBone.scale.setScalar(HEAD_SCALE);
       PREMIUM_T.value = performance.now() * 0.001;
     },
   };
   const fit = fitArmourJoints(root, body);
   const armour = makeArmour({ ...fit, allMats: mats });
+  const worn = {}; let wornKey = null, lastAr = null, pieceIdx = null;
+  warriorIndex().then(i => { pieceIdx = i; if (lastAr) { wornKey = null; api.setArmour(lastAr); } });   // dress him in his own pieces once the index is in
   onItemModel(() => { if (api.modelled === false) buildWeapon(api.weapon, api.shield, api.wq, api.sq, api.wl); });
   api.debug = { mixer, P, A, rHand, lHand, mainG, offG, held: () => held };
   return api;

@@ -14,13 +14,18 @@ RAW, OUT = os.path.join(ROOT, 'assets', 'raw'), os.path.join(ROOT, 'public', 'mo
 # origin two sevenths along from the butt (where the hand holds it, as tools/blender_items.py builds them); anything
 # sticking out sideways from the rear of the stock (a stray crank) is cut off; no string empties (the string is modelled).
 ITEMS = {'bow_m0': ('bow_t0', 1.0), 'bow_m1': ('bow_t1', 1.15), 'bow_m2': ('bow_t2', 1.4), 'bow_m3': ('bow_t3', 1.2), 'bow_m4': ('bow_t4', 1.35),
-         'crossbow_v0': ('crossbow_t0', 0.7, 'crossbow'), 'crossbow_v1': ('crossbow_t1', 0.8, 'crossbow'), 'crossbow_v2': ('crossbow_t2', 0.9, 'crossbow')}
+         'crossbow_v0': ('crossbow_t0', 0.7, 'crossbow'), 'crossbow_v1': ('crossbow_t1', 0.8, 'crossbow'), 'crossbow_v2': ('crossbow_t2', 0.9, 'crossbow'),
+         # the warrior's Meshy gear (28 Nov 2026), one look for every tier: swords point up (+Y) with the grip at the origin under the
+         # cross-guard, the maul's head up with the lower hand's grip at the origin, the shield's face toward the game's +Z with the
+         # origin on its back where the arm holds it; swords and the maul carry trail_base / trail_tip empties for the swing trail
+         'sword1_m0': ('wsword1', 0.95, 'sword'), 'sword2_m0': ('wsword2', 1.5, 'sword'), 'hammer_m0': ('whammer', 1.3, 'hammer'), 'shield_m0': ('wshield', 0.78, 'shield')}
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 ONLY = set(argv)
+SHIELD_FRONT_MINUS_Y = {'shield_m0'}   # shields whose face already lies on -Y as imported (wshield: its convex face, boss and emblem; checked on the icon)
 os.makedirs(os.path.join(OUT, 'icons'), exist_ok=True)
 
 
-def prepare(src, length, kind='bow'):
+def prepare(src, length, kind='bow', iid=''):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=src)
     ms = [o for o in bpy.context.scene.objects if o.type == 'MESH']
@@ -96,6 +101,44 @@ def prepare(src, length, kind='bow'):
         for img in bpy.data.images:
             if img.size[0] > 1024: img.scale(1024, 1024)
         return ob
+    if kind in ('sword', 'hammer', 'shield'):
+        P = [v.co for v in bm.verts]; zmin, zmax = min(p.z for p in P), max(p.z for p in P)
+        slab = lambda z0, z1: [p for p in P if z0 <= p.z < z1]
+        ext = lambda pts, k: (max(q[k] for q in pts) - min(q[k] for q in pts)) if len(pts) > 2 else 0.0
+        lo, hi = slab(zmin, zmin + 0.06 * length), slab(zmax - 0.06 * length, zmax)
+        # which end goes up: a sword's point (the narrow end), a maul's head (the wide, heavy end), a heater shield's wide top
+        narrow_lo = ext(lo, 0) + ext(lo, 1) < ext(hi, 0) + ext(hi, 1)
+        if (kind == 'sword' and narrow_lo) or (kind != 'sword' and not narrow_lo):
+            bmesh.ops.transform(bm, matrix=Matrix.Rotation(math.pi, 4, 'X'), verts=bm.verts); P = [v.co for v in bm.verts]; zmin, zmax = -zmax, -zmin
+        if kind == 'shield':
+            # the front (the boss, the rim, the rivets) carries far more vertices off the face plane than the back's few straps, even
+            # when a strap sticks out further: the busier side goes to -Y (the game's +Z, out of the back of the hand)
+            ys = sorted(p.y for p in P); med = ys[len(ys) // 2]
+            # the two sides carry about as many vertices and a strap can stand out as far as the boss, so no rule tells the front
+            # reliably: it's listed per shield (SHIELD_FRONT_MINUS_Y), checked on the icon, which shows the -Y side
+            if iid not in SHIELD_FRONT_MINUS_Y: bmesh.ops.transform(bm, matrix=Matrix.Rotation(math.pi, 4, 'Z'), verts=bm.verts); P = [v.co for v in bm.verts]; ys = sorted(p.y for p in P)
+            # origin: the middle of the shield, on its back plane (the arm holds it there)
+            back = ys[int(len(ys) * 0.8)]
+            bmesh.ops.translate(bm, vec=Vector((-(max(p.x for p in P) + min(p.x for p in P)) / 2, -back, -(zmin + zmax) / 2)), verts=bm.verts)
+        else:
+            if kind == 'sword':
+                # the cross-guard is the widest slab of the lower third; one hand grips just under it, a greatsword's lower hand further down
+                best, gz = 0.0, zmin + 0.2 * length
+                for i in range(14):
+                    z0 = zmin + i * 0.025 * length; w = ext(slab(z0, z0 + 0.025 * length), 0)
+                    if w > best: best, gz = w, z0 + 0.0125 * length
+                gripz = gz - (0.13 if length > 1.2 else 0.08)
+            else: gripz = zmin + 0.18 * length   # the maul: the lower hand near the butt
+            core = slab(gripz - 0.04 * length, gripz + 0.04 * length) or P
+            bmesh.ops.translate(bm, vec=Vector((-sum(p.x for p in core) / len(core), -sum(p.y for p in core) / len(core), -gripz)), verts=bm.verts)
+        bm.normal_update(); bm.to_mesh(ob.data); bm.free(); ob.data.update()
+        if kind != 'shield':
+            P = [v.co for v in ob.data.vertices]; top = max(p.z for p in P)
+            for name, z in (('trail_base', max(0.16, length * 0.22)), ('trail_tip', top - 0.04)):
+                e = bpy.data.objects.new(name, None); e.location = (0, 0, z); bpy.context.scene.collection.objects.link(e); e.parent = ob
+        for img in bpy.data.images:   # held gear is small on screen: 512 px (PERFORMANCE.md)
+            if img.size[0] > 512: img.scale(512, 512)
+        return ob
     P = [v.co for v in bm.verts]; h = length / 2
     grip = [p for p in P if abs(p.z) < 0.08 * length]; tips = [p for p in P if abs(p.z) > 0.42 * length]
     gx = sum(p.x for p in grip) / len(grip); gy = sum(p.y for p in grip) / len(grip); tx = sum(p.x for p in tips) / len(tips)
@@ -114,14 +157,16 @@ def prepare(src, length, kind='bow'):
     return ob
 
 
-def render_icon(ob, path):
+def render_icon(ob, path, kind='bow'):
     # the same look as tools/blender_items.py's icons: diagonal, warm key light, cool rim, transparent
     s = bpy.context.scene
     s.render.engine = 'BLENDER_EEVEE'; s.render.resolution_x = s.render.resolution_y = 128; s.render.film_transparent = True
     s.view_settings.view_transform = 'Standard'; s.view_settings.exposure = 0.35
     w = bpy.data.worlds.new('w'); w.use_nodes = True; w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.42, 0.43, 0.47, 1); s.world = w
     PI = math.pi
-    if len(ob.children) >= 2:   # a bow: a string for the picture only (in the game it's drawn live)
+    if kind == 'shield': pose = Matrix.Identity(4)   # a shield faces the camera
+    elif kind in ('sword', 'hammer'): pose = Matrix.Rotation(-PI / 4, 4, 'Y')   # long items run diagonally, like tools/blender_items.py
+    elif len(ob.children) >= 2:   # a bow: a string for the picture only (in the game it's drawn live)
         a, b = ob.children[0].location, ob.children[1].location
         bpy.ops.mesh.primitive_cylinder_add(radius=0.004, depth=(a - b).length, location=(a + b) / 2)
         st = bpy.context.active_object; st.rotation_euler = (b - a).to_track_quat('Z', 'Y').to_euler(); st.parent = ob
@@ -144,10 +189,10 @@ def render_icon(ob, path):
 for iid, spec in ITEMS.items():
     asset, length, kind = (spec + ('bow',))[:3]
     if ONLY and iid not in ONLY: continue
-    ob = prepare(os.path.join(RAW, asset, 'model.glb'), length, kind)
+    ob = prepare(os.path.join(RAW, asset, 'model.glb'), length, kind, iid)
     ob.name = iid
     path = os.path.join(OUT, iid + '.glb')
     bpy.ops.object.select_all(action='DESELECT')
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, export_image_format='JPEG', export_jpeg_quality=85)
-    render_icon(ob, os.path.join(OUT, 'icons', iid + '.png'))
+    render_icon(ob, os.path.join(OUT, 'icons', iid + '.png'), kind)
     print('ITEM', iid, len(ob.data.polygons), 'faces', os.path.getsize(path) // 1024, 'KB')

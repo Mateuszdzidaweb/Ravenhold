@@ -139,6 +139,17 @@ A new dungeon costs like the old ones in proportion to its size and creatures: t
 - **The fix is in the check.** `npm run perf` now judges a leak by what the renderer holds that nothing in the scene refers to any more (textures: every material's maps, shader uniforms, skinned figures' bone textures, shadow maps, the sky; geometries: every object's), and prints the raw counts, the creatures in range and the skinned figures beside it. The same budgets apply to that growth (≤ 20 textures, ≤ 40 geometries from 30 s to the end). A real leak (a finished effect that keeps its texture, a creature removed without `dispose()`) grows the unused count; creatures arriving don't, and neither does a cached model drawn for the first time (only what has been sent to the card is subtracted). What's left is the renderer's own working set, about 26 textures (the post-processing targets and the like) and the effects' few one-off textures (the level-up pillar's gradient), so only its growth means anything.
 - When a creature view goes, `removeView` (`src/main.js`) frees its hit box and calls the figure's `dispose()` (`src/render/models.js`), which frees the skeleton's bone texture. Checked by walking the hero back to town after such a run: creatures in range 129 → 7 in 45 s, their bone textures 63 → 27, textures in all 228 → 196; what stayed is the model caches (every wolf kind's maps, a chest's, the dropped gloves') and the warm-up's effect textures, kept on purpose.
 
+**The warrior's gear, two-handed moves and skill effects (28 Nov 2026; [warrior-paths.md](docs/warrior-paths.md) §5, [effects.md](docs/design/effects.md)).** Eight Meshy models (weapons and shield 4,000-6,000 triangles, armour thinned to 45-60% before fitting; textures 512 px, 200-380 KB a file, loaded once and shared), three more clips on the warrior (his file 1,861 → 2,020 KB), a two-hand hold that turns the weapon once a frame (a few vector operations, no allocations), a swing trail of 14 samples kept in a fixed ring (no allocations), and the skill effects built from shared shapes, one material each, no lights.
+- **The effects alone**, every one fired four times a second for 40 s in the test browser: frames at full speed 1.68-1.85 ms with them against 1.88 ms without; their update 0.04 ms a frame; afterwards nothing left running and the counts flat.
+- **`npm run perf`, old code (a worktree of c6a4fec on a second test server) against new, alternating** (frame at full speed with the shadow redraw, town / fighting; GPU busy town / fighting):
+
+| Run | Old | New |
+|---|---|---|
+| Warrior | 1.78 / 3.19 ms; 10.69 / 12.06 ms | 1.96 / 2.81 ms; 11.04 / 11.21 ms, every budget passed |
+| Archer, three pairs | 1.93 / 2.92, 1.91 / 2.87, 1.84 / 2.80 ms | 1.91 / 3.37 (an extra player in town that run), 1.95 / 2.94, 1.91 / 2.90 ms |
+
+  No difference beyond noise. The leak checks were flat on every run (textures nothing uses 27 → 28, geometries 7-15, steady). GPU busy read over 12 ms on four old and two new archer runs, and the last pair (old and new) read 2.6 GB for the test browser (budget 2.5) where the earlier runs read 1.7-2.1: the machine, not the change.
+
 **Reading the numbers.** At 60 fps the Mac's graphics chip slows its clock to save power, so the GPU timer's "busy" time stretches. It tells you about heat, but it can't show what a frame costs; frames with less work can even read slower. To compare changes, use **frame at full speed**: frames drawn back to back, so the chip runs flat out.
 
 Where the time goes at 1440×900:

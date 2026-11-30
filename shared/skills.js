@@ -2,7 +2,7 @@
 import { SLOTS, forged, isJewel, implicitOf, SETS, setCounts, RES_CAP } from './items.js';
 
 export const CLASSES = {
-  warrior: { name: 'Warrior', life: 120, lifeLvl: 14, mana: 60, manaLvl: 5, armor: 6, attr: { str: [15, 1.5], dex: [8, 0.5], int: [5, 0.3] }, desc: 'Two-handed swords and hammers, or a sword and shield. Close-quarters brawler.' },
+  warrior: { name: 'Warrior', apsMul: 0.8, life: 120, lifeLvl: 14, mana: 60, manaLvl: 5, armor: 6, attr: { str: [15, 1.5], dex: [8, 0.5], int: [5, 0.3] }, desc: 'Two-handed swords and hammers, or a sword and shield. Close-quarters brawler.' },
   archer: { name: 'Archer', life: 90, lifeLvl: 10, mana: 80, manaLvl: 7, armor: 3, attr: { str: [8, 0.5], dex: [15, 1.5], int: [10, 1] }, desc: 'Bows and crossbows. Strikes from range, kites and evades.' },
 };
 // Attributes (14 Nov 2026): Strength, Dexterity, Intelligence. Each class starts with some and gains more every level
@@ -22,10 +22,10 @@ export const ACTIVE = {
   // ---- the warrior (26 Nov 2026, the user: two paths, one a tank and one a damage dealer, each with a buff; docs/warrior-paths.md).
   // Heavy Strike is his root; from level 2 each path level offers a Bulwark skill (life, armour, stuns, a riposte) or a Fury
   // skill (damage, attack and movement speed, reach); two picks of a path give its mastery, three its level-20 skill (like the archer's elements)
-  heavy: { cls: 'warrior', name: 'Heavy Strike', kind: 'single', req: 1, mana: 6, cd: 0, mult: 1.6, per: 0.15, desc: 'A crushing blow against one enemy.', tier: 0, col: 0 },
+  heavy: { cls: 'warrior', name: 'Heavy Strike', kind: 'single', windup: 0.4, req: 1, mana: 6, cd: 0, mult: 1.6, per: 0.15, desc: 'A crushing blow against one enemy.', tier: 0, col: 0 },
   // Bulwark
-  bash: { cls: 'warrior', el: 'bulwark', path: 2, name: 'Shield Bash', kind: 'single', mana: 8, cd: 6, mult: 1.3, per: 0.12, stun: 1, desc: 'Slam your shield, or your pommel, into one enemy: a hard hit that stuns it for 1 s.' },
-  slam: { cls: 'warrior', el: 'bulwark', path: 5, name: 'Ground Slam', kind: 'selfAoe', mana: 14, cd: 4, mult: 1.4, per: 0.12, radius: 4.2, stun: 0.6, desc: 'Smash the ground: every enemy around you is hit and staggered for 0.6 s.' },
+  bash: { cls: 'warrior', el: 'bulwark', path: 2, name: 'Shield Bash', kind: 'single', windup: 0.3, mana: 8, cd: 6, mult: 1.3, per: 0.12, stun: 1, desc: 'Slam your shield, or your pommel, into one enemy: a hard hit that stuns it for 1 s.' },
+  slam: { cls: 'warrior', el: 'bulwark', path: 5, name: 'Ground Slam', kind: 'selfAoe', windup: 0.45, mana: 14, cd: 4, mult: 1.4, per: 0.12, radius: 4.2, stun: 0.6, desc: 'Smash the ground: every enemy around you is hit and staggered for 0.6 s.' },
   wall: { cls: 'warrior', el: 'bulwark', path: 8, name: 'Shield Wall', kind: 'buff', mana: 18, cd: 18, dur: 8, buff: { armorPct: 50, lifePct: 20 }, per: 0.1, desc: 'For 8 s, half again your armour and a fifth more life.' },
   riposte: { cls: 'warrior', el: 'bulwark', path: 11, name: 'Riposte', kind: 'buff', mana: 16, cd: 15, dur: 6, buff: { thorns: 60 }, per: 0.1, desc: 'For 6 s every blow that lands on you is answered: the attacker takes 60% of your weapon damage.' },
   charge: { cls: 'warrior', el: 'bulwark', path: 15, name: 'Shield Charge', kind: 'charge', mana: 16, cd: 8, mult: 1.5, per: 0.13, range: 9, stun: 1.2, share: 0.5, desc: 'Charge an enemy up to 9 m away: it takes the hit and is stunned for 1.2 s; enemies you run through take half.' },
@@ -35,7 +35,7 @@ export const ACTIVE = {
   leap: { cls: 'warrior', el: 'fury', path: 5, name: 'Leap Slam', kind: 'leap', mana: 16, cd: 5, mult: 1.2, per: 0.1, radius: 3, range: 9, desc: 'Leap to a spot and slam down, hitting enemies where you land.' },
   warcry: { cls: 'warrior', el: 'fury', path: 8, name: 'War Cry', kind: 'buff', mana: 18, cd: 18, dur: 8, buff: { dmgPct: 20, asPct: 15, msPct: 15 }, per: 0.1, desc: 'Roar: for 8 s you hit harder, swing faster and run faster.' },
   whirl: { cls: 'warrior', el: 'fury', path: 11, name: 'Whirlwind', kind: 'selfAoe', mana: 25, cd: 2, mult: 0.75, per: 0.07, radius: 3.6, hits: 3, desc: 'Spin with your weapon, hitting all nearby enemies three times.' },
-  execute: { cls: 'warrior', el: 'fury', path: 15, name: 'Execute', kind: 'single', mana: 12, cd: 8, mult: 1.8, per: 0.15, execute: { below: 0.35, bonus: 1 }, desc: 'A killing blow: double damage against an enemy under 35% life, and a kill with it ends its cooldown.' },
+  execute: { cls: 'warrior', el: 'fury', path: 15, name: 'Execute', kind: 'single', windup: 0.4, mana: 12, cd: 8, mult: 1.8, per: 0.15, execute: { below: 0.35, bonus: 1 }, desc: 'A killing blow: double damage against an enemy under 35% life, and a kill with it ends its cooldown.' },
   berserk: { cls: 'warrior', el: 'fury', path: 20, name: 'Berserker Rage', kind: 'buff', mana: 30, cd: 30, dur: 10, buff: { dmgPct: 50, asPct: 30, msPct: 20 }, per: 0.08, leech: 0.15, desc: 'For 10 s: half again your damage, a third faster swings, a fifth faster feet, and your hits heal you for 15% of their damage.' },
   // archer: Power Shot for everyone; the rest are unlocked by picking them in the skill tree (PATHS below).
   // `el` is the element, `imbue` what every hit of the skill does (see Sim.imbue), `path` the level it's picked at.
@@ -263,7 +263,7 @@ export function computeStats(p) {
     armor: Math.round(armor),
     dmgMin: Math.round(((w ? forged(w).dmgMin : 2) + (add.flatDmg || 0)) * dmgMul),
     dmgMax: Math.round(((w ? forged(w).dmgMax : 4) + (add.flatDmg || 0)) * dmgMul),
-    aps: +((w ? w.stats.aps : 1.2) * (1 + ((add.asPct || 0) + dex * ATTR.dex.asPct) / 100)).toFixed(2),
+    aps: +((w ? w.stats.aps : 1.2) * (C.apsMul || 1) * (1 + ((add.asPct || 0) + dex * ATTR.dex.asPct) / 100)).toFixed(2),   // (apsMul: the warrior's weapons swing 20% slower than their base, 30 Nov 2026)
     asBonus: +((add.asPct || 0) + dex * ATTR.dex.asPct).toFixed(1),   // % attack speed from gear, passives and Dexterity (for the character sheet)
     range: w ? w.stats.range : 1.6,
     ranged: !!(w && (w.base === 'bow' || w.base === 'crossbow')),

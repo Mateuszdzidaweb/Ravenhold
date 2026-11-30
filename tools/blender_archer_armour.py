@@ -14,14 +14,19 @@ from mathutils import Vector, Matrix
 from mathutils.kdtree import KDTree
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-RAW, OUT = os.path.join(ROOT, 'assets', 'raw'), os.path.join(ROOT, 'public', 'models', 'archer')
-BODY = os.path.join(ROOT, 'public', 'models', 'player_archer.glb')
+# 28 Nov 2026: the same pipeline fits the warrior's Meshy pieces (BODY=warrior: the manifest's warriorArmour list, onto
+# public/models/player_warrior.glb, into public/models/warrior). Per-piece tuning from the manifest: fitScale, pull, offset,
+# keep, cut, handFrac (a gauntlet: the share of its height that is the hand, below the wrist), freeShoulders (a cuirass: its
+# shoulder caps stay where they're placed instead of being pulled onto the chest)
+WHO = os.environ.get('BODY', 'archer'); GROUP = 'archerArmour' if WHO == 'archer' else WHO + 'Armour'
+RAW, OUT = os.path.join(ROOT, 'assets', 'raw'), os.path.join(ROOT, 'public', 'models', WHO)
+BODY = os.path.join(ROOT, 'public', 'models', f'player_{WHO}.glb')
 os.makedirs(OUT, exist_ok=True)
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 # each piece's slot, rarity and fit come from the asset list; pieces marked "retired" were replaced and are skipped
 MAN = json.load(open(os.path.join(ROOT, 'assets', 'manifest.month1.json')))
-SPEC = {a['id']: a for a in MAN.get('archerArmour', [])}
-ids = argv or [a['id'] for a in MAN.get('archerArmour', []) if not a.get('retired') and os.path.exists(os.path.join(RAW, a['id'], 'model.glb'))]
+SPEC = {a['id']: a for a in MAN.get(GROUP, [])}
+ids = argv or [a['id'] for a in MAN.get(GROUP, []) if not a.get('retired') and os.path.exists(os.path.join(RAW, a['id'], 'model.glb'))]
 SIDES = ('Left', 'Right')
 # which of the body's bones each piece may fit onto (keeps a vest off the arms and the quiver, a cap on the head)
 TARGET = {
@@ -160,7 +165,7 @@ def place(slot, ob, M, kind=None, sp={}):
         lo, hi = M['head']; s = (hi.x - lo.x) * 1.28 / (hx1 - hx0) * sp.get('fitScale', 1)
         put(ob, Vector(((lo.x + hi.x) / 2 - (hx0 + hx1) / 2 * s, (lo.y + hi.y) / 2 - (hy0 + hy1) / 2 * s + 0.01, hi.z + 0.04 + sp.get('lift', 0) - sz.z * s)), (X, Y, Z), (s, s, s))
     elif slot == 'helmet':
-        lo, hi = M['head']; s = (hi.x - lo.x) * 1.04 / sz.x
+        lo, hi = M['head']; s = (hi.x - lo.x) * 1.04 * sp.get('fitScale', 1) / sz.x
         put(ob, Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2 + 0.005, hi.z + 0.01 - sz.z * s)), (X, Y, Z), (s, s, s))
     elif slot == 'body':
         C = M['chest']; y0 = C['hips'].z - 0.1; y1 = C['neck'].z + 0.03
@@ -171,8 +176,9 @@ def place(slot, ob, M, kind=None, sp={}):
             A = M['arm' + s]; o = ob if i == 0 else ob.copy()
             if i: o.data = raw.copy(); bpy.context.scene.collection.objects.link(o); out.append(o)
             z = A['d']; y = (Y - z * Y.dot(z)).normalized(); x = y.cross(z)
-            w = 2 * A['r'] * 1.12
-            put(o, A['W'] + z * 0.01, (x, y, z), (w / sz.x, w / sz.y, A['L'] * 0.72 / sz.z))
+            w = 2 * A['r'] * 1.12 * sp.get('fitScale', 1); hf = sp.get('handFrac', 0)   # hf: a gauntlet's hand part hangs below the wrist
+            sz_z = A['L'] * 0.72 / (sz.z * (1 - hf))
+            put(o, A['W'] + z * (0.01 - hf * sz.z * sz_z), (x, y, z), (w / sz.x, w / sz.y, sz_z))
     elif slot == 'boots':
         for i, s in enumerate(SIDES):
             G = M['leg' + s]; o = ob if i == 0 else ob.copy()
@@ -233,10 +239,10 @@ def axis_for(slot, M, i, ob, kind=None):
     return c, Vector((0, 0, 1))
 
 
-def fit(ob, target, offset, pull):
+def fit(ob, target, offset, pull, mask=None):
     me = ob.data; n = len(me.vertices)
     wrapped = shrink_coords(ob, target, 'OUTSIDE_SURFACE', offset)
-    d = [wrapped[i] - me.vertices[i].co for i in range(n)]
+    d = [(wrapped[i] - me.vertices[i].co) * (mask[i] if mask else 1.0) for i in range(n)]   # mask: how much of the pull each vertex takes
     nb = [[] for _ in range(n)]
     for e in me.edges: a, b = e.vertices; nb[a].append(b); nb[b].append(a)
     for _ in range(25):   # smooth the pull: the piece moves as a whole and keeps its own relief
@@ -280,13 +286,17 @@ for aid in ids:
     M = measure(co, dom, head)
     ob = load_piece(os.path.join(RAW, aid, 'model.glb'))
     if sp.get('cut'): cut_below(ob, sp['cut'])
-    dec = ob.modifiers.new('thin', 'DECIMATE'); dec.ratio = KEEP[slot]; dec.use_collapse_triangulate = True
+    dec = ob.modifiers.new('thin', 'DECIMATE'); dec.ratio = sp.get('keep', KEEP[slot]); dec.use_collapse_triangulate = True
     bpy.context.view_layer.objects.active = ob; bpy.ops.object.modifier_apply(modifier=dec.name)
     if slot == 'boots': toe_forward(ob)
     pieces = place(slot, ob, M, kind, sp)
     target = target_mesh(body, co, dom, TARGET[fk], M, slot)
     for i, p in enumerate(pieces):
-        drop_lining(p, *axis_for(slot, M, i, p, kind)); fit(p, target, OFFSET[fk], PULL[fk]); skin(p, body, arm); p.name = f'{slot}_{i}'
+        mask = None
+        if slot == 'body' and sp.get('freeShoulders'):   # shoulder caps and anything out past the shoulders keep their place
+            C = M['chest']; shx = M['shoulderX']; shZ = (head('LeftArm').z + head('RightArm').z) / 2
+            mask = [0.0 if abs((p.matrix_world @ v.co).x - C['hips'].x) > shx * 0.86 and (p.matrix_world @ v.co).z > shZ - 0.16 else 1.0 for v in p.data.vertices]
+        drop_lining(p, *axis_for(slot, M, i, p, kind)); fit(p, target, sp.get('offset', OFFSET[fk]), sp.get('pull', PULL[fk]), mask); skin(p, body, arm); p.name = f'{slot}_{i}'
     bpy.data.objects.remove(target, do_unlink=True); bpy.data.objects.remove(body, do_unlink=True)
     no_glow()
     # light on memory (PERFORMANCE.md): the archer is ~150 px tall on screen, so 512 px textures are plenty, and the

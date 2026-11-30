@@ -3,6 +3,10 @@
 //   weapons and shields: a render of the Blender model, one per look (crude / forged / ornate by tier)
 //   armour otherwise: a render per tier
 export const MODEL_BASES = ['sword1', 'sword2', 'hammer', 'bow', 'crossbow', 'shield'];
+// one Meshy look for every tier of a base (28 Nov 2026, the warrior's gear in Dark fantasy): base → the icon's id under
+// /models/items/icons/ (sword1 → 'sword1_m0', helmet → 'warrior/helmet'). The client fills it in (src/render/item-models.js), so
+// pages without the game's theme keep the Blender renders per look or tier
+export const MESHY_LOOK = {};
 export const ARMOUR_SLOTS = ['helmet', 'body', 'gloves', 'boots'];
 export const ARCHER_SET = ['bow', 'helmet', 'body', 'gloves', 'boots', 'amulet'];
 const VARIANT_BY_TIER = [0, 1, 1, 2, 2];
@@ -13,7 +17,7 @@ export const tierOfCode = code => (code ? Math.min(4, Math.floor((code - 1) / 4)
 export const hasModel = base => MODEL_BASES.includes(base);
 const slotOf = base => base?.startsWith('a_') ? base.slice(2) : base;   // the archer's leather bases are a_<slot>
 export const archerIconUrl = (base, rarity = 0) => `/models/items/icons/archer/${slotOf(base)}_r${Math.max(0, Math.min(3, rarity | 0))}.png`;
-export const modelIconUrl = (base, lvl) => hasModel(base) ? `/models/items/icons/${base}_v${variantOf(lvl)}.png`
+export const modelIconUrl = (base, lvl) => MESHY_LOOK[base] ? `/models/items/icons/${MESHY_LOOK[base]}.png` : hasModel(base) ? `/models/items/icons/${base}_v${variantOf(lvl)}.png`
   : ARMOUR_SLOTS.includes(base) ? `/models/armour/icons/${base}_t${tierOf(lvl)}.png` : null;
 // it: the item's own `leg` (a Legendary has its own picture) and `cls` (14 Nov 2026: armour is by class; leather shows
 // the painted archer pieces and plate the plate renders, whoever looks; armour from before, for both, follows the viewer)

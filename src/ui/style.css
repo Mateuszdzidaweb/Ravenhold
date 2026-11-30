@@ -1771,3 +1771,14 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 .bb-drop { font: 600 12.5px 'Alegreya Sans'; color: #a89c84; background: #130f0a; border: 1px solid #3e3326; border-radius: 3px; padding: 4px 8px; cursor: pointer; } .bb-drop:hover { color: #e0b0a0; border-color: #7a4a3a; }
 .bb-none { color: #8f8468; font: 500 13.5px 'Alegreya Sans'; margin: 4px 0; }
 .lbl.hunted .nm { color: #f2c25a; text-shadow: 0 0 6px #a0702080, 0 1px 2px #000; }   /* a bounty's hunted creature */
+
+/* ---- the buff bar (30 Nov 2026; renderBuffs in game-ui.js): active buffs at the top of the screen, a clock sweeping round each */
+#buffbar { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; z-index: 30; pointer-events: none; }
+.bb2 { position: relative; width: 42px; height: 42px; border: 1px solid #8a6a32; border-radius: 4px; background: #0c0a08; box-shadow: 0 0 0 1px #000, 0 2px 8px #000a, inset 0 0 8px #000; pointer-events: auto; cursor: help; animation: bb2in .25s ease-out; }
+.bb2-ic { position: absolute; inset: 2px; border-radius: 2px; overflow: hidden; } .bb2-ic img, .bb2-ic svg { width: 100%; height: 100%; object-fit: contain; display: block; }
+.bb2-sweep { position: absolute; inset: 2px; border-radius: 2px; background: conic-gradient(transparent 0 var(--left, 360deg), rgba(0, 0, 0, .62) var(--left, 360deg) 360deg); pointer-events: none; }
+.bb2-t { position: absolute; left: 0; right: 0; bottom: -15px; text-align: center; font: 700 11.5px 'Alegreya Sans', sans-serif; color: #f0dcae; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+.bb2-n { position: absolute; right: 2px; top: 1px; font: 700 12px 'Alegreya Sans', sans-serif; color: #ffe08a; text-shadow: 0 1px 2px #000; }
+.bb2.ending { animation: bb2end .6s ease-in-out infinite alternate; } .bb2.ending .bb2-t { color: #ff9a7a; }
+@keyframes bb2in { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes bb2end { from { opacity: 1; } to { opacity: .55; } }

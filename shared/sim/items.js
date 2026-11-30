@@ -40,7 +40,12 @@ export class ItemsPart {
       if (m.b.c === 'eq' && m.b.i === 'weapon' && (A.base === 'sword2' || A.base === 'hammer' || A.base === 'bow' || A.base === 'crossbow') && p.equip.offhand) {
         if (!this.addToInv(p, p.equip.offhand)) return; p.equip.offhand = null;
       }
-      if (m.b.c === 'eq' && m.b.i === 'offhand' && p.equip.weapon && ['sword2', 'hammer', 'bow', 'crossbow'].includes(p.equip.weapon.base)) { this.events.push({ e: 'deny', id: p.id, msg: 'Needs a one-handed weapon' }); return; }
+      // a shield onto a two-handed weapon (28 Nov 2026): the weapon goes to the bag, so a warrior can switch between a sword and
+      // shield and a two-hander either way round; only a full bag refuses (an archer's bow has no one-handed kin: refused as before)
+      if (m.b.c === 'eq' && m.b.i === 'offhand' && p.equip.weapon && ['sword2', 'hammer', 'bow', 'crossbow'].includes(p.equip.weapon.base)) {
+        if (p.equip.weapon.base === 'bow' || p.equip.weapon.base === 'crossbow') { this.events.push({ e: 'deny', id: p.id, msg: 'Needs a one-handed weapon' }); return; }
+        if (!this.addToInv(p, p.equip.weapon)) { this.events.push({ e: 'deny', id: p.id, msg: 'No room in the bag for your two-handed weapon' }); return; } p.equip.weapon = null;
+      }
       set(m.a, B); set(m.b, A); this.recalc(p); touched(m.a, m.b);
       if (m.b.c === 'eq' || m.a.c === 'eq') this.qEvent(p, 'equip');
       if (m.b.c === 'st' && m.a.c !== 'st') this.qEvent(p, 'stash');   // something put away in the stash (quests)

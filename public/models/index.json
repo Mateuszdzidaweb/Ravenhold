@@ -283,8 +283,10 @@
         "heavy",
         "hit",
         "idle",
+        "judge",
         "leap",
         "pickup",
+        "reap",
         "roll",
         "run",
         "slam",
@@ -293,6 +295,7 @@
         "spin",
         "talk",
         "taunt",
+        "two",
         "upslash",
         "walk"
       ]

@@ -33,6 +33,8 @@
     "archer-armour": "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b -P tools/blender_archer_armour.py --",
     "perf": "node tools/perf-check.mjs",
     "archer-icons": "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b -P tools/blender_archer_icons.py --",
+    "warrior-armour": "BODY=warrior ${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b -P tools/blender_archer_armour.py --",
+    "warrior-icons": "BODY=warrior ${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b -P tools/blender_archer_icons.py --",
     "lod": "for spec in wolf:0.5 dire_wolf:0.45 bandit:0.45; do f=${spec%%:*}; [ -f assets/raw/_lod_backup/$f.glb ] || cp public/models/$f.glb assets/raw/_lod_backup/$f.glb; ${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b -P tools/blender_lod.py -- assets/raw/_lod_backup/$f.glb public/models/$f.glb ${spec##*:}; done"
   },
   "dependencies": {
