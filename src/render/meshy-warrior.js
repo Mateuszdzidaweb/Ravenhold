@@ -58,44 +58,47 @@ export const GRIP_TWEAK = [0, 0.01, 0.02], SHIELD_TWEAK = [-0.07, -0.06, 0.02]; 
 export const TWO_HANDED = new Set(['sword2', 'hammer']), TWO_HAND = [0.5, 0.8];
 // ---- the moves (30 Nov 2026, the user: the warrior's skills looked basic). Each is a run of clip pieces { c: clip, a, e: its
 // start and end in the clip, s, dur }; a piece with `imp` (a share of the piece) is the blow: a hit-stop (`stop` s, the clips
-// held almost still) and a lunge (`lunge` m forward, out on the draw-back and in after the blow). The blows were measured on the
-// model (the right hand's fastest moment): slash 0.40 s, slash2 1.07, heavy 0.90, upslash 0.80, hammer 1.20, slam 1.27,
+// held almost still) and a lunge (`lunge` m forward, out on the draw-back and in after the blow). The blows are the moment the
+// blade (or the maul's head) crosses in front of him, measured on the model with the weapon in hand (1 Dec 2026: slash 0.61 s,
+// backslash 0.79, the triple combo's second cut 1.57, charged slash 1.22, upward slash 1.05, thrust 0.80, double combo 0.66 and
+// 1.21, two-handed cut 1.10, reaping 2.60 and 4.13, leaping strike 1.03, hammer 1.62, blade spin 0.40, 1.10, 1.70, spin jump
+// 0.93). They used to be the right hand's fastest moment, which came 0.2-0.8 s early, so the damage landed before the blade: slash 0.40 s, slash2 1.07, heavy 0.90, upslash 0.80, hammer 1.20, slam 1.27,
 // leap 0.80, spin 0.70, bash 0.90, two 0.83, reap 2.60 and 3.37, judge 0.77, cry (the raised sword) 0.87, taunt (the pound) 1.70.
 // Each blow lands when the server's hit does (shared/skills.js windup; 0.25 s for plain attacks and the others)
 const X = (c, a, e, dur, more) => ({ c, a, e, dur, ...more });
 const STRIKE = { stop: 0.06, lunge: 0.12 }, HEAVY = { stop: 0.11, lunge: 0.2 }, SLAM = { stop: 0.13, lunge: 0 };   // (lunges kept small: his feet don't step with them)
 export const MOVES = {
   // plain attacks: the triple combo's three cuts (blows at 0.57, 1.20, 1.77 s; 30 Nov 2026, Meshy #105), two cuts and a reaping finisher with a greatsword, the hammer's swing for a maul
-  combo1: [X('combo', 0.2, 0.57, 0.22, { imp: 1, ...STRIKE }), X('combo', 0.57, 0.85, 0.3)],
-  combo2: [X('combo', 0.85, 1.20, 0.22, { imp: 1, ...STRIKE }), X('combo', 1.20, 1.45, 0.3)],
-  combo3: [X('combo', 1.45, 1.77, 0.24, { imp: 1, stop: 0.09, lunge: 0.18 }), X('combo', 1.77, 2.3, 0.4)],
-  two1: [X('two', 0.4, 0.83, 0.24, { imp: 1, stop: 0.08, lunge: 0.14 }), X('two', 0.83, 1.4, 0.36)],
-  two2: [X('reap', 2.3, 2.6, 0.22, { imp: 1, ...STRIKE }), X('reap', 2.6, 3.0, 0.3)],
-  two3: [X('reap', 3.05, 3.37, 0.24, { imp: 1, stop: 0.09, lunge: 0.15 }), X('reap', 3.37, 3.9, 0.36)],
-  hammer1: [X('hammer', 0.75, 1.2, 0.25, { imp: 1, stop: 0.09, lunge: 0.14 }), X('hammer', 1.2, 1.5, 0.3)],
+  combo1: [X('slash', 0.30, 0.61, 0.25, { imp: 1, ...STRIKE }), X('slash', 0.61, 1.0, 0.3)],
+  combo2: [X('slash2', 0.50, 0.79, 0.25, { imp: 1, ...STRIKE }), X('slash2', 0.79, 1.15, 0.3)],
+  combo3: [X('combo', 1.25, 1.57, 0.25, { imp: 1, stop: 0.09, lunge: 0.18 }), X('combo', 1.57, 2.0, 0.38)],
+  two1: [X('two', 0.75, 1.10, 0.25, { imp: 1, stop: 0.08, lunge: 0.14 }), X('two', 1.10, 1.6, 0.36)],
+  two2: [X('reap', 2.30, 2.60, 0.25, { imp: 1, ...STRIKE }), X('reap', 2.60, 3.0, 0.3)],
+  two3: [X('reap', 3.80, 4.13, 0.25, { imp: 1, stop: 0.09, lunge: 0.15 }), X('reap', 4.13, 4.6, 0.36)],
+  hammer1: [X('hammer', 1.25, 1.62, 0.26, { imp: 1, stop: 0.09, lunge: 0.14 }), X('hammer', 1.62, 1.83, 0.3)],
   // the skills
-  heavy: [X('chop', 2.5, 3.5, 0.4, { imp: 1, ...HEAVY }), X('chop', 3.5, 4.3, 0.5)],   // the charged axe chop (#237: the blow at 3.50 s)
-  heavyTwo: [X('judge', 0.3, 0.77, 0.4, { imp: 1, ...HEAVY }), X('judge', 0.77, 1.4, 0.45)],
-  heavyHammer: [X('chop', 2.5, 3.5, 0.4, { imp: 1, ...HEAVY }), X('chop', 3.5, 4.3, 0.5)],
-  cleave: [X('combo2', 0.2, 0.5, 0.25, { imp: 1, stop: 0.07, lunge: 0.2 }), X('combo2', 0.5, 0.93, 0.22, { imp: 1, stop: 0.05 }), X('combo2', 0.93, 1.5, 0.35)],   // the double combo: two sweeps (#92)
-  cleaveTwo: [X('reap', 2.25, 2.6, 0.25, { imp: 1, stop: 0.07, lunge: 0.2 }), X('reap', 2.6, 3.05, 0.35)],
+  heavy: [X('heavy', 0.75, 1.22, 0.4, { imp: 1, ...HEAVY }), X('heavy', 1.22, 1.7, 0.45)],   // the charged axe chop (#237: the blow at 3.50 s)
+  heavyTwo: [X('judge', 0.6, 1.03, 0.4, { imp: 1, ...HEAVY }), X('judge', 1.03, 1.6, 0.45)],
+  heavyHammer: [X('hammer', 1.0, 1.62, 0.4, { imp: 1, ...HEAVY }), X('hammer', 1.62, 1.83, 0.35)],
+  cleave: [X('combo2', 0.38, 0.66, 0.22, { imp: 1, stop: 0.07, lunge: 0.12 }), X('combo2', 0.66, 1.21, 0.26, { imp: 1, stop: 0.05 }), X('combo2', 1.21, 1.6, 0.35)],   // the double combo: two sweeps (#92)
+  cleaveTwo: [X('reap', 2.30, 2.60, 0.22, { imp: 1, stop: 0.07, lunge: 0.12 }), X('reap', 2.60, 3.05, 0.35)],
   bash: [X('charge', 0.0, 0.25, 0.1), X('bash', 0.55, 0.9, 0.2, { imp: 1, stop: 0.1, lunge: 0.22 }), X('bash', 0.9, 1.5, 0.4)],
   slam: [X('slam', 0.3, 1.27, 0.45, { imp: 1, ...SLAM }), X('slam', 1.27, 2.0, 0.5)],
   leap: [X('jumpatk', 0.7, 1.55, 0.55)],   // the jump attack (#86): the spring and the flight (the server lifts him 0.55 s)
   land: [X('jumpatk', 1.55, 1.83, 0.08, { imp: 1, ...SLAM }), X('jumpatk', 1.83, 2.6, 0.5)],
-  execute: [X('thrust', 0.1, 0.57, 0.4, { imp: 1, stop: 0.14, lunge: 0.2 }), X('thrust', 0.57, 1.3, 0.45)],   // the thrust-slash (#240)
-  executeTwo: [X('two', 0.3, 0.83, 0.4, { imp: 1, stop: 0.14, lunge: 0.18 }), X('two', 0.83, 1.45, 0.45)],
+  execute: [X('thrust', 0.40, 0.80, 0.4, { imp: 1, stop: 0.14, lunge: 0.2 }), X('thrust', 0.80, 1.3, 0.45)],   // the thrust-slash (#240)
+  executeTwo: [X('two', 0.6, 1.10, 0.4, { imp: 1, stop: 0.14, lunge: 0.18 }), X('two', 1.10, 1.6, 0.45)],
   warcry: [X('rage', 0.35, 0.87, 0.35, { imp: 1, stop: 0.06 }), X('rage', 0.87, 2.1, 0.8)],   // shouting in fury (#51)
   berserk: [X('taunt', 1.3, 2.7, 0.75), X('rage', 0.35, 0.87, 0.3, { imp: 1, stop: 0.08 }), X('rage', 0.87, 2.2, 0.8)],
   wall: [X('block', 0.15, 0.77, 0.3, { imp: 1, stop: 0.05 }), X('block', 0.77, 1.7, 0.75)],
-  riposte: [X('block', 0.15, 0.77, 0.28), X('combo', 0.2, 0.57, 0.2, { imp: 1, ...STRIKE }), X('combo', 0.57, 0.9, 0.3)],
+  riposte: [X('block', 0.15, 0.77, 0.28), X('slash', 0.38, 0.61, 0.18, { imp: 1, ...STRIKE }), X('slash', 0.61, 1.0, 0.3)],
   unbreakable: [X('stomp', 0.4, 0.73, 0.3, { imp: 1, stop: 0.08 }), X('block', 0.15, 0.77, 0.25), X('block', 0.77, 1.8, 0.75)],   // an angry stomp (#255), then braced
   charge: [X('charge', 0.0, 0.53, 0.25), X('charge', 0.0, 0.53, 0.25)],
   chargeHit: [X('bash', 0.75, 0.9, 0.06, { imp: 1, stop: 0.12, lunge: 0.14 }), X('bash', 0.9, 1.5, 0.4)],
 };
 // Whirlwind: a blade-spin piece for each of its hits, 0.25 s apart (#91, its blows at 0.30, 0.63, 1.20 s), then a 360° spin jump to end it (#397)
-const SPIN_PIECES = [[0.05, 0.42], [0.42, 0.85], [0.85, 1.35]];
-const spins = n => [...Array(n)].map((_, i) => { const [a, e] = SPIN_PIECES[i % 3]; return X('bladespin', a, e, 0.25, { imp: 0.75, stop: 0.04, lunge: 0 }); }).concat([X('powerspin', 0.45, 0.9, 0.25, { imp: 1, stop: 0.08 }), X('powerspin', 0.9, 1.5, 0.35)]);
+const SPIN_PIECES = [[0.05, 0.40], [0.40, 1.10], [1.10, 1.70]];   // (each ends as the blade sweeps past in front: 0.40, 1.10, 1.70 s)
+const spins = n => [...Array(n)].map((_, i) => { const [a, e] = SPIN_PIECES[i % 3]; return X('bladespin', a, e, 0.25, { imp: 1, stop: 0.04, lunge: 0 }); }).concat([X('powerspin', 0.5, 0.93, 0.25, { imp: 1, stop: 0.08 }), X('powerspin', 0.93, 1.5, 0.35)]);
 
 const prepared = new WeakMap();
 // trimmed clips, shared by every warrior on screen; his hands closed once on the geometry
@@ -344,6 +347,6 @@ export function makeMeshyWarrior(lookId) {
   const worn = {}; let wornKey = null, lastAr = null, pieceIdx = null;
   warriorIndex().then(i => { pieceIdx = i; if (lastAr) { wornKey = null; api.setArmour(lastAr); } });   // dress him in his own pieces once the index is in
   onItemModel(() => { if (api.modelled === false) buildWeapon(api.weapon, api.shield, api.wq, api.sq, api.wl); });
-  api.debug = { mixer, P, A, rHand, lHand, mainG, offG, held: () => held };
+  api.debug = { mixer, P, A, rHand, lHand, mainG, offG, held: () => held, play: (list, kind) => play(list, kind) };
   return api;
 }
