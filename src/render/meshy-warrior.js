@@ -63,35 +63,35 @@ export const TWO_HANDED = new Set(['sword2', 'hammer']), TWO_HAND = [0.5, 0.8];
 // leap 0.80, spin 0.70, bash 0.90, two 0.83, reap 2.60 and 3.37, judge 0.77, cry (the raised sword) 0.87, taunt (the pound) 1.70.
 // Each blow lands when the server's hit does (shared/skills.js windup; 0.25 s for plain attacks and the others)
 const X = (c, a, e, dur, more) => ({ c, a, e, dur, ...more });
-const STRIKE = { stop: 0.06, lunge: 0.25 }, HEAVY = { stop: 0.11, lunge: 0.45 }, SLAM = { stop: 0.13, lunge: 0 };
+const STRIKE = { stop: 0.06, lunge: 0.12 }, HEAVY = { stop: 0.11, lunge: 0.2 }, SLAM = { stop: 0.13, lunge: 0 };   // (lunges kept small: his feet don't step with them)
 export const MOVES = {
   // plain attacks: the triple combo's three cuts (blows at 0.57, 1.20, 1.77 s; 30 Nov 2026, Meshy #105), two cuts and a reaping finisher with a greatsword, the hammer's swing for a maul
   combo1: [X('combo', 0.2, 0.57, 0.22, { imp: 1, ...STRIKE }), X('combo', 0.57, 0.85, 0.3)],
   combo2: [X('combo', 0.85, 1.20, 0.22, { imp: 1, ...STRIKE }), X('combo', 1.20, 1.45, 0.3)],
-  combo3: [X('combo', 1.45, 1.77, 0.24, { imp: 1, stop: 0.09, lunge: 0.4 }), X('combo', 1.77, 2.3, 0.4)],
-  two1: [X('two', 0.4, 0.83, 0.24, { imp: 1, stop: 0.08, lunge: 0.3 }), X('two', 0.83, 1.4, 0.36)],
+  combo3: [X('combo', 1.45, 1.77, 0.24, { imp: 1, stop: 0.09, lunge: 0.18 }), X('combo', 1.77, 2.3, 0.4)],
+  two1: [X('two', 0.4, 0.83, 0.24, { imp: 1, stop: 0.08, lunge: 0.14 }), X('two', 0.83, 1.4, 0.36)],
   two2: [X('reap', 2.3, 2.6, 0.22, { imp: 1, ...STRIKE }), X('reap', 2.6, 3.0, 0.3)],
-  two3: [X('reap', 3.05, 3.37, 0.24, { imp: 1, stop: 0.09, lunge: 0.35 }), X('reap', 3.37, 3.9, 0.36)],
-  hammer1: [X('hammer', 0.75, 1.2, 0.25, { imp: 1, stop: 0.09, lunge: 0.3 }), X('hammer', 1.2, 1.5, 0.3)],
+  two3: [X('reap', 3.05, 3.37, 0.24, { imp: 1, stop: 0.09, lunge: 0.15 }), X('reap', 3.37, 3.9, 0.36)],
+  hammer1: [X('hammer', 0.75, 1.2, 0.25, { imp: 1, stop: 0.09, lunge: 0.14 }), X('hammer', 1.2, 1.5, 0.3)],
   // the skills
   heavy: [X('chop', 2.5, 3.5, 0.4, { imp: 1, ...HEAVY }), X('chop', 3.5, 4.3, 0.5)],   // the charged axe chop (#237: the blow at 3.50 s)
   heavyTwo: [X('judge', 0.3, 0.77, 0.4, { imp: 1, ...HEAVY }), X('judge', 0.77, 1.4, 0.45)],
   heavyHammer: [X('chop', 2.5, 3.5, 0.4, { imp: 1, ...HEAVY }), X('chop', 3.5, 4.3, 0.5)],
   cleave: [X('combo2', 0.2, 0.5, 0.25, { imp: 1, stop: 0.07, lunge: 0.2 }), X('combo2', 0.5, 0.93, 0.22, { imp: 1, stop: 0.05 }), X('combo2', 0.93, 1.5, 0.35)],   // the double combo: two sweeps (#92)
   cleaveTwo: [X('reap', 2.25, 2.6, 0.25, { imp: 1, stop: 0.07, lunge: 0.2 }), X('reap', 2.6, 3.05, 0.35)],
-  bash: [X('charge', 0.0, 0.25, 0.1), X('bash', 0.55, 0.9, 0.2, { imp: 1, stop: 0.1, lunge: 0.55 }), X('bash', 0.9, 1.5, 0.4)],
+  bash: [X('charge', 0.0, 0.25, 0.1), X('bash', 0.55, 0.9, 0.2, { imp: 1, stop: 0.1, lunge: 0.22 }), X('bash', 0.9, 1.5, 0.4)],
   slam: [X('slam', 0.3, 1.27, 0.45, { imp: 1, ...SLAM }), X('slam', 1.27, 2.0, 0.5)],
   leap: [X('jumpatk', 0.7, 1.55, 0.55)],   // the jump attack (#86): the spring and the flight (the server lifts him 0.55 s)
   land: [X('jumpatk', 1.55, 1.83, 0.08, { imp: 1, ...SLAM }), X('jumpatk', 1.83, 2.6, 0.5)],
-  execute: [X('thrust', 0.1, 0.57, 0.4, { imp: 1, stop: 0.14, lunge: 0.5 }), X('thrust', 0.57, 1.3, 0.45)],   // the thrust-slash (#240)
-  executeTwo: [X('two', 0.3, 0.83, 0.4, { imp: 1, stop: 0.14, lunge: 0.4 }), X('two', 0.83, 1.45, 0.45)],
+  execute: [X('thrust', 0.1, 0.57, 0.4, { imp: 1, stop: 0.14, lunge: 0.2 }), X('thrust', 0.57, 1.3, 0.45)],   // the thrust-slash (#240)
+  executeTwo: [X('two', 0.3, 0.83, 0.4, { imp: 1, stop: 0.14, lunge: 0.18 }), X('two', 0.83, 1.45, 0.45)],
   warcry: [X('rage', 0.35, 0.87, 0.35, { imp: 1, stop: 0.06 }), X('rage', 0.87, 2.1, 0.8)],   // shouting in fury (#51)
   berserk: [X('taunt', 1.3, 2.7, 0.75), X('rage', 0.35, 0.87, 0.3, { imp: 1, stop: 0.08 }), X('rage', 0.87, 2.2, 0.8)],
   wall: [X('block', 0.15, 0.77, 0.3, { imp: 1, stop: 0.05 }), X('block', 0.77, 1.7, 0.75)],
   riposte: [X('block', 0.15, 0.77, 0.28), X('combo', 0.2, 0.57, 0.2, { imp: 1, ...STRIKE }), X('combo', 0.57, 0.9, 0.3)],
   unbreakable: [X('stomp', 0.4, 0.73, 0.3, { imp: 1, stop: 0.08 }), X('block', 0.15, 0.77, 0.25), X('block', 0.77, 1.8, 0.75)],   // an angry stomp (#255), then braced
   charge: [X('charge', 0.0, 0.53, 0.25), X('charge', 0.0, 0.53, 0.25)],
-  chargeHit: [X('bash', 0.75, 0.9, 0.06, { imp: 1, stop: 0.12, lunge: 0.3 }), X('bash', 0.9, 1.5, 0.4)],
+  chargeHit: [X('bash', 0.75, 0.9, 0.06, { imp: 1, stop: 0.12, lunge: 0.14 }), X('bash', 0.9, 1.5, 0.4)],
 };
 // Whirlwind: a blade-spin piece for each of its hits, 0.25 s apart (#91, its blows at 0.30, 0.63, 1.20 s), then a 360° spin jump to end it (#397)
 const SPIN_PIECES = [[0.05, 0.42], [0.42, 0.85], [0.85, 1.35]];
@@ -102,10 +102,14 @@ const prepared = new WeakMap();
 function prepare(m) {
   if (prepared.has(m)) return prepared.get(m);
   const src = Object.fromEntries(m.gltf.animations.map(c => [c.name, c]));
-  for (const n of ['roll', 'death', 'charge', 'leap', 'judge', 'reap', 'combo', 'combo2', 'jumpatk', 'bladespin', 'powerspin', 'chop', 'thrust', 'stance']) {   // moves that travel across the floor: the game moves him, so the hips stay put
-    const t = src[n]?.tracks.find(t => t.name === 'Hips.position'); if (!t) continue;
-    const v = t.values; for (let i = 3; i < v.length; i += 3) { v[i] = v[0]; v[i + 2] = v[2]; }
-  }
+  // every clip but the walk, the run and the idle is played in place (1 Dec 2026, the user: Cleave looked like teleporting): its hips
+  // held over his standing spot, the idle's, all the way through. (They used to be held at the clip's own first frame, which in the
+  // combos and the thrust is a metre off: he jumped there as the move began and back as it ended.) The game moves him itself
+  const rest = src.idle?.tracks.find(t => t.name === 'Hips.position')?.values;
+  if (rest) for (const [n, c] of Object.entries(src)) { if (n === 'walk' || n === 'run' || n === 'idle') continue;
+    const t = c.tracks.find(t => t.name === 'Hips.position'); if (!t) continue;
+    const v = t.values; for (let i = 0; i < v.length; i += 3) { v[i] = rest[0]; v[i + 2] = rest[2]; } }
+
   const sub = (name, [clip, a, b], upper) => {
     const c = src[clip]; if (!c) return null;
     const s = THREE.AnimationUtils.subclip(c, name, Math.round(a * 30), Math.round(Math.min(b, c.duration) * 30), 30);
@@ -180,12 +184,22 @@ export function makeMeshyWarrior(lookId) {
   function startSeg() {
     const s = seq[segI], clip = s.c ? pieceOf(s, upperOnly) : (upperOnly ? P.upper : P.full)[s.seg]; if (!clip) { endSeq(); return; }
     s.hit = false; if (s.lunge && !upperOnly) { fx.lunge = s.lunge; fx.lungeT = 0; fx.lungeIn = s.dur * (s.imp ?? 1); }
-    const a = mixer.clipAction(clip); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true;
-    a.timeScale = clip.duration / Math.max(0.05, s.dur); a.setEffectiveWeight(ONESHOT_W).fadeIn(segI ? 0.06 : 0.1).play();
-    if (cur && cur !== a) cur.fadeOut(0.08);
+    const a = mixer.clipAction(clip); a.stopFading(); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true;
+    a.timeScale = clip.duration / Math.max(0.05, s.dur); a.play();
+    const d = segI ? 0.1 : 0.15; fadeTo(a, 1, d); if (cur && cur !== a) fadeTo(cur, 0, d);
     cur = a; segT = 0;
   }
-  function endSeq(fade = 0.22) { if (cur) cur.fadeOut(fade); cur = null; seq = null; }
+  function endSeq(fade = 0.22) { if (cur) fadeTo(cur, 0, Math.max(0.28, fade)); cur = null; seq = null; }
+  // crossfades by share (1 Dec 2026): a move outweighs the loop beneath it with a heavy weight (ONESHOT_W), and fading that weight
+  // straight down made the whole change happen in the last frame or two (a pop). Here the share of the pose the move holds runs
+  // smoothly from one value to the other, and the weight is worked out from it (share s ⇒ weight s / (1 - s) against the loop's 1)
+  const fades = new Map();
+  const weightOf = s => s >= 0.975 ? ONESHOT_W : s / (1 - s);
+  function fadeTo(a, to, d) { const from = a.userData?.share ?? 0; (a.userData ||= {}).share = from; fades.set(a, { from, to, t: 0, d }); if (!from && to) a.setEffectiveWeight(0); }
+  function tickFades(dt) {
+    for (const [a, f] of fades) { f.t += dt; const k = Math.min(1, f.t / f.d), e = k * k * (3 - 2 * k), s = f.from + (f.to - f.from) * e;
+      a.userData.share = s; a.setEffectiveWeight(weightOf(s)); if (k >= 1) { fades.delete(a); if (!f.to) { a.stop(); a.userData.share = 0; } } }
+  }
   function play(list, kind) {
     if (state.dead) return true;
     if (!list.some(s => s.c ? !!P.src[s.c] : !!P.full[s.seg])) return false;   // (a clip the model doesn't have)
@@ -316,6 +330,7 @@ export function makeMeshyWarrior(lookId) {
       body.position.y = -m.minY * m.scale + state.lift;
       body.rotation.y = m.yaw || 0;
       if (hitT > 0) { hitT -= dt; for (const mm of mats) mm.emissive?.setRGB(Math.max(0, hitT) * 3, 0, 0); }
+      tickFades(dt);
       if (fx.stop > 0) { fx.stop -= dt; mixer.update(dt * 0.06); } else mixer.update(dt);   // a hit-stop: the clips all but still for a few frames
       body.position.z = fx.out;
       if (held?.two && !state.dead) twoHandHold();
