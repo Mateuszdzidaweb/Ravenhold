@@ -65,42 +65,44 @@ export const TWO_HANDED = new Set(['sword2', 'hammer']), TWO_HAND = [0.5, 0.8];
 const X = (c, a, e, dur, more) => ({ c, a, e, dur, ...more });
 const STRIKE = { stop: 0.06, lunge: 0.25 }, HEAVY = { stop: 0.11, lunge: 0.45 }, SLAM = { stop: 0.13, lunge: 0 };
 export const MOVES = {
-  // plain attacks: a three-blow combo (it starts over 1.4 s after the last swing)
-  combo1: [X('slash', 0.05, 0.40, 0.22, { imp: 1, ...STRIKE }), X('slash', 0.40, 0.85, 0.3)],
-  combo2: [X('slash2', 0.75, 1.07, 0.22, { imp: 1, ...STRIKE }), X('slash2', 1.07, 1.5, 0.3)],
-  combo3: [X('heavy', 0.55, 0.90, 0.24, { imp: 1, stop: 0.09, lunge: 0.4 }), X('heavy', 0.90, 1.45, 0.36)],
+  // plain attacks: the triple combo's three cuts (blows at 0.57, 1.20, 1.77 s; 30 Nov 2026, Meshy #105), two cuts and a reaping finisher with a greatsword, the hammer's swing for a maul
+  combo1: [X('combo', 0.2, 0.57, 0.22, { imp: 1, ...STRIKE }), X('combo', 0.57, 0.85, 0.3)],
+  combo2: [X('combo', 0.85, 1.20, 0.22, { imp: 1, ...STRIKE }), X('combo', 1.20, 1.45, 0.3)],
+  combo3: [X('combo', 1.45, 1.77, 0.24, { imp: 1, stop: 0.09, lunge: 0.4 }), X('combo', 1.77, 2.3, 0.4)],
   two1: [X('two', 0.4, 0.83, 0.24, { imp: 1, stop: 0.08, lunge: 0.3 }), X('two', 0.83, 1.4, 0.36)],
   two2: [X('reap', 2.3, 2.6, 0.22, { imp: 1, ...STRIKE }), X('reap', 2.6, 3.0, 0.3)],
   two3: [X('reap', 3.05, 3.37, 0.24, { imp: 1, stop: 0.09, lunge: 0.35 }), X('reap', 3.37, 3.9, 0.36)],
   hammer1: [X('hammer', 0.75, 1.2, 0.25, { imp: 1, stop: 0.09, lunge: 0.3 }), X('hammer', 1.2, 1.5, 0.3)],
   // the skills
-  heavy: [X('heavy', 0.2, 0.9, 0.4, { imp: 1, ...HEAVY }), X('heavy', 0.9, 1.6, 0.45)],
+  heavy: [X('chop', 2.5, 3.5, 0.4, { imp: 1, ...HEAVY }), X('chop', 3.5, 4.3, 0.5)],   // the charged axe chop (#237: the blow at 3.50 s)
   heavyTwo: [X('judge', 0.3, 0.77, 0.4, { imp: 1, ...HEAVY }), X('judge', 0.77, 1.4, 0.45)],
-  heavyHammer: [X('hammer', 0.5, 1.2, 0.4, { imp: 1, ...HEAVY }), X('hammer', 1.2, 1.5, 0.35)],
-  cleave: [X('slash2', 0.75, 1.07, 0.25, { imp: 1, stop: 0.07, lunge: 0.2 }), X('slash2', 1.07, 1.7, 0.4)],
+  heavyHammer: [X('chop', 2.5, 3.5, 0.4, { imp: 1, ...HEAVY }), X('chop', 3.5, 4.3, 0.5)],
+  cleave: [X('combo2', 0.2, 0.5, 0.25, { imp: 1, stop: 0.07, lunge: 0.2 }), X('combo2', 0.5, 0.93, 0.22, { imp: 1, stop: 0.05 }), X('combo2', 0.93, 1.5, 0.35)],   // the double combo: two sweeps (#92)
   cleaveTwo: [X('reap', 2.25, 2.6, 0.25, { imp: 1, stop: 0.07, lunge: 0.2 }), X('reap', 2.6, 3.05, 0.35)],
   bash: [X('charge', 0.0, 0.25, 0.1), X('bash', 0.55, 0.9, 0.2, { imp: 1, stop: 0.1, lunge: 0.55 }), X('bash', 0.9, 1.5, 0.4)],
   slam: [X('slam', 0.3, 1.27, 0.45, { imp: 1, ...SLAM }), X('slam', 1.27, 2.0, 0.5)],
-  leap: [X('leap', 0.0, 0.72, 0.55)],
-  land: [X('leap', 0.72, 0.8, 0.05, { imp: 1, ...SLAM }), X('leap', 0.8, 1.6, 0.5)],
-  execute: [X('upslash', 0.25, 0.8, 0.4, { imp: 1, stop: 0.14, lunge: 0.4 }), X('upslash', 0.8, 1.5, 0.45)],
+  leap: [X('jumpatk', 0.7, 1.55, 0.55)],   // the jump attack (#86): the spring and the flight (the server lifts him 0.55 s)
+  land: [X('jumpatk', 1.55, 1.83, 0.08, { imp: 1, ...SLAM }), X('jumpatk', 1.83, 2.6, 0.5)],
+  execute: [X('thrust', 0.1, 0.57, 0.4, { imp: 1, stop: 0.14, lunge: 0.5 }), X('thrust', 0.57, 1.3, 0.45)],   // the thrust-slash (#240)
   executeTwo: [X('two', 0.3, 0.83, 0.4, { imp: 1, stop: 0.14, lunge: 0.4 }), X('two', 0.83, 1.45, 0.45)],
-  warcry: [X('taunt', 1.45, 2.05, 0.4), X('cry', 0.45, 0.87, 0.3, { imp: 1, stop: 0.05 }), X('cry', 0.87, 1.7, 0.6)],
-  berserk: [X('taunt', 1.3, 2.7, 0.75), X('cry', 0.45, 0.87, 0.3, { imp: 1, stop: 0.08 }), X('cry', 0.87, 1.9, 0.7)],
+  warcry: [X('rage', 0.35, 0.87, 0.35, { imp: 1, stop: 0.06 }), X('rage', 0.87, 2.1, 0.8)],   // shouting in fury (#51)
+  berserk: [X('taunt', 1.3, 2.7, 0.75), X('rage', 0.35, 0.87, 0.3, { imp: 1, stop: 0.08 }), X('rage', 0.87, 2.2, 0.8)],
   wall: [X('block', 0.15, 0.77, 0.3, { imp: 1, stop: 0.05 }), X('block', 0.77, 1.7, 0.75)],
-  riposte: [X('block', 0.15, 0.77, 0.28), X('slash', 0.1, 0.40, 0.18, { imp: 1, ...STRIKE }), X('slash', 0.40, 0.9, 0.35)],
-  unbreakable: [X('taunt', 1.55, 2.0, 0.3), X('block', 0.15, 0.77, 0.3, { imp: 1, stop: 0.08 }), X('block', 0.77, 1.8, 0.8)],
+  riposte: [X('block', 0.15, 0.77, 0.28), X('combo', 0.2, 0.57, 0.2, { imp: 1, ...STRIKE }), X('combo', 0.57, 0.9, 0.3)],
+  unbreakable: [X('stomp', 0.4, 0.73, 0.3, { imp: 1, stop: 0.08 }), X('block', 0.15, 0.77, 0.25), X('block', 0.77, 1.8, 0.75)],   // an angry stomp (#255), then braced
   charge: [X('charge', 0.0, 0.53, 0.25), X('charge', 0.0, 0.53, 0.25)],
   chargeHit: [X('bash', 0.75, 0.9, 0.06, { imp: 1, stop: 0.12, lunge: 0.3 }), X('bash', 0.9, 1.5, 0.4)],
 };
-const spins = n => [...Array(n)].map((_, i) => X('spin', 0.45, 1.05, 0.25, { imp: 0.42, stop: 0.04, lunge: 0 })).concat([X('spin', 1.05, 1.9, 0.35)]);   // Whirlwind: a spin for each of its hits, 0.25 s apart, the blade passing ahead at each
+// Whirlwind: a blade-spin piece for each of its hits, 0.25 s apart (#91, its blows at 0.30, 0.63, 1.20 s), then a 360° spin jump to end it (#397)
+const SPIN_PIECES = [[0.05, 0.42], [0.42, 0.85], [0.85, 1.35]];
+const spins = n => [...Array(n)].map((_, i) => { const [a, e] = SPIN_PIECES[i % 3]; return X('bladespin', a, e, 0.25, { imp: 0.75, stop: 0.04, lunge: 0 }); }).concat([X('powerspin', 0.45, 0.9, 0.25, { imp: 1, stop: 0.08 }), X('powerspin', 0.9, 1.5, 0.35)]);
 
 const prepared = new WeakMap();
 // trimmed clips, shared by every warrior on screen; his hands closed once on the geometry
 function prepare(m) {
   if (prepared.has(m)) return prepared.get(m);
   const src = Object.fromEntries(m.gltf.animations.map(c => [c.name, c]));
-  for (const n of ['roll', 'death', 'charge', 'leap', 'judge', 'reap']) {   // moves that travel across the floor: the game moves him, so the hips stay put
+  for (const n of ['roll', 'death', 'charge', 'leap', 'judge', 'reap', 'combo', 'combo2', 'jumpatk', 'bladespin', 'powerspin', 'chop', 'thrust', 'stance']) {   // moves that travel across the floor: the game moves him, so the hips stay put
     const t = src[n]?.tracks.find(t => t.name === 'Hips.position'); if (!t) continue;
     const v = t.values; for (let i = 3; i < v.length; i += 3) { v[i] = v[0]; v[i + 2] = v[2]; }
   }
@@ -159,7 +161,9 @@ export function makeMeshyWarrior(lookId) {
 
   const mixer = new THREE.AnimationMixer(body);
   const act = clip => clip ? mixer.clipAction(clip) : null;
-  const A = { idle: act(P.src.idle), walk: act(P.src.walk), run: act(P.src.run), death: act(P.src.death) };
+  const stanceClip = P.src.stance ? THREE.AnimationUtils.subclip(P.src.stance, 'stance_loop', 2, 12, 30) : null;   // (#580: his guard up, sword and shield ready)
+  const A = { stance: stanceClip ? act(stanceClip) : null, idle: act(P.src.idle), walk: act(P.src.walk), run: act(P.src.run), death: act(P.src.death) };
+  if (A.stance) { A.stance.setLoop(THREE.LoopPingPong, Infinity); A.stance.timeScale = 0.35; }   // (a few frames of the guard, rocking gently)
   if (A.death) { A.death.setLoop(THREE.LoopOnce, 1); A.death.clampWhenFinished = true; }
   const GAIT_WALK = 1.1, GAIT_RUN = 3.5;   // ground speed of the walk and run clips at 1x (the archer's clips)
   const state = { combat: 0, dead: false, lift: 0, sit: false };
@@ -293,7 +297,7 @@ export function makeMeshyWarrior(lookId) {
       state.combat = Math.max(0, state.combat - dt);
       if (!state.dead) {
         gait = gait === 'run' ? (speedS < 1.5 ? 'walk' : 'run') : speedS > 1.9 ? 'run' : gait === 'walk' ? (speedS < 0.3 ? 'idle' : 'walk') : speedS > 0.5 ? 'walk' : 'idle';
-        fadeBase(gait);
+        fadeBase(gait === 'idle' && state.combat > 0 && A.stance ? 'stance' : gait);   // in a fight he stands on guard
         if (gait === 'run' && A.run) A.run.timeScale = THREE.MathUtils.clamp(speedS / GAIT_RUN, 0.55, 1.6);
         if (gait === 'walk' && A.walk) A.walk.timeScale = THREE.MathUtils.clamp(speedS / GAIT_WALK, 0.6, 2.2);
         const g = gait === 'run' ? A.run : gait === 'walk' ? A.walk : null;

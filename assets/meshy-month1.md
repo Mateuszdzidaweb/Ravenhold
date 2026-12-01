@@ -213,3 +213,4 @@ Leave out the IDs to run the whole list. Each asset is resumable: re-running nev
 - Three library clips for his two-handed moves on his rig (#4 Attack, #99 Reaping Swing, #102 Sword Judgment), 3 each, as a fifth batch (`animated_5.glb`); packed with `MANIFEST=assets/manifest.month1.json node tools/build-assets.mjs player_warrior`.
 - Fitted: weapons with `tools/blender_meshy_items.py` (`sword1_m0` ...), armour with `npm run warrior-armour`; icons with `npm run warrior-icons`.
 - **Spent:** 180 (shapes) + 80 (textures) + 9 (clips) = 269 credits; balance 412 → 143.
+- **More combat clips (1 Dec 2026, the user's go-ahead):** combo 105, combo2 92, chop 237, thrust 240, jumpatk 86, bladespin 91, powerspin 397, stomp 255, rage 51, stance 580, one batch. **Spent:** 30 credits; balance 243 → 213.
