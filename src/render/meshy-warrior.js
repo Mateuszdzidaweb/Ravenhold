@@ -80,7 +80,7 @@ export const MOVES = {
   heavy: [X('heavy', 0.75, 1.22, 0.4, { imp: 1, ...HEAVY }), X('heavy', 1.22, 1.7, 0.45)],   // the charged axe chop (#237: the blow at 3.50 s)
   heavyTwo: [X('judge', 0.6, 1.03, 0.4, { imp: 1, ...HEAVY }), X('judge', 1.03, 1.6, 0.45)],
   heavyHammer: [X('hammer', 1.0, 1.62, 0.4, { imp: 1, ...HEAVY }), X('hammer', 1.62, 1.83, 0.35)],
-  cleave: [X('combo2', 0.38, 0.66, 0.22, { imp: 1, stop: 0.07, lunge: 0.12 }), X('combo2', 0.66, 1.21, 0.26, { imp: 1, stop: 0.05 }), X('combo2', 1.21, 1.6, 0.35)],   // the double combo: two sweeps (#92)
+  cleave: [X('combo2', 0.38, 0.66, 0.22, { imp: 1, stop: 0.07, lunge: 0.12 }), X('combo2', 0.66, 1.21, 0.38, { imp: 1, stop: 0.05 }), X('combo2', 1.21, 1.6, 0.35)],   // the double combo: two sweeps (#92)
   cleaveTwo: [X('reap', 2.30, 2.60, 0.22, { imp: 1, stop: 0.07, lunge: 0.12 }), X('reap', 2.60, 3.05, 0.35)],
   bash: [X('charge', 0.0, 0.25, 0.1), X('bash', 0.55, 0.9, 0.2, { imp: 1, stop: 0.1, lunge: 0.22 }), X('bash', 0.9, 1.5, 0.4)],
   slam: [X('slam', 0.3, 1.27, 0.45, { imp: 1, ...SLAM }), X('slam', 1.27, 2.0, 0.5)],
@@ -183,25 +183,44 @@ export function makeMeshyWarrior(lookId) {
     const src = P.src[s.c]; if (!src) return (C[K] = null);
     const c = THREE.AnimationUtils.subclip(src, K, Math.round(s.a * 30), Math.max(Math.round(s.a * 30) + 1, Math.round(Math.min(s.e, src.duration) * 30)), 30);
     if (upper) c.tracks = c.tracks.filter(t => UPPER.test(t.name)); return (C[K] = c); };
-  const fx = { stop: 0, lunge: 0, lungeT: 0, lungeIn: 0, out: 0 };   // the blow's hit-stop and lunge
+  const fx = { stop: 0, lunge: 0, lungeT: 0, lungeIn: 0, out: 0, lean: 0, leanT: 9, leanS: 0 };   // the blow's hit-stop, lunge and lean
+  // timing within a piece (3 Dec 2026, the user: make the swings natural). The clips are squeezed to the game's timing (a plain
+  // swing's draw-back plays at up to 2x), and played evenly that made the blade cross faster than the man in the motion capture
+  // ever swung it. Now a blow's piece plays its draw-back quicker and slows into the contact, so the blade crosses at the
+  // recorded speed, and the follow-through leaves the contact at the recorded speed too and takes up the squeeze after it;
+  // the contact still falls at the piece's end, with the server's hit. p(k) = a k + (1 - a) k^2: p'(0) = a, p'(1) = 2 - a
+  const ramp = a => (a = THREE.MathUtils.clamp(a, 0.15, 1.85), k => a * k + (1 - a) * k * k);
+  const LIN = k => k;
   function startSeg() {
     const s = seq[segI], clip = s.c ? pieceOf(s, upperOnly) : (upperOnly ? P.upper : P.full)[s.seg]; if (!clip) { endSeq(); return; }
     s.hit = false; if (s.lunge && !upperOnly) { fx.lunge = s.lunge; fx.lungeT = 0; fx.lungeIn = s.dur * (s.imp ?? 1); }
+    s.pt = 0; s.cd = clip.duration; const r = clip.duration / Math.max(0.05, s.dur);   // r: how much faster than recorded
+    const after = segI && seq[segI - 1].imp === 1;   // (a blow straight after a blow, Whirlwind's spins and Cleave's second sweep: evenly)
+    s.warp = s.imp === 1 ? (after ? LIN : ramp(2 - 1 / r)) : after ? ramp(1 / r) : LIN;
     const a = mixer.clipAction(clip); a.stopFading(); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true;
-    a.timeScale = clip.duration / Math.max(0.05, s.dur); a.play();
-    const d = segI ? 0.1 : 0.15; fadeTo(a, 1, d); if (cur && cur !== a) fadeTo(cur, 0, d);
-    cur = a; segT = 0;
+    a.timeScale = 0; a.time = 0; a.play();   // (its time is set each frame by the piece's warp)
+    // into the move: the move's layer fades in over the loop beneath; from one piece to the next: the two cross within the layer
+    if (lay.cur && lay.cur !== a) { if (lay.prev && lay.prev !== a) lay.prev.stop(); lay.prev = lay.cur; lay.prev.timeScale = lay.prev.getClip().duration / Math.max(0.05, seq[segI - 1]?.dur || s.dur); }   // (the piece going out plays on)
+    else if (lay.prev === a) lay.prev = null;
+    lay.cur = a; lay.x = lay.prev ? 0 : 1; lay.xd = 0.1; layTo(1, lay.share > 0.5 ? 0.1 : 0.15);
+    cur = a; segT = 0; tickLayer(0);
   }
-  function endSeq(fade = 0.22) { if (cur) fadeTo(cur, 0, Math.max(0.28, fade)); cur = null; seq = null; }
-  // crossfades by share (1 Dec 2026): a move outweighs the loop beneath it with a heavy weight (ONESHOT_W), and fading that weight
-  // straight down made the whole change happen in the last frame or two (a pop). Here the share of the pose the move holds runs
-  // smoothly from one value to the other, and the weight is worked out from it (share s ⇒ weight s / (1 - s) against the loop's 1)
-  const fades = new Map();
+  function endSeq(fade = 0.22) { if (cur) { const s = seq?.[Math.min(segI, seq.length - 1)]; cur.timeScale = cur.getClip().duration / Math.max(0.05, s?.dur || 0.3); layTo(0, Math.max(0.28, fade)); } cur = null; seq = null; }
+  // the move's layer (1 Dec 2026, reworked 3 Dec): a move outweighs the loop beneath it with a heavy weight (ONESHOT_W), and fading that
+  // weight straight down made the whole change land in the last frame or two (a pop); so the share of the pose the move holds runs
+  // smoothly, and the weight comes from it (share s ⇒ weight s / (1 - s) against the loop's 1). Its pieces cross inside that share:
+  // fading each piece by its own share let the guard stance beneath take a third of the pose halfway through every change of piece
+  // (the sword arm dipped towards it and back, up to 14 cm in a frame, even during the hit-stop)
+  const lay = { cur: null, prev: null, share: 0, from: 0, to: 0, t: 0, d: 1, x: 1, xd: 0.1 };
   const weightOf = s => s >= 0.975 ? ONESHOT_W : s / (1 - s);
-  function fadeTo(a, to, d) { const from = a.userData?.share ?? 0; (a.userData ||= {}).share = from; fades.set(a, { from, to, t: 0, d }); if (!from && to) a.setEffectiveWeight(0); }
-  function tickFades(dt) {
-    for (const [a, f] of fades) { f.t += dt; const k = Math.min(1, f.t / f.d), e = k * k * (3 - 2 * k), s = f.from + (f.to - f.from) * e;
-      a.userData.share = s; a.setEffectiveWeight(weightOf(s)); if (k >= 1) { fades.delete(a); if (!f.to) { a.stop(); a.userData.share = 0; } } }
+  function layTo(to, d) { lay.from = lay.share; lay.to = to; lay.t = 0; lay.d = d; }
+  function tickLayer(dt) {
+    if (!lay.cur) return;
+    lay.t += dt; const k = Math.min(1, lay.t / lay.d); lay.share = lay.from + (lay.to - lay.from) * k * k * (3 - 2 * k);
+    if (lay.prev) { lay.x = Math.min(1, lay.x + dt / lay.xd); if (lay.x >= 1) { lay.prev.stop(); lay.prev = null; } }
+    const x = lay.prev ? lay.x * lay.x * (3 - 2 * lay.x) : 1, W = weightOf(lay.share);
+    lay.cur.setEffectiveWeight(W * x); lay.prev?.setEffectiveWeight(W * (1 - x));
+    if (k >= 1 && !lay.to) { lay.cur.stop(); lay.prev?.stop(); lay.cur = lay.prev = null; lay.share = 0; }
   }
   function play(list, kind) {
     if (state.dead) return true;
@@ -239,6 +258,7 @@ export function makeMeshyWarrior(lookId) {
 
   // the two-hand hold (TWO_HAND above): the left fist's hollow in the left holder's metres, the right grip in the right holder's; scratch vectors
   const LGRIP = P.hands.LeftHand ? (({ F, y0, unit, P: Pn }) => new THREE.Vector3(F.x, y0, F.z).multiplyScalar(unit).addScaledVector(Pn, CURL.LeftHand))(P.hands.LeftHand) : null;
+  const qL = new THREE.Quaternion(), qP = new THREE.Quaternion(), qB = new THREE.Quaternion(), axL = new THREE.Vector3(), axB = new THREE.Vector3();   // (the lean's scratch)
   const lw = new THREE.Vector3(), rw = new THREE.Vector3(), dirL = new THREE.Vector3(), yL = new THREE.Vector3(), inv = new THREE.Matrix4(), qA = new THREE.Quaternion(), qT = new THREE.Quaternion();
   function twoHandHold() {
     mainG.updateWorldMatrix(true, false); offG.updateWorldMatrix(true, false);
@@ -321,7 +341,8 @@ export function makeMeshyWarrior(lookId) {
         if (g && api.onStep) { const ph = Math.floor(g.time / g.getClip().duration * 2); if (ph !== api._ph) { api._ph = ph; api.onStep(ph & 1); } }
       }
       if (seq) { segT += dt; const s = seq[segI];
-        if (s.imp != null && !s.hit && segT >= s.dur * s.imp) { s.hit = true; fx.stop = s.stop || 0; api.onBlow?.(seq.kind); }   // the blow: a hit-stop
+        if (s.imp != null && !s.hit && segT >= s.dur * s.imp) { s.hit = true; fx.stop = s.stop || 0; api.onBlow?.(seq.kind);   // the blow: a hit-stop,
+          if (seq.kind !== 'whirl' || segI === seq.length - 2) { fx.leanT = 0; fx.leanS = 0.06 + (s.stop || 0) * 0.9; } }        // and his weight thrown after it
         if (segT >= s.dur) { segI++; if (segI < seq.length) startSeg(); else endSeq(); } }
       // the lunge: out over the draw-back to the blow, held through the hit-stop, back over 0.3 s (along his facing; the game keeps his real place)
       if (fx.lunge) { fx.lungeT += dt; const k = fx.lungeT < fx.lungeIn ? fx.lungeT / Math.max(0.01, fx.lungeIn) : Math.max(0, 1 - (fx.lungeT - fx.lungeIn - fx.stop) / 0.3);
@@ -333,9 +354,21 @@ export function makeMeshyWarrior(lookId) {
       body.position.y = -m.minY * m.scale + state.lift;
       body.rotation.y = m.yaw || 0;
       if (hitT > 0) { hitT -= dt; for (const mm of mats) mm.emissive?.setRGB(Math.max(0, hitT) * 3, 0, 0); }
-      tickFades(dt);
-      if (fx.stop > 0) { fx.stop -= dt; mixer.update(dt * 0.06); } else mixer.update(dt);   // a hit-stop: the clips all but still for a few frames
+      tickLayer(dt);
+      const rate = fx.stop > 0 ? 0.06 : 1;
+      if (seq && cur) { const s = seq[segI]; s.pt += dt * rate; cur.time = s.cd * s.warp(Math.min(1, s.pt / Math.max(0.05, s.dur))); }
+      if (fx.stop > 0) fx.stop -= dt;
+      mixer.update(dt * rate);   // a hit-stop: the clips all but still for a few frames
       body.position.z = fx.out;
+      // his weight (3 Dec 2026): the chest drawn back a little as a blow winds up, thrown forward through the contact and
+      // settling back over 0.3 s; a hurt jolts it back. Added to the spine over the clips (no new objects; three bones)
+      fx.leanT += dt * rate; const t = fx.leanT; fx.lean = fx.leanS * (t < 0.07 ? t / 0.07 : Math.max(0, 1 - (t - 0.07) / 0.33) ** 2);
+      if (seq && seq[segI].imp === 1 && seq.kind !== 'whirl') { const s = seq[segI], k = Math.min(1, segT / s.dur); fx.lean -= (0.03 + (s.stop || 0) * 0.3) * Math.sin(PI * Math.min(1, k * 1.25)); }
+      if (hitT > 0.1) fx.lean = -0.1 * Math.sin(PI * (0.18 - hitT) / 0.08);
+      if (Math.abs(fx.lean) > 1e-3 && spine.length && !state.dead) {
+        root.getWorldQuaternion(qL); axL.set(1, 0, 0).applyQuaternion(qL);   // his right-to-left axis: a turn about it bends him forward
+        for (let i = 0; i < 2 && i < spine.length; i++) { const b = spine[spine.length - 1 - i]; b.parent.getWorldQuaternion(qP); qB.setFromAxisAngle(axB.copy(axL).applyQuaternion(qP.invert()), fx.lean * 0.5); b.quaternion.premultiply(qB); }
+      }
       if (held?.two && !state.dead) twoHandHold();
       trail.tick(dt, !!(seq && STRIKE.has(seq.kind) && segT > seq[segI].dur * 0.2 && marks.base && marks.tip && !state.dead), marks.base, marks.tip, root.visible !== false, root);
       if (headBone) headBone.scale.setScalar(HEAD_SCALE);
