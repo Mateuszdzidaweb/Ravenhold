@@ -164,7 +164,14 @@ export function makeMeshyWarrior(lookId) {
   body.scale.setScalar(m.scale); body.position.y = -m.minY * m.scale; root.add(body);
   const mats = [], hideU = { value: new THREE.Vector3(0, 0, 0) };   // hideU: the chest, the hair and the shins stop drawing under worn body armour, a helm and boots (meshy-armour.js zones), so his own cuirass can't poke through them
   body.traverse(o => { if (o.isMesh) { o.material = addRim(polish(hideZones(o.material.clone(), hideU))); mats.push(o.material); o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; } });
-  const headBone = body.getObjectByName('Head');
+  const headBone = body.getObjectByName('Head'), neckBone = body.getObjectByName('neck');
+  // his eyes on the fight (3 Dec 2026, the user: in a fight his head moved everywhere): the motion capture turns the head up to 90°
+  // aside and 70° down in the swings and flinches, and with a blow every second that read as a head thrown about. In a fight the
+  // neck and head are turned most of the way back towards where he faces (a little down, to the enemy), over the clips. FACE: the
+  // way the face looks in the head bone's own frame, from the bind pose (he faces +Z there)
+  body.rotation.y = m.yaw || 0; body.updateMatrixWorld(true);
+  const FACE = headBone ? new THREE.Vector3(0, 0, 1).applyQuaternion(headBone.getWorldQuaternion(new THREE.Quaternion()).invert()) : null;
+  const NO_LOOK = new Set(['whirl', 'spin', 'roll', 'fidget', 'drink', 'pickup', 'cheer', 'talk']);
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05), new THREE.MeshBasicMaterial({ map: blobTexture(), color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }));
   blob.rotation.x = -PI / 2; blob.position.y = 0.012; blob.renderOrder = 1; root.add(blob);
   const bone = n => { let b = null; body.traverse(o => { if (!b && o.isBone && o.name === n) b = o; }); return b; };
@@ -208,7 +215,7 @@ export function makeMeshyWarrior(lookId) {
     // into the move: the move's layer fades in over the loop beneath; from one piece to the next: the two cross within the layer
     if (lay.cur && lay.cur !== a) { if (lay.prev && lay.prev !== a) lay.prev.stop(); lay.prev = lay.cur; lay.prev.timeScale = lay.prev.getClip().duration / Math.max(0.05, seq[segI - 1]?.dur || s.dur); }   // (the piece going out plays on)
     else if (lay.prev === a) lay.prev = null;
-    lay.cur = a; lay.x = lay.prev ? 0 : 1; lay.xd = 0.1; layTo(1, lay.share > 0.5 ? 0.1 : 0.15);
+    lay.cur = a; lay.x = lay.prev ? 0 : 1; lay.xd = 0.1; layTo(seq.share ?? 1, lay.share > 0.5 ? 0.1 : 0.15);
     cur = a; segT = 0; tickLayer(0);
   }
   function endSeq(fade = 0.22) { if (cur) { const s = seq?.[Math.min(segI, seq.length - 1)]; cur.timeScale = cur.getClip().duration / Math.max(0.05, s?.dur || 0.3); layTo(0, Math.max(0.28, fade)); } cur = null; seq = null; }
@@ -238,7 +245,7 @@ export function makeMeshyWarrior(lookId) {
   const has = seg => !!P.full[seg];
   // plain attacks: a three-blow combo for a sword (slash, backslash, a heavy finisher), two cuts and a reaping finisher for a greatsword,
   // the hammer's swing for a maul; it starts over when he hasn't swung for 1.4 s
-  let comboN = 0, lastSwing = -9, hurtN = 0;
+  let comboN = 0, lastSwing = -9;
   let string = 0;   // which of the sword's two strings (3 Dec 2026): taken in turn each time a combo starts over
   const swing = () => { const w = api.weapon; comboN = clock - lastSwing > 1.4 ? 0 : (comboN + 1) % 3; lastSwing = clock; swingN++;
     if (!comboN && P.src.wcombo) string ^= 1;
@@ -266,6 +273,7 @@ export function makeMeshyWarrior(lookId) {
 
   // the two-hand hold (TWO_HAND above): the left fist's hollow in the left holder's metres, the right grip in the right holder's; scratch vectors
   const LGRIP = P.hands.LeftHand ? (({ F, y0, unit, P: Pn }) => new THREE.Vector3(F.x, y0, F.z).multiplyScalar(unit).addScaledVector(Pn, CURL.LeftHand))(P.hands.LeftHand) : null;
+  const look = { w: 0, at: new THREE.Vector3(), to: new THREE.Vector3() };
   const qL = new THREE.Quaternion(), qP = new THREE.Quaternion(), qB = new THREE.Quaternion(), axL = new THREE.Vector3(), axB = new THREE.Vector3();   // (the lean's scratch)
   const lw = new THREE.Vector3(), rw = new THREE.Vector3(), dirL = new THREE.Vector3(), yL = new THREE.Vector3(), inv = new THREE.Matrix4(), qA = new THREE.Quaternion(), qT = new THREE.Quaternion();
   function twoHandHold() {
@@ -305,7 +313,7 @@ export function makeMeshyWarrior(lookId) {
     handR(out) { return rHand ? rHand.getWorldPosition(out) : null; },
     stringPts() { return false; },
     holdOut() {},
-    hurt() { hitT = 0.18; state.combat = 4; if (!seq && !state.dead) { upperOnly = true; seq = [{ seg: (hurtN++ & 1) && P.full.hit1 ? 'hit1' : 'hit', dur: 0.6 }]; segI = 0; seqStart = clock; seq.kind = 'hit'; startSeg(); } },
+    hurt() { hitT = 0.18; state.combat = 4; if (!seq && !state.dead) { upperOnly = true; seq = [{ seg: 'hit', dur: 0.6 }]; seq.share = 0.45; segI = 0; seqStart = clock; seq.kind = 'hit'; startSeg(); } },
     setDead(d) {
       if (d && !state.dead) { state.dead = true; endSeq(); if (base) base.fadeOut(0.12); if (A.death) { A.death.reset().setEffectiveWeight(1).fadeIn(0.12).play(); base = A.death; } }
       else if (!d && state.dead) { state.dead = false; A.death?.stop(); base = null; fadeBase('idle'); }
@@ -380,6 +388,13 @@ export function makeMeshyWarrior(lookId) {
       }
       if (held?.two && !state.dead) twoHandHold();
       trail.tick(dt, !!(seq && STRIKE.has(seq.kind) && segT > seq[segI].dur * 0.2 && marks.base && marks.tip && !state.dead), marks.base, marks.tip, root.visible !== false, root);
+      const lookTo = !state.dead && (state.combat > 0 || seq) && !(seq && NO_LOOK.has(seq.kind)) ? 0.75 : 0;
+      look.w += (lookTo - look.w) * Math.min(1, dt * 6);
+      if (look.w > 0.02 && FACE && neckBone) { root.getWorldQuaternion(qL); look.to.set(0, -0.14, 1).normalize().applyQuaternion(qL);   // ahead, 8° down
+        for (const [b, k] of [[neckBone, 0.4], [headBone, 0.65]]) { b.getWorldQuaternion(qB); look.at.copy(FACE).applyQuaternion(qB);
+          const ang = look.at.angleTo(look.to); if (ang < 0.02) continue;
+          qA.setFromUnitVectors(look.at, look.to); qT.identity().slerp(qA, look.w * k * (ang > 2 ? Math.max(0, (2.6 - ang) / 0.6) : 1));   // (fades out past 115°: never wrings the neck round)
+          b.parent.getWorldQuaternion(qP); b.quaternion.copy(qP.invert().multiply(qT.multiply(qB))); } }
       if (headBone) headBone.scale.setScalar(HEAD_SCALE);
       PREMIUM_T.value = performance.now() * 0.001;
     },
