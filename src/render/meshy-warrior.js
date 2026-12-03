@@ -42,6 +42,7 @@ export const SEG = {   // (clip lengths: slash 1.5 s, slash2 3.17, heavy 2.2, up
   taunt: ['taunt', 0.5, 2.6],          // a chest-pound taunt (Riposte)
   charge: ['charge', 0.0, 0.63],       // a forward charge (Shield Charge)
   hit: ['hit', 0.0, 1.25],
+  hit1: ['hit1', 0.0, 1.0],            // a second flinch, the arm thrown up to cover the face (3 Dec 2026, Meshy #179)
   drink: ['drink', 2.0, 4.8],
   pickup: ['pickup', 0.5, 2.6], cheer: ['cheer', 0.0, 1.5], talk: ['talk', 0.2, 2.8], fidget: ['fidget', 0.0, 5.5], fidget2: ['fidget2', 0.0, 4.5],
   roll: ['roll', 0.45, 1.05], rise: ['roll', 1.05, 1.5],   // the dodge roll (its clip comes with the last batch)
@@ -75,6 +76,11 @@ export const MOVES = {
   two1: [X('two', 0.75, 1.10, 0.25, { imp: 1, stop: 0.08, lunge: 0.14 }), X('two', 1.10, 1.6, 0.36)],
   two2: [X('reap', 2.30, 2.60, 0.25, { imp: 1, ...STRIKE }), X('reap', 2.60, 3.0, 0.3)],
   two3: [X('reap', 3.80, 4.13, 0.25, { imp: 1, stop: 0.09, lunge: 0.15 }), X('reap', 4.13, 4.6, 0.36)],
+  // a second string for a sword and shield (3 Dec 2026, Meshy #199 Weapon Combo): a rising cut, a diagonal cut down over the shield,
+  // a wide sweep; the blade crosses in front at 0.69, 1.35 and 2.27 s, and the three run on from each other in the clip
+  wcombo1: [X('wcombo', 0.40, 0.69, 0.25, { imp: 1, ...STRIKE }), X('wcombo', 0.69, 1.05, 0.32)],
+  wcombo2: [X('wcombo', 1.08, 1.35, 0.25, { imp: 1, ...STRIKE }), X('wcombo', 1.35, 1.75, 0.32)],
+  wcombo3: [X('wcombo', 1.92, 2.27, 0.25, { imp: 1, stop: 0.09, lunge: 0.18 }), X('wcombo', 2.27, 2.75, 0.4)],
   hammer1: [X('hammer', 1.25, 1.62, 0.26, { imp: 1, stop: 0.09, lunge: 0.14 }), X('hammer', 1.62, 1.83, 0.3)],
   // the skills
   heavy: [X('heavy', 0.75, 1.22, 0.4, { imp: 1, ...HEAVY }), X('heavy', 1.22, 1.7, 0.45)],   // the charged axe chop (#237: the blow at 3.50 s)
@@ -91,9 +97,9 @@ export const MOVES = {
   warcry: [X('rage', 0.35, 0.87, 0.35, { imp: 1, stop: 0.06 }), X('rage', 0.87, 2.1, 0.8)],   // shouting in fury (#51)
   berserk: [X('taunt', 1.3, 2.7, 0.75), X('rage', 0.35, 0.87, 0.3, { imp: 1, stop: 0.08 }), X('rage', 0.87, 2.2, 0.8)],
   wall: [X('block', 0.15, 0.77, 0.3, { imp: 1, stop: 0.05 }), X('block', 0.77, 1.7, 0.75)],
-  riposte: [X('block', 0.15, 0.77, 0.28), X('slash', 0.38, 0.61, 0.18, { imp: 1, ...STRIKE }), X('slash', 0.61, 1.0, 0.3)],
+  riposte: [X('parry', 0.0, 0.4, 0.28), X('slash', 0.38, 0.61, 0.18, { imp: 1, ...STRIKE }), X('slash', 0.61, 1.0, 0.3)],
   unbreakable: [X('stomp', 0.4, 0.73, 0.3, { imp: 1, stop: 0.08 }), X('block', 0.15, 0.77, 0.25), X('block', 0.77, 1.8, 0.75)],   // an angry stomp (#255), then braced
-  charge: [X('charge', 0.0, 0.53, 0.25), X('charge', 0.0, 0.53, 0.25)],
+  charge: [X('frunr', 0.0, 0.54, 0.25), X('frunr', 0.0, 0.54, 0.25)],   // a fighting run, shield first (#10; was #510's plain charge)
   chargeHit: [X('bash', 0.75, 0.9, 0.06, { imp: 1, stop: 0.12, lunge: 0.14 }), X('bash', 0.9, 1.5, 0.4)],
 };
 // Whirlwind: a blade-spin piece for each of its hits, 0.25 s apart (#91, its blows at 0.30, 0.63, 1.20 s), then a 360° spin jump to end it (#397)
@@ -109,7 +115,7 @@ function prepare(m) {
   // held over his standing spot, the idle's, all the way through. (They used to be held at the clip's own first frame, which in the
   // combos and the thrust is a metre off: he jumped there as the move began and back as it ended.) The game moves him itself
   const rest = src.idle?.tracks.find(t => t.name === 'Hips.position')?.values;
-  if (rest) for (const [n, c] of Object.entries(src)) { if (n === 'walk' || n === 'run' || n === 'idle') continue;
+  if (rest) for (const [n, c] of Object.entries(src)) { if (/^(walk|run|idle|fwalk|frunl|frunr)$/.test(n)) continue;   // (the walks and runs step in place already)
     const t = c.tracks.find(t => t.name === 'Hips.position'); if (!t) continue;
     const v = t.values; for (let i = 0; i < v.length; i += 3) { v[i] = rest[0]; v[i + 2] = rest[2]; } }
 
@@ -169,7 +175,7 @@ export function makeMeshyWarrior(lookId) {
   const mixer = new THREE.AnimationMixer(body);
   const act = clip => clip ? mixer.clipAction(clip) : null;
   const stanceClip = P.src.stance ? THREE.AnimationUtils.subclip(P.src.stance, 'stance_loop', 2, 12, 30) : null;   // (#580: his guard up, sword and shield ready)
-  const A = { stance: stanceClip ? act(stanceClip) : null, idle: act(P.src.idle), walk: act(P.src.walk), run: act(P.src.run), death: act(P.src.death) };
+  const A = { stance: stanceClip ? act(stanceClip) : null, idle: act(P.src.idle), walk: act(P.src.walk), fwalk: act(P.src.fwalk), run: act(P.src.run), death: act(P.src.death) };
   if (A.stance) { A.stance.setLoop(THREE.LoopPingPong, Infinity); A.stance.timeScale = 0.35; }   // (a few frames of the guard, rocking gently)
   if (A.death) { A.death.setLoop(THREE.LoopOnce, 1); A.death.clampWhenFinished = true; }
   const GAIT_WALK = 1.1, GAIT_RUN = 3.5;   // ground speed of the walk and run clips at 1x (the archer's clips)
@@ -232,9 +238,11 @@ export function makeMeshyWarrior(lookId) {
   const has = seg => !!P.full[seg];
   // plain attacks: a three-blow combo for a sword (slash, backslash, a heavy finisher), two cuts and a reaping finisher for a greatsword,
   // the hammer's swing for a maul; it starts over when he hasn't swung for 1.4 s
-  let comboN = 0, lastSwing = -9;
+  let comboN = 0, lastSwing = -9, hurtN = 0;
+  let string = 0;   // which of the sword's two strings (3 Dec 2026): taken in turn each time a combo starts over
   const swing = () => { const w = api.weapon; comboN = clock - lastSwing > 1.4 ? 0 : (comboN + 1) % 3; lastSwing = clock; swingN++;
-    const k = w === 'hammer' ? (comboN === 2 && has('two') ? 'two1' : 'hammer1') : w === 'sword2' && has('two') && has('reap') ? ['two1', 'two2', 'two3'][comboN] : ['combo1', 'combo2', 'combo3'][comboN];
+    if (!comboN && P.src.wcombo) string ^= 1;
+    const k = w === 'hammer' ? (comboN === 2 && has('two') ? 'two1' : 'hammer1') : w === 'sword2' && has('two') && has('reap') ? ['two1', 'two2', 'two3'][comboN] : [string ? 'wcombo' : 'combo', comboN + 1].join('');
     return play(MOVES[k], 'swing'); };
 
   // ---- weapons and the shield
@@ -297,7 +305,7 @@ export function makeMeshyWarrior(lookId) {
     handR(out) { return rHand ? rHand.getWorldPosition(out) : null; },
     stringPts() { return false; },
     holdOut() {},
-    hurt() { hitT = 0.18; state.combat = 4; if (!seq && !state.dead) { upperOnly = true; seq = [{ seg: 'hit', dur: 0.6 }]; segI = 0; seqStart = clock; seq.kind = 'hit'; startSeg(); } },
+    hurt() { hitT = 0.18; state.combat = 4; if (!seq && !state.dead) { upperOnly = true; seq = [{ seg: (hurtN++ & 1) && P.full.hit1 ? 'hit1' : 'hit', dur: 0.6 }]; segI = 0; seqStart = clock; seq.kind = 'hit'; startSeg(); } },
     setDead(d) {
       if (d && !state.dead) { state.dead = true; endSeq(); if (base) base.fadeOut(0.12); if (A.death) { A.death.reset().setEffectiveWeight(1).fadeIn(0.12).play(); base = A.death; } }
       else if (!d && state.dead) { state.dead = false; A.death?.stop(); base = null; fadeBase('idle'); }
@@ -334,10 +342,11 @@ export function makeMeshyWarrior(lookId) {
       state.combat = Math.max(0, state.combat - dt);
       if (!state.dead) {
         gait = gait === 'run' ? (speedS < 1.5 ? 'walk' : 'run') : speedS > 1.9 ? 'run' : gait === 'walk' ? (speedS < 0.3 ? 'idle' : 'walk') : speedS > 0.5 ? 'walk' : 'idle';
-        fadeBase(gait === 'idle' && state.combat > 0 && A.stance ? 'stance' : gait);   // in a fight he stands on guard
+        const guard = state.combat > 0 && !TWO_HANDED.has(api.weapon);   // in a fight he stands on guard, and walks on guard (#21 Walk Fight Forward, 3 Dec 2026)
+        fadeBase(gait === 'idle' && state.combat > 0 && A.stance ? 'stance' : gait === 'walk' && guard && A.fwalk ? 'fwalk' : gait);
         if (gait === 'run' && A.run) A.run.timeScale = THREE.MathUtils.clamp(speedS / GAIT_RUN, 0.55, 1.6);
-        if (gait === 'walk' && A.walk) A.walk.timeScale = THREE.MathUtils.clamp(speedS / GAIT_WALK, 0.6, 2.2);
-        const g = gait === 'run' ? A.run : gait === 'walk' ? A.walk : null;
+        if (gait === 'walk') for (const w of [A.walk, A.fwalk]) if (w) w.timeScale = THREE.MathUtils.clamp(speedS / GAIT_WALK, 0.6, 2.2);
+        const g = gait === 'run' ? A.run : gait === 'walk' ? (base === A.fwalk ? A.fwalk : A.walk) : null;
         if (g && api.onStep) { const ph = Math.floor(g.time / g.getClip().duration * 2); if (ph !== api._ph) { api._ph = ph; api.onStep(ph & 1); } }
       }
       if (seq) { segT += dt; const s = seq[segI];
