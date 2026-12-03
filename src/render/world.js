@@ -64,12 +64,13 @@ export function buildWorld(T, shared) {
     timber: std({ map: T.wood.map, color: 0x4b3424, roughness: 0.9 }),
     wood: std({ map: T.wood.map, ...surf(T.wood, 0.8, 0.8), color: 0xb08a60, roughness: 0.8 }),
     woodDark: std({ map: T.wood.map, color: 0x6b4c34, roughness: 0.85 }),
-    iron: std({ color: 0x2b2a2a, metalness: 0.75, roughness: 0.45 }),
+    iron: THEME.id === 'dark' ? std({ map: T.iron.map, ...surf(T.iron, 0.7, 0.6), color: 0x3a3734, metalness: 0.7, roughness: 0.55 })   // forged, pitted (3 Dec 2026)
+      : std({ color: 0x2b2a2a, metalness: 0.75, roughness: 0.45 }),
     brass: std({ color: 0xb08a3a, metalness: 0.9, roughness: 0.3 }),
     slate: std({ map: T.roof.map, ...surf(T.roof, 1.5, 1.2), color: 0x6a737c, roughness: 0.75 }),
     canvas: std({ color: 0xcfc3a0, roughness: 1, side: THREE.DoubleSide }),
     flame: new THREE.MeshBasicMaterial({ color: 0xffb04a }),
-    lanternGlass: std({ color: 0x332211, emissive: 0xffa040, emissiveIntensity: 0.2, roughness: 0.3 }),
+    lanternGlass: std({ color: THEME.id === 'dark' ? 0x1e1610 : 0x332211, emissive: 0xffa040, emissiveIntensity: 0.2, roughness: THEME.id === 'dark' ? 0.12 : 0.3 }),   // (Dark: smoky glass, unlit by day)
     bark: std({ map: T.bark.map, color: 0x8a7a68, roughness: 0.95 }),
     rock: T.rockP ? triplanar(std({ map: T.rockP.map, color: 0xb8b2a8, roughness: 0.95 }), 2.2) : std({ color: 0x8b877e, roughness: 0.95, flatShading: true }),   // Dark fantasy: photo mossy rock (18 Nov 2026)
   };
@@ -152,10 +153,10 @@ export function buildWorld(T, shared) {
 
   const groundMat = std({ map: T.grass.map, roughness: 0.95 });
   groundMat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { tCob: { value: T.cobble.map }, tDirt: { value: T.dirt.map }, tSplat: { value: splat }, tCobB: { value: T.cobble.bump }, tCobN: { value: T.cobble.normal }, tDirtN: { value: T.dirt.normal }, uNS: { value: NM ? 1.0 : 0.0 }, uCS: { value: THEME.cobbleScale || (NM ? 4.6 : 3.2) }, uMacro: { value: NM ? 1.0 : 0.0 }, uDark: { value: DARK ? 1.0 : 0.0 }, uPhoto: { value: T.meadowP ? 1.0 : 0.0 }, tMead: { value: T.meadowP?.map || T.grass.map }, tMeadN: { value: T.meadowP?.normal || T.dirt.normal }, tTrack: { value: T.trackP?.map || T.dirt.map }, tTrackN: { value: T.trackP?.normal || T.dirt.normal },
+    Object.assign(s.uniforms, { tCob: { value: T.cobble.map }, tDirt: { value: T.dirt.map }, tSplat: { value: splat }, tCobB: { value: T.cobble.bump }, tCobN: { value: T.cobble.normal }, tDirtN: { value: T.dirt.normal }, uNS: { value: NM ? 1.0 : 0.0 }, uCS: { value: THEME.cobbleScale || (NM ? 4.6 : 3.2) }, uMacro: { value: NM ? 1.0 : 0.0 }, uDark: { value: DARK ? 1.0 : 0.0 }, uPhoto: { value: T.meadowP ? 1.0 : 0.0 }, tMead: { value: T.meadowP?.map || T.grass.map }, tMeadN: { value: T.meadowP?.normal || T.dirt.normal }, tTrack: { value: T.trackP?.map || T.dirt.map }, tTrackN: { value: T.trackP?.normal || T.dirt.normal }, tMeadR: { value: T.meadowP?.arm || T.dirt.map }, tTrackR: { value: T.trackP?.arm || T.dirt.map }, tCobR: { value: T.cobble.arm || T.dirt.map }, uArm: { value: T.meadowP?.arm && T.trackP?.arm && T.cobble.arm ? 1.0 : 0.0 },
       uMin: { value: new THREE.Vector2(G.minX, G.minZ) }, uSize: { value: new THREE.Vector2(G.sx, G.sz) } });
     s.vertexShader = 'varying vec3 vWP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(position,1.0)).xyz;');
-    s.fragmentShader = 'varying vec3 vWP; uniform sampler2D tCob, tDirt, tSplat, tCobB, tCobN, tDirtN, tMead, tMeadN, tTrack, tTrackN; uniform vec2 uMin, uSize; uniform float uNS, uCS, uMacro, uDark, uPhoto; float gCw, gDw, gPud; vec2 gRutG;\n' + s.fragmentShader
+    s.fragmentShader = 'varying vec3 vWP; uniform sampler2D tCob, tDirt, tSplat, tCobB, tCobN, tDirtN, tMead, tMeadN, tTrack, tTrackN, tMeadR, tTrackR, tCobR; uniform vec2 uMin, uSize; uniform float uNS, uCS, uMacro, uDark, uPhoto, uArm; float gCw, gDw, gPud, gJt; vec2 gRutG;\n' + s.fragmentShader
       .replace('#include <map_fragment>', `
         vec2 wuv = vWP.xz;
         vec3 grass = texture2D(map, wuv / 7.0).rgb;
@@ -167,7 +168,8 @@ export function buildWorld(T, shared) {
         float h = texture2D(tCobB, wuv / uCS).r;
         float cw = smoothstep(0.3, 0.62, sp.r + (brk - 0.42) * 0.6);
         float dw = smoothstep(0.25, 0.7, sp.g + (brk - 0.42) * 0.8);
-        float pud = 0.0, rut = 0.0; gRutG = vec2(0.0);
+        float pud = 0.0, rut = 0.0; gRutG = vec2(0.0); gJt = 0.0;
+        vec2 armG = vec2(1.0, 0.95), armT = vec2(1.0, 0.95), armC = vec2(1.0, 0.8);
         if (uDark > 0.5) {
           // ragged street edges: near the edge only the raised stones survive and the joints become dirt
           float cwr = smoothstep(0.32, 0.6, sp.r + (brk - 0.42) * 0.5 + (h - 0.35) * 0.9);
@@ -178,6 +180,9 @@ export function buildWorld(T, shared) {
             float strip = texture2D(tSplat, (wuv - uMin) / uSize).a;   // the grassy middle of a cart track
             if (dw < 0.999 || strip > 0.01) grass = mix(texture2D(tMead, wuv / 3.2).rgb, texture2D(tMead, r2 / 7.7 + 0.31).rgb, 0.4);
             if (dw > 0.001) dirtC = mix(texture2D(tTrack, wuv / 3.0).rgb, texture2D(tTrack, r2 / 6.9 + 0.57).rgb, 0.35);
+            // (3 Dec 2026) the track's fine grain: the same scan at a third of the size, turned, so the road keeps detail up close
+            if (dw > 0.001) dirtC *= clamp(mix(1.0, dot(texture2D(tTrack, r2 / 0.95 + 0.13).rgb, vec3(0.3, 0.59, 0.11)) / 0.11, 0.38), 0.6, 1.45);
+            if (uArm > 0.5) { armG = texture2D(tMeadR, wuv / 3.2).rg; armT = texture2D(tTrackR, wuv / 3.0).rg; }
             // where grass meets road, each one's texture decides: bright blades reach into the track, its stones into the grass
             float gl = dot(grass, vec3(0.3, 0.59, 0.11)) / 0.055 - 1.0, dl = dot(dirtC, vec3(0.3, 0.59, 0.11)) / 0.1 - 1.0, eb = dw * (1.0 - dw) * 4.0;
             dw = clamp(dw + (dl - gl) * 0.45 * eb, 0.0, 1.0);
@@ -187,6 +192,18 @@ export function buildWorld(T, shared) {
           float m1 = texture2D(tDirt, wuv / 61.0 + 0.13).r, m2 = texture2D(tDirt, wuv / 23.0 + 0.71).r;
           grass *= mix(vec3(0.82, 0.9, 0.7), vec3(1.18, 1.08, 0.86), smoothstep(0.35, 0.65, m1));
           grass = mix(grass, grass * vec3(0.72, 0.86, 0.66), smoothstep(0.55, 0.75, m2) * 0.8);
+          // the cobbles (3 Dec 2026, the user: better textures): stones not all alike (some darker, some paler, worn smooth on the main
+          // ways), dirt packed in the joints and moss in the quiet corners, and near the street's edge the joints full of earth and grass
+          if (cw > 0.001) {
+            float jt = 1.0 - smoothstep(0.14, 0.42, h), mossN = texture2D(tDirt, wuv / 13.0 + 0.27).r, tone = texture2D(tDirt, wuv / 2.9 + 0.61).r;
+            float edgeF = 1.0 - smoothstep(0.55, 0.98, cw);
+            cobC *= mix(0.8, 1.14, tone) * mix(vec3(1.0), vec3(1.06, 1.0, 0.9), smoothstep(0.5, 0.8, m1));
+            vec3 fill = mix(dirtC * vec3(0.62, 0.56, 0.48), vec3(0.03, 0.045, 0.018), smoothstep(0.48, 0.72, mossN) * 0.85);
+            fill = mix(fill, grass * 0.8, edgeF * 0.7);
+            gJt = jt * mix(0.55, 1.0, edgeF);
+            cobC = mix(cobC, fill, gJt);
+            if (uArm > 0.5) armC = texture2D(tCobR, wuv / uCS).rg;
+          }
           // wheel ruts and puddles that collect in them and in hollows of the road
           rut = sp.b * dw;
           vec2 suv = (wuv - uMin) / uSize, e = vec2(1.5 / 1024.0, 0.0);
@@ -200,14 +217,22 @@ export function buildWorld(T, shared) {
         col *= mix(1.0, mix(0.7, 1.15, texture2D(tDirt, wuv / 19.0 + 0.5).r) * mix(0.85, 1.1, brk), uMacro); // break up tiling
         col = mix(col, col * vec3(0.32, 0.33, 0.35), clamp(pud, 0.0, 1.0));      // standing water: dark and glossy
         diffuseColor.rgb *= col;
-        float groundRough = mix(mix(0.95, 0.8, cw), 0.06, clamp(pud, 0.0, 1.0)); gCw = cw; gDw = dw; gPud = clamp(pud, 0.0, 1.0);`)
+        float groundRough = mix(mix(0.95, 0.8, cw), 0.06, clamp(pud, 0.0, 1.0)); gCw = cw; gDw = dw; gPud = clamp(pud, 0.0, 1.0);
+        if (uArm > 0.5 && uPhoto > 0.5) {   // the scans' own ambient occlusion and roughness (3 Dec 2026), blended like their colours
+          vec2 a = mix(mix(armG, armT, dw), mix(armC, vec2(armC.r, 0.97), gJt), cw);
+          float aoMean = mix(0.86, 0.76, cw * (1.0 - gJt));   // each map's average AO (tools/ground_textures_2k.py): divided out, so the creases darken and the tops brighten but the ground as a whole stays as bright as before
+          diffuseColor.rgb *= clamp(mix(1.0, a.r / aoMean, 0.85), 0.55, 1.2);
+          groundRough = mix(clamp(a.g * 1.05, 0.55, 1.0), 0.06, gPud);
+        }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = groundRough;')
       .replace('#include <normal_fragment_maps>', `
         if (uNS > 0.0) {
           vec3 nc = texture2D(tCobN, vWP.xz / uCS).xyz * 2.0 - 1.0;
           vec3 nd = texture2D(tDirtN, vWP.xz / 5.0).xyz * 2.0 - 1.0;
           vec3 ng = vec3(0., 0., 1.);
-          if (uPhoto > 0.5 && gCw < 0.999) { if (gDw > 0.001) nd = texture2D(tTrackN, vWP.xz / 3.0).xyz * 2.0 - 1.0; if (gDw < 0.999) ng = texture2D(tMeadN, vWP.xz / 3.2).xyz * 2.0 - 1.0; }
+          if (uPhoto > 0.5 && gCw < 0.999) { if (gDw > 0.001) { nd = texture2D(tTrackN, vWP.xz / 3.0).xyz * 2.0 - 1.0;
+              vec2 r2n = vec2(vWP.x * 0.8 - vWP.z * 0.6, vWP.x * 0.6 + vWP.z * 0.8); nd.xy += (texture2D(tTrackN, r2n / 0.95 + 0.13).xy * 2.0 - 1.0) * 0.55; }   // (the fine grain's relief)
+            if (gDw < 0.999) ng = texture2D(tMeadN, vWP.xz / 3.2).xyz * 2.0 - 1.0; }
           vec3 tn = normalize(mix(mix(mix(ng * vec3(0.8, 0.8, 1.), nd * vec3(0.6, 0.6, 1.), gDw), nc * vec3(1.6, 1.6, 1.), gCw), vec3(0., 0., 1.), gPud));
           // ground plane: tangent = +x, bitangent = +z (world uv = xz), normal = +y
           vec3 nw = normalize(vec3(tn.x + gRutG.x * 2.5, tn.z, tn.y + gRutG.y * 2.5));   // ruts: grooves catch the light
@@ -768,6 +793,28 @@ export function buildWorld(T, shared) {
     bt.add(M.iron, new THREE.TorusGeometry(0.405, 0.022, 4, 18), x, y + 0.18, z, PI / 2); bt.add(M.iron, new THREE.TorusGeometry(0.405, 0.022, 4, 18), x, y + 0.82, z, PI / 2);
     bt.add(M.woodDark, new THREE.CircleGeometry(0.36, 14), x, y + 0.995, z, -PI / 2);
   };
+  // a market stall's canvas (3 Dec 2026, the user: the stall roofs were flat sheets): stripes of its colour and of faded cream, each a strip
+  // that sags between the four posts, tilted down to the front like the old sheet, with a pointed valance hanging off the front edge.
+  // The woven canvas texture (T.canvas) runs in metres; one material per colour, shared by every stall of it
+  const canvasMats = new Map();
+  const canvasMat = (hex, dim) => { const k = hex + ':' + dim; if (!canvasMats.has(k)) canvasMats.set(k, std({ map: T.canvas.map, ...surf(T.canvas, 0.6, 0.5), color: new THREE.Color(hex).multiplyScalar(dim), roughness: 0.97, side: THREE.DoubleSide })); return canvasMats.get(k); };
+  const LANTERN_RIB = new THREE.BoxGeometry(0.022, 0.44, 0.022), LANTERN_BAND = new THREE.CylinderGeometry(0.19, 0.19, 0.035, 6, 1, true);
+  const canvasRoof = (bt, hex, dim, W, D, x, z) => {
+    const n = Math.max(5, Math.round(W / 0.36)), sw = W / n, SAG = 0.11, VAL = 0.2;
+    const light = new THREE.Color(hex).getHSL({}, THREE.SRGBColorSpace).l > 0.6;   // (in sRGB: the linear lightness of a cream is about 0.5)   // a pale stall's stripes alternate with a faded moss green, a coloured one's with cream
+    const mats = [canvasMat(hex, dim), canvasMat(light ? 0x56603f : 0xd9cdae, dim * 0.92)];
+    for (let k = 0; k < n; k++) {
+      const x0 = -W / 2 + k * sw, g = new THREE.PlaneGeometry(sw, D, 2, 8); g.rotateX(-PI / 2);
+      const pos = g.attributes.position, uv = g.attributes.uv;
+      for (let i = 0; i < pos.count; i++) { const lx = pos.getX(i) + x0 + sw / 2, lz = pos.getZ(i);
+        pos.setXYZ(i, lx, -SAG * Math.sin(PI * (lx / W + 0.5)) * Math.sin(PI * (lz / D + 0.5)), lz); uv.setXY(i, lx / 1.6, lz / 1.6); }
+      g.computeVertexNormals(); bt.add(mats[k & 1], g, x, 2.47, z, 0.2);   // (5 cm above the old sheet: the post tops stay under the sag)
+      const v = new THREE.PlaneGeometry(sw, VAL, 2, 1), vp = v.attributes.position, vu = v.attributes.uv;   // the valance: its bottom edge dips to a point in each stripe
+      for (let i = 0; i < vp.count; i++) { const lx = vp.getX(i) + x0 + sw / 2, ly = vp.getY(i) - VAL / 2 - (vp.getY(i) < 0 && Math.abs(vp.getX(i)) < 1e-4 ? 0.06 : 0);
+        vp.setXYZ(i, lx, ly, D / 2); vu.setXY(i, lx / 1.6, ly / 1.6); }
+      v.computeVertexNormals(); bt.add(mats[k & 1], v, x, 2.47, z, 0.2);
+    }
+  };
   const crate = (bt, x, z, s = 1, y = 0) => {
     if (s > 0.7 && model(bt, 'crate', x, z, rr(-0.2, 0.2), y)) return y + MODELS.props.crate.height;   // returns the top, for stacking
     bt.add(M.wood, boxGeo(0.9 * s, 0.9 * s, 0.9 * s, 1.2), x, y + 0.45 * s, z, 0, rr(-0.2, 0.2));
@@ -881,10 +928,14 @@ export function buildWorld(T, shared) {
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) tb.add(M.woodDark, boxGeo(0.1, sz < 0 ? 2.6 : 2.2, 0.1), x + sx * (sw / 2 - 0.1), (sz < 0 ? 1.3 : 1.1), z + sz * (sd / 2 - 0.1));
         tb.add(M.wood, boxGeo(sw, 0.1, sd * 0.7), x, 0.9, z + sd * 0.1);
         tb.add(M.woodDark, boxGeo(sw, 0.8, 0.06), x, 0.45, z + sd * 0.42);
-        const dim = THEME.desat ? 0.55 : 1; const cloth = std({ color: new THREE.Color(p.color).multiplyScalar(dim), roughness: 0.95, side: THREE.DoubleSide });
+        const dim = THEME.desat ? 0.55 : 1;
+        if (DARK) canvasRoof(tb, p.color, dim, sw + 0.3, sd + 0.4, x, z);   // a woven, stained canvas that sags between the posts, with a pointed valance (3 Dec 2026)
+        else {
+        const cloth = std({ color: new THREE.Color(p.color).multiplyScalar(dim), roughness: 0.95, side: THREE.DoubleSide });
         tb.add(cloth, boxGeo(sw + 0.3, 0.05, sd + 0.4), x, 2.42, z, 0.2);
         const stripe = std({ color: new THREE.Color(0xece2c6).multiplyScalar(dim * 0.9), roughness: 0.95 });
         for (let k = 0; k < 4; k++) tb.add(stripe, boxGeo(0.3, 0.055, sd + 0.42), x - sw / 2 + 0.35 + k * (sw / 3.6), 2.425, z, 0.2);
+        }
         const goods = [0xb5382a, 0xd9a23a, 0x6e8b3d, 0x8a5a2b];
         for (let k = 0; k < 14; k++) tb.add(std({ color: goods[k % 4], roughness: 0.6 }), new THREE.SphereGeometry(rr(0.07, 0.1), 8, 6), x + rr(-sw / 2 + 0.3, sw / 2 - 0.3), 1.0, z + rr(-0.1, 0.4));
         crate(tb, x + sw / 2 + 0.3, z - 0.4, 0.6);
@@ -897,6 +948,11 @@ export function buildWorld(T, shared) {
           for (let k = 0; k < 3; k++) { const off = -0.4 + k * 0.4, len = rr(0.6, 1.1); tb.add(bannerMat, new THREE.PlaneGeometry(0.12, len), x + Math.cos(PI / 4) * off, 2.72 - len / 2, z - Math.sin(PI / 4) * off, 0, PI / 4 + rr(-0.2, 0.2), rr(-0.08, 0.08)); }
         }
         tb.add(M.lanternGlass, new THREE.CylinderGeometry(0.17, 0.12, 0.42, 6), x, 3.4, z); tb.add(M.iron, new THREE.ConeGeometry(0.24, 0.24, 6), x, 3.73, z);
+        if (DARK) {   // the lantern's iron cage (3 Dec 2026): six ribs down its corners, a band at top and bottom, a finial and a collar on the post
+          for (let k = 0; k < 6; k++) { const a = k * PI / 3, r = 0.158; tb.add(M.iron, LANTERN_RIB, x + Math.cos(a) * r, 3.4, z + Math.sin(a) * r, 0, -a, -0.06); }
+          tb.add(M.iron, LANTERN_BAND, x, 3.6, z); tb.add(M.iron, LANTERN_BAND, x, 3.2, z, 0, 0, 0, 0.75, 1, 0.75);
+          tb.add(M.iron, new THREE.SphereGeometry(0.05, 8, 6), x, 3.88, z); tb.add(M.iron, new THREE.CylinderGeometry(0.075, 0.075, 0.12, 8), x, 3.06, z);
+        }
         if (p.light) { const L = lampLight(x, 3.3, z, 0, 13); town.add(L); out.lamps.push({ light: L, day: 0, night: 9 }); }
         break;
       }

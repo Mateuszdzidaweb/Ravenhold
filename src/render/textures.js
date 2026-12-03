@@ -19,6 +19,7 @@ function fbm(x, y, freq, oct = 4, period = freq) {
   for (let o = 0; o < oct; o++) { a += amp * vnoise(x * f, y * f, p); n += amp; amp *= 0.5; f *= 2; p *= 2; }
   return a / n;
 }
+const PI2 = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); };
 
@@ -71,9 +72,15 @@ export function makeTextures(opts = {}) {
 
   // Dark fantasy's wilds (18 Nov 2026, Poly Haven scans chosen with the user, CC0; tools/nature_textures.py): the meadow
   // floor (sparse_grass), dirt tracks (forest_ground_04), oak and pine bark (bark_brown_02) and boulders (mossy_rock)
+  // the High graphics preset (3 Dec 2026, the user: better textures): the ground's scans at 2048 px instead of 1024 (tools/ground_textures_2k.py;
+  // about 60 MB more on the graphics card, read once at load: a change of preset shows them after a reload). Every preset gets the scans'
+  // ambient occlusion and roughness (R and G of *_arm.webp, 1024 px), so stones and clods sit in their shadows and the light catches them
+  let HI = false; try { HI = localStorage.getItem('rh-gfx') === 'high'; } catch {}
+  const S2 = HI ? '_2k' : '';
   if (opts.photoNature) {
     const tl = new THREE.TextureLoader(), photo = (url, srgb) => { const t = tl.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-    for (const k of ['meadow', 'track', 'bark', 'rock']) T[k + 'P'] = { map: photo(`/img/nature/${k}_c.webp`, true), normal: photo(`/img/nature/${k}_n.webp`) };
+    for (const k of ['meadow', 'track', 'bark', 'rock']) { const g = k === 'meadow' || k === 'track';   // (the ground's; bark and boulders stay at 1024: small on screen)
+      T[k + 'P'] = { map: photo(`/img/nature/${k}_c${g ? S2 : ''}.webp`, true), normal: photo(`/img/nature/${k}_n${g ? S2 : ''}.webp`), arm: g ? photo(`/img/nature/${k}_arm.webp`) : null }; }
     T.grassTufts = photo('/img/nature/grass_tufts.webp', true); T.grassTufts.wrapS = T.grassTufts.wrapT = THREE.ClampToEdgeWrapping;   // photographed tufts (tools/grass_atlas.py)
     for (const [k, f] of [['bushCards', 'bush_clusters'], ['fernCards', 'fern_fronds']]) { T[k] = photo(`/img/nature/${f}.webp`, true); T[k].wrapS = T[k].wrapT = THREE.ClampToEdgeWrapping; }   // tools/bush_atlas.py
   }
@@ -83,7 +90,7 @@ export function makeTextures(opts = {}) {
   // The loader hands back the textures at once and fills them when the files arrive.
   if (opts.photoCobble) {
     const tl = new THREE.TextureLoader(), photo = (url, srgb) => { const t = tl.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-    T.cobble = { map: photo('/img/ground/cobble_c.webp', true), normal: photo('/img/ground/cobble_n.webp'), bump: photo('/img/ground/cobble_h.webp') };
+    T.cobble = { map: photo(`/img/ground/cobble_c${S2}.webp`, true), normal: photo(`/img/ground/cobble_n${S2}.webp`), bump: photo(`/img/ground/cobble_h${S2}.webp`), arm: photo('/img/ground/cobble_arm.webp') };
   }
   else if (G) T.cobble = paint(1024, (u, v) => {   // High fantasy keeps its original painted cobbles
     // rounded setts: polygon cells with their corners eaten away, domed crowns, a random tilt per stone,
@@ -312,6 +319,20 @@ export function makeTextures(opts = {}) {
     g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64); T.soft = finish(c, { repeat: false });
   }
+  // (3 Dec 2026, the user: better textures) market canvas: a tight weave, faded and stained, a few broad stains over each
+  // 1.6 m tile; near white, so a stall's stripe colours come from the material
+  T.canvas = paint(256, (u, v, x, y) => {
+    const warp = 0.5 + 0.5 * Math.sin(u * PI2 * 64), weft = 0.5 + 0.5 * Math.sin(v * PI2 * 64), cross = ((x >> 1) + (y >> 1)) & 1 ? warp : weft;
+    const n = fbm(u, v, 2, 4), stain = smooth(0.6, 0.78, fbm(u + 0.31, v + 0.17, 2, 5)), sp = fbm(u, v, 32, 2);
+    const l = (0.9 + (cross - 0.5) * 0.12 + (n - 0.5) * 0.1 + (sp - 0.5) * 0.06) * (1 - stain * 0.1);
+    return [l, l * 0.98 - stain * 0.01, l * 0.95 - stain * 0.03, 0.5 + (cross - 0.5) * 0.5];
+  }, 1.4);
+  // forged iron: hammer pits, a dark scale and rust in the hollows; near white, the material sets its darkness
+  T.iron = paint(256, (u, v) => {
+    const pits = fbm(u, v, 16, 3), rust = smooth(0.56, 0.72, fbm(u + 0.4, v + 0.9, 8, 4)), n = fbm(u, v, 64, 2);
+    const l = 0.8 + (pits - 0.5) * 0.35 + (n - 0.5) * 0.12;
+    return [l + rust * 0.55, l + rust * 0.18, l - rust * 0.12, pits * 0.8 + n * 0.2];
+  }, 2.2);
   return T;
 }
 

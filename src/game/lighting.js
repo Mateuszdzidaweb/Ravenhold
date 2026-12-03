@@ -62,7 +62,7 @@ function applyLighting(dt) {
   game.renderer.toneMappingExposure = glacier ? 0.92 : dgz ? 1.55 : inside ? 1.4 : mixS('exp');
   for (const l of game.world.lamps) l.light.intensity = game.lerp(l.day, l.night * (THEME.night.lampMul || 1), n);
   for (const m of game.world.windowMats) m.emissiveIntensity = game.lerp(0.0, 2.6, n);
-  game.world.lanternMat.emissiveIntensity = game.lerp(0.4, 5, n);
+  game.world.lanternMat.emissiveIntensity = game.lerp(game.DARK ? 0.06 : 0.4, 5, n);   // (Dark, 3 Dec 2026: the smoky glass shows no glow by day)
   game.post.grade.uniforms.uNight.value = inside ? 0.2 : n; game.post.grade.uniforms.uInterior.value = inside ? 1 : 0;
 }
 return { DAY, CYCLE, sunFor, applyLighting };
