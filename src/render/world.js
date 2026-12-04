@@ -1231,8 +1231,12 @@ export function buildWorld(T, shared) {
   function buildTavern() {
     const R = ZONES.tavern.room, b = new Batch(); b.group = tavern;
     const cx = (R.minX + R.maxX) / 2, cz = (R.minZ + R.maxZ) / 2, W = R.maxX - R.minX, D = R.maxZ - R.minZ, WH = 4.4;
-    const floorMat = std({ map: T.wood.map, bumpMap: T.wood.bump, bumpScale: 1, color: 0x9a6a42, roughness: 0.7 });
-    b.add(floorMat, boxGeo(W + 0.6, 0.3, D + 0.6, 2.2), cx, -0.15, cz);
+    // Dark fantasy (4 Dec 2026, the user: tavern interiors): Poly Haven's worn "Old Wooden Floor 02" scan (CC0; tools/tavern_textures.py),
+    // its normal, AO and roughness maps, a 3.5 m square a repeat (smaller and the planks read as parquet)
+    const ph = DARK && (f => { const t = new THREE.TextureLoader().load(`/img/tavern/floor_${f}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; });
+    const floorMat = DARK ? std({ map: Object.assign(ph('c'), { colorSpace: THREE.SRGBColorSpace }), normalMap: ph('n'), aoMap: ph('arm'), aoMapIntensity: 0.6, roughnessMap: ph('arm'), roughness: 1, color: new THREE.Color(0.82, 0.72, 0.62) })
+      : std({ map: T.wood.map, bumpMap: T.wood.bump, bumpScale: 1, color: 0x9a6a42, roughness: 0.7 });
+    b.add(floorMat, boxGeo(W + 0.6, 0.3, D + 0.6, DARK ? 3.5 : 2.2), cx, -0.15, cz);
     const plaster = M.plaster.clone(); plaster.color.set(0xe6dcc6);
     // back walls (full), front walls (cut-away)
     b.add(plaster, boxGeo(W + 0.6, WH, 0.3, 3), cx, WH / 2, R.minZ - 0.15);
@@ -1273,20 +1277,26 @@ export function buildWorld(T, shared) {
       b.add(std({ color: 0xeee6cc }), new THREE.CylinderGeometry(0.03, 0.03, 0.18, 8), x, y + 0.09, z);
       b.add(std({ color: 0x111, emissive: 0xffb050, emissiveIntensity: 6 }), new THREE.SphereGeometry(0.025, 6, 6), x, y + 0.21, z, 0, 0, 0, 1, 1.8, 1);
     };
+    // a candle on the table, in a scanned wooden candlestick in Dark fantasy (4 Dec 2026)
+    const stick = (x, y, z) => { if (DARK && MODELS.ph.wooden_candlestick) { const q = MODELS.ph.wooden_candlestick[0], k = 1.3; phPut(b, 'wooden_candlestick', x, y, z, 0, k); candle(x, y + q.size.y * k - 0.03, z); } else candle(x, y, z); };
     const chair = (x, z, r) => { b.add(M.wood, boxGeo(0.42, 0.06, 0.42), x, 0.46, z, 0, r); for (const [a, c] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) b.add(M.woodDark, boxGeo(0.05, 0.46, 0.05), x + Math.cos(r) * a * 0.17 + Math.sin(r) * c * 0.17, 0.23, z - Math.sin(r) * a * 0.17 + Math.cos(r) * c * 0.17); };
     for (const p of ip) {
       const { x, z } = p;
       if (p.type === 'table') {
-        b.add(M.wood, boxGeo(p.w, 0.09, p.d, 1.5), x, 0.78, z);
-        for (const [a, c] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) b.add(M.woodDark, boxGeo(0.09, 0.75, 0.09), x + a * (p.w / 2 - 0.15), 0.37, z + c * (p.d / 2 - 0.12));
+        const LT = DARK && MODELS.ph.WoodenTable_01;   // a scanned rustic plank table (Poly Haven, CC0; 4 Dec 2026), stretched to the table's footprint, its top at 0.82 m
+        if (LT) for (const q of LT) b.add(phMat(q.mat), q.geo, x, 0, z, 0, 0, 0, p.w / q.size.x, 0.82 / q.size.y, p.d / q.size.z);
+        else { b.add(M.wood, boxGeo(p.w, 0.09, p.d, 1.5), x, 0.78, z);
+        for (const [a, c] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) b.add(M.woodDark, boxGeo(0.09, 0.75, 0.09), x + a * (p.w / 2 - 0.15), 0.37, z + c * (p.d / 2 - 0.12)); }
         for (const s of [-1, 1]) { b.add(M.wood, boxGeo(p.w, 0.07, 0.34, 1.5), x, 0.46, z + s * (p.d / 2 + 0.3)); for (const a of [-1, 1]) b.add(M.woodDark, boxGeo(0.07, 0.44, 0.3), x + a * (p.w / 2 - 0.2), 0.22, z + s * (p.d / 2 + 0.3)); }
-        mug(x - 0.5, 0.82, z + 0.2); mug(x + 0.4, 0.82, z - 0.25); mug(x + 0.7, 0.82, z + 0.15); candle(x, 0.82, z);
+        mug(x - 0.5, 0.82, z + 0.2); mug(x + 0.4, 0.82, z - 0.25); mug(x + 0.7, 0.82, z + 0.15); stick(x, 0.82, z);
         phPut(b, 'jug_01', x - 0.85, 0.825, z - 0.2, 0.8);   // a scanned clay jug (4 Dec 2026)
-        b.add(std({ color: 0xcfcab8, roughness: 0.4 }), new THREE.CylinderGeometry(0.16, 0.12, 0.03, 14), x - 0.15, 0.84, z - 0.15);
+        if (!(DARK && phPut(b, 'wooden_bowl_01', x - 0.15, 0.82, z - 0.15, 0.7, 1.1))) b.add(std({ color: 0xcfcab8, roughness: 0.4 }), new THREE.CylinderGeometry(0.16, 0.12, 0.03, 14), x - 0.15, 0.84, z - 0.15);
       } else if (p.type === 'rtable') {
-        b.add(M.wood, new THREE.CylinderGeometry(p.r, p.r, 0.08, 18), x, 0.78, z); b.add(M.woodDark, new THREE.CylinderGeometry(0.08, 0.1, 0.74, 8), x, 0.37, z); b.add(M.woodDark, new THREE.CylinderGeometry(0.4, 0.45, 0.05, 12), x, 0.03, z);
+        const RT = DARK && MODELS.ph.round_wooden_table_01;   // a scanned pedestal table (Poly Haven, CC0; 4 Dec 2026), its top at 0.82 m, its dark varnish lightened (it read as black)
+        if (RT) for (const q of RT) b.add(q.tavMat ??= (m => (m.color.multiplyScalar(1.8), m.envMapIntensity = 0.3, m))(phMat(q.mat).clone()), q.geo, x, 0, z, 0, 0.5, 0, 2 * p.r / q.size.x, 0.82 / q.size.y, 2 * p.r / q.size.z);
+        else { b.add(M.wood, new THREE.CylinderGeometry(p.r, p.r, 0.08, 18), x, 0.78, z); b.add(M.woodDark, new THREE.CylinderGeometry(0.08, 0.1, 0.74, 8), x, 0.37, z); b.add(M.woodDark, new THREE.CylinderGeometry(0.4, 0.45, 0.05, 12), x, 0.03, z); }
         for (let k = 0; k < 3; k++) { const a = k / 3 * PI * 2 + 0.4; chair(x + Math.cos(a) * 1.0, z + Math.sin(a) * 1.0, -a + PI / 2); }
-        mug(x + 0.2, 0.82, z); candle(x - 0.15, 0.82, z + 0.1);
+        mug(x + 0.2, 0.82, z); stick(x - 0.15, 0.82, z + 0.1);
         b.add(std({ color: 0x2f5a2a, roughness: 0.2, metalness: 0.2 }), new THREE.CylinderGeometry(0.06, 0.07, 0.3, 10), x - 0.1, 0.97, z - 0.25);
       } else if (p.type === 'bar') {
         b.add(M.woodDark, boxGeo(p.w, 1.05, p.d, 1.5), x, 0.525, z);

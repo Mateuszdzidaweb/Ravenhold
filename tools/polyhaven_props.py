@@ -22,6 +22,8 @@ SPEC = {
     'wooden_lantern_01': (500, 512), 'hatchet': (300, 512),
     # the east gate's leaves and the statues outside it (4 Dec 2026, the user: the castle gate)
     'large_castle_door': ({'frame': 300, 'left': 2000, 'right': 2000}, 1024), 'gothic_statue': (3500, 1024),
+    # the tavern's tables, candlesticks and bowls (4 Dec 2026, the user: tavern interiors)
+    'round_wooden_table_01': ({'bolts': 60, 'round': 1500}, 1024), 'WoodenTable_01': (952, 1024), 'wooden_candlestick': (300, 256), 'wooden_bowl_01': (400, 512),
 }
 KEEP = {'modular_wooden_pier': 'section_03'}   # only the parts whose name holds this (the pier: one section, repeated by world.js)
 os.makedirs(OUT, exist_ok=True)
