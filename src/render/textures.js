@@ -84,7 +84,7 @@ export function makeTextures(opts = {}) {
     T.grassTufts = photo('/img/nature/grass_tufts.webp', true); T.grassTufts.wrapS = T.grassTufts.wrapT = THREE.ClampToEdgeWrapping;   // photographed tufts (tools/grass_atlas.py)
     // the town walls, towers and other code-built stonework: the building kit's wall scan (castle_wall_slates, tools/building_textures_2k.py; 3 Dec 2026)
     T.stoneP = { map: photo(`/img/buildings/stone_c${S2}.webp`, true), normal: photo(`/img/buildings/stone_n${S2}.webp`), arm: photo('/img/buildings/stone_arm.webp') };
-    for (const [k, f] of [['bushCards', 'bush_clusters'], ['fernCards', 'fern_fronds']]) { T[k] = photo(`/img/nature/${f}.webp`, true); T[k].wrapS = T[k].wrapT = THREE.ClampToEdgeWrapping; }   // tools/bush_atlas.py
+    for (const [k, f] of [['bushCards', 'bush_clusters'], ['fernCards', 'fern_fronds'], ['treeSprays', 'tree_sprays']]) { T[k] = photo(`/img/nature/${f}.webp`, true); T[k].wrapS = T[k].wrapT = THREE.ClampToEdgeWrapping; }   // tools/bush_atlas.py; tree_sprays: tools/tree_atlas.py (4 Dec 2026)
   }
   // cobblestone: rounded setts with dark mortar and moss in the joints
   // Dark fantasy: a photo-scanned street (Poly Haven's "Cobblestone Floor 08" by Rob Tuytel, CC0; 2 m square), its colour

@@ -188,13 +188,16 @@ export function treeMaterials(T, uTime, palette = 'lush') {
     bark: T.barkP ? new THREE.MeshStandardMaterial({ map: T.barkP.map, normalMap: T.barkP.normal, color: 0xd8d0c4, roughness: 0.95 })   // Dark fantasy: photo bark (18 Nov 2026)
       : new THREE.MeshStandardMaterial({ map: T.bark.map, normalMap: T.bark.normal, color: 0x9a8a78, roughness: 0.95 }),
     birch: new THREE.MeshStandardMaterial({ map: T.birch.map, normalMap: T.birch.normal, roughness: 0.85 }),
-    leaf: windLeaves(new THREE.MeshStandardMaterial({ map: T.leaves2, alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true, roughness: 0.75 }), uTime, 1),
+    // Dark fantasy (4 Dec 2026, the user: the trees could look better): oak and birch crowns are built of photographed leaf sprays
+    // (tools/tree_atlas.py, Poly Haven shrubs, CC0) instead of the painted leaves; each card shows one spray, tinted per tree
+    leaf: windLeaves(new THREE.MeshStandardMaterial({ map: T.treeSprays || T.leaves2, alphaTest: T.treeSprays ? 0.5 : 0.45, side: THREE.DoubleSide, vertexColors: true, roughness: T.treeSprays ? 0.82 : 0.75 }), uTime, 1),
+    photoLeaf: !!T.treeSprays,
     needle: windLeaves(new THREE.MeshStandardMaterial({ map: T.needles, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true, roughness: 0.85 }), uTime, 0.4),
     palette,
   };
 }
 
-const UP = new THREE.Vector3(0, 1, 0);
+const UP = new THREE.Vector3(0, 1, 0), WHITE = new THREE.Color(1, 1, 1);
 function tube(b, mat, pts, r0, r1) {
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i], c = pts[i + 1], d = c.clone().sub(a), len = d.length();
@@ -227,8 +230,13 @@ function cards(b, mat, centre, crown, crownR, count, radius, size, hue, light, c
     const s = size * rr(0.75, 1.25), base = pos.length / 3;
     const out = ctr.clone().sub(crown); const depth = Math.min(1, out.length() / crownR); const n = out.normalize().lerp(UP, 0.3).normalize();
     const shade = (0.45 + 0.55 * depth) * (0.75 + 0.25 * Math.max(0, n.y));
-    c.setHSL(hue + rr(-0.02, 0.02), cardsPal.sat, light * shade * rr(0.85, 1.12));
-    for (const [a, bb, tu, tv] of [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]]) {
+    let u0 = 0, v0 = 0, du = 1, dv = 1;
+    if (cardsPal.cells) {   // a photographed spray: one cell of the 4 x 2 atlas; the photo carries the colour, so the tint is
+      const [cc, rw] = cardsPal.cells[Math.floor(rnd() * cardsPal.cells.length)];   // the tree's hue mixed towards white (less for autumn rust)
+      u0 = cc / 4; du = 1 / 4; v0 = 1 - (rw + 1) / 2; dv = 0.5;
+      c.setHSL(hue + rr(-0.015, 0.015), cardsPal.sat, 0.5).lerp(WHITE, cardsPal.autumn ? 0.25 : 0.5).multiplyScalar(shade * rr(0.95, 1.15));
+    } else c.setHSL(hue + rr(-0.02, 0.02), cardsPal.sat, light * shade * rr(0.85, 1.12));
+    for (const [a, bb, tu0, tv0] of [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]]) { const tu = u0 + tu0 * du, tv = v0 + tv0 * dv;
       const v = ctr.clone().addScaledVector(t1, a * s / 2).addScaledVector(t2, bb * s / 2);
       pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); uv.push(tu, tv); col.push(c.r, c.g, c.b);
     }
@@ -245,7 +253,7 @@ const PALS = { lush: { hue: 0.25, sat: 0.45, light: 0.42 }, dry: { hue: 0.2, sat
 export function makeTree(species, x, z, s, M) {
   const b = new Batch(); let pal = PALS[M.palette] || PALS.lush; const base = new THREE.Vector3(x, 0, z);
   if (M.palette === 'dry') {   // Dark fantasy (18 Nov 2026): every tree its own shade of green, about one in six turning autumn rust
-    pal = rnd() < 0.16 ? { hue: rr(0.035, 0.075), sat: rr(0.55, 0.7), light: pal.light * rr(0.75, 0.9) } : { hue: pal.hue + rr(-0.03, 0.025), sat: pal.sat * rr(0.85, 1.15), light: pal.light * rr(0.85, 1.1) };
+    pal = rnd() < 0.16 ? { hue: rr(0.035, 0.075), sat: rr(0.55, 0.7), light: pal.light * rr(0.75, 0.9), autumn: true } : { hue: pal.hue + rr(-0.03, 0.025), sat: pal.sat * rr(0.85, 1.15), light: pal.light * rr(0.85, 1.1) };
   }
   if (species === 'oak' || species === 'birch') {
     const birch = species === 'birch';
@@ -274,7 +282,13 @@ export function makeTree(species, x, z, s, M) {
       grow(at, dir, (birch ? 1.8 : 2.3) * s, R * 0.55, birch ? 2 : 3);
     }
     grow(top, new THREE.Vector3(0, 1, 0), (birch ? 1.6 : 1.2) * s, R * 0.4, 1);
-    for (const t of tips) cards(b, M.leaf, t, crown, crownR, birch ? 9 : 14, (birch ? 0.75 : 1.05) * s, (birch ? 0.75 : 1.05) * s, pal.hue + (birch ? 0.02 : 0), pal.light * (birch ? 1.15 : 1), pal);
+    if (M.photoLeaf) {   // photo sprays (oak: heart and oval leaves; birch: the narrow ones). The old cards' random draws are made and
+      const pp = { ...pal, cells: birch ? [[0, 1], [1, 1], [3, 1]] : [[0, 0], [1, 0], [2, 1], [2, 0]] };   // thrown away first, so every tree
+      const junk = new Batch(); for (const t of tips) cards(junk, M.leaf, t, crown, crownR, birch ? 9 : 14, 1, 1, 0, 0, pal);   // and decoration
+      const after = seed; seed = Math.floor(hash(x, z) * 2147483646) + 1;   // placed after this one stays where it was; the sprays draw from their own stream
+      for (const t of tips) cards(b, M.leaf, t, crown, crownR, birch ? 9 : 14, (birch ? 0.8 : 1.1) * s, (birch ? 0.95 : 1.1) * s, pal.hue + (birch ? 0.02 : 0), pal.light, pp);
+      seed = after;
+    } else for (const t of tips) cards(b, M.leaf, t, crown, crownR, birch ? 9 : 14, (birch ? 0.75 : 1.05) * s, (birch ? 0.75 : 1.05) * s, pal.hue + (birch ? 0.02 : 0), pal.light * (birch ? 1.15 : 1), pal);
   } else if (species === 'pine') {
     const H = 9 * s, R = 0.25 * s;
     const trunk = bentPath(base, UP, H, 5, 0.03); tube(b, M.bark, trunk, R, 0.04);
