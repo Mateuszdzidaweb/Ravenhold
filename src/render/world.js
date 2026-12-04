@@ -6,7 +6,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { textTexture } from './textures.js';
 import { propInstance, MODELS } from './models.js';
 import { THEME } from '../theme.js';
-import { makeGrass, makeTree, treeMaterials, phTreeMaterials, natureSeed, makeBushes } from './nature.js';
+import { makeGrass, makeTree, treeMaterials, phTreeMaterials, natureSeed, natureState, makeBushes } from './nature.js';
 import {
   ZONES, BUILDINGS, PORTALS, WALLS, WALL_THICK, WALL_HEIGHT, TOWERS, QUAY_X, STREETS, DIRT_PATHS, PIER, PROPS, DECOR, REGIONS, ENEMY_SPAWNS, STASH, HOME_PROPS, VENDORS,
 } from '../../shared/world.js';
@@ -882,7 +882,7 @@ export function buildWorld(T, shared) {
   const CARD_BUSH = DARK && !!T.bushCards, bushList = [], treeSpots = [];
   // Dark fantasy (4 Dec 2026, the user: the trees barely fitted on the screen, then were still too tall): every wild tree smaller,
   // the birches (the tallest trunks) most
-  const TREE_K = DARK ? { birch: 0.55, pine: 0.65, oak: 0.7 } : {};
+  const TREE_K = DARK ? { birch: 0.55, pine: 0.65, oak: 0.7 } : {}, EXTRA_TREES = 35;
   const tree = (x, z, s = 1, species) => { if (CARD_BUSH && x > 36) treeSpots.push([x, z]); const sp = species || (x > 34 ? (rnd() < 0.35 ? 'pine' : rnd() < 0.3 ? 'birch' : 'oak') : (rnd() < 0.3 ? 'birch' : 'oak')); return finishOwn(makeTree(sp, x, z, s * (TREE_K[sp] ?? 1), TM)); };
   const cypress = (x, z) => finishOwn(makeTree('cypress', x, z, 1, TM));
   const bush = (bt, x, z, s) => { const bb = makeTree('bush', x, z, s, TM); if (CARD_BUSH) { bushList.push([x, z, s]); return; } for (const [m, l] of bb.groups) { if (!bt.groups.has(m)) bt.groups.set(m, []); bt.groups.get(m).push(...l); } };
@@ -1083,6 +1083,13 @@ export function buildWorld(T, shared) {
       tb.add(paper, new THREE.PlaneGeometry(0.3, 0.4), px, py, z + 0.06, 0, 0, rr(-0.12, 0.12)); tb.add(M.iron, new THREE.SphereGeometry(0.02, 6, 4), px, py + 0.19, z + 0.07); }
   } }
 
+  // more wild trees (4 Dec 2026, the user: now the trees are lower, add more; Dark fantasy): places from a sequence of their own, at
+  // least 3.5 m from other trees and off the roads, camps and spawn points; the world's and nature.js's sequences are put back after,
+  // so nothing built later (ferns, rocks, clutter) moves
+  if (DARK) { const keepW = rs, keepN = natureState(); let es = 6203; const er = () => ((es = (es * 16807) % 2147483647) - 1) / 2147483646;
+    for (let k = 0, n = 0; k < 600 && n < EXTRA_TREES; k++) { const x = 37 + er() * (WB.maxX - 38), z = WB.minZ + 1 + er() * (WB.maxZ - WB.minZ - 2);
+      if (clear(x, z) || treeSpots.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 3.5)) continue; tree(x, z, 1 + er() * 0.7); n++; }
+    rs = keepW; natureState(keepN); }
   town.add(tb.build());
   if (CARD_BUSH) {   // the card bushes, and ferns in the shade round about half the wild trees (their own random sequence; not on roads)
     let fs = 5051; const fr = () => ((fs = (fs * 16807) % 2147483647) - 1) / 2147483646, ferns = [];
