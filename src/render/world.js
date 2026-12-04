@@ -81,7 +81,8 @@ export function buildWorld(T, shared) {
     timber: std({ map: T.wood.map, color: 0x4b3424, roughness: 0.9, ...(T.wood.photo ? { normalMap: T.wood.normal, roughnessMap: T.wood.arm, roughness: 1 } : {}) }),
     wood: std({ map: T.wood.map, ...surf(T.wood, 0.8, 0.8), color: 0xb08a60, roughness: 0.8, ...(T.wood.photo ? { normalMap: T.wood.normal, bumpMap: null, roughnessMap: T.wood.arm, roughness: 1 } : {}) }),
     woodDark: std({ map: T.wood.map, color: 0x6b4c34, roughness: 0.85, ...(T.wood.photo ? { normalMap: T.wood.normal, roughnessMap: T.wood.arm, roughness: 1 } : {}) }),
-    iron: THEME.id === 'dark' ? std({ map: T.iron.map, ...surf(T.iron, 0.7, 0.6), color: 0x3a3734, metalness: 0.7, roughness: 0.55 })   // forged, pitted (3 Dec 2026)
+    iron: T.iron.photo ? std({ map: T.iron.map, normalMap: T.iron.normal, roughnessMap: T.iron.arm, metalnessMap: T.iron.arm, color: 0x8a847c, metalness: 1, roughness: 1 })   // (Dark fantasy: the rust scan, T.iron.photo; 4 Dec 2026)
+      : THEME.id === 'dark' ? std({ map: T.iron.map, ...surf(T.iron, 0.7, 0.6), color: 0x3a3734, metalness: 0.7, roughness: 0.55 })   // forged, pitted (3 Dec 2026)
       : std({ color: 0x2b2a2a, metalness: 0.75, roughness: 0.45 }),
     brass: std({ color: 0xb08a3a, metalness: 0.9, roughness: 0.3 }),
     slate: std({ map: T.roof.map, ...surf(T.roof, 1.5, 1.2), color: 0x6a737c, roughness: 0.75 }),

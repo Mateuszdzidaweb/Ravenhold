@@ -335,8 +335,12 @@ export function makeTextures(opts = {}) {
     const l = (0.9 + (cross - 0.5) * 0.12 + (n - 0.5) * 0.1 + (sp - 0.5) * 0.06) * (1 - stain * 0.1);
     return [l, l * 0.98 - stain * 0.01, l * 0.95 - stain * 0.03, 0.5 + (cross - 0.5) * 0.5];
   }, 1.4);
-  // forged iron: hammer pits, a dark scale and rust in the hollows; near white, the material sets its darkness
-  T.iron = paint(256, (u, v) => {
+  // forged iron: hammer pits, a dark scale and rust in the hollows; near white, the material sets its darkness. In Dark fantasy
+  // (4 Dec 2026, the user: Poly Haven textures, rusty iron) Poly Haven's "Rusty Metal 02" instead, its paint turned to dark iron and
+  // its rust kept (tools/iron_textures.py), with its normal and a roughness/metalness map: rough, dull rust on smoother dark metal
+  if (opts.photoNature) { const tl = new THREE.TextureLoader(), ph = (url, srgb) => { const t = tl.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+    T.iron = { map: ph('/img/iron/iron_c.webp', true), normal: ph('/img/iron/iron_n.webp'), arm: ph('/img/iron/iron_arm.webp'), photo: true }; }
+  else T.iron = paint(256, (u, v) => {
     const pits = fbm(u, v, 16, 3), rust = smooth(0.56, 0.72, fbm(u + 0.4, v + 0.9, 8, 4)), n = fbm(u, v, 64, 2);
     const l = 0.8 + (pits - 0.5) * 0.35 + (n - 0.5) * 0.12;
     return [l + rust * 0.55, l + rust * 0.18, l - rust * 0.12, pits * 0.8 + n * 0.2];
