@@ -880,9 +880,10 @@ export function buildWorld(T, shared) {
   // Dark fantasy (18 Nov 2026): bushes are photographed card bushes, built together at the end (src/render/nature.js makeBushes),
   // with ferns round the wild trees. makeTree('bush') still runs, unused, so the random sequence the trees' shapes come from stays the same.
   const CARD_BUSH = DARK && !!T.bushCards, bushList = [], treeSpots = [];
-  // Dark fantasy (4 Dec 2026, the user: the trees barely fitted on the screen): every wild tree at 80 % of its size
-  const TREE_K = DARK ? 0.8 : 1;
-  const tree = (x, z, s = 1, species) => { if (CARD_BUSH && x > 36) treeSpots.push([x, z]); return finishOwn(makeTree(species || (x > 34 ? (rnd() < 0.35 ? 'pine' : rnd() < 0.3 ? 'birch' : 'oak') : (rnd() < 0.3 ? 'birch' : 'oak')), x, z, s * TREE_K, TM)); };
+  // Dark fantasy (4 Dec 2026, the user: the trees barely fitted on the screen, then were still too tall): every wild tree smaller,
+  // the birches (the tallest trunks) most
+  const TREE_K = DARK ? { birch: 0.55, pine: 0.65, oak: 0.7 } : {};
+  const tree = (x, z, s = 1, species) => { if (CARD_BUSH && x > 36) treeSpots.push([x, z]); const sp = species || (x > 34 ? (rnd() < 0.35 ? 'pine' : rnd() < 0.3 ? 'birch' : 'oak') : (rnd() < 0.3 ? 'birch' : 'oak')); return finishOwn(makeTree(sp, x, z, s * (TREE_K[sp] ?? 1), TM)); };
   const cypress = (x, z) => finishOwn(makeTree('cypress', x, z, 1, TM));
   const bush = (bt, x, z, s) => { const bb = makeTree('bush', x, z, s, TM); if (CARD_BUSH) { bushList.push([x, z, s]); return; } for (const [m, l] of bb.groups) { if (!bt.groups.has(m)) bt.groups.set(m, []); bt.groups.get(m).push(...l); } };
 
