@@ -33,6 +33,7 @@ Rule: anything that comes between the camera and the hero (buildings, walls, tre
 - The sun **must light the faces the camera sees** (south and east). Back-lighting was tried and threw every facade into black.
 - Shadows: 4096 px map that follows the hero and is snapped to whole texels so it doesn't shimmer, with sharp edges (radius 1).
 - Shadows should be deep but readable. Target: shadowed cobbles at about 20–25% of the brightness of lit ones, never pure black.
+- **Sky light from a photograph (4 Dec 2026, Dark fantasy; the user: more Poly Haven textures):** the light and reflections the sky gives (`scene.environment`) come from Poly Haven's `misty_pines` HDRI (CC0, an overcast pine forest) instead of the three-colour sky drawn in `src/main.js`. `tools/sky_env.py` shrinks it to 512 x 256 (`public/img/sky/env.hdr`, 516 KB) and scales it, channel by channel, so the light it sheds on the ground from above matches the drawn sky's: shadows stay as deep and the grade as warm, and `environmentIntensity` keeps its meaning (levelled by its average over the whole sphere instead, the overcast top lit the town flat and grey). It's loaded with the models and built before the first frame. What changes is subtle: the shade is a little cooler and more even, and metal, water and wet stone reflect a real sky and tree line. Other themes keep the drawn sky.
 - Interiors turn the sun off. Firelight and candles carry the scene, with exposure at 1.4.
 
 ### 2.3 Post-processing and colour grade
@@ -102,6 +103,7 @@ Late-medieval to early-modern harbour town, worn and lived-in (`buildHouse` in `
   - **Walls:** dressed stone lintels with keystones over windows in stone walls, tiled canopies on struts over doors (not on jettied houses), hanging shop signs on iron brackets at the merchant and the smithy, and ivy climbing some stone ground floors (single two-sided leaf cards, to keep it cheap).
   - **Cost:** the town's buildings went from 53k to 65k triangles; `buildings.glb` 8.5 MB.
 - **Street clutter is required:** sacks, crates, barrels and firewood along the walls, and loose stones on the cobbles. An empty street reads as unfinished.
+  - **Scanned clutter (4 Dec 2026, Poly Haven, CC0; `tools/polyhaven_props.py`):** wicker baskets (`wicker_basket_01`, `_02`) and a clay cooking pot (`ceramic_pot`) on the ground in front of the three market stalls, a `kite_shield` leaning on the smithy's forge, and in the tavern a clay jug (`jug_01`) on each long table and the bar, an oil lamp (`vintage_oil_lamp`) on the bar, a basket at its end and the pot by the hearth. 400-1,200 triangles each, textures at 512 px, merged into the town's and the tavern's batches. At the game's camera distance they're small: they add detail up close, not a new look.
 
 ### 2.7 Vegetation
 `src/render/nature.js`:
@@ -122,7 +124,8 @@ Late-medieval to early-modern harbour town, worn and lived-in (`buildHouse` in `
     - **Placement:** every place that had a bush still has one (390). The old builder still runs, unused, so the trees' shapes and everything placed after them stay as they were.
     - **Cost:** about 0.02 ms a frame at the bushiest spot, lighter than the old leaf-card bushes they replace (`makeBushes` in `src/render/nature.js`).
   - **Trees:** oak and pine bark is `bark_brown_02`; every tree gets its own shade of green and about one in six turns autumn rust. Birches keep their painted bark.
-  - **Boulders:** lumpy, smooth-shaded and wrapped in `mossy_rock` with a world-space (triplanar) mapping.
+  - **Boulders:** lumpy, smooth-shaded and wrapped in `mossy_rock` with a world-space (triplanar) mapping. Since 4 Dec 2026 the two boulders in town are the scanned `boulder_01` instead (below).
+  - **Scanned rocks, stumps and trunks (4 Dec 2026, the user: more Poly Haven models; downloaded at their word, CC0):** `rock_moss_set_01` and `_02` (13 mossy rocks), `boulder_01`, `tree_stump_01` and `_02` and `dead_tree_trunk`, cut from 41k-125k triangles to 500-1,400 a piece by `tools/polyhaven_props.py` (Blender: weld, decimate, textures shrunk and written as WEBP into one `public/models/ph/<id>.glb` each, 4.4 MB with the town clutter below). The wilds get about 46 clusters of one to four mossy rocks, 10 boulders, 26 stumps and 9 fallen trunks, in the grass only (off the roads, camps' bare ground, dungeon mouths, region centres and spawn points), from a random sequence of their own so nothing else moves. Merged per material in 30 m cells (`world.js`), so cells off screen aren't drawn; decoration only, no collision, the tallest about 1 m. Each scan's colour is darkened and cooled a little for the grade (`phMat`). Loaded with the other models (`MODELS.ph` in `src/render/models.js`).
   - **Cost:** none measurable (alternating runs with and without it on a busy machine).
 
 ### 2.8 Characters

@@ -10,7 +10,7 @@ import { BUILDINGS } from '../../shared/world.js';
 const loader = new GLTFLoader();
 const draco = new DRACOLoader(); draco.setDecoderPath('/draco/'); loader.setDRACOLoader(draco);
 
-export const MODELS = { characters: {}, props: {}, buildings: {} };
+export const MODELS = { characters: {}, props: {}, buildings: {}, ph: {} };
 
 // The building kit's surfaces (3 Dec 2026, the user: the buildings could look better). tools/building_textures_2k.py makes, from the
 // same Poly Haven scans and grade as the kit's own textures: each surface's AO/roughness map (every preset) and 2048 px colour and
@@ -83,9 +83,25 @@ export async function loadModels(onProgress) {
     }).catch(err => console.warn('building model failed', b.id, err))));
     onProgress?.('buildings');
   }).catch(err => console.warn('buildings failed', err)));
+  // Poly Haven's scanned rocks, stumps, a dead trunk and small town clutter (CC0; cut down by tools/polyhaven_props.py, 4 Dec 2026),
+  // Dark fantasy only: MODELS.ph[id] = the model's parts, each { name, geo, mat, size } with its node's transform baked in,
+  // the model centred on x/z and standing on y = 0 (each rock of a rock set on its own), so world.js can merge copies of them into its batches
+  if (THEME.id === 'dark') for (const id of PH_MODELS) jobs.push(loader.loadAsync(`/models/ph/${id}.glb`).then(g => {
+    g.scene.updateMatrixWorld(true); const parts = [], all = new THREE.Box3(), split = id.startsWith('rock_moss_set');   // (a rock set's parts are separate rocks: each centred on its own)
+    g.scene.traverse(o => { if (!o.isMesh) return;
+      const geo = o.geometry.clone().applyMatrix4(o.matrixWorld); geo.computeBoundingBox(); all.union(geo.boundingBox);
+      const mat = o.material; if (mat.map) mat.map.anisotropy = 8;
+      parts.push({ name: o.name, geo, mat });
+    });
+    for (const p of parts) { const b = split ? p.geo.boundingBox : all; p.geo.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); }
+    for (const p of parts) { p.geo.computeBoundingBox(); p.size = (split ? p.geo.boundingBox : all).getSize(new THREE.Vector3()); }   // (a whole model's parts share its size)
+    MODELS.ph[id] = parts; onProgress?.(id);
+  }).catch(err => console.warn('ph model failed', id, err)));
   await Promise.all(jobs);
   return MODELS;
 }
+const PH_MODELS = ['rock_moss_set_01', 'rock_moss_set_02', 'boulder_01', 'tree_stump_01', 'tree_stump_02', 'dead_tree_trunk',
+  'wicker_basket_01', 'wicker_basket_02', 'jug_01', 'ceramic_pot', 'vintage_oil_lamp', 'kite_shield'];
 
 // static prop instance (shares geometry/materials)
 export function propInstance(type, x, z, rotY = 0, scaleMul = 1) {

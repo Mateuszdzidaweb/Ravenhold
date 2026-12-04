@@ -1,0 +1,38 @@
+# Poly Haven's scanned models (CC0) cut down for the game (4 Dec 2026, the user: more Poly Haven textures and models).
+# The scans are 1.5k-125k triangles each; every part is decimated to a few hundred or thousand triangles (its UVs kept, so the
+# scan's own colour, normal and roughness maps still fit), its textures shrunk and written as WEBP inside one .glb per model.
+#   blender -b -P tools/polyhaven_props.py -- <folder with <id>/<id>.gltf from Poly Haven's 1k glTF downloads> public/models/ph
+# (A greyscale JPEG map breaks Blender's WEBP export: convert it to RGB first, as rock_moss_set_02's roughness was.)
+# Each part keeps its name (rock_moss_set_01_rock03 ...); world.js instances them.
+import bpy, sys, os
+SRC, OUT = sys.argv[sys.argv.index('--') + 1:][:2]
+# id: (triangles per part, texture size)
+SPEC = {
+    'rock_moss_set_01': (500, 1024), 'rock_moss_set_02': (500, 1024), 'boulder_01': (1400, 1024),
+    'tree_stump_01': (900, 1024), 'tree_stump_02': (900, 1024), 'dead_tree_trunk': (1400, 1024),
+    'wicker_basket_01': (700, 512), 'wicker_basket_02': (500, 512), 'jug_01': (400, 512), 'ceramic_pot': (400, 512),
+    'vintage_oil_lamp': (500, 512), 'kite_shield': (400, 512),
+}
+os.makedirs(OUT, exist_ok=True)
+only = sys.argv[sys.argv.index('--') + 3:]
+for id, (tris, tex) in SPEC.items():
+    if only and id not in only: continue
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=f'{SRC}/{id}/{id}.gltf')
+    before = after = 0
+    for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
+        bpy.context.view_layer.objects.active = o; o.select_set(True)
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=0.0005); bpy.ops.object.mode_set(mode='OBJECT')
+        tc = lambda: sum(len(p.vertices) - 2 for p in o.data.polygons)
+        n = tc(); before += n
+        for _ in range(4):   # (a scan with many seams can stop short of the ratio: decimate again)
+            if tc() <= tris * 1.15: break
+            m = o.modifiers.new('dec', 'DECIMATE'); m.ratio = tris / tc(); m.use_collapse_triangulate = True
+            bpy.ops.object.modifier_apply(modifier=m.name)
+        after += sum(len(p.vertices) - 2 for p in o.data.polygons); o.select_set(False)
+    for im in bpy.data.images:
+        if im.size[0] > tex: im.scale(tex, tex)
+    bpy.ops.export_scene.gltf(filepath=f'{OUT}/{id}.glb', export_format='GLB', export_image_format='WEBP', export_image_quality=82,
+                              export_yup=True, export_apply=True, export_animations=False, export_cameras=False, export_lights=False)
+    print('PH', id, before, '->', after, 'tris', os.path.getsize(f'{OUT}/{id}.glb') // 1000, 'KB', flush=True)

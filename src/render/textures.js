@@ -339,6 +339,16 @@ export function makeTextures(opts = {}) {
 }
 
 // Painted signboard / clock face helpers
+// the dungeons' photo surfaces (Poly Haven scans, CC0; tools/dungeon_textures.py, 4 Dec 2026): loaded the first time a dungeon
+// is built, not at start, so the graphics card holds them only once someone has gone into one. Each { map, normal }.
+let DUNGEON_TEX = null;
+export function dungeonTextures() {
+  if (DUNGEON_TEX) return DUNGEON_TEX;
+  const tl = new THREE.TextureLoader(), photo = (f, srgb) => { const t = tl.load(`/img/dungeon/${f}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const pair = k => ({ map: photo(k + '_c', true), normal: photo(k + '_n') });
+  return (DUNGEON_TEX = { caveFloor: pair('cavefloor'), caveWall: pair('cavewall'), cliff: pair('cliff'), snowN: photo('snow_n') });
+}
+
 export function textTexture(draw, w = 512, h = 256) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;

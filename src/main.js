@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { THEME, THEMES, setTheme } from './theme.js';
 import { makeTextures } from './render/textures.js';
 import { buildWorld } from './render/world.js';
@@ -212,10 +213,18 @@ const camTarget = new THREE.Vector3(2, 0, 4);
     fragmentShader: 'varying vec3 vP; void main(){ float h = normalize(vP).y; vec3 c = mix(vec3(0.55,0.5,0.42), vec3(1.0,0.86,0.66), smoothstep(-0.2,0.05,h)); c = mix(c, vec3(0.45,0.62,0.9), smoothstep(0.05,0.6,h)); gl_FragColor = vec4(c*1.2,1.); }' });
   sky.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), mat));
   scene.environment = pm.fromScene(sky, 0.02).texture;
+  // Dark fantasy (4 Dec 2026, the user: more Poly Haven textures): the light and reflections from a photographed overcast sky
+  // over pines (Poly Haven's misty_pines, CC0; tools/sky_env.py, levelled to the drawn sky's light from above). Loaded with the
+  // models and swapped in before the first frame: built while the game was already drawing, a PMREM left the sun's shadows missing
+  var skyEnv = THEME.id === 'dark' ? new RGBELoader().loadAsync('/img/sky/env.hdr').then(t => {   // (on the sky sphere, through the same fromScene as the drawn sky)
+    t.mapping = THREE.EquirectangularReflectionMapping; const ps = new THREE.Scene(); ps.background = t;
+    const old = scene.environment; scene.environment = pm.fromScene(ps, 0.02).texture; old?.dispose(); t.dispose();
+  }).catch(err => console.warn('sky env failed', err)) : null;
 }
 
 loadMsg = 'Loading models…'; landing.refresh();
 await loadModels(id => { loadMsg = 'Loaded ' + id + '…'; landing.refresh(); });
+await skyEnv;   // (the photographed sky, above)
 loadMsg = 'Painting the town…'; landing.refresh();
 await new Promise(r => setTimeout(r, 0));
 const shared = { uTime: { value: 0 } };

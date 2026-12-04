@@ -48,6 +48,19 @@ const LUMPY = (() => {
   g.computeVertexNormals(); return g;
 })();
 
+// a scan's material, darkened and desaturated a little for Dark fantasy's grade (one copy per source material)
+const PH_MAT = new Map();
+function phMat(m) {
+  if (!PH_MAT.has(m)) { const c = m.clone(); c.color.multiply(new THREE.Color(0.8, 0.77, 0.72)); c.envMapIntensity = 0.6; PH_MAT.set(m, c); }
+  return PH_MAT.get(m);
+}
+// every part of a scanned model (MODELS.ph[id]) into a batch, standing at x, y, z, turned ry (and tipped rx); real-world size times s
+function phPut(b, id, x, y, z, ry = 0, s = 1, rx = 0) {
+  const parts = MODELS.ph[id]; if (!parts) return false;
+  for (const p of parts) b.add(phMat(p.mat), p.geo, x, y, z, rx, ry, 0, s, s, s);
+  return true;
+}
+
 export function buildWorld(T, shared) {
   if (rs0 === null) rs0 = rs; else rs = rs0; natureSeed();
   const town = new THREE.Group(), tavern = new THREE.Group(), home = new THREE.Group();
@@ -982,7 +995,8 @@ export function buildWorld(T, shared) {
       case 'bench': if (model(tb, 'bench', x, z, 0)) break; tb.add(M.wood, boxGeo(p.w, 0.08, 0.45), x, 0.46, z); for (const s of [-1, 1]) tb.add(M.woodDark, boxGeo(0.08, 0.44, 0.4), x + s * (p.w / 2 - 0.2), 0.22, z); break;
       case 'tree': tree(x, z, p.s || 1); break;
       case 'cypress': cypress(x, z); break;
-      case 'rock': if (T.rockP) tb.add(M.rock, LUMPY, x, p.r * 0.3, z, rr(0, 3), rr(0, 3), 0, p.r, p.r * 0.6, p.r * 1.2); else tb.add(M.rock, new THREE.DodecahedronGeometry(p.r, 1), x, p.r * 0.3, z, rr(0, 3), rr(0, 3), 0, 1, 0.6, 1.2); break;
+      case 'rock': if (MODELS.ph.boulder_01) { const b = MODELS.ph.boulder_01[0], k = p.r * 2.1 / Math.max(b.size.x, b.size.z), ry = rr(0, 3); rr(0, 3); tb.add(phMat(b.mat), b.geo, x, -b.size.y * k * 0.12, z, 0, ry, 0, k, k * 0.8, k); break; }   // (two draws, as the old rock made)   // the scanned boulder (4 Dec 2026)
+        if (T.rockP) tb.add(M.rock, LUMPY, x, p.r * 0.3, z, rr(0, 3), rr(0, 3), 0, p.r, p.r * 0.6, p.r * 1.2); else tb.add(M.rock, new THREE.DodecahedronGeometry(p.r, 1), x, p.r * 0.3, z, rr(0, 3), rr(0, 3), 0, 1, 0.6, 1.2); break;
       case 'tent': {
         if (model(tb, 'tent', x, z, 0)) break;
         const prism = new THREE.CylinderGeometry(p.d / 1.6, p.d / 1.6, p.w, 3, 1, true); prism.rotateZ(PI / 2); prism.rotateX(PI / 6 + PI);
@@ -1003,6 +1017,17 @@ export function buildWorld(T, shared) {
         break;
       }
     }
+  }
+  // scanned clutter (Poly Haven, CC0; 4 Dec 2026, the user: more Poly Haven models): wicker baskets and a clay pot on the ground
+  // in front of the market stalls, a kite shield leaning on the smithy's forge. Their own random sequence.
+  if (MODELS.ph.wicker_basket_01) {
+    let cs = 4243; const cr = () => ((cs = (cs * 16807) % 2147483647) - 1) / 2147483646;
+    PROPS.filter(p => p.zone === 'town' && p.type === 'stall').forEach((p, i) => {
+      const fz = p.z + p.d / 2 + 0.45;   // in front of the counter, towards the camera (under the roof's edge they hid)
+      phPut(tb, 'wicker_basket_01', p.x - p.w / 2 + 0.45, 0, fz, cr() * PI * 2, 1.3);
+      phPut(tb, i === 2 ? 'ceramic_pot' : 'wicker_basket_02', p.x - p.w / 2 - 0.1, 0, fz - 0.15, cr() * PI * 2, i === 2 ? 0.8 : 1.4);
+    });
+    for (const p of PROPS.filter(p => p.zone === 'town' && p.type === 'anvil')) phPut(tb, 'kite_shield', p.x + 2.75, 0, p.z - 0.05, -0.2, 0.75, -0.28);   // against the forge's front, its face to the street
   }
   // wild-area models (dens, logs, clawed trees, berry bushes, deer remains): Dark fantasy only, decoration without collision
   if (THEME.id === 'dark') for (const d of DECOR) { const o = propInstance(d.type, d.x, d.z, d.rot ?? rr(0, PI * 2), d.s || 1); if (o) tb.group.add(o); }
@@ -1058,6 +1083,27 @@ export function buildWorld(T, shared) {
     let fs = 5051; const fr = () => ((fs = (fs * 16807) % 2147483647) - 1) / 2147483646, ferns = [];
     for (const [x, z] of treeSpots) { if (fr() > 0.5) continue; for (let i = 0, n = 1 + Math.floor(fr() * 3); i < n; i++) { const a = fr() * PI * 2, d = 1.1 + fr() * 2.6, fx = x + Math.cos(a) * d, fz = z + Math.sin(a) * d; if (!onRoad(fx, fz)) ferns.push([fx, fz, 0.75 + fr() * 0.55]); } }
     town.add(makeBushes({ uTime, bushes: bushList, ferns, T }));
+  }
+  // the wilds' scanned rocks, stumps and fallen trunks (Poly Haven, CC0; 4 Dec 2026, the user: more Poly Haven models): clusters
+  // of mossy rocks, lone boulders, stumps and dead trunks off the roads, camps and spawn points; their own random sequence, so
+  // everything placed before and after stays where it was. Merged per material in 30 m cells, so cells off screen aren't drawn.
+  // Decoration only, no collision (kept low: the tallest is about 1 m).
+  if (MODELS.ph.rock_moss_set_01) {
+    let ws = 7331; const wr = () => ((ws = (ws * 16807) % 2147483647) - 1) / 2147483646, wrr = (a, b) => a + wr() * (b - a);
+    const P = MODELS.ph, rocks = [...(P.rock_moss_set_01 || []), ...(P.rock_moss_set_02 || [])], cells = new Map();
+    const put = (part, x, z, s, sink = 0.08, lie = 0) => {
+      const k = Math.floor(x / 30) + ':' + Math.floor(z / 30), b = cells.get(k) || cells.set(k, new Batch()).get(k);
+      b.add(phMat(part.mat), part.geo, x, -part.size.y * s * sink, z, lie ? 0 : wrr(-0.08, 0.08), wrr(0, PI * 2), lie ? 0 : wrr(-0.08, 0.08), s, s, s);
+    };
+    const spot = () => { for (let t = 0; t < 8; t++) { const x = wrr(36, WB.maxX - 1), z = wrr(WB.minZ + 1, WB.maxZ - 1); if (!clear(x, z) && sampleMask(dirt, x, z) < 0.1) return [x, z]; } return null; };   // (in the grass, not on camps' and dens' bare ground)
+    for (let k = 0; k < 46; k++) { const c = spot(); if (!c) continue;   // clusters of 1-4 mossy rocks, the biggest in the middle
+      const n = 1 + Math.floor(wr() * 4);
+      for (let i = 0; i < n; i++) { const part = rocks[Math.floor(wr() * rocks.length)], a = wrr(0, PI * 2), d = i ? wrr(0.6, 1.6) : 0, x = c[0] + Math.cos(a) * d, z = c[1] + Math.sin(a) * d;
+        if (i && onRoad(x, z)) continue; put(part, x, z, (i ? wrr(0.5, 0.9) : wrr(0.9, 1.5)) * Math.min(1, 0.9 / Math.max(part.size.y, 0.1))); } }
+    if (P.boulder_01) for (let k = 0; k < 10; k++) { const c = spot(); if (c) put(P.boulder_01[0], c[0], c[1], wrr(0.45, 0.7) * Math.min(1, 1.6 / P.boulder_01[0].size.y), 0.15); }
+    for (const id of ['tree_stump_01', 'tree_stump_02']) if (P[id]) for (let k = 0; k < 13; k++) { const c = spot(); if (c) put(P[id][0], c[0], c[1], wrr(0.8, 1.15), 0.05); }
+    if (P.dead_tree_trunk) for (let k = 0; k < 9; k++) { const c = spot(); const t = P.dead_tree_trunk[0]; if (c && !onRoad(c[0] + 2, c[1]) && !onRoad(c[0] - 2, c[1])) put(t, c[0], c[1], wrr(0.8, 1.1), 0.1, 1); }
+    for (const b of cells.values()) town.add(b.build());
   }
 
   // street clutter hugging the walls: sacks, crates, barrels, firewood, debris (visual only)
@@ -1145,6 +1191,7 @@ export function buildWorld(T, shared) {
         for (const [a, c] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) b.add(M.woodDark, boxGeo(0.09, 0.75, 0.09), x + a * (p.w / 2 - 0.15), 0.37, z + c * (p.d / 2 - 0.12));
         for (const s of [-1, 1]) { b.add(M.wood, boxGeo(p.w, 0.07, 0.34, 1.5), x, 0.46, z + s * (p.d / 2 + 0.3)); for (const a of [-1, 1]) b.add(M.woodDark, boxGeo(0.07, 0.44, 0.3), x + a * (p.w / 2 - 0.2), 0.22, z + s * (p.d / 2 + 0.3)); }
         mug(x - 0.5, 0.82, z + 0.2); mug(x + 0.4, 0.82, z - 0.25); mug(x + 0.7, 0.82, z + 0.15); candle(x, 0.82, z);
+        phPut(b, 'jug_01', x - 0.85, 0.825, z - 0.2, 0.8);   // a scanned clay jug (4 Dec 2026)
         b.add(std({ color: 0xcfcab8, roughness: 0.4 }), new THREE.CylinderGeometry(0.16, 0.12, 0.03, 14), x - 0.15, 0.84, z - 0.15);
       } else if (p.type === 'rtable') {
         b.add(M.wood, new THREE.CylinderGeometry(p.r, p.r, 0.08, 18), x, 0.78, z); b.add(M.woodDark, new THREE.CylinderGeometry(0.08, 0.1, 0.74, 8), x, 0.37, z); b.add(M.woodDark, new THREE.CylinderGeometry(0.4, 0.45, 0.05, 12), x, 0.03, z);
@@ -1157,6 +1204,8 @@ export function buildWorld(T, shared) {
         for (let k = 0; k < 7; k++) b.add(M.timber, boxGeo(0.08, 1.0, 0.04), x - p.w / 2 + 0.5 + k * (p.w - 1) / 6, 0.5, z + p.d / 2 + 0.01);
         for (let k = 0; k < 5; k++) mug(x - 2.5 + k * 1.2 + rr(-0.2, 0.2), 1.13, z + rr(-0.2, 0.2));
         barrel(b, x + p.w / 2 - 0.3, z - 0.95, 1.13, PI / 2);
+        phPut(b, 'vintage_oil_lamp', x - p.w / 2 + 0.55, 1.13, z, 0.4); phPut(b, 'jug_01', x + 1.1, 1.13, z + 0.1, 2.2);   // scanned oil lamp and jug (4 Dec 2026)
+        phPut(b, 'wicker_basket_02', x - p.w / 2 - 0.35, 0, z + 0.2, 0.6);
       } else if (p.type === 'shelf') {
         b.add(M.woodDark, boxGeo(p.w, 2.6, 0.08), x, 1.3, z - 0.2);
         for (let k = 0; k < 4; k++) {
@@ -1165,6 +1214,7 @@ export function buildWorld(T, shared) {
         }
       } else if (p.type === 'fireplace') {
         const st = M.stone;
+        phPut(b, 'ceramic_pot', x + p.w / 2 + 0.55, 0, z + 0.55, 0.5);   // a scanned cooking pot by the hearth (4 Dec 2026)
         b.add(st, boxGeo(p.w, 0.3, p.d + 0.3, 2), x, 0.15, z + 0.1);
         b.add(st, boxGeo(0.5, 1.4, p.d, 2), x - p.w / 2 + 0.25, 0.85, z); b.add(st, boxGeo(0.5, 1.4, p.d, 2), x + p.w / 2 - 0.25, 0.85, z);
         b.add(st, boxGeo(p.w + 0.3, 0.25, p.d + 0.15, 2), x, 1.6, z + 0.05);

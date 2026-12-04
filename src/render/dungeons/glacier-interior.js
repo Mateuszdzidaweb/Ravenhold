@@ -2,6 +2,7 @@
 // objectives of any dungeon with the 'ice' theme. Loaded only when someone first goes into one (src/main.js ensureDungeon),
 // so its code isn't in the first download; the ice cave's mouth on the main map stays in glacier.js.
 import * as THREE from 'three';
+import { dungeonTextures } from '../textures.js';
 import { GLACIER } from '../../../shared/glacier.js';
 import { drawDungeon, inPoly, insideShape } from '../../../shared/dshape.js';
 import { many, lightPools } from '../cave.js';
@@ -226,7 +227,10 @@ function objectives(g, out, G) {
 export function buildGlacier(out, G = GLACIER) {
   const g = new THREE.Group(); g.name = G.key; const B = G.bounds, uTime = out.uTime || { value: 0 }, inGlacier = G.inside, place = placeIn(G), Z = G.key;
   const T = terrain(G);
-  const P = out.tex?.rockP, snowN = snowNormals();
+  // Dark fantasy (4 Dec 2026, the user: more Poly Haven textures): the cliffs in a cliff-face scan and the snow's relief from a snow scan
+  // (tools/dungeon_textures.py), instead of the wilds' boulder scan and the ripples drawn here
+  const DT = out.tex?.rockP ? dungeonTextures() : null;
+  const P = DT?.cliff || out.tex?.rockP, snowN = DT?.snowN || snowNormals();
   const landMat = new THREE.MeshStandardMaterial({ map: floorTexture(G), vertexColors: true, roughness: 0.75, metalness: 0.02 });
   // detail no texture could hold at this size, worked out per pixel from the world position: grain and banding in the rock
   // faces, soft unevenness in the snow, and glints: a few specks of snow that catch the light and twinkle

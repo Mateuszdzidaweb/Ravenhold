@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CAVE } from '../../../shared/dungeon.js';
 import { propInstance } from '../models.js';
+import { dungeonTextures } from '../textures.js';
 import { R, TAU, ROCK, rockMat, rocks, chunkedRocks, many, lightPools } from '../cave.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -139,7 +140,10 @@ const caveRockMat = hex => new THREE.MeshStandardMaterial({ color: hex, roughnes
 export function buildCave(out, D = CAVE) {
   const g = new THREE.Group(); g.name = D.key; const B = D.bounds, uTime = out.uTime || { value: 0 }, inCave = D.inside, room = id => D.rooms.find(r => r.id === id), Z = D.key;
   const P = out.tex || {}, lightSrc = [];   // the wilds' photo scans (src/render/textures.js), and the light sources caveLights follows
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(B.maxX - B.minX, B.maxZ - B.minZ).rotateX(-Math.PI / 2), floorMat(floorTexture(D), P.trackP));
+  // Dark fantasy (4 Dec 2026, the user: more Poly Haven textures): a muddy, stony scan on the floor and a rock-wall scan on the walls
+  // and stalagmites (tools/dungeon_textures.py) instead of the wilds' track and boulder scans
+  const DT = P.trackP ? dungeonTextures() : {};
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(B.maxX - B.minX, B.maxZ - B.minZ).rotateX(-Math.PI / 2), floorMat(floorTexture(D), DT.caveFloor || P.trackP));
   floor.position.set((B.minX + B.maxX) / 2, 0, (B.minZ + B.maxZ) / 2); floor.receiveShadow = true; g.add(floor);
   // the walls: boulders all round the open space, two rows deep, taller further out (in chunks, so off-screen ones aren't drawn)
   const walls = [];
@@ -149,7 +153,7 @@ export function buildCave(out, D = CAVE) {
     if (inCave(px, pz, -2.3)) walls.push({ x: px, y: R(0.4, 0.9), z: pz, sx: R(0.75, 1.15), sy: R(1.1, 1.9), sz: R(0.75, 1.15), ry: R(0, TAU) });
     else if (inCave(px, pz, -4.2) && Math.random() < 0.75) walls.push({ x: px, y: R(1.2, 2.2), z: pz, sx: R(1.3, 2.0), sy: R(2.0, 3.4), sz: R(1.3, 2.0), ry: R(0, TAU) });
   }
-  const wallMat = scanRockMat(0x7a7068, P.rockP, 'w'); chunkedRocks(walls, wallMat, g);
+  const wallMat = scanRockMat(0x7a7068, DT.caveWall || P.rockP, 'w'); chunkedRocks(walls, wallMat, g);
   // stalagmites and fallen rocks inside the chambers, kept off the middle so they don't block fights
   const stal = [], small = [];
   for (const r of D.rooms) {
@@ -160,7 +164,7 @@ export function buildCave(out, D = CAVE) {
     for (let i = 0; i < Math.round(r.r * 1.4); i++) { const a = R(0, TAU), d = r.r * R(0.3, 0.95), x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d; if (!inCave(x, z, 0.3)) continue;
       small.push({ x, y: 0.08, z, sx: R(0.12, 0.35), sy: R(0.08, 0.2), sz: R(0.12, 0.35), ry: R(0, TAU) }); }
   }
-  g.add(many(STALAG, scanRockMat(0x8a7e70, P.rockP, 's'), stal));
+  g.add(many(STALAG, scanRockMat(0x8a7e70, DT.caveWall || P.rockP, 's'), stal));
   g.add(rocks(small, wallMat));
   const pools = [];   // light on the floor, filled in as things are placed
   // glowing crystals: two clusters against the wall of every chamber (blue and violet); their light is the bloom and a pool
