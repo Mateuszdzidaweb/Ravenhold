@@ -797,10 +797,28 @@ export function buildWorld(T, shared) {
     for (let k = 0; k < 7; k++) b.add(M.stone, boxGeo(t * 0.5, 0.7, 0.6, 3), 34 + 0.3, H + 1.15, -3.6 + k * 1.2);
     const arch = new THREE.TorusGeometry(3.4, 0.35, 8, 20, PI); b.add(M.stoneDark, arch, 34.8, 3.4 - 3.4 + 3.1, 0, 0, PI / 2, 0, 1, 0.22, 1);
     // open gate leaves
-    for (const s of [-1, 1]) b.add(M.woodDark, boxGeo(0.12, 3.2, 3.2, 2), 33.2 - 1.4, 1.6, s * 3.45 + s * -0.2, 0, s * 1.2);
+    const DOOR = THEME.id === 'dark' && MODELS.ph.large_castle_door;
+    if (!DOOR) for (const s of [-1, 1]) b.add(M.woodDark, boxGeo(0.12, 3.2, 3.2, 2), 33.2 - 1.4, 1.6, s * 3.45 + s * -0.2, 0, s * 1.2);
+    else {
+      // the scanned castle door's two leaves (Poly Haven, CC0; 4 Dec 2026, the user: the castle gate), hinged on the gate towers'
+      // inner faces and swung open into the town, stretched to fill the 6 m between the towers (3 m wide, 4.6 m high each)
+      const leaves = DOOR.filter(p => /left|right/.test(p.name));
+      leaves.forEach((p, i) => {
+        const bb = p.geo.boundingBox, c = (bb.min.x + bb.max.x) / 2, s = i ? 1 : -1;
+        if (!p.hinged) { p.hinged = p.geo.clone(); p.hinged.translate(-(c < 0 ? bb.min.x : bb.max.x), 0, -(bb.min.z + bb.max.z) / 2); p.flip = c > 0; }   // the hinge edge at the origin, the leaf along +x (or -x: turned round below)
+        const w = bb.max.x - bb.min.x, h = bb.max.y - bb.min.y;
+        b.add(phMat(p.mat), p.hinged, 33.35, 0, s * 3.0, 0, s * (PI / 2 + 1.2) + (p.flip ? PI : 0), 0, 3.0 / w, 4.6 / h, 1.8);
+      });
+    }
     // banners on gate towers
     const banner = std({ color: 0x7a1d1d, roughness: 0.9, side: THREE.DoubleSide });
     for (const s of [-1, 1]) { b.add(banner, new THREE.PlaneGeometry(1.0, 2.4), 36.25, 3.6, s * 5.2, 0, PI / 2); b.add(M.brass, new THREE.CircleGeometry(0.28, 16), 36.27, 3.9, s * 5.2, 0, PI / 2); }
+    // two weathered gothic statues outside, either side of the road, looking out at the wilds (Poly Haven, CC0; Dark fantasy only)
+    if (THEME.id === 'dark' && MODELS.ph.gothic_statue) for (const s of [-1, 1]) {   // on a stone plinth (the knee-high grass hid its foot), the scan's pale sheen dulled to old stone
+      b.add(M.stoneDark, boxGeo(1.9, 0.7, 1.9, 2), 38.6, 0.35, s * 6.6); b.add(M.stone, boxGeo(2.1, 0.12, 2.1, 2), 38.6, 0.76, s * 6.6);
+      for (const p of MODELS.ph.gothic_statue) { const m = p.statueMat ??= Object.assign(phMat(p.mat).clone(), { metalness: 0, roughness: 1, envMapIntensity: 0.35 }); m.color.setScalar(0.55);
+        b.add(m, p.geo, 38.6, 0.82, s * 6.6, 0, PI / 2, 0, 1.3, 1.3, 1.3); }
+    }
     town.add(b.build());
   }
 

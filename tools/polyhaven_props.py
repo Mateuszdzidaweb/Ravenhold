@@ -20,6 +20,8 @@ SPEC = {
     # camp clutter round the raiders' and the gate's campfires and tents (4 Dec 2026, the user: camps and chests)
     'wooden_crate_01': (700, 512), 'wooden_crate_02': (700, 512), 'wine_barrel_01': (900, 512), 'wooden_bucket_01': (500, 512),
     'wooden_lantern_01': (500, 512), 'hatchet': (300, 512),
+    # the east gate's leaves and the statues outside it (4 Dec 2026, the user: the castle gate)
+    'large_castle_door': ({'frame': 300, 'left': 2000, 'right': 2000}, 1024), 'gothic_statue': (3500, 1024),
 }
 KEEP = {'modular_wooden_pier': 'section_03'}   # only the parts whose name holds this (the pier: one section, repeated by world.js)
 os.makedirs(OUT, exist_ok=True)
