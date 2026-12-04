@@ -1092,6 +1092,7 @@ export function buildWorld(T, shared) {
   // scanned camp clutter (Poly Haven, CC0; 4 Dec 2026, the user: camps and chests): by every campfire a water bucket, a barrel and a
   // chopping stump with a hatchet in it; beside every tent a stack of crates, a lantern on top. Decoration without collision,
   // their own random sequence (nothing else moves)
+  const crateSide = new Map();   // wild tent -> the side its crates went (the weapon racks below keep off it)
   if (MODELS.ph.wooden_crate_02) {
     let cs = 7717; const cr = (a, b) => a + (((cs = (cs * 16807) % 2147483647) - 1) / 2147483646) * (b - a);
     const camp = [...DECOR, ...PROPS.filter(p => p.zone === 'town')];
@@ -1106,12 +1107,47 @@ export function buildWorld(T, shared) {
         phPut(tb, 'hatchet', x + 0.08, stumpH - 0.12 + hatH * 0.9, z, cr(0, PI * 2), HS, PI - 0.45); }   // blade down, bitten into the top
     }
     for (const t of camp.filter(p => p.type === 'tent')) {
-      const r = t.rot ?? 0, side = cr(0, 1) < 0.5 ? 1 : -1, s = 1.35;
+      const r = t.rot ?? 0, side = cr(0, 1) < 0.5 ? 1 : -1, s = 1.35; crateSide.set(t, side);
       const [x, z] = at(t.x, t.z, r, 2.4, side * PI / 2), ry = r + cr(-0.3, 0.3);
       phPut(tb, 'wooden_crate_02', x, 0, z, ry, s);
       const top = MODELS.ph.wooden_crate_02[0].size.y * s;
       phPut(tb, 'wooden_crate_01', x + cr(-0.1, 0.1), top, z + cr(-0.1, 0.1), ry + cr(-0.4, 0.4), s);
       if (cr(0, 1) < 0.6) { const [lx, lz] = at(x, z, ry, 0.95, PI / 2); phPut(tb, 'wooden_lantern_01', lx, 0, lz, cr(0, PI * 2), 2.1); }
+    }
+  }
+  // weapon racks (Poly Haven's ornate mace, war hammer and dagger, CC0; 4 Dec 2026, the user: weapons on racks): a plain wooden rack,
+  // two posts and two rails, with three to five weapons standing in it leaning on the top rail. By the town smithy, by every wild anvil,
+  // and beside about half the wild tents (on the side nearest the camera that's free of crates and campfire clutter). Their own random sequence (nothing else moves)
+  if (MODELS.ph.ornate_war_hammer && MODELS.ph.ornate_medieval_mace) {
+    let rs = 9151; const rq = (a, b) => a + (((rs = (rs * 16807) % 2147483647) - 1) / 2147483646) * (b - a);
+    const WS = { ornate_medieval_mace: 2.4, ornate_war_hammer: 2.2 }, LONG = Object.keys(WS).filter(id => MODELS.ph[id]), DS = 2.6, FOOT = 0.6, RAIL = 1.0;
+    const post = boxGeo(0.1, 1.1, 0.1, 1), rail = boxGeo(1, 0.07, 0.08, 1), q = new THREE.Quaternion(), qa = new THREE.Quaternion(), e = new THREE.Euler(), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+    const wMat = m => PH_MAT.get('w' + m.uuid) ?? (PH_MAT.set('w' + m.uuid, Object.assign(m.clone(), { envMapIntensity: 1 })), PH_MAT.get('w' + m.uuid));   // the scans' own colour: darkened like the rocks they were lost in the grass
+    const put = (id, k, px, py, pz, rx, ry, spin) => { q.setFromAxisAngle(Y, ry); q.multiply(qa.setFromAxisAngle(X, rx)); q.multiply(qa.setFromAxisAngle(Y, spin)); e.setFromQuaternion(q, 'XYZ');
+      for (const p of MODELS.ph[id]) tb.add(wMat(p.mat), p.geo, px, py, pz, e.x, e.y, e.z, k, k, k); };
+    const rack = (x, z, ry) => {   // front towards local +z: long weapons stand with their foot on the ground bar 0.6 m out and lean back on the top rail (31°, so their length shows from above); a dagger hangs on the rail
+      const n = 3 + Math.floor(rq(0, 1.99)), w = n * 0.36 + 0.3, c = Math.cos(ry), sn = Math.sin(ry), P = (lx, lz) => [x + lx * c + lz * sn, z - lx * sn + lz * c];
+      for (const sx of [-1, 1]) { const [px, pz] = P(sx * w / 2, 0); tb.add(M.woodDark, post, px, 0.55, pz, 0, ry, 0); }
+      let [px, pz] = P(0, 0); tb.add(M.woodDark, rail, px, RAIL, pz, 0, ry, 0, w, 1, 1);
+      [px, pz] = P(0, FOOT); tb.add(M.woodDark, rail, px, 0.05, pz, 0, ry, 0, w, 1, 1.4);
+      for (const sx of [-1, 1]) { [px, pz] = P(sx * w / 2, FOOT / 2); tb.add(M.woodDark, rail, px, 0.05, pz, 0, ry + PI / 2, 0, FOOT + 0.1, 1, 1); }   // the feet joining the posts to the ground bar
+      for (let i = 0; i < n; i++) {
+        const lx = -w / 2 + 0.33 + i * 0.36;
+        if (MODELS.ph.ornate_medieval_dagger && i === n - 1 && rq(0, 1) < 0.5) { const h = MODELS.ph.ornate_medieval_dagger[0].size.y * DS; [px, pz] = P(lx, 0.07); put('ornate_medieval_dagger', DS, px, RAIL + 0.05 - h * 0.75, pz, 0, ry, 0); continue; }
+        const id = LONG[Math.floor(rq(0, LONG.length - 0.01))]; [px, pz] = P(lx, FOOT);
+        put(id, WS[id], px, 0.06, pz, -Math.atan(FOOT / RAIL), ry, rq(-0.4, 0.4));
+      }
+    };
+    for (const a of PROPS.filter(p => p.zone === 'town' && p.type === 'anvil')) rack(a.x - 2.4, a.z + 1.6, 0.35);   // beside the smithy's anvil, on the street side (behind it the roof hid it)
+    for (const a of DECOR.filter(p => p.type === 'anvil')) rack(a.x - 2.2, a.z + 0.8, rq(-0.3, 0.3));
+    const fires = DECOR.filter(p => p.type === 'campfire');
+    for (const t of DECOR.filter(p => p.type === 'tent')) { if (rq(0, 1) > 0.5) continue;
+      const r = t.rot ?? 0, side = crateSide.get(t) ?? 1; let best = null, bs = -9;
+      for (const a of [r, r + PI, r - side * PI / 2]) {   // the tent's two ends and the side without the crates: the one most towards the camera, off the campfire's clutter and the map's other decoration
+        const x = t.x + Math.cos(a) * 2.8, z = t.z - Math.sin(a) * 2.8, sc = -Math.sin(a) - (fires.some(f => Math.hypot(f.x - x, f.z - z) < 4) ? 3 : 0) - (DECOR.some(d => d !== t && d.type !== 'campfire' && Math.hypot(d.x - x, d.z - z) < 2.5) ? 3 : 0);
+        if (sc > bs) { bs = sc; best = [x, z, Math.atan2(Math.cos(a), -Math.sin(a))]; }   // its front away from the tent
+      }
+      rack(...best);
     }
   }
   // bushes around buildings & walls
