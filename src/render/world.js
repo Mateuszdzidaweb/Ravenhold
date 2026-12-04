@@ -351,6 +351,32 @@ export function buildWorld(T, shared) {
     }
     // crates & nets on quay are props; done
     town.add(b.build());
+    // the shore north and south of the quay wall (Dark fantasy, 4 Dec 2026, the user: Poly Haven textures, harbour shore): there the
+    // grass ran to a straight, sharp edge over the water. Now a strip of Poly Haven's "Coast Sand Rocks 02" (CC0, 15 m square of
+    // coastal mud, stones and grass; tools/coast_textures.py) fades in over the last 3-4 m of grass and slopes from the grass edge
+    // down under the water, along a waterline that wavers; darker as it gets wet. A mesh of its own (the ground's shader is at the
+    // graphics card's texture limit), one draw for both ends; the water lies over its foot
+    if (DARK && T.coastP) {
+      let cs = 3301; const cr = () => ((cs = (cs * 16807) % 2147483647) - 1) / 2147483646;
+      const COLS = [[4, 0.03, 0, 1], [2.2, 0.03, 0.85, 1], [0.8, 0.03, 1, 0.95], [0, 0.025, 1, 0.85], [-1.5, -0.3, 1, 0.7], [-3.2, -0.82, 1, 0.58]];   // [x from the quay line, height, alpha, wetness (colour)]; it stops just under the water (93% opaque: a shore further down barely showed and cost as much as the rest)
+      const pos = [], col = [], uv = [], idx = [], STEP = 1.5;
+      for (const s of [-1, 1]) {
+        const z0 = 59, z1 = 132, rows = Math.round((z1 - z0) / STEP), base = pos.length / 3, ph = cr() * 6;
+        for (let r = 0; r <= rows; r++) { const z = s * (z0 + r * STEP), grow = Math.min(1, r * STEP / 10), out = (1.2 + 1.1 * Math.sin(z * 0.11 + ph) + 0.6 * Math.sin(z * 0.37 + ph * 2) + (cr() - 0.5) * 0.5) * grow;   // how far the waterline reaches out past the quay line (from nothing at the quay wall's end, over 10 m)
+          for (const [dx, y, a, w] of COLS) { const x = QUAY_X + (dx > 0 ? dx + (dx < 3 ? 0 : (cr() - 0.5) * 1.6) : dx - Math.max(0, out));
+            pos.push(x, y, z); uv.push(x / 10, z / 10); col.push(w, w, w * 0.98, a); } }
+        const C = COLS.length;
+        for (let r = 0; r < rows; r++) for (let c = 0; c < C - 1; c++) { const a = base + r * C + c, b2 = a + C;
+          if (s > 0) idx.push(a, a + 1, b2, a + 1, b2 + 1, b2); else idx.push(a, b2, a + 1, a + 1, b2, b2 + 1); }   // (facing up: the rows run north at one end, south at the other)
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx); g.computeVertexNormals();
+      const m = std({ map: T.coastP.map, normalMap: T.coastP.normal, vertexColors: true, alphaTest: 0.5, roughness: 0.9 });   // solid, its inland edge cut out (see-through blending cost 0.8 ms where it filled the view; solid, it costs less than the water it hides)
+      m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.a = vColor.a + (dot(sampledDiffuseColor.rgb, vec3(0.3, 0.59, 0.11)) / 0.062 - 1.0) * 0.6 - 0.25;   // the scan's own pale stones reach further into the grass than its mud: a ragged cut (0.062: its mean brightness in linear light, as the shader sees it)`); };
+      m.customProgramCacheKey = () => 'harbourShore';
+      const shore = new THREE.Mesh(g, m); shore.receiveShadow = true; shore.name = 'harbourShore'; town.add(shore);
+    }
   }
 
   // =========================================================== BUILDINGS
@@ -1215,8 +1241,8 @@ export function buildWorld(T, shared) {
   // (CC0; tools/litter_textures.py) on a ragged pool a little above the ground round each tree, 4-6 m across its middle (wider than the crown: the crown hides
   // its own foot from the camera). Not in the
   // ground's shader: that one already reads as many textures as a graphics card allows (16 with the shadow map; three more turned
-  // the ground grey). All the pools are one mesh and one draw; see-through at the edges (vertex alpha, and the scan's own dark
-  // leaves and twigs fray the edge), off the tracks and camps (the dirt mask), under the grass tufts (no depth written)
+  // the ground grey). All the pools are one mesh and one draw; solid, cut out at the edges (vertex alpha, and the scan's own pale
+  // leaves reach further than its dark earth), off the tracks and camps (the dirt mask); the grass tufts stand in it
   if (CARD_BUSH && T.litterP && treeSpots.length) {
     let ls = 4409; const lr = () => ((ls = (ls * 16807) % 2147483647) - 1) / 2147483646, N = 20, pos = [], col = [], uv = [], idx = [];
     const vert = (x, z, a) => { pos.push(x, 0.025, z); uv.push(x / 3, z / 3); col.push(1, 1, 1, a * Math.max(0, 1 - 1.6 * sampleMask(dirt, x, z))); return pos.length / 3 - 1; };
@@ -1229,10 +1255,10 @@ export function buildWorld(T, shared) {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx);
-    const m = std({ map: T.litterP.map, normalMap: T.litterP.normal, vertexColors: true, transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const m = std({ map: T.litterP.map, normalMap: T.litterP.normal, vertexColors: true, alphaTest: 0.5, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });   // solid, the edge cut out (blended, it cost 0.15-0.5 ms where it filled the view; the harbour shore, made the same way, went from 0.8 ms to under 0.1)
     m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       diffuseColor.rgb = sampledDiffuseColor.rgb * diffuse;   // (the vertex colour is only its alpha)
-      diffuseColor.a = smoothstep(0.15, 0.6, vColor.a + (dot(sampledDiffuseColor.rgb, vec3(0.3, 0.59, 0.11)) / 0.27 - 1.0) * 0.45);`); };
+      diffuseColor.a = vColor.a + (dot(sampledDiffuseColor.rgb, vec3(0.3, 0.59, 0.11)) / 0.069 - 1.0) * 0.6 - 0.2;   // the pale leaves reach out further than the dark earth: a ragged cut (0.069: the scan's mean brightness in linear light, as the shader sees it)`); };
     m.customProgramCacheKey = () => 'leafLitter';
     const litter = new THREE.Mesh(g, m); litter.receiveShadow = true; litter.renderOrder = -1; litter.name = 'leafLitter'; town.add(litter);
   }
