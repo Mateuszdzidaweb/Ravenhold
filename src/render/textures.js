@@ -350,7 +350,7 @@ export function dungeonTextures() {
   if (DUNGEON_TEX) return DUNGEON_TEX;
   const tl = new THREE.TextureLoader(), photo = (f, srgb) => { const t = tl.load(`/img/dungeon/${f}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const pair = k => ({ map: photo(k + '_c', true), normal: photo(k + '_n') });
-  return (DUNGEON_TEX = { caveFloor: pair('cavefloor'), caveWall: pair('cavewall'), cliff: pair('cliff'), snowN: photo('snow_n') });
+  return (DUNGEON_TEX = { caveFloor: pair('cavefloor'), caveWall: pair('cavewall'), cliff: pair('cliff'), crypt: pair('crypt'), snowN: photo('snow_n') });
 }
 
 export function textTexture(draw, w = 512, h = 256) {

@@ -22,22 +22,30 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 const CAVE_LIGHTS = 6, LIGHT_REACH = 18;
 const TILE_FLOOR = 3.2, TILE_ROCK = 4.5;
 // the floor: the layout canvas (map) times the photographed dirt, tiled every TILE_FLOOR m in world space, and its relief
-function floorMat(layout, P) {
+// Crypt (optional, Dark fantasy; 4 Dec 2026, the user: Poly Haven's crypt stone): Medieval Blocks flagstones, a block's
+// tile every TILE_CRYPT m, where the paving mask (cryptMask: the burial chambers, ragged at the edge) is white
+const TILE_CRYPT = 2.4;
+function floorMat(layout, P, crypt, mask) {
   // matte (Lambert: no shine to work out per light, which is most of a light's cost on the biggest surface in view)
   const m = new THREE.MeshLambertMaterial({ map: layout });
   if (!P) return m;
+  const C = !!(crypt && mask);
   m.onBeforeCompile = sh => {
     sh.uniforms.uDet = { value: P.map }; sh.uniforms.uDetN = { value: P.normal };
+    if (C) { sh.uniforms.uCry = { value: crypt.map }; sh.uniforms.uCryN = { value: crypt.normal }; sh.uniforms.uMask = { value: mask }; }
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWuv;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vWuv = (modelMatrix * vec4(transformed, 1.0)).xz / ${TILE_FLOOR.toFixed(2)};`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; uniform sampler2D uDetN; varying vec2 vWuv;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; uniform sampler2D uDetN; varying vec2 vWuv;' + (C ? `
+uniform sampler2D uCry; uniform sampler2D uCryN; uniform sampler2D uMask; float cryK;
+#define CRY_UV (vWuv * ${(TILE_FLOOR / TILE_CRYPT).toFixed(4)})` : ''))
       .replace('#include <map_fragment>', `vec4 sampledDiffuseColor = texture2D(map, vMapUv);
   vec3 det = texture2D(uDet, vWuv).rgb; det = mix(vec3(dot(det, vec3(0.299, 0.587, 0.114))), det, 0.35) * 8.0;   // the scan's own brightness evened out: it adds detail, not light
+  ${C ? `cryK = texture2D(uMask, vMapUv).r; { vec3 c = texture2D(uCry, CRY_UV).rgb; det = mix(det, mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 0.35) * 7.8, cryK); }   // (7.8: the blocks' brighter mean, matched to the mud's)` : ''}
   diffuseColor *= vec4(sampledDiffuseColor.rgb * det, 1.0);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  { vec3 nm = texture2D(uDetN, vWuv).xyz * 2.0 - 1.0; normal = normalize((viewMatrix * vec4(normalize(vec3(nm.x * 1.3, nm.z, -nm.y * 1.3)), 0.0)).xyz); }`);
+  { vec3 nm = texture2D(uDetN, vWuv).xyz * 2.0 - 1.0; ${C ? 'nm = mix(nm, texture2D(uCryN, CRY_UV).xyz * 2.0 - 1.0, cryK); ' : ''}normal = normalize((viewMatrix * vec4(normalize(vec3(nm.x * 1.3, nm.z, -nm.y * 1.3)), 0.0)).xyz); }`);
   };
-  m.customProgramCacheKey = () => 'caveFloor';
+  m.customProgramCacheKey = () => C ? 'caveFloorCrypt' : 'caveFloor';
   return m;
 }
 // rock with the photographed scan projected from three sides (the boulders have no UVs), greyed and tinted by the
@@ -61,6 +69,43 @@ function scanRockMat(hex, P, key) {
   };
   m.customProgramCacheKey = () => 'caveRock' + key;
   return m;
+}
+// cut stone (coffins, the altar, plinths, brazier pillars; Dark fantasy, 4 Dec 2026): the crypt's blocks projected from three
+// sides in each box's own (scaled) space, so the courses run level along a coffin however it's turned; offset by the box's
+// position, so no two show the same blocks. Unit boxes only (the scale comes from the instance matrix)
+const TILE_CUT = 1.6;
+function cutStoneMat(hex, P) {
+  const m = new THREE.MeshLambertMaterial({ color: hex });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uStone = { value: P.map };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp; varying vec3 vLn;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+  { vec3 sc = vec3(1.0), off = vec3(0.0);
+  #ifdef USE_INSTANCING
+    sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); off = instanceMatrix[3].xyz;
+  #endif
+    vLp = transformed * sc + vec3(off.x + off.z, off.y, off.z - off.x); vLn = objectNormal; }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uStone; varying vec3 vLp; varying vec3 vLn;')
+      .replace('#include <map_fragment>', `{ vec3 w = pow(abs(normalize(vLn)), vec3(4.0)); w /= w.x + w.y + w.z; vec3 q = vLp / ${TILE_CUT.toFixed(2)};
+  vec3 c = texture2D(uStone, q.zy).rgb * w.x + texture2D(uStone, q.xz).rgb * w.y + texture2D(uStone, q.xy).rgb * w.z;
+  diffuseColor.rgb *= mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 0.25) * 6.4; }`);
+  };
+  m.customProgramCacheKey = () => 'caveCutStone';
+  return m;
+}
+// the burial chambers' paving: white where the flagstones are, fading out over the outer part of each chamber and broken by
+// worn patches where the mud has crept over (one small canvas, blurred once)
+const CRYPT_ROOMS = ['catacomb', 'ossuary', 'shrine', 'throne'];
+function cryptMask(D) {
+  const B = D.bounds, S = 2, W = Math.round((B.maxX - B.minX) * S), H = Math.round((B.maxZ - B.minZ) * S), rooms = D.rooms.filter(r => CRYPT_ROOMS.includes(r.id));
+  if (!rooms.length) return null;
+  const a = document.createElement('canvas'); a.width = W; a.height = H; const g = a.getContext('2d'), P = (x, z) => [(x - B.minX) * S, (z - B.minZ) * S];
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  for (const r of rooms) { const [x, y] = P(r.x, r.z), gr = g.createRadialGradient(x, y, r.r * 0.55 * S, x, y, r.r * 0.95 * S);
+    gr.addColorStop(0, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - r.r * S, y - r.r * S, 2 * r.r * S, 2 * r.r * S);
+    for (let i = 0; i < Math.round(r.r * 1.2); i++) { const an = R(0, TAU), d = r.r * R(0.35, 0.9), [px, py] = P(r.x + Math.cos(an) * d, r.z + Math.sin(an) * d), rr = R(0.8, 2.2) * S;   // worn patches
+      const wg = g.createRadialGradient(px, py, 0, px, py, rr); wg.addColorStop(0, 'rgba(0,0,0,0.85)'); wg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = wg; g.fillRect(px - rr, py - rr, 2 * rr, 2 * rr); } }
+  const t = new THREE.CanvasTexture(a); t.colorSpace = THREE.NoColorSpace; return t;
 }
 // a stalagmite: a lumpy, slightly bent cone (one shape for all of them)
 const STALAG = (() => {
@@ -143,7 +188,7 @@ export function buildCave(out, D = CAVE) {
   // Dark fantasy (4 Dec 2026, the user: more Poly Haven textures): a muddy, stony scan on the floor and a rock-wall scan on the walls
   // and stalagmites (tools/dungeon_textures.py) instead of the wilds' track and boulder scans
   const DT = P.trackP ? dungeonTextures() : {};
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(B.maxX - B.minX, B.maxZ - B.minZ).rotateX(-Math.PI / 2), floorMat(floorTexture(D), DT.caveFloor || P.trackP));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(B.maxX - B.minX, B.maxZ - B.minZ).rotateX(-Math.PI / 2), floorMat(floorTexture(D), DT.caveFloor || P.trackP, DT.crypt, DT.crypt && cryptMask(D)));
   floor.position.set((B.minX + B.maxX) / 2, 0, (B.minZ + B.maxZ) / 2); floor.receiveShadow = true; g.add(floor);
   // the walls: boulders all round the open space, two rows deep, taller further out (in chunks, so off-screen ones aren't drawn)
   const walls = [];
@@ -186,7 +231,7 @@ export function buildCave(out, D = CAVE) {
   for (const [x, z] of torches) fire(x, z, 1.65, 22, 0.5, 4.8);
   g.add(many(new THREE.CylinderGeometry(0.05, 0.07, 1.6, 6).translate(0, 0.8, 0), new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.9 }), torches.map(([x, z]) => ({ x, z }))));
   const props = { wood: [], stone: [], bone: [], skull: [], cloth: [] };   // collected, then drawn as one instanced mesh each
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 0.85 }), stoneMat = scanRockMat(0x6a6058, P.rockP, 'b');   // cut stone (altar, coffins, plinths): the scanned rock too
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 0.85 }), stoneMat = DT.crypt ? cutStoneMat(0x6a6058, DT.crypt) : scanRockMat(0x6a6058, P.rockP, 'b');   // cut stone (altar, coffins, plinths): the crypt's blocks in Dark fantasy, else the scanned rock
   // ---- the shrine: the cultists' altar with candles and a purple rune on the floor (red rings mean the boss is about to hit)
   const sh = room('shrine');
   if (sh) {
