@@ -77,9 +77,10 @@ export function buildWorld(T, shared) {
       : std({ map: T.stone.map, ...surf(T.stone, 1.5, 1.2), roughness: 0.9, ...(THEME.world.stoneTint ? { color: THEME.world.stoneTint } : {}) }),
     stoneDark: T.stoneP ? std({ map: T.stoneP.map, normalMap: T.stoneP.normal, normalScale: new THREE.Vector2(1.2, 1.2), aoMap: T.stoneP.arm, aoMapIntensity: 0.27, roughnessMap: T.stoneP.arm, roughness: 1, color: new THREE.Color(0.45, 0.42, 0.38) })
       : std({ map: T.stone.map, ...surf(T.stone, 1.5, 1.2), roughness: 0.92, color: 0x9a948a }),
-    timber: std({ map: T.wood.map, color: 0x4b3424, roughness: 0.9 }),
-    wood: std({ map: T.wood.map, ...surf(T.wood, 0.8, 0.8), color: 0xb08a60, roughness: 0.8 }),
-    woodDark: std({ map: T.wood.map, color: 0x6b4c34, roughness: 0.85 }),
+    // (Dark fantasy: the planks scan with its normal and roughness, T.wood.photo; 4 Dec 2026)
+    timber: std({ map: T.wood.map, color: 0x4b3424, roughness: 0.9, ...(T.wood.photo ? { normalMap: T.wood.normal, roughnessMap: T.wood.arm, roughness: 1 } : {}) }),
+    wood: std({ map: T.wood.map, ...surf(T.wood, 0.8, 0.8), color: 0xb08a60, roughness: 0.8, ...(T.wood.photo ? { normalMap: T.wood.normal, bumpMap: null, roughnessMap: T.wood.arm, roughness: 1 } : {}) }),
+    woodDark: std({ map: T.wood.map, color: 0x6b4c34, roughness: 0.85, ...(T.wood.photo ? { normalMap: T.wood.normal, roughnessMap: T.wood.arm, roughness: 1 } : {}) }),
     iron: THEME.id === 'dark' ? std({ map: T.iron.map, ...surf(T.iron, 0.7, 0.6), color: 0x3a3734, metalness: 0.7, roughness: 0.55 })   // forged, pitted (3 Dec 2026)
       : std({ color: 0x2b2a2a, metalness: 0.75, roughness: 0.45 }),
     brass: std({ color: 0xb08a3a, metalness: 0.9, roughness: 0.3 }),
@@ -1392,7 +1393,7 @@ export function buildWorld(T, shared) {
   function buildHome() {
     const R = ZONES.home.room, b = new Batch(); b.group = home;
     const cx = (R.minX + R.maxX) / 2, cz = (R.minZ + R.maxZ) / 2, W = R.maxX - R.minX, D = R.maxZ - R.minZ, WH = 3.6;
-    b.add(std({ map: T.wood.map, bumpMap: T.wood.bump, bumpScale: 1, color: 0x8a5e3a, roughness: 0.75 }), boxGeo(W + 0.6, 0.3, D + 0.6, 2.2), cx, -0.15, cz);
+    b.add(std({ map: T.wood.map, ...(T.wood.photo ? { normalMap: T.wood.normal, roughnessMap: T.wood.arm, roughness: 1 } : { bumpMap: T.wood.bump, bumpScale: 1, roughness: 0.75 }), color: 0x8a5e3a }), boxGeo(W + 0.6, 0.3, D + 0.6, 2.2), cx, -0.15, cz);   // (Dark: the planks scan)
     const plaster = M.plaster.clone(); plaster.color.set(0xd8ccb2);
     b.add(plaster, boxGeo(W + 0.6, WH, 0.3, 3), cx, WH / 2, R.minZ - 0.15);
     b.add(plaster, boxGeo(0.3, WH, D + 0.6, 3), R.minX - 0.15, WH / 2, cz);

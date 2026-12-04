@@ -171,7 +171,11 @@ export function makeTextures(opts = {}) {
   });
 
   // wood planks (neutral brown, tint per use)
-  T.wood = paint(512, (u, v) => {
+  // Dark fantasy: Poly Haven's "Weathered Planks" scan (CC0, 2 m square, like a boxGeo tile; tools/wood_textures.py), turned so the
+  // planks run along u like the drawn wood's (4 Dec 2026, the user: wood everywhere). Texture rotation turns the normal map's frame too
+  if (opts.photoNature) { const tl = new THREE.TextureLoader(), photo = (url, srgb) => { const t = tl.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.center.set(0.5, 0.5); t.rotation = Math.PI / 2; return t; };
+    T.wood = { map: photo('/img/wood/planks_c.webp', true), normal: photo('/img/wood/planks_n.webp'), arm: photo('/img/wood/planks_arm.webp'), photo: true }; }
+  else T.wood = paint(512, (u, v) => {
     const planks = 6, py = v * planks, p = Math.floor(py), fy = py - p;
     const id = PERM[(p * 13) & 255] / 255;
     const grain = fbm(u * 0.3 + id, fy * 0.1 + p * 0.37, 32, 4);
