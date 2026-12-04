@@ -12,6 +12,8 @@ SPEC = {
     'tree_stump_01': (900, 1024), 'tree_stump_02': (900, 1024), 'dead_tree_trunk': (1400, 1024),
     'wicker_basket_01': (700, 512), 'wicker_basket_02': (500, 512), 'jug_01': (400, 512), 'ceramic_pot': (400, 512),
     'vintage_oil_lamp': (500, 512), 'kite_shield': (400, 512),
+    # the harbour's rocks (4 Dec 2026, the user: more Poly Haven nature models)
+    'coast_rocks_03': (2500, 1024), 'coast_rocks_05': (600, 1024),
 }
 os.makedirs(OUT, exist_ok=True)
 only = sys.argv[sys.argv.index('--') + 3:]

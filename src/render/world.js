@@ -255,8 +255,10 @@ export function buildWorld(T, shared) {
           normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz);
         }`);
   };
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(380, 340), groundMat);
-  ground.rotation.x = -PI / 2; ground.position.set(20, 0, 0); ground.receiveShadow = true; ground.name = 'ground';
+  // Dark fantasy (4 Dec 2026): the ground ends at the quay's edge; spread over the harbour (x -170 to 210) it hid the water under a flat field
+  const GX0 = DARK ? QUAY_X - 0.05 : -170, GX1 = 210;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(GX1 - GX0, 340), groundMat);
+  ground.rotation.x = -PI / 2; ground.position.set((GX0 + GX1) / 2, 0, 0); ground.receiveShadow = true; ground.name = 'ground';
   town.add(ground);
 
   // real 3D grass: instanced clumps of curved blades + wildflowers, patchy meadows
@@ -296,6 +298,7 @@ export function buildWorld(T, shared) {
   {
     const water = new THREE.Mesh(new THREE.PlaneGeometry(140, 340), std({ color: 0x1f4b55, roughness: 0.06, metalness: 0.15, normalMap: T.waterNormal, normalScale: new THREE.Vector2(0.35, 0.35), transparent: true, opacity: 0.93 }));
     water.material.normalMap.repeat.set(14, 34);
+    if (DARK) { water.material.envMapIntensity = 0.45; water.material.color.set(0x12292e); }   // (4 Dec 2026: the water shows again; it was a bright cyan beside the dark grade)
     water.rotation.x = -PI / 2; water.position.set(QUAY_X - 70, -0.7, 0); water.receiveShadow = true; town.add(water); out.water = water;
     const bed = new THREE.Mesh(new THREE.PlaneGeometry(140, 340), std({ color: 0x0c2026, roughness: 1 })); bed.rotation.x = -PI / 2; bed.position.set(QUAY_X - 70, -2.4, 0); town.add(bed);
     const b = new Batch();
@@ -312,6 +315,21 @@ export function buildWorld(T, shared) {
     for (const [x, z, r] of [[-42, 4.6, 0.1], [-44.5, 11.2, -0.15], [-39, -6, 0.4]]) {
       b.add(M.woodDark, hull, x, -0.45, z, 0, PI / 2 + r, 0, 0.75, 0.45, 2.2);
       b.add(M.wood, boxGeo(1.3, 0.06, 0.25), x, -0.55, z, 0, r);
+    }
+    // the harbour's rocks (4 Dec 2026, the user: more Poly Haven nature models; Dark fantasy): scanned coast rocks (CC0) breaking the
+    // water: clusters out in the harbour, rubble at the foot of the quay wall, and a stretch of rocky shore past each end of the town
+    // wall; clear of the pier and the rowboats; darker than the scans (wet rock); a random sequence of their own
+    const P = MODELS.ph;
+    if (P.coast_rocks_05) { let hs = 9157; const hr = () => ((hs = (hs * 16807) % 2147483647) - 1) / 2147483646, hrr = (a, b) => a + hr() * (b - a);
+      const wet = new Map(), wetMat = m => { if (!wet.has(m)) { const c = phMat(m).clone(); c.color.multiplyScalar(0.62); wet.set(m, c); } return wet.get(m); };
+      const boats = [[-42, 4.6], [-44.5, 11.2], [-39, -6]], free = (x, z, r) => !(z > PIER.minZ - 3 - r && z < PIER.maxZ + 3 + r && x > PIER.minX - 3 - r) && boats.every(([bx, bz]) => Math.hypot(x - bx, z - bz) > 3.5 + r);
+      const rock = (part, x, z, s, under) => b.add(wetMat(part.mat), part.geo, x, -0.7 - part.size.y * s * under, z, hrr(-0.06, 0.06), hrr(0, PI * 2), hrr(-0.06, 0.06), s, s, s);
+      const C = P.coast_rocks_05[0], placed = [];
+      for (let k = 0, n = 0; k < 200 && n < 9; k++) { const s = hrr(0.8, 1.5), r = Math.max(C.size.x, C.size.z) * s / 2, x = hrr(QUAY_X - 20, QUAY_X - 3 - r), z = hrr(-36, 36);
+        if (!free(x, z, r) || placed.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < r + pr + 3)) continue;
+        rock(C, x, z, s, 0.4); placed.push([x, z, r]); n++; }
+      for (let z = -58; z < 58; z += hrr(4, 9)) { const x = QUAY_X - hrr(1.4, 2.4); if (free(x, z, 0.5)) rock(C, x, z, hrr(0.3, 0.55), 0.5); }   // rubble along the quay wall
+      if (P.coast_rocks_03) for (const sz of [-1, 1]) rock(P.coast_rocks_03[0], QUAY_X - 9, sz * 47, 0.6, 0.55);   // rocky shore past the ends of the town wall
     }
     // crates & nets on quay are props; done
     town.add(b.build());

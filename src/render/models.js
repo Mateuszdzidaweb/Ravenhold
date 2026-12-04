@@ -97,7 +97,7 @@ export async function loadModels(onProgress) {
     for (const p of parts) { p.geo.computeBoundingBox(); p.size = (split ? p.geo.boundingBox : all).getSize(new THREE.Vector3()); }   // (a whole model's parts share its size)
     MODELS.ph[id] = parts; onProgress?.(id);
   }).catch(err => console.warn('ph model failed', id, err)));
-  // Poly Haven's trees baked into leaf cards (tools/ph_bake.py, 4 Dec 2026), Dark fantasy only: MODELS.phTree[tag] =
+  // Poly Haven's trees baked into leaf cards (tools/polyhaven_trees.py, 4 Dec 2026), Dark fantasy only: MODELS.phTree[tag] =
   // { wood: [{ geo, mat }], cards, atlas, h }, the trunk's foot at the origin; nature.js makeTree builds the trees from them
   if (THEME.id === 'dark') for (const tag of PH_TREES) jobs.push(Promise.all([loader.loadAsync(`/models/phtrees/${tag}.glb`), new THREE.TextureLoader().loadAsync(`/models/phtrees/${tag}.webp`)]).then(([g, atlas]) => {
     g.scene.updateMatrixWorld(true); const wood = []; let cards = null; const all = new THREE.Box3();
@@ -125,7 +125,8 @@ export async function loadModels(onProgress) {
 }
 const PH_TREES = ['island_tree_01', 'island_tree_02', 'tree_small_02'];
 const PH_MODELS = ['rock_moss_set_01', 'rock_moss_set_02', 'boulder_01', 'tree_stump_01', 'tree_stump_02', 'dead_tree_trunk',
-  'wicker_basket_01', 'wicker_basket_02', 'jug_01', 'ceramic_pot', 'vintage_oil_lamp', 'kite_shield'];
+  'wicker_basket_01', 'wicker_basket_02', 'jug_01', 'ceramic_pot', 'vintage_oil_lamp', 'kite_shield',
+  'coast_rocks_03', 'coast_rocks_05'];
 
 // static prop instance (shares geometry/materials)
 export function propInstance(type, x, z, rotY = 0, scaleMul = 1) {
