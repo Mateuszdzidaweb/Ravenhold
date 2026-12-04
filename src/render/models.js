@@ -10,7 +10,7 @@ import { BUILDINGS } from '../../shared/world.js';
 const loader = new GLTFLoader();
 const draco = new DRACOLoader(); draco.setDecoderPath('/draco/'); loader.setDRACOLoader(draco);
 
-export const MODELS = { characters: {}, props: {}, buildings: {}, ph: {} };
+export const MODELS = { characters: {}, props: {}, buildings: {}, ph: {}, phTree: {} };
 
 // The building kit's surfaces (3 Dec 2026, the user: the buildings could look better). tools/building_textures_2k.py makes, from the
 // same Poly Haven scans and grade as the kit's own textures: each surface's AO/roughness map (every preset) and 2048 px colour and
@@ -97,9 +97,33 @@ export async function loadModels(onProgress) {
     for (const p of parts) { p.geo.computeBoundingBox(); p.size = (split ? p.geo.boundingBox : all).getSize(new THREE.Vector3()); }   // (a whole model's parts share its size)
     MODELS.ph[id] = parts; onProgress?.(id);
   }).catch(err => console.warn('ph model failed', id, err)));
+  // Poly Haven's trees baked into leaf cards (tools/ph_bake.py, 4 Dec 2026), Dark fantasy only: MODELS.phTree[tag] =
+  // { wood: [{ geo, mat }], cards, atlas, h }, the trunk's foot at the origin; nature.js makeTree builds the trees from them
+  if (THEME.id === 'dark') for (const tag of PH_TREES) jobs.push(Promise.all([loader.loadAsync(`/models/phtrees/${tag}.glb`), new THREE.TextureLoader().loadAsync(`/models/phtrees/${tag}.webp`)]).then(([g, atlas]) => {
+    g.scene.updateMatrixWorld(true); const wood = []; let cards = null; const all = new THREE.Box3();
+    g.scene.traverse(o => { if (!o.isMesh) return; const geo = o.geometry.clone().applyMatrix4(o.matrixWorld); geo.computeBoundingBox(); all.union(geo.boundingBox);
+      if (o.material.name.endsWith('_cards')) cards = geo; else { if (o.material.map) o.material.map.anisotropy = 8; wood.push({ geo, mat: o.material }); } });
+    // the trunk's foot: the middle of the wood's lowest 30 cm
+    let fx = 0, fz = 0, n = 0;
+    for (const w of wood) { const p = w.geo.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < all.min.y + 0.3) { fx += p.getX(i); fz += p.getZ(i); n++; } }
+    if (n) { fx /= n; fz /= n; }
+    for (const q of [...wood.map(w => w.geo), cards]) q?.translate(-fx, -all.min.y, -fz);
+    if (cards?.attributes.color?.itemSize === 4) {   // rgb only, like the other leaf cards
+      const c4 = cards.attributes.color, c3 = new Float32Array(c4.count * 3); for (let i = 0; i < c4.count; i++) { c3[i * 3] = c4.getX(i); c3[i * 3 + 1] = c4.getY(i); c3[i * 3 + 2] = c4.getZ(i); }
+      cards.setAttribute('color', new THREE.BufferAttribute(c3, 3));
+    }
+    if (cards) {   // every card lit as if facing out of the crown (normals from the crown's middle, leaning up), as the code-built crowns are
+      cards.computeBoundingBox(); const ctr = cards.boundingBox.getCenter(new THREE.Vector3()), p = cards.attributes.position, nrm = cards.attributes.normal, v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).sub(ctr).normalize().lerp(up, 0.3).normalize(); nrm.setXYZ(i, v.x, v.y, v.z); }
+      const ix = cards.index; for (let t = 0; t < ix.count; t += 3) { const a = ix.getX(t + 1); ix.setX(t + 1, ix.getX(t + 2)); ix.setX(t + 2, a); }   // (the bake winds them the other way round: the outside is the front)
+    }
+    atlas.flipY = false; atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 4;
+    MODELS.phTree[tag] = { wood, cards, atlas, h: all.max.y - all.min.y }; onProgress?.(tag);
+  }).catch(err => console.warn('ph tree failed', tag, err)));
   await Promise.all(jobs);
   return MODELS;
 }
+const PH_TREES = ['island_tree_01', 'island_tree_02', 'tree_small_02'];
 const PH_MODELS = ['rock_moss_set_01', 'rock_moss_set_02', 'boulder_01', 'tree_stump_01', 'tree_stump_02', 'dead_tree_trunk',
   'wicker_basket_01', 'wicker_basket_02', 'jug_01', 'ceramic_pot', 'vintage_oil_lamp', 'kite_shield'];
 

@@ -6,7 +6,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { textTexture } from './textures.js';
 import { propInstance, MODELS } from './models.js';
 import { THEME } from '../theme.js';
-import { makeGrass, makeTree, treeMaterials, natureSeed, makeBushes } from './nature.js';
+import { makeGrass, makeTree, treeMaterials, phTreeMaterials, natureSeed, makeBushes } from './nature.js';
 import {
   ZONES, BUILDINGS, PORTALS, WALLS, WALL_THICK, WALL_HEIGHT, TOWERS, QUAY_X, STREETS, DIRT_PATHS, PIER, PROPS, DECOR, REGIONS, ENEMY_SPAWNS, STASH, HOME_PROPS, VENDORS,
 } from '../../shared/world.js';
@@ -64,7 +64,7 @@ function phPut(b, id, x, y, z, ry = 0, s = 1, rx = 0) {
 export function buildWorld(T, shared) {
   if (rs0 === null) rs0 = rs; else rs = rs0; natureSeed();
   const town = new THREE.Group(), tavern = new THREE.Group(), home = new THREE.Group();
-  const out = { town, tavern, home, lamps: [], windowMats: [], emitters: [], fadeables: [], pickables: [], swing: [], fireLights: [], dayOnly: [] };
+  const out = { town, tavern, home, lamps: [], windowMats: [], emitters: [], fadeables: [], pickables: [], swing: [], fireLights: [], dayOnly: [], noAO: [] };
   const uTime = shared.uTime;
 
   // ---------- shared materials
@@ -869,16 +869,20 @@ export function buildWorld(T, shared) {
   };
   // each tree gets its own mesh group + material copies so it can fade when it hides the hero
   const TM = treeMaterials(T, uTime, VEG);
+  if (DARK && Object.keys(MODELS.phTree || {}).length) TM.ph = phTreeMaterials(MODELS.phTree, uTime);   // Poly Haven trees, baked (4 Dec 2026)
   const ownBatch = () => new Batch();
   const finishOwn = b => {
     b.groups = new Map([...b.groups].map(([m, l]) => { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return [c, l]; }));
     const g = b.build(); town.add(g); g.updateMatrixWorld(true);
+    g.traverse(m => { if (m.isMesh && m.material.userData.phLeaf) out.noAO.push(m); });   // baked leaf cards: big, mostly clear squares, which the ambient-occlusion pass (no cut-outs) drew solid and black
     out.fadeables.push({ group: g, box: new THREE.Box3().setFromObject(g), mats: [...b.groups.keys()], opacity: 1, tree: true });
   };
   // Dark fantasy (18 Nov 2026): bushes are photographed card bushes, built together at the end (src/render/nature.js makeBushes),
   // with ferns round the wild trees. makeTree('bush') still runs, unused, so the random sequence the trees' shapes come from stays the same.
   const CARD_BUSH = DARK && !!T.bushCards, bushList = [], treeSpots = [];
-  const tree = (x, z, s = 1, species) => { if (CARD_BUSH && x > 36) treeSpots.push([x, z]); return finishOwn(makeTree(species || (x > 34 ? (rnd() < 0.35 ? 'pine' : rnd() < 0.3 ? 'birch' : 'oak') : (rnd() < 0.3 ? 'birch' : 'oak')), x, z, s, TM)); };
+  // Dark fantasy (4 Dec 2026, the user: the trees barely fitted on the screen): every wild tree at 80 % of its size
+  const TREE_K = DARK ? 0.8 : 1;
+  const tree = (x, z, s = 1, species) => { if (CARD_BUSH && x > 36) treeSpots.push([x, z]); return finishOwn(makeTree(species || (x > 34 ? (rnd() < 0.35 ? 'pine' : rnd() < 0.3 ? 'birch' : 'oak') : (rnd() < 0.3 ? 'birch' : 'oak')), x, z, s * TREE_K, TM)); };
   const cypress = (x, z) => finishOwn(makeTree('cypress', x, z, 1, TM));
   const bush = (bt, x, z, s) => { const bb = makeTree('bush', x, z, s, TM); if (CARD_BUSH) { bushList.push([x, z, s]); return; } for (const [m, l] of bb.groups) { if (!bt.groups.has(m)) bt.groups.set(m, []); bt.groups.get(m).push(...l); } };
 

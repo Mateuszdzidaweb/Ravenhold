@@ -313,7 +313,33 @@ export function makeTree(species, x, z, s, M) {
     for (let k = 0; k < 5; k++) { const a = rr(0, 6.28); tube(b, M.bark, [base, base.clone().add(new THREE.Vector3(Math.cos(a) * 0.4 * s, 0.6 * s, Math.sin(a) * 0.4 * s))], 0.03, 0.015); }
     for (let k = 0; k < 4; k++) { const a = rr(0, 6.28); cards(b, M.leaf, crown.clone().add(new THREE.Vector3(Math.cos(a) * 0.35 * s, rr(-0.1, 0.25) * s, Math.sin(a) * 0.35 * s)), crown, 0.9 * s, 10, 0.5 * s, 0.6 * s, pal.hue, pal.light * 0.95, pal); }
   }
+  // Dark fantasy (4 Dec 2026, the user: Poly Haven trees): a baked Poly Haven tree instead (tools/ph_bake.py). The tree above is still
+  // built, and thrown away, so the random draws stay the same and everything placed after it stays where it was; the
+  // choice of tree and its turn come from the spot (hash), its leaves tinted by the tree's own shade like the old crowns
+  const kinds = M.ph && PH_KIND[species]?.filter(t => M.ph[t]);
+  if (kinds?.length) {
+    const t = M.ph[kinds[Math.floor(hash(x + 0.37, z - 0.71) * kinds.length) % kinds.length]], k = PH_H[species] * s / t.h;
+    const m = new THREE.Matrix4().compose(base, new THREE.Quaternion().setFromAxisAngle(UP, hash(z - 3.1, x + 1.7) * PI * 2), new THREE.Vector3(k, k, k));
+    const nb = new Batch(); for (const w of t.wood) nb.addMatrix(w.mat, w.geo, m);
+    const g = t.cards.clone(), col = g.attributes.color = g.attributes.color.clone(), c = new THREE.Color();
+    c.setHSL(pal.hue, Math.min(1, pal.sat * 1.6), 0.5).lerp(WHITE, pal.autumn ? 0.3 : 0.5);
+    c.multiplyScalar(PH_BRIGHT);
+    for (let i = 0; i < col.count; i++) { const d = col.getX(i) ** 1.8; col.setXYZ(i, d * c.r, d * c.g, d * c.b); }   // (deeper cards darker than the bake's grey shade gave)
+    nb.addMatrix(t.leaf, g, m); return nb;
+  }
   return b;
+}
+// which baked Poly Haven trees stand in for each kind, and how tall they're drawn (times the tree's size)
+const PH_KIND = { oak: ['island_tree_01', 'island_tree_02', 'tree_small_02'] };   // (birches keep their white bark; the fir, baked the same way, read as a flat pale blanket from above, so pines stay too)
+const PH_H = { oak: 6.8 }, PH_BRIGHT = 1.1;
+// (both sides of a card keep its outward normal: flipped on the back, half the crown went dark)
+const phLeaf = m => { const ob = m.onBeforeCompile, key = m.customProgramCacheKey(); m.userData.phLeaf = true;
+  m.onBeforeCompile = s => { ob(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;')); };
+  m.customProgramCacheKey = () => 'ph' + key; return m; };
+export function phTreeMaterials(trees, uTime) {
+  const out = {};
+  for (const [tag, t] of Object.entries(trees)) out[tag] = { ...t, leaf: phLeaf(windLeaves(new THREE.MeshStandardMaterial({ map: t.atlas, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, roughness: 0.85 }), uTime, 1)) };
+  return out;
 }
 
 // ---------------------------------------------------------------- bushes and ferns on cards (Dark fantasy, 18 Nov 2026)

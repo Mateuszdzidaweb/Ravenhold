@@ -230,6 +230,7 @@ await new Promise(r => setTimeout(r, 0));
 const shared = { uTime: { value: 0 } };
 const T = makeTextures(THEME.tex);
 const world = buildWorld(T, shared);
+(scene.userData.noAO ||= []).push(...(world.noAO || []));
 scene.add(world.town, world.tavern, world.home);
 const fx = new Effects(scene, T); fx.camera = camera; fx.posOf = id => ents.get(id);   // fire.js turns its flames to face it; posOf: a zone that follows someone (a Mantle gem's Blizzard)
 initCombatFeel(game);   // stuck arrows and blood on the ground (src/game/combat-feel.js)
