@@ -327,13 +327,16 @@ export function makeTextures(opts = {}) {
     g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64); T.soft = finish(c, { repeat: false });
   }
-  // (3 Dec 2026, the user: better textures) market canvas: a tight weave, faded and stained, a few broad stains over each
-  // 1.6 m tile; near white, so a stall's stripe colours come from the material
+  // (3 Dec 2026, the user: better textures) market canvas: a tight weave, near white, so a stall's stripe colours come from the
+  // material. Weathered (4 Dec 2026, the user: weather the tent and stall cloth): one tile is a whole stall (CANVAS_TILE in world.js),
+  // with broad grime, a few dark stains (old rain, smoke, spilt wares) and rain streaks running down the slope (along v); its
+  // darkest about half its palest, which is what reads at the game's distance (the weave doesn't). Also the tents' grime (world.js)
   T.canvas = paint(256, (u, v, x, y) => {
     const warp = 0.5 + 0.5 * Math.sin(u * PI2 * 64), weft = 0.5 + 0.5 * Math.sin(v * PI2 * 64), cross = ((x >> 1) + (y >> 1)) & 1 ? warp : weft;
-    const n = fbm(u, v, 2, 4), stain = smooth(0.6, 0.78, fbm(u + 0.31, v + 0.17, 2, 5)), sp = fbm(u, v, 32, 2);
-    const l = (0.9 + (cross - 0.5) * 0.12 + (n - 0.5) * 0.1 + (sp - 0.5) * 0.06) * (1 - stain * 0.1);
-    return [l, l * 0.98 - stain * 0.01, l * 0.95 - stain * 0.03, 0.5 + (cross - 0.5) * 0.5];
+    const n = fbm(u, v, 2, 4), stain = smooth(0.58, 0.74, fbm(u + 0.31, v + 0.17, 3, 4)), sp = fbm(u, v, 32, 2);
+    const streak = smooth(0.5, 0.7, fbm(u, 0.37, 24, 2)) * smooth(0.35, 0.65, fbm(u + 0.5, v, 3, 2));   // thin runs down the slope, here and there
+    const l = (0.92 + (cross - 0.5) * 0.06 + (n - 0.5) * 0.42 + (sp - 0.5) * 0.06) * (1 - stain * 0.42) * (1 - streak * 0.3);
+    return [l, l * 0.97 - stain * 0.02, l * 0.92 - stain * 0.04, 0.5 + (cross - 0.5) * 0.4 - stain * 0.1];
   }, 1.4);
   // forged iron: hammer pits, a dark scale and rust in the hollows; near white, the material sets its darkness. In Dark fantasy
   // (4 Dec 2026, the user: Poly Haven textures, rusty iron) Poly Haven's "Rusty Metal 02" instead, its paint turned to dark iron and

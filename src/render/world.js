@@ -882,6 +882,20 @@ export function buildWorld(T, shared) {
     finishOwn(t);
   };
   // Meshy prop models replace the code-built ones in the Dark fantasy theme only (Classic and High fantasy keep their look)
+  // the tents' cloth weathered (Dark fantasy, 4 Dec 2026, the user: weather the tent and stall cloth): the model's cream canvas was
+  // clean and bright. The shared material gets the stall canvas's grime (T.canvas) projected in world space (from above on the
+  // roof, from the side on the walls, so its rain streaks run down), mud splashed up its foot, and a duller, darker cream
+  if (DARK && MODELS.props.tent && T.canvas) MODELS.props.tent.gltf.scene.traverse(o => { if (!o.isMesh || o.material.userData.weathered) return;
+    const m = o.material; m.userData.weathered = true; m.color.multiply(new THREE.Color(0.8, 0.76, 0.68));
+    m.onBeforeCompile = sh => { sh.uniforms.uGrime = { value: T.canvas.map };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTw; varying vec3 vTn;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vTw = (modelMatrix * vec4(transformed, 1.0)).xyz; vTn = normalize(mat3(modelMatrix) * objectNormal);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGrime; varying vec3 vTw; varying vec3 vTn;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+  { vec3 q = vTw / 3.4; float up = smoothstep(0.35, 0.8, abs(normalize(vTn).y));
+    vec3 g = mix(texture2D(uGrime, vec2(q.x + q.z, q.y)).rgb, texture2D(uGrime, q.xz).rgb, up);
+    diffuseColor.rgb *= g * 1.08 * mix(vec3(0.5, 0.43, 0.35), vec3(1.0), smoothstep(0.05, 0.75, vTw.y)); }   // grime; mud up the foot`); };
+    m.customProgramCacheKey = () => 'tentWeathered'; m.needsUpdate = true; });
   const model = (bt, type, x, z, rot = rr(0, PI * 2), y = 0) => { if (THEME.id !== 'dark') return false; const o = propInstance(type, x, z, rot); if (!o) return false; o.position.y += y; bt.group.add(o); return true; };
   const barrelGeo = (() => { const pts = []; for (let i = 0; i <= 10; i++) { const y = i / 10; pts.push(new THREE.Vector2(0.36 + Math.sin(y * PI) * 0.08, y * 1.0)); } const g = new THREE.LatheGeometry(pts, 14); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i) * 0.5, uv.getX(i) * 1.5); return g; })();
   const barrel = (bt, x, z, y = 0, rx = 0) => {
@@ -892,23 +906,24 @@ export function buildWorld(T, shared) {
   };
   // a market stall's canvas (3 Dec 2026, the user: the stall roofs were flat sheets): stripes of its colour and of faded cream, each a strip
   // that sags between the four posts, tilted down to the front like the old sheet, with a pointed valance hanging off the front edge.
-  // The woven canvas texture (T.canvas) runs in metres; one material per colour, shared by every stall of it
+  // The woven canvas texture (T.canvas) runs in metres, a tile the size of a stall (CANVAS_TILE); one material per colour, shared by every stall of it
+  const CANVAS_TILE = 3.4;
   const canvasMats = new Map();
   const canvasMat = (hex, dim) => { const k = hex + ':' + dim; if (!canvasMats.has(k)) canvasMats.set(k, std({ map: T.canvas.map, ...surf(T.canvas, 0.6, 0.5), color: new THREE.Color(hex).multiplyScalar(dim), roughness: 0.97, side: THREE.DoubleSide })); return canvasMats.get(k); };
   const LANTERN_RIB = new THREE.BoxGeometry(0.022, 0.44, 0.022), LANTERN_BAND = new THREE.CylinderGeometry(0.19, 0.19, 0.035, 6, 1, true);
   const canvasRoof = (bt, hex, dim, W, D, x, z) => {
-    const n = Math.max(5, Math.round(W / 0.36)), sw = W / n, SAG = 0.11, VAL = 0.2;
+    const n = Math.max(5, Math.round(W / 0.36)), sw = W / n, SAG = 0.11, VAL = 0.2, ox = x * 0.37 + z * 0.61, oz = z * 0.53 - x * 0.29;   // (each stall a different part of the weathered canvas)
     const light = new THREE.Color(hex).getHSL({}, THREE.SRGBColorSpace).l > 0.6;   // (in sRGB: the linear lightness of a cream is about 0.5)   // a pale stall's stripes alternate with a faded moss green, a coloured one's with cream
     const mats = [canvasMat(hex, dim), canvasMat(light ? 0x56603f : 0xd9cdae, dim * 0.92)];
     for (let k = 0; k < n; k++) {
       const x0 = -W / 2 + k * sw, g = new THREE.PlaneGeometry(sw, D, 2, 8); g.rotateX(-PI / 2);
       const pos = g.attributes.position, uv = g.attributes.uv;
       for (let i = 0; i < pos.count; i++) { const lx = pos.getX(i) + x0 + sw / 2, lz = pos.getZ(i);
-        pos.setXYZ(i, lx, -SAG * Math.sin(PI * (lx / W + 0.5)) * Math.sin(PI * (lz / D + 0.5)), lz); uv.setXY(i, lx / 1.6, lz / 1.6); }
+        pos.setXYZ(i, lx, -SAG * Math.sin(PI * (lx / W + 0.5)) * Math.sin(PI * (lz / D + 0.5)), lz); uv.setXY(i, (lx + ox) / CANVAS_TILE, (lz + oz) / CANVAS_TILE); }
       g.computeVertexNormals(); bt.add(mats[k & 1], g, x, 2.47, z, 0.2);   // (5 cm above the old sheet: the post tops stay under the sag)
       const v = new THREE.PlaneGeometry(sw, VAL, 2, 1), vp = v.attributes.position, vu = v.attributes.uv;   // the valance: its bottom edge dips to a point in each stripe
       for (let i = 0; i < vp.count; i++) { const lx = vp.getX(i) + x0 + sw / 2, ly = vp.getY(i) - VAL / 2 - (vp.getY(i) < 0 && Math.abs(vp.getX(i)) < 1e-4 ? 0.06 : 0);
-        vp.setXYZ(i, lx, ly, D / 2); vu.setXY(i, lx / 1.6, ly / 1.6); }
+        vp.setXYZ(i, lx, ly, D / 2); vu.setXY(i, (lx + ox) / CANVAS_TILE, (ly + oz) / CANVAS_TILE); }
       v.computeVertexNormals(); bt.add(mats[k & 1], v, x, 2.47, z, 0.2);
     }
   };
