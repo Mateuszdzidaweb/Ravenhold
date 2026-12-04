@@ -126,7 +126,8 @@ export async function loadModels(onProgress) {
 const PH_TREES = ['island_tree_01', 'island_tree_02', 'tree_small_02'];
 const PH_MODELS = ['rock_moss_set_01', 'rock_moss_set_02', 'boulder_01', 'tree_stump_01', 'tree_stump_02', 'dead_tree_trunk',
   'wicker_basket_01', 'wicker_basket_02', 'jug_01', 'ceramic_pot', 'vintage_oil_lamp', 'kite_shield',
-  'coast_rocks_03', 'coast_rocks_05', 'dutch_ship_large_01', 'dutch_ship_medium', 'modular_wooden_pier'];
+  'coast_rocks_03', 'coast_rocks_05', 'dutch_ship_large_01', 'dutch_ship_medium', 'modular_wooden_pier',
+  'wooden_crate_01', 'wooden_crate_02', 'wine_barrel_01', 'wooden_bucket_01', 'wooden_lantern_01', 'hatchet'];
 
 // static prop instance (shares geometry/materials)
 export function propInstance(type, x, z, rotY = 0, scaleMul = 1) {

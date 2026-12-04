@@ -1071,6 +1071,31 @@ export function buildWorld(T, shared) {
   }
   // wild-area models (dens, logs, clawed trees, berry bushes, deer remains): Dark fantasy only, decoration without collision
   if (THEME.id === 'dark') for (const d of DECOR) { const o = propInstance(d.type, d.x, d.z, d.rot ?? rr(0, PI * 2), d.s || 1); if (o) tb.group.add(o); }
+  // scanned camp clutter (Poly Haven, CC0; 4 Dec 2026, the user: camps and chests): by every campfire a water bucket, a barrel and a
+  // chopping stump with a hatchet in it; beside every tent a stack of crates, a lantern on top. Decoration without collision,
+  // their own random sequence (nothing else moves)
+  if (MODELS.ph.wooden_crate_02) {
+    let cs = 7717; const cr = (a, b) => a + (((cs = (cs * 16807) % 2147483647) - 1) / 2147483646) * (b - a);
+    const camp = [...DECOR, ...PROPS.filter(p => p.zone === 'town')];
+    const at = (x, z, r, d, a) => [x + Math.cos(r + a) * d, z - Math.sin(r + a) * d];   // d metres out from (x, z), a radians round from the thing's own turn r
+    const SK = 0.85, stumpH = MODELS.ph.tree_stump_01?.[0]?.size.y * SK, HS = 2.3, hatH = (MODELS.ph.hatchet?.[0]?.size.y ?? 0) * HS;
+    for (const f of camp.filter(p => p.type === 'campfire')) {
+      const r = cr(0, PI * 2);
+      let [x, z] = at(f.x, f.z, r, 1.7, 0); phPut(tb, 'wooden_bucket_01', x, 0, z, cr(0, PI * 2), 1.25);
+      [x, z] = at(f.x, f.z, r, 2.3, 1.3); phPut(tb, 'wine_barrel_01', x, 0, z, cr(0, PI * 2), 1.15);
+      if (stumpH) { [x, z] = at(f.x, f.z, r, 2.6, -1.5);
+        for (const p of MODELS.ph.tree_stump_01) tb.add(phMat(p.mat), p.geo, x, -0.05, z, 0, cr(0, PI * 2), 0, SK, SK, SK);
+        phPut(tb, 'hatchet', x + 0.08, stumpH - 0.12 + hatH * 0.9, z, cr(0, PI * 2), HS, PI - 0.45); }   // blade down, bitten into the top
+    }
+    for (const t of camp.filter(p => p.type === 'tent')) {
+      const r = t.rot ?? 0, side = cr(0, 1) < 0.5 ? 1 : -1, s = 1.35;
+      const [x, z] = at(t.x, t.z, r, 2.4, side * PI / 2), ry = r + cr(-0.3, 0.3);
+      phPut(tb, 'wooden_crate_02', x, 0, z, ry, s);
+      const top = MODELS.ph.wooden_crate_02[0].size.y * s;
+      phPut(tb, 'wooden_crate_01', x + cr(-0.1, 0.1), top, z + cr(-0.1, 0.1), ry + cr(-0.4, 0.4), s);
+      if (cr(0, 1) < 0.6) { const [lx, lz] = at(x, z, ry, 0.95, PI / 2); phPut(tb, 'wooden_lantern_01', lx, 0, lz, cr(0, PI * 2), 2.1); }
+    }
+  }
   // bushes around buildings & walls
   for (const bd of BUILDINGS) for (let k = 0; k < 3; k++) {
     const side = Math.floor(rnd() * 4); let x = bd.cx, z = bd.cz;

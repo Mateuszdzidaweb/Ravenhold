@@ -17,6 +17,9 @@ SPEC = {
     # the harbour's ships and pier (4 Dec 2026): triangles per part by the part's name (the rigging's ropes break up if cut as hard as a hull)
     'dutch_ship_large_01': ({'hull': 6000, 'rigging': 12000, 'sails': 2500}, 1024), 'dutch_ship_medium': ({'hull': 4000, 'rigging': 10000, 'sails': 2500}, 1024),
     'modular_wooden_pier': (3000, 1024),
+    # camp clutter round the raiders' and the gate's campfires and tents (4 Dec 2026, the user: camps and chests)
+    'wooden_crate_01': (700, 512), 'wooden_crate_02': (700, 512), 'wine_barrel_01': (900, 512), 'wooden_bucket_01': (500, 512),
+    'wooden_lantern_01': (500, 512), 'hatchet': (300, 512),
 }
 KEEP = {'modular_wooden_pier': 'section_03'}   # only the parts whose name holds this (the pier: one section, repeated by world.js)
 os.makedirs(OUT, exist_ok=True)
