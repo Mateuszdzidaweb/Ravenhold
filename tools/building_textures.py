@@ -2,7 +2,6 @@
 # brought to the brightness and saturation the game's per-building tints expect. Usage: python3 tools/building_textures.py <folder of 2K scans> assets/tex/buildings
 import sys, numpy as np
 from PIL import Image
-D, OUT = sys.argv[1], sys.argv[2]
 # key: (scan, target sRGB mean brightness, saturation kept, colour cast, rotate 90°)
 SPEC = {'stone': ('castle_wall_slates', 0.44, 0.85, (1.0, 1.0, 1.0), False),
         'plaster': ('plastered_wall', 0.84, 0.25, (1.0, 0.98, 0.94), False),
@@ -29,7 +28,14 @@ def weather(c):
     tint = np.stack([k, k * 0.985, k * 0.96], -1)                               # grime is slightly brown
     return c * tint
 
-for key, (scan, target, sat, cast, rot) in SPEC.items():
+def rot_normal(n):   # rotate the picture 90 degrees, then the vectors with it
+    a = np.asarray(n).astype(np.float32) / 127.5 - 1; a = np.rot90(a, 1)
+    x, y = a[..., 0].copy(), a[..., 1].copy(); a[..., 0], a[..., 1] = -y, x
+    return Image.fromarray(np.clip((a + 1) * 127.5 + 0.5, 0, 255).astype(np.uint8))
+
+def toned(D, key, size):
+    """(colour, normal) for one surface at size px, as the game uses them (also used by tools/building_textures_2k.py, 3 Dec 2026)."""
+    scan, target, sat, cast, rot = SPEC[key]
     c = np.asarray(Image.open(f'{D}/{scan}_diff_2k.jpg').convert('RGB')).astype(np.float32) / 255
     n = Image.open(f'{D}/{scan}_nor_gl_2k.jpg').convert('RGB')
     lin = c ** 2.2
@@ -40,12 +46,14 @@ for key, (scan, target, sat, cast, rot) in SPEC.items():
         m = ((lin ** (1 / 2.2)) * [0.2126, 0.7152, 0.0722]).sum(-1).mean(); lin = np.clip(lin * (target / m) ** 2.2, 0, 1)
     out = lin ** (1 / 2.2)
     if key == 'plaster': out = weather(out)
-    img = Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8)).resize((1024, 1024), Image.LANCZOS)
-    n = n.resize((1024, 1024), Image.LANCZOS)
-    if rot:
-        img = img.transpose(Image.ROTATE_90)
-        a = np.asarray(n).astype(np.float32) / 127.5 - 1; a = np.rot90(a, 1)     # rotate the picture, then the vectors with it
-        x, y = a[..., 0].copy(), a[..., 1].copy(); a[..., 0], a[..., 1] = -y, x
-        n = Image.fromarray(np.clip((a + 1) * 127.5 + 0.5, 0, 255).astype(np.uint8))
-    img.save(f'{OUT}/{key}_c.jpg', quality=90); n.save(f'{OUT}/{key}_n.jpg', quality=92)
-    print(key, scan, 'mean', round(float(np.asarray(img).mean() / 255), 3))
+    img = Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8)).resize((size, size), Image.LANCZOS)
+    n = n.resize((size, size), Image.LANCZOS)
+    if rot: img, n = img.transpose(Image.ROTATE_90), rot_normal(n)
+    return img, n
+
+if __name__ == '__main__':
+    D, OUT = sys.argv[1], sys.argv[2]
+    for key in SPEC:
+        img, n = toned(D, key, 1024)
+        img.save(f'{OUT}/{key}_c.jpg', quality=90); n.save(f'{OUT}/{key}_n.jpg', quality=92)
+        print(key, SPEC[key][0], 'mean', round(float(np.asarray(img).mean() / 255), 3))

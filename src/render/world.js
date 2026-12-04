@@ -59,8 +59,11 @@ export function buildWorld(T, shared) {
   const surf = (t, bs, ns = 1) => NM ? { normalMap: t.normal, normalScale: new THREE.Vector2(ns, ns) } : { bumpMap: t.bump, bumpScale: bs };
   const M = {
     plaster: std({ map: T.plaster.map, ...surf(T.plaster, 1.2, 0.9), roughness: 0.95 }),
-    stone: std({ map: T.stone.map, ...surf(T.stone, 1.5, 1.2), roughness: 0.9, ...(THEME.world.stoneTint ? { color: THEME.world.stoneTint } : {}) }),
-    stoneDark: std({ map: T.stone.map, ...surf(T.stone, 1.5, 1.2), roughness: 0.92, color: 0x9a948a }),
+    // Dark fantasy (3 Dec 2026, the user: the buildings could look better): the walls and towers in the buildings' photo stone, its AO and roughness
+    stone: T.stoneP ? std({ map: T.stoneP.map, normalMap: T.stoneP.normal, normalScale: new THREE.Vector2(1.2, 1.2), aoMap: T.stoneP.arm, aoMapIntensity: 0.27, roughnessMap: T.stoneP.arm, roughness: 1, color: new THREE.Color(0.6, 0.56, 0.5) })   // (darker than the kit's: the wall tops face the sun)
+      : std({ map: T.stone.map, ...surf(T.stone, 1.5, 1.2), roughness: 0.9, ...(THEME.world.stoneTint ? { color: THEME.world.stoneTint } : {}) }),
+    stoneDark: T.stoneP ? std({ map: T.stoneP.map, normalMap: T.stoneP.normal, normalScale: new THREE.Vector2(1.2, 1.2), aoMap: T.stoneP.arm, aoMapIntensity: 0.27, roughnessMap: T.stoneP.arm, roughness: 1, color: new THREE.Color(0.45, 0.42, 0.38) })
+      : std({ map: T.stone.map, ...surf(T.stone, 1.5, 1.2), roughness: 0.92, color: 0x9a948a }),
     timber: std({ map: T.wood.map, color: 0x4b3424, roughness: 0.9 }),
     wood: std({ map: T.wood.map, ...surf(T.wood, 0.8, 0.8), color: 0xb08a60, roughness: 0.8 }),
     woodDark: std({ map: T.wood.map, color: 0x6b4c34, roughness: 0.85 }),
@@ -350,11 +353,11 @@ export function buildWorld(T, shared) {
     if (DARK && MODELS.buildings[bd.id]) {
       kitNode = MODELS.buildings[bd.id].clone(true); kitNode.position.set(0, 0, 0);
       const own = new Map();   // per-building material copies: fading, roof/plaster tints, lit windows
-      const roofTint = mats.roof.color.clone().multiplyScalar(1.55), plasterTint = mats.plaster.color.clone().multiplyScalar(1.12);
+      const roofTint = mats.roof.color.clone().multiplyScalar(1.55), plasterTint = mats.plaster.color.clone().multiply(new THREE.Color(0.84, 0.8, 0.72));   // (x1.12 before 3 Dec 2026: an old, warm limewash now, not near-white in the sun)
       kitNode.traverse(o => {
         if (!o.isMesh) return;
         const src = o.material; if (!own.has(src)) {
-          const m = src.clone();
+          const m = src.clone(); m.onBeforeCompile = src.onBeforeCompile; m.customProgramCacheKey = src.customProgramCacheKey;   // (the kit's shader, src/render/models.js)
           if (src.name === 'roof') m.color.copy(roofTint);
           if (src.name === 'plaster') m.color.copy(plasterTint);
           if (src.name === 'glassLit') { m.emissive = new THREE.Color(0xffa040); m.emissiveIntensity = 0; out.windowMats.push(m); }

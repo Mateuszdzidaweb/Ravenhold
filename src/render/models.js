@@ -12,6 +12,49 @@ const draco = new DRACOLoader(); draco.setDecoderPath('/draco/'); loader.setDRAC
 
 export const MODELS = { characters: {}, props: {}, buildings: {} };
 
+// The building kit's surfaces (3 Dec 2026, the user: the buildings could look better). tools/building_textures_2k.py makes, from the
+// same Poly Haven scans and grade as the kit's own textures: each surface's AO/roughness map (every preset) and 2048 px colour and
+// normal maps (the High preset only), swapped into buildings.glb's materials here, before anything is drawn, so the kit isn't rebuilt.
+// AO strength per surface: the maps' averages differ a lot (stone 0.45, plaster 0.96), so each takes about 15% off on average.
+// The shader adds what the scans can't know: damp, darker feet to the walls, and broad stains over the limewash (plaster).
+const KIT_SURF = { stone: { ao: 0.27 }, plaster: { ao: 1 }, timber: { ao: 1 }, wood: { ao: 0.55 }, roof: { ao: 0.3, ns: 1.5 }, slate: { ao: 0.49, ns: 1.3 } };
+const WALLS = new Set(['stone', 'plaster', 'timber', 'wood']);
+const KIT_FRAG = `
+  float kitH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+  float kitN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(kitH(i), kitH(i + vec3(1, 0, 0)), f.x), mix(kitH(i + vec3(0, 1, 0)), kitH(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(kitH(i + vec3(0, 0, 1)), kitH(i + vec3(1, 0, 1)), f.x), mix(kitH(i + vec3(0, 1, 1)), kitH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`;
+function kitShader(m, key) {
+  const wall = WALLS.has(key), plaster = key === 'plaster';
+  m.onBeforeCompile = s => {
+    s.vertexShader = 'varying vec3 vKitW;\n' + s.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vKitW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    s.fragmentShader = 'varying vec3 vKitW;\n' + KIT_FRAG + '\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      ${wall ? `float foot = 1.0 - smoothstep(0.05, 1.1 + kitN(vKitW * 1.7) * 0.5, vKitW.y);   // rising damp and splashed mud at the foot of the walls
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.58, 0.52), foot);` : ''}
+      ${plaster ? `float st = kitN(vKitW * vec3(0.7, 0.35, 0.7)) * 0.65 + kitN(vKitW * 2.3) * 0.35;   // broad weather stains, taller than wide
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.8, 0.76, 0.68), smoothstep(0.5, 0.85, st));` : ''}`);
+  };
+  m.customProgramCacheKey = () => 'kit-' + key;
+}
+async function upgradeKit(scene) {
+  let HI = false; try { HI = localStorage.getItem('rh-gfx') === 'high'; } catch {}
+  const mats = new Map(); scene.traverse(o => { if (o.isMesh && KIT_SURF[o.material.name]) mats.set(o.material.name, o.material); });
+  const tl = new THREE.TextureLoader(), load = (url, like, srgb) => tl.loadAsync(url).then(t => {
+    t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8;
+    if (like) { t.wrapS = like.wrapS; t.wrapT = like.wrapT; t.repeat.copy(like.repeat); t.offset.copy(like.offset); t.rotation = like.rotation; t.channel = like.channel; }
+    else t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t; }).catch(() => null);
+  await Promise.all([...mats].map(async ([key, m]) => {
+    const [arm, c, n] = await Promise.all([load(`/img/buildings/${key}_arm.webp`, m.map), HI ? load(`/img/buildings/${key}_c_2k.webp`, m.map, true) : null, HI ? load(`/img/buildings/${key}_n_2k.webp`, m.normalMap) : null]);
+    if (arm) { m.aoMap = arm; m.aoMapIntensity = KIT_SURF[key].ao; m.roughnessMap = arm; m.roughness = 1; }
+    if (c) { m.map?.dispose(); m.map = c; }
+    if (n) { m.normalMap?.dispose(); m.normalMap = n; }
+    if (KIT_SURF[key].ns) m.normalScale.multiplyScalar(KIT_SURF[key].ns);
+    if (key === 'stone') m.color.multiply(new THREE.Color(1.0, 0.95, 0.88));   // the scan's grey reads blue next to the warm plaster and timber
+    kitShader(m, key); m.needsUpdate = true;
+  }));
+}
+
 export async function loadModels(onProgress) {
   let index;
   try { const r = await fetch('/models/index.json', { cache: 'no-cache' }); if (!r.ok) return MODELS; index = await r.json(); } catch { return MODELS; }
@@ -27,6 +70,7 @@ export async function loadModels(onProgress) {
   }
   // town buildings (Blender kit, Dark fantasy only): one file, a top-level node per building id
   if (index.buildings && THEME.id === 'dark') jobs.push(loader.loadAsync(index.buildings.file).then(async g => {
+    await upgradeKit(g.scene);
     for (const o of g.scene.children) {
       o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; if (m.material.map) m.material.map.anisotropy = 8; } });
       MODELS.buildings[o.name.replace(/\.\d+$/, '')] = o;

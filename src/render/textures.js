@@ -82,6 +82,8 @@ export function makeTextures(opts = {}) {
     for (const k of ['meadow', 'track', 'bark', 'rock']) { const g = k === 'meadow' || k === 'track';   // (the ground's; bark and boulders stay at 1024: small on screen)
       T[k + 'P'] = { map: photo(`/img/nature/${k}_c${g ? S2 : ''}.webp`, true), normal: photo(`/img/nature/${k}_n${g ? S2 : ''}.webp`), arm: g ? photo(`/img/nature/${k}_arm.webp`) : null }; }
     T.grassTufts = photo('/img/nature/grass_tufts.webp', true); T.grassTufts.wrapS = T.grassTufts.wrapT = THREE.ClampToEdgeWrapping;   // photographed tufts (tools/grass_atlas.py)
+    // the town walls, towers and other code-built stonework: the building kit's wall scan (castle_wall_slates, tools/building_textures_2k.py; 3 Dec 2026)
+    T.stoneP = { map: photo(`/img/buildings/stone_c${S2}.webp`, true), normal: photo(`/img/buildings/stone_n${S2}.webp`), arm: photo('/img/buildings/stone_arm.webp') };
     for (const [k, f] of [['bushCards', 'bush_clusters'], ['fernCards', 'fern_fronds']]) { T[k] = photo(`/img/nature/${f}.webp`, true); T[k].wrapS = T[k].wrapT = THREE.ClampToEdgeWrapping; }   // tools/bush_atlas.py
   }
   // cobblestone: rounded setts with dark mortar and moss in the joints
