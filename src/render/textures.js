@@ -81,6 +81,7 @@ export function makeTextures(opts = {}) {
     const tl = new THREE.TextureLoader(), photo = (url, srgb) => { const t = tl.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
     for (const k of ['meadow', 'track', 'bark', 'rock']) { const g = k === 'meadow' || k === 'track';   // (the ground's; bark and boulders stay at 1024: small on screen)
       T[k + 'P'] = { map: photo(`/img/nature/${k}_c${g ? S2 : ''}.webp`, true), normal: photo(`/img/nature/${k}_n${g ? S2 : ''}.webp`), arm: g ? photo(`/img/nature/${k}_arm.webp`) : null }; }
+    T.litterP = { map: photo('/img/nature/litter_c.webp', true), normal: photo('/img/nature/litter_n.webp') };   // leaf litter under the wild trees (forest_leaves_02, tools/litter_textures.py; 4 Dec 2026)
     T.grassTufts = photo('/img/nature/grass_tufts.webp', true); T.grassTufts.wrapS = T.grassTufts.wrapT = THREE.ClampToEdgeWrapping;   // photographed tufts (tools/grass_atlas.py)
     // the town walls, towers and other code-built stonework: the building kit's wall scan (castle_wall_slates, tools/building_textures_2k.py; 3 Dec 2026)
     T.stoneP = { map: photo(`/img/buildings/stone_c${S2}.webp`, true), normal: photo(`/img/buildings/stone_n${S2}.webp`), arm: photo('/img/buildings/stone_arm.webp') };

@@ -1211,6 +1211,31 @@ export function buildWorld(T, shared) {
     for (const [x, z] of treeSpots) { if (fr() > 0.5) continue; for (let i = 0, n = 1 + Math.floor(fr() * 3); i < n; i++) { const a = fr() * PI * 2, d = 1.1 + fr() * 2.6, fx = x + Math.cos(a) * d, fz = z + Math.sin(a) * d; if (!onRoad(fx, fz)) ferns.push([fx, fz, 0.75 + fr() * 0.55]); } }
     town.add(makeBushes({ uTime, bushes: bushList, ferns, T }));
   }
+  // leaf litter under the wild trees (Dark fantasy, 4 Dec 2026, the user: Poly Haven textures): Poly Haven's "Forest Leaves 02"
+  // (CC0; tools/litter_textures.py) on a ragged pool a little above the ground round each tree, 4-6 m across its middle (wider than the crown: the crown hides
+  // its own foot from the camera). Not in the
+  // ground's shader: that one already reads as many textures as a graphics card allows (16 with the shadow map; three more turned
+  // the ground grey). All the pools are one mesh and one draw; see-through at the edges (vertex alpha, and the scan's own dark
+  // leaves and twigs fray the edge), off the tracks and camps (the dirt mask), under the grass tufts (no depth written)
+  if (CARD_BUSH && T.litterP && treeSpots.length) {
+    let ls = 4409; const lr = () => ((ls = (ls * 16807) % 2147483647) - 1) / 2147483646, N = 20, pos = [], col = [], uv = [], idx = [];
+    const vert = (x, z, a) => { pos.push(x, 0.025, z); uv.push(x / 3, z / 3); col.push(1, 1, 1, a * Math.max(0, 1 - 1.6 * sampleMask(dirt, x, z))); return pos.length / 3 - 1; };
+    for (const [tx, tz] of treeSpots) {
+      const R0 = 4.2 + lr() * 1.8, ox = (lr() - 0.5) * 1.2, oz = (lr() - 0.5) * 1.2, ph = lr() * 6.3, c = vert(tx + ox, tz + oz, 0.95), ring1 = [], ring2 = [];
+      for (let k = 0; k < N; k++) { const a = k / N * PI * 2, w = 1 + 0.22 * Math.sin(a * 3 + ph) + 0.14 * Math.sin(a * 5 + ph * 2.1) + (lr() - 0.5) * 0.18;
+        ring1.push(vert(tx + ox + Math.cos(a) * R0 * w * 0.55, tz + oz + Math.sin(a) * R0 * w * 0.55, 0.8));
+        ring2.push(vert(tx + ox + Math.cos(a) * R0 * w, tz + oz + Math.sin(a) * R0 * w, 0)); }
+      for (let k = 0; k < N; k++) { const n = (k + 1) % N; idx.push(c, ring1[n], ring1[k], ring1[k], ring1[n], ring2[n], ring1[k], ring2[n], ring2[k]); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx);
+    const m = std({ map: T.litterP.map, normalMap: T.litterP.normal, vertexColors: true, transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      diffuseColor.rgb = sampledDiffuseColor.rgb * diffuse;   // (the vertex colour is only its alpha)
+      diffuseColor.a = smoothstep(0.15, 0.6, vColor.a + (dot(sampledDiffuseColor.rgb, vec3(0.3, 0.59, 0.11)) / 0.27 - 1.0) * 0.45);`); };
+    m.customProgramCacheKey = () => 'leafLitter';
+    const litter = new THREE.Mesh(g, m); litter.receiveShadow = true; litter.renderOrder = -1; litter.name = 'leafLitter'; town.add(litter);
+  }
   // the wilds' scanned rocks, stumps and fallen trunks (Poly Haven, CC0; 4 Dec 2026, the user: more Poly Haven models): clusters
   // of mossy rocks, lone boulders, stumps and dead trunks off the roads, camps and spawn points; their own random sequence, so
   // everything placed before and after stays where it was. Merged per material in 30 m cells, so cells off screen aren't drawn.
