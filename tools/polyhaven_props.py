@@ -14,13 +14,19 @@ SPEC = {
     'vintage_oil_lamp': (500, 512), 'kite_shield': (400, 512),
     # the harbour's rocks (4 Dec 2026, the user: more Poly Haven nature models)
     'coast_rocks_03': (2500, 1024), 'coast_rocks_05': (600, 1024),
+    # the harbour's ships and pier (4 Dec 2026): triangles per part by the part's name (the rigging's ropes break up if cut as hard as a hull)
+    'dutch_ship_large_01': ({'hull': 6000, 'rigging': 12000, 'sails': 2500}, 1024), 'dutch_ship_medium': ({'hull': 4000, 'rigging': 10000, 'sails': 2500}, 1024),
+    'modular_wooden_pier': (3000, 1024),
 }
+KEEP = {'modular_wooden_pier': 'section_03'}   # only the parts whose name holds this (the pier: one section, repeated by world.js)
 os.makedirs(OUT, exist_ok=True)
 only = sys.argv[sys.argv.index('--') + 3:]
 for id, (tris, tex) in SPEC.items():
     if only and id not in only: continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=f'{SRC}/{id}/{id}.gltf')
+    if id in KEEP:
+        for o in [o for o in bpy.context.scene.objects if o.type == 'MESH' and KEEP[id] not in o.name]: bpy.data.objects.remove(o)
     before = after = 0
     for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
         bpy.context.view_layer.objects.active = o; o.select_set(True)
@@ -28,9 +34,10 @@ for id, (tris, tex) in SPEC.items():
         bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=0.0005); bpy.ops.object.mode_set(mode='OBJECT')
         tc = lambda: sum(len(p.vertices) - 2 for p in o.data.polygons)
         n = tc(); before += n
+        want = next((v for k, v in tris.items() if k in o.name), max(tris.values())) if isinstance(tris, dict) else tris
         for _ in range(4):   # (a scan with many seams can stop short of the ratio: decimate again)
-            if tc() <= tris * 1.15: break
-            m = o.modifiers.new('dec', 'DECIMATE'); m.ratio = tris / tc(); m.use_collapse_triangulate = True
+            if tc() <= want * 1.15: break
+            m = o.modifiers.new('dec', 'DECIMATE'); m.ratio = want / tc(); m.use_collapse_triangulate = True
             bpy.ops.object.modifier_apply(modifier=m.name)
         after += sum(len(p.vertices) - 2 for p in o.data.polygons); o.select_set(False)
     for im in bpy.data.images:

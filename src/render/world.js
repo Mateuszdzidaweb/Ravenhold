@@ -307,22 +307,39 @@ export function buildWorld(T, shared) {
     for (let z = -28; z <= 28; z += 7) b.add(M.iron, new THREE.CylinderGeometry(0.16, 0.2, 0.6, 10), QUAY_X + 0.4, 0.3, z);
     // pier deck + posts
     const pw = PIER.maxX - PIER.minX, pd = PIER.maxZ - PIER.minZ, pcx = (PIER.minX + PIER.maxX) / 2, pcz = (PIER.minZ + PIER.maxZ) / 2;
-    for (let i = 0; i < pw / 0.32; i++) b.add(M.wood, boxGeo(0.3, 0.12, pd + rr(-0.1, 0.1), 2), PIER.minX + 0.16 + i * 0.32, 0.08, pcz + rr(-0.05, 0.05), 0, rr(-0.01, 0.01));
-    for (let x = PIER.minX + 0.4; x < PIER.maxX; x += 2.2) for (const z of [PIER.minZ + 0.2, PIER.maxZ - 0.2]) b.add(M.woodDark, new THREE.CylinderGeometry(0.15, 0.15, 3, 8), x, -1.2, z);
-    b.add(M.woodDark, boxGeo(pw, 0.2, 0.2, 2), pcx, -0.1, PIER.minZ + 0.1); b.add(M.woodDark, boxGeo(pw, 0.2, 0.2, 2), pcx, -0.1, PIER.maxZ - 0.1);
+    // (Dark fantasy, 4 Dec 2026: the scanned pier below replaces this one, which is still built, into a batch that's thrown away, so the
+    // random sequence everything after it is placed from stays the same)
+    const SCAN_PIER = DARK && MODELS.ph.modular_wooden_pier, pb = SCAN_PIER ? new Batch() : b;
+    for (let i = 0; i < pw / 0.32; i++) pb.add(M.wood, boxGeo(0.3, 0.12, pd + rr(-0.1, 0.1), 2), PIER.minX + 0.16 + i * 0.32, 0.08, pcz + rr(-0.05, 0.05), 0, rr(-0.01, 0.01));
+    for (let x = PIER.minX + 0.4; x < PIER.maxX; x += 2.2) for (const z of [PIER.minZ + 0.2, PIER.maxZ - 0.2]) pb.add(M.woodDark, new THREE.CylinderGeometry(0.15, 0.15, 3, 8), x, -1.2, z);
+    pb.add(M.woodDark, boxGeo(pw, 0.2, 0.2, 2), pcx, -0.1, PIER.minZ + 0.1); pb.add(M.woodDark, boxGeo(pw, 0.2, 0.2, 2), pcx, -0.1, PIER.maxZ - 0.1);
+    if (SCAN_PIER) {   // Poly Haven's modular_wooden_pier (CC0): one section (planks on poles) repeated along the pier, turned to run out from the quay
+      const sec = SCAN_PIER, L = sec[0].size.z, n = Math.ceil(pw / (L * 0.75)), w = pd / sec[0].size.x;   // (overlapping a quarter: one section's planks stop short of its ends)
+      for (let i = 0; i < n; i++) for (const p of sec) b.add(phMat(p.mat), p.geo, PIER.minX + L / 2 + i * (pw - L) / (n - 1), 0.12 - p.size.y + i * 0.004, pcz, 0, PI / 2 + (i % 2) * PI, 0, w, 1, 1);
+    }
     // rowboats
     const hull = new THREE.SphereGeometry(1, 18, 8, 0, PI * 2, PI / 2, PI / 2);
     for (const [x, z, r] of [[-42, 4.6, 0.1], [-44.5, 11.2, -0.15], [-39, -6, 0.4]]) {
-      b.add(M.woodDark, hull, x, -0.45, z, 0, PI / 2 + r, 0, 0.75, 0.45, 2.2);
-      b.add(M.wood, boxGeo(1.3, 0.06, 0.25), x, -0.55, z, 0, r);
+      const lift = DARK ? 0.22 : 0;   // (Dark fantasy, 4 Dec 2026: with the water showing, only the seats stood out of it)
+      b.add(M.woodDark, hull, x, -0.45 + lift, z, 0, PI / 2 + r, 0, 0.75, 0.45, 2.2);
+      b.add(M.wood, boxGeo(1.3, 0.06, 0.25), x, -0.55 + lift, z, 0, r);
     }
     // the harbour's rocks (4 Dec 2026, the user: more Poly Haven nature models; Dark fantasy): scanned coast rocks (CC0) breaking the
     // water: clusters out in the harbour, rubble at the foot of the quay wall, and a stretch of rocky shore past each end of the town
     // wall; clear of the pier and the rowboats; darker than the scans (wet rock); a random sequence of their own
     const P = MODELS.ph;
+    // two Dutch sailing ships (Poly Haven, CC0) moored in the harbour, lying along the quay: the big one south of the pier, a smaller
+    // one to the north; sunk to about a third of the hull's height; their sails cut out, not see-through
+    const SHIPS = [['dutch_ship_large_01', -50, -11], ['dutch_ship_medium', -48, 29]].filter(([id]) => DARK && P[id]), sailMat = new Map();
+    for (const [id, x, z] of SHIPS) { const parts = P[id], hull = parts.find(p => /hull/.test(p.mat.name)) || parts[0];
+      const y = -0.7 - hull.geo.boundingBox.max.y * 0.3;
+      for (const p of parts) { let m = phMat(p.mat);
+        if (/sails/.test(p.mat.name)) { if (!sailMat.has(m)) { const c = m.clone(); c.transparent = false; c.alphaTest = 0.5; c.depthWrite = true; c.side = THREE.DoubleSide; sailMat.set(m, c); } m = sailMat.get(m); }
+        b.add(m, p.geo, x, y, z, 0, PI / 2, 0, 1, 1, 1); } }
+    const shipAt = SHIPS.map(([id, x, z]) => [x, z, P[id][0].size.x / 2 + 1, P[id][0].size.z / 2 + 1]);   // (length along z once turned, beam along x)
     if (P.coast_rocks_05) { let hs = 9157; const hr = () => ((hs = (hs * 16807) % 2147483647) - 1) / 2147483646, hrr = (a, b) => a + hr() * (b - a);
       const wet = new Map(), wetMat = m => { if (!wet.has(m)) { const c = phMat(m).clone(); c.color.multiplyScalar(0.62); wet.set(m, c); } return wet.get(m); };
-      const boats = [[-42, 4.6], [-44.5, 11.2], [-39, -6]], free = (x, z, r) => !(z > PIER.minZ - 3 - r && z < PIER.maxZ + 3 + r && x > PIER.minX - 3 - r) && boats.every(([bx, bz]) => Math.hypot(x - bx, z - bz) > 3.5 + r);
+      const boats = [[-42, 4.6], [-44.5, 11.2], [-39, -6]], free = (x, z, r) => !(z > PIER.minZ - 3 - r && z < PIER.maxZ + 3 + r && x > PIER.minX - 3 - r) && boats.every(([bx, bz]) => Math.hypot(x - bx, z - bz) > 3.5 + r) && shipAt.every(([sx, sz, hl, hb]) => Math.abs(z - sz) > hl + r || Math.abs(x - sx) > hb + r);
       const rock = (part, x, z, s, under) => b.add(wetMat(part.mat), part.geo, x, -0.7 - part.size.y * s * under, z, hrr(-0.06, 0.06), hrr(0, PI * 2), hrr(-0.06, 0.06), s, s, s);
       const C = P.coast_rocks_05[0], placed = [];
       for (let k = 0, n = 0; k < 200 && n < 9; k++) { const s = hrr(0.8, 1.5), r = Math.max(C.size.x, C.size.z) * s / 2, x = hrr(QUAY_X - 20, QUAY_X - 3 - r), z = hrr(-36, 36);
