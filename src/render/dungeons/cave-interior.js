@@ -3,7 +3,7 @@
 // on the main map stays in cave.js.
 import * as THREE from 'three';
 import { CAVE } from '../../../shared/dungeon.js';
-import { propInstance } from '../models.js';
+import { propInstance, MODELS } from '../models.js';
 import { dungeonTextures } from '../textures.js';
 import { R, TAU, ROCK, rockMat, rocks, chunkedRocks, many, lightPools } from '../cave.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -253,6 +253,25 @@ export function buildCave(out, D = CAVE) {
   for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.3; thr.push({ x: th.x + 9.5 + Math.cos(a) * 1.6, y: R(0.8, 1.6), z: th.z + Math.sin(a) * 2.4, sx: R(0.9, 1.3), sy: R(1.6, 2.6), sz: R(0.8, 1.1), ry: R(0, TAU) }); }
   g.add(rocks(thr, caveRockMat(0x4a4038)));
   }
+  // ---- statues (Poly Haven scans, CC0; 4 Dec 2026, the user: dungeon statues): veiled, chained gothic statues on low plinths
+  // either side of the shrine's altar and of the Hollow King's throne, marble busts on tall plinths between the catacomb's
+  // coffins and round the ossuary. Dark fantasy only (MODELS.ph is loaded there); matte like the rest of the cave, one
+  // instanced mesh per scan
+  const statues = [], busts = [], face = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);   // (a scan's front is +z)
+  if (MODELS.ph.gothic_statue) {
+    if (sh) for (const s of [-1, 1]) { const x = sh.x + 2 + s * 2.7, z = sh.z - 5; if (inCave(x, z, 0.8)) statues.push({ x, z, ry: face(x, z, sh.x, sh.z + 4) }); }
+    if (th) for (const s of [-1, 1]) { const x = th.x + 8.5, z = th.z + s * 5.2; if (inCave(x, z, 0.8)) statues.push({ x, z, ry: face(x, z, th.x, th.z) }); }
+  }
+  if (MODELS.ph.marble_bust_01) for (const rid of ['catacomb', 'ossuary']) { const r = room(rid); if (!r) continue;
+    for (let i = 0; i < 3; i++) { const a = 0.82 + i / 3 * TAU, x = r.x + Math.cos(a) * r.r * 0.7, z = r.z + Math.sin(a) * r.r * 0.7; if (inCave(x, z, 0.4)) busts.push({ x, z, ry: face(x, z, r.x, r.z) }); } }
+  const scan = (id, list, y, s, tint) => { for (const p of MODELS.ph[id] || []) {
+    const m = new THREE.MeshLambertMaterial({ map: p.mat.map, normalMap: p.mat.normalMap, color: tint, emissive: 0x1a1610 });   // (a faint glow so the pale stone reads in the dark)
+    g.add(many(p.geo, m, list.map(q => ({ x: q.x, y, z: q.z, ry: q.ry, s }))));
+  } };
+  for (const q of statues) { props.stone.push({ x: q.x, y: 0.3, z: q.z, sx: 1.9, sy: 0.6, sz: 1.9, ry: q.ry }); }
+  for (const q of busts) { props.stone.push({ x: q.x, y: 0.55, z: q.z, sx: 0.75, sy: 1.1, sz: 0.75, ry: q.ry }); }
+  if (statues.length) scan('gothic_statue', statues, 0.6, 1.6, 0xd8d0c4);
+  if (busts.length) scan('marble_bust_01', busts, 1.1, 2.4, 0xd8d0c4);
   for (const rid of ['throne', 'ossuary', 'catacomb', 'den']) { const r = room(rid); if (!r) continue; const n = rid === 'throne' ? 50 : 18;
     for (let i = 0; i < n; i++) { const a = R(0, TAU), d = R(1.5, r.r * 0.88); props.bone.push({ x: r.x + Math.cos(a) * d, y: 0.04, z: r.z + Math.sin(a) * d, s: R(0.7, 1.4), ry: R(0, TAU) }); } }
   // draw the collected props, one instanced mesh each

@@ -24,6 +24,8 @@ SPEC = {
     'large_castle_door': ({'frame': 300, 'left': 2000, 'right': 2000}, 1024), 'gothic_statue': (3500, 1024),
     # the tavern's tables, candlesticks and bowls (4 Dec 2026, the user: tavern interiors)
     'round_wooden_table_01': ({'bolts': 60, 'round': 1500}, 1024), 'WoodenTable_01': (952, 1024), 'wooden_candlestick': (300, 256), 'wooden_bowl_01': (400, 512),
+    # busts on plinths in the Hollow Deep's catacomb and ossuary (4 Dec 2026, the user: dungeon statues)
+    'marble_bust_01': (2500, 1024),
 }
 KEEP = {'modular_wooden_pier': 'section_03'}   # only the parts whose name holds this (the pier: one section, repeated by world.js)
 os.makedirs(OUT, exist_ok=True)
