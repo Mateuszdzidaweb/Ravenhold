@@ -188,7 +188,8 @@ export function treeMaterials(T, uTime, palette = 'lush') {
   return {
     bark: T.barkP ? new THREE.MeshStandardMaterial({ map: T.barkP.map, normalMap: T.barkP.normal, color: 0xd8d0c4, roughness: 0.95 })   // Dark fantasy: photo bark (18 Nov 2026)
       : new THREE.MeshStandardMaterial({ map: T.bark.map, normalMap: T.bark.normal, color: 0x9a8a78, roughness: 0.95 }),
-    birch: new THREE.MeshStandardMaterial({ map: T.birch.map, normalMap: T.birch.normal, roughness: 0.85 }),
+    birch: T.birchP ? new THREE.MeshStandardMaterial({ map: T.birchP.map, normalMap: T.birchP.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.85 })   // Dark fantasy: a bark scan made birch (4 Dec 2026)
+      : new THREE.MeshStandardMaterial({ map: T.birch.map, normalMap: T.birch.normal, roughness: 0.85 }),
     // Dark fantasy (4 Dec 2026, the user: the trees could look better): oak and birch crowns are built of photographed leaf sprays
     // (tools/tree_atlas.py, Poly Haven shrubs, CC0) instead of the painted leaves; each card shows one spray, tinted per tree
     leaf: windLeaves(new THREE.MeshStandardMaterial({ map: T.treeSprays || T.leaves2, alphaTest: T.treeSprays ? 0.5 : 0.45, side: THREE.DoubleSide, vertexColors: true, roughness: T.treeSprays ? 0.82 : 0.75 }), uTime, 1),

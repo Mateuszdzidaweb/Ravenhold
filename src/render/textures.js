@@ -82,7 +82,8 @@ export function makeTextures(opts = {}) {
     for (const k of ['meadow', 'track', 'bark', 'rock']) { const g = k === 'meadow' || k === 'track';   // (the ground's; bark and boulders stay at 1024: small on screen)
       T[k + 'P'] = { map: photo(`/img/nature/${k}_c${g ? S2 : ''}.webp`, true), normal: photo(`/img/nature/${k}_n${g ? S2 : ''}.webp`), arm: g ? photo(`/img/nature/${k}_arm.webp`) : null }; }
     T.coastP = { map: photo('/img/nature/coast_c.webp', true), normal: photo('/img/nature/coast_n.webp') };   // the harbour shore past the quay wall (coast_sand_rocks_02, tools/coast_textures.py; 4 Dec 2026)
-    T.litterP = { map: photo('/img/nature/litter_c.webp', true), normal: photo('/img/nature/litter_n.webp') };   // leaf litter under the wild trees (forest_leaves_02, tools/litter_textures.py; 4 Dec 2026)
+    T.litterP = { map: photo('/img/nature/litter_c.webp', true), normal: photo('/img/nature/litter_n.webp') };
+    T.birchP = { map: photo('/img/nature/birch_c.webp', true), normal: photo('/img/nature/birch_n.webp') };   // birch bark made from bark_bluegum (tools/birch_textures.py; 4 Dec 2026)   // leaf litter under the wild trees (forest_leaves_02, tools/litter_textures.py; 4 Dec 2026)
     T.grassTufts = photo('/img/nature/grass_tufts.webp', true); T.grassTufts.wrapS = T.grassTufts.wrapT = THREE.ClampToEdgeWrapping;   // photographed tufts (tools/grass_atlas.py)
     // the town walls, towers and other code-built stonework: the building kit's wall scan (castle_wall_slates, tools/building_textures_2k.py; 3 Dec 2026)
     T.stoneP = { map: photo(`/img/buildings/stone_c${S2}.webp`, true), normal: photo(`/img/buildings/stone_n${S2}.webp`), arm: photo('/img/buildings/stone_arm.webp') };
@@ -359,7 +360,8 @@ export function dungeonTextures() {
   if (DUNGEON_TEX) return DUNGEON_TEX;
   const tl = new THREE.TextureLoader(), photo = (f, srgb) => { const t = tl.load(`/img/dungeon/${f}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const pair = k => ({ map: photo(k + '_c', true), normal: photo(k + '_n') });
-  return (DUNGEON_TEX = { caveFloor: pair('cavefloor'), caveWall: pair('cavewall'), cliff: pair('cliff'), crypt: pair('crypt'), snowN: photo('snow_n') });
+  return (DUNGEON_TEX = { caveFloor: pair('cavefloor'), caveWall: pair('cavewall'), cliff: pair('cliff'), crypt: pair('crypt'), snowN: photo('snow_n'),
+    snowC: photo('snowc', true), trail: pair('trail'), ice: pair('ice') });   // the glacier's open and trodden snow (tools/glacier_textures.py; 4 Dec 2026)
 }
 
 export function textTexture(draw, w = 512, h = 256) {
