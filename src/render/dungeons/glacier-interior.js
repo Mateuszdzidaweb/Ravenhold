@@ -137,7 +137,8 @@ function trailMask(G) {
     let an = Math.atan2(t.z2 - t.z1, t.x2 - t.x1); if (an < 0) an += Math.PI; if (an >= Math.PI) an -= Math.PI;
     g.strokeStyle = `rgb(${r},0,${Math.round(an / Math.PI * 255)})`; g.lineWidth = w * S; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
   g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgb(0,255,0)';
-  const lake = (G.polys || [])[0]; if (lake) { g.beginPath(); lake.pts.forEach(([x, z], i) => { const [p, q] = P(x, z); i ? g.lineTo(p, q) : g.moveTo(p, q); }); g.closePath(); g.fill(); }
+  const lake = (G.polys || [])[0]; if (lake) { g.beginPath(); lake.pts.forEach(([x, z], i) => { const [p, q] = P(x, z); i ? g.lineTo(p, q) : g.moveTo(p, q); }); g.closePath(); g.fill();
+    g.lineJoin = 'round'; for (const [w, a] of [[3.2, 0.12], [1.8, 0.14]]) { g.strokeStyle = `rgba(0,255,0,${a})`; g.lineWidth = w * S; g.stroke(); } }   // (a faint band past the shore: the frost rim, 5 Dec 2026)
   for (const [id, k] of [['throne', 1], ['frost_hall', 0.7], ['shrine', 0.6]]) { const r = G.rooms.find(q => q.id === id); if (!r) continue; const [x, y] = P(r.x, r.z), rr = r.r * S * 0.9;
     const ig = g.createRadialGradient(x, y, 0, x, y, rr); ig.addColorStop(0, `rgba(0,255,0,${k})`); ig.addColorStop(0.7, `rgba(0,255,0,${k})`); ig.addColorStop(1, 'rgba(0,255,0,0)'); g.fillStyle = ig; g.beginPath(); g.arc(x, y, rr, 0, TAU); g.fill(); }
   const b = document.createElement('canvas'); b.width = W; b.height = H; const bx = b.getContext('2d'); bx.filter = 'blur(1.5px)'; bx.drawImage(a, 0, 0);
@@ -283,19 +284,21 @@ export function buildGlacier(out, G = GLACIER) {
         if (icy < 0.01) tx = triRock(uRock, vWp, normalize(vWn)); else if (icy > 0.99) tx = triIce(uIce, vWp, normalize(vWn)) * 0.9; else tx = mix(triRock(uRock, vWp, normalize(vWn)), triIce(uIce, vWp, normalize(vWn)) * 0.9, icy);` : ' tx = triRock(uRock, vWp, normalize(vWn));'} diffuseColor.rgb *= mix(vec3(1.0), tx, rk * 0.9); }` : ''}   // the photographed rock on the cliffs (and the ice scan on their faces of old glacier ice)
       ${SC ? `// the snow scans: open snow, and trodden snow along the trails, its boot prints turned to run along the way (each over its mean: detail, not a change of light)
       vec3 mk = texture2D(uMask, (vWp.xz - uMin) / uSize).rgb; float an = mk.b * 3.14159265; vec2 tv = vec2(cos(an), sin(an)), tu = vec2(tv.y, -tv.x);
-      vec2 tuv = vec2(dot(vWp.xz, tu), dot(vWp.xz, tv)) / 2.0; float tr = mk.r * (1.0 - mk.g), snw = (1.0 - rk) * (1.0 - mk.g) * smoothstep(0.3, 0.8, normalize(vWn).y);
+      vec2 tuv = vec2(dot(vWp.xz, tu), dot(vWp.xz, tv)) / 2.0; float ig = smoothstep(0.3, 0.7, mk.g), fr = smoothstep(0.02, 0.3, mk.g) * (1.0 - ig);   // the ice, and a rim of frost round it (5 Dec 2026, the user: the frozen lake's edge)
+      float tr = mk.r * (1.0 - mk.g), snw = (1.0 - rk) * (1.0 - ig) * smoothstep(0.3, 0.8, normalize(vWn).y);
       if (snw > 0.01) { vec3 sc = tr < 0.99 ? texture2D(uSnowC, vWp.xz / 5.5).rgb / 0.383 : vec3(1.0), tc = tr > 0.01 ? texture2D(uTrailC, tuv).rgb / 0.4095 : vec3(1.0);
         diffuseColor.rgb *= mix(vec3(1.0), mix(sc, tc * 0.97, tr), snw); }
       // the ice floors (the lake, the halls): the ice scan's cracked plates under the painted blue, glassy
-      vec2 iuv = vWp.xz / 6.5; if (mk.g > 0.01) diffuseColor.rgb *= mix(vec3(1.0), pow(texture2D(uIce, iuv).rgb / 0.0937, vec3(0.6)), mk.g * 0.75);   // (its seams softened: pow 0.6)` : ''}`)
+      vec2 iuv = vWp.xz / 6.5; if (ig > 0.01) diffuseColor.rgb *= mix(vec3(1.0), pow(texture2D(uIce, iuv).rgb / 0.0937, vec3(0.6)), ig * 0.75);   // (its seams softened: pow 0.6)
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.16, 1.26) + vec3(0.02, 0.03, 0.05), fr * 0.7);   // hoar frost: a little paler and bluer than the snow` : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      ${SC ? 'roughnessFactor = mix(roughnessFactor, 0.32, mk.g);' : ''}`)
+      ${SC ? 'roughnessFactor = mix(roughnessFactor, 0.32, ig);' : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { float sn = (1.0 - rk) * smoothstep(0.5, 0.9, normalize(vWn).y);   // wind ripples and grain in the snow, which the low sun picks out
         vec3 a = texture2D(uSnowN, vWp.xz / 5.5).xyz * 2.0 - 1.0, b = texture2D(uSnowN, vWp.xz / 1.9 + 0.37).xyz * 2.0 - 1.0;
         vec3 d = vec3(a.x + b.x * 0.5, 0.0, -(a.y + b.y * 0.5)) * 0.55 * sn;
-        ${SC ? `sn *= 1.0 - mk.g; d *= 1.0 - mk.g; vec3 tn = tr > 0.01 ? texture2D(uTrailN, tuv).xyz * 2.0 - 1.0 : vec3(0.0); d = mix(d, vec3(tu.x * tn.x - tv.x * tn.y, 0.0, tu.y * tn.x - tv.y * tn.y) * 0.8 * sn, tr);
-        vec3 inn = mk.g > 0.01 ? texture2D(uIceN, iuv).xyz * 2.0 - 1.0 : vec3(0.0); d += vec3(inn.x, 0.0, -inn.y) * mk.g * smoothstep(0.5, 0.9, normalize(vWn).y);` : ''}
+        ${SC ? `sn *= 1.0 - ig; d *= 1.0 - max(ig, fr * 0.6); vec3 tn = tr > 0.01 ? texture2D(uTrailN, tuv).xyz * 2.0 - 1.0 : vec3(0.0); d = mix(d, vec3(tu.x * tn.x - tv.x * tn.y, 0.0, tu.y * tn.x - tv.y * tn.y) * 0.8 * sn, tr);
+        vec3 inn = ig > 0.01 ? texture2D(uIceN, iuv).xyz * 2.0 - 1.0 : vec3(0.0); d += vec3(inn.x, 0.0, -inn.y) * ig * smoothstep(0.5, 0.9, normalize(vWn).y);` : ''}
         normal = normalize(normal + (viewMatrix * vec4(d, 0.0)).xyz); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec2 c = vWp.xz * 7.0, ci = floor(c); float h = gH(ci); vec2 o = vec2(gH(ci + 17.0), gH(ci + 31.0)) * 0.6 + 0.2;

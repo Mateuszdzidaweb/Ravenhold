@@ -3,6 +3,7 @@
 // on the main map stays in cave.js.
 import * as THREE from 'three';
 import { CAVE } from '../../../shared/dungeon.js';
+import { THEME } from '../../theme.js';
 import { propInstance, MODELS } from '../models.js';
 import { dungeonTextures } from '../textures.js';
 import { R, TAU, ROCK, rockMat, rocks, chunkedRocks, many, lightPools } from '../cave.js';
@@ -106,6 +107,42 @@ function cryptMask(D) {
     for (let i = 0; i < Math.round(r.r * 1.2); i++) { const an = R(0, TAU), d = r.r * R(0.35, 0.9), [px, py] = P(r.x + Math.cos(an) * d, r.z + Math.sin(an) * d), rr = R(0.8, 2.2) * S;   // worn patches
       const wg = g.createRadialGradient(px, py, 0, px, py, rr); wg.addColorStop(0, 'rgba(0,0,0,0.85)'); wg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = wg; g.fillRect(px - rr, py - rr, 2 * rr, 2 * rr); } }
   const t = new THREE.CanvasTexture(a); t.colorSpace = THREE.NoColorSpace; return t;
+}
+// bones and skulls in Dark fantasy (5 Dec 2026, the user: the crypt's bones and skulls shading). They were a plain rod and a plain
+// ball. Now a long bone swells into knobs at both ends (a lathe), and a skull is a cranium with a brow, cheeks and a jaw, its
+// eye sockets and nose hole shaded dark in the shader (from the shape's own position: no texture), both grimed underneath
+// where they lie in the dirt and each a little different in tint (from where it lies: no per-instance data)
+const BONE = (() => {
+  const pts = []; for (let i = 0; i <= 12; i++) { const y = -0.275 + 0.55 * i / 12, e = Math.abs(y) / 0.275, k = Math.max(0, (e - 0.72) / 0.28);
+    pts.push(new THREE.Vector2(0.026 + 0.03 * Math.sin(k * Math.PI * 0.8) * (1 - 0.35 * k) + 0.004 * e, y)); }
+  pts[0].x = pts[12].x = 0.012; return new THREE.LatheGeometry(pts, 7).rotateZ(Math.PI / 2);
+})();
+const SKULL_TIP = 1.2;
+const SKULL = (() => {
+  const g = new THREE.SphereGeometry(0.13, 14, 10), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const f = Math.max(0, z / 0.13), lo = Math.max(0, -y / 0.13);
+    z *= 1.15; y *= 0.88; x *= 1 - 0.28 * f * lo;   // long, the face narrowing to the jaw
+    if (f > 0.2 && lo > 0.2) z -= 0.03 * lo * f; if (lo > 0.55) y += 0.02 * (lo - 0.55);   // the face set back under the brow; a flatter base
+    p.setXYZ(i, x, y, z); }
+  g.computeVertexNormals(); return g.rotateX(-SKULL_TIP);   // tipped back, its face turned up to the camera (which looks down on it)
+})();
+function boneMat(color, roughness, skull) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness });
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBp; varying float vBt, vBy;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vBp = position;${skull ? ` vBp.yz = vec2(position.y * ${Math.cos(SKULL_TIP).toFixed(4)} - position.z * ${Math.sin(SKULL_TIP).toFixed(4)}, position.y * ${Math.sin(SKULL_TIP).toFixed(4)} + position.z * ${Math.cos(SKULL_TIP).toFixed(4)});` : ''} vBt = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453); vBy = (instanceMatrix * vec4(position, 1.0)).y;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBp; varying float vBt, vBy;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  diffuseColor.rgb *= mix(vec3(0.9, 0.88, 0.83), vec3(1.08, 1.05, 0.98), vBt) * mix(0.45, 1.0, smoothstep(0.0, ${skull ? '0.14' : '0.07'}, vBy));   // its own tint; grimed where it lies in the dirt` +
+        (skull ? `
+  if (vBp.z > 0.06) {   // the face: two eye sockets (x mirrored) and the nose hole, dark and soft-edged
+    float eye = 1.0 - smoothstep(0.024, 0.04, length(vec2(abs(vBp.x) - 0.047, vBp.y - 0.006)));
+    float nose = 1.0 - smoothstep(0.008, 0.02, length(vec2(abs(vBp.x) * 1.6, vBp.y + 0.045)));
+    diffuseColor.rgb *= 1.0 - 0.88 * max(eye, nose) * smoothstep(0.06, 0.1, vBp.z);
+  }` : ` diffuseColor.rgb *= 0.82 + 0.18 * smoothstep(0.08, 0.2, abs(vBp.x));   // the shaft darker than its worn knobs`));
+  };
+  m.customProgramCacheKey = () => skull ? 'skullS' : 'boneS';
+  return m;
 }
 // a stalagmite: a lumpy, slightly bent cone (one shape for all of them)
 const STALAG = (() => {
@@ -322,8 +359,10 @@ export function buildCave(out, D = CAVE) {
   // draw the collected props, one instanced mesh each
   g.add(many(new THREE.BoxGeometry(1, 1, 1), woodMat, props.wood));
   g.add(many(new THREE.BoxGeometry(1, 1, 1), stoneMat, props.stone));
+  if (THEME.id === 'dark') { g.add(many(BONE, boneMat(0x8a8272, 0.85, false), props.bone, false)); g.add(many(SKULL, boneMat(0x9c9482, 0.8, true), props.skull, false)); }
+  else {
   g.add(many(new THREE.CylinderGeometry(0.035, 0.03, 0.55, 5).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8a8272, roughness: 0.85 }), props.bone, false));   // old, dirty bone (19 Nov 2026: was near white, stark in the dark)
-  g.add(many(new THREE.SphereGeometry(0.13, 8, 6).scale(1, 0.85, 1.15), new THREE.MeshStandardMaterial({ color: 0x9c9482, roughness: 0.8 }), props.skull, false));
+  g.add(many(new THREE.SphereGeometry(0.13, 8, 6).scale(1, 0.85, 1.15), new THREE.MeshStandardMaterial({ color: 0x9c9482, roughness: 0.8 }), props.skull, false)); }
   g.add(many(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x5a1418, roughness: 0.9, side: THREE.DoubleSide }), props.cloth, false));
   // the way out: daylight falling in at the mouth
   const E = D.exit;
@@ -337,6 +376,10 @@ export function buildCave(out, D = CAVE) {
   { const m = shafts(shaftList, uTime); if (m) g.add(m); }
 
   for (const q of pools) q.col = q.col.map(v => v * 0.55);   // (19 Nov 2026: the real lights do most of it now)
+  // Dark fantasy (5 Dec 2026, the user: the cave tunnels' fill light): the tunnels between the lit chambers were black in the
+  // middle. Faint cold pools down each one's middle, a pool every 3.5 m (added to the floor's light pools: no lights, no new draw call)
+  if (THEME.id === 'dark') for (const t of D.tunnels) { const L = Math.hypot(t.x2 - t.x1, t.z2 - t.z1), n = Math.max(1, Math.round(L / 3.5));
+    for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; pools.push({ x: t.x1 + (t.x2 - t.x1) * k, z: t.z1 + (t.z2 - t.z1) * k, r: t.w * 0.95, col: [0.017, 0.019, 0.024], flick: 0 }); } }
   g.add(lightPools(pools, uTime));
   const glow = new THREE.Mesh(new THREE.CircleGeometry(1.4, 24).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0x000000, transparent: true, opacity: 0.4 })); glow.position.set(E.x, 0.06, E.z); g.add(glow);
   const pick = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(E.x, 1.5, E.z); g.add(pick);

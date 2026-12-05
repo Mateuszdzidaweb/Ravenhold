@@ -301,10 +301,39 @@ export function buildWorld(T, shared) {
     const water = new THREE.Mesh(new THREE.PlaneGeometry(140, 340), std({ color: 0x1f4b55, roughness: 0.06, metalness: 0.15, normalMap: T.waterNormal, normalScale: new THREE.Vector2(0.35, 0.35), transparent: true, opacity: 0.93 }));
     water.material.normalMap.repeat.set(14, 34);
     if (DARK) { water.material.envMapIntensity = 0.45; water.material.color.set(0x12292e); }   // (4 Dec 2026: the water shows again; it was a bright cyan beside the dark grade)
+    // Dark fantasy (5 Dec 2026, the user: the harbour water's edge): where the water meets the quay wall a pale line of foam that
+    // breathes and breaks, and broken scum drifting a metre out, instead of a hard dark edge (worked out per pixel, no textures)
+    if (DARK) { const m = water.material; m.onBeforeCompile = sh => { sh.uniforms.uTime = uTime;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHw;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vHw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform float uTime; varying vec3 vHw;
+float hH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hH(i), hH(i + vec2(1, 0)), f.x), mix(hH(i + vec2(0, 1)), hH(i + vec2(1, 1)), f.x), f.y); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+  float qd = ${(QUAY_X - 1.2).toFixed(2)} - vHw.x;   // metres out from the quay wall's face (the wall is 1.2 m thick)
+  if (qd < 2.2 && abs(vHw.z) < 60.0) { float t = uTime * 0.35, n = hN(vec2(vHw.z * 1.3 + t, t * 0.7)), n2 = hN(vec2(vHw.z * 6.0 - t * 1.7, qd * 5.0 + t));
+    float line = 1.0 - smoothstep(0.02, 0.18 + 0.3 * n, qd);   // the foam against the wall, its width breathing
+    float scum = smoothstep(0.72, 0.9, n2) * (1.0 - smoothstep(0.2, 1.4, qd));   // broken bits drifting out
+    float f = clamp(line * (0.7 + 0.3 * n2) + scum * 0.45, 0.0, 1.0) * smoothstep(60.0, 57.0, abs(vHw.z));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.37, 0.37), f * 0.85); diffuseColor.a = mix(diffuseColor.a, 1.0, f); gHf = f; }`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.5, gHf);')
+        .replace('void main() {', 'float gHf = 0.0;\nvoid main() {'); };
+      m.customProgramCacheKey = () => 'harbourWater'; }
     water.rotation.x = -PI / 2; water.position.set(QUAY_X - 70, -0.7, 0); water.receiveShadow = true; town.add(water); out.water = water;
     const bed = new THREE.Mesh(new THREE.PlaneGeometry(140, 340), std({ color: 0x0c2026, roughness: 1 })); bed.rotation.x = -PI / 2; bed.position.set(QUAY_X - 70, -2.4, 0); town.add(bed);
     const b = new Batch();
-    b.add(M.stone, boxGeo(1.2, 2.6, 120, 3), QUAY_X - 0.6, -1.25, 0);
+    // Dark fantasy (5 Dec 2026): the quay wall's face wet and dark where the water laps it, green slime just above the waterline
+    let quayMat = M.stone; if (DARK) { quayMat = M.stone.clone(); quayMat.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQw;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vQw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vQw;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+  { float wl = -0.7 + 0.12 * sin(vQw.z * 0.9) * sin(vQw.z * 0.37 + 1.3);   // the waterline, a little uneven
+    float wet = 1.0 - smoothstep(wl + 0.15, wl + 0.75, vQw.y), slime = smoothstep(wl - 0.1, wl + 0.05, vQw.y) * (1.0 - smoothstep(wl + 0.12, wl + 0.4, vQw.y));
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.55, 0.55, 0.52), wet); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.75, 0.42), slime * 0.85); gQw = wet; }`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.35, gQw);')
+        .replace('void main() {', 'float gQw = 0.0;\nvoid main() {'); };
+      quayMat.customProgramCacheKey = () => 'quayWet'; }
+    b.add(quayMat, boxGeo(1.2, 2.6, 120, 3), QUAY_X - 0.6, -1.25, 0);
     // bollards
     for (let z = -28; z <= 28; z += 7) b.add(M.iron, new THREE.CylinderGeometry(0.16, 0.2, 0.6, 10), QUAY_X + 0.4, 0.3, z);
     // pier deck + posts
@@ -1035,7 +1064,19 @@ export function buildWorld(T, shared) {
         tb.add(std({ color: 0x0a1416, roughness: 0.1, metalness: 0.4 }), new THREE.CircleGeometry(1.05, 20), x, 0.3, z, -PI / 2);
         for (const s of [-1, 1]) tb.add(M.woodDark, boxGeo(0.14, 2.4, 0.14), x + s * 1.0, 1.2, z);
         tb.add(M.woodDark, new THREE.CylinderGeometry(0.07, 0.07, 2.2, 8), x, 1.95, z, 0, 0, PI / 2);
-        const roofG = new THREE.ConeGeometry(1.6, 0.9, 4); roofG.rotateY(PI / 4); tb.add(std({ map: T.roof.map, color: 0x9c4a2e }), roofG, x, 2.75, z, 0, 0, 0, 1, 1, 0.7);
+        const roofG = new THREE.ConeGeometry(1.6, 0.9, 4); roofG.rotateY(PI / 4);
+        // Dark fantasy (5 Dec 2026, the user: the well roof): the houses' own weathered clay tiles (the building kit's roof
+        // scan, already loaded), laid out in metres down each slope, a muted weathered red-brown instead of the drawn tiles in bright terracotta
+        let kitRoof = null; if (DARK) for (const n of Object.values(MODELS.buildings)) { n.traverse?.(o => { if (!kitRoof && o.isMesh && o.material.name === 'roof') kitRoof = o.material; }); if (kitRoof) break; }
+        if (kitRoof) { const g = roofG.toNonIndexed().scale(1, 1, 0.7), P = g.attributes.position, U = g.attributes.uv, TILE = 1.4;
+          for (let i = 0; i < P.count; i += 3) { let cx = 0, cz = 0, d = 0; for (let k = 0; k < 3; k++) { cx += P.getX(i + k); cz += P.getZ(i + k); }
+            const l = Math.hypot(cx, cz) || 1, nx = cx / l, nz = cz / l;   // the face's outward direction
+            for (let k = 0; k < 3; k++) d = Math.max(d, P.getX(i + k) * nx + P.getZ(i + k) * nz);
+            const slant = Math.hypot(d, 0.9);   // down the slope, eaves to ridge
+            for (let k = 0; k < 3; k++) U.setXY(i + k, (P.getX(i + k) * -nz + P.getZ(i + k) * nx) / TILE, slant * (0.45 - P.getY(i + k)) / 0.9 / TILE); }
+          g.computeVertexNormals();
+          tb.add(std({ map: kitRoof.map, normalMap: kitRoof.normalMap, normalScale: V2(1.5), roughnessMap: kitRoof.roughnessMap, roughness: 1, color: 0x9a6c5c }), g, x, 2.75, z); }   // (its own material: the scan's pale tiles, weathered red-brown)
+        else tb.add(std({ map: T.roof.map, color: 0x9c4a2e }), roofG, x, 2.75, z, 0, 0, 0, 1, 1, 0.7);
         tb.add(M.wood, new THREE.CylinderGeometry(0.16, 0.13, 0.28, 10), x + 0.2, 1.3, z);
         break;
       }
