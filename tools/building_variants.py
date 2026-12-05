@@ -17,6 +17,8 @@
 #   flags   monastery_stone_floor  big irregular flagstones (the market square; the ground shader). The ground shader has room
 #           for one more texture only (16 units, 14 used and the sun's shadow), so this one is flags_ch.webp: colour in RGB and in A
 #           a height from the scan's ambient occlusion (the joints low), from which the shader works out the relief
+#   quay    weathered_brown_planks  grey-brown boards with wide gaps (a boardwalk along the quay's edge; src/render/world.js)
+#   mossy   worn_mossy_plasterwall  pale grimy plaster stained with moss (a few houses)
 # Unlike the kit's roof and plaster (graded neutral and tinted per building), these keep their own colour: graded to the
 # brightness and saturation they're shown at. 1024 px on every preset (memory: 2048 px would be about four times as much):
 #   public/img/buildings/<key>_c.webp, <key>_n.webp, <key>_arm.webp   (colour, normal, R ambient occlusion / G roughness)
@@ -35,7 +37,9 @@ VAR = {'roof2': ('roof_07', 0.22, 0.9, (1.0, 0.95, 0.88)),
        'cracked': ('damaged_plaster', 0.58, 0.55, (1.0, 0.97, 0.92)),
        'slate2': ('roof_slates_03', 0.3, 0.5, (0.95, 0.98, 1.04)),
        'fort': ('old_stone_wall', 0.42, 0.7, (1.0, 0.97, 0.92)),
-       'flags': ('monastery_stone_floor', 0.34, 0.7, (1.0, 0.97, 0.93))}
+       'flags': ('monastery_stone_floor', 0.34, 0.7, (1.0, 0.97, 0.93)),
+       'quay': ('weathered_brown_planks', 0.27, 0.75, (1.0, 0.96, 0.9)),
+       'mossy': ('worn_mossy_plasterwall', 0.52, 0.8, (1.0, 0.98, 0.93))}
 D, OUT = sys.argv[1], f'{sys.argv[2]}/img/buildings'
 os.makedirs(OUT, exist_ok=True)
 for key, (scan, target, sat, cast) in VAR.items():

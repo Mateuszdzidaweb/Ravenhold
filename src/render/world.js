@@ -4,7 +4,7 @@ import { Batch, boxGeo, gableGeo } from './builder.js';
 import { GLACIER, DUNGEONS } from '../../shared/dungeon.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { textTexture } from './textures.js';
-import { propInstance, MODELS, kitVariant } from './models.js';
+import { propInstance, MODELS, kitVariant, kitShader, KIT_WET } from './models.js';
 import { THEME } from '../theme.js';
 import { makeGrass, makeTree, treeMaterials, phTreeMaterials, natureSeed, natureState, makeBushes } from './nature.js';
 import {
@@ -23,8 +23,8 @@ const KIT_VARIANT = {
   houseC: { roof: 'roof2', plaster: 'brick' },      // brick between the beams
   houseD: { roof: 'roof3', plaster: 'brick' },      // a brick house
   houseE: { roof: 'thatch', plaster: 'planks' },   // the poor house: a wooden cottage, boards between the beams under thatch
-  houseF: { roof: 'roof2', wood: 'paint' },
-  houseG: { roof: 'roof3', wood: 'paint' },
+  houseF: { roof: 'roof2', wood: 'paint', plaster: 'mossy' },   // grimy plaster stained with moss
+  houseG: { roof: 'roof3', wood: 'paint', plaster: 'mossy' },
 };
 
 const PI = Math.PI;
@@ -90,6 +90,7 @@ export function buildWorld(T, shared) {
     // Dark fantasy (3 Dec 2026, the user: the buildings could look better): the walls and towers in the buildings' photo stone, its AO and roughness
     stone: T.stoneP ? std({ map: T.stoneP.map, normalMap: T.stoneP.normal, normalScale: new THREE.Vector2(1.2, 1.2), aoMap: T.stoneP.arm, aoMapIntensity: 0.27, roughnessMap: T.stoneP.arm, roughness: 1, color: new THREE.Color(0.6, 0.56, 0.5) })   // (darker than the kit's: the wall tops face the sun)
       : std({ map: T.stone.map, ...surf(T.stone, 1.5, 1.2), roughness: 0.9, ...(THEME.world.stoneTint ? { color: THEME.world.stoneTint } : {}) }),
+    quay: T.quayP ? std({ map: T.quayP.map, normalMap: T.quayP.normal, normalScale: new THREE.Vector2(1.4, 1.4), aoMap: T.quayP.arm, aoMapIntensity: 0.8, roughnessMap: T.quayP.arm, roughness: 1, color: new THREE.Color(0.74, 0.76, 0.76) }) : null,   // the quay's boardwalk (Dark fantasy)
     fort: T.fortP ? std({ map: T.fortP.map, normalMap: T.fortP.normal, normalScale: new THREE.Vector2(1.3, 1.3), aoMap: T.fortP.arm, aoMapIntensity: 0.6, roughnessMap: T.fortP.arm, roughness: 1, color: new THREE.Color(0.6, 0.56, 0.5) }) : null,   // the town walls' fortress stones (Dark fantasy)
     stoneDark: T.stoneP ? std({ map: T.stoneP.map, normalMap: T.stoneP.normal, normalScale: new THREE.Vector2(1.2, 1.2), aoMap: T.stoneP.arm, aoMapIntensity: 0.27, roughnessMap: T.stoneP.arm, roughness: 1, color: new THREE.Color(0.45, 0.42, 0.38) })
       : std({ map: T.stone.map, ...surf(T.stone, 1.5, 1.2), roughness: 0.92, color: 0x9a948a }),
@@ -189,9 +190,9 @@ export function buildWorld(T, shared) {
   groundMat.onBeforeCompile = s => {
     groundMat.userData.shader = s;
     Object.assign(s.uniforms, { tCob: { value: T.cobble.map }, tDirt: { value: T.dirt.map }, tSplat: { value: splat }, tCobB: { value: T.cobble.bump }, tCobN: { value: T.cobble.normal }, tDirtN: { value: DARK && T.flagsP ? T.flagsP : T.dirt.normal }, uNS: { value: NM ? 1.0 : 0.0 }, uCS: { value: THEME.cobbleScale || (NM ? 4.6 : 3.2) }, uMacro: { value: NM ? 1.0 : 0.0 }, uDark: { value: DARK ? 1.0 : 0.0 }, uPhoto: { value: T.meadowP ? 1.0 : 0.0 }, tMead: { value: T.meadowP?.map || T.grass.map }, tMeadN: { value: T.meadowP?.normal || T.dirt.normal }, tTrack: { value: T.trackP?.map || T.dirt.map }, tTrackN: { value: T.trackP?.normal || T.dirt.normal }, tMeadR: { value: T.meadowP?.arm || T.dirt.map }, tTrackR: { value: T.trackP?.arm || T.dirt.map }, tCobR: { value: T.cobble.arm || T.dirt.map }, uArm: { value: T.meadowP?.arm && T.trackP?.arm && T.cobble.arm ? 1.0 : 0.0 },
-      uPudT: { value: 0.81 }, uFlag: { value: DARK && T.flagsP ? 1 : 0 }, uMin: { value: new THREE.Vector2(G.minX, G.minZ) }, uSize: { value: new THREE.Vector2(G.sx, G.sz) } });
+      uPudT: { value: 0.81 }, uFlag: { value: DARK && T.flagsP ? 1 : 0 }, uWet: KIT_WET, uMin: { value: new THREE.Vector2(G.minX, G.minZ) }, uSize: { value: new THREE.Vector2(G.sx, G.sz) } });
     s.vertexShader = 'varying vec3 vWP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(position,1.0)).xyz;');
-    s.fragmentShader = 'varying vec3 vWP; uniform sampler2D tCob, tDirt, tSplat, tCobB, tCobN, tDirtN, tMead, tMeadN, tTrack, tTrackN, tMeadR, tTrackR, tCobR; uniform vec2 uMin, uSize; uniform float uNS, uCS, uMacro, uDark, uPhoto, uArm, uPudT, uFlag; float gCw, gDw, gPud, gJt, gFl = 0.0; vec3 gFlN = vec3(0.0, 0.0, 1.0); vec2 gRutG;\nfloat gpH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nfloat gpN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gpH(i), gpH(i + vec2(1, 0)), f.x), mix(gpH(i + vec2(0, 1)), gpH(i + vec2(1, 1)), f.x), f.y); }\n' + s.fragmentShader
+    s.fragmentShader = 'varying vec3 vWP; uniform sampler2D tCob, tDirt, tSplat, tCobB, tCobN, tDirtN, tMead, tMeadN, tTrack, tTrackN, tMeadR, tTrackR, tCobR; uniform vec2 uMin, uSize; uniform float uNS, uCS, uMacro, uDark, uPhoto, uArm, uPudT, uFlag, uWet; float gCw, gDw, gPud, gJt, gFl = 0.0; vec3 gFlN = vec3(0.0, 0.0, 1.0); vec2 gRutG;\nfloat gpH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nfloat gpN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gpH(i), gpH(i + vec2(1, 0)), f.x), mix(gpH(i + vec2(0, 1)), gpH(i + vec2(1, 1)), f.x), f.y); }\n' + s.fragmentShader
       .replace('#include <map_fragment>', `
         vec2 wuv = vWP.xz;
         vec3 grass = texture2D(map, wuv / 7.0).rgb;
@@ -272,7 +273,8 @@ export function buildWorld(T, shared) {
           float aoMean = mix(0.86, 0.76, cw * (1.0 - gJt));   // each map's average AO (tools/ground_textures_2k.py): divided out, so the creases darken and the tops brighten but the ground as a whole stays as bright as before
           diffuseColor.rgb *= clamp(mix(1.0, a.r / aoMean, 0.85), 0.55, 1.2);
           groundRough = mix(clamp(a.g * 1.05, 0.55, 1.0), 0.06, gPud);
-        }`)
+        }
+        groundRough *= 1.0 - uWet * 0.35 * cw; diffuseColor.rgb *= 1.0 - uWet * 0.12 * cw;   // (5 Dec 2026) dew on the paving from dusk to dawn (KIT_WET, src/render/models.js)`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = groundRough;')
       .replace('#include <normal_fragment_maps>', `
         if (uNS > 0.0) {
@@ -301,6 +303,7 @@ export function buildWorld(T, shared) {
     const inBuilding = (x, z) => BUILDINGS.some(b => Math.abs(x - b.cx) < b.w / 2 + 0.35 && Math.abs(z - b.cz) < b.d / 2 + 0.35);
     const accept = (x, z) => {
       if (x < QUAY_X + 1.5 || inBuilding(x, z)) return 0;
+      if (M.quay && x < -33.2 && Math.abs(z) < 33.2) return 0;   // (the quay's boardwalk)
       { const d = Math.hypot(x - GLACIER.mouth.x - 0.5, z - GLACIER.mouth.z); if (d < 7.5) return Math.max(0, (d - 5.5) / 2); }   // the snow round the glacier's mouth
       if (x < 34.8 && (Math.abs(z) > 33.2 || x > 33.2) && !(x > 33 && Math.abs(z) < 3.5)) return 0; // walls
       const cb = sampleMask(cob, x, z); let dt = sampleMask(dirt, x, z), verge = 0;
@@ -370,6 +373,9 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       c.customProgramCacheKey = () => 'wetLine'; WET.set(m, c); return c; };
     const quayMat = wetLine(M.stone);
     b.add(quayMat, boxGeo(1.2, 2.6, 120, 3), QUAY_X - 0.6, -1.25, 0);
+    // (5 Dec 2026, the user: more with the textures) a boardwalk of weathered planks along the quay's edge inside the town, from just
+    // over the wall's lip to the town walls' ends (x -34): Poly Haven's weathered_brown_planks, the boards running across it
+    if (M.quay) b.add(M.quay, boxGeo(-33.4 - (QUAY_X - 0.25), 0.07, 66, 2.4), (QUAY_X - 0.25 - 33.4) / 2, 0.04, 0);
     // bollards
     for (let z = -28; z <= 28; z += 7) b.add(M.iron, new THREE.CylinderGeometry(0.16, 0.2, 0.6, 10), QUAY_X + 0.4, 0.3, z);
     // pier deck + posts
@@ -862,6 +868,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   // =========================================================== WALLS, TOWERS, GATE
   {
     const b = new Batch(), t = WALL_THICK, H = WALL_HEIGHT, WS = M.fort || M.stone;   // (Dark fantasy: larger fortress stones than the houses' rubble)
+    if (M.fort && !M.fort.userData.kit) { kitShader(M.fort, 'stone'); M.fort.userData.kit = 1; }   // damp, moss and dew at their foot like the houses
     const segFade = [];
     for (const w of WALLS) {
       const lenX = Math.abs(w.x2 - w.x1), lenZ = Math.abs(w.z2 - w.z1), cx = (w.x1 + w.x2) / 2, cz = (w.z1 + w.z2) / 2;

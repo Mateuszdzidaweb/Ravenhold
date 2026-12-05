@@ -24,15 +24,27 @@ const KIT_FRAG = `
   float kitN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(kitH(i), kitH(i + vec3(1, 0, 0)), f.x), mix(kitH(i + vec3(0, 1, 0)), kitH(i + vec3(1, 1, 0)), f.x), f.y),
                mix(mix(kitH(i + vec3(0, 0, 1)), kitH(i + vec3(1, 0, 1)), f.x), mix(kitH(i + vec3(0, 1, 1)), kitH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`;
-function kitShader(m, key) {
-  const wall = WALLS.has(key), plaster = key === 'plaster';
+// (5 Dec 2026, the user: more with the textures) moss: green in the damp at the foot of the walls and climbing a little way up,
+// and patches on the roofs, most on the north-facing slopes (the shaded side, away from the sun's path); and dew: from dusk to dawn the buildings darken a little and
+// turn glossier, most at the walls' feet. KIT_WET is one uniform shared by every kit material, set by src/game/lighting.js
+export const KIT_WET = { value: 0 };
+export function kitShader(m, key) {
+  const wall = WALLS.has(key), plaster = key === 'plaster', roof = key === 'roof' || key === 'slate';
   m.onBeforeCompile = s => {
-    s.vertexShader = 'varying vec3 vKitW;\n' + s.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vKitW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    s.fragmentShader = 'varying vec3 vKitW;\n' + KIT_FRAG + '\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    s.uniforms.uKitWet = KIT_WET;
+    s.vertexShader = 'varying vec3 vKitW, vKitN;\n' + s.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vKitW = (modelMatrix * vec4(transformed, 1.0)).xyz; vKitN = normalize(mat3(modelMatrix) * objectNormal);');
+    s.fragmentShader = 'varying vec3 vKitW, vKitN; uniform float uKitWet; float kitWetM = 1.0;\n' + KIT_FRAG + '\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       ${wall ? `float foot = 1.0 - smoothstep(0.05, 1.1 + kitN(vKitW * 1.7) * 0.5, vKitW.y);   // rising damp and splashed mud at the foot of the walls
-      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.58, 0.52), foot);` : ''}
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.58, 0.52), foot);
+      float moss = (1.0 - smoothstep(0.1, 1.7 + kitN(vKitW * 0.9) * 0.8, vKitW.y)) * smoothstep(0.42, 0.7, kitN(vKitW * 1.9) * 0.7 + kitN(vKitW * 6.0) * 0.3);   // moss creeping up from the damp foot
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.11, 0.04), moss * 0.75);
+      kitWetM = 0.45 + foot * 0.55;` : ''}
       ${plaster ? `float st = kitN(vKitW * vec3(0.7, 0.35, 0.7)) * 0.65 + kitN(vKitW * 2.3) * 0.35;   // broad weather stains, taller than wide
-      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.8, 0.76, 0.68), smoothstep(0.5, 0.85, st));` : ''}`);
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.8, 0.76, 0.68), smoothstep(0.5, 0.85, st));` : ''}
+      ${roof ? `float rm = mix(0.55, 1.0, smoothstep(0.05, 0.45, -vKitN.z)) * smoothstep(0.5, 0.76, kitN(vKitW * 0.8) * 0.6 + kitN(vKitW * 3.3) * 0.4);   // moss in patches, most on the north slopes
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.1, 0.035), rm * 0.8);` : ''}
+      diffuseColor.rgb *= 1.0 - uKitWet * 0.12 * kitWetM;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor *= 1.0 - uKitWet * 0.6 * kitWetM;`);
   };
   m.customProgramCacheKey = () => 'kit-' + key;
 }
@@ -45,7 +57,8 @@ const KIT_VAR = { roof2: { surf: 'roof', size: 3.2, ao: 0.5, ns: 1.6 }, roof3: {
   thatch: { surf: 'roof', size: 2.2, ao: 0.8, ns: 2.0 }, brick: { surf: 'plaster', size: 2.0, ao: 0.6, ns: 1.2 }, brick2: { surf: 'stone', size: 1.5, ao: 0.35, ns: 1.2 },
   planks: { surf: 'plaster', size: 1.8, ao: 0.7, ns: 1.5 },
   ashlar: { surf: 'stone', size: 2.2, ao: 0.6, ns: 1.3 }, paint: { surf: 'wood', size: 1.5, ao: 0.6, ns: 1.2 },
-  cracked: { surf: 'plaster', size: 1.85, ao: 0.6, ns: 1.3 }, slate2: { surf: 'slate', size: 3.0, ao: 0.45, ns: 1.3 } };
+  cracked: { surf: 'plaster', size: 1.85, ao: 0.6, ns: 1.3 }, slate2: { surf: 'slate', size: 3.0, ao: 0.45, ns: 1.3 },
+  mossy: { surf: 'plaster', size: 2.2, ao: 0.6, ns: 1.2 } };
 const varTex = new Map();
 export function kitVariant(src, key) {
   const V = KIT_VAR[key]; if (!V) return null;

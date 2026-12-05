@@ -4,6 +4,7 @@
 import { DAY as DAYC, dayLight } from '../../shared/world.js';
 import { THEME } from '../theme.js';
 import * as THREE from 'three';
+import { KIT_WET } from '../render/models.js';
 
 export function createLighting(game) {   // (not indented: multi-line template strings stay as they were)
 // ------------------------------------------------------------------ lighting
@@ -46,6 +47,7 @@ function applyLighting(dt) {
   if (CYCLE) { const [h, n, d] = dayLight(dayNow()); game.dayHour = h; game.night = n; game.dusk = d; }
   else game.night = game.damp(game.night, game.nightT, 2.5, dt);
   const inside = game.myZone !== 'town', n = game.night;
+  KIT_WET.value = THEME.id === 'dark' ? Math.min(1, n + (game.dusk || 0) * 0.5) : 0;   // dew on the buildings from dusk to dawn (src/render/models.js)
   mixC(game.sun.color, 'sun'); mixC(game.hemi.color, 'hemiS'); mixC(game.hemi.groundColor, 'hemiG');
   game.sun.intensity = inside ? 0.0 : mixS('sunI');
   const dgz = game.DGN(game.myZone), glacier = dgz?.theme === 'ice';   // the dungeons' light goes by their theme: 'cave' or 'ice' (shared/maps/dungeons.json)
