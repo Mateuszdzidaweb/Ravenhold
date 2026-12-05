@@ -26,6 +26,7 @@ export function rocks(list, mat) {
   const m = new THREE.InstancedMesh(ROCK, mat, list.length), o = new THREE.Object3D(), c = new THREE.Color();
   list.forEach((r, i) => { o.position.set(r.x, r.y, r.z); o.rotation.set(R(-0.2, 0.2), r.ry, R(-0.2, 0.2)); o.scale.set(r.sx, r.sy, r.sz); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
     m.setColorAt(i, c.setHSL(0.08, R(0.05, 0.14), R(0.55, 1))); });
+  if (list.some(r => r.wet !== undefined)) { m.geometry = ROCK.clone(); m.geometry.setAttribute('aWet', new THREE.InstancedBufferAttribute(Float32Array.from(list, r => r.wet || 0), 1)); }   // how wet each rock is (the cave's wet rock, Dark fantasy)
   m.castShadow = true; m.receiveShadow = true; return m;
 }
 

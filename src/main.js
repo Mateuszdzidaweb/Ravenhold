@@ -907,7 +907,7 @@ function frame(now = performance.now()) {
   fitSunShadow(camTarget, sunOff);
   applyLighting(dt);
   motes.pos.copy(camTarget);
-  { const dg = world.dg[myZone]; if (dg?.visible) dg.userData.tick?.(dt, camTarget); }   // a dungeon's own per-frame work (the cave's lights follow the hero)
+  { const dg = world.dg[myZone]; if (dg?.visible) dg.userData.tick?.(dt, camTarget, ents.get(myId)); }   // a dungeon's own per-frame work (the cave's lights follow the hero; the glacier's footprints)
 
   // entities
   townPortals.update(camera); if (tpCasting > 0) tpCasting = Math.max(0, tpCasting - dt);

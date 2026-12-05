@@ -253,6 +253,46 @@ function objectives(g, out, G) {
     },
   };
 }
+// footprints (Dark fantasy, 5 Dec 2026, the user: footprints in the glacier snow): your own boot prints left behind you in the
+// snow (not on the ice floors), left and right of the way you walk, fading over 14 s. One small canvas, a pool of PRINTS planes in
+// one instanced mesh that multiplies the snow (white = no change: no sorting, no alpha); each print's age in its instance colour
+// (1 new, 0 gone) turns its dent from blue-grey to white, the colours sent to the GPU only when a print is laid or four times a second while any is fading
+const PRINTS = 48, PRINT_LIFE = 14;
+function footprints(G, g) {
+  const c = document.createElement('canvas'); c.width = 32; c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 32, 64);
+  for (const [cy, rx, ry] of [[23, 13, 22], [50, 11, 13]]) { const gr = x.createRadialGradient(16, cy, 0, 16, cy, ry);   // the sole and the heel, soft-edged dents
+    gr.addColorStop(0, 'rgb(110,110,110)'); gr.addColorStop(0.6, 'rgb(150,150,150)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    x.save(); x.translate(16, cy); x.scale(rx / ry, 1); x.translate(-16, -cy); x.fillStyle = gr; x.fillRect(0, cy - ry, 32, ry * 2); x.restore(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace;
+  const mat = new THREE.MeshBasicMaterial({ map: t, blending: THREE.MultiplyBlending, premultipliedAlpha: true, transparent: true, depthWrite: false, fog: false });
+  mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>',   // the dent's depth (from the canvas) times the print's age
+    'diffuseColor.rgb = mix(vec3(1.0), vec3(0.55, 0.62, 0.74), clamp((1.0 - diffuseColor.g) * 2.2 * vColor.r, 0.0, 1.0));'); };
+  mat.customProgramCacheKey = () => 'footprint';
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.22, 0.42).rotateX(-Math.PI / 2), mat, PRINTS);
+  m.frustumCulled = false; m.renderOrder = 1; m.count = 0; g.add(m);
+  const born = new Float32Array(PRINTS).fill(-1e9), o = new THREE.Object3D(), col = new THREE.Color(), lake = (G.polys || [])[0]?.pts,
+    ice = ['throne', 'frost_hall', 'shrine'].map(id => G.rooms.find(r => r.id === id)).filter(Boolean);
+  const onIce = (px, pz) => (lake && inPoly(lake, px, pz)) || ice.some(r => Math.hypot(px - r.x, pz - r.z) < r.r * 0.8);
+  for (let i = 0; i < PRINTS; i++) m.setColorAt(i, col.setScalar(0));
+  let t0 = 0, next = 0, n = 0, lx = null, lz = 0, left = 0, side = 1, fade = 0;
+  return (dt, hero) => {
+    t0 += dt;
+    if (hero && hero.d.hp > 0) {
+      if (lx == null) { lx = hero.x; lz = hero.z; }
+      const dx = hero.x - lx, dz = hero.z - lz, d = Math.hypot(dx, dz);
+      if (d > 3 || hero.d.st === 'roll') { lx = hero.x; lz = hero.z; left = 0.3; }   // a jump or a roll: no prints
+      else if (d > 0.001) { lx = hero.x; lz = hero.z; left -= d;
+        if (left <= 0) { left = 0.5; side = -side; const ux = dx / d, uz = dz / d, px = hero.x - uz * 0.12 * side, pz = hero.z + ux * 0.12 * side;
+          if (!onIce(px, pz)) { const i = next; next = (next + 1) % PRINTS; n = Math.min(PRINTS, n + 1); m.count = n;
+            o.position.set(px, 0.025, pz); o.rotation.set(0, Math.atan2(ux, uz) + Math.PI, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.instanceMatrix.needsUpdate = true;
+            born[i] = t0; m.setColorAt(i, col.setScalar(1)); m.instanceColor.needsUpdate = true; } } }
+    }
+    if ((fade -= dt) > 0 || !n) return; fade = 0.25;   // the fading, four times a second
+    let any = false; for (let i = 0; i < n; i++) { const k = Math.min(1, (t0 - born[i]) / PRINT_LIFE); m.setColorAt(i, col.setScalar(1 - k * k)); if (k < 1) any = true; }
+    m.instanceColor.needsUpdate = true; if (!any) { n = 0; next = 0; m.count = 0; }   // all gone: start the pool again
+  };
+}
 export function buildGlacier(out, G = GLACIER) {
   const g = new THREE.Group(); g.name = G.key; const B = G.bounds, uTime = out.uTime || { value: 0 }, inGlacier = G.inside, place = placeIn(G), Z = G.key;
   const T = terrain(G);
@@ -420,7 +460,8 @@ export function buildGlacier(out, G = GLACIER) {
     pools.push({ x: fx, z: fz, r: 4.5, col: [0.32, 0.15, 0.05], flick: 1 });
     camp = new THREE.PointLight(0xff9548, 8, 11, 1.8); camp.position.set(fx, 1.2, fz); g.add(camp);
   }
-  { let t = 0; g.userData.tick = dt => { t += dt; if (camp) camp.intensity = 8 * (1 - 0.13 * Math.sin(t * 9) * Math.sin(t * 5.3) - 0.06 * Math.sin(t * 23)); }; }   // src/main.js calls it while you're here
+  const prints = DT ? footprints(G, g) : null;
+  { let t = 0; g.userData.tick = (dt, at, hero) => { t += dt; if (camp) camp.intensity = 8 * (1 - 0.13 * Math.sin(t * 9) * Math.sin(t * 5.3) - 0.06 * Math.sin(t * 23)); prints?.(dt, hero); }; }   // src/main.js calls it while you're here
   // light pooled under the glowing crystals, and the daylight at the Ice Gate (half as strong since 19 Nov 2026: with the
   // dimmer sky light they read as loud discs)
   for (const q of pools) if (q.flick === 0) q.col = q.col.map(v => v * 0.5);

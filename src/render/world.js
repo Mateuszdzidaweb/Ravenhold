@@ -171,10 +171,11 @@ export function buildWorld(T, shared) {
 
   const groundMat = std({ map: T.grass.map, roughness: 0.95 });
   groundMat.onBeforeCompile = s => {
+    groundMat.userData.shader = s;
     Object.assign(s.uniforms, { tCob: { value: T.cobble.map }, tDirt: { value: T.dirt.map }, tSplat: { value: splat }, tCobB: { value: T.cobble.bump }, tCobN: { value: T.cobble.normal }, tDirtN: { value: T.dirt.normal }, uNS: { value: NM ? 1.0 : 0.0 }, uCS: { value: THEME.cobbleScale || (NM ? 4.6 : 3.2) }, uMacro: { value: NM ? 1.0 : 0.0 }, uDark: { value: DARK ? 1.0 : 0.0 }, uPhoto: { value: T.meadowP ? 1.0 : 0.0 }, tMead: { value: T.meadowP?.map || T.grass.map }, tMeadN: { value: T.meadowP?.normal || T.dirt.normal }, tTrack: { value: T.trackP?.map || T.dirt.map }, tTrackN: { value: T.trackP?.normal || T.dirt.normal }, tMeadR: { value: T.meadowP?.arm || T.dirt.map }, tTrackR: { value: T.trackP?.arm || T.dirt.map }, tCobR: { value: T.cobble.arm || T.dirt.map }, uArm: { value: T.meadowP?.arm && T.trackP?.arm && T.cobble.arm ? 1.0 : 0.0 },
-      uMin: { value: new THREE.Vector2(G.minX, G.minZ) }, uSize: { value: new THREE.Vector2(G.sx, G.sz) } });
+      uPudT: { value: 0.81 }, uMin: { value: new THREE.Vector2(G.minX, G.minZ) }, uSize: { value: new THREE.Vector2(G.sx, G.sz) } });
     s.vertexShader = 'varying vec3 vWP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(position,1.0)).xyz;');
-    s.fragmentShader = 'varying vec3 vWP; uniform sampler2D tCob, tDirt, tSplat, tCobB, tCobN, tDirtN, tMead, tMeadN, tTrack, tTrackN, tMeadR, tTrackR, tCobR; uniform vec2 uMin, uSize; uniform float uNS, uCS, uMacro, uDark, uPhoto, uArm; float gCw, gDw, gPud, gJt; vec2 gRutG;\n' + s.fragmentShader
+    s.fragmentShader = 'varying vec3 vWP; uniform sampler2D tCob, tDirt, tSplat, tCobB, tCobN, tDirtN, tMead, tMeadN, tTrack, tTrackN, tMeadR, tTrackR, tCobR; uniform vec2 uMin, uSize; uniform float uNS, uCS, uMacro, uDark, uPhoto, uArm, uPudT; float gCw, gDw, gPud, gJt; vec2 gRutG;\nfloat gpH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nfloat gpN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gpH(i), gpH(i + vec2(1, 0)), f.x), mix(gpH(i + vec2(0, 1)), gpH(i + vec2(1, 1)), f.x), f.y); }\n' + s.fragmentShader
       .replace('#include <map_fragment>', `
         vec2 wuv = vWP.xz;
         vec3 grass = texture2D(map, wuv / 7.0).rgb;
@@ -228,6 +229,10 @@ export function buildWorld(T, shared) {
           gRutG = vec2(texture2D(tSplat, suv + e.xy).b - texture2D(tSplat, suv - e.xy).b, texture2D(tSplat, suv + e.yx).b - texture2D(tSplat, suv - e.yx).b) * dw;
           float hol = texture2D(tDirt, wuv / 11.0 + 0.4).r * 0.6 + texture2D(tDirt, wuv / 4.3 + 0.2).r * 0.4;
           pud = smoothstep(0.55, 0.62, hol * 0.85 + rut * 0.32) * max(dw, cw * (1.0 - h) * 1.3);
+          // (5 Dec 2026, the user: puddles on the cobbles) shallow puddles in dips of the paving: the water fills the joints first,
+          // then covers the lower stones, the higher ones standing out of it; scattered patches a metre or two across
+          if (cw > 0.001) { float hc = gpN(mat2(0.8, -0.6, 0.6, 0.8) * wuv / 2.4);   // smooth noise, one octave (two were about 0.6 ms of GPU time in town: 5 Dec 2026); the stones' own height breaks the edges
+            pud = max(pud, smoothstep(0.0, 0.04, hc - uPudT + (0.45 - h) * 0.25) * cw * 0.92); }
           dirtC *= mix(vec3(1.08, 0.94, 0.78), vec3(0.85, 0.78, 0.68), smoothstep(0.3, 0.7, m2));   // brown, muddy track
         }
         vec3 col = mix(grass, dirtC * (1.0 - rut * 0.6), dw);
@@ -322,17 +327,21 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     water.rotation.x = -PI / 2; water.position.set(QUAY_X - 70, -0.7, 0); water.receiveShadow = true; town.add(water); out.water = water;
     const bed = new THREE.Mesh(new THREE.PlaneGeometry(140, 340), std({ color: 0x0c2026, roughness: 1 })); bed.rotation.x = -PI / 2; bed.position.set(QUAY_X - 70, -2.4, 0); town.add(bed);
     const b = new Batch();
-    // Dark fantasy (5 Dec 2026): the quay wall's face wet and dark where the water laps it, green slime just above the waterline
-    let quayMat = M.stone; if (DARK) { quayMat = M.stone.clone(); quayMat.onBeforeCompile = sh => {
+    // Dark fantasy (5 Dec 2026): wet and dark where the water laps it, green slime just above the waterline: the quay wall's face,
+    // and (5 Dec 2026, the user: the waterline on the pier posts and ship hulls) the pier's poles, the ships' and rowboats' hulls.
+    // wetLine(m): a copy of m with that in its shader (one copy per material)
+    const WET = new Map(), wetLine = m => { if (!DARK) return m; if (WET.has(m)) return WET.get(m); const c = m.clone(); c.onBeforeCompile = sh => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQw;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vQw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vQw;')
         .replace('#include <color_fragment>', `#include <color_fragment>
-  { float wl = -0.7 + 0.12 * sin(vQw.z * 0.9) * sin(vQw.z * 0.37 + 1.3);   // the waterline, a little uneven
-    float wet = 1.0 - smoothstep(wl + 0.15, wl + 0.75, vQw.y), slime = smoothstep(wl - 0.1, wl + 0.05, vQw.y) * (1.0 - smoothstep(wl + 0.12, wl + 0.4, vQw.y));
+  if (vQw.y < -0.44) { float h = vQw.x + vQw.z, wl = -0.7 + 0.12 * sin(h * 0.9) * sin(h * 0.37 + 1.3);   // the waterline, a little uneven
+    float wet = 1.0 - smoothstep(wl + 0.05, wl + 0.45, vQw.y), slime = smoothstep(wl - 0.1, wl + 0.05, vQw.y) * (1.0 - smoothstep(wl + 0.12, wl + 0.4, vQw.y)), dry = 1.0 - smoothstep(-0.52, -0.44, vQw.y);   // (dry above -0.44 m: the pier's deck is at -0.38)
+    wet *= dry; slime *= dry;
     diffuseColor.rgb *= mix(vec3(1.0), vec3(0.55, 0.55, 0.52), wet); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.75, 0.42), slime * 0.85); gQw = wet; }`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.35, gQw);')
         .replace('void main() {', 'float gQw = 0.0;\nvoid main() {'); };
-      quayMat.customProgramCacheKey = () => 'quayWet'; }
+      c.customProgramCacheKey = () => 'wetLine'; WET.set(m, c); return c; };
+    const quayMat = wetLine(M.stone);
     b.add(quayMat, boxGeo(1.2, 2.6, 120, 3), QUAY_X - 0.6, -1.25, 0);
     // bollards
     for (let z = -28; z <= 28; z += 7) b.add(M.iron, new THREE.CylinderGeometry(0.16, 0.2, 0.6, 10), QUAY_X + 0.4, 0.3, z);
@@ -346,13 +355,13 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     pb.add(M.woodDark, boxGeo(pw, 0.2, 0.2, 2), pcx, -0.1, PIER.minZ + 0.1); pb.add(M.woodDark, boxGeo(pw, 0.2, 0.2, 2), pcx, -0.1, PIER.maxZ - 0.1);
     if (SCAN_PIER) {   // Poly Haven's modular_wooden_pier (CC0): one section (planks on poles) repeated along the pier, turned to run out from the quay
       const sec = SCAN_PIER, L = sec[0].size.z, n = Math.ceil(pw / (L * 0.75)), w = pd / sec[0].size.x;   // (overlapping a quarter: one section's planks stop short of its ends)
-      for (let i = 0; i < n; i++) for (const p of sec) b.add(phMat(p.mat), p.geo, PIER.minX + L / 2 + i * (pw - L) / (n - 1), 0.12 - p.size.y + i * 0.004, pcz, 0, PI / 2 + (i % 2) * PI, 0, w, 1, 1);
+      for (let i = 0; i < n; i++) for (const p of sec) b.add(wetLine(phMat(p.mat)), p.geo, PIER.minX + L / 2 + i * (pw - L) / (n - 1), 0.12 - p.size.y + i * 0.004, pcz, 0, PI / 2 + (i % 2) * PI, 0, w, 1, 1);
     }
     // rowboats
     const hull = new THREE.SphereGeometry(1, 18, 8, 0, PI * 2, PI / 2, PI / 2);
     for (const [x, z, r] of [[-42, 4.6, 0.1], [-44.5, 11.2, -0.15], [-39, -6, 0.4]]) {
       const lift = DARK ? 0.22 : 0;   // (Dark fantasy, 4 Dec 2026: with the water showing, only the seats stood out of it)
-      b.add(M.woodDark, hull, x, -0.45 + lift, z, 0, PI / 2 + r, 0, 0.75, 0.45, 2.2);
+      b.add(wetLine(M.woodDark), hull, x, -0.45 + lift, z, 0, PI / 2 + r, 0, 0.75, 0.45, 2.2);
       b.add(M.wood, boxGeo(1.3, 0.06, 0.25), x, -0.55 + lift, z, 0, r);
     }
     // the harbour's rocks (4 Dec 2026, the user: more Poly Haven nature models; Dark fantasy): scanned coast rocks (CC0) breaking the
@@ -366,7 +375,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       const y = -0.7 - hull.geo.boundingBox.max.y * 0.3;
       for (const p of parts) { let m = phMat(p.mat);
         if (/sails/.test(p.mat.name)) { if (!sailMat.has(m)) { const c = m.clone(); c.transparent = false; c.alphaTest = 0.5; c.depthWrite = true; c.side = THREE.DoubleSide; sailMat.set(m, c); } m = sailMat.get(m); }
-        b.add(m, p.geo, x, y, z, 0, PI / 2, 0, 1, 1, 1); } }
+        b.add(/sails/.test(p.mat.name) ? m : wetLine(m), p.geo, x, y, z, 0, PI / 2, 0, 1, 1, 1); } }
     const shipAt = SHIPS.map(([id, x, z]) => [x, z, P[id][0].size.x / 2 + 1, P[id][0].size.z / 2 + 1]);   // (length along z once turned, beam along x)
     if (P.coast_rocks_05) { let hs = 9157; const hr = () => ((hs = (hs * 16807) % 2147483647) - 1) / 2147483646, hrr = (a, b) => a + hr() * (b - a);
       const wet = new Map(), wetMat = m => { if (!wet.has(m)) { const c = phMat(m).clone(); c.color.multiplyScalar(0.62); wet.set(m, c); } return wet.get(m); };

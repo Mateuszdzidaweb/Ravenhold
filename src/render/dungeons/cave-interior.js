@@ -51,13 +51,17 @@ uniform sampler2D uCry; uniform sampler2D uCryN; uniform sampler2D uMask; float 
 }
 // rock with the photographed scan projected from three sides (the boulders have no UVs), greyed and tinted by the
 // material's colour and each boulder's own
-function scanRockMat(hex, P, key) {
+// wet: (Dark fantasy, 5 Dec 2026, the user: wet rock near the cave torches and lake) the rocks round the lake and beside the torches
+// are damp: darker, with runnels of seeping water down them, wetter at the foot, that glint where a torch's light falls on them
+// (the walls are matte, so the glint is the light's own diffuse share added again on the wet streaks: no specular, no new light).
+// How wet each rock is comes per instance (aWet, worked out once when the cave is built), so no per-pixel search for the lake or torches
+function scanRockMat(hex, P, key, wet = false) {
   const m = new THREE.MeshLambertMaterial({ color: hex, flatShading: true });   // matte, like the floor
   if (!P) return m;
   m.onBeforeCompile = sh => {
     sh.uniforms.uRock = { value: P.map };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;' + (wet ? ' attribute float aWet; varying float vWet;' : ''))
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${wet ? '\n  vWet = aWet;' : ''}
   { mat4 mm = modelMatrix;
   #ifdef USE_INSTANCING
     mm = mm * instanceMatrix;
@@ -66,9 +70,16 @@ function scanRockMat(hex, P, key) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRock; varying vec3 vWp; varying vec3 vWn;')
       .replace('#include <map_fragment>', `{ vec3 w = pow(abs(normalize(vWn)), vec3(4.0)); w /= w.x + w.y + w.z; vec3 q = vWp / ${TILE_ROCK.toFixed(2)};
   vec3 c = texture2D(uRock, q.zy).rgb * w.x + texture2D(uRock, q.xz).rgb * w.y + texture2D(uRock, q.xy).rgb * w.z;
-  diffuseColor.rgb *= mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 0.2) * 6.4; }`);
+  diffuseColor.rgb *= mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 0.2) * 6.4; }` + (wet ? `
+  if (vWet > 0.01) { float run = smoothstep(0.5, 0.85, sin(vWp.x * 6.1 + vWp.z * 4.7 + sin(vWp.y * 1.9 + vWp.x * 2.3) * 1.4) * 0.5 + 0.5);   // runnels down the rock
+    float foot = 1.0 - smoothstep(0.1, 0.8, vWp.y);   // wetter at the foot
+    gWet = vWet * (0.55 + 0.45 * max(run, foot)); gGl = vWet * run;
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.68, 0.7, 0.72), gWet); }` : ''))
+      .replace('void main() {', wet ? 'float gWet = 0.0, gGl = 0.0;\nvoid main() {' : 'void main() {')
+      .replace('#include <opaque_fragment>', wet ? 'outgoingLight += reflectedLight.directDiffuse * gGl * 3.5;\n#include <opaque_fragment>' : '#include <opaque_fragment>');
+    if (wet) sh.fragmentShader = sh.fragmentShader.replace('varying vec3 vWp; varying vec3 vWn;', 'varying vec3 vWp; varying vec3 vWn; varying float vWet;');
   };
-  m.customProgramCacheKey = () => 'caveRock' + key;
+  m.customProgramCacheKey = () => 'caveRock' + key + (wet ? 'Wet' : '');
   return m;
 }
 // cut stone (coffins, the altar, plinths, brazier pillars; Dark fantasy, 4 Dec 2026): the crypt's blocks projected from three
@@ -108,6 +119,28 @@ function cryptMask(D) {
       const wg = g.createRadialGradient(px, py, 0, px, py, rr); wg.addColorStop(0, 'rgba(0,0,0,0.85)'); wg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = wg; g.fillRect(px - rr, py - rr, 2 * rr, 2 * rr); } }
   const t = new THREE.CanvasTexture(a); t.colorSpace = THREE.NoColorSpace; return t;
 }
+// cobwebs (Dark fantasy, 5 Dec 2026, the user: cobwebs in the catacomb and ossuary corners): one small canvas of a ragged orb web,
+// drawn once, on leaning planes against the walls (their tops resting on the rock, sagging out over the room), lit like the rock
+// so they show grey where a torch or crystal reaches and fade into the dark elsewhere. One instanced mesh for all of them
+let WEB_TEX = null;
+function webTexture() {
+  if (WEB_TEX) return WEB_TEX;
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), cx = S * 0.46, cy = S * 0.42, N = 13, sp = [];
+  g.strokeStyle = '#fff'; g.lineCap = 'round';
+  for (let i = 0; i < N; i++) { const a = i / N * TAU + R(-0.12, 0.12), L = S * R(0.38, 0.52); sp.push([a, L]);   // spokes, out to the frame
+    g.globalAlpha = R(0.6, 0.9); g.lineWidth = 1.4; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); g.stroke(); }
+  g.lineWidth = 1;
+  for (let k = 0; k < 15; k++) { const f = 0.08 + k * 0.062; g.beginPath(); let on = false;   // the spiral, sagging between spokes, torn in places
+    for (let i = 0; i <= N; i++) { const [a, L] = sp[i % N], [a2, L2] = sp[(i + 1) % N], b = a2 < a ? a2 + TAU : a2;
+      const p = [cx + Math.cos(a) * L * f, cy + Math.sin(a) * L * f], q = [cx + Math.cos(b) * L2 * f, cy + Math.sin(b) * L2 * f], m = (a + b) / 2, sag = 0.86;
+      if (Math.random() < 0.13) { on = false; continue; }
+      if (!on) { g.moveTo(...p); on = true; }
+      g.quadraticCurveTo(cx + Math.cos(m) * (L + L2) / 2 * f * sag, cy + Math.sin(m) * (L + L2) / 2 * f * sag, ...q); }
+    g.globalAlpha = R(0.45, 0.8); g.stroke(); }
+  g.globalAlpha = 0.35; for (let i = 0; i < 6; i++) { g.beginPath(); const x = R(0, S), y = R(0, S * 0.3); g.moveTo(x, y); g.quadraticCurveTo(R(0, S), R(S * 0.3, S * 0.8), R(0, S), R(S * 0.6, S)); g.stroke(); }   // loose strands hanging
+  WEB_TEX = new THREE.CanvasTexture(c); WEB_TEX.colorSpace = THREE.NoColorSpace; return WEB_TEX;
+}
+const WEB = new THREE.PlaneGeometry(1, 1).rotateX(-0.85).translate(0, 0, -0.15);   // leaning back, its top against the wall
 // bones and skulls in Dark fantasy (5 Dec 2026, the user: the crypt's bones and skulls shading). They were a plain rod and a plain
 // ball. Now a long bone swells into knobs at both ends (a lathe), and a skull is a cranium with a brow, cheeks and a jaw, its
 // eye sockets and nose hole shaded dark in the shader (from the shape's own position: no texture), both grimed underneath
@@ -235,7 +268,12 @@ export function buildCave(out, D = CAVE) {
     if (inCave(px, pz, -2.3)) walls.push({ x: px, y: R(0.4, 0.9), z: pz, sx: R(0.75, 1.15), sy: R(1.1, 1.9), sz: R(0.75, 1.15), ry: R(0, TAU) });
     else if (inCave(px, pz, -4.2) && Math.random() < 0.75) walls.push({ x: px, y: R(1.2, 2.2), z: pz, sx: R(1.3, 2.0), sy: R(2.0, 3.4), sz: R(1.3, 2.0), ry: R(0, TAU) });
   }
-  const wallMat = scanRockMat(0x7a7068, DT.caveWall || P.rockP, 'w'); chunkedRocks(walls, wallMat, g);
+  // torches: beside the far end of every tunnel, against its wall
+  const torches = D.tunnels.map(t => { const dx = t.x2 - t.x1, dz = t.z2 - t.z1, L = Math.hypot(dx, dz), side = t.w / 2 - 0.35; return [t.x2 - dx / L * 1.2 - dz / L * side, t.z2 - dz / L * 1.2 + dx / L * side]; });
+  const WETR = THEME.id === 'dark' && (DT.caveWall || P.rockP), lake = room('lake'), sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const wetOf = r => { let w = lake ? 1 - sm(lake.r * 0.8, lake.r + 3.5, Math.hypot(r.x - lake.x, r.z - lake.z)) : 0;
+    for (const [x, z] of torches) w = Math.max(w, 0.85 * (1 - sm(1.5, 4.5, Math.hypot(r.x - x, r.z - z)))); return w; };
+  const wallMat = scanRockMat(0x7a7068, DT.caveWall || P.rockP, 'w', !!WETR);
   // stalagmites and fallen rocks inside the chambers, kept off the middle so they don't block fights
   const stal = [], small = [];
   for (const r of D.rooms) {
@@ -247,7 +285,8 @@ export function buildCave(out, D = CAVE) {
       small.push({ x, y: 0.08, z, sx: R(0.12, 0.35), sy: R(0.08, 0.2), sz: R(0.12, 0.35), ry: R(0, TAU) }); }
   }
   g.add(many(STALAG, scanRockMat(0x8a7e70, DT.caveWall || P.rockP, 's'), stal));
-  g.add(rocks(small, wallMat));
+  if (WETR) for (const r of walls.concat(small)) r.wet = wetOf(r);
+  chunkedRocks(walls, wallMat, g); g.add(rocks(small, wallMat));
   const pools = [];   // light on the floor, filled in as things are placed
   // glowing crystals: two clusters against the wall of every chamber (blue and violet); their light is the bloom and a pool
   const cry = [], cols = [];
@@ -261,8 +300,6 @@ export function buildCave(out, D = CAVE) {
     cm.customProgramCacheKey = () => 'caveCrystal';
     const m = many(new THREE.OctahedronGeometry(0.5, 0).scale(0.35, 1.6, 0.35).translate(0, 0.6, 0), cm, cry, false), c = new THREE.Color();
     cols.forEach((col, i) => m.setColorAt(i, c.set(col).multiplyScalar(1.5))); g.add(m); }
-  // torches: beside the far end of every tunnel, against its wall
-  const torches = D.tunnels.map(t => { const dx = t.x2 - t.x1, dz = t.z2 - t.z1, L = Math.hypot(dx, dz), side = t.w / 2 - 0.35; return [t.x2 - dx / L * 1.2 - dz / L * side, t.z2 - dz / L * 1.2 + dx / L * side]; });
   const fire = (x, z, y, rate, scale, pool = 5.5, light = 7) => { out.emitters.push({ type: 'fire', zone: Z, pos: new THREE.Vector3(x, y, z), rate, scale }); pools.push({ x, z, r: pool, col: [0.3, 0.14, 0.04], flick: 1 });
     if (light) lightSrc.push({ x, y: y + 0.3, z, col: 0xff9348, i: light * 1.4, dist: pool * 2.9, flick: 1 }); };
   for (const [x, z] of torches) fire(x, z, 1.65, 22, 0.5, 4.8);
@@ -282,6 +319,12 @@ export function buildCave(out, D = CAVE) {
   const ca = room('catacomb');
   if (ca) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.3, x = ca.x + Math.cos(a) * ca.r * 0.78, z = ca.z + Math.sin(a) * ca.r * 0.78; props.stone.push({ x, y: 0.35, z, sx: 0.9, sy: 0.7, sz: 2.1, ry: -a + Math.PI / 2 }); }
   if (ca) for (let i = 0; i < 26; i++) { const a = R(0, TAU), d = R(1, ca.r * 0.8); props.skull.push({ x: ca.x + Math.cos(a) * d, y: 0.1, z: ca.z + Math.sin(a) * d, s: R(0.8, 1.1), ry: R(0, TAU) }); }
+  // cobwebs in the catacomb and the ossuary: against the wall all round, none across a tunnel's mouth
+  if (THEME.id === 'dark') { const webs = [];
+    for (const r of [ca, room('ossuary')]) if (r) for (let i = 0, n = 0; i < 40 && n < 9; i++) { const a = R(0, TAU), d = r.r * 0.9, x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d;
+      if (!inCave(x, z, 0.2) || inCave(r.x + Math.cos(a) * (r.r + 1.6), r.z + Math.sin(a) * (r.r + 1.6), 0)) continue;   // on open floor, the wall just behind (not a tunnel)
+      const s = R(1.1, 1.8); webs.push({ x, y: R(1.0, 1.6), z, sx: s, sy: s * R(0.8, 1.1), sz: s, ry: Math.atan2(r.x - x, r.z - z) + R(-0.3, 0.3) }); n++; }
+    if (webs.length) g.add(many(WEB, new THREE.MeshLambertMaterial({ color: 0xd0ccc0, emissive: 0x1c1b18, alphaMap: webTexture(), transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }), webs, false)); }
   // ---- the mine: rails through it and the tunnels either side, timber props on the walls, a cart, lanterns
   const mi = room('mine'), rail = [];
   const railPath = !mi ? [] : D.tunnels.filter(t => Math.hypot(t.x1 - mi.x, t.z1 - mi.z) < mi.r + 3 || Math.hypot(t.x2 - mi.x, t.z2 - mi.z) < mi.r + 3);   // the tunnels either side of the mine
