@@ -19,7 +19,7 @@ const KIT_VARIANT = {
   smithy: { roof: 'roof3' },                        // ochre tiles
   houseC: { roof: 'roof2', plaster: 'brick' },      // brick between the beams
   houseD: { roof: 'roof3', plaster: 'brick' },      // a brick house
-  houseE: { roof: 'thatch' },                       // the poor house: thatch
+  houseE: { roof: 'thatch', plaster: 'planks' },   // the poor house: a wooden cottage, boards between the beams under thatch
   houseF: { roof: 'roof2' },
   houseG: { roof: 'roof3' },
 };

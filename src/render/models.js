@@ -42,7 +42,8 @@ function kitShader(m, key) {
 // a building asks for it. Their colours are the scans' own: no per-building tint
 const KIT_SCALE = { roof: 3.0, plaster: 2.0, stone: 2.5 };
 const KIT_VAR = { roof2: { surf: 'roof', size: 3.2, ao: 0.5, ns: 1.6 }, roof3: { surf: 'roof', size: 3.2, ao: 0.45, ns: 1.6 },   // (tiles shown a little over real size, like the kit's own roof_09)
-  thatch: { surf: 'roof', size: 2.2, ao: 0.8, ns: 2.0 }, brick: { surf: 'plaster', size: 2.0, ao: 0.6, ns: 1.2 }, brick2: { surf: 'stone', size: 1.5, ao: 0.35, ns: 1.2 } };
+  thatch: { surf: 'roof', size: 2.2, ao: 0.8, ns: 2.0 }, brick: { surf: 'plaster', size: 2.0, ao: 0.6, ns: 1.2 }, brick2: { surf: 'stone', size: 1.5, ao: 0.35, ns: 1.2 },
+  planks: { surf: 'plaster', size: 1.8, ao: 0.7, ns: 1.5 } };
 const varTex = new Map();
 export function kitVariant(src, key) {
   const V = KIT_VAR[key]; if (!V) return null;
