@@ -4,13 +4,25 @@ import { Batch, boxGeo, gableGeo } from './builder.js';
 import { GLACIER, DUNGEONS } from '../../shared/dungeon.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { textTexture } from './textures.js';
-import { propInstance, MODELS } from './models.js';
+import { propInstance, MODELS, kitVariant } from './models.js';
 import { THEME } from '../theme.js';
 import { makeGrass, makeTree, treeMaterials, phTreeMaterials, natureSeed, natureState, makeBushes } from './nature.js';
 import {
   ZONES, BUILDINGS, PORTALS, WALLS, WALL_THICK, WALL_HEIGHT, TOWERS, QUAY_X, STREETS, DIRT_PATHS, PIER, PROPS, DECOR, REGIONS, ENEMY_SPAWNS, STASH, HOME_PROPS, VENDORS,
 } from '../../shared/world.js';
 import { roadSegs, roadPath, segBox, straight, onRoad as nearRoad } from '../../shared/roads.js';
+// roof and wall variants per building (5 Dec 2026, the user: roof textures and brick walls for some variation; Dark fantasy's
+// building kit only): kit material name -> variant (src/render/models.js kitVariant, tools/building_variants.py). The rest keep
+// the kit's clay tiles (tinted per building), plaster and rubble stone
+const KIT_VARIANT = {
+  warehouse: { roof: 'roof2', stone: 'brick2' },   // mossy dark tiles, rough red brick
+  smithy: { roof: 'roof3' },                        // ochre tiles
+  houseC: { roof: 'roof2', plaster: 'brick' },      // brick between the beams
+  houseD: { roof: 'roof3', plaster: 'brick' },      // a brick house
+  houseE: { roof: 'thatch' },                       // the poor house: thatch
+  houseF: { roof: 'roof2' },
+  houseG: { roof: 'roof3' },
+};
 
 const PI = Math.PI;
 const std = o => new THREE.MeshStandardMaterial(o);
@@ -471,9 +483,10 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       kitNode.traverse(o => {
         if (!o.isMesh) return;
         const src = o.material; if (!own.has(src)) {
-          const m = src.clone(); m.onBeforeCompile = src.onBeforeCompile; m.customProgramCacheKey = src.customProgramCacheKey;   // (the kit's shader, src/render/models.js)
-          if (src.name === 'roof') m.color.copy(roofTint);
-          if (src.name === 'plaster') m.color.copy(plasterTint);
+          const vk = KIT_VARIANT[bd.id]?.[src.name], m = (vk && kitVariant(src, vk)) || src.clone();
+          if (!vk) { m.onBeforeCompile = src.onBeforeCompile; m.customProgramCacheKey = src.customProgramCacheKey; }   // (the kit's shader, src/render/models.js)
+          if (src.name === 'roof' && !vk) m.color.copy(roofTint);
+          if (src.name === 'plaster' && !vk) m.color.copy(plasterTint);
           if (src.name === 'glassLit') { m.emissive = new THREE.Color(0xffa040); m.emissiveIntensity = 0; out.windowMats.push(m); }
           own.set(src, m);
         }

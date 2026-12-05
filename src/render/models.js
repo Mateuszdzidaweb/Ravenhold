@@ -36,6 +36,27 @@ function kitShader(m, key) {
   };
   m.customProgramCacheKey = () => 'kit-' + key;
 }
+// Roof and wall variants (5 Dec 2026, the user: roof textures and brick walls for some variation; tools/building_variants.py):
+// a building's own copy of a kit material wearing another Poly Haven scan, at about the scan's real size (the kit's UVs run one
+// unit per SCALE metres of its own surface). 1024 px on every preset; each variant's three maps are loaded once, the first time
+// a building asks for it. Their colours are the scans' own: no per-building tint
+const KIT_SCALE = { roof: 3.0, plaster: 2.0, stone: 2.5 };
+const KIT_VAR = { roof2: { surf: 'roof', size: 3.2, ao: 0.5, ns: 1.6 }, roof3: { surf: 'roof', size: 3.2, ao: 0.45, ns: 1.6 },   // (tiles shown a little over real size, like the kit's own roof_09)
+  thatch: { surf: 'roof', size: 2.2, ao: 0.8, ns: 2.0 }, brick: { surf: 'plaster', size: 2.0, ao: 0.6, ns: 1.2 }, brick2: { surf: 'stone', size: 1.5, ao: 0.35, ns: 1.2 } };
+const varTex = new Map();
+export function kitVariant(src, key) {
+  const V = KIT_VAR[key]; if (!V) return null;
+  let T = varTex.get(key);
+  if (!T) { const tl = new THREE.TextureLoader(), r = KIT_SCALE[V.surf] / V.size, like = src.map;
+    const ld = (f, srgb) => { const t = tl.load(`/img/buildings/${key}_${f}.webp`); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.channel = like?.channel ?? 0; t.repeat.set(r * (like?.repeat.x ?? 1), r * (like?.repeat.y ?? 1)); return t; };
+    T = { c: ld('c', true), n: ld('n'), arm: ld('arm') }; varTex.set(key, T); }
+  const m = src.clone(); m.name = src.name + ':' + key;
+  m.map = T.c; m.normalMap = T.n; m.aoMap = T.arm; m.roughnessMap = T.arm; m.roughness = 1; m.aoMapIntensity = V.ao; m.color.set(0xffffff);
+  m.normalScale.set(Math.sign(src.normalScale.x || 1) * V.ns, Math.sign(src.normalScale.y || 1) * V.ns);
+  kitShader(m, V.surf === 'roof' ? 'roof' : 'stone');   // (brick: damp at the foot like the other walls, no limewash stains)
+  return m;
+}
 async function upgradeKit(scene) {
   let HI = false; try { HI = localStorage.getItem('rh-gfx') === 'high'; } catch {}
   const mats = new Map(); scene.traverse(o => { if (o.isMesh && KIT_SURF[o.material.name]) mats.set(o.material.name, o.material); });
