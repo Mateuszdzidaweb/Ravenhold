@@ -8,6 +8,15 @@
 #   brick   medieval_red_brick   old uneven red brick (the infill between a timber house's beams, instead of plaster)
 #   brick2  castle_brick_02_red  rough, broken red brick (a stone building's walls, instead of rubble)
 #   planks  weathered_plank_siding  dark overlapping boards (a wooden cottage, instead of plaster; added 5 Dec 2026, the user: a wooden building)
+# and (5 Dec 2026, the user: more with the textures, all of them step by step):
+#   ashlar  medieval_blocks_03   grey dressed stone blocks (the town hall, instead of rubble)
+#   paint   green_rough_planks   faded, peeling green paint (some houses' shutters and doors)
+#   cracked damaged_plaster      plaster fallen away to the brick in patches (houseA)
+#   slate2  roof_slates_03       a cooler, finer slate (the tower, so it doesn't match the hall)
+#   fort    old_stone_wall       large fortress stones (the town walls, towers and gate; src/render/world.js)
+#   flags   monastery_stone_floor  big irregular flagstones (the market square; the ground shader). The ground shader has room
+#           for one more texture only (16 units, 14 used and the sun's shadow), so this one is flags_ch.webp: colour in RGB and in A
+#           a height from the scan's ambient occlusion (the joints low), from which the shader works out the relief
 # Unlike the kit's roof and plaster (graded neutral and tinted per building), these keep their own colour: graded to the
 # brightness and saturation they're shown at. 1024 px on every preset (memory: 2048 px would be about four times as much):
 #   public/img/buildings/<key>_c.webp, <key>_n.webp, <key>_arm.webp   (colour, normal, R ambient occlusion / G roughness)
@@ -20,7 +29,13 @@ VAR = {'roof2': ('roof_07', 0.22, 0.9, (1.0, 0.95, 0.88)),
        'thatch': ('thatch_roof_angled', 0.24, 1.0, (1.12, 0.98, 0.78)),
        'brick': ('medieval_red_brick', 0.28, 0.75, (1.0, 0.93, 0.88)),
        'brick2': ('castle_brick_02_red', 0.3, 0.7, (1.0, 0.94, 0.9)),
-       'planks': ('weathered_plank_siding', 0.26, 0.8, (1.0, 0.95, 0.9))}
+       'planks': ('weathered_plank_siding', 0.26, 0.8, (1.0, 0.95, 0.9)),
+       'ashlar': ('medieval_blocks_03', 0.4, 0.55, (1.0, 0.97, 0.93)),
+       'paint': ('green_rough_planks', 0.3, 0.7, (0.98, 1.0, 0.96)),
+       'cracked': ('damaged_plaster', 0.58, 0.55, (1.0, 0.97, 0.92)),
+       'slate2': ('roof_slates_03', 0.3, 0.5, (0.95, 0.98, 1.04)),
+       'fort': ('old_stone_wall', 0.42, 0.7, (1.0, 0.97, 0.92)),
+       'flags': ('monastery_stone_floor', 0.34, 0.7, (1.0, 0.97, 0.93))}
 D, OUT = sys.argv[1], f'{sys.argv[2]}/img/buildings'
 os.makedirs(OUT, exist_ok=True)
 for key, (scan, target, sat, cast) in VAR.items():
@@ -31,6 +46,10 @@ for key, (scan, target, sat, cast) in VAR.items():
     for _ in range(4):   # scale until the sRGB mean brightness hits the target
         m = ((lin ** (1 / 2.2)) * [0.2126, 0.7152, 0.0722]).sum(-1).mean(); lin = np.clip(lin * (target / m) ** 2.2, 0, 1)
     img = Image.fromarray((np.clip(lin ** (1 / 2.2), 0, 1) * 255 + 0.5).astype(np.uint8)).resize((1024, 1024), Image.LANCZOS)
+    if key == 'flags':
+        ao = Image.open(f'{D}/{scan}_arm_2k.jpg').convert('RGB').resize((1024, 1024), Image.LANCZOS).split()[0]
+        Image.merge('RGBA', (*img.split(), ao)).save(f'{OUT}/flags_ch.webp', 'WEBP', quality=88, method=6, exact=True)
+        print(key, scan, 'mean', round(float(np.asarray(img).mean() / 255), 3)); continue
     img.save(f'{OUT}/{key}_c.webp', 'WEBP', quality=86, method=6)
     Image.open(f'{D}/{scan}_nor_gl_2k.jpg').convert('RGB').resize((1024, 1024), Image.LANCZOS).save(f'{OUT}/{key}_n.webp', 'WEBP', quality=88, method=6)
     a = np.asarray(Image.open(f'{D}/{scan}_arm_2k.jpg').convert('RGB').resize((1024, 1024), Image.LANCZOS)).copy(); a[..., 2] = 0

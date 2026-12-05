@@ -87,6 +87,11 @@ export function makeTextures(opts = {}) {
     T.grassTufts = photo('/img/nature/grass_tufts.webp', true); T.grassTufts.wrapS = T.grassTufts.wrapT = THREE.ClampToEdgeWrapping;   // photographed tufts (tools/grass_atlas.py)
     // the town walls, towers and other code-built stonework: the building kit's wall scan (castle_wall_slates, tools/building_textures_2k.py; 3 Dec 2026)
     T.stoneP = { map: photo(`/img/buildings/stone_c${S2}.webp`, true), normal: photo(`/img/buildings/stone_n${S2}.webp`), arm: photo('/img/buildings/stone_arm.webp') };
+    // the town walls, towers and gate in larger fortress stones (old_stone_wall, a 2 m scan, 1024 px; tools/building_variants.py; 5 Dec 2026,
+    // the user: more with the textures): their boxes' UVs run a unit per 3 m, so 1.25 repeats lay it about 1.2x its real size like the kit's stone
+    T.fortP = { map: photo('/img/buildings/fort_c.webp', true), normal: photo('/img/buildings/fort_n.webp'), arm: photo('/img/buildings/fort_arm.webp') };
+    for (const t of Object.values(T.fortP)) t.repeat.set(1.25, 1.25);
+    T.flagsP = photo('/img/buildings/flags_ch.webp', true);   // the market square's flagstones (monastery_stone_floor): colour, and in alpha a height (src/render/world.js's ground shader)
     for (const [k, f] of [['bushCards', 'bush_clusters'], ['fernCards', 'fern_fronds'], ['treeSprays', 'tree_sprays']]) { T[k] = photo(`/img/nature/${f}.webp`, true); T[k].wrapS = T[k].wrapT = THREE.ClampToEdgeWrapping; }   // tools/bush_atlas.py; tree_sprays: tools/tree_atlas.py (4 Dec 2026)
   }
   // cobblestone: rounded setts with dark mortar and moss in the joints

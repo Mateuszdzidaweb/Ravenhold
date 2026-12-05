@@ -40,10 +40,12 @@ function kitShader(m, key) {
 // a building's own copy of a kit material wearing another Poly Haven scan, at about the scan's real size (the kit's UVs run one
 // unit per SCALE metres of its own surface). 1024 px on every preset; each variant's three maps are loaded once, the first time
 // a building asks for it. Their colours are the scans' own: no per-building tint
-const KIT_SCALE = { roof: 3.0, plaster: 2.0, stone: 2.5 };
+const KIT_SCALE = { roof: 3.0, plaster: 2.0, stone: 2.5, wood: 1.6, slate: 2.4 };
 const KIT_VAR = { roof2: { surf: 'roof', size: 3.2, ao: 0.5, ns: 1.6 }, roof3: { surf: 'roof', size: 3.2, ao: 0.45, ns: 1.6 },   // (tiles shown a little over real size, like the kit's own roof_09)
   thatch: { surf: 'roof', size: 2.2, ao: 0.8, ns: 2.0 }, brick: { surf: 'plaster', size: 2.0, ao: 0.6, ns: 1.2 }, brick2: { surf: 'stone', size: 1.5, ao: 0.35, ns: 1.2 },
-  planks: { surf: 'plaster', size: 1.8, ao: 0.7, ns: 1.5 } };
+  planks: { surf: 'plaster', size: 1.8, ao: 0.7, ns: 1.5 },
+  ashlar: { surf: 'stone', size: 2.2, ao: 0.6, ns: 1.3 }, paint: { surf: 'wood', size: 1.5, ao: 0.6, ns: 1.2 },
+  cracked: { surf: 'plaster', size: 1.85, ao: 0.6, ns: 1.3 }, slate2: { surf: 'slate', size: 3.0, ao: 0.45, ns: 1.3 } };
 const varTex = new Map();
 export function kitVariant(src, key) {
   const V = KIT_VAR[key]; if (!V) return null;
@@ -55,7 +57,7 @@ export function kitVariant(src, key) {
   const m = src.clone(); m.name = src.name + ':' + key;
   m.map = T.c; m.normalMap = T.n; m.aoMap = T.arm; m.roughnessMap = T.arm; m.roughness = 1; m.aoMapIntensity = V.ao; m.color.set(0xffffff);
   m.normalScale.set(Math.sign(src.normalScale.x || 1) * V.ns, Math.sign(src.normalScale.y || 1) * V.ns);
-  kitShader(m, V.surf === 'roof' ? 'roof' : 'stone');   // (brick: damp at the foot like the other walls, no limewash stains)
+  kitShader(m, V.surf === 'roof' || V.surf === 'slate' ? V.surf : 'stone');   // (walls: damp at the foot like the others, no limewash stains)
   return m;
 }
 async function upgradeKit(scene) {

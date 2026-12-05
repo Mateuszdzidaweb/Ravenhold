@@ -15,13 +15,16 @@ import { roadSegs, roadPath, segBox, straight, onRoad as nearRoad } from '../../
 // building kit only): kit material name -> variant (src/render/models.js kitVariant, tools/building_variants.py). The rest keep
 // the kit's clay tiles (tinted per building), plaster and rubble stone
 const KIT_VARIANT = {
+  hall: { stone: 'ashlar' },                       // the town hall: dressed stone blocks, not rubble
+  tower: { slate: 'slate2' },                      // a cooler slate than the hall's
+  houseA: { plaster: 'cracked', wood: 'paint' },   // plaster fallen away to the brick; faded green shutters and door
   warehouse: { roof: 'roof2', stone: 'brick2' },   // mossy dark tiles, rough red brick
   smithy: { roof: 'roof3' },                        // ochre tiles
   houseC: { roof: 'roof2', plaster: 'brick' },      // brick between the beams
   houseD: { roof: 'roof3', plaster: 'brick' },      // a brick house
   houseE: { roof: 'thatch', plaster: 'planks' },   // the poor house: a wooden cottage, boards between the beams under thatch
-  houseF: { roof: 'roof2' },
-  houseG: { roof: 'roof3' },
+  houseF: { roof: 'roof2', wood: 'paint' },
+  houseG: { roof: 'roof3', wood: 'paint' },
 };
 
 const PI = Math.PI;
@@ -87,6 +90,7 @@ export function buildWorld(T, shared) {
     // Dark fantasy (3 Dec 2026, the user: the buildings could look better): the walls and towers in the buildings' photo stone, its AO and roughness
     stone: T.stoneP ? std({ map: T.stoneP.map, normalMap: T.stoneP.normal, normalScale: new THREE.Vector2(1.2, 1.2), aoMap: T.stoneP.arm, aoMapIntensity: 0.27, roughnessMap: T.stoneP.arm, roughness: 1, color: new THREE.Color(0.6, 0.56, 0.5) })   // (darker than the kit's: the wall tops face the sun)
       : std({ map: T.stone.map, ...surf(T.stone, 1.5, 1.2), roughness: 0.9, ...(THEME.world.stoneTint ? { color: THEME.world.stoneTint } : {}) }),
+    fort: T.fortP ? std({ map: T.fortP.map, normalMap: T.fortP.normal, normalScale: new THREE.Vector2(1.3, 1.3), aoMap: T.fortP.arm, aoMapIntensity: 0.6, roughnessMap: T.fortP.arm, roughness: 1, color: new THREE.Color(0.6, 0.56, 0.5) }) : null,   // the town walls' fortress stones (Dark fantasy)
     stoneDark: T.stoneP ? std({ map: T.stoneP.map, normalMap: T.stoneP.normal, normalScale: new THREE.Vector2(1.2, 1.2), aoMap: T.stoneP.arm, aoMapIntensity: 0.27, roughnessMap: T.stoneP.arm, roughness: 1, color: new THREE.Color(0.45, 0.42, 0.38) })
       : std({ map: T.stone.map, ...surf(T.stone, 1.5, 1.2), roughness: 0.92, color: 0x9a948a }),
     // (Dark fantasy: the planks scan with its normal and roughness, T.wood.photo; 4 Dec 2026)
@@ -184,10 +188,10 @@ export function buildWorld(T, shared) {
   const groundMat = std({ map: T.grass.map, roughness: 0.95 });
   groundMat.onBeforeCompile = s => {
     groundMat.userData.shader = s;
-    Object.assign(s.uniforms, { tCob: { value: T.cobble.map }, tDirt: { value: T.dirt.map }, tSplat: { value: splat }, tCobB: { value: T.cobble.bump }, tCobN: { value: T.cobble.normal }, tDirtN: { value: T.dirt.normal }, uNS: { value: NM ? 1.0 : 0.0 }, uCS: { value: THEME.cobbleScale || (NM ? 4.6 : 3.2) }, uMacro: { value: NM ? 1.0 : 0.0 }, uDark: { value: DARK ? 1.0 : 0.0 }, uPhoto: { value: T.meadowP ? 1.0 : 0.0 }, tMead: { value: T.meadowP?.map || T.grass.map }, tMeadN: { value: T.meadowP?.normal || T.dirt.normal }, tTrack: { value: T.trackP?.map || T.dirt.map }, tTrackN: { value: T.trackP?.normal || T.dirt.normal }, tMeadR: { value: T.meadowP?.arm || T.dirt.map }, tTrackR: { value: T.trackP?.arm || T.dirt.map }, tCobR: { value: T.cobble.arm || T.dirt.map }, uArm: { value: T.meadowP?.arm && T.trackP?.arm && T.cobble.arm ? 1.0 : 0.0 },
-      uPudT: { value: 0.81 }, uMin: { value: new THREE.Vector2(G.minX, G.minZ) }, uSize: { value: new THREE.Vector2(G.sx, G.sz) } });
+    Object.assign(s.uniforms, { tCob: { value: T.cobble.map }, tDirt: { value: T.dirt.map }, tSplat: { value: splat }, tCobB: { value: T.cobble.bump }, tCobN: { value: T.cobble.normal }, tDirtN: { value: DARK && T.flagsP ? T.flagsP : T.dirt.normal }, uNS: { value: NM ? 1.0 : 0.0 }, uCS: { value: THEME.cobbleScale || (NM ? 4.6 : 3.2) }, uMacro: { value: NM ? 1.0 : 0.0 }, uDark: { value: DARK ? 1.0 : 0.0 }, uPhoto: { value: T.meadowP ? 1.0 : 0.0 }, tMead: { value: T.meadowP?.map || T.grass.map }, tMeadN: { value: T.meadowP?.normal || T.dirt.normal }, tTrack: { value: T.trackP?.map || T.dirt.map }, tTrackN: { value: T.trackP?.normal || T.dirt.normal }, tMeadR: { value: T.meadowP?.arm || T.dirt.map }, tTrackR: { value: T.trackP?.arm || T.dirt.map }, tCobR: { value: T.cobble.arm || T.dirt.map }, uArm: { value: T.meadowP?.arm && T.trackP?.arm && T.cobble.arm ? 1.0 : 0.0 },
+      uPudT: { value: 0.81 }, uFlag: { value: DARK && T.flagsP ? 1 : 0 }, uMin: { value: new THREE.Vector2(G.minX, G.minZ) }, uSize: { value: new THREE.Vector2(G.sx, G.sz) } });
     s.vertexShader = 'varying vec3 vWP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(position,1.0)).xyz;');
-    s.fragmentShader = 'varying vec3 vWP; uniform sampler2D tCob, tDirt, tSplat, tCobB, tCobN, tDirtN, tMead, tMeadN, tTrack, tTrackN, tMeadR, tTrackR, tCobR; uniform vec2 uMin, uSize; uniform float uNS, uCS, uMacro, uDark, uPhoto, uArm, uPudT; float gCw, gDw, gPud, gJt; vec2 gRutG;\nfloat gpH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nfloat gpN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gpH(i), gpH(i + vec2(1, 0)), f.x), mix(gpH(i + vec2(0, 1)), gpH(i + vec2(1, 1)), f.x), f.y); }\n' + s.fragmentShader
+    s.fragmentShader = 'varying vec3 vWP; uniform sampler2D tCob, tDirt, tSplat, tCobB, tCobN, tDirtN, tMead, tMeadN, tTrack, tTrackN, tMeadR, tTrackR, tCobR; uniform vec2 uMin, uSize; uniform float uNS, uCS, uMacro, uDark, uPhoto, uArm, uPudT, uFlag; float gCw, gDw, gPud, gJt, gFl = 0.0; vec3 gFlN = vec3(0.0, 0.0, 1.0); vec2 gRutG;\nfloat gpH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nfloat gpN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gpH(i), gpH(i + vec2(1, 0)), f.x), mix(gpH(i + vec2(0, 1)), gpH(i + vec2(1, 1)), f.x), f.y); }\n' + s.fragmentShader
       .replace('#include <map_fragment>', `
         vec2 wuv = vWP.xz;
         vec3 grass = texture2D(map, wuv / 7.0).rgb;
@@ -234,6 +238,16 @@ export function buildWorld(T, shared) {
             gJt = jt * mix(0.55, 1.0, edgeF);
             cobC = mix(cobC, fill, gJt);
             if (uArm > 0.5) armC = texture2D(tCobR, wuv / uCS).rg;
+            // (5 Dec 2026, the user: more with the textures) the market square paved in big flagstones instead of cobbles, the cobbles
+            // creeping back in over its ragged edge; colour and a height (alpha) from one texture, the relief worked out from the height.
+            // The shader had no texture unit left (16, all used), so the flagstones take tDirtN's: with the photo scans the painted dirt's
+            // normals aren't used (the track scan's are)
+            if (uFlag > 0.5) { vec2 q = abs(wuv); gFl = 1.0 - smoothstep(8.2, 10.4, max(q.x, q.y) + (brk - 0.42) * 4.0); }
+            if (gFl > 0.001) { vec2 fu = wuv / 2.2; vec4 f = texture2D(tDirtN, fu); float e = 1.0 / 1024.0;
+              float hx = texture2D(tDirtN, fu + vec2(e, 0.0)).a - f.a, hz = texture2D(tDirtN, fu + vec2(0.0, e)).a - f.a;
+              gFlN = normalize(vec3(-hx * 18.0, -hz * 18.0, 1.0));
+              cobC = mix(cobC, f.rgb * mix(0.55, 0.8, f.a), gFl); h = mix(h, clamp(0.1 + f.a * 0.5, 0.0, 1.0), gFl); gJt *= 1.0 - gFl;
+              armC = mix(armC, vec2(mix(0.55, 1.0, f.a), 0.85), gFl); }
           }
           // wheel ruts and puddles that collect in them and in hollows of the road
           rut = sp.b * dw;
@@ -263,7 +277,8 @@ export function buildWorld(T, shared) {
       .replace('#include <normal_fragment_maps>', `
         if (uNS > 0.0) {
           vec3 nc = texture2D(tCobN, vWP.xz / uCS).xyz * 2.0 - 1.0;
-          vec3 nd = texture2D(tDirtN, vWP.xz / 5.0).xyz * 2.0 - 1.0;
+          if (gFl > 0.001) nc = mix(nc, gFlN, gFl);   // the flagstones' relief
+          vec3 nd = uFlag > 0.5 ? vec3(0.0, 0.0, 1.0) : texture2D(tDirtN, vWP.xz / 5.0).xyz * 2.0 - 1.0;   // (with the flagstones, tDirtN holds them: the photo track's normals take the dirt's place)
           vec3 ng = vec3(0., 0., 1.);
           if (uPhoto > 0.5 && gCw < 0.999) { if (gDw > 0.001) { nd = texture2D(tTrackN, vWP.xz / 3.0).xyz * 2.0 - 1.0;
               vec2 r2n = vec2(vWP.x * 0.8 - vWP.z * 0.6, vWP.x * 0.6 + vWP.z * 0.8); nd.xy += (texture2D(tTrackN, r2n / 0.95 + 0.13).xy * 2.0 - 1.0) * 0.55; }   // (the fine grain's relief)
@@ -846,17 +861,17 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 
   // =========================================================== WALLS, TOWERS, GATE
   {
-    const b = new Batch(), t = WALL_THICK, H = WALL_HEIGHT;
+    const b = new Batch(), t = WALL_THICK, H = WALL_HEIGHT, WS = M.fort || M.stone;   // (Dark fantasy: larger fortress stones than the houses' rubble)
     const segFade = [];
     for (const w of WALLS) {
       const lenX = Math.abs(w.x2 - w.x1), lenZ = Math.abs(w.z2 - w.z1), cx = (w.x1 + w.x2) / 2, cz = (w.z1 + w.z2) / 2;
       const along = lenX > lenZ, L = along ? lenX : lenZ;
       const sb = new Batch();
-      sb.add(M.stone, boxGeo(along ? L : t, H, along ? t : L, 3), cx, H / 2, cz);
+      sb.add(WS, boxGeo(along ? L : t, H, along ? t : L, 3), cx, H / 2, cz);
       sb.add(M.stoneDark, boxGeo(along ? L : t + 0.3, 0.6, along ? t + 0.3 : L, 3), cx, 0.3, cz);
       for (let k = 0; k < L / 1.2; k++) {
         const p = -L / 2 + 0.4 + k * 1.2;
-        sb.add(M.stone, boxGeo(along ? 0.6 : t * 0.4, 0.7, along ? t * 0.4 : 0.6, 3), along ? cx + p : cx + (w.x1 > 0 ? 0.4 : -0.4) * 0, H + 0.35, along ? cz + (cz > 0 ? 0.4 : -0.4) : cz + p);
+        sb.add(WS, boxGeo(along ? 0.6 : t * 0.4, 0.7, along ? t * 0.4 : 0.6, 3), along ? cx + p : cx + (w.x1 > 0 ? 0.4 : -0.4) * 0, H + 0.35, along ? cz + (cz > 0 ? 0.4 : -0.4) : cz + p);
       }
       const g = sb.build(); town.add(g);
       const ms = new Set(); g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); ms.add(o.material); } });
@@ -864,16 +879,16 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     }
     const tower = (x, z, r, hgt, roof) => {
       const cyl = new THREE.CylinderGeometry(r, r * 1.08, hgt, 20, 1, false); const uv = cyl.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * r * 6.28 / 3, uv.getY(i) * hgt / 3);
-      b.add(M.stone, cyl, x, hgt / 2, z);
-      b.add(M.stone, new THREE.CylinderGeometry(r + 0.25, r + 0.2, 0.4, 20), x, hgt, z);
+      b.add(WS, cyl, x, hgt / 2, z);
+      b.add(WS, new THREE.CylinderGeometry(r + 0.25, r + 0.2, 0.4, 20), x, hgt, z);
       if (roof) { const c = new THREE.ConeGeometry(r + 0.45, r * 1.9, 20); b.add(M.slate, c, x, hgt + r * 0.95 + 0.2, z); }
-      else for (let k = 0; k < 10; k++) { const a = k / 10 * PI * 2; b.add(M.stone, boxGeo(0.6, 0.7, 0.45, 3), x + Math.cos(a) * (r + 0.05), hgt + 0.55, z + Math.sin(a) * (r + 0.05), 0, -a); }
+      else for (let k = 0; k < 10; k++) { const a = k / 10 * PI * 2; b.add(WS, boxGeo(0.6, 0.7, 0.45, 3), x + Math.cos(a) * (r + 0.05), hgt + 0.55, z + Math.sin(a) * (r + 0.05), 0, -a); }
       for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.5; b.add(M.iron, boxGeo(0.12, 0.7, 0.12), x + Math.cos(a) * r, hgt * 0.6, z + Math.sin(a) * r, 0, -a); }
     };
     for (const tw of TOWERS) tower(tw.x, tw.z, tw.r, tw.r > 2.4 ? 7.5 : 6.2, tw.r > 2.4);
     // gatehouse arch
-    b.add(M.stone, boxGeo(t + 0.4, 1.6, 8.4, 3), 34, H + 0.0, 0);
-    for (let k = 0; k < 7; k++) b.add(M.stone, boxGeo(t * 0.5, 0.7, 0.6, 3), 34 + 0.3, H + 1.15, -3.6 + k * 1.2);
+    b.add(WS, boxGeo(t + 0.4, 1.6, 8.4, 3), 34, H + 0.0, 0);
+    for (let k = 0; k < 7; k++) b.add(WS, boxGeo(t * 0.5, 0.7, 0.6, 3), 34 + 0.3, H + 1.15, -3.6 + k * 1.2);
     const arch = new THREE.TorusGeometry(3.4, 0.35, 8, 20, PI); b.add(M.stoneDark, arch, 34.8, 3.4 - 3.4 + 3.1, 0, 0, PI / 2, 0, 1, 0.22, 1);
     // open gate leaves
     const DOOR = THEME.id === 'dark' && MODELS.ph.large_castle_door;
