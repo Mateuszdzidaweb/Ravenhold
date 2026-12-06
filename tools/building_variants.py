@@ -13,7 +13,9 @@
 #   paint   green_rough_planks   faded, peeling green paint (some houses' shutters and doors)
 #   cracked damaged_plaster      plaster fallen away to the brick in patches (houseA)
 #   slate2  roof_slates_03       a cooler, finer slate (the tower, so it doesn't match the hall)
-#   fort    old_stone_wall       large fortress stones (the town walls, towers and gate; src/render/world.js)
+#   fort    Bricks076A           big rough-faced grey blocks (the town walls, towers and gate; src/render/world.js). From ambientCG
+#           (CC0), not Poly Haven (6 Dec 2026, the user: better castle walls; was old_stone_wall): its maps renamed to the scan
+#           names below first (Color -> _diff_2k, NormalGL -> _nor_gl_2k, AO and Roughness -> R and G of _arm_2k)
 #   flags   monastery_stone_floor  big irregular flagstones (the market square; the ground shader). The ground shader has room
 #           for one more texture only (16 units, 14 used and the sun's shadow), so this one is flags_ch.webp: colour in RGB and in A
 #           a height from the scan's ambient occlusion (the joints low), from which the shader works out the relief
@@ -37,7 +39,7 @@ VAR = {'roof2': ('roof_07', 0.22, 0.9, (1.0, 0.95, 0.88)),
        'paint': ('green_rough_planks', 0.3, 0.7, (0.98, 1.0, 0.96)),
        'cracked': ('damaged_plaster', 0.58, 0.55, (1.0, 0.97, 0.92)),
        'slate2': ('roof_slates_03', 0.3, 0.5, (0.95, 0.98, 1.04)),
-       'fort': ('old_stone_wall', 0.42, 0.7, (1.0, 0.97, 0.92)),
+       'fort': ('Bricks076A', 0.4, 0.6, (1.0, 0.97, 0.93)),
        'flags': ('monastery_stone_floor', 0.34, 0.7, (1.0, 0.97, 0.93)),
        'quay': ('weathered_brown_planks', 0.27, 0.75, (1.0, 0.96, 0.9)),
        'mossy': ('worn_mossy_plasterwall', 0.52, 0.8, (1.0, 0.98, 0.93)),

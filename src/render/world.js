@@ -951,11 +951,17 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       const ms = new Set(); g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); ms.add(o.material); } });
       out.fadeables.push({ group: g, box: new THREE.Box3().setFromObject(g), mats: [...ms], opacity: 1, wall: true });
     }
+    // the corner towers' cone roofs (6 Dec 2026): the cone's own UVs stretched one roof tile round the whole cone. Now in metres, and in
+    // Dark fantasy the town tower's slate scan (slate2: the same textures, so no more memory), sized as on the tower: one tile is 3 m
+    let towerRoof = M.slate, tile = 3;   // (Classic and High fantasy keep their painted slate as it was)
+    const kitSlate = DARK && MODELS.buildings.tower && (() => { let f = null; MODELS.buildings.tower.traverse(o => { if (!f && o.material?.name === 'slate') f = o.material; }); return f; })();
+    if (kitSlate) { const m = kitVariant(kitSlate, 'slate2'); if (m) { towerRoof = m; tile = 3.0 * m.map.repeat.x; } }
+    const coneUV = (g, r, h) => { const uv = g.attributes.uv, sl = Math.hypot(r, h); for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * r * 6.28 / tile, uv.getY(i) * sl / tile); g.setAttribute('uv1', uv.clone()); };
     const tower = (x, z, r, hgt, roof) => {
       const cyl = new THREE.CylinderGeometry(r, r * 1.08, hgt, 20, 1, false); const uv = cyl.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * r * 6.28 / 3, uv.getY(i) * hgt / 3);
       b.add(WS, cyl, x, hgt / 2, z);
       b.add(WS, new THREE.CylinderGeometry(r + 0.25, r + 0.2, 0.4, 20), x, hgt, z);
-      if (roof) { const c = new THREE.ConeGeometry(r + 0.45, r * 1.9, 20); b.add(M.slate, c, x, hgt + r * 0.95 + 0.2, z); }
+      if (roof) { const c = new THREE.ConeGeometry(r + 0.45, r * 1.9, 20); if (towerRoof !== M.slate) coneUV(c, r + 0.45, r * 1.9); b.add(towerRoof, c, x, hgt + r * 0.95 + 0.2, z); }
       else for (let k = 0; k < 10; k++) { const a = k / 10 * PI * 2; b.add(WS, boxGeo(0.6, 0.7, 0.45, 3), x + Math.cos(a) * (r + 0.05), hgt + 0.55, z + Math.sin(a) * (r + 0.05), 0, -a); }
       for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.5; b.add(M.iron, boxGeo(0.12, 0.7, 0.12), x + Math.cos(a) * r, hgt * 0.6, z + Math.sin(a) * r, 0, -a); }
     };
