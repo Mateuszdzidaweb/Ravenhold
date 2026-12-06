@@ -1,20 +1,20 @@
-# Warrior skill tree: Bulwark and Fury
+# Warrior skill tree: Bulwark, Fury and Earthbreaker
 
 26 Nov 2026, the user: "two skill paths, one a tank who raises defence and life, the other a damage warrior with attack and movement speed, each with a buff; and skill gems for the warrior's skills". The warrior's tree works like the archer's ([archer-paths.md](archer-paths.md)): **Heavy Strike** is his root; at each tree level (2, 5, 8, 11, 15, 20) he chooses one of two skills, a **Bulwark** one or a **Fury** one, and takes it at rank 1; ranks go to 5. Two picks of a way give its **mastery**, three its level-20 skill. The tree resets in town for gold, like the archer's. `WAYS`, `pathEls`, `ROOT_SKILL` in `shared/skills.js`; the Skills window draws it with two columns (`renderPaths` in `src/ui/game-ui.js`).
 
 ## 1. The tree
 
-| Level | Bulwark (life, armour, stuns) | Fury (damage, speed, reach) |
-|---|---|---|
-| root | Heavy Strike: one enemy, 160% | |
-| 2 | **Shield Bash**: one enemy, 130%, stunned 1 s (6 s cooldown) | **Cleave**: everything in front, 110% |
-| 5 | **Ground Slam**: everything around, 140%, staggered 0.6 s (4 s) | **Leap Slam**: leap 9 m, 120% where you land (5 s) |
-| 8 | **Shield Wall**: 8 s, +50% armour and +20% life (18 s) | **War Cry**: 8 s, +20% damage, +15% attack speed, +15% movement speed (18 s) |
-| 11 | **Riposte**: 6 s, every blow on you is answered for 60% weapon damage (15 s) | **Whirlwind**: three spins, 75% each (2 s) |
-| 15 | **Shield Charge**: dash at an enemy up to 9 m, 150% and a 1.2 s stun; enemies run through take half (8 s) | **Execute**: one enemy, 180%, double under 35% life; a kill with it ends its cooldown (8 s) |
-| 20 | **Unbreakable**: 8 s, 40% less damage taken and 4% life back a second (30 s) | **Berserker Rage**: 10 s, +50% damage, +30% attack speed, +20% movement speed, hits heal 15% (30 s) |
+| Level | Bulwark (life, armour, stuns) | Fury (damage, speed, reach) | Earthbreaker (slams, aftershocks, molten rock; §7) |
+|---|---|---|---|
+| root | Heavy Strike: one enemy, 160% | | |
+| 2 | **Shield Bash**: one enemy, 130%, stunned 1 s (6 s cooldown) | **Cleave**: everything in front, 110% | **Fault Line**: a 10 m crack along the aim, 105% |
+| 5 | **Ground Slam**: everything around, 140%, staggered 0.6 s (4 s) | **Leap Slam**: leap 9 m, 120% where you land (5 s) | **Tremor**: everything within 4 m, 100%; 1 s later it erupts, 4.5 m, 160% (5 s) |
+| 8 | **Shield Wall**: 8 s, +50% armour and +20% life (18 s) | **War Cry**: 8 s, +20% damage, +15% attack speed, +15% movement speed (18 s) | **Bedrock Roar**: 8 s, +30% armour; each Earthbreaker cast echoes 0.6 s later for 40% (18 s) |
+| 11 | **Riposte**: 6 s, every blow on you is answered for 60% weapon damage (15 s) | **Whirlwind**: three spins, 75% each (2 s) | **Molten Rift**: a spot within 10 m, 3.5 m, 130%, then 4 s of molten ground: 20% a half-second, ignites (6 s) |
+| 15 | **Shield Charge**: dash at an enemy up to 9 m, 150% and a 1.2 s stun; enemies run through take half (8 s) | **Execute**: one enemy, 180%, double under 35% life; a kill with it ends its cooldown (8 s) | **Spire Wave**: spikes out to 7 m over 0.5 s, 150% as they reach each enemy, stunned 0.5 s (8 s) |
+| 20 | **Unbreakable**: 8 s, 40% less damage taken and 4% life back a second (30 s) | **Berserker Rage**: 10 s, +50% damage, +30% attack speed, +20% movement speed, hits heal 15% (30 s) | **Titan's Fall**: a spot within 12 m; 1.2 s later a maul crashes down, 5 m, 450%, stunned 1.5 s, two 50% aftershocks (30 s) |
 
-Masteries (two picks; `MASTERY` in `shared/skills.js`, stats always on): **Iron Constitution** (Bulwark) +10% life and +15% armour; **Battle Fury** (Fury) +10% damage and +8% attack speed. The buffs' numbers grow with rank (`per`), and percent bonuses add to the mastery's and the gear's.
+Masteries (two picks; `MASTERY` in `shared/skills.js`, stats always on): **Iron Constitution** (Bulwark) +10% life and +15% armour; **Battle Fury** (Fury) +10% damage and +8% attack speed; **Stoneblood** (Earthbreaker) +15% armour and Earthbreaker slams 15% larger. The buffs' numbers grow with rank (`per`), and percent bonuses add to the mastery's and the gear's.
 
 ## 2. How the new pieces work
 
@@ -25,7 +25,7 @@ Masteries (two picks; `MASTERY` in `shared/skills.js`, stats always on): **Iron 
 - **Unbreakable**: `dr` (% less damage taken, in `damage`) and `regenPct` (% of life a second, `tickPlayer`).
 - **Execute**: double damage against an enemy under the line; a kill with it clears its cooldown (the kill block; the `fx` event `reset`).
 - **Berserker Rage** leeches like Leeching Venom (`leech` on the buff).
-- The warrior's ways are no element: `damage` treats `bulwark` and `fury` sources as plain; his masteries have no imbue.
+- The warrior's ways are no element: `damage` treats any `WAYS` key (`bulwark`, `fury`, `quake`) as plain; his masteries have no imbue.
 
 ## 3. Gems (`shared/gems.js`, `cls: 'warrior'`)
 
@@ -75,3 +75,17 @@ The Dark fantasy warrior is a Meshy model, `public/models/player_warrior.glb` (`
 - **Natural timing and weight (3 Dec 2026, the user: make the sword and skill animations natural):** the moves squeeze the clips to the game's timing, and played evenly that swung the blade up to twice as fast as the motion capture (the sword hand moved 46 cm in one frame in a plain swing, 24 at most in the recording). Each blow's piece now plays its draw-back quicker and slows into the contact so the blade crosses at the recorded speed, and the follow-through leaves at that speed and takes up the squeeze afterwards (`ramp` in `meshy-warrior.js`; the contact still lands with the server's hit); a blow straight after a blow (Whirlwind's spins, Cleave's second sweep, now 0.38 s) plays evenly. The pieces of a move now cross inside one layer over the stance: each fading by its own share let the guard stance take a third of the pose halfway through every change of piece, a dip of the sword arm of up to 14 cm in a frame. His chest draws back a little as a blow winds up and is thrown forward through the contact (a lean on the two lower spine bones, by the blow's hit-stop), and a hurt jolts it back. After: plain swings' hand step 46 → 21-25 cm, its change between frames 29 → 12-14 cm; Heavy Strike 32 → 23, Execute 17 → 10, Riposte 46 → 25, Cleave 55 → 42; Whirlwind stays fast (its 0.25 s hits squeeze the spin clip 2.8x). Warrior perf: fights 2.61 ms (2.78 before).
 - **Ten more Meshy clips (bought 3 Dec 2026, the user's go-ahead; 30 credits, 113 left):** Walk Fight Forward #21, the fighting runs #9 and #10, Combat Idle Turn Left #575, Weapon Combo #199, #202 and #241, Sword Parry #147, Dodge and Counter #93, Hit Reaction 1 #179 (batch 7). In the game: a second three-cut string for a sword and shield from #199 (a rising cut, a diagonal cut down over the shield, a wide sweep; blade crossing at 0.69, 1.35, 2.27 s), taken in turn with the first each time a combo starts over; in a fight he walks on guard, shield up (#21, one-handed weapons); Shield Charge runs shield first (#10); Riposte opens with the sword parry (#147); a hurt takes turns between two flinches (#178, #179). Not used: the fighting run #9 (it runs at 45° to his facing), #575 (the game turns him itself), #202 and #241 (a kick and a kneel in #202; #241 kept for later), #93 (a crouch behind the arm with the sword pointing back). Model 2.6 → 3.0 MB. Warrior perf: fights 2.56 ms.
 - **His head on the fight (3 Dec 2026, the user: in a fight his head moved everywhere):** logged in a real fight (level 9, wolves biting about once a second): the new flinch (#179) threw his head 105° aside and 74° down with the shield over it, the plain flinch and the swings turned it up to 90°, and every bite cut a flinch into the swing in one frame. Now a hurt flinches at under half strength (the layer's share 0.45) and only with the first flinch (#179 is not used); and in a fight (not in Whirlwind, rolls or the town moves) the neck and head are turned most of the way back towards where he faces, 8° down (`look` in `meshy-warrior.js`; 40 % at the neck, 65 % of what is left at the head, fading out past 115°). Over the same fight: head turned aside typically 24° → 6°, at most 97° → 33°; looking down at most 76° → 31°; jumps of over 12° in a frame 46 → 1. Warrior perf: fights 2.28 ms.
+
+## 7. Earthbreaker, the third way (6 Dec 2026)
+
+The user sent a video of another game's warrior skills (heavy slams that split the ground, aftershocks, war cries that empower slams, molten rock, spikes, a giant hammer from the sky) and asked for similar skills and effects as a new path. **Earthbreaker** (`WAYS.quake`, stone-gold `#c89a4a`) uses those kinds of mechanics with our own names, numbers and art; the table in §1 has its six skills.
+
+- **Kinds** (`shared/sim/combat.js`): Fault Line is a new kind, `fissure`: `pierceLine` from the warrior along the aim (`len`, `width`), each enemy hit as the crack reaches it (36 m/s after the windup), cast from up to 7 m. Tremor and Spire Wave are `selfAoe`: `erupt` pushes one delayed hit (`p.delayed`, `fx: 'erupt'`); `wave` (m/s) delays each enemy's hit by its distance, with the stun as it lands. Molten Rift and Titan's Fall are `groundAoe` with `melee` (no flight time); their delayed hit carries `fx` (`rift`, `maul`), Molten Rift's `after` leaves a fire zone, Titan's Fall's `shocks` push the aftershocks.
+- **Bedrock Roar's echo** (`quakeEcho`, buff stat): on the first prime hit of an Earthbreaker cast while it lasts, one more hit 0.6 s later at that spot, 2.5 m, for the cast's multiplier × 40% (`QUAKE_ECHO`; once per cast).
+- **Stoneblood's area** (`quakeArea`, `quakeK`): Earthbreaker radii and Fault Line's length × 1.15.
+- **Events:** every delayed hit with `fx` sends `{ e: 'quake', k, x, z, r }` (`shared/sim.js`), drawn by `src/game/events.js`.
+- **Gems** (`fam: 'sig', cls: 'warrior'`, grades I / II / III): **Long Fault** (the line 30 / 40 / 50% longer), **Deep Tremor** (the eruption +20 / 30 / 40%), **Magma** (molten ground 2 / 3 / 4 s longer), **Impale** (Spire Wave's stun 0.3 / 0.5 / 0.7 s longer), **Cataclysm** (1 / 2 / 3 more aftershocks). Rally also fits Bedrock Roar. Icons: `tools/paint-gems.py`.
+- **Reset:** `respec` now lets a warrior reset his tree too (it refused anyone but an archer, though the window showed him the button).
+- **Balance** (a scripted 10 s fight, level 20, every tree skill at rank 5, crit off, 100 weapon damage, a held pack of 5 and one target): Bulwark 6.1k / 2.1k, Fury 43.0k / 9.2k, Earthbreaker 45.9k / 9.0k. Earthbreaker is 7% ahead of Fury on a pack and 2% behind on one target (Fault Line was lowered from 115% to 105% for that).
+- **Looks** (`src/render/earth.js`, Dark fantasy; elsewhere the plain cracks and rings): `fissure` (a crack strip that opens along the line, glowing molten, then cools to a dark scar, with chips and dust as it passes), `spikes` (rings of jagged stone spikes, one InstancedMesh per cast), `erupt` (thrown rocks, short spikes, dust, a ring), `mark` + `maul` (a gold ring filling in, and an eight-sided spectral war maul forming above the spot and crashing down). Moves (`MOVES`): Fault Line the hammer blow, Tremor and Molten Rift the slam, Spire Wave the stomp, Bedrock Roar a stomp then the shout, Titan's Fall the leaping strike. Icons: drawn SVGs in `src/ui/game-ui.js` (`ICON`), the way mark a cracked stone (`EL_MARK.quake`). The tree window has a column per way (`--st2n`).
+- **Checks:** `npm run check:warrior` (19 skills, three ways, each Earthbreaker skill, gem, the mastery and the warrior reset).

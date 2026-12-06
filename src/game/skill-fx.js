@@ -36,6 +36,9 @@ export function playSkill(e, v) {
     case 'execute': if (!v.c.skill?.('execute') && !v.c.skill?.('upslash')) v.c.swing(); if (t) setTimeout(() => { const q = game.headPos(t, 0), w = game.headPos(v, 0), reach = Math.max(1.4, Math.hypot(q.x - w.x, q.z - w.z) + 0.4);
       game.fx.sweep(w, Math.atan2(q.x - w.x, q.z - w.z), reach, 0xd03030, { arc: 1.0, y: 1.1, tilt: -0.7, dur: 0.28, sparks: 14 }); game.fx.knock(game.headPos(t, 1.0), 0xff6060, 1.2, 10); game.fx.blood(game.headPos(t, 1.0), 16); if (mine) game.shake = 0.22; }, 400); break;
     case 'berserk': if (!v.c.skill?.('berserk') && !v.c.skill?.('taunt')) v.c.play('cry', 0.8); game.fx.rally(here, 0xff3a2a, { r: 3.6, h: 5, motes: 50 }); if (mine) game.shake = 0.2; break;
+    // Earthbreaker (6 Dec 2026, docs/warrior-paths.md; earth.js): the slams land on the windup; the eruptions, aftershocks, Molten Rift's
+    // blast and the maul's crash come with the server's 'quake' events (events.js), where and when they hit
+    case 'fault': case 'tremor': case 'roar': case 'rift': case 'spires': case 'titan': quakeSkill(e, v, A, t, at, here, mine); break;
     default: if (A?.cls === 'archer') archerSkill(e, v, A, t, at, here, mine, bowAnim);
   }
 }
@@ -210,5 +213,22 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
           game.snd.play('freeze', v, { gain: 1 }); game.snd.play('thump', v, { gain: 0.6 }); setTimeout(() => game.snd.play('shatter', v, { gain: 0.9, rate: 0.9 }), 520); if (mine) game.shake = 0.4; }, 320); break; }
       anim('focus'); if (el !== 'frost') { if (FIRE && near) game.fx.fire.burst(here, A.radius); else { game.fx.shock(here, A.radius, col); game.fx.boom(here, col); } if (mine) game.shake = 0.3; break; }   // (a nova of another element)
       game.fx.iceSpikes(here, A.radius * 0.8, 16); game.fx.shock(here, A.radius, 0xc8dce6); game.fx.statusBurst(game.headPos(v, 0.8), 'frz'); game.fx.shards(here.clone().setY(0.6), here.clone().setY(0.6).add(new THREE.Vector3(0.01, 0, 0)), A.radius, Math.PI); if (mine) game.shake = 0.3; break;
+  }
+}
+
+// the Earthbreaker way's slams (earth.js in Dark fantasy; the plain cracks and rings elsewhere)
+const GOLD = 0xc89a4a;
+function quakeSkill(e, v, A, t, at, here, mine) {
+  const D = game.DARK, E = game.fx.earth, near = () => v.zone === game.myZone, h0 = here.clone(), ms = s => (A.windup ?? 0) * 1000;
+  if (!v.c.skill?.(e.s)) v.c.play(e.s === 'roar' ? 'cry' : 'slam', 0.6);
+  switch (e.s) {
+    case 'fault': { const to = t ? game.headPos(t, 0) : null, dir = new THREE.Vector3(Math.sin(v.rot ?? 0), 0, Math.cos(v.rot ?? 0)); if (to) { dir.set(to.x - h0.x, 0, to.z - h0.z); if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1); dir.normalize(); }
+      const len = e.len || A.len, from = h0.clone().addScaledVector(dir, 0.7);
+      setTimeout(() => { if (!near()) return; if (D) { E.fissure(from, dir, len, A.width); game.fx.knock(from.clone().setY(0.3), 0xffa050, 0.8, 10); } else game.fx.cracks(from, 1.6, 0xffa040); if (mine) game.shake = Math.max(game.shake || 0, 0.2); }, ms()); break; }
+    case 'tremor': setTimeout(() => { if (!near()) return; game.fx.cracks(h0, A.radius, 0xffa040); if (D) E.erupt(h0, A.radius * 0.6, false, 6); if (mine) game.shake = 0.4; }, ms()); break;   // (its second blow: the 'erupt' event)
+    case 'roar': setTimeout(() => { if (!near()) return; game.fx.rally(h0, GOLD, { r: 3.2, h: 3.2, motes: 36 }); game.fx.dustBurst(h0, 1.2); game.fx.ring(h0, 4, GOLD, 0.5); if (mine) game.shake = 0.18; }, 250); break;
+    case 'rift': if (at) game.fx.ring(at, (e.r || A.radius) * 0.5, 0xff7a2a, (A.delay ?? 0.45)); break;   // a hot ring at the spot until it bursts (the 'rift' event)
+    case 'spires': setTimeout(() => { if (!near()) return; const r = e.r || A.radius; if (D) E.spikes(h0, r, r / (A.wave || 14)); else game.fx.iceSpikes(h0, r, 18); game.fx.cracks(h0, 2, 0xffa040); if (mine) game.shake = 0.45; }, ms()); break;
+    case 'titan': if (at) { const r = e.r || A.radius; if (D) E.maul(at, A.delay, r); else game.fx.warn(at.x, at.z, r, A.delay); } if (mine) game.shake = 0.1; break;   // the crash: the 'maul' event
   }
 }

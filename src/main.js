@@ -280,10 +280,11 @@ function footsteps(mv) {
 }
 // the sound of each skill, by its element, or what it does for the warrior's
 const SKILL_SND = { heavy: ['swing', 0.8], cleave: ['swing', 0.9], slam: ['rubble', 0.8, 0.38], leap: ['roll', 0.8], warcry: ['warcry', 1], whirl: ['swing', 1.1],
-  bash: ['thunk', 0.9], wall: ['warcry', 0.8], riposte: ['warcry', 0.9], charge: ['roll', 0.9], unbreakable: ['warcry', 0.7], execute: ['swing', 0.7], berserk: ['warcry', 1.1] };   // (the warrior's tree, 26 Nov 2026)
+  bash: ['thunk', 0.9], wall: ['warcry', 0.8], riposte: ['warcry', 0.9], charge: ['roll', 0.9], unbreakable: ['warcry', 0.7], execute: ['swing', 0.7], berserk: ['warcry', 1.1],   // (the warrior's tree, 26 Nov 2026)
+  fault: ['rubble', 1.1, 0.35], tremor: ['thump', 0.9, 0.45], roar: ['warcry', 0.75], rift: ['rubble', 0.8, 0.45], spires: ['crack', 0.8, 0.4], titan: ['swing', 0.6] };   // (Earthbreaker, 6 Dec 2026; the eruptions and the maul's crash sound with their 'quake' events)
 function skillSound(e, v) {
   const A = ACTIVE[e.s]; if (!A || !v) return; const k = SKILL_SND[e.s], p = { x: v.x, z: v.z };
-  if (k) { snd.play(k[0], p, { rate: k[1], at: k[2] || 0 }); if (e.s === 'slam') snd.play('thump', p, { at: 0.38 }); if (e.s === 'whirl') { snd.play('swing', p, { rate: 1.2, at: 0.25 }); snd.play('swing', p, { rate: 1.3, at: 0.5 }); } return; }
+  if (k) { snd.play(k[0], p, { rate: k[1], at: k[2] || 0 }); if (e.s === 'slam') snd.play('thump', p, { at: 0.38 }); if (e.s === 'fault') snd.play('crack', p, { gain: 0.6, rate: 1.2, at: 0.38 }); if (e.s === 'tremor' || e.s === 'spires') snd.play('rubble', p, { gain: 0.6, at: 0.45 }); if (e.s === 'whirl') { snd.play('swing', p, { rate: 1.2, at: 0.25 }); snd.play('swing', p, { rate: 1.3, at: 0.5 }); } return; }
   const el = e.el || A.el;
   if (el === 'frost') { snd.play('icecast', p); snd.play('frost', p, { gain: 0.35 }); }   // a cold rush, with a faint chime
   else if (el === 'fire' || el === 'poison') snd.play(el, p);

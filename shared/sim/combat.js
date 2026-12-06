@@ -4,9 +4,10 @@
 import { DUNGEONS } from '../dungeon.js';
 import { LEGENDARIES, OURO, isGear, rollLoot } from '../items.js';
 import { walkable } from '../path.js';
-import { ACTIVE, MASTERY, STAMINA, SWARM, TALENT, aimOf, armourDR, maxRank, rankReq, skillMult, skillRadius } from '../skills.js';
+import { ACTIVE, MASTERY, STAMINA, SWARM, TALENT, WAYS, aimOf, armourDR, maxRank, rankReq, skillMult, skillRadius } from '../skills.js';
 import { SUNDER, CONCUSSION, AFTERSHOCK, CHARGE_W } from '../gems.js';   // the warrior's gems (26 Nov 2026)
 import { CHAIN, CHARGE, CHARGE_IMB, ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS, PIERCE_W, POTENCY, RAIN, SALVO, TEMPO, TETHER, SHOWER, COMET, VORTEX, MIASMA, SHATTER, WILDFIRE, OVERLOAD, CLUSTER, SINGULARITY, MINEFIELD, FUSE, BALLISTA, SNARE, DOWNPOUR } from '../gems.js';
+import { QUAKE_ECHO } from '../skills.js';
 import { ARROW_KINDS, BAR_KEYS, COLOSSUS, ELEM_K, MARK_ARC, MATRON_SHIELD, NO_PROC, RESPAWN, SRC_EL, dist, rankOf, rnd } from './common.js';
 
 export class CombatPart {
@@ -43,7 +44,7 @@ export class CombatPart {
   // The Ouroboros (the Legendary ring) awake on a player: its window of free skills
   serpent(p) { return !!(p.S?.leg?.ouroboros && p.buffs?.some(b => b.s === 'ouro')); }
   nearestFoe(p, r) { let best = null, bd = r; for (const t of this.ents.values()) { if (!this.canHurt(p, t) || (t.kind !== 'player' && !t.aggro)) continue; const d = dist(p, t); if (d < bd) { bd = d; best = t; } } return best; }
-  skillRange(p, s) { const S = ACTIVE[s]; if (aimOf(s) === 'ground' || S.kind === 'charge') return S.range; /* (charge: Shield Charge runs from that far) */ return p.S.ranged || S.kind === 'multishot' || S.kind === 'barrage' ? p.S.range : p.S.range; }
+  skillRange(p, s) { const S = ACTIVE[s]; if (aimOf(s) === 'ground' || S.kind === 'charge') return S.range; if (S.kind === 'fissure') return S.len * 0.7;   /* (Fault Line: cast from up to 7 m) */ /* (charge: Shield Charge runs from that far) */ return p.S.ranged || S.kind === 'multishot' || S.kind === 'barrage' ? p.S.range : p.S.range; }
   rollHit(p, mult) { const crit = Math.random() * 100 < p.S.crit, lucky = p.S.luckyHit > 0 && Math.random() * 100 < p.S.luckyHit;   // Lucky Strike (passive tree): double damage
     return { dmg: rnd(p.S.dmgMin, p.S.dmgMax) * mult * (crit ? p.S.critMulti / 100 : 1) * (lucky ? 2 : 1), crit }; }
   // the passive tree's playstyle nodes on an attack or a single arrow (18 Nov 2026): Twin Shot (a second arrow at another enemy
@@ -129,6 +130,8 @@ export class CombatPart {
         if (o === t || !this.canHurt(p, o)) continue; const dx = o.x - t.x, dz = o.z - t.z, d = Math.hypot(dx, dz); if (d > Math.max(reach, burst) || d < 0.01) continue;
         const da = Math.abs(((Math.atan2(dx, dz) - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d <= burst || (d <= reach && da < cone)) p.hitQ.push({ t: t0 + d / 40, tid: o.id, ...this.rollHit(p, mult * S.share), any: true, src: s, mult: mult * S.share });
       }
+    } else if (S.kind === 'fissure') {   // Fault Line (Earthbreaker, 6 Dec 2026): the slam lands after the windup and a crack runs out along the aim, hitting each enemy in its way as it gets there (36 m/s, pierceLine); a Long Fault gem runs it further
+      ev.len = +(S.len * (1 + G.faultLen) * this.quakeK(p)).toFixed(1); this.pierceLine(p, t, ev.len, S.width, mult, s, (S.windup ?? 0.3) - 0.15);
     } else if (S.kind === 'pierce') {
       this.pierceLine(p, t, S.len * G.area, S.width, mult, s, 0, from);   // passes through every enemy in a line towards the target
       if (returning) { const L = S.len * G.area, a = Math.atan2(t.x - from.x, t.z - from.z); this.returnFlight(p, from, { x: from.x + Math.sin(a) * L, z: from.z + Math.cos(a) * L }, mult * G.ret, s, 0.15 + L / 36); }   // a Return gem: back from the end of the line
@@ -146,12 +149,20 @@ export class CombatPart {
     }
     else if (S.kind === 'swarm') this.spawnZone(p, s, t.x, t.z, mult, travel(t), S.zone, { hunt: t.id, held: 0 });   // Plague Swarm: the arrow carries the swarm to its target, and it hunts from there (swarmMove, zonePulse)
     else if (S.kind === 'selfAoe') {
-      const hits = (S.hits || 1) + (G.cyclone || 0), r = S.radius * G.area; let who = this.hitTargets(p, p.x, p.z, r, S.arc && !G.widearc ? p.rot : null), t0 = S.windup ?? 0.22;   // (cyclone, widearc: the warrior's Whirlwind and Cleave gems)
+      const hits = (S.hits || 1) + (G.cyclone || 0), r = S.radius * G.area * (S.el === 'quake' ? this.quakeK(p) : 1); let who = this.hitTargets(p, p.x, p.z, r, S.arc && !G.widearc ? p.rot : null), t0 = S.windup ?? 0.22;   // (cyclone, widearc: the warrior's Whirlwind and Cleave gems)
       if (G.vortex) { who = this.vortex(p, r, G.vortex * G.area); t0 += VORTEX.t; }   // a Vortex gem (Frost Nova): the enemies around are dragged in first, and the nova bursts on all of them
-      for (let i = 0; i < hits; i++) for (const e of who) p.hitQ.push({ t: t0 + i * 0.25, tid: e.id, ...this.rollHit(p, mult), any: true, src: s, ...(S.stun && i === 0 && { stun: S.stun }) });   // (stun: Ground Slam's stagger)
+      for (let i = 0; i < hits; i++) for (const e of who) p.hitQ.push({ t: t0 + i * 0.25 + (S.wave ? dist(p, e) / S.wave : 0), tid: e.id, ...this.rollHit(p, mult), any: true, src: s, ...(S.stun && i === 0 && { stun: S.stun + G.impale }) });   // (stun: Ground Slam's stagger, Spire Wave's (an Impale gem: longer); wave: Spire Wave's spikes reach each enemy at S.wave m/s)
+      if (S.wave) ev.r = +r.toFixed(1);   // (the client's ring of spikes, as far as it reaches)
+      if (S.erupt) { const E = S.erupt; (p.delayed ||= []).push({ t: t0 + E.delay, x: p.x, z: p.z, r: E.r * G.area * this.quakeK(p), mult: mult * E.mult * (1 + G.deepTremor), src: s, prime: 0, cast, fx: 'erupt' }); }   // Tremor: the ground erupts again where it fell (a Deep Tremor gem: harder)
       if (G.aftershock) p.delayed = (p.delayed || []).concat([{ t: t0 + AFTERSHOCK.delay, x: p.x, z: p.z, r, mult: mult * G.aftershock, src: s, prime: 0, cast }]);   // an Aftershock gem: a second tremor over the same ground
     } else if (S.kind === 'groundAoe') {
-      const hits = S.hits || 1, d0 = Math.hypot(pos.x - p.x, pos.z - p.z) / 30;
+      const hits = S.hits || 1, d0 = S.melee ? 0 : Math.hypot(pos.x - p.x, pos.z - p.z) / 30;   // (melee: the warrior's slams at a spot, no arrow's flight)
+      if (S.el === 'quake') {   // Earthbreaker's slams at a spot (6 Dec 2026): Molten Rift (molten ground after it: a Magma gem's longer) and Titan's Fall (the maul's stun, then S.shocks aftershocks: a Cataclysm gem's more)
+        const r = S.radius * G.area * this.quakeK(p), t1 = S.delay ?? 0.2, after = S.after && { ...S.after, r: S.after.r * this.quakeK(p), dur: S.after.dur + G.magma };   // (spawnZone adds the Reach gem's area itself)
+        (p.delayed ||= []).push({ t: t1, x: pos.x, z: pos.z, r, mult, src: s, after, prime: 1, cast, fx: S.big ? 'maul' : 'rift', ...(S.stun && { stun: S.stun }) });
+        if (S.shocks) for (let i = 0; i < S.shocks.n + G.cataclysm; i++) p.delayed.push({ t: t1 + (i + 1) * S.shocks.gap, x: pos.x, z: pos.z, r: r * 0.9, mult: mult * S.shocks.mult, src: s, prime: 0, cast, fx: 'erupt' });
+        ev.r = +r.toFixed(1);
+      } else {
       if (G.shower && S.big) {   // a Shower gem (Meteor Arrow): G.shower smaller meteors, the first on the spot, the rest on a ring round it, SHOWER.gap s apart; the ground burns under the first; ev.pts for the client
         const a0 = Math.random() * Math.PI * 2, pts = [];
         for (let i = 0; i < G.shower; i++) { const a = a0 + (i - 1) / (G.shower - 1) * Math.PI * 2, x = i ? pos.x + Math.sin(a) * SHOWER.ring : pos.x, z = i ? pos.z + Math.cos(a) * SHOWER.ring : pos.z; pts.push([+x.toFixed(2), +z.toFixed(2)]);
@@ -164,7 +175,8 @@ export class CombatPart {
         ev.pts = pts;
       } else { const n = G.downpour ? hits * DOWNPOUR.x : hits, m = G.downpour ? mult * G.downpour : mult; let tid;   // a Downpour gem (shared/gems.js): twice the waves for a share each, following the enemy nearest the spot (tid: sim.js recentres each wave on it)
         if (G.downpour) { let bd = S.radius * G.area + 1; for (const o of this.hitTargets(p, pos.x, pos.z, bd)) { const d = Math.hypot(o.x - pos.x, o.z - pos.z); if (d < bd) { bd = d; tid = o.id; } } }
-        for (let i = 0; i < n; i++) p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * 0.35, x: pos.x, z: pos.z, r: S.radius * G.area, mult: m, src: s, after: i === n - 1 ? S.after : undefined, prime: 1, cast, ...(hits > 1 && { wave: i, tid }) }]); }   // prime, cast: a wave's first hit works the Strike gems (sim.js); wave: each wave of Toxic Rain is announced to the client as it falls ('wave', sim.js)
+        for (let i = 0; i < n; i++) p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * 0.35, x: pos.x, z: pos.z, r: S.radius * G.area, mult: m, src: s, after: i === n - 1 ? S.after : undefined, prime: 1, cast, ...(hits > 1 && { wave: i, tid }) }]); }
+      }   // prime, cast: a wave's first hit works the Strike gems (sim.js); wave: each wave of Toxic Rain is announced to the client as it falls ('wave', sim.js)
     } else if (S.kind === 'leap' || S.kind === 'vault') {
       const g = this.grids[p.zone]; let tx = pos.x, tz = pos.z; if (!walkable(g, tx, tz)) { tx = p.x; tz = p.z; }
       if (S.kind === 'vault') this.spawnZone(p, s, p.x, p.z, mult); // fire where you stood
@@ -216,6 +228,11 @@ export class CombatPart {
     else if (shape === 'rain') for (let i = 0; i < G.waves; i++) (p.delayed ||= []).push({ t: t0 + RAIN.delay + i * RAIN.gap, x: t.x, z: t.z, r: RAIN.r, mult: mult * G.share, src: s, prime: 1, cast });
     else if (shape === 'salvo') for (let i = 0; i < G.salvo; i++) { const h = this.rollHit(p, mult * G.share); p.hitQ.push({ t: t0 + i * SALVO.gap, tid: t.id, ...h, any: true, src: s, mult: mult * G.share }); if (!i && p.kind === 'player') this.attackExtras(p, t, h, t0, s, mult * G.share); }
   }
+  // Earthbreaker (6 Dec 2026): the Stoneblood mastery's larger slams; Bedrock Roar's aftershock, once for each cast of an Earthbreaker
+  // skill, where its first hit landed (sim.js calls this with each prime hit), p.S.quakeEcho % of the hit, QUAKE_ECHO.delay s later
+  quakeK(p) { return 1 + (p.S?.quakeArea || 0) / 100; }
+  quakeEcho(p, t, h) { if (!p.S?.quakeEcho || ACTIVE[h.src]?.el !== 'quake' || p.echoCast === h.cast) return; p.echoCast = h.cast;
+    (p.delayed ||= []).push({ t: QUAKE_ECHO.delay, x: t.x, z: t.z, r: QUAKE_ECHO.r, mult: (h.mult || 1) * p.S.quakeEcho / 100, src: h.src, prime: 0, fx: 'echo' }); }
   pierceLine(p, t, len, width, mult, s, t0 = 0, from = p) {   // hits every enemy in a line from `from` (the archer, or a Ballista gem's turret) towards t, len m long and width m wide, in the order the arrow (loosed t0 s on) reaches them; returns the target's hit
     const a = Math.atan2(t.x - from.x, t.z - from.z), sa = Math.sin(a), ca = Math.cos(a); let ht = null;
     for (const o of this.ents.values()) { if (!this.canHurt(p, o)) continue; const dx = o.x - from.x, dz = o.z - from.z, along = dx * sa + dz * ca, off = Math.abs(dx * ca - dz * sa);
@@ -299,7 +316,7 @@ export class CombatPart {
     const GM = !dot && by?.kind === 'player' && by.G?.[src] || null; let rotN = 0;   // the skill's gems (shared/gems.js): Executioner, Ambush; Siphon below
     if (GM) { if (GM.low && t.hp < t.maxHp * LOW_LIFE) amount *= 1 + GM.low; if (GM.full && t.hp >= t.maxHp) amount *= 1 + GM.full;
       if (GM.shatter && (t.fx?.chill || t.fx?.frz > 0)) amount *= 1 + GM.shatter; if (GM.rot && t.fx?.psn) { rotN = t.fx.psn.length; amount *= 1 + GM.rot * rotN; } }   // the reaction gems (shared/gems.js): Shatter on a chilled or frozen enemy, Rot by its stacks of poison (rotN: the hit event says, for its spores)
-    const el0 = dot || ACTIVE[src]?.el || SRC_EL[src] || null, el = el0 === 'bulwark' || el0 === 'fury' ? null : el0; let res = t.def?.resist?.[el] || 0; // creatures that resist an element (the warrior's paths are no element)
+    const el0 = dot || ACTIVE[src]?.el || SRC_EL[src] || null, el = WAYS[el0] ? null : el0; let res = t.def?.resist?.[el] || 0; // creatures that resist an element (the warrior's paths are no element)
     if (by?.kind === 'player' && by.S) {
       if (el) { res = Math.max(0, res - (by.S.elPen?.[el] || 0)); amount *= 1 + (by.S.elDmg?.[el] || 0) / 100; }   // gear: +% element damage, resistance ignored
       const L = by.S.leg;

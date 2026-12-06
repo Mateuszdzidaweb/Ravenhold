@@ -37,6 +37,16 @@ export const ACTIVE = {
   whirl: { cls: 'warrior', el: 'fury', path: 11, name: 'Whirlwind', kind: 'selfAoe', mana: 25, cd: 2, mult: 0.75, per: 0.07, radius: 3.6, hits: 3, desc: 'Spin with your weapon, hitting all nearby enemies three times.' },
   execute: { cls: 'warrior', el: 'fury', path: 15, name: 'Execute', kind: 'single', windup: 0.4, mana: 12, cd: 8, mult: 1.8, per: 0.15, execute: { below: 0.35, bonus: 1 }, desc: 'A killing blow: double damage against an enemy under 35% life, and a kill with it ends its cooldown.' },
   berserk: { cls: 'warrior', el: 'fury', path: 20, name: 'Berserker Rage', kind: 'buff', mana: 30, cd: 30, dur: 10, buff: { dmgPct: 50, asPct: 30, msPct: 20 }, per: 0.08, leech: 0.15, desc: 'For 10 s: half again your damage, a third faster swings, a fifth faster feet, and your hits heal you for 15% of their damage.' },
+  // Earthbreaker (6 Dec 2026, the user: skills like a slam warrior's in a video, as another path; docs/warrior-paths.md §7): slams
+  // that split the ground. fissure: a crack along the aim (len m long, width m either side), each enemy hit as it reaches it;
+  // erupt: the ground bursts again where the slam fell (delay s, r m, mult of the hit); wave: Spire Wave's spikes run out at wave m/s;
+  // quakeEcho (a buff stat, Bedrock Roar): each Earthbreaker cast sends an aftershock where it hit; shocks: Titan's Fall's aftershocks
+  fault: { cls: 'warrior', el: 'quake', path: 2, name: 'Fault Line', kind: 'fissure', windup: 0.35, mana: 9, cd: 0, mult: 1.05, per: 0.1, len: 10, width: 1.2, desc: 'Slam the ground and split it towards an enemy: everything in a 10 m line is hit.' },
+  tremor: { cls: 'warrior', el: 'quake', path: 5, name: 'Tremor', kind: 'selfAoe', windup: 0.45, mana: 14, cd: 5, mult: 1.0, per: 0.09, radius: 4, erupt: { delay: 1.0, mult: 1.6, r: 4.5 }, desc: 'Slam the ground: everything around you is hit, and a second later the ground erupts again, harder.' },
+  roar: { cls: 'warrior', el: 'quake', path: 8, name: 'Bedrock Roar', kind: 'buff', mana: 18, cd: 18, dur: 8, buff: { armorPct: 30, quakeEcho: 40 }, per: 0.1, desc: 'Roar: for 8 s a third more armour, and each of your Earthbreaker skills sends an aftershock where it hits.' },
+  rift: { cls: 'warrior', el: 'quake', path: 11, name: 'Molten Rift', kind: 'groundAoe', windup: 0.45, mana: 20, cd: 6, mult: 1.3, per: 0.11, radius: 3.5, range: 10, delay: 0.45, melee: true, imbue: { ign: 60 }, after: { k: 'fire', r: 3.5, dur: 4, tick: 0.5, mult: 0.2 }, desc: 'Split the ground under a spot: molten rock bursts up, and the ground burns for 4 s, setting enemies alight.' },
+  spires: { cls: 'warrior', el: 'quake', path: 15, name: 'Spire Wave', kind: 'selfAoe', windup: 0.4, mana: 22, cd: 8, mult: 1.5, per: 0.12, radius: 7, wave: 14, stun: 0.5, desc: 'Stamp: a ring of stone spikes bursts out around you to 7 m, hitting and stunning each enemy as it reaches them.' },
+  titan: { cls: 'warrior', el: 'quake', path: 20, name: "Titan's Fall", kind: 'groundAoe', mana: 30, cd: 30, mult: 4.5, per: 0.3, radius: 5, range: 12, delay: 1.2, melee: true, big: true, stun: 1.5, shocks: { n: 2, gap: 0.6, mult: 0.5 }, desc: 'Mark a spot: a giant spectral maul falls from the sky onto it, crushing and stunning everything there, and the ground shakes twice after.' },
   // archer: Power Shot for everyone; the rest are unlocked by picking them in the skill tree (PATHS below).
   // `el` is the element, `imbue` what every hit of the skill does (see Sim.imbue), `path` the level it's picked at.
   power: { cls: 'archer', name: 'Power Shot', kind: 'single', req: 1, mana: 6, cd: 0, mult: 1.7, per: 0.15, desc: 'A heavy, slow arrow that hits one enemy hard.', tier: 0, col: 0 },
@@ -96,8 +106,9 @@ const EL_ORDER = ['fire', 'lightning', 'poison', 'frost'];
 export const WAYS = {
   bulwark: { name: 'Bulwark', col: '#8ab0d0', desc: 'Armour, life and holding the line: a shield wall of a man.' },
   fury: { name: 'Fury', col: '#e8703a', desc: 'Damage, speed and reach: a storm of steel.' },
+  quake: { name: 'Earthbreaker', col: '#c89a4a', desc: 'Slams that split the ground: fissures, aftershocks, molten rock and stone.' },
 };
-export const WAY_ORDER = ['bulwark', 'fury'];
+export const WAY_ORDER = ['bulwark', 'fury', 'quake'];
 export const pathEls = cls => cls === 'warrior' ? WAY_ORDER : EL_ORDER;
 export const ROOT_SKILL = { archer: 'power', warrior: 'heavy' };   // each class's first skill, the root of its tree
 export const pathName = el => ELEMENTS[el]?.name || WAYS[el]?.name || el, pathCol = el => ELEMENTS[el]?.col || WAYS[el]?.col || '#e8c88a';   // an element's or a way's name and colour
@@ -106,6 +117,7 @@ export const SKILL_RENAMES = { bloom: 'swarm' };   // Toxic Bloom became Plague 
 // Plague Swarm hunts within seek m of itself; the client is told where it is every tell s (combat.js swarmMove). A wave of Toxic Rain is
 // announced WAVE_LEAD s before it lands ('wave', sim.js), so the client's arrows start falling then
 export const SWARM = { seek: 10, tell: 0.1 }, WAVE_LEAD = 0.3;
+export const QUAKE_ECHO = { delay: 0.6, r: 2.5 };   // Bedrock Roar's aftershock (combat.js quakeEcho): how long after the hit, how wide
 for (const A of Object.values(ACTIVE)) if (A.path) { A.req = A.path; A.tier = [2, 5, 8, 11, 15, 20].indexOf(A.path) + 1; A.col = pathEls(A.cls).indexOf(A.el); }
 // tree skills go to rank 5, not 10, so each rank is worth 9/4 of an old warrior rank (rank 5 = the old rank 10); the warrior's too since 26 Nov 2026
 for (const A of Object.values(ACTIVE)) if (A.cls === 'archer' || A.cls === 'warrior') { A.maxRank = 5; A.per = +(A.per * 9 / 4).toFixed(4); }
@@ -273,7 +285,7 @@ export function computeStats(p) {
     regen: +(1 + (add.regen || 0)).toFixed(1), manaRegen: +(1.5 + (add.manaRegen || 0) + int * ATTR.int.manaRegen).toFixed(1), // base 1.5 mana a second (2.8 before 15 Nov 2026: mana came back too fast)
     maxSt: Math.round(STAMINA.max + (add.stamina || 0)), stRegen: +((STAMINA.regen + (add.stRegen || 0)) * (1 + (add.stRegenPct || 0) / 100)).toFixed(1),   // stamina: what rolling spends
     lifeOnHit: add.lifeOnHit || 0, manaOnHit: add.manaOnHit || 0, mf: add.mf || 0, gf: add.gf || 0,
-    thorns: add.thorns || 0, dr: Math.min(75, add.dr || 0), regenPct: add.regenPct || 0,   // the warrior's buffs (26 Nov 2026): Riposte strikes back for % of weapon damage; Unbreakable: % less damage taken, % of life back a second
+    thorns: add.thorns || 0, dr: Math.min(75, add.dr || 0), regenPct: add.regenPct || 0, quakeEcho: add.quakeEcho || 0, quakeArea: add.quakeArea || 0,   // (quakeEcho: Bedrock Roar's aftershocks, %; quakeArea: the Stoneblood mastery, % larger Earthbreaker slams; 6 Dec 2026)   // the warrior's buffs (26 Nov 2026): Riposte strikes back for % of weapon damage; Unbreakable: % less damage taken, % of life back a second
     block: sh ? Math.min(60, sh.stats.block || 0) : 0,   // a shield's own block bonus is already in its stats
     // the archer's elements (items: EL_STATS): % more damage, resistance ignored, skill levels; and status tweaks
     elDmg: { fire: +((add.fireDmg || 0) + elInt).toFixed(1), lightning: +((add.lightDmg || 0) + elInt).toFixed(1), poison: +((add.psnDmg || 0) + elInt).toFixed(1), frost: +((add.frostDmg || 0) + elInt).toFixed(1) },
@@ -314,6 +326,7 @@ export const MASTERY = {
   // the warrior's (26 Nov 2026): no imbue, stats that are always on (computeStats)
   bulwark: { name: 'Iron Constitution', stats: { lifePct: 10, armorPct: 15 }, desc: 'Always: 10% more life and 15% more armour.' },
   fury: { name: 'Battle Fury', stats: { dmgPct: 10, asPct: 8 }, desc: 'Always: 10% more damage and 8% faster attacks.' },
+  quake: { name: 'Stoneblood', stats: { armorPct: 15, quakeArea: 15 }, desc: 'Always: 15% more armour, and your Earthbreaker slams reach 15% further.' },   // (6 Dec 2026; quakeArea: combat.js quakeR)
   frost: { name: 'Frost Arrows', imbue: { chill: 25, frz: 10 }, chilledDmg: 15, desc: 'Every hit has a 25% chance to chill; chilled enemies may freeze. Your hits on chilled enemies deal 15% more damage.' },   // chilledDmg: 20 Nov 2026 (Frost had no damage of its own here)
 };
 export const MASTERY_PICKS = 2, CAPSTONE_PICKS = 3;

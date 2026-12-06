@@ -12,8 +12,8 @@ let bad = 0;
 const ok = (c, what, more = '') => { console.log(`${c ? 'ok  ' : 'FAIL'} ${what}${more ? '  (' + more + ')' : ''}`); if (!c) bad++; };
 const near = (a, b, tol) => Math.abs(a - b) <= tol * Math.abs(b);
 const W = Object.entries(ACTIVE).filter(([, A]) => A.cls === 'warrior');
-ok(W.length === 13 && WAY_ORDER.every(w => PATH_LEVELS.every(l => ACTIVE[PATHS[l][w]]?.cls === 'warrior')), 'the warrior has a root and two paths of six: Bulwark and Fury', W.map(([s]) => s).join(','));
-ok(pathEls('warrior').join() === 'bulwark,fury' && pathEls('archer').length === 4 && MASTERY.bulwark?.stats && MASTERY.fury?.stats, 'his paths are Bulwark and Fury, each with a mastery of stats');
+ok(W.length === 19 && WAY_ORDER.every(w => PATH_LEVELS.every(l => ACTIVE[PATHS[l][w]]?.cls === 'warrior')), 'the warrior has a root and three paths of six: Bulwark, Fury and Earthbreaker', W.map(([s]) => s).join(','));
+ok(pathEls('warrior').join() === 'bulwark,fury,quake' && pathEls('archer').length === 4 && MASTERY.bulwark?.stats && MASTERY.fury?.stats && MASTERY.quake?.stats, 'his paths are Bulwark, Fury and Earthbreaker, each with a mastery of stats');
 
 function setup(paths, skills = {}, layout = [[0, 2], [0, 3.2], [2.2, 2]]) {
   const sim = new Sim(); sim.scaleTo = () => {}; sim.dev = true;
@@ -25,7 +25,7 @@ function setup(paths, skills = {}, layout = [[0, 2], [0, 3.2], [2.2, 2]]) {
   const fix = () => { p.S.crit = 0; p.S.luckyHit = 0; p.S.dmgMin = p.S.dmgMax = 100; p.mp = p.maxMp = 9999; p.S.manaRegen = 0; p.S.regen = 0; p.S.block = 0; p.S.evadeCh = 0; p.S.leg = null; p.S.lifeOnHit = 0; p.S.manaOnHit = 0; p.rot = 0; };
   const hold = () => { for (const f of foes) { f.atkCd = 99; f.aggro = null; f.path = []; if (!f.held) { f.x = f.home.x; f.z = f.home.z; } } };
   // one cast, ticked through n seconds with the foes held: the events and the damage dealt to each foe
-  const cast = (s, pos, secs = 2, keepHp = false, until = null) => { /* until: stop ticking early once it holds (a melee skill lands after a walk and a swing) */ fix(); if (!keepHp) for (const f of foes) f.hp = f.maxHp; const hp0 = foes.map(f => f.hp); p.cds = {}; p.atkCd = 0; const ev = [];
+  const cast = (s, pos, secs = 2, keepHp = false, until = null) => { /* until: stop ticking early once it holds (a melee skill lands after a walk and a swing) */ fix(); if (!keepHp) for (const f of foes) f.hp = f.maxHp; const hp0 = foes.map(f => f.hp); p.cds = {}; p.atkCd = 0; p.delayed = []; sim.zones.length = 0; const ev = [];   /* (nothing left over from the cast before: an eruption, a maul, molten ground) */
     sim.handle('p1', pos ? typeof pos === 'string' ? { t: 'cast', s, id: pos } : { t: 'cast', s, x: pos.x, z: pos.z } : aimOf(s) === 'self' ? { t: 'cast', s } : { t: 'cast', s, id: 'f0' });
     let fired = false; for (let i = 0; i < Math.round(secs / TICK); i++) { hold(); if (!fired && !p.skill) fired = true; if (fired) { p.target = null; p.atkCd = 99; } else p.atkCd = 0; fix(); sim.tick(TICK); for (const e of sim.snapshot().ev) ev.push(e); if (until && until()) break; }   // (a melee skill waits for its target in range, then fires; after that no plain attacks)
     return { ev, dmg: foes.map((f, i) => hp0[i] - f.hp), total: foes.reduce((a, f, i) => a + hp0[i] - f.hp, 0) }; };
@@ -35,7 +35,8 @@ function setup(paths, skills = {}, layout = [[0, 2], [0, 3.2], [2.2, 2]]) {
   const unset = (s, k = 0) => { sim.handle('p1', { t: 'gem', op: 'unset', s, k }); fix(); };
   return { sim, p, foes, fix, hold, cast, set, unset };
 }
-const BUL = Object.fromEntries(PATH_LEVELS.map(l => [l, 'bulwark'])), FUR = Object.fromEntries(PATH_LEVELS.map(l => [l, 'fury']));
+const BUL = Object.fromEntries(PATH_LEVELS.map(l => [l, 'bulwark'])), FUR = Object.fromEntries(PATH_LEVELS.map(l => [l, 'fury'])), QUA = Object.fromEntries(PATH_LEVELS.map(l => [l, 'quake']));
+const WAYP = { bulwark: BUL, fury: FUR, quake: QUA };
 
 // ---- the paths' rules
 { const sim = new Sim(); const p = sim.addPlayer('p1', 'W', 0, 'warrior', null); p.level = 20; sim.recalc(p);
@@ -54,7 +55,7 @@ const BUL = Object.fromEntries(PATH_LEVELS.map(l => [l, 'bulwark'])), FUR = Obje
 
 // ---- every warrior skill does something
 for (const [s, A] of W) {
-  const T = setup(A.el === 'fury' ? FUR : BUL); const { p, foes, cast } = T; const x0 = p.x, z0 = p.z;
+  const T = setup(WAYP[A.el] || BUL); const { p, foes, cast } = T; const x0 = p.x, z0 = p.z;
   const r = cast(s, null, 2.5); const buffed = p.buffs.some(b => b.s === s), moved = Math.hypot(p.x - x0, p.z - z0) > 1;
   ok(r.total > 0 || buffed || moved, `${A.name} (${A.el || 'root'}, ${A.kind}) does something`, `damage ${Math.round(r.total)}${buffed ? ', buffed' : ''}${moved ? ', moved ' + Math.hypot(p.x - x0, p.z - z0).toFixed(1) + ' m' : ''}`);
 }
@@ -112,4 +113,35 @@ for (const [s, A] of W) {
   const d0 = p.buffs.length; set('warcry', 'rally'); cast('warcry', null, 0.2); ok(near(p.buffs.find(b => b.s === 'warcry').t, ACTIVE.warcry.dur * 1.5, 0.05), 'Rally: the buff lasts half again as long', `${p.buffs.find(b => b.s === 'warcry').t.toFixed(1)} s`); }
 { const T = setup(BUL, { charge: 5 }, [[0, 7], [0.4, 3.5], [3, 3]]); const { foes, cast, set } = T; set('charge', 'trample'); const r = cast('charge', null, 1.5);
   ok(near(r.dmg[1], r.dmg[0], 0.1) && (foes[1].fx?.stun > 0 || foes[1].fx?.stunImm > 0), 'Trample: the enemy in the way takes the full hit and is stunned', r.dmg.map(Math.round).join('/')); }
+
+// ---- Earthbreaker (6 Dec 2026; docs/warrior-paths.md §7)
+{ const sim = new Sim(); const p = sim.addPlayer('p1', 'W', 0, 'warrior', null); p.level = 20; p.gold = 1e6; sim.recalc(p);
+  for (const l of PATH_LEVELS.slice(0, 2)) sim.handle('p1', { t: 'path', lvl: l, el: 'quake' });
+  ok(p.skills.fault === 1 && p.skills.tremor === 1 && p.mastery.includes('quake'), 'two Earthbreaker picks learn Fault Line and Tremor and master the way', p.mastery.join(','));
+  const ar1 = p.S.armor; p.mastery = []; sim.recalc(p); const ar0 = p.S.armor; p.mastery = masteries(p); sim.recalc(p);
+  ok(near(ar1, ar0 * 1.15, 0.02) && p.S.quakeArea === 15, 'Stoneblood: 15% more armour and 15% larger slams', `${ar0} → ${ar1} armour`);
+  sim.handle('p1', { t: 'respec' }); ok(!p.skills.fault && !p.skills.tremor && Object.keys(p.paths).length === 0 && p.skills.heavy && p.mastery.length === 0, 'a warrior can reset his tree in town', `gold ${p.gold}`); }
+{ const T = setup(QUA, { fault: 1 }, [[0, 3], [0, 7], [2.5, 4]]); const r = T.cast('fault', null, 1.5);
+  ok(r.dmg[0] > 0 && r.dmg[1] > 0 && r.dmg[2] === 0, 'Fault Line: the crack hits both enemies on the line, not the one beside it', r.dmg.map(Math.round).join('/'));
+  const T2 = setup(QUA, { fault: 1 }, [[0, 3], [0, 13], [2.5, 4]]); const a = T2.cast('fault', null, 1.5); T2.set('fault', 'longfault'); const b = T2.cast('fault', null, 1.5);
+  ok(a.dmg[1] === 0 && b.dmg[1] > 0, 'Long Fault: the crack runs further', a.dmg.map(Math.round).join('/') + ' → ' + b.dmg.map(Math.round).join('/')); }
+{ const T = setup(QUA, { tremor: 1 }, [[0, 2], [2, 0], [-2, 1]]); const one = T.cast('tremor', null, 0.9).dmg[0], both = T.cast('tremor', null, 2).dmg[0];
+  ok(near(both, one * 2.6, 0.05), 'Tremor: a slam, then the ground erupts a second later for 160%', `${Math.round(one)} → ${Math.round(both)}`);
+  T.set('tremor', 'deeptremor'); const deep = T.cast('tremor', null, 2).dmg[0]; ok(near(deep, one * (1 + 1.6 * 1.4), 0.05), 'Deep Tremor: the eruption 40% harder', `${Math.round(deep)}`);
+  const ev = T.cast('tremor', null, 2).ev; ok(ev.some(e => e.e === 'quake' && e.k === 'erupt'), 'the eruption is told to the client'); }
+{ const T = setup(QUA, { tremor: 1, roar: 1 }, [[0, 2]]); const base = T.cast('tremor', null, 2.5).dmg[0]; T.cast('roar', null, 0.1); const r = T.cast('tremor', null, 2.5);
+  const echo = (r.dmg[0] - base) / (base / 2.6), n = r.ev.filter(e => e.e === 'quake' && e.k === 'echo').length;
+  ok(near(echo, 0.4, 0.08) && n === 1 && T.p.S.armor > 0, 'Bedrock Roar: one aftershock a cast, for 40% of the hit', `${echo.toFixed(2)} of a hit, ${n} echo`); }
+{ const T = setup(QUA, { rift: 1 }, [[0, 4], [0.8, 4.5], [7, 0]]); const f = T.foes[0]; const r = T.cast('rift', { x: f.x, z: f.z }, 3);
+  const Z = T.sim.zones.find(z => z.s === 'rift'); ok(r.dmg[0] > 0 && r.dmg[1] > 0 && r.dmg[2] === 0 && Z && f.fx?.ign, 'Molten Rift: the spot is hit, the ground stays molten and sets enemies alight', `${r.dmg.map(Math.round).join('/')}, zone ${Z ? Z.Z.dur + ' s' : 'none'}`);
+  const d1 = Z.Z.dur; T.set('rift', 'magma'); T.cast('rift', { x: f.x, z: f.z }, 1); const Z2 = T.sim.zones.find(z => z.s === 'rift'); ok(Z2 && Z2.Z.dur === d1 + 4, 'Magma: the molten ground lasts 4 s longer', `${Z2?.Z.dur} s`); }
+{ const T = setup(QUA, { spires: 1 }, [[0, 2], [0, 6], [9, 0]]); const early = T.cast('spires', null, 0.65), late = T.cast('spires', null, 1.5);
+  ok(early.dmg[0] > 0 && early.dmg[1] === 0 && late.dmg[1] > 0 && late.dmg[2] === 0, 'Spire Wave: the spikes reach the near enemy first, the far one later, none past 7 m', `${early.dmg.map(Math.round).join('/')} then ${late.dmg.map(Math.round).join('/')}`);
+  ok(T.foes[0].fx?.stun > 0 || T.foes[0].fx?.stunImm > 0, 'and they stun'); for (const o of T.foes) o.fx = null; T.set('spires', 'impale'); T.cast('spires', null, 0.7, false, () => T.foes[0].fx?.stun > 0); ok(T.foes[0].fx?.stun > 1.0, 'Impale: a longer stun', `${(T.foes[0].fx?.stun || 0).toFixed(2)} s`); }
+{ const T = setup(QUA, { titan: 1 }, [[0, 3], [1.5, 3], [0, 9]]); const f = T.foes[0]; const pre = T.cast('titan', { x: f.x, z: f.z }, 1.0);
+  for (const o of T.foes) o.fx = null; const hit = T.cast('titan', { x: f.x, z: f.z }, 1.35), all = T.cast('titan', { x: f.x, z: f.z }, 3);
+  ok(pre.total === 0 && hit.dmg[0] > 0 && hit.dmg[2] === 0 && (f.fx?.stun > 0 || f.fx?.stunImm > 0), "Titan's Fall: nothing for 1.2 s, then the maul crushes and stuns the spot", `${Math.round(hit.dmg[0])}`);
+  ok(near(all.dmg[0], hit.dmg[0] * 2, 0.06), 'and two aftershocks of half after it', `${Math.round(hit.dmg[0])} → ${Math.round(all.dmg[0])}`);
+  T.set('titan', 'cataclysm'); const more = T.cast('titan', { x: f.x, z: f.z }, 5); const nq = more.ev.filter(e => e.e === 'quake').length; ok(near(more.dmg[0], hit.dmg[0] * 3.5, 0.06), 'Cataclysm: three more aftershocks', `${Math.round(more.dmg[0])}, ${nq} landings`); }
+{ ok(gemFits('rally', 'buff', null, 'roar') && gemFits('magma', 'groundAoe', null, 'rift') && !gemFits('magma', 'groundAoe', null, 'titan'), 'the Earthbreaker gems fit their skills; Rally fits Bedrock Roar'); }
 console.log(bad ? `\n${bad} warrior check(s) FAILED` : '\nall warrior checks pass'); process.exit(bad ? 1 : 0);

@@ -34,7 +34,7 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
 }
 
 // ---- only the signature gems are in play (GEM_FAMS_LIVE, 22 Nov 2026): what that does, before every family is switched on for the rest
-{ const live = liveGems(); ok(live.length === 32 && live.every(k => ['sig', 'arrow', 'react'].includes(GEMS[k].fam)) && devStock().length === 2 + GRADE_CAP * live.length && devStock().every(it => it.slot !== 'gem' || it.g <= GRADE_CAP), 'only the twenty-three signature gems, the five arrow gems and the four reaction gems are in play and in the test stock, at the grades in play', `${live.join(' ')}; stock ${devStock().length}`);
+{ const live = liveGems(); ok(live.length === 37 && live.every(k => ['sig', 'arrow', 'react'].includes(GEMS[k].fam)) && devStock().length === 2 + GRADE_CAP * live.length && devStock().every(it => it.slot !== 'gem' || it.g <= GRADE_CAP), 'only the twenty-eight signature gems, the five arrow gems and the four reaction gems are in play and in the test stock, at the grades in play', `${live.join(' ')}; stock ${devStock().length}`);
   let other = 0; for (let i = 0; i < 600; i++) if (!['sig', 'arrow', 'react'].includes(GEMS[pickGem()].fam)) other++; ok(other === 0, 'only signature, arrow and reaction gems drop', `${other} others in 600`);
   let high = 0; for (let i = 0; i < 300; i++) if (gemGrade(40, 1) > GRADE_CAP) high++; ok(high === 0 && GRADE_CAP === 1, 'a dropped gem is never above the grade cap, grade I for now, even at level 40 from a boss', `${high} above in 300`);
   const T = setup([[0, 8]], { power: 1, larrow: 5, rod: 5 }); const { sim, p } = T; T.socket('rod', 1); const i = T.gem('brutality'); sim.handle('p1', { t: 'gem', op: 'set', s: 'rod', i, k: 0 });

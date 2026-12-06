@@ -202,7 +202,7 @@ export const GEMS = {
                  desc: g => `The stun lasts ${pct(by(0.5, 0.75, 1)(g))}% longer, and every enemy within ${CONCUSSION.r} m of the target is stunned for half as long.` },
   aftershock: { name: 'Aftershock', col: '#c8a070', glow: 0x806030, w: 3, fam: 'sig', cls: 'warrior', skills: { slam: 'Ground Slam' }, mods: g => ({ aftershock: by(0.4, 0.5, 0.6)(g) }),
                  desc: g => `A second tremor ${AFTERSHOCK.delay} s after the slam, over the same ground, for ${pct(by(0.4, 0.5, 0.6)(g))}% of the hit.` },
-  rally:      { name: 'Rally', col: '#f0d890', glow: 0xb09040, w: 3, fam: 'sig', cls: 'warrior', skills: { wall: 'Shield Wall', warcry: 'War Cry', riposte: 'Riposte', unbreakable: 'Unbreakable', berserk: 'Berserker Rage' }, mods: g => ({ zoneDur: by(1.25, 1.4, 1.5)(g) }),
+  rally:      { name: 'Rally', col: '#f0d890', glow: 0xb09040, w: 3, fam: 'sig', cls: 'warrior', skills: { wall: 'Shield Wall', warcry: 'War Cry', riposte: 'Riposte', unbreakable: 'Unbreakable', berserk: 'Berserker Rage', roar: 'Bedrock Roar' }, mods: g => ({ zoneDur: by(1.25, 1.4, 1.5)(g) }),
                  desc: g => `The buff lasts ${pct(by(1.25, 1.4, 1.5)(g) - 1)}% longer.` },
   widearc:    { name: 'Wide Arc', col: '#f0c8a0', glow: 0xa07040, w: 3, fam: 'sig', cls: 'warrior', skills: { cleave: 'Cleave' }, mods: g => ({ widearc: 1, area: by(1.1, 1.17, 1.25)(g) }),
                  desc: g => `The sweep goes all the way round you, ${pct(by(1.1, 1.17, 1.25)(g) - 1)}% wider.` },
@@ -216,6 +216,17 @@ export const GEMS = {
                  desc: g => `Every enemy you run through takes the full hit and is stunned for ${by(0.5, 0.75, 1)(g)} s.` },
   counter:    { name: 'Counter', col: '#b8c8d8', glow: 0x607890, w: 3, fam: 'sig', cls: 'warrior', skills: { riposte: 'Riposte' }, mods: g => ({ counter: by(0.5, 0.7, 0.9)(g) }),
                  desc: g => `Your riposte also stuns the attacker for ${by(0.5, 0.7, 0.9)(g)} s.` },
+  // ---- Earthbreaker's (6 Dec 2026; docs/warrior-paths.md §7): one for each of its skills; Rally also fits Bedrock Roar
+  longfault:  { name: 'Long Fault', col: '#d8b070', glow: 0x907040, w: 3, fam: 'sig', cls: 'warrior', skills: { fault: 'Fault Line' }, mods: g => ({ faultLen: by(0.3, 0.4, 0.5)(g) }),
+                 desc: g => `The crack runs ${pct(by(0.3, 0.4, 0.5)(g))}% further.` },
+  deeptremor: { name: 'Deep Tremor', col: '#c09060', glow: 0x805028, w: 3, fam: 'sig', cls: 'warrior', skills: { tremor: 'Tremor' }, mods: g => ({ deepTremor: by(0.2, 0.3, 0.4)(g) }),
+                 desc: g => `The eruption hits ${pct(by(0.2, 0.3, 0.4)(g))}% harder.` },
+  magma:      { name: 'Magma', col: '#ff8a3a', glow: 0xd04a10, w: 3, fam: 'sig', cls: 'warrior', skills: { rift: 'Molten Rift' }, mods: g => ({ magma: by(2, 3, 4)(g) }),
+                 desc: g => `The ground stays molten ${by(2, 3, 4)(g)} s longer.` },
+  impale:     { name: 'Impale', col: '#b8a888', glow: 0x706048, w: 3, fam: 'sig', cls: 'warrior', skills: { spires: 'Spire Wave' }, mods: g => ({ impale: by(0.3, 0.5, 0.7)(g) }),
+                 desc: g => `The spikes stun ${by(0.3, 0.5, 0.7)(g)} s longer.` },
+  cataclysm:  { name: 'Cataclysm', col: '#e0c070', glow: 0xa08030, w: 3, fam: 'sig', cls: 'warrior', skills: { titan: "Titan's Fall" }, mods: g => ({ cataclysm: by(1, 2, 3)(g) }),
+                 desc: g => `${by(1, 2, 3)(g)} more aftershock${by(1, 2, 3)(g) > 1 ? 's' : ''} after the maul falls.` },
   // ---- reaction gems (23 Nov 2026): one for each element, for every skill of that element that hits enemies (el, HITS); each plays on the statuses the skills leave
   shatter:     { name: 'Shatter', col: '#d0f0ff', glow: 0x70b8e0, w: 4, fam: 'react', el: 'frost', kinds: HITS, mods: g => ({ shatter: by(0.15, 0.25, 0.35)(g) }),
                  desc: g => `Its hits on a chilled or frozen enemy deal ${pct(by(0.15, 0.25, 0.35)(g))}% more. A frozen enemy it kills bursts into shards that chill everything within ${SHATTER.r} m.` },
@@ -228,7 +239,7 @@ export const GEMS = {
 };
 export const FRENZY = { dur: 4, max: 5 }, ECHO_DELAY = 0.35, LOW_LIFE = 0.35;
 export const SUNDER = { dur: 4 }, CONCUSSION = { r: 2 }, AFTERSHOCK = { delay: 0.7 }, CHARGE_W = 1.3;   // the warrior's gems (26 Nov 2026): a Sunder's seconds; a Concussion's spread; an Aftershock's delay; how far either side of a charge's run it hits
-export const NO_GEMS = Object.freeze({ dmg: 1, mana: 1, cd: 1, cast: 1, area: 1, proj: 0, twin: 0, status: 1, zoneDur: 1, low: 0, full: 0, leech: 0, nth: 0, echo: 0, frenzy: 0, sunder: 0, concussion: 0, aftershock: 0, widearc: 0, shockwave: 0, cyclone: 0, headsman: 0, headsmanMp: 0, trample: 0, trampleStun: 0, counter: 0,
+export const NO_GEMS = Object.freeze({ dmg: 1, mana: 1, cd: 1, cast: 1, area: 1, proj: 0, twin: 0, status: 1, zoneDur: 1, low: 0, full: 0, leech: 0, nth: 0, echo: 0, frenzy: 0, sunder: 0, concussion: 0, aftershock: 0, widearc: 0, shockwave: 0, cyclone: 0, headsman: 0, headsmanMp: 0, trample: 0, trampleStun: 0, counter: 0, faultLen: 0, deepTremor: 0, magma: 0, impale: 0, cataclysm: 0,
   shape: null, len: 0, waves: 0, share: 0, salvo: 0, chain: 0, chainShare: 0, charge: 0, blast: 0, blastR: 0, potency: 0, tempoCd: 0, tempoRamp: 0, tether: 0, mantle: 0, shower: 0, showerShare: 0, comet: 0, vortex: 0, miasma: 0, shatter: 0, wildfire: 0, overload: 0, rot: 0, cluster: 0, clusterShare: 0, singularity: 0, minefield: 0, mineShare: 0, beacon: 0, ret: 0, fuse: 0, ballista: 0, snare: 0, downpour: 0 });   // (the transform gems' keys)
 // Which gem families are in the game (22 Nov 2026, the user: "remove all gems for now or disable them and make only
 // signature gems available"): the stat gems (no fam; 'stat' here), the shape and the strike gems are set aside until asked

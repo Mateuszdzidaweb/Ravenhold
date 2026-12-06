@@ -101,6 +101,13 @@ export const MOVES = {
   unbreakable: [X('stomp', 0.4, 0.73, 0.3, { imp: 1, stop: 0.08 }), X('block', 0.15, 0.77, 0.25), X('block', 0.77, 1.8, 0.75)],   // an angry stomp (#255), then braced
   charge: [X('frunr', 0.0, 0.54, 0.25), X('frunr', 0.0, 0.54, 0.25)],   // a fighting run, shield first (#10; was #510's plain charge)
   chargeHit: [X('bash', 0.75, 0.9, 0.06, { imp: 1, stop: 0.12, lunge: 0.14 }), X('bash', 0.9, 1.5, 0.4)],
+  // Earthbreaker (6 Dec 2026, docs/warrior-paths.md): the blows land on each skill's windup (fault 0.35 s, tremor and rift 0.45, spires 0.4)
+  fault: [X('hammer', 1.10, 1.62, 0.35, { imp: 1, ...SLAM }), X('hammer', 1.62, 1.83, 0.3)],   // the hammer brought down into the ground
+  tremor: [X('slam', 0.3, 1.27, 0.45, { imp: 1, ...SLAM }), X('slam', 1.27, 2.0, 0.5)],
+  rift: [X('slam', 0.3, 1.27, 0.45, { imp: 1, ...SLAM }), X('slam', 1.27, 2.0, 0.5)],
+  spires: [X('stomp', 0.0, 0.73, 0.4, { imp: 1, ...SLAM }), X('stomp', 0.73, 1.33, 0.45)],   // the angry stomp (#255)
+  roar: [X('stomp', 0.2, 0.73, 0.3, { imp: 1, stop: 0.08 }), X('rage', 0.35, 0.87, 0.3, { imp: 1, stop: 0.06 }), X('rage', 0.87, 2.1, 0.8)],   // a stomp, then the shout
+  titan: [X('judge', 0.2, 1.03, 0.5, { imp: 1, ...SLAM }), X('judge', 1.03, 1.8, 0.6)],   // the leaping strike, as the maul forms above the spot
 };
 // Whirlwind: a blade-spin piece for each of its hits, 0.25 s apart (#91, its blows at 0.30, 0.63, 1.20 s), then a 360° spin jump to end it (#397)
 const SPIN_PIECES = [[0.05, 0.40], [0.40, 1.10], [1.10, 1.70]];   // (each ends as the blade sweeps past in front: 0.40, 1.10, 1.70 s)

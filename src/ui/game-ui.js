@@ -55,6 +55,13 @@ const ICON = {
   unbreakable: '<path d="M24 4 L42 10 V24 Q42 38 24 44 Q6 38 6 24 V10 Z" fill="#f0d890" stroke="#5a4010" stroke-width="2"/><path d="M24 12 V36 M14 24 H34" stroke="#5a4010" stroke-width="3"/>',
   execute: '<path d="M10 40 L34 8" stroke="#ddd" stroke-width="6"/><path d="M26 8 L44 8 L40 20 Z" fill="#c04040"/><path d="M8 42 L16 36" stroke="#7a5a3a" stroke-width="4"/>',
   berserk: '<circle cx="24" cy="24" r="9" fill="#ff3a2a"/><path d="M24 2 L27 12 L21 12 Z M24 46 L21 36 L27 36 Z M2 24 L12 21 L12 27 Z M46 24 L36 27 L36 21 Z M8 8 L16 14 L12 18 Z M40 8 L36 18 L32 14 Z M8 40 L12 30 L16 34 Z M40 40 L32 34 L36 30 Z" fill="#ffb060"/>',
+  // Earthbreaker (6 Dec 2026): stone and molten gold
+  fault: '<path d="M14 4 L14 18" stroke="#7a5a3a" stroke-width="4"/><rect x="7" y="14" width="14" height="8" fill="#777"/><path d="M14 24 L18 30 L15 34 L22 38 L20 42 L30 44 L44 46" stroke="#ff9a3a" stroke-width="3" fill="none"/><path d="M18 30 L24 28 M22 38 L28 36" stroke="#c86a20" stroke-width="1.6"/>',
+  tremor: '<path d="M24 22 L18 30 L22 34 L16 42 M24 22 L30 30 L27 35 L33 42 M24 22 L24 44" stroke="#ffa040" stroke-width="2.4" fill="none"/><path d="M6 22 Q12 18 18 22 M30 22 Q36 18 42 22 M10 14 Q24 4 38 14" stroke="#c89a4a" stroke-width="2.4" fill="none"/>',
+  roar: '<path d="M14 18 Q24 8 34 18 L32 30 Q24 36 16 30 Z" fill="#8a7458" stroke="#1a140c"/><path d="M19 22 L22 24 M29 22 L26 24 M20 29 Q24 26 28 29" stroke="#ffc060" stroke-width="2"/><path d="M6 12 Q2 24 6 36 M42 12 Q46 24 42 36 M10 16 Q7 24 10 32 M38 16 Q41 24 38 32" stroke="#e0b060" stroke-width="2" fill="none"/>',
+  rift: '<ellipse cx="24" cy="34" rx="18" ry="8" fill="#3a2418"/><path d="M10 34 L18 31 L24 36 L31 31 L38 34" stroke="#ffb040" stroke-width="3" fill="none"/><path d="M18 28 Q16 18 22 12 Q22 20 26 22 Q28 14 32 16 Q30 24 28 30" fill="#ff6a1a"/><path d="M22 28 Q22 22 25 20 Q26 25 26 29" fill="#ffd27a"/>',
+  spires: '<path d="M4 44 L10 22 L14 44 Z M14 44 L20 14 L26 44 Z M24 44 L30 8 L36 44 Z M34 44 L40 24 L44 44 Z" fill="#7a6a58" stroke="#1a140c"/><path d="M20 14 L22 26 M30 8 L32 22" stroke="#c8b090" stroke-width="1.2"/><path d="M2 45 L46 45" stroke="#ffa040" stroke-width="2"/>',
+  titan: '<rect x="8" y="6" width="32" height="14" rx="2" fill="#c89a4a" stroke="#4a3418" stroke-width="1.5" opacity="0.9"/><path d="M24 20 L24 34" stroke="#e0c080" stroke-width="4"/><path d="M4 44 L12 38 L18 44 L24 36 L30 44 L36 38 L44 44" stroke="#ffb050" stroke-width="3" fill="none"/><path d="M12 2 L14 5 M24 0 L24 4 M36 2 L34 5" stroke="#ffd27a" stroke-width="1.6"/>',
   power: '<path d="M6 42 L38 10" stroke="#c9b18a" stroke-width="4"/><path d="M38 10 L30 12 L36 18Z" fill="#fff"/><circle cx="38" cy="10" r="7" fill="none" stroke="#ffd060" stroke-width="2"/>',
   multi: '<path d="M8 40 L40 8 M8 40 L44 24 M8 40 L24 4" stroke="#c9b18a" stroke-width="3"/><path d="M40 8 L34 10 L38 14Z M44 24 L38 22 L38 28Z M24 4 L20 10 L26 10Z" fill="#ddd"/>',
   explode: '<path d="M6 42 L26 22" stroke="#c9b18a" stroke-width="3"/><circle cx="32" cy="16" r="10" fill="#ff7a2a"/><circle cx="32" cy="16" r="5" fill="#ffe08a"/>',
@@ -69,9 +76,10 @@ const EL_MARK = {
   lightning: '<path d="M39 27 L32 38 L37 38 L34 47 L43 34 L38 34 L42 27Z" fill="#c8d4ff" stroke="#141a30"/>',
   poison: '<path d="M38 28 Q45 37 45 41 Q45 46 38 46 Q31 46 31 41 Q31 37 38 28Z" fill="#a6b04a" stroke="#1a1c08"/>',
   frost: '<path d="M38 28 V46 M30 32 L46 42 M30 42 L46 32" stroke="#dce8ee" stroke-width="2.5"/><circle cx="38" cy="37" r="2.5" fill="#dce8ee"/>',
-  // the warrior's ways (26 Nov 2026): a shield for Bulwark, crossed blades for Fury
+  // the warrior's ways (26 Nov 2026): a shield for Bulwark, crossed blades for Fury, a cracked stone for Earthbreaker (6 Dec 2026)
   bulwark: '<path d="M38 27 L46 30 V38 Q46 44 38 47 Q30 44 30 38 V30 Z" fill="#8ab0d0" stroke="#101820"/><path d="M38 31 V43" stroke="#1c2a38" stroke-width="1.6"/>',
   fury: '<path d="M30 28 L46 46 M46 28 L30 46" stroke="#e8703a" stroke-width="3"/><path d="M30 28 L46 46 M46 28 L30 46" stroke="#fff1d0" stroke-width="1.2"/>',
+  quake: '<path d="M31 30 L45 29 L47 40 L40 47 L30 43 Z" fill="#8a7458" stroke="#1a140c"/><path d="M38 29 L36 35 L40 38 L37 45 M36 35 L32 37 M40 38 L45 37" stroke="#ffb050" stroke-width="1.4" fill="none"/>',
 };
 // each tree skill has its own picture; the element's mark sits in the corner
 const TREE_ICON = {
@@ -1330,12 +1338,12 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // banners; a row per tree level (Lv 2 ... Lv 20), a cell per element; your picks glow and are joined by a line; a panel on
   // the right shows the selected skill with its rank, what it does and what it needs. Click a cell to select it; the
   // panel's button unlocks it (one per level) or raises its rank. Rules unchanged (canPickPath, shared/skills.js).
-  const ST_COL = { fire: '#ff8a3a', lightning: '#9a8cff', poison: '#8ed048', frost: '#5ad2ff', bulwark: '#8ab8e0', fury: '#ff8a4a' };   // the banners' colours, brighter than ELEMENTS' (and the warrior's ways')
+  const ST_COL = { fire: '#ff8a3a', lightning: '#9a8cff', poison: '#8ed048', frost: '#5ad2ff', bulwark: '#8ab8e0', fury: '#ff8a4a', quake: '#e0b060' };   // the banners' colours, brighter than ELEMENTS' (and the warrior's ways')
   const ST_TIER = { 2: 'Basic', 5: 'Adept', 8: 'Expert', 11: 'Veteran', 15: 'Master', 20: 'Ultimate' };
   const elGlyph = el => `<svg viewBox="27 25 21 23">${EL_MARK[el] || ''}</svg>`;
   function renderPaths(grid, me, view) {
     if (!ROOT_SKILL[view]) { grid.innerHTML = `<div class="pa-none">The ${CLASSES[view].name} skill tree is coming later.</div>`; return; }
-    const own = me.cls === view, picks = own ? me.paths || {} : {}, els = pathEls(view), root = ROOT_SKILL[view], warrior = view === 'warrior';   // (the warrior's two ways, 26 Nov 2026)
+    const own = me.cls === view, picks = own ? me.paths || {} : {}, els = pathEls(view), root = ROOT_SKILL[view], warrior = view === 'warrior';   // (the warrior's ways, 26 Nov 2026; a third, Earthbreaker, 6 Dec 2026)
     const count = el => PATH_LEVELS.filter(l => picks[l] === el).length;
     const canRank = s2 => own && me.skills[s2] && me.skillPts > 0 && me.skills[s2] < maxRank(s2) && me.level >= rankReq(s2, me.skills[s2] + 1);
     const state = (l, el) => picks[l] === el ? 'got' : own && canPickPath(me, l, el) ? 'open' : picks[l] ? 'passed' : 'locked';
@@ -1346,9 +1354,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const head = el => { const n = count(el), m = n >= MASTERY_PICKS; return `<div class="st2-head${m ? ' mast' : ''}${n ? ' some' : ''}" data-el="${el}" style="--ec:${ST_COL[el]}"><i>${elGlyph(el)}</i><b>${pathName(el)}</b><span>${m ? 'Mastered' : `${n} / ${PATH_LEVELS.length} Learned`}</span></div>`; };
     const rootR = own ? me.skills[root] || 0 : 0;
     const open = PATH_LEVELS.reduce((a, l) => a + els.filter(el => state(l, el) === 'open').length, 0), learned = PATH_LEVELS.filter(l => picks[l]).length;
-    grid.innerHTML = `<div class="st2"><div class="st2-main">
+    grid.innerHTML = `<div class="st2" style="--st2n:${els.length}"><div class="st2-main">
         <div class="st2-title"><i></i><h2>${CLASSES[view].name} Skill Tree</h2><i></i></div>
-        <p class="st2-sub">${warrior ? 'Two ways for Warriors: the Bulwark, who holds the line on armour, life and stuns, and the Fury, who ends fights on damage and speed.' : 'A specialisation tree for Archers, harnessing Fire, Lightning, Poison and Frost through precise marksmanship.'}</p>
+        <p class="st2-sub">${warrior ? 'Three ways for Warriors: the Bulwark, who holds the line on armour, life and stuns; the Fury, who ends fights on damage and speed; and the Earthbreaker, who splits the ground with slams, aftershocks and molten rock.' : 'A specialisation tree for Archers, harnessing Fire, Lightning, Poison and Frost through precise marksmanship.'}</p>
         <div class="st2-view"><div class="st2-fit"><div class="st2-cam"><svg class="st2-links"></svg>
           <div class="st2-root${SK.stSel === root ? ' sel' : ''}" data-s="${root}"><div class="st2-ic">${skillIcon(root)}</div><b>${ACTIVE[root].name}</b><span>${rootR} / ${maxRank(root)}</span></div>
           <div class="st2-heads"><span></span>${els.map(head).join('')}</div>
@@ -1427,7 +1435,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       const list = Object.entries(ACTIVE).filter(([s2, A]) => A.cls === view && (!A.path || (own && me.skills[s2]))).sort((a, b2) => a[1].req - b2[1].req || a[1].tier - b2[1].tier || a[1].col - b2[1].col);
       // the Skill Tree card on the right (Dark fantasy, 18 Nov 2026): its picture is your latest tree skill (Power Shot before any)
       { const pk = me.paths || {}, last = [...PATH_LEVELS].reverse().find(l => pk[l]), art = own && last ? PATHS[last][pk[last]] : ROOT_SKILL[view] || 'power', wait = own ? pathsWaiting(me) : 0;
-        const sc = wSk.querySelector('.sk-stcard'); sc.innerHTML = ROOT_SKILL[view] ? `<div class="sk-start">${skillIcon(art)}</div><div class="sk-head">${ui(MI.crest)}<h3>Skill Tree</h3><p>${wait ? `<b>${wait} new skill${wait > 1 ? 's' : ''} to choose.</b> ` : ''}${view === 'warrior' ? 'Walk the Bulwark or the Fury.' : 'Explore elemental specialisations.'}</p></div><button class="sk-open" data-go="paths">${ui(MI.crest)}Open Skill Tree</button>` : '';
+        const sc = wSk.querySelector('.sk-stcard'); sc.innerHTML = ROOT_SKILL[view] ? `<div class="sk-start">${skillIcon(art)}</div><div class="sk-head">${ui(MI.crest)}<h3>Skill Tree</h3><p>${wait ? `<b>${wait} new skill${wait > 1 ? 's' : ''} to choose.</b> ` : ''}${view === 'warrior' ? 'Walk the Bulwark, the Fury or the Earthbreaker.' : 'Explore elemental specialisations.'}</p></div><button class="sk-open" data-go="paths">${ui(MI.crest)}Open Skill Tree</button>` : '';
         sc.style.display = ROOT_SKILL[view] ? '' : 'none'; sc.querySelector('.sk-open')?.addEventListener('click', () => { SK.tab = 'paths'; renderSkillsDark(); }); }
       const grid = wSk.querySelector('.sk-grid'); grid.innerHTML = list.map(([s2, A]) => skillCard(s2, A, me, own)).join(''); bindGemSlots(grid);   // (the Skill Tree has its own card on the right now)
       grid.querySelectorAll('.sk-card[data-s]').forEach(d => { const s2 = d.dataset.s;

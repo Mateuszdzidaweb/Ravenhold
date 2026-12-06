@@ -897,7 +897,7 @@ body.zone-bright #chatlog > div { background: rgba(8, 12, 18, 0.5); padding: 1px
 .st2-root b { margin-top: -8px; padding: 4px 22px; font: 600 17px 'Cinzel'; letter-spacing: 1px; text-transform: uppercase; color: #f0dcae; background: linear-gradient(#2a1f14, #120d08); border: 1px solid #c8a25a; clip-path: polygon(8% 0, 92% 0, 100% 50%, 92% 100%, 8% 100%, 0 50%); }
 .st2-root span { font-size: 13px; color: #b0a68f; margin-top: 2px; }
 .st2-root.sel .st2-ic { box-shadow: 0 0 0 2px #f0dcae, 0 0 18px #c8a25a; }
-.st2-heads, .st2-row { display: grid; grid-template-columns: 76px repeat(4, minmax(0, 1fr)); gap: 10px; align-items: center; }
+.st2-heads, .st2-row { display: grid; grid-template-columns: 76px repeat(var(--st2n, 4), minmax(0, 1fr)); gap: 10px; align-items: center; }
 .st2-head { margin: 0 2px 6px; padding: 4px 4px 5px; text-align: center; background: linear-gradient(color-mix(in srgb, var(--ec) 24%, #14100c), #0c0a08); border: 1px solid color-mix(in srgb, var(--ec) 60%, #3a3022); clip-path: polygon(7% 0, 93% 0, 100% 50%, 93% 100%, 7% 100%, 0 50%); }
 .st2-head i { display: block; height: 18px; } .st2-head i svg { height: 18px; width: 18px; }
 .st2-head b { display: block; font: 600 21px 'Cinzel'; letter-spacing: 1px; color: color-mix(in srgb, var(--ec) 55%, #fff); text-shadow: 0 0 10px color-mix(in srgb, var(--ec) 60%, transparent); }

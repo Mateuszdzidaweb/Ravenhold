@@ -90,9 +90,9 @@ export class Sim {
     if (m.t === 'learn') return this.learn(p, m.s);
     if (m.t === 'bind') { if (BAR_KEYS.includes(m.key) && (m.s === null || own(p.skills, m.s))) { for (const k of BAR_KEYS) if (p.bar[k] === m.s && m.s) p.bar[k] = null; p.bar[m.key] = m.s; p.dirty = true; if (m.s) this.qEvent(p, 'bind'); } return; }
     if (m.t === 'passive') { if (p.passivePts > 0 && canAllocate(p.passives, m.id)) { p.passives.add(m.id); p.passivePts--; this.recalc(p); this.qEvent(p, 'passive'); } return; }
-    if (m.t === 'respec') { // reset the archer tree, in town, for gold: every rank above the free first one comes back as points
+    if (m.t === 'respec') { // reset the skill tree (an archer's or a warrior's), in town, for gold: every rank above the free first one comes back as points
       const deny = msg => this.events.push({ e: 'deny', id, msg });
-      if (p.cls !== 'archer' || !hasTreePicks(p)) return deny('Nothing to reset');
+      if (!hasTreePicks(p)) return deny('Nothing to reset');   // (the warrior's tree too, since 6 Dec 2026: with three ways, changing your mind matters)
       if (!SAFE(p.zone, p.x)) return deny('The skill tree can only be reset in town');
       const cost = respecCost(p); if (p.gold < cost) return deny(`Resetting costs ${cost} gold`);
       for (const k in p.skills) if (ACTIVE[k]?.path) { this.unsocketAll(p, k); p.skillPts += p.skills[k] - 1; delete p.skills[k]; }   // (its gems go back to the bag)
@@ -158,7 +158,7 @@ export class Sim {
             this.damage(t, h.dmg, e, h.crit, h.src);
             if (h.stun && t.hp > 0) { this.stun(t, h.stun, e); if (h.conc) for (const o of this.hitTargets(e, t.x, t.z, h.conc)) if (o !== t) this.stun(o, h.stun / 2, e); }   // the warrior's stuns (a Concussion gem spreads a Shield Bash's)
             if (h.sunder) this.sunder(t, h.sunder);   // a Sunder gem
-            if (h.prime && e.kind === 'player') this.strikeGems(e, t, h);   // the skill's Strike gems (combat.js)
+            if (h.prime && e.kind === 'player') { this.strikeGems(e, t, h); this.quakeEcho(e, t, h); }   // the skill's Strike gems; Bedrock Roar's aftershock (combat.js)
             if (h.splash) for (const o of this.hitTargets(e, t.x, t.z, h.splash.r)) if (o !== t) this.damage(o, h.dmg * h.splash.share, e, false, 'hail');   // Hail Barrage's splash
           }
         }
@@ -201,7 +201,7 @@ export class Sim {
     // delayed ground effects (explosive arrow, rain, Ice Shot's crystal: frz freezes what it hits)
     if (p.delayed?.length) for (let i = p.delayed.length - 1; i >= 0; i--) { const d = p.delayed[i]; d.t -= dt;
       if (d.wave != null && !d.told && d.t <= WAVE_LEAD) { d.told = 1; if (d.tid) { const t = this.ents.get(d.tid); if (t && t.hp > 0 && t.zone === p.zone) { d.x = t.x; d.z = t.z; } } this.events.push({ e: 'wave', id: p.id, s: d.src, zn: p.zone, x: +d.x.toFixed(2), z: +d.z.toFixed(2), r: +d.r.toFixed(1), n: d.wave }); }   // a wave of Toxic Rain, announced WAVE_LEAD s before it lands so the client's arrows fall in time (a Downpour gem's waves follow the enemy nearest the spot: tid)
-      if (d.t <= 0) { p.delayed.splice(i, 1); if (ACTIVE[d.src]?.el === 'fire') this.fireAt(p, d.x, d.z, d.r); let first = true; for (const t of this.hitTargets(p, d.x, d.z, d.r)) { const h = this.rollHit(p, d.mult); this.damage(t, h.dmg, p, h.crit, d.src); if (d.frz && t.hp > 0) this.freeze(t, d.frz, p); if (d.imb) this.imbue(p, t, h.dmg, h.dmg, d.imb, 1, d.src); if (d.prime && first) { first = false; this.strikeGems(p, t, { ...h, src: d.src, cast: d.cast, mult: d.mult }); } } if (d.after) this.spawnZone(p, d.src, d.x, d.z, d.after.mult * skillMult(d.src, p.skills[d.src] || 1) / ACTIVE[d.src].mult, 0, d.after); } }
+      if (d.t <= 0) { p.delayed.splice(i, 1); if (ACTIVE[d.src]?.el === 'fire' || d.after?.k === 'fire') this.fireAt(p, d.x, d.z, d.r); if (d.fx) this.events.push({ e: 'quake', id: p.id, k: d.fx, zn: p.zone, x: +d.x.toFixed(2), z: +d.z.toFixed(2), r: +d.r.toFixed(1) }); let first = true;   /* fx: Earthbreaker's eruptions, aftershocks, rift and maul landing (the client draws them, events.js) */ for (const t of this.hitTargets(p, d.x, d.z, d.r)) { const h = this.rollHit(p, d.mult); this.damage(t, h.dmg, p, h.crit, d.src); if (d.frz && t.hp > 0) this.freeze(t, d.frz, p); if (d.stun && t.hp > 0) this.stun(t, d.stun, p); if (d.imb) this.imbue(p, t, h.dmg, h.dmg, d.imb, 1, d.src); if (d.prime && first) { first = false; this.strikeGems(p, t, { ...h, src: d.src, cast: d.cast, mult: d.mult }); this.quakeEcho(p, t, { src: d.src, cast: d.cast, mult: d.mult }); } } if (d.after) this.spawnZone(p, d.src, d.x, d.z, d.after.mult * skillMult(d.src, p.skills[d.src] || 1) / ACTIVE[d.src].mult, 0, d.after); } }
     // dodge roll
     if (p.roll) {
       const g = this.grids[p.zone], step = 9 * dt, nx = p.x + p.roll.dx * step, nz = p.z + p.roll.dz * step;

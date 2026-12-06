@@ -4,6 +4,7 @@ import { THEME } from '../theme.js';
 import { Frost, iceHead } from './frost.js';
 import { Fire } from './fire.js';
 import { Lightning } from './lightning.js';
+import { Earth } from './earth.js';
 const DARK = THEME.id === 'dark';
 const TAIL = new THREE.Vector3(), O_TAIL = { w: 0.045, life: 0.05, br: 0, rough: 0.09 };   // Forked Volley's arrows' streaks (arrow())
 
@@ -126,6 +127,7 @@ export class Effects {
     this.frost = new Frost(this);   // the Frost path's ice (frost.js)
     this.fire = new Fire(this);     // the Fire path's flames (fire.js); this.camera is set by main.js
     this.light = new Lightning(this);   // the Lightning path's bolts, rod, orb and rune (lightning.js, Dark fantasy)
+    this.earth = new Earth(this);   // the warrior's Earthbreaker way: cracks, spikes, eruptions, the maul (earth.js, Dark fantasy)
     // click marker + target rings
     const ringGeo = new THREE.RingGeometry(0.32, 0.42, 40); ringGeo.rotateX(-Math.PI / 2);
     this.marker = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0, depthWrite: false })); this.marker.position.y = 0.04; scene.add(this.marker); this.markerT = 1;
@@ -254,6 +256,7 @@ export class Effects {
     else if (el === 'poison') this.norm.spawn(x, y, z, 0, R(-0.4, -0.1), 0, R(0.5, 0.8), R(0.07, 0.1), 0.03, [0.6, 0.64, 0.22, 0.85], [0.4, 0.44, 0.12, 0], 3);
     else if (el === 'frost') this.norm.spawn(x, y, z, -Math.sin(a) * 0.4, R(-0.1, 0.2), Math.cos(a) * 0.4, R(0.6, 1), R(0.06, 0.1), 0.02, [0.88, 0.93, 0.96, 0.85], [0.8, 0.86, 0.9, 0]);
     else if (el === 'fury') this.add.spawn(x, y, z, -Math.sin(a) * 0.8, R(0.8, 1.6), Math.cos(a) * 0.8, R(0.4, 0.7), R(0.08, 0.13), 0.02, [1, 0.5, 0.2, 0.9], [0.9, 0.25, 0.05, 0]);   // the warrior's Fury buffs (28 Nov 2026): embers climbing round him
+    else if (el === 'quake') this.norm.spawn(x, R(0.05, 0.4), z, -Math.sin(a) * 0.3, R(0.5, 1.1), Math.cos(a) * 0.3, R(0.7, 1.1), R(0.05, 0.09), 0.02, [0.78, 0.6, 0.3, 0.9], [0.45, 0.36, 0.24, 0], -0.4);   // Bedrock Roar (6 Dec 2026): stone-gold grit lifting off the ground round him
     else if (el === 'bulwark') this.add.spawn(x, y, z, -Math.sin(a) * 0.4, R(0.1, 0.4), Math.cos(a) * 0.4, R(0.5, 0.9), R(0.06, 0.1), 0.02, [0.7, 0.82, 0.95, 0.8], [0.5, 0.65, 0.85, 0]);   // his Bulwark buffs: pale steel glints drifting up
   }
   // spikes of ice bursting from the ground in a ring (Frost Nova, a sprung Frost Trap)
@@ -669,7 +672,7 @@ export class Effects {
       while (a >= 1) { a -= 1; this.emit(e); }
       this.acc.set(e, a);
     }
-    this.tickZones(dt, zone); this.frost.update(dt); this.fire.update(dt, this.camera); this.light.update(dt);
+    this.tickZones(dt, zone); this.frost.update(dt); this.fire.update(dt, this.camera); this.light.update(dt); this.earth.update(dt);
     this.add.update(dt); this.norm.update(dt);
     this.flash.intensity *= Math.max(0, 1 - dt * 14);
     this.markerT += dt * 2.2; const m = this.markerT;

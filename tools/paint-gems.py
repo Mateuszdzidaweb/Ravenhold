@@ -85,6 +85,12 @@ GLYPHS = {   # strokes (polylines) and rings in the 640 px frame, over the gem's
   'headsman': dict(strokes=[[(282, 412), (362, 232)], [(362, 232), (412, 222), (420, 282), (372, 300), (362, 232)]]),   # an axe
   'trample': dict(strokes=[[(252, 282), (322, 342), (392, 282)], [(252, 352), (322, 412), (392, 352)], [(322, 222), (322, 260)]]),   # chevrons driven forward
   'counter': dict(ring=(322, 322, 30), strokes=[[(242, 242), (402, 402)], [(402, 242), (242, 402)]]),   # crossed blades on a boss
+  # Earthbreaker's (6 Dec 2026)
+  'longfault': dict(strokes=[[(232, 412), (262, 372), (250, 342), (300, 312), (290, 280), (342, 256), (336, 230), (412, 212)], [(300, 312), (322, 330)], [(342, 256), (362, 272)]]),   # a long crack across the face
+  'deeptremor': dict(strokes=[[(322, 232), (302, 290), (336, 330), (312, 400)], [(242, 302), (272, 286), (302, 302)], [(342, 302), (372, 286), (402, 302)], [(232, 352), (272, 334), (312, 352)], [(332, 352), (372, 334), (412, 352)]]),   # a crack running down through waves in the ground
+  'magma': dict(strokes=[[(242, 382), (282, 362), (322, 392), (362, 362), (402, 382)], [(302, 352), (294, 300), (316, 262), (322, 300), (340, 282), (342, 352)]]),   # a flame rising out of a crack
+  'impale': dict(strokes=[[(252, 402), (282, 282), (302, 402)], [(302, 402), (322, 232), (342, 402)], [(342, 402), (362, 282), (392, 402)], [(242, 402), (402, 402)]]),   # three spikes
+  'cataclysm': dict(strokes=[[(262, 232), (382, 232), (382, 282), (262, 282), (262, 232)], [(322, 282), (322, 342)], [(242, 402), (282, 372), (322, 402), (362, 372), (402, 402)]]),   # a maul over broken ground
 }
 COLS = { 'brutality': '#ff5a4a', 'haste': '#ffd04a', 'thrift': '#4ad8c8', 'reach': '#ffa040', 'multiply': '#b48cff', 'lingering': '#8ed048',
   'executioner': '#c82a3a', 'ambush': '#a8c8ff', 'siphon': '#ff6a9a', 'overcharge': '#5ad2ff', 'echo': '#c8a8ff', 'frenzy': '#ff7a2a',
@@ -94,7 +100,7 @@ COLS = { 'brutality': '#ff5a4a', 'haste': '#ffd04a', 'thrift': '#4ad8c8', 'reach
   'shatter': '#d0f0ff', 'wildfire': '#ffa030', 'overload': '#eae4ff', 'rot': '#c8d060',
   'cluster': '#ff9a50', 'singularity': '#c0b0ff', 'minefield': '#b0d0e8', 'beacon': '#ffe08a', 'snare': '#9ad8e8', 'downpour': '#7ab86a',
   'return': '#d8e8c0', 'fuse': '#ffd070', 'ballista': '#c8a878',
-  'sunder': '#d8c0a0', 'concussion': '#e8e0c0', 'aftershock': '#c8a070', 'rally': '#f0d890', 'widearc': '#f0c8a0', 'shockwave': '#d0b890', 'cyclone': '#e0d0b0', 'headsman': '#c04040', 'trample': '#c8b8a0', 'counter': '#b8c8d8' }
+  'sunder': '#d8c0a0', 'concussion': '#e8e0c0', 'aftershock': '#c8a070', 'rally': '#f0d890', 'widearc': '#f0c8a0', 'shockwave': '#d0b890', 'cyclone': '#e0d0b0', 'headsman': '#c04040', 'trample': '#c8b8a0', 'counter': '#b8c8d8', 'longfault': '#e0a050', 'deeptremor': '#c8a070', 'magma': '#ff7a2a', 'impale': '#b8a890', 'cataclysm': '#e8c060' }
 
 def poly(pts, blur=1.2):
   im = Image.new('L', (S, S), 0); ImageDraw.Draw(im).polygon(pts, fill=255)
