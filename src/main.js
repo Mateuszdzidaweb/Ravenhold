@@ -242,7 +242,7 @@ emitters.push(motes); fx.setEmitters(emitters);
 // every dungeon's door on the main map now (shared/maps/dungeons.json): the Hollow Deep's cave mouth, Frostfang Glacier's ice
 // cave in the side of Frostfang Ridge, and any made in /editor, by theme ('cave' or 'ice'); the dungeon itself is built
 // the first time someone goes in
-for (const D of Object.values(DUNGEONS)) { const o = { emitters, pickables: world.pickables }; world.town.add(D.theme === 'ice' ? buildGlacierMouth(o, D) : buildCaveMouth(o, D)); (scene.userData.noAO ||= []).push(...(o.noAO || [])); }
+for (const D of Object.values(DUNGEONS)) { const o = { emitters, pickables: world.pickables, tex: T }; world.town.add(D.theme === 'ice' ? buildGlacierMouth(o, D) : buildCaveMouth(o, D)); (scene.userData.noAO ||= []).push(...(o.noAO || [])); }
 // the loading screen while going into or out of the cave, or waking outside it after dying (src/ui/loading-screen.js)
 const loadScreen = makeLoadingScreen();
 let dgPhase = null, caveWait = false;   // the cave's objective phase ('clear' | 'boss' | 'done'), so leaving a cleared cave says so

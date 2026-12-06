@@ -28,6 +28,27 @@ export const SNOWROCK = (() => { const g = ROCK.clone().toNonIndexed(); g.comput
     col.push(0.24 + 0.64 * k, 0.27 + 0.64 * k, 0.33 + 0.62 * k); }
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g; })();
 export const rockMat = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, flatShading: true });
+const TILE_ROCK = 5.0;   // the rock scan's tile, metres
+// the rock scan projected from three sides, as GLSL: c = the scan's colour at world position p with world normal n
+export const TRI_GLSL = `vec3 triRock(sampler2D t, vec3 p, vec3 n) { vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z; vec3 q = p / ${TILE_ROCK.toFixed(1)};
+  vec3 c = texture2D(t, q.zy).rgb * w.x + texture2D(t, q.xz).rgb * w.y + texture2D(t, q.xy).rgb * w.z; return mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 0.15) * 6.4; }`;
+// snow-capped rock (the SNOWROCK shape's vertex colours say where the snow lies): the scan on the rock, the snow left white
+export function snowRockMat(P) {   // (shared by the glacier and its ice cave on the main map, 6 Dec 2026)
+  const m = rockMat(); if (!P) return m;
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uRock = { value: P.map };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;').replace('#include <begin_vertex>', `#include <begin_vertex>
+  { mat4 mm = modelMatrix;
+  #ifdef USE_INSTANCING
+    mm = mm * instanceMatrix;
+  #endif
+    vWp = (mm * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(mm) * objectNormal); }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRock; varying vec3 vWp; varying vec3 vWn;\n' + TRI_GLSL)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  { float rk = 1.0 - smoothstep(0.45, 0.8, dot(vColor.rgb, vec3(0.333))); diffuseColor.rgb *= mix(vec3(1.0), triRock(uRock, vWp, normalize(vWn)) * 1.15, rk); }`);
+  };
+  m.customProgramCacheKey = () => 'iceRock'; return m;
+}
 // a dead pine, frosted: a dark trunk and whorls of drooping white-rimed branches, 1 high (scaled per tree)
 export const PINE = (() => { const parts = [], tint = (g, c) => { const n = g.attributes.position.count; g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => c[i % 3]), 3)); return g; };
   parts.push(tint(new THREE.CylinderGeometry(0.006, 0.03, 1, 5).translate(0, 0.5, 0), [0.16, 0.15, 0.15]));
@@ -57,7 +78,7 @@ export function buildGlacierMouth(out, G = GLACIER) {
   for (let i = 0; i <= 11; i++) { const a = -Math.PI * 0.62 + (i / 11) * Math.PI * 1.24, r = R(3.2, 4.2); rocks.push({ x: Math.cos(a) * r + 1.2, y: R(0.7, 1.4), z: Math.sin(a) * r, sx: R(1.3, 2.0), sy: R(1.4, 2.6), sz: R(1.2, 1.8), ry: R(0, TAU) }); }
   for (let i = 0; i < 6; i++) { const a = -0.7 + i * 0.28; rocks.push({ x: Math.cos(a) * 2.6 + 1.2, y: R(3.0, 3.6), z: Math.sin(a) * 2.2, sx: R(1.1, 1.5), sy: R(0.9, 1.2), sz: R(1.0, 1.4), ry: R(0, TAU) }); }
   for (let i = 0; i < 14; i++) { const a = R(-1.4, 1.4), r = R(2.6, 5); shards.push({ x: Math.cos(a) * r + 1.2, y: R(0, 0.6), z: Math.sin(a) * r, s: R(0.9, 1.9), rx: R(-0.5, 0.5), ry: R(0, TAU), rz: R(-0.5, 0.5) }); }
-  g.add(many(SNOWROCK, rockMat(), rocks)); g.add(many(SHARD, iceMat(0x9fd8f0), shards));
+  g.add(many(SNOWROCK, snowRockMat(out.tex?.rockP), rocks)); g.add(many(SHARD, iceMat(0x9fd8f0), shards));   // (Dark fantasy: the wilds' rock scan under the snow, like inside; 6 Dec 2026, the user: it was bare facets)
   // the way in: a deep blue opening in the mound (soft-edged, upright, facing west) under an arch of leaning ice spears
   const dark = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 40, 2, 32, 40, 32);
     gr.addColorStop(0, 'rgba(2,10,20,1)'); gr.addColorStop(0.6, 'rgba(8,30,48,0.95)'); gr.addColorStop(1, 'rgba(20,60,90,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);

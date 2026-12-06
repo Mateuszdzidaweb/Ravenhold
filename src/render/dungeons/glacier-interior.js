@@ -8,7 +8,7 @@ import { drawDungeon, inPoly, insideShape } from '../../../shared/dshape.js';
 import { many, lightPools } from '../cave.js';
 import { modelCharacter } from '../models.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { R, TAU, placeIn, BOX, SHARD, ROCK, SNOWROCK, rockMat as plainRockMat, PINE, hash, noise, iceMat as plainIceMat, chunked } from '../glacier.js';
+import { R, TAU, placeIn, BOX, SHARD, ROCK, SNOWROCK, snowRockMat as rockMat, TRI_GLSL, PINE, hash, noise, iceMat as plainIceMat, chunked } from '../glacier.js';
 import { propInstance } from '../models.js';
 
 // ---------------------------------------------------------------- the new look (19 Nov 2026, the user: improve the frost
@@ -20,7 +20,6 @@ import { propInstance } from '../models.js';
 //    the snow on their tops kept white;
 //  - ice: dark blue at the foot, bright at the tips, a pale rim where it turns away from you;
 //  - the Ice Gate: a frozen camp (a tent, crates, a barrel) round a campfire, the one warm light in the glacier.
-const TILE_ROCK = 5.0;
 // wind-rippled snow, 256 px, tiling: ripples bent by a slower wave, and grain; its normals packed into a texture
 function snowNormals() {
   const N = 256, h = new Float32Array(N * N), grain = new Float32Array(64 * 64);
@@ -35,26 +34,6 @@ function snowNormals() {
     data[k] = (-dx / l * 0.5 + 0.5) * 255; data[k + 1] = (-dy / l * 0.5 + 0.5) * 255; data[k + 2] = (1 / l * 0.5 + 0.5) * 255; data[k + 3] = 255; }
   const t = new THREE.DataTexture(data, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   return t;
-}
-// the rock scan projected from three sides, as GLSL: c = the scan's colour at world position p with world normal n
-const TRI_GLSL = `vec3 triRock(sampler2D t, vec3 p, vec3 n) { vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z; vec3 q = p / ${TILE_ROCK.toFixed(1)};
-  vec3 c = texture2D(t, q.zy).rgb * w.x + texture2D(t, q.xz).rgb * w.y + texture2D(t, q.xy).rgb * w.z; return mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 0.15) * 6.4; }`;
-// snow-capped rock (the SNOWROCK shape's vertex colours say where the snow lies): the scan on the rock, the snow left white
-function rockMat(P) {
-  const m = plainRockMat(); if (!P) return m;
-  m.onBeforeCompile = sh => {
-    sh.uniforms.uRock = { value: P.map };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;').replace('#include <begin_vertex>', `#include <begin_vertex>
-  { mat4 mm = modelMatrix;
-  #ifdef USE_INSTANCING
-    mm = mm * instanceMatrix;
-  #endif
-    vWp = (mm * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(mm) * objectNormal); }`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRock; varying vec3 vWp; varying vec3 vWn;\n' + TRI_GLSL)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-  { float rk = 1.0 - smoothstep(0.45, 0.8, dot(vColor.rgb, vec3(0.333))); diffuseColor.rgb *= mix(vec3(1.0), triRock(uRock, vWp, normalize(vWn)) * 1.15, rk); }`);
-  };
-  m.customProgramCacheKey = () => 'iceRock'; return m;
 }
 // ice: deep blue at the foot, bright at the tips (the SHARD shape stands 0 to 1.8 high), a pale rim where it turns away.
 // Dark fantasy: the ice scan (ICE_TEX, set by buildGlacier) projected from three sides in the world: cracked plates through it
