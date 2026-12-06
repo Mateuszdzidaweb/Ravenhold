@@ -25,8 +25,9 @@
 #   cloth   Fabric066            rough uneven linen (the market stalls' canvas and the banners; src/render/world.js). From ambientCG (CC0),
 #           a 40 cm scan at 1K (6 Dec 2026, the user: the stall cloth and banners), renamed like fort above, laid at 85 cm. Near white and grey:
 #           the stalls' and banners' colours come from their materials
+#   sack    hessian_380          tight jute sacking (the sacks in the street clutter; src/render/world.js. 6 Dec 2026, the user: the sacks)
 # Unlike the kit's roof and plaster (graded neutral and tinted per building), these keep their own colour: graded to the
-# brightness and saturation they're shown at. 1024 px on every preset (the cloth 512) (memory: 2048 px would be about four times as much):
+# brightness and saturation they're shown at. 1024 px on every preset (the cloth and sack 512) (memory: 2048 px would be about four times as much):
 #   public/img/buildings/<key>_c.webp, <key>_n.webp, <key>_arm.webp   (colour, normal, R ambient occlusion / G roughness)
 # Usage: python3 tools/building_variants.py <folder of the 2K scans (diff, nor_gl, arm)> public [key ...]
 import sys, os, numpy as np
@@ -47,12 +48,13 @@ VAR = {'roof2': ('roof_07', 0.22, 0.9, (1.0, 0.95, 0.88)),
        'quay': ('weathered_brown_planks', 0.27, 0.75, (1.0, 0.96, 0.9)),
        'mossy': ('worn_mossy_plasterwall', 0.52, 0.8, (1.0, 0.98, 0.93)),
        'pave': ('stone_pathway_02', 0.3, 0.75, (1.0, 0.97, 0.93)),
-       'cloth': ('Fabric066', 0.86, 0.0, (1.0, 1.0, 1.0))}
+       'cloth': ('Fabric066', 0.86, 0.0, (1.0, 1.0, 1.0)),
+       'sack': ('hessian_380', 0.46, 0.8, (1.0, 0.97, 0.92))}
 D, OUT = sys.argv[1], f'{sys.argv[2]}/img/buildings'
 os.makedirs(OUT, exist_ok=True)
 for key, (scan, target, sat, cast) in VAR.items():
     if len(sys.argv) > 3 and key not in sys.argv[3:]: continue   # (optional: only these keys)
-    SZ = 512 if key == 'cloth' else 1024   # (the cloth: a 40 cm tile, seen from the camera's height: 512 px is plenty, a quarter of the memory)
+    SZ = 512 if key in ('cloth', 'sack') else 1024   # (the cloth and sack: 40 and 27 cm tiles, seen from the camera's height: 512 px is plenty, a quarter of the memory)
     lin = (np.asarray(Image.open(f'{D}/{scan}_diff_2k.jpg').convert('RGB')).astype(np.float32) / 255) ** 2.2
     lum = (lin * [0.2126, 0.7152, 0.0722]).sum(-1, keepdims=True)
     lin = (lum + (lin - lum) * sat) * np.array(cast, np.float32)

@@ -1474,7 +1474,9 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 
   // street clutter hugging the walls: sacks, crates, barrels, firewood, debris (visual only)
   function clutter() {
-    const burlap = std({ color: 0x8a7656, roughness: 1 }), burlap2 = std({ color: 0x6e6048, roughness: 1 });
+    // (Dark fantasy: the jute sacking scan, T.sackP, two shades of it; 6 Dec 2026, the user: the sacks. It was two plain browns)
+    const sackM = c => std({ map: T.sackP.map, normalMap: T.sackP.normal, normalScale: new THREE.Vector2(1.5, 1.5), aoMap: T.sackP.arm, aoMapIntensity: 0.8, roughnessMap: T.sackP.arm, roughness: 1, color: c });
+    const burlap = T.sackP ? sackM(0xffffff) : std({ color: 0x8a7656, roughness: 1 }), burlap2 = T.sackP ? sackM(0xc4b8a6) : std({ color: 0x6e6048, roughness: 1 });
     const sack = new THREE.SphereGeometry(0.32, 10, 8);
     const debris = std({ color: 0x55504a, roughness: 1, flatShading: true });
     for (const bd of BUILDINGS) {

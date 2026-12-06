@@ -98,6 +98,10 @@ export function makeTextures(opts = {}) {
     // about 85 cm, twice its real size: at 40 cm the weave didn't show from the camera
     T.clothP = { map: photo('/img/buildings/cloth_c.webp', true), normal: photo('/img/buildings/cloth_n.webp'), arm: photo('/img/buildings/cloth_arm.webp') };
     for (const t of Object.values(T.clothP)) t.repeat.set(4, 4);
+    // the street clutter's sacks (Poly Haven hessian_380, tight jute sacking, a 27 cm scan at 512 px; tools/building_variants.py; 6 Dec 2026,
+    // the user: the sacks): a sack is a squashed sphere, its UVs once round (about 2 m) and once top to bottom (about 1 m), so 4 x 2 repeats lay it at about 50 cm
+    T.sackP = { map: photo('/img/buildings/sack_c.webp', true), normal: photo('/img/buildings/sack_n.webp'), arm: photo('/img/buildings/sack_arm.webp') };
+    for (const t of Object.values(T.sackP)) t.repeat.set(4, 2);
     T.flagsP = photo('/img/buildings/flags_ch.webp', true);   // the market square's flagstones (monastery_stone_floor): colour, and in alpha a height (src/render/world.js's ground shader)
     for (const [k, f] of [['bushCards', 'bush_clusters'], ['fernCards', 'fern_fronds'], ['treeSprays', 'tree_sprays']]) { T[k] = photo(`/img/nature/${f}.webp`, true); T[k].wrapS = T[k].wrapT = THREE.ClampToEdgeWrapping; }   // tools/bush_atlas.py; tree_sprays: tools/tree_atlas.py (4 Dec 2026)
   }
