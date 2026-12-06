@@ -49,7 +49,7 @@ Measured on an M4 Pro (13 Nov 2026), GPU time per frame at 1440×900 in town: **
 - **Frame pacing** (`frame()` in `src/main.js`): at most 60 frames a second (120 Hz screens drew 120), 20 while the window isn't in focus.
 - **Sun shadow** redrawn every other frame (`shadowMap.autoUpdate = false`), and fitted to what the camera shows (`fitSunShadow`): a 2048 px map over about 30 × 24 m instead of 4096 px over 68 × 68 m.
 - **Ambient occlusion** at half resolution, and a light quarter-resolution bloom (`BloomLite` in `src/render/post.js`) added inside the grade pass instead of three's UnrealBloomPass.
-- **Render size** capped at about 3.2 million pixels (was 4.2).
+- **Render size** capped at about 3.2 million pixels (was 4.2), 2.3 million on Retina screens on High (6 Dec 2026).
 - **Leak fixed:** finished effects (arrows, glows, tracers) now free all their geometry and materials.
 - **Don't** set a canvas `filter` before drawing many shapes: Chrome re-runs it per shape on the GPU. That crashed the GPU on load (world.js ground masks, the world map); draw the shapes, then blur once.
 

@@ -165,13 +165,14 @@ canvas.addEventListener('webglcontextrestored', () => { const d = document.getEl
 // Retina window (13M+ pixels) run the GPU out of memory and Chrome drops the WebGL context; the browser upscales instead.
 // Graphics (16 Nov 2026; the user: "the laptop fans start spinning"): three presets, chosen in the Help menu and kept in
 // this browser. High is how the game was: 60 frames a second, up to 3.2 million pixels (1.5x), ambient occlusion every
-// frame, edge smoothing. Balanced (the default) draws up to 2.2 million pixels (1.25x) and works out the ambient
+// frame, edge smoothing; on a Retina screen (2x and over) up to 2.3 million pixels (`rpx`, 6 Dec 2026: the user's laptop ran
+// hot; 2160x1350 to 1918x1198 at a 1440x900 window, 4.48 to 3.71 ms a frame, and at that pixel density it looks the same). Balanced (the default) draws up to 2.2 million pixels (1.25x) and works out the ambient
 // occlusion every other frame, and draws 30 frames a second while things are calm (see `calm` below). Battery saver: 30 frames a second, up to 1.4 million pixels (1x), no ambient occlusion
 // or edge smoothing. Measured in PERFORMANCE.md.
-const GFX = { high: { fps: 60, px: 3.2e6, pr: 1.5, ao: 1, aa: true }, balanced: { fps: 60, px: 2.2e6, pr: 1.25, ao: 0.5, aa: true, calm30: true }, battery: { fps: 30, px: 1.4e6, pr: 1.0, ao: 0, aa: false } };
+const GFX = { high: { fps: 60, px: 3.2e6, rpx: 2.3e6, pr: 1.5, ao: 1, aa: true }, balanced: { fps: 60, px: 2.2e6, pr: 1.25, ao: 0.5, aa: true, calm30: true }, battery: { fps: 30, px: 1.4e6, pr: 1.0, ao: 0, aa: false } };
 let gfxKey = 'balanced'; try { const k = localStorage.getItem('rh-gfx'); if (GFX[k]) gfxKey = k; } catch {}
 let gfx = GFX[gfxKey];
-const pixelRatio = () => Math.min(devicePixelRatio, gfx.pr, Math.sqrt(gfx.px / (innerWidth * innerHeight)));   // the preset's cap (High: at most ~3.2 million pixels, was 4.2: Retina screens otherwise keep the GPU flat out)
+const pixelRatio = () => Math.min(devicePixelRatio, gfx.pr, Math.sqrt(((devicePixelRatio > 1.5 && gfx.rpx) || gfx.px) / (innerWidth * innerHeight)));   // the preset's cap (High: at most ~3.2 million pixels, 2.3 on Retina (rpx), was 4.2: Retina screens otherwise keep the GPU flat out)
 renderer.setPixelRatio(pixelRatio());
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
