@@ -148,7 +148,8 @@ export function buildWorld(T, shared) {
     canvas: std({ color: 0xcfc3a0, roughness: 1, side: THREE.DoubleSide }),
     flame: new THREE.MeshBasicMaterial({ color: 0xffb04a }),
     lanternGlass: std({ color: THEME.id === 'dark' ? 0x1e1610 : 0x332211, emissive: 0xffa040, emissiveIntensity: 0.2, roughness: THEME.id === 'dark' ? 0.12 : 0.3 }),   // (Dark: smoky glass, unlit by day)
-    bark: std({ map: T.bark.map, color: 0x8a7a68, roughness: 0.95 }),
+    // (Dark fantasy: the wild trees' bark scan, T.barkP, already loaded: the firewood, campfire log seats and hearth logs; 6 Dec 2026, the user: more textures. It was the 256 px painted bark, colour only)
+    bark: T.barkP ? std({ map: T.barkP.map, normalMap: T.barkP.normal, color: 0xb8ac9c, roughness: 0.95 }) : std({ map: T.bark.map, color: 0x8a7a68, roughness: 0.95 }),
     rock: T.rockP ? triplanar(std({ map: T.rockP.map, color: 0xb8b2a8, roughness: 0.95 }), 2.2) : std({ color: 0x8b877e, roughness: 0.95, flatShading: true }),   // Dark fantasy: photo mossy rock (18 Nov 2026)
   };
   M.lanternGlass.userData.noShadow = true; M.flame.userData.noShadow = true;
