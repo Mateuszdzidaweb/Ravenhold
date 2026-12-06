@@ -105,6 +105,7 @@ function makeGrassCards({ uTime, count, accept, area, tufts, chunk }) {
   }
   g0.dispose(); return { grp, n: list.length };
 }
+const STRAW = new THREE.Color(1.25, 1.0, 0.55), LUSH = new THREE.Color(0.74, 1.0, 0.7);   // (the dry palette's straw clumps and greener hollows)
 export function makeGrass({ uTime, count, accept, area, palette = 'lush', chunk = 0, tufts = null }) {
   if (tufts && chunk) return makeGrassCards({ uTime, count: Math.round(count * 1.7), accept, area, tufts, chunk }).grp;   // 70% more clumps than the blades had (1.4 until the user asked for thicker grass)
   // one clump = 9 curved, tapering blades; uv.y = height fraction (drives wind + colour)
@@ -145,7 +146,11 @@ export function makeGrass({ uTime, count, accept, area, palette = 'lush', chunk 
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rr(0, PI * 2)); sc.set(s, s * rr(0.8, 1.3), s); p.set(x, 0, z);
     m4.compose(p, q, sc); im.setMatrixAt(n, m4);
     ic.setHSL(0, 0, 0.72 + f * 0.3).lerp(new THREE.Color(1.0, 0.95, 0.75), (1 - f) * 0.12);
-    if (palette === 'dry') { ic.setHSL(0, 0, 0.62 + f * 0.3); if (rnd() < 0.22 + (1 - f) * 0.25) ic.multiply(new THREE.Color(1.25, 1.0, 0.55)); }   // some clumps dried to straw
+    if (palette === 'dry') {   // some clumps dried to straw. Since 6 Dec 2026 (the user: the wild grass looked like one even carpet) by patches
+      // about a dozen metres across, not clump by clump: whole stretches gone to straw, greener hollows between (worked out once, at load)
+      const pt = vnoise(x * 0.075 + 41, z * 0.075 - 17) * 0.7 + vnoise(x * 0.21 - 5, z * 0.21 + 23) * 0.3, dryP = THREE.MathUtils.smoothstep(pt, 0.45, 0.62), lush = 1 - THREE.MathUtils.smoothstep(pt, 0.3, 0.44);
+      ic.setHSL(0, 0, 0.62 + f * 0.3 - lush * 0.12); if (rnd() < 0.04 + dryP * 0.85 + (1 - f) * 0.1) ic.multiply(STRAW);
+      else if (lush > 0) ic.lerp(ic.clone().multiply(LUSH), lush); }
     im.setColorAt(n, ic);
     if (f > 0.55 && rnd() < 0.07) flowers.push([x + rr(-0.3, 0.3), z + rr(-0.3, 0.3)]);
     n++;

@@ -102,7 +102,8 @@ export function buildWorld(T, shared) {
     iron: T.iron.photo ? std({ map: T.iron.map, normalMap: T.iron.normal, roughnessMap: T.iron.arm, metalnessMap: T.iron.arm, color: 0x8a847c, metalness: 1, roughness: 1 })   // (Dark fantasy: the rust scan, T.iron.photo; 4 Dec 2026)
       : THEME.id === 'dark' ? std({ map: T.iron.map, ...surf(T.iron, 0.7, 0.6), color: 0x3a3734, metalness: 0.7, roughness: 0.55 })   // forged, pitted (3 Dec 2026)
       : std({ color: 0x2b2a2a, metalness: 0.75, roughness: 0.45 }),
-    brass: std({ color: 0xb08a3a, metalness: 0.9, roughness: 0.3 }),
+    brass: T.iron.photo ? std({ color: 0x9a7634, metalness: 0.9, roughness: 1, normalMap: T.iron.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughnessMap: T.iron.arm })   // (Dark: the iron scan's pits and wear on it, 6 Dec 2026: it was a plain polished colour)
+      : std({ color: 0xb08a3a, metalness: 0.9, roughness: 0.3 }),
     slate: std({ map: T.roof.map, ...surf(T.roof, 1.5, 1.2), color: 0x6a737c, roughness: 0.75 }),
     canvas: std({ color: 0xcfc3a0, roughness: 1, side: THREE.DoubleSide }),
     flame: new THREE.MeshBasicMaterial({ color: 0xffb04a }),

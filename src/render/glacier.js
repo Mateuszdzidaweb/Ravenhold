@@ -10,7 +10,7 @@
 // src/render/dungeons/glacier-interior.js, loaded when someone first goes in; this file keeps the mouth and the shared pieces.
 import * as THREE from 'three';
 import { GLACIER } from '../../shared/glacier.js';
-import { many } from './cave.js';
+import { many, TRI_RELIEF, reliefNormal } from './cave.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const R = (a, b) => a + Math.random() * (b - a);
@@ -36,18 +36,19 @@ export const TRI_GLSL = `vec3 triRock(sampler2D t, vec3 p, vec3 n) { vec3 w = po
 export function snowRockMat(P) {   // (shared by the glacier and its ice cave on the main map, 6 Dec 2026)
   const m = rockMat(); if (!P) return m;
   m.onBeforeCompile = sh => {
-    sh.uniforms.uRock = { value: P.map };
+    sh.uniforms.uRock = { value: P.map }; if (P.normal) sh.uniforms.uRockN = { value: P.normal };   // (its relief: 6 Dec 2026)
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;').replace('#include <begin_vertex>', `#include <begin_vertex>
   { mat4 mm = modelMatrix;
   #ifdef USE_INSTANCING
     mm = mm * instanceMatrix;
   #endif
     vWp = (mm * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(mm) * objectNormal); }`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRock; varying vec3 vWp; varying vec3 vWn;\n' + TRI_GLSL)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRock; varying vec3 vWp; varying vec3 vWn;\n' + TRI_GLSL + (P.normal ? '\nuniform sampler2D uRockN;\n' + TRI_RELIEF : ''))
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (P.normal ? reliefNormal(TILE_ROCK, 1.0, '1.0 - smoothstep(0.45, 0.8, dot(vColor.rgb, vec3(0.333)))') : ''))   // (the rock, not its snow)
       .replace('#include <color_fragment>', `#include <color_fragment>
   { float rk = 1.0 - smoothstep(0.45, 0.8, dot(vColor.rgb, vec3(0.333))); diffuseColor.rgb *= mix(vec3(1.0), triRock(uRock, vWp, normalize(vWn)) * 1.15, rk); }`);
   };
-  m.customProgramCacheKey = () => 'iceRock'; return m;
+  m.customProgramCacheKey = () => 'iceRock' + (P.normal ? 'N' : ''); return m;
 }
 // a dead pine, frosted: a dark trunk and whorls of drooping white-rimed branches, 1 high (scaled per tree)
 export const PINE = (() => { const parts = [], tint = (g, c) => { const n = g.attributes.position.count; g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => c[i % 3]), 3)); return g; };

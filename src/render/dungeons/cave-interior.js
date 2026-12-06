@@ -6,7 +6,7 @@ import { CAVE } from '../../../shared/dungeon.js';
 import { THEME } from '../../theme.js';
 import { propInstance, MODELS } from '../models.js';
 import { dungeonTextures } from '../textures.js';
-import { R, TAU, ROCK, rockMat, rocks, chunkedRocks, many, lightPools } from '../cave.js';
+import { R, TAU, ROCK, rockMat, rocks, chunkedRocks, many, lightPools, TRI_RELIEF, reliefNormal } from '../cave.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // ---------------------------------------------------------------- the new look (19 Nov 2026, the user: the first dungeon
@@ -21,7 +21,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 //    over the lake and the grotto: the particle sprites read as square blotches in the dark, so it was left out);
 //  - props: the cart, anvils, barrels, crates and carcasses the game already has, shaped stalagmites, crystals lit at the tips.
 const CAVE_LIGHTS = 6, LIGHT_REACH = 18;
-const TILE_FLOOR = 3.2, TILE_ROCK = 4.5;
+const TILE_FLOOR = 4.5, TILE_ROCK = 4.5;   // (the floor 3.2 until 6 Dec 2026: its gravel read as fine speckle from the camera)
 // the floor: the layout canvas (map) times the photographed dirt, tiled every TILE_FLOOR m in world space, and its relief
 // Crypt (optional, Dark fantasy; 4 Dec 2026, the user: Poly Haven's crypt stone): Medieval Blocks flagstones, a block's
 // tile every TILE_CRYPT m, where the paving mask (cryptMask: the burial chambers, ragged at the edge) is white
@@ -59,7 +59,7 @@ function scanRockMat(hex, P, key, wet = false) {
   const m = new THREE.MeshLambertMaterial({ color: hex, flatShading: true });   // matte, like the floor
   if (!P) return m;
   m.onBeforeCompile = sh => {
-    sh.uniforms.uRock = { value: P.map };
+    sh.uniforms.uRock = { value: P.map }; if (P.normal) sh.uniforms.uRockN = { value: P.normal };   // (its relief: 6 Dec 2026)
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;' + (wet ? ' attribute float aWet; varying float vWet;' : ''))
       .replace('#include <begin_vertex>', `#include <begin_vertex>${wet ? '\n  vWet = aWet;' : ''}
   { mat4 mm = modelMatrix;
@@ -67,7 +67,8 @@ function scanRockMat(hex, P, key, wet = false) {
     mm = mm * instanceMatrix;
   #endif
     vWp = (mm * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(mm) * objectNormal); }`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRock; varying vec3 vWp; varying vec3 vWn;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRock; varying vec3 vWp; varying vec3 vWn;' + (P.normal ? '\nuniform sampler2D uRockN;\n' + TRI_RELIEF : ''))
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (P.normal ? reliefNormal(TILE_ROCK, 1.0) : ''))
       .replace('#include <map_fragment>', `{ vec3 w = pow(abs(normalize(vWn)), vec3(4.0)); w /= w.x + w.y + w.z; vec3 q = vWp / ${TILE_ROCK.toFixed(2)};
   vec3 c = texture2D(uRock, q.zy).rgb * w.x + texture2D(uRock, q.xz).rgb * w.y + texture2D(uRock, q.xy).rgb * w.z;
   diffuseColor.rgb *= mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 0.2) * 6.4; }` + (wet ? `
@@ -79,7 +80,7 @@ function scanRockMat(hex, P, key, wet = false) {
       .replace('#include <opaque_fragment>', wet ? 'outgoingLight += reflectedLight.directDiffuse * gGl * 3.5;\n#include <opaque_fragment>' : '#include <opaque_fragment>');
     if (wet) sh.fragmentShader = sh.fragmentShader.replace('varying vec3 vWp; varying vec3 vWn;', 'varying vec3 vWp; varying vec3 vWn; varying float vWet;');
   };
-  m.customProgramCacheKey = () => 'caveRock' + key + (wet ? 'Wet' : '');
+  m.customProgramCacheKey = () => 'caveRock' + key + (wet ? 'Wet' : '') + (P.normal ? 'N' : '');
   return m;
 }
 // cut stone (coffins, the altar, plinths, brazier pillars; Dark fantasy, 4 Dec 2026): the crypt's blocks projected from three
