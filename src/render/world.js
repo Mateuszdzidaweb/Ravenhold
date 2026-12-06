@@ -113,6 +113,18 @@ export function buildWorld(T, shared) {
   M.lanternGlass.userData.noShadow = true; M.flame.userData.noShadow = true;
   out.lanternMat = M.lanternGlass;
 
+  // the market stalls' canvas and the banners in a scanned rough linen (Dark fantasy, 6 Dec 2026, the user: the stall cloth and banners;
+  // T.clothP, ambientCG Fabric066): its weave, slubs and shading (at about 85 cm, twice its size, and a strong normal: smaller didn't show), and over it the stall canvas's old grime and rain
+  // streaks (T.canvas) at a whole stall's size, read through the same UVs (a unit per CLOTH_TILE metres). One shader for every colour
+  const CLOTH_TILE = 3.4;
+  const clothMat = color => { const R = T.clothP.map.repeat.x.toFixed(2);
+    const m = std({ map: T.clothP.map, normalMap: T.clothP.normal, normalScale: new THREE.Vector2(2, 2), aoMap: T.clothP.arm, aoMapIntensity: 0.8, roughnessMap: T.clothP.arm, roughness: 1, color, side: THREE.DoubleSide });
+    m.onBeforeCompile = sh => { sh.uniforms.uGrime = { value: T.canvas.map };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGrime;')
+        .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= texture2D(uGrime, vMapUv / ${R}).rgb;`); };
+    m.customProgramCacheKey = () => 'clothGrime'; return m; };
+  const clothUV = (g, w, h) => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / CLOTH_TILE, uv.getY(i) * h / CLOTH_TILE); return g; };   // (a plane's 0..1 UVs in metres)
+
   // wind sway on foliage
   const foliage = std({ vertexColors: true, roughness: 0.85, color: 0xffffff });
   foliage.onBeforeCompile = s => {
@@ -985,8 +997,8 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       });
     }
     // banners on gate towers
-    const banner = std({ color: 0x7a1d1d, roughness: 0.9, side: THREE.DoubleSide });
-    for (const s of [-1, 1]) { b.add(banner, new THREE.PlaneGeometry(1.0, 2.4), 36.25, 3.6, s * 5.2, 0, PI / 2); b.add(M.brass, new THREE.CircleGeometry(0.28, 16), 36.27, 3.9, s * 5.2, 0, PI / 2); }
+    const banner = T.clothP ? clothMat(new THREE.Color(0x7a1d1d).multiplyScalar(1.15)) : std({ color: 0x7a1d1d, roughness: 0.9, side: THREE.DoubleSide });   // (Dark: the linen)
+    for (const s of [-1, 1]) { b.add(banner, clothUV(new THREE.PlaneGeometry(1.0, 2.4), 1.0, 2.4), 36.25, 3.6, s * 5.2, 0, PI / 2); b.add(M.brass, new THREE.CircleGeometry(0.28, 16), 36.27, 3.9, s * 5.2, 0, PI / 2); }
     // two weathered gothic statues outside, either side of the road, looking out at the wilds (Poly Haven, CC0; Dark fantasy only)
     if (THEME.id === 'dark' && MODELS.ph.gothic_statue) for (const s of [-1, 1]) {   // on a stone plinth (the knee-high grass hid its foot), the scan's pale sheen dulled to old stone
       b.add(M.stoneDark, boxGeo(1.9, 0.7, 1.9, 2), 38.6, 0.35, s * 6.6); b.add(M.stone, boxGeo(2.1, 0.12, 2.1, 2), 38.6, 0.76, s * 6.6);
@@ -999,7 +1011,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   // =========================================================== PROPS
   const tb = new Batch(); tb.group = town;
   const FANT = THEME.world.style === 'fantasy';
-  const bannerMat = std({ color: FANT ? 0x2a2a6a : 0x7a1e1e, roughness: 0.9, side: THREE.DoubleSide });
+  const bannerMat = T.clothP ? clothMat(new THREE.Color(0x7a1e1e).multiplyScalar(1.15)) : std({ color: FANT ? 0x2a2a6a : 0x7a1e1e, roughness: 0.9, side: THREE.DoubleSide });   // (Dark: the linen)
   const runeTex = (col) => textTexture((c, w, h) => {
     c.clearRect(0, 0, w, h); c.strokeStyle = col; c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 14; c.lineWidth = 6;
     const R = w / 2; c.beginPath(); c.arc(R, R, R * 0.92, 0, 7); c.stroke(); c.lineWidth = 3; c.beginPath(); c.arc(R, R, R * 0.78, 0, 7); c.stroke();
@@ -1053,9 +1065,10 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   // a market stall's canvas (3 Dec 2026, the user: the stall roofs were flat sheets): stripes of its colour and of faded cream, each a strip
   // that sags between the four posts, tilted down to the front like the old sheet, with a pointed valance hanging off the front edge.
   // The woven canvas texture (T.canvas) runs in metres, a tile the size of a stall (CANVAS_TILE); one material per colour, shared by every stall of it
-  const CANVAS_TILE = 3.4;
+  const CANVAS_TILE = CLOTH_TILE;
   const canvasMats = new Map();
-  const canvasMat = (hex, dim) => { const k = hex + ':' + dim; if (!canvasMats.has(k)) canvasMats.set(k, std({ map: T.canvas.map, ...surf(T.canvas, 0.6, 0.5), color: new THREE.Color(hex).multiplyScalar(dim), roughness: 0.97, side: THREE.DoubleSide })); return canvasMats.get(k); };
+  const canvasMat = (hex, dim) => { const k = hex + ':' + dim; if (!canvasMats.has(k)) canvasMats.set(k, T.clothP ? clothMat(new THREE.Color(hex).multiplyScalar(dim * 1.15))   // (Dark: the linen; x1.15 for its own colour, about 0.86)
+    : std({ map: T.canvas.map, ...surf(T.canvas, 0.6, 0.5), color: new THREE.Color(hex).multiplyScalar(dim), roughness: 0.97, side: THREE.DoubleSide })); return canvasMats.get(k); };
   const LANTERN_RIB = new THREE.BoxGeometry(0.022, 0.44, 0.022), LANTERN_BAND = new THREE.CylinderGeometry(0.19, 0.19, 0.035, 6, 1, true);
   const canvasRoof = (bt, hex, dim, W, D, x, z) => {
     const n = Math.max(5, Math.round(W / 0.36)), sw = W / n, SAG = 0.11, VAL = 0.2, ox = x * 0.37 + z * 0.61, oz = z * 0.53 - x * 0.29;   // (each stall a different part of the weathered canvas)
@@ -1220,7 +1233,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         tb.add(M.iron, new THREE.CylinderGeometry(0.05, 0.08, 3.2, 8), x, 1.6, z); tb.add(M.iron, new THREE.CylinderGeometry(0.16, 0.2, 0.25, 8), x, 0.12, z);
         if (THEME.world.banners) {
           tb.add(M.iron, boxGeo(1.1, 0.05, 0.05), x, 2.75, z, 0, PI / 4);
-          for (let k = 0; k < 3; k++) { const off = -0.4 + k * 0.4, len = rr(0.6, 1.1); tb.add(bannerMat, new THREE.PlaneGeometry(0.12, len), x + Math.cos(PI / 4) * off, 2.72 - len / 2, z - Math.sin(PI / 4) * off, 0, PI / 4 + rr(-0.2, 0.2), rr(-0.08, 0.08)); }
+          for (let k = 0; k < 3; k++) { const off = -0.4 + k * 0.4, len = rr(0.6, 1.1); tb.add(bannerMat, clothUV(new THREE.PlaneGeometry(0.12, len), 0.12, len), x + Math.cos(PI / 4) * off, 2.72 - len / 2, z - Math.sin(PI / 4) * off, 0, PI / 4 + rr(-0.2, 0.2), rr(-0.08, 0.08)); }
         }
         tb.add(M.lanternGlass, new THREE.CylinderGeometry(0.17, 0.12, 0.42, 6), x, 3.4, z); tb.add(M.iron, new THREE.ConeGeometry(0.24, 0.24, 6), x, 3.73, z);
         if (DARK) {   // the lantern's iron cage (3 Dec 2026): six ribs down its corners, a band at top and bottom, a finial and a collar on the post
