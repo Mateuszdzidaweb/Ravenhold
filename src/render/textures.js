@@ -92,6 +92,7 @@ export function makeTextures(opts = {}) {
     T.fortP = { map: photo('/img/buildings/fort_c.webp', true), normal: photo('/img/buildings/fort_n.webp'), arm: photo('/img/buildings/fort_arm.webp') };
     for (const t of Object.values(T.fortP)) t.repeat.set(1.25, 1.25);
     T.quayP = { map: photo('/img/buildings/quay_c.webp', true), normal: photo('/img/buildings/quay_n.webp'), arm: photo('/img/buildings/quay_arm.webp') };   // the quay's boardwalk (weathered_brown_planks)
+    T.paveP = { map: photo('/img/buildings/pave_c.webp', true), normal: photo('/img/buildings/pave_n.webp'), arm: photo('/img/buildings/pave_arm.webp') };   // the pavements round the buildings (stone_pathway_02)
     T.flagsP = photo('/img/buildings/flags_ch.webp', true);   // the market square's flagstones (monastery_stone_floor): colour, and in alpha a height (src/render/world.js's ground shader)
     for (const [k, f] of [['bushCards', 'bush_clusters'], ['fernCards', 'fern_fronds'], ['treeSprays', 'tree_sprays']]) { T[k] = photo(`/img/nature/${f}.webp`, true); T[k].wrapS = T[k].wrapT = THREE.ClampToEdgeWrapping; }   // tools/bush_atlas.py; tree_sprays: tools/tree_atlas.py (4 Dec 2026)
   }

@@ -90,6 +90,7 @@ export function buildWorld(T, shared) {
     // Dark fantasy (3 Dec 2026, the user: the buildings could look better): the walls and towers in the buildings' photo stone, its AO and roughness
     stone: T.stoneP ? std({ map: T.stoneP.map, normalMap: T.stoneP.normal, normalScale: new THREE.Vector2(1.2, 1.2), aoMap: T.stoneP.arm, aoMapIntensity: 0.27, roughnessMap: T.stoneP.arm, roughness: 1, color: new THREE.Color(0.6, 0.56, 0.5) })   // (darker than the kit's: the wall tops face the sun)
       : std({ map: T.stone.map, ...surf(T.stone, 1.5, 1.2), roughness: 0.9, ...(THEME.world.stoneTint ? { color: THEME.world.stoneTint } : {}) }),
+    pave: T.paveP ? std({ map: T.paveP.map, normalMap: T.paveP.normal, normalScale: new THREE.Vector2(1.3, 1.3), aoMap: T.paveP.arm, aoMapIntensity: 0.7, roughnessMap: T.paveP.arm, roughness: 1, color: new THREE.Color(0.68, 0.66, 0.63) }) : null,   // the pavements round the buildings (Dark fantasy)
     quay: T.quayP ? std({ map: T.quayP.map, normalMap: T.quayP.normal, normalScale: new THREE.Vector2(1.4, 1.4), aoMap: T.quayP.arm, aoMapIntensity: 0.8, roughnessMap: T.quayP.arm, roughness: 1, color: new THREE.Color(0.74, 0.76, 0.76) }) : null,   // the quay's boardwalk (Dark fantasy)
     fort: T.fortP ? std({ map: T.fortP.map, normalMap: T.fortP.normal, normalScale: new THREE.Vector2(1.3, 1.3), aoMap: T.fortP.arm, aoMapIntensity: 0.6, roughnessMap: T.fortP.arm, roughness: 1, color: new THREE.Color(0.6, 0.56, 0.5) }) : null,   // the town walls' fortress stones (Dark fantasy)
     stoneDark: T.stoneP ? std({ map: T.stoneP.map, normalMap: T.stoneP.normal, normalScale: new THREE.Vector2(1.2, 1.2), aoMap: T.stoneP.arm, aoMapIntensity: 0.27, roughnessMap: T.stoneP.arm, roughness: 1, color: new THREE.Color(0.45, 0.42, 0.38) })
@@ -297,6 +298,71 @@ export function buildWorld(T, shared) {
   ground.rotation.x = -PI / 2; ground.position.set((GX0 + GX1) / 2, 0, 0); ground.receiveShadow = true; ground.name = 'ground';
   town.add(ground);
 
+  // Pavements (5 Dec 2026, the user: paths of paving that connect the houses to the town's streets; Dark fantasy): Poly Haven's
+  // stone_pathway_02 setts, a path PP wide from every door to the nearest street, round the other buildings (a search on a grid,
+  // below).
+  // Built from cells of about a metre, so the bits over the streets' cobbles, inside a building or past the quay drop out; one
+  // geometry, its UVs in world space so the setts run on across the cells. paveAt(x, z) for the grass. 5 cm high, its top at 3 cm.
+  // (A first try also ran a band round every building: the user didn't like it.)
+  const PAVE = new Set(), paveKey = (x, z) => Math.floor(x * 2) + ',' + Math.floor(z * 2), paveAt = (x, z) => PAVE.has(paveKey(x, z));
+  if (DARK && M.pave) {
+    const PP = 1.6, PS = 3.2, Y0 = -0.02, Y1 = 0.03, pos = [], uv = [], idx = [];
+    const inBld = (x, z, m = 0) => BUILDINGS.some(b => Math.abs(x - b.cx) < b.w / 2 + m && Math.abs(z - b.cz) < b.d / 2 + m);
+    const quad = (a, b, c, d, flip) => { const n = pos.length / 3; for (const [x, y, z, u, v] of [a, b, c, d]) { pos.push(x, y, z); uv.push(u / PS, v / PS); } flip ? idx.push(n, n + 1, n + 2, n, n + 2, n + 3) : idx.push(n, n + 2, n + 1, n, n + 3, n + 2); };
+    const cell = (x0, z0, x1, z1) => {   // a slab, if no corner of it is on a street (or its soft edge) and it isn't in a building or past the quay
+      const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+      if (Math.max(sampleMask(cob, mx, mz), sampleMask(cob, x0, z0), sampleMask(cob, x1, z0), sampleMask(cob, x0, z1), sampleMask(cob, x1, z1)) > 0.2 || inBld(mx, mz) || mx < QUAY_X + 0.3) return false;
+      quad([x0, Y1, z0, x0, z0], [x1, Y1, z0, x1, z0], [x1, Y1, z1, x1, z1], [x0, Y1, z1, x0, z1]);   // top
+      quad([x0, Y0, z1, x0, 0], [x1, Y0, z1, x1, 0], [x1, Y1, z1, x1, 0.05], [x0, Y1, z1, x0, 0.05], 1);   // the four 5 cm edges
+      quad([x1, Y0, z0, x1, 0], [x0, Y0, z0, x0, 0], [x0, Y1, z0, x0, 0.05], [x1, Y1, z0, x1, 0.05], 1);
+      quad([x1, Y0, z1, z1, 0], [x1, Y0, z0, z0, 0], [x1, Y1, z0, z0, 0.05], [x1, Y1, z1, z1, 0.05], 1);
+      quad([x0, Y0, z0, z0, 0], [x0, Y0, z1, z1, 0], [x0, Y1, z1, z1, 0.05], [x0, Y1, z0, z0, 0.05], 1);
+      for (let x = x0; x < x1; x += 0.5) for (let z = z0; z < z1; z += 0.5) PAVE.add(paveKey(x + 0.01, z + 0.01));
+      return true; };
+    const leg = (ax, az, bx, bz) => {   // an axis-aligned stretch of path from (ax, az) to (bx, bz), PP wide, in cells of about a metre
+      const alongX = Math.abs(bx - ax) > Math.abs(bz - az), a0 = alongX ? Math.min(ax, bx) : Math.min(az, bz), a1 = alongX ? Math.max(ax, bx) : Math.max(az, bz);
+      const n = Math.max(1, Math.round(a1 - a0)), st = (a1 - a0) / n;
+      for (let i = 0; i < n; i++) alongX ? cell(a0 + i * st, az - PP / 2, a0 + (i + 1) * st, az + PP / 2) : cell(ax - PP / 2, a0 + i * st, ax + PP / 2, a0 + (i + 1) * st); };
+    // the route: the cheapest way over a grid a metre apart (lined up on the door) from the door to a street, round the buildings,
+    // each step 1 and each turn 3 more, so the paths keep straight and turn as few times as they can; the first step goes straight
+    // out of the door. Up to 40 m inside the walls; none if no street can be reached
+    const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]], N = 81, HALF = 40;
+    for (const b of BUILDINGS) {
+      if (!b.door) continue;
+      const x0 = b.cx - b.w / 2, x1 = b.cx + b.w / 2, z0 = b.cz - b.d / 2, z1 = b.cz + b.d / 2, at = b.door.at;
+      const [dx, dz, ox, oz] = { s: [0, 1, b.cx + at, z1], n: [0, -1, b.cx - at, z0], e: [1, 0, x1, b.cz - at], w: [-1, 0, x0, b.cz + at] }[b.door.side];
+      const free = new Uint8Array(N * N), goal = new Uint8Array(N * N);   // grid node (i, j) is the point (ox + i - HALF, oz + j - HALF)
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = ox + i - HALF, z = oz + j - HALF, k = j * N + i;
+        if (Math.abs(x) > 33.5 || Math.abs(z) > 33.5 || x < QUAY_X + 1 || inBld(x, z, 0.9)) continue;
+        free[k] = 1; if (sampleMask(cob, x, z) > 0.6) goal[k] = 1; }
+      const cost = new Float32Array(N * N * 4).fill(Infinity), from = new Int32Array(N * N * 4).fill(-1), d0 = DIRS.findIndex(([a, c]) => a === dx && c === dz);
+      const si = HALF + dx, sj = HALF + dz, s0 = (sj * N + si) * 4 + d0;
+      const open = free[sj * N + si] ? [s0] : []; cost[s0] = 1; let end = -1;
+      while (open.length) {   // (a few thousand nodes: a plain search for the cheapest is quick enough, once, at load)
+        let bi = 0; for (let q = 1; q < open.length; q++) if (cost[open[q]] < cost[open[bi]]) bi = q;
+        const st = open[bi]; open[bi] = open[open.length - 1]; open.pop();
+        const k = st >> 2, dir = st & 3; if (goal[k]) { end = st; break; }
+        const i = k % N, j = (k / N) | 0;
+        for (let nd = 0; nd < 4; nd++) { if ((nd + 2) % 4 === dir) continue;
+          const ni = i + DIRS[nd][0], nj = j + DIRS[nd][1]; if (ni < 0 || nj < 0 || ni >= N || nj >= N || !free[nj * N + ni]) continue;
+          const ns = (nj * N + ni) * 4 + nd, c = cost[st] + 1 + (nd === dir ? 0 : 3);
+          if (c < cost[ns] && c < 60) { if (cost[ns] === Infinity) open.push(ns); cost[ns] = c; from[ns] = st; } }
+      }
+      if (end < 0) {   // no route (the hall's door is hard by the clock tower): straight out to a street, if one is within 8 m
+        for (let t = 0.5; t < 8; t += 0.5) { const x = ox + dx * t, z = oz + dz * t; if (sampleMask(cob, x, z) > 0.5) { leg(ox, oz, x + dx * 0.5, z + dz * 0.5); break; } if (inBld(x, z, 0.1)) break; }
+        continue; }
+      const pts = []; for (let st = end; st >= 0; st = from[st]) { const k = st >> 2; pts.push([ox + (k % N) - HALF, oz + ((k / N) | 0) - HALF]); }
+      pts.push([ox, oz]); pts.reverse();
+      for (let a = 0; a < pts.length - 1;) {   // straight runs, each a leg, run a little past their ends so the turns are filled
+        let c = a + 1; const sx = Math.sign(pts[c][0] - pts[a][0]), sz = Math.sign(pts[c][1] - pts[a][1]);
+        while (c + 1 < pts.length && Math.sign(pts[c + 1][0] - pts[c][0]) === sx && Math.sign(pts[c + 1][1] - pts[c][1]) === sz) c++;
+        const e0 = a ? PP / 2 : 0, e1 = c === pts.length - 1 ? 0.5 : PP / 2;
+        leg(pts[a][0] - sx * e0, pts[a][1] - sz * e0, pts[c][0] + sx * e1, pts[c][1] + sz * e1); a = c; }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const pave = new THREE.Mesh(g, M.pave); pave.receiveShadow = true; pave.name = 'pavements'; town.add(pave);
+  }
+
   // real 3D grass: instanced clumps of curved blades + wildflowers, patchy meadows
   const VEG = THEME.world.style === 'fantasy' ? 'fae' : THEME.tex.grim ? 'dry' : 'lush';
   {
@@ -304,6 +370,7 @@ export function buildWorld(T, shared) {
     const accept = (x, z) => {
       if (x < QUAY_X + 1.5 || inBuilding(x, z)) return 0;
       if (M.quay && x < -33.2 && Math.abs(z) < 33.2) return 0;   // (the quay's boardwalk)
+      if (paveAt(x, z)) return 0;   // (the pavements)
       { const d = Math.hypot(x - GLACIER.mouth.x - 0.5, z - GLACIER.mouth.z); if (d < 7.5) return Math.max(0, (d - 5.5) / 2); }   // the snow round the glacier's mouth
       if (x < 34.8 && (Math.abs(z) > 33.2 || x > 33.2) && !(x > 33 && Math.abs(z) < 3.5)) return 0; // walls
       const cb = sampleMask(cob, x, z); let dt = sampleMask(dirt, x, z), verge = 0;
