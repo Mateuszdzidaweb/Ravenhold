@@ -34,6 +34,46 @@ const rr = (a, b) => a + rnd() * (b - a);
 
 let rs0 = null;   // the seed the first build started from (the map editor's 3D view builds again after each edit: the same draws)
 
+// Dark fantasy (6 Dec 2026, the user: more textures): two small sheets painted once at load (no download; no canvas filter: many shapes
+// with one set crashed the GPU once, CLAUDE.md). The rug in front of your stash chest: a worn red field, a gold border, a dark medallion
+function rugSheet() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 320; const g = c.getContext('2d');
+  let sd = 31; const r = () => ((sd = (sd * 16807) % 2147483647) - 1) / 2147483646;
+  g.fillStyle = '#5c1d18'; g.fillRect(0, 0, 512, 320);
+  g.fillStyle = '#b48a44'; g.fillRect(14, 14, 484, 292); g.fillStyle = '#4a1612'; g.fillRect(30, 30, 452, 260);   // the gold border
+  g.fillStyle = '#7a2a20'; g.fillRect(44, 44, 424, 232);   // the field
+  g.strokeStyle = '#b48a44'; g.lineWidth = 3; for (let x = 22; x < 490; x += 16) { g.beginPath(); g.moveTo(x, 18); g.lineTo(x + 8, 26); g.lineTo(x + 16, 18); g.stroke(); g.beginPath(); g.moveTo(x, 302); g.lineTo(x + 8, 294); g.lineTo(x + 16, 302); g.stroke(); }   // zigzags in the border
+  const dia = (x, y, w, h, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + w, y); g.lineTo(x, y + h); g.lineTo(x - w, y); g.closePath(); g.fill(); };
+  dia(256, 160, 120, 92, '#b48a44'); dia(256, 160, 104, 78, '#2e1a2a'); dia(256, 160, 70, 52, '#7a2a20'); dia(256, 160, 30, 22, '#b48a44');   // the medallion
+  for (const [x, y] of [[90, 80], [422, 80], [90, 240], [422, 240]]) { dia(x, y, 22, 18, '#2e1a2a'); dia(x, y, 9, 7, '#b48a44'); }   // the corners
+  for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '210,180,140' : '20,10,8'},${0.03 + r() * 0.06})`; g.beginPath(); g.arc(80 + r() * 352, 60 + r() * 200, 4 + r() * 18, 0, 7); g.fill(); }   // wear, worst in the middle
+  for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(0,0,0,${r() * 0.12})`; g.fillRect(r() * 512, r() * 320, 1, 1 + r() * 2); }   // pile
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+// the map on the tavern's wall: a stained parchment chart of the coast, the sea washed in grey-blue, a river, hills, woods, roads, the town and a compass rose
+function mapSheet() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 330; const g = c.getContext('2d');
+  let sd = 53; const r = () => ((sd = (sd * 16807) % 2147483647) - 1) / 2147483646;
+  const gr = g.createRadialGradient(256, 165, 40, 256, 165, 300); gr.addColorStop(0, '#d9c79c'); gr.addColorStop(0.75, '#c2a774'); gr.addColorStop(1, '#7e6440');
+  g.fillStyle = gr; g.fillRect(0, 0, 512, 330);
+  const ink = 'rgba(52,34,20,0.85)';
+  const coast = []; for (let y = -10; y <= 340; y += 10) coast.push([150 + Math.sin(y * 0.03) * 40 + Math.sin(y * 0.11) * 14 + (r() - 0.5) * 10, y]);
+  g.fillStyle = 'rgba(70,90,96,0.35)'; g.beginPath(); g.moveTo(0, -10); for (const [x, y] of coast) g.lineTo(x, y); g.lineTo(0, 340); g.closePath(); g.fill();   // the sea
+  g.strokeStyle = ink; g.lineWidth = 2.4; g.beginPath(); coast.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
+  g.lineWidth = 1; g.strokeStyle = 'rgba(52,34,20,0.4)'; for (const o of [10, 20]) { g.beginPath(); coast.forEach(([x, y], i) => i ? g.lineTo(x - o, y) : g.moveTo(x - o, y)); g.stroke(); }   // the shore's echo lines
+  g.strokeStyle = 'rgba(50,70,90,0.8)'; g.lineWidth = 2; g.beginPath(); g.moveTo(480, 40); let rx = 480, ry = 40; while (rx > 200) { rx -= 14 + r() * 10; ry += (r() - 0.35) * 24; g.lineTo(rx, ry + 120); } g.stroke();   // a river to the sea
+  g.strokeStyle = ink; g.lineWidth = 1.6; for (let i = 0; i < 14; i++) { const x = 330 + r() * 150, y = 30 + r() * 80; g.beginPath(); g.moveTo(x - 10, y + 8); g.lineTo(x, y - 8); g.lineTo(x + 10, y + 8); g.stroke(); }   // hills
+  g.fillStyle = 'rgba(52,60,30,0.7)'; for (let i = 0; i < 40; i++) { g.beginPath(); g.arc(300 + r() * 180, 210 + r() * 90, 3 + r() * 2.5, 0, 7); g.fill(); }   // woods
+  g.setLineDash([5, 4]); g.lineWidth = 1.4; g.strokeStyle = ink; g.beginPath(); g.moveTo(215, 165); g.quadraticCurveTo(320, 140, 470, 70); g.moveTo(215, 165); g.quadraticCurveTo(300, 230, 440, 300); g.stroke(); g.setLineDash([]);   // roads
+  g.fillStyle = ink; g.fillRect(200, 152, 22, 22); g.fillStyle = '#7a1c16'; g.beginPath(); g.arc(211, 163, 5, 0, 7); g.fill();   // the town
+  g.fillStyle = ink; g.font = 'italic bold 18px Georgia, serif'; g.fillText('Ravenhold', 228, 150); g.font = 'italic 13px Georgia, serif'; g.fillText('the Grey Sea', 30, 290);
+  const cx = 70, cy = 70; g.strokeStyle = ink; g.lineWidth = 1.3; g.beginPath(); g.arc(cx, cy, 26, 0, 7); g.stroke();   // the compass rose
+  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, L = k % 2 ? 22 : 36; g.beginPath(); g.moveTo(cx + Math.cos(a + 0.25) * 6, cy + Math.sin(a + 0.25) * 6); g.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); g.lineTo(cx + Math.cos(a - 0.25) * 6, cy + Math.sin(a - 0.25) * 6); g.closePath(); g.fillStyle = k % 2 ? 'rgba(52,34,20,0.5)' : ink; g.fill(); }
+  g.font = 'bold 12px Georgia, serif'; g.fillStyle = ink; g.fillText('N', cx - 4, cy - 40);
+  for (let i = 0; i < 50; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '90,64,30' : '60,44,24'},${0.03 + r() * 0.07})`; g.beginPath(); g.arc(r() * 512, r() * 330, 4 + r() * 20, 0, 7); g.fill(); }   // stains
+  g.strokeStyle = ink; g.lineWidth = 3; g.strokeRect(8, 8, 496, 314); g.lineWidth = 1; g.strokeRect(14, 14, 484, 302);   // the frame
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
 // a world-space (triplanar) texture for shapes with no UVs worth using, e.g. boulders merged into a Batch (18 Nov 2026)
 function triplanar(mat, size) {
   mat.onBeforeCompile = s => {
@@ -1547,7 +1587,8 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     b.add(M.iron, new THREE.TorusGeometry(0.35, 0.06, 6, 12, PI), R.minX + 0.12, 2.0, 1.2, 0, PI / 2, PI);
     b.add(M.iron, boxGeo(0.06, 1.1, 0.08), R.minX + 0.12, 2.35, 1.2);
     for (const s of [-1, 1]) b.add(M.wood, boxGeo(0.06, 2.6, 0.12), R.minX + 0.12, 2.6, 4.8, s * 0.6);
-    b.add(std({ color: 0xd8c08a, roughness: 1 }), boxGeo(1.4, 0.9, 0.03), 205.0 - 3.5, 2.6, R.minZ + 0.06);
+    if (DARK) { const mg = new THREE.BoxGeometry(1.4, 0.9, 0.03); b.add(std({ map: mapSheet(), roughness: 0.95 }), mg, 201.05, 2.6, R.minZ + 0.06); }   // (Dark: the painted chart, mapSheet; 6 Dec 2026. Moved 0.45 m left, between the window and the chimney: at 201.5 the chimney hid most of it)
+    else b.add(std({ color: 0xd8c08a, roughness: 1 }), boxGeo(1.4, 0.9, 0.03), 205.0 - 3.5, 2.6, R.minZ + 0.06);
 
     const ip = PROPS.filter(p => p.zone === 'tavern');
     const mug = (x, y, z) => { b.add(M.woodDark, new THREE.CylinderGeometry(0.06, 0.055, 0.14, 10), x, y + 0.07, z); b.add(std({ color: 0xe8d9a8, roughness: 0.6 }), new THREE.CylinderGeometry(0.055, 0.055, 0.02, 10), x, y + 0.14, z); };
@@ -1650,17 +1691,22 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       b.add(M.woodDark, boxGeo(0.06, 1.1, 0.1), x, 2.0, z, 0, rotY); b.add(M.woodDark, boxGeo(0.9, 0.06, 0.1), x, 2.0, z, 0, rotY); };
     win(228.6, R.minZ + 0.02, 0); win(R.minX + 0.02, 1.6, PI / 2);
     // a rug in front of the chest
-    b.add(std({ color: 0x6a2420, roughness: 1 }), boxGeo(2.6, 0.02, 1.6, 1), STASH.x, 0.011, STASH.z + 1.5);
-    b.add(std({ color: 0xc8a050, roughness: 1 }), boxGeo(2.3, 0.022, 1.3, 1), STASH.x, 0.012, STASH.z + 1.5);
-    b.add(std({ color: 0x5a1c18, roughness: 1 }), boxGeo(2.0, 0.024, 1.0, 1), STASH.x, 0.013, STASH.z + 1.5);
+    if (DARK && T.clothP) b.add(std({ map: rugSheet(), normalMap: T.clothP.normal, normalScale: new THREE.Vector2(1.2, 1.2), roughness: 1 }), new THREE.BoxGeometry(2.6, 0.02, 1.6), STASH.x, 0.011, STASH.z + 1.5);   // (Dark: the painted rug, rugSheet, with the linen's weave; 6 Dec 2026)
+    else { b.add(std({ color: 0x6a2420, roughness: 1 }), boxGeo(2.6, 0.02, 1.6, 1), STASH.x, 0.011, STASH.z + 1.5);
+      b.add(std({ color: 0xc8a050, roughness: 1 }), boxGeo(2.3, 0.022, 1.3, 1), STASH.x, 0.012, STASH.z + 1.5);
+      b.add(std({ color: 0x5a1c18, roughness: 1 }), boxGeo(2.0, 0.024, 1.0, 1), STASH.x, 0.013, STASH.z + 1.5); }
+    // the bedding in the stalls' linen (Dark: its weave, without the stalls' grime: that read as dark blotches on a bed; 6 Dec 2026), laid at about
+    // 42 cm (a UV unit per 1.7 m); x1.15 for the linen's own colour (about 0.86)
+    const bedM = hex => DARK && T.clothP ? std({ map: T.clothP.map, normalMap: T.clothP.normal, normalScale: new THREE.Vector2(1.5, 1.5), aoMap: T.clothP.arm, aoMapIntensity: 0.6, roughnessMap: T.clothP.arm, roughness: 1, color: new THREE.Color(hex).multiplyScalar(1.15) })
+      : std({ color: hex, roughness: 1 }), bedU = DARK && T.clothP ? 1.7 : 1;
     const candle = (x, y, z) => { b.add(std({ color: 0xeee6cc }), new THREE.CylinderGeometry(0.03, 0.03, 0.18, 8), x, y + 0.09, z);
       b.add(std({ color: 0x111, emissive: 0xffb050, emissiveIntensity: 6 }), new THREE.SphereGeometry(0.025, 6, 6), x, y + 0.21, z, 0, 0, 0, 1, 1.8, 1); };
     for (const [type, x, z, w, d] of HOME_PROPS) {
       if (type === 'bed') {
         b.add(M.woodDark, boxGeo(w, 0.4, d, 1.5), x, 0.2, z); b.add(M.woodDark, boxGeo(w + 0.1, 1.0, 0.12), x, 0.5, z - d / 2);   // frame, headboard
-        b.add(std({ color: 0xd8d0bc, roughness: 1 }), boxGeo(w - 0.15, 0.16, d - 0.2, 1), x, 0.48, z + 0.05);   // mattress
-        b.add(std({ color: 0x3a4a6a, roughness: 1 }), boxGeo(w - 0.05, 0.08, d * 0.62, 1), x, 0.58, z + d * 0.18);   // blanket
-        b.add(std({ color: 0xece4d0, roughness: 1 }), boxGeo(0.9, 0.12, 0.4, 1), x, 0.6, z - d / 2 + 0.35);   // pillow
+        b.add(bedM(0xd8d0bc), boxGeo(w - 0.15, 0.16, d - 0.2, bedU), x, 0.48, z + 0.05);   // mattress
+        b.add(bedM(0x3a4a6a), boxGeo(w - 0.05, 0.08, d * 0.62, bedU), x, 0.58, z + d * 0.18);   // blanket
+        b.add(bedM(0xece4d0), boxGeo(0.9, 0.12, 0.4, bedU), x, 0.6, z - d / 2 + 0.35);   // pillow
       } else if (type === 'table') {
         b.add(M.wood, boxGeo(w, 0.08, d, 1.5), x, 0.78, z);
         for (const [a, c] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) b.add(M.woodDark, boxGeo(0.08, 0.74, 0.08), x + a * (w / 2 - 0.12), 0.37, z + c * (d / 2 - 0.1));
