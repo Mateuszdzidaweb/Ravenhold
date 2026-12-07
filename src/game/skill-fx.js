@@ -8,6 +8,10 @@ let game;   // src/main.js's shared state (see its `game`), set before anything 
 const O_TETHER = { w: 0.022, life: 0.045, br: 0, rough: 0.3, every: 1 };   // Forked Volley's tether between its arrows
 const SA = new THREE.Vector3(), SM = new THREE.Vector3(), SB = new THREE.Vector3();   // the bowstring's points (stringPts), reused
 export function initSkillFx(g) { game = g; }
+// the Dark warrior's particle kit (quake-vfx.js: strike, arc, spin, rally, track, impact), null in the other themes
+const VFX = () => game.DARK && game.fx.earth.vfx;
+const toward = (w, q) => new THREE.Vector3(q.x - w.x, 0, q.z - w.z).normalize();
+const kickIf = (mine, k) => { if (mine) game.kick = Math.max(game.kick || 0, k); };
 // the enemies an arrow passes within w m of its line from a to b: [creature, how far along it (0-1)], nearest first (a Pierce gem's punch-throughs)
 function lineFoes(a, b, w) { const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1, out = [];
   for (const o of game.ents.values()) { if (!o.d || o.d.k === 'player' || o.d.hp <= 0 || o.zone !== game.myZone) continue; const k = ((o.x - a.x) * dx + (o.z - a.z) * dz) / L2; if (k < 0.05 || k > 1) continue; const px = a.x + dx * k - o.x, pz = a.z + dz * k - o.z; if (px * px + pz * pz < w * w) out.push([o, k]); }
@@ -20,23 +24,44 @@ export function playSkill(e, v) {
   switch (e.s) {
     // the warrior's blows (looks redone 28 Nov 2026, the user: better skill effects; effects.js sweep / cracks / knock / rally / whirl / chargeRun)
     // a blow at one enemy: the arc swept from the warrior through it (reach: its distance), then the knock where it lands
-    case 'heavy': if (!v.c.skill?.('heavy')) v.c.swing(); if (t) setTimeout(() => { const q = game.headPos(t, 0), w = game.headPos(v, 0), reach = Math.max(1.4, Math.hypot(q.x - w.x, q.z - w.z) + 0.4);
-      game.fx.sweep(w, Math.atan2(q.x - w.x, q.z - w.z), reach, 0xffb060, { arc: 1.2, y: 1.0, tilt: 0.35, dur: 0.24 }); game.fx.knock(game.headPos(t, 1.0), 0xffd8a0, 1, 14); game.fx.dust(q); if (mine) game.shake = 0.16; }, 400); break;
-    case 'cleave': if (!v.c.skill?.('cleave')) v.c.swing(); setTimeout(() => game.fx.sweep(here, v.rot, A.radius + 0.3, 0xe8703a, { arc: 1.5, y: 1.0, dur: 0.32, sparks: 16 }), 180); break;
-    case 'slam': if (!v.c.skill?.('slam')) v.c.play('slam', 0.6); setTimeout(() => { game.fx.cracks(here, A.radius, 0xffa040); if (mine) game.shake = 0.4; }, 450); break;
-    case 'leap': v.c.skill?.('leap'); game.fx.dustBurst(here, 0.8); break; // the landing: 'land' in events.js (cracks)
-    case 'warcry': if (!v.c.skill?.('warcry')) v.c.play('cry', 0.7); game.fx.rally(here, 0xff5a2a, { r: 3.2, h: 3.4 }); if (mine) game.shake = 0.12; break;
-    case 'whirl': { const n = 3 + (e.n || 0); if (!v.c.skill?.('whirl', n)) v.c.play('spin', 0.85); game.fx.whirl(v.c.root.position, A.radius, 0.15 + n * 0.25, 0xe8703a); break; }
+    // the warrior's blows (looks redone 28 Nov 2026, the user: better skill effects; effects.js sweep / cracks / knock / rally / whirl / chargeRun).
+    // Dark fantasy (8 Dec 2026, the user: the Earthbreaker improvements for every skill): the steel arcs stay, the knocks, cracks and
+    // rallies become the particle kit's (quake-vfx.js), each on its clip's contact frame (meshy-warrior.js MOVES), with the camera's kick
+    // a blow at one enemy: the arc swept from the warrior through it (reach: its distance), then the knock where it lands
+    case 'heavy': if (!v.c.skill?.('heavy')) v.c.swing(); if (t) setTimeout(() => { const q = game.headPos(t, 0), w = game.headPos(v, 0), reach = Math.max(1.4, Math.hypot(q.x - w.x, q.z - w.z) + 0.4), V = VFX();
+      if (V) { if (v.zone === game.myZone) V.strike(game.headPos(t, 1.0), toward(w, q), 'heavy'); }   // (Dark: the weapon's trail draws the swing; the flat arc is the other themes')
+      else { game.fx.sweep(w, Math.atan2(q.x - w.x, q.z - w.z), reach, 0xffb060, { arc: 1.2, y: 1.0, tilt: 0.35, dur: 0.24 }); game.fx.knock(game.headPos(t, 1.0), 0xffd8a0, 1, 14); game.fx.dust(q); }
+      if (mine) game.shake = 0.16; kickIf(mine, 0.35); }, 400); break;
+    case 'cleave': { if (!v.c.skill?.('cleave')) v.c.swing(); const V = VFX(), near = () => v.zone === game.myZone;   // (two sweeps in the clip: the hit on the first, 0.22 s; the second at 0.58)
+      setTimeout(() => { if (V) { if (near()) V.arc(v.c.root.position, v.rot, A.radius + 0.3, 1.5, 0.3); } else game.fx.sweep(here, v.rot, A.radius + 0.3, 0xe8703a, { arc: 1.5, y: 1.0, dur: 0.32, sparks: 16 }); kickIf(mine, 0.2); }, 200);
+      if (V) setTimeout(() => { if (near()) V.arc(v.c.root.position, v.rot + Math.PI, A.radius, 1.3, 0.3, [1.2, 0.4, 0.15], 60); }, 560); break; }
+    case 'slam': if (!v.c.skill?.('slam')) v.c.play('slam', 0.6); setTimeout(() => { const V = VFX();
+      if (V) { if (v.zone === game.myZone) { V.impact(here, A.radius, 'slam'); game.fx.earth.erupt(here, A.radius * 0.6, false, 7, false, false); } } else game.fx.cracks(here, A.radius, 0xffa040);
+      if (mine) game.shake = 0.4; kickIf(mine, 0.5); }, 450); break;
+    case 'leap': v.c.skill?.('leap'); if (VFX()) { if (v.zone === game.myZone) VFX().impact(here, 1.6, 'hop'); } else game.fx.dustBurst(here, 0.8); break; // the landing: 'land' in events.js (cracks)
+    case 'warcry': { if (!v.c.skill?.('warcry')) v.c.play('cry', 0.7); const V = VFX();   // (Dark: on the shout, 0.3 s in)
+      if (V) setTimeout(() => { if (v.zone !== game.myZone) return; V.rally(game.headPos(v, 0), 'warcry'); if (mine) game.shake = 0.12; kickIf(mine, 0.2); }, 300);
+      else { game.fx.rally(here, 0xff5a2a, { r: 3.2, h: 3.4 }); if (mine) game.shake = 0.12; } break; }
+    case 'whirl': { const n = 3 + (e.n || 0), dur = 0.15 + n * 0.25; if (!v.c.skill?.('whirl', n)) v.c.play('spin', 0.85); if (VFX()) { if (v.zone === game.myZone) VFX().spin(v.c.root.position, A.radius, dur); } else game.fx.whirl(v.c.root.position, A.radius, dur, 0xe8703a); break; }
     // the warrior's tree skills (26 Nov 2026; docs/warrior-paths.md): the Meshy warrior plays its own clips (skill), the code-built figure its nearest move
-    case 'bash': if (!v.c.skill?.('bash')) v.c.swing(); if (t) setTimeout(() => { game.fx.knock(game.headPos(t, 1.1), 0xd8e4f0, 1.1, 18); game.fx.shock(game.headPos(t, 0), 1.6, 0x8ab0d0); if (mine) game.shake = 0.2; }, 300); break;
-    case 'wall': if (!v.c.skill?.('wall') && !v.c.skill?.('block')) v.c.play('cry', 0.5); game.fx.rally(here, 0x8ab0d0, { r: 2.6, h: 2.8, motes: 28 }); break;
-    case 'riposte': if (!v.c.skill?.('riposte') && !v.c.skill?.('taunt')) v.c.play('cry', 0.5); game.fx.rally(here, 0xb8c8d8, { r: 2.2, h: 2.4, motes: 20, shell: false }); break;
-    case 'charge': { v.c.skill?.('charge'); const to = t ? game.headPos(t, 0) : at; if (to) game.fx.chargeRun(here, to, 0x8ab0d0); else game.fx.dustBurst(here, 1.6); break; }   // the arrival: 'land' with ch
+    case 'bash': if (!v.c.skill?.('bash')) v.c.swing(); if (t) setTimeout(() => { const V = VFX(), q = game.headPos(t, 0);
+      if (V && v.zone === game.myZone) { V.strike(game.headPos(t, 1.1), toward(game.headPos(v, 0), q), 'bash'); } else { game.fx.knock(game.headPos(t, 1.1), 0xd8e4f0, 1.1, 18); game.fx.shock(q, 1.6, 0x8ab0d0); }
+      if (mine) game.shake = 0.2; kickIf(mine, 0.3); }, 300); break;
+    case 'wall': { if (!v.c.skill?.('wall') && !v.c.skill?.('block')) v.c.play('cry', 0.5); const V = VFX();   // (Dark: as the shield comes up, 0.25 s)
+      if (V) setTimeout(() => { if (v.zone === game.myZone) V.rally(game.headPos(v, 0), 'wall'); }, 250); else game.fx.rally(here, 0x8ab0d0, { r: 2.6, h: 2.8, motes: 28 }); break; }
+    case 'riposte': { if (!v.c.skill?.('riposte') && !v.c.skill?.('taunt')) v.c.play('cry', 0.5); const V = VFX();
+      if (V) setTimeout(() => { if (v.zone === game.myZone) V.rally(game.headPos(v, 0), 'riposte'); }, 250); else game.fx.rally(here, 0xb8c8d8, { r: 2.2, h: 2.4, motes: 20, shell: false }); break; }
+    case 'charge': { v.c.skill?.('charge'); const to = t ? game.headPos(t, 0) : at; if (to) game.fx.chargeRun(here, to, 0x8ab0d0); else game.fx.dustBurst(here, 1.6); if (VFX() && v.zone === game.myZone) VFX().track(v.c.root.position, 0.45); break; }   // the arrival: 'land' with ch (events.js)
     case 'unbreakable': { const stamp = !!v.c.skill?.('unbreakable'); if (!stamp && !v.c.skill?.('block')) v.c.play('cry', 0.7);
-      setTimeout(() => { if (v.zone !== game.myZone) return; game.fx.rally(here, 0xf0d890, { r: 3.4, h: 4.5, motes: 44 }); if (mine) game.shake = stamp ? 0.2 : 0.1; }, stamp ? 300 : 0); break; }   // (with the Dark warrior's stamp: on his foot coming down, 0.3 s)
-    case 'execute': if (!v.c.skill?.('execute') && !v.c.skill?.('upslash')) v.c.swing(); if (t) setTimeout(() => { const q = game.headPos(t, 0), w = game.headPos(v, 0), reach = Math.max(1.4, Math.hypot(q.x - w.x, q.z - w.z) + 0.4);
-      game.fx.sweep(w, Math.atan2(q.x - w.x, q.z - w.z), reach, 0xd03030, { arc: 1.0, y: 1.1, tilt: -0.7, dur: 0.28, sparks: 14 }); game.fx.knock(game.headPos(t, 1.0), 0xff6060, 1.2, 10); game.fx.blood(game.headPos(t, 1.0), 16); if (mine) game.shake = 0.22; }, 400); break;
-    case 'berserk': if (!v.c.skill?.('berserk') && !v.c.skill?.('taunt')) v.c.play('cry', 0.8); game.fx.rally(here, 0xff3a2a, { r: 3.6, h: 5, motes: 50 }); if (mine) game.shake = 0.2; break;
+      setTimeout(() => { if (v.zone !== game.myZone) return; const V = VFX(); if (V) V.rally(game.headPos(v, 0), 'unbreakable'); else game.fx.rally(here, 0xf0d890, { r: 3.4, h: 4.5, motes: 44 });
+        if (mine) game.shake = stamp ? 0.2 : 0.1; kickIf(mine && stamp, 0.3); }, stamp ? 300 : 0); break; }   // (with the Dark warrior's stamp: on his foot coming down, 0.3 s)
+    case 'execute': if (!v.c.skill?.('execute') && !v.c.skill?.('upslash')) v.c.swing(); if (t) setTimeout(() => { const q = game.headPos(t, 0), w = game.headPos(v, 0), reach = Math.max(1.4, Math.hypot(q.x - w.x, q.z - w.z) + 0.4), V = VFX();
+      if (V) { if (v.zone === game.myZone) V.strike(game.headPos(t, 1.0), toward(w, q), 'execute'); }
+      else { game.fx.sweep(w, Math.atan2(q.x - w.x, q.z - w.z), reach, 0xd03030, { arc: 1.0, y: 1.1, tilt: -0.7, dur: 0.28, sparks: 14 }); game.fx.knock(game.headPos(t, 1.0), 0xff6060, 1.2, 10); game.fx.blood(game.headPos(t, 1.0), 16); }
+      if (mine) game.shake = 0.22; kickIf(mine, 0.45); }, 400); break;
+    case 'berserk': { if (!v.c.skill?.('berserk') && !v.c.skill?.('taunt')) v.c.play('cry', 0.8); const V = VFX();   // (Dark: on the roar after the taunt, 1.05 s in)
+      if (V) setTimeout(() => { if (v.zone !== game.myZone) return; const p = game.headPos(v, 0); V.rally(p, 'berserk'); if (mine) game.shake = 0.25; kickIf(mine, 0.35); }, 1050);
+      else { game.fx.rally(here, 0xff3a2a, { r: 3.6, h: 5, motes: 50 }); if (mine) game.shake = 0.2; } break; }
     // Earthbreaker (6 Dec 2026, docs/warrior-paths.md; earth.js): the slams land on the windup; the eruptions, aftershocks, Molten Rift's
     // blast and the maul's crash come with the server's 'quake' events (events.js), where and when they hit
     case 'fault': case 'tremor': case 'roar': case 'rift': case 'spires': case 'titan': quakeSkill(e, v, A, t, at, here, mine); break;

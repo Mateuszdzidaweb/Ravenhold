@@ -85,8 +85,8 @@ export const MOVES = {
   // the skills
   heavy: [X('heavy', 0.75, 1.22, 0.4, { imp: 1, ...HEAVY }), X('heavy', 1.22, 1.7, 0.45)],   // the charged axe chop (#237: the blow at 3.50 s)
   heavyTwo: [X('judge', 0.6, 1.03, 0.4, { imp: 1, ...HEAVY }), X('judge', 1.03, 1.6, 0.45)],
-  heavyHammer: [X('hammer', 1.0, 1.62, 0.4, { imp: 1, ...HEAVY }), X('hammer', 1.62, 1.83, 0.35)],
-  cleave: [X('combo2', 0.38, 0.66, 0.22, { imp: 1, stop: 0.07, lunge: 0.12 }), X('combo2', 0.66, 1.21, 0.38, { imp: 1, stop: 0.05 }), X('combo2', 1.21, 1.6, 0.35)],   // the double combo: two sweeps (#92)
+  heavyHammer: [X('hammer', 1.0, 1.55, 0.4, { imp: 1, ...HEAVY }), X('hammer', 1.55, 1.83, 0.4)],   // (the head comes through in front at 1.53 s, sampled 8 Dec 2026)
+  cleave: [X('combo2', 0.38, 0.72, 0.22, { imp: 1, stop: 0.07, lunge: 0.12 }), X('combo2', 0.72, 1.21, 0.36, { imp: 1, stop: 0.05 }), X('combo2', 1.21, 1.6, 0.35)],   // the double combo: two sweeps (#92; the blade across his front at 0.71 and 1.19 s, sampled 8 Dec 2026)
   cleaveTwo: [X('reap', 2.30, 2.60, 0.22, { imp: 1, stop: 0.07, lunge: 0.12 }), X('reap', 2.60, 3.05, 0.35)],
   bash: [X('charge', 0.0, 0.25, 0.1), X('bash', 0.55, 0.9, 0.2, { imp: 1, stop: 0.1, lunge: 0.22 }), X('bash', 0.9, 1.5, 0.4)],
   slam: [X('slam', 0.25, 0.45, 0.15), X('slam', 1.22, 1.78, 0.3, { imp: 1, ...SLAM }), X('slam', 1.78, 2.5, 0.5)],   // (the fist on the ground at 1.78 s: see Earthbreaker below)
@@ -100,7 +100,7 @@ export const MOVES = {
   warcry: [X('rage', 0.35, 0.87, 0.35, { imp: 1, stop: 0.06 }), X('rage', 0.87, 2.1, 0.8)],   // shouting in fury (#51)
   berserk: [X('taunt', 1.3, 2.7, 0.75), X('rage', 0.35, 0.87, 0.3, { imp: 1, stop: 0.08 }), X('rage', 0.87, 2.2, 0.8)],
   wall: [X('block', 0.15, 0.77, 0.3, { imp: 1, stop: 0.05 }), X('block', 0.77, 1.7, 0.75)],
-  riposte: [X('parry', 0.0, 0.4, 0.28), X('slash', 0.38, 0.61, 0.18, { imp: 1, ...STRIKE }), X('slash', 0.61, 1.0, 0.3)],
+  riposte: [X('parry', 0.0, 0.4, 0.28), X('slash', 0.38, 0.68, 0.18, { imp: 1, ...STRIKE }), X('slash', 0.68, 1.0, 0.26)],   // (the cut fastest at 0.69 s, sampled 8 Dec 2026)
   unbreakable: [X('stomp', 0.0, 0.27, 0.3, { imp: 1, stop: 0.08 }), X('block', 0.15, 0.77, 0.25), X('block', 0.77, 1.8, 0.75)],   // an angry stamp (#255; the foot down at 0.27 s, 7 Dec 2026), then braced
   charge: [X('frunr', 0.0, 0.54, 0.25), X('frunr', 0.0, 0.54, 0.25)],   // a fighting run, shield first (#10; was #510's plain charge)
   chargeHit: [X('bash', 0.75, 0.9, 0.06, { imp: 1, stop: 0.12, lunge: 0.14 }), X('bash', 0.9, 1.5, 0.4)],
@@ -269,7 +269,8 @@ export function makeMeshyWarrior(lookId) {
   let held = null;
   // the swing trail (swing-trail.js): drawn between the weapon's trail marks through the striking part of a blow
   const marks = { base: null, tip: null }, trail = makeSwingTrail(), STRIKE = new Set(['swing', 'heavy', 'cleave', 'upslash', 'spin']),
-    SLAMS = new Set(['fault', 'tremor', 'rift', 'titan']);   // Earthbreaker's weapon slams: a molten trail through the blow and just after it (7 Dec 2026)
+    SLAMS = new Map([['fault', 'hot'], ['tremor', 'hot'], ['rift', 'hot'], ['titan', 'hot'], ['land', 'fury']]),   // the weapon slams: a molten trail through the blow and just after it (Earthbreaker, 7 Dec 2026; Leap Slam's landing in Fury's red, 8 Dec)
+    STYLE = { cleave: 'fury', execute: 'fury', whirl: 'fury', riposte: 'steel' };   // the trail's colour for the rest (swing-trail.js; 8 Dec 2026: Fury's blows red-hot, Bulwark's cuts cold steel)
   function buildWeapon(kind, shield, wq, sq, wl) {
     for (const g of [mainG, offG]) for (const c of [...g.children]) { g.remove(c); c.traverse?.(o => { if (!o.userData.shared) o.geometry?.dispose(); }); }
     held = null; marks.base = marks.tip = null;
@@ -402,7 +403,7 @@ export function makeMeshyWarrior(lookId) {
       }
       if (held?.two && !state.dead) twoHandHold();
       const slam = !!seq && SLAMS.has(seq.kind), blowI = slam ? (seq.blowI ??= seq.findIndex(x => x.imp === 1)) : -1, slamOn = slam && (segI === blowI ? segT > seq[segI].dur * (blowI ? 0.1 : 0.4) : segI === blowI + 1 && segT < 0.12);
-      trail.tick(dt, !!(seq && (slam ? slamOn : STRIKE.has(seq.kind) && segT > seq[segI].dur * 0.2) && marks.base && marks.tip && !state.dead), marks.base, marks.tip, root.visible !== false, root, slam);
+      trail.tick(dt, !!(seq && (slam ? slamOn : (STRIKE.has(seq.kind) || STYLE[seq.kind]) && segT > seq[segI].dur * 0.2) && marks.base && marks.tip && !state.dead), marks.base, marks.tip, root.visible !== false, root, slam ? SLAMS.get(seq.kind) : seq && STYLE[seq.kind] || false);
       const lookTo = !state.dead && (state.combat > 0 || seq) && !(seq && NO_LOOK.has(seq.kind)) ? 0.75 : 0;
       look.w += (lookTo - look.w) * Math.min(1, dt * 6);
       if (look.w > 0.02 && FACE && neckBone) { root.getWorldQuaternion(qL); look.to.set(0, -0.14, 1).normalize().applyQuaternion(qL);   // ahead, 8° down

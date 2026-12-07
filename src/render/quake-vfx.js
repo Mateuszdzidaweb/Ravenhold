@@ -7,12 +7,18 @@
 //   roar(pos)               Bedrock Roar: a ring of dust driven out, gold grit rising, a shockwave
 //   wave(pos, r, reach)     Spire Wave: a ring of dust and grit rolling out with the spikes
 //   follow(obj)             embers shed by a moving thing (the falling maul)
+// and since 8 Dec 2026 (the user: the same improvements for the warrior's other skills) the rest of the warrior's blows, Dark fantasy:
+//   strike(pos, dir, kind)  a weapon landing: sparks sprayed along the blow, a flare, blood or grit, a puff. Kinds: STRIKE_K
+//   arc(pos, rot, r, arc, dur)  Cleave: sparks thrown off the blade's edge as it sweeps round (the emitter walks the arc)
+//   spin(pos, r, dur)       Whirlwind: a ring of sparks and dust riding with him while he spins
+//   rally(pos, kind)        the shouts and stances: dust driven out, motes rising round him, a ring, sparks thrown up. Kinds: RALLY_K
+//   track(pos, dur)         Shield Charge: dust and grit kicked up behind him as he runs
 // Performance: every system is built once (a few of each kind, pooled and restarted per use) in one BatchedRenderer; the textures
 // are painted at load (canvas, no filters); a crack decal's material is per use (its uniforms), the program kept alive by a keeper.
 // No lights. Per-use settings (counts, speeds, sizes) are swapped on the pooled systems, not rebuilt.
 import * as THREE from 'three';
 import { BatchedRenderer, ParticleSystem, RenderMode, ConstantValue, IntervalValue, ConstantColor, ColorRange, Gradient, PiecewiseBezier, Bezier,
-  SizeOverLife, ColorOverLife, FrameOverLife, RotationOverLife, ApplyForce, LimitSpeedOverLife, CircleEmitter, HemisphereEmitter, PointEmitter, SphereEmitter,
+  SizeOverLife, ColorOverLife, FrameOverLife, RotationOverLife, ApplyForce, LimitSpeedOverLife, CircleEmitter, HemisphereEmitter, PointEmitter, SphereEmitter, ConeEmitter, EmitterMode,
   Vector3 as QV3, Vector4 as QV4 } from 'three.quarks';
 
 const R = (a, b) => a + Math.random() * (b - a);
@@ -90,14 +96,34 @@ const iv = (a, b) => new IntervalValue(a, b), cv = v => new ConstantValue(v), c4
 const DUST = [new QV4(0.24, 0.2, 0.17, 0.7), new QV4(0.34, 0.29, 0.24, 0.55)], SOOT = [new QV4(0.12, 0.1, 0.09, 0.75), new QV4(0.2, 0.17, 0.15, 0.6)];
 
 // a blow's look by kind (r: the blow's radius in metres; counts at r 5)
-//   smoke [count, speed, size, colours], sparks [count, speed], embers [per second, seconds], ring [size × r], lava [seconds, size × r] or null
+//   smoke [count, speed, size, colours], sparks [count, speed], embers [per second, seconds], ring [size × r], lava [seconds, size × r] or null, hot (0: cold cracks)
 const PRESET = {
   titan:  { smoke: [24, [5, 11], [1.8, 3.0], DUST], sparks: [80, [7, 17]], embers: [55, 1.6], ring: 0.45, lava: [3.2, 2.0] },
   tremor: { smoke: [14, [3, 7], [1.3, 2.2], DUST], sparks: [30, [5, 11]], embers: [20, 0.8], ring: 0.4, lava: [1.6, 1.8] },
   erupt:  { smoke: [16, [3, 8], [1.4, 2.4], DUST], sparks: [45, [8, 15]], embers: [25, 0.8], ring: 0.4, lava: [1.4, 1.6] },
   echo:   { smoke: [7, [2, 4], [1.0, 1.6], DUST], sparks: [14, [4, 9]], embers: [0, 0], ring: 0.35, lava: null },
   rift:   { smoke: [14, [2, 6], [1.4, 2.4], SOOT], sparks: [70, [6, 14]], embers: [60, 4.5], ring: 0.45, lava: [5, 2.1] },
+  slam:   { smoke: [16, [3, 8], [1.3, 2.2], DUST], sparks: [36, [5, 12]], embers: [0, 0], ring: 0.45, lava: [2.4, 1.7], hot: 0 },   // Ground Slam (Bulwark): dust and stone, cracks with no fire in them
+  leap:   { smoke: [14, [3, 7], [1.2, 2.0], DUST], sparks: [44, [6, 13]], embers: [18, 0.6], ring: 0.4, lava: [1.3, 1.5] },  // Leap Slam (Fury): the weapon driven in red-hot
+  hop:    { smoke: [9, [1.5, 3.5], [0.9, 1.5], DUST], sparks: [0, [1, 2]], embers: [0, 0], ring: 0.25, lava: null },            // Leap Slam's take-off: dust kicked from under him
 };
+// a weapon landing, by kind: sparks [count, speed, colour], flare [size, colour], drops [count, colour] (blood, grit) or null, puff (dust) count
+const STRIKE_K = {
+  heavy:   { sparks: [60, [6, 14], [1.3, 0.75, 0.35]], flare: [1.5, [0.9, 0.5, 0.2]], drops: [14, [0.32, 0.27, 0.22]], puff: 6 },
+  execute: { sparks: [50, [5, 12], [1.4, 0.35, 0.18]], flare: [1.6, [0.9, 0.15, 0.06]], drops: [30, [0.3, 0.01, 0.01]], puff: 0 },
+  bash:    { sparks: [60, [5, 12], [0.95, 1.05, 1.3]], flare: [1.1, [0.35, 0.5, 0.8]], drops: null, puff: 5 },
+  riposte: { sparks: [40, [6, 13], [1.1, 1.1, 1.25]], flare: [0.9, [0.5, 0.55, 0.7]], drops: null, puff: 0 },
+  charge:  { sparks: [55, [5, 11], [0.95, 1.05, 1.3]], flare: [1.1, [0.35, 0.5, 0.8]], drops: null, puff: 14 },
+};
+// a shout or stance, by kind: motes [colour, per second, seconds], dust [count, colours] or null, ring [size, colour], burst [count, colour]
+const RALLY_K = {
+  warcry:      { motes: [[1.3, 0.45, 0.15], 55, 1.0], dust: [16, DUST], ring: [1.6, [1.0, 0.35, 0.12]], burst: [40, [1.3, 0.5, 0.18]] },
+  berserk:     { motes: [[1.4, 0.18, 0.08], 85, 1.4], dust: [22, SOOT], ring: [1.9, [1.0, 0.15, 0.06]], burst: [70, [1.4, 0.3, 0.12]] },
+  wall:        { motes: [[0.6, 0.8, 1.2], 45, 1.0], dust: [8, DUST], ring: [1.1, [0.3, 0.42, 0.6]], burst: [0] },
+  riposte:     { motes: [[0.95, 1.0, 1.15], 30, 0.8], dust: null, ring: [0.9, [0.45, 0.48, 0.55]], burst: [18, [1.0, 1.05, 1.2]] },
+  unbreakable: { motes: [[1.25, 0.95, 0.5], 60, 1.3], dust: [22, DUST], ring: [1.8, [1.0, 0.8, 0.4]], burst: [36, [1.2, 0.9, 0.45]] },
+};
+const AIM = new THREE.Vector3();
 
 export class QuakeVFX {
   constructor(scene) {
@@ -105,7 +131,8 @@ export class QuakeVFX {
     this.tex = { smoke: smokeSheet(), dot: glowDot(), ring: ringTex(), crack: crackStar(), run: crackRun() };
     const M = (map, add) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide });
     this.mats = { smoke: M(this.tex.smoke, false), spark: M(this.tex.dot, true), ring: M(this.tex.ring, true), grit: M(this.tex.dot, false) };
-    this.pools = { impact: [0, 1, 2, 3, 4].map(() => this.makeImpact()), line: [0, 1, 2].map(() => this.makeLine()), roar: [this.makeRoar()], wave: [0, 1].map(() => this.makeWave()), trail: [0, 1].map(() => this.makeTrail()) };
+    this.pools = { impact: [0, 1, 2, 3, 4].map(() => this.makeImpact()), line: [0, 1, 2].map(() => this.makeLine()), roar: [this.makeRoar()], wave: [0, 1].map(() => this.makeWave()), trail: [0, 1].map(() => this.makeTrail()),
+      strike: [0, 1, 2].map(() => this.makeStrike()), arc: [0, 1].map(() => this.makeArc()), spin: [this.makeSpin()], rally: [0, 1].map(() => this.makeRally()), track: [this.makeTrack()] };
     this.turn = {}; this.moving = []; this.lava = []; this.time = 0;
     this.lavaGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); this.runGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
     this.keep = new THREE.Mesh(this.lavaGeo, this.lavaMat(this.tex.crack)); this.keep.position.y = -500; this.keep.scale.setScalar(0.001); scene.add(this.keep);   // keeper: the lava shader compiles at load
@@ -173,7 +200,7 @@ export class QuakeVFX {
     S.embers.emitterShape.radius = r * 0.8; S.embers.emissionOverTime = cv(P.embers[0]); S.embers.duration = Math.max(0.05, P.embers[1]);
     S.ring.startSize = cv(r * P.ring);
     this.go(S.smoke, S.sparks, S.ring); if (P.embers[0]) this.go(S.embers);
-    if (P.lava) { const m = new THREE.Mesh(this.lavaGeo, this.lavaMat(this.tex.crack)); m.position.set(pos.x, 0.05 + Math.random() * 0.004, pos.z); m.rotation.y = Math.random() * 6.28; m.scale.setScalar(r * P.lava[1]); this.addLava(m, P.lava[0], 0.12); }
+    if (P.lava) { const m = new THREE.Mesh(this.lavaGeo, this.lavaMat(this.tex.crack, 0, P.hot ?? 1)); m.position.set(pos.x, 0.05 + Math.random() * 0.004, pos.z); m.rotation.y = Math.random() * 6.28; m.scale.setScalar(r * P.lava[1]); this.addLava(m, P.lava[0], 0.12); }
   }
   // Fault Line: from `from` along `dir` (unit, on the ground) for `len` m, `w` m wide, its tip running at `speed` m/s
   line(from, dir, len, w = 1.2, speed = 36) {
@@ -191,10 +218,82 @@ export class QuakeVFX {
     S.dust.emissionOverTime = cv(r * 5 / reach); S.grit.emissionOverTime = cv(r * 10 / reach); this.go(S.dust, S.grit); this.moving.push({ S, r, reach, t: 0, kind: 'wave' });
   }
 
+  // ---- the warrior's other blows (8 Dec 2026)
+  makeStrike() {
+    const sparks = this.sparks({ shape: new ConeEmitter({ radius: 0.15, angle: 0.75, thickness: 1 }), startLife: iv(0.3, 0.7), startSize: iv(0.08, 0.17), behaviors: [new ApplyForce(DOWN, cv(14)), new ColorOverLife(fade(1))] });
+    const flare = this.sys({ duration: 0.05, shape: new PointEmitter(), startLife: cv(0.16), startSpeed: cv(0), startSize: cv(1.6), startColor: c4(1, 0.6, 0.25, 1), emissionBursts: burst(1),
+      material: this.mats.spark, renderMode: RenderMode.BillBoard, behaviors: [new SizeOverLife(curve(0.6, 1.1, 1.0, 0.7)), new ColorOverLife(fade(1))] });
+    const drops = this.sys({ duration: 0.05, shape: new ConeEmitter({ radius: 0.12, angle: 0.9, thickness: 1 }), startLife: iv(0.5, 0.9), startSpeed: iv(2.5, 6), startSize: iv(0.05, 0.11), startColor: c4(0.3, 0.26, 0.22, 1),
+      emissionBursts: burst(10), material: this.mats.grit, renderMode: RenderMode.BillBoard, behaviors: [new ApplyForce(DOWN, cv(16)), new ColorOverLife(GRIT_COL)] });
+    const puff = this.smoke({ duration: 0.1, shape: new SphereEmitter({ radius: 0.3 }), startLife: iv(0.7, 1.2), startSpeed: iv(0.8, 2.2), startSize: iv(0.7, 1.2), emissionBursts: burst(5) });
+    return { sparks, flare, drops, puff };
+  }
+  makeArc() {   // the emitter walks its arc (Loop mode) over the sweep's time, so the sparks leave the blade where it is
+    const sparks = this.sparks({ duration: 0.3, shape: new CircleEmitter({ radius: 2, thickness: 0.25, arc: 2, mode: EmitterMode.Loop, speed: cv(3) }), startLife: iv(0.35, 0.8), startSpeed: iv(3, 8), startSize: iv(0.1, 0.2),
+      emissionBursts: [], emissionOverTime: cv(0), behaviors: [new ApplyForce(DOWN, cv(10)), new ColorOverLife(fade(1))] }); QuakeVFX.flat(sparks.emitter);
+    const dust = this.smoke({ duration: 0.3, shape: new CircleEmitter({ radius: 2, thickness: 0.3, arc: 2, mode: EmitterMode.Loop, speed: cv(3) }), startLife: iv(0.6, 1.0), startSpeed: iv(1, 2.5), startSize: iv(0.8, 1.3),
+      emissionBursts: [], emissionOverTime: cv(0) }); QuakeVFX.flat(dust.emitter);   // (the reach of the sweep, low on the ground)
+    return { sparks, dust };
+  }
+  makeSpin() {
+    const sparks = this.sparks({ duration: 1, looping: true, shape: new CircleEmitter({ radius: 3, thickness: 0.15 }), startLife: iv(0.25, 0.55), startSpeed: iv(3, 8), startSize: iv(0.1, 0.2), startColor: c4(1.3, 0.5, 0.2, 1),
+      emissionBursts: [], emissionOverTime: cv(0), behaviors: [new ApplyForce(DOWN, cv(8)), new ColorOverLife(fade(1))] }); QuakeVFX.flat(sparks.emitter);
+    const dust = this.smoke({ duration: 1, looping: true, shape: new CircleEmitter({ radius: 1.2, thickness: 1 }), startLife: iv(0.7, 1.2), startSpeed: iv(1.5, 3.5), startSize: iv(0.8, 1.4), emissionBursts: [], emissionOverTime: cv(0) }); QuakeVFX.flat(dust.emitter);
+    return { sparks, dust };
+  }
+  makeRally() {
+    const r = this.makeRoar();
+    r.burst = this.sparks({ shape: new HemisphereEmitter({ radius: 0.6 }), startLife: iv(0.5, 1.0), startSpeed: iv(4, 9), startSize: iv(0.05, 0.1), behaviors: [new ApplyForce(DOWN, cv(9)), new ColorOverLife(fade(1))] }); QuakeVFX.flat(r.burst.emitter);
+    r.motes.emitterShape.radius = 0.9; return r;
+  }
+  makeTrack() {   // shed per metre he runs
+    const dust = this.smoke({ duration: 5, looping: true, shape: new SphereEmitter({ radius: 0.35 }), startLife: iv(0.6, 1.1), startSpeed: iv(0.3, 1.2), startSize: iv(0.7, 1.2), emissionBursts: [], emissionOverDistance: cv(4) });
+    const grit = this.sys({ duration: 5, looping: true, shape: new HemisphereEmitter({ radius: 0.4 }), startLife: iv(0.4, 0.7), startSpeed: iv(2, 4), startSize: iv(0.05, 0.1), startColor: c4(0.3, 0.26, 0.22, 1),
+      emissionOverDistance: cv(8), material: this.mats.grit, renderMode: RenderMode.BillBoard, behaviors: [new ApplyForce(DOWN, cv(16)), new ColorOverLife(GRIT_COL)] }); QuakeVFX.flat(grit.emitter);
+    return { dust, grit };
+  }
+  // a weapon landing at `pos` (the blow's height), driven along `dir` (unit; tipped up a little here)
+  strike(pos, dir, kind = 'heavy') {
+    const P = STRIKE_K[kind] || STRIKE_K.heavy, S = this.take('strike');
+    AIM.set(pos.x + dir.x, pos.y + 0.35, pos.z + dir.z);
+    for (const ps of [S.sparks, S.drops]) { ps.emitter.position.copy(pos); ps.emitter.lookAt(AIM); ps.emitter.updateMatrixWorld(true); }
+    this.place(S.flare, pos.x, pos.y, pos.z); this.place(S.puff, pos.x, Math.max(0.3, pos.y - 0.7), pos.z);
+    S.sparks.emissionBursts = burst(P.sparks[0]); S.sparks.startSpeed = iv(...P.sparks[1]); S.sparks.startColor = c4(...P.sparks[2], 1);
+    S.flare.startSize = cv(P.flare[0]); S.flare.startColor = c4(...P.flare[1], 1); this.go(S.sparks, S.flare);
+    if (P.drops) { S.drops.emissionBursts = burst(P.drops[0]); S.drops.startColor = c4(...P.drops[1], 1); this.go(S.drops); }
+    if (P.puff) { S.puff.emissionBursts = burst(P.puff); this.go(S.puff); }
+  }
+  // Cleave: sparks off the edge of a sweep `arc` radians wide about the facing `rot`, `r` m out, at height `y`, swept over `dur` s
+  arc(pos, rot, r, arc = 1.5, dur = 0.3, col = [1.3, 0.5, 0.2], n = 110, y = 1.0) {
+    const S = this.take('arc');
+    for (const [ps, h, k] of [[S.sparks, y, n], [S.dust, 0.3, Math.round(n * 0.25)]]) { const e = ps.emitter, sh = ps.emitterShape;
+      e.position.set(pos.x, h, pos.z); e.rotation.set(-Math.PI / 2, 0, rot - Math.PI / 2 - arc / 2); e.updateMatrixWorld(true);   // (the emitter's angle θ lands at the world's rot - π/2 + θ: the arc centred on the facing)
+      sh.radius = r * 0.85; sh.arc = arc; sh.currentValue = 0; sh.speed = cv(1 / dur); ps.duration = dur; ps.emissionOverTime = cv(k / dur); }
+    S.sparks.startColor = c4(...col, 1); this.go(S.sparks, S.dust);
+  }
+  // Whirlwind: sparks off a ring `r` m round `pos` (his position, read every frame) and dust at his feet, for `dur` s
+  spin(pos, r, dur) {
+    const S = this.take('spin'); S.sparks.emitterShape.radius = r * 0.9; S.dust.emitterShape.radius = r * 0.55; S.sparks.emissionOverTime = cv(280); S.dust.emissionOverTime = cv(30);
+    this.place(S.sparks, pos.x, 1.0, pos.z); this.place(S.dust, pos.x, 0.3, pos.z); this.go(S.sparks, S.dust); this.moving.push({ S, pos, t: 0, dur, kind: 'spin' });
+  }
+  // a shout or stance at `pos`, in the look of RALLY_K[kind]
+  rally(pos, kind) {
+    const P = RALLY_K[kind], S = this.take('rally');
+    this.place(S.dust, pos.x, 0.3, pos.z); this.place(S.motes, pos.x, 0.2, pos.z); this.place(S.ring, pos.x, 0.08, pos.z); this.place(S.burst, pos.x, 1.0, pos.z);
+    S.motes.startColor = c4(...P.motes[0], 1); S.motes.emissionOverTime = cv(P.motes[1]); S.motes.duration = P.motes[2];
+    S.ring.startSize = cv(P.ring[0]); S.ring.startColor = c4(...P.ring[1], 0.7); this.go(S.motes, S.ring);
+    if (P.dust) { S.dust.emissionBursts = burst(P.dust[0]); S.dust.startColor = new ColorRange(...P.dust[1]); this.go(S.dust); }
+    if (P.burst[0]) { S.burst.emissionBursts = burst(P.burst[0]); S.burst.startColor = c4(...P.burst[1], 1); this.go(S.burst); }
+  }
+  // Shield Charge: dust and grit behind `pos` (his position, read every frame) for `dur` s
+  track(pos, dur) { const S = this.take('track'); this.place(S.dust, pos.x, 0.3, pos.z); this.place(S.grit, pos.x, 0.2, pos.z); this.go(S.dust, S.grit); this.moving.push({ S, pos, t: 0, dur, kind: 'track' }); }
+
   update(dt) {
     this.time += dt;
     for (let i = this.moving.length - 1; i >= 0; i--) { const M = this.moving[i]; M.t += dt;
       if (M.kind === 'line') { const e = Math.min(1, M.t / M.open), x = M.from.x + M.dir.x * M.len * e, z = M.from.z + M.dir.z * M.len * e; for (const ps of [M.S.dust, M.S.sparks, M.S.grit]) this.place(ps, x, 0.2, z); if (e >= 1) { M.S.dust.endEmit(); M.S.sparks.endEmit(); M.S.grit.endEmit(); this.moving.splice(i, 1); } }
+      else if (M.kind === 'spin' || M.kind === 'track') { const L = M.kind === 'spin' ? [[M.S.sparks, 1.0], [M.S.dust, 0.3]] : [[M.S.dust, 0.3], [M.S.grit, 0.2]];
+        for (const [ps, y] of L) this.place(ps, M.pos.x, y, M.pos.z); if (M.t >= M.dur) { for (const [ps] of L) ps.endEmit(); this.moving.splice(i, 1); } }
       else { const e = Math.min(1, M.t / M.reach); for (const ps of [M.S.dust, M.S.grit]) ps.emitterShape.radius = Math.max(0.5, M.r * e); if (e >= 1) { M.S.dust.endEmit(); M.S.grit.endEmit(); this.moving.splice(i, 1); } } }
     this.batch.update(dt);
     for (let i = this.lava.length - 1; i >= 0; i--) { const L = this.lava[i]; L.t += dt; const u = L.m.material.uniforms; u.uAge.value = L.t / L.dur; u.uTime.value = this.time; const g = Math.min(1, L.t / L.open); u.uOpen.value = L.m.material.uniforms.uLine.value ? g : 0.3 + 0.7 * (1 - (1 - g) ** 2) + (g >= 1 ? 1 : 0);

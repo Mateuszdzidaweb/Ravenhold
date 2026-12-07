@@ -154,7 +154,7 @@ export class Earth {
 
   // the ground bursting again at `pos`, `r` m across: rocks thrown up (hot ones with `hot`), short spikes, dust and a ring.
   // `kind`: the look of the blow in quake-vfx.js (Dark), or false for the rocks and spikes alone (a blow that draws its own)
-  erupt(pos, r = 3, hot = false, n = 12, kind = hot ? 'rift' : 'erupt') {
+  erupt(pos, r = 3, hot = false, n = 12, kind = hot ? 'rift' : 'erupt', spikes = true) {   // (spikes false: stones alone, the Bulwark / Fury slams, 8 Dec 2026)
     const mesh = new THREE.InstancedMesh(ROCK, hot ? HOT_ROCK : STONE, n); mesh.frustumCulled = false; mesh.castShadow = true;
     const S = [], q = new THREE.Quaternion(), e = new THREE.Euler(), m4 = new THREE.Matrix4(), sc = new THREE.Vector3();
     for (let i = 0; i < n; i++) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * r * 0.6, sp = R(1, 3.5); S.push({ p: new THREE.Vector3(pos.x + Math.cos(a) * d, 0.3, pos.z + Math.sin(a) * d), v: new THREE.Vector3(Math.cos(a) * sp, R(4, 8), Math.sin(a) * sp), r: R(0, 6), s: R(0.15, 0.38), down: false }); }
@@ -162,7 +162,7 @@ export class Earth {
         if (!s.down) { s.v.y -= 18 * dt; s.p.addScaledVector(s.v, dt); s.r += dt * 7; if (s.p.y <= s.s * 0.4) { s.p.y = s.s * 0.4; s.down = true; } }
         m4.compose(s.p, q.setFromEuler(e.set(s.r, s.r * 0.7, 0)), sc.setScalar(s.s * (k > 0.7 ? (1 - k) / 0.3 : 1))); mesh.setMatrixAt(i, m4); }
       mesh.instanceMatrix.needsUpdate = true; }, [mesh]);
-    this.spikes(pos, r * 0.55, 0.08, 2, 0.9);
+    if (spikes) this.spikes(pos, r * 0.55, 0.08, 2, 0.9);
     if (this.vfx) { if (kind) this.vfx.impact(pos, r, kind); }
     else { this.fx.ring(pos, r, 0xc89a4a, 0.4);
     for (let i = 0; i < 24; i++) { const a = Math.random() * TAU, sp = R(1.5, 4); this.fx.norm.spawn(pos.x + Math.cos(a) * 0.4, 0.2, pos.z + Math.sin(a) * 0.4, Math.cos(a) * sp, R(1.5, 3.5), Math.sin(a) * sp, R(0.7, 1.2), R(0.35, 0.55), R(1, 1.6), [0.4, 0.35, 0.29, 0.55], [0.34, 0.3, 0.25, 0], 2, 2.5); } }
