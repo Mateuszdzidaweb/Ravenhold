@@ -13,12 +13,17 @@
 //   spin(pos, r, dur)       Whirlwind: a ring of sparks and dust riding with him while he spins
 //   rally(pos, kind)        the shouts and stances: dust driven out, motes rising round him, a ring, sparks thrown up. Kinds: RALLY_K
 //   track(pos, dur)         Shield Charge: dust and grit kicked up behind him as he runs
+// and the archer's poison way (8 Dec 2026, the same request: Venom Shot, Contagion Shot, Toxic Rain, Gas Arrow, Leeching Venom, Plague Swarm):
+//   venom(pos, dir, kind)   an arrow's poison splashing off what it hits: acid sprayed on along the shot, sick mist, spores. Kinds: VENOM_K
+//   miasma(pos, r, kind)    poison bursting over the ground: a ring of green smoke rolling out, acid thrown up, spores, a soft ring
+//   cloud(pos, r, dur, y, drips)  a lasting cloud (Gas Arrow's on the ground, Toxic Rain's in the sky, dripping): returns stop()
+//   flies(obj, dur)         Plague Swarm's flies circling round obj (its zone: x, z read every frame): returns stop()
 // Performance: every system is built once (a few of each kind, pooled and restarted per use) in one BatchedRenderer; the textures
 // are painted at load (canvas, no filters); a crack decal's material is per use (its uniforms), the program kept alive by a keeper.
 // No lights. Per-use settings (counts, speeds, sizes) are swapped on the pooled systems, not rebuilt.
 import * as THREE from 'three';
 import { BatchedRenderer, ParticleSystem, RenderMode, ConstantValue, IntervalValue, ConstantColor, ColorRange, Gradient, PiecewiseBezier, Bezier,
-  SizeOverLife, ColorOverLife, FrameOverLife, RotationOverLife, ApplyForce, LimitSpeedOverLife, CircleEmitter, HemisphereEmitter, PointEmitter, SphereEmitter, ConeEmitter, EmitterMode,
+  SizeOverLife, ColorOverLife, FrameOverLife, RotationOverLife, ApplyForce, OrbitOverLife, LimitSpeedOverLife, CircleEmitter, HemisphereEmitter, PointEmitter, SphereEmitter, ConeEmitter, EmitterMode,
   Vector3 as QV3, Vector4 as QV4 } from 'three.quarks';
 
 const R = (a, b) => a + Math.random() * (b - a);
@@ -123,6 +128,12 @@ const RALLY_K = {
   riposte:     { motes: [[0.95, 1.0, 1.15], 30, 0.8], dust: null, ring: [0.9, [0.45, 0.48, 0.55]], burst: [18, [1.0, 1.05, 1.2]] },
   unbreakable: { motes: [[1.25, 0.95, 0.5], 60, 1.3], dust: [22, DUST], ring: [1.8, [1.0, 0.8, 0.4]], burst: [36, [1.2, 0.9, 0.45]] },
 };
+// poison: an arrow's splash by kind: drops [count, speed] (acid, sprayed on along the shot), mist count, spores count, flare size
+const VENOM_K = { venom: { drops: [48, [2.5, 6]], mist: 6, spores: 14, flare: 1.0 }, contagion: { drops: [56, [3, 7]], mist: 10, spores: 28, flare: 1.3 }, swarm: { drops: [14, [1.5, 4]], mist: 7, spores: 30, flare: 1.0 } };
+// the ground bursting with poison by kind: smoke [count, speed], drops count, spores count, ring (size × r)
+const MIASMA_K = { gas: { smoke: [26, [2.5, 5]], drops: 26, spores: 22, ring: 0.45 }, rain: { smoke: [10, [1, 2.5]], drops: 24, spores: 10, ring: 0.42 }, small: { smoke: [12, [1.5, 3]], drops: 16, spores: 14, ring: 0.5 } };
+const MIST = [new QV4(0.2, 0.28, 0.07, 0.6), new QV4(0.3, 0.38, 0.11, 0.5)], ACID = c4(0.55, 1.0, 0.2, 1);
+RALLY_K.leech = { motes: [[0.55, 1.0, 0.25], 45, 1.2], dust: [14, MIST], ring: [1.3, [0.35, 0.6, 0.1]], burst: [30, [0.6, 1.0, 0.25]] };   // Leeching Venom
 const AIM = new THREE.Vector3();
 
 export class QuakeVFX {
@@ -132,7 +143,8 @@ export class QuakeVFX {
     const M = (map, add) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide });
     this.mats = { smoke: M(this.tex.smoke, false), spark: M(this.tex.dot, true), ring: M(this.tex.ring, true), grit: M(this.tex.dot, false) };
     this.pools = { impact: [0, 1, 2, 3, 4].map(() => this.makeImpact()), line: [0, 1, 2].map(() => this.makeLine()), roar: [this.makeRoar()], wave: [0, 1].map(() => this.makeWave()), trail: [0, 1].map(() => this.makeTrail()),
-      strike: [0, 1, 2].map(() => this.makeStrike()), arc: [0, 1].map(() => this.makeArc()), spin: [this.makeSpin()], rally: [0, 1].map(() => this.makeRally()), track: [this.makeTrack()] };
+      strike: [0, 1, 2].map(() => this.makeStrike()), arc: [0, 1].map(() => this.makeArc()), spin: [this.makeSpin()], rally: [0, 1].map(() => this.makeRally()), track: [this.makeTrack()],
+      venom: [0, 1, 2].map(() => this.makeVenom()), miasma: [0, 1, 2].map(() => this.makeMiasma()), cloud: [0, 1, 2].map(() => this.makeCloud()), flies: [0, 1].map(() => this.makeFlies()) };
     this.turn = {}; this.moving = []; this.lava = []; this.time = 0;
     this.lavaGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); this.runGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
     this.keep = new THREE.Mesh(this.lavaGeo, this.lavaMat(this.tex.crack)); this.keep.position.y = -500; this.keep.scale.setScalar(0.001); scene.add(this.keep);   // keeper: the lava shader compiles at load
@@ -288,10 +300,73 @@ export class QuakeVFX {
   // Shield Charge: dust and grit behind `pos` (his position, read every frame) for `dur` s
   track(pos, dur) { const S = this.take('track'); this.place(S.dust, pos.x, 0.3, pos.z); this.place(S.grit, pos.x, 0.2, pos.z); this.go(S.dust, S.grit); this.moving.push({ S, pos, t: 0, dur, kind: 'track' }); }
 
+  // ---- the archer's poison (8 Dec 2026)
+  acid(o = {}) { return this.sys({ duration: 0.05, shape: new ConeEmitter({ radius: 0.12, angle: 0.8, thickness: 1 }), startLife: iv(0.45, 0.9), startSpeed: iv(2.5, 6), startSize: iv(0.09, 0.17), startColor: ACID,
+    emissionBursts: burst(20), material: this.mats.spark, renderMode: RenderMode.StretchedBillBoard, rendererEmitterSettings: { speedFactor: 0.05, lengthFactor: 0 },
+    behaviors: [new ApplyForce(DOWN, cv(14)), new ColorOverLife(fade(1))], ...o }); }
+  spores(o = {}) { return this.sys({ duration: 0.05, shape: new SphereEmitter({ radius: 0.5 }), startLife: iv(0.9, 1.8), startSpeed: iv(0.2, 0.9), startSize: iv(0.06, 0.12), startColor: c4(0.6, 0.95, 0.3, 1),
+    emissionBursts: burst(12), material: this.mats.spark, renderMode: RenderMode.BillBoard, behaviors: [new ApplyForce(UP, cv(0.6)), new ColorOverLife(fade(1)), new SizeOverLife(curve(1, 1, 0.7, 0.2))], ...o }); }
+  makeVenom() {
+    const drops = this.acid(), spores = this.spores(), mist = this.smoke({ duration: 0.1, shape: new SphereEmitter({ radius: 0.35 }), startLife: iv(0.9, 1.5), startSpeed: iv(0.4, 1.4), startSize: iv(0.8, 1.3), startColor: new ColorRange(...MIST), emissionBursts: burst(5) });
+    const flare = this.sys({ duration: 0.05, shape: new PointEmitter(), startLife: cv(0.18), startSpeed: cv(0), startSize: cv(1), startColor: c4(0.35, 0.6, 0.1, 1), emissionBursts: burst(1),
+      material: this.mats.spark, renderMode: RenderMode.BillBoard, behaviors: [new SizeOverLife(curve(0.6, 1.1, 1.0, 0.7)), new ColorOverLife(fade(1))] });
+    return { drops, spores, mist, flare };
+  }
+  makeMiasma() {
+    const smoke = this.smoke({ shape: new CircleEmitter({ radius: 0.8, thickness: 1 }), startLife: iv(1.4, 2.2), startColor: new ColorRange(...MIST) }); QuakeVFX.flat(smoke.emitter);
+    const drops = this.acid({ shape: new HemisphereEmitter({ radius: 1 }), startSpeed: iv(2, 5) }); QuakeVFX.flat(drops.emitter);
+    const spores = this.spores({ shape: new CircleEmitter({ radius: 2, thickness: 1 }) }); QuakeVFX.flat(spores.emitter);
+    const ring = this.sys({ duration: 0.05, shape: new PointEmitter(), startLife: cv(0.6), startSpeed: cv(0), startSize: cv(2), startColor: c4(0.3, 0.55, 0.08, 0.6), emissionBursts: burst(1),
+      material: this.mats.ring, renderMode: RenderMode.HorizontalBillBoard, behaviors: [new SizeOverLife(curve(1, 3, 4.5, 5)), new ColorOverLife(fade(1))] });
+    return { smoke, drops, spores, ring };
+  }
+  makeCloud() {   // a looping cloud: thick puffs rolling in it, spores drifting, and (Toxic Rain's) acid dripping from it
+    const smoke = this.smoke({ duration: 1, looping: true, shape: new CircleEmitter({ radius: 3, thickness: 1 }), startLife: iv(1.6, 2.6), startSpeed: iv(0.1, 0.5), startSize: iv(1.6, 2.6), startColor: new ColorRange(...MIST),
+      emissionBursts: [], emissionOverTime: cv(0), behaviors: [new SizeOverLife(curve(0.5, 1, 1.2, 1.3)), new ColorOverLife(fade(0.9)), new FrameOverLife(curve(0, 5, 10, 15)), new RotationOverLife(iv(-0.4, 0.4)), new ApplyForce(UP, cv(0.12))] }); QuakeVFX.flat(smoke.emitter);
+    const spores = this.spores({ duration: 1, looping: true, shape: new CircleEmitter({ radius: 3, thickness: 1 }), emissionBursts: [], emissionOverTime: cv(0) }); QuakeVFX.flat(spores.emitter);
+    const drips = this.acid({ duration: 1, looping: true, shape: new CircleEmitter({ radius: 3, thickness: 1 }), startSpeed: iv(0, 0.3), startLife: iv(0.6, 0.9), emissionBursts: [], emissionOverTime: cv(0) }); QuakeVFX.flat(drips.emitter);
+    return { smoke, spores, drips };
+  }
+  makeFlies() {   // in the emitter's own space (worldSpace off), so they orbit it as it moves
+    return this.sys({ duration: 1, looping: true, worldSpace: false, shape: new SphereEmitter({ radius: 0.6, thickness: 0.6 }), startLife: iv(0.5, 1.0), startSpeed: iv(0, 0.4), startSize: iv(0.1, 0.16), startColor: c4(0.2, 0.25, 0.07, 1),
+      emissionOverTime: cv(0), material: this.mats.grit, renderMode: RenderMode.BillBoard, behaviors: [new OrbitOverLife(iv(7, 13)), new ColorOverLife(GRIT_COL)] });
+  }
+  // an arrow's poison splashing at `pos` (where it hit), the shot along `dir` (unit)
+  venom(pos, dir, kind = 'venom') {
+    const P = VENOM_K[kind] || VENOM_K.venom, S = this.take('venom');
+    AIM.set(pos.x + dir.x, pos.y + 0.5, pos.z + dir.z); S.drops.emitter.position.copy(pos); S.drops.emitter.lookAt(AIM); S.drops.emitter.updateMatrixWorld(true);
+    this.place(S.spores, pos.x, pos.y, pos.z); this.place(S.mist, pos.x, pos.y - 0.2, pos.z); this.place(S.flare, pos.x, pos.y, pos.z);
+    S.drops.emissionBursts = burst(P.drops[0]); S.drops.startSpeed = iv(...P.drops[1]); S.spores.emissionBursts = burst(P.spores); S.mist.emissionBursts = burst(P.mist); S.flare.startSize = cv(P.flare);
+    this.go(S.drops, S.spores, S.mist, S.flare);
+  }
+  // poison bursting over the ground at `pos`, `r` m across
+  miasma(pos, r, kind = 'gas') {
+    const P = MIASMA_K[kind] || MIASMA_K.gas, S = this.take('miasma'), k = Math.max(0.5, r / 3.5);
+    this.place(S.smoke, pos.x, 0.4, pos.z); this.place(S.drops, pos.x, 0.15, pos.z); this.place(S.spores, pos.x, 0.3, pos.z); this.place(S.ring, pos.x, 0.08, pos.z);
+    S.smoke.emissionBursts = burst(Math.round(P.smoke[0] * k)); S.smoke.startSpeed = iv(P.smoke[1][0] * k, P.smoke[1][1] * k); S.smoke.emitterShape.radius = Math.max(0.5, r * 0.2);
+    S.drops.emissionBursts = burst(P.drops); S.drops.emitterShape.radius = Math.max(0.5, r * 0.5); S.spores.emissionBursts = burst(P.spores); S.spores.emitterShape.radius = r * 0.7; S.ring.startSize = cv(r * P.ring);
+    this.go(S.smoke, S.drops, S.spores, S.ring);
+  }
+  // a cloud `r` m across at `pos`, `y` m up, for `dur` s (or until stop()); drips: acid falling from it
+  cloud(pos, r, dur, y = 0.5, drips = false) {
+    const S = this.take('cloud'), k = r * r / 12;
+    for (const ps of [S.smoke, S.spores, S.drips]) { this.place(ps, pos.x, ps === S.smoke ? y + 0.2 : y, pos.z); ps.emitterShape.radius = r * (ps === S.smoke ? 0.75 : 0.9); }
+    S.smoke.emissionOverTime = cv(Math.min(16, 10 * k)); S.spores.emissionOverTime = cv(Math.min(16, 8 * k)); S.drips.emissionOverTime = cv(drips ? 30 : 0);
+    this.go(S.smoke, S.spores); if (drips) this.go(S.drips);
+    const M = { S, t: 0, dur, kind: 'cloud', list: drips ? [S.smoke, S.spores, S.drips] : [S.smoke, S.spores] }; this.moving.push(M); return () => { M.t = M.dur; };
+  }
+  // Plague Swarm's flies round `obj` (x, z read every frame), for `dur` s (or until stop())
+  flies(obj, dur) {
+    const ps = this.take('flies'); this.place(ps, obj.x, 1.0, obj.z); ps.emissionOverTime = cv(120); this.go(ps);
+    const M = { S: { ps }, pos: obj, t: 0, dur, kind: 'flies' }; this.moving.push(M); return () => { M.t = M.dur; };
+  }
+
   update(dt) {
     this.time += dt;
     for (let i = this.moving.length - 1; i >= 0; i--) { const M = this.moving[i]; M.t += dt;
       if (M.kind === 'line') { const e = Math.min(1, M.t / M.open), x = M.from.x + M.dir.x * M.len * e, z = M.from.z + M.dir.z * M.len * e; for (const ps of [M.S.dust, M.S.sparks, M.S.grit]) this.place(ps, x, 0.2, z); if (e >= 1) { M.S.dust.endEmit(); M.S.sparks.endEmit(); M.S.grit.endEmit(); this.moving.splice(i, 1); } }
+      else if (M.kind === 'cloud') { if (M.t >= M.dur) { for (const ps of M.list) ps.endEmit(); this.moving.splice(i, 1); } }
+      else if (M.kind === 'flies') { this.place(M.S.ps, M.pos.x, 1.0 + 0.15 * Math.sin(M.t * 5), M.pos.z); if (M.t >= M.dur) { M.S.ps.endEmit(); this.moving.splice(i, 1); } }
       else if (M.kind === 'spin' || M.kind === 'track') { const L = M.kind === 'spin' ? [[M.S.sparks, 1.0], [M.S.dust, 0.3]] : [[M.S.dust, 0.3], [M.S.grit, 0.2]];
         for (const [ps, y] of L) this.place(ps, M.pos.x, y, M.pos.z); if (M.t >= M.dur) { for (const [ps] of L) ps.endEmit(); this.moving.splice(i, 1); } }
       else { const e = Math.min(1, M.t / M.reach); for (const ps of [M.S.dust, M.S.grit]) ps.emitterShape.radius = Math.max(0.5, M.r * e); if (e >= 1) { M.S.dust.endEmit(); M.S.grit.endEmit(); this.moving.splice(i, 1); } } }

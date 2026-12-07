@@ -100,3 +100,11 @@ Visual effects: skills and their elements, the town portal, day and night. Part 
   - The flat effects of the other themes (the gold sweep bands, Riposte's counter slash, Whirlwind's blades, the extra rings) are left out in Dark: from the game's camera they read as flat stickers. The weapon's trail draws the swing instead, in each way's colour (`swing-trail.js`: `fury` crimson for Cleave, Execute, Whirlwind and Leap Slam's landing, `steel` for Riposte).
   - Timing: sampled from the clips, Cleave's first sweep, the hammer's Heavy Strike and Riposte's cut were re-cut to the frame the blade comes through (0.71, 1.53 and 0.69 s); the rest already landed on it. Camera kicks on the heavy blows (0.2 to 0.5).
   - Checked in the test browser: 30 of each kit at an empty spot left the geometries and textures as they were (449 → 449, 291 → 292).
+- **The archer's poison way (8 Dec 2026, the same request, stage two; Dark fantasy only):** the poison skills moved off the shared sprite pools onto the same particle kit (`quake-vfx.js`):
+  - `venom(pos, dir, kind)` where a poisoned arrow hits: acid sprayed on along the shot, sick mist, spores, a green flare (Venom Shot; Contagion Shot bigger, with `miasma` at the enemy's feet; Plague Swarm's arrow bursting into the swarm; a Miasma gem's body bursting).
+  - `miasma(pos, r, kind)`: poison bursting over the ground, a ring of green smoke rolling out, acid thrown up, spores, a soft ring (Gas Arrow's landing, each wave of Toxic Rain).
+  - `cloud(pos, r, dur, y, drips)`: a lasting cloud of rolling puffs and spores (Gas Arrow's on the ground, stopped at its zoneend; Toxic Rain's in the sky, dripping acid through the waves). The old puffs in `tickZones` are skipped while it runs; the bubbles and the glow stay.
+  - `flies(obj, dur)`: Plague Swarm's flies circling round it (a system in its own space with `OrbitOverLife`, moved with the zone each frame).
+  - Leeching Venom: `rally(pos, 'leech')`, sick mist driven out, green motes rising round him, acid thrown up, on his focus (0.33 s).
+  - Timing: the archer's arrows already leave on the release frame (the clips are rescaled to it, 220 ms).
+  - Checked in the test browser: 30 of each at an empty spot left the geometries and textures as they were (481 → 481, 313 → 313).

@@ -117,6 +117,8 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         break; }
       if (FIRE && near) game.fx.fire.charge(game.handPos(v), 0.22, 20);   // Incendiary Shot (a single burning arrow since 24 Nov 2026): embers pulled into the arrowhead; flames lick up where it strikes
       if (t) { const then = FIRE && near ? () => { if (v.zone === game.myZone) { game.fx.fire.hit(game.headPos(t, 1.0), true); game.snd.play('fire', t, { gain: 0.45, rate: 1.3 }); } }
+          : el === 'poison' && near && VFX() ? () => { if (v.zone !== game.myZone) return; const p = game.headPos(t, 1.0).clone(), V = VFX(); V.venom(p, toward(game.headPos(v, 0), p), A.imbue?.infect ? 'contagion' : 'venom');   // (Dark, 8 Dec 2026: the kit's splash of acid; Contagion Shot's spores burst at its feet too)
+              if (A.imbue?.infect) { V.miasma(game.headPos(t, 0), 1.8, 'small'); game.snd.play('poison', t, { gain: 0.6, rate: 0.9 }); } }
           : el === 'poison' && A.imbue?.infect && near ? () => { if (v.zone !== game.myZone) return; const p = game.headPos(t, 1.0).clone(); game.fx.rotBurst(p, 3); game.fx.shock(game.headPos(t, 0), 1.8, 0x9ab040); game.snd.play('poison', t, { gain: 0.6, rate: 0.9 }); } : null;   // Contagion Shot (24 Nov 2026): spores burst off the hit, a ring of poison at its feet (the infection's own burst comes with the 'fx' event)
         fly(game.headPos(t, 1.2), true, then); twin(() => game.headPos(t, 1.2)); back(game.headPos(t, 1.2), 220 + game.handPos(v).distanceTo(game.headPos(t, 1.2)) / 32 * 1000 + 60); } break;   // (twin: a Multiply gem's phantom; back: a Return gem's)
     case 'cone': if (t) { const to = game.headPos(t, 1.2);
@@ -225,6 +227,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
           setTimeout(() => { if (v.zone !== game.myZone) return; const h = rhand(); if (h.y < 1.7) h.set(v.x, 2.2, v.z); game.fx.light.called(h, game.headPos(v, 0));
             game.snd.play('thunder', v, { gain: 0.9, far: 50 }); game.snd.play('zap', v, { gain: 0.6, rate: 0.9 }); if (mine) game.shake = Math.max(game.shake, 0.35); }, 500); }
         break; }
+      if (el === 'poison' && VFX()) { anim('focus'); if (near) setTimeout(() => { if (v.zone === game.myZone) VFX().rally(game.headPos(v, 0), 'leech'); }, 330); break; }   // Leeching Venom (Dark, 8 Dec 2026): sick mist driven out, green motes rising round him, acid thrown up
       anim('focus'); if (FIRE) { if (near) game.fx.fire.pillar(here); break; }   // Kindle: a pillar of fire; the sigil at his feet comes with the buff
       game.fx.aura(here, col); break;
     case 'vault': v.c.skill?.('leap'); if (FIRE) { if (near) { game.fx.fire.launch(here); if (e.comet) { const F = game.fx.fire; F._run(null, 0.55, () => { if (v.zone === game.myZone) F.trail(game.headPos(v, 0.9)); }); F.embers({ x: here.x, y: 0.5, z: here.z }, 20, 3, 4); } } break; }   // a Comet gem (24 Nov 2026): he trails flame through the leap, embers off the launch

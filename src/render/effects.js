@@ -388,7 +388,10 @@ export class Effects {
   // lasting ground skills: shown from the server's 'zone' event until 'zoneend' (or their time runs out)
   zoneStart(id, k, x, z, r, dur, vx = 0, vz = 0, fo = null, sg = 0, kid = 0) {   // fo: the entity it follows (a Mantle gem's Blizzard: tickZones moves it); sg: a Singularity gem's reach round a Ball Lightning (motes drawn in, a halo); kid: a Miasma gem's cloud out of a death
     let mesh = null, halo = null;
-    if (k === 'gas' && kid) { const p = { x, y: 0.7, z }; this.rotBurst(p, 4); this.shock({ x, z }, r, 0xa6b04a); for (let i = 0; i < 14; i++) this.norm.spawn(x, 0.5, z, R(-1.5, 1.5), R(0.3, 1.2), R(-1.5, 1.5), R(1.2, 2), R(0.6, 0.9), R(1.4, 2), [0.48, 0.52, 0.2, 0.4], [0.4, 0.44, 0.16, 0], 0, 1); }   // the body bursts into the cloud (24 Nov 2026)
+    const V = DARK && this.earth.vfx;   // (Dark: poison's particle kit, quake-vfx.js; 8 Dec 2026, the user: the Earthbreaker improvements for every skill)
+    if (k === 'gas' && kid && V) { V.miasma({ x, z }, r, 'gas'); V.venom(new THREE.Vector3(x, 0.8, z), new THREE.Vector3(0, 1, 0), 'contagion'); }   // a Miasma gem: the body bursts into the cloud
+    else if (k === 'gas' && V) { V.miasma({ x, z }, r, 'gas'); this.flash.color.set(0x8ab040); this.flash.position.set(x, 1, z); this.flash.intensity = Math.max(this.flash.intensity, 12); }   // Gas Arrow landing: the gas rolls out from the spot
+    else if (k === 'gas' && kid) { const p = { x, y: 0.7, z }; this.rotBurst(p, 4); this.shock({ x, z }, r, 0xa6b04a); for (let i = 0; i < 14; i++) this.norm.spawn(x, 0.5, z, R(-1.5, 1.5), R(0.3, 1.2), R(-1.5, 1.5), R(1.2, 2), R(0.6, 0.9), R(1.4, 2), [0.48, 0.52, 0.2, 0.4], [0.4, 0.44, 0.16, 0], 0, 1); }   // the body bursts into the cloud (24 Nov 2026)
     else if (k === 'gas' && DARK) {   // Gas Arrow landing (24 Nov 2026, the user: the cloud was barely visible): the gas billows out from the spot in a ring of thick puffs, a ring on the ground, a sickly flash, spores thrown up
       this.shock({ x, z }, r, 0xa6b04a); for (let i = 0; i < 26; i++) { const a = i / 26 * 6.28 + R(-0.1, 0.1), sp = r / R(0.5, 0.8); this.norm.spawn(x + Math.cos(a) * 0.3, R(0.2, 0.8), z + Math.sin(a) * 0.3, Math.cos(a) * sp, R(0.1, 0.5), Math.sin(a) * sp, R(1.2, 1.8), R(0.7, 1), R(1.8, 2.6), [0.5, 0.58, 0.2, 0.5], [0.4, 0.46, 0.16, 0], 0, 2.2); }
       for (let i = 0; i < 18; i++) this.add.spawn(x, 0.4, z, R(-2.5, 2.5), R(1, 3.5), R(-2.5, 2.5), R(0.4, 0.8), R(0.06, 0.1), 0.02, [0.7, 0.95, 0.3, 0.9], [0.4, 0.7, 0.15, 0], 3);
@@ -418,7 +421,8 @@ export class Effects {
     // which is before the hurled rod lands (lightning.throwRod, 0.74 s): it shows when that lands; 0.9 s if no throw was seen)
     if (DARK && (k === 'trap' || k === 'blizzard' || k === 'rod' || k === 'ballista')) { showAt = k === 'trap' ? 0.72 : k === 'rod' ? 0.9 : k === 'ballista' ? 0.35 : 1.2; for (const o of [mesh, cloud, hail]) if (o) o.visible = false; }   // (a ballista: while he crouches to set it)
     if (sg && DARK) { halo = new THREE.Mesh(PRING, new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7a5cff).multiplyScalar(1.6), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); halo.userData.sharedGeo = true; halo.scale.setScalar(0.9); halo.position.set(x, 1.1, z); this.scene.add(halo); }   // a Singularity's halo: a tilted violet ring turning round the ball
-    (this.zones ||= new Map()).set(id, { k, x, z, r, t: 0, dur, mesh, vx, vz, cloud, hail, showAt, x0: x, z0: z, fo, sg, halo, tx: x, tz: z });   // tx, tz: where the server last said a moving zone is (a Plague Swarm: zoneMove)
+    (this.zones ||= new Map()).set(id, { k, x, z, r, t: 0, dur, mesh, vx, vz, cloud, hail, showAt, x0: x, z0: z, fo, sg, halo, tx: x, tz: z });
+    if (V && (k === 'gas' || k === 'swarm')) { const Z = this.zones.get(id); Z.stopQ = k === 'gas' ? V.cloud({ x, z }, r, dur, 0.5) : V.flies(Z, dur); }   // (Dark: the cloud / the flies as particle systems; stopped at zoneEnd)   // tx, tz: where the server last said a moving zone is (a Plague Swarm: zoneMove)
   }
   // a Ballista gem's turret (shared/gems.js): three iron legs, a wooden stock across the top with a steel bow at its head and a
   // bolt in the groove. One at a time, so its shapes are its own, freed with it. It drops in over a quarter second (24 Nov 2026,
@@ -453,17 +457,20 @@ export class Effects {
     for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * radius;
       const to = new THREE.Vector3(pos.x + Math.cos(a) * r, 0.05, pos.z + Math.sin(a) * r), from = to.clone().add(new THREE.Vector3(R(-1, 1), 9, R(-1, 1)));
       setTimeout(() => this.arrow(from, to, false, col, el), Math.random() * 120); }
-    const at = pos.clone(); setTimeout(() => { this.shock(at, radius, 0x8ab040);
+    const at = pos.clone(), V = DARK && el === 'poison' && this.earth.vfx; if (V) { setTimeout(() => V.miasma(at, radius, 'rain'), 300); return; }   // (Dark: the kit's splash, 8 Dec 2026)
+    setTimeout(() => { this.shock(at, radius, 0x8ab040);
       for (let i = 0; i < 16; i++) { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * radius; this.norm.spawn(at.x + Math.cos(a) * d, 0.15, at.z + Math.sin(a) * d, R(-0.2, 0.2), R(0.4, 0.9), R(-0.2, 0.2), R(1, 1.6), R(0.5, 0.8), R(1.2, 1.8), [0.5, 0.58, 0.2, 0.4], [0.4, 0.46, 0.16, 0], 0, 1.5); }
       for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * radius; this.add.spawn(at.x + Math.cos(a) * d, R(0.6, 1.6), at.z + Math.sin(a) * d, 0, R(-1.5, -0.6), 0, R(0.4, 0.7), R(0.05, 0.09), 0.02, [0.7, 0.95, 0.3, 0.9], [0.4, 0.7, 0.15, 0], 5); } }, 300);
   }
   // Toxic Rain's cloud (24 Nov 2026): a sickly cloud gathering over the spot while the arrow climbs, hanging there through the waves
   toxicCloud(pos) {
+    const V = DARK && this.earth.vfx; if (V) { V.cloud(pos, 2.6, 2.4, 7, true); return; }   // (Dark: the kit's dripping cloud, 8 Dec 2026)
     for (let i = 0; i < 18; i++) { const a = Math.random() * 6.28, d = R(0, 2.5); this.norm.spawn(pos.x + Math.cos(a) * d, R(6.5, 8.5), pos.z + Math.sin(a) * d, Math.cos(a) * 0.6, R(-0.1, 0.1), Math.sin(a) * 0.6, R(2.2, 3.2), R(1.4, 2.2), R(2.6, 3.6), [0.26, 0.32, 0.12, 0.55], [0.3, 0.36, 0.14, 0], 0, 0.8); }
     for (let i = 0; i < 10; i++) this.add.spawn(pos.x + R(-2, 2), R(6, 8), pos.z + R(-2, 2), 0, R(-0.3, 0.2), 0, R(0.8, 1.4), R(0.08, 0.14), 0.03, [0.6, 0.9, 0.25, 0.7], [0.4, 0.7, 0.15, 0]);
   }
   // Plague Swarm loosed (24 Nov 2026): the arrow bursts into flies on the target, a puff of sick air with them
   swarmBurst(p) {
+    const V = DARK && this.earth.vfx; if (V) { V.venom(p, new THREE.Vector3(0, 1, 0), 'swarm'); this.flash.color.set(0x8ab040); this.flash.position.copy(p); this.flash.intensity = Math.max(this.flash.intensity, 10); return; }   // (Dark, 8 Dec 2026)
     for (let i = 0; i < 30; i++) this.norm.spawn(p.x, p.y, p.z, R(-3, 3), R(-1, 2.5), R(-3, 3), R(0.3, 0.6), R(0.05, 0.08), 0.03, [0.1, 0.12, 0.04, 1], [0.08, 0.1, 0.03, 0], 1);
     for (let i = 0; i < 6; i++) this.norm.spawn(p.x, p.y, p.z, R(-0.8, 0.8), R(0.2, 0.8), R(-0.8, 0.8), R(0.8, 1.2), R(0.4, 0.6), R(1, 1.4), [0.36, 0.46, 0.14, 0.4], [0.3, 0.4, 0.12, 0], 0, 1);
     this.rotBurst(p, 3); this.flash.color.set(0x8ab040); this.flash.position.copy(p); this.flash.intensity = Math.max(this.flash.intensity, 12);
@@ -472,6 +479,7 @@ export class Effects {
     const Z = this.zones?.get(id); if (!Z) return;
     if (Z.k === 'orb' && DARK && Z.mesh) this.light.pop(Z.mesh.position);   // Ball Lightning bursts
     if (Z.k === 'blizzard' && DARK && Z.t >= Z.showAt) { this.frost.wave({ x: Z.x, z: Z.z }, Z.r * 0.8, 0.5); }   // the storm blows itself out with a last gust (24 Nov 2026)
+    Z.stopQ?.();
     if (Z.k === 'swarm') { const y = 1.0; for (let i = 0; i < 24; i++) this.norm.spawn(Z.x, y, Z.z, R(-3, 3), R(0.5, 3), R(-3, 3), R(0.4, 0.8), R(0.05, 0.08), 0.03, [0.1, 0.12, 0.04, 1], [0.08, 0.1, 0.03, 0], 0.5); }   // the flies scatter
     for (const o of [Z.mesh, Z.cloud, Z.hail]) if (o) { this.scene.remove(o); if (o.userData.dispose) o.userData.dispose(); else { o.geometry?.dispose(); o.material?.dispose(); } }
     if (Z.halo) { this.scene.remove(Z.halo); Z.halo.material.dispose(); }
@@ -505,6 +513,8 @@ export class Effects {
       else if (Z.k === 'fire') { if (on(14)) { const [x, z] = pt(); this.add.spawn(x, 0.1, z, R(-0.1, 0.1), R(1, 2), R(-0.1, 0.1), R(0.35, 0.7), R(0.4, 0.7), 0.08, [1, 0.6, 0.2, 0.9], [0.9, 0.15, 0.02, 0]); }
         if (on(2)) { const [x, z] = pt(); this.norm.spawn(x, 0.8, z, R(-0.2, 0.2), R(0.5, 1), R(-0.2, 0.2), R(1.5, 2.5), 0.5, 1.6, [0.2, 0.18, 0.16, 0.35], [0.3, 0.3, 0.3, 0], -0.05, 0.4); }
         if (Math.random() < dt * 8) { this.flash.color.set(0xff8a3a); this.flash.position.set(Z.x, 1, Z.z); this.flash.intensity = Math.max(this.flash.intensity, 10); } }
+      else if (Z.k === 'gas' && Z.stopQ) { if (on(2.5)) { const [x, z] = pt(); this.add.spawn(x, 0.1, z, 0, R(0.6, 1.1), 0, R(0.5, 0.9), 0.05, 0.14, [0.75, 0.95, 0.35, 0.8], [0.5, 0.75, 0.2, 0], 0); }   // (Dark: the cloud is the kit's, quake-vfx.js; bubbles off the ground and the glow stay)
+        if (Math.random() < dt * 5) { this.flash.color.set(0x7aa030); this.flash.position.set(Z.x, 0.9, Z.z); this.flash.intensity = Math.max(this.flash.intensity, 6); } }
       else if (Z.k === 'gas' && DARK) {   // the cloud (24 Nov 2026, the user: barely visible): thick puffs rolling through it, brighter and denser than before, glowing spores drifting in it and bubbles rising off the ground
         if (on(9)) { const [x, z] = pt(); this.norm.spawn(x, R(0.2, 1.1), z, R(-0.35, 0.35), R(0.05, 0.3), R(-0.35, 0.35), R(1.6, 2.6), R(1, 1.4), R(1.9, 2.6), [0.5, 0.58, 0.2, 0.5], [0.42, 0.48, 0.16, 0], 0, 0.6); }
         if (on(5)) { const [x, z] = pt(); this.add.spawn(x, R(0.3, 1.6), z, R(-0.3, 0.3), R(-0.1, 0.2), R(-0.3, 0.3), R(0.8, 1.4), R(0.06, 0.11), 0.03, [0.68, 0.92, 0.28, 0.7], [0.4, 0.7, 0.15, 0]); }
@@ -515,7 +525,7 @@ export class Effects {
         if (DARK && on(3)) { const [x, z] = pt(); this.add.spawn(x, 0.08, z, 0, R(0.2, 0.5), 0, R(0.3, 0.5), R(0.05, 0.09), 0.02, [0.85, 0.94, 1, 0.9], [0.6, 0.8, 1, 0]); } }   // Frost Trap's frozen ground (24 Nov 2026): ice glinting off it
       else if (Z.k === 'swarm') {   // Plague Swarm (24 Nov 2026): a knot of flies, dark specks whirling tight round a heart of sick green haze, glints in it; it eases to wherever the server last said it is (zoneMove)
         const k = 1 - Math.exp(-9 * dt); Z.x += (Z.tx - Z.x) * k; Z.z += (Z.tz - Z.z) * k; const y = 1.0 + 0.15 * Math.sin(Z.t * 5), end = Math.min(1, (Z.dur - Z.t) * 2);
-        for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28, rr = R(0.15, 0.65), sp = R(1.5, 3.5); this.norm.spawn(Z.x + Math.cos(a) * rr, y + R(-0.4, 0.4), Z.z + Math.sin(a) * rr, -Math.sin(a) * sp + R(-0.8, 0.8), R(-0.6, 0.6), Math.cos(a) * sp + R(-0.8, 0.8), R(0.14, 0.26), R(0.07, 0.11), 0.04, [0.2, 0.24, 0.08, end], [0.14, 0.18, 0.06, 0]); }   // (olive, not black: black specks vanish against the ground)
+        if (!Z.stopQ) for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28, rr = R(0.15, 0.65), sp = R(1.5, 3.5); this.norm.spawn(Z.x + Math.cos(a) * rr, y + R(-0.4, 0.4), Z.z + Math.sin(a) * rr, -Math.sin(a) * sp + R(-0.8, 0.8), R(-0.6, 0.6), Math.cos(a) * sp + R(-0.8, 0.8), R(0.14, 0.26), R(0.07, 0.11), 0.04, [0.2, 0.24, 0.08, end], [0.14, 0.18, 0.06, 0]); }   // (olive, not black: black specks vanish against the ground)
         if (Math.random() < dt * 14) this.norm.spawn(Z.x + R(-0.2, 0.2), y + R(-0.2, 0.2), Z.z + R(-0.2, 0.2), 0, 0.15, 0, 0.45, 0.3, 0.55, [0.34, 0.46, 0.14, 0.16 * end], [0.3, 0.4, 0.12, 0], 0, 1);
         if (Math.random() < dt * 6) this.add.spawn(Z.x + R(-0.4, 0.4), y + R(-0.3, 0.4), Z.z + R(-0.4, 0.4), R(-0.5, 0.5), 0.3, R(-0.5, 0.5), 0.3, 0.06, 0.02, [0.7, 0.95, 0.3, 0.9], [0.4, 0.7, 0.2, 0]); }
       else if (Z.k === 'blizzard' && Z.t >= Z.showAt) { if (on(16)) { const [x, z] = pt(); this.norm.spawn(x, R(3, 5), z, R(-1.5, -0.5), R(-3, -2), R(-0.5, 0.5), R(1.2, 1.8), R(0.05, 0.1), 0.05, [0.9, 0.94, 0.96, 0.85], [0.85, 0.9, 0.94, 0]); }
