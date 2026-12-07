@@ -7,6 +7,9 @@
 // the crack line two planes with MeshBasicMaterials, the program the other effects keep alive). No lights: the Effects flash.
 // Keepers (one far-away instance of each shared material) compile their shaders at load, so the first cast doesn't hitch.
 import * as THREE from 'three';
+import { THEME } from '../theme.js';
+import { QuakeVFX } from './quake-vfx.js';
+import { cliffTex } from './textures.js';
 
 const R = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2;
@@ -42,26 +45,60 @@ function crackLine() {
 // ---- shared materials (never disposed; the crack's two are made per cast: their opacity fades on its own)
 const STONE = new THREE.MeshStandardMaterial({ color: 0x5c5248, roughness: 0.95, metalness: 0, flatShading: true });
 const HOT_ROCK = new THREE.MeshStandardMaterial({ color: 0x3a2e24, roughness: 0.9, emissive: 0xc8601a, emissiveIntensity: 0.5, flatShading: true });
-const SPECTRAL = new THREE.MeshStandardMaterial({ color: 0x6a5a48, roughness: 0.5, metalness: 0.4, emissive: 0xb87a20, emissiveIntensity: 0.6, transparent: true, opacity: 0.82, flatShading: true });   // a ghostly stone-gold maul: shaded, so its faces read from above
+const SPECTRAL = new THREE.MeshStandardMaterial({ color: 0x2a241e, roughness: 0.6, metalness: 0.3, emissive: 0x6a3c0c, emissiveIntensity: 0.4, transparent: true, opacity: 0.7, flatShading: true, depthWrite: false });   // a ghostly stone maul: dark and see-through, its edges burning gold (the rim, below)
+SPECTRAL.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  { float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0); totalEmissiveRadiance += vec3(1.0, 0.62, 0.2) * rim * 1.6; diffuseColor.a = min(1.0, diffuseColor.a + rim * 0.4); }`); };
+SPECTRAL.customProgramCacheKey = () => 'spectralmaul';
+
+// Dark fantasy: real stone on the spikes and the thrown rocks (6-7 Dec 2026, the user: try Poly Haven textures on the skills).
+// The cliff scan the dungeons use (its colour picture only, one copy, textures.js cliffTex) mapped from three sides (triplanar), in metres along each spike or rock
+// (its own scale taken out of its instance matrix), so it needs no UVs and doesn't stretch up the tall spikes. GAIN brings the scan's
+// average (about 0.15) back to the material's colour. Hot rocks glow most in the scan's dark crevices.
+const TRI_GAIN = 5.8;
+function stoneScan(mat, map, k, opts = {}) {   // opts.hot: the emissive follows the crevices
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => { prev?.call(mat, sh, r); sh.uniforms.triMap = { value: map };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTriP, vTriN;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vTriP = position * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+      #else
+        vTriP = position;
+      #endif
+      vTriN = normal;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D triMap; varying vec3 vTriP, vTriN;').replace('#include <map_fragment>', `
+      vec3 triW = pow(abs(normalize(vTriN)), vec3(4.0)); triW /= dot(triW, vec3(1.0)); vec3 triP = vTriP * ${k.toFixed(3)};
+      vec3 triC = texture2D(triMap, triP.yz).rgb * triW.x + texture2D(triMap, triP.xz).rgb * triW.y + texture2D(triMap, triP.xy).rgb * triW.z;
+      float triL = dot(triC, vec3(0.333)) * ${TRI_GAIN.toFixed(1)};
+      diffuseColor.rgb *= mix(vec3(triL), triC * ${TRI_GAIN.toFixed(1)}, 0.35);`);   // (mostly its light and shade: the scan's own sandy colour kept a third)
+    if (opts.hot) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= clamp(1.7 - triL, 0.15, 1.6);'); };
+  const key = mat.customProgramCacheKey?.() ?? ''; mat.customProgramCacheKey = () => key + '|stonescan'; mat.needsUpdate = true;
+}
+let scanned = false;
+function scanStone() { if (scanned) return; scanned = true; const map = cliffTex('c');
+  stoneScan(STONE, map, 0.55); stoneScan(HOT_ROCK, map, 0.55, { hot: true }); }   // (not the maul: the scan made it look paler and boxier, 7 Dec 2026)
 
 export class Earth {
   constructor(fx) {
     this.fx = fx; this.scene = fx.scene; this.live = [];
+    this.vfx = THEME.id === 'dark' ? new QuakeVFX(this.scene) : null;   // Earthbreaker's particles and molten cracks (three.quarks; quake-vfx.js)
+    if (THEME.id === 'dark') scanStone();   // the stone shows the cliff scan (stoneScan, above)
     // keepers: their shaders compile with the rest at load and stay alive between casts
     for (const [geo, mat, inst] of [[SPIKE, STONE, true], [ROCK, HOT_ROCK, true], [ROCK, STONE, true], [MAUL, SPECTRAL, false]]) {
       const k = inst ? new THREE.InstancedMesh(geo, mat, 1) : new THREE.Mesh(geo, mat); k.position.y = -500; k.frustumCulled = false; k.scale.setScalar(0.001); this.scene.add(k); }
   }
   // run something for `dur` seconds; fn(k 0→1, dt); at the end the object is removed and what's in `own` disposed
-  _run(obj, dur, fn, own = []) { if (obj) this.scene.add(obj); this.live.push({ obj, dur, t: 0, fn, own }); }
+  _run(obj, dur, fn, own = [], end = null) { if (obj) this.scene.add(obj); this.live.push({ obj, dur, t: 0, fn, own, end }); }
   update(dt) {
+    this.vfx?.update(dt);
     for (let i = this.live.length - 1; i >= 0; i--) {
       const L = this.live[i]; L.t += dt; L.fn?.(Math.min(1, L.t / L.dur), dt);
-      if (L.t >= L.dur) { if (L.obj) this.scene.remove(L.obj); for (const o of L.own) o.dispose?.(); this.live.splice(i, 1); }
+      if (L.t >= L.dur) { L.end?.(); if (L.obj) this.scene.remove(L.obj); for (const o of L.own) o.dispose?.(); this.live.splice(i, 1); }
     }
   }
 
   // Fault Line: from `from` along `dir` (a unit vector on the ground) for `len` m, `w` m wide; opens at `speed` m/s
   fissure(from, dir, len, w = 1.2, speed = 36) {
+    if (this.vfx) return this.vfx.line(from, dir, len, w, speed);   // (Dark: the molten crack, its dust and sparks: quake-vfx.js)
     const open = len / speed, dur = open + 1.6, rot = Math.atan2(dir.x, dir.z), tex = crackLine();
     const scar = new THREE.MeshBasicMaterial({ map: tex, color: 0x1a120c, transparent: true, opacity: 0, depthWrite: false });
     const glow = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(0xff8a2a).multiplyScalar(1.8), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -96,8 +133,9 @@ export class Earth {
       mesh.instanceMatrix.needsUpdate = true; }, [mesh]);
   }
 
-  // the ground bursting again at `pos`, `r` m across: rocks thrown up (hot ones with `hot`), short spikes, dust and a ring
-  erupt(pos, r = 3, hot = false, n = 12) {
+  // the ground bursting again at `pos`, `r` m across: rocks thrown up (hot ones with `hot`), short spikes, dust and a ring.
+  // `kind`: the look of the blow in quake-vfx.js (Dark), or false for the rocks and spikes alone (a blow that draws its own)
+  erupt(pos, r = 3, hot = false, n = 12, kind = hot ? 'rift' : 'erupt') {
     const mesh = new THREE.InstancedMesh(ROCK, hot ? HOT_ROCK : STONE, n); mesh.frustumCulled = false; mesh.castShadow = true;
     const S = [], q = new THREE.Quaternion(), e = new THREE.Euler(), m4 = new THREE.Matrix4(), sc = new THREE.Vector3();
     for (let i = 0; i < n; i++) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * r * 0.6, sp = R(1, 3.5); S.push({ p: new THREE.Vector3(pos.x + Math.cos(a) * d, 0.3, pos.z + Math.sin(a) * d), v: new THREE.Vector3(Math.cos(a) * sp, R(4, 8), Math.sin(a) * sp), r: R(0, 6), s: R(0.15, 0.38), down: false }); }
@@ -106,8 +144,9 @@ export class Earth {
         m4.compose(s.p, q.setFromEuler(e.set(s.r, s.r * 0.7, 0)), sc.setScalar(s.s * (k > 0.7 ? (1 - k) / 0.3 : 1))); mesh.setMatrixAt(i, m4); }
       mesh.instanceMatrix.needsUpdate = true; }, [mesh]);
     this.spikes(pos, r * 0.55, 0.08, 2, 0.9);
-    this.fx.ring(pos, r, 0xc89a4a, 0.4);
-    for (let i = 0; i < 24; i++) { const a = Math.random() * TAU, sp = R(1.5, 4); this.fx.norm.spawn(pos.x + Math.cos(a) * 0.4, 0.2, pos.z + Math.sin(a) * 0.4, Math.cos(a) * sp, R(1.5, 3.5), Math.sin(a) * sp, R(0.7, 1.2), R(0.35, 0.55), R(1, 1.6), [0.4, 0.35, 0.29, 0.55], [0.34, 0.3, 0.25, 0], 2, 2.5); }
+    if (this.vfx) { if (kind) this.vfx.impact(pos, r, kind); }
+    else { this.fx.ring(pos, r, 0xc89a4a, 0.4);
+    for (let i = 0; i < 24; i++) { const a = Math.random() * TAU, sp = R(1.5, 4); this.fx.norm.spawn(pos.x + Math.cos(a) * 0.4, 0.2, pos.z + Math.sin(a) * 0.4, Math.cos(a) * sp, R(1.5, 3.5), Math.sin(a) * sp, R(0.7, 1.2), R(0.35, 0.55), R(1, 1.6), [0.4, 0.35, 0.29, 0.55], [0.34, 0.3, 0.25, 0], 2, 2.5); } }
     this.fx.flash.color.set(hot ? 0xff8a3a : 0xc89a4a); this.fx.flash.position.set(pos.x, 1, pos.z); this.fx.flash.intensity = 14;
   }
 
@@ -122,12 +161,12 @@ export class Earth {
   // Titan's Fall: the maul forms high above `pos` and comes down on it at `delay` s; land() at the impact
   maul(pos, delay = 1.2, r = 5, land = null) {
     const g = new THREE.Group(), core = new THREE.Mesh(MAUL, SPECTRAL); g.add(core); this.mark(pos, r, delay);
-    const top = 7, fall = Math.min(0.3, delay * 0.3), turn = R(0, TAU); g.rotation.y = turn; let landed = false;
+    const top = 7, fall = Math.min(0.3, delay * 0.3), turn = R(0, TAU); g.rotation.y = turn; let landed = false; let stopTrail = null;
     this._run(g, delay + 0.35, k => { const t = k * (delay + 0.35);
       if (t < delay - fall) { const f = t / (delay - fall); g.position.set(pos.x, top, pos.z); g.scale.setScalar(0.4 + 0.6 * f); g.rotation.z = 0.9 * (1 - f); }   // forming above, head down, swinging up into place
-      else if (t < delay) { const f = (t - (delay - fall)) / fall; g.position.set(pos.x, 0.65 + (top - 0.65) * (1 - f * f), pos.z); g.scale.setScalar(1); g.rotation.z = 0; }   // crashing down
-      else { if (!landed) { landed = true; land?.(); } const f = (t - delay) / 0.35; g.position.set(pos.x, 0.65 - f * 2.4, pos.z); g.scale.setScalar(1 - f * 0.6); }   // sinking into the ground it broke
+      else if (t < delay) { if (!stopTrail && this.vfx) stopTrail = this.vfx.follow(g); const f = (t - (delay - fall)) / fall; g.position.set(pos.x, 0.65 + (top - 0.65) * (1 - f * f), pos.z); g.scale.setScalar(1); g.rotation.z = 0; }   // crashing down
+      else { if (!landed) { landed = true; stopTrail?.(); land?.(); } const f = (t - delay) / 0.35; g.position.set(pos.x, 0.65 - f * 2.4, pos.z); g.scale.setScalar(1 - f * 0.6); }   // sinking into the ground it broke
       if (t < delay && Math.random() < 0.6) this.fx.add.spawn(g.position.x + R(-1.2, 1.2), g.position.y + R(-0.5, 0.5), g.position.z + R(-0.6, 0.6), 0, R(0.5, 1.5), 0, R(0.3, 0.5), R(0.1, 0.16), 0.02, [1, 0.82, 0.45, 0.9], [0.8, 0.5, 0.15, 0]);
-    });
+    }, [], () => stopTrail?.());
   }
 }

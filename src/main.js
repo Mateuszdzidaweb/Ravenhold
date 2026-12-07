@@ -105,6 +105,7 @@ const game = {
   get riftHint() { return riftHint; }, set riftHint(v) { riftHint = v; },
   get scene() { return scene; },
   get shake() { return shake; }, set shake(v) { shake = v; },
+  get kick() { return kick; }, set kick(v) { kick = v; },   // a heavy blow's camera punch (0..1; Earthbreaker, 7 Dec 2026)
   get shieldHintAt() { return shieldHintAt; }, set shieldHintAt(v) { shieldHintAt = v; },
   get showLore() { return showLore; },
   get skillSound() { return skillSound; },
@@ -645,7 +646,7 @@ function enterGame(o) {   // from the landing page: { name, cls, look, key (gues
 
 // ------------------------------------------------------------------ input
 const ray = new THREE.Raycaster(); const mouse = new THREE.Vector2(); let mouseIn = false;
-let hover = null, holding = false, holdAt = 0, lastMoveSend = 0, targetId = null, shake = 0, talkTo = null;
+let hover = null, holding = false, holdAt = 0, lastMoveSend = 0, targetId = null, shake = 0, kick = 0, talkTo = null;
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 function pick() {
   ray.setFromCamera(mouse, camera);
@@ -897,11 +898,12 @@ function frame(now = performance.now()) {
   else { const vh = CAM.viewH / zoom; camera.left = -vh * aspect() / 2; camera.right = vh * aspect() / 2; camera.top = vh / 2; camera.bottom = -vh / 2; camera.updateProjectionMatrix(); }
   if (mv) { const k = Math.hypot(mv.x - camTarget.x, mv.z - camTarget.z) > 20 ? 1 : 1 - Math.exp(-6 * dt); camTarget.x = lerp(camTarget.x, mv.x, k); camTarget.z = lerp(camTarget.z, mv.z, k); }
   shake = Math.max(0, shake - dt); const sh = shake * shake * (PERSP ? 0.6 : 1.2);
+  kick = Math.max(0, kick - dt * 5); const kk = kick * kick;   // the punch: the camera thrown in towards the ground and eased back over 0.2 s
   { const out = camOut(myZone), wy = out ? CAM_TURN.outdoor : CAM_TURN.yaw0, wp = out ? CAM_TURN.tilt : CAM_TURN.pitch0;   // the camera's turn and tilt:
     if (myZone !== CAM_TURN.zone) { CAM_TURN.zone = myZone; setCamView(wy, wp); }   // at once when the zone changes, else eased towards where you dragged it
     else if (Math.abs(wy - CAM.yaw) > 1e-4 || Math.abs(wp - CAM.pitch) > 1e-4) { const k = 1 - Math.exp(-14 * dt); setCamView(CAM.yaw + (wy - CAM.yaw) * k, CAM.pitch + (wp - CAM.pitch) * k); }
     else setCamView(wy, wp); }
-  camera.position.copy(camTarget).addScaledVector(CAM_DIR, camDist()).add(new THREE.Vector3((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, 0));
+  camera.position.copy(camTarget).addScaledVector(CAM_DIR, camDist() * (1 - 0.07 * kk)).add(new THREE.Vector3((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh - 0.35 * kk, 0));
   camera.lookAt(camTarget.x, camTarget.y + (PERSP ? 0.6 : 0), camTarget.z);
   // sun follows focus so the shadow map stays sharp around the hero
   if (CYCLE) sunFor(dayHour); else sunOff.copy(SUN_DAY).lerp(SUN_NIGHT, night);

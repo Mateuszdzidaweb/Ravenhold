@@ -32,7 +32,8 @@ export function playSkill(e, v) {
     case 'wall': if (!v.c.skill?.('wall') && !v.c.skill?.('block')) v.c.play('cry', 0.5); game.fx.rally(here, 0x8ab0d0, { r: 2.6, h: 2.8, motes: 28 }); break;
     case 'riposte': if (!v.c.skill?.('riposte') && !v.c.skill?.('taunt')) v.c.play('cry', 0.5); game.fx.rally(here, 0xb8c8d8, { r: 2.2, h: 2.4, motes: 20, shell: false }); break;
     case 'charge': { v.c.skill?.('charge'); const to = t ? game.headPos(t, 0) : at; if (to) game.fx.chargeRun(here, to, 0x8ab0d0); else game.fx.dustBurst(here, 1.6); break; }   // the arrival: 'land' with ch
-    case 'unbreakable': if (!v.c.skill?.('unbreakable') && !v.c.skill?.('block')) v.c.play('cry', 0.7); game.fx.rally(here, 0xf0d890, { r: 3.4, h: 4.5, motes: 44 }); if (mine) game.shake = 0.1; break;
+    case 'unbreakable': { const stamp = !!v.c.skill?.('unbreakable'); if (!stamp && !v.c.skill?.('block')) v.c.play('cry', 0.7);
+      setTimeout(() => { if (v.zone !== game.myZone) return; game.fx.rally(here, 0xf0d890, { r: 3.4, h: 4.5, motes: 44 }); if (mine) game.shake = stamp ? 0.2 : 0.1; }, stamp ? 300 : 0); break; }   // (with the Dark warrior's stamp: on his foot coming down, 0.3 s)
     case 'execute': if (!v.c.skill?.('execute') && !v.c.skill?.('upslash')) v.c.swing(); if (t) setTimeout(() => { const q = game.headPos(t, 0), w = game.headPos(v, 0), reach = Math.max(1.4, Math.hypot(q.x - w.x, q.z - w.z) + 0.4);
       game.fx.sweep(w, Math.atan2(q.x - w.x, q.z - w.z), reach, 0xd03030, { arc: 1.0, y: 1.1, tilt: -0.7, dur: 0.28, sparks: 14 }); game.fx.knock(game.headPos(t, 1.0), 0xff6060, 1.2, 10); game.fx.blood(game.headPos(t, 1.0), 16); if (mine) game.shake = 0.22; }, 400); break;
     case 'berserk': if (!v.c.skill?.('berserk') && !v.c.skill?.('taunt')) v.c.play('cry', 0.8); game.fx.rally(here, 0xff3a2a, { r: 3.6, h: 5, motes: 50 }); if (mine) game.shake = 0.2; break;
@@ -224,11 +225,11 @@ function quakeSkill(e, v, A, t, at, here, mine) {
   switch (e.s) {
     case 'fault': { const to = t ? game.headPos(t, 0) : null, dir = new THREE.Vector3(Math.sin(v.rot ?? 0), 0, Math.cos(v.rot ?? 0)); if (to) { dir.set(to.x - h0.x, 0, to.z - h0.z); if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1); dir.normalize(); }
       const len = e.len || A.len, from = h0.clone().addScaledVector(dir, 0.7);
-      setTimeout(() => { if (!near()) return; if (D) { E.fissure(from, dir, len, A.width); game.fx.knock(from.clone().setY(0.3), 0xffa050, 0.8, 10); } else game.fx.cracks(from, 1.6, 0xffa040); if (mine) game.shake = Math.max(game.shake || 0, 0.2); }, ms()); break; }
-    case 'tremor': setTimeout(() => { if (!near()) return; game.fx.cracks(h0, A.radius, 0xffa040); if (D) E.erupt(h0, A.radius * 0.6, false, 6); if (mine) game.shake = 0.4; }, ms()); break;   // (its second blow: the 'erupt' event)
-    case 'roar': setTimeout(() => { if (!near()) return; game.fx.rally(h0, GOLD, { r: 3.2, h: 3.2, motes: 36 }); game.fx.dustBurst(h0, 1.2); game.fx.ring(h0, 4, GOLD, 0.5); if (mine) game.shake = 0.18; }, 250); break;
+      setTimeout(() => { if (!near()) return; if (D) { E.fissure(from, dir, len, A.width); game.fx.knock(from.clone().setY(0.3), 0xffa050, 0.8, 10); } else game.fx.cracks(from, 1.6, 0xffa040); if (mine) { game.shake = Math.max(game.shake || 0, 0.2); game.kick = Math.max(game.kick || 0, 0.5); } }, ms()); break; }
+    case 'tremor': setTimeout(() => { if (!near()) return; if (E.vfx) { E.erupt(h0, A.radius * 0.6, false, 6, false); E.vfx.impact(h0, e.r || A.radius, 'tremor'); } else { game.fx.cracks(h0, A.radius, 0xffa040); if (D) E.erupt(h0, A.radius * 0.6, false, 6); } if (mine) { game.shake = 0.4; game.kick = 0.6; } }, ms()); break;   // (its second blow: the 'erupt' event)
+    case 'roar': setTimeout(() => { if (!near()) return; game.fx.rally(h0, GOLD, { r: 3.2, h: 3.2, motes: 36 }); if (E.vfx) E.vfx.roar(h0); else { game.fx.dustBurst(h0, 1.2); game.fx.ring(h0, 4, GOLD, 0.5); } if (mine) game.shake = 0.18; }, 300); break;   // (on the stamp: 0.3 s)
     case 'rift': if (at) game.fx.ring(at, (e.r || A.radius) * 0.5, 0xff7a2a, (A.delay ?? 0.45)); break;   // a hot ring at the spot until it bursts (the 'rift' event)
-    case 'spires': setTimeout(() => { if (!near()) return; const r = e.r || A.radius; if (D) E.spikes(h0, r, r / (A.wave || 14)); else game.fx.iceSpikes(h0, r, 18); game.fx.cracks(h0, 2, 0xffa040); if (mine) game.shake = 0.45; }, ms()); break;
+    case 'spires': setTimeout(() => { if (!near()) return; const r = e.r || A.radius; if (D) { E.spikes(h0, r, r / (A.wave || 14)); E.vfx?.wave(h0, r, r / (A.wave || 14)); } else game.fx.iceSpikes(h0, r, 18); if (!E.vfx) game.fx.cracks(h0, 2, 0xffa040); if (mine) { game.shake = 0.45; game.kick = 0.5; } }, ms()); break;
     case 'titan': if (at) { const r = e.r || A.radius; if (D) E.maul(at, A.delay, r); else game.fx.warn(at.x, at.z, r, A.delay); } if (mine) game.shake = 0.1; break;   // the crash: the 'maul' event
   }
 }

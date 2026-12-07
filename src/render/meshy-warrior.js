@@ -89,25 +89,31 @@ export const MOVES = {
   cleave: [X('combo2', 0.38, 0.66, 0.22, { imp: 1, stop: 0.07, lunge: 0.12 }), X('combo2', 0.66, 1.21, 0.38, { imp: 1, stop: 0.05 }), X('combo2', 1.21, 1.6, 0.35)],   // the double combo: two sweeps (#92)
   cleaveTwo: [X('reap', 2.30, 2.60, 0.22, { imp: 1, stop: 0.07, lunge: 0.12 }), X('reap', 2.60, 3.05, 0.35)],
   bash: [X('charge', 0.0, 0.25, 0.1), X('bash', 0.55, 0.9, 0.2, { imp: 1, stop: 0.1, lunge: 0.22 }), X('bash', 0.9, 1.5, 0.4)],
-  slam: [X('slam', 0.3, 1.27, 0.45, { imp: 1, ...SLAM }), X('slam', 1.27, 2.0, 0.5)],
-  leap: [X('jumpatk', 0.7, 1.55, 0.55)],   // the jump attack (#86): the spring and the flight (the server lifts him 0.55 s)
-  land: [X('jumpatk', 1.55, 1.83, 0.08, { imp: 1, ...SLAM }), X('jumpatk', 1.83, 2.6, 0.5)],
+  slam: [X('slam', 0.25, 0.45, 0.15), X('slam', 1.22, 1.78, 0.3, { imp: 1, ...SLAM }), X('slam', 1.78, 2.5, 0.5)],   // (the fist on the ground at 1.78 s: see Earthbreaker below)
+  // the jump attack (#86), re-cut 7 Dec 2026 (sampled: crouched until 1.5 s, off the ground at 1.68, highest at 2.03, feet down at 2.40, the
+  // weapon in the ground at 2.5). It used to play the crouch through the flight and spring up as he landed. Now: the take-off and the
+  // flight while the server carries him (0.55 s; it doesn't lift him: the clip's own jump is his height), the weapon driven in on landing
+  leap: [X('jumpatk', 1.5, 2.4, 0.55)],
+  land: [X('jumpatk', 2.4, 2.5, 0.08, { imp: 1, ...SLAM }), X('jumpatk', 2.5, 3.2, 0.5)],
   execute: [X('thrust', 0.40, 0.80, 0.4, { imp: 1, stop: 0.14, lunge: 0.2 }), X('thrust', 0.80, 1.3, 0.45)],   // the thrust-slash (#240)
   executeTwo: [X('two', 0.6, 1.10, 0.4, { imp: 1, stop: 0.14, lunge: 0.18 }), X('two', 1.10, 1.6, 0.45)],
   warcry: [X('rage', 0.35, 0.87, 0.35, { imp: 1, stop: 0.06 }), X('rage', 0.87, 2.1, 0.8)],   // shouting in fury (#51)
   berserk: [X('taunt', 1.3, 2.7, 0.75), X('rage', 0.35, 0.87, 0.3, { imp: 1, stop: 0.08 }), X('rage', 0.87, 2.2, 0.8)],
   wall: [X('block', 0.15, 0.77, 0.3, { imp: 1, stop: 0.05 }), X('block', 0.77, 1.7, 0.75)],
   riposte: [X('parry', 0.0, 0.4, 0.28), X('slash', 0.38, 0.61, 0.18, { imp: 1, ...STRIKE }), X('slash', 0.61, 1.0, 0.3)],
-  unbreakable: [X('stomp', 0.4, 0.73, 0.3, { imp: 1, stop: 0.08 }), X('block', 0.15, 0.77, 0.25), X('block', 0.77, 1.8, 0.75)],   // an angry stomp (#255), then braced
+  unbreakable: [X('stomp', 0.0, 0.27, 0.3, { imp: 1, stop: 0.08 }), X('block', 0.15, 0.77, 0.25), X('block', 0.77, 1.8, 0.75)],   // an angry stamp (#255; the foot down at 0.27 s, 7 Dec 2026), then braced
   charge: [X('frunr', 0.0, 0.54, 0.25), X('frunr', 0.0, 0.54, 0.25)],   // a fighting run, shield first (#10; was #510's plain charge)
   chargeHit: [X('bash', 0.75, 0.9, 0.06, { imp: 1, stop: 0.12, lunge: 0.14 }), X('bash', 0.9, 1.5, 0.4)],
   // Earthbreaker (6 Dec 2026, docs/warrior-paths.md): the blows land on each skill's windup (fault 0.35 s, tremor and rift 0.45, spires 0.4)
-  fault: [X('hammer', 1.10, 1.62, 0.35, { imp: 1, ...SLAM }), X('hammer', 1.62, 1.83, 0.3)],   // the hammer brought down into the ground
-  tremor: [X('slam', 0.3, 1.27, 0.45, { imp: 1, ...SLAM }), X('slam', 1.27, 2.0, 0.5)],
-  rift: [X('slam', 0.3, 1.27, 0.45, { imp: 1, ...SLAM }), X('slam', 1.27, 2.0, 0.5)],
-  spires: [X('stomp', 0.0, 0.73, 0.4, { imp: 1, ...SLAM }), X('stomp', 0.73, 1.33, 0.45)],   // the angry stomp (#255)
-  roar: [X('stomp', 0.2, 0.73, 0.3, { imp: 1, stop: 0.08 }), X('rage', 0.35, 0.87, 0.3, { imp: 1, stop: 0.06 }), X('rage', 0.87, 2.1, 0.8)],   // a stomp, then the shout
-  titan: [X('judge', 0.2, 1.03, 0.5, { imp: 1, ...SLAM }), X('judge', 1.03, 1.8, 0.6)],   // the leaping strike, as the maul forms above the spot
+  fault: [X('hammer', 1.15, 1.74, 0.35, { imp: 1, ...SLAM }), X('hammer', 1.74, 1.83, 0.3)],   // the hammer brought down into the ground (the tip on the ground at 1.74 s)
+  // (7 Dec 2026, the user: impact timing) Each blow's piece now ends on the frame the weapon reaches the ground (or the foot lands), sampled
+  // from the clips with the weapon in hand: hammer 1.74 s, slam 1.78 (raised from 0.45 to 1.17, the hold skipped), stomp's feet down at
+  // 0.27 and 0.84, the leaping strike's landing 1.08. Before, the ground burst while the weapon was still overhead (up to 0.5 s early).
+  tremor: [X('slam', 0.25, 0.45, 0.15), X('slam', 1.22, 1.78, 0.3, { imp: 1, ...SLAM }), X('slam', 1.78, 2.5, 0.5)],
+  rift: [X('slam', 0.25, 0.45, 0.15), X('slam', 1.22, 1.78, 0.3, { imp: 1, ...SLAM }), X('slam', 1.78, 2.5, 0.5)],
+  spires: [X('stomp', 0.48, 0.84, 0.4, { imp: 1, ...SLAM }), X('stomp', 0.84, 1.33, 0.45)],   // the angry stomp (#255): its second stamp
+  roar: [X('stomp', 0.0, 0.27, 0.3, { imp: 1, stop: 0.08 }), X('rage', 0.35, 0.87, 0.3, { imp: 1, stop: 0.06 }), X('rage', 0.87, 2.1, 0.8)],   // a stamp, then the shout
+  titan: [X('judge', 0.25, 1.08, 0.5, { imp: 1, stop: 0.16, lunge: 0 }), X('judge', 1.08, 1.8, 0.6)],   // the leaping strike, as the maul forms above the spot
 };
 // Whirlwind: a blade-spin piece for each of its hits, 0.25 s apart (#91, its blows at 0.30, 0.63, 1.20 s), then a 360° spin jump to end it (#397)
 const SPIN_PIECES = [[0.05, 0.40], [0.40, 1.10], [1.10, 1.70]];   // (each ends as the blade sweeps past in front: 0.40, 1.10, 1.70 s)
@@ -262,7 +268,8 @@ export function makeMeshyWarrior(lookId) {
   // ---- weapons and the shield
   let held = null;
   // the swing trail (swing-trail.js): drawn between the weapon's trail marks through the striking part of a blow
-  const marks = { base: null, tip: null }, trail = makeSwingTrail(), STRIKE = new Set(['swing', 'heavy', 'cleave', 'upslash', 'spin']);
+  const marks = { base: null, tip: null }, trail = makeSwingTrail(), STRIKE = new Set(['swing', 'heavy', 'cleave', 'upslash', 'spin']),
+    SLAMS = new Set(['fault', 'tremor', 'rift', 'titan']);   // Earthbreaker's weapon slams: a molten trail through the blow and just after it (7 Dec 2026)
   function buildWeapon(kind, shield, wq, sq, wl) {
     for (const g of [mainG, offG]) for (const c of [...g.children]) { g.remove(c); c.traverse?.(o => { if (!o.userData.shared) o.geometry?.dispose(); }); }
     held = null; marks.base = marks.tip = null;
@@ -394,7 +401,8 @@ export function makeMeshyWarrior(lookId) {
         for (let i = 0; i < 2 && i < spine.length; i++) { const b = spine[spine.length - 1 - i]; b.parent.getWorldQuaternion(qP); qB.setFromAxisAngle(axB.copy(axL).applyQuaternion(qP.invert()), fx.lean * 0.5); b.quaternion.premultiply(qB); }
       }
       if (held?.two && !state.dead) twoHandHold();
-      trail.tick(dt, !!(seq && STRIKE.has(seq.kind) && segT > seq[segI].dur * 0.2 && marks.base && marks.tip && !state.dead), marks.base, marks.tip, root.visible !== false, root);
+      const slam = !!seq && SLAMS.has(seq.kind), blowI = slam ? (seq.blowI ??= seq.findIndex(x => x.imp === 1)) : -1, slamOn = slam && (segI === blowI ? segT > seq[segI].dur * (blowI ? 0.1 : 0.4) : segI === blowI + 1 && segT < 0.12);
+      trail.tick(dt, !!(seq && (slam ? slamOn : STRIKE.has(seq.kind) && segT > seq[segI].dur * 0.2) && marks.base && marks.tip && !state.dead), marks.base, marks.tip, root.visible !== false, root, slam);
       const lookTo = !state.dead && (state.combat > 0 || seq) && !(seq && NO_LOOK.has(seq.kind)) ? 0.75 : 0;
       look.w += (lookTo - look.w) * Math.min(1, dt * 6);
       if (look.w > 0.02 && FACE && neckBone) { root.getWorldQuaternion(qL); look.to.set(0, -0.14, 1).normalize().applyQuaternion(qL);   // ahead, 8° down

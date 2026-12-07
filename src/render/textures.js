@@ -371,12 +371,19 @@ export function makeTextures(opts = {}) {
 // Painted signboard / clock face helpers
 // the dungeons' photo surfaces (Poly Haven scans, CC0; tools/dungeon_textures.py, 4 Dec 2026): loaded the first time a dungeon
 // is built, not at start, so the graphics card holds them only once someone has gone into one. Each { map, normal }.
-let DUNGEON_TEX = null;
+let DUNGEON_TEX = null; const CLIFF_TEX = {};
+// the cliff scan's pictures one at a time (Poly Haven, CC0; 'c' colour, 'n' normals): the dungeons' cliffs and, in Dark fantasy, the
+// Earthbreaker way's stone (earth.js, colour only), one copy for both
+export function cliffTex(k) {
+  if (CLIFF_TEX[k]) return CLIFF_TEX[k];
+  const t = new THREE.TextureLoader().load(`/img/dungeon/cliff_${k}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (k === 'c') t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return (CLIFF_TEX[k] = t);
+}
 export function dungeonTextures() {
   if (DUNGEON_TEX) return DUNGEON_TEX;
   const tl = new THREE.TextureLoader(), photo = (f, srgb) => { const t = tl.load(`/img/dungeon/${f}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const pair = k => ({ map: photo(k + '_c', true), normal: photo(k + '_n') });
-  return (DUNGEON_TEX = { caveFloor: pair('cavefloor'), caveWall: pair('cavewall'), cliff: pair('cliff'), crypt: pair('crypt'), snowN: photo('snow_n'),
+  return (DUNGEON_TEX = { caveFloor: pair('cavefloor'), caveWall: pair('cavewall'), cliff: { map: cliffTex('c'), normal: cliffTex('n') }, crypt: pair('crypt'), snowN: photo('snow_n'),
     snowC: photo('snowc', true), trail: pair('trail'), ice: pair('ice') });   // the glacier's open and trodden snow (tools/glacier_textures.py; 4 Dec 2026)
 }
 
