@@ -20,7 +20,7 @@ const SPIKE = (() => { const g = new THREE.ConeGeometry(0.5, 1, 5, 2).translate(
   for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > 0.99) continue; const k = `${p.getX(i).toFixed(3)},${y.toFixed(3)},${p.getZ(i).toFixed(3)}`; let f = seen.get(k); if (!f) seen.set(k, f = [R(0.75, 1.2), R(-0.06, 0.06)]); p.setXYZ(i, p.getX(i) * f[0], y + (y > 0.01 ? f[1] : 0), p.getZ(i) * f[0]); }
   g.computeVertexNormals(); return g; })();
 const ROCK = new THREE.DodecahedronGeometry(0.5, 0);
-const RING = new THREE.RingGeometry(0.94, 1, 64).rotateX(-Math.PI / 2), DISC = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2);   // Titan's Fall's mark on the ground
+const MARKP = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);   // Titan's Fall's mark on the ground (scaled to its radius; MARK_MAT draws it)
 // the maul: a long head and a haft, in one geometry, standing upright with its head's centre at the origin
 const MAUL = (() => { const head = new THREE.CylinderGeometry(0.62, 0.62, 2.4, 8).rotateZ(Math.PI / 2), cap = new THREE.CylinderGeometry(0.78, 0.7, 0.32, 8).rotateZ(Math.PI / 2),
     band = new THREE.CylinderGeometry(0.7, 0.7, 0.22, 8).rotateZ(Math.PI / 2), haft = new THREE.CylinderGeometry(0.13, 0.17, 4.4, 6).translate(0, 2.8, 0), pommel = new THREE.OctahedronGeometry(0.3, 0).translate(0, 5.05, 0);
@@ -49,6 +49,25 @@ const SPECTRAL = new THREE.MeshStandardMaterial({ color: 0x2a241e, roughness: 0.
 SPECTRAL.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   { float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0); totalEmissiveRadiance += vec3(1.0, 0.62, 0.2) * rim * 1.6; diffuseColor.a = min(1.0, diffuseColor.a + rim * 0.4); }`); };
 SPECTRAL.customProgramCacheKey = () => 'spectralmaul';
+
+// Titan's Fall's mark (7 Dec 2026, the user: the yellow ring didn't look good): one plane, one small shader. The ground under it
+// scorched dark, a thin molten edge glowing inward, sixteen rune marks turning just inside it, and a hot ring closing from the edge
+// to the middle as the maul comes down (uK 0 → 1), so the timing reads at a glance. Normal blending (it reads at noon and at night);
+// a material per cast for its uniforms, the program shared (a keeper below compiles it at load).
+const MARK_MAT = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uK: { value: 0 }, uT: { value: 0 }, uR: { value: 5 }, uA: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform float uK, uT, uR, uA; varying vec2 vUv;
+    void main() { vec2 p = vUv * 2.0 - 1.0; float d = length(p); if (d > 1.0) discard; float m = (1.0 - d) * uR;   // m: metres in from the edge
+      float edge = smoothstep(0.09, 0.0, abs(m - 0.08)), glow = exp(-m * 2.2) * 0.55;
+      float a = atan(p.y, p.x) + uT * 0.35, tick = step(0.82, fract(a * 16.0 / 6.2832)) * smoothstep(0.05, 0.0, abs(m - 0.45)) ;
+      float close = (1.0 - uK) * uR, ring = smoothstep(0.12, 0.0, abs((d * uR) - close)) * smoothstep(0.0, 0.1, uK);   // the closing ring, in metres from the middle
+      float heat = smoothstep(close + 0.05, close + 1.2, d * uR) * 0.06 * uK;   // ground it has crossed, faintly hot
+      float pulse = 0.85 + 0.15 * sin(uT * 9.0 + uK * 6.0);
+      vec3 hot = vec3(0.85, 0.16, 0.02), white = vec3(1.0, 0.5, 0.12);   // (linear: shown brighter, a deep molten orange and a hot gold core)
+      float lit = clamp(edge * pulse + glow * 0.35 + tick * (0.4 + 0.5 * uK) + ring + heat, 0.0, 1.0);
+      vec3 col = mix(vec3(0.02, 0.006, 0.002), mix(hot, white, clamp(edge * 0.5 + ring * 0.5, 0.0, 1.0)), lit);
+      float alpha = max(0.42 + 0.18 * uK, lit) * uA;   // the scorch under it all, the lines over it
+      gl_FragColor = vec4(col, alpha); }` });
 
 // Dark fantasy: real stone on the spikes and the thrown rocks (6-7 Dec 2026, the user: try Poly Haven textures on the skills).
 // The cliff scan the dungeons use (its colour picture only, one copy, textures.js cliffTex) mapped from three sides (triplanar), in metres along each spike or rock
@@ -83,7 +102,7 @@ export class Earth {
     this.vfx = THEME.id === 'dark' ? new QuakeVFX(this.scene) : null;   // Earthbreaker's particles and molten cracks (three.quarks; quake-vfx.js)
     if (THEME.id === 'dark') scanStone();   // the stone shows the cliff scan (stoneScan, above)
     // keepers: their shaders compile with the rest at load and stay alive between casts
-    for (const [geo, mat, inst] of [[SPIKE, STONE, true], [ROCK, HOT_ROCK, true], [ROCK, STONE, true], [MAUL, SPECTRAL, false]]) {
+    for (const [geo, mat, inst] of [[SPIKE, STONE, true], [ROCK, HOT_ROCK, true], [ROCK, STONE, true], [MAUL, SPECTRAL, false], [MARKP, MARK_MAT, false]]) {
       const k = inst ? new THREE.InstancedMesh(geo, mat, 1) : new THREE.Mesh(geo, mat); k.position.y = -500; k.frustumCulled = false; k.scale.setScalar(0.001); this.scene.add(k); }
   }
   // run something for `dur` seconds; fn(k 0→1, dt); at the end the object is removed and what's in `own` disposed
@@ -150,12 +169,12 @@ export class Earth {
     this.fx.flash.color.set(hot ? 0xff8a3a : 0xc89a4a); this.fx.flash.position.set(pos.x, 1, pos.z); this.fx.flash.intensity = 14;
   }
 
-  // where Titan's Fall will land: a stone-gold ring, filling in until the maul comes down (`t` s)
+  // where Titan's Fall will land: a molten mark whose inner ring closes to the middle as the maul comes down (`t` s; MARK_MAT)
   mark(pos, r, t) {
-    const ring = new THREE.Mesh(RING, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xe0b060).multiplyScalar(1.4), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const fill = new THREE.Mesh(DISC, new THREE.MeshBasicMaterial({ color: 0xc89a4a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const g = new THREE.Group(); g.add(ring, fill); g.position.set(pos.x, 0.06, pos.z); g.renderOrder = 3; ring.scale.setScalar(r);
-    this._run(g, t, k => { fill.scale.setScalar(Math.max(0.01, r * k)); fill.material.opacity = 0.04 + 0.1 * k; ring.material.opacity = 0.55 + 0.3 * Math.sin(k * 24); }, [ring.material, fill.material]);
+    const mat = MARK_MAT.clone(), m = new THREE.Mesh(MARKP, mat), U = mat.uniforms; m.position.set(pos.x, 0.06, pos.z); m.scale.setScalar(r); m.renderOrder = 3; U.uR.value = r;
+    (this.scene.userData.noAO ||= []).push(m);
+    this._run(m, t + 0.15, k => { const s = k * (t + 0.15); U.uK.value = Math.min(1, s / t); U.uT.value = s; U.uA.value = Math.min(1, s / 0.12) * (s > t ? 1 - (s - t) / 0.15 : 1); }, [mat],
+      () => { const L = this.scene.userData.noAO, i = L.indexOf(m); if (i >= 0) L.splice(i, 1); });
   }
 
   // Titan's Fall: the maul forms high above `pos` and comes down on it at `delay` s; land() at the impact
