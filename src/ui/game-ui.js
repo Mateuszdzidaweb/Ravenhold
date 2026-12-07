@@ -115,7 +115,8 @@ export const icon = k => { const P = THEME.id === 'dark' && POTION_ART.exec(k);
   return P ? `<svg class="pot-art" viewBox="0 0 48 48"><image href="/img/potions/${P[1]}_${P[2] || 1}${P[3] || ''}.webp" x="0" y="0" width="48" height="48"/></svg>` : `<svg viewBox="0 0 48 48">${ICON[k] || ''}</svg>`; };
 // skills with a painted icon (15 Nov 2026, the user's art: public/img/skills/<id>.webp, 256 px, transparent); the rest keep
 // their drawn one. Used wherever a skill's icon sits in HTML (the tree, the hotbar, the skill cards, loadouts, drag ghosts)
-const SKILL_ART = new Set(['power', 'explode', 'incend', 'larrow', 'kindle', 'vault', 'multi', 'meteor', 'rod', 'phoenix', 'mark', 'rain', 'orb', 'storm', 'gas', 'venom', 'leech', 'barrage', 'contagion', 'trap', 'ward', 'iceshot', 'nova', 'blizzard']);   // (Plague Swarm, which replaced Toxic Bloom on 24 Nov 2026, has a drawn icon until it gets painted art; bloom.webp is unused)
+const SKILL_ART = new Set(['power', 'explode', 'incend', 'larrow', 'kindle', 'vault', 'multi', 'meteor', 'rod', 'phoenix', 'mark', 'rain', 'orb', 'storm', 'gas', 'venom', 'leech', 'barrage', 'contagion', 'trap', 'ward', 'iceshot', 'nova', 'blizzard',
+  ...(THEME.id === 'dark' ? ['heavy', 'bash', 'slam', 'wall', 'riposte', 'charge', 'unbreakable', 'cleave', 'leap', 'warcry', 'whirl', 'execute', 'berserk', 'fault', 'tremor', 'roar', 'rift', 'spires', 'titan'] : [])]);   // the warrior's painted icons (the user's art, 7 Dec 2026: Heavy Strike and all three ways), Dark fantasy only   // (Plague Swarm, which replaced Toxic Bloom on 24 Nov 2026, has a drawn icon until it gets painted art; bloom.webp is unused)
 export const skillIcon = s => SKILL_ART.has(s) ? `<img class="skart" src="/img/skills/${s}.webp" alt="" draggable="false">` : icon(s);
 // small line/solid glyphs for the Dark fantasy HUD and windows (inherit currentColor)
 const MI = {
