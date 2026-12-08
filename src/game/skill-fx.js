@@ -136,7 +136,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       else fly(to, true, shardsAt); { const to2 = to.clone(); twin(() => to2); } back(to, 220 + game.handPos(v).distanceTo(to) / 32 * 1000 + 60); } else anim('power'); break;   // (twin: a Multiply gem's phantom, no second burst; back: a Return gem's)
     case 'pierce': anim('power'); if (t) { const from = game.handPos(v), dir = game.headPos(t, 1.2).sub(from).setY(0).normalize(), to = from.clone().addScaledVector(dir, A.len);
       if (FIRE) { if (near) { game.fx.fire.charge(from, 0.22, A.big ? 34 : 20);   // Phoenix Arrow: a bird of flame; Incendiary Shot: a burning arrow and fire bursting up along its path
-          setTimeout(() => { if (A.big) game.fx.fire.phoenix(from, to); else { game.fx.arrow(from, to, true, col, el); game.fx.fire.line(from, to, false); } }, 220);
+          setTimeout(() => { if (A.big) { game.fx.fire.phoenix(from, to); setTimeout(() => { if (v.zone === game.myZone) VFX()?.blast(to, 2.6, 'phoenix', 1.0); kickIf(mine, 0.45); }, from.distanceTo(to) / 30 * 1000); } else { game.fx.arrow(from, to, true, col, el); game.fx.fire.line(from, to, false); } }, 220);
           if (e.twin) setTimeout(() => { if (v.zone === game.myZone) { game.fx.castFlash(from, el); game.fx.arrow(from, to, false, col, el, { ghost: true }); } }, 290); }   // (a Multiply gem: a phantom down the line)
         back(to, 220 + from.distanceTo(to) / 32 * 1000 + 60); if (mine) game.shake = A.big ? 0.35 : 0.15; break; }
       back(to, 220 + from.distanceTo(to) / 32 * 1000 + 60); setTimeout(() => { game.fx.arrow(from, to, true, col, el); game.fx.streak(from, to, col, A.big);
@@ -186,7 +186,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       if (FIRE && A.big && A.delay) { anim('rain');   // Meteor Arrow: an arrow loosed at the sky, a circle burning on the spot, a meteor crashing into it
         const pts = e.pts?.length ? e.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)) : [at], rM = e.pts?.length ? A.radius * SHOWER.r : A.radius;   // a Shower gem (shared/gems.js): several smaller meteors, one after another (pts from the server)
         if (near) { const h = game.handPos(v); setTimeout(() => game.fx.arrow(h, h.clone().add(new THREE.Vector3(0.6, 9, 0.4)), true, col, el), 150); pts.forEach((q, i) => setTimeout(() => { if (v.zone === game.myZone) game.fx.fire.meteor(q, A.delay, rM); }, i * SHOWER.gap * 1000)); }
-        pts.forEach((q, i) => setTimeout(() => { if (near) { game.fx.fire.burst(q, rM, i === 0); if (i === 0) game.fx.fire.debris(q); } if (mine) game.shake = i ? Math.max(game.shake, 0.3) : 0.5; }, (A.delay + i * SHOWER.gap) * 1000)); break; }
+        pts.forEach((q, i) => setTimeout(() => { if (near) { game.fx.fire.burst(q, rM, i === 0); if (i === 0) game.fx.fire.debris(q); VFX()?.blast(q, rM, 'meteor'); } if (mine) game.shake = i ? Math.max(game.shake, 0.3) : 0.5; kickIf(mine, i ? 0.35 : 0.7); }, (A.delay + i * SHOWER.gap) * 1000)); break; }
       if (FIRE) { anim('power'); if (near) game.fx.fire.charge(game.handPos(v), 0.22);   // Explosive Arrow: the arrow bursts into a fireball where it lands (a Cluster gem, shared/gems.js: into bomblets that streak out to burst round it, e.pts from the server)
         const pts = e.pts?.length ? e.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)) : null, rB = A.radius * CLUSTER.r;
         setTimeout(() => { game.fx.arrow(game.handPos(v), at.clone().setY(0.3), true, col, el); setTimeout(() => { if (!pts) { if (near) game.fx.fire.burst(at, A.radius); if (mine) game.shake = 0.25; return; }
@@ -239,7 +239,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
     case 'selfAoe': if (game.DARK && el === 'frost') { if (!v.c.skill?.('nova')) anim('focus');   // Frost Nova: his fist hits the ground; a dome of ice swells out and shatters, a shockwave, two rings of crystals, rime left behind
         if (near) game.snd.play('icecast', v, { gain: 0.6, rate: 0.9 });
         setTimeout(() => { if (v.zone !== game.myZone) return; const c = game.headPos(v, 0); game.fx.frost.dome(c, A.radius, 0.6, true); game.fx.frost.wave(c, A.radius); game.fx.frost.spikes(c, A.radius * 0.9, 13, 2); game.fx.frost.decal(c, A.radius, 3.5); game.fx.statusBurst(game.headPos(v, 0.8), 'frz');
-          game.snd.play('freeze', v, { gain: 1 }); game.snd.play('thump', v, { gain: 0.6 }); setTimeout(() => game.snd.play('shatter', v, { gain: 0.9, rate: 0.9 }), 520); if (mine) game.shake = 0.4; }, 320); break; }
+          game.snd.play('freeze', v, { gain: 1 }); game.snd.play('thump', v, { gain: 0.6 }); setTimeout(() => game.snd.play('shatter', v, { gain: 0.9, rate: 0.9 }), 520); VFX()?.blast(c, A.radius, 'nova'); if (mine) game.shake = 0.4; kickIf(mine, 0.6); }, 320); break; }
       anim('focus'); if (el !== 'frost') { if (FIRE && near) game.fx.fire.burst(here, A.radius); else { game.fx.shock(here, A.radius, col); game.fx.boom(here, col); } if (mine) game.shake = 0.3; break; }   // (a nova of another element)
       game.fx.iceSpikes(here, A.radius * 0.8, 16); game.fx.shock(here, A.radius, 0xc8dce6); game.fx.statusBurst(game.headPos(v, 0.8), 'frz'); game.fx.shards(here.clone().setY(0.6), here.clone().setY(0.6).add(new THREE.Vector3(0.01, 0, 0)), A.radius, Math.PI); if (mine) game.shake = 0.3; break;
   }

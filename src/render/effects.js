@@ -197,7 +197,7 @@ export class Effects {
       else if (el === 'lightning' && DARK) this.light.arrowTick(m.position, heavy);   // crackling (lightning.js)
       else if (el) this.trail(m.position, el, heavy);
       else if (heavy || Math.random() < 0.5) this.add.spawn(m.position.x, m.position.y, m.position.z, 0, 0, 0, 0.25, heavy ? 0.25 : 0.12, 0.02, [c.r, c.g, c.b, 0.8], [c.r, c.g, c.b, 0]); },
-      onEnd: () => o?.catchFx ? (this.castFlash(to, el), this.sparks(to, 6)) : FIRE ? this.fire.hit(to, heavy) : el ? this.impact(to, el, heavy) : this.sparks(to, heavy ? 12 : 5) });
+      onEnd: () => o?.catchFx ? (this.castFlash(to, el), this.sparks(to, 6)) : FIRE ? (this.fire.hit(to, heavy), this.earth.vfx?.elem(to, TAIL.copy(to).sub(from).setY(0).normalize(), 'fire', heavy)) : el ? this.impact(to, el, heavy, ghost ? null : TAIL.copy(to).sub(from).setY(0).normalize()) : this.sparks(to, heavy ? 12 : 5) });   // (Dark: the kit's particles too, quake-vfx.js elem)
     return m;
   }
   // a Pierce gem's arrow punching through an enemy (and a Return gem's turn): a ring in the colour bursts out round the shaft, facing the flight
@@ -228,8 +228,8 @@ export class Effects {
     }
   }
   // an element arrow landing: each element hits differently
-  impact(p, el, heavy = false) {
-    const k = heavy ? 1.6 : 1;
+  impact(p, el, heavy = false, dir = null) {
+    const k = heavy ? 1.6 : 1; if (DARK) this.earth.vfx?.elem(p, dir, el, heavy);   // (8 Dec 2026) fire, frost, lightning: the particle kit's hit on top (poison has its own, venom)
     if (el === 'fire') { for (let i = 0; i < 14 * k; i++) this.add.spawn(p.x, p.y, p.z, R(-2, 2), R(0.5, 3), R(-2, 2), R(0.25, 0.5), R(0.2, 0.35), 0.04, [1, 0.7, 0.3, 1], [0.9, 0.2, 0.02, 0], 2, 1.5);
       this.flash.color.set(0xff8a3a); this.flash.position.copy(p); this.flash.intensity = Math.max(this.flash.intensity, 14 * k); }
     else if (el === 'lightning' && DARK) this.light.hit(p, heavy);
@@ -477,7 +477,7 @@ export class Effects {
   }
   zoneEnd(id) {
     const Z = this.zones?.get(id); if (!Z) return;
-    if (Z.k === 'orb' && DARK && Z.mesh) this.light.pop(Z.mesh.position);   // Ball Lightning bursts
+    if (Z.k === 'orb' && DARK && Z.mesh) { this.light.pop(Z.mesh.position); this.earth.vfx?.blast(Z.mesh.position, 3, 'orb', Z.mesh.position.y); this.kickNear?.(Z.x, Z.z, 0.4); }   // Ball Lightning bursts (8 Dec 2026: the kit's sparks and a camera kick)
     if (Z.k === 'blizzard' && DARK && Z.t >= Z.showAt) { this.frost.wave({ x: Z.x, z: Z.z }, Z.r * 0.8, 0.5); }   // the storm blows itself out with a last gust (24 Nov 2026)
     Z.stopQ?.();
     if (Z.k === 'swarm') { const y = 1.0; for (let i = 0; i < 24; i++) this.norm.spawn(Z.x, y, Z.z, R(-3, 3), R(0.5, 3), R(-3, 3), R(0.4, 0.8), R(0.05, 0.08), 0.03, [0.1, 0.12, 0.04, 1], [0.08, 0.1, 0.03, 0], 0.5); }   // the flies scatter
@@ -505,7 +505,7 @@ export class Effects {
         if (Z.halo) { Z.halo.position.set(Z.x, oy, Z.z); Z.halo.rotation.set(1.1 + 0.3 * Math.sin(Z.t * 2.1), Z.t * 2.4, 0); Z.halo.scale.setScalar(0.8 + 0.12 * Math.sin(Z.t * 7)); Z.halo.material.opacity = 0.45 * Math.min(1, (Z.dur - Z.t) * 3); } }
       const on = rate => Math.random() < rate * dt * Z.r, pt = () => { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * Z.r; return [Z.x + Math.cos(a) * d, Z.z + Math.sin(a) * d]; };
       if (Z.showAt) { const show = Z.t >= Z.showAt; for (const o of [Z.mesh, Z.cloud, Z.hail]) if (o && o.visible !== show) { o.visible = show; if (show && Z.k === 'trap') this.frost.decal({ x: Z.x, z: Z.z }, 1.2, 1.5);
-        if (show && Z.k === 'blizzard' && DARK && !Z.opened) { Z.opened = 1; this.frost.wave({ x: Z.x, z: Z.z }, Z.r, 0.6); if (!Z.fo) this.frost.spikes({ x: Z.x, z: Z.z }, Z.r * 0.95, 8, 1, Math.max(1.5, Z.dur - Z.t)); Z.cloud?.userData.flash?.(); } } }   // the storm opens (24 Nov 2026): a gust of frost rolls out over the ground and a ring of ice crystals grows at its edge for as long as it rages (not round one that moves with its archer)
+        if (show && Z.k === 'blizzard' && DARK && !Z.opened) { Z.opened = 1; this.earth.vfx?.blast({ x: Z.x, z: Z.z }, Z.r, 'blizzard'); if (!Z.fo) this.kickNear?.(Z.x, Z.z, 0.35); this.frost.wave({ x: Z.x, z: Z.z }, Z.r, 0.6); if (!Z.fo) this.frost.spikes({ x: Z.x, z: Z.z }, Z.r * 0.95, 8, 1, Math.max(1.5, Z.dur - Z.t)); Z.cloud?.userData.flash?.(); } } }   // the storm opens (24 Nov 2026): a gust of frost rolls out over the ground and a ring of ice crystals grows at its edge for as long as it rages (not round one that moves with its archer)
       const fade = Math.max(0, Math.min(1, (Z.t - Z.showAt) * 1.5, (Z.dur - Z.t) * 1.5));
       Z.mesh?.userData.tick?.(Z.t, dt); Z.cloud?.userData.tick(Z.t, fade); Z.hail?.userData.tick(dt, fade);
       if (Z.mesh?.material?.opacity != null && Z.k !== 'rod') Z.mesh.material.opacity = Math.min(1, Z.t * 3, (Z.dur - Z.t) * 2) * (Z.k === 'fire' ? 0.55 : Z.k === 'gas' ? 0.28 : 0.35);

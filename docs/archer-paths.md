@@ -213,3 +213,6 @@ Every learned skill can hold up to two skill gems: twelve that tune it (Brutalit
 
 ## Poison effects (8 Dec 2026)
 In Dark fantasy the poison skills draw with the warrior's particle kit: acid splashes off the hits, green smoke rolling over the ground, a dripping cloud over Toxic Rain, a lasting gas cloud and Plague Swarm's circling flies ([effects.md](design/effects.md)).
+
+## Fire, frost and lightning effects (8 Dec 2026)
+In Dark fantasy the element hits and the big skills get the warrior's particle kit on top of their own effects: embers and soot, ice chips and cold mist, or blue-white sparks where an arrow lands; soot and embers over a molten crack under Meteor Arrow; a burst of flame where Phoenix Arrow ends; cold mist rolling out of Frost Nova and Blizzard; sparks thrown off Ball Lightning's burst. The big ones punch the camera (Meteor Arrow, Frost Nova, Phoenix Arrow, Ball Lightning, Blizzard). See [effects.md](design/effects.md).

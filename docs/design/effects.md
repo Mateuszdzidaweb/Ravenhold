@@ -108,3 +108,8 @@ Visual effects: skills and their elements, the town portal, day and night. Part 
   - Leeching Venom: `rally(pos, 'leech')`, sick mist driven out, green motes rising round him, acid thrown up, on his focus (0.33 s).
   - Timing: the archer's arrows already leave on the release frame (the clips are rescaled to it, 220 ms).
   - Checked in the test browser: 30 of each at an empty spot left the geometries and textures as they were (481 → 481, 313 → 313).
+- **The archer's fire, frost and lightning (8 Dec 2026, the same request, stage three; Dark fantasy only):** the kit's particles go on top of `fire.js`, `frost.js` and `lightning.js`, which stay as they were:
+  - `elem(pos, dir, el, heavy)` where an element arrow (or a chain, a fork) hits: embers sprayed on along the shot with soot (fire), glints, ice chips and cold mist (frost), fast blue-white sparks (lightning), and a flare. Called from `Effects.impact` and the burning arrow's landing.
+  - `blast(pos, r, kind)`, the big ones: Meteor Arrow (soot rolling out, sparks, embers, a molten crack), Phoenix Arrow at the end of its flight, Frost Nova and Blizzard's opening (cold mist rolling out, glints, rising motes), Ball Lightning's burst (sparks, motes). No flat ring: from the game's camera it read as a sticker.
+  - Camera kicks: Meteor Arrow 0.7 (0.35 for a Shower gem's later ones), Frost Nova 0.6, Phoenix Arrow 0.45, your own. Ball Lightning 0.4 and Blizzard 0.35 are zones with no owner known, so they kick when they burst within 12 m of you (`fx.kickNear`, main.js).
+  - Checked in the test browser: 30 of each at an empty spot, then 4.5 s: geometries and textures 478 → 481, 308 → 308 (fire run; the frost and lightning runs +1 / +3 and +1 / +1, nothing held: no lava or moving systems left).

@@ -18,6 +18,9 @@
 //   miasma(pos, r, kind)    poison bursting over the ground: a ring of green smoke rolling out, acid thrown up, spores, a soft ring
 //   cloud(pos, r, dur, y, drips)  a lasting cloud (Gas Arrow's on the ground, Toxic Rain's in the sky, dripping): returns stop()
 //   flies(obj, dur)         Plague Swarm's flies circling round obj (its zone: x, z read every frame): returns stop()
+// and the archer's fire, frost and lightning (8 Dec 2026, the same request; on top of fire.js, frost.js and lightning.js, which stay):
+//   elem(pos, dir, el, heavy)  an element arrow landing: embers and soot, ice chips and cold mist, or blue-white sparks, and a flare. ELEM_K
+//   blast(pos, r, kind)     a big one on the ground: smoke or mist rolling out, sparks or glints, motes rising, a ring. Kinds: BLAST_K
 // Performance: every system is built once (a few of each kind, pooled and restarted per use) in one BatchedRenderer; the textures
 // are painted at load (canvas, no filters); a crack decal's material is per use (its uniforms), the program kept alive by a keeper.
 // No lights. Per-use settings (counts, speeds, sizes) are swapped on the pooled systems, not rebuilt.
@@ -134,7 +137,22 @@ const VENOM_K = { venom: { drops: [48, [2.5, 6]], mist: 6, spores: 14, flare: 1.
 const MIASMA_K = { gas: { smoke: [26, [2.5, 5]], drops: 26, spores: 22, ring: 0.45 }, rain: { smoke: [10, [1, 2.5]], drops: 24, spores: 10, ring: 0.42 }, small: { smoke: [12, [1.5, 3]], drops: 16, spores: 14, ring: 0.5 } };
 const MIST = [new QV4(0.2, 0.28, 0.07, 0.6), new QV4(0.3, 0.38, 0.11, 0.5)], ACID = c4(0.55, 1.0, 0.2, 1);
 RALLY_K.leech = { motes: [[0.55, 1.0, 0.25], 45, 1.2], dust: [14, MIST], ring: [1.3, [0.35, 0.6, 0.1]], burst: [30, [0.6, 1.0, 0.25]] };   // Leeching Venom
-const AIM = new THREE.Vector3();
+// fire, frost, lightning: an arrow's hit by element: sparks [count, speed, colour], flare [size, colour], drops [count, colour] (soot, ice chips) or null, puff [count, colours] or null
+const COLD = [new QV4(0.5, 0.58, 0.66, 0.55), new QV4(0.68, 0.76, 0.84, 0.45)];
+const ELEM_K = {
+  fire:      { sparks: [34, [3, 9], [1.45, 0.55, 0.14]], flare: [1.1, [0.9, 0.32, 0.06]], drops: [8, [0.09, 0.07, 0.06]], puff: [3, SOOT] },
+  frost:     { sparks: [26, [3, 8], [0.7, 0.92, 1.4]], flare: [0.9, [0.3, 0.5, 0.8]], drops: [18, [0.72, 0.86, 1.0]], puff: [4, COLD] },
+  lightning: { sparks: [40, [7, 15], [0.85, 0.95, 1.6]], flare: [1.2, [0.4, 0.5, 1.0]], drops: null, puff: null },
+};
+// the big ones on the ground: smoke [count, speed, colours] or null, sparks [count, speed, colour], motes [colour, per second, seconds], ring [size × r, colour] or null (none: flat rings read as stickers), lava [seconds, size × r] or null
+const BLAST_K = {
+  meteor:   { smoke: [20, [4, 9], SOOT], sparks: [90, [7, 16], [1.45, 0.55, 0.14]], motes: [[1.3, 0.45, 0.1], 60, 1.2], ring: null, lava: [2.8, 1.8] },
+  phoenix:  { smoke: [8, [2, 5], SOOT], sparks: [60, [5, 12], [1.45, 0.6, 0.16]], motes: [[1.3, 0.5, 0.12], 45, 0.8], ring: null, lava: null },
+  nova:     { smoke: [22, [5, 10], COLD], sparks: [70, [5, 12], [0.7, 0.92, 1.4]], motes: [[0.75, 0.9, 1.2], 40, 0.9], ring: null, lava: null },
+  blizzard: { smoke: [18, [4, 8], COLD], sparks: [30, [3, 7], [0.75, 0.92, 1.3]], motes: [[0.8, 0.9, 1.1], 30, 1.0], ring: null, lava: null },
+  orb:      { smoke: null, sparks: [90, [8, 18], [0.85, 0.95, 1.6]], motes: [[0.7, 0.8, 1.4], 40, 0.6], ring: null, lava: null },
+};
+const AIM = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0);
 
 export class QuakeVFX {
   constructor(scene) {
@@ -144,6 +162,7 @@ export class QuakeVFX {
     this.mats = { smoke: M(this.tex.smoke, false), spark: M(this.tex.dot, true), ring: M(this.tex.ring, true), grit: M(this.tex.dot, false) };
     this.pools = { impact: [0, 1, 2, 3, 4].map(() => this.makeImpact()), line: [0, 1, 2].map(() => this.makeLine()), roar: [this.makeRoar()], wave: [0, 1].map(() => this.makeWave()), trail: [0, 1].map(() => this.makeTrail()),
       strike: [0, 1, 2].map(() => this.makeStrike()), arc: [0, 1].map(() => this.makeArc()), spin: [this.makeSpin()], rally: [0, 1].map(() => this.makeRally()), track: [this.makeTrack()],
+      elem: [0, 1, 2, 3].map(() => this.makeStrike()), blast: [0, 1].map(() => this.makeBlast()),
       venom: [0, 1, 2].map(() => this.makeVenom()), miasma: [0, 1, 2].map(() => this.makeMiasma()), cloud: [0, 1, 2].map(() => this.makeCloud()), flies: [0, 1].map(() => this.makeFlies()) };
     this.turn = {}; this.moving = []; this.lava = []; this.time = 0;
     this.lavaGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); this.runGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
@@ -359,6 +378,32 @@ export class QuakeVFX {
   flies(obj, dur) {
     const ps = this.take('flies'); this.place(ps, obj.x, 1.0, obj.z); ps.emissionOverTime = cv(120); this.go(ps);
     const M = { S: { ps }, pos: obj, t: 0, dur, kind: 'flies' }; this.moving.push(M); return () => { M.t = M.dur; };
+  }
+
+  // ---- the archer's fire, frost and lightning (8 Dec 2026)
+  makeBlast() {   // as an impact, but colours taken per use (sparks fade, no orange tint), and motes for the embers
+    const B = this.makeImpact(); B.sparks.behaviors[1] = new ColorOverLife(fade(1)); return B;
+  }
+  // an element arrow landing at `pos`, the shot along `dir` (unit; null: straight up)
+  elem(pos, dir, el, heavy = false) {
+    const P = ELEM_K[el]; if (!P) return; const S = this.take('elem'), k = heavy ? 1.5 : 1, d = dir || UPV;
+    AIM.set(pos.x + d.x, pos.y + 0.45, pos.z + d.z);
+    for (const ps of [S.sparks, S.drops]) { ps.emitter.position.copy(pos); ps.emitter.lookAt(AIM); ps.emitter.updateMatrixWorld(true); }
+    this.place(S.flare, pos.x, pos.y, pos.z); this.place(S.puff, pos.x, Math.max(0.3, pos.y - 0.3), pos.z);
+    S.sparks.emissionBursts = burst(Math.round(P.sparks[0] * k)); S.sparks.startSpeed = iv(...P.sparks[1]); S.sparks.startColor = c4(...P.sparks[2], 1);
+    S.flare.startSize = cv(P.flare[0] * (heavy ? 1.3 : 1)); S.flare.startColor = c4(...P.flare[1], 1); this.go(S.sparks, S.flare);
+    if (P.drops) { S.drops.emissionBursts = burst(Math.round(P.drops[0] * k)); S.drops.startColor = c4(...P.drops[1], 1); this.go(S.drops); }
+    if (P.puff) { S.puff.emissionBursts = burst(Math.round(P.puff[0] * k)); S.puff.startColor = new ColorRange(...P.puff[1]); this.go(S.puff); }
+  }
+  // a big fire, frost or lightning blow on the ground at `pos`, `r` m across (y: the sparks' height)
+  blast(pos, r, kind, y = 0.25) {
+    const P = BLAST_K[kind], S = this.take('blast'), k = r / 4;
+    this.place(S.smoke, pos.x, 0.4, pos.z); this.place(S.sparks, pos.x, y, pos.z); this.place(S.embers, pos.x, 0.25, pos.z); this.place(S.ring, pos.x, 0.08, pos.z);
+    if (P.smoke) { const [n, sp, col] = P.smoke; S.smoke.emissionBursts = burst(Math.round(n * Math.max(0.6, k))); S.smoke.startSpeed = iv(sp[0] * k, sp[1] * k); S.smoke.startSize = iv(1.3, 2.2); S.smoke.startColor = new ColorRange(...col); S.smoke.emitterShape.radius = Math.max(0.6, r * 0.24); this.go(S.smoke); }
+    S.sparks.emissionBursts = burst(P.sparks[0]); S.sparks.startSpeed = iv(...P.sparks[1]); S.sparks.startColor = c4(...P.sparks[2], 1);
+    S.embers.emitterShape.radius = r * 0.8; S.embers.startColor = c4(...P.motes[0], 1); S.embers.emissionOverTime = cv(P.motes[1]); S.embers.duration = P.motes[2];
+    this.go(S.sparks, S.embers); if (P.ring) { S.ring.startSize = cv(r * P.ring[0]); S.ring.startColor = c4(...P.ring[1], 0.6); this.go(S.ring); }
+    if (P.lava) { const m = new THREE.Mesh(this.lavaGeo, this.lavaMat(this.tex.crack, 0, 1)); m.position.set(pos.x, 0.05 + Math.random() * 0.004, pos.z); m.rotation.y = Math.random() * 6.28; m.scale.setScalar(r * P.lava[1]); this.addLava(m, P.lava[0], 0.12); }
   }
 
   update(dt) {

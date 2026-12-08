@@ -234,7 +234,8 @@ const T = makeTextures(THEME.tex);
 const world = buildWorld(T, shared);
 (scene.userData.noAO ||= []).push(...(world.noAO || []));
 scene.add(world.town, world.tavern, world.home);
-const fx = new Effects(scene, T); fx.camera = camera; fx.posOf = id => ents.get(id);   // fire.js turns its flames to face it; posOf: a zone that follows someone (a Mantle gem's Blizzard)
+const fx = new Effects(scene, T); fx.camera = camera; fx.posOf = id => ents.get(id);
+fx.kickNear = (x, z, k) => { const m = ents.get(myId); if (m && (m.x - x) ** 2 + (m.z - z) ** 2 < 144) kick = Math.max(kick, k); };   // a big burst within 12 m punches the camera (Ball Lightning, Blizzard: zones, no owner known)   // fire.js turns its flames to face it; posOf: a zone that follows someone (a Mantle gem's Blizzard)
 initCombatFeel(game);   // stuck arrows and blood on the ground (src/game/combat-feel.js)
 setChestFx(fx);   // chests' motes
 const emitters = [...world.emitters];
