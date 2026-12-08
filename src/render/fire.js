@@ -24,30 +24,37 @@ uniform vec3 uRight; varying vec2 vUv; varying vec3 vA;
 void main(){
   vUv = uv; vA = vec3(iAge, iSize.z);
   float grow = smoothstep(0.0, 0.18, iAge.x);
-  vec2 s = iSize.xy * vec2(mix(0.55, 1.0, grow), grow * mix(1.0, 0.45, iAge.x));
+  vec2 s = iSize.xy * vec2(1.35 * mix(0.55, 1.0, grow), 1.15 * grow * mix(1.0, 0.5, iAge.x));   // (FLAME_W: a little wider and taller than asked, the fire inside the card is narrower)
   vec3 wp = iPos + uRight * (position.x * s.x) + vec3(0.0, position.y * s.y, 0.0);
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`;
+// (9 Dec 2026, the user: the fire didn't look good) each card is now a small body of fire, not one teardrop: noise warped by
+// noise (fbm, three octaves) rising through a soft column, breaking into several tongues that split and rejoin; a white-yellow
+// core low in the middle, orange, then deep red at the edges and tips. Cards are drawn a little wider (FLAME_W, in FLAME_VERT) for the tongues.
 const FLAME_FRAG = `
 uniform float uTime; varying vec2 vUv; varying vec3 vA;
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
+float fbm(vec2 p){ float s = 0.5 * n(p); p = p * 2.03 + vec2(1.7, 9.2); s += 0.25 * n(p); p = p * 2.01 + vec2(8.3, 2.8); return s + 0.125 * n(p); }   // 0 to 0.875
 void main(){
-  float age = vA.x, seed = vA.y, hot = vA.z, t = uTime * 2.2 + seed * 31.0;
+  float age = vA.x, seed = vA.y, hot = vA.z, t = uTime * 1.7 + seed * 31.0;
   float y = vUv.y, x = (vUv.x - 0.5) * 2.0;
-  float n1 = n(vec2(vUv.x * 3.0 + seed * 7.0, y * 2.2 - t * 1.4)), n2 = n(vec2(vUv.x * 7.0 - seed * 3.0, y * 5.0 - t * 2.6));
-  float q = n1 * 0.65 + n2 * 0.35;
-  float width = 1.3 * pow(y, 0.45) * pow(max(1.0 - y, 0.0), 0.9);   // round at the bottom, drawn out to a tip
-  float edge = width - abs(x + (n1 - 0.5) * 0.7 * y) + (q - 0.5) * 0.55 * (0.35 + y);   // swaying more the higher it goes
-  float a = smoothstep(0.0, 0.4, edge) * smoothstep(0.1, 0.35, q + 0.6 - y) * (1.0 - smoothstep(0.65, 1.0, age));   // ragged tongues at the top
+  vec2 p = vec2(vUv.x * 2.4 + seed * 5.0, y * 1.7 - t);
+  vec2 w = vec2(fbm(p + vec2(0.0, t * 0.35)), fbm(p * 1.3 + vec2(5.2, 1.3)));   // the warp: tongues sway and curl
+  float f = fbm(p * 1.5 + (w - 0.44) * 1.8 + vec2(0.0, -t * 0.6));
+  float sway = (w.x - 0.44) * 0.9 * y;
+  float col0 = 1.0 - abs(x + sway) / (0.08 + 0.95 * pow(max(1.0 - y, 0.0), 0.75) * smoothstep(0.0, 0.1, y));   // the column: round at the foot, narrowing to the tips
+  float d = col0 * 0.85 + (f - 0.42) * 1.9 - y * 0.75;   // how much fire is here
+  float a = smoothstep(0.0, 0.22, d) * (1.0 - smoothstep(0.55, 1.0, age));
   if (a < 0.01) discard;
-  float heat = clamp(clamp(edge / max(width, 0.05), 0.0, 1.0) * (1.0 - y * 0.7) * 0.9 + hot * 0.2, 0.0, 1.0);   // hottest in the middle, low down
+  float heat = clamp(d * 1.05 * (1.0 - y * 0.6) + hot * 0.2 - age * 0.35, 0.0, 1.0);
   // linear light: the screen conversion lifts these a lot (0.12 green reads as a deep orange)
-  vec3 col = mix(vec3(0.22, 0.008, 0.0), vec3(0.85, 0.11, 0.006), smoothstep(0.0, 0.35, heat));
-  col = mix(col, vec3(1.0, 0.3, 0.03), smoothstep(0.4, 0.75, heat));
-  col = mix(col, vec3(1.0, 0.6, 0.2), smoothstep(0.85, 1.0, heat));
-  gl_FragColor = vec4(col * (0.7 + heat * 0.8), a * 0.85);
+  vec3 col = mix(vec3(0.16, 0.006, 0.0), vec3(0.75, 0.09, 0.005), smoothstep(0.0, 0.3, heat));
+  col = mix(col, vec3(1.0, 0.28, 0.025), smoothstep(0.3, 0.6, heat));
+  col = mix(col, vec3(1.0, 0.55, 0.15), smoothstep(0.6, 0.85, heat));
+  col = mix(col, vec3(1.0, 0.82, 0.5), smoothstep(0.88, 1.0, heat));
+  gl_FragColor = vec4(col * (0.42 + heat * 0.6), a * 0.65);   // (additive: many overlap, so each is kept dim or a big fire burns out white)
 }`;
 
 // ---- the fireball shader: a lumpy, boiling sphere that burns out from the edge
