@@ -547,7 +547,7 @@ export class Effects {
   }
   // a status taking hold: a short burst in the element's colour
   statusBurst(p, k) {
-    if (k === 'mark' && DARK) this.light.markBurst(p, null);
+    if (k === 'mark' && DARK) { this.light.markBurst(p, null); this.earth.vfx?.rally({ x: p.x, z: p.z }, 'mark'); }   // (9 Dec 2026: the kit's sparks and charge rising off it)
     else if (k === 'mark') { this.shock(new THREE.Vector3(p.x, 0, p.z), 1.6, 0x8aa4ff); for (let i = 0; i < 14; i++) this.add.spawn(p.x, 2.2, p.z, R(-1, 1), R(0, 1), R(-1, 1), R(0.2, 0.4), 0.1, 0.02, [0.85, 0.9, 1, 1], [0.5, 0.6, 1, 0]); }
     else if (k === 'ign') { for (let i = 0; i < 16; i++) this.add.spawn(p.x + R(-0.2, 0.2), p.y + R(-0.3, 0.3), p.z + R(-0.2, 0.2), R(-0.6, 0.6), R(0.8, 2.2), R(-0.6, 0.6), R(0.3, 0.6), R(0.2, 0.35), 0.04, [1, 0.62, 0.22, 0.9], [0.9, 0.15, 0.02, 0]); }
     else if (k === 'chill') { for (let i = 0; i < 14; i++) this.norm.spawn(p.x + R(-0.3, 0.3), p.y + R(-0.4, 0.4), p.z + R(-0.3, 0.3), R(-0.4, 0.4), R(-0.2, 0.4), R(-0.4, 0.4), R(0.5, 0.9), 0.12, 0.3, [0.82, 0.88, 0.9, 0.7], [0.75, 0.84, 0.88, 0]); }

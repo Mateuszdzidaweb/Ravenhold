@@ -216,3 +216,6 @@ In Dark fantasy the poison skills draw with the warrior's particle kit: acid spl
 
 ## Fire, frost and lightning effects (8 Dec 2026)
 In Dark fantasy the element hits and the big skills get the warrior's particle kit on top of their own effects: embers and soot, ice chips and cold mist, or blue-white sparks where an arrow lands; soot and embers over a molten crack under Meteor Arrow; a burst of flame where Phoenix Arrow ends; cold mist rolling out of Frost Nova and Blizzard; sparks thrown off Ball Lightning's burst. The big ones punch the camera (Meteor Arrow, Frost Nova, Phoenix Arrow, Ball Lightning, Blizzard). See [effects.md](design/effects.md).
+
+## Cast effects for the buffs and mid-tier skills (9 Dec 2026)
+In Dark fantasy the warrior's particle kit also goes on Kindle (embers and sparks round him), Frost Ward (cold mist and glints, no flat ring), Stormcaller (sparks and dust where the bolt strikes him), Conductive Mark (sparks rising off the marked enemy), Flame Vault's take-off (soot and embers), Storm Rod's landing (a burst of sparks) and Frost Trap's landing (cold mist and ice chips), each with a small camera kick for your own casts. Details in `docs/design/effects.md`.

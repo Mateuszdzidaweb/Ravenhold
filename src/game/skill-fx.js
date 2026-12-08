@@ -198,7 +198,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       if (A.zone?.k === 'trap' && game.DARK && el === 'frost') {   // Frost Trap: crouch and throw the iron ring along the ground; it lands with a clank and a crack of frost
         if (!v.c.skill?.('trap')) bowAnim();
         if (near) { game.snd.play('icecast', v, { gain: 0.5, rate: 1.2 }); setTimeout(() => { if (v.zone !== game.myZone) return; game.fx.frost.throwTrap(game.handPos(v), at.clone().setY(0.05), 0.42);
-          setTimeout(() => { if (v.zone !== game.myZone) return; game.snd.play('thunk', at, { gain: 0.7 }); game.snd.play('icecrack', at, { gain: 0.5, rate: 1.4 }); }, 420); }, 300); }
+          setTimeout(() => { if (v.zone !== game.myZone) return; game.snd.play('thunk', at, { gain: 0.7 }); game.snd.play('icecrack', at, { gain: 0.5, rate: 1.4 }); VFX()?.blast(at, 1.6, 'trap', 0.2); VFX()?.elem(at.clone().setY(0.2), null, 'frost', false); kickIf(mine, 0.15); }, 420); }, 300); }
       } else if (A.zone?.k === 'blizzard' && game.DARK && el === 'frost') {   // Blizzard: both arms hurl an orb of ice at the sky; it bursts into the storm cloud
         // (made more of 24 Nov 2026, the user: a nicer animation and effect) the cold gathers between his hands as he winds up, snow spirals up
         // round him, a puff of cold is thrown up with the orb, and the orb bursts into a crown of crystals in the sky as the cloud forms; the
@@ -213,24 +213,24 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         if (!v.c.skill?.('rod')) bowAnim();
         if (near) { game.fx.light.charge(rhand(), 0.3, 0.8);
           setTimeout(() => { if (v.zone !== game.myZone) return; game.fx.light.throwRod(rhand(), at.clone().setY(0.8), 0.42, () => { if (v.zone !== game.myZone) return;
-            game.snd.play('thunder', at, { gain: 0.65, rate: 1.3, far: 45 }); game.snd.play('zap', at, { gain: 0.6 }); if (mine) game.shake = Math.max(game.shake, 0.3); }); }, 320); }
+            game.snd.play('thunder', at, { gain: 0.65, rate: 1.3, far: 45 }); game.snd.play('zap', at, { gain: 0.6 }); VFX()?.blast(at, 2.4, 'rod', 0.5); if (mine) game.shake = Math.max(game.shake, 0.3); kickIf(mine, 0.3); }); }, 320); }
       } else { if (A.zone?.k === 'trap') bowAnim(); else anim('rain'); fly(at.clone().setY(0.2), true); }   // a trap is shot into the ground; the rest called down from the sky
       break;
     case 'buff': if (game.DARK && el === 'frost') {   // Frost Ward: arms flung out, a dome of frost closing over him and crystals rising round his feet; the coat of ice itself is drawn on the archer (meshy-hero setWard)
-        if (!v.c.skill?.('ward')) anim('focus'); game.fx.aura(here, col);
+        if (!v.c.skill?.('ward')) anim('focus'); if (!VFX()) game.fx.aura(here, col);   // (with the kit, 9 Dec 2026: its mist and glints instead of the aura's flat white ring)
         if (near) { game.snd.play('icecast', v, { gain: 0.7 }); game.fx.frost.charge(game.headPos(v, 1.1), 0.35);
-          setTimeout(() => { if (v.zone !== game.myZone) return; const c = game.headPos(v, 0); game.fx.frost.dome(c, 1.35, 0.8, false); game.fx.frost.spikes(c, 1.1, 8, 1, 1.4); game.fx.frost.decal(c, 1.5, 2); game.snd.play('freeze', v, { gain: 0.55, rate: 1.1 }); }, 330); }
+          setTimeout(() => { if (v.zone !== game.myZone) return; const c = game.headPos(v, 0); game.fx.frost.dome(c, 1.35, 0.8, false); game.fx.frost.spikes(c, 1.1, 8, 1, 1.4); game.fx.frost.decal(c, 1.5, 2); VFX()?.rally(c, 'ward'); game.snd.play('freeze', v, { gain: 0.55, rate: 1.1 }); kickIf(mine, 0.2); }, 330); }
         break; }
       if (LIGHT) {   // Stormcaller: power gathering in his raised hand, then a bolt from the sky into it, down through him into the ground
         if (!v.c.skill?.('storm')) anim('focus');
         if (near) { setTimeout(() => { if (v.zone === game.myZone) game.fx.light.charge(rhand(), 0.28, 1.3); }, 180);
-          setTimeout(() => { if (v.zone !== game.myZone) return; const h = rhand(); if (h.y < 1.7) h.set(v.x, 2.2, v.z); game.fx.light.called(h, game.headPos(v, 0));
+          setTimeout(() => { if (v.zone !== game.myZone) return; const h = rhand(); if (h.y < 1.7) h.set(v.x, 2.2, v.z); game.fx.light.called(h, game.headPos(v, 0)); VFX()?.rally(game.headPos(v, 0), 'storm'); kickIf(mine, 0.4);
             game.snd.play('thunder', v, { gain: 0.9, far: 50 }); game.snd.play('zap', v, { gain: 0.6, rate: 0.9 }); if (mine) game.shake = Math.max(game.shake, 0.35); }, 500); }
         break; }
       if (el === 'poison' && VFX()) { anim('focus'); if (near) setTimeout(() => { if (v.zone === game.myZone) VFX().rally(game.headPos(v, 0), 'leech'); }, 330); break; }   // Leeching Venom (Dark, 8 Dec 2026): sick mist driven out, green motes rising round him, acid thrown up
-      anim('focus'); if (FIRE) { if (near) game.fx.fire.pillar(here); break; }   // Kindle: a pillar of fire; the sigil at his feet comes with the buff
+      anim('focus'); if (FIRE) { if (near) { game.fx.fire.pillar(here); const h = here.clone(); setTimeout(() => { if (v.zone === game.myZone) VFX()?.rally(h, 'kindle'); }, 120); } kickIf(mine, 0.25); break; }   // (Dark, 9 Dec 2026: the kit's embers and sparks)   // Kindle: a pillar of fire; the sigil at his feet comes with the buff
       game.fx.aura(here, col); break;
-    case 'vault': v.c.skill?.('leap'); if (FIRE) { if (near) { game.fx.fire.launch(here); if (e.comet) { const F = game.fx.fire; F._run(null, 0.55, () => { if (v.zone === game.myZone) F.trail(game.headPos(v, 0.9)); }); F.embers({ x: here.x, y: 0.5, z: here.z }, 20, 3, 4); } } break; }   // a Comet gem (24 Nov 2026): he trails flame through the leap, embers off the launch
+    case 'vault': v.c.skill?.('leap'); if (FIRE) { kickIf(mine, 0.25); if (near) { game.fx.fire.launch(here); VFX()?.blast(here, 1.8, 'vault', 0.3); if (e.comet) { const F = game.fx.fire; F._run(null, 0.55, () => { if (v.zone === game.myZone) F.trail(game.headPos(v, 0.9)); }); F.embers({ x: here.x, y: 0.5, z: here.z }, 20, 3, 4); } } break; }   // a Comet gem (24 Nov 2026): he trails flame through the leap, embers off the launch
       game.fx.boom(here, col); break; // the fire left behind comes as a zone
     case 'swarm': anim('power'); if (t) { const to = game.headPos(t, 1.0).clone(); fly(to, true, () => { if (v.zone !== game.myZone) return; game.fx.swarmBurst(to); game.snd.play('poison', t, { gain: 0.7, rate: 0.6 }); }); } break;   // Plague Swarm (24 Nov 2026): the arrow carries the swarm to its prey and bursts into flies on it (the swarm itself is a zone, effects.js)
     case 'orb': if (LIGHT) { if (!v.c.skill?.('orb')) anim('power');   // Ball Lightning: it gathers between his hands and he pushes it off (the orb: a zone, lightning.js, gathering for 0.45 s)

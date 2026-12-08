@@ -21,6 +21,7 @@
 // and the archer's fire, frost and lightning (8 Dec 2026, the same request; on top of fire.js, frost.js and lightning.js, which stay):
 //   elem(pos, dir, el, heavy)  an element arrow landing: embers and soot, ice chips and cold mist, or blue-white sparks, and a flare. ELEM_K
 //   blast(pos, r, kind)     a big one on the ground: smoke or mist rolling out, sparks or glints, motes rising, a ring. Kinds: BLAST_K
+// and the archer's other casts (9 Dec 2026): rally kinds kindle, ward, storm, mark; blast kinds vault, rod, trap
 // Performance: every system is built once (a few of each kind, pooled and restarted per use) in one BatchedRenderer; the textures
 // are painted at load (canvas, no filters); a crack decal's material is per use (its uniforms), the program kept alive by a keeper.
 // No lights. Per-use settings (counts, speeds, sizes) are swapped on the pooled systems, not rebuilt.
@@ -151,7 +152,16 @@ const BLAST_K = {
   nova:     { smoke: [22, [5, 10], COLD], sparks: [70, [5, 12], [0.7, 0.92, 1.4]], motes: [[0.75, 0.9, 1.2], 40, 0.9], ring: null, lava: null },
   blizzard: { smoke: [18, [4, 8], COLD], sparks: [30, [3, 7], [0.75, 0.92, 1.3]], motes: [[0.8, 0.9, 1.1], 30, 1.0], ring: null, lava: null },
   orb:      { smoke: null, sparks: [90, [8, 18], [0.85, 0.95, 1.6]], motes: [[0.7, 0.8, 1.4], 40, 0.6], ring: null, lava: null },
+  // the archer's mid-tier casts (9 Dec 2026, the user: cast effects for the plainer skills): Flame Vault's take-off, Storm Rod and Frost Trap landing
+  vault:    { smoke: [10, [2, 5], SOOT], sparks: [40, [4, 10], [1.45, 0.55, 0.14]], motes: [[1.3, 0.45, 0.1], 40, 0.5], ring: null, lava: null },
+  rod:      { smoke: [6, [1.5, 3.5], DUST], sparks: [70, [7, 16], [0.85, 0.95, 1.6]], motes: [[0.7, 0.8, 1.4], 30, 0.8], ring: null, lava: null },
+  trap:     { smoke: [8, [1.5, 3.5], COLD], sparks: [26, [3, 7], [0.7, 0.92, 1.4]], motes: [[0.75, 0.9, 1.2], 20, 0.6], ring: null, lava: null },
 };
+// the archer's buffs and Conductive Mark as rallies (9 Dec 2026; ring null: flat rings read as stickers)
+RALLY_K.kindle = { motes: [[1.4, 0.5, 0.12], 70, 1.2], dust: [12, SOOT], ring: null, burst: [46, [1.45, 0.6, 0.16]] };   // Kindle: embers rising round him, soot, sparks thrown up
+RALLY_K.ward = { motes: [[0.75, 0.9, 1.25], 40, 1.0], dust: [14, COLD], ring: null, burst: [34, [0.8, 0.95, 1.35]] };      // Frost Ward: cold mist driven out, glints rising
+RALLY_K.storm = { motes: [[0.7, 0.8, 1.5], 55, 1.0], dust: [10, DUST], ring: null, burst: [60, [0.85, 0.95, 1.6]] };      // Stormcaller: the bolt's sparks and dust, charge rising off him
+RALLY_K.mark = { motes: [[0.6, 0.7, 1.4], 30, 0.8], dust: null, ring: null, burst: [24, [0.85, 0.95, 1.6]] };             // Conductive Mark: sparks and charge rising off the marked enemy
 const AIM = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0);
 
 export class QuakeVFX {
@@ -312,7 +322,7 @@ export class QuakeVFX {
     const P = RALLY_K[kind], S = this.take('rally');
     this.place(S.dust, pos.x, 0.3, pos.z); this.place(S.motes, pos.x, 0.2, pos.z); this.place(S.ring, pos.x, 0.08, pos.z); this.place(S.burst, pos.x, 1.0, pos.z);
     S.motes.startColor = c4(...P.motes[0], 1); S.motes.emissionOverTime = cv(P.motes[1]); S.motes.duration = P.motes[2];
-    S.ring.startSize = cv(P.ring[0]); S.ring.startColor = c4(...P.ring[1], 0.7); this.go(S.motes, S.ring);
+    this.go(S.motes); if (P.ring) { S.ring.startSize = cv(P.ring[0]); S.ring.startColor = c4(...P.ring[1], 0.7); this.go(S.ring); }
     if (P.dust) { S.dust.emissionBursts = burst(P.dust[0]); S.dust.startColor = new ColorRange(...P.dust[1]); this.go(S.dust); }
     if (P.burst[0]) { S.burst.emissionBursts = burst(P.burst[0]); S.burst.startColor = c4(...P.burst[1], 1); this.go(S.burst); }
   }
