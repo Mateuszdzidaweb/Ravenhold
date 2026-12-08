@@ -99,6 +99,7 @@ export const WALL_THICK = 1.4;
 export const WALL_HEIGHT = 4.2;
 export const TOWERS = [
   { x: 34, z: -34, r: 2.6 }, { x: 34, z: 34, r: 2.6 }, { x: 34, z: -5.2, r: 2.2 }, { x: 34, z: 5.2, r: 2.2 },
+  { x: -35, z: -34, r: 2.2 }, { x: -35, z: 34, r: 2.2 },   // the quay's ends (9 Dec 2026: drawn on the map before; solid now that the forests outside are open)
 ];
 export const QUAY_X = -36; // west of this is harbour water
 
@@ -200,9 +201,8 @@ export function buildGrid(zoneId) {
     rect(b.minX, QUAY_X - R - 0.01, b.minZ, PIER.minZ - R * 2 - 0.01);
     rect(b.minX, QUAY_X - R - 0.01, PIER.maxZ + R * 2 + 0.01, b.maxZ);
     rect(b.minX, PIER.minX - R * 2, PIER.minZ, PIER.maxZ);
-    // nothing walkable north/south beyond the walls on the town side
-    rect(b.minX, 34, b.minZ, -34);
-    rect(b.minX, 34, 34, b.maxZ);
+    // the forests north and south of the walls are walkable since 9 Dec 2026 (the user: make the area round the town accessible:
+    // Rookwood, Bracken Hollow, Poachers' Thicket, Thornwood in town.json); the quay-end towers close the shore past the walls' west ends
   } else if (z.cave) {   // a dungeon: solid rock except its chambers and tunnels
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) blocked[r * cols + c] = z.inside(b.minX + (c + 0.5) * CELL, b.minZ + (r + 0.5) * CELL, R) ? 0 : 1;
   } else {

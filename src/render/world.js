@@ -426,7 +426,7 @@ export function buildWorld(T, shared) {
       if (M.quay && x < -33.2 && Math.abs(z) < 33.2) return 0;   // (the quay's boardwalk)
       if (paveAt(x, z)) return 0;   // (the pavements)
       { const d = Math.hypot(x - GLACIER.mouth.x - 0.5, z - GLACIER.mouth.z); if (d < 7.5) return Math.max(0, (d - 5.5) / 2); }   // the snow round the glacier's mouth
-      if (x < 34.8 && (Math.abs(z) > 33.2 || x > 33.2) && !(x > 33 && Math.abs(z) < 3.5)) return 0; // walls
+      if (x < 34.8 && Math.abs(z) < 35.4 && (Math.abs(z) > 33.2 || x > 33.2) && !(x > 33 && Math.abs(z) < 3.5)) return 0; // walls (only their foot since 9 Dec 2026: the forests past them are open and grassed)
       const cb = sampleMask(cob, x, z); let dt = sampleMask(dirt, x, z), verge = 0;
       if (DARK) { dt *= 1 - sampleMask(strip, x, z) * 0.85; verge = Math.max(0, 1 - Math.abs(dt - 0.32) / 0.22); }   // grass on a cart track's middle, and thicker along road edges (18 Nov 2026)
       return Math.max(0, 1 - cb * 6) * Math.max(0, 1 - dt * 1.3) * (1 + verge * 0.9);
@@ -1179,8 +1179,8 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   const CARD_BUSH = DARK && !!T.bushCards, bushList = [], treeSpots = [];
   // Dark fantasy (4 Dec 2026, the user: the trees barely fitted on the screen, then were still too tall): every wild tree smaller,
   // the birches (the tallest trunks) most
-  const TREE_K = DARK ? { birch: 0.55, pine: 0.65, oak: 0.7 } : {}, EXTRA_TREES = 35;
-  const tree = (x, z, s = 1, species) => { if (CARD_BUSH && x > 36) treeSpots.push([x, z]); const sp = species || (x > 34 ? (rnd() < 0.35 ? 'pine' : rnd() < 0.3 ? 'birch' : 'oak') : (rnd() < 0.3 ? 'birch' : 'oak')); return finishOwn(makeTree(sp, x, z, s * (TREE_K[sp] ?? 1), TM)); };
+  const TREE_K = DARK ? { birch: 0.55, pine: 0.65, oak: 0.7 } : {}, EXTRA_TREES = 35, FOREST_TREES = 16;
+  const tree = (x, z, s = 1, species) => { if (CARD_BUSH && (x > 36 || Math.abs(z) > 36)) treeSpots.push([x, z]); const sp = species || (x > 34 ? (rnd() < 0.35 ? 'pine' : rnd() < 0.3 ? 'birch' : 'oak') : (rnd() < 0.3 ? 'birch' : 'oak')); return finishOwn(makeTree(sp, x, z, s * (TREE_K[sp] ?? 1), TM)); };
   const cypress = (x, z) => finishOwn(makeTree('cypress', x, z, 1, TM));
   const bush = (bt, x, z, s) => { const bb = makeTree('bush', x, z, s, TM); if (CARD_BUSH) { bushList.push([x, z, s]); return; } for (const [m, l] of bb.groups) { if (!bt.groups.has(m)) bt.groups.set(m, []); bt.groups.get(m).push(...l); } };
 
@@ -1426,9 +1426,9 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   for (let k = 0; k < 220; k++) { const [x, z] = wild(); if (!clear(x, z)) bush(tb, x, z, rr(0.8, 1.5)); }
   for (let k = 0; k < (FANT ? 30 : 110); k++) { const [x, z] = wild(); if (!clear(x, z)) tree(x, z, rr(1.0, 1.7)); }
   for (const r of REGIONS) if (r.id === 'wolfwood' || r.id === 'hills') for (let k = 0; k < (FANT ? 4 : 14); k++) { const a = rr(0, PI * 2), d = rr(r.r * 0.55, r.r * 1.3), x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d; if (!clear(x, z)) tree(x, z, rr(1.1, 1.8), 'pine'); }
-  // forest on the slopes north and south of the town walls (not walkable; seen from the walls and on the map)
-  for (let k = 0; k < (FANT ? 12 : 44); k++) { const x = rr(QUAY_X + 3, 36), z = (rnd() < 0.5 ? -1 : 1) * rr(38, WB.maxZ + 2); tree(x, z, rr(1.1, 1.8), rnd() < 0.6 ? 'pine' : undefined); }
-  for (let k = 0; k < 90; k++) { const x = rr(QUAY_X + 2, 36), z = (rnd() < 0.5 ? -1 : 1) * rr(36.5, WB.maxZ); bush(tb, x, z, rr(0.8, 1.5)); }
+  // forest north and south of the town walls (walkable since 9 Dec 2026: kept off its roads, camps and spawn points like the wilds)
+  for (let k = 0; k < (FANT ? 12 : 44); k++) { const x = rr(QUAY_X + 3, 36), z = (rnd() < 0.5 ? -1 : 1) * rr(38, WB.maxZ + 2), s = rr(1.1, 1.8), sp = rnd() < 0.6 ? 'pine' : undefined; if (!clear(x, z)) tree(x, z, s, sp); }
+  for (let k = 0; k < 90; k++) { const x = rr(QUAY_X + 2, 36), z = (rnd() < 0.5 ? -1 : 1) * rr(36.5, WB.maxZ), s = rr(0.8, 1.5); if (!clear(x, z)) bush(tb, x, z, s); }
   // a tree line just past the edge of the map, so the wilds end in forest rather than bare ground
   for (let x = 36; x < WB.maxX + 8; x += rr(6, 9)) for (const z of [WB.minZ - rr(1.5, 4), WB.maxZ + rr(1.5, 4)]) tree(x, z, rr(1.3, 1.9), 'pine');
   for (let z = WB.minZ; z < WB.maxZ; z += rr(6, 9)) if (Math.abs(z) > 4) tree(WB.maxX + rr(1.5, 4), z, rr(1.3, 1.9), 'pine');
@@ -1458,6 +1458,9 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   // so nothing built later (ferns, rocks, clutter) moves
   if (DARK) { const keepW = rs, keepN = natureState(); let es = 6203; const er = () => ((es = (es * 16807) % 2147483647) - 1) / 2147483646;
     for (let k = 0, n = 0; k < 600 && n < EXTRA_TREES; k++) { const x = 37 + er() * (WB.maxX - 38), z = WB.minZ + 1 + er() * (WB.maxZ - WB.minZ - 2);
+      if (clear(x, z) || treeSpots.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 3.5)) continue; tree(x, z, 1 + er() * 0.7); n++; }
+    // and in the forests north and south of the walls, open since 9 Dec 2026 (their own count, after the wilds', so those stay put)
+    for (let k = 0, n = 0; k < 300 && n < FOREST_TREES; k++) { const x = QUAY_X + 3 + er() * (34 - QUAY_X - 3), z = (er() < 0.5 ? -1 : 1) * (38 + er() * (WB.maxZ - 39));
       if (clear(x, z) || treeSpots.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 3.5)) continue; tree(x, z, 1 + er() * 0.7); n++; }
     rs = keepW; natureState(keepN); }
   town.add(tb.build());
