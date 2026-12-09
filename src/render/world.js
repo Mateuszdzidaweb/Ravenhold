@@ -6,9 +6,10 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { textTexture } from './textures.js';
 import { propInstance, MODELS, kitVariant, kitShader, KIT_WET } from './models.js';
 import { THEME } from '../theme.js';
+import { buildWaters } from './waters.js';
 import { makeGrass, makeTree, treeMaterials, phTreeMaterials, natureSeed, natureState, makeBushes } from './nature.js';
 import {
-  ZONES, BUILDINGS, PORTALS, WALLS, WALL_THICK, WALL_HEIGHT, TOWERS, QUAY_X, STREETS, DIRT_PATHS, PIER, PROPS, DECOR, REGIONS, ENEMY_SPAWNS, STASH, HOME_PROPS, FARM_PROPS, VENDORS,
+  ZONES, BUILDINGS, PORTALS, WALLS, inWater, WALL_THICK, WALL_HEIGHT, TOWERS, QUAY_X, STREETS, DIRT_PATHS, PIER, PROPS, DECOR, REGIONS, ENEMY_SPAWNS, STASH, HOME_PROPS, FARM_PROPS, VENDORS,
 } from '../../shared/world.js';
 import { roadSegs, roadPath, segBox, straight, onRoad as nearRoad } from '../../shared/roads.js';
 // roof and wall variants per building (5 Dec 2026, the user: roof textures and brick walls for some variation; Dark fantasy's
@@ -31,18 +32,23 @@ const KIT_VARIANT = {
   farmhouse: { roof: 'reed', plaster: 'daub', stone: 'fieldst', timber: 'weath', wood: 'weath' },
   barn: { roof: 'reed', plaster: 'barnwood', stone: 'fieldst', timber: 'weath', wood: 'weath' },
   woodhut: { roof: 'reed', plaster: 'logs', stone: 'fieldst', timber: 'weath', wood: 'weath' },
+  fishhut: { roof: 'reed', plaster: 'barnwood', stone: 'fieldst', timber: 'weath', wood: 'weath' },   // the fisherman's hut by Stillmere (9 Dec 2026)
   watchpost: { stone: 'fort', slate: 'slate2' },
 };
 
 const PI = Math.PI;
 // the props outside the town drawn by the farm block in buildWorld (9 Dec 2026), not the old switch
-const FARM_T = new Set(['field', 'fence', 'scarecrow', 'logpile', 'trough', 'hay', 'sawhorse', 'ph']);
+const FARM_T = new Set(['field', 'fence', 'scarecrow', 'logpile', 'trough', 'hay', 'sawhorse', 'ph', 'water', 'jetty', 'boat', 'ruin']);
 // ground the wild trees, bushes and scattered rocks keep off (9 Dec 2026): the buildings outside the walls, the farm's props and
 // fields, the camp and the stone circle. A skipped tree still takes its species from the world's sequence (src tree()), so the
 // trees after it stay where they were.
 const farmOff = () => { const FARM_OFF = [...BUILDINGS.filter(b => b.cx > 36).map(b => ({ x0: b.cx - b.w / 2 - 1.5, x1: b.cx + b.w / 2 + 1.5, z0: b.cz - b.d / 2 - 1.5, z1: b.cz + b.d / 2 + 1.5 })),
   ...PROPS.filter(p => p.zone === 'town' && FARM_T.has(p.type)).map(p => { const hw = (p.shape === 'c' ? p.r : p.w / 2) + 1.2, hd = (p.shape === 'c' ? p.r : p.d / 2) + 1.2; return { x0: p.x - hw, x1: p.x + hw, z0: p.z - hd, z1: p.z + hd }; })];
-  return (x, z) => x > 36 && FARM_OFF.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1); };   // (made per build: the map editor rebuilds the world)
+  // and (9 Dec 2026) the lake, the pond and the bog with their muddy shores, the fisherman's hut and the ruined shrine, wherever they are
+  const WET = PROPS.filter(p => p.zone === 'town' && p.type === 'water'), OFF2 = [...BUILDINGS.filter(b => b.cx <= 36 && Math.abs(b.cz) > 36).map(b => ({ x0: b.cx - b.w / 2 - 1.5, x1: b.cx + b.w / 2 + 1.5, z0: b.cz - b.d / 2 - 1.5, z1: b.cz + b.d / 2 + 1.5 })),
+    ...(R => R.length ? [{ x0: Math.min(...R.map(p => p.x)) - 2.5, x1: Math.max(...R.map(p => p.x)) + 2.5, z0: Math.min(...R.map(p => p.z)) - 2.5, z1: Math.max(...R.map(p => p.z)) + 2.5 }] : [])(PROPS.filter(p => p.zone === 'town' && p.type === 'ruin')),   // (the shrine's yard)
+    ...PROPS.filter(p => p.zone === 'town' && p.type === 'jetty' && p.x <= 36).map(p => ({ x0: p.x - p.w / 2 - 1.2, x1: p.x + p.w / 2 + 1.2, z0: p.z - p.d / 2 - 1.2, z1: p.z + p.d / 2 + 1.2 }))];
+  return (x, z) => (x > 36 && FARM_OFF.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1)) || WET.some(p => inWater(p, x, z, 2.6)) || OFF2.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1); };   // (made per build: the map editor rebuilds the world)
 const std = o => new THREE.MeshStandardMaterial(o);
 let rs = 7; const rnd = () => ((rs = (rs * 16807) % 2147483647) - 1) / 2147483646;
 const rr = (a, b) => a + rnd() * (b - a);
@@ -124,6 +130,10 @@ function phMat(m) {
   if (!PH_MAT.has(m)) { const c = m.clone(); c.color.multiply(new THREE.Color(0.8, 0.77, 0.72)); c.envMapIntensity = 0.6; PH_MAT.set(m, c); }
   return PH_MAT.get(m);
 }
+// (9 Dec 2026) scans too pale beside the others: a darker copy (the sandstone boulder, the bleached quiver-tree trunks)
+const PH_DARK = { namaqualand_boulder_05: 0.55, dead_quiver_trunk: 0.5 }, PH_MAT_D = new Map();
+function phMatFor(id, m) { const k = PH_DARK[id]; if (!k) return phMat(m);
+  if (!PH_MAT_D.has(m)) { const c = phMat(m).clone(); c.color.multiplyScalar(k); PH_MAT_D.set(m, c); } return PH_MAT_D.get(m); }
 // every part of a scanned model (MODELS.ph[id]) into a batch, standing at x, y, z, turned ry (and tipped rx); real-world size times s
 function phPut(b, id, x, y, z, ry = 0, s = 1, rx = 0) {
   const parts = MODELS.ph[id]; if (!parts) return false;
@@ -247,7 +257,7 @@ export function buildWorld(T, shared) {
     for (const s of DIRT_PATHS) DARK ? track(ctx, s) : roadM(ctx, s);
     ctx.beginPath(); ctx.ellipse(px(52), pz(13), 9 / G.sx * G.res, 8 / G.sz * G.res, 0, 0, 7); ctx.fill();
     // (9 Dec 2026) trodden earth round the farm's buildings, the woodcutter's camp and the watch post, and under the fields
-    for (const [x, z, rx, rz, a] of [[82, 60.5, 13, 5, 0.85], [97, 56, 5, 4.5, 0.8], [58.5, -39.5, 6.5, 5, 0.85], [82, -4.5, 4, 3, 0.7], [102, 66, 4, 3, 0.7]]) { ctx.globalAlpha = a; ctx.beginPath(); ctx.ellipse(px(x), pz(z), rx / G.sx * G.res, rz / G.sz * G.res, 0, 0, 7); ctx.fill(); }
+    for (const [x, z, rx, rz, a] of [[82, 60.5, 13, 5, 0.85], [97, 56, 5, 4.5, 0.8], [58.5, -39.5, 6.5, 5, 0.85], [82, -4.5, 4, 3, 0.7], [102, 66, 4, 3, 0.7], [2.5, -69, 5, 3.5, 0.75], [116.5, -87.5, 7.5, 5, 0.8], [123, -84, 4, 4, 0.5]]) { ctx.globalAlpha = a; ctx.beginPath(); ctx.ellipse(px(x), pz(z), rx / G.sx * G.res, rz / G.sz * G.res, 0, 0, 7); ctx.fill(); }
     ctx.globalAlpha = 1; for (const p of PROPS) if (p.type === 'field') rectM(ctx, { minX: p.x - p.w / 2, maxX: p.x + p.w / 2, minZ: p.z - p.d / 2, maxZ: p.z + p.d / 2 }, 0.6);
     for (const b of BUILDINGS) rectM(ctx, { minX: b.cx - b.w / 2, maxX: b.cx + b.w / 2, minZ: b.cz - b.d / 2, maxZ: b.cz + b.d / 2 }, 0.9);
     for (const w of WALLS) rectM(ctx, { minX: Math.min(w.x1, w.x2), maxX: Math.max(w.x1, w.x2), minZ: Math.min(w.z1, w.z2), maxZ: Math.max(w.z1, w.z2) }, 1.6);
@@ -440,12 +450,14 @@ export function buildWorld(T, shared) {
   const VEG = THEME.world.style === 'fantasy' ? 'fae' : THEME.tex.grim ? 'dry' : 'lush';
   {
     const FIELDS = PROPS.filter(p => p.type === 'field');
+    const WATERS = PROPS.filter(p => p.zone === 'town' && p.type === 'water');
     const inBuilding = (x, z) => BUILDINGS.some(b => Math.abs(x - b.cx) < b.w / 2 + 0.35 && Math.abs(z - b.cz) < b.d / 2 + 0.35);
     const accept = (x, z) => {
       if (x < QUAY_X + 1.5 || inBuilding(x, z)) return 0;
       if (x > 60 && FIELDS.some(f => Math.abs(x - f.x) < f.w / 2 + 0.2 && Math.abs(z - f.z) < f.d / 2 + 0.2)) return 0;   // (the farm's fields: their own crops)
       if (M.quay && x < -33.2 && Math.abs(z) < 33.2) return 0;   // (the quay's boardwalk)
       if (paveAt(x, z)) return 0;   // (the pavements)
+      for (const w of WATERS) if (Math.abs(x - w.x) < w.w && Math.abs(z - w.z) < w.d && inWater(w, x, z, 1.6)) return inWater(w, x, z, 0.6) ? 0 : 0.35;   // (9 Dec 2026: the water, its mud thinly grassed)
       { const d = Math.hypot(x - GLACIER.mouth.x - 0.5, z - GLACIER.mouth.z); if (d < 7.5) return Math.max(0, (d - 5.5) / 2); }   // the snow round the glacier's mouth
       if (x < 34.8 && Math.abs(z) < 35.4 && (Math.abs(z) > 33.2 || x > 33.2) && !(x > 33 && Math.abs(z) < 3.5)) return 0; // walls (only their foot since 9 Dec 2026: the forests past them are open and grassed)
       const cb = sampleMask(cob, x, z); let dt = sampleMask(dirt, x, z), verge = 0;
@@ -1392,11 +1404,15 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     // the haystacks in the farm buildings' reed thatch, and the fences, trough, sawhorse and posts in their weathered planks: the
     // kit's own variants (kitVariant), so the textures are the buildings' (loaded once); without the kit's damp-foot shader. The
     // boxes' UVs run a unit per 1.6 m like the kit's timber, so the planks are the same size as on the buildings
-    let hayK = null, plankK = null;
+    let hayK = null, plankK = null, stoneK = null;
     if (DARK) for (const n of Object.values(MODELS.buildings)) n.traverse?.(o => { if (!o.isMesh) return;
       if (!hayK && o.material.name === 'roof') hayK = kitVariant(o.material, 'reed');
-      if (!plankK && o.material.name === 'timber') plankK = kitVariant(o.material, 'weath'); });
-    for (const [m, key] of [[hayK, 'hay'], [plankK, 'farmplank']]) if (m) { m.onBeforeCompile = () => {}; m.customProgramCacheKey = () => key; }
+      if (!plankK && o.material.name === 'timber') plankK = kitVariant(o.material, 'weath');
+      if (!stoneK && o.material.name === 'stone') stoneK = kitVariant(o.material, 'fieldst'); });
+    for (const [m, key] of [[hayK, 'hay'], [plankK, 'farmplank'], [stoneK, 'ruinstone']]) if (m) { m.onBeforeCompile = () => {}; m.customProgramCacheKey = () => key; }
+    // the ruined shrine's stone: the farm's fieldstone (already loaded for the farmhouse's footings), its UVs a unit per 2.5 m like the kit's
+    const ruinM = stoneK || M.stone, RS = stoneK ? 2.5 : 2, DRUM = new THREE.CylinderGeometry(0.36, 0.38, 1, 10), GRAVE_TOP = new THREE.CylinderGeometry(1, 1, 0.18, 10, 1, false, -PI / 2, PI),
+      BOAT = new THREE.SphereGeometry(1, 18, 8, 0, PI * 2, PI / 2, PI / 2), BOAT_FLOOR = new THREE.CircleGeometry(1, 18).rotateX(-PI / 2);
     const hayM = hayK || std({ map: T.thatch?.map, color: 0xc8a868, roughness: 1 });
     const plank = plankK || M.wood, plankD = plankK || M.woodDark, PS = plankK ? 1.6 : 1;   // (Classic and High fantasy: as before)
     const HAY = new THREE.SphereGeometry(1, 14, 8, 0, PI * 2, 0, PI / 2);
@@ -1406,7 +1422,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     const CROWS = PROPS.filter(p => p.type === 'scarecrow');
     const coat = T.clothP ? clothMat(new THREE.Color(0x4a4236)) : std({ color: 0x4a4236, roughness: 1 }), sack = T.clothP ? clothMat(new THREE.Color(0xa89a78)) : std({ color: 0xa89a78, roughness: 1 });
     for (const p of PROPS) {
-      if (p.zone !== 'town' || !FARM_T.has(p.type)) continue;
+      if (p.zone !== 'town' || !FARM_T.has(p.type) || p.type === 'water') continue;   // (the water: waters.js)
       const { x, z } = p, b = cell(x, z);
       if (p.type === 'field') {
         const W = p.w, D = p.d, g = new THREE.PlaneGeometry(W, D), t = T.furrowP ? 2.1 : 2.5; g.rotateX(-PI / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * W / t, uv.getY(i) * D / t);
@@ -1454,15 +1470,62 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         for (const s of [-0.6, 0.6]) for (const t of [-1, 1]) b.add(plankD, boxGeo(0.09, 1.0, 0.09, PS), x + s, 0.45, z, t * 0.45, 0, 0);
         b.add(plankD, boxGeo(1.35, 0.08, 0.08, PS), x, 0.62, z); b.add(M.bark, LOG, x, 0.86, z, 0, 0, PI / 2, 1.05, 1.8, 1.05);
         for (const e of [-1, 1]) b.add(endM, LOG_END, x + e * 0.9, 0.86, z, 0, e * PI / 2, 0, 1.05, 1.05, 1.05);
+      } else if (p.type === 'jetty') {   // (9 Dec 2026) a jetty into the lake, a plank landing at the pond: the harbour pier's scanned section, repeated
+        const sec = MODELS.ph.modular_wooden_pier, along = p.d >= p.w, len = along ? p.d : p.w, wid = along ? p.w : p.d;
+        if (sec) { const L = sec[0].size.z, n = Math.max(1, Math.ceil(len / (L * 0.75))), k = n === 1 ? len / L : 1;
+          for (let i = 0; i < n; i++) { const t = n === 1 ? 0 : -len / 2 + L / 2 + i * (len - L) / (n - 1);
+            for (const q of sec) b.add(phMat(q.mat), q.geo, x + (along ? 0 : t), (p.small ? 0.61 : 0.6) - q.size.y + i * 0.004, z + (along ? t : 0), 0, (along ? 0 : PI / 2) + (i % 2) * PI, 0, wid / sec[0].size.x, 1, k); } }
+        else { for (let t = -len / 2 + 0.15; t < len / 2; t += 0.3) b.add(plank, boxGeo(along ? wid : 0.28, 0.08, along ? 0.28 : wid, PS), x + (along ? 0 : t), 0.3, z + (along ? t : 0));
+          for (let t = -len / 2 + 0.3; t < len / 2; t += 2) for (const e of [-1, 1]) b.add(plankD, POST, x + (along ? e * wid / 2 : t), 0.1, z + (along ? t : e * wid / 2), 0, 0, 0, 1, 0.5, 1); }
+      } else if (p.type === 'boat') {   // a rowboat tied up at the jetty: the harbour's hull shape, a seat, two oars shipped
+        const r = p.rot || 0;
+        b.add(plankD, BOAT, x, 0.3, z, 0, r, 0, 0.75, 0.45, 2.1);
+        b.add(plankD, BOAT_FLOOR, x, 0.16, z, 0, r, 0, 0.62, 1, 1.85);   // (its boards: the lake doesn't show inside it)
+        b.add(plank, boxGeo(1.3, 0.06, 0.26, PS), x, 0.28, z, 0, r); b.add(plank, boxGeo(1.1, 0.06, 0.3, PS), x + Math.sin(r) * 1.25, 0.26, z + Math.cos(r) * 1.25, 0, r);
+        for (const e of [-1, 1]) b.add(plank, boxGeo(0.05, 0.04, 1.9, PS), x + Math.cos(r) * e * 0.2, 0.33, z - Math.sin(r) * e * 0.2, 0, r + e * 0.12, 0);   // the oars, shipped inside
+      } else if (p.type === 'ruin') {   // (9 Dec 2026) the ruined shrine in the Northern Hills: broken walls, pillars, an altar, graves. Its own random sequence per piece
+        let rsd = 977 + (p.seed || 1) * 7919; const q = () => ((rsd = (rsd * 16807) % 2147483647) - 1) / 2147483646, qr = (a, c) => a + q() * (c - a);
+        if (p.kind === 'wall') {   // courses of blocks; its top broken (higher in places, down to the footing at the ends); fallen blocks at its foot
+          const along = p.w >= p.d, len = along ? p.w : p.d, th = along ? p.d : p.w, ph1 = q() * 6, ph2 = q() * 6;
+          const top = t => p.h * Math.max(0.12, Math.min(1, 0.55 + 0.35 * Math.sin(t * 1.3 + ph1) + 0.25 * Math.sin(t * 3.1 + ph2)) * Math.min(1, (len / 2 - Math.abs(t)) / 0.9 + 0.25));
+          for (let y = 0, c = 0; y < p.h; y += 0.34, c++) for (let t = -len / 2 + (c % 2) * 0.3; t < len / 2 - 0.1;) {
+            const bl = Math.min(qr(0.45, 0.85), len / 2 - t); if (y + 0.17 < top(t + bl / 2) && bl > 0.15) {
+              const cx = t + bl / 2, ox = along ? cx : qr(-0.03, 0.03), oz = along ? qr(-0.03, 0.03) : cx, j = qr(-0.03, 0.03);
+              b.add(ruinM, boxGeo(along ? bl - 0.03 : th + j, 0.32, along ? th + j : bl - 0.03, RS), x + ox, y + 0.16, z + oz, qr(-0.02, 0.02), qr(-0.04, 0.04), qr(-0.02, 0.02)); }
+            t += bl; }
+          for (let i = 0; i < 2 + len / 1.5; i++) { const t = qr(-len / 2, len / 2), side = q() < 0.5 ? -1 : 1, off = side * (th / 2 + qr(0.2, 1.1)), sz = qr(0.25, 0.5);
+            b.add(ruinM, boxGeo(sz * 1.5, sz * 0.7, sz, RS), x + (along ? t : off), sz * 0.25, z + (along ? off : t), qr(-0.4, 0.4), qr(0, PI), qr(-0.4, 0.4)); }
+        } else if (p.kind === 'pillar') {   // a plinth, drums up to a broken top (the last one cut short and tipped)
+          b.add(ruinM, boxGeo(1.0, 0.3, 1.0, RS), x, 0.15, z);
+          for (let y = 0.3; y < p.h - 0.05;) { const hh = Math.min(qr(0.5, 0.7), p.h - y), last = y + hh >= p.h - 0.05;
+            b.add(ruinM, DRUM, x + (last ? qr(-0.04, 0.04) : 0), y + hh / 2, z, last ? qr(-0.12, 0.12) : 0, qr(0, PI), last ? qr(-0.12, 0.12) : 0, 1, hh, 1); y += hh; }
+          if (p.h > 1.5) b.add(ruinM, DRUM, x + qr(-1.6, 1.6), 0.36, z + qr(-1.6, 1.6), PI / 2, qr(0, PI), 0, 1, qr(0.4, 0.6), 1);   // a drum fallen off it
+        } else if (p.kind === 'fallen') {   // a toppled column: drums lying in a row, a gap here and there
+          const r = p.rot || 0; for (let t = -p.w / 2 + 0.3; t < p.w / 2; t += qr(0.62, 0.8)) b.add(ruinM, DRUM, x + Math.cos(r) * t, 0.36, z - Math.sin(r) * t, 0, r, PI / 2 + qr(-0.05, 0.05), 1, 0.58, 1);
+          b.add(ruinM, boxGeo(1.0, 0.3, 1.0, RS), x - Math.cos(r) * (p.w / 2 + 0.4), 0.15, z + Math.sin(r) * (p.w / 2 + 0.4), 0, r + 0.3);
+        } else if (p.kind === 'altar') {   // a block with a slab on it, a step before it
+          b.add(ruinM, boxGeo(p.w - 0.2, p.h - 0.15, p.d - 0.2, RS), x, (p.h - 0.15) / 2, z);
+          b.add(ruinM, boxGeo(p.w, 0.15, p.d, RS), x, p.h - 0.075, z, 0, 0, 0.03);
+          b.add(ruinM, boxGeo(p.w + 0.6, 0.16, 0.6, RS), x, 0.08, z + p.d / 2 + 0.3);
+        } else if (p.kind === 'grave') {   // a headstone with a rounded top, leaning back or forward a little
+          const r = p.rot || 0, lean = qr(-0.18, 0.18), hh = p.h - p.w / 2, g = new THREE.Group(), stone = new THREE.Group();
+          // (built as a little tree, then baked: the slab and its rounded top lean together)
+          const sl = new THREE.Mesh(boxGeo(p.w, hh, 0.18, RS)); sl.position.y = hh / 2; const cap = new THREE.Mesh(GRAVE_TOP); cap.scale.set(p.w / 2, 1, p.w / 2); cap.rotation.x = PI / 2; cap.position.y = hh;
+          stone.add(sl, cap); stone.rotation.x = lean; g.add(stone); g.rotation.y = r; g.position.set(x, -0.06, z); g.updateMatrixWorld(true);
+          for (const o of [sl, cap]) { const geo = o.geometry.clone().applyMatrix4(o.matrixWorld); b.add(ruinM, geo); }
+        }
       } else if (p.type === 'ph') {
         const P = phParts(p.m, p.stand), rock = /rock|boulder/.test(p.m);
         if (!P) { if (rock) b.add(M.rock, LUMPY || new THREE.DodecahedronGeometry(1, 1), x, p.h * 0.3, z, 0, p.rot || 0, 0, p.r, p.h * 0.6, p.r); continue; }   // (Classic and High fantasy: no scans)
         const q = P.length > 1 ? P[Math.abs(Math.round(x * 10 + z * 7)) % P.length] : P[0], k = p.h / q.size.y;
-        b.add(phMat(q.mat), q.geo, x, rock ? -p.h * (p.stand ? 0.06 : 0.12) : (p.y || 0), z, p.stand ? 0 : (p.rx || 0), p.rot || 0, 0, k, k, k);
+        b.add(phMatFor(p.m, q.mat), q.geo, x, rock ? -p.h * (p.stand ? 0.06 : 0.12) : (p.y || 0), z, p.stand ? 0 : (p.rx || 0), p.rot || 0, 0, k, k, k);
       }
     }
     for (const b of cells.values()) town.add(b.build());
   }
+  // the lake, the pond and the bog (9 Dec 2026, the user: a lake, a pond): waters.js; no reeds on the jetties
+  { const J = PROPS.filter(p => p.zone === 'town' && (p.type === 'jetty' || p.type === 'boat'));
+    town.add(buildWaters({ props: PROPS.filter(p => p.zone === 'town'), T, uTime, onReedsAt: (x, z) => !J.some(p => Math.abs(x - p.x) < (p.w || 2 * p.r) / 2 + 1.0 && Math.abs(z - p.z) < (p.d || 2 * p.r) / 2 + 1.0) }).group); }
 
   // scanned clutter (Poly Haven, CC0; 4 Dec 2026, the user: more Poly Haven models): wicker baskets and a clay pot on the ground
   // in front of the market stalls, a kite shield leaning on the smithy's forge. Their own random sequence.

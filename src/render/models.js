@@ -172,7 +172,9 @@ const PH_MODELS = ['rock_moss_set_01', 'rock_moss_set_02', 'boulder_01', 'tree_s
   'wooden_crate_01', 'wooden_crate_02', 'wine_barrel_01', 'wooden_bucket_01', 'wooden_lantern_01', 'hatchet',
   'large_castle_door', 'gothic_statue', 'round_wooden_table_01', 'WoodenTable_01', 'wooden_candlestick', 'wooden_bowl_01', 'marble_bust_01', 'ornate_medieval_mace', 'ornate_war_hammer', 'ornate_medieval_dagger',
   // outside the town and in the farmhouse (9 Dec 2026): big rocks, a standing-stone circle, the camp's fire pit and axe, the farm kitchen
-  'namaqualand_boulder_02', 'namaqualand_boulders_01', 'rock_face_01', 'stone_fire_pit', 'wooden_axe_03', 'painted_wooden_table', 'painted_wooden_chair_01', 'wooden_bookshelf_worn'];
+  'namaqualand_boulder_02', 'namaqualand_boulders_01', 'rock_face_01', 'stone_fire_pit', 'wooden_axe_03', 'painted_wooden_table', 'painted_wooden_chair_01', 'wooden_bookshelf_worn',
+  // round the lake, the pond and the bog (9 Dec 2026)
+  'dead_tree_trunk_02', 'dead_quiver_trunk', 'root_cluster_01', 'fern_02', 'namaqualand_boulder_05', 'dry_branches_medium_01'];
 
 // static prop instance (shares geometry/materials)
 export function propInstance(type, x, z, rotY = 0, scaleMul = 1) {

@@ -114,7 +114,7 @@ const normPath = p => { let s = p; try { s = decodeURIComponent(p); } catch {} r
 // what the editor may place: prop and decor types the game draws, creatures (not bosses, guardians or things), chests
 const MODEL_PROPS = (() => { try { return Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, 'public/models/index.json'), 'utf8')).props || {}); } catch { return []; } })();
 const editorKnown = () => ({
-  props: [...new Set([...WORLD_PROPS.map(p => p.type), 'well', 'stall', 'lamp', 'barrel', 'crate', 'anvil', 'cart', 'bench', 'tree', 'cypress', 'tent', 'campfire', 'rock', 'field', 'fence', 'scarecrow', 'logpile', 'trough', 'hay', 'sawhorse', 'ph'])],
+  props: [...new Set([...WORLD_PROPS.map(p => p.type), 'well', 'stall', 'lamp', 'barrel', 'crate', 'anvil', 'cart', 'bench', 'tree', 'cypress', 'tent', 'campfire', 'rock', 'field', 'fence', 'scarecrow', 'logpile', 'trough', 'hay', 'sawhorse', 'ph', 'water', 'jetty', 'boat', 'ruin'])],
   decor: [...new Set([...WORLD_DECOR.map(d => d.type), ...MODEL_PROPS.filter(k => !/^chest_|rift_stone/.test(k))])],
   kinds: Object.entries(ENEMY).filter(([, d]) => !d.boss && !d.mini && !d.still).map(([k]) => k),
   chests: Object.keys(CHEST),

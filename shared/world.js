@@ -179,6 +179,14 @@ export const HOME_PROPS = [['bed', 229.4, -2.6, 1.6, 2.3], ['table', 223.6, -0.2
 export const FARM_PROPS = [['hearth', 242.6, -1.6, 0.9, 2.0], ['table', 247.0, -1.0, 2.4, 1.1], ['chair', 246.3, 0.05, 0.5, 0.5], ['chair', 247.7, 0.05, 0.5, 0.5],
   ['chair', 245.4, -2.4, 0.5, 0.5], ['shelf', 249.6, -3.6, 1.4, 0.6], ['barrels', 251.2, -3.2, 1.2, 1.2], ['sacks', 251.3, 0.6, 1.0, 1.6]];
 
+// ---------------------------------------------------------------- water
+// the lakes, ponds and bogs (town.json props of type 'water'; 9 Dec 2026, the user: a lake, a pond): an ellipse w x d with a
+// wavering shore. waterRim(p, a): the shore's distance from the middle at angle a, as a share of the ellipse's; inWater(p, x, z, m):
+// whether (x, z) is within the shore grown by m metres (shrunk if m < 0). The walk grid and the client's water both use these.
+export const waterRim = (p, a) => 1 + 0.08 * Math.sin(3 * a + p.x) + 0.05 * Math.sin(5 * a + p.z * 1.3) + 0.025 * Math.sin(9 * a + p.x * 0.7);
+export const inWater = (p, x, z, m = 0) => { const u = (x - p.x) / (p.w / 2), v = (z - p.z) / (p.d / 2);
+  return Math.hypot(u, v) < waterRim(p, Math.atan2(v, u)) * (1 + m / Math.min(p.w, p.d) * 2); };
+
 // ---------------------------------------------------------------- nav grid
 export function buildGrid(zoneId) {
   const z = ZONES[zoneId];
@@ -230,9 +238,18 @@ export function buildGrid(zoneId) {
   if (zoneId === 'farm') for (const [, x, z, w, d] of FARM_PROPS) rect(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
   for (const p of PROPS) {
     if (p.zone !== zoneId || p.pass) continue;   // ("pass": walked through, e.g. the farm's fields)
+    if (p.type === 'water') {   // the water, from about half a metre in from the shore (the hero wades the edge)
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const x = b.minX + (c + 0.5) * CELL, zz = b.minZ + (r + 0.5) * CELL;
+        if (Math.abs(x - p.x) < p.w && Math.abs(zz - p.z) < p.d && inWater(p, x, zz, R - 0.5)) blocked[r * cols + c] = 1; }
+      continue;
+    }
     if (p.shape === 'c') circle(p.x, p.z, p.r);
     else rect(p.x - p.w / 2, p.x + p.w / 2, p.z - p.d / 2, p.z + p.d / 2);
   }
+  // a jetty's deck ("walk": walkable over the water under it)
+  for (const p of PROPS) if (p.zone === zoneId && p.walk) { const c0 = Math.max(0, Math.floor((p.x - p.w / 2 - b.minX) / CELL)), c1 = Math.min(cols - 1, Math.floor((p.x + p.w / 2 - b.minX) / CELL)),
+    r0 = Math.max(0, Math.floor((p.z - p.d / 2 - b.minZ) / CELL)), r1 = Math.min(rows - 1, Math.floor((p.z + p.d / 2 - b.minZ) / CELL));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) blocked[r * cols + c] = 0; }
   // keep portal cells walkable so the hero can reach the door
   for (const p of PORTALS) if (p.zone === zoneId) {
     const c = Math.floor((p.x - b.minX) / CELL), r = Math.floor((p.z - b.minZ) / CELL);

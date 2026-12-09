@@ -30,6 +30,10 @@ SPEC = {
     'ornate_medieval_mace': (900, 512), 'ornate_war_hammer': (700, 512), 'ornate_medieval_dagger': (500, 512),
     # the wilds' big rocks, the farm and the woodcutter's camp, the farmhouse's furniture (9 Dec 2026, the user: a more interesting map outside the town)
     'namaqualand_boulder_02': (1600, 1024), 'namaqualand_boulders_01': (900, 1024), 'rock_face_01': (2200, 1024),
+    # the lake, the farm pond, the bog and the ruined shrine (9 Dec 2026, the user: more models round the map, a lake, a pond)
+    # (512 px textures: seen from the camera's height they look the same as 1024, at a quarter of the memory)
+    'dead_tree_trunk_02': (1500, 512), 'dead_quiver_trunk': (1200, 512), 'root_cluster_01': (1500, 512), 'fern_02': (600, 512),
+    'namaqualand_boulder_05': (1400, 512), 'dry_branches_medium_01': (800, 512),
     'stone_fire_pit': (900, 512), 'wooden_axe_03': (300, 512), 'painted_wooden_table': (800, 512), 'painted_wooden_chair_01': (500, 512), 'wooden_bookshelf_worn': (900, 512),
 }
 KEEP = {'modular_wooden_pier': 'section_03'}   # only the parts whose name holds this (the pier: one section, repeated by world.js)

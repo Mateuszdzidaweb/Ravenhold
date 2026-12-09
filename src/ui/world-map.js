@@ -4,7 +4,7 @@
 // Creatures are not shown (the region names say what lives where). Filters (quests, traders), zoom (wheel, +/-), drag to pan, click to travel.
 import { CAVE, DUNGEONS, GLACIER } from '../../shared/dungeon.js';
 import { drawDungeon, insideDungeon, inPoly } from '../../shared/dshape.js';
-import { ZONES, BUILDINGS, WALLS, TOWERS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, REGIONS, ENEMY_SPAWNS, VENDORS, questTargets, STASH, HOME_PROPS, FARM_PROPS } from '../../shared/world.js';
+import { inWater, waterRim, ZONES, BUILDINGS, WALLS, TOWERS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, REGIONS, ENEMY_SPAWNS, VENDORS, questTargets, STASH, HOME_PROPS, FARM_PROPS } from '../../shared/world.js';
 import { roadSegs, roadPath, roadWalk, onRoad as nearRoad } from '../../shared/roads.js';
 import { QUEST_NPCS, questState, stepOf, npcQuests, hasHome } from '../../shared/quests.js';
 
@@ -155,11 +155,18 @@ function paintTown(c, b) {
   for (let i = 0; i < 26; i++) { const a = rr(0, 6.28), d = rr(0.35, 1.2) * hills.r, px = hills.x + Math.cos(a) * d * 1.3, pz = hills.z + Math.sin(a) * d * 0.8; if (!onRoad(px, pz, 3) && pz > b.minZ + 2 && Math.hypot(px - hills.x, pz - hills.z) > 7) mountain(px, pz, rr(0.6, 1.3), false); }
   for (let i = 0; i < 22; i++) { const a = rr(0, 6.28), d = rr(0.4, 1.2) * ridge.r, px = ridge.x + Math.cos(a) * d * 1.2, pz = ridge.z + Math.sin(a) * d * 0.9; if (!onRoad(px, pz, 3) && px < b.maxX - 2 && Math.hypot(px - ridge.x, pz - ridge.z) > 7) mountain(px, pz, rr(0.7, 1.4), true); }
   for (let i = 0; i < 40; i++) { const px = rr(40, b.maxX - 2), pz = rr(b.minZ + 2, b.maxZ - 2); if (!onRoad(px, pz) && !inTown(px, pz)) rock(px, pz, rr(0.6, 1.2)); }
+  // the lake, the pond and the bog (9 Dec 2026): a muddy rim, the water darker towards the middle, a few reeds round it
+  const WATERS = PROPS.filter(p => p.zone === 'town' && p.type === 'water');
+  for (const w of WATERS) { const shape = (k, out) => { x.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2, r = waterRim(w, a) * k, [X, Z] = P(w.x + Math.cos(a) * (w.w / 2 * r + out), w.z + Math.sin(a) * (w.d / 2 * r + out)); i ? x.lineTo(X, Z) : x.moveTo(X, Z); } x.closePath(); };
+    const bog = w.kind === 'bog'; shape(1, 1.2); x.fillStyle = bog ? '#2c2a1a' : '#3a3222'; x.fill();
+    shape(1, 0); x.fillStyle = bog ? '#1a2014' : '#1f4a50'; x.fill(); shape(0.6, 0); x.fillStyle = bog ? '#10140c' : '#153a42'; x.fill();
+    if (!bog) { x.strokeStyle = 'rgba(200,230,230,0.25)'; x.lineWidth = A * 0.25; for (let i = 0; i < 3; i++) { const [X, Z] = P(w.x + rr(-0.25, 0.25) * w.w, w.z + rr(-0.25, 0.25) * w.d); x.beginPath(); x.moveTo(X - A, Z); x.lineTo(X + A, Z); x.stroke(); } } }
+  const wet = (px, pz, m) => WATERS.some(w => inWater(w, px, pz, m));
   // the forest: a jittered grid of trees everywhere except roads, the town, the water and the clearings
   const clearR = { meadow: 0.75, copse: 0.35, wolfwood: 0.3, road: 0.75, hollow: 0.55, ridge: 0.5, warcamp: 1.0, fields: 1.0, hills: 0.45, glade: 0.45, den: 0.7 };
   for (let gz = b.minZ - 1; gz < b.maxZ + 2; gz += 2.7) for (let gx = QUAY_X + 1; gx < b.maxX + 2; gx += 2.7) {
     const px = gx + rr(-1.1, 1.1), pz = gz + rr(-1.1, 1.1);
-    if (inTown(px, pz) || onRoad(px, pz, 1.6)) continue;
+    if (inTown(px, pz) || onRoad(px, pz, 1.6) || wet(px, pz, 2.5)) continue;
     if (REGIONS.some(r => near(px, pz, r, clearR[r.id] ?? 0.5))) continue;
     if (ENEMY_SPAWNS.some(e => Math.hypot(px - e.x, pz - e.z) < 2.2)) continue;
     if (rnd() < 0.12) continue;
@@ -172,7 +179,7 @@ function paintTown(c, b) {
     else if (pz < -40 || pz > 40 || px > 100) rnd() < 0.62 ? conifer(px, pz, s) : leafy(px, pz, s, rnd() < 0.3 ? 'olive' : undefined);
     else rnd() < 0.45 ? conifer(px, pz, s) : leafy(px, pz, s, rnd() < 0.35 ? 'olive' : undefined);
   }
-  for (let i = 0; i < 9; i++) { const a = rr(0, 6.28), d = rr(0, 0.7) * hollow.r; deadTree(hollow.x + Math.cos(a) * d, hollow.z + Math.sin(a) * d, rr(0.7, 1.1)); }
+  for (let i = 0; i < 9; i++) { const a = rr(0, 6.28), d = rr(0, 0.7) * hollow.r; if (!wet(hollow.x + Math.cos(a) * d, hollow.z + Math.sin(a) * d, 1)) deadTree(hollow.x + Math.cos(a) * d, hollow.z + Math.sin(a) * d, rr(0.7, 1.1)); }
   stamps.sort((p, q) => p.z - q.z).forEach(s => s.f());
 
   // ---- the town
