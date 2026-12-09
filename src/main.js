@@ -12,6 +12,7 @@ import { CAVE, DUNGEONS, GLACIER } from '../shared/dungeon.js';
 import { buildGlacierMouth, pillarView } from './render/glacier.js';
 import { riftView, RIFT_COLOUR } from './render/rift.js';
 import { createTownsfolk } from './render/townsfolk.js';
+import { createFarmfolk } from './render/farmfolk.js';
 import { makeLoadingScreen } from './ui/loading-screen.js';
 import { makeTownPortals } from './render/town-portal.js';
 import { makeChest, chestBurst, setChestFx, chestWarmup } from './render/chests.js';
@@ -233,7 +234,7 @@ const shared = { uTime: { value: 0 } };
 const T = makeTextures(THEME.tex);
 const world = buildWorld(T, shared);
 (scene.userData.noAO ||= []).push(...(world.noAO || []));
-scene.add(world.town, world.tavern, world.home);
+scene.add(world.town, world.tavern, world.home, world.farm);
 const fx = new Effects(scene, T); fx.camera = camera; fx.posOf = id => ents.get(id);
 fx.kickNear = (x, z, k) => { const m = ents.get(myId); if (m && (m.x - x) ** 2 + (m.z - z) ** 2 < 144) kick = Math.max(kick, k); };   // a big burst within 12 m punches the camera (Ball Lightning, Blizzard: zones, no owner known)   // fire.js turns its flames to face it; posOf: a zone that follows someone (a Mantle gem's Blizzard)
 initCombatFeel(game);   // stuck arrows and blood on the ground (src/game/combat-feel.js)
@@ -278,7 +279,7 @@ function footsteps(mv) {
   if (d > 3 || mv.d.st === 'roll') { stepLeft = 0; return; }   // a jump (teleport, zone change) or a roll: no steps
   if ((stepLeft -= d) > 0) return; stepLeft = d / 0.016 > 4.2 ? 1.5 : 1.15;   // stride: longer when running
   const grass = myZone === 'town' && !inTownWalls();   // cobbles in town, earth and grass outside, boards in the tavern, rock in the cave
-  snd.play(grass ? 'step_grass' : 'step_stone', { x: mv.x, z: mv.z }, { gain: 0.8, rate: myZone === 'tavern' || myZone === 'home' ? 0.85 : DGN(myZone) ? 0.9 : 1 });
+  snd.play(grass ? 'step_grass' : 'step_stone', { x: mv.x, z: mv.z }, { gain: 0.8, rate: myZone === 'tavern' || myZone === 'home' || myZone === 'farm' ? 0.85 : DGN(myZone) ? 0.9 : 1 });
 }
 // the sound of each skill, by its element, or what it does for the warrior's
 const SKILL_SND = { heavy: ['swing', 0.8], cleave: ['swing', 0.9], slam: ['rubble', 0.8, 0.38], leap: ['roll', 0.8], warcry: ['warcry', 1], whirl: ['swing', 1.1],
@@ -406,7 +407,9 @@ for (const n of NPCS) {
 }
 // townsfolk walking about the town, going about their day (src/render/townsfolk.js): only the Meshy townsfolk that exist
 // (the code-built figures are too heavy to have walking about: see townsfolk.js)
-const folk = THEME.id === 'dark' && THEME.useModels !== false ? createTownsfolk({ parent: world.town, make: model => modelCharacter(model), count: 9 }) : null;
+const folk = THEME.id === 'dark' && THEME.useModels !== false ? createTownsfolk({ parent: world.town, make: model => modelCharacter(model, { strideFit: true }), count: 9 }) : null;
+// the farm's workers (src/render/farmfolk.js; 9 Dec 2026): five people at work on Haldane Farm and at the woodcutter's camp
+const farmFolk = THEME.id === 'dark' && THEME.useModels !== false ? createFarmfolk({ parent: world.town, make: model => modelCharacter(model, { strideFit: true }) }) : null;
 
 // ------------------------------------------------------------------ entity views
 const ents = new Map(); let myId = null, me = null, myZone = 'town', myKey = null;
@@ -893,7 +896,7 @@ function frame(now = performance.now()) {
     // building a dungeon takes about a second the first time: let the loading screen paint first, then build it behind it
     const dgz = DGN(myZone);
     if (dgz && !world.dg[myZone] && !caveWait) { caveWait = true; world.town.visible = false; const want = myZone; requestAnimationFrame(() => setTimeout(() => ensureDungeon(want).then(g => { caveWait = false; if (myZone !== want) return; g.visible = true; sun.castShadow = false; renderer.compile(scene, camera); loadScreen.hide(); }, e => { caveWait = false; console.error('dungeon failed to load', e); loadScreen.hide(); }), 30)); }
-    else { for (const [k, g] of Object.entries(world.dg)) g.visible = myZone === k; if (dgz || Object.keys(world.dg).length) { sun.castShadow = !dgz; renderer.compile(scene, camera); } loadScreen.hide(); } world.town.visible = myZone === 'town'; world.tavern.visible = myZone === 'tavern'; world.home.visible = myZone === 'home'; $('zone').textContent = THEME.zones?.[myZone] || ZONES[myZone].name; if (world.fireplaceLight) world.fireplaceLight.shadow.autoUpdate = myZone === 'tavern'; if (world.homeHearth) world.homeHearth.shadow.autoUpdate = myZone === 'home'; }
+    else { for (const [k, g] of Object.entries(world.dg)) g.visible = myZone === k; if (dgz || Object.keys(world.dg).length) { sun.castShadow = !dgz; renderer.compile(scene, camera); } loadScreen.hide(); } world.town.visible = myZone === 'town'; world.tavern.visible = myZone === 'tavern'; world.home.visible = myZone === 'home'; world.farm.visible = myZone === 'farm'; $('zone').textContent = THEME.zones?.[myZone] || ZONES[myZone].name; if (world.fireplaceLight) world.fireplaceLight.shadow.autoUpdate = myZone === 'tavern'; if (world.homeHearth) world.homeHearth.shadow.autoUpdate = myZone === 'home'; }
   zoom = damp(zoom, zoomT, 8, dt);
   if (PERSP) { camera.aspect = aspect(); camera.updateProjectionMatrix(); }
   else { const vh = CAM.viewH / zoom; camera.left = -vh * aspect() / 2; camera.right = vh * aspect() / 2; camera.top = vh / 2; camera.bottom = -vh / 2; camera.updateProjectionMatrix(); }
@@ -980,6 +983,7 @@ function frame(now = performance.now()) {
   }
   for (const n of npcs) if (n.root.parent.visible) { VIEW_S.center.set(n.root.position.x, 1, n.root.position.z); const on = VIEW.intersectsSphere(VIEW_S); if (n.skinned) n.root.visible = on; if (on) n.update(dt, 0); }   // only those on screen animate; the Meshy figures (which never cull themselves) are hidden off screen too
   if (folk && myZone === 'town') folk.update(dt, dayHour, VIEW, VIEW_S);
+  if (farmFolk && myZone === 'town') farmFolk.update(dt, dayHour, VIEW, VIEW_S);
   // walking to a quest item: pick it up on arrival (the server checks you're there)
   if (gatherTo && me) { const g = gatherViews.get(gatherTo); if (!g) gatherTo = null; else if (Math.hypot(me.x - g.x, me.z - g.z) < 1.6) { net.send({ t: 'gather', q: g.q, i: g.i }); gatherTo = null; } }
   for (const g of gatherViews.values()) { g.ring.material.opacity = 0.35 + Math.sin(time * 3 + g.x) * 0.2; g.ring.scale.setScalar(1 + Math.sin(time * 2 + g.z) * 0.08); }
@@ -992,6 +996,7 @@ function frame(now = performance.now()) {
   }
   if (dialogNpc && me && Math.hypot(me.x - dialogNpc.x, me.z - dialogNpc.z) > 4) { $('dialog').classList.remove('open'); dialogNpc = null; voice?.stop(); }
   for (const s of world.swing) s.rotation.x = Math.sin(time * 1.7) * 0.08;
+  if (myZone === 'town') for (const s of world.spin) s.obj.rotation.z -= dt * s.speed;   // the windmill's sails (src/render/world.js windmillSails)
   for (const sp of world.spin || []) { if (sp.axis === 'z') sp.obj.rotation.z += dt * sp.speed; else { sp.obj.rotation.y += dt * sp.speed; if (sp.bob) sp.obj.position.y = sp.y + Math.sin(time * 1.3) * sp.bob; } }
   for (const pu of world.pulse || []) { pu.mat.opacity = pu.base + Math.sin(time * pu.speed) * pu.amp; if (pu.rot) pu.rot.rotation.z = time * 0.05; }
   for (const f of world.fireLights) f.light.intensity = f.base * (0.82 + Math.sin(time * 13 + f.base) * 0.06 + Math.sin(time * 7.3) * 0.07 + Math.random() * (f.soft ? 0.04 : 0.1));
@@ -1056,13 +1061,18 @@ setTimeout(function warmHome() {
   if (!me || myZone !== 'town' || !renderer.compileAsync) return void setTimeout(warmHome, 3000);
   world.town.visible = false; world.home.visible = true;
   try { renderer.compileAsync(scene, camera).catch(() => {}); } finally { world.home.visible = false; world.town.visible = true; }
+  setTimeout(function warmFarm() {   // the farmhouse (9 Dec 2026): the same lights, its own furniture's materials, a few seconds later
+    if (!me || myZone !== 'town') return void setTimeout(warmFarm, 3000);
+    world.town.visible = false; world.farm.visible = true;
+    try { renderer.compileAsync(scene, camera).catch(() => {}); } finally { world.farm.visible = false; world.town.visible = true; }
+  }, 3000);
 }, 4000);
 // the town's people (Meshy quest givers, vendors, townsfolk): send their textures to the graphics card now, behind the
 // loading screen, not the first time each one comes on screen (a small hitch each, and the perf check read them as growth)
-{ const up = new Set(); for (const r of [...npcModels.map(M => M.c.root), ...(folk?.people || []).map(P => P.c.root)]) r.traverse(o => { if (o.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) { const t = o.material[k]; if (t && !up.has(t)) { up.add(t); renderer.initTexture(t); } } }); }
+{ const up = new Set(); for (const r of [...npcModels.map(M => M.c.root), ...(folk?.people || []).map(P => P.c.root), ...(farmFolk?.people || []).map(P => P.c.root)]) r.traverse(o => { if (o.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) { const t = o.material[k]; if (t && !up.has(t)) { up.add(t); renderer.initTexture(t); } } }); }
 gameReady = true; loadMsg = ''; landing.refresh();
 // fetch the Blender item models in the background (about 1.6 MB) so weapons and drops show them straight away
 setTimeout(() => { preloadItemModels(MODEL_BASES.flatMap(b => [0, 1, 2].map(v => [b, v]))); preloadArmour([0, 1, 2]); }, 1500); // higher armour tiers load when first worn or dropped
 requestAnimationFrame(frame);
 // debug handle
-window.__rh = { THREE, fx, folk, npcModels, snd, CAM_DIR, world, ents, lootViews, camera, scene, MODELS, cachedItemModels, get quests() { const m = meQ(); return Object.fromEntries(ACT1.map(id => [id, questState(m, id)])); }, ui, VENDORS, post, renderer, modelCharacter, get me() { return me; }, get net() { return net; }, setZoom(z) { zoomT = z; } };
+window.__rh = { THREE, fx, folk, farmFolk, npcModels, snd, CAM_DIR, world, ents, lootViews, camera, scene, MODELS, cachedItemModels, get quests() { const m = meQ(); return Object.fromEntries(ACT1.map(id => [id, questState(m, id)])); }, ui, VENDORS, post, renderer, modelCharacter, get me() { return me; }, get net() { return net; }, setZoom(z) { zoomT = z; } };

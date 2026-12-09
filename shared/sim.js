@@ -297,7 +297,7 @@ export class Sim {
       if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6 && po.dungeon) { p.portal = null; this.enterDungeon(p, po.dungeon); }
       else if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6 && po.leave) { p.portal = null; this.leaveDungeon(p); }
       else if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6) { const to = po.to === 'home' ? homeZone(p) : po.to;
-        Object.assign(p, { zone: to, x: po.tx, z: po.tz, path: [], portal: null, rot: po.to === 'tavern' || po.to === 'home' ? Math.PI : 0 }); this.events.push({ e: 'portal', id: p.id, zone: to });
+        Object.assign(p, { zone: to, x: po.tx, z: po.tz, path: [], portal: null, rot: po.to === 'tavern' || po.to === 'home' || po.to === 'farm' ? Math.PI : 0 }); this.events.push({ e: 'portal', id: p.id, zone: to });
         if (po.to === 'home') this.qEvent(p, 'home'); }
       else if (!moving) p.portal = null;
     }

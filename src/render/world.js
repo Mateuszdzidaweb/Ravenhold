@@ -8,7 +8,7 @@ import { propInstance, MODELS, kitVariant, kitShader, KIT_WET } from './models.j
 import { THEME } from '../theme.js';
 import { makeGrass, makeTree, treeMaterials, phTreeMaterials, natureSeed, natureState, makeBushes } from './nature.js';
 import {
-  ZONES, BUILDINGS, PORTALS, WALLS, WALL_THICK, WALL_HEIGHT, TOWERS, QUAY_X, STREETS, DIRT_PATHS, PIER, PROPS, DECOR, REGIONS, ENEMY_SPAWNS, STASH, HOME_PROPS, VENDORS,
+  ZONES, BUILDINGS, PORTALS, WALLS, WALL_THICK, WALL_HEIGHT, TOWERS, QUAY_X, STREETS, DIRT_PATHS, PIER, PROPS, DECOR, REGIONS, ENEMY_SPAWNS, STASH, HOME_PROPS, FARM_PROPS, VENDORS,
 } from '../../shared/world.js';
 import { roadSegs, roadPath, segBox, straight, onRoad as nearRoad } from '../../shared/roads.js';
 // roof and wall variants per building (5 Dec 2026, the user: roof textures and brick walls for some variation; Dark fantasy's
@@ -25,9 +25,24 @@ const KIT_VARIANT = {
   houseE: { roof: 'thatch', plaster: 'planks' },   // the poor house: a wooden cottage, boards between the beams under thatch
   houseF: { roof: 'roof2', wood: 'paint', plaster: 'mossy' },   // grimy plaster stained with moss
   houseG: { roof: 'roof3', wood: 'paint', plaster: 'mossy' },
+  // the farm and the woodcutter's hut outside the town (9 Dec 2026): reed thatch, fieldstone footings and grey weathered timbers
+  // (Poly Haven scans, the user: better textures on the farm); clay daub on the farmhouse, rough boards on the barn, dark
+  // boards on the hut. The watch post in rough fort stone
+  farmhouse: { roof: 'reed', plaster: 'daub', stone: 'fieldst', timber: 'weath', wood: 'weath' },
+  barn: { roof: 'reed', plaster: 'barnwood', stone: 'fieldst', timber: 'weath', wood: 'weath' },
+  woodhut: { roof: 'reed', plaster: 'logs', stone: 'fieldst', timber: 'weath', wood: 'weath' },
+  watchpost: { stone: 'fort', slate: 'slate2' },
 };
 
 const PI = Math.PI;
+// the props outside the town drawn by the farm block in buildWorld (9 Dec 2026), not the old switch
+const FARM_T = new Set(['field', 'fence', 'scarecrow', 'logpile', 'trough', 'hay', 'sawhorse', 'ph']);
+// ground the wild trees, bushes and scattered rocks keep off (9 Dec 2026): the buildings outside the walls, the farm's props and
+// fields, the camp and the stone circle. A skipped tree still takes its species from the world's sequence (src tree()), so the
+// trees after it stay where they were.
+const farmOff = () => { const FARM_OFF = [...BUILDINGS.filter(b => b.cx > 36).map(b => ({ x0: b.cx - b.w / 2 - 1.5, x1: b.cx + b.w / 2 + 1.5, z0: b.cz - b.d / 2 - 1.5, z1: b.cz + b.d / 2 + 1.5 })),
+  ...PROPS.filter(p => p.zone === 'town' && FARM_T.has(p.type)).map(p => { const hw = (p.shape === 'c' ? p.r : p.w / 2) + 1.2, hd = (p.shape === 'c' ? p.r : p.d / 2) + 1.2; return { x0: p.x - hw, x1: p.x + hw, z0: p.z - hd, z1: p.z + hd }; })];
+  return (x, z) => x > 36 && FARM_OFF.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1); };   // (made per build: the map editor rebuilds the world)
 const std = o => new THREE.MeshStandardMaterial(o);
 let rs = 7; const rnd = () => ((rs = (rs * 16807) % 2147483647) - 1) / 2147483646;
 const rr = (a, b) => a + rnd() * (b - a);
@@ -117,9 +132,10 @@ function phPut(b, id, x, y, z, ry = 0, s = 1, rx = 0) {
 }
 
 export function buildWorld(T, shared) {
+  const offFarm = farmOff();
   if (rs0 === null) rs0 = rs; else rs = rs0; natureSeed();
-  const town = new THREE.Group(), tavern = new THREE.Group(), home = new THREE.Group();
-  const out = { town, tavern, home, lamps: [], windowMats: [], emitters: [], fadeables: [], pickables: [], swing: [], fireLights: [], dayOnly: [], noAO: [] };
+  const town = new THREE.Group(), tavern = new THREE.Group(), home = new THREE.Group(), farm = new THREE.Group();
+  const out = { town, tavern, home, farm, spin: [], lamps: [], windowMats: [], emitters: [], fadeables: [], pickables: [], swing: [], fireLights: [], dayOnly: [], noAO: [] };
   const uTime = shared.uTime;
 
   // ---------- shared materials
@@ -230,6 +246,9 @@ export function buildWorld(T, shared) {
   const dirt = mask(ctx => {
     for (const s of DIRT_PATHS) DARK ? track(ctx, s) : roadM(ctx, s);
     ctx.beginPath(); ctx.ellipse(px(52), pz(13), 9 / G.sx * G.res, 8 / G.sz * G.res, 0, 0, 7); ctx.fill();
+    // (9 Dec 2026) trodden earth round the farm's buildings, the woodcutter's camp and the watch post, and under the fields
+    for (const [x, z, rx, rz, a] of [[82, 60.5, 13, 5, 0.85], [97, 56, 5, 4.5, 0.8], [58.5, -39.5, 6.5, 5, 0.85], [82, -4.5, 4, 3, 0.7], [102, 66, 4, 3, 0.7]]) { ctx.globalAlpha = a; ctx.beginPath(); ctx.ellipse(px(x), pz(z), rx / G.sx * G.res, rz / G.sz * G.res, 0, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1; for (const p of PROPS) if (p.type === 'field') rectM(ctx, { minX: p.x - p.w / 2, maxX: p.x + p.w / 2, minZ: p.z - p.d / 2, maxZ: p.z + p.d / 2 }, 0.6);
     for (const b of BUILDINGS) rectM(ctx, { minX: b.cx - b.w / 2, maxX: b.cx + b.w / 2, minZ: b.cz - b.d / 2, maxZ: b.cz + b.d / 2 }, 0.9);
     for (const w of WALLS) rectM(ctx, { minX: Math.min(w.x1, w.x2), maxX: Math.max(w.x1, w.x2), minZ: Math.min(w.z1, w.z2), maxZ: Math.max(w.z1, w.z2) }, 1.6);
     for (let i = 0; i < 40; i++) { ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(px(rr(-34, 60)), pz(rr(-34, 34)), rr(4, 14), 0, 7); ctx.fill(); }
@@ -420,9 +439,11 @@ export function buildWorld(T, shared) {
   // real 3D grass: instanced clumps of curved blades + wildflowers, patchy meadows
   const VEG = THEME.world.style === 'fantasy' ? 'fae' : THEME.tex.grim ? 'dry' : 'lush';
   {
+    const FIELDS = PROPS.filter(p => p.type === 'field');
     const inBuilding = (x, z) => BUILDINGS.some(b => Math.abs(x - b.cx) < b.w / 2 + 0.35 && Math.abs(z - b.cz) < b.d / 2 + 0.35);
     const accept = (x, z) => {
       if (x < QUAY_X + 1.5 || inBuilding(x, z)) return 0;
+      if (x > 60 && FIELDS.some(f => Math.abs(x - f.x) < f.w / 2 + 0.2 && Math.abs(z - f.z) < f.d / 2 + 0.2)) return 0;   // (the farm's fields: their own crops)
       if (M.quay && x < -33.2 && Math.abs(z) < 33.2) return 0;   // (the quay's boardwalk)
       if (paveAt(x, z)) return 0;   // (the pavements)
       { const d = Math.hypot(x - GLACIER.mouth.x - 0.5, z - GLACIER.mouth.z); if (d < 7.5) return Math.max(0, (d - 5.5) / 2); }   // the snow round the glacier's mouth
@@ -686,7 +707,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         c.lineWidth = 8; c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 - 20, h / 2 + 150); c.stroke();
       }, 512, 512);
       const clockMat = std({ map: clockTex, roughness: 0.7 });
-      for (const side of ['s', 'e']) put(clockMat, new THREE.CircleGeometry(1.1, 32), F[side].m(0, FH * 3 + 1.4), 0, 0, 0.02);
+      if (bd.clock !== false) for (const side of ['s', 'e']) put(clockMat, new THREE.CircleGeometry(1.1, 32), F[side].m(0, FH * 3 + 1.4), 0, 0, 0.02);
       for (const side of ['s', 'e']) put(M.brass, new THREE.TorusGeometry(1.12, 0.07, 6, 32), F[side].m(0, FH * 3 + 1.4), 0, 0, 0.03);
       put(mats.wood, boxGeo(1.4, 2.6, 0.12), F.s.m(0, 1.3), 0, 0, 0.04);
       put(mats.stone, boxGeo(2, 0.4, 0.4), F.s.m(0, 2.8), 0, 0, 0.1);
@@ -982,8 +1003,12 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   }
 
   for (const bd of BUILDINGS) {
+    const own = bd.cx > 36, rs0 = rs;   // (the buildings outside the walls, 9 Dec 2026: a sequence of their own, so the world's stays as it was)
+    if (own) rs = 1 + [...bd.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 2147483000, 7);
     const g = buildHouse(bd);
+    if (own) rs = rs0;
     g.position.set(bd.cx, 0, bd.cz); town.add(g);
+    if (bd.model === 'windmill' && DARK && MODELS.buildings[bd.id]) g.add(windmillSails(out));
   }
 
   // =========================================================== WALLS, TOWERS, GATE
@@ -1180,13 +1205,15 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   // Dark fantasy (4 Dec 2026, the user: the trees barely fitted on the screen, then were still too tall): every wild tree smaller,
   // the birches (the tallest trunks) most
   const TREE_K = DARK ? { birch: 0.55, pine: 0.65, oak: 0.7 } : {}, EXTRA_TREES = 35, FOREST_TREES = 16;
-  const tree = (x, z, s = 1, species) => { if (CARD_BUSH && (x > 36 || Math.abs(z) > 36)) treeSpots.push([x, z]); const sp = species || (x > 34 ? (rnd() < 0.35 ? 'pine' : rnd() < 0.3 ? 'birch' : 'oak') : (rnd() < 0.3 ? 'birch' : 'oak')); return finishOwn(makeTree(sp, x, z, s * (TREE_K[sp] ?? 1), TM)); };
+  const tree = (x, z, s = 1, species) => { if (offFarm(x, z)) { if (!species && (x <= 34 || !(rnd() < 0.35))) rnd(); return null; }   // (on the farm: see FARM_OFF)
+    if (CARD_BUSH && (x > 36 || Math.abs(z) > 36)) treeSpots.push([x, z]); const sp = species || (x > 34 ? (rnd() < 0.35 ? 'pine' : rnd() < 0.3 ? 'birch' : 'oak') : (rnd() < 0.3 ? 'birch' : 'oak')); return finishOwn(makeTree(sp, x, z, s * (TREE_K[sp] ?? 1), TM)); };
   const cypress = (x, z) => finishOwn(makeTree('cypress', x, z, 1, TM));
-  const bush = (bt, x, z, s) => { const bb = makeTree('bush', x, z, s, TM); if (CARD_BUSH) { bushList.push([x, z, s]); return; } for (const [m, l] of bb.groups) { if (!bt.groups.has(m)) bt.groups.set(m, []); bt.groups.get(m).push(...l); } };
+  const bush = (bt, x, z, s) => { if (offFarm(x, z)) return; const bb = makeTree('bush', x, z, s, TM); if (CARD_BUSH) { bushList.push([x, z, s]); return; } for (const [m, l] of bb.groups) { if (!bt.groups.has(m)) bt.groups.set(m, []); bt.groups.get(m).push(...l); } };
 
   for (const p of PROPS) {
     const grp = p.zone === 'town' ? null : 'tavern';
     if (grp) continue; // interior props handled below
+    if (FARM_T.has(p.type)) continue;   // (the farm block below)
     const { x, z } = p;
     if (['well', 'stall', 'cart', 'tent'].includes(p.type) && model(tb, p.type, x, z, p.type === 'stall' ? 0 : p.type === 'tent' ? 0 : rr(0, 6))) continue;
     if (p.type === 'lamp' && FANT) {
@@ -1332,6 +1359,111 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       }
     }
   }
+  // the farm, the woodcutter's camp, the watch post's barricade, the big rocks and the stone circle outside the town (9 Dec 2026,
+  // the user: make the first map more interesting outside the town; town.json). Drawn from a random sequence of their own, so
+  // the world's (the wild trees and decoration placed after) stays as it was, and merged per material in 30 m cells, so the
+  // cells off screen aren't drawn. Shared geometry; the scanned pieces are Poly Haven's (MODELS.ph).
+  {
+    let fs = 9122; const fr = () => ((fs = (fs * 16807) % 2147483647) - 1) / 2147483646, frr = (a, b) => a + fr() * (b - a);
+    const cells = new Map(), cell = (x, z) => { const k = Math.floor(x / 30) + ':' + Math.floor(z / 30); return cells.get(k) || cells.set(k, new Batch()).get(k); };
+    const soil = T.soilP ? std({ map: T.soilP.map, normalMap: T.soilP.normal, normalScale: new THREE.Vector2(1.4, 1.4), aoMap: T.soilP.arm, aoMapIntensity: 0.8, roughnessMap: T.soilP.arm, roughness: 1, color: 0xb8a690, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+      : std({ color: 0x5a4632, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    // the fields' flat ground: ploughed furrows in beds (Poly Haven farm_furrows, a 2.1 m scan; 9 Dec 2026, the user: better farm
+    // textures). The cabbage field's ridges keep the finer soil above
+    const furrow = T.furrowP ? std({ map: T.furrowP.map, normalMap: T.furrowP.normal, normalScale: new THREE.Vector2(1.5, 1.5), aoMap: T.furrowP.arm, aoMapIntensity: 0.9, roughnessMap: T.furrowP.arm, roughness: 1, color: 0xc8b8a4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }) : soil;
+    // wheat: the meadow's dry tufts (the atlas's lower row), two crossed cards a clump, tinted to ripe straw; no wind (no extra shader)
+    const wheatM = T.grassTufts ? std({ map: T.grassTufts, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.9, color: 0xf0d8a0 }) : std({ color: 0xc8a860, roughness: 1, side: THREE.DoubleSide });
+    const card = (cellU, h, w) => { const g = new THREE.BufferGeometry(), pos = [], uv = [], idx = [];
+      for (let k = 0; k < 2; k++) { const a = k * PI / 2 + 0.4, cx = Math.cos(a), cz = Math.sin(a), b = pos.length / 3;
+        for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { pos.push((u - 0.5) * w * cx, v * h, (u - 0.5) * w * cz); uv.push((cellU + u) / 5, v * 0.498); }
+        idx.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+      const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);   // (lit from above like the meadow's cards)
+      return g; };
+    const WHEAT = [card(0, 1.0, 0.95), card(1, 0.95, 0.95)], STRAW = card(3, 0.4, 0.45);
+    const leafM = std({ color: 0x3e5230, roughness: 0.85, flatShading: true, side: THREE.DoubleSide }), leafM2 = std({ color: 0x5c6e3c, roughness: 0.8, flatShading: true });
+    const CABBAGE = new THREE.IcosahedronGeometry(0.13, 0), LEAVES = (() => { const parts = [];   // four leaves cupped round the head
+      for (let k = 0; k < 5; k++) { const a = k / 5 * PI * 2, g = new THREE.CircleGeometry(0.15, 5); g.scale(1, 1.3, 1); g.translate(0, 0.13, 0); g.rotateX(-1.05); g.rotateY(a); parts.push(g); }
+      const pos = [], idx = []; for (const g of parts) { const b = pos.length / 3, P = g.attributes.position; for (let i = 0; i < P.count; i++) pos.push(P.getX(i), P.getY(i), P.getZ(i)); for (const i of g.index.array) idx.push(b + i); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; })(), RIDGE = new THREE.CylinderGeometry(0.3, 0.3, 1, 7, 1, false, -PI / 2, PI);
+    { const uv = RIDGE.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.4, uv.getY(i) * 6); }   // (the soil along the ridge, about 2.5 m a tile)
+    const POST = boxGeo(0.12, 1.15, 0.12, DARK ? 1.6 : 1), LOG = new THREE.CylinderGeometry(0.17, 0.17, 1, 9), LOG_END = new THREE.CircleGeometry(0.16, 9);
+    const endM = std({ color: 0xb08a5c, roughness: 0.9 });
+    // the haystacks in the farm buildings' reed thatch, and the fences, trough, sawhorse and posts in their weathered planks: the
+    // kit's own variants (kitVariant), so the textures are the buildings' (loaded once); without the kit's damp-foot shader. The
+    // boxes' UVs run a unit per 1.6 m like the kit's timber, so the planks are the same size as on the buildings
+    let hayK = null, plankK = null;
+    if (DARK) for (const n of Object.values(MODELS.buildings)) n.traverse?.(o => { if (!o.isMesh) return;
+      if (!hayK && o.material.name === 'roof') hayK = kitVariant(o.material, 'reed');
+      if (!plankK && o.material.name === 'timber') plankK = kitVariant(o.material, 'weath'); });
+    for (const [m, key] of [[hayK, 'hay'], [plankK, 'farmplank']]) if (m) { m.onBeforeCompile = () => {}; m.customProgramCacheKey = () => key; }
+    const hayM = hayK || std({ map: T.thatch?.map, color: 0xc8a868, roughness: 1 });
+    const plank = plankK || M.wood, plankD = plankK || M.woodDark, PS = plankK ? 1.6 : 1;   // (Classic and High fantasy: as before)
+    const HAY = new THREE.SphereGeometry(1, 14, 8, 0, PI * 2, 0, PI / 2);
+    const phStand = new Map();   // a scan stood on its long (z) axis: a standing stone
+    const phParts = (id, stand) => { const P = MODELS.ph[id]; if (!P || !stand) return P; if (!phStand.has(id)) phStand.set(id, P.map(q => {
+      const g = q.size.x > q.size.z ? q.geo.clone().rotateZ(PI / 2) : q.geo.clone().rotateX(-PI / 2); g.computeBoundingBox(); g.translate(0, -g.boundingBox.min.y, 0); const s = new THREE.Vector3(); g.boundingBox.getSize(s); return { ...q, geo: g, size: s }; })); return phStand.get(id); };
+    const CROWS = PROPS.filter(p => p.type === 'scarecrow');
+    const coat = T.clothP ? clothMat(new THREE.Color(0x4a4236)) : std({ color: 0x4a4236, roughness: 1 }), sack = T.clothP ? clothMat(new THREE.Color(0xa89a78)) : std({ color: 0xa89a78, roughness: 1 });
+    for (const p of PROPS) {
+      if (p.zone !== 'town' || !FARM_T.has(p.type)) continue;
+      const { x, z } = p, b = cell(x, z);
+      if (p.type === 'field') {
+        const W = p.w, D = p.d, g = new THREE.PlaneGeometry(W, D), t = T.furrowP ? 2.1 : 2.5; g.rotateX(-PI / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * W / t, uv.getY(i) * D / t);
+        b.add(furrow, g, x, 0.02, z);
+        if (p.crop === 'wheat') for (let gx = -W / 2 + 0.45; gx < W / 2 - 0.3; gx += 0.75) for (let gz = -D / 2 + 0.4; gz < D / 2 - 0.3; gz += 0.62) {
+          if (CROWS.some(c => Math.hypot(x + gx - c.x, z + gz - c.z) < 0.9)) continue;   // (room round the scarecrow)
+          const s = frr(0.85, 1.15); b.add(wheatM, WHEAT[fr() < 0.5 ? 0 : 1], x + gx + frr(-0.15, 0.15), 0, z + gz + frr(-0.15, 0.15), 0, frr(0, PI), 0, s, frr(0.85, 1.1), s);
+        }
+        else for (let gx = -W / 2 + 0.7; gx < W / 2 - 0.4; gx += 1.1) {   // ridges of soil along the field, cabbages and leeks on them
+          b.add(soil, RIDGE, x + gx, 0.0, z, PI / 2, 0, 0, 1, D - 1.2, 0.5);
+          for (let gz = -D / 2 + 0.9; gz < D / 2 - 0.7; gz += 0.55) { if (fr() < 0.12) continue; const s = frr(0.8, 1.2);
+            const cx = x + gx + frr(-0.06, 0.06); b.add(leafM, LEAVES, cx, 0.12, z + gz, 0, frr(0, 3), 0, s, s, s); b.add(leafM2, CABBAGE, cx, 0.14 + 0.08 * s, z + gz, frr(0, 3), frr(0, 3), 0, s, s * 0.8, s); }
+        }
+      } else if (p.type === 'fence') {   // posts every ~2.2 m, two rails a little crooked
+        const along = p.w > p.d, L = along ? p.w : p.d, n = Math.max(1, Math.round(L / 2.2));
+        for (let k = 0; k <= n; k++) { const t = -L / 2 + k * L / n; b.add(plankD, POST, x + (along ? t : 0), 0.55, z + (along ? 0 : t), frr(-0.05, 0.05), frr(0, 1), frr(-0.05, 0.05)); }
+        for (const [h, th] of [[0.45, 0.07], [0.9, 0.08]]) for (let k = 0; k < n; k++) { const t = -L / 2 + (k + 0.5) * L / n, len = L / n + 0.15, dy = frr(-0.04, 0.04);
+          b.add(plank, boxGeo(along ? len : th, th, along ? th : len, PS), x + (along ? t : 0.07), h + dy, z + (along ? 0.07 : t), along ? 0 : frr(-0.03, 0.03), 0, along ? frr(-0.03, 0.03) : 0); }
+      } else if (p.type === 'scarecrow') {
+        b.add(plankD, boxGeo(0.12, 2.3, 0.12, PS), x, 1.15, z); b.add(plankD, boxGeo(1.7, 0.1, 0.1, PS), x, 1.7, z, 0, 0, 0.06);
+        b.add(coat, boxGeo(0.62, 0.85, 0.32, 1), x, 1.38, z, 0, 0.1, 0.05); b.add(coat, boxGeo(1.25, 0.22, 0.24, 1), x, 1.68, z, 0, 0, 0.06);   // coat, sleeves
+        b.add(sack, new THREE.IcosahedronGeometry(0.22, 1), x, 2.15, z, 0, 0, 0, 1, 1.12, 1);   // a sack for a head
+        b.add(coat, new THREE.CylinderGeometry(0.36, 0.38, 0.03, 12), x, 2.33, z, 0.12, 0, 0.08); b.add(coat, new THREE.ConeGeometry(0.2, 0.34, 10), x + 0.02, 2.5, z, 0.14, 0, 0.1);   // a sagging hat
+        for (const sx of [-1, 1]) b.add(wheatM, STRAW, x + sx * 0.72, 1.48, z, 0, 0, sx * 1.9);   // straw out of the sleeves
+        b.add(wheatM, STRAW, x, 0.82, z, 0, 0.5, PI);
+      } else if (p.type === 'logpile') {   // split logs stacked along the pile, end grain out
+        const along = p.w > p.d, L = (along ? p.w : p.d), W = along ? p.d : p.w, n = Math.max(2, Math.round(W / 0.34));
+        for (let row = 0; row < 3; row++) for (let k = 0; k < n - row; k++) {
+          const off = -W / 2 + 0.17 + (k + row / 2) * (W - 0.34) / Math.max(1, n - 1), y = 0.17 + row * 0.29, len = L * frr(0.92, 1.0), sh = frr(-0.1, 0.1);
+          const lx = along ? x + sh : x + off, lz = along ? z + off : z + sh;
+          b.add(M.bark, LOG, lx, y, lz, along ? 0 : PI / 2, 0, along ? PI / 2 : 0, 1, len, 1);
+          for (const e of [-1, 1]) b.add(endM, LOG_END, along ? lx + e * len / 2 : lx, y, along ? lz : lz + e * len / 2, 0, along ? e * PI / 2 : (e > 0 ? 0 : PI), 0);
+        }
+        b.add(plankD, POST, x + (along ? -L / 2 - 0.1 : -W / 2 - 0.1), 0.55, z + (along ? -W / 2 - 0.1 : -L / 2 - 0.1)); b.add(plankD, POST, x + (along ? L / 2 + 0.1 : W / 2 + 0.1), 0.55, z + (along ? W / 2 + 0.1 : L / 2 + 0.1));
+      } else if (p.type === 'trough') {
+        const W = p.w, D = p.d;
+        b.add(plank, boxGeo(W, 0.08, D, PS), x, 0.12, z);
+        for (const s of [-1, 1]) { b.add(plank, boxGeo(W, 0.5, 0.07, PS), x, 0.33, z + s * (D / 2 - 0.035)); b.add(plank, boxGeo(0.07, 0.5, D, PS), x + s * (W / 2 - 0.035), 0.33, z); }
+        b.add(std({ color: 0x1a2224, roughness: 0.08, metalness: 0.3 }), boxGeo(W - 0.14, 0.02, D - 0.14), x, 0.48, z);
+        for (const s of [-1, 1]) b.add(plankD, boxGeo(0.1, 0.12, D + 0.2, PS), x + s * (W / 2 - 0.25), 0.06, z);
+      } else if (p.type === 'hay') {   // a haystack: a dome of thatch with a pole through it
+        const r = p.r * (p.s || 1); b.add(hayM, HAY, x, 0, z, 0, frr(0, PI * 2), 0, r, r * 1.5, r);
+        b.add(plankD, new THREE.CylinderGeometry(0.05, 0.06, 0.7, 6), x + 0.05, r * 1.5 + 0.2, z, 0.1, 0, 0.06);
+      } else if (p.type === 'sawhorse') {   // two crossed trestles and a log across them
+        for (const s of [-0.6, 0.6]) for (const t of [-1, 1]) b.add(plankD, boxGeo(0.09, 1.0, 0.09, PS), x + s, 0.45, z, t * 0.45, 0, 0);
+        b.add(plankD, boxGeo(1.35, 0.08, 0.08, PS), x, 0.62, z); b.add(M.bark, LOG, x, 0.86, z, 0, 0, PI / 2, 1.05, 1.8, 1.05);
+        for (const e of [-1, 1]) b.add(endM, LOG_END, x + e * 0.9, 0.86, z, 0, e * PI / 2, 0, 1.05, 1.05, 1.05);
+      } else if (p.type === 'ph') {
+        const P = phParts(p.m, p.stand), rock = /rock|boulder/.test(p.m);
+        if (!P) { if (rock) b.add(M.rock, LUMPY || new THREE.DodecahedronGeometry(1, 1), x, p.h * 0.3, z, 0, p.rot || 0, 0, p.r, p.h * 0.6, p.r); continue; }   // (Classic and High fantasy: no scans)
+        const q = P.length > 1 ? P[Math.abs(Math.round(x * 10 + z * 7)) % P.length] : P[0], k = p.h / q.size.y;
+        b.add(phMat(q.mat), q.geo, x, rock ? -p.h * (p.stand ? 0.06 : 0.12) : (p.y || 0), z, p.stand ? 0 : (p.rx || 0), p.rot || 0, 0, k, k, k);
+      }
+    }
+    for (const b of cells.values()) town.add(b.build());
+  }
+
   // scanned clutter (Poly Haven, CC0; 4 Dec 2026, the user: more Poly Haven models): wicker baskets and a clay pot on the ground
   // in front of the market stalls, a kite shield leaning on the smithy's forge. Their own random sequence.
   if (MODELS.ph.wicker_basket_01) {
@@ -1501,7 +1633,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   if (MODELS.ph.rock_moss_set_01) {
     let ws = 7331; const wr = () => ((ws = (ws * 16807) % 2147483647) - 1) / 2147483646, wrr = (a, b) => a + wr() * (b - a);
     const P = MODELS.ph, rocks = [...(P.rock_moss_set_01 || []), ...(P.rock_moss_set_02 || [])], cells = new Map();
-    const put = (part, x, z, s, sink = 0.08, lie = 0) => {
+    const put = (part, x, z, s, sink = 0.08, lie = 0) => { if (offFarm(x, z)) return;
       const k = Math.floor(x / 30) + ':' + Math.floor(z / 30), b = cells.get(k) || cells.set(k, new Batch()).get(k);
       b.add(phMat(part.mat), part.geo, x, -part.size.y * s * sink, z, lie ? 0 : wrr(-0.08, 0.08), wrr(0, PI * 2), lie ? 0 : wrr(-0.08, 0.08), s, s, s);
     };
@@ -1676,6 +1808,85 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   // the tavern), two windows, a bed, a table and chair, a shelf, a rug and a hearth (one light, no shadow). The stash
   // chest stands against the back wall (src/main.js). Furniture spots: HOME_PROPS in shared/world.js.
   buildHome();
+  // the windmill's sails (9 Dec 2026; the Meshy model has only the cap and its shaft): four stocks with a lattice and a
+  // cloth on each, one group the frame loop turns (out.spin, src/main.js); at the shaft's end (tools/blender_meshy_house.py,
+  // the model recentred on its tower)
+  function windmillSails(out) {
+    const b = new Batch(), cloth = T.clothP ? clothMat(new THREE.Color(0xb3a684)) : std({ color: 0xb3a684, roughness: 1, side: THREE.DoubleSide });
+    const STOCK = boxGeo(0.18, 5.4, 0.16, 1), BAR = boxGeo(1.45, 0.05, 0.06, 1), RAIL = boxGeo(0.06, 4.3, 0.06, 1), SAIL = new THREE.PlaneGeometry(1.3, 4.1, 1, 4);
+    { const P = SAIL.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, -0.12 * Math.sin((P.getX(i) / 1.3 + 0.5) * PI)); SAIL.computeVertexNormals(); }   // (bellied in the wind)
+    const arm = (mat, geo, px, py, pz, a) => b.add(mat, geo, px * Math.cos(a) - py * Math.sin(a), px * Math.sin(a) + py * Math.cos(a), pz, 0, 0, a);
+    for (let k = 0; k < 4; k++) { const a = k * PI / 2;
+      arm(M.woodDark, STOCK, 0, 2.95, 0, a);
+      for (let y = 1.15; y <= 5.3; y += 0.6) arm(M.wood, BAR, 0.72, y, -0.03, a);
+      arm(M.wood, RAIL, 1.42, 3.25, -0.03, a); arm(cloth, SAIL, 0.74, 3.25, -0.07, a);
+    }
+    b.add(M.iron, new THREE.CylinderGeometry(0.32, 0.36, 0.5, 10), 0, 0, -0.05, PI / 2);
+    const g = b.build(); g.position.set(-0.35, 8.42, 4.0); g.rotation.z = 0.4;
+    out.spin.push({ obj: g, speed: 0.45 });
+    return g;
+  }
+
+  // The Haldane farmhouse (ZONES.farm, 9 Dec 2026): a farm kitchen like your house's room (plank floor, the back two walls
+  // framed, the front two cut away), with a stone hearth, Poly Haven's painted table, chairs and worn bookshelf, barrels and
+  // sacks. Lit exactly like your house (three point lights, the hearth's casting a shadow), so it uses the shaders those
+  // lights already compiled. Shared by everyone, like the tavern.
+  buildFarm();
+  function buildFarm() {
+    const R = ZONES.farm.room, b = new Batch(); b.group = farm;
+    const cx = (R.minX + R.maxX) / 2, cz = (R.minZ + R.maxZ) / 2, W = R.maxX - R.minX, D = R.maxZ - R.minZ, WH = 3.6;
+    b.add(std({ map: T.wood.map, ...(T.wood.photo ? { normalMap: T.wood.normal, roughnessMap: T.wood.arm, roughness: 1 } : { bumpMap: T.wood.bump, bumpScale: 1, roughness: 0.75 }), color: 0x7a5434 }), boxGeo(W + 0.6, 0.3, D + 0.6, 2.2), cx, -0.15, cz);
+    const wall = M.plaster.clone(); wall.color.set(0xc8b898);
+    b.add(wall, boxGeo(W + 0.6, WH, 0.3, 3), cx, WH / 2, R.minZ - 0.15); b.add(wall, boxGeo(0.3, WH, D + 0.6, 3), R.minX - 0.15, WH / 2, cz);
+    b.add(M.timber, boxGeo(W + 0.6, 0.9, 0.3, 2), cx, 0.45, R.maxZ + 0.15); b.add(M.timber, boxGeo(0.3, 0.9, D + 0.6, 2), R.maxX + 0.15, 0.45, cz);
+    b.add(M.woodDark, boxGeo(W + 0.7, 0.12, 0.42), cx, 0.95, R.maxZ + 0.15); b.add(M.woodDark, boxGeo(0.42, 0.12, D + 0.7), R.maxX + 0.15, 0.95, cz);
+    for (let x = R.minX + 0.2; x <= R.maxX; x += 2.5) b.add(M.timber, boxGeo(0.22, WH, 0.12), x, WH / 2, R.minZ + 0.03);
+    for (let z = R.minZ + 0.2; z <= R.maxZ; z += 2.6) b.add(M.timber, boxGeo(0.12, WH, 0.22), R.minX + 0.03, WH / 2, z);
+    b.add(M.timber, boxGeo(W, 0.24, 0.14), cx, WH - 0.12, R.minZ + 0.05); b.add(M.timber, boxGeo(0.14, 0.24, D), R.minX + 0.05, WH - 0.12, cz);
+    const daylight = std({ color: 0xbfd8ff, emissive: 0xcfe0ff, emissiveIntensity: 1.3 }); daylight.userData.noShadow = true;
+    const win = (x, z, rotY) => { b.add(daylight, boxGeo(0.9, 1.1, 0.05), x, 2.0, z, 0, rotY); b.add(M.woodDark, boxGeo(1.1, 0.1, 0.16), x, 2.6, z, 0, rotY); b.add(M.woodDark, boxGeo(1.1, 0.1, 0.22), x, 1.4, z, 0, rotY);
+      b.add(M.woodDark, boxGeo(0.06, 1.1, 0.1), x, 2.0, z, 0, rotY); b.add(M.woodDark, boxGeo(0.9, 0.06, 0.1), x, 2.0, z, 0, rotY); };
+    win(245.0, R.minZ + 0.02, 0); win(R.minX + 0.02, 2.0, PI / 2);
+    if (DARK && T.clothP) b.add(std({ map: rugSheet(), normalMap: T.clothP.normal, normalScale: new THREE.Vector2(1.2, 1.2), roughness: 1 }), new THREE.BoxGeometry(3.2, 0.02, 2.0), 247.0, 0.011, -0.9);
+    const candle = (x, y, z) => { b.add(std({ color: 0xeee6cc }), new THREE.CylinderGeometry(0.03, 0.03, 0.18, 8), x, y + 0.09, z);
+      b.add(std({ color: 0x111, emissive: 0xffb050, emissiveIntensity: 6 }), new THREE.SphereGeometry(0.025, 6, 6), x, y + 0.21, z, 0, 0, 0, 1, 1.8, 1); };
+    const sackM = T.clothP ? clothMat(new THREE.Color(0xb0a07c)) : std({ color: 0xb0a07c, roughness: 1 });
+    const ph = (id, x, y, z, ry, s) => phPut(b, id, x, y, z, ry, s);
+    for (const id of ['painted_wooden_table', 'painted_wooden_chair_01']) for (const q of MODELS.ph[id] || []) if (!q.mat.userData.dim) { q.mat.color.multiplyScalar(0.62); q.mat.userData.dim = 1; }
+    for (const [type, x, z, w, d] of FARM_PROPS) {
+      if (type === 'table') { if (!ph('painted_wooden_table', x, 0, z, 0, w / 2.41)) b.add(M.wood, boxGeo(w, 0.08, d, 1.5), x, 0.78, z);
+        candle(x + 0.5, 0.8, z - 0.15); ph('wooden_bowl_01', x - 0.4, 0.8, z + 0.05, 0, 1.2); ph('jug_01', x + 0.05, 0.8, z - 0.25, 0.5, 1); }
+      else if (type === 'chair') { const face = z > -1 ? PI : z < -2 ? 0 : PI / 2; if (!ph('painted_wooden_chair_01', x, 0, z, face, 1)) b.add(M.wood, boxGeo(0.42, 0.06, 0.42), x, 0.46, z); }
+      else if (type === 'shelf') { if (!ph('wooden_bookshelf_worn', x, 0, z + 0.02, 0, 1)) b.add(M.woodDark, boxGeo(w, 2.0, d), x, 1.0, z);
+        ph('wooden_candlestick', x - 0.45, 2.06, z, 0, 1); }
+      else if (type === 'barrels') { barrel(b, x - 0.25, z - 0.1); barrel(b, x + 0.35, z + 0.35); ph('wooden_bucket_01', x - 0.5, 0, z + 0.55, 0.3, 1); }
+      else if (type === 'sacks') for (let k = 0; k < 4; k++) b.add(sackM, new THREE.IcosahedronGeometry(0.34, 1), x + (k % 2 - 0.5) * 0.45, 0.28 + (k > 2 ? 0.4 : 0), z - 0.55 + k * 0.38, 0.2, k, 0, 1, 1.25, 0.85);
+      else if (type === 'hearth') {
+        const st = M.stone;
+        b.add(st, boxGeo(w + 0.3, 0.25, d, 2), x + 0.1, 0.12, z); b.add(st, boxGeo(w, 1.3, 0.4, 2), x, 0.8, z - d / 2 + 0.2); b.add(st, boxGeo(w, 1.3, 0.4, 2), x, 0.8, z + d / 2 - 0.2);
+        b.add(st, boxGeo(w + 0.2, 0.22, d + 0.2, 2), x + 0.05, 1.5, z); b.add(st, boxGeo(w * 0.7, WH - 1.6, d * 0.7, 2), x - 0.1, (WH + 1.6) / 2, z);
+        b.add(std({ color: 0x0c0806, roughness: 1 }), boxGeo(0.1, 1.0, d - 0.8), x - w / 2 + 0.15, 0.75, z);
+        for (let k = 0; k < 3; k++) b.add(M.bark, new THREE.CylinderGeometry(0.07, 0.07, 0.7, 6), x - 0.05 + k * 0.04, 0.36, z + (k - 1) * 0.12, PI / 2, 0, 0.3 * (k - 1));
+        ph('hatchet', x + 0.7, 0, z + 1.25, 0.6, 1.4);
+        for (let k = 0; k < 5; k++) b.add(M.bark, new THREE.CylinderGeometry(0.08, 0.08, 0.55, 7), x + 0.75, 0.09 + (k > 2 ? 0.15 : 0), z + 1.6 + (k % 3) * 0.17, PI / 2, 0, 0);   // firewood by the hearth
+        const fl = new THREE.PointLight(0xff8a3a, 12, 13, 1.6); fl.position.set(x + 0.9, 1.0, z); fl.castShadow = true; fl.shadow.mapSize.set(512, 512); fl.shadow.bias = -0.004; fl.shadow.radius = 4; fl.shadow.autoUpdate = false;
+        farm.add(fl); out.fireLights.push({ light: fl, base: 12 });
+        out.emitters.push({ type: 'fire', zone: 'farm', pos: new THREE.Vector3(x, 0.34, z), rate: 40, scale: 0.75 });
+      }
+    }
+    const L = new THREE.PointLight(0xffc890, 18, 15, 1.4); L.position.set(247.6, 2.9, 1.0); farm.add(L); out.fireLights.push({ light: L, base: 18, soft: true });
+    const L2 = new THREE.PointLight(0xffb060, 4, 6, 1.6); L2.position.set(247.5, 1.4, -1.2); farm.add(L2); out.fireLights.push({ light: L2, base: 4, soft: true });   // the candle on the table
+    const po = PORTALS.find(p => p.id === 'farm-out');
+    const door = new THREE.Group(); door.position.set(po.x, 0, R.maxZ + 0.15); farm.add(door);
+    for (const sd of [-1, 1]) { const j = new THREE.Mesh(boxGeo(0.2, 2.5, 0.32), M.timber); j.position.set(sd * 0.75, 1.25, 0); j.castShadow = true; door.add(j); }
+    const lin = new THREE.Mesh(boxGeo(1.7, 0.22, 0.34), M.timber); lin.position.y = 2.55; door.add(lin);
+    const leaf = new THREE.Mesh(boxGeo(1.2, 2.3, 0.07), M.woodDark); leaf.position.set(-0.42, 1.15, 0.5); leaf.rotation.y = -1.2; leaf.castShadow = true; door.add(leaf);
+    const pick = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.6, 1.6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(0, 1.3, -0.4); door.add(pick);
+    out.pickables.push({ mesh: pick, kind: 'portal', id: 'farm-out', label: 'Leave the farmhouse', glow: leaf });
+    farm.add(b.build());
+    farm.visible = false;
+  }
+
   function buildHome() {
     const R = ZONES.home.room, b = new Batch(); b.group = home;
     const cx = (R.minX + R.maxX) / 2, cz = (R.minZ + R.maxZ) / 2, W = R.maxX - R.minX, D = R.maxZ - R.minZ, WH = 3.6;

@@ -28,6 +28,9 @@ SPEC = {
     'marble_bust_01': (2500, 1024),
     # weapons for the racks (4 Dec 2026, the user: weapons on racks): small in the game, so few triangles
     'ornate_medieval_mace': (900, 512), 'ornate_war_hammer': (700, 512), 'ornate_medieval_dagger': (500, 512),
+    # the wilds' big rocks, the farm and the woodcutter's camp, the farmhouse's furniture (9 Dec 2026, the user: a more interesting map outside the town)
+    'namaqualand_boulder_02': (1600, 1024), 'namaqualand_boulders_01': (900, 1024), 'rock_face_01': (2200, 1024),
+    'stone_fire_pit': (900, 512), 'wooden_axe_03': (300, 512), 'painted_wooden_table': (800, 512), 'painted_wooden_chair_01': (500, 512), 'wooden_bookshelf_worn': (900, 512),
 }
 KEEP = {'modular_wooden_pier': 'section_03'}   # only the parts whose name holds this (the pier: one section, repeated by world.js)
 os.makedirs(OUT, exist_ok=True)

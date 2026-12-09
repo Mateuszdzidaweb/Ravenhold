@@ -199,12 +199,12 @@ export function makeSound() {
   let oneT = 3, drumT = 0, acc = 0;
   function tick(dt) {
     const z = scene.zone, n = scene.night, town = z === 'town' && scene.inTown, wild = z === 'town' && !scene.inTown, day = 1 - n, t = ctx.currentTime;
-    bus.send.cave.gain.setTargetAtTime(z === 'cave' ? 0.6 : 0, t, 0.3); bus.send.hall.gain.setTargetAtTime(z === 'tavern' ? 0.5 : 0, t, 0.3); bus.send.open.gain.setTargetAtTime(z === 'town' || z === 'glacier' ? 0.4 : 0, t, 0.3);
+    bus.send.cave.gain.setTargetAtTime(z === 'cave' ? 0.6 : 0, t, 0.3); bus.send.hall.gain.setTargetAtTime(z === 'tavern' ? 0.5 : z === 'farm' ? 0.3 : 0, t, 0.3); bus.send.open.gain.setTargetAtTime(z === 'town' || z === 'glacier' ? 0.4 : 0, t, 0.3);
     bed('amb_birds', z === 'town' ? (town ? 0.35 : 0.55) * day * day : 0);
     bed('amb_wind', z === 'town' ? (wild ? 0.45 : 0.18) * (1 + 0.4 * n) : z === 'glacier' ? 0.75 : 0);   // the glacier: a cold wind that never drops
     bed('amb_crickets', z === 'town' ? 0.5 * Math.max(0, n * 1.4 - 0.4) : 0);
     bed('amb_cave', z === 'cave' ? 0.8 : 0);
-    bed('amb_fire', z === 'tavern' ? 0.55 : 0);
+    bed('amb_fire', z === 'tavern' ? 0.55 : z === 'farm' ? 0.35 : 0);
     const mk = z === 'cave' ? 'mus_cave' : wild || z === 'glacier' ? 'mus_wilds' : 'mus_town';
     for (const k of ['mus_town', 'mus_wilds', 'mus_cave']) bed(k, k === mk ? (scene.boss ? 0.8 : 0.55) : 0);
     // now and then: gulls over the town by day, a far-off howl in the wilds at night

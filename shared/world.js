@@ -40,6 +40,15 @@ export const ZONES = {
     outdoor: false,
     room: { minX: 221, maxX: 231, minZ: -4, maxZ: 4 },   // interior walls: 10 × 8 m, like the house outside
   },
+  // the Haldane farmhouse (9 Dec 2026; town.json: portal 'farm', on the farm in the Southern Fields): shared, like the tavern,
+  // a kitchen with a hearth, for the farmer's quests later
+  farm: {
+    name: 'Haldane Farmhouse',
+    bounds: { minX: 239, maxX: 255, minZ: -7, maxZ: 7 },
+    spawn: { x: 247, z: 2.4 },
+    outdoor: false,
+    room: { minX: 242, maxX: 252, minZ: -4, maxZ: 4 },   // 10 × 8 m, like the farmhouse outside
+  },
   // and one zone per dungeon (shared/maps/dungeons.json): the Hollow Deep, Frostfang Glacier, any made in /editor.
   // Each player who enters one gets a private copy of it.
 };
@@ -73,6 +82,8 @@ export const PORTALS = [
   { id: 'tavern-out', zone: 'tavern', x: 202, z: 5.8, to: 'town', tx: -17, tz: -3.4 },
   { id: 'home-in', zone: 'town', x: 19, z: -5.1, to: 'home', tx: 226, tz: 2.4 },    // the old merchant's house's south door, on the market square
   { id: 'home-out', zone: 'home', x: 226, z: 3.8, to: 'town', tx: 19, tz: -4.1 },
+  { id: 'farm-in', zone: 'town', x: 74, z: 61.0, to: 'farm', tx: 247, tz: 2.4 },   // the farmhouse's south door, on the farmyard
+  { id: 'farm-out', zone: 'farm', x: 247, z: 3.8, to: 'town', tx: 74, tz: 62.0 },
   // each dungeon's door on the main map (its `mouth`: the cave mouth on the northern edge, the ice cave in Frostfang
   // Ridge, ...) and the way back out, to `outside` (going in makes you a fresh copy of the dungeon)
 ];
@@ -163,6 +174,10 @@ export const VENDORS = [
 export const STASH = { id: 'stash', name: 'Stash', kind: 'stash', zone: 'home', x: 226, z: -3.1, r: 0, w: 1.3, d: 0.8 };
 // the house's furniture (drawn in src/render/world.js buildHome, painted on the maps, and solid): [type, x, z, w, d]
 export const HOME_PROPS = [['bed', 229.4, -2.6, 1.6, 2.3], ['table', 223.6, -0.2, 1.6, 1.0], ['hearth', 221.6, -2.4, 0.9, 2.0], ['shelf', 223.2, -3.6, 2.0, 0.5], ['chair', 223.6, 0.75, 0.5, 0.5]];
+// the farmhouse's furniture [type, x, z, w, d] (src/render/world.js buildFarm; the Poly Haven table, chairs and bookshelf):
+// they block the way like the house's
+export const FARM_PROPS = [['hearth', 242.6, -1.6, 0.9, 2.0], ['table', 247.0, -1.0, 2.4, 1.1], ['chair', 246.3, 0.05, 0.5, 0.5], ['chair', 247.7, 0.05, 0.5, 0.5],
+  ['chair', 245.4, -2.4, 0.5, 0.5], ['shelf', 249.6, -3.6, 1.4, 0.6], ['barrels', 251.2, -3.2, 1.2, 1.2], ['sacks', 251.3, 0.6, 1.0, 1.6]];
 
 // ---------------------------------------------------------------- nav grid
 export function buildGrid(zoneId) {
@@ -212,8 +227,9 @@ export function buildGrid(zoneId) {
   }
   if (zoneId === STASH.zone) rect(STASH.x - STASH.w / 2, STASH.x + STASH.w / 2, STASH.z - STASH.d / 2, STASH.z + STASH.d / 2);   // the stash chest
   if (zoneId === 'home') for (const [, x, z, w, d] of HOME_PROPS) rect(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
+  if (zoneId === 'farm') for (const [, x, z, w, d] of FARM_PROPS) rect(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
   for (const p of PROPS) {
-    if (p.zone !== zoneId) continue;
+    if (p.zone !== zoneId || p.pass) continue;   // ("pass": walked through, e.g. the farm's fields)
     if (p.shape === 'c') circle(p.x, p.z, p.r);
     else rect(p.x - p.w / 2, p.x + p.w / 2, p.z - p.d / 2, p.z + p.d / 2);
   }

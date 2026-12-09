@@ -2,6 +2,9 @@
 # parts, cuts off the round ground disc it stands on, turns its door to the given side, scales it to fit a W x D plot,
 # shrinks its textures to 1024 px and exports one GLB node named after the building.
 #   blender -b -P tools/blender_meshy_house.py -- assets/raw/house_meshy/model.glb public/models/house_meshy.glb houseM s 9 8
+# An optional 7th argument "core" (9 Dec 2026, the windmill) centres it on the middle of its body (the slice between 27 and 45 %
+# of its height) instead of its whole footprint, so a tail pole or clutter round the foot don't pull it off its plot:
+#   blender -b -P tools/blender_meshy_house.py -- assets/raw/windmill/model.glb public/models/windmill.glb windmill s 6.6 10.5 core
 import bpy, bmesh, sys, math
 from mathutils import Vector, Matrix
 argv = sys.argv[sys.argv.index('--') + 1:]; SRC, OUT, NAME, FACE = argv[0], argv[1], argv[2], argv[3]
@@ -26,6 +29,10 @@ s = min(W / (hi.x - lo.x), D / (hi.y - lo.y)) * 1.0
 TURN = {'s': 0, 'e': math.pi / 2, 'n': math.pi, 'w': -math.pi / 2}[FACE]   # Meshy's door faces Blender -Y = game south
 M = Matrix.Scale(s, 4) @ Matrix.Rotation(TURN, 4, 'Z') @ Matrix.Translation(-c)
 bmesh.ops.transform(bm, matrix=M, verts=bm.verts)
+if len(argv) > 6 and argv[6] == 'core':
+    zs = [v.co.z for v in bm.verts]; h = max(zs); mid = [v.co for v in bm.verts if 0.27 * h < v.co.z < 0.45 * h]
+    cc = Vector(((min(p.x for p in mid) + max(p.x for p in mid)) / 2, (min(p.y for p in mid) + max(p.y for p in mid)) / 2, 0))
+    bmesh.ops.translate(bm, vec=-cc, verts=bm.verts); print('CORE', [round(v, 2) for v in cc])
 bm.to_mesh(me); bm.free()
 print('FITTED', 'scale', round(s, 2), 'size', [round(v * s, 2) for v in (hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)], 'tris', sum(len(p.vertices) - 2 for p in me.polygons))
 root = bpy.data.objects.new(NAME, None); bpy.context.collection.objects.link(root); ob.parent = root; ob.name = NAME + '_mesh'

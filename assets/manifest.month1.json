@@ -180,7 +180,9 @@
       "polycount": 10000,
       "animations": [
         "idle=0",
-        "walk=30"
+        "walk=30",
+        "pick=277",
+        "bucket=552"
       ],
       "prompt": "townswoman of a gloomy harbour town, plain grey-brown wool dress with a stained linen apron, dark knitted shawl over the shoulders, headscarf, a small wicker basket tied at her waist, tired kind face, full body, A-pose, game character"
     },
@@ -192,7 +194,10 @@
       "polycount": 10000,
       "animations": [
         "idle=0",
-        "walk=30"
+        "walk=30",
+        "pickup=276",
+        "carry=551",
+        "chop=237"
       ],
       "prompt": "weary dock labourer, patched linen shirt with rolled sleeves, worn leather vest, cloth cap, rope belt, a cloth sack strapped on his back, patched trousers and old boots, stubble, full body, A-pose, game character"
     },
@@ -649,6 +654,14 @@
       "polycount": 20000,
       "model": "meshy-7.1",
       "prompt": "a single two-storey medieval half-timbered townhouse, rectangular footprint about 9 by 8 metres, rough rubble-stone ground floor with a heavy plank wooden door and small shuttered windows, jettied upper floor overhanging on carved wooden brackets, dark oak timber framing with diagonal braces and limewashed plaster panels, steep gabled clay-tile roof with mossy patches, a stone chimney, one dormer window, wooden shutters and a flower box, weathered and lived-in, complete building, game building asset"
+    },
+    {
+      "id": "windmill",
+      "note": "The farm's windmill (9 Dec 2026, the user: a farm outside the town; one Meshy showpiece, the rest from the Blender kit). The body only: the sails are built in code and turn in the game. Shape first, shown before texturing.",
+      "height": 11,
+      "polycount": 20000,
+      "model": "meshy-7.1",
+      "prompt": "a single medieval tower windmill without sails, round tapering tower of rough fieldstone about 5 metres wide at the base and 9 metres tall, a heavy arched plank wooden door at the foot and two small shuttered windows up the side, a weathered wooden cap on top shaped like an upturned boat with dark wooden shingles, a thick round wooden hub sticking out of the front of the cap where sails would attach, a wooden tail pole and ladder down the back, a few sacks of grain and a cart wheel leaning at the base, weathered and lived-in, complete building, game building asset"
     }
   ],
   "later_enemies_humanoid": [

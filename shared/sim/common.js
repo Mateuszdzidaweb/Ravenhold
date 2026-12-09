@@ -126,7 +126,7 @@ export const RESPAWN = 300; // seconds before a slain creature returns to its sp
 // barely rise (26 black wolves at level 40). Since 14 Nov 2026 the climb steepens: about the same to level 5, twice the
 // kills at 20, nearly five times at 40 (123 black wolves a level).
 export const xpNeed = lvl => Math.round(100 * Math.pow(lvl, 1.25) * (1 + Math.pow((lvl - 1) / 18, 1.7)));
-export const SAFE = (z, x) => z === 'tavern' || baseZone(z) === 'home' || (z === 'town' && x < 33.5); // inside the walls (and indoors): no PvP
+export const SAFE = (z, x) => z === 'tavern' || z === 'farm' || baseZone(z) === 'home' || (z === 'town' && x < 33.5); // inside the walls (and indoors): no PvP
 // your house (17 Nov 2026): your own copy of the 'home' zone, so nobody else walks in (the server shows it as 'home' to you, 'away' to others)
 // elemental blows (17 Nov 2026: frost, then fire): the elemental part skips armour. To keep every fight as hard as it was for
 // someone with typical armour (ELEM_DR0: what an archer in rare gear stops, measured 17 Nov 2026: 0.31 at levels 8-12, 0.32 at

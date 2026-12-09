@@ -52,13 +52,18 @@ export function kitShader(m, key) {
 // a building's own copy of a kit material wearing another Poly Haven scan, at about the scan's real size (the kit's UVs run one
 // unit per SCALE metres of its own surface). 1024 px on every preset; each variant's three maps are loaded once, the first time
 // a building asks for it. Their colours are the scans' own: no per-building tint
-const KIT_SCALE = { roof: 3.0, plaster: 2.0, stone: 2.5, wood: 1.6, slate: 2.4 };
+const KIT_SCALE = { roof: 3.0, plaster: 2.0, stone: 2.5, wood: 1.6, timber: 1.6, slate: 2.4 };
 const KIT_VAR = { roof2: { surf: 'roof', size: 3.2, ao: 0.5, ns: 1.6 }, roof3: { surf: 'roof', size: 3.2, ao: 0.45, ns: 1.6 },   // (tiles shown a little over real size, like the kit's own roof_09)
   thatch: { surf: 'roof', size: 2.2, ao: 0.8, ns: 2.0 }, brick: { surf: 'plaster', size: 2.0, ao: 0.6, ns: 1.2 }, brick2: { surf: 'stone', size: 1.5, ao: 0.35, ns: 1.2 },
   planks: { surf: 'plaster', size: 1.8, ao: 0.7, ns: 1.5 },
   ashlar: { surf: 'stone', size: 2.2, ao: 0.6, ns: 1.3 }, paint: { surf: 'wood', size: 1.5, ao: 0.6, ns: 1.2 },
   cracked: { surf: 'plaster', size: 1.85, ao: 0.6, ns: 1.3 }, slate2: { surf: 'slate', size: 3.0, ao: 0.45, ns: 1.3 },
-  mossy: { surf: 'plaster', size: 2.2, ao: 0.6, ns: 1.2 } };
+  mossy: { surf: 'plaster', size: 2.2, ao: 0.6, ns: 1.2 },
+  fort: { surf: 'stone', size: 2.0, ao: 0.5, ns: 1.2 },
+  // the farm and the woodcutter's hut (9 Dec 2026, the user: Poly Haven textures on the farm and its buildings)
+  daub: { surf: 'plaster', size: 2.0, ao: 0.7, ns: 1.3 }, reed: { surf: 'roof', size: 2.2, ao: 0.8, ns: 1.8 },
+  barnwood: { surf: 'plaster', size: 1.9, ao: 0.7, ns: 1.4 }, fieldst: { surf: 'stone', size: 1.5, ao: 0.6, ns: 1.3 },
+  logs: { surf: 'plaster', size: 1.4, ao: 0.7, ns: 1.4 }, weath: { surf: 'timber', size: 2.0, ao: 0.6, ns: 1.3 } };   // (the town walls' fortress stones, on the watch post outside the town; 9 Dec 2026)
 const varTex = new Map();
 export function kitVariant(src, key) {
   const V = KIT_VAR[key]; if (!V) return null;
@@ -165,7 +170,9 @@ const PH_MODELS = ['rock_moss_set_01', 'rock_moss_set_02', 'boulder_01', 'tree_s
   'wicker_basket_01', 'wicker_basket_02', 'jug_01', 'ceramic_pot', 'vintage_oil_lamp', 'kite_shield',
   'coast_rocks_03', 'coast_rocks_05', 'dutch_ship_large_01', 'dutch_ship_medium', 'modular_wooden_pier',
   'wooden_crate_01', 'wooden_crate_02', 'wine_barrel_01', 'wooden_bucket_01', 'wooden_lantern_01', 'hatchet',
-  'large_castle_door', 'gothic_statue', 'round_wooden_table_01', 'WoodenTable_01', 'wooden_candlestick', 'wooden_bowl_01', 'marble_bust_01', 'ornate_medieval_mace', 'ornate_war_hammer', 'ornate_medieval_dagger'];
+  'large_castle_door', 'gothic_statue', 'round_wooden_table_01', 'WoodenTable_01', 'wooden_candlestick', 'wooden_bowl_01', 'marble_bust_01', 'ornate_medieval_mace', 'ornate_war_hammer', 'ornate_medieval_dagger',
+  // outside the town and in the farmhouse (9 Dec 2026): big rocks, a standing-stone circle, the camp's fire pit and axe, the farm kitchen
+  'namaqualand_boulder_02', 'namaqualand_boulders_01', 'rock_face_01', 'stone_fire_pit', 'wooden_axe_03', 'painted_wooden_table', 'painted_wooden_chair_01', 'wooden_bookshelf_worn'];
 
 // static prop instance (shares geometry/materials)
 export function propInstance(type, x, z, rotY = 0, scaleMul = 1) {
@@ -233,6 +240,33 @@ export function modelCharacter(id, opts = {}) {
     if (iceLook) Object.assign(o.material, { map: null, roughness: 0.2, metalness: 0.1, flatShading: true }), o.material.color.set(0xa8d4ea), o.material.emissive?.set(0x163e58), o.material.needsUpdate = true;   // a figure of glacier ice (stand-in until the Meshy golem)
     if (paleLook) Object.assign(o.material, { map: null, roughness: 0.85, metalness: 0 }), o.material.color.set(tint === 'herald' ? 0xe4e0e8 : 0xcdc8be), o.material.emissive?.set(tint === 'herald' ? 0x3a1c58 : 0x000000), o.material.needsUpdate = true;   // the Pale King's servants
     mats.push(o.material); o.frustumCulled = false; } });
+  // clips that walk away from where they started (Meshy's carry walks: the hips travel forward through the clip and snap back
+  // when it loops): the forward travel is taken out once per model, and the clip's own ground speed kept (m.inPlace, m/s), so
+  // the walk can be played at the rate the figure really moves (9 Dec 2026, the farm workers slid; the speed used is the
+  // planted foot's, stride() below, when it can be measured)
+  if (!m.inPlace) { m.inPlace = {};
+    let hips = null; m.gltf.scene.traverse(o => { if (!hips && o.isBone && /hips/i.test(o.name)) hips = o; });
+    const ps = new THREE.Vector3(); if (hips?.parent) { m.gltf.scene.updateMatrixWorld(true); hips.parent.getWorldScale(ps); }
+    for (const clip of m.gltf.animations) { const tr = hips && clip.tracks.find(t => t.name === hips.name + '.position'); if (!tr) continue;
+      const v = tr.values, n = v.length / 3, T = tr.times, dur = T[n - 1] - T[0]; if (n < 2 || dur <= 0) continue;
+      const dx = v[(n - 1) * 3] - v[0], dz = v[(n - 1) * 3 + 2] - v[2], d = Math.hypot(dx, dz) * ps.x * m.scale;
+      if (d < 0.5) continue;   // (half a metre or more: a walk that travels; the rest only shift their weight)
+      for (let i = 0; i < n; i++) { const k = (T[i] - T[0]) / dur; v[i * 3] -= dx * k; v[i * 3 + 2] -= dz * k; }
+      m.inPlace[clip.name] = d / dur; } }
+  // the ground speed a walk clip is made for, measured once per model and clip from the clip itself: how fast a planted foot moves
+  // back under the body (m/s). Walkers that pass opts.strideFit (the townsfolk and the farm's people) play their walk at the
+  // rate that matches how fast they really move, so their feet stay planted (9 Dec 2026: at the assumed 1.6 m/s they slid)
+  const stride = n => { m.stride ||= {}; if (n in m.stride) return m.stride[n];
+    const clip = m.gltf.animations.find(c => c.name === n); let v = 0;
+    if (clip) { const sc = m.gltf.scene, mx = new THREE.AnimationMixer(sc), act = mx.clipAction(clip); act.play();
+      const feet = []; sc.traverse(o => { if (o.isBone && /^(left|right)foot$/i.test(o.name)) feet.push(o); });
+      const N = Math.max(20, Math.round(clip.duration * 60)), dt = clip.duration / N, P = feet.map(() => []), w = new THREE.Vector3();
+      for (let k = 0; k <= N; k++) { mx.setTime(k * dt); sc.updateMatrixWorld(true); feet.forEach((f, j) => { f.getWorldPosition(w); P[j].push([w.x * m.scale, w.y * m.scale, w.z * m.scale]); }); }
+      act.stop(); mx.uncacheRoot(sc); sc.updateMatrixWorld(true);
+      let d = 0, t = 0; for (const q of P) { const lo = Math.min(...q.map(p => p[1]));
+        for (let k = 1; k < q.length; k++) if (q[k][1] < lo + 0.02 && q[k - 1][1] < lo + 0.02) { d += Math.hypot(q[k][0] - q[k - 1][0], q[k][2] - q[k - 1][2]); t += dt; } }
+      v = t > 0 ? d / t : 0; }
+    return (m.stride[n] = v > 0.2 && v < 4 ? v : 0); };
   const mixer = new THREE.AnimationMixer(body); const A = {};
   for (const clip of m.gltf.animations) A[clip.name] = mixer.clipAction(clip);
   const has = n => !!A[n];
@@ -264,9 +298,9 @@ export function modelCharacter(id, opts = {}) {
     ham.position.set(0, 0.08, 0.02).multiplyScalar(inv); ham.rotation.set(Math.PI / 2, 0, 0); rHand.add(ham);
   }
 
-  let base = null, oneShot = null, dead = false, hitT = 0, speedS = 0, idleAs = null;   // idleAs: a clip played instead of idle while standing (talk, work)
+  let base = null, oneShot = null, dead = false, hitT = 0, speedS = 0, idleAs = null, walkAs = null;   // idleAs / walkAs: a clip played instead of idle while standing (talk, work) / of walk (the farm workers carrying)
   // natural ground speed of each gait at 1x (from the creature build; humans keep the old values)
-  const gWalk = (m.gait?.walk || 1.6) * mul, gRun = (m.gait?.run || 5.2) * mul;
+  const gWalk = (m.gait?.walk || (opts.strideFit && !m.gait && stride('walk')) || 1.6) * mul, gRun = (m.gait?.run || 5.2) * mul;
   const runAt = m.gait ? gWalk + (gRun - gWalk) * 0.35 : 3.2;
   const playBase = n => {
     if (!has(n) || base === A[n]) return;
@@ -303,11 +337,14 @@ export function modelCharacter(id, opts = {}) {
     },
     setSit() {},
     setIdle(n) { idleAs = n && has(n) ? n : null; },
+    setWalk(n) { walkAs = n && has(n) ? n : null; },
+    clipLen(n) { return A[n]?.getClip().duration || 0; },
     update(dt, speed, fight = false) {
       speedS += (speed - speedS) * Math.min(1, dt * 10); clock += dt;
       if (!dead) {
         const n = speedS > runAt && has('run') ? 'run' : speedS > 0.4 && has('walk') ? 'walk' : idleAs || 'idle';
-        playBase(n);
+        if (n === 'walk' && walkAs) { playBase(walkAs); A[walkAs].timeScale = THREE.MathUtils.clamp(speedS / ((stride(walkAs) || m.inPlace[walkAs]) * mul || gWalk), 0.5, 2.5); }   // (at its own ground speed: the feet don't slide)
+        else playBase(n);
         // play each gait at the rate it was built for, so planted feet don't slide (bigger variants take longer strides)
         if (n === 'run') A.run.timeScale = THREE.MathUtils.clamp(speedS / gRun, 0.6, 1.5);
         if (n === 'walk') A.walk.timeScale = THREE.MathUtils.clamp(speedS / gWalk, 0.5, 2.0);

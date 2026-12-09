@@ -92,6 +92,8 @@ export function makeTextures(opts = {}) {
     T.fortP = { map: photo('/img/buildings/fort_c.webp', true), normal: photo('/img/buildings/fort_n.webp'), arm: photo('/img/buildings/fort_arm.webp') };
     for (const t of Object.values(T.fortP)) t.repeat.set(1.25, 1.25);
     T.quayP = { map: photo('/img/buildings/quay_c.webp', true), normal: photo('/img/buildings/quay_n.webp'), arm: photo('/img/buildings/quay_arm.webp') };   // the quay's boardwalk (weathered_brown_planks)
+    T.soilP = { map: photo('/img/nature/soil_c.webp', true), normal: photo('/img/nature/soil_n.webp'), arm: photo('/img/nature/soil_arm.webp') };   // the farm's ploughed fields (ambientCG Ground103, 512 px; 9 Dec 2026)
+    T.furrowP = { map: photo('/img/buildings/furrow_c.webp', true), normal: photo('/img/buildings/furrow_n.webp'), arm: photo('/img/buildings/furrow_arm.webp') };   // the fields' ploughed beds (Poly Haven farm_furrows; 9 Dec 2026)
     T.paveP = { map: photo('/img/buildings/pave_c.webp', true), normal: photo('/img/buildings/pave_n.webp'), arm: photo('/img/buildings/pave_arm.webp') };   // the pavements round the buildings (stone_pathway_02)
     // the market stalls' canvas and the banners (ambientCG Fabric066, rough linen, a 40 cm scan at 512 px; tools/building_variants.py;
     // 6 Dec 2026, the user: the stall cloth and banners): their UVs run a unit per 3.4 m (CANVAS_TILE in world.js); 4 repeats lay it at

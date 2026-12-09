@@ -318,7 +318,7 @@ def timber_frame(m, M, L, y0, xs):
     for x in xs: beam(x - 0.75, 0.15, x + 0.75, 0.88, 0.1); beam(x - 0.75, 0.88, x + 0.75, 0.15, 0.1)
     beam(-L / 2 + 0.1, 0.95, -L / 2 + 0.95, FH - 0.15, 0.12); beam(L / 2 - 0.1, 0.95, L / 2 - 0.95, FH - 0.15, 0.12)
 
-def roof(m, W, D, H, jet, mat, rnd, chimney=True):
+def roof(m, W, D, H, jet, mat, rnd, chimney=True, dormers=True):
     """Gabled roof laid in tile courses, ridge tiles, bargeboards, gable walls, chimney. Returns the chimney top (or None)."""
     along = W >= D; L = (W if along else D) + 2 * jet; S = (D if along else W) + 2 * jet
     rise = S / 2 * 0.85; o = 0.5; a = math.atan2(rise, S / 2); slope = math.hypot(S / 2, rise) + o
@@ -336,7 +336,7 @@ def roof(m, W, D, H, jet, mat, rnd, chimney=True):
             m.box(F, (gx * (L / 2 + o - 0.04), sg * math.cos(a) * slope / 2, H + rise - math.sin(a) * slope / 2 + 0.02), (0.08, slope + 0.1, 0.28), 'timber', rot=rotX(-sg * a))
         m.box(F, (0, sg * math.cos(a) * slope, H + rise - math.sin(a) * slope - 0.05), (L + 2 * o, 0.1, 0.22), 'timber')
     eave_details(m, F, L, S, H, a, o, jet, rnd, gutter=jet == 0)
-    if S >= 7.5 and L >= 8:   # dormers on the bigger roofs
+    if dormers and S >= 7.5 and L >= 8:   # dormers on the bigger roofs
         for sg in (1, -1):
             if rnd.random() < 0.7: dormer(m, F, rnd.choice((-1, 1)) * L * rnd.uniform(0.05, 0.22), sg, S, H, rise, a, rnd)
     # roof underside (so it looks solid from low angles) and ridge tiles
@@ -397,6 +397,39 @@ def body(m, bd, rnd):
             if f == 0 and wall == 'stone' and rnd.random() < 0.3: ivy(m, M, L, rnd)
     return H, jet
 
+# a barn or a woodcutter's hut (9 Dec 2026, the farm and the camp outside the town): one tall storey of boards (the 'plaster'
+# material, which the game swaps for its planks scan) on a low fieldstone footing, posts and beams, a pair of big plank
+# doors with Z-braces (or one small door: "big": false), small shuttered windows on the other sides; "h": wall height
+def barn(m, bd, rnd):
+    W, D = bd['w'], bd['d']; H = bd.get('h', 4.2); I = Matrix.Identity(4); F0 = 0.24
+    m.box(I, (0, 0, F0 / 2), (W + 0.3, D + 0.3, F0), 'stone')
+    m.box(I, (0, 0, F0 + H / 2), (W, D, H), 'plaster')
+    dside = bd.get('door', {}).get('side'); a = bd.get('door', {}).get('at', 0); big = bd.get('big', True)
+    for side in 'snew':
+        M, L = frame_for(side, W, D)
+        n = max(2, int(L / 3) + 1)
+        for i in range(n):
+            x = -L / 2 + 0.12 + (L - 0.24) * i / (n - 1)
+            if side == dside and abs(x - a) < (2.1 if big else 1.0): continue
+            m.box(M, (x, 0.06, F0 + H / 2), (0.24, 0.14, H), 'timber')
+        m.box(M, (0, 0.07, F0 + 0.12), (L, 0.16, 0.22), 'timber'); m.box(M, (0, 0.07, F0 + H - 0.1), (L + 0.1, 0.18, 0.26), 'timber')
+        if side == dside:
+            dw = min(3.6, L * 0.45) if big else 1.3; dh = min(H - 0.5, 3.4) if big else 2.4
+            m.box(M, (a, 0.005, F0 + dh / 2), (dw, 0.03, dh), 'dark')
+            leaves = (-1, 1) if big else (0,)
+            for sgn in leaves:
+                lw = dw / 2 - 0.04 if big else dw - 0.08; cx = a + sgn * dw / 4
+                m.box(M, (cx, 0.05, F0 + dh / 2), (lw, 0.08, dh - 0.05), 'wood')
+                m.box(M, (cx, 0.1, F0 + 0.35), (lw - 0.06, 0.05, 0.14), 'timber'); m.box(M, (cx, 0.1, F0 + dh - 0.3), (lw - 0.06, 0.05, 0.14), 'timber')
+                ang = math.atan2(lw - 0.2, dh - 0.75); m.box(M, (cx, 0.1, F0 + dh / 2), (0.12, 0.05, math.hypot(lw - 0.2, dh - 0.75)), 'timber', rot=rotY((1 if sgn >= 0 else -1) * ang))
+                for z in (0.6, dh - 0.6): m.box(M, (cx - sgn * lw * 0.3 if big else cx - lw * 0.3, 0.12, F0 + z), (lw * 0.5, 0.03, 0.06), 'iron')
+            for dx in (-dw / 2 - 0.11, dw / 2 + 0.11): m.box(M, (a + dx, 0.09, F0 + dh / 2), (0.22, 0.18, dh + 0.1), 'timber')
+            m.box(M, (a, 0.09, F0 + dh + 0.12), (dw + 0.6, 0.2, 0.24), 'timber')
+            if big and H - dh > 1.0: m.box(M, (a, 0.02, F0 + dh + (H - dh) / 2 + 0.1), (1.0, 0.05, 0.7), 'dark')   # the hay loft's hatch
+        elif L > 4.5:
+            for x in ((-L / 4, L / 4) if L > 8 else (0,)): window(m, M, x, F0 + 1.8, rnd, rnd.random() < 0.3)
+    return F0 + H, 0.0
+
 def tower(m, bd, rnd):
     W, D, nF = bd['w'], bd['d'], bd['floors']; H = nF * FH
     I = Matrix.Identity(4)
@@ -411,7 +444,7 @@ def tower(m, bd, rnd):
         m.box(M, (0, -0.1, H - 1.6), (0.9, 0.3, 1.7), 'dark')                       # belfry opening
         m.box(M, (0, 0.02, H - 1.6), (0.7, 0.1, 1.5), 'glassLit')
         m.box(M, (0, 0.08, H - 0.72), (1.2, 0.24, 0.22), 'stone')
-        if side in 'se':
+        if side in 'se' and bd.get('clock', True):   # ("clock": false, the watch post outside the town; 9 Dec 2026)
             m.cyl(M, (0, 0.06, FH * 3 + 1.4), 1.12, 0.08, 'clock', 32, rot=rotX(PI / 2))
             m.cyl(M, (0, 0.04, FH * 3 + 1.4), 1.22, 0.06, 'iron', 32, rot=rotX(PI / 2))
     M, L = frame_for('s', W, D); door(m, M, bd.get('door', {}).get('at', 0), False, 'tower')
@@ -428,8 +461,8 @@ def build(bd):
     rnd = random.Random(bd['id']); m = Mesh()
     if bd['style'] == 'tower': top = tower(m, bd, rnd)
     else:
-        H, jet = body(m, bd, rnd)
-        top = roof(m, bd['w'], bd['d'], H, jet, 'slate' if bd['id'] == 'hall' else 'roof', rnd)
+        H, jet = barn(m, bd, rnd) if bd['style'] == 'barn' else body(m, bd, rnd)
+        top = roof(m, bd['w'], bd['d'], H, jet, 'slate' if bd['id'] == 'hall' else 'roof', rnd, chimney=bd.get('chimney', True), dormers=bd['style'] != 'barn')
     # gable walls take the building's wall material
     gm = 'stone' if bd['style'] == 'stone' else 'plaster'
     m.mats = [gm if k == 'GABLE' else ('stone' if k == 'roofpot' else k) for k in m.mats]

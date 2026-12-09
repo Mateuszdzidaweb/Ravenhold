@@ -116,7 +116,9 @@
       "file": "/models/townswoman.glb",
       "height": 1.66,
       "clips": [
+        "bucket",
         "idle",
+        "pick",
         "walk"
       ]
     },
@@ -125,7 +127,10 @@
       "file": "/models/labourer.glb",
       "height": 1.76,
       "clips": [
+        "carry",
+        "chop",
         "idle",
+        "pickup",
         "walk"
       ]
     },

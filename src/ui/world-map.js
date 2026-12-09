@@ -4,7 +4,7 @@
 // Creatures are not shown (the region names say what lives where). Filters (quests, traders), zoom (wheel, +/-), drag to pan, click to travel.
 import { CAVE, DUNGEONS, GLACIER } from '../../shared/dungeon.js';
 import { drawDungeon, insideDungeon, inPoly } from '../../shared/dshape.js';
-import { ZONES, BUILDINGS, WALLS, TOWERS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, REGIONS, ENEMY_SPAWNS, VENDORS, questTargets, STASH, HOME_PROPS } from '../../shared/world.js';
+import { ZONES, BUILDINGS, WALLS, TOWERS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, REGIONS, ENEMY_SPAWNS, VENDORS, questTargets, STASH, HOME_PROPS, FARM_PROPS } from '../../shared/world.js';
 import { roadSegs, roadPath, roadWalk, onRoad as nearRoad } from '../../shared/roads.js';
 import { QUEST_NPCS, questState, stepOf, npcQuests, hasHome } from '../../shared/quests.js';
 
@@ -71,10 +71,11 @@ function paintTown(c, b) {
   // meadow ground: an olive base with soft lighter and darker patches
   x.fillStyle = '#4f5a2a'; x.fillRect(0, 0, W, H);
   // region grounds
-  const fields = region('fields'), hills = region('hills'), hollow = region('hollow'), camp = region('warcamp'), ridge = region('ridge'), glade = region('glade'), den = region('den'), meadow = region('meadow');
+  const fields = region('fields'), FIELDS = PROPS.filter(p => p.type === 'field'),   // (the farm's fields; the bears' region moved west of them on 9 Dec 2026)
+    farmC = FIELDS.length ? { x: FIELDS.reduce((a, f) => a + f.x, 0) / FIELDS.length, z: FIELDS.reduce((a, f) => a + f.z, 0) / FIELDS.length - 6, r: 19 } : fields, hills = region('hills'), hollow = region('hollow'), camp = region('warcamp'), ridge = region('ridge'), glade = region('glade'), den = region('den'), meadow = region('meadow');
   soft(A * 2.2, g => {
     for (let i = 0; i < 520; i++) { const px = rr(b.minX, b.maxX), pz = rr(b.minZ, b.maxZ); blob(px, pz, rr(3, 9), ['rgba(120,130,60,0.35)', 'rgba(40,52,22,0.35)', 'rgba(150,140,70,0.22)'][i % 3], 9, 0.35, g); }
-    blob(fields.x, fields.z, fields.r * 1.15, 'rgba(176,150,70,0.55)', 14, 0.25, g);
+    blob(farmC.x, farmC.z, farmC.r * 1.15, 'rgba(176,150,70,0.55)', 14, 0.25, g);
     blob(hills.x, hills.z, hills.r * 1.3, 'rgba(120,118,92,0.55)', 14, 0.3, g);
     blob(ridge.x, ridge.z, ridge.r * 1.35, 'rgba(210,214,212,0.55)', 14, 0.3, g);
     blob(glade.x, glade.z, glade.r * 1.2, 'rgba(70,44,28,0.55)', 14, 0.3, g);
@@ -92,17 +93,16 @@ function paintTown(c, b) {
 
   // the marsh in Blighted Hollow
   soft(A * 0.5, g => { blob(hollow.x, hollow.z, hollow.r * 0.85, '#2c4d48', 16, 0.35, g); blob(hollow.x - 3, hollow.z + 2, hollow.r * 0.55, '#3b6660', 12, 0.4, g); });
-  // the Southern Fields: striped crop strips with fences and haystacks
-  for (let i = 0; i < 6; i++) {
-    const fx = fields.x + rr(-13, 9), fz = fields.z + rr(-10, 9), fw = rr(9, 14), fd = rr(5, 8), [cx, cz] = P(fx, fz);
-    if (onRoad(fx + fw / 2, fz + fd / 2, 1)) continue;
-    x.save(); x.translate(cx, cz); x.rotate(rr(-0.25, 0.25));
-    x.fillStyle = ['#c0a454', '#a99448', '#cdb468'][i % 3]; x.fillRect(0, 0, fw * A, fd * A);
+  // the Southern Fields: the farm's fields (town.json "field" props since 9 Dec 2026; random strips round the region before), striped, fenced
+  for (const [i, f] of FIELDS.entries()) {
+    const fw = f.w, fd = f.d, [cx, cz] = P(f.x - fw / 2, f.z - fd / 2);
+    x.save(); x.translate(cx, cz);
+    x.fillStyle = f.crop === 'wheat' ? '#c8a850' : ['#6a7a40', '#5c6c38'][i % 2]; x.fillRect(0, 0, fw * A, fd * A);
     x.strokeStyle = 'rgba(90,70,30,0.35)'; x.lineWidth = A * 0.15; for (let k = A * 0.6; k < fd * A; k += A * 0.7) { x.beginPath(); x.moveTo(0, k); x.lineTo(fw * A, k); x.stroke(); }
     x.strokeStyle = '#6a5034'; x.lineWidth = A * 0.18; x.setLineDash([A * 0.6, A * 0.3]); x.strokeRect(0, 0, fw * A, fd * A); x.setLineDash([]);
     x.restore();
   }
-  for (let i = 0; i < 6; i++) { const [cx, cz] = P(fields.x + rr(-12, 12), fields.z + rr(-10, 10)); x.fillStyle = '#d9c27a'; x.strokeStyle = '#5a4424'; x.lineWidth = A * 0.12; x.beginPath(); x.ellipse(cx, cz, A * 0.7, A * 0.5, 0, 0, 7); x.fill(); x.stroke(); }
+  for (const h of PROPS.filter(p => p.type === 'hay')) { const [cx, cz] = P(h.x, h.z); x.fillStyle = '#d9c27a'; x.strokeStyle = '#5a4424'; x.lineWidth = A * 0.12; x.beginPath(); x.ellipse(cx, cz, A * 0.7, A * 0.5, 0, 0, 7); x.fill(); x.stroke(); }
 
   // roads: a dark rim, then the dirt, then a lighter wheel-worn middle
   for (const [w, col] of [[1.25, 'rgba(60,42,22,0.8)'], [1, '#a5875a'], [0.45, 'rgba(200,175,130,0.55)']]) for (const r of roads) {
@@ -302,6 +302,7 @@ function paintRoom(c, b, zone) {
   x.fillStyle = '#6a4a2c'; x.fillRect(x0, z0, w, d); x.strokeStyle = 'rgba(30,18,8,0.5)'; x.lineWidth = A * 0.08; for (let k = 0; k < d; k += A * 0.45) { x.beginPath(); x.moveTo(x0, z0 + k); x.lineTo(x0 + w, z0 + k); x.stroke(); }
   x.strokeStyle = '#d8c8a0'; x.lineWidth = A * 0.4; x.strokeRect(x0, z0, w, d);
   for (const p of PROPS) if (p.zone === zone) { x.fillStyle = '#3a2614'; if (p.shape === 'r') { const [px, pz] = P(p.x - p.w / 2, p.z - p.d / 2); x.fillRect(px, pz, p.w * A, p.d * A); } else { const [px, pz] = P(p.x, p.z); x.beginPath(); x.arc(px, pz, p.r * A, 0, 7); x.fill(); } }
+  if (zone === 'farm') for (const [type, fx, fz, fw, fd] of FARM_PROPS) { const [px, pz] = P(fx - fw / 2, fz - fd / 2); x.fillStyle = type === 'hearth' ? '#5a5650' : '#3a2614'; x.fillRect(px, pz, fw * A, fd * A); }   // the farmhouse's furniture
   if (zone === 'home') {   // your house: the rug, the furniture (HOME_PROPS) and the stash chest
     { const [px, pz] = P(STASH.x - 1.3, STASH.z + 0.7); x.fillStyle = '#6a2420'; x.fillRect(px, pz, 2.6 * A, 1.6 * A); }
     for (const [type, fx, fz, fw, fd] of HOME_PROPS) { const [px, pz] = P(fx - fw / 2, fz - fd / 2); x.fillStyle = type === 'hearth' ? '#5a5650' : type === 'bed' ? '#4a5a7a' : '#3a2614'; x.fillRect(px, pz, fw * A, fd * A); }
