@@ -113,7 +113,7 @@ Percentages are at rank 1; the numbers here are generated from `shared/skills.js
   per stun immunity (3.5 s), so Forked Volley's every arrow doesn't keep it
   charged; players take the stack only. Forked Volley always Shocks; Lightning
   Arrow 30%, Storm Rod 25% a strike, Ball Lightning 15% a zap, Stormcaller's
-  arrows 20%.
+  arrows 20%, Conductive Mark 50%.
 - **Gear chances** (any skill, any element; 9 Dec 2026): weapons, gloves, rings
   and necklaces can roll "chance to Freeze on Hit" (2–4% at item level 1; a 1.5 s
   freeze), "chance to Ignite on Hit", "chance to Poison on Hit" and "chance to

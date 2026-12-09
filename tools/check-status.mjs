@@ -48,7 +48,7 @@ proc('shockOnHit', t => t.fx?.shock?.next && t.fx.stun > 0, 'Shock on Hit shocks
 { clean(); const t = foe(); for (let i = 0; i < 200; i++) sim.procs(p, t, 100, 100, 'atk', false); ok(!t.fx || (!t.fx.frz && !t.fx.ign && !t.fx.psn && !t.fx.shock), 'no gear chances, no statuses from a plain hit'); }
 
 // the lightning skills' chances (on the skill tables) and none on the rest
-for (const s of ['larrow', 'rod', 'orb', 'storm']) ok(ACTIVE[s].imbue?.shock && ACTIVE[s].imbue.shockChance > 0 && ACTIVE[s].imbue.shockChance < 100, `${ACTIVE[s].name} has a chance to Shock`, `${ACTIVE[s].imbue?.shockChance}%`);
+for (const s of ['larrow', 'rod', 'orb', 'storm', 'mark']) ok(ACTIVE[s].imbue?.shock && ACTIVE[s].imbue.shockChance > 0 && ACTIVE[s].imbue.shockChance < 100, `${ACTIVE[s].name} has a chance to Shock`, `${ACTIVE[s].imbue?.shockChance}%`);
 { const t = foe(); let hits = 0; for (let i = 0; i < 2000; i++) { t.fx = null; sim.imbue(p, t, 100, 100, ACTIVE.larrow.imbue, 1, 'larrow'); if (t.fx?.shock) hits++; }
   ok(Math.abs(hits / 2000 * 100 - ACTIVE.larrow.imbue.shockChance) < 4, 'Lightning Arrow shocks about as often as it says', `${(hits / 20).toFixed(1)}%`); }
 
