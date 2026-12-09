@@ -52,6 +52,13 @@ for (const s of ['larrow', 'rod', 'orb', 'storm']) ok(ACTIVE[s].imbue?.shock && 
 { const t = foe(); let hits = 0; for (let i = 0; i < 2000; i++) { t.fx = null; sim.imbue(p, t, 100, 100, ACTIVE.larrow.imbue, 1, 'larrow'); if (t.fx?.shock) hits++; }
   ok(Math.abs(hits / 2000 * 100 - ACTIVE.larrow.imbue.shockChance) < 4, 'Lightning Arrow shocks about as often as it says', `${(hits / 20).toFixed(1)}%`); }
 
+// the warrior's ways (9 Dec 2026): Fury burns, Earthbreaker Shocks, Bulwark stuns; each skill's chance as it says
+{ const rate = (im, test) => { const t = foe(); let n = 0; for (let i = 0; i < 2000; i++) { t.fx = null; t.hp = t.maxHp; sim.imbue(p, t, 100, 100, im, 1, null); if (test(t)) n++; } sim.ents.delete(t.id); return n / 20; };
+  for (const [k, test, what] of [['cleave', t => t.fx?.ign, 'burns'], ['leap', t => t.fx?.ign, 'burns'], ['execute', t => t.fx?.ign, 'burns'], ['tremor', t => t.fx?.shock, 'Shocks'], ['spires', t => t.fx?.shock, 'Shocks'], ['titan', t => t.fx?.shock, 'Shocks'], ['wall', t => t.fx?.stun > 0, 'stuns'], ['riposte', t => t.fx?.stun > 0, 'stuns']]) {
+    const im = ACTIVE[k].imbue, want = im.ign ?? im.shockChance ?? im.stunChance ?? 100, got = rate(im, test);
+    ok(ACTIVE[k].cls === 'warrior' && Math.abs(got - want) < 4.5, `${ACTIVE[k].name} ${what} about ${want}% of the time`, `${got.toFixed(1)}%`); } }
+{ const t = foe(); sim.imbue(p, t, 100, 100, { stun: 0.5, stunChance: 100 }, 1, null); ok(t.fx.stun > 0 && t.fx.stunImm <= 0.5 + TALENT.stun.chanceImm + 1e-9, 'a chance-stun leaves only a short immunity (Shield Bash still lands after it)', `imm ${t.fx.stunImm}`); }
+
 // killed while frozen: the ice breaks (an icebreak event where it stood); killed unfrozen: nothing
 { const t = foe(); t.hp = 50; sim.freeze(t, 2, p); sim.events.length = 0; hit(t, 500); ok(t.hp <= 0 && sim.events.some(e => e.e === 'icebreak' && e.id === t.id), 'a frozen kill breaks the ice'); }
 { const t = foe(); t.hp = 50; sim.events.length = 0; hit(t, 500); ok(t.hp <= 0 && !sim.events.some(e => e.e === 'icebreak'), 'an unfrozen kill does not'); }

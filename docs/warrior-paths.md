@@ -91,3 +91,16 @@ The user sent a video of another game's warrior skills (heavy slams that split t
 - **Checks:** `npm run check:warrior` (19 skills, three ways, each Earthbreaker skill, gem, the mastery and the warrior reset).
 - **three.quarks effects (6 Dec 2026):** all six skills have new particles and molten cracks in Dark fantasy, Titan's Fall a ghostly maul too ([effects.md](design/effects.md), `src/render/quake-vfx.js`); other themes keep `earth.js`'s plain ones.
 - **The other ways too (8 Dec 2026):** Heavy Strike, Bulwark and Fury got the same particle kit, weapon trails in their way's colours and re-checked contact frames ([effects.md](design/effects.md)).
+
+## 8. Statuses on his skills (9 Dec 2026)
+The user: the warrior's skills should burn, shock and stun too, like the archer's. Each way got one status, as a chance on the skill (`imbue` in `ACTIVE`, applied by `Sim.imbue` on every direct hit, as the archer's). The buffs' chances cover all his hits while they last.
+
+| Way | Status | Skills |
+|---|---|---|
+| Fury | burns (ignite: 60% of the hit over 4 s) | Cleave 15%, Leap Slam 35%, War Cry 15% while up, Whirlwind 10% a hit, Execute 40%, Berserker Rage 25% while up |
+| Earthbreaker | Shocks (stack, 0.5 s stun, charged next hit: [combat.md](design/combat.md)) | Tremor 25% a hit, Spire Wave 30%, Titan's Fall always (Molten Rift still burns, 60%) |
+| Bulwark | stuns | Shield Wall 15% (0.5 s) while up, Riposte 25% (0.6 s) while up and on its answers, Unbreakable 15% (0.5 s) while up |
+
+- A chance-stun leaves only `TALENT.stun.chanceImm` (1 s) of immunity, not 3 s, so it doesn't spoil a Shield Bash or Shield Charge right after.
+- Fault Line and Bedrock Roar don't Shock: Fault Line is cast so often that even 8% kept five Shock stacks (+20% damage taken) on a pack, and Earthbreaker came out 21% above Fury. As it is, over 10 s at level 20 with every skill at rank 5, Earthbreaker deals about 13% more than Fury to a pack of five (it was 3%) and about the same to one enemy; Fury gains about 5% on one enemy (one burn at a time, refreshed) and nothing on a pack; Bulwark is unchanged.
+- The gear chances (Freeze, Ignite, Poison, Shock on Hit) work for him too. `npm run check:status` tests each skill's rate; check:warrior turns these chances off for its sums.

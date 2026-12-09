@@ -431,6 +431,7 @@ export class CombatPart {
     if (im.infect && alive) { if (!t.fx?.infect) this.events.push({ e: 'fx', id: t.id, k: 'infect' }); (t.fx ||= {}).infect = { t: im.infect * k, by: p.id, acc: 0 }; }   // (Contagion Shot; the infection spreads while it lives: tickStatus, infectSpread)
     if (im.pyre && alive) (t.fx ||= {}).pyre = { t: im.pyre * k, by: p.id };
     if (im.shock && alive && roll(im.shockChance ?? 100)) this.shock(t, p, im.shock, k);   // (shockChance: Lightning Arrow, Storm Rod, Ball Lightning, Stormcaller, 9 Dec 2026)
+    if (im.stun && alive && roll(im.stunChance ?? 100)) this.stun(t, im.stun * k, p, false, TALENT.stun.chanceImm);   // a chance to stun (the warrior's Bulwark skills, 9 Dec 2026)
     if (im.mark && alive) { if (!(t.fx?.mark > 0)) this.events.push({ e: 'fx', id: t.id, k: 'mark' }); (t.fx ||= {}).mark = im.mark * k; }
     if (im.chain && roll(im.chain)) {
       let best = null, bd = TALENT.chain.range;
@@ -669,12 +670,12 @@ export class CombatPart {
   }
   // a stun (26 Nov 2026, the warrior's Shield Bash, Ground Slam, Shield Charge and gems): no moving, no swinging, like frozen
   // but without the ice (sim.js tickEnemy); a boss takes TALENT.stun.boss of it, an elite at most TALENT.stun.elite s; TALENT.stun.immune s of immunity after one
-  stun(t, dur, by, quiet = false) {
+  stun(t, dur, by, quiet = false, imm = TALENT.stun.immune) {   // (imm: the immunity after it; a chance-stun leaves less, so it doesn't spoil Shield Bash's)
     if (!(dur > 0) || t.hp <= 0) return; const f = t.fx ||= {}; if (by?.S?.statusDur) dur *= 1 + by.S.statusDur / 100;
     if (t.kind === 'player') return this.chill(t, 0.5, 1);
     if (t.def?.boss) dur *= TALENT.stun.boss; else if (t.def?.elite) dur = Math.min(dur, TALENT.stun.elite);
     if (f.stunImm > 0 || t.def?.still) return;
-    f.stun = Math.max(f.stun || 0, dur); f.stunImm = dur + TALENT.stun.immune; t.path = []; t.atkCd = Math.max(t.atkCd || 0, dur);
+    f.stun = Math.max(f.stun || 0, dur); f.stunImm = dur + imm; t.path = []; t.atkCd = Math.max(t.atkCd || 0, dur);
     if (!quiet) this.events.push({ e: 'fx', id: t.id, k: 'stun' });
   }
   sunder(t, k) { if (t.hp <= 0 || t.kind === 'player') return; const f = t.fx ||= {}; f.sunder = { t: SUNDER.dur, k: Math.max(k, f.sunder?.k || 0) }; }   // a Sunder gem: armour cracked by a share k for SUNDER.dur s

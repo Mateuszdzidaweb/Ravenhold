@@ -4,10 +4,13 @@
 // reduction and regeneration), Execute's bonus and reset, Shield Charge's run, each of the ten warrior gems, class-aware gem
 // drops, and a save coming back (an old-style warrior save refunded). Prints a line per check and fails if any is wrong.
 import { Sim, TICK } from '../shared/sim.js';
-import { ACTIVE, PATHS, PATH_LEVELS, MASTERY, MASTERY_PICKS, WAYS, WAY_ORDER, aimOf, canPickPath, masteries, maxRank, skillMult, pathEls } from '../shared/skills.js';
+import { ACTIVE, TALENT, PATHS, PATH_LEVELS, MASTERY, MASTERY_PICKS, WAYS, WAY_ORDER, aimOf, canPickPath, masteries, maxRank, skillMult, pathEls } from '../shared/skills.js';
 import { GEMS, SUNDER, CONCUSSION, AFTERSHOCK, gemFits, gemsFor, gemCls, genGem, genSocket, pickGem } from '../shared/gems.js';
 import { genItem } from '../shared/items.js';
 
+// the warrior skills' status chances (9 Dec 2026) off here, and a Shock's stun and charge: random burns and charged hits would blur the sums (check:status tests them)
+for (const [k, S] of Object.entries(ACTIVE)) if (S.cls === 'warrior' && S.imbue && k !== 'rift') S.imbue = null;   // (Molten Rift's burn is its own, and checked)
+TALENT.shock.stun = 0; TALENT.shock.next = 0;
 let bad = 0;
 const ok = (c, what, more = '') => { console.log(`${c ? 'ok  ' : 'FAIL'} ${what}${more ? '  (' + more + ')' : ''}`); if (!c) bad++; };
 const near = (a, b, tol) => Math.abs(a - b) <= tol * Math.abs(b);
