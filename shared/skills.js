@@ -60,7 +60,7 @@ export const ACTIVE = {
   // enemy to enemy (chain: each leap from the last one hit, a little weaker: 85%, 72%, 61%; it forked from the target at 70% each
   // before); Forked Volley is two arrows that Shock what they hit (TALENT.shock), for wearing down one tough enemy (per arrow
 // 0.65 + 0.056 a rank, was 0.85 + 0.073: with Shock, about 1.5x Lightning Arrow's damage to one enemy, half of it to a pack)
-  larrow: { cls: 'archer', el: 'lightning', path: 2, name: 'Lightning Arrow', kind: 'single', mana: 10, cd: 0, mult: 1.15, per: 0.1, bolt: true, desc: 'A bolt of lightning that strikes one enemy, hard. A Cascade gem makes it leap on from enemy to enemy.' },   // its leaps (forks 3, share 0.85, reach 5) are the Chain gem's since 21 Nov 2026 (set aside) and the Cascade gem's since 23 Nov 2026; mult 1.0 -> 1.15 for the loss
+  larrow: { cls: 'archer', el: 'lightning', path: 2, name: 'Lightning Arrow', kind: 'single', mana: 10, cd: 0, mult: 1.15, per: 0.1, bolt: true, imbue: { shock: 1, shockChance: 30 }, desc: 'A bolt of lightning that strikes one enemy, hard, with a 30% chance to Shock it. A Cascade gem makes it leap on from enemy to enemy.' },   // its leaps (forks 3, share 0.85, reach 5) are the Chain gem's since 21 Nov 2026 (set aside) and the Cascade gem's since 23 Nov 2026; mult 1.0 -> 1.15 for the loss
   venom: { cls: 'archer', el: 'poison', path: 2, name: 'Venom Shot', kind: 'single', mana: 8, cd: 0, mult: 1.2, per: 0.12, imbue: { psn: 2 }, desc: 'A barbed arrow that leaves two stacks of poison.' },
   // Frost given damage to groups at range (20 Nov 2026, the user: Lightning does far more range damage than Frost): Ice Shot's
   // shards burst out all round the target (burst m) as well as flying on behind it in a wider, longer fan (cone: radians each
@@ -74,7 +74,7 @@ export const ACTIVE = {
   barrage: { cls: 'archer', el: 'frost', path: 5, name: 'Hail Barrage', kind: 'barrage', mana: 14, cd: 3, mult: 0.55, per: 0.048, arrows: 6, spread: 3, splash: { r: 1.6, share: 0.35 }, imbue: { chill: 40, frz: 12 }, desc: 'Six rapid frost arrows rained on your target and up to three enemies around it (all six on a lone one), chilling them until they freeze. Each hailstone splashes enemies standing next to the one it hits.' },   // splash: 20 Nov 2026
   // level 8: ground skills
   vault: { cls: 'archer', el: 'fire', path: 8, name: 'Flame Vault', kind: 'vault', mana: 16, cd: 7, mult: 0.3, per: 0.03, range: 8, zone: { k: 'fire', r: 2.8, dur: 4, tick: 0.5 }, imbue: { ign: 100 }, desc: 'Leap up to 8 m and leave a patch of fire where you stood. Whoever follows you burns.' },
-  rod: { cls: 'archer', el: 'lightning', path: 8, name: 'Storm Rod', kind: 'zone', mana: 20, cd: 10, mult: 0.75, per: 0.063, range: 12, zone: { k: 'rod', r: 6, dur: 6, tick: 0.8 }, imbue: { chain: 30 }, desc: 'Plants a charged arrow that strikes the nearest enemy every 0.8 s for 6 s. One rod at a time.' },
+  rod: { cls: 'archer', el: 'lightning', path: 8, name: 'Storm Rod', kind: 'zone', mana: 20, cd: 10, mult: 0.75, per: 0.063, range: 12, zone: { k: 'rod', r: 6, dur: 6, tick: 0.8 }, imbue: { chain: 30, shock: 1, shockChance: 25 }, desc: 'Plants a charged arrow that strikes the nearest enemy every 0.8 s for 6 s, each strike with a 25% chance to Shock. One rod at a time.' },
   gas: { cls: 'archer', el: 'poison', path: 8, name: 'Gas Arrow', kind: 'zone', mana: 14, cd: 6, mult: 0.55, per: 0.05, range: 12, zone: { k: 'gas', r: 3.5, dur: 5, tick: 1 }, desc: 'A toxic cloud for 5 s that poisons everything inside each second. Fire makes it explode.' },   // 0.55 + 0.05 a rank since 24 Nov 2026 (the user: too weak; 0.4 + 0.04 before)
   // Frost Trap made more of (24 Nov 2026, the user: more useful and powerful): 0.95 + 0.08 a rank (0.8 + 0.066), an 8 s cooldown (10), and the
   // ground it springs on stays frozen (after: a glacial zone the trap's size for dur s, each tick that share of the hit with the trap's chill
@@ -87,14 +87,14 @@ export const ACTIVE = {
   ward: { cls: 'archer', el: 'frost', path: 11, name: 'Frost Ward', kind: 'buff', mana: 18, cd: 15, dur: 6, buff: { armor: 40 }, per: 0.1, ward: true, desc: 'For 6 s, a coat of ice: more armour, and anyone who strikes you is chilled.' },
   // level 15
   meteor: { cls: 'archer', el: 'fire', path: 15, name: 'Meteor Arrow', kind: 'groundAoe', mana: 24, cd: 12, mult: 1.4, per: 0.09, radius: 3.5, range: 14, delay: 0.7, big: true, imbue: { ign: 100 }, after: { k: 'fire', r: 3, dur: 4, tick: 0.5, mult: 0.15 }, desc: 'A great burning arrow that crashes down after a moment and leaves the ground on fire.' },
-  orb: { cls: 'archer', el: 'lightning', path: 15, name: 'Ball Lightning', kind: 'orb', mana: 20, cd: 6, mult: 0.55, per: 0.055, range: 14, zone: { k: 'orb', r: 3, dur: 2.6, tick: 0.25, speed: 5.5, zaps: 2 }, desc: 'Sends a slow ball of lightning drifting forward; it zaps up to two enemies near it four times a second.' },
+  orb: { cls: 'archer', el: 'lightning', path: 15, name: 'Ball Lightning', kind: 'orb', mana: 20, cd: 6, mult: 0.55, per: 0.055, range: 14, zone: { k: 'orb', r: 3, dur: 2.6, tick: 0.25, speed: 5.5, zaps: 2 }, imbue: { shock: 1, shockChance: 15 }, desc: 'Sends a slow ball of lightning drifting forward; it zaps up to two enemies near it four times a second, each zap with a 15% chance to Shock.' },
   // Contagion Shot made more of (24 Nov 2026, the user: too weak): 1.6 + 0.15 a rank (1.3 + 0.13), three stacks (two), and the infection spreads
   // while the enemy lives (TALENT.infect: a stack jumps to the nearest enemy every so often; combat.js infectSpread), as well as all of it on its death
   contagion: { cls: 'archer', el: 'poison', path: 15, name: 'Contagion Shot', kind: 'single', mana: 16, cd: 6, mult: 1.6, per: 0.15, imbue: { psn: 3, infect: 6 }, desc: 'Three stacks of poison, and the target is infected for 6 s: every 1.5 s a stack of its poison jumps to the nearest enemy within 5 m, and if it dies all its poison spreads to every enemy within 5 m.' },
   nova: { cls: 'archer', el: 'frost', path: 15, name: 'Frost Nova', kind: 'selfAoe', mana: 20, cd: 12, mult: 1.0, per: 0.085, radius: 4.5, imbue: { freeze: 1.6, chill: 100 }, desc: 'A burst of ice around you that freezes every enemy within 4.5 m for 1.6 s. Your way out of a crowd.' },
   // level 20: needs three earlier picks of the same element
   phoenix: { cls: 'archer', el: 'fire', path: 20, name: 'Phoenix Arrow', kind: 'pierce', mana: 30, cd: 12, mult: 3.8, per: 0.253, len: 18, width: 1.4, big: true, imbue: { ign: 100, pyre: 4 }, desc: 'A huge flaming arrow that pierces an 18 m line. Enemies it ignites explode when they die.' },
-  storm: { cls: 'archer', el: 'lightning', path: 20, name: 'Stormcaller', kind: 'buff', mana: 30, cd: 20, dur: 8, buff: { asPct: 20 }, per: 0.08, imbue: { strike: 0.6 }, desc: 'For 8 s, shoot faster, and every arrow calls down lightning on its target.' },
+  storm: { cls: 'archer', el: 'lightning', path: 20, name: 'Stormcaller', kind: 'buff', mana: 30, cd: 20, dur: 8, buff: { asPct: 20 }, per: 0.08, imbue: { strike: 0.6, shock: 1, shockChance: 20 }, desc: 'For 8 s, shoot faster, and every arrow calls down lightning on its target, with a 20% chance to Shock it.' },
   // Plague Swarm (24 Nov 2026, the user: Toxic Bloom, which burst the target's poison, was too like the path's other skills): a swarm of plague
   // flies loosed at the target that hunts on its own (kind 'swarm': a zone that flies to its prey, combat.js swarmMove; zone.speed m/s, a bite
   // every tick s within r m, moving on after hold s on one enemy or when it dies, to another within SWARM.seek m). Old saves: SKILL_RENAMES
@@ -235,6 +235,7 @@ export const STAT_LABEL = {
   fireSkills: v => `+${v} Fire skills`, lightSkills: v => `+${v} Lightning skills`, psnSkills: v => `+${v} Poison skills`, frostSkills: v => `+${v} Frost skills`,
   ignDur: v => `+${v}% Ignite duration`, chillEff: v => `+${v}% Chill strength`, psnCap: v => `+${v} Poison stacks`, chains: v => `+${v} Lightning arcs`,
   lifeOnHit: v => `+${v} Life per Hit`, manaOnHit: v => `+${v} Mana per Hit`, block: v => `+${v}% Block`,
+  frzOnHit: v => `${v}% chance to Freeze on Hit`, ignOnHit: v => `${v}% chance to Ignite on Hit`, psnOnHit: v => `${v}% chance to Poison on Hit`, shockOnHit: v => `${v}% chance to Shock on Hit`,
   // the playstyle nodes (18 Nov 2026)
   killHeal: v => `Kills restore ${v}% of your Life`, burstCh: v => `${v}% chance slain enemies burst apart`, lastStand: () => 'Last Stand: recover 25% Life below 30% (45 s)',
   thorns: v => `Attackers take ${v}% of their damage back`, twinCh: v => `${v}% chance to loose a second arrow`, evadeCh: v => `${v}% chance to evade a hit`,
@@ -294,7 +295,7 @@ export function computeStats(p) {
     elSkills: { fire: add.fireSkills || 0, lightning: add.lightSkills || 0, poison: add.psnSkills || 0, frost: add.frostSkills || 0 },
     // resistances (17 Nov 2026): what's taken off elemental damage you take (Sim.damage), capped; resRaw before the cap
     res: { frost: Math.min(RES_CAP, add.frostRes || 0), fire: Math.min(RES_CAP, add.fireRes || 0) }, resRaw: { frost: add.frostRes || 0, fire: add.fireRes || 0 },
-    ignDur: add.ignDur || 0, chillEff: add.chillEff || 0, psnCap: add.psnCap || 0, chains: add.chains || 0, statusDur: add.statusDur || 0, extraArrows: add.extraArrows || 0,
+    ignDur: add.ignDur || 0, chillEff: add.chillEff || 0, psnCap: add.psnCap || 0, chains: add.chains || 0, statusDur: add.statusDur || 0, frzOnHit: add.frzOnHit || 0, ignOnHit: add.ignOnHit || 0, psnOnHit: add.psnOnHit || 0, shockOnHit: add.shockOnHit || 0, extraArrows: add.extraArrows || 0,
     // the passive tree's playstyle nodes (18 Nov 2026; used in shared/sim/combat.js, sim.js and items.js)
     killHeal: add.killHeal || 0, burstCh: add.burstCh || 0, lastStand: add.lastStand ? 1 : 0, thorns: add.thorns || 0, twinCh: Math.min(50, add.twinCh || 0),
     evadeCh: Math.min(30, add.evadeCh || 0), pierceCh: Math.min(75, add.pierceCh || 0), ricoCh: Math.min(75, add.ricoCh || 0), luckyHit: Math.min(30, add.luckyHit || 0),
@@ -334,10 +335,10 @@ export const MASTERY_PICKS = 2, CAPSTONE_PICKS = 3;
 export const TALENT = {
   ignite: { share: 0.6, dur: 4 },
   chain: { share: 0.6, range: 5 },
-  shock: { per: 4, pvp: 2, max: 5, dur: 4 },   // Forked Volley's Shock: % more damage taken per stack (from players: pvp), stacks, seconds (refreshed by each)
+  shock: { per: 4, pvp: 2, max: 5, dur: 4, stun: 0.5, next: 40 },   // Shock: % more damage taken per stack (from players: pvp), stacks, seconds (refreshed by each); since 9 Dec 2026 (the user: a shock should stun and make the next hit hurt more) a fresh shock stuns stun s (stun()'s immunity and caps) and charges the enemy: the next hit on it takes next % more and spends the charge
   poison: { share: 0.4, dur: 4, cap: 6 },
   infect: { every: 1.5, r: 5 },   // Contagion Shot's infection (24 Nov 2026): every `every` s a stack of its poison jumps to the nearest enemy within r m, and all of it on a death
-  chill: { slow: 0.25, dur: 2, freezeChance: 10, freeze: 2.5, immune: 4, frozenDmg: 30 },
+  chill: { slow: 0.25, dur: 2, freezeChance: 10, freeze: 2.5, immune: 4, frozenDmg: 50 },
   stun: { immune: 3, elite: 1, boss: 0.5 },   // the warrior's stuns (26 Nov 2026): seconds of immunity after one; an elite's longest stun; a boss's share of it   // freeze: seconds frozen when a chilled enemy freezes (14 Nov 2026: 2.5, was 1.8) // frozenDmg: % more damage a frozen enemy takes
 };
 const picksOf = (picks, el, below = 99) => PATH_LEVELS.filter(l => l < below && picks[l] === el).length;

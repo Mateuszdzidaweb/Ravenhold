@@ -106,6 +106,12 @@ export const AFFIXES = {
   chillEff: { label: v => `Your Chill slows ${v}% more`, r: [10, 20], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'frost' },
   psnCap: { label: v => `+${v} to maximum Poison stacks on an enemy`, r: [1, 1], g: 0, cls: 'archer', w: 0.5, el: 'poison' },
   chains: { label: v => `Your Lightning arcs to ${v} more ${v > 1 ? 'enemies' : 'enemy'}`, r: [1, 1], g: 0, cls: 'archer', w: 0.5, el: 'lightning' },
+  // status chances on any hit, whatever the skill's element (9 Dec 2026, the user: a lightning archer's gear can freeze, a frost one's
+  // burn, and so on): offensive items only (weapons, gloves, rings, necklaces), both classes. How each works: Sim.gearProcs
+  frzOnHit: { label: v => `${v}% chance to Freeze on Hit`, r: [2, 4], g: 0.01, pct: true, w: 0.5 },
+  ignOnHit: { label: v => `${v}% chance to Ignite on Hit`, r: [4, 8], g: 0.015, pct: true, w: 0.5 },
+  psnOnHit: { label: v => `${v}% chance to Poison on Hit`, r: [4, 8], g: 0.015, pct: true, w: 0.5 },
+  shockOnHit: { label: v => `${v}% chance to Shock on Hit`, r: [4, 8], g: 0.015, pct: true, w: 0.5 },
   // resistances (17 Nov 2026), Frost first: the glacier's creatures turn part of each blow to frost (ENEMY `frost` in
   // shared/sim.js), which armour doesn't stop and this does; it also shortens Chill on you. Capped at RES_CAP
   frostRes: { label: v => `+${v}% Frost Resistance`, r: [4, 8], g: 0.02, pct: true },

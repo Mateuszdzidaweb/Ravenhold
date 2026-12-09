@@ -12,6 +12,7 @@ import { chestBurst } from '../render/chests.js';
 import { stickArrow, bloodAt } from './combat-feel.js';
 import { THEME } from '../theme.js';
 import * as THREE from 'three';
+const BODY_OF = v => game.BODY[v.d.k] || game.BODY.default;   // [label height, half-width, height] (BODY in src/main.js)
 
 let game;   // src/main.js's shared state (see its `game`), set before anything here runs
 export function initEvents(g) { game = g; }
@@ -198,6 +199,10 @@ export function handleEvent(e) {
       game.fx.pillar(game.headPos(v, 0).clone(), col, 5, 1.5, 1.2); game.fx.shock(game.headPos(v, 0), e.r || 8, col); for (const id of e.to || []) { const o = game.ents.get(id); if (o) { game.fx.streak(game.headPos(v, 1.2).clone(), game.headPos(o, 1.2).clone(), col, false); setTimeout(() => { if (o.zone === game.myZone) { game.fx.pillar(game.headPos(o, 0).clone(), col, 3, 1, 0.9); game.fx.aura(game.headPos(o, 0), col); } }, 180); } }
       game.snd.play('magic', v, { gain: 0.5, rate: 1.2 });
       if ((e.to || []).includes(game.myId)) game.notice(`${ACTIVE[e.s]?.name || 'A buff'} from ${game.esc(v.d.n)}`); break; }
+    case 'icebreak': { if (!v || v.zone !== game.myZone) break; const at = new THREE.Vector3(e.x, 0, e.z), B = v ? BODY_OF(v) : null, h = B?.[2] ?? 1.8, r = B?.[1] ?? 0.5;   // killed frozen (9 Dec 2026): the body breaks like ice, shards flung all round, rime where it stood
+      if (game.DARK) { game.fx.frost.shards(at.clone().setY(h * 0.5), new THREE.Vector3(1, 0, 0), 2.2 + r * 2, Math.PI, 34, 16, 2.5); game.fx.frost.burst(at.clone().setY(h * 0.45), 12, 0.8 + r * 0.4, 0.8); game.fx.frost.spikes(at, 0.9 + r, 6, 1, 0.9); game.fx.frost.decal(at, 1 + r, 3); game.fx.frost.flash(at.clone().setY(0.9), 18); }
+      else game.fx.shatter(at, 0.7);
+      game.snd.play('shatter', at, { gain: 0.85, rate: 1.05 + Math.random() * 0.1 }); game.snd.play('icecrack', at, { gain: 0.6 }); if (v) setTimeout(() => { v.gone = true; }, 60); break; }
     case 'react': { if (v?.zone !== game.myZone) break; const at = new THREE.Vector3(e.x, 0, e.z), r = e.r || 3, at1 = at.clone().setY(0.9);   // a reaction gem (shared/gems.js; looks redone 24 Nov 2026, the user: the gems' effects looked plain): Shatter's frozen kill, Wildfire's burn passed on, Overload's discharge
       if (e.k === 'shatter') {   // the frozen body bursts: a dome of ice swelling over it and shattering into shards, crystals up round it, a wave and rime on the ground, chips and glints, a white flash
         if (game.DARK) { game.fx.frost.dome(at, r * 0.5, 0.28, true); game.fx.frost.spikes(at, r * 0.7, 9, 1, 1.3); game.fx.frost.wave(at, r); game.fx.frost.decal(at, r * 0.8, 3); game.fx.frost.flash(at1, 26); } else game.fx.iceSpikes(at, r * 0.8, 10);
@@ -261,6 +266,8 @@ export function handleEvent(e) {
     case 'fx': if (v && v.zone === game.myZone) { if (e.k === 'shroud') { game.fx.aura(game.headPos(v, 0), 0x6a5aaa); game.snd.play('magic', v, { rate: 0.5 }); if (e.id === game.myId) game.notice('Nightfall shrouds you'); }
       else if (e.k === 'fuse') { fusePlant(v, e.n || 1, EL_ARROW[e.el] || 0xffd060); game.fx.sparks(game.headPos(v, 1.1), 4); game.snd.play('charge', v, { gain: 0.2, rate: 2 }); }   // a Fuse gem's fuse planted (shared/gems.js): an ember set orbiting it (fusePlant)
       else if (e.k === 'infect') { game.fx.statusBurst(game.headPos(v, 1.0), 'infect'); game.snd.play('poison', v, { gain: 0.5, rate: 1.2 }); }   // Contagion Shot's infection taking hold (24 Nov 2026)
+      else if (e.k === 'shock') { const B = BODY_OF(v); if (game.DARK) game.fx.light.shockBurst(v.c.root.position, B); else game.fx.sparkle(game.headPos(v, 1.6), 0x9ab8ff); game.snd.play('zap', v, { gain: 0.5, rate: 1.1 }); }   // a Shock takes: stunned and charged (9 Dec 2026)
+      else if (e.k === 'discharge') { const B = BODY_OF(v); if (game.DARK) game.fx.light.discharge(v.c.root.position, B); else game.fx.sparks(game.headPos(v, 1), 10); game.snd.play('zap', v, { gain: 0.7, rate: 0.8 }); if (e.id !== game.myId) game.shake = Math.max(game.shake || 0, 0.08); }   // the charged hit
       else if (e.k === 'stun') { game.fx.sparkle(game.headPos(v, 1.9), 0xffe08a); game.snd.play('thunk', v, { gain: 0.6, rate: 1.4 }); }   // stunned (the warrior's blows, 26 Nov 2026): stars
       else if (e.k === 'reset') { game.fx.aura(game.headPos(v, 0), 0xc04040); if (e.id === game.myId) game.notice(`${ACTIVE[e.s]?.name || 'Skill'} ready`); }   // Execute's kill ends its cooldown
       else if (e.k === 'ouro') { /* the Legendary ring */ game.fx.aura(game.headPos(v, 0), 0x3ad69a); game.fx.shock(game.headPos(v, 0), 2.2, 0x3ad69a); game.snd.play('magic', v, { rate: 0.8 }); if (e.id === game.myId) game.notice('The Ouroboros wakes: skills cost no mana'); } else { game.fx.statusBurst(game.headPos(v, 1.1), e.k); if (e.k === 'frz') { game.snd.play('freeze', v, { gain: 0.45, rate: 1.15 }); if (game.DARK) game.fx.frost.burst(game.headPos(v, 1.0), 5, 0.5); } } } break;

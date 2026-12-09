@@ -206,6 +206,29 @@ export class Lightning {
     if (Math.random() < dt * n * 4) this.fx.add.spawn(p.x + R(-r, r), R(0.3, h * 0.9), p.z + R(-r, r), R(-1.2, 1.2), R(-0.5, 1.2), R(-1.2, 1.2), R(0.08, 0.18), R(0.05, 0.08), 0.02, [0.92, 0.95, 1, 1], [0.5, 0.6, 1, 0], 5);
     if (n >= 5 && Math.random() < dt * 1.2) { const a = R(0, TAU); this.bolt(pt(PA, p.x, h * R(0.4, 0.8), p.z), pt(PB, p.x + Math.cos(a) * R(0.6, 1.1), 0.03, p.z + Math.sin(a) * R(0.6, 1.1)), O_SHOCK5); }
   }
+  // a charged Shock (9 Dec 2026: stunned, and its next hit lands harder): arcs caging it, head to foot, and a blue flicker at its feet
+  chargedTick(p, body, dt) {
+    const h = (body?.[2] ?? 1.8), r = (body?.[1] ?? 0.5) * 1.05;
+    if (Math.random() < dt * 16) { const a = R(0, TAU), b = a + R(-0.9, 0.9); this.bolt(pt(PA, p.x + Math.cos(a) * r * 0.6, h * R(0.85, 1.05), p.z + Math.sin(a) * r * 0.6), pt(PB, p.x + Math.cos(b) * r, R(0.05, h * 0.35), p.z + Math.sin(b) * r), O_CRAWL); }
+    if (Math.random() < dt * 10) { const a = R(0, TAU), b = a + R(1.2, 2.6), y = R(0.3, h); this.bolt(pt(PA, p.x + Math.cos(a) * r, y, p.z + Math.sin(a) * r), pt(PB, p.x + Math.cos(b) * r, y + R(-0.5, 0.5), p.z + Math.sin(b) * r), O_SHOCK); }
+    if (Math.random() < dt * 24) this.fx.add.spawn(p.x + R(-r, r), R(0.2, h), p.z + R(-r, r), R(-0.6, 0.6), R(0.2, 1.4), R(-0.6, 0.6), R(0.1, 0.22), R(0.06, 0.1), 0.02, [0.92, 0.96, 1, 1], [0.45, 0.6, 1, 0], 4);
+    if (Math.random() < dt * 5) this.glow(p.x, p.z, 1.6 + r, 0.25, 0.7);
+  }
+  // the moment a Shock takes: a bolt down onto it, arcs spilling off it to the ground, a burst of sparks
+  shockBurst(p, body) {
+    const h = (body?.[2] ?? 1.8), top = { x: p.x + R(-0.3, 0.3), y: h + 2.6, z: p.z + R(-0.3, 0.3) };
+    this.bolt(top, { x: p.x, y: h * 0.7, z: p.z }, { w: 0.05, life: 0.18, br: 2, rough: 0.16, flash: 18 });
+    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + R(-0.4, 0.4), l = R(0.6, 1.1); this.bolt({ x: p.x, y: h * 0.6, z: p.z }, { x: p.x + Math.cos(a) * l, y: 0.03, z: p.z + Math.sin(a) * l }, { w: 0.025, life: R(0.12, 0.2), br: 1, rough: 0.24 }); }
+    this.glow(p.x, p.z, 2, 0.35, 0.8);
+    for (let i = 0; i < 14; i++) this.fx.add.spawn(p.x, h * 0.6, p.z, R(-3, 3), R(0, 3), R(-3, 3), R(0.12, 0.3), R(0.05, 0.09), 0.02, [0.92, 0.95, 1, 1], [0.5, 0.6, 1, 0], 8);
+  }
+  // the charged hit lands: the charge bursts out of it, arcs flung wide and down into the ground
+  discharge(p, body) {
+    const h = (body?.[2] ?? 1.8), c = { x: p.x, y: h * 0.55, z: p.z };
+    this.hit(c, true);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + R(-0.3, 0.3), l = R(1.3, 2.2); this.bolt(c, { x: p.x + Math.cos(a) * l, y: R(0.03, h * 0.5), z: p.z + Math.sin(a) * l }, { w: 0.035, life: R(0.14, 0.24), br: 2, rough: 0.2, flash: i ? 0 : 26 }); }
+    this.glow(p.x, p.z, 3, 0.4, 1);
+  }
   // a bolt from the sky onto the ground at p (Stormcaller's arrows)
   strike(p, big = false) {
     const k = big ? 1.4 : 1, top = { x: p.x + R(-1.5, 1.5), y: 11, z: p.z + R(-1.5, 1.5) }, at = { x: p.x, y: 0.03, z: p.z };

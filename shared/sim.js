@@ -405,7 +405,7 @@ export class Sim {
       if (e.hunt) o.hn = 1;   // a bounty's hunted creature (shared/sim/bounty.js): named on its label for everyone
       if (e.shield) o.ms = 1;   // the Crystal Matron's shield is up ('sh' is a player's shield item)
       if (e.armour) o.ia = 1;   // the Colossus's ice armour ('ar' is a player's armour pieces)
-      if (e.fx) { const f = e.fx, b = (f.ign ? 1 : 0) | (f.psn ? 2 : 0) | (f.chill ? 4 : 0) | (f.frz > 0 ? 8 : 0) | (f.mark > 0 ? 16 : 0) | (f.shock ? 32 : 0) | (f.infect ? 64 : 0) | (f.stun > 0 ? 128 : 0) | (f.sunder ? 256 : 0); if (b) { o.fx = b; if (f.psn) o.ps = f.psn.length; if (f.shock) o.sk = f.shock.n; } } // 1 burning, 2 poisoned (o.ps stacks), 4 chilled, 8 frozen, 16 marked, 32 shocked (o.sk stacks), 64 infected (Contagion Shot)
+      if (e.fx) { const f = e.fx, b = (f.ign ? 1 : 0) | (f.psn ? 2 : 0) | (f.chill ? 4 : 0) | (f.frz > 0 ? 8 : 0) | (f.mark > 0 ? 16 : 0) | (f.shock ? 32 : 0) | (f.infect ? 64 : 0) | (f.stun > 0 ? 128 : 0) | (f.sunder ? 256 : 0) | (f.shock?.next ? 512 : 0); if (b) { o.fx = b; if (f.psn) o.ps = f.psn.length; if (f.shock) o.sk = f.shock.n; } } // 1 burning, 2 poisoned (o.ps stacks), 4 chilled, 8 frozen, 16 marked, 32 shocked (o.sk stacks), 64 infected (Contagion Shot), 512 a charged Shock (its next hit lands harder, 9 Dec 2026)
       if (e.kind === 'escort') o.lk = e.look;
       if (e.kind !== 'player' && e.kind !== 'escort' && (e.dg || e.aggro)) o.ag = 1;   // hostile: in a dungeon, or fighting someone (main-map creatures are passive until attacked)
       if (e.aggro && e.kind !== 'player' && e.kind !== 'escort') o.fg = 1;   // fighting someone right now: the only creatures a skill picks by itself (auto-target, 18 Nov 2026)

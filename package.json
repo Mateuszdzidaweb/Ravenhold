@@ -25,6 +25,7 @@
     "check:quests": "node tools/check-quests.mjs",
     "check:rift": "node tools/check-rift.mjs",
     "check:glacier": "node tools/check-glacier.mjs",
+    "check:status": "node tools/check-status.mjs",
     "quests:page": "node tools/quest-page.mjs",
     "quests:md": "node tools/quest-md.mjs",
     "items:md": "node tools/items-md.mjs",

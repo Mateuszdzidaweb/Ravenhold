@@ -15,6 +15,7 @@ const warriorOnly = t => BASES[t].cls === 'warrior' && !BASES['a_' + t];   // sw
 const GROUPS = [
   ['Life and defence', ['life', 'mana', 'armor', 'frostRes', 'fireRes', 'regen', 'manaRegen', 'block']],
   ['Offence', ['flatDmg', 'dmgPct', 'asPct', 'crit', 'critMulti', 'lifeOnHit', 'manaOnHit']],
+  ['Status chances (any skill)', ['frzOnHit', 'ignOnHit', 'psnOnHit', 'shockOnHit']],
   ['Movement and stamina', ['msPct', 'stamina', 'stRegen', 'stRegenPct']],
   ['Attributes', ['str', 'dex', 'int', 'allAttr']],
   ['Loot', ['mf', 'gf']],

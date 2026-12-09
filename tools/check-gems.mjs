@@ -8,6 +8,9 @@ import { POTION_TIERS, buyPrice } from '../shared/items.js';
 import { skillMult } from '../shared/skills.js';
 import { NPCS, VENDORS } from '../shared/world.js';
 
+// the lightning skills' chance to Shock (9 Dec 2026) off here: a shock's stun and charged hit would blur the damage these checks measure (check:status tests it)
+for (const S of Object.values(ACTIVE)) if (S.imbue?.shockChance) S.imbue.shockChance = 0;
+TALENT.shock.stun = 0; TALENT.shock.next = 0;   // and a shock's stun and charged next hit (a charge left on an enemy would go to whichever hit came next)
 let bad = 0;
 const ok = (c, what, more = '') => { console.log(`${c ? 'ok  ' : 'FAIL'} ${what}${more ? '  (' + more + ')' : ''}`); if (!c) bad++; };
 const near = (a, b, tol) => Math.abs(a - b) <= tol * b;
@@ -18,7 +21,7 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   const tmpl = [...sim.ents.values()].find(e => e.kind !== 'player' && !e.def.elite);
   for (const e of sim.ents.values()) if (e.kind !== 'player') sim.ents.delete(e.id);
   const foes = layout.map(([dx, dz], i) => { const e = { ...tmpl, id: 'f' + i, hitQ: [], fx: null, path: [] }; Object.assign(e, { x: p.x + dx, z: p.z + dz, hp: 1e7, maxHp: 1e7, aggro: null, atkCd: 99, wanderT: 99, returning: false, armor: 0, def: { ...tmpl.def, resist: null } }); e.home = { x: e.x, z: e.z }; sim.ents.set(e.id, e); return e; });
-  const fix = () => { p.S.crit = 0; p.S.luckyHit = 0; p.S.dmgMin = p.S.dmgMax = 100; p.mp = p.maxMp = 9999; p.S.manaRegen = 0; p.S.regen = 0; p.S.manaCost = 1; p.S.leg = null; p.S.lifeOnHit = 0; p.S.manaOnHit = 0; p.lastHurt = sim.time; };   // (deterministic: fixed damage, no regeneration)
+  const fix = () => { p.S.crit = 0; p.S.luckyHit = 0; p.S.frzOnHit = p.S.ignOnHit = p.S.psnOnHit = p.S.shockOnHit = 0; p.S.dmgMin = p.S.dmgMax = 100; p.mp = p.maxMp = 9999; p.S.manaRegen = 0; p.S.regen = 0; p.S.manaCost = 1; p.S.leg = null; p.S.lifeOnHit = 0; p.S.manaOnHit = 0; p.lastHurt = sim.time; };   // (deterministic: fixed damage, no regeneration)
   const hold = () => { for (const f of foes) { f.atkCd = 99; f.aggro = null; f.path = []; f.x = f.home.x; f.z = f.home.z; } };
   // one cast of s at f0 (or a spot), ticked through: returns the events and the damage dealt to every foe
   const cast = (s, pos, keepHp = false) => { fix(); if (!keepHp) for (const f of foes) f.hp = f.maxHp; const hp0 = foes.map(f => f.hp); p.cds = {}; p.atkCd = 0; const ev = []; let cd = null;
@@ -104,7 +107,7 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 5, multi: 5, rod:
   const imb0 = ACTIVE.iceshot.imbue; ACTIVE.iceshot.imbue = {};
   clean(); const base = cast('iceshot').dmg[0]; T.socket('iceshot', 1); T.set('iceshot', 0, 'shatter'); clean(); const un = cast('iceshot').dmg[0];
   clean(); foes[0].fx = { chill: { k: 0.25, t: 9 } }; const ch = cast('iceshot').dmg[0]; clean(); foes[0].fx = { frz: 9 }; const fz = cast('iceshot').dmg[0]; T.unset('iceshot', 0); clean(); foes[0].fx = { frz: 9 }; const fz0 = cast('iceshot').dmg[0];
-  ok(base > 0 && un === base && near(ch, base * 1.35, 0.01) && near(fz0, base * 1.3, 0.01) && near(fz, fz0 * 1.35, 0.01), 'Shatter III on Ice Shot: +35% on a chilled enemy, and on a frozen one on top of the frozen bonus; nothing on a clean one', `${base} clean -> ${un}; chilled ${ch}; frozen ${fz0} -> ${fz}`);
+  ok(base > 0 && un === base && near(ch, base * 1.35, 0.01) && near(fz0, base * (1 + TALENT.chill.frozenDmg / 100), 0.01) && near(fz, fz0 * 1.35, 0.01), 'Shatter III on Ice Shot: +35% on a chilled enemy, and on a frozen one on top of the frozen bonus; nothing on a clean one', `${base} clean -> ${un}; chilled ${ch}; frozen ${fz0} -> ${fz}`);
   T.set('iceshot', 0, 'shatter'); clean(); foes[0].hp = 1; foes[0].fx = { frz: 9 }; const kl = cast('iceshot', null, true);
   ok(foes[0].hp <= 0 && kl.ev.some(e => e.e === 'react' && e.k === 'shatter' && e.r === SHATTER.r) && !!foes[1].fx?.chill && !foes[2].fx?.chill, 'Shatter: a frozen enemy killed by Ice Shot bursts, chilling the one 2.5 m away and not the one 6 m away', foes.map(f => f.fx?.chill ? 'chilled' : 'not').join(' '));
   T.unset('iceshot', 0); clean(); foes[0].hp = 1; foes[0].fx = { frz: 9 }; const kl0 = cast('iceshot', null, true); ok(foes[0].hp <= 0 && !kl0.ev.some(e => e.e === 'react') && !foes[1].fx?.chill, 'without it, a frozen kill is just a kill');
@@ -264,7 +267,7 @@ ok(Object.keys(GEMS).every(gemLive) && devStock().length === 2 + GRADE_CAP * Obj
   T.unset('larrow', 0); T.unset('larrow', 1);
   T.socket('multi', 1); T.cast('multi'); const t0 = foes[0].fx?.shock?.t; T.set('multi', 0, 'lingering'); foes[0].fx = null; T.cast('multi'); const t1 = foes[0].fx?.shock?.t;
   ok(t0 && t1 && near(t1 - t0, 4, 0.1), 'Lingering III: Shock lasts twice as long (4 s more)', `${t0.toFixed(2)} -> ${t1.toFixed(2)} left after the ticks`);
-  T.socket('power', 1); const s0 = T.cast('power').dmg[0]; T.set('power', 0, 'multiply'); const s1 = T.cast('power').dmg[0];
+  T.socket('power', 1); foes[0].fx = null; const s0 = T.cast('power').dmg[0]; T.set('power', 0, 'multiply'); foes[0].fx = null; const s1 = T.cast('power').dmg[0];   // (fx cleared: the Shock left on it is charged since 9 Dec 2026)
   ok(s0 > 0 && near(s1, s0 * 2, 0.001), 'Multiply III: a single shot fires a second arrow for the full hit', `${s0} -> ${s1}`);
 }
 // ---- saved and restored; a reset gives the gems back

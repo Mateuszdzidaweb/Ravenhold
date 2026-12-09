@@ -103,7 +103,22 @@ Percentages are at rank 1; the numbers here are generated from `shared/skills.js
 - **Freeze:** the enemy can't move or attack. A chilled enemy that freezes (Frost
   Arrows, Ice Shot, Hail Barrage) stays frozen 2.5 s; skills that freeze outright
   say how long (Frost Trap 2.5 s, Blizzard 1.8 s, Frost Nova 1.6 s, The Black Tide
-  1.2 s). The enemy can't be frozen again for 4 s after.
+  1.2 s). The enemy can't be frozen again for 4 s after. A frozen enemy takes
+  50% more from every hit (30% before 9 Dec 2026), and one killed while frozen
+  breaks like ice: shards flung all round, rime where it stood.
+- **Shock** (lightning): a stack makes the enemy take 4% more damage (up to 5
+  stacks, 4 s). Since 9 Dec 2026 a Shock also stuns the enemy for 0.5 s and
+  charges it: the next hit on it deals 40% more and spends the charge (arcs cage
+  it until then; it bursts on that hit). The stun and the charge come at most once
+  per stun immunity (3.5 s), so Forked Volley's every arrow doesn't keep it
+  charged; players take the stack only. Forked Volley always Shocks; Lightning
+  Arrow 30%, Storm Rod 25% a strike, Ball Lightning 15% a zap, Stormcaller's
+  arrows 20%.
+- **Gear chances** (any skill, any element; 9 Dec 2026): weapons, gloves, rings
+  and necklaces can roll "chance to Freeze on Hit" (2–4% at item level 1; a 1.5 s
+  freeze), "chance to Ignite on Hit", "chance to Poison on Hit" and "chance to
+  Shock on Hit" (4–8% each). So a lightning archer can freeze, and a frost one
+  burn.
 - **Infected** (Contagion Shot): for 6 s a stack of the enemy's poison jumps to
   the nearest enemy within 5 m every 1.5 s, and all of it spreads if it dies.
   (Weak, Toxic Bloom's 20% less damage dealt, went with it on 24 Nov 2026.)

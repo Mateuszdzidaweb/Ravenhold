@@ -26,7 +26,7 @@ const AFF_SHORT = { life: 'Life', mana: 'Mana', armor: 'Armour', frostRes: 'Fros
   lifeOnHit: 'Life per Hit', manaOnHit: 'Mana per Hit', block: 'Block Chance', mf: 'Item Rarity', gf: 'Gold found', str: 'Strength', dex: 'Dexterity', int: 'Intelligence', allAttr: 'All Attributes',
   fireDmg: 'Fire Damage', lightDmg: 'Lightning Damage', psnDmg: 'Poison Damage', frostDmg: 'Frost Damage', firePen: 'Fire Penetration', lightPen: 'Lightning Penetration',
   psnPen: 'Poison Penetration', frostPen: 'Frost Penetration', fireSkills: '+1 Fire skills', lightSkills: '+1 Lightning skills', psnSkills: '+1 Poison skills', frostSkills: '+1 Frost skills',
-  ignDur: 'Ignite Duration', chillEff: 'Chill Effect', psnCap: 'Poison Stacks', chains: 'Lightning Chains', hpPots: 'Healing Potion slots', mpPots: 'Mana Potion slots', stRegenPct: 'Stamina Regeneration' };
+  ignDur: 'Ignite Duration', chillEff: 'Chill Effect', psnCap: 'Poison Stacks', chains: 'Lightning Chains', frzOnHit: 'Chance to Freeze', ignOnHit: 'Chance to Ignite', psnOnHit: 'Chance to Poison', shockOnHit: 'Chance to Shock', hpPots: 'Healing Potion slots', mpPots: 'Mana Potion slots', stRegenPct: 'Stamina Regeneration' };
 const affLabel = k => AFF_SHORT[k] || AFFIXES[k].label('#');
 const rangeTxt = (k, lvl) => { const A = AFFIXES[k], [a, b] = affixBounds(k, lvl, A.r, 1); return (a === b ? `${a}` : `${a}–${b}`) + (A.pct ? '%' : ''); };
 const EL = { fire: 'Fire', lightning: 'Lightning', poison: 'Poison', frost: 'Frost' };
@@ -89,7 +89,7 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
 
 // ---- 3. affixes
 {
-  const GROUPS = [['Life and defence', ['life', 'mana', 'armor', 'frostRes', 'fireRes', 'regen', 'manaRegen', 'block']], ['Offence', ['flatDmg', 'dmgPct', 'asPct', 'crit', 'critMulti', 'lifeOnHit', 'manaOnHit']],
+  const GROUPS = [['Life and defence', ['life', 'mana', 'armor', 'frostRes', 'fireRes', 'regen', 'manaRegen', 'block']], ['Offence', ['flatDmg', 'dmgPct', 'asPct', 'crit', 'critMulti', 'lifeOnHit', 'manaOnHit']], ['Status chances (any skill)', ['frzOnHit', 'ignOnHit', 'psnOnHit', 'shockOnHit']],
     ['Movement and stamina', ['msPct', 'stamina', 'stRegen', 'stRegenPct']], ['Attributes', ['str', 'dex', 'int', 'allAttr']], ['Loot', ['mf', 'gf']], ['Potions', ['hpPots', 'mpPots']],
     ['Archer elements', Object.keys(AFFIXES).filter(k => AFFIXES[k].el)]];
   const seen = new Set(GROUPS.flatMap(g => g[1])), rest = Object.keys(AFFIXES).filter(k => !seen.has(k)); if (rest.length) GROUPS.push(['Other', rest]);

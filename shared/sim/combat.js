@@ -8,6 +8,7 @@ import { ACTIVE, MASTERY, STAMINA, SWARM, TALENT, WAYS, aimOf, armourDR, maxRank
 import { SUNDER, CONCUSSION, AFTERSHOCK, CHARGE_W } from '../gems.js';   // the warrior's gems (26 Nov 2026)
 import { CHAIN, CHARGE, CHARGE_IMB, ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS, PIERCE_W, POTENCY, RAIN, SALVO, TEMPO, TETHER, SHOWER, COMET, VORTEX, MIASMA, SHATTER, WILDFIRE, OVERLOAD, CLUSTER, SINGULARITY, MINEFIELD, FUSE, BALLISTA, SNARE, DOWNPOUR } from '../gems.js';
 import { QUAKE_ECHO } from '../skills.js';
+const GEAR_FREEZE = 1.5;   // seconds frozen by gear's chance to Freeze on Hit (9 Dec 2026; a frost skill's freeze is TALENT.chill.freeze, 2.5)
 import { ARROW_KINDS, BAR_KEYS, COLOSSUS, ELEM_K, MARK_ARC, MATRON_SHIELD, NO_PROC, RESPAWN, SRC_EL, dist, rankOf, rnd } from './common.js';
 
 export class CombatPart {
@@ -310,7 +311,8 @@ export class CombatPart {
       amount = Math.max(1, amount);
     }
     if (t.fx?.mark > 0) amount *= t.kind === 'player' ? 1.12 : 1.25; // Conductive Mark
-    if (t.fx?.shock) amount *= 1 + t.fx.shock.n * (t.kind === 'player' ? TALENT.shock.pvp : TALENT.shock.per) / 100;   // Forked Volley's Shock
+    if (t.fx?.shock) amount *= 1 + t.fx.shock.n * (t.kind === 'player' ? TALENT.shock.pvp : TALENT.shock.per) / 100;   // Shock's stacks
+    if (t.fx?.shock?.next && !dot && by?.kind === 'player') { amount *= 1 + TALENT.shock.next / 100; t.fx.shock.next = false; this.events.push({ e: 'fx', id: t.id, k: 'discharge' }); }   // a charged Shock: the next hit lands harder and spends it (9 Dec 2026)
     if (t.fx?.frz > 0 && !dot) amount *= 1 + TALENT.chill.frozenDmg / 100; // frozen solid: every hit lands harder
     if ((t.fx?.chill || t.fx?.frz > 0) && by?.mastery?.includes('frost')) amount *= 1 + MASTERY.frost.chilledDmg / 100;   // Frost Arrows (mastery): hits on chilled or frozen enemies
     const GM = !dot && by?.kind === 'player' && by.G?.[src] || null; let rotN = 0;   // the skill's gems (shared/gems.js): Executioner, Ambush; Siphon below
@@ -351,6 +353,7 @@ export class CombatPart {
     if (t.hp <= 0) {
       const wasChilled = !!t.fx?.chill, f0 = t.fx;   // (f0: its statuses as it died, for the reaction gems)
       this.events.push({ e: 'die', id: t.id, by: by?.id }); t.path = []; t.state = 'dead';
+      if (f0?.frz > 0 && t.kind !== 'player' && !(by?.G?.[src]?.shatter)) this.events.push({ e: 'icebreak', id: t.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2) });   // killed frozen: the body breaks like ice (9 Dec 2026)
       if (t.fx) this.onDeathFx(t); t.fx = null;
       if (t.kind === 'escort') return this.escortDied(t);
       if (t.kind === 'player') { t.deadT = 4; t.hotHp = t.hotMp = null; t.target = null; t.skill = null; t.roll = null; t.leap = null; for (const e of this.ents.values()) if (e.aggro === t.id) e.aggro = null; }
@@ -397,6 +400,25 @@ export class CombatPart {
       if ((t.fx?.shock?.n || 0) >= OVERLOAD.at) { t.fx.shock = null; const to = []; for (const o of this.hitTargets(p, t.x, t.z, OVERLOAD.r)) if (o.zone === t.zone) { this.damage(o, raw * GM.overload, p, false, 'overload'); if (o !== t) to.push(o.id); }
         this.events.push({ e: 'react', k: 'overload', id: p.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), r: OVERLOAD.r, to: to.slice(0, 8) }); } }   // (to: the client's bolts leap to them)
     if (t.fx?.mark > 0 && src !== 'mark') this.imbue(p, t, raw, dealt, MARK_ARC); // anyone's hits on a marked enemy may arc
+    const PS = p.S; if (t.hp > 0 && (PS.frzOnHit || PS.ignOnHit || PS.psnOnHit || PS.shockOnHit)) this.gearProcs(p, t, dealt, src);
+  }
+  // gear's status chances (9 Dec 2026; the affixes frzOnHit, ignOnHit, psnOnHit, shockOnHit in shared/items.js): on any hit, whatever its
+  // element, the same statuses the skills give (a freeze GEAR_FREEZE s long, stun()'s and freeze()'s caps and immunities as ever)
+  gearProcs(p, t, dealt, src) {
+    const S = p.S, roll = c => c > 0 && Math.random() * 100 < c;
+    if (roll(S.ignOnHit)) this.ignite(t, p, dealt * TALENT.ignite.share, TALENT.ignite.dur, src);
+    if (roll(S.psnOnHit) && t.hp > 0) this.poison(t, p, dealt * TALENT.poison.share, TALENT.poison.dur);
+    if (roll(S.frzOnHit) && t.hp > 0) this.freeze(t, GEAR_FREEZE, p);
+    if (roll(S.shockOnHit) && t.hp > 0) this.shock(t, p, 1);
+  }
+  // a Shock (stacks as Forked Volley's always did; since 9 Dec 2026 a fresh one also stuns and charges the enemy for its next hit)
+  shock(t, by, n = 1, k = 1) {
+    if (t.hp <= 0) return; const f = (t.fx ||= {}), sh = f.shock ||= { n: 0, t: 0 };
+    sh.n = Math.min(TALENT.shock.max, sh.n + n); sh.t = TALENT.shock.dur * k;
+    if (t.kind === 'player' || t.def?.still) return;   // (no stun or charge on players, nor on things that don't move)
+    if (f.stunImm > 0 || sh.next) return;   // the stun and charge come once per stun immunity (so Forked Volley's every arrow doesn't keep it charged)
+    sh.next = true; this.events.push({ e: 'fx', id: t.id, k: 'shock' });
+    this.stun(t, TALENT.shock.stun, by, true);
   }
   imbue(p, t, raw, dealt, im, k = 1, src = null) {   // k: how much longer the statuses last (a Lingering gem); src: the skill behind the hit (a burn remembers it, for a Wildfire gem)
     const roll = c => Math.random() * 100 < c, alive = t.hp > 0;
@@ -408,7 +430,7 @@ export class CombatPart {
     if (im.hotter && alive && t.fx?.ign) t.fx.ign.dps *= 1 + im.hotter;   // (a Potency gem on a fire skill: the burn just lit, hotter)
     if (im.infect && alive) { if (!t.fx?.infect) this.events.push({ e: 'fx', id: t.id, k: 'infect' }); (t.fx ||= {}).infect = { t: im.infect * k, by: p.id, acc: 0 }; }   // (Contagion Shot; the infection spreads while it lives: tickStatus, infectSpread)
     if (im.pyre && alive) (t.fx ||= {}).pyre = { t: im.pyre * k, by: p.id };
-    if (im.shock && alive) { const f = (t.fx ||= {}), sh = f.shock ||= { n: 0, t: 0 }; sh.n = Math.min(TALENT.shock.max, sh.n + im.shock); sh.t = TALENT.shock.dur * k; }
+    if (im.shock && alive && roll(im.shockChance ?? 100)) this.shock(t, p, im.shock, k);   // (shockChance: Lightning Arrow, Storm Rod, Ball Lightning, Stormcaller, 9 Dec 2026)
     if (im.mark && alive) { if (!(t.fx?.mark > 0)) this.events.push({ e: 'fx', id: t.id, k: 'mark' }); (t.fx ||= {}).mark = im.mark * k; }
     if (im.chain && roll(im.chain)) {
       let best = null, bd = TALENT.chain.range;
@@ -647,13 +669,13 @@ export class CombatPart {
   }
   // a stun (26 Nov 2026, the warrior's Shield Bash, Ground Slam, Shield Charge and gems): no moving, no swinging, like frozen
   // but without the ice (sim.js tickEnemy); a boss takes TALENT.stun.boss of it, an elite at most TALENT.stun.elite s; TALENT.stun.immune s of immunity after one
-  stun(t, dur, by) {
+  stun(t, dur, by, quiet = false) {
     if (!(dur > 0) || t.hp <= 0) return; const f = t.fx ||= {}; if (by?.S?.statusDur) dur *= 1 + by.S.statusDur / 100;
     if (t.kind === 'player') return this.chill(t, 0.5, 1);
     if (t.def?.boss) dur *= TALENT.stun.boss; else if (t.def?.elite) dur = Math.min(dur, TALENT.stun.elite);
     if (f.stunImm > 0 || t.def?.still) return;
     f.stun = Math.max(f.stun || 0, dur); f.stunImm = dur + TALENT.stun.immune; t.path = []; t.atkCd = Math.max(t.atkCd || 0, dur);
-    this.events.push({ e: 'fx', id: t.id, k: 'stun' });
+    if (!quiet) this.events.push({ e: 'fx', id: t.id, k: 'stun' });
   }
   sunder(t, k) { if (t.hp <= 0 || t.kind === 'player') return; const f = t.fx ||= {}; f.sunder = { t: SUNDER.dur, k: Math.max(k, f.sunder?.k || 0) }; }   // a Sunder gem: armour cracked by a share k for SUNDER.dur s
   // Shield Charge's arrival (sim.js, the leap's end): the target takes the hit and the stun; everything within CHARGE_W m of the run takes L.share of it (a Trample gem: stunned L.stunAll s too)
