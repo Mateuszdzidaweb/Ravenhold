@@ -9,7 +9,7 @@ import { hasHome } from '../../shared/quests.js';
 import { THEME } from '../theme.js';
 // which way your house's door faces (from the door to where you step out), for placing its marker outside it
 const homeOut = H => { const o = PORTALS.find(p => p.id === 'home-out'), dx = o.tx - H.x, dz = o.tz - H.z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
-import { zoneArtReady, zoneArt } from './world-map.js';
+import { zoneArtReady, zoneArt, zoneBorder, BORDER_M } from './world-map.js';
 
 export function createMinimap(game) {   // (not indented: multi-line template strings stay as they were)
 // ------------------------------------------------------------------ minimap
@@ -59,6 +59,7 @@ function drawMinimap() {
   if (round) { mx.beginPath(); mx.arc(W / 2, W / 2, W / 2, 0, 7); mx.clip(); mx.fillStyle = '#5a6a3a'; mx.fillRect(0, 0, W, W); }
   if (PAINTED_MM) { mx.fillStyle = game.DGN(game.myZone)?.theme === 'ice' ? '#0c1822' : game.DGN(game.myZone) ? '#0b0907' : '#14120c'; mx.fillRect(0, 0, W, W); }   // past the map's edge
   mx.translate(W / 2, W / 2); mx.rotate(game.CAM.yaw); mx.scale(game.ui.state.mapZoom || 1, game.ui.state.mapZoom || 1); mx.translate(-(game.me.x - b.minX) * S, -(game.me.z - b.minZ) * S);
+  { const bd = PAINTED_MM && zoneArtReady(game.myZone) && zoneBorder(game.myZone); if (bd) mx.drawImage(bd, -BORDER_M * S, -BORDER_M * S, (b.maxX - b.minX + 2 * BORDER_M) * S, (b.maxZ - b.minZ + 2 * BORDER_M) * S); }   // the ridges past the edges (world-map.js)
   mx.drawImage(img, 0, 0);
   const dot = (wx, wz, r, col, ring) => { mx.beginPath(); mx.arc((wx - b.minX) * S, (wz - b.minZ) * S, r, 0, 7); mx.fillStyle = col; mx.fill(); if (ring) { mx.strokeStyle = ring; mx.lineWidth = 2; mx.stroke(); } };
   // your house (17 Nov 2026): a gold house at its door in town, the stash chest inside; drawn upright whichever way the map turns

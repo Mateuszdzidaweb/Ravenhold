@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { THEME, THEMES, setTheme } from './theme.js';
 import { makeTextures } from './render/textures.js';
 import { buildWorld } from './render/world.js';
@@ -13,6 +14,7 @@ import { buildGlacierMouth, pillarView } from './render/glacier.js';
 import { riftView, RIFT_COLOUR } from './render/rift.js';
 import { createTownsfolk } from './render/townsfolk.js';
 import { createFarmfolk } from './render/farmfolk.js';
+import { createWildlife } from './render/wildlife.js';
 import { makeLoadingScreen } from './ui/loading-screen.js';
 import { makeTownPortals } from './render/town-portal.js';
 import { makeChest, chestBurst, setChestFx, chestWarmup } from './render/chests.js';
@@ -36,6 +38,7 @@ import { log, chatUI } from './ui/chat.js';
 import { groundModel, variantOf, tierOf, preloadItemModels, preloadArmour, armourGroundModel, ARMOUR_SLOTS, MODEL_BASES, cachedItemModels } from './render/item-models.js';
 import { initEvents, EL_ARROW, ICE_GEO, ICE_MAT, handleEvent } from './game/events.js';
 import { initSkillFx, playSkill } from './game/skill-fx.js';
+import { initMasteryFx } from './game/mastery-fx.js';
 import { BOW_T } from './render/bow-look.js';
 import { initCombatFeel, tickCombatFeel } from './game/combat-feel.js';
 import { initLoot, lootViews, lootMin, lootShown, chestViews, syncChests, syncLoot } from './game/loot.js';
@@ -121,7 +124,7 @@ const game = {
   get world() { return world; },
 };
 initEvents(game);
-initSkillFx(game);
+initSkillFx(game); initMasteryFx(game);
 initLoot(game);
 
 const $ = id => document.getElementById(id);
@@ -265,7 +268,7 @@ async function ensureDungeon(key) { if (world.dg[key]) return world.dg[key];
 // walking up to a dungeon's mouth fetches its code (checked every 2 s; nothing once both are here)
 setInterval(() => { if (!me || myZone !== 'town' || (dgCode.ice && dgCode.cave)) return; for (const D of Object.values(DUNGEONS)) if (Math.hypot(me.x - D.mouth.x, me.z - D.mouth.z) < 30) dungeonCode(D.theme); }, 2000);
 const DGN = z => DUNGEONS[z] || null;
-const GOLEM = /golem|frost_colossus|crystal|bridge_warden|rime_caster/;   // Frostfang Glacier's creatures made of ice or crystal: they chip and shatter   // the dungeon a (client) zone is, if any
+const GOLEM = /golem|frost_colossus|crystal|bridge_warden/;   // Frostfang Glacier's creatures made of ice or crystal: they chip and shatter   // the dungeon a (client) zone is, if any
 // sound (src/audio/sound.js): made in code, switched on by the first click or key (browsers allow nothing before)
 const snd = makeSound();
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => snd.unlock(), { capture: true });
@@ -363,9 +366,9 @@ const fog = new THREE.Fog(THEME.day.fog, ...THEME.fogRange); scene.fog = fog;
 
 // ------------------------------------------------------------------ NPCs (decorative + quest giver)
 const npcs = []; const questNpcs = []; const vendorNpcs = [];
-const NPC_LOOK = { barkeep: 'barkeep', sailor: 'sailor', sailor2: 'sailor2', merchant: 'merchant', noble: 'noble', woman: 'woman', smith: 'smith', guard: 'guard', harbour: 'harbour', lapidary: 'merchant' };   // (lapidary: the gem trader's code-built fallback, 23 Nov 2026)
+const NPC_LOOK = { barkeep: 'barkeep', sailor: 'sailor', sailor2: 'sailor2', merchant: 'merchant', noble: 'noble', woman: 'woman', smith: 'smith', guard: 'guard', harbour: 'harbour', lapidary: 'merchant', scribe: 'noble' };   // (scribe: the test book seller, 11 Dec 2026)   // (lapidary: the gem trader's code-built fallback, 23 Nov 2026)
 // the Meshy figures of the quest people and the vendors (14 Nov 2026); everyone else keeps the code-built figure
-const NPC_MODEL = { wend: 'harbourmaster', hale: 'captain_hale', aldous: 'aldous', hesk: 'tanner', fenn: 'fenn', tamsin: 'tamsin', corin: 'corin', smith: 'smith', herbalist: 'herbalist', ysolde: 'ysolde', bram: 'bram', orla: 'orla', jory: 'jory', lapidary: 'lapidary' };   // (lapidary: Idony the gem trader, 23 Nov 2026)   // (the last four: the rebuilt questline's people, 18 Nov 2026)
+const NPC_MODEL = { sentinel: 'sentinel', wend: 'harbourmaster', hale: 'captain_hale', aldous: 'aldous', hesk: 'tanner', fenn: 'fenn', tamsin: 'tamsin', corin: 'corin', smith: 'smith', herbalist: 'herbalist', ysolde: 'ysolde', bram: 'bram', orla: 'orla', jory: 'jory', lapidary: 'lapidary' };   // (lapidary: Idony the gem trader, 23 Nov 2026)   // (the last four: the rebuilt questline's people, 18 Nov 2026)
 // the stash chest in your house (17 Nov 2026; STASH.zone): an iron-bound chest, a bit larger than the ones in the wilds;
 // clicked like a vendor, it opens your stash (game-ui renderStash). Built once, never opens or animates: it costs nothing per frame
 { const v = makeChest({ id: 'stash', zn: 'town', x: STASH.x, z: STASH.z, k: 'iron', r: STASH.r, o: false }); v.g.scale.setScalar(1.3); v.glint.visible = false; v.glow.visible = false;
@@ -410,13 +413,16 @@ for (const n of NPCS) {
 const folk = THEME.id === 'dark' && THEME.useModels !== false ? createTownsfolk({ parent: world.town, make: model => modelCharacter(model, { strideFit: true }), count: 9 }) : null;
 // the farm's workers (src/render/farmfolk.js; 9 Dec 2026): five people at work on Haldane Farm and at the woodcutter's camp
 const farmFolk = THEME.id === 'dark' && THEME.useModels !== false ? createFarmfolk({ parent: world.town, make: model => modelCharacter(model, { strideFit: true }) }) : null;
+// deer, crows and fireflies in the wilds (src/render/wildlife.js; 9 Dec 2026), decoration only
+const wildlife = THEME.id === 'dark' && THEME.useModels !== false ? createWildlife({ parent: world.town, make: model => modelCharacter(model, { strideFit: true }) }) : null;
+if (wildlife) (scene.userData.noAO ||= []).push(...wildlife.noAO);
 
 // ------------------------------------------------------------------ entity views
 const ents = new Map(); let myId = null, me = null, myZone = 'town', myKey = null;
 const labels = $('labels');
 // nameplate height, click radius and click height per enemy type (animals are low and long)
 const LEAP_P = new THREE.Vector3();   // scratch: where a vaulting archer is in the air
-const BODY = { rift_stone: [3.0, 1.3, 2.2], crystal_matron: [3.6, 1.0, 3.4], bridge_warden: [3.9, 1.1, 3.6], pale_herald: [2.4, 0.6, 2.3], crystal_pillar: [3.0, 0.75, 2.6], ice_golem: [3.0, 0.8, 2.8], shard_golem: [2.0, 0.55, 1.6], frost_colossus: [5.2, 1.7, 4.6], cave_wolf: [1.3, 0.6, 1.05], cultist: [2.05, 0.55, 2], brute: [2.8, 0.75, 2.7], hollow_king: [4.4, 1.6, 3.6], default: [2.05, 0.55, 2], captain: [2.3, 0.6, 2.2], wolf: [1.2, 0.6, 1.0], wolf_black: [1.25, 0.6, 1.05], dire_wolf: [1.6, 0.75, 1.3], pack_leader: [1.8, 0.8, 1.45],
+const BODY = { candle_wraith: [3.1, 0.75, 2.8], rift_stone: [3.0, 1.3, 2.2], crystal_matron: [3.6, 1.0, 3.4], bridge_warden: [3.9, 1.1, 3.6], pale_herald: [2.4, 0.6, 2.3], crystal_pillar: [3.0, 0.75, 2.6], ice_golem: [3.0, 0.8, 2.8], shard_golem: [2.0, 0.55, 1.6], frost_colossus: [5.2, 1.7, 4.6], cave_wolf: [1.3, 0.6, 1.05], cultist: [2.05, 0.55, 2], brute: [2.8, 0.75, 2.7], hollow_king: [4.4, 1.6, 3.6], default: [2.05, 0.55, 2], captain: [2.3, 0.6, 2.2], wolf: [1.2, 0.6, 1.0], wolf_black: [1.25, 0.6, 1.05], dire_wolf: [1.6, 0.75, 1.3], pack_leader: [1.8, 0.8, 1.45],
   bear: [1.85, 0.9, 1.5], bear_black: [1.85, 0.9, 1.5], cave_bear: [2.35, 1.1, 1.9],
   blight_wolf: [1.35, 0.65, 1.1], frost_wolf: [1.4, 0.68, 1.15], ash_bear: [2.0, 0.95, 1.6], storm_bear: [2.6, 1.2, 2.1], warlord: [2.6, 0.7, 2.5] };
 function makeView(d) {
@@ -436,7 +442,10 @@ const ARMOUR = { geo: new THREE.IcosahedronGeometry(1.7, 0), mat: new THREE.Mesh
 // the Colossus's icicles: a few cones drop from above onto the red circles just before the ice lands (shared shape and material)
 const ICICLE = { geo: new THREE.ConeGeometry(0.4, 2.4, 6).rotateX(Math.PI).translate(0, 1.2, 0), mat: new THREE.MeshStandardMaterial({ color: 0xd8f2ff, emissive: 0x2a6a9a, emissiveIntensity: 0.6, roughness: 0.1, flatShading: true }), live: [] };
 // the Rime Casters' ice shards in flight (the server moves them; this draws them on the same line, at the same speed)
-const SHOT = { geo: new THREE.OctahedronGeometry(0.22, 0).scale(0.6, 0.6, 2.2), live: new Map() };
+const SHOT = { geo: new THREE.OctahedronGeometry(0.22, 0).scale(0.6, 0.6, 2.2), live: new Map(),
+  // a Bone Archer's arrow (9 Dec 2026): a thin shaft along z, its point forward; one shared shape and material
+  arrowGeo: mergeGeometries([new THREE.CylinderGeometry(0.018, 0.018, 0.85, 4).rotateX(Math.PI / 2), new THREE.ConeGeometry(0.045, 0.14, 4).rotateX(Math.PI / 2).translate(0, 0, 0.49)]),
+  arrowMat: new THREE.MeshStandardMaterial({ color: 0x5a4a38, roughness: 0.8 }) };
 function tickShots(dt) { for (const [sid, q] of SHOT.live) { q.t -= dt; q.m.position.x += q.vx * dt; q.m.position.z += q.vz * dt; if (q.t <= 0) { scene.remove(q.m); SHOT.live.delete(sid); } } }
 function dropIcicle(x, z, land) { const m = new THREE.Mesh(ICICLE.geo, ICICLE.mat); m.position.set(x, 14, z); m.visible = false; scene.add(m); ICICLE.live.push({ m, t: -land, x, z }); }
 function tickIcicles(dt) {
@@ -618,6 +627,7 @@ function onSnap(s) {
   for (const [id, v] of ents) if (!seen.has(id)) { if (v.d.k === 'player') log(`${esc(v.d.n)} has left.`, 'sys'); if (v.emb) { emitters.splice(emitters.indexOf(v.emb), 1); v.emb = null; } if (v.bemb) { emitters.splice(emitters.indexOf(v.bemb), 1); v.bemb = null; } removeView(v); ents.delete(id); }
   me = ents.get(myId)?.d || null;
   if (s.me && JSON.stringify(s.me.dg ?? null) !== dgKey) { dgKey = JSON.stringify(s.me.dg ?? null); if (s.me.dg?.dk === 'glacier' && world.glacierObj) { world.glacierObj.set(s.me.dg, glacierFresh); glacierFresh = false; } if (s.me.dg) dgPhase = s.me.dg.ph; ui.state.me && (ui.state.me.dg = s.me.dg); setTimeout(renderQuest, 0); }   // the cave's objective changed
+  if (s.me?.treeReset && !toast.treeNote) { toast.treeNote = 1; toast('The passive tree was rebuilt<br><small style="font-size:18px">every passive point is back: press P to spend them</small>', 6000); log('The passive tree was rebuilt: <b class="gold">all your passive points are back</b> to spend on the new tree (P).', 'quest'); }   // (a save from an older tree; once a session)
   if (s.me) { ui.update(s.me); if (s.me.full && s.me.level) { if (s.me.level !== myLevel && myKey) touchChar(myKey, { level: s.me.level }); myLevel = s.me.level; } }
   if (s.me?.full) { renderQuest(); syncGather(); journal.render(); } // after ui.update, so it reads the new quest state
   syncLoot(s.loot || []); if (s.chests) syncChests(s.chests);
@@ -632,7 +642,7 @@ function enterGame(o) {   // from the landing page: { name, cls, look, key (gues
   if (o.key) { myKey = o.key; touchChar(o.key, { last: Date.now() }); }
   net = connect({
     name: o.name, look: o.look | 0, cls: o.cls, key: o.key || null, token: o.token || null, char: o.char || null, create: o.create || null,
-    onWelcome: (id, w) => { myId = id; landing.noteChar(w?.charId); ui.state.dev = !!w?.dev;   // a dev server: Mira's shop lists her test stock of gems and sockets (shared/gems.js)
+    onWelcome: (id, w) => { myId = id; landing.noteChar(w?.charId); ui.state.dev = !!w?.dev; if (!w?.dev) for (let i = vendorNpcs.length - 1; i >= 0; i--) { const vn = vendorNpcs[i]; if (vn.V.dev) { vn.c?.root.removeFromParent(); const k = npcs.indexOf(vn.c); if (k >= 0) npcs.splice(k, 1); vn.el.remove(); vendorNpcs.splice(i, 1); } } if (!w?.dev) for (let i = VENDORS.length - 1; i >= 0; i--) if (VENDORS[i].dev) VENDORS.splice(i, 1);   // (and off the world map)   // the scribe sells test books on a dev server only (shared/world.js)   // a dev server: Mira's shop lists her test stock of gems and sockets (shared/gems.js)
       // ?tp=x,z (and ?dg=key: into a fresh copy of that dungeon first): the map editor's "Play here" (dev servers only; others ignore it)
       const Q = new URLSearchParams(location.search), tp = /^(-?[\d.]+),(-?[\d.]+)$/.exec(Q.get('tp') || ''), dgq = /^[a-z][a-z0-9_]*$/.test(Q.get('dg') || '') ? Q.get('dg') : null;
       if (dgq) setTimeout(() => net.send({ t: 'dev', c: 'dungeon', k: dgq }), 300);
@@ -838,7 +848,7 @@ mmc.style.pointerEvents = 'auto'; mmc.style.cursor = 'pointer'; mmc.title = 'Ope
 function updateHud() {
   if (!me) return;
   $('hpfill').style.height = (Math.max(0, me.hp / me.mhp) * 100).toFixed(1) + '%'; $('hptxt').textContent = `${Math.max(0, me.hp)} / ${me.mhp}`;
-  const mmp = me.mmp || 100, mp = me.mp ?? mmp;
+  const mmp = me.mmp || 100, mp = me.mmp === 0 ? 0 : me.mp ?? mmp;   // (mmp 0: Blood Magic)
   $('mpfill').style.height = (Math.max(0, mp / mmp) * 100).toFixed(1) + '%'; $('mptxt').textContent = `${mp} / ${mmp}`;
   $('lvl').textContent = me.lv; const need = me.xpn || me.lv * 100; $('xpfill').style.width = (me.xp / need * 100) + '%'; $('xptxt').textContent = `${me.xp} / ${need} xp`;
   ui.tickBar(); ui.setVitals(me.hp, me.mhp, mp, mmp, me.lv, me.xp, need, ui.state.me?.hpp || 0, ui.state.me?.mpp || 0);
@@ -984,6 +994,7 @@ function frame(now = performance.now()) {
   for (const n of npcs) if (n.root.parent.visible) { VIEW_S.center.set(n.root.position.x, 1, n.root.position.z); const on = VIEW.intersectsSphere(VIEW_S); if (n.skinned) n.root.visible = on; if (on) n.update(dt, 0); }   // only those on screen animate; the Meshy figures (which never cull themselves) are hidden off screen too
   if (folk && myZone === 'town') folk.update(dt, dayHour, VIEW, VIEW_S);
   if (farmFolk && myZone === 'town') farmFolk.update(dt, dayHour, VIEW, VIEW_S);
+  if (wildlife && myZone === 'town') wildlife.update(dt, dayHour, VIEW, VIEW_S, me);
   // walking to a quest item: pick it up on arrival (the server checks you're there)
   if (gatherTo && me) { const g = gatherViews.get(gatherTo); if (!g) gatherTo = null; else if (Math.hypot(me.x - g.x, me.z - g.z) < 1.6) { net.send({ t: 'gather', q: g.q, i: g.i }); gatherTo = null; } }
   for (const g of gatherViews.values()) { g.ring.material.opacity = 0.35 + Math.sin(time * 3 + g.x) * 0.2; g.ring.scale.setScalar(1 + Math.sin(time * 2 + g.z) * 0.08); }
@@ -1075,4 +1086,4 @@ gameReady = true; loadMsg = ''; landing.refresh();
 setTimeout(() => { preloadItemModels(MODEL_BASES.flatMap(b => [0, 1, 2].map(v => [b, v]))); preloadArmour([0, 1, 2]); }, 1500); // higher armour tiers load when first worn or dropped
 requestAnimationFrame(frame);
 // debug handle
-window.__rh = { THREE, fx, folk, farmFolk, npcModels, snd, CAM_DIR, world, ents, lootViews, camera, scene, MODELS, cachedItemModels, get quests() { const m = meQ(); return Object.fromEntries(ACT1.map(id => [id, questState(m, id)])); }, ui, VENDORS, post, renderer, modelCharacter, get me() { return me; }, get net() { return net; }, setZoom(z) { zoomT = z; } };
+window.__rh = { THREE, fx, folk, farmFolk, wildlife, npcModels, snd, CAM_DIR, world, ents, lootViews, camera, scene, MODELS, cachedItemModels, get quests() { const m = meQ(); return Object.fromEntries(ACT1.map(id => [id, questState(m, id)])); }, ui, VENDORS, post, renderer, modelCharacter, get me() { return me; }, get net() { return net; }, setZoom(z) { zoomT = z; } };

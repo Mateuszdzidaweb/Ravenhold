@@ -4,13 +4,16 @@
 // Creatures are not shown (the region names say what lives where). Filters (quests, traders), zoom (wheel, +/-), drag to pan, click to travel.
 import { CAVE, DUNGEONS, GLACIER } from '../../shared/dungeon.js';
 import { drawDungeon, insideDungeon, inPoly } from '../../shared/dshape.js';
-import { inWater, waterRim, ZONES, BUILDINGS, WALLS, TOWERS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, REGIONS, ENEMY_SPAWNS, VENDORS, questTargets, STASH, HOME_PROPS, FARM_PROPS } from '../../shared/world.js';
+import { inWater, waterRim, streamPath, ZONES, BUILDINGS, WALLS, TOWERS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, REGIONS, ENEMY_SPAWNS, VENDORS, questTargets, STASH, HOME_PROPS, FARM_PROPS } from '../../shared/world.js';
 import { roadSegs, roadPath, roadWalk, onRoad as nearRoad } from '../../shared/roads.js';
+import { ridgeHeight } from '../render/ridges.js';
+import { THEME } from '../theme.js';
 import { QUEST_NPCS, questState, stepOf, npcQuests, hasHome } from '../../shared/quests.js';
 
 const KIND_ICON = { wolf: 'wolf', wolf_black: 'wolf', dire_wolf: 'wolf', pack_leader: 'wolf', blight_wolf: 'wolf', frost_wolf: 'wolf',
-  bear: 'bear', bear_black: 'bear', cave_bear: 'bear', ash_bear: 'bear', storm_bear: 'bear', bandit: 'raider', captain: 'raider', warlord: 'raider' };
-const WHAT = { wolf: 'Wolves', bear: 'Bears', raider: 'Raiders' };
+  bear: 'bear', bear_black: 'bear', cave_bear: 'bear', ash_bear: 'bear', storm_bear: 'bear', bandit: 'raider', captain: 'raider', warlord: 'raider',
+  goblin: 'goblin', goblin_chief: 'goblin', skeleton: 'undead', skeleton_warden: 'undead', skeleton_knight: 'undead', wraith: 'undead', candle_wraith: 'undead', zombie: 'undead', skeleton_archer: 'undead' };
+const WHAT = { wolf: 'Wolves', bear: 'Bears', raider: 'Raiders', goblin: 'Goblins', undead: 'The Dead' };
 const ZOOMS = [1, 1.6, 2.6, 4];
 const ART = 9; // art resolution, px per metre
 
@@ -19,6 +22,8 @@ const ICON = {
   wolf: new Path2D('M3.5 2.5 L9 8.2 L15 8.2 L20.5 2.5 L20 12 L16 16.5 L12 22 L8 16.5 L4 12 Z'),
   bear: (() => { const p = new Path2D(); p.arc(6.2, 6.5, 3.6, 0, 7); p.moveTo(21.4, 6.5); p.arc(17.8, 6.5, 3.6, 0, 7); p.ellipse(12, 13.5, 8.6, 8, 0, 0, 7); return p; })(),
   raider: new Path2D('M2 3 C3 8 5 10 7.5 11 L7.5 11 C7 7 9 4.5 12 4.5 C15 4.5 17 7 16.5 11 C19 10 21 8 22 3 C22.5 9 20 13 17 14 L17 19 L14 21.5 L10 21.5 L7 19 L7 14 C4 13 1.5 9 2 3 Z'),
+  goblin: new Path2D('M1 6.5 L8 9.2 C9.5 5.5 14.5 5.5 16 9.2 L23 6.5 L16.6 13 C16 18 13.6 21.5 12 21.5 C10.4 21.5 8 18 7.4 13 Z'),   // (9 Dec 2026) a long-eared head
+  undead: new Path2D('M12 2.5 C17.5 2.5 20.5 6 20.5 10.5 C20.5 13.5 19 15 17 16 L17 20.5 L7 20.5 L7 16 C5 15 3.5 13.5 3.5 10.5 C3.5 6 6.5 2.5 12 2.5 Z'),   // a skull
   bag: new Path2D('M8.5 3 H15.5 L14 6.5 C18.5 8.5 20.5 12.5 20.5 16.5 C20.5 20 17 21.5 12 21.5 C7 21.5 3.5 20 3.5 16.5 C3.5 12.5 5.5 8.5 10 6.5 Z'),
   house: new Path2D('M12 2.5 L22 11 H19 V21.5 H5 V11 H2 Z'),   // your house (17 Nov 2026)
   chest: new Path2D('M3 9 Q3 5 7 5 H17 Q21 5 21 9 V20 H3 Z'),   // the stash
@@ -27,6 +32,8 @@ const ICON_DETAIL = {
   wolf: (x, c) => { x.fillStyle = c; x.beginPath(); x.arc(9.2, 11.5, 1.2, 0, 7); x.arc(14.8, 11.5, 1.2, 0, 7); x.fill(); },
   bear: (x, c) => { x.fillStyle = c; x.beginPath(); x.ellipse(12, 16.5, 3.6, 2.6, 0, 0, 7); x.fill(); },
   raider: (x, c) => { x.fillStyle = c; x.fillRect(9, 12, 6, 1.8); x.fillRect(11.1, 12, 1.8, 6); },
+  goblin: (x, c) => { x.fillStyle = c; x.beginPath(); x.ellipse(10, 12.2, 1.3, 0.9, 0.4, 0, 7); x.ellipse(14, 12.2, 1.3, 0.9, -0.4, 0, 7); x.fill(); x.fillRect(10.2, 16.6, 3.6, 1.2); },
+  undead: (x, c) => { x.fillStyle = c; x.beginPath(); x.arc(8.8, 11, 2.2, 0, 7); x.arc(15.2, 11, 2.2, 0, 7); x.fill(); x.fillRect(9, 17, 1.2, 3.5); x.fillRect(11.4, 17, 1.2, 3.5); x.fillRect(13.8, 17, 1.2, 3.5); },
   bag: (x, c) => { x.strokeStyle = c; x.lineWidth = 1.6; x.beginPath(); x.moveTo(9.5, 6.8); x.lineTo(14.5, 6.8); x.stroke(); },
   house: (x, c) => { x.fillStyle = c; x.fillRect(10, 14.5, 4, 7); },
   chest: (x, c) => { x.fillStyle = c; x.fillRect(3, 10.5, 18, 1.8); x.fillRect(10.5, 9, 3, 5); },
@@ -41,7 +48,7 @@ function drawIcon(x, kind, cx, cy, size, fill, edge = '#1a0b06', detail = 'rgba(
   ICON_DETAIL[kind]?.(x, detail); x.restore();
 }
 export const iconSvg = (kind, fill) => {
-  const d = { wolf: 'M3.5 2.5 L9 8.2 L15 8.2 L20.5 2.5 L20 12 L16 16.5 L12 22 L8 16.5 L4 12 Z', raider: 'M2 3 C3 8 5 10 7.5 11 C7 7 9 4.5 12 4.5 C15 4.5 17 7 16.5 11 C19 10 21 8 22 3 C22.5 9 20 13 17 14 L17 19 L14 21.5 L10 21.5 L7 19 L7 14 C4 13 1.5 9 2 3 Z',
+  const d = { wolf: 'M3.5 2.5 L9 8.2 L15 8.2 L20.5 2.5 L20 12 L16 16.5 L12 22 L8 16.5 L4 12 Z', raider: 'M2 3 C3 8 5 10 7.5 11 C7 7 9 4.5 12 4.5 C15 4.5 17 7 16.5 11 C19 10 21 8 22 3 C22.5 9 20 13 17 14 L17 19 L14 21.5 L10 21.5 L7 19 L7 14 C4 13 1.5 9 2 3 Z', goblin: 'M1 6.5 L8 9.2 C9.5 5.5 14.5 5.5 16 9.2 L23 6.5 L16.6 13 C16 18 13.6 21.5 12 21.5 C10.4 21.5 8 18 7.4 13 Z', undead: 'M12 2.5 C17.5 2.5 20.5 6 20.5 10.5 C20.5 13.5 19 15 17 16 L17 20.5 L7 20.5 L7 16 C5 15 3.5 13.5 3.5 10.5 C3.5 6 6.5 2.5 12 2.5 Z',
     bag: 'M8.5 3 H15.5 L14 6.5 C18.5 8.5 20.5 12.5 20.5 16.5 C20.5 20 17 21.5 12 21.5 C7 21.5 3.5 20 3.5 16.5 C3.5 12.5 5.5 8.5 10 6.5 Z', house: 'M12 2.5 L22 11 H19 V21.5 H5 V11 H2 Z' }[kind];
   const body = kind === 'bear' ? '<circle cx="6.2" cy="6.5" r="3.6"/><circle cx="17.8" cy="6.5" r="3.6"/><ellipse cx="12" cy="13.5" rx="8.6" ry="8"/>' : `<path d="${d}"/>`;
   return `<svg viewBox="0 0 24 24" width="18" height="18"><g fill="${fill}" stroke="#1a0b06" stroke-width="1.6" stroke-linejoin="round">${body}</g></svg>`;
@@ -157,7 +164,10 @@ function paintTown(c, b) {
   for (let i = 0; i < 40; i++) { const px = rr(40, b.maxX - 2), pz = rr(b.minZ + 2, b.maxZ - 2); if (!onRoad(px, pz) && !inTown(px, pz)) rock(px, pz, rr(0.6, 1.2)); }
   // the lake, the pond and the bog (9 Dec 2026): a muddy rim, the water darker towards the middle, a few reeds round it
   const WATERS = PROPS.filter(p => p.zone === 'town' && p.type === 'water');
-  for (const w of WATERS) { const shape = (k, out) => { x.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2, r = waterRim(w, a) * k, [X, Z] = P(w.x + Math.cos(a) * (w.w / 2 * r + out), w.z + Math.sin(a) * (w.d / 2 * r + out)); i ? x.lineTo(X, Z) : x.moveTo(X, Z); } x.closePath(); };
+  for (const w of WATERS) { if (w.pts) {   // a stream: its course, a muddy bank under it (9 Dec 2026)
+      const S = streamPath(w); for (const [col, k] of [['#3a3222', 1.9], ['#1f4a50', 1]]) { x.strokeStyle = col; x.lineCap = x.lineJoin = 'round'; x.lineWidth = w.width * A * k; x.beginPath(); S.forEach(([sx, sz], i) => { const [X, Z] = P(sx, sz); i ? x.lineTo(X, Z) : x.moveTo(X, Z); }); x.stroke(); }
+      continue; }
+    const shape = (k, out) => { x.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2, r = waterRim(w, a) * k, [X, Z] = P(w.x + Math.cos(a) * (w.w / 2 * r + out), w.z + Math.sin(a) * (w.d / 2 * r + out)); i ? x.lineTo(X, Z) : x.moveTo(X, Z); } x.closePath(); };
     const bog = w.kind === 'bog'; shape(1, 1.2); x.fillStyle = bog ? '#2c2a1a' : '#3a3222'; x.fill();
     shape(1, 0); x.fillStyle = bog ? '#1a2014' : '#1f4a50'; x.fill(); shape(0.6, 0); x.fillStyle = bog ? '#10140c' : '#153a42'; x.fill();
     if (!bog) { x.strokeStyle = 'rgba(200,230,230,0.25)'; x.lineWidth = A * 0.25; for (let i = 0; i < 3; i++) { const [X, Z] = P(w.x + rr(-0.25, 0.25) * w.w, w.z + rr(-0.25, 0.25) * w.d); x.beginPath(); x.moveTo(X - A, Z); x.lineTo(X + A, Z); x.stroke(); } } }
@@ -325,6 +335,27 @@ export function zoneArt(z) {
   (z === 'town' ? paintTown : DUNGEONS[z] ? (c2, b2) => paintCave(c2, b2, DUNGEONS[z]) : paintRoom)(c, b, z); return (ARTS[z] = c);
 }
 export const zoneArtReady = z => !!ARTS[z];
+// past the town zone's edges (9 Dec 2026, the user: rocks and mountains round the map): the ridges (src/render/ridges.js, the same
+// heights) painted as shaded rock with grass on their gentle slopes, the sea to the west; drawn under the zone's picture by the
+// world map and the minimap so the map no longer ends in black. 2 px per metre, smoothed when drawn; Dark fantasy's town only
+let BORDER = null; export const BORDER_M = 40;
+export function zoneBorder(z) {
+  if (z !== 'town' || THEME.id !== 'dark') return null; if (BORDER) return BORDER;
+  const b = ZONES.town.bounds, M = BORDER_M, K = 2, W = Math.round((b.maxX - b.minX + 2 * M) * K), H = Math.round((b.maxZ - b.minZ + 2 * M) * K);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), im = x.createImageData(W, H), D = im.data;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const wx = b.minX - M + i / K, wz = b.minZ - M + j / K, o = (j * W + i) * 4;
+    if (wx > b.minX && wx < b.maxX && wz > b.minZ && wz < b.maxZ) continue;   // (the zone's own picture covers it)
+    const h = ridgeHeight(b, wx, wz);
+    if (h <= 0) { const sea = wx < QUAY_X; D[o] = sea ? 22 : 58; D[o + 1] = sea ? 44 : 64; D[o + 2] = sea ? 52 : 34; D[o + 3] = 255; continue; }
+    const hx = ridgeHeight(b, wx + 0.5, wz) - h, hz = ridgeHeight(b, wx, wz + 0.5) - h, slope = Math.hypot(hx, hz) * 2;
+    const lit = Math.max(0.35, Math.min(1.35, 0.85 - (hx + hz) * 1.4));   // lit from the north-west
+    const grass = Math.max(0, 1 - slope / 0.9) * (h < 14 ? 1 : 0.4), r = (86 * (1 - grass) + 66 * grass) * lit, g = (82 * (1 - grass) + 74 * grass) * lit, bl = (76 * (1 - grass) + 38 * grass) * lit;
+    const fade = Math.min(1, h / 0.6);   // (the foot blends into the meadow)
+    D[o] = 58 + (r - 58) * fade; D[o + 1] = 64 + (g - 64) * fade; D[o + 2] = 34 + (bl - 34) * fade; D[o + 3] = 255; }
+  x.putImageData(im, 0, 0);
+  return (BORDER = c);
+}
 export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, onTravel, portals }) {
   const el = document.createElement('div'); el.id = 'worldmap';
   el.innerHTML = `<div class="wm-frame">
@@ -396,7 +427,9 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
     if (!S.open) return; const m = me(); if (!m) return;
     const z = zone(), b = B(), k = S.scale, d = S.dpr, img = art(z), t = performance.now() / 1000, pulse = 0.5 + 0.5 * Math.sin(t * 4);
     x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#0b0906'; x.fillRect(0, 0, cv.width, cv.height);
-    const [ox, oz] = W2S(b.minX, b.minZ); x.imageSmoothingQuality = 'high'; x.drawImage(img, ox, oz, (b.maxX - b.minX) * k, (b.maxZ - b.minZ) * k);
+    const [ox, oz] = W2S(b.minX, b.minZ); x.imageSmoothingQuality = 'high';
+    { const bd = zoneBorder(z), M = BORDER_M; if (bd) x.drawImage(bd, ox - M * k, oz - M * k, (b.maxX - b.minX + 2 * M) * k, (b.maxZ - b.minZ + 2 * M) * k); }   // the ridges round the edges
+    x.drawImage(img, ox, oz, (b.maxX - b.minX) * k, (b.maxZ - b.minZ) * k);
     // quest givers, quest targets, traders, portals
     const qp = questPlayer(), onTop = []; // quest pins, drawn over everything but you
     if (z === 'town' && S.filter.quests) {

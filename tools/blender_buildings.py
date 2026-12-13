@@ -431,7 +431,9 @@ def barn(m, bd, rnd):
     return F0 + H, 0.0
 
 def tower(m, bd, rnd):
-    W, D, nF = bd['w'], bd['d'], bd['floors']; H = nF * FH
+    # ("fh": the floor height, "rise": the roof's height as a share of the width; 10 Dec 2026: the watch post outside the
+    # town lower and squatter, the user: "the height of those towers are too big")
+    FH = bd.get('fh', 3.0); W, D, nF = bd['w'], bd['d'], bd['floors']; H = nF * FH
     I = Matrix.Identity(4)
     m.box(I, (0, 0, 0.3), (W + 0.6, D + 0.6, 0.6), 'stone')
     m.box(I, (0, 0, H / 2), (W, D, H), 'stone')
@@ -449,7 +451,7 @@ def tower(m, bd, rnd):
             m.cyl(M, (0, 0.04, FH * 3 + 1.4), 1.22, 0.06, 'iron', 32, rot=rotX(PI / 2))
     M, L = frame_for('s', W, D); door(m, M, bd.get('door', {}).get('at', 0), False, 'tower')
     # pyramid roof in slate courses
-    rise = W * 1.45; base = H
+    rise = W * bd.get('rise', 1.45); base = H
     for k in range(4):
         F = rotZ(k * PI / 2); a = math.atan2(rise, W / 2 + 0.35); sl = math.hypot(W / 2 + 0.35, rise)
         p = [F @ Vector((-W / 2 - 0.35, -W / 2 - 0.35, base)), F @ Vector((W / 2 + 0.35, -W / 2 - 0.35, base)), F @ Vector((0, 0, base + rise))]

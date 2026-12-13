@@ -50,11 +50,11 @@ const WAYP = { bulwark: BUL, fury: FUR, quake: QUA };
   p.mastery = ['bulwark']; sim.recalc(p); const hp1 = p.S.maxHp, ar1 = p.S.armor; p.mastery = []; sim.recalc(p); const hp0 = p.S.maxHp, ar0 = p.S.armor; p.mastery = masteries(p); sim.recalc(p);
   ok(near(hp1, hp0 * 1.1, 0.02) && near(ar1, ar0 * 1.15, 0.02), 'Iron Constitution: 10% more life and 15% more armour, always', `${hp0} → ${hp1} life, ${ar0} → ${ar1} armour`);
   ok(canPickPath(p, 20, 'bulwark') && !canPickPath(p, 20, 'fury'), 'the level-20 skill needs three picks of its path');
-  sim.handle('p1', { t: 'path', lvl: 20, el: 'bulwark' }); ok(p.skills.unbreakable === 1 && maxRank('unbreakable') === 5 && maxRank('heavy') === 5, 'Unbreakable learned; warrior skills go to rank 5');
+  sim.handle('p1', { t: 'path', lvl: 20, el: 'bulwark' }); ok(p.skills.unbreakable === 1 && maxRank('unbreakable') === 21 && maxRank('heavy') === 21, 'Unbreakable learned; warrior skills go to rank 10, M1 to M10, then P (21 steps)');
   const saved = JSON.parse(JSON.stringify(sim.serialize(p))), q = sim.addPlayer('p2', 'W', 0, 'warrior', saved);
   ok(JSON.stringify(q.paths) === JSON.stringify(p.paths) && Object.keys(q.skills).sort().join() === Object.keys(p.skills).sort().join() && q.mastery.join() === p.mastery.join(), 'a save keeps his paths, skills and masteries');
   const old = sim.addPlayer('p3', 'O', 0, 'warrior', { cls: 'warrior', name: 'O', look: 0, level: 6, skills: { heavy: 2, cleave: 3, slam: 1 }, skillPts: 0 });
-  ok(old.skills.heavy === 2 && !old.skills.cleave && !old.skills.slam && old.skillPts === 4 && Object.keys(old.paths).length === 0, 'an old-style warrior save keeps Heavy Strike and has the rest refunded as points', `points ${old.skillPts}`); }
+  ok(old.skills.heavy === 5 && !old.skills.cleave && !old.skills.slam && old.skillPts === 4 && Object.keys(old.paths).length === 0, 'an old-style warrior save keeps Heavy Strike (rank 2 is rank 5 now) and has the rest refunded as points', `points ${old.skillPts}`); }
 
 // ---- every warrior skill does something
 for (const [s, A] of W) {
@@ -64,14 +64,14 @@ for (const [s, A] of W) {
 }
 
 // ---- stuns: Shield Bash, Ground Slam
-{ const T = setup(BUL, { bash: 5, slam: 5 }); const { sim, p, foes, cast } = T; const f = foes[0];
+{ const T = setup(BUL, { bash: 10, slam: 10 }); const { sim, p, foes, cast } = T; const f = foes[0];
   cast('bash', null, 2, false, () => f.fx?.stun > 0); for (let i = 0; i < 2; i++) { T.hold(); sim.tick(TICK); } ok(f.fx?.stun > 0.8 && f.state === 'stunned', 'Shield Bash stuns its target: it stands stunned', `stun ${f.fx?.stun?.toFixed(2)} s, state ${f.state}`);
   const st = f.fx.stun; cast('bash', null, 1.2, true); ok(f.fx.stunImm > 0 && !(f.fx.stun > st), 'a second bash during the stun immunity does not stun again', `stun ${(f.fx.stun || 0).toFixed(2)} s, immune ${f.fx.stunImm.toFixed(1)} s`);
   for (let i = 0; i < 20 * 5; i++) { T.hold(); sim.tick(TICK); } ok(!(f.fx?.stun > 0) && f.state !== 'stunned', 'the stun wears off');
   const r = cast('slam', null, 0.5); ok(r.dmg.every(d => d > 0) && foes.every(o => o.fx?.stun > 0 || o.fx?.stunImm > 0), 'Ground Slam hits and staggers everyone around', foes.map(o => (o.fx?.stun || 0).toFixed(2)).join('/')); }
 
 // ---- the buffs
-{ const T = setup(BUL, { wall: 5, riposte: 5, unbreakable: 5 }); const { sim, p, foes, cast, fix } = T;
+{ const T = setup(BUL, { wall: 10, riposte: 10, unbreakable: 10 }); const { sim, p, foes, cast, fix } = T;
   const hp0 = p.maxHp, ar0 = p.S.armor; p.hp = p.maxHp; cast('wall', null, 0.2); const W5 = ACTIVE.wall, k = 1 + W5.per * 4;
   const M = MASTERY.bulwark.stats, eA = (1 + M.armorPct / 100 + Math.round(50 * k) / 100) / (1 + M.armorPct / 100), eL = (1 + M.lifePct / 100 + Math.round(20 * k) / 100) / (1 + M.lifePct / 100);   // (percent bonuses add to the mastery's)
   ok(near(p.S.armor, ar0 * eA, 0.03) && near(p.maxHp, hp0 * eL, 0.02) && p.hp === p.maxHp, 'Shield Wall: more armour and life, and the extra life comes with it', `armour ${ar0} → ${p.S.armor}, life ${hp0} → ${p.maxHp}`);
@@ -83,7 +83,7 @@ for (const [s, A] of W) {
   ok(near(took, took0 * (1 - 0.4 * (1 + ACTIVE.unbreakable.per * 4) ), 0.05), 'Unbreakable: that much less damage taken', `${Math.round(took)} with, ${Math.round(took0)} without`);
   cast('unbreakable', null, 0.2); p.hp = p.maxHp * 0.3; p.lastHurt = sim.time; const hb = p.hp; for (let i = 0; i < 20; i++) { T.hold(); fix(); sim.tick(TICK); }
   ok(p.hp - hb > p.maxHp * 0.03, 'and life comes back by the second', `+${Math.round(p.hp - hb)} in 1 s of ${p.maxHp}`); }
-{ const T = setup(FUR, { warcry: 5, berserk: 5 }); const { p, cast } = T; const aps0 = p.S.aps, ms0 = p.S.ms, dm0 = p.S.dmgMax;
+{ const T = setup(FUR, { warcry: 10, berserk: 10 }); const { p, cast } = T; const aps0 = p.S.aps, ms0 = p.S.ms, dm0 = p.S.dmgMax;
   cast('warcry', null, 0.2); ok(p.S.aps > aps0 * 1.1 && p.S.ms > ms0 * 1.1 && p.S.dmgMax > dm0 * 1.15, 'War Cry: harder hits, faster swings, faster feet', `aps ${aps0} → ${p.S.aps}, pace ${ms0} → ${p.S.ms}`);
   p.buffs = []; T.sim.recalc(p); cast('berserk', null, 0.2); ok(p.S.aps > aps0 * 1.25 && p.S.dmgMax > dm0 * 1.4 && p.buffs.find(b => b.s === 'berserk')?.leech > 0, 'Berserker Rage: half again the damage, a third faster, with leech', `aps ${p.S.aps}, dmg ${p.S.dmgMax}`); }
 
@@ -92,7 +92,7 @@ for (const [s, A] of W) {
   const full = cast('execute', null, 1).dmg[0]; f.hp = f.maxHp * 0.3; const h0 = f.hp; const low = cast('execute', null, 1, true).dmg[0];
   ok(near(low, full * 2, 0.05), 'Execute: double damage on an enemy under 35% life', `${Math.round(full)} → ${Math.round(low)}`);
   f.hp = 50; cast('execute', null, 1, true); ok(f.hp <= 0 && !(p.cds.execute > 0), 'a kill with it ends its cooldown', `cd ${p.cds.execute}`); }
-{ const T = setup(BUL, { charge: 5 }, [[0, 7], [0.4, 3.5], [3, 3]]); const { sim, p, foes, cast } = T; const f = foes[0], x0 = p.x, z0 = p.z;
+{ const T = setup(BUL, { charge: 10 }, [[0, 7], [0.4, 3.5], [3, 3]]); const { sim, p, foes, cast } = T; const f = foes[0], x0 = p.x, z0 = p.z;
   const r = cast('charge', null, 1.5); const d = Math.hypot(p.x - f.x, p.z - f.z);
   ok(d < 2 && r.dmg[0] > 0 && (f.fx?.stun > 0 || f.fx?.stunImm > 0), 'Shield Charge: he runs to the enemy, hits it and stuns it', `${Math.hypot(p.x - x0, p.z - z0).toFixed(1)} m run, now ${d.toFixed(1)} m away`);
   ok(r.dmg[1] > 0 && near(r.dmg[1], r.dmg[0] * 0.5, 0.1) && r.dmg[2] === 0, 'an enemy in the way takes half; one beside the run takes nothing', r.dmg.map(Math.round).join('/')); }
@@ -101,20 +101,20 @@ for (const [s, A] of W) {
 { ok(gemsFor('warrior').every(k => !GEMS[k].skills || Object.keys(GEMS[k].skills).every(s => ACTIVE[s].cls === 'warrior')) && gemsFor('warrior').length >= 10 && !gemsFor('archer').some(k => gemCls(GEMS[k]) === 'warrior'), 'a warrior finds warrior gems, an archer archer gems', gemsFor('warrior').join(','));
   let wrong = 0; for (let i = 0; i < 400; i++) if (gemCls(GEMS[pickGem('warrior')]) === 'archer') wrong++; ok(wrong === 0, 'a warrior never drops an archer-only gem', `${wrong} in 400`);
   ok(gemFits('sunder', 'single', null, 'heavy') && !gemFits('sunder', 'single', null, 'bash') && gemFits('rally', 'buff', null, 'wall') && gemFits('beacon', 'buff', null, 'warcry') && !gemFits('cluster', 'selfAoe', null, 'slam'), 'each warrior gem fits only its own skill; Beacon fits his buffs too'); }
-{ const T = setup(BUL, { bash: 5, slam: 5, riposte: 5 }); const { sim, p, foes, cast, set, unset } = T; const f = foes[0];
+{ const T = setup(BUL, { bash: 10, slam: 10, riposte: 10 }); const { sim, p, foes, cast, set, unset } = T; const f = foes[0];
   for (const o of foes) o.armor = 400; const a = cast('heavy', null, 1).dmg[0]; set('heavy', 'sunder'); cast('heavy', null, 1); const b = cast('heavy', null, 1, true).dmg[0];
   ok(f.fx?.sunder?.k === 0.45 && b > a * 1.2, 'Sunder: the hit after a hit cracks the armour and lands harder', `${Math.round(a)} → ${Math.round(b)}, armour ×${(1 - f.fx?.sunder?.k).toFixed(2)}`); for (const o of foes) o.armor = 0;
   set('bash', 'concussion'); for (const o of foes) { o.fx = null; } cast('bash', null, 2, false, () => f.fx?.stun > 0); ok(f.fx?.stun > 1.5 && foes[1].fx?.stun > 0.5, 'Concussion: a longer stun, spread to the enemy beside', foes.map(o => (o.fx?.stun || 0).toFixed(2)).join('/'));
   set('slam', 'aftershock'); const r = cast('slam', null, 1.5); const one = skillMult('slam', 5) * 100 * 1.15 / 1.15; ok(near(r.dmg[0], one * 1.6, 0.08), 'Aftershock: a second tremor for 60% more', `${Math.round(r.dmg[0])} of ${Math.round(one)} a slam`);
   set('riposte', 'counter'); cast('riposte', null, 0.2); f.fx = null; sim.damage(p, 50, f, false, 'atk'); ok(f.fx?.stun > 0.5, 'Counter: the riposte also stuns the attacker', `${(f.fx?.stun || 0).toFixed(2)} s`); }
-{ const T = setup(FUR, { cleave: 5, whirl: 5, leap: 5, execute: 5, warcry: 5 }, [[0, 2.2], [0, -2.2], [2, 0]]); const { sim, p, foes, cast, set } = T;
+{ const T = setup(FUR, { cleave: 10, whirl: 10, leap: 10, execute: 10, warcry: 10 }, [[0, 2.2], [0, -2.2], [2, 0]]); const { sim, p, foes, cast, set } = T;
   const c0 = cast('cleave', null, 1); set('cleave', 'widearc'); const c1 = cast('cleave', null, 1); ok(c0.dmg[1] === 0 && c1.dmg[1] > 0, 'Wide Arc: Cleave reaches the enemy behind him too', c0.dmg.map(Math.round).join('/') + ' → ' + c1.dmg.map(Math.round).join('/'));
   const w0 = cast('whirl', null, 1.5); set('whirl', 'cyclone'); const w1 = cast('whirl', null, 2); ok(near(w1.dmg[0], w0.dmg[0] * 6 / 3, 0.05), 'Cyclone: six spins instead of three', `${Math.round(w0.dmg[0])} → ${Math.round(w1.dmg[0])}`);
   set('leap', 'shockwave'); for (const o of foes) o.fx = null; cast('leap', { x: p.x, z: p.z + 2.2 }, 1.5); ok(foes[0].fx?.stun > 0 || foes[0].fx?.stunImm > 0, 'Shockwave: the landing staggers what it hits');
   set('execute', 'headsman'); const f = foes[0]; f.hp = f.maxHp * 0.5; const h0 = f.hp; const lo = cast('execute', null, 1, true).dmg[0]; f.hp = f.maxHp; const hi = cast('execute', null, 1).dmg[0];
   ok(near(lo, hi * 2, 0.05), 'Headsman: the killing blow lands at 55% life', `${Math.round(hi)} → ${Math.round(lo)}`); p.mp = 100; p.maxMp = 9999; f.hp = 40; cast('execute', null, 1, true); ok(p.mp >= 100 + 20 - 5, 'and a kill with it gives mana back', `mana ${Math.round(p.mp)}`);
   const d0 = p.buffs.length; set('warcry', 'rally'); cast('warcry', null, 0.2); ok(near(p.buffs.find(b => b.s === 'warcry').t, ACTIVE.warcry.dur * 1.5, 0.05), 'Rally: the buff lasts half again as long', `${p.buffs.find(b => b.s === 'warcry').t.toFixed(1)} s`); }
-{ const T = setup(BUL, { charge: 5 }, [[0, 7], [0.4, 3.5], [3, 3]]); const { foes, cast, set } = T; set('charge', 'trample'); const r = cast('charge', null, 1.5);
+{ const T = setup(BUL, { charge: 10 }, [[0, 7], [0.4, 3.5], [3, 3]]); const { foes, cast, set } = T; set('charge', 'trample'); const r = cast('charge', null, 1.5);
   ok(near(r.dmg[1], r.dmg[0], 0.1) && (foes[1].fx?.stun > 0 || foes[1].fx?.stunImm > 0), 'Trample: the enemy in the way takes the full hit and is stunned', r.dmg.map(Math.round).join('/')); }
 
 // ---- Earthbreaker (6 Dec 2026; docs/warrior-paths.md §7)

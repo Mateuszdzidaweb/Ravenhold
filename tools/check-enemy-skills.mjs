@@ -1,0 +1,63 @@
+// npm run check:enemies — creatures' own skills (10 Dec 2026; ENEMY_SKILL in shared/sim/common.js, shared/sim/enemy-skills.js),
+// headless, in an open clearing on the main map: each kind casts at a player, its red shape comes before the blow, a player
+// standing in it is hit and gets its status (stunned, frozen, chilled, burning, poisoned, knocked back), a player who rolls out
+// at the warning takes nothing; then the rules: a creature's stun and freeze are real but short with immunity after, a stunned
+// player can't roll or walk, and a player's own stun (PvP) still only chills.
+import { Sim, TICK } from '../shared/sim.js';
+import { ENEMY_SKILL, PLAYER_CC } from '../shared/sim/common.js';
+
+let bad = 0;
+const ok = (c, what, more = '') => { console.log(`${c ? 'ok  ' : 'FAIL'} ${what}${more ? '  (' + more + ')' : ''}`); if (!c) bad++; };
+const AT = { x: 132, z: -70 };   // the open ground north of the old graveyard
+function fresh(kind, d, a = 0) {
+  const sim = new Sim();
+  for (const e of sim.ents.values()) if (e.kind !== 'player' && Math.hypot(e.x - AT.x, e.z - AT.z) < 45) { e.hp = 0; e.respawnT = 1e9; }
+  const p = sim.addPlayer('p1', 'Hero', 0, 'archer', null); p.level = 10; sim.recalc(p); p.hp = p.maxHp; Object.assign(p, { zone: 'town', x: AT.x, z: AT.z, path: [] });
+  const e = sim.spawnEnemy({ kind, x: AT.x + Math.sin(a) * d, z: AT.z + Math.cos(a) * d, lvl: [10, 10], pack: 'check~' + kind });
+  e.aggro = p.id; e.sk = { cd: 0, cast: null }; return { sim, p, e };
+}
+const at = K => K.sh === 'lunge' || K.sh === 'bolt' ? Math.max(K.min || 0, 3.5) + 0.3 : K.sh === 'circle' || K.sh === 'pool' ? Math.max(K.min || 0, 3) + 0.2 : K.sh === 'howl' ? 3 : Math.min(K.range - 0.4, 1.8);
+for (const [kind, K] of Object.entries(ENEMY_SKILL)) {
+  if (K.sh === 'passive') continue;
+  // 1. standing in it
+  { const { sim, p, e } = fresh(kind, at(K)); let warnT = null, hitT = null, hurtAfterWarn = 0, got = new Set(), knocked = false, i = 0;
+    for (; i < 6 / TICK; i++) { const h0 = p.hp; sim.tick(TICK);
+      for (const v of sim.events) { if (v.e === 'eskill' && v.id === e.id && warnT == null) warnT = i; if ((v.e === 'eboom' || v.e === 'howl') && v.id === e.id && hitT == null) hitT = i; if (v.e === 'knock' && v.id === p.id) knocked = true; if (v.e === 'iceshard' && v.id === e.id && v.b && hitT == null) hitT = i; }
+      sim.events.length = 0; if (warnT != null && p.hp < h0) hurtAfterWarn++;
+      const f = p.fx || {}; if (f.stun > 0) got.add('stun'); if (f.frz > 0) got.add('frz'); if (f.chill) got.add('chill'); if (f.ign) got.add('ign'); if (f.psn) got.add('psn'); if (knocked) got.add('knock');
+      p.hp = p.maxHp; if (hitT != null && i > hitT + 1.5 / TICK) break; }
+    const want = Object.keys(K.on || {}).filter(k => k !== 'frzChilled').map(k => k);
+    if (K.sh === 'howl') ok(warnT != null && hitT > warnT && e.atkMul === K.atk, `${kind} (${K.n}): howls after its warning, and its pack swings faster`, `atkMul ${e.atkMul}`);
+    else ok(warnT != null && hitT != null && hitT - warnT >= Math.round(K.w / TICK) - 1 && want.every(k => got.has(k)), `${kind} (${K.n}): warns ${K.w} s ahead, then catches you standing there: ${want.join(', ') || 'a hit'}`, `landed ${hitT == null ? '-' : ((hitT - warnT) * TICK).toFixed(2)} s after the warning; got ${[...got].join(',') || 'nothing'}`);
+  }
+  if (K.sh === 'howl') continue;
+  // 2. rolling out at the warning
+  { const { sim, p, e } = fresh(kind, at(K)); let warned = false, hurt = 0, statuses = false;
+    for (let i = 0; i < 4 / TICK; i++) { const h0 = p.hp; sim.tick(TICK);
+      for (const v of sim.events) if (v.e === 'eskill' && v.id === e.id && !warned) { warned = true;
+        const a = Math.atan2(p.x - e.x, p.z - e.z), side = K.sh === 'lunge' || K.sh === 'line' || K.sh === 'bolt' ? Math.PI / 2 : 0; p.st = p.maxSt; sim.startRoll(p, p.x + Math.sin(a + side) * 4, p.z + Math.cos(a + side) * 4); }
+      sim.events.length = 0;
+      if (warned) { if (p.hp < h0 && !(p.fx?.ign || p.fx?.psn)) hurt += h0 - p.hp; if (p.fx?.stun > 0 || p.fx?.frz > 0 || p.fx?.ign || p.fx?.psn) statuses = true; e.atkCd = 9; }   // (no plain swings in this test)
+      p.hp = p.maxHp; }
+    ok(warned && hurt === 0 && !statuses, `${kind}: rolling out at the warning dodges it`, `hurt ${Math.round(hurt)}${statuses ? ', got a status' : ''}`);
+  }
+}
+// the rules
+{ const { sim, p, e } = fresh('cave_bear', 2); e.sk = null;
+  sim.stun(p, 5, e); ok(p.fx.stun > 0 && p.fx.stun <= PLAYER_CC.stun, `a creature's stun on a player is real and at most ${PLAYER_CC.stun} s`, `${p.fx.stun}`);
+  const x0 = p.x; p.st = p.maxSt; sim.startRoll(p, p.x + 5, p.z); sim.tick(TICK); ok(!p.roll && p.state === 'stunned' && p.x === x0, 'stunned: no rolling and no walking');
+  for (let i = 0; i < 1.5 / TICK; i++) sim.tick(TICK);
+  sim.stun(p, 1, e); ok(!(p.fx.stun > 0), `no second stun within ${PLAYER_CC.immune} s`);
+  sim.freeze(p, 1, e); ok(!(p.fx.frz > 0), 'nor a freeze straight after it');
+  const q = sim.addPlayer('p2', 'Other', 0, 'warrior', null); q.zone = 'town'; Object.assign(q, { x: AT.x + 1, z: AT.z });
+  sim.stun(q, 1, p); ok(!(q.fx?.stun > 0) && !!q.fx?.chill, "a player's stun on a player (PvP) only chills, as before");
+  sim.freeze(q, 1, p); ok(!(q.fx?.frz > 0), "a player's freeze on a player (PvP) only chills, as before");
+  const r = sim.addPlayer('p3', 'Third', 0, 'archer', null); r.zone = 'town'; Object.assign(r, { x: AT.x - 1, z: AT.z }); r.S.res = { ...(r.S.res || {}), frost: 50 };
+  sim.freeze(r, 1.2, e); ok(Math.abs(r.fx.frz - 0.6) < 0.01, 'Frost Resistance shortens a freeze', `${r.fx.frz}`);
+}
+// a pack takes turns: two Bone Wardens next to you, only one casts at a time
+{ const { sim, p, e } = fresh('skeleton_warden', 1.6); const e2 = sim.spawnEnemy({ kind: 'skeleton_warden', x: AT.x - 1.6, z: AT.z, lvl: [10, 10], pack: 'check~skeleton_warden' }); e2.aggro = p.id; e2.sk = { cd: 0, cast: null };
+  let both = 0; for (let i = 0; i < 3 / TICK; i++) { sim.tick(TICK); sim.events.length = 0; p.hp = p.maxHp; if (e.sk?.cast && e2.sk?.cast) both++; }
+  ok(both === 0, 'two creatures never cast at the same player at once');
+}
+console.log(bad ? `\n${bad} FAILED` : '\nall ok'); process.exit(bad ? 1 : 0);

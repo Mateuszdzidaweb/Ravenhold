@@ -324,6 +324,205 @@
         "wcombo1",
         "wcombo2"
       ]
+    },
+    "deer": {
+      "file": "/models/deer.glb",
+      "height": 1.85,
+      "yaw": 0,
+      "clips": [
+        "attack",
+        "death",
+        "hit",
+        "idle",
+        "run",
+        "walk"
+      ],
+      "gait": {
+        "walk": 1.1,
+        "run": 4.2
+      }
+    },
+    "goblin": {
+      "yaw": 0,
+      "file": "/models/goblin.glb",
+      "height": 1.25,
+      "clips": [
+        "attack",
+        "death",
+        "hit",
+        "idle",
+        "run",
+        "walk"
+      ]
+    },
+    "skeleton": {
+      "yaw": 0,
+      "file": "/models/skeleton.glb",
+      "height": 1.78,
+      "clips": [
+        "attack",
+        "death",
+        "hit",
+        "idle",
+        "run",
+        "walk"
+      ]
+    },
+    "skeleton_warden": {
+      "yaw": 0,
+      "file": "/models/skeleton_warden.glb",
+      "height": 1.8,
+      "clips": [
+        "attack",
+        "death",
+        "hit",
+        "idle",
+        "run",
+        "walk"
+      ]
+    },
+    "skeleton_knight": {
+      "yaw": 0,
+      "file": "/models/skeleton_knight.glb",
+      "height": 1.98,
+      "clips": [
+        "attack",
+        "death",
+        "hit",
+        "idle",
+        "run",
+        "walk"
+      ]
+    },
+    "wraith": {
+      "yaw": 0,
+      "file": "/models/wraith.glb",
+      "height": 1.9,
+      "clips": [
+        "attack",
+        "death",
+        "hit",
+        "idle",
+        "run",
+        "walk"
+      ]
+    },
+    "cultist": {
+      "yaw": 0,
+      "file": "/models/cultist.glb",
+      "height": 1.8,
+      "clips": [
+        "attack",
+        "death",
+        "hit",
+        "idle",
+        "run",
+        "walk"
+      ]
+    },
+    "pale_cultist": {
+      "yaw": 0,
+      "file": "/models/pale_cultist.glb",
+      "height": 1.82,
+      "clips": [
+        "attack",
+        "death",
+        "hit",
+        "idle",
+        "run",
+        "walk"
+      ]
+    },
+    "brute": {
+      "yaw": 0,
+      "file": "/models/brute.glb",
+      "height": 2.45,
+      "clips": [
+        "attack",
+        "death",
+        "hit",
+        "idle",
+        "run",
+        "walk"
+      ]
+    },
+    "warlord": {
+      "yaw": 0,
+      "file": "/models/warlord.glb",
+      "height": 2.15,
+      "clips": [
+        "attack",
+        "death",
+        "hit",
+        "idle",
+        "run",
+        "walk"
+      ]
+    },
+    "rime_caster": {
+      "yaw": 0,
+      "file": "/models/rime_caster.glb",
+      "height": 1.8,
+      "clips": [
+        "attack",
+        "death",
+        "hit",
+        "idle",
+        "run",
+        "walk"
+      ]
+    },
+    "zombie": {
+      "yaw": 0,
+      "file": "/models/zombie.glb",
+      "height": 1.78,
+      "clips": [
+        "attack",
+        "death",
+        "hit",
+        "idle",
+        "run",
+        "walk"
+      ]
+    },
+    "skeleton_archer": {
+      "yaw": 0,
+      "file": "/models/skeleton_archer.glb",
+      "height": 1.85,
+      "clips": [
+        "attack",
+        "death",
+        "hit",
+        "idle",
+        "run",
+        "walk"
+      ]
+    },
+    "sentinel": {
+      "yaw": 0,
+      "file": "/models/sentinel.glb",
+      "height": 1.95,
+      "clips": [
+        "attack",
+        "death",
+        "hit",
+        "idle",
+        "run",
+        "walk"
+      ]
+    },
+    "candle_wraith": {
+      "yaw": 0,
+      "file": "/models/candle_wraith.glb",
+      "height": 2.7,
+      "clips": [
+        "attack",
+        "death",
+        "hit",
+        "idle",
+        "run",
+        "walk"
+      ]
     }
   },
   "props": {
@@ -401,6 +600,41 @@
       "yaw": 0,
       "file": "/models/rift_stone.glb",
       "height": 2.2
+    },
+    "skeleton_remains": {
+      "yaw": 0,
+      "file": "/models/skeleton_remains.glb",
+      "height": 0.5
+    },
+    "gravestone_skull": {
+      "yaw": 0,
+      "file": "/models/gravestone_skull.glb",
+      "height": 1.25
+    },
+    "wagon": {
+      "yaw": 0,
+      "file": "/models/wagon.glb",
+      "height": 1.9
+    },
+    "watchtower_ruin": {
+      "yaw": 0,
+      "file": "/models/watchtower_ruin.glb",
+      "height": 11
+    },
+    "house_wood": {
+      "yaw": 0,
+      "file": "/models/house_wood.glb",
+      "height": 7.5
+    },
+    "spice_stall": {
+      "yaw": 0,
+      "file": "/models/spice_stall.glb",
+      "height": 2.7
+    },
+    "ancient_tree": {
+      "yaw": 0,
+      "file": "/models/ancient_tree.glb",
+      "height": 7
     }
   },
   "buildings": {

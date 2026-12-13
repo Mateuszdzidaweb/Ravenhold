@@ -29,6 +29,14 @@
       "polycount": 16000,
       "prompt": "enormous ancient cave bear, grey-black fur crusted with moss and lichen, old scars, bony brow ridge, huge claws, mouth closed, standing still in a neutral side-on pose, all four legs straight and vertical like pillars, feet flat on the ground, not walking, back level, head level, facing forward, game creature",
       "model": "meshy-7.1"
+    },
+    {
+      "id": "deer",
+      "note": "Wildlife in the wilds (9 Dec 2026, the user: 'Deer and skeletons (45)'): decoration only, grazes and runs off. The wolf's four-legged skeleton and clips (tools/blender_creature.py). Shape first, shown before texturing.",
+      "height": 1.85,
+      "polycount": 12000,
+      "model": "meshy-7.1",
+      "prompt": "red deer stag, slender legs, reddish brown coat with a pale rump, modest branched antlers, short tail, mouth closed, standing on all four legs in a neutral side-on pose, legs straight and apart, head level, facing forward, game creature"
     }
   ],
   "characters": [
@@ -662,6 +670,14 @@
       "polycount": 20000,
       "model": "meshy-7.1",
       "prompt": "a single medieval tower windmill without sails, round tapering tower of rough fieldstone about 5 metres wide at the base and 9 metres tall, a heavy arched plank wooden door at the foot and two small shuttered windows up the side, a weathered wooden cap on top shaped like an upturned boat with dark wooden shingles, a thick round wooden hub sticking out of the front of the cap where sails would attach, a wooden tail pole and ladder down the back, a few sacks of grain and a cart wheel leaning at the base, weathered and lived-in, complete building, game building asset"
+    },
+    {
+      "id": "skeleton_remains",
+      "note": "The old battlefield's dead (9 Dec 2026, the user: 'Deer and skeletons (45)'). meshy-6-lite shape (5), shown before texturing (10).",
+      "height": 0.5,
+      "polycount": 4000,
+      "model": "meshy-6-lite",
+      "prompt": "the skeleton of a fallen soldier lying on its back on the ground, arms spread, wearing a dented rusted iron helmet and a torn rusted mail shirt, a broken sword beside the hand, old bones half sunk in the earth, low and flat, game prop"
     }
   ],
   "later_enemies_humanoid": [

@@ -134,7 +134,8 @@ export const NPCS = [
   { zone: 'tavern', x: 198.1, z: -2.55, rot: 0, pose: 'sit', look: 'merchant' },
   { zone: 'town', x: 7.2, z: 5.2, rot: 0, pose: 'stand', look: 'merchant' },
   { zone: 'town', x: -6.5, z: 5.2, rot: 0, pose: 'stand', look: 'woman' },
-  { zone: 'town', x: 6.5, z: 5.2, rot: 0, pose: 'stand', look: 'lapidary' },   // Idony the Lapidary, the gem trader (23 Nov 2026)
+  { zone: 'town', x: 6.5, z: 5.2, rot: 0, pose: 'stand', look: 'lapidary' },
+  { zone: 'town', x: -6.5, z: -6.5, rot: 0.79, pose: 'stand', look: 'scribe' },   // the scribe, test books (11 Dec 2026; dev server only), facing the well   // Idony the Lapidary, the gem trader (23 Nov 2026)
   { zone: 'town', x: 26.3, z: -7.3, rot: Math.PI / 2, pose: 'stand', look: 'smith' },
   { zone: 'town', x: 33, z: -2.4, rot: -Math.PI / 2, pose: 'stand', look: 'guard' },
   { zone: 'town', x: 33, z: 2.4, rot: -Math.PI / 2, pose: 'stand', look: 'guard' },
@@ -166,6 +167,9 @@ export const VENDORS = [
   { id: 'smith', name: 'Oswin the Smith', kind: 'gear', x: 26.3, z: -7.3, npc: 'smith' },
   { id: 'herbalist', name: 'Mira the Herbalist', kind: 'potions', x: -6.5, z: 5.2, npc: 'woman' },
   { id: 'lapidary', name: 'Idony the Lapidary', kind: 'gems', x: 6.5, z: 5.2, npc: 'lapidary' },
+  // the scribe (11 Dec 2026, the user: "for now add an NPC in town that I can buy all possible skill books from for testing, 10 gold each"):
+  // every skill book (shared/books.js bookStock), DEV_PRICE each. Only on a RAVENHOLD_DEV=1 server: elsewhere he isn't drawn and sells nothing
+  { id: 'scribe', name: 'Aldric the Scribe', kind: 'books', x: -6.5, z: -6.5, npc: 'scribe', dev: 1 },
   { id: 'board', name: 'Bounty Board', kind: 'board', x: 31, z: 8.2 },   // the bounty board (26 Nov 2026; shared/bounty.js): on the open ground just inside the east gate, south of it, facing south towards the town square's road (solid: the `board` prop in shared/maps/town.json)
    // the gem trader (23 Nov 2026): three skill gems for one new one (shared/gems.js tradeGems), at the stall east of the well, Mira's mirror
 ];
@@ -184,8 +188,29 @@ export const FARM_PROPS = [['hearth', 242.6, -1.6, 0.9, 2.0], ['table', 247.0, -
 // wavering shore. waterRim(p, a): the shore's distance from the middle at angle a, as a share of the ellipse's; inWater(p, x, z, m):
 // whether (x, z) is within the shore grown by m metres (shrunk if m < 0). The walk grid and the client's water both use these.
 export const waterRim = (p, a) => 1 + 0.08 * Math.sin(3 * a + p.x) + 0.05 * Math.sin(5 * a + p.z * 1.3) + 0.025 * Math.sin(9 * a + p.x * 0.7);
-export const inWater = (p, x, z, m = 0) => { const u = (x - p.x) / (p.w / 2), v = (z - p.z) / (p.d / 2);
+export const inWater = (p, x, z, m = 0) => { if (p.pts) return streamDist(p, x, z) < m;
+  const u = (x - p.x) / (p.w / 2), v = (z - p.z) / (p.d / 2);
   return Math.hypot(u, v) < waterRim(p, Math.atan2(v, u)) * (1 + m / Math.min(p.w, p.d) * 2); };
+// a stream (kind 'stream', 9 Dec 2026): its course through the points pts (a smooth curve through them, a point every half metre,
+// each [x, z, distance along, half width]); its width (width) wavers along it; x, z, w, d are the box round it (for the editor). streamDist: how far (x, z) is outside its banks (< 0: in it)
+const SPATH = new WeakMap();
+export function streamPath(p) {
+  if (SPATH.has(p)) return SPATH.get(p);
+  const P = p.pts, out = []; let L = 0, px = null, pz = null;
+  for (let i = 0; i < P.length - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)], n = Math.max(2, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 0.5));
+    for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t, cr = (a, b, c, d) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3);
+      const x = cr(p0[0], p1[0], p2[0], p3[0]), z = cr(p0[1], p1[1], p2[1], p3[1]); if (px !== null) L += Math.hypot(x - px, z - pz); px = x; pz = z;
+      out.push([x, z, L, p.width / 2 * (1 + 0.16 * Math.sin(L * 0.42 + p.pts[0][0]) + 0.09 * Math.sin(L * 1.27))]); } }
+  const e = P[P.length - 1]; L += Math.hypot(e[0] - px, e[1] - pz); out.push([e[0], e[1], L, p.width / 2]);
+  SPATH.set(p, out); return out;
+}
+export function streamDist(p, x, z) {
+  const S = streamPath(p); let best = Infinity;
+  for (let i = 0; i < S.length - 1; i++) { const a = S[i], b = S[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1e-6;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) - (a[3] + (b[3] - a[3]) * t);
+    if (d < best) best = d; }
+  return best;
+}
 
 // ---------------------------------------------------------------- nav grid
 export function buildGrid(zoneId) {
@@ -240,7 +265,7 @@ export function buildGrid(zoneId) {
     if (p.zone !== zoneId || p.pass) continue;   // ("pass": walked through, e.g. the farm's fields)
     if (p.type === 'water') {   // the water, from about half a metre in from the shore (the hero wades the edge)
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const x = b.minX + (c + 0.5) * CELL, zz = b.minZ + (r + 0.5) * CELL;
-        if (Math.abs(x - p.x) < p.w && Math.abs(zz - p.z) < p.d && inWater(p, x, zz, R - 0.5)) blocked[r * cols + c] = 1; }
+        if (Math.abs(x - p.x) < p.w && Math.abs(zz - p.z) < p.d && inWater(p, x, zz, R - (p.pts ? 0.35 : 0.5))) blocked[r * cols + c] = 1; }
       continue;
     }
     if (p.shape === 'c') circle(p.x, p.z, p.r);

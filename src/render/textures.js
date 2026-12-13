@@ -94,6 +94,10 @@ export function makeTextures(opts = {}) {
     T.quayP = { map: photo('/img/buildings/quay_c.webp', true), normal: photo('/img/buildings/quay_n.webp'), arm: photo('/img/buildings/quay_arm.webp') };   // the quay's boardwalk (weathered_brown_planks)
     T.soilP = { map: photo('/img/nature/soil_c.webp', true), normal: photo('/img/nature/soil_n.webp'), arm: photo('/img/nature/soil_arm.webp') };   // the farm's ploughed fields (ambientCG Ground103, 512 px; 9 Dec 2026)
     T.mudP = { map: photo('/img/buildings/mud_c.webp', true), normal: photo('/img/buildings/mud_n.webp'), arm: photo('/img/buildings/mud_arm.webp') };   // the wet mud round the lake, the pond and the bog (Poly Haven brown_mud_02; 9 Dec 2026)
+    // ground patches out in the wilds (Poly Haven forest_leaves_02, aerial_grass_rock, burned_ground_01; 9 Dec 2026)
+    T.leavesP = { map: photo('/img/buildings/leaves_c.webp', true), normal: photo('/img/buildings/leaves_n.webp'), arm: photo('/img/buildings/leaves_arm.webp') };
+    T.rockyP = { map: photo('/img/buildings/rocky_c.webp', true), normal: photo('/img/buildings/rocky_n.webp'), arm: photo('/img/buildings/rocky_arm.webp') };
+    T.burntP = { map: photo('/img/buildings/burnt_c.webp', true), normal: photo('/img/buildings/burnt_n.webp'), arm: photo('/img/buildings/burnt_arm.webp') };
     T.furrowP = { map: photo('/img/buildings/furrow_c.webp', true), normal: photo('/img/buildings/furrow_n.webp'), arm: photo('/img/buildings/furrow_arm.webp') };   // the fields' ploughed beds (Poly Haven farm_furrows; 9 Dec 2026)
     T.paveP = { map: photo('/img/buildings/pave_c.webp', true), normal: photo('/img/buildings/pave_n.webp'), arm: photo('/img/buildings/pave_arm.webp') };   // the pavements round the buildings (stone_pathway_02)
     // the market stalls' canvas and the banners (ambientCG Fabric066, rough linen, a 40 cm scan at 512 px; tools/building_variants.py;
@@ -105,6 +109,9 @@ export function makeTextures(opts = {}) {
     // the user: the sacks): a sack is a squashed sphere, its UVs once round (about 2 m) and once top to bottom (about 1 m), so 4 x 2 repeats lay it at about 50 cm
     T.sackP = { map: photo('/img/buildings/sack_c.webp', true), normal: photo('/img/buildings/sack_n.webp'), arm: photo('/img/buildings/sack_arm.webp') };
     for (const t of Object.values(T.sackP)) t.repeat.set(4, 2);
+    // the inside walls of the tavern, the farmhouse and your house (Poly Haven clay_plaster, near white: tinted per room; 9 Dec 2026, the user: better textures). Was painted in code
+    T.clayP = { map: photo('/img/buildings/clayp_c.webp', true), normal: photo('/img/buildings/clayp_n.webp'), arm: photo('/img/buildings/clayp_arm.webp') };
+    for (const t of Object.values(T.clayP)) t.repeat.set(1.5, 1.5);   // (the walls' UVs run a unit per 3 m: the plaster at 2 m)
     T.flagsP = photo('/img/buildings/flags_ch.webp', true);   // the market square's flagstones (monastery_stone_floor): colour, and in alpha a height (src/render/world.js's ground shader)
     for (const [k, f] of [['bushCards', 'bush_clusters'], ['fernCards', 'fern_fronds'], ['treeSprays', 'tree_sprays']]) { T[k] = photo(`/img/nature/${f}.webp`, true); T[k].wrapS = T[k].wrapT = THREE.ClampToEdgeWrapping; }   // tools/bush_atlas.py; tree_sprays: tools/tree_atlas.py (4 Dec 2026)
   }

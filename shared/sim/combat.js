@@ -4,26 +4,28 @@
 import { DUNGEONS } from '../dungeon.js';
 import { LEGENDARIES, OURO, isGear, rollLoot } from '../items.js';
 import { walkable } from '../path.js';
-import { ACTIVE, MASTERY, STAMINA, SWARM, TALENT, WAYS, aimOf, armourDR, maxRank, rankReq, skillMult, skillRadius } from '../skills.js';
+import { ACTIVE, MASTERY, POINT_RANKS, STAMINA, SWARM, TALENT, WAYS, aimOf, armourDR, rankReq, rankTier, skillMult, skillRadius } from '../skills.js';
+import { bookDrops } from '../books.js';
 import { SUNDER, CONCUSSION, AFTERSHOCK, CHARGE_W } from '../gems.js';   // the warrior's gems (26 Nov 2026)
 import { CHAIN, CHARGE, CHARGE_IMB, ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS, PIERCE_W, POTENCY, RAIN, SALVO, TEMPO, TETHER, SHOWER, COMET, VORTEX, MIASMA, SHATTER, WILDFIRE, OVERLOAD, CLUSTER, SINGULARITY, MINEFIELD, FUSE, BALLISTA, SNARE, DOWNPOUR } from '../gems.js';
 import { QUAKE_ECHO } from '../skills.js';
 const GEAR_FREEZE = 1.5;   // seconds frozen by gear's chance to Freeze on Hit (9 Dec 2026; a frost skill's freeze is TALENT.chill.freeze, 2.5)
-import { ARROW_KINDS, BAR_KEYS, COLOSSUS, ELEM_K, MARK_ARC, MATRON_SHIELD, NO_PROC, RESPAWN, SRC_EL, dist, rankOf, rnd } from './common.js';
+import { ARROW_KINDS, PLAYER_CC, BAR_KEYS, COLOSSUS, ELEM_K, MARK_ARC, MATRON_SHIELD, NO_PROC, RESPAWN, SRC_EL, dist, rankOf, rnd } from './common.js';
 
 export class CombatPart {
   // ------------------------------------------------------------ skills
   learn(p, s) {
     const S = ACTIVE[s]; if (!S || S.cls !== p.cls || p.skillPts <= 0 || (S.path && !p.skills[s])) return;
-    const next = (p.skills[s] || 0) + 1; if (next > maxRank(s) || p.level < rankReq(s, next)) return;
+    const next = (p.skills[s] || 0) + 1; if (next > POINT_RANKS || p.level < rankReq(s, next)) return;   // (points go up to M1; from there it takes skill books: readBook, items.js)
     p.skills[s] = next; p.skillPts--; p.dirty = true;
+    if (next === POINT_RANKS) { if (p.mem?.[s] > next) p.skills[s] = p.mem[s]; this.events.push({ e: 'skillup', id: p.id, s, r: p.skills[s] }); }   // mastered (after a tree reset: back to the M it had reached)
     if (next === 1) { const free = BAR_KEYS.find(k => !p.bar[k]); if (free) p.bar[free] = s; }
     this.qEvent(p, 'learn');
   }
   cast(p, m) {
     const s = m.s, S = ACTIVE[s], rank = p.skills[s]; if (!S || !rank) return;
     if ((p.cds[s] || 0) > 0) return;
-    if (!this.serpent(p) && p.mp < S.mana * (p.S.manaCost ?? 1)) { this.events.push({ e: 'nomana', id: p.id }); return; }   // (Spellweaver: cheaper; The Ouroboros: free)
+    if (!this.serpent(p) && (p.S.bloodMagic ? p.hp <= S.mana * (p.S.manaCost ?? 1) : p.mp < S.mana * (p.S.manaCost ?? 1))) { this.events.push({ e: 'nomana', id: p.id }); return; }   // (Spellweaver: cheaper; The Ouroboros: free; Blood Magic: paid in life, never the last of it)
     p.target = null; p.skill = null; p.skillPos = null; p.portal = null; p.pickup = null;
     const aim = aimOf(s);
     if (aim === 'self') return this.fire(p, s, null, null);
@@ -46,6 +48,8 @@ export class CombatPart {
   serpent(p) { return !!(p.S?.leg?.ouroboros && p.buffs?.some(b => b.s === 'ouro')); }
   nearestFoe(p, r) { let best = null, bd = r; for (const t of this.ents.values()) { if (!this.canHurt(p, t) || (t.kind !== 'player' && !t.aggro)) continue; const d = dist(p, t); if (d < bd) { bd = d; best = t; } } return best; }
   skillRange(p, s) { const S = ACTIVE[s]; if (aimOf(s) === 'ground' || S.kind === 'charge') return S.range; if (S.kind === 'fissure') return S.len * 0.7;   /* (Fault Line: cast from up to 7 m) */ /* (charge: Shield Charge runs from that far) */ return p.S.ranged || S.kind === 'multishot' || S.kind === 'barrage' ? p.S.range : p.S.range; }
+  // attacks a second, now (Deadly Momentum, the passive tree: 15% faster if you moved in the last second, 10% slower if not)
+  apsNow(p) { return p.S.momentum ? p.S.aps * (this.time - (p.movedAt ?? -9) <= 1 ? 1.15 : 0.9) : p.S.aps; }
   rollHit(p, mult) { const crit = Math.random() * 100 < p.S.crit, lucky = p.S.luckyHit > 0 && Math.random() * 100 < p.S.luckyHit;   // Lucky Strike (passive tree): double damage
     return { dmg: rnd(p.S.dmgMin, p.S.dmgMax) * mult * (crit ? p.S.critMulti / 100 : 1) * (lucky ? 2 : 1), crit }; }
   // the passive tree's playstyle nodes on an attack or a single arrow (18 Nov 2026): Twin Shot (a second arrow at another enemy
@@ -76,7 +80,7 @@ export class CombatPart {
   }
   // o.free: an Echo gem's recast (no mana, no cooldown, not counted, no echo of its own)
   fire(p, s, t, pos, o = {}) {
-    const S = ACTIVE[s], rank = rankOf(p, s), G = p.G?.[s] || NO_GEMS; let mult = o.mult ?? skillMult(s, rank) * G.dmg, ov = false; const from = o.from || p;   // (o.from, o.mult: a Ballista gem's turret firing the skill from its own spot, for its share: zonePulse)
+    const S = ACTIVE[s], rank = rankOf(p, s), G = p.G?.[s] || NO_GEMS; let mult = (o.mult ?? skillMult(s, rank) * G.dmg) * (p.S?.leapDmg && (S.kind === 'leap' || S.kind === 'vault' || S.kind === 'charge') ? 1 + p.S.leapDmg / 100 : 1), ov = false; const from = o.from || p;   // (Pounce: leaps and charges, passive tree)   // (o.from, o.mult: a Ballista gem's turret firing the skill from its own spot, for its share: zonePulse)
     // the transform gems (shared/gems.js): a Shape gem changes how a shot is loosed (shaped, shapedShot); cast numbers this
     // cast for its Strike gems (once a cast); q0: where its hits start in the queue
     const shaped = G.shape && (S.kind === 'single' || S.kind === 'cone') ? G.shape : null, lined = G.shape === 'pierce' && (S.kind === 'multishot' || S.kind === 'barrage'), cast = p.castN = (p.castN || 0) + 1, q0 = p.hitQ.length;   // (lined: a Pierce gem on Forked Volley or Hail Barrage, each arrow a line)
@@ -90,12 +94,13 @@ export class CombatPart {
     }
     // Tempo on another skill with a cooldown: this cast shortens it
     if (!o.free) for (const s2 in p.G || {}) if (s2 !== s && p.G[s2].tempoCd && ACTIVE[s2]?.cd && p.cds[s2] > 0) p.cds[s2] = Math.max(0, p.cds[s2] - p.G[s2].tempoCd);
-    const cost = o.free || this.serpent(p) ? 0 : S.mana * (p.S.manaCost ?? 1) * G.mana; p.mp -= cost;   // The Ouroboros awake: skills are free
+    const cost = o.free || this.serpent(p) ? 0 : S.mana * (p.S.manaCost ?? 1) * G.mana; if (p.S.bloodMagic) { p.hp = Math.max(1, p.hp - cost); p.lastHurt = this.time; } else p.mp -= cost;   // The Ouroboros awake: skills are free
     if (cost && p.S.leg?.ouroboros && (p.ouroMp = (p.ouroMp || 0) + cost) >= OURO.mana) {   // ...and every OURO.mana spent wakes it
       p.ouroMp = 0; p.buffs.push({ s: 'ouro', t: OURO.dur, stats: {} }); this.events.push({ e: 'fx', id: p.id, k: 'ouro' }); }
-    if (!o.free) { p.cds[s] = (S.cd || 0.25) * (1 - (p.S.cdr || 0) / 100) * (S.cd ? G.cd : 1); p.atkCd = 1 / p.S.aps * (S.cd ? 1 : G.cast); } p.dirty = true;   // Spellweaver, Quickened Mind (passive tree); Haste (gem)
+    if (!o.free) { p.cds[s] = (S.cd || 0.25) * (1 - (p.S.cdr || 0) / 100) * (S.cd ? G.cd : 1); p.atkCd = 1 / this.apsNow(p) * (S.cd ? 1 : G.cast); } p.dirty = true;   // Spellweaver, Quickened Mind (passive tree); Haste (gem)
     if (p.kind === 'player') this.qEvent(p, 'cast');
-    const ev = { e: 'skill', id: p.id, s }; if (t) ev.tid = t.id; if (pos) { ev.x = +pos.x.toFixed(2); ev.z = +pos.z.toFixed(2); } if (ov) ev.ov = 1; if (o.free) ev.echo = 1;
+    const ev = { e: 'skill', id: p.id, s }, look = rankTier(p.skills[s] || 0); if (look) ev.mt = look;   // (mt: mastered or perfect, drawn better)
+    if (t) ev.tid = t.id; if (pos) { ev.x = +pos.x.toFixed(2); ev.z = +pos.z.toFixed(2); } if (ov) ev.ov = 1; if (o.free) ev.echo = 1;
     if (shaped || lined) { ev.shape = shaped || 'pierce'; if (ev.shape === 'pierce') ev.len = G.len; }   // for the client's effects (len: how far past its target a piercing arrow flies)
     if (G.twin && t && (S.kind === 'single' || S.kind === 'cone' || S.kind === 'pierce')) ev.twin = 1;   // a Multiply gem's second arrow (the client's phantom)
     if (G.comet) ev.comet = 1;   // a Comet gem's Flame Vault: the client trails flame through the leap
@@ -270,9 +275,10 @@ export class CombatPart {
       else if (t && this.canHurt(p, t)) this.fire(p, q.s, t, null, { free: true }); }
   }
   startRoll(p, x, z) {
-    if (p.rollCd > 0 || p.roll || p.leap) return;
-    if (p.st < STAMINA.roll) { this.events.push({ e: 'nostam', id: p.id }); return; }   // winded
-    p.st -= STAMINA.roll; p.stWait = STAMINA.delay;
+    if (p.rollCd > 0 || p.roll || p.leap || p.fx?.stun > 0 || p.fx?.frz > 0 || p.S.noRoll) return;   // (stunned or frozen by a creature: no rolling out; Immovable: no rolling at all)
+    const rc = p.S.rollCost ?? STAMINA.roll;   // (Tumbler: cheaper)
+    if (p.st < rc) { this.events.push({ e: 'nostam', id: p.id }); return; }   // winded
+    p.st -= rc; p.stWait = STAMINA.delay; p.rolledAt = this.time;
     let dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < 0.1) { dx = Math.sin(p.rot); dz = Math.cos(p.rot); d = 1; }
     p.roll = { dx: dx / d, dz: dz / d, t: 0.42 }; p.rollCd = 1.1; p.path = []; p.target = null; p.skill = null; p.rot = Math.atan2(dx, dz);
     this.events.push({ e: 'roll', id: p.id });
@@ -358,7 +364,7 @@ export class CombatPart {
       if (t.kind === 'escort') return this.escortDied(t);
       if (t.kind === 'player') { t.deadT = 4; t.hotHp = t.hotMp = null; t.target = null; t.skill = null; t.roll = null; t.leap = null; for (const e of this.ents.values()) if (e.aggro === t.id) e.aggro = null; }
       else {
-        t.respawnT = RESPAWN; t.aggro = null; if (t.dg) this.dgKill(t);
+        t.respawnT = t.def.respawn || RESPAWN; t.aggro = null; if (t.dg) this.dgKill(t);
         if (by?.kind === 'escort') by = this.ents.get(by.owner); // whoever you escort fights for you
         if (by?.kind === 'player') {
           if (wasChilled && by.S.leg?.blacktide) this.shatter(by, t);   // The Black Tide
@@ -370,6 +376,7 @@ export class CombatPart {
           this.qEvent(by, 'kill', { kind: t.kind }); this.qEvent(by, 'loot', { kind: t.kind, zone: t.zone, x: t.x, z: t.z }); if (by.kind === 'player') this.bountyKill(by, t);   // (bounty: the board's contracts)
           if (t.def.stone) { this.events.push({ e: 'stonebreak', id: t.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2) }); if (by?.kind === 'player') this.qEvent(by, 'stone', { dk: t.dg ? this.dungeons.get(t.dg)?.key : null }); }
           const drops = t.def.noLoot ? [] : t.def.stone ? this.stoneLoot(by, t) : t.def.boss ? this.bossLoot(by, t) : t.def.mini ? this.miniLoot(by, t) : rollLoot(t.level, { elite: !!t.def.elite, mf: by.S.mf, gf: by.S.gf, cls: by.cls, plvl: by.kind === 'player' ? by.level : 0, dry: by.dry || 0 });
+          if (by.kind === 'player' && !t.def.noLoot) drops.push(...bookDrops(t.def.stone ? 'stone' : t.def.boss ? 'boss' : t.def.mini ? 'mini' : t.def.elite ? 'elite' : 'creature', by));   // skill books (shared/books.js)
           if (by.kind === 'player') { for (const d of drops) this.retier(by, d.item); if (!t.def.noLoot) by.dry = drops.some(d => isGear(d.item)) ? 0 : (by.dry || 0) + 1; }   // potions in the killer's size; kills since its last piece of gear (items.js DRY)
           drops.forEach((d, i) => { const a = i * 2.1 + Math.random(); this.dropLoot(t.zone, t.x + Math.cos(a) * 0.9, t.z + Math.sin(a) * 0.9, d); });
         }
@@ -400,7 +407,7 @@ export class CombatPart {
       if ((t.fx?.shock?.n || 0) >= OVERLOAD.at) { t.fx.shock = null; const to = []; for (const o of this.hitTargets(p, t.x, t.z, OVERLOAD.r)) if (o.zone === t.zone) { this.damage(o, raw * GM.overload, p, false, 'overload'); if (o !== t) to.push(o.id); }
         this.events.push({ e: 'react', k: 'overload', id: p.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), r: OVERLOAD.r, to: to.slice(0, 8) }); } }   // (to: the client's bolts leap to them)
     if (t.fx?.mark > 0 && src !== 'mark') this.imbue(p, t, raw, dealt, MARK_ARC); // anyone's hits on a marked enemy may arc
-    const PS = p.S; if (t.hp > 0 && (PS.frzOnHit || PS.ignOnHit || PS.psnOnHit || PS.shockOnHit)) this.gearProcs(p, t, dealt, src);
+    const PS = p.S; if (t.hp > 0 && (PS.frzOnHit || PS.ignOnHit || PS.psnOnHit || PS.shockOnHit || PS.stunOnHit)) this.gearProcs(p, t, dealt, src);
   }
   // gear's status chances (9 Dec 2026; the affixes frzOnHit, ignOnHit, psnOnHit, shockOnHit in shared/items.js): on any hit, whatever its
   // element, the same statuses the skills give (a freeze GEAR_FREEZE s long, stun()'s and freeze()'s caps and immunities as ever)
@@ -410,11 +417,12 @@ export class CombatPart {
     if (roll(S.psnOnHit) && t.hp > 0) this.poison(t, p, dealt * TALENT.poison.share, TALENT.poison.dur);
     if (roll(S.frzOnHit) && t.hp > 0) this.freeze(t, GEAR_FREEZE, p);
     if (roll(S.shockOnHit) && t.hp > 0) this.shock(t, p, 1);
+    if (roll(S.stunOnHit) && t.hp > 0) this.stun(t, 0.5, p, false, 1.5);   // Concussive Blows (passive tree): a short stun, a short immunity after
   }
   // a Shock (stacks as Forked Volley's always did; since 9 Dec 2026 a fresh one also stuns and charges the enemy for its next hit)
   shock(t, by, n = 1, k = 1) {
     if (t.hp <= 0) return; const f = (t.fx ||= {}), sh = f.shock ||= { n: 0, t: 0 };
-    sh.n = Math.min(TALENT.shock.max, sh.n + n); sh.t = TALENT.shock.dur * k;
+    sh.n = Math.min(TALENT.shock.max, sh.n + n); sh.t = TALENT.shock.dur * k * (1 + (by?.S?.statusEff || 0) / 100);   // (Elemental Conduit: longer)
     if (t.kind === 'player' || t.def?.still) return;   // (no stun or charge on players, nor on things that don't move)
     if (f.stunImm > 0 || sh.next) return;   // the stun and charge come once per stun immunity (so Forked Volley's every arrow doesn't keep it charged)
     sh.next = true; this.events.push({ e: 'fx', id: t.id, k: 'shock' });
@@ -646,14 +654,14 @@ export class CombatPart {
   // and are never frozen; elite enemies take half the slow and freeze for at most 0.6 s.
   ignite(t, by, total, dur, src = null) {   // src: the skill that lit it (a Wildfire gem there passes the burn on when it dies)
     const f = t.fx ||= {}; if (t.kind === 'player') total /= 2;
-    const k = 1 + ((by?.S?.ignDur || 0) + (by?.S?.statusDur || 0)) / 100; total *= k; dur *= k;   // gear: longer burns, as hot
+    const k = 1 + ((by?.S?.ignDur || 0) + (by?.S?.statusDur || 0)) / 100; total *= k * (1 + (by?.S?.statusEff || 0) / 100); dur *= k;   // gear: longer burns, as hot (Elemental Conduit: hotter)
     if (!f.ign) this.events.push({ e: 'fx', id: t.id, k: 'ign' });
     // one burn per target: a new one restarts it, keeping whichever burns hotter
     f.ign = { dps: Math.max(total / dur, f.ign?.dps || 0), t: dur, by: by.id, src: src || f.ign?.src || null };
   }
   poison(t, by, total, dur) {
     const f = t.fx ||= {}, st = f.psn ||= []; if (t.kind === 'player') total /= 2;
-    const k = 1 + (by?.S?.statusDur || 0) / 100; total *= k; dur *= k;
+    const k = 1 + (by?.S?.statusDur || 0) / 100; total *= k * (1 + (by?.S?.statusEff || 0) / 100); dur *= k;   // (Elemental Conduit: stronger)
     if (by?.S?.leg?.widow) f.widow = Math.max(f.widow || 0, dur);   // Widow's Kiss: it takes more damage while poisoned
     const s = { dps: total / dur, t: dur, by: by.id };
     if (st.length < TALENT.poison.cap + (by?.S?.psnCap || 0)) st.push(s);
@@ -664,7 +672,7 @@ export class CombatPart {
     const f = t.fx ||= {}; if (t.kind === 'player' || t.def?.elite) k /= 2;
     if (t.S?.leg?.wardenstride) k /= 2;   // Wardenstride: Chill slows you half as much
     if (t.kind === 'player' && t.S?.res?.frost) dur *= 1 - t.S.res.frost / 100;   // Frost Resistance: Chill wears off sooner
-    if (by?.S) { k = Math.min(0.6, k * (1 + (by.S.chillEff || 0) / 100)); dur *= 1 + (by.S.statusDur || 0) / 100; }   // gear: stronger, longer chill
+    if (by?.S) { k = Math.min(0.6, k * (1 + ((by.S.chillEff || 0) + (by.S.statusEff || 0)) / 100)); dur *= 1 + (by.S.statusDur || 0) / 100; }   // (Elemental Conduit: stronger)   // gear: stronger, longer chill
     if (!f.chill) this.events.push({ e: 'fx', id: t.id, k: 'chill' });
     if (!f.chill || k >= f.chill.k) f.chill = { k, t: dur }; else f.chill.t = Math.max(f.chill.t, dur);
   }
@@ -672,7 +680,10 @@ export class CombatPart {
   // but without the ice (sim.js tickEnemy); a boss takes TALENT.stun.boss of it, an elite at most TALENT.stun.elite s; TALENT.stun.immune s of immunity after one
   stun(t, dur, by, quiet = false, imm = TALENT.stun.immune) {   // (imm: the immunity after it; a chance-stun leaves less, so it doesn't spoil Shield Bash's)
     if (!(dur > 0) || t.hp <= 0) return; const f = t.fx ||= {}; if (by?.S?.statusDur) dur *= 1 + by.S.statusDur / 100;
-    if (t.kind === 'player') return this.chill(t, 0.5, 1);
+    if (t.kind === 'player') {   // (10 Dec 2026, the user: enemies that stun) a creature's stun is real but short, with PLAYER_CC.immune s of immunity after; a player's (PvP) only chills
+      if (!by || by.kind === 'player') return this.chill(t, 0.5, 1);
+      if (f.stunImm > 0 || f.frzImm > 0 || t.S?.ccImmune) return; dur = Math.min(dur, PLAYER_CC.stun) * (1 - (t.S?.ccReduce || 0) / 100);   // (Immovable: never; Steadfast: shorter)   // (one immunity for both: no freeze straight after a stun)
+      f.stun = Math.max(f.stun || 0, dur); f.stunImm = dur + PLAYER_CC.immune; t.path = []; this.events.push({ e: 'fx', id: t.id, k: 'stun' }); return; }
     if (t.def?.boss) dur *= TALENT.stun.boss; else if (t.def?.elite) dur = Math.min(dur, TALENT.stun.elite);
     if (f.stunImm > 0 || t.def?.still) return;
     f.stun = Math.max(f.stun || 0, dur); f.stunImm = dur + imm; t.path = []; t.atkCd = Math.max(t.atkCd || 0, dur);
@@ -689,7 +700,10 @@ export class CombatPart {
   }
   freeze(t, dur, by) {
     const f = t.fx ||= {}; if (by?.S?.statusDur) dur *= 1 + by.S.statusDur / 100;
-    if (t.kind === 'player') return this.chill(t, 0.5, 1.5);
+    if (t.kind === 'player') {   // a creature's freeze (10 Dec 2026): real, short, shortened by Frost Resistance, PLAYER_CC.immune s of immunity after; a player's (PvP) only chills
+      if (!by || by.kind === 'player') return this.chill(t, 0.5, 1.5);
+      if (f.frzImm > 0 || f.stunImm > 0 || t.S?.ccImmune) return; dur = Math.min(dur, PLAYER_CC.frz) * (1 - (t.S?.res?.frost || 0) / 100) * (1 - (t.S?.ccReduce || 0) / 100);   // (Immovable: never; Steadfast: shorter)
+      f.frz = dur; f.frzImm = dur + PLAYER_CC.immune; t.path = []; this.events.push({ e: 'fx', id: t.id, k: 'frz' }); return; }
     if (f.frzImm > 0) return;
     if (t.def?.elite) dur = Math.min(dur, 0.6);
     f.frz = dur; f.frzImm = dur + TALENT.chill.immune; t.path = [];

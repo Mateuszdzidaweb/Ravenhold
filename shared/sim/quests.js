@@ -60,6 +60,7 @@ export class QuestsPart {
   completeQuest(p, id) {
     const R = QUESTS[id].reward; p.quests[id] = true; delete p.qstate[id];
     p.gold += R.gold; this.events.push({ e: 'gold', id: p.id, amt: R.gold, why: 'quest' });
+    if (R.passive) { p.passivePts += R.passive; this.events.push({ e: 'qpassive', id: p.id, n: R.passive }); }   // a boss quest: a passive point (the v4 tree)
     if (R.mats) { p.mats.scrap += R.mats.scrap || 0; p.mats.gstone += R.mats.gstone || 0; this.events.push({ e: 'mats', id: p.id, scrap: R.mats.scrap || 0, gstone: R.mats.gstone || 0, why: 'quest' }); }   // Iron Scrap and Golden Stones
     for (const [i, r] of R.items.entries()) {
       const it = this.retier(p, questRewardItem(p, id, i)), got = this.addToInv(p, it);

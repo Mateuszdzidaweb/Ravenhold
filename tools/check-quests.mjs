@@ -55,7 +55,7 @@ function playStep(id) {
     case 'learn': p.skillPts = Math.max(1, p.skillPts); sim.handle('p1', { t: 'path', lvl: 2, el: 'fire' }); flush(); break;
     case 'bind': sim.handle('p1', { t: 'bind', key: 'k2', s: 'power' }); flush(); break;
     case 'cast': for (let i = 0; i < st.goal; i++) { const e = [...sim.ents.values()].find(x => x.kind === 'wolf' && x.hp > 0); p.cds = {}; p.mp = p.maxMp; sim.handle('p1', { t: 'cast', s: 'power', id: e.id }); goTo(e.x - 5, e.z); tick(10); } break;
-    case 'passive': p.passivePts = Math.max(1, p.passivePts); sim.handle('p1', { t: 'passive', id: 'might1' }); flush(); break;
+    case 'passive': p.passivePts = Math.max(1, p.passivePts); sim.handle('p1', { t: 'passive', id: 'int_e' }); flush(); break;
     case 'potion': sim.handle('p1', { t: 'potion', kind: 'hp' }); flush(); break;
     case 'escort': { // walk beside them, clearing any enemy near the way
       for (let i = 0; i < 20 * 120 && stepOf(p, id) === st; i++) {

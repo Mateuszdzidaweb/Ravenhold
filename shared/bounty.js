@@ -19,6 +19,14 @@ export const CONTRACTS = {
   blight_wolf: { cull: 'Blight on the Road', by: 'Mira the Herbalist', names: ['Rotmaw', 'the Weeping Wolf', 'Blackspittle', 'Carrion'] },
   frost_wolf: { cull: 'Frost on the Ridge', by: 'the Town Watch', names: ['Rimefang', 'Whitegrin', 'the Hoar Wolf', 'Sleet'] },
   bandit: { cull: 'Marauders on the Road', by: 'the Harbourmaster', names: ['Red Tam', 'Hollis the Knife', 'One-Ear Wat', 'Gill Sallow'] },
+  goblin: { cull: 'Goblins by the Water', by: 'the Town Watch', names: ['Nettlegrin', 'Snagtooth', 'Mudwick', 'Old Gristle'] },
+  skeleton: { cull: 'The Restless Dead', by: 'Brother Aldous', names: ['the Hollow Sergeant', 'Bonewright', 'the Nameless', 'Sir Mouldering'] },
+  goblin_chief: { big: "The Goblin Boss", by: 'the Town Watch', names: ['Grubthane', 'King Muck', 'Skullbiter'] },
+  skeleton_warden: { big: 'Wardens of the Barrow', by: 'Brother Aldous', names: ['Old Shieldbones', 'the Barrow Warden', 'Rustbuckler'] },
+  zombie: { cull: 'The Rotting Dead', by: 'Brother Aldous', names: ['Old Rotgut', 'the Ashen Farmer', 'Sallowskin', 'the Long Dead'] },
+  skeleton_archer: { cull: 'Bows in the Barrow', by: 'Brother Aldous', names: ['the Grey Fletcher', 'Hollowstring', 'Bone-Eye'] },
+  wraith: { cull: 'Shades among the Graves', by: 'Brother Aldous', names: ['the Hollow Reaper', 'Greyshroud', 'the Weeping Hood', 'Old Mourner'] },
+  skeleton_knight: { big: 'The Grave Knight', by: 'Brother Aldous', names: ['Sir Aldric the Unburied', 'the Rusted Oath', 'Lord Hollowhelm'] },
   captain: { big: "A Captain's Head", by: 'the Town Watch', names: ['Black Marrick', 'Captain Sorrel', 'Dunstan Vane'] },
   pack_leader: { big: "The Pack's Head", by: "the Carters' Guild", names: ['Greymaw the Elder', 'Thornback', 'Howlrender'] },
   bear: { big: 'A Bear in the Fields', by: "the Carters' Guild", names: ['Bramblejaw', 'Old Grumm', 'Hollowtooth', 'Ironhide'] },
@@ -27,7 +35,7 @@ export const CONTRACTS = {
   cave_bear: { big: 'The Cave Bear', by: 'the Town Watch', names: ['Deepmaw', 'Old Hollow', 'Stonehide'] },
   storm_bear: { big: 'Stormhide', by: 'the Harbourmaster', names: ['Thunderback', 'Galehide', 'the Ridge Lord'] },
 };
-const ONE = new Set(['captain', 'pack_leader', 'cave_bear', 'storm_bear']);   // beasts hunted one at a time; the rest two
+const ONE = new Set(['captain', 'pack_leader', 'cave_bear', 'storm_bear', 'goblin_chief', 'skeleton_knight']);   // beasts hunted one at a time; the rest two
 export const kindName = k => ENEMY[k]?.name || k;
 export const plural = name => /Wolf$/.test(name) ? name.replace(/Wolf$/, 'Wolves') : name + 's';
 // the day number: a new one at dawn (t: seconds, the server's clock with its dev shift); and the seconds to the next dawn

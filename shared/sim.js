@@ -11,9 +11,9 @@ import { MATS, STONES, beltCap, itemName } from './items.js';
 import { cellCenter, findPath, nearestFree, toCell, walkable } from './path.js';
 import { QUESTS, QUEST_NPCS, questState, stepOf, hasHome } from './quests.js';
 import { RIFT } from './rift.js';
-import { ACTIVE, PATHS, WAVE_LEAD, canAllocate, canPickPath, hasTreePicks, masteries, respecCost, skillMult } from './skills.js';
+import { ACTIVE, PATHS, POINT_RANKS, WAVE_LEAD, canAllocate, canPickPath, hasTreePicks, masteries, rankRefund, respecCost, skillMult } from './skills.js';
 import { CHEST_SPOTS, ENEMY_SPAWNS, PORTALS, ZONES, buildGrid } from './world.js';
-import { ARMOUR_SLOTS, BAR_KEYS, BOSS_AI, CHAT, FIGHT, GOLD_REACH, SAFE, SCALE_NEAR, TICK, ZONE_I, dist, homeZone, rnd, xpNeed } from './sim/common.js';
+import { ARMOUR_SLOTS, BAR_KEYS, BOSS_AI, CHAT, ENEMY_SKILL, FIGHT, GOLD_REACH, SAFE, SCALE_NEAR, TICK, ZONE_I, dist, homeZone, rnd, xpNeed } from './sim/common.js';
 import { CreaturesPart } from './sim/creatures.js';
 import { DungeonsPart } from './sim/dungeons.js';
 import { PlayersPart } from './sim/players.js';
@@ -21,6 +21,7 @@ import { ItemsPart } from './sim/items.js';
 import { CombatPart } from './sim/combat.js';
 import { QuestsPart } from './sim/quests.js';
 import { BountyPart } from './sim/bounty.js';
+import { EnemySkillsPart } from './sim/enemy-skills.js';
 export { TICK, INV_SIZE, SAVE_VERSION, BAR_KEYS, SKILLS, ENEMY, CHAT } from './sim/common.js';
 
 export class Sim {
@@ -86,16 +87,20 @@ export class Sim {
     if (m.t === 'dev' && this.dev) {   // testing only: the server must be started with RAVENHOLD_DEV=1
       try { return this.devCmd(p, m); } catch (err) { this.events.push({ e: 'deny', id: p.id, msg: `Test command failed: ${err.message}` }); return; } }   // a bad test command (a typo, a potion as an item base) mustn't take the server down
     if (m.t === 'inv') return this.invOp(p, m);
+    if (m.t === 'book') return this.readBook(p, m.s);   // a skill book (shared/books.js)
     if (m.t === 'gem') return this.gemOp(p, m);   // sockets and skill gems (shared/gems.js, shared/sim/items.js)
     if (m.t === 'learn') return this.learn(p, m.s);
     if (m.t === 'bind') { if (BAR_KEYS.includes(m.key) && (m.s === null || own(p.skills, m.s))) { for (const k of BAR_KEYS) if (p.bar[k] === m.s && m.s) p.bar[k] = null; p.bar[m.key] = m.s; p.dirty = true; if (m.s) this.qEvent(p, 'bind'); } return; }
-    if (m.t === 'passive') { if (p.passivePts > 0 && canAllocate(p.passives, m.id)) { p.passives.add(m.id); p.passivePts--; this.recalc(p); this.qEvent(p, 'passive'); } return; }
+    if (m.t === 'passive') return this.allocPassive(p, m);     // one node, or the whole route to it (shared/sim/players.js)
+    if (m.t === 'unpassive') return this.refundPassive(p, m);  // give one back, in town, for gold
     if (m.t === 'respec') { // reset the skill tree (an archer's or a warrior's), in town, for gold: every rank above the free first one comes back as points
       const deny = msg => this.events.push({ e: 'deny', id, msg });
       if (!hasTreePicks(p)) return deny('Nothing to reset');   // (the warrior's tree too, since 6 Dec 2026: with three ways, changing your mind matters)
       if (!SAFE(p.zone, p.x)) return deny('The skill tree can only be reset in town');
       const cost = respecCost(p); if (p.gold < cost) return deny(`Resetting costs ${cost} gold`);
-      for (const k in p.skills) if (ACTIVE[k]?.path) { this.unsocketAll(p, k); p.skillPts += p.skills[k] - 1; delete p.skills[k]; }   // (its gems go back to the bag)
+      const pts0 = p.skillPts;
+      for (const k in p.skills) if (ACTIVE[k]?.path) { this.unsocketAll(p, k); if (p.skills[k] > POINT_RANKS) (p.mem ||= {})[k] = p.skills[k]; p.skillPts += rankRefund(p.skills[k]); delete p.skills[k]; }   // (its gems go back to the bag; what books raised it to is remembered, p.mem)
+      p.skillPts = Math.min(p.skillPts, Math.max(pts0, p.level - 1));   // (never more than its levels gave: an old save's ranks were carried over stronger than their points)
       for (const k of BAR_KEYS) if (!p.skills[p.bar[k]]) p.bar[k] = null;
       p.paths = {}; p.mastery = []; p.buffs = p.buffs.filter(b => !ACTIVE[b.s]?.path); p.gold -= cost; this.recalc(p);
       this.events.push({ e: 'respec', id, cost }); return;
@@ -167,6 +172,7 @@ export class Sim {
       if (e.kind === 'player') this.tickPlayer(e, dt); else if (e.kind === 'escort') this.tickEscort(e, dt); else this.tickEnemy(e, dt);
     }
     if (this.zones.length) this.tickZones(dt);
+    if (this.hazards?.length) this.tickHazards(dt);   // creatures' lasting ground (a Rotting Dead's bile; enemy-skills.js)
     if (this.shots.length) this.tickShots(dt);
     this.tickChests(dt);
     for (let i = this.stoneDue.length - 1; i >= 0; i--) if (this.time >= this.stoneDue[i]) { this.stoneDue.splice(i, 1); this.placeStone('town'); }
@@ -190,6 +196,7 @@ export class Sim {
         Object.assign(p, { zone: 'town', x: sp.x, z: sp.z, hp: p.maxHp, mp: p.maxMp, path: [], state: 'idle' }); this.events.push({ e: 'respawn', id: p.id }); }
       return;
     }
+    if (p.x !== p.lastX || p.z !== p.lastZ) { p.lastX = p.x; p.lastZ = p.z; p.movedAt = this.time; }   // (Deadly Momentum)
     p.hp = Math.min(p.maxHp, p.hp + ((this.time - p.lastHurt > 5 ? p.S.regen + 2 : p.S.regen) + p.maxHp * (p.S.regenPct || 0) / 100) * dt);   // (regenPct: Unbreakable)
     p.mp = Math.min(p.maxMp, p.mp + p.S.manaRegen * dt);
     for (const [H, k, m] of [[p.hotHp, 'hp', 'maxHp'], [p.hotMp, 'mp', 'maxMp']]) if (H?.left > 0) { const d = Math.min(H.left, H.rate * dt); H.left -= d; p[k] = Math.min(p[m], p[k] + d); if (H.left <= 0) H.rate = 0; }   // potions restoring
@@ -208,6 +215,7 @@ export class Sim {
       if (walkable(g, nx, nz)) { p.x = nx; p.z = nz; }
       p.roll.t -= dt; if (p.roll.t <= 0) p.roll = null; p.state = 'roll'; return;
     }
+    if (p.fx?.stun > 0 || p.fx?.frz > 0) { p.path = []; p.state = p.fx.frz > 0 ? 'frozen' : 'stunned'; return; }   // stunned or frozen by a creature (10 Dec 2026): no walking, swinging or casting; potions still work
     // leap
     if (p.leap) {
       const L = p.leap; L.t += dt; const k = Math.min(1, L.t / L.dur);
@@ -232,7 +240,7 @@ export class Sim {
           p.path = []; p.rot = Math.atan2(t.x - p.x, t.z - p.z); acting = true;
           if (p.skill) { if (p.atkCd <= 0.15) { this.fire(p, p.skill, t, null); p.skill = null; } }
           else if (p.atkCd <= 0) {
-            const h = this.rollHit(p, 1); p.atkCd = 1 / p.S.aps;
+            const h = this.rollHit(p, 1); p.atkCd = 1 / this.apsNow(p);   // (apsNow: Deadly Momentum)
             if (p.S.ranged) { this.events.push({ e: 'shoot', id: p.id, tid: t.id, w: p.S.weapon, el: p.mastery?.[0] }); p.hitQ.push({ t: 0.18 + d / 32, tid: t.id, ...h, any: true, src: 'atk' }); this.attackExtras(p, t, h, 0.18 + d / 32, 'atk'); }
             else { this.events.push({ e: 'swing', id: p.id }); p.hitQ.push({ t: 0.26, tid: t.id, ...h, src: 'atk' }); this.attackExtras(p, t, h, 0.26, 'atk');
               if (p.S.leg?.oathbreaker && ++p.oathN % 3 === 0) {   // Oathbreaker: every 3rd blow cleaves all around
@@ -276,7 +284,7 @@ export class Sim {
           else if (l.rune) { this.loot.delete(l.id); this.takeRune(p); }
           else { this.loot.delete(l.id); const step = p.qstate[l.q] && stepOf(p, l.q); if (step?.type === 'loot' && step.item === l.qi) { this.events.push({ e: 'qitem', id: p.id, q: l.q, item: l.qi }); this.qAdvance(p, l.q, 1); } }
         }
-        else { const q0 = l.item.qty, stone = l.item.slot === 'stone', got = this.addToInv(p, l.item);
+        else { const q0 = l.item.qty, stone = l.item.slot === 'stone' || l.item.slot === 'book', got = this.addToInv(p, l.item);
           if (got === true) { this.loot.delete(l.id); this.events.push({ e: 'picked', id: p.id, n: stone ? `${l.item.name} ×${q0}` : itemName(l.item), r: l.item.rarity, ...(stone ? { c: STONES[l.item.base]?.col } : {}) }); }
           else if (got === 'part') this.events.push({ e: 'picked', id: p.id, n: stone ? `${l.item.name} ×${q0 - l.item.qty} (your bag is full)` : itemName(l.item) + ' (your belt is full)', r: 0, ...(stone ? { c: STONES[l.item.base]?.col } : {}) });
           else this.events.push({ e: 'deny', id: p.id, msg: l.item.slot === 'potion' ? `Your belt holds ${beltCap(p.equip, l.item.base)} ${l.item.base === 'hp_potion' ? 'healing' : 'mana'} potions` : 'Inventory full' }); }
@@ -317,8 +325,9 @@ export class Sim {
     }
     if (e.temp && !e.aggro && (e.idleT = (e.idleT || 0) + dt) > RIFT.fade) { this.ents.delete(e.id); return; } else if (e.aggro) e.idleT = 0;   // a wave creature left alone goes back into the rift
     const slow = this.slowOf(e); e.atkCd = Math.max(0, e.atkCd - dt * (1 - slow));
+    if (e.howlT > 0 && (e.howlT -= dt) <= 0) e.atkMul = null;   // a Pack Leader's howl wearing off (enemy-skills.js)
     if (e.pull) { const P = e.pull, k = Math.min(1, dt / P.t); e.x += (P.x - e.x) * k; e.z += (P.z - e.z) * k; if ((P.t -= dt) <= 0) e.pull = null; return; }   // dragged in by a Vortex gem's Frost Nova (combat.js vortex): slides to its spot, then goes on
-    if (e.fx?.frz > 0 || e.fx?.stun > 0) { e.state = e.fx.frz > 0 ? 'frozen' : 'stunned'; return; } // frozen solid, or stunned (the warrior): no moving, no swinging
+    if (e.fx?.frz > 0 || e.fx?.stun > 0) { if (e.sk?.cast && !e.sk.cast.go) e.sk.cast = null; e.state = e.fx.frz > 0 ? 'frozen' : 'stunned'; return; }   // (stunned or frozen mid-skill: the skill is broken off) // frozen solid, or stunned (the warrior): no moving, no swinging
     const d = e.def;
     if (!e.aggro && !e.returning) {
       let best = null, bd = d.aggro;
@@ -336,6 +345,7 @@ export class Sim {
     let moving = false, acting = false;
     if (e.aggro) {
       const t = this.ents.get(e.aggro);
+      if (ENEMY_SKILL[e.kind] && this.tickSkill(e, dt, t)) return;   // its own skill (shared/sim/enemy-skills.js, 10 Dec 2026)
       const ai = BOSS_AI[e.kind]; if (ai && this[ai](e, dt)) return;   // a boss's or a guardian's own abilities
       if (!t || t.hp <= 0 || t.zone !== e.zone || dist(e, e.home) > (e.dg ? 60 : 24)) { e.aggro = null; e.returning = true; this.pathTo(e, e.home.x, e.home.z); }
       else if (dist(e, t) <= (d.reach || 1.6)) {
@@ -429,7 +439,8 @@ export class Sim {
   privateFor(id) {
     const p = this.ents.get(id); if (!p || p.kind !== 'player') return null;
     const me = { cds: Object.fromEntries(Object.entries(p.cds).map(([k, v]) => [k, +v.toFixed(2)])), roll: +p.rollCd.toFixed(2), pot: +p.potCd.toFixed(2),
-      buffs: p.buffs.map(b => ({ s: b.s, t: +b.t.toFixed(1), ...(b.d && { d: +b.d.toFixed(1) }), ...(b.stats && Object.keys(b.stats).length && { st: b.stats }), ...(b.from && { from: 1 }), ...(b.n && { n: b.n }) })),   // (d, st: the buff bar's full length and what it gives, 30 Nov 2026) hp: Math.ceil(p.hp), mp: Math.floor(p.mp), st: Math.floor(p.st), mst: p.maxSt,
+      buffs: p.buffs.map(b => ({ s: b.s, t: +b.t.toFixed(1), ...(b.d && { d: +b.d.toFixed(1) }), ...(b.stats && Object.keys(b.stats).length && { st: b.stats }), ...(b.from && { from: 1 }), ...(b.n && { n: b.n }) })),   // (d, st: the buff bar's full length and what it gives, 30 Nov 2026)
+      hp: Math.ceil(p.hp), mp: Math.floor(p.mp), st: Math.floor(p.st), mst: p.maxSt,
       ...(p.hotHp?.left > 0 && { hpp: Math.round(p.hotHp.left) }), ...(p.hotMp?.left > 0 && { mpp: Math.round(p.hotMp.left) }), ptier: p.ptier };   // hpp/mpp: what potions are still restoring
     const D = p.dg && this.dungeons.get(p.dg); me.dg = D ? { k: D.killed, n: D.total, ph: D.phase, dk: D.key, ...(D.home && { ho: [D.home.x, D.home.z] }), ...(D.ob && { br: D.ob.br, open: Object.keys(D.ob.open), ru: D.ob.runes, mini: D.ob.minis }), ...(D.boss?.bs?.phase && D.boss.hp > 0 && { bp: D.boss.bs.phase, ba: D.boss.armour ? 1 : 0 }) } : null;   // the cave's objective, for the tracker
     const st = this.stashOf(p); if (st && p.stashSent !== st.ver) { p.stashSent = st.ver; me.stash = st.tabs; }   // the whole stash, when it has changed
@@ -437,14 +448,14 @@ export class Sim {
     if (p.dirty) {
       p.dirty = false;
       Object.assign(me, { full: true, name: p.name, cls: p.cls, level: p.level, gold: p.gold, mats: p.mats, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts, sockets: p.sockets || {}, gems: p.gems || {},
-        passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, stats: p.S, vendor: p.vendor, pvp: p.pvp, quests: p.quests, qstate: p.qstate, bounty, dawn: this.bountyDawnIn() });
+        passives: [...p.passives], passivePts: p.passivePts, attrPick: p.attrPick || {}, ...(p.treeReset && { treeReset: 1 }), paths: p.paths, stats: p.S, vendor: p.vendor, pvp: p.pvp, quests: p.quests, qstate: p.qstate, bounty, dawn: this.bountyDawnIn() });
     }
     return me;
   }
 }
 
 // the parts' methods onto the Sim (each part is a class only to hold its methods); a name in two places is an error
-for (const P of [CreaturesPart, DungeonsPart, PlayersPart, ItemsPart, CombatPart, QuestsPart, BountyPart]) for (const k of Object.getOwnPropertyNames(P.prototype)) {
+for (const P of [CreaturesPart, DungeonsPart, PlayersPart, ItemsPart, CombatPart, QuestsPart, BountyPart, EnemySkillsPart]) for (const k of Object.getOwnPropertyNames(P.prototype)) {
   if (k === 'constructor') continue;
   if (Object.prototype.hasOwnProperty.call(Sim.prototype, k)) throw new Error('Sim: ' + k + ' is defined twice');
   Object.defineProperty(Sim.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));

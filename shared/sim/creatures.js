@@ -2,7 +2,8 @@
 // Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
 // and they call each other and the rest of it as before.
 import { GEMS, SOCKET_STACK, genGem, genSocket, pickGem, gemFits, gemLive, liveGrades } from '../gems.js';
-import { ACTIVE } from '../skills.js';
+import { ACTIVE, P_RANK } from '../skills.js';
+import { bookDrops, genBook } from '../books.js';
 import { CHEST_RULES, chestLoot } from '../chests.js';
 import { BOUNTY } from '../bounty.js';
 import { CAVE, DUNGEONS, dungeonOf } from '../dungeon.js';
@@ -43,6 +44,7 @@ export class CreaturesPart {
     const L = c.dg ? (this.dungeons.get(c.dg)?.level ?? p.level) : p.level;
     const drops = chestLoot(c.kind, L, { mf: p.S.mf, gf: p.S.gf, cls: p.cls });
     if (c.kind === 'iron') drops.push(...this.matDrops(L, [3, 6], 0.1)); else if (Math.random() < 0.6) drops.push(...this.matDrops(L, [2, 4], 0));   // salvage materials
+    drops.push(...bookDrops(c.kind, p));   // now and then a skill book (shared/books.js)
     for (const d of drops) this.retier(p, d.item);   // potions in your size
     // spilled in a fan in front of the lid
     drops.forEach((d, i) => { const a = c.rot + (i - (drops.length - 1) / 2) * 0.55, r = 1.1 + (i % 2) * 0.35; this.dropLoot(c.zone, c.x + Math.sin(a) * r, c.z + Math.cos(a) * r, d); });
@@ -64,7 +66,7 @@ export class CreaturesPart {
   resetEnemy(e) {
     const d = ENEMY[e.kind], s = e.spawn, lvl = Math.round(rnd(s.lvl[0], s.lvl[1]));
     Object.assign(e, { name: d.name, x: s.x, z: s.z, rot: Math.random() * 6.28, maxHp: 0, path: [], state: 'idle', atkCd: 0, aggro: null,
-      wanderT: rnd(1, 5), respawnT: 0, speed: d.speed, def: d, returning: false, slowT: 0, roarT: 0, fx: null, scaleT: 0 });
+      wanderT: rnd(1, 5), respawnT: 0, speed: d.speed, def: d, returning: false, slowT: 0, roarT: 0, fx: null, scaleT: 0, sk: null, bs: null, howlT: 0, atkMul: null });   // (sk, bs: its skill and its boss fight start afresh when it comes back)
     this.setLevel(e, lvl); if (e.huntName) e.name = e.huntName;   // a hunted creature keeps its name when it comes back (shared/sim/bounty.js)
   }
   // a creature's level and everything that follows from it; its life keeps the same share of the new maximum
@@ -77,7 +79,7 @@ export class CreaturesPart {
   // level of whoever it fights (its pack too) and keeps it until it dies or gives up. Elites are a level above.
   // Dungeon monsters already have the level of whoever entered the copy.
   scaleTo(e, who) {
-    if (e.dg || e.def.boss || !who) return;
+    if (e.dg || !who) return;   // (a dungeon's boss has its copy's level; a boss out in the wilds, the Candlewarden, scales like the rest)
     const p = who.kind === 'player' ? who : who.owner ? this.ents.get(who.owner) : null; if (!p || p.kind !== 'player') return;   // an escort fights at its owner's level
     const lvl = Math.max(1, p.level + (e.spawn.up ?? (e.def.elite ? 1 : 0)));
     if (lvl !== e.level) this.setLevel(e, lvl);
@@ -100,9 +102,13 @@ export class CreaturesPart {
       const mine = Object.entries(ACTIVE).filter(([, A]) => A.cls === p.cls), n = mine.length;
       for (const id of Object.keys(GEMS)) if (gemLive(id) && mine.some(([s, A]) => gemFits(id, A.kind, A.el, s))) for (const g of liveGrades()) this.addToInv(p, genGem(id, g));
       this.addToInv(p, genSocket(1, Math.min(n, SOCKET_STACK))); this.addToInv(p, genSocket(2, Math.min(n, SOCKET_STACK))); p.dirty = true; }
+    else if (m.c === 'book') { const s = ACTIVE[m.s] ? m.s : p.bar.rmb; if (s) { this.addToInv(p, genBook(s, +m.n || 1)); p.dirty = true; } }   // skill books for testing: s the skill, n how many
+    else if (m.c === 'rank') { for (const s of m.s ? [m.s] : Object.keys(p.skills)) if (p.skills[s]) p.skills[s] = Math.max(1, Math.min(P_RANK, +m.r || 1)); p.dirty = true; }   // a skill's rank (or every skill's), for testing: s, r (11-20 = M1-M10, 21 = P)
     else if (m.c === 'socket') { this.addToInv(p, genSocket(+m.n === 2 ? 2 : 1, Math.min(+m.q || 1, SOCKET_STACK))); p.dirty = true; }   // gem sockets for testing: n 1|2, q how many
     else if (m.c === 'dungeon') { const key = DUNGEONS[m.k] ? m.k : 'glacier', lv = p.level; if (+m.lv) { p.level = Math.max(p.level, +m.lv); this.recalc(p); } this.enterDungeon(p, key); if (+m.lv && lv !== p.level) p.dirty = true; }   // straight into a fresh copy: dungeon [cave|glacier] [lvl]
     else if (m.c === 'room') { const DG = dungeonOf(p.zone), r = DG?.rooms.find(q => q.id === m.r) || DG?.polys?.find(q => q.id === m.r); if (r) Object.assign(p, { x: r.x, z: r.z + Math.min(2, r.r * 0.3), path: [] }); else this.events.push({ e: 'deny', id: p.id, msg: DG ? 'Rooms: ' + [...DG.rooms, ...(DG.polys || [])].map(q => q.id).join(' ') : 'Not in a dungeon' }); }   // room <id>: jump to a room of the dungeon you're in
+    else if (m.c === 'pack') { const near = [...this.ents.values()].filter(e => e.kind !== 'player' && e.kind !== 'escort' && e.hp > 0 && e.zone === p.zone && !e.def?.stone && (!m.k || e.kind === m.k)).sort((a, b) => Math.hypot(a.x - +m.x, a.z - +m.z) - Math.hypot(b.x - +m.x, b.z - +m.z)).slice(0, Math.min(+m.n || 3, 8)); if (m.alone) for (const e of [...this.ents.values()]) if (e.kind !== 'player' && e.kind !== 'escort' && !near.includes(e) && e.zone === p.zone && !e.def?.stone && Math.hypot(e.x - +m.x, e.z - +m.z) < 45) this.ents.delete(e.id);   // (alone: the other creatures round there gone until a restart) the nearest n creatures, hard to kill, gathered at (x, z): a target for filming skills (tools/film-skills.mjs)
+      near.forEach((e, i) => { const a = i * 2.4, r = i ? 1.3 + 0.25 * i : 0; Object.assign(e, { x: +m.x + Math.sin(a) * r, z: +m.z + Math.cos(a) * r, hp: 1e6, maxHp: 1e6, fx: null, path: [], aggro: p.id, returning: false, atkCd: 1.5, sk: { cd: 99, cast: null }, state: 'idle', home: { x: +m.x, z: +m.z } }); if (m.slow) e.def = { ...e.def, speed: +m.slow }; }); }
     else if (m.c === 'killnear') { for (const e of [...this.ents.values()]) if (e.kind !== 'player' && e.kind !== 'escort' && e.hp > 0 && e.zone === p.zone && Math.hypot(e.x - p.x, e.z - p.z) < (+m.r || 8)) this.damage(e, 1e9, p); }   // clear a camp, for testing chests
     else if (m.c === 'runes') { const D = p.dg && this.dungeons.get(p.dg); if (D?.ob) for (let i = D.ob.runes; i < DUNGEONS[D.key].minis.length; i++) this.takeRune(p); }   // all three Frost Runes
     else if (m.c === 'mini') { const D = p.dg && this.dungeons.get(p.dg), M = D && DUNGEONS[D.key].minis?.find(q => q.id === m.m);   // beside a guardian: mini matron|warden|herald

@@ -46,6 +46,8 @@ export const QUEST_NPCS = {
   bram: { name: 'Bram', look: 'smith', x: 23.8, z: -7.8, rot: 0.4, idle: 'Oswin does the fine work. I do the heavy work. Today it is all heavy work.' },
   orla: { name: 'Orla Venn', look: 'woman', x: 2.4, z: 2.6, rot: -2.39, idle: 'The capital sent me to count stones. The stones did not wait to be counted.' },
   jory: { name: 'Jory', look: 'sailor', x: 28.6, z: 2.2, rot: -Math.PI / 2, idle: 'Da drove the Ravenhold cart for nine years. I know every rut in that road.' },
+  // (9 Dec 2026, the user: the Meshy community's "Voidstorm Sentinel" as a townsperson; no quest yet) a hooded stranger in black armour by the hall
+  sentinel: { name: 'The Hooded Sentinel', look: 'noble', x: -5.5, z: -12.5, rot: 0, idle: 'The sky over the ridge has been the wrong colour for nine nights. I am waiting to see what falls out of it.' },
 };
 
 // where the scattered things lie (all walkable; checked by tools/check-quests.mjs)
@@ -196,7 +198,7 @@ export const QUESTS = {
     offer: ['Something big has come down from the hills into the southern fields. A cave bear, the farmers say, white at the muzzle.', 'Kill it before it learns where the farms are.'],
     steps: [{ type: 'kill', kinds: ['cave_bear'], goal: 1, text: 'Cave Bear slain' }],
     active: 'The southern fields, past the gate and south. The big one, alone.', turnIn: ['Dead? Then the barley gets harvested this year. Take this; you earned it.'],
-    reward: { xp: X(6, 0.35), gold: G(6, 2), items: [{ slot: 'helmet', rarity: 1, lvl: 6 }] } },
+    reward: { passive: 1, xp: X(6, 0.35), gold: G(6, 2), items: [{ slot: 'helmet', rarity: 1, lvl: 6 }] } },
   ninth: { chapter: 2, title: 'The Ninth Banner', from: 'aldous', to: 'aldous', after: 'stones', level: 6, story: true,
     offer: ['You fight like a soldier. I was one, once: the Ninth Banner, in the river war, twenty years ago.', 'There are graves in the southern fields I have never had the courage to visit. Would you go for me? Read the names, and bring back whatever you find there.'],
     steps: [
@@ -224,7 +226,7 @@ export const QUESTS = {
       { type: 'tut', k: 'portal', text: 'Open a town portal home', hint: 'Press T (or the Town button on the bar) and stand still while it opens. Walk back through it to return where you were.' },
     ],
     active: 'The Hollow Deep, in the northern hills. Break the stone, kill the king, portal home.', turnIn: ['A king of the cave, woken by a stone. And the stone was cold.', 'Every one of them is cold. Every one of them is a little further north.', 'You have earned this. I took it off a dead trapper at the cave mouth; he will not miss it.'],
-    reward: { xp: X(8, 0.6), gold: G(8, 4), items: [{ weapon: true, rarity: 2, lvl: 8 }, { stone: 'hollow', qty: 1 }, { potion: 'hp_potion', qty: 3 }] } },
+    reward: { passive: 1, xp: X(8, 0.6), gold: G(8, 4), items: [{ weapon: true, rarity: 2, lvl: 8 }, { stone: 'hollow', qty: 1 }, { potion: 'hp_potion', qty: 3 }] } },
 
   // ================================================================ Chapter III: The Deep Wilds (levels 8-13)
   road: { chapter: 3, title: 'Raiders on the Old Road', from: 'wend', to: 'wend', after: 'leader', level: 8,
@@ -305,7 +307,7 @@ export const QUESTS = {
         say: ['Put it down. Gently. That is from the Pale King\'s crown.', 'The old books say the crown held his oath to the North: that he would not die while the ice held. Aldric broke the crown. Not the king.', 'If his servants walk again, then the stories Hale\'s grandmother told were not stories.'] },
     ],
     active: 'The cairn is at the top of Frostfang Ridge, far to the south-east.', turnIn: ['So it was all true. The cairn, the crown, the king who would not die.', 'I will send this shard to the capital with a letter. They will laugh. I will send it anyway.'],
-    reward: { xp: X(12, 0.5), gold: G(12, 3), items: [{ slot: 'amulet', rarity: 2, lvl: 12 }] } },
+    reward: { passive: 1, xp: X(12, 0.5), gold: G(12, 3), items: [{ slot: 'amulet', rarity: 2, lvl: 12 }] } },
   tamsin: { chapter: 3, title: 'Eyes on the Warcamp', from: 'tamsin', to: 'tamsin', after: 'ridgebattle', level: 12,
     offer: ['Brannoc\'s camp lies far to the north-east, past the old road. I need to count his spears before Hale can plan anything.', 'Get me to the ridge above the camp alive. They shoot scouts on sight.'],
     steps: [{ type: 'escort', npc: 'tamsin', hp: 1100, path: [[36.5, -2.5], [50, -1], [62, -2], [80, -1], [92, -4], [100, -5]], text: 'Escort Tamsin to the warcamp lookout', hint: 'Stay close: Tamsin only moves while you are near. The old road is full of marauders.' }],
@@ -397,7 +399,7 @@ export const QUESTS = {
     ],
     active: 'Frostfang Glacier, in the ice cave on the ridge. Melt the wall, take the guardians\' runes, break the Colossus.', turnIn: ['A colossus of ice, raised for the Pale King. And you broke it, as Aldric broke his crown.',
       'If he is building an army in the ice, he is closer than any of us wanted. The capital will have to listen now. Take this; you have earned more than I can pay.'],
-    reward: { xp: X(18, 0.7), gold: G(18, 5), items: [{ weapon: true, rarity: 2, lvl: 18 }, { slot: 'amulet', rarity: 2, lvl: 18 }, { potion: 'hp_potion', qty: 5 }] } },
+    reward: { passive: 1, xp: X(18, 0.7), gold: G(18, 5), items: [{ weapon: true, rarity: 2, lvl: 18 }, { slot: 'amulet', rarity: 2, lvl: 18 }, { potion: 'hp_potion', qty: 5 }] } },
   epilogue: { chapter: 5, title: 'The Raven Returns', from: 'wend', to: 'wend', after: 'glacier', level: 19, story: true,
     offer: ['They say you came out of the ice with frost in your hair. Tell the people who sent you in. They have earned that much.', 'Then come to the end of the pier with me. I want to show you something.'],
     steps: [
@@ -454,3 +456,6 @@ export function questRewardItem(p, questId, index) {
   const lvl = Math.min(r.lvl ?? p.level ?? 1, Math.max(QUESTS[questId].level, p.level ?? 1));
   return withSeed(seedOf(`${p.name}|${questId}|${index}|${lvl}|${base}`), () => genItem(lvl, { rarity: Math.min(2, r.rarity | 0), base }));
 }
+
+// passive points from boss quests (the v4 tree, 10 Dec 2026): one for each done whose reward has `passive`
+export const questPassivePts = done => Object.entries(QUESTS).reduce((n, [id, Q]) => n + (done?.[id] && Q.reward?.passive ? Q.reward.passive : 0), 0);

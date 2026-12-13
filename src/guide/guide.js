@@ -5,8 +5,12 @@ import { GEMS, GEM_DROP, FAM_NAME, FAM_MANY, GRADE_CAP, gemFits, gemLive, gemWhe
 import { RES_CAP, RARITY, RARITY_WEIGHTS, BASES, AFFIXES, AFFIX_TYPES, affixBounds, AFFIX_TIERS, TIER_COL, STASH_SIZE, STASH_TABS, STASH_TAB_COST, LEGENDARIES, SETS, SET_CHANCE, UNIQUE_BONUS, STONES, STONE_STACK, STONE_DROP,
   POTION_TIERS, POTION_TIME, BELT, MATS, FORGE, WEAPON_DMG, BASE_BOOST } from '../../shared/items.js';
 import { itemIconUrl, archerIconUrl, modelIconUrl, legendIconUrl, LEGEND_ART } from '../../shared/item-icons.js';
+import { BOOK_CHANCE, BOOK_DROP } from '../../shared/books.js';
 import { ACTIVE, ATTR, ELEMENTS } from '../../shared/skills.js';
 import { ENEMY } from '../../shared/sim.js';
+import { ENEMY_SPAWNS, REGIONS } from '../../shared/world.js';
+import { DUNGEONS } from '../../shared/dungeon.js';
+import { ENEMY_SKILL } from '../../shared/sim/common.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -190,6 +194,11 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
     <li>A <b>hunt</b>'s creature is spawned for you when you take the contract: a level above you, with two and a half times the life and a harder bite, so bring potions. If someone else kills it, it comes back; only your kill counts.</li>
     <li><b>Claim</b> the reward back at the board: gold and experience for every contract, Iron Scrap for a cull, a Golden Stone for a beast, and a Rare piece of your class's gear for a hunt.</li>
     <li>A contract you have taken stays yours past dawn; the ones you leave on the board are replaced. Abandon one from the board if you want its place back.</li></ul>`);
+  sec('ranks', 'Skill ranks', 'Skill ranks and skill books', `A skill starts weak and grows with you. Skill points take it from rank 1 to <b>10</b>, one point and one character level a rank; one more point masters it, at <b>M1</b>, with no level needed. From there only <b>skill books</b> raise it, to <b>M10</b> and at last <b>P</b>: perfect. A mastered skill looks better, and a perfect one better still.`,
+    `<ul class="plain"><li>There is a book for every skill. Right-click one in your bag, or use the button in the Skills window. It is used up whether or not it works.</li>
+    <li>The chance it works: ${BOOK_CHANCE.map((c, i) => `M${i + 1} to ${i < 9 ? 'M' + (i + 2) : 'P'} <b>${c}%</b>`).join(', ')}.</li>
+    <li>Where they drop: bosses always (often two), dungeon guardians ${BOOK_DROP.mini.n * 100}%, Rift Stones ${BOOK_DROP.stone.n * 100}%, iron chests ${BOOK_DROP.iron.n * 100}%, wooden chests ${BOOK_DROP.wood.n * 100}%, elites ${BOOK_DROP.elite.n * 100}%, other enemies ${BOOK_DROP.creature.n * 100}%. Most are for skills you know.</li>
+    <li>Resetting the tree gives back the skill points. What books taught is remembered: reach M1 again and it returns.</li></ul>`);
   sec('warrior', 'Warrior', 'The warrior\'s two ways', `A warrior starts with <b>Heavy Strike</b> and, from level 2, chooses at each tree level between a <b>Bulwark</b> skill and a <b>Fury</b> skill in the Skills window's tree. Two picks of a way master it, three unlock its level-20 skill.`, `
     <ul><li><b>Bulwark</b> holds the line: Shield Bash and Ground Slam stun, Shield Wall adds armour and life, Riposte strikes back at whatever hits you, Shield Charge runs an enemy down, and Unbreakable cuts all damage taken and regrows life. Its mastery, Iron Constitution, gives life and armour for good.</li>
     <li><b>Fury</b> ends fights: Cleave and Whirlwind sweep, Leap Slam closes the distance, War Cry adds damage and attack and movement speed, Execute doubles against a dying enemy and resets on a kill, and Berserker Rage does all of it at once with leech. Its mastery, Battle Fury, gives damage and attack speed for good.</li>
@@ -233,6 +242,36 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
     `<div class="ggrid">${cards}</div>
     <div class="cols"><div class="box"><h3 class="r2">Unique name bonuses</h3><p>A Unique’s name says which bonus it always carries, on top of its random affixes (if its type can roll that affix).</p><table class="ub">${ub}</table></div>
     ${sets}<div class="box"><h3>Set pieces</h3><p>A set piece is a Unique with a fixed name: each set has its own ${Math.round(SET_CHANCE * 100)}% chance on a Unique of one of its types, for its class (so leather armour can be either set). The more pieces you wear, the more the set gives.</p></div></div>`);
+}
+
+// ---- 7b. the bestiary (9 Dec 2026, the user: every enemy on the guide, with where to find it). Read from the creature list
+// (shared/sim/common.js) and the map's spawns (shared/maps/town.json, shared/maps/dungeons.json), so a creature moved in the
+// map editor moves here too. Pictures: public/img/bestiary/<kind>.webp, each drawn by the game itself (its model, tint and idle pose)
+{
+  // places on the main map that aren't regions (docs/design/world.md): a spawn inside one is named by it, else by the nearest region
+  const LANDMARKS = [['The old battlefield', 118, 10, 15], ['The burned hamlet', 83, 34, 13], ['The old graveyard', 137, -86, 13], ['The ruined shrine', 116, -86, 9], ['The ruined watchtower', 135, -62, 12]];
+  const place = (x, z) => { const L = LANDMARKS.find(([, lx, lz, r]) => Math.hypot(x - lx, z - lz) < r); if (L) return L[0];
+    let best = null, bd = 2.6; for (const r of REGIONS) { const d = Math.hypot(x - r.x, z - r.z) / r.r; if (d < bd) { bd = d; best = r; } } return best ? best.name : 'The Wilds'; };
+  const wild = {}, deep = {};   // kind -> {place: count}; kind -> [[dungeon, where]]
+  for (const s of ENEMY_SPAWNS) { if (!ENEMY[s.kind]) continue; const n = place(s.x, s.z); (wild[s.kind] ||= {})[n] = (wild[s.kind][n] || 0) + 1; }
+  for (const D of Object.values(DUNGEONS)) {
+    const kinds = new Set(); JSON.stringify(D, (k, v) => { if (k === 'kind' && typeof v === 'string' && ENEMY[v]) kinds.add(v); return v; });
+    for (const k of kinds) { const M = D.minis?.find(m => m.kind === k);
+      (deep[k] ||= []).push([D.name, D.boss?.kind === k ? 'its boss, at the very end' : M ? `guards ${M.place ? 'the ' + M.place.replace(/^the /i, '') : 'a Frost Rune'}` : '', D.minLevel]); } }
+  const order = Object.keys(ENEMY).filter(k => (wild[k] || deep[k]) && !ENEMY[k].stone && !ENEMY[k].still);
+  const tags = d => [d.boss ? '<span class="chip boss">Boss</span>' : d.mini ? '<span class="chip boss">Guardian</span>' : d.elite ? '<span class="chip elite">Elite</span>' : '',
+    d.ranged ? `<span class="chip">${d.arrow ? 'Shoots arrows' : 'Throws from range'}</span>` : '', d.pack ? '<span class="chip">Comes in packs</span>' : '',
+    d.frost ? '<span class="chip el-frost">Frost in its blows</span>' : '', d.fire ? '<span class="chip el-fire">Fire in its blows</span>' : '',
+    ...Object.entries(d.resist || {}).map(([el, v]) => `<span class="chip el-${el}">Resists ${EL[el] || el} ${v}%</span>`)].filter(Boolean).join('');
+  const card = k => { const d = ENEMY[k], W = Object.entries(wild[k] || {}).sort((a, b) => b[1] - a[1]).map(([n]) => n), G = deep[k] || [];
+    const where = [...G.map(([n, w, lv]) => `<li><b>${esc(n)}</b>${w ? `: ${esc(w)}` : ''}${lv > 1 ? ` <small>(level ${lv}+)</small>` : ''}</li>`),
+      ...(W.length ? [`<li>${W.slice(0, 5).map((n, i) => i ? esc(n) : `<b>${esc(n)}</b>`).join(', ')}${W.length > 5 ? ` and ${W.length - 5} more place${W.length > 6 ? 's' : ''}` : ''}</li>`] : [])].join('');
+    return `<article class="gear beast" id="e-${k}"><div class="gi">${img(`/img/bestiary/${k}.webp`)}</div><div class="gb">
+      <h3>${esc(d.name)}</h3><div class="can">${tags(d)}</div>${ENEMY_SKILL[k] ? `<p class="esk"><b>${esc(ENEMY_SKILL[k].n)}</b>: ${esc(ENEMY_SKILL[k].txt)}</p>` : ''}<p class="who">Where to find it</p><ul class="where">${where}</ul></div></article>`; };
+  const grp = (title, ks) => ks.length ? `<h3 class="sub">${title}</h3><div class="ggrid">${ks.map(card).join('')}</div>` : '';
+  const dgOnly = k => !wild[k] && deep[k], inDg = n => k => dgOnly(k) && deep[k][0][0] === n;
+  sec('bestiary', 'Enemies', 'Enemies and where to find them', 'Out in the wilds creatures leave you alone until you strike one; then its pack joins in. They grow to your level, so anywhere is worth a fight. In the dungeons they attack on sight. The first place named is where you find most of them. Each has a skill of its own: a red shape on the ground warns you first, so step or roll out of it. A stun or a freeze lasts a second or so, and you can drink a potion through it.',
+    grp('The wilds', order.filter(k => wild[k])) + Object.values(DUNGEONS).map(D => grp(esc(D.name) + ` <small>· its door ${D.mouth ? 'in ' + esc(place(D.mouth.x, D.mouth.z)) : 'in the wilds'}${D.minLevel > 1 ? ` · level ${D.minLevel}+` : ''}</small>`, order.filter(inDg(D.name)))).join(''));
 }
 
 // ---- 8. tips: loot filter, bag, quest items

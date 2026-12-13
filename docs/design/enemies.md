@@ -64,6 +64,16 @@ Speeds are in m/s. The player moves at 4.4 m/s (before boots and passives), so a
 - **Bears:** a bear that spots you rears up and roars, standing its ground for a moment, then charges. The roar is a visible warning and a window to back off.
 - **Balance check:** a simulated fresh level-1 warrior or archer clears the gate camp with about 58% life left, drinking potions below 35% life (20 runs each, both classes 20/20).
 - **Models:** the wolf and bear are **Meshy models** (approved 12 Nov 2026), rigged and animated by `tools/blender_creature.py`, which fits our four-legged skeleton to them (`npm run creatures` rebuilds them from the Meshy bodies in `assets/raw/`; `STANDIN=1 npm run creatures` builds the sculpted stand-ins instead). The script's own stand-ins are with a four-legged skeleton and clips (idle, walk, gallop, lunge bite or paw swipe, hit, death rolling onto the side, and a rear-up roar for bears). Variants are size and coat-colour changes of these two: black wolf, dire wolf (×1.38), white pack leader (×1.52), black bear, grey cave bear (×1.32). They're stand-ins until the Meshy models (`assets/meshy-month1.md`), which will reuse this skeleton and animation code.
+- **Goblins and the restless dead (9 Dec 2026, the user: goblins round the ponds and lakes, skeletons round the graveyard; Blender while Meshy has no credits):** two new kinds of creature with Blender-made bodies on the bandit's Meshy skeleton, so they play its six clips (`tools/blender_rebody.py`: each part fixed to one bone, one material and a 768 x 512 atlas painted in the script, a glow map for the eyes; about 5,300 and 6,400 triangles, 440 and 490 KB). They carry their own spiked club and rusted sword (`UNARMED` in `src/render/models.js`).
+  - **Goblin** (42 life, quick, weak blows) and **Goblin Boss** (elite, the goblin at 1.25x, browner): the wolf packs by Stillmere (levels 3–5) and at the Black Mire's edge (9–10) are goblin bands now, and a new band of four with a boss stands on Haldane Pond's north bank (9–11).
+  - **Restless Dead** (72 life, slow, 25% poison resistance) and **Grave Knight** (elite, 270 life, 15% frost resistance too, the skeleton at 1.12x, greyer): six of them and the knight among the graves (levels 10–13).
+  - **More of them (9 Dec 2026, the user: cover more area):** wolf and bandit packs turned over whole, with their levels: skeletons on the old battlefield (the bandits there, levels 12–14, with a Grave Knight, and blighted wolves, 8–10), at the ruined shrine (plus two), in the burned hamlet (3–5, a Grave Knight) and a new three by the gibbet (8–10); goblins at the ruined mill on the Mill Beck (3–4, a Goblin Boss), at the ford (4–6) and more round the Black Mire (9–11, a boss). 32 goblins and 38 of the dead in all; the map's creature count is unchanged apart from the new bands (755). `npm run perf` town 1.96 ms; at the battlefield 2.34, the hamlet 2.42 ms.
+  - **Bone Warden (9 Dec 2026, the user: "use this model for some of the skeletons to add variation"):** the user's own Meshy skeleton warrior with a helmet, a round wooden shield and a sword (`~/Downloads/Meshy_AI_Emberclaw_Scorpion_20261106_texture.blend`, 2 million triangles, no rig), cut to 9,000 triangles and fitted to the bandit's skeleton by `tools/blender_fit_humanoid.py`: its joints are given by hand, every piece of the mesh is weighted to its two nearest bones (the shield to the left hand, the sword to the right, whole connected pieces; the forearms kept off the cloth at the hips), then bent into the bandit's rest pose, so it plays the bandit's six clips with no Meshy credits. `public/models/skeleton_warden.glb`, 1.26 MB with WebP textures. `skeleton_warden`: 108 life, 6–9 damage, slower (1.3), 62 xp, 25% poison resistance; every third skeleton in each pack is one (12 of the 35), and the bounty board can post "Wardens of the Barrow".
+  - **Grave Knight body and the Hollow Wraith (9 Dec 2026, the user: models from the Meshy community, "do All don't include the spider"):** the Grave Knight, a stand-in until now, wears the community's armoured "Skeleton Warrior" (shield in the left hand, sword in the right). The **Hollow Wraith** (`wraith`) is a new undead: a hooded, robed reaper, 80 life, quick (1.75), half-resistant to poison and a little to frost, one in each skeleton pack (11 in all), with a Brother Aldous cull contract. Both are fitted to the bandit's rig by `tools/blender_fit_humanoid.py` (one config per model; the wraith's robe follows the hips). A pale ghoul was tried and dropped: its deep crouch couldn't be fitted to the upright rig without its rags tearing.
+  - **Seven more community bodies (9 Dec 2026, the user: "Do all seven"; Meshy community, CC0, fitted by `tools/blender_fit_humanoid.py`):** the Hollow Cultist (a hooded torchbearer with a sickle), the Pale Cultists and the Pale Herald (a faceless white-robed priest with a staff; the Herald bigger, glowing faintly violet), the Hollow Brute (an armoured ogre with a great club), Warlord Brannoc (skull-forged black armour, a cloak, an axe at his belt) and the Rime Caster (a hooded wanderer with an ice staff and a pack) no longer wear a tinted bandit. Two new undead take a skeleton's place in the packs, so the packs stay the same size: the **Rotting Dead** (`zombie`: 96 life, slow, half-resistant to poison) in the burned hamlet, on the battlefield and in the graveyard; the **Bone Archer** (`skeleton_archer`: 52 life) in the other skeleton packs, keeping its distance and shooting arrows along a red line like the Rime Caster (`tickCaster`; an arrow doesn't chill). Brother Aldous posts cull contracts for both.
+  - **The Candlewarden (9 Dec 2026, the user: "add this as a boss on the first map somewhere"; the Meshy community's "Candle Guardian Wraith", decimated to 12,000 triangles and fitted by `tools/blender_fit_humanoid.py` with its scythe in its right hand, 2.7 m, its violet flames glowing):** the first boss out in the wilds rather than in a dungeon. It keeps the **ruined shrine** (116, −86) with the shrine's skeletons round it. `candle_wraith` in `shared/sim/common.js`: like the Hollow King in life and blows, scales to whoever it fights (two levels up; `scaleTo` no longer skips bosses outside dungeons), drops a boss's loot, and comes back **15 minutes** after it falls (`respawn` on the creature, instead of the usual 5). Its fight (`tickCandle`, numbers in `CANDLE`): a **red ring round itself** and then the scythe sweeping it (180 %); **candles lit under you and either side**, red circles that burst 1.3 s later (120 %); and **three Hollow Wraiths** called at two thirds and one third of its life (temporary, gone if nobody fights them). On the world map it shows as undead; in the guide under the ruined shrine.
+    - **The Bone Archer aims at you (9 Dec 2026, the user: "shoot in many directions … target the player … bigger range"):** no red line any more. It turns with you while it draws (0.4 s) and looses where you're heading, leading you by up to 0.6 s, so it hits you walking in a circle round it. Zig-zag to make it miss: in a headless test it hit a still or circling target with 8 of 8 arrows and a strafing one with about half. It shoots from up to 15.5 m (9.5 m before; `ARROW` in `shared/sim/common.js`: arrows at 20 m/s, 17 m flight, backs off inside 5.5 m). The Rime Caster still aims along its red line.
+  - Bounty contracts for both (`shared/bounty.js`; Brother Aldous posts the dead), their own icons on the world map (a long-eared head, a skull), and pictures in the map editor. Stand-ins until Meshy models can be made.
 - **Archer weapons (14 Nov 2026):** all five bow tiers and crossbow tiers 1–4 are Meshy models fitted by `tools/blender_meshy_items.py` (the Siege Crossbow, tier 5, is still code-built). Notes and credits in `assets/meshy-month1.md`.
 - **Fight motion** (13 Nov 2026; `modelCharacter` in `src/render/models.js`): laid over the clips for every creature model. While it fights (server state `fight`) a creature crouches, leans in, shifts its weight and plays its idle faster; each attack rocks back, lunges forward (about a fifth of its height for men, more for beasts) and recovers; each hit knocks it back a little. It's maths on the body's position and rotation: no new clips or allocations.
 
@@ -101,6 +111,49 @@ Scaling with level (`ENEMY_GROW` in `shared/sim/common.js`; lowered 18 Nov 2026,
 - **Still the case:** wild packs of three or four are quick for any archer; gear four levels behind is punished in the dungeons (that's where upgrades pay); Legendary gear still makes short work of everything (bosses in 6-20 s). `npm run check:rift`, `check:glacier`, `check:quests` and `check:skills` pass.
 
 Enemies respawn 20 s after death, with a new level rolled within their range.
+
+### 4.7b Enemy skills (10 Dec 2026, the user: "the enemies should have some skills that they use during the fight. They should be able to stun the player, freeze, flame, knock etc depending on the enemy")
+
+Every kind has one skill of its own (`ENEMY_SKILL` in `shared/sim/common.js`, cast by `tickSkill` in `shared/sim/enemy-skills.js`, called from `tickEnemy` before a boss's own fight). Each one shows a **red shape on the ground first** for 0.6–1.1 s (a circle, a ring round the creature, a fan, or a line), then lands. Stepping or rolling out of it dodges it. A player is never the target of two skills within the warning plus 0.8 s, so a pack takes turns. A creature stunned or frozen mid-warning loses the skill. Normal creatures cast every 8–14 s, elites 20 % sooner.
+
+| Creature | Skill | What it does |
+|---|---|---|
+| Bandit | Dirty Kick (fan) | throws you back 2.5 m |
+| Bandit Captain, Bone Warden | Shield Bash (fan) | stuns 1 s / 0.8 s |
+| Goblin | Firepot (circle at your feet) | sets you burning |
+| Goblin Boss, Warlord Brannoc | Leaping Smash / Leap Slam (it jumps onto the circle) | knocks you back and stuns 0.6 s / 1 s |
+| Restless Dead | Grasping Hands (circle) | slows you 50 % for 2 s |
+| Rotting Dead | Bile (a pool, 4 s) | poisons whoever stands in it, once a second |
+| Bone Archer | Pinning Shot (every third arrow) | slows you 40 % for 2 s |
+| Hollow Wraith, Shard Golem | Chilling Wail, Shard Burst (ring) | chills |
+| Grave Knight | Grave Cleave (line) | knocks you back and stuns 1.2 s |
+| Grey, Black and Cave Wolf | Lunge (it dashes along a line) | a bite from range |
+| Dire Wolf, Blighted Wolf, Frostfang Wolf | Hamstring, Blight Bite, Frost Bite (lunge) | slows; poisons; chills, and freezes 1 s if you were chilled already |
+| Pack Leader | Howl | its pack swings a third faster for 5 s |
+| Brown and Black Bear | Maul (fan) | throws you back 3 m |
+| Cave Bear, Stormhide Bear | Earthshaker, Thunderclap (ring) | stuns 1 s |
+| Ashen Bear | Ember Breath (fan) | sets you burning |
+| Hollow Cultist | Firebolt (a missile along a line) | sets you burning |
+| Hollow Brute | Bull Rush (lunge) | knocks you back and stuns 0.8 s |
+| Ice Golem, Rime Caster | Frost Stomp, Frost Nova (ring) | freezes 1.2 s / 1 s (the Caster up close; it still backs off when the nova isn't ready) |
+| Pale Cultist | Blink Strike (lunge) | chills |
+
+**Bosses** keep their own fights, and their blows now do more:
+- The Hollow King's slam stuns 0.8 s, and his charge throws you aside.
+- The Candlewarden's candles set you burning.
+- The Glacial Colossus's slam freezes 1 s, and the Bridge Warden's slam freezes 1 s where it throws you.
+
+**Balance** (a level-10 archer standing in a band of five for 30 s, four tries each, damage with the skills against without):
+
+| Band | Damage taken | Stunned or frozen |
+|---|---|---|
+| Bandits | −16 % (the kicks push you out of reach) | 3.9 s |
+| The dead | +7 % | 2.2 s |
+| Wolves | +16 % | 0 s |
+| Bears | +20 % (after toning their skills down from +37 %) | 3.2 s |
+| Golems | +15 % | 3.7 s |
+
+Tested by `npm run check:enemies` (`tools/check-enemy-skills.mjs`): every kind warns, then catches a player standing still with its status, and misses one who rolls out at the warning. Also the stun and freeze rules below, and that two creatures never cast at one player at once.
 
 ### 4.7a Rift Stones (14 Nov 2026; rules in `shared/rift.js`, the server's side in `Sim.placeStone` / `stoneWaves` / `stoneLoot`, the look in `src/render/rift.js`)
 

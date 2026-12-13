@@ -320,14 +320,35 @@ export class Effects {
   }
   // a boss about to hit an area: a red circle filling in until it lands (t seconds)
   warn(x, z, r, t) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.93, r, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.85, depthWrite: false }));
-    const fill = new THREE.Mesh(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xc81a10, transparent: true, opacity: 0.22, depthWrite: false }));
+    // (10 Dec 2026: one ring and one disc shape for every warning, scaled to r; creatures' skills made these far more common)
+    const W = this._warnGeo ||= { ring: new THREE.RingGeometry(0.93, 1, 56).rotateX(-Math.PI / 2), disc: new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2) };
+    const ring = new THREE.Mesh(W.ring, new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.85, depthWrite: false }));
+    const fill = new THREE.Mesh(W.disc, new THREE.MeshBasicMaterial({ color: 0xc81a10, transparent: true, opacity: 0.22, depthWrite: false }));
+    ring.userData.sharedGeo = fill.userData.sharedGeo = true; ring.scale.setScalar(r);
     const g = new THREE.Group(); g.add(ring, fill); g.position.set(x, 0.06, z); g.renderOrder = 3; this.scene.add(g);
-    this.transients.push({ obj: g, t: 0, dur: t, onUpdate: k => { fill.scale.setScalar(Math.max(0.01, k)); fill.material.opacity = 0.22 + 0.25 * k; ring.material.opacity = 0.6 + 0.3 * Math.sin(k * 30); } });
+    this.transients.push({ obj: g, t: 0, dur: t, onUpdate: k => { fill.scale.setScalar(Math.max(0.01, k) * r); fill.material.opacity = 0.22 + 0.25 * k; ring.material.opacity = 0.6 + 0.3 * Math.sin(k * 30); } });
+  }
+  // a creature's cone (10 Dec 2026; enemy-skills.js): a red fan from (x, z) towards a, r long, arc each side, filling in over t s.
+  // One fan shape per arc, shared (userData.sharedGeo), scaled to r
+  warnCone(x, z, a, r, arc, t) {
+    const geo = (this._fans ||= {})[arc] ||= new THREE.CircleGeometry(1, 28, Math.PI / 2 - arc, arc * 2).rotateX(-Math.PI / 2);
+    const mk = o => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xc81a10, transparent: true, opacity: o, depthWrite: false })); m.userData.sharedGeo = true; return m; };
+    const fill = mk(0.22), edge = mk(0.3), g = new THREE.Group(); edge.scale.setScalar(r); fill.scale.setScalar(0.01); g.add(edge, fill);
+    g.position.set(x, 0.06, z); g.rotation.y = a - Math.PI / 2; g.renderOrder = 3; this.scene.add(g);
+    this.transients.push({ obj: g, t: 0, dur: t, onUpdate: k => { fill.scale.setScalar(Math.max(0.01, k * r)); fill.material.opacity = 0.22 + 0.25 * k; edge.material.opacity = 0.22 + 0.12 * Math.sin(k * 30); } });
+  }
+  // lasting ground for dur s (a Rotting Dead's bile): a flat disc of col, one shared disc shape scaled to r, bubbling now and then
+  pool(x, z, r, dur, col) {
+    const geo = this._disc ||= new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2), c = new THREE.Color(col);
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false })); m.userData.sharedGeo = true;
+    m.position.set(x, 0.05, z); m.scale.setScalar(r); m.renderOrder = 2; this.scene.add(m); let acc = 0;
+    this.transients.push({ obj: m, t: 0, dur, onUpdate: (k, dt) => { m.material.opacity = 0.45 * Math.min(1, k * 8, (1 - k) * 5);
+      if ((acc += dt || 0.016) > 0.12) { acc = 0; const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * r; this.norm.spawn(x + Math.cos(a) * d, 0.1, z + Math.sin(a) * d, 0, R(0.3, 0.8), 0, R(0.6, 1), R(0.15, 0.3), R(0.3, 0.5), [c.r, c.g, c.b, 0.7], [c.r * 0.6, c.g * 0.6, c.b * 0.4, 0], 0, 1); } } });
   }
   // a charge about to come along a line
   warnLine(x1, z1, x2, z2, t) {
-    const L = Math.hypot(x2 - x1, z2 - z1), m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, L).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.3, depthWrite: false }));
+    const L = Math.hypot(x2 - x1, z2 - z1), m = new THREE.Mesh(this._lineGeo ||= new THREE.PlaneGeometry(1.6, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.3, depthWrite: false }));
+    m.userData.sharedGeo = true; m.scale.z = Math.max(0.01, L);   // (one shape, stretched to the line's length)
     m.position.set((x1 + x2) / 2, 0.06, (z1 + z2) / 2); m.rotation.y = Math.atan2(x2 - x1, z2 - z1); this.scene.add(m);
     this.transients.push({ obj: m, t: 0, dur: t + 0.6, onUpdate: k => { m.material.opacity = 0.18 + 0.2 * Math.abs(Math.sin(k * 14)); } });
   }

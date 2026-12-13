@@ -26,7 +26,7 @@ const LCOL = { buildings: '#9a7a52', props: '#d8b060', decor: '#7cae5a', chestSp
 // rough sizes of decoration on the ground (metres, before its own size `s`), for drawing and picking
 const DECOR_R = { tent: 2.2, campfire: 0.9, barrel: 0.45, crate: 0.5, cart: 1.4, wolf_den: 2.2, deer_carcass: 1.1, claw_tree: 1.6, fallen_log: 1.8, anvil: 0.5, bench: 0.8, berry_bush: 1.0 };
 const PREVIEW = new Set(['anvil', 'barrel', 'bench', 'campfire', 'cart', 'crate', 'tent', 'claw_tree', 'deer_carcass', 'fallen_log', 'wolf_den']);
-const kindPic = k => /wolf/.test(k) ? 'wolf_0_idle' : /bear/.test(k) ? 'bear_0_idle' : /bandit|captain|warlord|cultist|brute/.test(k) ? 'bandit' : /golem|colossus/.test(k) ? 'ice_golem' : null;
+const kindPic = k => /wolf/.test(k) ? 'wolf_0_idle' : /bear/.test(k) ? 'bear_0_idle' : /pale_cultist|pale_herald/.test(k) ? 'pale_cultist' : /rime_caster/.test(k) ? 'rime_caster' : /warlord|cultist|brute|zombie|skeleton_archer/.test(k) ? k.match(/warlord|cultist|brute|zombie|skeleton_archer/)[0] : /bandit|captain/.test(k) ? 'bandit' : /golem|colossus/.test(k) ? 'ice_golem' : /goblin/.test(k) ? 'goblin' : /skeleton_knight/.test(k) ? 'skeleton_knight' : /skeleton/.test(k) ? 'skeleton' : /wraith/.test(k) ? 'wraith' : null;
 const hue = s => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
 const r1 = v => Math.round(v * 10) / 10;
 

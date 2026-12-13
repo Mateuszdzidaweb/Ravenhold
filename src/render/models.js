@@ -174,7 +174,7 @@ const PH_MODELS = ['rock_moss_set_01', 'rock_moss_set_02', 'boulder_01', 'tree_s
   // outside the town and in the farmhouse (9 Dec 2026): big rocks, a standing-stone circle, the camp's fire pit and axe, the farm kitchen
   'namaqualand_boulder_02', 'namaqualand_boulders_01', 'rock_face_01', 'stone_fire_pit', 'wooden_axe_03', 'painted_wooden_table', 'painted_wooden_chair_01', 'wooden_bookshelf_worn',
   // round the lake, the pond and the bog (9 Dec 2026)
-  'dead_tree_trunk_02', 'dead_quiver_trunk', 'root_cluster_01', 'fern_02', 'namaqualand_boulder_05', 'dry_branches_medium_01'];
+  'moss_01', 'nettle_plant', 'dead_tree_trunk_02', 'dead_quiver_trunk', 'root_cluster_01', 'fern_02', 'namaqualand_boulder_05', 'dry_branches_medium_01'];
 
 // static prop instance (shares geometry/materials)
 export function propInstance(type, x, z, rotY = 0, scaleMul = 1) {
@@ -192,6 +192,7 @@ function worldScale(o, stop) { let s = 1; for (let p = o; p && p !== stop; p = p
 // (a tint can be [r, g, b] above 1 to lighten the base texture)
 const STAND_INS = {
   captain: ['bandit', 1.12, 0x8a7a70],
+  goblin_chief: ['goblin', 1.25, [0.78, 0.72, 0.62]],   // (9 Dec 2026: a bigger, browner goblin; the Grave Knight has its own body now)
   // first-map animals: two Blender-made bases, variants by size and coat colour
   wolf_black: ['wolf', 1.05, [0.42, 0.4, 0.4]],
   dire_wolf: ['wolf', 1.38, [0.62, 0.56, 0.5]],
@@ -203,11 +204,8 @@ const STAND_INS = {
   frost_wolf: ['wolf', 1.22, [1.55, 1.7, 1.85]],
   ash_bear: ['bear', 1.12, [0.26, 0.23, 0.22]],
   storm_bear: ['bear', 1.48, [0.5, 0.56, 0.7]],
-  warlord: ['bandit', 1.3, [0.55, 0.32, 0.3]],
   // the Hollow Deep (shared/dungeon.js): pale, blind-looking cave wolves, cultists in black and purple, and its master
   cave_wolf: ['wolf', 1.12, [0.78, 0.8, 0.9]],
-  cultist: ['bandit', 1.02, [0.62, 0.5, 0.72]],
-  brute: ['bandit', 1.42, [0.5, 0.42, 0.46]],
   hollow_king: ['bear', 2.1, [0.78, 0.66, 0.72]],
   // Frostfang Glacier (shared/glacier.js): one Meshy ice golem (14 Nov 2026) at three sizes: the shard golem small and
   // paler, the Glacial Colossus huge and deeper blue. If its file is missing, a bandit turned to ice stands in.
@@ -217,14 +215,13 @@ const STAND_INS = {
   // one, the Pale Herald and his cultists pale masked men (no Meshy credits: existing models, tinted)
   crystal_matron: ['ice_golem', 1.25, [1.25, 1.0, 1.55]],
   bridge_warden: ['ice_golem', 1.4, [0.62, 0.74, 1.0]],
-  pale_herald: ['bandit', 1.2, 'herald'],
-  pale_cultist: ['bandit', 1.0, 'pale'],   // 'pale': bone-white robes and mask, no texture; the Herald glows faintly violet
-  rime_caster: ['bandit', 1.0, 'ice'],   // milestone 4: a figure of rime that throws ice shards   // the Frozen Shrine's statues: warriors caught in the ice mid-swing
+  pale_herald: ['pale_cultist', 1.2, 'herald'],   // (9 Dec 2026) the Pale Cultists' own body (the Meshy community's white-robed priest), bigger, glowing faintly violet
+   // milestone 4: a figure of rime that throws ice shards   // the Frozen Shrine's statues: warriors caught in the ice mid-swing
   shard_golem: ['ice_golem', 0.62, [1.1, 1.2, 1.35]],
   frost_colossus: ['ice_golem', 1.9, [1.3, 1.4, 1.5]],   // paler, so he stands out on his hall's blue floor
 };
 // Meshy models that fight with their fists: no sabre in the right hand
-const UNARMED = new Set(['ice_golem', 'townswoman', 'labourer', 'townsman', 'smith', 'herbalist', 'harbourmaster', 'captain_hale', 'aldous', 'tanner', 'fenn', 'tamsin', 'corin', 'ysolde', 'bram', 'orla', 'jory']);   // no sword in the hand: the golems, the townsfolk, the quest people and vendors
+const UNARMED = new Set(['candle_wraith', 'ice_golem', 'townswoman', 'labourer', 'townsman', 'smith', 'herbalist', 'harbourmaster', 'captain_hale', 'aldous', 'tanner', 'fenn', 'tamsin', 'corin', 'ysolde', 'bram', 'orla', 'jory', 'goblin', 'skeleton', 'skeleton_warden', 'skeleton_knight', 'wraith', 'cultist', 'pale_cultist', 'brute', 'warlord', 'rime_caster', 'zombie', 'skeleton_archer', 'sentinel']);   // (goblin, skeleton, the warden, the knight, the wraith: they carry their own club and sword, 9 Dec 2026)   // no sword in the hand: the golems, the townsfolk, the quest people and vendors
 // what to use when a stand-in's own base isn't there either (the golem sizes before the Meshy golem exists)
 const STAND_BACKUP = { shard_golem: ['bandit', 0.95, 'ice'], frost_colossus: ['bandit', 2.4, 'ice'] };
 
@@ -233,7 +230,7 @@ export function modelCharacter(id, opts = {}) {
   let m = MODELS.characters[id], mul = 1, tint = null, baseId = id;
   if (!m && STAND_INS[id] && MODELS.characters[STAND_INS[id][0]]) { baseId = STAND_INS[id][0]; m = MODELS.characters[baseId]; mul = STAND_INS[id][1]; tint = STAND_INS[id][2]; }
   if (!m && STAND_BACKUP[id] && MODELS.characters[STAND_BACKUP[id][0]]) { baseId = STAND_BACKUP[id][0]; m = MODELS.characters[baseId]; mul = STAND_BACKUP[id][1]; tint = STAND_BACKUP[id][2]; }
-  const iceLook = tint === 'ice', paleLook = tint === 'pale' || tint === 'herald', tintC = tint == null || iceLook || paleLook ? null : Array.isArray(tint) ? new THREE.Color(...tint) : new THREE.Color(tint);
+  const iceLook = tint === 'ice', paleLook = tint === 'pale' || (tint === 'herald' && baseId === 'bandit'), tintC = tint == null || iceLook || paleLook || tint === 'herald' ? null : Array.isArray(tint) ? new THREE.Color(...tint) : new THREE.Color(tint);
   if (!m) return null;
   const root = new THREE.Group(); const body = cloneSkinned(m.gltf.scene);
   body.scale.setScalar(m.scale); root.scale.setScalar(mul); body.position.y = -m.minY * m.scale; body.rotation.y = m.yaw || 0; root.add(body);
@@ -241,6 +238,8 @@ export function modelCharacter(id, opts = {}) {
   body.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); if (tintC) o.material.color.multiply(tintC);
     if (iceLook) Object.assign(o.material, { map: null, roughness: 0.2, metalness: 0.1, flatShading: true }), o.material.color.set(0xa8d4ea), o.material.emissive?.set(0x163e58), o.material.needsUpdate = true;   // a figure of glacier ice (stand-in until the Meshy golem)
     if (paleLook) Object.assign(o.material, { map: null, roughness: 0.85, metalness: 0 }), o.material.color.set(tint === 'herald' ? 0xe4e0e8 : 0xcdc8be), o.material.emissive?.set(tint === 'herald' ? 0x3a1c58 : 0x000000), o.material.needsUpdate = true;   // the Pale King's servants
+    if (tint === 'herald' && !paleLook) o.material.emissive?.set(0x2a1240), o.material.needsUpdate = true;   // the Herald on the priest's own body: its texture kept, a faint violet glow
+    if ((baseId === 'sentinel' || baseId === 'candle_wraith') && o.material.map) Object.assign(o.material, { emissiveMap: o.material.map }), o.material.emissive.set(0xffffff), o.material.emissiveIntensity = baseId === 'sentinel' ? 0.55 : 0.8, o.material.needsUpdate = true;   // (9 Dec 2026) the Hooded Sentinel's blue-veined armour glows a little (its own texture lit: the black stays black)
     mats.push(o.material); o.frustumCulled = false; } });
   // clips that walk away from where they started (Meshy's carry walks: the hips travel forward through the clip and snap back
   // when it loops): the forward travel is taken out once per model, and the clip's own ground speed kept (m.inPlace, m/s), so

@@ -2,7 +2,7 @@
 // boss tunings, the safe zones, chat limits, elemental blows. Every part of the Sim (shared/sim/*.js) imports from here.
 import { baseZone } from '../dungeon.js';
 import { LEGENDARIES } from '../items.js';
-import { ACTIVE } from '../skills.js';
+import { ACTIVE, rankPower } from '../skills.js';
 import { ZONES } from '../world.js';
 
 
@@ -16,7 +16,7 @@ export const SRC_EL = { chain: 'lightning', fireburst: 'fire', thunder: 'lightni
 export const NO_PROC = new Set(['chain', 'fireburst', 'thunder', 'shatter', 'crystal', 'hail', 'holy', 'oath', 'shrapnel', 'thorns', 'overload']);   // (shrapnel, thorns: the passive tree's, 18 Nov 2026; overload: an Overload gem's discharge, 23 Nov 2026)
 export const ARROW_KINDS = new Set(['single', 'fork', 'cone', 'pierce', 'multishot', 'barrage']);
 // a skill's rank with the +skill levels from gear for its element (items.js: fireSkills, ...)
-export const rankOf = (p, s) => { const r = p.skills[s]; if (!r) return 0; const el = ACTIVE[s]?.el; return r + (el ? p.S?.elSkills?.[el] || 0 : 0); };
+export const rankOf = (p, s) => { const r = p.skills[s]; if (!r) return 0; const el = ACTIVE[s]?.el; return rankPower(r) + (el ? p.S?.elSkills?.[el] || 0 : 0); };   // a skill's power: its rank's (rankPower, shared/skills.js) and gear's "+1 to Fire skills"
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const INV_SIZE = 40;
@@ -34,6 +34,28 @@ export const SKILLS = { pistol: { name: 'Skill', cd: 6, range: 11, dmg: [38, 50]
 // roar: seconds a bear stands its ground roaring when it first spots you
 export const ENEMY = {
   bandit: { name: 'Bandit', hp: 60, dmg: [4, 7], speed: 1.6, atkRate: 1.6, xp: 35, aggro: 4, pack: true },
+  // the waters' goblins and the graveyard's dead (9 Dec 2026, the user: goblins round the ponds and lakes, skeletons round the
+  // graveyard; Blender bodies on the bandit's skeleton, tools/blender_rebody.py). Goblins: quick, fragile, in bands with a boss;
+  // the dead: slow, tough, never alone, poison does little to what has no blood
+  goblin: { name: 'Goblin', hp: 42, dmg: [3, 6], speed: 1.95, atkRate: 1.25, xp: 32, aggro: 5, reach: 1.45, hit: 0.3, pack: true },
+  goblin_chief: { name: 'Goblin Boss', hp: 150, dmg: [7, 11], speed: 1.8, atkRate: 1.5, xp: 110, aggro: 5.5, reach: 1.65, hit: 0.35, pack: true, elite: true },
+  skeleton: { name: 'Restless Dead', hp: 72, dmg: [5, 8], speed: 1.4, atkRate: 1.7, xp: 46, aggro: 6, reach: 1.75, hit: 0.4, pack: true, resist: { poison: 25 } },
+  // the warden (9 Dec 2026, the user's own Meshy skeleton with a round shield and a sword, fitted to the bandit's skeleton by
+  // tools/blender_fit_humanoid.py): about one in three of the dead, slower and sturdier behind its shield
+  skeleton_warden: { name: 'Bone Warden', hp: 108, dmg: [6, 9], speed: 1.3, atkRate: 1.85, xp: 62, aggro: 6, reach: 1.8, hit: 0.42, pack: true, resist: { poison: 25 } },
+  // the wraith (9 Dec 2026, a CC0 Meshy community model, "Tattered Hooded Skeletal Figure", fitted by tools/blender_fit_humanoid.py):
+  // one with each pack of the dead; quick and clawing, and hard to hurt with frost or poison
+  // (9 Dec 2026, the user: more enemy models from the Meshy community) two more undead: the rotting dead of the burned hamlet and the
+  // battlefield, slow and hard to put down; and bone archers in the skeletons' packs, keeping their distance like the Rime Caster (tickCaster)
+  zombie: { name: 'Rotting Dead', hp: 96, dmg: [6, 9], speed: 1.15, atkRate: 1.9, xp: 50, aggro: 5.5, reach: 1.7, hit: 0.45, pack: true, resist: { poison: 50 } },
+  // (9 Dec 2026, the user: the Meshy community's "Candle Guardian Wraith" as a boss on the first map) the Candlewarden, keeper of the
+  // ruined shrine's candles: a floating reaper with a violet-flamed scythe. A boss out in the wilds (no dungeon): it scales to your
+  // level like the creatures round it (two above), drops a boss's loot and comes back 15 minutes after it falls (respawn).
+  // Its fight (tickCandle, CANDLE): a reaping sweep round itself, candle flames under you, and wraiths called at 2/3 and 1/3 of its life
+  candle_wraith: { name: 'The Candlewarden', hp: 1500, dmg: [10, 16], speed: 1.7, atkRate: 1.7, xp: 650, aggro: 8, reach: 2.6, hit: 0.45, elite: true, boss: true, fire: 0.35, respawn: 900, resist: { poison: 50, fire: 25 } },
+  skeleton_archer: { name: 'Bone Archer', hp: 52, dmg: [5, 8], speed: 1.6, atkRate: 2.5, xp: 54, aggro: 12, reach: 15, hit: 0.3, pack: true, ranged: true, arrow: true, resist: { poison: 25 } },
+  wraith: { name: 'Hollow Wraith', hp: 80, dmg: [7, 10], speed: 1.75, atkRate: 1.5, xp: 58, aggro: 7, reach: 1.7, hit: 0.35, pack: true, resist: { poison: 50, frost: 20 } },
+  skeleton_knight: { name: 'Grave Knight', hp: 270, dmg: [11, 16], speed: 1.35, atkRate: 1.9, xp: 170, aggro: 6.5, reach: 1.9, hit: 0.45, pack: true, elite: true, resist: { poison: 25, frost: 15 } },
   captain: { name: 'Bandit Captain', hp: 150, dmg: [7, 11], speed: 1.5, atkRate: 1.8, xp: 110, aggro: 4.5, elite: true, pack: true },
   // first map: wolves hunt in packs, bears are alone and hit hard
   wolf: { name: 'Grey Wolf', hp: 36, dmg: [2, 5], speed: 2.1, atkRate: 1.4, xp: 28, aggro: 5, reach: 1.5, hit: 0.28, pack: true },
@@ -82,7 +104,8 @@ export const TP = { cast: 2.5, life: 900, ring: 3.2 };   // s to cast; s a porta
 export const inTownWalls = p => p.zone === 'tavern' || baseZone(p.zone) === 'home' || (p.zone === 'town' && p.x < 34.5 && Math.abs(p.z) < 34.5);
 // experience from kills (18 Nov 2026, the user: too much): 60% of what each creature gave before, at every level
 export const KILL_XP = 0.6;
-export const TREE_VERSION = 3;   // the passive tree's shape; a save from an older one has its points refunded (restore). 3: rebuilt bigger, 18 Nov 2026
+export const TREE_VERSION = 4;   // 4: the web around one medallion, 10 Dec 2026
+//   // the passive tree's shape; a save from an older one has its points refunded (restore). 3: rebuilt bigger, 18 Nov 2026
 export const SCALE_NEAR = 22;   // m: an idle creature takes the level of the nearest player this close (see scaleTo)
 // every creature has 10% less life than its table says (13 Nov 2026, with weapons 10% stronger: fights were too long)
 export const ENEMY_HP = 0.9;
@@ -105,7 +128,7 @@ export const WILD_GROW = { hp: 0.15, dmg: 0.15 }, WILD_ELITE_GROW = { hp: 0.45, 
 export const ENEMY_EASE = { hp: 0.88, dmg: 0.85 };
 // each boss's own fight (milestone 2): the method that runs its abilities while it fights; true = it acted this tick.
 // The Hollow King: slam, charge, calling its pack. The Glacial Colossus (milestone 3): three phases (COLOSSUS)
-export const BOSS_AI = { rime_caster: 'tickCaster', hollow_king: 'tickHollow', frost_colossus: 'tickColossus', crystal_matron: 'tickMatron', bridge_warden: 'tickWarden', pale_herald: 'tickHerald' };
+export const BOSS_AI = { candle_wraith: 'tickCandle', rime_caster: 'tickCaster', skeleton_archer: 'tickCaster', hollow_king: 'tickHollow', frost_colossus: 'tickColossus', crystal_matron: 'tickMatron', bridge_warden: 'tickWarden', pale_herald: 'tickHerald' };
 // the Glacial Colossus's fight (milestone 3, 14 Nov 2026): by his life, three phases.
 // 1 (100-60%): his slam, and icicles: red circles round you, the ice falls ICICLE_T later.
 // 2 (60-30%): ice armour (ARMOUR less damage) until he comes within ARMOUR_REACH of one of his hall's four burning braziers;
@@ -115,7 +138,56 @@ export const BOSS_AI = { rime_caster: 'tickCaster', hollow_king: 'tickHollow', f
 export const COLOSSUS = { ICICLE_T: 1.2, ICICLE_R: 1.7, ARMOUR: 0.7, ARMOUR_REACH: 2.6, ARMOUR_BACK: 20, WHITEOUT_EVERY: 25, WHITEOUT_T: 8, ENRAGE_T: 420, ENRAGE_DMG: 2.5, FAST: 0.7 };
 // the Rime Caster's ice shard (milestone 4): it aims for AIM s (a red line along the throw), then the shard flies at SPEED
 // m/s up to RANGE m, hitting the first player within R of it; a roll dodges it, walls stop it. It backs off inside BACK m
+// the Candlewarden's fight (tickCandle): SWEEP a red ring round itself, then the scythe sweeps it (mult x its blow); FLAMES candles
+// lit under you and either side, each bursting after t; WRAITHS called at 2/3 and 1/3 of its life (gone if left alone, like a rift's)
+export const CANDLE = { SWEEP: { cd: [7, 9], r: 4.5, t: 1.2, mult: 1.8 }, FLAMES: { cd: [6, 8], n: 3, r: 2.2, t: 1.3, spread: 3.2, mult: 1.2, range: 14 }, WRAITHS: 3 };
 export const RIME = { AIM: 0.45, SPEED: 10, RANGE: 11, R: 0.6, BACK: 4.5 };
+// the Bone Archer (9 Dec 2026, the user: "shoot in many directions, target the player, bigger range"): no red line; it turns with you while it draws
+// and looses where you're heading (LEAD seconds ahead at most), a faster arrow from further away
+// (10 Dec 2026, the user: "the enemies should have some skills that they use during the fight ... stun the player, freeze,
+// flame, knock etc depending on the enemy") Each kind's own skill, cast by tickSkill (shared/sim/enemy-skills.js): a telegraph
+// (a red shape on the ground for w s, the 'eskill' event) and then the blow, mult x its usual hit, and `on` for whoever it catches.
+// Rolling out (or being somewhere else) dodges it. Shapes: ring (round itself), circle (where you stood; leap: it jumps there),
+// cone (r m, arc: half its angle), line (len m, wd wide), lunge (a line it dashes along), bolt (a missile at you), pool (lasting
+// ground, dur s, its `on` once a second), howl (its pack swings faster, atk x their pace, for dur s), passive (nothing cast: a note
+// for the guide; the Bone Archer's every third arrow, dungeons.js throwShard). cd [min, max] s (elites 20% sooner); range: the
+// farthest (min: the nearest) it casts from. A player is never caught by two skills within PLAYER_CC... see tickSkill (eskT).
+// on: stun s, frz s, frzChilled (freezes you 1 s if you were chilled already), chill [slow, s], ign / psn (x the blow, burned over
+// 3 s / poisoned over 4 s), knock m. txt: the guide's line
+export const ENEMY_SKILL = {
+  bandit: { n: 'Dirty Kick', sh: 'cone', cd: [9, 13], range: 2.2, w: 0.7, r: 2.6, arc: 0.8, mult: 1.1, on: { knock: 2.5 }, el: 'kick', txt: 'a kick that throws you back' },
+  captain: { n: 'Shield Bash', sh: 'cone', cd: [7, 10], range: 2.4, w: 0.8, r: 2.8, arc: 0.7, mult: 1.4, on: { stun: 1 }, el: 'slam', txt: 'a shield bash that stuns' },
+  goblin: { n: 'Firepot', sh: 'circle', cd: [9, 13], range: 9, w: 1.0, r: 1.8, mult: 0.9, on: { ign: 0.8 }, el: 'fire', txt: 'throws a firepot that sets you burning' },
+  goblin_chief: { n: 'Leaping Smash', sh: 'circle', leap: 1, cd: [8, 11], range: 8, min: 2.5, w: 0.9, r: 2.4, mult: 1.5, on: { knock: 2.5, stun: 0.6 }, el: 'slam', txt: 'leaps onto you, knocking you back and stunning' },
+  skeleton: { n: 'Grasping Hands', sh: 'circle', cd: [10, 14], range: 8, w: 0.9, r: 2, mult: 0.6, on: { chill: [0.5, 2] }, el: 'grasp', txt: 'hands from the ground that slow you' },
+  skeleton_warden: { n: 'Shield Bash', sh: 'cone', cd: [8, 11], range: 2.3, w: 0.75, r: 2.6, arc: 0.7, mult: 1.3, on: { stun: 0.8 }, el: 'slam', txt: 'a shield bash that stuns' },
+  zombie: { n: 'Bile', sh: 'pool', cd: [10, 14], range: 6, w: 0.9, r: 2.2, dur: 4, mult: 0.8, on: { psn: 0.5 }, el: 'poison', txt: 'spews a pool of bile that poisons' },
+  skeleton_archer: { n: 'Pinning Shot', sh: 'passive', txt: 'every third arrow pins you, slowing you' },
+  wraith: { n: 'Chilling Wail', sh: 'ring', cd: [9, 12], range: 3, w: 0.8, r: 3.5, mult: 0.8, on: { chill: [0.45, 2.5] }, el: 'frost', txt: 'a wail that chills everything round it' },
+  skeleton_knight: { n: 'Grave Cleave', sh: 'line', cd: [7, 10], range: 4.5, w: 0.9, len: 5.5, wd: 1.4, mult: 1.7, on: { knock: 2, stun: 1.2 }, el: 'slam', txt: 'a cleave that knocks you back and stuns' },
+  wolf: { n: 'Lunge', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.2, on: {}, el: 'bite', txt: 'lunges at you from a distance' },
+  wolf_black: { n: 'Lunge', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.2, on: {}, el: 'bite', txt: 'lunges at you from a distance' },
+  cave_wolf: { n: 'Lunge', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.2, on: {}, el: 'bite', txt: 'lunges at you from a distance' },
+  dire_wolf: { n: 'Hamstring', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.2, on: { chill: [0.4, 2] }, el: 'bite', txt: 'a lunge that bites at your legs, slowing you' },
+  pack_leader: { n: 'Howl', sh: 'howl', cd: [14, 18], range: 10, w: 0.8, r: 10, dur: 5, atk: 0.65, txt: 'howls: its pack bites faster for a while' },
+  bear: { n: 'Maul', sh: 'cone', cd: [8, 11], range: 2.6, w: 0.8, r: 3, arc: 0.9, mult: 1.2, on: { knock: 3 }, el: 'slam', txt: 'a swipe that throws you back' },
+  bear_black: { n: 'Maul', sh: 'cone', cd: [8, 11], range: 2.6, w: 0.8, r: 3, arc: 0.9, mult: 1.2, on: { knock: 3 }, el: 'slam', txt: 'a swipe that throws you back' },
+  cave_bear: { n: 'Earthshaker', sh: 'ring', cd: [8, 11], range: 3.5, w: 1.0, r: 4, mult: 1.3, on: { stun: 1 }, el: 'slam', txt: 'slams the ground round it, stunning' },
+  blight_wolf: { n: 'Blight Bite', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.1, on: { psn: 0.8 }, el: 'poison', txt: 'a lunging bite that poisons' },
+  frost_wolf: { n: 'Frost Bite', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.1, on: { frzChilled: 1, chill: [0.4, 2] }, el: 'frost', txt: 'a lunging bite that chills, and freezes you if you are chilled already' },
+  ash_bear: { n: 'Ember Breath', sh: 'cone', cd: [8, 11], range: 4, w: 0.9, r: 4.5, arc: 0.5, mult: 1.0, on: { ign: 0.8 }, el: 'fire', txt: 'breathes embers that set you burning' },
+  storm_bear: { n: 'Thunderclap', sh: 'ring', cd: [8, 11], range: 3.5, w: 1.0, r: 4.2, mult: 1.3, on: { stun: 1 }, el: 'storm', txt: 'a clap of thunder round it that stuns' },
+  cultist: { n: 'Firebolt', sh: 'bolt', cd: [6, 9], range: 10, min: 3, w: 0.6, speed: 14, mult: 1.2, on: { ign: 0.7 }, el: 'fire', txt: 'throws a firebolt that sets you burning' },
+  brute: { n: 'Bull Rush', sh: 'lunge', cd: [9, 12], range: 8, min: 3, w: 0.9, len: 7, wd: 1.6, mult: 1.6, on: { knock: 3, stun: 0.8 }, el: 'slam', txt: 'charges, knocking you back and stunning' },
+  shard_golem: { n: 'Shard Burst', sh: 'ring', cd: [8, 11], range: 2.8, w: 0.8, r: 3.2, mult: 0.9, on: { chill: [0.4, 2] }, el: 'frost', txt: 'bursts into ice shards that chill' },
+  ice_golem: { n: 'Frost Stomp', sh: 'ring', cd: [9, 12], range: 3, w: 1.1, r: 3.6, mult: 1.3, on: { frz: 1.2 }, el: 'nova', txt: 'stomps, freezing everything round it' },
+  rime_caster: { n: 'Frost Nova', sh: 'ring', cd: [9, 12], range: 3.2, w: 0.9, r: 3.5, mult: 1.0, on: { frz: 1 }, el: 'nova', txt: 'throws ice shards; up close, a nova that freezes' },
+  pale_cultist: { n: 'Blink Strike', sh: 'lunge', cd: [8, 11], range: 7, min: 2.5, w: 0.6, len: 7, wd: 1.1, mult: 1.2, on: { chill: [0.4, 2] }, el: 'frost', txt: 'darts at you, chilling' },
+  warlord: { n: 'Leap Slam', sh: 'circle', leap: 1, cd: [8, 11], range: 9, min: 2.5, w: 1.0, r: 2.8, mult: 1.6, on: { knock: 2.5, stun: 1 }, el: 'slam', txt: 'leaps onto you, knocking you back and stunning' },
+};
+// a creature's stun or freeze on a player (combat.js stun/freeze): at most stun / frz s, then immune s before the next
+export const PLAYER_CC = { stun: 1.2, frz: 1.5, immune: 3 };
+export const ARROW = { AIM: 0.4, SPEED: 20, RANGE: 17, R: 0.6, BACK: 5.5, LEAD: 0.6 };
 // each boss's own named Legendary (shared/items.js LEGENDARIES, `boss`): how often it drops; and the first clear's bonus
 export const BOSS_LEG_CHANCE = { mini: 0.1, boss: 0.15 }, FIRST_CLEAR_XP = 3000;
 export const MATRON_SHIELD = 0.85;   // how much less damage the Crystal Matron takes while any of her pillars stands

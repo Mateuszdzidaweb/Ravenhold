@@ -23,7 +23,8 @@ addEventListener('keydown', e => { if (e.key === 'Alt') { lootAll = true; e.prev
 addEventListener('keyup', e => { if (e.key === 'Alt') lootAll = false; });
 addEventListener('blur', () => { lootAll = false; });
 const gemOf = b => b?.startsWith('gem_') ? GEMS[b.slice(4)] : null;   // a skill gem's kind, from its base (shared/gems.js)
-const isGearLoot = l => !!l.b && !STONES[l.b] && !gemOf(l.b) && !SOCKETS[l.b] && l.b !== 'hp_potion' && l.b !== 'mp_potion';
+const bookOf = b => b?.startsWith('book_') ? b.slice(5) : null;   // the skill a skill book teaches (shared/books.js)
+const isGearLoot = l => !!l.b && !STONES[l.b] && !gemOf(l.b) && !SOCKETS[l.b] && !bookOf(l.b) && l.b !== 'hp_potion' && l.b !== 'mp_potion';
 export const lootShown = v => !v.gear || lootAll || v.r >= lootMin;
 // treasure chests (shared/chests.js, src/render/chests.js): the server sends the whole list when it changes
 export const chestViews = new Map();
@@ -51,6 +52,7 @@ const gemMats = b => GEMM.kinds[b] ||= { mat: new THREE.MeshStandardMaterial({ c
   beam: new THREE.MeshBasicMaterial({ color: new THREE.Color(gemOf(b).col), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }) };
 const socketMats = b => GEMM.kinds[b] ||= { mat: new THREE.MeshStandardMaterial({ color: 0x4a4a52, emissive: SOCKETS[b].glow, emissiveIntensity: 0.35, roughness: 0.6, flatShading: true }),
   beam: new THREE.MeshBasicMaterial({ color: new THREE.Color(SOCKETS[b].col), transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }) };
+const BOOKM = { geo: new THREE.BoxGeometry(1, 1, 1), cover: new THREE.MeshStandardMaterial({ color: 0x5a1e16, roughness: 0.75, emissive: 0x3a1a04, emissiveIntensity: 0.5 }), pages: new THREE.MeshStandardMaterial({ color: 0xd8c8a0, roughness: 0.9 }) };
 const stoneMats = k => STONEM.kinds[k] ||= { mat: new THREE.MeshStandardMaterial({ color: 0x3a3644, emissive: STONES[k]?.glow ?? 0x7a4cff, emissiveIntensity: 0.6, roughness: 0.7, flatShading: true }),
   beam: new THREE.MeshBasicMaterial({ color: new THREE.Color(STONES[k]?.col || '#b48cff'), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }) };
 // a ring on the ground (19 Nov 2026): a small band and its stone in the rarity's colour; one geometry each for every ring
@@ -72,6 +74,7 @@ function lootMesh(l) {
   if (STONES[l.b]) { const M = stoneMats(l.b), s = new THREE.Mesh(STONEM.geo, M.mat); s.scale.set(1.2, 0.75, 1); s.position.y = 0.08; s.castShadow = true; const b = new THREE.Mesh(QI.beam, M.beam); b.position.y = 1.3; g.add(s, b); return g; }
   if (gemOf(l.b)) { const M = gemMats(l.b), s = new THREE.Mesh(GEMM.geo, M.mat); s.userData.sharedGeo = true; s.position.y = 0.22; s.rotation.y = Math.random() * 3; s.castShadow = true; const b = new THREE.Mesh(QI.beam, M.beam); b.position.y = 1.3; g.add(s, b); return g; }   // a skill gem: a glowing cut gem in its colour, in a beam of it
   if (SOCKETS[l.b]) { const M = socketMats(l.b), s = new THREE.Mesh(STONEM.geo, M.mat); s.scale.set(1.1, 0.7, 1.1); s.position.y = 0.08; s.castShadow = true; const b = new THREE.Mesh(QI.beam, M.beam); b.position.y = 1.3; g.add(s, b); return g; }   // a gem socket: a pale stone
+  if (bookOf(l.b)) { const c = new THREE.Mesh(BOOKM.geo, BOOKM.cover), pg = new THREE.Mesh(BOOKM.geo, BOOKM.pages), b = new THREE.Mesh(QI.beam, QI.glow); c.scale.set(0.34, 0.1, 0.44); c.position.y = 0.07; pg.scale.set(0.32, 0.07, 0.42); pg.position.set(0.02, 0.07, 0.015); c.castShadow = true; b.position.y = 1.3; g.add(c, pg, b); g.rotation.y = Math.random() * 6; return g; }   // a skill book: a leather cover, pages, a gold beam
   if (l.m === 'gstone') { const s = new THREE.Mesh(RUNE.geo, MATM.gstone); s.userData.sharedGeo = true; s.scale.set(0.8, 1.3, 0.8); s.position.y = 0.3; const b = new THREE.Mesh(QI.beam, QI.glow); b.position.y = 1.3; g.add(s, b); return g; }   // a Golden Stone: a glowing gold crystal in a beam
   if (l.m) { for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(MATM.box, MATM.scrap); c.position.set((Math.random() - 0.5) * 0.25, 0.03 + (i > 2 ? 0.05 : 0), (Math.random() - 0.5) * 0.25); c.rotation.y = Math.random() * 3; c.castShadow = true; g.add(c); } return g; }   // Iron Scrap: a few bits of metal
   if (l.qi === 'Frost Rune') { const r = new THREE.Mesh(RUNE.geo, RUNE.mat); r.scale.y = 1.5; r.position.y = 0.45; const b = new THREE.Mesh(QI.beam, RUNE.beam); b.position.y = 1.3; g.add(r, b); return g; }   // a Frost Rune: a glowing blue stone in a beam
@@ -102,7 +105,7 @@ export function syncLoot(list) {
     seen.add(l.id); if (lootViews.has(l.id)) continue;
     const mesh = lootMesh(l); mesh.position.set(l.x, 0, l.z); game.scene.add(mesh);
     const el = document.createElement('div'); el.className = l.qi ? 'loot qitem' : l.m ? 'loot mat ' + l.m : 'loot r' + (l.g ? 0 : l.r);
-    el.style.color = l.qi === 'Frost Rune' ? '#9fdcff' : l.qi ? '#ffd27a' : l.g ? '#f2d24a' : l.m ? MATS[l.m].col : STONES[l.b] ? STONES[l.b].col : gemOf(l.b) ? gemOf(l.b).col : SOCKETS[l.b] ? SOCKETS[l.b].col : RARITY[l.r].color; el.textContent = l.qi ? `◆ ${l.qi}` : l.g ? `${l.g} Gold` : l.m ? `${MATS[l.m].name} ×${l.mn}` : (l.q > 1 ? `${l.n} ×${l.q}` : l.n);
+    el.style.color = l.qi === 'Frost Rune' ? '#9fdcff' : l.qi ? '#ffd27a' : l.g ? '#f2d24a' : l.m ? MATS[l.m].col : STONES[l.b] ? STONES[l.b].col : gemOf(l.b) ? gemOf(l.b).col : SOCKETS[l.b] ? SOCKETS[l.b].col : bookOf(l.b) ? '#ffcf7a' : RARITY[l.r].color; el.textContent = l.qi ? `◆ ${l.qi}` : l.g ? `${l.g} Gold` : l.m ? `${MATS[l.m].name} ×${l.mn}` : (l.q > 1 ? `${l.n} ×${l.q}` : l.n);
     el.onclick = ev => { ev.stopPropagation(); game.net?.send({ t: 'pickup', id: l.id }); };
     el.onpointerdown = ev => ev.stopPropagation();
     game.$('labels').appendChild(el);

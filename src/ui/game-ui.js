@@ -3,10 +3,11 @@
 import { beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats, STONES, STONE_STACK, isStack, stoneFits, randomAffixes, STASH_SIZE, STASH_TABS, STASH_TAB_COST, canStash, affixTier, TIER_COL, RES_CAP } from '../../shared/items.js';
 import { BOUNTY, contractText } from '../../shared/bounty.js';
 import { SLOTS, RARITY, BASES, POTIONS, isJewel, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, AFFIXES, itemQuality, qualityTier, canReroll, rerollCost, openAffixSlots } from '../../shared/items.js';
-import { ATTR, armourDR, BRANCHES, TREE_TIP, CLASSES, ACTIVE, STAMINA, MAX_RANK, maxRank, rankReq, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, WAYS, pathEls, pathName, ROOT_SKILL, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
+import { ATTR, armourDR, REGIONS, ALL_REGIONS, TREE_W, TREE_H, MEDALLION, ATTR_PICK, routeTo, canRefund, refundCost, nodeStats, CLASSES, ACTIVE, STAMINA, maxRank, rankReq, rankPower, rankName, POINT_RANKS, M_RANK, P_RANK, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, WAYS, pathEls, pathName, ROOT_SKILL, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
 import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
 import { GEMS, SOCKETS, GRADES, DEV_PRICE, FAM_NAME, FAM_MANY, devStock, gemDescFor, gemFam, gemFits, gemId, gemLive, gemWhere, isGem, isSocketItem, gemDesc, gemGradeName, gemMods, liveGems, NO_GEMS } from '../../shared/gems.js';
 import { VENDORS } from '../../shared/world.js';
+import { BOOK_STACK, bookChance, bookCount, bookSkill, bookStock } from '../../shared/books.js';
 import { createPreview } from '../render/preview.js';
 import { itemIconUrl } from '../render/item-models.js';
 import { legendIconUrl } from '../../shared/item-icons.js';
@@ -16,6 +17,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 
 // ---------------------------------------------------------------- icons (inline SVG)
+const BOOK_COL = '#ffcf7a';   // a skill book's name
 const ICON = {
   sword1: '<path d="M12 40 L34 14 L38 10 L36 16 L14 42Z" fill="#cfd4da" stroke="#222"/><path d="M10 34 L18 42" stroke="#b08a3a" stroke-width="4"/><path d="M8 44 L13 39" stroke="#5a3a22" stroke-width="5"/>',
   sword2: '<path d="M10 42 L36 10 L41 6 L39 12 L13 44Z" fill="#cfd4da" stroke="#222"/><path d="M6 32 L20 46" stroke="#b08a3a" stroke-width="5"/><path d="M4 47 L11 40" stroke="#5a3a22" stroke-width="6"/>',
@@ -277,8 +279,10 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   const itemTipHtml = (it, mode, cmp = true) => {
     const R = RARITY[it.rarity], me = S.me, B = BASES[it.base], SET = it.set && SETS[it.set];
     const GEM = isGem(it) ? GEMS[gemId(it)] : null, SOCK = isSocketItem(it) ? SOCKETS[it.base] : null;   // skill gems and gem sockets (shared/gems.js)
-    let h = `<div class="tn" style="color:${it.slot === 'stone' ? STONES[it.base]?.col : GEM ? GEM.col : SOCK ? SOCK.col : SET ? SET.color : R.color}">${esc(itemName(it))}${GEM ? ` · Grade ${gemGradeName(it)}` : ''}${it.qty > 1 ? ` ×${it.qty}` : ''}</div><div class="tr">${it.slot === 'potion' ? 'Potion' : it.slot === 'stone' ? `Crafting stone · stacks up to ${STONE_STACK}` : GEM ? `${gemLive(gemId(it)) ? '' : 'Set aside for now, it does nothing · '}${GEM.fam ? `${FAM_NAME[GEM.fam]}${FAM_MANY.has(GEM.fam) ? '' : ' · one per skill'} · ${gemWhere(gemId(it))}` : 'Skill gem · goes into a skill\'s socket'}` : SOCK ? 'Gem socket · stacks' : `${SET ? 'Set' : R.name} ${B?.label || ''}`}</div>`;
+    const BOOK = bookSkill(it);   // a skill book (shared/books.js)
+    let h = `<div class="tn" style="color:${it.slot === 'stone' ? STONES[it.base]?.col : GEM ? GEM.col : SOCK ? SOCK.col : BOOK ? BOOK_COL : SET ? SET.color : R.color}">${esc(itemName(it))}${GEM ? ` · Grade ${gemGradeName(it)}` : ''}${it.qty > 1 ? ` ×${it.qty}` : ''}</div><div class="tr">${it.slot === 'potion' ? 'Potion' : it.slot === 'stone' ? `Crafting stone · stacks up to ${STONE_STACK}` : GEM ? `${gemLive(gemId(it)) ? '' : 'Set aside for now, it does nothing · '}${GEM.fam ? `${FAM_NAME[GEM.fam]}${FAM_MANY.has(GEM.fam) ? '' : ' · one per skill'} · ${gemWhere(gemId(it))}` : 'Skill gem · goes into a skill\'s socket'}` : SOCK ? 'Gem socket · stacks' : BOOK ? `Skill book · ${CLASSES[ACTIVE[BOOK].cls].name} · stacks up to ${BOOK_STACK}` : `${SET ? 'Set' : R.name} ${B?.label || ''}`}</div>`;
     if (GEM) h += `<div class="tsep"></div><div class="ta">${esc(gemDesc(it))}</div>`; if (SOCK) h += `<div class="tsep"></div><div class="ta">${esc(SOCK.desc)}</div>`;
+    if (BOOK) h += `<div class="tsep"></div><div class="ta">${bookText(BOOK)}</div>`;
     const q = itemQuality(it);
     if (q != null) {   // its quality, and against what you wear in that slot
       const cur = cmp && mode !== 'equipped' && S.me?.equip?.[it.slot], cq = cur && cur.uid !== it.uid ? itemQuality(cur) : null, d = cq == null ? null : q - cq;
@@ -303,6 +307,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     else if (mode === 'inv' && GEM) h += `<div class="thint">Open Skills (K), click an empty socket on a skill and choose this gem</div>`;
     else if (mode === 'inv' && SOCK) h += `<div class="thint">Open Skills (K) and click a locked socket on a skill to open it with this</div>`;
     else if (mode === 'socketed') h += `<div class="thint">Click to take it out (it goes back to your bag)</div>`;
+    else if (mode === 'inv' && BOOK && S.vendor?.kind !== 'stash') h += '<div class="thint">Right-click to read it</div>';
     else if (mode === 'inv' && it.slot === 'stone') h += `<div class="thint">${THEME.id === 'dark' ? 'Click, then Use on an item, or drag' : 'Drag'} onto an item, in your bag or worn${it.base === 'seal' ? ', then choose the affix to keep' : ''} · onto a stack of the same stone to join them</div>`;
     else if (mode === 'stash') h += `<div class="thint">Right-click to take it into your bag · drag it to the bag or onto an item</div>`;
     else if (mode === 'inv' && S.vendor?.kind === 'stash') h += `<div class="thint">${it.slot === 'potion' ? 'Potions stay on your belt' : 'Right-click to put it in the stash'}</div>`;
@@ -337,7 +342,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     placeTip(e);
   };
   const showTextTip = (html, e) => { if (pinned) return; tip.innerHTML = html; tip.style.display = 'block'; tip2.style.display = 'none'; placeTip(e); };
-  const hideTip = () => { if (pinned) return; tip.style.display = 'none'; tip2.style.display = 'none'; markCompared(null); };
+  const hideTip = () => { if (pinned) return; tip.style.display = 'none'; if (tip.querySelector('video')) tip.innerHTML = '';   // (a film stops with its tooltip)
+    tip2.style.display = 'none'; markCompared(null); };
   // the click menu on a bag item, and the pinned comparison it opens
   const imenu = el('div', 'imenu'); document.body.appendChild(imenu);
   const closeMenu = () => { imenu.style.display = 'none'; imenu.classList.remove('gems'); };
@@ -432,6 +438,16 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     imenu.innerHTML = `<div class="imhead">Set a gem into ${esc(ACTIVE[s].name)}</div>` + (fit.length ? fit.map(([it, i]) => `<button data-i="${i}" class="gp"><img src="/img/items/${it.base}.png" alt=""><span><b style="color:${GEMS[gemId(it)].col}">${esc(itemName(it))} ${gemGradeName(it)}</b><small>${esc(gemDescFor(it, ACTIVE[s], s))}</small></span></button>`).join('') : `<button disabled>${opts.length ? `None of your ${opts.length === 1 ? 'gem fits' : opts.length + ' gems fit'} ${esc(ACTIVE[s].name)}` : 'No gems in your bag'}</button>`);
     imenu.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { closeMenu(); send({ t: 'gem', op: 'set', s, i: +b.dataset.i, k }); });
     imenu.classList.add('gems'); placeMenu(e); }
+  // a skill book (shared/books.js): what it does for you now, its click menu
+  const bookText = s => { const A = ACTIVE[s], me = S.me, r = me?.cls === A.cls ? me.skills?.[s] || 0 : 0;
+    return me && me.cls !== A.cls ? `For ${CLASSES[A.cls].name}s.` : !r ? `You don't know ${A.name} yet. At M1 or above, reading this has a chance to raise it a step.`
+      : r >= P_RANK ? `${A.name} is perfect: there is nothing left to learn.` : r < M_RANK ? `${A.name} is at rank ${r}. Reach M1 with skill points first; then each book has a chance to raise it a step.`
+      : `${A.name} is at ${rankName(r)}: a ${bookChance(r)}% chance to raise it to ${rankName(r + 1)}. The book is used up either way.`; };
+  function bookMenu(it, e, from) { const s = bookSkill(it), r = S.me?.skills?.[s] || 0, ok = S.me?.cls === ACTIVE[s].cls && r >= M_RANK && r < P_RANK;
+    imenu.innerHTML = `<div class="imhead" style="color:${BOOK_COL}">${esc(it.name)}${it.qty > 1 ? ` ×${it.qty}` : ''}</div><button data-a="read"${ok ? '' : ' disabled'}>${ui(MI.star)}${ok ? `Read it (${bookChance(r)}% to reach ${rankName(r + 1)})` : r >= P_RANK ? 'Already perfect' : 'Needs the skill at M1'}</button><button data-a="drop" class="danger">${ui(MI.up)}Drop on the ground</button>`;
+    imenu.querySelector('[data-a=read]').onclick = () => { closeMenu(); if (ok) send({ t: 'book', s }); };
+    const dr = imenu.querySelector('[data-a=drop]'); dr.onclick = () => { if (!dr.dataset.ask) { dr.dataset.ask = 1; dr.innerHTML = `${ui(MI.up)}Click again to drop ${it.qty > 1 ? 'them' : 'it'}`; dr.classList.add('ask'); return; } closeMenu(); send({ t: 'inv', op: 'drop', a: { c: 'inv', i: from.i } }); };
+    placeMenu(e); }
   function gemMenu(it, e, from) { const D = isGem(it) ? GEMS[gemId(it)] : SOCKETS[it.base];
     imenu.innerHTML = `<div class="imhead" style="color:${D?.col}">${esc(itemName(it))}${isGem(it) ? ` · Grade ${gemGradeName(it)}` : it.qty > 1 ? ` ×${it.qty}` : ''}</div><button data-a="skills">${ui(MI.gem)}Open Skills</button><button data-a="drop" class="danger">${ui(MI.up)}Drop on the ground</button>`;
     imenu.querySelector('[data-a=skills]').onclick = () => { closeMenu(); toggle('skills'); };
@@ -629,14 +645,15 @@ export function createGameUI({ send, notify, getHover, getMe }) {
 
   // weapons and shields show the icon rendered from their Blender model (look follows the item tier); the rest keep drawn icons
   const potIcon = (base, tier) => icon(base + (tier > 1 ? tier : ''));   // bottle sizes: small, medium, large
-  const art = it => { if (it.slot === 'potion') return potIcon(it.base, potionTier(it)); if (it.slot === 'stone') return `<img src="/img/items/${it.base}stone.png" alt="" draggable="false">`;
+  const art = it => { if (it.slot === 'book') return `<span class="bookic"><i>${skillIcon(bookSkill(it))}</i></span>`; if (it.slot === 'potion') return potIcon(it.base, potionTier(it)); if (it.slot === 'stone') return `<img src="/img/items/${it.base}stone.png" alt="" draggable="false">`;
     if (isGem(it)) return `<img src="/img/items/${it.base}.png" alt="" draggable="false"><i class="grade">${gemGradeName(it)}</i>`; if (isSocketItem(it)) return `<img src="/img/items/${it.base}.png" alt="" draggable="false">`;   /* skill gems (their grade in the corner) and gem sockets (shared/gems.js) */ const u = itemIconUrl(it.base, it.lvl, it.rarity, S.me?.cls, it); return u ? `<img src="${u}" alt="" draggable="false">` : icon(it.base); };
   const qBadge = it => { const q = itemQuality(it); return q == null ? '' : `<i class="iq q-${qualityTier(q)}">${q}%</i>`; };   // the item's quality, bottom right
-  const cellHtml = it => it ? `<div class="it r${it.rarity}${it.slot === 'stone' || it.slot === 'socket' ? ' stone' : isGem(it) ? ' gem' : ''}"${it.slot === 'stone' ? ` style="--sc:${STONES[it.base]?.col}"` : isGem(it) ? ` style="--sc:${GEMS[gemId(it)].col}"` : it.slot === 'socket' ? ` style="--sc:${SOCKETS[it.base]?.col}"` : ''}>${art(it)}${it.qty > 1 ? `<b>${it.qty}</b>` : qBadge(it)}${upOf(it) ? `<u class="up">+${upOf(it)}</u>` : ''}</div>` : '';
+  const cellHtml = it => it ? `<div class="it r${it.rarity}${it.slot === 'stone' || it.slot === 'socket' || it.slot === 'book' ? ' stone' : isGem(it) ? ' gem' : ''}"${it.slot === 'stone' ? ` style="--sc:${STONES[it.base]?.col}"` : isGem(it) ? ` style="--sc:${GEMS[gemId(it)].col}"` : it.slot === 'socket' ? ` style="--sc:${SOCKETS[it.base]?.col}"` : it.slot === 'book' ? ` style="--sc:${BOOK_COL}"` : ''}>${art(it)}${it.qty > 1 ? `<b>${it.qty}</b>` : qBadge(it)}${upOf(it) ? `<u class="up">+${upOf(it)}</u>` : ''}</div>` : '';
   function bindItemCell(d, it, from, mode) {
     if (!it) return;
     d.addEventListener('pointerenter', e => showItemTip(it, e, S.vendor && S.vendor.kind !== 'stash' && S.venTab !== 'forge' && from.c === 'inv' ? 'sell' : mode)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
     const onClick = !AUTO_CMP && from.c === 'inv' && (isGem(it) || isSocketItem(it)) ? ev => { hideTip(); gemMenu(it, ev, from); }
+      : !AUTO_CMP && from.c === 'inv' && it.slot === 'book' ? ev => { hideTip(); bookMenu(it, ev, from); }
       : !AUTO_CMP && from.c === 'inv' && it.slot === 'stone' ? ev => { hideTip(); stoneMenu(it, ev, from); }
       : !AUTO_CMP && from.c === 'inv' && !isStack(it) ? ev => { hideTip(); itemMenu(it, mode, d, ev, null, from); } : null;
     d.addEventListener('pointerdown', e => { if (e.button === 0) startDrag(e, { from, item: it, onClick }, cellHtml(it)); });
@@ -769,7 +786,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   const statRow = (ic, label, val) => `<div><i>${ic}</i><span>${label}</span><b>${val}</b></div>`;
   function renderBag() {
     const me = S.me, bag = wInv.querySelector('.cw-bag'); if (!me || !bag) return;
-    const match = it => it && (CW.filter === 'all' || it.slot === CW.filter || (CW.filter === 'potion' && it.slot === 'stone') || (CW.filter === 'amulet' && it.slot === 'ring')) && (!CW.search || it.name.toLowerCase().includes(CW.search) || (BASES[it.base]?.label || '').toLowerCase().includes(CW.search));
+    const match = it => it && (CW.filter === 'all' || it.slot === CW.filter || (CW.filter === 'potion' && (it.slot === 'stone' || it.slot === 'book')) || (CW.filter === 'amulet' && it.slot === 'ring')) && (!CW.search || it.name.toLowerCase().includes(CW.search) || (BASES[it.base]?.label || '').toLowerCase().includes(CW.search));
     let order = Array.from({ length: INV_SIZE }, (_, i) => i);
     if (CW.filter !== 'all' || CW.search || CW.sort !== 'default') {
       const hits = order.filter(i => match(me.inv[i]));
@@ -818,7 +835,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (v.kind !== 'stash') { SH.filter = 'all'; SH.sel = null; SH.sellUid = null; }   // the shop starts on All, the first item chosen
     wVen.classList.toggle('smith-hdr', THEME.id === 'dark' && v.id === 'smith');   // Oswin's banner header (17 Nov 2026, the user's art)
     wVen.classList.toggle('herb-hdr', THEME.id === 'dark' && v.id === 'herbalist');   // and Mira's (18 Nov 2026), the same way without tabs
-    if (THEME.id === 'dark' && v.kind !== 'stash') hs.innerHTML = `<i class="fl"></i><span class="ttl">${v.kind === 'board' ? `<i class="crest">${ui(MI.laurel)}</i>` : v.id === 'smith' ? `<i class="crest">${ui(MI.crest)}</i>` : v.id === 'herbalist' && THEME.id === 'dark' ? `<i class="crest">${ui(MI.drop)}</i>` : ''}<b>${esc(v.name)}</b><small>${v.kind === 'board' ? 'Contracts of the day' : v.kind === 'potions' ? 'Potions and remedies' : v.kind === 'gems' ? 'Gem trader · three gems for one' : 'Equipment workshop'}</small></span><i class="fl"></i>`; else hs.textContent = v.name; wVen.classList.add('open'); place(wVen); front(wVen); if (!S.open.inv) toggle('inv'); S.open.skills = false; wSk.classList.remove('open'); render(); }
+    if (THEME.id === 'dark' && v.kind !== 'stash') hs.innerHTML = `<i class="fl"></i><span class="ttl">${v.kind === 'board' ? `<i class="crest">${ui(MI.laurel)}</i>` : v.id === 'smith' ? `<i class="crest">${ui(MI.crest)}</i>` : v.id === 'herbalist' && THEME.id === 'dark' ? `<i class="crest">${ui(MI.drop)}</i>` : ''}<b>${esc(v.name)}</b><small>${v.kind === 'board' ? 'Contracts of the day' : v.kind === 'potions' ? 'Potions and remedies' : v.kind === 'books' ? 'Skill books · test stock' : v.kind === 'gems' ? 'Gem trader · three gems for one' : 'Equipment workshop'}</small></span><i class="fl"></i>`; else hs.textContent = v.name; wVen.classList.add('open'); place(wVen); front(wVen); if (!S.open.inv) toggle('inv'); S.open.skills = false; wSk.classList.remove('open'); render(); }
   // Oswin's Dark fantasy header (17 Nov 2026): his banner behind the title, and the Shop / Forge / Salvage tabs inside it
   function syncSmithHeader() {
     const hd = wVen.querySelector('.gwh'); let ht = hd.querySelector('.htabs');
@@ -842,7 +859,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (S.vendor.id === 'smith' && S.venTab === 'forge') return renderForge(b, me);
     if (S.vendor.id === 'smith' && S.venTab === 'salvage') return renderSalvage(b, me);
     if (DARK_SHOP()) return renderShopDark(b, me);
-    const list = S.vendor.kind === 'potions' ? POTION_TIERS.flatMap((T, i) => ['hp_potion', 'mp_potion'].map(b => genPotion(b, 1, i + 1))) : me.vendor;   // Small, Medium, Large: [hp, mp] each
+    const list = S.vendor.kind === 'books' ? bookStock() : S.vendor.kind === 'potions' ? POTION_TIERS.flatMap((T, i) => ['hp_potion', 'mp_potion'].map(b => genPotion(b, 1, i + 1))) : me.vendor;   // Small, Medium, Large: [hp, mp] each
     b.innerHTML = `<div class="vhint">${S.vendor.kind === 'potions' ? `Potions and remedies. Your belt holds ${beltCap(S.me?.equip, 'hp_potion')} healing and ${beltCap(S.me?.equip, 'mp_potion')} mana potions; a bigger bottle becomes your size, and the potions you find come in it.` : `Stock changes every time you gain a level.${AUTO_CMP ? '' : ' Click an item to buy it or compare it with yours.'}`} ${AUTO_CMP || S.vendor.kind === 'potions' ? 'Click to buy · right-click' : 'Right-click'} or drag your items here to sell.</div>
       <div class="vgrid" data-drop="vendor">${list.map((it, i) => { const lock = it.slot === 'potion' && me.level < it.lvl; return `<div class="vcell${lock ? ' locked' : ''}" data-i="${i}">${cellHtml(it)}${lock ? `<i class="lockv">Lv ${it.lvl}</i>` : ''}<em class="${me.gold >= buyPrice(it) && !lock ? '' : 'bad'}">${buyPrice(it)}</em></div>`; }).join('') || '<div class="vhint">Sold out — come back after your next level.</div>'}</div>
       ${goldLine(me)}`;
@@ -862,7 +879,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // place in the stock, so a stock that changed meanwhile can't sell you the wrong one.
   const SH = { filter: 'all', sel: null, sellUid: null };
   const SH_F = { gear: [['all', 'All', null], ['weapon', 'Weapons', 'sword1'], ['armour', 'Armour', 'shield'], ['acc', 'Accessories', 'amulet']], potions: [['all', 'All', null], ['hp', 'Healing', 'hp_potion'], ['mp', 'Mana', 'mp_potion']] };
-  const shopKind = it => it.slot === 'potion' ? (it.base === 'hp_potion' ? 'hp' : 'mp') : it.slot === 'gem' || it.slot === 'socket' ? 'gem' : it.slot === 'weapon' ? 'weapon' : it.slot === 'amulet' || it.slot === 'ring' || it.slot === 'belt' ? 'acc' : 'armour';
+  const shopKind = it => it.slot === 'book' ? ACTIVE[bookSkill(it)]?.cls : it.slot === 'potion' ? (it.base === 'hp_potion' ? 'hp' : 'mp') : it.slot === 'gem' || it.slot === 'socket' ? 'gem' : it.slot === 'weapon' ? 'weapon' : it.slot === 'amulet' || it.slot === 'ring' || it.slot === 'belt' ? 'acc' : 'armour';
   const SLOT_NAME = { weapon: 'Weapon', offhand: 'Shield', helmet: 'Head', body: 'Body', gloves: 'Hands', boots: 'Feet', amulet: 'Neck', ring: 'Finger', belt: 'Waist', potion: 'Potion' };
   // the selected item against what you wear in its slot: [icon, label, worn, this, difference, decimals]
   function shopRows(it, cur) {
@@ -922,10 +939,11 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function tradeResult(e) { TR.last = e.to; TR.pick = [null, null, null]; render(); }
   function renderShopDark(b, me) {
     // Mira's six bottles and, on a dev server (S.dev, from the welcome message), her test stock of gem sockets and skill gems, DEV_PRICE gold each (shared/gems.js devStock; 21 Nov 2026)
-    const pots = S.vendor.kind === 'potions', list = pots ? [...POTION_TIERS.flatMap((T, i) => ['hp_potion', 'mp_potion'].map(x => genPotion(x, 1, i + 1))), ...(S.dev ? devStock() : [])] : me.vendor || [];
-    const isTest = it => it.slot === 'gem' || it.slot === 'socket', shopName = it => it.slot === 'gem' ? `${itemName(it)} ${gemGradeName(it)}` : itemName(it);
-    const F = pots ? (S.dev ? [...SH_F.potions, ['gem', 'Gems', null]] : SH_F.potions) : SH_F.gear, shown = list.map((it, i) => ({ it, i })).filter(x => SH.filter === 'all' || shopKind(x.it) === SH.filter);
-    const key = x => pots ? x.i : x.it.uid;   // potions are chosen by place (they're made fresh), gear by uid (the stock changes)
+    // the scribe (kind books, dev servers only): one of every skill book, by class
+    const pots = S.vendor.kind === 'potions', books = S.vendor.kind === 'books', list = books ? bookStock() : pots ? [...POTION_TIERS.flatMap((T, i) => ['hp_potion', 'mp_potion'].map(x => genPotion(x, 1, i + 1))), ...(S.dev ? devStock() : [])] : me.vendor || [];
+    const isTest = it => it.slot === 'gem' || it.slot === 'socket' || it.slot === 'book', shopName = it => it.slot === 'gem' ? `${itemName(it)} ${gemGradeName(it)}` : itemName(it);
+    const F = books ? [['all', 'All', null], ['warrior', 'Warrior', null], ['archer', 'Archer', null]] : pots ? (S.dev ? [...SH_F.potions, ['gem', 'Gems', null]] : SH_F.potions) : SH_F.gear, shown = list.map((it, i) => ({ it, i })).filter(x => SH.filter === 'all' || shopKind(x.it) === SH.filter);
+    const key = x => pots || books ? x.i : x.it.uid;   // potions are chosen by place (they're made fresh), gear by uid (the stock changes)
     let sel = shown.find(x => key(x) === SH.sel) || shown[0] || null; SH.sel = sel ? key(sel) : null;
     const locked = it => it.slot === 'potion' ? me.level < it.lvl : isTest(it) ? false : !canEquip(it, me.cls, me.level);
     const card = x => { const it = x.it, price = buyPrice(it), lk = it.slot === 'potion' && me.level < it.lvl;
@@ -935,26 +953,26 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const sellIt = SH.sellUid && me.inv.find(x => x?.uid === SH.sellUid); if (!sellIt) SH.sellUid = null;
     const sellBox = sellIt ? `<div class="sh-sell has" data-drop="sellzone"><div class="sh-ic">${art(sellIt)}</div><div class="sh-st"><b style="color:${sellIt.slot === 'potion' ? '#e8dcc0' : RARITY[sellIt.rarity | 0].color}">${esc(itemName(sellIt))}</b>
         <span>${sellIt.slot === 'stone' || sellIt.slot === 'socket' ? `${sellIt.slot === 'stone' ? 'Crafting stones' : 'Gem sockets'} can't be sold.` : `Sells for ${icon('gold')}<b>${sellPrice(sellIt).toLocaleString('en-US')}</b> gold`}</span></div><div class="sh-sb">${sellIt.slot === 'stone' || sellIt.slot === 'socket' ? '' : '<button class="sh-sellgo">Sell</button>'}<button class="sh-sellx" title="Put it back">✕</button></div></div>`
-      : `<div class="sh-sell" data-drop="sellzone"><img class="pouch" src="/img/shop/pouch.webp" alt="" draggable="false"><div class="sh-st"><b>Sell ${pots ? 'items' : 'equipment'}</b><span>Drag an item from your bag here to see what it's worth. Right-click one to sell it at once.</span></div></div>`;
+      : `<div class="sh-sell" data-drop="sellzone"><img class="pouch" src="/img/shop/pouch.webp" alt="" draggable="false"><div class="sh-st"><b>Sell ${pots || books ? 'items' : 'equipment'}</b><span>Drag an item from your bag here to see what it's worth. Right-click one to sell it at once.</span></div></div>`;
     // the chosen item
     let side = '<div class="sh-none">Choose an item to see it here.</div>';
     if (sel) { const it = sel.it, price = buyPrice(it), test = isTest(it), cur = it.slot !== 'potion' && !test ? me.equip?.[it.slot] : null, q = test ? null : itemQuality(it), lk = locked(it);
-      const lines = it.slot === 'potion' ? [] : test ? [{ t: it.slot === 'gem' ? gemDesc(it) : SOCKETS[it.base]?.desc || '' }] : itemLines(it).filter(l => !l.base);
+      const lines = it.slot === 'potion' ? [] : test ? it.slot === 'book' ? itemLines(it) : [{ t: it.slot === 'gem' ? gemDesc(it) : SOCKETS[it.base]?.desc || '' }] : itemLines(it).filter(l => !l.base);
       const rows = it.slot === 'potion' || test ? [] : shopRows(it, cur);
       const potInfo = it.slot === 'potion' ? `<p class="sh-pot">${esc(itemLines(it)[0].t)}.</p><p class="sh-pot dim">Your belt holds ${beltCap(me.equip, it.base)} ${it.base === 'hp_potion' ? 'healing' : 'mana'} potions. Buying a bigger bottle makes it your size: the potions you find come in it too.${me.ptier?.[it.base] ? ` Your size now: <b>${POTION_TIERS[me.ptier[it.base] - 1].size}</b>.` : ''}</p>` : '';
       const why = it.slot === 'potion' ? (lk ? `Bottles this size from level ${it.lvl}.` : '') : it.cls !== 'any' && it.cls !== me.cls ? `${CLASSES[it.cls]?.name} only: you can't wear it.` : it.lvl > me.level ? `Requires level ${it.lvl}.` : '';
       side = `<div class="sh-show${pots ? ' herb' : ''}"><div class="sh-big">${art(it)}</div></div>
         <div class="sh-det"><div class="sh-head"><div><h3 style="color:${it.slot === 'potion' ? '#f0e2bc' : RARITY[it.rarity | 0].color}">${esc(shopName(it))}</h3>
-          <p class="sh-kind">${it.slot === 'potion' ? 'Potion' : it.slot === 'gem' ? `Skill gem · Grade ${gemGradeName(it)} · Test stock` : it.slot === 'socket' ? 'Gem socket · Test stock' : `<span style="color:${RARITY[it.rarity | 0].color}">${it.set ? 'Set' : RARITY[it.rarity | 0].name}</span> · ${SLOT_NAME[it.slot] || ''} · Level ${it.lvl}`}</p></div>${q != null ? `<span class="sh-q">Quality ${q}%</span>` : ''}</div>
+          <p class="sh-kind">${it.slot === 'potion' ? 'Potion' : it.slot === 'gem' ? `Skill gem · Grade ${gemGradeName(it)} · Test stock` : it.slot === 'socket' ? 'Gem socket · Test stock' : it.slot === 'book' ? `Skill book · ${CLASSES[ACTIVE[bookSkill(it)]?.cls]?.name || ''} · Test stock` : `<span style="color:${RARITY[it.rarity | 0].color}">${it.set ? 'Set' : RARITY[it.rarity | 0].name}</span> · ${SLOT_NAME[it.slot] || ''} · Level ${it.lvl}`}</p></div>${q != null ? `<span class="sh-q">Quality ${q}%</span>` : ''}</div>
           ${rows.length ? `<table class="sh-cmp"><tr><th>Stat</th><th>Equipped</th><th>Selected</th></tr>${rows.map(([ic, l, w, v, d, dec]) => `<tr><td>${ic}${l}</td><td>${w}</td><td><b>${v}</b>${delta(d, dec)}</td></tr>`).join('')}</table>` : ''}
           ${lines.length ? `<div class="sh-aff">${lines.map(l => l.special ? `<div class="tleg">${esc(l.t)}</div>` : `<div${l.el ? ` style="color:${ELEMENTS[l.el].col}"` : ''}>${tierTag(l.tier)}${esc(l.t)}</div>`).join('')}</div>` : ''}${potInfo}
           ${why ? `<p class="sh-why">${why}</p>` : ''}
           <div class="sh-price"><span>Price</span><b class="${me.gold >= price ? '' : 'bad'}">${icon('gold')}${price.toLocaleString('en-US')}</b></div>
           <button class="sh-buy"${me.gold >= price && !(it.slot === 'potion' && lk) ? '' : ' disabled'}>${me.gold >= price ? `Buy for ${price.toLocaleString('en-US')} gold` : 'Not enough gold'}</button>
-          <p class="sh-fine">${it.slot === 'potion' ? 'It goes on your belt.' : test ? 'It goes into your bag. Open Skills (K) and click a socket under a skill to use it. Sold only on a dev server, for testing.' : 'It goes into your bag. New stock when you gain a level.'}</p></div>`; }
+          <p class="sh-fine">${it.slot === 'potion' ? 'It goes on your belt.' : it.slot === 'book' ? 'It goes into your bag. Right-click it there, or use Read a book in Skills (K). Sold only on a dev server, for testing.' : test ? 'It goes into your bag. Open Skills (K) and click a socket under a skill to use it. Sold only on a dev server, for testing.' : 'It goes into your bag. New stock when you gain a level.'}</p></div>`; }
     b.innerHTML = (S.vendor.id === 'smith' ? venTabs() : '') + `<div class="sh-main">
       <div class="sh-left">
-        <div class="sh-top"><h3>Merchant stock</h3><span>${pots ? S.dev ? `Small, Medium and Large bottles · test stock: both sockets and the ${liveGems().length} gems in play, ${DEV_PRICE} gold each` : 'Small, Medium and Large bottles' : 'New stock when you gain a level'}</span></div>
+        <div class="sh-top"><h3>Merchant stock</h3><span>${books ? `Every skill book, ${DEV_PRICE} gold each · test stock` : pots ? S.dev ? `Small, Medium and Large bottles · test stock: both sockets and the ${liveGems().length} gems in play, ${DEV_PRICE} gold each` : 'Small, Medium and Large bottles' : 'New stock when you gain a level'}</span></div>
         <div class="sh-filt">${F.map(([k, t, ic]) => `<button data-f="${k}" class="${SH.filter === k ? 'sel' : ''}">${ic ? icon(ic) : ''}${t}</button>`).join('')}</div>
         <div class="sh-grid">${shown.map(card).join('') || `<p class="sh-empty">${list.length ? 'Nothing of that kind in stock.' : 'Sold out — come back after your next level.'}</p>`}</div>
         ${sellBox}
@@ -963,10 +981,10 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       ${goldLine(me)}`;
     if (S.vendor.id === 'smith') bindVenTabs(b);
     b.querySelectorAll('.sh-filt button').forEach(x => x.onclick = () => { SH.filter = x.dataset.f; SH.sel = null; render(); });
-    b.querySelectorAll('.sh-card').forEach(d => { const x = list[+d.dataset.i], k = pots ? +d.dataset.i : x.uid;
+    b.querySelectorAll('.sh-card').forEach(d => { const x = list[+d.dataset.i], k = pots || books ? +d.dataset.i : x.uid;
       d.addEventListener('pointerenter', e => showItemTip(x, e, 'buy')); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
       d.addEventListener('click', () => { SH.sel = k; render(); }); });
-    const buyB = b.querySelector('.sh-buy'); if (buyB && sel) buyB.onclick = () => send({ t: 'inv', op: 'buy', v: S.vendor.id, i: sel.i, ...(pots ? {} : { uid: sel.it.uid }) });
+    const buyB = b.querySelector('.sh-buy'); if (buyB && sel) buyB.onclick = () => send({ t: 'inv', op: 'buy', v: S.vendor.id, i: sel.i, ...(pots || books ? {} : { uid: sel.it.uid }) });
     const sg = b.querySelector('.sh-sellgo'); if (sg) sg.onclick = () => { const i = me.inv.findIndex(x => x?.uid === SH.sellUid); SH.sellUid = null; if (i >= 0) send({ t: 'inv', op: 'sell', v: S.vendor.id, i }); };
     const sx = b.querySelector('.sh-sellx'); if (sx) sx.onclick = () => { SH.sellUid = null; render(); };
   }
@@ -1115,19 +1133,24 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   // ---------------- active skill tree
   // what a skill does at a rank: its damage (or buff) and its area
   const gemsOf = s => gemMods(S.me?.gems?.[s], s);   // the skill's gems' modifiers (shared/gems.js)
-  const skillParts = (s, rank) => { const A = ACTIVE[s], G = gemsOf(s), rad = skillRadius(s, rank) == null ? null : +(skillRadius(s, rank) * G.area).toFixed(2);
+  const skillParts = (s, rk) => { const A = ACTIVE[s], G = gemsOf(s), rank = rankPower(rk), rad = skillRadius(s, rank) == null ? null : +(skillRadius(s, rank) * G.area).toFixed(2);
     const parts = A.mult ? [`${Math.round(skillMult(s, rank) * G.dmg * 100)}% weapon damage${A.hits ? ` ×${A.hits}` : ''}${A.arrows ? ` per arrow (${A.arrows + G.proj})` : G.proj ? ' per arrow (2)' : ''}${A.kind === 'swarm' ? ' a bite' : ''}`]
       : Object.entries(A.buff || {}).map(([k, v]) => STAT_LABEL[k](Math.round(v * (1 + A.per * (rank - 1)))));
     if (A.kind === 'swarm') parts.push(`hunts ${+(A.zone.dur * G.zoneDur).toFixed(1)} s`); else if (rad != null) parts.push(`radius ${rad} m`);   // (a Plague Swarm: how long it hunts, not its reach)
     if (A.stun) parts.push(`stuns ${+(A.stun * (1 + (G.concussion || 0))).toFixed(1)} s`); if (A.execute) parts.push(`double under ${Math.round((A.execute.below + (G.headsman || 0)) * 100)}% life`); if (A.kind === 'charge') parts.push(`charges up to ${A.range} m`); if (A.leech) parts.push(`heals ${Math.round(A.leech * 100)}% of hits`);   // the warrior's (26 Nov 2026)
     return parts; };
-  const skillTip = s => { const A = ACTIVE[s], r = S.me?.skills?.[s] || 0, now = skillParts(s, Math.max(1, r));
+  // a skill's rank in words: 3 / 10, M4 / M10, Perfect
+  const rankText = r => r >= P_RANK ? 'Perfect' : r >= M_RANK ? `${rankName(r)} / M10` : `${r} / 10`;
+  const rankBadge = r => r >= M_RANK ? `<i class="rk-badge${r >= P_RANK ? ' p' : ''}">${rankName(r)}</i>` : '';
+  // a short film of the skill on a training field (public/vid/skills, tools/film-skills.mjs), fetched only when its tooltip opens
+  const skillFilm = s => `<div class="tvid"><video src="/vid/skills/${s}.webm" autoplay muted loop playsinline onerror="this.parentNode.remove()"></video></div>`;
+  const skillTip = (s, film = false) => { const A = ACTIVE[s], r = S.me?.skills?.[s] || 0, now = skillParts(s, Math.max(1, r));
     // the next rank (or the first, if not learned yet): only what changes, as "now → next"
     let next = '';
     if (r < maxRank(s)) { const after = skillParts(s, r + 1), diff = r ? after.map((v, i) => v !== now[i] ? `${now[i]} → <b>${v}</b>` : null).filter(Boolean) : after;
-      if (diff.length) next = `<div class="tsep"></div><div class="tnext"><span>${r ? `Next rank (${r + 1})` : 'At rank 1'}</span>${diff.join('<br>')}</div>`; }
+      if (diff.length) next = `<div class="tsep"></div><div class="tnext"><span>${!r ? 'At rank 1' : r >= M_RANK ? `At ${rankName(r + 1)} (skill book, ${bookChance(r)}% chance)` : `At ${r === 10 ? 'M1 (mastered)' : 'rank ' + (r + 1)}`}</span>${diff.join('<br>')}</div>`; }
     const G = gemsOf(s), gemLine = G === NO_GEMS ? '' : `<div class="tsep"></div><div class="tgem">${(S.me.gems[s] || []).filter(it => it && gemLive(gemId(it))).map(it => `<b style="color:${GEMS[gemId(it)].col}">${esc(itemName(it))} ${gemGradeName(it)}</b>: ${esc(gemDescFor(it, ACTIVE[s], s))}`).join('<br>')}</div>`;   // (what the gem does on this skill)
-    return `<div class="tskill"><div class="tn">${A.name}</div><div class="tr">Rank ${r}/${maxRank(s)} · ${Math.round(A.mana * G.mana)} mana${A.cd ? ` · ${+(A.cd * G.cd).toFixed(1)}s cooldown` : ''}</div>${gemLine}<div class="tsep"></div><div class="ta">${A.desc}</div><div class="tb">${now.join(' · ')}</div>${next}</div>`; };   // .tskill: the skill tips' larger text (style.css)
+    return `<div class="tskill">${film ? skillFilm(s) : ''}<div class="tn">${A.name}${rankBadge(r)}</div><div class="tr">Rank ${rankText(r)} · ${Math.round(A.mana * G.mana)} mana${A.cd ? ` · ${+(A.cd * G.cd).toFixed(1)}s cooldown` : ''}</div>${gemLine}<div class="tsep"></div><div class="ta">${A.desc}</div><div class="tb">${now.join(' · ')}</div>${next}</div>`; };   // .tskill: the skill tips' larger text (style.css)
   // ---- the buff bar (30 Nov 2026, the user: show an active buff's icon at the top of the screen; hovering it says what it gives
   // and for how long). From me.buffs (sim.js snapshot: s, t left, d its full length, st what it gives, n stacks, from an ally's
   // Beacon). One tile per buff, made when it starts and dropped when it ends; each snapshot only moves its clock and its text
@@ -1166,12 +1189,12 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const me = S.me, b = wSk.querySelector('.gwb'); if (!me) return;
     const list = Object.entries(ACTIVE).filter(([, A]) => A.cls === me.cls).sort((a, b2) => a[1].tier - b2[1].tier || a[1].col - b2[1].col);
     b.innerHTML = `<div class="pts">Skill points: <b>${me.skillPts}</b> <small>· one per level · drag a learned skill onto the bar</small></div><div class="stree">${list.map(([s, A]) => {
-      const r = me.skills[s] || 0, nextReq = rankReq(s, r + 1), can = me.skillPts > 0 && r < maxRank(s) && me.level >= nextReq;
+      const r = me.skills[s] || 0, nextReq = rankReq(s, r + 1), can = me.skillPts > 0 && r < POINT_RANKS && me.level >= nextReq;
       return `<div class="scard ${r ? 'known' : ''} ${me.level < A.req ? 'locked' : ''}" style="grid-row:${A.tier + 1};grid-column:${A.col + 1}" data-s="${s}">
-        <div class="sic">${skillIcon(s)}</div><div class="sname">${A.name}</div><div class="srank">${r}/${maxRank(s)}</div>
-        <div class="sreq">${r < maxRank(s) ? `Next rank: level ${nextReq}` : 'Mastered'}</div><button class="splus" ${can ? '' : 'disabled'}>+</button></div>`; }).join('')}</div>`;
+        <div class="sic">${skillIcon(s)}</div><div class="sname">${A.name}</div><div class="srank">${rankText(r)}</div>
+        <div class="sreq">${r < POINT_RANKS ? `Next rank: level ${nextReq}` : r < P_RANK ? 'Skill books raise it' : 'Perfect'}</div><button class="splus" ${can ? '' : 'disabled'}>+</button></div>`; }).join('')}</div>`;
     b.querySelectorAll('.scard').forEach(d => { const s = d.dataset.s;
-      d.addEventListener('pointerenter', e => showTextTip(skillTip(s), e)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
+      d.addEventListener('pointerenter', e => showTextTip(skillTip(s, true), e)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
       d.querySelector('.splus').onclick = ev => { ev.stopPropagation(); send({ t: 'learn', s }); };
       d.querySelector('.sic').addEventListener('pointerdown', e => { if (me.skills[s]) startDrag(e, { skill: s }, `<div class="slotg">${skillIcon(s)}</div>`); }); });
   }
@@ -1182,9 +1205,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const have = new Set(me.passives), lines = [], nodes = [];
     for (const [id, n] of Object.entries(PASSIVES)) for (const l of n.links) if (id < l) { const m = PASSIVES[l], on = have.has(id) && have.has(l), half = have.has(id) || have.has(l); lines.push(`<line x1="${n.x}" y1="${n.y}" x2="${m.x}" y2="${m.y}" class="${on ? 'on' : half ? 'half' : ''}"/>`); }
     for (const [id, n] of Object.entries(PASSIVES)) { const got = have.has(id), av = !got && me.passivePts > 0 && canAllocate(have, id), r = id === 'root' ? 16 : n.kind === 'keystone' ? 18 : n.kind === 'notable' ? 15 : n.bridge ? 8 : 10;
-      nodes.push(`<circle data-id="${id}" cx="${n.x}" cy="${n.y}" r="${r}" class="pn ${got ? 'got' : ''} ${av ? 'av' : ''} ${n.kind === 'notable' || n.kind === 'keystone' ? 'note' : ''} b${n.branch ?? 'x'}"/>`); }
-    b.innerHTML = `<div class="pts">Passive points: <b>${me.passivePts}</b> <small>· one per level · start in the centre and grow outward — choose your path</small></div>
-      <svg class="ptree" viewBox="-640 -640 1280 1280">${BRANCHES.map((B, k) => { const a = k / 6 * Math.PI * 2 - Math.PI / 2; return `<text x="${Math.cos(a) * 598}" y="${Math.sin(a) * 598 + 5}">${B.name}</text>`; }).join('')}${lines.join('')}${nodes.join('')}</svg>`;
+      nodes.push(`<circle data-id="${id}" cx="${n.x}" cy="${n.y}" r="${id === 'root' ? MEDALLION : r}" class="pn ${got ? 'got' : ''} ${av ? 'av' : ''} ${n.kind === 'notable' || n.kind === 'keystone' ? 'note' : ''} b${n.region ?? 'x'}"/>`); }
+    b.innerHTML = `<div class="pts">Passive points: <b>${me.passivePts}</b> <small>· one per level · start at the medallion and grow outward — choose your path</small></div>
+      <svg class="ptree" viewBox="${-TREE_W} ${-TREE_H} ${TREE_W * 2} ${TREE_H * 2}">${REGIONS.map(R => { const a = R.ang * Math.PI / 180; return `<text x="${Math.cos(a) * 1000 * 1.4}" y="${Math.sin(a) * 1000 + 5}">${R.name}</text>`; }).join('')}${lines.join('')}${nodes.join('')}</svg>`;
     b.querySelectorAll('.pn').forEach(c => { const id = c.dataset.id, n = PASSIVES[id];
       c.addEventListener('pointerenter', e => showTextTip(`<div class="tn">${n.name}</div>${Object.entries(n.stats).map(([k, v]) => `<div class="ta">${STAT_LABEL[k] ? STAT_LABEL[k](v) : k}</div>`).join('') || '<div class="ta">Your starting point.</div>'}${have.has(id) ? '<div class="thint">Allocated</div>' : canAllocate(have, id) ? (me.passivePts ? '<div class="thint">Click to allocate</div>' : '<div class="thint">No points left — level up</div>') : '<div class="thint">Connect to it from an allocated node</div>'}`, e));
       c.addEventListener('pointermove', placeTip); c.addEventListener('pointerleave', hideTip);
@@ -1192,112 +1215,142 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   }
 
   // ---------------- Dark fantasy skills window: Skills / Passive Tree / Loadout tabs in one frame
-  // The passive tree (shared/skills.js PASSIVES, reworked 14 Nov 2026): a map you can drag and zoom. Your portrait sits in
-  // an ornamented ring at the centre; six branches radiate out, every link and node in its branch colour, dim until
-  // taken. Small nodes are plain rings, notables carry their branch's glyph, keystones are hexagons with a crest.
-  const TREE_R = TREE_TIP + 120;   // the drawing frames the whole tree (rebuilt bigger on 18 Nov 2026: keystones at 720)
-  // the icon on a node: what it mainly gives (14 Nov 2026: every node has one)
-  const NODE_GLYPHS = [[['dmgPct', 'flatDmg'], 'swords'], [['crit', 'critMulti'], 'star'], [['asPct'], 'bolt'], [['msPct', 'stamina', 'stRegen'], 'boot'], [['life', 'lifePct', 'regen', 'lifeOnHit'], 'heart'],
-    [['armor', 'armorPct'], 'shield'], [['mf'], 'gem'], [['gf'], 'coin'], [['mana', 'manaRegen'], 'drop'], [['fireDmg', 'lightDmg', 'psnDmg', 'frostDmg', 'statusDur'], 'flame'], [['str', 'dex', 'int'], 'laurel']];
-  const glyphFor = n => { if (n.kind === 'keystone') return MI.crest; for (const [keys, g] of NODE_GLYPHS) if (keys.some(k => n.stats[k])) return MI[g]; return MI.star; };
+  // The passive tree (v4, 10 Dec 2026; shared/passive-tree.js): a map you drag and zoom, drawn like Path of Exile 2's: one class
+  // medallion in the middle (the class's painted figure over the dark cave painting), thin gold-brown roads across a dark field,
+  // little notable clusters with a soft glow of their region's colour behind them, framed hexagon keystones at the edges. What you
+  // have glows gold; hovering any node lights the shortest road to it (dashed) and says what it costs.
+  const NODE_GLYPHS = [[['dmgPct', 'flatDmg', 'leapDmg'], 'swords'], [['crit', 'critMulti', 'meleeCritMulti'], 'star'], [['asPct', 'bowAs', 'meleeAs'], 'bolt'], [['msPct', 'stamina', 'stRegen', 'rollCostPct'], 'boot'], [['life', 'lifePct', 'regen', 'lifeOnHit'], 'heart'],
+    [['armor', 'armorPct', 'block', 'shieldArmorPct', 'stunOnHit'], 'shield'], [['mf'], 'gem'], [['gf', 'hpPots'], 'coin'], [['mana', 'manaRegen', 'cdr'], 'drop'], [['fireRes', 'frostRes'], 'snow'],
+    [['fireDmg', 'lightDmg', 'psnDmg', 'frostDmg', 'statusDur', 'ignDur', 'chillEff', 'psnCap', 'chains', 'psnOnHit', 'shockOnHit', 'pierceCh', 'quakeArea'], 'flame'], [['str', 'dex', 'int'], 'laurel']];
+  const glyphFor = n => { if (n.kind === 'keystone') return MI.crest; if (n.kind === 'attr') return MI.laurel; for (const [keys, g] of NODE_GLYPHS) if (keys.some(k => n.stats?.[k])) return MI[g]; return MI.star; };
   const glyphSvg = (x, y, size, path) => `<svg x="${(x - size / 2).toFixed(1)}" y="${(y - size / 2).toFixed(1)}" width="${size}" height="${size}" viewBox="0 0 48 48" class="pg">${path}</svg>`;
-  const polar = (r, deg) => [Math.cos(deg * Math.PI / 180) * r, Math.sin(deg * Math.PI / 180) * r];
-  const dia = (x, y, r) => `${x},${y - r} ${x + r},${y} ${x},${y + r} ${x - r},${y}`;   // a diamond (the playstyle nodes)
   const hexPts = (x, y, r) => [0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3 - Math.PI / 2; return `${(x + Math.cos(a) * r).toFixed(1)},${(y + Math.sin(a) * r).toFixed(1)}`; }).join(' ');
-  let portraitUrl = null;
-  function treeSvg(me) {
-    const have = new Set(me.passives), links = [], nodes = [], colOf = n => BRANCHES[n.branch]?.col || '#e8c46a';
-    const q = PT.q.trim().toLowerCase();
-    const matches = n => !q || n.name.toLowerCase().includes(q) || Object.entries(n.stats).some(([k, v]) => (STAT_LABEL[k] ? STAT_LABEL[k](v) : k).toLowerCase().includes(q)) || (n.desc || '').toLowerCase().includes(q);
-    const dimmed = n => n.kind !== 'root' && ((n.branch != null && PT.hide.has(n.branch)) || !matches(n));
-    for (const [id, n] of Object.entries(PASSIVES)) for (const l of n.links) if (id < l) {
-      const m = PASSIVES[l], on = have.has(id) && have.has(l), half = have.has(id) || have.has(l), dim = dimmed(n) && dimmed(m);
-      const dx = m.x - n.x, dy = m.y - n.y, k = (n.bridge || m.bridge) ? 0.14 : 0.06;   // a gentle sideways curve
-      links.push(`<path d="M${n.x} ${n.y} Q${((n.x + m.x) / 2 - dy * k).toFixed(1)} ${((n.y + m.y) / 2 + dx * k).toFixed(1)} ${m.x} ${m.y}" class="pl ${on ? 'on' : half ? 'half' : ''} ${dim ? 'dim' : ''}" style="--bc:${colOf(n.branch != null ? n : m)}"/>`);
+  const colOfN = n => ALL_REGIONS[n?.region]?.col || '#c9a24e';
+  const ATTR_NAME = { str: 'Strength', dex: 'Dexterity', int: 'Intelligence' };
+  const isBad = (k, v) => v < 0 && k !== 'rollCostPct' && k !== 'manaCostPct';   // (cheaper rolls and skills are good)
+  const KIND_NAME = { small: '', hub: 'Crossroads', attr: 'Attribute', notable: 'Notable', mech: 'Playstyle', keystone: 'Keystone', root: '' };
+  const MEDAL_ART = { warrior: '/img/skills/heavy.webp', archer: '/img/skills/vault.webp' };   // the class's figure on its medallion (the user's own painted skill art)
+  // a link's gentle curve, the same every time (hashed from its ends)
+  const bend = (a, b) => { let h = 7; for (const c of a + b) h = (h * 31 + c.charCodeAt(0)) | 0; return ((h >>> 0) % 100 / 100 - 0.5) * 0.22; };
+  const linkD = (n, m, a, b) => { const k = bend(a, b), dx = m.x - n.x, dy = m.y - n.y; return `M${n.x} ${n.y} Q${((n.x + m.x) / 2 - dy * k).toFixed(1)} ${((n.y + m.y) / 2 + dx * k).toFixed(1)} ${m.x} ${m.y}`; };
+  // where a road leaves the medallion's rim (links from the root are drawn from there)
+  const rimOf = n => { const L = Math.hypot(n.x, n.y) || 1; return { x: +(n.x / L * MEDALLION).toFixed(1), y: +(n.y / L * MEDALLION).toFixed(1) }; };
+  function treeSvg(me, mini = false) {
+    const have = new Set(me.passives), links = [], glow = [], nodes = [], q = PT.q.trim().toLowerCase(), pick = me.attrPick || {};
+    const label = (id, n) => Object.entries(nodeStats(id, pick[id])).map(([k, v]) => STAT_LABEL[k] ? STAT_LABEL[k](v) : k).join(' ');
+    const matches = (id, n) => !q || n.name.toLowerCase().includes(q) || label(id, n).toLowerCase().includes(q) || (n.desc || '').toLowerCase().includes(q);
+    const dimmed = (id, n) => n.kind !== 'root' && (PT.hide.has(n.region) || !matches(id, n));
+    for (const [id, n] of Object.entries(PASSIVES)) for (const l of n.links) if (id < l || (l === 'root')) {
+      if (id === 'root' && l !== 'root') continue;
+      const m = PASSIVES[l], a = l === 'root' ? rimOf(n) : n, b = l === 'root' ? n : m, on = have.has(id) && have.has(l), half = !on && (have.has(id) || have.has(l));
+      const d = l === 'root' ? `M${a.x} ${a.y} L${b.x} ${b.y}` : linkD(n, m, id, l), dim = dimmed(id, n) && dimmed(l, m);
+      if (on) glow.push(`<path d="${d}" class="pg-on"/>`);
+      links.push(`<path d="${d}" class="pl ${on ? 'on' : half ? 'half' : ''} ${dim ? 'dim' : ''}"/>`);
     }
+    const halos = [];
     for (const [id, n] of Object.entries(PASSIVES)) {
-      if (n.kind === 'root') continue;   // the portrait ring stands for the centre
-      const got = have.has(id), av = !got && canAllocate(have, id);
+      if (n.kind === 'root') continue;
+      const got = have.has(id), av = !got && canAllocate(have, id), x = n.x, y = n.y, R = ALL_REGIONS[n.region];
+      if (n.kind === 'notable' || n.kind === 'keystone' || n.kind === 'mech') halos.push(`<circle cx="${x}" cy="${y}" r="${n.kind === 'keystone' ? 120 : 82}" fill="url(#ptg${n.region})" class="halo2 ${got ? 'on' : ''} ${dimmed(id, n) ? 'dim' : ''}"/>`);
       let body;
-      if (n.kind === 'mech') body = `<polygon points="${dia(n.x, n.y, 30)}" class="halo"/><polygon points="${dia(n.x, n.y, 26)}" class="ring"/><polygon points="${dia(n.x, n.y, 19)}" class="core"/>${glyphSvg(n.x, n.y, 20, MI.bolt)}`;   // a playstyle node: a diamond with a gold ring
-      else if (n.kind === 'keystone') body = `<polygon points="${hexPts(n.x, n.y, 27)}" class="halo"/><polygon points="${hexPts(n.x, n.y, 24)}" class="ring"/><polygon points="${hexPts(n.x, n.y, 18)}" class="core"/>${glyphSvg(n.x, n.y, 24, MI.crest)}`;
-      else if (n.kind === 'notable') body = `<circle cx="${n.x}" cy="${n.y}" r="21" class="halo"/><circle cx="${n.x}" cy="${n.y}" r="18" class="ring"/><circle cx="${n.x}" cy="${n.y}" r="14" class="core"/>${glyphSvg(n.x, n.y, 19, glyphFor(n))}`;
-      else if (n.kind === 'attr') body = `<circle cx="${n.x}" cy="${n.y}" r="13" class="halo"/><polygon points="${hexPts(n.x, n.y, 11)}" class="ring"/><polygon points="${hexPts(n.x, n.y, 8)}" class="core"/>${glyphSvg(n.x, n.y, 11, glyphFor(n))}`;
-      else body = `<circle cx="${n.x}" cy="${n.y}" r="14" class="halo"/><circle cx="${n.x}" cy="${n.y}" r="11.5" class="ring"/><circle cx="${n.x}" cy="${n.y}" r="8.5" class="core"/>${glyphSvg(n.x, n.y, 12, glyphFor(n))}`;
-      nodes.push(`<g data-id="${id}" class="pn ${n.kind} ${got ? 'got' : av ? 'av' : 'locked'} ${PT.sel === id ? 'sel' : ''} ${dimmed(n) ? 'dim' : ''}" style="--bc:${colOf(n)}">${body}</g>`);
+      if (n.kind === 'keystone') body = `<circle cx="${x}" cy="${y}" r="34" class="hit"/><circle cx="${x}" cy="${y}" r="27" class="kring"/>${[0, 1, 2, 3, 4, 5, 6, 7].map(i => `<circle cx="${(x + Math.cos(i * Math.PI / 4) * 27).toFixed(1)}" cy="${(y + Math.sin(i * Math.PI / 4) * 27).toFixed(1)}" r="3.2" class="stud"/>`).join('')}<polygon points="${hexPts(x, y, 19)}" class="ring"/><polygon points="${hexPts(x, y, 15)}" class="core"/>${glyphSvg(x, y, 17, MI.crest)}`;
+      else if (n.kind === 'notable' || n.kind === 'mech') body = `<circle cx="${x}" cy="${y}" r="24" class="hit"/>${n.kind === 'mech' ? `<circle cx="${x}" cy="${y}" r="21" class="mring"/>` : ''}<circle cx="${x}" cy="${y}" r="16" class="ring"/><circle cx="${x}" cy="${y}" r="12" class="core"/>${glyphSvg(x, y, 14, glyphFor(n))}`;
+      else if (n.kind === 'attr') body = `<circle cx="${x}" cy="${y}" r="15" class="hit"/><polygon points="${hexPts(x, y, 9)}" class="ring"/><polygon points="${hexPts(x, y, 4)}" class="dot"/>`;
+      else if (n.kind === 'hub') body = `<circle cx="${x}" cy="${y}" r="15" class="hit"/><circle cx="${x}" cy="${y}" r="9.5" class="ring"/><circle cx="${x}" cy="${y}" r="3.5" class="dot"/>`;
+      else body = `<circle cx="${x}" cy="${y}" r="14" class="hit"/><circle cx="${x}" cy="${y}" r="7.5" class="ring"/><circle cx="${x}" cy="${y}" r="2.8" class="dot"/>`;
+      nodes.push(`<g data-id="${id}" class="pn ${n.kind} ${got ? 'got' : av ? 'av' : 'locked'} ${PT.sel === id ? 'sel' : ''} ${dimmed(id, n) ? 'dim' : ''}" style="--bc:${R?.col || '#c9a24e'}">${body}</g>`);
     }
-    // the centre: an ornamented ring with a clover mark at each branch's gate, your portrait inside
-    const clovers = BRANCHES.map((B, k) => { const [x, y] = polar(132, k * 60 - 90); return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${k * 60})"><circle r="11" class="cl"/><circle cx="0" cy="-5" r="4" class="cl2"/><circle cx="-5" cy="2" r="4" class="cl2"/><circle cx="5" cy="2" r="4" class="cl2"/></g>`; }).join('');
-    const labels = BRANCHES.map((B, k) => { const [x, y] = polar(TREE_R - 30, k * 60 - 90), w = B.name.length * 9 + 22; return `<g class="lbl" style="fill:${B.col};stroke:${B.col}"><line x1="${(x - w - 26).toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x - w).toFixed(1)}" y2="${y.toFixed(1)}"/><line x1="${(x + w).toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x + w + 26).toFixed(1)}" y2="${y.toFixed(1)}"/><text x="${x.toFixed(1)}" y="${(y + 7).toFixed(1)}">${B.name.toUpperCase()}</text></g>`; }).join('');
-    const rays = BRANCHES.map((B, k) => { const [x1, y1] = polar(150, k * 60 - 60), [x2, y2] = polar(TREE_R, k * 60 - 60); return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" class="ray"/>`; }).join('');
-    return `<svg class="ptree" viewBox="${-TREE_R} ${-TREE_R} ${TREE_R * 2} ${TREE_R * 2}">
-      <defs><radialGradient id="ptbg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#1a1710"/><stop offset=".45" stop-color="#0c0b09"/><stop offset="1" stop-color="#050505"/></radialGradient>
-        <radialGradient id="ptc" cx="50%" cy="50%" r="50%"><stop offset=".6" stop-color="#0a0806"/><stop offset="1" stop-color="#2a2010"/></radialGradient>
-        <clipPath id="ptclip"><circle r="112"/></clipPath></defs>
-      <rect x="${-TREE_R}" y="${-TREE_R}" width="${TREE_R * 2}" height="${TREE_R * 2}" fill="url(#ptbg)"/>
-      <g class="decor">${[320, 470, 620, TREE_TIP].map(r => `<circle r="${r}" class="orbit"/>`).join('')}${rays}</g>
-      ${links.join('')}${nodes.join('')}
-      <g class="centre"><circle r="122" fill="url(#ptc)" class="c0"/><image href="${me.cls === 'warrior' ? '/models/items/icons/sword2_v2.png' : '/models/items/icons/archer/bow_r3.png'}" x="-104" y="-104" width="208" height="208" clip-path="url(#ptclip)"/><circle r="118" class="c2"/><circle r="128" class="c1"/>${clovers}</g>
-      ${labels}</svg>`;
+    // the medallion: the cave painting, darkened, with the class's painted figure over it; a gold rim; a knob where each road leaves
+    const M = MEDALLION, knobs = PASSIVES.root.links.map(l => { const r = rimOf(PASSIVES[l]); return `<g transform="translate(${r.x} ${r.y})"><circle r="10" class="kb"/><circle r="4" class="kb2"/></g>`; }).join('');
+    const labels = mini ? '' : REGIONS.map(R => { const a = R.ang * Math.PI / 180, x = Math.cos(a) * 1040 * 1.5, y = Math.sin(a) * 1040; const cx = Math.max(-TREE_W + 170, Math.min(TREE_W - 170, x)), cy = Math.max(-TREE_H + 40, Math.min(TREE_H - 20, y));
+      return `<text x="${cx.toFixed(0)}" y="${cy.toFixed(0)}" class="rlbl" style="fill:${R.col}">${R.name.toUpperCase()}</text>`; }).join('');
+    return `<svg class="ptree v4" viewBox="${-TREE_W} ${-TREE_H} ${TREE_W * 2} ${TREE_H * 2}" preserveAspectRatio="xMidYMid meet">
+      <defs>${ALL_REGIONS.map((R, k) => `<radialGradient id="ptg${k}"><stop offset="0" stop-color="${R.col}" stop-opacity=".34"/><stop offset=".5" stop-color="${R.col}" stop-opacity=".1"/><stop offset="1" stop-color="${R.col}" stop-opacity="0"/></radialGradient>`).join('')}
+        <radialGradient id="ptvig"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".85"/></radialGradient>
+        <clipPath id="ptclip"><circle r="${M - 4}"/></clipPath></defs>
+      <rect x="${-TREE_W}" y="${-TREE_H}" width="${TREE_W * 2}" height="${TREE_H * 2}" class="bg"/>
+      <g class="halos">${halos.join('')}</g>${labels}
+      <g class="links">${glow.join('')}${links.join('')}</g>
+      <g class="medal"><circle r="${M + 10}" class="m0"/><g clip-path="url(#ptclip)"><image href="/img/loading/cave.webp" x="${-M * 2.6}" y="${-M * 1.25}" width="${M * 4.6}" height="${M * 2.6}" preserveAspectRatio="xMidYMid slice" class="mbg"/><circle r="${M}" class="mdark"/>
+        <image href="${MEDAL_ART[me.cls] || MEDAL_ART.archer}" x="${-M * 0.86}" y="${-M * 0.9}" width="${M * 1.72}" height="${M * 1.72}"/><circle r="${M}" fill="url(#ptvig)"/></g>
+        <circle r="${M}" class="m1"/><circle r="${M + 6}" class="m2"/>${knobs}</g>
+      <g class="nodes">${nodes.join('')}</g><g class="route"></g></svg>`;
   }
-  // the portrait in the ring: a head-and-shoulders crop of the character preview, redrawn when the tree is
-  function portrait(me) {
-    try { if (!preview) updatePreview(me); if (!preview) return; const c = document.createElement('canvas'); c.width = c.height = 224; preview.drawPortrait(c.getContext('2d'), 224); portraitUrl = c.toDataURL(); } catch {}
+  // a node's tooltip and its route when hovered; a click (not a drag) selects it for the panel beside the map
+  function nodeTip(me, id) {
+    const n = PASSIVES[id], have = new Set(me.passives), R = ALL_REGIONS[n.region], pick = me.attrPick?.[id], got = have.has(id);
+    const stats = n.kind === 'attr' ? (got ? `<div class="ta">+${ATTR_PICK} ${ATTR_NAME[pick || n.attr]}</div>` : `<div class="ta">+${ATTR_PICK} to Strength, Dexterity or Intelligence: your choice</div>`)
+      : Object.entries(n.stats).map(([k, v]) => `<div class="ta ${isBad(k, v) ? 'neg' : ''}">${(STAT_LABEL[k] ? STAT_LABEL[k](v) : k + ' ' + v).replace('+-', '−')}</div>`).join('');
+    const route = got ? [] : routeTo(have, id) || [], cost = route.length;
+    const hint = got ? 'Allocated' : !cost ? '' : cost === 1 ? (me.passivePts ? 'Click to choose it' : 'No points left: level up') : `Route: <b>${cost}</b> points · you have <b>${me.passivePts}</b>`;
+    return `<div class="tn" style="color:${R?.col || '#e8c46a'}">${n.name}</div><div class="tr">${[R?.name, KIND_NAME[n.kind]].filter(Boolean).join(' · ')}</div>${n.desc ? `<div class="tleg">${n.desc}</div>` : ''}${stats}${hint ? `<div class="thint">${hint}</div>` : ''}`;
+  }
+  function showRoute(container, me, id) {
+    const g = container.querySelector('.route'); if (!g) return; const have = new Set(me.passives), route = have.has(id) ? null : routeTo(have, id);
+    container.querySelectorAll('.pn.rt').forEach(e => e.classList.remove('rt'));
+    if (!route || route.length < 2) { g.innerHTML = ''; return; }
+    let prev = PASSIVES[route[0]].links.find(l => have.has(l)), d = '';
+    for (const r of route) { const a = prev === 'root' ? rimOf(PASSIVES[r]) : PASSIVES[prev], b = PASSIVES[r]; d += prev === 'root' ? `M${a.x} ${a.y} L${b.x} ${b.y} ` : linkD(a, b, prev, r) + ' '; prev = r;
+      container.querySelector(`.pn[data-id="${r}"]`)?.classList.add('rt'); }
+    g.innerHTML = `<path d="${d}" class="rpath"/>`;
   }
   function bindTree(container, me) {
-    const have = new Set(me.passives);
-    container.querySelectorAll('.pn').forEach(c => { const id = c.dataset.id, n = PASSIVES[id];
-      const kind = n.kind === 'keystone' ? 'Keystone' : n.kind === 'mech' ? 'Playstyle' : n.kind === 'notable' ? 'Notable' : n.bridge ? 'Bridge' : BRANCHES[n.branch]?.name || '';
-      c.addEventListener('pointerenter', e => showTextTip(`<div class="tn" style="color:${BRANCHES[n.branch]?.col || '#e8c46a'}">${n.name}</div><div class="tr">${kind}</div>${n.desc ? `<div class="tleg">${n.desc}</div>` : ''}${Object.entries(n.stats).map(([k, v]) => `<div class="ta ${v < 0 ? 'neg' : ''}">${(STAT_LABEL[k] ? STAT_LABEL[k](v) : k + ' ' + v).replace('+-', '−')}</div>`).join('')}${have.has(id) ? '<div class="thint">Allocated</div>' : canAllocate(have, id) ? (me.passivePts ? '<div class="thint">Click to allocate</div>' : '<div class="thint">No points left — level up</div>') : '<div class="thint">Connect to it from a node you have</div>'}`, e));
-      c.addEventListener('pointermove', placeTip); c.addEventListener('pointerleave', hideTip);
+    container.querySelectorAll('.pn').forEach(c => { const id = c.dataset.id;
+      c.addEventListener('pointerenter', e => { showTextTip(nodeTip(me, id), e); showRoute(container, me, id); });
+      c.addEventListener('pointermove', placeTip); c.addEventListener('pointerleave', () => { hideTip(); showRoute(container, me, null); });
     });
     container.onNode = id => { PT.sel = id; if (SK.tab !== 'passive') SK.tab = 'passive'; hideTip(); renderSkillsDark(); };
   }
-  // the panel beside the map: the selected node, what it gives, whether you can take it, and what lies beyond it
-  const STATE_OF = (me, have, id) => have.has(id) ? 'allocated' : canAllocate(have, id) ? 'available' : 'locked';
-  const KIND_TEXT = { small: 'A small step along the path.', attr: 'A point of raw ability. Attributes feed your damage, armour and mana.', notable: 'A notable: a large bonus worth building towards.', keystone: 'A keystone: a defining bonus with a cost. There is one at the tip of each branch.' , mech: 'A playstyle node: it changes how you fight, not just how hard.'};
+  // the panel beside the map: the selected node, what it gives, its cost and route, and what you can do with it
+  const KIND_TEXT = { small: 'A small step along the road.', hub: 'A crossroads: roads meet here, so it opens several ways on.', attr: `Raw ability: +${ATTR_PICK} to the attribute you choose. Strength feeds armour and melee damage, Dexterity bows, attack speed and crits, Intelligence mana and the elements.`,
+    notable: 'A notable: a large bonus worth building towards.', keystone: 'A keystone: a defining bonus with a cost.', mech: 'A playstyle node: it changes how you fight, not just how hard.' };
   function detailHtml(me) {
     const have = new Set(me.passives), id = PT.sel, n = id && PASSIVES[id];
-    if (!n || n.kind === 'root') return `<div class="pt-empty">${ui(MI.tree)}<h3>Choose a Passive</h3><p>Select a node to view its bonuses and requirements.</p><p class="pt-pts">${me.passivePts} point${me.passivePts === 1 ? '' : 's'} available</p>
-      <div class="pt-legend2"><div><i class="got"></i><b>Allocated</b><small>Learned (active)</small></div><div><i class="av"></i><b>Available</b><small>Connected, costs a point</small></div><div><i class="lk">${ui(MI.lock)}</i><b>Locked</b><small>Not reachable yet</small></div></div></div>`;
-    const B = BRANCHES[n.branch], col = B?.col || '#e8c46a', st = STATE_OF(me, have, id), lines = Object.entries(n.stats).map(([k, v]) => `<div class="pt-line ${v < 0 ? 'neg' : ''}"><i>${ui(glyphFor({ kind: 'small', stats: { [k]: v } }))}</i>${(STAT_LABEL[k] ? STAT_LABEL[k](v) : k + ' ' + v).replace('+-', '−')}</div>`).join('');
+    if (!n || n.kind === 'root') return `<div class="pt-empty">${ui(MI.tree)}<h3>Choose a Passive</h3><p>Hover any node to see the road to it and what it costs; click it to see it here.</p><p class="pt-pts">${me.passivePts} point${me.passivePts === 1 ? '' : 's'} available</p>
+      <div class="pt-legend2"><div><i class="got"></i><b>Allocated</b><small>Yours (glows gold)</small></div><div><i class="av"></i><b>Available</b><small>Next to your path: one point</small></div><div><i class="lk">${ui(MI.lock)}</i><b>Further out</b><small>Take the whole road at once</small></div></div></div>`;
+    const R = ALL_REGIONS[n.region], col = R?.col || '#e8c46a', got = have.has(id), route = got ? [] : routeTo(have, id) || [], cost = route.length, pick = me.attrPick?.[id];
+    const lines = n.kind === 'attr' ? `<div class="pt-line"><i>${ui(MI.laurel)}</i>${got ? `+${ATTR_PICK} ${ATTR_NAME[pick || n.attr]}` : `+${ATTR_PICK} to the attribute you choose`}</div>`
+      : Object.entries(n.stats).map(([k, v]) => `<div class="pt-line ${isBad(k, v) ? 'neg' : ''}"><i>${ui(glyphFor({ kind: 'small', stats: { [k]: v } }))}</i>${(STAT_LABEL[k] ? STAT_LABEL[k](v) : k + ' ' + v).replace('+-', '−')}</div>`).join('');
+    const st = got ? 'allocated' : cost === 1 ? 'available' : 'locked', enough = cost && cost <= me.passivePts;
+    const takeBtns = got ? '' : n.kind === 'attr' ? `<div class="pt-attrs">${['str', 'dex', 'int'].map(a => `<button class="pt-alloc pt-attr" data-a="${a}" ${enough ? '' : 'disabled'}>${ATTR_NAME[a]}</button>`).join('')}</div>`
+      : `<button class="pt-alloc" ${enough ? '' : 'disabled'}>${cost === 1 ? 'Allocate point' : `Allocate route (${cost} points)`}</button>`;
+    const refund = got && canRefund(have, id) ? `<button class="pt-refund">Refund · ${refundCost(me)} gold</button><div class="pt-link">${ui(MI.coin)}Refunds: in town, one node at a time.</div>` : got ? `<div class="pt-link">${ui(MI.move)}Part of your path: other nodes you have hang on it.</div>` : '';
     const nextIds = n.links.filter(l => !have.has(l) && l !== 'root').slice(0, 3);
-    const next = nextIds.map(l => { const m = PASSIVES[l], [k, v] = Object.entries(m.stats)[0] || []; return `<button class="pt-next" data-id="${l}"><i>${ui(glyphFor(m))}</i><span><b>${m.name}</b><small>${k ? (STAT_LABEL[k] ? STAT_LABEL[k](v) : k).replace('+-', '−') : ''}</small></span>${have.has(l) ? '' : ui(MI.lock)}</button>`; }).join('');
-    const via = st === 'locked' ? n.links.find(l => have.has(l) || canAllocate(have, l)) : null;
+    const next = nextIds.map(l => { const m = PASSIVES[l], [k, v] = Object.entries(m.stats)[0] || []; return `<button class="pt-next" data-id="${l}"><i>${ui(glyphFor(m))}</i><span><b>${m.name}</b><small>${m.kind === 'attr' ? `+${ATTR_PICK} attribute` : k ? (STAT_LABEL[k] ? STAT_LABEL[k](v) : k).replace('+-', '−') : ''}</small></span>${ui(MI.lock)}</button>`; }).join('');
     return `<div class="pt-name" style="color:${col}">${n.name}</div>
       <div class="pt-tile" style="--bc:${col}">${ui(glyphFor(n))}</div>
-      <div class="pt-kind"><span style="color:${col}">${(B?.name || (n.bridge ? 'Bridge' : 'Centre')).toUpperCase()}</span> · ${n.kind === 'attr' ? 'ATTRIBUTE' : n.kind === 'mech' ? 'PLAYSTYLE' : n.kind.toUpperCase()}</div>
+      <div class="pt-kind"><span style="color:${col}">${(R?.name || '').toUpperCase()}</span>${KIND_NAME[n.kind] ? ' · ' + KIND_NAME[n.kind].toUpperCase() : ''}</div>
       <div class="pt-orn"></div>
       <p class="pt-desc">${n.desc || KIND_TEXT[n.kind] || ''}</p>
       ${lines}
-      <div class="pt-state ${st}">${st.toUpperCase()}</div>
-      ${st === 'allocated' ? '' : `<div class="pt-cost">Cost: <b>1</b> passive point · you have <b>${me.passivePts}</b></div>`}
-      ${st === 'available' ? `<button class="pt-alloc" ${me.passivePts > 0 ? '' : 'disabled'}>Allocate point</button>` : ''}
-      <div class="pt-link">${ui(MI.move)}${st === 'allocated' ? 'Part of your path.' : st === 'available' ? 'Connected to your allocated path.' : via ? `Reach it through <b>${PASSIVES[via].name}</b>.` : 'Not connected to your path yet.'}</div>
+      <div class="pt-state ${st}">${got ? 'ALLOCATED' : cost === 1 ? 'AVAILABLE' : 'FURTHER OUT'}</div>
+      ${got ? '' : `<div class="pt-cost">${cost === 1 ? 'Cost: <b>1</b> passive point' : `Route: <b>${cost}</b> passive points`} · you have <b>${me.passivePts}</b></div>`}
+      ${takeBtns}${refund}
+      ${!got && cost > 1 ? `<div class="pt-link">${ui(MI.move)}Takes every node on the lit road to it.</div>` : ''}
       ${next ? `<div class="pt-nexth">Next from here</div>${next}` : ''}`;
   }
-  // the map's left column: branch filters and the node legend
-  const sideHtml = () => `<div class="h">Branch filters</div><div class="pt-filters">${BRANCHES.map((B, k) => `<label style="--bc:${B.col}"><i>${ui(MI[B.glyph])}</i><span>${B.name}</span><input type="checkbox" data-b="${k}" ${PT.hide.has(k) ? '' : 'checked'}></label>`).join('')}</div>
-    <div class="h" hidden>Node legend</div><div class="pt-legend" hidden><div><i class="got"></i><span><b>Allocated</b><small>Learned (active)</small></span></div><div><i class="av"></i><span><b>Available</b><small>Connected, costs a point</small></span></div><div><i class="lk"></i><span><b>Locked</b><small>Not reachable yet</small></span></div></div>`;
+  // the map's left column: region filters and your attributes
+  const sideHtml = me => `<div class="h">Regions</div><div class="pt-filters">${ALL_REGIONS.map((R, k) => `<label style="--bc:${R.col}"><i class="rdot"></i><span>${R.name}</span><input type="checkbox" data-b="${k}" ${PT.hide.has(k) ? '' : 'checked'}></label>`).join('')}</div>
+    <div class="h">Attributes</div><div class="pt-attrline"><span class="s">Str ${me.stats?.str ?? '–'}</span><span class="d">Dex ${me.stats?.dex ?? '–'}</span><span class="i">Int ${me.stats?.int ?? '–'}</span></div>`;
   // dragging and the wheel move and zoom the tree; the view is kept between renders
-  const TV = { x: 0, y: 0, k: 1 };
+  const TV_K = 1.45, TV = { x: 0, y: 0, k: TV_K };   // (v4: the big map opens a little zoomed in on the medallion; ⌂ shows it all)
   const PT = { sel: null, hide: new Set(), q: '' };   // the passive tree's selected node, hidden branches and search text
   function makeTreeView(container, svgHtml, big) {
+    const V = big ? TV : { x: 0, y: 0, k: 1 };   // (the big map keeps its view between renders; the small one always shows it all)
     container.innerHTML = `<div class="ptv ${big ? 'big' : ''}"><div class="ptv-cam">${svgHtml}</div><div class="ptv-ctl"><button data-z="in" title="Zoom in">+</button><button data-z="out" title="Zoom out">−</button><button data-z="fit" title="Fit">⌂</button>${big ? `<button data-z="full" title="Full screen (Esc closes)">${wSk.classList.contains('pt-full') ? '⤡' : '⛶'}</button>` : ''}</div><div class="ptv-hint">drag to move · wheel to zoom</div></div>`;
     const cam = container.querySelector('.ptv-cam'), box = container.querySelector('.ptv');
-    const apply = () => { cam.style.transform = `translate(${TV.x}px, ${TV.y}px) scale(${TV.k})`; };
-    const zoomAt = (f, cx, cy) => { const k2 = Math.max(0.6, Math.min(3.2, TV.k * f)), r = box.getBoundingClientRect(), px = cx - r.left - r.width / 2, py = cy - r.top - r.height / 2; TV.x = px - (px - TV.x) * (k2 / TV.k); TV.y = py - (py - TV.y) * (k2 / TV.k); TV.k = k2; apply(); };
-    if (!big) { TV.x = 0; TV.y = 0; TV.k = 1; }
+    const apply = () => { cam.style.transform = `translate(${V.x}px, ${V.y}px) scale(${V.k})`; };
+    const zoomAt = (f, cx, cy) => { const k2 = Math.max(0.6, Math.min(3.2, V.k * f)), r = box.getBoundingClientRect(), px = cx - r.left - r.width / 2, py = cy - r.top - r.height / 2; V.x = px - (px - V.x) * (k2 / V.k); V.y = py - (py - V.y) * (k2 / V.k); V.k = k2; apply(); };
     apply();
     box.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
     let drag = null, downNode = null;
-    box.addEventListener('pointerdown', e => { if (e.button !== 0 || e.target.closest('.ptv-ctl')) return; downNode = e.target.closest('.pn')?.dataset.id || null; drag = { x: e.clientX, y: e.clientY, ox: TV.x, oy: TV.y }; container.dragged = false; box.setPointerCapture(e.pointerId); });
-    box.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 4) container.dragged = true; TV.x = drag.ox + dx; TV.y = drag.oy + dy; apply(); });
+    box.addEventListener('pointerdown', e => { if (e.button !== 0 || e.target.closest('.ptv-ctl')) return; downNode = e.target.closest('.pn')?.dataset.id || null; drag = { x: e.clientX, y: e.clientY, ox: V.x, oy: V.y }; container.dragged = false; box.setPointerCapture(e.pointerId); });
+    box.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 4) container.dragged = true; V.x = drag.ox + dx; V.y = drag.oy + dy; apply(); });
     const end = e => { const pick = drag && !container.dragged ? downNode : null; drag = null; downNode = null; setTimeout(() => { container.dragged = false; }, 0); if (pick && e.type === 'pointerup') container.onNode?.(pick); };
     box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
     container.querySelectorAll('.ptv-ctl button').forEach(b => b.onclick = () => { const r = box.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-      if (b.dataset.z === 'full') { wSk.classList.toggle('pt-full'); TV.x = 0; TV.y = 0; TV.k = 1; renderSkillsDark(); }   // the whole window fills the screen
-      else if (b.dataset.z === 'fit') { TV.x = 0; TV.y = 0; TV.k = 1; apply(); } else zoomAt(b.dataset.z === 'in' ? 1.3 : 1 / 1.3, cx, cy); });
+      if (b.dataset.z === 'full') { wSk.classList.toggle('pt-full'); V.x = 0; V.y = 0; V.k = TV_K; renderSkillsDark(); }   // the whole window fills the screen
+      else if (b.dataset.z === 'fit') { V.x = 0; V.y = 0; V.k = 1; apply(); } else zoomAt(b.dataset.z === 'in' ? 1.3 : 1 / 1.3, cx, cy); });
   }
   // hotbar loadouts: three saved sets of RMB / 1–5 bindings per character, kept in this browser
   const LKEY = () => 'rh-loadouts:' + (getMe?.()?.name || 'default');
@@ -1316,8 +1369,8 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       <div class="sk-pts"><span class="p1">${ui(MI.swords)}<b>0</b> Skill Points</span><span class="p2">${ui(MI.tree)}<b>0</b> Passive Points</span></div>`;
     wSk.querySelector('.gwb').innerHTML = `<div class="sk-body"><aside class="sk-side"><div class="h">Class / Weapon</div><div class="sk-classes"></div><div class="pt-side"></div><div class="sk-banner"></div></aside>
       <section class="sk-main"><div class="sk-pane sk-skills"><div class="sk-col"><div class="sk-head">${ui(MI.swords)}<h3>Skills</h3><p>Active combat abilities. Spend <b>Skill Points</b> to increase their rank.</p></div><div class="sk-grid"></div></div>
-        <div class="sk-col sk-minitree"><div class="sk-head">${ui(MI.tree)}<h3>Passive Tree Overview</h3><p>Long-term progression. Spend <b>Passive Points</b> to grow your build.</p></div><div class="sk-ovbox"><div class="sk-tree"></div><button class="sk-open" data-go="passive">${ui(MI.tree)}Open Passive Tree</button></div><div class="sk-stcard"></div><div class="sk-legend" hidden>${BRANCHES.map(B => `<span><i style="background:${B.col}"></i>${B.name}</span>`).join('')}</div></div></div>
-        <div class="sk-pane sk-passive"><div class="pt-top"><div class="sk-head">${ui(MI.tree)}<h3>Passive Tree</h3><p>Start in the centre and grow outward. One point per level; bridges between branches force a choice.</p></div><label class="pt-search">${ui(MI.search)}<input type="text" placeholder="Find a passive…" maxlength="40"></label></div>
+        <div class="sk-col sk-minitree"><div class="sk-head">${ui(MI.tree)}<h3>Passive Tree Overview</h3><p>Long-term progression. Spend <b>Passive Points</b> to grow your build.</p></div><div class="sk-ovbox"><div class="sk-tree"></div><button class="sk-open" data-go="passive">${ui(MI.tree)}Open Passive Tree</button></div><div class="sk-stcard"></div><div class="sk-legend" hidden>${ALL_REGIONS.map(B => `<span><i style="background:${B.col}"></i>${B.name}</span>`).join('')}</div></div></div>
+        <div class="sk-pane sk-passive"><div class="pt-top"><div class="sk-head">${ui(MI.tree)}<h3>Passive Tree</h3><p>Start at your medallion and grow outward. Hover any node to see the road to it and its cost.</p></div><label class="pt-search">${ui(MI.search)}<input type="text" placeholder="Find a passive…" maxlength="40"></label></div>
           <div class="pt-grid"><div class="pt-map"><div class="sk-tree big"></div><div class="pt-foot"><span class="pt-hint">${ui(MI.move)} Drag to pan · Scroll to zoom</span><button class="pt-reset">Reset view</button><span class="pt-chips"><i class="got"></i>Allocated <i class="av"></i>Available <i class="lk"></i>Locked</span></div></div><aside class="pt-detail"></aside></div></div>
         <div class="sk-pane sk-paths"><div class="sk-pgrid"></div></div>
         <div class="sk-pane sk-loadout"><div class="sk-head">${ui(MI.chest)}<h3>Loadouts</h3><p>Three saved hotbars. Switching swaps RMB and keys 1–5.</p></div><div class="sk-lrows"></div>
@@ -1330,14 +1383,16 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     wSk.querySelectorAll('.sk-lbtns button').forEach(t => t.onclick = () => useLoadout(+t.dataset.l));
     SK.built = true;
   }
+  // ten pips: ranks 1-10 in gold, then M1-M10 filling over them in red, all bright when perfect
+  const rankPips = r => `<div class="sk-dots${r >= P_RANK ? ' p' : r >= M_RANK ? ' m' : ''}">${Array.from({ length: 10 }, (_, i) => `<i class="${r >= P_RANK ? 'p' : r >= M_RANK ? i < r - 10 ? 'm' : 'on' : i < r ? 'on' : ''}"></i>`).join('')}</div>`;
   function skillCard(s, A, me, own) {
-    const r = own ? me.skills[s] || 0 : 0, mr = maxRank(s), locked = me.level < A.req, nextReq = rankReq(s, r + 1), can = own && me.skillPts > 0 && r < mr && me.level >= nextReq;
+    const r = own ? me.skills[s] || 0 : 0, locked = me.level < A.req, nextReq = rankReq(s, r + 1), can = own && me.skillPts > 0 && r < POINT_RANKS && me.level >= nextReq, done = r >= P_RANK;
     // the button says what the next step is (18 Nov 2026, the user's concept): Upgrade, ✱ Mastered ✱, or what's missing
-    const btn = !own ? `${ui(MI.lock)}${CLASSES[A.cls].name} skill` : locked ? `${ui(MI.lock)}Level ${A.req}` : r >= mr ? '✱ Mastered ✱' : can ? (r ? 'Upgrade' : 'Learn') : me.skillPts ? `Rank ${r + 1} at level ${nextReq}` : 'No skill points';
-    return `<div class="sk-card ${r ? 'known' : ''} ${locked || !own ? 'locked' : ''} ${r >= mr ? 'mast' : ''}" data-s="${s}">
-      <div class="sk-ic c-${A.cls}">${skillIcon(s)}</div><div class="sk-name">${A.name}</div><div class="sk-rank">Rank ${r} / ${mr}</div>
-      <div class="sk-dots">${Array.from({ length: mr }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</div>${own && r ? gemRow(s, me) : ''}<div class="sk-desc">${A.desc}</div>
-      <button class="sk-up ${r >= mr ? 'mast' : ''}" ${can ? '' : 'disabled'}>${btn}</button></div>`;
+    const btn = !own ? `${ui(MI.lock)}${CLASSES[A.cls].name} skill` : locked ? `${ui(MI.lock)}Level ${A.req}` : done ? '✱ Perfect ✱' : r >= M_RANK ? (bookCount(me.inv, s) ? `Read a book (${bookChance(r)}%)` : 'Needs a skill book') : can ? (r === 10 ? 'Master it' : r ? 'Upgrade' : 'Learn') : me.skillPts ? `Rank ${r + 1} at level ${nextReq}` : 'No skill points';
+    return `<div class="sk-card ${r ? 'known' : ''} ${locked || !own ? 'locked' : ''} ${r >= M_RANK ? 'mast' : ''}" data-s="${s}">
+      <div class="sk-ic c-${A.cls}">${skillIcon(s)}</div><div class="sk-name">${A.name}</div><div class="sk-rank">Rank ${rankText(r)}</div>
+      ${rankPips(r)}${own && r ? gemRow(s, me) : ''}<div class="sk-desc">${A.desc}</div>
+      <button class="sk-up ${done ? 'mast' : ''}" ${can || (own && !done && r >= M_RANK && bookCount(me.inv, s)) ? '' : 'disabled'}>${btn}</button></div>`;
   }
   // ---------------- the archer skill tree (15 Nov 2026, the user's concept): Power Shot at the root feeding four element
   // banners; a row per tree level (Lv 2 ... Lv 20), a cell per element; your picks glow and are joined by a line; a panel on
@@ -1350,12 +1405,12 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (!ROOT_SKILL[view]) { grid.innerHTML = `<div class="pa-none">The ${CLASSES[view].name} skill tree is coming later.</div>`; return; }
     const own = me.cls === view, picks = own ? me.paths || {} : {}, els = pathEls(view), root = ROOT_SKILL[view], warrior = view === 'warrior';   // (the warrior's ways, 26 Nov 2026; a third, Earthbreaker, 6 Dec 2026)
     const count = el => PATH_LEVELS.filter(l => picks[l] === el).length;
-    const canRank = s2 => own && me.skills[s2] && me.skillPts > 0 && me.skills[s2] < maxRank(s2) && me.level >= rankReq(s2, me.skills[s2] + 1);
+    const canRank = s2 => own && me.skills[s2] && me.skillPts > 0 && me.skills[s2] < POINT_RANKS && me.level >= rankReq(s2, me.skills[s2] + 1);
     const state = (l, el) => picks[l] === el ? 'got' : own && canPickPath(me, l, el) ? 'open' : picks[l] ? 'passed' : 'locked';
     const lastPick = [...PATH_LEVELS].reverse().find(l => picks[l]);
     if (!SK.stSel || !ACTIVE[SK.stSel] || ACTIVE[SK.stSel].cls !== view) SK.stSel = lastPick ? PATHS[lastPick][picks[lastPick]] : root;
     const cell = (l, el) => { const s2 = PATHS[l][el], st = state(l, el), r = own ? me.skills[s2] || 0 : 0;
-      return `<div class="st2-cell ${st}${SK.stSel === s2 ? ' sel' : ''}${canRank(s2) ? ' up' : ''}" data-s="${s2}" style="--ec:${ST_COL[el]}"><div class="st2-ic">${skillIcon(s2)}${st === 'locked' || st === 'passed' ? `<i class="st2-lock">${ui(MI.lock)}</i>` : ''}${canRank(s2) ? '<i class="st2-plus">+</i>' : ''}</div><div class="st2-tx"><b>${ACTIVE[s2].name}</b><span>${r} / ${maxRank(s2)}</span></div></div>`; };
+      return `<div class="st2-cell ${st}${SK.stSel === s2 ? ' sel' : ''}${canRank(s2) ? ' up' : ''}" data-s="${s2}" style="--ec:${ST_COL[el]}"><div class="st2-ic">${skillIcon(s2)}${st === 'locked' || st === 'passed' ? `<i class="st2-lock">${ui(MI.lock)}</i>` : ''}${canRank(s2) ? '<i class="st2-plus">+</i>' : ''}${rankBadge(r)}</div><div class="st2-tx"><b>${ACTIVE[s2].name}</b><span>${rankText(r)}</span></div></div>`; };
     const head = el => { const n = count(el), m = n >= MASTERY_PICKS; return `<div class="st2-head${m ? ' mast' : ''}${n ? ' some' : ''}" data-el="${el}" style="--ec:${ST_COL[el]}"><i>${elGlyph(el)}</i><b>${pathName(el)}</b><span>${m ? 'Mastered' : `${n} / ${PATH_LEVELS.length} Learned`}</span></div>`; };
     const rootR = own ? me.skills[root] || 0 : 0;
     const open = PATH_LEVELS.reduce((a, l) => a + els.filter(el => state(l, el) === 'open').length, 0), learned = PATH_LEVELS.filter(l => picks[l]).length;
@@ -1363,7 +1418,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
         <div class="st2-title"><i></i><h2>${CLASSES[view].name} Skill Tree</h2><i></i></div>
         <p class="st2-sub">${warrior ? 'Three ways for Warriors: the Bulwark, who holds the line on armour, life and stuns; the Fury, who ends fights on damage and speed; and the Earthbreaker, who splits the ground with slams, aftershocks and molten rock.' : 'A specialisation tree for Archers, harnessing Fire, Lightning, Poison and Frost through precise marksmanship.'}</p>
         <div class="st2-view"><div class="st2-fit"><div class="st2-cam"><svg class="st2-links"></svg>
-          <div class="st2-root${SK.stSel === root ? ' sel' : ''}" data-s="${root}"><div class="st2-ic">${skillIcon(root)}</div><b>${ACTIVE[root].name}</b><span>${rootR} / ${maxRank(root)}</span></div>
+          <div class="st2-root${SK.stSel === root ? ' sel' : ''}" data-s="${root}"><div class="st2-ic">${skillIcon(root)}${rankBadge(rootR)}</div><b>${ACTIVE[root].name}</b><span>${rankText(rootR)}</span></div>
           <div class="st2-heads"><span></span>${els.map(head).join('')}</div>
           ${PATH_LEVELS.map(l => `<div class="st2-row${own && me.level >= l ? ' on' : ''}"><div class="st2-lv">Lv ${l}</div>${els.map(el => cell(l, el)).join('')}</div>`).join('')}
         </div></div></div>
@@ -1386,12 +1441,13 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       const from = prev || box(grid.querySelector(`.st2-head[data-el=${picks[l]}]`)); lines.push(`<path d="${curve({ x: from.x, y: from.bot }, { x: B.x, y: B.top })}" class="pth" style="--ec:${ST_COL[picks[l]]}"/>`); prev = B; }
     svg.innerHTML = lines.join('');
     // the detail panel for the selected skill
-    const det = grid.querySelector('.st2-detail'), s2 = SK.stSel, A = ACTIVE[s2], l = A.path, el = A.el, col = el ? ST_COL[el] : '#e8c88a', r = own ? me.skills[s2] || 0 : 0, mr = maxRank(s2);
+    const det = grid.querySelector('.st2-detail'), s2 = SK.stSel, A = ACTIVE[s2], l = A.path, el = A.el, col = el ? ST_COL[el] : '#e8c88a', r = own ? me.skills[s2] || 0 : 0, books = own ? bookCount(me.inv, s2) : 0;
     const st = s2 === root ? (own ? 'got' : 'locked') : state(l, el);
     let btn;
     if (!own) btn = `<button disabled>${ui(MI.lock)}${CLASSES[view].name}s only</button>`;
-    else if (st === 'got' && r >= mr) btn = `<button class="mast" disabled>${el ? elGlyph(el) : ''}Mastered</button>`;
-    else if (st === 'got' && canRank(s2)) btn = `<button class="go" data-a="rank">${ui(MI.up)}Raise to rank ${r + 1} <small>(1 skill point)</small></button>`;
+    else if (st === 'got' && r >= P_RANK) btn = `<button class="mast" disabled>${el ? elGlyph(el) : ''}Perfect</button>`;
+    else if (st === 'got' && r >= M_RANK) btn = books ? `<button class="go" data-a="book">Read a book <small>(${bookChance(r)}% to reach ${rankName(r + 1)})</small></button>` : `<button disabled>Needs a skill book</button>`;
+    else if (st === 'got' && canRank(s2)) btn = `<button class="go" data-a="rank">${ui(MI.up)}${r === 10 ? 'Master it: M1' : `Raise to rank ${r + 1}`} <small>(1 skill point)</small></button>`;
     else if (st === 'got') btn = `<button disabled>${me.skillPts ? `Next rank at level ${rankReq(s2, r + 1)}` : 'No skill points: gain a level'}</button>`;
     else if (st === 'open') btn = `<button class="go" data-a="pick">${elGlyph(el)}Learn ${A.name}</button>`;
     else if (st === 'passed') btn = `<button disabled>You chose another skill at level ${l}</button>`;
@@ -1400,20 +1456,22 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     if (l) { req.push([own && me.level >= l, `Level ${l}`]); const before = PATH_LEVELS.filter(x => x < l);
       if (before.length) req.push([before.every(x => picks[x]), `A skill chosen at ${before.length > 1 ? `each of levels ${before.join(', ')}` : `level ${before[0]}`}`]);
       if (l === 20) req.push([PATH_LEVELS.filter(x => x < 20 && picks[x] === el).length >= CAPSTONE_PICKS, `${CAPSTONE_PICKS} ${pathName(el)} skills chosen`]); }
-    if (st === 'got' && r < mr) { req.push([me.level >= rankReq(s2, r + 1), `Level ${rankReq(s2, r + 1)} for rank ${r + 1}`]); req.push([me.skillPts > 0, `A skill point (${me.skillPts} left)`]); }
+    if (st === 'got' && r >= M_RANK && r < P_RANK) req.push([books > 0, `Skill Book: ${A.name} (${books} in your bag). Bosses and dungeon guardians drop books often; other enemies and chests rarely.`]);
+    if (st === 'got' && r < POINT_RANKS) { req.push([me.level >= rankReq(s2, r + 1), `Level ${rankReq(s2, r + 1)} for ${r === 10 ? 'M1' : `rank ${r + 1}`}`]); req.push([me.skillPts > 0, `A skill point (${me.skillPts} left)`]); }
     const M = el && MASTERY[el], mastered = el && count(el) >= MASTERY_PICKS;
     const cost = own ? respecCost(me) : 0, canReset = own && hasTreePicks(me);
     det.innerHTML = `<div class="st2-art" style="--ec:${col}">${skillIcon(s2)}</div><h2>${A.name}</h2><div class="st2-kind" style="--ec:${col}">${el ? elGlyph(el) + pathName(el) : CLASSES[view].name} <i>•</i> ${l ? ST_TIER[l] : 'Root'}</div>
-      <div class="st2-rank" style="--ec:${col}">Rank ${r} / ${mr}</div>${own && st === 'got' ? gemRow(s2, me) : ''}<p class="st2-desc">${A.desc}</p><div class="st2-btn" style="--ec:${col}">${btn}</div>
+      <div class="st2-rank" style="--ec:${col}">Rank ${rankText(r)}</div>${own && st === 'got' ? rankPips(r) : ''}${own && st === 'got' ? gemRow(s2, me) : ''}<p class="st2-desc">${A.desc}</p><div class="st2-btn" style="--ec:${col}">${btn}</div>
       ${req.length ? `<h4>Requirements</h4><ul class="st2-req">${req.map(([ok, t]) => `<li class="${ok ? 'ok' : ''}"><i>${ok ? '✓' : '✗'}</i>${t}</li>`).join('')}</ul>` : ''}
       ${M ? `<div class="st2-mastery${mastered ? ' on' : ''}" style="--ec:${col}"><b>${M.name}</b><span>${M.desc}</span><small>${mastered ? 'Yours: you have mastered ' + pathName(el) + '.' : `Choose ${MASTERY_PICKS} ${pathName(el)} skills to master it (${count(el)} so far).`}</small></div>` : ''}
-      ${canReset ? `<div class="st2-reset"><span>Reset the tree in town for <b>${cost} gold</b>; ranks above 1 come back as skill points.</span><button ${me.gold < cost ? 'disabled title="Not enough gold"' : ''}>${SK.confirmReset ? 'Click again to reset' : 'Reset tree'}</button></div>` : ''}`;
+      ${canReset ? `<div class="st2-reset"><span>Reset the tree in town for <b>${cost} gold</b>; ranks above 1 come back as skill points, and what books raised is remembered: reach M1 again and it returns.</span><button ${me.gold < cost ? 'disabled title="Not enough gold"' : ''}>${SK.confirmReset ? 'Click again to reset' : 'Reset tree'}</button></div>` : ''}`;
     bindGemSlots(det);
-    det.querySelector('.st2-btn .go')?.addEventListener('click', e => { const a = e.currentTarget.dataset.a; if (a === 'pick') send({ t: 'path', lvl: l, el }); else send({ t: 'learn', s: s2 }); });
+    det.querySelector('.st2-btn .go')?.addEventListener('click', e => { const a = e.currentTarget.dataset.a; if (a === 'pick') send({ t: 'path', lvl: l, el }); else if (a === 'book') send({ t: 'book', s: s2 }); else send({ t: 'learn', s: s2 }); });
     det.querySelector('.st2-reset button')?.addEventListener('click', () => { if (!SK.confirmReset) { SK.confirmReset = true; renderSkillsDark(); setTimeout(() => { SK.confirmReset = false; renderSkillsDark(); }, 3000); return; } SK.confirmReset = false; send({ t: 'respec' }); });
     // cells: click to select; a learned skill's icon can be dragged to the hotbar
     grid.querySelectorAll('.st2-cell, .st2-root').forEach(c => { const id = c.dataset.s;
-      c.addEventListener('click', () => { SK.stSel = id; renderSkillsDark(); });
+      c.addEventListener('click', () => { hideTip(); SK.stSel = id; renderSkillsDark(); });
+      c.addEventListener('pointerenter', e => showTextTip(skillTip(id, true), e)); c.addEventListener('pointermove', placeTip); c.addEventListener('pointerleave', hideTip);   // what it does, with a short film of it (11 Dec 2026)
       c.querySelector('.st2-ic').addEventListener('pointerdown', e => { if (own && me.skills[id]) startDrag(e, { skill: id }, `<div class="slotg">${skillIcon(id)}</div>`); }); });
     grid.querySelectorAll('.st2-zoom button').forEach(b => b.onclick = () => { SK.stZoom = Math.max(0.55, Math.min(1.4, k + 0.1 * +b.dataset.z)); renderSkillsDark(); });
     grid.querySelector('.st2-rv').onclick = () => { SK.stZoom = null; renderSkillsDark(); };   // back to fitting the window
@@ -1431,7 +1489,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     { const fs = wSk.querySelector('.sk-fskills'), learned = Object.entries(ACTIVE).filter(([s2, A]) => A.cls === me.cls && me.skills[s2]).sort((a, b2) => a[1].req - b2[1].req || (a[1].path || 0) - (b2[1].path || 0));
       fs.innerHTML = learned.map(([s2, A], i) => `<div class="sk-fs" data-s="${s2}" title="${A.name}: drag to the hotbar"><i>${i + 1}</i>${skillIcon(s2)}</div>`).join('');
       fs.querySelectorAll('.sk-fs').forEach(d => { const s2 = d.dataset.s; d.addEventListener('pointerdown', e => { if (e.button === 0) startDrag(e, { skill: s2 }, `<div class="slotg">${skillIcon(s2)}</div>`); });
-        d.addEventListener('pointerenter', e => showTextTip(skillTip(s2), e)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip); }); }
+        d.addEventListener('pointerenter', e => showTextTip(skillTip(s2, true), e)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip); }); }
     // class sidebar: your class, and the other class to look at
     const cls = wSk.querySelector('.sk-classes');
     cls.innerHTML = Object.entries(CLASSES).map(([k, C2]) => `<button data-c="${k}" class="${k === view ? 'sel' : ''}">${icon(k === 'archer' ? 'bow' : 'sword1')}<span>${C2.name}${k === me.cls ? '<small>Your class</small>' : '<small>View only</small>'}</span></button>`).join('');
@@ -1444,19 +1502,20 @@ export function createGameUI({ send, notify, getHover, getMe }) {
         sc.style.display = ROOT_SKILL[view] ? '' : 'none'; sc.querySelector('.sk-open')?.addEventListener('click', () => { SK.tab = 'paths'; renderSkillsDark(); }); }
       const grid = wSk.querySelector('.sk-grid'); grid.innerHTML = list.map(([s2, A]) => skillCard(s2, A, me, own)).join(''); bindGemSlots(grid);   // (the Skill Tree has its own card on the right now)
       grid.querySelectorAll('.sk-card[data-s]').forEach(d => { const s2 = d.dataset.s;
-        d.addEventListener('pointerenter', e => showTextTip(skillTip(s2), e)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
-        d.querySelector('.sk-up').onclick = ev => { ev.stopPropagation(); send({ t: 'learn', s: s2 }); };
+        d.addEventListener('pointerenter', e => showTextTip(skillTip(s2, true), e)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
+        d.querySelector('.sk-up').onclick = ev => { ev.stopPropagation(); send((me.skills[s2] || 0) >= M_RANK ? { t: 'book', s: s2 } : { t: 'learn', s: s2 }); };
         d.querySelector('.sk-ic').addEventListener('pointerdown', e => { if (own && me.skills[s2]) startDrag(e, { skill: s2 }, `<div class="slotg">${skillIcon(s2)}</div>`); }); });
-      const mt = wSk.querySelector('.sk-skills .sk-tree'); makeTreeView(mt, treeSvg(me), false); bindTree(mt, me);
+      const mt = wSk.querySelector('.sk-skills .sk-tree'); makeTreeView(mt, treeSvg(me, true), false); bindTree(mt, me);
     } else if (SK.tab === 'passive') {
       const t = wSk.querySelector('.sk-passive .sk-tree'); makeTreeView(t, treeSvg(me), true); bindTree(t, me);
-      const side = wSk.querySelector('.pt-side'); side.innerHTML = sideHtml();
+      const side = wSk.querySelector('.pt-side'); side.innerHTML = sideHtml(me);
       side.querySelectorAll('input').forEach(c => c.onchange = () => { if (c.checked) PT.hide.delete(+c.dataset.b); else PT.hide.add(+c.dataset.b); renderSkillsDark(); });
       const inp = wSk.querySelector('.pt-search input'); if (inp.value !== PT.q) inp.value = PT.q;
       inp.oninput = () => { PT.q = inp.value; const t2 = wSk.querySelector('.sk-passive .sk-tree'); makeTreeView(t2, treeSvg(me), true); bindTree(t2, me); };   // the map only, so typing keeps focus
-      wSk.querySelector('.pt-reset').onclick = () => { TV.x = 0; TV.y = 0; TV.k = 1; wSk.querySelector('.sk-passive .ptv-cam').style.transform = 'translate(0px, 0px) scale(1)'; };
+      wSk.querySelector('.pt-reset').onclick = () => { TV.x = 0; TV.y = 0; TV.k = TV_K; wSk.querySelector('.sk-passive .ptv-cam').style.transform = `translate(0px, 0px) scale(${TV_K})`; };
       const det = wSk.querySelector('.pt-detail'); det.innerHTML = detailHtml(me);
-      det.querySelector('.pt-alloc')?.addEventListener('click', () => send({ t: 'passive', id: PT.sel }));
+      det.querySelectorAll('.pt-alloc').forEach(b => b.addEventListener('click', () => send({ t: 'passive', id: PT.sel, route: 1, ...(b.dataset.a && { attr: b.dataset.a }) })));   // one node, or the whole road to it
+      det.querySelector('.pt-refund')?.addEventListener('click', () => send({ t: 'unpassive', id: PT.sel }));
       det.querySelectorAll('.pt-next').forEach(b => b.onclick = () => { PT.sel = b.dataset.id; renderSkillsDark(); });
     } else if (SK.tab === 'paths') {
       renderPaths(wSk.querySelector('.sk-pgrid'), me, view);
@@ -1473,7 +1532,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function renderBar() {
     const me = S.me; if (!me) return;
     bar.lmb.querySelector('.ic').innerHTML = icon(me.stats.weapon || 'attack');
-    for (const k of BAR_KEYS) { const s = ACTIVE[me.bar[k]] ? me.bar[k] : null; bar[k].querySelector('.ic').innerHTML = s ? skillIcon(s) : ''; bar[k].classList.toggle('empty', !s); }
+    for (const k of BAR_KEYS) { const s = ACTIVE[me.bar[k]] ? me.bar[k] : null; bar[k].querySelector('.ic').innerHTML = s ? skillIcon(s) : ''; { const r = s ? me.skills?.[s] || 0 : 0; bar[k].classList.toggle('mastered', r >= M_RANK); bar[k].classList.toggle('perfect', r >= P_RANK); } bar[k].classList.toggle('empty', !s); }
     const count = b => me.inv.filter(x => x && x.base === b).reduce((a, x) => a + x.qty, 0);
     bar.q.querySelector('.qty').textContent = `${count('hp_potion')}/${beltCap(me.equip, 'hp_potion')}`; bar.e.querySelector('.qty').textContent = `${count('mp_potion')}/${beltCap(me.equip, 'mp_potion')}`;   // a worn belt holds more
     // the biggest bottle you carry; none left: the drained bottle of the size you last had (Dark fantasy; the user's art)
@@ -1514,10 +1573,10 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   function setVitals(hp, mhp, mp, mmp, lv, xp, xpn, hpp = 0, mpp = 0) {
     if (!hud) return; const k = [hp, mhp, mp, mmp, lv, xp, xpn, hpp, mpp].join(); if (k === vitKey) return; vitKey = k;
     potionShow('hp', hpp, hud.querySelector('.hb-life'), bar.q.querySelector('.restore')); potionShow('mp', mpp, hud.querySelector('.hb-mana'), bar.e.querySelector('.restore'));
-    const pl = hud.querySelector('.hb-life .pend'), pm = hud.querySelector('.hb-mana .pend'), hk = Math.max(0, hp / mhp * 100), mk = Math.max(0, mp / mmp * 100);   // potions restoring: a lighter band ahead of the fill
+    const pl = hud.querySelector('.hb-life .pend'), pm = hud.querySelector('.hb-mana .pend'), hk = Math.max(0, hp / mhp * 100), mk = mmp > 0 ? Math.max(0, mp / mmp * 100) : 0;   // (mmp 0: Blood Magic)   // potions restoring: a lighter band ahead of the fill
     pl.style.left = hk + '%'; pl.style.width = Math.min(100 - hk, hpp / mhp * 100) + '%'; pm.style.left = mk + '%'; pm.style.right = 'auto'; pm.style.width = Math.min(100 - mk, mpp / mmp * 100) + '%';   // (both bars fill from the left since 18 Nov 2026)
     hud.querySelector('.hb-life .fill').style.width = Math.max(0, hp / mhp * 100) + '%'; hud.querySelector('.hb-life .v').textContent = `${Math.max(0, hp)} / ${mhp}`;
-    hud.querySelector('.hb-mana .fill').style.width = Math.max(0, mp / mmp * 100) + '%'; hud.querySelector('.hb-mana .v').textContent = `${mp} / ${mmp}`;
+    hud.querySelector('.hb-mana .fill').style.width = (mmp > 0 ? Math.max(0, mp / mmp * 100) : 0) + '%'; hud.querySelector('.hb-mana .v').textContent = `${mp} / ${mmp}`;
     hud.querySelector('.hb-xp .lv').textContent = 'LV ' + lv; hud.querySelector('.hb-xp .fill').style.width = Math.min(100, xp / xpn * 100) + '%'; hud.querySelector('.hb-xp .xt').textContent = `${xp.toLocaleString('en-US')} / ${xpn.toLocaleString('en-US')} XP`;   // beside the bar (18 Nov 2026, the user's concept)
     hud.classList.toggle('low', hp / mhp < 0.3);
   }

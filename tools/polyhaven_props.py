@@ -34,6 +34,8 @@ SPEC = {
     # (512 px textures: seen from the camera's height they look the same as 1024, at a quarter of the memory)
     'dead_tree_trunk_02': (1500, 512), 'dead_quiver_trunk': (1200, 512), 'root_cluster_01': (1500, 512), 'fern_02': (600, 512),
     'namaqualand_boulder_05': (1400, 512), 'dry_branches_medium_01': (800, 512),
+    # ground cover across the wilds (9 Dec 2026, the user: more variety)
+    'moss_01': (500, 512), 'nettle_plant': (700, 512),
     'stone_fire_pit': (900, 512), 'wooden_axe_03': (300, 512), 'painted_wooden_table': (800, 512), 'painted_wooden_chair_01': (500, 512), 'wooden_bookshelf_worn': (900, 512),
 }
 KEEP = {'modular_wooden_pier': 'section_03'}   # only the parts whose name holds this (the pier: one section, repeated by world.js)

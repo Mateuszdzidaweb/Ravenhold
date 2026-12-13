@@ -21,6 +21,7 @@ The story stays the one the game already tells (the Drowning of Corvanne, the Ni
 | **Bram**, Oswin's apprentice | beside the smithy | Teaches salvage, the forge and crafting stones |
 | **Orla Venn**, scholar from the capital | the well in the square | Studies the Rift Stones; her thread leads to the glacier |
 | **Jory**, a carter's boy | by the east gate | Chests: his dead father's strongboxes, later Brannoc's war chests |
+| **The Hooded Sentinel** (9 Dec 2026; the Meshy community's "Voidstorm Sentinel", fitted by `tools/blender_fit_humanoid.py`, its blue veins glowing a little) | by the town hall, west of Brother Aldous | None yet: one line when clicked. A stranger waiting for something to come over the ridge, for a quest later |
 
 They have their own Meshy figures (`ysolde`, `bram`, `orla`, `jory`: shapes approved by the user, then textured, rigged and animated; `NPC_MODEL` in `src/main.js`, docs/design/world.md 4.6c).
 

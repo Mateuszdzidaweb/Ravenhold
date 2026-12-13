@@ -4,7 +4,7 @@
 // and once at a pack of four. Enemies are held still and don't fight back, so only the archer's
 // output is measured. Mastery is off, so each skill is judged on its own.
 import { Sim, TICK } from '../shared/sim.js';
-import { ACTIVE, PATHS, PATH_LEVELS, aimOf, maxRank } from '../shared/skills.js';
+import { ACTIVE, PATHS, PATH_LEVELS, aimOf } from '../shared/skills.js';
 import { genItem } from '../shared/items.js';
 import { ENEMY_GROW } from '../shared/sim/common.js';
 
@@ -53,7 +53,7 @@ for (const L of PATH_LEVELS) {
   console.log('skill'.padEnd(18), 'rank', ' single', '   pack', ' control', '  score');
   for (const el of ['fire', 'lightning', 'poison', 'frost']) {
     const s = PATHS[L][el];
-    for (const rank of [1, Math.min(maxRank(s), 1 + lvl - L)]) {
+    for (const rank of [1, Math.min(10, 1 + lvl - L)]) {
       const one = avg(s, lvl, rank, false), four = avg(s, lvl, rank, true);
       const control = (four.frozen + four.chilled) / SECONDS * base * 0.6;
       const score = (one.dmg + four.dmg) / 2 + control;

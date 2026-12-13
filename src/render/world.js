@@ -7,6 +7,7 @@ import { textTexture } from './textures.js';
 import { propInstance, MODELS, kitVariant, kitShader, KIT_WET } from './models.js';
 import { THEME } from '../theme.js';
 import { buildWaters } from './waters.js';
+import { buildRidges } from './ridges.js';
 import { makeGrass, makeTree, treeMaterials, phTreeMaterials, natureSeed, natureState, makeBushes } from './nature.js';
 import {
   ZONES, BUILDINGS, PORTALS, WALLS, inWater, WALL_THICK, WALL_HEIGHT, TOWERS, QUAY_X, STREETS, DIRT_PATHS, PIER, PROPS, DECOR, REGIONS, ENEMY_SPAWNS, STASH, HOME_PROPS, FARM_PROPS, VENDORS,
@@ -38,15 +39,22 @@ const KIT_VARIANT = {
 
 const PI = Math.PI;
 // the props outside the town drawn by the farm block in buildWorld (9 Dec 2026), not the old switch
-const FARM_T = new Set(['field', 'fence', 'scarecrow', 'logpile', 'trough', 'hay', 'sawhorse', 'ph', 'water', 'jetty', 'boat', 'ruin']);
+const FARM_T = new Set(['model', 'field', 'fence', 'scarecrow', 'logpile', 'trough', 'hay', 'sawhorse', 'ph', 'water', 'jetty', 'boat', 'ruin', 'ford', 'bridge', 'sign', 'milestone', 'wayshrine', 'gibbet', 'bigtree', 'patch', 'mist']);
 // ground the wild trees, bushes and scattered rocks keep off (9 Dec 2026): the buildings outside the walls, the farm's props and
 // fields, the camp and the stone circle. A skipped tree still takes its species from the world's sequence (src tree()), so the
 // trees after it stay where they were.
+// ruins within 12 m of each other make one group, and each group's box (2.5 m round it) is kept clear of trees. (10 Dec 2026: one box
+// round every ruin on the map had grown, with the graveyard, the hamlet and the watchtower, from x -31 to 147 and z -95 to 41, and
+// took nearly every wild tree away; the user: "the trees/forest is gone from the first map")
+const ruinYards = R => { const g = R.map((_, i) => i), f = i => g[i] === i ? i : (g[i] = f(g[i]));
+  for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) if (Math.hypot(R[i].x - R[j].x, R[i].z - R[j].z) < 12) g[f(i)] = f(j);
+  const box = new Map(); R.forEach((p, i) => { const k = f(i), b = box.get(k) || { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; box.set(k, { x0: Math.min(b.x0, p.x - 2.5), x1: Math.max(b.x1, p.x + 2.5), z0: Math.min(b.z0, p.z - 2.5), z1: Math.max(b.z1, p.z + 2.5) }); });
+  return [...box.values()]; };
 const farmOff = () => { const FARM_OFF = [...BUILDINGS.filter(b => b.cx > 36).map(b => ({ x0: b.cx - b.w / 2 - 1.5, x1: b.cx + b.w / 2 + 1.5, z0: b.cz - b.d / 2 - 1.5, z1: b.cz + b.d / 2 + 1.5 })),
   ...PROPS.filter(p => p.zone === 'town' && FARM_T.has(p.type)).map(p => { const hw = (p.shape === 'c' ? p.r : p.w / 2) + 1.2, hd = (p.shape === 'c' ? p.r : p.d / 2) + 1.2; return { x0: p.x - hw, x1: p.x + hw, z0: p.z - hd, z1: p.z + hd }; })];
   // and (9 Dec 2026) the lake, the pond and the bog with their muddy shores, the fisherman's hut and the ruined shrine, wherever they are
   const WET = PROPS.filter(p => p.zone === 'town' && p.type === 'water'), OFF2 = [...BUILDINGS.filter(b => b.cx <= 36 && Math.abs(b.cz) > 36).map(b => ({ x0: b.cx - b.w / 2 - 1.5, x1: b.cx + b.w / 2 + 1.5, z0: b.cz - b.d / 2 - 1.5, z1: b.cz + b.d / 2 + 1.5 })),
-    ...(R => R.length ? [{ x0: Math.min(...R.map(p => p.x)) - 2.5, x1: Math.max(...R.map(p => p.x)) + 2.5, z0: Math.min(...R.map(p => p.z)) - 2.5, z1: Math.max(...R.map(p => p.z)) + 2.5 }] : [])(PROPS.filter(p => p.zone === 'town' && p.type === 'ruin')),   // (the shrine's yard)
+    ...ruinYards(PROPS.filter(p => p.zone === 'town' && p.type === 'ruin')),   // (the shrine's yard, the graveyard, the burned hamlet: each group of ruins its own yard)
     ...PROPS.filter(p => p.zone === 'town' && p.type === 'jetty' && p.x <= 36).map(p => ({ x0: p.x - p.w / 2 - 1.2, x1: p.x + p.w / 2 + 1.2, z0: p.z - p.d / 2 - 1.2, z1: p.z + p.d / 2 + 1.2 }))];
   return (x, z) => (x > 36 && FARM_OFF.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1)) || WET.some(p => inWater(p, x, z, 2.6)) || OFF2.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1); };   // (made per build: the map editor rebuilds the world)
 const std = o => new THREE.MeshStandardMaterial(o);
@@ -178,6 +186,8 @@ export function buildWorld(T, shared) {
     bark: T.barkP ? std({ map: T.barkP.map, normalMap: T.barkP.normal, color: 0xb8ac9c, roughness: 0.95 }) : std({ map: T.bark.map, color: 0x8a7a68, roughness: 0.95 }),
     rock: T.rockP ? triplanar(std({ map: T.rockP.map, color: 0xb8b2a8, roughness: 0.95 }), 2.2) : std({ color: 0x8b877e, roughness: 0.95, flatShading: true }),   // Dark fantasy: photo mossy rock (18 Nov 2026)
   };
+  // the rooms' inside walls: the clay plaster scan in Dark fantasy (T.clayP), each room its own copy to tint; the painted plaster elsewhere
+  const roomWall = () => T.clayP ? std({ map: T.clayP.map, normalMap: T.clayP.normal, normalScale: new THREE.Vector2(1.2, 1.2), aoMap: T.clayP.arm, aoMapIntensity: 0.6, roughnessMap: T.clayP.arm, roughness: 1 }) : M.plaster.clone();
   M.lanternGlass.userData.noShadow = true; M.flame.userData.noShadow = true;
   out.lanternMat = M.lanternGlass;
 
@@ -452,6 +462,7 @@ export function buildWorld(T, shared) {
     const FIELDS = PROPS.filter(p => p.type === 'field');
     const WATERS = PROPS.filter(p => p.zone === 'town' && p.type === 'water');
     const inBuilding = (x, z) => BUILDINGS.some(b => Math.abs(x - b.cx) < b.w / 2 + 0.35 && Math.abs(z - b.cz) < b.d / 2 + 0.35);
+    const BARE = PROPS.filter(p => p.zone === 'town' && p.type === 'patch' && (p.kind === 'burnt' || p.kind === 'rocky'));
     const accept = (x, z) => {
       if (x < QUAY_X + 1.5 || inBuilding(x, z)) return 0;
       if (x > 60 && FIELDS.some(f => Math.abs(x - f.x) < f.w / 2 + 0.2 && Math.abs(z - f.z) < f.d / 2 + 0.2)) return 0;   // (the farm's fields: their own crops)
@@ -460,6 +471,7 @@ export function buildWorld(T, shared) {
       for (const w of WATERS) if (Math.abs(x - w.x) < w.w && Math.abs(z - w.z) < w.d && inWater(w, x, z, 1.6)) return inWater(w, x, z, 0.6) ? 0 : 0.35;   // (9 Dec 2026: the water, its mud thinly grassed)
       { const d = Math.hypot(x - GLACIER.mouth.x - 0.5, z - GLACIER.mouth.z); if (d < 7.5) return Math.max(0, (d - 5.5) / 2); }   // the snow round the glacier's mouth
       if (x < 34.8 && Math.abs(z) < 35.4 && (Math.abs(z) > 33.2 || x > 33.2) && !(x > 33 && Math.abs(z) < 3.5)) return 0; // walls (only their foot since 9 Dec 2026: the forests past them are open and grassed)
+      for (const p of BARE) if (Math.abs(x - p.x) < p.w / 2 && Math.abs(z - p.z) < p.d / 2) { const u = (x - p.x) / p.w * 2, v = (z - p.z) / p.d * 2; if (u * u + v * v < 0.6) return p.kind === 'burnt' ? 0.12 : 0.45; }   // (9 Dec 2026: scorched and stony ground, sparse)
       const cb = sampleMask(cob, x, z); let dt = sampleMask(dirt, x, z), verge = 0;
       if (DARK) { dt *= 1 - sampleMask(strip, x, z) * 0.85; verge = Math.max(0, 1 - Math.abs(dt - 0.32) / 0.22); }   // grass on a cart track's middle, and thicker along road edges (18 Nov 2026)
       return Math.max(0, 1 - cb * 6) * Math.max(0, 1 - dt * 1.3) * (1 + verge * 0.9);
@@ -1416,13 +1428,36 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     const hayM = hayK || std({ map: T.thatch?.map, color: 0xc8a868, roughness: 1 });
     const plank = plankK || M.wood, plankD = plankK || M.woodDark, PS = plankK ? 1.6 : 1;   // (Classic and High fantasy: as before)
     const HAY = new THREE.SphereGeometry(1, 14, 8, 0, PI * 2, 0, PI / 2);
+    // (9 Dec 2026, the user: more places) the mill, the battlefield, the burned hamlet, the graveyard and the roadside: shared shapes and a
+    // few materials (the charred timber is the farm's planks darkened; the candles' flames glow, no lights). bake(): a shape put by a
+    // parent transform and its own (signposts' arms, the gibbet's cage...)
+    const mtx = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
+    const bake = (b, mat, geo, parent, local) => b.add(mat, geo.clone().applyMatrix4(parent.clone().multiply(local)));
+    const std0x = (color, roughness) => std({ color, roughness });
+    const charM = (plankK || M.woodDark).clone(); charM.color.set(0x564c44); charM.roughness = 1; charM.customProgramCacheKey = () => 'charred';
+    const ironM = M.iron, doorM = std0x(0x1c1a18, 0.9), waxM = std0x(0xcfc2a2, 0.8), boneM2 = std0x(0xb4aa94, 0.8), flameM = new THREE.MeshBasicMaterial({ color: 0xffb45a });
+    const cloths = new Map(), clothFor = c => { if (!cloths.has(c)) cloths.set(c, T.clothP ? clothMat(new THREE.Color(c)) : std({ color: c, roughness: 1, side: THREE.DoubleSide })); return cloths.get(c); };
+    const MILL = new THREE.CylinderGeometry(0.75, 0.75, 0.26, 16), ROCK = new THREE.DodecahedronGeometry(1, 0), SHAFT = new THREE.CylinderGeometry(0.025, 0.025, 1, 5), TIP = new THREE.ConeGeometry(0.045, 0.24, 4);
+    const CANDLE = new THREE.CylinderGeometry(0.025, 0.025, 1, 6), FLAME = new THREE.ConeGeometry(0.018, 0.06, 5), CHAIN = new THREE.CylinderGeometry(0.02, 0.02, 1, 4);
+    const CAGE_RING = new THREE.TorusGeometry(0.34, 0.02, 4, 16), CAGE_BAR = new THREE.CylinderGeometry(0.015, 0.015, 1, 4), SKULL = new THREE.SphereGeometry(0.1, 8, 6);
+    const ROOT = new THREE.CylinderGeometry(0.12, 0.3, 1, 6).rotateZ(PI / 2).translate(0.5, 0, 0), NOOSE = new THREE.TorusGeometry(0.13, 0.018, 4, 12), ropeM = std0x(0x6a5a40, 1);
+    const ARM_TIP = boxGeo(0.155, 0.155, 0.05, PS).rotateZ(PI / 4), SIGN_FACE = new THREE.PlaneGeometry(1.15, 0.17);
+    // the signposts' boards: one sheet (32 boards of 512 x 64) painted as they're needed, each name burnt into weathered wood
+    let signCv = null, signM = null; const signSlots = new Map();
+    const signSlot = text => { if (signSlots.has(text)) return signSlots.get(text);
+      if (!signCv) { signCv = document.createElement('canvas'); signCv.width = 1024; signCv.height = 1024; const t = new THREE.CanvasTexture(signCv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; signM = std({ map: t, roughness: 0.95 }); }
+      const i = signSlots.size, g = signCv.getContext('2d'), X = (i % 2) * 512, Y = Math.floor(i / 2) * 64; let sd = 17 + i * 31; const r = () => ((sd = (sd * 16807) % 2147483647) - 1) / 2147483646;
+      g.fillStyle = '#6a5440'; g.fillRect(X, Y, 512, 64);
+      for (let k = 0; k < 26; k++) { g.fillStyle = `rgba(${r() < 0.5 ? '30,20,12' : '150,128,100'},${0.08 + r() * 0.12})`; g.fillRect(X, Y + r() * 64, 512, 1 + r() * 2); }   // the grain
+      g.fillStyle = 'rgba(20,12,6,0.9)'; g.font = 'bold 38px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, X + 256, Y + 34, 480);
+      signSlots.set(text, i); return i; };
     const phStand = new Map();   // a scan stood on its long (z) axis: a standing stone
     const phParts = (id, stand) => { const P = MODELS.ph[id]; if (!P || !stand) return P; if (!phStand.has(id)) phStand.set(id, P.map(q => {
       const g = q.size.x > q.size.z ? q.geo.clone().rotateZ(PI / 2) : q.geo.clone().rotateX(-PI / 2); g.computeBoundingBox(); g.translate(0, -g.boundingBox.min.y, 0); const s = new THREE.Vector3(); g.boundingBox.getSize(s); return { ...q, geo: g, size: s }; })); return phStand.get(id); };
     const CROWS = PROPS.filter(p => p.type === 'scarecrow');
     const coat = T.clothP ? clothMat(new THREE.Color(0x4a4236)) : std({ color: 0x4a4236, roughness: 1 }), sack = T.clothP ? clothMat(new THREE.Color(0xa89a78)) : std({ color: 0xa89a78, roughness: 1 });
     for (const p of PROPS) {
-      if (p.zone !== 'town' || !FARM_T.has(p.type) || p.type === 'water') continue;   // (the water: waters.js)
+      if (p.zone !== 'town' || !FARM_T.has(p.type) || p.type === 'water' || p.type === 'bigtree' || p.type === 'patch' || p.type === 'mist') continue;   // (the water: waters.js; the big trees, ground patches and mist: below)
       const { x, z } = p, b = cell(x, z);
       if (p.type === 'field') {
         const W = p.w, D = p.d, g = new THREE.PlaneGeometry(W, D), t = T.furrowP ? 2.1 : 2.5; g.rotateX(-PI / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * W / t, uv.getY(i) * D / t);
@@ -1438,8 +1473,8 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         }
       } else if (p.type === 'fence') {   // posts every ~2.2 m, two rails a little crooked
         const along = p.w > p.d, L = along ? p.w : p.d, n = Math.max(1, Math.round(L / 2.2));
-        for (let k = 0; k <= n; k++) { const t = -L / 2 + k * L / n; b.add(plankD, POST, x + (along ? t : 0), 0.55, z + (along ? 0 : t), frr(-0.05, 0.05), frr(0, 1), frr(-0.05, 0.05)); }
-        for (const [h, th] of [[0.45, 0.07], [0.9, 0.08]]) for (let k = 0; k < n; k++) { const t = -L / 2 + (k + 0.5) * L / n, len = L / n + 0.15, dy = frr(-0.04, 0.04);
+        for (let k = 0; k <= n; k++) { const t = -L / 2 + k * L / n; if (p.broken && fr() < 0.3) continue; b.add(plankD, POST, x + (along ? t : 0), 0.55, z + (along ? 0 : t), frr(-0.05, 0.05), frr(0, 1), frr(-0.05, 0.05)); }
+        for (const [h, th] of [[0.45, 0.07], [0.9, 0.08]]) for (let k = 0; k < n; k++) { const t = -L / 2 + (k + 0.5) * L / n, len = L / n + 0.15, dy = frr(-0.04, 0.04); if (p.broken && fr() < 0.45) continue;
           b.add(plank, boxGeo(along ? len : th, th, along ? th : len, PS), x + (along ? t : 0.07), h + dy, z + (along ? 0.07 : t), along ? 0 : frr(-0.03, 0.03), 0, along ? frr(-0.03, 0.03) : 0); }
       } else if (p.type === 'scarecrow') {
         b.add(plankD, boxGeo(0.12, 2.3, 0.12, PS), x, 1.15, z); b.add(plankD, boxGeo(1.7, 0.1, 0.1, PS), x, 1.7, z, 0, 0, 0.06);
@@ -1499,7 +1534,8 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           b.add(ruinM, boxGeo(1.0, 0.3, 1.0, RS), x, 0.15, z);
           for (let y = 0.3; y < p.h - 0.05;) { const hh = Math.min(qr(0.5, 0.7), p.h - y), last = y + hh >= p.h - 0.05;
             b.add(ruinM, DRUM, x + (last ? qr(-0.04, 0.04) : 0), y + hh / 2, z, last ? qr(-0.12, 0.12) : 0, qr(0, PI), last ? qr(-0.12, 0.12) : 0, 1, hh, 1); y += hh; }
-          if (p.h > 1.5) b.add(ruinM, DRUM, x + qr(-1.6, 1.6), 0.36, z + qr(-1.6, 1.6), PI / 2, qr(0, PI), 0, 1, qr(0.4, 0.6), 1);   // a drum fallen off it
+          if (p.whole) b.add(ruinM, boxGeo(0.95, 0.22, 0.95, RS), x, p.h + 0.08, z);   // (a gate pillar: capped)
+          else if (p.h > 1.5) b.add(ruinM, DRUM, x + qr(-1.6, 1.6), 0.36, z + qr(-1.6, 1.6), PI / 2, qr(0, PI), 0, 1, qr(0.4, 0.6), 1);   // a drum fallen off it
         } else if (p.kind === 'fallen') {   // a toppled column: drums lying in a row, a gap here and there
           const r = p.rot || 0; for (let t = -p.w / 2 + 0.3; t < p.w / 2; t += qr(0.62, 0.8)) b.add(ruinM, DRUM, x + Math.cos(r) * t, 0.36, z - Math.sin(r) * t, 0, r, PI / 2 + qr(-0.05, 0.05), 1, 0.58, 1);
           b.add(ruinM, boxGeo(1.0, 0.3, 1.0, RS), x - Math.cos(r) * (p.w / 2 + 0.4), 0.15, z + Math.sin(r) * (p.w / 2 + 0.4), 0, r + 0.3);
@@ -1507,13 +1543,106 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           b.add(ruinM, boxGeo(p.w - 0.2, p.h - 0.15, p.d - 0.2, RS), x, (p.h - 0.15) / 2, z);
           b.add(ruinM, boxGeo(p.w, 0.15, p.d, RS), x, p.h - 0.075, z, 0, 0, 0.03);
           b.add(ruinM, boxGeo(p.w + 0.6, 0.16, 0.6, RS), x, 0.08, z + p.d / 2 + 0.3);
+        } else if (p.kind === 'grave' && DARK && MODELS.props.gravestone_skull && (p.seed || 0) % 2 === 0) {   // (9 Dec 2026) every other
+          // headstone the Meshy community's skull gravestone (CC0, tools/blender_prep.py), as tall as the stone it stands for, leaning a little
+          const o = propInstance('gravestone_skull', x, z, p.rot || 0, p.h / 1.25 * 1.15); o.rotation.x = qr(-0.12, 0.12); tb.group.add(o);
+        } else if (p.kind === 'tower') {   // (9 Dec 2026) a ruined watchtower over the graveyard: the Meshy community's "Overgrown Watchtower" (CC0)
+          const o = propInstance('watchtower_ruin', x, z, p.rot || 0, p.s || 1); if (o) tb.group.add(o);   // (s: 0.65 since 10 Dec 2026, 11 m was too tall)
         } else if (p.kind === 'grave') {   // a headstone with a rounded top, leaning back or forward a little
           const r = p.rot || 0, lean = qr(-0.18, 0.18), hh = p.h - p.w / 2, g = new THREE.Group(), stone = new THREE.Group();
           // (built as a little tree, then baked: the slab and its rounded top lean together)
           const sl = new THREE.Mesh(boxGeo(p.w, hh, 0.18, RS)); sl.position.y = hh / 2; const cap = new THREE.Mesh(GRAVE_TOP); cap.scale.set(p.w / 2, 1, p.w / 2); cap.rotation.x = PI / 2; cap.position.y = hh;
           stone.add(sl, cap); stone.rotation.x = lean; g.add(stone); g.rotation.y = r; g.position.set(x, -0.06, z); g.updateMatrixWorld(true);
           for (const o of [sl, cap]) { const geo = o.geometry.clone().applyMatrix4(o.matrixWorld); b.add(ruinM, geo); }
+        } else if (p.kind === 'well') {   // the burned hamlet's well: its ring broken down on one side, the winch posts burnt, one fallen
+          for (let k = 0; k < 14; k++) { const a = k / 14 * PI * 2, hh = 0.25 + 0.6 * Math.max(0, Math.sin(a + 1.2)) + q() * 0.15;
+            for (let y = 0; y < hh; y += 0.3) b.add(ruinM, boxGeo(0.5, 0.28, 0.32, RS), x + Math.cos(a) * 1.05, y + 0.14, z + Math.sin(a) * 1.05, qr(-0.03, 0.03), -a + PI / 2, qr(-0.03, 0.03)); }
+          b.add(std0x(0x0a0c0c, 0.2), new THREE.CircleGeometry(0.9, 16), x, 0.08, z, -PI / 2);
+          b.add(charM, boxGeo(0.16, 1.9, 0.16, PS), x + 1.0, 0.95, z, 0, 0, 0.06);
+          b.add(charM, boxGeo(0.16, 2.2, 0.16, PS), x - 2.0, 0.09, z + 0.7, 0, 0.5, PI / 2);
+          for (let k = 0; k < 6; k++) { const a = qr(2.2, 4.0), d = qr(1.4, 2.2); b.add(ruinM, boxGeo(0.45, 0.26, 0.3, RS), x + Math.cos(a) * d, 0.1, z + Math.sin(a) * d, qr(-0.3, 0.3), qr(0, PI), qr(-0.3, 0.3)); }
+        } else if (p.kind === 'wheel') {   // the watermill's wheel, still in the beck: two rims, spokes, paddles (some gone), tilted on its broken axle
+          const base = M4().makeRotationY(p.rot || 0).setPosition(x, 0.85, z).multiply(M4().makeRotationZ(0.1));
+          for (const sd of [-0.32, 0.32]) { bake(b, plankD, new THREE.TorusGeometry(p.r, 0.06, 5, 28), base, mtx(0, 0, sd));
+            for (let k = 0; k < 8; k++) bake(b, plankD, boxGeo(0.08, p.r * 2 - 0.1, 0.08, PS), base, mtx(0, 0, sd, 0, 0, k / 8 * PI)); }
+          for (let k = 0; k < 16; k++) { if (k === 3 || k === 4 || k === 11) continue; const a = k / 16 * PI * 2; bake(b, plank, boxGeo(0.32, 0.05, 0.72, PS), base, mtx(Math.cos(a) * (p.r - 0.12), Math.sin(a) * (p.r - 0.12), 0, 0, 0, a)); }
+          bake(b, plankD, new THREE.CylinderGeometry(0.12, 0.12, 2.4, 8), base, mtx(0, 0, -0.9, PI / 2));
+        } else if (p.kind === 'millstone') {   // fallen out of the mill, half sunk in the grass
+          b.add(ruinM, MILL, x, 0.2, z, 0.32, p.rot || 0, 0.12);
+        } else if (p.kind === 'cairn') {   // a burial cairn: stones heaped in a low cone
+          for (let L = 0, rad = p.r; rad > 0.15; L++, rad *= 0.68) { const n = Math.max(1, Math.round(rad * 9)); for (let k = 0; k < n; k++) { const a = k / n * PI * 2 + qr(0, 0.6), sz = qr(0.22, 0.34);
+            b.add(ruinM, ROCK, x + Math.cos(a) * rad * 0.85, 0.12 + L * 0.24, z + Math.sin(a) * rad * 0.85, qr(0, PI), qr(0, PI), 0, sz * 1.2, sz * 0.8, sz); } }
+          b.add(ruinM, boxGeo(0.28, 0.6, 0.12, RS), x, (p.h || 1) + 0.05, z, qr(-0.15, 0.15), qr(0, PI), 0);   // a marker stone on top
+        } else if (p.kind === 'spears') {   // spears and pikes stuck in the ground where they fell
+          const n = 2 + Math.floor(q() * 3); for (let k = 0; k < n; k++) { const L = qr(1.6, 2.4), m = mtx(x + qr(-0.35, 0.35), -0.25, z + qr(-0.35, 0.35), qr(-0.45, 0.45), qr(0, PI), qr(-0.45, 0.45));
+            bake(b, plankD, SHAFT, m, mtx(0, L / 2, 0, 0, 0, 0, 1, L, 1)); bake(b, ironM, TIP, m, mtx(0, L + 0.1, 0)); if (q() < 0.35) bake(b, plankD, SHAFT, mtx(x + qr(-1, 1), 0.04, z + qr(-1, 1), PI / 2, qr(0, PI), 0), mtx(0, 0, 0, 0, 0, 0, 1, qr(0.6, 1.2), 1)); }
+        } else if (p.kind === 'banner') {   // a war banner on a leaning pole, torn ragged
+          const m = mtx(x, -0.2, z, qr(-0.12, 0.12), qr(0, PI), qr(-0.12, 0.12)); bake(b, plankD, SHAFT, m, mtx(0, p.h / 2, 0, 0, 0, 0, 1.6, p.h, 1.6));
+          bake(b, plankD, SHAFT, m, mtx(0, p.h - 0.25, 0, 0, 0, PI / 2, 1.3, 0.95, 1.3));
+          const g = new THREE.PlaneGeometry(0.85, 1.4, 5, 7), P = g.attributes.position;
+          for (let i = 0; i < P.count; i++) { const gx = P.getX(i), gy = P.getY(i); P.setZ(i, Math.sin(gy * 3 + gx * 2 + q()) * 0.05);
+            if (gy < -0.65) P.setY(i, gy + q() * 0.55); else if (Math.abs(gx) > 0.4 && gy < 0) P.setX(i, gx * (0.8 + q() * 0.2)); }
+          g.computeVertexNormals(); bake(b, clothFor(p.color || 0x5a1a14), g, m, mtx(0, p.h - 0.98, 0.03));
+        } else if (p.kind === 'charred') {   // a burned cottage: a stone footing, blackened posts (some snapped), wall stubs, the roof fallen in, the chimney standing
+          const W2 = p.w / 2, D2 = p.d / 2, door = q() < 0.5 ? 1 : -1;
+          for (const [ax, az, len, along] of [[0, -D2, p.w, 1], [0, D2, p.w, 1], [-W2, 0, p.d, 0], [W2, 0, p.d, 0]]) for (let t = -len / 2; t < len / 2 - 0.1; t += 0.62) {
+            if (along && az * door > 0 && Math.abs(t + 0.31) < 0.6) continue;   // (the door's gap)
+            b.add(ruinM, boxGeo(along ? 0.6 : 0.4, 0.3, along ? 0.4 : 0.6, RS), x + (along ? t + 0.31 : ax), 0.15, z + (along ? az : t + 0.31), 0, qr(-0.05, 0.05), 0); }
+          for (const [px, pz] of [[-W2, -D2], [W2, -D2], [-W2, D2], [W2, D2], [0, -D2], [0, D2]]) { const hh = q() < 0.35 ? qr(0.6, 1.3) : qr(1.8, p.h);
+            b.add(charM, boxGeo(0.2, hh, 0.2, PS), x + px, 0.3 + hh / 2, z + pz, qr(-0.06, 0.06), 0, qr(-0.06, 0.06)); }
+          for (const [ax, az, len, along] of [[0, -D2, p.w, 1], [-W2, 0, p.d, 0], [W2, 0, p.d, 0]]) for (let t = -len / 2 + 0.2; t < len / 2 - 0.2; t += 0.3) { if (q() < 0.4) continue; const hh = qr(0.2, 1.1);
+            b.add(charM, boxGeo(along ? 0.28 : 0.06, hh, along ? 0.06 : 0.28, PS), x + (along ? t : ax), 0.3 + hh / 2, z + (along ? az : t), 0, 0, qr(-0.08, 0.08)); }
+          const cs = q() < 0.5 ? -1 : 1; for (let y = 0; y < 3.4; y += 0.4) b.add(ruinM, boxGeo(0.85 - y * 0.05, 0.4, 0.7 - y * 0.03, RS), x + cs * (W2 - 0.2), y + 0.2, z + qr(-0.02, 0.02), 0, qr(-0.04, 0.04), 0);
+          for (let k = 0; k < 4; k++) { const t = qr(-W2 + 0.4, W2 - 0.4), L = Math.hypot(D2, p.h) + 0.6;   // the roof's rafters, fallen in: one end on the ground, the other on the wall
+            b.add(charM, boxGeo(0.16, 0.16, L, PS), x + t, p.h * 0.42, z - D2 * 0.15 * (k % 2 ? 1 : -1), Math.atan2(p.h * 0.85, D2 * 2) * (k % 2 ? 1 : -1), qr(-0.15, 0.15), 0); }
+          b.add(charM, boxGeo(p.w * 0.45, 0.06, p.d * 0.32, PS), x + qr(-0.3, 0.3), 0.55, z + qr(-0.3, 0.3), qr(-0.35, 0.35), qr(-0.2, 0.2), qr(-0.25, 0.25));   // a slab of the roof's boards
+          for (let k = 0; k < 7; k++) b.add(charM, boxGeo(0.14, 0.12, qr(0.8, 2.2), PS), x + qr(-W2, W2), 0.36, z + qr(-D2, D2), 0, qr(0, PI), 0);
+        } else if (p.kind === 'tomb') {   // the graveyard's mausoleum: a plinth, a stone house with a gabled stone roof, two columns, its door sealed with iron bars
+          const H = p.h - 1.1, rise = 0.95;
+          b.add(ruinM, boxGeo(p.w + 0.7, 0.32, p.d + 0.9, RS), x, 0.16, z + 0.1);
+          b.add(ruinM, boxGeo(p.w, H, p.d, RS), x, 0.32 + H / 2, z);
+          b.add(ruinM, boxGeo(p.w + 0.3, 0.2, p.d + 0.4, RS), x, 0.42 + H, z);
+          for (const sd of [-1, 1]) b.add(ruinM, boxGeo(p.w / 2 + 0.45, 0.2, p.d + 0.6, RS), x + sd * p.w / 4, 0.52 + H + rise / 2, z, 0, 0, -sd * Math.atan2(rise, p.w / 2));
+          for (const [zz, ry] of [[p.d / 2 + 0.2, 0], [-p.d / 2 - 0.2, PI]]) b.add(ruinM, gableGeo(p.w + 0.1, rise, RS), x, 0.52 + H, z + zz, 0, ry, 0);
+          for (const sd of [-1, 1]) b.add(ruinM, DRUM, x + sd * (p.w / 2 - 0.25), 0.32 + H / 2, z + p.d / 2 + 0.22, 0, 0, 0, 0.6, H, 0.6);
+          b.add(doorM, boxGeo(1.15, 2.0, 0.12, 1), x, 1.32, z + p.d / 2 + 0.02);
+          for (const sd of [-1, 1]) b.add(ironM, boxGeo(1.4, 0.07, 0.05, 1), x, 1.3, z + p.d / 2 + 0.11, 0, 0, sd * 0.95);
+          for (let k = 0; k < 2; k++) b.add(ruinM, boxGeo(1.8 - k * 0.3, 0.16, 0.45, RS), x, 0.08 + k * 0.16, z + p.d / 2 + 0.75 - k * 0.3);
         }
+      } else if (p.type === 'ford') {   // the ford: flat stepping stones across the beck, pebbles round them
+        for (let k = 0; k < 6; k++) { const t = -p.d / 2 + 0.35 + k * (p.d - 0.7) / 5; b.add(ruinM, boxGeo(frr(0.55, 0.75), 0.2, frr(0.45, 0.6), RS), x + frr(-0.25, 0.25), 0.04, z + t, frr(-0.05, 0.05), frr(0, PI), frr(-0.05, 0.05)); }
+        for (let k = 0; k < 16; k++) b.add(ruinM, ROCK, x + frr(-p.w / 2, p.w / 2), 0.02, z + frr(-p.d / 2, p.d / 2), frr(0, 3), frr(0, 3), 0, frr(0.06, 0.14), 0.05, frr(0.06, 0.14));
+      } else if (p.type === 'bridge') {   // a low stone bridge where the track crosses the beck: a deck of slabs, parapets of blocks, big end stones
+        const L = p.w, Wd = p.d - 0.5;
+        b.add(ruinM, boxGeo(L, 0.34, Wd, RS), x, -0.05, z);
+        for (let t = -L / 2 + 0.3; t < L / 2 - 0.2; t += 0.6) b.add(ruinM, boxGeo(0.58, 0.05, Wd - 0.1, RS), x + t, 0.13, z + frr(-0.02, 0.02), 0, frr(-0.02, 0.02), frr(-0.01, 0.01));
+        for (const sd of [-1, 1]) { for (let y = 0.12, c = 0; y < 0.75; y += 0.3, c++) for (let t = -L / 2 + (c % 2) * 0.3; t < L / 2 - 0.1;) { const bl = Math.min(frr(0.5, 0.8), L / 2 - t);
+            if (bl > 0.15) b.add(ruinM, boxGeo(bl - 0.03, 0.28, 0.36, RS), x + t + bl / 2, y + 0.14, z + sd * (Wd / 2 + 0.05), 0, frr(-0.02, 0.02), 0); t += bl; }
+          for (const e of [-1, 1]) b.add(ruinM, boxGeo(0.6, 1.05, 0.6, RS), x + e * (L / 2 - 0.1), 0.5, z + sd * (Wd / 2 + 0.1), 0, frr(-0.08, 0.08), 0); }
+      } else if (p.type === 'sign') {   // a signpost at a junction: an arm for each road, its place's name burnt into the board
+        b.add(plankD, boxGeo(0.14, 2.5, 0.14, PS), x, 1.25, z); b.add(plankD, boxGeo(0.22, 0.12, 0.22, PS), x, 2.52, z);
+        (p.arms || []).forEach(([text, ax, az], i) => { const m = mtx(x, 2.15 - i * 0.3, z, 0, Math.atan2(-az, ax), frr(-0.04, 0.04)), slot = signSlot(text);
+          bake(b, plank, boxGeo(1.25, 0.22, 0.05, PS), m, mtx(0.68, 0, 0)); bake(b, plank, ARM_TIP, m, mtx(1.3, 0, 0));
+          for (const [zz, ry] of [[0.027, 0], [-0.027, PI]]) { const g = SIGN_FACE.clone(), U = g.attributes.uv; for (let k = 0; k < U.count; k++) U.setXY(k, (slot % 2 + (ry ? 1 - U.getX(k) : U.getX(k))) / 2, 1 - (Math.floor(slot / 2) + 1 - U.getY(k)) / 16);
+            bake(b, signM, g, m, mtx(0.68, 0, zz, 0, ry, 0)); } });
+      } else if (p.type === 'milestone') {   // a worn milestone by the road
+        b.add(ruinM, boxGeo(0.42, 0.55, 0.26, RS), x, 0.27, z, 0, 0, frr(-0.06, 0.06)); b.add(ruinM, GRAVE_TOP, x, 0.55, z, PI / 2, 0, 0, 0.21, 1.4, 0.21);
+      } else if (p.type === 'wayshrine') {   // a wayside shrine: a stone post, a little roofed niche, candles burning in it and at its foot (no light: their flames glow)
+        const m = mtx(x, 0, z, 0, p.rot || 0, 0);
+        bake(b, ruinM, boxGeo(0.42, 1.15, 0.38, RS), m, mtx(0, 0.57, 0)); bake(b, ruinM, boxGeo(0.62, 0.62, 0.5, RS), m, mtx(0, 1.45, 0)); bake(b, doorM, boxGeo(0.42, 0.42, 0.06, 1), m, mtx(0, 1.45, 0.23));
+        for (const sd of [-1, 1]) bake(b, plankD, boxGeo(0.5, 0.05, 0.7, PS), m, mtx(sd * 0.2, 1.88, 0, 0, 0, -sd * 0.6));
+        for (const [cx, cy, cz, h] of [[-0.1, 1.24, 0.25, 0.12], [0.08, 1.24, 0.27, 0.08], [0.25, 0.02, 0.45, 0.14], [-0.2, 0.02, 0.5, 0.1], [0.02, 0.02, 0.58, 0.07]]) {
+          bake(b, waxM, CANDLE, m, mtx(cx, cy + h / 2, cz, 0, 0, 0, 1, h, 1)); bake(b, flameM, FLAME, m, mtx(cx, cy + h + 0.03, cz)); }
+      } else if (p.type === 'gibbet') {   // the gibbet at the crossroads: a post, an arm and a brace, a chain, an iron cage with bones in it
+        const m = mtx(x, 0, z, 0, p.rot || 0, 0), C = mtx(1.35, 1.75, 0);
+        bake(b, plankD, boxGeo(0.22, 3.6, 0.22, PS), m, mtx(0, 1.8, 0)); bake(b, plankD, boxGeo(1.7, 0.18, 0.18, PS), m, mtx(0.7, 3.4, 0)); bake(b, plankD, boxGeo(0.12, 1.1, 0.12, PS), m, mtx(0.38, 3.0, 0, 0, 0, -0.75));
+        bake(b, ironM, CHAIN, m, mtx(1.35, 2.95, 0, 0, 0, 0, 1, 0.9, 1));
+        for (const y of [0, 0.95]) bake(b, ironM, CAGE_RING, m.clone().multiply(C), mtx(0, y, 0, PI / 2));
+        for (let k = 0; k < 8; k++) { const a = k / 8 * PI * 2; bake(b, ironM, CAGE_BAR, m.clone().multiply(C), mtx(Math.cos(a) * 0.34, 0.5, Math.sin(a) * 0.34)); bake(b, ironM, CAGE_BAR, m.clone().multiply(C), mtx(Math.cos(a) * 0.17, 1.15, Math.sin(a) * 0.17, Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9, 1, 0.42, 1)); }
+        bake(b, boneM2, SKULL, m.clone().multiply(C), mtx(0.05, 0.12, 0.02)); for (let k = 0; k < 4; k++) bake(b, boneM2, SHAFT, m.clone().multiply(C), mtx(frr(-0.15, 0.15), 0.06, frr(-0.15, 0.15), PI / 2, frr(0, 3), 0, 1.2, frr(0.2, 0.35), 1.2));
+      } else if (p.type === 'model') {   // (9 Dec 2026) a model of its own from public/models/index.json "props" (m), e.g. the Meshy community's
+        // wooden house and spice stall; Dark fantasy only (the other themes have no models: its footprint stays solid there)
+        const o = propInstance(p.m, x, z, p.rot || 0, p.s || 1); if (o) tb.group.add(o);
       } else if (p.type === 'ph') {
         const P = phParts(p.m, p.stand), rock = /rock|boulder/.test(p.m);
         if (!P) { if (rock) b.add(M.rock, LUMPY || new THREE.DodecahedronGeometry(1, 1), x, p.h * 0.3, z, 0, p.rot || 0, 0, p.r, p.h * 0.6, p.r); continue; }   // (Classic and High fantasy: no scans)
@@ -1521,6 +1650,78 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         b.add(phMatFor(p.m, q.mat), q.geo, x, rock ? -p.h * (p.stand ? 0.06 : 0.12) : (p.y || 0), z, p.stand ? 0 : (p.rx || 0), p.rot || 0, 0, k, k, k);
       }
     }
+    // ---- (9 Dec 2026, the user: more variety) the landmark trees: the Old Oak (a giant), a tree split by lightning, the hanging tree
+    for (const p of PROPS) { if (p.zone !== 'town' || p.type !== 'bigtree') continue; const { x, z } = p, b = cell(x, z);
+      if (p.kind === 'oak') { const keepN = natureState(); natureState(8111); finishOwn(makeTree('oak', x, z, p.s || 2.6, TM)); natureState(keepN);
+        for (let k = 0; k < 7; k++) { const a = k / 7 * PI * 2 + frr(-0.2, 0.2); b.add(M.bark, ROOT, x + Math.cos(a) * 0.9, 0.08, z + Math.sin(a) * 0.9, 0, -a, 0.35, frr(1.3, 2.0), 1, 1); }   // its roots, thick on the ground
+        continue; }
+      const P = phParts(p.kind === 'split' ? 'dead_tree_trunk_02' : 'dead_quiver_trunk'); if (!P) continue; const q = P[0];
+      if (p.kind === 'split') { const k = 4.6 / q.size.y; for (const sd of [-1, 1]) b.add(charM, q.geo, x + sd * 0.25, -0.1, z, 0, sd > 0 ? 0.4 : 3.5, sd * 0.32, k, k, k);   // two halves, burnt black, leaning apart
+        b.add(charM, boxGeo(0.3, 0.3, 3.2, PS), x + 1.9, 0.15, z + 1.0, 0, 0.7, 0); }
+      else { const k = 5.2 / q.size.y; b.add(phMatFor('dead_quiver_trunk', q.mat), q.geo, x, 0, z, 0, 1.1, 0, k, k, k);
+        const m = mtx(x, 3.7, z, 0, 0.3, 0); bake(b, M.bark, SHAFT, m, mtx(1.0, 0.1, 0, 0, 0, PI / 2 - 0.25, 5.5, 2.2, 5.5));   // a bough reaching out, a rope from it, the noose empty
+        bake(b, ropeM, SHAFT, m, mtx(1.75, -0.55, 0, 0, 0, 0, 0.6, 1.0, 0.6)); bake(b, ropeM, NOOSE, m, mtx(1.75, -1.2, 0, 0, 0.3, 0)); }
+    }
+    // ---- ground patches: leaf litter, stony ground and scorched earth (Poly Haven forest_leaves_02, aerial_grass_rock, burned_ground_01) as
+    // soft-edged decals, one draw per kind; heather, foxgloves and mushroom rings, instanced (one draw each); moss on the stony patches
+    { const PATCH = PROPS.filter(p => p.zone === 'town' && p.type === 'patch');
+      let ps = 5531; const pr = () => ((ps = (ps * 16807) % 2147483647) - 1) / 2147483646, prr = (a, c) => a + pr() * (c - a);
+      for (const [kind, tex] of [['leaves', T.leavesP], ['rocky', T.rockyP], ['burnt', T.burntP]]) { const L = PATCH.filter(p => p.kind === kind); if (!L.length || !tex) continue;
+        const pos = [], col = [], uv = [], idx = [], N = 22, RINGS = [[0, 1], [0.45, 1], [0.75, 0.85], [1, 0]];
+        L.forEach((p, n) => { const base = pos.length / 3, a0 = p.a ?? 1, ph = n * 1.7;
+          pos.push(p.x, 0.025, p.z); uv.push(p.x / 3, -p.z / 3); col.push(1, 1, 1, a0);
+          for (const [f, al] of RINGS.slice(1)) for (let i = 0; i < N; i++) { const an = i / N * PI * 2, w = 1 + 0.2 * Math.sin(an * 3 + ph) + 0.12 * Math.sin(an * 5 + ph * 2), X = p.x + Math.cos(an) * p.w / 2 * f * w, Z = p.z + Math.sin(an) * p.d / 2 * f * w;
+            pos.push(X, 0.025, Z); uv.push(X / 3, -Z / 3); col.push(1, 1, 1, al * a0); }
+          for (let i = 0; i < N; i++) idx.push(base, base + 1 + (i + 1) % N, base + 1 + i);
+          for (let r = 0; r < RINGS.length - 2; r++) for (let i = 0; i < N; i++) { const a = base + 1 + r * N, c = a + N, j = (i + 1) % N; idx.push(a + i, a + j, c + i, a + j, c + j, c + i); } });
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+        const nn = new Float32Array(pos.length); for (let i = 1; i < nn.length; i += 3) nn[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(nn, 3));
+        const m = std({ map: tex.map, normalMap: tex.normal, roughnessMap: tex.arm, aoMap: tex.arm, aoMapIntensity: 0.6, roughness: 1, color: kind === 'burnt' ? 0xb4aea6 : 0xb8b0a4, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+        const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 1; mesh.receiveShadow = true; town.add(mesh); }
+      for (const p of PATCH.filter(p => p.kind === 'rocky')) for (let k = 0, n = Math.round(p.w * p.d / 14); k < n; k++) { const P = phParts('moss_01'); if (!P) break; const q = P[0], s = prr(0.5, 0.9) / q.size.y * 0.35;
+        const a = pr() * PI * 2, f = Math.sqrt(pr()) * 0.4; cell(p.x, p.z).add(phMatFor('moss_01', q.mat), q.geo, p.x + Math.cos(a) * p.w * f, 0, p.z + Math.sin(a) * p.d * f, 0, pr() * PI * 2, 0, s * 2.2, s * 2.2, s * 2.2); }
+      // the plants: built once as small vertex-coloured shapes, then instanced
+      const plant = (parts) => { const gs = parts.map(([geo, c0, c1]) => { const g = geo.toNonIndexed(), P = g.attributes.position, col = []; g.computeBoundingBox(); const y0 = g.boundingBox.min.y, y1 = g.boundingBox.max.y;
+          for (let i = 0; i < P.count; i++) { const t = (P.getY(i) - y0) / (y1 - y0 || 1); col.push(c0[0] + (c1[0] - c0[0]) * t, c0[1] + (c1[1] - c0[1]) * t, c0[2] + (c1[2] - c0[2]) * t); }
+          g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); return g; });
+        const n = gs.reduce((a, g) => a + g.attributes.position.count, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3); let o = 0;
+        for (const g of gs) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); col.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g; };
+      const at = (geo, x, y, z, rx = 0, ry = 0, rz = 0) => geo.rotateX(rx).rotateZ(rz).rotateY(ry).translate(x, y, z);
+      const HEATH = [], FOX = [], SHROOM = [];
+      { let q = 77; const qr = (a, c) => a + (((q = (q * 16807) % 2147483647) - 1) / 2147483646) * (c - a);
+        for (let k = 0; k < 9; k++) { const a = k / 9 * PI * 2; HEATH.push([at(new THREE.ConeGeometry(0.035, qr(0.28, 0.42), 3), Math.cos(a) * 0.08, 0.16, Math.sin(a) * 0.08, Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4), [0.1, 0.09, 0.05], [0.42, 0.18, 0.36]]); }
+        FOX.push([at(new THREE.CylinderGeometry(0.012, 0.018, 1.0, 4), 0, 0.5, 0), [0.08, 0.12, 0.05], [0.12, 0.16, 0.06]]);
+        for (let k = 0; k < 4; k++) { const a = k / 4 * PI * 2 + 0.4; FOX.push([at(new THREE.SphereGeometry(0.16, 5, 3), Math.cos(a) * 0.13, 0.04, Math.sin(a) * 0.13).scale(1, 0.25, 1), [0.05, 0.09, 0.03], [0.09, 0.14, 0.05]]); }
+        for (let k = 0; k < 9; k++) { const y = 0.5 + k * 0.055, a = k * 2.1; FOX.push([at(new THREE.ConeGeometry(0.03, 0.07, 5, 1, true), Math.cos(a) * 0.03, y, Math.sin(a) * 0.03, PI, 0, 0), [0.5, 0.18, 0.4], [0.62, 0.3, 0.5]]); }
+        SHROOM.push([at(new THREE.CylinderGeometry(0.018, 0.024, 0.09, 5), 0, 0.045, 0), [0.6, 0.55, 0.45], [0.7, 0.65, 0.55]], [at(new THREE.SphereGeometry(0.055, 7, 3, 0, PI * 2, 0, PI / 2), 0, 0.085, 0).scale(1, 0.7, 1), [0.42, 0.28, 0.16], [0.3, 0.18, 0.1]]); }
+      const spots = { heather: [], foxglove: [], mushrooms: [] };
+      for (const p of PATCH) { const L = spots[p.kind]; if (!L) continue;
+        if (p.kind === 'mushrooms') { const n = 9 + Math.floor(pr() * 7); for (let k = 0; k < n; k++) { const a = k / n * PI * 2 + prr(-0.15, 0.15), r = p.w / 2 * prr(0.85, 1.1); L.push([p.x + Math.cos(a) * r, p.z + Math.sin(a) * r * p.d / p.w, prr(0.7, 1.4)]); } continue; }
+        const n = Math.round(p.w * p.d * (p.kind === 'heather' ? 1.6 : 0.9)); for (let k = 0; k < n; k++) { const a = pr() * PI * 2, f = Math.sqrt(pr()) * 0.5; L.push([p.x + Math.cos(a) * p.w * f, p.z + Math.sin(a) * p.d * f, p.kind === 'heather' ? prr(0.7, 1.4) : prr(0.75, 1.25)]); } }
+      const o = new THREE.Object3D();
+      for (const [kind, parts] of [['heather', HEATH], ['foxglove', FOX], ['mushrooms', SHROOM]]) { const L = spots[kind]; if (!L.length) continue;
+        const mesh = new THREE.InstancedMesh(plant(parts), std({ vertexColors: true, roughness: 0.9, side: kind === 'foxglove' ? THREE.DoubleSide : THREE.FrontSide }), L.length);
+        L.forEach(([x, z, sc], i) => { o.position.set(x, 0, z); o.rotation.set(0, pr() * PI * 2, 0); o.scale.setScalar(sc); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); });
+        mesh.computeBoundingSphere(); mesh.receiveShadow = true; town.add(mesh); }
+    }
+    // ---- the graveyard's ground mist: three sheets of drifting haze just above the ground, soft at the edges (one draw)
+    for (const p of PROPS) { if (p.zone !== 'town' || p.type !== 'mist') continue;
+      const pos = [], col = [], uv = [], idx = [], N = 10;
+      for (const [y, sc] of [[0.25, 1], [0.5, 0.85], [0.8, 0.7]]) { const base = pos.length / 3;
+        for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const u = i / N - 0.5, v = j / N - 0.5, X = p.x + u * p.w * sc, Z = p.z + v * p.d * sc, e = Math.max(0, 1 - Math.pow(Math.max(Math.abs(u), Math.abs(v)) * 2, 2.5));
+          pos.push(X, y, Z); uv.push(X / 9 + y, Z / 9); col.push(1, 1, 1, e * (1.15 - y)); }
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = base + j * (N + 1) + i; idx.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+      const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d'); let ms = 41; const mr = () => ((ms = (ms * 16807) % 2147483647) - 1) / 2147483646;
+      for (let k = 0; k < 60; k++) { const X = mr() * 128, Y = mr() * 128, R = 10 + mr() * 26; for (const [dx, dy] of [[0, 0], [128, 0], [-128, 0], [0, 128], [0, -128]]) { const gr = cx.createRadialGradient(X + dx, Y + dy, 0, X + dx, Y + dy, R); gr.addColorStop(0, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = gr; cx.fillRect(X + dx - R, Y + dy - R, R * 2, R * 2); } }
+      const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      const m = new THREE.MeshBasicMaterial({ map: tex, color: 0x7e878c, vertexColors: true, transparent: true, depthWrite: false, opacity: 0.3 });
+      m.onBeforeCompile = sh => { sh.uniforms.uTime = uTime; sh.fragmentShader = 'uniform float uTime;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+        vec4 m1 = texture2D(map, vMapUv + vec2(uTime * 0.012, uTime * 0.004)), m2 = texture2D(map, vMapUv * 1.7 - vec2(uTime * 0.007, -uTime * 0.009));
+        diffuseColor.a *= clamp((m1.a + m2.a) * 1.6, 0.0, 1.0);`); };
+      m.customProgramCacheKey = () => 'mist';
+      const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 3; town.add(mesh); out.noAO.push(mesh); }   // (left out of the ambient-occlusion pass, which drew it solid black)
     for (const b of cells.values()) town.add(b.build());
   }
   // the lake, the pond and the bog (9 Dec 2026, the user: a lake, a pond): waters.js; no reeds on the jetties
@@ -1629,6 +1830,8 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   for (let z = WB.minZ; z < WB.maxZ; z += rr(6, 9)) if (Math.abs(z) > 4) tree(WB.maxX + rr(1.5, 4), z, rr(1.3, 1.9), 'pine');
   for (let x = 36; x < WB.maxX + 8; x += 2.5) for (const z of [WB.minZ - 1, WB.maxZ + 1]) bush(tb, x + rr(-1, 1), z + rr(-0.8, 0.8), rr(1, 1.6));
   for (let z = WB.minZ; z < WB.maxZ; z += 2.5) bush(tb, WB.maxX + 1 + rr(-0.8, 0.8), z, rr(1, 1.6));
+  // rocky ridges past the north, south and east edges, out into the sea as headlands (src/render/ridges.js; 9 Dec 2026, the user: mountains and rocks as the map's boundaries)
+  if (DARK) town.add(buildRidges({ T, bounds: WB }));
   if (FANT) {
     const circle = new THREE.Mesh(new THREE.CircleGeometry(3.6, 48), new THREE.MeshBasicMaterial({ map: runeTex('#ffcf7a'), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
     circle.rotation.x = -PI / 2; circle.position.set(0, 0.035, 0); town.add(circle); out.pulse.push({ mat: circle.material, base: 0.4, amp: 0.25, speed: 0.8, rot: circle });
@@ -1657,6 +1860,19 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     // and in the forests north and south of the walls, open since 9 Dec 2026 (their own count, after the wilds', so those stay put)
     for (let k = 0, n = 0; k < 300 && n < FOREST_TREES; k++) { const x = QUAY_X + 3 + er() * (34 - QUAY_X - 3), z = (er() < 0.5 ? -1 : 1) * (38 + er() * (WB.maxZ - 39));
       if (clear(x, z) || treeSpots.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 3.5)) continue; tree(x, z, 1 + er() * 0.7); n++; }
+    // groves of the town's "Ancient Guardian" tree (the Meshy community's, 18,400 triangles) round the woods (10 Dec 2026, the user:
+    // "make a forest in some places, we can also use the tree model that we used in town"): each grove one instanced mesh, so one
+    // draw (and one shadow draw) for its trees, skipped whole when it's off screen; off the roads, camps and spawn points like the wilds
+    const AT = MODELS.props.ancient_tree; let atMesh = null; AT?.gltf.scene.updateMatrixWorld(true); AT?.gltf.scene.traverse(o => { if (o.isMesh && !atMesh) atMesh = o; });
+    if (atMesh) for (const [id, n0] of [['wolfwood', 9], ['copse', 7], ['rookwood', 8], ['thornwood', 7], ['poachers', 8], ['hills', 6]]) {
+      const r = REGIONS.find(q => q.id === id); if (!r) continue; const spots = [];
+      for (let k = 0; k < 400 && spots.length < n0; k++) { const a = er() * PI * 2, d = r.r * (0.6 + er() * 0.8), x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d;
+        if (x < WB.minX + 2 || x > WB.maxX - 2 || z < WB.minZ + 2 || z > WB.maxZ - 2 || clear(x, z) || offFarm(x, z) || spots.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 5.5) || treeSpots.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 3)) continue;
+        spots.push([x, z, 0.8 + er() * 0.4, er() * PI * 2]); }
+      if (!spots.length) continue;
+      const im = new THREE.InstancedMesh(atMesh.geometry, atMesh.material, spots.length), mx = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+      spots.forEach(([x, z, k, ry], i) => { const s = AT.scale * k; mx.compose(new THREE.Vector3(x, -AT.minY * s, z), q4.setFromAxisAngle(up, ry + (AT.yaw || 0)), new THREE.Vector3(s, s, s)); im.setMatrixAt(i, mx.multiply(atMesh.matrixWorld)); treeSpots.push([x, z]); });
+      im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); town.add(im); }
     rs = keepW; natureState(keepN); }
   town.add(tb.build());
   if (CARD_BUSH) {   // the card bushes, and ferns in the shade round about half the wild trees (their own random sequence; not on roads)
@@ -1754,7 +1970,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     const floorMat = DARK ? std({ map: Object.assign(ph('c'), { colorSpace: THREE.SRGBColorSpace }), normalMap: ph('n'), aoMap: ph('arm'), aoMapIntensity: 0.6, roughnessMap: ph('arm'), roughness: 1, color: new THREE.Color(0.82, 0.72, 0.62) })
       : std({ map: T.wood.map, bumpMap: T.wood.bump, bumpScale: 1, color: 0x9a6a42, roughness: 0.7 });
     b.add(floorMat, boxGeo(W + 0.6, 0.3, D + 0.6, DARK ? 3.5 : 2.2), cx, -0.15, cz);
-    const plaster = M.plaster.clone(); plaster.color.set(0xe6dcc6);
+    const plaster = roomWall(); plaster.color.set(0xe6dcc6);
     // back walls (full), front walls (cut-away)
     b.add(plaster, boxGeo(W + 0.6, WH, 0.3, 3), cx, WH / 2, R.minZ - 0.15);
     b.add(plaster, boxGeo(0.3, WH, D + 0.6, 3), R.minX - 0.15, WH / 2, cz);
@@ -1899,7 +2115,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     const R = ZONES.farm.room, b = new Batch(); b.group = farm;
     const cx = (R.minX + R.maxX) / 2, cz = (R.minZ + R.maxZ) / 2, W = R.maxX - R.minX, D = R.maxZ - R.minZ, WH = 3.6;
     b.add(std({ map: T.wood.map, ...(T.wood.photo ? { normalMap: T.wood.normal, roughnessMap: T.wood.arm, roughness: 1 } : { bumpMap: T.wood.bump, bumpScale: 1, roughness: 0.75 }), color: 0x7a5434 }), boxGeo(W + 0.6, 0.3, D + 0.6, 2.2), cx, -0.15, cz);
-    const wall = M.plaster.clone(); wall.color.set(0xc8b898);
+    const wall = roomWall(); wall.color.set(0xc8b898);
     b.add(wall, boxGeo(W + 0.6, WH, 0.3, 3), cx, WH / 2, R.minZ - 0.15); b.add(wall, boxGeo(0.3, WH, D + 0.6, 3), R.minX - 0.15, WH / 2, cz);
     b.add(M.timber, boxGeo(W + 0.6, 0.9, 0.3, 2), cx, 0.45, R.maxZ + 0.15); b.add(M.timber, boxGeo(0.3, 0.9, D + 0.6, 2), R.maxX + 0.15, 0.45, cz);
     b.add(M.woodDark, boxGeo(W + 0.7, 0.12, 0.42), cx, 0.95, R.maxZ + 0.15); b.add(M.woodDark, boxGeo(0.42, 0.12, D + 0.7), R.maxX + 0.15, 0.95, cz);
@@ -1954,7 +2170,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     const R = ZONES.home.room, b = new Batch(); b.group = home;
     const cx = (R.minX + R.maxX) / 2, cz = (R.minZ + R.maxZ) / 2, W = R.maxX - R.minX, D = R.maxZ - R.minZ, WH = 3.6;
     b.add(std({ map: T.wood.map, ...(T.wood.photo ? { normalMap: T.wood.normal, roughnessMap: T.wood.arm, roughness: 1 } : { bumpMap: T.wood.bump, bumpScale: 1, roughness: 0.75 }), color: 0x8a5e3a }), boxGeo(W + 0.6, 0.3, D + 0.6, 2.2), cx, -0.15, cz);   // (Dark: the planks scan)
-    const plaster = M.plaster.clone(); plaster.color.set(0xd8ccb2);
+    const plaster = roomWall(); plaster.color.set(0xd8ccb2);
     b.add(plaster, boxGeo(W + 0.6, WH, 0.3, 3), cx, WH / 2, R.minZ - 0.15);
     b.add(plaster, boxGeo(0.3, WH, D + 0.6, 3), R.minX - 0.15, WH / 2, cz);
     b.add(M.timber, boxGeo(W + 0.6, 0.9, 0.3, 2), cx, 0.45, R.maxZ + 0.15); b.add(M.timber, boxGeo(0.3, 0.9, D + 0.6, 2), R.maxX + 0.15, 0.45, cz);

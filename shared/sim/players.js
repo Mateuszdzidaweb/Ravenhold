@@ -5,8 +5,10 @@ import { MAX_SOCKETS, SOCKET_STACK, gemFam, gemFits, gemId, gemMods, isGem, migr
 import { CAVE, DUNGEONS, baseZone, dungeonOf } from '../dungeon.js';
 import { BELT, POTION_TIERS, SLOTS, STONE_STACK, beltCap, cleanStash, genItem, genPotion, potionTier, sellPrice, vendorStock } from '../items.js';
 import { cellCenter, nearestFree, toCell, walkable } from '../path.js';
-import { ACT1, QUESTS, QUEST_VERSION } from '../quests.js';
-import { ACTIVE, CLASSES, MAX_RANK, PASSIVES, PATHS, PATH_LEVELS, ROOT_SKILL, SKILL_RENAMES, canPickPath, computeStats, masteries, maxRank } from '../skills.js';
+import { ACT1, QUESTS, QUEST_VERSION, questPassivePts } from '../quests.js';
+import { canAllocate, canRefund, refundCost, routeTo } from '../passive-tree.js';
+import { ACTIVE, CLASSES, MAX_RANK, PASSIVES, PATHS, PATH_LEVELS, POINT_RANKS, ROOT_SKILL, SKILL_RENAMES, SKILL_SAVE, canPickPath, computeStats, masteries, oldRank, rankRefund } from '../skills.js';
+import { BOOK_STACK } from '../books.js';
 import { ZONES } from '../world.js';
 import { BAR_KEYS, INV_SIZE, SAFE, SAVE_VERSION, TREE_VERSION, homeZone, rnd, xpNeed } from './common.js';
 
@@ -36,7 +38,7 @@ export class PlayersPart {
       path: [], state: 'idle', target: null, skill: null, skillPos: null, portal: null, pickup: null, atkCd: 0, repathT: 0,
       lastHurt: -99, deadT: 0, hitQ: [], kills: 0, dry: 0, quests: {}, qstate: {}, flags: {}, qv: QUEST_VERSION, emberN: 0, oathN: 0, shroudT: 0, pilgrimT: 0,
       inv: new Array(INV_SIZE).fill(null), equip: Object.fromEntries(SLOTS.map(s => [s, null])),
-      skills: {}, bar: { rmb: null, k1: null, k2: null, k3: null, k4: null, k5: null }, skillPts: 1, passives: new Set(['root']), passivePts: 0, paths: {}, mastery: [],
+      skills: {}, bar: { rmb: null, k1: null, k2: null, k3: null, k4: null, k5: null }, skillPts: 1, passives: new Set(['root']), passivePts: 0, attrPick: {}, paths: {}, mastery: [],
       cds: {}, buffs: [], roll: null, rollCd: 0, leap: null, pvp: false, potCd: 0, vendor: [], dirty: true,
       play: { total: 0, days: {}, session: 0, last: 0 }, playMark: Date.now() };   // playtime in seconds: all time, per day (last 14 days), this session, the previous session
     // starting kit
@@ -71,8 +73,8 @@ export class PlayersPart {
   serialize(p) {
     this.tally(p);
     return { v: SAVE_VERSION, pos: this.placeOf(p), name: p.name, cls: p.cls, look: p.look, level: p.level, xp: Math.floor(p.xp), gold: p.gold, kills: p.kills, dry: p.dry || 0, play: p.play,
-      quests: p.quests, qstate: p.qstate, flags: p.flags, qv: p.qv, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts, sockets: p.sockets || {}, gems: p.gems || {},
-      passives: [...p.passives], passivePts: p.passivePts, paths: p.paths, tree: TREE_VERSION, vendor: p.vendor, clears: p.clears || {}, ptier: p.ptier, mats: p.mats, bounty: this.bountySave(p), savedAt: Date.now() };
+      quests: p.quests, qstate: p.qstate, flags: p.flags, qv: p.qv, inv: p.inv, equip: p.equip, skills: p.skills, skv: SKILL_SAVE, mem: p.mem || {}, bar: p.bar, skillPts: p.skillPts, sockets: p.sockets || {}, gems: p.gems || {},
+      passives: [...p.passives], passivePts: p.passivePts, attrPick: p.attrPick || {}, paths: p.paths, tree: TREE_VERSION, vendor: p.vendor, clears: p.clears || {}, ptier: p.ptier, mats: p.mats, bounty: this.bountySave(p), savedAt: Date.now() };
   }
   restore(p, s) {
     const num = (v, d, lo = 0, hi = 1e9) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : d;
@@ -115,6 +117,10 @@ export class PlayersPart {
     let lost = 0;
     if (Array.isArray(s.passives)) { p.passives = new Set(['root']); for (const n of s.passives) { if (n === 'root') continue; if (s.tree === TREE_VERSION && PASSIVES[n]) p.passives.add(n); else lost++; } }
     p.passivePts = num(s.passivePts, 0, 0, 200) + lost;
+    p.attrPick = {}; if (s.tree === TREE_VERSION && s.attrPick && typeof s.attrPick === 'object') for (const [n, a] of Object.entries(s.attrPick)) if (p.passives.has(n) && PASSIVES[n]?.kind === 'attr' && ['str', 'dex', 'int'].includes(a)) p.attrPick[n] = a;
+    // the v4 tree (10 Dec 2026): a character from an older one gets every point back, a point a level and one for each boss
+    // quest done (QUESTS[...].reward.passive), with a note when they next open the game
+    if (Array.isArray(s.passives) && s.tree !== TREE_VERSION) { p.passives = new Set(['root']); p.passivePts = Math.max(0, p.level - 1) + questPassivePts(p.quests); if (s.tree) p.treeReset = true; }
     // back where they left off: a zone that exists (not a dungeon copy), on walkable ground; if the map has changed
     // under them, the nearest walkable spot; failing that, the town square
     const P = s.pos;
@@ -132,9 +138,11 @@ export class PlayersPart {
       }
       else for (const k in p.skills) if (k !== ROOT_SKILL[p.cls]) { p.skillPts += p.skills[k]; delete p.skills[k]; }
       const picked = new Set(PATH_LEVELS.map(l => PATHS[l][p.paths[l]]).filter(Boolean));
-      for (const k in p.skills) if (ACTIVE[k].path && !picked.has(k)) { p.skillPts += p.skills[k] - 1; delete p.skills[k]; } // rank 1 came free with the pick
+      for (const k in p.skills) if (ACTIVE[k].path && !picked.has(k)) { p.skillPts += rankRefund(p.skills[k]); delete p.skills[k]; } // rank 1 came free with the pick
       for (const k of picked) p.skills[k] ||= 1;
-      for (const k in p.skills) if (p.skills[k] > maxRank(k)) { p.skillPts += p.skills[k] - maxRank(k); p.skills[k] = maxRank(k); } // ranks above 5 are refunded
+      // ranks (11 Dec 2026): a save from when skills went to rank 5 is carried over as strong as it was (anything above 5 refunded first)
+      if (s.skv !== SKILL_SAVE) for (const k in p.skills) { if (p.skills[k] > 5) p.skillPts += p.skills[k] - 5; if (p.skills[k] > 1 || ACTIVE[k].path || p.level > 1) p.skills[k] = oldRank(Math.min(5, p.skills[k])); }
+      p.mem = {}; if (s.mem && typeof s.mem === 'object') for (const [k, r] of Object.entries(s.mem)) if (ACTIVE[k]?.cls === p.cls) p.mem[k] = num(r, POINT_RANKS, POINT_RANKS, MAX_RANK);   // what books had raised a skill to before the tree was reset
       for (const k of BAR_KEYS) if (!p.skills[p.bar[k]]) p.bar[k] = null;
     }
     // gem sockets and gems (shared/gems.js): sockets of known skills, gems in open sockets (one of a kind each); a gem that
@@ -160,6 +168,26 @@ export class PlayersPart {
   // when nobody of that owner is online any more: what to save, and the stash leaves memory
   releaseStash(owner) { for (const e of this.ents.values()) if (e.kind === 'player' && e.stashOwner === owner) return null; const st = this.stashes.get(owner); this.stashes.delete(owner); return st || null; }
   removePlayer(id) { const pl = this.ents.get(id); if (pl?.dg) this.endDungeon(pl.dg); this.ents.delete(id); for (const e of [...this.ents.values()]) { if (e.hunt === id) { this.ents.delete(e.id); continue; } if (e.aggro === id) e.aggro = null; if (e.kind === 'escort' && e.owner === id) this.ents.delete(e.id); } }
+  // the passive tree (v4): take a node next to what you have, or (route) every node on the shortest way to a far one, if
+  // you have the points; an attribute node takes the attribute you picked (m.attr), else its region's
+  allocPassive(p, m) {
+    const have = p.passives, id = m.id, route = canAllocate(have, id) ? [id] : m.route ? routeTo(have, id) : null;
+    if (!route?.length) return;
+    if (route.length > p.passivePts) { this.events.push({ e: 'deny', id: p.id, msg: `That takes ${route.length} passive points; you have ${p.passivePts}` }); return; }
+    for (const n of route) { have.add(n); if (PASSIVES[n].kind === 'attr' && n === id && ['str', 'dex', 'int'].includes(m.attr)) (p.attrPick ||= {})[n] = m.attr; }
+    p.passivePts -= route.length; p.treeReset = false; this.recalc(p); p.dirty = true; this.qEvent(p, 'passive');
+    this.events.push({ e: 'passive', id: p.id, n: route.length });
+  }
+  // give one node back: in town, for gold, and only if everything else you have still joins the medallion without it
+  refundPassive(p, m) {
+    const deny = msg => this.events.push({ e: 'deny', id: p.id, msg }), id = m.id;
+    if (!p.passives.has(id) || id === 'root') return;
+    if (!SAFE(p.zone, p.x)) return deny('Passives can only be refunded in town');
+    if (!canRefund(p.passives, id)) return deny('Other passives you have hang on this one: refund those first');
+    const cost = refundCost(p); if (p.gold < cost) return deny(`Refunding costs ${cost} gold`);
+    p.gold -= cost; p.passives.delete(id); if (p.attrPick) delete p.attrPick[id]; p.passivePts++;
+    this.recalc(p); p.dirty = true; this.events.push({ e: 'unpassive', id: p.id, cost });
+  }
   recalc(p) { p.G = {}; for (const s in p.gems || {}) if (p.gems[s]?.some(Boolean)) p.G[s] = gemMods(p.gems[s], s);   // the skills' gems (shared/gems.js; s: a Cascade gem reads the skill)
     p.S = computeStats(p); p.maxHp = p.S.maxHp; p.maxMp = p.S.maxMp; p.maxSt = p.S.maxSt; p.hp = Math.min(p.hp ?? p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp); p.st = Math.min(p.st ?? p.maxSt, p.maxSt); p.dirty = true; }
   // potions go on the belt: at most BELT of each kind (any sizes together), more with a belt worn (beltCap). Returns true when all of it went in; 'part'
@@ -171,8 +199,8 @@ export class PlayersPart {
       if (st) st.qty += n; else { const i = p.inv.indexOf(null); if (i < 0) return false; p.inv[i] = { ...it, qty: n, uid: it.qty > n ? it.uid + 'b' : it.uid }; }
       p.dirty = true; if (n < it.qty) { it.qty -= n; return 'part'; } return true;
     }
-    if (it.slot === 'stone' || it.slot === 'socket') {   // crafting stones and gem sockets: onto the stacks of that kind you have (up to the cap each), then into empty cells
-      const total = it.qty, CAP = it.slot === 'stone' ? STONE_STACK : SOCKET_STACK;
+    if (it.slot === 'stone' || it.slot === 'socket' || it.slot === 'book') {   // crafting stones and gem sockets: onto the stacks of that kind you have (up to the cap each), then into empty cells
+      const total = it.qty, CAP = it.slot === 'stone' ? STONE_STACK : it.slot === 'book' ? BOOK_STACK : SOCKET_STACK;
       for (const x of p.inv) if (x && x.slot === it.slot && x.base === it.base && x.qty < CAP && it.qty > 0) { const n = Math.min(it.qty, CAP - x.qty); x.qty += n; it.qty -= n; }
       while (it.qty > 0) { const i = p.inv.indexOf(null); if (i < 0) break; const n = Math.min(it.qty, CAP); p.inv[i] = { ...it, qty: n, uid: it.uid + (it.qty > n ? 's' + i : '') }; it.qty -= n; }
       if (it.qty < total) p.dirty = true;

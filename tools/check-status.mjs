@@ -9,7 +9,7 @@ let bad = 0;
 const ok = (c, what, more = '') => { console.log(`${c ? 'ok  ' : 'FAIL'} ${what}${more ? '  (' + more + ')' : ''}`); if (!c) bad++; };
 const near = (a, b, tol = 0.001) => Math.abs(a - b) <= tol * Math.abs(b);
 const sim = new Sim(); sim.scaleTo = () => {}; const paths = Object.fromEntries(PATH_LEVELS.map(l => [l, 'lightning']));
-const p = sim.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: 20, tree: 3, paths, skills: { power: 1, larrow: 5 } }); p.mastery = [];
+const p = sim.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: 20, tree: 3, paths, skills: { power: 1, larrow: 10 } }); p.mastery = [];
 const tmpl = [...sim.ents.values()].find(e => e.kind !== 'player' && !e.def.elite && !e.def.boss);
 for (const e of sim.ents.values()) if (e.kind !== 'player') sim.ents.delete(e.id);
 let n = 0; const foe = (o = {}) => { const e = { ...tmpl, id: 'f' + n++, hitQ: [], fx: null, path: [], x: p.x + 3, z: p.z, hp: 1e7, maxHp: 1e7, aggro: null, atkCd: 99, armor: 0, def: { ...tmpl.def, resist: null, ...o } }; sim.ents.set(e.id, e); return e; };

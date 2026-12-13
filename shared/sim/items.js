@@ -2,7 +2,8 @@
 // Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
 // and they call each other and the rest of it as before.
 import { FAM_MANY, GEMS, MAX_SOCKETS, SOCKET_STACK, TRADE, devStock, gemFam, gemFits, gemId, gemLive, gemWhere, isGem, isSocketItem, tradeGems } from '../gems.js';
-import { ACTIVE } from '../skills.js';
+import { ACTIVE, M_RANK, P_RANK } from '../skills.js';
+import { BOOK_STACK, bookChance, bookSkill, bookStock } from '../books.js';
 import { baseZone } from '../dungeon.js';
 import { POTION_TIERS, POTION_TIME, SLOTS, STASH_SIZE, STASH_TABS, STASH_TAB_COST, STONES, STONE_STACK, addAffix, affixRoom, affixTier, beltCap, buyPrice, canEquip, canForge, canReroll, canSalvage, canStash, canStone, forgeChance, forgeCost, forgeMats, genPotion, itemName, itemQuality, potionAmount, potionTier, raiseRarity, randomAffixes, removeAffix, rerollAffixes, rerollCost, rerollValues, salvageYield, sellPrice, upOf } from '../items.js';
 import { walkable } from '../path.js';
@@ -28,8 +29,8 @@ export class ItemsPart {
     if (m.op === 'move') {
       if (!valid(m.a) || !valid(m.b)) return;
       const A = get(m.a), B = get(m.b); if (!A) return;
-      if ((A.slot === 'stone' || A.slot === 'socket') && B?.slot === A.slot && B.base === A.base) {   // a stone or gem socket dropped on a stack of its kind: they merge
-        const CAP = A.slot === 'stone' ? STONE_STACK : SOCKET_STACK, n = Math.min(A.qty, CAP - B.qty); if (n <= 0) return; B.qty += n; A.qty -= n; if (A.qty <= 0) set(m.a, null); p.dirty = true; touched(m.a, m.b); return; }
+      if ((A.slot === 'stone' || A.slot === 'socket' || A.slot === 'book') && B?.slot === A.slot && B.base === A.base) {   // a stone or gem socket dropped on a stack of its kind: they merge
+        const CAP = A.slot === 'stone' ? STONE_STACK : A.slot === 'book' ? BOOK_STACK : SOCKET_STACK, n = Math.min(A.qty, CAP - B.qty); if (n <= 0) return; B.qty += n; A.qty -= n; if (A.qty <= 0) set(m.a, null); p.dirty = true; touched(m.a, m.b); return; }
       if (A.slot === 'stone' && B) {   // a stone dropped on another kind (they swap) or an item (it works on it)
         if (B.slot !== 'stone') { this.useStone(p, m.a, A, m.b, B, m.key, () => set(m.a, null)); touched(m.a, m.b); return; }
       }
@@ -72,6 +73,7 @@ export class ItemsPart {
     } else if (m.op === 'equip') { // right-click: send to its slot
       const A = p.inv[m.i]; if (!A) return;
       if (A.slot === 'potion') return this.drink(p, A.base);
+      if (A.slot === 'book') return this.readBook(p, bookSkill(A));
       if (A.slot === 'stone') { this.events.push({ e: 'deny', id: p.id, msg: `Drag the ${A.name} onto an item` }); return; }
       this.invOp(p, { op: 'move', a: { c: 'inv', i: m.i }, b: { c: 'eq', i: A.slot } });
     } else if (m.op === 'unequip') {
@@ -119,6 +121,12 @@ export class ItemsPart {
       const V = nearVendor(m.v); if (!V) return;
       // Mira's potions: [Small healing, Small mana, Medium healing, Medium mana, Large healing, Large mana], and past them,
       // on a dev server only, her test stock of gem sockets and skill gems (shared/gems.js devStock; 21 Nov 2026)
+      if (V.kind === 'books') {   // the scribe's test books (shared/books.js bookStock): dev servers only, DEV_PRICE each, any number
+        const it = this.dev && bookStock()[m.i | 0]; if (!it) return; const price = buyPrice(it);
+        if (p.gold < price) { this.events.push({ e: 'deny', id: p.id, msg: 'Not enough gold' }); return; }
+        if (this.addToInv(p, it) !== true) { this.events.push({ e: 'deny', id: p.id, msg: 'Inventory full' }); return; }
+        p.gold -= price; p.dirty = true; return;
+      }
       const POTS = POTION_TIERS.length * 2, test = V.kind === 'potions' && m.i >= POTS; if (test && !this.dev) return;
       const tier = V.kind === 'potions' && !test ? (m.i >> 1) + 1 : 0, it = test ? devStock()[m.i - POTS] : V.kind === 'potions' ? POTION_TIERS[tier - 1] && genPotion(m.i % 2 ? 'mp_potion' : 'hp_potion', 1, tier) : p.vendor[m.i]; if (!it) return;
       if (V.kind !== 'potions' && m.uid != null && it.uid !== m.uid) { this.events.push({ e: 'deny', id: p.id, msg: 'That item has just gone from the stock' }); return; }   // the shop names the item it showed (17 Nov 2026)
@@ -128,6 +136,18 @@ export class ItemsPart {
       if (tier) p.ptier[it.base] = Math.max(p.ptier[it.base] || 1, tier);   // that's your size now
       p.gold -= price; if (V.kind !== 'potions') p.vendor.splice(m.i, 1); p.dirty = true; this.qEvent(p, 'buy');
     }
+  }
+  // a skill book read (shared/books.js): one book of that skill from the bag, and a chance to raise it a step (M1 up to P)
+  readBook(p, s) {
+    const deny = msg => this.events.push({ e: 'deny', id: p.id, msg }), A = ACTIVE[s], r = p.skills[s] || 0; if (!A) return;
+    const i = p.inv.findIndex(it => it?.slot === 'book' && it.base === 'book_' + s); if (i < 0) return deny(`You have no book of ${A.name}`);
+    if (A.cls !== p.cls) return deny('That book is for another class');
+    if (!r) return deny(`You don't know ${A.name}`);
+    if (r >= P_RANK) return deny(`${A.name} is perfect already`);
+    if (r < M_RANK) return deny(`${A.name} must reach M1 first (rank ${r} of 10)`);
+    const it = p.inv[i], ok = Math.random() * 100 < bookChance(r); if ((it.qty = (it.qty || 1) - 1) <= 0) p.inv[i] = null;
+    if (ok) p.skills[s] = r + 1; p.dirty = true;
+    this.events.push({ e: 'book', id: p.id, s, ok: ok ? 1 : 0, r: p.skills[s], left: p.inv.reduce((a, x) => a + (x?.base === 'book_' + s ? x.qty : 0), 0) });
   }
   // a crafting stone used on an item (shared/items.js STONES): one stone from the stack when it does something (a Crownstone
   // that crumbles is used up too); nothing is used when it can't work on that item. `key`: the affix a Sealstone keeps
@@ -193,7 +213,8 @@ export class ItemsPart {
     if (keep) this.events.push({ e: 'potkeep', id: p.id }); else { it.qty--; if (it.qty <= 0) p.inv[i] = null; } p.potCd = 0.8; p.dirty = true;
     this.qEvent(p, 'potion');
     // it restores over POTION_TIME seconds (the light part of the bar on screen); another drunk meanwhile adds to it
-    const H = base === 'hp_potion' ? (p.hotHp ||= { left: 0, rate: 0 }) : (p.hotMp ||= { left: 0, rate: 0 }), amt = potionAmount(it, base === 'hp_potion' ? p.maxHp : p.maxMp);
+    const life = base === 'hp_potion' || p.S.bloodMagic;   // (Blood Magic, the passive tree: mana potions heal life)
+    const H = life ? (p.hotHp ||= { left: 0, rate: 0 }) : (p.hotMp ||= { left: 0, rate: 0 }), amt = potionAmount(it, life ? p.maxHp : p.maxMp);
     const R = p.S.leg?.remedy;   // The Bitter Remedy: 40% faster, and Chill shaken off and kept off for 4 s
     H.left += amt; H.rate = Math.max(H.rate, H.left / (POTION_TIME / (R ? 1.4 : 1)));
     if (R) { if (p.fx?.chill) { p.fx.chill = null; this.events.push({ e: 'fx', id: p.id, k: 'unchill' }); } p.chillProof = this.time + 4; }

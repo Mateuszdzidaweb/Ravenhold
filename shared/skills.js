@@ -119,8 +119,9 @@ export const SKILL_RENAMES = { bloom: 'swarm' };   // Toxic Bloom became Plague 
 export const SWARM = { seek: 10, tell: 0.1 }, WAVE_LEAD = 0.3;
 export const QUAKE_ECHO = { delay: 0.6, r: 2.5 };   // Bedrock Roar's aftershock (combat.js quakeEcho): how long after the hit, how wide
 for (const A of Object.values(ACTIVE)) if (A.path) { A.req = A.path; A.tier = [2, 5, 8, 11, 15, 20].indexOf(A.path) + 1; A.col = pathEls(A.cls).indexOf(A.el); }
-// tree skills go to rank 5, not 10, so each rank is worth 9/4 of an old warrior rank (rank 5 = the old rank 10); the warrior's too since 26 Nov 2026
-for (const A of Object.values(ACTIVE)) if (A.cls === 'archer' || A.cls === 'warrior') { A.maxRank = 5; A.per = +(A.per * 9 / 4).toFixed(4); }
+// a step of power is worth 9/4 of `per` as written above (from when skills went to rank 5; since 11 Dec 2026 rankPower below says how
+// many steps of power a rank is worth)
+for (const A of Object.values(ACTIVE)) if (A.cls === 'archer' || A.cls === 'warrior') A.per = +(A.per * 9 / 4).toFixed(4);
 // skills cost more mana than the numbers above (set when mana regenerated faster); costs are whole numbers
 export const MANA_COST = 1.35;
 for (const A of Object.values(ACTIVE)) A.mana = Math.round(A.mana * MANA_COST);
@@ -128,98 +129,32 @@ for (const A of Object.values(ACTIVE)) A.mana = Math.round(A.mana * MANA_COST);
 // at a spot on the ground, at yourself, or at an enemy (everything else)
 export const GROUND_KINDS = ['groundAoe', 'leap', 'zone', 'vault'], SELF_KINDS = ['selfAoe', 'buff'];
 export const aimOf = s => GROUND_KINDS.includes(ACTIVE[s]?.kind) ? 'ground' : SELF_KINDS.includes(ACTIVE[s]?.kind) ? 'self' : 'enemy';
-export const MAX_RANK = 10;
-export const maxRank = s => ACTIVE[s]?.maxRank || MAX_RANK;
+// ---- skill ranks (11 Dec 2026, the user: skills start much weaker and go to level 10 "not stronger, but slower progression", then M1 to
+// M10 with skill books (shared/books.js) and P, perfect). A rank is one whole number: 1-10, then 11-20 for M1-M10, then 21 for P.
+// Skill points raise it up to M1; from there only books do. Its power is in steps of the old five ranks: rank 10 is worth exactly the
+// old rank 5, rank 1 about three quarters of the old rank 1; each M step adds 0.27 (about 3% of rank 10) and P 1.27 more.
+export const POINT_RANKS = 11, M_RANK = 11, P_RANK = 21, MAX_RANK = P_RANK;
+export const maxRank = s => ACTIVE[s] ? MAX_RANK : 0;
+export const rankPower = r => r <= 0 ? 0 : r <= 10 ? -0.3 + 5.3 * (r - 1) / 9 : r < P_RANK ? 5.3 + 0.27 * (r - M_RANK) : 9;
+export const rankName = r => r >= P_RANK ? 'P' : r >= M_RANK ? 'M' + (r - 10) : String(r);
+export const rankTier = r => r >= P_RANK ? 2 : r >= M_RANK ? 1 : 0;   // how a skill looks: plain, mastered, perfect (src/game/mastery-fx.js)
+export const rankRefund = r => Math.max(0, Math.min(r, POINT_RANKS) - 1);   // the skill points in a rank (the first comes free; books aren't points)
+export const SKILL_SAVE = 2;   // a save's skill ranks: 2 = this scale; older ones are carried over (shared/sim/players.js)
+export const oldRank = r => Math.min(10, 2 * r + 1);   // an old rank (1-5) on the new scale: as strong as it was
 // a skill's area at a rank: its blast or ground radius, plus rPer metres for each rank above the first
+// (rank here and in skillMult: steps of power, rankPower(rank), plus gear's bonus)
 export const skillRadius = (s, rank) => { const A = ACTIVE[s], base = A?.zone?.r ?? A?.radius; return base == null ? null : +(base + (A.rPer || 0) * (Math.max(1, rank) - 1)).toFixed(2); };
-// a rank needs the skill's level requirement + (rank - 1)
-export const rankReq = (s, rank) => ACTIVE[s].req + (rank - 1);
+// a rank needs the skill's level requirement + (rank - 1), up to rank 10; M1 and up need no more level than rank 10
+// (13 Dec 2026, the user: "I don't think we should have level cap to upgrade M skills")
+export const rankReq = (s, rank) => ACTIVE[s].req + (Math.min(rank, M_RANK - 1) - 1);
 // every skill hits 15% harder than its table says (13 Nov 2026); everything that deals skill damage goes through here
 export const SKILL_DMG = 1.15;
 export const skillMult = (s, rank) => ACTIVE[s].mult ? (ACTIVE[s].mult + ACTIVE[s].per * (rank - 1)) * SKILL_DMG : 0;
 
 // ---------------------------------------------------------------- passive tree
-// Rebuilt 18 Nov 2026 (TREE_VERSION 3; the user: "those passive skills give too much boost... more passive skills with
-// smaller bonuses, so the progress is slower, and a few key bonuses that change how the character plays"). Six branches
-// radiate from the centre, each longer than before: a spine of seven small nodes (the 3rd and 6th "Greater"), five clusters
-// hanging off it on alternating sides (two smalls, a notable, a small, and attribute nodes beside them), two playstyle
-// nodes ('mech': a new way to fight, like Piercing Shots or Twin Shot) at the end of the 2nd and 4th clusters, and the
-// keystone with its big trade-off at the tip. Bridges join neighbouring branches at two rings. About 265 nodes (151 before),
-// each small one giving about 40% of what it did, so a point a level buys less and the tree lasts much longer.
-// One point a level; a node needs a neighbour you already have (canAllocate). Positions are in tree units (drawn in src/ui/game-ui.js).
-export const BRANCHES = [
-  { key: 'might', name: 'Might', col: '#d0453a', glyph: 'swords', attr: 'str', small: { dmgPct: 1.2 },
-    notes: [{ name: 'Brutality', dmgPct: 7, flatDmg: 1 }, { name: 'Bloodletter', dmgPct: 5, lifeOnHit: 1 }, { name: 'Executioner', critMulti: 12, dmgPct: 4 }, { name: 'Heavy Draw', dmgPct: 6, flatDmg: 2 }, { name: 'Warpath', dmgPct: 5, asPct: 3 }],
-    mech: [{ name: 'Bloodthirst', desc: 'Every enemy you kill gives back 2% of your maximum Life.', killHeal: 2 },
-      { name: 'Shrapnel', desc: '15% chance that an enemy you kill bursts apart, dealing a quarter of its maximum Life to the enemies around it (3 m).', burstCh: 15 }],
-    key_: { name: "Berserker's Oath", desc: 'Fight with abandon: far more damage and faster attacks, but your armour counts for less.', dmgPct: 22, asPct: 7, armorPct: -25 } },
-  { key: 'fort', name: 'Fortitude', col: '#d39a3a', glyph: 'heart', attr: 'str', small: { life: 5 },
-    notes: [{ name: 'Iron Hide', life: 25, armor: 12 }, { name: 'Second Wind', regen: 2, life: 15 }, { name: 'Bulwark', armor: 20, str: 4 }, { name: 'Thick Skin', lifePct: 4 }, { name: 'Stalwart', armor: 15, regen: 1 }],
-    mech: [{ name: 'Last Stand', desc: 'When your Life falls below 30%, you recover a quarter of it at once. Once every 45 seconds.', lastStand: 1 },
-      { name: 'Thorns', desc: 'Enemies that hit you take 15% of the damage back.', thorns: 15 }],
-    key_: { name: 'Unbreakable', desc: 'A wall of a body: more life and armour, but you move a little slower.', lifePct: 10, armorPct: 18, msPct: -8 } },
-  { key: 'agi', name: 'Agility', col: '#6fb04a', glyph: 'boot', attr: 'dex', small: { asPct: 0.6 },
-    notes: [{ name: 'Fleetfoot', msPct: 5, asPct: 3 }, { name: 'Quickdraw', asPct: 5, dex: 4 }, { name: 'Wind Dancer', stRegen: 3, stamina: 20, msPct: 3 }, { name: 'Light Step', msPct: 4, stamina: 15 }, { name: 'Nimble', asPct: 4, stRegenPct: 10 }],
-    mech: [{ name: 'Twin Shot', desc: 'Each attack has a 12% chance to loose a second arrow at another enemy nearby (or the same one). In melee: to strike twice.', twinCh: 12 },
-      { name: 'Evasion', desc: '7% chance to evade an enemy\'s hit completely.', evadeCh: 7 }],
-    key_: { name: 'Blur', desc: 'Faster than anything on the field, at the cost of a thinner skin.', asPct: 10, msPct: 8, lifePct: -10 } },
-  { key: 'prec', name: 'Precision', col: '#4a8ad8', glyph: 'star', attr: 'dex', small: { crit: 0.5 },
-    notes: [{ name: 'Deadeye', crit: 3, critMulti: 15 }, { name: 'Weak Spot', critMulti: 22 }, { name: 'Hawk Eye', crit: 2.5, dex: 4 }, { name: 'Steady Aim', crit: 2, dmgPct: 3 }, { name: 'Killer Instinct', critMulti: 15, crit: 1.5 }],
-    mech: [{ name: 'Piercing Shots', desc: 'Your arrows have a 20% chance to pass through their target and hit the next enemy behind it, for 70% damage. In melee: to hit a second enemy beside it.', pierceCh: 20 },
-      { name: 'Ricochet', desc: 'When your arrow kills an enemy, it has a 25% chance to fly on to the nearest enemy within 7 m.', ricoCh: 25 }],
-    key_: { name: "Assassin's Mark", desc: 'Everything rides on the critical hit: far more of them, and far harder, but ordinary hits are weaker.', crit: 7, critMulti: 35, dmgPct: -10 } },
-  { key: 'fortune', name: 'Fortune', col: '#a8c040', glyph: 'gem', attr: 'int', small: { mf: 2, gf: 3 },
-    notes: [{ name: 'Treasure Hunter', mf: 9, gf: 15 }, { name: 'Golden Touch', gf: 25 }, { name: 'Lucky Find', mf: 12 }, { name: 'Scavenger', mf: 6, gf: 10 }, { name: 'Prospector', gf: 15, mf: 4 }],
-    mech: [{ name: 'Lucky Strike', desc: '6% chance that a hit deals double damage.', luckyHit: 6 },
-      { name: 'Thrifty', desc: '15% chance that a potion you drink is not used up.', potionKeep: 15 }],
-    key_: { name: "Fate's Favour", desc: 'The world turns your way: rarer loot, more gold, and the odd lucky strike.', mf: 22, gf: 30, crit: 2 } },
-  { key: 'arcana', name: 'Arcana', col: '#9a5ad0', glyph: 'drop', attr: 'int', small: { mana: 4, manaRegen: 0.1 },
-    notes: [{ name: 'Wellspring', mana: 20, manaRegen: 1 }, { name: 'Elemental Focus', fireDmg: 4, lightDmg: 4, psnDmg: 4, frostDmg: 4 }, { name: 'Lingering Spells', statusDur: 9, int: 4 }, { name: 'Deep Well', mana: 25 }, { name: 'Attunement', fireDmg: 3, lightDmg: 3, psnDmg: 3, frostDmg: 3, manaRegen: 0.5 }],
-    mech: [{ name: 'Quickened Mind', desc: 'Your skills recharge 10% faster.', cdr: 10 },
-      { name: 'Spellweaver', desc: 'Your skills cost 15% less mana.', manaCostPct: -15 }],
-    key_: { name: 'Archmage', desc: 'Mind over matter: much stronger elements and a deep well of mana.', int: 14, fireDmg: 10, lightDmg: 10, psnDmg: 10, frostDmg: 10, mana: 35 } },
-];
-const statsOf = o => Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'name' && k !== 'desc'));
-const scaleStats = (o, k) => Object.fromEntries(Object.entries(o).map(([a, v]) => [a, Math.round(v * k * 10) / 10]));
-export const PASSIVES = { root: { x: 0, y: 0, name: 'Origin', stats: {}, links: [], kind: 'root' } };
-export const TREE_TIP = 720;   // the keystones' radius (the drawing frames the tree from this)
-{
-  const D = Math.PI / 180, link = (a, b) => { PASSIVES[a].links.push(b); PASSIVES[b].links.push(a); };
-  const put = (id, r, ang, o) => { PASSIVES[id] = { x: Math.round(Math.cos(ang * D) * r), y: Math.round(Math.sin(ang * D) * r), links: [], ...o }; return id; };
-  const RINGS = [170, 245, 320, 395, 470, 545, 620];   // the spine's seven small nodes
-  BRANCHES.forEach((B, k) => {
-    const A = k * 60 - 90, S = { ...B.small };   // this branch's angle (Might at the top), and its small node
-    const AT = { str: 'Strength', dex: 'Dexterity', int: 'Intelligence' }[B.attr];
-    const spine = RINGS.map((r, i) => put(`${B.key}${i + 1}`, r, A, { name: i === 2 || i === 5 ? `Greater ${B.name}` : B.name, stats: i === 2 || i === 5 ? scaleStats(S, 2) : S, branch: k, kind: 'small' }));
-    link('root', spine[0]); for (let i = 1; i < spine.length; i++) link(spine[i - 1], spine[i]);
-    const ks = put(`${B.key}K`, TREE_TIP, A, { name: B.key_.name, desc: B.key_.desc, stats: statsOf(B.key_), branch: k, kind: 'keystone' }); link(spine[6], ks);
-    // five clusters, off the 2nd to 6th spine nodes, on alternating sides (the same side for every branch at a ring, so
-    // neighbours' clusters never meet): two smalls, a notable, a small beyond it, and +2 to the branch's attribute twice
-    B.notes.forEach((N, j) => {
-      const from = spine[j + 1], side = j % 2 ? -1 : 1, r0 = RINGS[j + 1], da = side * [12, 9.5, 8, 7, 6][j];
-      const c1 = put(`${B.key}c${j}a`, r0 + 12, A + da, { name: B.name, stats: S, branch: k, kind: 'small' });
-      const c2 = put(`${B.key}c${j}b`, r0 + 38, A + da * 1.55, { name: B.name, stats: S, branch: k, kind: 'small' });
-      const n = put(`${B.key}n${j}`, r0 + 60, A + da * 2.05, { name: N.name, stats: statsOf(N), branch: k, kind: 'notable' });
-      const c3 = put(`${B.key}c${j}c`, r0 + 90, A + da * 1.7, { name: B.name, stats: S, branch: k, kind: 'small' });
-      link(from, c1); link(c1, c2); link(c2, n); link(n, c3);
-      const a1 = put(`${B.key}a${j}`, r0 + 118, A + da * 1.25, { name: AT, stats: { [B.attr]: 2 }, branch: k, kind: 'attr' });
-      const a2 = put(`${B.key}s${j}`, r0 + 22, A - da * 0.8, { name: AT, stats: { [B.attr]: 2 }, branch: k, kind: 'attr' });
-      link(c3, a1); link(from, a2);
-      // the playstyle nodes, at the far end of the 2nd and 4th clusters
-      if (j === 1 || j === 3) { const M = B.mech[j === 1 ? 0 : 1], m = put(`${B.key}m${j === 1 ? 0 : 1}`, r0 + 128, A + da * 2.35, { name: M.name, desc: M.desc, stats: statsOf(M), branch: k, kind: 'mech' }); link(c3, m); }
-    });
-  });
-  // bridges between neighbours: a mixed node at the 5th and 7th rings, halfway round, joined to both spines
-  BRANCHES.forEach((B, k) => {
-    const nb = BRANCHES[(k + 1) % 6], A = k * 60 - 60;
-    for (const [r, i] of [[500, 5], [650, 7]]) {
-      const id = put(`${B.key}-${nb.key}${i}`, r, A, { name: `${B.name} & ${nb.name}`, stats: { ...scaleStats(B.small, 0.6), ...scaleStats(nb.small, 0.6) }, bridge: true, kind: 'small' });
-      link(`${B.key}${i}`, id); link(id, `${nb.key}${i}`);
-    }
-  });
-}
-export const TREE_NODES = Object.keys(PASSIVES).length;
-export const canAllocate = (have, id) => !have.has(id) && PASSIVES[id] && PASSIVES[id].links.some(l => have.has(l));
+// v4 (10 Dec 2026): the web around the class medallion lives in shared/passive-tree.js (REGIONS, PASSIVES, routes, refunds).
+import { PASSIVES, nodeStats } from './passive-tree.js';
+export { REGIONS, FORTUNE, ALL_REGIONS, PASSIVES, TREE_NODES, TREE_W, TREE_H, MEDALLION, ATTR_PICK, canAllocate, routeTo, canRefund, refundCost, nodeStats, regionOf } from './passive-tree.js';
 
 export const STAT_LABEL = {
   thorns: v => `Strikes back for ${v}% weapon damage`, dr: v => `${v}% less damage taken`, regenPct: v => `+${v}% life a second`,
@@ -240,7 +175,15 @@ export const STAT_LABEL = {
   killHeal: v => `Kills restore ${v}% of your Life`, burstCh: v => `${v}% chance slain enemies burst apart`, lastStand: () => 'Last Stand: recover 25% Life below 30% (45 s)',
   thorns: v => `Attackers take ${v}% of their damage back`, twinCh: v => `${v}% chance to loose a second arrow`, evadeCh: v => `${v}% chance to evade a hit`,
   pierceCh: v => `${v}% chance your arrows pierce`, ricoCh: v => `${v}% chance a killing arrow flies on`, luckyHit: v => `${v}% chance to deal double damage`,
-  potionKeep: v => `${v}% chance a potion is not used up`, cdr: v => `Skills recharge ${v}% faster`, manaCostPct: v => `Skills cost ${Math.abs(v)}% ${v < 0 ? 'less' : 'more'} mana`,
+  potionKeep: v => `${v}% chance a potion is not used up`,
+  // the v4 tree (10 Dec 2026)
+  bowAs: v => `+${v}% Attack Speed with bows and crossbows`, meleeAs: v => `+${v}% Attack Speed in melee`, meleeCritMulti: v => `+${v}% Critical Multiplier in melee`,
+  shieldArmorPct: v => `+${v}% Armour while holding a shield`, stunOnHit: v => `${v}% chance to Stun on Hit (0.5 s)`, leapDmg: v => `+${v}% damage with leaps and charges`,
+  rollCostPct: v => `Rolls cost ${Math.abs(v)}% ${v < 0 ? 'less' : 'more'} Stamina`, ccReduce: v => `Stuns and freezes on you last ${v}% shorter`,
+  ccImmune: () => "Can't be stunned, frozen or knocked back", noRoll: () => "You can't roll", secondWind: v => `Rolling out of an enemy skill gives back ${v} Stamina`,
+  bloodMagic: () => 'Skills cost Life instead of Mana; no Mana', momentum: () => '+15% Attack Speed after moving, −10% when standing still',
+  statusEff: v => `Burns, poisons and chills ${v}% stronger; shocks last ${v}% longer`, noCrit: () => 'Your hits can never be critical',
+  fireRes: v => `+${v}% Fire Resistance`, frostRes: v => `+${v}% Frost Resistance`, quakeArea: v => `Earthbreaker slams reach ${v}% further`, cdr: v => `Skills recharge ${v}% faster`, manaCostPct: v => `Skills cost ${Math.abs(v)}% ${v < 0 ? 'less' : 'more'} mana`,
 };
 
 // ---------------------------------------------------------------- derived stats
@@ -252,7 +195,7 @@ export function computeStats(p) {
   const acc = o => { for (const k in o) if (typeof o[k] === 'number') add[k] = (add[k] || 0) + o[k]; };
   for (const sl of SLOTS) { const it = p.equip?.[sl]; if (!it) continue; acc(isJewel(it) && it.up ? forged(it).mods : it.mods);   // a forged necklace's or ring's bonuses are stronger
     const imp = implicitOf(it); if (imp) acc(imp); }   // and their base maximum Life and Mana (19 Nov 2026)
-  for (const id of p.passives || []) acc(PASSIVES[id]?.stats || {});
+  for (const id of p.passives || []) acc(nodeStats(id, p.attrPick?.[id]));   // (an attribute node: the attribute you chose for it)
   for (const b of p.buffs || []) acc(b.stats);
   for (const el of p.mastery || []) acc(MASTERY[el]?.stats || {});   // the warrior's path masteries (always on)
   // set bonuses: each threshold reached adds its stats (msPct, extraArrows, statusDur)
@@ -264,6 +207,11 @@ export function computeStats(p) {
   // attributes: the class's own (growing with level), plus gear and passives
   const at = k => Math.floor((C.attr?.[k]?.[0] || 0) + (C.attr?.[k]?.[1] || 0) * (p.level - 1) + (add[k] || 0) + (add.allAttr || 0));   // whole points
   const str = at('str'), dex = at('dex'), int = at('int'), isRanged = !!(w && BASES_RANGED.includes(w.base));
+  const melee = !isRanged, rangedW = !!(w && (w.base === 'bow' || w.base === 'crossbow'));
+  // the tree's weapon-bound bonuses (v4): with a bow or crossbow, in melee, with a shield
+  if (rangedW) add.asPct = (add.asPct || 0) + (add.bowAs || 0); else add.asPct = (add.asPct || 0) + (add.meleeAs || 0);
+  if (melee) add.critMulti = (add.critMulti || 0) + (add.meleeCritMulti || 0);
+  if (sh) add.armorPct = (add.armorPct || 0) + (add.shieldArmorPct || 0);
   let armor = C.armor + (add.armor || 0);
   for (const sl of ['helmet', 'body', 'gloves', 'boots', 'offhand', 'belt']) { const it = p.equip?.[sl]; if (it?.stats.armor) armor += forged(it).armor ?? (it.stats.armor - (it.mods.armor || 0)); }   // base armour, with its forge level
   armor *= 1 + str * ATTR.str.armorPct / 100;                                                            // Strength
@@ -272,7 +220,7 @@ export function computeStats(p) {
   const elInt = int * ATTR.int.elDmg;                                                                     // Intelligence
   const S = {
     maxHp: Math.max(1, Math.round((C.life + C.lifeLvl * (p.level - 1) + (add.life || 0)) * (1 + (add.lifePct || 0) / 100))),
-    maxMp: Math.round(C.mana + C.manaLvl * (p.level - 1) + (add.mana || 0) + int * ATTR.int.mana),
+    maxMp: add.bloodMagic ? 0 : Math.round(C.mana + C.manaLvl * (p.level - 1) + (add.mana || 0) + int * ATTR.int.mana),   // Blood Magic: no mana at all
     armor: Math.round(armor),
     dmgMin: Math.round(((w ? forged(w).dmgMin : 2) + (add.flatDmg || 0)) * dmgMul),
     dmgMax: Math.round(((w ? forged(w).dmgMax : 4) + (add.flatDmg || 0)) * dmgMul),
@@ -281,13 +229,13 @@ export function computeStats(p) {
     range: w ? w.stats.range : 1.6,
     ranged: !!(w && (w.base === 'bow' || w.base === 'crossbow')),
     weapon: w ? w.base : null, shield: !!sh,
-    crit: Math.min(75, +(5 + (add.crit || 0) + dex * ATTR.dex.crit).toFixed(1)), critMulti: 150 + (add.critMulti || 0),
+    crit: add.noCrit ? 0 : Math.min(75, +(5 + (add.crit || 0) + dex * ATTR.dex.crit).toFixed(1)), critMulti: 150 + (add.critMulti || 0),   // (Elemental Conduit: no crits)
     ms: +(2.85 * (1 + (add.msPct || 0) / 100)).toFixed(2), // base walking pace 2.85 m/s; boots, necklaces and Agility raise it
     regen: +(1 + (add.regen || 0)).toFixed(1), manaRegen: +(1.5 + (add.manaRegen || 0) + int * ATTR.int.manaRegen).toFixed(1), // base 1.5 mana a second (2.8 before 15 Nov 2026: mana came back too fast)
     maxSt: Math.round(STAMINA.max + (add.stamina || 0)), stRegen: +((STAMINA.regen + (add.stRegen || 0)) * (1 + (add.stRegenPct || 0) / 100)).toFixed(1),   // stamina: what rolling spends
     lifeOnHit: add.lifeOnHit || 0, manaOnHit: add.manaOnHit || 0, mf: add.mf || 0, gf: add.gf || 0,
     thorns: add.thorns || 0, dr: Math.min(75, add.dr || 0), regenPct: add.regenPct || 0, quakeEcho: add.quakeEcho || 0, quakeArea: add.quakeArea || 0,   // (quakeEcho: Bedrock Roar's aftershocks, %; quakeArea: the Stoneblood mastery, % larger Earthbreaker slams; 6 Dec 2026)   // the warrior's buffs (26 Nov 2026): Riposte strikes back for % of weapon damage; Unbreakable: % less damage taken, % of life back a second
-    block: sh ? Math.min(60, sh.stats.block || 0) : 0,   // a shield's own block bonus is already in its stats
+    block: sh ? Math.min(60, (sh.stats.block || 0) + (add.block || 0) - (sh.mods?.block || 0)) : 0,   // a shield's own block bonus is already in its stats; passives' block (Shield Wall Drill) counts with a shield
     // the archer's elements (items: EL_STATS): % more damage, resistance ignored, skill levels; and status tweaks
     elDmg: { fire: +((add.fireDmg || 0) + elInt).toFixed(1), lightning: +((add.lightDmg || 0) + elInt).toFixed(1), poison: +((add.psnDmg || 0) + elInt).toFixed(1), frost: +((add.frostDmg || 0) + elInt).toFixed(1) },
     str, dex, int,
@@ -300,6 +248,10 @@ export function computeStats(p) {
     killHeal: add.killHeal || 0, burstCh: add.burstCh || 0, lastStand: add.lastStand ? 1 : 0, thorns: add.thorns || 0, twinCh: Math.min(50, add.twinCh || 0),
     evadeCh: Math.min(30, add.evadeCh || 0), pierceCh: Math.min(75, add.pierceCh || 0), ricoCh: Math.min(75, add.ricoCh || 0), luckyHit: Math.min(30, add.luckyHit || 0),
     potionKeep: Math.min(50, add.potionKeep || 0), cdr: Math.min(40, add.cdr || 0), manaCost: Math.max(0.5, 1 + (add.manaCostPct || 0) / 100),
+    // the v4 tree's new nodes (10 Dec 2026; used in shared/sim/combat.js, sim.js, enemy-skills.js and items.js)
+    stunOnHit: Math.min(30, add.stunOnHit || 0), leapDmg: add.leapDmg || 0, rollCost: Math.round(STAMINA.roll * Math.max(0.5, 1 + (add.rollCostPct || 0) / 100)),
+    ccReduce: Math.min(60, add.ccReduce || 0), ccImmune: add.ccImmune ? 1 : 0, noRoll: add.noRoll ? 1 : 0, secondWind: add.secondWind || 0,
+    bloodMagic: add.bloodMagic ? 1 : 0, momentum: add.momentum ? 1 : 0, statusEff: add.statusEff || 0, noCrit: add.noCrit ? 1 : 0,
     sets, leg,
   };
   return S;

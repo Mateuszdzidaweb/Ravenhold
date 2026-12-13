@@ -1782,3 +1782,58 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 .bb2.ending { animation: bb2end .6s ease-in-out infinite alternate; } .bb2.ending .bb2-t { color: #ff9a7a; }
 @keyframes bb2in { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes bb2end { from { opacity: 1; } to { opacity: .55; } }
+
+/* ---------------- the passive tree v4 (10 Dec 2026; src/ui/game-ui.js treeSvg): drawn like Path of Exile 2's. No filters on the
+   map (they'd be redrawn for hundreds of nodes on every pan): glows are gradient circles and a wide faint stroke under gold links. */
+.ptv-cam .ptree.v4, .sk-tree .ptree.v4 { aspect-ratio: auto; width: 100%; height: 100%; }
+.ptree.v4 .bg { fill: #050403; }
+.ptree.v4 .halo2 { opacity: .75; pointer-events: none; } .ptree.v4 .halo2.on { opacity: 1; } .ptree.v4 .halo2.dim { opacity: .12; }
+.ptree.v4 .pl { fill: none; stroke: rgba(178, 160, 120, .4); stroke-width: 2.2; }
+.ptree.v4 .pl.half { stroke: rgba(222, 196, 140, .7); stroke-width: 2.6; }
+.ptree.v4 .pl.on { stroke: #ffd98a; stroke-width: 4.2; }
+.ptree.v4 .pg-on { fill: none; stroke: rgba(255, 196, 90, .26); stroke-width: 14; stroke-linecap: round; }
+.ptree.v4 .pl.dim { opacity: .15; }
+.ptree.v4 .pn { cursor: pointer; } .skw .ptree.v4 .pn, .ptree.v4 .pn.got, .ptree.v4 .pn.sel { filter: none; }
+.ptree.v4 .pn .hit { fill: transparent; stroke: none; }
+.ptree.v4 .pn .ring { fill: #0c0a07; stroke: #8c7650; stroke-width: 2.2; }
+.ptree.v4 .pn .dot { fill: color-mix(in srgb, var(--bc) 85%, #000); stroke: none; }
+.ptree.v4 .pn.attr .ring { stroke: #9c845a; } .ptree.v4 .pn.hub .ring { stroke: #b59a68; stroke-width: 2.6; } .ptree.v4 .pn.hub .dot { fill: #8a7652; }
+.ptree.v4 .pn.av .ring { stroke: #f2e2b0; stroke-width: 3; }
+.ptree.v4 .pn.got .ring { fill: #ffd98a; stroke: #fff0c4; } .ptree.v4 .pn.got .dot { fill: #fff6dc; }
+.ptree.v4 .pn.notable .ring, .ptree.v4 .pn.mech .ring { stroke: #a98a55; stroke-width: 3; fill: #0c0a07; }
+.ptree.v4 .pn.notable .core, .ptree.v4 .pn.mech .core { fill: color-mix(in srgb, var(--bc) 62%, #0c0a07); stroke: none; }
+.ptree.v4 .pn.mech .mring { fill: none; stroke: #e8c46a; stroke-width: 3; }
+.ptree.v4 .pn .pg { color: #f4ead2; opacity: .8; pointer-events: none; }
+.ptree.v4 .pn.got.notable .ring, .ptree.v4 .pn.got.mech .ring { stroke: #ffd98a; stroke-width: 4; } .ptree.v4 .pn.got .core { fill: var(--bc); } .ptree.v4 .pn.got .pg { opacity: 1; color: #fff; }
+.ptree.v4 .pn.keystone .kring { fill: #0c0a07; stroke: #c9a24e; stroke-width: 5; } .ptree.v4 .pn.keystone .stud { fill: #e2c27a; }
+.ptree.v4 .pn.keystone .ring { fill: #0c0a07; stroke: #6a5634; stroke-width: 2; } .ptree.v4 .pn.keystone .core { fill: color-mix(in srgb, var(--bc) 70%, #0c0a07); }
+.ptree.v4 .pn.got.keystone .kring { stroke: #ffd98a; } .ptree.v4 .pn.got.keystone .core { fill: var(--bc); }
+.ptree.v4 .pn.av.notable .ring, .ptree.v4 .pn.av.mech .ring, .ptree.v4 .pn.av.keystone .kring { stroke: #f2e2b0; }
+.ptree.v4 .pn:hover .ring, .ptree.v4 .pn.sel .ring, .ptree.v4 .pn:hover .kring, .ptree.v4 .pn.sel .kring { stroke: #fff; }
+.ptree.v4 .pn.rt .ring, .ptree.v4 .pn.rt .kring { stroke: #dfe9ff; stroke-width: 3; }
+.ptree.v4 .pn.dim { opacity: .15; }
+.ptree.v4 .rpath { fill: none; stroke: #dfe9ff; stroke-width: 3.4; stroke-dasharray: 9 8; stroke-linecap: round; pointer-events: none; }
+.ptree.v4 .medal { pointer-events: none; } .ptree.v4 .medal .m0 { fill: #0b0906; } .ptree.v4 .medal .mdark { fill: rgba(5, 3, 2, .5); } .ptree.v4 .medal .mbg { opacity: .95; }
+.ptree.v4 .medal .m1 { fill: none; stroke: #c9a25e; stroke-width: 5; } .ptree.v4 .medal .m2 { fill: none; stroke: #3e311e; stroke-width: 9; }
+.ptree.v4 .medal .kb { fill: #20190f; stroke: #b08f52; stroke-width: 2.5; } .ptree.v4 .medal .kb2 { fill: #d8b46a; }
+.ptree.v4 .rlbl { font: 600 40px 'Cinzel', serif; letter-spacing: 6px; text-anchor: middle; opacity: .8; pointer-events: none; }
+.pt-filters .rdot { width: 14px !important; height: 14px !important; border: 0 !important; border-radius: 50%; background: var(--bc) !important; box-shadow: 0 0 8px var(--bc); margin: 0 6px; }
+.pt-attrline { display: flex; gap: 12px; padding: 6px 18px; font: 600 14px 'Alegreya Sans'; } .pt-attrline .s { color: #e07a6e; } .pt-attrline .d { color: #8cc66a; } .pt-attrline .i { color: #7aa6ec; }
+.pt-attrs { display: flex; gap: 6px; } .pt-attrs .pt-alloc { padding: 10px 4px; font-size: 11.5px; letter-spacing: 1px; }
+.pt-refund { display: block; width: 100%; margin: 10px 0 4px; padding: 9px; font: 700 12.5px 'Cinzel'; letter-spacing: 1.5px; color: #d8ccb0; background: #15110b; border: 1px solid #6b5636; cursor: pointer; } .pt-refund:hover { color: #fff; border-color: #c8a25a; }
+.pt-state.locked { color: #c8b48a; border: 1px solid #6b5636; background: #15110b; }
+.skw .pt-map .ptv.big { height: max(320px, calc(100vh - 168px * var(--hs) - 120px)); }   /* (v4: the wide web gets the window's height) */
+.pt-full .pt-map .ptv.big { height: calc(100vh - 150px); }
+/* ---- skill ranks M1-M10 and Perfect, skill books, and the skill films (11 Dec 2026) */
+.rk-badge { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); padding: 1px 6px; font: 700 11px/1.2 'Cinzel', serif; font-style: normal; color: #fff; background: linear-gradient(#a03428, #5a1410); border: 1px solid #e08a5a; border-radius: 3px; pointer-events: none; }
+.rk-badge.p { color: #2a1a04; background: linear-gradient(#fff0b8, #e0a93a); border-color: #fff6d8; box-shadow: 0 0 8px #ffd27a; }
+.tip .tn .rk-badge { position: static; transform: none; margin-left: 8px; vertical-align: 2px; }
+.sk-dots { display: flex; gap: 5px; justify-content: center; margin: 8px 0 2px; } .sk-dots i { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #a8874e; background: #0a0907; }
+.sk-dots i.on { border-color: #f0d080; background: #d9a030; } .sk-dots i.m, .skw .sk-dots i.m { border-color: #ffab80; background: radial-gradient(circle at 40% 35%, #ffc0a0, #c8402a 60%, #5a1410); box-shadow: 0 0 7px #ff6a4a99; }
+.sk-dots i.p, .skw .sk-dots i.p { border-color: #fff6d8; background: radial-gradient(circle at 40% 35%, #fff, #ffe08a 60%, #e0a93a); box-shadow: 0 0 9px #ffe08a; }
+.tvid { aspect-ratio: 16 / 9; margin: 0 0 8px; background: #050403; border: 1px solid #5a4a34; overflow: hidden; } .tvid video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tip:has(> .tskill > .tvid) { width: 400px; }
+.bookic { position: relative; display: block; width: 84%; height: 92%; margin: auto; border-radius: 2px 5px 5px 2px; background: linear-gradient(90deg, #2a0c08 0 12%, #6a2418 13% 100%); border: 1px solid #1a0806; box-shadow: inset 0 0 8px #0008, 3px 2px 0 -1px #d8c8a0; }
+.bookic i { position: absolute; left: 24%; top: 20%; width: 60%; aspect-ratio: 1; border: 1px solid #d8a850; border-radius: 50%; overflow: hidden; display: block; } .bookic i > * { width: 100% !important; height: 100% !important; object-fit: cover; display: block; }
+.slot.mastered::after { content: ''; position: absolute; inset: 2px; border: 1.5px solid #d0603a; box-shadow: inset 0 0 8px #d0603a88; pointer-events: none; border-radius: 3px; } .slot.perfect::after { border-color: #ffe08a; box-shadow: inset 0 0 10px #ffd27a99; }
+.skw .sk-dots { gap: 3px; } .skw .sk-dots i { width: 8px; height: 8px; flex: none; border-width: 1px; } .skw .sk-card { min-width: 0; } .skw .st2-detail .sk-dots { justify-content: center; gap: 5px; margin: 8px 0 4px; }

@@ -17,7 +17,7 @@
 //   processes (zsh: give each option as its own word). docs/design/enemies.md has what it found on 19 Nov 2026.
 import fs from 'node:fs';
 import { Sim, TICK } from '../shared/sim.js';
-import { ACTIVE, PATHS, PATH_LEVELS, PASSIVES, canAllocate, maxRank, aimOf } from '../shared/skills.js';
+import { ACTIVE, PATHS, PATH_LEVELS, PASSIVES, canAllocate, aimOf, POINT_RANKS, SKILL_SAVE } from '../shared/skills.js';
 import { genItem, genPotion } from '../shared/items.js';
 import { GEM_FAMS, GEM_FAMS_LIVE, genGem } from '../shared/gems.js';
 import { DUNGEONS } from '../shared/dungeon.js';
@@ -45,7 +45,8 @@ const GEAR = {
   best: [['bow', 3, 0], ['a_body', 2, 0], ['a_helmet', 2, 0], ['a_boots', 2, 0], ['a_gloves', 2, 0], ['amulet', 3, 0], ['ring', 3, 0], ['belt', 2, 0]],   // Legendaries and uniques
 };
 // passive points: the notables an archer would head for, in order (each reached by the shortest way from what he has)
-const ROUTE = ['precn0', 'agin1', 'fortn0', 'precn1', 'agin0', 'fortn3', 'precm0', 'agim0', 'arcanan1', 'precn2', 'precn3', 'fortn1', 'agin4', 'precn4', 'fortn4', 'agin3', 'arcanan4', 'fortm0', 'prec7', 'agi7', 'precm1', 'agim1'];
+// (the v4 tree, 10 Dec 2026: the Dexterity side, then Dex/Int; attribute nodes on the way take Dexterity)
+const ROUTE = ['n_quickdraw', 'n_deadeye', 'n_splinterarrows', 'n_weakspot', 'm_twinshot', 'n_lightstep', 'n_killerinstinct', 'm_piercingshots', 'n_tumbler', 'm_evasion', 'n_kindling', 'n_forkedpath', 'n_statictouch', 'm_ricochet', 'n_venomtips', 'n_treasurehunter'];
 function allocate(n) {
   const have = new Set(['root']);
   const walk = goal => {   // breadth-first from what he has to the goal, through nodes he hasn't taken
@@ -61,12 +62,12 @@ function skillsFor(L, el) {
   const paths = {}, skills = { power: 1 }; let pts = L - 1;
   for (const l of PATH_LEVELS) if (L >= l) { paths[l] = el; skills[PATHS[l][el]] = 1; }
   const order = PATH_LEVELS.filter(l => L >= l).map(l => PATHS[l][el]).sort((a, b) => (b === MAIN) - (a === MAIN));   // --main's skill gets its points first
-  for (const s of order) { const l = PATH_LEVELS.find(l => PATHS[l][el] === s), cap = Math.min(maxRank(s), 1 + (L - l)); while (pts > 0 && skills[s] < cap) { skills[s]++; pts--; } }
+  for (const s of order) { const l = PATH_LEVELS.find(l => PATHS[l][el] === s), cap = Math.min(POINT_RANKS, 1 + (L - l)); while (pts > 0 && skills[s] < cap) { skills[s]++; pts--; } }
   return { paths, skills };
 }
 function archer(sim, L, gear, el) {
   const { paths, skills } = skillsFor(L, el);
-  const p = sim.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: L, tree: 3, paths, skills, passives: allocate(L - 1) });
+  const p = sim.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: L, tree: 4, skv: SKILL_SAVE, paths, skills, passives: allocate(L - 1) });
   for (const [base, rarity, behind] of GEAR[gear]) { const it = genItem(Math.max(1, L - behind), { base, rarity, cls: 'archer' }); p.equip[it.slot] = it; }
   p.inv = p.inv.map(() => null); p.inv[0] = genPotion('hp_potion', gear === 'poor' ? 3 : 5, L < 15 ? 1 : L < 30 ? 2 : 3);
   // --gems=brutality:3,echo:2: skill gems socketed into his main skill (shared/gems.js), to measure what they do to the fights

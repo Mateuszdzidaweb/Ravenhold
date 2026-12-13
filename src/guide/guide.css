@@ -108,3 +108,11 @@ table.ub td { padding: 4px 0; border: 0; font-size: 14px; } table.ub td:first-ch
   .ggrid, .sgrid { grid-template-columns: 1fr; } .hero h1 { font-size: 28px; }
 }
 @media (max-width: 420px) { .gi { width: 56px; } .gi img { width: 54px; height: 54px; } .gi img + img { width: 44px; height: 44px; } th, td { padding: 6px 8px; } }
+
+/* the bestiary (9 Dec 2026) */
+.beast .gi { width: 104px; } .beast .gi img { width: 100px; height: 100px; border-radius: 6px; filter: none; border: 1px solid var(--line); }
+.beast .can { margin: 4px 0 6px; } .chip.boss { color: #f0c860; border-color: #8a6a24; } .chip.elite { color: #e0b070; border-color: #6a5030; }
+ul.where { margin: 2px 0 0; padding-left: 18px; font-size: 14.5px; } ul.where small { color: var(--dim); }
+@media (max-width: 420px) { .beast .gi { width: 72px; } .beast .gi img { width: 70px; height: 70px; } }
+.beast .esk { margin: 6px 0 2px; font-size: 14px; line-height: 1.35; color: #d8c8a8; }   /* its own skill (10 Dec 2026) */
+.beast .esk b { color: #e8a060; }

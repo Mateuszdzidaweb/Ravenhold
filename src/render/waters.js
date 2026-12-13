@@ -6,7 +6,7 @@
 // Cost: five draws for all of it (one mesh each: water, mud, reeds, lily pads, flowers), no new textures but the mud's,
 // no lights, no shadows cast; the reeds' sway is in their vertex shader.
 import * as THREE from 'three';
-import { waterRim, inWater } from '../../shared/world.js';
+import { waterRim, inWater, streamPath } from '../../shared/world.js';
 
 const PI = Math.PI;
 // per kind: the colour at the shore and in the deep, the opacity there, how far in (m) it takes to get deep, the mud band's width (m)
@@ -14,10 +14,14 @@ const KIND = {
   lake: { edge: 0x4a4632, deep: 0x0c1f22, a0: 0.5, a1: 0.95, depth: 4.5, mud: 2.4, reeds: 1.0, lilies: 1.0 },
   pond: { edge: 0x4a4630, deep: 0x15251a, a0: 0.5, a1: 0.93, depth: 2.2, mud: 1.6, reeds: 1.3, lilies: 1.4 },
   bog: { edge: 0x34301a, deep: 0x080b06, a0: 0.65, a1: 0.97, depth: 2.0, mud: 2.2, reeds: 1.2, lilies: 0 },
+  stream: { edge: 0x4a4632, deep: 0x16261f, a0: 0.45, a1: 0.86, mud: 1.3, reeds: 0.35 },   // (a ribbon along its course, its ripples flowing downstream)
 };
+// a stream's banks: [x, z, side normal x, z, half width, distance along] every half metre (shared/world.js streamPath)
+function banks(p) { const S = streamPath(p); return S.map((a, i) => { const b = S[Math.min(S.length - 1, i + 1)], c = S[Math.max(0, i - 1)], dx = b[0] - c[0], dz = b[1] - c[1], l = Math.hypot(dx, dz) || 1;
+  return [a[0], a[1], -dz / l, dx / l, a[3], a[2], dx / l, dz / l]; }); }
 
 export function buildWaters({ props, T, uTime, onReedsAt = () => true }) {
-  const W = props.filter(p => p.type === 'water');
+  const W = props.filter(p => p.type === 'water'), WL = W.filter(p => !p.pts), WS = W.filter(p => p.pts);
   const group = new THREE.Group(); group.name = 'waters';
   if (!W.length) return { group, W };
   let s = 5813; const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646, rr = (a, b) => a + rnd() * (b - a);
@@ -27,26 +31,32 @@ export function buildWaters({ props, T, uTime, onReedsAt = () => true }) {
 
   // ---- the water: concentric rings from the shore in to the middle; colour and opacity per vertex (shallow to deep)
   { const N = 80, RINGS = [1, 0.97, 0.93, 0.87, 0.78, 0.66, 0.5, 0.3, 0];
-    const pos = [], col = [], uv = [], bog = [], idx = [];
-    for (const p of W) { const K = KIND[p.kind] || KIND.lake, base = pos.length / 3, half = Math.min(p.w, p.d) / 2; c0.set(K.edge); c1.set(K.deep);
+    const pos = [], col = [], uv = [], bog = [], flow = [], idx = [];
+    for (const p of WL) { const K = KIND[p.kind] || KIND.lake, base = pos.length / 3, half = Math.min(p.w, p.d) / 2; c0.set(K.edge); c1.set(K.deep);
       for (const f of RINGS) for (let i = 0; i < (f ? N : 1); i++) { const [x, z] = f ? rimPt(p, i / N * PI * 2, f) : [p.x, p.z];
         const d = Math.min(1, (1 - f) * half / K.depth), t = d * d * (3 - 2 * d), c = c0.clone().lerp(c1, t);
-        pos.push(x, 0.05, z); uv.push(x, -z); bog.push(p.kind === 'bog' ? 1 : 0);
+        pos.push(x, 0.05, z); uv.push(x, -z); bog.push(p.kind === 'bog' ? 1 : 0); flow.push(0, 0);
         col.push(c.r, c.g, c.b, f === 1 ? 0.0 : K.a0 + (K.a1 - K.a0) * Math.min(1, t * 1.6)); }
       for (let r = 0; r < RINGS.length - 1; r++) { const a = base + r * N, b = base + (r + 1) * N, last = r === RINGS.length - 2;
         for (let i = 0; i < N; i++) { const j = (i + 1) % N;
           if (last) idx.push(a + i, b, a + j); else idx.push(a + i, b + i, a + j, a + j, b + i, b + j); } } }
+    // the streams: five strips across (clear at the banks, darkest in the middle), the flow's direction per vertex for the shader
+    for (const p of WS) { const K = KIND.stream, B = banks(p), base = pos.length / 3, X = [-1, -0.72, 0, 0.72, 1]; c0.set(K.edge); c1.set(K.deep);
+      for (const [x, z, nx, nz, h, , fx, fz] of B) for (const f of X) { const c = c0.clone().lerp(c1, 1 - Math.abs(f) * 0.8);
+        const px = x + nx * h * f, pz = z + nz * h * f; pos.push(px, 0.05, pz); uv.push(px, -pz); bog.push(0); flow.push(fx, -fz);
+        col.push(c.r, c.g, c.b, Math.abs(f) === 1 ? 0 : Math.abs(f) > 0.5 ? K.a0 : K.a1); }
+      for (let i = 0; i < B.length - 1; i++) for (let k = 0; k < X.length - 1; k++) { const a = base + i * X.length + k, b = a + X.length; idx.push(a, a + 1, b, a + 1, b + 1, b); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aBog', new THREE.Float32BufferAttribute(bog, 1)); g.setIndex(idx);
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aBog', new THREE.Float32BufferAttribute(bog, 1)); g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 2)); g.setIndex(idx);
     const n = new Float32Array(pos.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 0.07, metalness: 0.1, normalMap: T.waterNormal ? Object.assign(T.waterNormal.clone(), { repeat: new THREE.Vector2(1, 1) }) : null,   // (a clone: the harbour's water sets the shared one's repeat; the picture on the graphics card is shared)
       normalScale: new THREE.Vector2(0.3, 0.3), envMapIntensity: 0.5 });
     m.onBeforeCompile = sh => { sh.uniforms.uTime = uTime;
-      sh.vertexShader = 'attribute float aBog; varying float vBog;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBog = aBog;');
-      sh.fragmentShader = 'uniform float uTime; varying float vBog; float vScum = 0.0;\n' + sh.fragmentShader
+      sh.vertexShader = 'attribute float aBog; attribute vec2 aFlow; varying float vBog; varying vec2 vFlow;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBog = aBog; vFlow = aFlow;');
+      sh.fragmentShader = 'uniform float uTime; varying float vBog; varying vec2 vFlow; float vScum = 0.0;\n' + sh.fragmentShader
         // two layers of ripples drifting across each other (the harbour's normal map), in metres of the world (uv = x, -z)
         .replace('#include <normal_fragment_maps>', `
-          vec2 wu = vNormalMapUv;
+          vec2 wu = vNormalMapUv - vFlow * uTime * 0.55;   // (a stream: carried downstream)
           vec3 n1 = texture2D(normalMap, wu * 0.16 + vec2(uTime * 0.011, uTime * 0.007)).xyz * 2.0 - 1.0;
           vec3 n2 = texture2D(normalMap, wu * 0.093 - vec2(uTime * 0.008, -uTime * 0.01)).xyz * 2.0 - 1.0;
           vec3 mapN = vec3((n1.xy + n2.xy) * mix(1.0, 0.35, vBog), 1.0); mapN.xy *= normalScale;
@@ -66,7 +76,11 @@ export function buildWaters({ props, T, uTime, onReedsAt = () => true }) {
 
   // ---- the mud: a band from under the water's edge out past the shore, wet and dark at the water, fading into the grass
   { const N = 80, pos = [], col = [], uv = [], idx = [];
-    for (const p of W) { const K = KIND[p.kind] || KIND.lake, base = pos.length / 3;
+    for (const p of WS) { const K = KIND.stream, B = banks(p), base = pos.length / 3, X = [[-1 - K.mud, 0, 1], [-1 - K.mud * 0.45, 0.8, 0.85], [-0.9, 1, 0.55], [0, 1, 0.5], [0.9, 1, 0.55], [1 + K.mud * 0.45, 0.8, 0.85], [1 + K.mud, 0, 1]];
+      for (const [x, z, nx, nz, h, L] of B) for (const [f, a, br] of X) { const w = Math.abs(f) > 1 ? h + (Math.abs(f) - 1) * (0.75 + 0.4 * Math.sin(L * 0.7 + f)) : h * Math.abs(f), s = Math.sign(f);
+        const px = x + nx * w * s, pz = z + nz * w * s; pos.push(px, 0.02, pz); uv.push(px / 2.6, -pz / 2.6); col.push(br, br, br, a); }
+      for (let i = 0; i < B.length - 1; i++) for (let k = 0; k < X.length - 1; k++) { const a = base + i * X.length + k, b = a + X.length; idx.push(a, a + 1, b, a + 1, b + 1, b); } }
+    for (const p of WL) { const K = KIND[p.kind] || KIND.lake, base = pos.length / 3;
       const BANDS = [[0.9, 0, 1, 0.5], [1, 0, 1, 0.55], [1, K.mud * 0.35, 1, 0.75], [1, K.mud * 0.7, 0.75, 0.92], [1, K.mud, 0, 1]];   // [rim share, metres out, alpha, brightness]
       for (const [f, out, a, br] of BANDS) for (let i = 0; i < N; i++) { const an = i / N * PI * 2, wob = out ? out * (0.75 + 0.45 * Math.sin(an * 7 + p.z) * Math.sin(an * 3 + p.x)) : 0, [x, z] = rimPt(p, an, f, wob);
         pos.push(x, 0.02, z); uv.push(x / 2.6, -z / 2.6); col.push(br, br, br, a); }
@@ -94,7 +108,9 @@ export function buildWaters({ props, T, uTime, onReedsAt = () => true }) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
     { const nn = g.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, nn.getX(i) * 0.3, 0.9, nn.getZ(i) * 0.3); }   // (lit mostly from above, like the grass, so the blades don't flash dark as they turn)
     const spots = [];
-    for (const p of W) { const K = KIND[p.kind] || KIND.lake, per = PI * (p.w + p.d) / 2, n = Math.round(per / 1.15 * K.reeds);
+    for (const p of WS) for (const [x, z, nx, nz, h, L] of banks(p)) { if (Math.sin(L * 0.31 + p.pts[0][1]) < 0.15 || rnd() > 0.55 * KIND.stream.reeds * 2) continue;
+      const sd = rnd() < 0.5 ? -1 : 1, o = h + rr(-0.25, 0.6), X = x + nx * o * sd + rr(-0.2, 0.2), Z = z + nz * o * sd + rr(-0.2, 0.2); if (onReedsAt(X, Z)) spots.push([X, Z, rr(0.6, 1.0), false]); }
+    for (const p of WL) { const K = KIND[p.kind] || KIND.lake, per = PI * (p.w + p.d) / 2, n = Math.round(per / 1.15 * K.reeds);
       for (let i = 0; i < n; i++) { const a = rnd() * PI * 2; if (Math.sin(a * 2.3 + p.x) < -0.55) continue;   // (gaps along the shore)
         const cl = 1 + Math.floor(rnd() * 3); for (let c = 0; c < cl; c++) { const [x, z] = rimPt(p, a + rr(-0.05, 0.05), rr(0.9, 1.03), rr(-0.3, 0.5));
           if (onReedsAt(x, z)) spots.push([x, z, rr(0.7, 1.15), p.kind === 'bog']); } } }
@@ -112,7 +128,7 @@ export function buildWaters({ props, T, uTime, onReedsAt = () => true }) {
   // ---- lily pads (a notch cut out of each), a few with a pale flower (the bog's scum is in the water's shader)
   { const PAD = new THREE.CircleGeometry(1, 11, 0.4, PI * 2 - 0.55); PAD.rotateX(-PI / 2);
     const pads = [], flowers = [];
-    for (const p of W) { const K = KIND[p.kind] || KIND.lake;
+    for (const p of WL) { const K = KIND[p.kind] || KIND.lake;
       if (K.lilies) for (let c = 0, nc = Math.round(p.w * p.d / 22 * K.lilies); c < nc; c++) { const a = rnd() * PI * 2, f = rr(0.35, 0.85), n = 3 + Math.floor(rnd() * 6);
         for (let i = 0; i < n; i++) { const [x0, z0] = rimPt(p, a, f), x = x0 + rr(-1.1, 1.1), z = z0 + rr(-1.1, 1.1); if (!inWater(p, x, z, -0.8)) continue;
           pads.push([x, z, rr(0.16, 0.34)]); if (rnd() < 0.13) flowers.push([x + rr(-0.05, 0.05), z + rr(-0.05, 0.05)]); } }

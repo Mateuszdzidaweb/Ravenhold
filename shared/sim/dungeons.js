@@ -8,7 +8,7 @@ import { gemDrops } from '../gems.js';
 import { cellCenter, lineOfSight, toCell, walkable } from '../path.js';
 import { RIFT } from '../rift.js';
 import { AGENT_RADIUS, CELL, DECOR, ENEMY_SPAWNS, PORTALS, ZONES } from '../world.js';
-import { BOSS_LEG_CHANCE, COLOSSUS, ENEMY, FIRST_CLEAR_XP, PILLAR_REGROW, RIME, dist, rnd } from './common.js';
+import { ARROW, BOSS_LEG_CHANCE, CANDLE, COLOSSUS, ENEMY, FIRST_CLEAR_XP, PILLAR_REGROW, RIME, dist, rnd } from './common.js';
 
 export class DungeonsPart {
   // ------------------------------------------------------------ the dungeons (shared/dungeon.js, DUNGEONS)
@@ -203,7 +203,7 @@ export class DungeonsPart {
   }
   // pushed away from (fx, fz) by up to `far` m along the ground: stops at the last walkable step, so never over an edge
   knockBack(p, fx, fz, far) {
-    if (p.S?.leg?.wardenstride) return;   // Wardenstride: nothing knocks you back
+    if (p.S?.leg?.wardenstride || p.S?.ccImmune) return;   // Wardenstride (and the Immovable keystone): nothing knocks you back
     let dx = p.x - fx, dz = p.z - fz, L = Math.hypot(dx, dz); if (L < 0.01) { dx = -Math.sin(p.rot); dz = -Math.cos(p.rot); L = 1; }
     dx /= L; dz /= L; const g = this.grids[p.zone]; let x = p.x, z = p.z;
     for (let s = 0.25; s <= far; s += 0.25) { const nx = p.x + dx * s, nz = p.z + dz * s; if (!walkable(g, nx, nz)) break; x = nx; z = nz; }
@@ -240,7 +240,7 @@ export class DungeonsPart {
     if (!t || t.hp <= 0 || t.zone !== e.zone) { B.cast = null; return false; }
     const C = B.cast;
     if (C) { C.t -= dt; e.path = []; e.state = 'fight';
-      if (C.t <= 0) { this.areaHit(e, C.x, C.z, C.r, 1.5, null, p => this.knockBack(p, e.x, e.z, 4.5)); this.events.push({ e: 'boom', x: +C.x.toFixed(2), z: +C.z.toFixed(2), el: 'slam' }); B.cast = null; }
+      if (C.t <= 0) { this.areaHit(e, C.x, C.z, C.r, 1.5, null, p => { this.knockBack(p, e.x, e.z, 4.5); this.freeze(p, 1, e); });   /* (10 Dec 2026: and frozen where you land) */ this.events.push({ e: 'boom', x: +C.x.toFixed(2), z: +C.z.toFixed(2), el: 'slam' }); B.cast = null; }
       return true; }
     if (this.time - (e.swungAt ?? -9) < 0.8) return false;
     if (B.slamCd <= 0 && dist(e, t) < 6) { B.slamCd = rnd(5.5, 7.5); B.cast = { t: 1.2, x: t.x, z: t.z, r: 3.0 }; e.rot = Math.atan2(t.x - e.x, t.z - e.z);
@@ -266,33 +266,41 @@ export class DungeonsPart {
       this.events.push({ e: 'tele', id: e.id, x: +e.x.toFixed(2), z: +e.z.toFixed(2), r: 6, t: 2.0 }); return true; }
     return false;
   }
-  // the Rime Caster (see RIME): keeps its distance, aims along a red line, throws an ice shard you can step aside from
+  // the Rime Caster (see RIME): keeps its distance, aims along a red line, throws an ice shard you can step aside from;
+  // the Bone Archer (see ARROW) the same, but it tracks you while it draws, leads you, and shows no line
   tickCaster(e, dt) {
     const t = this.ents.get(e.aggro); if (!t || t.hp <= 0 || t.zone !== e.zone) { e.bs = null; return false; }
     const B = e.bs ||= { aim: null, repathT: 0 }, d = dist(e, t), g = this.grids[e.zone], speed = e.def.speed * (1 - this.slowOf(e));
-    if (B.aim) { B.aim.t -= dt; e.path = []; e.state = 'fight'; e.rot = Math.atan2(B.aim.tx - e.x, B.aim.tz - e.z); if (B.aim.t <= 0) { this.throwShard(e, B.aim.tx, B.aim.tz); B.aim = null; } return true; }
-    if (d < RIME.BACK) {   // too close: back off
+    const K = e.def.arrow ? ARROW : RIME;
+    if (e.def.arrow) {   // an archer follows you with its eyes: your step since the last tick, for leading the shot
+      if (B.px != null && dt > 0) { const k = Math.min(1, dt * 6); B.vx = (B.vx || 0) * (1 - k) + (t.x - B.px) / dt * k; B.vz = (B.vz || 0) * (1 - k) + (t.z - B.pz) / dt * k; }
+      B.px = t.x; B.pz = t.z; }
+    if (B.aim) { B.aim.t -= dt; e.path = []; e.state = 'fight';
+      if (e.def.arrow) { const fl = Math.min(ARROW.LEAD, d / ARROW.SPEED), vv = Math.hypot(B.vx || 0, B.vz || 0) > 12 ? 0 : 1;   // (a blink or a portal isn't a step)
+        B.aim.tx = t.x + (B.vx || 0) * fl * vv; B.aim.tz = t.z + (B.vz || 0) * fl * vv; }
+      e.rot = Math.atan2(B.aim.tx - e.x, B.aim.tz - e.z); if (B.aim.t <= 0) { this.throwShard(e, B.aim.tx, B.aim.tz); B.aim = null; } return true; }
+    if (d < K.BACK) {   // too close: back off
       if (!e.path.length) { const a = Math.atan2(e.x - t.x, e.z - t.z); for (const turn of [0, 0.7, -0.7, 1.4, -1.4]) { const x = e.x + Math.sin(a + turn) * 4, z = e.z + Math.cos(a + turn) * 4; if (walkable(g, x, z)) { this.pathTo(e, x, z); break; } } }
       e.state = this.stepPath(e, speed, dt) ? 'run' : 'fight'; return true; }
-    if (d > RIME.RANGE - 1.5 || !lineOfSight(g, e.x, e.z, t.x, t.z)) {   // out of reach or out of sight: close in
+    if (d > K.RANGE - 1.5 || !lineOfSight(g, e.x, e.z, t.x, t.z)) {   // out of reach or out of sight: close in
       if ((B.repathT -= dt) <= 0 || !e.path.length) { B.repathT = 0.6; this.pathTo(e, t.x, t.z); }
       e.state = this.stepPath(e, speed, dt) ? 'run' : 'fight'; return true; }
     e.path = []; e.state = 'fight'; e.rot = Math.atan2(t.x - e.x, t.z - e.z);
-    if (e.atkCd <= 0) { e.atkCd = e.def.atkRate; e.swungAt = this.time; B.aim = { t: RIME.AIM, tx: t.x, tz: t.z };
-      this.events.push({ e: 'aim', id: e.id, x: +e.x.toFixed(2), z: +e.z.toFixed(2), tx: +t.x.toFixed(2), tz: +t.z.toFixed(2), t: RIME.AIM }); }
+    if (e.atkCd <= 0) { e.atkCd = e.def.atkRate; e.swungAt = this.time; B.aim = { t: K.AIM, tx: t.x, tz: t.z };
+      this.events.push({ e: 'aim', ...(e.def.arrow && { a: 1 }), id: e.id, x: +e.x.toFixed(2), z: +e.z.toFixed(2), tx: +t.x.toFixed(2), tz: +t.z.toFixed(2), t: K.AIM }); }
     return true;
   }
-  throwShard(e, tx, tz) {
-    const dx = tx - e.x, dz = tz - e.z, L = Math.hypot(dx, dz) || 1, vx = dx / L * RIME.SPEED, vz = dz / L * RIME.SPEED, id = 's' + this.nextId++;
-    const q = { id, by: e.id, zone: e.zone, x: e.x + dx / L * 0.6, z: e.z + dz / L * 0.6, vx, vz, t: RIME.RANGE / RIME.SPEED, dmg: rnd(e.def.dmg[0], e.def.dmg[1]) * e.dmgMul };
-    this.shots.push(q); this.events.push({ e: 'iceshard', sid: id, id: e.id, x: +q.x.toFixed(2), z: +q.z.toFixed(2), vx: +vx.toFixed(2), vz: +vz.toFixed(2), t: q.t });
+  throwShard(e, tx, tz, o = null) {   // o: a creature's bolt (enemy-skills.js): { speed, range, on, mult, el }
+    const K = o ? { SPEED: o.speed, RANGE: o.range } : e.def.arrow ? ARROW : RIME, dx = tx - e.x, dz = tz - e.z, L = Math.hypot(dx, dz) || 1, vx = dx / L * K.SPEED, vz = dz / L * K.SPEED, id = 's' + this.nextId++;
+    const q = { id, by: e.id, zone: e.zone, x: e.x + dx / L * 0.6, z: e.z + dz / L * 0.6, vx, vz, t: K.RANGE / K.SPEED, dmg: rnd(e.def.dmg[0], e.def.dmg[1]) * e.dmgMul * (o?.mult || 1), arrow: !o && !!e.def.arrow, ...(o && { on: o.on, bolt: o.el }), ...(e.def.arrow && (e.arrowN = (e.arrowN || 0) + 1) % 3 === 0 && { on: { chill: [0.4, 2] }, pin: 1 }) };   // (a Bone Archer's arrow: no chill, but every third pins you: slowed; 10 Dec 2026)
+    this.shots.push(q); this.events.push({ e: 'iceshard', ...(q.arrow && { a: 1 }), ...(q.pin && { pin: 1 }), ...(q.bolt && { b: q.bolt }), sid: id, id: e.id, x: +q.x.toFixed(2), z: +q.z.toFixed(2), vx: +vx.toFixed(2), vz: +vz.toFixed(2), t: q.t });
   }
   tickShots(dt) {
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const q = this.shots[i]; q.x += q.vx * dt; q.z += q.vz * dt; q.t -= dt; let end = q.t <= 0 || !walkable(this.grids[q.zone], q.x, q.z);
       if (!end) for (const p of this.targets || []) if (p.zone === q.zone && p.hp > 0 && Math.hypot(p.x - q.x, p.z - q.z) <= RIME.R) {
-        end = true; const rolled = !!p.roll, by = this.ents.get(q.by) || null; this.damage(p, q.dmg, by); if (!rolled && p.hp > 0) this.chill(p, 0.3, 2); break; }
-      if (end) { this.shots.splice(i, 1); this.events.push({ e: 'shardend', sid: q.id, x: +q.x.toFixed(2), z: +q.z.toFixed(2) }); }
+        end = true; const rolled = !!p.roll, by = this.ents.get(q.by) || null; this.damage(p, q.dmg, by); if (!rolled && p.hp > 0 && !q.arrow && !q.bolt) this.chill(p, 0.3, 2); if (!rolled && p.hp > 0 && q.on) this.skillOn(p, q.on, by, q.dmg); break; }
+      if (end) { this.shots.splice(i, 1); this.events.push({ e: 'shardend', ...(q.arrow && { a: 1 }), ...(q.bolt && { b: q.bolt }), sid: q.id, x: +q.x.toFixed(2), z: +q.z.toFixed(2) }); }
     }
   }
   // the Glacial Colossus (see COLOSSUS above): true = he acted this tick
@@ -320,7 +328,7 @@ export class DungeonsPart {
     }
     const C = B.cast;
     if (C) { C.t -= dt; e.path = []; e.state = 'fight';
-      if (C.t <= 0) { if (C.k === 'slam') { this.areaHit(e, C.x, C.z, C.r, 1.7); this.events.push({ e: 'boom', x: +C.x.toFixed(2), z: +C.z.toFixed(2), el: 'slam' }); } B.cast = null; }
+      if (C.t <= 0) { if (C.k === 'slam') { this.areaHit(e, C.x, C.z, C.r, 1.7, null, p => this.freeze(p, 1, e)); this.events.push({ e: 'boom', x: +C.x.toFixed(2), z: +C.z.toFixed(2), el: 'slam' }); } B.cast = null; }
       return true; }
     if (B.iceCd <= 0) {   // icicles: 3-5 red circles round you (one where you stand); he doesn't stop for it
       B.iceCd = ph === 1 ? rnd(6, 8) : rnd(9, 12); const n = 3 + Math.floor(Math.random() * 3), pts = [[t.x, t.z]];
@@ -345,25 +353,57 @@ export class DungeonsPart {
     let best = -1, bd = reach; DUNGEONS[D.key].braziers.forEach((B, i) => { const d = Math.hypot(B.x - p.x, B.z - p.z); if (!D.ob.br[i] && d <= bd) { bd = d; best = i; } });
     return best;
   }
+  // the Candlewarden (CANDLE; a boss on the main map, at the ruined shrine): a red ring round itself and the scythe sweeping it,
+  // candles lit under you and either side that burst a moment later, and Hollow Wraiths called at two thirds and one third of its
+  // life. While it's doing one it does nothing else; between them it fights with its scythe. true = it acted this tick
+  tickCandle(e, dt) {
+    const d = e.def, B = e.bs ||= { sweepCd: 4, flameCd: 2.5, called: 0, cast: null }, t = this.ents.get(e.aggro);
+    B.sweepCd -= dt; B.flameCd -= dt;
+    if (!t || t.hp <= 0 || t.zone !== e.zone) { B.cast = null; if (e.hp >= e.maxHp) B.called = 0; return false; }
+    const hitAt = (x, z, r, mul, ign) => { for (const p of this.targets) if (p.zone === e.zone && p.hp > 0 && Math.hypot(p.x - x, p.z - z) <= r) { const rolled = !!p.roll, h = rnd(d.dmg[0], d.dmg[1]) * e.dmgMul * mul; this.damage(p, h, e); if (ign && !rolled && p.hp > 0) this.ignite(p, e, h * ign, 3); } };   // (ign: the candles burn, 10 Dec 2026)
+    const C = B.cast;
+    if (C) { C.t -= dt; e.path = []; e.state = 'fight';
+      if (C.t <= 0) { for (const [x, z] of C.at) { hitAt(x, z, C.r, C.mul, C.k === 'flames' ? 0.6 : 0); this.events.push({ e: 'boom', x: +x.toFixed(2), z: +z.toFixed(2), el: 'void', r: C.r }); } B.cast = null; }
+      return true; }
+    const want = e.hp < e.maxHp * 0.34 ? 2 : e.hp < e.maxHp * 0.67 ? 1 : 0;
+    if (B.called < want) {   // the dead answer it: wraiths rise round it (gone again if nobody fights them)
+      B.called++; const L = Math.max(1, e.level - 2);
+      for (let i = 0; i < CANDLE.WRAITHS; i++) { const a = e.rot + Math.PI + (i - 1) * 1.1, x = e.x + Math.sin(a) * 3.5, z = e.z + Math.cos(a) * 3.5;
+        if (!walkable(this.grids[e.zone], x, z)) continue;
+        const w = this.spawnEnemy({ kind: 'wraith', x, z, lvl: [L, L], pack: 'candle~' + e.id }, e.zone); w.temp = true; w.minion = true; w.aggro = t.id; this.events.push({ e: 'aggro', id: w.id }); }
+      B.cast = { k: 'call', t: 1.2, at: [], r: 0 }; this.events.push({ e: 'summon', id: e.id, w: 1 }); return true; }
+    const dd = dist(e, t), face = () => { e.rot = Math.atan2(t.x - e.x, t.z - e.z); };
+    if (this.time - (e.swungAt ?? -9) < 0.9) return false;   // let a scythe swing finish first
+    const S = CANDLE.SWEEP, F = CANDLE.FLAMES;
+    if (B.sweepCd <= 0 && dd < S.r) {   // a red ring round itself: get out before the scythe comes round
+      B.sweepCd = rnd(S.cd[0], S.cd[1]); B.cast = { k: 'sweep', t: S.t, at: [[e.x, e.z]], r: S.r, mul: S.mult }; face();
+      this.events.push({ e: 'tele', id: e.id, x: +e.x.toFixed(2), z: +e.z.toFixed(2), r: S.r, t: S.t, v: 1 }); return true; }
+    if (B.flameCd <= 0 && dd < F.range) {   // candles lit under you and either side of you
+      B.flameCd = rnd(F.cd[0], F.cd[1]); const a = Math.atan2(t.x - e.x, t.z - e.z), at = [[t.x, t.z]];
+      for (const s of [-1, 1]) { const x = t.x + Math.cos(a) * F.spread * s, z = t.z - Math.sin(a) * F.spread * s; if (walkable(this.grids[e.zone], x, z)) at.push([x, z]); }
+      B.cast = { k: 'flames', t: F.t, at, r: F.r, mul: F.mult }; face();
+      this.events.push({ e: 'candles', id: e.id, at: at.map(([x, z]) => [+x.toFixed(2), +z.toFixed(2)]), r: F.r, t: F.t }); return true; }
+    return false;
+  }
   // the boss's fighting: a telegraphed slam where you stand, a charge across the chamber, and wolves called in at
   // two thirds and one third of its life. While it's doing one it does nothing else. true = it acted this tick
   tickHollow(e, dt) {
     const d = e.def, B = e.bs ||= { slamCd: 3.5, chargeCd: 6, called: 0, cast: null }, t = this.ents.get(e.aggro);
     B.slamCd -= dt; B.chargeCd -= dt;
     if (!t || t.hp <= 0 || t.zone !== e.zone) { B.cast = null; return false; }
-    const hitAll = (x, z, r, mul, done) => { for (const p of this.targets) if (p.zone === e.zone && p.hp > 0 && !(done && done.has(p.id)) && Math.hypot(p.x - x, p.z - z) <= r) {
-      done?.add(p.id); this.damage(p, rnd(d.dmg[0], d.dmg[1]) * e.dmgMul * mul, e); } };
+    const hitAll = (x, z, r, mul, done, after) => { for (const p of this.targets) if (p.zone === e.zone && p.hp > 0 && !(done && done.has(p.id)) && Math.hypot(p.x - x, p.z - z) <= r) {
+      done?.add(p.id); const rolled = !!p.roll; this.damage(p, rnd(d.dmg[0], d.dmg[1]) * e.dmgMul * mul, e); if (!rolled && p.hp > 0) after?.(p); } };   // (after: the slam stuns, the charge throws you aside; 10 Dec 2026)
     const C = B.cast;
     if (C) {
       C.t -= dt; e.path = [];
-      if (C.k === 'slam') { e.state = 'fight'; if (C.t <= 0) { hitAll(C.x, C.z, C.r, 1.7); this.events.push({ e: 'boom', x: +C.x.toFixed(2), z: +C.z.toFixed(2), el: 'slam' }); B.cast = null; } }
+      if (C.k === 'slam') { e.state = 'fight'; if (C.t <= 0) { hitAll(C.x, C.z, C.r, 1.7, null, p => this.stun(p, 0.8, e)); this.events.push({ e: 'boom', x: +C.x.toFixed(2), z: +C.z.toFixed(2), el: 'slam' }); B.cast = null; } }
       else if (C.k === 'roar') { e.state = 'fight'; if (C.t <= 0) B.cast = null; }
       else if (C.k === 'charge') {
         if (!C.go) { e.state = 'fight'; if (C.t <= 0) { C.go = true; C.t = 0.8; } }   // winding up
         else {
           e.state = 'run'; const dx = C.tx - e.x, dz = C.tz - e.z, L = Math.hypot(dx, dz), step = Math.min(L, 11 * dt);
           if (L > 0.25) { const nx = e.x + dx / L * step, nz = e.z + dz / L * step; if (walkable(this.grids[e.zone], nx, nz)) { e.x = nx; e.z = nz; } else C.t = 0; }
-          hitAll(e.x, e.z, 1.9, 1.3, C.hit);
+          hitAll(e.x, e.z, 1.9, 1.3, C.hit, p => this.knockBack(p, e.x - Math.sin(e.rot), e.z - Math.cos(e.rot), 3));
           if (C.t <= 0 || L <= 0.25) B.cast = null;
         }
       }

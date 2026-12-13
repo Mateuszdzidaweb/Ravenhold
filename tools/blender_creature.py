@@ -24,7 +24,7 @@ for x in argv[1:]:
 # by default use the Meshy body when one has been generated (STANDIN=1 builds the sculpted stand-ins instead)
 RAWDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'raw')
 if os.environ.get('STANDIN') != '1':
-    for k in ('wolf', 'bear', 'dire_wolf', 'cave_bear'):
+    for k in ('wolf', 'bear', 'dire_wolf', 'cave_bear', 'deer'):
         if k in os.environ.get('SKIP_BODIES', 'cave_bear').split(','): continue   # cave_bear: the Meshy body is mid-stride; recoloured bear until a square-standing one exists
         p = os.path.join(RAWDIR, k, 'model.glb')
         if k not in BODIES and os.path.exists(p): BODIES[k] = os.path.abspath(p)
@@ -70,6 +70,8 @@ SPECIES = {
 # bigger cousins with their own Meshy models: same skeleton and animations as the base species (built only when a Meshy body exists)
 SPECIES['dire_wolf'] = dict(SPECIES['wolf'], height=1.15, base='wolf')
 SPECIES['cave_bear'] = dict(SPECIES['bear'], height=1.7, base='bear')
+# the wilds' deer (9 Dec 2026, the user: wildlife): a Meshy stag on the wolf's skeleton and gaits (walk, gallop), height to the antlers' tips
+SPECIES['deer'] = dict(SPECIES['wolf'], height=1.85, base='wolf')
 
 # ------------------------------------------------------------------ body (metaballs)
 K = 1.45  # a metaball's surface sits at about 2/3 of its radius; this makes the given radii the visible ones
