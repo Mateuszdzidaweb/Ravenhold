@@ -19,6 +19,7 @@ import { createStashStore } from './server/stashes.js';
 import { createPerfLog } from './server/perf-log.js';
 import { createChannels, CHANNEL } from './server/channels.js';
 import { createParties } from './server/parties.js';
+import { createFriends } from './server/friends.js';
 import { applyTownMap, applyDungeonZones, ZONES as WORLD_ZONES, PROPS as WORLD_PROPS, DECOR as WORLD_DECOR } from './shared/world.js';
 import { applyDungeons } from './shared/dungeon.js';
 import { insideDungeon } from './shared/dshape.js';
@@ -244,7 +245,19 @@ function moveBlock(ws) {
   return null;
 }
 const canMove = ws => !moveBlock(ws);
-const parties = createParties({ channels, moveToChannel: (ws, to) => moveToChannel(ws, to), canMove });   // server/parties.js
+const parties = createParties({ channels, moveToChannel: (ws, to) => moveToChannel(ws, to), canMove });
+// to another channel (the Social window's Join, a friend's Join): in the town or the wilds, alive, out of any fight, once
+// every CHANNEL.switchCd s. A party goes together: room for all of them, past the cap to the ceiling; so does joining a
+// friend (past: true). Why not, or null once moved.
+function switchChannel(ws, to, past = false) {
+  if (!to || to === ws.ch) return null;
+  const block = moveBlock(ws); if (block) return block;
+  if (Date.now() - (ws.chAt || 0) < CHANNEL.switchCd * 1000) return 'You changed channel a moment ago';
+  const party = parties.partyOf(ws.playerId)?.length || 1;
+  if (party > 1 || past ? to.clients.size + party > CHANNEL.hard : !channels.room(to)) return `Channel ${to.n} is full`;
+  ws.chAt = Date.now(); moveToChannel(ws, to); parties.moved(ws); return null;
+}
+const friends = createFriends({ accounts, channels, switchChannel });   // server/friends.js   // server/parties.js
 // a stash leaves memory once no character of its owner is on in any channel (each Sim only sees its own players)
 const releaseStash = owner => { if (!channels.list.some(ch => [...ch.clients].some(c => c.stashOwner === owner))) channels.stashes.delete(owner); };
 // A player's message can never take the server down (17 Nov 2026): one malformed message used to throw out of the
@@ -310,6 +323,7 @@ wss.on('connection', ws => {
       }
       const save = key ? saves.load(key) : null;
       ws.saveKey = key || null;   // (also who a party member is, for a reconnect)
+      ws.account = acc ? acc.user.toLowerCase() : null;   // (whose friends list: server/friends.js)
       const ch = ws.ch = parties.channelFor(ws) || channels.pick(); ch.clients.add(ws); const sim = ch.sim;
       const p = sim.addPlayer(id, m.name, m.look, m.cls, save);
       const owner = stashOwner(acc, key); if (owner) { sim.attachStash(p, owner, channels.stashes.has(owner) ? null : stashStore.load(owner)); ws.stashOwner = owner; }
@@ -317,26 +331,21 @@ wss.on('connection', ws => {
       ws.send(JSON.stringify({ t: 'welcome', id, loaded: !!save, name: p.name, cls: p.cls, level: p.level, charId, ch: ch.n, ...(sim.dev && { dev: 1 }) }));   // dev: Mira's test stock is shown (shared/gems.js)
       console.log(`+ ${id} "${p.name}" ${save ? 'loaded (level ' + p.level + ')' : 'new'} in channel ${ch.n} (${wss.clients.size} online)`);
       parties.joined(ws);   // a member back within two minutes: into their party again (server/parties.js)
+      friends.joined(ws);
       return;
     }
     if (!ws.ch) return;
     const sim = ws.ch.sim;
     if (m.t === 'perf') { const p = sim.ents.get(id); if (p) perfLog.record(ws, { owner: ws.stashOwner, key: ws.saveKey, cls: p.cls, level: p.level, ch: ws.ch.n }, m); return; }   // never reaches the game
     if (m.t === 'party' || m.t === 'pchat') return parties.handle(ws, m);   // server/parties.js
-    if (m.t === 'channel') {   // to another channel: in the town or the wilds, alive, out of any fight, once every CHANNEL.switchCd s
-      const p = sim.ents.get(id), to = channels.get(+m.to), deny = msg => ws.send(JSON.stringify({ t: 'chdeny', msg }));
-      if (!p || !to || to === ws.ch) return;
-      const block = moveBlock(ws); if (block) return deny(block);
-      if (Date.now() - (ws.chAt || 0) < CHANNEL.switchCd * 1000) return deny('You changed channel a moment ago');
-      const party = parties.partyOf(id)?.length || 1;   // a party goes together: room for all of them (past the cap, to the ceiling)
-      if (party > 1 ? to.clients.size + party > CHANNEL.hard : !channels.room(to)) return deny(`Channel ${to.n} is full`);
-      ws.chAt = Date.now(); moveToChannel(ws, to); parties.moved(ws); return;
-    }
+    if (m.t === 'channel') { const why = switchChannel(ws, channels.get(+m.to)); if (why) ws.send(JSON.stringify({ t: 'chdeny', msg: why })); return; }
+    if (m.t === 'friend') return friends.handle(ws, m);   // server/friends.js
     sim.handle(id, m);
   }
   ws.on('close', () => {
     saveOf(ws);
     if (ws.saveKey && playing.get(ws.saveKey) === ws) playing.delete(ws.saveKey);
+    friends.left(ws);   // (while the character is still there: what friends see of them while away)
     if (ws.ch) { ws.ch.sim.removePlayer(id); ws.ch.clients.delete(ws); }
     parties.left(ws);
     if (ws.stashOwner) { saveStash(ws.stashOwner); releaseStash(ws.stashOwner); }   // out of memory once nobody of that owner is on console.log(`- ${id} left (${wss.clients.size} online)`);
@@ -361,7 +370,7 @@ process.on('uncaughtException', err => {
 // one game tick: a bug in it is logged and the next tick goes on, rather than stopping the server for everyone
 // every channel's world ticks; a bug in one is logged and the next tick goes on
 setInterval(() => { tickNo++; for (const ch of channels.list) try { gameTick(ch); } catch (err) { ch.sim.events.length = 0; logErr('tick', err); } }, TICK * 1000);
-setInterval(() => { channels.sweep(1); parties.tick(); }, 1000);   // empty channels close (server/channels.js); invitations lapse, parties gather (server/parties.js)
+setInterval(() => { channels.sweep(1); parties.tick(); friends.tick(); }, 1000);   // empty channels close (server/channels.js); invitations lapse, parties gather (server/parties.js)
 function gameTick(ch) {
   const sim = ch.sim, clients = ch.clients;
   sim.tick(TICK);

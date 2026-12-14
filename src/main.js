@@ -519,7 +519,7 @@ const d2label = k => (BODY[k] || BODY.default)[0];
 function removeView(v) { v.c.root.removeFromParent(); v.ice?.userData.dispose?.(); v.el.remove(); v.bubble?.el.remove(); v.hit.geometry.dispose(); v.hit.material.dispose(); if (v.d.k !== 'player') v.c.dispose?.(); }   // free what the view made (dungeon copies bring new creatures every run)
 
 // ------------------------------------------------------------------ game UI, loot, skills
-const ui = createGameUI({ send: m => net?.send(m), getSocial: () => ({ myCh, chList, chCap, party: myParty, myId, nearby: nearbyPlayers() }), getMe: () => { const d = ents.get(myId)?.d; return d ? { name: d.n, look: (FAN ? 'hero' : (d.cls || 'warrior')) + (d.lk || 0) } : null; } });
+const ui = createGameUI({ send: m => net?.send(m), getSocial: () => ({ myCh, chList, chCap, party: myParty, myId, nearby: nearbyPlayers(), friends: myFriends }), getMe: () => { const d = ents.get(myId)?.d; return d ? { name: d.n, look: (FAN ? 'hero' : (d.cls || 'warrior')) + (d.lk || 0) } : null; } });
 const noticeEl = Object.assign(document.createElement('div'), { className: 'notice' }); document.body.appendChild(noticeEl);
 function notice(msg) { noticeEl.textContent = msg; noticeEl.style.opacity = 1; clearTimeout(notice.h); notice.h = setTimeout(() => noticeEl.style.opacity = 0, 1400); }
 const handPos = v => { const p = new THREE.Vector3(); v.c.muzzle.getWorldPosition(p); if (p.y < 0.5 || !isFinite(p.y)) p.set(v.x + Math.sin(v.rot) * 0.5, 1.4, v.z + Math.cos(v.rot) * 0.5); return p; };
@@ -686,9 +686,12 @@ function onServerMsg(m) {
   else if (m.t === 'party') { myParty = m.p; partyUI.update(myParty); dispatchEvent(new CustomEvent('rh-channels')); }
   else if (m.t === 'pinvite') { partyUI.invite(m); snd.ui('click', { gain: 0.6, rate: 1.2 }); }
   else if (m.t === 'pnote') { log(esc(m.msg), 'sys party'); notice(m.msg); }
+  else if (m.t === 'friends') { myFriends = m.list; dispatchEvent(new CustomEvent('rh-channels')); }   // server/friends.js
+  else if (m.t === 'freq') { partyUI.invite(m, 'friend'); snd.ui('click', { gain: 0.6, rate: 1.2 }); }
+  else if (m.t === 'fnote') { log(esc(m.msg), 'sys party'); notice(m.msg); }
   else if (m.t === 'pchat') { log(`<b class="${m.id === myId ? 'me' : ''}">[Party] ${esc(m.from)}:</b> ${esc(m.text)}`, 'chat pchat'); if (m.id !== myId) snd.ui('click', { gain: 0.35, rate: 1.6 }); }
 }
-let myParty = null;
+let myParty = null, myFriends = null;
 // the party frames (top left) and an invitation's Accept / Decline (src/ui/social.js)
 const partyUI = createPartyUI({ send: m => net?.send(m), viewOf: id => ents.get(id), myId: () => myId });
 function onSnap(s) {

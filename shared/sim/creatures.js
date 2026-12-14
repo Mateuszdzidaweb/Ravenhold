@@ -153,5 +153,5 @@ export class CreaturesPart {
     Object.assign(p, { zone: F.zone, x: F.x, z: F.z, path: [], target: null, skill: null, pickup: null });
     this.events.push({ e: 'portal', id: p.id, zone: F.zone, via: 'tpback' });
   }
-  closeTownPortal(p) { if (!p.tp) return; const F = p.tp.from; p.tp = null; if (F.dg && p.dg === F.dg && p.zone !== F.zone) this.endDungeon(F.dg); }
+  closeTownPortal(p) { if (!p.tp) return; const F = p.tp.from; p.tp = null; if (F.dg && p.dg === F.dg && p.zone !== F.zone) this.exitCopy(p); }
 }

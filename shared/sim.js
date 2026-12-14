@@ -190,10 +190,11 @@ export class Sim {
       p.deadT -= dt;
       if (p.deadT <= 0) {
         const DG = p.dg && dungeonOf(p.zone), inCave = !!DG, sp = inCave ? DG.outside : ZONES.town.spawn;   // died in a dungeon: you wake outside its door, and it starts afresh
-        if (DG?.checkpoint && this.dungeons.get(p.dg)) {   // ...except where it keeps a checkpoint (Frostfang Glacier): back at its gate, all you've done still done
+        const D = DG && this.dungeons.get(p.dg), mates = D && [...D.members].some(i => i !== p.id && this.ents.get(i)?.dg === D.id && this.ents.get(i).zone === D.zone);
+        if (D && (DG.checkpoint || mates)) {   // ...except where it keeps a checkpoint (Frostfang Glacier), or your party is still in there: back at its start, all you've done still done
           Object.assign(p, { x: DG.start.x, z: DG.start.z, rot: Math.PI / 2, hp: p.maxHp, mp: p.maxMp, path: [], state: 'idle', target: null, skill: null });
           this.events.push({ e: 'respawn', id: p.id, cp: 1 }); return; }
-        if (inCave) { if (p.tp) this.closeTownPortal(p); this.endDungeon(p.dg); }
+        if (inCave) { if (p.tp) this.closeTownPortal(p); this.exitCopy(p); }
         Object.assign(p, { zone: 'town', x: sp.x, z: sp.z, hp: p.maxHp, mp: p.maxMp, path: [], state: 'idle' }); this.events.push({ e: 'respawn', id: p.id }); }
       return;
     }
@@ -281,7 +282,7 @@ export class Sim {
         if (l.gold) { p.gold += l.gold; this.loot.delete(l.id); this.events.push({ e: 'gold', id: p.id, amt: l.gold }); p.dirty = true; }
         else if (l.mat) { p.mats[l.mat] = (p.mats[l.mat] || 0) + l.n; this.loot.delete(l.id); this.events.push({ e: 'picked', id: p.id, n: `${MATS[l.mat].name} ×${l.n}`, r: l.mat === 'gstone' ? 2 : 0 }); p.dirty = true; }
         else if (l.qi) { // a quest item: only the player it dropped for, and only while the quest still wants it
-          if (l.owner !== p.id) this.events.push({ e: 'deny', id: p.id, msg: 'That is not yours' });
+          if (l.owner !== p.id && !(l.dg && l.dg === p.dg)) this.events.push({ e: 'deny', id: p.id, msg: 'That is not yours' });
           else if (l.rune) { this.loot.delete(l.id); this.takeRune(p); }
           else { this.loot.delete(l.id); const step = p.qstate[l.q] && stepOf(p, l.q); if (step?.type === 'loot' && step.item === l.qi) { this.events.push({ e: 'qitem', id: p.id, q: l.q, item: l.qi }); this.qAdvance(p, l.q, 1); } }
         }

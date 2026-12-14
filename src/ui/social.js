@@ -3,8 +3,8 @@
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 export function createSocial({ send, getSocial }) {
-  let tab = 'party', typed = '';
-  const TABS = [['party', 'Party'], ['channels', 'Channels']];
+  let tab = 'party', typed = '', sure = null;   // sure: { user, until }, a Remove clicked once (the window redraws each second)
+  const TABS = [['party', 'Party'], ['friends', 'Friends'], ['channels', 'Channels']];
   const CLS = { warrior: 'Warrior', archer: 'Archer' };
   function party(S) {
     const P = S.party, lead = P && P.lead === S.myId, max = 4;
@@ -24,6 +24,17 @@ export function createSocial({ send, getSocial }) {
     }
     return h;
   }
+  function friends(S) {
+    if (!S.myCh) return '<p class="so-empty">Friends are for the online game.</p>';
+    if (!S.friends) return '<p class="so-note">Friends are kept on an account. Log in (or make an account on the title screen) to add friends and see when they play.</p>';
+    const L = S.friends, on = L.filter(f => f.on).length;
+    let h = `<form class="so-inv"><input name="n" maxlength="20" placeholder="Add a friend: their character's name" autocomplete="off"><button class="so-btn">Add</button></form>`;
+    h += L.length ? `<p class="so-foot">${on} of ${L.length} online</p><div class="so-list">${L.map(f => `<div class="so-mem${f.on ? '' : ' away'}">
+        <b>${esc(f.name)}</b><span class="so-sub">${f.on ? `${CLS[f.cls] || ''} · level ${f.lv} · ${f.ch === S.myCh ? 'in your channel' : `channel ${f.ch}`}` : `offline${f.lv ? ` · last seen as a level ${f.lv} ${(CLS[f.cls] || '').toLowerCase()}` : ''}`}</span>
+        <span class="so-acts">${f.on && f.ch !== S.myCh ? `<button class="so-btn sm" data-fjoin="${esc(f.user)}" title="Go to their channel">Join</button>` : ''}${f.on && !(S.party?.members || []).some(m => m.name === f.name) ? `<button class="so-btn sm" data-finv="${esc(f.name)}" title="Invite to your party">Invite</button>` : ''}<button class="so-btn sm" data-fdel="${esc(f.user)}" data-fname="${esc(f.name)}" title="Remove from your friends">${sure?.user === f.user && performance.now() < sure.until ? 'Remove?' : '\u2715'}</button></span></div>`).join('')}</div>`
+      : '<p class="so-foot">No friends yet. Add someone who is online by their character\'s name; they accept, and you each keep the other on your list.</p>';
+    return h;
+  }
   function channels(S) {
     if (!S.myCh) return '<p class="so-empty">Channels are for the online game. This one is running on its own, offline.</p>';
     const rows = S.chList.map(([n, k]) => {
@@ -38,16 +49,19 @@ export function createSocial({ send, getSocial }) {
     render(body) {
       const S = getSocial(), hadFocus = document.activeElement?.closest?.('.so-inv') != null;   // (it's redrawn once a second: keep what's being typed)
       body.innerHTML = `<div class="so-tabs">${TABS.map(([k, l]) => `<button class="so-tab${k === tab ? ' on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
-        <div class="so-body">${tab === 'channels' ? channels(S) : party(S)}</div>`;
+        <div class="so-body">${tab === 'channels' ? channels(S) : tab === 'friends' ? friends(S) : party(S)}</div>`;
       body.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; this.render(body); });
       body.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => send({ t: 'channel', to: +b.dataset.ch }));
       body.querySelectorAll('[data-inv]').forEach(b => b.onclick = () => send({ t: 'party', op: 'invite', id: b.dataset.inv }));
       body.querySelectorAll('[data-kick]').forEach(b => b.onclick = () => send({ t: 'party', op: 'kick', id: b.dataset.kick || null, name: b.dataset.kname }));
       body.querySelectorAll('[data-lead]').forEach(b => b.onclick = () => send({ t: 'party', op: 'lead', id: b.dataset.lead }));
       body.querySelector('[data-leave]')?.addEventListener('click', () => send({ t: 'party', op: 'leave' }));
+      body.querySelectorAll('[data-fjoin]').forEach(b => b.onclick = () => send({ t: 'friend', op: 'join', user: b.dataset.fjoin }));
+      body.querySelectorAll('[data-finv]').forEach(b => b.onclick = () => send({ t: 'party', op: 'invite', name: b.dataset.finv }));
+      body.querySelectorAll('[data-fdel]').forEach(b => b.onclick = () => { const u = b.dataset.fdel; if (sure?.user === u && performance.now() < sure.until) { sure = null; send({ t: 'friend', op: 'remove', user: u }); } else { sure = { user: u, until: performance.now() + 4000 }; b.textContent = 'Remove?'; } });
       const f = body.querySelector('.so-inv'); if (f) { const inp = f.querySelector('input'); inp.value = typed; inp.oninput = () => { typed = inp.value; };
         if (hadFocus) { inp.focus(); inp.setSelectionRange(typed.length, typed.length); }
-        f.onsubmit = e => { e.preventDefault(); const n = inp.value.trim(); if (n) send({ t: 'party', op: 'invite', name: n }); typed = ''; inp.value = ''; }; }
+        f.onsubmit = e => { e.preventDefault(); const n = inp.value.trim(); if (n) send(tab === 'friends' ? { t: 'friend', op: 'add', name: n } : { t: 'party', op: 'invite', name: n }); typed = ''; inp.value = ''; }; }
     },
     esc,
   };
@@ -77,10 +91,10 @@ export function createPartyUI({ send, viewOf, myId }) {
       }
       if (inviteT && performance.now() > inviteT) { box.classList.remove('on'); inviteT = 0; }
     },
-    invite(m) {
-      box.innerHTML = `<div><b>${esc(m.from)}</b> invites you to their party</div><div class="pi-b"><button class="so-btn" data-a>Accept</button><button class="so-btn" data-d>Decline</button></div>`;
+    invite(m, kind = 'party') {   // a party invitation, or a friend request (kind 'friend')
+      box.innerHTML = `<div><b>${esc(m.from)}</b> ${kind === 'friend' ? 'would like to be your friend' : 'invites you to their party'}</div><div class="pi-b"><button class="so-btn" data-a>Accept</button><button class="so-btn" data-d>Decline</button></div>`;
       box.classList.add('on'); inviteT = performance.now() + (m.s || 30) * 1000;
-      const done = op => { send({ t: 'party', op }); box.classList.remove('on'); inviteT = 0; };
+      const done = op => { send({ t: kind, op }); box.classList.remove('on'); inviteT = 0; };
       box.querySelector('[data-a]').onclick = () => done('accept'); box.querySelector('[data-d]').onclick = () => done('decline');
     },
   };

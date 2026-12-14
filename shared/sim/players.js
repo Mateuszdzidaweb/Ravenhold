@@ -167,7 +167,7 @@ export class PlayersPart {
   stashChanged(p) { const st = this.stashOf(p); if (!st) return; st.ver++; this.events.push({ e: 'stash', id: p.id }); }   // never the owner: events go to everyone, and a guest's owner holds their save key
   // when nobody of that owner is online any more: what to save, and the stash leaves memory
   releaseStash(owner) { for (const e of this.ents.values()) if (e.kind === 'player' && e.stashOwner === owner) return null; const st = this.stashes.get(owner); this.stashes.delete(owner); return st || null; }
-  removePlayer(id) { const pl = this.ents.get(id); if (pl?.dg) this.endDungeon(pl.dg); this.ents.delete(id); for (const e of [...this.ents.values()]) { if (e.hunt === id) { this.ents.delete(e.id); continue; } if (e.aggro === id) e.aggro = null; if (e.kind === 'escort' && e.owner === id) this.ents.delete(e.id); } }
+  removePlayer(id) { const pl = this.ents.get(id); if (pl?.dg) this.exitCopy(pl); this.ents.delete(id); for (const e of [...this.ents.values()]) { if (e.hunt === id) { this.ents.delete(e.id); continue; } if (e.aggro === id) e.aggro = null; if (e.kind === 'escort' && e.owner === id) this.ents.delete(e.id); } }
   // the passive tree (v4): take a node next to what you have, or (route) every node on the shortest way to a far one, if
   // you have the points; an attribute node takes the attribute you picked (m.attr), else its region's
   allocPassive(p, m) {

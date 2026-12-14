@@ -115,6 +115,21 @@ export function createAccounts(dir) {
       const id = crypto.randomBytes(6).toString('hex');
       a.chars.push({ id, key }); owned.add(key); this.store(a); return id;
     },
+    // friends (14 Dec 2026, server/friends.js): a list of usernames (lower case) on each account, always both ways.
+    // Read fresh and written at once, so a change can't be lost to an older copy of the account held elsewhere.
+    friendsOf(user) { return read(user)?.friends || []; },
+    seenAs(user) { return read(user)?.seen || null; },   // the character last played: { name, cls, lv }
+    setSeen(user, seen) { const a = read(user); if (a) { a.seen = seen; this.store(a); } },
+    befriend(u1, u2, max) {
+      const a = read(u1), b = read(u2); if (!a || !b) return 'gone';
+      a.friends ||= []; b.friends ||= []; const k1 = a.user.toLowerCase(), k2 = b.user.toLowerCase();
+      if (a.friends.includes(k2)) return 'already';
+      if (a.friends.length >= max || b.friends.length >= max) return 'full';
+      a.friends.push(k2); b.friends.push(k1); this.store(a); this.store(b); return null;
+    },
+    unfriend(u1, u2) {
+      for (const [x, y] of [[u1, u2], [u2, u1]]) { const a = read(x); if (a?.friends?.includes(y)) { a.friends = a.friends.filter(f => f !== y); this.store(a); } }
+    },
     removeChar(a, id) {
       const c = a.chars.find(x => x.id === id); if (!c) return null;
       a.chars = a.chars.filter(x => x !== c); owned.delete(c.key); this.store(a); return c.key;

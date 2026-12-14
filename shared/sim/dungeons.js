@@ -15,28 +15,62 @@ export class DungeonsPart {
   // Going in makes a private copy of the dungeon for that player: zone '<key>~<n>' ('cave~3', 'glacier~7'; only the plain
   // key to the client, see server.js), its monsters at the player's level, none of which come back. In the Hollow Deep,
   // kill them all and the boss rises. A dungeon with a minimum level turns away anyone below it.
+  // A party (14 Dec 2026, docs/design/social.md) shares one copy: a member going in joins the copy another member holds,
+  // and its creatures grow 60% more life for each member that comes in (partyCopy, joinCopy). A copy made for a party is
+  // at the level of its highest member here.
   enterDungeon(p, key = 'cave') {
     const DG = DUNGEONS[key]; if (!DG) return;
     if (p.level < (DG.minLevel || 1)) { this.events.push({ e: 'deny', id: p.id, msg: `${DG.name} is for level ${DG.minLevel} and up` }); return; }
-    if (p.tp?.from.dg) this.closeTownPortal(p);   // a portal into an old copy goes with it
-    if (p.dg) this.endDungeon(p.dg);
-    const id = ++this.dgSeq, zone = key + '~' + id, L = p.level;
+    const shared = this.partyCopy(p, key);
+    if (p.tp?.from.dg && p.tp.from.dg !== shared?.id) this.closeTownPortal(p);   // a portal into an old copy goes with it
+    if (p.dg && p.dg !== shared?.id) this.exitCopy(p);
+    if (shared) return this.joinCopy(p, shared);
+    const mates = (this.partyOf?.(p.id) || []).map(i => this.ents.get(i)).filter(q => q?.kind === 'player');
+    const id = ++this.dgSeq, zone = key + '~' + id, L = Math.max(p.level, ...mates.map(q => q.level));
     for (const P of DG.packs) for (const [x, z] of P.pts) this.spawnEnemy({ kind: P.kind, x, z, lvl: [L + (P.up || 0), L + (P.up || 0)], pack: P.pack + '~' + id }, zone, id);
-    const D = { id, key, owner: p.id, zone, level: L, total: DG.total, killed: 0, phase: DG.rule === 'gates' ? 'wall' : DG.boss ? 'clear' : 'explore', boss: null };
+    const D = { id, key, owner: p.id, members: new Set([p.id]), zone, level: L, total: DG.total, killed: 0, phase: DG.rule === 'gates' ? 'wall' : DG.boss ? 'clear' : 'explore', boss: null };
     this.dungeons.set(id, D);
     if (DG.gates) this.gateGrid(D);   // its own walkable grid, with the gates closed
     if (DG.braziers) D.ob = { br: DG.braziers.map(() => 0), open: {}, runes: 0, minis: Object.fromEntries((DG.minis || []).map(M => [M.id, 0])) };
     this.caveChests(D);
     if (DG.minis) this.spawnMinis(D);   // the guardians; the boss wakes when his seal opens (openGate)
     for (let i = 0; i < (RIFT.dungeon[key] || 0); i++) this.placeStone(zone, D);   // Rift Stones in this run
-    Object.assign(p, { zone, x: DG.start.x, z: DG.start.z, rot: Math.PI / 2, path: [], target: null, skill: null, portal: null, pickup: null, dg: id });
-    this.events.push({ e: 'portal', id: p.id, zone }, { e: 'dgstart', id: p.id, n: DG.total, dk: key });
+    this.putInCopy(p, D);
+  }
+  putInCopy(p, D) {
+    const DG = DUNGEONS[D.key];
+    Object.assign(p, { zone: D.zone, x: DG.start.x, z: DG.start.z, rot: Math.PI / 2, path: [], target: null, skill: null, portal: null, pickup: null, dg: D.id });
+    this.events.push({ e: 'portal', id: p.id, zone: D.zone }, { e: 'dgstart', id: p.id, n: DG.total, dk: D.key });
     this.dungeonProgress(p);
   }
+  // the copy of this dungeon a party member of p's holds, if any
+  partyCopy(p, key) {
+    for (const i of this.partyOf?.(p.id) || []) { if (i === p.id) continue; const D = this.dungeons.get(this.ents.get(i)?.dg); if (D?.key === key) return D; }
+    return null;
+  }
+  // a party member comes into the copy: the creatures still standing grow tougher (60% more life per member)
+  joinCopy(p, D) {
+    if (!D.members.has(p.id)) {
+      const k = D.members.size, f = (1 + 0.6 * k) / (1 + 0.6 * (k - 1)); D.members.add(p.id);
+      for (const e of this.ents.values()) if (e.dg === D.id && e.kind !== 'player' && e.hp > 0 && !e.def?.stone) { e.maxHp = Math.round(e.maxHp * f); e.hp = Math.round(e.hp * f); }
+    }
+    if (p.zone === D.zone) { p.dg = D.id; return; }
+    this.putInCopy(p, D);
+  }
+  // a member is done with the copy (left it, died out of it, logged off, their portal back closed): it ends with the last
+  exitCopy(p) {
+    const D = this.dungeons.get(p.dg); p.dg = null; if (!D) return;
+    D.members.delete(p.id);
+    if (![...D.members].some(i => this.ents.get(i)?.dg === D.id)) this.endDungeon(D.id);
+    else if (D.owner === p.id) D.owner = [...D.members][0];
+  }
+  // tell everyone in the copy (events that went to its one owner before parties)
+  dgTell(D, ev) { for (const i of D.members) if (this.ents.get(i)?.dg === D.id) this.events.push({ ...ev, id: i }); }
+  dgEach(D, fn) { for (const i of D.members) { const q = this.ents.get(i); if (q?.dg === D.id) fn(q); } }
   // walking out through the dungeon's door: back outside it, the copy gone
   leaveDungeon(p) {
     const DG = dungeonOf(p.zone) || CAVE;
-    if (p.dg) this.endDungeon(p.dg);
+    if (p.dg) this.exitCopy(p);
     Object.assign(p, { zone: 'town', x: DG.outside.x, z: DG.outside.z, rot: 0, path: [], target: null, skill: null });
     this.events.push({ e: 'portal', id: p.id, zone: 'town' });
   }
@@ -47,21 +81,21 @@ export class DungeonsPart {
     for (const [k, c] of this.chests) if (c.dg === id) { this.chests.delete(k); this.chestVer++; }
     this.zones = this.zones.filter(z => z.zone !== D.zone); this.shots = this.shots.filter(q => q.zone !== D.zone);
     if (this.grids[D.zone] !== this.grids[D.key]) delete this.grids[D.zone];   // the copy's own grid (gates)
-    const p = this.ents.get(D.owner); if (p?.dg === id) p.dg = null;
+    for (const i of D.members) { const p = this.ents.get(i); if (p?.dg === id) p.dg = null; }
   }
   // the way out (15 Nov 2026): when a dungeon's boss falls, a portal opens a few steps from where he fell; step into it
   // and you're back outside the dungeon's door in the world (Sim.leaveDungeon), the copy done with
   openWayOut(D, t) {
     const g = this.grids[D.zone], p = this.ents.get(D.owner), a = p ? Math.atan2(p.x - t.x, p.z - t.z) : 0;
     for (const r of [3, 2, 4, 1.5]) for (const turn of [0, 0.8, -0.8, 1.6, -1.6, Math.PI]) { const x = t.x + Math.sin(a + turn) * r, z = t.z + Math.cos(a + turn) * r;
-      if (walkable(g, x, z)) { D.home = { x: +x.toFixed(2), z: +z.toFixed(2) }; this.events.push({ e: 'wayout', id: D.owner, x: D.home.x, z: D.home.z }); return; } }
-    D.home = { x: t.x, z: t.z }; this.events.push({ e: 'wayout', id: D.owner, x: t.x, z: t.z });
+      if (walkable(g, x, z)) { D.home = { x: +x.toFixed(2), z: +z.toFixed(2) }; this.dgTell(D, { e: 'wayout', x: D.home.x, z: D.home.z }); return; } }
+    D.home = { x: t.x, z: t.z }; this.dgTell(D, { e: 'wayout', x: t.x, z: t.z });
   }
   // a monster in a copy died: count it. Each dungeon has its own rule (DUNGEONS[key].rule): in the Hollow Deep ('clear')
   // the last one wakes the boss; in Frostfang Glacier ('gates') you open the way with objectives instead, and kills only count
   dgKill(t) {
     const D = this.dungeons.get(t.dg); if (!D) return;
-    if (t.def.boss) { D.phase = 'done'; this.events.push({ e: 'dgclear', id: D.owner, name: t.name }); this.firstClear(D, t); this.qEvent(this.ents.get(D.owner), 'dungeon', { ev: 'boss', dk: D.key }); this.openWayOut(D, t); return; }
+    if (t.def.boss) { D.phase = 'done'; this.dgTell(D, { e: 'dgclear', name: t.name }); this.dgEach(D, q => { this.firstClear(D, t, q); this.qEvent(q, 'dungeon', { ev: 'boss', dk: D.key }); }); this.openWayOut(D, t); return; }
     if (t.mini && D.ob) this.miniDown(D, t);
     if (t.minion) return;   // the creatures a boss calls don't count
     D.killed++;
@@ -75,8 +109,8 @@ export class DungeonsPart {
   }
   // the first time someone clears a dungeon with a record of clears (Frostfang Glacier): a Unique for their class at
   // the boss's feet and bonus experience; after that it's only counted
-  firstClear(D, t) {
-    const p = this.ents.get(D.owner); if (!p || p.kind !== 'player' || !DUNGEONS[D.key].checkpoint) return;
+  firstClear(D, t, p) {
+    if (!p || p.kind !== 'player' || !DUNGEONS[D.key].checkpoint) return;
     p.clears ||= {}; const first = !p.clears[D.key]; p.clears[D.key] = (p.clears[D.key] || 0) + 1; p.dirty = true;
     if (!first) return;
     this.dropLoot(D.zone, t.x + 1, t.z, { item: genItem(t.level, { rarity: 2, cls: p.cls }) });
@@ -86,7 +120,7 @@ export class DungeonsPart {
     const B = DUNGEONS[D.key].boss, L = D.level + B.up;
     const e = this.spawnEnemy({ kind: B.kind, x: B.x, z: B.z, lvl: [L, L], pack: 'boss~' + D.id }, D.zone, D.id); D.boss = e;
     e.home = { x: B.x, z: B.z };
-    if (announce) this.events.push({ e: 'bossrise', id: D.owner, x: B.x, z: B.z, name: ENEMY[B.kind].name });
+    if (announce) this.dgTell(D, { e: 'bossrise', x: B.x, z: B.z, name: ENEMY[B.kind].name });
   }
   // ---- Rift Stones (shared/rift.js). A stone is a creature that never moves or fights; its waves are ordinary creatures
   // of the kinds that live nearby, marked `temp` (they never come back, and fade if left alone)
@@ -155,15 +189,15 @@ export class DungeonsPart {
   lightBrazier(D, i) {
     if (!D?.ob || D.ob.br[i]) return;
     D.ob.br[i] = 1; const B = DUNGEONS[D.key].braziers[i];
-    this.events.push({ e: 'brazier', id: D.owner, i, x: B.x, z: B.z, n: D.ob.br.filter(Boolean).length, of: D.ob.br.length });
+    this.dgTell(D, { e: 'brazier', i, x: B.x, z: B.z, n: D.ob.br.filter(Boolean).length, of: D.ob.br.length });
     if (D.ob.br.every(Boolean)) for (const gate of DUNGEONS[D.key].gates) if (gate.opens === 'braziers') this.openGate(D, gate);
   }
   openGate(D, gate) {
     if (D.ob.open[gate.id]) return;
     D.ob.open[gate.id] = 1; this.setGate(D, gate, false);
-    this.events.push({ e: 'gate', id: D.owner, g: gate.id, name: gate.name });
+    this.dgTell(D, { e: 'gate', g: gate.id, name: gate.name });
     if (gate.opens === 'runes' && !D.boss) this.wakeBoss(D, true);   // the seal breaks and the Colossus wakes
-    this.glacierPhase(D); this.dungeonProgress(this.ents.get(D.owner));
+    this.glacierPhase(D); this.dgEach(D, q => this.dungeonProgress(q));
   }
   // quest steps of type 'dungeon' (shared/quests.js): what's done in the copy you're in, told to your quests
   dungeonProgress(p) {
@@ -192,13 +226,13 @@ export class DungeonsPart {
     if (D.ob.minis[t.mini]) return; D.ob.minis[t.mini] = 1;
     for (const id of t.pillars || []) { const pl = this.ents.get(id); if (pl && pl.hp > 0) this.damage(pl, 1e9, null); }   // her pillars shatter with her
     t.shield = false;
-    this.dropLoot(D.zone, t.x, t.z, { qi: 'Frost Rune', owner: D.owner, rune: true });
-    this.events.push({ e: 'minidown', id: D.owner, name: t.name, x: +t.x.toFixed(2), z: +t.z.toFixed(2) });
+    this.dropLoot(D.zone, t.x, t.z, { qi: 'Frost Rune', owner: D.owner, dg: D.id, rune: true });
+    this.dgTell(D, { e: 'minidown', name: t.name, x: +t.x.toFixed(2), z: +t.z.toFixed(2) });
   }
   takeRune(p) {
     const D = p.dg && this.dungeons.get(p.dg); if (!D?.ob) return;
     const of = DUNGEONS[D.key].minis.length; D.ob.runes = Math.min(of, D.ob.runes + 1);
-    this.events.push({ e: 'rune', id: p.id, n: D.ob.runes, of }); this.dungeonProgress(p);
+    this.dgTell(D, { e: 'rune', n: D.ob.runes, of }); this.dgEach(D, q => this.dungeonProgress(q));
     if (D.ob.runes >= of) for (const gate of DUNGEONS[D.key].gates) if (gate.opens === 'runes') this.openGate(D, gate);
   }
   // pushed away from (fx, fz) by up to `far` m along the ground: stops at the last walkable step, so never over an edge
