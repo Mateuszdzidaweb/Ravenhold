@@ -35,7 +35,8 @@ if (!PROD) {
   vite = await createServer({ root: __dirname, server: { middlewareMode: true, hmr: { port: PORT + 1 } }, appType: 'spa' });
 }
 
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.webm': 'video/webm' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.webm': 'video/webm',
+  '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.ogg': 'audio/ogg', '.wasm': 'application/wasm', '.hdr': 'application/octet-stream', '.jpg': 'image/jpeg', '.mp4': 'video/mp4' };
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const saves = createSaveStore(process.env.SAVE_DIR || path.join(DATA, 'saves'));
 const accounts = createAccounts(DATA);
@@ -176,6 +177,36 @@ async function editorApi(req, res, bare) {
   send(404, { error: 'Not found.' });
 }
 
+// ---- the built game's files (production; the dev server's Vite serves its own)
+// Download size (14 Dec 2026): models, scripts, styles and data go out compressed, brotli or gzip, whichever the browser
+// takes (the models 92 -> about 66 MB, the scripts 1.6 -> 0.5 MB); each is compressed once, in the background after
+// start, into a .br and a .gz beside it in dist/ (remade when the file is newer). Vite's hashed files (/assets/) are
+// kept by browsers for a year; everything else is checked each visit (an ETag, answered 304 when unchanged), so a
+// returning player downloads only what changed. Images, sounds and videos are already compressed and go out as they are.
+const DIST = path.join(__dirname, 'dist'), PACK = new Set(['.html', '.js', '.css', '.json', '.svg', '.glb', '.wasm', '.hdr']);
+const packed = (file, ext) => { try { return fs.statSync(file + ext).mtimeMs >= fs.statSync(file).mtimeMs; } catch { return false; } };
+function serveFile(req, res, file) {
+  const st = fs.statSync(file), ext = path.extname(file), tag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
+  const head = { 'Content-Type': MIME[ext] || 'application/octet-stream', ETag: tag, 'Cache-Control': file.startsWith(path.join(DIST, 'assets') + path.sep) ? 'public, max-age=31536000, immutable' : 'no-cache' };
+  if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); return res.end(); }
+  let send = file;
+  if (PACK.has(ext)) { head.Vary = 'Accept-Encoding'; const acc = req.headers['accept-encoding'] || '';
+    if (/\bbr\b/.test(acc) && packed(file, '.br')) { send = file + '.br'; head['Content-Encoding'] = 'br'; }
+    else if (/\bgzip\b/.test(acc) && packed(file, '.gz')) { send = file + '.gz'; head['Content-Encoding'] = 'gzip'; } }
+  head['Content-Length'] = send === file ? st.size : fs.statSync(send).size;
+  res.writeHead(200, head); if (req.method === 'HEAD') return res.end(); fs.createReadStream(send).pipe(res);
+}
+async function packDist() {
+  const { promisify } = await import('node:util'), zlib = await import('node:zlib'), br = promisify(zlib.brotliCompress), gz = promisify(zlib.gzip);
+  const files = []; const walk = d => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (PACK.has(path.extname(p))) files.push(p); } };
+  walk(DIST); let n = 0, raw = 0, out = 0; const t0 = Date.now();
+  for (const f of files) { if (packed(f, '.br') && packed(f, '.gz')) continue; const b = await fs.promises.readFile(f);
+    const [x, y] = await Promise.all([br(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: b.length } }), gz(b, { level: 9 })]);
+    await fs.promises.writeFile(f + '.br', x); await fs.promises.writeFile(f + '.gz', y); n++; raw += b.length; out += x.length; }
+  if (n) console.log(`compressed ${n} files in dist/: ${(raw / 1048576).toFixed(1)} -> ${(out / 1048576).toFixed(1)} MB (brotli), ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+}
+if (!vite && fs.existsSync(DIST)) packDist().catch(e => console.error('compressing dist/ failed:', e.message));
+
 const server = http.createServer((req, res) => {
   { const bare0 = normPath(req.url.split('?')[0]);
     if (EDITOR_PATH.test(bare0)) {
@@ -190,11 +221,9 @@ const server = http.createServer((req, res) => {
   if (bare === '/dashboard' || bare === '/dashboard/') req.url = '/dashboard.html' + req.url.slice(bare.length);
   if (bare === '/guide' || bare === '/guide/') req.url = '/guide.html' + req.url.slice(bare.length);   // the players' item guide (guide.html)
   if (vite) return vite.middlewares(req, res);
-  const dist = path.join(__dirname, 'dist');
-  let file = path.join(dist, decodeURIComponent(req.url.split('?')[0]));
-  if (!file.startsWith(dist) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(dist, 'index.html');
-  res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
-  fs.createReadStream(file).pipe(res);
+  let file = path.join(DIST, decodeURIComponent(req.url.split('?')[0]));
+  if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
+  serveFile(req, res, file);
 });
 
 // ---- game

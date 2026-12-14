@@ -5,8 +5,7 @@
 // of one, rescaled so the string is released when the game fires the arrow (220 ms after the event).
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MODELS } from './models.js';
+import { MODELS, gltfLoader } from './models.js';
 import { addRim } from './hero.js';
 import { dressBow, BOW_T } from './bow-look.js';
 import { itemModel, variantOfCode, tierOfCode, hasModel, onItemModel } from './item-models.js';
@@ -79,7 +78,7 @@ const STRING_MAT = new THREE.LineBasicMaterial({ color: 0xcfc6b0 });
 // while a Chrome GPU crash was traced; the cause was elsewhere: blurred ground-mask drawing in world.js.)
 export const FITTED_ARMOUR = true, HIDE_UNDER_ARMOUR = true;
 const ARCHER_SLOTS = ['helmet', 'body', 'gloves', 'boots'];
-const pieceLoader = new GLTFLoader(), pieceCache = new Map();
+const pieceLoader = gltfLoader(), pieceCache = new Map();
 let pieceIndex = null;
 const archerIndex = () => (pieceIndex ||= !FITTED_ARMOUR ? Promise.resolve({}) : fetch('/models/archer/index.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : {})).catch(() => ({})));
 const archerPiece = (key, v) => { if (!pieceCache.has(key)) pieceCache.set(key, pieceLoader.loadAsync(`/models/archer/${key}.glb${v ? '?v=' + v : ''}`).then(g => g.scene).catch(() => null)); return pieceCache.get(key); };

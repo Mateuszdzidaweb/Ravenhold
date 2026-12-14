@@ -4,7 +4,7 @@
 // Models load on first use and are cached; callers get null until a model is ready and can
 // subscribe with onItemModel() to swap the procedural stand-in for the real thing.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { gltfLoader } from './models.js';
 import { THEME } from '../theme.js';
 
 import { MODEL_BASES, ARMOUR_SLOTS, MESHY_LOOK, tierOf, variantOf, variantOfCode, tierOfCode, hasModel, itemIconUrl } from '../../shared/item-icons.js';
@@ -21,7 +21,7 @@ if (THEME.id === 'dark') Object.assign(MESHY_LOOK, { sword1: 'sword1_m0', sword2
 const meshyId = (base, tier) => (THEME.id === 'dark' && tier != null ? MESHY_TIERS[base]?.[tier] : null) || null;
 // which icon an item uses: shared/item-icons.js
 
-const loader = new GLTFLoader();
+const loader = gltfLoader();
 const cache = new Map(), pending = new Map(), listeners = new Set();
 let prepare = null; // optional material hook (rim light), set by the character code
 

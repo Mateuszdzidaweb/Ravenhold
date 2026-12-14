@@ -23,6 +23,8 @@ Open the URL in two browser windows to see multiplayer. If no server is reachabl
 `npm run armour` (or `npm run armour -- helmet body_t4`) builds the armour from `tools/blender_armour.py`: five tiers each of helmet, body armour, gloves and boots, split into one piece per body joint so they move with the character, in `public/models/armour/`.
 `npm run models` runs both. Needs only Blender (the `blender` command, 5.x). The game falls back to its code-built shapes while a model loads.
 
+`npm run compress-models` (or `npm run compress-models -- public/models/wolf.glb`) Draco-compresses the shapes of any model that isn't yet (`tools/compress-models.mjs`, 14 Dec 2026). Run it after re-exporting anything from Blender: the exports are plain, about twice the size. Every loader in the game decodes Draco.
+
 ## Themes
 Three presentations of the same game, chosen on the start screen (or `?theme=classic` / `?theme=dark` / `?theme=fantasy`), configured in `src/theme.js`:
 - **Classic** — Anno 1648, warm painted look, orthographic isometric camera, wood-and-brass HUD.

@@ -8,7 +8,10 @@ import { THEME } from '../theme.js';
 import { BUILDINGS } from '../../shared/world.js';
 
 const loader = new GLTFLoader();
+// one Draco decoder (its worker and WebAssembly) for every model loader in the game: since 14 Dec 2026 nearly all the
+// models' shapes are Draco-compressed (tools/compress-models.mjs), the armour, items and Meshy heroes' too
 const draco = new DRACOLoader(); draco.setDecoderPath('/draco/'); loader.setDRACOLoader(draco);
+export const gltfLoader = () => new GLTFLoader().setDRACOLoader(draco);
 
 export const MODELS = { characters: {}, props: {}, buildings: {}, ph: {}, phTree: {} };
 

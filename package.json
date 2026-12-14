@@ -36,6 +36,7 @@
     "meshy-items": "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b -P tools/blender_meshy_items.py --",
     "archer-armour": "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b -P tools/blender_archer_armour.py --",
     "perf": "node tools/perf-check.mjs",
+    "compress-models": "node tools/compress-models.mjs",
     "archer-icons": "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b -P tools/blender_archer_icons.py --",
     "warrior-armour": "BODY=warrior ${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b -P tools/blender_archer_armour.py --",
     "warrior-icons": "BODY=warrior ${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b -P tools/blender_archer_icons.py --",
@@ -47,6 +48,8 @@
     "ws": "^8.18.0"
   },
   "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "draco3dgltf": "^1.5.9",
     "vite": "^6.0.7"
   }
 }

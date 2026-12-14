@@ -6,8 +6,7 @@
 // Clip pieces: [clip, from s, to s] (the clips are long; each move plays a trimmed piece, rescaled to the game's timing)
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MODELS } from './models.js';
+import { MODELS, gltfLoader } from './models.js';
 import { addRim } from './hero.js';
 import { itemModel, variantOfCode, tierOfCode, hasModel, onItemModel } from './item-models.js';
 import { makeArmour } from './armour.js';
@@ -19,7 +18,7 @@ import { handVerts, handFrame, curlFingers, polish, premium, hideZones, blobText
 // with BODY=warrior → public/models/warrior/<slot>_r0.glb), one look per slot worn at every rarity and tier (the premium pass shows those: the
 // rarity's glow and the tier's wear or polish); a slot without a piece falls back to the shared Blender sets (armour.js). Loaded once, shared by every warrior
 const WARRIOR_SLOTS = ['helmet', 'body', 'gloves', 'boots'];
-const pieceLoader = new GLTFLoader(), pieceCache = new Map(); let pieceIndex = null;
+const pieceLoader = gltfLoader(), pieceCache = new Map(); let pieceIndex = null;
 const warriorIndex = () => (pieceIndex ||= fetch('/models/warrior/index.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : {})).catch(() => ({})));
 const warriorPiece = (key, v) => { if (!pieceCache.has(key)) pieceCache.set(key, pieceLoader.loadAsync(`/models/warrior/${key}.glb${v ? '?v=' + v : ''}`).then(g => g.scene).catch(() => null)); return pieceCache.get(key); };
 
