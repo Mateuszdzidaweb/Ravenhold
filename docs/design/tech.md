@@ -10,6 +10,23 @@ Architecture, accounts and saves, rendering and the performance budget (PERFORMA
 - **Shared code:** `shared/` holds the map data, collision, 8-direction pathfinding with path smoothing, and the game rules. It runs on the server, and in the browser as an offline fallback when no server is reachable.
 - **Zones** keep players apart, and each zone has its own navigation grid.
 
+### 5.1b Channels (14 Dec 2026)
+- **Why:** a load test (`PERFORMANCE.md`) showed the server copes with 100 players on one map, but a crowded map is heavy for players' computers and leaves too few creatures to go round. The user: "channels of 32 players… friends and party groups should be together".
+- **What a channel is** (`server/channels.js`): a copy of the world, with its own creatures, chests, loot and dungeon copies. Every channel is its own `Sim`, all run by the one server process; `gameTick` ticks each and sends each its own updates.
+- **Not per channel:**
+  - The stashes: one Map shared by every Sim, so an account's characters in two channels can never each hold a copy.
+  - Player ids.
+  - The time of day: a new channel starts at channel 1's.
+  - Map-editor saves reach every channel.
+- **Joining:** a new player goes to the fullest channel with room (`CHANNEL.cap`, 32), so the world feels busy. A party can take a channel past 32, up to `CHANNEL.hard` (40). When every channel is full, a new one opens with the lowest free number. One left empty for 5 minutes closes; channel 1 always stays.
+- **Changing channel:** from the Social window (G). Only in Ravenhold or the wilds, alive, out of a fight, and not within 10 s of the last change; never into a full channel. The server saves the character, takes it out of one world and puts it into the other at the same spot (`moveToChannel`), so a bounty's hunted creature and an escort start again as after a reconnect. The client clears the old world behind a "Changing channel" loading screen.
+- **What the client is told:** each update carries its channel (`ch`) and, once a second, every open channel with how many are in it (`chs`). The top right reads "multiplayer · channel 2 · 28 online".
+- **Tested** (`$P/chtest.mjs`, 12 checks):
+  - 70 bots fill channels of 32, 32 and 6, and nobody in one channel sees another channel's players.
+  - A switch keeps gold, level and bag.
+  - Switching is refused when the channel is full, at once again, in a fight and in a dungeon.
+  - An empty channel closes, and a new one takes its number.
+
 ### 5.1a Accounts and saved characters
 - **Accounts** (`server/accounts.js`): a username (3–16 letters, numbers or _) and a password (at least 8 characters). Up to 8 characters per account, playable from any browser or device. The landing pages (§2.10) have **Log in**, **Create account** and **Try as guest**; an optional email can be given at sign-up (stored only, nothing is sent).
 - **Passwords** are hashed with scrypt and a random salt per account; the password itself is never stored or logged. Logins compare in constant time, an unknown username takes as long as a wrong password, and 8 failed attempts from one address lock it out for 10 minutes.

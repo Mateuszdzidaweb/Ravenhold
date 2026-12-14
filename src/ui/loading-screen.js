@@ -20,6 +20,7 @@ function paintFor(kind, opt) {
   const ice = opt.dg?.theme === 'ice';   // a dungeon's painting goes by its theme (shared/maps/dungeons.json)
   if (kind === 'enter') return ice ? 'glacier' : 'cave';                        // into the dungeon
   if (kind === 'tptown') return 'town';                                         // a town portal home
+  if (kind === 'channel') return opt.town ? 'town' : 'wilds';                   // another channel, at the same spot
   if (kind === 'tpback') return opt.cave ? (ice ? 'glacier' : 'cave') : 'wilds'; // back through the portal
   if (kind === 'death') return opt.cp ? 'glacier' : ice ? 'frostfang' : 'wilds'; // woken at the Ice Gate, or outside the door
   return ice ? 'frostfang' : 'wilds';                                           // leaving (or clearing) it: outside its door
@@ -63,6 +64,9 @@ const KINDS = {
   // the town portal (shared/sim.js): a vortex of blue light instead of the cave
   tptown:  { label: 'Town portal', sub: 'Stepping through the portal\u2026', tips: 'world', min: 1100, vortex: true,
              glow: '#5ab0ff', mid: '#0c1e3a', dark: '#020409', rock: [], rim: '#bfe0ff', ember: '#9ad0ff' },
+  // changing channel (14 Dec 2026, server/channels.js): the same place in another copy of the world
+  channel: { label: 'Changing channel', sub: 'Crossing into another Ravenhold\u2026', tips: 'world', min: 1100, vortex: true,
+             glow: '#c9a24a', mid: '#2a2010', dark: '#050403', rock: [], rim: '#f0d890', ember: '#ffd27a' },
   tpback:  { label: 'Through the portal', sub: 'Back the way you came\u2026', tips: 'world', min: 1100, vortex: true,
              glow: '#7a9cff', mid: '#141a3e', dark: '#030309', rock: [], rim: '#d0d8ff', ember: '#b8c8ff' },
   death:   { label: 'You have fallen', sub: 'The dark lets you go… you wake outside the cave mouth.', tips: 'cave', min: 2200,
@@ -164,6 +168,7 @@ export function makeLoadingScreen() {
         : kind === 'death' ? (opt.cp ? 'What you have done here stays done: the braziers burn, the runes are yours.' : `${ice ? 'The glacier' : DG.key === 'cave' ? 'The cave' : DG.name} forgets you. Going back in starts it afresh.`)
         : kind === 'tptown' ? (opt.cave ? `Your portal stays open, and so does your copy of ${DG.name}. Walk back through it to return.` : 'Your portal stays open on the town square. Walk back through it to return.')
         : kind === 'tpback' ? 'The portal closes behind you.'
+        : kind === 'channel' ? 'The same place in another copy of the world: its own creatures, chests and players. Your character, bag and stash come with you.'
         : `You leave ${DG.name}. Going back in starts it afresh.`;
       const T = TIPS[K.tips]; q('.ls-tip').innerHTML = '<b>Tip</b> ' + T[Math.floor(Math.random() * T.length)];
       minMs = K.min; shownAt = performance.now();

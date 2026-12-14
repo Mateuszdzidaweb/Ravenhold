@@ -36,6 +36,8 @@ export function syncChests(list) {
     v.zn = d.zn; }
   for (const [id, v] of chestViews) if (!seen.has(id) && !v.gone) { v.gone = true; setTimeout(() => { game.scene.remove(v.g); v.dispose(); chestViews.delete(id); }, 700); }
 }
+// a channel change (14 Dec 2026): every chest goes at once, so the new channel's (which may reuse the same ids) come in clean
+export function clearChests() { for (const v of chestViews.values()) { game.scene.remove(v.g); if (!v.gone) v.dispose(); } chestViews.clear(); }
 const LOOT_MAT = RARITY.map(r => new THREE.MeshStandardMaterial({ color: 0x6a6258, roughness: 0.5, metalness: 0.6, emissive: new THREE.Color(r.color), emissiveIntensity: 0.25 }));
 const COIN = new THREE.MeshStandardMaterial({ color: 0xe0b84a, metalness: 0.9, roughness: 0.3, emissive: 0x3a2a00 });
 // a quest item on the ground (a pelt, a sample, a letter): a small sack with a faint gold beam, shared geometry and materials

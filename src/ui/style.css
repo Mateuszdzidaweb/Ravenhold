@@ -1838,3 +1838,23 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 .bookic i { position: absolute; left: 24%; top: 20%; width: 60%; aspect-ratio: 1; border: 1px solid #d8a850; border-radius: 50%; overflow: hidden; display: block; } .bookic i > * { width: 100% !important; height: 100% !important; object-fit: cover; display: block; }
 .slot.mastered::after { content: ''; position: absolute; inset: 2px; border: 1.5px solid #d0603a; box-shadow: inset 0 0 8px #d0603a88; pointer-events: none; border-radius: 3px; } .slot.perfect::after { border-color: #ffe08a; box-shadow: inset 0 0 10px #ffd27a99; }
 .skw .sk-dots { gap: 3px; } .skw .sk-dots i { width: 8px; height: 8px; flex: none; border-width: 1px; } .skw .sk-card { min-width: 0; } .skw .st2-detail .sk-dots { justify-content: center; gap: 5px; margin: 8px 0 4px; }
+
+/* ---- the Social window (G; src/ui/social.js, 14 Dec 2026): party, friends, channels */
+.gwin.left.sow { width: 420px; }
+.sow .so-tabs { display: flex; gap: 4px; margin-bottom: 10px; border-bottom: 1px solid #3a3022; }
+.sow .so-tab { flex: 1; padding: 8px 0 7px; background: none; border: 0; border-bottom: 2px solid transparent; color: #a89a7e; font: 400 17px var(--font); cursor: pointer; }
+.sow .so-tab:hover { color: var(--gold2); }
+.sow .so-tab.on { color: var(--gold2); border-bottom-color: var(--gold); }
+.sow .so-note, .sow .so-foot, .sow .so-empty { margin: 0 0 10px; color: #a89a7e; font: italic 15px/1.35 var(--font); }
+.sow .so-foot { margin: 10px 0 0; font-size: 14px; }
+.sow .so-list { display: flex; flex-direction: column; gap: 4px; }
+.sow .so-ch { display: grid; grid-template-columns: 96px 1fr 58px 78px; align-items: center; gap: 10px; padding: 7px 10px; background: #0d0b08; border: 1px solid #2a2318; }
+.sow .so-ch.mine { border-color: #6a5430; background: linear-gradient(90deg, #2a2110, #0d0b08); }
+.sow .so-ch b { color: #e2dccd; font: 400 17px var(--font); }
+.sow .so-bar { height: 6px; background: #050403; border: 1px solid #2e2618; }
+.sow .so-bar i { display: block; height: 100%; background: linear-gradient(90deg, #7a5a2a, var(--gold)); }
+.sow .so-n { color: #cfc4ab; font: 15px var(--font); text-align: right; }
+.sow .so-ch em { color: var(--gold2); font: italic 14px var(--font); text-align: center; }
+.sow .so-ch em.full { color: #8a7a60; }
+.sow .so-btn { padding: 4px 0; background: linear-gradient(#3a2e1a, #1e170d); border: 1px solid #6a5430; color: var(--gold2); font: 15px var(--font); cursor: pointer; }
+.sow .so-btn:hover { background: linear-gradient(#4a3a20, #2a2012); }

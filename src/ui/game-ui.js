@@ -10,6 +10,7 @@ import { VENDORS } from '../../shared/world.js';
 import { BOOK_STACK, bookChance, bookCount, bookSkill, bookStock } from '../../shared/books.js';
 import { createPreview } from '../render/preview.js';
 import { itemIconUrl } from '../render/item-models.js';
+import { createSocial } from './social.js';
 import { legendIconUrl } from '../../shared/item-icons.js';
 import { THEME } from '../theme.js';
 
@@ -136,6 +137,7 @@ const MI = {
   castle: '<path d="M6 44 V18 L10 14 L14 18 V24 H18 V12 L24 4 L30 12 V24 H34 V18 L38 14 L42 18 V44 H29 V34 Q24 28 19 34 V44Z" fill="currentColor"/>',
   help: '<circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" stroke-width="3"/><path d="M18 18 Q18 11 24 11 Q31 11 31 17 Q31 22 25 24 V29" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><circle cx="25" cy="36" r="2.6" fill="currentColor"/>',
   chev: '<path d="M14 18 L24 28 L34 18" fill="none" stroke="currentColor" stroke-width="4"/>',
+  social: '<circle cx="17" cy="16" r="7" fill="currentColor"/><circle cx="32" cy="18" r="6" fill="currentColor" opacity=".7"/><path d="M4 40 Q5 26 17 26 Q29 26 30 40Z" fill="currentColor"/><path d="M31 38 Q31 28 26 26 Q30 24 33 25 Q43 26 44 38Z" fill="currentColor" opacity=".7"/>',
   search: '<circle cx="20" cy="20" r="12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M29 29 L41 41" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>',
   user: '<circle cx="24" cy="15" r="9" fill="currentColor"/><path d="M8 44 Q8 27 24 27 Q40 27 40 44Z" fill="currentColor"/>',
   bag: '<path d="M10 18 Q10 12 16 12 H32 Q38 12 38 18 L41 42 H7Z" fill="currentColor"/><path d="M17 12 Q17 5 24 5 Q31 5 31 12" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 24 H32" stroke="#0008" stroke-width="3"/>',
@@ -158,8 +160,8 @@ const ui = path => `<svg class="mi" viewBox="0 0 48 48">${path}</svg>`;
 export const hudIc = n => `<img class="hic" src="/img/hud/${n}.webp" alt="" draggable="false">`;
 const HUD_IC = { helm: 'character', laurel: 'passives' };
 
-export function createGameUI({ send, notify, getHover, getMe }) {
-  const S = { me: null, vendor: null, open: { inv: false, skills: false, passives: false }, drag: null };
+export function createGameUI({ send, notify, getHover, getMe, getSocial = () => ({ myCh: 0, chList: [], chCap: 32 }) }) {
+  const S = { me: null, vendor: null, open: { inv: false, skills: false, passives: false, social: false }, drag: null };
   const setBox = THEME.id === 'dark' ? el('div', 'esc-set') : null;   // the Esc menu's Settings (Dark fantasy): UI size, graphics, loot, and the sound sliders (src/main.js)
   const root = el('div', 'gui'); document.body.appendChild(root);
 
@@ -511,7 +513,10 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   const wSk = NEW_HUD ? win('w-skills', '', 'center') : win('w-skills', 'Skills', 'left');
   const wPa = NEW_HUD ? wSk : win('w-passives', 'Passive Tree', 'center');   // Dark fantasy: passives are a tab of the Skills window
   if (NEW_HUD) { wInv.classList.add('cw'); wSk.classList.add('skw'); }
-  const key2win = { inv: wInv, skills: wSk, passives: wPa };
+  const wSo = win('w-social', 'Social', 'left'); wSo.classList.add('sow');   // parties, friends, channels (src/ui/social.js)
+  const social = createSocial({ send, getSocial });
+  const key2win = { inv: wInv, skills: wSk, passives: wPa, social: wSo };
+  addEventListener('rh-channels', () => { if (S.open.social) social.render(wSo.querySelector('.gwb')); });
   const SK = { tab: 'skills', viewCls: null };
   function close(id) {
     if (id === 'w-vendor') { S.vendor = null; wVen.classList.remove('open', 'fw-wide', 'smith-dk', 'stash-w'); wVen._wide = false; wInv.classList.remove('fw-hold'); return; }
@@ -594,7 +599,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
   let mbtn;
   if (NEW_HUD) mbtn = (k, label, key, ic) => { const b = el('button', 'hbm', `${HUD_IC[ic] ? hudIc(HUD_IC[ic]) : ui(MI[ic])}<span>${label}</span><kbd>${key}</kbd><em class="badge"></em>`); b.onclick = () => toggle(k); hud.querySelector('.hb-menu').appendChild(b); return b; };
   else { const menu = el('div', 'gmenu'); root.appendChild(menu); mbtn = (k, label, key) => { const b = el('button', 'gmb', `${label}<kbd>${key}</kbd><i class="badge"></i>`); b.onclick = () => toggle(k); menu.appendChild(b); return b; }; }
-  const bInv = mbtn('inv', 'Character', 'I', 'helm'), bSk = mbtn('skills', 'Skills', 'K', 'swords'), bPa = mbtn('passives', 'Passives', 'P', 'laurel');
+  const bInv = mbtn('inv', 'Character', 'I', 'helm'), bSk = mbtn('skills', 'Skills', 'K', 'swords'), bPa = mbtn('passives', 'Passives', 'P', 'laurel'), bSo = mbtn('social', 'Social', 'G', 'social');
   const togglePvp = () => send({ t: 'pvp', on: !S.me?.pvp });
   const bPvp = NEW_HUD ? el('button', 'hbm pvp', `${hudIc('pvp')}<span>PvP</span><kbd>O</kbd>`) : el('button', 'gmb pvp', 'PvP <b>off</b>');
   bPvp.onclick = togglePvp; if (NEW_HUD) hud.querySelector('.hb-side').insertBefore(bPvp, hud.querySelector('.hbm.tp')); else root.querySelector('.gmenu').appendChild(bPvp);   // Dark fantasy: PvP sits in the right panel beside Town (18 Nov 2026)
@@ -1593,9 +1598,9 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     renderBar();
     if (NEW_HUD) { if (S.open.inv) renderInvDark(); if (S.open.skills) renderSkillsDark(); if (S.vendor) renderVendor();
       if (aim) { const cur = S.open.inv && S.me?.inv?.[aim.from.i]; if (cur?.slot === 'stone' && cur.base === aim.it.base) { markStones(cur.base, true); markSrc(); } else endAim(); }
-      markHit();
+      markHit(); if (S.open.social) social.render(wSo.querySelector('.gwb'));
       return; }
-    if (S.open.inv) renderInv(); if (S.open.skills) renderSkills(); if (S.open.passives) renderPassives(); if (S.vendor) renderVendor();
+    if (S.open.inv) renderInv(); if (S.open.skills) renderSkills(); if (S.open.passives) renderPassives(); if (S.vendor) renderVendor(); if (S.open.social) social.render(wSo.querySelector('.gwb'));
   }
 
   return {
@@ -1608,7 +1613,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
       if (casting > 0) { const f = b.querySelector('.tp-fill'); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = ''; }
     },
     state: S, settingsEl: setBox, toggle, closeAll, openVendor, hideTip, showItemTip, placeTip, tickBar, setVitals, setTarget, togglePvp, newHud: NEW_HUD, tradeResult,
-    isOpen: () => S.open.inv || S.open.skills || S.open.passives || !!S.vendor,
+    isOpen: () => S.open.inv || S.open.skills || S.open.passives || S.open.social || !!S.vendor,
     update(me) {
       if (!me) return;
       const full = me.full;

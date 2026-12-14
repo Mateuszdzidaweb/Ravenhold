@@ -44,7 +44,7 @@ import { initSkillFx, playSkill } from './game/skill-fx.js';
 import { initMasteryFx } from './game/mastery-fx.js';
 import { BOW_T } from './render/bow-look.js';
 import { initCombatFeel, tickCombatFeel } from './game/combat-feel.js';
-import { initLoot, lootViews, lootMin, lootShown, chestViews, syncChests, syncLoot } from './game/loot.js';
+import { initLoot, lootViews, lootMin, lootShown, chestViews, syncChests, syncLoot, clearChests } from './game/loot.js';
 import { createMinimap } from './ui/minimap.js';
 import { createLighting } from './game/lighting.js';
 import { grassPush } from './render/nature.js';
@@ -518,7 +518,7 @@ const d2label = k => (BODY[k] || BODY.default)[0];
 function removeView(v) { v.c.root.removeFromParent(); v.ice?.userData.dispose?.(); v.el.remove(); v.bubble?.el.remove(); v.hit.geometry.dispose(); v.hit.material.dispose(); if (v.d.k !== 'player') v.c.dispose?.(); }   // free what the view made (dungeon copies bring new creatures every run)
 
 // ------------------------------------------------------------------ game UI, loot, skills
-const ui = createGameUI({ send: m => net?.send(m), getMe: () => { const d = ents.get(myId)?.d; return d ? { name: d.n, look: (FAN ? 'hero' : (d.cls || 'warrior')) + (d.lk || 0) } : null; } });
+const ui = createGameUI({ send: m => net?.send(m), getSocial: () => ({ myCh, chList, chCap }), getMe: () => { const d = ents.get(myId)?.d; return d ? { name: d.n, look: (FAN ? 'hero' : (d.cls || 'warrior')) + (d.lk || 0) } : null; } });
 const noticeEl = Object.assign(document.createElement('div'), { className: 'notice' }); document.body.appendChild(noticeEl);
 function notice(msg) { noticeEl.textContent = msg; noticeEl.style.opacity = 1; clearTimeout(notice.h); notice.h = setTimeout(() => noticeEl.style.opacity = 0, 1400); }
 const handPos = v => { const p = new THREE.Vector3(); v.c.muzzle.getWorldPosition(p); if (p.y < 0.5 || !isFinite(p.y)) p.set(v.x + Math.sin(v.rot) * 0.5, 1.4, v.z + Math.cos(v.rot) * 0.5); return p; };
@@ -671,8 +671,21 @@ function syncGather() {
 
 // ------------------------------------------------------------------ network
 let net = null, online = 0, dgKey = 'null';
+function dropView(id, v) { if (v.emb) { emitters.splice(emitters.indexOf(v.emb), 1); v.emb = null; } if (v.bemb) { emitters.splice(emitters.indexOf(v.bemb), 1); v.bemb = null; } removeView(v); ents.delete(id); }
+// channels (14 Dec 2026, server/channels.js): which one you're in, and every open one with how many are in it
+let myCh = 0, chList = [], chCap = 32, chSwitching = false, quietArrivals = true;   // (the players already in a channel you come into aren't each announced)
+function onServerMsg(m) {
+  if (m.t === 'channel') {   // moved to another channel: the old world's creatures, players, loot and chests all go; the new one's come with the next update
+    chSwitching = true; quietArrivals = true; myCh = m.n; loadScreen.show('channel', { title: `Channel ${m.n}`, town: inTownWalls() });
+    for (const [id, v] of ents) if (id !== myId) dropView(id, v);
+    syncLoot([]); clearChests(); targetId = null; hover = null;
+    log(`You are now in <b>channel ${m.n}</b>.`, 'sys'); dispatchEvent(new CustomEvent('rh-channels'));
+  } else if (m.t === 'chdeny') { notice(m.msg); snd.ui('deny'); }
+}
 function onSnap(s) {
   online = s.online;
+  if (s.ch) { myCh = s.ch; if (chSwitching) { chSwitching = false; loadScreen.hide(); } }
+  if (s.chs) { chList = s.chs; chCap = s.cap || chCap; dispatchEvent(new CustomEvent('rh-channels')); }
   const seen = new Set(), now = performance.now();
   for (let d of s.ents) {
     let v = ents.get(d.id);
@@ -680,7 +693,7 @@ function onSnap(s) {
       if (v.d.k === 'player') d = d.f ? { ...v.d, x: d.x, z: d.z, zn: d.zn, hp: d.hp, f: 1, st: 'idle', tg: null } : { ...pickKeys(v.d, PLAYER_GEAR), ...d };   // another player: a far dot, or near without its unchanged look and gear (server.js, 14 Dec 2026)
       else { d.k = v.d.k; d.n = v.d.n; d.zn = v.d.zn; } }   // a creature we already have comes without its fixed details (server.js)
     seen.add(d.id);
-    if (!v) { v = makeView(d); ents.set(d.id, v); if (d.k === 'player' && myId && d.id !== myId) log(`${esc(d.n)} has arrived in Ravenhold.`, 'sys'); }
+    if (!v) { v = makeView(d); ents.set(d.id, v); if (d.k === 'player' && myId && d.id !== myId && !quietArrivals) log(`${esc(d.n)} has arrived in Ravenhold.`, 'sys'); }
     v.seenAt = now;
     const jumped = v.zone !== d.zn || Math.hypot(d.x - v.x, d.z - v.z) > 6;
     v.d = d; v.tx = d.x; v.tz = d.z; v.trot = d.r; v.zone = d.zn;
@@ -689,8 +702,9 @@ function onSnap(s) {
     if (d.k === 'player' && v.c.setGear) { v.c.setGear(d.wp, d.sh, d.wq, d.sq, d.wl); v.c.setArmour?.(d.ar); v.c.setStyle?.(d.wp === 'sword2' || d.wp === 'hammer' ? 'melee2' : 'melee1'); }
   }
   // (a far player's dot comes 4 times a second: it's kept between them)
-  for (const [id, v] of ents) if (!seen.has(id) && !(v.d.f && now - (v.seenAt || 0) < 1500)) { if (v.d.k === 'player') log(`${esc(v.d.n)} has left.`, 'sys'); if (v.emb) { emitters.splice(emitters.indexOf(v.emb), 1); v.emb = null; } if (v.bemb) { emitters.splice(emitters.indexOf(v.bemb), 1); v.bemb = null; } removeView(v); ents.delete(id); }
+  for (const [id, v] of ents) if (!seen.has(id) && !(v.d.f && now - (v.seenAt || 0) < 1500)) { if (v.d.k === 'player') log(`${esc(v.d.n)} has left.`, 'sys'); dropView(id, v); }
   me = ents.get(myId)?.d || null;
+  if (me) quietArrivals = false;   // announced from the next update on (after the first one with you in it)
   if (s.me && JSON.stringify(s.me.dg ?? null) !== dgKey) { dgKey = JSON.stringify(s.me.dg ?? null); if (s.me.dg?.dk === 'glacier' && world.glacierObj) { world.glacierObj.set(s.me.dg, glacierFresh); glacierFresh = false; } if (s.me.dg) dgPhase = s.me.dg.ph; ui.state.me && (ui.state.me.dg = s.me.dg); setTimeout(renderQuest, 0); }   // the cave's objective changed
   if (s.me?.treeReset && !toast.treeNote) { toast.treeNote = 1; toast('The passive tree was rebuilt<br><small style="font-size:18px">every passive point is back: press P to spend them</small>', 6000); log('The passive tree was rebuilt: <b class="gold">all your passive points are back</b> to spend on the new tree (P).', 'quest'); }   // (a save from an older tree; once a session)
   if (s.me) { ui.update(s.me); if (s.me.full && s.me.level) { if (s.me.level !== myLevel && myKey) touchChar(myKey, { level: s.me.level }); myLevel = s.me.level; } }
@@ -717,7 +731,7 @@ function enterGame(o) {   // from the landing page: { name, cls, look, key (gues
       if (tp || dgq || Q.get('kit')) history.replaceState(null, '', location.pathname);
       if (w?.loaded) { if (myKey) touchChar(myKey, { name: w.name, cls: w.cls, level: w.level }); log(`Welcome back, <b>${esc(w.name)}</b>.`, 'sys'); return; }
       log(FAN ? 'Welcome to Ravenhold. Strange green light flickers beyond the east gate…' : 'Welcome to Ravenhold. The harbourmaster is looking for a sellsword…', 'sys'); },
-    onSnap, onMode: (m, msg) => {
+    onSnap, onMsg: onServerMsg, onMode: (m, msg) => {
       $('netmode').textContent = m === 'online' ? 'multiplayer' : m === 'offline' ? 'offline (local sim)' : m === 'elsewhere' ? 'opened in another window' : m === 'refused' ? 'not allowed' : 'disconnected';
       if (m === 'refused') { alert(msg || 'Could not enter the game.'); location.reload(); }
     },
@@ -826,6 +840,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'i' || e.key === 'I' || e.key === 'c' || e.key === 'C') ui.toggle('inv');
   else if (e.key === 'k' || e.key === 'K') ui.toggle('skills');
   else if (e.key === 'p' || e.key === 'P') ui.toggle('passives');
+  else if (e.key === 'g' || e.key === 'G') ui.toggle('social');   // parties, friends, channels
   else if (e.key === 't' || e.key === 'T') townPortalKey();
   else if ((e.key === 'f' || e.key === 'F') && !e.shiftKey) net?.send({ t: 'interact' });   // F: use what's beside you (a brazier in Frostfang Glacier)
   else if (!CYCLE && (e.key === 'n' || e.key === 'N')) nightT = nightT ? 0 : 1;
@@ -922,7 +937,7 @@ function updateHud() {
   ui.setTarget(t && t.d.hp > 0 ? { name: dname(t.d), lv: t.d.lv, hp: t.d.hp, mhp: t.d.mhp } : null);
   $('targetbox').innerHTML = t ? `${esc(dname(t.d))} · level ${t.d.lv}<br>${t.d.hp} / ${t.d.mhp}` : '';
   $('death').style.display = me.hp <= 0 ? 'flex' : 'none'; $('deathT').textContent = Math.max(0, Math.ceil(me.dt));
-  $('online').textContent = online;
+  $('online').textContent = myCh ? `channel ${myCh} · ${online}` : online;
 }
 
 // ------------------------------------------------------------------ main loop

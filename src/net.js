@@ -6,7 +6,7 @@ import { Sim, TICK } from '../shared/sim.js';
 
 const LOCAL_SAVE = key => 'rh-save:' + key;
 
-export function connect({ name, look, cls, key, token, char, create, onWelcome, onSnap, onMode }) {
+export function connect({ name, look, cls, key, token, char, create, onWelcome, onSnap, onMode, onMsg }) {
   let ws, local = null, sent = false, refused = null;
   const startLocal = () => {
     if (local) return;
@@ -32,7 +32,7 @@ export function connect({ name, look, cls, key, token, char, create, onWelcome, 
     ws = new WebSocket(`${proto}://${location.host}/ws`);
     const fallback = setTimeout(() => { if (!sent) { try { ws.close(); } catch {} startLocal(); } }, 2500);
     ws.onopen = () => { sent = true; clearTimeout(fallback); ws.send(JSON.stringify(token ? { t: 'hello', token, char, create } : { t: 'hello', name, look, cls, key })); onMode('online'); };
-    ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.t === 'welcome') onWelcome(m.id, m); else if (m.t === 'snap') onSnap(m); else if (m.t === 'refused') { refused = m.msg; } };
+    ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.t === 'welcome') onWelcome(m.id, m); else if (m.t === 'snap') onSnap(m); else if (m.t === 'refused') { refused = m.msg; } else onMsg?.(m); };   // onMsg: anything else (a channel change, server.js)
     ws.onerror = () => { if (!sent) { clearTimeout(fallback); startLocal(); } };
     ws.onclose = ev => { if (sent) onMode(ev.code === 4001 ? 'elsewhere' : ev.code === 4003 ? 'refused' : 'disconnected', refused); };
   } catch { startLocal(); }

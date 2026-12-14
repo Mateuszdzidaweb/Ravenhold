@@ -17,6 +17,7 @@ import { createSaveStore } from './server/saves.js';
 import { createAccounts } from './server/accounts.js';
 import { createStashStore } from './server/stashes.js';
 import { createPerfLog } from './server/perf-log.js';
+import { createChannels, CHANNEL } from './server/channels.js';
 import { applyTownMap, applyDungeonZones, ZONES as WORLD_ZONES, PROPS as WORLD_PROPS, DECOR as WORLD_DECOR } from './shared/world.js';
 import { applyDungeons } from './shared/dungeon.js';
 import { insideDungeon } from './shared/dshape.js';
@@ -45,13 +46,13 @@ const accounts = createAccounts(DATA);
 const stashStore = createStashStore(path.join(DATA, 'stashes'));
 // the stash (17 Nov 2026): an account's is shared by its characters; a guest character has its own
 const stashOwner = (a, key) => a ? 'a:' + a.user.toLowerCase() : key ? 'g:' + key : null;
-function saveStash(owner) { const st = sim.stashes.get(owner); if (st && st.saved !== st.ver) { stashStore.save(owner, st); st.saved = st.ver; } }
+function saveStash(owner) { const st = channels.stashes.get(owner); if (st && st.saved !== st.ver) { stashStore.save(owner, st); st.saved = st.ver; } }
 // a guest character claimed into an account: what was in its stash moves into the account's, with as many tabs as the
 // guest had bought (and a new tab, free, when there's still no room); anything that still doesn't fit stays in the guest stash
 function mergeStash(from, to) {
-  const live = sim.stashes.get(from), src = live || (stashStore.load(from) && cleanStash(stashStore.load(from)));
+  const live = channels.stashes.get(from), src = live || (stashStore.load(from) && cleanStash(stashStore.load(from)));
   if (!src || !src.tabs.some(t => t.some(Boolean))) return;
-  const dst = sim.stashes.get(to) || cleanStash(stashStore.load(to));
+  const dst = channels.stashes.get(to) || cleanStash(stashStore.load(to));
   while (dst.tabs.length < Math.min(STASH_TABS, src.tabs.length)) dst.tabs.push(new Array(STASH_SIZE).fill(null));   // tabs the guest bought come along
   for (const tab of src.tabs) for (let i = 0; i < tab.length; i++) { if (!tab[i]) continue;
     let t = dst.tabs.findIndex(x => x.includes(null));
@@ -79,7 +80,7 @@ async function api(req, res) {
     if (token) { const a = accounts.auth(token); if (!a) return send(401, { error: 'Please log in again.' }); key = a.chars.find(x => x.id === b.char)?.key || null; }
     else if (saves.valid(b.key) && !accounts.isOwned(b.key)) key = b.key;
     const save = key && saves.load(key); if (!save) return send(404, { error: 'No such character.' });
-    return send(200, { ...sim.preview(save), online: playing.has(key) });
+    return send(200, { ...channels.list[0].sim.preview(save), online: playing.has(key) });
   }
   if (req.method === 'POST' && url === '/api/login') { const r = await accounts.login(b.user, b.pass, ip); return send(r.error ? 401 : 200, r); }
   if (req.method === 'POST' && url === '/api/logout') { accounts.logout(token); return send(200, { ok: true }); }
@@ -139,7 +140,7 @@ async function editorApi(req, res, bare) {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 23);
     fs.copyFileSync(out, path.join(backups, `dungeons-${stamp}.json`));
     fs.writeFileSync(out, formatDungeons(file));
-    applyDungeons(file); applyDungeonZones(); sim.reloadDungeons();   // the running game takes it: new runs use the new shapes
+    applyDungeons(file); applyDungeonZones(); for (const ch of channels.list) ch.sim.reloadDungeons();   // the running game takes it: new runs use the new shapes
     console.log(`editor: saved shared/maps/dungeons.json (${file.dungeons.map(d => d.key).join(', ')}); backup dungeons-${stamp}.json`);
     return send(200, { ok: true, backup: `dungeons-${stamp}.json` });
   }
@@ -172,7 +173,7 @@ async function editorApi(req, res, bare) {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 23);   // to the millisecond: two quick saves keep both copies
     fs.copyFileSync(file, path.join(backups, `town-${stamp}.json`));
     fs.writeFileSync(file, formatMap(map));
-    applyTownMap(map); sim.reloadTown();   // the running game takes it at once: grid, creatures, chests, Rift Stones
+    applyTownMap(map); for (const ch of channels.list) ch.sim.reloadTown();   // the running game takes it at once: grid, creatures, chests, Rift Stones
     console.log(`editor: saved shared/maps/town.json (${map.props.length} props, ${map.decor.length} decor, ${map.enemySpawns.length} spawns); backup town-${stamp}.json`);
     return send(200, { ok: true, backup: `town-${stamp}.json` });
   }
@@ -229,7 +230,11 @@ const server = http.createServer((req, res) => {
 });
 
 // ---- game
-const sim = new Sim();
+// test commands (DEV, RAVENHOLD_DEV=1: shared/sim.js devCmd) are never on on a real server
+if (DEV) console.log('RAVENHOLD_DEV: test commands are on');
+const channels = createChannels(Sim, sim => { sim.dev = DEV; });   // server/channels.js
+// a stash leaves memory once no character of its owner is on in any channel (each Sim only sees its own players)
+const releaseStash = owner => { if (!channels.list.some(ch => [...ch.clients].some(c => c.stashOwner === owner))) channels.stashes.delete(owner); };
 // A player's message can never take the server down (17 Nov 2026): one malformed message used to throw out of the
 // handler and stop the whole process, kicking everyone. Messages are capped in size (MSG.bytes; the biggest real one is
 // well under 1 KB) and in rate (a bucket of MSG.burst that refills at MSG.perSec; holding the mouse to walk sends ~7 a
@@ -245,8 +250,22 @@ function logErr(where, err, extra = '') {
 }
 
 function saveOf(ws) {
-  const p = ws.saveKey && sim.ents.get(ws.playerId);
+  const sim = ws.ch?.sim, p = ws.saveKey && sim?.ents.get(ws.playerId);
   if (p) saves.save(ws.saveKey, sim.serialize(p));
+}
+// moving a player to another channel: saved, out of this world, into the other at the same spot (a bounty's hunted
+// creature and an escort start again there, as after a reconnect); the client clears what it had behind a loading screen
+function moveToChannel(ws, to) {
+  const from = ws.ch, id = ws.playerId, p = from?.sim.ents.get(id); if (!p || from === to) return false;
+  const save = from.sim.serialize(p);
+  from.sim.removePlayer(id); from.clients.delete(ws);
+  ws.nearSent = ws.gearSent = ws.slowSent = null; ws.chestVer = null;   // the new world's creatures, players and chests all come fresh
+  ws.ch = to; to.clients.add(ws);
+  const q = to.sim.addPlayer(id, p.name, p.look, p.cls, save);
+  if (ws.stashOwner) to.sim.attachStash(q, ws.stashOwner, null);   // already in the shared Map
+  ws.send(JSON.stringify({ t: 'channel', n: to.n }));
+  console.log(`~ ${id} "${p.name}" channel ${from.n} -> ${to.n}`);
+  return true;
 }
 
 wss.on('connection', ws => {
@@ -262,7 +281,7 @@ wss.on('connection', ws => {
   });
   function onMessage(m) {
     if (m.t === 'hello') {
-      if (sim.ents.has(id)) return;
+      if (ws.ch) return;
       let key = null, charId, acc = null;
       const refuse = msg => { ws.send(JSON.stringify({ t: 'refused', msg })); ws.close(4003, 'refused'); };
       if (m.token) { // logged in: play one of the account's characters, or create one
@@ -278,48 +297,64 @@ wss.on('connection', ws => {
         const old = playing.get(key); saveOf(old); old.saveKey = null; old.close(4001, 'opened elsewhere');
       }
       const save = key ? saves.load(key) : null;
+      const ch = ws.ch = channels.pick(); ch.clients.add(ws); const sim = ch.sim;
       const p = sim.addPlayer(id, m.name, m.look, m.cls, save);
-      const owner = stashOwner(acc, key); if (owner) { sim.attachStash(p, owner, sim.stashes.has(owner) ? null : stashStore.load(owner)); ws.stashOwner = owner; }
+      const owner = stashOwner(acc, key); if (owner) { sim.attachStash(p, owner, channels.stashes.has(owner) ? null : stashStore.load(owner)); ws.stashOwner = owner; }
       if (key) { ws.saveKey = key; playing.set(key, ws); if (!save) saveOf(ws); }
-      ws.send(JSON.stringify({ t: 'welcome', id, loaded: !!save, name: p.name, cls: p.cls, level: p.level, charId, ...(sim.dev && { dev: 1 }) }));   // dev: Mira's test stock is shown (shared/gems.js)
-      console.log(`+ ${id} "${p.name}" ${save ? 'loaded (level ' + p.level + ')' : 'new'} (${wss.clients.size} online)`);
+      ws.send(JSON.stringify({ t: 'welcome', id, loaded: !!save, name: p.name, cls: p.cls, level: p.level, charId, ch: ch.n, ...(sim.dev && { dev: 1 }) }));   // dev: Mira's test stock is shown (shared/gems.js)
+      console.log(`+ ${id} "${p.name}" ${save ? 'loaded (level ' + p.level + ')' : 'new'} in channel ${ch.n} (${wss.clients.size} online)`);
       return;
     }
-    if (m.t === 'perf') { const p = sim.ents.get(id); if (p) perfLog.record(ws, { owner: ws.stashOwner, key: ws.saveKey, cls: p.cls, level: p.level }, m); return; }   // never reaches the game
+    if (!ws.ch) return;
+    const sim = ws.ch.sim;
+    if (m.t === 'perf') { const p = sim.ents.get(id); if (p) perfLog.record(ws, { owner: ws.stashOwner, key: ws.saveKey, cls: p.cls, level: p.level, ch: ws.ch.n }, m); return; }   // never reaches the game
+    if (m.t === 'channel') {   // to another channel: in the town or the wilds, alive, out of any fight, once every CHANNEL.switchCd s
+      const p = sim.ents.get(id), to = channels.get(+m.to), deny = msg => ws.send(JSON.stringify({ t: 'chdeny', msg }));
+      if (!p || !to || to === ws.ch) return;
+      if (p.zone !== 'town' || p.dg) return deny('You can change channel only in Ravenhold or the wilds');
+      if (p.hp <= 0) return deny('Not while you are dead');
+      for (const e of sim.ents.values()) if (e.aggro === id && e.hp > 0) return deny('Not in the middle of a fight');
+      if (Date.now() - (ws.chAt || 0) < CHANNEL.switchCd * 1000) return deny('You changed channel a moment ago');
+      if (!channels.room(to)) return deny(`Channel ${to.n} is full`);
+      ws.chAt = Date.now(); moveToChannel(ws, to); return;
+    }
     sim.handle(id, m);
   }
   ws.on('close', () => {
     saveOf(ws);
     if (ws.saveKey && playing.get(ws.saveKey) === ws) playing.delete(ws.saveKey);
-    sim.removePlayer(id);
-    if (ws.stashOwner) { saveStash(ws.stashOwner); sim.releaseStash(ws.stashOwner); }   // out of memory once nobody of that owner is on console.log(`- ${id} left (${wss.clients.size} online)`);
+    if (ws.ch) { ws.ch.sim.removePlayer(id); ws.ch.clients.delete(ws); }
+    if (ws.stashOwner) { saveStash(ws.stashOwner); releaseStash(ws.stashOwner); }   // out of memory once nobody of that owner is on console.log(`- ${id} left (${wss.clients.size} online)`);
   });
 });
 
 // autosave every 15 s, plus on level-up, disconnect and shutdown
-setInterval(() => { for (const ws of playing.values()) saveOf(ws); for (const o of sim.stashes.keys()) saveStash(o); }, 15000);
+setInterval(() => { for (const ws of playing.values()) saveOf(ws); for (const o of channels.stashes.keys()) saveStash(o); }, 15000);
 let shuttingDown = false;
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => {
   if (shuttingDown) return; shuttingDown = true;
-  for (const ws of playing.values()) saveOf(ws); for (const o of sim.stashes.keys()) saveStash(o);
+  for (const ws of playing.values()) saveOf(ws); for (const o of channels.stashes.keys()) saveStash(o);
   console.log(`saved ${playing.size} character(s), bye`); process.exit(0);
 });
 // anything that still slips through: save everyone first, then stop (a process in an unknown state shouldn't keep running)
 process.on('uncaughtException', err => {
   console.error('! uncaught:', err);
-  if (!shuttingDown) { shuttingDown = true; try { for (const ws of playing.values()) saveOf(ws); for (const o of sim.stashes.keys()) saveStash(o); console.log(`saved ${playing.size} character(s) before stopping`); } catch (e) { console.error('! saving failed:', e.message); } }
+  if (!shuttingDown) { shuttingDown = true; try { for (const ws of playing.values()) saveOf(ws); for (const o of channels.stashes.keys()) saveStash(o); console.log(`saved ${playing.size} character(s) before stopping`); } catch (e) { console.error('! saving failed:', e.message); } }
   process.exit(1);
 });
 
 // one game tick: a bug in it is logged and the next tick goes on, rather than stopping the server for everyone
-setInterval(() => { try { gameTick(); } catch (err) { sim.events.length = 0; logErr('tick', err); } }, TICK * 1000);
-function gameTick() {
+// every channel's world ticks; a bug in one is logged and the next tick goes on
+setInterval(() => { tickNo++; for (const ch of channels.list) try { gameTick(ch); } catch (err) { ch.sim.events.length = 0; logErr('tick', err); } }, TICK * 1000);
+setInterval(() => channels.sweep(1), 1000);   // empty channels close (server/channels.js)
+function gameTick(ch) {
+  const sim = ch.sim, clients = ch.clients;
   sim.tick(TICK);
   for (const e of sim.events) if (e.e === 'lvl' || e.e === 'questdone' || e.e === 'stash') for (const ws of playing.values()) if (ws.playerId === e.id) saveOf(ws);
   // the stash changed: it and the character are saved together, at once, so an item can't end up in both after a crash
   for (const e of sim.events) if (e.e === 'stash') { const o = sim.ents.get(e.id)?.stashOwner; if (o) saveStash(o); }
-  if (!wss.clients.size) { sim.events.length = 0; return; }   // nobody connected: the world goes on, but there's no snapshot to build or send (16 Nov 2026)
-  const shared = sim.snapshot(), online = wss.clients.size;
+  if (!clients.size) { sim.events.length = 0; return; }   // nobody in this channel: the world goes on, but there's no snapshot to build or send (16 Nov 2026)
+  const shared = sim.snapshot(), online = clients.size;
   // Each player is sent only the creatures near them (PERFORMANCE.md): every creature on the map to every player
   // 20 times a second was ~215 KB/s per player and grew with every enemy added. Players and escorts always go
   // (the world map shows them). Once sent, a creature stays until it's NEAR.far away, so it doesn't flicker at the edge.
@@ -337,12 +372,12 @@ function gameTick() {
     const sj = JSON.stringify(slow).slice(1, -1), fj = JSON.stringify(fast).slice(0, -1);   // slow: changes now and then (buffs, level, a death's countdown)
     return { fast: fj + '}', withSlow: fj + ',' + sj + '}', slow: sj, gear: JSON.stringify(gear), full: JSON.stringify({ ...fast, ...slow, ...gear }), farFull: JSON.stringify({ ...fast, ...slow, ...gear, f: 1 }), far: JSON.stringify({ id: o.id, f: 1, zn, x: o.x, z: o.z, hp: o.hp }) };
   })());
-  tickNo++;
   const lootParts = shared.loot.map(l => JSON.stringify(l));   // loot: only what's near you (it was the whole list, ~2 KB, to everyone)
-  const head = JSON.stringify({ t: shared.t, time: shared.time, dp: shared.dp, tps: shared.tps, ev: shared.ev, online }).slice(0, -1);
+  // online: in this channel; ch: which; chs: every open channel and how many are in it (once a second)
+  const head = JSON.stringify({ t: shared.t, time: shared.time, dp: shared.dp, tps: shared.tps, ev: shared.ev, online, ch: ch.n, ...(tickNo % 20 === 0 && { chs: channels.summary(), cap: CHANNEL.cap }) }).slice(0, -1);
   // treasure chests: the whole list, only to a player who hasn't seen this version of it yet
   let chestHead = null;   // built only if someone needs it this tick
-  for (const c of wss.clients) {
+  for (const c of clients) {
     if (c.readyState !== 1) continue;
     const me = sim.ents.get(c.playerId), sent = c.nearSent || (c.nearSent = new Set()), pick = [], gearSent = c.gearSent || (c.gearSent = new Map()), slowSent = c.slowSent || (c.slowSent = new Map());
     for (let i = 0; i < parts.length; i++) {
@@ -369,7 +404,6 @@ function gameTick() {
 }
 let tickNo = 0;
 const NEAR = { in: 34, far: 40 };
-sim.dev = process.env.RAVENHOLD_DEV === '1';   // test commands (shared/sim.js devCmd); never set this on a real server
-if (sim.dev) console.log('RAVENHOLD_DEV: test commands are on');   // metres: the screen shows up to ~25 m from the hero (its corners, fully zoomed out), the minimap ~16 m
+// metres: the screen shows up to ~25 m from the hero (its corners, fully zoomed out), the minimap ~16 m
 
 server.listen(PORT, () => console.log(`Ravenhold running on http://localhost:${PORT}  (${PROD ? 'production' : 'dev'})`));
