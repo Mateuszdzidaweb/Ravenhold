@@ -332,6 +332,7 @@ export class CombatPart {
       if (L?.pilgrim && by.pilgrimT > 0 && !dot && !NO_PROC.has(src)) { amount *= 1.5; by.pilgrimT = 0; }   // the first hit after a roll
     }
     if (res) amount *= 1 - res / 100;
+    if (t.shield && t.pillars) t.shield = t.pillars.some(id => this.ents.get(id)?.hp > 0);   // (tickMatron keeps it, but not while she's frozen or stunned: her last pillar gone, it's down at once)
     if (t.shield) amount *= 1 - MATRON_SHIELD;   // the Crystal Matron behind her pillars' shield
     if (t.armour) amount *= 1 - COLOSSUS.ARMOUR;   // the Colossus in his ice armour
     if (el === 'fire' && by?.kind === 'player' && t.dg) this.fireAt(by, t.x, t.z, 1.2);   // something burning beside a brazier lights it

@@ -6,6 +6,7 @@ const R = new URL('../shared/', import.meta.url).href;
 const { Sim, TICK } = await import(R + 'sim.js');
 const { walkable, findPath } = await import(R + 'path.js');
 const { GLACIER } = await import(R + 'glacier.js');
+const { ENEMY_SKILL } = await import(R + 'sim/common.js');
 const sim = new Sim(); sim.dev = true; const ev = []; const flush = () => { ev.push(...sim.events); sim.events.length = 0; };
 const p = sim.addPlayer('p1', 'Tester', 0, 'archer', null); p.level = 20; sim.recalc(p);
 const tick = (n = 1) => { for (let i = 0; i < n; i++) { p.hp = p.maxHp; sim.tick(TICK); } flush(); };
@@ -47,9 +48,10 @@ ok(!walkable(g, 886, -42) && !walkable(g, 896.8, -16.7), 'the Colossus Seal bloc
 // the Matron: shielded while a pillar stands
 const M = ent('crystal_matron'); Object.assign(p, { x: M.x, z: M.z + 3, path: [] }); M.aggro = p.id; tick();
 let h0 = M.hp; sim.damage(M, 100, p); const shielded = h0 - M.hp; ok(M.shield && shielded < 30, `shielded, a 100 hit does ${shielded.toFixed(0)}`);
-for (const e of [...sim.ents.values()]) if (e.dg === D.id && e.kind === 'crystal_pillar') sim.damage(e, 1e9, p); tick();
+// frozen as her last pillar breaks (a frost hit can freeze her, and a frozen creature skips her turn): the shield still drops
+M.fx = { frz: 5 }; for (const e of [...sim.ents.values()]) if (e.dg === D.id && e.kind === 'crystal_pillar') sim.damage(e, 1e9, p); tick();
 h0 = M.hp; sim.damage(M, 100, p); ok(!M.shield && h0 - M.hp > shielded * 3, `pillars broken: the shield is down, a 100 hit does ${(h0 - M.hp).toFixed(0)}`);
-M.aggro = p.id; M.bs.regrowT = 0.05; tick(4); ok(M.shield && ev.some(e => e.e === 'regrow'), 'she grows a pillar back while she fights');
+M.fx = null; M.aggro = p.id; M.bs.regrowT = 0.05; tick(4); ok(M.shield && ev.some(e => e.e === 'regrow'), 'she grows a pillar back while she fights');
 // the Warden: a slam with a red circle, the player thrown back but never into the crevasse
 const W = ent('bridge_warden'); Object.assign(p, { x: W.x + 1.5, z: W.z, path: [], hp: p.maxHp }); W.aggro = p.id; W.bs = { slamCd: 0, cast: null }; W.swungAt = -9;
 let px = p.x; for (let i = 0; i < 40 && !ev.some(e => e.e === 'knock'); i++) { sim.tick(TICK); p.hp = p.maxHp; flush(); }
@@ -112,7 +114,8 @@ for (const [s, i] of [['explode', 0], ['vault', 1]]) {
   const D2 = s2.dungeons.get(q.dg); const evs = []; const run = (n, keep = true) => { for (let i = 0; i < n; i++) { if (keep) q.hp = q.maxHp; s2.tick(TICK); evs.push(...s2.events); s2.events.length = 0; } };
   const c = [...s2.ents.values()].find(e => e.dg === D2.id && e.kind === 'rime_caster');
   for (const e of [...s2.ents.values()]) if (e.dg === D2.id && e.kind !== 'player' && e !== c) s2.ents.delete(e.id);
-  Object.assign(c, { x: 800, z: 0, path: [] }); Object.assign(q, { x: 800, z: 7, path: [] }); c.aggro = q.id; c.atkCd = 0; run(1);
+  // the ice shard on its own: its skills (hail, the nova, a step back) held off, or one of them can hit or move it mid-test
+  Object.assign(c, { x: 800, z: 0, path: [] }); Object.assign(q, { x: 800, z: 7, path: [] }); c.aggro = q.id; c.atkCd = 0; c.sk = { cd: 999, cast: null, gap: 0 }; run(1);
   ok(evs.some(e => e.e === 'aim' && e.id === c.id), 'the Rime Caster aims (a red line along the throw)');
   run(12, false); ok(evs.some(e => e.e === 'iceshard'), 'and throws an ice shard');
   const before = q.hp; run(14, false); ok(q.hp < before && !!q.fx?.chill, `standing still, the shard hits (${(before - q.hp).toFixed(0)}) and chills`);
@@ -120,7 +123,8 @@ for (const [s, i] of [['explode', 0], ['vault', 1]]) {
   Object.assign(q, { x: 802.5, z: 7, path: [] }); const b2 = q.hp; run(26, false); ok(q.hp === b2, 'stepping aside after the red line, the shard misses');
   q.hp = q.maxHp; c.atkCd = 0; Object.assign(q, { x: 800, z: 7, path: [] }); run(10, false); s2.handle('q1', { t: 'roll', x: 800, z: 9 }); const b3 = q.hp; run(8, false); ok(q.hp === b3 || evs.some(e => e.e === 'dodge'), 'a roll dodges it');
   Object.assign(q, { x: c.x + 2, z: c.z, path: [] }); c.bs = null; c.sk = { cd: 99, cast: null }; const d0 = Math.hypot(c.x - q.x, c.z - q.z); run(30); ok(Math.hypot(c.x - q.x, c.z - q.z) > d0 + 1, 'up close, it backs off');   // (its Frost Nova held back for this)
-  Object.assign(q, { x: c.x + 2, z: c.z, path: [] }); q.fx = null; c.bs = null; c.sk = { cd: 0, cast: null }; evs.length = 0; run(30); ok(evs.some(e => e.e === 'eskill' && e.id === c.id && e.sh === 'ring') && q.fx?.frzImm > 0, 'or, its skill ready, it freezes you with a Frost Nova (10 Dec 2026, enemy-skills.js)'); }
+  // only the nova ready: since 13 Dec 2026 it also steps back and calls hail, and either, picked first, left the nova untried
+  Object.assign(q, { x: c.x + 2, z: c.z, path: [] }); q.fx = null; c.bs = null; c.sk = { cd: ENEMY_SKILL.rime_caster.map(K => K.sh === 'ring' ? 0 : 99), cast: null, gap: 0 }; evs.length = 0; run(30); ok(evs.some(e => e.e === 'eskill' && e.id === c.id && e.sh === 'ring') && q.fx?.frzImm > 0, 'or, its skill ready, it freezes you with a Frost Nova (10 Dec 2026, enemy-skills.js)'); }
 // ---- milestone 5: checkpoints, first clear, the bosses' Legendaries
 { const { genItem, LEGENDARIES } = await import(R + 'items.js');
   const s3 = new Sim(); s3.dev = true; const q = s3.addPlayer('c1', 'C', 0, 'archer', null); q.level = 20; s3.recalc(q); s3.enterDungeon(q, 'glacier');
