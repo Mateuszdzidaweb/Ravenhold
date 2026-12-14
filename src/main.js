@@ -20,6 +20,8 @@ import { makeTownPortals } from './render/town-portal.js';
 import { makeChest, chestBurst, setChestFx, chestWarmup } from './render/chests.js';
 import { makeSound } from './audio/sound.js';
 import { makeGpuScale } from './render/gpu-scale.js';
+import { makeAutoQuality } from './render/auto-quality.js';
+import { setSharp, sharpState } from './render/sharp-textures.js';
 import { makePost } from './render/post.js';
 import { connect } from './net.js';
 import { ZONES, NPCS, BUILDINGS, WALLS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, questTargets } from '../shared/world.js';
@@ -175,8 +177,24 @@ canvas.addEventListener('webglcontextrestored', () => { const d = document.getEl
 // hot; 2160x1350 to 1918x1198 at a 1440x900 window, 4.48 to 3.71 ms a frame, and at that pixel density it looks the same). Balanced (the default) draws up to 2.2 million pixels (1.25x) and works out the ambient
 // occlusion every other frame, and draws 30 frames a second while things are calm (see `calm` below). Battery saver: 30 frames a second, up to 1.4 million pixels (1x), no ambient occlusion
 // or edge smoothing. Measured in PERFORMANCE.md.
-const GFX = { high: { fps: 60, px: 3.2e6, rpx: 2.3e6, pr: 1.5, ao: 1, aa: true }, balanced: { fps: 60, px: 2.2e6, pr: 1.25, ao: 0.5, aoLite: true, aa: 'fx', calm30: true, dyn: { gpu: 7, min: 0.7 } }, battery: { fps: 30, px: 1.4e6, pr: 1.0, ao: 0, aa: false, dyn: { gpu: 6, min: 0.6 } } };   // dyn: automatic resolution (src/render/gpu-scale.js, 14 Dec 2026)
-let gfxKey = 'balanced'; try { const k = localStorage.getItem('rh-gfx'); if (GFX[k]) gfxKey = k; } catch {}
+// dyn: automatic resolution (src/render/gpu-scale.js, 14 Dec 2026); sharp: the 2048 px ground and building textures
+// (src/render/sharp-textures.js); shadow: the sun's shadow map. high1k, low and minimum are levels Auto can use (below).
+const GFX = {
+  high: { fps: 60, px: 3.2e6, rpx: 2.3e6, pr: 1.5, ao: 1, aa: true, sharp: true, shadow: 2048, label: 'High' },
+  high1k: { fps: 60, px: 3.2e6, rpx: 2.3e6, pr: 1.5, ao: 1, aa: true, shadow: 2048, label: 'High, lighter textures' },
+  balanced: { fps: 60, px: 2.2e6, pr: 1.25, ao: 0.5, aoLite: true, aa: 'fx', calm30: true, dyn: { gpu: 7, min: 0.7 }, shadow: 2048, label: 'Balanced' },
+  low: { fps: 60, px: 1.6e6, pr: 1.0, ao: 0, aa: 'fx', calm30: true, dyn: { gpu: 7, min: 0.7 }, shadow: 1024, label: 'Low' },
+  battery: { fps: 30, px: 1.4e6, pr: 1.0, ao: 0, aa: false, dyn: { gpu: 6, min: 0.6 }, shadow: 1024, label: 'Battery saver' },
+  minimum: { fps: 30, px: 0.9e6, pr: 1.0, ao: 0, aa: false, dyn: { gpu: 6, min: 0.6 }, shadow: 512, label: 'Minimum' },
+};
+// Auto (14 Dec 2026, the default; src/render/auto-quality.js): the game moves itself along this ladder by how well the
+// device keeps up, and remembers where it got to in this browser (rh-gfx-auto). The player can still pick High, Balanced
+// or Battery saver by hand (rh-gfx). Browsers left on the old default, Balanced, move to Auto once (rh-gfx-v2).
+const AUTO_LADDER = ['high', 'high1k', 'balanced', 'low', 'battery', 'minimum'];
+let gfxMode = 'auto';
+try { const k = localStorage.getItem('rh-gfx'); if (!localStorage.getItem('rh-gfx-v2')) { localStorage.setItem('rh-gfx-v2', '1'); if (k === 'balanced') localStorage.setItem('rh-gfx', 'auto'); }
+  const k2 = localStorage.getItem('rh-gfx'); if (k2 === 'high' || k2 === 'balanced' || k2 === 'battery') gfxMode = k2; } catch {}
+let gfxKey = gfxMode; if (gfxMode === 'auto') { gfxKey = 'balanced'; try { const a = localStorage.getItem('rh-gfx-auto'); if (AUTO_LADDER.includes(a)) gfxKey = a; } catch {} }
 let gfx = GFX[gfxKey];
 const gpuScale = makeGpuScale(renderer);
 const pixelRatio = () => Math.min(devicePixelRatio, gfx.pr, Math.sqrt(((devicePixelRatio > 1.5 && gfx.rpx) || gfx.px) / (innerWidth * innerHeight))) * (gfx.dyn ? gpuScale.k : 1);   // the preset's cap (High: at most ~3.2 million pixels, 2.3 on Retina (rpx), was 4.2: Retina screens otherwise keep the GPU flat out)
@@ -344,12 +362,28 @@ const post = makePost(renderer, scene, camera);
 post.setQuality(gfx);
 let fxOn = true;
 // a preset picked in the Help menu (src/ui/game-ui.js): the resolution, the effects and the frame rate change at once
-addEventListener('rh-gfx', e => { if (!GFX[e.detail]) return; gfxKey = e.detail; gfx = GFX[gfxKey]; gpuScale.reset(); try { localStorage.setItem('rh-gfx', gfxKey); } catch {}
-  renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); post.setQuality(gfx); });
+// (and 'auto': back to the level Auto last reached)
+function applyGfx() {
+  renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); post.setQuality(gfx);
+  if (sun.shadow.mapSize.x !== gfx.shadow) { sun.shadow.mapSize.set(gfx.shadow, gfx.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; renderer.shadowMap.needsUpdate = true; }
+  setSharp(!!gfx.sharp);
+  dispatchEvent(new CustomEvent('rh-gfx-level', { detail: { mode: gfxMode, level: gfxKey, label: gfx.label } }));   // the Settings line shows it (game-ui.js)
+}
+addEventListener('rh-gfx', e => { const k = e.detail; if (k !== 'auto' && !GFX[k]) return; gfxMode = k; try { localStorage.setItem('rh-gfx', k); } catch {}
+  if (k === 'auto') { let a = 'balanced'; try { const s = localStorage.getItem('rh-gfx-auto'); if (AUTO_LADDER.includes(s)) a = s; } catch {} gfxKey = a; autoQ.reset(AUTO_LADDER.indexOf(a)); } else gfxKey = k;
+  gfx = GFX[gfxKey]; gpuScale.reset(); applyGfx(); });
+const autoQ = makeAutoQuality({ ladder: AUTO_LADDER, fps: AUTO_LADDER.map(k => GFX[k].fps), start: Math.max(0, AUTO_LADDER.indexOf(gfxKey)),
+  onChange(to, from, why) { if (gfxMode !== 'auto') return; gfxKey = to; gfx = GFX[to]; gpuScale.reset(); try { localStorage.setItem('rh-gfx-auto', to); } catch {} applyGfx(); console.info(`graphics: ${from} -> ${to} (${why})`); },
+  report: r => { if (!net) return; net.send({ t: 'perf', v: 1, mode: gfxMode, ...r, ...(perfDevice && { dev: perfDevice }), zone: myZone }); perfDevice = null; } });
+// what kind of machine (sent with the first report of each visit): the graphics chip's name where the browser tells it
+let perfDevice = (() => { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), ua = navigator.userAgent;
+  return { gpu: String((x && gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '').slice(0, 120), cores: navigator.hardwareConcurrency || null, mem: navigator.deviceMemory || null,
+    dpr: +devicePixelRatio.toFixed(2), screen: [screen.width, screen.height], win: [innerWidth, innerHeight], timer: !!gl.getExtension('EXT_disjoint_timer_query_webgl2'),
+    browser: (ua.match(/(Edg|OPR|Firefox|Chrome|Version)\/(\d+)/) || [])[0]?.replace('Version', 'Safari') || 'other', os: /Mac OS X/.test(ua) ? 'mac' : /Windows/.test(ua) ? 'windows' : /Android/.test(ua) ? 'android' : /iPhone|iPad/.test(ua) ? 'ios' : /Linux/.test(ua) ? 'linux' : 'other' }; })();
 
 // lights
 const sun = new THREE.DirectionalLight(THEME.day.sun, THEME.day.sunI);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+sun.castShadow = true; sun.shadow.mapSize.set(gfx.shadow, gfx.shadow); setSharp(!!gfx.sharp);
 Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 160 });
 // The sun's shadow covers only what the camera shows (fitSunShadow, every frame), not a fixed 68 m square: about a
 // fifth of the area, so far fewer objects are drawn into it, and a 2048 map is as sharp as the old 4096 one (PERFORMANCE.md).
@@ -894,7 +928,7 @@ function toScreen(p) { proj.copy(p).project(camera); return [(proj.x * 0.5 + 0.5
 
 // frame pacing: at most 60 frames a second (ProMotion screens would otherwise ask for 120), and 20 while the window
 // isn't in focus; the sun's shadow map is redrawn every other frame (it's about a third of the frame's GPU time)
-let lastFrameAt = 0, frameNo = 0;
+let lastFrameAt = 0, frameNo = 0, lastRaf = 0, refreshMs = 1000 / 60, zoneAt = 0;
 renderer.shadowMap.autoUpdate = false;
 // Balanced (16 Nov 2026): 30 frames a second while it's calm: a window open (the bag, skills, the map, the journal), or the
 // hero standing still for 1.5 s with no creature within 20 m and no input. Any click, key, wheel or mouse move, or the
@@ -920,8 +954,10 @@ function frame(now = performance.now()) {
   if (gfx.calm30 && now - calmAt > 250) checkCalm(now);
   const away = !document.hasFocus(); if (!away) blurAt = 0; else if (!blurAt) blurAt = now;
   const minGap = away ? (now - blurAt > 3000 ? 1000 / 10 : 1000 / 20) : gfx.fps >= 60 && !(gfx.calm30 && calm) ? 1000 / 70 : 1000 / 35;   // 70: a 60 Hz screen never skips, a 120 Hz one draws every other refresh; 35: every other (every fourth at 120 Hz)
+  if (now - lastRaf >= 4.5 && now - lastRaf < refreshMs) refreshMs = Math.max(6.9, now - lastRaf); lastRaf = now;   // the screen's refresh: the shortest gap between two callbacks
   if (now - lastFrameAt < minGap) { requestAnimationFrame(frame); return; }
-  lastFrameAt = now; frameNo++;
+  const gap = now - lastFrameAt, aim = Math.min(gfx.fps >= 60 && !(gfx.calm30 && calm) ? 60 : 30, 1000 / refreshMs);   // for Auto: how long this frame took to come, and what it aimed at
+  lastFrameAt = now; frameNo++; const t0 = performance.now();
   renderer.shadowMap.needsUpdate = gfx.fps < 60 || (gfx.calm30 && calm) || away || frameNo % 2 === 0 || frameNo < 3;   // at 30 a second, every frame (the shadows still move 30 times a second)
   const dt = Math.min(0.05, clock.getDelta()); time += dt; shared.uTime.value = time; BOW_T.value = performance.now() * 0.001;   // the bow looks' clock (bow-look.js), whoever is playing
   const mv = ents.get(myId);
@@ -931,7 +967,7 @@ function frame(now = performance.now()) {
       const d2 = (e.x - mv.x) ** 2 + (e.z - mv.z) ** 2; if (d2 < da) { b = a; db = da; a = e; da = d2; } else if (d2 < db) { b = e; db = d2; } }
     GRASS_OTHERS[0] = a; GRASS_OTHERS[1] = b; grassPush(dt, here, GRASS_OTHERS);
   }
-  if (mv && mv.zone !== myZone) { myZone = mv.zone;
+  if (mv && mv.zone !== myZone) { myZone = mv.zone; zoneAt = now;
     // building the cave takes about a second the first time: let the loading screen paint first, then build it behind it
     // building a dungeon takes about a second the first time: let the loading screen paint first, then build it behind it
     const dgz = DGN(myZone);
@@ -1091,6 +1127,9 @@ function frame(now = performance.now()) {
   post.grade.uniforms.uTime.value = time % 10;
   scene.updateMatrixWorld();   // once a frame (scene.matrixWorldAutoUpdate is off: see `actors`)
   const gq = gpuScale.begin(); if (fxOn) post.render(); else renderer.render(scene, camera); gpuScale.end(gq);
+  // Auto graphics (auto-quality.js): this frame's timing; it decides only in Auto, but measures for the reports in any mode
+  autoQ.frame(gap, aim, performance.now() - t0, !away && !document.hidden && !loadScreen.on && now - zoneAt > 3000 && frameNo > 30); autoQ.gpu(gpuScale.ms);
+  autoQ.tick(now, gpuScale.ms, !!gfx.dyn && gpuScale.ms != null && gpuScale.k > gfx.dyn.min + 0.01, gfxMode === 'auto');
   if (gpuScale.poll(now, gfx.dyn)) { renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); }   // automatic resolution (gpu-scale.js)
   frames++; fpsT += dt; if (fpsT > 0.5) { $('fps').textContent = Math.round(frames / fpsT); frames = 0; fpsT = 0; }
   requestAnimationFrame(frame);
@@ -1120,4 +1159,4 @@ gameReady = true; loadMsg = ''; landing.refresh();
 setTimeout(() => { preloadItemModels(MODEL_BASES.flatMap(b => [0, 1, 2].map(v => [b, v]))); preloadArmour([0, 1, 2]); }, 1500); // higher armour tiers load when first worn or dropped
 requestAnimationFrame(frame);
 // debug handle
-window.__rh = { gpuScale, unloadDungeon, THREE, fx, folk, farmFolk, wildlife, npcModels, snd, CAM_DIR, world, ents, lootViews, camera, scene, MODELS, cachedItemModels, get quests() { const m = meQ(); return Object.fromEntries(ACT1.map(id => [id, questState(m, id)])); }, ui, VENDORS, post, renderer, modelCharacter, get me() { return me; }, get net() { return net; }, setZoom(z) { zoomT = z; } };
+window.__rh = { gpuScale, autoQ, sharpState, get gfxLevel() { return gfxKey; }, get gfxMode() { return gfxMode; }, unloadDungeon, THREE, fx, folk, farmFolk, wildlife, npcModels, snd, CAM_DIR, world, ents, lootViews, camera, scene, MODELS, cachedItemModels, get quests() { const m = meQ(); return Object.fromEntries(ACT1.map(id => [id, questState(m, id)])); }, ui, VENDORS, post, renderer, modelCharacter, get me() { return me; }, get net() { return net; }, setZoom(z) { zoomT = z; } };

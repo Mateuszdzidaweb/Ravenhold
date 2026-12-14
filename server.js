@@ -16,6 +16,7 @@ import crypto from 'node:crypto';
 import { createSaveStore } from './server/saves.js';
 import { createAccounts } from './server/accounts.js';
 import { createStashStore } from './server/stashes.js';
+import { createPerfLog } from './server/perf-log.js';
 import { applyTownMap, applyDungeonZones, ZONES as WORLD_ZONES, PROPS as WORLD_PROPS, DECOR as WORLD_DECOR } from './shared/world.js';
 import { applyDungeons } from './shared/dungeon.js';
 import { insideDungeon } from './shared/dshape.js';
@@ -39,6 +40,7 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
   '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.ogg': 'audio/ogg', '.wasm': 'application/wasm', '.hdr': 'application/octet-stream', '.jpg': 'image/jpeg', '.mp4': 'video/mp4' };
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const saves = createSaveStore(process.env.SAVE_DIR || path.join(DATA, 'saves'));
+const perfLog = createPerfLog(path.join(DATA, 'perf'));   // players' frame-rate reports (server/perf-log.js, tools/perf-report.mjs)
 const accounts = createAccounts(DATA);
 const stashStore = createStashStore(path.join(DATA, 'stashes'));
 // the stash (17 Nov 2026): an account's is shared by its characters; a guest character has its own
@@ -283,6 +285,7 @@ wss.on('connection', ws => {
       console.log(`+ ${id} "${p.name}" ${save ? 'loaded (level ' + p.level + ')' : 'new'} (${wss.clients.size} online)`);
       return;
     }
+    if (m.t === 'perf') { const p = sim.ents.get(id); if (p) perfLog.record(ws, { owner: ws.stashOwner, key: ws.saveKey, cls: p.cls, level: p.level }, m); return; }   // never reaches the game
     sim.handle(id, m);
   }
   ws.on('close', () => {

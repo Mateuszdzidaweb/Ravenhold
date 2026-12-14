@@ -1,6 +1,7 @@
 // Procedural texture painter — every surface is generated at load time on a canvas,
 // so the prototype ships with zero binary assets. Swap for photo-scanned PBR sets later.
 import * as THREE from 'three';
+import { sharpable } from './sharp-textures.js';
 
 // ---- seeded value noise + fbm
 let seed = 1337;
@@ -75,18 +76,20 @@ export function makeTextures(opts = {}) {
   // the High graphics preset (3 Dec 2026, the user: better textures): the ground's scans at 2048 px instead of 1024 (tools/ground_textures_2k.py;
   // about 60 MB more on the graphics card, read once at load: a change of preset shows them after a reload). Every preset gets the scans'
   // ambient occlusion and roughness (R and G of *_arm.webp, 1024 px), so stones and clods sit in their shadows and the light catches them
-  let HI = false; try { HI = localStorage.getItem('rh-gfx') === 'high'; } catch {}
-  const S2 = HI ? '_2k' : '';
+  // Since 14 Dec 2026 they always load at 1024 px and the 2048 px files are swapped in while the graphics allow it
+  // (src/render/sharp-textures.js: High, or Auto at its top level), and out again when they don't
   if (opts.photoNature) {
     const tl = new THREE.TextureLoader(), photo = (url, srgb) => { const t = tl.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
     for (const k of ['meadow', 'track', 'bark', 'rock']) { const g = k === 'meadow' || k === 'track';   // (the ground's; bark and boulders stay at 1024: small on screen)
-      T[k + 'P'] = { map: photo(`/img/nature/${k}_c${g ? S2 : ''}.webp`, true), normal: photo(`/img/nature/${k}_n${g ? S2 : ''}.webp`), arm: g ? photo(`/img/nature/${k}_arm.webp`) : null }; }
+      T[k + 'P'] = { map: photo(`/img/nature/${k}_c.webp`, true), normal: photo(`/img/nature/${k}_n.webp`), arm: g ? photo(`/img/nature/${k}_arm.webp`) : null };
+      if (g) { sharpable(T[k + 'P'].map, `/img/nature/${k}_c_2k.webp`); sharpable(T[k + 'P'].normal, `/img/nature/${k}_n_2k.webp`); } }
     T.coastP = { map: photo('/img/nature/coast_c.webp', true), normal: photo('/img/nature/coast_n.webp') };   // the harbour shore past the quay wall (coast_sand_rocks_02, tools/coast_textures.py; 4 Dec 2026)
     T.litterP = { map: photo('/img/nature/litter_c.webp', true), normal: photo('/img/nature/litter_n.webp') };
     T.birchP = { map: photo('/img/nature/birch_c.webp', true), normal: photo('/img/nature/birch_n.webp') };   // birch bark made from bark_bluegum (tools/birch_textures.py; 4 Dec 2026)   // leaf litter under the wild trees (forest_leaves_02, tools/litter_textures.py; 4 Dec 2026)
     T.grassTufts = photo('/img/nature/grass_tufts.webp', true); T.grassTufts.wrapS = T.grassTufts.wrapT = THREE.ClampToEdgeWrapping;   // photographed tufts (tools/grass_atlas.py)
     // the town walls, towers and other code-built stonework: the building kit's wall scan (castle_wall_slates, tools/building_textures_2k.py; 3 Dec 2026)
-    T.stoneP = { map: photo(`/img/buildings/stone_c${S2}.webp`, true), normal: photo(`/img/buildings/stone_n${S2}.webp`), arm: photo('/img/buildings/stone_arm.webp') };
+    T.stoneP = { map: photo('/img/buildings/stone_c.webp', true), normal: photo('/img/buildings/stone_n.webp'), arm: photo('/img/buildings/stone_arm.webp') };
+    sharpable(T.stoneP.map, '/img/buildings/stone_c_2k.webp'); sharpable(T.stoneP.normal, '/img/buildings/stone_n_2k.webp');
     // the town walls, towers and gate in larger fortress stones (ambientCG Bricks076A since 6 Dec 2026, was old_stone_wall: a 2 m scan, 1024 px; tools/building_variants.py; 5 Dec 2026,
     // the user: more with the textures): their boxes' UVs run a unit per 3 m, so 1.25 repeats lay it about 1.2x its real size like the kit's stone
     T.fortP = { map: photo('/img/buildings/fort_c.webp', true), normal: photo('/img/buildings/fort_n.webp'), arm: photo('/img/buildings/fort_arm.webp') };
@@ -121,7 +124,8 @@ export function makeTextures(opts = {}) {
   // The loader hands back the textures at once and fills them when the files arrive.
   if (opts.photoCobble) {
     const tl = new THREE.TextureLoader(), photo = (url, srgb) => { const t = tl.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-    T.cobble = { map: photo(`/img/ground/cobble_c${S2}.webp`, true), normal: photo(`/img/ground/cobble_n${S2}.webp`), bump: photo(`/img/ground/cobble_h${S2}.webp`), arm: photo('/img/ground/cobble_arm.webp') };
+    T.cobble = { map: photo('/img/ground/cobble_c.webp', true), normal: photo('/img/ground/cobble_n.webp'), bump: photo('/img/ground/cobble_h.webp'), arm: photo('/img/ground/cobble_arm.webp') };
+    for (const k of ['map', 'normal', 'bump']) sharpable(T.cobble[k], `/img/ground/cobble_${{ map: 'c', normal: 'n', bump: 'h' }[k]}_2k.webp`);
   }
   else if (G) T.cobble = paint(1024, (u, v) => {   // High fantasy keeps its original painted cobbles
     // rounded setts: polygon cells with their corners eaten away, domed crowns, a random tilt per stone,

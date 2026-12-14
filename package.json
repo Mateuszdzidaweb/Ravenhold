@@ -36,6 +36,7 @@
     "meshy-items": "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b -P tools/blender_meshy_items.py --",
     "archer-armour": "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b -P tools/blender_archer_armour.py --",
     "perf": "node tools/perf-check.mjs",
+    "perf:players": "node tools/perf-report.mjs",
     "compress-models": "node tools/compress-models.mjs",
     "archer-icons": "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b -P tools/blender_archer_icons.py --",
     "warrior-armour": "BODY=warrior ${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} -b -P tools/blender_archer_armour.py --",

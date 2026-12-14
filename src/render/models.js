@@ -6,6 +6,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { THEME } from '../theme.js';
 import { BUILDINGS } from '../../shared/world.js';
+import { sharpable } from './sharp-textures.js';
 
 const loader = new GLTFLoader();
 // one Draco decoder (its worker and WebAssembly) for every model loader in the game: since 14 Dec 2026 nearly all the
@@ -82,7 +83,6 @@ export function kitVariant(src, key) {
   return m;
 }
 async function upgradeKit(scene) {
-  let HI = false; try { HI = localStorage.getItem('rh-gfx') === 'high'; } catch {}
   const mats = new Map(); scene.traverse(o => { if (o.isMesh && KIT_SURF[o.material.name]) mats.set(o.material.name, o.material); });
   const tl = new THREE.TextureLoader(), load = (url, like, srgb) => tl.loadAsync(url).then(t => {
     t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8;
@@ -90,10 +90,10 @@ async function upgradeKit(scene) {
     else t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t; }).catch(() => null);
   await Promise.all([...mats].map(async ([key, m]) => {
-    const [arm, c, n] = await Promise.all([load(`/img/buildings/${key}_arm.webp`, m.map), HI ? load(`/img/buildings/${key}_c_2k.webp`, m.map, true) : null, HI ? load(`/img/buildings/${key}_n_2k.webp`, m.normalMap) : null]);
+    const arm = await load(`/img/buildings/${key}_arm.webp`, m.map);
+    // the 2048 px colour and normal maps go into the glb's own textures when the graphics allow (src/render/sharp-textures.js, 14 Dec 2026)
+    if (m.map) sharpable(m.map, `/img/buildings/${key}_c_2k.webp`); if (m.normalMap) sharpable(m.normalMap, `/img/buildings/${key}_n_2k.webp`);
     if (arm) { m.aoMap = arm; m.aoMapIntensity = KIT_SURF[key].ao; m.roughnessMap = arm; m.roughness = 1; }
-    if (c) { m.map?.dispose(); m.map = c; }
-    if (n) { m.normalMap?.dispose(); m.normalMap = n; }
     if (KIT_SURF[key].ns) m.normalScale.multiplyScalar(KIT_SURF[key].ns);
     if (key === 'stone') m.color.multiply(new THREE.Color(1.0, 0.95, 0.88));   // the scan's grey reads blue next to the warm plaster and timber
     kitShader(m, key); m.needsUpdate = true;

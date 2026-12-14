@@ -63,3 +63,5 @@ src/ui/style.css  HUD
 2. Baked lightmaps / light probes for interiors, then move to Three's WebGPU renderer for more lights and better AO/GI.
 3. Server: rooms/shards (Colyseus or a custom ECS), a database instead of files (accounts and saving are done), delta-compressed binary snapshots, client-side prediction.
 4. Gameplay: inventory/equipment, more skills, quests, NPC dialogue, ships and sea travel.
+
+`npm run perf:players` (or `-- --days 7`) shows how the game runs on players' machines: frame-rate drops, how many players Auto had to lower the graphics for and by graphics chip, from the minute reports in `data/perf/` (`tools/perf-report.mjs`, 14 Dec 2026).

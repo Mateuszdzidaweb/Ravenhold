@@ -472,6 +472,7 @@ body.help-open .world-dark .help, .world-dark body.help-open .help { display: bl
 .snd-ctl { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; } .snd-ctl em { font-style: normal; color: #b0a68f; }
 .snd-ctl input[type=range] { width: 70px; accent-color: #c8a25a; cursor: pointer; }
 .ui-size { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; } .ui-size em { font-style: normal; color: #b0a68f; margin-right: 2px; }
+.ui-size .gfx-now { margin-left: 6px; font: italic 12px 'Alegreya Sans'; color: #8f866f; white-space: nowrap; }   /* Auto graphics: which level it is on (14 Dec 2026) */
 .ui-size button { padding: 1px 9px; font: 600 12px 'Alegreya Sans'; color: #c8bfa8; background: #0b0a08; border: 1px solid #3a3022; cursor: pointer; } .ui-size button.sel { color: #fff2d0; border-color: #c8a25a; }
 .guide-lnk { margin-left: 10px; color: #e8cf8a; text-decoration: none; pointer-events: auto; white-space: nowrap; } .guide-lnk:hover { color: #fff2d0; text-decoration: underline; }
 

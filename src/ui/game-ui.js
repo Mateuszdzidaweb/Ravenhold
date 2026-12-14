@@ -558,12 +558,15 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     const help = THEME.id === 'dark' ? setBox : tl?.querySelector('.help');
     if (help && !help.querySelector('.ui-size')) { help.insertAdjacentHTML('beforeend', `<span class="ui-size"><em>· UI size</em>${Object.keys(SIZES).map(k => `<button data-k="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</span>`);
       help.querySelectorAll('.ui-size button').forEach(b2 => b2.onclick = () => applySize(b2.dataset.k)); }
-    // Graphics (16 Nov 2026): the presets are in src/main.js (GFX); this sends the choice there and shows which is on
-    if (help && !help.querySelector('.gfx')) { let g0 = 'balanced'; try { g0 = localStorage.getItem('rh-gfx') || 'balanced'; } catch {}
-      const G = [['high', 'High'], ['balanced', 'Balanced'], ['battery', 'Battery saver']], mark = k => help.querySelectorAll('.gfx button').forEach(b2 => b2.classList.toggle('sel', b2.dataset.g === k));
-      help.insertAdjacentHTML('beforeend', `<span class="ui-size gfx" title="High: as sharp as it gets. Balanced: nearly the same, much lighter; draws a little softer when the graphics chip is busy, and at 30 frames a second in town. Battery saver: 30 frames a second, no shadowing or edge smoothing effects: the coolest and quietest."><em>· Graphics</em>${G.map(([k, n]) => `<button data-g="${k}">${n}</button>`).join('')}</span>`);
+    // Auto (14 Dec 2026, the default; src/render/auto-quality.js): the game picks the level itself and the line says which
+    if (help && !help.querySelector('.gfx')) { let g0 = 'auto', lv = 'balanced'; try { g0 = localStorage.getItem('rh-gfx') || 'auto'; lv = localStorage.getItem('rh-gfx-auto') || 'balanced'; } catch {}
+      const G = [['auto', 'Auto'], ['high', 'High'], ['balanced', 'Balanced'], ['battery', 'Battery saver']], mark = k => help.querySelectorAll('.gfx button').forEach(b2 => b2.classList.toggle('sel', b2.dataset.g === k));
+      const NAMES = { high: 'High', high1k: 'High, lighter textures', balanced: 'Balanced', low: 'Low', battery: 'Battery saver', minimum: 'Minimum' };
+      help.insertAdjacentHTML('beforeend', `<span class="ui-size gfx" title="Auto: the game watches its own frame rate and lowers or raises the graphics to keep it smooth on this computer (it remembers where it got to). High: as sharp as it gets. Balanced: nearly the same, much lighter; draws a little softer when the graphics chip is busy, and at 30 frames a second in town. Battery saver: 30 frames a second, no shadowing or edge smoothing effects: the coolest and quietest."><em>· Graphics</em>${G.map(([k, n]) => `<button data-g="${k}">${n}</button>`).join('')}<small class="gfx-now"></small></span>`);
+      const now = help.querySelector('.gfx-now'), show = (mode, level) => { now.textContent = mode === 'auto' ? `currently ${NAMES[level] || level}` : ''; };
+      addEventListener('rh-gfx-level', e => show(e.detail.mode, e.detail.level));
       help.querySelectorAll('.gfx button').forEach(b2 => b2.onclick = () => { mark(b2.dataset.g); dispatchEvent(new CustomEvent('rh-gfx', { detail: b2.dataset.g })); });
-      mark(g0); }
+      mark(g0); show(g0, lv); }
     // Loot filter (17 Nov 2026): which gear shows on the ground (src/main.js lootShown); hold Alt to see everything
     if (help && !help.querySelector('.lootf')) { let f0 = 'all'; try { f0 = localStorage.getItem('rh-loot') || 'all'; } catch {}
       const F = [['all', 'All'], ['rare', 'Hide Normal'], ['unique', 'Unique+']], markF = k => help.querySelectorAll('.lootf button').forEach(b2 => b2.classList.toggle('sel', b2.dataset.f === k));
