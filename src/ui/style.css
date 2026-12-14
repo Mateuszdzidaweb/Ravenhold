@@ -1858,3 +1858,37 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 .sow .so-ch em.full { color: #8a7a60; }
 .sow .so-btn { padding: 4px 0; background: linear-gradient(#3a2e1a, #1e170d); border: 1px solid #6a5430; color: var(--gold2); font: 15px var(--font); cursor: pointer; }
 .sow .so-btn:hover { background: linear-gradient(#4a3a20, #2a2012); }
+.sow .so-mem { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 8px; padding: 7px 10px; background: #0d0b08; border: 1px solid #2a2318; }
+.sow .so-mem.mine { border-color: #6a5430; background: linear-gradient(90deg, #2a2110, #0d0b08); }
+.sow .so-mem.away { opacity: .55; }
+.sow .so-mem b { color: #e2dccd; font: 400 17px var(--font); }
+.sow .so-mem .so-sub { grid-column: 1; color: #a89a7e; font: 14px var(--font); }
+.sow .so-mem .so-acts { grid-column: 2; grid-row: 1 / 3; display: flex; gap: 4px; align-items: center; }
+.sow .so-crown { color: var(--gold2); font-style: normal; margin-right: 5px; }
+.sow .so-btn.sm { padding: 3px 9px; font-size: 14px; }
+.sow .so-row { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 4px; }
+.sow .so-row .so-btn { padding: 4px 14px; }
+.sow .so-row .so-sub { color: #a89a7e; font: 14px var(--font); }
+.sow .so-h { margin: 14px 0 6px; color: var(--gold2); font: 400 16px var(--font); letter-spacing: .04em; }
+.sow .so-inv { display: flex; gap: 6px; margin-bottom: 8px; }
+.sow .so-inv input { flex: 1; padding: 6px 9px; background: #050403; border: 1px solid #3a3022; color: #e2dccd; font: 15px var(--font); }
+.sow .so-inv .so-btn { padding: 4px 14px; }
+/* party frames: on the left, a third of the way down (clear of the windows above and the chat below) */
+#partyframes { position: fixed; left: 14px; top: 36vh; display: flex; flex-direction: column; gap: 5px; pointer-events: none; z-index: 4; }   /* under the windows (.gui is 5): an open one covers them */
+#partyframes .pf { width: 190px; padding: 5px 8px 6px; background: linear-gradient(#17140fe6, #0c0a08e6); border: 1px solid #3a3022; box-shadow: 0 2px 6px #000a; }
+#partyframes .pf.away, #partyframes .pf.dead { opacity: .55; }
+#partyframes .pf-n { display: flex; justify-content: space-between; color: #e2dccd; font: 15px var(--font); text-shadow: 0 1px 2px #000; }
+#partyframes .pf-n i { color: var(--gold2); font-style: normal; margin-right: 4px; }
+#partyframes .pf-n span { color: #a89a7e; font-size: 13px; }
+#partyframes .pf-hp { height: 7px; margin-top: 3px; background: #050403; border: 1px solid #2e2618; }
+#partyframes .pf-hp i { display: block; height: 100%; width: 0; background: linear-gradient(#c0281e, #7a120c); transition: width .25s; }
+#partyframes .pf-sub { color: #8a7a60; font: italic 12px var(--font); min-height: 0; }
+#partyframes .pf-sub:empty { display: none; }
+/* a party invitation */
+#pinvite { position: fixed; left: 50%; top: 20%; transform: translateX(-50%); display: none; padding: 12px 18px; background: linear-gradient(#211c15f2, #0c0a08f2); border: 1px solid #6a5430; box-shadow: 0 4px 18px #000c; color: #e2dccd; font: 17px var(--font); z-index: 60; text-align: center; }
+#pinvite.on { display: block; }
+#pinvite b { color: var(--gold2); font-weight: 400; }
+#pinvite .pi-b { display: flex; gap: 8px; justify-content: center; margin-top: 9px; }
+#pinvite .so-btn { padding: 4px 18px; background: linear-gradient(#3a2e1a, #1e170d); border: 1px solid #6a5430; color: var(--gold2); font: 15px var(--font); cursor: pointer; }
+#chatlog .pchat b { color: #7ac8ff; }
+#chatlog .party { color: #9ad0ff; }

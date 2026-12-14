@@ -33,6 +33,7 @@ import { ACTIVE, CLASSES, ELEMENTS, aimOf } from '../shared/skills.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, npcQuests, questRewardItem } from '../shared/quests.js';
 import { RARITY, MATS, STONES, AFFIXES, TIER_COL } from '../shared/items.js';
 import { createGameUI, icon } from './ui/game-ui.js';
+import { createPartyUI } from './ui/social.js';
 import { createWorldMap, zoneArt, zoneArtReady } from './ui/world-map.js';
 import { createQuestJournal, rewardHtml, objectivesHtml } from './ui/quest-journal.js';
 import { createLanding, touchChar } from './ui/landing.js';
@@ -518,7 +519,7 @@ const d2label = k => (BODY[k] || BODY.default)[0];
 function removeView(v) { v.c.root.removeFromParent(); v.ice?.userData.dispose?.(); v.el.remove(); v.bubble?.el.remove(); v.hit.geometry.dispose(); v.hit.material.dispose(); if (v.d.k !== 'player') v.c.dispose?.(); }   // free what the view made (dungeon copies bring new creatures every run)
 
 // ------------------------------------------------------------------ game UI, loot, skills
-const ui = createGameUI({ send: m => net?.send(m), getSocial: () => ({ myCh, chList, chCap }), getMe: () => { const d = ents.get(myId)?.d; return d ? { name: d.n, look: (FAN ? 'hero' : (d.cls || 'warrior')) + (d.lk || 0) } : null; } });
+const ui = createGameUI({ send: m => net?.send(m), getSocial: () => ({ myCh, chList, chCap, party: myParty, myId, nearby: nearbyPlayers() }), getMe: () => { const d = ents.get(myId)?.d; return d ? { name: d.n, look: (FAN ? 'hero' : (d.cls || 'warrior')) + (d.lk || 0) } : null; } });
 const noticeEl = Object.assign(document.createElement('div'), { className: 'notice' }); document.body.appendChild(noticeEl);
 function notice(msg) { noticeEl.textContent = msg; noticeEl.style.opacity = 1; clearTimeout(notice.h); notice.h = setTimeout(() => noticeEl.style.opacity = 0, 1400); }
 const handPos = v => { const p = new THREE.Vector3(); v.c.muzzle.getWorldPosition(p); if (p.y < 0.5 || !isFinite(p.y)) p.set(v.x + Math.sin(v.rot) * 0.5, 1.4, v.z + Math.cos(v.rot) * 0.5); return p; };
@@ -681,7 +682,15 @@ function onServerMsg(m) {
     syncLoot([]); clearChests(); targetId = null; hover = null;
     log(`You are now in <b>channel ${m.n}</b>.`, 'sys'); dispatchEvent(new CustomEvent('rh-channels'));
   } else if (m.t === 'chdeny') { notice(m.msg); snd.ui('deny'); }
+  // parties (server/parties.js): who's in yours, an invitation, a note, party chat
+  else if (m.t === 'party') { myParty = m.p; partyUI.update(myParty); dispatchEvent(new CustomEvent('rh-channels')); }
+  else if (m.t === 'pinvite') { partyUI.invite(m); snd.ui('click', { gain: 0.6, rate: 1.2 }); }
+  else if (m.t === 'pnote') { log(esc(m.msg), 'sys party'); notice(m.msg); }
+  else if (m.t === 'pchat') { log(`<b class="${m.id === myId ? 'me' : ''}">[Party] ${esc(m.from)}:</b> ${esc(m.text)}`, 'chat pchat'); if (m.id !== myId) snd.ui('click', { gain: 0.35, rate: 1.6 }); }
 }
+let myParty = null;
+// the party frames (top left) and an invitation's Accept / Decline (src/ui/social.js)
+const partyUI = createPartyUI({ send: m => net?.send(m), viewOf: id => ents.get(id), myId: () => myId });
 function onSnap(s) {
   online = s.online;
   if (s.ch) { myCh = s.ch; if (chSwitching) { chSwitching = false; loadScreen.hide(); } }
@@ -716,6 +725,10 @@ function onSnap(s) {
   for (const e of s.ev) handleEvent(e);
 }
 const headPos = (v, h = 1.9) => new THREE.Vector3(v.x, h, v.z);
+// the players near you that aren't in your party (the Social window's Invite list), nearest first
+function nearbyPlayers() { const m = ents.get(myId), inParty = new Set((myParty?.members || []).map(x => x.id)), out = [];
+  if (!m) return out; for (const v of ents.values()) if (v.d.k === 'player' && v.d.id !== myId && !inParty.has(v.d.id) && !v.d.f && v.zone === m.zone) out.push({ id: v.d.id, n: v.d.n, lv: v.d.lv, cls: v.d.cls, d: Math.hypot(v.x - m.x, v.z - m.z) });
+  return out.sort((a, b) => a.d - b.d).slice(0, 8); }
 const PLAYER_GEAR = ['k', 'n', 'lk', 'cls', 'wp', 'sh', 'wq', 'wl', 'sq', 'ar', 'pvp', 'zn', 'mhp', 'lv', 'bf', 'dt'], pickKeys = (o, ks) => { const r = {}; for (const k of ks) r[k] = o[k]; return r; };
 
 function enterGame(o) {   // from the landing page: { name, cls, look, key (guest) | token + char | token + create }
@@ -820,7 +833,7 @@ addEventListener('keydown', e => {
   if (!e.repeat && 'ikcpjmIKCPJM'.includes(e.key) && e.key.length === 1 && net && document.activeElement?.tagName !== 'INPUT') snd.ui('page');
   const chat = $('chatin');
   if (document.activeElement === chat) {
-    if (e.key === 'Enter') { const t = chat.value.trim(); if (t) net?.send({ t: 'chat', text: t }); chatUI.close(); }
+    if (e.key === 'Enter') { const t = chat.value.trim(), pc = /^\/p(?:arty)?\s+(.+)/i.exec(t); if (pc) net?.send({ t: 'pchat', text: pc[1] }); else if (t) net?.send({ t: 'chat', text: t }); chatUI.close(); }   // "/p words": party chat
     else if (e.key === 'Escape') chatUI.close();
     return;
   }
@@ -938,6 +951,7 @@ function updateHud() {
   $('targetbox').innerHTML = t ? `${esc(dname(t.d))} · level ${t.d.lv}<br>${t.d.hp} / ${t.d.mhp}` : '';
   $('death').style.display = me.hp <= 0 ? 'flex' : 'none'; $('deathT').textContent = Math.max(0, Math.ceil(me.dt));
   $('online').textContent = myCh ? `channel ${myCh} · ${online}` : online;
+  partyUI.tick();   // the party frames' health bars
 }
 
 // ------------------------------------------------------------------ main loop

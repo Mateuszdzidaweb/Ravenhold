@@ -215,6 +215,7 @@ export class PlayersPart {
     if (t?.kind === 'escort') return false; // the people you escort are never targets for players
     if (!t || t === a || t.hp <= 0 || t.zone !== a.zone) return false;
     if (t.kind !== 'player') return a.kind === 'player';
+    if (this.sameParty(a, t)) return false;   // never your own party (shared/sim/party.js)
     return a.kind === 'player' && a.pvp && t.pvp && !SAFE(a.zone, a.x) && !SAFE(t.zone, t.x);
   }
 }

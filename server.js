@@ -18,6 +18,7 @@ import { createAccounts } from './server/accounts.js';
 import { createStashStore } from './server/stashes.js';
 import { createPerfLog } from './server/perf-log.js';
 import { createChannels, CHANNEL } from './server/channels.js';
+import { createParties } from './server/parties.js';
 import { applyTownMap, applyDungeonZones, ZONES as WORLD_ZONES, PROPS as WORLD_PROPS, DECOR as WORLD_DECOR } from './shared/world.js';
 import { applyDungeons } from './shared/dungeon.js';
 import { insideDungeon } from './shared/dshape.js';
@@ -232,7 +233,18 @@ const server = http.createServer((req, res) => {
 // ---- game
 // test commands (DEV, RAVENHOLD_DEV=1: shared/sim.js devCmd) are never on on a real server
 if (DEV) console.log('RAVENHOLD_DEV: test commands are on');
-const channels = createChannels(Sim, sim => { sim.dev = DEV; });   // server/channels.js
+const channels = createChannels(Sim, sim => { sim.dev = DEV; sim.partyOf = id => parties.partyOf(id); });   // server/channels.js; partyOf: shared/sim/party.js
+// can this player change channel now? In the town or the wilds, alive, and no creature fighting them within 30 m
+// (one far off that still has them marked, walking back to its spot, doesn't count). Why not, or null.
+function moveBlock(ws) {
+  const sim = ws.ch?.sim, p = sim?.ents.get(ws.playerId); if (!p) return 'Not now';
+  if (p.zone !== 'town' || p.dg) return 'You can change channel only in Ravenhold or the wilds';
+  if (p.hp <= 0) return 'Not while you are dead';
+  for (const e of sim.ents.values()) if (e.aggro === ws.playerId && e.hp > 0 && e.zone === p.zone && Math.hypot(e.x - p.x, e.z - p.z) < 30) return 'Not in the middle of a fight';
+  return null;
+}
+const canMove = ws => !moveBlock(ws);
+const parties = createParties({ channels, moveToChannel: (ws, to) => moveToChannel(ws, to), canMove });   // server/parties.js
 // a stash leaves memory once no character of its owner is on in any channel (each Sim only sees its own players)
 const releaseStash = owner => { if (!channels.list.some(ch => [...ch.clients].some(c => c.stashOwner === owner))) channels.stashes.delete(owner); };
 // A player's message can never take the server down (17 Nov 2026): one malformed message used to throw out of the
@@ -297,26 +309,28 @@ wss.on('connection', ws => {
         const old = playing.get(key); saveOf(old); old.saveKey = null; old.close(4001, 'opened elsewhere');
       }
       const save = key ? saves.load(key) : null;
-      const ch = ws.ch = channels.pick(); ch.clients.add(ws); const sim = ch.sim;
+      ws.saveKey = key || null;   // (also who a party member is, for a reconnect)
+      const ch = ws.ch = parties.channelFor(ws) || channels.pick(); ch.clients.add(ws); const sim = ch.sim;
       const p = sim.addPlayer(id, m.name, m.look, m.cls, save);
       const owner = stashOwner(acc, key); if (owner) { sim.attachStash(p, owner, channels.stashes.has(owner) ? null : stashStore.load(owner)); ws.stashOwner = owner; }
       if (key) { ws.saveKey = key; playing.set(key, ws); if (!save) saveOf(ws); }
       ws.send(JSON.stringify({ t: 'welcome', id, loaded: !!save, name: p.name, cls: p.cls, level: p.level, charId, ch: ch.n, ...(sim.dev && { dev: 1 }) }));   // dev: Mira's test stock is shown (shared/gems.js)
       console.log(`+ ${id} "${p.name}" ${save ? 'loaded (level ' + p.level + ')' : 'new'} in channel ${ch.n} (${wss.clients.size} online)`);
+      parties.joined(ws);   // a member back within two minutes: into their party again (server/parties.js)
       return;
     }
     if (!ws.ch) return;
     const sim = ws.ch.sim;
     if (m.t === 'perf') { const p = sim.ents.get(id); if (p) perfLog.record(ws, { owner: ws.stashOwner, key: ws.saveKey, cls: p.cls, level: p.level, ch: ws.ch.n }, m); return; }   // never reaches the game
+    if (m.t === 'party' || m.t === 'pchat') return parties.handle(ws, m);   // server/parties.js
     if (m.t === 'channel') {   // to another channel: in the town or the wilds, alive, out of any fight, once every CHANNEL.switchCd s
       const p = sim.ents.get(id), to = channels.get(+m.to), deny = msg => ws.send(JSON.stringify({ t: 'chdeny', msg }));
       if (!p || !to || to === ws.ch) return;
-      if (p.zone !== 'town' || p.dg) return deny('You can change channel only in Ravenhold or the wilds');
-      if (p.hp <= 0) return deny('Not while you are dead');
-      for (const e of sim.ents.values()) if (e.aggro === id && e.hp > 0) return deny('Not in the middle of a fight');
+      const block = moveBlock(ws); if (block) return deny(block);
       if (Date.now() - (ws.chAt || 0) < CHANNEL.switchCd * 1000) return deny('You changed channel a moment ago');
-      if (!channels.room(to)) return deny(`Channel ${to.n} is full`);
-      ws.chAt = Date.now(); moveToChannel(ws, to); return;
+      const party = parties.partyOf(id)?.length || 1;   // a party goes together: room for all of them (past the cap, to the ceiling)
+      if (party > 1 ? to.clients.size + party > CHANNEL.hard : !channels.room(to)) return deny(`Channel ${to.n} is full`);
+      ws.chAt = Date.now(); moveToChannel(ws, to); parties.moved(ws); return;
     }
     sim.handle(id, m);
   }
@@ -324,6 +338,7 @@ wss.on('connection', ws => {
     saveOf(ws);
     if (ws.saveKey && playing.get(ws.saveKey) === ws) playing.delete(ws.saveKey);
     if (ws.ch) { ws.ch.sim.removePlayer(id); ws.ch.clients.delete(ws); }
+    parties.left(ws);
     if (ws.stashOwner) { saveStash(ws.stashOwner); releaseStash(ws.stashOwner); }   // out of memory once nobody of that owner is on console.log(`- ${id} left (${wss.clients.size} online)`);
   });
 });
@@ -346,7 +361,7 @@ process.on('uncaughtException', err => {
 // one game tick: a bug in it is logged and the next tick goes on, rather than stopping the server for everyone
 // every channel's world ticks; a bug in one is logged and the next tick goes on
 setInterval(() => { tickNo++; for (const ch of channels.list) try { gameTick(ch); } catch (err) { ch.sim.events.length = 0; logErr('tick', err); } }, TICK * 1000);
-setInterval(() => channels.sweep(1), 1000);   // empty channels close (server/channels.js)
+setInterval(() => { channels.sweep(1); parties.tick(); }, 1000);   // empty channels close (server/channels.js); invitations lapse, parties gather (server/parties.js)
 function gameTick(ch) {
   const sim = ch.sim, clients = ch.clients;
   sim.tick(TICK);

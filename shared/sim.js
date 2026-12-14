@@ -22,6 +22,7 @@ import { CombatPart } from './sim/combat.js';
 import { QuestsPart } from './sim/quests.js';
 import { BountyPart } from './sim/bounty.js';
 import { EnemySkillsPart } from './sim/enemy-skills.js';
+import { PartyPart } from './sim/party.js';
 export { TICK, INV_SIZE, SAVE_VERSION, BAR_KEYS, SKILLS, ENEMY, CHAT } from './sim/common.js';
 
 export class Sim {
@@ -456,7 +457,7 @@ export class Sim {
 }
 
 // the parts' methods onto the Sim (each part is a class only to hold its methods); a name in two places is an error
-for (const P of [CreaturesPart, DungeonsPart, PlayersPart, ItemsPart, CombatPart, QuestsPart, BountyPart, EnemySkillsPart]) for (const k of Object.getOwnPropertyNames(P.prototype)) {
+for (const P of [CreaturesPart, DungeonsPart, PlayersPart, ItemsPart, CombatPart, QuestsPart, BountyPart, EnemySkillsPart, PartyPart]) for (const k of Object.getOwnPropertyNames(P.prototype)) {
   if (k === 'constructor') continue;
   if (Object.prototype.hasOwnProperty.call(Sim.prototype, k)) throw new Error('Sim: ' + k + ' is defined twice');
   Object.defineProperty(Sim.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));
