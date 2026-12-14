@@ -210,6 +210,7 @@ For effects that only show during combat (skills, hits), also fire them repeated
 **Server and network**
 - The server sends each player only the creatures within 34 m (`NEAR` in `server.js`; they stay until 40 m away, so they don't flicker at the edge). Sending every creature to every player 20 times a second was ~215 KB/s per player. With 127 creatures it's now 7–100 KB/s depending on the area, and far-off enemies are never created on the player's machine (half the scene objects in town).
 - A creature's kind, name and zone are sent only the first time a player sees it (and in full now and then): about half the bytes. With 274 creatures, the busiest areas send 104–168 KB/s per player, still below the 215 KB/s that 89 creatures cost before nearby-only sending.
+- Other players (14 Dec 2026): one within the same 34/40 m comes with what changes every moment (position, health, state, target, about 65 bytes); its level, buffs and zone, and its look and gear, only when they changed since that player last had them (and in full now and then). One further away or in another zone is a dot for the world map (id, zone, position, health) 4 times a second. Its XP, mana and cooldowns go only to its owner. Loot goes only to players within 40 m in the same zone. They used to be sent in full (286 bytes) to everyone 20 times a second, with the whole loot list.
 - Server work grows in a straight line with the number of creatures (13 Nov 2026):
   - `separate()` uses a 0.75 m grid instead of comparing every pair.
   - Creatures look for players in one list built per tick.
@@ -395,3 +396,25 @@ For effects that only show during combat (skills, hits), also fire them repeated
 **Auto graphics and players' reports (14 Dec 2026).** Auto (`src/render/auto-quality.js`, the default) moves along six levels by measured frame timing (docs/design/ui.md), switching resolution, effects, shadow map size (2048/1024/512), frame rate and the 2048 px textures (`src/render/sharp-textures.js`, swapped into the same texture objects, now never loaded unless High or Auto's top level is on; they used to be chosen at load). Cost per frame: a few additions and comparisons, no allocations; a summary to the server once a minute. Tested in the test browser: at full speed it held Balanced (the M4 Pro's graphics chip at 6–9 ms a frame in the wilds, over the 55 % needed to climb); with the processor slowed 10× it stepped Balanced → Low → Battery saver → Minimum in 32 s, and back up a level every 32 s once full speed returned; High ↔ Battery saver ↔ Auto by hand swapped the 21 textures and the shadow map each way with no errors. A logic test with made-up machines: a slow one settles on Battery saver, a fast one climbs to High, one just short of High settles on High with lighter textures after one blocked try. Perf (warrior, Auto): loaded in 4.7 s, town GPU 8.41 ms, fighting 4.72 ms, heaviest frame 2.16 / 3.82 ms, heap 384 MB, all PASS.
 
 **The memory budget's failures when starting in the wilds (14 Dec 2026).** Two runs had failed at 459 and 477 MB: each started where the previous run's minute of play had saved the perf guest, out in the wilds. Measured on a fresh server, the same warrior loaded in town: 355 MB in the first second, 320 MB after a garbage collection and steady at 322–326 for a minute. Saved in the wilds and reloaded there among ~150 creatures (about 190 skinned figures): 444 MB in the first second, 346 after a collection, and 341 steady. So the peak was loading's leftovers (models parsed, decoded and cloned at once), cleared by the collector within seconds; the creatures themselves hold about 20 MB (about 130 KB each: animation bindings, cloned materials, objects). No leak. `npm run perf` now moves the guest to the square first when it starts outside town (on a test-command server; it says so), and judges memory in use after a forced collection, with the raw peak beside it. Two runs back to back, the second starting at 45, 4: 335 MB in use (raw peak 345) and 342 (352), both PASS. A run that started outside town still has the wilds' models cached, so its town numbers read a little higher (2.33 ms frame against 1.36).
+
+**Load test: how many players one map holds (14 Dec 2026).** Bots joined a test server as guests (level 20, made tough), a fifth of them in town and the rest at creature spawns in the wilds, attacking the nearest creature or walking about; then the same bots all in the town square. Measured on the M4 Pro over 30 s each (server CPU from `ps`, bytes at the bots):
+
+| Players | Server CPU per 50 ms tick | Sent to each player (wilds / town) | Server upload in all |
+|---|---|---|---|
+| 1 | 5.7 ms | 104 / 43 KB/s | 0.8 Mbit/s |
+| 32 | 11 ms | 282 / 208 KB/s | 71 Mbit/s |
+| 64 | 12.5 ms | 490 / 405 KB/s | 245 Mbit/s |
+| 100 | 15 ms | 729 / 627 KB/s | 570 Mbit/s |
+
+The server keeps 20 updates a second throughout (worst gap 77 ms), using under a third of one core at 100. What grows is the traffic: every player is sent every other player's full entry (286 bytes: class, weapon, armour, XP, cooldowns...) 20 times a second wherever they are, and the whole loot list (about 2 KB) every update, so at 100 players 29 KB of each 32–42 KB update is other players. A player's own game in the town square, Balanced, with 0 / 32 / 100 other heroes there: full-speed frame 2.3 / 4.0 / 8.1 ms, graphics chip 7.9 / 13.7 / 23.7 ms a frame, JS memory 339 / 481 / 508 MB (over the 450 MB budget from 32).
+
+After slimming the updates (same test, same day):
+
+| Players | Server CPU per tick | Sent to each player (wilds / town), before → after | Server upload in all, before → after |
+|---|---|---|---|
+| 1 | 5.6 ms | 104 → 10 / 43 → 24 KB/s | 0.8 → 0.1 Mbit/s |
+| 32 | 12 ms | 282 → 71 / 208 → 64 KB/s | 71 → 18 Mbit/s |
+| 64 | 13 ms | 490 → 111 / 405 → 111 KB/s | 245 → 55 Mbit/s |
+| 100 | 15 ms | 729 → 154 / 627 → 161 KB/s | 570 → 126 Mbit/s |
+
+What's left at 100 in one square is the 100 nearby players' moving parts (about 65 bytes each, 20 times a second); in the wilds the busiest players get 160–340 KB/s, mostly creatures. Checked in the test browser with 32 bots spread out: the 7 within 34 m drawn with their gear, the other 25 on the world map by name, all gone within 1.5 s of leaving; loot from kills arrives beside them and isn't sent from 55 m away; no script errors. Perf (warrior): town 2.28 ms frame (3.28 with shadows), fighting 2.97 (3.96), GPU 8.1 / 9.6 ms, 337 MB in use, all PASS (a single-player run, which the change hardly touches; the laptop had been running the load test).

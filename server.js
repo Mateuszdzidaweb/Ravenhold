@@ -327,21 +327,41 @@ function gameTick() {
   // a creature's kind, name and zone never change: a player who already has it gets it without them (about half the bytes);
   // everything is sent in full now and then anyway, in case a client missed it
   const slim = shared.ents.map(o => o.k === 'player' || o.k === 'escort' ? null : JSON.stringify({ ...o, k: undefined, n: undefined, zn: undefined }));
+  // Other players (14 Dec 2026, load test in PERFORMANCE.md): every player used to get every other player's full entry
+  // (286 bytes) 20 times a second wherever they were, 29 KB of each update at 100 players. Now a player near you comes
+  // with what changes every moment (position, health, state, target), its level, buffs and zone, and its look and gear,
+  // only when they changed since you last had them;
+  // one far away (or in another zone) is a dot for the world map, 4 times a second; xp, mana and cooldowns only to its owner.
+  const pl = shared.ents.map(o => o.k !== 'player' ? null : (() => {
+    const { xp, xpn, mp, mmp, cd, k, n, lk, cls, wp, sh, wq, wl, sq, ar, pvp, zn, mhp, lv, bf, dt, ...fast } = o, gear = { k, n, lk, cls, wp, sh, wq, wl: wl ?? null, sq, ar, pvp }, slow = { zn, mhp, lv, bf, dt };
+    const sj = JSON.stringify(slow).slice(1, -1), fj = JSON.stringify(fast).slice(0, -1);   // slow: changes now and then (buffs, level, a death's countdown)
+    return { fast: fj + '}', withSlow: fj + ',' + sj + '}', slow: sj, gear: JSON.stringify(gear), full: JSON.stringify({ ...fast, ...slow, ...gear }), farFull: JSON.stringify({ ...fast, ...slow, ...gear, f: 1 }), far: JSON.stringify({ id: o.id, f: 1, zn, x: o.x, z: o.z, hp: o.hp }) };
+  })());
   tickNo++;
-  const head = JSON.stringify({ t: shared.t, time: shared.time, dp: shared.dp, loot: shared.loot, tps: shared.tps, ev: shared.ev, online }).slice(0, -1);
+  const lootParts = shared.loot.map(l => JSON.stringify(l));   // loot: only what's near you (it was the whole list, ~2 KB, to everyone)
+  const head = JSON.stringify({ t: shared.t, time: shared.time, dp: shared.dp, tps: shared.tps, ev: shared.ev, online }).slice(0, -1);
   // treasure chests: the whole list, only to a player who hasn't seen this version of it yet
   let chestHead = null;   // built only if someone needs it this tick
   for (const c of wss.clients) {
     if (c.readyState !== 1) continue;
-    const me = sim.ents.get(c.playerId), sent = c.nearSent || (c.nearSent = new Set()), pick = [];
+    const me = sim.ents.get(c.playerId), sent = c.nearSent || (c.nearSent = new Set()), pick = [], gearSent = c.gearSent || (c.gearSent = new Map()), slowSent = c.slowSent || (c.slowSent = new Map());
     for (let i = 0; i < parts.length; i++) {
-      const o = shared.ents[i], always = !me || o.k === 'player' || o.k === 'escort';
+      const o = shared.ents[i];
+      if (pl[i] && me && o.id !== me.id) {   // another player: near (with the creatures' in/far edge), or a dot
+        const P = pl[i], d = o.zn === me.zone ? Math.hypot(o.x - me.x, o.z - me.z) : 1e9, near = d < NEAR.in || (d < NEAR.far && sent.has(o.id));
+        if (near) { const fresh = gearSent.get(o.id) !== P.gear || (tickNo + i) % 100 === 0; pick.push(fresh ? P.full : slowSent.get(o.id) !== P.slow ? P.withSlow : P.fast); gearSent.set(o.id, P.gear); slowSent.set(o.id, P.slow); sent.add(o.id); }
+        else { slowSent.delete(o.id); if (sent.delete(o.id) || !gearSent.has(o.id) || (tickNo + i) % 5 === 0) pick.push(gearSent.has(o.id) ? P.far : P.farFull); gearSent.set(o.id, gearSent.get(o.id) ?? P.gear); }
+        continue;
+      }
+      const always = !me || o.k === 'player' || o.k === 'escort';
       let keep = always;
       if (!keep && o.zn === me.zone) { const d = Math.hypot(o.x - me.x, o.z - me.z); keep = d < NEAR.in || (d < NEAR.far && sent.has(o.id)); }
       if (keep) { pick.push(slim[i] && sent.has(o.id) && (tickNo + i) % 100 ? slim[i] : parts[i]); if (!always) sent.add(o.id); } else sent.delete(o.id);
     }
+    if (gearSent.size > pick.length + 50) for (const id of gearSent.keys()) if (!sim.ents.has(id)) { gearSent.delete(id); slowSent.delete(id); }   // players who left
     const withChests = c.chestVer !== shared.chestVer; c.chestVer = shared.chestVer;
-    let msg = (withChests ? (chestHead ||= head + ',"chests":' + JSON.stringify(sim.chestList())) : head) + ',"ents":[' + pick.join(',') + '],"me":' + JSON.stringify(sim.privateFor(c.playerId) || null) + '}';
+    let loot = ''; for (let i = 0; i < lootParts.length; i++) { const l = shared.loot[i]; if (me && l.zn === me.zone && Math.hypot(l.x - me.x, l.z - me.z) < NEAR.far) loot += (loot ? ',' : '') + lootParts[i]; }
+    let msg = (withChests ? (chestHead ||= head + ',"chests":' + JSON.stringify(sim.chestList())) : head) + ',"loot":[' + loot + '],"ents":[' + pick.join(',') + '],"me":' + JSON.stringify(sim.privateFor(c.playerId) || null) + '}';
     // dungeon copies: your own is just its dungeon's name to you ('cave', 'glacier'); anyone else's is somewhere you can't see ('away')
     dgRes(); if (DG_RE.test(msg)) { if (me?.zone?.includes('~')) msg = msg.split(`"${me.zone}"`).join(`"${baseZone(me.zone)}"`); msg = msg.replace(DG_ALL, '"away"'); }
     c.send(msg);

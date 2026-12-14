@@ -673,19 +673,23 @@ function syncGather() {
 let net = null, online = 0, dgKey = 'null';
 function onSnap(s) {
   online = s.online;
-  const seen = new Set();
-  for (const d of s.ents) {
+  const seen = new Set(), now = performance.now();
+  for (let d of s.ents) {
     let v = ents.get(d.id);
-    if (d.k == null) { if (!v) continue; d.k = v.d.k; d.n = v.d.n; d.zn = v.d.zn; }   // a creature we already have comes without its fixed details (server.js)
+    if (d.k == null) { if (!v) continue;
+      if (v.d.k === 'player') d = d.f ? { ...v.d, x: d.x, z: d.z, zn: d.zn, hp: d.hp, f: 1, st: 'idle', tg: null } : { ...pickKeys(v.d, PLAYER_GEAR), ...d };   // another player: a far dot, or near without its unchanged look and gear (server.js, 14 Dec 2026)
+      else { d.k = v.d.k; d.n = v.d.n; d.zn = v.d.zn; } }   // a creature we already have comes without its fixed details (server.js)
     seen.add(d.id);
     if (!v) { v = makeView(d); ents.set(d.id, v); if (d.k === 'player' && myId && d.id !== myId) log(`${esc(d.n)} has arrived in Ravenhold.`, 'sys'); }
+    v.seenAt = now;
     const jumped = v.zone !== d.zn || Math.hypot(d.x - v.x, d.z - v.z) > 6;
     v.d = d; v.tx = d.x; v.tz = d.z; v.trot = d.r; v.zone = d.zn;
     if (jumped) { v.x = d.x; v.z = d.z; v.rot = d.r; }
     v.c.setDead(d.hp <= 0);
     if (d.k === 'player' && v.c.setGear) { v.c.setGear(d.wp, d.sh, d.wq, d.sq, d.wl); v.c.setArmour?.(d.ar); v.c.setStyle?.(d.wp === 'sword2' || d.wp === 'hammer' ? 'melee2' : 'melee1'); }
   }
-  for (const [id, v] of ents) if (!seen.has(id)) { if (v.d.k === 'player') log(`${esc(v.d.n)} has left.`, 'sys'); if (v.emb) { emitters.splice(emitters.indexOf(v.emb), 1); v.emb = null; } if (v.bemb) { emitters.splice(emitters.indexOf(v.bemb), 1); v.bemb = null; } removeView(v); ents.delete(id); }
+  // (a far player's dot comes 4 times a second: it's kept between them)
+  for (const [id, v] of ents) if (!seen.has(id) && !(v.d.f && now - (v.seenAt || 0) < 1500)) { if (v.d.k === 'player') log(`${esc(v.d.n)} has left.`, 'sys'); if (v.emb) { emitters.splice(emitters.indexOf(v.emb), 1); v.emb = null; } if (v.bemb) { emitters.splice(emitters.indexOf(v.bemb), 1); v.bemb = null; } removeView(v); ents.delete(id); }
   me = ents.get(myId)?.d || null;
   if (s.me && JSON.stringify(s.me.dg ?? null) !== dgKey) { dgKey = JSON.stringify(s.me.dg ?? null); if (s.me.dg?.dk === 'glacier' && world.glacierObj) { world.glacierObj.set(s.me.dg, glacierFresh); glacierFresh = false; } if (s.me.dg) dgPhase = s.me.dg.ph; ui.state.me && (ui.state.me.dg = s.me.dg); setTimeout(renderQuest, 0); }   // the cave's objective changed
   if (s.me?.treeReset && !toast.treeNote) { toast.treeNote = 1; toast('The passive tree was rebuilt<br><small style="font-size:18px">every passive point is back: press P to spend them</small>', 6000); log('The passive tree was rebuilt: <b class="gold">all your passive points are back</b> to spend on the new tree (P).', 'quest'); }   // (a save from an older tree; once a session)
@@ -698,6 +702,7 @@ function onSnap(s) {
   for (const e of s.ev) handleEvent(e);
 }
 const headPos = (v, h = 1.9) => new THREE.Vector3(v.x, h, v.z);
+const PLAYER_GEAR = ['k', 'n', 'lk', 'cls', 'wp', 'sh', 'wq', 'wl', 'sq', 'ar', 'pvp', 'zn', 'mhp', 'lv', 'bf', 'dt'], pickKeys = (o, ks) => { const r = {}; for (const k of ks) r[k] = o[k]; return r; };
 
 function enterGame(o) {   // from the landing page: { name, cls, look, key (guest) | token + char | token + create }
   if (o.key) { myKey = o.key; touchChar(o.key, { last: Date.now() }); }
