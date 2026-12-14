@@ -52,7 +52,8 @@ const send = (sim, p, m) => { sim.handle(p.id, m); };
 
 // 3. the new nodes
 const withNodes = (ids, cls = 'archer') => { const { sim, p } = player(cls, 40); p.passivePts = 200; for (const id of ids) send(sim, p, { t: 'passive', id, route: 1 }); sim.events.length = 0; return { sim, p }; };
-{ const { p } = withNodes(['n_quickdraw']), { p: w } = withNodes(['n_quickdraw'], 'warrior'), { p: w0 } = player('warrior', 40), { p: a0 } = player('archer', 40);
+{ const { sim: qs, p } = withNodes(['n_quickdraw']), { p: w } = withNodes(['n_quickdraw'], 'warrior'), { p: w0 } = player('warrior', 40), { p: a0 } = player('archer', 40);
+  p.equip = structuredClone(a0.equip); qs.recalc(p);   // the same bow on both (starting bows differ, and so did their speed)
   ok(p.S.aps > a0.S.aps && Math.abs(w.S.aps - w0.S.aps) < 0.02 + (w.S.aps - w0.S.aps) * 0 + 0.2, 'Quickdraw: faster with a bow', `${a0.S.aps} → ${p.S.aps}`); }
 { const { p } = withNodes(['n_tumbler']); ok(p.S.rollCost === Math.round(STAMINA.roll * 0.8), 'Tumbler: rolls cost 20% less', `${p.S.rollCost}`); const st = p.st; }
 { const { sim, p } = withNodes(['k_immovable']); p.st = p.maxSt; sim.startRoll(p, p.x + 3, p.z); ok(!p.roll, "Immovable: you can't roll");

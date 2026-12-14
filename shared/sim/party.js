@@ -4,6 +4,17 @@
 // Part of the Sim (shared/sim.js): these methods are copied onto Sim.prototype, so `this` is the Sim.
 export const PARTY = { max: 4, share: 40, bonus: 0.2 };   // share: metres (same zone) within which a kill is shared; bonus: each extra member adds 20%
 
+// Experience by the level gap (14 Dec 2026, with fixed zone levels): a creature more than XP_GAP.free levels below you gives
+// 15% less for each level further, down to a tenth; one more than XP_GAP.free above gives no more than one XP_GAP.free
+// above would (a creature's experience grows 25% a level: setLevel, creatures.js). So a strong player can't farm the
+// starting fields, and a low one gains no shortcut from a strong party member pulling creatures far above them.
+export const XP_GAP = { free: 5, drop: 0.15, floor: 0.1 };
+export function xpFor(you, lvl, xp) {
+  const under = you - lvl - XP_GAP.free, over = lvl - you - XP_GAP.free;
+  if (under > 0) return Math.max(1, Math.round(xp * Math.max(XP_GAP.floor, 1 - XP_GAP.drop * under)));
+  if (over > 0) return Math.max(1, Math.round(xp * (1 + 0.25 * (you + XP_GAP.free - 1)) / (1 + 0.25 * (lvl - 1))));
+  return xp;
+}
 export class PartyPart {
   // the party members in this world near p (p first), alive; just [p] when p is on their own
   partyNear(p, r = PARTY.share) {
@@ -17,7 +28,7 @@ export class PartyPart {
   // get 60% each, three 47%, four 40%), and it counts for everyone's quests ("kill 5 wolves"). The killer's own
   // perks, kill count, bounty and loot stay theirs (combat.js).
   partyKill(by, t) {
-    const near = this.partyNear(by), n = near.length, xp = n > 1 ? Math.ceil(t.xp * (1 + PARTY.bonus * (n - 1)) / n) : t.xp;
-    for (const q of near) { this.giveXp(q, xp); if (q !== by) { this.qEvent(q, 'kill', { kind: t.kind }); this.qEvent(q, 'loot', { kind: t.kind, zone: t.zone, x: t.x, z: t.z }); } }
+    const near = this.partyNear(by), n = near.length, base = n > 1 ? Math.ceil(t.xp * (1 + PARTY.bonus * (n - 1)) / n) : t.xp;
+    for (const q of near) { this.giveXp(q, xpFor(q.level, t.level, base)); if (q !== by) { this.qEvent(q, 'kill', { kind: t.kind }); this.qEvent(q, 'loot', { kind: t.kind, zone: t.zone, x: t.x, z: t.z }); } }
   }
 }

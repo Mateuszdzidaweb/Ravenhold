@@ -1585,13 +1585,16 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     pl.style.left = hk + '%'; pl.style.width = Math.min(100 - hk, hpp / mhp * 100) + '%'; pm.style.left = mk + '%'; pm.style.right = 'auto'; pm.style.width = Math.min(100 - mk, mpp / mmp * 100) + '%';   // (both bars fill from the left since 18 Nov 2026)
     hud.querySelector('.hb-life .fill').style.width = Math.max(0, hp / mhp * 100) + '%'; hud.querySelector('.hb-life .v').textContent = `${Math.max(0, hp)} / ${mhp}`;
     hud.querySelector('.hb-mana .fill').style.width = (mmp > 0 ? Math.max(0, mp / mmp * 100) : 0) + '%'; hud.querySelector('.hb-mana .v').textContent = `${mp} / ${mmp}`;
-    hud.querySelector('.hb-xp .lv').textContent = 'LV ' + lv; hud.querySelector('.hb-xp .fill').style.width = Math.min(100, xp / xpn * 100) + '%'; hud.querySelector('.hb-xp .xt').textContent = `${xp.toLocaleString('en-US')} / ${xpn.toLocaleString('en-US')} XP`;   // beside the bar (18 Nov 2026, the user's concept)
+    myLv = lv; hud.querySelector('.hb-xp .lv').textContent = 'LV ' + lv; hud.querySelector('.hb-xp .fill').style.width = Math.min(100, xp / xpn * 100) + '%'; hud.querySelector('.hb-xp .xt').textContent = `${xp.toLocaleString('en-US')} / ${xpn.toLocaleString('en-US')} XP`;   // beside the bar (18 Nov 2026, the user's concept)
     hud.classList.toggle('low', hp / mhp < 0.3);
   }
-  let tgtKey = '';
+  let tgtKey = '', myLv = 1;
+  // how a target's level compares with yours (fixed zone levels, 14 Dec 2026): grey far below (little experience), orange
+  // and red above; the same gaps as the experience rules (XP_GAP, shared/sim/party.js)
+  const lvClass = lv => lv - myLv > 5 ? 'lv-skull' : lv - myLv >= 3 ? 'lv-hard' : myLv - lv > 5 ? 'lv-low' : '';
   function setTarget(t) {
-    if (!hud) return; const k = t ? [t.name, t.lv, t.hp, t.mhp].join() : ''; if (k === tgtKey) return; tgtKey = k;
-    hud.querySelector('.hb-target').innerHTML = t ? `<div class="n">${esc(t.name)} <small>· level ${t.lv}</small></div><div class="hb-thp"><div style="width:${Math.max(0, t.hp / t.mhp * 100)}%"></div><span>${Math.max(0, t.hp)} / ${t.mhp}</span></div>` : '';
+    if (!hud) return; const k = t ? [t.name, t.lv, t.hp, t.mhp, myLv].join() : ''; if (k === tgtKey) return; tgtKey = k;
+    hud.querySelector('.hb-target').innerHTML = t ? `<div class="n">${esc(t.name)} <small class="${lvClass(t.lv)}">· level ${t.lv}</small></div><div class="hb-thp"><div style="width:${Math.max(0, t.hp / t.mhp * 100)}%"></div><span>${Math.max(0, t.hp)} / ${t.mhp}</span></div>` : '';
   }
 
   function render() {

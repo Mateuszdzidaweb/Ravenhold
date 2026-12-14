@@ -15,7 +15,7 @@ The user (14 Dec 2026): "channels of 32 players… friends and party groups shou
   - Someone in a dungeon or a fight follows as soon as they're out of it.
 - **Dropping out:** a member who disconnects keeps their place for 2 minutes. Coming back with the same character puts them back in the party, in its channel; the rest see "X is back".
 - **In the world** (`shared/sim/party.js`):
-  - **Experience:** every kill is shared with the members within 40 m in the same place, each getting `xp × (1 + 0.2 × (n − 1)) / n`, so two get 60% each, three 47%, four 40%.
+  - **Experience:** every kill is shared with the members within 40 m in the same place, each getting `xp × (1 + 0.2 × (n − 1)) / n`, so two get 60% each, three 47%, four 40%. Each member's share then follows the gap between the creature's level and theirs (`xpFor`, `docs/design/enemies.md`). Wild creatures keep their zone levels, so the members fight the same creature whoever hits first.
   - **Quest kills** ("kill 5 wolves") count for everyone near.
   - **No friendly fire:** members can't hurt each other, even with PvP on. The Beacon gem's buff already covers anyone you can't hurt, so it reaches the party.
   - **Stays the killer's:** the kill count, bounty contracts, the killer's perks and the loot (loot is free for all, as before).

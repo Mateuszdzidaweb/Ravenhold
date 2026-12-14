@@ -338,11 +338,6 @@ export class Sim {
       // their pack, fight back); they still go for someone you escort. In the dungeons they attack on sight, as before.
       for (const p of this.targets) if (p.hp > 0 && p.zone === e.zone && (e.dg || p.kind !== 'player')) { const dd = dist(p, e); if (dd < bd) { bd = dd; best = p; } }
       if (best) this.engage(e, best.id);
-      else if (!e.dg && (e.scaleT -= dt) <= 0 && e.hp >= e.maxHp) {   // to the level of the nearest player (see scaleTo)
-        e.scaleT = 1; let near = null, nd = SCALE_NEAR;
-        for (const p of this.targets) if (p.zone === e.zone) { const dd = dist(p, e); if (dd < nd) { nd = dd; near = p; } }
-        if (near) this.scaleTo(e, near);
-      }
     }
     if (e.roarT > 0) { e.roarT -= dt; e.state = 'fight'; if (e.aggro) { const t = this.ents.get(e.aggro); if (t) e.rot = Math.atan2(t.x - e.x, t.z - e.z); } return; }
     let moving = false, acting = false;

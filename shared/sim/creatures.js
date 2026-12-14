@@ -74,12 +74,14 @@ export class CreaturesPart {
     const d = e.def, G = d.boss || d.mini ? BOSS_GROW : e.dg ? ENEMY_GROW : d.elite ? WILD_ELITE_GROW : WILD_GROW, m = (1 + G.hp * (lvl - 1) + (G.hp2 || 0) * (lvl - 1) ** 2) * ENEMY_HP * (d.still ? 1 : ENEMY_EASE.hp), maxHp = Math.round(d.hp * m * (e.hunt ? BOUNTY.hunt.hp : 1)), frac = e.maxHp ? e.hp / e.maxHp : 1;   // (hunt: a bounty's named creature)
     Object.assign(e, { level: lvl, maxHp, hp: frac <= 0 ? e.hp : Math.max(1, Math.round(maxHp * frac)), armor: ENEMY_GROW.armor * lvl, dmgMul: (1 + G.dmg * (lvl - 1)) * ENEMY_EASE.dmg * (e.hunt ? BOUNTY.hunt.dmg : 1), xp: Math.round(d.xp * (1 + 0.25 * (lvl - 1)) * KILL_XP) });
   }
-  // Monsters in the open world scale to the player (13 Nov 2026: "so the player can gain xp all the time"): an idle one
-  // takes the level of the nearest player within SCALE_NEAR m, checked once a second; when a fight starts it takes the
-  // level of whoever it fights (its pack too) and keeps it until it dies or gives up. Elites are a level above.
-  // Dungeon monsters already have the level of whoever entered the copy.
+  // Fixed zone levels (14 Dec 2026, the user, for parties: "maybe we should not scale the enemies to player level"): the
+  // creatures of the wilds keep the levels of their spawn spots (1 near the gate up to 15 far out, `lvl` in
+  // shared/maps/town.json), so a party of a level 10 and a level 20 fights the same creature, whoever hits first. Only a
+  // wild Rift Stone still takes the level of the nearest player within SCALE_NEAR m (and of whoever starts on it), its
+  // waves with it. Dungeon copies have their own level (the party's highest: dungeons.js). Experience follows the gap
+  // between a creature and you (xpFor, shared/sim/party.js). Before, every wild creature scaled like the stones do.
   scaleTo(e, who) {
-    if (e.dg || !who) return;   // (a dungeon's boss has its copy's level; a boss out in the wilds, the Candlewarden, scales like the rest)
+    if (e.dg || !who || !e.def.stone) return;
     const p = who.kind === 'player' ? who : who.owner ? this.ents.get(who.owner) : null; if (!p || p.kind !== 'player') return;   // an escort fights at its owner's level
     const lvl = Math.max(1, p.level + (e.spawn.up ?? (e.def.elite ? 1 : 0)));
     if (lvl !== e.level) this.setLevel(e, lvl);

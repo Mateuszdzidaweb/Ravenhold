@@ -5,11 +5,16 @@ Creatures, levels, packs, balance, models, and the Rift Stones. Part of the desi
 ### 4.7 Enemies
 **The first map's enemies are wolves and bears** (decided November 2026). Bandits and other humans move to later maps; their stats stay in `shared/sim.js`.
 
-**Levels scale to the player** (13 Nov 2026, so you always gain XP; `scaleTo` in `shared/sim.js`). The levels in the table below are only where creatures start, before anyone comes near.
-- An idle creature takes the level of the nearest player within 22 m (checked once a second, only at full life). The world map says "your level" for every region.
-- When a fight starts, the creature (and the pack it calls) takes the level of whoever it fights, and keeps it until it dies or gives up. Life keeps the same share of the new maximum.
-- Elites are one level above you. Dungeon monsters already scale to whoever entered the copy.
-- In a group of different levels, a creature fights at the level of the player who started the fight.
+**Fixed zone levels** (14 Dec 2026, the user: "maybe we should not scale the enemies to player level", after asking how a level 10 and a level 20 in a party would fight the same creature). Until then every wild creature scaled to the player (13 Nov 2026, "so the player can gain xp all the time").
+- **The wilds keep their spawn spots' levels** (`lvl` in `shared/maps/town.json`): 1–3 by the gate, rising to 12–15 far out. Whoever hits first, the creature fights at its own level, so a party fights the same creature. Elites and bounty hunts are a level above their spot.
+- **The world map** shows each region's level range ("levels 4–6") instead of "your level".
+- **Still scaling:** wild Rift Stones (and their waves) take the level of the nearest player within 22 m, and of whoever starts on them. Dungeon copies are at the level of whoever enters, or the party's highest member (`docs/design/social.md`).
+- **Experience by the gap** (`xpFor`, `XP_GAP` in `shared/sim/party.js`), for each player and each party member separately:
+  - A creature more than 5 levels below you gives 15% less for each level further, down to a tenth.
+  - One more than 5 levels above gives no more than a creature 5 above you would, so a low player gains no shortcut from a strong party member pulling creatures far above them.
+  - Within 5 levels, the full amount.
+- **The target bar** colours a creature's level against yours: grey far below, orange 3 or more above, red more than 5 above.
+- **Above level 15** the wilds are easy: the dungeons and Rift Stones are where you fight at your own level, until new areas are added.
 - **Experience from kills was cut by 40% (18 Nov 2026, the user: too much; `KILL_XP` in `shared/sim/common.js`):** every creature gives 60% of what it did, at every level (a level-10 black wolf 117 → 70, a brown bear 260 → 156), so the wolf counts below are now about 1.7 times higher. Quests give about the same share of a level as before, so they matter more.
 - XP needed per level steepens with level (`xpNeed` in `shared/sim.js`, 14 Nov 2026), so high levels take much longer. Black wolves per level (before the 40% cut):
 

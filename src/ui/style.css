@@ -1892,3 +1892,7 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 #pinvite .so-btn { padding: 4px 18px; background: linear-gradient(#3a2e1a, #1e170d); border: 1px solid #6a5430; color: var(--gold2); font: 15px var(--font); cursor: pointer; }
 #chatlog .pchat b { color: #7ac8ff; }
 #chatlog .party { color: #9ad0ff; }
+/* the target's level against yours (fixed zone levels): far below, a few above, far above */
+.hb-target small.lv-low { color: #6f6a60; }
+.hb-target small.lv-hard { color: #e0a040; }
+.hb-target small.lv-skull { color: #ff5040; font-weight: 600; }

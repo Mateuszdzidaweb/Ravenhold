@@ -15,7 +15,7 @@ const ok = (c, what, more = '') => { console.log(`${c ? 'ok  ' : 'FAIL'} ${what}
 { const g = buildGrid('town'), x = BOARD.x, z = BOARD.z + 1.6; ok(walkable(g, x, z) && findPath(g, 2, 4, x, z)?.length > 0, 'the board can be reached from the town square', `stand at ${x}, ${z}`); }
 // the roll at every level
 for (const L of [1, 2, 3, 5, 8, 10, 12, 15, 18, 20]) {
-  // kinds within 3 levels of yours, or, above the wilds' top level, the nearest there are (wild creatures scale to you anyway)
+  // kinds within 3 levels of yours, or, above the wilds' top level, the nearest there are (wild creatures keep their zone levels since 14 Dec 2026: above the top, any of them will do)
   const cs = rollContracts('Check', L, 100), off = k => Math.min(...ENEMY_SPAWNS.filter(s => s.kind === k).map(s => Math.max(0, s.lvl[0] - L, L - s.lvl[1]))), top = Math.min(...Object.keys(CONTRACTS).filter(k => ENEMY_SPAWNS.some(s => s.kind === k)).map(off));
   const fit = c => off(c.k) <= Math.max(3, top + 1);
   const shape = cs.length === 3 && cs.map(c => c.t).join() === 'cull,big,hunt' && cs.every(c => c.title && c.by && c.rw.gold > 0 && c.rw.xp > 0 && c.n >= 1);

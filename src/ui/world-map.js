@@ -390,7 +390,10 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
   const saveF = () => { try { localStorage.setItem('rh-map-filter', JSON.stringify(S.filter)); } catch {} };
   const art = zoneArt;
   const regionAt = (px, pz) => REGIONS.reduce((best, r) => { const d = Math.hypot(px - r.x, pz - r.z) / r.r; return d < best.d ? { r, d } : best; }, { r: null, d: 1.5 }).r;
-  const describe = (z, px, pz) => { if (z !== 'town') return zoneTitle(z); const r = regionAt(px, pz); return r ? `${r.name} · ${WHAT[r.kind]} · your level` : px < 34.5 && Math.abs(pz) < 34.5 ? 'Within the walls of Ravenhold' : 'The wilds'; };
+  // each region's creature levels (fixed zone levels, 14 Dec 2026): the range of the spawn spots nearest it; worked out once
+  const REGION_LV = new Map(); for (const sp of ENEMY_SPAWNS) { const r = regionAt(sp.x, sp.z); if (!r || !sp.lvl) continue; const L = REGION_LV.get(r) || [99, 0]; REGION_LV.set(r, [Math.min(L[0], sp.lvl[0]), Math.max(L[1], sp.lvl[1])]); }
+  const lvText = r => { const L = REGION_LV.get(r); return !L ? '' : L[0] === L[1] ? `level ${L[0]}` : `levels ${L[0]}–${L[1]}`; };
+  const describe = (z, px, pz) => { if (z !== 'town') return zoneTitle(z); const r = regionAt(px, pz); return r ? `${r.name} · ${WHAT[r.kind]}${lvText(r) ? ' · ' + lvText(r) : ''}` : px < 34.5 && Math.abs(pz) < 34.5 ? 'Within the walls of Ravenhold' : 'The wilds'; };
 
   // ---- view transform: world -> screen px (canvas px include the device pixel ratio)
   const B = () => ZONES[zone()].bounds;
@@ -482,7 +485,7 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
       x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
       const fs = Math.max(11, Math.min(22, k / d * 2.5 * Math.sqrt(ZOOMS[S.zoom]) )) * d;
       const text = (s, X, Y, size, col, weight = 700, font = 'Cinzel') => { x.font = `${weight} ${size}px ${font}, Georgia, serif`; x.lineWidth = Math.max(3, size / 3.4); x.strokeStyle = 'rgba(12,8,4,0.92)'; x.strokeText(s, X, Y); x.fillStyle = col; x.fillText(s, X, Y); };
-      for (const r of REGIONS) { const [X, Y] = W2S(r.x + (r.lx || 0), r.z + (r.lz || 0) - 4); text(r.name, X, Y - fs * 0.5, fs, '#f3e6c4'); text(`${WHAT[r.kind].toUpperCase()} · YOUR LEVEL`, X, Y + fs * 0.62, fs * 0.6, '#e2d2a8', 500); }
+      for (const r of REGIONS) { const [X, Y] = W2S(r.x + (r.lx || 0), r.z + (r.lz || 0) - 4); text(r.name, X, Y - fs * 0.5, fs, '#f3e6c4'); text(`${WHAT[r.kind].toUpperCase()}${lvText(r) ? ' · ' + lvText(r).toUpperCase() : ''}`, X, Y + fs * 0.62, fs * 0.6, '#e2d2a8', 500); }
       { const [X, Y] = W2S(0, -26.5); text('Ravenhold', X, Y, fs * 1.15, '#f6e8c4'); }
       if (hasHome(questPlayer())) { const H = HOME_DOOR(), O = HOME_OUT(), [X, Y] = W2S(H.x - O[0] * 4.4, H.z - O[1] * 4.4); text('Your House', X, Y, fs * 0.72, '#f0d08a'); text('STASH', X, Y + fs * 0.6, fs * 0.5, '#e2d2a8', 500); }
       { const [X, Y] = W2S(CAVE.mouth.x, CAVE.mouth.z - 5); text(CAVE.name, X, Y - fs * 0.5, fs, '#f3c8a4'); text('DUNGEON · YOUR LEVEL', X, Y + fs * 0.62, fs * 0.6, '#e2b890', 500); }

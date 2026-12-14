@@ -12,8 +12,12 @@ for (const s of ['power', 'heavy', ...PATH_LEVELS.flatMap(l => Object.values(PAT
   p.mastery = []; // judge the skill on its own, without the element's mastery
   const tmpl = [...sim.ents.values()].find(e => e.kind !== 'player' && !e.def.elite);
   for (const e of sim.ents.values()) if (e.kind !== 'player') sim.ents.delete(e.id);
-  const foes = [0, 1, 2].map(i => { const e = { ...tmpl, id: 'f' + i, hitQ: [], fx: null, path: [] }; Object.assign(e, { x: p.x + 4 + i * 0.9, z: p.z + (i - 1) * 0.9, hp: 20000, maxHp: 20000, aggro: null, atkCd: 99, wanderT: 99, returning: false }); e.home = { x: e.x, z: e.z }; sim.ents.set(e.id, e); return e; });
+  // 4 m off, or within reach of a short sweep round you (Cleave 3 m, Whirlwind 3.6: until 14 Dec 2026 they only seemed to hit,
+  // because the creatures re-scaled to the tester's level and their life with it)
+  const off = S.kind === 'selfAoe' && S.radius < 4 ? S.radius - 1.4 : 4;
+  const foes = [0, 1, 2].map(i => { const e = { ...tmpl, id: 'f' + i, hitQ: [], fx: null, path: [] }; Object.assign(e, { x: p.x + off + i * 0.9, z: p.z + (i - 1) * 0.9, hp: 20000, maxHp: 20000, aggro: null, atkCd: 99, wanderT: 99, returning: false }); e.home = { x: e.x, z: e.z }; sim.ents.set(e.id, e); return e; });
   const aim = aimOf(s), t = foes[0];
+  p.rot = Math.atan2(t.x - p.x, t.z - p.z);   // facing them (Cleave sweeps only in front)
   const msg = aim === 'self' ? { t: 'cast', s } : aim === 'ground' ? { t: 'cast', s, x: t.x, z: t.z } : { t: 'cast', s, id: t.id };
   const x0 = p.x, z0 = p.z, ev = {}; let err = null, buffed = false, statuses = 0;
   try {
