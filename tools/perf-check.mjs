@@ -19,7 +19,7 @@ const BUDGET = {
   gpuAvgMs: 12,        // GPU busy time per frame while playing at 60 fps (how hard the graphics chip works: heat, fans, battery)
   frameMs: 5,          // cost of the heaviest frame (with the shadow redraw) drawn back to back at full speed; 5 ms leaves room
                        // for a GPU three times slower than the M4 Pro to still make 60 fps (16.7 ms)
-  heapMB: 450,         // JavaScript memory
+  heapMB: 450,         // JavaScript memory in use (after a garbage collection; 14 Dec 2026)
   browserMB: 2500,     // all of the test browser's processes
   geoGrowth: 40,       // GPU geometries nothing in the scene uses any more, extra after a minute of play (more means a leak)
   texGrowth: 20,       // textures nothing in the scene uses any more, extra after a minute of play
@@ -64,7 +64,17 @@ await page.evaluate(async cls => {
 }, CLS);
 await page.waitForFunction(() => window.__rh?.me, null, { timeout: 60000 });
 const loadSec = (Date.now() - t0) / 1000;
+// the run starts in town (14 Dec 2026): the guest is saved wherever the last run's minute of play left it, often in the
+// wilds among ~150 creatures, which made the town numbers and the memory peak depend on the run before. On a server with
+// test commands (RAVENHOLD_DEV=1) it's moved to the square; elsewhere the line below says where it started.
+const startAt = await page.evaluate(() => { const me = window.__rh.me; return { x: Math.round(me.x), z: Math.round(me.z), town: me.x < 34.5 && Math.abs(me.z) < 34.5 }; });
+if (!startAt.town) { await page.evaluate(() => window.__rh.net.send({ t: 'dev', c: 'tp', x: 2, z: 6 })); await sleep(3000); }
 await sleep(5000);   // let the town settle (models, shaders)
+// JavaScript memory is read after a forced garbage collection (14 Dec 2026): the raw figure includes what loading left
+// for the collector (models parsed and decoded, about 100 MB just after starting among the wilds' creatures, gone seconds
+// later), so it measured when the collector last ran, not what the game holds. The raw peak is still shown.
+const cdp = await ctx.newCDPSession(page);
+const liveHeap = async () => { await cdp.send('HeapProfiler.collectGarbage'); return page.evaluate(() => Math.round(performance.memory.usedJSHeapSize / 1048576)); };
 
 // GPU time per frame, from timer queries around the frame's render
 const gpu = async (ms = 4000) => page.evaluate(async ms => {
@@ -106,7 +116,7 @@ const snap = () => page.evaluate(() => { const R = window.__rh, m = R.renderer.i
   let sentT = 0, sentG = 0; for (const u of refT.values()) if (u) sentT++; for (const g of refG) if (g._listeners?.dispose?.length) sentG++;
   return { heapMB: Math.round(performance.memory.usedJSHeapSize / 1048576), geos: m.geometries, texs: m.textures, unrefG: m.geometries - sentG, unrefT: m.textures - sentT, ents: R.ents.size, skinned, programs: R.renderer.info.programs.length, objects: objs, lost: window.__perfLost }; });
 
-const town = { gpu: await gpu(), frame: await bench(), ...(await snap()), browserMB: browserMB() };
+const town = { gpu: await gpu(), frame: await bench(), ...(await snap()), browserMB: browserMB() }; town.liveMB = await liveHeap();
 
 // a minute of play: walk out of town and fight whatever is near
 await page.evaluate(() => { const R = window.__rh, pts = [[20, 3], [40, 4], [48, 8], [55, -10], [45, 15], [30, -5], [10, 10]]; let i = 0;
@@ -115,7 +125,7 @@ await page.evaluate(() => { const R = window.__rh, pts = [[20, 3], [40, 4], [48,
     if (foe && Math.hypot(foe.x - me.x, foe.z - me.z) < 14 && me.hp > me.mhp * 0.35) R.net.send({ t: 'attack', id: foe.d.id });
     else { const p = pts[i++ % pts.length]; R.net.send({ t: 'move', x: p[0], z: p[1] }); } }, 2500); });
 const series = [];
-for (let s = 0; s < PLAY; s += 10) { await sleep(10000); series.push({ t: s + 10, ...(await snap()), browserMB: browserMB() }); }
+for (let s = 0; s < PLAY; s += 10) { await sleep(10000); const sn = { t: s + 10, ...(await snap()), browserMB: browserMB() }; sn.liveMB = await liveHeap(); series.push(sn); }
 const fight = { gpu: await gpu(), frame: await bench(), ...(await snap()), browserMB: browserMB() };
 await page.evaluate(() => clearInterval(window.__perfBot));
 clearInterval(guard); await ctx.close();
@@ -128,16 +138,16 @@ const checks = [
   ['No GPU crash (WebGL context lost)', town.lost == null && fight.lost == null, town.lost ?? fight.lost ?? 'none'],
   [`GPU busy per frame at 60 fps, average ≤ ${BUDGET.gpuAvgMs} ms (town / fighting)`, Math.max(town.gpu?.avg ?? 99, fight.gpu?.avg ?? 99) <= BUDGET.gpuAvgMs, `${town.gpu?.avg} / ${fight.gpu?.avg} ms`],
   [`Heaviest frame at full speed ≤ ${BUDGET.frameMs} ms (town / fighting)`, Math.max(town.frame.shadow, fight.frame.shadow) <= BUDGET.frameMs, `${town.frame.shadow} / ${fight.frame.shadow} ms`],
-  [`JavaScript memory ≤ ${BUDGET.heapMB} MB`, Math.max(...series.map(s => s.heapMB), town.heapMB) <= BUDGET.heapMB, `${Math.max(...series.map(s => s.heapMB), town.heapMB)} MB`],
+  [`JavaScript memory ≤ ${BUDGET.heapMB} MB (in use, after garbage collection)`, Math.max(...series.map(s => s.liveMB), town.liveMB) <= BUDGET.heapMB, `${Math.max(...series.map(s => s.liveMB), town.liveMB)} MB (raw peak ${Math.max(...series.map(s => s.heapMB), town.heapMB)} MB)`],
   [`Test browser memory ≤ ${BUDGET.browserMB} MB`, Math.max(...series.map(s => s.browserMB), town.browserMB) <= BUDGET.browserMB, `${Math.max(...series.map(s => s.browserMB), town.browserMB)} MB`],
   [`No geometry leak (geometries nothing uses any more, growth ≤ ${BUDGET.geoGrowth} after warm-up)`, fight.unrefG - warm.unrefG <= BUDGET.geoGrowth, `${warm.unrefG} → ${fight.unrefG} (all geometries ${warm.geos} → ${fight.geos}, creatures in range ${warm.ents} → ${fight.ents})`],
   [`No texture leak (textures nothing uses any more, growth ≤ ${BUDGET.texGrowth} after warm-up)`, fight.unrefT - warm.unrefT <= BUDGET.texGrowth, `${warm.unrefT} → ${fight.unrefT} (all textures ${warm.texs} → ${fight.texs}, skinned figures ${warm.skinned} → ${fight.skinned})`],
   ['No script errors', !errors.length, errors.length ? errors.slice(0, 3).join(' | ') : 'none'],
 ];
-console.log(`\nRavenhold performance check, ${new Date().toISOString().slice(0, 16)}, ${CLS}, ${W}x${H}, loaded in ${loadSec.toFixed(1)} s`);
+console.log(`\nRavenhold performance check, ${new Date().toISOString().slice(0, 16)}, ${CLS}, ${W}x${H}, loaded in ${loadSec.toFixed(1)} s${startAt.town ? '' : `, started outside town at ${startAt.x}, ${startAt.z} (moved to the square)`}`);
 console.log(`town:     frame at full speed ${town.frame.plain} ms (${town.frame.shadow} with shadow redraw); GPU busy at 60 fps ${town.gpu?.avg} ms avg (${town.gpu?.p95} p95), ${town.gpu?.fps} fps, ${town.programs} shaders, ${town.geos} geometries, ${town.texs} textures, ${town.objects} objects`);
 console.log(`fighting: frame at full speed ${fight.frame.plain} ms (${fight.frame.shadow} with shadow redraw); GPU busy at 60 fps ${fight.gpu?.avg} ms avg (${fight.gpu?.p95} p95), ${fight.gpu?.fps} fps`);
-console.log('memory over play (s: JS heap / browser / geometries / textures / creatures in range):', series.map(s => `${s.t}s ${s.heapMB}/${s.browserMB}MB/${s.geos}/${s.texs}/${s.ents}`).join('  '));
+console.log('memory over play (s: JS heap in use / browser / geometries / textures / creatures in range):', series.map(s => `${s.t}s ${s.liveMB}/${s.browserMB}MB/${s.geos}/${s.texs}/${s.ents}`).join('  '));
 let ok = true;
 for (const [name, pass, value] of checks) { console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}: ${value}`); ok &&= pass; }
 console.log(ok ? '\nAll within budget.' : '\nOVER BUDGET: see PERFORMANCE.md before adding this.');
@@ -146,5 +156,5 @@ const out = path.join(ROOT, 'assets/perf'); fs.mkdirSync(out, { recursive: true 
 fs.writeFileSync(path.join(out, 'last.json'), JSON.stringify({ when: new Date().toISOString(), cls: CLS, size: [W, H], loadSec, town, fight, series, checks, ok }, null, 1));
 const hist = path.join(out, 'history.csv');
 if (!fs.existsSync(hist)) fs.writeFileSync(hist, 'when,class,ok,town_gpu_avg_ms,town_gpu_p95_ms,fight_gpu_avg_ms,fight_gpu_p95_ms,town_frame_ms,town_frame_shadow_ms,fight_frame_shadow_ms,heap_mb,browser_mb,geos_start,geos_end,load_s\n');
-fs.appendFileSync(hist, [new Date().toISOString(), CLS, ok, town.gpu?.avg, town.gpu?.p95, fight.gpu?.avg, fight.gpu?.p95, town.frame.plain, town.frame.shadow, fight.frame.shadow, Math.max(...series.map(s => s.heapMB)), Math.max(...series.map(s => s.browserMB)), warm.geos, fight.geos, loadSec.toFixed(1)].join(',') + '\n');
+fs.appendFileSync(hist, [new Date().toISOString(), CLS, ok, town.gpu?.avg, town.gpu?.p95, fight.gpu?.avg, fight.gpu?.p95, town.frame.plain, town.frame.shadow, fight.frame.shadow, Math.max(...series.map(s => s.liveMB)), Math.max(...series.map(s => s.browserMB)), warm.geos, fight.geos, loadSec.toFixed(1)].join(',') + '\n');
 process.exit(ok ? 0 : 1);
