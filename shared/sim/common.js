@@ -154,36 +154,111 @@ export const RIME = { AIM: 0.45, SPEED: 10, RANGE: 11, R: 0.6, BACK: 4.5 };
 // farthest (min: the nearest) it casts from. A player is never caught by two skills within PLAYER_CC... see tickSkill (eskT).
 // on: stun s, frz s, frzChilled (freezes you 1 s if you were chilled already), chill [slow, s], ign / psn (x the blow, burned over
 // 3 s / poisoned over 4 s), knock m. txt: the guide's line
-export const ENEMY_SKILL = {
-  bandit: { n: 'Dirty Kick', sh: 'cone', cd: [9, 13], range: 2.2, w: 0.7, r: 2.6, arc: 0.8, mult: 1.1, on: { knock: 2.5 }, el: 'kick', txt: 'a kick that throws you back' },
-  captain: { n: 'Shield Bash', sh: 'cone', cd: [7, 10], range: 2.4, w: 0.8, r: 2.8, arc: 0.7, mult: 1.4, on: { stun: 1 }, el: 'slam', txt: 'a shield bash that stuns' },
-  goblin: { n: 'Firepot', sh: 'circle', cd: [9, 13], range: 9, w: 1.0, r: 1.8, mult: 0.9, on: { ign: 0.8 }, el: 'fire', txt: 'throws a firepot that sets you burning' },
-  goblin_chief: { n: 'Leaping Smash', sh: 'circle', leap: 1, cd: [8, 11], range: 8, min: 2.5, w: 0.9, r: 2.4, mult: 1.5, on: { knock: 2.5, stun: 0.6 }, el: 'slam', txt: 'leaps onto you, knocking you back and stunning' },
-  skeleton: { n: 'Grasping Hands', sh: 'circle', cd: [10, 14], range: 8, w: 0.9, r: 2, mult: 0.6, on: { chill: [0.5, 2] }, el: 'grasp', txt: 'hands from the ground that slow you' },
-  skeleton_warden: { n: 'Shield Bash', sh: 'cone', cd: [8, 11], range: 2.3, w: 0.75, r: 2.6, arc: 0.7, mult: 1.3, on: { stun: 0.8 }, el: 'slam', txt: 'a shield bash that stuns' },
-  zombie: { n: 'Bile', sh: 'pool', cd: [10, 14], range: 6, w: 0.9, r: 2.2, dur: 4, mult: 0.8, on: { psn: 0.5 }, el: 'poison', txt: 'spews a pool of bile that poisons' },
-  skeleton_archer: { n: 'Pinning Shot', sh: 'passive', txt: 'every third arrow pins you, slowing you' },
-  wraith: { n: 'Chilling Wail', sh: 'ring', cd: [9, 12], range: 3, w: 0.8, r: 3.5, mult: 0.8, on: { chill: [0.45, 2.5] }, el: 'frost', txt: 'a wail that chills everything round it' },
-  skeleton_knight: { n: 'Grave Cleave', sh: 'line', cd: [7, 10], range: 4.5, w: 0.9, len: 5.5, wd: 1.4, mult: 1.7, on: { knock: 2, stun: 1.2 }, el: 'slam', txt: 'a cleave that knocks you back and stuns' },
-  wolf: { n: 'Lunge', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.2, on: {}, el: 'bite', txt: 'lunges at you from a distance' },
-  wolf_black: { n: 'Lunge', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.2, on: {}, el: 'bite', txt: 'lunges at you from a distance' },
-  cave_wolf: { n: 'Lunge', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.2, on: {}, el: 'bite', txt: 'lunges at you from a distance' },
-  dire_wolf: { n: 'Hamstring', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.2, on: { chill: [0.4, 2] }, el: 'bite', txt: 'a lunge that bites at your legs, slowing you' },
-  pack_leader: { n: 'Howl', sh: 'howl', cd: [14, 18], range: 10, w: 0.8, r: 10, dur: 5, atk: 0.65, txt: 'howls: its pack bites faster for a while' },
-  bear: { n: 'Maul', sh: 'cone', cd: [8, 11], range: 2.6, w: 0.8, r: 3, arc: 0.9, mult: 1.2, on: { knock: 3 }, el: 'slam', txt: 'a swipe that throws you back' },
-  bear_black: { n: 'Maul', sh: 'cone', cd: [8, 11], range: 2.6, w: 0.8, r: 3, arc: 0.9, mult: 1.2, on: { knock: 3 }, el: 'slam', txt: 'a swipe that throws you back' },
-  cave_bear: { n: 'Earthshaker', sh: 'ring', cd: [8, 11], range: 3.5, w: 1.0, r: 4, mult: 1.3, on: { stun: 1 }, el: 'slam', txt: 'slams the ground round it, stunning' },
-  blight_wolf: { n: 'Blight Bite', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.1, on: { psn: 0.8 }, el: 'poison', txt: 'a lunging bite that poisons' },
-  frost_wolf: { n: 'Frost Bite', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.1, on: { frzChilled: 1, chill: [0.4, 2] }, el: 'frost', txt: 'a lunging bite that chills, and freezes you if you are chilled already' },
-  ash_bear: { n: 'Ember Breath', sh: 'cone', cd: [8, 11], range: 4, w: 0.9, r: 4.5, arc: 0.5, mult: 1.0, on: { ign: 0.8 }, el: 'fire', txt: 'breathes embers that set you burning' },
-  storm_bear: { n: 'Thunderclap', sh: 'ring', cd: [8, 11], range: 3.5, w: 1.0, r: 4.2, mult: 1.3, on: { stun: 1 }, el: 'storm', txt: 'a clap of thunder round it that stuns' },
-  cultist: { n: 'Firebolt', sh: 'bolt', cd: [6, 9], range: 10, min: 3, w: 0.6, speed: 14, mult: 1.2, on: { ign: 0.7 }, el: 'fire', txt: 'throws a firebolt that sets you burning' },
-  brute: { n: 'Bull Rush', sh: 'lunge', cd: [9, 12], range: 8, min: 3, w: 0.9, len: 7, wd: 1.6, mult: 1.6, on: { knock: 3, stun: 0.8 }, el: 'slam', txt: 'charges, knocking you back and stunning' },
-  shard_golem: { n: 'Shard Burst', sh: 'ring', cd: [8, 11], range: 2.8, w: 0.8, r: 3.2, mult: 0.9, on: { chill: [0.4, 2] }, el: 'frost', txt: 'bursts into ice shards that chill' },
-  ice_golem: { n: 'Frost Stomp', sh: 'ring', cd: [9, 12], range: 3, w: 1.1, r: 3.6, mult: 1.3, on: { frz: 1.2 }, el: 'nova', txt: 'stomps, freezing everything round it' },
-  rime_caster: { n: 'Frost Nova', sh: 'ring', cd: [9, 12], range: 3.2, w: 0.9, r: 3.5, mult: 1.0, on: { frz: 1 }, el: 'nova', txt: 'throws ice shards; up close, a nova that freezes' },
-  pale_cultist: { n: 'Blink Strike', sh: 'lunge', cd: [8, 11], range: 7, min: 2.5, w: 0.6, len: 7, wd: 1.1, mult: 1.2, on: { chill: [0.4, 2] }, el: 'frost', txt: 'darts at you, chilling' },
-  warlord: { n: 'Leap Slam', sh: 'circle', leap: 1, cd: [8, 11], range: 9, min: 2.5, w: 1.0, r: 2.8, mult: 1.6, on: { knock: 2.5, stun: 1 }, el: 'slam', txt: 'leaps onto you, knocking you back and stunning' },
+// shapes: cone, ring (round itself), circle (at your feet; leap: it jumps onto it), pool (lasting ground), line, lunge (it dashes
+// along the line), bolt (a thrown missile), barrage (k circles round you), back (it steps back out of reach when you're close; no
+// hit), howl (its pack swings faster), rage (once, below `below` of its life: faster swings and feet for dur s), passive
+export const ENEMY_SKILL = {   // each kind: its skills, one cast at a time (shared/sim/enemy-skills.js; the second and third added 13 Dec 2026, the user: "add more skills for enemies")
+  bandit: [
+    { n: 'Dirty Kick', sh: 'cone', cd: [9, 13], range: 2.2, w: 0.7, r: 2.6, arc: 0.8, mult: 1.1, on: { knock: 2.5 }, el: 'kick', txt: 'a kick that throws you back' },
+    { n: 'Throwing Knife', sh: 'bolt', cd: [8, 12], range: 9, min: 3.5, w: 0.5, speed: 16, mult: 0.9, on: { chill: [0.3, 1.5] }, el: 'blade', txt: 'throws a knife that slows you' }],
+  captain: [
+    { n: 'Shield Bash', sh: 'cone', cd: [7, 10], range: 2.4, w: 0.8, r: 2.8, arc: 0.7, mult: 1.4, on: { stun: 1 }, el: 'slam', txt: 'a shield bash that stuns' },
+    { n: 'Rallying Cry', sh: 'howl', cd: [14, 18], range: 9, w: 0.7, r: 9, dur: 5, atk: 0.7, txt: 'a battle cry: the band swings faster for a while' },
+    { n: 'Whirling Blade', sh: 'ring', cd: [9, 12], range: 2.6, w: 0.8, r: 3, mult: 1.2, on: { knock: 1.5 }, el: 'slam', txt: 'spins with its blade, throwing back everything round it' }],
+  goblin: [
+    { n: 'Firepot', sh: 'circle', cd: [9, 13], range: 9, w: 1.0, r: 1.8, mult: 0.9, on: { ign: 0.8 }, el: 'fire', txt: 'throws a firepot that sets you burning' },
+    { n: 'Scurry', sh: 'back', cd: [7, 10], range: 2.2, w: 0.15, len: 4.5, txt: 'scurries back out of reach' }],
+  goblin_chief: [
+    { n: 'Leaping Smash', sh: 'circle', leap: 1, cd: [8, 11], range: 8, min: 2.5, w: 0.9, r: 2.4, mult: 1.5, on: { knock: 2.5, stun: 0.6 }, el: 'slam', txt: 'leaps onto you, knocking you back and stunning' },
+    { n: 'Firepot Barrage', sh: 'barrage', cd: [11, 14], range: 10, w: 1.1, r: 1.6, k: 3, spread: 3, mult: 0.9, on: { ign: 0.8 }, el: 'fire', txt: 'hurls three firepots round you' },
+    { n: 'War Frenzy', sh: 'rage', below: 0.5, atk: 0.6, spd: 1.3, dur: 8, w: 0.6, txt: 'below half life, flies into a frenzy: faster blows, faster feet' }],
+  skeleton: [
+    { n: 'Grasping Hands', sh: 'circle', cd: [10, 14], range: 8, w: 0.9, r: 2, mult: 0.6, on: { chill: [0.5, 2] }, el: 'grasp', txt: 'hands from the ground that slow you' },
+    { n: 'Bone Toss', sh: 'bolt', cd: [8, 12], range: 9, min: 3, w: 0.5, speed: 13, mult: 0.9, on: {}, el: 'bone', txt: 'throws a bone at you' }],
+  skeleton_warden: [
+    { n: 'Shield Bash', sh: 'cone', cd: [8, 11], range: 2.3, w: 0.75, r: 2.6, arc: 0.7, mult: 1.3, on: { stun: 0.8 }, el: 'slam', txt: 'a shield bash that stuns' },
+    { n: 'Shield Charge', sh: 'lunge', cd: [10, 13], range: 7, min: 3, w: 0.8, len: 7, wd: 1.5, mult: 1.2, on: { knock: 2 }, el: 'slam', txt: 'charges behind its shield, throwing you back' }],
+  zombie: [
+    { n: 'Bile', sh: 'pool', cd: [10, 14], range: 6, w: 0.9, r: 2.2, dur: 4, mult: 0.8, on: { psn: 0.5 }, el: 'poison', txt: 'spews a pool of bile that poisons' },
+    { n: 'Rotten Grasp', sh: 'line', cd: [10, 14], range: 6, min: 2.5, w: 0.8, len: 6.5, wd: 1.2, mult: 0.7, on: { pull: 1, psn: 0.4 }, el: 'poison', txt: 'reaches out and drags you to it, poisoning' }],
+  skeleton_archer: [
+    { n: 'Pinning Shot', sh: 'passive', txt: 'every third arrow pins you, slowing you' },
+    { n: 'Volley', sh: 'barrage', cd: [10, 14], range: 14, min: 4, w: 1.0, r: 1.5, k: 4, spread: 3.2, mult: 0.8, on: {}, el: 'arrows', txt: 'looses a volley that rains on the ground round you' },
+    { n: 'Leap Back', sh: 'back', cd: [7, 10], range: 2.5, w: 0.15, len: 5, txt: 'leaps back to shoot again' }],
+  wraith: [
+    { n: 'Chilling Wail', sh: 'ring', cd: [9, 12], range: 3, w: 0.8, r: 3.5, mult: 0.8, on: { chill: [0.45, 2.5] }, el: 'frost', txt: 'a wail that chills everything round it' },
+    { n: 'Spectral Rush', sh: 'lunge', cd: [9, 12], range: 7, min: 2.5, w: 0.6, len: 7, wd: 1.2, mult: 1.0, on: { chill: [0.4, 2] }, el: 'frost', txt: 'rushes through you, chilling' }],
+  skeleton_knight: [
+    { n: 'Grave Cleave', sh: 'line', cd: [7, 10], range: 4.5, w: 0.9, len: 5.5, wd: 1.4, mult: 1.7, on: { knock: 2, stun: 1.2 }, el: 'slam', txt: 'a cleave that knocks you back and stuns' },
+    { n: 'Grave Chain', sh: 'line', cd: [10, 13], range: 8, min: 3, w: 0.8, len: 8.5, wd: 1.2, mult: 0.8, on: { pull: 1 }, el: 'grasp', txt: 'throws a chain that drags you to it' },
+    { n: 'Death March', sh: 'rage', below: 0.5, atk: 0.65, spd: 1.25, dur: 8, w: 0.6, txt: 'below half life, it presses on faster and swings harder' }],
+  wolf: [
+    { n: 'Lunge', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.2, on: {}, el: 'bite', txt: 'lunges at you from a distance' },
+    { n: 'Hamstring Snap', sh: 'cone', cd: [9, 13], range: 2, w: 0.5, r: 2.3, arc: 0.6, mult: 0.9, on: { chill: [0.3, 1.5] }, el: 'bite', txt: 'a snap at your legs that slows you' }],
+  wolf_black: [
+    { n: 'Lunge', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.2, on: {}, el: 'bite', txt: 'lunges at you from a distance' },
+    { n: 'Hamstring Snap', sh: 'cone', cd: [9, 13], range: 2, w: 0.5, r: 2.3, arc: 0.6, mult: 0.9, on: { chill: [0.3, 1.5] }, el: 'bite', txt: 'a snap at your legs that slows you' }],
+  cave_wolf: [
+    { n: 'Lunge', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.2, on: {}, el: 'bite', txt: 'lunges at you from a distance' },
+    { n: 'Hamstring Snap', sh: 'cone', cd: [9, 13], range: 2, w: 0.5, r: 2.3, arc: 0.6, mult: 0.9, on: { chill: [0.3, 1.5] }, el: 'bite', txt: 'a snap at your legs that slows you' }],
+  dire_wolf: [
+    { n: 'Hamstring', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.2, on: { chill: [0.4, 2] }, el: 'bite', txt: 'a lunge that bites at your legs, slowing you' },
+    { n: 'Pounce', sh: 'circle', leap: 1, cd: [10, 13], range: 8, min: 3, w: 0.8, r: 2, mult: 1.3, on: { knock: 1.5 }, el: 'slam', txt: 'pounces onto you, knocking you down' }],
+  pack_leader: [
+    { n: 'Howl', sh: 'howl', cd: [14, 18], range: 10, w: 0.8, r: 10, dur: 5, atk: 0.65, txt: 'howls: its pack bites faster for a while' },
+    { n: 'Lunge', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.3, on: {}, el: 'bite', txt: 'lunges at you from a distance' },
+    { n: 'Alpha Fury', sh: 'rage', below: 0.5, atk: 0.6, spd: 1.3, dur: 8, w: 0.6, txt: 'below half life, it fights faster and harder' }],
+  bear: [
+    { n: 'Maul', sh: 'cone', cd: [8, 11], range: 2.6, w: 0.8, r: 3, arc: 0.9, mult: 1.2, on: { knock: 3 }, el: 'slam', txt: 'a swipe that throws you back' },
+    { n: 'Frenzy', sh: 'rage', below: 0.5, atk: 0.65, spd: 1.25, dur: 8, w: 0.6, txt: 'below half life, it flies into a frenzy' }],
+  bear_black: [
+    { n: 'Maul', sh: 'cone', cd: [8, 11], range: 2.6, w: 0.8, r: 3, arc: 0.9, mult: 1.2, on: { knock: 3 }, el: 'slam', txt: 'a swipe that throws you back' },
+    { n: 'Frenzy', sh: 'rage', below: 0.5, atk: 0.65, spd: 1.25, dur: 8, w: 0.6, txt: 'below half life, it flies into a frenzy' }],
+  cave_bear: [
+    { n: 'Earthshaker', sh: 'ring', cd: [8, 11], range: 3.5, w: 1.0, r: 4, mult: 1.3, on: { stun: 1 }, el: 'slam', txt: 'slams the ground round it, stunning' },
+    { n: 'Maul', sh: 'cone', cd: [8, 11], range: 2.6, w: 0.8, r: 3, arc: 0.9, mult: 1.2, on: { knock: 3 }, el: 'slam', txt: 'a swipe that throws you back' },
+    { n: 'Frenzy', sh: 'rage', below: 0.5, atk: 0.65, spd: 1.25, dur: 8, w: 0.6, txt: 'below half life, it flies into a frenzy' }],
+  blight_wolf: [
+    { n: 'Blight Bite', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.1, on: { psn: 0.8 }, el: 'poison', txt: 'a lunging bite that poisons' },
+    { n: 'Plague Cloud', sh: 'pool', cd: [12, 16], range: 5, w: 0.8, r: 2.2, dur: 4, mult: 0.6, on: { psn: 0.5 }, el: 'poison', txt: 'coughs up a cloud of blight that poisons' }],
+  frost_wolf: [
+    { n: 'Frost Bite', sh: 'lunge', cd: [7, 10], range: 6, min: 2.5, w: 0.6, len: 6, wd: 1.2, mult: 1.1, on: { frzChilled: 1, chill: [0.4, 2] }, el: 'frost', txt: 'a lunging bite that chills, and freezes you if you are chilled already' },
+    { n: 'Frost Breath', sh: 'cone', cd: [10, 13], range: 3.5, w: 0.8, r: 4, arc: 0.5, mult: 0.8, on: { chill: [0.4, 2] }, el: 'frost', txt: 'breathes frost that chills' }],
+  ash_bear: [
+    { n: 'Ember Breath', sh: 'cone', cd: [8, 11], range: 4, w: 0.9, r: 4.5, arc: 0.5, mult: 1.0, on: { ign: 0.8 }, el: 'fire', txt: 'breathes embers that set you burning' },
+    { n: 'Molten Ground', sh: 'pool', cd: [12, 16], range: 6, w: 0.9, r: 2.4, dur: 4, mult: 0.6, on: { ign: 0.5 }, el: 'fire', txt: 'cracks the ground into burning embers' },
+    { n: 'Frenzy', sh: 'rage', below: 0.5, atk: 0.65, spd: 1.25, dur: 8, w: 0.6, txt: 'below half life, it flies into a frenzy' }],
+  storm_bear: [
+    { n: 'Thunderclap', sh: 'ring', cd: [8, 11], range: 3.5, w: 1.0, r: 4.2, mult: 1.3, on: { stun: 1 }, el: 'storm', txt: 'a clap of thunder round it that stuns' },
+    { n: 'Lightning Strikes', sh: 'barrage', cd: [11, 14], range: 10, w: 1.1, r: 1.6, k: 3, spread: 3, mult: 1.0, on: { stun: 0.5 }, el: 'storm', txt: 'calls three bolts of lightning round you that stun' },
+    { n: 'Frenzy', sh: 'rage', below: 0.5, atk: 0.65, spd: 1.25, dur: 8, w: 0.6, txt: 'below half life, it flies into a frenzy' }],
+  cultist: [
+    { n: 'Firebolt', sh: 'bolt', cd: [6, 9], range: 10, min: 3, w: 0.6, speed: 14, mult: 1.2, on: { ign: 0.7 }, el: 'fire', txt: 'throws a firebolt that sets you burning' },
+    { n: 'Ring of Fire', sh: 'ring', cd: [10, 13], range: 2.8, w: 0.9, r: 3.2, mult: 0.9, on: { ign: 0.7 }, el: 'fire', txt: 'up close, a ring of fire that sets you burning' },
+    { n: 'Shadow Step', sh: 'back', cd: [8, 11], range: 2.4, w: 0.15, len: 5, txt: 'steps back out of reach' }],
+  brute: [
+    { n: 'Bull Rush', sh: 'lunge', cd: [9, 12], range: 8, min: 3, w: 0.9, len: 7, wd: 1.6, mult: 1.6, on: { knock: 3, stun: 0.8 }, el: 'slam', txt: 'charges, knocking you back and stunning' },
+    { n: 'Ground Slam', sh: 'ring', cd: [9, 12], range: 3, w: 1.0, r: 3.5, mult: 1.3, on: { stun: 0.8 }, el: 'slam', txt: 'slams the ground round it, stunning' },
+    { n: 'Rage', sh: 'rage', below: 0.5, atk: 0.6, spd: 1.3, dur: 8, w: 0.6, txt: 'below half life, it rages: faster blows, faster feet' }],
+  shard_golem: [
+    { n: 'Shard Burst', sh: 'ring', cd: [8, 11], range: 2.8, w: 0.8, r: 3.2, mult: 0.9, on: { chill: [0.4, 2] }, el: 'frost', txt: 'bursts into ice shards that chill' },
+    { n: 'Shard Toss', sh: 'bolt', cd: [9, 13], range: 9, min: 3.5, w: 0.6, speed: 13, mult: 0.9, on: { chill: [0.3, 2] }, el: 'frost', txt: 'throws a shard of ice that chills' }],
+  ice_golem: [
+    { n: 'Frost Stomp', sh: 'ring', cd: [9, 12], range: 3, w: 1.1, r: 3.6, mult: 1.3, on: { frz: 1.2 }, el: 'nova', txt: 'stomps, freezing everything round it' },
+    { n: 'Ice Spikes', sh: 'line', cd: [9, 12], range: 7, min: 2, w: 0.9, len: 8, wd: 1.6, mult: 1.1, on: { chill: [0.45, 2] }, el: 'frost', txt: 'drives a line of ice spikes at you that chill' },
+    { n: 'Avalanche', sh: 'barrage', cd: [13, 17], range: 11, w: 1.2, r: 1.8, k: 4, spread: 3.5, mult: 1.0, on: { frz: 0.8 }, el: 'nova', txt: 'brings down blocks of ice round you that freeze' }],
+  rime_caster: [
+    { n: 'Frost Nova', sh: 'ring', cd: [9, 12], range: 3.2, w: 0.9, r: 3.5, mult: 1.0, on: { frz: 1 }, el: 'nova', txt: 'throws ice shards; up close, a nova that freezes' },
+    { n: 'Hailstorm', sh: 'barrage', cd: [11, 14], range: 12, min: 3, w: 1.1, r: 1.6, k: 4, spread: 3.2, mult: 0.8, on: { chill: [0.4, 2] }, el: 'frost', txt: 'calls hail down round you that chills' },
+    { n: 'Blink', sh: 'back', cd: [8, 11], range: 2.6, w: 0.15, len: 5.5, txt: 'blinks away from you' }],
+  pale_cultist: [
+    { n: 'Blink Strike', sh: 'lunge', cd: [8, 11], range: 7, min: 2.5, w: 0.6, len: 7, wd: 1.1, mult: 1.2, on: { chill: [0.4, 2] }, el: 'frost', txt: 'darts at you, chilling' },
+    { n: 'Frost Bolt', sh: 'bolt', cd: [7, 10], range: 10, min: 3, w: 0.6, speed: 14, mult: 1.0, on: { chill: [0.4, 2] }, el: 'frost', txt: 'throws a bolt of frost that chills' }],
+  warlord: [
+    { n: 'Leap Slam', sh: 'circle', leap: 1, cd: [8, 11], range: 9, min: 2.5, w: 1.0, r: 2.8, mult: 1.6, on: { knock: 2.5, stun: 1 }, el: 'slam', txt: 'leaps onto you, knocking you back and stunning' },
+    { n: 'Whirlwind', sh: 'ring', cd: [9, 12], range: 2.8, w: 0.9, r: 3.4, mult: 1.4, on: { knock: 2 }, el: 'slam', txt: 'whirls its blade, throwing back everything round it' },
+    { n: 'War Cry', sh: 'howl', cd: [16, 20], range: 10, w: 0.8, r: 10, dur: 6, atk: 0.65, txt: 'a war cry: it and its men swing faster for a while' },
+    { n: 'Last Stand', sh: 'rage', below: 0.5, atk: 0.6, spd: 1.3, dur: 8, w: 0.6, txt: 'below half life, it fights faster and harder' }],
 };
 // a creature's stun or freeze on a player (combat.js stun/freeze): at most stun / frz s, then immune s before the next
 export const PLAYER_CC = { stun: 1.2, frz: 1.5, immune: 3 };

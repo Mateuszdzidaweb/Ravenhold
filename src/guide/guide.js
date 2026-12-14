@@ -267,7 +267,7 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
     const where = [...G.map(([n, w, lv]) => `<li><b>${esc(n)}</b>${w ? `: ${esc(w)}` : ''}${lv > 1 ? ` <small>(level ${lv}+)</small>` : ''}</li>`),
       ...(W.length ? [`<li>${W.slice(0, 5).map((n, i) => i ? esc(n) : `<b>${esc(n)}</b>`).join(', ')}${W.length > 5 ? ` and ${W.length - 5} more place${W.length > 6 ? 's' : ''}` : ''}</li>`] : [])].join('');
     return `<article class="gear beast" id="e-${k}"><div class="gi">${img(`/img/bestiary/${k}.webp`)}</div><div class="gb">
-      <h3>${esc(d.name)}</h3><div class="can">${tags(d)}</div>${ENEMY_SKILL[k] ? `<p class="esk"><b>${esc(ENEMY_SKILL[k].n)}</b>: ${esc(ENEMY_SKILL[k].txt)}</p>` : ''}<p class="who">Where to find it</p><ul class="where">${where}</ul></div></article>`; };
+      <h3>${esc(d.name)}</h3><div class="can">${tags(d)}</div>${(ENEMY_SKILL[k] || []).map(K => `<p class="esk"><b>${esc(K.n)}</b>: ${esc(K.txt)}</p>`).join('')}<p class="who">Where to find it</p><ul class="where">${where}</ul></div></article>`; };
   const grp = (title, ks) => ks.length ? `<h3 class="sub">${title}</h3><div class="ggrid">${ks.map(card).join('')}</div>` : '';
   const dgOnly = k => !wild[k] && deep[k], inDg = n => k => dgOnly(k) && deep[k][0][0] === n;
   sec('bestiary', 'Enemies', 'Enemies and where to find them', 'Out in the wilds creatures leave you alone until you strike one; then its pack joins in. They grow to your level, so anywhere is worth a fight. In the dungeons they attack on sight. The first place named is where you find most of them. Each has a skill of its own: a red shape on the ground warns you first, so step or roll out of it. A stun or a freeze lasts a second or so, and you can drink a potion through it.',

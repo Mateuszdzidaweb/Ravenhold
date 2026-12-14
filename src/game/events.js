@@ -238,9 +238,9 @@ export function handleEvent(e) {
       game.snd.ui('quest', { gain: 0.8 }); const w = game.world.glacierObj?.walls.find(q => q.gate.id === e.g); if (w) { game.snd.play('icecrack', { x: w.pts[0][0], z: w.pts[0][1] }, { gain: 1, rate: 0.8, far: 60 }); w.pts.forEach(([x, z], i) => i % 2 || game.fx.shatter(new THREE.Vector3(x, 0, z), 0.9)); } game.shake = 0.35; } break;
     case 'aim': if (v?.zone === game.myZone) { if (!e.a) game.fx.warnLine(e.x, e.z, e.tx, e.tz, e.t); v.c.shoot?.(); } break;   // (e.a: a Bone Archer drawing: no line, it tracks you)   // a Rime Caster about to throw: a red line along the throw
     case 'iceshard': if (v?.zone === game.myZone && e.b === 'fire') { const from = new THREE.Vector3(e.x, 0, e.z); game.fx.fire.run(from, new THREE.Vector3(e.x + e.vx * e.t, 0, e.z + e.vz * e.t), Math.hypot(e.vx, e.vz)); game.snd.play('fire', v, { gain: 0.5, rate: 1.3 }); break; }   // a Hollow Cultist's firebolt (10 Dec 2026): a run of flame along the ground
-    if (v?.zone === game.myZone && !e.b) { const m = e.a ? new THREE.Mesh(game.SHOT.arrowGeo, game.SHOT.arrowMat) : new THREE.Mesh(game.SHOT.geo, game.ICICLE.mat);   // (e.a: a Bone Archer's arrow)
+    if (v?.zone === game.myZone && e.b !== 'fire') { const m = e.a || e.b === 'blade' || e.b === 'bone' ? new THREE.Mesh(game.SHOT.arrowGeo, game.SHOT.arrowMat) : new THREE.Mesh(game.SHOT.geo, game.ICICLE.mat);   // (13 Dec 2026: and a knife, a bone or a frost bolt, as an arrow or an icicle)   // (e.a: a Bone Archer's arrow)
       m.position.set(e.x, 1.25, e.z); m.rotation.y = Math.atan2(e.vx, e.vz); game.scene.add(m); game.SHOT.live.set(e.sid, { m, vx: e.vx, vz: e.vz, t: e.t }); if (e.a) game.snd.play('bow', v, { gain: 0.5, far: 30 }); else game.snd.play('icecast', v, { gain: 0.5, rate: 1.4, far: 30 }); } break;
-    case 'shardend': { if (e.b === 'fire') { game.fx.fire.burst(new THREE.Vector3(e.x, 0, e.z), 1.2); break; } const q = game.SHOT.live.get(e.sid); if (q) { game.scene.remove(q.m); game.SHOT.live.delete(e.sid); if (!e.a) game.fx.iceChips(new THREE.Vector3(e.x, 1.1, e.z), 8); } } break;
+    case 'shardend': { if (e.b === 'fire') { game.fx.fire.burst(new THREE.Vector3(e.x, 0, e.z), 1.2); break; } const q = game.SHOT.live.get(e.sid); if (q) { game.scene.remove(q.m); game.SHOT.live.delete(e.sid); if (!e.a && (!e.b || e.b === 'frost')) game.fx.iceChips(new THREE.Vector3(e.x, 1.1, e.z), 8); } } break;
     case 'icicles': if (v?.zone === game.myZone) { for (const [x, z] of e.pts) { game.fx.warn(x, z, e.r, e.t); game.dropIcicle(x, z, e.t); } game.snd.play('icecast', v, { rate: 0.6, gain: 0.8, far: 40 }); setTimeout(() => game.snd.play('shatter', game.me || v, { gain: 0.9, rate: 0.9 }), e.t * 1000); } break;
     case 'phase': if (v?.zone === game.myZone) { game.shake = 0.5; game.snd.play('roar', v, { rate: 0.55, gain: 1.1, far: 60 });
       if (e.n === 2) { game.toast('His ice armour forms<br><small style="font-size:18px">Lead him past a burning brazier to melt it</small>'); game.log('The Colossus grows a shell of ice. It melts beside the burning braziers in his hall.', 'quest'); }
@@ -262,7 +262,10 @@ export function handleEvent(e) {
     case 'dgclear': if (mine) { game.snd.ui('quest', { gain: 1 }); game.snd.ui('levelup', { rate: 0.8 }); const dn = (game.DGN(game.myZone) || CAVE).name; game.toast(`${e.name} has fallen<br><small style="font-size:18px">${dn} is cleared</small>`); game.log(`<b>${e.name}</b> has fallen. ${dn} is cleared — take its treasure and leave the way you came in.`, 'quest'); } break;
     case 'tele': if (v?.zone === game.myZone) { game.snd.play('roar', v, { rate: 0.7, gain: 1.1 }); game.fx.warn(e.x, e.z, e.r, e.t); v.c.roar?.(); } break;   // the boss's slam: a red circle, get out
     // a creature's own skill (10 Dec 2026; ENEMY_SKILL, shared/sim/enemy-skills.js): its red shape on the ground first...
-    case 'eskill': if (v?.zone === game.myZone) { const L = e.len || 0, sa = Math.sin(e.a), ca = Math.cos(e.a);
+    case 'eskill': if (v?.zone === game.myZone && e.sh === 'back') { game.fx.dustBurst(new THREE.Vector3(e.x, 0, e.z), 0.8); game.snd.play('roll', v, { gain: 0.5 }); break; }   // (13 Dec 2026) a step back out of reach
+      if (v?.zone === game.myZone && e.sh === 'rage') { v.c.roar?.(); game.snd.play('roar', v, { gain: 0.9, rate: 0.85 }); break; }   // a rage starting (it lands as 'rage')
+      if (v?.zone === game.myZone) { const L = e.len || 0, sa = Math.sin(e.a), ca = Math.cos(e.a);
+      if (e.at) for (const [x, z] of e.at) game.fx.warn(x, z, e.r, e.t);   // a barrage: a circle for each
       if (e.sh === 'ring' || e.sh === 'circle' || e.sh === 'pool') game.fx.warn(e.x, e.z, e.r, e.t);
       else if (e.sh === 'cone') game.fx.warnCone(e.x, e.z, e.a, e.r, e.arc, e.t);
       else if (e.sh === 'line' || e.sh === 'lunge') game.fx.warnLine(e.x, e.z, e.x + sa * L, e.z + ca * L, e.t);
@@ -270,7 +273,8 @@ export function handleEvent(e) {
       if (e.sh === 'ring' || e.sh === 'howl') v.c.roar?.(); else setTimeout(() => { if (game.ents.get(e.id) === v && v.d.hp > 0) v.c.swing?.(); }, Math.max(0, e.t * 1000 - 260));   // (still there: a creature gone from view has its animations freed)
       game.snd.play(/bear/.test(v.d.k) ? 'roar' : /wolf/.test(v.d.k) ? 'growl' : 'grunt', v, { gain: 0.6, rate: 0.9 }); } break;
     // ...and then the blow landing (el: what it looks like)
-    case 'eboom': if (v?.zone === game.myZone || !v) { const sa = Math.sin(e.a), ca = Math.cos(e.a), r = e.r || 1.6, L = e.len || r;
+    case 'eboom': if (e.at) { if (v?.zone === game.myZone || !v) e.at.forEach(([x, z], i) => setTimeout(() => handleEvent({ ...e, at: null, sh: 'circle', x, z, quiet: i > 0 }), i * 70)); break; }   // a barrage: each circle lands, a moment apart
+      if (v?.zone === game.myZone || !v) { const sa = Math.sin(e.a), ca = Math.cos(e.a), r = e.r || 1.6, L = e.len || r;
       const at = new THREE.Vector3(e.x, 0, e.z); if (e.sh === 'cone') at.set(e.x + sa * r * 0.55, 0, e.z + ca * r * 0.55); else if (e.sh === 'line' || e.sh === 'lunge') at.set(e.x + sa * L * 0.5, 0, e.z + ca * L * 0.5);
       const far = e.sh === 'cone' ? new THREE.Vector3(e.x + sa * r, 0, e.z + ca * r) : new THREE.Vector3(e.x + sa * L, 0, e.z + ca * L), from = new THREE.Vector3(e.x, 0, e.z);
       const rr = e.sh === 'cone' ? r * 0.55 : e.sh === 'line' || e.sh === 'lunge' ? 1.2 : r;
@@ -281,8 +285,10 @@ export function handleEvent(e) {
       else if (e.el === 'poison') { if (e.sh === 'pool') game.fx.pool(e.x, e.z, r, e.t || 4, 0x6f8a22); else game.fx.aura(at, 0xa6b04a); game.snd.play('poison', at, { gain: 0.6 }); }
       else if (e.el === 'storm') { game.fx.light.glow(e.x, e.z, rr, 0.35); game.fx.shock(at, rr, 0xb8c8ff); game.snd.play('thunder', at, { gain: 0.6, rate: 1.3 }); }
       else if (e.el === 'grasp') { game.fx.shock(at, rr, 0x5a4a6a); game.fx.dustBurst(at, rr * 0.6); game.snd.play('rubble', at, { gain: 0.6 }); }
+      /* a Bone Archer's volley: plain arrows coming down */ else if (e.el === 'arrows') { for (let i = 0; i < 6; i++) { const q = Math.random() * 6.28, d = Math.sqrt(Math.random()) * r, to = new THREE.Vector3(e.x + Math.cos(q) * d, 0.05, e.z + Math.sin(q) * d); game.fx.arrow(to.clone().add(new THREE.Vector3(Math.random() * 2 - 1, 9, Math.random() * 2 - 1)), to, false, 0xd8c8a8, null); } game.fx.dustBurst(at, r * 0.6); if (!e.quiet) game.snd.play('arrow', at, { gain: 0.6 }); }
       else if (e.el === 'bite' && v) { game.fx.slash(game.headPos(v, 0.6), v.rot, 1.6, 0xd8c8a8); game.snd.play('growl', v, { gain: 0.7 }); }
       const me = game.me; if (me && me.zone === game.myZone && Math.hypot(me.x - at.x, me.z - at.z) < rr + 1) game.shake = Math.max(game.shake || 0, e.el === 'slam' || e.el === 'storm' ? 0.3 : 0.15); } break;
+    case 'rage': if (v?.zone === game.myZone) { game.fx.aura(game.headPos(v, 0), 0xd0402a); game.fx.shock(game.headPos(v, 0), 3, 0xd0402a); game.floatText(game.headPos(v, 2.6), 'Enraged', 'crit'); } break;   // a creature's rage (13 Dec 2026)
     case 'howl': if (v?.zone === game.myZone) { v.c.roar?.(); game.snd.play('howl', v, { gain: 0.9 }); game.fx.shock(game.headPos(v, 0), 6, 0x8a7a5a); } break;   // a Pack Leader's howl: its pack swings faster
     case 'candles': if (v?.zone === game.myZone) { for (const [x, z] of e.at) game.fx.warn(x, z, e.r, e.t); game.snd.play('freeze', v, { rate: 0.6, gain: 0.7 }); v.c.roar?.(); } break;   // the Candlewarden lights candles under you: red circles, then they burst
     case 'summon': if (v?.zone === game.myZone && e.w) { game.snd.play('roar', v, { rate: 0.55, gain: 0.9 }); v.c.roar?.(); game.fx.shock(game.headPos(v, 0), 7, 0x7a3aac); break; }   // the Candlewarden calls the dead (wraiths)

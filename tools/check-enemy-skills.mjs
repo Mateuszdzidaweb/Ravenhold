@@ -9,20 +9,30 @@ import { ENEMY_SKILL, PLAYER_CC } from '../shared/sim/common.js';
 let bad = 0;
 const ok = (c, what, more = '') => { console.log(`${c ? 'ok  ' : 'FAIL'} ${what}${more ? '  (' + more + ')' : ''}`); if (!c) bad++; };
 const AT = { x: 132, z: -70 };   // the open ground north of the old graveyard
-function fresh(kind, d, a = 0) {
+// only skill j ready (the others far off), no gap
+const only = (e, j) => { e.sk = { cd: ENEMY_SKILL[e.kind].map((K, i) => i === j ? 0 : 999), cast: null, gap: 0, raged: ENEMY_SKILL[e.kind][j].sh !== 'rage' }; };
+function fresh(kind, d, a = 0, j = 0) {
   const sim = new Sim();
   for (const e of sim.ents.values()) if (e.kind !== 'player' && Math.hypot(e.x - AT.x, e.z - AT.z) < 45) { e.hp = 0; e.respawnT = 1e9; }
   const p = sim.addPlayer('p1', 'Hero', 0, 'archer', null); p.level = 10; sim.recalc(p); p.hp = p.maxHp; Object.assign(p, { zone: 'town', x: AT.x, z: AT.z, path: [] });
   const e = sim.spawnEnemy({ kind, x: AT.x + Math.sin(a) * d, z: AT.z + Math.cos(a) * d, lvl: [10, 10], pack: 'check~' + kind });
-  e.aggro = p.id; e.sk = { cd: 0, cast: null }; return { sim, p, e };
+  e.aggro = p.id; only(e, j); return { sim, p, e };
 }
-const at = K => K.sh === 'lunge' || K.sh === 'bolt' ? Math.max(K.min || 0, 3.5) + 0.3 : K.sh === 'circle' || K.sh === 'pool' ? Math.max(K.min || 0, 3) + 0.2 : K.sh === 'howl' ? 3 : Math.min(K.range - 0.4, 1.8);
-for (const [kind, K] of Object.entries(ENEMY_SKILL)) {
+const at = K => Math.max((K.min || 0) + 0.3, at0(K)), at0 = K => K.sh === 'back' ? 1.4 : K.sh === 'barrage' ? Math.max(K.min || 0, 3) + 0.5 : K.sh === 'line' && K.on?.pull ? Math.max(K.min || 0, 3) + 0.5 : K.sh === 'lunge' || K.sh === 'bolt' ? Math.max(K.min || 0, 3.5) + 0.3 : K.sh === 'circle' || K.sh === 'pool' ? Math.max(K.min || 0, 3) + 0.2 : K.sh === 'howl' ? 3 : Math.min(K.range - 0.4, 1.8);
+for (const [kind, KL] of Object.entries(ENEMY_SKILL)) for (const [j, K] of KL.entries()) {
   if (K.sh === 'passive') continue;
+  if (K.sh === 'rage') {   // a rage: once, below its share of life, it swings and runs faster
+    const { sim, p, e } = fresh(kind, 1.5, 0, j); e.hp = e.maxHp * (K.below - 0.1); let raged = false;
+    for (let i = 0; i < 2 / TICK; i++) { sim.tick(TICK); for (const v of sim.events) if (v.e === 'rage' && v.id === e.id) raged = true; sim.events.length = 0; p.hp = p.maxHp; }
+    ok(raged && e.rageT > 0 && e.atkMul === K.atk, `${kind} (${K.n}): rages below ${K.below * 100}% of its life`, `rageT ${e.rageT?.toFixed(1)}`); continue; }
+  if (K.sh === 'back') {   // a step back: you close in, it gets away
+    const { sim, p, e } = fresh(kind, at(K), 0, j); let went = false, d = 0;
+    for (let i = 0; i < 1.5 / TICK; i++) { sim.tick(TICK); for (const v of sim.events) if (v.e === 'eskill' && v.id === e.id && v.sh === 'back') went = true; sim.events.length = 0; p.hp = p.maxHp; e.atkCd = 9; d = Math.max(d, Math.hypot(e.x - p.x, e.z - p.z)); }
+    ok(went && d > at(K) + 2.5, `${kind} (${K.n}): steps back out of reach`, `now ${d.toFixed(1)} m away`); continue; }
   // 1. standing in it
-  { const { sim, p, e } = fresh(kind, at(K)); let warnT = null, hitT = null, hurtAfterWarn = 0, got = new Set(), knocked = false, i = 0;
+  { const { sim, p, e } = fresh(kind, at(K), 0, j); const d0 = Math.hypot(e.x - p.x, e.z - p.z); let warnT = null, hitT = null, hurtAfterWarn = 0, got = new Set(), knocked = false, i = 0;
     for (; i < 6 / TICK; i++) { const h0 = p.hp; sim.tick(TICK);
-      for (const v of sim.events) { if (v.e === 'eskill' && v.id === e.id && warnT == null) warnT = i; if ((v.e === 'eboom' || v.e === 'howl') && v.id === e.id && hitT == null) hitT = i; if (v.e === 'knock' && v.id === p.id) knocked = true; if (v.e === 'iceshard' && v.id === e.id && v.b && hitT == null) hitT = i; }
+      for (const v of sim.events) { if (v.e === 'eskill' && v.id === e.id && warnT == null) warnT = i; if ((v.e === 'eboom' || v.e === 'howl') && v.id === e.id && hitT == null) hitT = i; if (v.e === 'knock' && v.id === p.id) knocked = true; if (v.e === 'knock' && v.id === p.id && v.pull) got.add('pull'); if (v.e === 'iceshard' && v.id === e.id && v.b && hitT == null) hitT = i; }
       sim.events.length = 0; if (warnT != null && p.hp < h0) hurtAfterWarn++;
       const f = p.fx || {}; if (f.stun > 0) got.add('stun'); if (f.frz > 0) got.add('frz'); if (f.chill) got.add('chill'); if (f.ign) got.add('ign'); if (f.psn) got.add('psn'); if (knocked) got.add('knock');
       p.hp = p.maxHp; if (hitT != null && i > hitT + 1.5 / TICK) break; }
@@ -30,9 +40,9 @@ for (const [kind, K] of Object.entries(ENEMY_SKILL)) {
     if (K.sh === 'howl') ok(warnT != null && hitT > warnT && e.atkMul === K.atk, `${kind} (${K.n}): howls after its warning, and its pack swings faster`, `atkMul ${e.atkMul}`);
     else ok(warnT != null && hitT != null && hitT - warnT >= Math.round(K.w / TICK) - 1 && want.every(k => got.has(k)), `${kind} (${K.n}): warns ${K.w} s ahead, then catches you standing there: ${want.join(', ') || 'a hit'}`, `landed ${hitT == null ? '-' : ((hitT - warnT) * TICK).toFixed(2)} s after the warning; got ${[...got].join(',') || 'nothing'}`);
   }
-  if (K.sh === 'howl') continue;
+  if (K.sh === 'howl' || K.sh === 'barrage') continue;   // (a barrage's other circles fall round you: rolling out of one can roll into another)
   // 2. rolling out at the warning
-  { const { sim, p, e } = fresh(kind, at(K)); let warned = false, hurt = 0, statuses = false;
+  { const { sim, p, e } = fresh(kind, at(K), 0, j); let warned = false, hurt = 0, statuses = false;
     for (let i = 0; i < 4 / TICK; i++) { const h0 = p.hp; sim.tick(TICK);
       for (const v of sim.events) if (v.e === 'eskill' && v.id === e.id && !warned) { warned = true;
         const a = Math.atan2(p.x - e.x, p.z - e.z), side = K.sh === 'lunge' || K.sh === 'line' || K.sh === 'bolt' ? Math.PI / 2 : 0; p.st = p.maxSt; sim.startRoll(p, p.x + Math.sin(a + side) * 4, p.z + Math.cos(a + side) * 4); }
@@ -43,7 +53,7 @@ for (const [kind, K] of Object.entries(ENEMY_SKILL)) {
   }
 }
 // the rules
-{ const { sim, p, e } = fresh('cave_bear', 2); e.sk = null;
+{ const { sim, p, e } = fresh('cave_bear', 2); e.sk = { cd: [999, 999, 999], cast: null, gap: 0, raged: true };
   sim.stun(p, 5, e); ok(p.fx.stun > 0 && p.fx.stun <= PLAYER_CC.stun, `a creature's stun on a player is real and at most ${PLAYER_CC.stun} s`, `${p.fx.stun}`);
   const x0 = p.x; p.st = p.maxSt; sim.startRoll(p, p.x + 5, p.z); sim.tick(TICK); ok(!p.roll && p.state === 'stunned' && p.x === x0, 'stunned: no rolling and no walking');
   for (let i = 0; i < 1.5 / TICK; i++) sim.tick(TICK);
@@ -56,7 +66,7 @@ for (const [kind, K] of Object.entries(ENEMY_SKILL)) {
   sim.freeze(r, 1.2, e); ok(Math.abs(r.fx.frz - 0.6) < 0.01, 'Frost Resistance shortens a freeze', `${r.fx.frz}`);
 }
 // a pack takes turns: two Bone Wardens next to you, only one casts at a time
-{ const { sim, p, e } = fresh('skeleton_warden', 1.6); const e2 = sim.spawnEnemy({ kind: 'skeleton_warden', x: AT.x - 1.6, z: AT.z, lvl: [10, 10], pack: 'check~skeleton_warden' }); e2.aggro = p.id; e2.sk = { cd: 0, cast: null };
+{ const { sim, p, e } = fresh('skeleton_warden', 1.6); const e2 = sim.spawnEnemy({ kind: 'skeleton_warden', x: AT.x - 1.6, z: AT.z, lvl: [10, 10], pack: 'check~skeleton_warden' }); e2.aggro = p.id; only(e2, 0);
   let both = 0; for (let i = 0; i < 3 / TICK; i++) { sim.tick(TICK); sim.events.length = 0; p.hp = p.maxHp; if (e.sk?.cast && e2.sk?.cast) both++; }
   ok(both === 0, 'two creatures never cast at the same player at once');
 }

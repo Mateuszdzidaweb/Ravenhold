@@ -7,6 +7,7 @@ import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { THEME } from '../theme.js';
 
 const GradeShader = {
@@ -126,15 +127,20 @@ export function makePost(renderer, scene, camera) {
   // misjudged dark edges against bright snow and left a dotted, jagged dark fringe round them
   composer.addPass(new OutputPass());
   let smaa = null; if (THEME.aa) { smaa = new SMAAPass(size.x * pr, size.y * pr); composer.addPass(smaa); }
+  // Balanced's lighter edge smoothing (14 Dec 2026): FXAA, one pass where SMAA takes three; a touch softer on fine lines
+  let fxaa = null; if (THEME.aa) { fxaa = new ShaderPass(FXAAShader); fxaa.enabled = false; fxaa.uniforms.resolution.value.set(1 / (size.x * pr), 1 / (size.y * pr)); composer.addPass(fxaa); }
+  let aoLite = null;
   return {
     composer, ao, bloom, grade,
-    // the graphics setting (src/main.js GFX): ambient occlusion every frame (1), every other (0.5) or off (0); edge smoothing on or off
-    setQuality(q) { ao.enabled = q.ao > 0; ao.halfRate = q.ao > 0 && q.ao < 1; if (smaa) smaa.enabled = !!q.aa; },
+    // the graphics setting (src/main.js GFX): ambient occlusion every frame (1), every other (0.5) or off (0), and with
+    // fewer samples (`aoLite`, 14 Dec 2026: 8 and 8 instead of 12 and 16); edge smoothing SMAA (true), FXAA ('fx') or off
+    setQuality(q) { ao.enabled = q.ao > 0; ao.halfRate = q.ao > 0 && q.ao < 1; if (smaa) smaa.enabled = q.aa === true; if (fxaa) fxaa.enabled = q.aa === 'fx';
+      const lite = !!q.aoLite; if (lite !== aoLite) { aoLite = lite; ao.updateGtaoMaterial({ samples: lite ? 8 : 12 }); ao.updatePdMaterial({ samples: lite ? 8 : 16 }); } },
     // the composer keeps its own pixel ratio, taken from the renderer once when it was made: without passing the new one on,
     // a window made bigger after loading (maximised, full screen on a big monitor) kept a canvas capped by the preset but
     // drew every pass at the old ratio of the new size (19 Nov 2026: 4200×2362 buffers for a 1977×1112 canvas on a 6K
     // screen, 16 ms a frame instead of 5.6), and a preset changed in play didn't change the passes' resolution
-    setSize(w, h) { const p = renderer.getPixelRatio(); if (composer._pixelRatio !== p) composer.setPixelRatio(p); composer.setSize(w, h); grade.uniforms.uTexel.value.set(1 / (w * p), 1 / (h * p)); },
+    setSize(w, h) { const p = renderer.getPixelRatio(); if (composer._pixelRatio !== p) composer.setPixelRatio(p); composer.setSize(w, h); grade.uniforms.uTexel.value.set(1 / (w * p), 1 / (h * p)); fxaa?.uniforms.resolution.value.set(1 / (w * p), 1 / (h * p)); },
     render() { composer.render(); },
   };
 }

@@ -19,6 +19,7 @@ import { makeLoadingScreen } from './ui/loading-screen.js';
 import { makeTownPortals } from './render/town-portal.js';
 import { makeChest, chestBurst, setChestFx, chestWarmup } from './render/chests.js';
 import { makeSound } from './audio/sound.js';
+import { makeGpuScale } from './render/gpu-scale.js';
 import { makePost } from './render/post.js';
 import { connect } from './net.js';
 import { ZONES, NPCS, BUILDINGS, WALLS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, questTargets } from '../shared/world.js';
@@ -174,10 +175,11 @@ canvas.addEventListener('webglcontextrestored', () => { const d = document.getEl
 // hot; 2160x1350 to 1918x1198 at a 1440x900 window, 4.48 to 3.71 ms a frame, and at that pixel density it looks the same). Balanced (the default) draws up to 2.2 million pixels (1.25x) and works out the ambient
 // occlusion every other frame, and draws 30 frames a second while things are calm (see `calm` below). Battery saver: 30 frames a second, up to 1.4 million pixels (1x), no ambient occlusion
 // or edge smoothing. Measured in PERFORMANCE.md.
-const GFX = { high: { fps: 60, px: 3.2e6, rpx: 2.3e6, pr: 1.5, ao: 1, aa: true }, balanced: { fps: 60, px: 2.2e6, pr: 1.25, ao: 0.5, aa: true, calm30: true }, battery: { fps: 30, px: 1.4e6, pr: 1.0, ao: 0, aa: false } };
+const GFX = { high: { fps: 60, px: 3.2e6, rpx: 2.3e6, pr: 1.5, ao: 1, aa: true }, balanced: { fps: 60, px: 2.2e6, pr: 1.25, ao: 0.5, aoLite: true, aa: 'fx', calm30: true, dyn: { gpu: 7, min: 0.7 } }, battery: { fps: 30, px: 1.4e6, pr: 1.0, ao: 0, aa: false, dyn: { gpu: 6, min: 0.6 } } };   // dyn: automatic resolution (src/render/gpu-scale.js, 14 Dec 2026)
 let gfxKey = 'balanced'; try { const k = localStorage.getItem('rh-gfx'); if (GFX[k]) gfxKey = k; } catch {}
 let gfx = GFX[gfxKey];
-const pixelRatio = () => Math.min(devicePixelRatio, gfx.pr, Math.sqrt(((devicePixelRatio > 1.5 && gfx.rpx) || gfx.px) / (innerWidth * innerHeight)));   // the preset's cap (High: at most ~3.2 million pixels, 2.3 on Retina (rpx), was 4.2: Retina screens otherwise keep the GPU flat out)
+const gpuScale = makeGpuScale(renderer);
+const pixelRatio = () => Math.min(devicePixelRatio, gfx.pr, Math.sqrt(((devicePixelRatio > 1.5 && gfx.rpx) || gfx.px) / (innerWidth * innerHeight))) * (gfx.dyn ? gpuScale.k : 1);   // the preset's cap (High: at most ~3.2 million pixels, 2.3 on Retina (rpx), was 4.2: Retina screens otherwise keep the GPU flat out)
 renderer.setPixelRatio(pixelRatio());
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -264,7 +266,32 @@ async function ensureDungeon(key) { if (world.dg[key]) return world.dg[key];
   world.dg[key] = g; if (key === 'cave') world.cave = g; if (o.glacierObj) world.glacierObj = o.glacierObj; scene.add(g);
   (scene.userData.noAO ||= []).push(...(o.noAO || []));
   if (D.theme !== 'ice') emitters.push({ type: 'motes', zone: key, pos: motes.pos, rate: 9 });   // dust drifting in the torchlight round the hero
+  if (o.glacierObj && ui.state.me?.dg?.dk === 'glacier') { o.glacierObj.set(ui.state.me.dg, true); glacierFresh = false; }   // the run's state as it is now (rebuilt after an unload, or built after the state came)
   return g; }
+// a dungeon left alone for 2 minutes is taken down (14 Dec 2026, the fans and the browser's memory): its scene, its
+// emitters, pick targets and AO exclusions, and the GPU copies of the geometry, materials, textures and lights only it
+// used (whatever the town or anything else still shows is kept). Going back in builds it again behind the loading screen
+// (about a second). Measured in PERFORMANCE.md.
+const dgLeftAt = {};
+function unloadDungeon(key) {
+  const g = world.dg[key]; if (!g) return;
+  const mine = new Set(); g.traverse(o => mine.add(o));
+  scene.remove(g); delete world.dg[key]; delete dgLeftAt[key]; if (world.cave === g) world.cave = null; if (DUNGEONS[key].theme === 'ice') world.glacierObj = null;
+  const keep = a => a.filter(o => !mine.has(o));
+  if (scene.userData.noAO) scene.userData.noAO = keep(scene.userData.noAO);
+  { const left = keep(world.pickables); world.pickables.length = 0; world.pickables.push(...left); }
+  for (let i = emitters.length - 1; i >= 0; i--) if (emitters[i].zone === key) emitters.splice(i, 1);
+  const used = new Set(), texOf = m => Object.values(m).filter(v => v?.isTexture);
+  scene.traverse(o => { if (o.geometry) used.add(o.geometry); for (const m of [].concat(o.material || [])) { used.add(m); texOf(m).forEach(t => used.add(t)); } });
+  const gone = new Set();
+  for (const o of mine) { if (o.isLight) o.dispose?.(); if (o.isInstancedMesh) o.dispose();
+    if (o.geometry && !used.has(o.geometry)) gone.add(o.geometry);
+    for (const m of [].concat(o.material || [])) if (!used.has(m)) { gone.add(m); texOf(m).forEach(t => { if (!used.has(t)) gone.add(t); }); } }
+  for (const x of gone) x.dispose();
+}
+setInterval(() => { const now = performance.now(); for (const k of Object.keys(world.dg)) {
+  if (k === myZone || caveWait) { delete dgLeftAt[k]; continue; }
+  if (!dgLeftAt[k]) dgLeftAt[k] = now; else if (now - dgLeftAt[k] > 120000) unloadDungeon(k); } }, 10000);
 // walking up to a dungeon's mouth fetches its code (checked every 2 s; nothing once both are here)
 setInterval(() => { if (!me || myZone !== 'town' || (dgCode.ice && dgCode.cave)) return; for (const D of Object.values(DUNGEONS)) if (Math.hypot(me.x - D.mouth.x, me.z - D.mouth.z) < 30) dungeonCode(D.theme); }, 2000);
 const DGN = z => DUNGEONS[z] || null;
@@ -317,7 +344,7 @@ const post = makePost(renderer, scene, camera);
 post.setQuality(gfx);
 let fxOn = true;
 // a preset picked in the Help menu (src/ui/game-ui.js): the resolution, the effects and the frame rate change at once
-addEventListener('rh-gfx', e => { if (!GFX[e.detail]) return; gfxKey = e.detail; gfx = GFX[gfxKey]; try { localStorage.setItem('rh-gfx', gfxKey); } catch {}
+addEventListener('rh-gfx', e => { if (!GFX[e.detail]) return; gfxKey = e.detail; gfx = GFX[gfxKey]; gpuScale.reset(); try { localStorage.setItem('rh-gfx', gfxKey); } catch {}
   renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); post.setQuality(gfx); });
 
 // lights
@@ -872,8 +899,10 @@ renderer.shadowMap.autoUpdate = false;
 // Balanced (16 Nov 2026): 30 frames a second while it's calm: a window open (the bag, skills, the map, the journal), or the
 // hero standing still for 1.5 s with no creature within 20 m and no input. Any click, key, wheel or mouse move, or the
 // hero moving, brings 60 back on the next frame. Checked four times a second.
-let calm = false, calmAt = 0, heroAt = [NaN, NaN], heroMovedAt = 0, inputAt = 0;
-for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(ev, () => { inputAt = performance.now(); if (calm) { calm = false; calmAt = inputAt; } }, { passive: true, capture: true });
+// Also (14 Dec 2026, the fans again) inside the town walls with no fight within 20 m, walking or not: the town is where you
+// shop, talk and walk, and input doesn't break that kind of calm (`calmTown`), or every mouse move would bring 60 back.
+let calm = false, calmTown = false, calmAt = 0, heroAt = [NaN, NaN], heroMovedAt = 0, inputAt = 0;
+for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(ev, () => { inputAt = performance.now(); if (calm && !calmTown) { calm = false; calmAt = inputAt; } }, { passive: true, capture: true });
 function checkCalm(now) {
   calmAt = now; const me = ents.get(myId); if (!me) { calm = false; return; }
   if (Math.hypot(me.x - heroAt[0], me.z - heroAt[1]) > 0.05 || !(heroAt[0] === heroAt[0])) { heroAt = [me.x, me.z]; heroMovedAt = now; }
@@ -881,7 +910,8 @@ function checkCalm(now) {
   // until attacked, so a calm pack wandering 15 m off kept the town gate at 60 for nothing; one that turns on you is
   // fighting by the next check (a quarter of a second)
   let foe = false; for (const v of ents.values()) if (v !== me && v.d?.k !== 'player' && v.d?.hp > 0 && v.d.fg && v.zone === me.zone && Math.abs(v.x - me.x) < 20 && Math.abs(v.z - me.z) < 20 && Math.hypot(v.x - me.x, v.z - me.z) < 20) { foe = true; break; }
-  calm = ui.isOpen() || worldMap.isOpen() || journal.isOpen() || (!foe && now - heroMovedAt > 1500 && now - inputAt > 1500);
+  calmTown = !foe && inTownWalls();
+  calm = calmTown || ui.isOpen() || worldMap.isOpen() || journal.isOpen() || (!foe && now - heroMovedAt > 1500 && now - inputAt > 1500);
 }
 // the window not in focus (another app in front, the game on a second screen): 20 frames a second, and 10 after 3 s of
 // that (19 Nov 2026): nobody's playing, and 20 cost about half of what playing does
@@ -956,7 +986,10 @@ function frame(now = performance.now()) {
     else if (v.emb) { emitters.splice(emitters.indexOf(v.emb), 1); v.emb = null; }
     if (v.c.bowFx && v.d.hp > 0 && v.zone === myZone) { if (!v.bemb) { v.bemb = { type: 'ember', zone: myZone, pos: v.c.bowPos, rate: 3, r: 0.15, col: v.c.bowFx }; emitters.push(v.bemb); } v.bemb.zone = myZone; v.bemb.col = v.c.bowFx; }   // a Legendary bow's own particles (bow-look.js)
     else if (v.bemb) { emitters.splice(emitters.indexOf(v.bemb), 1); v.bemb = null; }
-    if (!frozen && v.c.root.visible) v.c.update(stop ? 0 : dt, v.d.hp > 0 ? (v.d.st === 'run' || v.d.st === 'walk' ? Math.max(sp, 0.5) : sp * 0.3) : 0, v.d.st === 'fight');
+    // creatures more than 15 m from the camera's focus animate every other frame, with twice the step (14 Dec 2026: the wilds
+    // hold ~50 on screen at once; at that distance 30 poses a second look the same); the player's own and other players every frame
+    let adt = stop ? 0 : dt; if (v.d.k !== 'player' && (v.x - camTarget.x) ** 2 + (v.z - camTarget.z) ** 2 > 225) { v.animAcc = (v.animAcc || 0) + adt; adt = (frameNo + (v.animPar ??= (Math.random() * 2) | 0)) & 1 ? -1 : v.animAcc; if (adt >= 0) v.animAcc = 0; } else v.animAcc = 0;
+    if (!frozen && v.c.root.visible && adt >= 0) v.c.update(adt, v.d.hp > 0 ? (v.d.st === 'run' || v.d.st === 'walk' ? Math.max(sp, 0.5) : sp * 0.3) : 0, v.d.st === 'fight');
     if (frozen && !v.ice) { // sized from the creature's body (BODY): a wolf is low, a man tall and narrow
       if (DARK) v.ice = fx.frost.encase(br, bh);   // a block of ice with crystals jutting out of it (frost.js)
       else { const k = 1 / 0.7; v.ice = new THREE.Mesh(ICE_GEO, ICE_MAT); v.ice.userData.sharedMat = true; v.ice.scale.set(br * 1.2 * k, bh * 0.58 * k, br * 1.2 * k); v.ice.position.y = bh * 0.5; } // ICE_GEO has a radius of 0.7
@@ -1057,7 +1090,8 @@ function frame(now = performance.now()) {
   if (SHOT.live.size) tickShots(dt);
   post.grade.uniforms.uTime.value = time % 10;
   scene.updateMatrixWorld();   // once a frame (scene.matrixWorldAutoUpdate is off: see `actors`)
-  if (fxOn) post.render(); else renderer.render(scene, camera);
+  const gq = gpuScale.begin(); if (fxOn) post.render(); else renderer.render(scene, camera); gpuScale.end(gq);
+  if (gpuScale.poll(now, gfx.dyn)) { renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); }   // automatic resolution (gpu-scale.js)
   frames++; fpsT += dt; if (fpsT > 0.5) { $('fps').textContent = Math.round(frames / fpsT); frames = 0; fpsT = 0; }
   requestAnimationFrame(frame);
 }
@@ -1086,4 +1120,4 @@ gameReady = true; loadMsg = ''; landing.refresh();
 setTimeout(() => { preloadItemModels(MODEL_BASES.flatMap(b => [0, 1, 2].map(v => [b, v]))); preloadArmour([0, 1, 2]); }, 1500); // higher armour tiers load when first worn or dropped
 requestAnimationFrame(frame);
 // debug handle
-window.__rh = { THREE, fx, folk, farmFolk, wildlife, npcModels, snd, CAM_DIR, world, ents, lootViews, camera, scene, MODELS, cachedItemModels, get quests() { const m = meQ(); return Object.fromEntries(ACT1.map(id => [id, questState(m, id)])); }, ui, VENDORS, post, renderer, modelCharacter, get me() { return me; }, get net() { return net; }, setZoom(z) { zoomT = z; } };
+window.__rh = { gpuScale, unloadDungeon, THREE, fx, folk, farmFolk, wildlife, npcModels, snd, CAM_DIR, world, ents, lootViews, camera, scene, MODELS, cachedItemModels, get quests() { const m = meQ(); return Object.fromEntries(ACT1.map(id => [id, questState(m, id)])); }, ui, VENDORS, post, renderer, modelCharacter, get me() { return me; }, get net() { return net; }, setZoom(z) { zoomT = z; } };

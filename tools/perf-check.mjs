@@ -69,6 +69,10 @@ await sleep(5000);   // let the town settle (models, shaders)
 // GPU time per frame, from timer queries around the frame's render
 const gpu = async (ms = 4000) => page.evaluate(async ms => {
   const R = window.__rh, gl = R.renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); if (!ext) return null;
+  if (R.gpuScale) {   // the game times its own frames for the automatic resolution (src/render/gpu-scale.js): read those (every 4th frame)
+    R.gpuScale.log = [];
+    await new Promise(r => setTimeout(r, ms)); const t = R.gpuScale.log.sort((a, b) => a - b); R.gpuScale.log = null; if (!t.length) return null; const avg = t.reduce((a, b) => a + b, 0) / t.length;
+    return { avg: +avg.toFixed(2), median: +t[t.length >> 1].toFixed(2), p95: +t[Math.floor(t.length * 0.95)].toFixed(2), fps: +(t.length * 4 / (ms / 1000)).toFixed(0), scale: R.gpuScale.k }; }
   const post = R.post, orig = post.render.bind(post), q = [];
   post.render = () => { const qq = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, qq); orig(); gl.endQuery(ext.TIME_ELAPSED_EXT); q.push(qq); };
   await new Promise(r => setTimeout(r, ms)); post.render = orig; await new Promise(r => setTimeout(r, 150));

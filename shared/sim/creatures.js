@@ -66,7 +66,7 @@ export class CreaturesPart {
   resetEnemy(e) {
     const d = ENEMY[e.kind], s = e.spawn, lvl = Math.round(rnd(s.lvl[0], s.lvl[1]));
     Object.assign(e, { name: d.name, x: s.x, z: s.z, rot: Math.random() * 6.28, maxHp: 0, path: [], state: 'idle', atkCd: 0, aggro: null,
-      wanderT: rnd(1, 5), respawnT: 0, speed: d.speed, def: d, returning: false, slowT: 0, roarT: 0, fx: null, scaleT: 0, sk: null, bs: null, howlT: 0, atkMul: null });   // (sk, bs: its skill and its boss fight start afresh when it comes back)
+      wanderT: rnd(1, 5), respawnT: 0, speed: d.speed, def: d, returning: false, slowT: 0, roarT: 0, fx: null, scaleT: 0, sk: null, bs: null, howlT: 0, atkMul: null, rageT: 0 });   // (sk, bs: its skill and its boss fight start afresh when it comes back)
     this.setLevel(e, lvl); if (e.huntName) e.name = e.huntName;   // a hunted creature keeps its name when it comes back (shared/sim/bounty.js)
   }
   // a creature's level and everything that follows from it; its life keeps the same share of the new maximum

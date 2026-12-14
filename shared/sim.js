@@ -325,7 +325,8 @@ export class Sim {
     }
     if (e.temp && !e.aggro && (e.idleT = (e.idleT || 0) + dt) > RIFT.fade) { this.ents.delete(e.id); return; } else if (e.aggro) e.idleT = 0;   // a wave creature left alone goes back into the rift
     const slow = this.slowOf(e); e.atkCd = Math.max(0, e.atkCd - dt * (1 - slow));
-    if (e.howlT > 0 && (e.howlT -= dt) <= 0) e.atkMul = null;   // a Pack Leader's howl wearing off (enemy-skills.js)
+    if (e.howlT > 0 && (e.howlT -= dt) <= 0) e.atkMul = null;
+    if (e.rageT > 0 && (e.rageT -= dt) <= 0) e.rageSpd = 0;   // a rage wearing off (enemy-skills.js)   // a Pack Leader's howl wearing off (enemy-skills.js)
     if (e.pull) { const P = e.pull, k = Math.min(1, dt / P.t); e.x += (P.x - e.x) * k; e.z += (P.z - e.z) * k; if ((P.t -= dt) <= 0) e.pull = null; return; }   // dragged in by a Vortex gem's Frost Nova (combat.js vortex): slides to its spot, then goes on
     if (e.fx?.frz > 0 || e.fx?.stun > 0) { if (e.sk?.cast && !e.sk.cast.go) e.sk.cast = null; e.state = e.fx.frz > 0 ? 'frozen' : 'stunned'; return; }   // (stunned or frozen mid-skill: the skill is broken off) // frozen solid, or stunned (the warrior): no moving, no swinging
     const d = e.def;
@@ -358,7 +359,7 @@ export class Sim {
       } else {
         e.repathT = (e.repathT || 0) - dt;
         if (e.repathT <= 0 || !e.path.length) { this.pathTo(e, t.x, t.z); e.repathT = 0.4; }
-        moving = this.stepPath(e, d.speed * FIGHT.speed * (1 - slow), dt);
+        moving = this.stepPath(e, d.speed * FIGHT.speed * (1 - slow) * (e.rageT > 0 ? e.rageSpd : 1), dt);
       }
     } else if (e.returning) {
       e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.25 * dt);

@@ -138,6 +138,44 @@ Every kind has one skill of its own (`ENEMY_SKILL` in `shared/sim/common.js`, ca
 | Ice Golem, Rime Caster | Frost Stomp, Frost Nova (ring) | freezes 1.2 s / 1 s (the Caster up close; it still backs off when the nova isn't ready) |
 | Pale Cultist | Blink Strike (lunge) | chills |
 
+**More skills (13 Dec 2026, the user: "add more skills for enemies to make the battles and enemies more interesting").** Each kind now has two or three; elites and the tougher kinds three. Every skill keeps its own cooldown; a creature casts one at a time, at least 2.5 s apart, picking at random among those ready and in range (a rage the moment it's due). Five new kinds of skill:
+- **Barrage:** several red circles round you (the first on you), landing a moment apart. Rolling out of one can roll you into another.
+- **Hook / chain** (a line): drags you to stand in front of it. Wardenstride and Immovable stop it, as they stop knockbacks.
+- **Step back:** a caster or archer you've closed on dashes 4.5–5.5 m away, with no hit; it has no red warning.
+- **Rage:** once, below half its life: it swings faster (×0.6–0.65 between swings) and moves faster (×1.25–1.3) for 8 s. "Enraged" floats over it.
+- **Thrown missiles** for more kinds: a knife, a bone, a shard or a frost bolt (seen as an arrow or an icicle).
+
+| Creature | New skills |
+|---|---|
+| Bandit | Throwing Knife (slows) |
+| Bandit Captain | Rallying Cry (the band swings faster), Whirling Blade (ring, throws you back) |
+| Goblin | Scurry (steps back) |
+| Goblin Boss | Firepot Barrage (3 circles, burning), War Frenzy (rage) |
+| Restless Dead | Bone Toss |
+| Bone Warden | Shield Charge (lunge, throws you back) |
+| Rotting Dead | Rotten Grasp (drags you in, poisons) |
+| Bone Archer | Volley (4 circles), Leap Back |
+| Hollow Wraith | Spectral Rush (lunge, chills) |
+| Grave Knight | Grave Chain (drags you in), Death March (rage) |
+| Grey, Black and Cave Wolf | Hamstring Snap (fan, slows) |
+| Dire Wolf | Pounce (leaps onto you, knocks back) |
+| Pack Leader | Lunge, Alpha Fury (rage) |
+| Brown and Black Bear | Frenzy (rage) |
+| Cave Bear | Maul, Frenzy |
+| Blighted Wolf | Plague Cloud (a pool, poisons) |
+| Frostfang Wolf | Frost Breath (fan, chills) |
+| Ashen Bear | Molten Ground (a pool, burns), Frenzy |
+| Stormhide Bear | Lightning Strikes (3 circles, stun 0.5 s), Frenzy |
+| Hollow Cultist | Ring of Fire (up close), Shadow Step (steps back) |
+| Hollow Brute | Ground Slam (ring, stuns), Rage |
+| Shard Golem | Shard Toss (chills) |
+| Ice Golem | Ice Spikes (line, chills), Avalanche (4 circles, freeze 0.8 s) |
+| Rime Caster | Hailstorm (4 circles, chills), Blink (steps back) |
+| Pale Cultist | Frost Bolt (chills) |
+| Warlord Brannoc | Whirlwind (ring), War Cry (his men swing faster), Last Stand (rage) |
+
+`npm run check:enemies` tries every skill of every kind (128 checks).
+
 **Bosses** keep their own fights, and their blows now do more:
 - The Hollow King's slam stuns 0.8 s, and his charge throws you aside.
 - The Candlewarden's candles set you burning.

@@ -52,10 +52,12 @@ function fight(lvl, kite, setup) {
 const only = (sim, D, keep) => { const kept = []; for (const e of [...sim.ents.values()]) if (e.dg === D.id && e.kind !== 'player') { if (keep(e)) kept.push(e); else sim.ents.delete(e.id); } return kept; };
 const stand = (p, x, z) => Object.assign(p, { x, z, path: [] });
 // the fights: each area's pack (the archer at its edge, nearest the way in), each guardian, the Colossus
+const mid = id => { const q = GLACIER.packs.filter(P => P.pack === id).flatMap(P => P.pts); return { x: q.reduce((a, v) => a + v[0], 0) / q.length, z: q.reduce((a, v) => a + v[1], 0) / q.length, r: 5, tunnel: true }; };   // (the tunnels' wolf packs, 13 Dec 2026, are in no named place)
 const FIGHTS = [
   ...Object.keys(Object.fromEntries(GLACIER.packs.map(P => [P.pack, 1]))).map(id => [id, (sim, p, D) => {
-    const r = glacierPlace(id), k = only(sim, D, e => e.spawn?.pack === id + '~' + D.id), a = Math.atan2(r.x - 800, r.z - 6);
-    stand(p, r.x - Math.sin(a) * (r.r + 1), r.z - Math.cos(a) * (r.r + 1)); return k; }]),
+    const r = glacierPlace(id) || mid(id), k = only(sim, D, e => e.spawn?.pack === id + '~' + D.id), a = Math.atan2(r.x - 800, r.z - 6);
+    const b = r.tunnel ? [a, a + 1.57, a - 1.57, a + 3.14].find(b => GLACIER.inside(r.x - Math.sin(b) * 6, r.z - Math.cos(b) * 6, 0.8)) ?? a : a;   // (in a tunnel: along it)
+    stand(p, r.x - Math.sin(b) * (r.r + 1), r.z - Math.cos(b) * (r.r + 1)); return k; }]),
   ...GLACIER.minis.map(M => [M.id, (sim, p, D) => { const k = only(sim, D, e => e.mini === M.id || e.kind === 'crystal_pillar'); stand(p, M.x + (M.id === 'warden' ? 4 : 0), M.z + (M.id === 'matron' ? 9 : M.id === 'herald' ? -7 : 0)); return k; }]),
   ['colossus', (sim, p, D) => { const k = only(sim, D, e => e.kind === 'frost_colossus'); stand(p, GLACIER.boss.x - 10, GLACIER.boss.z); return k; }],
 ];

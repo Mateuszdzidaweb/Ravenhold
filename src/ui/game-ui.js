@@ -561,7 +561,7 @@ export function createGameUI({ send, notify, getHover, getMe }) {
     // Graphics (16 Nov 2026): the presets are in src/main.js (GFX); this sends the choice there and shows which is on
     if (help && !help.querySelector('.gfx')) { let g0 = 'balanced'; try { g0 = localStorage.getItem('rh-gfx') || 'balanced'; } catch {}
       const G = [['high', 'High'], ['balanced', 'Balanced'], ['battery', 'Battery saver']], mark = k => help.querySelectorAll('.gfx button').forEach(b2 => b2.classList.toggle('sel', b2.dataset.g === k));
-      help.insertAdjacentHTML('beforeend', `<span class="ui-size gfx" title="High: as sharp as it gets. Balanced: nearly the same, much lighter. Battery saver: 30 frames a second, no shadowing or edge smoothing effects: the coolest and quietest."><em>· Graphics</em>${G.map(([k, n]) => `<button data-g="${k}">${n}</button>`).join('')}</span>`);
+      help.insertAdjacentHTML('beforeend', `<span class="ui-size gfx" title="High: as sharp as it gets. Balanced: nearly the same, much lighter; draws a little softer when the graphics chip is busy, and at 30 frames a second in town. Battery saver: 30 frames a second, no shadowing or edge smoothing effects: the coolest and quietest."><em>· Graphics</em>${G.map(([k, n]) => `<button data-g="${k}">${n}</button>`).join('')}</span>`);
       help.querySelectorAll('.gfx button').forEach(b2 => b2.onclick = () => { mark(b2.dataset.g); dispatchEvent(new CustomEvent('rh-gfx', { detail: b2.dataset.g })); });
       mark(g0); }
     // Loot filter (17 Nov 2026): which gear shows on the ground (src/main.js lootShown); hold Alt to see everything
