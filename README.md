@@ -8,7 +8,7 @@ npm run dev        # http://localhost:5173  (game server + Vite with hot reload 
 npm run build && npm start   # production: serves ./dist + WebSocket server
 ```
 
-Players create an account (or play as a guest) on the start screen. Accounts, sessions and characters are stored in `data/` (move it with `DATA_DIR`): `accounts/`, `saves/` and `sessions.json`. Stop the server with Ctrl+C so everyone online is saved; it also autosaves every 15 s. Serve it over HTTPS when it's public, since passwords are sent to the server. Players can change their password on the Account screen; a forgotten password is reset with the one-time recovery code shown when the account was created.
+Players create an account (or play as a guest) on the start screen. Accounts, sessions, characters, stashes, friends and the market are stored in one SQLite database, `data/ravenhold.db` (move the folder with `DATA_DIR`; Node 22.13 or newer, which has SQLite built in). Back it up while the server runs with `sqlite3 data/ravenhold.db ".backup backup.db"`, or copy the folder while it's stopped. Stop the server with Ctrl+C so everyone online is saved; it also autosaves every 15 s. Serve it over HTTPS when it's public, since passwords are sent to the server. Players can change their password on the Account screen; a forgotten password is reset with the one-time recovery code shown when the account was created.
 
 Open the URL in two browser windows to see multiplayer. If no server is reachable (e.g. static hosting), the client falls back to an in-browser copy of the same simulation.
 

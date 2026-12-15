@@ -1,7 +1,9 @@
 // The market board (15 Dec 2026, the user: "make one of the buildings accessible, add an NPC which will be a marketplace";
 // docs/design/social.md). Hesper Vane the broker keeps it in the Exchange (ZONES.market, shared/world.js). A player lists
 // an item from their bag at a price; anyone, in any channel, can buy it while the seller is offline. Here in the server,
-// across the channels, like parties and private messages, and saved in data/market.json.
+// across the channels, like parties and private messages, and kept in the database (server/db.js: market_listings,
+// market_owed). Each change is one transaction with the player's save: a sale takes the listing off the board, adds the
+// seller's takings and saves the buyer, together or not at all, so a crash can't duplicate or lose the item or the gold.
 //
 // - List: the item leaves your bag and waits on the board for MARKET.days days, at most MARKET.mine of yours at once.
 //   Potions and quest items can't be listed (as they can't be traded or stashed).
@@ -11,8 +13,6 @@
 // - Collect: the takings and anything that came back, into your bag (as much as fits).
 // Every op needs you in the Exchange within MARKET.reach m of her. Sellers are known by a hash of their character's save
 // key (`own`), never sent to anyone; the board shows the seller's name.
-import fs from 'node:fs';
-import path from 'node:path';
 import crypto from 'node:crypto';
 import { canStash } from '../shared/items.js';
 import { VENDORS } from '../shared/world.js';
@@ -20,14 +20,26 @@ import { VENDORS } from '../shared/world.js';
 export const MARKET = { reach: 4.5, mine: 10, cut: 0.05, days: 3, page: 24, minPrice: 1, maxPrice: 1e9, maxAll: 5000, per: 4, burst: 8 };
 const CAT = { weapon: ['weapon', 'offhand'], armour: ['helmet', 'body', 'gloves', 'boots', 'belt'], jewel: ['amulet', 'ring'], other: null };   // what the board's tabs hold
 
-export function createMarket({ channels, dir, save }) {
-  const file = path.join(dir, 'market.json');
-  let M = { v: 1, seq: 0, list: [], owed: {} };   // owed: own → { gold, items: [], name }
-  try { const d = JSON.parse(fs.readFileSync(file, 'utf8')); if (d?.list) M = { v: 1, seq: d.seq || 0, list: d.list, owed: d.owed || {} }; } catch {}
-  let dirty = false;
-  const flush = () => { if (!dirty) return; dirty = false; const tmp = file + '.tmp';
-    try { fs.writeFileSync(tmp, JSON.stringify(M)); fs.renameSync(tmp, file); } catch (e) { console.error('market save failed:', e.message); } };
-  setInterval(() => { expire(); flush(); }, 10000).unref?.();
+export function createMarket({ channels, db, save }) {
+  // the board in memory (for browsing), read from the tables at start; every change writes through, in a transaction
+  let M;
+  const load = () => { M = { list: db.all('SELECT id, owner, who, price, at, item FROM market_listings ORDER BY id').map(r => ({ id: r.id, own: r.owner, who: r.who, price: r.price, at: r.at, item: JSON.parse(r.item) })),
+    owed: Object.fromEntries(db.all('SELECT owner, name, gold, items FROM market_owed').map(r => [r.owner, { gold: r.gold, items: JSON.parse(r.items), name: r.name }])) };
+    M.seq = db.get('SELECT MAX(id) AS m FROM market_listings')?.m || 0; };
+  load();
+  const putListing = l => db.run('INSERT INTO market_listings (id, owner, who, price, at, item) VALUES (?, ?, ?, ?, ?, ?)', l.id, l.own, l.who, l.price, l.at, JSON.stringify(l.item));
+  const dropListing = id => db.run('DELETE FROM market_listings WHERE id = ?', id);
+  const putOwed = own => { const o = M.owed[own];
+    if (!o || (!o.gold && !o.items.length)) { delete M.owed[own]; db.run('DELETE FROM market_owed WHERE owner = ?', own); }
+    else db.run('INSERT INTO market_owed (owner, name, gold, items) VALUES (?, ?, ?, ?) ON CONFLICT (owner) DO UPDATE SET name = excluded.name, gold = excluded.gold, items = excluded.items', own, o.name, o.gold, JSON.stringify(o.items)); };
+  // one change: the board, the player and their save together. If the database refuses (it shouldn't), nothing is kept:
+  // the board is read again and the player is put back as they were
+  function change(p, fn) {
+    const inv = p && [...p.inv], gold = p?.gold;
+    try { return db.tx(fn); }
+    catch (e) { console.error('! market change failed:', e.message); load(); if (p) { p.inv.splice(0, p.inv.length, ...inv); p.gold = gold; p.dirty = true; } return null; }
+  }
+  setInterval(() => expire(), 10000).unref?.();
 
   const send = (ws, o) => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); };
   const deny = (ws, msg) => send(ws, { t: 'mnote', msg, bad: 1 });
@@ -42,8 +54,11 @@ export function createMarket({ channels, dir, save }) {
   // listings past their days come off the board and wait for their seller
   function expire() {
     const old = Date.now() - MARKET.days * 864e5; if (!M.list.some(l => l.at < old)) return;
-    M.list = M.list.filter(l => { if (l.at >= old) return true; owe(l.own, l.who).items.push(l.item); const w = wsOf(l.own); if (w) send(w, { t: 'mnote', msg: `${l.item.name} didn't sell: Hesper Vane holds it for you` }); return false; });
-    dirty = true; for (const ch of channels.list) for (const w of ch.clients) if (w.mOpen) view(w);
+    const gone = M.list.filter(l => l.at < old);
+    if (!change(null, () => { for (const l of gone) { dropListing(l.id); owe(l.own, l.who).items.push(l.item); putOwed(l.own); } return true; })) return;
+    M.list = M.list.filter(l => l.at >= old);
+    for (const l of gone) { const w = wsOf(l.own); if (w) send(w, { t: 'mnote', msg: `${l.item.name} didn't sell: Hesper Vane holds it for you` }); }
+    for (const ch of channels.list) for (const w of ch.clients) if (w.mOpen) view(w);
   }
   const entry = (l, own) => ({ id: l.id, item: l.item, price: l.price, who: l.who, at: l.at, ...(l.own === own && { mine: 1 }) });
   // what the window shows: a page of the board (its tab, words, sort), your own listings and what waits for you
@@ -77,9 +92,10 @@ export function createMarket({ channels, dir, save }) {
         if (M.list.filter(l => l.own === own).length >= MARKET.mine) return deny(ws, `You can have at most ${MARKET.mine} items on the board`);
         if (M.list.length >= MARKET.maxAll) return deny(ws, 'The board is full: try again later');
         if (p.trade) return deny(ws, 'Finish your trade first');
-        p.inv[i] = null; p.dirty = true;
-        M.list.push({ id: ++M.seq, own, who: p.name, item: it, price, at: now }); dirty = true;
-        send(ws, { t: 'mnote', msg: `${it.name} is on the board for ${price.toLocaleString('en')} gold` }); save(ws); flush(); return refresh();
+        const l = { id: M.seq + 1, own, who: p.name, item: it, price, at: now };
+        if (!change(p, () => { p.inv[i] = null; p.dirty = true; putListing(l); save(ws); return true; })) return deny(ws, 'The market is closed for a moment: try again');
+        M.seq = l.id; M.list.push(l);
+        send(ws, { t: 'mnote', msg: `${it.name} is on the board for ${price.toLocaleString('en')} gold` }); return refresh();
       }
       if (m.op === 'buy') {
         const k = M.list.findIndex(l => l.id === m.id), l = M.list[k]; if (!l) { deny(ws, 'Someone bought that first'); return view(ws); }
@@ -87,30 +103,30 @@ export function createMarket({ channels, dir, save }) {
         if (m.price !== l.price) return view(ws);   // (the price shown was out of date)
         if (p.gold < l.price) return deny(ws, 'Not enough gold');
         if (!free(p)) return deny(ws, 'Your bag is full');
-        M.list.splice(k, 1); p.gold -= l.price; p.inv[p.inv.indexOf(null)] = l.item; p.dirty = true;
-        const got = Math.floor(l.price * (1 - MARKET.cut)); owe(l.own, l.who).gold += got; dirty = true;
+        const got = Math.floor(l.price * (1 - MARKET.cut)), o0 = M.owed[l.own] && { ...M.owed[l.own], items: [...M.owed[l.own].items] };
+        if (!change(p, () => { dropListing(l.id); p.gold -= l.price; p.inv[p.inv.indexOf(null)] = l.item; p.dirty = true; owe(l.own, l.who).gold += got; putOwed(l.own); save(ws); return true; })) {
+          if (o0) M.owed[l.own] = o0; else delete M.owed[l.own]; return deny(ws, 'The market is closed for a moment: try again'); }
+        M.list.splice(k, 1);
         send(ws, { t: 'mnote', msg: `You bought ${l.item.name} for ${l.price.toLocaleString('en')} gold`, buy: 1 });
         const sw = wsOf(l.own); if (sw) send(sw, { t: 'mnote', msg: `${p.name} bought your ${l.item.name}: ${got.toLocaleString('en')} gold waits with Hesper Vane`, sold: 1 });
-        save(ws); flush(); return refresh();
+        return refresh();
       }
       if (m.op === 'cancel') {
         const k = M.list.findIndex(l => l.id === m.id && l.own === own), l = M.list[k]; if (!l) return view(ws);
         if (!free(p)) return deny(ws, 'Your bag is full');
-        M.list.splice(k, 1); p.inv[p.inv.indexOf(null)] = l.item; p.dirty = true; dirty = true;
-        save(ws); flush(); return refresh();
+        if (!change(p, () => { dropListing(l.id); p.inv[p.inv.indexOf(null)] = l.item; p.dirty = true; save(ws); return true; })) return deny(ws, 'The market is closed for a moment: try again');
+        M.list.splice(k, 1); return refresh();
       }
       if (m.op === 'collect') {
         const o = M.owed[own]; if (!o) return view(ws);
-        const g = o.gold; p.gold += g; o.gold = 0; let n = 0;
-        while (o.items.length && p.inv.includes(null)) { p.inv[p.inv.indexOf(null)] = o.items.shift(); n++; }
-        if (!o.gold && !o.items.length) delete M.owed[own];
-        p.dirty = true; dirty = true;
+        const g = o.gold, keep = { ...o, items: [...o.items] }; let n = 0;
+        if (!change(p, () => { p.gold += g; o.gold = 0; while (o.items.length && p.inv.includes(null)) { p.inv[p.inv.indexOf(null)] = o.items.shift(); n++; }
+          p.dirty = true; putOwed(own); save(ws); return true; })) { M.owed[own] = keep; return deny(ws, 'The market is closed for a moment: try again'); }
         send(ws, { t: 'mnote', msg: [g && `${g.toLocaleString('en')} gold`, n && `${n} item${n > 1 ? 's' : ''}`].filter(Boolean).join(' and ') + ' collected' + (o.items.length ? ` (${o.items.length} more wait: your bag is full)` : ''), buy: 1 });
-        save(ws); flush(); return view(ws);
+        return view(ws);
       }
     },
     left(ws) { ws.mOpen = false; },
-    flush,
     // for tests
     get state() { return M; },
   };

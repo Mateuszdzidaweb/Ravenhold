@@ -1,26 +1,29 @@
-// Character saves on disk: data/saves/<sha256(key)>.json, one file per character.
-// The client keeps a random secret key per character; the file name is its hash, so
-// the folder never reveals the keys. Writes go to a temp file first, then rename.
-import fs from 'node:fs';
-import path from 'node:path';
-import crypto from 'node:crypto';
+// Character saves (15 Dec 2026: in the database, server/db.js; before, data/saves/<hash>.json). The client keeps a
+// random secret key per character; the row is keyed by the key's hash, so the database never holds the keys.
+// The whole save is JSON; its name, class and level are columns too, to look players up.
+import { keyHash } from './db.js';
 
-export function createSaveStore(dir) {
-  fs.mkdirSync(dir, { recursive: true });
+export function createSaveStore(db) {
+  const pending = new Map();   // key hash → [account, char id] for a character not saved yet (its row comes with its first save)
   const valid = key => typeof key === 'string' && /^[A-Za-z0-9-]{16,64}$/.test(key);
-  const file = key => path.join(dir, crypto.createHash('sha256').update(key).digest('hex').slice(0, 40) + '.json');
   return {
     valid,
     load(key) {
       if (!valid(key)) return null;
-      try { return JSON.parse(fs.readFileSync(file(key), 'utf8')); } catch { return null; }
+      const r = db.get('SELECT data FROM characters WHERE key_hash = ?', keyHash(key));
+      try { return r ? JSON.parse(r.data) : null; } catch { return null; }
     },
-    remove(key) { if (valid(key)) try { fs.unlinkSync(file(key)); } catch {} },
+    remove(key) { if (valid(key)) db.run('DELETE FROM characters WHERE key_hash = ?', keyHash(key)); },
     save(key, data) {
       if (!valid(key) || !data) return;
-      const f = file(key), tmp = f + '.tmp';
-      try { fs.writeFileSync(tmp, JSON.stringify(data)); fs.renameSync(tmp, f); }
+      const now = Date.now(), h = keyHash(key), [acc, cid] = pending.get(h) || [null, null];
+      try { db.run(`INSERT INTO characters (key_hash, account, char_id, name, cls, level, data, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (key_hash) DO UPDATE SET name = excluded.name, cls = excluded.cls, level = excluded.level, data = excluded.data, updated = excluded.updated`,
+        h, acc, cid, data.name || null, data.cls || null, data.level | 0, JSON.stringify(data), now, now); pending.delete(h); }
       catch (e) { console.error('save failed:', e.message); }
     },
+    // the account a character belongs to (server/accounts.js addChar / removeChar)
+    setAccount(key, user, charId) { if (!valid(key)) return; const h = keyHash(key);
+      if (!db.run('UPDATE characters SET account = ?, char_id = ? WHERE key_hash = ?', user, charId, h).changes && user) pending.set(h, [user, charId]); else pending.delete(h); },
   };
 }

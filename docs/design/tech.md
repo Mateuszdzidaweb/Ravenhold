@@ -32,11 +32,34 @@ Architecture, accounts and saves, rendering and the performance budget (PERFORMA
 - **Passwords** are hashed with scrypt and a random salt per account; the password itself is never stored or logged. Logins compare in constant time, an unknown username takes as long as a wrong password, and 8 failed attempts from one address lock it out for 10 minutes.
 - **Account screen** (the "Account" link once logged in): change password (needs the current one; logs out every other device), make a new recovery code (needs the password; the old code stops working), and log out on all devices.
 - **Forgot password:** there is no email, so each account gets a **recovery code** (20 characters, shown as `XXXXX-XXXXX-XXXXX-XXXXX`, without look-alike letters). It is shown once when the account is created, with Copy and "I've saved it", and stored only as a scrypt hash. "Forgot password?" takes the username, the code (any case, dashes or spaces optional) and a new password. The code works once: using it logs out every device and shows a fresh code to save. Wrong codes count toward the same 8-attempt lockout as passwords. Accounts made before this have no code until they make one on the Account screen.
-- **Sessions:** logging in gives the browser a random token (kept in `localStorage` `rh-session`) that lasts 30 days. The server only stores its hash (`data/sessions.json`), so logins survive a server restart. **Log out** ends the session on the server.
+- **Sessions:** logging in gives the browser a random token (kept in `localStorage` `rh-session`) that lasts 30 days. The server only stores its hash (the `sessions` table), so logins survive a server restart. **Log out** ends the session on the server.
 - **Character keys never leave the server** for account characters: the browser only sees a public character id. The game connection sends the token plus the character id (or a new character's name, class and look), and the server checks that the character belongs to that account.
 - **Guests:** "Try as guest" works as before: the browser keeps a secret key per character (`rh-chars`) and the server keeps the character. On logging in, the game offers to move this browser's guest characters into the account; once moved, the guest key no longer works on its own.
 - **Deleting** an account character (✕, with a confirmation) removes it and its save for good; it is refused while that character is in the game.
-- **Files:** `data/accounts/<username>.json` (salt, hash, list of characters), `data/saves/<hash of key>.json` (one per character), `data/sessions.json`. All writes go to a temp file first, then rename. `DATA_DIR` moves the whole folder.
+- **Where it's kept:** the database (§5.1b). `DATA_DIR` moves the whole folder.
+
+### 5.1b The database (15 Dec 2026)
+The user: "build the actual database for the game if we're planning to release it for many players". Before, everything was a JSON file in `data/`: one per character, stash and account, plus `sessions.json` and `market.json`. Each was written safely on its own, but a market sale or a trade wrote several files one after another, so a crash between them could lose or duplicate an item; and nothing could be looked up without reading every file.
+- **One SQLite file, `data/ravenhold.db`,** through Node's own SQLite (`node:sqlite`, Node 22.13 or newer: nothing to install, no database server to run). Only `server/db.js` talks to SQLite; `server/saves.js`, `stashes.js`, `accounts.js` and `market.js` go through it. So moving to PostgreSQL later, for several game servers on separate machines, stays in one place.
+- **Tables:**
+  - `characters`: the whole save as JSON (`data`), so game changes need no new columns, plus `name`, `cls`, `level`, `account` and `char_id` as columns to look players up. Keyed by a hash of the character's secret save key; the key itself is only in its account's list.
+  - `accounts` (the account as JSON: salt, hash, characters, email, last character played), `sessions` (token hash, user, expiry) and `friends` (a row each way).
+  - `stashes` (keyed by a hash of the owner), `market_listings` and `market_owed`.
+- **Transactions (`db.tx`):** changes that belong together land together or not at all:
+  - a market listing, purchase, take-down or collection, with the player's save;
+  - both sides of a trade;
+  - a character with their stash;
+  - a guest stash merged into an account's;
+  - the 15-second autosave of everyone (one write: 200 characters of 10 KB take about 5 ms).
+- **Settings:** WAL mode (reads don't wait for writes), `synchronous = NORMAL`. The schema version is in `PRAGMA user_version`.
+- **The first start** copies the old JSON files in (characters, stashes, accounts with their friends, live sessions, the market) and leaves them where they are as a backup. On the user's data: 27 characters and 6 stashes, each identical to its file.
+- **Tested** (`$P/dbmig.mjs`, `$P/dbcrash.mjs`, and the game's own tests on a database server):
+  - **Copying in:** every character and stash exactly; nothing imported twice; the files left in place.
+  - **A crash during a purchase** (the buyer's save fails): the listing stays on the board, the seller is owed nothing, and the buyer keeps their gold and has no item. Done again, it all lands.
+  - **After a restart:** the market, sessions and owned characters all come back.
+  - **Accounts:** sign-up, unique names whatever the case, login and logout, a character tied to its account even before its first save, and friends both ways.
+  - **A character through a real restart** (Ctrl+C / SIGTERM): it comes back with its gold.
+  - **Browser and bot tests:** the accounts, friends and party-dungeon test (19), the market (17) and trading (13) all pass.
 - **What a save keeps:** name, class, look, level, experience, gold, kills, finished quests, bag, equipment, skill ranks, skill bar, passive tree, unspent points and the smith's current stock, and **where you were** (zone, spot and facing; since 13 Nov 2026).
   - **Coming back:** you return to the same place. In the dungeon you return just outside the cave mouth, because its copy ends when you leave. If you quit while dead, you return to the town square.
   - **If the map changed:** a saved spot that's no longer walkable moves to the nearest open ground, or the town square if there's none. Saves from before this start at the town square.

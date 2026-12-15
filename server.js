@@ -14,6 +14,7 @@ let dgKeys = '', DG_RE, DG_ALL;
 const dgRes = () => { const k = [...Object.keys(DUNGEONS), 'home'].join('|'); if (k !== dgKeys) { dgKeys = k; DG_RE = new RegExp(`"(${k})~\\d+"`); DG_ALL = new RegExp(`"(${k})~\\d+"`, 'g'); } };
 import crypto from 'node:crypto';
 import { createSaveStore } from './server/saves.js';
+import { openDb } from './server/db.js';
 import { createAccounts } from './server/accounts.js';
 import { createStashStore } from './server/stashes.js';
 import { createPerfLog } from './server/perf-log.js';
@@ -44,10 +45,13 @@ if (!PROD) {
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.webm': 'video/webm',
   '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.ogg': 'audio/ogg', '.wasm': 'application/wasm', '.hdr': 'application/octet-stream', '.jpg': 'image/jpeg', '.mp4': 'video/mp4' };
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
-const saves = createSaveStore(process.env.SAVE_DIR || path.join(DATA, 'saves'));
+// the database (15 Dec 2026; server/db.js, data/ravenhold.db): characters, accounts, sessions, friends, stashes, the market.
+// The first time, the JSON files of before are copied in (and left as a backup).
+const db = openDb(DATA, { ...(process.env.SAVE_DIR && { saveDir: process.env.SAVE_DIR }) });
+const saves = createSaveStore(db);
 const perfLog = createPerfLog(path.join(DATA, 'perf'));   // players' frame-rate reports (server/perf-log.js, tools/perf-report.mjs)
-const accounts = createAccounts(DATA);
-const stashStore = createStashStore(path.join(DATA, 'stashes'));
+const accounts = createAccounts(db, saves);
+const stashStore = createStashStore(db);
 // the stash (17 Nov 2026): an account's is shared by its characters; a guest character has its own
 const stashOwner = (a, key) => a ? 'a:' + a.user.toLowerCase() : key ? 'g:' + key : null;
 function saveStash(owner) { const st = channels.stashes.get(owner); if (st && st.saved !== st.ver) { stashStore.save(owner, st); st.saved = st.ver; } }
@@ -62,8 +66,8 @@ function mergeStash(from, to) {
     let t = dst.tabs.findIndex(x => x.includes(null));
     if (t < 0 && dst.tabs.length < STASH_TABS) { dst.tabs.push(new Array(STASH_SIZE).fill(null)); t = dst.tabs.length - 1; }
     if (t < 0) break; dst.tabs[t][dst.tabs[t].indexOf(null)] = tab[i]; tab[i] = null; }
-  dst.ver++; src.ver++; stashStore.save(to, dst); dst.saved = dst.ver;
-  if (src.tabs.some(t => t.some(Boolean))) { stashStore.save(from, src); src.saved = src.ver; } else stashStore.remove(from);
+  dst.ver++; src.ver++; db.tx(() => { stashStore.save(to, dst); dst.saved = dst.ver;   // (both stashes together: server/db.js)
+    if (src.tabs.some(t => t.some(Boolean))) { stashStore.save(from, src); src.saved = src.ver; } else stashStore.remove(from); });
 }
 
 // ---- account API (JSON). Auth: "Authorization: Bearer <token>"
@@ -260,7 +264,7 @@ function switchChannel(ws, to, past = false) {
   ws.chAt = Date.now(); moveToChannel(ws, to); parties.moved(ws); return null;
 }
 const whispers = createWhispers({ channels });   // private messages (server/whispers.js)
-const market = createMarket({ channels, dir: DATA, save: ws => saveOf(ws) });   // the market board in the Exchange (server/market.js; data/market.json)
+const market = createMarket({ channels, db, save: ws => saveOf(ws) });   // the market board in the Exchange (server/market.js; its tables in server/db.js)
 const friends = createFriends({ accounts, channels, switchChannel });   // server/friends.js   // server/parties.js
 // a stash leaves memory once no character of its owner is on in any channel (each Sim only sees its own players)
 const releaseStash = owner => { if (!channels.list.some(ch => [...ch.clients].some(c => c.stashOwner === owner))) channels.stashes.delete(owner); };
@@ -359,17 +363,17 @@ wss.on('connection', ws => {
 });
 
 // autosave every 15 s, plus on level-up, disconnect and shutdown
-setInterval(() => { for (const ws of playing.values()) saveOf(ws); for (const o of channels.stashes.keys()) saveStash(o); }, 15000);
+setInterval(() => db.tx(() => { for (const ws of playing.values()) saveOf(ws); for (const o of channels.stashes.keys()) saveStash(o); }), 15000);   // (one transaction: one write to disk)
 let shuttingDown = false;
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => {
   if (shuttingDown) return; shuttingDown = true;
-  for (const ws of playing.values()) saveOf(ws); for (const o of channels.stashes.keys()) saveStash(o); market.flush();
+  db.tx(() => { for (const ws of playing.values()) saveOf(ws); for (const o of channels.stashes.keys()) saveStash(o); }); db.close();
   console.log(`saved ${playing.size} character(s), bye`); process.exit(0);
 });
 // anything that still slips through: save everyone first, then stop (a process in an unknown state shouldn't keep running)
 process.on('uncaughtException', err => {
   console.error('! uncaught:', err);
-  if (!shuttingDown) { shuttingDown = true; try { for (const ws of playing.values()) saveOf(ws); for (const o of channels.stashes.keys()) saveStash(o); market.flush(); console.log(`saved ${playing.size} character(s) before stopping`); } catch (e) { console.error('! saving failed:', e.message); } }
+  if (!shuttingDown) { shuttingDown = true; try { db.tx(() => { for (const ws of playing.values()) saveOf(ws); for (const o of channels.stashes.keys()) saveStash(o); }); db.close(); console.log(`saved ${playing.size} character(s) before stopping`); } catch (e) { console.error('! saving failed:', e.message); } }
   process.exit(1);
 });
 
@@ -380,9 +384,11 @@ setInterval(() => { channels.sweep(1); parties.tick(); friends.tick(); }, 1000);
 function gameTick(ch) {
   const sim = ch.sim, clients = ch.clients;
   sim.tick(TICK);
-  for (const e of sim.events) if (e.e === 'lvl' || e.e === 'questdone' || e.e === 'stash' || e.e === 'traded') for (const ws of playing.values()) if (ws.playerId === e.id) saveOf(ws);
-  // the stash changed: it and the character are saved together, at once, so an item can't end up in both after a crash
-  for (const e of sim.events) if (e.e === 'stash') { const o = sim.ents.get(e.id)?.stashOwner; if (o) saveStash(o); }
+  // saved at once, in one transaction (server/db.js): both sides of a trade, and a character with its stash, land together
+  // or not at all, so an item can't be lost or end up in two places after a crash
+  if (sim.events.some(e => e.e === 'lvl' || e.e === 'questdone' || e.e === 'stash' || e.e === 'traded')) db.tx(() => {
+    for (const e of sim.events) if (e.e === 'lvl' || e.e === 'questdone' || e.e === 'stash' || e.e === 'traded') for (const ws of playing.values()) if (ws.playerId === e.id) saveOf(ws);
+    for (const e of sim.events) if (e.e === 'stash') { const o = sim.ents.get(e.id)?.stashOwner; if (o) saveStash(o); } });
   if (!clients.size) { sim.events.length = 0; return; }   // nobody in this channel: the world goes on, but there's no snapshot to build or send (16 Nov 2026)
   const shared = sim.snapshot(), online = clients.size;
   // Each player is sent only the creatures near them (PERFORMANCE.md): every creature on the map to every player

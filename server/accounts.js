@@ -1,13 +1,13 @@
-// Player accounts: username + password, sessions, and which characters belong to whom.
-//   data/accounts/<username>.json  { user, salt, hash, created, chars: [{ id, key }] }
-//   data/sessions.json             { <sha256(token)>: { user, exp } }
+// Player accounts: username + password, sessions, and which characters belong to whom. In the database since
+// 15 Dec 2026 (server/db.js; before, data/accounts/<username>.json and data/sessions.json):
+//   accounts  user_lc → data { user, salt, hash, created, chars: [{ id, key }], email?, seen? }
+//   sessions  sha256(token) → user_lc, exp
+//   friends   a row each way (a, b)
 // Passwords are hashed with scrypt (random salt per account) and never stored or logged.
 // Session tokens are random 32-byte values; only their hash is kept on disk.
 // A character's save key stays on the server; the browser only sees the character's public id.
 // Forgotten password: there is no email, so each account gets a one-time recovery code
 // (shown once, stored only as a scrypt hash). Using it sets a new password and issues a new code.
-import fs from 'node:fs';
-import path from 'node:path';
 import crypto from 'node:crypto';
 
 const USER_RE = /^[A-Za-z0-9_]{3,16}$/;
@@ -15,20 +15,17 @@ const SESSION_DAYS = 30, MAX_CHARS = 8;
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const scrypt = (pass, salt) => new Promise((res, rej) => crypto.scrypt(pass, salt, 64, { N: 16384, r: 8, p: 1 }, (e, k) => e ? rej(e) : res(k)));
 
-export function createAccounts(dir) {
-  const accDir = path.join(dir, 'accounts'), sessFile = path.join(dir, 'sessions.json');
-  fs.mkdirSync(accDir, { recursive: true });
-  const write = (f, data) => { const tmp = f + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(data)); fs.renameSync(tmp, f); };
-  const accFile = user => path.join(accDir, user.toLowerCase() + '.json');
-  const read = user => { if (!USER_RE.test(user || '')) return null; try { return JSON.parse(fs.readFileSync(accFile(user), 'utf8')); } catch { return null; } };
+export function createAccounts(db, saves) {
+  const write = a => { const { friends, ...d } = a; db.run('INSERT INTO accounts (user_lc, data, created, updated) VALUES (?, ?, ?, ?) ON CONFLICT (user_lc) DO UPDATE SET data = excluded.data, updated = excluded.updated',
+    a.user.toLowerCase(), JSON.stringify(d), a.created || Date.now(), Date.now()); };
+  const read = user => { if (!USER_RE.test(user || '')) return null; const r = db.get('SELECT data FROM accounts WHERE user_lc = ?', user.toLowerCase()); try { return r ? JSON.parse(r.data) : null; } catch { return null; } };
 
-  // sessions survive restarts
-  let sessions = {}; try { sessions = JSON.parse(fs.readFileSync(sessFile, 'utf8')); } catch {}
-  const saveSessions = () => { const now = Date.now(); for (const k in sessions) if (sessions[k].exp < now) delete sessions[k]; write(sessFile, sessions); };
+  // sessions survive restarts (the table); the expired go now and then
+  const dropOld = () => db.run('DELETE FROM sessions WHERE exp < ?', Date.now()); dropOld(); setInterval(dropOld, 3600e3).unref?.();
 
   // which save keys are owned by an account (so a stolen guest key can't be used to play someone's character)
   const owned = new Set();
-  for (const f of fs.readdirSync(accDir)) if (f.endsWith('.json')) { try { for (const c of JSON.parse(fs.readFileSync(path.join(accDir, f), 'utf8')).chars || []) owned.add(c.key); } catch {} }
+  for (const r of db.all('SELECT data FROM accounts')) { try { for (const c of JSON.parse(r.data).chars || []) owned.add(c.key); } catch {} }
 
   // slow down password guessing: 8 failures per IP per 10 minutes
   const fails = new Map();
@@ -43,11 +40,11 @@ export function createAccounts(dir) {
   async function setPassword(a, pass) { a.salt = crypto.randomBytes(16).toString('hex'); a.hash = (await scrypt(pass, a.salt)).toString('hex'); }
   const badPass = p => typeof p !== 'string' || p.length < 8 || p.length > 200;
   async function checkPass(a, pass) { const k = await scrypt(typeof pass === 'string' ? pass.slice(0, 200) : '', a.salt); return crypto.timingSafeEqual(k, Buffer.from(a.hash, 'hex')); }
-  function endSessions(user) { user = user.toLowerCase(); for (const k in sessions) if (sessions[k].user === user) delete sessions[k]; saveSessions(); }
+  function endSessions(user) { db.run('DELETE FROM sessions WHERE user_lc = ?', user.toLowerCase()); }
 
   function newSession(user) {
     const token = crypto.randomBytes(32).toString('base64url');
-    sessions[sha(token)] = { user: user.toLowerCase(), exp: Date.now() + SESSION_DAYS * 864e5 }; saveSessions();
+    db.run('INSERT INTO sessions (token_hash, user_lc, exp) VALUES (?, ?, ?)', sha(token), user.toLowerCase(), Date.now() + SESSION_DAYS * 864e5);
     return token;
   }
 
@@ -63,7 +60,7 @@ export function createAccounts(dir) {
       if (read(user)) { fail(ip); return { error: 'That username is taken.' }; }
       const a = { user, created: Date.now(), chars: [], ...(email ? { email } : {}) };   // the email is only kept (optional), for account recovery later; nothing is sent
       await setPassword(a, pass); const code = await setRecovery(a);
-      write(accFile(user), a);
+      write(a);
       return { user, token: newSession(user), recovery: code };
     },
     async login(user, pass, ip) {
@@ -102,37 +99,36 @@ export function createAccounts(dir) {
     },
     logoutAll(a) { endSessions(a.user); },
     hasRecovery: a => !!a.rcHash,
-    logout(token) { if (typeof token === 'string' && sessions[sha(token)]) { delete sessions[sha(token)]; saveSessions(); } },
+    logout(token) { if (typeof token === 'string' && token.length <= 100) db.run('DELETE FROM sessions WHERE token_hash = ?', sha(token)); },
     // token -> account (or null)
     auth(token) {
       if (typeof token !== 'string' || token.length > 100) return null;
-      const s = sessions[sha(token)]; if (!s || s.exp < Date.now()) return null;
-      return read(s.user);
+      const s = db.get('SELECT user_lc, exp FROM sessions WHERE token_hash = ?', sha(token)); if (!s || s.exp < Date.now()) return null;
+      return read(s.user_lc);
     },
-    store(a) { write(accFile(a.user), a); },
+    store(a) { write(a); },
     addChar(a, key) {
       if (a.chars.length >= MAX_CHARS) return null;
       const id = crypto.randomBytes(6).toString('hex');
-      a.chars.push({ id, key }); owned.add(key); this.store(a); return id;
+      db.tx(() => { a.chars.push({ id, key }); this.store(a); saves.setAccount(key, a.user.toLowerCase(), id); }); owned.add(key); return id;
     },
-    // friends (14 Dec 2026, server/friends.js): a list of usernames (lower case) on each account, always both ways.
-    // Read fresh and written at once, so a change can't be lost to an older copy of the account held elsewhere.
-    friendsOf(user) { return read(user)?.friends || []; },
+    // friends (14 Dec 2026, server/friends.js): usernames (lower case), always both ways: a row each way in `friends`
+    friendsOf(user) { return db.all('SELECT b FROM friends WHERE a = ? ORDER BY since', String(user).toLowerCase()).map(r => r.b); },
     seenAs(user) { return read(user)?.seen || null; },   // the character last played: { name, cls, lv }
     setSeen(user, seen) { const a = read(user); if (a) { a.seen = seen; this.store(a); } },
     befriend(u1, u2, max) {
-      const a = read(u1), b = read(u2); if (!a || !b) return 'gone';
-      a.friends ||= []; b.friends ||= []; const k1 = a.user.toLowerCase(), k2 = b.user.toLowerCase();
-      if (a.friends.includes(k2)) return 'already';
-      if (a.friends.length >= max || b.friends.length >= max) return 'full';
-      a.friends.push(k2); b.friends.push(k1); this.store(a); this.store(b); return null;
+      return db.tx(() => {
+        const a = read(u1), b = read(u2); if (!a || !b) return 'gone';
+        const k1 = a.user.toLowerCase(), k2 = b.user.toLowerCase(), n = u => db.get('SELECT COUNT(*) AS n FROM friends WHERE a = ?', u).n;
+        if (db.get('SELECT 1 AS x FROM friends WHERE a = ? AND b = ?', k1, k2)) return 'already';
+        if (n(k1) >= max || n(k2) >= max) return 'full';
+        const t = Date.now(); db.run('INSERT INTO friends (a, b, since) VALUES (?, ?, ?), (?, ?, ?)', k1, k2, t, k2, k1, t); return null;
+      });
     },
-    unfriend(u1, u2) {
-      for (const [x, y] of [[u1, u2], [u2, u1]]) { const a = read(x); if (a?.friends?.includes(y)) { a.friends = a.friends.filter(f => f !== y); this.store(a); } }
-    },
+    unfriend(u1, u2) { const x = String(u1).toLowerCase(), y = String(u2).toLowerCase(); db.run('DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', x, y, y, x); },
     removeChar(a, id) {
       const c = a.chars.find(x => x.id === id); if (!c) return null;
-      a.chars = a.chars.filter(x => x !== c); owned.delete(c.key); this.store(a); return c.key;
+      db.tx(() => { a.chars = a.chars.filter(x => x !== c); this.store(a); saves.setAccount(c.key, null, null); }); owned.delete(c.key); return c.key;
     },
   };
 }

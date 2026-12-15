@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=22.13" },
   "description": "Isometric multiplayer action-RPG prototype set in a 17th-century town (browser, Three.js + WebSocket)",
   "scripts": {
     "dev": "node server.js",
