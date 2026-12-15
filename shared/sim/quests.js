@@ -1,7 +1,7 @@
 // Quests (Act 1, shared/quests.js), escorts and experience.
 // Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
 // and they call each other and the rest of it as before.
-import { SLOTS, vendorStock } from '../items.js';
+import { SLOTS, genItem, vendorStock } from '../items.js';
 import { baseZone } from '../dungeon.js';
 import { ACT1, QUESTS, QUEST_NPCS, questRewardItem, questState, stepGoal, stepOf } from '../quests.js';
 import { ESCORT, dist, xpNeed } from './common.js';
@@ -20,6 +20,7 @@ export class QuestsPart {
       if (type === 'tut' && step.k !== d.k) continue;                                     // a control learned (tutorial)
       if (type === 'chest' && ((step.region && step.region !== d.region) || (step.kind && step.kind !== d.kind))) continue;   // a chest in that region / of that kind
       if (type === 'stone' && step.dk && step.dk !== d.dk) continue;                       // a Rift Stone inside that dungeon
+      if (type === 'way' && step.id !== d.id) continue;                                    // that waystone lit (shared/waystones.js)
       if (type === 'dungeon') { if (step.ev !== d.ev || (step.dk || 'glacier') !== d.dk) continue;   // a dungeon's objectives (Frostfang Glacier): counts can only go up
         const want = d.n ?? p.qstate[id].n + 1, k = want - p.qstate[id].n; if (k > 0) this.qAdvance(p, id, k); continue; }
       if (type === 'loot') { this.dropQuestItem(p, id, step, d); continue; }
@@ -55,6 +56,11 @@ export class QuestsPart {
     else if (step.type === 'equip' && SLOTS.some(sl => sl !== 'weapon' && sl !== 'body' && p.equip[sl])) this.qAdvance(p, id, 1);
     else if (step.type === 'dungeon') this.dungeonProgress(p);   // already done in the copy you're in: it counts at once
     else if (step.type === 'home' && baseZone(p.zone) === 'home') this.qAdvance(p, id, 1);   // already in your house
+    else if (step.type === 'way' && p.flags.ways?.includes(step.id)) this.qAdvance(p, id, 1);   // that waystone is already lit
+    // "pick up what the wolves dropped" (15 Dec 2026): so the lesson never waits on a lucky drop, something falls at your
+    // feet as it begins (yours alone); anything you pick up counts
+    else if (step.type === 'tut' && step.k === 'pickup' && p.hp > 0) { const a = Math.random() * Math.PI * 2;
+      this.dropLoot(p.zone, p.x + Math.cos(a) * 1.4, p.z + Math.sin(a) * 1.4, { item: genItem(Math.max(1, p.level), { rarity: 0 }), own: p.id }); }
   }
   // hand in: gold, items and experience
   completeQuest(p, id) {

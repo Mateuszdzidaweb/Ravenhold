@@ -10,11 +10,13 @@ import { ridgeHeight } from '../render/ridges.js';
 import { MAP_MARKS, TRODDEN } from '../render/world.js';   // what the 3D build put where (the map paints the wilds from it)
 import { THEME } from '../theme.js';
 import { QUEST_NPCS, questState, stepOf, npcQuests, hasHome } from '../../shared/quests.js';
+import { WAYSTONES, litWays } from '../../shared/waystones.js';
 
 const KIND_ICON = { wolf: 'wolf', wolf_black: 'wolf', dire_wolf: 'wolf', pack_leader: 'wolf', blight_wolf: 'wolf', frost_wolf: 'wolf',
   bear: 'bear', bear_black: 'bear', cave_bear: 'bear', ash_bear: 'bear', storm_bear: 'bear', bandit: 'raider', captain: 'raider', warlord: 'raider',
-  goblin: 'goblin', goblin_chief: 'goblin', skeleton: 'undead', skeleton_warden: 'undead', skeleton_knight: 'undead', wraith: 'undead', candle_wraith: 'undead', zombie: 'undead', skeleton_archer: 'undead' };
-const WHAT = { wolf: 'Wolves', bear: 'Bears', raider: 'Raiders', goblin: 'Goblins', undead: 'The Dead' };
+  goblin: 'goblin', goblin_chief: 'goblin', skeleton: 'undead', skeleton_warden: 'undead', skeleton_knight: 'undead', wraith: 'undead', candle_wraith: 'undead', zombie: 'undead', skeleton_archer: 'undead',
+  gristle: 'goblin', bellringer: 'undead' };   // (the main story's named elites, 15 Dec 2026)
+const WHAT = { wolf: 'Wolves', bear: 'Bears', raider: 'Raiders', goblin: 'Goblins', undead: 'The Dead', cult: 'Cultists', pale: 'The Pale Host', golem: 'Ice Golems' };   // (the last three: the new camps, 15 Dec 2026)
 const ZOOMS = [1, 1.6, 2.6, 4];
 const ART = 9; // art resolution, px per metre
 
@@ -28,6 +30,7 @@ const ICON = {
   bag: new Path2D('M8.5 3 H15.5 L14 6.5 C18.5 8.5 20.5 12.5 20.5 16.5 C20.5 20 17 21.5 12 21.5 C7 21.5 3.5 20 3.5 16.5 C3.5 12.5 5.5 8.5 10 6.5 Z'),
   house: new Path2D('M12 2.5 L22 11 H19 V21.5 H5 V11 H2 Z'),   // your house (17 Nov 2026)
   chest: new Path2D('M3 9 Q3 5 7 5 H17 Q21 5 21 9 V20 H3 Z'),   // the stash
+  way: new Path2D('M8.5 21.5 L7.5 7 L12 2.5 L16.5 7 L15.5 21.5 Z'),   // a waystone (15 Dec 2026)
 };
 const ICON_DETAIL = {
   wolf: (x, c) => { x.fillStyle = c; x.beginPath(); x.arc(9.2, 11.5, 1.2, 0, 7); x.arc(14.8, 11.5, 1.2, 0, 7); x.fill(); },
@@ -481,13 +484,14 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
         x.fillStyle = 'rgba(20,14,6,0.88)'; x.strokeStyle = 'rgba(232,192,96,0.85)'; x.lineWidth = 1.2 * d; x.beginPath(); x.roundRect(L, T, w, h, 4 * d); x.fill(); x.stroke();
         x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffe2a0'; x.font = `700 ${11 * d}px Cinzel, Georgia, serif`; x.fillText(title, L + w / 2, T + 9.5 * d);
         if (sub) { x.fillStyle = '#e0d2b0'; x.font = `italic ${11 * d}px 'IM Fell English', Georgia, serif`; x.fillText(sub, L + w / 2, T + 22 * d); } };
-      const ring = (px, pz, r) => { const [X, Y] = W2S(px, pz); x.beginPath(); x.arc(X, Y, Math.max(11 * d, r), 0, 7); x.strokeStyle = 'rgba(0,0,0,0.6)'; x.lineWidth = 5 * d; x.stroke(); x.strokeStyle = gold; x.lineWidth = 2.5 * d; x.setLineDash([7 * d, 5 * d]); x.lineDashOffset = -t * 12 * d; x.stroke(); x.setLineDash([]); };
+      const ring = (px, pz, r, col = gold) => { const [X, Y] = W2S(px, pz); x.beginPath(); x.arc(X, Y, Math.max(11 * d, r), 0, 7); x.strokeStyle = 'rgba(0,0,0,0.6)'; x.lineWidth = 5 * d; x.stroke(); x.strokeStyle = col; x.lineWidth = 2.5 * d; x.setLineDash([7 * d, 5 * d]); x.lineDashOffset = -t * 12 * d; x.stroke(); x.setLineDash([]); };
       // escort routes as a dashed line, then a pin on every place the current steps point at
       for (const id of Object.keys(qp.qstate || {})) { if (questState(qp, id) !== 'active') continue; const st = stepOf(qp, id);
         if (st?.type === 'escort') { x.beginPath(); st.path.forEach(([px, pz], i) => { const [X, Y] = W2S(px, pz); i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.strokeStyle = gold; x.lineWidth = 3 * d; x.setLineDash([7 * d, 5 * d]); x.stroke(); x.setLineDash([]); } }
       const labelled = new Set();
       for (const T of questTargets(qp)) {
-        if (T.kind === 'hunt') ring(T.x, T.z, T.r * k * 0.95); else ring(T.x, T.z, Math.max(T.r * k, 12 * d));
+        const col = T.main ? gold : `rgba(214,222,232,${0.6 + 0.4 * pulse})`;   // gold: the main story; silver: side missions (15 Dec 2026)
+        if (T.kind === 'hunt') ring(T.x, T.z, T.r * k * 0.95, col); else ring(T.x, T.z, Math.max(T.r * k, 12 * d), col);
         const [X, Y0] = W2S(T.x, T.z), Y = T.kind === 'hunt' ? Y0 - T.r * k * 0.95 : Y0 - 12 * d;
         const first = !labelled.has(T.q); labelled.add(T.q);
         onTop.push(() => { pin(X, Y); if (first) plate(T.title, T.kind === 'hunt' ? '' : T.label, X, Y - 30 * d); });
@@ -501,6 +505,8 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
     }
     if (z === 'town' && S.filter.traders) for (const v0 of VENDORS) { if (v0.kind === 'board' || (v0.zone && v0.zone !== 'town' && v0.kind !== 'market')) continue; const v = v0.kind === 'market' ? PORTALS.find(p => p.id === 'market-in') : v0, [X, Y] = W2S(v.x, v.z);   /* (the broker: at the Exchange's door) */ x.beginPath(); x.arc(X, Y, 10 * d, 0, 7); x.fillStyle = 'rgba(8,24,22,0.75)'; x.fill(); drawIcon(x, 'bag', X, Y, 15 * d, '#4ec8b0', '#06201c', '#063a32'); }
     // your house's marker and label only once it's yours (hasHome, 18 Nov 2026)
+    // the waystones (15 Dec 2026, shared/waystones.js): lit ones blue (you can travel there), the others grey
+    if (z === 'town') { const lit = litWays(questPlayer()); for (const Wy of WAYSTONES) { const on = lit.includes(Wy), [X, Y] = W2S(Wy.x, Wy.z); x.beginPath(); x.arc(X, Y, 11 * d, 0, 7); x.fillStyle = on ? 'rgba(8,20,40,0.82)' : 'rgba(20,20,22,0.7)'; x.fill(); drawIcon(x, 'way', X, Y, 15 * d, on ? '#6ab0ff' : '#7a7f86', '#06101c', on ? '#cfe6ff' : '#3a3d42'); } }
     if (z === 'town' && hasHome(questPlayer())) { const H = HOME_DOOR(), O = HOME_OUT(), [X, Y] = W2S(H.x + O[0] * 1.2, H.z + O[1] * 1.2); x.beginPath(); x.arc(X, Y, 12 * d, 0, 7); x.fillStyle = 'rgba(40,24,6,0.8)'; x.fill(); drawIcon(x, 'house', X, Y, 17 * d, '#f0c060', '#2a1600', '#5a3a10'); }   // your house
     if (z === 'home') { const [X, Y] = W2S(STASH.x, STASH.z); x.beginPath(); x.arc(X, Y, 12 * d, 0, 7); x.fillStyle = 'rgba(40,24,6,0.8)'; x.fill(); drawIcon(x, 'chest', X, Y, 16 * d, '#f0c060', '#2a1600', '#5a3a10'); }   // the stash
     for (const p of PORTALS) if (p.zone === z && p.id !== 'home-in') { const [X, Y] = W2S(p.x, p.z); x.fillStyle = '#c9a24a'; x.strokeStyle = '#1a1206'; x.lineWidth = 2 * d; x.beginPath(); x.roundRect(X - 4 * d, Y - 6 * d, 8 * d, 11 * d, [4 * d, 4 * d, 0, 0]); x.fill(); x.stroke(); }

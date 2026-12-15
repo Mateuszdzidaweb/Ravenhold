@@ -3,13 +3,14 @@ import { QUESTS, QUEST_NPCS, stepGoal } from '../shared/quests.js';
 import { ENEMY } from '../shared/sim.js';
 import { RARITY, POTIONS, STONES } from '../shared/items.js';
 import { REGIONS } from '../shared/world.js';
+import { wayById } from '../shared/waystones.js';
 const REGION_NAME = Object.fromEntries(REGIONS.map(R => [R.id, R.name]));
 
 export const npc = id => QUEST_NPCS[id]?.name || '';
 export const names = kinds => [...new Set(kinds.map(k => ENEMY[k]?.name || k))].join(', ');
-export const TUTORIAL = ['equip', 'learn', 'bind', 'cast', 'passive', 'potion', 'tut', 'buy', 'sell', 'salvage', 'forge', 'craft', 'home', 'stash'];
+export const TUTORIAL = ['way', 'travel', 'equip', 'learn', 'bind', 'cast', 'passive', 'potion', 'tut', 'buy', 'sell', 'salvage', 'forge', 'craft', 'home', 'stash'];
 const TYPE = { kill: 'Hunt', loot: 'Loot', collect: 'Search', escort: 'Escort', talk: 'Story', reach: 'Explore', dungeon: 'Dungeon', chest: 'Treasure', stone: 'Rift' };
-export const typesOf = Q => [...new Set([...(Q.story ? ['Story'] : []), ...Q.steps.map(s => TUTORIAL.includes(s.type) ? 'Tutorial' : TYPE[s.type])])];
+export const typesOf = Q => [...new Set([Q.main ? 'Main story' : `Side mission${Q.at ? ' (' + Q.at + ')' : ''}`, ...(Q.story ? ['Story'] : []), ...Q.steps.map(s => TUTORIAL.includes(s.type) ? 'Tutorial' : TYPE[s.type])])];
 const SLOT = { helmet: 'Helmet', body: 'Body armour', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace', ring: 'Ring' };
 
 export function objective(s) {
@@ -19,6 +20,8 @@ export function objective(s) {
     case 'collect': return stepGoal(s) === 1 ? `Find the ${s.item}` : `Find ${stepGoal(s)} × ${s.item} lying around the map`;
     case 'reach': return s.place ? `${s.text} (${s.place})` : s.text;
     case 'talk': return `Talk to ${npc(s.npc)}`;
+    case 'way': return `Light the waystone at ${wayById(s.id)?.name || s.id}`;
+    case 'travel': return 'Travel by waystone';
     case 'escort': return `Escort ${npc(s.npc)} safely (${s.hp} life; they must not die)`;
     case 'cast': return `${s.text} (${s.goal} times)`;
     case 'dungeon': return s.goal > 1 ? `${s.text}: ${s.goal}` : s.text;

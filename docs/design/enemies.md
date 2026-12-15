@@ -117,6 +117,18 @@ Scaling with level (`ENEMY_GROW` in `shared/sim/common.js`; lowered 18 Nov 2026,
 
 Enemies respawn 20 s after death, with a new level rolled within their range.
 
+### 4.7c The story's camps and named elites (15 Dec 2026; `shared/maps/town.json`, `shared/sim/common.js`)
+The rebuilt main story (docs/design/quests.md) sends you to places that had no creatures, or none of the kinds that only lived in dungeons. With existing models only (the user's choice), 56 new spawns in seven camps, each with its region:
+- **Haldane Farm** (goblins, L4–6): 8 goblins round the barn and in the field behind it, and **Gristle**.
+- **The Burned Hamlet** (the dead, L5–7): two more risen dead beside the old camp, and **the Bell-ringer**.
+- **The Black Mire** (cultists, L8–10): 7 Hollow Cultists, a brute and **Mother Mire**.
+- **The Old Den** (L12–14): 6 cave wolves come up from its tunnels.
+- **The Wardens' Graveyard** (the Pale Host, L15–18): 6 Pale Cultists, 3 Rime Casters and **the Grave Herald**.
+- **The Glacier's Mouth** (ice golems, L16–19): 6 shard golems and 2 ice golems.
+- **Stillmere** (the dead, L5–7): 5 wraiths walk out of the mere.
+
+**The named elites** are their own kinds (`gristle`, `bellringer`, `mire_mother`, `grave_herald`): `elite: true` (a level above you, the elite growth), more life and harder hits than their kin, back 15 minutes after they fall (`respawn: 900`), so a second player on the same mission finds one. They wear their kin's bodies, bigger and recoloured (`STAND_INS` in `src/render/models.js`): Gristle a big rust-brown goblin, the Bell-ringer a sooty Grave Knight, Mother Mire a green-tinged cultist, the Grave Herald the Pale Herald's look. The world map labels the new regions Goblins, The Dead, Cultists, The Pale Host and Ice Golems (`WHAT` in `src/ui/world-map.js`).
+
 ### 4.7b Enemy skills (10 Dec 2026, the user: "the enemies should have some skills that they use during the fight. They should be able to stun the player, freeze, flame, knock etc depending on the enemy")
 
 Every kind has one skill of its own (`ENEMY_SKILL` in `shared/sim/common.js`, cast by `tickSkill` in `shared/sim/enemy-skills.js`, called from `tickEnemy` before a boss's own fight). Each one shows a **red shape on the ground first** for 0.6–1.1 s (a circle, a ring round the creature, a fan, or a line), then lands. Stepping or rolling out of it dodges it. A player is never the target of two skills within the warning plus 0.8 s, so a pack takes turns. A creature stunned or frozen mid-warning loses the skill. Normal creatures cast every 8–14 s, elites 20 % sooner.

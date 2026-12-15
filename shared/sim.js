@@ -130,6 +130,7 @@ export class Sim {
       if (po?.to === 'home' && !hasHome(p)) { this.events.push({ e: 'deny', id: p.id, msg: 'Locked. Ysolde Marr, the town clerk, holds the key' }); return; }   // your house: yours once its quest starts
       if (po) { clear(); p.portal = po.id; this.pathTo(p, po.x, po.z); } }
     else if (m.t === 'townportal') this.startTownPortal(p);
+    else if (m.t === 'way') { clear(); this.wayTravel(p, m.to); }   // a waystone's journey (shared/waystones.js; shared/sim/players.js)
     else if (m.t === 'pickup') { const l = this.loot.get(m.id); if (l && l.zone === p.zone) { clear(); p.pickup = l.id; this.pathTo(p, l.x, l.z); } }
     else if (m.t === 'chest') { const c = this.chests.get(m.id); if (c && c.zone === p.zone && !c.open) { clear(); p.chest = c.id; if (Math.hypot(p.x - c.x, p.z - c.z) > CHEST_RULES.reach) this.pathTo(p, c.x, c.z); } }
     else if (m.t === 'cast') { if (p.tpCast > 0) this.cancelTownPortal(p); this.cast(p, m); }
@@ -187,7 +188,7 @@ export class Sim {
   tickPlayer(p, dt) {
     for (const k in p.cds) p.cds[k] = Math.max(0, p.cds[k] - dt);
     p.atkCd = Math.max(0, p.atkCd - dt * (1 - this.slowOf(p))); p.rollCd = Math.max(0, p.rollCd - dt); p.potCd = Math.max(0, p.potCd - dt);
-    if ((p.qReachT = (p.qReachT || 0) + dt) > 0.25) { p.qReachT = 0; this.qReach(p); this.gateHint(p); } // "go to a place" steps, four times a second
+    if ((p.qReachT = (p.qReachT || 0) + dt) > 0.25) { p.qReachT = 0; this.qReach(p); this.gateHint(p); this.wayTouch(p); } // "go to a place" steps, four times a second
     if (p.buffs.length) { let ch = false; for (const b of p.buffs) b.t -= dt; const before = p.buffs.length; p.buffs = p.buffs.filter(b => b.t > 0); if (p.buffs.length !== before) ch = true; if (ch) this.recalc(p); }   // (recalc clamps life: a Shield Wall's extra life goes with it)
     if (p.hp <= 0) {
       p.deadT -= dt;
@@ -198,7 +199,8 @@ export class Sim {
           Object.assign(p, { x: DG.start.x, z: DG.start.z, rot: Math.PI / 2, hp: p.maxHp, mp: p.maxMp, path: [], state: 'idle', target: null, skill: null });
           this.events.push({ e: 'respawn', id: p.id, cp: 1 }); return; }
         if (inCave) { if (p.tp) this.closeTownPortal(p); this.exitCopy(p); }
-        Object.assign(p, { zone: 'town', x: sp.x, z: sp.z, hp: p.maxHp, mp: p.maxMp, path: [], state: 'idle' }); this.events.push({ e: 'respawn', id: p.id }); }
+        const W = !inCave && p.zone === 'town' ? this.wakeWay(p, sp) : null, at = W ? this.wayLanding(W) : sp;   // (15 Dec 2026: the outposts' waystones)
+        Object.assign(p, { zone: 'town', x: at.x, z: at.z, hp: p.maxHp, mp: p.maxMp, path: [], state: 'idle' }); this.events.push({ e: 'respawn', id: p.id, ...(W ? { way: W.id } : {}) }); }
       return;
     }
     if (p.x !== p.lastX || p.z !== p.lastZ) { p.lastX = p.x; p.lastZ = p.z; p.movedAt = this.time; }   // (Deadly Momentum)
@@ -283,14 +285,14 @@ export class Sim {
       else if (Math.hypot(p.x - l.x, p.z - l.z) < 1.3) {
         p.pickup = null;
         if (l.gold) { p.gold += l.gold; this.loot.delete(l.id); this.events.push({ e: 'gold', id: p.id, amt: l.gold }); p.dirty = true; }
-        else if (l.mat) { p.mats[l.mat] = (p.mats[l.mat] || 0) + l.n; this.loot.delete(l.id); this.events.push({ e: 'picked', id: p.id, n: `${MATS[l.mat].name} ×${l.n}`, r: l.mat === 'gstone' ? 2 : 0 }); p.dirty = true; }
+        else if (l.mat) { p.mats[l.mat] = (p.mats[l.mat] || 0) + l.n; this.loot.delete(l.id); this.events.push({ e: 'picked', id: p.id, n: `${MATS[l.mat].name} ×${l.n}`, r: l.mat === 'gstone' ? 2 : 0 }); p.dirty = true; this.qEvent(p, 'tut', { k: 'pickup' }); }
         else if (l.qi) { // a quest item: only the player it dropped for, and only while the quest still wants it
           if (l.owner !== p.id && !(l.dg && l.dg === p.dg)) this.events.push({ e: 'deny', id: p.id, msg: 'That is not yours' });
           else if (l.rune) { this.loot.delete(l.id); this.takeRune(p); }
           else { this.loot.delete(l.id); const step = p.qstate[l.q] && stepOf(p, l.q); if (step?.type === 'loot' && step.item === l.qi) { this.events.push({ e: 'qitem', id: p.id, q: l.q, item: l.qi }); this.qAdvance(p, l.q, 1); } }
         }
         else { const q0 = l.item.qty, stone = l.item.slot === 'stone' || l.item.slot === 'book', got = this.addToInv(p, l.item);
-          if (got === true) { this.loot.delete(l.id); this.events.push({ e: 'picked', id: p.id, n: stone ? `${l.item.name} ×${q0}` : itemName(l.item), r: l.item.rarity, ...(stone ? { c: STONES[l.item.base]?.col } : {}) }); }
+          if (got === true) { this.loot.delete(l.id); this.events.push({ e: 'picked', id: p.id, n: stone ? `${l.item.name} ×${q0}` : itemName(l.item), r: l.item.rarity, ...(stone ? { c: STONES[l.item.base]?.col } : {}) }); this.qEvent(p, 'tut', { k: 'pickup' }); }
           else if (got === 'part') this.events.push({ e: 'picked', id: p.id, n: stone ? `${l.item.name} ×${q0 - l.item.qty} (your bag is full)` : itemName(l.item) + ' (your belt is full)', r: 0, ...(stone ? { c: STONES[l.item.base]?.col } : {}) });
           else this.events.push({ e: 'deny', id: p.id, msg: l.item.slot === 'potion' ? `Your belt holds ${beltCap(p.equip, l.item.base)} ${l.item.base === 'hp_potion' ? 'healing' : 'mana'} potions` : 'Inventory full' }); }
       } else if (!moving) this.pathTo(p, l.x, l.z);
@@ -450,7 +452,7 @@ export class Sim {
     if (p.dirty) {
       p.dirty = false;
       Object.assign(me, { full: true, name: p.name, cls: p.cls, level: p.level, gold: p.gold, mats: p.mats, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts, sockets: p.sockets || {}, gems: p.gems || {},
-        passives: [...p.passives], passivePts: p.passivePts, attrPick: p.attrPick || {}, ...(p.treeReset && { treeReset: 1 }), paths: p.paths, stats: p.S, vendor: p.vendor, pvp: p.pvp, quests: p.quests, qstate: p.qstate, bounty, dawn: this.bountyDawnIn() });
+        passives: [...p.passives], passivePts: p.passivePts, attrPick: p.attrPick || {}, ...(p.treeReset && { treeReset: 1 }), paths: p.paths, stats: p.S, vendor: p.vendor, pvp: p.pvp, quests: p.quests, qstate: p.qstate, flags: p.flags, bounty, dawn: this.bountyDawnIn() });
     }
     return me;
   }

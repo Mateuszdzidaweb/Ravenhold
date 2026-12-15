@@ -7,6 +7,7 @@ import { ATTR, armourDR, REGIONS, ALL_REGIONS, TREE_W, TREE_H, MEDALLION, ATTR_P
 import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
 import { GEMS, SOCKETS, GRADES, DEV_PRICE, FAM_NAME, FAM_MANY, devStock, gemDescFor, gemFam, gemFits, gemId, gemLive, gemWhere, isGem, isSocketItem, gemDesc, gemGradeName, gemMods, liveGems, NO_GEMS } from '../../shared/gems.js';
 import { VENDORS } from '../../shared/world.js';
+import { WAYSTONES, litWays } from '../../shared/waystones.js';
 import { BOOK_STACK, bookChance, bookCount, bookSkill, bookStock } from '../../shared/books.js';
 import { createPreview } from '../render/preview.js';
 import { itemIconUrl } from '../render/item-models.js';
@@ -851,7 +852,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     if (v.kind !== 'stash') { SH.filter = 'all'; SH.sel = null; SH.sellUid = null; }   // the shop starts on All, the first item chosen
     wVen.classList.toggle('smith-hdr', THEME.id === 'dark' && v.id === 'smith');   // Oswin's banner header (17 Nov 2026, the user's art)
     wVen.classList.toggle('herb-hdr', THEME.id === 'dark' && v.id === 'herbalist');   // and Mira's (18 Nov 2026), the same way without tabs
-    if (THEME.id === 'dark' && v.kind !== 'stash') hs.innerHTML = `<i class="fl"></i><span class="ttl">${v.kind === 'board' ? `<i class="crest">${ui(MI.laurel)}</i>` : v.id === 'smith' ? `<i class="crest">${ui(MI.crest)}</i>` : v.id === 'herbalist' && THEME.id === 'dark' ? `<i class="crest">${ui(MI.drop)}</i>` : ''}<b>${esc(v.name)}</b><small>${v.kind === 'board' ? 'Contracts of the day' : v.kind === 'potions' ? 'Potions and remedies' : v.kind === 'books' ? 'Skill books · test stock' : v.kind === 'gems' ? 'Gem trader · three gems for one' : 'Equipment workshop'}</small></span><i class="fl"></i>`; else hs.textContent = v.name; wVen.classList.add('open'); place(wVen); front(wVen); if (!S.open.inv) toggle('inv'); S.open.skills = false; wSk.classList.remove('open'); render(); }
+    if (THEME.id === 'dark' && v.kind !== 'stash') hs.innerHTML = `<i class="fl"></i><span class="ttl">${v.kind === 'board' ? `<i class="crest">${ui(MI.laurel)}</i>` : v.id === 'smith' ? `<i class="crest">${ui(MI.crest)}</i>` : v.id === 'herbalist' && THEME.id === 'dark' ? `<i class="crest">${ui(MI.drop)}</i>` : ''}<b>${esc(v.name)}</b><small>${v.kind === 'board' ? 'Contracts of the day' : v.kind === 'way' ? 'Waystone · travel between the lit stones' : v.kind === 'potions' ? 'Potions and remedies' : v.kind === 'books' ? 'Skill books · test stock' : v.kind === 'gems' ? 'Gem trader · three gems for one' : 'Equipment workshop'}</small></span><i class="fl"></i>`; else hs.textContent = v.name; wVen.classList.add('open'); place(wVen); front(wVen); if (!S.open.inv && v.kind !== 'way') toggle('inv'); S.open.skills = false; wSk.classList.remove('open'); render(); }
   // Oswin's Dark fantasy header (17 Nov 2026): his banner behind the title, and the Shop / Forge / Salvage tabs inside it
   function syncSmithHeader() {
     const hd = wVen.querySelector('.gwh'); let ht = hd.querySelector('.htabs');
@@ -872,6 +873,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     if (S.vendor.kind === 'stash') return renderStash(b, me);
     if (S.vendor.kind === 'gems') return renderTrader(b, me);   // the gem trader (23 Nov 2026)
     if (S.vendor.kind === 'board') return renderBoard(b, me);   // the bounty board (26 Nov 2026)
+    if (S.vendor.kind === 'way') return renderWays(b, me);   // a waystone (15 Dec 2026)
     if (S.vendor.id === 'smith' && S.venTab === 'forge') return renderForge(b, me);
     if (S.vendor.id === 'smith' && S.venTab === 'salvage') return renderSalvage(b, me);
     if (DARK_SHOP()) return renderShopDark(b, me);
@@ -932,6 +934,17 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       <p class="sh-fine">A contract you have taken stays yours past dawn; the ones you leave are replaced. A hunt's creature is marked on your map until it is dead; if someone else kills it, it comes back. Rewards are paid here.</p>
     </div></div>${goldLine(me)}`;
     b.querySelectorAll('[data-op]').forEach(bt => bt.onclick = () => send({ t: 'bounty', op: bt.dataset.op, id: bt.dataset.id }));
+  }
+  // a waystone's window (15 Dec 2026, shared/waystones.js): every stone, the lit ones to travel to, the rest named only once lit
+  function renderWays(b, me) {
+    const lit = litWays(me), here = S.vendor.w;
+    b.innerHTML = `<div class="sh-main board"><div class="sh-left">
+      <div class="sh-top"><h3>Waystones</h3><span>Travel to the town or any stone you have lit. You wake at the nearest lit stone when you fall.</span></div>
+      <div class="way-list">${WAYSTONES.map(W => { const on = lit.includes(W);
+        return `<div class="bb-card way${on ? '' : ' done'}"><div class="bb-head"><b>${on ? esc(W.name) : 'An unlit stone'}</b><small>${W.id === here ? 'You are here' : on ? 'Lit' : 'Walk up to it to light it'}</small></div>
+          ${on && W.id !== here ? `<div class="bb-btns"><button class="bb-go" data-way="${W.id}">Travel</button></div>` : ''}</div>`; }).join('')}</div>
+    </div></div>`;
+    b.querySelectorAll('[data-way]').forEach(bt => bt.onclick = () => { send({ t: 'way', to: bt.dataset.way }); closeAll(); });
   }
   function renderTrader(b, me) {
     const inv = me.inv || [], picks = TR.pick.map(uid => (uid && inv.find(x => x?.uid === uid)) || null); TR.pick = picks.map(x => x?.uid || null);

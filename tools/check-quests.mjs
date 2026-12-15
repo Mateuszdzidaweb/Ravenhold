@@ -2,6 +2,7 @@
 // rules, the way a player would: walking to places, talking to people, killing, looting, picking
 // things up and escorting. Also checks every quest NPC, item spot and escort path is walkable and
 // reachable from the town square. Fails if any quest can't be finished or pays nothing.
+import { WAY, WAYSTONES, litWays, wayById } from '../shared/waystones.js';
 import { Sim, TICK } from '../shared/sim.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf } from '../shared/quests.js';
 import { buildGrid, ENEMY_SPAWNS, PORTALS, VENDORS, regionAt } from '../shared/world.js';
@@ -18,6 +19,7 @@ for (const id of ACT1) for (const st of QUESTS[id].steps) {
   if (st.type === 'reach' && !ok(st.x, st.z)) problems.push(`${id}: reach target unreachable`);
 }
 { const gh = buildGrid('home'); for (const id of ACT1) for (const st of QUESTS[id].steps) if (st.zone === 'home') for (const [x, z] of st.spots || []) if (!walkable(gh, x, z)) problems.push(`${id}: item spot ${x},${z} in the house is blocked`); }
+for (const W of WAYSTONES) if (!ok(W.x, W.z)) problems.push(`waystone ${W.id} unreachable`);
 for (const e of ENEMY_SPAWNS) if (!ok(e.x, e.z)) problems.push(`${e.kind} spawns somewhere unreachable (${e.x}, ${e.z})`);
 for (const id of ACT1) { const R = QUESTS[id].reward; if (!(R.gold > 0) || !R.items?.length) problems.push(`${id}: reward needs gold and at least one item`); }
 
@@ -81,9 +83,12 @@ function playStep(id) {
       break;
     }
     // ---- the rebuilt questline's steps (18 Nov 2026)
+    case 'way': { const W = wayById(st.id), L = sim.wayLanding(W); goTo(L.x, L.z); tick(10); break; }   // walk up to the stone to light it
+    case 'travel': { const W = litWays(p).find(w => Math.hypot(p.x - w.x, p.z - w.z) <= WAY.reach) || litWays(p)[0], L = sim.wayLanding(W); goTo(L.x, L.z); p.lastHurt = -99; sim.handle('p1', { t: 'way', to: litWays(p).find(w => w !== W).id }); flush(); break; }
     case 'tut': {
       if (st.k === 'roll') { p.st = p.maxSt || 100; p.rollCd = 0; sim.handle('p1', { t: 'roll', x: p.x + 3, z: p.z }); tick(15); }
       else if (st.k === 'portal') { leaveTown(); sim.handle('p1', { t: 'townportal' }); tick(20 * 5); }
+      else if (st.k === 'pickup') { const l = [...sim.loot.values()].filter(l => l.own === 'p1' && l.zone === p.zone && l.item).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (l) { sim.handle('p1', { t: 'pickup', id: l.id }); tick(20 * 4); } }   // what fell at your feet (onStep)
       else { sim.handle('p1', { t: 'tut', k: st.k }); flush(); }
       break; }
     case 'buy': for (let i = 0; i < (st.goal || 1); i++) { const V = VENDORS.find(v => v.id === 'smith'); goOut(); goTo(V.x + 1.2, V.z); p.gold = Math.max(p.gold, 5000); sim.handle('p1', { t: 'inv', op: 'buy', v: V.id, i: 0 }); flush(); } break;   // gear from Oswin (a full potion belt can't take more)

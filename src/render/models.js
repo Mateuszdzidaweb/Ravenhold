@@ -196,6 +196,11 @@ function worldScale(o, stop) { let s = 1; for (let p = o; p && p !== stop; p = p
 const STAND_INS = {
   captain: ['bandit', 1.12, 0x8a7a70],
   goblin_chief: ['goblin', 1.25, [0.78, 0.72, 0.62]],   // (9 Dec 2026: a bigger, browner goblin; the Grave Knight has its own body now)
+  // the main story's named elites (15 Dec 2026, shared/sim/common.js): bigger, recoloured versions of their kin
+  gristle: ['goblin', 1.45, [0.95, 0.66, 0.48]],          // Gristle, the goblins' boss at Haldane Farm: big and rust-brown
+  bellringer: ['skeleton_knight', 1.2, [0.72, 0.62, 0.5]],   // the burned hamlet's Bell-ringer: sooty, scorched mail
+  mire_mother: ['cultist', 1.22, [0.6, 0.95, 0.55]],      // Mother Mire: a bigger cultist, green from the mire's fire
+  grave_herald: ['pale_cultist', 1.3, 'herald'],          // the Grave Herald: the Pale Herald's look, larger
   // first-map animals: two Blender-made bases, variants by size and coat colour
   wolf_black: ['wolf', 1.05, [0.42, 0.4, 0.4]],
   dire_wolf: ['wolf', 1.38, [0.62, 0.56, 0.5]],

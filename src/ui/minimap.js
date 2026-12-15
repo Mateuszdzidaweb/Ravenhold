@@ -6,6 +6,7 @@ import { ENEMY } from '../../shared/sim.js';
 import { ZONES, QUAY_X, PIER, DIRT_PATHS, STREETS, WALLS, BUILDINGS, PROPS, PORTALS, STASH, questTargets } from '../../shared/world.js';
 import { RIFT_COLOUR } from '../render/rift.js';
 import { hasHome } from '../../shared/quests.js';
+import { WAYSTONES, litWays } from '../../shared/waystones.js';
 import { THEME } from '../theme.js';
 // which way your house's door faces (from the door to where you step out), for placing its marker outside it
 const homeOut = H => { const o = PORTALS.find(p => p.id === 'home-out'), dx = o.tx - H.x, dz = o.tz - H.z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
@@ -68,6 +69,8 @@ function drawMinimap() {
   if (game.myZone === 'town' && hasHome(game.meQ())) { const H = PORTALS.find(p => p.id === 'home-in'), O = homeOut(H); glyph(H.x + O[0] * 1.2, H.z + O[1] * 1.2, MM.house ||= new Path2D('M12 2.5 L22 11 H19 V21.5 H5 V11 H2 Z')); }
   if (game.myZone === STASH.zone) glyph(STASH.x, STASH.z, MM.chest ||= new Path2D('M3 9 Q3 5 7 5 H17 Q21 5 21 9 V20 H3 Z'));
   for (const p of PORTALS) if (p.zone === game.myZone && p.id !== 'home-in') dot(p.x, p.z, 7, '#c9a24a', '#000');
+  // the waystones (15 Dec 2026, shared/waystones.js): lit ones glow blue, the rest are grey
+  if (game.myZone === 'town') { const lit = litWays(game.meQ()); for (const W of WAYSTONES) dot(W.x, W.z, 6, lit.includes(W) ? '#6ab0ff' : '#5a5f66', '#0a1420'); }
   if (game.myZone === 'glacier' && game.world.glacierObj) {   // the Ice Wall while it stands, and the braziers (lit: orange)
     const G2 = game.world.glacierObj; mx.lineCap = 'round';
     for (const w of G2.walls) if (!w.open) for (const t of w.gate.segs) { for (const [lw, col] of [[9, '#0c2230'], [6, '#bfe6ff']]) { mx.strokeStyle = col; mx.lineWidth = lw; mx.beginPath(); mx.moveTo((t.x1 - b.minX) * S, (t.z1 - b.minZ) * S); mx.lineTo((t.x2 - b.minX) * S, (t.z2 - b.minZ) * S); mx.stroke(); } }
@@ -122,11 +125,11 @@ function drawMinimap() {
   for (const T of game.questGoals) {
     const [sx, sy] = toMap(T.x, T.z), inside = inView(sx, sy);
     if (inside && (T.kind === 'turnin' || T.kind === 'talk')) info(sx, sy, true);
-    else if (inside) { mx.save(); mx.translate(W / 2 + sx, W / 2 + sy); mx.rotate(Math.PI / 4); mx.fillStyle = `rgba(255,214,96,${pulse})`; mx.strokeStyle = '#2a1600'; mx.lineWidth = 2.5; mx.fillRect(-6, -6, 12, 12); mx.strokeRect(-6, -6, 12, 12); mx.restore(); }
+    else if (inside) { mx.save(); mx.translate(W / 2 + sx, W / 2 + sy); mx.rotate(Math.PI / 4); mx.fillStyle = T.main ? `rgba(255,214,96,${pulse})` : `rgba(214,222,232,${pulse})`; mx.strokeStyle = '#2a1600'; mx.lineWidth = 2.5; mx.fillRect(-6, -6, 12, 12); mx.strokeRect(-6, -6, 12, 12); mx.restore(); }
     else if (near.get(T.q)?.T === T) {
       const a = Math.atan2(sy, sx), f = round ? edge / Math.hypot(sx, sy) : edge / Math.max(Math.abs(sx), Math.abs(sy)), ex = W / 2 + sx * f, ey = W / 2 + sy * f;
       mx.save(); mx.translate(ex, ey); mx.rotate(a); mx.beginPath(); mx.moveTo(11, 0); mx.lineTo(-7, -9); mx.lineTo(-3, 0); mx.lineTo(-7, 9); mx.closePath();
-      mx.fillStyle = `rgba(255,214,96,${pulse})`; mx.fill(); mx.strokeStyle = '#2a1600'; mx.lineWidth = 2.5; mx.stroke(); mx.restore();
+      mx.fillStyle = T.main ? `rgba(255,214,96,${pulse})` : `rgba(214,222,232,${pulse})`; mx.fill(); mx.strokeStyle = '#2a1600'; mx.lineWidth = 2.5; mx.stroke(); mx.restore();
     }
   }
 }

@@ -152,12 +152,16 @@ export const NPCS = [
   { zone: 'town', x: 26.3, z: -7.3, rot: Math.PI / 2, pose: 'stand', look: 'smith' },
   { zone: 'town', x: 33, z: -2.4, rot: -Math.PI / 2, pose: 'stand', look: 'guard' },
   { zone: 'town', x: 33, z: 2.4, rot: -Math.PI / 2, pose: 'stand', look: 'guard' },
+  { zone: 'town', x: 80, z: 66, rot: Math.PI, pose: 'stand', look: 'woman' },   // the outposts' traders (VENDORS above)
+  { zone: 'town', x: 86, z: -9, rot: -Math.PI / 2, pose: 'stand', look: 'guard' },
+  { zone: 'town', x: 101, z: -75, rot: 0.6, pose: 'stand', look: 'noble' },
   // quest NPCs (clickable): Act 1's people, from shared/quests.js
   ...Object.entries(QUEST_NPCS_FOR_WORLD).map(([id, n]) => ({ zone: 'town', x: n.x, z: n.z, rot: n.rot, pose: 'stand', look: n.look, id, name: n.name })),
 ];
 
 // quests, their people and the Act 1 story live in shared/quests.js
-import { QUEST_NPCS as QUEST_NPCS_FOR_WORLD, QUESTS as QUESTS_FOR_WORLD, ACT1 as ACT1_FOR_WORLD, questState, stepOf } from './quests.js';
+import { QUEST_NPCS as QUEST_NPCS_FOR_WORLD, QUESTS as QUESTS_FOR_WORLD, ACT1 as ACT1_FOR_WORLD, nextMain as nextMainForWorld, questState, stepOf } from './quests.js';
+import { litWays, wayById } from './waystones.js';
 export { QUESTS, ACT1, QUEST_NPCS } from './quests.js';
 
 // The wilds outside the east gate, in rings: the further from the gate, the tougher it gets.
@@ -184,7 +188,11 @@ export const VENDORS = [
   // every skill book (shared/books.js bookStock), DEV_PRICE each. Only on a RAVENHOLD_DEV=1 server: elsewhere he isn't drawn and sells nothing
   { id: 'scribe', name: 'Aldric the Scribe', kind: 'books', x: -6.5, z: -6.5, npc: 'scribe', dev: 1 },
   { id: 'broker', name: 'Hesper Vane, Broker', kind: 'market', zone: 'market', x: 268, z: -2.75, npc: 'noble' },   // the market board (15 Dec 2026; server/market.js), in the Exchange
-  { id: 'board', name: 'Bounty Board', kind: 'board', x: 31, z: 8.2 },   // the bounty board (26 Nov 2026; shared/bounty.js): on the open ground just inside the east gate, south of it, facing south towards the town square's road (solid: the `board` prop in shared/maps/town.json)
+  { id: 'board', name: 'Bounty Board', kind: 'board', x: 31, z: 8.2 },
+  // the outposts' traders (15 Dec 2026; shared/waystones.js): potions at the farm and the shrine, the smith's stock at the watch post
+  { id: 'farmcook', name: 'Wenna, the Farm\'s Cook', kind: 'potions', x: 80, z: 66, npc: 'woman' },
+  { id: 'quartermaster', name: 'Quartermaster Rusk', kind: 'gear', x: 86, z: -9, npc: 'guard' },
+  { id: 'pilgrim', name: 'Brother Cole, Pilgrim', kind: 'potions', x: 101, z: -75, npc: 'noble' },   // the bounty board (26 Nov 2026; shared/bounty.js): on the open ground just inside the east gate, south of it, facing south towards the town square's road (solid: the `board` prop in shared/maps/town.json)
    // the gem trader (23 Nov 2026): three skill gems for one new one (shared/gems.js tradeGems), at the stall east of the well, Mira's mirror
 ];
 
@@ -320,7 +328,7 @@ export function questTargets(p) {
   const out = [];
   for (const id of ACT1_FOR_WORLD) {
     const Q = QUESTS_FOR_WORLD[id], st = questState(p, id); if (st !== 'active' && st !== 'ready') continue;
-    const add = (x, z, label, kind, r = 2) => out.push({ q: id, title: Q.title, x, z, r, label, kind });
+    const add = (x, z, label, kind, r = 2) => out.push({ q: id, title: Q.title, x, z, r, label, kind, ...(Q.main && { main: 1 }) });   // main: the story's (gold), the rest silver (15 Dec 2026)
     if (st === 'ready') { const N = QUEST_NPCS_FOR_WORLD[Q.to]; if (N) add(N.x, N.z, `Return to ${N.name}`, 'turnin'); continue; }
     const s = stepOf(p, id); if (!s) continue;
     if (s.type === 'reach') add(s.x, s.z, s.place || s.text, 'reach', s.r || 2);
@@ -332,9 +340,14 @@ export function questTargets(p) {
     else if (s.type === 'home' || (s.type === 'stash' && p.zone === 'town') || (s.type === 'collect' && s.zone === 'home' && p.zone === 'town')) { const H = PORTALS.find(q => q.id === 'home-in'); if (H) add(H.x, H.z, 'Your house', 'reach', 2); }
     else if (s.type === 'buy' || s.type === 'sell') { const V = VENDORS.find(v => v.id === 'herbalist'); if (V) add(V.x, V.z, 'Mira the Herbalist', 'talk'); }
     else if (s.type === 'salvage' || s.type === 'forge') { const V = VENDORS.find(v => v.id === 'smith'); if (V) add(V.x, V.z, 'Oswin the Smith', 'talk'); }
+    else if (s.type === 'way') { const W = wayById(s.id); if (W) add(W.x, W.z, `The waystone at ${W.name}`, 'reach', 2); }   // (15 Dec 2026, shared/waystones.js)
+    else if (s.type === 'travel') { const W = litWays(p).filter(w => w.id !== 'town').pop() || wayById('town'); add(W.x, W.z, 'A lit waystone', 'reach', 2); }
     else if (s.type === 'chest' && s.region) { const R = REGIONS.find(r => r.id === s.region); if (R) add(R.x, R.z, s.text, 'hunt', R.r); }
     else if (s.kinds) for (const R of regionsOf(s.kinds, Q.level)) add(R.x, R.z, s.text, 'hunt', R.r);
   }
+  // between story missions (15 Dec 2026): the next one's giver, once it is offered, so the story always shows you where to go
+  { const nm = nextMainForWorld(p), Q = nm && QUESTS_FOR_WORLD[nm], N = Q && QUEST_NPCS_FOR_WORLD[Q.from];
+    if (N && questState(p, nm) === 'offer' && !out.some(t => t.main)) out.push({ q: nm, title: Q.title, x: N.x, z: N.z, r: 2, label: `Talk to ${N.name}`, kind: 'talk', main: 1, offer: 1 }); }
   // the bounty board's contracts (26 Nov 2026, shared/bounty.js): the creatures' region, the hunted one where it was last seen (p.hunt, or its spawn), or the board once a contract is fulfilled
   for (const c of p.bounty?.taken || []) {
     const add = (x, z, label, kind, r = 2) => out.push({ q: 'b:' + c.id, title: c.title, x, z, r, label, kind });

@@ -11,7 +11,9 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 
 const total = { xp: 0, gold: 0, items: 0 };
 for (const id of ACT1) { const R = QUESTS[id].reward; total.xp += R.xp; total.gold += R.gold; total.items += R.items.length; }
-const num = Object.fromEntries(ACT1.map((id, i) => [id, i + 1]));
+// numbered chapter by chapter, the main story's missions first in each (15 Dec 2026)
+const ORDER = Object.keys(CHAPTERS).flatMap(c => ACT1.filter(id => QUESTS[id].chapter === +c).sort((a, b) => !!QUESTS[b].main - !!QUESTS[a].main));
+const num = Object.fromEntries(ORDER.map((id, i) => [id, i + 1]));
 
 const lines = [
   '# Ravenhold, Act 1: Smoke over Ravenhold', '',
@@ -20,12 +22,12 @@ const lines = [
   `**${ACT1.length} quests** · levels ${levelSpan()} · ${total.gold.toLocaleString('en-GB')} gold · ${total.xp.toLocaleString('en-GB')} experience · ${total.items} item rewards`, '',
   '## All quests', '',
   '| # | Quest | Chapter | Level | Given by | Type |', '|---|---|---|---|---|---|',
-  ...ACT1.map(id => { const Q = QUESTS[id]; return `| ${num[id]} | [${md(Q.title)}](#${num[id]}-${Q.title.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-')}) | ${ROMAN[Q.chapter - 1]}. ${md(CHAPTERS[Q.chapter])} | ${Q.level} | ${Q.auto ? 'starts by itself' : md(QUEST_NPCS[Q.from].name)} | ${typesOf(Q).join(', ')} |`; }),
+  ...ORDER.map(id => { const Q = QUESTS[id]; return `| ${num[id]} | [${md(Q.title)}](#${num[id]}-${Q.title.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-')}) | ${ROMAN[Q.chapter - 1]}. ${md(CHAPTERS[Q.chapter])} | ${Q.level} | ${Q.auto ? 'starts by itself' : md(QUEST_NPCS[Q.from].name)} | ${typesOf(Q).join(', ')} |`; }),
   '',
 ];
 
 for (const [c, title] of Object.entries(CHAPTERS)) {
-  const ids = ACT1.filter(id => QUESTS[id].chapter === +c), levels = ids.map(id => QUESTS[id].level);
+  const ids = ACT1.filter(id => QUESTS[id].chapter === +c).sort((a, b) => !!QUESTS[b].main - !!QUESTS[a].main), levels = ids.map(id => QUESTS[id].level);
   lines.push(`## Chapter ${ROMAN[c - 1]}: ${title}`, '', `Levels ${Math.min(...levels)}–${Math.max(...levels)} · ${ids.length} quests`, '');
   for (const id of ids) {
     const Q = QUESTS[id], R = Q.reward, after = afterIds(Q);

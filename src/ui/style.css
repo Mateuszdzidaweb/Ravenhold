@@ -1961,3 +1961,16 @@ body:not(.chat-open) #chatto { display: none !important; }
 .mkw .mk-owed { margin: 10px 12px; padding: 10px; border: 1px solid #3a3020; background: rgba(0, 0, 0, 0.2); text-align: center; } .mkw .mk-owed .mk-none { padding: 6px 0; }
 .mkw h4 { margin: 0 0 8px; font: 500 15px 'Cinzel', serif; color: var(--gold2); } .mkw h4.mk-h { margin: 12px 12px 4px; }
 .mkw .mk-ow { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; margin-bottom: 10px; } .mkw .mk-og { color: #f0d890; font-size: 17px; margin-right: 8px; }
+
+/* a waystone's window (15 Dec 2026) */
+.way-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.bb-card.way .bb-head b { color: #9cc8ff; }
+.bb-card.way.done .bb-head b { color: #7a7368; }
+/* the journal's main story and side missions (15 Dec 2026): gold for the story, silver for the side missions */
+#journal.jr2 .jr2-q.main b { color: #f0c860; }
+#journal.jr2 .jr2-q.side.active b, #journal.jr2 .jr2-q.side.offer b { color: #d4d8de; }
+#journal.jr2 .jr2-next { color: #c8b48a; line-height: 1.5; } #journal.jr2 .jr2-next b { color: #f0c860; }
+/* the tracker (15 Dec 2026): side missions' titles in silver; the story's keep the gold */
+.theme-dark #quest .qt.side, .world-dark #quest .qt.side { color: #cfd5dc; }
+/* a story mission's turn-in: where the story goes next (15 Dec 2026) */
+.dlg-next { margin: 10px 0 0; color: #d9c08a; font-style: italic; } .dlg-next b { color: #f0c860; font-style: normal; }

@@ -1,6 +1,6 @@
 // Quests in the HUD: the reward preview shown before you accept a quest (and when you hand it in), and the quest
 // journal window (J): every quest under way, on offer and done, with its story, objectives, progress and rewards.
-import { QUESTS, ACT1, QUEST_NPCS, CHAPTERS, questState, stepOf, stepGoal, questRewardItem } from '../../shared/quests.js';
+import { QUESTS, ACT1, MAIN, QUEST_NPCS, CHAPTERS, questState, stepOf, stepGoal, questRewardItem, nextMain } from '../../shared/quests.js';
 import { BASES, RARITY, POTIONS } from '../../shared/items.js';
 import { itemIconUrl } from '../../shared/item-icons.js';
 import { objective, typesOf, names } from '../../tools/quest-text.mjs';
@@ -104,15 +104,19 @@ function darkJournal({ el, player, potionIcon, onShowMap, tracked, onTrack }) {
   document.body.appendChild(el);
   const $ = s => el.querySelector(s);
   const S = { open: false, sel: null, fold: { offer: false, done: true }, q: '' };
+  // (15 Dec 2026) the main story and the side missions apart: g.main is the story's current mission (under way or offered),
+  // g.active the side missions under way, g.offer the side missions you can take
   const groups = p => {
-    const g = { active: [], offer: [], done: [] };
-    for (const id of ACT1) { const st = questState(p, id); if (st === 'active' || st === 'ready') g.active.push(id); else if (st === 'offer') g.offer.push(id); else if (st === 'done') g.done.push(id); }
+    const g = { main: [], active: [], offer: [], done: [] };
+    for (const id of ACT1) { const st = questState(p, id), M = QUESTS[id].main;
+      if (st === 'done') g.done.push(id); else if (M && (st === 'active' || st === 'ready' || st === 'offer')) g.main.push(id);
+      else if (st === 'active' || st === 'ready') g.active.push(id); else if (st === 'offer') g.offer.push(id); }
     return g;
   };
   const counted = s => stepGoal(s) > 1 || s.type === 'kill' || s.type === 'loot';
   function render() {
     if (!S.open) return; const p = player(), g = groups(p);
-    if (!S.sel || !ACT1.includes(S.sel) || questState(p, S.sel) === 'locked') S.sel = g.active[0] || g.offer[0] || g.done[g.done.length - 1] || null;
+    if (!S.sel || !ACT1.includes(S.sel) || questState(p, S.sel) === 'locked') S.sel = g.main[0] || g.active[0] || g.offer[0] || g.done[g.done.length - 1] || null;
     $('.jr2-count').textContent = `${g.done.length} / ${ACT1.length} completed`; $('.jr2-bar u').style.width = (g.done.length / ACT1.length * 100).toFixed(1) + '%';
     // the list: searching shows every match, folded or not
     const q = S.q.trim().toLowerCase(), hit = id => !q || QUESTS[id].title.toLowerCase().includes(q);
@@ -123,10 +127,14 @@ function darkJournal({ el, player, potionIcon, onShowMap, tracked, onTrack }) {
       return 'Completed';
     };
     const row = id => { const Q = QUESTS[id], st = questState(p, id), on = S.sel === id;
-      return `<button class="jr2-q ${st}${on ? ' on' : ''}" data-q="${id}"><i class="jr2-pin">${on ? SVG.pin : ''}</i><span><b>${esc(Q.title)}${tracked() === id ? '<em class="jr2-trk" title="Tracked">' + SVG.pin + '</em>' : ''}</b><small>${sub(id, Q, st)}</small></span></button>`; };
+      return `<button class="jr2-q ${st}${Q.main ? ' main' : ' side'}${on ? ' on' : ''}" data-q="${id}"><i class="jr2-pin">${on ? SVG.pin : ''}</i><span><b>${esc(Q.title)}${tracked() === id ? '<em class="jr2-trk" title="Tracked">' + SVG.pin + '</em>' : ''}</b><small>${sub(id, Q, st)}</small></span></button>`; };
     const sec = (key, label, ids, foldable) => { const list = ids.filter(hit), open = q || !foldable || !S.fold[key];
       return `<h4 class="${foldable ? 'fold' : ''}${open ? ' open' : ''}" data-fold="${foldable ? key : ''}">${foldable ? SVG.tri : ''}<span>${label} · ${list.length}</span><i></i></h4>${open ? list.map(row).join('') || (key === 'active' && !q ? '<p class="jr2-none">Nothing under way. Look for a gold beam over someone in town.</p>' : '') : ''}`; };
-    $('.jr2-list').innerHTML = sec('active', 'In progress', g.active, false) + sec('offer', 'Available', g.offer, true) + sec('done', 'Completed', g.done, true);
+    // the main story: its mission now, or (between missions, or above level) where the last one sent you
+    const nm = nextMain(p), lastMain = MAIN.filter(id => p.quests?.[id]).pop(), waitLine = !g.main.length && nm && !q
+      ? `<p class="jr2-none jr2-next"><b>Next in the story: ${esc(QUESTS[nm].title)}</b> · level ${QUESTS[nm].level}${lastMain && QUESTS[lastMain].next ? `<br>${esc(QUESTS[lastMain].next)}` : ''}</p>` : '';
+    $('.jr2-list').innerHTML = sec('main', 'Main story', g.main, false) + waitLine
+      + sec('active', 'Side missions', g.active, false).replace(/<p class="jr2-none">[^<]*<\/p>/, '') + sec('offer', 'Side missions available', g.offer, true) + sec('done', 'Completed', g.done, true);
     const id = S.sel; if (!id) { $('.jr2-detail').innerHTML = '<p class="jr2-none">No quests yet.</p>'; return; }
     // the quest
     const Q = QUESTS[id], st = questState(p, id), cur = st === 'active' ? (p.qstate[id]?.s ?? 0) : st === 'ready' || st === 'done' ? Q.steps.length : -1;
@@ -144,7 +152,7 @@ function darkJournal({ el, player, potionIcon, onShowMap, tracked, onTrack }) {
       return `<div class="qr-item jr2-item r${it.rarity}" data-rq="${id}" data-ri="${i}"><span class="qr-pic">${url ? `<img src="${url}" alt="">` : potionIcon(it.base)}</span><span><b class="rar r${it.rarity}">${esc(it.name)}</b><small>${potion || stone ? `×${it.qty}${stone ? ' · crafting stone' : ''}` : `Item level ${it.lvl}`}</small></span></div>`; }).join('');
     const who = st === 'offer' ? (Q.auto ? 'Starts by itself' : `Offered by <b>${esc(npcName(Q.from))}</b>`) : st === 'done' ? (to ? `Handed in to <b>${esc(to)}</b>` : 'Completed') : to ? `Hand in to <b>${esc(to)}</b>` : 'Completes by itself';
     const live = st === 'active' || st === 'ready', trk = tracked() === id;
-    $('.jr2-detail').innerHTML = `<div class="jr2-banner" style="background-image:url(${bannerOf(id, Q)})"><span class="jr2-lv">Level ${Q.level}</span><h2>${esc(Q.title)}</h2><p>Chapter ${ROMAN[Q.chapter - 1]} · ${esc(CHAPTERS[Q.chapter])} · ${typesOf(Q).join(', ')}</p></div>
+    $('.jr2-detail').innerHTML = `<div class="jr2-banner" style="background-image:url(${bannerOf(id, Q)})"><span class="jr2-lv">Level ${Q.level}</span><h2>${esc(Q.title)}</h2><p>${Q.main ? 'Main story' : `Side mission${Q.at ? ' · ' + esc(Q.at) : ''}`} · Chapter ${ROMAN[Q.chapter - 1]} · ${esc(CHAPTERS[Q.chapter])} · ${typesOf(Q).join(', ')}</p></div>
       <div class="jr2-in">
         <div class="jr2-status ${bar[0]}"><i>${bar[1]}</i><span><b>${bar[2]}</b><small>${esc(bar[3])}</small></span></div>
         ${story ? `<p class="jr2-story">${esc(story)}</p>` : ''}

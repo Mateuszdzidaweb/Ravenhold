@@ -18,6 +18,12 @@ export const CAST = {
   bram: { g: 'm', pitch: 1.04, rate: 1.0 },      // Bram: the smith's apprentice
   orla: { g: 'f', pitch: 1.02, rate: 1.0 },      // Orla Venn: a scholar
   jory: { g: 'm', pitch: 1.16, rate: 1.1 },      // Jory: a lad
+  sentinel: { g: 'f', pitch: 0.82, rate: 0.9 },  // the Hooded Sentinel: low, unhurried (15 Dec 2026: she gives Chapter V)
+  haldane: { g: 'm', pitch: 0.82, rate: 0.92 },  // Abel Haldane: a farmer, slow to speak
+  marta: { g: 'f', pitch: 1.04, rate: 1.1 },     // Marta Haldane: quick, sharp
+  pell: { g: 'm', pitch: 0.9, rate: 1.02 },      // Sergeant Pell: dry
+  gerrit: { g: 'm', pitch: 0.7, rate: 0.9 },     // Gerrit the woodcutter: deep, old
+  nan: { g: 'f', pitch: 0.8, rate: 0.85 },       // Old Nan: old, tired
 };
 
 // a short, stable id for a line, so a recorded file keeps matching while the text stays the same

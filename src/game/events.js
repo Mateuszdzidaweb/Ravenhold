@@ -8,6 +8,7 @@ import { ACTIVE, P_RANK, rankName, ELEMENTS, pathName, pathCol } from '../../sha
 import { masteryFx } from './mastery-fx.js';
 import { FUSE } from '../../shared/gems.js';
 import { VENDORS, ZONES } from '../../shared/world.js';
+import { wayById } from '../../shared/waystones.js';
 const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 import { chestBurst } from '../render/chests.js';
 import { stickArrow, bloodAt } from './combat-feel.js';
@@ -350,7 +351,7 @@ export function handleEvent(e) {
       if (mine && v) { v.c.play('pickup', 0.75); game.floatText(game.headPos(v, 2.4), '+ ' + e.item, 'gold'); const g = game.gatherViews.get(e.q + ':' + e.i); if (g) { game.fx.sparkle(g.g.position, 0xffd27a); game.world.town.remove(g.g); game.gatherViews.delete(e.q + ':' + e.i); } } break;
     case 'escorted': if (mine) game.log(`${game.npcName(QUESTS[e.q].steps.find(s2 => s2.type === 'escort').npc)} made it safely.`, 'quest'); break;
     case 'questfail': if (mine) { game.toast(`Quest failed<br><small style="font-size:18px">${game.npcName(e.npc)} has fallen. Speak to them to try again.</small>`); game.log(`<b>${QUESTS[e.q].title}</b> failed: ${game.npcName(e.npc)} has fallen.`, 'sys'); } break;
-    case 'questdone': if (mine) { game.snd.ui('quest', { gain: 1 }); const q = QUESTS[e.q]; game.toast(e.q === ACT1.at(-1) ? `Act 1 complete<br><small style="font-size:18px">${q.title}</small>` : `Quest complete<br><small style="font-size:18px">${q.title}</small>`); game.log(`Quest complete: <b>${q.title}</b>`, 'quest'); } break;
+    case 'questdone': if (mine) { game.snd.ui('quest', { gain: 1 }); const q = QUESTS[e.q]; game.toast(e.q === ACT1.at(-1) ? `Act 1 complete<br><small style="font-size:18px">${q.title}</small>` : `Quest complete<br><small style="font-size:18px">${q.title}</small>`); game.log(`Quest complete: <b>${q.title}</b>`, 'quest'); if (q.main && q.next) game.log(`Next in the story: ${game.esc(q.next)}`, 'quest'); } break;   // (15 Dec 2026)
     case 'chat': {   // everyone reads it in the log (with where the speaker is, if not here); those in the same place see it over their head
       const here = v && v.zone === game.myZone, where = v && !here ? ` <i class="where">· ${game.esc(v.zone === 'away' ? 'elsewhere' : THEME.zones?.[v.zone] || ZONES[v.zone]?.name || 'elsewhere')}</i>` : '';
       game.log(`<b class="${mine ? 'me' : ''}">${game.esc(v?.d.n || 'Someone')}:</b> ${game.esc(e.text)}${where}`, 'chat');
@@ -359,7 +360,9 @@ export function handleEvent(e) {
       break; }
     case 'tpcast': if (v && v.zone === game.myZone) { game.fx.aura(game.headPos(v, 0), 0x4aa0ff); game.snd.play('magic', v, { rate: 0.6, gain: 0.8 }); } if (mine) { game.tpCasting = e.t; game.notice('Opening a portal to town\u2026'); } break;
     case 'tpcancel': if (mine) { game.tpCasting = 0; game.notice(e.why === 'hit' ? 'The portal spell was broken' : 'Town portal cancelled'); } break;
-    case 'portal': if (v) game.fx.portal(game.headPos(v, 0)); if (mine) game.snd.ui('magic', { rate: 0.7, gain: 0.9 }); if (mine && e.via) { game.tpCasting = 0;   // through a town portal: its own loading screen, gone again once you're there
+    case 'waylit': if (mine) { game.notice(`Waystone lit: ${wayById(e.w)?.name || ''}`); game.log(`You light the waystone at ${game.esc(wayById(e.w)?.name || '')}. Click any lit waystone to travel here, and you will wake here if you fall nearby.`, 'sys'); game.snd.ui('magic', { rate: 1.2, gain: 0.8 }); } break;   // (15 Dec 2026, shared/waystones.js)
+    case 'portal': if (v) game.fx.portal(game.headPos(v, 0)); if (mine) game.snd.ui('magic', { rate: 0.7, gain: 0.9 }); if (mine && e.via === 'way') { game.tpCasting = 0; game.log(`You travel to ${game.esc(wayById(e.w)?.name || 'the waystone')}.`, 'sys'); }   // a waystone's journey: the fade below
+      else if (mine && e.via) { game.tpCasting = 0;   // through a town portal: its own loading screen, gone again once you're there
         const back = e.via === 'tpback', dgz = back ? game.DGN(e.zone) : game.DGN(game.myZone), cave = !!dgz;
         game.loadScreen.show(back ? 'tpback' : 'tptown', { title: back ? (cave ? dgz.name : game.placeName(game.lastTpFar?.[3], game.lastTpFar?.[4])) : 'Ravenhold', cave, dg: dgz });
         if (e.zone === game.myZone) game.loadScreen.hide(); }
@@ -367,6 +370,7 @@ export function handleEvent(e) {
       if (mine) { game.$('fade').style.opacity = 1; setTimeout(() => game.$('fade').style.opacity = 0, 280); } break;   // (this break was lost inside the comment above from 14 Nov: leaving a dungeon fell through to 'respawn' and showed the death screen)
     case 'respawn': if (mine && e.cp) { const dgz = game.DGN(game.myZone); game.loadScreen.show('death', { dg: dgz, cp: true }); setTimeout(() => game.loadScreen.hide(), 1800); game.log('You wake at the Ice Gate. Everything you have done here stays done.', 'sys'); }   // a dungeon checkpoint: same copy, back at its gate
     else if (mine) { if (game.DGN(game.myZone)) { const dgz = game.DGN(game.myZone); game.loadScreen.show('death', { dg: dgz }); game.log(`You wake outside ${dgz.name}. Going back in starts it afresh.`, 'sys'); }   // died in a dungeon
+      else if (e.way) game.log(`You wake at the waystone at ${game.esc(wayById(e.way)?.name || '')}.`, 'sys');   // (15 Dec 2026)
       game.$('fade').style.opacity = 1; setTimeout(() => game.$('fade').style.opacity = 0, 300); } break;
   }
 }

@@ -53,6 +53,13 @@ export const ENEMY = {
   // level like the creatures round it (two above), drops a boss's loot and comes back 15 minutes after it falls (respawn).
   // Its fight (tickCandle, CANDLE): a reaping sweep round itself, candle flames under you, and wraiths called at 2/3 and 1/3 of its life
   candle_wraith: { name: 'The Candlewarden', hp: 1500, dmg: [10, 16], speed: 1.7, atkRate: 1.7, xp: 650, aggro: 8, reach: 2.6, hit: 0.45, elite: true, boss: true, fire: 0.35, respawn: 900, resist: { poison: 50, fire: 25 } },
+  // the main story's named elites (15 Dec 2026, shared/quests.js): existing bodies, tinted and sized (src/render/models.js
+  // STAND_INS), each at its own camp in town.json, a level above the creatures round it like any elite; they come back 15 minutes
+  // after they fall, so a second player on the same mission finds one
+  gristle: { name: 'Gristle', hp: 380, dmg: [8, 13], speed: 1.85, atkRate: 1.45, xp: 220, aggro: 6, reach: 1.7, hit: 0.35, pack: true, elite: true, respawn: 900 },   // the goblins' boss at Haldane Farm, a pot on his head
+  bellringer: { name: 'The Bell-ringer', hp: 520, dmg: [10, 15], speed: 1.3, atkRate: 2.0, xp: 300, aggro: 7, reach: 2.0, hit: 0.45, pack: true, elite: true, respawn: 900, resist: { poison: 40, frost: 15 } },   // the burned hamlet's dead knight
+  mire_mother: { name: 'Mother Mire', fire: 0.45, hp: 560, dmg: [9, 14], speed: 1.55, atkRate: 1.6, xp: 340, aggro: 7.5, reach: 1.9, hit: 0.4, pack: true, elite: true, respawn: 900, resist: { poison: 30 } },   // the Hollow Cultists' crone at the Black Mire
+  grave_herald: { name: 'The Grave Herald', hp: 900, dmg: [12, 18], speed: 1.7, atkRate: 1.5, xp: 520, aggro: 8, reach: 2.0, hit: 0.4, pack: true, elite: true, respawn: 900, resist: { fire: 25, frost: 25 } },   // the pale masks' herald in the wardens' graveyard
   skeleton_archer: { name: 'Bone Archer', hp: 52, dmg: [5, 8], speed: 1.6, atkRate: 2.5, xp: 54, aggro: 12, reach: 15, hit: 0.3, pack: true, ranged: true, arrow: true, resist: { poison: 25 } },
   wraith: { name: 'Hollow Wraith', hp: 80, dmg: [7, 10], speed: 1.75, atkRate: 1.5, xp: 58, aggro: 7, reach: 1.7, hit: 0.35, pack: true, resist: { poison: 50, frost: 20 } },
   skeleton_knight: { name: 'Grave Knight', hp: 270, dmg: [11, 16], speed: 1.35, atkRate: 1.9, xp: 170, aggro: 6.5, reach: 1.9, hit: 0.45, pack: true, elite: true, resist: { poison: 25, frost: 15 } },

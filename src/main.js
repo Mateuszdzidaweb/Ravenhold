@@ -30,7 +30,8 @@ import { VENDORS, STASH, REGIONS, DAY as DAYC, dayLight } from '../shared/world.
 import { contractText } from '../shared/bounty.js';
 import { roadPath } from '../shared/roads.js';
 import { ACTIVE, CLASSES, ELEMENTS, aimOf } from '../shared/skills.js';
-import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, npcQuests, questRewardItem } from '../shared/quests.js';
+import { QUESTS, ACT1, MAIN, QUEST_NPCS, questState, stepOf, stepGoal, npcQuests, questRewardItem, nextMain } from '../shared/quests.js';
+import { WAYSTONES, litWays, wayById } from '../shared/waystones.js';
 import { RARITY, MATS, STONES, AFFIXES, TIER_COL } from '../shared/items.js';
 import { createGameUI, icon } from './ui/game-ui.js';
 import { createPartyUI, createPlayerBar } from './ui/social.js';
@@ -433,7 +434,8 @@ const fog = new THREE.Fog(THEME.day.fog, ...THEME.fogRange); scene.fog = fog;
 const npcs = []; const questNpcs = []; const vendorNpcs = [];
 const NPC_LOOK = { barkeep: 'barkeep', sailor: 'sailor', sailor2: 'sailor2', merchant: 'merchant', noble: 'noble', woman: 'woman', smith: 'smith', guard: 'guard', harbour: 'harbour', lapidary: 'merchant', scribe: 'noble' };   // (scribe: the test book seller, 11 Dec 2026)   // (lapidary: the gem trader's code-built fallback, 23 Nov 2026)
 // the Meshy figures of the quest people and the vendors (14 Nov 2026); everyone else keeps the code-built figure
-const NPC_MODEL = { sentinel: 'sentinel', wend: 'harbourmaster', hale: 'captain_hale', aldous: 'aldous', hesk: 'tanner', fenn: 'fenn', tamsin: 'tamsin', corin: 'corin', smith: 'smith', herbalist: 'herbalist', ysolde: 'ysolde', bram: 'bram', orla: 'orla', jory: 'jory', lapidary: 'lapidary' };   // (lapidary: Idony the gem trader, 23 Nov 2026)   // (the last four: the rebuilt questline's people, 18 Nov 2026)
+const NPC_MODEL = { sentinel: 'sentinel', wend: 'harbourmaster', hale: 'captain_hale', aldous: 'aldous', hesk: 'tanner', fenn: 'fenn', tamsin: 'tamsin', corin: 'corin', smith: 'smith', herbalist: 'herbalist', ysolde: 'ysolde', bram: 'bram', orla: 'orla', jory: 'jory', lapidary: 'lapidary',
+  haldane: 'labourer', marta: 'townswoman', gerrit: 'townsman', nan: 'townswoman' };   // (the outposts' and huts' people, 15 Dec 2026)   // (lapidary: Idony the gem trader, 23 Nov 2026)   // (the last four: the rebuilt questline's people, 18 Nov 2026)
 // the stash chest in your house (17 Nov 2026; STASH.zone): an iron-bound chest, a bit larger than the ones in the wilds;
 // clicked like a vendor, it opens your stash (game-ui renderStash). Built once, never opens or animates: it costs nothing per frame
 { const v = makeChest({ id: 'stash', zn: 'town', x: STASH.x, z: STASH.z, k: 'iron', r: STASH.r, o: false }); v.g.scale.setScalar(1.3); v.glint.visible = false; v.glow.visible = false;
@@ -445,6 +447,23 @@ const NPC_MODEL = { sentinel: 'sentinel', wend: 'harbourmaster', hale: 'captain_
   const hit = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.9, 2.6), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(B.x, 1.45, B.z); hit.userData.vendor = B; world.town.add(hit);
   const el = document.createElement('div'); el.className = 'lbl npc'; el.innerHTML = `<div class="nm">${esc(B.name)}</div>`; $('labels').appendChild(el);
   vendorNpcs.push({ V: { ...B, labelY: 2.95 }, c: null, hit, el }); } }
+// the waystones (15 Dec 2026; shared/waystones.js): a tapered standing stone and a rune that glows once you have lit it. Shared
+// geometry and two materials for all four; no lights. Clicked like a vendor: it opens the travel window (game-ui renderWays)
+const wayViews = [];
+{ const gS = new THREE.CylinderGeometry(0.32, 0.55, 2.3, 5), gR = new THREE.PlaneGeometry(0.42, 0.9), gB = new THREE.CylinderGeometry(0.9, 1.05, 0.22, 7);
+  const mS = new THREE.MeshStandardMaterial({ color: 0x5a5852, roughness: 0.95 }), mOn = new THREE.MeshBasicMaterial({ color: 0x4f8fd8, transparent: true, opacity: 0.8 }), mOff = new THREE.MeshBasicMaterial({ color: 0x2c2b29 });
+  for (const W of WAYSTONES) {
+    const g = new THREE.Group(); g.position.set(W.x, 0, W.z); g.rotation.y = W.rot;
+    const base = new THREE.Mesh(gB, mS); base.position.y = 0.11; const st = new THREE.Mesh(gS, mS); st.position.y = 1.37; st.castShadow = true;
+    const rune = new THREE.Mesh(gR, mOff); rune.position.set(0, 1.5, 0.47); rune.rotation.x = -0.1; g.add(base, st, rune); world.town.add(g);
+    const V = { id: 'way:' + W.id, kind: 'way', name: W.name, x: W.x, z: W.z, w: W.id, labelY: 2.85 };
+    const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.6, 6), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.3; g.add(hit); hit.userData.vendor = V;
+    const el = document.createElement('div'); el.className = 'lbl npc'; el.innerHTML = `<div class="nm">${esc(W.name)}</div>`; $('labels').appendChild(el);
+    vendorNpcs.push({ V, c: null, hit, el }); wayViews.push({ W, rune, on: null });
+  }
+  // a lit stone's rune: checked when your snapshot changes (cheap: four stones)
+  var syncWays = me => { const lit = litWays(me); for (const v of wayViews) { const on = lit.includes(v.W); if (on !== v.on) { v.on = on; v.rune.material = on ? mOn : mOff; } } };
+}
 const npcModels = [];   // { c, n, V, rot }: those with a Meshy figure (they talk while you speak to them; Oswin hammers at his anvil)
 for (const n of NPCS) {
   const V0 = VENDORS.find(v => v.npc === n.look && Math.hypot(v.x - n.x, v.z - n.z) < 1.5), mid = n.zone === 'town' ? NPC_MODEL[n.id || V0?.id] : null;
@@ -585,19 +604,24 @@ function questRows(m, all = false) {
   else if (D) { const DG = DUNGEONS[D.dk] || CAVE, cave = DG.theme !== 'ice', boss = ENEMY[DG.boss?.kind]?.name || 'the boss';
     rows.push({ title: DG.name, task: D.ph === 'clear' ? (cave ? 'Kill all the monsters in the cave' : 'Kill every creature here') : D.ph === 'boss' ? `Defeat ${boss}` : `${DG.key === 'cave' ? 'The cave' : DG.name} is cleared`, count: D.ph === 'clear' ? `${D.k}/${D.n}` : D.ph === 'boss' ? '' : '✓', hint: D.ph === 'boss' ? 'He waits in the deepest chamber.' : D.ph === 'clear' ? '' : `Take the treasure, then step into the golden portal where he fell (or leave by the ${cave ? 'cave mouth' : 'way you came in'}).`, done: D.ph === 'done' }); }
   const tq = getTracked();
-  for (const id of tq && ACT1.includes(tq) ? [tq, ...ACT1.filter(x => x !== tq)] : ACT1) {
-    const Q = QUESTS[id], st = questState(m, id); if (st !== 'active' && st !== 'ready') continue;
-    if (st === 'ready') { rows.push({ title: Q.title, task: `Return to ${npcName(Q.to)}`, count: '✓', done: true, pin: id === tq }); continue; }
+  // (15 Dec 2026) the tracked quest first, then the main story's mission, then the side missions; between story missions, where the story goes next
+  const order = [...ACT1.filter(id => QUESTS[id].main), ...ACT1.filter(id => !QUESTS[id].main)];
+  let mainRow = false;
+  for (const id of tq && ACT1.includes(tq) ? [tq, ...order.filter(x => x !== tq)] : order) {
+    const Q = QUESTS[id], st = questState(m, id); if (st !== 'active' && st !== 'ready') continue; if (Q.main) mainRow = true;
+    if (st === 'ready') { rows.push({ title: Q.title, task: `Return to ${npcName(Q.to)}`, count: '✓', done: true, pin: id === tq, main: !!Q.main }); continue; }
     const step = stepOf(m, id), n = m.qstate[id].n, goal = stepGoal(step);
     const counted = goal > 1 || step.type === 'kill' || step.type === 'loot';
-    rows.push({ title: Q.title, task: trackerTask(step), count: counted ? `${Math.min(n, goal)}/${goal}` : '', hint: step.hint || '', pin: id === tq });
+    rows.push({ title: Q.title, task: trackerTask(step), count: counted ? `${Math.min(n, goal)}/${goal}` : '', hint: step.hint || '', pin: id === tq, main: !!Q.main });
   }
-  if (!rows.length) { const next = ACT1.find(id => questState(m, id) === 'offer' && !QUESTS[id].auto); if (next) rows.push({ title: QUESTS[next].title, task: `Speak with ${npcName(QUESTS[next].from)}` }); }
+  { const nm = !mainRow && nextMain(m), Q = nm && QUESTS[nm];
+    if (Q && !Q.auto) { const st = questState(m, nm), prev = MAIN[MAIN.indexOf(nm) - 1];
+      rows.unshift({ title: Q.title, task: st === 'offer' ? `Speak with ${npcName(Q.from)}` : `Reach level ${Q.level} to go on with the story`, hint: (prev && m.quests?.[prev] && QUESTS[prev].next) || '', main: true }); } }
   for (const c of m.bounty?.taken || []) rows.push({ title: 'Contract: ' + c.title, task: c.done ? 'Fulfilled: claim it at the Bounty Board' : contractText(c), count: c.done ? '✓' : c.t === 'hunt' ? '' : `${c.got || 0}/${c.n}`, done: !!c.done });   // the bounty board's contracts (26 Nov 2026)
   return all ? rows : rows.slice(0, 4);
 }
 function renderQuest() {
-  $('quest').innerHTML = questRows(meQ()).map(q => `${q.title ? `<div class="qt${q.pin ? ' pin' : ''}">${q.title}</div>` : ''}<div class="qo ${q.done ? 'done' : ''}"><span>${q.task}</span>${q.count ? `<b class="qn">${q.count}</b>` : ''}</div>${q.hint ? `<div class="qh">${q.hint}</div>` : ''}`).join('<div class="qsep"></div>');
+  $('quest').innerHTML = questRows(meQ()).map(q => `${q.title ? `<div class="qt${q.pin ? ' pin' : ''}${q.main === false ? ' side' : ''}">${q.title}</div>` : ''}<div class="qo ${q.done ? 'done' : ''}"><span>${q.task}</span>${q.count ? `<b class="qn">${q.count}</b>` : ''}</div>${q.hint ? `<div class="qh">${q.hint}</div>` : ''}`).join('<div class="qsep"></div>');
 }
 renderQuest();
 // hovering a quest reward (dialogue or journal) shows that exact item's stats, as in the inventory
@@ -636,7 +660,8 @@ function openDialog(n) {
   const lines = (list, last, extra) => { let i = 0; const step = () => i < list.length - 1 ? show(list[i++], [['Continue', step]]) : show(list[i], last, extra); step(); };
   if (!top) return show(N.idle, [['Farewell', close]]);
   const Q = QUESTS[top.id];
-  if (top.kind === 'turnin') lines(Q.turnIn, [['Claim reward', () => { net.send({ t: 'quest', id: top.id }); close(); }]], rewardHtml(top.id, m, icon));
+  // a story mission's turn-in ends with where the story goes next (15 Dec 2026, Q.next)
+  if (top.kind === 'turnin') lines(Q.turnIn, [['Claim reward', () => { net.send({ t: 'quest', id: top.id }); close(); }]], rewardHtml(top.id, m, icon) + (Q.main && Q.next ? `<p class="dlg-next"><b>Next in the story:</b> ${esc(Q.next)}</p>` : ''));
   else if (top.kind === 'talk') lines(stepOf(m, top.id).say, [['Continue', () => { net.send({ t: 'talk', npc: n.id }); close(); }]]);
   // before you accept: what the quest asks of you, and what it pays
   else if (top.kind === 'offer') lines(Q.offer, [['Accept', () => { net.send({ t: 'questaccept', id: top.id }); close(); }], ['Not now', close]], `<div class="dlg-q"><div class="dlg-qt">${Q.title} <small>level ${Q.level}</small></div>${objectivesHtml(top.id)}${rewardHtml(top.id, m, icon)}</div>`);
@@ -731,7 +756,7 @@ function onSnap(s) {
   if (s.me && JSON.stringify(s.me.dg ?? null) !== dgKey) { dgKey = JSON.stringify(s.me.dg ?? null); if (s.me.dg?.dk === 'glacier' && world.glacierObj) { world.glacierObj.set(s.me.dg, glacierFresh); glacierFresh = false; } if (s.me.dg) dgPhase = s.me.dg.ph; ui.state.me && (ui.state.me.dg = s.me.dg); setTimeout(renderQuest, 0); }   // the cave's objective changed
   if (s.me?.treeReset && !toast.treeNote) { toast.treeNote = 1; toast('The passive tree was rebuilt<br><small style="font-size:18px">every passive point is back: press P to spend them</small>', 6000); log('The passive tree was rebuilt: <b class="gold">all your passive points are back</b> to spend on the new tree (P).', 'quest'); }   // (a save from an older tree; once a session)
   if (s.me?.treq) { partyUI.invite(s.me.treq, 'trade'); snd.ui('click', { gain: 0.6, rate: 1.2 }); }   // "X would like to trade with you"
-  if (s.me) { ui.update(s.me); if (s.me.full && s.me.level) { if (s.me.level !== myLevel && myKey) touchChar(myKey, { level: s.me.level }); myLevel = s.me.level; } }
+  if (s.me) { ui.update(s.me); if (s.me.flags) syncWays(ui.state.me); if (s.me.full && s.me.level) { if (s.me.level !== myLevel && myKey) touchChar(myKey, { level: s.me.level }); myLevel = s.me.level; } }
   if (s.me?.full) { renderQuest(); syncGather(); journal.render(); } // after ui.update, so it reads the new quest state
   syncLoot(s.loot || []); if (s.chests) syncChests(s.chests);
   if (s.dp != null) { dayP = s.dp; dayAt = performance.now(); }

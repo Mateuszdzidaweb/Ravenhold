@@ -6,6 +6,7 @@ import { CAVE, DUNGEONS, baseZone, dungeonOf } from '../dungeon.js';
 import { BELT, POTION_TIERS, SLOTS, STONE_STACK, beltCap, cleanStash, genItem, genPotion, potionTier, sellPrice, vendorStock } from '../items.js';
 import { cellCenter, nearestFree, toCell, walkable } from '../path.js';
 import { ACT1, QUESTS, QUEST_VERSION, questPassivePts } from '../quests.js';
+import { WAY, WAYSTONES, litWays, wayById } from '../waystones.js';
 import { canAllocate, canRefund, refundCost, routeTo } from '../passive-tree.js';
 import { ACTIVE, CLASSES, MAX_RANK, PASSIVES, PATHS, PATH_LEVELS, POINT_RANKS, ROOT_SKILL, SKILL_RENAMES, SKILL_SAVE, canPickPath, computeStats, masteries, oldRank, rankRefund } from '../skills.js';
 import { BOOK_STACK } from '../books.js';
@@ -61,6 +62,40 @@ export class PlayersPart {
     P.total += add; P.session += add; P.days[day] = (P.days[day] || 0) + add;
     for (const d of Object.keys(P.days).sort().slice(0, -14)) delete P.days[d];
   }
+  // ---- waystones (15 Dec 2026; shared/waystones.js): lit by walking up to one, then travelled between; you wake at the nearest
+  wayTouch(p) {
+    if (p.zone !== 'town' || p.hp <= 0) return;
+    for (const W of WAYSTONES) {
+      if (W.id === 'town' || Math.abs(p.x - W.x) > WAY.light || Math.abs(p.z - W.z) > WAY.light || Math.hypot(p.x - W.x, p.z - W.z) > WAY.light) continue;
+      if (!(p.flags.ways ||= []).includes(W.id)) { p.flags.ways.push(W.id); p.dirty = true; this.events.push({ e: 'waylit', id: p.id, w: W.id }); }
+      this.qEvent(p, 'way', { id: W.id });   // (a "light it" step that began after it was lit counts too: see onStep)
+    }
+  }
+  // where you stand after a journey or on waking: just south of the stone, on open ground
+  wayLanding(W) {
+    const g = this.grids.town; let x = W.x, z = W.z + 1.8;
+    if (!walkable(g, x, z)) { const [c, r] = toCell(g, x, z), f = nearestFree(g, c, r, 6); if (f) [x, z] = cellCenter(g, f[0], f[1]); }
+    return { x, z };
+  }
+  wayTravel(p, to) {
+    const deny = msg => this.events.push({ e: 'deny', id: p.id, msg }), W = wayById(to);
+    if (p.hp <= 0 || p.zone !== 'town' || !W) return;
+    const lit = litWays(p), here = lit.find(w => Math.hypot(p.x - w.x, p.z - w.z) <= WAY.reach);
+    if (!here) return deny('Stand at a lit waystone to travel');
+    if (!lit.includes(W)) return deny(`You have not lit the waystone at ${W.name}`);
+    if (W === here) return;
+    if (this.time - p.lastHurt < 4) return deny('You cannot travel in the middle of a fight');
+    const at = this.wayLanding(W);
+    Object.assign(p, { x: at.x, z: at.z, rot: 0, path: [], target: null, skill: null, skillPos: null, portal: null, pickup: null, chest: null });
+    for (const e of this.ents.values()) if (e.aggro === p.id) e.aggro = null;   // what was chasing you loses you
+    this.events.push({ e: 'portal', id: p.id, zone: 'town', via: 'way', w: W.id }); this.qEvent(p, 'travel', { to: W.id });
+  }
+  // dying in the wilds: the nearest lit outpost stone, if it's nearer than the town square
+  wakeWay(p, sp) {
+    let best = null, bd = Math.hypot(p.x - sp.x, p.z - sp.z);
+    for (const W of litWays(p)) { if (W.id === 'town') continue; const d = Math.hypot(p.x - W.x, p.z - W.z); if (d < bd) { bd = d; best = W; } }
+    return best;
+  }
   // ---- saving: everything a character keeps between sessions, and where they were (fights are not kept)
   // where to put a character next time: where they stand; outside the cave mouth if they were in the dungeon (their
   // copy ends when they go); nowhere (the town square) if they quit while dead outside it
@@ -86,11 +121,14 @@ export class PlayersPart {
     // quests in progress: kills counted so far, for quests that exist and aren't done
     if (s.qstate && typeof s.qstate === 'object') for (const [k, st] of Object.entries(s.qstate)) if (QUESTS[k] && !p.quests[k] && st && typeof st === 'object')
       p.qstate[k] = { s: num(st.s, 0, 0, QUESTS[k].steps.length), n: num(st.n, 0), got: Array.isArray(st.got) ? st.got.filter(Number.isInteger) : [] };
-    if (s.flags && typeof s.flags === 'object') p.flags = { home: !!s.flags.home };
-    // a character from before the questline was rebuilt (18 Nov 2026, QUEST_VERSION 2): they keep their house and stash, and
-    // every new quest below their level counts as done, so they pick the story up at their own level
+    if (s.flags && typeof s.flags === 'object') p.flags = { home: !!s.flags.home, ways: Array.isArray(s.flags.ways) ? s.flags.ways.filter(w => wayById(w) && w !== 'town') : [] };
+    // a character from before the questline was rebuilt (18 Nov 2026, QUEST_VERSION 2; again on 15 Dec 2026, version 3): they keep
+    // their house and stash, and every quest below their level counts as done (main and side), so they pick the story up at
+    // their own level. Quests under way start afresh (their steps changed).
     if (s.qv !== QUEST_VERSION) { p.flags.home = true; p.quests = {}; p.qstate = {}; for (const id of ACT1) if (QUESTS[id].level < p.level) p.quests[id] = true; }
     p.qv = QUEST_VERSION;
+    // a waystone whose "light it" mission is done is lit (characters caught up past it never walked up to it)
+    for (const id of ACT1) if (p.quests[id]) for (const st of QUESTS[id].steps) if (st.type === 'way' && !(p.flags.ways ||= []).includes(st.id)) p.flags.ways.push(st.id);
     if (Array.isArray(s.inv)) { p.inv = new Array(INV_SIZE).fill(null); s.inv.slice(0, INV_SIZE).forEach((it, i) => { if (it && typeof it === 'object') p.inv[i] = migrateGem(it); }); }   // (migrateGem: a gem kind that no longer exists becomes what replaced it)
     if (s.equip && typeof s.equip === 'object') for (const k of SLOTS) p.equip[k] = s.equip[k] && typeof s.equip[k] === 'object' ? s.equip[k] : null;   // before the belt check: a worn belt holds more
     // gear the class can't wear (18 Nov 2026: new characters of every class were given the warrior's body armour): the

@@ -18,7 +18,7 @@ const allTypes = ['Tutorial', 'Hunt', 'Loot', 'Search', 'Escort', 'Story', 'Expl
 
 let n = 0;
 const chapters = Object.entries(CHAPTERS).map(([c, title]) => {
-  const ids = ACT1.filter(id => QUESTS[id].chapter === +c), levels = ids.map(id => QUESTS[id].level);
+  const ids = ACT1.filter(id => QUESTS[id].chapter === +c).sort((a, b) => !!QUESTS[b].main - !!QUESTS[a].main), levels = ids.map(id => QUESTS[id].level);
   const cards = ids.map(id => {
     const Q = QUESTS[id], R = Q.reward, types = typesOf(Q); n++;
     const who = Q.auto ? 'Starts by itself' : `From ${npc(Q.from)}`, to = Q.to ? `hand in to ${npc(Q.to)}` : 'completes by itself';
