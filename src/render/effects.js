@@ -575,6 +575,7 @@ export class Effects {
     else if (k === 'infect') { for (let i = 0; i < 22; i++) this.norm.spawn(p.x, p.y, p.z, R(-1.8, 1.8), R(0.3, 2.2), R(-1.8, 1.8), R(0.5, 0.9), R(0.07, 0.12), 0.04, [0.56, 0.64, 0.2, 0.95], [0.38, 0.44, 0.12, 0], 6);   // Contagion Shot's infection taking (24 Nov 2026): a burst of spores, a sick green flash
       for (let i = 0; i < 8; i++) this.add.spawn(p.x + R(-0.3, 0.3), p.y + R(-0.3, 0.4), p.z + R(-0.3, 0.3), R(-0.4, 0.4), R(0.3, 1), R(-0.4, 0.4), R(0.4, 0.7), R(0.08, 0.14), 0.02, [0.7, 0.95, 0.3, 0.9], [0.4, 0.7, 0.15, 0]);
       this.flash.color.set(0x8ab040); this.flash.position.copy(p); this.flash.intensity = Math.max(this.flash.intensity, 12); }
+    else if (k === 'hunt') { const y = (p.y || 1) + 1.1; for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; this.add.spawn(p.x + Math.cos(a) * 0.9, y, p.z + Math.sin(a) * 0.9, -Math.cos(a) * 1.4, 0, -Math.sin(a) * 1.4, 0.45, 0.12, 0.03, [1, 0.55, 0.2, 1], [0.9, 0.2, 0.1, 0]); } }   // Power Shot marks the party's quarry (shared/sim/party.js): a red-gold ring closing in
     else if (k === 'unchill') { for (let i = 0; i < 12; i++) this.add.spawn(p.x + R(-0.3, 0.3), p.y + R(-0.3, 0.5), p.z + R(-0.3, 0.3), R(-0.3, 0.3), R(0.6, 1.4), R(-0.3, 0.3), R(0.4, 0.7), R(0.06, 0.12), 0.02, [0.6, 1, 0.55, 0.85], [0.3, 0.8, 0.3, 0]); }   // The Bitter Remedy shakes off Chill (17 Nov 2026)
     else if (k === 'frz') {
       for (let i = 0; i < 26; i++) this.norm.spawn(p.x, p.y, p.z, R(-2, 2), R(0, 2.5), R(-2, 2), R(0.4, 0.8), R(0.08, 0.16), 0.02, [0.86, 0.92, 0.95, 0.95], [0.7, 0.8, 0.86, 0], 7);
@@ -590,6 +591,7 @@ export class Effects {
     if (flags & 2 && on(9)) this.norm.spawn(p.x + R(-0.25, 0.25), R(0.6, 1.5), p.z + R(-0.25, 0.25), R(-0.1, 0.1), R(-0.4, 0), R(-0.1, 0.1), R(0.5, 0.9), R(0.07, 0.12), 0.03, [0.6, 0.64, 0.22, 0.85], [0.42, 0.46, 0.14, 0], 5);
     if (flags & 16 && DARK) this.light.markTick(p, body, dt);   // the rune over it, arcs crawling over it (lightning.js)
     else if (flags & 16 && on(14)) { const a = performance.now() / 300 + Math.random() * 0.4; this.add.spawn(p.x + Math.cos(a) * 0.45, 2.25, p.z + Math.sin(a) * 0.45, 0, 0.1, 0, R(0.3, 0.5), 0.12, 0.04, [0.75, 0.82, 1, 1], [0.5, 0.6, 1, 0]); }
+    if (flags & 1024 && on(12)) { const a = performance.now() / 260 + (Math.random() * 4 | 0) * 1.571, y = (body?.[2] ?? 1.8) + 0.45; this.add.spawn(p.x + Math.cos(a) * 0.5, y, p.z + Math.sin(a) * 0.5, 0, 0, 0, 0.35, 0.1, 0.03, [1, 0.5, 0.18, 1], [0.9, 0.2, 0.08, 0]); }   // the party's quarry: four red-gold motes circling over it
     if (flags & 32 && DARK) this.light.shockTick(p, body, dt, sk);   // Forked Volley's Shock (lightning.js)
     if (flags & 512 && DARK) this.light.chargedTick(p, body, dt);   // a charged Shock: arcs caging it until its next hit (lightning.js, 9 Dec 2026)
     else if (flags & 512 && on(16)) this.add.spawn(p.x + R(-0.3, 0.3), R(0.3, 1.7), p.z + R(-0.3, 0.3), R(-0.5, 0.5), R(0.2, 1), R(-0.5, 0.5), R(0.12, 0.25), 0.08, 0.02, [0.85, 0.92, 1, 1], [0.5, 0.6, 1, 0], 4);

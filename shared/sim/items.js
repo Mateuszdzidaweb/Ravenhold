@@ -81,7 +81,7 @@ export class ItemsPart {
       p.inv[i] = A; p.equip[m.slot] = null; this.recalc(p);
     } else if (m.op === 'drop') {
       if (!valid(m.a)) return; const A = get(m.a); if (!A) return; set(m.a, null); this.recalc(p);
-      this.dropLoot(p.zone, p.x + rnd(-0.6, 0.6), p.z + rnd(-0.6, 0.6), { item: A });
+      this.dropLoot(p.zone, p.x + rnd(-0.6, 0.6), p.z + rnd(-0.6, 0.6), { item: A, own: p.id });   // yours alone (personal loot): trade to give it
     } else if (m.op === 'sell') {
       if (!nearVendor(m.v)) return; const A = p.inv[m.i]; if (!A) return;
       if (A.slot === 'stone' || A.slot === 'socket') { this.events.push({ e: 'deny', id: p.id, msg: `${A.slot === 'stone' ? 'Stones' : 'Gem sockets'} cannot be sold` }); return; }
@@ -202,7 +202,7 @@ export class ItemsPart {
   }
   // a skill's gems back to the bag (the ground at your feet when it's full): when the tree is reset
   unsocketAll(p, s) {
-    for (const it of p.gems?.[s] || []) if (it && !this.addToInv(p, it)) this.dropLoot(p.zone, p.x + rnd(-0.6, 0.6), p.z + rnd(-0.6, 0.6), { item: it });
+    for (const it of p.gems?.[s] || []) if (it && !this.addToInv(p, it)) this.dropLoot(p.zone, p.x + rnd(-0.6, 0.6), p.z + rnd(-0.6, 0.6), { item: it, own: p.id });
     if (p.gems) delete p.gems[s];
   }
   drink(p, base) {
@@ -223,7 +223,7 @@ export class ItemsPart {
   dropLoot(zone, x, z, d) {
     const g = this.grids[zone]; if (!walkable(g, x, z)) { x += rnd(-0.5, 0.5); z += rnd(-0.5, 0.5); }
     const id = 'l' + this.nextId++, l = { id, zone, x, z, ...d, t: d.rune ? 1e9 : 180 }; this.loot.set(id, l);
-    this.events.push({ e: 'drop', id, x, z, r: d.item ? d.item.rarity : d.rune ? 3 : -1, ...(d.item && d.item.slot !== 'potion' && d.item.slot !== 'stone' ? { g: 1 } : {}) });   // g: gear (the client's loot filter)
+    this.events.push({ e: 'drop', id, x, z, r: d.item ? d.item.rarity : d.rune ? 3 : -1, ...(d.own && { o: d.own }), ...(d.item && d.item.slot !== 'potion' && d.item.slot !== 'stone' ? { g: 1 } : {}) });   // g: gear (the client's loot filter)
     return l;
   }
 }

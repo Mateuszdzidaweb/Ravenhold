@@ -514,13 +514,15 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   const wPa = NEW_HUD ? wSk : win('w-passives', 'Passive Tree', 'center');   // Dark fantasy: passives are a tab of the Skills window
   if (NEW_HUD) { wInv.classList.add('cw'); wSk.classList.add('skw'); }
   const wSo = win('w-social', 'Social', 'left'); wSo.classList.add('sow');
-  const wTr = win('w-trade', 'Trade', 'left'); wTr.classList.add('trw');   // trading with another player (renderTrade)   // parties, friends, channels (src/ui/social.js)
+  const wTr = win('w-trade', 'Trade', 'left'); wTr.classList.add('trw');
+  const wMk = win('w-market', 'The Market Board', 'left'); wMk.classList.add('mkw');   // the market board in the Exchange (renderMarket; server/market.js)   // trading with another player (renderTrade)   // parties, friends, channels (src/ui/social.js)
   const social = createSocial({ send, getSocial });
   const key2win = { inv: wInv, skills: wSk, passives: wPa, social: wSo };
   addEventListener('rh-channels', () => { if (S.open.social) social.render(wSo.querySelector('.gwb')); });
   const SK = { tab: 'skills', viewCls: null };
   function close(id) {
     if (id === 'w-trade') { if (S.trade) send({ t: 'trade', op: 'cancel' }); wTr.classList.remove('open'); hideTip(); return; }
+    if (id === 'w-market') { if (S.mk) { S.mk = false; send({ t: 'market', op: 'close' }); if (!S.trade && !wVen._wide) { wInv.classList.remove('fw-hold'); syncSideBar(); } } wMk.classList.remove('open'); hideTip(); render(); return; }
     if (id === 'w-vendor') { S.vendor = null; wVen.classList.remove('open', 'fw-wide', 'smith-dk', 'stash-w'); wVen._wide = false; wInv.classList.remove('fw-hold'); return; }
     for (const k in key2win) if (key2win[k].id === id) { S.open[k] = false; key2win[k].classList.remove('open', 'pt-full'); }
     if (id === 'w-inv') { preview?.stop(); clearInterval(portraitTimer); }
@@ -535,7 +537,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     S.open[k] = !S.open[k]; key2win[k].classList.toggle('open', S.open[k]); if (S.open[k]) { place(key2win[k]); front(key2win[k]); }
     if (k === 'inv' && !S.open.inv) { preview?.stop(); clearInterval(portraitTimer); }
     if (k === 'skills' && S.open.skills) close('w-vendor'); render(); }
-  function closeAll() { let any = false; for (const k in S.open) if (S.open[k]) { any = true; close(key2win[k].id); } if (S.vendor) { any = true; close('w-vendor'); } if (S.trade) { any = true; close('w-trade'); } return any; }
+  function closeAll() { let any = false; for (const k in S.open) if (S.open[k]) { any = true; close(key2win[k].id); } if (S.vendor) { any = true; close('w-vendor'); } if (S.trade) { any = true; close('w-trade'); } if (S.mk) { any = true; close('w-market'); } return any; }
 
   // ---------------- Dark fantasy HUD: one framed bar along the bottom (menu · life/mana · hotbar · xp · target)
   let hud = null;
@@ -647,6 +649,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       else if (cell?.dataset.drop === 'sellzone' && payload.from.c === 'inv' && payload.item) { SH.sellUid = payload.item.uid; render(); }   // the shop's sell area: see what it's worth first
       else if (cell?.dataset.drop?.startsWith('trade') && payload.from.c === 'inv' && isGem(payload.item)) { const k = +cell.dataset.drop.slice(5); if (!TR.pick.includes(payload.item.uid)) { TR.pick[k] = payload.item.uid; TR.last = null; render(); } }   // the gem trader's slots
       else if (cell?.dataset.drop === 'ptrade' && payload.from.c === 'inv' && S.trade) send({ t: 'trade', op: 'put', i: payload.from.i });   // onto your half of a trade
+      else if (cell?.dataset.drop === 'mksell' && payload.from.c === 'inv' && S.mk) mkPick(payload.from.i);   // onto the market's Sell tab
       else if (t?.id === 'game') send({ t: 'inv', op: 'drop', a: payload.from });
     };
     addEventListener('pointermove', mv); addEventListener('pointerup', up);
@@ -670,6 +673,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     d.addEventListener('pointerdown', e => { if (e.button === 0) startDrag(e, { from, item: it, onClick }, cellHtml(it)); });
     d.addEventListener('contextmenu', e => { e.preventDefault(); closeMenu(); unpin(); hideTip();
       if (S.trade && from.c === 'inv') send({ t: 'trade', op: 'put', i: from.i });   // trading: into your offer
+      else if (S.mk && from.c === 'inv') mkPick(from.i);   // the market open: to sell it
       else if (S.vendor && S.venTab === 'forge') { if (it.slot !== 'stone') { S.forge = { uid: it.uid, res: null }; render(); } }   // forge open: right-click puts it on the anvil
       else if (from.c === 'eq') send({ t: 'inv', op: 'unequip', slot: from.i });
       else if (from.c === 'st') send({ t: 'inv', op: 'withdraw', tab: from.t, i: from.i });   // the stash: into the bag
@@ -842,7 +846,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   // ---------------- vendor window
   const DARK_SMITH = () => THEME.id === 'dark' && S.vendor?.id === 'smith';
   const DARK_SHOP = () => THEME.id === 'dark' && !!S.vendor && S.vendor.kind !== 'stash';   // Oswin's and Mira's windows, Dark fantasy (17 Nov 2026: one look for both)
-  function openVendor(v) { S.vendor = v; S.venTab = 'shop'; const hs = wVen.querySelector('.gwh span');
+  function openVendor(v) { if (v.kind === 'market') return openMarket(); S.vendor = v; S.venTab = 'shop'; const hs = wVen.querySelector('.gwh span');
     if (v.kind === 'stash') { CW.tab = 'inv'; S.stTab = Math.min(S.stTab | 0, (S.me?.stash?.length || 1) - 1); S.stBuy = false; }   // the bag beside it
     if (v.kind !== 'stash') { SH.filter = 'all'; SH.sel = null; SH.sellUid = null; }   // the shop starts on All, the first item chosen
     wVen.classList.toggle('smith-hdr', THEME.id === 'dark' && v.id === 'smith');   // Oswin's banner header (17 Nov 2026, the user's art)
@@ -1642,11 +1646,75 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     const off = new Set(mine.items.map(it => it.uid)); wInv.querySelectorAll('[data-c="inv"]').forEach(d => d.classList.toggle('intrade', off.has(cellItem(d)?.uid)));
   }
 
+  // ---------------- the market board (15 Dec 2026; server/market.js): Hesper Vane's, in the Exchange. Three tabs: the
+  // Board (every listing, in any channel: a category, a lowest rarity, words, a sort, pages; Buy asks once more), Sell
+  // (right-click or drag an item from your bag, set a price) and Yours (your listings to take down, and the gold and
+  // items waiting for you, to collect). The server sends the view after every change (setMarket).
+  const MK = { tab: 'board', sel: null, view: null, confirm: null, q: { cat: 'all', q: '', r: 0, sort: 'new', pg: 0 }, price: '' };
+  function openMarket() {
+    if (S.trade) return; close('w-vendor'); S.mk = true; MK.tab = 'board'; MK.sel = null; MK.confirm = null;
+    wInv.classList.add('fw-hold'); syncSideBar(); wMk.classList.add('open'); place(wMk); front(wMk); CW.tab = 'inv'; if (!S.open.inv) toggle('inv');
+    send({ t: 'market', op: 'open' }); renderMarket();
+  }
+  function setMarket(v) { MK.view = v; MK.q = { ...v.q }; if (S.mk) renderMarket(); }
+  function mkPick(i) { const it = S.me?.inv?.[i]; if (!it) return; MK.tab = 'sell'; MK.sel = { i, uid: it.uid }; MK.price = String(Math.max(1, sellPrice(it) * 3)); hideTip(); renderMarket(); }
+  const mkGold = n => `<i class="gold-ic">${icon('gold')}</i>${(+n).toLocaleString('en')}`;
+  const MK_CAT = [['all', 'All'], ['weapon', 'Weapons'], ['armour', 'Armour'], ['jewel', 'Jewellery'], ['other', 'Other']];
+  function renderMarket() {
+    const b = wMk.querySelector('.gwb'), v = MK.view, me = S.me; if (!S.mk || !me) return;
+    if (!v) { b.innerHTML = '<p class="mk-wait">Hesper Vane opens her ledger…</p>'; return; }
+    const owedN = (v.owed.gold > 0 ? 1 : 0) + v.owed.items.length;
+    const row = (l, act) => `<div class="mk-row${l.mine ? ' mine' : ''}" data-id="${l.id}"><div class="mk-c">${cellHtml(l.item)}</div>
+      <div class="mk-n"><b style="color:${RARITY[l.item.rarity || 0]?.color || '#ddd'}">${esc(l.item.name)}</b><small>${l.item.lvl ? `Level ${l.item.lvl} · ` : ''}${SLOT_NAME[l.item.slot] || (l.item.slot === 'gem' ? 'Skill gem' : l.item.slot === 'book' ? 'Skill book' : l.item.slot === 'stone' ? 'Stone' : 'Item')}${act === 'buy' ? ` · ${l.mine ? 'yours' : esc(l.who)}` : ''}</small></div>
+      <div class="mk-p">${mkGold(l.price)}</div>${act === 'buy' ? `<button class="mk-b"${l.mine || me.gold < l.price ? ' disabled' : ''}>${MK.confirm === l.id ? 'Confirm' : 'Buy'}</button>` : `<button class="mk-b down">Take down</button>`}</div>`;
+    let h = `<div class="mk-tabs">${[['board', 'Board'], ['sell', 'Sell'], ['mine', `Yours <small>${v.mine.length}/${v.max}</small>${owedN ? '<i class="mk-dot"></i>' : ''}`]].map(([k, t]) => `<button data-tab="${k}" class="${MK.tab === k ? 'on' : ''}">${t}</button>`).join('')}<span class="mk-gold">${mkGold(me.gold)}</span></div>`;
+    if (MK.tab === 'board') {
+      const q = MK.q;
+      h += `<div class="mk-f"><div class="mk-cats">${MK_CAT.map(([k, t]) => `<button data-cat="${k}" class="${q.cat === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+        <div class="mk-f2"><input class="mk-q" placeholder="Search names or sellers" value="${esc(q.q)}" maxlength="40"><select class="mk-r">${RARITY.map((R, i) => `<option value="${i}"${q.r === i ? ' selected' : ''}>${i ? R.name + ' and better' : 'Any rarity'}</option>`).join('')}</select>
+        <select class="mk-s">${[['new', 'Newest'], ['cheap', 'Cheapest'], ['dear', 'Dearest']].map(([k, t]) => `<option value="${k}"${q.sort === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div></div>
+        <div class="mk-list">${v.list.length ? v.list.map(l => row(l, 'buy')).join('') : `<p class="mk-none">${v.n ? '' : q.q || q.r || q.cat !== 'all' ? 'Nothing on the board matches.' : 'The board is empty. Be the first to sell something.'}</p>`}</div>
+        <div class="mk-pg"><button data-pg="-1"${q.pg <= 0 ? ' disabled' : ''}>‹</button><span>Page ${q.pg + 1} of ${v.pages} · ${v.n} for sale</span><button data-pg="1"${q.pg >= v.pages - 1 ? ' disabled' : ''}>›</button></div>`;
+    } else if (MK.tab === 'sell') {
+      const it = MK.sel && me.inv[MK.sel.i]?.uid === MK.sel.uid ? me.inv[MK.sel.i] : null, pr = Math.floor(+MK.price || 0);
+      h += `<div class="mk-sell" data-drop="mksell">${it ? `<div class="mk-si"><div class="mk-c big" data-drop="mksell">${cellHtml(it)}</div><div><b style="color:${RARITY[it.rarity || 0]?.color}">${esc(it.name)}</b><small>${it.lvl ? `Level ${it.lvl}` : ''}${canStash(it) ? '' : ' · can\'t be sold here'}</small></div></div>
+          <label class="mk-price">Price <input type="number" min="1" step="1" value="${esc(MK.price)}"> gold</label>
+          <p class="mk-get">You receive <b>${mkGold(Math.floor(pr * (1 - v.cut)))}</b> when it sells (Hesper Vane keeps ${Math.round(v.cut * 100)}%). Oswin would pay ${mkGold(sellPrice(it))}.</p>
+          <button class="mk-list-b"${!canStash(it) || pr < 1 || v.mine.length >= v.max ? ' disabled' : ''}>Put it on the board</button>`
+        : `<p class="mk-hint" data-drop="mksell">Right-click an item in your bag, or drag it here, to sell it.<br>It waits on the board for ${v.days} days, for players in every channel, even while you're away. The gold waits for you here.</p>`}</div>`;
+    } else {
+      h += `<div class="mk-owed">${owedN ? `<h4>Waiting for you</h4><div class="mk-ow">${v.owed.gold ? `<span class="mk-og">${mkGold(v.owed.gold)}</span>` : ''}${v.owed.items.map((it, k) => `<div class="mk-c" data-ow="${k}">${cellHtml(it)}</div>`).join('')}</div><button class="mk-col">Collect</button>` : '<p class="mk-none">Nothing waits for you.</p>'}</div>
+        <h4 class="mk-h">On the board <small>${v.mine.length} of ${v.max}</small></h4><div class="mk-list">${v.mine.length ? v.mine.map(l => row(l, 'down')).join('') : '<p class="mk-none">You have nothing on the board.</p>'}</div>`;
+    }
+    const typing = document.activeElement?.closest?.('#w-market input') ? [document.activeElement.className, document.activeElement.value, document.activeElement.selectionStart] : null;
+    b.innerHTML = h;
+    if (typing) { const el = b.querySelector('input.' + typing[0].split(' ')[0]) || (typing[0] === '' && b.querySelector('.mk-price input')); if (el) { el.value = typing[1]; el.focus(); try { el.setSelectionRange(typing[2], typing[2]); } catch {} } }
+    const browse = () => { MK.confirm = null; send({ t: 'market', op: 'browse', q: MK.q }); };
+    b.querySelectorAll('.mk-tabs [data-tab]').forEach(d => d.onclick = () => { MK.tab = d.dataset.tab; MK.confirm = null; renderMarket(); });
+    b.querySelectorAll('[data-cat]').forEach(d => d.onclick = () => { MK.q = { ...MK.q, cat: d.dataset.cat, pg: 0 }; browse(); });
+    b.querySelectorAll('[data-pg]').forEach(d => d.onclick = () => { MK.q = { ...MK.q, pg: MK.q.pg + +d.dataset.pg }; browse(); });
+    const qi = b.querySelector('.mk-q'); if (qi) { let tm = 0; qi.onkeydown = e => e.stopPropagation(); qi.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { MK.q = { ...MK.q, q: qi.value, pg: 0 }; browse(); }, 300); }; }
+    const rs = b.querySelector('.mk-r'); if (rs) rs.onchange = () => { MK.q = { ...MK.q, r: +rs.value, pg: 0 }; browse(); };
+    const ss = b.querySelector('.mk-s'); if (ss) ss.onchange = () => { MK.q = { ...MK.q, sort: ss.value, pg: 0 }; browse(); };
+    const all = [...v.list, ...v.mine];
+    b.querySelectorAll('.mk-row').forEach(d => { const l = all.find(x => x.id === +d.dataset.id); if (!l) return; const c = d.querySelector('.mk-c');
+      c.addEventListener('pointerenter', e => showItemTip(l.item, e, 'inv')); c.addEventListener('pointermove', placeTip); c.addEventListener('pointerleave', hideTip);
+      d.querySelector('.mk-b').onclick = () => { if (l.mine) { send({ t: 'market', op: 'cancel', id: l.id }); return; }
+        if (MK.confirm !== l.id) { MK.confirm = l.id; renderMarket(); return; } MK.confirm = null; send({ t: 'market', op: 'buy', id: l.id, price: l.price }); }; });
+    b.querySelectorAll('[data-ow]').forEach(d => { const it = v.owed.items[+d.dataset.ow]; d.addEventListener('pointerenter', e => showItemTip(it, e, 'inv')); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip); });
+    const sc = b.querySelector('.mk-si .mk-c'); if (sc) { const it = me.inv[MK.sel.i]; sc.addEventListener('pointerenter', e => showItemTip(it, e, 'inv')); sc.addEventListener('pointermove', placeTip); sc.addEventListener('pointerleave', hideTip); }
+    const pi = b.querySelector('.mk-price input'); if (pi) { pi.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') b.querySelector('.mk-list-b')?.click(); }; pi.oninput = () => { MK.price = pi.value; const g = b.querySelector('.mk-get b'); if (g) g.innerHTML = mkGold(Math.floor(Math.floor(+pi.value || 0) * (1 - v.cut))); const lb = b.querySelector('.mk-list-b'); if (lb) lb.disabled = !(Math.floor(+pi.value) >= 1) || v.mine.length >= v.max; }; }
+    const lb = b.querySelector('.mk-list-b'); if (lb) lb.onclick = () => { const it = me.inv[MK.sel.i]; send({ t: 'market', op: 'list', i: MK.sel.i, uid: it?.uid, price: Math.floor(+MK.price) }); MK.sel = null; MK.tab = 'mine'; renderMarket(); };
+    const cb = b.querySelector('.mk-col'); if (cb) cb.onclick = () => send({ t: 'market', op: 'collect' });
+    // the item being sold is dimmed in the bag
+    wInv.querySelectorAll('[data-c="inv"]').forEach(d => d.classList.toggle('intrade', MK.tab === 'sell' && !!MK.sel && cellItem(d)?.uid === MK.sel.uid));
+  }
+
   function render() {
     renderBar();
     if (NEW_HUD) { if (S.open.inv) renderInvDark(); if (S.open.skills) renderSkillsDark(); if (S.vendor) renderVendor();
       if (aim) { const cur = S.open.inv && S.me?.inv?.[aim.from.i]; if (cur?.slot === 'stone' && cur.base === aim.it.base) { markStones(cur.base, true); markSrc(); } else endAim(); }
-      markHit(); if (S.open.social) social.render(wSo.querySelector('.gwb')); if (S.trade) renderTrade();
+      markHit(); if (S.open.social) social.render(wSo.querySelector('.gwb')); if (S.trade) renderTrade(); if (S.mk) renderMarket();
       return; }
     if (S.open.inv) renderInv(); if (S.open.skills) renderSkills(); if (S.open.passives) renderPassives(); if (S.vendor) renderVendor(); if (S.open.social) social.render(wSo.querySelector('.gwb'));
   }
@@ -1660,7 +1728,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       b.querySelector('span').textContent = ret ? 'Return' : 'Town';
       if (casting > 0) { const f = b.querySelector('.tp-fill'); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = ''; }
     },
-    state: S, settingsEl: setBox, toggle, closeAll, openVendor, hideTip, showItemTip, placeTip, tickBar, setVitals, setTarget, togglePvp, newHud: NEW_HUD, tradeResult,
+    state: S, settingsEl: setBox, toggle, closeAll, openVendor, setMarket, closeMarket: () => close('w-market'), hideTip, showItemTip, placeTip, tickBar, setVitals, setTarget, togglePvp, newHud: NEW_HUD, tradeResult,
     isOpen: () => S.open.inv || S.open.skills || S.open.passives || S.open.social || !!S.vendor,
     update(me) {
       if (!me) return;

@@ -10,7 +10,7 @@ import { buildWaters } from './waters.js';
 import { buildRidges } from './ridges.js';
 import { makeGrass, makeTree, treeMaterials, phTreeMaterials, natureSeed, natureState, makeBushes } from './nature.js';
 import {
-  ZONES, BUILDINGS, PORTALS, WALLS, inWater, WALL_THICK, WALL_HEIGHT, TOWERS, QUAY_X, STREETS, DIRT_PATHS, PIER, PROPS, DECOR, REGIONS, ENEMY_SPAWNS, STASH, HOME_PROPS, FARM_PROPS, VENDORS,
+  ZONES, BUILDINGS, PORTALS, WALLS, inWater, WALL_THICK, WALL_HEIGHT, TOWERS, QUAY_X, STREETS, DIRT_PATHS, PIER, PROPS, DECOR, REGIONS, ENEMY_SPAWNS, STASH, HOME_PROPS, FARM_PROPS, MARKET_PROPS, VENDORS,
 } from '../../shared/world.js';
 import { roadSegs, roadPath, segBox, straight, onRoad as nearRoad } from '../../shared/roads.js';
 // roof and wall variants per building (5 Dec 2026, the user: roof textures and brick walls for some variation; Dark fantasy's
@@ -161,8 +161,8 @@ export function buildWorld(T, shared) {
   for (const k in MAP_MARKS) MAP_MARKS[k].length = 0;
   const offFarm = farmOff();
   if (rs0 === null) rs0 = rs; else rs = rs0; natureSeed();
-  const town = new THREE.Group(), tavern = new THREE.Group(), home = new THREE.Group(), farm = new THREE.Group();
-  const out = { town, tavern, home, farm, spin: [], lamps: [], windowMats: [], emitters: [], fadeables: [], pickables: [], swing: [], fireLights: [], dayOnly: [], noAO: [] };
+  const town = new THREE.Group(), tavern = new THREE.Group(), home = new THREE.Group(), farm = new THREE.Group(), market = new THREE.Group();
+  const out = { town, tavern, home, farm, market, spin: [], lamps: [], windowMats: [], emitters: [], fadeables: [], pickables: [], swing: [], fireLights: [], dayOnly: [], noAO: [] };
   const uTime = shared.uTime;
 
   // ---------- shared materials
@@ -886,8 +886,11 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         const signTex = textTexture((c, w, h) => {
           const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5a3d24'); gr.addColorStop(1, '#3a2716'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
           c.strokeStyle = '#c9a25a'; c.lineWidth = 10; c.strokeRect(12, 12, w - 24, h - 24);
-          c.fillStyle = '#e8cf8a'; c.textAlign = 'center'; c.font = 'italic bold 54px Georgia, serif'; c.fillText('The Drowned', w / 2, 98); c.fillText('Raven', w / 2, 170);
-          c.fillStyle = '#111'; c.beginPath(); c.ellipse(w / 2, 214, 46, 16, 0, 0, 7); c.fill(); c.beginPath(); c.moveTo(w / 2 + 40, 210); c.lineTo(w / 2 + 70, 200); c.lineTo(w / 2 + 44, 220); c.fill();
+          c.fillStyle = '#e8cf8a'; c.textAlign = 'center'; c.font = 'italic bold 54px Georgia, serif';
+          if (bd.portal === 'tavern') { c.fillText('The Drowned', w / 2, 98); c.fillText('Raven', w / 2, 170);
+            c.fillStyle = '#111'; c.beginPath(); c.ellipse(w / 2, 214, 46, 16, 0, 0, 7); c.fill(); c.beginPath(); c.moveTo(w / 2 + 40, 210); c.lineTo(w / 2 + 70, 200); c.lineTo(w / 2 + 44, 220); c.fill(); }
+          else { const [a, ...r] = bd.name.split(' '); c.fillText(a, w / 2, 98); c.fillText(r.join(' '), w / 2, 170);   // the Exchange (15 Dec 2026): its name and a stack of coins
+            for (let k = 0; k < 3; k++) { c.fillStyle = '#c9a25a'; c.beginPath(); c.ellipse(w / 2 - 40 + k * 40, 214 - (k === 1 ? 10 : 0), 22, 9, 0, 0, 7); c.fill(); c.strokeStyle = '#6a4a1a'; c.lineWidth = 3; c.stroke(); } }
         }, 512, 256);
         const sign = new THREE.Group(); sign.position.set(-1.6, 3.6, 0.95); door.add(sign);
         const bracket = new THREE.Mesh(boxGeo(0.06, 0.06, 1.1), M.iron); bracket.position.set(0, 0.1, -0.45); sign.add(bracket);
@@ -985,7 +988,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             for (const yy of [0.5, 1.6]) put(mats.iron, boxGeo(0.9, 0.05, 0.02), base, -0.1, yy, 0.1); put(M.brass, new THREE.SphereGeometry(0.05, 8, 6), base, 0.4, 1.1, 0.12); }
           put(field, boxGeo(1.9, 0.18, 0.7, 2), base, 0, 0.09, 0.35);
           // your house still draws the random numbers it did as the merchant's (so the rest of the town keeps its look), but hangs no sign
-          if ((!bd.portal || bd.portal === 'home') && side === 's' && rnd() < 0.6) { // hanging shop sign
+          if ((!bd.portal || bd.portal === 'home' || bd.portal === 'market') && side === 's' && rnd() < 0.6) {   // a hanging shop sign (the Exchange draws its numbers too: 15 Dec 2026)
             const sc = SIGNS[Math.floor(rnd() * SIGNS.length)];
             if (!bd.portal) {
               put(mats.iron, boxGeo(0.05, 0.05, 0.9), base, -1.2, 2.9, 0.45);
@@ -2121,12 +2124,15 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   // framed, the front two cut away), with a stone hearth, Poly Haven's painted table, chairs and worn bookshelf, barrels and
   // sacks. Lit exactly like your house (three point lights, the hearth's casting a shadow), so it uses the shaders those
   // lights already compiled. Shared by everyone, like the tavern.
-  buildFarm();
-  function buildFarm() {
-    const R = ZONES.farm.room, b = new Batch(); b.group = farm;
+  // The Exchange (ZONES.market, 15 Dec 2026): the same kind of room, the broker's counter and shelves, crates and a table of
+  // wares (MARKET_PROPS); lit the same way, so the same shaders. Shared by everyone, like the tavern.
+  buildRoom({ zone: 'farm', grp: farm, props: FARM_PROPS, out: 'farm-out', label: 'Leave the farmhouse', wall: 0xc8b898, wins: [[245.0, 'b'], [2.0, 'l']], rug: [247.0, -0.9], lights: [[247.6, 2.9, 1.0], [247.5, 1.4, -1.2]] });
+  buildRoom({ zone: 'market', grp: market, props: MARKET_PROPS, out: 'market-out', label: 'Leave the Exchange', wall: 0xb8b0a0, wins: [[267.0, 'b'], [269.6, 'b'], [1.6, 'l']], rug: [268.0, 1.4], lights: [[268.4, 3.0, 1.2], [268.0, 1.6, -1.9]] });
+  function buildRoom({ zone, grp: farm, props, out: outId, label, wall: wallCol, wins, rug, lights }) {
+    const R = ZONES[zone].room, b = new Batch(); b.group = farm;
     const cx = (R.minX + R.maxX) / 2, cz = (R.minZ + R.maxZ) / 2, W = R.maxX - R.minX, D = R.maxZ - R.minZ, WH = 3.6;
     b.add(std({ map: T.wood.map, ...(T.wood.photo ? { normalMap: T.wood.normal, roughnessMap: T.wood.arm, roughness: 1 } : { bumpMap: T.wood.bump, bumpScale: 1, roughness: 0.75 }), color: 0x7a5434 }), boxGeo(W + 0.6, 0.3, D + 0.6, 2.2), cx, -0.15, cz);
-    const wall = roomWall(); wall.color.set(0xc8b898);
+    const wall = roomWall(); wall.color.set(wallCol);
     b.add(wall, boxGeo(W + 0.6, WH, 0.3, 3), cx, WH / 2, R.minZ - 0.15); b.add(wall, boxGeo(0.3, WH, D + 0.6, 3), R.minX - 0.15, WH / 2, cz);
     b.add(M.timber, boxGeo(W + 0.6, 0.9, 0.3, 2), cx, 0.45, R.maxZ + 0.15); b.add(M.timber, boxGeo(0.3, 0.9, D + 0.6, 2), R.maxX + 0.15, 0.45, cz);
     b.add(M.woodDark, boxGeo(W + 0.7, 0.12, 0.42), cx, 0.95, R.maxZ + 0.15); b.add(M.woodDark, boxGeo(0.42, 0.12, D + 0.7), R.maxX + 0.15, 0.95, cz);
@@ -2136,15 +2142,25 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     const daylight = std({ color: 0xbfd8ff, emissive: 0xcfe0ff, emissiveIntensity: 1.3 }); daylight.userData.noShadow = true;
     const win = (x, z, rotY) => { b.add(daylight, boxGeo(0.9, 1.1, 0.05), x, 2.0, z, 0, rotY); b.add(M.woodDark, boxGeo(1.1, 0.1, 0.16), x, 2.6, z, 0, rotY); b.add(M.woodDark, boxGeo(1.1, 0.1, 0.22), x, 1.4, z, 0, rotY);
       b.add(M.woodDark, boxGeo(0.06, 1.1, 0.1), x, 2.0, z, 0, rotY); b.add(M.woodDark, boxGeo(0.9, 0.06, 0.1), x, 2.0, z, 0, rotY); };
-    win(245.0, R.minZ + 0.02, 0); win(R.minX + 0.02, 2.0, PI / 2);
-    if (DARK && T.clothP) b.add(std({ map: rugSheet(), normalMap: T.clothP.normal, normalScale: new THREE.Vector2(1.2, 1.2), roughness: 1 }), new THREE.BoxGeometry(3.2, 0.02, 2.0), 247.0, 0.011, -0.9);
+    for (const [at, side] of wins) side === 'b' ? win(at, R.minZ + 0.02, 0) : win(R.minX + 0.02, at, PI / 2);
+    if (DARK && T.clothP) b.add(std({ map: rugSheet(), normalMap: T.clothP.normal, normalScale: new THREE.Vector2(1.2, 1.2), roughness: 1 }), new THREE.BoxGeometry(3.2, 0.02, 2.0), rug[0], 0.011, rug[1]);
     const candle = (x, y, z) => { b.add(std({ color: 0xeee6cc }), new THREE.CylinderGeometry(0.03, 0.03, 0.18, 8), x, y + 0.09, z);
       b.add(std({ color: 0x111, emissive: 0xffb050, emissiveIntensity: 6 }), new THREE.SphereGeometry(0.025, 6, 6), x, y + 0.21, z, 0, 0, 0, 1, 1.8, 1); };
     const sackM = T.clothP ? clothMat(new THREE.Color(0xb0a07c)) : std({ color: 0xb0a07c, roughness: 1 });
     const ph = (id, x, y, z, ry, s) => phPut(b, id, x, y, z, ry, s);
     for (const id of ['painted_wooden_table', 'painted_wooden_chair_01']) for (const q of MODELS.ph[id] || []) if (!q.mat.userData.dim) { q.mat.color.multiplyScalar(0.62); q.mat.userData.dim = 1; }
-    for (const [type, x, z, w, d] of FARM_PROPS) {
-      if (type === 'table') { if (!ph('painted_wooden_table', x, 0, z, 0, w / 2.41)) b.add(M.wood, boxGeo(w, 0.08, d, 1.5), x, 0.78, z);
+    for (const [type, x, z, w, d] of props) {
+      if (type === 'counter') {   // the broker's counter: a boarded front, a top, her ledger, scales and a candle
+        b.add(M.woodDark, boxGeo(w, 0.95, d - 0.1, 2), x, 0.475, z + 0.05); b.add(M.wood, boxGeo(w + 0.15, 0.08, d + 0.1, 2), x, 0.99, z);
+        for (let k = -1; k <= 1; k++) b.add(M.timber, boxGeo(0.12, 0.95, 0.06), x + k * w * 0.33, 0.475, z + d / 2 + 0.01);
+        b.add(std({ color: 0x5a1e16, roughness: 0.9 }), boxGeo(0.5, 0.06, 0.36), x - 0.7, 1.06, z, 0, 0.2); b.add(std({ color: 0xe8dcc0, roughness: 1 }), boxGeo(0.42, 0.02, 0.3), x - 0.7, 1.1, z, 0, 0.2);   // the ledger
+        b.add(M.brass, new THREE.CylinderGeometry(0.02, 0.03, 0.4, 6), x + 0.8, 1.23, z); b.add(M.brass, boxGeo(0.5, 0.02, 0.02), x + 0.8, 1.42, z);   // the scales
+        for (const sd of [-1, 1]) b.add(M.brass, new THREE.CylinderGeometry(0.1, 0.06, 0.03, 10), x + 0.8 + sd * 0.24, 1.3, z);
+        for (let k = 0; k < 5; k++) b.add(M.brass, new THREE.CylinderGeometry(0.035, 0.035, 0.012, 8), x + 0.25 + (k % 3) * 0.05, 1.04 + (k > 2 ? 0.012 : 0) + k * 0.004, z + 0.1);   // a few coins
+        candle(x - 1.4, 1.03, z - 0.05); }
+      else if (type === 'crates') { for (const [ox, oz, oy, sz] of [[-0.3, -0.25, 0, 0.7], [0.32, 0.2, 0, 0.6], [-0.22, -0.2, 0.7, 0.55]]) { b.add(M.wood, boxGeo(sz, sz, sz, 1.5), x + ox, oy + sz / 2, z + oz, 0, ox);
+        b.add(M.timber, boxGeo(sz + 0.02, 0.07, sz + 0.02), x + ox, oy + sz * 0.85, z + oz, 0, ox); b.add(M.timber, boxGeo(sz + 0.02, 0.07, sz + 0.02), x + ox, oy + sz * 0.15, z + oz, 0, ox); } }
+      else if (type === 'table') { if (!ph('painted_wooden_table', x, 0, z, 0, w / 2.41)) b.add(M.wood, boxGeo(w, 0.08, d, 1.5), x, 0.78, z);
         candle(x + 0.5, 0.8, z - 0.15); ph('wooden_bowl_01', x - 0.4, 0.8, z + 0.05, 0, 1.2); ph('jug_01', x + 0.05, 0.8, z - 0.25, 0.5, 1); }
       else if (type === 'chair') { const face = z > -1 ? PI : z < -2 ? 0 : PI / 2; if (!ph('painted_wooden_chair_01', x, 0, z, face, 1)) b.add(M.wood, boxGeo(0.42, 0.06, 0.42), x, 0.46, z); }
       else if (type === 'shelf') { if (!ph('wooden_bookshelf_worn', x, 0, z + 0.02, 0, 1)) b.add(M.woodDark, boxGeo(w, 2.0, d), x, 1.0, z);
@@ -2161,18 +2177,19 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         for (let k = 0; k < 5; k++) b.add(M.bark, new THREE.CylinderGeometry(0.08, 0.08, 0.55, 7), x + 0.75, 0.09 + (k > 2 ? 0.15 : 0), z + 1.6 + (k % 3) * 0.17, PI / 2, 0, 0);   // firewood by the hearth
         const fl = new THREE.PointLight(0xff8a3a, 12, 13, 1.6); fl.position.set(x + 0.9, 1.0, z); fl.castShadow = true; fl.shadow.mapSize.set(512, 512); fl.shadow.bias = -0.004; fl.shadow.radius = 4; fl.shadow.autoUpdate = false;
         farm.add(fl); out.fireLights.push({ light: fl, base: 12 });
-        out.emitters.push({ type: 'fire', zone: 'farm', pos: new THREE.Vector3(x, 0.34, z), rate: 40, scale: 0.75 });
+        out.emitters.push({ type: 'fire', zone, pos: new THREE.Vector3(x, 0.34, z), rate: 40, scale: 0.75 });
       }
     }
-    const L = new THREE.PointLight(0xffc890, 18, 15, 1.4); L.position.set(247.6, 2.9, 1.0); farm.add(L); out.fireLights.push({ light: L, base: 18, soft: true });
-    const L2 = new THREE.PointLight(0xffb060, 4, 6, 1.6); L2.position.set(247.5, 1.4, -1.2); farm.add(L2); out.fireLights.push({ light: L2, base: 4, soft: true });   // the candle on the table
-    const po = PORTALS.find(p => p.id === 'farm-out');
+    const Lb = zone === 'market' ? 26 : 18;   // (the Exchange is bigger than the farmhouse: a brighter lamp, the same light)
+    const L = new THREE.PointLight(0xffc890, Lb, zone === 'market' ? 19 : 15, 1.4); L.position.set(...lights[0]); farm.add(L); out.fireLights.push({ light: L, base: Lb, soft: true });
+    const L2 = new THREE.PointLight(0xffb060, 4, 6, 1.6); L2.position.set(...lights[1]); farm.add(L2); out.fireLights.push({ light: L2, base: 4, soft: true });   // the candle on the table
+    const po = PORTALS.find(p => p.id === outId);
     const door = new THREE.Group(); door.position.set(po.x, 0, R.maxZ + 0.15); farm.add(door);
     for (const sd of [-1, 1]) { const j = new THREE.Mesh(boxGeo(0.2, 2.5, 0.32), M.timber); j.position.set(sd * 0.75, 1.25, 0); j.castShadow = true; door.add(j); }
     const lin = new THREE.Mesh(boxGeo(1.7, 0.22, 0.34), M.timber); lin.position.y = 2.55; door.add(lin);
     const leaf = new THREE.Mesh(boxGeo(1.2, 2.3, 0.07), M.woodDark); leaf.position.set(-0.42, 1.15, 0.5); leaf.rotation.y = -1.2; leaf.castShadow = true; door.add(leaf);
     const pick = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.6, 1.6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(0, 1.3, -0.4); door.add(pick);
-    out.pickables.push({ mesh: pick, kind: 'portal', id: 'farm-out', label: 'Leave the farmhouse', glow: leaf });
+    out.pickables.push({ mesh: pick, kind: 'portal', id: outId, label, glow: leaf });
     farm.add(b.build());
     farm.visible = false;
   }

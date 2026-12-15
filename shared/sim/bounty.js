@@ -37,7 +37,7 @@ export class BountyPart {
     const R = c.rw; p.gold += R.gold; this.events.push({ e: 'gold', id: p.id, amt: R.gold, why: 'bounty' });
     if (R.scrap || R.gstone) { p.mats.scrap += R.scrap || 0; p.mats.gstone += R.gstone || 0; this.events.push({ e: 'mats', id: p.id, scrap: R.scrap || 0, gstone: R.gstone || 0, why: 'bounty' }); }
     if (R.gear) { const L = Math.max(1, Math.min(c.lvl, p.level)), r = Math.random() < 0.15 ? 2 : 1; let g, n = 0; do g = genItem(L, { rarity: r, cls: p.cls }); while (BASES[g.base]?.cls && BASES[g.base].cls !== 'any' && BASES[g.base].cls !== p.cls && ++n < 50);   // always his class's or anyone's (genItem favours the class only 60% of the time)
-      const it = this.retier(p, g); if (this.addToInv(p, it) !== true) this.dropLoot(p.zone, p.x, p.z, { item: it }); this.events.push({ e: 'picked', id: p.id, n: it.name, r: it.rarity || 0 }); }
+      const it = this.retier(p, g); if (this.addToInv(p, it) !== true) this.dropLoot(p.zone, p.x, p.z, { item: it, own: p.id }); this.events.push({ e: 'picked', id: p.id, n: it.name, r: it.rarity || 0 }); }
     this.giveXp(p, R.xp); this.events.push({ e: 'bountyclaim', id: p.id, title: c.title });
   }
   // a kill counts for the killer's contracts: a cull or a beast by kind, a hunt only its own named creature (which then stays dead)

@@ -52,6 +52,7 @@ Chests, slots, belts, potions, rarity, affixes, drops, vendors, Uniques, Legenda
   - **Notes under the grid:** a type with no affixes, a type with fewer than 5 (so Legendaries, and maybe Uniques and Rares, roll fewer), archer-only affixes on warrior items, and a hand-made Legendary that keeps a fixed bonus its type's list no longer has.
   - **Saving** (`POST /editor/api/save-affixes`): checked (every type present, only known affixes, no repeats, no other fields), a backup to `shared/maps/backups/affixes-<time>.json`, then written in affix order. The running server takes it at once (items found from then on); items already found keep their affixes. Like the map files, a save writes the real file, so test saves from a copy of the project.
   - `beltCap` now counts `hpPots` / `mpPots` from any worn item, so moving them to another type works.
+- **Personal loot (15 Dec 2026):** every drop is for one player only, and in a party each member near has their own roll (`docs/design/social.md`).
 - **Enemy levels and drops:**
   - every enemy has a level, and its stats scale with it
   - a kill drops gold 35% of the time and an item 12% of the time (15% of those a potion, 70% of the rest a piece of gear since 26 Nov 2026; 60% from 18 Nov to then); an elite always drops gold and an item

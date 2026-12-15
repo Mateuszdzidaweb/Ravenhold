@@ -113,7 +113,7 @@ export class DungeonsPart {
     if (!p || p.kind !== 'player' || !DUNGEONS[D.key].checkpoint) return;
     p.clears ||= {}; const first = !p.clears[D.key]; p.clears[D.key] = (p.clears[D.key] || 0) + 1; p.dirty = true;
     if (!first) return;
-    this.dropLoot(D.zone, t.x + 1, t.z, { item: genItem(t.level, { rarity: 2, cls: p.cls }) });
+    this.dropLoot(D.zone, t.x + 1, t.z, { item: genItem(t.level, { rarity: 2, cls: p.cls }), own: p.id });
     this.giveXp(p, FIRST_CLEAR_XP); this.events.push({ e: 'firstclear', id: p.id, name: DUNGEONS[D.key].name, xp: FIRST_CLEAR_XP });
   }
   wakeBoss(D, announce) {
@@ -170,7 +170,7 @@ export class DungeonsPart {
     drops.push(...this.matDrops(L, [4, 8], 0.15));   // scrap, and now and then a Golden Stone
     drops.push(...this.stoneDrop(STONE_DROP.stone));   // crafting stones
     drops.push(...gemDrops('stone', p.level, p.cls));   // a skill gem or gem sockets, often (shared/gems.js)
-    if (!t.dg) this.stoneDue.push(this.time + rnd(RIFT.respawn[0], RIFT.respawn[1]));   // another turns up somewhere else
+    // (the next Rift Stone is scheduled where it's killed, shared/sim/combat.js: once, however many players roll this)
     return drops;
   }
   // ---- gates and braziers (Frostfang Glacier, shared/glacier.js). A copy with gates gets its own grid; a closed gate's

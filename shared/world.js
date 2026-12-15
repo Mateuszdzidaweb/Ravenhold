@@ -49,6 +49,16 @@ export const ZONES = {
     outdoor: false,
     room: { minX: 242, maxX: 252, minZ: -4, maxZ: 4 },   // 10 × 8 m, like the farmhouse outside
   },
+  // the Exchange (15 Dec 2026, the user: "make one of the buildings accessible, add an NPC which will be a marketplace"):
+  // the stone hall on the north side of the square (town.json: portal 'market'), where Hesper Vane the broker keeps the
+  // market board (server/market.js). Shared by everyone, like the tavern.
+  market: {
+    name: 'The Exchange',
+    bounds: { minX: 259, maxX: 277, minZ: -7, maxZ: 7 },
+    spawn: { x: 268, z: 3.0 },
+    outdoor: false,
+    room: { minX: 262, maxX: 274, minZ: -4.5, maxZ: 4.5 },   // 12 × 9 m, like the hall outside
+  },
   // and one zone per dungeon (shared/maps/dungeons.json): the Hollow Deep, Frostfang Glacier, any made in /editor.
   // Each player who enters one gets a private copy of it.
 };
@@ -84,6 +94,8 @@ export const PORTALS = [
   { id: 'home-out', zone: 'home', x: 226, z: 3.8, to: 'town', tx: 19, tz: -4.1 },
   { id: 'farm-in', zone: 'town', x: 74, z: 61.0, to: 'farm', tx: 247, tz: 2.4 },   // the farmhouse's south door, on the farmyard
   { id: 'farm-out', zone: 'farm', x: 247, z: 3.8, to: 'town', tx: 74, tz: 62.0 },
+  { id: 'market-in', zone: 'town', x: -4, z: -17.6, to: 'market', tx: 268, tz: 3.0 },   // the Exchange's door, on the square beside the clock tower
+  { id: 'market-out', zone: 'market', x: 268, z: 4.3, to: 'town', tx: -4, tz: -16.6 },
   // each dungeon's door on the main map (its `mouth`: the cave mouth on the northern edge, the ice cave in Frostfang
   // Ridge, ...) and the way back out, to `outside` (going in makes you a fresh copy of the dungeon)
 ];
@@ -133,6 +145,7 @@ export const NPCS = [
   { zone: 'tavern', x: 202.0, z: -2.3, rot: 0.3, pose: 'sit', look: 'sailor' },
   { zone: 'tavern', x: 198.1, z: -2.55, rot: 0, pose: 'sit', look: 'merchant' },
   { zone: 'town', x: 7.2, z: 5.2, rot: 0, pose: 'stand', look: 'merchant' },
+  { zone: 'market', x: 268, z: -2.75, rot: 0, pose: 'stand', look: 'noble' },   // Hesper Vane the broker, behind her counter (the market board: server/market.js)
   { zone: 'town', x: -6.5, z: 5.2, rot: 0, pose: 'stand', look: 'woman' },
   { zone: 'town', x: 6.5, z: 5.2, rot: 0, pose: 'stand', look: 'lapidary' },
   { zone: 'town', x: -6.5, z: -6.5, rot: 0.79, pose: 'stand', look: 'scribe' },   // the scribe, test books (11 Dec 2026; dev server only), facing the well   // Idony the Lapidary, the gem trader (23 Nov 2026)
@@ -170,6 +183,7 @@ export const VENDORS = [
   // the scribe (11 Dec 2026, the user: "for now add an NPC in town that I can buy all possible skill books from for testing, 10 gold each"):
   // every skill book (shared/books.js bookStock), DEV_PRICE each. Only on a RAVENHOLD_DEV=1 server: elsewhere he isn't drawn and sells nothing
   { id: 'scribe', name: 'Aldric the Scribe', kind: 'books', x: -6.5, z: -6.5, npc: 'scribe', dev: 1 },
+  { id: 'broker', name: 'Hesper Vane, Broker', kind: 'market', zone: 'market', x: 268, z: -2.75, npc: 'noble' },   // the market board (15 Dec 2026; server/market.js), in the Exchange
   { id: 'board', name: 'Bounty Board', kind: 'board', x: 31, z: 8.2 },   // the bounty board (26 Nov 2026; shared/bounty.js): on the open ground just inside the east gate, south of it, facing south towards the town square's road (solid: the `board` prop in shared/maps/town.json)
    // the gem trader (23 Nov 2026): three skill gems for one new one (shared/gems.js tradeGems), at the stall east of the well, Mira's mirror
 ];
@@ -182,6 +196,10 @@ export const HOME_PROPS = [['bed', 229.4, -2.6, 1.6, 2.3], ['table', 223.6, -0.2
 // they block the way like the house's
 export const FARM_PROPS = [['hearth', 242.6, -1.6, 0.9, 2.0], ['table', 247.0, -1.0, 2.4, 1.1], ['chair', 246.3, 0.05, 0.5, 0.5], ['chair', 247.7, 0.05, 0.5, 0.5],
   ['chair', 245.4, -2.4, 0.5, 0.5], ['shelf', 249.6, -3.6, 1.4, 0.6], ['barrels', 251.2, -3.2, 1.2, 1.2], ['sacks', 251.3, 0.6, 1.0, 1.6]];
+// the Exchange's furniture [type, x, z, w, d] (src/render/world.js buildMarket): the broker's counter, her shelves, a hearth,
+// a table of wares, crates, barrels and sacks; solid like the farmhouse's
+export const MARKET_PROPS = [['counter', 268, -1.7, 3.6, 0.7], ['hearth', 262.6, -0.8, 0.9, 2.0], ['shelf', 265.2, -4.1, 1.4, 0.6], ['shelf', 270.8, -4.1, 1.4, 0.6],
+  ['barrels', 273.0, -3.4, 1.2, 1.2], ['sacks', 273.1, 1.2, 1.0, 1.6], ['crates', 263.6, 3.0, 1.3, 1.3], ['table', 265.6, 1.4, 1.8, 0.9]];
 
 // ---------------------------------------------------------------- water
 // the lakes, ponds and bogs (town.json props of type 'water'; 9 Dec 2026, the user: a lake, a pond): an ellipse w x d with a
@@ -261,6 +279,7 @@ export function buildGrid(zoneId) {
   if (zoneId === STASH.zone) rect(STASH.x - STASH.w / 2, STASH.x + STASH.w / 2, STASH.z - STASH.d / 2, STASH.z + STASH.d / 2);   // the stash chest
   if (zoneId === 'home') for (const [, x, z, w, d] of HOME_PROPS) rect(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
   if (zoneId === 'farm') for (const [, x, z, w, d] of FARM_PROPS) rect(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
+  if (zoneId === 'market') for (const [, x, z, w, d] of MARKET_PROPS) rect(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
   for (const p of PROPS) {
     if (p.zone !== zoneId || p.pass) continue;   // ("pass": walked through, e.g. the farm's fields)
     if (p.type === 'water') {   // the water, from about half a metre in from the shore (the hero wades the edge)

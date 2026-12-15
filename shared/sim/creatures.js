@@ -1,6 +1,7 @@
 // Treasure chests, creatures (spawning, levels), test commands (devCmd) and the town portal.
 // Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
 // and they call each other and the rest of it as before.
+import { PARTY } from './party.js';
 import { GEMS, SOCKET_STACK, genGem, genSocket, pickGem, gemFits, gemLive, liveGrades } from '../gems.js';
 import { ACTIVE, P_RANK } from '../skills.js';
 import { bookDrops, genBook } from '../books.js';
@@ -41,13 +42,16 @@ export class CreaturesPart {
     if (guard) { this.events.push({ e: 'deny', id: p.id, msg: 'Guarded: clear the camp first' }); return; }
     c.open = true; c.t = CHEST_RULES.linger; this.chestVer++;
     this.qEvent(p, 'chest', { region: c.dg ? null : regionAt(c.x, c.z)?.id, kind: c.kind });   // quests: chests opened (in a region of the wilds)
-    const L = c.dg ? (this.dungeons.get(c.dg)?.level ?? p.level) : p.level;
-    const drops = chestLoot(c.kind, L, { mf: p.S.mf, gf: p.S.gf, cls: p.cls });
-    if (c.kind === 'iron') drops.push(...this.matDrops(L, [3, 6], 0.1)); else if (Math.random() < 0.6) drops.push(...this.matDrops(L, [2, 4], 0));   // salvage materials
-    drops.push(...bookDrops(c.kind, p));   // now and then a skill book (shared/books.js)
-    for (const d of drops) this.retier(p, d.item);   // potions in your size
-    // spilled in a fan in front of the lid
-    drops.forEach((d, i) => { const a = c.rot + (i - (drops.length - 1) / 2) * 0.55, r = 1.1 + (i % 2) * 0.35; this.dropLoot(c.zone, c.x + Math.sin(a) * r, c.z + Math.cos(a) * r, d); });
+    // personal loot (15 Dec 2026): each party member near has their own roll, as for a kill (shared/sim/combat.js)
+    const near = this.partyNear(p), n = near.length, share = n > 1 ? (1 + PARTY.bonus * (n - 1)) / n : 1; let k = 0;
+    for (const q of near) { if (share < 1 && Math.random() >= share) continue;
+      const L = c.dg ? (this.dungeons.get(c.dg)?.level ?? q.level) : q.level;
+      const drops = chestLoot(c.kind, L, { mf: q.S.mf, gf: q.S.gf, cls: q.cls });
+      if (c.kind === 'iron') drops.push(...this.matDrops(L, [3, 6], 0.1)); else if (Math.random() < 0.6) drops.push(...this.matDrops(L, [2, 4], 0));   // salvage materials
+      drops.push(...bookDrops(c.kind, q));   // now and then a skill book (shared/books.js)
+      for (const d of drops) this.retier(q, d.item);   // potions in their size
+      // spilled in a fan in front of the lid (each player's a little further out)
+      drops.forEach((d, i) => { const a = c.rot + (i - (drops.length - 1) / 2) * 0.55, r = 1.1 + (i % 2) * 0.35 + k * 0.7; this.dropLoot(c.zone, c.x + Math.sin(a) * r, c.z + Math.cos(a) * r, { ...d, own: q.id }); }); k++; }
     this.events.push({ e: 'chestopen', id: p.id, cid: c.id, x: c.x, z: c.z, k: c.kind });
   }
   tickChests(dt) {

@@ -4,7 +4,7 @@
 // Creatures are not shown (the region names say what lives where). Filters (quests, traders), zoom (wheel, +/-), drag to pan, click to travel.
 import { CAVE, DUNGEONS, GLACIER } from '../../shared/dungeon.js';
 import { drawDungeon, insideDungeon, inPoly } from '../../shared/dshape.js';
-import { inWater, waterRim, streamPath, ZONES, BUILDINGS, WALLS, TOWERS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, REGIONS, ENEMY_SPAWNS, VENDORS, questTargets, STASH, HOME_PROPS, FARM_PROPS, DECOR } from '../../shared/world.js';
+import { inWater, waterRim, streamPath, ZONES, BUILDINGS, WALLS, TOWERS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, REGIONS, ENEMY_SPAWNS, VENDORS, questTargets, STASH, HOME_PROPS, MARKET_PROPS, FARM_PROPS, DECOR } from '../../shared/world.js';
 import { roadSegs, roadPath, roadWalk, onRoad as nearRoad } from '../../shared/roads.js';
 import { ridgeHeight } from '../render/ridges.js';
 import { MAP_MARKS, TRODDEN } from '../render/world.js';   // what the 3D build put where (the map paints the wilds from it)
@@ -353,6 +353,7 @@ function paintRoom(c, b, zone) {
   x.fillStyle = '#6a4a2c'; x.fillRect(x0, z0, w, d); x.strokeStyle = 'rgba(30,18,8,0.5)'; x.lineWidth = A * 0.08; for (let k = 0; k < d; k += A * 0.45) { x.beginPath(); x.moveTo(x0, z0 + k); x.lineTo(x0 + w, z0 + k); x.stroke(); }
   x.strokeStyle = '#d8c8a0'; x.lineWidth = A * 0.4; x.strokeRect(x0, z0, w, d);
   for (const p of PROPS) if (p.zone === zone) { x.fillStyle = '#3a2614'; if (p.shape === 'r') { const [px, pz] = P(p.x - p.w / 2, p.z - p.d / 2); x.fillRect(px, pz, p.w * A, p.d * A); } else { const [px, pz] = P(p.x, p.z); x.beginPath(); x.arc(px, pz, p.r * A, 0, 7); x.fill(); } }
+  for (const [type, fx, fz, fw, fd] of zone === 'market' ? MARKET_PROPS : []) { const [px, pz] = P(fx - fw / 2, fz - fd / 2); x.fillStyle = type === 'hearth' ? '#5a5650' : '#3a2614'; x.fillRect(px, pz, fw * A, fd * A); }   // the Exchange's furniture
   if (zone === 'farm') for (const [type, fx, fz, fw, fd] of FARM_PROPS) { const [px, pz] = P(fx - fw / 2, fz - fd / 2); x.fillStyle = type === 'hearth' ? '#5a5650' : '#3a2614'; x.fillRect(px, pz, fw * A, fd * A); }   // the farmhouse's furniture
   if (zone === 'home') {   // your house: the rug, the furniture (HOME_PROPS) and the stash chest
     { const [px, pz] = P(STASH.x - 1.3, STASH.z + 0.7); x.fillStyle = '#6a2420'; x.fillRect(px, pz, 2.6 * A, 1.6 * A); }
@@ -390,7 +391,7 @@ export function zoneBorder(z) {
   x.putImageData(im, 0, 0);
   return (BORDER = c);
 }
-export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, onTravel, portals }) {
+export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, onTravel, portals, onPing, party, pings }) {
   const el = document.createElement('div'); el.id = 'worldmap';
   el.innerHTML = `<div class="wm-frame">
     <div class="wm-head">
@@ -415,7 +416,8 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
       <span>${iconSvg('bag', '#4ec8b0')}Trader</span>
       <span>${iconSvg('house', '#f0c060')}Your house</span>
       <span><i class="wm-player"></i>Player</span>
-      <span class="wm-tip">Click to travel · drag to look around · M / Esc to close</span>
+      <span><i class="wm-player wm-mate"></i>Party</span>
+      <span class="wm-tip">Click to travel · Alt-click to ping · drag to look around · M / Esc to close</span>
     </div></div>`;
   document.body.appendChild(el);
   const $ = s => el.querySelector(s), view = $('.wm-view'), cv = $('canvas'), x = cv.getContext('2d');
@@ -497,7 +499,7 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
         x.font = `700 ${12 * d}px Georgia, serif`; x.fillStyle = '#2a1600'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ready ? '?' : '!', X, Y + d);
       }
     }
-    if (z === 'town' && S.filter.traders) for (const v of VENDORS) { if (v.kind === 'board') continue; const [X, Y] = W2S(v.x, v.z); x.beginPath(); x.arc(X, Y, 10 * d, 0, 7); x.fillStyle = 'rgba(8,24,22,0.75)'; x.fill(); drawIcon(x, 'bag', X, Y, 15 * d, '#4ec8b0', '#06201c', '#063a32'); }
+    if (z === 'town' && S.filter.traders) for (const v0 of VENDORS) { if (v0.kind === 'board' || (v0.zone && v0.zone !== 'town' && v0.kind !== 'market')) continue; const v = v0.kind === 'market' ? PORTALS.find(p => p.id === 'market-in') : v0, [X, Y] = W2S(v.x, v.z);   /* (the broker: at the Exchange's door) */ x.beginPath(); x.arc(X, Y, 10 * d, 0, 7); x.fillStyle = 'rgba(8,24,22,0.75)'; x.fill(); drawIcon(x, 'bag', X, Y, 15 * d, '#4ec8b0', '#06201c', '#063a32'); }
     // your house's marker and label only once it's yours (hasHome, 18 Nov 2026)
     if (z === 'town' && hasHome(questPlayer())) { const H = HOME_DOOR(), O = HOME_OUT(), [X, Y] = W2S(H.x + O[0] * 1.2, H.z + O[1] * 1.2); x.beginPath(); x.arc(X, Y, 12 * d, 0, 7); x.fillStyle = 'rgba(40,24,6,0.8)'; x.fill(); drawIcon(x, 'house', X, Y, 17 * d, '#f0c060', '#2a1600', '#5a3a10'); }   // your house
     if (z === 'home') { const [X, Y] = W2S(STASH.x, STASH.z); x.beginPath(); x.arc(X, Y, 12 * d, 0, 7); x.fillStyle = 'rgba(40,24,6,0.8)'; x.fill(); drawIcon(x, 'chest', X, Y, 16 * d, '#f0c060', '#2a1600', '#5a3a10'); }   // the stash
@@ -513,7 +515,14 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
     }
     // other players and escorts (creatures are left off the map: the region names say what lives where)
     const others = []; for (const v of ents()) if (v.zone === z && v.hp > 0 && v.id !== myId() && (v.k === 'player' || v.k === 'escort')) others.push(v);
-    for (const v of others) { const [X, Y] = W2S(v.x, v.z); x.beginPath(); x.arc(X, Y, 5.5 * d, 0, 7); x.fillStyle = v.k === 'escort' ? '#7ad07a' : '#4ab8ff'; x.fill(); x.strokeStyle = '#00141e'; x.lineWidth = 2 * d; x.stroke(); }
+    const mates = party?.() || new Set();   // your party (15 Dec 2026): bigger, green, named
+    for (const v of others) { const [X, Y] = W2S(v.x, v.z), mate = mates.has(v.id); x.beginPath(); x.arc(X, Y, (mate ? 7.5 : 5.5) * d, 0, 7); x.fillStyle = mate ? '#5ee07a' : v.k === 'escort' ? '#7ad07a' : '#4ab8ff'; x.fill(); x.strokeStyle = mate ? '#f4fff0' : '#00141e'; x.lineWidth = 2 * d; x.stroke();
+      if (mate && v.n) onTop.push(() => { x.font = `600 ${13 * d}px 'Alegreya Sans', sans-serif`; x.textAlign = 'center'; x.textBaseline = 'bottom'; x.lineJoin = 'round'; x.lineWidth = 3.5 * d; x.strokeStyle = 'rgba(6,14,4,0.9)'; x.strokeText(v.n, X, Y - 10 * d); x.fillStyle = '#b8f5a8'; x.fillText(v.n, X, Y - 10 * d); }); }
+    // pings (src/game/pings.js): a gold ring rippling out, and who made it
+    for (const P of pings?.() || []) if (P.zone === z) { const [X, Y] = W2S(P.x, P.z), a = (performance.now() - P.t0) / 1000, r = (8 + (a * 20) % 22) * d;
+      x.beginPath(); x.arc(X, Y, r, 0, 7); x.strokeStyle = `rgba(255,192,64,${0.9 - ((a * 20) % 22) / 24})`; x.lineWidth = 3 * d; x.stroke();
+      x.beginPath(); x.arc(X, Y, 6 * d, 0, 7); x.fillStyle = '#ffc040'; x.fill(); x.strokeStyle = '#2a1600'; x.lineWidth = 2 * d; x.stroke();
+      if (!P.own && P.name) onTop.push(() => { x.font = `600 ${12 * d}px 'Alegreya Sans', sans-serif`; x.textAlign = 'center'; x.textBaseline = 'top'; x.lineWidth = 3.5 * d; x.strokeStyle = 'rgba(20,10,0,0.9)'; x.strokeText(P.name, X, Y + 9 * d); x.fillStyle = '#ffd77a'; x.fillText(P.name, X, Y + 9 * d); }); }
     // region names, over the creatures so they stay readable
     if (z === 'town') {
       x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
@@ -522,6 +531,7 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
       for (const r of REGIONS) { const [X, Y] = W2S(r.x + (r.lx || 0), r.z + (r.lz || 0) - 4); text(r.name, X, Y - fs * 0.5, fs, '#f3e6c4'); text(`${WHAT[r.kind].toUpperCase()}${lvText(r) ? ' · ' + lvText(r).toUpperCase() : ''}`, X, Y + fs * 0.62, fs * 0.6, '#e2d2a8', 500); }
       { const [X, Y] = W2S(0, -26.5); text('Ravenhold', X, Y, fs * 1.15, '#f6e8c4'); }
       if (hasHome(questPlayer())) { const H = HOME_DOOR(), O = HOME_OUT(), [X, Y] = W2S(H.x - O[0] * 4.4, H.z - O[1] * 4.4); text('Your House', X, Y, fs * 0.72, '#f0d08a'); text('STASH', X, Y + fs * 0.6, fs * 0.5, '#e2d2a8', 500); }
+      { const [X, Y] = W2S(-4, -20.3); text('The Exchange', X, Y, fs * 0.6, '#f0d08a'); }   // (15 Dec 2026: the market board inside)
       { const [X, Y] = W2S(CAVE.mouth.x, CAVE.mouth.z - 5); text(CAVE.name, X, Y - fs * 0.5, fs, '#f3c8a4'); text('DUNGEON · YOUR LEVEL', X, Y + fs * 0.62, fs * 0.6, '#e2b890', 500); }
       for (const D of Object.values(DUNGEONS)) if (D !== CAVE && D !== GLACIER) { const [X, Y] = W2S(D.mouth.x, D.mouth.z - 5), ice = D.theme === 'ice'; text(D.name, X, Y - fs * 0.5, fs, ice ? '#c8e4f8' : '#f3c8a4'); text(D.minLevel > 1 ? `DUNGEON · LEVEL ${D.minLevel}+` : 'DUNGEON · YOUR LEVEL', X, Y + fs * 0.62, fs * 0.6, ice ? '#a8cce8' : '#e2b890', 500); }
       { const [X, Y] = W2S(GLACIER.mouth.x - 6, GLACIER.mouth.z - 6); text(GLACIER.name, X, Y - fs * 0.5, fs, '#c8e4f8'); text(`DUNGEON · LEVEL ${GLACIER.minLevel}+`, X, Y + fs * 0.62, fs * 0.6, '#a8cce8', 500); }
@@ -545,7 +555,7 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
   cv.addEventListener('pointermove', e => { S.hover = evW(e);
     if (S.drag) { const dx = e.clientX - S.drag.x, dy = e.clientY - S.drag.y; if (Math.hypot(dx, dy) > 5) S.drag.moved = true;
       if (S.drag.moved) { S.cx = S.drag.cx - dx * S.dpr / S.scale; S.cz = S.drag.cz - dy * S.dpr / S.scale; clampCentre(); cv.style.cursor = 'grabbing'; } } draw(); });
-  cv.addEventListener('pointerup', e => { const d = S.drag; S.drag = null; cv.style.cursor = ''; if (d && !d.moved) { const [wx, wz] = evW(e); onTravel(wx, wz); open(false); } });
+  cv.addEventListener('pointerup', e => { const d = S.drag; S.drag = null; cv.style.cursor = ''; if (d && !d.moved) { const [wx, wz] = evW(e); if (e.altKey && onPing) { onPing(wx, wz); return; } onTravel(wx, wz); open(false); } });   // (Alt: a ping, the map stays open)
   cv.addEventListener('pointerleave', () => { S.hover = null; draw(); });
   el.addEventListener('click', e => { if (e.target === el) open(false); });
   $('.wm-x').onclick = () => open(false);

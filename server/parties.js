@@ -78,6 +78,12 @@ export function createParties({ channels, moveToChannel, canMove }) {
         for (const o of online(P)) send(o.ws, { t: 'pchat', id: ws.playerId, from: me.name, text });
         return;
       }
+      if (m.t === 'ping') {   // a map ping (Alt-click; src/game/pings.js): to the members in the same zone, the pinger too
+        const x = +m.x, z = +m.z; if (!P || !Number.isFinite(x) || !Number.isFinite(z)) return;
+        const now = Date.now(), T = ws.pingT ||= []; while (T.length && T[0] < now - 5000) T.shift(); if (T.length >= 5) return; T.push(now);
+        for (const o of online(P)) { const q = playerOf(o.ws); if (q && q.zone === me.zone) send(o.ws, { t: 'ping', id: ws.playerId, name: me.name, x: +x.toFixed(1), z: +z.toFixed(1) }); }
+        return;
+      }
       const op = m.op;
       if (op === 'invite') {
         const target = typeof m.id === 'string' ? allWs().find(c => c.playerId === m.id) : typeof m.name === 'string' ? allWs().find(c => playerOf(c)?.name.toLowerCase() === m.name.trim().toLowerCase()) : null;

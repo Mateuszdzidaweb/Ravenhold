@@ -47,6 +47,7 @@ import { BOW_T } from './render/bow-look.js';
 import { initCombatFeel, tickCombatFeel } from './game/combat-feel.js';
 import { initLoot, lootViews, lootMin, lootShown, chestViews, syncChests, syncLoot, clearChests } from './game/loot.js';
 import { createMinimap } from './ui/minimap.js';
+import { initPings, addPing, tickPings, pings } from './game/pings.js';
 import { createLighting } from './game/lighting.js';
 import { grassPush } from './render/nature.js';
 import { createVoices } from './audio/voice.js';
@@ -55,6 +56,8 @@ const GRASS_OTHERS = [null, null];   // reused every frame
 // The game's shared state, for the parts of the client in their own files (split out of this file 17 Nov 2026):
 // they read and change these through `game.<name>`. Getters, so they always see the current value.
 const game = {
+  get party() { return myParty; },   // (the minimap: party members in green)
+  get pings() { return pings; },
   get BODY() { return BODY; },
   get $() { return $; },
   get CAM() { return CAM; },
@@ -258,8 +261,8 @@ const shared = { uTime: { value: 0 } };
 const T = makeTextures(THEME.tex);
 const world = buildWorld(T, shared);
 (scene.userData.noAO ||= []).push(...(world.noAO || []));
-scene.add(world.town, world.tavern, world.home, world.farm);
-const fx = new Effects(scene, T); fx.camera = camera; fx.posOf = id => ents.get(id);
+scene.add(world.town, world.tavern, world.home, world.farm, world.market);
+const fx = new Effects(scene, T); fx.camera = camera; fx.posOf = id => ents.get(id); initPings(scene);   // (map pings: src/game/pings.js)
 fx.kickNear = (x, z, k) => { const m = ents.get(myId); if (m && (m.x - x) ** 2 + (m.z - z) ** 2 < 144) kick = Math.max(kick, k); };   // a big burst within 12 m punches the camera (Ball Lightning, Blizzard: zones, no owner known)   // fire.js turns its flames to face it; posOf: a zone that follows someone (a Mantle gem's Blizzard)
 initCombatFeel(game);   // stuck arrows and blood on the ground (src/game/combat-feel.js)
 setChestFx(fx);   // chests' motes
@@ -328,7 +331,7 @@ function footsteps(mv) {
   if (d > 3 || mv.d.st === 'roll') { stepLeft = 0; return; }   // a jump (teleport, zone change) or a roll: no steps
   if ((stepLeft -= d) > 0) return; stepLeft = d / 0.016 > 4.2 ? 1.5 : 1.15;   // stride: longer when running
   const grass = myZone === 'town' && !inTownWalls();   // cobbles in town, earth and grass outside, boards in the tavern, rock in the cave
-  snd.play(grass ? 'step_grass' : 'step_stone', { x: mv.x, z: mv.z }, { gain: 0.8, rate: myZone === 'tavern' || myZone === 'home' || myZone === 'farm' ? 0.85 : DGN(myZone) ? 0.9 : 1 });
+  snd.play(grass ? 'step_grass' : 'step_stone', { x: mv.x, z: mv.z }, { gain: 0.8, rate: myZone === 'tavern' || myZone === 'home' || myZone === 'farm' || myZone === 'market' ? 0.85 : DGN(myZone) ? 0.9 : 1 });
 }
 // the sound of each skill, by its element, or what it does for the warrior's
 const SKILL_SND = { heavy: ['swing', 0.8], cleave: ['swing', 0.9], slam: ['rubble', 0.8, 0.38], leap: ['roll', 0.8], warcry: ['warcry', 1], whirl: ['swing', 1.1],
@@ -448,7 +451,7 @@ for (const n of NPCS) {
   const mc = mid && THEME.id === 'dark' && THEME.useModels !== false ? modelCharacter(mid, mid === 'smith' ? { hold: 'hammer' } : {}) : null;
   const c = mc || mkChar(NPC_LOOK[n.look]); c.root.position.set(n.x, 0, n.z);
   if (mc) npcModels.push({ c, n, V: V0, rot: n.rot }); c.root.rotation.y = n.rot; c.setSit(n.pose === 'sit');
-  c.state.phase = Math.random() * 10; (n.zone === 'town' ? world.town : world.tavern).add(c.root); npcs.push(c);
+  c.state.phase = Math.random() * 10; (world[n.zone] || world.tavern).add(c.root); npcs.push(c);
   const V = VENDORS.find(v => v.npc === n.look && Math.hypot(v.x - n.x, v.z - n.z) < 1.5);
   if (V) {
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 2.1, 8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1; c.root.add(hit); hit.userData.vendor = V;
@@ -693,6 +696,9 @@ function onServerMsg(m) {
     const inn = m.dir === 'in'; if (inn) { lastWhisper = { id: m.id, name: m.name }; snd.ui('click', { gain: 0.5, rate: 1.9 }); }
     log(`<b class="wh">[${inn ? 'From' : 'To'} ${esc(m.name)}]</b> ${esc(m.text)}`, 'chat whisper'); }
   else if (m.t === 'wnote') notice(m.msg);
+  else if (m.t === 'market') ui.setMarket(m);   // the market board's view (server/market.js)
+  else if (m.t === 'mnote') { notice(m.msg); log(esc(m.msg), m.bad ? 'sys' : 'loot'); if (m.buy || m.sold) snd.ui('coins', { gain: 0.7, rate: m.sold ? 1.4 : 1.2 }); else if (m.bad) snd.ui('deny', { gain: 0.6 }); }
+  else if (m.t === 'ping') { if (m.id !== myId) { addPing(m.x, m.z, myZone, m.name, false); snd.ui('click', { gain: 0.5, rate: 2.2 }); } }   // a party member's ping (server/parties.js)
   else if (m.t === 'pchat') { log(`<b class="${m.id === myId ? 'me' : ''}">[Party] ${esc(m.from)}:</b> ${esc(m.text)}`, 'chat pchat'); if (m.id !== myId) snd.ui('click', { gain: 0.35, rate: 1.6 }); }
 }
 let myParty = null, myFriends = null, lastWhisper = null;   // lastWhisper: who /r answers
@@ -788,6 +794,7 @@ canvas.addEventListener('pointermove', e => { mouse.set(e.clientX / innerWidth *
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerdown', e => {
   if (!net || !me) return; mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  if (e.altKey && e.button === 0) { ray.setFromCamera(mouse, camera); const g = new THREE.Vector3(); if (ray.ray.intersectPlane(groundPlane, g)) ping(g.x, g.z); return; }   // Alt-click: a ping for your party
   const p = pick(); if (!p) return;
   if (e.button === 2) { castBar('rmb', p); return; }
   if (e.button !== 0) return;
@@ -805,6 +812,12 @@ canvas.addEventListener('pointerdown', e => {
   else { net.send({ t: 'move', x: p.point.x, z: p.point.z }); fx.clickAt(p.point.x, p.point.z); targetId = null; holding = true; lastMoveSend = holdAt = performance.now(); }
 });
 addEventListener('pointerup', () => holding = false);
+// a map ping (Alt-click the ground or the world map; src/game/pings.js): shown at once here, and sent to your party
+let pingTold = false;
+function ping(x, z) {
+  addPing(x, z, myZone, ents.get(myId)?.d.n || '', true); snd.ui('click', { gain: 0.5, rate: 2.2 });
+  if (myParty) net?.send({ t: 'ping', x, z }); else if (!pingTold) { pingTold = true; notice('Only you see your pings until you join a party'); }
+}
 if (CAM_TURN.on) {
   canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });   // no auto-scroll on a middle click
   canvas.addEventListener('pointerdown', e => {
@@ -943,11 +956,13 @@ const worldMap = createWorldMap({
   zone: () => myZone,
   me: () => me && { x: me.x, z: me.z, rot: ents.get(myId)?.rot || 0 },
   myId: () => myId,
-  ents: function* () { for (const v of ents.values()) yield { zone: v.zone, id: v.d.id, k: v.d.k, hp: v.d.hp, x: v.x, z: v.z, elite: !!ENEMY[v.d.k]?.elite }; },
+  ents: function* () { for (const v of ents.values()) yield { zone: v.zone, id: v.d.id, k: v.d.k, hp: v.d.hp, x: v.x, z: v.z, n: v.d.n, elite: !!ENEMY[v.d.k]?.elite }; },
   questPlayer: () => meQ(),
   zoneTitle: z => THEME.zones?.[z] || ZONES[z].name,
   portals: () => lastTps,
   onTravel: (x, z) => { if (!me || me.hp <= 0) return; net.send({ t: 'move', x, z }); fx.clickAt(x, z, 0xffd27a); },
+  onPing: (x, z) => ping(x, z),   // Alt-click on the map
+  party: () => new Set((myParty?.members || []).map(m => m.id).filter(Boolean)), pings: () => pings,
 });
 { const o = worldMap.open, t = worldMap.toggle; worldMap.open = () => { o(); tut('map'); }; worldMap.toggle = () => { t(); if (worldMap.isOpen()) tut('map'); }; }   // opening it counts for the tutorial
 mmc.style.pointerEvents = 'auto'; mmc.style.cursor = 'pointer'; mmc.title = 'Open the map (M)'; mmc.addEventListener('click', () => worldMap.open());
@@ -973,6 +988,8 @@ function updateHud() {
   $('online').textContent = myCh ? `channel ${myCh} · ${online}` : online;
   partyUI.tick();   // the party frames' health bars
   playerBar.tick();   // the clicked player's bar at the top (gone when they are)
+  tickPings(myZone);   // map pings fading (nothing while there are none)
+  if (ui.state.mk && (!me || myZone !== 'market' || Math.hypot(me.x - 268, me.z + 2.75) > 5.5)) ui.closeMarket();   // walked away from Hesper Vane: the board closes
 }
 
 // ------------------------------------------------------------------ main loop
@@ -1027,7 +1044,7 @@ function frame(now = performance.now()) {
     // building a dungeon takes about a second the first time: let the loading screen paint first, then build it behind it
     const dgz = DGN(myZone);
     if (dgz && !world.dg[myZone] && !caveWait) { caveWait = true; world.town.visible = false; const want = myZone; requestAnimationFrame(() => setTimeout(() => ensureDungeon(want).then(g => { caveWait = false; if (myZone !== want) return; g.visible = true; sun.castShadow = false; renderer.compile(scene, camera); loadScreen.hide(); }, e => { caveWait = false; console.error('dungeon failed to load', e); loadScreen.hide(); }), 30)); }
-    else { for (const [k, g] of Object.entries(world.dg)) g.visible = myZone === k; if (dgz || Object.keys(world.dg).length) { sun.castShadow = !dgz; renderer.compile(scene, camera); } loadScreen.hide(); } world.town.visible = myZone === 'town'; world.tavern.visible = myZone === 'tavern'; world.home.visible = myZone === 'home'; world.farm.visible = myZone === 'farm'; $('zone').textContent = THEME.zones?.[myZone] || ZONES[myZone].name; if (world.fireplaceLight) world.fireplaceLight.shadow.autoUpdate = myZone === 'tavern'; if (world.homeHearth) world.homeHearth.shadow.autoUpdate = myZone === 'home'; }
+    else { for (const [k, g] of Object.entries(world.dg)) g.visible = myZone === k; if (dgz || Object.keys(world.dg).length) { sun.castShadow = !dgz; renderer.compile(scene, camera); } loadScreen.hide(); } world.town.visible = myZone === 'town'; world.tavern.visible = myZone === 'tavern'; world.home.visible = myZone === 'home'; world.farm.visible = myZone === 'farm'; world.market.visible = myZone === 'market'; $('zone').textContent = THEME.zones?.[myZone] || ZONES[myZone].name; if (world.fireplaceLight) world.fireplaceLight.shadow.autoUpdate = myZone === 'tavern'; if (world.homeHearth) world.homeHearth.shadow.autoUpdate = myZone === 'home'; }
   zoom = damp(zoom, zoomT, 8, dt);
   if (PERSP) { camera.aspect = aspect(); camera.updateProjectionMatrix(); }
   else { const vh = CAM.viewH / zoom; camera.left = -vh * aspect() / 2; camera.right = vh * aspect() / 2; camera.top = vh / 2; camera.bottom = -vh / 2; camera.updateProjectionMatrix(); }
@@ -1204,6 +1221,11 @@ setTimeout(function warmHome() {
     if (!me || myZone !== 'town') return void setTimeout(warmFarm, 3000);
     world.town.visible = false; world.farm.visible = true;
     try { renderer.compileAsync(scene, camera).catch(() => {}); } finally { world.farm.visible = false; world.town.visible = true; }
+    setTimeout(function warmMarket() {   // the Exchange (15 Dec 2026): the same again
+      if (!me || myZone !== 'town') return void setTimeout(warmMarket, 3000);
+      world.town.visible = false; world.market.visible = true;
+      try { renderer.compileAsync(scene, camera).catch(() => {}); } finally { world.market.visible = false; world.town.visible = true; }
+    }, 3000);
   }, 3000);
 }, 4000);
 // the town's people (Meshy quest givers, vendors, townsfolk): send their textures to the graphics card now, behind the

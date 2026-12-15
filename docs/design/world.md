@@ -54,6 +54,7 @@ About 110 × 76 m, at a scale of 1 unit = 1 m.
 | `town` | Outdoor | Main hub plus the first combat area |
 | `tavern` | Interior, front walls cut away | Hearth with live shadows, chandeliers, seated patrons, light shafts through the windows |
 | `farm` | Interior, front walls cut away | The Haldane farmhouse's kitchen (9 Dec 2026): shared like the tavern, no PvP |
+| `market` | Interior, front walls cut away | The Exchange (15 Dec 2026), the stone hall on the square: Hesper Vane's market board (`docs/design/social.md`); shared like the tavern, no PvP |
 
 New zones follow the same pattern: a bounds rectangle, a navigation grid built from shared data, and portals (doors) linking them.
 

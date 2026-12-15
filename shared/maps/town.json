@@ -5,7 +5,7 @@
   "buildings": [
     {"id":"tavern","name":"The Drowned Raven","cx":-17,"cz":-9.5,"w":12,"d":9,"door":{"at":0,"side":"s"},"floors":2,"portal":"tavern","roof":10765867,"shutter":3103290,"sign":true,"style":"timber"},
     {"id":"warehouse","cx":-27,"cz":-17,"w":6,"d":10,"door":{"at":2,"side":"e"},"floors":2,"roof":9325107,"shutter":4864554,"style":"stone"},
-    {"id":"hall","cx":0,"cz":-23,"w":11,"d":10,"door":{"at":-3,"side":"s"},"floors":3,"roof":5595242,"shutter":2899546,"style":"stone"},
+    {"id":"hall","name":"The Exchange","cx":0,"cz":-23,"w":11,"d":10,"door":{"at":-4,"side":"s"},"floors":3,"portal":"market","sign":true,"roof":5595242,"shutter":2899546,"style":"stone"},
     {"id":"tower","cx":0,"cz":-16,"w":4.4,"d":4.4,"door":{"at":0,"side":"s"},"floors":5,"roof":5595242,"style":"tower"},
     {"id":"merchant","name":"Your House","cx":17,"cz":-10,"w":10,"d":9,"door":{"at":2,"side":"s"},"floors":2,"portal":"home","roof":11817775,"shutter":2837114,"style":"timber"},
     {"id":"smithy","cx":27.5,"cz":-11,"w":6,"d":6,"chimneySmoke":true,"door":{"at":0,"side":"s"},"floors":1,"roof":8014384,"shutter":3811866,"style":"stone"},

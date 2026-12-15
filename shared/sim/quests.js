@@ -64,7 +64,7 @@ export class QuestsPart {
     if (R.mats) { p.mats.scrap += R.mats.scrap || 0; p.mats.gstone += R.mats.gstone || 0; this.events.push({ e: 'mats', id: p.id, scrap: R.mats.scrap || 0, gstone: R.mats.gstone || 0, why: 'quest' }); }   // Iron Scrap and Golden Stones
     for (const [i, r] of R.items.entries()) {
       const it = this.retier(p, questRewardItem(p, id, i)), got = this.addToInv(p, it);
-      if (got !== true) this.dropLoot(p.zone, p.x, p.z, { item: it }); // bag (or belt) full: it, or what's left of it, lands at your feet
+      if (got !== true) this.dropLoot(p.zone, p.x, p.z, { item: it, own: p.id }); // bag (or belt) full: it, or what's left of it, lands at your feet
       this.events.push({ e: 'picked', id: p.id, n: r.potion || r.stone ? `${it.name} ×${r.qty || 1}` : it.name, r: it.rarity || 0 });
     }
     this.giveXp(p, R.xp); p.dirty = true; this.events.push({ e: 'questdone', id: p.id, q: id });

@@ -76,9 +76,11 @@ function drawMinimap() {
   }
   for (const t of game.lastTps) if (t[2] === game.myZone) dot(t[3], t[4], t[0] === game.myId ? 8 : 6, t[0] === game.myId ? '#3a8cff' : '#6a5ac8', '#d8ecff');   // town portals
   for (const c of game.chestViews.values()) if (c.zn === game.myZone && !c.open) { const cx = (c.x - b.minX) * S, cz = (c.z - b.minZ) * S; mx.fillStyle = '#e8b84a'; mx.strokeStyle = '#2a1600'; mx.lineWidth = 2; mx.strokeRect(cx - 5, cz - 4, 10, 8); mx.fillRect(cx - 5, cz - 4, 10, 8); mx.fillStyle = '#5a3a10'; mx.fillRect(cx - 5, cz - 1, 10, 1.5); }   // treasure chests
+  const mates = MM.mates ||= new Set(); mates.clear(); for (const m of game.party?.members || []) if (m.id && m.id !== game.myId) mates.add(m.id);   // your party: green (15 Dec 2026)
   for (const v of game.ents.values()) if (v.zone === game.myZone && v.d.hp > 0 && v.d.id !== game.myId) {
     const k = v.d.k, E = ENEMY[k];
-    if (!PAINTED_MM || k === 'player' || k === 'escort') dot(v.x, v.z, k === 'player' || k === 'escort' ? 6 : 5, k === 'player' ? '#5ad0ff' : k === 'escort' ? '#7ad07a' : '#e0302a', '#000');
+    if (k === 'player' && mates.has(v.d.id)) dot(v.x, v.z, 7, '#5ee07a', '#f4fff0');
+    else if (!PAINTED_MM || k === 'player' || k === 'escort') dot(v.x, v.z, k === 'player' || k === 'escort' ? 6 : 5, k === 'player' ? '#5ad0ff' : k === 'escort' ? '#7ad07a' : '#e0302a', '#000');
     else if (E?.boss) { dot(v.x, v.z, 10, '#c0281e', '#ffd36a'); dot(v.x, v.z, 4, '#ffd36a'); }   // a boss: big, gold-ringed
     else if (k === 'rift_stone') { const cx = (v.x - b.minX) * S, cz = (v.z - b.minZ) * S; mx.save(); mx.translate(cx, cz); mx.rotate(Math.PI / 4); mx.fillStyle = '#' + RIFT_COLOUR[game.myZone].toString(16).padStart(6, '0'); mx.strokeStyle = '#000'; mx.lineWidth = 2; mx.strokeRect(-5, -5, 10, 10); mx.fillRect(-5, -5, 10, 10); mx.restore(); }   // a Rift Stone: a diamond in its rift's colour
     else if (E?.still) dot(v.x, v.z, 4.5, '#b890ff', '#2a1050');   // the Matron's crystal pillars
@@ -108,6 +110,15 @@ function drawMinimap() {
     mx.fillStyle = '#fff8e6'; mx.font = "700 22px Georgia, 'Times New Roman', serif"; mx.textAlign = 'center'; mx.textBaseline = 'middle'; mx.fillText('i', 0, 1); mx.restore();
   };
   if (game.myZone === 'town') for (const q of game.questNpcs) if (q.offer && !game.questGoals.some(T => (T.kind === 'turnin' || T.kind === 'talk') && T.x === q.n.x && T.z === q.n.z)) { const [sx, sy] = toMap(q.n.x, q.n.z); if (inView(sx, sy)) info(sx, sy, false); }
+  // party members out of view: a green arrow on the rim towards each; pings: a pulsing gold ring, or a gold arrow on the rim
+  const rim = (sx, sy, col) => { const a = Math.atan2(sy, sx), f = round ? edge / Math.hypot(sx, sy) : edge / Math.max(Math.abs(sx), Math.abs(sy));
+    mx.save(); mx.translate(W / 2 + sx * f, W / 2 + sy * f); mx.rotate(a); mx.beginPath(); mx.moveTo(9, 0); mx.lineTo(-6, -7); mx.lineTo(-3, 0); mx.lineTo(-6, 7); mx.closePath();
+    mx.fillStyle = col; mx.fill(); mx.strokeStyle = '#0a1a08'; mx.lineWidth = 2; mx.stroke(); mx.restore(); };
+  if (mates.size) for (const v of game.ents.values()) if (v.zone === game.myZone && mates.has(v.d.id) && v.d.hp > 0) { const [sx, sy] = toMap(v.x, v.z); if (!inView(sx, sy)) rim(sx, sy, '#5ee07a'); }
+  for (const P of game.pings) if (P.zone === game.myZone) { const [sx, sy] = toMap(P.x, P.z), a = (performance.now() - P.t0) / 1000;
+    if (!inView(sx, sy)) { rim(sx, sy, '#ffc040'); continue; }
+    mx.beginPath(); mx.arc(W / 2 + sx, W / 2 + sy, 6 + (a * 14) % 14, 0, 7); mx.strokeStyle = `rgba(255,192,64,${0.9 - ((a * 14) % 14) / 16})`; mx.lineWidth = 3; mx.stroke();
+    mx.beginPath(); mx.arc(W / 2 + sx, W / 2 + sy, 4.5, 0, 7); mx.fillStyle = '#ffc040'; mx.fill(); mx.strokeStyle = '#2a1600'; mx.lineWidth = 1.5; mx.stroke(); }
   for (const T of game.questGoals) {
     const [sx, sy] = toMap(T.x, T.z), inside = inView(sx, sy);
     if (inside && (T.kind === 'turnin' || T.kind === 'talk')) info(sx, sy, true);

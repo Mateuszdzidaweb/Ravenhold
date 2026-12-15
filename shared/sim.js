@@ -260,7 +260,7 @@ export class Sim {
     p.state = moving ? 'run' : acting ? 'fight' : 'idle';
     // gold is picked up just by walking over it; items still need a click
     if (p.hp > 0) for (const l of this.loot.values()) {
-      if (l.gold && l.zone === p.zone && Math.abs(p.x - l.x) < GOLD_REACH && Math.abs(p.z - l.z) < GOLD_REACH && Math.hypot(p.x - l.x, p.z - l.z) < GOLD_REACH) {
+      if (l.gold && l.zone === p.zone && (!l.own || l.own === p.id) && Math.abs(p.x - l.x) < GOLD_REACH && Math.abs(p.z - l.z) < GOLD_REACH && Math.hypot(p.x - l.x, p.z - l.z) < GOLD_REACH) {
         p.gold += l.gold; this.loot.delete(l.id); this.events.push({ e: 'gold', id: p.id, amt: l.gold }); p.dirty = true;
         if (p.pickup === l.id) p.pickup = null;
       }
@@ -279,7 +279,7 @@ export class Sim {
     }
     if (p.pickup) {
       const l = this.loot.get(p.pickup);
-      if (!l || l.zone !== p.zone) p.pickup = null;
+      if (!l || l.zone !== p.zone || (l.own && l.own !== p.id)) p.pickup = null;   // (someone else's loot: only they can take it)
       else if (Math.hypot(p.x - l.x, p.z - l.z) < 1.3) {
         p.pickup = null;
         if (l.gold) { p.gold += l.gold; this.loot.delete(l.id); this.events.push({ e: 'gold', id: p.id, amt: l.gold }); p.dirty = true; }
@@ -310,7 +310,7 @@ export class Sim {
       if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6 && po.dungeon) { p.portal = null; this.enterDungeon(p, po.dungeon); }
       else if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6 && po.leave) { p.portal = null; this.leaveDungeon(p); }
       else if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6) { const to = po.to === 'home' ? homeZone(p) : po.to;
-        Object.assign(p, { zone: to, x: po.tx, z: po.tz, path: [], portal: null, rot: po.to === 'tavern' || po.to === 'home' || po.to === 'farm' ? Math.PI : 0 }); this.events.push({ e: 'portal', id: p.id, zone: to });
+        Object.assign(p, { zone: to, x: po.tx, z: po.tz, path: [], portal: null, rot: po.to === 'tavern' || po.to === 'home' || po.to === 'farm' || po.to === 'market' ? Math.PI : 0 }); this.events.push({ e: 'portal', id: p.id, zone: to });
         if (po.to === 'home') this.qEvent(p, 'home'); }
       else if (!moving) p.portal = null;
     }
@@ -416,7 +416,7 @@ export class Sim {
       if (e.hunt) o.hn = 1;   // a bounty's hunted creature (shared/sim/bounty.js): named on its label for everyone
       if (e.shield) o.ms = 1;   // the Crystal Matron's shield is up ('sh' is a player's shield item)
       if (e.armour) o.ia = 1;   // the Colossus's ice armour ('ar' is a player's armour pieces)
-      if (e.fx) { const f = e.fx, b = (f.ign ? 1 : 0) | (f.psn ? 2 : 0) | (f.chill ? 4 : 0) | (f.frz > 0 ? 8 : 0) | (f.mark > 0 ? 16 : 0) | (f.shock ? 32 : 0) | (f.infect ? 64 : 0) | (f.stun > 0 ? 128 : 0) | (f.sunder ? 256 : 0) | (f.shock?.next ? 512 : 0); if (b) { o.fx = b; if (f.psn) o.ps = f.psn.length; if (f.shock) o.sk = f.shock.n; } } // 1 burning, 2 poisoned (o.ps stacks), 4 chilled, 8 frozen, 16 marked, 32 shocked (o.sk stacks), 64 infected (Contagion Shot), 512 a charged Shock (its next hit lands harder, 9 Dec 2026)
+      if (e.fx) { const f = e.fx, b = (f.ign ? 1 : 0) | (f.psn ? 2 : 0) | (f.chill ? 4 : 0) | (f.frz > 0 ? 8 : 0) | (f.mark > 0 ? 16 : 0) | (f.shock ? 32 : 0) | (f.infect ? 64 : 0) | (f.stun > 0 ? 128 : 0) | (f.sunder ? 256 : 0) | (f.shock?.next ? 512 : 0) | (f.hunt ? 1024 : 0); if (b) { o.fx = b; if (f.psn) o.ps = f.psn.length; if (f.shock) o.sk = f.shock.n; } } // 1 burning, 2 poisoned (o.ps stacks), 4 chilled, 8 frozen, 16 marked, 32 shocked (o.sk stacks), 64 infected (Contagion Shot), 1024 the party's quarry (Power Shot in a party, shared/sim/party.js), 512 a charged Shock (its next hit lands harder, 9 Dec 2026)
       if (e.kind === 'escort') o.lk = e.look;
       if (e.kind !== 'player' && e.kind !== 'escort' && (e.dg || e.aggro)) o.ag = 1;   // hostile: in a dungeon, or fighting someone (main-map creatures are passive until attacked)
       if (e.aggro && e.kind !== 'player' && e.kind !== 'escort') o.fg = 1;   // fighting someone right now: the only creatures a skill picks by itself (auto-target, 18 Nov 2026)
@@ -428,7 +428,7 @@ export class Sim {
       ents.push(o);
     }
     const loot = [];
-    for (const l of this.loot.values()) loot.push(l.gold ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), g: l.gold } : l.mat ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), m: l.mat, mn: l.n } : l.qi ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), qi: l.qi, o: l.owner } : { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), n: itemName(l.item), r: l.item.rarity, b: l.item.base, q: l.item.qty, lv: l.item.lvl });
+    for (const l of this.loot.values()) { const o = l.gold ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), g: l.gold } : l.mat ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), m: l.mat, mn: l.n } : l.qi ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), qi: l.qi, o: l.owner } : { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), n: itemName(l.item), r: l.item.rarity, b: l.item.base, q: l.item.qty, lv: l.item.lvl }; if (l.own) o.ow = l.own; loot.push(o); }   // ow: whose it is (personal loot: server.js sends it to them alone)
     const tps = [];   // open town portals, both ends: [owner id, owner name, zone, x, z, 1 if the town end]
     for (const e of this.ents.values()) if (e.kind === 'player' && e.tp) { const T = e.tp;
       tps.push([e.id, e.name, 'town', +T.home.x.toFixed(2), +T.home.z.toFixed(2), 1], [e.id, e.name, T.from.zone, +T.from.x.toFixed(2), +T.from.z.toFixed(2), 0]); }

@@ -21,6 +21,7 @@ import { createChannels, CHANNEL } from './server/channels.js';
 import { createParties } from './server/parties.js';
 import { createFriends } from './server/friends.js';
 import { createWhispers } from './server/whispers.js';
+import { createMarket } from './server/market.js';
 import { applyTownMap, applyDungeonZones, ZONES as WORLD_ZONES, PROPS as WORLD_PROPS, DECOR as WORLD_DECOR } from './shared/world.js';
 import { applyDungeons } from './shared/dungeon.js';
 import { insideDungeon } from './shared/dshape.js';
@@ -259,6 +260,7 @@ function switchChannel(ws, to, past = false) {
   ws.chAt = Date.now(); moveToChannel(ws, to); parties.moved(ws); return null;
 }
 const whispers = createWhispers({ channels });   // private messages (server/whispers.js)
+const market = createMarket({ channels, dir: DATA, save: ws => saveOf(ws) });   // the market board in the Exchange (server/market.js; data/market.json)
 const friends = createFriends({ accounts, channels, switchChannel });   // server/friends.js   // server/parties.js
 // a stash leaves memory once no character of its owner is on in any channel (each Sim only sees its own players)
 const releaseStash = owner => { if (!channels.list.some(ch => [...ch.clients].some(c => c.stashOwner === owner))) channels.stashes.delete(owner); };
@@ -339,14 +341,15 @@ wss.on('connection', ws => {
     if (!ws.ch) return;
     const sim = ws.ch.sim;
     if (m.t === 'perf') { const p = sim.ents.get(id); if (p) perfLog.record(ws, { owner: ws.stashOwner, key: ws.saveKey, cls: p.cls, level: p.level, ch: ws.ch.n }, m); return; }   // never reaches the game
-    if (m.t === 'party' || m.t === 'pchat') return parties.handle(ws, m);   // server/parties.js
+    if (m.t === 'party' || m.t === 'pchat' || m.t === 'ping') return parties.handle(ws, m);   // server/parties.js
     if (m.t === 'channel') { const why = switchChannel(ws, channels.get(+m.to)); if (why) ws.send(JSON.stringify({ t: 'chdeny', msg: why })); return; }
     if (m.t === 'friend') return friends.handle(ws, m);   // server/friends.js
     if (m.t === 'whisper') return whispers.handle(ws, m);   // a private message (server/whispers.js)
+    if (m.t === 'market') return market.handle(ws, m);   // the market board (server/market.js)
     sim.handle(id, m);
   }
   ws.on('close', () => {
-    saveOf(ws);
+    saveOf(ws); market.left(ws);
     if (ws.saveKey && playing.get(ws.saveKey) === ws) playing.delete(ws.saveKey);
     friends.left(ws);   // (while the character is still there: what friends see of them while away)
     if (ws.ch) { ws.ch.sim.removePlayer(id); ws.ch.clients.delete(ws); }
@@ -360,13 +363,13 @@ setInterval(() => { for (const ws of playing.values()) saveOf(ws); for (const o 
 let shuttingDown = false;
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => {
   if (shuttingDown) return; shuttingDown = true;
-  for (const ws of playing.values()) saveOf(ws); for (const o of channels.stashes.keys()) saveStash(o);
+  for (const ws of playing.values()) saveOf(ws); for (const o of channels.stashes.keys()) saveStash(o); market.flush();
   console.log(`saved ${playing.size} character(s), bye`); process.exit(0);
 });
 // anything that still slips through: save everyone first, then stop (a process in an unknown state shouldn't keep running)
 process.on('uncaughtException', err => {
   console.error('! uncaught:', err);
-  if (!shuttingDown) { shuttingDown = true; try { for (const ws of playing.values()) saveOf(ws); for (const o of channels.stashes.keys()) saveStash(o); console.log(`saved ${playing.size} character(s) before stopping`); } catch (e) { console.error('! saving failed:', e.message); } }
+  if (!shuttingDown) { shuttingDown = true; try { for (const ws of playing.values()) saveOf(ws); for (const o of channels.stashes.keys()) saveStash(o); market.flush(); console.log(`saved ${playing.size} character(s) before stopping`); } catch (e) { console.error('! saving failed:', e.message); } }
   process.exit(1);
 });
 
@@ -422,7 +425,7 @@ function gameTick(ch) {
     }
     if (gearSent.size > pick.length + 50) for (const id of gearSent.keys()) if (!sim.ents.has(id)) { gearSent.delete(id); slowSent.delete(id); }   // players who left
     const withChests = c.chestVer !== shared.chestVer; c.chestVer = shared.chestVer;
-    let loot = ''; for (let i = 0; i < lootParts.length; i++) { const l = shared.loot[i]; if (me && l.zn === me.zone && Math.hypot(l.x - me.x, l.z - me.z) < NEAR.far) loot += (loot ? ',' : '') + lootParts[i]; }
+    let loot = ''; for (let i = 0; i < lootParts.length; i++) { const l = shared.loot[i]; if (me && (!l.ow || l.ow === me.id) && l.zn === me.zone && Math.hypot(l.x - me.x, l.z - me.z) < NEAR.far) loot += (loot ? ',' : '') + lootParts[i]; }
     let msg = (withChests ? (chestHead ||= head + ',"chests":' + JSON.stringify(sim.chestList())) : head) + ',"loot":[' + loot + '],"ents":[' + pick.join(',') + '],"me":' + JSON.stringify(sim.privateFor(c.playerId) || null) + '}';
     // dungeon copies: your own is just its dungeon's name to you ('cave', 'glacier'); anyone else's is somewhere you can't see ('away')
     dgRes(); if (DG_RE.test(msg)) { if (me?.zone?.includes('~')) msg = msg.split(`"${me.zone}"`).join(`"${baseZone(me.zone)}"`); msg = msg.replace(DG_ALL, '"away"'); }

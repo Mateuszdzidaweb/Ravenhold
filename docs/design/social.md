@@ -18,7 +18,7 @@ The user (14 Dec 2026): "channels of 32 players… friends and party groups shou
   - **Experience:** every kill is shared with the members within 40 m in the same place, each getting `xp × (1 + 0.2 × (n − 1)) / n`, so two get 60% each, three 47%, four 40%. Each member's share then follows the gap between the creature's level and theirs (`xpFor`, `docs/design/enemies.md`). Wild creatures keep their zone levels, so the members fight the same creature whoever hits first.
   - **Quest kills** ("kill 5 wolves") count for everyone near.
   - **No friendly fire:** members can't hurt each other, even with PvP on. The Beacon gem's buff already covers anyone you can't hurt, so it reaches the party.
-  - **Stays the killer's:** the kill count, bounty contracts, the killer's perks and the loot (loot is free for all, as before).
+  - **Stays the killer's:** the kill count, bounty contracts, and the killer's perks. Loot is personal since 15 Dec 2026 (below): each member near has their own roll.
 - **Party frames:** on the left, a third of the way down, under any open window. Each shows name, level, a crown for the leader and a health bar, marked "far away", "fallen", "away" or "channel N".
 - **Party chat:** `/p words` (or `/party`) in the chat line, to every member in any channel, shown as "[Party] Name:" in blue.
 - **Tested:**
@@ -40,6 +40,34 @@ The user (14 Dec 2026): "channels of 32 players… friends and party groups shou
 - **The list** (`server/friends.js`) shows each friend's character, class, level and channel, or "offline, last seen as a level N warrior". It's refreshed every 3 s when something changed, from memory, not the account files.
 - **Join** takes you to a friend's channel, past the cap of 32 (never past 40), on the usual rules for changing channel. Your party comes along. **Invite** asks them into your party.
 - **Tested:** bots (`$P/s3test.mjs`: a request, both lists with channels, Join into a full channel, the list following, offline with the last name, kept on the account, removing) and two test browsers (adding from the Friends tab, Accept, Invite from it, then a shared Hollow Deep copy).
+
+## Personal loot (15 Dec 2026)
+The user chose this from a list of ideas for playing together: in a party, whoever clicked first took the rare item. Now every drop belongs to one player (`own`). The other players are never sent it, so they don't see it, hear it land or get its sparkle, and the server refuses it to anyone else, gold walked over included.
+- **Alone:** the killer gets the drops, as before, and nobody passing by can take them.
+- **In a party:** each member near (within 40 m in the same zone, the experience's rule, `PARTY.share`) has their own roll, made for them: their magic find, gold find, class and level, and potions in their size.
+  - **A boss or a guardian** (whose life grows with the party in a dungeon): every member gets its full loot.
+  - **Anything else, and chests:** each member gets a roll with the chance their share of the experience is worth, (1 + 0.2 (n − 1)) / n. That's 60% in a party of 2 and 40% in a party of 4, so a party finds about as much more as it earns more: 1.2 rolls a kill for 2, 1.6 for 4.
+- **Kills and chests** are in `shared/sim/combat.js` and `openChest` (`shared/sim/creatures.js`). Each member's drops land a little apart.
+- **Yours too:** the first-clear reward, what you drop from your bag (trade to give something), and what didn't fit after a quest, a bounty or a gem taken out.
+- **A Rift Stone** killed by a party still schedules only one more Rift Stone.
+- **How it's sent:** the snapshot marks each drop with its owner (`ow`, `shared/sim.js`). `server.js` sends a player only drops without an owner or their own, and the `drop` event carries `o` so the others' clients stay quiet.
+- **Tested:**
+  - **The simulation** (`$P/ploot.mjs`, 9 checks): every drop has an owner; a player near but not in the party gets nothing; both members get their own drops, about 60% of the solo amount per kill in a party of 2 (63% over 300 kills); the snapshot marks the owner; a member can't pick up another's; your own pick-up works; a dropped item stays yours; a Rift Stone schedules one more.
+  - **Two players in the test browser** (`$P/plui.mjs`): from one camp, Alda saw 22 drops and Bren 24, none in common; Bren asking for one of Alda's by id was refused.
+  - The loot, quests, bounty, skills, warrior, gems, enemies and rift checks pass.
+
+## Your party on the map, and pings (15 Dec 2026)
+- **Party members:**
+  - **On the minimap:** a bigger green dot with a white ring, and a green arrow on the rim towards any member out of view.
+  - **On the world map:** a bigger green dot with their name, and "Party" in the legend.
+  - Other players stay small and blue.
+- **Pings** (`src/game/pings.js`):
+  - **Making one:** Alt-click the ground, or Alt-click the world map (the map stays open, and you don't walk).
+  - **In the world:** a thin gold beam with a pulsing ring stands there for 6 s.
+  - **On the maps:** a pulsing gold ring with who made it on the world map; on the minimap, a gold arrow on the rim when it's out of view.
+  - **Who sees it:** the server sends it to the members in your zone (`server/parties.js`), at most 5 every 5 s. Without a party only you see it, and you're told so once.
+  - **Cost:** at most 4 pings at once; the markers are made once and reused, and nothing runs while none is showing.
+- **Tested** (`$P/plui.mjs`, 10 checks with personal loot, no script errors): the party forms; Alda's Alt-click pings without walking and reaches Bren 40 m away; Bren's Alt-click on the world map keeps it open and reaches Alda; pings fade after 6 s.
 
 ## Clicking a player (15 Dec 2026)
 - **A bar at the top of the screen** (`createPlayerBar`, `src/ui/social.js`) appears when you click another player who isn't a PvP foe (a foe is attacked, as before). It shows their name, level and class, and these actions:
@@ -89,3 +117,52 @@ The user: "trade… it will open a window which will be in half and those 2 play
 - **Tested:**
   - **The simulation alone** (`$P/tradesim.mjs`, 18 checks): the swap and the gold; Accept refused just after a change, and a change taking acceptances back; an item gone from the bag dropping out of the offer; gold capped; a full bag refusing; walking apart, leaving and potions.
   - **Two players in the test browser** (`$P/trui.mjs`, 13 checks): the bar at the top; the request; both windows; right-click and drag into the offer, plus gold; a potion refused; both accepting; items and gold swapped; Cancel closing it for both. No script errors.
+
+## Class teamwork (15 Dec 2026)
+The user chose it from the list of ideas: a reason to bring a mix of classes. Nothing changes for a player on their own. The numbers are in `TEAM`, `shared/sim/party.js`.
+- **War Cry rallies the party (warrior):**
+  - Every party member within 15 m also gets War Cry, at half its strength and for as long.
+  - A member who already has a stronger War Cry keeps theirs: their own, or one from a Beacon gem, which gives it in full.
+  - It looks like a smaller Beacon: a pillar of light and a streak to each member. They're told "Bren's War Cry rallies you".
+- **Power Shot marks the party's quarry (archer):**
+  - In a party, Power Shot marks its target for 6 s, renewed with every shot.
+  - The archer's party members (not the archer) hit it 15% harder, or 6% against a player.
+  - Four red-gold motes circle over it, and a ring closes in on it when it's first marked (`fx` bit 1024, `src/render/effects.js`).
+- **The skill descriptions** say what each does in a party.
+- **Tested** (`$P/team.mjs`, 14 checks):
+  - **War Cry:** it rallies a member 5 m away at half strength, but not one 30 m away nor a player outside the party. A member's own War Cry isn't replaced. Alone, there's no rally.
+  - **Power Shot:** it marks the target. A party member gets +15% against it, but not the archer or an outsider. The snapshot carries the mark, it wears off after 6 s, and alone there's no mark.
+
+## The Exchange and the market board (15 Dec 2026)
+The user: "make one of the buildings accessible, add an NPC which will be a marketplace".
+- **The building:**
+  - The three-storey stone hall on the north side of the square, beside the clock tower, is now the Exchange. Its door is on the square, with a hanging sign.
+  - It's in `town.json` as `portal: 'market'`, `sign: true`, with the door moved 1 m west, clear of the tower.
+  - Inside is a shared room like the tavern's, with no PvP (`ZONES.market`): the broker's counter with her ledger, scales and coins, shelves, a hearth, a table of wares, crates, barrels and sacks (`MARKET_PROPS`). It's built by the same code as the farmhouse (`buildRoom`, `src/render/world.js`) and lit the same way, so no new shaders.
+  - It's warmed up a few seconds after the farmhouse, so the first visit doesn't stutter.
+  - On the world map, the trader marker sits at its door, labelled "The Exchange".
+- **Hesper Vane, Broker** stands behind the counter. Clicking her opens the market board (`server/market.js`, saved in `data/market.json`). The board is shared by every channel.
+  - **Board tab:** everything for sale. You can filter by category (Weapons, Armour, Jewellery, Other), lowest rarity and words (an item's or seller's name), sort by newest, cheapest or dearest, and page through 24 at a time. Buy asks for a Confirm first.
+  - **Sell tab:** right-click an item in your bag, or drag it here, then set a price. It suggests three times what Oswin would pay, and shows what you'll receive. Potions and quest items can't be sold.
+  - **Yours tab:** your listings, each with Take down, and what waits for you: the gold from sales and anything that came back. Collect puts it in your bag, as much as fits.
+- **The rules (`MARKET`):**
+  - At most 10 listings each.
+  - A listing stays up for 3 days, then comes off the board and waits with her.
+  - The broker keeps 5% of each sale, a gold sink.
+  - Prices run from 1 to 1,000,000,000.
+  - Every action needs you within 4.5 m of her. The window closes if you walk away.
+- **Selling while you're away:** a sale made while you're offline adds the gold to what waits for you, kept on the server. If you're online in any channel, you're told at once.
+- **Safety:**
+  - The listed item leaves your bag at once, and the board holds it.
+  - Buying checks the listing still exists and its price is the one you saw, then your gold and room in your bag. Node runs one message at a time, so two buyers can't both get it.
+  - Both players are saved straight away.
+  - Sellers are known by a hash of their character's save key, which is never sent. Guests without a saved character can browse but not trade.
+- **Tested** (`$P/mkui.mjs`, two players in the test browser, 17 checks, no script errors):
+  - Getting in and opening the board: Alda walks in by clicking the door and Bren follows. Clicking Hesper opens an empty board.
+  - Alda sells: a right-click puts her item on the Sell tab, and it shows she'd get 475 of 500. Listing takes it out of her bag and shows it under Yours.
+  - Bren buys: he sees it under Alda's name, and Buy asks to confirm. He gets the item and pays 500.
+  - Alda is told it sold, and Collect gives her 475.
+  - Bren buys a second item while Alda is offline, and her 114 gold waits in `market.json`.
+  - A potion can't be listed, and walking away closes the board.
+  - The loot, quests, bounty, skills, warrior, gems, enemies and rift checks pass. Perf: town 2.06 ms, fighting 3.25 ms, within budget.
+

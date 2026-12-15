@@ -6,6 +6,8 @@ import { LEGENDARIES, OURO, isGear, rollLoot } from '../items.js';
 import { walkable } from '../path.js';
 import { ACTIVE, MASTERY, POINT_RANKS, STAMINA, SWARM, TALENT, WAYS, aimOf, armourDR, rankReq, rankTier, skillMult, skillRadius } from '../skills.js';
 import { bookDrops } from '../books.js';
+import { RIFT } from '../rift.js';
+import { PARTY } from './party.js';
 import { SUNDER, CONCUSSION, AFTERSHOCK, CHARGE_W } from '../gems.js';   // the warrior's gems (26 Nov 2026)
 import { CHAIN, CHARGE, CHARGE_IMB, ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS, PIERCE_W, POTENCY, RAIN, SALVO, TEMPO, TETHER, SHOWER, COMET, VORTEX, MIASMA, SHATTER, WILDFIRE, OVERLOAD, CLUSTER, SINGULARITY, MINEFIELD, FUSE, BALLISTA, SNARE, DOWNPOUR } from '../gems.js';
 import { QUAKE_ECHO } from '../skills.js';
@@ -111,11 +113,12 @@ export class CombatPart {
     if (o.from) this.events.push({ e: 'bshot', id: p.id, s, tid: t?.id, zid: o.zid, x: +o.from.x.toFixed(2), z: +o.from.z.toFixed(2), ...(ev.twin && { twin: 1 }), ...(ev.ret && { ret: 1 }) }); else this.events.push(ev);   // (a ballista's shot: drawn from the turret, not the archer)
     const travel = t => p.S.ranged ? dist(from, t) / 32 : S.windup ?? 0.25;   // (windup: a warrior's heavy blow lands after the draw-back, 30 Nov 2026)
     if (S.kind === 'single') { if (shaped) this.shapedShot(p, s, t, mult, G, shaped, travel(t), cast, from); else { if (S.execute && t.hp < t.maxHp * (S.execute.below + G.headsman)) mult *= 1 + S.execute.bonus;   /* Execute: double against an enemy that low (a Headsman gem raises the line); stun, conc, sunder: Shield Bash and its Concussion gem, a Sunder gem, applied as the hit lands (sim.js) */
+      if (p.kind === 'player') this.huntMark(p, s, t);   // (Power Shot marks the party's quarry: party.js)
       const h = this.rollHit(p, mult); p.hitQ.push({ t: travel(t), tid: t.id, ...h, any: p.S.ranged || true, src: s, ...(S.stun && { stun: S.stun * (1 + G.concussion), conc: G.concussion ? CONCUSSION.r : 0 }), ...(G.sunder && { sunder: G.sunder }) }); if (p.kind === 'player') this.attackExtras(p, t, h, travel(t), s, mult); if (returning) this.returnFlight(p, from, t, mult * G.ret, s, travel(t)); } }
     else if (S.kind === 'buff') { p.buffs = p.buffs.filter(b => b.s !== s); const k = 1 + S.per * (rank - 1), buff = { s, t: S.dur * G.zoneDur, d: S.dur * G.zoneDur, stats: Object.fromEntries(Object.entries(S.buff).map(([a, v]) => [a, Math.round(v * k)])), imb: S.imbue, ward: S.ward, leech: S.leech }; const hp0 = p.maxHp; p.buffs.push(buff); this.recalc(p); if (p.maxHp > hp0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp - hp0);   // (a Shield Wall: its extra life comes with it)
       if (G.beacon) { const to = [];   // a Beacon gem (shared/gems.js): the buff also covers every ally within G.beacon m (the other players in the zone it can't hurt), as long and as strong (the 'beacon' event draws it)
         for (const q of this.ents.values()) if (q !== p && q.kind === 'player' && q.hp > 0 && q.zone === p.zone && !this.canHurt(p, q) && dist(p, q) <= G.beacon) { q.buffs = q.buffs.filter(b => b.s !== s); q.buffs.push({ ...buff, stats: { ...buff.stats }, from: p.id }); this.recalc(q); to.push(q.id); }
-        this.events.push({ e: 'beacon', id: p.id, s, r: G.beacon, to }); } }
+        this.events.push({ e: 'beacon', id: p.id, s, r: G.beacon, to }); } else if (p.kind === 'player') this.rally(p, s, buff); }   // (War Cry rallies the party: party.js)
     else if (S.kind === 'fork') {
       // the arrow hits its target, then forks to the nearest others (Lightning Arrow) or jumps on from enemy to enemy (Chain Lightning)
       const t0 = travel(t), hit = new Set([t.id]); let from = t, k = S.share;
@@ -317,6 +320,7 @@ export class CombatPart {
       amount = Math.max(1, amount);
     }
     if (t.fx?.mark > 0) amount *= t.kind === 'player' ? 1.12 : 1.25; // Conductive Mark
+    if (t.fx?.hunt) amount *= this.huntBonus(t, by);   // the party's quarry (Power Shot in a party: party.js)
     if (t.fx?.shock) amount *= 1 + t.fx.shock.n * (t.kind === 'player' ? TALENT.shock.pvp : TALENT.shock.per) / 100;   // Shock's stacks
     if (t.fx?.shock?.next && !dot && by?.kind === 'player') { amount *= 1 + TALENT.shock.next / 100; t.fx.shock.next = false; this.events.push({ e: 'fx', id: t.id, k: 'discharge' }); }   // a charged Shock: the next hit lands harder and spends it (9 Dec 2026)
     if (t.fx?.frz > 0 && !dot) amount *= 1 + TALENT.chill.frozenDmg / 100; // frozen solid: every hit lands harder
@@ -376,10 +380,18 @@ export class CombatPart {
           by.kills++; this.partyKill(by, t);   // the experience (shared with party members near: shared/sim/party.js)
           this.qEvent(by, 'kill', { kind: t.kind }); this.qEvent(by, 'loot', { kind: t.kind, zone: t.zone, x: t.x, z: t.z }); if (by.kind === 'player') this.bountyKill(by, t);   // (bounty: the board's contracts)
           if (t.def.stone) { this.events.push({ e: 'stonebreak', id: t.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2) }); if (by?.kind === 'player') this.qEvent(by, 'stone', { dk: t.dg ? this.dungeons.get(t.dg)?.key : null }); }
-          const drops = t.def.noLoot ? [] : t.def.stone ? this.stoneLoot(by, t) : t.def.boss ? this.bossLoot(by, t) : t.def.mini ? this.miniLoot(by, t) : rollLoot(t.level, { elite: !!t.def.elite, mf: by.S.mf, gf: by.S.gf, cls: by.cls, plvl: by.kind === 'player' ? by.level : 0, dry: by.dry || 0 });
-          if (by.kind === 'player' && !t.def.noLoot) drops.push(...bookDrops(t.def.stone ? 'stone' : t.def.boss ? 'boss' : t.def.mini ? 'mini' : t.def.elite ? 'elite' : 'creature', by));   // skill books (shared/books.js)
-          if (by.kind === 'player') { for (const d of drops) this.retier(by, d.item); if (!t.def.noLoot) by.dry = drops.some(d => isGear(d.item)) ? 0 : (by.dry || 0) + 1; }   // potions in the killer's size; kills since its last piece of gear (items.js DRY)
-          drops.forEach((d, i) => { const a = i * 2.1 + Math.random(); this.dropLoot(t.zone, t.x + Math.cos(a) * 0.9, t.z + Math.sin(a) * 0.9, d); });
+          // personal loot (15 Dec 2026, the user): what drops is for one player only (`own`, shared/sim/items.js dropLoot): only
+          // they see it and can take it. In a party, each member near (the experience's rule, PARTY.share) has their own roll:
+          // a boss or guardian (whose life grows with the party) gives every one of them its full loot; anything else gives
+          // each a roll with the chance a share of its experience is worth, (1 + 0.2 (n - 1)) / n, so a party finds about as
+          // much more as it earns more (the killer always rolls when alone)
+          const near = this.partyNear(by), n = near.length, share = n > 1 && !t.def.boss && !t.def.mini ? (1 + PARTY.bonus * (n - 1)) / n : 1;
+          for (const q of near) { if (share < 1 && Math.random() >= share) continue;
+            const drops = t.def.noLoot ? [] : t.def.stone ? this.stoneLoot(q, t) : t.def.boss ? this.bossLoot(q, t) : t.def.mini ? this.miniLoot(q, t) : rollLoot(t.level, { elite: !!t.def.elite, mf: q.S.mf, gf: q.S.gf, cls: q.cls, plvl: q.kind === 'player' ? q.level : 0, dry: q.dry || 0 });
+            if (q.kind === 'player' && !t.def.noLoot) drops.push(...bookDrops(t.def.stone ? 'stone' : t.def.boss ? 'boss' : t.def.mini ? 'mini' : t.def.elite ? 'elite' : 'creature', q));   // skill books (shared/books.js)
+            if (q.kind === 'player') { for (const d of drops) this.retier(q, d.item); if (!t.def.noLoot) q.dry = drops.some(d => isGear(d.item)) ? 0 : (q.dry || 0) + 1; }   // potions in their size; kills since their last piece of gear (items.js DRY)
+            drops.forEach((d, i) => { const a = i * 2.1 + Math.random() + (q === by ? 0 : 1); this.dropLoot(t.zone, t.x + Math.cos(a) * 0.9, t.z + Math.sin(a) * 0.9, { ...d, own: q.id }); }); }
+          if (t.def.stone && !t.dg) this.stoneDue.push(this.time + rnd(RIFT.respawn[0], RIFT.respawn[1]));   // another Rift Stone turns up somewhere else (once, however many rolled)
         }
       }
     }
@@ -719,6 +731,7 @@ export class CombatPart {
     if (f.chill && (f.chill.t -= dt) <= 0) f.chill = null;
     if (f.widow > 0) f.widow -= dt;
     if (f.mark > 0) f.mark -= dt;
+    if (f.hunt && (f.hunt.t -= dt) <= 0) f.hunt = null;
     if (f.shock && (f.shock.t -= dt) <= 0) f.shock = null;
     if (f.infect) { if ((f.infect.t -= dt) <= 0) f.infect = null; else if (f.psn && (f.infect.acc = (f.infect.acc || 0) + dt) >= TALENT.infect.every) { f.infect.acc = 0; this.infectSpread(e, f); } }   // Contagion Shot's infection (24 Nov 2026): every so often a stack of its poison jumps to the nearest enemy
     if (f.pyre && (f.pyre.t -= dt) <= 0) f.pyre = null;
