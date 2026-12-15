@@ -149,7 +149,16 @@ function phPut(b, id, x, y, z, ry = 0, s = 1, rx = 0) {
   return true;
 }
 
+// what the build put where in the town zone's wilds, for the world map (14 Dec 2026, the user: the map showed forest where
+// there is none, and no graveyard): src/ui/world-map.js paints its trees, bushes, groves and rocks from these, so the map
+// shows the world as built. Filled by buildWorld (emptied first: the map editor's 3D view builds more than once).
+// trees [x, z, species, scale] · bushes [x, z, scale] · groves [x, z, scale] (the ancient trees) · stones [x, z, kind, scale]
+// trodden earth (9 Dec 2026) round the farm's buildings, the woodcutter's camp and the watch post: [x, z, rx, rz, strength]
+// (the ground's dirt mask below, and the world map)
+export const TRODDEN = [[82, 60.5, 13, 5, 0.85], [97, 56, 5, 4.5, 0.8], [58.5, -39.5, 6.5, 5, 0.85], [82, -4.5, 4, 3, 0.7], [102, 66, 4, 3, 0.7], [2.5, -69, 5, 3.5, 0.75], [116.5, -87.5, 7.5, 5, 0.8], [123, -84, 4, 4, 0.5]];
+export const MAP_MARKS = { trees: [], bushes: [], groves: [], stones: [], coast: [] };   // coast: the harbour's rocks [x, z, radius]
 export function buildWorld(T, shared) {
+  for (const k in MAP_MARKS) MAP_MARKS[k].length = 0;
   const offFarm = farmOff();
   if (rs0 === null) rs0 = rs; else rs = rs0; natureSeed();
   const town = new THREE.Group(), tavern = new THREE.Group(), home = new THREE.Group(), farm = new THREE.Group();
@@ -267,7 +276,7 @@ export function buildWorld(T, shared) {
     for (const s of DIRT_PATHS) DARK ? track(ctx, s) : roadM(ctx, s);
     ctx.beginPath(); ctx.ellipse(px(52), pz(13), 9 / G.sx * G.res, 8 / G.sz * G.res, 0, 0, 7); ctx.fill();
     // (9 Dec 2026) trodden earth round the farm's buildings, the woodcutter's camp and the watch post, and under the fields
-    for (const [x, z, rx, rz, a] of [[82, 60.5, 13, 5, 0.85], [97, 56, 5, 4.5, 0.8], [58.5, -39.5, 6.5, 5, 0.85], [82, -4.5, 4, 3, 0.7], [102, 66, 4, 3, 0.7], [2.5, -69, 5, 3.5, 0.75], [116.5, -87.5, 7.5, 5, 0.8], [123, -84, 4, 4, 0.5]]) { ctx.globalAlpha = a; ctx.beginPath(); ctx.ellipse(px(x), pz(z), rx / G.sx * G.res, rz / G.sz * G.res, 0, 0, 7); ctx.fill(); }
+    for (const [x, z, rx, rz, a] of TRODDEN) { ctx.globalAlpha = a; ctx.beginPath(); ctx.ellipse(px(x), pz(z), rx / G.sx * G.res, rz / G.sz * G.res, 0, 0, 7); ctx.fill(); }
     ctx.globalAlpha = 1; for (const p of PROPS) if (p.type === 'field') rectM(ctx, { minX: p.x - p.w / 2, maxX: p.x + p.w / 2, minZ: p.z - p.d / 2, maxZ: p.z + p.d / 2 }, 0.6);
     for (const b of BUILDINGS) rectM(ctx, { minX: b.cx - b.w / 2, maxX: b.cx + b.w / 2, minZ: b.cz - b.d / 2, maxZ: b.cz + b.d / 2 }, 0.9);
     for (const w of WALLS) rectM(ctx, { minX: Math.min(w.x1, w.x2), maxX: Math.max(w.x1, w.x2), minZ: Math.min(w.z1, w.z2), maxZ: Math.max(w.z1, w.z2) }, 1.6);
@@ -583,7 +592,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       const C = P.coast_rocks_05[0], placed = [];
       for (let k = 0, n = 0; k < 200 && n < 9; k++) { const s = hrr(0.8, 1.5), r = Math.max(C.size.x, C.size.z) * s / 2, x = hrr(QUAY_X - 20, QUAY_X - 3 - r), z = hrr(-36, 36);
         if (!free(x, z, r) || placed.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < r + pr + 3)) continue;
-        rock(C, x, z, s, 0.4); placed.push([x, z, r]); n++; }
+        rock(C, x, z, s, 0.4); placed.push([x, z, r]); MAP_MARKS.coast.push([x, z, r]); n++; }
       for (let z = -58; z < 58; z += hrr(4, 9)) { const x = QUAY_X - hrr(1.4, 2.4); if (free(x, z, 0.5)) rock(C, x, z, hrr(0.3, 0.55), 0.5); }   // rubble along the quay wall
       if (P.coast_rocks_03) for (const sz of [-1, 1]) rock(P.coast_rocks_03[0], QUAY_X - 9, sz * 47, 0.6, 0.55);   // rocky shore past the ends of the town wall
     }
@@ -1230,9 +1239,9 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   // the birches (the tallest trunks) most
   const TREE_K = DARK ? { birch: 0.55, pine: 0.65, oak: 0.7 } : {}, EXTRA_TREES = 35, FOREST_TREES = 16;
   const tree = (x, z, s = 1, species) => { if (offFarm(x, z)) { if (!species && (x <= 34 || !(rnd() < 0.35))) rnd(); return null; }   // (on the farm: see FARM_OFF)
-    if (CARD_BUSH && (x > 36 || Math.abs(z) > 36)) treeSpots.push([x, z]); const sp = species || (x > 34 ? (rnd() < 0.35 ? 'pine' : rnd() < 0.3 ? 'birch' : 'oak') : (rnd() < 0.3 ? 'birch' : 'oak')); return finishOwn(makeTree(sp, x, z, s * (TREE_K[sp] ?? 1), TM)); };
-  const cypress = (x, z) => finishOwn(makeTree('cypress', x, z, 1, TM));
-  const bush = (bt, x, z, s) => { if (offFarm(x, z)) return; const bb = makeTree('bush', x, z, s, TM); if (CARD_BUSH) { bushList.push([x, z, s]); return; } for (const [m, l] of bb.groups) { if (!bt.groups.has(m)) bt.groups.set(m, []); bt.groups.get(m).push(...l); } };
+    if (CARD_BUSH && (x > 36 || Math.abs(z) > 36)) treeSpots.push([x, z]); const sp = species || (x > 34 ? (rnd() < 0.35 ? 'pine' : rnd() < 0.3 ? 'birch' : 'oak') : (rnd() < 0.3 ? 'birch' : 'oak')); MAP_MARKS.trees.push([x, z, sp, s]); return finishOwn(makeTree(sp, x, z, s * (TREE_K[sp] ?? 1), TM)); };
+  const cypress = (x, z) => { MAP_MARKS.trees.push([x, z, 'cypress', 1]); return finishOwn(makeTree('cypress', x, z, 1, TM)); };
+  const bush = (bt, x, z, s) => { if (offFarm(x, z)) return; MAP_MARKS.bushes.push([x, z, s]); const bb = makeTree('bush', x, z, s, TM); if (CARD_BUSH) { bushList.push([x, z, s]); return; } for (const [m, l] of bb.groups) { if (!bt.groups.has(m)) bt.groups.set(m, []); bt.groups.get(m).push(...l); } };
 
   for (const p of PROPS) {
     const grp = p.zone === 'town' ? null : 'tavern';
@@ -1652,7 +1661,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     }
     // ---- (9 Dec 2026, the user: more variety) the landmark trees: the Old Oak (a giant), a tree split by lightning, the hanging tree
     for (const p of PROPS) { if (p.zone !== 'town' || p.type !== 'bigtree') continue; const { x, z } = p, b = cell(x, z);
-      if (p.kind === 'oak') { const keepN = natureState(); natureState(8111); finishOwn(makeTree('oak', x, z, p.s || 2.6, TM)); natureState(keepN);
+      if (p.kind === 'oak') { MAP_MARKS.trees.push([x, z, 'oak', p.s || 2.6]); const keepN = natureState(); natureState(8111); finishOwn(makeTree('oak', x, z, p.s || 2.6, TM)); natureState(keepN);
         for (let k = 0; k < 7; k++) { const a = k / 7 * PI * 2 + frr(-0.2, 0.2); b.add(M.bark, ROOT, x + Math.cos(a) * 0.9, 0.08, z + Math.sin(a) * 0.9, 0, -a, 0.35, frr(1.3, 2.0), 1, 1); }   // its roots, thick on the ground
         continue; }
       const P = phParts(p.kind === 'split' ? 'dead_tree_trunk_02' : 'dead_quiver_trunk'); if (!P) continue; const q = P[0];
@@ -1871,6 +1880,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         spots.push([x, z, 0.8 + er() * 0.4, er() * PI * 2]); }
       if (!spots.length) continue;
       const im = new THREE.InstancedMesh(atMesh.geometry, atMesh.material, spots.length), mx = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+      for (const [x, z, k] of spots) MAP_MARKS.groves.push([x, z, k]);
       spots.forEach(([x, z, k, ry], i) => { const s = AT.scale * k; mx.compose(new THREE.Vector3(x, -AT.minY * s, z), q4.setFromAxisAngle(up, ry + (AT.yaw || 0)), new THREE.Vector3(s, s, s)); im.setMatrixAt(i, mx.multiply(atMesh.matrixWorld)); treeSpots.push([x, z]); });
       im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); town.add(im); }
     rs = keepW; natureState(keepN); }
@@ -1912,7 +1922,8 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   if (MODELS.ph.rock_moss_set_01) {
     let ws = 7331; const wr = () => ((ws = (ws * 16807) % 2147483647) - 1) / 2147483646, wrr = (a, b) => a + wr() * (b - a);
     const P = MODELS.ph, rocks = [...(P.rock_moss_set_01 || []), ...(P.rock_moss_set_02 || [])], cells = new Map();
-    const put = (part, x, z, s, sink = 0.08, lie = 0) => { if (offFarm(x, z)) return;
+    let tag = 'rock';   // (what's being put, for the world map's MAP_MARKS.stones)
+    const put = (part, x, z, s, sink = 0.08, lie = 0) => { if (offFarm(x, z)) return; MAP_MARKS.stones.push([x, z, tag, s]);
       const k = Math.floor(x / 30) + ':' + Math.floor(z / 30), b = cells.get(k) || cells.set(k, new Batch()).get(k);
       b.add(phMat(part.mat), part.geo, x, -part.size.y * s * sink, z, lie ? 0 : wrr(-0.08, 0.08), wrr(0, PI * 2), lie ? 0 : wrr(-0.08, 0.08), s, s, s);
     };
@@ -1921,9 +1932,9 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       const n = 1 + Math.floor(wr() * 4);
       for (let i = 0; i < n; i++) { const part = rocks[Math.floor(wr() * rocks.length)], a = wrr(0, PI * 2), d = i ? wrr(0.6, 1.6) : 0, x = c[0] + Math.cos(a) * d, z = c[1] + Math.sin(a) * d;
         if (i && onRoad(x, z)) continue; put(part, x, z, (i ? wrr(0.5, 0.9) : wrr(0.9, 1.5)) * Math.min(1, 0.9 / Math.max(part.size.y, 0.1))); } }
-    if (P.boulder_01) for (let k = 0; k < 10; k++) { const c = spot(); if (c) put(P.boulder_01[0], c[0], c[1], wrr(0.45, 0.7) * Math.min(1, 1.6 / P.boulder_01[0].size.y), 0.15); }
-    for (const id of ['tree_stump_01', 'tree_stump_02']) if (P[id]) for (let k = 0; k < 13; k++) { const c = spot(); if (c) put(P[id][0], c[0], c[1], wrr(0.8, 1.15), 0.05); }
-    if (P.dead_tree_trunk) for (let k = 0; k < 9; k++) { const c = spot(); const t = P.dead_tree_trunk[0]; if (c && !onRoad(c[0] + 2, c[1]) && !onRoad(c[0] - 2, c[1])) put(t, c[0], c[1], wrr(0.8, 1.1), 0.1, 1); }
+    tag = 'boulder'; if (P.boulder_01) for (let k = 0; k < 10; k++) { const c = spot(); if (c) put(P.boulder_01[0], c[0], c[1], wrr(0.45, 0.7) * Math.min(1, 1.6 / P.boulder_01[0].size.y), 0.15); }
+    tag = 'stump'; for (const id of ['tree_stump_01', 'tree_stump_02']) if (P[id]) for (let k = 0; k < 13; k++) { const c = spot(); if (c) put(P[id][0], c[0], c[1], wrr(0.8, 1.15), 0.05); }
+    tag = 'trunk'; if (P.dead_tree_trunk) for (let k = 0; k < 9; k++) { const c = spot(); const t = P.dead_tree_trunk[0]; if (c && !onRoad(c[0] + 2, c[1]) && !onRoad(c[0] - 2, c[1])) put(t, c[0], c[1], wrr(0.8, 1.1), 0.1, 1); }
     for (const b of cells.values()) town.add(b.build());
   }
 

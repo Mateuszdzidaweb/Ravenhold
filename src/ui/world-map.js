@@ -1,12 +1,13 @@
 // The world map (M): a painted map of the current location with live markers on top.
-// The art (forest, hills, marsh, fields, town, harbour) is painted once from shared/world.js, so it always matches
-// the playable area; the names, creatures, quest givers, quest targets, traders, players and you are drawn live.
+// The art is painted once from shared/world.js and what the 3D build put where (MAP_MARKS, src/render/world.js: since 14 Dec
+// 2026 every tree, bush, rock and ruin on the map is one that's really there), so it always matches the playable area; the names, creatures, quest givers, quest targets, traders, players and you are drawn live.
 // Creatures are not shown (the region names say what lives where). Filters (quests, traders), zoom (wheel, +/-), drag to pan, click to travel.
 import { CAVE, DUNGEONS, GLACIER } from '../../shared/dungeon.js';
 import { drawDungeon, insideDungeon, inPoly } from '../../shared/dshape.js';
-import { inWater, waterRim, streamPath, ZONES, BUILDINGS, WALLS, TOWERS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, REGIONS, ENEMY_SPAWNS, VENDORS, questTargets, STASH, HOME_PROPS, FARM_PROPS } from '../../shared/world.js';
+import { inWater, waterRim, streamPath, ZONES, BUILDINGS, WALLS, TOWERS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, REGIONS, ENEMY_SPAWNS, VENDORS, questTargets, STASH, HOME_PROPS, FARM_PROPS, DECOR } from '../../shared/world.js';
 import { roadSegs, roadPath, roadWalk, onRoad as nearRoad } from '../../shared/roads.js';
 import { ridgeHeight } from '../render/ridges.js';
+import { MAP_MARKS, TRODDEN } from '../render/world.js';   // what the 3D build put where (the map paints the wilds from it)
 import { THEME } from '../theme.js';
 import { QUEST_NPCS, questState, stepOf, npcQuests, hasHome } from '../../shared/quests.js';
 
@@ -80,15 +81,18 @@ function paintTown(c, b) {
   // region grounds
   const fields = region('fields'), FIELDS = PROPS.filter(p => p.type === 'field'),   // (the farm's fields; the bears' region moved west of them on 9 Dec 2026)
     farmC = FIELDS.length ? { x: FIELDS.reduce((a, f) => a + f.x, 0) / FIELDS.length, z: FIELDS.reduce((a, f) => a + f.z, 0) / FIELDS.length - 6, r: 19 } : fields, hills = region('hills'), hollow = region('hollow'), camp = region('warcamp'), ridge = region('ridge'), glade = region('glade'), den = region('den'), meadow = region('meadow');
+  // the ground as built (14 Dec 2026, the user: the map showed what isn't there): grass mottled lighter and darker, the
+  // trodden earth round the farm and the camps (TRODDEN, src/render/world.js), and the ground patches of town.json (burnt
+  // earth, leaf litter, rocky ground, heather, foxgloves, mushrooms) where they really are. No snowfields or brown glades:
+  // the 3D ground has none.
   soft(A * 2.2, g => {
     for (let i = 0; i < 520; i++) { const px = rr(b.minX, b.maxX), pz = rr(b.minZ, b.maxZ); blob(px, pz, rr(3, 9), ['rgba(120,130,60,0.35)', 'rgba(40,52,22,0.35)', 'rgba(150,140,70,0.22)'][i % 3], 9, 0.35, g); }
-    blob(farmC.x, farmC.z, farmC.r * 1.15, 'rgba(176,150,70,0.55)', 14, 0.25, g);
-    blob(hills.x, hills.z, hills.r * 1.3, 'rgba(120,118,92,0.55)', 14, 0.3, g);
-    blob(ridge.x, ridge.z, ridge.r * 1.35, 'rgba(210,214,212,0.55)', 14, 0.3, g);
-    blob(glade.x, glade.z, glade.r * 1.2, 'rgba(70,44,28,0.55)', 14, 0.3, g);
-    blob(camp.x, camp.z, camp.r * 0.95, 'rgba(110,80,50,0.75)', 14, 0.25, g);
-    blob(den.x, den.z, den.r * 0.9, 'rgba(110,108,96,0.6)', 12, 0.3, g);
-    blob(meadow.x, meadow.z, meadow.r * 0.9, 'rgba(130,140,70,0.35)', 12, 0.3, g);
+    for (const [ex, ez, rx, rz, a] of [...TRODDEN, [52, 13, 9, 8, 0.9]]) { const [X, Z] = P(ex, ez); g.fillStyle = `rgba(122,96,58,${a * 0.8})`; g.beginPath(); g.ellipse(X, Z, rx * A, rz * A, 0, 0, 7); g.fill(); }
+  });
+  soft(A * 0.9, g => {
+    const PATCH_COL = { burnt: '24,18,12', leaves: '128,84,34', rocky: '120,116,100', heather: '112,72,110', foxglove: '150,80,130', mushrooms: '150,130,96' };
+    for (const pt of PROPS) if (pt.zone === 'town' && pt.type === 'patch') { const [X, Z] = P(pt.x, pt.z); g.fillStyle = `rgba(${PATCH_COL[pt.kind] || '90,90,60'},${0.55 * (pt.a ?? 0.7)})`;
+      g.save(); g.translate(X, Z); g.rotate(pt.rot || 0); g.beginPath(); pt.shape === 'r' ? g.rect(-pt.w / 2 * A, -pt.d / 2 * A, pt.w * A, pt.d * A) : g.ellipse(0, 0, (pt.r || pt.w / 2) * A, (pt.r || pt.d / 2) * A, 0, 0, 7); g.fill(); g.restore(); }
   });
 
   // harbour water, foam along the quay
@@ -98,8 +102,6 @@ function paintTown(c, b) {
   for (let i = 0; i < 260; i++) { const wx = rr(0, qx - A), wz = rr(0, H), l = rr(1.2, 3) * A; x.beginPath(); x.moveTo(wx, wz); x.quadraticCurveTo(wx + l / 2, wz - A * 0.35, wx + l, wz); x.stroke(); }
   x.fillStyle = 'rgba(220,240,240,0.35)'; for (let z = 0; z < H; z += A * 0.6) x.fillRect(qx - A * rr(0.2, 0.8), z, A * rr(0.3, 0.9), A * 0.5);
 
-  // the marsh in Blighted Hollow
-  soft(A * 0.5, g => { blob(hollow.x, hollow.z, hollow.r * 0.85, '#2c4d48', 16, 0.35, g); blob(hollow.x - 3, hollow.z + 2, hollow.r * 0.55, '#3b6660', 12, 0.4, g); });
   // the Southern Fields: the farm's fields (town.json "field" props since 9 Dec 2026; random strips round the region before), striped, fenced
   for (const [i, f] of FIELDS.entries()) {
     const fw = f.w, fd = f.d, [cx, cz] = P(f.x - fw / 2, f.z - fd / 2);
@@ -117,28 +119,8 @@ function paintTown(c, b) {
     x.strokeStyle = col; x.lineWidth = Math.min(r.W, 4.4) * A * w * 0.62; x.lineCap = 'round'; x.lineJoin = 'round'; x.stroke();
   }
 
-  // the warcamp: palisade ring, tents, fires and banners
-  { const [cx, cz] = P(camp.x, camp.z), R = camp.r * 0.8 * A;
-    for (let a = 0; a < Math.PI * 2; a += 0.06) { if (Math.abs(a - Math.PI) < 0.22) continue; const X = cx + Math.cos(a) * R, Z = cz + Math.sin(a) * R * 0.85; x.fillStyle = '#4a3020'; x.fillRect(X - A * 0.25, Z - A * 0.9, A * 0.5, A * 1.1); x.fillStyle = '#7a5434'; x.fillRect(X - A * 0.25, Z - A * 0.9, A * 0.5, A * 0.3); }
-    for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28 + 0.4, d = rr(0.3, 0.6) * R, X = cx + Math.cos(a) * d, Z = cz + Math.sin(a) * d * 0.85;
-      x.fillStyle = 'rgba(0,0,0,0.3)'; x.beginPath(); x.ellipse(X + A * 0.4, Z + A * 0.6, A * 1.5, A * 0.6, 0, 0, 7); x.fill();
-      x.fillStyle = '#d8c8a0'; x.beginPath(); x.moveTo(X - A * 1.4, Z + A * 0.6); x.lineTo(X, Z - A * 1.3); x.lineTo(X + A * 1.4, Z + A * 0.6); x.closePath(); x.fill();
-      x.fillStyle = '#a8946c'; x.beginPath(); x.moveTo(X, Z - A * 1.3); x.lineTo(X + A * 1.4, Z + A * 0.6); x.lineTo(X + A * 0.2, Z + A * 0.6); x.closePath(); x.fill(); }
-    for (const [dx, dz] of [[0, 0], [5, -3]]) { const g = x.createRadialGradient(cx + dx * A, cz + dz * A, 0, cx + dx * A, cz + dz * A, A * 3); g.addColorStop(0, 'rgba(255,190,80,0.95)'); g.addColorStop(0.3, 'rgba(240,100,30,0.6)'); g.addColorStop(1, 'rgba(240,100,30,0)'); x.fillStyle = g; x.beginPath(); x.arc(cx + dx * A, cz + dz * A, A * 3, 0, 7); x.fill(); }
-    for (const [dx, dz] of [[-7, -5], [8, 4], [-3, 7]]) { const X = cx + dx * A, Z = cz + dz * A; x.fillStyle = '#3a2a1a'; x.fillRect(X, Z - A * 2.6, A * 0.22, A * 2.8); x.fillStyle = '#a8231c'; x.beginPath(); x.moveTo(X + A * 0.22, Z - A * 2.6); x.lineTo(X + A * 1.5, Z - A * 2.3); x.lineTo(X + A * 0.22, Z - A * 1.7); x.closePath(); x.fill(); }
-  }
-  // the Old Den: a cave mouth in a rock face
-  { const [cx, cz] = P(den.x + 4, den.z + 2); x.fillStyle = '#6e6a60'; x.beginPath(); x.ellipse(cx, cz, A * 6, A * 3.4, 0, Math.PI, 0); x.lineTo(cx + A * 6, cz + A * 0.6); x.lineTo(cx - A * 6, cz + A * 0.6); x.fill();
-    x.fillStyle = '#8c887c'; x.beginPath(); x.ellipse(cx - A * 1.2, cz - A * 0.8, A * 4, A * 2.2, 0, Math.PI, 0); x.fill();
-    x.fillStyle = '#16120e'; x.beginPath(); x.ellipse(cx, cz + A * 0.2, A * 2, A * 1.7, 0, Math.PI, 0); x.fill(); }
-
-  // ---- stamps: mountains, rocks, trees (painted back to front)
+  // ---- stamps: trees, bushes, rocks, ruins and camps, where the 3D world put them (painted back to front)
   const stamps = [];
-  const mountain = (px, pz, s, snow) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), w = A * 3.2 * s, h = A * 3.6 * s;
-    x.fillStyle = 'rgba(0,0,0,0.25)'; x.beginPath(); x.ellipse(X + w * 0.15, Z, w * 1.05, h * 0.18, 0, 0, 7); x.fill();
-    x.fillStyle = snow ? '#8a9096' : '#7a7466'; x.beginPath(); x.moveTo(X - w, Z); x.lineTo(X, Z - h); x.lineTo(X + w, Z); x.closePath(); x.fill();
-    x.fillStyle = snow ? '#5d646c' : '#56503f'; x.beginPath(); x.moveTo(X, Z - h); x.lineTo(X + w, Z); x.lineTo(X + w * 0.15, Z); x.closePath(); x.fill();
-    x.fillStyle = snow ? '#f2f4f4' : '#a8a28e'; x.beginPath(); x.moveTo(X - w * 0.36, Z - h * 0.64); x.lineTo(X, Z - h); x.lineTo(X + w * 0.36, Z - h * 0.64); x.lineTo(X + w * 0.12, Z - h * 0.7); x.lineTo(X - w * 0.08, Z - h * 0.6); x.closePath(); x.fill(); } });
   const rock = (px, pz, s) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), r = A * 0.9 * s; x.fillStyle = '#5e5a50'; x.beginPath(); x.ellipse(X, Z, r * 1.2, r * 0.8, 0, 0, 7); x.fill(); x.fillStyle = '#8e8a7e'; x.beginPath(); x.ellipse(X - r * 0.3, Z - r * 0.25, r * 0.7, r * 0.45, 0, 0, 7); x.fill(); } });
   const conifer = (px, pz, s, tint) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), w = A * 1.25 * s, h = A * 3.3 * s;
     const [dark, mid, lite] = tint === 'snow' ? ['#2c4a3e', '#3e5e50', '#e8eeee'] : tint === 'teal' ? ['#173a32', '#24503f', '#3a7058'] : ['#1c3a20', '#2b5228', '#43703a'];
@@ -149,7 +131,7 @@ function paintTown(c, b) {
       x.fillStyle = mid; x.beginPath(); x.moveTo(X - tw, ty); x.lineTo(X, ty - th); x.lineTo(X - tw * 0.1, ty); x.closePath(); x.fill();
       if (tint === 'snow') { x.fillStyle = lite; x.beginPath(); x.moveTo(X - tw * 0.45, ty - th * 0.55); x.lineTo(X, ty - th); x.lineTo(X + tw * 0.3, ty - th * 0.6); x.closePath(); x.fill(); } } } });
   const leafy = (px, pz, s, pal) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), r = A * 1.35 * s;
-    const [dark, mid, lite] = pal === 'autumn' ? (rnd() < 0.5 ? ['#7a3a14', '#b0581c', '#d88a34'] : ['#7a5a14', '#b08a24', '#d8b44a']) : pal === 'burnt' ? ['#3a1e12', '#6e2e16', '#a4481e'] : pal === 'olive' ? ['#3c4a1a', '#62702a', '#8a9640'] : ['#2a4a1c', '#3f6a26', '#6a9038'];
+    const [dark, mid, lite] = pal === 'ancient' ? ['#163418', '#24502a', '#3c7a3e'] : pal === 'autumn' ? (rnd() < 0.5 ? ['#7a3a14', '#b0581c', '#d88a34'] : ['#7a5a14', '#b08a24', '#d8b44a']) : pal === 'burnt' ? ['#3a1e12', '#6e2e16', '#a4481e'] : pal === 'olive' ? ['#3c4a1a', '#62702a', '#8a9640'] : ['#2a4a1c', '#3f6a26', '#6a9038'];
     x.fillStyle = 'rgba(0,0,0,0.3)'; x.beginPath(); x.ellipse(X + r * 0.3, Z, r * 1.05, r * 0.4, 0, 0, 7); x.fill();
     x.fillStyle = '#3a2614'; x.fillRect(X - r * 0.12, Z - r * 0.8, r * 0.24, r * 0.8);
     x.fillStyle = dark; x.beginPath(); x.arc(X, Z - r * 1.2, r, 0, 7); x.arc(X - r * 0.6, Z - r * 0.9, r * 0.7, 0, 7); x.arc(X + r * 0.65, Z - r * 0.95, r * 0.7, 0, 7); x.fill();
@@ -158,10 +140,50 @@ function paintTown(c, b) {
   const deadTree = (px, pz, s) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), h = A * 2.6 * s; x.strokeStyle = '#2a1e16'; x.lineCap = 'round'; x.lineWidth = A * 0.32 * s;
     x.beginPath(); x.moveTo(X, Z); x.lineTo(X, Z - h); x.moveTo(X, Z - h * 0.55); x.lineTo(X - h * 0.35, Z - h * 0.9); x.moveTo(X, Z - h * 0.7); x.lineTo(X + h * 0.3, Z - h * 1.05); x.moveTo(X - h * 0.2, Z - h * 0.78); x.lineTo(X - h * 0.3, Z - h * 1.1); x.stroke(); } });
 
-  // mountains: the Northern Hills and Frostfang Ridge
-  for (let i = 0; i < 26; i++) { const a = rr(0, 6.28), d = rr(0.35, 1.2) * hills.r, px = hills.x + Math.cos(a) * d * 1.3, pz = hills.z + Math.sin(a) * d * 0.8; if (!onRoad(px, pz, 3) && pz > b.minZ + 2 && Math.hypot(px - hills.x, pz - hills.z) > 7) mountain(px, pz, rr(0.6, 1.3), false); }
-  for (let i = 0; i < 22; i++) { const a = rr(0, 6.28), d = rr(0.4, 1.2) * ridge.r, px = ridge.x + Math.cos(a) * d * 1.2, pz = ridge.z + Math.sin(a) * d * 0.9; if (!onRoad(px, pz, 3) && px < b.maxX - 2 && Math.hypot(px - ridge.x, pz - ridge.z) > 7) mountain(px, pz, rr(0.7, 1.4), true); }
-  for (let i = 0; i < 40; i++) { const px = rr(40, b.maxX - 2), pz = rr(b.minZ + 2, b.maxZ - 2); if (!onRoad(px, pz) && !inTown(px, pz)) rock(px, pz, rr(0.6, 1.2)); }
+  const bushStamp = (px, pz, k, berries) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), r = A * 0.75 * Math.max(0.6, Math.min(1.4, k));
+    x.fillStyle = 'rgba(0,0,0,0.25)'; x.beginPath(); x.ellipse(X + r * 0.3, Z + r * 0.2, r, r * 0.45, 0, 0, 7); x.fill();
+    x.fillStyle = '#24401c'; x.beginPath(); x.arc(X, Z - r * 0.4, r, 0, 7); x.fill(); x.fillStyle = '#3a5e2a'; x.beginPath(); x.arc(X - r * 0.25, Z - r * 0.6, r * 0.55, 0, 7); x.fill();
+    if (berries) { x.fillStyle = '#b02a2a'; for (const [dx, dz] of [[-0.3, -0.5], [0.35, -0.3], [0.05, -0.9]]) { x.beginPath(); x.arc(X + dx * r, Z + dz * r, A * 0.16, 0, 7); x.fill(); } } } });
+  const stump = (px, pz) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), r = A * 0.45; x.fillStyle = '#4a3220'; x.beginPath(); x.ellipse(X, Z, r * 1.1, r * 0.8, 0, 0, 7); x.fill(); x.fillStyle = '#a07a4a'; x.beginPath(); x.ellipse(X, Z - r * 0.2, r * 0.75, r * 0.5, 0, 0, 7); x.fill(); } });
+  const log = (px, pz, a) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), l = A * 1.6; x.lineCap = 'round'; x.strokeStyle = '#3a2818'; x.lineWidth = A * 0.7; x.beginPath(); x.moveTo(X - Math.cos(a) * l, Z - Math.sin(a) * l); x.lineTo(X + Math.cos(a) * l, Z + Math.sin(a) * l); x.stroke();
+    x.strokeStyle = '#6a4a2a'; x.lineWidth = A * 0.3; x.beginPath(); x.moveTo(X - Math.cos(a) * l, Z - Math.sin(a) * l - A * 0.1); x.lineTo(X + Math.cos(a) * l, Z + Math.sin(a) * l - A * 0.1); x.stroke(); } });
+  const tent = (px, pz) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz);
+    x.fillStyle = 'rgba(0,0,0,0.3)'; x.beginPath(); x.ellipse(X + A * 0.4, Z + A * 0.6, A * 1.5, A * 0.6, 0, 0, 7); x.fill();
+    x.fillStyle = '#d8c8a0'; x.beginPath(); x.moveTo(X - A * 1.4, Z + A * 0.6); x.lineTo(X, Z - A * 1.3); x.lineTo(X + A * 1.4, Z + A * 0.6); x.closePath(); x.fill();
+    x.fillStyle = '#a8946c'; x.beginPath(); x.moveTo(X, Z - A * 1.3); x.lineTo(X + A * 1.4, Z + A * 0.6); x.lineTo(X + A * 0.2, Z + A * 0.6); x.closePath(); x.fill(); } });
+  const fire = (px, pz) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), g = x.createRadialGradient(X, Z, 0, X, Z, A * 2.4); g.addColorStop(0, 'rgba(255,190,80,0.95)'); g.addColorStop(0.35, 'rgba(240,100,30,0.6)'); g.addColorStop(1, 'rgba(240,100,30,0)'); x.fillStyle = g; x.beginPath(); x.arc(X, Z, A * 2.4, 0, 7); x.fill(); } });
+  const goods = (px, pz, k) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), r = A * 0.55 * k; x.fillStyle = '#3a2818'; x.fillRect(X - r - A * 0.1, Z - r - A * 0.1, r * 2 + A * 0.2, r * 2 + A * 0.2); x.fillStyle = '#8a6a40'; x.fillRect(X - r, Z - r, r * 2, r * 2); } });
+  const pillar = (px, pz, rad, col) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), r = A * rad; x.fillStyle = 'rgba(0,0,0,0.35)'; x.beginPath(); x.ellipse(X + r * 0.4, Z + r * 0.3, r * 1.1, r * 0.6, 0, 0, 7); x.fill(); x.fillStyle = col; x.beginPath(); x.arc(X, Z - r * 0.3, r, 0, 7); x.fill(); } });
+  const denStamp = (px, pz) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz); x.fillStyle = '#5a5246'; x.beginPath(); x.ellipse(X, Z, A * 2.2, A * 1.4, 0, Math.PI, 0); x.lineTo(X + A * 2.2, Z + A * 0.3); x.lineTo(X - A * 2.2, Z + A * 0.3); x.fill(); x.fillStyle = '#14100c'; x.beginPath(); x.ellipse(X, Z + A * 0.1, A * 0.9, A * 0.75, 0, Math.PI, 0); x.fill(); } });
+  const bones = (px, pz) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz); x.strokeStyle = '#d8d0bc'; x.lineCap = 'round'; x.lineWidth = A * 0.18; x.beginPath(); for (const [a, l] of [[0.3, 0.9], [-0.5, 0.7], [1.6, 0.6]]) { x.moveTo(X, Z); x.lineTo(X + Math.cos(a) * l * A, Z + Math.sin(a) * l * A); } x.stroke(); } });
+  // the farm's fences (posts and two rails; the broken ones gapped), scarecrows, jetties, the rowboat, the ford, the bridge
+  const fenceStamp = pr => stamps.push({ z: pr.z, f: () => { const along = pr.w >= pr.d, L = (along ? pr.w : pr.d) * A, [X, Z] = P(pr.x, pr.z), ux = along ? 1 : 0, uz = along ? 0 : 1;
+    x.strokeStyle = '#6a4a2a'; x.lineWidth = A * 0.22; x.setLineDash(pr.broken ? [A * 0.9, A * 0.8] : []); x.beginPath(); x.moveTo(X - ux * L / 2, Z - uz * L / 2); x.lineTo(X + ux * L / 2, Z + uz * L / 2); x.stroke(); x.setLineDash([]);
+    x.fillStyle = '#3a2818'; for (let t = -L / 2; t <= L / 2 + 0.01; t += A * 2.2) x.fillRect(X + ux * t - A * 0.18, Z + uz * t - A * 0.18, A * 0.36, A * 0.36); } });
+  const scarecrow = (px, pz) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz); x.strokeStyle = '#4a3220'; x.lineWidth = A * 0.2; x.beginPath(); x.moveTo(X, Z + A * 0.6); x.lineTo(X, Z - A * 1.4); x.moveTo(X - A * 0.8, Z - A * 0.8); x.lineTo(X + A * 0.8, Z - A * 0.8); x.stroke();
+    x.fillStyle = '#c8a860'; x.beginPath(); x.arc(X, Z - A * 1.4, A * 0.35, 0, 7); x.fill(); } });
+  const planks = pr => stamps.push({ z: pr.z - 50, f: () => { const [X, Z] = P(pr.x, pr.z), w = pr.w * A, d = pr.d * A; x.fillStyle = '#3a2818'; x.fillRect(X - w / 2 - A * 0.1, Z - d / 2 - A * 0.1, w + A * 0.2, d + A * 0.2); x.fillStyle = '#8a6a40'; x.fillRect(X - w / 2, Z - d / 2, w, d);
+    x.strokeStyle = '#5a4026'; x.lineWidth = A * 0.06; x.beginPath(); if (pr.d >= pr.w) for (let t = -d / 2; t < d / 2; t += A * 0.5) { x.moveTo(X - w / 2, Z + t); x.lineTo(X + w / 2, Z + t); } else for (let t = -w / 2; t < w / 2; t += A * 0.5) { x.moveTo(X + t, Z - d / 2); x.lineTo(X + t, Z + d / 2); } x.stroke(); } });
+  const boatStamp = pr => stamps.push({ z: pr.z, f: () => { const [X, Z] = P(pr.x, pr.z); x.save(); x.translate(X, Z); x.rotate(-(pr.rot || 0)); x.fillStyle = '#3a2818'; x.beginPath(); x.ellipse(0, 0, A * 0.75, A * 1.8, 0, 0, 7); x.fill();
+    x.fillStyle = '#7a5a36'; x.beginPath(); x.ellipse(0, 0, A * 0.55, A * 1.55, 0, 0, 7); x.fill(); x.fillStyle = '#5a4026'; x.fillRect(-A * 0.55, -A * 0.12, A * 1.1, A * 0.24); x.restore(); } });
+  const ford = pr => stamps.push({ z: pr.z - 50, f: () => { const [X, Z] = P(pr.x, pr.z); x.fillStyle = '#a8a294'; for (let k = 0; k < 6; k++) { const t = (-pr.d / 2 + 0.35 + k * (pr.d - 0.7) / 5) * A; x.beginPath(); x.ellipse(X + (k % 2 ? 0.15 : -0.15) * A, Z + t, A * 0.38, A * 0.28, 0, 0, 7); x.fill(); } } });
+  const bridge = pr => stamps.push({ z: pr.z - 50, f: () => { const [X, Z] = P(pr.x, pr.z), L = pr.w * A, Wd = (pr.d - 0.5) * A;   // (the deck runs along x, parapets on both sides)
+    x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(X - L / 2 + A * 0.2, Z - Wd / 2 + A * 0.3, L, Wd + A * 0.4); x.fillStyle = '#9a9484'; x.fillRect(X - L / 2, Z - Wd / 2, L, Wd);
+    x.fillStyle = '#6e6a5e'; x.fillRect(X - L / 2, Z - Wd / 2 - A * 0.3, L, A * 0.4); x.fillRect(X - L / 2, Z + Wd / 2 - A * 0.1, L, A * 0.4);
+    x.strokeStyle = '#7e7a6c'; x.lineWidth = A * 0.05; x.beginPath(); for (let t = -L / 2 + A * 0.6; t < L / 2; t += A * 0.6) { x.moveTo(X + t, Z - Wd / 2); x.lineTo(X + t, Z + Wd / 2); } x.stroke(); } });
+  // the ruins (town.json "ruin": the graveyard, the old watchtower, cairns, standing stones), drawn to their size and turn
+  const ruin = pr => stamps.push({ z: pr.z, f: () => { const [X, Z] = P(pr.x, pr.z), k = pr.kind; x.save(); x.translate(X, Z); x.rotate(pr.rot || 0);
+    const stone = (w, d, top = '#a8a294', side = '#5e5a50') => { x.fillStyle = side; x.fillRect(-w / 2 * A, -d / 2 * A + A * 0.15, w * A, d * A); x.fillStyle = top; x.fillRect(-w / 2 * A, -d / 2 * A, w * A, d * A); };
+    if (k === 'grave') { x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(-A * 0.5, A * 0.1, A * 1.2, A * 1.6); x.fillStyle = '#4a3a26'; x.fillRect(-A * 0.4, A * 0.1, A * 0.8, A * 1.5);   // a headstone (exaggerated, to read at the map's scale) and its mound
+      x.fillStyle = '#b4ae9e'; x.beginPath(); x.moveTo(-A * 0.55, A * 0.2); x.lineTo(-A * 0.55, -A * 0.5); x.arc(0, -A * 0.5, A * 0.55, Math.PI, 0); x.lineTo(A * 0.55, A * 0.2); x.closePath(); x.fill();
+      x.strokeStyle = '#5e5a50'; x.lineWidth = A * 0.12; x.beginPath(); x.moveTo(0, -A * 0.75); x.lineTo(0, -A * 0.05); x.moveTo(-A * 0.25, -A * 0.5); x.lineTo(A * 0.25, -A * 0.5); x.stroke(); }
+    else if (k === 'tomb') { stone(pr.w, pr.d, '#9a9484', '#4e4a40'); x.strokeStyle = '#4e4a40'; x.lineWidth = A * 0.25; x.beginPath(); x.moveTo(0, -pr.d * A * 0.35); x.lineTo(0, pr.d * A * 0.35); x.moveTo(-pr.w * A * 0.22, -pr.d * A * 0.1); x.lineTo(pr.w * A * 0.22, -pr.d * A * 0.1); x.stroke(); }
+    else if (k === 'wall' || k === 'fallen' || k === 'altar') stone(Math.max(pr.w || 1, 0.6), Math.max(pr.d || 1, 0.6));
+    else if (k === 'tower' || k === 'well' || k === 'millstone' || k === 'wheel') { const r = Math.max(pr.r || (pr.w || 2) / 2, 0.8) * A; x.fillStyle = '#5e5a50'; x.beginPath(); x.arc(0, A * 0.15, r, 0, 7); x.fill(); x.fillStyle = '#a8a294'; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); x.fillStyle = k === 'well' ? '#1f4a50' : '#3a342a'; x.beginPath(); x.arc(0, 0, r * 0.55, 0, 7); x.fill(); }
+    else if (k === 'charred') { x.fillStyle = '#1c1610'; x.fillRect(-(pr.w || 1.5) / 2 * A, -(pr.d || 1.5) / 2 * A, (pr.w || 1.5) * A, (pr.d || 1.5) * A); }
+    else if (k === 'spears' || k === 'banner') { x.strokeStyle = '#3a2818'; x.lineWidth = A * 0.18; x.beginPath(); x.moveTo(0, A * 0.4); x.lineTo(0, -A * 1.8); x.stroke(); if (k === 'banner') { x.fillStyle = '#8a1e18'; x.fillRect(A * 0.05, -A * 1.8, A * 0.8, A * 0.9); } }
+    else { x.fillStyle = '#8e8a7e'; for (const [dx, dz, r] of [[0, 0, 0.55], [-0.35, 0.3, 0.4], [0.4, 0.25, 0.35]]) { x.beginPath(); x.arc(dx * A, dz * A, r * A, 0, 7); x.fill(); } }   // a cairn, a pillar
+    x.restore(); } });
   // the lake, the pond and the bog (9 Dec 2026): a muddy rim, the water darker towards the middle, a few reeds round it
   const WATERS = PROPS.filter(p => p.zone === 'town' && p.type === 'water');
   for (const w of WATERS) { if (w.pts) {   // a stream: its course, a muddy bank under it (9 Dec 2026)
@@ -172,24 +194,36 @@ function paintTown(c, b) {
     shape(1, 0); x.fillStyle = bog ? '#1a2014' : '#1f4a50'; x.fill(); shape(0.6, 0); x.fillStyle = bog ? '#10140c' : '#153a42'; x.fill();
     if (!bog) { x.strokeStyle = 'rgba(200,230,230,0.25)'; x.lineWidth = A * 0.25; for (let i = 0; i < 3; i++) { const [X, Z] = P(w.x + rr(-0.25, 0.25) * w.w, w.z + rr(-0.25, 0.25) * w.d); x.beginPath(); x.moveTo(X - A, Z); x.lineTo(X + A, Z); x.stroke(); } } }
   const wet = (px, pz, m) => WATERS.some(w => inWater(w, px, pz, m));
-  // the forest: a jittered grid of trees everywhere except roads, the town, the water and the clearings
-  const clearR = { meadow: 0.75, copse: 0.35, wolfwood: 0.3, road: 0.75, hollow: 0.55, ridge: 0.5, warcamp: 1.0, fields: 1.0, hills: 0.45, glade: 0.45, den: 0.7 };
-  for (let gz = b.minZ - 1; gz < b.maxZ + 2; gz += 2.7) for (let gx = QUAY_X + 1; gx < b.maxX + 2; gx += 2.7) {
-    const px = gx + rr(-1.1, 1.1), pz = gz + rr(-1.1, 1.1);
-    if (inTown(px, pz) || onRoad(px, pz, 1.6) || wet(px, pz, 2.5)) continue;
-    if (REGIONS.some(r => near(px, pz, r, clearR[r.id] ?? 0.5))) continue;
-    if (ENEMY_SPAWNS.some(e => Math.hypot(px - e.x, pz - e.z) < 2.2)) continue;
-    if (rnd() < 0.12) continue;
-    const s = rr(0.8, 1.2);
-    if (near(px, pz, ridge, 1.5)) conifer(px, pz, s, 'snow');
-    else if (near(px, pz, hollow, 1.3)) rnd() < 0.5 ? deadTree(px, pz, s) : conifer(px, pz, s, 'teal');
-    else if (near(px, pz, glade, 1.5)) rnd() < 0.7 ? leafy(px, pz, s, rnd() < 0.5 ? 'burnt' : 'autumn') : deadTree(px, pz, s);
-    else if (near(px, pz, fields, 1.6)) leafy(px, pz, s, rnd() < 0.6 ? 'autumn' : 'olive');
-    else if (near(px, pz, region('wolfwood'), 1.4)) rnd() < 0.7 ? conifer(px, pz, s, 'teal') : leafy(px, pz, s);
-    else if (pz < -40 || pz > 40 || px > 100) rnd() < 0.62 ? conifer(px, pz, s) : leafy(px, pz, s, rnd() < 0.3 ? 'olive' : undefined);
-    else rnd() < 0.45 ? conifer(px, pz, s) : leafy(px, pz, s, rnd() < 0.35 ? 'olive' : undefined);
-  }
-  for (let i = 0; i < 9; i++) { const a = rr(0, 6.28), d = rr(0, 0.7) * hollow.r; if (!wet(hollow.x + Math.cos(a) * d, hollow.z + Math.sin(a) * d, 1)) deadTree(hollow.x + Math.cos(a) * d, hollow.z + Math.sin(a) * d, rr(0.7, 1.1)); }
+  // what the 3D build put in the wilds (MAP_MARKS, src/render/world.js): every tree by its species, the bushes, the groves
+  // of ancient trees, the mossy rocks, boulders, stumps and fallen trunks. The town's own trees are drawn with the town.
+  const wild = (px, pz) => !inTown(px, pz) && px > b.minX - 1 && px < b.maxX + 1 && pz > b.minZ - 1 && pz < b.maxZ + 1;
+  const sz = k => Math.max(0.75, Math.min(1.5, k * 0.85));
+  for (const [px, pz, sp, k] of MAP_MARKS.trees) if (wild(px, pz)) {
+    if (sp === 'pine' || sp === 'cypress') conifer(px, pz, sz(k)); else leafy(px, pz, sz(k), sp === 'birch' ? 'olive' : undefined); }
+  for (const [px, pz, k] of MAP_MARKS.groves) if (wild(px, pz)) leafy(px, pz, 1.9 * k, 'ancient');
+  for (const [px, pz, k] of MAP_MARKS.bushes) if (wild(px, pz)) bushStamp(px, pz, k);
+  for (const [px, pz, kind, k] of MAP_MARKS.stones) if (wild(px, pz)) kind === 'stump' ? stump(px, pz) : kind === 'trunk' ? log(px, pz, rr(0, 3.14)) : rock(px, pz, kind === 'boulder' ? 1.2 : Math.max(0.45, Math.min(1, k)));
+  // the props of town.json outside the walls: scanned rocks and rock faces, stumps, trunks; the landmark trees; tents,
+  // fires, carts and stores; wayshrines, milestones, signs; the ruins (the graveyard's headstones and tomb, walls, pillars,
+  // cairns, the old tower)
+  for (const pr of PROPS) { if (pr.zone !== 'town' || !wild(pr.x, pr.z)) continue; const t = pr.type, m = pr.m || '';
+    if (t === 'ph') { if (/boulder|rock_face|rock_moss/.test(m)) rock(pr.x, pr.z, Math.max(0.5, Math.min(1.8, (pr.r || 0.8) * 0.9))); else if (/stump/.test(m)) stump(pr.x, pr.z); else if (/trunk|branches/.test(m)) log(pr.x, pr.z, pr.rot || 0); else if (/statue/.test(m)) pillar(pr.x, pr.z, 0.5, '#9a968a'); continue; }
+    if (t === 'rock') rock(pr.x, pr.z, Math.max(0.6, Math.min(1.8, (pr.r || 1) * 0.9)));
+    else if (t === 'bigtree') pr.kind === 'oak' ? leafy(pr.x, pr.z, 2.2) : deadTree(pr.x, pr.z, 1.5);
+    else if (t === 'tent') tent(pr.x, pr.z); else if (t === 'campfire') fire(pr.x, pr.z);
+    else if (t === 'cart' || t === 'logpile' || t === 'barrel' || t === 'crate' || t === 'hay' || t === 'sawhorse' || t === 'trough') goods(pr.x, pr.z, t === 'cart' || t === 'logpile' ? 1.3 : 0.6);
+    else if (t === 'wayshrine' || t === 'milestone' || t === 'sign' || t === 'lamp') pillar(pr.x, pr.z, t === 'wayshrine' ? 0.6 : 0.35, t === 'wayshrine' ? '#b8b0a0' : '#8a7a60');
+    else if (t === 'gibbet') deadTree(pr.x, pr.z, 1.1);
+    else if (t === 'ruin') ruin(pr);
+    else if (t === 'well') ruin({ ...pr, kind: 'well' });
+    else if (t === 'fence') fenceStamp(pr); else if (t === 'scarecrow') scarecrow(pr.x, pr.z);
+    else if (t === 'jetty') planks(pr); else if (t === 'boat') boatStamp(pr);
+    else if (t === 'ford') ford(pr); else if (t === 'bridge') bridge(pr); }
+  for (const [px, pz, r] of MAP_MARKS.coast) rock(px, pz, Math.max(0.8, Math.min(1.8, r * 0.7)));   // the harbour's rocks
+  for (const d of DECOR) { if (!wild(d.x, d.z)) continue; const t = d.type;
+    if (t === 'claw_tree') deadTree(d.x, d.z, 1.2); else if (t === 'fallen_log') log(d.x, d.z, d.rot || 0); else if (t === 'tent') tent(d.x, d.z); else if (t === 'campfire') fire(d.x, d.z);
+    else if (t === 'wolf_den') denStamp(d.x, d.z); else if (t === 'berry_bush') bushStamp(d.x, d.z, 1, true); else if (t === 'deer_carcass' || t === 'skeleton_remains') bones(d.x, d.z);
+    else goods(d.x, d.z, t === 'wagon' || t === 'cart' ? 1.3 : 0.6); }
   stamps.sort((p, q) => p.z - q.z).forEach(s => s.f());
 
   // ---- the town
