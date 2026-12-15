@@ -31,7 +31,7 @@ export function createSocial({ send, getSocial }) {
     let h = `<form class="so-inv"><input name="n" maxlength="20" placeholder="Add a friend: their character's name" autocomplete="off"><button class="so-btn">Add</button></form>`;
     h += L.length ? `<p class="so-foot">${on} of ${L.length} online</p><div class="so-list">${L.map(f => `<div class="so-mem${f.on ? '' : ' away'}">
         <b>${esc(f.name)}</b><span class="so-sub">${f.on ? `${CLS[f.cls] || ''} · level ${f.lv} · ${f.ch === S.myCh ? 'in your channel' : `channel ${f.ch}`}` : `offline${f.lv ? ` · last seen as a level ${f.lv} ${(CLS[f.cls] || '').toLowerCase()}` : ''}`}</span>
-        <span class="so-acts">${f.on && f.ch !== S.myCh ? `<button class="so-btn sm" data-fjoin="${esc(f.user)}" title="Go to their channel">Join</button>` : ''}${f.on && !(S.party?.members || []).some(m => m.name === f.name) ? `<button class="so-btn sm" data-finv="${esc(f.name)}" title="Invite to your party">Invite</button>` : ''}<button class="so-btn sm" data-fdel="${esc(f.user)}" data-fname="${esc(f.name)}" title="Remove from your friends">${sure?.user === f.user && performance.now() < sure.until ? 'Remove?' : '\u2715'}</button></span></div>`).join('')}</div>`
+        <span class="so-acts">${f.on && f.ch !== S.myCh ? `<button class="so-btn sm" data-fjoin="${esc(f.user)}" title="Go to their channel">Join</button>` : ''}${f.on && !(S.party?.members || []).some(m => m.name === f.name) ? `<button class="so-btn sm" data-finv="${esc(f.name)}" title="Invite to your party">Invite</button>` : ''}${f.on ? `<button class="so-btn sm" data-fmsg="${esc(f.name)}" title="Send a private message">Message</button>` : ''}<button class="so-btn sm" data-fdel="${esc(f.user)}" data-fname="${esc(f.name)}" title="Remove from your friends">${sure?.user === f.user && performance.now() < sure.until ? 'Remove?' : '\u2715'}</button></span></div>`).join('')}</div>`
       : '<p class="so-foot">No friends yet. Add someone who is online by their character\'s name; they accept, and you each keep the other on your list.</p>';
     return h;
   }
@@ -57,6 +57,7 @@ export function createSocial({ send, getSocial }) {
       body.querySelectorAll('[data-lead]').forEach(b => b.onclick = () => send({ t: 'party', op: 'lead', id: b.dataset.lead }));
       body.querySelector('[data-leave]')?.addEventListener('click', () => send({ t: 'party', op: 'leave' }));
       body.querySelectorAll('[data-fjoin]').forEach(b => b.onclick = () => send({ t: 'friend', op: 'join', user: b.dataset.fjoin }));
+      body.querySelectorAll('[data-fmsg]').forEach(b => b.onclick = () => dispatchEvent(new CustomEvent('rh-whisper', { detail: { id: null, name: b.dataset.fmsg } })));   // (src/main.js opens the chat line to them)
       body.querySelectorAll('[data-finv]').forEach(b => b.onclick = () => send({ t: 'party', op: 'invite', name: b.dataset.finv }));
       body.querySelectorAll('[data-fdel]').forEach(b => b.onclick = () => { const u = b.dataset.fdel; if (sure?.user === u && performance.now() < sure.until) { sure = null; send({ t: 'friend', op: 'remove', user: u }); } else { sure = { user: u, until: performance.now() + 4000 }; b.textContent = 'Remove?'; } });
       const f = body.querySelector('.so-inv'); if (f) { const inp = f.querySelector('input'); inp.value = typed; inp.oninput = () => { typed = inp.value; };
@@ -103,7 +104,7 @@ export function createPartyUI({ send, viewOf, myId }) {
 // The bar at the top of the screen for a player you clicked (15 Dec 2026, the user: click a player for options at the
 // top of the screen): their name, level and class, and Invite to party, Add friend and Trade. It stays until closed, or
 // until they're out of sight (far away, another zone, gone).
-export function createPlayerBar({ send, viewOf, getSocial }) {
+export function createPlayerBar({ send, message, viewOf, getSocial }) {
   const bar = document.createElement('div'); bar.id = 'pbar'; document.body.appendChild(bar);
   let id = null, key = '';
   const hide = () => { id = null; key = ''; bar.classList.remove('on'); };
@@ -115,10 +116,10 @@ export function createPlayerBar({ send, viewOf, getSocial }) {
     bar.innerHTML = `<div class="pb-who"><b>${esc(d.n)}</b><small>level ${d.lv} ${CLS[d.cls] || ''}</small></div>
       <div class="pb-acts">${inParty ? '<span class="pb-tag">In your party</span>' : lead ? '<button data-a="party">Invite to party</button>' : ''}
       ${friend ? '<span class="pb-tag">Friend</span>' : S.friends ? '<button data-a="friend">Add friend</button>' : '<button data-a="friend" title="Friends are kept on an account">Add friend</button>'}
-      <button data-a="trade">Trade</button></div><button class="pb-x" title="Close">\u00d7</button>`;
+      <button data-a="msg">Message</button><button data-a="trade">Trade</button></div><button class="pb-x" title="Close">\u00d7</button>`;
     bar.querySelector('.pb-x').onclick = hide;
     bar.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a;
-      if (a === 'party') send({ t: 'party', op: 'invite', id }); else if (a === 'friend') send({ t: 'friend', op: 'add', name: d.n }); else send({ t: 'trade', op: 'ask', id }); });
+      if (a === 'party') send({ t: 'party', op: 'invite', id }); else if (a === 'friend') send({ t: 'friend', op: 'add', name: d.n }); else if (a === 'msg') message({ id, name: d.n }); else send({ t: 'trade', op: 'ask', id }); });
   }
   return {
     show(pid) { id = pid; key = ''; bar.classList.add('on'); draw(); },

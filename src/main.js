@@ -689,12 +689,16 @@ function onServerMsg(m) {
   else if (m.t === 'friends') { myFriends = m.list; dispatchEvent(new CustomEvent('rh-channels')); }   // server/friends.js
   else if (m.t === 'freq') { partyUI.invite(m, 'friend'); snd.ui('click', { gain: 0.6, rate: 1.2 }); }
   else if (m.t === 'fnote') { log(esc(m.msg), 'sys party'); notice(m.msg); }
+  else if (m.t === 'whisper') {   // a private message, to you ([From X]) or the copy of yours ([To X]); /r answers the last one to you
+    const inn = m.dir === 'in'; if (inn) { lastWhisper = { id: m.id, name: m.name }; snd.ui('click', { gain: 0.5, rate: 1.9 }); }
+    log(`<b class="wh">[${inn ? 'From' : 'To'} ${esc(m.name)}]</b> ${esc(m.text)}`, 'chat whisper'); }
+  else if (m.t === 'wnote') notice(m.msg);
   else if (m.t === 'pchat') { log(`<b class="${m.id === myId ? 'me' : ''}">[Party] ${esc(m.from)}:</b> ${esc(m.text)}`, 'chat pchat'); if (m.id !== myId) snd.ui('click', { gain: 0.35, rate: 1.6 }); }
 }
-let myParty = null, myFriends = null;
+let myParty = null, myFriends = null, lastWhisper = null;   // lastWhisper: who /r answers
 // the party frames (top left) and an invitation's Accept / Decline (src/ui/social.js)
 const partyUI = createPartyUI({ send: m => net?.send(m), viewOf: id => ents.get(id), myId: () => myId });
-const playerBar = createPlayerBar({ send: m => net?.send(m), viewOf: id => { const v = ents.get(id); return v && v.zone === myZone ? v : null; }, getSocial: () => ({ party: myParty, myId, friends: myFriends }) });
+const playerBar = createPlayerBar({ send: m => net?.send(m), message: t => chatUI.openTo(t), viewOf: id => { const v = ents.get(id); return v && v.zone === myZone ? v : null; }, getSocial: () => ({ party: myParty, myId, friends: myFriends }) });
 function onSnap(s) {
   online = s.online;
   if (s.ch) { myCh = s.ch; if (chSwitching) { chSwitching = false; loadScreen.hide(); } }
@@ -841,7 +845,14 @@ addEventListener('keydown', e => {
   if (!e.repeat && 'ikcpjmIKCPJM'.includes(e.key) && e.key.length === 1 && net && document.activeElement?.tagName !== 'INPUT') snd.ui('page');
   const chat = $('chatin');
   if (document.activeElement === chat) {
-    if (e.key === 'Enter') { const t = chat.value.trim(), pc = /^\/p(?:arty)?\s+(.+)/i.exec(t); if (pc) net?.send({ t: 'pchat', text: pc[1] }); else if (t) net?.send({ t: 'chat', text: t }); chatUI.close(); }   // "/p words": party chat
+    if (e.key === 'Enter') { const t = chat.value.trim(), to = chatUI.target(), pc = /^\/p(?:arty)?\s+(.+)/i.exec(t), wc = /^\/(?:w|whisper|msg|tell)\s+(.+)/i.exec(t), rc = /^\/r(?:eply)?\s+(.+)/i.exec(t);
+      if (!t) {}
+      else if (to) net?.send({ t: 'whisper', id: to.id, name: to.name, text: t });   // the line opened by Message: to that player only
+      else if (pc) net?.send({ t: 'pchat', text: pc[1] });   // "/p words": party chat
+      else if (wc) net?.send({ t: 'whisper', line: wc[1] });   // "/w Name words": a private message (server/whispers.js)
+      else if (rc) { if (lastWhisper) net?.send({ t: 'whisper', id: lastWhisper.id, name: lastWhisper.name, text: rc[1] }); else notice('Nobody has sent you a private message yet'); }   // "/r words": answer the last one
+      else net?.send({ t: 'chat', text: t });
+      chatUI.close(); }
     else if (e.key === 'Escape') chatUI.close();
     return;
   }
@@ -940,6 +951,7 @@ const worldMap = createWorldMap({
 });
 { const o = worldMap.open, t = worldMap.toggle; worldMap.open = () => { o(); tut('map'); }; worldMap.toggle = () => { t(); if (worldMap.isOpen()) tut('map'); }; }   // opening it counts for the tutorial
 mmc.style.pointerEvents = 'auto'; mmc.style.cursor = 'pointer'; mmc.title = 'Open the map (M)'; mmc.addEventListener('click', () => worldMap.open());
+addEventListener('rh-whisper', e => chatUI.openTo(e.detail));   // Message on a friend in the Social window
 // the quest journal (J): opens from the key, the quest tracker under the minimap, or the Quests button on the HUD
 { const tr = $('quest'); tr.style.pointerEvents = 'auto'; tr.style.cursor = 'pointer'; tr.title = 'Open the quest journal (J)'; tr.addEventListener('click', () => journal.open());
   const menu = document.querySelector('.hb-menu'), old = document.querySelector('.gmenu');

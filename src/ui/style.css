@@ -1926,3 +1926,7 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 .trw .tr-foot button { min-width: 120px; padding: 7px 16px; background: linear-gradient(#3a2e1a, #1e170d); border: 1px solid #6a5430; color: var(--gold2); font: 16px var(--font); cursor: pointer; }
 .trw .tr-foot button:disabled { opacity: 0.5; cursor: default; } .trw .tr-foot .tr-ok:not(:disabled):hover { border-color: #8fd07a; color: #e0ffd0; }
 .cw .cell.intrade { opacity: 0.4; outline: 1px dashed #8fd07a; outline-offset: -3px; }
+/* private messages (15 Dec 2026; server/whispers.js): pink in the log, "To Name:" in front of the chat line */
+#chatlog .whisper, .theme-dark #chatlog .whisper { color: #f0a8e0; } #chatlog .whisper b.wh, .theme-dark #chatlog .whisper b.wh { color: #e878d0; font-weight: 600; }
+#chatto { position: fixed; left: 24px; bottom: 166px; display: none; color: #e878d0; font: 600 14px var(--font); z-index: 61; pointer-events: none; }
+body:not(.chat-open) #chatto { display: none !important; }

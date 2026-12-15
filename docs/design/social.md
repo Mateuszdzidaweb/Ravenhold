@@ -45,8 +45,25 @@ The user (14 Dec 2026): "channels of 32 players… friends and party groups shou
 - **A bar at the top of the screen** (`createPlayerBar`, `src/ui/social.js`) appears when you click another player who isn't a PvP foe (a foe is attacked, as before). It shows their name, level and class, and these actions:
   - **Invite to party:** only shown when you can invite (no party yet, or you lead it); "In your party" otherwise.
   - **Add friend:** sends a friend request. It shows "Friend" if they're already on your list, and guests are told friends need an account.
+  - **Message:** a private message (below).
   - **Trade.**
 - **It stays** until you close it (×) or the player is out of sight: far away, in another zone, or gone.
+
+## Private messages (15 Dec 2026)
+The user: "add another option when click at the player, message and this should be a private message." The server part is `server/whispers.js`, alongside party chat, so a message reaches the player in any channel.
+- **Sending:**
+  - **Message** in the player bar, or on an online friend in the Social window's Friends tab, opens the chat line with "To Name:" in front (pink). What you type goes to that player only, by their id, so it's the right one even when two players share a name. After sending, the chat line goes back to talking to everyone.
+  - **/w Name message** (also /whisper, /msg, /tell) in the chat line. Names can have spaces, so the longest name of a player online that the line starts with is who it's for, in any case.
+  - **/r message** answers the last player who sent you one.
+  - The chat line's hint shows these: "/w Name: private · /r: reply · /p: party".
+- **Seeing them:** both players get a pink line in the log, "[From Alda] …" for the one it's for and "[To Bren Ash] …" for the sender. They show under All and Chat, never over anyone's head, and the one it's for hears a soft click.
+- **When it can't be sent:**
+  - Not online: "Bren is not online". If they came back with a new id, their name finds them when only one player online has it.
+  - Unknown name: "Nobody online is called "X"".
+  - Two players with that name: "2 players are called X: click the one you mean and choose Message".
+  - Yourself, an empty message, or more than 6 in 5 s (`WHISPER`).
+- **Limits:** up to 200 characters, cleaned like the world chat (no control characters, zero-width marks or bidi overrides). They aren't saved anywhere, and the server doesn't log them.
+- **Tested** (`$P/whui.mjs`, three players in the test browser, two of them called "Bren Ash"; 11 checks): Message in the bar opens "To Bren Ash:"; only the Bren clicked gets it; the sender sees "[To …]"; the line goes back to everyone after sending; /r; /w finding two of a name; /w with an unknown name; /w in any case; nothing private in the public chat. No script errors.
 
 ## Trading (15 Dec 2026)
 The user: "trade… it will open a window which will be in half and those 2 players can exchange items." The trade itself is in `shared/sim/trade.js` and the window is `renderTrade` in `src/ui/game-ui.js`.
