@@ -23,6 +23,7 @@ import { QuestsPart } from './sim/quests.js';
 import { BountyPart } from './sim/bounty.js';
 import { EnemySkillsPart } from './sim/enemy-skills.js';
 import { PartyPart } from './sim/party.js';
+import { TradePart } from './sim/trade.js';
 export { TICK, INV_SIZE, SAVE_VERSION, BAR_KEYS, SKILLS, ENEMY, CHAT } from './sim/common.js';
 
 export class Sim {
@@ -88,6 +89,7 @@ export class Sim {
     if (m.t === 'dev' && this.dev) {   // testing only: the server must be started with RAVENHOLD_DEV=1
       try { return this.devCmd(p, m); } catch (err) { this.events.push({ e: 'deny', id: p.id, msg: `Test command failed: ${err.message}` }); return; } }   // a bad test command (a typo, a potion as an item base) mustn't take the server down
     if (m.t === 'inv') return this.invOp(p, m);
+    if (m.t === 'trade') return this.tradeOp(p, m);   // trading with another player (shared/sim/trade.js)
     if (m.t === 'book') return this.readBook(p, m.s);   // a skill book (shared/books.js)
     if (m.t === 'gem') return this.gemOp(p, m);   // sockets and skill gems (shared/gems.js, shared/sim/items.js)
     if (m.t === 'learn') return this.learn(p, m.s);
@@ -151,6 +153,7 @@ export class Sim {
 
   tick(dt = TICK) {
     this.time += dt;
+    this.tradeTick();   // open trades: ended when the two part (shared/sim/trade.js)
     // who creatures can go for (players and escorts), gathered once a tick instead of every creature searching everything
     const tg = this.targets ||= []; tg.length = 0; for (const e of this.ents.values()) if ((e.kind === 'player' || e.kind === 'escort') && e.hp > 0) tg.push(e);
     for (const e of this.ents.values()) {
@@ -442,6 +445,7 @@ export class Sim {
       ...(p.hotHp?.left > 0 && { hpp: Math.round(p.hotHp.left) }), ...(p.hotMp?.left > 0 && { mpp: Math.round(p.hotMp.left) }), ptier: p.ptier };   // hpp/mpp: what potions are still restoring
     const D = p.dg && this.dungeons.get(p.dg); me.dg = D ? { k: D.killed, n: D.total, ph: D.phase, dk: D.key, ...(D.home && { ho: [D.home.x, D.home.z] }), ...(D.ob && { br: D.ob.br, open: Object.keys(D.ob.open), ru: D.ob.runes, mini: D.ob.minis }), ...(D.boss?.bs?.phase && D.boss.hp > 0 && { bp: D.boss.bs.phase, ba: D.boss.armour ? 1 : 0 }) } : null;   // the cave's objective, for the tracker
     const st = this.stashOf(p); if (st && p.stashSent !== st.ver) { p.stashSent = st.ver; me.stash = st.tabs; }   // the whole stash, when it has changed
+    this.tradeView(p, me);   // an open trade, a trade request
     const bounty = this.bountyBoard(p), hunt = this.huntPos(p); if (hunt) me.hunt = hunt;   // the board (new contracts at dawn) and where your hunted creature is
     if (p.dirty) {
       p.dirty = false;
@@ -453,7 +457,7 @@ export class Sim {
 }
 
 // the parts' methods onto the Sim (each part is a class only to hold its methods); a name in two places is an error
-for (const P of [CreaturesPart, DungeonsPart, PlayersPart, ItemsPart, CombatPart, QuestsPart, BountyPart, EnemySkillsPart, PartyPart]) for (const k of Object.getOwnPropertyNames(P.prototype)) {
+for (const P of [CreaturesPart, DungeonsPart, PlayersPart, ItemsPart, CombatPart, QuestsPart, BountyPart, EnemySkillsPart, PartyPart, TradePart]) for (const k of Object.getOwnPropertyNames(P.prototype)) {
   if (k === 'constructor') continue;
   if (Object.prototype.hasOwnProperty.call(Sim.prototype, k)) throw new Error('Sim: ' + k + ' is defined twice');
   Object.defineProperty(Sim.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));

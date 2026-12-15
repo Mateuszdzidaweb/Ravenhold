@@ -513,12 +513,14 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   const wSk = NEW_HUD ? win('w-skills', '', 'center') : win('w-skills', 'Skills', 'left');
   const wPa = NEW_HUD ? wSk : win('w-passives', 'Passive Tree', 'center');   // Dark fantasy: passives are a tab of the Skills window
   if (NEW_HUD) { wInv.classList.add('cw'); wSk.classList.add('skw'); }
-  const wSo = win('w-social', 'Social', 'left'); wSo.classList.add('sow');   // parties, friends, channels (src/ui/social.js)
+  const wSo = win('w-social', 'Social', 'left'); wSo.classList.add('sow');
+  const wTr = win('w-trade', 'Trade', 'left'); wTr.classList.add('trw');   // trading with another player (renderTrade)   // parties, friends, channels (src/ui/social.js)
   const social = createSocial({ send, getSocial });
   const key2win = { inv: wInv, skills: wSk, passives: wPa, social: wSo };
   addEventListener('rh-channels', () => { if (S.open.social) social.render(wSo.querySelector('.gwb')); });
   const SK = { tab: 'skills', viewCls: null };
   function close(id) {
+    if (id === 'w-trade') { if (S.trade) send({ t: 'trade', op: 'cancel' }); wTr.classList.remove('open'); hideTip(); return; }
     if (id === 'w-vendor') { S.vendor = null; wVen.classList.remove('open', 'fw-wide', 'smith-dk', 'stash-w'); wVen._wide = false; wInv.classList.remove('fw-hold'); return; }
     for (const k in key2win) if (key2win[k].id === id) { S.open[k] = false; key2win[k].classList.remove('open', 'pt-full'); }
     if (id === 'w-inv') { preview?.stop(); clearInterval(portraitTimer); }
@@ -533,7 +535,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     S.open[k] = !S.open[k]; key2win[k].classList.toggle('open', S.open[k]); if (S.open[k]) { place(key2win[k]); front(key2win[k]); }
     if (k === 'inv' && !S.open.inv) { preview?.stop(); clearInterval(portraitTimer); }
     if (k === 'skills' && S.open.skills) close('w-vendor'); render(); }
-  function closeAll() { let any = false; for (const k in S.open) if (S.open[k]) { any = true; close(key2win[k].id); } if (S.vendor) { any = true; close('w-vendor'); } return any; }
+  function closeAll() { let any = false; for (const k in S.open) if (S.open[k]) { any = true; close(key2win[k].id); } if (S.vendor) { any = true; close('w-vendor'); } if (S.trade) { any = true; close('w-trade'); } return any; }
 
   // ---------------- Dark fantasy HUD: one framed bar along the bottom (menu · life/mana · hotbar · xp · target)
   let hud = null;
@@ -644,6 +646,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       else if (cell?.dataset.drop === 'vendor' && payload.from.c === 'inv' && S.vendor) send({ t: 'inv', op: 'sell', v: S.vendor.id, i: payload.from.i });
       else if (cell?.dataset.drop === 'sellzone' && payload.from.c === 'inv' && payload.item) { SH.sellUid = payload.item.uid; render(); }   // the shop's sell area: see what it's worth first
       else if (cell?.dataset.drop?.startsWith('trade') && payload.from.c === 'inv' && isGem(payload.item)) { const k = +cell.dataset.drop.slice(5); if (!TR.pick.includes(payload.item.uid)) { TR.pick[k] = payload.item.uid; TR.last = null; render(); } }   // the gem trader's slots
+      else if (cell?.dataset.drop === 'ptrade' && payload.from.c === 'inv' && S.trade) send({ t: 'trade', op: 'put', i: payload.from.i });   // onto your half of a trade
       else if (t?.id === 'game') send({ t: 'inv', op: 'drop', a: payload.from });
     };
     addEventListener('pointermove', mv); addEventListener('pointerup', up);
@@ -666,7 +669,8 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       : !AUTO_CMP && from.c === 'inv' && !isStack(it) ? ev => { hideTip(); itemMenu(it, mode, d, ev, null, from); } : null;
     d.addEventListener('pointerdown', e => { if (e.button === 0) startDrag(e, { from, item: it, onClick }, cellHtml(it)); });
     d.addEventListener('contextmenu', e => { e.preventDefault(); closeMenu(); unpin(); hideTip();
-      if (S.vendor && S.venTab === 'forge') { if (it.slot !== 'stone') { S.forge = { uid: it.uid, res: null }; render(); } }   // forge open: right-click puts it on the anvil
+      if (S.trade && from.c === 'inv') send({ t: 'trade', op: 'put', i: from.i });   // trading: into your offer
+      else if (S.vendor && S.venTab === 'forge') { if (it.slot !== 'stone') { S.forge = { uid: it.uid, res: null }; render(); } }   // forge open: right-click puts it on the anvil
       else if (from.c === 'eq') send({ t: 'inv', op: 'unequip', slot: from.i });
       else if (from.c === 'st') send({ t: 'inv', op: 'withdraw', tab: from.t, i: from.i });   // the stash: into the bag
       else if (S.vendor?.kind === 'stash') send({ t: 'inv', op: 'deposit', i: from.i, tab: S.stTab | 0 });   // at the stash: the bag into the open tab
@@ -1597,11 +1601,52 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     hud.querySelector('.hb-target').innerHTML = t ? `<div class="n">${esc(t.name)} <small class="${lvClass(t.lv)}">· level ${t.lv}</small></div><div class="hb-thp"><div style="width:${Math.max(0, t.hp / t.mhp * 100)}%"></div><span>${Math.max(0, t.hp)} / ${t.mhp}</span></div>` : '';
   }
 
+  // ---------------- trading with another player (15 Dec 2026; shared/sim/trade.js): a window in two halves, your offer on
+  // the left and theirs on the right, each with its gold and whether they've accepted. Put things in by right-clicking
+  // them in your bag (opened beside it) or dragging them onto your half; click one in your half to take it back.
+  let trWaitAt = 0;
+  function setTrade(t) {
+    const was = S.trade; S.trade = t;
+    if (!t) { wTr.classList.remove('open'); hideTip(); if (was) { if (!wVen._wide) { wInv.classList.remove('fw-hold'); syncSideBar(); } render(); } return; }
+    trWaitAt = performance.now() + (t.wait || 0) * 1000;
+    if (!was) { close('w-vendor'); wInv.classList.add('fw-hold'); syncSideBar();   // (the Stats panel would sit over the trade: tucked away, as beside the forge)
+      wTr.classList.add('open'); place(wTr); front(wTr); CW.tab = 'inv'; if (!S.open.inv) toggle('inv'); }
+    render(); renderTrade(); if (t.wait > 0) setTimeout(() => S.trade && renderTrade(), t.wait * 1000 + 30);   // Accept comes back on its own
+  }
+  const TR_N = 12;
+  function renderTrade() {
+    const t = S.trade, b = wTr.querySelector('.gwb'); if (!t) return;
+    wTr.querySelector('.gwh span').textContent = `Trade with ${t.who}`;
+    const grid = (items, mine) => `<div class="tr-grid"${mine ? ' data-drop="ptrade"' : ''}>${Array.from({ length: TR_N }, (_, i) => `<div class="tr-c${items[i] ? ' full' : ''}"${mine ? ' data-drop="ptrade"' : ''} data-k="${i}">${cellHtml(items[i])}</div>`).join('')}</div>`;
+    const wait = trWaitAt > performance.now(), mine = t.mine, th = t.theirs;
+    const typing = document.activeElement?.closest?.('#w-trade .tr-gold') ? document.activeElement.value : null;   // (a redraw mustn't eat what you're typing)
+    b.innerHTML = `<div class="tr-halves">
+      <section class="tr-side me${mine.ok ? ' ok' : ''}"><h4>You</h4>${grid(mine.items, true)}
+        <label class="tr-gold"><i class="gold-ic">${icon('gold')}</i><input type="number" min="0" max="${S.me?.gold || 0}" value="${mine.gold}" step="1"><span>of ${S.me?.gold ?? 0}</span></label>
+        <div class="tr-st">${mine.ok ? 'You have accepted' : 'Not accepted yet'}</div></section>
+      <section class="tr-side them${th.ok ? ' ok' : ''}"><h4>${esc(t.who)} <small>level ${t.lv}</small></h4>${grid(th.items, false)}
+        <div class="tr-gold"><i class="gold-ic">${icon('gold')}</i><b>${th.gold}</b><span>gold</span></div>
+        <div class="tr-st">${th.ok ? `${esc(t.who)} has accepted` : 'Not accepted yet'}</div></section></div>
+      <p class="tr-hint">Right-click items in your bag, or drag them here. Click one in your half to take it back. Any change takes both acceptances back.</p>
+      <div class="tr-foot"><button class="tr-ok"${wait ? ' disabled' : ''}>${mine.ok ? 'Waiting…' : wait ? 'Look it over…' : 'Accept'}</button><button class="tr-no">Cancel</button></div>`;
+    b.querySelectorAll('.me .tr-c.full').forEach(d => { const it = mine.items[+d.dataset.k];
+      d.addEventListener('pointerenter', e => showItemTip(it, e, 'inv')); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
+      d.onclick = () => { hideTip(); send({ t: 'trade', op: 'take', uid: it.uid }); }; });
+    b.querySelectorAll('.them .tr-c.full').forEach(d => { const it = th.items[+d.dataset.k];
+      d.addEventListener('pointerenter', e => showItemTip(it, e, 'inv')); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip); });
+    const gi = b.querySelector('.tr-gold input'); if (typing != null) { gi.value = typing; gi.focus(); } gi.onchange = () => send({ t: 'trade', op: 'gold', n: Math.max(0, Math.floor(+gi.value || 0)) });
+    gi.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') gi.blur(); };   // (typing a number moves no skills)
+    b.querySelector('.tr-ok').onclick = () => send({ t: 'trade', op: 'ok', on: !mine.ok });
+    b.querySelector('.tr-no').onclick = () => close('w-trade');
+    // what you've offered stays in your bag until the exchange: dimmed there
+    const off = new Set(mine.items.map(it => it.uid)); wInv.querySelectorAll('[data-c="inv"]').forEach(d => d.classList.toggle('intrade', off.has(cellItem(d)?.uid)));
+  }
+
   function render() {
     renderBar();
     if (NEW_HUD) { if (S.open.inv) renderInvDark(); if (S.open.skills) renderSkillsDark(); if (S.vendor) renderVendor();
       if (aim) { const cur = S.open.inv && S.me?.inv?.[aim.from.i]; if (cur?.slot === 'stone' && cur.base === aim.it.base) { markStones(cur.base, true); markSrc(); } else endAim(); }
-      markHit(); if (S.open.social) social.render(wSo.querySelector('.gwb'));
+      markHit(); if (S.open.social) social.render(wSo.querySelector('.gwb')); if (S.trade) renderTrade();
       return; }
     if (S.open.inv) renderInv(); if (S.open.skills) renderSkills(); if (S.open.passives) renderPassives(); if (S.vendor) renderVendor(); if (S.open.social) social.render(wSo.querySelector('.gwb'));
   }
@@ -1624,6 +1669,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       Object.assign(S.me, me); if ('dawn' in me) S.me.dawnAt = Date.now(); if (!('hunt' in me)) S.me.hunt = null;   // (the bounty board: dawn counts down from here; hunt: where your hunted creature is, only while it lives)
       if (!('hpp' in me)) S.me.hpp = 0; if (!('mpp' in me)) S.me.mpp = 0;
       if ('buffs' in me) renderBuffs(me.buffs);   // the buff bar at the top of the screen   // the server sends what potions are still restoring only while they are (sim.js snapshot)
+      if ('trade' in me) setTrade(me.trade);
       if (full || ('stash' in me && S.vendor?.kind === 'stash')) render();
     },
     winded() { const s = hud?.querySelector('.hb-stam'); if (!s) return; s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); },   // a roll refused: not enough stamina

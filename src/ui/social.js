@@ -1,11 +1,11 @@
 // The Social window (G; 14 Dec 2026, docs/design/social.md): tabs for your party, your friends and the channels.
 // game-ui.js makes the window and calls render(body) while it's open; what it shows comes from getSocial() (main.js).
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const CLS = { warrior: 'Warrior', archer: 'Archer' };
 
 export function createSocial({ send, getSocial }) {
   let tab = 'party', typed = '', sure = null;   // sure: { user, until }, a Remove clicked once (the window redraws each second)
   const TABS = [['party', 'Party'], ['friends', 'Friends'], ['channels', 'Channels']];
-  const CLS = { warrior: 'Warrior', archer: 'Archer' };
   function party(S) {
     const P = S.party, lead = P && P.lead === S.myId, max = 4;
     let h = '';
@@ -92,10 +92,36 @@ export function createPartyUI({ send, viewOf, myId }) {
       if (inviteT && performance.now() > inviteT) { box.classList.remove('on'); inviteT = 0; }
     },
     invite(m, kind = 'party') {   // a party invitation, or a friend request (kind 'friend')
-      box.innerHTML = `<div><b>${esc(m.from)}</b> ${kind === 'friend' ? 'would like to be your friend' : 'invites you to their party'}</div><div class="pi-b"><button class="so-btn" data-a>Accept</button><button class="so-btn" data-d>Decline</button></div>`;
+      box.innerHTML = `<div><b>${esc(m.from)}</b> ${kind === 'friend' ? 'would like to be your friend' : kind === 'trade' ? 'would like to trade with you' : 'invites you to their party'}</div><div class="pi-b"><button class="so-btn" data-a>Accept</button><button class="so-btn" data-d>Decline</button></div>`;
       box.classList.add('on'); inviteT = performance.now() + (m.s || 30) * 1000;
       const done = op => { send({ t: kind, op }); box.classList.remove('on'); inviteT = 0; };
       box.querySelector('[data-a]').onclick = () => done('accept'); box.querySelector('[data-d]').onclick = () => done('decline');
     },
+  };
+}
+
+// The bar at the top of the screen for a player you clicked (15 Dec 2026, the user: click a player for options at the
+// top of the screen): their name, level and class, and Invite to party, Add friend and Trade. It stays until closed, or
+// until they're out of sight (far away, another zone, gone).
+export function createPlayerBar({ send, viewOf, getSocial }) {
+  const bar = document.createElement('div'); bar.id = 'pbar'; document.body.appendChild(bar);
+  let id = null, key = '';
+  const hide = () => { id = null; key = ''; bar.classList.remove('on'); };
+  function draw() {
+    const v = id && viewOf(id), d = v?.d; if (!d || d.f) return hide();
+    const S = getSocial(), inParty = (S.party?.members || []).some(m => m.id === id), lead = !S.party || S.party.lead === S.myId,
+      friend = (S.friends || []).some(f => f.name === d.n), k = [d.n, d.lv, d.cls, inParty, lead, friend, !!S.friends].join();
+    if (k === key) return; key = k;
+    bar.innerHTML = `<div class="pb-who"><b>${esc(d.n)}</b><small>level ${d.lv} ${CLS[d.cls] || ''}</small></div>
+      <div class="pb-acts">${inParty ? '<span class="pb-tag">In your party</span>' : lead ? '<button data-a="party">Invite to party</button>' : ''}
+      ${friend ? '<span class="pb-tag">Friend</span>' : S.friends ? '<button data-a="friend">Add friend</button>' : '<button data-a="friend" title="Friends are kept on an account">Add friend</button>'}
+      <button data-a="trade">Trade</button></div><button class="pb-x" title="Close">\u00d7</button>`;
+    bar.querySelector('.pb-x').onclick = hide;
+    bar.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a;
+      if (a === 'party') send({ t: 'party', op: 'invite', id }); else if (a === 'friend') send({ t: 'friend', op: 'add', name: d.n }); else send({ t: 'trade', op: 'ask', id }); });
+  }
+  return {
+    show(pid) { id = pid; key = ''; bar.classList.add('on'); draw(); },
+    hide, tick() { if (id) draw(); }, get id() { return id; },
   };
 }

@@ -33,7 +33,7 @@ import { ACTIVE, CLASSES, ELEMENTS, aimOf } from '../shared/skills.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal, npcQuests, questRewardItem } from '../shared/quests.js';
 import { RARITY, MATS, STONES, AFFIXES, TIER_COL } from '../shared/items.js';
 import { createGameUI, icon } from './ui/game-ui.js';
-import { createPartyUI } from './ui/social.js';
+import { createPartyUI, createPlayerBar } from './ui/social.js';
 import { createWorldMap, zoneArt, zoneArtReady } from './ui/world-map.js';
 import { createQuestJournal, rewardHtml, objectivesHtml } from './ui/quest-journal.js';
 import { createLanding, touchChar } from './ui/landing.js';
@@ -694,6 +694,7 @@ function onServerMsg(m) {
 let myParty = null, myFriends = null;
 // the party frames (top left) and an invitation's Accept / Decline (src/ui/social.js)
 const partyUI = createPartyUI({ send: m => net?.send(m), viewOf: id => ents.get(id), myId: () => myId });
+const playerBar = createPlayerBar({ send: m => net?.send(m), viewOf: id => { const v = ents.get(id); return v && v.zone === myZone ? v : null; }, getSocial: () => ({ party: myParty, myId, friends: myFriends }) });
 function onSnap(s) {
   online = s.online;
   if (s.ch) { myCh = s.ch; if (chSwitching) { chSwitching = false; loadScreen.hide(); } }
@@ -719,6 +720,7 @@ function onSnap(s) {
   if (me) quietArrivals = false;   // announced from the next update on (after the first one with you in it)
   if (s.me && JSON.stringify(s.me.dg ?? null) !== dgKey) { dgKey = JSON.stringify(s.me.dg ?? null); if (s.me.dg?.dk === 'glacier' && world.glacierObj) { world.glacierObj.set(s.me.dg, glacierFresh); glacierFresh = false; } if (s.me.dg) dgPhase = s.me.dg.ph; ui.state.me && (ui.state.me.dg = s.me.dg); setTimeout(renderQuest, 0); }   // the cave's objective changed
   if (s.me?.treeReset && !toast.treeNote) { toast.treeNote = 1; toast('The passive tree was rebuilt<br><small style="font-size:18px">every passive point is back: press P to spend them</small>', 6000); log('The passive tree was rebuilt: <b class="gold">all your passive points are back</b> to spend on the new tree (P).', 'quest'); }   // (a save from an older tree; once a session)
+  if (s.me?.treq) { partyUI.invite(s.me.treq, 'trade'); snd.ui('click', { gain: 0.6, rate: 1.2 }); }   // "X would like to trade with you"
   if (s.me) { ui.update(s.me); if (s.me.full && s.me.level) { if (s.me.level !== myLevel && myKey) touchChar(myKey, { level: s.me.level }); myLevel = s.me.level; } }
   if (s.me?.full) { renderQuest(); syncGather(); journal.render(); } // after ui.update, so it reads the new quest state
   syncLoot(s.loot || []); if (s.chests) syncChests(s.chests);
@@ -764,6 +766,8 @@ function pick() {
   if (ui.state.me?.pvp) for (const v of ents.values()) if (v.d.k === 'player' && v.d.id !== myId && v.d.pvp && v.zone === myZone && v.d.hp > 0 && v.c.root.visible) hitMeshes.push(v.hit);
   const h = ray.intersectObjects(hitMeshes, false)[0];
   if (h) return { kind: 'enemy', view: h.object.userData.view };
+  { const pl = []; for (const v of ents.values()) if (v.d.k === 'player' && v.d.id !== myId && v.zone === myZone && v.d.hp > 0 && v.c.root.visible && !(ui.state.me?.pvp && v.d.pvp)) pl.push(v.hit);   // another player (not a foe): the bar at the top
+    const ph = pl.length && ray.intersectObjects(pl, false)[0]; if (ph) return { kind: 'player', view: ph.object.userData.view }; }
   { const vh = ray.intersectObjects(vendorNpcs.filter(q => (q.V.zone || 'town') === myZone).map(q => q.hit), false)[0]; if (vh) return { kind: 'vendor', V: vh.object.userData.vendor }; }   // the vendors in town, the stash at home
   if (myZone === 'town') { const nh = ray.intersectObjects(questNpcs.map(q => q.hit), false)[0]; if (nh) return { kind: 'npc', n: nh.object.userData.npc }; }
   if (gatherViews.size) { const gh = ray.intersectObjects([...gatherViews.values()].filter(g => g.zn === myZone).map(g => g.hit), false)[0]; if (gh) return { kind: 'gather', k: gh.object.userData.gather }; }
@@ -785,6 +789,7 @@ canvas.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   talkTo = null; talkVendor = null; gatherTo = null;
   if (p.kind === 'enemy') { net.send({ t: 'attack', id: p.view.d.id }); targetId = p.view.d.id; fx.clickAt(p.view.x, p.view.z, 0xff6a4a); }
+  else if (p.kind === 'player') { playerBar.show(p.view.d.id); fx.clickAt(p.view.x, p.view.z, 0x8ad0ff); }   // party, friend, trade (src/ui/social.js)
   else if (p.kind === 'vendor') { talkVendor = p.V; const a = Math.atan2(me.x - p.V.x, me.z - p.V.z); net.send({ t: 'move', x: p.V.x + Math.sin(a) * 1.6, z: p.V.z + Math.cos(a) * 1.6 }); fx.clickAt(p.V.x, p.V.z, 0xffd27a); }
   else if (p.kind === 'npc') { talkTo = p.n; const a = Math.atan2(me.x - p.n.x, me.z - p.n.z); net.send({ t: 'move', x: p.n.x + Math.sin(a) * 1.4, z: p.n.z + Math.cos(a) * 1.4 }); fx.clickAt(p.n.x, p.n.z, 0xffd27a); }
   else if (p.kind === 'gather') { const g = gatherViews.get(p.k); if (g) { gatherTo = p.k; net.send({ t: 'move', x: g.x, z: g.z }); fx.clickAt(g.x, g.z, 0xffd27a); } }
@@ -955,6 +960,7 @@ function updateHud() {
   $('death').style.display = me.hp <= 0 ? 'flex' : 'none'; $('deathT').textContent = Math.max(0, Math.ceil(me.dt));
   $('online').textContent = myCh ? `channel ${myCh} · ${online}` : online;
   partyUI.tick();   // the party frames' health bars
+  playerBar.tick();   // the clicked player's bar at the top (gone when they are)
 }
 
 // ------------------------------------------------------------------ main loop

@@ -40,3 +40,35 @@ The user (14 Dec 2026): "channels of 32 players… friends and party groups shou
 - **The list** (`server/friends.js`) shows each friend's character, class, level and channel, or "offline, last seen as a level N warrior". It's refreshed every 3 s when something changed, from memory, not the account files.
 - **Join** takes you to a friend's channel, past the cap of 32 (never past 40), on the usual rules for changing channel. Your party comes along. **Invite** asks them into your party.
 - **Tested:** bots (`$P/s3test.mjs`: a request, both lists with channels, Join into a full channel, the list following, offline with the last name, kept on the account, removing) and two test browsers (adding from the Friends tab, Accept, Invite from it, then a shared Hollow Deep copy).
+
+## Clicking a player (15 Dec 2026)
+- **A bar at the top of the screen** (`createPlayerBar`, `src/ui/social.js`) appears when you click another player who isn't a PvP foe (a foe is attacked, as before). It shows their name, level and class, and these actions:
+  - **Invite to party:** only shown when you can invite (no party yet, or you lead it); "In your party" otherwise.
+  - **Add friend:** sends a friend request. It shows "Friend" if they're already on your list, and guests are told friends need an account.
+  - **Trade.**
+- **It stays** until you close it (×) or the player is out of sight: far away, in another zone, or gone.
+
+## Trading (15 Dec 2026)
+The user: "trade… it will open a window which will be in half and those 2 players can exchange items." The trade itself is in `shared/sim/trade.js` and the window is `renderTrade` in `src/ui/game-ui.js`.
+- **Asking:**
+  - **Trade** in the player bar sends a request. You must be within 12 m in the same zone, both alive, and neither of you trading already (`TRADE_RULES`).
+  - They get "X would like to trade with you" with Accept and Decline (the party invite box), which lapses after 30 s.
+- **The window, in two halves:**
+  - **Your half (left):** 12 slots, and the gold you offer out of what you have.
+  - **Their half (right):** their 12 slots, their gold, and whether they've accepted.
+  - Your bag opens beside it, with the Stats panel tucked away. Items you've offered are dimmed in your bag.
+- **Offering:**
+  - **Add an item:** right-click it in your bag, or drag it onto your half.
+  - **Take it back:** click it in your half.
+  - **What can't be traded:** potions (they stay on your belt) and quest items, the same things the stash refuses.
+  - **Nothing moves until the end.** Offered items stay in your bag. If one is sold, dropped or used meanwhile, it leaves the offer, and gold is capped to what you have.
+- **Accepting:**
+  - Both press Accept.
+  - Any change to either half takes both acceptances back.
+  - For 2 s after a change Accept is greyed ("Look it over…"), so nobody can swap an offer just before the other clicks.
+  - When both have accepted, the exchange happens at once. The server first checks that every item is still in its owner's bag, the gold is there, and both bags have room ("X's bag has no room for the trade" otherwise, with the trade left open).
+  - Both characters are saved straight away (the `traded` event, `server.js`), so a crash can't leave an item in two bags. Each player gets a line in the log: "You traded with X: you received 2 items and 250 gold".
+- **The trade ends** when either player cancels (Cancel, ×, Esc), leaves, falls, changes zone or channel, or walks more than 20 m away. Both are told why.
+- **Tested:**
+  - **The simulation alone** (`$P/tradesim.mjs`, 18 checks): the swap and the gold; Accept refused just after a change, and a change taking acceptances back; an item gone from the bag dropping out of the offer; gold capped; a full bag refusing; walking apart, leaving and potions.
+  - **Two players in the test browser** (`$P/trui.mjs`, 13 checks): the bar at the top; the request; both windows; right-click and drag into the offer, plus gold; a potion refused; both accepting; items and gold swapped; Cancel closing it for both. No script errors.

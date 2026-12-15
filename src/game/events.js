@@ -94,6 +94,9 @@ export function handleEvent(e) {
         rare: `${nm} rises to Rare${ts}`, unique: `${nm} rises to Unique!${ts}`, crumble: `the stone crumbles; ${nm} stays Rare` }[e.res] || nm;
       game.log(`<span style="color:${S?.col}">${S?.name || 'Stone'}</span>: ${what}.${e.left ? ` (${e.left} left)` : ''}`, 'loot'); } break;
     case 'deny': if (mine) { game.notice(e.msg); game.snd.ui('deny'); } break;
+    case 'tnote': if (mine) game.notice(e.msg); break;   // trading (shared/sim/trade.js): a request sent, declined, a trade called off
+    case 'traded': if (mine) { const got = [e.n && `${e.n} item${e.n === 1 ? '' : 's'}`, e.g && `${e.g} gold`].filter(Boolean).join(' and ');
+      game.notice(`Trade with ${e.with} complete`); game.log(`You traded with ${game.esc(e.with)}${got ? `: you received ${got}` : ''}.`, 'loot'); game.snd.ui('coins'); } break;
     case 'chestopen': { const c = game.chestViews.get(e.cid); c?.openNow(); if (c && c.zn === game.myZone) { chestBurst(game.fx, e.x, e.z); game.snd.play('click', e, { rate: 0.8 }); game.snd.play('anvil', e, { gain: 0.35, rate: 1.6, at: 0.08 }); game.snd.play('coins', e, { at: 0.3 }); }
       if (mine) { v?.c.play?.('pickup', 0.6); game.floatText(new THREE.Vector3(e.x, 1.6, e.z), e.k === 'iron' ? 'Iron-bound Chest' : 'Wooden Chest', 'gold'); } break; }
     case 'drop': if (e.g && e.r < game.lootMin) break;   // filtered gear: no sound or sparkle

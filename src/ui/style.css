@@ -1896,3 +1896,33 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 .hb-target small.lv-low { color: #6f6a60; }
 .hb-target small.lv-hard { color: #e0a040; }
 .hb-target small.lv-skull { color: #ff5040; font-weight: 600; }
+
+/* ---- the clicked player's bar at the top of the screen, and trading (15 Dec 2026; src/ui/social.js createPlayerBar, game-ui.js renderTrade) */
+#pbar { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); display: none; align-items: center; gap: 14px; padding: 8px 12px 8px 16px; background: linear-gradient(#211c15f2, #0c0a08f2); border: 1px solid #6a5430; box-shadow: 0 4px 18px #000c; color: #e2dccd; font: 16px var(--font); z-index: 55; white-space: nowrap; }
+#pbar.on { display: flex; }
+#pbar .pb-who { display: flex; flex-direction: column; line-height: 1.15; }
+#pbar .pb-who b { color: var(--gold2); font: 500 16px 'Cinzel'; }
+#pbar .pb-who small { color: #9a8f7a; font-size: 13px; }
+#pbar .pb-acts { display: flex; gap: 6px; align-items: center; }
+#pbar .pb-acts button { padding: 5px 12px; background: linear-gradient(#3a2e1a, #1e170d); border: 1px solid #6a5430; color: var(--gold2); font: 15px var(--font); cursor: pointer; }
+#pbar .pb-acts button:hover { border-color: #c8a25a; color: #fff2d0; }
+#pbar .pb-tag { padding: 5px 8px; color: #8fb07a; font-size: 14px; }
+#pbar .pb-x { background: none; border: 0; color: #9a8f7a; font-size: 20px; cursor: pointer; padding: 0 2px; } #pbar .pb-x:hover { color: #fff; }
+.gwin.left.trw { width: 560px; }
+.trw .tr-halves { display: grid; grid-template-columns: 1fr 1fr; }
+.trw .tr-side { padding: 4px 12px 10px; } .trw .tr-side.me { border-right: 1px solid #4a3c26; }
+.trw .tr-side h4 { margin: 0 0 8px; font: 500 16px 'Cinzel'; color: var(--gold2); } .trw .tr-side h4 small { color: #9a8f7a; font: 13px var(--font); }
+.trw .tr-grid { display: grid; grid-template-columns: repeat(4, 56px); gap: 6px; justify-content: center; }
+.trw .tr-c { position: relative; width: 56px; height: 56px; background: radial-gradient(#141210, #070605); border: 1px solid #2e2618; }
+.trw .me .tr-c.full { cursor: pointer; } .trw .me .tr-c:hover { border-color: #c8a25a; }
+.trw .tr-side.ok .tr-c { border-color: #4f7a3a; }
+.trw .tr-gold { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; color: #a89a7e; font-size: 14px; }
+.trw .tr-gold .gold-ic svg, .trw .tr-gold .gold-ic img { width: 18px; height: 18px; vertical-align: middle; }
+.trw .tr-gold input { width: 90px; padding: 3px 6px; background: #0a0907; border: 1px solid #4a3c26; color: #f0d890; font: 15px var(--font); }
+.trw .tr-gold b { color: #f0d890; font-weight: 400; font-size: 15px; }
+.trw .tr-st { font-size: 14px; color: #8a7f6a; } .trw .tr-side.ok .tr-st { color: #8fd07a; }
+.trw .tr-hint { margin: 6px 12px 10px; font-size: 13px; color: #8a7f6a; line-height: 1.35; }
+.trw .tr-foot { display: flex; gap: 8px; justify-content: center; padding-bottom: 6px; }
+.trw .tr-foot button { min-width: 120px; padding: 7px 16px; background: linear-gradient(#3a2e1a, #1e170d); border: 1px solid #6a5430; color: var(--gold2); font: 16px var(--font); cursor: pointer; }
+.trw .tr-foot button:disabled { opacity: 0.5; cursor: default; } .trw .tr-foot .tr-ok:not(:disabled):hover { border-color: #8fd07a; color: #e0ffd0; }
+.cw .cell.intrade { opacity: 0.4; outline: 1px dashed #8fd07a; outline-offset: -3px; }

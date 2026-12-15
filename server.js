@@ -374,7 +374,7 @@ setInterval(() => { channels.sweep(1); parties.tick(); friends.tick(); }, 1000);
 function gameTick(ch) {
   const sim = ch.sim, clients = ch.clients;
   sim.tick(TICK);
-  for (const e of sim.events) if (e.e === 'lvl' || e.e === 'questdone' || e.e === 'stash') for (const ws of playing.values()) if (ws.playerId === e.id) saveOf(ws);
+  for (const e of sim.events) if (e.e === 'lvl' || e.e === 'questdone' || e.e === 'stash' || e.e === 'traded') for (const ws of playing.values()) if (ws.playerId === e.id) saveOf(ws);
   // the stash changed: it and the character are saved together, at once, so an item can't end up in both after a crash
   for (const e of sim.events) if (e.e === 'stash') { const o = sim.ents.get(e.id)?.stashOwner; if (o) saveStash(o); }
   if (!clients.size) { sim.events.length = 0; return; }   // nobody in this channel: the world goes on, but there's no snapshot to build or send (16 Nov 2026)
