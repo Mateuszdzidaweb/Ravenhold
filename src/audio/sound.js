@@ -18,6 +18,9 @@ const SR = 44100, TAU = Math.PI * 2;
 const OWN_MUSIC = {
   mus_main: ['/music/ravenhold.mp3', 0.62],    // Ravenhold (17 Dec 2026): the wilds and the glacier; 3:16, RMS -16.5 dB
   mus_lone: ['/music/lone-path.mp3', 0.58],    // Lone Path (17 Dec 2026, the user): takes turns with Ravenhold in the wilds; 3:17, RMS -16.1 dB
+  mus_night: ['/music/nocturne-stillness.mp3', 0.63],   // Nocturne Stillness (17 Dec 2026, the user: "for the night during the wilds"); 2:27, RMS -16.9 dB
+  mus_ice: ['/music/frozen-slumber.mp3', 0.62],   // Frozen Slumber (17 Dec 2026, the user: "use this for the glacier dungeon"); 3:30, RMS -16.8 dB
+  mus_deep: ['/music/depths-below.mp3', 0.59],   // Depths Below (17 Dec 2026, the user: "use this for the other dungeon"): the Hollow Deep; 3:15, RMS -16.3 dB
   mus_grey: ['/music/greyhaven.mp3', 0.63],    // Greyhaven (17 Dec 2026, the user: "use this music when the player is in the town"): the streets inside the walls; 2:30, RMS -16.7 dB
 };
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -208,7 +211,7 @@ export function makeSound(opts = {}) {   // opts.main: the Ravenhold theme as th
     if (target > 0.001) { b.quiet = 0; if (b.el.paused && !document.hidden) b.el.play().catch(() => {}); }
     else if (!b.el.paused && ++b.quiet > 32) b.el.pause();   // faded out for ~8 s: stop streaming it
   }
-  let oneT = 3, drumT = 0, acc = 0, wildPick = 'mus_main';   // wildPick: which of the wilds' two tracks is playing
+  let oneT = 3, drumT = 0, acc = 0, wildPick = 'mus_main', wildNight = false;   // wildPick: which of the wilds' two day tracks is playing; wildNight: the night track's turn
   function tick(dt) {
     const z = scene.zone, n = scene.night, town = z === 'town' && scene.inTown, wild = z === 'town' && !scene.inTown, day = 1 - n, t = ctx.currentTime;
     bus.send.cave.gain.setTargetAtTime(z === 'cave' ? 0.6 : 0, t, 0.3); bus.send.hall.gain.setTargetAtTime(z === 'tavern' ? 0.5 : z === 'farm' ? 0.3 : z === 'market' ? 0.45 : 0, t, 0.3); bus.send.open.gain.setTargetAtTime(z === 'town' || z === 'glacier' ? 0.4 : 0, t, 0.3);
@@ -217,14 +220,17 @@ export function makeSound(opts = {}) {   // opts.main: the Ravenhold theme as th
     bed('amb_crickets', z === 'town' ? 0.5 * Math.max(0, n * 1.4 - 0.4) : 0);
     bed('amb_cave', z === 'cave' ? 0.8 : 0);
     bed('amb_fire', z === 'tavern' ? 0.55 : z === 'farm' || z === 'market' ? 0.35 : 0);
-    let mk = z === 'cave' ? 'mus_cave' : beds.mus_grey && town ? 'mus_grey' : beds.mus_main && (z === 'town' || z === 'glacier') ? 'mus_main' : wild || z === 'glacier' ? 'mus_wilds' : 'mus_town';
+    let mk = z === 'cave' ? (beds.mus_deep ? 'mus_deep' : 'mus_cave') : beds.mus_ice && z === 'glacier' ? 'mus_ice' : beds.mus_grey && town ? 'mus_grey' : beds.mus_main && (z === 'town' || z === 'glacier') ? 'mus_main' : wild || z === 'glacier' ? 'mus_wilds' : 'mus_town';
     // the wilds take turns (17 Dec 2026, the user): 4 s before Ravenhold or Lone Path ends, the other starts from the top and
     // the two cross-fade; back from the town, the one that was playing goes on. The glacier keeps Ravenhold alone.
     if (mk === 'mus_main' && wild && beds.mus_lone) {
       const cur = beds[wildPick], d = cur.el.duration;
       if (cur.want > 0.001 && d > 10 && cur.el.currentTime > d - 4) { wildPick = wildPick === 'mus_main' ? 'mus_lone' : 'mus_main'; beds[wildPick].el.currentTime = 0; }
-      mk = wildPick; }
-    for (const k of ['mus_town', 'mus_wilds', 'mus_cave', 'mus_main', 'mus_grey', 'mus_lone']) bed(k, k === mk ? (scene.boss ? 1.2 : 0.9) * (OWN_MUSIC[k]?.[1] ?? 1) : 0);   // (0.8 / 0.55 until 17 Dec 2026, the user: louder music)
+      mk = wildPick;
+      // by night the wilds have their own track, looping (17 Dec 2026, the user); dusk past 0.6 brings it in, dawn under 0.4 takes it
+      // out (the gap keeps it from flicking), and the day track picks up where it stopped
+      if (beds.mus_night) { if (n > 0.6 && !wildNight) { wildNight = true; if (beds.mus_night.want < 0.001) beds.mus_night.el.currentTime = 0; } else if (n < 0.4) wildNight = false; if (wildNight) mk = 'mus_night'; } }
+    for (const k of ['mus_town', 'mus_wilds', 'mus_cave', 'mus_main', 'mus_grey', 'mus_lone', 'mus_night', 'mus_ice', 'mus_deep']) bed(k, k === mk ? (scene.boss ? 1.2 : 0.9) * (OWN_MUSIC[k]?.[1] ?? 1) : 0);   // (0.8 / 0.55 until 17 Dec 2026, the user: louder music)
     // now and then: gulls over the town by day, a far-off howl in the wilds at night
     if ((oneT -= dt) <= 0) { oneT = rnd(5, 12);
       if (town && n < 0.5 && Math.random() < 0.6) voice('gull', bus.amb, { gain: rnd(0.5, 1), pan: rnd(-0.8, 0.8), rate: rnd(0.9, 1.1) });

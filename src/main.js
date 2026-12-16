@@ -1092,7 +1092,9 @@ function frame(now = performance.now()) {
 
   // entities
   townPortals.update(camera); if (tpCasting > 0) tpCasting = Math.max(0, tpCasting - dt);
-  snd.setScene({ zone: DGN(myZone)?.theme === 'ice' ? 'glacier' : DGN(myZone) ? 'cave' : myZone, inTown: inTownWalls(), night, boss: !!DGN(myZone) && dgPhase === 'boss' }); snd.tick(dt); footsteps(ents.get(myId));   // every dungeon sounds like one
+  // music and ambience only once you're in the world (17 Dec 2026, the user: no soundtrack in the menus; this loop also runs
+  // behind the start pages, where it took you for someone standing in town and played the town's music after the first click)
+  if (myId) { snd.setScene({ zone: DGN(myZone)?.theme === 'ice' ? 'glacier' : DGN(myZone) ? 'cave' : myZone, inTown: inTownWalls(), night, boss: !!DGN(myZone) && dgPhase === 'boss' }); snd.tick(dt); } footsteps(ents.get(myId));   // every dungeon sounds like one
   ui.setTownPortal({ casting: tpCasting > 0 ? 2.5 : 0, ret: !!myTp && inTownWalls() });
   camera.updateMatrixWorld(); VIEW.setFromProjectionMatrix(VIEW_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const v of ents.values()) {
