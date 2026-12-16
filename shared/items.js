@@ -5,10 +5,14 @@ import POOLS from './maps/affixes.json' with { type: 'json' };
 import { DEV_PRICE, gemDrops, migrateGem } from './gems.js';
 export const SLOTS = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'ring', 'belt'];
 export const RARITY = [
-  { id: 0, name: 'Normal', color: '#d8d4cc', affixes: [1, 1], baseMul: 1.0, affMul: 1.0, value: 1 },
-  { id: 1, name: 'Rare', color: '#f2d24a', affixes: [2, 3], baseMul: 1.05, affMul: 1.0, value: 3 },
-  { id: 2, name: 'Unique', color: '#e08a3a', affixes: [3, 4], baseMul: 1.15, affMul: 1.25, value: 8 },
-  { id: 3, name: 'Legendary', color: '#ff5a3a', affixes: [4, 5], baseMul: 1.3, affMul: 1.5, value: 20 },
+  // rarity counts (17 Dec 2026, the user: "the equipment should be a big part of the game"; a test found plain items at your level
+  // nearly as good as rare ones: an archer's damage 90 against 102 at level 20): a plain item's base and bonus are smaller, a
+  // Rare's, Unique's and Legendary's bigger (they were 1.0 / 1.05 / 1.15 / 1.3 base and 1.0 / 1.0 / 1.25 / 1.5 bonuses). Items keep
+  // the numbers they dropped with, so this is for gear found from now on.
+  { id: 0, name: 'Normal', color: '#d8d4cc', affixes: [1, 1], baseMul: 0.85, affMul: 0.8, value: 1 },
+  { id: 1, name: 'Rare', color: '#f2d24a', affixes: [2, 3], baseMul: 1.1, affMul: 1.15, value: 3 },
+  { id: 2, name: 'Unique', color: '#e08a3a', affixes: [3, 4], baseMul: 1.25, affMul: 1.45, value: 8 },
+  { id: 3, name: 'Legendary', color: '#ff5a3a', affixes: [4, 5], baseMul: 1.4, affMul: 1.7, value: 20 },
 ];
 
 // tier names by item level: 1-4, 5-8, 9-12, 13-16, 17+
@@ -62,9 +66,9 @@ export const potionDesc = it => { const T = POTION_TIERS[potionTier(it) - 1], [f
 export const AFFIXES = {
   // growth per item level (`g`) made uneven 17 Nov 2026: Life and Armour grow faster (were 0.22 and 0.2), Attack Speed and
   // the crits flatter (were 0.015 and 0.03), so a high-level item's worth is in its defences and a low one can still roll speed
-  life: { label: v => `+${v} to maximum Life`, r: [6, 12], g: 0.26 },
+  life: { label: v => `+${v} to maximum Life`, r: [7, 14], g: 0.26 },   // (17 Dec 2026: 7-14, 4-10 armour; were 6-12, 3-8: so gear built to survive does)
   mana: { label: v => `+${v} to maximum Mana`, r: [5, 10], g: 0.2 },
-  armor: { label: v => `+${v} to Armour`, r: [3, 8], g: 0.24 },
+  armor: { label: v => `+${v} to Armour`, r: [4, 10], g: 0.24 },
   flatDmg: { label: v => `Adds +${v} Damage`, r: [1, 3], g: 0.2 },
   dmgPct: { label: v => `+${v}% increased Damage`, r: [6, 14], g: 0.03, pct: true },
   asPct: { label: v => `+${v}% increased Attack Speed`, r: [3, 7], g: 0.01, pct: true },   // lowered 14 Nov 2026 (was 4-9, +2%/level)
@@ -83,10 +87,11 @@ export const AFFIXES = {
   mf: { label: v => `+${v}% increased Rarity of Items found`, r: [3, 7], g: 0.015, pct: true, w: 0.6 },
   gf: { label: v => `+${v}% increased Gold found`, r: [5, 12], g: 0.015, pct: true, w: 0.6 },
   // attributes (14 Nov 2026; what they do: skills.js ATTR). Not tied to a class: each is some use to both
-  str: { label: v => `+${v} to Strength`, r: [2, 5], g: 0.07 },   // lowered 14 Nov 2026 (was 3-6, +12%/level)
-  dex: { label: v => `+${v} to Dexterity`, r: [2, 5], g: 0.07 },
-  int: { label: v => `+${v} to Intelligence`, r: [2, 5], g: 0.07 },
-  allAttr: { label: v => `+${v} to all Attributes`, r: [1, 3], g: 0.06, w: 0.3 },
+  // raised 17 Dec 2026 (were 2-5, +7%/level; all 1-3, +6%), with Strength giving life and Dexterity more bow damage: worth building round
+  str: { label: v => `+${v} to Strength`, r: [3, 7], g: 0.09 },
+  dex: { label: v => `+${v} to Dexterity`, r: [3, 7], g: 0.09 },
+  int: { label: v => `+${v} to Intelligence`, r: [3, 7], g: 0.09 },
+  allAttr: { label: v => `+${v} to all Attributes`, r: [1, 3], g: 0.08, w: 0.3 },
   // the archer's elements (14 Nov 2026): gear that follows the skill tree. They roll only on items found by archers (or
   // for no class in particular), mostly on bows, crossbows, gloves, helmets and necklaces; `w` is how often they come up
   // against the other affixes (1 = as often). How each works: Sim.damage, Sim.ignite / poison / chill, Sim.imbue.
@@ -106,6 +111,18 @@ export const AFFIXES = {
   chillEff: { label: v => `Your Chill slows ${v}% more`, r: [10, 20], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'frost' },
   psnCap: { label: v => `+${v} to maximum Poison stacks on an enemy`, r: [1, 1], g: 0, cls: 'archer', w: 0.5, el: 'poison' },
   chains: { label: v => `Your Lightning arcs to ${v} more ${v > 1 ? 'enemies' : 'enemy'}`, r: [1, 1], g: 0, cls: 'archer', w: 0.5, el: 'lightning' },
+  // the archer's defence (17 Dec 2026): a chance to evade a creature's hit completely, as the tree's Evasion (capped at 30% in all;
+  // Sim.damage). Leather armour only: helmets, body armour, gloves and boots found by archers
+  evadeCh: { label: v => `+${v}% chance to evade a hit`, r: [4, 8], g: 0.02, pct: true, cls: 'archer', w: 0.7 },
+  // the warrior's paths (17 Dec 2026, the user: "make sure that correct item affixes matter too"): his gear follows his skill
+  // tree like the archer's elements do: more damage with one path's skills, or their levels. Warrior items only (and items for
+  // no class in particular), on his weapons, shields, gloves, helmets, necklaces and rings. How: Sim.damage (wayDmg), rankOf
+  furyDmg: { label: v => `+${v}% damage with Fury skills`, r: [8, 14], g: 0.02, pct: true, cls: 'warrior', el: 'fury' },
+  bulwarkDmg: { label: v => `+${v}% damage with Bulwark skills`, r: [8, 14], g: 0.02, pct: true, cls: 'warrior', el: 'bulwark' },
+  quakeDmg: { label: v => `+${v}% damage with Earthbreaker skills`, r: [8, 14], g: 0.02, pct: true, cls: 'warrior', el: 'quake' },
+  furySkills: { label: v => `+${v} to Fury skills`, r: [1, 1], g: 0, cls: 'warrior', w: 0.3, el: 'fury' },
+  bulwarkSkills: { label: v => `+${v} to Bulwark skills`, r: [1, 1], g: 0, cls: 'warrior', w: 0.3, el: 'bulwark' },
+  quakeSkills: { label: v => `+${v} to Earthbreaker skills`, r: [1, 1], g: 0, cls: 'warrior', w: 0.3, el: 'quake' },
   // status chances on any hit, whatever the skill's element (9 Dec 2026, the user: a lightning archer's gear can freeze, a frost one's
   // burn, and so on): offensive items only (weapons, gloves, rings, necklaces), both classes. How each works: Sim.gearProcs
   frzOnHit: { label: v => `${v}% chance to Freeze on Hit`, r: [2, 4], g: 0.01, pct: true, w: 0.5 },
@@ -516,10 +533,18 @@ export function dropLevel(plvl) {
 // loot from an enemy of level `elvl`: gold by its level; items by the killer's level (`plvl`, dropLevel), else within ±3 of the enemy's
 export const POTION_DROP = 2.5;   // potions drop this many times as often as they used to (1.2 until 18 Nov 2026; the user: more potions; 4 until 19 Nov 2026, the user: fewer)
 export const GOLD_DROP = 0.6, GEAR_DROP = [0.7, 0.85];   // creatures' gold (lowered 18 Nov 2026) and how much of the item roll is gear (normal, elite; 26 Nov 2026, were 0.6 and 0.75)
+// grey loot (17 Dec 2026, the user: killing creatures 5 levels below you, and chests in their areas, should give much less
+// loot and gold): `greyMul(your level, its level)` is 1 until you are GREY.from levels above it, then 0.5 and 0.08 less a
+// level, down to 0.1 (10+ levels). It scales the chance of every item, potion, stone and gem, and the gold; the gear is at the
+// creature's own level instead of yours, and rarer pieces are rarer still (greyMf). Bosses and Rift Stones are at your level,
+// so it never touches them.
+export const GREY = { from: 5, at: 0.5, step: 0.08, min: 0.1 };
+export const greyMul = (plvl, alvl) => { const g = (plvl || 0) - (alvl || 0); return !plvl || g < GREY.from ? 1 : Math.max(GREY.min, GREY.at - GREY.step * (g - GREY.from)); };
+export const greyMf = (mf, f) => f < 1 ? mf * f - 60 * (1 - f) : mf;   // f 0.5: half your magic find, less 30%; f 0.1: almost only plain items
 export const DRY = { from: 10, step: 0.1 };   // bad luck protection (26 Nov 2026): from `from` kills without gear on, every kill adds `step` to the chance of a piece
 export const isGear = it => !!it && SLOTS.includes(it.slot);   // a wearable item: not a potion, stone, gem, socket or material
 export function rollLoot(elvl, { elite = false, mf = 0, gf = 0, cls, plvl = 0, dry = 0 } = {}) {
-  const drops = [];
+  const drops = [], f = greyMul(plvl, elvl), grey = f < 1;   // grey: you're 5+ levels above it (GREY)
   // a normal creature: 35% gold, 12% an item (15% of those a potion, GEAR_DROP of the rest gear); an elite: always gold and
   // one item, 25% a second item. Less gold (18 Nov 2026, the user: too much gold): 45% -> 35% of kills and 40% smaller (GOLD_DROP).
   // Gear was cut to 60% of the item roll the same day (the user: too many items) and raised to 70% on 26 Nov 2026 (the user: level 5
@@ -527,19 +552,19 @@ export function rollLoot(elvl, { elite = false, mf = 0, gf = 0, cls, plvl = 0, d
   // keeps it, players.js saves it); from DRY.from dry kills on, a kill that rolled no gear gets another chance of
   // (dry - DRY.from + 1) * DRY.step, so a piece always comes within DRY.from + 1/DRY.step = 20 kills. About 11 pieces per 100
   // ordinary kills (7 from the roll itself; 6.2 before), the longest dry streak 19 (it ran past 100).
-  if (Math.random() < (elite ? 1 : 0.35)) drops.push({ gold: Math.max(1, Math.round(R(3, 8) * GOLD_DROP * elvl * (elite ? 3 : 1) * (1 + gf / 100))) });
-  const itemChance = elite ? 1 : 0.12, n = elite ? 2 : 1, ilvl = () => plvl ? dropLevel(plvl) : Math.max(1, elvl + RI(-3, 3));
-  for (let i = 0; i < n; i++) if (Math.random() < (i ? 0.25 : itemChance)) {
+  if (Math.random() < (elite ? 1 : 0.35)) drops.push({ gold: Math.max(1, Math.round(R(3, 8) * GOLD_DROP * elvl * (elite ? 3 : 1) * (1 + gf / 100) * f)) });
+  const itemChance = (elite ? 1 : 0.12) * f, n = elite ? 2 : 1, ilvl = () => grey ? Math.max(1, elvl + RI(-1, 1)) : plvl ? dropLevel(plvl) : Math.max(1, elvl + RI(-3, 3));
+  for (let i = 0; i < n; i++) if (Math.random() < (i ? 0.25 * f : itemChance)) {
     if (Math.random() < 0.15) drops.push({ item: genPotion(Math.random() < 0.6 ? 'hp_potion' : 'mp_potion', 1) });
-    else if (Math.random() < GEAR_DROP[elite ? 1 : 0]) drops.push({ item: genItem(ilvl(), { mf: mf + (elite ? 40 : 0), cls }) });
+    else if (Math.random() < GEAR_DROP[elite ? 1 : 0]) drops.push({ item: genItem(ilvl(), { mf: greyMf(mf + (elite ? 40 : 0), f), cls }) });
   }
-  if (!elite && dry >= DRY.from && !drops.some(d => isGear(d.item)) && Math.random() < (dry - DRY.from + 1) * DRY.step) drops.push({ item: genItem(ilvl(), { mf, cls }) });   // the dry-streak rule
+  if (!elite && !grey && dry >= DRY.from && !drops.some(d => isGear(d.item)) && Math.random() < (dry - DRY.from + 1) * DRY.step) drops.push({ item: genItem(ilvl(), { mf, cls }) });   // the dry-streak rule
   // potions drop more often (POTION_DROP: 20% more from 13 Nov 2026, four times as often from 18 Nov): the extra is its own
   // roll, so items don't drop any less. A normal kill: about 7%; an elite: one potion 75% of the time
   const potionBase = elite ? 0.15 + 0.25 * 0.15 : itemChance * 0.15;
-  if (Math.random() < potionBase * (POTION_DROP - 1)) drops.push({ item: genPotion(Math.random() < 0.6 ? 'hp_potion' : 'mp_potion', 1) });
-  if (Math.random() < (elite ? STONE_DROP.elite : STONE_DROP.creature)) drops.push(...stoneDrops(1));   // now and then a crafting stone
-  drops.push(...gemDrops(elite ? 'elite' : 'creature', elvl, cls));   // rarely a skill gem or a gem socket (shared/gems.js)
+  if (Math.random() < potionBase * (POTION_DROP - 1) * f) drops.push({ item: genPotion(Math.random() < 0.6 ? 'hp_potion' : 'mp_potion', 1) });
+  if (Math.random() < (elite ? STONE_DROP.elite : STONE_DROP.creature) * f) drops.push(...stoneDrops(1));   // now and then a crafting stone
+  if (!grey || Math.random() < f) drops.push(...gemDrops(elite ? 'elite' : 'creature', elvl, cls));   // rarely a skill gem or a gem socket (shared/gems.js)
   return drops;
 }
 

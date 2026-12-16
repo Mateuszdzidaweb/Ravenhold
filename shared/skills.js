@@ -2,16 +2,20 @@
 import { SLOTS, forged, isJewel, implicitOf, SETS, setCounts, RES_CAP } from './items.js';
 
 export const CLASSES = {
-  warrior: { name: 'Warrior', apsMul: 0.8, life: 120, lifeLvl: 14, mana: 60, manaLvl: 5, armor: 6, attr: { str: [15, 1.5], dex: [8, 0.5], int: [5, 0.3] }, desc: 'Two-handed swords and hammers, or a sword and shield. Close-quarters brawler.' },
-  archer: { name: 'Archer', life: 90, lifeLvl: 10, mana: 80, manaLvl: 7, armor: 3, attr: { str: [8, 0.5], dex: [15, 1.5], int: [10, 1] }, desc: 'Bows and crossbows. Strikes from range, kites and evades.' },
+  // (17 Dec 2026: Strength now gives life, 1 a point, so a class's own life is lower by what its Strength gives: warrior 120 + 14 a
+  // level was, archer 90 + 10; and the archer's Dexterity grows slower now each point counts for more: [15, 1.5] was)
+  warrior: { name: 'Warrior', apsMul: 0.8, life: 105, lifeLvl: 12.5, mana: 60, manaLvl: 5, armor: 6, attr: { str: [15, 1.5], dex: [8, 0.5], int: [5, 0.3] }, desc: 'Two-handed swords and hammers, or a sword and shield. Close-quarters brawler.' },
+  archer: { name: 'Archer', life: 82, lifeLvl: 9.5, mana: 80, manaLvl: 7, armor: 3, attr: { str: [8, 0.5], dex: [10, 0.6], int: [10, 1] }, desc: 'Bows and crossbows. Strikes from range, kites and evades.' },
 };
 // Attributes (14 Nov 2026): Strength, Dexterity, Intelligence. Each class starts with some and gains more every level
 // (CLASSES.attr: [at level 1, per level]); gear and the passive tree add more. Each has a main use and a smaller one,
 // so none is wasted on either class. Per point:
 export const ATTR = {
   // (rebalanced 14 Nov 2026: a level-42 archer was far too strong; growth per level and the effects per point both lowered)
-  str: { name: 'Strength', armorPct: 0.4, meleeDmg: 0.2, desc: '+0.4% Armour; +0.2% damage with melee weapons' },
-  dex: { name: 'Dexterity', rangedDmg: 0.2, asPct: 0.04, crit: 0.02, desc: '+0.2% damage with bows and crossbows; +0.04% Attack Speed and +0.02% Critical Chance' },
+  // (17 Dec 2026, the user: a character should be built in different ways, for damage or to survive: Strength is the attribute that
+  // keeps you alive, Dexterity the archer's damage; they were +0.2% bow damage a point and no life, too weak to build round)
+  str: { name: 'Strength', life: 1, armorPct: 0.4, meleeDmg: 0.2, desc: '+1 maximum Life; +0.4% Armour; +0.2% damage with melee weapons' },
+  dex: { name: 'Dexterity', rangedDmg: 0.5, asPct: 0.04, crit: 0.02, desc: '+0.5% damage with bows and crossbows; +0.04% Attack Speed and +0.02% Critical Chance' },
   int: { name: 'Intelligence', elDmg: 0.25, mana: 1, manaRegen: 0.02, desc: '+0.25% Fire, Lightning, Poison and Frost damage; +1 maximum Mana and +0.02 Mana per second' },
 };
 
@@ -167,6 +171,8 @@ export const STAT_LABEL = {
   lifePct: v => `+${v}% maximum Life`, armorPct: v => `+${v}% Armour`, statusDur: v => `+${v}% Status duration`,
   fireDmg: v => `+${v}% Fire Damage`, lightDmg: v => `+${v}% Lightning Damage`, psnDmg: v => `+${v}% Poison Damage`, frostDmg: v => `+${v}% Frost Damage`,
   firePen: v => `+${v}% Fire Penetration`, lightPen: v => `+${v}% Lightning Penetration`, psnPen: v => `+${v}% Poison Penetration`, frostPen: v => `+${v}% Frost Penetration`,
+  furyDmg: v => `+${v}% damage with Fury skills`, bulwarkDmg: v => `+${v}% damage with Bulwark skills`, quakeDmg: v => `+${v}% damage with Earthbreaker skills`,
+  furySkills: v => `+${v} Fury skills`, bulwarkSkills: v => `+${v} Bulwark skills`, quakeSkills: v => `+${v} Earthbreaker skills`,
   fireSkills: v => `+${v} Fire skills`, lightSkills: v => `+${v} Lightning skills`, psnSkills: v => `+${v} Poison skills`, frostSkills: v => `+${v} Frost skills`,
   ignDur: v => `+${v}% Ignite duration`, chillEff: v => `+${v}% Chill strength`, psnCap: v => `+${v} Poison stacks`, chains: v => `+${v} Lightning arcs`,
   lifeOnHit: v => `+${v} Life per Hit`, leechPct: v => `Hits heal you for ${v}% of their damage`, manaOnHit: v => `+${v} Mana per Hit`, block: v => `+${v}% Block`,
@@ -219,7 +225,7 @@ export function computeStats(p) {
   const dmgMul = 1 + ((add.dmgPct || 0) + (isRanged ? dex * ATTR.dex.rangedDmg : str * ATTR.str.meleeDmg)) / 100;   // Dexterity for bows, Strength in melee
   const elInt = int * ATTR.int.elDmg;                                                                     // Intelligence
   const S = {
-    maxHp: Math.max(1, Math.round((C.life + C.lifeLvl * (p.level - 1) + (add.life || 0)) * (1 + (add.lifePct || 0) / 100))),
+    maxHp: Math.max(1, Math.round((C.life + C.lifeLvl * (p.level - 1) + (add.life || 0) + str * ATTR.str.life) * (1 + (add.lifePct || 0) / 100))),
     maxMp: add.bloodMagic ? 0 : Math.round(C.mana + C.manaLvl * (p.level - 1) + (add.mana || 0) + int * ATTR.int.mana),   // Blood Magic: no mana at all
     armor: Math.round(armor),
     dmgMin: Math.round(((w ? forged(w).dmgMin : 2) + (add.flatDmg || 0)) * dmgMul),
@@ -240,7 +246,8 @@ export function computeStats(p) {
     elDmg: { fire: +((add.fireDmg || 0) + elInt).toFixed(1), lightning: +((add.lightDmg || 0) + elInt).toFixed(1), poison: +((add.psnDmg || 0) + elInt).toFixed(1), frost: +((add.frostDmg || 0) + elInt).toFixed(1) },
     str, dex, int,
     elPen: { fire: add.firePen || 0, lightning: add.lightPen || 0, poison: add.psnPen || 0, frost: add.frostPen || 0 },
-    elSkills: { fire: add.fireSkills || 0, lightning: add.lightSkills || 0, poison: add.psnSkills || 0, frost: add.frostSkills || 0 },
+    elSkills: { fire: add.fireSkills || 0, lightning: add.lightSkills || 0, poison: add.psnSkills || 0, frost: add.frostSkills || 0, fury: add.furySkills || 0, bulwark: add.bulwarkSkills || 0, quake: add.quakeSkills || 0 },
+    wayDmg: { fury: add.furyDmg || 0, bulwark: add.bulwarkDmg || 0, quake: add.quakeDmg || 0 },   // the warrior's paths (items.js: furyDmg, ...): % more damage with that path's skills
     // resistances (17 Nov 2026): what's taken off elemental damage you take (Sim.damage), capped; resRaw before the cap
     res: { frost: Math.min(RES_CAP, add.frostRes || 0), fire: Math.min(RES_CAP, add.fireRes || 0) }, resRaw: { frost: add.frostRes || 0, fire: add.fireRes || 0 },
     ignDur: add.ignDur || 0, chillEff: add.chillEff || 0, psnCap: add.psnCap || 0, chains: add.chains || 0, statusDur: add.statusDur || 0, frzOnHit: add.frzOnHit || 0, ignOnHit: add.ignOnHit || 0, psnOnHit: add.psnOnHit || 0, shockOnHit: add.shockOnHit || 0, extraArrows: add.extraArrows || 0,

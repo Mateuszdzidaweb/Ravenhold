@@ -29,7 +29,7 @@ const AFF_SHORT = { life: 'Life', mana: 'Mana', armor: 'Armour', frostRes: 'Fros
   critMulti: 'Critical Multiplier', msPct: 'Movement Speed', regen: 'Life per second', manaRegen: 'Mana per second', stamina: 'Stamina', stRegen: 'Stamina per second',
   lifeOnHit: 'Life per Hit', manaOnHit: 'Mana per Hit', block: 'Block Chance', mf: 'Item Rarity', gf: 'Gold found', str: 'Strength', dex: 'Dexterity', int: 'Intelligence', allAttr: 'All Attributes',
   fireDmg: 'Fire Damage', lightDmg: 'Lightning Damage', psnDmg: 'Poison Damage', frostDmg: 'Frost Damage', firePen: 'Fire Penetration', lightPen: 'Lightning Penetration',
-  psnPen: 'Poison Penetration', frostPen: 'Frost Penetration', fireSkills: '+1 Fire skills', lightSkills: '+1 Lightning skills', psnSkills: '+1 Poison skills', frostSkills: '+1 Frost skills',
+  psnPen: 'Poison Penetration', frostPen: 'Frost Penetration', fireSkills: '+1 Fire skills', lightSkills: '+1 Lightning skills', psnSkills: '+1 Poison skills', frostSkills: '+1 Frost skills', evadeCh: 'Evasion', furyDmg: 'Fury Damage', bulwarkDmg: 'Bulwark Damage', quakeDmg: 'Earthbreaker Damage', furySkills: '+1 Fury skills', bulwarkSkills: '+1 Bulwark skills', quakeSkills: '+1 Earthbreaker skills',
   ignDur: 'Ignite Duration', chillEff: 'Chill Effect', psnCap: 'Poison Stacks', chains: 'Lightning Chains', frzOnHit: 'Chance to Freeze', ignOnHit: 'Chance to Ignite', psnOnHit: 'Chance to Poison', shockOnHit: 'Chance to Shock', hpPots: 'Healing Potion slots', mpPots: 'Mana Potion slots', stRegenPct: 'Stamina Regeneration' };
 const affLabel = k => AFF_SHORT[k] || AFFIXES[k].label('#');
 const rangeTxt = (k, lvl) => { const A = AFFIXES[k], [a, b] = affixBounds(k, lvl, A.r, 1); return (a === b ? `${a}` : `${a}–${b}`) + (A.pct ? '%' : ''); };
@@ -95,7 +95,7 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
 {
   const GROUPS = [['Life and defence', ['life', 'mana', 'armor', 'frostRes', 'fireRes', 'regen', 'manaRegen', 'block']], ['Offence', ['flatDmg', 'dmgPct', 'asPct', 'crit', 'critMulti', 'lifeOnHit', 'manaOnHit']], ['Status chances (any skill)', ['frzOnHit', 'ignOnHit', 'psnOnHit', 'shockOnHit']],
     ['Movement and stamina', ['msPct', 'stamina', 'stRegen', 'stRegenPct']], ['Attributes', ['str', 'dex', 'int', 'allAttr']], ['Loot', ['mf', 'gf']], ['Potions', ['hpPots', 'mpPots']],
-    ['Archer elements', Object.keys(AFFIXES).filter(k => AFFIXES[k].el)]];
+    ['Archer elements', Object.keys(AFFIXES).filter(k => AFFIXES[k].el && AFFIXES[k].cls === 'archer')], ['Warrior paths', Object.keys(AFFIXES).filter(k => AFFIXES[k].el && AFFIXES[k].cls === 'warrior')]];
   const seen = new Set(GROUPS.flatMap(g => g[1])), rest = Object.keys(AFFIXES).filter(k => !seen.has(k)); if (rest.length) GROUPS.push(['Other', rest]);
   const on = k => { const L = TYPES.filter(t => AFFIXES[k].on.includes(t) && !(AFFIXES[k].cls === 'archer' && BASES[t].cls === 'warrior' && !leather(t)));
     return L.length === TYPES.length ? 'Any item' : L.length ? L.map(typeName).join(', ') : '<span class="none">nothing at the moment</span>'; };

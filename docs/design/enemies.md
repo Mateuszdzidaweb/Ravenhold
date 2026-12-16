@@ -90,6 +90,10 @@ Scaling with level (`ENEMY_GROW` in `shared/sim/common.js`; lowered 18 Nov 2026,
 - What that does (an archer with a Magic bow of their level, no passives or skills): the time to kill a wolf drifts down from 2.4 s at level 1 to 2.1 s at 30 (it rose to 4.8 s before), and the time a wolf takes to kill the archer rises from 31 s to 33 s (it fell to 21 s). Passives, skills and better gear widen the gap. `npm run check:rift` passes at every level.
 - experience +25% per level
 
+**Creatures expect upgraded gear (17 Dec 2026; the user: "the equipment should be a big part of the game"; `GEAR_CHECK`, `gearMul` in `shared/sim/common.js`, applied in `setLevel`):** from level 3 every creature that fights gains 3% more life and damage a level, up to +45% from level 18 (Rift Stones and the Matron's pillars don't). With `RARITY` spread wider ([items.md](items.md)) a character in magic and rare gear of their level fights about as before; one in plain or outdated gear struggles, and dies to elites. On top of the late-game ramp below.
+
+**The late game (17 Dec 2026; the user: "make the late game harder after level 15"; `LATE`, `lateMul`):** every creature above level 15 gains 6% more life and damage a level, up to +36% from level 21: the wilds, dungeons and bosses alike.
+
 **Weaker again (19 Nov 2026; the user: "weaken the enemies a bit more"; `ENEMY_EASE` in `shared/sim/common.js`, applied in `setLevel`):** every creature that fights has 12% less life and deals 15% less damage, at every level, bosses and dungeon creatures included. Rift Stones and the Matron's crystal pillars keep their life. Kills take about 12% less time and a creature takes about 18% longer to wear you down. Some numbers, before → after:
 
 | Creature | Level | Life | Damage a bite or swipe |

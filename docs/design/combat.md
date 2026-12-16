@@ -59,10 +59,16 @@ Strength, Dexterity and Intelligence. Each class starts with some and gains more
 
 | Attribute | Per point |
 |---|---|
-| Strength | +0.4% armour; +0.2% damage with melee weapons |
-| Dexterity | +0.2% damage with bows and crossbows; +0.04% attack speed; +0.02% crit chance |
+| Strength | +1 maximum life; +0.4% armour; +0.2% damage with melee weapons |
+| Dexterity | +0.5% damage with bows and crossbows; +0.04% attack speed; +0.02% crit chance |
 | Intelligence | +0.25% Fire, Lightning, Poison and Frost damage; +1 maximum mana; +0.02 mana per second |
 
+- **Building for damage or to survive (17 Dec 2026, the user: "if he wants an archer with high damage he should be looking for Dexterity, lightning damage etc.; if he wants one that deals less damage but survives more, Strength and life"):** a test found Dexterity too weak to build round (a whole set of it, +88, was worth about as much as random gear) and a survival archer a trap: 55% more life but four times as long to kill an elite, so more life lost. Now:
+  - **Strength gives life** (+1 a point) and is the survival attribute for both classes; Dexterity gives +0.5% bow damage a point (was +0.2%).
+  - So a character with no gear is as strong as before, each class's own life is lower by what its Strength gives (warrior 105 + 12.5 a level, was 120 + 14; archer 82 + 9.5, was 90 + 10) and the archer's own Dexterity grows slower (10 + 0.6 a level, was 15 + 1.5).
+  - Attribute affixes roll 3-7, +9% per item level (were 2-5, +7%); all Attributes 1-3, +8%. Life affixes 7-14 (were 6-12), Armour 4-10 (3-8).
+  - **Evasion on gear** for archers (`evadeCh`, [items.md](items.md)): "+4-8% chance to evade a hit" on leather helmets, body armour, gloves and boots; with the tree's Evasion, at most 30%.
+  - **Measured** (`tools/playthrough.mjs --arena=L --gear=good|right --want=<affixes> --tag=...`, `--scen=hold`: standing among Warlord Brannoc and two bandits without fighting or drinking). Gear of random affixes fights as before (within about 10%). At level 20: a damage archer (Dexterity, damage, speed, crit, its element) has 2× random gear's damage and kills the elite in 12-16 s against 28-30 s, barely touched; a survival archer (Strength, life, armour, Evasion, resistances) has 940 life and 20% Evasion, stands 1.5-2× as long as random gear (15-17 s against 10), and kills in 44-46 s. A survival Fury warrior stands 79 s (22 s before; random gear 15 s) and now loses less life killing an elite than before (0.55 bars, was 0.86).
 - **Balance (plain gear):** attributes add about +10% damage per second at level 20 and +16–19% at level 40, plus +7% (level 20) and +12% (level 40) elemental damage for an archer. Warriors get +17% / +29% armour. Attribute affixes roll 2–5 (+7% per item level) and "all Attributes" 1–3.
 - **The rebalance of 14 Nov 2026, measured on a level-42 archer with Emberheart:**
   - Dexterity 164 → 104

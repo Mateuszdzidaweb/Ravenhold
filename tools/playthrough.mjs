@@ -16,7 +16,7 @@ import { Sim, TICK, INV_SIZE } from '../shared/sim.js';
 import { ACTIVE, PATHS, PATH_LEVELS, PASSIVES, canAllocate, aimOf, POINT_RANKS, rankReq } from '../shared/skills.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal } from '../shared/quests.js';
 import { VENDORS, PORTALS, REGIONS } from '../shared/world.js';
-import { canEquip, POTION_TIERS, buyPrice, BASES, canSalvage, canForge, forgeCost, SLOTS, upOf, genItem, genPotion, withSeed } from '../shared/items.js';
+import { canEquip, POTION_TIERS, buyPrice, BASES, canSalvage, canForge, forgeCost, SLOTS, upOf, genItem, genPotion, withSeed, AFFIXES } from '../shared/items.js';
 import { WAYSTONES, WAY, litWays } from '../shared/waystones.js';
 import { GLACIER } from '../shared/glacier.js';
 import { xpNeed } from '../shared/sim/common.js';
@@ -37,6 +37,9 @@ const ROUTES = {
   'warrior:quake': ['n_seismicforce', 'n_brutality', 'n_bedrock', 'n_ironhide', 'n_warpath', 'm_bloodthirst', 'n_thickskin', 'n_unyielding', 'm_laststand'],
 };
 // --route=a,b,c: another route (the arena's passive tests); --route=none or --only=id: no route at all
+// --gear (17 Dec 2026, a test of how much gear matters): good (magic and rare at the level, the default), basic (plain items at
+// the level), old (magic items 10 levels down), starter (only what a new character wears; in a full run: never changes gear)
+const GEAR = arg('gear', 'good');
 const ROUTE_ARG = arg('route', null), ONLY = arg('only', null), NOPASS = ROUTE_ARG === 'none' || !!ONLY;
 const ROUTE = ROUTE_ARG && !NOPASS ? ROUTE_ARG.split(',') : ROUTES[`${CLS}:${EL}`]; if (!ROUTE) throw new Error('unknown build ' + CLS + ':' + EL);
 
@@ -160,10 +163,10 @@ function pickUpLoot(rad = 16) {
   upgradeGear();
 }
 const freeSlots = () => p.inv.filter(x => !x).length;
-const score = () => { const S = p.S, el = CLS === 'archer' ? (S.elDmg?.[EL] || 0) : 0;
-  const off = (S.dmgMin + S.dmgMax) / 2 * S.aps * (1 + S.crit / 100 * (S.critMulti / 100 - 1)) * (1 + el / 100);
+const score = () => { const S = p.S, el = CLS === 'archer' ? (S.elDmg?.[EL] || 0) : (S.wayDmg?.[EL] || 0);   // (the path's: 17 Dec 2026)
+  const off = (S.dmgMin + S.dmgMax) / 2 * S.aps * (1 + S.crit / 100 * (S.critMulti / 100 - 1)) * (1 + el / 100) * (1 + 0.12 * (S.elSkills?.[EL] || 0));
   const res = S.res ? Object.values(S.res).reduce((a, v) => a + Math.min(75, v), 0) / Math.max(1, Object.keys(S.res).length) : 0;
-  const def = S.maxHp * (1 + S.armor / (S.armor + 40 + 12 * p.level)) * (1 + res / 150) * (1 + (S.block || 0) / 200);
+  const def = S.maxHp * (1 + S.armor / (S.armor + 40 + 12 * p.level)) * (1 + res / 150) * (1 + (S.block || 0) / 200) / (1 - (S.evadeCh || 0) / 100);   // (evasion: 17 Dec 2026)
   return Math.pow(off, CLS === 'archer' ? 0.65 : 0.5) * Math.pow(def, CLS === 'archer' ? 0.35 : 0.5); };
 function tryItem(it) {   // how much stronger he'd be wearing `it` (measured: on, recalc, off)
   if (!it || !canEquip(it, p.cls, p.level) || it.slot === 'potion' || it.slot === 'stone' || !it.slot) return -1;
@@ -174,6 +177,7 @@ function tryItem(it) {   // how much stronger he'd be wearing `it` (measured: on
   return s1 / s0 - 1;
 }
 function upgradeGear() {
+  if (GEAR === 'starter') return;
   for (let k = 0; k < 8; k++) {
     let best = null; p.inv.forEach((it, i) => { const g = tryItem(it); if (g > 0.005 && (!best || g > best.g)) best = { i, g, it }; });
     if (!best) return;
@@ -202,6 +206,7 @@ function shop() {
 // Oswin's anvil, as a player with spare gold would use it (16 Dec 2026): salvage what isn't an upgrade for Iron Scrap, then forge
 // the worn gear (the weapon first: its cost counts half), keeping 600 gold and stopping at 30 tries a visit
 function anvil() {
+  if (GEAR === 'starter') return;
   const O = VENDORS.find(v => v.id === 'smith'); if (p.zone !== 'town' || d2(O, p) > 70 || p.gold < 1500) return;
   walkTo(O.x + 1.2, O.z, 1.5);
   for (let i = 0; i < INV_SIZE; i++) { const it = p.inv[i]; if (it && canSalvage(it) && SLOTS.includes(it.slot) && tryItem(it) <= 0.005) sim.handle('p1', { t: 'inv', op: 'salvage', i }); }
@@ -214,6 +219,7 @@ function anvil() {
 }
 // the smith's stock: the best upgrade he can afford, keeping 40% of his gold (after a mission, once a level, when one is near)
 function smith(near) {
+  if (GEAR === 'starter') return;
   const G = VENDORS.filter(v => v.kind === 'gear').sort((a, b) => d2(a, p) - d2(b, p))[0]; stats.smithL = p.level;
   if (d2(G, p) < near && p.zone === 'town') { walkTo(G.x + 1.2, G.z, 1.5); let best = null; (p.vendor || []).forEach((it, i) => { const price = buyPrice(it), g = tryItem(it); if (g > 0.04 && price <= p.gold * 0.6 && (!best || g / price > best.v)) best = { i, it, v: g / price, price }; });
     if (best && freeSlots()) { const g = p.gold; sim.handle('p1', { t: 'inv', op: 'buy', v: G.id, i: best.i, uid: best.it.uid }); if (p.gold < g) { stats.goldSpent += g - p.gold; stats.gearBought++; say(`buys ${best.it.name} for ${g - p.gold} gold`); upgradeGear(); } } }
@@ -351,13 +357,24 @@ function glacierStep(st, same, timeLeft) {
 // rules, to see what it is worth by itself), seeded gear (the same pool for every variant of a class: magic and rare, two
 // levels below), a full potion belt. It fights --scen (pack: eight mixed creatures of its level; elite: Warlord Brannoc a
 // level above with two bandits) --runs times, each in a fresh world, with the same brain as on the road; one JSON line a fight.
+const ARCH = ['flatDmg', 'dmgPct', 'asPct', 'crit', 'critMulti', 'dex', 'life', 'armor', 'lifeOnHit', 'manaOnHit', 'allAttr', 'int'];
+const AFFIX_WANT = { 'archer:fire': [...ARCH, 'fireDmg', 'firePen', 'fireSkills', 'ignDur', 'ignOnHit'], 'archer:lightning': [...ARCH, 'lightDmg', 'lightPen', 'lightSkills', 'chains', 'shockOnHit'],
+  'archer:poison': [...ARCH, 'psnDmg', 'psnPen', 'psnSkills', 'psnCap', 'psnOnHit'], 'archer:frost': [...ARCH, 'frostDmg', 'frostPen', 'frostSkills', 'chillEff', 'frzOnHit'],
+  warrior: ['flatDmg', 'dmgPct', 'asPct', 'crit', 'critMulti', 'str', 'life', 'armor', 'lifeOnHit', 'manaOnHit', 'regen', 'block', 'allAttr'] };
+for (const w of ['fury', 'bulwark', 'quake']) AFFIX_WANT['warrior:' + w] = [...AFFIX_WANT.warrior, w + 'Dmg', w + 'Skills'];
 const ARENA = +arg('arena', 0);
 if (ARENA) { arena(); process.exit(0); }
 function arenaChar() {
   sim = new Sim(); p = sim.addPlayer('p1', 'Bot', 0, CLS, null); sim.attachStash(p, 'g:bot', null);
   let need = 0; for (let l = 1; l < ARENA; l++) need += xpNeed(l); sim.giveXp(p, need); sim.events.length = 0; p.passivePts += 2;
   spend(); if (ONLY) { if (!PASSIVES[ONLY]) throw new Error('no passive ' + ONLY); p.passives = new Set(['root', ONLY]); }
-  const pool = []; for (let k = 0; k < 90; k++) pool.push(withSeed((CLS === 'warrior' ? 50000 : 10000) + k, () => genItem(ARENA - 2, { rarity: k % 4 === 0 ? 2 : 1, cls: CLS })));
+  const gl = GEAR === 'old' ? Math.max(1, ARENA - 10) : ARENA - 2, gr = k => GEAR === 'basic' ? 0 : GEAR === 'old' ? 1 : k % 4 === 0 ? 2 : 1;
+  // --gear=right / wrong (17 Dec 2026): the same rarities and levels as good, but the affixes only from those the build wants
+  // (right) or only from those it has no use for (wrong: other elements, gold and rarity found, speed, stamina, mana...)
+  const W0 = Object.fromEntries(Object.entries(AFFIXES).map(([k, A]) => [k, A.w]));
+  if (GEAR === 'right' || GEAR === 'wrong') { const want = new Set(arg('want', '') ? arg('want', '').split(',') : AFFIX_WANT[CLS + ':' + EL]); /* (--want=dex,life,...: a list of its own) */ for (const [k, A] of Object.entries(AFFIXES)) if (want.has(k) !== (GEAR === 'right')) A.w = 1e-6; }
+  const pool = []; if (GEAR !== 'starter') for (let k = 0; k < 90; k++) pool.push(withSeed((CLS === 'warrior' ? 50000 : 10000) + k, () => genItem(gl, { rarity: gr(k), cls: CLS })));
+  for (const [k, w] of Object.entries(W0)) AFFIXES[k].w = w;
   for (let k = 0; k < pool.length; k += 20) { p.inv = p.inv.map(() => null); pool.slice(k, k + 20).forEach((it, i) => { p.inv[i] = it; }); upgradeGear(); }
   const tier = POTION_TIERS.reduce((a, T, i) => p.level >= T.lvl ? i + 1 : a, 1);
   p.inv = p.inv.map(() => null); p.inv[0] = genPotion('hp_potion', 5, tier); p.inv[1] = genPotion('mp_potion', 5, tier);
@@ -367,14 +384,17 @@ function arena() {
   const RUNS = +arg('runs', 5), SCENS = arg('scen', 'pack,elite').split(','), L = ARENA;
   const FOES = { pack: [['pale_cultist', L], ['pale_cultist', L], ['frost_wolf', L], ['frost_wolf', L], ['frost_wolf', L], ['skeleton_archer', L], ['brute', L], ['cultist', L]],
     elite: [['warlord', L + 1], ['bandit', L], ['bandit', L]] };
+  FOES.hold = FOES.elite;   // (17 Dec 2026) the same three, but he stands among them without fighting or drinking: how long he lasts (t)
   for (let r = 0; r < RUNS; r++) for (const scen of SCENS) {
     arenaChar();
     for (const e of [...sim.ents.values()]) if (e.kind !== 'player') sim.ents.delete(e.id);
     const X = 60, Z = -30, foes = FOES[scen].map(([kind, l], i) => sim.spawnEnemy({ kind, x: X + Math.cos(i * 0.8) * 2, z: Z + Math.sin(i * 0.8) * 2, lvl: [l, l], pack: 'arena' }, 'town'));
     Object.assign(p, { x: X - 9, z: Z, path: [] }); sim.handle('p1', { t: 'attack', id: foes[0].id });
     const t0 = sim.time, pots0 = stats.potsDrunk, ext = new Set(foes); let lost = 0, hp = p.hp;
-    while (sim.time - t0 < 240 && p.hp > 0 && foes.some(e => e.hp > 0)) { tick(ext); if (p.hp < hp) lost += hp - p.hp; hp = p.hp; }
-    console.log(JSON.stringify({ build: `${CLS}:${EL}`, v: ONLY || (ROUTE_ARG === 'none' ? 'none' : ROUTE_ARG ? arg('tag', 'route') : 'default'), scen, L, t: +(sim.time - t0).toFixed(1),
+    if (scen === 'hold') { p.inv = p.inv.map(() => null); p.target = null; Object.assign(p, { x: X - 1.5, z: Z }); for (const e of foes) e.aggro = p.id;
+      while (sim.time - t0 < 120 && p.hp > 0) { p.target = null; p.path = []; for (const e of foes) e.aggro = p.id; sim.tick(TICK); sim.events.length = 0; if (p.hp < hp) lost += hp - p.hp; hp = p.hp; } }
+    else while (sim.time - t0 < 240 && p.hp > 0 && foes.some(e => e.hp > 0)) { tick(ext); if (p.hp < hp) lost += hp - p.hp; hp = p.hp; }
+    console.log(JSON.stringify({ build: `${CLS}:${EL}`, v: ONLY || (ROUTE_ARG === 'none' ? 'none' : ROUTE_ARG ? arg('tag', 'route') : 'default'), gear: arg('tag', GEAR), maxHp: p.S.maxHp, dex: p.S.dex, str: p.S.str, evade: p.S.evadeCh, regen: p.S.regen, dps: +((p.S.dmgMin + p.S.dmgMax) / 2 * p.S.aps).toFixed(1), armor: p.S.armor, scen, L, t: +(sim.time - t0).toFixed(1),
       won: !foes.some(e => e.hp > 0), died: p.hp <= 0, lost: +(lost / p.maxHp).toFixed(2), pots: stats.potsDrunk - pots0, maxHp: p.maxHp, pts: p.passives.size - 1 }));
   }
 }

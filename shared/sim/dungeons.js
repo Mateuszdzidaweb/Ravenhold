@@ -3,7 +3,7 @@
 // and they call each other and the rest of it as before.
 import { CAVE, DUNGEONS, baseZone, dungeonOf } from '../dungeon.js';
 import { GATE_HINT, gateCovers } from '../glacier.js';
-import { LEGENDARIES, STONE_DROP, dropLevel, genItem, genPotion, stoneDrops } from '../items.js';
+import { LEGENDARIES, STONE_DROP, dropLevel, genItem, genPotion, greyMf, greyMul, stoneDrops } from '../items.js';
 import { gemDrops } from '../gems.js';
 import { cellCenter, lineOfSight, toCell, walkable } from '../path.js';
 import { RIFT } from '../rift.js';
@@ -471,14 +471,17 @@ export class DungeonsPart {
   matDrops(L, scrap, gstone) { const out = [], k = 1 + L / 30, n = Math.round(rnd(scrap[0], scrap[1]) * k);
     if (n > 0) out.push({ mat: 'scrap', n }); const g = Math.floor(gstone) + (Math.random() < gstone % 1 ? 1 : 0); if (g > 0) out.push({ mat: 'gstone', n: g }); return out; }
   miniLoot(p, t) {
-    const L = t.level, drops = [{ gold: Math.round(rnd(22, 34) * L * (1 + p.S.gf / 100)) }];
+    // a guardian of the wilds 5+ levels below you (GREY, shared/items.js; 17 Dec 2026): less gold, its items at its own level,
+    // its sure piece no better than magic most of the time, the second one, the scrap and the gems only now and then
+    const f = greyMul(p.level, t.level), grey = f < 1, IL = () => grey ? Math.max(1, t.level + Math.round(rnd(-1, 1))) : dropLevel(p.level);
+    const L = t.level, drops = [{ gold: Math.round(rnd(22, 34) * L * (1 + p.S.gf / 100) * f) }];
     const own = Object.keys(LEGENDARIES).find(k => LEGENDARIES[k].boss === t.kind);   // its own Legendary, now and then
-    drops.push({ item: own && Math.random() < BOSS_LEG_CHANCE.mini ? genItem(dropLevel(p.level), { leg: own, cls: p.cls }) : genItem(dropLevel(p.level), { rarity: Math.random() < 0.15 ? 3 : 2, cls: p.cls }) });   // items at the player's level
-    drops.push({ item: genItem(dropLevel(p.level), { mf: p.S.mf + 100, cls: Math.random() < 0.7 ? p.cls : undefined }) });
+    drops.push({ item: own && Math.random() < BOSS_LEG_CHANCE.mini * f ? genItem(IL(), { leg: own, cls: p.cls }) : genItem(IL(), { rarity: grey ? (Math.random() < f ? 2 : 1) : Math.random() < 0.15 ? 3 : 2, cls: p.cls }) });   // items at the player's level
+    if (!grey || Math.random() < f) drops.push({ item: genItem(IL(), { mf: greyMf(p.S.mf + 100, f), cls: Math.random() < 0.7 ? p.cls : undefined }) });
     if (Math.random() < 0.5) drops.push({ item: genPotion('hp_potion', 1) });
-    drops.push(...this.matDrops(L, [8, 12], 0.3));   // a guardian: some scrap, now and then a Golden Stone
-    drops.push(...this.stoneDrop(STONE_DROP.mini));
-    drops.push(...gemDrops('mini', p.level, p.cls));   // a skill gem (a grade up) and sockets, usually
+    if (!grey || Math.random() < f) { drops.push(...this.matDrops(L, [8, 12], 0.3));   // a guardian: some scrap, now and then a Golden Stone
+      drops.push(...this.stoneDrop(STONE_DROP.mini));
+      drops.push(...gemDrops('mini', p.level, p.cls)); }   // a skill gem (a grade up) and sockets, usually
     return drops;
   }
   bossLoot(p, t) {

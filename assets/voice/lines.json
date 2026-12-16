@@ -77,6 +77,48 @@
   "text": "Da drove the Ravenhold cart for nine years. I know every rut in that road."
  },
  {
+  "npc": "sentinel",
+  "id": "1hvrhet",
+  "kind": "idle",
+  "quest": null,
+  "text": "The sky over the ridge has been the wrong colour for nine nights. I am waiting to see what falls out of it."
+ },
+ {
+  "npc": "haldane",
+  "id": "ghut5q",
+  "kind": "idle",
+  "quest": null,
+  "text": "Forty acres, three hands and a barn full of goblins. Some years the land gives. This one it takes."
+ },
+ {
+  "npc": "marta",
+  "id": "1wal02u",
+  "kind": "idle",
+  "quest": null,
+  "text": "Father talks to the land. I talk to the goblins, with a pitchfork. We both get the same answer."
+ },
+ {
+  "npc": "pell",
+  "id": "6ddo20",
+  "kind": "idle",
+  "quest": null,
+  "text": "Eleven men, one tower, a road nobody pays for. I have held worse. Not much worse."
+ },
+ {
+  "npc": "gerrit",
+  "id": "1ch3p1c",
+  "kind": "idle",
+  "quest": null,
+  "text": "The trees here were old when the town was young. Lately they creak at night, and there is no wind."
+ },
+ {
+  "npc": "nan",
+  "id": "9u7rya",
+  "kind": "idle",
+  "quest": null,
+  "text": "Fifty years I have fished this mere. It never gave back what it took. It is taking more now."
+ },
+ {
   "npc": "wend",
   "id": "1vtpmd2",
   "kind": "talk",
@@ -85,10 +127,10 @@
  },
  {
   "npc": "wend",
-  "id": "1utn7qh",
+  "id": "1ob3x6q",
   "kind": "talk",
   "quest": "landfall",
-  "text": "Ravenhold is cut off: wolves at the gate, raiders on the old road, and a garrison too thin to leave the walls."
+  "text": "Ravenhold is cut off: wolves at the gate, raiders on the old road, and the farms gone quiet. The garrison is too thin to leave the walls."
  },
  {
   "npc": "wend",
@@ -120,17 +162,17 @@
  },
  {
   "npc": "hale",
-  "id": "1214fvb",
+  "id": "109ylkl",
   "kind": "offer",
   "quest": "firstblood",
-  "text": "A wolf pack has taken the old carters' camp just past this gate. They have killed two drovers this month."
+  "text": "A wolf pack has taken the meadow just past this gate. They have killed two drovers this month."
  },
  {
   "npc": "hale",
-  "id": "uy7ohp",
+  "id": "1o3t27c",
   "kind": "offer",
   "quest": "firstblood",
-  "text": "Kill six of them. And learn to get out of the way of a bite; the dead do not learn anything."
+  "text": "Kill six of them. Learn to get out of the way of a bite, and pick up what they leave: the dead do not need it."
  },
  {
   "npc": "hale",
@@ -141,45 +183,45 @@
  },
  {
   "npc": "hale",
-  "id": "4xj0a6",
+  "id": "17k9by8",
   "kind": "active",
   "quest": "firstblood",
-  "text": "Out of the gate and east. You will hear them before you see them."
+  "text": "Out of the gate and east, into the meadow. You will hear them before you see them."
  },
  {
-  "npc": "aldous",
-  "id": "1me79se",
+  "npc": "hale",
+  "id": "tz4fqi",
   "kind": "offer",
-  "quest": "shelf",
-  "text": "You will bleed out there. Everyone does. Learn where the potions come from before you need one."
+  "quest": "firstskill",
+  "text": "You swing like someone who has never been taught. Every fight teaches something, if you let it."
  },
  {
-  "npc": "aldous",
-  "id": "9iqmj0",
+  "npc": "hale",
+  "id": "1ptmrvs",
   "kind": "offer",
-  "quest": "shelf",
-  "text": "Mira the herbalist sells them in the square. Buy one. And sell her or Oswin something you will never use; coin is a potion too."
+  "quest": "firstskill",
+  "text": "Learn a skill. Put it where your hand can find it. Then use it on something with teeth."
  },
  {
-  "npc": "aldous",
-  "id": "1topacr",
+  "npc": "hale",
+  "id": "1qw9blh",
   "kind": "turnIn",
-  "quest": "shelf",
-  "text": "Good. Now you know the way to the herbalist, you will find it faster when it matters."
+  "quest": "firstskill",
+  "text": "Better. Not good. Better."
  },
  {
-  "npc": "aldous",
-  "id": "1q7w69p",
+  "npc": "hale",
+  "id": "3v4dxn",
   "kind": "turnIn",
-  "quest": "shelf",
-  "text": "Take this belt. A belt holds more bottles than a pocket."
+  "quest": "firstskill",
+  "text": "Ysolde Marr at the town hall has been asking for you. Something about a house."
  },
  {
-  "npc": "aldous",
-  "id": "inpjq",
+  "npc": "hale",
+  "id": "wr015o",
   "kind": "active",
-  "quest": "shelf",
-  "text": "Mira is in the square. Buy, and sell."
+  "quest": "firstskill",
+  "text": "A skill, on your bar, used three times. The meadow has plenty to practise on."
  },
  {
   "npc": "ysolde",
@@ -211,10 +253,10 @@
  },
  {
   "npc": "ysolde",
-  "id": "1stor67",
+  "id": "1lg1cp",
   "kind": "turnIn",
   "quest": "roof",
-  "text": "Leave the crates to me. Leave the house to you. And keep the door locked; this town is not what it was."
+  "text": "Leave the crates to me. Leave the house to you. Captain Hale wants you again; she always does."
  },
  {
   "npc": "ysolde",
@@ -222,6 +264,1056 @@
   "kind": "active",
   "quest": "roof",
   "text": "The house on the north side of the square. It is yours now."
+ },
+ {
+  "npc": "hale",
+  "id": "i12rm8",
+  "kind": "offer",
+  "quest": "provisions",
+  "text": "Nobody walks out of my gate with a rusted blade and an empty belt. Not twice, anyway."
+ },
+ {
+  "npc": "hale",
+  "id": "1eh63l0",
+  "kind": "offer",
+  "quest": "provisions",
+  "text": "Sell Mira your rubbish and buy something that keeps you alive. Then have Oswin break down what is left, and put the scrap to work on his anvil."
+ },
+ {
+  "npc": "hale",
+  "id": "mcpg9x",
+  "kind": "offer",
+  "quest": "provisions",
+  "text": "And keep a journal. When you are lying in a ditch, it helps to know why you went there."
+ },
+ {
+  "npc": "hale",
+  "id": "15lmca7",
+  "kind": "turnIn",
+  "quest": "provisions",
+  "text": "Now you look like someone I might see again."
+ },
+ {
+  "npc": "hale",
+  "id": "1yngvci",
+  "kind": "turnIn",
+  "quest": "provisions",
+  "text": "Haldane Farm has not sent a grain cart in nine days. Nine. Go south and find out why."
+ },
+ {
+  "npc": "hale",
+  "id": "1u1zs4q",
+  "kind": "active",
+  "quest": "provisions",
+  "text": "Mira for potions, Oswin for the anvil. Then back to me."
+ },
+ {
+  "npc": "hale",
+  "id": "kyfa92",
+  "kind": "offer",
+  "quest": "silentfarm",
+  "text": "The Haldanes have fed this town through every siege for a hundred years. If their carts have stopped, something has stopped them."
+ },
+ {
+  "npc": "hale",
+  "id": "dphzzp",
+  "kind": "offer",
+  "quest": "silentfarm",
+  "text": "The road goes south from the gate, past the copse, into the fields. Carters hid strongboxes along it when the wolves came; open any you find."
+ },
+ {
+  "npc": "hale",
+  "id": "8c3vcr",
+  "kind": "offer",
+  "quest": "silentfarm",
+  "text": "Find Abel Haldane. Bring me back a reason, or grain."
+ },
+ {
+  "npc": "haldane",
+  "id": "125h9u2",
+  "kind": "turnIn",
+  "quest": "silentfarm",
+  "text": "The garrison sent you? Then the garrison finally noticed."
+ },
+ {
+  "npc": "haldane",
+  "id": "tjekns",
+  "kind": "turnIn",
+  "quest": "silentfarm",
+  "text": "Goblins. A whole tribe of them, in my barn, eating the seed corn. And their boss wears my wife's best pot on his head."
+ },
+ {
+  "npc": "hale",
+  "id": "1a1xmpl",
+  "kind": "active",
+  "quest": "silentfarm",
+  "text": "South, past the copse, to Haldane Farm. Open the strongboxes on the way."
+ },
+ {
+  "npc": "haldane",
+  "id": "1w9gfy1",
+  "kind": "offer",
+  "quest": "barn",
+  "text": "They came a week ago, out of the copse. Twenty of them, maybe more. They know where the hens are, and the cellar."
+ },
+ {
+  "npc": "haldane",
+  "id": "1lcu4do",
+  "kind": "offer",
+  "quest": "barn",
+  "text": "Their boss calls himself Gristle. Kill him and the rest will scatter."
+ },
+ {
+  "npc": "haldane",
+  "id": "1i8b3zv",
+  "kind": "offer",
+  "quest": "barn",
+  "text": "And light the old waystone in the yard when you are done. My grandfather said it once carried a man to the town and back in a breath. Nobody has lit it since."
+ },
+ {
+  "npc": "haldane",
+  "id": "1jzh9w3",
+  "kind": "turnIn",
+  "quest": "barn",
+  "text": "The stone is glowing. Grandfather was not lying, then. About that, at least."
+ },
+ {
+  "npc": "haldane",
+  "id": "1h1upfk",
+  "kind": "turnIn",
+  "quest": "barn",
+  "text": "Marta will want to talk to you; she wants to talk to everyone who can hold a sword."
+ },
+ {
+  "npc": "haldane",
+  "id": "tn66w2",
+  "kind": "turnIn",
+  "quest": "barn",
+  "text": "But there is worse than goblins. Look east, at the smoke over the old hamlet."
+ },
+ {
+  "npc": "haldane",
+  "id": "10r9zy0",
+  "kind": "active",
+  "quest": "barn",
+  "text": "The barn and the fields. Gristle first, if you can find him. Then the old stone."
+ },
+ {
+  "npc": "haldane",
+  "id": "14apr5",
+  "kind": "offer",
+  "quest": "hamlet",
+  "text": "East of the fields there was a hamlet, before the river war burned it. Nobody has lived there for twenty years."
+ },
+ {
+  "npc": "haldane",
+  "id": "s1zgr3",
+  "kind": "offer",
+  "quest": "hamlet",
+  "text": "Three nights now its bell has rung. And my farmhands have seen the dead walking between the cottages."
+ },
+ {
+  "npc": "haldane",
+  "id": "3b3e2i",
+  "kind": "offer",
+  "quest": "hamlet",
+  "text": "Put them down. And then take whatever is behind it to the scholar in town; the one who counts the black stones."
+ },
+ {
+  "npc": "orla",
+  "id": "1ejyncd",
+  "kind": "turnIn",
+  "quest": "hamlet",
+  "text": "A stone that raises the dead? No. A stone that wakes things. The dead were only nearest."
+ },
+ {
+  "npc": "orla",
+  "id": "1h3qgd0",
+  "kind": "turnIn",
+  "quest": "hamlet",
+  "text": "Every stone I have charted is cold. Not chill: cold, like a thing that remembers ice."
+ },
+ {
+  "npc": "haldane",
+  "id": "ca21yd",
+  "kind": "active",
+  "quest": "hamlet",
+  "text": "The burned hamlet, east of the farm. Then the stone, then Orla Venn in town."
+ },
+ {
+  "npc": "orla",
+  "id": "hv94f3",
+  "kind": "offer",
+  "quest": "stones",
+  "text": "I came from the capital to count standing stones. The stones did not wait to be counted."
+ },
+ {
+  "npc": "orla",
+  "id": "b7jisr",
+  "kind": "offer",
+  "quest": "stones",
+  "text": "Ask Brother Aldous about that cold. He knows old things; I only know new ones."
+ },
+ {
+  "npc": "orla",
+  "id": "ohn9b7",
+  "kind": "offer",
+  "quest": "stones",
+  "text": "Then go east: the stones are thickest along the old road, and Sergeant Pell holds the watch post there. He will need you more than I do."
+ },
+ {
+  "npc": "pell",
+  "id": "1dwxjtw",
+  "kind": "turnIn",
+  "quest": "stones",
+  "text": "The scholar sent you? Good. I asked the captain for twenty men. She sent me one, and a scholar's letter."
+ },
+ {
+  "npc": "pell",
+  "id": "1f9ta4o",
+  "kind": "turnIn",
+  "quest": "stones",
+  "text": "Still. You look like you can count to five."
+ },
+ {
+  "npc": "orla",
+  "id": "14z1m22",
+  "kind": "active",
+  "quest": "stones",
+  "text": "Brother Aldous, another stone, then east to the watch post."
+ },
+ {
+  "npc": "aldous",
+  "id": "bzenbi",
+  "kind": "talk",
+  "quest": "stones",
+  "text": "Cold, you say? Not chill. Cold that does not leave your hand by the fire?"
+ },
+ {
+  "npc": "aldous",
+  "id": "b3kok1",
+  "kind": "talk",
+  "quest": "stones",
+  "text": "I have felt that once. A shard of the Pale King's crown, in a book-room in the capital, behind glass."
+ },
+ {
+  "npc": "aldous",
+  "id": "10tcclf",
+  "kind": "talk",
+  "quest": "stones",
+  "text": "Tell your scholar to be careful what she counts."
+ },
+ {
+  "npc": "pell",
+  "id": "1qw0bks",
+  "kind": "offer",
+  "quest": "cargo",
+  "text": "The raiders on this road stop every cart, take what they like and burn the rest. Except the crates."
+ },
+ {
+  "npc": "pell",
+  "id": "1k8w0eh",
+  "kind": "offer",
+  "quest": "cargo",
+  "text": "They keep some crates, and they guard them better than their own captain. Crowned V on the lids. Same mark the storm washed up in the harbour."
+ },
+ {
+  "npc": "pell",
+  "id": "8rxt6q",
+  "kind": "offer",
+  "quest": "cargo",
+  "text": "Kill enough of them to get at the wagons. Bring me five of those crates. And light the stone by the post while you are about it: I would like a way home that does not walk past them."
+ },
+ {
+  "npc": "pell",
+  "id": "1v1v016",
+  "kind": "turnIn",
+  "quest": "cargo",
+  "text": "Rotroot. Sacks of it, packed in straw like it was wine."
+ },
+ {
+  "npc": "pell",
+  "id": "raqlp5",
+  "kind": "turnIn",
+  "quest": "cargo",
+  "text": "You do not grow rotroot. You feed it to things you want to go mad."
+ },
+ {
+  "npc": "pell",
+  "id": "ky1t5c",
+  "kind": "turnIn",
+  "quest": "cargo",
+  "text": "Somebody in your harbour is marking these crates. Find out who."
+ },
+ {
+  "npc": "pell",
+  "id": "11twrcf",
+  "kind": "active",
+  "quest": "cargo",
+  "text": "Eight raiders, five crates, one stone. The road east of my post."
+ },
+ {
+  "npc": "pell",
+  "id": "iir7er",
+  "kind": "offer",
+  "quest": "vmark",
+  "text": "Take one of these lids to town. Somebody at the harbour knows that mark."
+ },
+ {
+  "npc": "pell",
+  "id": "1aitoiq",
+  "kind": "offer",
+  "quest": "vmark",
+  "text": "And one of the raiders had this on him: \"Collect at the woodcutter's, new moon.\" Gerrit the woodcutter is no raider. If they are meeting near his hut, he will have seen it."
+ },
+ {
+  "npc": "gerrit",
+  "id": "w2qc7w",
+  "kind": "turnIn",
+  "quest": "vmark",
+  "text": "I chop wood. I do not chase robed men into bogs."
+ },
+ {
+  "npc": "gerrit",
+  "id": "15tbo6r",
+  "kind": "turnIn",
+  "quest": "vmark",
+  "text": "But you do, it seems."
+ },
+ {
+  "npc": "pell",
+  "id": "1w6xggy",
+  "kind": "active",
+  "quest": "vmark",
+  "text": "Ysolde Marr, then Corin Vael. Then Gerrit's hut in the Wolfwood."
+ },
+ {
+  "npc": "ysolde",
+  "id": "q27apa",
+  "kind": "talk",
+  "quest": "vmark",
+  "text": "A crowned V. That is the Vael counting house: Corin Vael keeps the harbour's books."
+ },
+ {
+  "npc": "ysolde",
+  "id": "mo29lp",
+  "kind": "talk",
+  "quest": "vmark",
+  "text": "Every crate that lands is meant to carry a customs seal. These carry none."
+ },
+ {
+  "npc": "ysolde",
+  "id": "1mhkpvd",
+  "kind": "talk",
+  "quest": "vmark",
+  "text": "Ask him about it. Politely. Men who keep books keep grudges too."
+ },
+ {
+  "npc": "corin",
+  "id": "48v47s",
+  "kind": "talk",
+  "quest": "vmark",
+  "text": "Mine? No. No, half the harbour uses a crown on its marks."
+ },
+ {
+  "npc": "corin",
+  "id": "1gycne7",
+  "kind": "talk",
+  "quest": "vmark",
+  "text": "Rotroot? I have never heard the word. I deal in cloth and salt."
+ },
+ {
+  "npc": "corin",
+  "id": "1cq5r1w",
+  "kind": "talk",
+  "quest": "vmark",
+  "text": "...You are still standing there. Was there something else?"
+ },
+ {
+  "npc": "gerrit",
+  "id": "iif83l",
+  "kind": "talk",
+  "quest": "vmark",
+  "text": "Raiders at my hut? No. But I have seen carts go up the hollow road at night, past the Black Mire, with lanterns hooded."
+ },
+ {
+  "npc": "gerrit",
+  "id": "1oxg8j4",
+  "kind": "talk",
+  "quest": "vmark",
+  "text": "And men in black robes who walk into the bog as if it were a road."
+ },
+ {
+  "npc": "gerrit",
+  "id": "1k3vgx0",
+  "kind": "offer",
+  "quest": "woodcutter",
+  "text": "They meet at the Black Mire, in the hollow north of the road. Black robes, a fire that burns green, and an old woman they call Mother."
+ },
+ {
+  "npc": "gerrit",
+  "id": "rm4dws",
+  "kind": "offer",
+  "quest": "woodcutter",
+  "text": "The wolves round the mire have gone grey in the tongue. They bite like they hate you personally."
+ },
+ {
+  "npc": "gerrit",
+  "id": "1go06zx",
+  "kind": "offer",
+  "quest": "woodcutter",
+  "text": "Go and look. Come back and tell me I am wrong."
+ },
+ {
+  "npc": "gerrit",
+  "id": "1utsle2",
+  "kind": "turnIn",
+  "quest": "woodcutter",
+  "text": "A cave in the northern hills. The trappers call it the Hollow Deep. They stopped going in years ago."
+ },
+ {
+  "npc": "gerrit",
+  "id": "toojq2",
+  "kind": "turnIn",
+  "quest": "woodcutter",
+  "text": "That scholar of yours will want to hear about this. And I will want to hear that you came back out."
+ },
+ {
+  "npc": "gerrit",
+  "id": "1kn4mx7",
+  "kind": "active",
+  "quest": "woodcutter",
+  "text": "The Black Mire. The robes, their Mother, and whatever they were planning."
+ },
+ {
+  "npc": "gerrit",
+  "id": "x1kkgu",
+  "kind": "offer",
+  "quest": "deep",
+  "text": "The cave is north, past the hills: a den the size of a hall, with torches either side. Somebody keeps them lit."
+ },
+ {
+  "npc": "gerrit",
+  "id": "17a7oeb",
+  "kind": "offer",
+  "quest": "deep",
+  "text": "The trappers say something old sleeps at the bottom. If those robes have woken it, you will know."
+ },
+ {
+  "npc": "gerrit",
+  "id": "1d6lafv",
+  "kind": "offer",
+  "quest": "deep",
+  "text": "Go down. And come home by the short road: a portal home is cheaper than a funeral."
+ },
+ {
+  "npc": "orla",
+  "id": "ai0pnl",
+  "kind": "turnIn",
+  "quest": "deep",
+  "text": "A king of the cave, woken by a stone. And the stone was cold."
+ },
+ {
+  "npc": "orla",
+  "id": "19niyef",
+  "kind": "turnIn",
+  "quest": "deep",
+  "text": "Every one of them is cold. Every one of them a little further north. As if something were knocking from the other side."
+ },
+ {
+  "npc": "orla",
+  "id": "35abxc",
+  "kind": "turnIn",
+  "quest": "deep",
+  "text": "You have earned this. I took it off a dead trapper at the cave mouth; he will not miss it."
+ },
+ {
+  "npc": "gerrit",
+  "id": "1lgy7wf",
+  "kind": "active",
+  "quest": "deep",
+  "text": "The Hollow Deep, in the northern hills. Break the stone, kill the king, portal home, then tell Orla Venn."
+ },
+ {
+  "npc": "hale",
+  "id": "gwzqr2",
+  "kind": "offer",
+  "quest": "ledger",
+  "text": "The crates carried the Vael mark. So did the poison at the mire. Corin says he deals in cloth and salt."
+ },
+ {
+  "npc": "hale",
+  "id": "18f08du",
+  "kind": "offer",
+  "quest": "ledger",
+  "text": "He keeps a second ledger hidden behind his warehouse. Everyone knows; nobody has looked. Find it."
+ },
+ {
+  "npc": "hale",
+  "id": "1tm71vw",
+  "kind": "offer",
+  "quest": "ledger",
+  "text": "Then put it in front of him, and then in front of Ysolde Marr: the council will want it in writing."
+ },
+ {
+  "npc": "ysolde",
+  "id": "io851",
+  "kind": "turnIn",
+  "quest": "ledger",
+  "text": "The council heard it. Corin will lose the counting house and spend a year in the gaol, and he thanked us for that. I think he meant it."
+ },
+ {
+  "npc": "ysolde",
+  "id": "2b3b0m",
+  "kind": "turnIn",
+  "quest": "ledger",
+  "text": "Oren Marsh tried to tell us. You finished his letter for him."
+ },
+ {
+  "npc": "ysolde",
+  "id": "1nb4vyk",
+  "kind": "turnIn",
+  "quest": "ledger",
+  "text": "B. is Brannoc. Tamsin Reed has been waiting a year to hear that name."
+ },
+ {
+  "npc": "hale",
+  "id": "1486rtz",
+  "kind": "active",
+  "quest": "ledger",
+  "text": "The ledger is behind the warehouse. Then Corin, then Wend. Bring it all to Ysolde Marr."
+ },
+ {
+  "npc": "corin",
+  "id": "4gefu5",
+  "kind": "talk",
+  "quest": "ledger",
+  "text": "Where did you... give me that. Please."
+ },
+ {
+  "npc": "corin",
+  "id": "pauec5",
+  "kind": "talk",
+  "quest": "ledger",
+  "text": "I owed money to men who do not forgive debts. Brannoc paid them off. All I had to do was write down caravan days."
+ },
+ {
+  "npc": "corin",
+  "id": "az5dop",
+  "kind": "talk",
+  "quest": "ledger",
+  "text": "I did not know about the poison. I swear I did not. Tell Hale... tell her I will stand before the council."
+ },
+ {
+  "npc": "wend",
+  "id": "7u87hy",
+  "kind": "talk",
+  "quest": "ledger",
+  "text": "Corin. Thirty years I have known him. He used to bring my children sweets off the boats."
+ },
+ {
+  "npc": "wend",
+  "id": "14hg0c4",
+  "kind": "talk",
+  "quest": "ledger",
+  "text": "Say it plainly at the hearing. He owes the town that much, and so do we."
+ },
+ {
+  "npc": "tamsin",
+  "id": "1pvdg2m",
+  "kind": "offer",
+  "quest": "wil",
+  "text": "My brother Wil scouted for the garrison. A year ago he went east and did not come back. The garrison says the wolves took him."
+ },
+ {
+  "npc": "tamsin",
+  "id": "16c2ejq",
+  "kind": "offer",
+  "quest": "wil",
+  "text": "Wil kept a journal. If he fell out there, the pages will be out there too: the Ashen Glade, the Old Den. Places Brannoc's men use."
+ },
+ {
+  "npc": "tamsin",
+  "id": "15s7kac",
+  "kind": "offer",
+  "quest": "wil",
+  "text": "Please. I need to know."
+ },
+ {
+  "npc": "tamsin",
+  "id": "1wizhm1",
+  "kind": "turnIn",
+  "quest": "wil",
+  "text": "He was alive. On day twelve, he was alive."
+ },
+ {
+  "npc": "tamsin",
+  "id": "cuytat",
+  "kind": "turnIn",
+  "quest": "wil",
+  "text": "Pale masks. Men whose breath does not steam. Hale's grandmother used to frighten us with stories like that."
+ },
+ {
+  "npc": "tamsin",
+  "id": "x0bj7n",
+  "kind": "turnIn",
+  "quest": "wil",
+  "text": "Brother Aldous knows those stories better than anyone. Ask him."
+ },
+ {
+  "npc": "tamsin",
+  "id": "tff1rn",
+  "kind": "active",
+  "quest": "wil",
+  "text": "Wil's pages: the Ashen Glade and the Old Den, both far to the east."
+ },
+ {
+  "npc": "aldous",
+  "id": "1nk4et1",
+  "kind": "offer",
+  "quest": "ridgebattle",
+  "text": "Pale masks. I prayed I would die before I heard of them again."
+ },
+ {
+  "npc": "aldous",
+  "id": "15djxym",
+  "kind": "offer",
+  "quest": "ridgebattle",
+  "text": "A hundred years ago the Pale King's host came down from the ice. They were met on the old battlefield south of where Brannoc camps, and again on Frostfang Ridge, where Aldric Hale broke the king's crown."
+ },
+ {
+  "npc": "aldous",
+  "id": "gnrbp",
+  "kind": "offer",
+  "quest": "ridgebattle",
+  "text": "The dead of that battle do not lie quiet. Go to the field, then to Aldric's cairn on the ridge. Bring me what the cairn keeps."
+ },
+ {
+  "npc": "aldous",
+  "id": "1jgf29w",
+  "kind": "turnIn",
+  "quest": "ridgebattle",
+  "text": "Put it down. Gently. That is from the Pale King's crown."
+ },
+ {
+  "npc": "aldous",
+  "id": "a54ypz",
+  "kind": "turnIn",
+  "quest": "ridgebattle",
+  "text": "The old books say the crown held his oath to the North: that he would not die while the ice held. Aldric broke the crown. Not the king."
+ },
+ {
+  "npc": "aldous",
+  "id": "lsrfm8",
+  "kind": "turnIn",
+  "quest": "ridgebattle",
+  "text": "If his servants walk again, Brannoc is not the war. He is its first step. Tamsin wants to see that camp; go with her."
+ },
+ {
+  "npc": "aldous",
+  "id": "10vna6d",
+  "kind": "active",
+  "quest": "ridgebattle",
+  "text": "The old battlefield, then Aldric Hale's cairn on Frostfang Ridge. Then back to me."
+ },
+ {
+  "npc": "tamsin",
+  "id": "tj7c8x",
+  "kind": "offer",
+  "quest": "lookout",
+  "text": "Brannoc's camp lies east of the watch post. I need to count his spears before Hale can plan anything."
+ },
+ {
+  "npc": "tamsin",
+  "id": "1sk51m",
+  "kind": "offer",
+  "quest": "lookout",
+  "text": "Meet me at the post and get me to the rise above the camp alive. They shoot scouts on sight."
+ },
+ {
+  "npc": "tamsin",
+  "id": "11cfxgl",
+  "kind": "offer",
+  "quest": "lookout",
+  "text": "And if you can open one of their war chests, I want to know what they are paid in."
+ },
+ {
+  "npc": "tamsin",
+  "id": "ewng8t",
+  "kind": "turnIn",
+  "quest": "lookout",
+  "text": "Forty, maybe fifty, two captains, and Brannoc himself in the big tent. And a cage at the far end."
+ },
+ {
+  "npc": "tamsin",
+  "id": "a4cp0n",
+  "kind": "turnIn",
+  "quest": "lookout",
+  "text": "And this: pale coins, cold to the touch. Brannoc is not paid in silver."
+ },
+ {
+  "npc": "tamsin",
+  "id": "1md1inf",
+  "kind": "active",
+  "quest": "lookout",
+  "text": "Get me to the lookout above the warcamp. Then one of their war chests."
+ },
+ {
+  "npc": "tamsin",
+  "id": "koc4nn",
+  "kind": "offer",
+  "quest": "wilfate",
+  "text": "From the rise I saw the cage. Wil's cage, I think."
+ },
+ {
+  "npc": "tamsin",
+  "id": "6w1yhb",
+  "kind": "offer",
+  "quest": "wilfate",
+  "text": "If he left anything there, I want it. Please. I cannot get past the captains alone."
+ },
+ {
+  "npc": "tamsin",
+  "id": "x9da0n",
+  "kind": "turnIn",
+  "quest": "wilfate",
+  "text": "\"Watch the north road.\" He always gave orders, even as a boy."
+ },
+ {
+  "npc": "tamsin",
+  "id": "xzqitq",
+  "kind": "turnIn",
+  "quest": "wilfate",
+  "text": "Hundreds of them, digging in the ice. For what? For whom?"
+ },
+ {
+  "npc": "tamsin",
+  "id": "37x5x4",
+  "kind": "turnIn",
+  "quest": "wilfate",
+  "text": "Captain Hale is ready. It ends with Brannoc."
+ },
+ {
+  "npc": "tamsin",
+  "id": "9ruegm",
+  "kind": "active",
+  "quest": "wilfate",
+  "text": "Two of his captains, then the cage at the far end of the warcamp."
+ },
+ {
+  "npc": "hale",
+  "id": "10fwzyk",
+  "kind": "offer",
+  "quest": "brannoc",
+  "text": "It ends with Brannoc. Every raider on the road answers to him, and he answers to someone in pale wax."
+ },
+ {
+  "npc": "hale",
+  "id": "dpesgz",
+  "kind": "offer",
+  "quest": "brannoc",
+  "text": "The garrison cannot go. You can. Kill the warlord, search his tent, and show what you find to the two who will understand it: Brother Aldous and Orla Venn."
+ },
+ {
+  "npc": "hale",
+  "id": "puhsp9",
+  "kind": "offer",
+  "quest": "brannoc",
+  "text": "Then bring the news to Wend. He hired you; he should hear it first."
+ },
+ {
+  "npc": "wend",
+  "id": "1yv50p2",
+  "kind": "turnIn",
+  "quest": "brannoc",
+  "text": "It is done, then. They are already singing about it at the Raven. Take this, and drink something."
+ },
+ {
+  "npc": "wend",
+  "id": "1q7jlzv",
+  "kind": "turnIn",
+  "quest": "brannoc",
+  "text": "There is a stranger in town asking for whoever killed Brannoc. Hooded, in black armour, by the hall. Says she has been waiting nine nights."
+ },
+ {
+  "npc": "hale",
+  "id": "1by1xq6",
+  "kind": "active",
+  "quest": "brannoc",
+  "text": "The warcamp. Kill Brannoc, search his tent, show Aldous and Orla. Then Wend."
+ },
+ {
+  "npc": "aldous",
+  "id": "1rrg0lm",
+  "kind": "talk",
+  "quest": "brannoc",
+  "text": "The thorned crown... the Pale King's seal. I had hoped never to see it outside a book."
+ },
+ {
+  "npc": "aldous",
+  "id": "k2aplt",
+  "kind": "talk",
+  "quest": "brannoc",
+  "text": "Whoever sent Brannoc is still in the north."
+ },
+ {
+  "npc": "orla",
+  "id": "1dctha7",
+  "kind": "talk",
+  "quest": "brannoc",
+  "text": "\"When the last stone opens.\" Then the stones are his. Every one."
+ },
+ {
+  "npc": "orla",
+  "id": "n98h65",
+  "kind": "talk",
+  "quest": "brannoc",
+  "text": "My chart ends in the glacier under Frostfang. That is where the last stone is. That is where the door is."
+ },
+ {
+  "npc": "sentinel",
+  "id": "1hqv1e0",
+  "kind": "offer",
+  "quest": "sentinel",
+  "text": "You killed the warlord. Good. He was a dog on a long leash; the hand that holds it is in the ice."
+ },
+ {
+  "npc": "sentinel",
+  "id": "1xazt8s",
+  "kind": "offer",
+  "quest": "sentinel",
+  "text": "After Aldric Hale broke the crown, some of his soldiers swore to watch the north from the shrine in the hills. I am what is left of them."
+ },
+ {
+  "npc": "sentinel",
+  "id": "1d241x9",
+  "kind": "offer",
+  "quest": "sentinel",
+  "text": "Go to the shrine. Light its stone, so we can come and go. And read what my order left on the altar; I will not tell it better."
+ },
+ {
+  "npc": "sentinel",
+  "id": "1nlrtih",
+  "kind": "turnIn",
+  "quest": "sentinel",
+  "text": "You read it. Then you know what I am, and why I came down."
+ },
+ {
+  "npc": "sentinel",
+  "id": "6cpvto",
+  "kind": "turnIn",
+  "quest": "sentinel",
+  "text": "The graveyard behind the shrine is ours: we buried his servants there. Now they are digging themselves out."
+ },
+ {
+  "npc": "sentinel",
+  "id": "diuhmy",
+  "kind": "active",
+  "quest": "sentinel",
+  "text": "The ruined shrine in the Northern Hills. The oath, the stone, then back to me."
+ },
+ {
+  "npc": "sentinel",
+  "id": "4maow7",
+  "kind": "offer",
+  "quest": "graves",
+  "text": "Pale masks walk among my order's graves. They are not mourning."
+ },
+ {
+  "npc": "sentinel",
+  "id": "10hx6de",
+  "kind": "offer",
+  "quest": "graves",
+  "text": "Their herald calls the buried up out of the frost, one grave at a time. Kill the masks; then kill the herald."
+ },
+ {
+  "npc": "sentinel",
+  "id": "mjf83l",
+  "kind": "offer",
+  "quest": "graves",
+  "text": "And bring me the banner from the mausoleum, if they have not burned it."
+ },
+ {
+  "npc": "sentinel",
+  "id": "10fog72",
+  "kind": "turnIn",
+  "quest": "graves",
+  "text": "The banner. I carried it down the hill the night the first stone opened, and left it when I ran. Thank you."
+ },
+ {
+  "npc": "sentinel",
+  "id": "10fpmwx",
+  "kind": "turnIn",
+  "quest": "graves",
+  "text": "The scholar is right: the last stone is in the glacier. We go in strong, or not at all."
+ },
+ {
+  "npc": "sentinel",
+  "id": "14wedbv",
+  "kind": "active",
+  "quest": "graves",
+  "text": "The graveyard by the shrine. The masks, their herald, and my order's banner."
+ },
+ {
+  "npc": "orla",
+  "id": "1p2qhpe",
+  "kind": "offer",
+  "quest": "fireice",
+  "text": "If we are going into the ice, we go in ready. The stones round Frostfang feed whatever is inside: break two."
+ },
+ {
+  "npc": "orla",
+  "id": "1pqtt9t",
+  "kind": "offer",
+  "quest": "fireice",
+  "text": "Golems of ice guard the glacier's mouth now. Thin them."
+ },
+ {
+  "npc": "orla",
+  "id": "1fuc84o",
+  "kind": "offer",
+  "quest": "fireice",
+  "text": "And have Bram put fire in your weapon. He says he can. He says a lot of things."
+ },
+ {
+  "npc": "orla",
+  "id": "senx7j",
+  "kind": "turnIn",
+  "quest": "fireice",
+  "text": "Two fewer doors. The ridge is quieter than I have ever measured it."
+ },
+ {
+  "npc": "orla",
+  "id": "1al80n",
+  "kind": "turnIn",
+  "quest": "fireice",
+  "text": "Captain Hale is waiting for you. So, I think, is the ice."
+ },
+ {
+  "npc": "orla",
+  "id": "ojwidu",
+  "kind": "active",
+  "quest": "fireice",
+  "text": "Two stones, eight golems at the glacier's mouth, and Bram's fire in your weapon."
+ },
+ {
+  "npc": "hale",
+  "id": "2lefhz",
+  "kind": "offer",
+  "quest": "glacier",
+  "text": "The scouts on the ridge saw pale lights inside the glacier under Frostfang, and men in pale masks going in, and not coming out."
+ },
+ {
+  "npc": "hale",
+  "id": "1yl1nv5",
+  "kind": "offer",
+  "quest": "glacier",
+  "text": "Wil wrote that they took the prisoners north to dig in the ice. Orla says the last stone is there. I think we know now what they were digging."
+ },
+ {
+  "npc": "hale",
+  "id": "akt9in",
+  "kind": "offer",
+  "quest": "glacier",
+  "text": "Something is gathering in there for the Pale King. My great-grandfather broke his crown on that ridge. Go in and break whatever they are making."
+ },
+ {
+  "npc": "hale",
+  "id": "1lm9gw3",
+  "kind": "turnIn",
+  "quest": "glacier",
+  "text": "A colossus of ice, raised for the Pale King. And you broke it, as Aldric broke his crown."
+ },
+ {
+  "npc": "hale",
+  "id": "zs99bm",
+  "kind": "turnIn",
+  "quest": "glacier",
+  "text": "If he is building an army in the ice, he is closer than any of us wanted. The capital will have to listen now. Take this; you have earned more than I can pay."
+ },
+ {
+  "npc": "hale",
+  "id": "1a4oai7",
+  "kind": "active",
+  "quest": "glacier",
+  "text": "Frostfang Glacier, in the ice cave on the ridge. Melt the wall, take the guardians' runes, break the Colossus."
+ },
+ {
+  "npc": "wend",
+  "id": "12dhn1o",
+  "kind": "offer",
+  "quest": "epilogue",
+  "text": "They say you came out of the ice with frost in your hair. Tell the people who sent you in. They have earned that much."
+ },
+ {
+  "npc": "wend",
+  "id": "1symvrd",
+  "kind": "offer",
+  "quest": "epilogue",
+  "text": "Then come to the end of the pier with me. I want to show you something."
+ },
+ {
+  "npc": "wend",
+  "id": "16g5yta",
+  "kind": "turnIn",
+  "quest": "epilogue",
+  "text": "My father said the raven comes back when the town is in danger. He never said what it means when it flies over us and lands."
+ },
+ {
+  "npc": "wend",
+  "id": "1d2ccog",
+  "kind": "turnIn",
+  "quest": "epilogue",
+  "text": "I think it means we are still here. Thank you, sellsword. Ravenhold is your home now."
+ },
+ {
+  "npc": "wend",
+  "id": "1g7xv0c",
+  "kind": "active",
+  "quest": "epilogue",
+  "text": "Aldous, Haldane at the farm and Tamsin, then the end of the pier."
+ },
+ {
+  "npc": "aldous",
+  "id": "13vztq5",
+  "kind": "talk",
+  "quest": "epilogue",
+  "text": "Broken. The colossus is broken."
+ },
+ {
+  "npc": "aldous",
+  "id": "1lizxkf",
+  "kind": "talk",
+  "quest": "epilogue",
+  "text": "Twenty years I have prayed to undo one fire. Perhaps this is what it looks like when it is undone: someone else walking into the cold so the town does not have to."
+ },
+ {
+  "npc": "haldane",
+  "id": "7rl4i5",
+  "kind": "talk",
+  "quest": "epilogue",
+  "text": "The carts went out full this morning. First time since the goblins."
+ },
+ {
+  "npc": "haldane",
+  "id": "p6krsl",
+  "kind": "talk",
+  "quest": "epilogue",
+  "text": "The stone in the yard hums at night now. Marta says it is singing. I say it is a stone. We are both pleased."
+ },
+ {
+  "npc": "tamsin",
+  "id": "vhng64",
+  "kind": "talk",
+  "quest": "epilogue",
+  "text": "No sign of Wil in the ice? Then he is further north still. Alive, maybe."
+ },
+ {
+  "npc": "tamsin",
+  "id": "5y5gt9",
+  "kind": "talk",
+  "quest": "epilogue",
+  "text": "I leave at the thaw. Watch the north road for me, the way he asked me to."
  },
  {
   "npc": "wend",
@@ -278,83 +1370,6 @@
   "kind": "talk",
   "quest": "raven",
   "text": "Go to the end of the pier and listen. They say you can still hear the old bell."
- },
- {
-  "npc": "wend",
-  "id": "scpcdu",
-  "kind": "offer",
-  "quest": "cargo",
-  "text": "The storm that brought you in took half your ship's cargo with it. Crates have been washing up all over town."
- },
- {
-  "npc": "wend",
-  "id": "swyawe",
-  "kind": "offer",
-  "quest": "cargo",
-  "text": "Find five before the \"salvagers\" do. Oren Marsh wrote about a crowned V, did he not? Look for it."
- },
- {
-  "npc": "wend",
-  "id": "fu3lmn",
-  "kind": "turnIn",
-  "quest": "cargo",
-  "text": "\"Not mine,\" he said? Corin has never in his life said anything was not his."
- },
- {
-  "npc": "wend",
-  "id": "1bhtiah",
-  "kind": "turnIn",
-  "quest": "cargo",
-  "text": "Keep your eyes open. Take this for your trouble."
- },
- {
-  "npc": "wend",
-  "id": "3qnbuk",
-  "kind": "active",
-  "quest": "cargo",
-  "text": "Five crates with the crowned V: the quay, the back streets, the square. Then the clerk, then Corin."
- },
- {
-  "npc": "ysolde",
-  "id": "q27apa",
-  "kind": "talk",
-  "quest": "cargo",
-  "text": "A crowned V. That is the Vael counting house: Corin Vael keeps the harbour's books."
- },
- {
-  "npc": "ysolde",
-  "id": "mo29lp",
-  "kind": "talk",
-  "quest": "cargo",
-  "text": "Every crate that lands is meant to carry a customs seal. These carry none."
- },
- {
-  "npc": "ysolde",
-  "id": "1mhkpvd",
-  "kind": "talk",
-  "quest": "cargo",
-  "text": "Ask him about it. Politely. Men who keep books keep grudges too."
- },
- {
-  "npc": "corin",
-  "id": "48v47s",
-  "kind": "talk",
-  "quest": "cargo",
-  "text": "Mine? No. No, half the harbour uses a crown on its marks."
- },
- {
-  "npc": "corin",
-  "id": "1juzu57",
-  "kind": "talk",
-  "quest": "cargo",
-  "text": "Leave them with the harbourmaster and I will look into it. Truly."
- },
- {
-  "npc": "corin",
-  "id": "1cq5r1w",
-  "kind": "talk",
-  "quest": "cargo",
-  "text": "...You are still standing there. Was there something else?"
  },
  {
   "npc": "jory",
@@ -427,48 +1442,6 @@
   "text": "My cart is at the camp, east of the gate."
  },
  {
-  "npc": "bram",
-  "id": "yo8ddz",
-  "kind": "offer",
-  "quest": "forge",
-  "text": "You bring back the same rubbish everyone brings back: rusted blades, split boots. Oswin can use it."
- },
- {
-  "npc": "bram",
-  "id": "16ef8lg",
-  "kind": "offer",
-  "quest": "forge",
-  "text": "Have him break two pieces down for scrap. Then put the scrap on the anvil and make something of your own better."
- },
- {
-  "npc": "bram",
-  "id": "1x8cpfj",
-  "kind": "offer",
-  "quest": "forge",
-  "text": "He hates it when I send people. Go anyway."
- },
- {
-  "npc": "bram",
-  "id": "2vglcn",
-  "kind": "turnIn",
-  "quest": "forge",
-  "text": "Sparks and a better blade. Or sparks and a worse one; it happens."
- },
- {
-  "npc": "bram",
-  "id": "uep1da",
-  "kind": "turnIn",
-  "quest": "forge",
-  "text": "Oswin says you have the hands for it. He has never said that about me. Take these: stones from the deep places, they change what an item is."
- },
- {
-  "npc": "bram",
-  "id": "2cm2om",
-  "kind": "active",
-  "quest": "forge",
-  "text": "Two items for scrap, then the anvil. Oswin will grumble; ignore him."
- },
- {
   "npc": "hesk",
   "id": "c1jlh9",
   "kind": "offer",
@@ -497,104 +1470,6 @@
   "text": "Six pelts. Clean ones, if you can manage it."
  },
  {
-  "npc": "orla",
-  "id": "mkuqgh",
-  "kind": "offer",
-  "quest": "stones",
-  "text": "I came from the capital to count standing stones. Black ones, split open, glowing, things crawling out of them. You have seen them."
- },
- {
-  "npc": "orla",
-  "id": "mzygym",
-  "kind": "offer",
-  "quest": "stones",
-  "text": "The garrison will not go near one. I need one broken, and I need to know what it feels like when it breaks."
- },
- {
-  "npc": "orla",
-  "id": "i2bdxn",
-  "kind": "offer",
-  "quest": "stones",
-  "text": "Then take what you find to Brother Aldous. He knows old things; I only know new ones."
- },
- {
-  "npc": "orla",
-  "id": "1evk3ec",
-  "kind": "turnIn",
-  "quest": "stones",
-  "text": "The Pale King. That is a name from a nursery rhyme."
- },
- {
-  "npc": "orla",
-  "id": "1rff28g",
-  "kind": "turnIn",
-  "quest": "stones",
-  "text": "And yet every new stone I chart stands a little further north than the last. As if something were knocking from the other side."
- },
- {
-  "npc": "orla",
-  "id": "2kqah",
-  "kind": "turnIn",
-  "quest": "stones",
-  "text": "Take these. I found them in the first stone I studied; they are wasted on a scholar."
- },
- {
-  "npc": "orla",
-  "id": "12iqpye",
-  "kind": "active",
-  "quest": "stones",
-  "text": "Break a Rift Stone in the wilds, then ask Brother Aldous."
- },
- {
-  "npc": "aldous",
-  "id": "bzenbi",
-  "kind": "talk",
-  "quest": "stones",
-  "text": "Cold, you say? Not chill. Cold that does not leave your hand by the fire?"
- },
- {
-  "npc": "aldous",
-  "id": "b3kok1",
-  "kind": "talk",
-  "quest": "stones",
-  "text": "I have felt that once. A shard of the Pale King's crown, in a book-room in the capital, behind glass."
- },
- {
-  "npc": "aldous",
-  "id": "10tcclf",
-  "kind": "talk",
-  "quest": "stones",
-  "text": "Tell your scholar to be careful what she counts."
- },
- {
-  "npc": "hale",
-  "id": "fjsije",
-  "kind": "offer",
-  "quest": "bear",
-  "text": "Something big has come down from the hills into the southern fields. A cave bear, the farmers say, white at the muzzle."
- },
- {
-  "npc": "hale",
-  "id": "r7wonm",
-  "kind": "offer",
-  "quest": "bear",
-  "text": "Kill it before it learns where the farms are."
- },
- {
-  "npc": "hale",
-  "id": "16kn7ug",
-  "kind": "turnIn",
-  "quest": "bear",
-  "text": "Dead? Then the barley gets harvested this year. Take this; you earned it."
- },
- {
-  "npc": "hale",
-  "id": "7igra9",
-  "kind": "active",
-  "quest": "bear",
-  "text": "The southern fields, past the gate and south. The big one, alone."
- },
- {
   "npc": "aldous",
   "id": "ocoktr",
   "kind": "offer",
@@ -603,10 +1478,10 @@
  },
  {
   "npc": "aldous",
-  "id": "1rl1cp6",
+  "id": "1moedhk",
   "kind": "offer",
   "quest": "ninth",
-  "text": "There are graves in the southern fields I have never had the courage to visit. Would you go for me? Read the names, and bring back whatever you find there."
+  "text": "There are graves in the fields south-east of the gate I have never had the courage to visit. Would you go for me? Read the names, and bring back whatever you find there."
  },
  {
   "npc": "aldous",
@@ -631,10 +1506,10 @@
  },
  {
   "npc": "aldous",
-  "id": "1rdkaux",
+  "id": "uza4zk",
   "kind": "active",
   "quest": "ninth",
-  "text": "The graves are in the southern fields. Then speak with Captain Hale, if you must."
+  "text": "The graves are south-east of the gate. Then speak with Captain Hale, if you must."
  },
  {
   "npc": "hale",
@@ -673,10 +1548,10 @@
  },
  {
   "npc": "hale",
-  "id": "1y86g6c",
+  "id": "ymkl2o",
   "kind": "turnIn",
   "quest": "leader",
-  "text": "The packs are already thinner. Good work. The road beyond, though... that is another matter."
+  "text": "The packs are already thinner. Good work."
  },
  {
   "npc": "hale",
@@ -684,153 +1559,6 @@
   "kind": "active",
   "quest": "leader",
   "text": "North-east, deep in the woods. Its pack will not leave it alone."
- },
- {
-  "npc": "orla",
-  "id": "1i5o44a",
-  "kind": "offer",
-  "quest": "deep",
-  "text": "The strongest pulse I have measured is not in the wilds. It is under them: the cave in the northern hills the wolves come out of."
- },
- {
-  "npc": "orla",
-  "id": "vvd73t",
-  "kind": "offer",
-  "quest": "deep",
-  "text": "The trappers call it the Hollow Deep. Something old sleeps at the bottom, they say, and the stone down there has woken it."
- },
- {
-  "npc": "orla",
-  "id": "2z0pbq",
-  "kind": "offer",
-  "quest": "deep",
-  "text": "Go down. Break the stone. Kill what wakes. And come home by the short road: a portal home is cheaper than a funeral."
- },
- {
-  "npc": "orla",
-  "id": "ai0pnl",
-  "kind": "turnIn",
-  "quest": "deep",
-  "text": "A king of the cave, woken by a stone. And the stone was cold."
- },
- {
-  "npc": "orla",
-  "id": "1sef5ch",
-  "kind": "turnIn",
-  "quest": "deep",
-  "text": "Every one of them is cold. Every one of them is a little further north."
- },
- {
-  "npc": "orla",
-  "id": "35abxc",
-  "kind": "turnIn",
-  "quest": "deep",
-  "text": "You have earned this. I took it off a dead trapper at the cave mouth; he will not miss it."
- },
- {
-  "npc": "orla",
-  "id": "1bgympt",
-  "kind": "active",
-  "quest": "deep",
-  "text": "The Hollow Deep, in the northern hills. Break the stone, kill the king, portal home."
- },
- {
-  "npc": "wend",
-  "id": "16ubtza",
-  "kind": "offer",
-  "quest": "road",
-  "text": "The wolves were the easy part. Now the carts stop coming at all."
- },
- {
-  "npc": "wend",
-  "id": "1bawyt2",
-  "kind": "offer",
-  "quest": "road",
-  "text": "Raiders have dug in on the old road past the woods. Their captain takes a toll in blood. Clear eight of them."
- },
- {
-  "npc": "wend",
-  "id": "eusdnh",
-  "kind": "turnIn",
-  "quest": "road",
-  "text": "Carts on the road by morning. Take this. It was meant for someone who did not come back."
- },
- {
-  "npc": "wend",
-  "id": "635fk0",
-  "kind": "active",
-  "quest": "road",
-  "text": "East past the woods, where the old road runs into the trees."
- },
- {
-  "npc": "hale",
-  "id": "13i99mb",
-  "kind": "offer",
-  "quest": "letters",
-  "text": "Those raiders knew which carts carried coin and which carried turnips. Someone tells them."
- },
- {
-  "npc": "hale",
-  "id": "d8bxza",
-  "kind": "offer",
-  "quest": "letters",
-  "text": "Their captains carry orders. Bring me three of their sealed letters."
- },
- {
-  "npc": "hale",
-  "id": "13tvpua",
-  "kind": "turnIn",
-  "quest": "letters",
-  "text": "Caravan days. Escort sizes. Toll times. Whoever wrote these works in our harbour. Keep this between us."
- },
- {
-  "npc": "hale",
-  "id": "pwtdpe",
-  "kind": "active",
-  "quest": "letters",
-  "text": "Marauders on the old road carry the letters. Search the bodies."
- },
- {
-  "npc": "tamsin",
-  "id": "zj2p35",
-  "kind": "offer",
-  "quest": "wil",
-  "text": "My brother Wil scouted the old road a year ago. He never came back. The garrison says the wolves took him."
- },
- {
-  "npc": "tamsin",
-  "id": "x77msx",
-  "kind": "offer",
-  "quest": "wil",
-  "text": "Wil kept a journal. Every scout does. If he fell out there, the pages will be out there too. Please. I need to know."
- },
- {
-  "npc": "tamsin",
-  "id": "1wizhm1",
-  "kind": "turnIn",
-  "quest": "wil",
-  "text": "He was alive. On day twelve, he was alive."
- },
- {
-  "npc": "tamsin",
-  "id": "cuytat",
-  "kind": "turnIn",
-  "quest": "wil",
-  "text": "Pale masks. Men whose breath does not steam. Hale's grandmother used to frighten us with stories like that."
- },
- {
-  "npc": "tamsin",
-  "id": "12ywaii",
-  "kind": "turnIn",
-  "quest": "wil",
-  "text": "North. He went north. Thank you. You have given me something I did not have this morning: hope."
- },
- {
-  "npc": "tamsin",
-  "id": "olx7wm",
-  "kind": "active",
-  "quest": "wil",
-  "text": "Wil's pages will be along the old road, past the woods."
  },
  {
   "npc": "aldous",
@@ -918,10 +1646,10 @@
  },
  {
   "npc": "hesk",
-  "id": "hups6n",
+  "id": "tw3p6u",
   "kind": "turnIn",
   "quest": "hollowmem",
-  "text": "The Vael mark on the poison sacks. Corin, then. Hale will want to know. I will not forget this, sellsword."
+  "text": "I will not forget this, sellsword."
  },
  {
   "npc": "hesk",
@@ -931,102 +1659,46 @@
   "text": "The old mill is at the north end of the hollow. Look for the poison too."
  },
  {
-  "npc": "hale",
-  "id": "avx9s6",
+  "npc": "bram",
+  "id": "1a81uo6",
   "kind": "offer",
-  "quest": "ledger",
-  "text": "The letters are in a clerk's hand. The crates carried the Vael mark. So did the poison."
+  "quest": "wyrd",
+  "text": "Those stones you carry. Wyrdstones, Graftstones. Oswin will not touch them; he says they hum."
  },
  {
-  "npc": "hale",
-  "id": "fopo46",
+  "npc": "bram",
+  "id": "whuf0h",
   "kind": "offer",
-  "quest": "ledger",
-  "text": "Corin hides a second ledger behind the warehouse. Find it. Then put it in front of him, and then in front of Ysolde Marr: the council will want it in writing."
+  "quest": "wyrd",
+  "text": "Use one on something you wear and tell me what it does. Then forge twice more: you are getting soft."
  },
  {
-  "npc": "ysolde",
-  "id": "io851",
+  "npc": "bram",
+  "id": "j2cmjb",
+  "kind": "offer",
+  "quest": "wyrd",
+  "text": "Here: a Wyrdstone, and scrap enough for the anvil. Bring me back an answer."
+ },
+ {
+  "npc": "bram",
+  "id": "i6arwu",
   "kind": "turnIn",
-  "quest": "ledger",
-  "text": "The council heard it. Corin will lose the counting house and spend a year in the gaol, and he thanked us for that. I think he meant it."
+  "quest": "wyrd",
+  "text": "It hummed? Of course it hummed. Oswin is never wrong, and I will never tell him so."
  },
  {
-  "npc": "ysolde",
-  "id": "2b3b0m",
+  "npc": "bram",
+  "id": "n3u959",
   "kind": "turnIn",
-  "quest": "ledger",
-  "text": "Oren Marsh tried to tell us. You finished his letter for him."
+  "quest": "wyrd",
+  "text": "Here: scrap from the raids, and a stone that found its way into my apron."
  },
  {
-  "npc": "hale",
-  "id": "1486rtz",
+  "npc": "bram",
+  "id": "1d6i1zg",
   "kind": "active",
-  "quest": "ledger",
-  "text": "The ledger is behind the warehouse. Then Corin, then Wend. Bring it all to Ysolde Marr."
- },
- {
-  "npc": "corin",
-  "id": "4gefu5",
-  "kind": "talk",
-  "quest": "ledger",
-  "text": "Where did you... give me that. Please."
- },
- {
-  "npc": "corin",
-  "id": "pauec5",
-  "kind": "talk",
-  "quest": "ledger",
-  "text": "I owed money to men who do not forgive debts. Brannoc paid them off. All I had to do was write down caravan days."
- },
- {
-  "npc": "corin",
-  "id": "az5dop",
-  "kind": "talk",
-  "quest": "ledger",
-  "text": "I did not know about the poison. I swear I did not. Tell Hale... tell her I will stand before the council."
- },
- {
-  "npc": "wend",
-  "id": "7u87hy",
-  "kind": "talk",
-  "quest": "ledger",
-  "text": "Corin. Thirty years I have known him. He used to bring my children sweets off the boats."
- },
- {
-  "npc": "wend",
-  "id": "14hg0c4",
-  "kind": "talk",
-  "quest": "ledger",
-  "text": "Say it plainly at the hearing. He owes the town that much, and so do we."
- },
- {
-  "npc": "tamsin",
-  "id": "1cwymit",
-  "kind": "offer",
-  "quest": "ridge",
-  "text": "A white pack has come down off the ridge to the south-east. The cold does not bite them."
- },
- {
-  "npc": "tamsin",
-  "id": "17nyim9",
-  "kind": "offer",
-  "quest": "ridge",
-  "text": "They are between us and the warcamp. Thin them: six."
- },
- {
-  "npc": "tamsin",
-  "id": "ejyhoj",
-  "kind": "turnIn",
-  "quest": "ridge",
-  "text": "The ridge is clear enough to cross. Thank you. Now I can do my real work."
- },
- {
-  "npc": "tamsin",
-  "id": "yf9xef",
-  "kind": "active",
-  "quest": "ridge",
-  "text": "Frostfang Ridge, far to the south-east. Ice barely slows them; bring fire."
+  "quest": "wyrd",
+  "text": "A stone on your gear, and two more goes at the anvil."
  },
  {
   "npc": "orla",
@@ -1064,123 +1736,32 @@
   "text": "Break three Rift Stones, then look at the chart by the well."
  },
  {
-  "npc": "hale",
-  "id": "kxk2wi",
+  "npc": "tamsin",
+  "id": "1cwymit",
   "kind": "offer",
-  "quest": "ridgebattle",
-  "text": "Tamsin told me about the pale masks. Orla Venn told me about the stones. My great-grandfather fought men like that."
+  "quest": "whitefangs",
+  "text": "A white pack has come down off the ridge to the south-east. The cold does not bite them."
  },
  {
-  "npc": "hale",
-  "id": "1tpik0w",
+  "npc": "tamsin",
+  "id": "17nyim9",
   "kind": "offer",
-  "quest": "ridgebattle",
-  "text": "Captain Aldric Hale held Frostfang Ridge for three days against the Pale King, a hundred years ago. There is a cairn on the ridge where he buried his dead. Go there. I want to know if the old stories are true."
+  "quest": "whitefangs",
+  "text": "They are between us and the warcamp. Thin them: six."
  },
  {
-  "npc": "hale",
-  "id": "q31iqc",
+  "npc": "tamsin",
+  "id": "15chxs6",
   "kind": "turnIn",
-  "quest": "ridgebattle",
-  "text": "So it was all true. The cairn, the crown, the king who would not die."
+  "quest": "whitefangs",
+  "text": "The ridge is clear enough to cross. Thank you."
  },
  {
-  "npc": "hale",
-  "id": "psndgh",
-  "kind": "turnIn",
-  "quest": "ridgebattle",
-  "text": "I will send this shard to the capital with a letter. They will laugh. I will send it anyway."
- },
- {
-  "npc": "hale",
-  "id": "xwkm4e",
+  "npc": "tamsin",
+  "id": "yf9xef",
   "kind": "active",
-  "quest": "ridgebattle",
-  "text": "The cairn is at the top of Frostfang Ridge, far to the south-east."
- },
- {
-  "npc": "aldous",
-  "id": "1jgf29w",
-  "kind": "talk",
-  "quest": "ridgebattle",
-  "text": "Put it down. Gently. That is from the Pale King's crown."
- },
- {
-  "npc": "aldous",
-  "id": "a54ypz",
-  "kind": "talk",
-  "quest": "ridgebattle",
-  "text": "The old books say the crown held his oath to the North: that he would not die while the ice held. Aldric broke the crown. Not the king."
- },
- {
-  "npc": "aldous",
-  "id": "1i2zc9j",
-  "kind": "talk",
-  "quest": "ridgebattle",
-  "text": "If his servants walk again, then the stories Hale's grandmother told were not stories."
- },
- {
-  "npc": "tamsin",
-  "id": "qtlgl9",
-  "kind": "offer",
-  "quest": "tamsin",
-  "text": "Brannoc's camp lies far to the north-east, past the old road. I need to count his spears before Hale can plan anything."
- },
- {
-  "npc": "tamsin",
-  "id": "1tzyous",
-  "kind": "offer",
-  "quest": "tamsin",
-  "text": "Get me to the ridge above the camp alive. They shoot scouts on sight."
- },
- {
-  "npc": "tamsin",
-  "id": "1pq1vch",
-  "kind": "turnIn",
-  "quest": "tamsin",
-  "text": "I counted them while you watched my back, and came home the long way. Forty, maybe fifty, two captains, and Brannoc himself in the big tent. Hale needs to hear this."
- },
- {
-  "npc": "tamsin",
-  "id": "mk7k1t",
-  "kind": "active",
-  "quest": "tamsin",
-  "text": "Get me to the lookout above the warcamp."
- },
- {
-  "npc": "bram",
-  "id": "1a81uo6",
-  "kind": "offer",
-  "quest": "wyrd",
-  "text": "Those stones you carry. Wyrdstones, Graftstones. Oswin will not touch them; he says they hum."
- },
- {
-  "npc": "bram",
-  "id": "whuf0h",
-  "kind": "offer",
-  "quest": "wyrd",
-  "text": "Use one on something you wear and tell me what it does. Then forge twice more: you are getting soft."
- },
- {
-  "npc": "bram",
-  "id": "i6arwu",
-  "kind": "turnIn",
-  "quest": "wyrd",
-  "text": "It hummed? Of course it hummed. Oswin is never wrong, and I will never tell him so."
- },
- {
-  "npc": "bram",
-  "id": "vnw7ts",
-  "kind": "turnIn",
-  "quest": "wyrd",
-  "text": "Here: scrap from the warcamp raids, and a stone that found its way into my apron."
- },
- {
-  "npc": "bram",
-  "id": "1d6i1zg",
-  "kind": "active",
-  "quest": "wyrd",
-  "text": "A stone on your gear, and two more goes at the anvil."
+  "quest": "whitefangs",
+  "text": "Frostfang Ridge, far to the south-east. Ice barely slows them; bring fire."
  },
  {
   "npc": "hale",
@@ -1205,10 +1786,10 @@
  },
  {
   "npc": "hale",
-  "id": "7xcv70",
+  "id": "1c8au74",
   "kind": "active",
   "quest": "ash",
-  "text": "The Ashen Glade, south of the old road. Fire will barely warm them."
+  "text": "The Ashen Glade, far to the south-east. Fire will barely warm them."
  },
  {
   "npc": "hale",
@@ -1281,48 +1862,6 @@
   "text": "The Old Den, far to the east. Lightning will barely sting it."
  },
  {
-  "npc": "tamsin",
-  "id": "k353w",
-  "kind": "offer",
-  "quest": "wilfate",
-  "text": "From the lookout I saw a cage at the far end of the warcamp. Wil's cage, I think."
- },
- {
-  "npc": "tamsin",
-  "id": "6w1yhb",
-  "kind": "offer",
-  "quest": "wilfate",
-  "text": "If he left anything there, I want it. Please. I cannot get past the captains alone."
- },
- {
-  "npc": "tamsin",
-  "id": "x9da0n",
-  "kind": "turnIn",
-  "quest": "wilfate",
-  "text": "\"Watch the north road.\" He always gave orders, even as a boy."
- },
- {
-  "npc": "tamsin",
-  "id": "xzqitq",
-  "kind": "turnIn",
-  "quest": "wilfate",
-  "text": "Hundreds of them, digging in the ice. For what? For whom?"
- },
- {
-  "npc": "tamsin",
-  "id": "17eteln",
-  "kind": "turnIn",
-  "quest": "wilfate",
-  "text": "When this is over, I am going north. Not today. But I am going."
- },
- {
-  "npc": "tamsin",
-  "id": "dpegst",
-  "kind": "active",
-  "quest": "wilfate",
-  "text": "The cage is at the far end of the warcamp."
- },
- {
   "npc": "jory",
   "id": "2ayhzi",
   "kind": "offer",
@@ -1372,276 +1911,353 @@
   "text": "Open the raiders' iron-bound chests; bring Da's tally to his marker."
  },
  {
-  "npc": "hale",
-  "id": "4nivbz",
+  "npc": "marta",
+  "id": "zg1l09",
   "kind": "offer",
-  "quest": "brannoc",
-  "text": "It ends with Brannoc. He holds the warcamp in the far north-east, and every raider on the road answers to him."
+  "quest": "barley",
+  "text": "Something big has come down from the hills into the southern fields. A cave bear, white at the muzzle."
  },
  {
-  "npc": "hale",
-  "id": "1ua3fi",
+  "npc": "marta",
+  "id": "193zp7e",
   "kind": "offer",
-  "quest": "brannoc",
-  "text": "The garrison cannot go. You can. Kill the warlord, search his tent, then bring the news to Wend; he hired you, he should hear it first."
+  "quest": "barley",
+  "text": "Father says leave it be. Father says that about everything bigger than a goat. Kill it before it learns where the hives are."
  },
  {
-  "npc": "wend",
-  "id": "1yv50p2",
+  "npc": "marta",
+  "id": "1254wp",
   "kind": "turnIn",
-  "quest": "brannoc",
-  "text": "It is done, then. They are already singing about it at the Raven. Take this, and drink something."
+  "quest": "barley",
+  "text": "Dead? Then the barley gets harvested this year. I will tell Father you asked nicely."
  },
  {
-  "npc": "wend",
-  "id": "19uxhg2",
-  "kind": "turnIn",
-  "quest": "brannoc",
-  "text": "And that letter... that is not a warlord's seal."
- },
- {
-  "npc": "hale",
-  "id": "324k5e",
+  "npc": "marta",
+  "id": "v72yiv",
   "kind": "active",
-  "quest": "brannoc",
-  "text": "The warcamp, far to the north-east. Kill Brannoc, search his tent, then Wend."
+  "quest": "barley",
+  "text": "The fields west of the farm. The big one, alone."
  },
  {
-  "npc": "wend",
-  "id": "jqtvvh",
+  "npc": "marta",
+  "id": "yqw90c",
   "kind": "offer",
-  "quest": "smoke",
-  "text": "The seal is pale wax, a crown of thorns. Not his."
+  "quest": "calf",
+  "text": "Our best calf went down to the pond and did not come back. Goblins, I think; the ones Gristle did not take with him."
  },
  {
-  "npc": "wend",
-  "id": "gj70d",
+  "npc": "marta",
+  "id": "1syrr1i",
   "kind": "offer",
-  "quest": "smoke",
-  "text": "Show it to Brother Aldous; he knows old seals. Then Orla Venn, and Captain Hale. Then come back to me."
+  "quest": "calf",
+  "text": "Find what is left of her. And her bell: it was my mother's."
  },
  {
-  "npc": "wend",
-  "id": "1cuph4g",
+  "npc": "marta",
+  "id": "wachie",
   "kind": "turnIn",
-  "quest": "smoke",
-  "text": "A season, then. We will use it. Ravenhold is yours as much as anyone's now."
+  "quest": "calf",
+  "text": "Mother's bell. I will hang it in the kitchen."
  },
  {
-  "npc": "wend",
-  "id": "g7w45d",
+  "npc": "marta",
+  "id": "ucdpcx",
   "kind": "turnIn",
-  "quest": "smoke",
-  "text": "This is the end of one story, not the last."
+  "quest": "calf",
+  "text": "The calf we will not talk about."
  },
  {
-  "npc": "wend",
-  "id": "5xqre",
+  "npc": "marta",
+  "id": "m1bzto",
   "kind": "active",
-  "quest": "smoke",
-  "text": "Brother Aldous, Orla Venn, then Captain Hale. Then come back to me."
+  "quest": "calf",
+  "text": "Haldane Pond, south-east of the house. Goblins, and Mother's bell."
  },
  {
-  "npc": "aldous",
-  "id": "1rrg0lm",
-  "kind": "talk",
-  "quest": "smoke",
-  "text": "The thorned crown... the Pale King's seal. I had hoped never to see it outside a book."
- },
- {
-  "npc": "aldous",
-  "id": "5j21nc",
-  "kind": "talk",
-  "quest": "smoke",
-  "text": "Brannoc was not the war. He was its first step. Whoever sent him is still in the north."
- },
- {
-  "npc": "orla",
-  "id": "1dctha7",
-  "kind": "talk",
-  "quest": "smoke",
-  "text": "\"When the last stone opens.\" Then the stones are his. Every one."
- },
- {
-  "npc": "orla",
-  "id": "n98h65",
-  "kind": "talk",
-  "quest": "smoke",
-  "text": "My chart ends in the glacier under Frostfang. That is where the last stone is. That is where the door is."
- },
- {
-  "npc": "hale",
-  "id": "vsxget",
-  "kind": "talk",
-  "quest": "smoke",
-  "text": "The Pale King. Then we have bought ourselves a season, not a peace."
- },
- {
-  "npc": "hale",
-  "id": "9m207n",
-  "kind": "talk",
-  "quest": "smoke",
-  "text": "I will write to the capital. They will not believe me. They never do."
- },
- {
-  "npc": "orla",
-  "id": "1un95rx",
+  "npc": "marta",
+  "id": "xtycqz",
   "kind": "offer",
-  "quest": "fireice",
-  "text": "If we are going into the ice, we go in ready. The stones around Frostfang feed whatever is inside: break two."
+  "quest": "millstone",
+  "text": "The goblins took the pins out of the windmill's stone and ran off with them. No pins, no flour."
  },
  {
-  "npc": "orla",
-  "id": "83etvr",
+  "npc": "marta",
+  "id": "1smg82j",
   "kind": "offer",
-  "quest": "fireice",
-  "text": "Thin the white wolves on the ridge, too; they are its sentries."
+  "quest": "millstone",
+  "text": "They carry their loot on them like magpies. Get the pins back, and give them to Father. He will pretend he fixed the mill himself."
  },
  {
-  "npc": "orla",
-  "id": "1fuc84o",
-  "kind": "offer",
-  "quest": "fireice",
-  "text": "And have Bram put fire in your weapon. He says he can. He says a lot of things."
- },
- {
-  "npc": "orla",
-  "id": "senx7j",
+  "npc": "haldane",
+  "id": "1n4663t",
   "kind": "turnIn",
-  "quest": "fireice",
-  "text": "Two fewer doors. The ridge is quieter than I have ever measured it."
+  "quest": "millstone",
+  "text": "Pins. Good iron, too. I will have the mill turning by morning."
  },
  {
-  "npc": "orla",
-  "id": "1al80n",
+  "npc": "haldane",
+  "id": "1opey0x",
   "kind": "turnIn",
-  "quest": "fireice",
-  "text": "Captain Hale is waiting for you. So, I think, is the ice."
+  "quest": "millstone",
+  "text": "Marta? No, I do not need help with it. Thank you for asking."
  },
  {
-  "npc": "orla",
-  "id": "15kw31k",
+  "npc": "marta",
+  "id": "1imv617",
   "kind": "active",
-  "quest": "fireice",
-  "text": "Two stones, eight white wolves, and Bram's fire in your weapon."
+  "quest": "millstone",
+  "text": "Four iron pins, from goblin pockets. Then Father."
  },
  {
-  "npc": "hale",
-  "id": "xba7b0",
+  "npc": "nan",
+  "id": "jw4n63",
   "kind": "offer",
-  "quest": "glacier",
-  "text": "The scouts on the ridge saw lights inside the glacier under Frostfang. Pale lights, and men in pale masks going in, and not coming out."
+  "quest": "nets",
+  "text": "The goblins from Rookwood cut my nets off the drying poles. They use them to catch each other, the fools."
  },
  {
-  "npc": "hale",
-  "id": "1yl1nv5",
+  "npc": "nan",
+  "id": "117vnpx",
   "kind": "offer",
-  "quest": "glacier",
-  "text": "Wil wrote that they took the prisoners north to dig in the ice. Orla says the last stone is there. I think we know now what they were digging."
+  "quest": "nets",
+  "text": "Bring me back four good lengths of net. Or what passes for good, after a goblin."
  },
  {
-  "npc": "hale",
-  "id": "akt9in",
-  "kind": "offer",
-  "quest": "glacier",
-  "text": "Something is gathering in there for the Pale King. My great-grandfather broke his crown on that ridge. Go in and break whatever they are making."
- },
- {
-  "npc": "hale",
-  "id": "1lm9gw3",
+  "npc": "nan",
+  "id": "1xud6t9",
   "kind": "turnIn",
-  "quest": "glacier",
-  "text": "A colossus of ice, raised for the Pale King. And you broke it, as Aldric broke his crown."
+  "quest": "nets",
+  "text": "Torn, chewed, and one of them has a goblin still in it. They will mend."
  },
  {
-  "npc": "hale",
-  "id": "zs99bm",
-  "kind": "turnIn",
-  "quest": "glacier",
-  "text": "If he is building an army in the ice, he is closer than any of us wanted. The capital will have to listen now. Take this; you have earned more than I can pay."
- },
- {
-  "npc": "hale",
-  "id": "1a4oai7",
+  "npc": "nan",
+  "id": "7fc4y1",
   "kind": "active",
-  "quest": "glacier",
-  "text": "Frostfang Glacier, in the ice cave on the ridge. Melt the wall, take the guardians' runes, break the Colossus."
+  "quest": "nets",
+  "text": "The goblins in Rookwood, west of here. Four lengths of net."
  },
  {
-  "npc": "wend",
-  "id": "12dhn1o",
+  "npc": "nan",
+  "id": "1qhetne",
   "kind": "offer",
-  "quest": "epilogue",
-  "text": "They say you came out of the ice with frost in your hair. Tell the people who sent you in. They have earned that much."
+  "quest": "lake",
+  "text": "There are lights on the water at night. Pale ones, under the surface, moving against the wind."
  },
  {
-  "npc": "wend",
-  "id": "1symvrd",
+  "npc": "nan",
+  "id": "1fdn2ai",
   "kind": "offer",
-  "quest": "epilogue",
-  "text": "Then come to the end of the pier with me. I want to show you something."
+  "quest": "lake",
+  "text": "My grandmother said the drowned walk out of Stillmere when the north is restless. I laughed at her. I am not laughing now."
  },
  {
-  "npc": "wend",
-  "id": "16g5yta",
+  "npc": "nan",
+  "id": "l5u3sd",
   "kind": "turnIn",
-  "quest": "epilogue",
-  "text": "My father said the raven comes back when the town is in danger. He never said what it means when it flies over us and lands."
+  "quest": "lake",
+  "text": "The lights are gone. For tonight."
  },
  {
-  "npc": "wend",
-  "id": "1d2ccog",
+  "npc": "nan",
+  "id": "1nk4hab",
   "kind": "turnIn",
-  "quest": "epilogue",
-  "text": "I think it means we are still here. Thank you, sellsword. Ravenhold is your home now."
+  "quest": "lake",
+  "text": "My grandmother was right about everything. I wish she had been wrong about one thing."
  },
  {
-  "npc": "wend",
-  "id": "1vvl1e2",
+  "npc": "nan",
+  "id": "txxkco",
   "kind": "active",
-  "quest": "epilogue",
-  "text": "Aldous, Hesk and Tamsin, then the end of the pier."
+  "quest": "lake",
+  "text": "The shore of the mere. Whatever is walking out of it."
  },
  {
-  "npc": "aldous",
-  "id": "13vztq5",
-  "kind": "talk",
-  "quest": "epilogue",
-  "text": "Broken. The colossus is broken."
+  "npc": "nan",
+  "id": "196si63",
+  "kind": "offer",
+  "quest": "boat",
+  "text": "My son Tobin took the boat out the night the first black stone came up. The boat came back. Tobin did not."
  },
  {
-  "npc": "aldous",
-  "id": "1lizxkf",
-  "kind": "talk",
-  "quest": "epilogue",
-  "text": "Twenty years I have prayed to undo one fire. Perhaps this is what it looks like when it is undone: someone else walking into the cold so the town does not have to."
+  "npc": "nan",
+  "id": "1h9n8li",
+  "kind": "offer",
+  "quest": "boat",
+  "text": "Since the lights went, the mere has been giving things up along the shore. His things. Will you look? I cannot bear to."
  },
  {
-  "npc": "hesk",
-  "id": "7o1197",
-  "kind": "talk",
-  "quest": "epilogue",
-  "text": "Mara would have liked you. She liked anyone who did the hard thing and did not talk about it."
+  "npc": "nan",
+  "id": "1bhpfmb",
+  "kind": "turnIn",
+  "quest": "boat",
+  "text": "\"Going north.\" Everyone is going north, these days. Nobody is coming back from it."
  },
  {
-  "npc": "hesk",
-  "id": "zml7cp",
-  "kind": "talk",
-  "quest": "epilogue",
-  "text": "There is a pelt in the back with your name on it. Do not argue."
+  "npc": "nan",
+  "id": "lix2ox",
+  "kind": "turnIn",
+  "quest": "boat",
+  "text": "Take this. It was his father's. It should be used."
  },
  {
-  "npc": "tamsin",
-  "id": "vhng64",
-  "kind": "talk",
-  "quest": "epilogue",
-  "text": "No sign of Wil in the ice? Then he is further north still. Alive, maybe."
+  "npc": "nan",
+  "id": "1ccozus",
+  "kind": "active",
+  "quest": "boat",
+  "text": "The shore of the mere. Whatever it gave back."
  },
  {
-  "npc": "tamsin",
-  "id": "5y5gt9",
-  "kind": "talk",
-  "quest": "epilogue",
-  "text": "I leave at the thaw. Watch the north road for me, the way he asked me to."
+  "npc": "gerrit",
+  "id": "rt9e3b",
+  "kind": "offer",
+  "quest": "bracken",
+  "text": "The bears in Bracken Hollow have got bold. One took my mule from her rope, twenty paces from this door."
+ },
+ {
+  "npc": "gerrit",
+  "id": "1c66l77",
+  "kind": "offer",
+  "quest": "bracken",
+  "text": "Four of them. That should teach the rest some manners."
+ },
+ {
+  "npc": "gerrit",
+  "id": "11g15gy",
+  "kind": "turnIn",
+  "quest": "bracken",
+  "text": "Four. The mule is still dead, but I feel better."
+ },
+ {
+  "npc": "gerrit",
+  "id": "1sdpoqj",
+  "kind": "active",
+  "quest": "bracken",
+  "text": "Bracken Hollow, north of the town. Four bears."
+ },
+ {
+  "npc": "gerrit",
+  "id": "b5l27f",
+  "kind": "offer",
+  "quest": "claws",
+  "text": "Something is marking the old trees in the Wolfwood. Claw marks higher than my head, fresh every morning."
+ },
+ {
+  "npc": "gerrit",
+  "id": "1x4j4xp",
+  "kind": "offer",
+  "quest": "claws",
+  "text": "Wolves do not climb. Find out what does, and kill it."
+ },
+ {
+  "npc": "gerrit",
+  "id": "157jyxe",
+  "kind": "turnIn",
+  "quest": "claws",
+  "text": "Dire wolves. Of course. Nothing in these woods is ever the size it should be."
+ },
+ {
+  "npc": "gerrit",
+  "id": "mhb02t",
+  "kind": "active",
+  "quest": "claws",
+  "text": "The heart of the Wolfwood. Whatever stands that tall."
+ },
+ {
+  "npc": "gerrit",
+  "id": "xb4xd3",
+  "kind": "offer",
+  "quest": "timber",
+  "text": "Pell at the watch post wants oak for a new palisade. I felled four, but I am not hauling them past raiders at my age."
+ },
+ {
+  "npc": "gerrit",
+  "id": "16yp3gh",
+  "kind": "offer",
+  "quest": "timber",
+  "text": "Mark the logs for him; his men will drag them. Then tell him the wood is paid for. It is not, but tell him anyway."
+ },
+ {
+  "npc": "pell",
+  "id": "fg2zsd",
+  "kind": "turnIn",
+  "quest": "timber",
+  "text": "Gerrit says it is paid for? Gerrit has never in his life given anything away."
+ },
+ {
+  "npc": "pell",
+  "id": "1gwu667",
+  "kind": "turnIn",
+  "quest": "timber",
+  "text": "Tell him thank you. Then tell him I will pay him when the road pays me."
+ },
+ {
+  "npc": "gerrit",
+  "id": "10la0k7",
+  "kind": "active",
+  "quest": "timber",
+  "text": "Four logs in the Wolfwood. Then Pell, at the watch post."
+ },
+ {
+  "npc": "pell",
+  "id": "is8l62",
+  "kind": "offer",
+  "quest": "letters",
+  "text": "Those raiders knew which carts carried coin and which carried turnips. Someone tells them."
+ },
+ {
+  "npc": "pell",
+  "id": "18xfglj",
+  "kind": "offer",
+  "quest": "letters",
+  "text": "Their captains carry orders. Bring me three of their sealed letters."
+ },
+ {
+  "npc": "pell",
+  "id": "j9ysbk",
+  "kind": "turnIn",
+  "quest": "letters",
+  "text": "Caravan days. Escort sizes. Toll times. Whoever wrote these works in your harbour. Keep this between us."
+ },
+ {
+  "npc": "pell",
+  "id": "12fiwo1",
+  "kind": "active",
+  "quest": "letters",
+  "text": "Marauders on the old road carry the letters. Search the bodies."
+ },
+ {
+  "npc": "pell",
+  "id": "13b4viy",
+  "kind": "offer",
+  "quest": "patrol",
+  "text": "Three of my men walked the road at dusk four days ago. They have not walked back."
+ },
+ {
+  "npc": "pell",
+  "id": "2yqho6",
+  "kind": "offer",
+  "quest": "patrol",
+  "text": "Find them. Whatever is left. And if a raider captain is wearing their boots, take the boots back."
+ },
+ {
+  "npc": "pell",
+  "id": "o6fln7",
+  "kind": "turnIn",
+  "quest": "patrol",
+  "text": "Hobb, Dace and Little Wenn. I will write to their mothers tonight."
+ },
+ {
+  "npc": "pell",
+  "id": "4cdadm",
+  "kind": "turnIn",
+  "quest": "patrol",
+  "text": "Thank you for bringing them back. Even like this."
+ },
+ {
+  "npc": "pell",
+  "id": "3ee5zn",
+  "kind": "active",
+  "quest": "patrol",
+  "text": "The road, both ways from the post. The tags, and a captain."
  }
 ]

@@ -22,7 +22,8 @@ const D2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const s = S[0]; for (const e of [...sim.ents.values()]) if (e.kind !== 'player' && !e.def?.stone && e.zone === 'town' && D2(e, s) < 40) sim.ents.delete(e.id);   // (other stones stay)
   Object.assign(p, { x: s.x - 6, z: s.z, path: [] }); const before = sim.loot.size;
   const evs = []; let t = 0;
-  while (t < 200 && s.hp > 0) { if (p.target !== s.id) sim.handle('p1', { t: 'attack', id: s.id }); sim.tick(TICK); for (const e of sim.events) if (/^stone/.test(e.e)) evs.push(e); sim.events.length = 0; t += TICK; }
+  // (500 s from 200 on 17 Dec 2026: creatures expect upgraded gear now, GEAR_CHECK, and this archer wears none)
+  while (t < 500 && s.hp > 0) { if (p.target !== s.id) sim.handle('p1', { t: 'attack', id: s.id }); sim.tick(TICK); for (const e of sim.events) if (/^stone/.test(e.e)) evs.push(e); sim.events.length = 0; t += TICK; }
   ok(s.level === 12, `a wild stone takes the level of whoever starts on it (${s.level})`);
   const waves = evs.filter(e => e.e === 'stonewave');
   ok(waves.length === RIFT.waves.length && waves.map(w => w.n).join() === RIFT.waveSize.join(), `${RIFT.waves.length} waves of ${RIFT.waveSize.join(', ')} (${waves.map(w => w.n).join(', ')})`);

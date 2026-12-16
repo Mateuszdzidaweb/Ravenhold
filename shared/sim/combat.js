@@ -2,7 +2,7 @@
 // Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
 // and they call each other and the rest of it as before.
 import { DUNGEONS } from '../dungeon.js';
-import { LEGENDARIES, OURO, isGear, rollLoot } from '../items.js';
+import { LEGENDARIES, OURO, greyMul, isGear, rollLoot } from '../items.js';
 import { walkable } from '../path.js';
 import { ACTIVE, MASTERY, POINT_RANKS, STAMINA, SWARM, TALENT, WAYS, aimOf, armourDR, rankReq, rankTier, skillMult, skillRadius } from '../skills.js';
 import { bookDrops } from '../books.js';
@@ -331,6 +331,7 @@ export class CombatPart {
     const el0 = dot || ACTIVE[src]?.el || SRC_EL[src] || null, el = WAYS[el0] ? null : el0; let res = t.def?.resist?.[el] || 0; // creatures that resist an element (the warrior's paths are no element)
     if (by?.kind === 'player' && by.S) {
       if (el) { res = Math.max(0, res - (by.S.elPen?.[el] || 0)); amount *= 1 + (by.S.elDmg?.[el] || 0) / 100; }   // gear: +% element damage, resistance ignored
+      else if (el0 && by.S.wayDmg?.[el0]) amount *= 1 + by.S.wayDmg[el0] / 100;   // the warrior's: +% damage with one path's skills
       const L = by.S.leg;
       if (L?.wolfsbane && /wolf|bear|hollow_king/.test(t.kind)) amount *= 1.4;
       if (L?.pilgrim && by.pilgrimT > 0 && !dot && !NO_PROC.has(src)) { amount *= 1.5; by.pilgrimT = 0; }   // the first hit after a roll
@@ -393,7 +394,7 @@ export class CombatPart {
           for (const q of near) { if (share < 1 && Math.random() >= share) continue;
             const drops = t.def.noLoot ? [] : t.def.stone ? this.stoneLoot(q, t) : t.def.boss ? this.bossLoot(q, t) : t.def.mini ? this.miniLoot(q, t) : rollLoot(t.level, { elite: !!t.def.elite, mf: q.S.mf, gf: q.S.gf, cls: q.cls, plvl: q.kind === 'player' ? q.level : 0, dry: q.dry || 0 });
             if (q.kind === 'player' && !t.def.noLoot) drops.push(...bookDrops(t.def.stone ? 'stone' : t.def.boss ? 'boss' : t.def.mini ? 'mini' : t.def.elite ? 'elite' : 'creature', q));   // skill books (shared/books.js)
-            if (q.kind === 'player') { for (const d of drops) this.retier(q, d.item); if (!t.def.noLoot) q.dry = drops.some(d => isGear(d.item)) ? 0 : (q.dry || 0) + 1; }   // potions in their size; kills since their last piece of gear (items.js DRY)
+            if (q.kind === 'player') { for (const d of drops) this.retier(q, d.item); if (!t.def.noLoot && greyMul(q.level, t.level) >= 1) q.dry = drops.some(d => isGear(d.item)) ? 0 : (q.dry || 0) + 1; }   // (grey kills don't count: GREY)   // potions in their size; kills since their last piece of gear (items.js DRY)
             drops.forEach((d, i) => { const a = i * 2.1 + Math.random() + (q === by ? 0 : 1); this.dropLoot(t.zone, t.x + Math.cos(a) * 0.9, t.z + Math.sin(a) * 0.9, { ...d, own: q.id }); }); }
           if (t.def.stone && !t.dg) this.stoneDue.push(this.time + rnd(RIFT.respawn[0], RIFT.respawn[1]));   // another Rift Stone turns up somewhere else (once, however many rolled)
         }

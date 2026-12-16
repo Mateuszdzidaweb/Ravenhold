@@ -8,11 +8,11 @@ import { bookDrops, genBook } from '../books.js';
 import { CHEST_RULES, chestLoot } from '../chests.js';
 import { BOUNTY } from '../bounty.js';
 import { CAVE, DUNGEONS, dungeonOf } from '../dungeon.js';
-import { STONES, STONE_STACK, genItem, genStone } from '../items.js';
+import { STONES, STONE_STACK, genItem, genStone, greyMul } from '../items.js';
 import { cellCenter, nearestFree, toCell, walkable } from '../path.js';
 import { ACT1, QUESTS } from '../quests.js';
 import { DAY, ZONES, regionAt } from '../world.js';
-import { BOSS_GROW, COLOSSUS, ENEMY, ENEMY_EASE, ENEMY_GROW, ENEMY_HP, WILD_ELITE_GROW, WILD_GROW, KILL_XP, lateMul, DUNGEON_XP, SCALE_NEAR, TP, inTownWalls, rnd } from './common.js';
+import { BOSS_GROW, COLOSSUS, ENEMY, ENEMY_EASE, ENEMY_GROW, ENEMY_HP, WILD_ELITE_GROW, WILD_GROW, KILL_XP, gearMul, lateMul, DUNGEON_XP, SCALE_NEAR, TP, inTownWalls, rnd } from './common.js';
 
 export class CreaturesPart {
   // ------------------------------------------------------------ treasure chests
@@ -45,9 +45,12 @@ export class CreaturesPart {
     // personal loot (15 Dec 2026): each party member near has their own roll, as for a kill (shared/sim/combat.js)
     const near = this.partyNear(p), n = near.length, share = n > 1 ? (1 + PARTY.bonus * (n - 1)) / n : 1; let k = 0;
     for (const q of near) { if (share < 1 && Math.random() >= share) continue;
-      const L = c.dg ? (this.dungeons.get(c.dg)?.level ?? q.level) : q.level;
-      const drops = chestLoot(c.kind, L, { mf: q.S.mf, gf: q.S.gf, cls: q.cls });
-      if (c.kind === 'iron') drops.push(...this.matDrops(L, [3, 6], 0.1)); else if (Math.random() < 0.6) drops.push(...this.matDrops(L, [2, 4], 0));   // salvage materials
+      // a chest in the wilds is the level of its area (the top of the region's range); 5+ levels below you it gives far less,
+      // at that level (GREY, shared/items.js; 17 Dec 2026). Outside every region, and in a dungeon copy, it is at your level.
+      const area = c.dg ? null : regionAt(c.x, c.z), grey = area ? greyMul(q.level, area.lvl[1]) : 1;
+      const L = c.dg ? (this.dungeons.get(c.dg)?.level ?? q.level) : grey < 1 ? area.lvl[1] : q.level;
+      const drops = chestLoot(c.kind, L, { mf: q.S.mf, gf: q.S.gf, cls: q.cls, grey });
+      if (Math.random() < grey) { if (c.kind === 'iron') drops.push(...this.matDrops(L, [3, 6], 0.1)); else if (Math.random() < 0.6) drops.push(...this.matDrops(L, [2, 4], 0)); }   // salvage materials
       drops.push(...bookDrops(c.kind, q));   // now and then a skill book (shared/books.js)
       for (const d of drops) this.retier(q, d.item);   // potions in their size
       // spilled in a fan in front of the lid (each player's a little further out)
@@ -75,8 +78,8 @@ export class CreaturesPart {
   }
   // a creature's level and everything that follows from it; its life keeps the same share of the new maximum
   setLevel(e, lvl) {
-    const d = e.def, G = d.boss || d.mini ? BOSS_GROW : e.dg ? ENEMY_GROW : d.elite ? WILD_ELITE_GROW : WILD_GROW, m = (1 + G.hp * (lvl - 1) + (G.hp2 || 0) * (lvl - 1) ** 2) * ENEMY_HP * (d.still ? 1 : ENEMY_EASE.hp) * lateMul(lvl), maxHp = Math.round(d.hp * m * (e.hunt ? BOUNTY.hunt.hp : 1)), frac = e.maxHp ? e.hp / e.maxHp : 1;   // (hunt: a bounty's named creature)
-    Object.assign(e, { level: lvl, maxHp, hp: frac <= 0 ? e.hp : Math.max(1, Math.round(maxHp * frac)), armor: ENEMY_GROW.armor * lvl, dmgMul: (1 + G.dmg * (lvl - 1)) * ENEMY_EASE.dmg * lateMul(lvl) * (e.hunt ? BOUNTY.hunt.dmg : 1), xp: Math.round(d.xp * (1 + 0.25 * (lvl - 1)) * KILL_XP * (e.dg ? DUNGEON_XP : 1)) });   // (a quarter in a dungeon copy: DUNGEON_XP)
+    const d = e.def, G = d.boss || d.mini ? BOSS_GROW : e.dg ? ENEMY_GROW : d.elite ? WILD_ELITE_GROW : WILD_GROW, m = (1 + G.hp * (lvl - 1) + (G.hp2 || 0) * (lvl - 1) ** 2) * ENEMY_HP * (d.still ? 1 : ENEMY_EASE.hp * gearMul(lvl)) * lateMul(lvl),   /* (gearMul: fighters only, not Rift Stones or pillars) */ maxHp = Math.round(d.hp * m * (e.hunt ? BOUNTY.hunt.hp : 1)), frac = e.maxHp ? e.hp / e.maxHp : 1;   // (hunt: a bounty's named creature)
+    Object.assign(e, { level: lvl, maxHp, hp: frac <= 0 ? e.hp : Math.max(1, Math.round(maxHp * frac)), armor: ENEMY_GROW.armor * lvl, dmgMul: (1 + G.dmg * (lvl - 1)) * ENEMY_EASE.dmg * lateMul(lvl) * gearMul(lvl) * (e.hunt ? BOUNTY.hunt.dmg : 1), xp: Math.round(d.xp * (1 + 0.25 * (lvl - 1)) * KILL_XP * (e.dg ? DUNGEON_XP : 1)) });   // (a quarter in a dungeon copy: DUNGEON_XP)
   }
   // Fixed zone levels (14 Dec 2026, the user, for parties: "maybe we should not scale the enemies to player level"): the
   // creatures of the wilds keep the levels of their spawn spots (1 near the gate up to 15 far out, `lvl` in

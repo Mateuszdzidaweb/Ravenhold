@@ -150,6 +150,11 @@ export const ENEMY_EASE = { hp: 0.88, dmg: 0.85 };
 // of life a normal fight from level 15 on): every creature above level `from` gains `pct` more life and damage a level, up to
 // `max` (+36% from level 21). The wilds, dungeons and bosses alike.
 export const LATE = { from: 15, pct: 0.06, max: 0.36 };
+// creatures that expect upgraded gear (17 Dec 2026, the user: "the equipment should be a big part of the game", with RARITY in
+// shared/items.js spread wider): from level `from` every creature gains `pct` more life and damage a level, up to `max`, so a
+// character in magic and rare gear at their level fights as before, and one in plain or outdated gear struggles
+export const GEAR_CHECK = { from: 3, pct: 0.03, max: 0.45 };
+export const gearMul = lvl => 1 + Math.min(GEAR_CHECK.max, Math.max(0, lvl - GEAR_CHECK.from) * GEAR_CHECK.pct);
 export const lateMul = lvl => 1 + Math.min(LATE.max, Math.max(0, lvl - LATE.from) * LATE.pct);
 // each boss's own fight (milestone 2): the method that runs its abilities while it fights; true = it acted this tick.
 // The Hollow King: slam, charge, calling its pack. The Glacial Colossus (milestone 3): three phases (COLOSSUS)

@@ -12,7 +12,7 @@
 // find and gold find count, as they do for kills. In the wilds a chest reappears 8-12 minutes after it's opened, at a
 // different camp; in the cave, a few chambers (different each run) hold one, and they don't come back.
 import { gemDrops } from './gems.js';
-import { genItem, genPotion } from './items.js';
+import { genItem, genPotion, greyMf } from './items.js';
 
 export const CHEST = {
   wood: { name: 'Wooden Chest', gold: [5, 10], potions: [1, 2], itemChance: 0.6, mf: 40, maxRarity: 2, minRarity: 0, second: 0 },
@@ -29,19 +29,19 @@ export const CHEST_RULES = {
 };
 
 const R = (a, b) => a + Math.random() * (b - a), RI = (a, b) => Math.floor(R(a, b + 1));
-export function chestLoot(kind, L, { mf = 0, gf = 0, cls } = {}) {
-  const C = CHEST[kind], out = [];
-  out.push({ gold: Math.max(1, Math.round(R(C.gold[0], C.gold[1]) * L * (1 + gf / 100))) });
+export function chestLoot(kind, L, { mf = 0, gf = 0, cls, grey = 1 } = {}) {   // grey: GREY's multiplier for a chest in an area 5+ levels below you (items.js)
+  const C = CHEST[kind], out = [], cmf = greyMf(mf + C.mf, grey);
+  out.push({ gold: Math.max(1, Math.round(R(C.gold[0], C.gold[1]) * L * (1 + gf / 100) * grey)) });
   const n = RI(C.potions[0], C.potions[1]);
   const hp = Math.max(1, Math.round(n * 0.6)), mpN = n - hp;
   out.push({ item: genPotion('hp_potion', hp) }); if (mpN > 0) out.push({ item: genPotion('mp_potion', mpN) });
   const item = () => {
-    let it = genItem(Math.max(1, L + RI(-1, 1)), { mf: mf + C.mf, cls: Math.random() < 0.75 ? cls : undefined });
-    for (let k = 0; k < 6 && (it.rarity > C.maxRarity || it.rarity < C.minRarity); k++) it = genItem(Math.max(1, L + RI(-1, 1)), { mf: mf + C.mf, cls: Math.random() < 0.75 ? cls : undefined, rarity: Math.min(C.maxRarity, Math.max(C.minRarity, it.rarity)) });
+    let it = genItem(Math.max(1, L + RI(-1, 1)), { mf: cmf, cls: Math.random() < 0.75 ? cls : undefined });
+    for (let k = 0; k < 6 && (it.rarity > C.maxRarity || it.rarity < C.minRarity); k++) it = genItem(Math.max(1, L + RI(-1, 1)), { mf: cmf, cls: Math.random() < 0.75 ? cls : undefined, rarity: Math.min(C.maxRarity, Math.max(C.minRarity, it.rarity)) });
     return it;
   };
-  if (Math.random() < C.itemChance) out.push({ item: item() });
-  if (Math.random() < C.second) out.push({ item: item() });
-  out.push(...gemDrops(kind, L, cls));   // now and then a skill gem or a gem socket (shared/gems.js)
+  if (Math.random() < C.itemChance * grey) out.push({ item: item() });
+  if (Math.random() < C.second * grey) out.push({ item: item() });
+  if (grey >= 1 || Math.random() < grey) out.push(...gemDrops(kind, L, cls));   // now and then a skill gem or a gem socket (shared/gems.js)
   return out;
 }

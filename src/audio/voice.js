@@ -26,6 +26,45 @@ export const CAST = {
   nan: { g: 'f', pitch: 0.8, rate: 0.85 },       // Old Nan: old, tired
 };
 
+// ---------------------------------------------------------------- delivery (17 Dec 2026, the user: "improve the voices, add
+// some expressions so it doesn't sound like reading"). The browser's speech can't act, but each piece of a line can have its own
+// pitch, pace and pause after it. So a line is cut where a speaker would breathe (. ? ! ; : ... and around a quoted note), and
+// each piece is shaped: a question lifts, an exclamation pushes, a trailing "..." slows and drops, a short blunt sentence
+// ("He was alive.") is given weight, the first piece starts a little high and the last one settles, words read from a note are
+// read a touch higher and slower, and grim or warm words tint the whole line. A small wobble, fixed per line, keeps two
+// sentences from sounding stamped from one mould. Pauses scale with the speaker (slow speakers take longer breaths).
+const GRIM = /\b(dead|death|died|dying|blood|grave|graves|buried|bury|corpse|bodies|killed|burn(ed|ing|t)?|ash|lost|gone|never came back|hang|hanged|rot)\b/i;
+const WARM = /\b(thank|thanks|well done|good work|bless|glad|grateful|proud|welcome)\b/i;
+const URGENT = /\b(hurry|quickly|quick|now|at once|run)\b[.!]/i;
+const SHAPE = {   // by the mark that ends a piece: [pitch, pace, pause in ms]
+  '?': [1.1, 1.03, 380], '!': [1.08, 1.1, 330], '.': [1, 1, 430], ';': [0.98, 1, 270], ':': [1, 1, 320], '...': [0.92, 0.86, 650], '': [1, 1, 300] };
+function seeded(seed) { let x = seed >>> 0 || 1; return () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return ((x >>> 0) % 10000) / 10000; }; }
+export function deliver(npc, text) {
+  const c = CAST[npc] || { pitch: 1, rate: 1 }, t = String(text).replace(/[*_]/g, '').replace(/\s+/g, ' ').trim();
+  if (!t) return [];
+  // pieces: quoted notes on their own, then cut after . ? ! ; : and ... (keeping the mark)
+  const parts = [];
+  for (const [i, chunk] of t.split(/("[^"]+")/).entries()) {
+    if (!chunk.trim()) continue;
+    if (i % 2) { const inner = chunk.slice(1, -1).trim(); const m = inner.match(/(\.\.\.|[.?!;:])$/); parts.push({ text: inner, end: m ? m[1] : '', quote: true }); continue; }
+    const re = /[^.?!;:]+?(\.\.\.|[.?!;:]+|$)/g; let m;
+    while ((m = re.exec(chunk)) && m[0]) { const piece = m[0].trim(); if (!piece || /^[.?!;:]+$/.test(piece)) { if (piece && parts.length) parts[parts.length - 1].end = piece.slice(0, 3) === '...' ? '...' : piece[0]; continue; }
+      parts.push({ text: piece, end: m[1] === '...' ? '...' : (m[1] || '')[0] || '' }); }
+  }
+  const rnd = seeded(parseInt(lineId(npc, t), 36));
+  const mood = GRIM.test(t) ? [0.96, 0.94] : WARM.test(t) ? [1.04, 1] : URGENT.test(t) ? [1.02, 1.06] : [1, 1];
+  const breath = c.pause ?? Math.min(1.35, Math.max(0.8, 1 / c.rate));
+  return parts.map((q, i) => {
+    const [sp, sr, pause] = SHAPE[q.end] ?? SHAPE['']; let pitch = c.pitch * sp * mood[0], rate = c.rate * sr * mood[1];
+    if (i === 0 && parts.length > 1) pitch *= 1.03;
+    if (i === parts.length - 1 && q.end !== '?') { pitch *= 0.95; rate *= 0.94; }
+    if (q.text.split(' ').length <= 3) rate *= 0.9;
+    if (q.quote) { pitch *= 1.09; rate *= 0.9; }
+    pitch *= 1 + (rnd() - 0.5) * 0.05; rate *= 1 + (rnd() - 0.5) * 0.06;
+    return { text: q.text, pitch: +Math.min(2, Math.max(0.1, pitch)).toFixed(3), rate: +Math.min(2, Math.max(0.5, rate)).toFixed(3), pause: i === parts.length - 1 ? 0 : Math.round(pause * breath) };
+  });
+}
+
 // a short, stable id for a line, so a recorded file keeps matching while the text stays the same
 export function lineId(npc, text) {
   let h = 2166136261; const s = npc + '|' + text;
@@ -60,15 +99,25 @@ export function createVoices({ snd }) {
   const pick = npc => { const P = voices(), c = CAST[npc]; if (!P || !c) return null; const list = P[c.g].length ? P[c.g] : P.any;
     const n = Object.keys(CAST).filter(k => CAST[k].g === c.g).indexOf(npc); return list.length ? list[n % list.length] : null; };
   const level = () => Math.max(0, Math.min(1, snd.vol.voice ?? 0.9));   // its own slider only (17 Dec 2026: no master volume above it any more)
-  function stop() { if (audio) { audio.pause(); audio = null; } syn?.cancel(); }
+  let run = null, gapT = 0, dogT = 0;   // the line being spoken piece by piece, the pause before the next piece, a watchdog
+  function stop() { run = null; clearTimeout(gapT); clearTimeout(dogT); if (audio) { audio.pause(); audio = null; } syn?.cancel(); }
   function say(npc, text) {
     stop(); if (!on || !text || !CAST[npc] || level() <= 0) return;
     const f = files[npc + ':' + lineId(npc, text)];
     if (f) { audio = new Audio('/audio/voice/' + f); audio.volume = level(); audio.play().catch(() => {}); return; }
     if (!syn) return;
-    const u = new SpeechSynthesisUtterance(text.replace(/[*_]/g, '')), c = CAST[npc], v = pick(npc);
-    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB';
-    u.pitch = c.pitch; u.rate = c.rate; u.volume = level(); syn.speak(u);
+    const pieces = deliver(npc, text), v = pick(npc), me = run = {};
+    // one piece at a time, each with its own pitch and pace, and a breath between them; a watchdog moves on if the browser
+    // never reports the end of a piece (Chrome sometimes doesn't)
+    const next = i => {
+      if (run !== me || i >= pieces.length) return; const P = pieces[i], u = new SpeechSynthesisUtterance(P.text);
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB';
+      u.pitch = P.pitch; u.rate = P.rate; u.volume = level();
+      let done = false; const on = () => { if (done || run !== me) return; done = true; clearTimeout(dogT); gapT = setTimeout(() => next(i + 1), P.pause); };
+      u.onend = on; u.onerror = on; clearTimeout(dogT); dogT = setTimeout(on, (P.text.split(' ').length / (2.6 * P.rate) + 2.5) * 1000);
+      syn.speak(u);
+    };
+    syn.cancel(); next(0);
   }
   return {
     say, stop,
@@ -76,5 +125,6 @@ export function createVoices({ snd }) {
     setOn(v) { on = !!v; try { localStorage.setItem('rh-voices', on ? 'on' : 'off'); } catch {} if (!on) stop(); },
     setVolume(v) { snd.setVolume('voice', v); if (audio) audio.volume = level(); },
     who: npc => pick(npc)?.name || null,   // which browser voice an NPC gets (for testing)
+    deliver,   // how a line is cut and shaped (for testing)
   };
 }

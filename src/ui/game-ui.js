@@ -178,7 +178,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   // the character sheet: attributes, with what each gives you now (hover)
   const attrBox = st => {
     if (st.str == null) return '';
-    const fx = { str: v => `+${(v * ATTR.str.armorPct).toFixed(0)}% Armour · +${(v * ATTR.str.meleeDmg).toFixed(1)}% melee damage`,
+    const fx = { str: v => `+${Math.round(v * ATTR.str.life)} Life · +${(v * ATTR.str.armorPct).toFixed(0)}% Armour · +${(v * ATTR.str.meleeDmg).toFixed(1)}% melee damage`,
       dex: v => `+${(v * ATTR.dex.rangedDmg).toFixed(1)}% bow damage · +${(v * ATTR.dex.asPct).toFixed(1)}% attack speed · +${(v * ATTR.dex.crit).toFixed(1)}% crit`,
       int: v => `+${(v * ATTR.int.elDmg).toFixed(1)}% elemental damage · +${v * ATTR.int.mana} mana` };
     return `<div class="box attrs"><h4>${ui(MI.laurel)}Attributes</h4>${['str', 'dex', 'int'].map(k => `<div class="arow" title="${ATTR[k].desc} (per point)"><span>${ATTR[k].name}</span><b>${st[k]}</b><em>${fx[k](st[k])}</em></div>`).join('')}</div>`;
@@ -207,7 +207,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     const archer = me.cls === 'archer', hp = me.hp ?? st.maxHp, sta = Math.floor(me.st ?? st.maxSt);
     const pct = (a, b) => Math.max(0, Math.min(100, b ? a / b * 100 : 0)).toFixed(1);
     const res = el => `${st.res?.[el] || 0}%${(st.resRaw?.[el] || 0) > (st.res?.[el] || 0) ? ` <small>(${st.resRaw[el]}%)</small>` : ''}`;
-    const fx = { str: v => `+${(v * ATTR.str.armorPct).toFixed(0)}% armour · +${(v * ATTR.str.meleeDmg).toFixed(1)}% melee damage`,
+    const fx = { str: v => `+${Math.round(v * ATTR.str.life)} life · +${(v * ATTR.str.armorPct).toFixed(0)}% armour · +${(v * ATTR.str.meleeDmg).toFixed(1)}% melee damage`,
       dex: v => `+${(v * ATTR.dex.rangedDmg).toFixed(1)}% bow damage<br>+${(v * ATTR.dex.asPct).toFixed(1)}% attack speed · +${(v * ATTR.dex.crit).toFixed(1)}% crit`,
       int: v => `+${(v * ATTR.int.elDmg).toFixed(1)}% elemental damage · +${v * ATTR.int.mana} mana` };
     const extra = [
@@ -298,7 +298,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       if (!GEM && !SOCK) h += `<div class="tq ${lvlOk ? '' : 'bad'}">Requires Level ${it.lvl}</div>`;   // (gems and sockets have no level)
       if (it.cls !== 'any') h += `<div class="tq ${clsOk ? '' : 'bad'}">${CLASSES[it.cls].name} only</div>`;
     }
-    h += '<div class="tsep"></div>' + itemLines(it).map(l => l.special ? `<div class="tleg">${esc(l.t)}</div>` : `<div class="${l.base ? 'tb' : 'ta'}"${l.el ? ` style="color:${ELEMENTS[l.el].col}"` : ''}>${tierTag(l.tier)}${esc(l.t)}${l.max != null ? ` <span class="tmax${l.q >= 1 ? ' top' : ''}">(max ${l.max})</span>` : ''}</div>`).join('');
+    h += '<div class="tsep"></div>' + itemLines(it).map(l => l.special ? `<div class="tleg">${esc(l.t)}</div>` : `<div class="${l.base ? 'tb' : 'ta'}"${l.el ? ` style="color:${(ELEMENTS[l.el] || WAYS[l.el]).col}"` : ''}>${tierTag(l.tier)}${esc(l.t)}${l.max != null ? ` <span class="tmax${l.q >= 1 ? ' top' : ''}">(max ${l.max})</span>` : ''}</div>`).join('');
     if (SET) {   // the set: its pieces (the ones you wear lit) and its bonuses (the ones you have lit)
       const n = setCounts(me?.equip)[it.set] || 0;
       h += `<div class="tsep"></div><div class="tset" style="color:${SET.color}">${esc(SET.name)} (${n}/${Object.keys(SET.pieces).length})</div>`;
@@ -994,7 +994,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
         <div class="sh-det"><div class="sh-head"><div><h3 style="color:${it.slot === 'potion' ? '#f0e2bc' : RARITY[it.rarity | 0].color}">${esc(shopName(it))}</h3>
           <p class="sh-kind">${it.slot === 'potion' ? 'Potion' : it.slot === 'gem' ? `Skill gem · Grade ${gemGradeName(it)} · Test stock` : it.slot === 'socket' ? 'Gem socket · Test stock' : it.slot === 'book' ? `Skill book · ${CLASSES[ACTIVE[bookSkill(it)]?.cls]?.name || ''} · Test stock` : `<span style="color:${RARITY[it.rarity | 0].color}">${it.set ? 'Set' : RARITY[it.rarity | 0].name}</span> · ${SLOT_NAME[it.slot] || ''} · Level ${it.lvl}`}</p></div>${q != null ? `<span class="sh-q">Quality ${q}%</span>` : ''}</div>
           ${rows.length ? `<table class="sh-cmp"><tr><th>Stat</th><th>Equipped</th><th>Selected</th></tr>${rows.map(([ic, l, w, v, d, dec]) => `<tr><td>${ic}${l}</td><td>${w}</td><td><b>${v}</b>${delta(d, dec)}</td></tr>`).join('')}</table>` : ''}
-          ${lines.length ? `<div class="sh-aff">${lines.map(l => l.special ? `<div class="tleg">${esc(l.t)}</div>` : `<div${l.el ? ` style="color:${ELEMENTS[l.el].col}"` : ''}>${tierTag(l.tier)}${esc(l.t)}</div>`).join('')}</div>` : ''}${potInfo}
+          ${lines.length ? `<div class="sh-aff">${lines.map(l => l.special ? `<div class="tleg">${esc(l.t)}</div>` : `<div${l.el ? ` style="color:${(ELEMENTS[l.el] || WAYS[l.el]).col}"` : ''}>${tierTag(l.tier)}${esc(l.t)}</div>`).join('')}</div>` : ''}${potInfo}
           ${why ? `<p class="sh-why">${why}</p>` : ''}
           <div class="sh-price"><span>Price</span><b class="${me.gold >= price ? '' : 'bad'}">${icon('gold')}${price.toLocaleString('en-US')}</b></div>
           <button class="sh-buy"${me.gold >= price && !(it.slot === 'potion' && lk) ? '' : ' disabled'}>${me.gold >= price ? `Buy for ${price.toLocaleString('en-US')} gold` : 'Not enough gold'}</button>
