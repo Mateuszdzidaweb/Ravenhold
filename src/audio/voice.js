@@ -59,7 +59,7 @@ export function createVoices({ snd }) {
   // each NPC its own voice: the n-th man (or woman) in the cast takes the n-th voice of that kind, wrapping round
   const pick = npc => { const P = voices(), c = CAST[npc]; if (!P || !c) return null; const list = P[c.g].length ? P[c.g] : P.any;
     const n = Object.keys(CAST).filter(k => CAST[k].g === c.g).indexOf(npc); return list.length ? list[n % list.length] : null; };
-  const level = () => Math.max(0, Math.min(1, (snd.vol.master ?? 0.8) * (snd.vol.voice ?? 0.9)));
+  const level = () => Math.max(0, Math.min(1, snd.vol.voice ?? 0.9));   // its own slider only (17 Dec 2026: no master volume above it any more)
   function stop() { if (audio) { audio.pause(); audio = null; } syn?.cancel(); }
   function say(npc, text) {
     stop(); if (!on || !text || !CAST[npc] || level() <= 0) return;

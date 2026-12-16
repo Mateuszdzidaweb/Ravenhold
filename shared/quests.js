@@ -101,7 +101,7 @@ export const CHAPTERS = { 1: 'Landfall', 2: 'The Southern Fields', 3: 'The Old R
 // (× 0.29 since the rebuild of 15 Dec 2026: more quests, so each pays a little less; the act's total stays where it was)
 const XPN = l => Math.round(100 * Math.pow(l, 1.25) * (1 + Math.pow((l - 1) / 18, 1.7)));
 export const X = (l, f = 0.3) => Math.round(XPN(l) * f * XQ / 5) * 5;
-const XQ = 0.29;
+const XQ = 0.2;   // (0.29 until 17 Dec 2026: levelling 30% slower, KILL_XP in shared/sim/common.js)
 export const G = (l, f = 1) => Math.max(10, Math.round(l * 14 * f / 5) * 5);
 
 const KILL_WOLVES = ['wolf', 'wolf_black', 'dire_wolf'];

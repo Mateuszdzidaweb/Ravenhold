@@ -14,6 +14,12 @@
 //   - everything is suspended while the tab is hidden.
 
 const SR = 44100, TAU = Math.PI * 2;
+// the user's own tracks (Dark fantasy), each brought down to the wilds piece's loudness (RMS -20.9 dB): [file, level]
+const OWN_MUSIC = {
+  mus_main: ['/music/ravenhold.mp3', 0.62],    // Ravenhold (17 Dec 2026): the wilds and the glacier; 3:16, RMS -16.5 dB
+  mus_lone: ['/music/lone-path.mp3', 0.58],    // Lone Path (17 Dec 2026, the user): takes turns with Ravenhold in the wilds; 3:17, RMS -16.1 dB
+  mus_grey: ['/music/greyhaven.mp3', 0.63],    // Greyhaven (17 Dec 2026, the user: "use this music when the player is in the town"): the streets inside the walls; 2:30, RMS -16.7 dB
+};
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // ---------------------------------------------------------------- the few sounds still made in code
@@ -130,11 +136,14 @@ const LEVEL = { swing: 0.55, hit: 0.75, crit: 0.6, block: 0.55, bow: 0.6, arrow:
   icecast: 0.6, freeze: 0.7, shatter: 0.65, icecrack: 0.6, gale: 0.55,   // the archer's Frost skills (14 Nov 2026)
   zap: 0.5, charge: 0.4, thunder: 0.85 };   // the archer's Lightning skills (19 Nov 2026)
 
-export function makeSound() {
+export function makeSound(opts = {}) {   // opts.main: the Ravenhold theme as the general music (Dark fantasy)
   let ctx = null, ready = false;
   const B = {};
-  const vol = { master: 0.8, music: 0.35, sfx: 0.9, amb: 0.7 };
-  try { Object.assign(vol, JSON.parse(localStorage.getItem('rh-sound') || '{}')); } catch {}
+  // two sliders that don't touch each other (17 Dec 2026, the user: the volume should be for sound effects, music only for
+  // the music): fx scales the effects and the ambience, music only the music; nothing above them both any more (master
+  // stays 1). An older save's master becomes its effects level.
+  const vol = { master: 1, fx: 0.8, music: 0.35, sfx: 0.9, amb: 0.7 };
+  try { const s = JSON.parse(localStorage.getItem('rh-sound') || '{}'); if (s.fx == null && s.master != null) s.fx = s.master; delete s.master; Object.assign(vol, s); } catch {}
   const bus = {}; let locate = () => [0, 0]; const scene = { zone: 'town', inTown: true, night: 0, boss: false };
   const lastAt = {}, playing = {}; let voices = 0;
   const beds = {};
@@ -148,6 +157,9 @@ export function makeSound() {
     for (let i = 0; i < jobs.length; i += 6) await Promise.all(jobs.slice(i, i + 6).map(one));
     for (const [k, f] of Object.entries(MADE)) { await new Promise(r => setTimeout(r, 0)); const x = f(), b = ctx.createBuffer(1, x.length, SR); b.copyToChannel(x, 0); B[k] = [b]; }   // one at a time, so the page keeps drawing between them (the fanfares take 0.1-0.2 s each)
     for (const name of index.beds) beds[name] = makeBed(name);
+    // the user's own tracks (17 Dec 2026, Dark fantasy): Greyhaven in the town's streets, Ravenhold in the wilds and on the
+    // glacier; the inn tune stays indoors, the cave piece in dungeons. mp3s, streamed like the other beds
+    if (opts.main) for (const [k, [url]] of Object.entries(OWN_MUSIC)) beds[k] = makeBed(k, url);
     ready = true;
   }
   function impulse(len, decay) { const n = Math.floor(len * ctx.sampleRate), b = ctx.createBuffer(2, n, ctx.sampleRate);
@@ -160,7 +172,7 @@ export function makeSound() {
     const g = (to, v = 1) => { const n = ctx.createGain(); n.gain.value = v; n.connect(to); return n; };
     bus.master = g(ctx.destination, vol.master);
     bus.comp = ctx.createDynamicsCompressor(); bus.comp.threshold.value = -12; bus.comp.ratio.value = 4; bus.comp.connect(bus.master);
-    bus.sfx = g(bus.comp, vol.sfx); bus.amb = g(bus.comp, vol.amb); bus.music = g(bus.comp, vol.music);
+    bus.sfx = g(bus.comp, vol.sfx * vol.fx); bus.amb = g(bus.comp, vol.amb * vol.fx); bus.music = g(bus.comp, vol.music);
     // echo: one convolver per kind of place, fed by sends whose level follows where you are
     bus.send = {};
     for (const [k, len, dec, wet] of [['cave', 2.8, 2.2, 0.5], ['hall', 1.0, 3, 0.3], ['open', 0.6, 4, 0.1]]) {
@@ -184,8 +196,8 @@ export function makeSound() {
   }
 
   // ---------------------------------------------------------------- beds: ambience and music, streamed
-  function makeBed(name) {
-    const el = new Audio(`/sfx/${name}.ogg`); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous';
+  function makeBed(name, url = `/sfx/${name}.ogg`) {
+    const el = new Audio(url); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous';
     const src = ctx.createMediaElementSource(el), g = ctx.createGain(); g.gain.value = 0;
     src.connect(g).connect(name.startsWith('mus') ? bus.music : bus.amb);
     return { el, g, want: 0, quiet: 0 };
@@ -196,7 +208,7 @@ export function makeSound() {
     if (target > 0.001) { b.quiet = 0; if (b.el.paused && !document.hidden) b.el.play().catch(() => {}); }
     else if (!b.el.paused && ++b.quiet > 32) b.el.pause();   // faded out for ~8 s: stop streaming it
   }
-  let oneT = 3, drumT = 0, acc = 0;
+  let oneT = 3, drumT = 0, acc = 0, wildPick = 'mus_main';   // wildPick: which of the wilds' two tracks is playing
   function tick(dt) {
     const z = scene.zone, n = scene.night, town = z === 'town' && scene.inTown, wild = z === 'town' && !scene.inTown, day = 1 - n, t = ctx.currentTime;
     bus.send.cave.gain.setTargetAtTime(z === 'cave' ? 0.6 : 0, t, 0.3); bus.send.hall.gain.setTargetAtTime(z === 'tavern' ? 0.5 : z === 'farm' ? 0.3 : z === 'market' ? 0.45 : 0, t, 0.3); bus.send.open.gain.setTargetAtTime(z === 'town' || z === 'glacier' ? 0.4 : 0, t, 0.3);
@@ -205,8 +217,14 @@ export function makeSound() {
     bed('amb_crickets', z === 'town' ? 0.5 * Math.max(0, n * 1.4 - 0.4) : 0);
     bed('amb_cave', z === 'cave' ? 0.8 : 0);
     bed('amb_fire', z === 'tavern' ? 0.55 : z === 'farm' || z === 'market' ? 0.35 : 0);
-    const mk = z === 'cave' ? 'mus_cave' : wild || z === 'glacier' ? 'mus_wilds' : 'mus_town';
-    for (const k of ['mus_town', 'mus_wilds', 'mus_cave']) bed(k, k === mk ? (scene.boss ? 0.8 : 0.55) : 0);
+    let mk = z === 'cave' ? 'mus_cave' : beds.mus_grey && town ? 'mus_grey' : beds.mus_main && (z === 'town' || z === 'glacier') ? 'mus_main' : wild || z === 'glacier' ? 'mus_wilds' : 'mus_town';
+    // the wilds take turns (17 Dec 2026, the user): 4 s before Ravenhold or Lone Path ends, the other starts from the top and
+    // the two cross-fade; back from the town, the one that was playing goes on. The glacier keeps Ravenhold alone.
+    if (mk === 'mus_main' && wild && beds.mus_lone) {
+      const cur = beds[wildPick], d = cur.el.duration;
+      if (cur.want > 0.001 && d > 10 && cur.el.currentTime > d - 4) { wildPick = wildPick === 'mus_main' ? 'mus_lone' : 'mus_main'; beds[wildPick].el.currentTime = 0; }
+      mk = wildPick; }
+    for (const k of ['mus_town', 'mus_wilds', 'mus_cave', 'mus_main', 'mus_grey', 'mus_lone']) bed(k, k === mk ? (scene.boss ? 1.2 : 0.9) * (OWN_MUSIC[k]?.[1] ?? 1) : 0);   // (0.8 / 0.55 until 17 Dec 2026, the user: louder music)
     // now and then: gulls over the town by day, a far-off howl in the wilds at night
     if ((oneT -= dt) <= 0) { oneT = rnd(5, 12);
       if (town && n < 0.5 && Math.random() < 0.6) voice('gull', bus.amb, { gain: rnd(0.5, 1), pan: rnd(-0.8, 0.8), rate: rnd(0.9, 1.1) });
@@ -220,7 +238,8 @@ export function makeSound() {
     unlock,
     get ready() { return ready; }, get ctx() { return ctx; }, get bus() { return bus; }, get voices() { return voices; }, get beds() { return beds; },   // for tests and debugging
     vol,
-    setVolume(k, v) { vol[k] = v; save(); if (bus[k]) bus[k].gain.setTargetAtTime(v, ctx.currentTime, 0.05); },
+    setVolume(k, v) { vol[k] = v; save(); if (!ctx) return; const set = (b, x) => bus[b]?.gain.setTargetAtTime(x, ctx.currentTime, 0.05);
+      if (k === 'fx') { set('sfx', vol.sfx * v); set('amb', vol.amb * v); } else set(k, v); },
     setLocator(fn) { locate = fn; },   // main.js: where a world point is, as [pan -1..1, distance from the camera's focus in m]
     setScene(s) { Object.assign(scene, s); },
     tick(dt) { if (!ctx || !ready) return; acc += dt; if (acc >= 0.25) { tick(acc); acc = 0; } },

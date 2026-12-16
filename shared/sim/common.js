@@ -116,7 +116,9 @@ export const TP = { cast: 2.5, life: 900, ring: 3.2 };   // s to cast; s a porta
 // inside the walls of Ravenhold (the main map, zone 'town', is the town and the wilds round it) or in the tavern
 export const inTownWalls = p => p.zone === 'tavern' || p.zone === 'market' || baseZone(p.zone) === 'home' || (p.zone === 'town' && p.x < 34.5 && Math.abs(p.z) < 34.5);
 // experience from kills (18 Nov 2026, the user: too much): 60% of what each creature gave before, at every level
-export const KILL_XP = 0.6;
+// (17 Dec 2026, the user: "make the leveling slower so Act 1 takes longer": 0.42 from 0.6, with XQ in shared/quests.js and
+// FIRST_CLEAR_XP cut the same 30%, so all of Act 1 brings you to about level 20 instead of 22-25)
+export const KILL_XP = 0.42;
 // experience from dungeon creatures (16 Dec 2026, a playtest of all seven builds: every one ended Act 1 at level 25-28,
 // the act is written for 1-19): a dungeon copy is at the party's level, so one clear of the Hollow Deep or the glacier
 // was worth over 6 levels. Everything in a copy (packs, guardians, the boss, Rift Stones and their waves) gives this
@@ -287,7 +289,7 @@ export const ENEMY_SKILL = {   // each kind: its skills, one cast at a time (sha
 export const PLAYER_CC = { stun: 1.2, frz: 1.5, immune: 3 };
 export const ARROW = { AIM: 0.4, SPEED: 20, RANGE: 17, R: 0.6, BACK: 5.5, LEAD: 0.6 };
 // each boss's own named Legendary (shared/items.js LEGENDARIES, `boss`): how often it drops; and the first clear's bonus
-export const BOSS_LEG_CHANCE = { mini: 0.1, boss: 0.15 }, FIRST_CLEAR_XP = 3000;
+export const BOSS_LEG_CHANCE = { mini: 0.1, boss: 0.15 }, FIRST_CLEAR_XP = 2100;   // (3000 until 17 Dec 2026)
 export const MATRON_SHIELD = 0.85;   // how much less damage the Crystal Matron takes while any of her pillars stands
 export const PILLAR_REGROW = 30;     // seconds between the pillars she grows back
 export const ZONE_I = Object.fromEntries(Object.keys(ZONES).map((z, i) => [z, i]));   // zone → number, for separate()'s grid

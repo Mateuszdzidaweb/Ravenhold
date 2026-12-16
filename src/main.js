@@ -320,7 +320,7 @@ setInterval(() => { if (!me || myZone !== 'town' || (dgCode.ice && dgCode.cave))
 const DGN = z => DUNGEONS[z] || null;
 const GOLEM = /golem|frost_colossus|crystal|bridge_warden/;   // Frostfang Glacier's creatures made of ice or crystal: they chip and shatter   // the dungeon a (client) zone is, if any
 // sound (src/audio/sound.js): made in code, switched on by the first click or key (browsers allow nothing before)
-const snd = makeSound();
+const snd = makeSound({ main: THEME.id === 'dark' });
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => snd.unlock(), { capture: true });
 { const v = new THREE.Vector3(); snd.setLocator((x, z) => { v.set(x, 1, z).project(camera); return [v.x, Math.hypot(x - camTarget.x, z - camTarget.z)]; }); }
 // footsteps: your own, one per stride, by what you walk on
@@ -638,10 +638,10 @@ const voice = DARK_UI ? createVoices({ snd }) : null;
 // creature names: Settings → Names (src/ui/game-ui.js); 'all' shows every creature near you
 const SHOW_NAMES = { all: false }; try { SHOW_NAMES.all = localStorage.getItem('rh-names') === 'all'; } catch {}
 addEventListener('rh-names', e => { SHOW_NAMES.all = e.detail === 'all'; });
-// sound and music volume, in the Help line (H); remembered in this browser
+// sound-effects and music volume, each on its own (17 Dec 2026), in the Help line (H); remembered in this browser
 { const help = ui.settingsEl || document.querySelector('.help');   // Dark fantasy: in the Esc menu's Settings
   if (help && !help.querySelector('.snd-ctl')) {
-    help.insertAdjacentHTML('beforeend', `<span class="snd-ctl"><em>· Sound</em><input type="range" min="0" max="100" data-k="master" value="${Math.round(snd.vol.master * 100)}"><em>Music</em><input type="range" min="0" max="100" data-k="music" value="${Math.round(snd.vol.music * 100)}">${voice ? `<em><label class="vo-on"><input type="checkbox" data-voices ${voice.on ? 'checked' : ''}> Voices</label></em><input type="range" min="0" max="100" data-k="voice" value="${Math.round(snd.vol.voice * 100)}">` : ''}</span>`);
+    help.insertAdjacentHTML('beforeend', `<span class="snd-ctl"><em>· Effects</em><input type="range" min="0" max="100" data-k="fx" value="${Math.round(snd.vol.fx * 100)}"><em>Music</em><input type="range" min="0" max="100" data-k="music" value="${Math.round(snd.vol.music * 100)}">${voice ? `<em><label class="vo-on"><input type="checkbox" data-voices ${voice.on ? 'checked' : ''}> Voices</label></em><input type="range" min="0" max="100" data-k="voice" value="${Math.round(snd.vol.voice * 100)}">` : ''}</span>`);
     help.querySelectorAll('.snd-ctl input[type=range]').forEach(r => r.addEventListener('input', () => { snd.unlock(); if (r.dataset.k === 'voice') voice?.setVolume(r.value / 100); else snd.setVolume(r.dataset.k, r.value / 100); }));
     help.querySelector('.snd-ctl input[data-voices]')?.addEventListener('change', e => voice?.setOn(e.target.checked));
   } }
