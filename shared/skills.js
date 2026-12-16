@@ -33,7 +33,7 @@ export const ACTIVE = {
   // Fury
   cleave: { cls: 'warrior', el: 'fury', path: 2, name: 'Cleave', kind: 'selfAoe', mana: 8, cd: 0, mult: 1.1, per: 0.1, radius: 3, arc: true, imbue: { ign: 15 }, desc: 'Sweep your weapon through all enemies in front of you. 15% chance to set them burning.' },
   leap: { cls: 'warrior', el: 'fury', path: 5, name: 'Leap Slam', kind: 'leap', mana: 16, cd: 5, mult: 1.2, per: 0.1, radius: 3, range: 9, imbue: { ign: 35 }, desc: 'Leap to a spot and slam down, hitting enemies where you land. 35% chance to set them burning.' },
-  warcry: { cls: 'warrior', el: 'fury', path: 8, name: 'War Cry', kind: 'buff', mana: 18, cd: 18, dur: 8, buff: { dmgPct: 20, asPct: 15, msPct: 15 }, per: 0.1, imbue: { ign: 15 }, desc: 'Roar: for 8 s you hit harder, swing faster and run faster. While it lasts, your hits have a 15% chance to set enemies burning. In a party, it also rallies the members within 15 m with half of it.' },
+  warcry: { cls: 'warrior', el: 'fury', path: 8, name: 'War Cry', kind: 'buff', mana: 18, cd: 18, dur: 8, buff: { dmgPct: 20, asPct: 15, msPct: 15, dr: 15 }, per: 0.1, imbue: { ign: 15 }, desc: 'Roar: for 8 s you hit harder, swing faster, run faster and take 15% less damage. While it lasts, your hits have a 15% chance to set enemies burning. In a party, it also rallies the members within 15 m with half of it.' },
   whirl: { cls: 'warrior', el: 'fury', path: 11, name: 'Whirlwind', kind: 'selfAoe', mana: 25, cd: 2, mult: 0.75, per: 0.07, radius: 3.6, hits: 3, imbue: { ign: 10 }, desc: 'Spin with your weapon, hitting all nearby enemies three times. Each hit has a 10% chance to set them burning.' },
   execute: { cls: 'warrior', el: 'fury', path: 15, name: 'Execute', kind: 'single', windup: 0.4, mana: 12, cd: 8, mult: 1.8, per: 0.15, execute: { below: 0.35, bonus: 1 }, imbue: { ign: 40 }, desc: 'A killing blow: double damage against an enemy under 35% life, and a kill with it ends its cooldown. 40% chance to set it burning.' },
   berserk: { cls: 'warrior', el: 'fury', path: 20, name: 'Berserker Rage', kind: 'buff', mana: 30, cd: 30, dur: 10, buff: { dmgPct: 50, asPct: 30, msPct: 20 }, per: 0.08, leech: 0.15, imbue: { ign: 25 }, desc: 'For 10 s: half again your damage, a third faster swings, a fifth faster feet, and your hits heal you for 15% of their damage. While it lasts, your hits have a 25% chance to set enemies burning.' },
@@ -169,7 +169,7 @@ export const STAT_LABEL = {
   firePen: v => `+${v}% Fire Penetration`, lightPen: v => `+${v}% Lightning Penetration`, psnPen: v => `+${v}% Poison Penetration`, frostPen: v => `+${v}% Frost Penetration`,
   fireSkills: v => `+${v} Fire skills`, lightSkills: v => `+${v} Lightning skills`, psnSkills: v => `+${v} Poison skills`, frostSkills: v => `+${v} Frost skills`,
   ignDur: v => `+${v}% Ignite duration`, chillEff: v => `+${v}% Chill strength`, psnCap: v => `+${v} Poison stacks`, chains: v => `+${v} Lightning arcs`,
-  lifeOnHit: v => `+${v} Life per Hit`, manaOnHit: v => `+${v} Mana per Hit`, block: v => `+${v}% Block`,
+  lifeOnHit: v => `+${v} Life per Hit`, leechPct: v => `Hits heal you for ${v}% of their damage`, manaOnHit: v => `+${v} Mana per Hit`, block: v => `+${v}% Block`,
   frzOnHit: v => `${v}% chance to Freeze on Hit`, ignOnHit: v => `${v}% chance to Ignite on Hit`, psnOnHit: v => `${v}% chance to Poison on Hit`, shockOnHit: v => `${v}% chance to Shock on Hit`,
   // the playstyle nodes (18 Nov 2026)
   killHeal: v => `Kills restore ${v}% of your Life`, burstCh: v => `${v}% chance slain enemies burst apart`, lastStand: () => 'Last Stand: recover 25% Life below 30% (45 s)',
@@ -181,7 +181,7 @@ export const STAT_LABEL = {
   shieldArmorPct: v => `+${v}% Armour while holding a shield`, stunOnHit: v => `${v}% chance to Stun on Hit (0.5 s)`, leapDmg: v => `+${v}% damage with leaps and charges`,
   rollCostPct: v => `Rolls cost ${Math.abs(v)}% ${v < 0 ? 'less' : 'more'} Stamina`, ccReduce: v => `Stuns and freezes on you last ${v}% shorter`,
   ccImmune: () => "Can't be stunned, frozen or knocked back", noRoll: () => "You can't roll", secondWind: v => `Rolling out of an enemy skill gives back ${v} Stamina`,
-  bloodMagic: () => 'Skills cost Life instead of Mana; no Mana', momentum: () => '+15% Attack Speed after moving, −10% when standing still',
+  bloodMagic: () => 'Skills cost Life instead of Mana; no Mana', momentum: () => '+25% Attack Speed after moving, −10% when standing still',
   statusEff: v => `Burns, poisons and chills ${v}% stronger; shocks last ${v}% longer`, noCrit: () => 'Your hits can never be critical',
   fireRes: v => `+${v}% Fire Resistance`, frostRes: v => `+${v}% Frost Resistance`, quakeArea: v => `Earthbreaker slams reach ${v}% further`, cdr: v => `Skills recharge ${v}% faster`, manaCostPct: v => `Skills cost ${Math.abs(v)}% ${v < 0 ? 'less' : 'more'} mana`,
 };
@@ -233,7 +233,7 @@ export function computeStats(p) {
     ms: +(2.85 * (1 + (add.msPct || 0) / 100)).toFixed(2), // base walking pace 2.85 m/s; boots, necklaces and Agility raise it
     regen: +(1 + (add.regen || 0)).toFixed(1), manaRegen: +(1.5 + (add.manaRegen || 0) + int * ATTR.int.manaRegen).toFixed(1), // base 1.5 mana a second (2.8 before 15 Nov 2026: mana came back too fast)
     maxSt: Math.round(STAMINA.max + (add.stamina || 0)), stRegen: +((STAMINA.regen + (add.stRegen || 0)) * (1 + (add.stRegenPct || 0) / 100)).toFixed(1),   // stamina: what rolling spends
-    lifeOnHit: add.lifeOnHit || 0, manaOnHit: add.manaOnHit || 0, mf: add.mf || 0, gf: add.gf || 0,
+    lifeOnHit: add.lifeOnHit || 0, leechPct: add.leechPct || 0, manaOnHit: add.manaOnHit || 0, mf: add.mf || 0, gf: add.gf || 0,
     thorns: add.thorns || 0, dr: Math.min(75, add.dr || 0), regenPct: add.regenPct || 0, quakeEcho: add.quakeEcho || 0, quakeArea: add.quakeArea || 0,   // (quakeEcho: Bedrock Roar's aftershocks, %; quakeArea: the Stoneblood mastery, % larger Earthbreaker slams; 6 Dec 2026)   // the warrior's buffs (26 Nov 2026): Riposte strikes back for % of weapon damage; Unbreakable: % less damage taken, % of life back a second
     block: sh ? Math.min(60, (sh.stats.block || 0) + (add.block || 0) - (sh.mods?.block || 0)) : 0,   // a shield's own block bonus is already in its stats; passives' block (Shield Wall Drill) counts with a shield
     // the archer's elements (items: EL_STATS): % more damage, resistance ignored, skill levels; and status tweaks
@@ -278,7 +278,8 @@ export const MASTERY = {
   poison: { name: 'Venom Arrows', imbue: { psn: 1, psnChance: 30 }, desc: 'Every hit has a 30% chance to add a stack of poison.' },
   // the warrior's (26 Nov 2026): no imbue, stats that are always on (computeStats)
   bulwark: { name: 'Iron Constitution', stats: { lifePct: 10, armorPct: 15, dmgPct: 20 }, desc: 'Always: 10% more life, 15% more armour and 20% more damage.' },   // (dmgPct 20 since 16 Dec 2026, a playtest of all seven builds: with Ground Slam's and Riposte's raise, Bulwark kills an elite about a quarter slower than Earthbreaker instead of twice)
-  fury: { name: 'Battle Fury', stats: { dmgPct: 10, asPct: 8 }, desc: 'Always: 10% more damage and 8% faster attacks.' },
+  // (leechPct since 17 Dec 2026, the user: "toughen Fury": a playtest's Fury died 48 times in the Hollow Deep, pulled into two or three packs at once)
+  fury: { name: 'Battle Fury', stats: { dmgPct: 10, asPct: 8, leechPct: 3 }, desc: 'Always: 10% more damage, 8% faster attacks, and your hits heal you for 3% of their damage.' },
   quake: { name: 'Stoneblood', stats: { armorPct: 15, quakeArea: 15 }, desc: 'Always: 15% more armour, and your Earthbreaker slams reach 15% further.' },   // (6 Dec 2026; quakeArea: combat.js quakeR)
   frost: { name: 'Frost Arrows', imbue: { chill: 25, frz: 10 }, chilledDmg: 15, desc: 'Every hit has a 25% chance to chill; chilled enemies may freeze. Your hits on chilled enemies deal 15% more damage.' },   // chilledDmg: 20 Nov 2026 (Frost had no damage of its own here)
 };

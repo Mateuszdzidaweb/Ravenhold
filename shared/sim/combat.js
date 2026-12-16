@@ -51,7 +51,7 @@ export class CombatPart {
   nearestFoe(p, r) { let best = null, bd = r; for (const t of this.ents.values()) { if (!this.canHurt(p, t) || (t.kind !== 'player' && !t.aggro)) continue; const d = dist(p, t); if (d < bd) { bd = d; best = t; } } return best; }
   skillRange(p, s) { const S = ACTIVE[s]; if (aimOf(s) === 'ground' || S.kind === 'charge') return S.range; if (S.kind === 'fissure') return S.len * 0.7;   /* (Fault Line: cast from up to 7 m) */ /* (charge: Shield Charge runs from that far) */ return p.S.ranged || S.kind === 'multishot' || S.kind === 'barrage' ? p.S.range : p.S.range; }
   // attacks a second, now (Deadly Momentum, the passive tree: 15% faster if you moved in the last second, 10% slower if not)
-  apsNow(p) { return p.S.momentum ? p.S.aps * (this.time - (p.movedAt ?? -9) <= 1 ? 1.15 : 0.9) : p.S.aps; }
+  apsNow(p) { return p.S.momentum ? p.S.aps * (this.time - (p.movedAt ?? -9) <= 1 ? 1.25 : 0.9)   /* Deadly Momentum (1.15 until 17 Dec 2026) */ : p.S.aps; }
   rollHit(p, mult) { const crit = Math.random() * 100 < p.S.crit, lucky = p.S.luckyHit > 0 && Math.random() * 100 < p.S.luckyHit;   // Lucky Strike (passive tree): double damage
     return { dmg: rnd(p.S.dmgMin, p.S.dmgMax) * mult * (crit ? p.S.critMulti / 100 : 1) * (lucky ? 2 : 1), crit }; }
   // the passive tree's playstyle nodes on an attack or a single arrow (18 Nov 2026): Twin Shot (a second arrow at another enemy
@@ -352,6 +352,10 @@ export class CombatPart {
       t.shroudT = 3; t.nightAt = this.time + 20; this.events.push({ e: 'fx', id: t.id, k: 'shroud' }); }
     if (by?.S?.leg?.hangman && t.kind !== 'player' && t.kind !== 'escort' && !t.def?.elite && t.hp > 0 && t.hp < t.maxHp * 0.15) t.hp = 0;   // Hangman's Mercy
     if (dot === 'poison' && by?.kind === 'player') { const b = by.buffs.find(b2 => b2.leech); if (b && by.hp > 0) by.hp = Math.min(by.maxHp, by.hp + amount * b.leech); }
+    // life from hits (17 Dec 2026): Battle Fury's leechPct and Berserker Rage's leech (its "hits heal you for 15%" had never been
+    // wired: only Leeching Venom's poison healed); half from bosses and guardians
+    if (!dot && by?.kind === 'player' && by.hp > 0 && t.kind !== 'player' && t.kind !== 'escort') { const b = by.buffs.find(b2 => b2.leech && ACTIVE[b2.s]?.el !== 'poison'), L = (by.S.leechPct || 0) / 100 + (b ? b.leech : 0);
+      if (L > 0) by.hp = Math.min(by.maxHp, by.hp + amount * L * (t.def?.boss || t.def?.mini ? 0.5 : 1)); }
     if (GM?.leech && by.hp > 0 && t.kind !== 'player') by.hp = Math.min(by.maxHp, by.hp + by.maxHp * GM.leech / 100 * (t.def?.boss || t.def?.mini ? 1 / 3 : 1));   // Siphon (gem)
     if (!dot && by?.kind === 'player' && (by.S.lifeOnHit || by.S.manaOnHit)) { const k = this.serpent(by) ? OURO.perHit : 1;   // The Ouroboros awake: twice as much
       if (by.S.lifeOnHit) by.hp = Math.min(by.maxHp, by.hp + by.S.lifeOnHit * k);

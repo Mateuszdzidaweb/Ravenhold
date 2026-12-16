@@ -47,7 +47,7 @@ const send = (sim, p, m) => { sim.handle(p.id, m); };
   const s = JSON.parse(JSON.stringify(sim.serialize(p))); const { sim: s2, p: q } = player(); s2.restore(q, s); s2.recalc(q);
   ok(q.passives.size === p.passives.size && q.passivePts === p.passivePts && JSON.stringify(q.attrPick) === JSON.stringify(p.attrPick), 'saved and loaded as it was');
   // an old (v3) save: every point back, plus the boss quests' points
-  const old = { ...s, tree: 3, passives: ['root', 'agi1', 'agi2'], passivePts: 3, quests: { ...s.quests, bear: true, deep: true } };
+  const old = { ...s, tree: 3, passives: ['root', 'agi1', 'agi2'], passivePts: 3, quests: { ...s.quests, ridgebattle: true, deep: true } };   // (bear: gone in the Act 1 rebuild, 15 Dec 2026)
   const { sim: s3, p: o } = player(); o.level = 20; s3.restore(o, old); ok(o.passives.size === 1 && o.passivePts === 19 + 2 && o.treeReset, 'a v3 save: every point back (19 for levels, 2 for boss quests), with a note', `${o.passivePts}`); }
 
 // 3. the new nodes
@@ -55,21 +55,21 @@ const withNodes = (ids, cls = 'archer') => { const { sim, p } = player(cls, 40);
 { const { sim: qs, p } = withNodes(['n_quickdraw']), { p: w } = withNodes(['n_quickdraw'], 'warrior'), { p: w0 } = player('warrior', 40), { p: a0 } = player('archer', 40);
   p.equip = structuredClone(a0.equip); qs.recalc(p);   // the same bow on both (starting bows differ, and so did their speed)
   ok(p.S.aps > a0.S.aps && Math.abs(w.S.aps - w0.S.aps) < 0.02 + (w.S.aps - w0.S.aps) * 0 + 0.2, 'Quickdraw: faster with a bow', `${a0.S.aps} → ${p.S.aps}`); }
-{ const { p } = withNodes(['n_tumbler']); ok(p.S.rollCost === Math.round(STAMINA.roll * 0.8), 'Tumbler: rolls cost 20% less', `${p.S.rollCost}`); const st = p.st; }
+{ const { p } = withNodes(['n_tumbler']); ok(p.S.rollCost === Math.round(STAMINA.roll * 0.7), 'Tumbler: rolls cost 30% less', `${p.S.rollCost}`); const st = p.st; }
 { const { sim, p } = withNodes(['k_immovable']); p.st = p.maxSt; sim.startRoll(p, p.x + 3, p.z); ok(!p.roll, "Immovable: you can't roll");
   const e = [...sim.ents.values()].find(o => o.kind !== 'player'); sim.stun(p, 1, e); sim.freeze(p, 1, e); ok(!(p.fx?.stun > 0) && !(p.fx?.frz > 0), "Immovable: creatures' stuns and freezes don't take"); }
-{ const { sim, p } = withNodes(['m_steadfast']); const e = [...sim.ents.values()].find(o => o.kind !== 'player'); sim.stun(p, 1, e); ok(Math.abs(p.fx.stun - 0.6) < 0.01, 'Steadfast: a 1 s stun lasts 0.6 s', `${p.fx.stun}`); }
+{ const { sim, p } = withNodes(['m_steadfast']); const e = [...sim.ents.values()].find(o => o.kind !== 'player'); sim.stun(p, 1, e); ok(Math.abs(p.fx.stun - 0.5) < 0.01, 'Steadfast: a 1 s stun lasts 0.5 s', `${p.fx.stun}`); }
 { const { sim, p } = withNodes(['k_bloodmagic'], 'warrior'); ok(p.maxMp === 0 && p.S.bloodMagic, 'Blood Magic: no mana');
   p.skills.bash = 1; const hp = p.hp; const t = [...sim.ents.values()].find(o => o.kind !== 'player' && o.hp > 0); Object.assign(t, { zone: p.zone, x: p.x + 1.2, z: p.z }); p.pvp = false;
   sim.fire(p, 'bash', t, null); ok(p.hp < hp, 'Blood Magic: a skill costs life', `${hp} → ${p.hp.toFixed(1)}`); }
-{ const { p } = withNodes(['k_elementalconduit']); ok(p.S.crit === 0 && p.S.statusEff === 50, 'Elemental Conduit: no crits, statuses 50% stronger'); }
+{ const { p } = withNodes(['k_elementalconduit']); ok(p.S.crit === 0 && p.S.statusEff === 80, 'Elemental Conduit: no crits, statuses 80% stronger'); }
 { const { sim, p } = withNodes(['k_deadlymomentum']); p.movedAt = sim.time; const fast = sim.apsNow(p); p.movedAt = sim.time - 3; const slow = sim.apsNow(p);
-  ok(Math.abs(fast / p.S.aps - 1.15) < 0.01 && Math.abs(slow / p.S.aps - 0.9) < 0.01, 'Deadly Momentum: +15% after moving, −10% standing', `${fast.toFixed(2)} / ${slow.toFixed(2)}`); }
+  ok(Math.abs(fast / p.S.aps - 1.25) < 0.01 && Math.abs(slow / p.S.aps - 0.9) < 0.01, 'Deadly Momentum: +25% after moving, −10% standing', `${fast.toFixed(2)} / ${slow.toFixed(2)}`); }
 { const { sim, p } = withNodes(['n_concussiveblows'], 'warrior'); p.S.stunOnHit = 100; const t = [...sim.ents.values()].find(o => o.kind !== 'player' && o.hp > 0 && !o.def.boss && !o.def.still);
   sim.gearProcs(p, t, 5, 'atk'); ok(t.fx?.stun > 0, 'Concussive Blows: hits can stun'); }
 { const { sim, p } = withNodes(['n_shieldwalldrill'], 'warrior'), { sim: s0, p: w0 } = withNodes([...new Set(routeTo(new Set(['root']), 'n_shieldwalldrill'))].slice(0, -1), 'warrior');   // the same road, without the notable
   for (const [s, q] of [[sim, p], [s0, w0]]) { q.equip.offhand = { base: 'shield', stats: { armor: 30, block: 10 }, mods: {} }; s.recalc(q); }
   ok(p.S.armor > w0.S.armor && p.S.block > w0.S.block, 'Shield Wall Drill: more armour and block with a shield', `armour ${w0.S.armor} → ${p.S.armor}, block ${w0.S.block} → ${p.S.block}`); }
-{ const { p } = withNodes(['n_pounce'], 'warrior'); ok(p.S.leapDmg === 20, 'Pounce: +20% with leaps and charges'); }
+{ const { p } = withNodes(['n_pounce'], 'warrior'); ok(p.S.leapDmg === 30, 'Pounce: +30% with leaps and charges'); }
 ok(TREE_VERSION === 4, 'TREE_VERSION is 4');
 console.log(bad ? `\n${bad} FAILED` : '\nall passed'); process.exit(bad ? 1 : 0);

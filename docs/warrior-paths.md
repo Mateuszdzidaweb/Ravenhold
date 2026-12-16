@@ -9,12 +9,12 @@
 | root | Heavy Strike: one enemy, 160% | | |
 | 2 | **Shield Bash**: one enemy, 130%, stunned 1 s (6 s cooldown) | **Cleave**: everything in front, 110% | **Fault Line**: a 10 m crack along the aim, 105% |
 | 5 | **Ground Slam**: everything around, 190%, staggered 0.6 s (2.5 s; 140% and 4 s until 16 Dec 2026) | **Leap Slam**: leap 9 m, 120% where you land (5 s) | **Tremor**: everything within 4 m, 100%; 1 s later it erupts, 4.5 m, 160% (5 s) |
-| 8 | **Shield Wall**: 8 s, +50% armour and +20% life (18 s) | **War Cry**: 8 s, +20% damage, +15% attack speed, +15% movement speed (18 s) | **Bedrock Roar**: 8 s, +30% armour; each Earthbreaker cast echoes 0.6 s later for 40% (18 s) |
+| 8 | **Shield Wall**: 8 s, +50% armour and +20% life (18 s) | **War Cry**: 8 s, +20% damage, +15% attack speed, +15% movement speed, 15% less damage taken (18 s; the last since 17 Dec 2026) | **Bedrock Roar**: 8 s, +30% armour; each Earthbreaker cast echoes 0.6 s later for 40% (18 s) |
 | 11 | **Riposte**: 6 s, every blow on you is answered for 150% weapon damage (15 s; 60% until 16 Dec 2026) | **Whirlwind**: three spins, 75% each (2 s) | **Molten Rift**: a spot within 10 m, 3.5 m, 130%, then 4 s of molten ground: 20% a half-second, ignites (6 s) |
 | 15 | **Shield Charge**: dash at an enemy up to 9 m, 150% and a 1.2 s stun; enemies run through take half (8 s) | **Execute**: one enemy, 180%, double under 35% life; a kill with it ends its cooldown (8 s) | **Spire Wave**: spikes out to 7 m over 0.5 s, 150% as they reach each enemy, stunned 0.5 s (8 s) |
 | 20 | **Unbreakable**: 8 s, 40% less damage taken and 4% life back a second (30 s) | **Berserker Rage**: 10 s, +50% damage, +30% attack speed, +20% movement speed, hits heal 15% (30 s) | **Titan's Fall**: a spot within 12 m; 1.2 s later a maul crashes down, 5 m, 450%, stunned 1.5 s, two 50% aftershocks (30 s) |
 
-Masteries (two picks; `MASTERY` in `shared/skills.js`, stats always on): **Iron Constitution** (Bulwark) +10% life, +15% armour and +20% damage (the damage since 16 Dec 2026); **Battle Fury** (Fury) +10% damage and +8% attack speed; **Stoneblood** (Earthbreaker) +15% armour and Earthbreaker slams 15% larger. The buffs' numbers grow with rank (`per`), and percent bonuses add to the mastery's and the gear's.
+Masteries (two picks; `MASTERY` in `shared/skills.js`, stats always on): **Iron Constitution** (Bulwark) +10% life, +15% armour and +20% damage (the damage since 16 Dec 2026); **Battle Fury** (Fury) +10% damage, +8% attack speed and hits heal 3% of their damage (the healing since 17 Dec 2026); **Stoneblood** (Earthbreaker) +15% armour and Earthbreaker slams 15% larger. The buffs' numbers grow with rank (`per`), and percent bonuses add to the mastery's and the gear's.
 
 ## 2. How the new pieces work
 
@@ -24,7 +24,8 @@ Masteries (two picks; `MASTERY` in `shared/skills.js`, stats always on): **Iron 
 - **Shield Charge** (kind `charge`, aimed at an enemy, `skillRange` = its 9 m): a leap along the line to just short of the target, 0.12–0.5 s; on arrival `chargeLand` hits the target and stuns it, and everything within 1.3 m of the run takes `share` of the hit.
 - **Unbreakable**: `dr` (% less damage taken, in `damage`) and `regenPct` (% of life a second, `tickPlayer`).
 - **Execute**: double damage against an enemy under the line; a kill with it clears its cooldown (the kill block; the `fx` event `reset`).
-- **Berserker Rage** leeches like Leeching Venom (`leech` on the buff).
+- **Berserker Rage** leeches from its hits (`leech` on the buff). Until 17 Dec 2026 only Leeching Venom's poison healed, so its "hits heal 15%" did nothing; `damage()` in `shared/sim/combat.js` now heals from hits for a non-poison buff's `leech` plus `leechPct` (Battle Fury), half from bosses and guardians.
+- **Fury toughened (17 Dec 2026, the user: "toughen Fury"):** in a playtest of all seven builds Fury died 48 times in the Hollow Deep, pulled into two or three packs at once (up to 16 cave wolves and cultists), while every other build got through. War Cry now takes 15% off the damage you take, Battle Fury heals 3% of each hit, and Berserker Rage's healing works.
 - The warrior's ways are no element: `damage` treats any `WAYS` key (`bulwark`, `fury`, `quake`) as plain; his masteries have no imbue.
 
 ## 3. Gems (`shared/gems.js`, `cls: 'warrior'`)

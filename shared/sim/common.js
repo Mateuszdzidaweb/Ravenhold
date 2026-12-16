@@ -144,6 +144,11 @@ export const WILD_GROW = { hp: 0.15, dmg: 0.15 }, WILD_ELITE_GROW = { hp: 0.45, 
 // and weaker again (19 Nov 2026, the user: "weaken the enemies a bit more"): every creature that fights has 12% less life
 // and deals 15% less damage, at every level. Things that stand still (Rift Stones, the Matron's pillars) keep their life
 export const ENEMY_EASE = { hp: 0.88, dmg: 0.85 };
+// the late game (17 Dec 2026, the user: "make the late game harder after level 15"; a playtest of all seven builds lost 1-9%
+// of life a normal fight from level 15 on): every creature above level `from` gains `pct` more life and damage a level, up to
+// `max` (+36% from level 21). The wilds, dungeons and bosses alike.
+export const LATE = { from: 15, pct: 0.06, max: 0.36 };
+export const lateMul = lvl => 1 + Math.min(LATE.max, Math.max(0, lvl - LATE.from) * LATE.pct);
 // each boss's own fight (milestone 2): the method that runs its abilities while it fights; true = it acted this tick.
 // The Hollow King: slam, charge, calling its pack. The Glacial Colossus (milestone 3): three phases (COLOSSUS)
 export const BOSS_AI = { candle_wraith: 'tickCandle', rime_caster: 'tickCaster', skeleton_archer: 'tickCaster', hollow_king: 'tickHollow', frost_colossus: 'tickColossus', crystal_matron: 'tickMatron', bridge_warden: 'tickWarden', pale_herald: 'tickHerald' };

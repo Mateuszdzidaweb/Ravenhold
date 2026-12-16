@@ -16,7 +16,7 @@ import { Sim, TICK, INV_SIZE } from '../shared/sim.js';
 import { ACTIVE, PATHS, PATH_LEVELS, PASSIVES, canAllocate, aimOf, POINT_RANKS, rankReq } from '../shared/skills.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal } from '../shared/quests.js';
 import { VENDORS, PORTALS, REGIONS } from '../shared/world.js';
-import { canEquip, POTION_TIERS, buyPrice, BASES, canSalvage, canForge, forgeCost, SLOTS, upOf } from '../shared/items.js';
+import { canEquip, POTION_TIERS, buyPrice, BASES, canSalvage, canForge, forgeCost, SLOTS, upOf, genItem, genPotion, withSeed } from '../shared/items.js';
 import { WAYSTONES, WAY, litWays } from '../shared/waystones.js';
 import { GLACIER } from '../shared/glacier.js';
 import { xpNeed } from '../shared/sim/common.js';
@@ -36,9 +36,11 @@ const ROUTES = {
   'warrior:bulwark': ['n_ironhide', 'n_thickskin', 'n_brutality', 'n_unyielding', 'm_thorns', 'n_shieldwalldrill', 'm_laststand', 'n_warpath', 'm_bloodthirst', 'n_vigour'],
   'warrior:quake': ['n_seismicforce', 'n_brutality', 'n_bedrock', 'n_ironhide', 'n_warpath', 'm_bloodthirst', 'n_thickskin', 'n_unyielding', 'm_laststand'],
 };
-const ROUTE = ROUTES[`${CLS}:${EL}`]; if (!ROUTE) throw new Error('unknown build ' + CLS + ':' + EL);
+// --route=a,b,c: another route (the arena's passive tests); --route=none or --only=id: no route at all
+const ROUTE_ARG = arg('route', null), ONLY = arg('only', null), NOPASS = ROUTE_ARG === 'none' || !!ONLY;
+const ROUTE = ROUTE_ARG && !NOPASS ? ROUTE_ARG.split(',') : ROUTES[`${CLS}:${EL}`]; if (!ROUTE) throw new Error('unknown build ' + CLS + ':' + EL);
 
-const sim = new Sim(), p = sim.addPlayer('p1', 'Bot', 0, CLS, null); sim.attachStash(p, 'g:bot', null);
+let sim = new Sim(), p = sim.addPlayer('p1', 'Bot', 0, CLS, null); sim.attachStash(p, 'g:bot', null);
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const stats = { xp: { quest: 0, wild: 0, dungeon: 0, clear: 0, other: 0 }, deaths: 0, kills: 0, potsDrunk: 0, potsBought: 0, goldSpent: 0, gearBought: 0, levels: [], quests: [], fights: { normal: [], elite: [], boss: [] }, stuck: [], log: [] };
 const say = s => { stats.log.push(`${(sim.time / 60).toFixed(1).padStart(6)}m L${p.level} ${s}`); if (process.env.TRACE) console.log(stats.log.at(-1)); };
@@ -78,6 +80,8 @@ function endFight(died) {
 }
 const mine = () => Object.keys(p.skills).filter(s => ACTIVE[s] && s !== ROOT);
 const cost = s => ACTIVE[s].mana * (p.S.manaCost ?? 1);
+// what he may spend on skills: mana, or with Blood Magic the life above 45% (a player keeps a margin)
+const purse = () => p.S.bloodMagic ? p.hp - p.maxHp * 0.45 : p.mp;
 function think(extra) {
   if (p.hp <= 0) return;
   const live = threats(extra);
@@ -86,6 +90,7 @@ function think(extra) {
     else { const sum = live.reduce((a, e) => a + e.hp, 0); if (sum < (fightOn.sum ?? Infinity) - 0.5 || fightOn.taken > (fightOn.tk ?? 0) + 0.5) { fightOn.sum = Math.min(sum, fightOn.sum ?? Infinity); fightOn.tk = fightOn.taken; fightOn.hurtT = sim.time; } else if (sim.time - (fightOn.hurtT ?? fightOn.t0) > 15) { for (const e of live) e._ign = sim.time + 90; stats.ignored = (stats.ignored || 0) + live.length; fightOn.hurtT = sim.time; return; } } }
   else if (live.length) startFight(live);
   if (!live.length) return;
+  if (p.S.bloodMagic && p.hp < p.maxHp * 0.4 && !(p.potCd > 0) && !potCount() && p.inv.find(i => i?.base === 'mp_potion')?.qty) { sim.handle('p1', { t: 'potion', kind: 'mp' }); stats.potsDrunk++; }   // (Blood Magic: mana potions heal life)
   if (p.hp < p.maxHp * 0.4 && !(p.potCd > 0) && potCount()) { sim.handle('p1', { t: 'potion', kind: 'hp' }); stats.potsDrunk++; }
   if (p.mp < p.maxMp * 0.15 && !(p.potCd > 0) && p.inv.find(i => i?.base === 'mp_potion')?.qty) sim.handle('p1', { t: 'potion', kind: 'mp' });
   const n0 = live[0], close = !n0.def?.ranged && d2(n0, p) < (n0.def?.reach || 1.6) + 1.0;
@@ -96,7 +101,7 @@ function think(extra) {
   const tgt = pillar || (boss && d2(boss, p) < 13 ? boss : n0);
   const cluster = () => { let best = tgt, bn = 0; for (const e of inRange) { const n = inRange.filter(o => d2(o, e) < 3).length; if (n > bn) { bn = n; best = e; } } return best; };
   for (const s of mine()) {
-    const A = ACTIVE[s]; if (!(A.cd > 0) || p.cds[s] > 0 || p.mp < cost(s)) continue;
+    const A = ACTIVE[s]; if (!(A.cd > 0) || p.cds[s] > 0 || purse() < cost(s)) continue;
     if (A.kind === 'vault') continue;
     const aim = aimOf(s);
     if (aim === 'self') { if (A.kind === 'selfAoe' && live.filter(e => d2(e, p) < (A.radius || 4)).length < (CLS === 'warrior' ? 1 : 2)) continue; if (A.kind === 'buff' && !inRange.length) continue; if (!inRange.length && A.kind !== 'buff') continue; sim.handle('p1', { t: 'cast', s }); return; }
@@ -106,7 +111,7 @@ function think(extra) {
     sim.handle('p1', { t: 'cast', s, id: tgt.id }); return;
   }
   const filler = mine().find(s => !(ACTIVE[s].cd > 0)) || ROOT;
-  if (filler && p.mp >= cost(filler) && d2(tgt, p) < reach) { const aim = aimOf(filler); sim.handle('p1', aim === 'ground' ? { t: 'cast', s: filler, x: cluster().x, z: cluster().z } : aim === 'self' ? { t: 'cast', s: filler } : { t: 'cast', s: filler, id: tgt.id }); return; }
+  if (filler && purse() >= cost(filler) && d2(tgt, p) < reach) { const aim = aimOf(filler); sim.handle('p1', aim === 'ground' ? { t: 'cast', s: filler, x: cluster().x, z: cluster().z } : aim === 'self' ? { t: 'cast', s: filler } : { t: 'cast', s: filler, id: tgt.id }); return; }
   if (p.target !== tgt.id) sim.handle('p1', { t: 'attack', id: tgt.id });
 }
 // fight until nothing is on him (or `secs` pass)
@@ -224,7 +229,7 @@ function spend() {
     const s = order.find(s => (p.skills[s] || 0) < POINT_RANKS && p.level >= rankReq(s, (p.skills[s] || 0) + 1) && (p.skills[s] || s === ROOT));
     if (!s) break; const n = p.skillPts; sim.handle('p1', { t: 'learn', s }); if (p.skillPts === n) break;
   }
-  for (let k = 0; k < 40 && p.passivePts > 0; k++) {
+  for (let k = 0; k < 40 && p.passivePts > 0 && !NOPASS; k++) {
     const goal = ROUTE.find(n => PASSIVES[n] && !p.passives.has(n)); let id = goal;
     if (!goal) { id = Object.keys(PASSIVES).find(n => !p.passives.has(n) && canAllocate(p.passives, n) && /life|dmg|crit/i.test(JSON.stringify(PASSIVES[n].stats || ''))); if (!id) break; }
     const n = p.passivePts; sim.handle('p1', { t: 'passive', id, route: true });
@@ -340,6 +345,39 @@ function glacierStep(st, same, timeLeft) {
   if (st.ev === 'boss' && !same()) goOut();
 }
 
+// ---- the arena (17 Dec 2026, the user: "test the passive tree skills' different combinations [...] not too weak or
+// overpowered"): --arena=L makes a level-L character of the build as the road would (paths, skill points, two quest passive
+// points), its passives by --route (the shortest ways), --route=none (none) or --only=id (that one node alone, outside the
+// rules, to see what it is worth by itself), seeded gear (the same pool for every variant of a class: magic and rare, two
+// levels below), a full potion belt. It fights --scen (pack: eight mixed creatures of its level; elite: Warlord Brannoc a
+// level above with two bandits) --runs times, each in a fresh world, with the same brain as on the road; one JSON line a fight.
+const ARENA = +arg('arena', 0);
+if (ARENA) { arena(); process.exit(0); }
+function arenaChar() {
+  sim = new Sim(); p = sim.addPlayer('p1', 'Bot', 0, CLS, null); sim.attachStash(p, 'g:bot', null);
+  let need = 0; for (let l = 1; l < ARENA; l++) need += xpNeed(l); sim.giveXp(p, need); sim.events.length = 0; p.passivePts += 2;
+  spend(); if (ONLY) { if (!PASSIVES[ONLY]) throw new Error('no passive ' + ONLY); p.passives = new Set(['root', ONLY]); }
+  const pool = []; for (let k = 0; k < 90; k++) pool.push(withSeed((CLS === 'warrior' ? 50000 : 10000) + k, () => genItem(ARENA - 2, { rarity: k % 4 === 0 ? 2 : 1, cls: CLS })));
+  for (let k = 0; k < pool.length; k += 20) { p.inv = p.inv.map(() => null); pool.slice(k, k + 20).forEach((it, i) => { p.inv[i] = it; }); upgradeGear(); }
+  const tier = POTION_TIERS.reduce((a, T, i) => p.level >= T.lvl ? i + 1 : a, 1);
+  p.inv = p.inv.map(() => null); p.inv[0] = genPotion('hp_potion', 5, tier); p.inv[1] = genPotion('mp_potion', 5, tier);
+  sim.recalc(p); p.hp = p.maxHp; p.mp = p.maxMp;
+}
+function arena() {
+  const RUNS = +arg('runs', 5), SCENS = arg('scen', 'pack,elite').split(','), L = ARENA;
+  const FOES = { pack: [['pale_cultist', L], ['pale_cultist', L], ['frost_wolf', L], ['frost_wolf', L], ['frost_wolf', L], ['skeleton_archer', L], ['brute', L], ['cultist', L]],
+    elite: [['warlord', L + 1], ['bandit', L], ['bandit', L]] };
+  for (let r = 0; r < RUNS; r++) for (const scen of SCENS) {
+    arenaChar();
+    for (const e of [...sim.ents.values()]) if (e.kind !== 'player') sim.ents.delete(e.id);
+    const X = 60, Z = -30, foes = FOES[scen].map(([kind, l], i) => sim.spawnEnemy({ kind, x: X + Math.cos(i * 0.8) * 2, z: Z + Math.sin(i * 0.8) * 2, lvl: [l, l], pack: 'arena' }, 'town'));
+    Object.assign(p, { x: X - 9, z: Z, path: [] }); sim.handle('p1', { t: 'attack', id: foes[0].id });
+    const t0 = sim.time, pots0 = stats.potsDrunk, ext = new Set(foes); let lost = 0, hp = p.hp;
+    while (sim.time - t0 < 240 && p.hp > 0 && foes.some(e => e.hp > 0)) { tick(ext); if (p.hp < hp) lost += hp - p.hp; hp = p.hp; }
+    console.log(JSON.stringify({ build: `${CLS}:${EL}`, v: ONLY || (ROUTE_ARG === 'none' ? 'none' : ROUTE_ARG ? arg('tag', 'route') : 'default'), scen, L, t: +(sim.time - t0).toFixed(1),
+      won: !foes.some(e => e.hp > 0), died: p.hp <= 0, lost: +(lost / p.maxHp).toFixed(2), pots: stats.potsDrunk - pots0, maxHp: p.maxHp, pts: p.passives.size - 1 }));
+  }
+}
 // ---- the run
 const doneQ = () => Object.keys(p.quests).length;
 const want = id => { const Q = QUESTS[id]; return (SIDE || Q.main) && Q.level <= p.level + (Q.main ? 0 : 0); };
