@@ -350,7 +350,10 @@ export class Sim {
       const t = this.ents.get(e.aggro);
       if (ENEMY_SKILL[e.kind] && this.tickSkill(e, dt, t)) return;   // its own skill (shared/sim/enemy-skills.js, 10 Dec 2026)
       const ai = BOSS_AI[e.kind]; if (ai && this[ai](e, dt)) return;   // a boss's or a guardian's own abilities
-      if (!t || t.hp <= 0 || t.zone !== e.zone || dist(e, e.home) > (e.dg ? 60 : 24)) { e.aggro = null; e.returning = true; this.pathTo(e, e.home.x, e.home.z); }
+      // (15 Dec 2026, a playtest: a kiting archer dragged Warlord Brannoc past 24 m again and again, so he healed to full and was never killed)
+      // in the wilds a creature still being hit (in the last 5 s) keeps fighting up to 60 m from home; left alone, it goes back from 24 m as before
+      const far = dist(e, e.home), leash = e.dg ? far > 60 : far > 60 || (far > 24 && this.time - (e.lastHurt ?? -99) > 5);
+      if (!t || t.hp <= 0 || t.zone !== e.zone || leash) { e.aggro = null; e.returning = true; this.pathTo(e, e.home.x, e.home.z); }
       else if (dist(e, t) <= (d.reach || 1.6)) {
         e.path = []; e.rot = Math.atan2(t.x - e.x, t.z - e.z); acting = true;
         if (e.atkCd <= 0) { e.atkCd = d.atkRate * FIGHT.swing * (e.atkMul || (d.boss && e.hp < e.maxHp * 0.25 ? 0.7 : 1)); /* a boss below a quarter of its life: enraged */
@@ -364,7 +367,7 @@ export class Sim {
         moving = this.stepPath(e, d.speed * FIGHT.speed * (1 - slow) * (e.rageT > 0 ? e.rageSpd : 1), dt);
       }
     } else if (e.returning) {
-      e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.25 * dt);
+      if (this.time - (e.lastHurt ?? -99) > 5) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.25 * dt);   // (15 Dec 2026) no healing while still being shot at (a kiter past the 60 m cap)
       moving = this.stepPath(e, d.speed * 1.1, dt); if (!moving) e.returning = false;
     } else {
       e.wanderT -= dt;

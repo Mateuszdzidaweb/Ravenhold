@@ -120,7 +120,8 @@ export class PlayersPart {
     if (s.clears && typeof s.clears === 'object') p.clears = Object.fromEntries(Object.entries(s.clears).filter(([k, v]) => DUNGEONS[k] && Number.isFinite(v)).map(([k, v]) => [k, num(v, 0)]));   // dungeons cleared (first-clear rewards)
     // quests in progress: kills counted so far, for quests that exist and aren't done
     if (s.qstate && typeof s.qstate === 'object') for (const [k, st] of Object.entries(s.qstate)) if (QUESTS[k] && !p.quests[k] && st && typeof st === 'object')
-      p.qstate[k] = { s: num(st.s, 0, 0, QUESTS[k].steps.length), n: num(st.n, 0), got: Array.isArray(st.got) ? st.got.filter(Number.isInteger) : [] };
+      p.qstate[k] = { s: num(st.s, 0, 0, QUESTS[k].steps.length), n: num(st.n, 0), got: Array.isArray(st.got) ? st.got.filter(Number.isInteger) : [],
+        ...(st.gave && typeof st.gave === 'object' && { gave: { scrap: num(st.gave.scrap, 0), gstone: num(st.gave.gstone, 0), at: Array.isArray(st.gave.at) ? st.gave.at.filter(Number.isInteger) : [] } }) };   // what its steps handed over (16 Dec 2026, a playtest of all seven builds: Sim.giveStep)
     if (s.flags && typeof s.flags === 'object') p.flags = { home: !!s.flags.home, ways: Array.isArray(s.flags.ways) ? s.flags.ways.filter(w => wayById(w) && w !== 'town') : [] };
     // a character from before the questline was rebuilt (18 Nov 2026, QUEST_VERSION 2; again on 15 Dec 2026, version 3): they keep
     // their house and stash, and every quest below their level counts as done (main and side), so they pick the story up at

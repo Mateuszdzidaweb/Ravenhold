@@ -12,7 +12,7 @@ import { STONES, STONE_STACK, genItem, genStone } from '../items.js';
 import { cellCenter, nearestFree, toCell, walkable } from '../path.js';
 import { ACT1, QUESTS } from '../quests.js';
 import { DAY, ZONES, regionAt } from '../world.js';
-import { BOSS_GROW, COLOSSUS, ENEMY, ENEMY_EASE, ENEMY_GROW, ENEMY_HP, WILD_ELITE_GROW, WILD_GROW, KILL_XP, SCALE_NEAR, TP, inTownWalls, rnd } from './common.js';
+import { BOSS_GROW, COLOSSUS, ENEMY, ENEMY_EASE, ENEMY_GROW, ENEMY_HP, WILD_ELITE_GROW, WILD_GROW, KILL_XP, DUNGEON_XP, SCALE_NEAR, TP, inTownWalls, rnd } from './common.js';
 
 export class CreaturesPart {
   // ------------------------------------------------------------ treasure chests
@@ -70,13 +70,13 @@ export class CreaturesPart {
   resetEnemy(e) {
     const d = ENEMY[e.kind], s = e.spawn, lvl = Math.round(rnd(s.lvl[0], s.lvl[1]));
     Object.assign(e, { name: d.name, x: s.x, z: s.z, rot: Math.random() * 6.28, maxHp: 0, path: [], state: 'idle', atkCd: 0, aggro: null,
-      wanderT: rnd(1, 5), respawnT: 0, speed: d.speed, def: d, returning: false, slowT: 0, roarT: 0, fx: null, scaleT: 0, sk: null, bs: null, howlT: 0, atkMul: null, rageT: 0 });   // (sk, bs: its skill and its boss fight start afresh when it comes back)
+      wanderT: rnd(1, 5), respawnT: 0, speed: d.speed, def: d, returning: false, slowT: 0, roarT: 0, fx: null, scaleT: 0, sk: null, bs: null, howlT: 0, atkMul: null, rageT: 0, lastHurt: -99 });   // (sk, bs: its skill and its boss fight start afresh when it comes back)
     this.setLevel(e, lvl); if (e.huntName) e.name = e.huntName;   // a hunted creature keeps its name when it comes back (shared/sim/bounty.js)
   }
   // a creature's level and everything that follows from it; its life keeps the same share of the new maximum
   setLevel(e, lvl) {
     const d = e.def, G = d.boss || d.mini ? BOSS_GROW : e.dg ? ENEMY_GROW : d.elite ? WILD_ELITE_GROW : WILD_GROW, m = (1 + G.hp * (lvl - 1) + (G.hp2 || 0) * (lvl - 1) ** 2) * ENEMY_HP * (d.still ? 1 : ENEMY_EASE.hp), maxHp = Math.round(d.hp * m * (e.hunt ? BOUNTY.hunt.hp : 1)), frac = e.maxHp ? e.hp / e.maxHp : 1;   // (hunt: a bounty's named creature)
-    Object.assign(e, { level: lvl, maxHp, hp: frac <= 0 ? e.hp : Math.max(1, Math.round(maxHp * frac)), armor: ENEMY_GROW.armor * lvl, dmgMul: (1 + G.dmg * (lvl - 1)) * ENEMY_EASE.dmg * (e.hunt ? BOUNTY.hunt.dmg : 1), xp: Math.round(d.xp * (1 + 0.25 * (lvl - 1)) * KILL_XP) });
+    Object.assign(e, { level: lvl, maxHp, hp: frac <= 0 ? e.hp : Math.max(1, Math.round(maxHp * frac)), armor: ENEMY_GROW.armor * lvl, dmgMul: (1 + G.dmg * (lvl - 1)) * ENEMY_EASE.dmg * (e.hunt ? BOUNTY.hunt.dmg : 1), xp: Math.round(d.xp * (1 + 0.25 * (lvl - 1)) * KILL_XP * (e.dg ? DUNGEON_XP : 1)) });   // (a quarter in a dungeon copy: DUNGEON_XP)
   }
   // Fixed zone levels (14 Dec 2026, the user, for parties: "maybe we should not scale the enemies to player level"): the
   // creatures of the wilds keep the levels of their spawn spots (1 near the gate up to 15 far out, `lvl` in

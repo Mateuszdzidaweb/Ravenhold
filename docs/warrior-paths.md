@@ -8,13 +8,13 @@
 |---|---|---|---|
 | root | Heavy Strike: one enemy, 160% | | |
 | 2 | **Shield Bash**: one enemy, 130%, stunned 1 s (6 s cooldown) | **Cleave**: everything in front, 110% | **Fault Line**: a 10 m crack along the aim, 105% |
-| 5 | **Ground Slam**: everything around, 140%, staggered 0.6 s (4 s) | **Leap Slam**: leap 9 m, 120% where you land (5 s) | **Tremor**: everything within 4 m, 100%; 1 s later it erupts, 4.5 m, 160% (5 s) |
+| 5 | **Ground Slam**: everything around, 190%, staggered 0.6 s (2.5 s; 140% and 4 s until 16 Dec 2026) | **Leap Slam**: leap 9 m, 120% where you land (5 s) | **Tremor**: everything within 4 m, 100%; 1 s later it erupts, 4.5 m, 160% (5 s) |
 | 8 | **Shield Wall**: 8 s, +50% armour and +20% life (18 s) | **War Cry**: 8 s, +20% damage, +15% attack speed, +15% movement speed (18 s) | **Bedrock Roar**: 8 s, +30% armour; each Earthbreaker cast echoes 0.6 s later for 40% (18 s) |
-| 11 | **Riposte**: 6 s, every blow on you is answered for 60% weapon damage (15 s) | **Whirlwind**: three spins, 75% each (2 s) | **Molten Rift**: a spot within 10 m, 3.5 m, 130%, then 4 s of molten ground: 20% a half-second, ignites (6 s) |
+| 11 | **Riposte**: 6 s, every blow on you is answered for 150% weapon damage (15 s; 60% until 16 Dec 2026) | **Whirlwind**: three spins, 75% each (2 s) | **Molten Rift**: a spot within 10 m, 3.5 m, 130%, then 4 s of molten ground: 20% a half-second, ignites (6 s) |
 | 15 | **Shield Charge**: dash at an enemy up to 9 m, 150% and a 1.2 s stun; enemies run through take half (8 s) | **Execute**: one enemy, 180%, double under 35% life; a kill with it ends its cooldown (8 s) | **Spire Wave**: spikes out to 7 m over 0.5 s, 150% as they reach each enemy, stunned 0.5 s (8 s) |
 | 20 | **Unbreakable**: 8 s, 40% less damage taken and 4% life back a second (30 s) | **Berserker Rage**: 10 s, +50% damage, +30% attack speed, +20% movement speed, hits heal 15% (30 s) | **Titan's Fall**: a spot within 12 m; 1.2 s later a maul crashes down, 5 m, 450%, stunned 1.5 s, two 50% aftershocks (30 s) |
 
-Masteries (two picks; `MASTERY` in `shared/skills.js`, stats always on): **Iron Constitution** (Bulwark) +10% life and +15% armour; **Battle Fury** (Fury) +10% damage and +8% attack speed; **Stoneblood** (Earthbreaker) +15% armour and Earthbreaker slams 15% larger. The buffs' numbers grow with rank (`per`), and percent bonuses add to the mastery's and the gear's.
+Masteries (two picks; `MASTERY` in `shared/skills.js`, stats always on): **Iron Constitution** (Bulwark) +10% life, +15% armour and +20% damage (the damage since 16 Dec 2026); **Battle Fury** (Fury) +10% damage and +8% attack speed; **Stoneblood** (Earthbreaker) +15% armour and Earthbreaker slams 15% larger. The buffs' numbers grow with rank (`per`), and percent bonuses add to the mastery's and the gear's.
 
 ## 2. How the new pieces work
 

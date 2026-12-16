@@ -37,12 +37,17 @@
 //               home                                 step into your house;  stash {goal}: put things in your stash
 //               equip / learn / bind / cast / potion / passive   tutorial actions (goal = how many)
 // `text` is the tracker line; `hint` says how to do it.
+// `give` on a step (16 Dec 2026, a playtest of all seven builds: two bots were stuck on "Have your weapon fire-forged" with
+// "Forging needs 1 Golden Stone (you have 0)", because the mats only came as the end reward): what the step hands over as it
+// begins (Sim.onStep, once: qstate.gave), so a forge or craft step can always be done. {forge: n} the Iron Scrap and Golden
+// Stones for n forgings of your weapon (stepGift); {items: [{stone, qty}]} crafting stones. The materials handed over come
+// off the end reward's mats (questMats); a quest that gives stones lists fewer in its reward by hand, so the total stays the same.
 //
 // Rewards: xp, gold, items: {slot, rarity, lvl?} (an item for that slot), {weapon: true, ...} (a weapon for your class),
 // {potion, qty} or {stone, qty} (crafting stones); and mats {scrap, gstone}; passive (a passive point: the four boss
 // quests). Every quest pays gold and at least one item. Rarity 0 Normal, 1 Rare, 2 Unique. Never a Legendary (rarity 3):
 // those come from the world, not from quests.
-import { BASES, genItem, genPotion, genStone, withSeed, seedOf } from './items.js';
+import { BASES, canForge, forgeMats, genItem, genPotion, genStone, withSeed, seedOf } from './items.js';
 
 export const QUEST_VERSION = 3;   // saves from before a rebuild are caught up when they load (Sim.restore)
 
@@ -165,7 +170,8 @@ export const QUESTS = {
       { type: 'sell', text: 'Sell an item you do not need', hint: 'Click Mira the Herbalist in the market square (or Oswin the Smith by the gate). With a shop open, right-click an item in your bag, or drag it onto the shop.' },
       { type: 'buy', text: 'Buy something from a vendor', hint: 'Click an item in Mira\'s or Oswin\'s shop to buy it. If your potion belt is full, drink one first.' },
       { type: 'salvage', goal: 2, text: 'Items salvaged at Oswin\'s', hint: 'Click Oswin the Smith, open the Salvage tab and break down two items you do not need. You get Iron Scrap.' },
-      { type: 'forge', text: 'Forge an item at the anvil', hint: 'In Oswin\'s Forge tab, put an item on the anvil (drag it, or right-click it) and press Upgrade. It can fail: forging is a gamble.' },
+      // (16 Dec 2026, a playtest: two salvaged starter items give 2 Iron Scrap and a forging needs 3, so the tutorial could stall)
+      { type: 'forge', text: 'Forge an item at the anvil', give: { forge: 1 }, hint: 'Oswin adds the Iron Scrap it needs. In Oswin\'s Forge tab, put an item on the anvil (drag it, or right-click it) and press Upgrade. It can fail: forging is a gamble.' },
       { type: 'tut', k: 'journal', text: 'Open your journal', hint: 'Press J (or click the quest list under the minimap). The main story is at the top; side missions below it.' },
     ],
     active: 'Mira for potions, Oswin for the anvil. Then back to me.', turnIn: ['Now you look like someone I might see again.', 'Haldane Farm has not sent a grain cart in nine days. Nine. Go south and find out why.'],
@@ -369,7 +375,8 @@ export const QUESTS = {
     steps: [
       { type: 'stone', goal: 2, text: 'Rift Stones broken', hint: 'Anywhere in the wilds; the ones nearest the ridge matter most, but any will weaken it.' },
       { type: 'kill', kinds: ['shard_golem', 'ice_golem'], goal: 8, text: 'Golems slain at the glacier\'s mouth', hint: 'At the ice cave in the side of Frostfang Ridge, at the east edge of the wilds.' },
-      { type: 'forge', text: 'Have your weapon fire-forged at the anvil', hint: 'Bram works Oswin\'s anvil for this: open Oswin\'s Forge tab and forge your weapon.' },
+      { type: 'forge', text: 'Have your weapon fire-forged at the anvil', hint: 'Bram has sent the Iron Scrap and Golden Stones it needs, and works Oswin\'s anvil for this: open Oswin\'s Forge tab and forge your weapon.',
+        give: { forge: 1 } },   // (16 Dec 2026, a playtest of all seven builds: a Unique weapon and no Golden Stone stopped the main story here)
     ],
     active: 'Two stones, eight golems at the glacier\'s mouth, and Bram\'s fire in your weapon.', turnIn: ['Two fewer doors. The ridge is quieter than I have ever measured it.', 'Captain Hale is waiting for you. So, I think, is the ice.'],
     next: 'Captain Hale is sending you into Frostfang Glacier.',
@@ -470,13 +477,16 @@ export const QUESTS = {
     active: 'The old mill is at the north end of the hollow. Look for the poison too.', turnIn: ['Mara was my sister. She died the winter after the fire.', 'And Aldous carved that... twenty years, and he never told me.', 'I will not forget this, sellsword.'],
     reward: { xp: X(10, 0.45), gold: G(10, 2), items: [{ slot: 'boots', rarity: 1, lvl: 10 }, { potion: 'hp_potion', qty: 3 }] } },
   wyrd: { side: true, at: 'Ravenhold', chapter: 3, title: 'Wyrd Work', from: 'bram', to: 'bram', after: 'provisions', level: 8,
-    offer: ['Those stones you carry. Wyrdstones, Graftstones. Oswin will not touch them; he says they hum.', 'Use one on something you wear and tell me what it does. Then forge twice more: you are getting soft.'],
+    offer: ['Those stones you carry. Wyrdstones, Graftstones. Oswin will not touch them; he says they hum.', 'Use one on something you wear and tell me what it does. Then forge twice more: you are getting soft.', 'Here: a Wyrdstone, and scrap enough for the anvil. Bring me back an answer.'],
     steps: [
-      { type: 'craft', text: 'Use a crafting stone on an item', hint: 'In your bag (I), click a stone and choose Use on an item, then click the item. Or drag the stone onto it.' },
+      // (16 Dec 2026, a playtest of all seven builds: the stone and the scrap came only as the end reward) a Wyrdstone works on
+      // any gear in one move (a Crownstone not on a Unique, a Sealstone asks which affix to keep); one less in the reward
+      { type: 'craft', text: 'Use a crafting stone on an item', hint: 'Bram gave you a Wyrdstone. In your bag (I), click a stone and choose Use on an item, then click the item. Or drag the stone onto it.',
+        give: { items: [{ stone: 'wyrd', qty: 1 }], forge: 2 } },
       { type: 'forge', goal: 2, text: 'Forge attempts at the anvil', hint: 'At Oswin\'s Forge tab. Salvage for more Iron Scrap if you run short.' },
     ],
     active: 'A stone on your gear, and two more goes at the anvil.', turnIn: ['It hummed? Of course it hummed. Oswin is never wrong, and I will never tell him so.', 'Here: scrap from the raids, and a stone that found its way into my apron.'],
-    reward: { xp: X(8, 0.3), gold: G(8, 2), items: [{ stone: 'wyrd', qty: 3 }, { stone: 'crown', qty: 1 }], mats: { scrap: 60, gstone: 2 } } },
+    reward: { xp: X(8, 0.3), gold: G(8, 2), items: [{ stone: 'wyrd', qty: 2 }, { stone: 'crown', qty: 1 }], mats: { scrap: 60, gstone: 2 } } },   // (wyrd 3 until 16 Dec 2026: one is handed over at the start)
   stoneline: { side: true, at: 'Ravenhold', chapter: 3, title: 'Stones Across the Wilds', from: 'orla', to: 'orla', after: 'deep', level: 11, story: true,
     offer: ['I have charted fourteen stones. I need more, and I need them broken: a living stone lies to my instruments.', 'Break three. Then come to the well and I will show you the line they make.'],
     steps: [
@@ -643,6 +653,24 @@ export function questRewardItem(p, questId, index) {
   // never above the quest's level (or yours, if you are higher), so you can wear what you are given; never Legendary
   const lvl = Math.min(r.lvl ?? p.level ?? 1, Math.max(QUESTS[questId].level, p.level ?? 1));
   return withSeed(seedOf(`${p.name}|${questId}|${index}|${lvl}|${base}`), () => genItem(lvl, { rarity: Math.min(2, r.rarity | 0), base }));
+}
+
+// what a step's `give` hands over (16 Dec 2026, a playtest of all seven builds): { scrap, gstone, items }. forge: n is
+// worked out from the weapon you wear (or, if it is fully forged, the first other piece that can be), as if each forging
+// succeeded, which costs the most; without forgeable gear, a Normal item of your level
+export function stepGift(p, step) {
+  const G = step?.give; if (!G) return null;
+  const out = { scrap: 0, gstone: 0, items: G.items || [] };
+  if (G.forge) {
+    const eq = p.equip || {}, it = [eq.weapon, ...Object.values(eq)].find(canForge) || { lvl: p.level || 1, rarity: 0 };
+    for (let i = 0; i < G.forge; i++) { const m = forgeMats({ ...it, up: (it.up | 0) + i }); out.scrap += m.scrap; out.gstone += m.gstone; }
+  }
+  return out;
+}
+// a quest's end-reward materials for this player: the reward's mats less what its steps handed over (qstate.gave)
+export function questMats(p, id) {
+  const M = QUESTS[id].reward.mats, g = p.qstate?.[id]?.gave; if (!M) return null;
+  return { scrap: Math.max(0, (M.scrap || 0) - (g?.scrap || 0)), gstone: Math.max(0, (M.gstone || 0) - (g?.gstone || 0)) };
 }
 
 // passive points from boss quests (the v4 tree, 10 Dec 2026): one for each done whose reward has `passive`

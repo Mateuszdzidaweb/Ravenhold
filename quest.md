@@ -197,7 +197,7 @@ Levels 1–5 · 10 quests
 3. Items salvaged at Oswin's: 2
    *Click Oswin the Smith, open the Salvage tab and break down two items you do not need. You get Iron Scrap.*
 4. Forge an item at the anvil
-   *In Oswin's Forge tab, put an item on the anvil (drag it, or right-click it) and press Upgrade. It can fail: forging is a gamble.*
+   *Oswin adds the Iron Scrap it needs. In Oswin's Forge tab, put an item on the anvil (drag it, or right-click it) and press Upgrade. It can fail: forging is a gamble.*
 5. Open your journal
    *Press J (or click the quest list under the minimap). The main story is at the top; side missions below it.*
 
@@ -672,7 +672,7 @@ Levels 7–11 · 15 quests
 **Objectives**
 
 1. Use a crafting stone on an item
-   *In your bag (I), click a stone and choose Use on an item, then click the item. Or drag the stone onto it.*
+   *Bram gave you a Wyrdstone. In your bag (I), click a stone and choose Use on an item, then click the item. Or drag the stone onto it.*
 2. Forge attempts at the anvil: 2
    *At Oswin's Forge tab. Salvage for more Iron Scrap if you run short.*
 
@@ -682,7 +682,7 @@ Levels 7–11 · 15 quests
 - 140 experience
 - 60 Iron Scrap
 - 2 Golden Stones
-- Wyrdstone × 3 (crafting stone)
+- Wyrdstone × 2 (crafting stone)
 - Crownstone × 1 (crafting stone)
 
 ### 32. Stones Across the Wilds
@@ -1032,7 +1032,7 @@ Levels 16–19 · 5 quests
 1. Break 2 Rift Stones
 2. Kill 8 × Shard Golem, Ice Golem
 3. Have your weapon fire-forged at the anvil
-   *Bram works Oswin's anvil for this: open Oswin's Forge tab and forge your weapon.*
+   *Bram has sent the Iron Scrap and Golden Stones it needs, and works Oswin's anvil for this: open Oswin's Forge tab and forge your weapon.*
 
 **Rewards**
 

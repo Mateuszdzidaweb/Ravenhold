@@ -16,6 +16,7 @@ Creatures, levels, packs, balance, models, and the Rift Stones. Part of the desi
 - **The target bar** colours a creature's level against yours: grey far below, orange 3 or more above, red more than 5 above.
 - **Above level 15** the wilds are easy: the dungeons and Rift Stones are where you fight at your own level, until new areas are added.
 - **Experience from kills was cut by 40% (18 Nov 2026, the user: too much; `KILL_XP` in `shared/sim/common.js`):** every creature gives 60% of what it did, at every level (a level-10 black wolf 117 → 70, a brown bear 260 → 156), so the wolf counts below are now about 1.7 times higher. Quests give about the same share of a level as before, so they matter more.
+- **Dungeon creatures give a quarter (16 Dec 2026, a playtest of all seven builds: every one ended Act 1 at level 25-28, the act is written for 1-19; `DUNGEON_XP` in `shared/sim/common.js`, applied in `setLevel`):** a dungeon copy is at the party's level, so one clear was worth over 6 levels. Everything in a copy (packs, guardians, the boss, Rift Stones and their waves, the boss's summons) gives 25% of its kill experience. A full Hollow Deep at level 11: 26,564 → 6,641 xp (6.4 → 2.2 levels); Frostfang Glacier at 17: 58,193 → 14,530 (6.6 → 2.2 levels). The first clear's +3,000 is unchanged. The wilds, wild Rift Stones and quests are as before.
 - XP needed per level steepens with level (`xpNeed` in `shared/sim.js`, 14 Nov 2026), so high levels take much longer. Black wolves per level (before the 40% cut):
 
   | Level | 1 | 5 | 10 | 20 | 30 | 40 | 50 |

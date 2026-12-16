@@ -1,9 +1,9 @@
 // Quests (Act 1, shared/quests.js), escorts and experience.
 // Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
 // and they call each other and the rest of it as before.
-import { SLOTS, genItem, vendorStock } from '../items.js';
+import { SLOTS, genItem, genStone, vendorStock } from '../items.js';
 import { baseZone } from '../dungeon.js';
-import { ACT1, QUESTS, QUEST_NPCS, questRewardItem, questState, stepGoal, stepOf } from '../quests.js';
+import { ACT1, QUESTS, QUEST_NPCS, questMats, questRewardItem, questState, stepGift, stepGoal, stepOf } from '../quests.js';
 import { ESCORT, dist, xpNeed } from './common.js';
 
 export class QuestsPart {
@@ -52,22 +52,37 @@ export class QuestsPart {
   // a step begins: an escort sets off; a tutorial step already done counts at once
   onStep(p, id) {
     const step = stepOf(p, id); if (!step) return;
+    if (step.give) this.giveStep(p, id, step);
     if (step.type === 'escort') this.spawnEscort(p, id);
     else if (step.type === 'equip' && SLOTS.some(sl => sl !== 'weapon' && sl !== 'body' && p.equip[sl])) this.qAdvance(p, id, 1);
     else if (step.type === 'dungeon') this.dungeonProgress(p);   // already done in the copy you're in: it counts at once
     else if (step.type === 'home' && baseZone(p.zone) === 'home') this.qAdvance(p, id, 1);   // already in your house
     else if (step.type === 'way' && p.flags.ways?.includes(step.id)) this.qAdvance(p, id, 1);   // that waystone is already lit
+    // (15 Dec 2026, found by the playtest bot) a point spent before the step began counts: a player who spends the level-2
+    // skill point or the first passive point at once would otherwise wait a whole level for "learn a skill" / "spend a passive point"
+    else if (step.type === 'learn' && (Object.keys(p.paths || {}).length || Object.values(p.skills).some(r => r > 1))) this.qAdvance(p, id, 1);
+    else if (step.type === 'passive' && p.passives.size > 1) this.qAdvance(p, id, 1);
     // "pick up what the wolves dropped" (15 Dec 2026): so the lesson never waits on a lucky drop, something falls at your
     // feet as it begins (yours alone); anything you pick up counts
     else if (step.type === 'tut' && step.k === 'pickup' && p.hp > 0) { const a = Math.random() * Math.PI * 2;
       this.dropLoot(p.zone, p.x + Math.cos(a) * 1.4, p.z + Math.sin(a) * 1.4, { item: genItem(Math.max(1, p.level), { rarity: 0 }), own: p.id }); }
   }
+  // (16 Dec 2026, a playtest of all seven builds: two bots could not forge for 'fireice' with no Golden Stone) a step's `give`
+  // (shared/quests.js stepGift), handed over once: onStep also runs at every login, so qstate.gave.at keeps the steps that gave
+  giveStep(p, id, step) {
+    const st = p.qstate[id], g = st.gave ||= { scrap: 0, gstone: 0, at: [] }; if (g.at.includes(st.s)) return;
+    const G = stepGift(p, step); g.at.push(st.s); g.scrap += G.scrap; g.gstone += G.gstone; p.dirty = true;
+    if (G.scrap || G.gstone) { p.mats.scrap += G.scrap; p.mats.gstone += G.gstone; this.events.push({ e: 'mats', id: p.id, scrap: G.scrap, gstone: G.gstone, why: 'quest' }); }
+    for (const r of G.items) { const it = genStone(r.stone, r.qty || 1), got = this.addToInv(p, it);
+      if (got !== true) this.dropLoot(p.zone, p.x, p.z, { item: it, own: p.id });   // a full bag: at your feet
+      this.events.push({ e: 'picked', id: p.id, n: `${it.name} ×${r.qty || 1}`, r: 0 }); }
+  }
   // hand in: gold, items and experience
   completeQuest(p, id) {
-    const R = QUESTS[id].reward; p.quests[id] = true; delete p.qstate[id];
+    const R = QUESTS[id].reward, M = questMats(p, id); p.quests[id] = true; delete p.qstate[id];   // M: the mats less what its steps gave (16 Dec 2026)
     p.gold += R.gold; this.events.push({ e: 'gold', id: p.id, amt: R.gold, why: 'quest' });
     if (R.passive) { p.passivePts += R.passive; this.events.push({ e: 'qpassive', id: p.id, n: R.passive }); }   // a boss quest: a passive point (the v4 tree)
-    if (R.mats) { p.mats.scrap += R.mats.scrap || 0; p.mats.gstone += R.mats.gstone || 0; this.events.push({ e: 'mats', id: p.id, scrap: R.mats.scrap || 0, gstone: R.mats.gstone || 0, why: 'quest' }); }   // Iron Scrap and Golden Stones
+    if (M && (M.scrap || M.gstone)) { p.mats.scrap += M.scrap; p.mats.gstone += M.gstone; this.events.push({ e: 'mats', id: p.id, scrap: M.scrap, gstone: M.gstone, why: 'quest' }); }   // Iron Scrap and Golden Stones
     for (const [i, r] of R.items.entries()) {
       const it = this.retier(p, questRewardItem(p, id, i)), got = this.addToInv(p, it);
       if (got !== true) this.dropLoot(p.zone, p.x, p.z, { item: it, own: p.id }); // bag (or belt) full: it, or what's left of it, lands at your feet

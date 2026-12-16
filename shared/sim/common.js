@@ -92,8 +92,14 @@ export const ENEMY = {
   // Frostfang Glacier's three guardians (milestone 2, 14 Nov 2026), each holding a Frost Rune; their fights are in BOSS_AI
   crystal_matron: { name: 'The Crystal Matron', frost: 0.5, hp: 650, dmg: [4, 7], speed: 1.5, atkRate: 1.8, xp: 520, aggro: 9, reach: 2.3, hit: 0.5, elite: true, mini: true, resist: { frost: 25 } },
   crystal_pillar: { name: 'Crystal Pillar', hp: 70, dmg: [0, 0], speed: 0, atkRate: 99, xp: 20, aggro: 0, reach: 0, hit: 0, still: true, noLoot: true },   // shields the Matron while it stands
-  bridge_warden: { name: 'The Bridge Warden', frost: 0.3, hp: 520, dmg: [9, 13], speed: 1.55, atkRate: 1.9, xp: 560, aggro: 9, reach: 2.5, hit: 0.55, roar: 1.4, elite: true, mini: true, resist: { frost: 25 } },
-  pale_herald: { name: 'The Pale Herald', hp: 480, dmg: [4, 7], speed: 1.8, atkRate: 1.5, xp: 520, aggro: 9, reach: 2.0, hit: 0.4, elite: true, mini: true, resist: { fire: 25 } },
+  // (16 Dec 2026, a playtest of all seven builds: the Warden and the Herald fell in 4-17 s to an archer and 5-34 s to a
+  // warrior of the glacier's level, landing almost nothing, while the Hollow King took 21-60 s and the Colossus 33-83 s)
+  // twice the life (520 and 480 before), for about 20-30 s to an archer, and the Warden a point more damage each end (9-13
+  // before). The Herald's blows stay: her nova and the cultists she calls hurt more as the fight grows longer (a stand-and-
+  // shoot archer of level 20 lost 120-170% of his life to her before, 230-270% after). The Matron's pillar shield already
+  // makes hers a longer fight
+  bridge_warden: { name: 'The Bridge Warden', frost: 0.3, hp: 1040, dmg: [10, 14], speed: 1.55, atkRate: 1.9, xp: 560, aggro: 9, reach: 2.5, hit: 0.55, roar: 1.4, elite: true, mini: true, resist: { frost: 25 } },
+  pale_herald: { name: 'The Pale Herald', hp: 960, dmg: [4, 7], speed: 1.8, atkRate: 1.5, xp: 520, aggro: 9, reach: 2.0, hit: 0.4, elite: true, mini: true, resist: { fire: 25 } },
   rift_stone: { name: 'Rift Stone', hp: 830, dmg: [0, 0], speed: 0, atkRate: 99, xp: 120, aggro: 0, reach: 0, hit: 0, still: true, stone: true },   // shared/rift.js: break it and creatures pour out
   rime_caster: { name: 'Rime Caster', frost: 0.6, hp: 45, dmg: [5, 8], speed: 2.0, atkRate: 2.6, xp: 60, aggro: 9, reach: 9, hit: 0.3, pack: true, ranged: true, resist: { frost: 25 } },   // keeps its distance and throws ice shards (tickCaster)
   pale_cultist: { name: 'Pale Cultist', hp: 70, dmg: [3, 5], speed: 2.15, atkRate: 1.3, xp: 55, aggro: 7, reach: 1.7, hit: 0.3, pack: true, resist: { fire: 25 } },   // the Pale King's masked servants
@@ -111,6 +117,11 @@ export const TP = { cast: 2.5, life: 900, ring: 3.2 };   // s to cast; s a porta
 export const inTownWalls = p => p.zone === 'tavern' || p.zone === 'market' || baseZone(p.zone) === 'home' || (p.zone === 'town' && p.x < 34.5 && Math.abs(p.z) < 34.5);
 // experience from kills (18 Nov 2026, the user: too much): 60% of what each creature gave before, at every level
 export const KILL_XP = 0.6;
+// experience from dungeon creatures (16 Dec 2026, a playtest of all seven builds: every one ended Act 1 at level 25-28,
+// the act is written for 1-19): a dungeon copy is at the party's level, so one clear of the Hollow Deep or the glacier
+// was worth over 6 levels. Everything in a copy (packs, guardians, the boss, Rift Stones and their waves) gives this
+// share of its kill experience; the first clear's FIRST_CLEAR_XP stays whole.
+export const DUNGEON_XP = 0.25;
 export const TREE_VERSION = 4;   // 4: the web around one medallion, 10 Dec 2026
 //   // the passive tree's shape; a save from an older one has its points refunded (restore). 3: rebuilt bigger, 18 Nov 2026
 export const SCALE_NEAR = 22;   // m: an idle creature takes the level of the nearest player this close (see scaleTo)

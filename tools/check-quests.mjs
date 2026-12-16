@@ -95,7 +95,8 @@ function playStep(id) {
     case 'sell': for (let i = 0; i < (st.goal || 1); i++) { const V = VENDORS.find(v => v.id === 'herbalist'); goOut(); goTo(V.x + 1.2, V.z); const j = spareItem(); sim.handle('p1', { t: 'inv', op: 'sell', v: V.id, i: j }); flush(); } break;
     case 'salvage': { atSmith(); for (let i = 0; i < (st.goal || 1); i++) { const j = spareItem(); sim.handle('p1', { t: 'inv', op: 'salvage', i: j }); flush(); } break; }
     case 'forge': { atSmith(); for (let i = 0; i < (st.goal || 1); i++) { p.gold = Math.max(p.gold, 5000); p.mats.scrap += 200; p.mats.gstone += 5; sim.handle('p1', { t: 'inv', op: 'forge', a: { c: 'eq', i: 'weapon' } }); flush(); } break; }
-    case 'craft': { const j = p.inv.indexOf(null); p.inv[j] = genStone('wyrd', 1); sim.handle('p1', { t: 'inv', op: 'move', a: { c: 'inv', i: j }, b: { c: 'eq', i: 'weapon' } }); flush(); break; }
+    case 'craft': { let j = p.inv.indexOf(null); if (j < 0) { j = p.inv.findIndex(it => it && !it.qi && it.slot !== 'potion'); p.inv[j] = null; }   // a full bag: make room (a flaky failure, 16 Dec 2026)
+       p.inv[j] = genStone('wyrd', 1); sim.handle('p1', { t: 'inv', op: 'move', a: { c: 'inv', i: j }, b: { c: 'eq', i: 'weapon' } }); flush(); break; }
     case 'home': { goOut(); const H = PORTALS.find(q => q.id === 'home-in'); goTo(H.x, H.z + 0.8); sim.handle('p1', { t: 'portal', id: 'home-in' }); tick(20 * 3); if (!String(p.zone).startsWith('home')) problems.push(`${id}: could not get into the house`); break; }
     case 'stash': { if (!String(p.zone).startsWith('home')) { const H = PORTALS.find(q => q.id === 'home-in'); goTo(H.x, H.z + 0.8); sim.handle('p1', { t: 'portal', id: 'home-in' }); tick(20 * 3); }
       for (let i = 0; i < (st.goal || 1); i++) { const j = spareItem(); sim.handle('p1', { t: 'inv', op: 'deposit', i: j, tab: 0 }); flush(); }

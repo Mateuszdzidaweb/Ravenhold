@@ -1,0 +1,387 @@
+// npm run balance:story -- --build=archer:fire [--side=all|none] [--out=file.json] — a bot plays Act 1 from a new character
+// to the end of the story through the real simulation (shared/sim.js), the way a player would (15 Dec 2026, the user: "create
+// one character for each class and each path and play the game taking the quests and normally progressing [...] find out
+// whether the classes are too strong or too weak [...] whether the exp is too fast or too slow"):
+//   - it walks everywhere (and uses the waystones once lit), fights whatever comes at it with its build's skills, drinks
+//     potions below 40% life, rolls back from melee (archer), dies and wakes like anyone;
+//   - it picks up what falls, puts on anything that makes it stronger (a damage x toughness score), sells the rest and keeps
+//     its potion belt full at the nearest trader, buys an upgrade from the smith when it can afford one;
+//   - it spends skill points (its path's skills, the newest first up to their cap) and passive points (a route of notables
+//     per build), picking its path's skill at every path level;
+//   - it takes every mission it can at its level (--side=none: the main story only, grinding when the story waits on a level).
+// Writes what it saw: per level the time, deaths and gear; per mission the time and deaths; fights by kind (normal, elite,
+// boss): time to kill and life lost. A step that takes more than 25 minutes of game time is pushed through and reported.
+import fs from 'node:fs';
+import { Sim, TICK, INV_SIZE } from '../shared/sim.js';
+import { ACTIVE, PATHS, PATH_LEVELS, PASSIVES, canAllocate, aimOf, POINT_RANKS, rankReq } from '../shared/skills.js';
+import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf, stepGoal } from '../shared/quests.js';
+import { VENDORS, PORTALS, REGIONS } from '../shared/world.js';
+import { canEquip, POTION_TIERS, buyPrice, BASES, canSalvage, canForge, forgeCost, SLOTS, upOf } from '../shared/items.js';
+import { WAYSTONES, WAY, litWays } from '../shared/waystones.js';
+import { GLACIER } from '../shared/glacier.js';
+import { xpNeed } from '../shared/sim/common.js';
+import { CHEST_RULES } from '../shared/chests.js';
+
+const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
+const [CLS, EL] = arg('build', 'archer:fire').split(':'), SIDE = arg('side', 'all') !== 'none', OUT = arg('out', null), MAXH = +arg('hours', 12);
+const STEP_LIMIT = 25 * 60;   // s of game time before a step is pushed through
+const ROOT = { archer: 'power', warrior: 'heavy' }[CLS];
+// passive routes: the notables a player of that build heads for (each reached by the shortest way)
+const ROUTES = {
+  'archer:fire': ['n_quickdraw', 'n_kindling', 'n_deadeye', 'm_twinshot', 'n_weakspot', 'n_killerinstinct', 'n_clearmind', 'n_lightstep', 'm_piercingshots', 'n_wellspring', 'm_quickenedmind'],
+  'archer:lightning': ['n_quickdraw', 'n_staticfield', 'n_forkedpath', 'n_deadeye', 'm_twinshot', 'n_statictouch', 'n_killerinstinct', 'n_weakspot', 'm_ricochet', 'n_clearmind', 'n_wellspring'],
+  'archer:poison': ['n_quickdraw', 'n_creepingrot', 'n_venomtips', 'n_deadeye', 'm_twinshot', 'n_weakspot', 'n_killerinstinct', 'n_clearmind', 'n_wellspring', 'm_piercingshots'],
+  'archer:frost': ['n_quickdraw', 'n_hoarfrost', 'n_deadeye', 'm_twinshot', 'n_weakspot', 'n_killerinstinct', 'n_clearmind', 'n_lightstep', 'm_evasion', 'n_wellspring'],
+  'warrior:fury': ['n_brutality', 'n_warpath', 'n_battlerhythm', 'm_bloodthirst', 'n_cleavingedge', 'n_ironhide', 'n_thickskin', 'm_laststand', 'n_unyielding'],
+  'warrior:bulwark': ['n_ironhide', 'n_thickskin', 'n_brutality', 'n_unyielding', 'm_thorns', 'n_shieldwalldrill', 'm_laststand', 'n_warpath', 'm_bloodthirst', 'n_vigour'],
+  'warrior:quake': ['n_seismicforce', 'n_brutality', 'n_bedrock', 'n_ironhide', 'n_warpath', 'm_bloodthirst', 'n_thickskin', 'n_unyielding', 'm_laststand'],
+};
+const ROUTE = ROUTES[`${CLS}:${EL}`]; if (!ROUTE) throw new Error('unknown build ' + CLS + ':' + EL);
+
+const sim = new Sim(), p = sim.addPlayer('p1', 'Bot', 0, CLS, null); sim.attachStash(p, 'g:bot', null);
+const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const stats = { xp: { quest: 0, wild: 0, dungeon: 0, clear: 0, other: 0 }, deaths: 0, kills: 0, potsDrunk: 0, potsBought: 0, goldSpent: 0, gearBought: 0, levels: [], quests: [], fights: { normal: [], elite: [], boss: [] }, stuck: [], log: [] };
+const say = s => { stats.log.push(`${(sim.time / 60).toFixed(1).padStart(6)}m L${p.level} ${s}`); if (process.env.TRACE) console.log(stats.log.at(-1)); };
+
+// ---- the clock: every tick the bot thinks (fight, potion), then the world moves
+let fightOn = null; const xpBuf = [];   // { t0, hp0, foes: Set, maxHp, pots0, kind }
+const potCount = () => p.inv.find(i => i?.base === 'hp_potion')?.qty || 0;
+function tick(extraFoes) {
+  think(extraFoes);
+  sim.tick(TICK);
+  for (const e of sim.events) {
+    if (e.id !== 'p1') continue;
+    if (e.e === 'lvl') { spend(); levelRecord(); }
+    else if (e.e === 'xp') xpBuf.push(e.amt);
+    else if (e.e === 'deny') stats.lastDeny = e.msg;
+    else if (e.e === 'questdone') stats.xp.quest += xpBuf.pop() || 0;
+    else if (e.e === 'firstclear') stats.xp.clear += xpBuf.pop() || 0;
+    else if (e.e === 'death' || e.e === 'died') { /* counted below */ }
+  }
+  for (const a of xpBuf) stats.xp[p.dg ? 'dungeon' : p.zone === 'town' ? 'wild' : 'other'] += a; xpBuf.length = 0;
+  sim.events.length = 0;
+  if (p.hp <= 0 && !p._dead) { p._dead = true; stats.deaths++; say(`DIED (${fightOn ? [...fightOn.foes].map(e => e.kind + '@' + e.level).join(' ') : '?'})`); endFight(true); }
+  if (p.hp > 0 && p._dead) p._dead = false;
+  if (sim.time > MAXH * 3600) throw new Error('out of time');
+}
+const wait = s => { for (let t = 0; t < s; t += TICK) tick(); };
+
+// ---- fighting: whatever has its eye on him (or on the one he escorts), the nearest first
+const threats = extra => { const out = []; for (const e of sim.ents.values()) if (e.kind !== 'player' && e.kind !== 'escort' && e.hp > 0 && e.zone === p.zone && !e.def?.stone && !(e._ign > sim.time) && (e.aggro === p.id || (extra && extra.has(e)))) out.push(e); return out.sort((a, b) => d2(a, p) - d2(b, p)); };
+const kindOf = e => e.def?.boss || e.def?.mini ? 'boss' : e.def?.elite || /pack_leader|captain|cave_bear|storm_bear|warlord/.test(e.kind) ? 'elite' : 'normal';
+function startFight(foes) { fightOn = { t0: sim.time, hp0: p.hp, taken: 0, last: p.hp, foes: new Set(foes), pots0: potCount() }; }
+function endFight(died) {
+  if (!fightOn) return; const F = fightOn; fightOn = null; const dead = [...F.foes].filter(e => e.hp <= 0 || died);
+  const worst = [...F.foes].reduce((a, e) => ({ normal: 0, elite: 1, boss: 2 })[kindOf(e)] > ({ normal: 0, elite: 1, boss: 2 })[a] ? kindOf(e) : a, 'normal');
+  stats.fights[worst].push({ L: p.level, t: +(sim.time - F.t0).toFixed(1), n: F.foes.size, lost: +(F.taken / p.maxHp).toFixed(2), pots: Math.max(0, F.pots0 - potCount()), died: !!died, who: [...F.foes].map(e => e.kind).filter((k, i, a) => a.indexOf(k) === i).join(',') });
+  stats.kills += dead.length;
+}
+const mine = () => Object.keys(p.skills).filter(s => ACTIVE[s] && s !== ROOT);
+const cost = s => ACTIVE[s].mana * (p.S.manaCost ?? 1);
+function think(extra) {
+  if (p.hp <= 0) return;
+  const live = threats(extra);
+  if (fightOn) { if (p.hp < fightOn.last) fightOn.taken += fightOn.last - p.hp; fightOn.last = p.hp; for (const e of live) fightOn.foes.add(e); if (!live.length) endFight(false);
+    // nothing of theirs has lost life for 15 s: he can't reach them (across water, behind a wall); he walks off as a player would
+    else { const sum = live.reduce((a, e) => a + e.hp, 0); if (sum < (fightOn.sum ?? Infinity) - 0.5 || fightOn.taken > (fightOn.tk ?? 0) + 0.5) { fightOn.sum = Math.min(sum, fightOn.sum ?? Infinity); fightOn.tk = fightOn.taken; fightOn.hurtT = sim.time; } else if (sim.time - (fightOn.hurtT ?? fightOn.t0) > 15) { for (const e of live) e._ign = sim.time + 90; stats.ignored = (stats.ignored || 0) + live.length; fightOn.hurtT = sim.time; return; } } }
+  else if (live.length) startFight(live);
+  if (!live.length) return;
+  if (p.hp < p.maxHp * 0.4 && !(p.potCd > 0) && potCount()) { sim.handle('p1', { t: 'potion', kind: 'hp' }); stats.potsDrunk++; }
+  if (p.mp < p.maxMp * 0.15 && !(p.potCd > 0) && p.inv.find(i => i?.base === 'mp_potion')?.qty) sim.handle('p1', { t: 'potion', kind: 'mp' });
+  const n0 = live[0], close = !n0.def?.ranged && d2(n0, p) < (n0.def?.reach || 1.6) + 1.0;
+  if (CLS === 'archer' && close && !(p.rollCd > 0) && p.st >= 45 && !p.roll) { const a = Math.atan2(p.x - n0.x, p.z - n0.z); sim.handle('p1', { t: 'roll', x: p.x + Math.sin(a) * 5, z: p.z + Math.cos(a) * 5 }); return; }
+  if (p.skill || p.roll || p.tpCast > 0) return;
+  const reach = CLS === 'archer' ? 12 : 4, inRange = live.filter(e => d2(e, p) < reach);
+  const boss = live.find(e => e.def?.boss || e.def?.mini), pillar = live.some(e => e.kind === 'crystal_matron') && [...sim.ents.values()].filter(e => e.kind === 'crystal_pillar' && e.hp > 0 && e.zone === p.zone).sort((a, b) => d2(a, p) - d2(b, p))[0];
+  const tgt = pillar || (boss && d2(boss, p) < 13 ? boss : n0);
+  const cluster = () => { let best = tgt, bn = 0; for (const e of inRange) { const n = inRange.filter(o => d2(o, e) < 3).length; if (n > bn) { bn = n; best = e; } } return best; };
+  for (const s of mine()) {
+    const A = ACTIVE[s]; if (!(A.cd > 0) || p.cds[s] > 0 || p.mp < cost(s)) continue;
+    if (A.kind === 'vault') continue;
+    const aim = aimOf(s);
+    if (aim === 'self') { if (A.kind === 'selfAoe' && live.filter(e => d2(e, p) < (A.radius || 4)).length < (CLS === 'warrior' ? 1 : 2)) continue; if (A.kind === 'buff' && !inRange.length) continue; if (!inRange.length && A.kind !== 'buff') continue; sim.handle('p1', { t: 'cast', s }); return; }
+    if (A.kind === 'leap') { if (d2(tgt, p) > 3 && d2(tgt, p) < 11) { sim.handle('p1', { t: 'cast', s, x: tgt.x, z: tgt.z }); return; } continue; }
+    if (!inRange.length) continue;
+    if (aim === 'ground') { const c = cluster(); sim.handle('p1', { t: 'cast', s, x: c.x, z: c.z }); return; }
+    sim.handle('p1', { t: 'cast', s, id: tgt.id }); return;
+  }
+  const filler = mine().find(s => !(ACTIVE[s].cd > 0)) || ROOT;
+  if (filler && p.mp >= cost(filler) && d2(tgt, p) < reach) { const aim = aimOf(filler); sim.handle('p1', aim === 'ground' ? { t: 'cast', s: filler, x: cluster().x, z: cluster().z } : aim === 'self' ? { t: 'cast', s: filler } : { t: 'cast', s: filler, id: tgt.id }); return; }
+  if (p.target !== tgt.id) sim.handle('p1', { t: 'attack', id: tgt.id });
+}
+// fight until nothing is on him (or `secs` pass)
+function clear(secs = 120, extra) { const t0 = sim.time; while (sim.time - t0 < secs && p.hp > 0 && threats(extra).length) tick(extra); }
+const waitAlive = () => { let n = 0; while (p.hp <= 0 && n++ < 20 * 60) tick(); };
+
+// ---- walking (and fighting whatever comes): to x, z in his zone; long ways by waystone when that saves ground
+function walkTo(x, z, r = 1.6, limit = 600) {
+  waitAlive();
+  if (p.zone === 'town' && !p.dg) viaWaystone(x, z);
+  const t0 = sim.time; let last = { x: p.x, z: p.z, t: sim.time };
+  sim.handle('p1', { t: 'move', x, z });
+  while (Math.hypot(p.x - x, p.z - z) > r && sim.time - t0 < limit) {
+    if (p.hp <= 0) { waitAlive(); if (p.zone === 'town' && !p.dg) viaWaystone(x, z); sim.handle('p1', { t: 'move', x, z }); continue; }
+    if (threats().length) { clear(); pickUpLoot(); sim.handle('p1', { t: 'move', x, z }); continue; }
+    tick();
+    if (sim.time - last.t > 2) { if (Math.hypot(p.x - last.x, p.z - last.z) < 0.5) sim.handle('p1', { t: 'move', x: x + (Math.random() - 0.5), z: z + (Math.random() - 0.5) }); last = { x: p.x, z: p.z, t: sim.time }; }
+  }
+  return Math.hypot(p.x - x, p.z - z) <= r + 0.5;
+}
+function viaWaystone(x, z) {
+  const lit = litWays(p); if (lit.length < 2) return;
+  const A = lit.slice().sort((a, b) => d2(a, p) - d2(b, p))[0], B = lit.slice().sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+  if (A === B || d2(A, p) + Math.hypot(B.x - x, B.z - z) + 15 > Math.hypot(p.x - x, p.z - z)) return;
+  const L = sim.wayLanding(A); sim.handle('p1', { t: 'move', x: L.x, z: L.z });
+  const t0 = sim.time; while (d2(A, p) > WAY.reach - 0.3 && sim.time - t0 < 300) { if (p.hp <= 0) return; if (threats().length) { clear(); sim.handle('p1', { t: 'move', x: L.x, z: L.z }); continue; } tick(); }
+  wait(4.5); sim.handle('p1', { t: 'way', to: B.id }); tick(); say(`waystone ${A.id} -> ${B.id}`);
+}
+const goOut = () => { if (String(p.zone).startsWith('home')) { const O = PORTALS.find(q => q.id === 'home-out'); walkTo(O.x, O.z, 1.2); sim.handle('p1', { t: 'portal', id: 'home-out' }); wait(3); } if (p.dg) { sim.leaveDungeon(p); tick(); } };
+const goHome = () => { if (String(p.zone).startsWith('home')) return; goOut(); const H = PORTALS.find(q => q.id === 'home-in'); walkTo(H.x, H.z + 0.8, 1.2); sim.handle('p1', { t: 'portal', id: 'home-in' }); wait(3); };
+
+// ---- loot and gear
+function pickUpLoot(rad = 16) {
+  for (let k = 0; k < 12; k++) {
+    const l = [...sim.loot.values()].filter(l => l.zone === p.zone && (!l.own || l.own === 'p1') && (!l.qi || l.owner === 'p1') && !l.rune && d2(l, p) < rad && !l._skip).sort((a, b) => d2(a, p) - d2(b, p))[0];
+    if (!l) break;
+    if (l.item && SLOTS.includes(l.item.slot) && freeSlots() === 0) {   // a full bag: throw out the worst spare piece for a better one, as a player would
+      const w = p.inv.map((it, i) => [it, i]).filter(([it]) => it && SLOTS.includes(it.slot) && !it.qi && tryItem(it) <= 0.005).sort((a, b) => (a[0].lvl + 3 * a[0].rarity) - (b[0].lvl + 3 * b[0].rarity))[0];
+      if (w && w[0].lvl + 3 * w[0].rarity < l.item.lvl + 3 * l.item.rarity) { sim.handle('p1', { t: 'inv', op: 'drop', a: { c: 'inv', i: w[1] } }); for (const L of sim.loot.values()) if (L.item === w[0]) L._skip = true; stats.junked = (stats.junked || 0) + 1; }
+    }
+    if (l.item && l.item.slot !== 'potion' && freeSlots() === 0) { l._skip = true; stats.lootSkip = (stats.lootSkip || 0) + 1; continue; }
+    if (l.item && l.item.slot && l.item.slot !== 'potion' && l.item.lvl) { stats.gearSeen = (stats.gearSeen || 0) + 1; stats.gearLvl = (stats.gearLvl || 0) + l.item.lvl - p.level; }
+    sim.handle('p1', { t: 'pickup', id: l.id }); const t0 = sim.time; while (sim.loot.has(l.id) && sim.time - t0 < 8 && p.hp > 0) { if (threats().length) clear(); tick(); if (!p.pickup && sim.loot.has(l.id)) break; }
+    if (sim.loot.has(l.id)) l._skip = true;
+  }
+  upgradeGear();
+}
+const freeSlots = () => p.inv.filter(x => !x).length;
+const score = () => { const S = p.S, el = CLS === 'archer' ? (S.elDmg?.[EL] || 0) : 0;
+  const off = (S.dmgMin + S.dmgMax) / 2 * S.aps * (1 + S.crit / 100 * (S.critMulti / 100 - 1)) * (1 + el / 100);
+  const res = S.res ? Object.values(S.res).reduce((a, v) => a + Math.min(75, v), 0) / Math.max(1, Object.keys(S.res).length) : 0;
+  const def = S.maxHp * (1 + S.armor / (S.armor + 40 + 12 * p.level)) * (1 + res / 150) * (1 + (S.block || 0) / 200);
+  return Math.pow(off, CLS === 'archer' ? 0.65 : 0.5) * Math.pow(def, CLS === 'archer' ? 0.35 : 0.5); };
+function tryItem(it) {   // how much stronger he'd be wearing `it` (measured: on, recalc, off)
+  if (!it || !canEquip(it, p.cls, p.level) || it.slot === 'potion' || it.slot === 'stone' || !it.slot) return -1;
+  // (a two-hander takes the shield off; a shield takes a two-hander off: measured that way)
+  const slot = it.slot, was = p.equip[slot], two = b => BASES[b?.base]?.hands === 2, off = slot === 'weapon' && two(it) && p.equip.offhand, wpn = slot === 'offhand' && two(p.equip.weapon) && p.equip.weapon, s0 = score();
+  if (wpn && CLS === 'archer') return -1;
+  p.equip[slot] = it; if (off) p.equip.offhand = null; if (wpn) p.equip.weapon = null; sim.recalc(p); const s1 = score(); p.equip[slot] = was; if (off) p.equip.offhand = off; if (wpn) p.equip.weapon = wpn; sim.recalc(p);
+  return s1 / s0 - 1;
+}
+function upgradeGear() {
+  for (let k = 0; k < 8; k++) {
+    let best = null; p.inv.forEach((it, i) => { const g = tryItem(it); if (g > 0.005 && (!best || g > best.g)) best = { i, g, it }; });
+    if (!best) return;
+    const hp = p.hp / p.maxHp; sim.handle('p1', { t: 'inv', op: 'equip', i: best.i }); p.hp = Math.min(p.maxHp, p.hp);
+    if (p.inv[best.i] === best.it) return;   // refused
+    say(`equips ${best.it.name} (${best.it.slot}, ilvl ${best.it.lvl}, r${best.it.rarity}, +${(best.g * 100).toFixed(0)}%)`); void hp;
+  }
+}
+// at a trader: sell what isn't an upgrade, fill the potion belt with the biggest bottle he may buy, maybe buy gear from the smith
+const TRADERS = VENDORS.filter(v => (v.kind === 'potions' || v.kind === 'gear') && !v.zone);
+function shop() {
+  goOut();
+  const V = TRADERS.slice().sort((a, b) => d2(a, p) - d2(b, p))[0]; walkTo(V.x + 1.2, V.z, 1.5);
+  for (let i = 0; i < INV_SIZE; i++) { const it = p.inv[i]; if (it && it.slot && !['potion', 'stone', 'socket', 'book'].includes(it.slot) && tryItem(it) <= 0.005) { const g = p.gold; sim.handle('p1', { t: 'inv', op: 'sell', v: V.id, i }); if (p.gold > g) stats.sold = (stats.sold || 0) + 1; } }
+  const P = VENDORS.find(v => v.kind === 'potions' && d2(v, p) < 4.5) || (V.kind === 'potions' ? V : null);
+  const potV = P || TRADERS.filter(v => v.kind === 'potions').sort((a, b) => d2(a, p) - d2(b, p))[0];
+  if (!P) walkTo(potV.x + 1.2, potV.z, 1.5);
+  const tier = POTION_TIERS.reduce((a, T, i) => p.level >= T.lvl ? i : a, 0);
+  for (const [kind, off] of [['hp', 0], ['mp', 1]]) for (let n = 0; n < 12; n++) {
+    const g = p.gold, q = p.inv.find(i => i?.base === kind + '_potion')?.qty || 0; sim.handle('p1', { t: 'inv', op: 'buy', v: potV.id, i: tier * 2 + off });
+    if (p.gold >= g) break; stats.goldSpent += g - p.gold; if (kind === 'hp') stats.potsBought++; if ((p.inv.find(i => i?.base === kind + '_potion')?.qty || 0) <= q) break; }
+  // the smith's stock (Oswin's in town, the quartermaster's at the watch post): the best upgrade he can afford keeping 40% of his gold
+  smith(40);
+  anvil();
+}
+// Oswin's anvil, as a player with spare gold would use it (16 Dec 2026): salvage what isn't an upgrade for Iron Scrap, then forge
+// the worn gear (the weapon first: its cost counts half), keeping 600 gold and stopping at 30 tries a visit
+function anvil() {
+  const O = VENDORS.find(v => v.id === 'smith'); if (p.zone !== 'town' || d2(O, p) > 70 || p.gold < 1500) return;
+  walkTo(O.x + 1.2, O.z, 1.5);
+  for (let i = 0; i < INV_SIZE; i++) { const it = p.inv[i]; if (it && canSalvage(it) && SLOTS.includes(it.slot) && tryItem(it) <= 0.005) sim.handle('p1', { t: 'inv', op: 'salvage', i }); }
+  for (let k = 0; k < 30; k++) {
+    const pick = SLOTS.map(sl => p.equip[sl]).filter(it => it && canForge(it)).map(it => ({ it, c: forgeCost(it) * (it.slot === 'weapon' ? 0.5 : 1) })).sort((a, b) => a.c - b.c)[0];
+    if (!pick || p.gold < forgeCost(pick.it) + 600) break;
+    const g = p.gold; sim.handle('p1', { t: 'inv', op: 'forge', a: { c: 'eq', i: pick.it.slot } }); if (p.gold >= g) break;
+    stats.goldSpent += g - p.gold; stats.forged = (stats.forged || 0) + 1;
+  }
+}
+// the smith's stock: the best upgrade he can afford, keeping 40% of his gold (after a mission, once a level, when one is near)
+function smith(near) {
+  const G = VENDORS.filter(v => v.kind === 'gear').sort((a, b) => d2(a, p) - d2(b, p))[0]; stats.smithL = p.level;
+  if (d2(G, p) < near && p.zone === 'town') { walkTo(G.x + 1.2, G.z, 1.5); let best = null; (p.vendor || []).forEach((it, i) => { const price = buyPrice(it), g = tryItem(it); if (g > 0.04 && price <= p.gold * 0.6 && (!best || g / price > best.v)) best = { i, it, v: g / price, price }; });
+    if (best && freeSlots()) { const g = p.gold; sim.handle('p1', { t: 'inv', op: 'buy', v: G.id, i: best.i, uid: best.it.uid }); if (p.gold < g) { stats.goldSpent += g - p.gold; stats.gearBought++; say(`buys ${best.it.name} for ${g - p.gold} gold`); upgradeGear(); } } }
+}
+const needShop = () => freeSlots() < 3 || potCount() < 2;
+
+// ---- points
+function spend() {
+  for (const l of PATH_LEVELS) if (p.level >= l && !p.paths[l]) sim.handle('p1', { t: 'path', lvl: l, el: EL });
+  // skill points: the newest path skill first (up to what its level allows), then the others, the root last
+  for (let k = 0; k < 40 && p.skillPts > 0; k++) {
+    const order = [...PATH_LEVELS].reverse().map(l => p.paths[l] && PATHS[l][p.paths[l]]).filter(Boolean).concat(ROOT);
+    const s = order.find(s => (p.skills[s] || 0) < POINT_RANKS && p.level >= rankReq(s, (p.skills[s] || 0) + 1) && (p.skills[s] || s === ROOT));
+    if (!s) break; const n = p.skillPts; sim.handle('p1', { t: 'learn', s }); if (p.skillPts === n) break;
+  }
+  for (let k = 0; k < 40 && p.passivePts > 0; k++) {
+    const goal = ROUTE.find(n => PASSIVES[n] && !p.passives.has(n)); let id = goal;
+    if (!goal) { id = Object.keys(PASSIVES).find(n => !p.passives.has(n) && canAllocate(p.passives, n) && /life|dmg|crit/i.test(JSON.stringify(PASSIVES[n].stats || ''))); if (!id) break; }
+    const n = p.passivePts; sim.handle('p1', { t: 'passive', id, route: true });
+    if (p.passivePts === n) { const step = Object.keys(PASSIVES).find(x => !p.passives.has(x) && canAllocate(p.passives, x)); if (!step) break; sim.handle('p1', { t: 'passive', id: step }); if (p.passivePts === n) break; }
+  }
+}
+function levelRecord() {
+  const eq = Object.values(p.equip).filter(Boolean);
+  stats.levels.push({ L: p.level, min: +(sim.time / 60).toFixed(1), deaths: stats.deaths, quests: Object.keys(p.quests).length, gold: p.gold, ilvl: +(eq.reduce((a, i) => a + (i.lvl || 0), 0) / Math.max(1, eq.length)).toFixed(1), rarity: +(eq.reduce((a, i) => a + (i.rarity || 0), 0) / Math.max(1, eq.length)).toFixed(2), hp: p.maxHp, score: +score().toFixed(1) });
+  say(`LEVEL ${p.level}`);
+}
+
+// ---- hunting: kill creatures of `kinds` (any kind when null) until `done()`
+function hunt(kinds, done, { dg = null, limit = STEP_LIMIT, near = null } = {}) {
+  const t0 = sim.time;
+  while (!done() && sim.time - t0 < limit) {
+    waitAlive(); if (needShop() && !dg) shop();
+    const cand = [...sim.ents.values()].filter(e => e.kind !== 'player' && e.kind !== 'escort' && e.hp > 0 && !e.def?.stone && !(e._ign > sim.time) && e.zone === p.zone && (dg ? e.dg === p.dg : !e.dg) && (!kinds || kinds.includes(e.kind))).sort((a, b) => d2(a, near || p) - d2(b, near || p));
+    if (!cand.length) { wait(5); continue; }
+    const e = cand[0];
+    if (d2(e, p) > 14) { walkTo(e.x, e.z, CLS === 'archer' ? 9 : 3, 400); if (e.hp <= 0) { pickUpLoot(); continue; } }
+    sim.handle('p1', { t: 'attack', id: e.id }); const ext = new Set([e]); const f0 = sim.time;
+    while ((e.hp > 0 || threats().length) && p.hp > 0 && sim.time - f0 < 180) tick(ext);
+    pickUpLoot();
+  }
+  return done();
+}
+
+// ---- the missions
+function playStep(id) {
+  const st = stepOf(p, id), n0 = () => p.qstate[id]?.n || 0, same = () => stepOf(p, id) === st && p.qstate[id], t0 = sim.time;
+  const timeLeft = () => STEP_LIMIT - (sim.time - t0);
+  switch (st.type) {
+    case 'reach': goOut(); walkTo(st.x, st.z, Math.max(1, (st.r || 2) - 0.5)); wait(0.6); break;
+    case 'way': { goOut(); const W = WAYSTONES.find(w => w.id === st.id), L = sim.wayLanding(W); walkTo(L.x, L.z, 1); wait(0.6); break; }
+    case 'travel': { goOut(); const lit = litWays(p), A = lit.slice().sort((a, b) => d2(a, p) - d2(b, p))[0], L = sim.wayLanding(A); walkTo(L.x, L.z, 1); wait(4.5); sim.handle('p1', { t: 'way', to: lit.find(w => w !== A).id }); wait(1); break; }
+    case 'talk': { goOut(); const N = QUEST_NPCS[st.npc]; walkTo(N.x, N.z, 2.5); sim.handle('p1', { t: 'talk', npc: st.npc }); tick(); break; }
+    case 'kill': hunt(st.kinds, () => !same(), { limit: timeLeft() }); break;
+    case 'loot': hunt(st.kinds, () => { pickUpLoot(); return !same(); }, { limit: timeLeft() }); break;
+    case 'collect': { if (st.zone === 'home') goHome(); else goOut();
+      st.spots.forEach(([x, z], i) => { if (p.qstate[id]?.got?.includes(i)) return; walkTo(x, z, 1.2); sim.handle('p1', { t: 'gather', q: id, i }); wait(1.5); }); break; }
+    case 'equip': { upgradeGear(); const i = p.inv.findIndex(it => it && it.slot && !['potion', 'weapon', 'stone'].includes(it.slot) && canEquip(it, p.cls, p.level)); if (i >= 0) sim.handle('p1', { t: 'inv', op: 'equip', i }); tick(); break; }
+    case 'learn': spend(); if (same() && p.skillPts > 0) sim.handle('p1', { t: 'learn', s: ROOT }); tick(); break;
+    case 'bind': { const s = mine()[0] || ROOT; sim.handle('p1', { t: 'bind', key: 'k5', s }); sim.handle('p1', { t: 'bind', key: 'k1', s }); tick(); break; }
+    case 'passive': spend(); tick(); break;
+    case 'potion': { if (p.hp >= p.maxHp) p.hp = Math.max(1, p.hp - 1); sim.handle('p1', { t: 'potion', kind: 'hp' }); stats.potsDrunk++; wait(1); break; }
+    case 'cast': hunt(null, () => !same(), { limit: timeLeft() }); break;
+    case 'tut': {
+      if (st.k === 'roll') { sim.handle('p1', { t: 'roll', x: p.x + 3, z: p.z }); wait(1); }
+      else if (st.k === 'portal') { goOut(); if (p.x < 45) walkTo(60, 4); sim.handle('p1', { t: 'townportal' }); wait(6); }
+      else if (st.k === 'pickup') pickUpLoot(20);
+      else { sim.handle('p1', { t: 'tut', k: st.k }); tick(); }
+      break; }
+    case 'buy': { goOut(); const V = VENDORS.find(v => v.id === 'herbalist'); walkTo(V.x + 1.2, V.z, 1.5); for (const i of [0, 1]) if (same()) { sim.handle('p1', { t: 'inv', op: 'buy', v: V.id, i }); tick(); }
+      if (same()) { stats.notes = [...(stats.notes || []), `provisions/buy at L${p.level}: both potions refused (belt full), ${p.gold} gold`]; const S = VENDORS.find(v => v.id === 'smith'); walkTo(S.x + 1.2, S.z, 1.5); const j = (p.vendor || []).map((it, i) => [i, buyPrice(it)]).sort((a, b) => a[1] - b[1])[0]; if (j && j[1] <= p.gold) { sim.handle('p1', { t: 'inv', op: 'buy', v: S.id, i: j[0], uid: p.vendor[j[0]].uid }); tick(); } else stats.notes.push(`cheapest smith item ${j?.[1]} gold > ${p.gold}`); }
+      if (same()) { p.hp = Math.max(1, p.hp - 1); sim.handle('p1', { t: 'potion', kind: 'hp' }); wait(1); walkTo(V.x + 1.2, V.z, 1.5); sim.handle('p1', { t: 'inv', op: 'buy', v: V.id, i: 0 }); tick(); }
+      break; }
+    case 'sell': { goOut(); const V = VENDORS.find(v => v.id === 'herbalist'); walkTo(V.x + 1.2, V.z, 1.5); const i = p.inv.findIndex(it => it && it.slot && !['potion', 'stone'].includes(it.slot)); if (i >= 0) sim.handle('p1', { t: 'inv', op: 'sell', v: V.id, i }); tick(); break; }
+    case 'salvage': { goOut(); const V = VENDORS.find(v => v.id === 'smith'); walkTo(V.x + 1.2, V.z, 1.5); for (let k = 0; k < (st.goal || 1); k++) { if (p.inv.findIndex(it => it && it.slot && !['potion', 'stone', 'socket', 'book'].includes(it.slot)) < 0) { const j = (p.vendor || []).map((it, i) => [i, buyPrice(it)]).sort((a, b) => a[1] - b[1])[0]; if (j && j[1] <= p.gold) sim.handle('p1', { t: 'inv', op: 'buy', v: V.id, i: j[0], uid: p.vendor[j[0]].uid }); else stats.notes = [...(stats.notes || []), `salvage step at L${p.level}: nothing to salvage and ${p.gold} gold`]; }
+      const i = p.inv.findIndex(it => it && it.slot && !['potion', 'stone', 'socket', 'book'].includes(it.slot)); if (i >= 0) sim.handle('p1', { t: 'inv', op: 'salvage', i }); tick(); } break; }
+    case 'forge': { goOut(); const V = VENDORS.find(v => v.id === 'smith'); walkTo(V.x + 1.2, V.z, 1.5); for (let k = 0; k < (st.goal || 1) && same(); k++) { const g = p.gold; sim.handle('p1', { t: 'inv', op: 'forge', a: { c: 'eq', i: 'weapon' } }); tick(); if (p.gold === g) break; stats.goldSpent += g - p.gold; } break; }
+    case 'craft': { const j = [p.inv.findIndex(it => it?.slot === 'stone' && it.base === 'wyrd'), p.inv.findIndex(it => it?.slot === 'stone')].find(i => i >= 0) ?? -1; if (j >= 0) sim.handle('p1', { t: 'inv', op: 'move', a: { c: 'inv', i: j }, b: { c: 'eq', i: 'weapon' } }); tick(); break; }
+    case 'home': goHome(); break;
+    case 'stash': { goHome(); const S = PORTALS.find(q => q.zone === 'home'); void S; const i = p.inv.findIndex(it => it && it.slot && !['potion', 'stone', 'socket', 'book'].includes(it.slot) && tryItem(it) <= 0); const k = i >= 0 ? i : p.inv.findIndex(it => it && it.slot !== 'potion'); if (k >= 0) sim.handle('p1', { t: 'inv', op: 'deposit', i: k, tab: 0 }); else stats.notes = [...(stats.notes || []), `stash step at L${p.level}: nothing in the bag but potions`]; tick(); break; }
+    case 'chest': { goOut();
+      const want = c => !c.open && c.zone === 'town' && !c.dg && (!st.region || REGIONS.find(R => R.id === st.region && Math.hypot(c.x - R.x, c.z - R.z) < R.r * 1.25)) && (!st.kind || c.kind === st.kind);
+      // (a player reads the creatures' levels: a chest guarded by anything 3+ levels above him counts as 60 m further off)
+      const risk = c => [...sim.ents.values()].some(e => e.kind !== 'player' && e.hp > 0 && e.zone === c.zone && !e.dg && e.level > p.level + 2 && Math.hypot(e.x - c.x, e.z - c.z) < 14) ? 60 : 0;
+      const c = [...sim.chests.values()].filter(want).sort((a, b) => d2(a, p) + risk(a) - d2(b, p) - risk(b))[0];
+      if (!c) { wait(20); break; }
+      walkTo(c.x + 0.8, c.z, 1.3); clear();
+      const guards = () => [...sim.ents.values()].filter(e => e.kind !== 'player' && e.kind !== 'escort' && e.hp > 0 && e.zone === c.zone && Math.hypot(e.x - c.x, e.z - c.z) < CHEST_RULES.guard);
+      if (guards().length) hunt(null, () => !guards().length, { limit: 300, near: c });   // its guards first, as a player must
+      walkTo(c.x + 0.8, c.z, 1.3); sim.handle('p1', { t: 'chest', id: c.id }); wait(2.5); clear(); pickUpLoot(); break; }
+    case 'stone': { if (st.dk && !p.dg) { goOut(); const po = PORTALS.find(q => q.id === (st.dk === 'cave' ? 'cave-in' : 'glacier-in')); walkTo(po.x, po.z, 1.2); sim.handle('p1', { t: 'portal', id: po.id }); wait(12); stats.notes = [...(stats.notes || []), `back into ${st.dk} for its Rift Stone at L${p.level}`]; if (!p.dg) break; }
+      const e = [...sim.ents.values()].filter(e => e.def?.stone && e.hp > 0 && (st.dk ? e.dg === p.dg : !e.dg && e.zone === p.zone)).sort((a, b) => d2(a, p) - d2(b, p))[0];
+      if (!e) { if (st.dk) hunt(null, () => !same() || [...sim.ents.values()].some(e => e.def?.stone && e.hp > 0 && e.dg === p.dg), { dg: p.dg, limit: 120 }); else wait(20); break; }
+      if (d2(e, p) > 10) walkTo(e.x, e.z, CLS === 'archer' ? 8 : 5, 600); sim.handle('p1', { t: 'attack', id: e.id }); const f0 = sim.time; const ext = new Set([e]);
+      while ((e.hp > 0 || threats().length) && p.hp > 0 && sim.time - f0 < 240) { if (!p.target && !p.skill && e.hp > 0 && !threats().length) sim.handle('p1', { t: 'attack', id: e.id }); tick(ext); }
+      pickUpLoot(); break; }
+    case 'escort': {
+      const t1 = sim.time;
+      while (same() && sim.time - t1 < timeLeft()) {
+        const x = [...sim.ents.values()].find(e => e.kind === 'escort' && e.owner === 'p1'); if (!x) { wait(1); if (![...sim.ents.values()].some(e => e.kind === 'escort' && e.owner === 'p1')) break; continue; }
+        const near = new Set([...sim.ents.values()].filter(e => e.kind !== 'player' && e.kind !== 'escort' && e.hp > 0 && e.zone === p.zone && !e.def?.stone && (e.aggro === x.id || d2(e, x) < 7)));
+        if (near.size) { const tg = [...near].sort((a, b) => d2(a, p) - d2(b, p))[0]; if (p.target !== tg.id && !p.skill) sim.handle('p1', { t: 'attack', id: tg.id }); tick(near); }
+        else { if (d2(x, p) > 2.5) sim.handle('p1', { t: 'move', x: x.x - 1, z: x.z }); tick(); }
+        if (p.hp <= 0) waitAlive();
+      }
+      break; }
+    case 'dungeon':
+      if (st.ev === 'enter') { goOut(); const po = PORTALS.find(q => q.id === (st.dk === 'cave' ? 'cave-in' : 'glacier-in')); walkTo(po.x, po.z, 1.2); sim.handle('p1', { t: 'portal', id: po.id }); wait(12); }
+      else if (st.dk === 'cave') { if (!p.dg) { const po = PORTALS.find(q => q.id === 'cave-in'); walkTo(po.x, po.z, 1.2); sim.handle('p1', { t: 'portal', id: po.id }); wait(12); }
+        for (let n = 0; n < 6 && same() && timeLeft() > 0; n++) { if (!p.dg) { const po = PORTALS.find(q => q.id === 'cave-in'); walkTo(po.x, po.z, 1.2); sim.handle('p1', { t: 'portal', id: po.id }); wait(12); if (n) stats.notes = [...(stats.notes || []), `back into the Hollow Deep after a death at L${p.level} (a fresh copy)`]; }
+          hunt(null, () => !same() || !p.dg, { dg: p.dg, limit: timeLeft() }); } }
+      else glacierStep(st, same, timeLeft);
+      break;
+    default: say('unknown step ' + st.type); wait(5);
+  }
+}
+function glacierStep(st, same, timeLeft) {
+  if (!p.dg) { const po = PORTALS.find(q => q.id === 'glacier-in'); walkTo(po.x, po.z, 1.2); sim.handle('p1', { t: 'portal', id: po.id }); wait(12); }
+  const D = () => sim.dungeons.get(p.dg); if (!D()) return;
+  const t1 = sim.time;
+  if (st.ev === 'icewall') for (const B of GLACIER.braziers) { if (!same() || sim.time - t1 > timeLeft()) break; walkTo(B.x + 1.2, B.z, 1.4, 600); clear(); walkTo(B.x + 1.2, B.z, 1.4, 120); sim.handle('p1', { t: 'interact' }); wait(2); }
+  else if (st.ev === 'rune') for (const k of ['crystal_matron', 'bridge_warden', 'pale_herald']) {
+    if (!same()) break; const e = [...sim.ents.values()].find(e => e.dg === p.dg && e.kind === k && e.hp > 0); if (!e) continue;
+    hunt([k], () => e.hp <= 0, { dg: p.dg, limit: Math.max(60, timeLeft() / 2), near: e });
+    for (const l of [...sim.loot.values()]) if (l.rune && l.owner === 'p1') { walkTo(l.x, l.z, 1); sim.handle('p1', { t: 'pickup', id: l.id }); wait(2); }
+  }
+  else if (st.ev === 'boss') { hunt(['frost_colossus'], () => !same(), { dg: p.dg, limit: timeLeft() }); }
+  if (!same()) { pickUpLoot(); }
+  if (st.ev === 'boss' && !same()) goOut();
+}
+
+// ---- the run
+const doneQ = () => Object.keys(p.quests).length;
+const want = id => { const Q = QUESTS[id]; return (SIDE || Q.main) && Q.level <= p.level + (Q.main ? 0 : 0); };
+spend(); levelRecord(); let current = null, qt0 = 0, qd0 = 0;
+try {
+  for (let guard = 0; guard < 4000; guard++) {
+    waitAlive();
+    const states = ACT1.map(id => [id, questState(p, id)]);
+    if (!states.some(([id, s]) => s !== 'done' && (QUESTS[id].main || SIDE))) break;
+    // hand in, then go on with one under way (the main story's first), then take one on offer
+    const ready = states.find(([id, s]) => s === 'ready');
+    if (ready) { const id = ready[0], Q = QUESTS[id]; goOut(); if (Q.to) { const N = QUEST_NPCS[Q.to]; walkTo(N.x, N.z, 2.5); } sim.handle('p1', { t: 'quest', id }); tick(); upgradeGear(); spend(); if ((stats.smithL || 0) < p.level && p.gold > 200) { smith(70); anvil(); }
+      if (p.quests[id]) { const r = stats.quests.find(q => q.id === id); if (r) Object.assign(r, { end: +(sim.time / 60).toFixed(1), Lend: p.level, deaths: stats.deaths - r.d0 }); say(`DONE ${id} (${Q.title})`); }
+      continue; }
+    const active = states.filter(([id, s]) => s === 'active').map(([id]) => id).sort((a, b) => !!QUESTS[b].main - !!QUESTS[a].main || QUESTS[a].level - QUESTS[b].level);
+    if (active.length) {
+      const id = active[0], st = stepOf(p, id), before = JSON.stringify(p.qstate[id]), t0 = sim.time; stats.lastDeny = null;
+      playStep(id);
+      if (stepOf(p, id) === st && p.qstate[id] && sim.time - t0 >= STEP_LIMIT - 1) { stats.stuck.push(`${id}: "${st.text}" (${st.type}) at L${p.level}${stats.lastDeny ? ' [' + stats.lastDeny + ']' : ''}`); say(`STUCK ${id} ${st.text}: pushed through`); sim.qAdvance(p, id, Math.max(1, stepGoal(st) - (p.qstate[id].n || 0))); }
+      else if (JSON.stringify(p.qstate[id]) === before && stepOf(p, id) === st) { st._tries = (st._tries || 0) + 1; if (st._tries > 25) { stats.stuck.push(`${id}: "${st.text}" (${st.type}) no progress at L${p.level}${stats.lastDeny ? ' [' + stats.lastDeny + ']' : ''}`); say(`STUCK ${id} ${st.text}`); sim.qAdvance(p, id, Math.max(1, stepGoal(st) - (p.qstate[id].n || 0))); } }
+      continue;
+    }
+    const offer = states.filter(([id, s]) => s === 'offer' && want(id)).map(([id]) => id).sort((a, b) => !!QUESTS[b].main - !!QUESTS[a].main || QUESTS[a].level - QUESTS[b].level);
+    if (offer.length) { const id = offer[0], Q = QUESTS[id]; goOut(); const N = QUEST_NPCS[Q.from]; walkTo(N.x, N.z, 2.5); sim.handle('p1', { t: 'questaccept', id }); tick();
+      if (questState(p, id) !== 'offer') { stats.quests.push({ id, main: !!Q.main, title: Q.title, qL: Q.level, start: +(sim.time / 60).toFixed(1), Lstart: p.level, d0: stats.deaths }); say(`TAKES ${id} (${Q.title}, L${Q.level})`); } else { stats.stuck.push(`${id}: could not be accepted`); break; }
+      continue; }
+    // nothing to do at his level: the story waits on a level. Fight in the wilds near the next mission's giver until he has it
+    const next = ACT1.find(id => questState(p, id) !== 'done' && (QUESTS[id].main || SIDE));
+    const need = QUESTS[next].level; say(`GRIND to L${need} for ${next}`); const g0 = sim.time, lv = p.level;
+    const N = QUEST_NPCS[QUESTS[next].from] || { x: 60, z: 4 };
+    hunt(null, () => p.level >= need, { limit: 4 * 3600, near: N });
+    (stats.grind ||= []).push({ from: lv, to: p.level, min: +((sim.time - g0) / 60).toFixed(1), for: next });
+  }
+} catch (e) { say('STOPPED: ' + e.message); stats.error = e.message + '\n' + e.stack?.split('\n').slice(1, 4).join('\n'); }
+
+// ---- report
+const avg = (a, k) => a.length ? a.reduce((s, x) => s + x[k], 0) / a.length : 0;
+const F = stats.fights, band = (arr, lo, hi) => arr.filter(f => f.L >= lo && f.L <= hi);
+const summary = { build: `${CLS}:${EL}`, side: SIDE, minutes: +(sim.time / 60).toFixed(1), level: p.level, xpToNext: `${p.xp}/${xpNeed(p.level)}`, quests: doneQ(), deaths: stats.deaths, kills: stats.kills, gold: p.gold, goldSpent: stats.goldSpent, potsDrunk: stats.potsDrunk, potsBought: stats.potsBought, gearBought: stats.gearBought,
+  fightsByBand: [[1, 5], [6, 10], [11, 15], [16, 25]].map(([lo, hi]) => ({ band: `${lo}-${hi}`, ...Object.fromEntries(['normal', 'elite', 'boss'].map(k => { const a = band(F[k], lo, hi); return [k, a.length ? { n: a.length, t: +avg(a, 't').toFixed(1), lost: +avg(a, 'lost').toFixed(2), deaths: a.filter(f => f.died).length } : null]; })) })),
+  junked: stats.junked || 0, forged: stats.forged || 0, forgeUps: Object.fromEntries(SLOTS.filter(sl => p.equip[sl]).map(sl => [sl, upOf(p.equip[sl])])), gearSeen: stats.gearSeen || 0, gearLvlGap: stats.gearSeen ? +(stats.gearLvl / stats.gearSeen).toFixed(1) : 0, lootSkip: stats.lootSkip || 0, ignored: stats.ignored || 0, xp: stats.xp, notes: stats.notes || [], stuck: stats.stuck, grind: stats.grind || [], error: stats.error || null };
+const out = { summary, levels: stats.levels, quests: stats.quests, bosses: F.boss, elites: F.elite.filter(f => f.died || f.lost > 0.8), deathsAt: stats.log.filter(l => /DIED/.test(l)), equipped: Object.fromEntries(Object.entries(p.equip).filter(([, it]) => it).map(([s, it]) => [s, `${it.name} (ilvl ${it.lvl}, r${it.rarity})`])), skills: p.skills, log: stats.log };
+if (OUT) fs.writeFileSync(OUT, JSON.stringify(out, null, 1));
+console.log(JSON.stringify(summary, null, 1));
+console.log('levels: ' + stats.levels.map(l => `L${l.L}@${l.min}m`).join(' '));
