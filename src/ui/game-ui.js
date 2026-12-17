@@ -516,7 +516,11 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   if (NEW_HUD) { wInv.classList.add('cw'); wSk.classList.add('skw'); }
   const wSo = win('w-social', 'Social', 'left'); wSo.classList.add('sow');
   const wTr = win('w-trade', 'Trade', 'left'); wTr.classList.add('trw');
-  const wMk = win('w-market', 'The Market Board', 'left'); wMk.classList.add('mkw');   // the market board in the Exchange (renderMarket; server/market.js)   // trading with another player (renderTrade)   // parties, friends, channels (src/ui/social.js)
+  const wMk = win('w-market', 'The Market Board', 'left'); wMk.classList.add('mkw');
+  // the market board's banner (17 Dec 2026, the user's mockup and art, public/img/shop/market_banner.webp; Dark fantasy only): the title over the scales and the stalls
+  if (THEME.id === 'dark') { wMk.classList.add('mk-dark'); wMk.querySelector('.gwh > span').innerHTML = '<span class="ttl"><b>The Market Board</b><i class="orn"></i></span>';
+    wMk.querySelector('.gx').innerHTML = '<svg viewBox="0 0 16 16"><path d="M3.5 3.5 L12.5 12.5 M12.5 3.5 L3.5 12.5"/></svg>';   /* a drawn cross, so it sits in the middle of its box (the × letter sat low) */
+    document.addEventListener('pointerdown', e => { for (const d of wMk.querySelectorAll('.mk-dd.open')) if (!d.contains(e.target)) d.classList.remove('open'); }); }   // the market board in the Exchange (renderMarket; server/market.js)   // trading with another player (renderTrade)   // parties, friends, channels (src/ui/social.js)
   const social = createSocial({ send, getSocial });
   const key2win = { inv: wInv, skills: wSk, passives: wPa, social: wSo };
   addEventListener('rh-channels', () => { if (S.open.social) social.render(wSo.querySelector('.gwb')); });
@@ -1672,22 +1676,34 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   function setMarket(v) { MK.view = v; MK.q = { ...v.q }; if (S.mk) renderMarket(); }
   function mkPick(i) { const it = S.me?.inv?.[i]; if (!it) return; MK.tab = 'sell'; MK.sel = { i, uid: it.uid }; MK.price = String(Math.max(1, sellPrice(it) * 3)); hideTip(); renderMarket(); }
   const mkGold = n => `<i class="gold-ic">${icon('gold')}</i>${(+n).toLocaleString('en')}`;
+  // the category buttons' little pictures (Dark fantasy, 17 Dec 2026): a laurel, crossed swords, a shield, a pendant, a pouch
+  const MK_CAT_ICON = { all: '<path d="M10 20 C4 17 3 9 7.5 4 M14 20 C20 17 21 9 16.5 4"/><ellipse class="lf" cx="5.2" cy="7" rx="1.3" ry="2.6" transform="rotate(-35 5.2 7)"/><ellipse class="lf" cx="4" cy="11.5" rx="1.3" ry="2.6" transform="rotate(-70 4 11.5)"/><ellipse class="lf" cx="5.2" cy="16" rx="1.3" ry="2.6" transform="rotate(-110 5.2 16)"/><ellipse class="lf" cx="18.8" cy="7" rx="1.3" ry="2.6" transform="rotate(35 18.8 7)"/><ellipse class="lf" cx="20" cy="11.5" rx="1.3" ry="2.6" transform="rotate(70 20 11.5)"/><ellipse class="lf" cx="18.8" cy="16" rx="1.3" ry="2.6" transform="rotate(110 18.8 16)"/>', weapon: '<path d="M4 4 L17 17 M20 4 L7 17 M15 19 L19 15 M5 15 L9 19"/>',
+    armour: '<path d="M12 3 L19 6 Q19 15 12 21 Q5 15 5 6 Z M12 7 V17 M8.5 10 H15.5"/>', jewel: '<path d="M5 3 Q12 12 19 3"/><path d="M12 11 L15 15 L12 20 L9 15 Z"/>', other: '<path d="M9 5 H15 L13.5 8 Q20 11 19 17 Q18 21 12 21 Q6 21 5 17 Q4 11 10.5 8 Z"/>' };
   const MK_CAT = [['all', 'All'], ['weapon', 'Weapons'], ['armour', 'Armour'], ['jewel', 'Jewellery'], ['other', 'Other']];
   function renderMarket() {
     const b = wMk.querySelector('.gwb'), v = MK.view, me = S.me; if (!S.mk || !me) return;
     if (!v) { b.innerHTML = '<p class="mk-wait">Hesper Vane opens her ledger…</p>'; return; }
     const owedN = (v.owed.gold > 0 ? 1 : 0) + v.owed.items.length;
-    const row = (l, act) => `<div class="mk-row${l.mine ? ' mine' : ''}" data-id="${l.id}"><div class="mk-c">${cellHtml(l.item)}</div>
-      <div class="mk-n"><b style="color:${RARITY[l.item.rarity || 0]?.color || '#ddd'}">${esc(l.item.name)}</b><small>${l.item.lvl ? `Level ${l.item.lvl} · ` : ''}${SLOT_NAME[l.item.slot] || (l.item.slot === 'gem' ? 'Skill gem' : l.item.slot === 'book' ? 'Skill book' : l.item.slot === 'stone' ? 'Stone' : 'Item')}${act === 'buy' ? ` · ${l.mine ? 'yours' : esc(l.who)}` : ''}</small></div>
-      <div class="mk-p">${mkGold(l.price)}</div>${act === 'buy' ? `<button class="mk-b"${l.mine || me.gold < l.price ? ' disabled' : ''}>${MK.confirm === l.id ? 'Confirm' : 'Buy'}</button>` : `<button class="mk-b down">Take down</button>`}</div>`;
-    let h = `<div class="mk-tabs">${[['board', 'Board'], ['sell', 'Sell'], ['mine', `Yours <small>${v.mine.length}/${v.max}</small>${owedN ? '<i class="mk-dot"></i>' : ''}`]].map(([k, t]) => `<button data-tab="${k}" class="${MK.tab === k ? 'on' : ''}">${t}</button>`).join('')}<span class="mk-gold">${mkGold(me.gold)}</span></div>`;
+    const DK = THEME.id === 'dark', slotName = it => SLOT_NAME[it.slot] || (it.slot === 'gem' ? 'Skill gem' : it.slot === 'book' ? 'Skill book' : it.slot === 'stone' ? 'Stone' : 'Item');
+    // a listing: the item on its cloth, its name and level, (Dark fantasy) its quality and seller in columns, the price, and Buy (Confirm), Manage (your own, on the board) or Take down
+    const row = (l, act) => { const q = itemQuality(l.item);
+      return DK ? `<div class="mk-row mk-t${l.mine ? ' mine' : ''}" data-id="${l.id}"><div class="mk-c">${cellHtml(l.item)}</div>
+      <div class="mk-n"><b style="color:${RARITY[l.item.rarity || 0]?.color || '#ddd'}">${esc(l.item.name)}</b><small>${l.item.lvl ? `Level ${l.item.lvl} · ` : ''}${slotName(l.item)}</small></div>
+      <div class="mk-q2 ${q == null ? '' : 'q-' + qualityTier(q)}">${q == null ? '–' : q + '%'}</div><div class="mk-w">${l.mine ? '<i class="mk-you">You</i>' : esc(l.who)}</div>
+      <div class="mk-p">${mkGold(l.price)}</div>${act === 'buy' ? (l.mine ? '<button class="mk-b mng">Manage listing</button>' : `<button class="mk-b${MK.confirm === l.id ? ' ask' : ''}"${me.gold < l.price ? ' disabled' : ''}>${MK.confirm === l.id ? 'Confirm' : 'Buy'}</button>`) : '<button class="mk-b down">Take down</button>'}</div>`
+      : `<div class="mk-row${l.mine ? ' mine' : ''}" data-id="${l.id}"><div class="mk-c">${cellHtml(l.item)}</div>
+      <div class="mk-n"><b style="color:${RARITY[l.item.rarity || 0]?.color || '#ddd'}">${esc(l.item.name)}</b><small>${l.item.lvl ? `Level ${l.item.lvl} · ` : ''}${slotName(l.item)}${act === 'buy' ? ` · ${l.mine ? 'yours' : esc(l.who)}` : ''}</small></div>
+      <div class="mk-p">${mkGold(l.price)}</div>${act === 'buy' ? `<button class="mk-b"${l.mine || me.gold < l.price ? ' disabled' : ''}>${MK.confirm === l.id ? 'Confirm' : 'Buy'}</button>` : `<button class="mk-b down">Take down</button>`}</div>`; };
+    const thead = DK ? '<div class="mk-th"><span>Item</span><span>Quality</span><span>Seller</span><span>Price</span><span></span></div>' : '';
+    const TABS = DK ? [['board', 'Browse'], ['sell', 'Sell'], ['mine', `My listings <small>${v.mine.length}/${v.max}</small>${owedN ? '<i class="mk-dot"></i>' : ''}`]] : [['board', 'Board'], ['sell', 'Sell'], ['mine', `Yours <small>${v.mine.length}/${v.max}</small>${owedN ? '<i class="mk-dot"></i>' : ''}`]];
+    let h = `<div class="mk-tabs">${TABS.map(([k, t]) => `<button data-tab="${k}" class="${MK.tab === k ? 'on' : ''}">${t}</button>`).join('')}<span class="mk-gold">${mkGold(me.gold)}${DK ? ' <small>Gold</small>' : ''}</span></div>`;
     if (MK.tab === 'board') {
       const q = MK.q;
-      h += `<div class="mk-f"><div class="mk-cats">${MK_CAT.map(([k, t]) => `<button data-cat="${k}" class="${q.cat === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-        <div class="mk-f2"><input class="mk-q" placeholder="Search names or sellers" value="${esc(q.q)}" maxlength="40"><select class="mk-r">${RARITY.map((R, i) => `<option value="${i}"${q.r === i ? ' selected' : ''}>${i ? R.name + ' and better' : 'Any rarity'}</option>`).join('')}</select>
+      h += `<div class="mk-f"><div class="mk-cats">${MK_CAT.map(([k, t]) => `<button data-cat="${k}" class="${q.cat === k ? 'on' : ''}">${DK ? `<svg viewBox="0 0 24 24">${MK_CAT_ICON[k]}</svg>` : ''}${t}</button>`).join('')}</div>
+        <div class="mk-f2">${DK ? '<i class="mk-mag"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="M15 15 L21 21"/></svg></i>' : ''}<input class="mk-q" placeholder="${DK ? 'Search items or sellers' : 'Search names or sellers'}" value="${esc(q.q)}" maxlength="40"><select class="mk-r">${RARITY.map((R, i) => `<option value="${i}"${q.r === i ? ' selected' : ''}>${i ? R.name + ' and better' : 'Any rarity'}</option>`).join('')}</select>
         <select class="mk-s">${[['new', 'Newest'], ['cheap', 'Cheapest'], ['dear', 'Dearest']].map(([k, t]) => `<option value="${k}"${q.sort === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div></div>
-        <div class="mk-list">${v.list.length ? v.list.map(l => row(l, 'buy')).join('') : `<p class="mk-none">${v.n ? '' : q.q || q.r || q.cat !== 'all' ? 'Nothing on the board matches.' : 'The board is empty. Be the first to sell something.'}</p>`}</div>
-        <div class="mk-pg"><button data-pg="-1"${q.pg <= 0 ? ' disabled' : ''}>‹</button><span>Page ${q.pg + 1} of ${v.pages} · ${v.n} for sale</span><button data-pg="1"${q.pg >= v.pages - 1 ? ' disabled' : ''}>›</button></div>`;
+        ${thead}<div class="mk-list">${v.list.length ? v.list.map(l => row(l, 'buy')).join('') : `<p class="mk-none">${v.n ? '' : q.q || q.r || q.cat !== 'all' ? 'Nothing on the board matches.' : 'The board is empty. Be the first to sell something.'}</p>`}</div>
+        ${DK ? `<div class="mk-pg mk-foot"><span>${v.n} listing${v.n === 1 ? '' : 's'}</span><span class="mk-pn"><button data-pg="-1"${q.pg <= 0 ? ' disabled' : ''}>‹</button>Page ${q.pg + 1} of ${v.pages}<button data-pg="1"${q.pg >= v.pages - 1 ? ' disabled' : ''}>›</button></span></div>` : `<div class="mk-pg"><button data-pg="-1"${q.pg <= 0 ? ' disabled' : ''}>‹</button><span>Page ${q.pg + 1} of ${v.pages} · ${v.n} for sale</span><button data-pg="1"${q.pg >= v.pages - 1 ? ' disabled' : ''}>›</button></div>`}`;
     } else if (MK.tab === 'sell') {
       const it = MK.sel && me.inv[MK.sel.i]?.uid === MK.sel.uid ? me.inv[MK.sel.i] : null, pr = Math.floor(+MK.price || 0);
       h += `<div class="mk-sell" data-drop="mksell">${it ? `<div class="mk-si"><div class="mk-c big" data-drop="mksell">${cellHtml(it)}</div><div><b style="color:${RARITY[it.rarity || 0]?.color}">${esc(it.name)}</b><small>${it.lvl ? `Level ${it.lvl}` : ''}${canStash(it) ? '' : ' · can\'t be sold here'}</small></div></div>
@@ -1697,7 +1713,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
         : `<p class="mk-hint" data-drop="mksell">Right-click an item in your bag, or drag it here, to sell it.<br>It waits on the board for ${v.days} days, for players in every channel, even while you're away. The gold waits for you here.</p>`}</div>`;
     } else {
       h += `<div class="mk-owed">${owedN ? `<h4>Waiting for you</h4><div class="mk-ow">${v.owed.gold ? `<span class="mk-og">${mkGold(v.owed.gold)}</span>` : ''}${v.owed.items.map((it, k) => `<div class="mk-c" data-ow="${k}">${cellHtml(it)}</div>`).join('')}</div><button class="mk-col">Collect</button>` : '<p class="mk-none">Nothing waits for you.</p>'}</div>
-        <h4 class="mk-h">On the board <small>${v.mine.length} of ${v.max}</small></h4><div class="mk-list">${v.mine.length ? v.mine.map(l => row(l, 'down')).join('') : '<p class="mk-none">You have nothing on the board.</p>'}</div>`;
+        <h4 class="mk-h">On the board <small>${v.mine.length} of ${v.max}</small></h4>${v.mine.length ? thead : ''}<div class="mk-list">${v.mine.length ? v.mine.map(l => row(l, 'down')).join('') : '<p class="mk-none">You have nothing on the board.</p>'}</div>`;
     }
     const typing = document.activeElement?.closest?.('#w-market input') ? [document.activeElement.className, document.activeElement.value, document.activeElement.selectionStart] : null;
     b.innerHTML = h;
@@ -1709,10 +1725,18 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     const qi = b.querySelector('.mk-q'); if (qi) { let tm = 0; qi.onkeydown = e => e.stopPropagation(); qi.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { MK.q = { ...MK.q, q: qi.value, pg: 0 }; browse(); }, 300); }; }
     const rs = b.querySelector('.mk-r'); if (rs) rs.onchange = () => { MK.q = { ...MK.q, r: +rs.value, pg: 0 }; browse(); };
     const ss = b.querySelector('.mk-s'); if (ss) ss.onchange = () => { MK.q = { ...MK.q, sort: ss.value, pg: 0 }; browse(); };
+    // Dark fantasy (17 Dec 2026, the user): the rarity and sort lists as the board's own dropdowns (a gold-edged button and a dark
+    // list, the chosen line marked) instead of the browser's; the real select stays hidden underneath and still does the work
+    if (DK) for (const sel of b.querySelectorAll('.mk-f2 select')) { const dd = document.createElement('div'); dd.className = 'mk-dd';
+      const cur = () => sel.options[sel.selectedIndex]?.textContent || '';
+      dd.innerHTML = `<button type="button" class="mk-ddb"><span>${esc(cur())}</span><svg viewBox="0 0 12 12"><path d="M2.5 4.5 L6 8 L9.5 4.5"/></svg></button><div class="mk-ddl">${[...sel.options].map((o, i) => `<button type="button" data-i="${i}" class="${i === sel.selectedIndex ? 'on' : ''}">${esc(o.textContent)}</button>`).join('')}</div>`;
+      sel.after(dd); sel.hidden = true;
+      dd.querySelector('.mk-ddb').onclick = () => { for (const o of b.querySelectorAll('.mk-dd.open')) if (o !== dd) o.classList.remove('open'); dd.classList.toggle('open'); };
+      dd.querySelectorAll('.mk-ddl button').forEach(o => o.onclick = () => { dd.classList.remove('open'); if (+o.dataset.i === sel.selectedIndex) return; sel.selectedIndex = +o.dataset.i; sel.dispatchEvent(new Event('change')); }); }
     const all = [...v.list, ...v.mine];
     b.querySelectorAll('.mk-row').forEach(d => { const l = all.find(x => x.id === +d.dataset.id); if (!l) return; const c = d.querySelector('.mk-c');
       c.addEventListener('pointerenter', e => showItemTip(l.item, e, 'inv')); c.addEventListener('pointermove', placeTip); c.addEventListener('pointerleave', hideTip);
-      d.querySelector('.mk-b').onclick = () => { if (l.mine) { send({ t: 'market', op: 'cancel', id: l.id }); return; }
+      d.querySelector('.mk-b').onclick = () => { if (l.mine && MK.tab === 'board') { MK.tab = 'mine'; MK.confirm = null; renderMarket(); return; } if (l.mine) { send({ t: 'market', op: 'cancel', id: l.id }); return; }
         if (MK.confirm !== l.id) { MK.confirm = l.id; renderMarket(); return; } MK.confirm = null; send({ t: 'market', op: 'buy', id: l.id, price: l.price }); }; });
     b.querySelectorAll('[data-ow]').forEach(d => { const it = v.owed.items[+d.dataset.ow]; d.addEventListener('pointerenter', e => showItemTip(it, e, 'inv')); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip); });
     const sc = b.querySelector('.mk-si .mk-c'); if (sc) { const it = me.inv[MK.sel.i]; sc.addEventListener('pointerenter', e => showItemTip(it, e, 'inv')); sc.addEventListener('pointermove', placeTip); sc.addEventListener('pointerleave', hideTip); }

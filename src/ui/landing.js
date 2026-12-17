@@ -44,6 +44,10 @@ const I = {
   arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 12h15M13 6l6 6-6 6"/></svg>',
   refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 12a8 8 0 01-14 5.3M4 12a8 8 0 0114-5.3M18 3v4h-4M6 21v-4h4"/></svg>',
   raven: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 17c-1-5 1-9 6-11 2-1 3-3 6-3 1 0 1 1 1 2l-2 1 3 1-3 1c0 3-1 6-3 8l1 5-3-2-1 3-2-3-3 2z"/></svg>',
+  user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.2-7 8-7s7 2.5 8 7z"/></svg>',
+  chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>',
+  turnL: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M20 10c-2-3-6-4-10-3-3 1-5 3-5 6M5 13l-2-3M5 13l3-2"/></svg>',
+  turnR: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 10c2-3 6-4 10-3 3 1 5 3 5 6M19 13l2-3M19 13l-3-2"/></svg>',
   bow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 3c8 3 12 9 14 18M5 3v18M5 3l3 2M5 21l3-2"/></svg>',
 };
 const CLS_ICON = { warrior: I.sword, archer: I.bow };
@@ -82,10 +86,12 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
 
   // ---- the live portrait (the same figure as in the game, src/render/preview.js); kept across renders, stopped off the page
   function portrait(c, d) {
-    if (!preview) { try { preview = createPreview(240, 330); } catch { return null; } }
-    const key = c ? c.id + ':' + (d?.savedAt || 0) : 'draft:' + draft.cls + draft.look;
-    if (key !== previewKey) { previewKey = key;
-      preview.setLook(lookId(c ? c.cls : draft.cls, c ? c.look | 0 : draft.look));
+    if (!preview) { try { preview = createPreview(270, 350, { pixelRatio: Math.min(3, devicePixelRatio * bigZ()) }); } catch { return null; } }
+    // the models finish loading after the page opens when you come back from the game (the page reloads), so the figure is
+    // built again then: before, it kept the plain stand-in body
+    const key = (ready() ? 'r:' : 'w:') + (c ? c.id + ':' + (d?.savedAt || 0) : 'draft:' + draft.cls + draft.look);
+    if (key !== previewKey) { const wasReady = previewKey?.startsWith('r:'); previewKey = key;
+      preview.setLook(lookId(c ? c.cls : draft.cls, c ? c.look | 0 : draft.look), !wasReady && ready());
       const eq = d?.equip || {}; preview.setEquip(eq.weapon?.base || (c ? (c.cls === 'archer' ? 'bow' : 'sword1') : (draft.cls === 'archer' ? 'bow' : 'sword1')), eq.offhand?.base === 'shield' || (!d && (c ? c.cls : draft.cls) === 'warrior'), ['helmet', 'body', 'gloves', 'boots'].map(k => armourCode(eq[k])), armourCode(eq.weapon), armourCode(eq.offhand)); }
     preview.start(); return preview.el;
   }
@@ -93,44 +99,47 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
 
   // ---- pieces
   const field = (id, label, type, extra = '', hint = '') => `<label class="ld-field"><span>${label}</span><div class="in"><input id="${id}" type="${type}" ${extra}>${type === 'password' ? `<button type="button" class="eye" data-eye="${id}" aria-label="Show password">${I.eye}</button>` : ''}</div>${hint ? `<small>${hint}</small>` : ''}</label>`;
-  const navPublic = (on) => `<nav class="ld-nav"><a class="ld-logo" href="#" data-go="${session ? 'dash' : 'login'}">${CREST}RAVENHOLD</a>
-    <div class="ld-links"><button data-modal="world">THE WORLD</button><button data-modal="how">HOW TO PLAY</button><button data-modal="news">NEWS</button><span class="ld-sep"></span>
-    ${on === 'login' ? '<button class="cta" data-go="register">Create account</button>' : '<button data-go="login" style="text-decoration:underline;text-underline-offset:4px">Log in</button>'}</div></nav>`;
-  const navApp = () => { const c = current(), who = guest ? 'Guest' : session?.user || ''; return `<nav class="ld-nav"><a class="ld-logo" href="#" data-go="dash">${CREST}RAVENHOLD</a>
-    <div class="ld-links" style="margin-left:0"><button data-go="dash" class="${view === 'dash' ? 'on' : ''}">Dashboard</button><button data-go="chars" class="${view === 'chars' || view === 'new' ? 'on' : ''}">Characters</button><button data-go="account" class="${view === 'account' ? 'on' : ''}">Account</button></div>
-    <div class="ld-user" id="ldUser"><span class="ld-av">${esc((c?.name || who || '?')[0].toUpperCase())}</span>${esc(who)} <span style="opacity:.6">▾</span>
-      <div class="menu">${guest ? '<button data-go="login">Log in</button><button data-go="register">Create account</button>' : '<button data-go="account">Account</button><button data-act="logout">Log out</button>'}</div></div></nav>`; };
+  // the signed-in top bar (17 Dec 2026, the user's dashboard mock-up): the Ravenhold logo (public/img/dash/logo.webp), the tabs
+  // underlined in gold, the user with a person icon on the right, and for a guest the notice under it
+  const navApp = () => { const who = guest ? 'Guest' : session?.user || ''; return `<nav class="ld-nav db-nav"><a class="db-logo" href="#" data-go="dash"><img src="/img/dash/logo.webp" alt="Ravenhold" draggable="false"></a><span class="db-div"></span>
+    <div class="db-tabs"><button data-go="dash" class="${view === 'dash' ? 'on' : ''}">Dashboard</button><button data-go="chars" class="${view === 'chars' || view === 'new' ? 'on' : ''}">Characters</button><button data-go="account" class="${view === 'account' ? 'on' : ''}">Account</button></div>
+    <div class="ld-user db-user" id="ldUser">${I.user}<span>${esc(who)}</span>${I.chev}
+      <div class="menu">${guest ? '<button data-go="login">Log in</button><button data-go="register">Create account</button>' : '<button data-go="account">Account</button><button data-act="logout">Log out</button>'}</div></div></nav>
+    ${guest ? `<div class="db-guest">${I.devices}<span>Guest progress is saved only in this browser.</span><span class="r"><a href="#" data-go="register">Create account</a><i></i><a href="#" data-go="login">Log in</a></span></div>` : ''}`; };
   const foot = () => `<footer class="ld-foot"><span>© Ravenhold. All rights reserved.</span>
-    <label style="margin-left:14px">Look: <select id="ldTheme">${themes.map(t => `<option value="${t.id}" ${t.id === themeId ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></label>
     <div class="links"><button data-modal="terms">Terms</button><button data-modal="privacy">Privacy Policy</button><button data-modal="support">Support</button></div></footer>`;
 
   // ---- the public pages
-  const pageLogin = () => `${navPublic('login')}<main class="ld-main">
-    <section class="ld-hero"><div class="copy"><h1>Your story<br>continues.</h1><p class="lede">Return to the harbour. Pick up where you left off.</p><div class="rule"></div>${onlineLine()}</div><div class="caption">Ravenhold · A harbour town at the edge of the war</div></section>
-    <section class="ld-card center"><div class="crest">${I.raven.replace('<svg', '<svg style="width:46px;height:40px"')}</div><h2>Welcome back</h2><p class="sub">Log in to your Ravenhold account.</p>
-      <form id="ldLogin" autocomplete="on" style="margin-top:22px">${field('acUser', 'Username', 'text', 'name="username" maxlength="16" autocomplete="username" required')}${field('acPass', 'Password', 'password', 'name="password" maxlength="200" autocomplete="current-password" required')}
-      <div class="ld-row"><label class="ld-check" style="margin:0"><input type="checkbox" id="acRemember" checked> Remember me</label><a href="#" data-go="reset">Forgot password?</a></div>
-      <div class="ld-err" id="acErr"></div><button class="ld-btn" type="submit" id="acGo">Log in</button></form>
-      <div class="ld-alt hr">New to Ravenhold? <a href="#" data-go="register">Create account</a></div><div class="ld-alt small"><a href="#" data-act="guest">Try as guest</a></div></section></main>${foot()}`;
-  const pageRegister = () => `${navPublic('register')}<main class="ld-main">
-    <section class="ld-hero"><div class="copy"><h1>Your legend<br>starts here.</h1><p class="lede">Explore Ravenhold. Forge your path.</p><div class="rule"></div>
-      <ul><li>${I.swords}Choose Warrior or Archer</li><li>${I.bars}Build your skills</li><li>${I.devices}Continue your journey across devices</li></ul></div><div class="caption">Ravenhold · A harbour town at the edge of the war</div></section>
-    <section class="ld-card"><h2>Create your account</h2><p class="sub">Your first step into Ravenhold.</p><div class="rule"></div>
-      <form id="ldRegister" autocomplete="on">${field('rgUser', 'Username', 'text', 'name="username" maxlength="16" autocomplete="username" required', 'This is your account name. Name your character later. 3–16 letters, numbers or _.')}
-      ${field('rgEmail', 'Email address <span style="font-weight:400;color:#b9ab93">(optional)</span>', 'email', 'name="email" maxlength="120" autocomplete="email"', 'Kept for account recovery later. Nothing is sent to it.')}
-      ${field('rgPass', 'Password', 'password', 'name="password" maxlength="200" autocomplete="new-password" required', 'Use at least 8 characters; 12 or more is better.')}${field('rgPass2', 'Confirm password', 'password', 'maxlength="200" autocomplete="new-password" required')}
-      <label class="ld-check"><input type="checkbox" id="rgTerms"> <span>I agree to the <a href="#" data-modal="terms">Terms</a> and <a href="#" data-modal="privacy">Privacy Policy</a>.</span></label>
-      <div class="ld-err" id="rgErr"></div><button class="ld-btn" type="submit" id="rgGo">Create account</button></form>
-      <div class="ld-alt hr">Already have an account? <a href="#" data-go="login">Log in.</a></div></section></main>${foot()}`;
-  const pageReset = () => `${navPublic('login')}<main class="ld-main"><section class="ld-hero"><div class="copy"><h1>Back through<br>the gate.</h1><p class="lede">Your recovery code opens it.</p><div class="rule"></div></div><div class="caption">Ravenhold · A harbour town at the edge of the war</div></section>
-    <section class="ld-card"><h2>Reset your password</h2><p class="sub">Enter your username, the recovery code you saved when you created the account, and a new password.</p><div class="rule"></div>
+  // the public pages, rebranded (17 Dec 2026, the user's mock-up "use this design for the login screen, want to do a bit of
+  // rebrand", then "Yes, match them", then the user's own art): the harbour painting with the Ravenhold logo painted into its sky
+  // (public/img/login_bg.webp), the links and the number online top right, and the leather card with brass corners
+  // on the right (login_panel.webp)
+  const lgPage = (inner, cls = '') => `<nav class="lg-nav"><button data-modal="world">The World</button><button data-modal="how">How to play</button><button data-modal="news">News</button></nav>
+    <main class="lg-main"><h1 class="lg-sr">Ravenhold: a harbour town at the edge of war</h1>
+    <section class="lg-card ${cls}">${inner}
+      <div class="lg-links"><button data-modal="terms">Terms</button><button data-modal="privacy">Privacy</button><button data-modal="support">Support</button></div></section></main>`;
+  const pageLogin = () => lgPage(`<h2 class="lg-welcome">Welcome back</h2>
+      <form id="ldLogin" autocomplete="on">${field('acUser', 'Username', 'text', 'name="username" maxlength="16" autocomplete="username" required')}${field('acPass', 'Password', 'password', 'name="password" maxlength="200" autocomplete="current-password" required')}
+      <div class="ld-row"><label class="ld-check"><input type="checkbox" id="acRemember" checked><span class="box"></span> Remember me</label><a href="#" data-go="reset">Forgot password?</a></div>
+      <div class="ld-err" id="acErr"></div><button class="lg-btn" type="submit" id="acGo">Log in</button></form>
+      <button class="lg-btn lg-guest" type="button" data-act="guest">Play as guest</button><a class="lg-new" href="#" data-go="register">Create account</a>`, 'login');
+  const pageRegister = () => lgPage(`<h2>Create your account</h2><p class="lg-sub">Your first step into Ravenhold.</p>
+      <form id="ldRegister" autocomplete="on">${field('rgUser', 'Username', 'text', 'name="username" maxlength="16" autocomplete="username" required', '3–16 letters, numbers or _. You name your character later.')}
+      ${field('rgEmail', 'Email address <em>(optional)</em>', 'email', 'name="email" maxlength="120" autocomplete="email"', 'Kept for account recovery later. Nothing is sent to it.')}
+      ${field('rgPass', 'Password', 'password', 'name="password" maxlength="200" autocomplete="new-password" required', 'At least 8 characters; 12 or more is better.')}${field('rgPass2', 'Confirm password', 'password', 'maxlength="200" autocomplete="new-password" required')}
+      <label class="ld-check lg-terms"><input type="checkbox" id="rgTerms"><span class="box"></span> <span>I agree to the <a href="#" data-modal="terms">Terms</a> and <a href="#" data-modal="privacy">Privacy Policy</a>.</span></label>
+      <div class="ld-err" id="rgErr"></div><button class="lg-btn" type="submit" id="rgGo">Create account</button></form>
+      <p class="lg-alt">Already have an account? <a href="#" data-go="login">Log in</a></p>`, 'tall');
+  const pageReset = () => lgPage(`<h2>Reset your password</h2><p class="lg-sub">Enter your username, the recovery code you saved when you made the account, and a new password.</p>
       <form id="ldReset">${field('rsUser', 'Username', 'text', 'maxlength="16" autocomplete="username" required')}${field('rsCode', 'Recovery code', 'text', 'maxlength="40" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" spellcheck="false" required')}${field('rsPass', 'New password', 'password', 'maxlength="200" autocomplete="new-password" required')}
-      <div class="ld-err" id="rsErr"></div><button class="ld-btn" type="submit">Reset password</button></form><div class="ld-alt"><a href="#" data-go="login">Back to log in</a></div></section></main>${foot()}`;
-  const pageCode = (code) => `${navPublic('login')}<main class="ld-main"><section class="ld-hero"><div class="copy"><h1>Keep this safe.</h1><p class="lede">It is the only way back in if you forget your password.</p><div class="rule"></div></div><div class="caption">Ravenhold · A harbour town at the edge of the war</div></section>
-    <section class="ld-card"><h2>Your recovery code</h2><div class="rule"></div><p class="ld-note">If you forget your password, this code is the only way back into your account. Write it down or keep it in a password manager. It won't be shown again, and it works once.</p>
-      <div class="ld-code" id="rcCode">${esc(code)}</div><div class="ld-split"><button class="ld-btn quiet" id="rcCopy" type="button">Copy</button><button class="ld-btn" style="height:44px;font-size:16px" id="rcDone" type="button">I've saved it</button></div></section></main>${foot()}`;
+      <div class="ld-err" id="rsErr"></div><button class="lg-btn" type="submit">Reset password</button></form><a class="lg-new" href="#" data-go="login">Back to log in</a>`, 'tall');
+  const pageCode = (code) => lgPage(`<h2>Your recovery code</h2><p class="lg-sub">If you forget your password, this code is the only way back into your account. Write it down or keep it in a password manager. It won't be shown again, and it works once.</p>
+      <div class="ld-code" id="rcCode">${esc(code)}</div><button class="lg-btn lg-guest" id="rcCopy" type="button">Copy</button><button class="lg-btn lg-done" id="rcDone" type="button">I've saved it</button>`, 'tall');
 
   // ---- the dashboard
+  // the dashboard (17 Dec 2026, the user's mock-up and art in public/img/dash): the harbour banner with the welcome, the live
+  // figure, the character's numbers, the Return card with the gold Play plate, and the playtime (forest) and current quest
+  // (the hooded watcher) along the bottom
   function pageDash() {
     const c = current(), d = c && summary(c), S = d?.stats || {}, who = c?.name || (guest ? 'traveller' : session?.user || 'traveller');
     const list = chars(), play = d?.play || { total: 0, days: {}, last: 0 };
@@ -138,28 +147,30 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
     const week = days.reduce((s, x) => s + (play.days?.[x.k] || 0), 0), peak = Math.max(60, ...days.map(x => play.days?.[x.k] || 0));
     const quest = questRows ? questRows(d || { level: c?.level || 1, quests: {}, qstate: {} }) : [];
     const first = quest[0];
-    return `${navApp()}<main class="ld-app">${guest ? `<div class="ld-guestbar">${I.devices.replace('<svg', '<svg width="20" height="20"')} Playing as a guest: your characters are kept in this browser only. <button data-go="register">Create account</button><button data-go="login" style="margin-left:0">Log in</button></div>` : ''}
-      <header class="ld-head"><span class="ld-tag">${guest ? 'GUEST · THIS BROWSER' : 'SIGNED IN'}</span><h1>Welcome back, ${esc(who)}</h1><p>${c ? 'Your next adventure awaits.' : 'Make your first character to begin.'}</p></header>
-      <div class="ld-grid">
-        <section class="ld-panel"><div class="ld-char"><div class="ld-portrait" id="ldPortrait">${c ? '' : `<div class="cls-icon">${I.raven}</div>`}<span class="hint">${c ? 'LIVE FIGURE' : 'NO CHARACTER YET'}</span></div>
-          <div>${c ? `<div class="name"><h2>${esc(c.name)}</h2><span class="ld-gold">${I.coin} ${d ? d.gold : '…'}</span></div>
-            <div class="ld-lvl">${CLS_ICON[c.cls] || ''} LEVEL ${d?.level ?? c.level ?? 1} ${esc((CLASSES[c.cls]?.name || c.cls).toUpperCase())}${d?.online ? ' · <span style="color:#9ac87a">IN THE WORLD NOW</span>' : ''}</div>
-            <div class="ld-bar ld-life">${I.heart}<span>Life</span><div class="track"><i style="width:100%"></i></div><b>${S.maxHp ?? '–'} / ${S.maxHp ?? '–'}</b></div>
-            <div class="ld-bar ld-mana">${I.drop}<span>Mana</span><div class="track"><i style="width:100%"></i></div><b>${S.maxMp ?? '–'} / ${S.maxMp ?? '–'}</b></div>
-            <div class="ld-bar ld-xp">${I.star}<span>XP</span><div class="track"><i style="width:${d ? Math.min(100, Math.round(100 * d.xp / Math.max(1, d.xpn))) : 0}%"></i></div><b>${d ? `${d.xp} / ${d.xpn}` : '–'}</b></div>
-            <div class="ld-tiles">${[[I.sword, 'Damage', S.dmgMin != null ? `${S.dmgMin} – ${S.dmgMax}` : '–'], [I.shield, 'Armour', S.armor ?? '–'], [I.crit, 'Critical chance', S.crit != null ? S.crit + '%' : '–'], [I.arm, 'Strength', S.str ?? '–'], [I.feather, 'Dexterity', S.dex ?? '–'], [I.book, 'Intelligence', S.int ?? '–']].map(([ic, k, v]) => `<div class="ld-tile">${ic}<div><span>${k}</span><b>${v}</b></div></div>`).join('')}</div>
-            <div class="switch"><button data-go="chars">${I.refresh.replace('<svg', '<svg width="16" height="16" style="vertical-align:-3px;margin-right:6px"')}Switch character</button></div>`
-          : `<h2 style="margin:0;font-family:'IM Fell English',serif;font-weight:normal;font-size:34px;color:#f3e6c8">No one has walked through the gate yet.</h2><p class="ld-note" style="margin-top:10px">Choose Warrior or Archer, give them a name, and enter the town. ${guest ? 'As a guest the character is kept in this browser; an account keeps them on any device.' : `An account holds up to 8 characters.`}</p><button class="ld-btn" style="max-width:300px" data-go="new">Create a character</button>`}</div></div></section>
-        <section class="ld-panel ld-return ${c ? '' : 'empty'}"><div class="pic"></div><h3>Return to Ravenhold</h3><div class="place">${I.pin} ${esc(PLACE[d?.zone] || 'Lower Town')}</div>
-          ${list.length ? `<select id="ldPick">${list.map(x => `<option value="${esc(x.id)}" ${c && x.id === c.id ? 'selected' : ''}>${esc(x.name)} · Level ${x.level || 1} ${esc(CLASSES[x.cls]?.name || '')}</option>`).join('')}</select>` : ''}
-          <button class="ld-btn play" id="ldPlay" ${busyPlay || !ready() ? 'disabled' : ''}>${I.play}${c ? 'PLAY GAME' : 'CREATE A CHARACTER'}</button><p class="under">${status?.().msg || (c ? 'Continue with your selected character.' : 'Your first step into the town.')}</p></section>
-        <section class="ld-panel"><h3>${I.hourglass}Your time in Ravenhold<small>${hasServer ? 'counted while you play' : 'needs the server'}</small></h3>
-          <div class="ld-time"><div class="kv"><span>Total playtime</span><b>${hm(play.total)}</b></div><div class="kv"><span>This week</span><b>${hm(week)}</b></div><div class="kv"><span>Last session</span><b>${hm(play.last)}</b></div>
-            <div class="ld-chart">${days.map((x, i) => `<div class="${i === 6 ? 'today' : ''}" title="${hm(play.days?.[x.k] || 0)}"><i style="height:${Math.round(100 * (play.days?.[x.k] || 0) / peak)}%"></i>${x.n}</div>`).join('')}</div></div></section>
-        <section class="ld-panel ld-quest"><div class="ribbon">${I.raven}</div><h3>${I.scroll}Current Quest</h3>
-          ${first ? `<h4>${first.title}</h4><p>${first.task}${first.count ? `<span class="qn">${first.count}</span>` : ''}</p>${first.hint ? `<p style="font-style:italic;color:#a99b84;font-size:15px;margin-top:-6px">${first.hint}</p>` : ''}` : `<h4>${c ? 'The road is open' : 'Landfall'}</h4><p>${c ? 'No quest in hand. Speak with the people of the town.' : 'Walk to the harbourmaster on the quay.'}</p>`}
-          <div class="more"><button data-modal="journal">${I.book.replace('<svg', '<svg width="18" height="18"')} Open Journal ${I.arrow}</button></div></section>
-      </div><p class="ld-tail">Your adventure, at a glance.</p></main>${foot()}`;
+    const bar = (cls, ic, k, pct, v, tip = '') => `<div class="db-bar ${cls}"${tip ? ` title="${tip}"` : ''}>${ic}<span>${k}</span><div class="track"><i style="width:${pct}%"></i></div><b>${v}</b></div>`;   // XP shows as a percentage (17 Dec 2026, the user), the exact numbers on hover
+    const tile = (ic, k, v) => `<div class="db-tile">${ic}<div><span>${k}</span><b>${v}</b></div></div>`;
+    return `${navApp()}<main class="db">
+      <header class="db-banner"><h1>${c ? `Welcome back, ${esc(who)}` : 'Welcome to Ravenhold'}</h1></header>
+      <div class="db-mid">
+        <div class="db-portrait" id="ldPortrait">${c ? `<span class="turn">${I.turnL}${I.turnR}</span>` : `<div class="cls-icon">${I.raven}</div><span class="hint">No character yet</span>`}</div>
+        <div class="db-stats">${c ? `<div class="db-name"><h2>${esc(c.name)}</h2><span class="db-gold">${I.coin}${d ? (d.gold || 0).toLocaleString('en-GB') : '…'}</span></div>
+          <div class="db-lvl">${CLS_ICON[c.cls] || ''}Level ${d?.level ?? c.level ?? 1} ${esc(CLASSES[c.cls]?.name || c.cls)}${d?.online ? ' <em>· in the world now</em>' : ''}</div>
+          ${bar('db-hp', I.heart, 'Life', 100, `${S.maxHp ?? '–'} / ${S.maxHp ?? '–'}`)}${bar('db-mp', I.drop, 'Mana', 100, `${S.maxMp ?? '–'} / ${S.maxMp ?? '–'}`)}${bar('db-xp', I.star, 'XP', d ? Math.min(100, 100 * (d.xp || 0) / Math.max(1, d.xpn)) : 0, d ? `${(Math.floor(1000 * (d.xp || 0) / Math.max(1, d.xpn)) / 10).toFixed(1)}%` : '–', d ? `${(d.xp || 0).toLocaleString('en-GB')} / ${(d.xpn || 0).toLocaleString('en-GB')} XP to the next level` : '')}
+          <div class="db-tiles">${tile(I.sword, 'Damage', S.dmgMin != null ? `${S.dmgMin} – ${S.dmgMax}` : '–')}${tile(I.shield, 'Armour', S.armor ?? '–')}${tile(I.crit, 'Crit chance', S.crit != null ? S.crit + '%' : '–')}${tile(I.arm, 'Strength', S.str ?? '–')}${tile(I.feather, 'Dexterity', S.dex ?? '–')}${tile(I.book, 'Intelligence', S.int ?? '–')}</div>
+          <div class="db-switch"><button data-go="chars">${I.refresh}Switch character</button></div>`
+          : `<h2 class="db-empty">No one has walked through the gate yet.</h2><p class="db-note">Choose Warrior or Archer, give them a name, and enter the town. ${guest ? 'As a guest the character is kept in this browser; an account keeps them on any device.' : 'An account holds up to 8 characters.'}</p>`}</div>
+        <section class="db-return"><div class="pic"></div><h3>Return to Ravenhold</h3><div class="place">${I.pin}${esc(PLACE[d?.zone] || 'Lower Town')}</div>
+          ${list.length ? `<div class="db-sel"><select id="ldPick">${list.map(x => `<option value="${esc(x.id)}" ${c && x.id === c.id ? 'selected' : ''}>${esc(x.name)} · Level ${x.level || 1} ${esc(CLASSES[x.cls]?.name || '')}</option>`).join('')}</select>${I.chev}</div>` : ''}
+          <button class="db-play" id="ldPlay" ${busyPlay || !ready() ? 'disabled' : ''}>${I.play}<span>${c ? 'Play game' : 'Create a character'}</span></button><p class="under" id="ldPlayMsg">${status?.().msg || ''}</p></section>
+      </div>
+      <div class="db-low">
+        <section class="db-time"><h3>${I.hourglass}<span>Playtime</span></h3>
+          <div class="db-tw"><div class="kv"><span>Total</span><b>${hm(play.total)}</b></div><div class="kv"><span>This week</span><b>${hm(week)}</b></div><div class="kv"><span>Last session</span><b>${hm(play.last)}</b></div>
+            <div class="db-chart" title="${hasServer ? 'Counted while you play' : 'Needs the server'}">${days.map((x, i) => `<div class="${i === 6 ? 'today' : ''}" title="${hm(play.days?.[x.k] || 0)}"><i style="height:${Math.max(4, Math.round(100 * (play.days?.[x.k] || 0) / peak))}%"></i>${x.n}</div>`).join('')}</div></div></section>
+        <section class="db-quest"><h3>${I.scroll}<span>Current quest</span></h3>
+          ${first ? `<h4>${first.title}</h4><p>${first.task}${first.count ? `<span class="qn">${first.count}</span>` : ''}</p>` : `<h4>${c ? 'The road is open' : 'Landfall'}</h4><p>${c ? 'No quest in hand. Speak with the people of the town.' : 'Walk to the harbourmaster on the quay.'}</p>`}
+          <button class="db-journal" data-modal="journal">Open journal ${I.arrow}</button></section>
+      </div></main>`;
   }
   function pageChars() {
     const list = chars(), c = current();
@@ -211,9 +222,18 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
     box.querySelectorAll('[data-modal]').forEach(a => a.onclick = e => { e.preventDefault(); modal = a.dataset.modal; renderModal(); });
   }
   // the loading status changes many times while the game loads: update just those bits, so nothing typed is lost
+  // big screens (17 Dec 2026, the user's 4K monitor): the log-in card and the dashboard were laid out for about 1680 × 945 and
+  // stayed that size, small in the middle of a large screen. Past that they grow with the window (CSS zoom, --z on #start),
+  // keeping the same proportions; never below 1, so laptops are unchanged.
+  // grows a little over half as fast as the window (17 Dec 2026, the user: everything looked too big on 4K): 1.25 at 2560 × 1440, about 1.65 at 3840 × 2160
+  const bigZ = () => Math.max(1, 1 + (Math.min(innerWidth / 1680, innerHeight / 990) - 1) * 0.55);
+  const fitBig = () => { root.style.setProperty('--z', bigZ().toFixed(3)); preview?.setPixelRatio(Math.min(3, devicePixelRatio * bigZ())); };
+  fitBig(); addEventListener('resize', fitBig); try { new ResizeObserver(fitBig).observe(document.documentElement); } catch {}
+  let figReady = false;
   function refresh() {
+    if (!figReady && ready()) { figReady = true; if (view === 'dash' || view === 'new') r(); }   // the models are in: put the real figure up
     const msg = status?.().msg || '', b = root.querySelector('#ldPlay'), n = root.querySelector('#ldNew button[type=submit]');
-    if (b) { b.disabled = busyPlay || !ready(); const u = root.querySelector('.ld-return .under'); if (u) u.textContent = msg || (current() ? 'Continue with your selected character.' : 'Your first step into the town.'); }
+    if (b) { b.disabled = busyPlay || !ready(); const u = root.querySelector('#ldPlayMsg'); if (u) u.textContent = msg; }
     if (n) { n.disabled = !ready(); const m = root.querySelector('#ldNewMsg'); if (m) m.textContent = msg; }
   }
   let online = null;
@@ -224,12 +244,13 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
       const embers = Array.from({ length: 18 }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;--dx:${(Math.random() * 80 - 40).toFixed(0)}px;animation-duration:${(7 + Math.random() * 8).toFixed(1)}s;animation-delay:-${(Math.random() * 14).toFixed(1)}s;width:${(2 + Math.random() * 2.5).toFixed(1)}px;height:${(2 + Math.random() * 2.5).toFixed(1)}px"></i>`).join('');
       root.innerHTML = `<div class="ld"><div class="ld-bg"><i class="pic"></i><i class="mist"></i><div class="embers">${embers}</div></div><div class="ld-page"></div></div><div id="ldModal"></div>`;
     }
-    root.querySelector('.ld').classList.toggle('pub', PUBLIC.has(view));
+    root.querySelector('.ld').classList.toggle('pub', PUBLIC.has(view)); root.querySelector('.ld').classList.toggle('dbp', !PUBLIC.has(view)); root.querySelector('.ld').classList.toggle('lg', PUBLIC.has(view));
     root.querySelector('.ld-page').innerHTML = page;
     renderModal();
     // the portrait canvas is kept, not rebuilt
     const slot = root.querySelector('#ldPortrait');
-    if (slot && (view === 'dash' || view === 'new')) { const c = view === 'new' ? null : current(); if (c || view === 'new') { const el = portrait(c, c ? sums.get(c.id)?.d : null); if (el) slot.prepend(el); } else stopPreview(); } else stopPreview();
+    if (slot && (view === 'dash' || view === 'new')) { const c = view === 'new' ? null : current(); if (c || view === 'new') { if (!ready()) { slot.classList.add('loading'); if (!slot.querySelector('.db-fig-load')) slot.insertAdjacentHTML('afterbegin', '<div class="db-fig-load"><i></i><span>Loading…</span></div>'); stopPreview(); }   /* the models are still loading (e.g. straight after leaving the game): a loader, not the plain stand-in body */
+      else { const el = portrait(c, c ? sums.get(c.id)?.d : null); if (el) slot.prepend(el); } } else stopPreview(); } else stopPreview();
     wire();
   }
   function wire() {
@@ -244,7 +265,6 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
     root.querySelectorAll('[data-cls]').forEach(b => b.onclick = () => { draft.cls = b.dataset.cls; localStorage.setItem('rh-cls', draft.cls); draft.name = $('ncName')?.value ?? draft.name; r(); });
     root.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { draft.look = +b.dataset.look; draft.name = $('ncName')?.value ?? draft.name; r(); });
     const user = $('ldUser'); if (user) { user.onclick = e => { if (e.target.closest('.menu')) return; user.classList.toggle('open'); }; }
-    const th = $('ldTheme'); if (th) th.onchange = () => { if (th.value !== themeId) setTheme(th.value); };
     const pick = $('ldPick'); if (pick) pick.onchange = () => { chosenChar = pick.value; r(); };
     const playBtn = $('ldPlay'); if (playBtn) playBtn.onclick = () => { if (!current()) { view = 'new'; r(); return; } play(); };
     const login = $('ldLogin'); if (login) login.onsubmit = e => { e.preventDefault(); busy(login, 'acErr', async () => {

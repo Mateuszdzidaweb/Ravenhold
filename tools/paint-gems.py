@@ -92,7 +92,9 @@ GLYPHS = {   # strokes (polylines) and rings in the 640 px frame, over the gem's
   'impale': dict(strokes=[[(252, 402), (282, 282), (302, 402)], [(302, 402), (322, 232), (342, 402)], [(342, 402), (362, 282), (392, 402)], [(242, 402), (402, 402)]]),   # three spikes
   'cataclysm': dict(strokes=[[(262, 232), (382, 232), (382, 282), (262, 282), (262, 232)], [(322, 282), (322, 342)], [(242, 402), (282, 372), (322, 402), (362, 372), (402, 402)]]),   # a maul over broken ground
 }
-COLS = { 'brutality': '#ff5a4a', 'haste': '#ffd04a', 'thrift': '#4ad8c8', 'reach': '#ffa040', 'multiply': '#b48cff', 'lingering': '#8ed048',
+# the warrior's might gems (17 Dec 2026) wear the glyphs of the set-aside stat gems whose hooks they use, in their own colours
+for _new, _old in (('savagery', 'brutality'), ('bloodthirst', 'siphon'), ('momentum', 'haste'), ('reverb', 'echo'), ('cull', 'executioner')): GLYPHS[_new] = GLYPHS[_old]
+COLS = { 'savagery': '#e0603a', 'bloodthirst': '#d8304a', 'momentum': '#f0a040', 'reverb': '#b8a0e0', 'cull': '#a82830', 'brutality': '#ff5a4a', 'haste': '#ffd04a', 'thrift': '#4ad8c8', 'reach': '#ffa040', 'multiply': '#b48cff', 'lingering': '#8ed048',
   'executioner': '#c82a3a', 'ambush': '#a8c8ff', 'siphon': '#ff6a9a', 'overcharge': '#5ad2ff', 'echo': '#c8a8ff', 'frenzy': '#ff7a2a',
   'pierce': '#e0d8c0', 'rain': '#6a9ad8', 'salvo': '#c8a868', 'chain': '#8ab4ff', 'blast': '#f06a30',
   'charge': '#bfe8ff', 'potency': '#ff9a6a', 'tempo': '#e8c870',

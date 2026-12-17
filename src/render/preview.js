@@ -6,7 +6,7 @@ import { makeCharacter } from './characters.js';
 
 export function createPreview(width = 200, height = 300, opts = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power', preserveDrawingBuffer: true }); // kept so the portrait can be copied from it
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(width, height);
+  renderer.setPixelRatio(opts.pixelRatio || Math.min(devicePixelRatio, 2)); renderer.setSize(width, height);
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
   renderer.shadowMap.enabled = false;
   const el = renderer.domElement; el.className = 'figure3d';
@@ -34,8 +34,8 @@ export function createPreview(width = 200, height = 300, opts = {}) {
   let ch = null, lookId = null, want = { wp: null, sh: false, ar: [0, 0, 0, 0] };
   let yaw = 0.35, yawT = 0.35, running = false, last = 0, raf = 0;
 
-  function setLook(id) {
-    if (!id || id === lookId) return; lookId = id;
+  function setLook(id, force = false) {   // force: build again, e.g. once the 3D models have loaded (the stand-in body was used before)
+    if (!id || (id === lookId && !force)) return; lookId = id;
     if (ch) { scene.remove(ch.root); }
     ch = makeCharacter(id); ch.holdOut?.(); scene.add(ch.root);   // the archer shows his weapon in hand here, not on his back
     ch.root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
@@ -71,6 +71,7 @@ export function createPreview(width = 200, height = 300, opts = {}) {
   }
   return {
     el, setLook, setEquip,
+    setPixelRatio(r) { if (Math.abs(renderer.getPixelRatio() - r) < 0.01) return; renderer.setPixelRatio(r); renderer.setSize(width, height); if (running && ch) renderer.render(scene, camera); },   // sharper when the page is zoomed up (big screens)
     // copy a head-and-shoulders crop of the figure into a 2D canvas (the character window's portrait)
     drawPortrait(ctx, size) {
       if (!ch) return; const W = el.width, H = el.height, v = new THREE.Vector3(0, 1.62, 0).project(camera);

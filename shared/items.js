@@ -111,9 +111,9 @@ export const AFFIXES = {
   chillEff: { label: v => `Your Chill slows ${v}% more`, r: [10, 20], g: 0.02, pct: true, cls: 'archer', w: 0.6, el: 'frost' },
   psnCap: { label: v => `+${v} to maximum Poison stacks on an enemy`, r: [1, 1], g: 0, cls: 'archer', w: 0.5, el: 'poison' },
   chains: { label: v => `Your Lightning arcs to ${v} more ${v > 1 ? 'enemies' : 'enemy'}`, r: [1, 1], g: 0, cls: 'archer', w: 0.5, el: 'lightning' },
-  // the archer's defence (17 Dec 2026): a chance to evade a creature's hit completely, as the tree's Evasion (capped at 30% in all;
-  // Sim.damage). Leather armour only: helmets, body armour, gloves and boots found by archers
-  evadeCh: { label: v => `+${v}% chance to evade a hit`, r: [4, 8], g: 0.02, pct: true, cls: 'archer', w: 0.7 },
+  // a defence for both classes (17 Dec 2026; warriors too, the user: "Evasion should also work for warrior"): a chance to evade a
+  // creature's hit completely, as the tree's Evasion (capped at 30% in all; Sim.damage). On helmets, body armour, gloves and boots
+  evadeCh: { label: v => `+${v}% chance to evade a hit`, r: [4, 8], g: 0.02, pct: true, w: 0.7 },
   // the warrior's paths (17 Dec 2026, the user: "make sure that correct item affixes matter too"): his gear follows his skill
   // tree like the archer's elements do: more damage with one path's skills, or their levels. Warrior items only (and items for
   // no class in particular), on his weapons, shields, gloves, helmets, necklaces and rings. How: Sim.damage (wayDmg), rankOf

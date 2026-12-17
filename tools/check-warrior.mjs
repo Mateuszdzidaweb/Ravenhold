@@ -103,7 +103,7 @@ for (const [s, A] of W) {
   ok(gemFits('sunder', 'single', null, 'heavy') && !gemFits('sunder', 'single', null, 'bash') && gemFits('rally', 'buff', null, 'wall') && gemFits('beacon', 'buff', null, 'warcry') && !gemFits('cluster', 'selfAoe', null, 'slam'), 'each warrior gem fits only its own skill; Beacon fits his buffs too'); }
 { const T = setup(BUL, { bash: 10, slam: 10, riposte: 10 }); const { sim, p, foes, cast, set, unset } = T; const f = foes[0];
   for (const o of foes) o.armor = 400; const a = cast('heavy', null, 1).dmg[0]; set('heavy', 'sunder'); cast('heavy', null, 1); const b = cast('heavy', null, 1, true).dmg[0];
-  ok(f.fx?.sunder?.k === 0.45 && b > a * 1.2, 'Sunder: the hit after a hit cracks the armour and lands harder', `${Math.round(a)} → ${Math.round(b)}, armour ×${(1 - f.fx?.sunder?.k).toFixed(2)}`); for (const o of foes) o.armor = 0;
+  ok(f.fx?.sunder?.k === 0.7 && b > a * 1.3, 'Sunder: the hit after a hit cracks the armour and lands harder', `${Math.round(a)} → ${Math.round(b)}, armour ×${(1 - f.fx?.sunder?.k).toFixed(2)}`); for (const o of foes) o.armor = 0;
   set('bash', 'concussion'); for (const o of foes) { o.fx = null; } cast('bash', null, 2, false, () => f.fx?.stun > 0); ok(f.fx?.stun > 1.5 && foes[1].fx?.stun > 0.5, 'Concussion: a longer stun, spread to the enemy beside', foes.map(o => (o.fx?.stun || 0).toFixed(2)).join('/'));
   set('slam', 'aftershock'); const r = cast('slam', null, 1.5); const one = skillMult('slam', 5) * 100 * 1.15 / 1.15; ok(near(r.dmg[0], one * 1.6, 0.08), 'Aftershock: a second tremor for 60% more', `${Math.round(r.dmg[0])} of ${Math.round(one)} a slam`);
   set('riposte', 'counter'); cast('riposte', null, 0.2); f.fx = null; sim.damage(p, 50, f, false, 'atk'); ok(f.fx?.stun > 0.5, 'Counter: the riposte also stuns the attacker', `${(f.fx?.stun || 0).toFixed(2)} s`); }
@@ -113,7 +113,7 @@ for (const [s, A] of W) {
   set('leap', 'shockwave'); for (const o of foes) o.fx = null; cast('leap', { x: p.x, z: p.z + 2.2 }, 1.5); ok(foes[0].fx?.stun > 0 || foes[0].fx?.stunImm > 0, 'Shockwave: the landing staggers what it hits');
   set('execute', 'headsman'); const f = foes[0]; f.hp = f.maxHp * 0.5; const h0 = f.hp; const lo = cast('execute', null, 1, true).dmg[0]; f.hp = f.maxHp; const hi = cast('execute', null, 1).dmg[0];
   ok(near(lo, hi * 2, 0.05), 'Headsman: the killing blow lands at 55% life', `${Math.round(hi)} → ${Math.round(lo)}`); p.mp = 100; p.maxMp = 9999; f.hp = 40; cast('execute', null, 1, true); ok(p.mp >= 100 + 20 - 5, 'and a kill with it gives mana back', `mana ${Math.round(p.mp)}`);
-  const d0 = p.buffs.length; set('warcry', 'rally'); cast('warcry', null, 0.2); ok(near(p.buffs.find(b => b.s === 'warcry').t, ACTIVE.warcry.dur * 1.5, 0.05), 'Rally: the buff lasts half again as long', `${p.buffs.find(b => b.s === 'warcry').t.toFixed(1)} s`); }
+  const d0 = p.buffs.length; set('warcry', 'rally'); cast('warcry', null, 0.2); ok(near(p.buffs.find(b => b.s === 'warcry').t, ACTIVE.warcry.dur * 1.7, 0.05), 'Rally III: the buff lasts 70% longer', `${p.buffs.find(b => b.s === 'warcry').t.toFixed(1)} s`); }
 { const T = setup(BUL, { charge: 10 }, [[0, 7], [0.4, 3.5], [3, 3]]); const { foes, cast, set } = T; set('charge', 'trample'); const r = cast('charge', null, 1.5);
   ok(near(r.dmg[1], r.dmg[0], 0.1) && (foes[1].fx?.stun > 0 || foes[1].fx?.stunImm > 0), 'Trample: the enemy in the way takes the full hit and is stunned', r.dmg.map(Math.round).join('/')); }
 
@@ -130,7 +130,7 @@ for (const [s, A] of W) {
   ok(a.dmg[1] === 0 && b.dmg[1] > 0, 'Long Fault: the crack runs further', a.dmg.map(Math.round).join('/') + ' → ' + b.dmg.map(Math.round).join('/')); }
 { const T = setup(QUA, { tremor: 1 }, [[0, 2], [2, 0], [-2, 1]]); const one = T.cast('tremor', null, 0.9).dmg[0], both = T.cast('tremor', null, 2).dmg[0];
   ok(near(both, one * 2.6, 0.05), 'Tremor: a slam, then the ground erupts a second later for 160%', `${Math.round(one)} → ${Math.round(both)}`);
-  T.set('tremor', 'deeptremor'); const deep = T.cast('tremor', null, 2).dmg[0]; ok(near(deep, one * (1 + 1.6 * 1.4), 0.05), 'Deep Tremor: the eruption 40% harder', `${Math.round(deep)}`);
+  T.set('tremor', 'deeptremor'); const deep = T.cast('tremor', null, 2).dmg[0]; ok(near(deep, one * (1 + 1.6 * 1.9), 0.05), 'Deep Tremor III: the eruption 90% harder', `${Math.round(deep)}`);
   const ev = T.cast('tremor', null, 2).ev; ok(ev.some(e => e.e === 'quake' && e.k === 'erupt'), 'the eruption is told to the client'); }
 { const T = setup(QUA, { tremor: 1, roar: 1 }, [[0, 2]]); const base = T.cast('tremor', null, 2.5).dmg[0]; T.cast('roar', null, 0.1); const r = T.cast('tremor', null, 2.5);
   const echo = (r.dmg[0] - base) / (base / 2.6), n = r.ev.filter(e => e.e === 'quake' && e.k === 'echo').length;
@@ -147,4 +147,16 @@ for (const [s, A] of W) {
   ok(near(all.dmg[0], hit.dmg[0] * 2, 0.06), 'and two aftershocks of half after it', `${Math.round(hit.dmg[0])} → ${Math.round(all.dmg[0])}`);
   T.set('titan', 'cataclysm'); const more = T.cast('titan', { x: f.x, z: f.z }, 5); const nq = more.ev.filter(e => e.e === 'quake').length; ok(near(more.dmg[0], hit.dmg[0] * 3.5, 0.06), 'Cataclysm: three more aftershocks', `${Math.round(more.dmg[0])}, ${nq} landings`); }
 { ok(gemFits('rally', 'buff', null, 'roar') && gemFits('magma', 'groundAoe', null, 'rift') && !gemFits('magma', 'groundAoe', null, 'titan'), 'the Earthbreaker gems fit their skills; Rally fits Bedrock Roar'); }
+// ---- the might gems (17 Dec 2026): five general gems for all his attacks, beside each skill's signature gem
+{ const might = Object.keys(GEMS).filter(k => GEMS[k].fam === 'might');
+  ok(might.length === 5 && might.every(k => gemCls(GEMS[k]) === 'warrior' && gemsFor('warrior').includes(k) && !gemsFor('archer').includes(k)), 'five might gems, found by warriors only', might.join(','));
+  const atk = W.filter(([, A]) => A.kind !== 'buff');
+  ok(atk.every(([s, A]) => gemFits('savagery', A.kind, A.el, s)) && !W.some(([s, A]) => A.kind === 'buff' && gemFits('savagery', A.kind, A.el, s)) && !gemFits('savagery', 'single', 'lightning', 'larrow'), 'a might gem fits every warrior attack, not his buffs nor an archer skill');
+  ok(!gemFits('reverb', 'leap', 'fury', 'leap') && !gemFits('reverb', 'charge', 'bulwark', 'charge') && gemFits('reverb', 'selfAoe', 'fury', 'cleave'), 'Reverberation fits neither the leap nor the charge');
+  const T = setup(FUR, { cleave: 10 }); const { p, foes, cast, set } = T;
+  const a = cast('cleave', null, 1).total; set('cleave', 'widearc', 0); set('cleave', 'savagery', 1, 1);
+  ok(p.gems.cleave?.[0]?.base === 'gem_widearc' && p.gems.cleave?.[1]?.base === 'gem_savagery', 'his second socket takes a might gem beside the signature gem');
+  const b = cast('cleave', null, 1).dmg[0]; ok(near(b, cast('cleave', null, 1).dmg[0], 0.001) && b > a / foes.length * 1.25, 'Savagery: the skill hits harder', `${Math.round(a / foes.length)} → ${Math.round(b)}`);
+  T.unset('cleave', 1); set('cleave', 'cull', 1, 1); const f = foes[0]; f.hp = f.maxHp * 0.2 + 20; const before = f.hp; foes[1].hp = foes[1].maxHp; cast('cleave', null, 1, true);
+  ok(f.hp <= 0 || f.state === 'dead', 'Cull I: a hit that leaves an enemy under 20% of its life kills it', `hp ${Math.round(before)} → ${Math.round(f.hp)}`); }
 console.log(bad ? `\n${bad} warrior check(s) FAILED` : '\nall warrior checks pass'); process.exit(bad ? 1 : 0);

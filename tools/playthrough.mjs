@@ -21,6 +21,7 @@ import { WAYSTONES, WAY, litWays } from '../shared/waystones.js';
 import { GLACIER } from '../shared/glacier.js';
 import { xpNeed } from '../shared/sim/common.js';
 import { CHEST_RULES } from '../shared/chests.js';
+import { genGem, genSocket } from '../shared/gems.js';
 
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const [CLS, EL] = arg('build', 'archer:fire').split(':'), SIDE = arg('side', 'all') !== 'none', OUT = arg('out', null), MAXH = +arg('hours', 12);
@@ -376,6 +377,11 @@ function arenaChar() {
   const pool = []; if (GEAR !== 'starter') for (let k = 0; k < 90; k++) pool.push(withSeed((CLS === 'warrior' ? 50000 : 10000) + k, () => genItem(gl, { rarity: gr(k), cls: CLS })));
   for (const [k, w] of Object.entries(W0)) AFFIXES[k].w = w;
   for (let k = 0; k < pool.length; k += 20) { p.inv = p.inv.map(() => null); pool.slice(k, k + 20).forEach((it, i) => { p.inv[i] = it; }); upgradeGear(); }
+  // --gems=larrow:cascade+pierce;rod:tether (17 Dec 2026): grade-I skill gems socketed into those skills, to see what they do to the fights
+  for (const c of arg('gems', '') ? arg('gems', '').split(';') : []) { const [s, gs] = c.split(':');
+    gs.split('+').forEach((g, k) => { p.inv = p.inv.map(() => null); sim.addToInv(p, genSocket(k + 1)); sim.handle('p1', { t: 'gem', op: 'socket', s, i: p.inv.findIndex(x => x?.base === 'socket' + (k + 1)) });
+      const it = genGem(g, 1); sim.addToInv(p, it); sim.handle('p1', { t: 'gem', op: 'set', s, i: p.inv.indexOf(it), k });
+      if (!p.gems?.[s]?.[k]) throw new Error(`gem ${g} not set on ${s}`); }); }
   const tier = POTION_TIERS.reduce((a, T, i) => p.level >= T.lvl ? i + 1 : a, 1);
   p.inv = p.inv.map(() => null); p.inv[0] = genPotion('hp_potion', 5, tier); p.inv[1] = genPotion('mp_potion', 5, tier);
   sim.recalc(p); p.hp = p.maxHp; p.mp = p.maxMp;

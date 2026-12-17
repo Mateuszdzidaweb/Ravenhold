@@ -82,6 +82,11 @@ tr.grp th { font: 700 12px var(--head); letter-spacing: 1px; text-transform: upp
 td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 td.on { color: var(--dim); font-size: 13.5px; }
 td.an .nt { display: block; font-size: 12.5px; }
+/* what an affix does for each class (17 Dec 2026): Damage / Survival / Utility, dimmed when it's no use */
+td.for { font-size: 13px; min-width: 150px; max-width: 220px; color: #d8cdb8; }
+td.for b { display: block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+td.for-d b { color: #e8865a; } td.for-s b { color: #7cbf7a; } td.for-u b { color: #8fb4d8; }
+td.for-no { color: var(--dim); opacity: .55; font-style: italic; }
 td.an.el-fire { color: var(--fire); } td.an.el-lightning { color: var(--lightning); } td.an.el-poison { color: var(--poison); } td.an.el-frost { color: var(--frost); }
 tbody tr:not(.grp):hover td { background: #ffffff05; }
 .pots { display: inline-flex; gap: 0; vertical-align: middle; } .pots img { width: 30px; height: 30px; }

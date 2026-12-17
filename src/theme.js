@@ -1,5 +1,5 @@
 // Visual themes. Same town, rules and netcode; only presentation changes.
-// Pick on the start screen, or with ?theme=classic | ?theme=dark
+// Players get Dark fantasy; ?theme=classic | ?theme=fantasy opens the others for testing
 const C = h => h;
 
 export const THEMES = {
@@ -67,7 +67,10 @@ export const THEMES = {
 };
 
 const q = new URLSearchParams(location.search).get('theme');
-let id = q || (() => { try { return localStorage.getItem('rh-theme'); } catch { return null; } })() || 'dark';
+// Dark fantasy only for players (17 Dec 2026, the user: "remove the look dropdown as we only keep the dark fantasy, make it
+// default"): a look picked earlier in this browser is forgotten; ?theme= still opens the others for testing
+let id = q || 'dark';
+try { localStorage.removeItem('rh-theme'); } catch {}
 if (!THEMES[id]) id = 'dark';
 export const THEME = THEMES[id];
 export function setTheme(next) { try { localStorage.setItem('rh-theme', next); } catch {} const u = new URL(location.href); u.searchParams.delete('theme'); location.href = u.toString(); }

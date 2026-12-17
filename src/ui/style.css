@@ -562,6 +562,7 @@ body.help-open .world-dark .help, .world-dark body.help-open .help { display: bl
 #worldmap .wm-f.on { color: #f0e2bc; border-color: #b8944e; opacity: 1; box-shadow: inset 0 1px 0 #ffffff18, 0 0 0 1px #000; }
 #worldmap .wm-f:hover { border-color: #e0c070; }
 #worldmap .wm-f svg { flex: none; }
+#worldmap .wm-nm { font: 700 13px Cinzel, Georgia, serif; font-style: normal; color: #f3e6c4; letter-spacing: 0.5px; }
 #worldmap .wm-qd { width: 11px; height: 11px; background: linear-gradient(135deg, #ffe08a, #e0a020); transform: rotate(45deg); border: 1px solid #3a2400; }
 #worldmap .wm-chev { margin-left: 2px; opacity: .8; }
 #worldmap .wm-x { width: 36px; height: 36px; margin-left: 4px; background: #1a140d; border: 1px solid #b8944e; color: #e8d29a; font-size: 18px; cursor: pointer; }
@@ -1974,3 +1975,70 @@ body:not(.chat-open) #chatto { display: none !important; }
 .theme-dark #quest .qt.side, .world-dark #quest .qt.side { color: #cfd5dc; }
 /* a story mission's turn-in: where the story goes next (15 Dec 2026) */
 .dlg-next { margin: 10px 0 0; color: #d9c08a; font-style: italic; } .dlg-next b { color: #f0c860; font-style: normal; }
+/* the market board, Dark fantasy (17 Dec 2026, the user's mockup and banner art, public/img/shop/market_banner.webp): the title over
+   the banner, tabs underlined, categories with little pictures, a table of listings (item on its red cloth, quality, seller, price) */
+.gwin.left.mkw.mk-dark { width: 800px; border: 1px solid #8a6a3a; box-shadow: 0 0 0 1px #000, 0 0 0 4px #1a130b, 0 0 0 5px #5a4424, 0 18px 50px #000c; background: linear-gradient(#15110c, #0c0a07); }
+.world-dark .gwin.mk-dark .gwh, .mk-dark .gwh { height: 134px; justify-content: center; position: relative; padding: 0 64px; background: #0c0906 url(/img/shop/market_banner.webp) center 46% / cover no-repeat; border-bottom: 1px solid #7a6040; box-shadow: inset 0 -34px 34px -24px #000d; }
+.mk-dark .gwh > span { display: flex; justify-content: center; flex: 1; }
+.mk-dark .gwh .ttl { display: flex; flex-direction: column; align-items: center; padding: 6px 34px 8px; background: radial-gradient(ellipse 62% 70% at 50% 50%, #000a, transparent 74%); }
+.mk-dark .gwh .ttl b { font: 700 36px 'Cinzel', serif; letter-spacing: 2px; color: #ecd6a4; text-shadow: 0 2px 8px #000, 0 0 18px #000; }
+.mk-dark .gwh .orn { display: block; width: 300px; height: 12px; margin-top: 4px; background: linear-gradient(90deg, transparent, #b8924e 30%, #b8924e 70%, transparent) center / 100% 1px no-repeat; position: relative; }
+.mk-dark .gwh .orn::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; border: 1.5px solid #d8b46a; background: #1a130b; transform: translate(-50%, -50%) rotate(45deg); }
+.mk-dark .gwh .gx { position: absolute; right: 14px; top: 14px; transform: none; width: 36px; height: 36px; border: 1px solid #a8844a; border-radius: 2px; background: #0c0a08cc; color: #e8dcc0; font-size: 20px; line-height: 32px; }
+.mkw.mk-dark .gwb { padding: 0 0 6px; }
+.mk-dark .mk-tabs { gap: 0; padding: 0 22px; border-bottom: 1px solid #4a3c26; background: linear-gradient(#1a150e, #100d09); }
+.mk-dark .mk-tabs button { background: none; border: 0; border-left: 1px solid #4a3c26; padding: 14px 26px 12px; font: 500 19px 'Cinzel', serif; color: #e8dcc0; }
+.mk-dark .mk-tabs button:first-child { border-left: 0; padding-left: 14px; }
+.mk-dark .mk-tabs button.on { background: none; color: #e8b860; }
+.mk-dark .mk-tabs button.on::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 3px; background: linear-gradient(90deg, transparent, #e8b860 15%, #e8b860 85%, transparent); box-shadow: 0 0 8px #e8b86088; }
+.mk-dark .mk-tabs button:first-child.on::after { left: 4px; }
+.mk-dark .mk-tabs small { margin-left: 6px; font: 15px var(--font); color: #a89a7e; }
+.mk-dark .mk-gold { font: 500 20px 'Cinzel', serif; color: #f0e2bc; } .mk-dark .mk-gold small { color: #e8dcc0; font: 500 18px 'Cinzel', serif; }
+.mk-dark .mk-gold .gold-ic svg, .mk-dark .mk-gold .gold-ic img { width: 24px; height: 24px; vertical-align: -5px; margin-right: 8px; }
+.mk-dark .mk-f { padding: 12px 18px 4px; }
+.mk-dark .mk-cats { gap: 0; padding-bottom: 10px; border-bottom: 1px solid #2e2618; }
+.mk-dark .mk-cats button { display: flex; align-items: center; gap: 9px; padding: 7px 20px; background: none; border: 1px solid transparent; border-radius: 3px; font: 17px var(--font); color: #e8dcc0; position: relative; }
+.mk-dark .mk-cats button + button::before { content: ''; position: absolute; left: -1px; top: 8px; bottom: 8px; width: 1px; background: #3e3222; }
+.mk-dark .mk-cats button.on { border-color: #c8a25a; background: linear-gradient(#4a3418, #2a1d0e); color: #fff0c8; box-shadow: inset 0 0 10px #0008; }
+.mk-dark .mk-cats svg .lf { fill: #d8b46a; stroke: none; }
+.mk-dark .mk-cats svg { width: 22px; height: 22px; fill: none; stroke: #d8b46a; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.mk-dark .mk-f2 { position: relative; gap: 12px; margin-top: 12px; }
+.mk-dark .mk-mag { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; pointer-events: none; }
+.mk-dark .mk-mag svg { width: 20px; height: 20px; fill: none; stroke: #a89a7e; stroke-width: 2; stroke-linecap: round; }
+.mk-dark input, .mk-dark select { height: 38px; padding: 0 12px; background: #0b0907; border: 1px solid #6a5430; border-radius: 3px; color: #e8dcc0; font: 16px var(--font); }
+.mk-dark .mk-f2 .mk-q { padding-left: 40px; }
+.mk-dark .mk-f2 select { width: 170px; flex: none; cursor: pointer; }
+.mk-dark .mk-th, .mk-dark .mk-row.mk-t { display: grid; grid-template-columns: 66px minmax(0, 1fr) 80px 110px 112px 150px; align-items: center; gap: 0; }
+.mk-dark .mk-th { margin: 12px 18px 0; padding: 9px 14px; background: #1c1710; border: 1px solid #2e2618; font: 500 13px 'Cinzel', serif; letter-spacing: 1.5px; text-transform: uppercase; color: #c8bca4; }
+.mk-dark .mk-th span:first-child { grid-column: span 2; } .mk-dark .mk-th span { text-align: center; } .mk-dark .mk-th span:first-child { text-align: left; }
+.mk-dark .mk-list { padding: 0 18px; max-height: 300px; }
+.mk-dark .mk-row.mk-t { padding: 10px 14px; border: 1px solid #2a2216; border-top: 0; background: linear-gradient(#14110c, #0f0c09); }
+.mk-dark .mk-row.mk-t:hover { background: linear-gradient(#1e1810, #15110c); } .mk-dark .mk-row.mk-t.mine { background: linear-gradient(#141710, #0f110b); }
+.mk-dark .mk-t .mk-c { width: 60px; height: 60px; border: 1px solid #6a5430; border-radius: 3px; background: radial-gradient(circle at 50% 40%, #5a1622, #2a0a10 75%); box-shadow: inset 0 0 12px #000a; }
+.mk-dark .mk-t .mk-n { padding-left: 14px; } .mk-dark .mk-t .mk-n b { font: 400 21px 'IM Fell English', serif; } .mk-dark .mk-t .mk-n small { font-size: 15px; color: #a89a7e; }
+.mk-dark .mk-t .mk-q2, .mk-dark .mk-t .mk-w, .mk-dark .mk-t .mk-p { align-self: stretch; display: flex; align-items: center; justify-content: center; border-left: 1px solid #2e2618; font-size: 17px; }
+.mk-dark .mk-t .mk-c .iq { display: none; }   /* (the quality has its own column) */ .mk-dark .mk-t .mk-w { color: #d8ccb0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px; }
+.mk-dark .mk-you { font-style: normal; padding: 3px 16px; border: 1px solid #7aa25a; border-radius: 4px; background: linear-gradient(#3a5a24, #22380f); color: #e8f4d0; font-size: 15px; }
+.mk-dark .mk-t .mk-p { color: #f4e4bc; font: 500 18px 'Cinzel', serif; } .mk-dark .mk-t .mk-p .gold-ic svg, .mk-dark .mk-t .mk-p .gold-ic img { width: 20px; height: 20px; vertical-align: -4px; margin-right: 7px; }
+.mk-dark .mk-t .mk-b { margin-left: 12px; padding: 8px 10px; border: 1px solid #c8a25a; border-radius: 4px; background: linear-gradient(#4a3418, #24180a); box-shadow: inset 0 0 0 2px #120c06, inset 0 0 0 3px #6a5430; color: #f0e2bc; font: 16px var(--font); white-space: nowrap; }
+.mk-dark .mk-t .mk-b.ask { border-color: #e8b860; color: #fff0c8; background: linear-gradient(#6a4a1a, #3a260c); }
+.mk-dark .mk-t .mk-b.down { border-color: #8a5a40; }
+.mk-dark .mk-foot { justify-content: space-between; margin: 10px 18px 0; padding: 10px 6px 2px; border-top: 1px solid #4a3c26; color: #e8dcc0; font-size: 16px; position: relative; }
+.mk-dark .mk-foot::before { content: ''; position: absolute; left: 50%; top: -5px; width: 8px; height: 8px; border: 1.5px solid #b8924e; background: #0c0a07; transform: rotate(45deg); }
+.mk-dark .mk-pn { display: flex; align-items: center; gap: 10px; } .mk-dark .mk-pn button { padding: 1px 10px; }
+.mk-dark h4 { font-size: 17px; } .mk-dark .mk-owed, .mk-dark .mk-sell { margin: 12px 18px; } .mk-dark .mk-h { margin: 14px 18px 0; }
+/* the market board's close cross and dropdowns (17 Dec 2026, the user: "this x does not look right", "the dropdown so it fits to the design") */
+.mk-dark .gwh .gx { display: grid; place-items: center; padding: 0; line-height: 1; }
+.mk-dark .gwh .gx svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; pointer-events: none; }
+.mk-dark .gwh .gx:hover { border-color: #e8b860; color: #fff0c8; }
+.mk-dark .mk-dd { position: relative; width: 170px; flex: none; }
+.mk-dark .mk-ddb { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 38px; padding: 0 12px 0 14px; border: 1px solid #6a5430; border-radius: 3px; background: linear-gradient(#17130d, #0b0907); color: #e8dcc0; font: 16px var(--font); cursor: pointer; }
+.mk-dark .mk-ddb:hover, .mk-dark .mk-dd.open .mk-ddb { border-color: #c8a25a; }
+.mk-dark .mk-ddb svg { width: 12px; height: 12px; fill: none; stroke: #d8b46a; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.mk-dark .mk-dd.open .mk-ddb svg { transform: rotate(180deg); }
+.mk-dark .mk-ddl { display: none; position: absolute; z-index: 5; left: 0; min-width: 100%; white-space: nowrap; top: calc(100% + 4px); padding: 4px; border: 1px solid #c8a25a; border-radius: 3px; background: linear-gradient(#1a150e, #0e0b08); box-shadow: 0 0 0 1px #000, 0 10px 24px #000c; }
+.mk-dark .mk-dd.open .mk-ddl { display: block; }
+.mk-dark .mk-ddl button { display: block; width: 100%; padding: 7px 10px 7px 24px; border: 0; border-radius: 2px; background: none; color: #e8dcc0; font: 16px var(--font); text-align: left; cursor: pointer; position: relative; }
+.mk-dark .mk-ddl button:hover { background: #3a2a14; color: #fff0c8; }
+.mk-dark .mk-ddl button.on { color: #e8b860; }
+.mk-dark .mk-ddl button.on::before { content: ''; position: absolute; left: 9px; top: 50%; width: 6px; height: 6px; border: 1.2px solid #e8b860; transform: translateY(-50%) rotate(45deg); }

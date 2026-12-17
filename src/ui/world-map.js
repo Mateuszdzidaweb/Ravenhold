@@ -1,7 +1,7 @@
 // The world map (M): a painted map of the current location with live markers on top.
 // The art is painted once from shared/world.js and what the 3D build put where (MAP_MARKS, src/render/world.js: since 14 Dec
 // 2026 every tree, bush, rock and ruin on the map is one that's really there), so it always matches the playable area; the names, creatures, quest givers, quest targets, traders, players and you are drawn live.
-// Creatures are not shown (the region names say what lives where). Filters (quests, traders), zoom (wheel, +/-), drag to pan, click to travel.
+// Creatures are not shown (the region names say what lives where). Filters (quests, traders, names), zoom (wheel, +/-), drag to pan, click to travel.
 import { CAVE, DUNGEONS, GLACIER } from '../../shared/dungeon.js';
 import { drawDungeon, insideDungeon, inPoly } from '../../shared/dshape.js';
 import { inWater, waterRim, streamPath, ZONES, BUILDINGS, WALLS, TOWERS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, REGIONS, ENEMY_SPAWNS, VENDORS, questTargets, STASH, HOME_PROPS, MARKET_PROPS, FARM_PROPS, DECOR } from '../../shared/world.js';
@@ -370,9 +370,32 @@ const ARTS = {};
 export function zoneArt(z) {
   if (ARTS[z]) return ARTS[z];
   const b = ZONES[z].bounds, c = document.createElement('canvas'); c.width = Math.round((b.maxX - b.minX) * ART); c.height = Math.round((b.maxZ - b.minZ) * ART);
-  (z === 'town' ? paintTown : DUNGEONS[z] ? (c2, b2) => paintCave(c2, b2, DUNGEONS[z]) : paintRoom)(c, b, z); return (ARTS[z] = c);
+  (z === 'town' ? paintTown : DUNGEONS[z] ? (c2, b2) => paintCave(c2, b2, DUNGEONS[z]) : paintRoom)(c, b, z);
+  if (THEME.id === 'dark' && PAINTED[z]) {   // the drawn map shows until the painting is in, then the painting replaces it on the same canvas
+    const img = new Image(); img.onload = () => { try { overPainting(c, img, b); } finally { ART_DONE[z] = true; } }; img.onerror = () => { ART_DONE[z] = true; }; img.src = PAINTED[z];
+  } else ART_DONE[z] = true;
+  return (ARTS[z] = c);
 }
-export const zoneArtReady = z => !!ARTS[z];
+export const zoneArtReady = z => !!ARTS[z] && !!ART_DONE[z];   // (the minimap waits for the painting, so it scales down the final picture)
+// The user's painted town map (17 Dec 2026, public/img/map/town.webp, their second version, 1273 × 1236): a painted-over copy of the drawn map above,
+// so its walls, roads, ponds and fields sit where the drawn ones do, and it covers the zone's bounds exactly. Dark fantasy only.
+// The painting turned the Hollow Deep's cave mouth into a pond and left out the glacier's ice gate, so every dungeon door is
+// cut back in from the drawn map with a soft edge (and stays right if a door moves in /editor). Everything live (names,
+// quest markers, traders, players, you, portals) is drawn over it as before. If the town's layout changes a lot in /editor,
+// the painting no longer matches and needs painting again.
+const PAINTED = { town: '/img/map/town.webp' }, ART_DONE = {};
+function overPainting(c, img, b) {
+  const drawn = document.createElement('canvas'); drawn.width = c.width; drawn.height = c.height; drawn.getContext('2d').drawImage(c, 0, 0);
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
+  const cut = (wx, wz, r) => {   // the drawn map inside a circle of r metres, fading out over its outer half
+    const R = r * ART, cx = (wx - b.minX) * ART, cz = (wz - b.minZ) * ART, t = document.createElement('canvas'); t.width = t.height = Math.ceil(R * 2);
+    const y = t.getContext('2d'); y.drawImage(drawn, cx - R, cz - R, R * 2, R * 2, 0, 0, R * 2, R * 2);
+    const g = y.createRadialGradient(R, R, R * 0.5, R, R, R); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    y.globalCompositeOperation = 'destination-in'; y.fillStyle = g; y.fillRect(0, 0, R * 2, R * 2); x.drawImage(t, cx - R, cz - R);
+  };
+  cut(CAVE.mouth.x, CAVE.mouth.z, 11); cut(GLACIER.mouth.x, GLACIER.mouth.z, 10);
+  for (const D of Object.values(DUNGEONS)) if (D !== CAVE && D !== GLACIER) cut(D.mouth.x, D.mouth.z, 5.5);
+}
 // past the town zone's edges (9 Dec 2026, the user: rocks and mountains round the map): the ridges (src/render/ridges.js, the same
 // heights) painted as shaded rock with grass on their gentle slopes, the sea to the west; drawn under the zone's picture by the
 // world map and the minimap so the map no longer ends in black. 2 px per metre, smoothed when drawn; Dark fantasy's town only
@@ -394,6 +417,7 @@ export function zoneBorder(z) {
   x.putImageData(im, 0, 0);
   return (BORDER = c);
 }
+const TRADES = { gear: 'Trader · weapons and armour', potions: 'Trader · potions', gems: 'Trader · swaps three skill gems for a new one', books: 'Trader · skill books', market: 'The Exchange · buy and sell with other players' };
 export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, onTravel, portals, onPing, party, pings }) {
   const el = document.createElement('div'); el.id = 'worldmap';
   el.innerHTML = `<div class="wm-frame">
@@ -402,6 +426,7 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
       <div class="wm-tools">
         <button class="wm-f on" data-f="quests"><i class="wm-qd"></i>Quests</button>
         <button class="wm-f on" data-f="traders">${iconSvg('bag', '#4ec8b0')}Traders</button>
+        <button class="wm-f on" data-f="names" title="Show or hide the names of places"><i class="wm-nm">Aa</i>Names</button>
         <button class="wm-x" title="Close (M or Esc)">✕</button>
       </div>
     </div>
@@ -424,7 +449,7 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
     </div></div>`;
   document.body.appendChild(el);
   const $ = s => el.querySelector(s), view = $('.wm-view'), cv = $('canvas'), x = cv.getContext('2d');
-  const S = { open: false, zoom: 0, cx: 0, cz: 0, art: {}, hover: null, drag: null, filter: { quests: true, traders: true }, t: 0, dpr: 1, scale: 1 };
+  const S = { open: false, zoom: 0, cx: 0, cz: 0, art: {}, hover: null, drag: null, filter: { quests: true, traders: true, names: true }, t: 0, dpr: 1, scale: 1 };
   try { Object.assign(S.filter, JSON.parse(localStorage.getItem('rh-map-filter') || '{}')); } catch {}
   const saveF = () => { try { localStorage.setItem('rh-map-filter', JSON.stringify(S.filter)); } catch {} };
   const art = zoneArt;
@@ -461,7 +486,7 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
     syncFilters(); draw();
   }
   function syncFilters() {
-    el.querySelectorAll('.wm-f[data-f="quests"], .wm-f[data-f="traders"]').forEach(b => b.classList.toggle('on', !!S.filter[b.dataset.f]));
+    el.querySelectorAll('.wm-f[data-f="quests"], .wm-f[data-f="traders"], .wm-f[data-f="names"]').forEach(b => b.classList.toggle('on', !!S.filter[b.dataset.f]));
   }
 
   // ---- live drawing
@@ -529,18 +554,50 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
       x.beginPath(); x.arc(X, Y, r, 0, 7); x.strokeStyle = `rgba(255,192,64,${0.9 - ((a * 20) % 22) / 24})`; x.lineWidth = 3 * d; x.stroke();
       x.beginPath(); x.arc(X, Y, 6 * d, 0, 7); x.fillStyle = '#ffc040'; x.fill(); x.strokeStyle = '#2a1600'; x.lineWidth = 2 * d; x.stroke();
       if (!P.own && P.name) onTop.push(() => { x.font = `600 ${12 * d}px 'Alegreya Sans', sans-serif`; x.textAlign = 'center'; x.textBaseline = 'top'; x.lineWidth = 3.5 * d; x.strokeStyle = 'rgba(20,10,0,0.9)'; x.strokeText(P.name, X, Y + 9 * d); x.fillStyle = '#ffd77a'; x.fillText(P.name, X, Y + 9 * d); }); }
-    // region names, over the creatures so they stay readable
+    // what's under the pointer (17 Dec 2026, the user: hovering a trader or a dungeon door should say what it is): every marker
+    // that means something leaves a spot here; the nearest one under the pointer gets a tooltip, drawn last
+    const hits = [], hit = (wx, wz, r, title, sub) => { const [X, Y] = W2S(wx, wz); hits.push({ X, Y, r: r * d, title, sub }); };
     if (z === 'town') {
+      const dlv = D => D === CAVE || !(D.minLevel > 1) ? 'Dungeon · scales to your level' : `Dungeon · level ${D.minLevel}+`;
+      if (S.filter.traders) for (const v0 of VENDORS) { if (v0.kind === 'board' || (v0.zone && v0.zone !== 'town' && v0.kind !== 'market')) continue; const v = v0.kind === 'market' ? PORTALS.find(p => p.id === 'market-in') : v0; hit(v.x, v.z, 12, v0.name, TRADES[v0.kind] || 'Trader'); }
+      if (S.filter.quests) for (const [id, n] of Object.entries(QUEST_NPCS)) { const qs = npcQuests(qp, id), has = qs.some(q => q.kind === 'offer'), ready = qs.some(q => q.kind === 'ready'); if (has || ready) hit(n.x, n.z, 11, n.name, ready ? 'A quest to hand in' : 'Has a quest for you'); }
+      const lit = litWays(qp); for (const Wy of WAYSTONES) hit(Wy.x, Wy.z, 12, `${Wy.name} waystone`, lit.includes(Wy) ? 'Lit · travel here from any lit waystone' : 'Not lit yet · touch it to light it');
+      if (hasHome(qp)) { const H = HOME_DOOR(), O = HOME_OUT(); hit(H.x + O[0] * 1.2, H.z + O[1] * 1.2, 13, 'Your house', 'Your stash is inside'); }
+      for (const D of Object.values(DUNGEONS)) hit(D.mouth.x, D.mouth.z, 14, D.name, dlv(D));
+    }
+    if (z === 'home') hit(STASH.x, STASH.z, 13, 'Your stash', 'Items kept here are safe');
+    for (const p of PORTALS) if (p.zone === z && p.id !== 'home-in' && !(DUNGEONS[p.to])) hit(p.x, p.z, 9, p.to === 'town' ? 'Way out' : zoneTitle(p.to).split(/\s+[—-]\s+/)[0], p.to === 'town' ? 'Back to Ravenhold' : 'Door · click to walk there');
+    for (const t of portals?.() || []) { const [owner, , zn, px, pz] = t; if (zn === z) hit(px, pz, 11, owner === myId() ? 'Your town portal' : 'A town portal', owner === myId() ? 'Step in to travel' : 'Opened by another player'); }
+    // region names, over the creatures so they stay readable; the Names button hides them all (17 Dec 2026, the user), for a clean look at the painting
+    if (z === 'town' && S.filter.names) {
       x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
       const fs = Math.max(11, Math.min(22, k / d * 2.5 * Math.sqrt(ZOOMS[S.zoom]) )) * d;
       const text = (s, X, Y, size, col, weight = 700, font = 'Cinzel') => { x.font = `${weight} ${size}px ${font}, Georgia, serif`; x.lineWidth = Math.max(3, size / 3.4); x.strokeStyle = 'rgba(12,8,4,0.92)'; x.strokeText(s, X, Y); x.fillStyle = col; x.fillText(s, X, Y); };
-      for (const r of REGIONS) { const [X, Y] = W2S(r.x + (r.lx || 0), r.z + (r.lz || 0) - 4); text(r.name, X, Y - fs * 0.5, fs, '#f3e6c4'); text(`${WHAT[r.kind].toUpperCase()}${lvText(r) ? ' · ' + lvText(r).toUpperCase() : ''}`, X, Y + fs * 0.62, fs * 0.6, '#e2d2a8', 500); }
-      { const [X, Y] = W2S(0, -26.5); text('Ravenhold', X, Y, fs * 1.15, '#f6e8c4'); }
-      if (hasHome(questPlayer())) { const H = HOME_DOOR(), O = HOME_OUT(), [X, Y] = W2S(H.x - O[0] * 4.4, H.z - O[1] * 4.4); text('Your House', X, Y, fs * 0.72, '#f0d08a'); text('STASH', X, Y + fs * 0.6, fs * 0.5, '#e2d2a8', 500); }
-      { const [X, Y] = W2S(-4, -20.3); text('The Exchange', X, Y, fs * 0.6, '#f0d08a'); }   // (15 Dec 2026: the market board inside)
-      { const [X, Y] = W2S(CAVE.mouth.x, CAVE.mouth.z - 5); text(CAVE.name, X, Y - fs * 0.5, fs, '#f3c8a4'); text('DUNGEON · YOUR LEVEL', X, Y + fs * 0.62, fs * 0.6, '#e2b890', 500); }
-      for (const D of Object.values(DUNGEONS)) if (D !== CAVE && D !== GLACIER) { const [X, Y] = W2S(D.mouth.x, D.mouth.z - 5), ice = D.theme === 'ice'; text(D.name, X, Y - fs * 0.5, fs, ice ? '#c8e4f8' : '#f3c8a4'); text(D.minLevel > 1 ? `DUNGEON · LEVEL ${D.minLevel}+` : 'DUNGEON · YOUR LEVEL', X, Y + fs * 0.62, fs * 0.6, ice ? '#a8cce8' : '#e2b890', 500); }
-      { const [X, Y] = W2S(GLACIER.mouth.x - 6, GLACIER.mouth.z - 6); text(GLACIER.name, X, Y - fs * 0.5, fs, '#c8e4f8'); text(`DUNGEON · LEVEL ${GLACIER.minLevel}+`, X, Y + fs * 0.62, fs * 0.6, '#a8cce8', 500); }
+      // every name finds a free spot near its place and stays inside the map (17 Dec 2026, the user: names overlapped, e.g. Blighted
+      // Hollow over The Black Mire, and ran off the map's right edge): tried where it belongs, then just above, below, right, left and
+      // the corners; failing that the name alone without its second line; failing that it is left out at this zoom (zoom in to see it)
+      const boxes = [], [bx0, by0] = W2S(b.minX, b.minZ), [bx1, by1] = W2S(b.maxX, b.maxZ);
+      const L0 = bx0 + 4 * d, R0 = bx1 - 4 * d, T0 = by0 + 4 * d, B0 = by1 - 4 * d;   // the map's own edges, not the window's (a place scrolled out of view keeps its name by it)
+      const widthOf = (s, size, weight) => { x.font = `${weight} ${size}px Cinzel, Georgia, serif`; return x.measureText(s).width; };
+      const fit = (name, sub, X, Y, size, col, subCol) => {
+        const w = Math.max(widthOf(name, size, 700), sub ? widthOf(sub, size * 0.6, 500) : 0) + size * 0.4, h = sub ? size * 2.05 : size * 1.2, top = sub ? -size * 1.08 : -size * 0.6;
+        for (const [dx, dy] of [[0, 0], [0, -0.8], [0, 0.8], [0.55, 0], [-0.55, 0], [0.5, -0.8], [-0.5, -0.8], [0.5, 0.8], [-0.5, 0.8], [0, -1.6], [0, 1.6]]) {
+          const cx = Math.max(L0 + w / 2, Math.min(R0 - w / 2, X + dx * w)), cy = Math.max(T0 - top, Math.min(B0 - top - h, Y + dy * h));
+          const bx = { l: cx - w / 2, r: cx + w / 2, t: cy + top, b: cy + top + h };
+          if (boxes.some(o => bx.l < o.r && bx.r > o.l && bx.t < o.b && bx.b > o.t)) continue;
+          boxes.push(bx); if (sub) { text(name, cx, cy - size * 0.5, size, col); text(sub, cx, cy + size * 0.62, size * 0.6, subCol, 500); } else text(name, cx, cy, size, col); return true;
+        }
+        return false;
+      };
+      const label = (name, sub, X, Y, size, col, subCol) => fit(name, sub, X, Y, size, col, subCol) || (sub && fit(name, null, X, Y - size * 0.5, size, col));
+      { const [X, Y] = W2S(0, -26.5); label('Ravenhold', null, X, Y, fs * 1.15, '#f6e8c4'); }
+      if (hasHome(questPlayer())) { const H = HOME_DOOR(), O = HOME_OUT(), [X, Y] = W2S(H.x - O[0] * 4.4, H.z - O[1] * 4.4); label('Your House', 'STASH', X, Y + fs * 0.45, fs * 0.72, '#f0d08a', '#e2d2a8'); }
+      { const [X, Y] = W2S(-4, -20.3); label('The Exchange', null, X, Y, fs * 0.6, '#f0d08a'); }   // (15 Dec 2026: the market board inside)
+      { const [X, Y] = W2S(CAVE.mouth.x, CAVE.mouth.z - 5); label(CAVE.name, 'DUNGEON · YOUR LEVEL', X, Y, fs, '#f3c8a4', '#e2b890'); }
+      for (const D of Object.values(DUNGEONS)) if (D !== CAVE && D !== GLACIER) { const [X, Y] = W2S(D.mouth.x, D.mouth.z - 5), ice = D.theme === 'ice'; label(D.name, D.minLevel > 1 ? `DUNGEON · LEVEL ${D.minLevel}+` : 'DUNGEON · YOUR LEVEL', X, Y, fs, ice ? '#c8e4f8' : '#f3c8a4', ice ? '#a8cce8' : '#e2b890'); }
+      { const [X, Y] = W2S(GLACIER.mouth.x - 6, GLACIER.mouth.z - 6); label(GLACIER.name, `DUNGEON · LEVEL ${GLACIER.minLevel}+`, X, Y, fs, '#c8e4f8', '#a8cce8'); }
+      // regions, the smallest first (a small place has fewer spots that still point at it)
+      for (const r of [...REGIONS].sort((a, c) => a.r - c.r)) { const [X, Y] = W2S(r.x + (r.lx || 0), r.z + (r.lz || 0) - 4); label(r.name, `${WHAT[r.kind].toUpperCase()}${lvText(r) ? ' · ' + lvText(r).toUpperCase() : ''}`, X, Y, fs, '#f3e6c4', '#e2d2a8'); }
       { const [X, Y] = W2S(QUAY_X - 5, -42); x.save(); x.translate(X, Y); x.rotate(-Math.PI / 2); x.letterSpacing = `${fs * 0.25}px`; text('The Harbour', 0, 0, fs * 0.8, '#d8e6e4', 500); x.letterSpacing = '0px'; x.restore(); }
     }
     onTop.forEach(f => f());
@@ -552,6 +609,16 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
       x.beginPath(); x.moveTo(0, -9); x.lineTo(7, 7); x.lineTo(0, 3); x.lineTo(-7, 7); x.closePath(); x.fillStyle = '#fbf6ea'; x.fill(); x.fillStyle = '#c8bca4'; x.beginPath(); x.moveTo(0, -9); x.lineTo(7, 7); x.lineTo(0, 3); x.closePath(); x.fill(); x.restore(); }
     // the map's own frame line
     x.strokeStyle = 'rgba(0,0,0,0.7)'; x.lineWidth = 2 * d; x.strokeRect(1, 1, cv.width - 2, cv.height - 2);
+    // the tooltip for the marker under the pointer
+    if (S.hover && !S.drag?.moved) { const [HX, HY] = W2S(S.hover[0], S.hover[1]); let best = null, bd = Infinity;
+      for (const h of hits) { const dd = Math.hypot(h.X - HX, h.Y - HY); if (dd <= h.r + 3 * d && dd < bd) { bd = dd; best = h; } }
+      cv.style.cursor = best ? 'pointer' : '';
+      if (best) { const f1 = `700 ${13 * d}px Cinzel, Georgia, serif`, f2 = `500 ${12.5 * d}px 'Alegreya Sans', sans-serif`;
+        x.font = f1; const w1 = x.measureText(best.title).width; x.font = f2; const w2 = best.sub ? x.measureText(best.sub).width : 0;
+        const w = Math.max(w1, w2) + 20 * d, h = (best.sub ? 42 : 26) * d, L = Math.max(4 * d, Math.min(cv.width - w - 4 * d, best.X - w / 2)); let T = best.Y - best.r - h - 6 * d; if (T < 4 * d) T = best.Y + best.r + 6 * d;
+        x.fillStyle = 'rgba(16,11,5,0.94)'; x.strokeStyle = 'rgba(201,168,94,0.9)'; x.lineWidth = 1.2 * d; x.beginPath(); x.roundRect(L, T, w, h, 5 * d); x.fill(); x.stroke();
+        x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = f1; x.fillStyle = '#f5e6cf'; x.fillText(best.title, L + w / 2, T + 13.5 * d);
+        if (best.sub) { x.font = f2; x.fillStyle = '#c9b99d'; x.fillText(best.sub, L + w / 2, T + 30 * d); } } }
     $('.wm-where').textContent = S.hover ? describe(z, S.hover[0], S.hover[1]) : `Current location: ${describe(z, m.x, m.z)}`;
   }
 

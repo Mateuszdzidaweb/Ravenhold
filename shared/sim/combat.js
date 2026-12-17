@@ -109,7 +109,7 @@ export class CombatPart {
     const returning = G.ret && t && (S.kind === 'single' || S.kind === 'cone' || S.kind === 'pierce'); if (returning) ev.ret = 1;   // a Return gem (shared/gems.js): the arrow flies back (returnFlight below; the client draws it)
     if (G.ballista && !o.from) {   // a Ballista gem (shared/gems.js): the cast plants a ballista a step ahead of the archer instead, which fires the skill from there at the nearest enemy every BALLISTA.gap s (zonePulse: fire with o.from and o.mult); one at a time (spawnZone)
       ev.ballista = 1; this.events.push(ev); const a = t ? Math.atan2(t.x - p.x, t.z - p.z) : p.rot, bx = p.x + Math.sin(a) * 0.9, bz = p.z + Math.cos(a) * 0.9, ok = walkable(this.grids[p.zone], bx, bz);
-      this.spawnZone(p, s, ok ? bx : p.x, ok ? bz : p.z, mult * G.ballista, 0.35, { k: 'ballista', r: BALLISTA.range, dur: BALLISTA.dur, tick: BALLISTA.gap }); return; }
+      this.spawnZone(p, s, ok ? bx : p.x, ok ? bz : p.z, mult * G.ballista, 0.35, { k: 'ballista', r: BALLISTA.range, dur: Math.max(BALLISTA.dur, S.cd || 0), tick: Math.max(BALLISTA.gap, (S.cd || 0) / BALLISTA.cdShots) }); return; }   /* (17 Dec 2026) a skill with a cooldown: BALLISTA.cdShots shots a cooldown (the turret stays the cooldown), not one every 0.6 s */
     if (o.from) this.events.push({ e: 'bshot', id: p.id, s, tid: t?.id, zid: o.zid, x: +o.from.x.toFixed(2), z: +o.from.z.toFixed(2), ...(ev.twin && { twin: 1 }), ...(ev.ret && { ret: 1 }) }); else this.events.push(ev);   // (a ballista's shot: drawn from the turret, not the archer)
     const travel = t => p.S.ranged ? dist(from, t) / 32 : S.windup ?? 0.25;   // (windup: a warrior's heavy blow lands after the draw-back, 30 Nov 2026)
     if (S.kind === 'single') { if (shaped) this.shapedShot(p, s, t, mult, G, shaped, travel(t), cast, from); else { if (S.execute && t.hp < t.maxHp * (S.execute.below + G.headsman)) mult *= 1 + S.execute.bonus;   /* Execute: double against an enemy that low (a Headsman gem raises the line); stun, conc, sunder: Shield Bash and its Concussion gem, a Sunder gem, applied as the hit lands (sim.js) */
@@ -148,9 +148,10 @@ export class CombatPart {
     } else if (S.kind === 'zone') {
       const dly = G.mantle ? 0.2 : Math.hypot(pos.x - p.x, pos.z - p.z) / 30 + 0.2;
       if (G.minefield && S.zone.k === 'trap') { const a0 = Math.random() * Math.PI * 2, r = skillRadius(s, rank) * MINEFIELD.r;   // a Minefield gem (shared/gems.js): G.minefield smaller traps on a ring round the spot, each springing on its own (a smaller trigger), G.mineShare of the hit; spawnZone keeps that many
-        for (let i = 0; i < G.minefield; i++) { const a = a0 + i / G.minefield * Math.PI * 2; this.spawnZone(p, s, pos.x + Math.sin(a) * MINEFIELD.ring, pos.z + Math.cos(a) * MINEFIELD.ring, mult * G.mineShare, dly + i * 0.05, { ...S.zone, r, trigger: MINEFIELD.trigger, rearm: MINEFIELD.rearm }); } }   // (rearm: each mine springs twice, zonePulse)
+        const near = this.hitTargets(p, pos.x, pos.z, MINEFIELD.seek).filter(o => !o.def?.boss).sort((u, v) => Math.hypot(u.x - pos.x, u.z - pos.z) - Math.hypot(v.x - pos.x, v.z - pos.z));   /* (17 Dec 2026) the mines go down by the enemies nearest the spot, the rest on the ring */
+        for (let i = 0; i < G.minefield; i++) { const a = a0 + i / G.minefield * Math.PI * 2, o = near[i]; this.spawnZone(p, s, o ? o.x : pos.x + Math.sin(a) * MINEFIELD.ring, o ? o.z : pos.z + Math.cos(a) * MINEFIELD.ring, mult * G.mineShare, dly + i * 0.05, { ...S.zone, r, trigger: MINEFIELD.trigger, rearm: MINEFIELD.rearm }); } }   // (rearm: each mine springs twice, zonePulse)
       else this.spawnZone(p, s, pos.x, pos.z, mult, dly);   // (a Mantle gem: on the spot, no throw)
-      if (G.tether && S.zone.k === 'rod') { const dx = p.x - pos.x, dz = p.z - pos.z, d = Math.hypot(dx, dz), k = Math.min(1, TETHER.gap / (d || 1)); this.spawnZone(p, s, pos.x + dx * k, pos.z + dz * k, mult, dly + 0.15); }   // a Tether gem: a second rod TETHER.gap m back towards the archer (at the archer if nearer); the line between them: tether()
+      if (G.tether && S.zone.k === 'rod') { const dx = p.x - pos.x, dz = p.z - pos.z, d = Math.hypot(dx, dz), k = Math.min(1, TETHER.gap / (d || 1)); this.spawnZone(p, s, pos.x + dx * k, pos.z + dz * k, mult * TETHER.rod2, dly + 0.15); }   // a Tether gem: a second rod TETHER.gap m back towards the archer (at the archer if nearer); the line between them: tether()
     }
     else if (S.kind === 'orb') { // Ball Lightning drifts from the archer towards the target
       const a = Math.atan2(t.x - p.x, t.z - p.z), v = S.zone.speed;
@@ -209,20 +210,20 @@ export class CombatPart {
           if (d < bd && dist(p, e) < p.S.range && Math.cos(Math.atan2(e.x - p.x, e.z - p.z) - base) > Math.cos(S.cone)) { bd = d; best = e; } }
         aimed.push(best || t); ev.to.push((best || t).id);
       }
-      aimed.forEach((e, i) => { const m = i >= n - G.proj ? mult * G.twin : mult; if (lined) this.pierceLine(p, e, dist(p, e) + G.len, PIERCE_W, m, s); else p.hitQ.push({ t: dist(p, e) / 32, tid: e.id, ...this.rollHit(p, m), any: true, src: s }); });   // (loosed together; a Multiply gem's extra arrow for its share; a Pierce gem: each a line on through its enemy)
+      aimed.forEach((e, i) => { const m = i >= n - G.proj ? mult * G.twin : mult; if (lined) this.pierceLine(p, e, dist(p, e) + G.len, PIERCE_W, m, s, 0, p, G.pierceRest || 1); else p.hitQ.push({ t: dist(p, e) / 32, tid: e.id, ...this.rollHit(p, m), any: true, src: s }); });   // (loosed together; a Multiply gem's extra arrow for its share; a Pierce gem: each a line on through its enemy)
     } else if (S.kind === 'barrage') {
       // Hail Barrage: the arrows go round the target and the (up to three) nearest enemies within S.spread m of it, the target
       // first (all on the target when it's alone); ev.to: each arrow's enemy, for the client
       const pool = [t]; if (S.spread) { const near = []; for (const o of this.ents.values()) if (o !== t && this.canHurt(p, o) && dist(o, t) <= S.spread) near.push(o); near.sort((x, y) => dist(x, t) - dist(y, t)); pool.push(...near.slice(0, 3)); }
       ev.to = [];
-      for (let i = 0; i < S.arrows + G.proj; i++) { const e = pool[i % pool.length], m = i >= S.arrows ? mult * G.twin : mult; ev.to.push(e.id); if (lined) this.pierceLine(p, e, dist(p, e) + G.len, PIERCE_W, m, s, i * 0.09); else p.hitQ.push({ t: dist(p, e) / 32 + i * 0.09, tid: e.id, ...this.rollHit(p, m), any: true, src: s, splash: S.splash }); }   // splash: on those next to it (sim.js); a Multiply gem's extra hailstone for its share; a Pierce gem: each a line on through its enemy (no splash)
+      for (let i = 0; i < S.arrows + G.proj; i++) { const e = pool[i % pool.length], m = i >= S.arrows ? mult * G.twin : mult; ev.to.push(e.id); if (lined) this.pierceLine(p, e, dist(p, e) + G.len, PIERCE_W, m, s, i * 0.09, p, G.pierceRest || 1); else p.hitQ.push({ t: dist(p, e) / 32 + i * 0.09, tid: e.id, ...this.rollHit(p, m), any: true, src: s, splash: S.splash }); }   // splash: on those next to it (sim.js); a Multiply gem's extra hailstone for its share; a Pierce gem: each a line on through its enemy (no splash)
     }
     // this cast's own hits (not a leap's): marked for the Strike gems (sim.js calls strikeGems when one lands), with the cast's number
     for (let i = q0; i < p.hitQ.length; i++) { const h = p.hitQ[i]; if (h.src === s && !h.arc && !h.ret) { h.prime = 1; h.cast = cast; h.mult ??= mult; } }   // (not a Return gem's second strikes)
     // a Multiply gem's extra arrow on a single shot, a cone or a line: 0.12 s behind the first, for its share of the hit (a Pierce
     // gem's or a piercing skill's second arrow flies the same line); on Forked Volley and Hail Barrage it is one more of theirs (above)
     if (G.twin && t && (S.kind === 'single' || S.kind === 'cone' || S.kind === 'pierce')) {
-      if (shaped === 'pierce') this.pierceLine(p, t, dist(p, t) + G.len, PIERCE_W, mult * G.twin, s, 0.12);
+      if (shaped === 'pierce') this.pierceLine(p, t, dist(p, t) + G.len, PIERCE_W, mult * G.twin, s, 0.12, p, G.pierceRest || 1);
       else if (S.kind === 'pierce') this.pierceLine(p, t, S.len * G.area, S.width, mult * G.twin, s, 0.12);
       else p.hitQ.push({ t: travel(t) + 0.12, tid: t.id, ...this.rollHit(p, mult * G.twin), any: true, src: s });
     }
@@ -232,7 +233,7 @@ export class CombatPart {
   // cone's shards, its statuses, a bloom) stay as they are
   shapedShot(p, s, t, mult, G, shape, t0, cast, from = p) {   // from: where the arrow is loosed (a Ballista gem's turret)
     const S = ACTIVE[s];
-    if (shape === 'pierce') { const L = dist(from, t) + G.len, h = this.pierceLine(p, t, L, PIERCE_W, mult, s, 0, from); if (h && p.kind === 'player') this.attackExtras(p, t, h, t0, s, mult);   // (on through the target and G.len m past it)
+    if (shape === 'pierce') { const L = dist(from, t) + G.len, h = this.pierceLine(p, t, L, PIERCE_W, mult, s, 0, from, G.pierceRest || 1); if (h && p.kind === 'player') this.attackExtras(p, t, h, t0, s, mult);   // (on through the target and G.len m past it)
       if (G.ret) { const a = Math.atan2(t.x - from.x, t.z - from.z); this.returnFlight(p, from, { x: from.x + Math.sin(a) * L, z: from.z + Math.cos(a) * L }, mult * G.ret, s, 0.15 + L / 36); } }   // a Return gem: back from the end of the line
     else if (shape === 'rain') for (let i = 0; i < G.waves; i++) (p.delayed ||= []).push({ t: t0 + RAIN.delay + i * RAIN.gap, x: t.x, z: t.z, r: RAIN.r, mult: mult * G.share, src: s, prime: 1, cast });
     else if (shape === 'salvo') for (let i = 0; i < G.salvo; i++) { const h = this.rollHit(p, mult * G.share); p.hitQ.push({ t: t0 + i * SALVO.gap, tid: t.id, ...h, any: true, src: s, mult: mult * G.share }); if (!i && p.kind === 'player') this.attackExtras(p, t, h, t0, s, mult * G.share); }
@@ -242,10 +243,10 @@ export class CombatPart {
   quakeK(p) { return 1 + (p.S?.quakeArea || 0) / 100; }
   quakeEcho(p, t, h) { if (!p.S?.quakeEcho || ACTIVE[h.src]?.el !== 'quake' || p.echoCast === h.cast) return; p.echoCast = h.cast;
     (p.delayed ||= []).push({ t: QUAKE_ECHO.delay, x: t.x, z: t.z, r: QUAKE_ECHO.r, mult: (h.mult || 1) * p.S.quakeEcho / 100, src: h.src, prime: 0, fx: 'echo' }); }
-  pierceLine(p, t, len, width, mult, s, t0 = 0, from = p) {   // hits every enemy in a line from `from` (the archer, or a Ballista gem's turret) towards t, len m long and width m wide, in the order the arrow (loosed t0 s on) reaches them; returns the target's hit
+  pierceLine(p, t, len, width, mult, s, t0 = 0, from = p, rest = 1) {   /* rest: a Pierce gem's share for everything but the target (17 Dec 2026) */   // hits every enemy in a line from `from` (the archer, or a Ballista gem's turret) towards t, len m long and width m wide, in the order the arrow (loosed t0 s on) reaches them; returns the target's hit
     const a = Math.atan2(t.x - from.x, t.z - from.z), sa = Math.sin(a), ca = Math.cos(a); let ht = null;
     for (const o of this.ents.values()) { if (!this.canHurt(p, o)) continue; const dx = o.x - from.x, dz = o.z - from.z, along = dx * sa + dz * ca, off = Math.abs(dx * ca - dz * sa);
-      if (along > 0 && along < len && off < width) { const h = { t: t0 + 0.15 + along / 36, tid: o.id, ...this.rollHit(p, mult), any: true, src: s }; p.hitQ.push(h); if (o === t) ht = h; } }
+      if (along > 0 && along < len && off < width) { const h = { t: t0 + 0.15 + along / 36, tid: o.id, ...this.rollHit(p, o === t ? mult : mult * rest), any: true, src: s }; p.hitQ.push(h); if (o === t) ht = h; } }
     return ht;
   }
   // a skill's direct hit landed (sim.js: the hits fire() marked prime, and a ground wave's first): its Strike gems (shared/gems.js).
@@ -326,7 +327,7 @@ export class CombatPart {
     if (t.fx?.frz > 0 && !dot) amount *= 1 + TALENT.chill.frozenDmg / 100; // frozen solid: every hit lands harder
     if ((t.fx?.chill || t.fx?.frz > 0) && by?.mastery?.includes('frost')) amount *= 1 + MASTERY.frost.chilledDmg / 100;   // Frost Arrows (mastery): hits on chilled or frozen enemies
     const GM = !dot && by?.kind === 'player' && by.G?.[src] || null; let rotN = 0;   // the skill's gems (shared/gems.js): Executioner, Ambush; Siphon below
-    if (GM) { if (GM.low && t.hp < t.maxHp * LOW_LIFE) amount *= 1 + GM.low; if (GM.full && t.hp >= t.maxHp) amount *= 1 + GM.full;
+    if (GM) { if (GM.low && t.hp < t.maxHp * LOW_LIFE) amount *= 1 + GM.low; if (GM.cull && t.kind !== 'player' && !t.def?.boss && !t.def?.mini && t.hp - amount < t.maxHp * GM.cull) amount = Math.max(amount, t.hp);   /* a Cull gem (17 Dec 2026): a hit that leaves an enemy under GM.cull of its life finishes it */ if (GM.full && t.hp >= t.maxHp) amount *= 1 + GM.full;
       if (GM.shatter && (t.fx?.chill || t.fx?.frz > 0)) amount *= 1 + GM.shatter; if (GM.rot && t.fx?.psn) { rotN = t.fx.psn.length; amount *= 1 + GM.rot * rotN; } }   // the reaction gems (shared/gems.js): Shatter on a chilled or frozen enemy, Rot by its stacks of poison (rotN: the hit event says, for its spores)
     const el0 = dot || ACTIVE[src]?.el || SRC_EL[src] || null, el = WAYS[el0] ? null : el0; let res = t.def?.resist?.[el] || 0; // creatures that resist an element (the warrior's paths are no element)
     if (by?.kind === 'player' && by.S) {
@@ -643,7 +644,7 @@ export class CombatPart {
     const dx = o.x - z.x, dz = o.z - z.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
     for (const t of this.hitTargets(p, (z.x + o.x) / 2, (z.z + o.z) / 2, L / 2 + TETHER.w)) {
       const ex = t.x - z.x, ez = t.z - z.z, along = ex * ux + ez * uz; if (t.zone !== z.zone || along < -0.2 || along > L + 0.2 || Math.abs(ex * uz - ez * ux) > TETHER.w) continue;
-      const h = this.rollHit(p, z.mult * G.tether); this.damage(t, h.dmg, p, h.crit, z.s);
+      const h = this.rollHit(p, Math.max(z.mult, o.mult) * G.tether); this.damage(t, h.dmg, p, h.crit, z.s);   /* (the line as strong as the full rod: the second is weaker since 17 Dec 2026) */
     }
     this.events.push({ e: 'tether', zn: z.zone, x: +z.x.toFixed(2), z: +z.z.toFixed(2), x2: +o.x.toFixed(2), z2: +o.z.toFixed(2) });
   }

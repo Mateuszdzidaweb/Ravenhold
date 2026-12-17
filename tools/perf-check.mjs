@@ -49,10 +49,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const t0 = Date.now();
 await page.goto(URL_);
 // play as a guest of the chosen class (reusing the one this profile made last time), through the landing pages (src/ui/landing.js)
-await page.waitForFunction(() => [...document.querySelectorAll('a')].some(a => /guest/i.test(a.textContent)) || document.querySelector('#ldPlay'), null, { timeout: 30000 });
+await page.waitForFunction(() => [...document.querySelectorAll('a, button')].some(a => /guest/i.test(a.textContent)) || document.querySelector('#ldPlay'), null, { timeout: 30000 });
 await page.evaluate(async cls => {
   const W = ms => new Promise(r => setTimeout(r, ms)), q = s => document.querySelector(s);
-  [...document.querySelectorAll('a')].find(a => /guest/i.test(a.textContent))?.click(); await W(1200);
+  [...document.querySelectorAll('a, button')].find(a => /guest/i.test(a.textContent))?.click(); await W(1200);
   const opt = [...document.querySelectorAll('#ldPick option')].find(o => o.textContent.startsWith('perf ' + cls));
   if (opt) { q('#ldPick').value = opt.value; q('#ldPick').dispatchEvent(new Event('change')); await W(400);
     for (let i = 0; i < 300 && q('#ldPlay')?.disabled; i++) await W(200);   // the Play button waits for the models

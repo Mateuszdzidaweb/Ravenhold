@@ -157,6 +157,13 @@ The user: "make one of the buildings accessible, add an NPC which will be a mark
   - Buying checks the listing still exists and its price is the one you saw, then your gold and room in your bag. Node runs one message at a time, so two buyers can't both get it.
   - Both players are saved straight away.
   - Sellers are known by a hash of their character's save key, which is never sent. Guests without a saved character can browse but not trade.
+- **The new look (17 Dec 2026, the user's mockup and banner art; Dark fantasy only, `mk-dark` on `#w-market`):**
+  - **Header:** the banner (`public/img/shop/market_banner.webp`, 1600 × 534, 53 KB, from the user's picture) with "The Market Board" over it and a gold rule with a diamond.
+  - **Tabs:** Browse, Sell and My listings (with the count), underlined in gold when chosen; your gold on the right.
+  - **Browse:** the categories as buttons with small drawn pictures (a laurel, crossed swords, a shield, a pendant, a pouch), the search with a magnifier, the rarity and sort lists, then a table: Item (the item on red cloth, its name in its rarity's colour, its level and slot), Quality (coloured by tier), Seller ("You" in green for your own), Price, and Buy (Confirm on the second click). Your own listing on the board shows Manage listing, which opens My listings. Underneath: how many listings, and the pages.
+  - **My listings:** the same table with Take down. Classic and High fantasy keep the old board.
+  - **Close button and dropdowns:** the close button has a drawn cross, centred in its box. The rarity and sort lists are the board's own dropdowns: a gold-edged button with a chevron, and a dark list with the chosen line marked by a diamond. The real selects stay hidden underneath and still do the filtering.
+  - **Tested** in the test browser: three players, six listings, Confirm, the Sell and My listings tabs, no script errors.
 - **Tested** (`$P/mkui.mjs`, two players in the test browser, 17 checks, no script errors):
   - Getting in and opening the board: Alda walks in by clicking the door and Bren follows. Clicking Hesper opens an empty board.
   - Alda sells: a right-click puts her item on the Sell tab, and it shows she'd get 475 of 500. Listing takes it out of her bag and shows it under Yours.

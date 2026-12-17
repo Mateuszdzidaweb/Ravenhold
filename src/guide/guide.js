@@ -6,7 +6,7 @@ import { RES_CAP, RARITY, RARITY_WEIGHTS, BASES, AFFIXES, AFFIX_TYPES, affixBoun
   POTION_TIERS, POTION_TIME, BELT, MATS, FORGE, WEAPON_DMG, BASE_BOOST } from '../../shared/items.js';
 import { itemIconUrl, archerIconUrl, modelIconUrl, legendIconUrl, LEGEND_ART } from '../../shared/item-icons.js';
 import { BOOK_CHANCE, BOOK_DROP } from '../../shared/books.js';
-import { ACTIVE, ATTR, ELEMENTS } from '../../shared/skills.js';
+import { ACTIVE, ATTR, ELEMENTS, WAYS } from '../../shared/skills.js';
 import { ENEMY } from '../../shared/sim.js';
 import { ENEMY_SPAWNS, REGIONS } from '../../shared/world.js';
 import { DUNGEONS } from '../../shared/dungeon.js';
@@ -104,10 +104,43 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
     if (ATTR[k]) n.push(`each point: ${ATTR[k].desc}`);
     if (k === 'allAttr') n.push('Strength, Dexterity and Intelligence each');
     return n.length ? `<small class="nt">${esc(n.join(' · '))}</small>` : ''; };
-  const rows = GROUPS.map(([g, keys]) => `<tbody><tr class="grp"><th colspan="4">${g}</th></tr>${keys.filter(k => AFFIXES[k]).map(k => `<tr data-q="${esc((AFFIXES[k].label('#') + ' ' + g + ' ' + (AFFIXES[k].el || '')).toLowerCase())}">
-    <td class="an${AFFIXES[k].el ? ' el-' + AFFIXES[k].el : ''}">${esc(AFFIXES[k].label('#'))}${note(k)}</td><td class="num">${rangeTxt(k, 1)}</td><td class="num">${rangeTxt(k, 30)}</td><td class="on">${on(k)}</td></tr>`).join('')}</tbody>`).join('');
-  sec('affixes', 'Affixes', 'Affixes', `Each item picks its affixes at random from its type’s list, never the same one twice. The <b>#</b> is the rolled number: the table shows what it can be on a Normal or Rare item at level 1 and level 30. Life and Armour grow the most with level; Attack Speed and the crits barely grow, so a low-level item can still roll them well (Uniques roll ${Math.round((RARITY[2].affMul - 1) * 100)}% higher, Legendaries ${Math.round((RARITY[3].affMul - 1) * 100)}%).`,
-    `<input id="afind" type="search" placeholder="Find an affix…" aria-label="Find an affix"><div class="tscroll"><table class="aff"><thead><tr><th>Affix</th><th>Level 1</th><th>Level 30</th><th>Rolls on</th></tr></thead>${rows}</table></div>`);
+  // what each affix does for each class (17 Dec 2026, the user: "list what each affix gives for each class"): [archer, warrior], each
+  // [role, words]; role d damage, s survival, u utility, - no use. Class-only affixes say so for the other class
+  const D = 'd', S = 's', U = 'u', NO = ['-', 'No use'];
+  const FOR = {
+    life: [[S, 'More life'], [S, 'More life']], mana: [[U, 'More mana for skills'], [U, 'More mana for skills']],
+    armor: [[S, 'Less damage from hits'], [S, 'Less damage from hits']], frostRes: [[S, 'Less frost damage; shorter Chill on you'], [S, 'Less frost damage; shorter Chill on you']],
+    fireRes: [[S, 'Less fire damage'], [S, 'Less fire damage']], regen: [[S, 'Life back over time'], [S, 'Life back over time']],
+    manaRegen: [[U, 'Mana back over time'], [U, 'Mana back over time']], block: [NO, [S, 'Blocks whole hits (with a shield)']],
+    flatDmg: [[D, 'Bow damage'], [D, 'Weapon damage']], dmgPct: [[D, 'All your damage'], [D, 'All your damage']],
+    asPct: [[D, 'Shoot faster'], [D, 'Swing faster']], crit: [[D, 'More critical hits'], [D, 'More critical hits']], critMulti: [[D, 'Harder critical hits'], [D, 'Harder critical hits']],
+    lifeOnHit: [[S, 'Life back with every hit'], [S, 'Life back with every hit']], manaOnHit: [[U, 'Mana back with every hit'], [U, 'Mana back with every hit']],
+    frzOnHit: [[U, 'Freezes enemies in place'], [U, 'Freezes enemies in place']], ignOnHit: [[D, 'Sets enemies burning'], [D, 'Sets enemies burning']],
+    psnOnHit: [[D, 'Poisons enemies'], [D, 'Poisons enemies']], shockOnHit: [[D, 'Shocked enemies take more damage'], [D, 'Shocked enemies take more damage']],
+    msPct: [[U, 'Walk faster: easier to keep away'], [U, 'Walk faster']], stamina: [[U, 'More rolls before you tire'], [U, 'More rolls before you tire']],
+    stRegen: [[U, 'Stamina back faster'], [U, 'Stamina back faster']], stRegenPct: [[U, 'Stamina back faster'], [U, 'Stamina back faster']],
+    str: [[S, 'Life and armour (its melee damage is no use with a bow)'], [S, 'Life, armour and some melee damage']],
+    dex: [[D, 'Bow damage, a little attack speed and crit'], [D, 'A little attack speed and crit (its bow damage is no use)']],
+    int: [[D, 'Fire, lightning, poison and frost damage; mana'], [U, 'Mana and mana back; stronger burns']],
+    allAttr: [[D, 'All three: life, bow damage, elements'], [S, 'All three: life, armour, mana']],
+    mf: [[U, 'Rarer items drop'], [U, 'Rarer items drop']], gf: [[U, 'More gold drops'], [U, 'More gold drops']],
+    hpPots: [[S, 'More healing potions on the belt'], [S, 'More healing potions on the belt']], mpPots: [[U, 'More mana potions on the belt'], [U, 'More mana potions on the belt']],
+    evadeCh: [[S, 'Some hits miss you completely'], [S, 'Some hits miss you completely']],
+    ignDur: [[D, 'Burns last longer'], NO], chillEff: [[U, 'Chilled enemies are slower'], NO], psnCap: [[D, 'More poison stacks on one enemy'], NO], chains: [[D, 'Lightning jumps to one more enemy'], NO] };
+  const EL_NAME = { fire: 'Fire', lightning: 'Lightning', poison: 'Poison', frost: 'Frost', fury: 'Fury', bulwark: 'Bulwark', quake: 'Earthbreaker' };
+  const forCls = (k, ci) => { const A = AFFIXES[k], mine = ci ? 'warrior' : 'archer';
+    if (A.cls && A.cls !== mine) return NO;
+    if (FOR[k]) return FOR[k][ci];
+    const n = EL_NAME[A.el]; if (!n) return ['u', ''];
+    if (/Pen$/.test(k)) return [D, `${n} skills ignore some of an enemy's resistance`];
+    if (/Skills$/.test(k)) return [D, `${n} skills one rank stronger`];
+    return [D, `More damage from ${n} skills${A.el === 'fire' ? ' and burns' : ''}`]; };
+  const ROLE = { d: 'Damage', s: 'Survival', u: 'Utility', '-': '' };
+  const forTd = (k, ci) => { const [r, t] = forCls(k, ci); return `<td class="for for-${r === '-' ? 'no' : r}">${r !== '-' ? `<b>${ROLE[r]}</b> ` : ''}${esc(t)}</td>`; };
+  const rows = GROUPS.map(([g, keys]) => `<tbody><tr class="grp"><th colspan="6">${g}</th></tr>${keys.filter(k => AFFIXES[k]).map(k => `<tr data-q="${esc((AFFIXES[k].label('#') + ' ' + g + ' ' + (AFFIXES[k].el || '') + ' ' + [0, 1].map(ci => { const [r, t] = forCls(k, ci); return (ci ? 'warrior ' : 'archer ') + (ROLE[r] || '') + ' ' + t; }).join(' ')).toLowerCase())}">
+    <td class="an${AFFIXES[k].el ? ' el-' + AFFIXES[k].el : ''}">${esc(AFFIXES[k].label('#'))}${note(k)}</td><td class="num">${rangeTxt(k, 1)}</td><td class="num">${rangeTxt(k, 30)}</td>${forTd(k, 0)}${forTd(k, 1)}<td class="on">${on(k)}</td></tr>`).join('')}</tbody>`).join('');
+  sec('affixes', 'Affixes', 'Affixes', `Each item picks its affixes at random from its type’s list, never the same one twice. The <b>Archer</b> and <b>Warrior</b> columns say what each one does for that class, and whether it is for <b>damage</b>, <b>survival</b> or <b>utility</b>: look for the damage ones to hit harder, the survival ones (Strength, Life, Armour, Evasion) to last longer. The <b>#</b> is the rolled number: the table shows what it can be on a Normal or Rare item at level 1 and level 30. Life and Armour grow the most with level; Attack Speed and the crits barely grow, so a low-level item can still roll them well (Uniques roll ${Math.round((RARITY[2].affMul - 1) * 100)}% higher, Legendaries ${Math.round((RARITY[3].affMul - 1) * 100)}%).`,
+    `<input id="afind" type="search" placeholder="Find an affix…" aria-label="Find an affix"><div class="tscroll"><table class="aff"><thead><tr><th>Affix</th><th>Level 1</th><th>Level 30</th><th>Archer</th><th>Warrior</th><th>Rolls on</th></tr></thead>${rows}</table></div>`);
 }
 
 // ---- 4. crafting stones
@@ -130,26 +163,26 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
 // ---- 4a. gem sockets and skill gems (20 Nov 2026; shared/gems.js)
 {
   const live = Object.entries(GEMS).filter(([k]) => gemLive(k)), aside = live.length < Object.keys(GEMS).length;   // (the gems in play; GEM_FAMS_LIVE)
-  const sigs = live.filter(([, g]) => g.fam === 'sig'), arrows = live.filter(([, g]) => g.fam === 'arrow'), reacts = live.filter(([, g]) => g.fam === 'react'), names = l => l.map(([, g]) => `<b>${g.name}</b>`).join(l.length > 2 ? ', ' : ' and ');
+  const sigs = live.filter(([, g]) => g.fam === 'sig'), arrows = live.filter(([, g]) => g.fam === 'arrow'), reacts = live.filter(([, g]) => g.fam === 'react'), mights = live.filter(([, g]) => g.fam === 'might'), names = l => l.map(([, g]) => `<b>${g.name}</b>`).join(l.length > 2 ? ', ' : ' and ');
   const tot = live.reduce((a, [, g]) => a + g.w, 0);
   // which skills a gem fits (23 Nov 2026, the user: "add to our guide page all gems, what they do and to what skills they can be
   // added"): the archer's skills by level and element, each gem's list from the game's own rule (gemFits), and the other way
   // round; the set-aside gems in a folded list with what they do and where they would fit
-  const EL_ORDER = ['fire', 'lightning', 'poison', 'frost'], SKILLS = Object.entries(ACTIVE).filter(([, A]) => A.cls === 'archer').sort((a, b) => (a[1].path || 0) - (b[1].path || 0) || EL_ORDER.indexOf(a[1].el) - EL_ORDER.indexOf(b[1].el));
-  const skillTag = (s, A) => `<span class="gsk" style="--ec:${A.el ? ELEMENTS[A.el].col : '#e8c88a'}">${esc(A.name)}</span>`, fitting = k => SKILLS.filter(([s, A]) => gemFits(k, A.kind, A.el, s));
+  const EL_ORDER = ['fire', 'lightning', 'poison', 'frost'], SKILLS = Object.entries(ACTIVE).sort((a, b) => (a[1].cls === 'warrior') - (b[1].cls === 'warrior') || (a[1].path || 0) - (b[1].path || 0) || EL_ORDER.indexOf(a[1].el) - EL_ORDER.indexOf(b[1].el));   /* (both classes since 17 Dec 2026: the warrior's gems fitted no skill here) */
+  const skillTag = (s, A) => `<span class="gsk" style="--ec:${(ELEMENTS[A.el] || WAYS[A.el])?.col || '#e8c88a'}">${esc(A.name)}</span>`, fitting = k => SKILLS.filter(([s, A]) => gemFits(k, A.kind, A.el, s));
   const fitsLine = k => { const f = fitting(k); return f.length === SKILLS.length ? '<b>Fits every skill.</b>' : f.length ? `<b>Fits:</b> ${f.map(([s, A]) => skillTag(s, A)).join(', ')}` : '<b>Fits no skill.</b>'; };
   const famLine = (k, g) => g.fam || g.descFor ? `<b>${g.fam ? FAM_NAME[g.fam] : 'Reads the skill it sits in'}</b>${g.fam && !FAM_MANY.has(g.fam) ? ' · one per skill' : ''} · ${esc(gemWhere(k))}` : '<b>Skill gem</b> · any skill';
   const cards = live.map(([k, g]) => `<article class="stone gem" style="--sc:${g.col}"><div class="si">${img(`/img/items/gem_${k}.png`)}</div><div>
     <h3>${g.name} Gem</h3><p class="dim">${famLine(k, g)}</p><p class="fits">${fitsLine(k)}</p><p>${esc(g.desc(1))}</p>${GRADE_CAP > 1 ? `<p class="dim">Grade II: ${esc(g.desc(2))}<br>Grade III: ${esc(g.desc(3))}</p>` : ''}<p class="odds">${pct(g.w, tot)}% of gems found</p></div></article>`).join('');
   const bySkill = `<details><summary>Which gems fit each skill</summary><div class="bys">${SKILLS.map(([s, A]) => { const gs = live.filter(([k]) => gemFits(k, A.kind, A.el, s));
-    return `<div>${skillTag(s, A)}<small>${A.path ? `level ${A.path}` : 'base attack'}</small>${gs.length ? gs.map(([, g]) => `<b style="color:${g.col}">${g.name}</b>`).join(', ') : '<span class="dim">no gem in play fits it</span>'}</div>`; }).join('')}</div></details>`;
+    return `<div>${skillTag(s, A)}<small>${A.cls === 'warrior' ? 'warrior, ' : ''}${A.path ? `level ${A.path}` : 'base attack'}</small>${gs.length ? gs.map(([, g]) => `<b style="color:${g.col}">${g.name}</b>`).join(', ') : '<span class="dim">no gem in play fits it</span>'}</div>`; }).join('')}</div></details>`;
   const asideL = Object.entries(GEMS).filter(([k]) => !gemLive(k));
   const asideBlock = asideL.length ? `<details><summary>${asideL.length} more gems, set aside for now</summary><p class="dim">These don't drop and can't be set into a skill for now; one you still hold does nothing, so trade it to Idony the Lapidary in town, three for one gem in play. What they do (at grade I) and where they would fit:</p>
     <div class="alist">${asideL.map(([k, g]) => `<div class="arow" style="--sc:${g.col}">${img(`/img/items/gem_${k}.png`)}<div><b class="an">${g.name} Gem</b> <span class="dim">${famLine(k, g)}</span><br>${esc(g.desc(1))}<br>${fitsLine(k)}</div></div>`).join('')}</div></details>` : '';
   // how to play each gem in play (23 Nov 2026, the user: "a fuller write-up of each new gem in the building box"): one line each, by gem id; a gem with no line is left out
   const PLAY = {
     multiply: 'Two arrows for the price of one: the plain damage gem for any arrow skill. On Lightning Arrow it is a second bolt.',
-    pierce: 'Line them up: the arrow carries on through everything behind its target. Best in corridors and against a pack coming at you.',
+    pierce: 'Line them up: the arrow carries on through everything behind its target, for half the hit. Best in corridors and against a pack coming at you.',
     tether: 'Plant the pair across the way the pack takes to you; the line of lightning between the rods does the work.',
     mantle: 'The Blizzard walks with you: keep moving through the pack and let it freeze whatever follows.',
     shower: 'Smaller meteors, one after another: aim at the middle of a pack. The ground burns under the first.',
@@ -159,21 +192,26 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
     cascade: 'Lightning Arrow leaps on from the first enemy, Ice Shot grows bursting crystals: pick a target with company.',
     cluster: 'Bomblets spread the blast wider: aim at the middle of a pack. Against one enemy it is the same arrow.',
     singularity: 'The ball drags the pack along: send it through them towards your Storm Rod or trap and they arrive bunched and held.',
-    minefield: 'Three traps round the spot: lay them across the way the pack comes, so each springs on its own.',
+    minefield: 'Four small mines, each by one of the enemies nearest the spot: cast it at a pack and each mine springs on its own, twice.',
     beacon: 'For parties: cast the buff standing with your allies and they get it too, as long and as strong.',
     shatter: 'Freeze with Frost Trap or Frost Nova, then kill with Ice Shot: a frozen kill chills the rest for the next shot.',
     wildfire: 'Wants enemies that burn a while before they die: Incendiary Shot through a pack, then watch the burn jump.',
     overload: 'Build Shock with Forked Volley, then hit with Lightning Arrow: the fifth stack bursts on the whole pack.',
-    rot: 'Stack poison with Venom Shot or Toxic Rain, then land the big hit: Contagion Shot at six stacks is a quarter stronger.',
+    rot: 'Stack poison with Venom Shot or Toxic Rain, then land the big hit: Contagion Shot at six stacks is half again as strong.',
     return: 'Stand so the way back is worth it: with enemies between you and the target every one is struck twice, and a piercing line pays twice over.',
     fuse: 'Keep hitting the same enemy: the fuses add up and go off together a second after you stop, on everything round it. Hits fast, bursts big.',
-    ballista: 'Casting the skill plants a turret a step ahead of you instead of firing. For six seconds it looses the skill at the nearest enemy within 12 m every 0.6 s, from its own spot, at 50/60/70% of the hit, and turns to face each target; then it is gone. Plant it and get on with something else. One turret at a time, so a second cast replaces the first; the cast costs half again as much mana; the other gem in the skill works from the turret too (Multiply\'s second arrow, Pierce\'s line, Return\'s way back, Fuse\'s fuses). Best with a skill you would otherwise spam.',
+    savagery: 'The plain damage gem for the warrior: whatever attack you use most, a third harder for a little more mana.',
+    bloodthirst: 'Life back with every hit: on Cleave or Whirlwind each enemy in the sweep heals you, so the bigger the pack the safer you are.',
+    momentum: 'Shorter cooldowns: put it on the skill you wait for most, Leap Slam, Tremor or Titan\'s Fall, and it comes round a quarter sooner.',
+    reverb: 'A chance the attack strikes again by itself a moment later, for free: best on a big hit with a cooldown.',
+    cull: 'Finishes what you start: a hit that leaves an enemy under a fifth of its life kills it. Saves the last swings on every pack; does nothing to bosses.',
+    ballista: 'Casting the skill plants a turret a step ahead of you instead of firing. For six seconds it looses the skill at the nearest enemy within 12 m every 0.6 s, from its own spot, at 65/75/85% of the hit, and turns to face each target; then it is gone. On a skill with a cooldown it shoots three times over the cooldown instead. Plant it and get on with something else. One turret at a time, so a second cast replaces the first; the cast costs half again as much mana; the other gem in the skill works from the turret too (Multiply\'s second arrow, Pierce\'s line, Return\'s way back, Fuse\'s fuses). Best with a skill you would otherwise spam.',
   };
-  const playTag = (k, g) => g.skills ? Object.values(g.skills).join(', ') : g.el ? `${g.el} skills` : g.fam === 'arrow' ? 'arrow skills' : 'any skill';
+  const playTag = (k, g) => g.skills ? Object.values(g.skills).join(', ') : g.el ? `${g.el} skills` : g.fam === 'arrow' ? 'arrow skills' : g.fam === 'might' ? 'warrior attacks' : 'any skill';
   const playList = `<ul class="howto">${live.filter(([k]) => PLAY[k]).map(([k, g]) => `<li><b style="color:${g.col}">${g.name}</b> <span class="dim">${esc(playTag(k, g))}</span><br>${esc(PLAY[k])}</li>`).join('')}</ul>`;
   const D = GEM_DROP, pc = v => Math.round(v * 100) + '%';
   sec('gems', 'Gems', 'Gem sockets and skill gems', `A skill can hold up to <b>two gems</b>, each changing what it does or how it is used. First it needs sockets: a <b>Gem Socket I</b> opens a skill's first socket and a <b>Gem Socket II</b> its second (it needs the first). Open <b>Skills (K)</b>: under a learned skill sit its two sockets; click a locked one to open it with a socket from your bag, click an empty one to choose a gem from your bag, and click a gem to take it out again (it goes back to your bag, free). A gem kind goes into a skill once, but the same kind may sit in different skills.<br>
-    ${GRADE_CAP > 1 ? `Gems come in three grades, <b>I, II and III</b>, found at higher levels (and a grade up from guardians and bosses): the same effect, about one and a half and twice as strong. They sell for 120, 400 and 1,200 gold and can't be salvaged.` : `<b>For now every gem is grade I</b>: the grades II and III (the same effect, about one and a half and twice as strong) come later. A gem sells for 120 gold and can't be salvaged.`}${aside ? ` <b>For now ${live.length} gems are in the game</b>: ${sigs.length} signature gems, each made for one skill (Cascade for two, a different thing on each; Beacon for the four buffs), ${arrows.length} arrow gems for any skill that shoots arrows at enemies, and ${reacts.length} reaction gems, one for each element, for every skill of that element that hits enemies; the general gems are set aside, and one you still hold does nothing.` : ''}`,
+    ${GRADE_CAP > 1 ? `Gems come in three grades, <b>I, II and III</b>, found at higher levels (and a grade up from guardians and bosses): the same effect, about one and a half and twice as strong. They sell for 120, 400 and 1,200 gold and can't be salvaged.` : `<b>For now every gem is grade I</b>: the grades II and III (the same effect, about one and a half and twice as strong) come later. A gem sells for 120 gold and can't be salvaged.`}${aside ? ` <b>For now ${live.length} gems are in the game</b>: ${sigs.length} signature gems, each made for one skill (Cascade for two, a different thing on each; Beacon for the four buffs), ${arrows.length} arrow gems for any skill that shoots arrows at enemies, ${reacts.length} reaction gems, one for each element, for every skill of that element that hits enemies, and ${mights.length} might gems for any of the warrior's attacks; the general gems are set aside, and one you still hold does nothing.` : ''}`,
     `<div class="sgrid">${cards}</div>${bySkill}${asideBlock}
     <div class="cols"><div class="box"><h3>Where they drop</h3><ul>
       <li>Bosses: a gem every time (a grade up) and a second one ${pc(D.boss.gem2)} of the time; a Gem Socket I every time, a Socket II ${pc(D.boss.s2)}</li>
@@ -182,7 +220,7 @@ const sec = (id, name, title, intro, body) => S.push([id, name, `<section id="${
       <li>Iron-bound chests: a gem ${pc(D.iron.gem)}, Socket I ${pc(D.iron.s1)}, Socket II ${pc(D.iron.s2)}; wooden chests a gem ${pc(D.wood.gem)}, Socket I ${pc(D.wood.s1)}</li>
       <li>Any creature: a gem ${(D.creature.gem * 100).toFixed(1)}% (elites ${pc(D.elite.gem)}), a Socket I ${(D.creature.s1 * 100).toFixed(1)}% (elites ${pc(D.elite.s1)}); a Socket II from elites ${(D.elite.s2 * 100).toFixed(1)}%</li>
       <li><b>Idony the Lapidary</b>, at the stall east of the well: hand her any three gems, of any kind or grade (the set-aside ones too), and she gives you one gem of a kind in play, never one of the three${GRADE_CAP > 1 ? ', at the lowest of their grades' : ''}</li></ul></div>
-    <div class="box"><h3>Building with gems</h3>${aside ? `<p>A signature gem names the skill it fits (Cascade two, Beacon the four buffs): put it into that skill and nothing else takes it. ${sigs.map(([, g]) => `<b>${g.name}</b> ${Object.values(g.skills || {}).join(', ')}`).join(' · ')}.</p><p>${names(arrows)} go on any skill that shoots arrows at enemies, any two of them at once: Multiply and Pierce together are two arrows that fly on through everything in their way; Return brings the arrow back for a second pass; Fuse makes every hit count again a second later; Ballista plants the whole skill on a turret, and the skill\'s other gem fires from it too.</p>${reacts.length ? `<p>A reaction gem plays on the statuses your skills leave, and fits every skill of its element that hits enemies: ${reacts.map(([, g]) => `<b>${g.name}</b> (${ELEMENTS[g.el].name.toLowerCase()})`).join(', ')}. Set the status up with one skill and cash it in with another: Frost Trap or Frost Nova to freeze, then Ice Shot with Shatter; Forked Volley to Shock, then Lightning Arrow with Overload; Venom Shot to stack poison, then Contagion Shot with Rot. Wildfire wants a crowd that burns for a while, not one you kill in a hit.</p>` : ''}` : `<p>Your main attack wants damage and speed (Brutality, Haste, Overcharge, Echo); a boss killer takes Executioner and Siphon; a crowd skill Reach and Multiply; a status skill Lingering. Thrift keeps a costly skill going. Frenzy on the skill you cast most keeps you fast.</p>`}
+    <div class="box"><h3>Building with gems</h3>${aside ? `<p>A signature gem names the skill it fits (Cascade two, Beacon the four buffs): put it into that skill and nothing else takes it. ${sigs.map(([, g]) => `<b>${g.name}</b> ${Object.values(g.skills || {}).join(', ')}`).join(' · ')}.</p><p>${names(arrows)} go on any skill that shoots arrows at enemies, any two of them at once: Multiply and Pierce together are two arrows that fly on through everything in their way; Return brings the arrow back for a second pass; Fuse makes every hit count again a second later; Ballista plants the whole skill on a turret, and the skill\'s other gem fires from it too.</p>${reacts.length ? `<p>A reaction gem plays on the statuses your skills leave, and fits every skill of its element that hits enemies: ${reacts.map(([, g]) => `<b>${g.name}</b> (${ELEMENTS[g.el].name.toLowerCase()})`).join(', ')}. Set the status up with one skill and cash it in with another: Frost Trap or Frost Nova to freeze, then Ice Shot with Shatter; Forked Volley to Shock, then Lightning Arrow with Overload; Venom Shot to stack poison, then Contagion Shot with Rot. Wildfire wants a crowd that burns for a while, not one you kill in a hit.</p>` : ''}${mights.length ? `<p>The warrior's might gems go on any of his attacks, beside the skill's own signature gem, any two at once: ${names(mights)}. Savagery on the skill you lean on, Momentum on one with a long cooldown, Bloodthirst on a sweep that hits many (a heal for every enemy it hits), Cull to finish packs.</p>` : ''}` : `<p>Your main attack wants damage and speed (Brutality, Haste, Overcharge, Echo); a boss killer takes Executioner and Siphon; a crowd skill Reach and Multiply; a status skill Lingering. Thrift keeps a costly skill going. Frenzy on the skill you cast most keeps you fast.</p>`}
       <p>Sockets stay on a skill when you reset the tree; the gems come back to your bag.</p>${playList}</div></div>`);
 }
 // ---- 5. potions
