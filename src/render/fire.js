@@ -13,6 +13,7 @@
 // Cheap on purpose (PERFORMANCE.md): no lights of its own (it borrows the effects' one flash light), shared shapes and
 // shaders, textures drawn once, nothing allocated per frame except new flames written into preallocated arrays.
 import * as THREE from 'three';
+import { fallingCinders, plumage } from './flame-path.js';
 
 const R = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2;
@@ -43,18 +44,20 @@ void main(){
   vec2 p = vec2(vUv.x * 2.4 + seed * 5.0, y * 1.7 - t);
   vec2 w = vec2(fbm(p + vec2(0.0, t * 0.35)), fbm(p * 1.3 + vec2(5.2, 1.3)));   // the warp: tongues sway and curl
   float f = fbm(p * 1.5 + (w - 0.44) * 1.8 + vec2(0.0, -t * 0.6));
-  float sway = (w.x - 0.44) * 0.9 * y;
-  float col0 = 1.0 - abs(x + sway) / (0.08 + 0.95 * pow(max(1.0 - y, 0.0), 0.75) * smoothstep(0.0, 0.1, y));   // the column: round at the foot, narrowing to the tips
-  float d = col0 * 0.85 + (f - 0.42) * 1.9 - y * 0.75;   // how much fire is here
-  float a = smoothstep(0.0, 0.22, d) * (1.0 - smoothstep(0.55, 1.0, age));
-  if (a < 0.01) discard;
-  float heat = clamp(d * 1.05 * (1.0 - y * 0.6) + hot * 0.2 - age * 0.35, 0.0, 1.0);
-  // linear light: the screen conversion lifts these a lot (0.12 green reads as a deep orange)
-  vec3 col = mix(vec3(0.16, 0.006, 0.0), vec3(0.75, 0.09, 0.005), smoothstep(0.0, 0.3, heat));
-  col = mix(col, vec3(1.0, 0.28, 0.025), smoothstep(0.3, 0.6, heat));
-  col = mix(col, vec3(1.0, 0.55, 0.15), smoothstep(0.6, 0.85, heat));
-  col = mix(col, vec3(1.0, 0.82, 0.5), smoothstep(0.88, 1.0, heat));
-  gl_FragColor = vec4(col * (0.42 + heat * 0.6), a * 0.65);   // (additive: many overlap, so each is kept dim or a big fire burns out white)
+  float sway = y * (w.x - 0.44) * 1.25 + y * y * 0.14;
+  float column = abs(x + sway + (f - 0.44) * y * 0.58);
+  float width = 0.85 - y * 0.68 + (w.y - 0.44) * 0.36;
+  float fuel = 1.0 - column / max(0.09, width) - y * 0.93 + (f - 0.44) * (1.2 + y);
+  float foot = smoothstep(0.0, 0.09 + 0.11 * column, y);
+  float edge = 1.0 - smoothstep(0.79, 1.0, max(abs(x), y));
+  float fade = 1.0 - smoothstep(0.42, 1.0, age);
+  float opacity = smoothstep(-0.14, 0.38, fuel) * foot * edge * fade;
+  if (opacity < 0.01) discard;
+  float heat = clamp(fuel * 0.87 + hot * 0.18 - age * 0.31 - y * 0.16, 0.0, 1.0);
+  vec3 col = mix(vec3(0.26, 0.006, 0.001), vec3(1.0, 0.083, 0.002), smoothstep(0.0, 0.41, heat));
+  col = mix(col, vec3(1.25, 0.42, 0.012), smoothstep(0.4, 0.74, heat));
+  col = mix(col, vec3(1.4, 0.92, 0.34), smoothstep(0.74, 1.0, heat));
+  gl_FragColor = vec4(col * opacity * 0.84, opacity * 0.72);
 }`;
 
 // ---- the fireball shader: a lumpy, boiling sphere that burns out from the edge
@@ -153,7 +156,7 @@ export class Fire {
     geo.setAttribute('iPos', this.aPos); geo.setAttribute('iSize', this.aSize); geo.setAttribute('iAge', this.aAge); geo.instanceCount = 0;
     this.uRight = { value: new THREE.Vector3(1, 0, 0) }; this.uTime = { value: 0 };
     const mat = new THREE.ShaderMaterial({ vertexShader: FLAME_VERT, fragmentShader: FLAME_FRAG, uniforms: { uRight: this.uRight, uTime: this.uTime },
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; this.scene.add(this.mesh);
     (this.scene.userData.noAO ||= []).push(this.mesh);
     this.geo = geo;
@@ -226,12 +229,12 @@ export class Fire {
 
   // ---------------------------------------------------------------- the skills
   // an explosion of radius r: fireball, shockwave, the rim bursting into flame, embers, smoke, scorched ground
-  burst(pos, r = 3, big = false) {
+  burst(pos, r = 3, big = false, wave = true) {
     const mat = new THREE.ShaderMaterial({ vertexShader: BALL_VERT, fragmentShader: BALL_FRAG, uniforms: { uAge: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     const ball = new THREE.Mesh(BALL, mat), top = r * (big ? 0.45 : 0.36), dur = big ? 0.65 : 0.45; ball.position.set(pos.x, 0.3, pos.z); ball.renderOrder = 6;
     this._run(ball, dur, k => { const e = 1 - (1 - Math.min(1, k * 2.2)) ** 3; ball.scale.set(top * (0.25 + 0.75 * e), top * (0.25 + 0.75 * e) * 0.85, top * (0.25 + 0.75 * e)); ball.position.y = 0.3 + k * top * 0.7; mat.uniforms.uAge.value = k; }, [mat]);
-    this.wave(pos, r * 1.1, big ? 0.5 : 0.38);
-    this.ring(pos, r * 0.85, big ? 26 : 16, big ? 1.4 : 1, big ? 1.1 : 0.8, 1.5);
+    if (wave) this.wave(pos, r * 1.1, big ? 0.5 : 0.38);
+    if (wave) this.ring(pos, r * 0.85, big ? 26 : 16, big ? 1.4 : 1, big ? 1.1 : 0.8, 1.5);
     for (let i = 0; i < (big ? 30 : 16); i++) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * r * 0.7;   // flames all through the blast
       this.flame(pos.x + Math.cos(a) * d, 0.05, pos.z + Math.sin(a) * d, R(0.6, 1), R(1.2, 2.2) * (big ? 1.3 : 1), R(0.45, 0.8), Math.cos(a) * 1.2, R(0.5, 1.5), Math.sin(a) * 1.2, 0.5); }
     this.embers({ x: pos.x, y: 0.5, z: pos.z }, big ? 70 : 40, big ? 7 : 5, big ? 8 : 6);
@@ -286,15 +289,12 @@ export class Fire {
   }
 
   // Phoenix Arrow: a bird of flame, wings beating, flying from → to; the line behind it bursts into flame
-  phoenix(from, to, speed = 30) {
+  phoenix(from, to, style, width, speed = 30) {
     const d = from.distanceTo(to), dir = to.clone().sub(from).normalize(), side = new THREE.Vector3(-dir.z, 0, dir.x), p = new THREE.Vector3();
     this._run(null, d / speed, k => {
-      p.lerpVectors(from, to, k); const flap = Math.sin(this.time * 16) * 0.35;
+      p.lerpVectors(from, to, k);
       this.flame(p.x, p.y - 0.25, p.z, 0.55, 0.8, 0.16, dir.x * 4, 0.5, dir.z * 4, 0.9);   // the body
-      for (const s of [-1, 1]) for (let j = 0; j < 7; j++) {   // each wing: a swept-back arc of flames, beating (random along it, so no rows)
-        const u = R(0.08, 1), x = p.x + side.x * s * u * 2.1 - dir.x * u * u * 1.4, z = p.z + side.z * s * u * 2.1 - dir.z * u * u * 1.4, y = p.y + flap * u * 1.6 - 0.2 + u * 0.25;
-        this.flame(x + R(-0.1, 0.1), y, z + R(-0.1, 0.1), 0.6 * (1.25 - u * 0.5), 0.75 * (1.2 - u * 0.4), R(0.1, 0.16), -dir.x * 1.5, 0.3, -dir.z * 1.5, 0.7 - u * 0.5);
-      }
+      plumage(this, style, p, side, dir, width, k);
       for (let j = 0; j < 3; j++) { const u = R(0.3, 1.6); this.flame(p.x - dir.x * u * 1.4 + R(-0.15, 0.15), p.y - 0.3, p.z - dir.z * u * 1.4 + R(-0.15, 0.15), 0.35, 0.55, 0.3, -dir.x, 0.6, -dir.z, 0.2); }   // the tail
       this.light(p.x, p.y, p.z, 26);
     });
@@ -302,7 +302,7 @@ export class Fire {
   }
 
   // Meteor Arrow: a burning circle marks the spot, then a flaming rock comes down on it after `delay` seconds
-  meteor(at, delay, r) {
+  meteor(at, delay, r, style) {
     const mark = new THREE.ShaderMaterial({ vertexShader: PLAIN_VERT, fragmentShader: SIGIL_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTex: { value: sigil() }, uA: { value: 0 }, uTime: this.uTime } });
     const ring = new THREE.Mesh(GROUND, mark); ring.position.set(at.x, 0.045, at.z); ring.renderOrder = 3;
     this._run(ring, delay, k => { ring.scale.setScalar(2 * r * (0.4 + 0.6 * k)); ring.rotation.y = k * 2; mark.uniforms.uA.value = 0.5 + 0.5 * k; }, [mark]);
@@ -310,6 +310,7 @@ export class Fire {
     const rock = new THREE.Mesh(ROCK, rockMat); rock.scale.setScalar(1.1);
     const from = new THREE.Vector3(at.x - 5, 16, at.z + 3.5), to = new THREE.Vector3(at.x, 0.6, at.z);
     this._run(rock, delay, (k) => { rock.position.lerpVectors(from, to, k * k); rock.rotation.x += 0.25; rock.rotation.z += 0.15; const p = rock.position;
+      fallingCinders(this, style, p, k);
       this.flame(p.x, p.y - 0.6, p.z, 1.3, 1.6, 0.14, 0, 1, 0, 0.8);   // the burning shell
       for (let j = 0; j < 3; j++) { const u = R(0.2, 1); this.flame(p.x - (to.x - from.x) * 0.06 * u * 3, p.y - (to.y - from.y) * 0.06 * u * 3 - 0.5, p.z - (to.z - from.z) * 0.06 * u * 3, 0.8 * (1.2 - u), 1.1 * (1.2 - u), 0.28, 0, 0.5, 0, 0.3); }   // its tail
       this.fx.norm.spawn(p.x, p.y, p.z, 0, 0.3, 0, R(1, 1.6), 0.45, 1.3, [0.12, 0.1, 0.09, 0.5], [0.3, 0.3, 0.3, 0]);

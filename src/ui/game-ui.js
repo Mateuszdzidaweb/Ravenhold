@@ -809,7 +809,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   const syncSideBar = () => wInv.querySelector('.cw2-sbar')?.classList.toggle('open', wInv.classList.contains('side-open') && !wInv.classList.contains('fw-hold'));
   function buildCharWindow() {
     if (!wInv.querySelector('.cw-side')) {
-      wInv.insertAdjacentHTML('beforeend', '<div class="cw-side"><div class="cw-stats side"></div></div>');
+      wInv.insertAdjacentHTML('beforeend', '<div class="cw-side"><div class="cs2-sheet"></div></div>');
       try {
         wInv.classList.toggle('side-open', localStorage.getItem('rh-cwside') === '1');
       } catch {
@@ -911,8 +911,8 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     }
     updatePreview(me);
     b.querySelectorAll('.cw2-doll .eq').forEach(d => bindItemCell(d, me.equip[d.dataset.i], { c: 'eq', i: d.dataset.i }, 'equipped'));
-    const side = wInv.querySelector('.cw-side .cw-stats');
-    const crest = wInv.querySelector('.gwh .cw-emb').outerHTML;
+    const side = wInv.querySelector('.cs2-sheet');
+    const crest = wInv.querySelector('.gwh .cw-emb').outerHTML + wInv.querySelector('.gwh .cw-wreath').outerHTML;
     renderStats(side, me, { name: who.name, crest, art, esc });
     fitSide();
     syncSideBar();

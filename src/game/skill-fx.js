@@ -2,6 +2,9 @@
 // says it was used (the 'skill' event, src/game/events.js).
 import { ACTIVE } from '../../shared/skills.js';
 import { frostAccent, lightTrapBranches, weaveWard } from '../render/frost-mastery.js';
+import { flameStyle, fireArrow, ignite, vaultWake, fireBloom } from '../render/flame-path.js';
+import { poisonStyle, venomTrail, venomSplash, leechDraw } from '../render/poison-path.js';
+import { boltWake, lightningStyle, stormForks, volleyWake } from '../render/lightning-path.js';
 import { RAIN, SHOWER, SALVO, CLUSTER } from '../../shared/gems.js';
 import * as THREE from 'three';
 
@@ -69,6 +72,48 @@ export function playSkill(e, v) {
     default: if (A?.cls === 'archer') archerSkill(e, v, A, t, at, here, mine, bowAnim);
   }
 }
+function fireImpact(point, radius, style, meteor, first, mine) {
+  const fire = game.fx.fire;
+  fire.burst(point, radius, meteor && first, false);
+  fireBloom(fire, style, point, radius, meteor);
+  if (meteor) {
+    if (first) fire.debris(point);
+    VFX()?.blast(point, radius, 'meteor');
+    kickIf(mine, first ? 0.7 : 0.35);
+  }
+  if (mine) game.shake = Math.max(game.shake || 0, meteor ? (first ? 0.5 : 0.3) : 0.25);
+}
+
+function fireGround(event, caster, skill, at, mine, color, style) {
+  const meteor = skill.big;
+  const gem = meteor ? SHOWER : CLUSTER;
+  const points = event.pts?.length ? event.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)) : [at];
+  const radius = (event.r ?? skill.radius) * (event.pts?.length ? gem.r : 1);
+  const flight = event.flight ?? Math.hypot(at.x - caster.x, at.z - caster.z) / 30;
+  const delay = skill.delay ?? 0.2;
+  const fire = game.fx.fire;
+  const later = (seconds, action) => setTimeout(() => {
+    if (caster.zone === game.myZone) action();
+  }, seconds * 1000);
+
+  if (!meteor) fire.charge(game.handPos(caster), delay);
+  later(meteor ? 0.15 : delay, () => {
+    const hand = game.handPos(caster).clone();
+    const end = meteor ? hand.clone().add(new THREE.Vector3(0.6, 9, 0.4)) : at.clone().setY(0.3);
+    const duration = meteor ? hand.distanceTo(end) / 32 : Math.max(0.08, flight);
+    game.fx.arrow(hand, end, true, color, 'fire', { speed: hand.distanceTo(end) / duration });
+    fireArrow(fire, style, hand, end, duration);
+  });
+  points.forEach((point, index) => {
+    const gap = index * gem.gap;
+    if (meteor) later(flight + gap, () => fire.meteor(point, delay, radius, style));
+    else if (index) later(flight + delay, () => {
+      game.fx.lob(at.clone().setY(0.6), point.clone().setY(0.15), color, gap, 1);
+    });
+    later(flight + delay + gap, () => fireImpact(point, radius, style, meteor, !index, mine));
+  });
+}
+
 // archer skills, drawn by their kind of shot in their element's colour (docs/archer-paths.md)
 function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
   const el = A.el, col = game.EL_ARROW[el] || 0xffd060, anim = name => { if (!v.c.skill?.(name)) bowAnim(); };
@@ -91,6 +136,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
     else if (shaped === 'salvo') { if (!v.c.skill?.('barrage')) bowAnim();   // three quick arrows off one held draw
       for (let i = 0; i < SALVO.n; i++) setTimeout(() => { if (!near2()) return; game.fx.arrow(game.handPos(v), game.headPos(t, 1.2), i === 0, col, el, LIGHT ? { tail: true } : null); if (i) game.snd.play('bow', v, { gain: 0.5, rate: 1.1 }); if (!i && after) setTimeout(after, flight()); }, 220 + i * SALVO.gap * 1000); } };
   const FIRE = game.DARK && el === 'fire', LIGHT = game.DARK && el === 'lightning', near = v.zone === game.myZone;   // (the Lightning path's skills draw with lightning.js)
+  const flames = FIRE && near ? flameStyle(e) : null;
   if (e.ballista) { if (!v.c.skill?.('trap')) bowAnim(); if (near) game.snd.play('anvil', v, { gain: 0.4, rate: 1.3 }); return; }   // a Ballista gem (shared/gems.js): he crouches and sets the turret (the zone draws it; its shots are 'bshot' events)
   // a Return gem (24 Nov 2026, the user: the gems' effects looked plain): the arrow comes back the way a thrown blade does, swinging out
   // wide on a curve, turning end over end with a glowing wake, a ring where it turned, and a flare in his hand as he catches it
@@ -102,7 +148,20 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
   const twin = (toFn, heavy = false, delay = 290) => { if (!e.twin) return; setTimeout(() => { if (v.zone !== game.myZone) return; const from = game.handPos(v).clone(), to = toFn().clone(), d = to.clone().sub(from).setY(0).normalize(), side = new THREE.Vector3(-d.z, 0, d.x).multiplyScalar(0.32);
     game.fx.castFlash(from, el); game.fx.arrow(from.add(side), to.addScaledVector(side, 0.5), heavy, col, el, { ghost: true, tail: LIGHT }); }, delay); };
   const rhand = () => { const p = new THREE.Vector3(); return v.c.handR?.(p) && p.y > 0.3 ? p : game.handPos(v); };   // his right hand, where the Lightning casts leave from   // the Fire path's skills draw with fire.js
-  const fly = (to, heavy, then) => setTimeout(() => { game.fx.arrow(game.handPos(v), to, heavy, col, el); if (then) setTimeout(then, game.handPos(v).distanceTo(to) / 32 * 1000); }, 220);
+  const poison = game.DARK && el === 'poison' && near ? poisonStyle(e.rank) : null;
+  const charge = LIGHT ? lightningStyle(e.rank, e.mt) : null;
+  const fly = (to, heavy, then) => setTimeout(() => {
+    if (v.zone !== game.myZone) return;
+    const from = game.handPos(v);
+    const trail = poison && venomTrail(game.fx, e.s, e.rank, from, to);
+    const options = trail ? { venomTrail: trail } : null;
+    if (charge && e.s === 'mark') {
+      game.fx.arrow(from, to, heavy, col, el, { tail: true, current: volleyWake(game.fx, from, to, charge, 1) });
+    } else {
+      game.fx.arrow(from, to, heavy, col, el, options);
+    }
+    if (then) setTimeout(then, Math.max(0.08, from.distanceTo(to) / 32) * 1000);
+  }, 220);
   if (el && near && !FIRE && !LIGHT) setTimeout(() => game.fx.castFlash(game.handPos(v), el), 160);
   switch (A.kind) {
     case 'single': case 'fork': if (shaped) { shapedShot(); break; } anim('power'); if (LIGHT && near) game.fx.light.charge(game.handPos(v), 0.22);   // Lightning Arrow, Conductive Mark: lightning drawn into the arrow; it crackles in flight and bursts in arcs on the target
@@ -111,15 +170,45 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         // the bolt, the air along it left glowing, and the ground under the enemy scorched
         if (near) { const L = game.fx.light; let f = 0; L._run(0.22, k => { if (f++ % 2 || !v.c.stringPts?.(SA, SM, SB)) return; L.charString(SA, SM, SB, k); }); }
         setTimeout(() => { if (v.zone !== game.myZone) return; const from = game.handPos(v), to = game.headPos(t, 1.2), d = new THREE.Vector3(to.x - from.x, 0, to.z - from.z).normalize();
-          game.fx.light.muzzle(from, d, true); game.fx.light.beam(from, to, true); game.fx.fire.scorch({ x: t.x, z: t.z }, 0.55, 4, 0.22);
+          game.fx.light.muzzle(from, d, true);
+          game.fx.light.beam(from, to, true);
+          boltWake(game.fx, from, to, charge);
+          game.fx.fire.scorch({ x: t.x, z: t.z }, 0.55, 4, 0.22);
           if (e.twin) setTimeout(() => { if (v.zone !== game.myZone) return; const s = new THREE.Vector3(-d.z, 0, d.x).multiplyScalar(0.3); game.fx.light.beam(game.handPos(v).clone().add(s), game.headPos(t, 1.2).clone().addScaledVector(s, 0.6), false); }, 90);   // a Multiply gem: a second bolt, a hair after, a lane beside the first
           if (e.ret) setTimeout(() => { if (v.zone === game.myZone) game.fx.light.beam(game.headPos(t, 1.2), game.handPos(v), false); }, 160);   // a Return gem: a bolt back
           game.snd.play('thunder', t, { gain: 0.35, rate: 1.6 }); if (mine) game.shake = 0.18; }, 220);
         break; }
-      if (FIRE && near) game.fx.fire.charge(game.handPos(v), 0.22, 20);   // Incendiary Shot (a single burning arrow since 24 Nov 2026): embers pulled into the arrowhead; flames lick up where it strikes
-      if (t) { const then = FIRE && near ? () => { if (v.zone === game.myZone) { game.fx.fire.hit(game.headPos(t, 1.0), true); game.snd.play('fire', t, { gain: 0.45, rate: 1.3 }); } }
-          : el === 'poison' && near && VFX() ? () => { if (v.zone !== game.myZone) return; const p = game.headPos(t, 1.0).clone(), V = VFX(); V.venom(p, toward(game.headPos(v, 0), p), A.imbue?.infect ? 'contagion' : 'venom');   // (Dark, 8 Dec 2026: the kit's splash of acid; Contagion Shot's spores burst at its feet too)
-              if (A.imbue?.infect) { V.miasma(game.headPos(t, 0), 1.8, 'small'); game.snd.play('poison', t, { gain: 0.6, rate: 0.9 }); } }
+      if (flames && t) {
+        const fire = game.fx.fire;
+        fire.charge(game.handPos(v), 0.22, 20);
+        const end = game.headPos(t, 1.2);
+        setTimeout(() => {
+          if (v.zone !== game.myZone) return;
+          const hand = game.handPos(v).clone();
+          const duration = Math.max(0.08, hand.distanceTo(end) / 32);
+          game.fx.arrow(hand, end, true, col, el);
+          fireArrow(fire, flames, hand, end, duration);
+          setTimeout(() => {
+            if (v.zone !== game.myZone) return;
+            ignite(fire, flames, game.headPos(t, 0.35));
+            game.snd.play('fire', t, { gain: 0.45, rate: 1.3 });
+          }, duration * 1000);
+        }, 220);
+        twin(() => game.headPos(t, 1.2));
+        back(end, 280 + game.handPos(v).distanceTo(end) / 32 * 1000);
+        break;
+      }
+      if (t) { const then = poison ? () => {
+            if (v.zone !== game.myZone) return;
+            const point = game.headPos(t, 1);
+            const infected = A.imbue?.infect;
+            VFX()?.venom(point, toward(game.headPos(v, 0), point), infected ? 'contagion' : 'venom');
+            venomSplash(game.fx, point, poison, infected);
+            if (infected) {
+              VFX()?.miasma(game.headPos(t, 0), 1.8, 'small');
+              game.snd.play('poison', t, { gain: 0.6, rate: 0.9 });
+            }
+          }
           : el === 'poison' && A.imbue?.infect && near ? () => { if (v.zone !== game.myZone) return; const p = game.headPos(t, 1.0).clone(); game.fx.rotBurst(p, 3); game.fx.shock(game.headPos(t, 0), 1.8, 0x9ab040); game.snd.play('poison', t, { gain: 0.6, rate: 0.9 }); } : null;   // Contagion Shot (24 Nov 2026): spores burst off the hit, a ring of poison at its feet (the infection's own burst comes with the 'fx' event)
         fly(game.headPos(t, 1.2), true, then); twin(() => game.headPos(t, 1.2)); back(game.headPos(t, 1.2), 220 + game.handPos(v).distanceTo(game.headPos(t, 1.2)) / 32 * 1000 + 60); } break;   // (twin: a Multiply gem's phantom; back: a Return gem's)
     case 'cone': if (t) { const to = game.headPos(t, 1.2);
@@ -146,11 +235,27 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
           }, 220);
         } }
       else fly(to, true, shardsAt); { const to2 = to.clone(); twin(() => to2); } back(to, 220 + game.handPos(v).distanceTo(to) / 32 * 1000 + 60); } else anim('power'); break;   // (twin: a Multiply gem's phantom, no second burst; back: a Return gem's)
-    case 'pierce': anim('power'); if (t) { const from = game.handPos(v), dir = game.headPos(t, 1.2).sub(from).setY(0).normalize(), to = from.clone().addScaledVector(dir, A.len);
-      if (FIRE) { if (near) { game.fx.fire.charge(from, 0.22, A.big ? 34 : 20);   // Phoenix Arrow: a bird of flame; Incendiary Shot: a burning arrow and fire bursting up along its path
-          setTimeout(() => { if (A.big) { game.fx.fire.phoenix(from, to); setTimeout(() => { if (v.zone === game.myZone) VFX()?.blast(to, 2.6, 'phoenix', 1.0); kickIf(mine, 0.45); }, from.distanceTo(to) / 30 * 1000); } else { game.fx.arrow(from, to, true, col, el); game.fx.fire.line(from, to, false); } }, 220);
-          if (e.twin) setTimeout(() => { if (v.zone === game.myZone) { game.fx.castFlash(from, el); game.fx.arrow(from, to, false, col, el, { ghost: true }); } }, 290); }   // (a Multiply gem: a phantom down the line)
-        back(to, 220 + from.distanceTo(to) / 32 * 1000 + 60); if (mine) game.shake = A.big ? 0.35 : 0.15; break; }
+    case 'pierce': anim('power'); if (t) {
+      const from = game.handPos(v).clone();
+      const dir = game.headPos(t, 1.2).sub(from).setY(0).normalize();
+      const to = from.clone().addScaledVector(dir, FIRE ? (e.len ?? A.len) : A.len);
+      if (FIRE) {
+        if (!near) break;
+        game.fx.fire.charge(from, 0.22, 34);
+        setTimeout(() => {
+          if (v.zone !== game.myZone) return;
+          game.fx.fire.phoenix(from, to, flames, A.width);
+          kickIf(mine, 0.45);
+        }, 220);
+        if (e.twin) setTimeout(() => {
+          if (v.zone !== game.myZone) return;
+          game.fx.castFlash(from, el);
+          game.fx.arrow(from, to, false, col, el, { ghost: true });
+        }, 290);
+        back(to, 280 + from.distanceTo(to) / 30 * 1000);
+        if (mine) game.shake = 0.35;
+        break;
+      }
       back(to, 220 + from.distanceTo(to) / 32 * 1000 + 60); setTimeout(() => { game.fx.arrow(from, to, true, col, el); game.fx.streak(from, to, col, A.big);
         if (A.big) { const side = new THREE.Vector3(-dir.z, 0, dir.x); for (const w of [-1, 1]) { const o = side.clone().multiplyScalar(w * 0.7).setY(0.25); game.fx.streak(from.clone().add(o.clone().multiplyScalar(0.3)), to.clone().add(o), col, false); } } // Phoenix Arrow's wings
       }, 220); if (e.twin) setTimeout(() => { if (v.zone === game.myZone) { game.fx.castFlash(from, el); game.fx.arrow(from, to, false, col, el, { ghost: true, tail: LIGHT }); } }, 290); if (mine) game.shake = A.big ? 0.3 : 0.15; } break;   // (a Multiply gem: a phantom down the line)
@@ -159,7 +264,9 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       if (LIGHT && near) { const L = game.fx.light, d = new THREE.Vector3(t.x - v.x, 0, t.z - v.z).normalize(); let f = 0; L._run(0.22, k => { if (f++ % 2 || !v.c.stringPts?.(SA, SM, SB)) return; L.twinNock(SM, d, k); }); }
       // Forked Volley: one arrow at the target, the others at the enemies the server picked (e.to): one standing close beside
       // it, else the target again (shared/sim/combat.js)
-      setTimeout(() => { const from = game.handPos(v), ends = [game.headPos(t, 1.2)], same = [false];
+      setTimeout(() => {
+        if (v.zone !== game.myZone) return;
+        const from = game.handPos(v), ends = [game.headPos(t, 1.2)], same = [false];
         (e.to || []).forEach(id => { const o = id && id !== e.tid && game.ents.get(id); ends.push(o ? game.headPos(o, 1.2) : game.headPos(t, 1.0)); same.push(!o); });   // (into the same one: lower)
         if (e.shape === 'pierce') for (const to of ends) to.addScaledVector(to.clone().sub(from).setY(0).normalize(), e.len || 6);   // a Pierce gem: each arrow on past its enemy
         if (!LIGHT || !near) { for (const to of ends) game.fx.arrow(from, to, false, col, el); return; }
@@ -175,9 +282,22 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         const starts = ends.map((to, i) => from.clone().addScaledVector(side, w[i] * 0.22).setY(from.y + (i ? -0.1 : 0.1)));
         ends.forEach((to, i) => { if (same[i] || (i === 0 && same.includes(true))) to.addScaledVector(side, w[i] * 0.25); });
         game.fx.light.muzzle(from, dir);   // sparks off the bow as they leave
-        const TL = { tail: true }, ms = ends.map((to, i) => game.fx.arrow(starts[i], to, false, col, el, TL)), L = game.fx.light; let f = 0;
-        // a crackling tether holding the arrows together all the way (redrawn every other frame while both fly)
-        L._run(Math.max(0.08, from.distanceTo(ends[0]) / 32), () => { if (f++ % 2) return; for (let i = 0; i < ms.length - 1; i++) if (ms[i].parent && ms[i + 1].parent) L.bolt(ms[i].position, ms[i + 1].position, O_TETHER); });
+        const arrows = ends.map((to, index) => {
+          const origin = starts[index];
+          const current = volleyWake(game.fx, origin, to, charge, w[index]);
+          return game.fx.arrow(origin, to, false, col, el, { tail: true, current });
+        });
+        const duration = Math.max(0.08, from.distanceTo(ends[0]) / 32);
+        let next = 0;
+        game.fx.light._run(duration, progress => {
+          if (progress < next) return;
+          next = progress + 0.034 / duration;
+          for (let index = 1; index < arrows.length; index++) {
+            const first = arrows[index - 1], second = arrows[index];
+            if (!first.parent || !second.parent) continue;
+            game.fx.light.bolt(first.position, second.position, charge.tier ? charge.filament : O_TETHER);
+          }
+        });
       }, 220); } break;
     case 'barrage': if (t && game.DARK && el === 'frost' && near) game.fx.frost.charge(game.handPos(v), 0.15);   // Hail Barrage: a breath of frost first; each hailstone cracks on the target, the last freezes it in a burst of crystals
       // (each arrow at the enemy the server gave it: e.to, the target and up to three round it). One draw held while the six
@@ -205,14 +325,11 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       if (A.hits > 1) { anim('rain');   // Toxic Rain (24 Nov 2026, the user: a nicer effect): the arrow shot at the sky, a sickly cloud gathering over the spot, and each wave of arrows drawn as the server announces it ('wave' events, events.js: fx.rainWave), so a Downpour gem's waves follow the enemy
         if (near) { const h = game.handPos(v).clone(); setTimeout(() => { if (v.zone === game.myZone) game.fx.arrow(h, h.clone().add(new THREE.Vector3(0.5, 9, 0.3)), true, col, el); }, 150); setTimeout(() => { if (v.zone === game.myZone) game.fx.toxicCloud(at); }, 380); }
         break; }
-      if (FIRE && A.big && A.delay) { anim('rain');   // Meteor Arrow: an arrow loosed at the sky, a circle burning on the spot, a meteor crashing into it
-        const pts = e.pts?.length ? e.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)) : [at], rM = e.pts?.length ? A.radius * SHOWER.r : A.radius;   // a Shower gem (shared/gems.js): several smaller meteors, one after another (pts from the server)
-        if (near) { const h = game.handPos(v); setTimeout(() => game.fx.arrow(h, h.clone().add(new THREE.Vector3(0.6, 9, 0.4)), true, col, el), 150); pts.forEach((q, i) => setTimeout(() => { if (v.zone === game.myZone) game.fx.fire.meteor(q, A.delay, rM); }, i * SHOWER.gap * 1000)); }
-        pts.forEach((q, i) => setTimeout(() => { if (near) { game.fx.fire.burst(q, rM, i === 0); if (i === 0) game.fx.fire.debris(q); VFX()?.blast(q, rM, 'meteor'); } if (mine) game.shake = i ? Math.max(game.shake, 0.3) : 0.5; kickIf(mine, i ? 0.35 : 0.7); }, (A.delay + i * SHOWER.gap) * 1000)); break; }
-      if (FIRE) { anim('power'); if (near) game.fx.fire.charge(game.handPos(v), 0.22);   // Explosive Arrow: the arrow bursts into a fireball where it lands (a Cluster gem, shared/gems.js: into bomblets that streak out to burst round it, e.pts from the server)
-        const pts = e.pts?.length ? e.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)) : null, rB = A.radius * CLUSTER.r;
-        setTimeout(() => { game.fx.arrow(game.handPos(v), at.clone().setY(0.3), true, col, el); setTimeout(() => { if (!pts) { if (near) game.fx.fire.burst(at, A.radius); if (mine) game.shake = 0.25; return; }
-          pts.forEach((q, i) => { if (i && near) game.fx.lob(at.clone().setY(0.6), q.clone().setY(0.15), col, 0.22 + i * CLUSTER.gap, 1.0); setTimeout(() => { if (near && v.zone === game.myZone) game.fx.fire.burst(q, rB); if (mine) game.shake = Math.max(game.shake, 0.2); }, i * CLUSTER.gap * 1000 + (i ? 220 : 0)); }); }, here.distanceTo(at) / 32 * 1000); }, 220); break; }   // (the bomblets: glowing embers lobbed out of the first burst, 24 Nov 2026)
+      if (FIRE) {
+        anim(A.big ? 'rain' : 'power');
+        if (near) fireGround(e, v, A, at, mine, col, flames);
+        break;
+      }
       if (A.big && A.delay) { anim('rain'); game.fx.meteor(at.clone().setY(0.4), A.delay); setTimeout(() => { game.fx.boom(at, col); game.fx.shock(at, A.radius, col); game.fx.impact(at.clone().setY(0.5), el, true); if (mine) game.shake = 0.45; }, A.delay * 1000); break; } // Meteor Arrow
       bowAnim(); setTimeout(() => { const top = A.delay ? at.clone().add(new THREE.Vector3(-2, 10, 1)) : game.handPos(v); game.fx.arrow(top, at.clone().setY(0.3), true, col, el);
         setTimeout(() => { if (el === 'frost') { game.fx.shock(at, A.radius, 0xc8dce6); game.fx.statusBurst(at.clone().setY(0.6), 'frz'); } else game.fx.boom(at, col); if (A.big) { game.fx.shock(at, A.radius, col); if (mine) game.shake = 0.4; } }, (A.delay || here.distanceTo(at) / 32) * 1000); }, 220); break;
@@ -247,9 +364,21 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
           F.orb(game.headPos(v, 1.3), at.clone().setY(6.8), 0.7, () => { if (v.zone !== game.myZone) return; F.burst(at.clone().setY(6.8), 10, 1.4, 1.1); game.snd.play('icecrack', at, { gain: 0.9, far: 45 }); game.snd.play('gale', at, { gain: 0.9, far: 45 }); if (mine) game.shake = 0.25; }); }, 500); }
       } else if (A.zone?.k === 'rod' && LIGHT) {   // Storm Rod: lightning gathers in his hand, he hurls a crackling iron rod like a javelin, and the sky finds it where it lands
         if (!v.c.skill?.('rod')) bowAnim();
-        if (near) { game.fx.light.charge(rhand(), 0.3, 0.8);
-          setTimeout(() => { if (v.zone !== game.myZone) return; game.fx.light.throwRod(rhand(), at.clone().setY(0.8), 0.42, () => { if (v.zone !== game.myZone) return;
-            game.snd.play('thunder', at, { gain: 0.65, rate: 1.3, far: 45 }); game.snd.play('zap', at, { gain: 0.6 }); VFX()?.blast(at, 2.4, 'rod', 0.5); if (mine) game.shake = Math.max(game.shake, 0.3); kickIf(mine, 0.3); }); }, 320); }
+        if (near) {
+          game.fx.light.charge(rhand(), 0.3, 0.8);
+          setTimeout(() => {
+            if (v.zone !== game.myZone) return;
+            game.fx.light.throwRod(rhand(), at.clone().setY(0.8), 0.42, () => {
+              if (v.zone !== game.myZone) return;
+              game.snd.play('thunder', at, { gain: 0.65, rate: 1.3, far: 45 });
+              game.snd.play('zap', at, { gain: 0.6 });
+              stormForks(game.fx, at, charge, 1.25);
+              VFX()?.blast(at, 2.4, 'rod', 0.5);
+              if (mine) game.shake = Math.max(game.shake, 0.3);
+              kickIf(mine, 0.3);
+            });
+          }, 320);
+        }
       } else { if (A.zone?.k === 'trap') bowAnim(); else anim('rain'); fly(at.clone().setY(0.2), true); }   // a trap is shot into the ground; the rest called down from the sky
       break;
     case 'buff': if (game.DARK && el === 'frost') {
@@ -270,13 +399,58 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       if (LIGHT) {   // Stormcaller: power gathering in his raised hand, then a bolt from the sky into it, down through him into the ground
         if (!v.c.skill?.('storm')) anim('focus');
         if (near) { setTimeout(() => { if (v.zone === game.myZone) game.fx.light.charge(rhand(), 0.28, 1.3); }, 180);
-          setTimeout(() => { if (v.zone !== game.myZone) return; const h = rhand(); if (h.y < 1.7) h.set(v.x, 2.2, v.z); game.fx.light.called(h, game.headPos(v, 0)); VFX()?.rally(game.headPos(v, 0), 'storm'); kickIf(mine, 0.4);
+          setTimeout(() => {
+            if (v.zone !== game.myZone) return;
+            const hand = rhand();
+            if (hand.y < 1.7) hand.set(v.x, 2.2, v.z);
+            const feet = game.headPos(v, 0);
+            game.fx.light.called(hand, feet);
+            stormForks(game.fx, feet, charge, 1.45);
+            VFX()?.rally(feet, 'storm');
+            kickIf(mine, 0.4);
             game.snd.play('thunder', v, { gain: 0.9, far: 50 }); game.snd.play('zap', v, { gain: 0.6, rate: 0.9 }); if (mine) game.shake = Math.max(game.shake, 0.35); }, 500); }
         break; }
-      if (el === 'poison' && VFX()) { anim('focus'); if (near) setTimeout(() => { if (v.zone === game.myZone) VFX().rally(game.headPos(v, 0), 'leech'); }, 330); break; }   // Leeching Venom (Dark, 8 Dec 2026): sick mist driven out, green motes rising round him, acid thrown up
-      anim('focus'); if (FIRE) { if (near) { game.fx.fire.pillar(here); const h = here.clone(); setTimeout(() => { if (v.zone === game.myZone) VFX()?.rally(h, 'kindle'); }, 120); } kickIf(mine, 0.25); break; }   // (Dark, 9 Dec 2026: the kit's embers and sparks)   // Kindle: a pillar of fire; the sigil at his feet comes with the buff
+      if (poison) {
+        anim('focus');
+        setTimeout(() => {
+          if (v.zone !== game.myZone) return;
+          const point = game.headPos(v, 0);
+          VFX()?.rally(point, 'leech');
+          leechDraw(game.fx, point, poison);
+        }, 330);
+        break;
+      }
+      anim('focus');
+      if (FIRE) {
+        if (near) {
+          game.fx.fire.pillar(here);
+          ignite(game.fx.fire, flames, v.c.root.position, 0.85, 2.45);
+          setTimeout(() => {
+            if (v.zone === game.myZone) VFX()?.rally(here, 'kindle');
+          }, 120);
+        }
+        kickIf(mine, 0.25);
+        break;
+      }
       game.fx.aura(here, col); break;
-    case 'vault': v.c.skill?.('leap'); if (FIRE) { kickIf(mine, 0.25); if (near) { game.fx.fire.launch(here); VFX()?.blast(here, 1.8, 'vault', 0.3); if (e.comet) { const F = game.fx.fire; F._run(null, 0.55, () => { if (v.zone === game.myZone) F.trail(game.headPos(v, 0.9)); }); F.embers({ x: here.x, y: 0.5, z: here.z }, 20, 3, 4); } } break; }   // a Comet gem (24 Nov 2026): he trails flame through the leap, embers off the launch
+    case 'vault':
+      v.c.skill?.('leap');
+      if (FIRE) {
+        kickIf(mine, 0.25);
+        if (!near) break;
+        const fire = game.fx.fire;
+        const visible = () => v.zone === game.myZone;
+        fire.launch(here);
+        VFX()?.blast(here, 1.8, 'vault', 0.3);
+        vaultWake(fire, flames, () => v.c.root.position, visible);
+        if (e.comet) {
+          fire._run(null, 0.55, () => {
+            if (visible()) fire.trail(game.headPos(v, 0.9));
+          });
+          fire.embers({ x: here.x, y: 0.5, z: here.z }, 20, 3, 4);
+        }
+        break;
+      }
       game.fx.boom(here, col); break; // the fire left behind comes as a zone
     case 'swarm': anim('power'); if (t) { const to = game.headPos(t, 1.0).clone(); fly(to, true, () => { if (v.zone !== game.myZone) return; game.fx.swarmBurst(to); game.snd.play('poison', t, { gain: 0.7, rate: 0.6 }); }); } break;   // Plague Swarm (24 Nov 2026): the arrow carries the swarm to its prey and bursts into flies on it (the swarm itself is a zone, effects.js)
     case 'orb': if (LIGHT) { if (!v.c.skill?.('orb')) anim('power');   // Ball Lightning: it gathers between his hands and he pushes it off (the orb: a zone, lightning.js, gathering for 0.45 s)

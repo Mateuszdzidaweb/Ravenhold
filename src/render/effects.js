@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { THEME } from '../theme.js';
 import { Frost, iceHead } from './frost.js';
 import { createBlizzard } from './blizzard.js';
+import { poisonStyle, toxicZone, venomSplash } from './poison-path.js';
+import { chargeZone, lightningStyle } from './lightning-path.js';
+import { WAVE_LEAD } from '../../shared/skills.js';
 import { Fire } from './fire.js';
 import { Lightning } from './lightning.js';
 import { Earth } from './earth.js';
@@ -192,9 +195,11 @@ export class Effects {
       if (via) { const a = 1 - k, P = m.position; P.set(a * a * from.x + 2 * a * k * via.x + k * k * to.x, a * a * from.y + 2 * a * k * via.y + k * k * to.y, a * a * from.z + 2 * a * k * via.z + k * k * to.z);   // along the curve, nose along it
         TAIL.set(a * (via.x - from.x) + k * (to.x - via.x), a * (via.y - from.y) + k * (to.y - via.y), a * (via.z - from.z) + k * (to.z - via.z)).add(P); m.lookAt(TAIL); if (o.spin) m.rotateX(spin += 0.6); }   // (spin: tumbling end over end, as a thrown blade)
       else { m.position.lerpVectors(from, to, k); m.position.y += Math.sin(k * Math.PI) * d * 0.03; }
+      o?.current?.(k);
       if (back) this.light.bolt(TAIL.copy(m.position).add(back), m.position, O_TAIL);   // (a fresh one each frame, gone in a few)
       if (wake) for (let i = 0; i < 3; i++) this.add.spawn(m.position.x + R(-0.06, 0.06), m.position.y + R(-0.06, 0.06), m.position.z + R(-0.06, 0.06), R(-0.2, 0.2), R(-0.05, 0.3), R(-0.2, 0.2), ghost ? R(0.3, 0.5) : R(0.45, 0.7), ghost ? 0.22 : 0.2, 0.02, [c.r, c.g, c.b, 0.6], [c.r, c.g, c.b, 0]);   // (the wake lingers along the curve)
       else if (FIRE) this.fire.arrowTick(m.position, heavy);
+      else if (o?.venomTrail) o.venomTrail(k);
       else if (el === 'lightning' && DARK) this.light.arrowTick(m.position, heavy);   // crackling (lightning.js)
       else if (el) this.trail(m.position, el, heavy);
       else if (heavy || Math.random() < 0.5) this.add.spawn(m.position.x, m.position.y, m.position.z, 0, 0, 0, 0.25, heavy ? 0.25 : 0.12, 0.02, [c.r, c.g, c.b, 0.8], [c.r, c.g, c.b, 0]); },
@@ -460,7 +465,17 @@ export class Effects {
     }
     if (sg && DARK) { halo = new THREE.Mesh(PRING, new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7a5cff).multiplyScalar(1.6), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); halo.userData.sharedGeo = true; halo.scale.setScalar(0.9); halo.position.set(x, 1.1, z); this.scene.add(halo); }   // a Singularity's halo: a tilted violet ring turning round the ball
     (this.zones ||= new Map()).set(id, { k, x, z, r, t: 0, dur, mesh, vx, vz, cloud, showAt, x0: x, z0: z, fo, sg, halo, tx: x, tz: z });
-    if (V && (k === 'gas' || k === 'swarm')) { const Z = this.zones.get(id); Z.stopQ = k === 'gas' ? V.cloud({ x, z }, r, dur, 0.5) : V.flies(Z, dur); }   // (Dark: the cloud / the flies as particle systems; stopped at zoneEnd)   // tx, tz: where the server last said a moving zone is (a Plague Swarm: zoneMove)
+    if (DARK && (k === 'rod' || k === 'orb')) {
+      const zone = this.zones.get(id);
+      zone.charge = lightningStyle(rank);
+      zone.nextCharge = 0;
+    }
+    if (V && (k === 'gas' || k === 'swarm')) {
+      const zone = this.zones.get(id);
+      zone.poison = poisonStyle(rank);
+      zone.spores = 0;
+      zone.stopQ = k === 'gas' ? V.cloud({ x, z }, r, dur, 0.5) : V.flies(zone, dur);
+    }
   }
   // a Ballista gem's turret (shared/gems.js): three iron legs, a wooden stock across the top with a steel bow at its head and a
   // bolt in the groove. One at a time, so its shapes are its own, freed with it. It drops in over a quarter second (24 Nov 2026,
@@ -491,11 +506,25 @@ export class Effects {
   zoneRearm(id, secs) { const Z = this.zones?.get(id); if (Z && Z.k === 'trap') { Z.rearmT = secs; Z.mesh?.userData.arm?.(0); } }
   // a wave of Toxic Rain (24 Nov 2026, the user: a nicer effect; drawn from the server's 'wave' events, which come WAVE_LEAD s before the wave
   // lands): fourteen tainted arrows out of the sky over the spot, and as they land a ring of poison over the ground, mist rolling up and drips
-  rainWave(pos, radius, col = 0xa6b04a, el = 'poison') {
-    for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * radius;
-      const to = new THREE.Vector3(pos.x + Math.cos(a) * r, 0.05, pos.z + Math.sin(a) * r), from = to.clone().add(new THREE.Vector3(R(-1, 1), 9, R(-1, 1)));
-      setTimeout(() => this.arrow(from, to, false, col, el), Math.random() * 120); }
-    const at = pos.clone(), V = DARK && el === 'poison' && this.earth.vfx; if (V) { setTimeout(() => V.miasma(at, radius, 'rain'), 300); return; }   // (Dark: the kit's splash, 8 Dec 2026)
+  rainWave(pos, radius, col = 0xa6b04a, el = 'poison', rank = 1) {
+    const style = DARK && el === 'poison' ? poisonStyle(rank) : null;
+    for (let index = 0; index < 14; index++) {
+      const angle = Math.random() * Math.PI * 2;
+      const reach = Math.sqrt(Math.random()) * radius;
+      const to = new THREE.Vector3(pos.x + Math.cos(angle) * reach, 0.05, pos.z + Math.sin(angle) * reach);
+      const from = to.clone().add(new THREE.Vector3(R(-1, 1), 9, R(-1, 1)));
+      const delay = Math.random() * 0.09;
+      const speed = from.distanceTo(to) / (WAVE_LEAD - delay);
+      setTimeout(() => this.arrow(from, to, false, col, el, { speed }), delay * 1000);
+      if (style && index < 3 + style.tier) {
+        setTimeout(() => venomSplash(this, to, style, false), WAVE_LEAD * 1000);
+      }
+    }
+    const at = pos.clone(), V = style && this.earth.vfx;
+    if (V) {
+      setTimeout(() => V.miasma(at, radius, 'rain'), WAVE_LEAD * 1000);
+      return;
+    }
     setTimeout(() => { this.shock(at, radius, 0x8ab040);
       for (let i = 0; i < 16; i++) { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * radius; this.norm.spawn(at.x + Math.cos(a) * d, 0.15, at.z + Math.sin(a) * d, R(-0.2, 0.2), R(0.4, 0.9), R(-0.2, 0.2), R(1, 1.6), R(0.5, 0.8), R(1.2, 1.8), [0.5, 0.58, 0.2, 0.4], [0.4, 0.46, 0.16, 0], 0, 1.5); }
       for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * radius; this.add.spawn(at.x + Math.cos(a) * d, R(0.6, 1.6), at.z + Math.sin(a) * d, 0, R(-1.5, -0.6), 0, R(0.4, 0.7), R(0.05, 0.09), 0.02, [0.7, 0.95, 0.3, 0.9], [0.4, 0.7, 0.15, 0], 5); } }, 300);
@@ -571,6 +600,8 @@ export class Effects {
       const fade = Math.max(0, Math.min(1, (Z.t - Z.showAt) * 1.5, (Z.dur - Z.t) * 1.5));
       Z.mesh?.userData.tick?.(Z.t, dt);
       Z.cloud?.userData.tick(Z.t, fade);
+      if (Z.poison) toxicZone(this, Z, dt);
+      if (Z.charge) chargeZone(this, Z);
       if (Z.mesh?.material?.opacity != null && Z.k !== 'rod') Z.mesh.material.opacity = Math.min(1, Z.t * 3, (Z.dur - Z.t) * 2) * (Z.k === 'fire' ? 0.55 : Z.k === 'gas' ? 0.28 : 0.35);
       if (Z.k === 'fire' && DARK) this.fire.ground(Z.x, Z.z, Z.r, dt, Math.max(0, Math.min(1, Z.t * 3, (Z.dur - Z.t) * 1.5)));   // flames through it, a wall of flame round the rim
       else if (Z.k === 'fire') { if (on(14)) { const [x, z] = pt(); this.add.spawn(x, 0.1, z, R(-0.1, 0.1), R(1, 2), R(-0.1, 0.1), R(0.35, 0.7), R(0.4, 0.7), 0.08, [1, 0.6, 0.2, 0.9], [0.9, 0.15, 0.02, 0]); }

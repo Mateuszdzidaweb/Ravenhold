@@ -41,17 +41,42 @@ const mk = (over = {}, cls = 'archer') => { const sim = new Sim(); sim.dev = tru
 // ---- killed for real
 { const { sim, p } = mk(); const drop = kind => { let n = 0; for (let i = 0; i < 60; i++) { const t = [...sim.ents.values()].find(e => e.kind !== 'player'); const d0 = t.def; t.def = { ...d0, ...kind, pack: false }; t.hp = 1; t.zone = p.zone; t.x = p.x; t.z = p.z; sim.loot.clear(); sim.damage(t, 1e9, p); for (const l of sim.loot.values()) if (bookSkill(l.item)) n++; t.def = d0; t.hp = 1; } return n; };
   const b = drop({ boss: true }); ok(b >= 50, 'a boss killed drops its books', `${b} from 60`); }
-for (const skill of ['iceshot', 'barrage', 'trap', 'ward', 'blizzard']) {
+const firePath = ['incend', 'explode', 'vault', 'kindle', 'meteor', 'phoenix'];
+const poisonPath = ['venom', 'rain', 'gas', 'leech', 'contagion', 'swarm'];
+const lightningPath = ['larrow', 'multi', 'rod', 'mark', 'orb', 'storm'];
+const frostPath = ['iceshot', 'barrage', 'trap', 'ward', 'blizzard'];
+for (const skill of [...frostPath, ...firePath, ...poisonPath, ...lightningPath]) {
   const { sim, p: player } = mk();
   const target = [...sim.ents.values()].find(entity => entity.kind !== 'player');
-  for (let rank = M_RANK - 1; rank <= P_RANK; rank++) {
+  const firstRank = lightningPath.includes(skill) ? 1 : M_RANK - 1;
+  for (let rank = firstRank; rank <= P_RANK; rank++) {
     player.skills[skill] = rank;
     player.mp = 999;
     sim.recalc(player);
     sim.events.length = 0;
     sim.fire(player, skill, target, { x: player.x + 2, z: player.z });
     const cast = sim.events.find(event => event.e === 'skill' && event.s === skill);
+    if (skill === 'rain') {
+      const waves = player.delayed.slice(-ACTIVE.rain.hits);
+      ok(waves.length === 3 && waves.every(wave => wave.rank === rank), 'Toxic Rain waves ' + rankName(rank));
+    }
+    if (skill === 'gas' || skill === 'swarm' || skill === 'rod' || skill === 'orb') {
+      const zone = sim.zones.at(-1);
+      ok(zone?.rank === rank && zone.r === ACTIVE[skill].zone.r, skill + ' zone ' + rankName(rank));
+    }
+    if (skill === 'mark' || skill === 'storm') {
+      const dummy = { id: 'dummy', hp: 1, x: player.x, z: player.z, zone: player.zone };
+      const imbue = skill === 'mark' ? { mark: 8 } : { strike: 0.6 };
+      sim.imbue(player, dummy, 1, 1, imbue);
+      const effect = sim.events.find(event => skill === 'mark' ? event.k === 'mark' : event.e === 'strike');
+      ok(effect?.rank === rank, skill + ' impact ' + rankName(rank));
+      if (skill === 'storm') ok(effect?.r === 2.5, 'Stormcaller strike radius');
+    }
     const expectedRank = rank >= M_RANK ? rank : undefined;
+    if (skill === 'explode' || skill === 'meteor') {
+      ok(cast.r === ACTIVE[skill].radius && Math.abs(cast.flight - 2 / 30) < 1e-9, skill + ' impact');
+    }
+    if (skill === 'phoenix') ok(cast.len === ACTIVE[skill].len, 'Phoenix flight');
     ok(cast && cast.rank === expectedRank && (cast.mt ?? 0) === rankTier(rank), skill + ' visuals ' + rankName(rank));
     if (skill === 'blizzard') {
       sim.tickZones(0.5);

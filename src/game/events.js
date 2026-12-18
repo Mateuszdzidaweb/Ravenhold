@@ -5,6 +5,7 @@ import { GLACIER, DUNGEONS, CAVE } from '../../shared/dungeon.js';
 import { RARITY, STONES, AFFIXES, TIER_COL } from '../../shared/items.js';
 import { QUESTS, stepGoal, ACT1 } from '../../shared/quests.js';
 import { ACTIVE, P_RANK, rankName, ELEMENTS, pathName, pathCol } from '../../shared/skills.js';
+import { closeMark, lightningStyle, stormForks } from '../render/lightning-path.js';
 import { masteryFx } from './mastery-fx.js';
 import { FUSE } from '../../shared/gems.js';
 import { VENDORS, ZONES } from '../../shared/world.js';
@@ -234,7 +235,13 @@ export function handleEvent(e) {
           for (const id of e.to || []) { const o = game.ents.get(id); if (o) L.beam(at1, game.headPos(o, 1.1).clone(), false); } }
         game.fx.shock(at, r, 0xb8c8ff); game.fx.shock(at, r * 0.5, 0xeeeeff); game.snd.play('thunder', at, { gain: 0.5, rate: 1.25 }); game.snd.play('zap', at, { gain: 0.6, rate: 0.7 }); if (mine) game.shake = Math.max(game.shake || 0, 0.25); }
       break; }
-    case 'strike': game.snd.play('lightning', e, { far: 45 }); game.fx.skyBolt(new THREE.Vector3(e.x, 0, e.z)); break;
+    case 'strike': {
+      const point = new THREE.Vector3(e.x, 0, e.z);
+      game.snd.play('lightning', e, { far: 45 });
+      game.fx.skyBolt(point);
+      if (game.DARK && e.rank) stormForks(game.fx, point, lightningStyle(e.rank), e.r);
+      break;
+    }
     // the dungeon
     case 'brazier': if (mine) { const at = new THREE.Vector3(e.x, 1.2, e.z); game.snd.play('fire', { x: e.x, z: e.z }, { gain: 1, rate: 0.85 }); game.snd.play('thump', { x: e.x, z: e.z }, { gain: 0.5 }); game.fx.boom(at, 0xff7a2a);
       game.notice(`Brazier lit (${e.n}/${e.of})`); game.log(e.n < e.of ? `A brazier flares up on the lake (${e.n}/${e.of}).` : 'The third brazier flares up.', 'quest'); } break;
@@ -303,7 +310,15 @@ export function handleEvent(e) {
     case 'spread': { if (!v || v.zone !== game.myZone) break; const to = e.to && game.ents.get(e.to);   // Contagion Shot (24 Nov 2026): with `to`, a stack jumping to a neighbour while the infected lives: a streak of spores to it and a splash on it; without, its death spreading all its poison round it: a burst of spores and a ring over the ground
       if (to) { game.fx.streak(game.headPos(v, 1.1), game.headPos(to, 1.1), 0x9ab040, false); game.fx.impact(game.headPos(to, 1.0), 'poison', false); game.fx.rotBurst(game.headPos(to, 1.0), 1); game.snd.play('poison', to, { gain: 0.35, rate: 1.5 }); }
       else { const c = game.headPos(v, 0.8).clone(); game.fx.shock(game.headPos(v, 0), 5, 0xa6b04a); game.fx.rotBurst(c, 6); game.fx.statusBurst(c, 'infect'); for (let i = 0; i < 10; i++) game.fx.norm.spawn(c.x, 0.4, c.z, (Math.random() - 0.5) * 4, Math.random() * 1.2, (Math.random() - 0.5) * 4, 1 + Math.random() * 0.6, 0.6, 1.6, [0.48, 0.56, 0.2, 0.45], [0.4, 0.46, 0.16, 0], 0, 1.5); game.snd.play('poison', v, { gain: 0.8, rate: 0.7 }); } break; }
-    case 'wave': if (e.zn === game.myZone) { const at = new THREE.Vector3(e.x, 0, e.z), elW = ACTIVE[e.s]?.el || null; game.fx.rainWave(at, e.r, EL_ARROW[elW] || 0xffd060, elW); game.snd.play(elW === 'poison' ? 'poison' : 'arrow', at, { gain: 0.5, rate: 0.9 + Math.random() * 0.3, at: 0.25 }); } break;   // a wave of Toxic Rain (24 Nov 2026): the arrows fall as the server announces it (WAVE_LEAD s ahead), following the enemy with a Downpour gem
+    case 'wave':
+      if (e.zn === game.myZone) {
+        const at = new THREE.Vector3(e.x, 0, e.z);
+        const element = ACTIVE[e.s]?.el || null;
+        game.fx.rainWave(at, e.r, EL_ARROW[element] || 0xffd060, element, e.rank);
+        const sound = element === 'poison' ? 'poison' : 'arrow';
+        game.snd.play(sound, at, { gain: 0.5, rate: 0.9 + Math.random() * 0.3, at: 0.25 });
+      }
+      break;
     case 'snare': if (e.zn === game.myZone) {   // a Snare gem's Frost Trap (24 Nov 2026): the sprung trap drags the pack onto it: a ring closing in over the ground, streaks of frost rushing in from all round, motes drawn in with them, a cold flash
       const at = new THREE.Vector3(e.x, 0, e.z), c = new THREE.Vector3(e.x, 0.6, e.z), r = e.r; game.fx.inRing(at, r, 0xa8dcff, 0.4);
       for (let i = 0; i < 16; i++) { const a = i * 0.95 + Math.random() * 0.3, d = r * (0.75 + Math.random() * 0.3), p = new THREE.Vector3(e.x + Math.sin(a) * d, 0.3 + Math.random() * 1.0, e.z + Math.cos(a) * d); setTimeout(() => { if (game.myZone === e.zn) game.fx.streak(p, c, 0xa8dcff, false); }, i * 12); }
@@ -312,6 +327,9 @@ export function handleEvent(e) {
     case 'zmove': game.fx.zoneMove(e.zid, e.x, e.z); break;   // a Plague Swarm on the move (24 Nov 2026)
     case 'bite': if (v && v.zone === game.myZone) { const p = game.headPos(v, 1.0).clone(); game.fx.rotBurst(p, 1); for (let i = 0; i < 6; i++) game.fx.norm.spawn(p.x, p.y, p.z, (Math.random() - 0.5) * 3, Math.random() * 1.5, (Math.random() - 0.5) * 3, 0.2 + Math.random() * 0.2, 0.06, 0.03, [0.1, 0.12, 0.04, 1], [0.08, 0.1, 0.03, 0], 1); if (Math.random() < 0.5) game.snd.play('poison', v, { gain: 0.22, rate: 1.7 + Math.random() * 0.3 }); } break;   // the swarm feeding: a nip of spores and flies off it
     case 'fx': if (v && v.zone === game.myZone) { if (e.id === game.myId && (e.k === 'stun' || e.k === 'frz')) { game.notice(e.k === 'stun' ? 'Stunned' : 'Frozen'); game.shake = Math.max(game.shake || 0, 0.2); }   // (10 Dec 2026) a creature's stun or freeze on you
+      if (game.DARK && e.k === 'mark') {
+        closeMark(game.fx, v, lightningStyle(e.rank), () => v.zone === game.myZone && game.ents.get(e.id) === v);
+      }
       if (e.k === 'wind') { if (e.id === game.myId) game.floatText(game.headPos(v, 2.2), 'Second Wind', 'gold'); }   // (the passive tree: stamina back after rolling out of an enemy skill)
       else if (e.k === 'shroud') { game.fx.aura(game.headPos(v, 0), 0x6a5aaa); game.snd.play('magic', v, { rate: 0.5 }); if (e.id === game.myId) game.notice('Nightfall shrouds you'); }
       else if (e.k === 'fuse') { fusePlant(v, e.n || 1, EL_ARROW[e.el] || 0xffd060); game.fx.sparks(game.headPos(v, 1.1), 4); game.snd.play('charge', v, { gain: 0.2, rate: 2 }); }   // a Fuse gem's fuse planted (shared/gems.js): an ember set orbiting it (fusePlant)

@@ -1,5 +1,20 @@
 # Ravenhold design: Effects
 
+Archer Lightning uses a blue wake at ordinary ranks. M1–M10 increase filament width and pulse frequency,
+and Perfect adds violet-white sparks and extra branches. Lightning Arrow leaves a twisting afterimage,
+Forked Volley trails separate charged lanes, and Conductive Mark closes around the target on application.
+Storm Rod coils rise up the shaft; Ball Lightning carries orbiting currents. Stormcaller forks touch
+the ground at the strike radius. All arcs use the existing lightning pool.
+
+Archer fire uses copper trails at ordinary ranks, paired gold trails that brighten from M1 to M10,
+and white-gold accents at Perfect. Incendiary Shot curls up a single target; Explosive Arrow and
+Meteor Arrow scatter irregular flame fronts and rising embers. Vault follows the leap, Kindle spirals up
+the caster and Phoenix beats its wings along the piercing line. Rank changes the look, not the reach.
+
+Archer poison adds liquid trails, rising spores on infected targets, and a draw towards the caster
+for Leeching Venom. Master ranks brighten the trails and increase spore density; Perfect adds violet
+accents. Toxic Rain uses the server's wave positions. Gas and Swarm follow the actual zones.
+
 Visual effects: skills and their elements, the town portal, day and night. Part of the design document, split by system on 17 Nov 2026; the index, known issues and roadmap are in [DESIGN.md](../../DESIGN.md). Section numbers are the old document's, so references like "DESIGN.md 3.3" still find their place.
 
 ### 2.9 Effects (VFX)

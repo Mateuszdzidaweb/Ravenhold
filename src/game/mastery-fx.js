@@ -35,6 +35,8 @@ export function masteryFx(e, v) {
   const P = e.mt >= 2, el = A.el || 'root', c = MC[el] || MC.root, col = HEX[el] || HEX.root, t = e.tid != null && game.ents.get(e.tid), near = () => v.zone === game.myZone;
   const here = game.headPos(v, 0); helix(here, c, P ? 46 : 22, P);
   if (hasFrostAccent(e)) return;
+  const customPath = el === 'fire' || el === 'poison' || el === 'lightning';
+  if (A.cls === 'archer' && customPath && !e.shape && !e.ballista) return;
   if (P) game.fx.pillar(here, col, 3.6, 0.9, 0.7);
   const archer = A.cls === 'archer';
   if (archer && ARROWS.has(A.kind) && t) {   // phantoms flying beside the arrow, and the spot it strikes

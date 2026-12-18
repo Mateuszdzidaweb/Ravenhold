@@ -106,7 +106,10 @@ export class CombatPart {
     const look = rankTier(learnedRank);
     if (look) {
       ev.mt = look;
-      if (S.el === 'frost') ev.rank = learnedRank;
+      const archerPath = S.cls === 'archer' && (S.el === 'fire' || S.el === 'poison' || S.el === 'lightning');
+      if (S.el === 'frost' || archerPath) {
+        ev.rank = learnedRank;
+      }
     }
     if (t) ev.tid = t.id; if (pos) { ev.x = +pos.x.toFixed(2); ev.z = +pos.z.toFixed(2); } if (ov) ev.ov = 1; if (o.free) ev.echo = 1;
     if (shaped || lined) { ev.shape = shaped || 'pierce'; if (ev.shape === 'pierce') ev.len = G.len; }   // for the client's effects (len: how far past its target a piercing arrow flies)
@@ -152,6 +155,7 @@ export class CombatPart {
     } else if (S.kind === 'fissure') {   // Fault Line (Earthbreaker, 6 Dec 2026): the slam lands after the windup and a crack runs out along the aim, hitting each enemy in its way as it gets there (36 m/s, pierceLine); a Long Fault gem runs it further
       ev.len = +(S.len * (1 + G.faultLen) * this.quakeK(p)).toFixed(1); this.pierceLine(p, t, ev.len, S.width, mult, s, (S.windup ?? 0.3) - 0.15);
     } else if (S.kind === 'pierce') {
+      if (s === 'phoenix') ev.len = S.len * G.area;
       this.pierceLine(p, t, S.len * G.area, S.width, mult, s, 0, from);   // passes through every enemy in a line towards the target
       if (returning) { const L = S.len * G.area, a = Math.atan2(t.x - from.x, t.z - from.z); this.returnFlight(p, from, { x: from.x + Math.sin(a) * L, z: from.z + Math.cos(a) * L }, mult * G.ret, s, 0.15 + L / 36); }   // a Return gem: back from the end of the line
       if (S.el === 'fire') { const D = p.dg && this.dungeons.get(p.dg), a = Math.atan2(t.x - from.x, t.z - from.z), sa = Math.sin(a), ca = Math.cos(a); if (D?.ob) for (const B of DUNGEONS[D.key].braziers) { const dx = B.x - p.x, dz = B.z - p.z, along = dx * sa + dz * ca; if (along > 0 && along < S.len && Math.abs(dx * ca - dz * sa) < S.width + 0.6) this.fireAt(p, B.x, B.z, 0); } }   // a burning arrow through a brazier lights it
@@ -160,18 +164,30 @@ export class CombatPart {
       if (G.minefield && S.zone.k === 'trap') { const a0 = Math.random() * Math.PI * 2, r = skillRadius(s, rank) * MINEFIELD.r;   // a Minefield gem (shared/gems.js): G.minefield smaller traps on a ring round the spot, each springing on its own (a smaller trigger), G.mineShare of the hit; spawnZone keeps that many
         const near = this.hitTargets(p, pos.x, pos.z, MINEFIELD.seek).filter(o => !o.def?.boss).sort((u, v) => Math.hypot(u.x - pos.x, u.z - pos.z) - Math.hypot(v.x - pos.x, v.z - pos.z));   /* (17 Dec 2026) the mines go down by the enemies nearest the spot, the rest on the ring */
         for (let i = 0; i < G.minefield; i++) { const a = a0 + i / G.minefield * Math.PI * 2, o = near[i]; this.spawnZone(p, s, o ? o.x : pos.x + Math.sin(a) * MINEFIELD.ring, o ? o.z : pos.z + Math.cos(a) * MINEFIELD.ring, mult * G.mineShare, dly + i * 0.05, { ...S.zone, r, trigger: MINEFIELD.trigger, rearm: MINEFIELD.rearm }); } }   // (rearm: each mine springs twice, zonePulse)
-      else if (s === 'blizzard') {
+      else if (s === 'blizzard' || s === 'gas' || s === 'rod') {
         this.spawnZone(p, s, pos.x, pos.z, mult, dly, S.zone, { rank: learnedRank });
       } else {
         this.spawnZone(p, s, pos.x, pos.z, mult, dly);
       }
-      if (G.tether && S.zone.k === 'rod') { const dx = p.x - pos.x, dz = p.z - pos.z, d = Math.hypot(dx, dz), k = Math.min(1, TETHER.gap / (d || 1)); this.spawnZone(p, s, pos.x + dx * k, pos.z + dz * k, mult * TETHER.rod2, dly + 0.15); }   // a Tether gem: a second rod TETHER.gap m back towards the archer (at the archer if nearer); the line between them: tether()
+      if (G.tether && S.zone.k === 'rod') {
+        const dx = p.x - pos.x, dz = p.z - pos.z;
+        const fraction = Math.min(1, TETHER.gap / (Math.hypot(dx, dz) || 1));
+        const x = pos.x + dx * fraction, z = pos.z + dz * fraction;
+        this.spawnZone(p, s, x, z, mult * TETHER.rod2, dly + 0.15, S.zone, { rank: learnedRank });
+      }
     }
     else if (S.kind === 'orb') { // Ball Lightning drifts from the archer towards the target
       const a = Math.atan2(t.x - p.x, t.z - p.z), v = S.zone.speed;
-      this.spawnZone(p, s, p.x + Math.sin(a), p.z + Math.cos(a), mult, 0.15, S.zone, { vx: Math.sin(a) * v, vz: Math.cos(a) * v, ...(G.singularity && { sg: G.singularity * G.area }) });   // sg: a Singularity gem's reach (tickZones drags everything in it along)
+      this.spawnZone(p, s, p.x + Math.sin(a), p.z + Math.cos(a), mult, 0.15, S.zone, {
+        rank: learnedRank,
+        vx: Math.sin(a) * v,
+        vz: Math.cos(a) * v,
+        ...(G.singularity && { sg: G.singularity * G.area }),
+      });
     }
-    else if (S.kind === 'swarm') this.spawnZone(p, s, t.x, t.z, mult, travel(t), S.zone, { hunt: t.id, held: 0 });   // Plague Swarm: the arrow carries the swarm to its target, and it hunts from there (swarmMove, zonePulse)
+    else if (S.kind === 'swarm') {
+      this.spawnZone(p, s, t.x, t.z, mult, travel(t), S.zone, { hunt: t.id, held: 0, rank: learnedRank });
+    }
     else if (S.kind === 'selfAoe') {
       const hits = (S.hits || 1) + (G.cyclone || 0), r = S.radius * G.area * (S.el === 'quake' ? this.quakeK(p) : 1); let who = this.hitTargets(p, p.x, p.z, r, S.arc && !G.widearc ? p.rot : null), t0 = S.windup ?? 0.22;   // (cyclone, widearc: the warrior's Whirlwind and Cleave gems)
       if (G.vortex) { who = this.vortex(p, r, G.vortex * G.area); t0 += VORTEX.t; }   // a Vortex gem (Frost Nova): the enemies around are dragged in first, and the nova bursts on all of them
@@ -181,6 +197,10 @@ export class CombatPart {
       if (G.aftershock) p.delayed = (p.delayed || []).concat([{ t: t0 + AFTERSHOCK.delay, x: p.x, z: p.z, r, mult: mult * G.aftershock, src: s, prime: 0, cast }]);   // an Aftershock gem: a second tremor over the same ground
     } else if (S.kind === 'groundAoe') {
       const hits = S.hits || 1, d0 = S.melee ? 0 : Math.hypot(pos.x - p.x, pos.z - p.z) / 30;   // (melee: the warrior's slams at a spot, no arrow's flight)
+      if (s === 'explode' || s === 'meteor') {
+        ev.r = S.radius * G.area;
+        ev.flight = d0;
+      }
       if (S.el === 'quake') {   // Earthbreaker's slams at a spot (6 Dec 2026): Molten Rift (molten ground after it: a Magma gem's longer) and Titan's Fall (the maul's stun, then S.shocks aftershocks: a Cataclysm gem's more)
         const r = S.radius * G.area * this.quakeK(p), t1 = S.delay ?? 0.2, after = S.after && { ...S.after, r: S.after.r * this.quakeK(p), dur: S.after.dur + G.magma };   // (spawnZone adds the Reach gem's area itself)
         (p.delayed ||= []).push({ t: t1, x: pos.x, z: pos.z, r, mult, src: s, after, prime: 1, cast, fx: S.big ? 'maul' : 'rift', ...(S.stun && { stun: S.stun }) });
@@ -199,7 +219,7 @@ export class CombatPart {
         ev.pts = pts;
       } else { const n = G.downpour ? hits * DOWNPOUR.x : hits, m = G.downpour ? mult * G.downpour : mult; let tid;   // a Downpour gem (shared/gems.js): twice the waves for a share each, following the enemy nearest the spot (tid: sim.js recentres each wave on it)
         if (G.downpour) { let bd = S.radius * G.area + 1; for (const o of this.hitTargets(p, pos.x, pos.z, bd)) { const d = Math.hypot(o.x - pos.x, o.z - pos.z); if (d < bd) { bd = d; tid = o.id; } } }
-        for (let i = 0; i < n; i++) p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * 0.35, x: pos.x, z: pos.z, r: S.radius * G.area, mult: m, src: s, after: i === n - 1 ? S.after : undefined, prime: 1, cast, ...(hits > 1 && { wave: i, tid }) }]); }
+        for (let i = 0; i < n; i++) p.delayed = (p.delayed || []).concat([{ t: d0 + (S.delay ?? 0.2) + i * 0.35, x: pos.x, z: pos.z, r: S.radius * G.area, mult: m, src: s, after: i === n - 1 ? S.after : undefined, prime: 1, cast, ...(hits > 1 && { wave: i, tid, rank: learnedRank }) }]); }
       }   // prime, cast: a wave's first hit works the Strike gems (sim.js); wave: each wave of Toxic Rain is announced to the client as it falls ('wave', sim.js)
     } else if (S.kind === 'leap' || S.kind === 'vault') {
       const g = this.grids[p.zone]; let tx = pos.x, tz = pos.z; if (!walkable(g, tx, tz)) { tx = p.x; tz = p.z; }
@@ -473,7 +493,10 @@ export class CombatPart {
     if (im.pyre && alive) (t.fx ||= {}).pyre = { t: im.pyre * k, by: p.id };
     if (im.shock && alive && roll(im.shockChance ?? 100)) this.shock(t, p, im.shock, k);   // (shockChance: Lightning Arrow, Storm Rod, Ball Lightning, Stormcaller, 9 Dec 2026)
     if (im.stun && alive && roll(im.stunChance ?? 100)) this.stun(t, im.stun * k, p, false, TALENT.stun.chanceImm);   // a chance to stun (the warrior's Bulwark skills, 9 Dec 2026)
-    if (im.mark && alive) { if (!(t.fx?.mark > 0)) this.events.push({ e: 'fx', id: t.id, k: 'mark' }); (t.fx ||= {}).mark = im.mark * k; }
+    if (im.mark && alive) {
+      if (!(t.fx?.mark > 0)) this.events.push({ e: 'fx', id: t.id, k: 'mark', rank: p.skills?.mark || 1 });
+      (t.fx ||= {}).mark = im.mark * k;
+    }
     if (im.chain && roll(im.chain)) {
       let best = null, bd = TALENT.chain.range;
       for (const o of this.ents.values()) if (o !== t && o.zone === t.zone && this.canHurt(p, o)) { const d = dist(o, t); if (d < bd) { bd = d; best = o; } }
@@ -488,8 +511,13 @@ export class CombatPart {
       }
     }
     if (im.strike) { // Stormcaller: lightning from the sky on the target
-      this.events.push({ e: 'strike', x: +t.x.toFixed(2), z: +t.z.toFixed(2) });
-      for (const o of this.hitTargets(p, t.x, t.z, 2.5)) if (o.zone === t.zone) this.damage(o, raw * im.strike, p, false, 'chain');
+      const radius = 2.5;
+      this.events.push({
+        e: 'strike', x: +t.x.toFixed(2), z: +t.z.toFixed(2), rank: p.skills?.storm || 1, r: radius,
+      });
+      for (const enemy of this.hitTargets(p, t.x, t.z, radius)) {
+        if (enemy.zone === t.zone) this.damage(enemy, raw * im.strike, p, false, 'chain');
+      }
     }
   }
   // the passive tree's playstyle nodes when you kill something (18 Nov 2026)

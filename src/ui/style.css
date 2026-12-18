@@ -860,7 +860,6 @@ body.help-open .world-dark .help, .world-dark body.help-open .help { display: bl
 
 .cw-side { position: absolute; right: 100%; top: 46px; width: 330px; max-height: calc(100% - 46px); overflow-y: auto; padding: 10px; margin-right: 34px; background: #0e0c0a; border: 1px solid #5a4a32; box-shadow: -10px 10px 30px #000c; display: none; scrollbar-width: thin; }
 .side-open .cw-side { display: block; }
-.cw-side .cw-stats.side { grid-template-columns: 1fr; margin: 0; }
 /* bigger text: the character sheet's stats and the item tooltips (14 Nov 2026) */
 .cw-stats .box > div { font-size: 15px !important; line-height: 22px !important; }
 .cw-stats h4 { font-size: 15px !important; }
@@ -1511,7 +1510,7 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 }
 .cw2w.cs-wide .cw-side { width: 656px; }
 .cw2w.side-open .cw-side { display: flex; flex-direction: column; }
-.cw2w .cw-stats.side {
+.cs2-sheet {
   display: block;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -1521,6 +1520,7 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
   font-variant-numeric: tabular-nums;
 }
 .cs2-head {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 15px;
@@ -1533,6 +1533,9 @@ body.c-turn, body.c-turn #game, body.c-turn * { cursor: url("data:image/svg+xml;
 }
 .cs2-head .cw-emb { align-self: flex-start; height: 88px; width: 60px; }
 .cs2-head .cw-emb svg { width: 44px; height: 44px; }
+.cs2-head .cw-wreath { left: 35px; bottom: auto; top: 54px; }
+.cw2w:not(.cs-wide) .cs2-head .cw-wreath { left: 14px; top: 36px; }
+.cw2w:not(.cs-wide) .cs2-head .cw-emb svg { width: 30px; height: 30px; }
 .cs2-head h3, .cs2-body h4 {
   margin: 0;
   font: 700 29px/1.2 'Cinzel', serif;
@@ -1578,13 +1581,12 @@ i.cs2-pots { display: flex; width: 23px; justify-content: center; }
 .cs2-meter i, .cs2-meter i::before, .cs2-meter u {
   clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%);
 }
-/* width: .cw-stats i above makes every <i> in the panel 15px wide */
 .cs2-meter i { position: relative; width: auto; height: 16px; background: #ab8346; }
 .cs2-meter i::before { content: ''; position: absolute; inset: 1px; background: #0d0907; }
 .cs2-meter u {
   position: absolute;
   inset: 3px;
-  max-width: calc(100% - 6px);
+  transform-origin: left center;
   background: linear-gradient(#fa7868, #bc3022 40%, #7c100f);
 }
 .cs2-meter[data-st="stamina"] u { background: linear-gradient(#cced7a, #78a92b 40%, #355710); }
@@ -1612,6 +1614,8 @@ i.cs2-pots { display: flex; width: 23px; justify-content: center; }
   padding-bottom: 5px;
   border-bottom: 1px solid #583e20;
 }
+.cs2-body h4 { text-transform: uppercase; }
+.cs2-summary [data-st="armour"] img, .cs2-r[data-st="attr-str"] img { filter: brightness(1.8); }
 .cs2-body h4::after, .cs2-foot::after, .cs2-foot::before {
   content: '';
   height: 1px;

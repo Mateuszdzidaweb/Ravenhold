@@ -23,7 +23,8 @@ function picture(path) {
 }
 
 function symbol(name) {
-  if (name === 'str') return picture('/models/armour/icons/gloves_t3.png');
+  if (name === 'str') return picture('/models/items/icons/warrior/gloves_r0.png');
+  if (name === 'armour') return picture('/models/items/icons/warrior/body_r0.png');
   if (name === 'belt') {
     return `<i class="cs2-pots">${picture('/img/potions/hp_1.webp')}${picture('/img/potions/mp_1.webp')}</i>`;
   }
@@ -144,7 +145,7 @@ function updateMeter(panel, key, current, maximum) {
   if (value.textContent === label) return;
   value.textContent = label;
   const portion = maximum ? Math.min(1, Math.max(0, current / maximum)) : 0;
-  meter.querySelector('u').style.width = portion * 100 + '%';
+  meter.querySelector('u').style.transform = `scaleX(${portion})`;
 }
 
 export function updateVitals(panel, player) {
@@ -166,7 +167,7 @@ export function renderStats(panel, player, display) {
       ${meter('life', 'Life')}${meter('stamina', 'Stamina')}
       <div class="cs2-summary">
         ${row('armour', 'armour', 'Armour', stats.armor)}
-        ${row('dmg', 'damage', 'Damage', stats.dmgMin + '–' + stats.dmgMax)}
+        ${row('dmg', 'offence', 'Damage', stats.dmgMin + '–' + stats.dmgMax)}
       </div>
       <div class="cs2-grid">
         ${offence(stats, cls)}${defence(player)}${attributes(stats)}${elements(stats)}
