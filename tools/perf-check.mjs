@@ -57,7 +57,10 @@ await page.evaluate(async cls => {
   if (opt) { q('#ldPick').value = opt.value; q('#ldPick').dispatchEvent(new Event('change')); await W(400);
     for (let i = 0; i < 300 && q('#ldPlay')?.disabled; i++) await W(200);   // the Play button waits for the models
     setTimeout(() => q('#ldPlay').click(), 50); return; }
-  q('[data-go=new]')?.click(); await W(500);
+  // no such character yet: with none at all, the dashboard's Play button is the one that makes the first
+  for (let i = 0; i < 300 && q('#ldPlay')?.disabled; i++) await W(200);
+  (q('[data-go=new]') || q('#ldPlay'))?.click();
+  for (let i = 0; i < 50 && !q('#ncName'); i++) await W(100);
   q('#ncName').value = 'perf ' + cls; q(`[data-cls=${cls}]`)?.click(); await W(400);
   for (let i = 0; i < 300 && q('#ldNew button[type=submit]')?.disabled; i++) await W(200);
   setTimeout(() => q('#ldNew button[type=submit]').click(), 50);
