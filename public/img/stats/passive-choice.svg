@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <path fill="#ff6a5c" d="M24 2 44 13 24 25 4 13Z"/>
+  <path fill="#6fbbff" d="M4 13 24 25V47L4 35Z"/>
+  <path fill="#95de64" d="M44 13 24 25V47L44 35Z"/>
+  <path fill="none" stroke="#ffebc4" stroke-width="2" d="M24 2 44 13V35L24 46 4 35V13ZM4 13 24 25 44 13M24 25V46"/>
+  <path fill="#201930" opacity=".45" d="M4 35 24 25 44 35 24 46Z"/>
+</svg>

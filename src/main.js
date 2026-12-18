@@ -978,6 +978,7 @@ function updateGuide() {
 
 // ------------------------------------------------------------------ world map (M): src/ui/world-map.js
 const worldMap = createWorldMap({
+  glacierState: () => world.glacierObj,
   zone: () => myZone,
   me: () => me && { x: me.x, z: me.z, rot: ents.get(myId)?.rot || 0 },
   myId: () => myId,
@@ -994,9 +995,25 @@ mmc.style.pointerEvents = 'auto'; mmc.style.cursor = 'pointer'; mmc.title = 'Ope
 addEventListener('rh-whisper', e => chatUI.openTo(e.detail));   // Message on a friend in the Social window
 // the quest journal (J): opens from the key, the quest tracker under the minimap, or the Quests button on the HUD
 { const tr = $('quest'); tr.style.pointerEvents = 'auto'; tr.style.cursor = 'pointer'; tr.title = 'Open the quest journal (J)'; tr.addEventListener('click', () => journal.open());
-  const menu = document.querySelector('.hb-menu'), old = document.querySelector('.gmenu');
-  if (menu) { const b = document.createElement('button'); b.className = 'hbm'; b.innerHTML = `<img class="hic" src="/img/hud/quests.webp" alt="" draggable="false"><span>Quests</span><kbd>J</kbd>`; b.onclick = () => journal.toggle(); const side = document.querySelector('.hb-side'); side.insertBefore(b, side.querySelector('.hbm.pvp') || side.querySelector('.hbm.tp')); }   // the right panel: Quests, PvP, Town
-  else if (old) { const b = document.createElement('button'); b.className = 'gmb'; b.innerHTML = 'Quests<kbd>J</kbd>'; b.onclick = () => journal.toggle(); old.appendChild(b); } }
+  const side = document.querySelector('.hb-side');
+  const menu = side || document.querySelector('.gmenu');
+  if (menu) {
+    const before = menu.querySelector('.pvp') || menu.querySelector('.tp');
+    for (const [label, key, image, action] of [
+      ['Quests', 'J', 'quests.webp', () => journal.toggle()],
+      ['Map', 'M', 'map.svg', () => worldMap.toggle()],
+    ]) {
+      const button = document.createElement('button');
+      button.className = side ? 'hbm' : 'gmb';
+      button.title = `${label} (${key})`;
+      button.setAttribute('aria-keyshortcuts', key);
+      const icon = side ? `<img class="hic" src="/img/hud/${image}" alt="" draggable="false">` : '';
+      button.innerHTML = `${icon}<span>${label}</span><kbd>${key}</kbd>`;
+      button.onclick = action;
+      menu.insertBefore(button, before);
+    }
+  }
+}
 
 // ------------------------------------------------------------------ HUD
 function updateHud() {

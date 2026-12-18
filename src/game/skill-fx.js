@@ -131,8 +131,11 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         // while he draws, the bowstring frosts over, the cold gathering at the arrow's head; a puff of cold off the bow as it goes
         if (near) { const F = game.fx.frost, d = new THREE.Vector3(t.x - v.x, 0, t.z - v.z).normalize(); let f = 0;
           F._run(null, 0.22, k => { if (f++ % 2 || !v.c.stringPts?.(SA, SM, SB)) return; F.frostString(SA, SM, SB, k, d); });
-          setTimeout(() => { if (v.zone === game.myZone) F.coldRelease(game.handPos(v), d); }, 220); }
-        fly(to, true, shardsAt); }
+          setTimeout(() => {
+            if (v.zone !== game.myZone) return;
+            F.shot(game.handPos(v), to, shardsAt);
+          }, 220);
+        } }
       else fly(to, true, shardsAt); { const to2 = to.clone(); twin(() => to2); } back(to, 220 + game.handPos(v).distanceTo(to) / 32 * 1000 + 60); } else anim('power'); break;   // (twin: a Multiply gem's phantom, no second burst; back: a Return gem's)
     case 'pierce': anim('power'); if (t) { const from = game.handPos(v), dir = game.headPos(t, 1.2).sub(from).setY(0).normalize(), to = from.clone().addScaledVector(dir, A.len);
       if (FIRE) { if (near) { game.fx.fire.charge(from, 0.22, A.big ? 34 : 20);   // Phoenix Arrow: a bird of flame; Incendiary Shot: a burning arrow and fire bursting up along its path
@@ -176,9 +179,19 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       const nA = Math.max(A.arrows, e.to?.length || 0);   // (a Multiply gem: one more hailstone, in e.to)
       if (t) for (let i = 0; i < nA; i++) setTimeout(() => { const tt = (e.to?.[i] && game.ents.get(e.to[i])) || t, to = game.headPos(tt, 1.2), from = game.handPos(v).add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.12));
         if (e.shape === 'pierce') to.addScaledVector(to.clone().sub(from).setY(0).normalize(), e.len || 6);   // a Pierce gem: on past its enemy
-        game.fx.arrow(from, to, false, col, el);
-        if (game.DARK && el === 'frost' && near) game.fx.frost.coldRelease(from, to.clone().sub(from).setY(0).normalize(), 4);
-        if (game.DARK && el === 'frost' && near) { const last = i === nA - 1; setTimeout(() => { if (v.zone !== game.myZone) return; if (last) { game.fx.frost.burst(to, 8, 0.9); game.fx.frost.decal(to, 1.6, 2.5); game.snd.play('freeze', tt, { gain: 0.6, rate: 1.2 }); } else game.snd.play('shatter', tt, { gain: 0.3, rate: 1.3 + Math.random() * 0.3 }); }, game.handPos(v).distanceTo(to) / 32 * 1000); } }, 140 + i * 90); break;   // (after the draw)
+        if (v.zone !== game.myZone) return;
+        if (!game.DARK || el !== 'frost') return game.fx.arrow(from, to, false, col, el);
+        const last = i === nA - 1, frost = game.fx.frost;
+        frost.shot(from, to, () => {
+          if (v.zone !== game.myZone) return;
+          if (last) {
+            frost.burst(to, 8, 0.9);
+            frost.wave(to, A.splash.r, 0.27);
+            frost.decal(to, A.splash.r, 2.5);
+            game.snd.play('freeze', tt, { gain: 0.6, rate: 1.2 });
+          } else game.snd.play('shatter', tt, { gain: 0.3, rate: 1.3 + i * 0.055 });
+        }, i, last);
+      }, 140 + i * 90); break;
     case 'groundAoe': if (!at) break;
       if (A.hits > 1) { anim('rain');   // Toxic Rain (24 Nov 2026, the user: a nicer effect): the arrow shot at the sky, a sickly cloud gathering over the spot, and each wave of arrows drawn as the server announces it ('wave' events, events.js: fx.rainWave), so a Downpour gem's waves follow the enemy
         if (near) { const h = game.handPos(v).clone(); setTimeout(() => { if (v.zone === game.myZone) game.fx.arrow(h, h.clone().add(new THREE.Vector3(0.5, 9, 0.3)), true, col, el); }, 150); setTimeout(() => { if (v.zone === game.myZone) game.fx.toxicCloud(at); }, 380); }
@@ -216,10 +229,19 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
             game.snd.play('thunder', at, { gain: 0.65, rate: 1.3, far: 45 }); game.snd.play('zap', at, { gain: 0.6 }); VFX()?.blast(at, 2.4, 'rod', 0.5); if (mine) game.shake = Math.max(game.shake, 0.3); kickIf(mine, 0.3); }); }, 320); }
       } else { if (A.zone?.k === 'trap') bowAnim(); else anim('rain'); fly(at.clone().setY(0.2), true); }   // a trap is shot into the ground; the rest called down from the sky
       break;
-    case 'buff': if (game.DARK && el === 'frost') {   // Frost Ward: arms flung out, a dome of frost closing over him and crystals rising round his feet; the coat of ice itself is drawn on the archer (meshy-hero setWard)
-        if (!v.c.skill?.('ward')) anim('focus'); if (!VFX()) game.fx.aura(here, col);   // (with the kit, 9 Dec 2026: its mist and glints instead of the aura's flat white ring)
-        if (near) { game.snd.play('icecast', v, { gain: 0.7 }); game.fx.frost.charge(game.headPos(v, 1.1), 0.35);
-          setTimeout(() => { if (v.zone !== game.myZone) return; const c = game.headPos(v, 0); game.fx.frost.dome(c, 1.35, 0.8, false); game.fx.frost.spikes(c, 1.1, 8, 1, 1.4); game.fx.frost.decal(c, 1.5, 2); VFX()?.rally(c, 'ward'); game.snd.play('freeze', v, { gain: 0.55, rate: 1.1 }); kickIf(mine, 0.2); }, 330); }
+    case 'buff': if (game.DARK && el === 'frost') {
+        if (!v.c.skill?.('ward')) anim('focus');
+        if (near) {
+          game.snd.play('icecast', v, { gain: 0.7 });
+          game.fx.frost.charge(game.headPos(v, 1.1), 0.35);
+          setTimeout(() => {
+            if (v.zone !== game.myZone) return;
+            game.fx.frost.wardRise(v.c.root.position);
+            VFX()?.rally(game.headPos(v, 0), 'ward');
+            game.snd.play('freeze', v, { gain: 0.55, rate: 1.1 });
+            kickIf(mine, 0.2);
+          }, 330);
+        }
         break; }
       if (LIGHT) {   // Stormcaller: power gathering in his raised hand, then a bolt from the sky into it, down through him into the ground
         if (!v.c.skill?.('storm')) anim('focus');

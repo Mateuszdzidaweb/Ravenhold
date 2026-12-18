@@ -37,16 +37,24 @@ function rime() {
 function rune() {
   if (runeTex) return runeTex;
   const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), m = N / 2;
-  g.strokeStyle = 'rgba(200,235,255,1)'; g.lineWidth = 3;
-  g.beginPath(); g.arc(m, m, m * 0.88, 0, TAU); g.stroke(); g.lineWidth = 1.5; g.beginPath(); g.arc(m, m, m * 0.74, 0, TAU); g.stroke();
-  // six angular frost runes between the rings, and a six-pointed star inside
-  for (let i = 0; i < 6; i++) {
-    const a = i / 6 * TAU, x = m + Math.cos(a) * m * 0.81, y = m + Math.sin(a) * m * 0.81;
-    g.save(); g.translate(x, y); g.rotate(a + Math.PI / 2); g.lineWidth = 2; g.beginPath();
-    g.moveTo(0, -9); g.lineTo(0, 9); g.moveTo(-6, -3); g.lineTo(0, 3); g.lineTo(6, -3); g.moveTo(-4, 7); g.lineTo(4, 7); g.stroke(); g.restore();
+  g.translate(m, m);
+  g.lineJoin = 'round';
+  g.strokeStyle = '#d9faff';
+  g.shadowColor = '#38bfff';
+  g.shadowBlur = 8;
+  g.lineWidth = 3;
+  g.beginPath();
+  for (let ray = 0; ray < 6; ray++) {
+    g.moveTo(0, -14); g.lineTo(0, -117);
+    for (const sign of [-1, 1]) {
+      g.moveTo(0, -14); g.lineTo(sign * 24, -42); g.lineTo(0, -63);
+      g.moveTo(0, -66); g.lineTo(sign * 27, -90);
+      g.moveTo(0, -89); g.lineTo(sign * 13, -102);
+      g.moveTo(sign * 24, -42); g.lineTo(sign * 34, -59);
+    }
+    g.rotate(TAU / 6);
   }
-  g.lineWidth = 2;
-  for (let k = 0; k < 2; k++) { g.beginPath(); for (let i = 0; i <= 3; i++) { const a = (i / 3 + k / 6) * TAU - Math.PI / 2; const x = m + Math.cos(a) * m * 0.62, y = m + Math.sin(a) * m * 0.62; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+  g.stroke();
   runeTex = new THREE.CanvasTexture(c); runeTex.colorSpace = THREE.SRGBColorSpace; return runeTex;
 }
 function cloud() {
@@ -91,6 +99,66 @@ export class Frost {
       const L = this.live[i]; L.t += dt; L.fn?.(Math.min(1, L.t / L.dur), dt);
       if (L.t >= L.dur) { if (L.obj) this.scene.remove(L.obj); for (const o of L.own) o.dispose?.(); this.live.splice(i, 1); }
     }
+  }
+
+  shot(from, to, onImpact, hailIndex = null, finisher = false) {
+    const single = hailIndex === null;
+    const distance = from.distanceTo(to), flight = Math.max(0.08, distance / 32);
+    const direction = to.clone().sub(from).setY(0).normalize();
+    const side = new THREE.Vector3(-direction.z, 0, direction.x);
+    const via = from.clone().lerp(to, 0.5);
+    if (single) {
+      via.y += distance * 0.06;
+      this.fx.pierceRing(from, direction, 0x68dfff, 0.48, 0.19);
+    } else {
+      const bend = Math.min(1, distance / 7);
+      via.addScaledVector(side, (hailIndex % 2 ? -1 : 1) * bend * (finisher ? 0.45 : 1.65));
+      via.y += bend * (finisher ? 3.6 : 1.1 + (hailIndex % 3) * 0.55);
+    }
+    this.coldRelease(from, direction, single ? 14 : 4);
+    this.fx.arrow(from, to, single, finisher ? 0xbafaff : 0x69dfff, 'frost', { via, speed: 32 });
+    this.iceRibbon(new THREE.QuadraticBezierCurve3(from, via, to), side, flight, single || finisher);
+    this._run(null, flight, progress => { if (progress === 1) onImpact(); });
+  }
+
+  iceRibbon(curve, side, flight, bright) {
+    const segments = 20, linger = bright ? 0.19 : 0.12;
+    const bands = [-1, -0.48, -0.16, 0, 0.16, 0.48, 1];
+    const palette = [0x000000, 0x165ab5, 0x45e9ff, 0xeaffff, 0x45e9ff, 0x165ab5, 0x000000];
+    const geometry = new THREE.PlaneGeometry(1, 1, bands.length - 1, segments);
+    const positions = geometry.attributes.position.setUsage(THREE.DynamicDrawUsage);
+    const colours = new THREE.BufferAttribute(new Float32Array(positions.count * 3), 3);
+    const tint = new THREE.Color();
+    for (let vertex = 0; vertex < positions.count; vertex++) {
+      const fade = 1 - Math.floor(vertex / bands.length) / segments;
+      tint.setHex(palette[vertex % bands.length]).multiplyScalar(fade * fade);
+      colours.setXYZ(vertex, tint.r, tint.g, tint.b);
+    }
+    geometry.setAttribute('color', colours);
+    const material = new THREE.MeshBasicMaterial({
+      vertexColors: true, transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+    });
+    material.forceSinglePass = true;
+    const ribbon = new THREE.Mesh(geometry, material), point = new THREE.Vector3();
+    ribbon.frustumCulled = false;
+    ribbon.visible = false;
+    this._run(ribbon, flight + linger, progress => {
+      const elapsed = progress * (flight + linger);
+      const head = Math.min(1, elapsed / flight), tail = Math.max(0, (elapsed - linger) / flight);
+      ribbon.visible = true;
+      material.opacity = (bright ? 0.92 : 0.68) * Math.min(1, (1 - progress) * (flight + linger) / linger);
+      for (let row = 0; row <= segments; row++) {
+        const fraction = row / segments;
+        curve.getPoint(head + (tail - head) * fraction, point);
+        const width = (bright ? 0.33 : 0.19) * (1 - fraction * 0.8);
+        for (let column = 0; column < bands.length; column++) {
+          const offset = bands[column] * width;
+          positions.setXYZ(row * bands.length + column, point.x + side.x * offset, point.y, point.z + side.z * offset);
+        }
+      }
+      positions.needsUpdate = true;
+    }, [geometry, material]);
   }
 
   // rime on the ground: spreads quickly, holds, melts away
@@ -183,11 +251,60 @@ export class Frost {
     const rn = new THREE.Mesh(runeGeo, runeMat); rn.position.y = 0.035; rn.renderOrder = 2; g.add(rn);
     const rimeGeo = new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), rimeMat = new THREE.MeshBasicMaterial({ map: rime(), color: 0xe4f2fa, transparent: true, opacity: 0.5, depthWrite: false });
     const rm = new THREE.Mesh(rimeGeo, rimeMat); rm.position.y = 0.03; rm.renderOrder = 1; g.add(rm);
-    let armed = 1;   // a Minefield gem's mine re-arming (24 Nov 2026): the rune dim and the crystals gone until it is armed again (userData.arm)
-    g.userData.tick = t => { runeMat.opacity = armed ? 0.32 + 0.22 * Math.sin(t * 3) : 0.07; rn.rotation.y = t * 0.15; };
-    g.userData.arm = k => { if (k === armed) return; armed = k; for (const c of g.children) if (c.geometry === CRYSTAL) c.visible = !!k; };
+    let armed = true, age = 0;
+    g.userData.tick = (time, dt) => {
+      if (!armed || !g.visible) return;
+      age += dt;
+      const grow = 1 - (1 - Math.min(1, age / 0.32)) ** 3;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 3);
+      rn.scale.setScalar(0.35 + 0.65 * grow);
+      runeMat.opacity = 0.55 + 0.33 * pulse;
+      imat.emissiveIntensity = 1.1 + pulse;
+      for (const crystal of g.children) {
+        if (crystal.geometry === CRYSTAL) crystal.scale.y = crystal.scale.x * 2 * grow;
+      }
+    };
+    g.userData.arm = value => {
+      armed = !!value;
+      age = 0;
+      runeMat.opacity = armed ? 0.8 : 0.07;
+      for (const crystal of g.children) if (crystal.geometry === CRYSTAL) crystal.visible = armed;
+    };
     g.userData.dispose = () => { for (const o of [ringGeo, ringMat, imat, runeGeo, runeMat, rimeGeo, rimeMat]) o.dispose(); };
     return g;
+  }
+
+  springTrap(pos, radius) {
+    const geometry = new THREE.PlaneGeometry(2 * radius, 2 * radius).rotateX(-Math.PI / 2);
+    const material = new THREE.MeshBasicMaterial({ map: rune(), color: 0x83dfff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const sigil = new THREE.Mesh(geometry, material);
+    sigil.position.set(pos.x, 0.065, pos.z);
+    sigil.scale.setScalar(0.25);
+    sigil.renderOrder = 3;
+    this._run(sigil, 0.76, progress => {
+      sigil.scale.setScalar(1 - 0.75 * (1 - Math.min(1, progress * 3)) ** 3);
+      material.opacity = 1 - THREE.MathUtils.smoothstep(progress, 0.34, 1);
+    }, [geometry, material]);
+    this.column(pos, radius * 0.68);
+    this.spikes(pos, radius * 0.78, 10);
+    this.decal(pos, radius, 3.5);
+    this._run(null, 0.44, progress => {
+      if (progress === 1) this.shards(pos.clone().setY(0.65), new THREE.Vector3(1, 0, 0), radius, Math.PI, 30);
+    });
+  }
+
+  wardRise(root) {
+    let emitted = 0;
+    this._run(null, 0.65, progress => {
+      while (emitted < progress * 24) {
+        const step = emitted++ / 24, angle = step * TAU * 0.85, radius = 0.94 - 0.55 * step;
+        for (const sign of [-1, 1]) {
+          const radialX = sign * Math.cos(angle), radialZ = sign * Math.sin(angle);
+          this.fx.add.spawn(root.x + radialX * radius, root.y + 0.1 + step * 1.65, root.z + radialZ * radius,
+            -radialZ - radialX, 1.1, radialX - radialZ, 0.32, 0.16, 0.015, [0.52, 0.93, 1, 0.95], [0.1, 0.42, 1, 0], 0, 2);
+        }
+      }
+    });
   }
 
   // a short cold flash of light at a point
@@ -314,7 +431,18 @@ export class Frost {
     for (let i = 0; i < 3; i++) { const a = i / 3 * TAU, c = new THREE.Mesh(CRYSTAL, imat); c.position.set(Math.cos(a) * 0.5, 0.05, Math.sin(a) * 0.5); c.scale.set(0.16, 0.32, 0.16); c.rotation.x = Math.cos(a) * 0.5; c.rotation.z = -Math.sin(a) * 0.5; g.add(c); }
     g.position.copy(from); g.scale.setScalar(0.85);
     const p = new THREE.Vector3(), d = from.distanceTo(to);
-    this._run(g, dur, (k, dt) => { p.lerpVectors(from, to, k); p.y = from.y * (1 - k) + 0.05 * k + Math.sin(k * Math.PI) * (0.6 + d * 0.08); g.position.copy(p); g.rotation.x += dt * 10; g.rotation.y += dt * 4; }, [ringMat, imat]);
+    let glints = 0;
+    this._run(g, dur, progress => {
+      p.lerpVectors(from, to, progress);
+      p.y += Math.sin(progress * Math.PI) * (0.6 + d * 0.08);
+      g.position.copy(p);
+      g.rotation.set(progress * TAU, progress * Math.PI, 0);
+      while (glints < progress * 30) {
+        const angle = glints++ * 2.4;
+        this.fx.add.spawn(p.x + Math.cos(angle) * 0.38, p.y, p.z + Math.sin(angle) * 0.38,
+          0, -0.45, 0, 0.26, 0.13, 0.01, [0.54, 0.94, 1, 1], [0.15, 0.42, 1, 0]);
+      }
+    }, [ringMat, imat]);
   }
 
   // a frozen creature: a rough block of ice with crystals jutting out of it, sized to the body (r: half-width, h: height)

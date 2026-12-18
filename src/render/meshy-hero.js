@@ -631,15 +631,34 @@ export function makeMeshyHero(lookId) {
       let unit = 1; const b0 = body.getObjectByProperty('isBone', true); if (b0) unit = 1 / Math.max(1e-6, (() => { let s = 1; for (let p = b0; p && p !== body; p = p.parent) s *= p.scale.x; return s; })());
       wardU.push.value = 0.018 * unit;
       const g = new THREE.Group(); const mat = new THREE.MeshStandardMaterial({ color: 0xd8f0ff, roughness: 0.05, emissive: 0x4a88b0, emissiveIntensity: 0.8, transparent: true, opacity: 0.9, flatShading: true });
-      for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), mat); c.scale.y = 2.2; c.userData.a = i / 6 * Math.PI * 2; c.userData.h = 0.6 + (i % 3) * 0.45; g.add(c); }
+      const facet = new THREE.OctahedronGeometry(1);
+      mat.depthWrite = false;
+      for (let plate = 0; plate < 6; plate++) {
+        const crystal = new THREE.Mesh(facet, mat);
+        crystal.userData.angle = plate * Math.PI / 3;
+        g.add(crystal);
+      }
       root.add(g); ward.crystals = g;
     }
   }
   function tickWard(dt) {
     ward.a += ((ward.on ? 1 : 0) - ward.a) * Math.min(1, dt * 6); wardU.a.value = ward.a;
     const show = ward.a > 0.01; for (const s of ward.shells) s.visible = show;
-    if (ward.crystals) { ward.crystals.visible = show; const t = clock;
-      for (const c of ward.crystals.children) { const a = c.userData.a + t * 1.4; c.position.set(Math.cos(a) * 0.55, c.userData.h + Math.sin(t * 2 + a) * 0.08, Math.sin(a) * 0.55); c.rotation.y = t * 3; c.scale.setScalar(ward.a); c.scale.y = 2.2 * ward.a; } }
+    if (!ward.crystals) return;
+    ward.crystals.visible = show;
+    if (!show) return;
+    const pulse = Math.max(0, hitT / 0.18) ** 2;
+    const radius = 0.72 + (1 - ward.a) * 0.32 + pulse * 0.18;
+    const material = ward.crystals.children[0].material;
+    material.emissiveIntensity = 0.65 + 1.8 * pulse;
+    material.opacity = ward.a * (0.72 + 0.25 * pulse);
+    for (const crystal of ward.crystals.children) {
+      const angle = crystal.userData.angle + clock * 1.15;
+      const height = 1.03 + Math.sin(angle * 3 + clock) * 0.23;
+      crystal.position.set(Math.cos(angle) * radius, height * ward.a, Math.sin(angle) * radius);
+      crystal.rotation.set(0, -angle, -0.16);
+      crystal.scale.set(0.055, 0.24 + pulse * 0.16, 0.105 + pulse * 0.1).multiplyScalar(ward.a);
+    }
   }
   const fit = fitArmourJoints(root, body);
   const armour = makeArmour({ ...fit, allMats: mats });

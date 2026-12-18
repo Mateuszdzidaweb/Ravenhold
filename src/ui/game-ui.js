@@ -14,6 +14,7 @@ import { itemIconUrl } from '../render/item-models.js';
 import { createSocial } from './social.js';
 import { legendIconUrl } from '../../shared/item-icons.js';
 import { THEME } from '../theme.js';
+import { passiveIcon, passiveNode } from './passive-art.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -1256,8 +1257,6 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     [['armor', 'armorPct', 'block', 'shieldArmorPct', 'stunOnHit'], 'shield'], [['mf'], 'gem'], [['gf', 'hpPots'], 'coin'], [['mana', 'manaRegen', 'cdr'], 'drop'], [['fireRes', 'frostRes'], 'snow'],
     [['fireDmg', 'lightDmg', 'psnDmg', 'frostDmg', 'statusDur', 'ignDur', 'chillEff', 'psnCap', 'chains', 'psnOnHit', 'shockOnHit', 'pierceCh', 'quakeArea'], 'flame'], [['str', 'dex', 'int'], 'laurel']];
   const glyphFor = n => { if (n.kind === 'keystone') return MI.crest; if (n.kind === 'attr') return MI.laurel; for (const [keys, g] of NODE_GLYPHS) if (keys.some(k => n.stats?.[k])) return MI[g]; return MI.star; };
-  const glyphSvg = (x, y, size, path) => `<svg x="${(x - size / 2).toFixed(1)}" y="${(y - size / 2).toFixed(1)}" width="${size}" height="${size}" viewBox="0 0 48 48" class="pg">${path}</svg>`;
-  const hexPts = (x, y, r) => [0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3 - Math.PI / 2; return `${(x + Math.cos(a) * r).toFixed(1)},${(y + Math.sin(a) * r).toFixed(1)}`; }).join(' ');
   const colOfN = n => ALL_REGIONS[n?.region]?.col || '#c9a24e';
   const ATTR_NAME = { str: 'Strength', dex: 'Dexterity', int: 'Intelligence' };
   const isBad = (k, v) => v < 0 && k !== 'rollCostPct' && k !== 'manaCostPct';   // (cheaper rolls and skills are good)
@@ -1285,29 +1284,29 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       if (n.kind === 'root') continue;
       const got = have.has(id), av = !got && canAllocate(have, id), x = n.x, y = n.y, R = ALL_REGIONS[n.region];
       if (n.kind === 'notable' || n.kind === 'keystone' || n.kind === 'mech') halos.push(`<circle cx="${x}" cy="${y}" r="${n.kind === 'keystone' ? 120 : 82}" fill="url(#ptg${n.region})" class="halo2 ${got ? 'on' : ''} ${dimmed(id, n) ? 'dim' : ''}"/>`);
-      let body;
-      if (n.kind === 'keystone') body = `<circle cx="${x}" cy="${y}" r="34" class="hit"/><circle cx="${x}" cy="${y}" r="27" class="kring"/>${[0, 1, 2, 3, 4, 5, 6, 7].map(i => `<circle cx="${(x + Math.cos(i * Math.PI / 4) * 27).toFixed(1)}" cy="${(y + Math.sin(i * Math.PI / 4) * 27).toFixed(1)}" r="3.2" class="stud"/>`).join('')}<polygon points="${hexPts(x, y, 19)}" class="ring"/><polygon points="${hexPts(x, y, 15)}" class="core"/>${glyphSvg(x, y, 17, MI.crest)}`;
-      else if (n.kind === 'notable' || n.kind === 'mech') body = `<circle cx="${x}" cy="${y}" r="24" class="hit"/>${n.kind === 'mech' ? `<circle cx="${x}" cy="${y}" r="21" class="mring"/>` : ''}<circle cx="${x}" cy="${y}" r="16" class="ring"/><circle cx="${x}" cy="${y}" r="12" class="core"/>${glyphSvg(x, y, 14, glyphFor(n))}`;
-      else if (n.kind === 'attr') body = `<circle cx="${x}" cy="${y}" r="15" class="hit"/><polygon points="${hexPts(x, y, 9)}" class="ring"/><polygon points="${hexPts(x, y, 4)}" class="dot"/>`;
-      else if (n.kind === 'hub') body = `<circle cx="${x}" cy="${y}" r="15" class="hit"/><circle cx="${x}" cy="${y}" r="9.5" class="ring"/><circle cx="${x}" cy="${y}" r="3.5" class="dot"/>`;
-      else body = `<circle cx="${x}" cy="${y}" r="14" class="hit"/><circle cx="${x}" cy="${y}" r="7.5" class="ring"/><circle cx="${x}" cy="${y}" r="2.8" class="dot"/>`;
+      const body = passiveNode(id, pick);
       nodes.push(`<g data-id="${id}" class="pn ${n.kind} ${got ? 'got' : av ? 'av' : 'locked'} ${PT.sel === id ? 'sel' : ''} ${dimmed(id, n) ? 'dim' : ''}" style="--bc:${R?.col || '#c9a24e'}">${body}</g>`);
     }
-    // the medallion: the cave painting, darkened, with the class's painted figure over it; a gold rim; a knob where each road leaves
     const M = MEDALLION, knobs = PASSIVES.root.links.map(l => { const r = rimOf(PASSIVES[l]); return `<g transform="translate(${r.x} ${r.y})"><circle r="10" class="kb"/><circle r="4" class="kb2"/></g>`; }).join('');
-    const labels = mini ? '' : REGIONS.map(R => { const a = R.ang * Math.PI / 180, x = Math.cos(a) * 1040 * 1.5, y = Math.sin(a) * 1040; const cx = Math.max(-TREE_W + 170, Math.min(TREE_W - 170, x)), cy = Math.max(-TREE_H + 40, Math.min(TREE_H - 20, y));
+    const extent = TREE_H + 78;
+    const labels = mini ? '' : REGIONS.map(R => { const a = R.ang * Math.PI / 180, x = Math.cos(a) * 1040 * 1.5, y = Math.sin(a) * 1040; const cx = Math.max(-TREE_W + 170, Math.min(TREE_W - 170, x)), cy = y + 12;
       return `<text x="${cx.toFixed(0)}" y="${cy.toFixed(0)}" class="rlbl" style="fill:${R.col}">${R.name.toUpperCase()}</text>`; }).join('');
-    return `<svg class="ptree v4" viewBox="${-TREE_W} ${-TREE_H} ${TREE_W * 2} ${TREE_H * 2}" preserveAspectRatio="xMidYMid meet">
+    return `<svg class="ptree v4" viewBox="${-TREE_W} ${-extent} ${TREE_W * 2} ${extent * 2}" preserveAspectRatio="xMidYMid meet">
       <defs>${ALL_REGIONS.map((R, k) => `<radialGradient id="ptg${k}"><stop offset="0" stop-color="${R.col}" stop-opacity=".34"/><stop offset=".5" stop-color="${R.col}" stop-opacity=".1"/><stop offset="1" stop-color="${R.col}" stop-opacity="0"/></radialGradient>`).join('')}
+        <radialGradient id="ptlight"><stop stop-color="#ffe29a"/><stop offset="1" stop-color="#ffa626" stop-opacity="0"/></radialGradient>
+        <pattern id="ptstars" width="233" height="197" patternUnits="userSpaceOnUse">
+          <path d="M23 23h1 M87 124h1 M194 65h1 M141 177h1 M54 82h1" stroke="#dddfff" stroke-opacity=".24" stroke-width="2.4" stroke-linecap="round"/>
+        </pattern>
         <radialGradient id="ptvig"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".85"/></radialGradient>
         <clipPath id="ptclip"><circle r="${M - 4}"/></clipPath></defs>
-      <rect x="${-TREE_W}" y="${-TREE_H}" width="${TREE_W * 2}" height="${TREE_H * 2}" class="bg"/>
+      <rect x="${-TREE_W}" y="${-extent}" width="${TREE_W * 2}" height="${extent * 2}" fill="url(#ptstars)"/>
+      <g class="orbits">${[225, 480, 750, 955].map(radius => `<ellipse rx="${radius * 1.5}" ry="${radius}"/>`).join('')}</g>
       <g class="halos">${halos.join('')}</g>${labels}
       <g class="links">${glow.join('')}${links.join('')}</g>
-      <g class="medal"><circle r="${M + 10}" class="m0"/><g clip-path="url(#ptclip)"><image href="/img/loading/cave.webp" x="${-M * 2.6}" y="${-M * 1.25}" width="${M * 4.6}" height="${M * 2.6}" preserveAspectRatio="xMidYMid slice" class="mbg"/><circle r="${M}" class="mdark"/>
+      <g class="medal"><circle r="${M + 10}" class="m0"/><g clip-path="url(#ptclip)">
         <image href="${MEDAL_ART[me.cls] || MEDAL_ART.archer}" x="${-M * 0.86}" y="${-M * 0.9}" width="${M * 1.72}" height="${M * 1.72}"/><circle r="${M}" fill="url(#ptvig)"/></g>
         <circle r="${M}" class="m1"/><circle r="${M + 6}" class="m2"/>${knobs}</g>
-      <g class="nodes">${nodes.join('')}</g><g class="route"></g></svg>`;
+      <g class="route"></g><g class="nodes">${nodes.join('')}</g></svg>`;
   }
   // a node's tooltip and its route when hovered; a click (not a drag) selects it for the panel beside the map
   function nodeTip(me, id) {
@@ -1349,9 +1348,9 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       : `<button class="pt-alloc" ${enough ? '' : 'disabled'}>${cost === 1 ? 'Allocate point' : `Allocate route (${cost} points)`}</button>`;
     const refund = got && canRefund(have, id) ? `<button class="pt-refund">Refund · ${refundCost(me)} gold</button><div class="pt-link">${ui(MI.coin)}Refunds: in town, one node at a time.</div>` : got ? `<div class="pt-link">${ui(MI.move)}Part of your path: other nodes you have hang on it.</div>` : '';
     const nextIds = n.links.filter(l => !have.has(l) && l !== 'root').slice(0, 3);
-    const next = nextIds.map(l => { const m = PASSIVES[l], [k, v] = Object.entries(m.stats)[0] || []; return `<button class="pt-next" data-id="${l}"><i>${ui(glyphFor(m))}</i><span><b>${m.name}</b><small>${m.kind === 'attr' ? `+${ATTR_PICK} attribute` : k ? (STAT_LABEL[k] ? STAT_LABEL[k](v) : k).replace('+-', '−') : ''}</small></span>${ui(MI.lock)}</button>`; }).join('');
+    const next = nextIds.map(l => { const m = PASSIVES[l], [k, v] = Object.entries(m.stats)[0] || []; return `<button class="pt-next" data-id="${l}"><i><img src="${passiveIcon(l, me.attrPick)}" alt=""></i><span><b>${m.name}</b><small>${m.kind === 'attr' ? `+${ATTR_PICK} attribute` : k ? (STAT_LABEL[k] ? STAT_LABEL[k](v) : k).replace('+-', '−') : ''}</small></span>${ui(MI.lock)}</button>`; }).join('');
     return `<div class="pt-name" style="color:${col}">${n.name}</div>
-      <div class="pt-tile" style="--bc:${col}">${ui(glyphFor(n))}</div>
+      <div class="pt-tile" style="--bc:${col}"><img src="${passiveIcon(id, me.attrPick)}" alt=""></div>
       <div class="pt-kind"><span style="color:${col}">${(R?.name || '').toUpperCase()}</span>${KIND_NAME[n.kind] ? ' · ' + KIND_NAME[n.kind].toUpperCase() : ''}</div>
       <div class="pt-orn"></div>
       <p class="pt-desc">${n.desc || KIND_TEXT[n.kind] || ''}</p>
@@ -1373,7 +1372,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     container.innerHTML = `<div class="ptv ${big ? 'big' : ''}"><div class="ptv-cam">${svgHtml}</div><div class="ptv-ctl"><button data-z="in" title="Zoom in">+</button><button data-z="out" title="Zoom out">−</button><button data-z="fit" title="Fit">⌂</button>${big ? `<button data-z="full" title="Full screen (Esc closes)">${wSk.classList.contains('pt-full') ? '⤡' : '⛶'}</button>` : ''}</div><div class="ptv-hint">drag to move · wheel to zoom</div></div>`;
     const cam = container.querySelector('.ptv-cam'), box = container.querySelector('.ptv');
     const apply = () => { cam.style.transform = `translate(${V.x}px, ${V.y}px) scale(${V.k})`; };
-    const zoomAt = (f, cx, cy) => { const k2 = Math.max(0.6, Math.min(3.2, V.k * f)), r = box.getBoundingClientRect(), px = cx - r.left - r.width / 2, py = cy - r.top - r.height / 2; V.x = px - (px - V.x) * (k2 / V.k); V.y = py - (py - V.y) * (k2 / V.k); V.k = k2; apply(); };
+    const zoomAt = (f, cx, cy) => { const k2 = Math.max(0.6, Math.min(7, V.k * f)), r = box.getBoundingClientRect(), px = cx - r.left - r.width / 2, py = cy - r.top - r.height / 2; V.x = px - (px - V.x) * (k2 / V.k); V.y = py - (py - V.y) * (k2 / V.k); V.k = k2; apply(); };
     apply();
     box.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
     let drag = null, downNode = null;
@@ -1567,10 +1566,12 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     bar.lmb.querySelector('.ic').innerHTML = icon(me.stats.weapon || 'attack');
     for (const k of BAR_KEYS) { const s = ACTIVE[me.bar[k]] ? me.bar[k] : null; bar[k].querySelector('.ic').innerHTML = s ? skillIcon(s) : ''; { const r = s ? me.skills?.[s] || 0 : 0; bar[k].classList.toggle('mastered', r >= M_RANK); bar[k].classList.toggle('perfect', r >= P_RANK); } bar[k].classList.toggle('empty', !s); }
     const count = b => me.inv.filter(x => x && x.base === b).reduce((a, x) => a + x.qty, 0);
-    bar.q.querySelector('.qty').textContent = `${count('hp_potion')}/${beltCap(me.equip, 'hp_potion')}`; bar.e.querySelector('.qty').textContent = `${count('mp_potion')}/${beltCap(me.equip, 'mp_potion')}`;   // a worn belt holds more
     // the biggest bottle you carry; none left: the drained bottle of the size you last had (Dark fantasy; the user's art)
     for (const [btn, b] of [[bar.q, 'hp_potion'], [bar.e, 'mp_potion']]) { const t = Math.max(0, ...me.inv.filter(x => x && x.base === b).map(potionTier)) || me.ptier?.[b] || 1;
-      const empty = !count(b) && THEME.id === 'dark', key = t + (empty ? 'e' : '');
+      const remaining = count(b), capacity = beltCap(me.equip, b);
+      btn.querySelector('.qty').textContent = NEW_HUD ? remaining : `${remaining}/${capacity}`;
+      if (NEW_HUD) btn.title = `${b === 'hp_potion' ? 'Healing' : 'Mana'} potions: ${remaining} / ${capacity}`;
+      const empty = !remaining && THEME.id === 'dark', key = t + (empty ? 'e' : '');
       if (btn.dataset.tier !== key) { btn.dataset.tier = key; btn.querySelector('.ic').innerHTML = empty ? icon(b + (t > 1 ? t : '') + '_empty') : potIcon(b, t); btn.classList.toggle('pot-out', empty); } }
     const badge = (btn, n) => { const i = btn.querySelector('.badge'); i.textContent = n || ''; i.style.display = n ? 'block' : 'none'; };
     badge(bSk, me.skillPts + pathsWaiting(me)); badge(bPa, me.passivePts); badge(bInv, 0);
@@ -1583,7 +1584,12 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       const A = ACTIVE[s], v = me.cds?.[s] || 0; c.style.background = v > 0 && A.cd ? `conic-gradient(#000b ${v / A.cd * 360}deg, transparent 0)` : 'none'; c.textContent = v > 0.05 && A.cd ? Math.ceil(v) : '';
       bar[k].classList.toggle('nomana', me.mp < A.mana && !me.buffs?.some(b2 => b2.s === 'ouro')); }   // The Ouroboros awake: skills are free
     if (me.mst) { const k = Math.max(0, Math.min(1, me.st / me.mst)), w = Math.round(k * 1000);   // stamina (rolling spends it)
-      if (w !== S.stamW && hud) { S.stamW = w; hud.querySelector('.hb-stam .fill').style.width = (w / 10) + '%'; }
+      if (w !== S.stamW && hud) {
+        S.stamW = w;
+        const stamina = hud.querySelector('.hb-stam');
+        stamina.classList.toggle('full', w === 1000);
+        stamina.querySelector('.fill').style.width = (w / 10) + '%';
+      }
       const low = me.st < STAMINA.roll; if (low !== S.stamLow) { S.stamLow = low; bar.space.classList.toggle('winded', low); hud?.querySelector('.hb-stam').classList.toggle('low', low); } }
     const rc = bar.space.querySelector('.cd'), rv = me.roll || 0; rc.style.background = rv > 0 ? `conic-gradient(#000b ${rv / 1.1 * 360}deg, transparent 0)` : 'none';
     for (const k of ['q', 'e']) { const c = bar[k].querySelector('.cd'); c.style.background = me.pot > 0 ? `conic-gradient(#000b ${me.pot / 0.8 * 360}deg, transparent 0)` : 'none'; }
@@ -1610,7 +1616,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     pl.style.left = hk + '%'; pl.style.width = Math.min(100 - hk, hpp / mhp * 100) + '%'; pm.style.left = mk + '%'; pm.style.right = 'auto'; pm.style.width = Math.min(100 - mk, mpp / mmp * 100) + '%';   // (both bars fill from the left since 18 Nov 2026)
     hud.querySelector('.hb-life .fill').style.width = Math.max(0, hp / mhp * 100) + '%'; hud.querySelector('.hb-life .v').textContent = `${Math.max(0, hp)} / ${mhp}`;
     hud.querySelector('.hb-mana .fill').style.width = (mmp > 0 ? Math.max(0, mp / mmp * 100) : 0) + '%'; hud.querySelector('.hb-mana .v').textContent = `${mp} / ${mmp}`;
-    myLv = lv; hud.querySelector('.hb-xp .lv').textContent = 'LV ' + lv; hud.querySelector('.hb-xp .fill').style.width = Math.min(100, xp / xpn * 100) + '%'; hud.querySelector('.hb-xp .xt').textContent = `${xp.toLocaleString('en-US')} / ${xpn.toLocaleString('en-US')} XP`;   // beside the bar (18 Nov 2026, the user's concept)
+    myLv = lv; hud.querySelector('.hb-xp .lv').textContent = 'Level ' + lv; hud.querySelector('.hb-xp .fill').style.width = Math.min(100, xp / xpn * 100) + '%'; hud.querySelector('.hb-xp .xt').textContent = `${xp.toLocaleString('en-US')} / ${xpn.toLocaleString('en-US')} XP`;
     hud.classList.toggle('low', hp / mhp < 0.3);
   }
   let tgtKey = '', myLv = 1;

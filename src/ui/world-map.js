@@ -3,6 +3,8 @@
 // 2026 every tree, bush, rock and ruin on the map is one that's really there), so it always matches the playable area; the names, creatures, quest givers, quest targets, traders, players and you are drawn live.
 // Creatures are not shown (the region names say what lives where). Filters (quests, traders, names), zoom (wheel, +/-), drag to pan, click to travel.
 import { CAVE, DUNGEONS, GLACIER } from '../../shared/dungeon.js';
+import { loadMapBrushes } from './map-brushes.js';
+import { loadDungeonPainter, drawGlacierState } from './dungeon-map.js';
 import { drawDungeon, insideDungeon, inPoly } from '../../shared/dshape.js';
 import { inWater, waterRim, streamPath, ZONES, BUILDINGS, WALLS, TOWERS, STREETS, DIRT_PATHS, PROPS, PORTALS, QUAY_X, PIER, REGIONS, ENEMY_SPAWNS, VENDORS, questTargets, STASH, HOME_PROPS, MARKET_PROPS, FARM_PROPS, DECOR } from '../../shared/world.js';
 import { roadSegs, roadPath, roadWalk, onRoad as nearRoad } from '../../shared/roads.js';
@@ -65,10 +67,14 @@ function roadLine(road) {
   const pts = []; roadWalk(road, 1.5, (t, s) => Math.sin(t * 0.21 + s.phase) * 1.1 + Math.sin(t * 0.67) * 0.25, (x, z) => pts.push([x, z]));
   return { pts, W: road.w };
 }
-function paintTown(c, b) {
+function paintTown(c, b, brushes = null) {
   const x = c.getContext('2d'), A = ART, P = (px, pz) => [(px - b.minX) * A, (pz - b.minZ) * A], rnd = seeded(20231);
   const rr = (a, z) => a + rnd() * (z - a);
-  const W = c.width, H = c.height;
+  const W = Math.round((b.maxX - b.minX) * A), H = Math.round((b.maxZ - b.minZ) * A);
+  const ink = brushes?.(x, A);
+  const texture = (pattern, opacity, width, height) => {
+    x.save(); x.globalAlpha = opacity; x.fillStyle = pattern; x.fillRect(0, 0, width, height); x.restore();
+  };
   const region = id => REGIONS.find(r => r.id === id) || { id, x: -1e4, z: -1e4, r: 0 };   // a region the map editor removed: its art goes off the map
   const near = (px, pz, r, k = 1) => r && Math.hypot(px - r.x, pz - r.z) < r.r * k;
   const roads = DIRT_PATHS.map(roadLine);
@@ -81,6 +87,7 @@ function paintTown(c, b) {
 
   // meadow ground: an olive base with soft lighter and darker patches
   x.fillStyle = '#4f5a2a'; x.fillRect(0, 0, W, H);
+  if (ink) texture(ink.grass, .74, W, H);
   // region grounds
   const fields = region('fields'), FIELDS = PROPS.filter(p => p.type === 'field'),   // (the farm's fields; the bears' region moved west of them on 9 Dec 2026)
     farmC = FIELDS.length ? { x: FIELDS.reduce((a, f) => a + f.x, 0) / FIELDS.length, z: FIELDS.reduce((a, f) => a + f.z, 0) / FIELDS.length - 6, r: 19 } : fields, hills = region('hills'), hollow = region('hollow'), camp = region('warcamp'), ridge = region('ridge'), glade = region('glade'), den = region('den'), meadow = region('meadow');
@@ -101,6 +108,7 @@ function paintTown(c, b) {
   // harbour water, foam along the quay
   const [qx] = P(QUAY_X, 0); const wg = x.createLinearGradient(0, 0, qx, 0); wg.addColorStop(0, '#0d3a44'); wg.addColorStop(1, '#1f5a62');
   x.fillStyle = wg; x.fillRect(0, 0, qx, H);
+  if (ink) texture(ink.sea, .74, qx, H);
   x.strokeStyle = 'rgba(190,230,230,0.18)'; x.lineWidth = A * 0.18;
   for (let i = 0; i < 260; i++) { const wx = rr(0, qx - A), wz = rr(0, H), l = rr(1.2, 3) * A; x.beginPath(); x.moveTo(wx, wz); x.quadraticCurveTo(wx + l / 2, wz - A * 0.35, wx + l, wz); x.stroke(); }
   x.fillStyle = 'rgba(220,240,240,0.35)'; for (let z = 0; z < H; z += A * 0.6) x.fillRect(qx - A * rr(0.2, 0.8), z, A * rr(0.3, 0.9), A * 0.5);
@@ -110,6 +118,7 @@ function paintTown(c, b) {
     const fw = f.w, fd = f.d, [cx, cz] = P(f.x - fw / 2, f.z - fd / 2);
     x.save(); x.translate(cx, cz);
     x.fillStyle = f.crop === 'wheat' ? '#c8a850' : ['#6a7a40', '#5c6c38'][i % 2]; x.fillRect(0, 0, fw * A, fd * A);
+    if (ink) texture(ink.grass, .34, fw * A, fd * A);
     x.strokeStyle = 'rgba(90,70,30,0.35)'; x.lineWidth = A * 0.15; for (let k = A * 0.6; k < fd * A; k += A * 0.7) { x.beginPath(); x.moveTo(0, k); x.lineTo(fw * A, k); x.stroke(); }
     x.strokeStyle = '#6a5034'; x.lineWidth = A * 0.18; x.setLineDash([A * 0.6, A * 0.3]); x.strokeRect(0, 0, fw * A, fd * A); x.setLineDash([]);
     x.restore();
@@ -117,15 +126,17 @@ function paintTown(c, b) {
   for (const h of PROPS.filter(p => p.type === 'hay')) { const [cx, cz] = P(h.x, h.z); x.fillStyle = '#d9c27a'; x.strokeStyle = '#5a4424'; x.lineWidth = A * 0.12; x.beginPath(); x.ellipse(cx, cz, A * 0.7, A * 0.5, 0, 0, 7); x.fill(); x.stroke(); }
 
   // roads: a dark rim, then the dirt, then a lighter wheel-worn middle
-  for (const [w, col] of [[1.25, 'rgba(60,42,22,0.8)'], [1, '#a5875a'], [0.45, 'rgba(200,175,130,0.55)']]) for (const r of roads) {
+  for (const [w, col] of [[1.25, 'rgba(60,42,22,0.8)'], [1, ink?.dirt ?? '#a5875a'], [0.45, 'rgba(200,175,130,0.55)']]) for (const r of roads) {
     x.beginPath(); r.pts.forEach(([px, pz], i) => { const [X, Z] = P(px, pz); i ? x.lineTo(X, Z) : x.moveTo(X, Z); });
     x.strokeStyle = col; x.lineWidth = Math.min(r.W, 4.4) * A * w * 0.62; x.lineCap = 'round'; x.lineJoin = 'round'; x.stroke();
   }
 
   // ---- stamps: trees, bushes, rocks, ruins and camps, where the 3D world put them (painted back to front)
   const stamps = [];
-  const rock = (px, pz, s) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), r = A * 0.9 * s; x.fillStyle = '#5e5a50'; x.beginPath(); x.ellipse(X, Z, r * 1.2, r * 0.8, 0, 0, 7); x.fill(); x.fillStyle = '#8e8a7e'; x.beginPath(); x.ellipse(X - r * 0.3, Z - r * 0.25, r * 0.7, r * 0.45, 0, 0, 7); x.fill(); } });
+  const rock = (px, pz, s) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), r = A * 0.9 * s; if (ink) return ink.stamp('rock', X, Z, r * 3.3, r * 2.9);
+    x.fillStyle = '#5e5a50'; x.beginPath(); x.ellipse(X, Z, r * 1.2, r * 0.8, 0, 0, 7); x.fill(); x.fillStyle = '#8e8a7e'; x.beginPath(); x.ellipse(X - r * 0.3, Z - r * 0.25, r * 0.7, r * 0.45, 0, 0, 7); x.fill(); } });
   const conifer = (px, pz, s, tint) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), w = A * 1.25 * s, h = A * 3.3 * s;
+    if (ink) return ink.stamp('pine', X, Z, w * 3.6, h * 1.65, .85);
     const [dark, mid, lite] = tint === 'snow' ? ['#2c4a3e', '#3e5e50', '#e8eeee'] : tint === 'teal' ? ['#173a32', '#24503f', '#3a7058'] : ['#1c3a20', '#2b5228', '#43703a'];
     x.fillStyle = 'rgba(0,0,0,0.3)'; x.beginPath(); x.ellipse(X + w * 0.35, Z, w * 0.95, w * 0.35, 0, 0, 7); x.fill();
     x.fillStyle = '#3a2614'; x.fillRect(X - w * 0.1, Z - h * 0.18, w * 0.2, h * 0.2);
@@ -134,6 +145,7 @@ function paintTown(c, b) {
       x.fillStyle = mid; x.beginPath(); x.moveTo(X - tw, ty); x.lineTo(X, ty - th); x.lineTo(X - tw * 0.1, ty); x.closePath(); x.fill();
       if (tint === 'snow') { x.fillStyle = lite; x.beginPath(); x.moveTo(X - tw * 0.45, ty - th * 0.55); x.lineTo(X, ty - th); x.lineTo(X + tw * 0.3, ty - th * 0.6); x.closePath(); x.fill(); } } } });
   const leafy = (px, pz, s, pal) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), r = A * 1.35 * s;
+    if (ink) return ink.stamp(pal === 'autumn' || pal === 'burnt' ? 'autumn' : 'oak', X, Z, r * 3.9, r * 3.8, .83);
     const [dark, mid, lite] = pal === 'ancient' ? ['#163418', '#24502a', '#3c7a3e'] : pal === 'autumn' ? (rnd() < 0.5 ? ['#7a3a14', '#b0581c', '#d88a34'] : ['#7a5a14', '#b08a24', '#d8b44a']) : pal === 'burnt' ? ['#3a1e12', '#6e2e16', '#a4481e'] : pal === 'olive' ? ['#3c4a1a', '#62702a', '#8a9640'] : ['#2a4a1c', '#3f6a26', '#6a9038'];
     x.fillStyle = 'rgba(0,0,0,0.3)'; x.beginPath(); x.ellipse(X + r * 0.3, Z, r * 1.05, r * 0.4, 0, 0, 7); x.fill();
     x.fillStyle = '#3a2614'; x.fillRect(X - r * 0.12, Z - r * 0.8, r * 0.24, r * 0.8);
@@ -144,6 +156,7 @@ function paintTown(c, b) {
     x.beginPath(); x.moveTo(X, Z); x.lineTo(X, Z - h); x.moveTo(X, Z - h * 0.55); x.lineTo(X - h * 0.35, Z - h * 0.9); x.moveTo(X, Z - h * 0.7); x.lineTo(X + h * 0.3, Z - h * 1.05); x.moveTo(X - h * 0.2, Z - h * 0.78); x.lineTo(X - h * 0.3, Z - h * 1.1); x.stroke(); } });
 
   const bushStamp = (px, pz, k, berries) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), r = A * 0.75 * Math.max(0.6, Math.min(1.4, k));
+    if (ink) return ink.stamp('shrub', X, Z, r * 3.6);
     x.fillStyle = 'rgba(0,0,0,0.25)'; x.beginPath(); x.ellipse(X + r * 0.3, Z + r * 0.2, r, r * 0.45, 0, 0, 7); x.fill();
     x.fillStyle = '#24401c'; x.beginPath(); x.arc(X, Z - r * 0.4, r, 0, 7); x.fill(); x.fillStyle = '#3a5e2a'; x.beginPath(); x.arc(X - r * 0.25, Z - r * 0.6, r * 0.55, 0, 7); x.fill();
     if (berries) { x.fillStyle = '#b02a2a'; for (const [dx, dz] of [[-0.3, -0.5], [0.35, -0.3], [0.05, -0.9]]) { x.beginPath(); x.arc(X + dx * r, Z + dz * r, A * 0.16, 0, 7); x.fill(); } } } });
@@ -151,10 +164,11 @@ function paintTown(c, b) {
   const log = (px, pz, a) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), l = A * 1.6; x.lineCap = 'round'; x.strokeStyle = '#3a2818'; x.lineWidth = A * 0.7; x.beginPath(); x.moveTo(X - Math.cos(a) * l, Z - Math.sin(a) * l); x.lineTo(X + Math.cos(a) * l, Z + Math.sin(a) * l); x.stroke();
     x.strokeStyle = '#6a4a2a'; x.lineWidth = A * 0.3; x.beginPath(); x.moveTo(X - Math.cos(a) * l, Z - Math.sin(a) * l - A * 0.1); x.lineTo(X + Math.cos(a) * l, Z + Math.sin(a) * l - A * 0.1); x.stroke(); } });
   const tent = (px, pz) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz);
+    if (ink) return ink.stamp('tent', X, Z, A * 5, A * 4.3, .68);
     x.fillStyle = 'rgba(0,0,0,0.3)'; x.beginPath(); x.ellipse(X + A * 0.4, Z + A * 0.6, A * 1.5, A * 0.6, 0, 0, 7); x.fill();
     x.fillStyle = '#d8c8a0'; x.beginPath(); x.moveTo(X - A * 1.4, Z + A * 0.6); x.lineTo(X, Z - A * 1.3); x.lineTo(X + A * 1.4, Z + A * 0.6); x.closePath(); x.fill();
     x.fillStyle = '#a8946c'; x.beginPath(); x.moveTo(X, Z - A * 1.3); x.lineTo(X + A * 1.4, Z + A * 0.6); x.lineTo(X + A * 0.2, Z + A * 0.6); x.closePath(); x.fill(); } });
-  const fire = (px, pz) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), g = x.createRadialGradient(X, Z, 0, X, Z, A * 2.4); g.addColorStop(0, 'rgba(255,190,80,0.95)'); g.addColorStop(0.35, 'rgba(240,100,30,0.6)'); g.addColorStop(1, 'rgba(240,100,30,0)'); x.fillStyle = g; x.beginPath(); x.arc(X, Z, A * 2.4, 0, 7); x.fill(); } });
+  const fire = (px, pz) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), g = x.createRadialGradient(X, Z, 0, X, Z, A * 2.4); g.addColorStop(0, 'rgba(255,190,80,0.95)'); g.addColorStop(0.35, 'rgba(240,100,30,0.6)'); g.addColorStop(1, 'rgba(240,100,30,0)'); x.fillStyle = g; x.beginPath(); x.arc(X, Z, A * 2.4, 0, 7); x.fill(); if (ink) ink.stamp('fire', X, Z, A * 4.5, A * 4.5, .72); } });
   const goods = (px, pz, k) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), r = A * 0.55 * k; x.fillStyle = '#3a2818'; x.fillRect(X - r - A * 0.1, Z - r - A * 0.1, r * 2 + A * 0.2, r * 2 + A * 0.2); x.fillStyle = '#8a6a40'; x.fillRect(X - r, Z - r, r * 2, r * 2); } });
   const pillar = (px, pz, rad, col) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz), r = A * rad; x.fillStyle = 'rgba(0,0,0,0.35)'; x.beginPath(); x.ellipse(X + r * 0.4, Z + r * 0.3, r * 1.1, r * 0.6, 0, 0, 7); x.fill(); x.fillStyle = col; x.beginPath(); x.arc(X, Z - r * 0.3, r, 0, 7); x.fill(); } });
   const denStamp = (px, pz) => stamps.push({ z: pz, f: () => { const [X, Z] = P(px, pz); x.fillStyle = '#5a5246'; x.beginPath(); x.ellipse(X, Z, A * 2.2, A * 1.4, 0, Math.PI, 0); x.lineTo(X + A * 2.2, Z + A * 0.3); x.lineTo(X - A * 2.2, Z + A * 0.3); x.fill(); x.fillStyle = '#14100c'; x.beginPath(); x.ellipse(X, Z + A * 0.1, A * 0.9, A * 0.75, 0, Math.PI, 0); x.fill(); } });
@@ -175,7 +189,8 @@ function paintTown(c, b) {
     x.fillStyle = '#6e6a5e'; x.fillRect(X - L / 2, Z - Wd / 2 - A * 0.3, L, A * 0.4); x.fillRect(X - L / 2, Z + Wd / 2 - A * 0.1, L, A * 0.4);
     x.strokeStyle = '#7e7a6c'; x.lineWidth = A * 0.05; x.beginPath(); for (let t = -L / 2 + A * 0.6; t < L / 2; t += A * 0.6) { x.moveTo(X + t, Z - Wd / 2); x.lineTo(X + t, Z + Wd / 2); } x.stroke(); } });
   // the ruins (town.json "ruin": the graveyard, the old watchtower, cairns, standing stones), drawn to their size and turn
-  const ruin = pr => stamps.push({ z: pr.z, f: () => { const [X, Z] = P(pr.x, pr.z), k = pr.kind; x.save(); x.translate(X, Z); x.rotate(pr.rot || 0);
+  const ruin = pr => stamps.push({ z: pr.z, f: () => { const [X, Z] = P(pr.x, pr.z), k = pr.kind; if (ink && k === 'pillar') return ink.stamp('pillar', X, Z, A * 3, A * 3.4, .76);
+    x.save(); x.translate(X, Z); x.rotate(pr.rot || 0);
     const stone = (w, d, top = '#a8a294', side = '#5e5a50') => { x.fillStyle = side; x.fillRect(-w / 2 * A, -d / 2 * A + A * 0.15, w * A, d * A); x.fillStyle = top; x.fillRect(-w / 2 * A, -d / 2 * A, w * A, d * A); };
     if (k === 'grave') { x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(-A * 0.5, A * 0.1, A * 1.2, A * 1.6); x.fillStyle = '#4a3a26'; x.fillRect(-A * 0.4, A * 0.1, A * 0.8, A * 1.5);   // a headstone (exaggerated, to read at the map's scale) and its mound
       x.fillStyle = '#b4ae9e'; x.beginPath(); x.moveTo(-A * 0.55, A * 0.2); x.lineTo(-A * 0.55, -A * 0.5); x.arc(0, -A * 0.5, A * 0.55, Math.PI, 0); x.lineTo(A * 0.55, A * 0.2); x.closePath(); x.fill();
@@ -183,6 +198,7 @@ function paintTown(c, b) {
     else if (k === 'tomb') { stone(pr.w, pr.d, '#9a9484', '#4e4a40'); x.strokeStyle = '#4e4a40'; x.lineWidth = A * 0.25; x.beginPath(); x.moveTo(0, -pr.d * A * 0.35); x.lineTo(0, pr.d * A * 0.35); x.moveTo(-pr.w * A * 0.22, -pr.d * A * 0.1); x.lineTo(pr.w * A * 0.22, -pr.d * A * 0.1); x.stroke(); }
     else if (k === 'wall' || k === 'fallen' || k === 'altar') stone(Math.max(pr.w || 1, 0.6), Math.max(pr.d || 1, 0.6));
     else if (k === 'tower' || k === 'well' || k === 'millstone' || k === 'wheel') { const r = Math.max(pr.r || (pr.w || 2) / 2, 0.8) * A; x.fillStyle = '#5e5a50'; x.beginPath(); x.arc(0, A * 0.15, r, 0, 7); x.fill(); x.fillStyle = '#a8a294'; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); x.fillStyle = k === 'well' ? '#1f4a50' : '#3a342a'; x.beginPath(); x.arc(0, 0, r * 0.55, 0, 7); x.fill(); }
+    else if (ink && k === 'charred') ink.stamp('charred', 0, 0, (pr.w || 2) * A * 1.2, (pr.d || 2) * A * 1.2);
     else if (k === 'charred') { x.fillStyle = '#1c1610'; x.fillRect(-(pr.w || 1.5) / 2 * A, -(pr.d || 1.5) / 2 * A, (pr.w || 1.5) * A, (pr.d || 1.5) * A); }
     else if (k === 'spears' || k === 'banner') { x.strokeStyle = '#3a2818'; x.lineWidth = A * 0.18; x.beginPath(); x.moveTo(0, A * 0.4); x.lineTo(0, -A * 1.8); x.stroke(); if (k === 'banner') { x.fillStyle = '#8a1e18'; x.fillRect(A * 0.05, -A * 1.8, A * 0.8, A * 0.9); } }
     else { x.fillStyle = '#8e8a7e'; for (const [dx, dz, r] of [[0, 0, 0.55], [-0.35, 0.3, 0.4], [0.4, 0.25, 0.35]]) { x.beginPath(); x.arc(dx * A, dz * A, r * A, 0, 7); x.fill(); } }   // a cairn, a pillar
@@ -190,11 +206,11 @@ function paintTown(c, b) {
   // the lake, the pond and the bog (9 Dec 2026): a muddy rim, the water darker towards the middle, a few reeds round it
   const WATERS = PROPS.filter(p => p.zone === 'town' && p.type === 'water');
   for (const w of WATERS) { if (w.pts) {   // a stream: its course, a muddy bank under it (9 Dec 2026)
-      const S = streamPath(w); for (const [col, k] of [['#3a3222', 1.9], ['#1f4a50', 1]]) { x.strokeStyle = col; x.lineCap = x.lineJoin = 'round'; x.lineWidth = w.width * A * k; x.beginPath(); S.forEach(([sx, sz], i) => { const [X, Z] = P(sx, sz); i ? x.lineTo(X, Z) : x.moveTo(X, Z); }); x.stroke(); }
+      const S = streamPath(w); for (const [col, k] of [['#3a3222', 1.9], [ink?.sea ?? '#1f4a50', 1]]) { x.strokeStyle = col; x.lineCap = x.lineJoin = 'round'; x.lineWidth = w.width * A * k; x.beginPath(); S.forEach(([sx, sz], i) => { const [X, Z] = P(sx, sz); i ? x.lineTo(X, Z) : x.moveTo(X, Z); }); x.stroke(); }
       continue; }
     const shape = (k, out) => { x.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2, r = waterRim(w, a) * k, [X, Z] = P(w.x + Math.cos(a) * (w.w / 2 * r + out), w.z + Math.sin(a) * (w.d / 2 * r + out)); i ? x.lineTo(X, Z) : x.moveTo(X, Z); } x.closePath(); };
     const bog = w.kind === 'bog'; shape(1, 1.2); x.fillStyle = bog ? '#2c2a1a' : '#3a3222'; x.fill();
-    shape(1, 0); x.fillStyle = bog ? '#1a2014' : '#1f4a50'; x.fill(); shape(0.6, 0); x.fillStyle = bog ? '#10140c' : '#153a42'; x.fill();
+    shape(1, 0); x.fillStyle = bog ? '#1a2014' : ink?.sea ?? '#1f4a50'; x.fill(); shape(0.6, 0); x.fillStyle = bog ? '#10140c' : ink ? '#083b4266' : '#153a42'; x.fill();
     if (!bog) { x.strokeStyle = 'rgba(200,230,230,0.25)'; x.lineWidth = A * 0.25; for (let i = 0; i < 3; i++) { const [X, Z] = P(w.x + rr(-0.25, 0.25) * w.w, w.z + rr(-0.25, 0.25) * w.d); x.beginPath(); x.moveTo(X - A, Z); x.lineTo(X + A, Z); x.stroke(); } } }
   const wet = (px, pz, m) => WATERS.some(w => inWater(w, px, pz, m));
   // what the 3D build put in the wilds (MAP_MARKS, src/render/world.js): every tree by its species, the bushes, the groves
@@ -231,15 +247,16 @@ function paintTown(c, b) {
 
   // ---- the town
   const R = (r, fill) => { const [x0, z0] = P(r.minX, r.minZ); x.fillStyle = fill; x.fillRect(x0, z0, (r.maxX - r.minX) * A, (r.maxZ - r.minZ) * A); };
-  R({ minX: QUAY_X, maxX: 34, minZ: -34, maxZ: 34 }, '#6b6a4c');
+  R({ minX: QUAY_X, maxX: 34, minZ: -34, maxZ: 34 }, ink?.grass ?? '#6b6a4c');
   for (let i = 0; i < 60; i++) { const px = rr(QUAY_X + 2, 32), pz = rr(-32, 32); if (!BUILDINGS.some(bd => Math.abs(px - bd.cx) < bd.w / 2 + 1 && Math.abs(pz - bd.cz) < bd.d / 2 + 1)) { const [X, Z] = P(px, pz); x.fillStyle = rnd() < 0.5 ? 'rgba(70,96,40,0.55)' : 'rgba(110,120,60,0.45)'; x.beginPath(); x.ellipse(X, Z, A * rr(1, 2.4), A * rr(0.8, 1.8), 0, 0, 7); x.fill(); } }
-  for (const s of STREETS) { x.beginPath(); roadPath(x, s, P, A); x.fillStyle = '#a99c80'; x.fill(); }
+  for (const s of STREETS) { x.beginPath(); roadPath(x, s, P, A); x.fillStyle = ink?.stone ?? '#a99c80'; x.fill(); }
   { // cobble speckle on the streets
     const segs = STREETS.map(roadSegs);   // an axis-aligned stretch: anywhere in its rectangle; a slanted one: along and across it
     const spot = q => q.nx === 0 || q.nz === 0 ? [rr(Math.min(q.ax, q.bx) - Math.abs(q.nx) * q.h, Math.max(q.ax, q.bx) + Math.abs(q.nx) * q.h), rr(Math.min(q.az, q.bz) - Math.abs(q.nz) * q.h, Math.max(q.az, q.bz) + Math.abs(q.nz) * q.h)]
       : (u => (v => [q.ax + q.dx * u + q.nx * v, q.az + q.dz * u + q.nz * v])(rr(-q.h, q.h)))(rr(0, q.L));
     for (let i = 0; i < 2600; i++) { const S = segs[i % segs.length], [px, pz] = spot(S.length === 1 ? S[0] : S[Math.floor(rnd() * S.length)]), [X, Z] = P(px, pz); x.fillStyle = rnd() < 0.5 ? 'rgba(80,70,55,0.35)' : 'rgba(210,200,175,0.35)'; x.fillRect(X, Z, A * 0.35, A * 0.3); } }
-  { const [cx, cz] = P(0, 0); x.fillStyle = '#7d8a8c'; x.beginPath(); x.arc(cx, cz, A * 2.1, 0, 7); x.fill(); x.fillStyle = '#3a7a90'; x.beginPath(); x.arc(cx, cz, A * 1.5, 0, 7); x.fill(); x.fillStyle = '#9ad0dc'; x.beginPath(); x.arc(cx - A * 0.4, cz - A * 0.4, A * 0.5, 0, 7); x.fill(); }
+  if (ink) ink.stamp('fountain', ...P(0, 0), A * 5.2);
+  else { const [cx, cz] = P(0, 0); x.fillStyle = '#7d8a8c'; x.beginPath(); x.arc(cx, cz, A * 2.1, 0, 7); x.fill(); x.fillStyle = '#3a7a90'; x.beginPath(); x.arc(cx, cz, A * 1.5, 0, 7); x.fill(); x.fillStyle = '#9ad0dc'; x.beginPath(); x.arc(cx - A * 0.4, cz - A * 0.4, A * 0.5, 0, 7); x.fill(); }
   for (const p of PROPS) if (p.zone === 'town' && p.type === 'stall') { const [X, Z] = P(p.x - p.w / 2, p.z - p.d / 2); for (let k = 0; k < 6; k++) { x.fillStyle = k % 2 ? '#e8dcc0' : '#' + p.color.toString(16).padStart(6, '0'); x.fillRect(X + k * p.w * A / 6, Z, p.w * A / 6 + 0.5, p.d * A); } }
   stamps.length = 0;
   for (const p of PROPS) if (p.zone === 'town' && (p.type === 'tree' || p.type === 'cypress') && p.x < 34) (p.type === 'cypress' ? conifer : leafy)(p.x, p.z, 0.75);
@@ -247,6 +264,10 @@ function paintTown(c, b) {
   // buildings: a drop shadow, then a gabled roof lit from the top-left
   for (const bd of BUILDINGS) {
     const [x0, z0] = P(bd.cx - bd.w / 2, bd.cz - bd.d / 2), w = bd.w * A, d = bd.d * A, roof = '#' + bd.roof.toString(16).padStart(6, '0');
+    if (ink) {
+      ink.building(bd, ...P(bd.cx, bd.cz));
+      continue;
+    }
     x.fillStyle = 'rgba(0,0,0,0.4)'; x.fillRect(x0 + A * 0.7, z0 + A * 0.8, w, d);
     x.fillStyle = roof; x.fillRect(x0, z0, w, d);
     x.fillStyle = 'rgba(255,230,200,0.18)'; if (w >= d) x.fillRect(x0, z0, w, d / 2); else x.fillRect(x0, z0, w / 2, d);
@@ -261,13 +282,19 @@ function paintTown(c, b) {
     const t = 0.9, r = { minX: Math.min(wl.x1, wl.x2) - t, maxX: Math.max(wl.x1, wl.x2) + t, minZ: Math.min(wl.z1, wl.z2) - t, maxZ: Math.max(wl.z1, wl.z2) + t };
     const [x0, z0] = P(r.minX, r.minZ), w = (r.maxX - r.minX) * A, d = (r.maxZ - r.minZ) * A;
     x.fillStyle = 'rgba(0,0,0,0.45)'; x.fillRect(x0 + A * 0.6, z0 + A * 0.7, w, d);
-    x.fillStyle = '#b8b0a0'; x.fillRect(x0, z0, w, d); x.fillStyle = '#d8d0c0'; w > d ? x.fillRect(x0, z0, w, d * 0.4) : x.fillRect(x0, z0, w * 0.4, d);
+    x.fillStyle = ink?.stone ?? '#b8b0a0'; x.fillRect(x0, z0, w, d); x.fillStyle = ink ? '#ffe4b344' : '#d8d0c0'; w > d ? x.fillRect(x0, z0, w, d * 0.4) : x.fillRect(x0, z0, w * 0.4, d);
     x.fillStyle = '#6a6458'; const L = Math.max(w, d); for (let k = 0; k < L; k += A * 1.2) w > d ? x.fillRect(x0 + k, z0, A * 0.6, A * 0.45) : x.fillRect(x0, z0 + k, A * 0.45, A * 0.6);
   }
-  for (const tw of TOWERS) { const [X, Z] = P(tw.x, tw.z), r = tw.r * A * 1.1; x.fillStyle = 'rgba(0,0,0,0.45)'; x.beginPath(); x.arc(X + A * 0.6, Z + A * 0.7, r, 0, 7); x.fill(); x.fillStyle = '#a8a090'; x.beginPath(); x.arc(X, Z, r, 0, 7); x.fill(); x.fillStyle = '#d0c8b8'; x.beginPath(); x.arc(X - r * 0.15, Z - r * 0.15, r * 0.7, 0, 7); x.fill(); x.strokeStyle = '#5a5448'; x.lineWidth = A * 0.3; x.setLineDash([A * 0.5, A * 0.5]); x.beginPath(); x.arc(X, Z, r * 0.92, 0, 7); x.stroke(); x.setLineDash([]); }
+  for (const tw of TOWERS) { const [X, Z] = P(tw.x, tw.z), r = tw.r * A * 1.1; if (ink) { ink.stamp('tower', X, Z, r * 2.9, r * 2.5, .58); continue; }
+    x.fillStyle = 'rgba(0,0,0,0.45)'; x.beginPath(); x.arc(X + A * 0.6, Z + A * 0.7, r, 0, 7); x.fill(); x.fillStyle = '#a8a090'; x.beginPath(); x.arc(X, Z, r, 0, 7); x.fill(); x.fillStyle = '#d0c8b8'; x.beginPath(); x.arc(X - r * 0.15, Z - r * 0.15, r * 0.7, 0, 7); x.fill(); x.strokeStyle = '#5a5448'; x.lineWidth = A * 0.3; x.setLineDash([A * 0.5, A * 0.5]); x.beginPath(); x.arc(X, Z, r * 0.92, 0, 7); x.stroke(); x.setLineDash([]); }
   // the pier
   { const [x0, z0] = P(PIER.minX, PIER.minZ), w = (PIER.maxX - PIER.minX) * A, d = (PIER.maxZ - PIER.minZ) * A; x.fillStyle = 'rgba(0,0,0,0.4)'; x.fillRect(x0 + A * 0.5, z0 + A * 0.6, w, d); x.fillStyle = '#8a6a42'; x.fillRect(x0, z0, w, d); x.strokeStyle = '#4a3420'; x.lineWidth = A * 0.12; for (let k = 0; k < w; k += A * 0.55) { x.beginPath(); x.moveTo(x0 + k, z0); x.lineTo(x0 + k, z0 + d); x.stroke(); } }
 
+  if (ink) {
+    for (const dungeon of Object.values(DUNGEONS)) {
+      ink.stamp(dungeon.theme === 'ice' ? 'glacier' : 'cave', ...P(dungeon.mouth.x, dungeon.mouth.z), A * 8, A * 7, .64);
+    }
+  } else {
   // the ice cave of Frostfang Glacier in the side of the ridge: a patch of snow, blue shards, the dark way in
   { const [cx, cz] = P(GLACIER.mouth.x, GLACIER.mouth.z), g = x.createRadialGradient(cx, cz, 0, cx, cz, A * 8); g.addColorStop(0, 'rgba(232,240,246,0.95)'); g.addColorStop(0.6, 'rgba(210,224,234,0.6)'); g.addColorStop(1, 'rgba(210,224,234,0)');
     x.fillStyle = g; x.beginPath(); x.arc(cx, cz, A * 8, 0, 7); x.fill();
@@ -278,6 +305,7 @@ function paintTown(c, b) {
   for (const D of Object.values(DUNGEONS)) if (D !== CAVE && D !== GLACIER) { const [cx, cz] = P(D.mouth.x, D.mouth.z), ice = D.theme === 'ice';
     x.fillStyle = ice ? 'rgba(222,234,244,0.9)' : 'rgba(70,60,50,0.9)'; x.beginPath(); x.arc(cx, cz, A * 3.2, 0, 7); x.fill();
     x.fillStyle = ice ? '#0a1a26' : '#0b0806'; x.beginPath(); x.ellipse(cx, cz, A * 1.4, A * 1.8, 0, 0, 7); x.fill(); }
+  }
   // paper grain and a darkened rim
   for (let i = 0; i < W * H / 220; i++) { x.fillStyle = rnd() < 0.5 ? 'rgba(255,240,200,0.035)' : 'rgba(0,0,0,0.05)'; x.fillRect(rnd() * W, rnd() * H, 2, 2); }
   const vg = x.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(10,6,0,0.5)'); x.fillStyle = vg; x.fillRect(0, 0, W, H);
@@ -287,7 +315,7 @@ function paintTown(c, b) {
 // black rock for the cave), a shaded rim where the walls rise, the floor with grain and drifts, and each place's
 // landmarks; then paper grain and a darkened rim. Soft parts are drawn on a layer and blurred once (never a filter per shape).
 function paintCave(c, b, DG = CAVE) {
-  const x = c.getContext('2d'), A = ART, P = (px, pz) => [(px - b.minX) * A, (pz - b.minZ) * A], ice = DG.theme === 'ice', W = c.width, H = c.height;   // by theme; the glacier's own landmarks only where its places are
+  const x = c.getContext('2d'), A = ART, P = (px, pz) => [(px - b.minX) * A, (pz - b.minZ) * A], ice = DG.theme === 'ice', W = Math.round((b.maxX - b.minX) * ART), H = Math.round((b.maxZ - b.minZ) * ART);   // by theme; the glacier's own landmarks only where its places are
   const rnd = seeded(ice ? 811 : 377), rr = (a, z) => a + rnd() * (z - a), solid = { ...DG, holes: [] }, holes = DG.holes || [], room = id => DG.rooms.find(q => q.id === id);
   const layer = () => { const l = document.createElement('canvas'); l.width = W; l.height = H; return l; };
   // the ground beyond: a chasm of blue murk / bare black rock, with a mottled texture
@@ -351,7 +379,7 @@ function paintCave(c, b, DG = CAVE) {
 }
 function paintRoom(c, b, zone) {
   const x = c.getContext('2d'), A = ART, P = (px, pz) => [(px - b.minX) * A, (pz - b.minZ) * A];
-  x.fillStyle = '#0d0a07'; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = '#0d0a07'; x.fillRect(0, 0, (b.maxX - b.minX) * ART, (b.maxZ - b.minZ) * ART);
   const rm = ZONES[zone].room, [x0, z0] = P(rm.minX, rm.minZ), w = (rm.maxX - rm.minX) * A, d = (rm.maxZ - rm.minZ) * A;
   x.fillStyle = '#6a4a2c'; x.fillRect(x0, z0, w, d); x.strokeStyle = 'rgba(30,18,8,0.5)'; x.lineWidth = A * 0.08; for (let k = 0; k < d; k += A * 0.45) { x.beginPath(); x.moveTo(x0, z0 + k); x.lineTo(x0 + w, z0 + k); x.stroke(); }
   x.strokeStyle = '#d8c8a0'; x.lineWidth = A * 0.4; x.strokeRect(x0, z0, w, d);
@@ -367,16 +395,74 @@ function paintRoom(c, b, zone) {
 // ---------------------------------------------------------------- the map window
 // one painted picture per zone, made the first time it's needed and shared by the world map and the minimap (src/main.js)
 const ARTS = {};
+let liveMap = true;
+try { liveMap = localStorage.getItem('rh-map-style') !== 'painted'; } catch {}
+let brushes, brushLoad, liveTown, firstTree;
+const dungeonMaps = new Map();
+let dungeonPainter, dungeonLoad;
+
+function liveDungeon(zone) {
+  if (!liveMap || THEME.id !== 'dark' || !DUNGEONS[zone]) return null;
+  if (!dungeonLoad) {
+    dungeonLoad = loadDungeonPainter().then(paint => { dungeonPainter = paint; }).catch(error => {
+      console.warn('Using the original dungeon maps because the illustrated textures could not load.', error);
+    });
+  }
+  if (!dungeonPainter) return null;
+  if (!dungeonMaps.has(zone)) {
+    const bounds = ZONES[zone].bounds;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round((bounds.maxX - bounds.minX) * ART);
+    canvas.height = Math.round((bounds.maxZ - bounds.minZ) * ART);
+    dungeonPainter(canvas, bounds, DUNGEONS[zone], ART);
+    dungeonMaps.set(zone, canvas);
+  }
+  return dungeonMaps.get(zone);
+}
+
+function wantsLiveTown(zone) {
+  return zone === 'town' && THEME.id === 'dark' && liveMap;
+}
+
+function townCanvas() {
+  if (!brushLoad) {
+    brushLoad = loadMapBrushes().then(loaded => { brushes = loaded; }).catch(error => {
+      console.warn('Using the painted map because the map textures could not load.', error);
+      liveMap = false;
+      brushLoad = null;
+    });
+  }
+  if (!brushes) return null;
+  if (!liveTown || firstTree !== MAP_MARKS.trees[0]) {
+    const bounds = ZONES.town.bounds;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round((bounds.maxX - bounds.minX) * ART);
+    canvas.height = Math.round((bounds.maxZ - bounds.minZ) * ART);
+    paintTown(canvas, bounds, brushes);
+    firstTree = MAP_MARKS.trees[0];
+    liveTown = canvas;
+  }
+  return liveTown;
+}
+
 export function zoneArt(z) {
+  const illustrated = liveDungeon(z);
+  if (illustrated) return illustrated;
+  if (wantsLiveTown(z)) {
+    const canvas = townCanvas();
+    if (canvas) return canvas;
+  }
   if (ARTS[z]) return ARTS[z];
   const b = ZONES[z].bounds, c = document.createElement('canvas'); c.width = Math.round((b.maxX - b.minX) * ART); c.height = Math.round((b.maxZ - b.minZ) * ART);
-  (z === 'town' ? paintTown : DUNGEONS[z] ? (c2, b2) => paintCave(c2, b2, DUNGEONS[z]) : paintRoom)(c, b, z);
+  if (z === 'town') paintTown(c, b);
+  else if (DUNGEONS[z]) paintCave(c, b, DUNGEONS[z]);
+  else paintRoom(c, b, z);
   if (THEME.id === 'dark' && PAINTED[z]) {   // the drawn map shows until the painting is in, then the painting replaces it on the same canvas
     const img = new Image(); img.onload = () => { try { overPainting(c, img, b); } finally { ART_DONE[z] = true; } }; img.onerror = () => { ART_DONE[z] = true; }; img.src = PAINTED[z];
   } else ART_DONE[z] = true;
   return (ARTS[z] = c);
 }
-export const zoneArtReady = z => !!ARTS[z] && !!ART_DONE[z];   // (the minimap waits for the painting, so it scales down the final picture)
+export const zoneArtReady = zone => wantsLiveTown(zone) && brushes ? true : !!ARTS[zone] && !!ART_DONE[zone];
 // The user's painted town map (17 Dec 2026, public/img/map/town.webp, their second version, 1273 × 1236): a painted-over copy of the drawn map above,
 // so its walls, roads, ponds and fields sit where the drawn ones do, and it covers the zone's bounds exactly. Dark fantasy only.
 // The painting turned the Hollow Deep's cave mouth into a pond and left out the glacier's ice gate, so every dungeon door is
@@ -384,17 +470,33 @@ export const zoneArtReady = z => !!ARTS[z] && !!ART_DONE[z];   // (the minimap w
 // quest markers, traders, players, you, portals) is drawn over it as before. If the town's layout changes a lot in /editor,
 // the painting no longer matches and needs painting again.
 const PAINTED = { town: '/img/map/town.webp' }, ART_DONE = {};
+const townDoors = [];
+let townDetail;
+
+function drawTown(context, image, left, top, scale, bounds) {
+  context.save();
+  context.translate(left, top);
+  context.scale(scale, scale);
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(image, 0, 0, bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ);
+  for (const door of townDoors) {
+    context.drawImage(door.canvas, door.left, door.top, door.size, door.size);
+  }
+  context.restore();
+}
+
 function overPainting(c, img, b) {
-  const drawn = document.createElement('canvas'); drawn.width = c.width; drawn.height = c.height; drawn.getContext('2d').drawImage(c, 0, 0);
-  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
+  townDoors.length = 0;
   const cut = (wx, wz, r) => {   // the drawn map inside a circle of r metres, fading out over its outer half
     const R = r * ART, cx = (wx - b.minX) * ART, cz = (wz - b.minZ) * ART, t = document.createElement('canvas'); t.width = t.height = Math.ceil(R * 2);
-    const y = t.getContext('2d'); y.drawImage(drawn, cx - R, cz - R, R * 2, R * 2, 0, 0, R * 2, R * 2);
+    const y = t.getContext('2d'); y.drawImage(c, cx - R, cz - R, R * 2, R * 2, 0, 0, R * 2, R * 2);
     const g = y.createRadialGradient(R, R, R * 0.5, R, R, R); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    y.globalCompositeOperation = 'destination-in'; y.fillStyle = g; y.fillRect(0, 0, R * 2, R * 2); x.drawImage(t, cx - R, cz - R);
+    y.globalCompositeOperation = 'destination-in'; y.fillStyle = g; y.fillRect(0, 0, R * 2, R * 2);
+    townDoors.push({ canvas: t, left: wx - b.minX - r, top: wz - b.minZ - r, size: r * 2 });
   };
   cut(CAVE.mouth.x, CAVE.mouth.z, 11); cut(GLACIER.mouth.x, GLACIER.mouth.z, 10);
   for (const D of Object.values(DUNGEONS)) if (D !== CAVE && D !== GLACIER) cut(D.mouth.x, D.mouth.z, 5.5);
+  drawTown(c.getContext('2d'), img, 0, 0, ART, b);
 }
 // past the town zone's edges (9 Dec 2026, the user: rocks and mountains round the map): the ridges (src/render/ridges.js, the same
 // heights) painted as shaded rock with grass on their gentle slopes, the sea to the west; drawn under the zone's picture by the
@@ -418,24 +520,71 @@ export function zoneBorder(z) {
   return (BORDER = c);
 }
 const TRADES = { gear: 'Trader · weapons and armour', potions: 'Trader · potions', gems: 'Trader · swaps three skill gems for a new one', books: 'Trader · skill books', market: 'The Exchange · buy and sell with other players' };
-export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, onTravel, portals, onPing, party, pings }) {
+const WORLD_AREAS = [
+  {
+    name: 'Woodlands', levels: '1–25', zone: 'town', anchor: [51, 46],
+    atlasBounds: { west: 39, east: 63, north: 23, south: 70 },
+    outline: '34% 39%, 38% 31%, 37% 28%, 50% 20%, 62% 28%, 71% 40%, 69% 54%, 58% 69%, 47% 75%, 37% 68%, 41% 62%, 36% 59%, 37% 49%',
+  },
+  { name: 'Amberwood', levels: '26–40', anchor: [80, 74] },
+  { name: 'Sunscar Dunes', levels: '41–55', anchor: [18, 64] },
+  { name: 'Frostveil', levels: '56–70', anchor: [19, 21] },
+  { name: 'Ashfall', levels: '71–85', anchor: [80, 23] },
+];
+
+const caveSymbol = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+  <path d="M1 20 4 10 10 4 16 5 21 12 23 20H16L15 14 12 11 9 13 7 20ZM5 12 10 8 15 9 11 6Z" fill-rule="evenodd"/>
+</svg>`;
+
+function atlasDungeons(area) {
+  if (!area.atlasBounds) return '';
+  const { west, east, north, south } = area.atlasBounds;
+  const { minX, maxX, minZ, maxZ } = ZONES[area.zone].bounds;
+  return PORTALS.filter(portal => portal.zone === area.zone && portal.dungeon).map(portal => {
+    const dungeon = DUNGEONS[portal.dungeon];
+    const left = west + (portal.x - minX) / (maxX - minX) * (east - west);
+    const top = north + (portal.z - minZ) / (maxZ - minZ) * (south - north);
+    return `<button class="wm-entrance ${dungeon.theme === 'ice' ? 'ice' : ''}" data-portal="${portal.id}"
+      style="left:${left}%;top:${top}%" title="Show ${dungeon.name} entrance on the local map">
+      ${caveSymbol}<span>${dungeon.name}</span>
+    </button>`;
+  }).join('');
+}
+
+export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, onTravel, portals, onPing, party, pings, glacierState }) {
   const el = document.createElement('div'); el.id = 'worldmap';
   el.innerHTML = `<div class="wm-frame">
     <div class="wm-head">
       <div class="wm-titles"><div class="wm-title"><b class="wm-name">Ravenhold</b><i class="wm-sep"></i><em class="wm-sub">Lower Town &amp; Wilds</em></div><div class="wm-where"></div></div>
       <div class="wm-tools">
+        <button class="wm-f wm-world on">World Map</button>
+        <button class="wm-f wm-dungeons" data-f="dungeons" title="Show or hide dungeon entrances">${caveSymbol}Dungeons</button>
+        <button class="wm-f wm-local on">Local Map</button>
         <button class="wm-f on" data-f="quests"><i class="wm-qd"></i>Quests</button>
         <button class="wm-f on" data-f="traders">${iconSvg('bag', '#4ec8b0')}Traders</button>
         <button class="wm-f on" data-f="names" title="Show or hide the names of places"><i class="wm-nm">Aa</i>Names</button>
+        <button class="wm-f wm-style" title="Switch between the live map and the original artwork"></button>
         <button class="wm-x" title="Close (M or Esc)">✕</button>
       </div>
     </div>
     <div class="wm-view"><canvas></canvas>
+      <div class="wm-atlas" aria-label="World regions" role="group">
+        ${WORLD_AREAS.map(area => `<button class="wm-area" ${area.zone ? `data-zone="${area.zone}"` : 'disabled'}
+          style="--left:${area.anchor[0]}%;--top:${area.anchor[1]}%;${area.outline ? `clip-path:polygon(${area.outline})` : ''}"
+          aria-label="${area.name}, levels ${area.levels}, ${area.zone ? 'view map' : 'coming soon'}">
+          <span><strong>${area.name}</strong><small>Lv. ${area.levels}</small></span>
+        </button>`).join('')}
+        ${WORLD_AREAS.map(atlasDungeons).join('')}
+      </div>
       <svg class="wm-compass" viewBox="-50 -50 100 100"><circle r="30" fill="rgba(20,14,8,0.35)" stroke="#c9a85e" stroke-width="1.2"/><circle r="24" fill="none" stroke="#c9a85e" stroke-width="0.6" stroke-dasharray="2 3"/>
         <path d="M0-34 L5-5 L34 0 L5 5 L0 34 L-5 5 L-34 0 L-5-5Z" fill="#e8d8a8" stroke="#4a3418" stroke-width="1"/><path d="M0-34 L5-5 L0 0Z M34 0 L5 5 L0 0Z M0 34 L-5 5 L0 0Z M-34 0 L-5-5 L0 0Z" fill="#8a6a30"/>
         <path d="M-17-17 L2-2 M17-17 L-2 2 M17 17 L-2-2 M-17 17 L2 2" stroke="#c9a85e" stroke-width="1"/>
         <g font-family="Cinzel, serif" font-size="11" fill="#f0e2bc" stroke="#000" stroke-width="2.5" paint-order="stroke" text-anchor="middle"><text y="-38">N</text><text y="47">S</text><text x="42" y="4">E</text><text x="-42" y="4">W</text></g></svg>
-      <div class="wm-zoom"><button data-z="1">+</button><button data-z="-1">−</button></div>
+      <div class="wm-zoom">
+        <button data-z="1" aria-label="Zoom in">+</button>
+        <button data-z="-1" aria-label="Zoom out">−</button>
+        <button class="wm-centre" title="Centre on player" aria-label="Centre on player">⌖</button>
+      </div>
     </div>
     <div class="wm-legend">
       <span><svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 2 L20 21 L12 16 L4 21Z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/></svg>You</span>
@@ -449,10 +598,44 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
     </div></div>`;
   document.body.appendChild(el);
   const $ = s => el.querySelector(s), view = $('.wm-view'), cv = $('canvas'), x = cv.getContext('2d');
-  const S = { open: false, zoom: 0, cx: 0, cz: 0, art: {}, hover: null, drag: null, filter: { quests: true, traders: true, names: true }, t: 0, dpr: 1, scale: 1 };
+  const S = { open: false, zoom: 0, cx: 0, cz: 0, hover: null, drag: null, filter: { dungeons: true, quests: true, traders: true, names: true }, t: 0, dpr: 1, scale: 1 };
+  let atlas = false, selectedZone = null, openedFrom;
+  const mapZone = () => selectedZone ?? zone();
+  const preview = () => mapZone() !== zone();
+  const worldButton = $('.wm-world'), localButton = $('.wm-local');
+  const tip = $('.wm-tip'), travelTip = tip.textContent;
+  worldButton.onclick = () => showAtlas();
+  localButton.onclick = () => showMap();
+  for (const button of el.querySelectorAll('.wm-area[data-zone]')) {
+    button.onclick = () => showMap(button.dataset.zone);
+  }
+  for (const marker of el.querySelectorAll('.wm-entrance')) {
+    const portal = PORTALS.find(entry => entry.id === marker.dataset.portal);
+    marker.onclick = () => showMap(portal.zone, portal);
+  }
+  el.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+  });
+  const detail = document.createElement('canvas');
+  let detailKey = '';
   try { Object.assign(S.filter, JSON.parse(localStorage.getItem('rh-map-filter') || '{}')); } catch {}
   const saveF = () => { try { localStorage.setItem('rh-map-filter', JSON.stringify(S.filter)); } catch {} };
   const art = zoneArt;
+  const styleButton = $('.wm-style');
+  function syncStyle() {
+    const dungeon = DUNGEONS[mapZone()];
+    styleButton.style.display = (mapZone() === 'town' || dungeon) && THEME.id === 'dark' ? '' : 'none';
+    styleButton.textContent = liveMap ? 'Live map' : dungeon ? 'Classic map' : 'Painted map';
+    styleButton.classList.toggle('on', liveMap);
+    styleButton.setAttribute('aria-pressed', String(liveMap));
+  }
+  styleButton.onclick = () => {
+    liveMap = !liveMap;
+    try { localStorage.setItem('rh-map-style', liveMap ? 'live' : 'painted'); } catch {}
+    detailKey = '';
+    syncStyle();
+    draw();
+  };
   const regionAt = (px, pz) => REGIONS.reduce((best, r) => { const d = Math.hypot(px - r.x, pz - r.z) / r.r; return d < best.d ? { r, d } : best; }, { r: null, d: 1.5 }).r;
   // each region's creature levels (fixed zone levels, 14 Dec 2026): the range of the spawn spots nearest it; worked out once
   const REGION_LV = new Map(); for (const sp of ENEMY_SPAWNS) { const r = regionAt(sp.x, sp.z); if (!r || !sp.lvl) continue; const L = REGION_LV.get(r) || [99, 0]; REGION_LV.set(r, [Math.min(L[0], sp.lvl[0]), Math.max(L[1], sp.lvl[1])]); }
@@ -460,7 +643,7 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
   const describe = (z, px, pz) => { if (z !== 'town') return zoneTitle(z); const r = regionAt(px, pz); return r ? `${r.name} · ${WHAT[r.kind]}${lvText(r) ? ' · ' + lvText(r) : ''}` : px < 34.5 && Math.abs(pz) < 34.5 ? 'Within the walls of Ravenhold' : 'The wilds'; };
 
   // ---- view transform: world -> screen px (canvas px include the device pixel ratio)
-  const B = () => ZONES[zone()].bounds;
+  const B = () => ZONES[mapZone()].bounds;
   const fitScale = () => { const b = B(); return Math.min(cv.width / (b.maxX - b.minX), cv.height / (b.maxZ - b.minZ)); };
   const clampCentre = () => { const b = B(), k = S.scale, hw = cv.width / k / 2, hh = cv.height / k / 2;
     S.cx = (b.maxX - b.minX) <= hw * 2 ? (b.minX + b.maxX) / 2 : Math.max(b.minX + hw, Math.min(b.maxX - hw, S.cx));
@@ -474,29 +657,106 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
   const evW = e => { const r = cv.getBoundingClientRect(); return S2W((e.clientX - r.left) * S.dpr, (e.clientY - r.top) * S.dpr); };
 
   function layout() {
+    if (atlas) return;
     const b = B(), bw = b.maxX - b.minX, bh = b.maxZ - b.minZ, dpr = Math.min(2, devicePixelRatio || 1);
     const maxW = innerWidth * 0.96 - 36, maxH = innerHeight * 0.96 - 150, cssW = Math.max(240, Math.min(maxW, maxH * bw / bh)), cssH = cssW * bh / bw;
     cv.style.width = cssW + 'px'; cv.style.height = cssH + 'px'; cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr); S.dpr = dpr;
     S.scale = fitScale() * ZOOMS[S.zoom]; clampCentre();
   }
+  function showAtlas() {
+    atlas = true;
+    S.drag = S.hover = null;
+    el.classList.add('atlas-open');
+    syncFilters();
+    $('.wm-name').textContent = 'World Map';
+    $('.wm-sub').textContent = 'Ravenhold';
+    $('.wm-where').textContent = 'Select a region · Locked islands are coming soon';
+    $('.wm-area[data-zone]').focus({ preventScroll: true });
+  }
+  function showMap(target = zone(), entrance = null) {
+    const fromAtlas = atlas;
+    if (entrance) S.zoom = 2;
+    else if (fromAtlas || target !== mapZone() || openedFrom !== zone()) S.zoom = 0;
+    selectedZone = target;
+    openedFrom = zone();
+    atlas = false;
+    el.classList.remove('atlas-open');
+    el.classList.toggle('remote-map', preview());
+    tip.textContent = preview() ? 'Viewing another area · drag to look around' : travelTip;
+    S.drag = S.hover = null;
+    layout();
+    const centre = entrance ?? (preview() ? null : me());
+    if (centre) {
+      S.cx = centre.x;
+      S.cz = centre.z;
+    }
+    clampCentre();
+    const [name, subtitle] = zoneTitle(target).split(/\s+[—-]\s+/);
+    $('.wm-name').textContent = name;
+    $('.wm-sub').textContent = WORLD_AREAS.find(area => area.zone === target)?.name ?? subtitle ?? '';
+    syncStyle();
+    syncFilters();
+    draw();
+    if (fromAtlas) worldButton.focus({ preventScroll: true });
+  }
   function open(on = !S.open) {
-    S.open = on; el.classList.toggle('open', on); if (!on) return;
-    const m = me(); layout(); if (m) { S.cx = m.x; S.cz = m.z; } clampCentre();
-    const zt = zoneTitle(zone()).split(/\s+[—-]\s+/); $('.wm-name').textContent = zt[0]; $('.wm-sub').textContent = zone() === 'town' ? 'Lower Town & Wilds' : zt[1] || '';
-    syncFilters(); draw();
+    S.open = on; el.classList.toggle('open', on);
+    if (!on) {
+      detail.width = detail.height = 0;
+      detailKey = '';
+      S.drag = S.hover = null;
+      return;
+    }
+    showMap();
   }
   function syncFilters() {
-    el.querySelectorAll('.wm-f[data-f="quests"], .wm-f[data-f="traders"], .wm-f[data-f="names"]').forEach(b => b.classList.toggle('on', !!S.filter[b.dataset.f]));
+    el.querySelectorAll('.wm-f[data-f]').forEach(button => {
+      const enabled = !!S.filter[button.dataset.f];
+      button.classList.toggle('on', enabled);
+      button.setAttribute('aria-pressed', String(enabled));
+    });
+    el.classList.toggle('hide-dungeons', !S.filter.dungeons);
   }
 
   // ---- live drawing
   function draw() {
-    if (!S.open) return; const m = me(); if (!m) return;
-    const z = zone(), b = B(), k = S.scale, d = S.dpr, img = art(z), t = performance.now() / 1000, pulse = 0.5 + 0.5 * Math.sin(t * 4);
+    if (!S.open || atlas) return;
+    if (openedFrom !== zone()) return showMap();
+    const m = me();
+    if (!m) return;
+    const z = mapZone(), b = B(), k = S.scale, d = S.dpr, img = art(z), t = performance.now() / 1000, pulse = 0.5 + 0.5 * Math.sin(t * 4);
     x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#0b0906'; x.fillRect(0, 0, cv.width, cv.height);
     const [ox, oz] = W2S(b.minX, b.minZ); x.imageSmoothingQuality = 'high';
     { const bd = zoneBorder(z), M = BORDER_M; if (bd) x.drawImage(bd, ox - M * k, oz - M * k, (b.maxX - b.minX + 2 * M) * k, (b.maxZ - b.minZ + 2 * M) * k); }   // the ridges round the edges
-    x.drawImage(img, ox, oz, (b.maxX - b.minX) * k, (b.maxZ - b.minZ) * k);
+    const procedural = wantsLiveTown(z) && img === liveTown;
+    const illustrated = dungeonMaps.get(z) === img;
+    if (styleButton.classList.contains('on') !== liveMap) syncStyle();
+    const useDetail = !procedural && z === 'town' && THEME.id === 'dark' && townDoors.length > 0 && (S.zoom > 0 || cv.width > 1273);
+    if (useDetail && !townDetail) {
+      townDetail = new Image();
+      townDetail.decoding = 'async';
+      townDetail.onload = () => { townDetail.onload = null; draw(); };
+      townDetail.src = '/img/map/town-4k.webp';
+    }
+    if (useDetail && townDetail.complete && townDetail.naturalWidth) {
+      drawTown(x, townDetail, ox, oz, k, b);
+    } else if ((z === 'town' && !procedural) || k <= ART || S.drag?.moved) {
+      x.drawImage(img, ox, oz, (b.maxX - b.minX) * k, (b.maxZ - b.minZ) * k);
+    } else {
+      const key = [z, illustrated, k, ox, oz, cv.width, cv.height].join(':');
+      if (key !== detailKey) {
+        detail.width = cv.width;
+        detail.height = cv.height;
+        const surface = detail.getContext('2d');
+        surface.setTransform(k / ART, 0, 0, k / ART, ox, oz);
+        if (procedural) paintTown(detail, b, brushes);
+        else if (illustrated) dungeonPainter(detail, b, DUNGEONS[z], ART);
+        else if (DUNGEONS[z]) paintCave(detail, b, DUNGEONS[z]);
+        else paintRoom(detail, b, z);
+        detailKey = key;
+      }
+      x.drawImage(detail, 0, 0);
+    }
     // quest givers, quest targets, traders, portals
     const qp = questPlayer(), onTop = []; // quest pins, drawn over everything but you
     if (z === 'town' && S.filter.quests) {
@@ -569,40 +829,83 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
     for (const p of PORTALS) if (p.zone === z && p.id !== 'home-in' && !(DUNGEONS[p.to])) hit(p.x, p.z, 9, p.to === 'town' ? 'Way out' : zoneTitle(p.to).split(/\s+[—-]\s+/)[0], p.to === 'town' ? 'Back to Ravenhold' : 'Door · click to walk there');
     for (const t of portals?.() || []) { const [owner, , zn, px, pz] = t; if (zn === z) hit(px, pz, 11, owner === myId() ? 'Your town portal' : 'A town portal', owner === myId() ? 'Step in to travel' : 'Opened by another player'); }
     // region names, over the creatures so they stay readable; the Names button hides them all (17 Dec 2026, the user), for a clean look at the painting
-    if (z === 'town' && S.filter.names) {
+    const glacier = z === 'glacier' && glacierState?.();
+    if (glacier) drawGlacierState(x, GLACIER, glacier, W2S, d);
+    if ((z === 'town' || illustrated) && S.filter.names) {
       x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
-      const fs = Math.max(11, Math.min(22, k / d * 2.5 * Math.sqrt(ZOOMS[S.zoom]) )) * d;
+      const fs = Math.max(12, Math.min(19, k / d * 2.75)) * d;
       const text = (s, X, Y, size, col, weight = 700, font = 'Cinzel') => { x.font = `${weight} ${size}px ${font}, Georgia, serif`; x.lineWidth = Math.max(3, size / 3.4); x.strokeStyle = 'rgba(12,8,4,0.92)'; x.strokeText(s, X, Y); x.fillStyle = col; x.fillText(s, X, Y); };
       // every name finds a free spot near its place and stays inside the map (17 Dec 2026, the user: names overlapped, e.g. Blighted
       // Hollow over The Black Mire, and ran off the map's right edge): tried where it belongs, then just above, below, right, left and
       // the corners; failing that the name alone without its second line; failing that it is left out at this zoom (zoom in to see it)
       const boxes = [], [bx0, by0] = W2S(b.minX, b.minZ), [bx1, by1] = W2S(b.maxX, b.maxZ);
+      boxes.push({ l: cv.width - 106 * d, r: cv.width, t: 8 * d, b: 106 * d });
+      boxes.push({ l: cv.width - 68 * d, r: cv.width - 26 * d, t: 112 * d, b: 232 * d });
+      for (const marker of hits) boxes.push({ l: marker.X - marker.r, r: marker.X + marker.r, t: marker.Y - marker.r, b: marker.Y + marker.r });
+      const [playerX, playerY] = W2S(m.x, m.z);
+      if (!preview()) boxes.push({ l: playerX - 12*d, r: playerX + 12*d, t: playerY - 12*d, b: playerY + 12*d });
       const L0 = bx0 + 4 * d, R0 = bx1 - 4 * d, T0 = by0 + 4 * d, B0 = by1 - 4 * d;   // the map's own edges, not the window's (a place scrolled out of view keeps its name by it)
       const widthOf = (s, size, weight) => { x.font = `${weight} ${size}px Cinzel, Georgia, serif`; return x.measureText(s).width; };
       const fit = (name, sub, X, Y, size, col, subCol) => {
-        const w = Math.max(widthOf(name, size, 700), sub ? widthOf(sub, size * 0.6, 500) : 0) + size * 0.4, h = sub ? size * 2.05 : size * 1.2, top = sub ? -size * 1.08 : -size * 0.6;
-        for (const [dx, dy] of [[0, 0], [0, -0.8], [0, 0.8], [0.55, 0], [-0.55, 0], [0.5, -0.8], [-0.5, -0.8], [0.5, 0.8], [-0.5, 0.8], [0, -1.6], [0, 1.6]]) {
+        if (!S.zoom) sub = null;
+        const w = Math.max(widthOf(name, size, 700), sub ? widthOf(sub, size * .6, 500) : 0) + size * 1.7;
+        const h = size * (sub ? 2.5 : 1.75), top = -h / 2;
+        for (const [dx, dy] of [[0, 0], [0, -1.1], [0, 1.1], [.35, 0], [-.35, 0], [.35, -1.1], [-.35, -1.1], [.35, 1.1], [-.35, 1.1], [0, -2.2], [0, 2.2]]) {
           const cx = Math.max(L0 + w / 2, Math.min(R0 - w / 2, X + dx * w)), cy = Math.max(T0 - top, Math.min(B0 - top - h, Y + dy * h));
           const bx = { l: cx - w / 2, r: cx + w / 2, t: cy + top, b: cy + top + h };
           if (boxes.some(o => bx.l < o.r && bx.r > o.l && bx.t < o.b && bx.b > o.t)) continue;
-          boxes.push(bx); if (sub) { text(name, cx, cy - size * 0.5, size, col); text(sub, cx, cy + size * 0.62, size * 0.6, subCol, 500); } else text(name, cx, cy, size, col); return true;
+          boxes.push(bx);
+          x.save();
+          x.translate(cx, cy);
+          const edge = w / 2, rim = h / 2 - d;
+          const enamel = x.createLinearGradient(0, -rim, 0, rim);
+          enamel.addColorStop(0, '#372a16ec'); enamel.addColorStop(1, '#100d09f2');
+          x.beginPath();
+          x.moveTo(-edge, 0); x.lineTo(-edge + size * .52, -rim); x.lineTo(edge - size * .52, -rim);
+          x.lineTo(edge, 0); x.lineTo(edge - size * .52, rim); x.lineTo(-edge + size * .52, rim); x.closePath();
+          x.fillStyle = enamel; x.fill();
+          x.strokeStyle = '#c69d60cc'; x.lineWidth = d; x.stroke();
+          text(name, 0, sub ? -size * .4 : 0, size, col);
+          if (sub) text(sub, 0, size * .57, size * .6, subCol, 500);
+          x.restore();
+          return true;
         }
         return false;
       };
       const label = (name, sub, X, Y, size, col, subCol) => fit(name, sub, X, Y, size, col, subCol) || (sub && fit(name, null, X, Y - size * 0.5, size, col));
-      { const [X, Y] = W2S(0, -26.5); label('Ravenhold', null, X, Y, fs * 1.15, '#f6e8c4'); }
-      if (hasHome(questPlayer())) { const H = HOME_DOOR(), O = HOME_OUT(), [X, Y] = W2S(H.x - O[0] * 4.4, H.z - O[1] * 4.4); label('Your House', 'STASH', X, Y + fs * 0.45, fs * 0.72, '#f0d08a', '#e2d2a8'); }
-      { const [X, Y] = W2S(-4, -20.3); label('The Exchange', null, X, Y, fs * 0.6, '#f0d08a'); }   // (15 Dec 2026: the market board inside)
-      { const [X, Y] = W2S(CAVE.mouth.x, CAVE.mouth.z - 5); label(CAVE.name, 'DUNGEON · YOUR LEVEL', X, Y, fs, '#f3c8a4', '#e2b890'); }
-      for (const D of Object.values(DUNGEONS)) if (D !== CAVE && D !== GLACIER) { const [X, Y] = W2S(D.mouth.x, D.mouth.z - 5), ice = D.theme === 'ice'; label(D.name, D.minLevel > 1 ? `DUNGEON · LEVEL ${D.minLevel}+` : 'DUNGEON · YOUR LEVEL', X, Y, fs, ice ? '#c8e4f8' : '#f3c8a4', ice ? '#a8cce8' : '#e2b890'); }
-      { const [X, Y] = W2S(GLACIER.mouth.x - 6, GLACIER.mouth.z - 6); label(GLACIER.name, `DUNGEON · LEVEL ${GLACIER.minLevel}+`, X, Y, fs, '#c8e4f8', '#a8cce8'); }
-      // regions, the smallest first (a small place has fewer spots that still point at it)
-      for (const r of [...REGIONS].sort((a, c) => a.r - c.r)) { const [X, Y] = W2S(r.x + (r.lx || 0), r.z + (r.lz || 0) - 4); label(r.name, `${WHAT[r.kind].toUpperCase()}${lvText(r) ? ' · ' + lvText(r).toUpperCase() : ''}`, X, Y, fs, '#f3e6c4', '#e2d2a8'); }
-      { const [X, Y] = W2S(QUAY_X - 5, -42); x.save(); x.translate(X, Y); x.rotate(-Math.PI / 2); x.letterSpacing = `${fs * 0.25}px`; text('The Harbour', 0, 0, fs * 0.8, '#d8e6e4', 500); x.letterSpacing = '0px'; x.restore(); }
+      if (illustrated) {
+        const dungeon = DUNGEONS[z];
+        const seen = new Set();
+        for (const place of [...(dungeon.polys || []), ...dungeon.rooms]) {
+          if (!place.name && !place.id) continue;
+          const name = place.name || place.id.replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+          if (seen.has(name) || (!S.zoom && place.r < 8 && place.id !== 'throne')) continue;
+          const [left, top] = W2S(place.x, place.z);
+          if (label(name, null, left, top - place.r * k - fs, fs * .85, '#fff0ce')) seen.add(name);
+        }
+      } else {
+        { const [X, Y] = W2S(0, -26.5); label('Ravenhold', null, X, Y, fs * 1.15, '#f6e8c4'); }
+        if (hasHome(questPlayer())) { const H = HOME_DOOR(), O = HOME_OUT(), [X, Y] = W2S(H.x - O[0] * 4.4, H.z - O[1] * 4.4); label('Your House', 'STASH', X, Y + fs * 0.45, fs * 0.72, '#f0d08a', '#e2d2a8'); }
+        const exchange = PORTALS.find(portal => portal.id === 'market-in');
+        if (exchange && S.zoom) {
+          const [X, Y] = W2S(exchange.x, exchange.z - 2.7);
+          label('The Exchange', null, X, Y, fs * .72, '#f0d08a');
+        }
+        {
+          const [X, Y] = W2S(CAVE.mouth.x, CAVE.mouth.z);
+          const offset = Y - by0 < fs * 3 ? fs * 2.3 : -fs * 2.3;
+          label(CAVE.name, 'DUNGEON · YOUR LEVEL', X, Y + offset, fs, '#f3c8a4', '#e2b890');
+        }
+        for (const D of Object.values(DUNGEONS)) if (D !== CAVE && D !== GLACIER) { const [X, Y] = W2S(D.mouth.x, D.mouth.z - 5), ice = D.theme === 'ice'; label(D.name, D.minLevel > 1 ? `DUNGEON · LEVEL ${D.minLevel}+` : 'DUNGEON · YOUR LEVEL', X, Y, fs, ice ? '#c8e4f8' : '#f3c8a4', ice ? '#a8cce8' : '#e2b890'); }
+        { const [X, Y] = W2S(GLACIER.mouth.x - 6, GLACIER.mouth.z - 6); label(GLACIER.name, `DUNGEON · LEVEL ${GLACIER.minLevel}+`, X, Y, fs, '#c8e4f8', '#a8cce8'); }
+        // regions, the smallest first (a small place has fewer spots that still point at it)
+        for (const r of [...REGIONS].sort((a, c) => a.r - c.r)) { const [X, Y] = W2S(r.x + (r.lx || 0), r.z + (r.lz || 0) - 4); label(r.name, `${WHAT[r.kind].toUpperCase()}${lvText(r) ? ' · ' + lvText(r).toUpperCase() : ''}`, X, Y, fs, '#f3e6c4', '#e2d2a8'); }
+        { const [X, Y] = W2S(QUAY_X - 5, -42); x.save(); x.translate(X, Y); x.rotate(-Math.PI / 2); x.letterSpacing = `${fs * 0.25}px`; text('The Harbour', 0, 0, fs * 0.8, '#d8e6e4', 500); x.letterSpacing = '0px'; x.restore(); }
+      }
     }
     onTop.forEach(f => f());
     // you: a gold-rimmed medallion with an arrow that points the way you face
-    { const [X, Y] = W2S(m.x, m.z), r = 13 * d;
+    if (!preview()) { const [X, Y] = W2S(m.x, m.z), r = 13 * d;
       x.beginPath(); x.arc(X, Y, r + (5 + pulse * 6) * d, 0, 7); x.strokeStyle = `rgba(255,230,160,${0.55 - pulse * 0.45})`; x.lineWidth = 2 * d; x.stroke();
       x.beginPath(); x.arc(X, Y, r, 0, 7); x.fillStyle = '#1c140a'; x.fill(); x.strokeStyle = '#e8c060'; x.lineWidth = 2.6 * d; x.stroke();
       x.save(); x.translate(X, Y); x.rotate(-(m.rot || 0) + Math.PI); x.scale(d, d);
@@ -619,7 +922,7 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
         x.fillStyle = 'rgba(16,11,5,0.94)'; x.strokeStyle = 'rgba(201,168,94,0.9)'; x.lineWidth = 1.2 * d; x.beginPath(); x.roundRect(L, T, w, h, 5 * d); x.fill(); x.stroke();
         x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = f1; x.fillStyle = '#f5e6cf'; x.fillText(best.title, L + w / 2, T + 13.5 * d);
         if (best.sub) { x.font = f2; x.fillStyle = '#c9b99d'; x.fillText(best.sub, L + w / 2, T + 30 * d); } } }
-    $('.wm-where').textContent = S.hover ? describe(z, S.hover[0], S.hover[1]) : `Current location: ${describe(z, m.x, m.z)}`;
+    $('.wm-where').textContent = S.hover ? describe(z, S.hover[0], S.hover[1]) : preview() ? 'Preview only · Travel is unavailable here' : `Current location: ${describe(z, m.x, m.z)}`;
   }
 
   // ---- input
@@ -628,12 +931,19 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
   cv.addEventListener('pointermove', e => { S.hover = evW(e);
     if (S.drag) { const dx = e.clientX - S.drag.x, dy = e.clientY - S.drag.y; if (Math.hypot(dx, dy) > 5) S.drag.moved = true;
       if (S.drag.moved) { S.cx = S.drag.cx - dx * S.dpr / S.scale; S.cz = S.drag.cz - dy * S.dpr / S.scale; clampCentre(); cv.style.cursor = 'grabbing'; } } draw(); });
-  cv.addEventListener('pointerup', e => { const d = S.drag; S.drag = null; cv.style.cursor = ''; if (d && !d.moved) { const [wx, wz] = evW(e); if (e.altKey && onPing) { onPing(wx, wz); return; } onTravel(wx, wz); open(false); } });   // (Alt: a ping, the map stays open)
+  cv.addEventListener('pointerup', e => { const d = S.drag; S.drag = null; cv.style.cursor = ''; if (d && !d.moved && !preview()) { const [wx, wz] = evW(e); if (e.altKey && onPing) { onPing(wx, wz); return; } onTravel(wx, wz); open(false); } });   // (Alt: a ping, the map stays open)
   cv.addEventListener('pointerleave', () => { S.hover = null; draw(); });
   el.addEventListener('click', e => { if (e.target === el) open(false); });
   $('.wm-x').onclick = () => open(false);
-  el.querySelectorAll('.wm-zoom button').forEach(b => b.onclick = () => setZoom(S.zoom + +b.dataset.z, S.cx, S.cz));
-  el.querySelectorAll('.wm-f').forEach(b => b.onclick = () => { const f = b.dataset.f;
+  el.querySelectorAll('.wm-zoom [data-z]').forEach(button => button.onclick = () => setZoom(S.zoom + Number(button.dataset.z), S.cx, S.cz));
+  $('.wm-centre').onclick = () => {
+    const player = me();
+    if (!player) return;
+    S.cx = player.x; S.cz = player.z;
+    setZoom(Math.max(1, S.zoom));
+  };
+  cv.addEventListener('pointercancel', () => { S.drag = null; cv.style.cursor = ''; draw(); });
+  el.querySelectorAll('.wm-f[data-f]').forEach(b => b.onclick = () => { const f = b.dataset.f;
     S.filter[f] = !S.filter[f];
     saveF(); syncFilters(); draw(); });
   addEventListener('resize', () => { if (S.open) { layout(); draw(); } });

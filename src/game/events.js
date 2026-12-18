@@ -182,10 +182,10 @@ export function handleEvent(e) {
     } break;
     case 'boom': { const at2 = new THREE.Vector3(e.x, 0, e.z);
       if (e.el === 'nova') { game.snd.play('freeze', e, { far: 45 }); game.snd.play('shatter', e, { far: 45, gain: 0.7 }); game.fx.shock(at2, e.r || 5, 0xa8dcff); game.fx.iceSpikes(at2, (e.r || 5) * 0.8, 16); game.fx.frost?.wave?.(at2, e.r || 5); break; }   // a frost nova or a crystal burst (the glacier's guardians)
-      if (e.el === 'frost' && game.DARK) {   // a Frost Trap springing: a column of ice up the middle, a dome of frost that shatters, crystals round it
+      if (e.el === 'frost' && game.DARK) {
         game.snd.play('freeze', e, { far: 45 }); game.snd.play('thump', e, { far: 45, gain: 0.6 }); setTimeout(() => game.snd.play('shatter', e, { far: 45, gain: 0.8 }), 440);
-        const k = e.r ? e.r / 3.5 : 1;   // (r: the trap's size; a Minefield gem's traps are smaller)
-        game.fx.frost.column(at2, 2.4 * k); game.fx.frost.dome(at2, 3.4 * k, 0.5, true); game.fx.frost.spikes(at2, 2.4 * k, 10, 1); game.fx.frost.wave(at2, 3.5 * k); game.fx.frost.decal(at2, 3.4 * k, 3.5); game.fx.statusBurst(at2.clone().setY(0.6), 'frz');
+        game.fx.frost.springTrap(at2, e.r || 3.5);
+        game.fx.statusBurst(at2.clone().setY(0.6), 'frz');
         if (e.rearm && e.zid) game.fx.zoneRearm(e.zid, e.rearm); break; }   // a Minefield gem's mine that will spring again (24 Nov 2026): it stays, dimmed, until it is armed again
       game.snd.play('thump', e, { far: 45 }); game.snd.play('rubble', e, { far: 45, rate: 0.8 });
       if (e.el === 'frost') { game.fx.iceSpikes(at2, 2.4, 10); game.fx.shock(at2, 3.5, 0xc8dce6); game.fx.statusBurst(at2.clone().setY(0.6), 'frz'); game.fx.shards(at2.clone().setY(0.5), at2.clone().setY(0.5).add(new THREE.Vector3(0.01, 0, 0)), 3.5, Math.PI); break; }

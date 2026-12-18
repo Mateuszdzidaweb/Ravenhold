@@ -14,12 +14,12 @@ import { zoneArtReady, zoneArt, zoneBorder, BORDER_M } from './world-map.js';
 
 export function createMinimap(game) {   // (not indented: multi-line template strings stay as they were)
 // ------------------------------------------------------------------ minimap
-const MM = { S: 6, cache: {}, flat: {}, pending: null }, PAINTED_MM = THEME.id === 'dark';
+const MM = { S: 6, cache: {}, sources: {}, flat: {}, pending: null }, PAINTED_MM = THEME.id === 'dark';
 // Dark fantasy (14 Nov 2026): the minimap shows the world map's painted art (forest, hills, roads, town; the glacier's
 // snow, chasms and pines), scaled down once per zone. It's painted when the browser is next idle; until then, the plain
 // map below stands in
 function mapImage(zone) {
-  if (MM.cache[zone]) return MM.cache[zone];
+  if (MM.cache[zone] && (!PAINTED_MM || MM.sources[zone] === zoneArt(zone))) return MM.cache[zone];
   if (!PAINTED_MM) return (MM.cache[zone] = flatImage(zone));
   if (!zoneArtReady(zone)) {
     if (!MM.pending) { MM.pending = zone; (window.requestIdleCallback || setTimeout)(() => { try { zoneArt(MM.pending); } finally { MM.pending = null; } }); }
@@ -27,6 +27,7 @@ function mapImage(zone) {
   }
   const art = zoneArt(zone), b = ZONES[zone].bounds, c = document.createElement('canvas'); c.width = Math.round((b.maxX - b.minX) * MM.S); c.height = Math.round((b.maxZ - b.minZ) * MM.S);
   const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(art, 0, 0, c.width, c.height);
+  MM.sources[zone] = art;
   return (MM.cache[zone] = c);
 }
 function flatImage(zone) {
