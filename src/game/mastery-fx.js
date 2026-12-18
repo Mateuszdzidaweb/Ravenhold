@@ -5,6 +5,7 @@
 // twice the phantoms and the particle kit's big blast on the spot. Only the pooled particles and kit (no lights, no new materials but the column's).
 import * as THREE from 'three';
 import { ACTIVE } from '../../shared/skills.js';
+import { hasFrostAccent } from '../render/frost-mastery.js';
 
 let game;
 export function initMasteryFx(g) { game = g; }
@@ -33,6 +34,7 @@ export function masteryFx(e, v) {
   const A = ACTIVE[e.s]; if (!e.mt || !A || !v || !game.DARK || v.zone !== game.myZone) return;
   const P = e.mt >= 2, el = A.el || 'root', c = MC[el] || MC.root, col = HEX[el] || HEX.root, t = e.tid != null && game.ents.get(e.tid), near = () => v.zone === game.myZone;
   const here = game.headPos(v, 0); helix(here, c, P ? 46 : 22, P);
+  if (hasFrostAccent(e)) return;
   if (P) game.fx.pillar(here, col, 3.6, 0.9, 0.7);
   const archer = A.cls === 'archer';
   if (archer && ARROWS.has(A.kind) && t) {   // phantoms flying beside the arrow, and the spot it strikes

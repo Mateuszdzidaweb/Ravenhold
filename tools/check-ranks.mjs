@@ -41,4 +41,24 @@ const mk = (over = {}, cls = 'archer') => { const sim = new Sim(); sim.dev = tru
 // ---- killed for real
 { const { sim, p } = mk(); const drop = kind => { let n = 0; for (let i = 0; i < 60; i++) { const t = [...sim.ents.values()].find(e => e.kind !== 'player'); const d0 = t.def; t.def = { ...d0, ...kind, pack: false }; t.hp = 1; t.zone = p.zone; t.x = p.x; t.z = p.z; sim.loot.clear(); sim.damage(t, 1e9, p); for (const l of sim.loot.values()) if (bookSkill(l.item)) n++; t.def = d0; t.hp = 1; } return n; };
   const b = drop({ boss: true }); ok(b >= 50, 'a boss killed drops its books', `${b} from 60`); }
+for (const skill of ['iceshot', 'barrage', 'trap', 'ward', 'blizzard']) {
+  const { sim, p: player } = mk();
+  const target = [...sim.ents.values()].find(entity => entity.kind !== 'player');
+  for (let rank = M_RANK - 1; rank <= P_RANK; rank++) {
+    player.skills[skill] = rank;
+    player.mp = 999;
+    sim.recalc(player);
+    sim.events.length = 0;
+    sim.fire(player, skill, target, { x: player.x + 2, z: player.z });
+    const cast = sim.events.find(event => event.e === 'skill' && event.s === skill);
+    const expectedRank = rank >= M_RANK ? rank : undefined;
+    ok(cast && cast.rank === expectedRank && (cast.mt ?? 0) === rankTier(rank), skill + ' visuals ' + rankName(rank));
+    if (skill === 'blizzard') {
+      sim.tickZones(0.5);
+      sim.tickZones(0.05);
+      const storm = sim.events.find(event => event.e === 'zone' && event.k === 'blizzard');
+      ok(storm?.rank === rank && storm.r === 5 && storm.dur === 5, 'Blizzard storm ' + rankName(rank));
+    }
+  }
+}
 console.log(bad ? `${bad} rank check(s) FAILED` : 'all rank checks pass'); process.exit(bad ? 1 : 0);

@@ -66,11 +66,13 @@ export const ACTIVE = {
 // 0.65 + 0.056 a rank, was 0.85 + 0.073: with Shock, about 1.5x Lightning Arrow's damage to one enemy, half of it to a pack)
   larrow: { cls: 'archer', el: 'lightning', path: 2, name: 'Lightning Arrow', kind: 'single', mana: 10, cd: 0, mult: 1.15, per: 0.1, bolt: true, imbue: { shock: 1, shockChance: 30 }, desc: 'A bolt of lightning that strikes one enemy, hard, with a 30% chance to Shock it. A Cascade gem makes it leap on from enemy to enemy.' },   // its leaps (forks 3, share 0.85, reach 5) are the Chain gem's since 21 Nov 2026 (set aside) and the Cascade gem's since 23 Nov 2026; mult 1.0 -> 1.15 for the loss
   venom: { cls: 'archer', el: 'poison', path: 2, name: 'Venom Shot', kind: 'single', mana: 8, cd: 0, mult: 1.2, per: 0.12, imbue: { psn: 2 }, desc: 'A barbed arrow that leaves two stacks of poison.' },
-  // Frost given damage to groups at range (20 Nov 2026, the user: Lightning does far more range damage than Frost): Ice Shot's
-  // shards burst out all round the target (burst m) as well as flying on behind it in a wider, longer fan (cone: radians each
-  // side, was 0.52 over 6 m); Hail Barrage's arrows are spread over the target and the enemies round it (spread m); Blizzard
-  // hits harder and comes back sooner (0.18 + 0.015 a rank, 20 s before)
-  iceshot: { cls: 'archer', el: 'frost', path: 2, name: 'Ice Shot', kind: 'cone', mana: 11, cd: 0, mult: 1.35, per: 0.123, share: 0.55, reach: 7, cone: 0.79, burst: 3, imbue: { chill: 100, frz: 15 }, desc: 'Shatters on impact: shards burst out all round the target and fly on behind it. Everything hit is chilled. A Cascade gem grows bursting ice crystals where it strikes.' },   // its crystal (20% a shot, 3.4 m, 0.8 s, 80%, freezes 1.5 s) is the Charge gem's since 21 Nov 2026 (set aside) and the Cascade gem's since 23 Nov 2026
+  iceshot: {
+    cls: 'archer', el: 'frost', path: 2, name: 'Ice Shot', kind: 'cone',
+    mana: 11, cd: 0, mult: 1.35, per: 0.123, share: 0.55,
+    reach: 3.5, cone: Math.PI / 6, burst: 1.5,
+    imbue: { chill: 100, frz: 15 },
+    desc: 'Shards hit enemies within 1.5 m of the target and in a 60° fan up to 3.5 m behind it for 55% damage. Everything hit is chilled. A Cascade gem grows bursting ice crystals where it strikes.',
+  },
   // level 5 (Multishot, Rain of Arrows and Barrage, reworked)
   explode: { cls: 'archer', el: 'fire', path: 5, name: 'Explosive Arrow', kind: 'groundAoe', mana: 14, cd: 4, mult: 1.6, per: 0.14, radius: 3, range: 12, imbue: { ign: 100 }, desc: 'An arrow that bursts into flame where it lands, setting everything caught alight.' },
   multi: { cls: 'archer', el: 'lightning', path: 5, name: 'Forked Volley', kind: 'multishot', mana: 10, cd: 0, mult: 0.65, per: 0.056, arrows: 2, reach: 2.5, cone: 0.35, imbue: { chain: 35, shock: 1 }, desc: 'Two charged arrows at your target; if another enemy stands close beside it, the second flies to that one. Each arrow Shocks what it hits: it takes 4% more damage per Shock, up to 5, for 4 s.' },   // (a fan of five until 20 Nov 2026: too strong in a crowd)

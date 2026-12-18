@@ -3,6 +3,44 @@
 // each skill visibly did something.
 import { Sim, TICK } from '../shared/sim.js';
 import { ACTIVE, PATHS, PATH_LEVELS, ROOT_SKILL, aimOf } from '../shared/skills.js';
+import assert from 'node:assert/strict';
+
+function checkIceShotRange(rank) {
+  const simulation = new Sim();
+  const player = simulation.addPlayer('archer', 'Test', 0, 'archer');
+  player.x = 0;
+  player.z = 0;
+  player.skills.iceshot = rank;
+  simulation.recalc(player);
+  const template = [...simulation.ents.values()].find(enemy => enemy.kind !== 'player' && !enemy.def.elite);
+
+  function placeEnemy(id, offsetX, offsetZ) {
+    const enemy = { ...template, id, x: offsetX, z: 8 + offsetZ, zone: player.zone, hp: 99999 };
+    simulation.ents.set(id, enemy);
+    return enemy;
+  }
+
+  const target = placeEnemy('primary', 0, 0);
+  placeEnemy('side', 1.5, 0);
+  placeEnemy('outsideSplash', 1.51, 0);
+  placeEnemy('behind', 0, 3.5);
+  placeEnemy('outsideReach', 0, 3.51);
+  placeEnemy('insideFan', -1.43, 2.5);
+  placeEnemy('outsideFan', 1.46, 2.5);
+  placeEnemy('towardPlayer', 0, -1.51);
+  simulation.fire(player, 'iceshot', target, null);
+  const hits = new Set(player.hitQ.map(hit => hit.tid));
+  for (const id of ['primary', 'side', 'behind', 'insideFan']) {
+    assert(hits.has(id), 'Missing Ice Shot hit: ' + id);
+  }
+  for (const id of ['outsideSplash', 'outsideReach', 'outsideFan', 'towardPlayer']) {
+    assert(!hits.has(id), 'Unexpected Ice Shot hit: ' + id);
+  }
+}
+
+for (const rank of [1, 11, 20, 21]) checkIceShotRange(rank);
+assert.equal(ACTIVE.iceshot.share, 0.55);
+
 const rows = [];
 for (const s of ['power', 'heavy', ...PATH_LEVELS.flatMap(l => Object.values(PATHS[l]))]) {   // (both classes' trees since 26 Nov 2026: each skill cast by its own class)
   const S = ACTIVE[s], cls = S.cls, el = S.el || (cls === 'warrior' ? 'bulwark' : 'fire');

@@ -1,6 +1,7 @@
 // Skills as seen (split out of src/main.js 17 Nov 2026): each skill's animation, projectiles and effects when the server
 // says it was used (the 'skill' event, src/game/events.js).
 import { ACTIVE } from '../../shared/skills.js';
+import { frostAccent, lightTrapBranches, weaveWard } from '../render/frost-mastery.js';
 import { RAIN, SHOWER, SALVO, CLUSTER } from '../../shared/gems.js';
 import * as THREE from 'three';
 
@@ -122,9 +123,17 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
           : el === 'poison' && A.imbue?.infect && near ? () => { if (v.zone !== game.myZone) return; const p = game.headPos(t, 1.0).clone(); game.fx.rotBurst(p, 3); game.fx.shock(game.headPos(t, 0), 1.8, 0x9ab040); game.snd.play('poison', t, { gain: 0.6, rate: 0.9 }); } : null;   // Contagion Shot (24 Nov 2026): spores burst off the hit, a ring of poison at its feet (the infection's own burst comes with the 'fx' event)
         fly(game.headPos(t, 1.2), true, then); twin(() => game.headPos(t, 1.2)); back(game.headPos(t, 1.2), 220 + game.handPos(v).distanceTo(game.headPos(t, 1.2)) / 32 * 1000 + 60); } break;   // (twin: a Multiply gem's phantom; back: a Return gem's)
     case 'cone': if (t) { const to = game.headPos(t, 1.2);
-      const shardsAt = game.DARK && el === 'frost' ? () => { if (v.zone !== game.myZone) return; const dir = to.clone().sub(game.handPos(v)).setY(0).normalize(); game.fx.frost.burst(to, 9, 0.9);
-          game.fx.frost.shards(to, dir, A.reach, A.cone ?? 0.5, 30, A.burst ? 22 : 0, A.burst); game.fx.frost.decal(to, 1.8, 2.5); game.snd.play('shatter', t, { gain: 0.75 }); }   // the fan on behind, and the burst all round it (one mesh)
-        : () => { if (FIRE && near) game.fx.fire.burst(to, A.burst || 2); game.fx.shards(game.handPos(v), to, A.reach); };   // (a cone of another element: a plain burst and fan in its colour)
+      const aim = e.aim ?? Math.atan2(to.x - v.x, to.z - v.z);
+      const shardsAt = () => {
+        if (v.zone !== game.myZone) return;
+        if (game.DARK && el === 'frost') {
+          game.fx.frost.iceShotImpact(to, aim, A, e.area ?? 1);
+          game.snd.play('shatter', t, { gain: 0.75 });
+          return;
+        }
+        if (FIRE && near) game.fx.fire.burst(to, A.burst || 2);
+        game.fx.shards(game.handPos(v), to, A.reach, A.cone);
+      };
       if (shaped) { shapedShot(shardsAt); break; }
       anim('power');
       if (game.DARK && el === 'frost') { if (near) game.fx.frost.charge(game.handPos(v), 0.22);   // Ice Shot: frost drawn into the arrow; it bursts into crystals on the target, splinters of real ice flying on behind
@@ -133,7 +142,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
           F._run(null, 0.22, k => { if (f++ % 2 || !v.c.stringPts?.(SA, SM, SB)) return; F.frostString(SA, SM, SB, k, d); });
           setTimeout(() => {
             if (v.zone !== game.myZone) return;
-            F.shot(game.handPos(v), to, shardsAt);
+            F.shot(game.handPos(v), to, shardsAt, { accent: frostAccent(e) });
           }, 220);
         } }
       else fly(to, true, shardsAt); { const to2 = to.clone(); twin(() => to2); } back(to, 220 + game.handPos(v).distanceTo(to) / 32 * 1000 + 60); } else anim('power'); break;   // (twin: a Multiply gem's phantom, no second burst; back: a Return gem's)
@@ -190,7 +199,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
             frost.decal(to, A.splash.r, 2.5);
             game.snd.play('freeze', tt, { gain: 0.6, rate: 1.2 });
           } else game.snd.play('shatter', tt, { gain: 0.3, rate: 1.3 + i * 0.055 });
-        }, i, last);
+        }, { hailIndex: i, finisher: last, accent: frostAccent(e) });
       }, 140 + i * 90); break;
     case 'groundAoe': if (!at) break;
       if (A.hits > 1) { anim('rain');   // Toxic Rain (24 Nov 2026, the user: a nicer effect): the arrow shot at the sky, a sickly cloud gathering over the spot, and each wave of arrows drawn as the server announces it ('wave' events, events.js: fx.rainWave), so a Downpour gem's waves follow the enemy
@@ -210,8 +219,22 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
     case 'zone': if (!at) break;
       if (A.zone?.k === 'trap' && game.DARK && el === 'frost') {   // Frost Trap: crouch and throw the iron ring along the ground; it lands with a clank and a crack of frost
         if (!v.c.skill?.('trap')) bowAnim();
-        if (near) { game.snd.play('icecast', v, { gain: 0.5, rate: 1.2 }); setTimeout(() => { if (v.zone !== game.myZone) return; game.fx.frost.throwTrap(game.handPos(v), at.clone().setY(0.05), 0.42);
-          setTimeout(() => { if (v.zone !== game.myZone) return; game.snd.play('thunk', at, { gain: 0.7 }); game.snd.play('icecrack', at, { gain: 0.5, rate: 1.4 }); VFX()?.blast(at, 1.6, 'trap', 0.2); VFX()?.elem(at.clone().setY(0.2), null, 'frost', false); kickIf(mine, 0.15); }, 420); }, 300); }
+        if (near) {
+          game.snd.play('icecast', v, { gain: 0.5, rate: 1.2 });
+          setTimeout(() => {
+            if (v.zone !== game.myZone) return;
+            game.fx.frost.throwTrap(game.handPos(v), at.clone().setY(0.05), 0.42);
+            setTimeout(() => {
+              if (v.zone !== game.myZone) return;
+              lightTrapBranches(game.fx.frost, frostAccent(e), at);
+              game.snd.play('thunk', at, { gain: 0.7 });
+              game.snd.play('icecrack', at, { gain: 0.5, rate: 1.4 });
+              VFX()?.blast(at, 1.6, 'trap', 0.2);
+              VFX()?.elem(at.clone().setY(0.2), null, 'frost', false);
+              kickIf(mine, 0.15);
+            }, 420);
+          }, 300);
+        }
       } else if (A.zone?.k === 'blizzard' && game.DARK && el === 'frost') {   // Blizzard: both arms hurl an orb of ice at the sky; it bursts into the storm cloud
         // (made more of 24 Nov 2026, the user: a nicer animation and effect) the cold gathers between his hands as he winds up, snow spirals up
         // round him, a puff of cold is thrown up with the orb, and the orb bursts into a crown of crystals in the sky as the cloud forms; the
@@ -237,6 +260,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
           setTimeout(() => {
             if (v.zone !== game.myZone) return;
             game.fx.frost.wardRise(v.c.root.position);
+            weaveWard(game.fx.frost, frostAccent(e), v.c.root.position);
             VFX()?.rally(game.headPos(v, 0), 'ward');
             game.snd.play('freeze', v, { gain: 0.55, rate: 1.1 });
             kickIf(mine, 0.2);

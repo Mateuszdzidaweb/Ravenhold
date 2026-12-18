@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { THEME } from '../theme.js';
 import { Frost, iceHead } from './frost.js';
+import { createBlizzard } from './blizzard.js';
 import { Fire } from './fire.js';
 import { Lightning } from './lightning.js';
 import { Earth } from './earth.js';
@@ -407,7 +408,7 @@ export class Effects {
   // the height an arc leaves a lasting skill at x, z: a Storm Rod's crystal or a Ball Lightning (null: none there)
   zoneTop(x, z) { if (this.zones) for (const Z of this.zones.values()) { if (Z.k === 'rod' && Math.hypot(Z.x - x, Z.z - z) < 0.6) return 1.45; if (Z.k === 'orb' && Z.mesh && Math.hypot(Z.x - x, Z.z - z) < 1) return Z.mesh.position.y; } return null; }
   // lasting ground skills: shown from the server's 'zone' event until 'zoneend' (or their time runs out)
-  zoneStart(id, k, x, z, r, dur, vx = 0, vz = 0, fo = null, sg = 0, kid = 0) {   // fo: the entity it follows (a Mantle gem's Blizzard: tickZones moves it); sg: a Singularity gem's reach round a Ball Lightning (motes drawn in, a halo); kid: a Miasma gem's cloud out of a death
+  zoneStart({ zid: id, k, x, z, r, dur, vx = 0, vz = 0, fo = null, sg = 0, kid = 0, rank = 1 }) {
     let mesh = null, halo = null;
     const V = DARK && this.earth.vfx;   // (Dark: poison's particle kit, quake-vfx.js; 8 Dec 2026, the user: the Earthbreaker improvements for every skill)
     if (k === 'gas' && kid && V) { V.miasma({ x, z }, r, 'gas'); V.venom(new THREE.Vector3(x, 0.8, z), new THREE.Vector3(0, 1, 0), 'contagion'); }   // a Miasma gem: the body bursts into the cloud
@@ -420,7 +421,11 @@ export class Effects {
     if (k === 'fire' && DARK) this.fire.scorch({ x, z }, r * 1.05, dur + 1, 1.1);   // burnt ground; the flames come in tickZones
     else if (k === 'glacial' && DARK) { this.frost.decal({ x, z }, r, dur + 0.6); this.frost.flash(new THREE.Vector3(x, 0.5, z), 12);   // Frost Trap's frozen ground (24 Nov 2026): rime the trap's size for as long as it lasts (frost.js decal); glints and frost motes in tickZones
     } else if (k === 'gas' && DARK) { mesh = new THREE.Mesh(new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4a6618, transparent: true, opacity: 0, depthWrite: false })); mesh.position.set(x, 0.035, z); this.scene.add(mesh); }   // the ground under the cloud stained green (24 Nov 2026)
-    else if (k === 'glacial' || k === 'blizzard' || k === 'fire') { // a disc on the ground: rime for frost, scorch for fire
+    else if (k === 'blizzard' && DARK) {
+      mesh = createBlizzard(this.add, { x, z, radius: r, rank, duration: dur });
+      (this.scene.userData.noAO ||= []).push(mesh);
+      this.scene.add(mesh);
+    } else if (k === 'glacial' || k === 'blizzard' || k === 'fire') {
       const col = k === 'fire' ? 0x1a0e08 : 0xb8ccd6;
       mesh = new THREE.Mesh(new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false }));
       mesh.position.set(x, 0.035, z); this.scene.add(mesh);
@@ -435,14 +440,26 @@ export class Effects {
     } else if (k === 'orb') { // a slow, crackling ball of lightning
       mesh = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x9ab4ff).multiplyScalar(2.2), transparent: true, opacity: 0.9 })); mesh.position.set(x, 1.1, z); this.scene.add(mesh);
     }
-    let cloud = null, hail = null, showAt = 0;
-    if (k === 'blizzard' && DARK) { cloud = this.frost.cloud(x, z, r); this.scene.add(cloud); if (!fo) this.frost.decal({ x, z }, r * 1.05, dur + 1); hail = this.frost.hail(x, z, r); this.scene.add(hail); }   // (no rime under one that moves)
+    let cloud = null;
+    let showAt = 0;
+    if (k === 'blizzard' && DARK) {
+      cloud = this.frost.cloud(x, z, r);
+      this.scene.add(cloud);
+      if (!fo) this.frost.decal({ x, z }, r, dur);
+    }
     // the thing is still on its way: the trap tumbling through the air (frost.throwTrap), the orb rising to open the Blizzard (frost.orb)
     // (a Storm Rod: the server announces it once the throw would have arrived, 0.2 s + its distance / 30 after the cast,
     // which is before the hurled rod lands (lightning.throwRod, 0.74 s): it shows when that lands; 0.9 s if no throw was seen)
-    if (DARK && (k === 'trap' || k === 'blizzard' || k === 'rod' || k === 'ballista')) { showAt = k === 'trap' ? 0.72 : k === 'rod' ? 0.9 : k === 'ballista' ? 0.35 : 1.2; for (const o of [mesh, cloud, hail]) if (o) o.visible = false; }   // (a ballista: while he crouches to set it)
+    if (DARK) {
+      if (k === 'blizzard') showAt = 1.2;
+      if (k === 'trap') showAt = 0.72;
+      if (k === 'rod') showAt = 0.9;
+      if (k === 'ballista') showAt = 0.35;
+      const delayed = cloud || mesh;
+      if (showAt && delayed) delayed.visible = false;
+    }
     if (sg && DARK) { halo = new THREE.Mesh(PRING, new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7a5cff).multiplyScalar(1.6), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); halo.userData.sharedGeo = true; halo.scale.setScalar(0.9); halo.position.set(x, 1.1, z); this.scene.add(halo); }   // a Singularity's halo: a tilted violet ring turning round the ball
-    (this.zones ||= new Map()).set(id, { k, x, z, r, t: 0, dur, mesh, vx, vz, cloud, hail, showAt, x0: x, z0: z, fo, sg, halo, tx: x, tz: z });
+    (this.zones ||= new Map()).set(id, { k, x, z, r, t: 0, dur, mesh, vx, vz, cloud, showAt, x0: x, z0: z, fo, sg, halo, tx: x, tz: z });
     if (V && (k === 'gas' || k === 'swarm')) { const Z = this.zones.get(id); Z.stopQ = k === 'gas' ? V.cloud({ x, z }, r, dur, 0.5) : V.flies(Z, dur); }   // (Dark: the cloud / the flies as particle systems; stopped at zoneEnd)   // tx, tz: where the server last said a moving zone is (a Plague Swarm: zoneMove)
   }
   // a Ballista gem's turret (shared/gems.js): three iron legs, a wooden stock across the top with a steel bow at its head and a
@@ -499,10 +516,23 @@ export class Effects {
   zoneEnd(id) {
     const Z = this.zones?.get(id); if (!Z) return;
     if (Z.k === 'orb' && DARK && Z.mesh) { this.light.pop(Z.mesh.position); this.earth.vfx?.blast(Z.mesh.position, 3, 'orb', Z.mesh.position.y); this.kickNear?.(Z.x, Z.z, 0.4); }   // Ball Lightning bursts (8 Dec 2026: the kit's sparks and a camera kick)
-    if (Z.k === 'blizzard' && DARK && Z.t >= Z.showAt) { this.frost.wave({ x: Z.x, z: Z.z }, Z.r * 0.8, 0.5); }   // the storm blows itself out with a last gust (24 Nov 2026)
+
     Z.stopQ?.();
+    if (Z.k === 'blizzard' && DARK) {
+      const excluded = this.scene.userData.noAO;
+      const index = excluded.indexOf(Z.mesh);
+      if (index >= 0) excluded.splice(index, 1);
+    }
     if (Z.k === 'swarm') { const y = 1.0; for (let i = 0; i < 24; i++) this.norm.spawn(Z.x, y, Z.z, R(-3, 3), R(0.5, 3), R(-3, 3), R(0.4, 0.8), R(0.05, 0.08), 0.03, [0.1, 0.12, 0.04, 1], [0.08, 0.1, 0.03, 0], 0.5); }   // the flies scatter
-    for (const o of [Z.mesh, Z.cloud, Z.hail]) if (o) { this.scene.remove(o); if (o.userData.dispose) o.userData.dispose(); else { o.geometry?.dispose(); o.material?.dispose(); } }
+    for (const object of [Z.mesh, Z.cloud]) {
+      if (!object) continue;
+      this.scene.remove(object);
+      if (object.userData.dispose) object.userData.dispose();
+      else {
+        object.geometry?.dispose();
+        object.material?.dispose();
+      }
+    }
     if (Z.halo) { this.scene.remove(Z.halo); Z.halo.material.dispose(); }
     this.zones.delete(id);
   }
@@ -511,7 +541,7 @@ export class Effects {
     for (const [id, Z] of this.zones) {
       Z.t += dt; if (Z.t > Z.dur + 0.5) { this.zoneEnd(id); continue; }
       if (Z.vx || Z.vz) { Z.x += Z.vx * dt; Z.z += Z.vz * dt; Z.mesh?.position.set(Z.x, 1.1 + Math.sin(Z.t * 9) * 0.06, Z.z); }
-      if (Z.fo && this.posOf) { const o = this.posOf(Z.fo); if (o) { const k = 1 - Math.exp(-5 * dt); Z.x += (o.x - Z.x) * k; Z.z += (o.z - Z.z) * k; Z.mesh?.position.set(Z.x, Z.mesh.position.y, Z.z); Z.cloud?.position.set(Z.x, 7, Z.z); Z.hail?.userData.moveTo?.(Z.x, Z.z);   // a Mantle gem's Blizzard keeps over its archer (the server moves the real one)
+      if (Z.fo && this.posOf) { const o = this.posOf(Z.fo); if (o) { const k = 1 - Math.exp(-5 * dt); Z.x += (o.x - Z.x) * k; Z.z += (o.z - Z.z) * k; Z.mesh?.position.set(Z.x, Z.mesh.position.y, Z.z); Z.cloud?.position.set(Z.x, 7, Z.z);
         if (DARK && Z.k === 'blizzard' && Z.t >= Z.showAt) {   // (24 Nov 2026) snow whirling tight round the archer, rime flashing under their feet every second
           for (let i = 0; i < 2; i++) { const a = Z.t * 4 + Math.random() * 6.28, rr = R(0.55, 0.95); this.norm.spawn(o.x + Math.cos(a) * rr, R(0.1, 1.9), o.z + Math.sin(a) * rr, -Math.sin(a) * 2.6, R(-0.2, 0.4), Math.cos(a) * 2.6, R(0.35, 0.55), R(0.06, 0.11), 0.03, [0.92, 0.95, 0.97, 0.85], [0.88, 0.92, 0.95, 0]); }
           if ((Z.rimeT = (Z.rimeT || 0) + dt) > 1) { Z.rimeT = 0; this.frost.decal({ x: o.x, z: o.z }, 1.2, 1.6); } } } }
@@ -525,10 +555,22 @@ export class Effects {
         if ((Z.sgT = (Z.sgT || 0) + dt) >= 0.3) { Z.sgT = 0; const a = Math.random() * 6.28, d = Z.sg * (0.7 + Math.random() * 0.3); this.streak(new THREE.Vector3(Z.x + Math.cos(a) * d, 0.5 + Math.random() * 0.8, Z.z + Math.sin(a) * d), new THREE.Vector3(Z.x, oy, Z.z), 0xb0a0ff, false); }
         if (Z.halo) { Z.halo.position.set(Z.x, oy, Z.z); Z.halo.rotation.set(1.1 + 0.3 * Math.sin(Z.t * 2.1), Z.t * 2.4, 0); Z.halo.scale.setScalar(0.8 + 0.12 * Math.sin(Z.t * 7)); Z.halo.material.opacity = 0.45 * Math.min(1, (Z.dur - Z.t) * 3); } }
       const on = rate => Math.random() < rate * dt * Z.r, pt = () => { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * Z.r; return [Z.x + Math.cos(a) * d, Z.z + Math.sin(a) * d]; };
-      if (Z.showAt) { const show = Z.t >= Z.showAt; for (const o of [Z.mesh, Z.cloud, Z.hail]) if (o && o.visible !== show) { o.visible = show; if (show && Z.k === 'trap') this.frost.decal({ x: Z.x, z: Z.z }, 1.2, 1.5);
-        if (show && Z.k === 'blizzard' && DARK && !Z.opened) { Z.opened = 1; this.earth.vfx?.blast({ x: Z.x, z: Z.z }, Z.r, 'blizzard'); if (!Z.fo) this.kickNear?.(Z.x, Z.z, 0.35); this.frost.wave({ x: Z.x, z: Z.z }, Z.r, 0.6); if (!Z.fo) this.frost.spikes({ x: Z.x, z: Z.z }, Z.r * 0.95, 8, 1, Math.max(1.5, Z.dur - Z.t)); Z.cloud?.userData.flash?.(); } } }   // the storm opens (24 Nov 2026): a gust of frost rolls out over the ground and a ring of ice crystals grows at its edge for as long as it rages (not round one that moves with its archer)
+      const delayed = Z.cloud || Z.mesh;
+      if (Z.showAt && Z.t >= Z.showAt && delayed && !delayed.visible) {
+        delayed.visible = true;
+        if (Z.k === 'trap') this.frost.decal({ x: Z.x, z: Z.z }, 1.2, 1.5);
+        if (Z.k === 'blizzard') {
+          this.earth.vfx?.blast({ x: Z.x, z: Z.z }, Z.r, 'blizzard');
+          if (!Z.fo) {
+            this.kickNear?.(Z.x, Z.z, 0.35);
+            this.frost.spikes(Z, Z.r * 0.88, 8, 1, Math.max(1.5, Z.dur - Z.t));
+          }
+          Z.cloud.userData.flash();
+        }
+      }
       const fade = Math.max(0, Math.min(1, (Z.t - Z.showAt) * 1.5, (Z.dur - Z.t) * 1.5));
-      Z.mesh?.userData.tick?.(Z.t, dt); Z.cloud?.userData.tick(Z.t, fade); Z.hail?.userData.tick(dt, fade);
+      Z.mesh?.userData.tick?.(Z.t, dt);
+      Z.cloud?.userData.tick(Z.t, fade);
       if (Z.mesh?.material?.opacity != null && Z.k !== 'rod') Z.mesh.material.opacity = Math.min(1, Z.t * 3, (Z.dur - Z.t) * 2) * (Z.k === 'fire' ? 0.55 : Z.k === 'gas' ? 0.28 : 0.35);
       if (Z.k === 'fire' && DARK) this.fire.ground(Z.x, Z.z, Z.r, dt, Math.max(0, Math.min(1, Z.t * 3, (Z.dur - Z.t) * 1.5)));   // flames through it, a wall of flame round the rim
       else if (Z.k === 'fire') { if (on(14)) { const [x, z] = pt(); this.add.spawn(x, 0.1, z, R(-0.1, 0.1), R(1, 2), R(-0.1, 0.1), R(0.35, 0.7), R(0.4, 0.7), 0.08, [1, 0.6, 0.2, 0.9], [0.9, 0.15, 0.02, 0]); }

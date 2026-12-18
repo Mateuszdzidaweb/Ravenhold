@@ -8,9 +8,21 @@
 //   cloud   Blizzard's storm cloud turning overhead
 // Everything here is short-lived and owned by this module: Effects.update() ticks it.
 import * as THREE from 'three';
+import { traceFrostArrow } from './frost-mastery.js';
 
 const R = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2;
+
+function makeIceFragment(angle, distance) {
+  return {
+    angle,
+    offset: new THREE.Vector3(Math.sin(angle) * distance, 0, Math.cos(angle) * distance),
+    duration: R(0.15, 0.26),
+    lift: R(1.3, 2.8),
+    spin: R(-6, 6),
+    size: R(0.14, 0.26),
+  };
+}
 
 // ---- textures, drawn once
 let rimeTex = null, runeTex = null, cloudTex = null;
@@ -101,9 +113,11 @@ export class Frost {
     }
   }
 
-  shot(from, to, onImpact, hailIndex = null, finisher = false) {
+  shot(from, to, onImpact, { hailIndex = null, finisher = false, accent = null } = {}) {
     const single = hailIndex === null;
-    const distance = from.distanceTo(to), flight = Math.max(0.08, distance / 32);
+    const distance = from.distanceTo(to);
+    const speed = 32;
+    const flight = Math.max(0.08, distance / speed);
     const direction = to.clone().sub(from).setY(0).normalize();
     const side = new THREE.Vector3(-direction.z, 0, direction.x);
     const via = from.clone().lerp(to, 0.5);
@@ -116,9 +130,13 @@ export class Frost {
       via.y += bend * (finisher ? 3.6 : 1.1 + (hailIndex % 3) * 0.55);
     }
     this.coldRelease(from, direction, single ? 14 : 4);
-    this.fx.arrow(from, to, single, finisher ? 0xbafaff : 0x69dfff, 'frost', { via, speed: 32 });
-    this.iceRibbon(new THREE.QuadraticBezierCurve3(from, via, to), side, flight, single || finisher);
-    this._run(null, flight, progress => { if (progress === 1) onImpact(); });
+    this.fx.arrow(from, to, single, finisher ? 0xbafaff : 0x69dfff, 'frost', { via, speed });
+    const curve = new THREE.QuadraticBezierCurve3(from, via, to);
+    this.iceRibbon(curve, side, flight, single || finisher);
+    traceFrostArrow(this, accent, { curve, side, flight, isBarrage: !single, finisher });
+    this._run(null, flight, progress => {
+      if (progress === 1) onImpact();
+    });
   }
 
   iceRibbon(curve, side, flight, bright) {
@@ -167,6 +185,46 @@ export class Frost {
     const geo = new THREE.PlaneGeometry(2 * r, 2 * r).rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(geo, mat); m.position.set(pos.x, 0.03 + Math.random() * 0.006, pos.z); m.rotation.y = Math.random() * TAU; m.renderOrder = 2;
     this._run(m, dur, k => { const grow = Math.min(1, k * dur / 0.35); m.scale.setScalar(0.4 + 0.6 * (1 - (1 - grow) ** 3)); mat.opacity = 0.85 * Math.min(grow, (1 - k) / 0.35); }, [geo, mat]);
+  }
+
+  iceShotImpact(target, aim, skill, area) {
+    const radius = skill.burst * area;
+    const reach = skill.reach * area;
+    this.burst(target, 9, 0.9);
+    this.decal(target, radius, 2.5);
+
+    const fragments = [];
+    const fanCount = 21;
+    const burstCount = 16;
+    for (let index = 0; index < fanCount; index++) {
+      const angle = aim + skill.cone * (2 * index / (fanCount - 1) - 1);
+      const distance = index % 5 === 0 ? reach : R(radius, reach);
+      fragments.push(makeIceFragment(angle, distance));
+    }
+    for (let index = 0; index < burstCount; index++) {
+      const distance = index % 2 === 0 ? radius : R(0.4, 0.95) * radius;
+      fragments.push(makeIceFragment(TAU * index / burstCount, distance));
+    }
+
+    const material = iceMat();
+    const mesh = new THREE.InstancedMesh(SHARD, material, fragments.length);
+    const pose = new THREE.Object3D();
+    mesh.frustumCulled = false;
+    this._run(mesh, 1.8, progress => {
+      const melt = 1 - THREE.MathUtils.smoothstep(progress, 0.6, 1);
+      for (let index = 0; index < fragments.length; index++) {
+        const fragment = fragments[index];
+        const travel = Math.min(1, progress / fragment.duration);
+        pose.position.copy(target).addScaledVector(fragment.offset, travel);
+        pose.position.y = THREE.MathUtils.lerp(target.y, 0.03, travel) + fragment.lift * travel * (1 - travel);
+        pose.rotation.set(Math.PI / 2 + (1 - travel) * fragment.spin, fragment.angle, 0);
+        pose.scale.setScalar(fragment.size * melt);
+        pose.updateMatrix();
+        mesh.setMatrixAt(index, pose.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      material.opacity = 0.92 * melt;
+    }, [material, mesh]);
   }
 
   // ice splinters: from `at`, along `dir` within ±spread (π: all round), out to about `reach` metres
@@ -388,28 +446,7 @@ export class Frost {
     for (let i = 0; i < Math.ceil(n / 3); i++) this.fx.norm.spawn(p.x, p.y, p.z, d.x * R(1, 2.5) + R(-0.4, 0.4), R(0, 0.4), d.z * R(1, 2.5) + R(-0.4, 0.4), R(0.4, 0.7), R(0.18, 0.28), R(0.5, 0.8), [0.85, 0.92, 0.96, 0.4], [0.8, 0.88, 0.92, 0], 0, 1.5);
   }
 
-  // Blizzard's hail: ice splinters streaming down through the area, each one recycled as it lands (one instanced mesh;
-  // the zone ticks it with tick(dt, fade) and frees it with dispose())
-  hail(x, z, r, n = 110) {
-    const mat = iceMat(0.9), mesh = new THREE.InstancedMesh(SHARD, mat, n); mesh.frustumCulled = false;
-    const S = [], q = new THREE.Quaternion(), e = new THREE.Euler(), m4 = new THREE.Matrix4(), sc = new THREE.Vector3(), p = new THREE.Vector3();
-    const o = { x, z }, spot = s => { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * r; s.x = o.x + Math.cos(a) * d; s.z = o.z + Math.sin(a) * d; };
-    for (let i = 0; i < n; i++) { const s = { x: 0, z: 0, y: R(0.2, 7), vy: -R(9, 13), rx: R(0, 6), ry: R(0, 6), wx: R(-9, 9), wy: R(-9, 9), s: R(0.13, 0.24), land: 0 }; spot(s); S.push(s); }
-    mesh.userData.moveTo = (nx, nz) => { o.x = nx; o.z = nz; };   // the storm moved (a Mantle gem's Blizzard): the next shards fall round the new spot
-    let acc = 0;
-    mesh.userData.tick = (dt, fade) => {
-      acc += dt;
-      for (let i = 0; i < n; i++) { const s = S[i];
-        if (s.land > 0) { s.land -= dt; if (s.land <= 0) { spot(s); s.y = R(6.5, 8); } }
-        else { s.y += s.vy * dt; s.x -= 1.4 * dt; s.rx += s.wx * dt; s.ry += s.wy * dt;
-          if (s.y <= 0.03) { s.y = 0.03; s.land = R(0.25, 0.6); s.rx = Math.PI / 2; if (fade > 0.5 && Math.random() < 0.25) this.fx.norm.spawn(s.x, 0.05, s.z, R(-0.4, 0.4), R(0.3, 0.9), R(-0.4, 0.4), R(0.3, 0.5), R(0.1, 0.18), 0.3, [0.9, 0.94, 0.97, 0.6], [0.85, 0.9, 0.94, 0]); } }
-        q.setFromEuler(e.set(s.rx, s.ry, 0)); m4.compose(p.set(s.x, s.y, s.z), q, sc.setScalar(s.s * (s.land > 0 ? Math.min(1, s.land * 3) : 1))); mesh.setMatrixAt(i, m4); }
-      mesh.instanceMatrix.needsUpdate = true; mat.opacity = 0.9 * fade;
-      if (acc > 0.5) { acc = 0; this.flash(new THREE.Vector3(x, 2, z), 6 + 8 * fade); }
-    };
-    mesh.userData.dispose = () => { mat.dispose(); mesh.dispose(); };
-    return mesh;
-  }
+
 
   // the orb of ice hurled into the sky that opens a Blizzard: rises on an arc, trailing frost, and bursts where the cloud forms
   orb(from, to, dur = 0.65, then) {

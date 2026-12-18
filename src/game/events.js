@@ -159,7 +159,8 @@ export function handleEvent(e) {
       if (elS) game.snd.play(elS === 'frost' ? 'icecrack' : elS === 'plain' ? 'thunk' : elS, t, { gain: 0.45, rate: 1.2 }); else if (game.DARK) game.snd.play('zap', t, { gain: 0.55, rate: 0.9 + Math.random() * 0.3 }); else game.snd.play('lightning', t, { gain: 0.5, rate: 1.3 });
       const from = e.x != null ? new THREE.Vector3(e.x, game.fx.zoneTop?.(e.x, e.z) ?? 1.25, e.z) : v ? game.headPos(v, 1.2) : null;
       if (from && elS) { game.fx.streak(from, game.headPos(t, 1.2), EL_ARROW[elS] || 0xffd060, false); game.fx.impact(game.headPos(t, 1.0), elS === 'plain' ? null : elS, false); } else if (from && e.b && game.DARK) game.fx.light.beam(from, game.headPos(t, 1.2)); else if (from) game.fx.arc(from, game.headPos(t, 1.2)); break; }   // b: Lightning Arrow leaping on   // from a Storm Rod's crystal or a Ball Lightning's heart
-    case 'zone': if (e.zn === game.myZone) { game.fx.zoneStart(e.zid, e.k, e.x, e.z, e.r, e.dur, e.vx, e.vz, e.fo, e.sg, e.kid);   // kid: a Miasma gem's cloud out of a death   // sg: a Singularity gem's reach (streaks drawn in to the ball)   // fo: it follows that entity (a Mantle gem's Blizzard)
+    case 'zone': if (e.zn === game.myZone) {
+      game.fx.zoneStart(e);
       if (e.k === 'ballista') { const at = new THREE.Vector3(e.x, 0, e.z); setTimeout(() => { if (!game.fx.zones?.has(e.zid) || game.myZone !== e.zn) return; game.fx.dustBurst(at, 0.6); game.snd.play('thunk', at, { gain: 0.6, rate: 0.9 }); game.snd.play('rubble', at, { gain: 0.3, rate: 1.2 }); }, 350); }
       else if (e.k === 'gas' && !e.kid) game.snd.play('poison', e, { gain: 0.8, rate: 0.65 }); else if (e.k === 'glacial') game.snd.play('icecrack', e, { gain: 0.35, rate: 0.8 }); } break;   // (24 Nov 2026) the gas billowing out; the ground freezing over under a sprung trap   // a Ballista gem's turret dropping in (effects.js ballista): dust and a thud as it lands
     case 'zoneend': game.fx.zoneEnd(e.zid); break;
