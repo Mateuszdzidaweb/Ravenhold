@@ -406,12 +406,16 @@ function arena() {
 }
 // ---- the run
 const doneQ = () => Object.keys(p.quests).length;
+// Deeds (shared/deeds.js) are not played for: they fill up, or not, as the bot plays everything else.
+// Nor does it gather for the armoury: that takes about as many kills as all of Act 1.
+const MISSIONS = ACT1.filter(id => !QUESTS[id].deed && id !== 'armoury');
+const deedsDone = () => ACT1.filter(id => QUESTS[id].deed && p.quests[id]);
 const want = id => { const Q = QUESTS[id]; return (SIDE || Q.main) && Q.level <= p.level + (Q.main ? 0 : 0); };
 spend(); levelRecord(); let current = null, qt0 = 0, qd0 = 0;
 try {
   for (let guard = 0; guard < 4000; guard++) {
     waitAlive();
-    const states = ACT1.map(id => [id, questState(p, id)]);
+    const states = MISSIONS.map(id => [id, questState(p, id)]);
     if (!states.some(([id, s]) => s !== 'done' && (QUESTS[id].main || SIDE))) break;
     // hand in, then go on with one under way (the main story's first), then take one on offer
     const ready = states.find(([id, s]) => s === 'ready');
@@ -431,7 +435,7 @@ try {
       if (questState(p, id) !== 'offer') { stats.quests.push({ id, main: !!Q.main, title: Q.title, qL: Q.level, start: +(sim.time / 60).toFixed(1), Lstart: p.level, d0: stats.deaths }); say(`TAKES ${id} (${Q.title}, L${Q.level})`); } else { stats.stuck.push(`${id}: could not be accepted`); break; }
       continue; }
     // nothing to do at his level: the story waits on a level. Fight in the wilds near the next mission's giver until he has it
-    const next = ACT1.find(id => questState(p, id) !== 'done' && (QUESTS[id].main || SIDE));
+    const next = MISSIONS.find(id => questState(p, id) !== 'done' && (QUESTS[id].main || SIDE));
     const need = QUESTS[next].level; say(`GRIND to L${need} for ${next}`); const g0 = sim.time, lv = p.level;
     const N = QUEST_NPCS[QUESTS[next].from] || { x: 60, z: 4 };
     hunt(null, () => p.level >= need, { limit: 4 * 3600, near: N });
@@ -442,7 +446,7 @@ try {
 // ---- report
 const avg = (a, k) => a.length ? a.reduce((s, x) => s + x[k], 0) / a.length : 0;
 const F = stats.fights, band = (arr, lo, hi) => arr.filter(f => f.L >= lo && f.L <= hi);
-const summary = { build: `${CLS}:${EL}`, side: SIDE, minutes: +(sim.time / 60).toFixed(1), level: p.level, xpToNext: `${p.xp}/${xpNeed(p.level)}`, quests: doneQ(), deaths: stats.deaths, kills: stats.kills, gold: p.gold, goldSpent: stats.goldSpent, potsDrunk: stats.potsDrunk, potsBought: stats.potsBought, gearBought: stats.gearBought,
+const summary = { build: `${CLS}:${EL}`, side: SIDE, minutes: +(sim.time / 60).toFixed(1), level: p.level, xpToNext: `${p.xp}/${xpNeed(p.level)}`, quests: doneQ(), deeds: deedsDone(), record: p.record, deaths: stats.deaths, kills: stats.kills, gold: p.gold, goldSpent: stats.goldSpent, potsDrunk: stats.potsDrunk, potsBought: stats.potsBought, gearBought: stats.gearBought,
   fightsByBand: [[1, 5], [6, 10], [11, 15], [16, 25]].map(([lo, hi]) => ({ band: `${lo}-${hi}`, ...Object.fromEntries(['normal', 'elite', 'boss'].map(k => { const a = band(F[k], lo, hi); return [k, a.length ? { n: a.length, t: +avg(a, 't').toFixed(1), lost: +avg(a, 'lost').toFixed(2), deaths: a.filter(f => f.died).length } : null]; })) })),
   junked: stats.junked || 0, forged: stats.forged || 0, forgeUps: Object.fromEntries(SLOTS.filter(sl => p.equip[sl]).map(sl => [sl, upOf(p.equip[sl])])), gearSeen: stats.gearSeen || 0, gearLvlGap: stats.gearSeen ? +(stats.gearLvl / stats.gearSeen).toFixed(1) : 0, lootSkip: stats.lootSkip || 0, ignored: stats.ignored || 0, xp: stats.xp, notes: stats.notes || [], stuck: stats.stuck, grind: stats.grind || [], error: stats.error || null };
 const out = { summary, levels: stats.levels, quests: stats.quests, bosses: F.boss, elites: F.elite.filter(f => f.died || f.lost > 0.8), deathsAt: stats.log.filter(l => /DIED/.test(l)), equipped: Object.fromEntries(Object.entries(p.equip).filter(([, it]) => it).map(([s, it]) => [s, `${it.name} (ilvl ${it.lvl}, r${it.rarity})`])), skills: p.skills, log: stats.log };

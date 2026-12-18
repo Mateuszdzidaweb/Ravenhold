@@ -30,13 +30,14 @@ import { VENDORS, STASH, REGIONS, DAY as DAYC, dayLight } from '../shared/world.
 import { contractText } from '../shared/bounty.js';
 import { roadPath } from '../shared/roads.js';
 import { ACTIVE, CLASSES, ELEMENTS, aimOf } from '../shared/skills.js';
-import { QUESTS, ACT1, MAIN, QUEST_NPCS, questState, stepOf, stepGoal, npcQuests, questRewardItem, nextMain } from '../shared/quests.js';
+import { QUESTS, ACT1, MAIN, SIDE, QUEST_NPCS, questState, stepOf, stepGoal, npcQuests, questRewardItem, nextMain } from '../shared/quests.js';
 import { WAYSTONES, litWays, wayById } from '../shared/waystones.js';
 import { RARITY, MATS, STONES, AFFIXES, TIER_COL } from '../shared/items.js';
 import { createGameUI, icon } from './ui/game-ui.js';
 import { createPartyUI, createPlayerBar } from './ui/social.js';
 import { createWorldMap, zoneArt, zoneArtReady } from './ui/world-map.js';
 import { createQuestJournal, rewardHtml, objectivesHtml } from './ui/quest-journal.js';
+import { armsProgressText, createArmsDesk } from './ui/armoury.js';
 import { createLanding, touchChar } from './ui/landing.js';
 import { createEscMenu } from './ui/esc-menu.js';
 import { onKeysChange, skillKeysSummary, slotForKey, slotKeyLabel } from './ui/key-bindings.js';
@@ -152,7 +153,7 @@ const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&
 // ------------------------------------------------------------------ start screen (src/ui/landing.js builds the pages; this keeps the in-game help text)
 const LOOK_COLORS = FAN ? ['#8a1a1a', '#2a2a7a', '#2f4a2a', '#d8c890'] : THEME.id === 'dark' ? ['#4a1a16', '#23303e', '#2e3428', '#2a2228'] : ['#7a1f1f', '#1f3a6a', '#2f4a2a', '#3a2a3e'];
 if (FAN) { document.querySelector('.help').innerHTML = 'LMB move / attack · hold to walk · <b>1</b> arcane bolt · <b>2</b> elixir · RMB bolt · <b>N</b> night · <b>Enter</b> chat · wheel zoom'; const sl = $('slot-pistol'); sl.title = 'Arcane Bolt — 25 mana, 11 m, 6 s cooldown'; sl.querySelector('svg').outerHTML = '<svg viewBox="0 0 48 48"><defs><radialGradient id="ab"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#b9a2ff"/><stop offset="1" stop-color="#3a1a8a" stop-opacity="0"/></radialGradient></defs><circle cx="28" cy="20" r="14" fill="url(#ab)"/><path d="M6 42 L24 24" stroke="#b9a2ff" stroke-width="3" stroke-linecap="round" opacity=".8"/><path d="M10 44 L22 30" stroke="#8a6aff" stroke-width="2" opacity=".6"/></svg>'; $('slot-potion').title = 'Healing Elixir — +45 life, 14 s cooldown'; }
-if (DARK_UI) document.querySelector('.help').innerHTML = '<b>LMB</b> move / attack · hold to walk · <b>RMB</b> and <b data-keys="skills"></b> skills · <b data-keys="q"></b> / <b data-keys="e"></b> potions · <b>Space</b> roll · <b>T</b> town portal · <b>I</b> character · <b>K</b> skills · <b>P</b> passives · <b>O</b> PvP · <b>H</b> help · <b>Enter</b> chat · wheel zoom · hold the <b>wheel</b> and drag to turn and tilt the camera outdoors (double-click it to reset) · <b>Shift+F</b> effects';
+if (DARK_UI) document.querySelector('.help').innerHTML = '<b>LMB</b> move / attack · hold to walk · <b>RMB</b> and <b data-keys="skills"></b> skills · <b data-keys="q"></b> / <b data-keys="e"></b> potions · <b>Space</b> roll · <b>T</b> town portal · <b>I</b> character · <b>K</b> skills · <b>P</b> passives · <b>L</b> leaderboard · <b>O</b> PvP · <b>H</b> help · <b>Enter</b> chat · wheel zoom · hold the <b>wheel</b> and drag to turn and tilt the camera outdoors (double-click it to reset) · <b>Shift+F</b> effects';
 function showKeysInHelp() {
   for (const element of document.querySelectorAll('.help [data-keys]')) {
     const { keys } = element.dataset;
@@ -593,6 +594,7 @@ function tut(k) {
 // what the tracker asks you to do: kill and collect steps are written as results in the quest data
 // ("Cave Bear slain", "Wolf Pelts gathered"), so turn them into the task; other steps already are one
 function trackerTask(step) {
+  if (step.type === 'kill' && !step.kinds) return 'Kill monsters';
   if (step.type === 'kill') return 'Kill ' + step.text.replace(/\s+slain\b/i, '');
   if (step.type === 'loot') return 'Collect ' + step.text.replace(/\s+(gathered|taken|collected)\b/i, '');
   return step.text;
@@ -616,20 +618,40 @@ function questRows(m, all = false) {
     rows.push({ title: DG.name, task: D.ph === 'clear' ? (cave ? 'Kill all the monsters in the cave' : 'Kill every creature here') : D.ph === 'boss' ? `Defeat ${boss}` : `${DG.key === 'cave' ? 'The cave' : DG.name} is cleared`, count: D.ph === 'clear' ? `${D.k}/${D.n}` : D.ph === 'boss' ? '' : '✓', hint: D.ph === 'boss' ? 'He waits in the deepest chamber.' : D.ph === 'clear' ? '' : `Take the treasure, then step into the golden portal where he fell (or leave by the ${cave ? 'cave mouth' : 'way you came in'}).`, done: D.ph === 'done' }); }
   const tq = getTracked();
   // (15 Dec 2026) the tracked quest first, then the main story's mission, then the side missions; between story missions, where the story goes next
-  const order = [...ACT1.filter(id => QUESTS[id].main), ...ACT1.filter(id => !QUESTS[id].main)];
+  const order = [...MAIN, ...SIDE.filter(id => !QUESTS[id].deed)];
   let mainRow = false;
   for (const id of tq && ACT1.includes(tq) ? [tq, ...order.filter(x => x !== tq)] : order) {
     const Q = QUESTS[id], st = questState(m, id); if (st !== 'active' && st !== 'ready') continue; if (Q.main) mainRow = true;
+    if (Q.deed) {
+      rows.push(deedRow(m, id, true));
+      continue;
+    }
     if (st === 'ready') { rows.push({ title: Q.title, task: `Return to ${npcName(Q.to)}`, count: '✓', done: true, pin: id === tq, main: !!Q.main }); continue; }
     const step = stepOf(m, id), n = m.qstate[id].n, goal = stepGoal(step);
     const counted = goal > 1 || step.type === 'kill' || step.type === 'loot';
-    rows.push({ title: Q.title, task: trackerTask(step), count: counted ? `${Math.min(n, goal)}/${goal}` : '', hint: step.hint || '', pin: id === tq, main: !!Q.main });
+    const hint = step.type === 'arms' ? armsProgressText(m) : step.hint || '';
+    rows.push({ title: Q.title, task: trackerTask(step), count: counted ? `${Math.min(n, goal)}/${goal}` : '', hint, pin: id === tq, main: !!Q.main });
   }
   { const nm = !mainRow && nextMain(m), Q = nm && QUESTS[nm];
     if (Q && !Q.auto) { const st = questState(m, nm), prev = MAIN[MAIN.indexOf(nm) - 1];
       rows.unshift({ title: Q.title, task: st === 'offer' ? `Speak with ${npcName(Q.from)}` : `Reach level ${Q.level} to go on with the story`, hint: (prev && m.quests?.[prev] && QUESTS[prev].next) || '', main: true }); } }
   for (const c of m.bounty?.taken || []) rows.push({ title: 'Contract: ' + c.title, task: c.done ? 'Fulfilled: claim it at the Bounty Board' : contractText(c), count: c.done ? '✓' : c.t === 'hunt' ? '' : `${c.got || 0}/${c.n}`, done: !!c.done });   // the bounty board's contracts (26 Nov 2026)
-  return all ? rows : rows.slice(0, 4);
+  const deeds = SIDE.filter(id => QUESTS[id].deed && id !== tq && questState(m, id) === 'active');
+  if (all) return [...rows, ...deeds.map(id => deedRow(m, id, false))];
+  return [...rows, ...deedsToShow(m, deeds).map(id => deedRow(m, id, false))].slice(0, 4);
+}
+// The tracker has room for two deeds, the ones nearest to done, and for none beside a dungeon's own objectives.
+function deedsToShow(m, deeds) {
+  if (m.dg) return [];
+  const shareDone = id => m.qstate[id].n / stepGoal(stepOf(m, id));
+  return [...deeds].sort((a, b) => shareDone(b) - shareDone(a)).slice(0, 2);
+}
+// a deed's row (shared/deeds.js): its number, without the hint, as several can be under way at once
+function deedRow(m, id, isTracked) {
+  const step = stepOf(m, id);
+  const goal = stepGoal(step);
+  const count = Math.min(m.qstate[id].n, goal);
+  return { title: QUESTS[id].title, task: trackerTask(step), count: `${count}/${goal}`, pin: isTracked, main: false };
 }
 function renderQuest() {
   $('quest').innerHTML = questRows(meQ()).map(q => `${q.title ? `<div class="qt${q.pin ? ' pin' : ''}${q.main === false ? ' side' : ''}">${q.title}</div>` : ''}<div class="qo ${q.done ? 'done' : ''}"><span>${q.task}</span>${q.count ? `<b class="qn">${q.count}</b>` : ''}</div>${q.hint ? `<div class="qh">${q.hint}</div>` : ''}`).join('<div class="qsep"></div>');
@@ -658,10 +680,17 @@ addEventListener('rh-names', e => { SHOW_NAMES.all = e.detail === 'all'; });
   } }
 ui.settingsEl?.append(createKeySettings());
 // the Esc menu (Dark fantasy): Resume, Settings, Back to dashboard, Log out (src/ui/esc-menu.js)
-const escMenu = DARK_UI ? createEscMenu({ settingsEl: ui.settingsEl, onLeave: to => landing.leaveGame(to) }) : null;
+const escMenu = DARK_UI ? createEscMenu({ settingsEl: ui.settingsEl, onLeaderboard: () => ui.toggle('standings'), onLeave: to => landing.leaveGame(to) }) : null;
 const journal0 = createQuestJournal({ player: () => meQ(), potionIcon: icon, onShowMap: () => worldMap.open(), tracked: getTracked, onTrack: setTracked });
 const journal = { ...journal0, open: id => { journal0.open(id); tut('journal'); }, toggle: () => { journal0.toggle(); if (journal0.isOpen()) tut('journal'); } };   // opening it counts for the tutorial
 let dialogNpc = null;
+// handing gear over for "An Empty Armoury": a part of the dialogue box (src/ui/armoury.js)
+const armsDesk = createArmsDesk({
+  getPlayer: meQ,
+  send: message => net.send(message),
+  tip: { show: (item, event) => ui.showItemTip(item, event, 'reward'), move: event => ui.placeTip(event), hide: () => ui.hideTip() },
+  onComplete: () => openDialog(dialogNpc),
+});
 $('dlgX').onclick = () => { $('dialog').classList.remove('open'); dialogNpc = null; voice?.stop(); };   // its × (18 Nov 2026), like Farewell or Esc
 // what someone says depends on what they have for you: a reward to hand over, something to tell you, work to offer, or small talk
 function openDialog(n) {
@@ -672,11 +701,14 @@ function openDialog(n) {
   const lines = (list, last, extra) => { let i = 0; const step = () => i < list.length - 1 ? show(list[i++], [['Continue', step]]) : show(list[i], last, extra); step(); };
   if (!top) return show(N.idle, [['Farewell', close]]);
   const Q = QUESTS[top.id];
+  const arms = npcQuests(m, n.id).find(q => q.kind === 'arms');
+  const handOverArms = () => { show(QUESTS[arms.id].active, [['Farewell', close]]); $('dlgExtra').append(armsDesk.open()); };
+  if (top.kind === 'arms') return handOverArms();
   // a story mission's turn-in ends with where the story goes next (15 Dec 2026, Q.next)
   if (top.kind === 'turnin') lines(Q.turnIn, [['Claim reward', () => { net.send({ t: 'quest', id: top.id }); close(); }]], rewardHtml(top.id, m, icon) + (Q.main && Q.next ? `<p class="dlg-next"><b>Next in the story:</b> ${esc(Q.next)}</p>` : ''));
   else if (top.kind === 'talk') lines(stepOf(m, top.id).say, [['Continue', () => { net.send({ t: 'talk', npc: n.id }); close(); }]]);
   // before you accept: what the quest asks of you, and what it pays
-  else if (top.kind === 'offer') lines(Q.offer, [['Accept', () => { net.send({ t: 'questaccept', id: top.id }); close(); }], ['Not now', close]], `<div class="dlg-q"><div class="dlg-qt">${Q.title} <small>level ${Q.level}</small></div>${objectivesHtml(top.id)}${rewardHtml(top.id, m, icon)}</div>`);
+  else if (top.kind === 'offer') lines(Q.offer, [['Accept', () => { net.send({ t: 'questaccept', id: top.id }); close(); }], ...(arms ? [['Hand over arms', handOverArms]] : []), ['Not now', close]], `<div class="dlg-q"><div class="dlg-qt">${Q.title} <small>level ${Q.level}</small></div>${objectivesHtml(top.id)}${rewardHtml(top.id, m, icon)}</div>`);
   else { const step = stepOf(m, top.id), goal = stepGoal(step); show(Q.active + (goal > 1 ? ` (${Math.min(m.qstate[top.id].n, goal)}/${goal})` : ''), [['Farewell', close]], '', Q.active); }   // spoken without the count
 }
 // story text found in the world (an inscription, a journal page, a letter), read in the dialogue box like a page
@@ -733,6 +765,7 @@ function onServerMsg(m) {
     const inn = m.dir === 'in'; if (inn) { lastWhisper = { id: m.id, name: m.name }; snd.ui('click', { gain: 0.5, rate: 1.9 }); }
     log(`<b class="wh">[${inn ? 'From' : 'To'} ${esc(m.name)}]</b> ${esc(m.text)}`, 'chat whisper'); }
   else if (m.t === 'wnote') notice(m.msg);
+  else if (m.t === 'ranks') ui.setRanking(m);
   else if (m.t === 'market') ui.setMarket(m);   // the market board's view (server/market.js)
   else if (m.t === 'mnote') { notice(m.msg); log(esc(m.msg), m.bad ? 'sys' : 'loot'); if (m.buy || m.sold) snd.ui('coins', { gain: 0.7, rate: m.sold ? 1.4 : 1.2 }); else if (m.bad) snd.ui('deny', { gain: 0.6 }); }
   else if (m.t === 'ping') { if (m.id !== myId) { addPing(m.x, m.z, myZone, m.name, false); snd.ui('click', { gain: 0.5, rate: 2.2 }); } }   // a party member's ping (server/parties.js)
@@ -769,7 +802,7 @@ function onSnap(s) {
   if (s.me?.treeReset && !toast.treeNote) { toast.treeNote = 1; toast('The passive tree was rebuilt<br><small style="font-size:18px">every passive point is back: press P to spend them</small>', 6000); log('The passive tree was rebuilt: <b class="gold">all your passive points are back</b> to spend on the new tree (P).', 'quest'); }   // (a save from an older tree; once a session)
   if (s.me?.treq) { partyUI.invite(s.me.treq, 'trade'); snd.ui('click', { gain: 0.6, rate: 1.2 }); }   // "X would like to trade with you"
   if (s.me) { ui.update(s.me); if (s.me.flags) syncWays(ui.state.me); if (s.me.full && s.me.level) { if (s.me.level !== myLevel && myKey) touchChar(myKey, { level: s.me.level }); myLevel = s.me.level; } }
-  if (s.me?.full) { renderQuest(); syncGather(); journal.render(); } // after ui.update, so it reads the new quest state
+  if (s.me?.full) { renderQuest(); syncGather(); journal.render(); armsDesk.refresh(); } // after ui.update, so it reads the new quest state
   syncLoot(s.loot || []); if (s.chests) syncChests(s.chests);
   if (s.dp != null) { dayP = s.dp; dayAt = performance.now(); }
   const wo = s.me?.dg?.ho; townPortals.sync(wo ? [...(s.tps || []), [myId, 'The way out', myZone, wo[0], wo[1], 0, 1]] : s.tps, myZone, myId); lastTps = s.tps || [];   // after a dungeon's boss: its gold way out
@@ -899,7 +932,7 @@ function groundUnderMouse() { ray.setFromCamera(mouse, camera); const g = new TH
 let night = 0, nightT = 0;
 document.addEventListener('click', e => { if (e.target.closest?.('button, .slot, .it, .hbm, .wm-f')) snd.ui('click'); }, true);
 addEventListener('keydown', e => {
-  if (!e.repeat && 'ikcpjmIKCPJM'.includes(e.key) && e.key.length === 1 && net && document.activeElement?.tagName !== 'INPUT') snd.ui('page');
+  if (!e.repeat && 'ikcpjmlIKCPJML'.includes(e.key) && e.key.length === 1 && net && document.activeElement?.tagName !== 'INPUT') snd.ui('page');
   const chat = $('chatin');
   if (document.activeElement === chat) {
     if (e.key === 'Enter') { const t = chat.value.trim(), to = chatUI.target(), pc = /^\/p(?:arty)?\s+(.+)/i.exec(t), wc = /^\/(?:w|whisper|msg|tell)\s+(.+)/i.exec(t), rc = /^\/r(?:eply)?\s+(.+)/i.exec(t);
@@ -927,6 +960,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'i' || e.key === 'I' || e.key === 'c' || e.key === 'C') ui.toggle('inv');
   else if (e.key === 'k' || e.key === 'K') ui.toggle('skills');
   else if (e.key === 'p' || e.key === 'P') ui.toggle('passives');
+  else if (e.key === 'l' || e.key === 'L') ui.toggle('standings');
   else if (e.key === 'g' || e.key === 'G') ui.toggle('social');   // parties, friends, channels
   else if (e.key === 't' || e.key === 'T') townPortalKey();
   else if ((e.key === 'f' || e.key === 'F') && !e.shiftKey) net?.send({ t: 'interact' });   // F: use what's beside you (a brazier in Frostfang Glacier)
@@ -1206,7 +1240,7 @@ function frame(now = performance.now()) {
   for (const q of questNpcs) {
     const vis = myZone === 'town'; q.el.style.display = vis ? 'block' : 'none';
     if (vis) { const [sx, sy] = toScreen(new THREE.Vector3(q.n.x, 2.15, q.n.z)); q.el.style.left = sx + 'px'; q.el.style.top = sy + 'px'; }
-    const nq = npcQuests(meQ(), q.n.id); q.has = nq.some(x => x.kind !== 'active'); q.offer = nq.some(x => x.kind === 'offer'); const beamOn = q.has; q.beam.visible = beamOn; q.ring.visible = beamOn; q.ring.rotation.y = time;
+    const nq = npcQuests(meQ(), q.n.id); q.has = nq.some(x => x.kind === 'arms' ? armsDesk.carriesPieces() : x.kind !== 'active'); q.offer = nq.some(x => x.kind === 'offer'); const beamOn = q.has; q.beam.visible = beamOn; q.ring.visible = beamOn; q.ring.rotation.y = time;
     if (false) {}
     if (talkTo === q.n && me && Math.hypot(me.x - q.n.x, me.z - q.n.z) < 2.2) { talkTo = null; q.c.root.rotation.y = Math.atan2(me.x - q.n.x, me.z - q.n.z); openDialog(q.n); ents.get(myId)?.c.play?.('talk'); }   // he talks with his hands (the archer model)
   }

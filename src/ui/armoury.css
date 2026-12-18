@@ -1,0 +1,91 @@
+/* Handing arms over to the town's armoury, inside the conversation window (armoury.js). */
+#dialog:has(.arms) { width: min(640px, calc(92 * var(--vw))); }
+
+/* 390px: the rest of the conversation window, and the bar it stands on */
+.arms-scroll {
+  max-height: calc(100 * var(--vh) - 390px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #5a4a32 #0a0907;
+}
+@media (max-height: 760px) {
+  .arms-type img { display: none; }
+}
+
+.arms-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 12px 0 6px;
+  color: #a99c82;
+  font: 700 12px 'Cinzel', serif;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+.arms-title b { margin-left: auto; color: #e8d29a; font-size: 13px; }
+.arms-title small {
+  color: #a99c82;
+  font: italic 14px 'Alegreya Sans', sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.arms-types { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.arms-type {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  background: #17130e;
+  border: 1px solid #3e3326;
+  border-radius: 5px;
+  text-align: center;
+}
+.arms-type img { width: 34px; height: 34px; object-fit: contain; }
+.arms-type span { color: #cfc4ac; font-size: 13px; line-height: 1.15; }
+.arms-type b { margin-top: auto; color: #f0e4c8; font-size: 15px; }
+.arms-type.full { border-color: #55703a; }
+.arms-type.full b { color: #9ccf6a; }
+
+.arms-cells {
+  display: flex;
+  padding: 2px;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.arms-cell {
+  width: 46px;
+  height: 46px;
+  padding: 3px;
+  background: radial-gradient(circle, #2a2016, #0c0a08 70%);
+  border: 1px solid #3e3326;
+  border-radius: 4px;
+  opacity: 0.45;
+  cursor: pointer;
+}
+.arms-cell img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.arms-cell.r1 { border-color: #8a7420; }
+.arms-cell:hover { opacity: 0.8; }
+.arms-cell.on { opacity: 1; box-shadow: 0 0 0 2px #d9b25a; }
+
+/* the line in an item's tooltip, and the bonus for good among a quest's rewards */
+.tip .tarms { margin-top: 4px; color: #9ccf6a; }
+.qr-lasting { color: #9ccf6a; }
+.qr-lasting i { background: radial-gradient(circle at 35% 35%, #e0ffc0, #5a9a3a); box-shadow: 0 0 0 1px #14260a; }
+
+.arms-none { margin: 14px 0 0; color: #a99c82; font-style: italic; text-align: center; }
+
+.arms-buttons { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
+.arms-buttons button {
+  padding: 7px 18px;
+  background: linear-gradient(#2a2117, #15100b);
+  border: 1px solid #5a4a34;
+  border-radius: 4px;
+  color: #d9c08a;
+  font: 700 14px 'Cinzel', serif;
+  cursor: pointer;
+}
+.arms-buttons button:hover:not(:disabled) { border-color: #c8a25a; color: #fff2d0; }
+.arms-buttons .arms-give { border-color: #a8874e; color: #f4dfa4; }
+.arms-buttons button:disabled { opacity: 0.5; cursor: default; }

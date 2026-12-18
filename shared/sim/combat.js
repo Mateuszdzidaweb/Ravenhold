@@ -6,6 +6,7 @@ import { LEGENDARIES, OURO, greyMul, isGear, rollLoot } from '../items.js';
 import { walkable } from '../path.js';
 import { ACTIVE, MASTERY, POINT_RANKS, STAMINA, SWARM, TALENT, WAYS, aimOf, armourDR, rankReq, rankTier, skillMult, skillRadius } from '../skills.js';
 import { bookDrops } from '../books.js';
+import { addToRecord, recordKill } from '../records.js';
 import { RIFT } from '../rift.js';
 import { PARTY } from './party.js';
 import { SUNDER, CONCUSSION, AFTERSHOCK, CHARGE_W } from '../gems.js';   // the warrior's gems (26 Nov 2026)
@@ -407,7 +408,11 @@ export class CombatPart {
       if (f0?.frz > 0 && t.kind !== 'player' && !(by?.G?.[src]?.shatter)) this.events.push({ e: 'icebreak', id: t.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2) });   // killed frozen: the body breaks like ice (9 Dec 2026)
       if (t.fx) this.onDeathFx(t); t.fx = null;
       if (t.kind === 'escort') return this.escortDied(t);
-      if (t.kind === 'player') { t.deadT = 4; t.hotHp = t.hotMp = null; t.target = null; t.skill = null; t.roll = null; t.leap = null; for (const e of this.ents.values()) if (e.aggro === t.id) e.aggro = null; }
+      if (t.kind === 'player') {
+        addToRecord(t, 'deaths');
+        t.deadT = 4; t.hotHp = t.hotMp = null; t.target = null; t.skill = null; t.roll = null; t.leap = null;
+        for (const e of this.ents.values()) if (e.aggro === t.id) e.aggro = null;
+      }
       else {
         t.respawnT = t.def.respawn || RESPAWN; t.aggro = null; if (t.dg) this.dgKill(t);
         if (by?.kind === 'escort') by = this.ents.get(by.owner); // whoever you escort fights for you
@@ -417,9 +422,11 @@ export class CombatPart {
           if (src === 'execute' && by.cds) { by.cds.execute = 0; const H = by.G?.execute?.headsmanMp; if (H) by.mp = Math.min(by.maxMp, by.mp + H); this.events.push({ e: 'fx', id: by.id, k: 'reset', s: 'execute' }); }   // Execute (the warrior): a kill with it ends its cooldown (a Headsman gem: and gives mana back)
           this.miasma(by, t);   // a Miasma gem's Gas Arrow: a death in the cloud makes another cloud
           this.reactKill(by, t, src, f0);   // the reaction gems: a frozen kill shatters (Shatter), a burning one passes its burn on (Wildfire)
-          by.kills++; this.partyKill(by, t);   // the experience (shared with party members near: shared/sim/party.js)
-          this.qEvent(by, 'kill', { kind: t.kind }); this.qEvent(by, 'loot', { kind: t.kind, zone: t.zone, x: t.x, z: t.z }); if (by.kind === 'player') this.bountyKill(by, t);   // (bounty: the board's contracts)
-          if (t.def.stone) { this.events.push({ e: 'stonebreak', id: t.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2) }); if (by?.kind === 'player') this.qEvent(by, 'stone', { dk: t.dg ? this.dungeons.get(t.dg)?.key : null }); }
+          recordKill(by, t);
+          this.partyKill(by, t);   // the experience (shared with party members near: shared/sim/party.js)
+          this.questKill(by, t);
+          this.bountyKill(by, t);
+          if (t.def.stone) this.stoneBroken(by, t);
           // personal loot (15 Dec 2026, the user): what drops is for one player only (`own`, shared/sim/items.js dropLoot): only
           // they see it and can take it. In a party, each member near (the experience's rule, PARTY.share) has their own roll:
           // a boss or guardian (whose life grows with the party) gives every one of them its full loot; anything else gives
@@ -430,6 +437,7 @@ export class CombatPart {
             const drops = t.def.noLoot ? [] : t.def.stone ? this.stoneLoot(q, t) : t.def.boss ? this.bossLoot(q, t) : t.def.mini ? this.miniLoot(q, t) : rollLoot(t.level, { elite: !!t.def.elite, mf: q.S.mf, gf: q.S.gf, cls: q.cls, plvl: q.kind === 'player' ? q.level : 0, dry: q.dry || 0 });
             if (q.kind === 'player' && !t.def.noLoot) drops.push(...bookDrops(t.def.stone ? 'stone' : t.def.boss ? 'boss' : t.def.mini ? 'mini' : t.def.elite ? 'elite' : 'creature', q));   // skill books (shared/books.js)
             if (q.kind === 'player') { for (const d of drops) this.retier(q, d.item); if (!t.def.noLoot && greyMul(q.level, t.level) >= 1) q.dry = drops.some(d => isGear(d.item)) ? 0 : (q.dry || 0) + 1; }   // (grey kills don't count: GREY)   // potions in their size; kills since their last piece of gear (items.js DRY)
+            drops.push(...this.armouryLoot(q, t));
             drops.forEach((d, i) => { const a = i * 2.1 + Math.random() + (q === by ? 0 : 1); this.dropLoot(t.zone, t.x + Math.cos(a) * 0.9, t.z + Math.sin(a) * 0.9, { ...d, own: q.id }); }); }
           if (t.def.stone && !t.dg) this.stoneDue.push(this.time + rnd(RIFT.respawn[0], RIFT.respawn[1]));   // another Rift Stone turns up somewhere else (once, however many rolled)
         }

@@ -2,7 +2,7 @@
 // straight from shared/quests.js, so the page always matches the game.
 import { writeFileSync } from 'node:fs';
 import { QUESTS, ACT1, QUEST_NPCS, CHAPTERS, WORLD_LORE } from '../shared/quests.js';
-import { objective, rewardParts, typesOf, TUTORIAL, npc, ACT_STORY, levelSpan } from './quest-text.mjs';
+import { objective, rewardParts, typesOf, lastingRewards, TUTORIAL, npc, ACT_STORY, levelSpan } from './quest-text.mjs';
 
 const out = process.argv[2] || new URL('../docs/act1-quests.html', import.meta.url).pathname;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -28,7 +28,7 @@ const chapters = Object.entries(CHAPTERS).map(([c, title]) => {
   <p class="blurb">${esc(blurb)}</p>
   <div class="cols">
     <div><h4>Objectives</h4><ol>${Q.steps.map(s => `<li>${esc(objective(s))}${s.hint && TUTORIAL.concat('reach').includes(s.type) ? `<span class="hint">${esc(s.hint)}</span>` : ''}</li>`).join('')}</ol></div>
-    <div><h4>Rewards</h4><ul class="rw"><li><b>${R.gold}</b> gold</li><li><b>${R.xp}</b> experience</li>${R.items.map(r => `<li>${reward(r)}</li>`).join('')}</ul></div>
+    <div><h4>Rewards</h4><ul class="rw">${R.gold ? `<li><b>${R.gold}</b> gold</li>` : ''}<li><b>${R.xp}</b> experience</li>${lastingRewards(R).map(bonus => `<li>${bonus}</li>`).join('')}${R.items.map(r => `<li>${reward(r)}</li>`).join('')}</ul></div>
   </div>
   <footer>${types.map(t => `<span class="tag t-${t.toLowerCase()}">${t}</span>`).join('')}</footer>
 </article>`;

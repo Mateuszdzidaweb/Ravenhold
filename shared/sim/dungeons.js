@@ -6,6 +6,7 @@ import { GATE_HINT, gateCovers } from '../glacier.js';
 import { LEGENDARIES, STONE_DROP, dropLevel, genItem, genPotion, greyMf, greyMul, stoneDrops } from '../items.js';
 import { gemDrops } from '../gems.js';
 import { cellCenter, lineOfSight, toCell, walkable } from '../path.js';
+import { addToRecord } from '../records.js';
 import { RIFT } from '../rift.js';
 import { AGENT_RADIUS, CELL, DECOR, ENEMY_SPAWNS, PORTALS, ZONES } from '../world.js';
 import { ARROW, BOSS_LEG_CHANCE, CANDLE, COLOSSUS, ENEMY, FIRST_CLEAR_XP, PILLAR_REGROW, RIME, dist, rnd } from './common.js';
@@ -95,12 +96,22 @@ export class DungeonsPart {
   // the last one wakes the boss; in Frostfang Glacier ('gates') you open the way with objectives instead, and kills only count
   dgKill(t) {
     const D = this.dungeons.get(t.dg); if (!D) return;
-    if (t.def.boss) { D.phase = 'done'; this.dgTell(D, { e: 'dgclear', name: t.name }); this.dgEach(D, q => { this.firstClear(D, t, q); this.qEvent(q, 'dungeon', { ev: 'boss', dk: D.key }); }); this.openWayOut(D, t); return; }
+    if (t.def.boss) return this.dungeonCleared(D, t);
     if (t.mini && D.ob) this.miniDown(D, t);
     if (t.minion) return;   // the creatures a boss calls don't count
     D.killed++;
     const DG = DUNGEONS[D.key];
     if ((DG.rule || 'clear') === 'clear' && D.killed >= D.total && D.phase === 'clear' && DG.boss) { D.phase = 'boss'; this.wakeBoss(D, true); }
+  }
+  dungeonCleared(D, boss) {
+    D.phase = 'done';
+    this.dgTell(D, { e: 'dgclear', name: boss.name });
+    this.dgEach(D, player => {
+      this.firstClear(D, boss, player);
+      addToRecord(player, 'dungeons');
+      this.qEvent(player, 'dungeon', { ev: 'boss', dk: D.key, justCleared: true });
+    });
+    this.openWayOut(D, boss);
   }
   gateHint(p, any = false) {   // walking up against a closed gate (or clicking past it) says what opens it, at most every 8 s
     const D = p.dg && this.dungeons.get(p.dg); if (!D?.ob || p.zone !== D.zone || p.hintAt > this.time) return;
@@ -124,6 +135,12 @@ export class DungeonsPart {
   }
   // ---- Rift Stones (shared/rift.js). A stone is a creature that never moves or fights; its waves are ordinary creatures
   // of the kinds that live nearby, marked `temp` (they never come back, and fade if left alone)
+  stoneBroken(player, stone) {
+    const dungeon = stone.dg ? this.dungeons.get(stone.dg)?.key : null;
+    this.events.push({ e: 'stonebreak', id: stone.id, x: +stone.x.toFixed(2), z: +stone.z.toFixed(2) });
+    addToRecord(player, 'stones');
+    this.qEvent(player, 'stone', { dk: dungeon });
+  }
   placeStone(zone, D = null) {
     const g = this.grids[zone]; if (!g) return;
     const others = [...this.ents.values()].filter(e => e.def?.stone && e.zone === zone && e.hp > 0), chests = [...this.chests.values()].filter(c => c.zone === zone);

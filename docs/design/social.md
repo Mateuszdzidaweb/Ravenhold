@@ -118,6 +118,17 @@ The user: "trade… it will open a window which will be in half and those 2 play
   - **The simulation alone** (`$P/tradesim.mjs`, 18 checks): the swap and the gold; Accept refused just after a change, and a change taking acceptances back; an item gone from the bag dropping out of the offer; gold capped; a full bag refusing; walking apart, leaving and potions.
   - **Two players in the test browser** (`$P/trui.mjs`, 13 checks): the bar at the top; the request; both windows; right-click and drag into the offer, plus gold; a potion refused; both accepting; items and gold swapped; Cancel closing it for both. No script errors.
 
+## The leaderboard and your statistics (18 Dec 2026; `server/leaderboard.js`, `src/ui/standings.js`)
+One window, on L or from the Esc menu, with two tabs.
+
+- **Leaderboard:** every character on this server, by level, then by experience into the level, then the older character first. Each row: rank, name, class, path, level, and a green dot for who is playing now. The first 100 are listed; your own row is lit, or stands under the list when you are further down.
+- **Path** (`mainPaths` in `shared/skills.js`): the elements or ways you have mastered (two picks), the one picked most first; before any mastery, your first pick; "None yet" below level 2.
+- **My statistics:** monsters killed, elites, bosses, deaths; chests opened, Rift Stones destroyed, dungeons completed; quests completed, bounties fulfilled, time played. Counted on the server (`shared/records.js`) and saved with the character. Kills, quests, bounties and time reach back to the character's start. The rest was not counted before, so older characters start at 0, except that dungeons start from their Frostfang clears.
+- **In a party** your statistics count the kills you land yourself; a cleared dungeon counts for everyone in it.
+- **What it costs:** the list is read at most every 30 s for the whole server, and one player gets at most one answer every 2 s. With 50,000 characters the list takes 2 ms and one player's own place 1 ms, both from the index alone. A level shows up after the next autosave (15 s) and the next reading.
+- **Never sent:** save keys, their hashes, account names.
+- **Checked:** `npm run check:leaderboard` (order, ties, places past 100, privacy, caching, paths, an older database) and two players in the test browser.
+
 ## Class teamwork (15 Dec 2026)
 The user chose it from the list of ideas: a reason to bring a mix of classes. Nothing changes for a player on their own. The numbers are in `TEAM`, `shared/sim/party.js`.
 - **War Cry rallies the party (warrior):**

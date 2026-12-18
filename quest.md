@@ -4,7 +4,7 @@
 
 You come ashore on the last ship into Ravenhold, a harbour town at the edge of a war. Wolves hold the road past the gate, raiders under Warlord Brannoc tax the carts in blood, black Rift Stones split the earth and spill creatures, and a sickness spreads through the wild. The town gives you a dead merchant's house and a reason to stay. As you push east you learn that someone in the harbour sells the caravans to Brannoc, that the Rift Stones run in a line to the ice under Frostfang Ridge, and that the Pale King, whose crown was broken there a hundred years ago, is not dead. The act ends in the glacier, and with the raven back over the harbour.
 
-**52 quests** · levels 1–19 · 17,190 gold · 17,000 experience · 97 item rewards
+**63 quests** · levels 1–19 · 25,410 gold · 13,960 experience · 114 item rewards
 
 ## All quests
 
@@ -20,52 +20,63 @@ You come ashore on the last ship into Ravenhold, a harbour town at the edge of a
 | 8 | [The Drowned Raven](#8-the-drowned-raven) | I. Landfall | 3 | Harbourmaster Wend | Side mission (Ravenhold), Story, Explore |
 | 9 | [Father's Strongboxes](#9-fathers-strongboxes) | I. Landfall | 4 | Jory | Side mission (Ravenhold), Story, Treasure, Explore |
 | 10 | [Old Fenn's Last Run](#10-old-fenns-last-run) | I. Landfall | 5 | Old Fenn | Side mission (Ravenhold), Escort |
-| 11 | [Goblins in the Barn](#11-goblins-in-the-barn) | II. The Southern Fields | 4 | Abel Haldane | Main story, Hunt, Tutorial |
-| 12 | [Ash and Bells](#12-ash-and-bells) | II. The Southern Fields | 5 | Abel Haldane | Main story, Hunt, Search, Rift, Tutorial |
-| 13 | [Stones That Bleed](#13-stones-that-bleed) | II. The Southern Fields | 6 | Orla Venn | Main story, Story, Rift, Explore |
-| 14 | [Pelts for Hesk](#14-pelts-for-hesk) | II. The Southern Fields | 5 | Hesk the Tanner | Side mission (Ravenhold), Loot |
-| 15 | [The Ninth Banner](#15-the-ninth-banner) | II. The Southern Fields | 6 | Brother Aldous | Side mission (Ravenhold), Story, Explore, Search |
-| 16 | [The White Leader](#16-the-white-leader) | II. The Southern Fields | 7 | Captain Edda Hale | Side mission (Ravenhold), Hunt |
-| 17 | [The Bear in the Barley](#17-the-bear-in-the-barley) | II. The Southern Fields | 5 | Marta Haldane | Side mission (Haldane Farm), Hunt |
-| 18 | [The Drowned Calf](#18-the-drowned-calf) | II. The Southern Fields | 6 | Marta Haldane | Side mission (Haldane Farm), Hunt, Search |
-| 19 | [The Stolen Millstone](#19-the-stolen-millstone) | II. The Southern Fields | 7 | Marta Haldane | Side mission (Haldane Farm), Loot |
-| 20 | [Old Nan's Nets](#20-old-nans-nets) | II. The Southern Fields | 4 | Old Nan | Side mission (Stillmere), Loot |
-| 21 | [Something in the Mere](#21-something-in-the-mere) | II. The Southern Fields | 6 | Old Nan | Side mission (Stillmere), Hunt |
-| 22 | [What the Mere Gave Back](#22-what-the-mere-gave-back) | II. The Southern Fields | 7 | Old Nan | Side mission (Stillmere), Story, Search |
-| 23 | [The Drowned Cargo](#23-the-drowned-cargo) | III. The Old Road | 7 | Sergeant Pell | Main story, Hunt, Search, Tutorial |
-| 24 | [Whose Mark?](#24-whose-mark) | III. The Old Road | 8 | Sergeant Pell | Main story, Story |
-| 25 | [The Woodcutter's Warning](#25-the-woodcutters-warning) | III. The Old Road | 8 | Gerrit the Woodcutter | Main story, Hunt, Explore |
-| 26 | [Into the Hollow Deep](#26-into-the-hollow-deep) | III. The Old Road | 9 | Gerrit the Woodcutter | Main story, Explore, Dungeon, Rift, Tutorial |
-| 27 | [The Clerk's Ledger](#27-the-clerks-ledger) | III. The Old Road | 10 | Captain Edda Hale | Main story, Search, Story |
-| 28 | [Sickness in the Hollow](#28-sickness-in-the-hollow) | III. The Old Road | 9 | Brother Aldous | Side mission (Ravenhold), Loot |
-| 29 | [Moonwort for the Sick](#29-moonwort-for-the-sick) | III. The Old Road | 10 | Brother Aldous | Side mission (Ravenhold), Search |
-| 30 | [What the Hollow Remembers](#30-what-the-hollow-remembers) | III. The Old Road | 10 | Hesk the Tanner | Side mission (Ravenhold), Story, Explore, Search |
-| 31 | [Wyrd Work](#31-wyrd-work) | III. The Old Road | 8 | Bram | Side mission (Ravenhold), Tutorial |
-| 32 | [Stones Across the Wilds](#32-stones-across-the-wilds) | III. The Old Road | 11 | Orla Venn | Side mission (Ravenhold), Story, Rift, Explore |
-| 33 | [Bears in the Bracken](#33-bears-in-the-bracken) | III. The Old Road | 7 | Gerrit the Woodcutter | Side mission (The Wolfwood), Hunt |
-| 34 | [The Clawed Trees](#34-the-clawed-trees) | III. The Old Road | 8 | Gerrit the Woodcutter | Side mission (The Wolfwood), Explore, Hunt |
-| 35 | [Timber for the Post](#35-timber-for-the-post) | III. The Old Road | 9 | Gerrit the Woodcutter | Side mission (The Wolfwood), Search |
-| 36 | [Orders in Blood](#36-orders-in-blood) | III. The Old Road | 8 | Sergeant Pell | Side mission (The Watch Post), Loot |
-| 37 | [The Missing Patrol](#37-the-missing-patrol) | III. The Old Road | 10 | Sergeant Pell | Side mission (The Watch Post), Search, Hunt |
-| 38 | [Tamsin's Brother](#38-tamsins-brother) | IV. Brannoc | 11 | Tamsin Reed | Main story, Search, Hunt |
-| 39 | [The Battle of the Ridge](#39-the-battle-of-the-ridge) | IV. Brannoc | 12 | Brother Aldous | Main story, Explore, Hunt, Search |
-| 40 | [Eyes on the Warcamp](#40-eyes-on-the-warcamp) | IV. Brannoc | 13 | Tamsin Reed | Main story, Escort, Treasure |
-| 41 | [Wil's Last Letter](#41-wils-last-letter) | IV. Brannoc | 14 | Tamsin Reed | Main story, Hunt, Search |
-| 42 | [Brannoc's End](#42-brannocs-end) | IV. Brannoc | 15 | Captain Edda Hale | Main story, Hunt, Search, Story |
-| 43 | [White Fangs](#43-white-fangs) | IV. Brannoc | 11 | Tamsin Reed | Side mission (Ravenhold), Hunt |
-| 44 | [The Burnt Wood](#44-the-burnt-wood) | IV. Brannoc | 12 | Captain Edda Hale | Side mission (Ravenhold), Hunt |
-| 45 | [Raider Iron](#45-raider-iron) | IV. Brannoc | 13 | Captain Edda Hale | Side mission (Ravenhold), Loot, Story |
-| 46 | [The Stormhide](#46-the-stormhide) | IV. Brannoc | 14 | Tamsin Reed | Side mission (Ravenhold), Hunt |
-| 47 | [The Stolen Carts](#47-the-stolen-carts) | IV. Brannoc | 15 | Jory | Side mission (Ravenhold), Story, Treasure, Explore |
-| 48 | [The Last Warden](#48-the-last-warden) | V. The Frozen Host | 16 | The Hooded Sentinel | Main story, Explore, Search, Tutorial |
-| 49 | [Graves That Breathe](#49-graves-that-breathe) | V. The Frozen Host | 16 | The Hooded Sentinel | Main story, Hunt, Search |
-| 50 | [Fire Against the Ice](#50-fire-against-the-ice) | V. The Frozen Host | 17 | Orla Venn | Main story, Rift, Hunt, Tutorial |
-| 51 | [The Frozen Host](#51-the-frozen-host) | V. The Frozen Host | 18 | Captain Edda Hale | Main story, Dungeon |
-| 52 | [The Raven Returns](#52-the-raven-returns) | V. The Frozen Host | 19 | Harbourmaster Wend | Main story, Story, Explore |
+| 11 | [Fewer Teeth](#11-fewer-teeth) | I. Landfall | 3 | starts by itself | Side mission, Hunt |
+| 12 | [Goblins in the Barn](#12-goblins-in-the-barn) | II. The Southern Fields | 4 | Abel Haldane | Main story, Hunt, Tutorial |
+| 13 | [Ash and Bells](#13-ash-and-bells) | II. The Southern Fields | 5 | Abel Haldane | Main story, Hunt, Search, Rift, Tutorial |
+| 14 | [Stones That Bleed](#14-stones-that-bleed) | II. The Southern Fields | 6 | Orla Venn | Main story, Story, Rift, Explore |
+| 15 | [Pelts for Hesk](#15-pelts-for-hesk) | II. The Southern Fields | 5 | Hesk the Tanner | Side mission (Ravenhold), Loot |
+| 16 | [The Ninth Banner](#16-the-ninth-banner) | II. The Southern Fields | 6 | Brother Aldous | Side mission (Ravenhold), Story, Explore, Search |
+| 17 | [The White Leader](#17-the-white-leader) | II. The Southern Fields | 7 | Captain Edda Hale | Side mission (Ravenhold), Hunt |
+| 18 | [An Empty Armoury](#18-an-empty-armoury) | II. The Southern Fields | 5 | Captain Edda Hale | Side mission (Ravenhold), Supply |
+| 19 | [The Bear in the Barley](#19-the-bear-in-the-barley) | II. The Southern Fields | 5 | Marta Haldane | Side mission (Haldane Farm), Hunt |
+| 20 | [The Drowned Calf](#20-the-drowned-calf) | II. The Southern Fields | 6 | Marta Haldane | Side mission (Haldane Farm), Hunt, Search |
+| 21 | [The Stolen Millstone](#21-the-stolen-millstone) | II. The Southern Fields | 7 | Marta Haldane | Side mission (Haldane Farm), Loot |
+| 22 | [Old Nan's Nets](#22-old-nans-nets) | II. The Southern Fields | 4 | Old Nan | Side mission (Stillmere), Loot |
+| 23 | [Something in the Mere](#23-something-in-the-mere) | II. The Southern Fields | 6 | Old Nan | Side mission (Stillmere), Hunt |
+| 24 | [What the Mere Gave Back](#24-what-the-mere-gave-back) | II. The Southern Fields | 7 | Old Nan | Side mission (Stillmere), Story, Search |
+| 25 | [Finders, Keepers](#25-finders-keepers) | II. The Southern Fields | 5 | starts by itself | Side mission, Treasure |
+| 26 | [The Drowned Cargo](#26-the-drowned-cargo) | III. The Old Road | 7 | Sergeant Pell | Main story, Hunt, Search, Tutorial |
+| 27 | [Whose Mark?](#27-whose-mark) | III. The Old Road | 8 | Sergeant Pell | Main story, Story |
+| 28 | [The Woodcutter's Warning](#28-the-woodcutters-warning) | III. The Old Road | 8 | Gerrit the Woodcutter | Main story, Hunt, Explore |
+| 29 | [Into the Hollow Deep](#29-into-the-hollow-deep) | III. The Old Road | 9 | Gerrit the Woodcutter | Main story, Explore, Dungeon, Rift, Tutorial |
+| 30 | [The Clerk's Ledger](#30-the-clerks-ledger) | III. The Old Road | 10 | Captain Edda Hale | Main story, Search, Story |
+| 31 | [Sickness in the Hollow](#31-sickness-in-the-hollow) | III. The Old Road | 9 | Brother Aldous | Side mission (Ravenhold), Loot |
+| 32 | [Moonwort for the Sick](#32-moonwort-for-the-sick) | III. The Old Road | 10 | Brother Aldous | Side mission (Ravenhold), Search |
+| 33 | [What the Hollow Remembers](#33-what-the-hollow-remembers) | III. The Old Road | 10 | Hesk the Tanner | Side mission (Ravenhold), Story, Explore, Search |
+| 34 | [Wyrd Work](#34-wyrd-work) | III. The Old Road | 8 | Bram | Side mission (Ravenhold), Tutorial |
+| 35 | [Stones Across the Wilds](#35-stones-across-the-wilds) | III. The Old Road | 11 | Orla Venn | Side mission (Ravenhold), Story, Rift, Explore |
+| 36 | [Bears in the Bracken](#36-bears-in-the-bracken) | III. The Old Road | 7 | Gerrit the Woodcutter | Side mission (The Wolfwood), Hunt |
+| 37 | [The Clawed Trees](#37-the-clawed-trees) | III. The Old Road | 8 | Gerrit the Woodcutter | Side mission (The Wolfwood), Explore, Hunt |
+| 38 | [Timber for the Post](#38-timber-for-the-post) | III. The Old Road | 9 | Gerrit the Woodcutter | Side mission (The Wolfwood), Search |
+| 39 | [Orders in Blood](#39-orders-in-blood) | III. The Old Road | 8 | Sergeant Pell | Side mission (The Watch Post), Loot |
+| 40 | [The Missing Patrol](#40-the-missing-patrol) | III. The Old Road | 10 | Sergeant Pell | Side mission (The Watch Post), Search, Hunt |
+| 41 | [The Long Cull](#41-the-long-cull) | III. The Old Road | 8 | starts by itself | Side mission, Hunt |
+| 42 | [Dead Men's Savings](#42-dead-mens-savings) | III. The Old Road | 9 | starts by itself | Side mission, Treasure |
+| 43 | [Cracks in the Ground](#43-cracks-in-the-ground) | III. The Old Road | 7 | starts by itself | Side mission, Rift |
+| 44 | [Tamsin's Brother](#44-tamsins-brother) | IV. Brannoc | 11 | Tamsin Reed | Main story, Search, Hunt |
+| 45 | [The Battle of the Ridge](#45-the-battle-of-the-ridge) | IV. Brannoc | 12 | Brother Aldous | Main story, Explore, Hunt, Search |
+| 46 | [Eyes on the Warcamp](#46-eyes-on-the-warcamp) | IV. Brannoc | 13 | Tamsin Reed | Main story, Escort, Treasure |
+| 47 | [Wil's Last Letter](#47-wils-last-letter) | IV. Brannoc | 14 | Tamsin Reed | Main story, Hunt, Search |
+| 48 | [Brannoc's End](#48-brannocs-end) | IV. Brannoc | 15 | Captain Edda Hale | Main story, Hunt, Search, Story |
+| 49 | [White Fangs](#49-white-fangs) | IV. Brannoc | 11 | Tamsin Reed | Side mission (Ravenhold), Hunt |
+| 50 | [The Burnt Wood](#50-the-burnt-wood) | IV. Brannoc | 12 | Captain Edda Hale | Side mission (Ravenhold), Hunt |
+| 51 | [Raider Iron](#51-raider-iron) | IV. Brannoc | 13 | Captain Edda Hale | Side mission (Ravenhold), Loot, Story |
+| 52 | [The Stormhide](#52-the-stormhide) | IV. Brannoc | 14 | Tamsin Reed | Side mission (Ravenhold), Hunt |
+| 53 | [The Stolen Carts](#53-the-stolen-carts) | IV. Brannoc | 15 | Jory | Side mission (Ravenhold), Story, Treasure, Explore |
+| 54 | [Nothing Left to Howl](#54-nothing-left-to-howl) | IV. Brannoc | 13 | starts by itself | Side mission, Hunt |
+| 55 | [Every Lock in the Valley](#55-every-lock-in-the-valley) | IV. Brannoc | 14 | starts by itself | Side mission, Treasure |
+| 56 | [Breaker of Stones](#56-breaker-of-stones) | IV. Brannoc | 11 | starts by itself | Side mission, Rift |
+| 57 | [Back into the Dark](#57-back-into-the-dark) | IV. Brannoc | 11 | starts by itself | Side mission, Dungeon |
+| 58 | [The Last Warden](#58-the-last-warden) | V. The Frozen Host | 16 | The Hooded Sentinel | Main story, Explore, Search, Tutorial |
+| 59 | [Graves That Breathe](#59-graves-that-breathe) | V. The Frozen Host | 16 | The Hooded Sentinel | Main story, Hunt, Search |
+| 60 | [Fire Against the Ice](#60-fire-against-the-ice) | V. The Frozen Host | 17 | Orla Venn | Main story, Rift, Hunt, Tutorial |
+| 61 | [The Frozen Host](#61-the-frozen-host) | V. The Frozen Host | 18 | Captain Edda Hale | Main story, Dungeon |
+| 62 | [The Raven Returns](#62-the-raven-returns) | V. The Frozen Host | 19 | Harbourmaster Wend | Main story, Story, Explore |
+| 63 | [Silence the Rift](#63-silence-the-rift) | V. The Frozen Host | 16 | starts by itself | Side mission, Rift |
 
 ## Chapter I: Landfall
 
-Levels 1–5 · 10 quests
+Levels 1–5 · 11 quests
 
 ### 1. Landfall
 
@@ -124,7 +135,7 @@ Levels 1–5 · 10 quests
 
 1. Kill 6 × Grey Wolf, Black Wolf, Dire Wolf
 2. Drink a healing potion
-   *Press Q to drink one (E for mana). Your belt holds a few; the bar shows how many.*
+   *Press the key shown under the red bottle on your bar. Your belt holds a few; the bar shows how many.*
 3. Roll out of the way
    *Press Space to roll towards the pointer. Rolling spends stamina (the green bar).*
 4. Pick up what the wolves dropped
@@ -133,7 +144,7 @@ Levels 1–5 · 10 quests
 **Rewards**
 
 - 40 gold
-- 25 experience
+- 20 experience
 - Normal weapon for your class (item level 2)
 - Healing Potion × 3
 
@@ -155,7 +166,7 @@ Levels 1–5 · 10 quests
 **Rewards**
 
 - 30 gold
-- 25 experience
+- 15 experience
 - Normal Boots (item level 2)
 - Mana Potion × 3
 
@@ -178,7 +189,7 @@ Levels 1–5 · 10 quests
 **Rewards**
 
 - 85 gold
-- 40 experience
+- 30 experience
 - Normal Body armour (item level 3)
 - Normal Necklace (item level 3)
 
@@ -204,7 +215,7 @@ Levels 1–5 · 10 quests
 **Rewards**
 
 - 85 gold
-- 45 experience
+- 30 experience
 - 10 Iron Scrap
 - Normal belt (item level 3)
 - Healing Potion × 2
@@ -217,14 +228,14 @@ Levels 1–5 · 10 quests
 
 **Objectives**
 
-1. Open 2 chests in the wilds
+1. Open 2 chests
 2. Reach Haldane Farm (Haldane Farm)
    *South-east of the town, past the Southern Copse: a farmhouse, a barn and a windmill round a yard.*
 
 **Rewards**
 
 - 110 gold
-- 75 experience
+- 55 experience
 - Rare Gloves (item level 4)
 - Healing Potion × 2
 
@@ -245,7 +256,7 @@ Levels 1–5 · 10 quests
 **Rewards**
 
 - 85 gold
-- 45 experience
+- 30 experience
 - Rare Necklace (item level 4)
 
 ### 9. Father's Strongboxes
@@ -256,14 +267,14 @@ Levels 1–5 · 10 quests
 
 **Objectives**
 
-1. Open 3 chests in the wilds
+1. Open 3 chests
 2. Find his father's marker at the carters' camp (Davin's Marker)
    *The old carters' camp, just east of the gate, where the first wolves were.*
 
 **Rewards**
 
 - 110 gold
-- 70 experience
+- 45 experience
 - Rare Boots (item level 5)
 - Wyrdstone × 1 (crafting stone)
 
@@ -280,15 +291,31 @@ Levels 1–5 · 10 quests
 **Rewards**
 
 - 140 gold
-- 80 experience
+- 55 experience
 - Rare weapon for your class (item level 5)
 - Healing Potion × 3
 
+### 11. Fewer Teeth
+
+**Level 3** · Starts by itself · completes by itself · after *A Point to Spend* · Side mission, Hunt
+
+> Any creature counts, in the wilds and in dungeons.
+
+**Objectives**
+
+1. Kill 50 monsters
+
+**Rewards**
+
+- 125 gold
+- 20 experience
+- Rare Gloves (item level 4)
+
 ## Chapter II: The Southern Fields
 
-Levels 4–7 · 12 quests
+Levels 4–7 · 14 quests
 
-### 11. Goblins in the Barn
+### 12. Goblins in the Barn
 
 **Level 4** · From Abel Haldane · hand in to Abel Haldane · after *The Silent Farm* · Main story, Hunt, Tutorial
 
@@ -304,11 +331,11 @@ Levels 4–7 · 12 quests
 **Rewards**
 
 - 170 gold
-- 95 experience
+- 65 experience
 - Rare weapon for your class (item level 5)
 - Healing Potion × 2
 
-### 12. Ash and Bells
+### 13. Ash and Bells
 
 **Level 5** · From Abel Haldane · hand in to Orla Venn · after *Goblins in the Barn* · Main story, Hunt, Search, Rift, Tutorial
 
@@ -326,11 +353,11 @@ Levels 4–7 · 12 quests
 **Rewards**
 
 - 210 gold
-- 140 experience
+- 95 experience
 - Rare Helmet (item level 5)
 - Wyrdstone × 2 (crafting stone)
 
-### 13. Stones That Bleed
+### 14. Stones That Bleed
 
 **Level 6** · From Orla Venn · hand in to Sergeant Pell · after *Ash and Bells* · Main story, Story, Rift, Explore
 
@@ -346,11 +373,11 @@ Levels 4–7 · 12 quests
 **Rewards**
 
 - 170 gold
-- 150 experience
+- 105 experience
 - Rare Boots (item level 6)
 - Graftstone × 1 (crafting stone)
 
-### 14. Pelts for Hesk
+### 15. Pelts for Hesk
 
 **Level 5** · From Hesk the Tanner · hand in to Hesk the Tanner · after *Howls at the Gate* · Side mission (Ravenhold), Loot
 
@@ -363,10 +390,10 @@ Levels 4–7 · 12 quests
 **Rewards**
 
 - 70 gold
-- 70 experience
+- 50 experience
 - Rare Body armour (item level 5)
 
-### 15. The Ninth Banner
+### 16. The Ninth Banner
 
 **Level 6** · From Brother Aldous · hand in to Brother Aldous · after *Goblins in the Barn* · Side mission (Ravenhold), Story, Explore, Search
 
@@ -382,11 +409,11 @@ Levels 4–7 · 12 quests
 **Rewards**
 
 - 170 gold
-- 120 experience
+- 85 experience
 - Rare Gloves (item level 6)
 - Healing Potion × 2
 
-### 16. The White Leader
+### 17. The White Leader
 
 **Level 7** · From Captain Edda Hale · hand in to Captain Edda Hale · after *Goblins in the Barn* · Side mission (Ravenhold), Hunt
 
@@ -399,11 +426,26 @@ Levels 4–7 · 12 quests
 **Rewards**
 
 - 195 gold
-- 135 experience
+- 90 experience
 - Rare Gloves (item level 7)
 - Healing Potion × 3
 
-### 17. The Bear in the Barley
+### 18. An Empty Armoury
+
+**Level 5** · From Captain Edda Hale · hand in to Captain Edda Hale · after *Provisions* · Side mission (Ravenhold), Supply
+
+> You want to know what is in my armoury? Racks. Good oak racks, and nothing on them. What we had went down the old road with men who did not come back.
+
+**Objectives**
+
+1. Hand over 100 weapons and pieces of armour: 10 each of one-handed swords, two-handed swords, hammers, bows, crossbows; helmets, body armour, gloves, boots, shields
+
+**Rewards**
+
+- 960 experience
+- +5% Movement Speed, for good
+
+### 19. The Bear in the Barley
 
 **Level 5** · From Marta Haldane · hand in to Marta Haldane · after *Goblins in the Barn* · Side mission (Haldane Farm), Hunt
 
@@ -416,10 +458,10 @@ Levels 4–7 · 12 quests
 **Rewards**
 
 - 140 gold
-- 95 experience
+- 65 experience
 - Rare Helmet (item level 6)
 
-### 18. The Drowned Calf
+### 20. The Drowned Calf
 
 **Level 6** · From Marta Haldane · hand in to Marta Haldane · after *The Bear in the Barley* · Side mission (Haldane Farm), Hunt, Search
 
@@ -433,11 +475,11 @@ Levels 4–7 · 12 quests
 **Rewards**
 
 - 170 gold
-- 105 experience
+- 75 experience
 - Rare belt (item level 6)
 - Healing Potion × 2
 
-### 19. The Stolen Millstone
+### 21. The Stolen Millstone
 
 **Level 7** · From Marta Haldane · hand in to Abel Haldane · after *The Drowned Calf* · Side mission (Haldane Farm), Loot
 
@@ -450,11 +492,11 @@ Levels 4–7 · 12 quests
 **Rewards**
 
 - 195 gold
-- 135 experience
+- 90 experience
 - 20 Iron Scrap
 - Rare weapon for your class (item level 7)
 
-### 20. Old Nan's Nets
+### 22. Old Nan's Nets
 
 **Level 4** · From Old Nan · hand in to Old Nan · after *Howls at the Gate* · Side mission (Stillmere), Loot
 
@@ -467,11 +509,11 @@ Levels 4–7 · 12 quests
 **Rewards**
 
 - 110 gold
-- 60 experience
+- 40 experience
 - Rare Gloves (item level 4)
 - Healing Potion × 2
 
-### 21. Something in the Mere
+### 23. Something in the Mere
 
 **Level 6** · From Old Nan · hand in to Old Nan · after *Old Nan's Nets* · Side mission (Stillmere), Hunt
 
@@ -484,10 +526,10 @@ Levels 4–7 · 12 quests
 **Rewards**
 
 - 170 gold
-- 120 experience
+- 85 experience
 - Rare Necklace (item level 6)
 
-### 22. What the Mere Gave Back
+### 24. What the Mere Gave Back
 
 **Level 7** · From Old Nan · hand in to Old Nan · after *Something in the Mere* · Side mission (Stillmere), Story, Search
 
@@ -500,15 +542,31 @@ Levels 4–7 · 12 quests
 **Rewards**
 
 - 195 gold
-- 170 experience
+- 120 experience
 - Rare weapon for your class (item level 7)
 - Healing Potion × 2
 
+### 25. Finders, Keepers
+
+**Level 5** · Starts by itself · completes by itself · after *Provisions* · Side mission, Treasure
+
+> In the wilds and in dungeons. A closed chest near you shows on the minimap.
+
+**Objectives**
+
+1. Open 5 chests
+
+**Rewards**
+
+- 280 gold
+- 40 experience
+- Rare belt (item level 6)
+
 ## Chapter III: The Old Road
 
-Levels 7–11 · 15 quests
+Levels 7–11 · 18 quests
 
-### 23. The Drowned Cargo
+### 26. The Drowned Cargo
 
 **Level 7** · From Sergeant Pell · hand in to Sergeant Pell · after *Stones That Bleed* · Main story, Hunt, Search, Tutorial
 
@@ -524,11 +582,11 @@ Levels 7–11 · 15 quests
 **Rewards**
 
 - 295 gold
-- 210 experience
+- 145 experience
 - Rare Body armour (item level 7)
 - Healing Potion × 3
 
-### 24. Whose Mark?
+### 27. Whose Mark?
 
 **Level 8** · From Sergeant Pell · hand in to Gerrit the Woodcutter · after *The Drowned Cargo* · Main story, Story
 
@@ -543,11 +601,11 @@ Levels 7–11 · 15 quests
 **Rewards**
 
 - 225 gold
-- 210 experience
+- 145 experience
 - Rare Gloves (item level 8)
 - Mana Potion × 3
 
-### 25. The Woodcutter's Warning
+### 28. The Woodcutter's Warning
 
 **Level 8** · From Gerrit the Woodcutter · hand in to Gerrit the Woodcutter · after *Whose Mark?* · Main story, Hunt, Explore
 
@@ -563,11 +621,11 @@ Levels 7–11 · 15 quests
 **Rewards**
 
 - 335 gold
-- 280 experience
+- 195 experience
 - Rare Helmet (item level 8)
 - Healing Potion × 3
 
-### 26. Into the Hollow Deep
+### 29. Into the Hollow Deep
 
 **Level 9** · From Gerrit the Woodcutter · hand in to Orla Venn · after *The Woodcutter's Warning* · Main story, Explore, Dungeon, Rift, Tutorial
 
@@ -586,12 +644,12 @@ Levels 7–11 · 15 quests
 **Rewards**
 
 - 505 gold
-- 425 experience
+- 295 experience
 - Unique weapon for your class (item level 9)
 - Hollowstone × 1 (crafting stone)
 - Healing Potion × 3
 
-### 27. The Clerk's Ledger
+### 30. The Clerk's Ledger
 
 **Level 10** · From Captain Edda Hale · hand in to Ysolde Marr · after *Into the Hollow Deep* · Main story, Search, Story
 
@@ -606,11 +664,11 @@ Levels 7–11 · 15 quests
 **Rewards**
 
 - 420 gold
-- 370 experience
+- 255 experience
 - Rare weapon for your class (item level 10)
 - Sealstone × 1 (crafting stone)
 
-### 28. Sickness in the Hollow
+### 31. Sickness in the Hollow
 
 **Level 9** · From Brother Aldous · hand in to Brother Aldous · after *The Drowned Cargo* · Side mission (Ravenhold), Loot
 
@@ -623,11 +681,11 @@ Levels 7–11 · 15 quests
 **Rewards**
 
 - 250 gold
-- 170 experience
+- 115 experience
 - Rare Necklace (item level 9)
 - Healing Potion × 3
 
-### 29. Moonwort for the Sick
+### 32. Moonwort for the Sick
 
 **Level 10** · From Brother Aldous · hand in to Brother Aldous · after *Sickness in the Hollow* · Side mission (Ravenhold), Search
 
@@ -640,11 +698,11 @@ Levels 7–11 · 15 quests
 **Rewards**
 
 - 280 gold
-- 200 experience
+- 140 experience
 - Healing Potion × 5
 - Rare Helmet (item level 10)
 
-### 30. What the Hollow Remembers
+### 33. What the Hollow Remembers
 
 **Level 10** · From Hesk the Tanner · hand in to Hesk the Tanner · after *Sickness in the Hollow* and *The Ninth Banner* · Side mission (Ravenhold), Story, Explore, Search
 
@@ -659,11 +717,11 @@ Levels 7–11 · 15 quests
 **Rewards**
 
 - 280 gold
-- 305 experience
+- 210 experience
 - Rare Boots (item level 10)
 - Healing Potion × 3
 
-### 31. Wyrd Work
+### 34. Wyrd Work
 
 **Level 8** · From Bram · hand in to Bram · after *Provisions* · Side mission (Ravenhold), Tutorial
 
@@ -679,13 +737,13 @@ Levels 7–11 · 15 quests
 **Rewards**
 
 - 225 gold
-- 140 experience
+- 95 experience
 - 60 Iron Scrap
 - 2 Golden Stones
 - Wyrdstone × 2 (crafting stone)
 - Crownstone × 1 (crafting stone)
 
-### 32. Stones Across the Wilds
+### 35. Stones Across the Wilds
 
 **Level 11** · From Orla Venn · hand in to Orla Venn · after *Into the Hollow Deep* · Side mission (Ravenhold), Story, Rift, Explore
 
@@ -700,12 +758,12 @@ Levels 7–11 · 15 quests
 **Rewards**
 
 - 460 gold
-- 360 experience
+- 245 experience
 - Rare Necklace (item level 11)
 - Wyrdstone × 3 (crafting stone)
 - Graftstone × 1 (crafting stone)
 
-### 33. Bears in the Bracken
+### 36. Bears in the Bracken
 
 **Level 7** · From Gerrit the Woodcutter · hand in to Gerrit the Woodcutter · after *Whose Mark?* · Side mission (The Wolfwood), Hunt
 
@@ -718,10 +776,10 @@ Levels 7–11 · 15 quests
 **Rewards**
 
 - 195 gold
-- 135 experience
+- 90 experience
 - Rare Body armour (item level 7)
 
-### 34. The Clawed Trees
+### 37. The Clawed Trees
 
 **Level 8** · From Gerrit the Woodcutter · hand in to Gerrit the Woodcutter · after *Bears in the Bracken* · Side mission (The Wolfwood), Explore, Hunt
 
@@ -736,11 +794,11 @@ Levels 7–11 · 15 quests
 **Rewards**
 
 - 225 gold
-- 165 experience
+- 115 experience
 - Rare Boots (item level 8)
 - Healing Potion × 2
 
-### 35. Timber for the Post
+### 38. Timber for the Post
 
 **Level 9** · From Gerrit the Woodcutter · hand in to Sergeant Pell · after *The Clawed Trees* · Side mission (The Wolfwood), Search
 
@@ -753,11 +811,11 @@ Levels 7–11 · 15 quests
 **Rewards**
 
 - 250 gold
-- 200 experience
+- 135 experience
 - 30 Iron Scrap
 - Rare Helmet (item level 9)
 
-### 36. Orders in Blood
+### 39. Orders in Blood
 
 **Level 8** · From Sergeant Pell · hand in to Sergeant Pell · after *The Drowned Cargo* · Side mission (The Watch Post), Loot
 
@@ -770,11 +828,11 @@ Levels 7–11 · 15 quests
 **Rewards**
 
 - 225 gold
-- 140 experience
+- 95 experience
 - Rare Body armour (item level 8)
 - Mana Potion × 3
 
-### 37. The Missing Patrol
+### 40. The Missing Patrol
 
 **Level 10** · From Sergeant Pell · hand in to Sergeant Pell · after *Orders in Blood* · Side mission (The Watch Post), Search, Hunt
 
@@ -788,15 +846,66 @@ Levels 7–11 · 15 quests
 **Rewards**
 
 - 420 gold
-- 305 experience
+- 210 experience
 - Rare Gloves (item level 10)
 - Healing Potion × 3
 
+### 41. The Long Cull
+
+**Level 8** · Starts by itself · completes by itself · after *Fewer Teeth* · Side mission, Hunt
+
+> Any creature counts, in the wilds and in dungeons.
+
+**Objectives**
+
+1. Kill 150 monsters
+
+**Rewards**
+
+- 450 gold
+- 80 experience
+- Rare Ring (item level 9)
+- Graftstone × 1 (crafting stone)
+
+### 42. Dead Men's Savings
+
+**Level 9** · Starts by itself · completes by itself · after *Finders, Keepers* · Side mission, Treasure
+
+> In the wilds and in dungeons. A closed chest near you shows on the minimap.
+
+**Objectives**
+
+1. Open 10 chests
+
+**Rewards**
+
+- 755 gold
+- 100 experience
+- Rare Necklace (item level 10)
+- Hollowstone × 2 (crafting stone)
+
+### 43. Cracks in the Ground
+
+**Level 7** · Starts by itself · completes by itself · after *Stones That Bleed* · Side mission, Rift
+
+> In the wilds and in dungeons. A broken stone is replaced somewhere else a few minutes later.
+
+**Objectives**
+
+1. Break 3 Rift Stones
+
+**Rewards**
+
+- 295 gold
+- 65 experience
+- 40 Iron Scrap
+- Wyrdstone × 2 (crafting stone)
+
 ## Chapter IV: Brannoc
 
-Levels 11–15 · 10 quests
+Levels 11–15 · 14 quests
 
-### 38. Tamsin's Brother
+### 44. Tamsin's Brother
 
 **Level 11** · From Tamsin Reed · hand in to Tamsin Reed · after *The Clerk's Ledger* · Main story, Search, Hunt
 
@@ -810,11 +919,11 @@ Levels 11–15 · 10 quests
 **Rewards**
 
 - 460 gold
-- 475 experience
+- 330 experience
 - Rare Helmet (item level 11)
 - Healing Potion × 3
 
-### 39. The Battle of the Ridge
+### 45. The Battle of the Ridge
 
 **Level 12** · From Brother Aldous · hand in to Brother Aldous · after *Tamsin's Brother* · Main story, Explore, Hunt, Search
 
@@ -832,10 +941,10 @@ Levels 11–15 · 10 quests
 **Rewards**
 
 - 505 gold
-- 605 experience
+- 415 experience
 - Unique Necklace (item level 12)
 
-### 40. Eyes on the Warcamp
+### 46. Eyes on the Warcamp
 
 **Level 13** · From Tamsin Reed · hand in to Tamsin Reed · after *The Battle of the Ridge* · Main story, Escort, Treasure
 
@@ -849,11 +958,11 @@ Levels 11–15 · 10 quests
 **Rewards**
 
 - 545 gold
-- 590 experience
+- 410 experience
 - Rare weapon for your class (item level 13)
 - Mana Potion × 3
 
-### 41. Wil's Last Letter
+### 47. Wil's Last Letter
 
 **Level 14** · From Tamsin Reed · hand in to Tamsin Reed · after *Eyes on the Warcamp* · Main story, Hunt, Search
 
@@ -867,10 +976,10 @@ Levels 11–15 · 10 quests
 **Rewards**
 
 - 590 gold
-- 680 experience
+- 470 experience
 - Unique weapon for your class (item level 14)
 
-### 42. Brannoc's End
+### 48. Brannoc's End
 
 **Level 15** · From Captain Edda Hale · hand in to Harbourmaster Wend · after *Wil's Last Letter* · Main story, Hunt, Search, Story
 
@@ -886,11 +995,11 @@ Levels 11–15 · 10 quests
 **Rewards**
 
 - 840 gold
-- 990 experience
+- 685 experience
 - Unique weapon for your class (item level 15)
 - Healing Potion × 4
 
-### 43. White Fangs
+### 49. White Fangs
 
 **Level 11** · From Tamsin Reed · hand in to Tamsin Reed · after *Tamsin's Brother* · Side mission (Ravenhold), Hunt
 
@@ -903,11 +1012,11 @@ Levels 11–15 · 10 quests
 **Rewards**
 
 - 310 gold
-- 240 experience
+- 165 experience
 - Rare Boots (item level 11)
 - Healing Potion × 3
 
-### 44. The Burnt Wood
+### 50. The Burnt Wood
 
 **Level 12** · From Captain Edda Hale · hand in to Captain Edda Hale · after *Tamsin's Brother* · Side mission (Ravenhold), Hunt
 
@@ -920,10 +1029,10 @@ Levels 11–15 · 10 quests
 **Rewards**
 
 - 335 gold
-- 280 experience
+- 190 experience
 - Rare Gloves (item level 12)
 
-### 45. Raider Iron
+### 51. Raider Iron
 
 **Level 13** · From Captain Edda Hale · hand in to Captain Edda Hale · after *Eyes on the Warcamp* · Side mission (Ravenhold), Loot, Story
 
@@ -937,12 +1046,12 @@ Levels 11–15 · 10 quests
 **Rewards**
 
 - 365 gold
-- 430 experience
+- 295 experience
 - 60 Iron Scrap
 - Rare Body armour (item level 13)
 - Healing Potion × 4
 
-### 46. The Stormhide
+### 52. The Stormhide
 
 **Level 14** · From Tamsin Reed · hand in to Tamsin Reed · after *Eyes on the Warcamp* · Side mission (Ravenhold), Hunt
 
@@ -955,10 +1064,10 @@ Levels 11–15 · 10 quests
 **Rewards**
 
 - 390 gold
-- 435 experience
+- 300 experience
 - Unique Helmet (item level 14)
 
-### 47. The Stolen Carts
+### 53. The Stolen Carts
 
 **Level 15** · From Jory · hand in to Jory · after *Father's Strongboxes* and *Eyes on the Warcamp* · Side mission (Ravenhold), Story, Treasure, Explore
 
@@ -973,15 +1082,85 @@ Levels 11–15 · 10 quests
 **Rewards**
 
 - 630 gold
-- 705 experience
+- 490 experience
 - Unique belt (item level 15)
 - Healing Potion × 3
 
+### 54. Nothing Left to Howl
+
+**Level 13** · Starts by itself · completes by itself · after *The Long Cull* · Side mission, Hunt
+
+> Any creature counts, in the wilds and in dungeons.
+
+**Objectives**
+
+1. Kill 300 monsters
+
+**Rewards**
+
+- 1090 gold
+- 185 experience
+- Unique weapon for your class (item level 15)
+- Wyrdstone × 2 (crafting stone)
+
+### 55. Every Lock in the Valley
+
+**Level 14** · Starts by itself · completes by itself · after *Dead Men's Savings* · Side mission, Treasure
+
+> In the wilds and in dungeons. A closed chest near you shows on the minimap.
+
+**Objectives**
+
+1. Open 15 chests
+
+**Rewards**
+
+- 1960 gold
+- 215 experience
+- Unique Ring (item level 15)
+- Crownstone × 1 (crafting stone)
+
+### 56. Breaker of Stones
+
+**Level 11** · Starts by itself · completes by itself · after *Cracks in the Ground* · Side mission, Rift
+
+> In the wilds and in dungeons. A broken stone is replaced somewhere else a few minutes later.
+
+**Objectives**
+
+1. Break 6 Rift Stones
+
+**Rewards**
+
+- 770 gold
+- 135 experience
+- 60 Iron Scrap
+- 2 Golden Stones
+- Rare Helmet (item level 12)
+- Graftstone × 2 (crafting stone)
+
+### 57. Back into the Dark
+
+**Level 11** · Starts by itself · completes by itself · after *Into the Hollow Deep* · Side mission, Dungeon
+
+> Kill the boss of the Hollow Deep or Frostfang Glacier. Each time you go in, it fills up again.
+
+**Objectives**
+
+1. Clear 3 dungeons
+
+**Rewards**
+
+- 925 gold
+- 135 experience
+- Unique Boots (item level 12)
+- Crownstone × 1 (crafting stone)
+
 ## Chapter V: The Frozen Host
 
-Levels 16–19 · 5 quests
+Levels 16–19 · 6 quests
 
-### 48. The Last Warden
+### 58. The Last Warden
 
 **Level 16** · From The Hooded Sentinel · hand in to The Hooded Sentinel · after *Brannoc's End* · Main story, Explore, Search, Tutorial
 
@@ -998,11 +1177,11 @@ Levels 16–19 · 5 quests
 **Rewards**
 
 - 670 gold
-- 885 experience
+- 610 experience
 - Unique Body armour (item level 16)
 - Healing Potion × 4
 
-### 49. Graves That Breathe
+### 59. Graves That Breathe
 
 **Level 16** · From The Hooded Sentinel · hand in to The Hooded Sentinel · after *The Last Warden* · Main story, Hunt, Search
 
@@ -1017,11 +1196,11 @@ Levels 16–19 · 5 quests
 **Rewards**
 
 - 715 gold
-- 1090 experience
+- 755 experience
 - Unique Gloves (item level 17)
 - Sealstone × 1 (crafting stone)
 
-### 50. Fire Against the Ice
+### 60. Fire Against the Ice
 
 **Level 17** · From Orla Venn · hand in to Orla Venn · after *Graves That Breathe* · Main story, Rift, Hunt, Tutorial
 
@@ -1037,13 +1216,13 @@ Levels 16–19 · 5 quests
 **Rewards**
 
 - 715 gold
-- 1090 experience
+- 755 experience
 - 100 Iron Scrap
 - 3 Golden Stones
 - Unique Boots (item level 17)
 - Wyrdstone × 2 (crafting stone)
 
-### 51. The Frozen Host
+### 61. The Frozen Host
 
 **Level 18** · From Captain Edda Hale · hand in to Captain Edda Hale · after *Fire Against the Ice* · Main story, Dungeon
 
@@ -1059,12 +1238,12 @@ Levels 16–19 · 5 quests
 **Rewards**
 
 - 1260 gold
-- 1640 experience
+- 1130 experience
 - Unique weapon for your class (item level 18)
 - Unique Necklace (item level 18)
 - Healing Potion × 5
 
-### 52. The Raven Returns
+### 62. The Raven Returns
 
 **Level 19** · From Harbourmaster Wend · hand in to Harbourmaster Wend · after *The Frozen Host* · Main story, Story, Explore
 
@@ -1081,10 +1260,29 @@ Levels 16–19 · 5 quests
 **Rewards**
 
 - 1595 gold
-- 1380 experience
+- 950 experience
 - Unique Body armour (item level 19)
 - Crownstone × 1 (crafting stone)
 - Healing Potion × 5
+
+### 63. Silence the Rift
+
+**Level 16** · Starts by itself · completes by itself · after *Breaker of Stones* · Side mission, Rift
+
+> In the wilds and in dungeons. A broken stone is replaced somewhere else a few minutes later.
+
+**Objectives**
+
+1. Break 10 Rift Stones
+
+**Rewards**
+
+- 1570 gold
+- 275 experience
+- 100 Iron Scrap
+- 3 Golden Stones
+- Unique Necklace (item level 17)
+- Sealstone × 1 (crafting stone)
 
 ## The world of Ravenhold
 

@@ -5,7 +5,8 @@ import { MAX_SOCKETS, SOCKET_STACK, gemFam, gemFits, gemId, gemMods, isGem, migr
 import { CAVE, DUNGEONS, baseZone, dungeonOf } from '../dungeon.js';
 import { BELT, POTION_TIERS, SLOTS, STONE_STACK, beltCap, cleanStash, genItem, genPotion, potionTier, sellPrice, vendorStock } from '../items.js';
 import { cellCenter, nearestFree, toCell, walkable } from '../path.js';
-import { ACT1, QUESTS, QUEST_VERSION, questPassivePts } from '../quests.js';
+import { ACT1, QUESTS, QUEST_VERSION, lastingStats, questPassivePts } from '../quests.js';
+import { newRecord, restoreRecord } from '../records.js';
 import { WAY, WAYSTONES, litWays, wayById } from '../waystones.js';
 import { canAllocate, canRefund, refundCost, routeTo } from '../passive-tree.js';
 import { ACTIVE, CLASSES, MAX_RANK, PASSIVES, PATHS, PATH_LEVELS, POINT_RANKS, ROOT_SKILL, SKILL_RENAMES, SKILL_SAVE, canPickPath, computeStats, masteries, oldRank, rankRefund } from '../skills.js';
@@ -37,7 +38,7 @@ export class PlayersPart {
     const p = { id, kind: 'player', cls, name: (typeof name === 'string' && name.trim() ? name.trim() : 'Stranger').slice(0, 18), look: look | 0, zone: 'town',
       x: sp.x + rnd(-1.5, 1.5), z: sp.z + rnd(-1.5, 1.5), rot: 0, level: 1, xp: 0, gold: 50,
       path: [], state: 'idle', target: null, skill: null, skillPos: null, portal: null, pickup: null, atkCd: 0, repathT: 0,
-      lastHurt: -99, deadT: 0, hitQ: [], kills: 0, dry: 0, quests: {}, qstate: {}, flags: {}, qv: QUEST_VERSION, emberN: 0, oathN: 0, shroudT: 0, pilgrimT: 0,
+      lastHurt: -99, deadT: 0, hitQ: [], kills: 0, record: newRecord(), dry: 0, quests: {}, qstate: {}, flags: {}, qv: QUEST_VERSION, emberN: 0, oathN: 0, shroudT: 0, pilgrimT: 0,
       inv: new Array(INV_SIZE).fill(null), equip: Object.fromEntries(SLOTS.map(s => [s, null])),
       skills: {}, bar: { rmb: null, k1: null, k2: null, k3: null, k4: null, k5: null }, skillPts: 1, passives: new Set(['root']), passivePts: 0, attrPick: {}, paths: {}, mastery: [],
       cds: {}, buffs: [], roll: null, rollCd: 0, leap: null, pvp: false, potCd: 0, vendor: [], dirty: true,
@@ -61,6 +62,11 @@ export class PlayersPart {
     const P = p.play ||= { total: 0, days: {}, session: 0, last: 0 }, day = new Date(now).toISOString().slice(0, 10);
     P.total += add; P.session += add; P.days[day] = (P.days[day] || 0) + add;
     for (const d of Object.keys(P.days).sort().slice(0, -14)) delete P.days[d];
+  }
+  // the same up to this moment, without writing it down: the total itself only moves at a save
+  secondsPlayed(p) {
+    const sinceSave = Math.max(0, Math.min(3600, (Date.now() - p.playMark) / 1000));
+    return Math.round(p.play.total + sinceSave);
   }
   // ---- waystones (15 Dec 2026; shared/waystones.js): lit by walking up to one, then travelled between; you wake at the nearest
   wayTouch(p) {
@@ -107,7 +113,7 @@ export class PlayersPart {
   }
   serialize(p) {
     this.tally(p);
-    return { v: SAVE_VERSION, pos: this.placeOf(p), name: p.name, cls: p.cls, look: p.look, level: p.level, xp: Math.floor(p.xp), gold: p.gold, kills: p.kills, dry: p.dry || 0, play: p.play,
+    return { v: SAVE_VERSION, pos: this.placeOf(p), name: p.name, cls: p.cls, look: p.look, level: p.level, xp: Math.floor(p.xp), gold: p.gold, kills: p.kills, record: p.record, dry: p.dry || 0, play: p.play,
       quests: p.quests, qstate: p.qstate, flags: p.flags, qv: p.qv, inv: p.inv, equip: p.equip, skills: p.skills, skv: SKILL_SAVE, mem: p.mem || {}, bar: p.bar, skillPts: p.skillPts, sockets: p.sockets || {}, gems: p.gems || {},
       passives: [...p.passives], passivePts: p.passivePts, attrPick: p.attrPick || {}, paths: p.paths, tree: TREE_VERSION, vendor: p.vendor, clears: p.clears || {}, ptier: p.ptier, mats: p.mats, bounty: this.bountySave(p), savedAt: Date.now() };
   }
@@ -118,15 +124,17 @@ export class PlayersPart {
       p.play = { total: num(P.total, 0), days, session: 0, last: num(P.session, 0) || num(P.last, 0) }; }   // the session that just ended becomes "last"; a new one starts at 0
     if (s.quests && typeof s.quests === 'object') p.quests = { ...s.quests };
     if (s.clears && typeof s.clears === 'object') p.clears = Object.fromEntries(Object.entries(s.clears).filter(([k, v]) => DUNGEONS[k] && Number.isFinite(v)).map(([k, v]) => [k, num(v, 0)]));   // dungeons cleared (first-clear rewards)
+    p.record = restoreRecord(s.record, p.clears);
     // quests in progress: kills counted so far, for quests that exist and aren't done
     if (s.qstate && typeof s.qstate === 'object') for (const [k, st] of Object.entries(s.qstate)) if (QUESTS[k] && !p.quests[k] && st && typeof st === 'object')
       p.qstate[k] = { s: num(st.s, 0, 0, QUESTS[k].steps.length), n: num(st.n, 0), got: Array.isArray(st.got) ? st.got.filter(Number.isInteger) : [],
         ...(st.gave && typeof st.gave === 'object' && { gave: { scrap: num(st.gave.scrap, 0), gstone: num(st.gave.gstone, 0), at: Array.isArray(st.gave.at) ? st.gave.at.filter(Number.isInteger) : [] } }) };   // what its steps handed over (16 Dec 2026, a playtest of all seven builds: Sim.giveStep)
+    if (p.qstate.armoury) this.restoreArmoury(p, s.qstate.armoury);
     if (s.flags && typeof s.flags === 'object') p.flags = { home: !!s.flags.home, ways: Array.isArray(s.flags.ways) ? s.flags.ways.filter(w => wayById(w) && w !== 'town') : [] };
     // a character from before the questline was rebuilt (18 Nov 2026, QUEST_VERSION 2; again on 15 Dec 2026, version 3): they keep
     // their house and stash, and every quest below their level counts as done (main and side), so they pick the story up at
     // their own level. Quests under way start afresh (their steps changed).
-    if (s.qv !== QUEST_VERSION) { p.flags.home = true; p.quests = {}; p.qstate = {}; for (const id of ACT1) if (QUESTS[id].level < p.level) p.quests[id] = true; }
+    if (s.qv !== QUEST_VERSION) { p.flags.home = true; p.quests = {}; p.qstate = {}; for (const id of ACT1) if (QUESTS[id].level < p.level && !QUESTS[id].reward.stats) p.quests[id] = true; }   // (a lasting bonus is never given away)
     p.qv = QUEST_VERSION;
     // a waystone whose "light it" mission is done is lit (characters caught up past it never walked up to it)
     for (const id of ACT1) if (p.quests[id]) for (const st of QUESTS[id].steps) if (st.type === 'way' && !(p.flags.ways ||= []).includes(st.id)) p.flags.ways.push(st.id);
@@ -228,7 +236,7 @@ export class PlayersPart {
     this.recalc(p); p.dirty = true; this.events.push({ e: 'unpassive', id: p.id, cost });
   }
   recalc(p) { p.G = {}; for (const s in p.gems || {}) if (p.gems[s]?.some(Boolean)) p.G[s] = gemMods(p.gems[s], s);   // the skills' gems (shared/gems.js; s: a Cascade gem reads the skill)
-    p.S = computeStats(p); p.maxHp = p.S.maxHp; p.maxMp = p.S.maxMp; p.maxSt = p.S.maxSt; p.hp = Math.min(p.hp ?? p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp); p.st = Math.min(p.st ?? p.maxSt, p.maxSt); p.dirty = true; }
+    p.S = computeStats(p, lastingStats(p)); p.maxHp = p.S.maxHp; p.maxMp = p.S.maxMp; p.maxSt = p.S.maxSt; p.hp = Math.min(p.hp ?? p.maxHp, p.maxHp); p.mp = Math.min(p.mp ?? p.maxMp, p.maxMp); p.st = Math.min(p.st ?? p.maxSt, p.maxSt); p.dirty = true; }
   // potions go on the belt: at most BELT of each kind (any sizes together), more with a belt worn (beltCap). Returns true when all of it went in; 'part'
   // when only some did (the rest stays in `it`, which then holds what's left over); false when none did
   addToInv(p, it) {

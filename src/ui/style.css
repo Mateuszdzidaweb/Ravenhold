@@ -1830,6 +1830,7 @@ i.cs2-pots { display: flex; width: 23px; justify-content: center; }
 /* a × on every window (18 Nov 2026): the NPC dialogue box (Dark fantasy; other themes keep Farewell / Esc) and the Esc menu */
 .dlg-x { display: none; }
 .theme-dark .dlg-x { display: block; position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; padding: 0; background: linear-gradient(#211a12, #120e0a); border: 1px solid #a8874e; border-radius: 3px; color: #ecd6a0; font-size: 15px; line-height: 30px; cursor: pointer; }
+.theme-dark .dlg-text { padding: 0 30px; }   /* long lines ran under the close button */
 .theme-dark .dlg-x:hover { color: #fff2d0; border-color: #e0c070; }
 #escmenu .em-x { position: absolute; top: -4px; right: -4px; z-index: 4; width: 32px; height: 32px; padding: 0; background: linear-gradient(#211a12, #120e0a); border: 1px solid #a8874e; border-radius: 3px; color: #ecd6a0; font-size: 15px; line-height: 30px; cursor: pointer; }
 #escmenu .em-x:hover { color: #fff2d0; border-color: #e0c070; }

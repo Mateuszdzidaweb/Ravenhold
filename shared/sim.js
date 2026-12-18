@@ -21,6 +21,7 @@ import { ItemsPart } from './sim/items.js';
 import { CombatPart } from './sim/combat.js';
 import { QuestsPart } from './sim/quests.js';
 import { BountyPart } from './sim/bounty.js';
+import { ArmouryPart } from './sim/armoury.js';
 import { EnemySkillsPart } from './sim/enemy-skills.js';
 import { PartyPart } from './sim/party.js';
 import { TradePart } from './sim/trade.js';
@@ -77,6 +78,7 @@ export class Sim {
     if (m.t === 'questaccept') { const Q = own(QUESTS, m.id); if (Q && !Q.auto && questState(p, m.id) === 'offer' && nearNpc(Q.from)) this.startQuest(p, m.id); return; }
     if (m.t === 'quest') { const Q = own(QUESTS, m.id); if (Q && Q.to && questState(p, m.id) === 'ready' && nearNpc(Q.to)) this.completeQuest(p, m.id); return; }
     if (m.t === 'talk') { if (nearNpc(m.npc)) this.qEvent(p, 'talk', { npc: m.npc }); return; }
+    if (m.t === 'arms') { if (nearNpc(QUESTS.armoury.to)) this.handOverArms(p, m.uids); return; }
     if (m.t === 'bounty') { this.bountyOp(p, m); return; }   // the bounty board (26 Nov 2026; shared/sim/bounty.js): take, claim, drop
     // the controls tutorial (18 Nov 2026): the client says when you held to walk, zoomed, turned the camera, opened the map or journal
     if (m.t === 'tut') { if (['hold', 'zoom', 'turn', 'map', 'journal'].includes(m.k)) this.qEvent(p, 'tut', { k: m.k }); return; }
@@ -455,14 +457,14 @@ export class Sim {
     if (p.dirty) {
       p.dirty = false;
       Object.assign(me, { full: true, name: p.name, cls: p.cls, level: p.level, gold: p.gold, mats: p.mats, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts, sockets: p.sockets || {}, gems: p.gems || {},
-        passives: [...p.passives], passivePts: p.passivePts, attrPick: p.attrPick || {}, ...(p.treeReset && { treeReset: 1 }), paths: p.paths, stats: p.S, vendor: p.vendor, pvp: p.pvp, quests: p.quests, qstate: p.qstate, flags: p.flags, bounty, dawn: this.bountyDawnIn() });
+        passives: [...p.passives], passivePts: p.passivePts, attrPick: p.attrPick || {}, ...(p.treeReset && { treeReset: 1 }), paths: p.paths, stats: p.S, vendor: p.vendor, pvp: p.pvp, kills: p.kills, record: p.record, played: this.secondsPlayed(p), quests: p.quests, qstate: p.qstate, flags: p.flags, bounty, dawn: this.bountyDawnIn() });
     }
     return me;
   }
 }
 
 // the parts' methods onto the Sim (each part is a class only to hold its methods); a name in two places is an error
-for (const P of [CreaturesPart, DungeonsPart, PlayersPart, ItemsPart, CombatPart, QuestsPart, BountyPart, EnemySkillsPart, PartyPart, TradePart]) for (const k of Object.getOwnPropertyNames(P.prototype)) {
+for (const P of [CreaturesPart, DungeonsPart, PlayersPart, ItemsPart, CombatPart, QuestsPart, BountyPart, ArmouryPart, EnemySkillsPart, PartyPart, TradePart]) for (const k of Object.getOwnPropertyNames(P.prototype)) {
   if (k === 'constructor') continue;
   if (Object.prototype.hasOwnProperty.call(Sim.prototype, k)) throw new Error('Sim: ' + k + ' is defined twice');
   Object.defineProperty(Sim.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));

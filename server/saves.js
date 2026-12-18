@@ -1,7 +1,8 @@
 // Character saves (15 Dec 2026: in the database, server/db.js; before, data/saves/<hash>.json). The client keeps a
 // random secret key per character; the row is keyed by the key's hash, so the database never holds the keys.
-// The whole save is JSON; its name, class and level are columns too, to look players up.
+// The whole save is JSON; its name, class and level are columns too, to look players up, and so is what the leaderboard needs.
 import { keyHash } from './db.js';
+import { rankColumns } from './rank-columns.js';
 
 export function createSaveStore(db) {
   const pending = new Map();   // key hash → [account, char id] for a character not saved yet (its row comes with its first save)
@@ -17,9 +18,15 @@ export function createSaveStore(db) {
     save(key, data) {
       if (!valid(key) || !data) return;
       const now = Date.now(), h = keyHash(key), [acc, cid] = pending.get(h) || [null, null];
-      try { db.run(`INSERT INTO characters (key_hash, account, char_id, name, cls, level, data, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT (key_hash) DO UPDATE SET name = excluded.name, cls = excluded.cls, level = excluded.level, data = excluded.data, updated = excluded.updated`,
-        h, acc, cid, data.name || null, data.cls || null, data.level | 0, JSON.stringify(data), now, now); pending.delete(h); }
+      const { xp, path } = rankColumns(data);
+      try {
+        db.run(`INSERT INTO characters (key_hash, account, char_id, name, cls, level, xp, path, data, created, updated)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT (key_hash) DO UPDATE SET name = excluded.name, cls = excluded.cls, level = excluded.level,
+            xp = excluded.xp, path = excluded.path, data = excluded.data, updated = excluded.updated`,
+        h, acc, cid, data.name || null, data.cls || null, data.level | 0, xp, path, JSON.stringify(data), now, now);
+        pending.delete(h);
+      }
       catch (e) { console.error('save failed:', e.message); }
     },
     // the account a character belongs to (server/accounts.js addChar / removeChar)

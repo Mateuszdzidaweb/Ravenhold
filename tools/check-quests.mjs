@@ -7,6 +7,7 @@ import { Sim, TICK } from '../shared/sim.js';
 import { QUESTS, ACT1, QUEST_NPCS, questState, stepOf } from '../shared/quests.js';
 import { buildGrid, ENEMY_SPAWNS, PORTALS, VENDORS, regionAt } from '../shared/world.js';
 import { genItem, genStone } from '../shared/items.js';
+import { ARMS, WANTED_PER_TYPE } from '../shared/armoury.js';
 import { walkable, findPath } from '../shared/path.js';
 import { GLACIER } from '../shared/glacier.js';
 
@@ -21,7 +22,7 @@ for (const id of ACT1) for (const st of QUESTS[id].steps) {
 { const gh = buildGrid('home'); for (const id of ACT1) for (const st of QUESTS[id].steps) if (st.zone === 'home') for (const [x, z] of st.spots || []) if (!walkable(gh, x, z)) problems.push(`${id}: item spot ${x},${z} in the house is blocked`); }
 for (const W of WAYSTONES) if (!ok(W.x, W.z)) problems.push(`waystone ${W.id} unreachable`);
 for (const e of ENEMY_SPAWNS) if (!ok(e.x, e.z)) problems.push(`${e.kind} spawns somewhere unreachable (${e.x}, ${e.z})`);
-for (const id of ACT1) { const R = QUESTS[id].reward; if (!(R.gold > 0) || !R.items?.length) problems.push(`${id}: reward needs gold and at least one item`); }
+for (const id of ACT1) { const R = QUESTS[id].reward; if (!R.stats && (!(R.gold > 0) || !R.items?.length)) problems.push(`${id}: reward needs gold and at least one item, or a lasting bonus`); }
 
 const sim = new Sim(), ev = [];
 const p = sim.addPlayer('p1', 'Hero', 0, 'archer', null);
@@ -44,10 +45,21 @@ const spareItem = () => { let j = p.inv.findIndex(it => it && it.slot !== 'potio
 const goOut = () => { if (String(p.zone).startsWith('home')) { const O = PORTALS.find(q => q.id === 'home-out'); goTo(O.x, O.z - 0.6); sim.handle('p1', { t: 'portal', id: 'home-out' }); tick(20 * 3); } if (p.dg) { sim.leaveDungeon(p); tick(); } };
 const atSmith = () => { const V = VENDORS.find(v => v.id === 'smith'); goOut(); goTo(V.x + 1.2, V.z); };
 const leaveTown = () => { goOut(); if (p.zone === 'town' && p.x < 40) goTo(60, 4); };
+// the armoury: bags full of plain pieces, one type after the other (npm run check:armoury covers its rules)
+function handOverArms(id) {
+  const N = QUEST_NPCS[QUESTS[id].to], bag = p.inv;
+  goTo(N.x + 1, N.z);
+  for (const { type } of ARMS) {
+    p.inv = bag.map((_, i) => i < WANTED_PER_TYPE ? genItem(p.level, { rarity: 0, base: type }) : null);
+    sim.handle('p1', { t: 'arms', uids: p.inv.filter(Boolean).map(it => it.uid) });
+  }
+  p.inv = bag; flush();
+}
 function playStep(id) {
   const st = stepOf(p, id);
   switch (st.type) {
     case 'reach': goTo(st.x, st.z); tick(6); break;
+    case 'arms': handOverArms(id); break;
     case 'talk': talkTo(st.npc); break;
     case 'kill': for (let i = 0; i < st.goal; i++) kill(st.kinds[0]); break;
     case 'loot': for (let i = 0; i < 400 && stepOf(p, id) === st; i++) { kill(st.kinds[0]);   // quest items drop at the body and are picked up by hand
@@ -117,9 +129,11 @@ function playStep(id) {
   }
 }
 
+// Deeds (shared/deeds.js) need no playing through here: `npm run check:deeds` covers them.
+const MISSIONS = ACT1.filter(id => !QUESTS[id].deed);
 const log = [];
 for (let guard = 0; guard < 400; guard++) {
-  const next = ACT1.find(id => questState(p, id) !== 'done');
+  const next = MISSIONS.find(id => questState(p, id) !== 'done');
   if (!next) break;
   const state = questState(p, next);
   if (state === 'locked') { // level up to reach it (the act's own experience may not be enough in a check this short)
@@ -136,7 +150,7 @@ for (let guard = 0; guard < 400; guard++) {
 console.log(log.join('\n'));
 const fails = ev.filter(e => e.e === 'questfail').map(e => e.q);
 if (fails.length) problems.push('escorts died: ' + fails.join(', '));
-const notDone = ACT1.filter(id => !p.quests[id]);
-console.log(`\nAct 1: ${ACT1.length - notDone.length}/${ACT1.length} quests done, level ${p.level}, ${p.gold} gold, ${p.inv.filter(Boolean).length} items in the bag`);
+const notDone = MISSIONS.filter(id => !p.quests[id]);
+console.log(`\nAct 1: ${MISSIONS.length - notDone.length}/${MISSIONS.length} quests done, level ${p.level}, ${p.gold} gold, ${p.inv.filter(Boolean).length} items in the bag`);
 if (problems.length) { console.log('PROBLEMS:\n- ' + problems.join('\n- ')); process.exit(1); }
 console.log('all quests can be finished');

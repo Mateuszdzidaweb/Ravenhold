@@ -42,7 +42,7 @@ Architecture, accounts and saves, rendering and the performance budget (PERFORMA
 The user: "build the actual database for the game if we're planning to release it for many players". Before, everything was a JSON file in `data/`: one per character, stash and account, plus `sessions.json` and `market.json`. Each was written safely on its own, but a market sale or a trade wrote several files one after another, so a crash between them could lose or duplicate an item; and nothing could be looked up without reading every file.
 - **One SQLite file, `data/ravenhold.db`,** through Node's own SQLite (`node:sqlite`, Node 22.13 or newer: nothing to install, no database server to run). Only `server/db.js` talks to SQLite; `server/saves.js`, `stashes.js`, `accounts.js` and `market.js` go through it. So moving to PostgreSQL later, for several game servers on separate machines, stays in one place.
 - **Tables:**
-  - `characters`: the whole save as JSON (`data`), so game changes need no new columns, plus `name`, `cls`, `level`, `account` and `char_id` as columns to look players up. Keyed by a hash of the character's secret save key; the key itself is only in its account's list.
+  - `characters`: the whole save as JSON (`data`), so game changes need no new columns, plus `name`, `cls`, `level`, `account` and `char_id` as columns to look players up. For the leaderboard also `xp` and `path` (`server/rank-columns.js`), written with every save, and an index on level, xp and created. Keyed by a hash of the character's secret save key; the key itself is only in its account's list.
   - `accounts` (the account as JSON: salt, hash, characters, email, last character played), `sessions` (token hash, user, expiry) and `friends` (a row each way).
   - `stashes` (keyed by a hash of the owner), `market_listings` and `market_owed`.
 - **Transactions (`db.tx`):** changes that belong together land together or not at all:
@@ -51,7 +51,7 @@ The user: "build the actual database for the game if we're planning to release i
   - a character with their stash;
   - a guest stash merged into an account's;
   - the 15-second autosave of everyone (one write: 200 characters of 10 KB take about 5 ms).
-- **Settings:** WAL mode (reads don't wait for writes), `synchronous = NORMAL`. The schema version is in `PRAGMA user_version`.
+- **Settings:** WAL mode (reads don't wait for writes), `synchronous = NORMAL`. The schema version is in `PRAGMA user_version`. Version 2 (18 Dec 2026) added `xp` and `path`: an older database gets the columns at the next start, filled from the saves, which themselves stay as they are (29 characters on a copy of the user's database: 3 ms).
 - **The first start** copies the old JSON files in (characters, stashes, accounts with their friends, live sessions, the market) and leaves them where they are as a backup. On the user's data: 27 characters and 6 stashes, each identical to its file.
 - **Tested** (`$P/dbmig.mjs`, `$P/dbcrash.mjs`, and the game's own tests on a database server):
   - **Copying in:** every character and stash exactly; nothing imported twice; the files left in place.

@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import { QUESTS, QUEST_NPCS, ACT1 } from '../shared/quests.js';
 import { CAST, lineId } from '../src/audio/voice.js';
-const out = [], add = (npc, kind, quest, text) => { if (typeof text === 'string' && text.trim()) out.push({ npc, id: lineId(npc, text), kind, quest, text }); };
+const out = [], add = (npc, kind, quest, text) => { if (npc && typeof text === 'string' && text.trim()) out.push({ npc, id: lineId(npc, text), kind, quest, text }); };
 for (const [npc, N] of Object.entries(QUEST_NPCS)) add(npc, 'idle', null, N.idle);
 for (const q of ACT1) { const Q = QUESTS[q];
   for (const t of Q.offer || []) add(Q.from, 'offer', q, t);

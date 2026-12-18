@@ -7,7 +7,7 @@
 import { DAY, ENEMY_SPAWNS, VENDORS, regionAt, regionsOf } from './world.js';
 import { ENEMY } from './sim/common.js';
 import { seedOf } from './items.js';
-import { G, X } from './quests.js';
+import { questGold as G, questXp as X } from './quest-pay.js';
 
 export const BOUNTY = { n: 3, take: 3, dawn: 0.25, fit: 2, near: 4.5, hunt: { hp: 2.5, dmg: 1.3, up: 1 } };   // dawn: 6:00 as a share of the day; fit: how far from your level a kind may live
 export const BOARD = VENDORS.find(v => v.kind === 'board');

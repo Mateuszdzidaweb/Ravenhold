@@ -198,13 +198,15 @@ export const STAT_LABEL = {
 // stamina, spent by rolling (Space) so it can't be done all the time; boots, body armour, helmets and necklaces can add to it
 const BASES_RANGED = ['bow', 'crossbow'];
 export const STAMINA = { max: 100, regen: 12, roll: 40, delay: 0.6 };   // pool, per second, a roll's cost, pause before it refills
-export function computeStats(p) {
+// `lasting`: what finished quests have given for good (lastingStats in quests.js)
+export function computeStats(p, lasting = {}) {
   const C = CLASSES[p.cls] || CLASSES.warrior, add = {};
   const acc = o => { for (const k in o) if (typeof o[k] === 'number') add[k] = (add[k] || 0) + o[k]; };
   for (const sl of SLOTS) { const it = p.equip?.[sl]; if (!it) continue; acc(isJewel(it) && it.up ? forged(it).mods : it.mods);   // a forged necklace's or ring's bonuses are stronger
     const imp = implicitOf(it); if (imp) acc(imp); }   // and their base maximum Life and Mana (19 Nov 2026)
   for (const id of p.passives || []) acc(nodeStats(id, p.attrPick?.[id]));   // (an attribute node: the attribute you chose for it)
   for (const b of p.buffs || []) acc(b.stats);
+  acc(lasting);
   for (const el of p.mastery || []) acc(MASTERY[el]?.stats || {});   // the warrior's path masteries (always on)
   // set bonuses: each threshold reached adds its stats (msPct, extraArrows, statusDur)
   const sets = setCounts(p.equip);
@@ -304,6 +306,15 @@ export const TALENT = {
   stun: { immune: 3, chanceImm: 1, elite: 1, boss: 0.5 },   // the warrior's stuns (26 Nov 2026): seconds of immunity after one; an elite's longest stun; a boss's share of it   // freeze: seconds frozen when a chilled enemy freezes (14 Nov 2026: 2.5, was 1.8) // frozenDmg: % more damage a frozen enemy takes
 };
 const picksOf = (picks, el, below = 99) => PATH_LEVELS.filter(l => l < below && picks[l] === el).length;
+// The paths a character is known for, the one picked most first: every mastered one, or before any is mastered, the first pick.
+export function mainPaths(character) {
+  const picks = PATH_LEVELS.map(level => character.paths?.[level]).filter(path => typeof path === 'string');
+  const paths = [...new Set(picks)];
+  const timesPicked = path => picks.filter(pick => pick === path).length;
+  const mastered = paths.filter(path => timesPicked(path) >= MASTERY_PICKS);
+  if (!mastered.length) return paths.slice(0, 1);
+  return mastered.sort((a, b) => timesPicked(b) - timesPicked(a));
+}
 export const masteries = p => pathEls(p.cls).filter(el => picksOf(p.paths || {}, el) >= MASTERY_PICKS);
 // can this archer take `el` at tree level `lvl`? Levels are taken in order; level 20 needs 3 picks of that element
 export function canPickPath(p, lvl, el) {

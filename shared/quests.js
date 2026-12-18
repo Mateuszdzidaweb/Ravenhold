@@ -12,13 +12,15 @@
 //     the ruined shrine and the glacier. Its first six missions teach every basic mechanic, each with a hint.
 //   - SIDE missions (`side: true`, `at`: where they're given): short arcs, mostly from people out in the regions (the farm,
 //     the fisherman's hut, the woodcutter's hut, the watch post) and the town's old hands. Optional; never in the way.
+//   - DEEDS (`deed: true`, shared/deeds.js): side quests with only a number to reach (monsters, chests, Rift Stones,
+//     dungeons). They start and pay out by themselves.
 //   - outposts (shared/waystones.js): the farm, the watch post and the shrine light up as the story reaches them.
 //
 // A quest is offered by `from` (a quest NPC) once `after` (one quest or a list) is done and you are at least `level`;
 // `auto` quests start by themselves instead. Its `steps` are done in order; when the last is done you hand it in to `to`
 // (or it completes by itself when there is no `to`).
 //
-// Step types:   kill    {kinds, goal}               kill creatures of these kinds
+// Step types:   kill    {kinds?, goal}              kill creatures of these kinds (any monster, without kinds)
 //               loot    {kinds, chance, item, goal} creatures of these kinds may drop a quest item
 //               collect {spots, item, lore, zone?}  pick up items lying at these spots (goal = number of spots; lore[i]: what
 //                                                   item i reveals; zone 'home': inside your house)
@@ -26,7 +28,7 @@
 //               talk    {npc, say}                  speak with someone (say: what they tell you)
 //               escort  {npc, path, hp}             walk someone safely along a path; they must not die
 //               dungeon {ev, dk?, goal?}            something done in a dungeon copy: ev 'enter', 'boss', and in Frostfang
-//                                                   Glacier 'icewall', 'rune' (goal: how many); dk 'glacier' (default) or 'cave'
+//                                                   Glacier 'icewall', 'rune' (goal: how many); dk 'glacier' (default), 'cave' or 'any'
 //               chest   {goal, region?, kind?}      open chests (in that region of the wilds; of that kind: 'iron' = the raiders' war chests)
 //               stone   {goal, dk?}                 break Rift Stones (inside that dungeon, if given)
 //               way     {id}                        light that waystone (walk up to it; shared/waystones.js)
@@ -34,6 +36,7 @@
 //               tut     {k}                         a control learned: 'hold' (hold to walk), 'zoom', 'turn' (camera), 'map',
 //                                                   'journal' (the client reports these), 'roll', 'portal', 'pickup' (the server sees them)
 //               buy / sell / salvage / forge / craft {goal}   at the vendors and Oswin's forge (craft: use a crafting stone)
+//               arms    {goal}                      hand gear over to the town's armoury (shared/armoury.js)
 //               home                                 step into your house;  stash {goal}: put things in your stash
 //               equip / learn / bind / cast / potion / passive   tutorial actions (goal = how many)
 // `text` is the tracker line; `hint` says how to do it.
@@ -45,9 +48,13 @@
 //
 // Rewards: xp, gold, items: {slot, rarity, lvl?} (an item for that slot), {weapon: true, ...} (a weapon for your class),
 // {potion, qty} or {stone, qty} (crafting stones); and mats {scrap, gstone}; passive (a passive point: the four boss
-// quests). Every quest pays gold and at least one item. Rarity 0 Normal, 1 Rare, 2 Unique. Never a Legendary (rarity 3):
+// quests); stats {msPct: 5} (a bonus for good: lastingStats). Every quest pays gold and at least one item, unless it pays
+// in stats. Rarity 0 Normal, 1 Rare, 2 Unique. Never a Legendary (rarity 3):
 // those come from the world, not from quests.
+import { ARMS_GOAL } from './armoury.js';
+import { DEEDS } from './deeds.js';
 import { BASES, canForge, forgeMats, genItem, genPotion, genStone, withSeed, seedOf } from './items.js';
+import { questGold as G, questXp as X } from './quest-pay.js';
 
 export const QUEST_VERSION = 3;   // saves from before a rebuild are caught up when they load (Sim.restore)
 
@@ -95,14 +102,6 @@ export const WORLD_LORE = [
 ];
 
 export const CHAPTERS = { 1: 'Landfall', 2: 'The Southern Fields', 3: 'The Old Road', 4: 'Brannoc', 5: 'The Frozen Host' };
-
-// quest experience and gold, by level and size (f: how big a quest it is; the same curve as xpNeed in shared/sim/common.js):
-// all of Act 1's quests together give about 40% of the experience from level 1 to 19, so most of it comes from fighting.
-// (× 0.29 since the rebuild of 15 Dec 2026: more quests, so each pays a little less; the act's total stays where it was)
-const XPN = l => Math.round(100 * Math.pow(l, 1.25) * (1 + Math.pow((l - 1) / 18, 1.7)));
-export const X = (l, f = 0.3) => Math.round(XPN(l) * f * XQ / 5) * 5;
-const XQ = 0.2;   // (0.29 until 17 Dec 2026: levelling 30% slower, KILL_XP in shared/sim/common.js)
-export const G = (l, f = 1) => Math.max(10, Math.round(l * 14 * f / 5) * 5);
 
 const KILL_WOLVES = ['wolf', 'wolf_black', 'dire_wolf'];
 const RAIDERS = ['bandit', 'captain'];
@@ -456,6 +455,25 @@ export const QUESTS = {
     steps: [{ type: 'kill', kinds: ['pack_leader'], goal: 1, text: 'Pack Leader slain' }],
     active: 'North-east, deep in the woods. Its pack will not leave it alone.', turnIn: ['The packs are already thinner. Good work.'],
     reward: { xp: X(7, 0.35), gold: G(7, 2), items: [{ slot: 'gloves', rarity: 1, lvl: 7 }, { potion: 'hp_potion', qty: 3 }] } },
+  armoury: {
+    side: true, at: 'Ravenhold', chapter: 2, title: 'An Empty Armoury', from: 'hale', to: 'hale', after: 'provisions', level: 5,
+    offer: [
+      'You want to know what is in my armoury? Racks. Good oak racks, and nothing on them. What we had went down the old road with men who did not come back.',
+      'If Brannoc comes tonight, half this town will stand on the wall with boat hooks. I need ten of everything: fifty weapons and fifty pieces of armour.',
+      'I do not care who wore it last. Bring it as you find it, a few at a time, and keep the fine pieces for yourself. I need many, not pretty.',
+    ],
+    steps: [{
+      type: 'arms', goal: ARMS_GOAL, text: 'Arms handed over to Captain Hale',
+      hint: 'She takes Normal and Rare pieces. Raiders, goblins, cultists and the risen dead carry what is still missing.',
+    }],
+    active: 'Ten of every kind. Put down what you have, and I will count it.',
+    turnIn: [
+      'A hundred. I counted twice, because I did not believe it the first time.',
+      'There are bakers on my wall tonight in raiders\' mail, and they are standing straighter than my sergeants.',
+      'I have no coin for this. I have something better: how the old garrison marched all day and still fought at the end of it. Walk the wall with me. You will never be slow again.',
+    ],
+    reward: { xp: X(12, 1.5), gold: 0, items: [], stats: { msPct: 5 } },
+  },
   blight: { side: true, at: 'Ravenhold', chapter: 3, title: 'Sickness in the Hollow', from: 'aldous', to: 'aldous', after: 'cargo', level: 9,
     offer: ['The sick coming in from the farms have grey tongues and black veins. The same as the wolves in the hollow north of the road.', 'Bring me samples from four of those wolves. I must know what this is before it reaches the wells.'],
     steps: [{ type: 'loot', kinds: ['blight_wolf'], chance: 0.5, item: 'Blight Sample', goal: 4, text: 'Blight Samples taken' }],
@@ -604,6 +622,8 @@ export const QUESTS = {
     ],
     active: 'The road, both ways from the post. The tags, and a captain.', turnIn: ['Hobb, Dace and Little Wenn. I will write to their mothers tonight.', 'Thank you for bringing them back. Even like this.'],
     reward: { xp: X(10, 0.45), gold: G(10, 3), items: [{ slot: 'gloves', rarity: 1, lvl: 10 }, { potion: 'hp_potion', qty: 3 }] } },
+
+  ...DEEDS,
 };
 export const ACT1 = Object.keys(QUESTS);
 // the main story in order, and the side missions (15 Dec 2026)
@@ -626,6 +646,18 @@ export const stepGoal = step => step.type === 'collect' ? step.spots.length : st
 // your house (18 Nov 2026): yours once "A Roof Over Your Head" is under way (Ysolde gives you the key), or for characters
 // from before the rebuild (flags.home, set when their save is caught up)
 export const hasHome = p => !!(p.flags?.home || p.quests?.roof || p.qstate?.roof);
+// what the quests a character has finished give it for good: { msPct: 5 }
+const QUESTS_WITH_STATS = ACT1.filter(id => QUESTS[id].reward.stats);
+export function lastingStats(p) {
+  const total = {};
+  for (const id of QUESTS_WITH_STATS) {
+    if (!p.quests?.[id]) continue;
+    for (const [stat, amount] of Object.entries(QUESTS[id].reward.stats)) {
+      total[stat] = (total[stat] || 0) + amount;
+    }
+  }
+  return total;
+}
 // what a quest NPC has for you right now, most important first
 export function npcQuests(p, npc) {
   const out = [];
@@ -634,9 +666,10 @@ export function npcQuests(p, npc) {
     if (s === 'ready' && Q.to === npc) out.push({ id, kind: 'turnin' });
     else if (s === 'active' && stepOf(p, id).type === 'talk' && stepOf(p, id).npc === npc) out.push({ id, kind: 'talk' });
     else if (s === 'offer' && !Q.auto && Q.from === npc) out.push({ id, kind: 'offer' });
+    else if (s === 'active' && stepOf(p, id).type === 'arms' && Q.to === npc) out.push({ id, kind: 'arms' });
     else if (s === 'active' && Q.from === npc) out.push({ id, kind: 'active' });
   }
-  const order = { turnin: 0, talk: 1, offer: 2, active: 3 };
+  const order = { turnin: 0, talk: 1, offer: 2, arms: 3, active: 4 };
   return out.sort((a, b) => order[a.kind] - order[b.kind]);
 }
 

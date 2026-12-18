@@ -2,7 +2,7 @@
 // straight from shared/quests.js, so it always matches the game. Same content as the quest page.
 import { writeFileSync } from 'node:fs';
 import { QUESTS, ACT1, QUEST_NPCS, CHAPTERS, WORLD_LORE } from '../shared/quests.js';
-import { objective, rewardParts, typesOf, TUTORIAL, whoText, afterIds, blurbOf, ACT_STORY, levelSpan } from './quest-text.mjs';
+import { objective, rewardParts, typesOf, lastingRewards, TUTORIAL, whoText, afterIds, blurbOf, ACT_STORY, levelSpan } from './quest-text.mjs';
 
 const out = process.argv[2] || new URL('../quest.md', import.meta.url).pathname;
 const md = s => String(s).replace(/\|/g, '\\|');
@@ -36,7 +36,7 @@ for (const [c, title] of Object.entries(CHAPTERS)) {
     const blurb = blurbOf(Q); if (blurb) lines.push(`> ${blurb}`, '');
     lines.push('**Objectives**', '');
     Q.steps.forEach((s, i) => { lines.push(`${i + 1}. ${objective(s)}`); if (s.hint && TUTORIAL.concat('reach').includes(s.type)) lines.push(`   *${s.hint}*`); });
-    lines.push('', '**Rewards**', '', `- ${R.gold} gold`, `- ${R.xp} experience`, ...(R.mats?.scrap ? [`- ${R.mats.scrap} Iron Scrap`] : []), ...(R.mats?.gstone ? [`- ${R.mats.gstone} Golden Stone${R.mats.gstone > 1 ? 's' : ''}`] : []), ...R.items.map(r => `- ${reward(r)}`), '');
+    lines.push('', '**Rewards**', '', ...(R.gold ? [`- ${R.gold} gold`] : []), `- ${R.xp} experience`, ...lastingRewards(R).map(bonus => `- ${bonus}`), ...(R.mats?.scrap ? [`- ${R.mats.scrap} Iron Scrap`] : []), ...(R.mats?.gstone ? [`- ${R.mats.gstone} Golden Stone${R.mats.gstone > 1 ? 's' : ''}`] : []), ...R.items.map(r => `- ${reward(r)}`), '');
   }
 }
 

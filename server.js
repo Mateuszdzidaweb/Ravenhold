@@ -21,6 +21,7 @@ import { createPerfLog } from './server/perf-log.js';
 import { createChannels, CHANNEL } from './server/channels.js';
 import { createParties } from './server/parties.js';
 import { createFriends } from './server/friends.js';
+import { createLeaderboard } from './server/leaderboard.js';
 import { createWhispers } from './server/whispers.js';
 import { createMarket } from './server/market.js';
 import { applyTownMap, applyDungeonZones, ZONES as WORLD_ZONES, PROPS as WORLD_PROPS, DECOR as WORLD_DECOR } from './shared/world.js';
@@ -265,6 +266,7 @@ function switchChannel(ws, to, past = false) {
 }
 const whispers = createWhispers({ channels });   // private messages (server/whispers.js)
 const market = createMarket({ channels, db, save: ws => saveOf(ws) });   // the market board in the Exchange (server/market.js; its tables in server/db.js)
+const leaderboard = createLeaderboard({ db, onlineKeys: () => playing.keys() });
 const friends = createFriends({ accounts, channels, switchChannel });   // server/friends.js   // server/parties.js
 // a stash leaves memory once no character of its owner is on in any channel (each Sim only sees its own players)
 const releaseStash = owner => { if (!channels.list.some(ch => [...ch.clients].some(c => c.stashOwner === owner))) channels.stashes.delete(owner); };
@@ -348,6 +350,7 @@ wss.on('connection', ws => {
     if (m.t === 'party' || m.t === 'pchat' || m.t === 'ping') return parties.handle(ws, m);   // server/parties.js
     if (m.t === 'channel') { const why = switchChannel(ws, channels.get(+m.to)); if (why) ws.send(JSON.stringify({ t: 'chdeny', msg: why })); return; }
     if (m.t === 'friend') return friends.handle(ws, m);   // server/friends.js
+    if (m.t === 'ranks') return leaderboard.handle(ws);
     if (m.t === 'whisper') return whispers.handle(ws, m);   // a private message (server/whispers.js)
     if (m.t === 'market') return market.handle(ws, m);   // the market board (server/market.js)
     sim.handle(id, m);

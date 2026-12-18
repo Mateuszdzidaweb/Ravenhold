@@ -17,10 +17,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { rankColumns } from './rank-columns.js';
 
-const SCHEMA = 1;
+const SCHEMA = 2;
 const TABLES = `
-  CREATE TABLE IF NOT EXISTS characters (key_hash TEXT PRIMARY KEY, account TEXT, char_id TEXT, name TEXT, cls TEXT, level INTEGER, data TEXT NOT NULL, created INTEGER, updated INTEGER);
+  CREATE TABLE IF NOT EXISTS characters (key_hash TEXT PRIMARY KEY, account TEXT, char_id TEXT, name TEXT, cls TEXT, level INTEGER, xp INTEGER, path TEXT, data TEXT NOT NULL, created INTEGER, updated INTEGER);
+  CREATE INDEX IF NOT EXISTS characters_rank ON characters (level DESC, xp DESC, created);
   CREATE INDEX IF NOT EXISTS characters_name ON characters (name COLLATE NOCASE);
   CREATE INDEX IF NOT EXISTS characters_account ON characters (account);
   CREATE TABLE IF NOT EXISTS accounts (user_lc TEXT PRIMARY KEY, data TEXT NOT NULL, created INTEGER, updated INTEGER);
@@ -48,7 +50,13 @@ export function openDb(dataDir, { file = path.join(dataDir, 'ravenhold.db'), sav
   }
   const version = db.prepare('PRAGMA user_version').get().user_version;
   if (version < SCHEMA) {
-    tx(() => { db.exec(TABLES); if (version === 0) importFiles({ q, dataDir, saveDir }); db.exec(`PRAGMA user_version = ${SCHEMA}`); });
+    tx(() => {
+      if (version === 1) db.exec('ALTER TABLE characters ADD COLUMN xp INTEGER; ALTER TABLE characters ADD COLUMN path TEXT');
+      db.exec(TABLES);
+      if (version === 0) importFiles({ q, dataDir, saveDir });
+      fillRankColumns(q);
+      db.exec(`PRAGMA user_version = ${SCHEMA}`);
+    });
   }
   return {
     q, tx,
@@ -56,6 +64,23 @@ export function openDb(dataDir, { file = path.join(dataDir, 'ravenhold.db'), sav
     close() { try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch {} db.close(); },
     file,
   };
+}
+
+// Characters saved before the leaderboard: their experience and skill path, taken from the save itself.
+function fillRankColumns(q) {
+  const update = q('UPDATE characters SET xp = ?, path = ? WHERE key_hash = ?');
+  const hashes = q('SELECT key_hash FROM characters WHERE xp IS NULL').all();
+  for (const { key_hash: hash } of hashes) {
+    const { data } = q('SELECT data FROM characters WHERE key_hash = ?').get(hash);
+    let save = null;
+    try {
+      save = JSON.parse(data);
+    } catch {
+      console.warn(`db: the save of character ${hash.slice(0, 8)}… is unreadable, so it ranks without experience`);
+    }
+    const { xp, path } = rankColumns(save);
+    update.run(xp, path, hash);
+  }
 }
 
 // the JSON files of before → the tables (once, when the database is new). Bad files are skipped and named in the log.

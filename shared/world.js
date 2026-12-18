@@ -160,6 +160,7 @@ export const NPCS = [
 ];
 
 // quests, their people and the Act 1 story live in shared/quests.js
+import { armsToHand } from './armoury.js';
 import { QUEST_NPCS as QUEST_NPCS_FOR_WORLD, QUESTS as QUESTS_FOR_WORLD, ACT1 as ACT1_FOR_WORLD, nextMain as nextMainForWorld, questState, stepOf } from './quests.js';
 import { litWays, wayById } from './waystones.js';
 export { QUESTS, ACT1, QUEST_NPCS } from './quests.js';
@@ -333,6 +334,7 @@ export function questTargets(p) {
     const s = stepOf(p, id); if (!s) continue;
     if (s.type === 'reach') add(s.x, s.z, s.place || s.text, 'reach', s.r || 2);
     else if (s.type === 'talk') { const N = QUEST_NPCS_FOR_WORLD[s.npc]; add(N.x, N.z, `Talk to ${N.name}`, 'talk'); }
+    else if (s.type === 'arms') { const N = QUEST_NPCS_FOR_WORLD[Q.to]; if (armsToHand(p).length) add(N.x, N.z, `Hand arms over to ${N.name}`, 'talk'); }   // (only once you carry some)
     else if (s.type === 'collect' && !s.zone) s.spots.forEach(([x, z], i) => { if (!p.qstate[id]?.got?.includes(i)) add(x, z, s.item, 'collect', 1.5); });
     else if (s.type === 'escort') { const [x, z] = s.path[s.path.length - 1]; add(x, z, s.text, 'escort', 3); }
     else if (s.type === 'dungeon' && s.ev === 'enter') { const D = s.dk === 'cave' ? Object.values(DUNGEONS).find(d => d.key === 'cave') : GLACIER; if (D?.mouth) add(D.mouth.x, D.mouth.z, s.dk === 'cave' ? 'The Hollow Deep' : 'The ice cave on Frostfang Ridge', 'reach', 3); }   // the dungeon's door

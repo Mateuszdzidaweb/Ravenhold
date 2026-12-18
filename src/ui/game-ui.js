@@ -6,6 +6,8 @@ import { SLOTS, RARITY, BASES, POTIONS, isJewel, itemLines, canEquip, sellPrice,
 import { ATTR, armourDR, REGIONS, ALL_REGIONS, TREE_W, TREE_H, MEDALLION, ATTR_PICK, routeTo, canRefund, refundCost, nodeStats, CLASSES, ACTIVE, STAMINA, maxRank, rankReq, rankPower, rankName, POINT_RANKS, M_RANK, P_RANK, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, WAYS, pathEls, pathName, ROOT_SKILL, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
 import { INV_SIZE, BAR_KEYS } from '../../shared/sim.js';
 import { GEMS, SOCKETS, GRADES, DEV_PRICE, FAM_NAME, FAM_MANY, devStock, gemDescFor, gemFam, gemFits, gemId, gemLive, gemWhere, isGem, isSocketItem, gemDesc, gemGradeName, gemMods, liveGems, NO_GEMS } from '../../shared/gems.js';
+import { isWantedForArmoury } from '../../shared/armoury.js';
+import { lastingStats } from '../../shared/quests.js';
 import { VENDORS } from '../../shared/world.js';
 import { WAYSTONES, litWays } from '../../shared/waystones.js';
 import { BOOK_STACK, bookChance, bookCount, bookSkill, bookStock } from '../../shared/books.js';
@@ -17,6 +19,7 @@ import {
 import { createPreview } from '../render/preview.js';
 import { itemIconUrl } from '../render/item-models.js';
 import { createSocial } from './social.js';
+import { createStandings } from './standings.js';
 import { legendIconUrl } from '../../shared/item-icons.js';
 import { THEME } from '../theme.js';
 import { passiveIcon, passiveNode } from './passive-art.js';
@@ -168,7 +171,7 @@ export const hudIc = n => `<img class="hic" src="/img/hud/${n}.webp" alt="" drag
 const HUD_IC = { helm: 'character', laurel: 'passives' };
 
 export function createGameUI({ send, notify, getHover, getMe, getSocial = () => ({ myCh: 0, chList: [], chCap: 32 }) }) {
-  const S = { me: null, vendor: null, open: { inv: false, skills: false, passives: false, social: false }, drag: null };
+  const S = { me: null, vendor: null, open: { inv: false, skills: false, passives: false, social: false, standings: false }, drag: null };
   const setBox = THEME.id === 'dark' ? el('div', 'esc-set') : null;   // the Esc menu's Settings (Dark fantasy): UI size, graphics, loot, and the sound sliders (src/main.js)
   const NEW_HUD = document.documentElement.classList.contains('world-dark');
   if (NEW_HUD) startUiScale();
@@ -242,7 +245,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       as: ['Attack speed', `<b>+${st.asBonus ?? 0}%</b>`, `From gear, passives and Dexterity (+${ATTR.dex.asPct}% per point).`],
       crit: ['Critical chance', `<b>${st.crit}%</b>`, `The chance a hit is critical. 5% to start, plus gear, passives and Dexterity (+${ATTR.dex.crit}% per point), at most 75%.`],
       critMulti: ['Critical damage', `<b>${st.critMulti}%</b>`, 'A critical hit deals this much of a normal hit: 150% to start, more from gear and passives.'],
-      ms: ['Move speed', `<b>${st.ms}</b> m a second`, 'Walking pace: 2.85 to start, faster with boots, necklaces, passives and set bonuses.'],
+      ms: ['Move speed', `<b>${st.ms}</b> m a second`, `Walking pace: 2.85 to start, faster with boots, necklaces, passives and set bonuses.${lastingStats(me).msPct ? ` Quests have made you ${lastingStats(me).msPct}% faster for good.` : ''}`],
       block: ['Block chance', `<b>${st.block}%</b>`, archer ? 'Only shields block, and archers carry none.' : 'The chance a shield stops a hit. At most 60%.'],
       mf: ['Item rarity', `<b>+${st.mf}%</b>`, 'Raises the chance that what drops is Magic, Rare or better.'],
       gf: ['Gold found', `<b>+${st.gf}%</b>`, 'More gold from creatures and chests.'],
@@ -289,6 +292,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       h += Object.entries(SET.pieces).map(([sl, nm]) => `<div class="tsp ${me?.equip?.[sl]?.set === it.set ? 'on' : ''}">${esc(nm)}</div>`).join('');
       h += Object.entries(SET.text).map(([need, t]) => `<div class="tsb ${n >= +need ? 'on' : ''}">(${need}) ${esc(t)}</div>`).join('');
     }
+    if ((mode === 'inv' || mode === 'sell' || mode === 'stash') && me && isWantedForArmoury(me, it)) h += '<div class="tarms">Captain Hale still needs one of these</div>';
     if (mode === 'buy') h += `<div class="tsep"></div><div class="tprice">Buy: ${buyPrice(it)} gold</div>`;
     else if (mode === 'sell') h += `<div class="tsep"></div><div class="tprice">Sells for ${sellPrice(it)} gold · right-click to sell</div>`;
     else if (mode === 'inv' && GEM) h += `<div class="thint">Open Skills (K), click an empty socket on a skill and choose this gem</div>`;
@@ -516,6 +520,8 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   const wPa = NEW_HUD ? wSk : win('w-passives', 'Passive Tree', 'center');   // Dark fantasy: passives are a tab of the Skills window
   if (NEW_HUD) { wInv.classList.add('cw'); wSk.classList.add('skw'); }
   const wSo = win('w-social', 'Social', 'left'); wSo.classList.add('sow');
+  const wStandings = win('w-standings', 'Leaderboard', 'left');
+  wStandings.classList.add('stw');
   const wTr = win('w-trade', 'Trade', 'left'); wTr.classList.add('trw');
   const wMk = win('w-market', 'The Market Board', 'left'); wMk.classList.add('mkw');
   // the market board's banner (17 Dec 2026, the user's mockup and art, public/img/shop/market_banner.webp; Dark fantasy only): the title over the scales and the stalls
@@ -523,8 +529,15 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     wMk.querySelector('.gx').innerHTML = '<svg viewBox="0 0 16 16"><path d="M3.5 3.5 L12.5 12.5 M12.5 3.5 L3.5 12.5"/></svg>';   /* a drawn cross, so it sits in the middle of its box (the × letter sat low) */
     document.addEventListener('pointerdown', e => { for (const d of wMk.querySelectorAll('.mk-dd.open')) if (!d.contains(e.target)) d.classList.remove('open'); }); }   // the market board in the Exchange (renderMarket; server/market.js)   // trading with another player (renderTrade)   // parties, friends, channels (src/ui/social.js)
   const social = createSocial({ send, getSocial });
-  const key2win = { inv: wInv, skills: wSk, passives: wPa, social: wSo };
-  addEventListener('rh-channels', () => { if (S.open.social) social.render(wSo.querySelector('.gwb')); });
+  const standings = createStandings({ send, isOnline: () => !!getSocial().myCh, getPlayer: () => S.me });
+  const renderStandings = () => {
+    if (S.open.standings) standings.render(wStandings.querySelector('.gwb'));
+  };
+  const key2win = { inv: wInv, skills: wSk, passives: wPa, social: wSo, standings: wStandings };
+  addEventListener('rh-channels', () => {   // about once a second
+    if (S.open.social) social.render(wSo.querySelector('.gwb'));
+    renderStandings();
+  });
   const SK = { tab: 'skills', viewCls: null };
   function close(id) {
     if (id === 'w-trade') { if (S.trade) send({ t: 'trade', op: 'cancel' }); wTr.classList.remove('open'); hideTip(); return; }
@@ -1850,6 +1863,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
 
   function render() {
     renderBar();
+    renderStandings();
     if (NEW_HUD) { if (S.open.inv) renderInvDark(); if (S.open.skills) renderSkillsDark(); if (S.vendor) renderVendor();
       if (aim) { const cur = S.open.inv && S.me?.inv?.[aim.from.i]; if (cur?.slot === 'stone' && cur.base === aim.it.base) { markStones(cur.base, true); markSrc(); } else endAim(); }
       markHit(); if (S.open.social) social.render(wSo.querySelector('.gwb')); if (S.trade) renderTrade(); if (S.mk) renderMarket();
@@ -1867,7 +1881,11 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       if (casting > 0) { const f = b.querySelector('.tp-fill'); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = ''; }
     },
     state: S, settingsEl: setBox, toggle, closeAll, openVendor, setMarket, closeMarket: () => close('w-market'), hideTip, showItemTip, placeTip, tickBar, setVitals, setTarget, togglePvp, newHud: NEW_HUD, tradeResult,
-    isOpen: () => S.open.inv || S.open.skills || S.open.passives || S.open.social || !!S.vendor,
+    setRanking(message) {
+      standings.receive(message);
+      renderStandings();
+    },
+    isOpen: () => S.open.inv || S.open.skills || S.open.passives || S.open.social || S.open.standings || !!S.vendor,
     update(me) {
       if (!me) return;
       const full = me.full;

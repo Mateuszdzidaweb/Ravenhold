@@ -4,7 +4,20 @@
 import { SLOTS, genItem, genStone, vendorStock } from '../items.js';
 import { baseZone } from '../dungeon.js';
 import { ACT1, QUESTS, QUEST_NPCS, questMats, questRewardItem, questState, stepGift, stepGoal, stepOf } from '../quests.js';
+import { isMonster } from '../records.js';
 import { ESCORT, dist, xpNeed } from './common.js';
+
+// A kill step without `kinds` counts every monster.
+function countsAsKill(step, death) {
+  return step.kinds ? step.kinds.includes(death.kind) : death.ofMonster;
+}
+
+// A step for any dungeon counts how many are cleared, so it must see each clear once: what `dungeonProgress` repeats about
+// the copy a player is in does not count.
+function countsForDungeonStep(step, event) {
+  if (step.dk === 'any') return event.justCleared === true;
+  return (step.dk || 'glacier') === event.dk;
+}
 
 export class QuestsPart {
   // ------------------------------------------------------------ quests (Act 1, shared/quests.js)
@@ -15,17 +28,24 @@ export class QuestsPart {
   qEvent(p, type, d = {}) {
     for (const id of Object.keys(p.qstate)) {
       const step = QUESTS[id].steps[p.qstate[id].s]; if (!step || step.type !== type) continue;
-      if ((type === 'kill' || type === 'loot') && !step.kinds.includes(d.kind)) continue;
+      if (type === 'kill' && !countsAsKill(step, d)) continue;
+      if (type === 'loot' && !step.kinds.includes(d.kind)) continue;
       if (type === 'talk' && step.npc !== d.npc) continue;
       if (type === 'tut' && step.k !== d.k) continue;                                     // a control learned (tutorial)
       if (type === 'chest' && ((step.region && step.region !== d.region) || (step.kind && step.kind !== d.kind))) continue;   // a chest in that region / of that kind
       if (type === 'stone' && step.dk && step.dk !== d.dk) continue;                       // a Rift Stone inside that dungeon
       if (type === 'way' && step.id !== d.id) continue;                                    // that waystone lit (shared/waystones.js)
-      if (type === 'dungeon') { if (step.ev !== d.ev || (step.dk || 'glacier') !== d.dk) continue;   // a dungeon's objectives (Frostfang Glacier): counts can only go up
+      if (type === 'dungeon') { if (step.ev !== d.ev || !countsForDungeonStep(step, d)) continue;   // a dungeon's objectives (Frostfang Glacier): counts can only go up
         const want = d.n ?? p.qstate[id].n + 1, k = want - p.qstate[id].n; if (k > 0) this.qAdvance(p, id, k); continue; }
       if (type === 'loot') { this.dropQuestItem(p, id, step, d); continue; }
       this.qAdvance(p, id, 1);
     }
+  }
+  // a creature's death, for the quests of one player
+  questKill(p, creature) {
+    const { kind, zone, x, z } = creature;
+    this.qEvent(p, 'kill', { kind, ofMonster: isMonster(creature) });
+    this.qEvent(p, 'loot', { kind, zone, x, z });
   }
   // a "collect from enemies" step: the item drops at the body for that player only, to be picked up by hand.
   // Every miss raises the next chance by a quarter, so a pack of spawns always gives enough before it's cleared.
@@ -80,7 +100,8 @@ export class QuestsPart {
   // hand in: gold, items and experience
   completeQuest(p, id) {
     const R = QUESTS[id].reward, M = questMats(p, id); p.quests[id] = true; delete p.qstate[id];   // M: the mats less what its steps gave (16 Dec 2026)
-    p.gold += R.gold; this.events.push({ e: 'gold', id: p.id, amt: R.gold, why: 'quest' });
+    if (R.gold) { p.gold += R.gold; this.events.push({ e: 'gold', id: p.id, amt: R.gold, why: 'quest' }); }
+    if (R.stats) this.recalc(p);   // a bonus for good (lastingStats), from this moment on
     if (R.passive) { p.passivePts += R.passive; this.events.push({ e: 'qpassive', id: p.id, n: R.passive }); }   // a boss quest: a passive point (the v4 tree)
     if (M && (M.scrap || M.gstone)) { p.mats.scrap += M.scrap; p.mats.gstone += M.gstone; this.events.push({ e: 'mats', id: p.id, scrap: M.scrap, gstone: M.gstone, why: 'quest' }); }   // Iron Scrap and Golden Stones
     for (const [i, r] of R.items.entries()) {

@@ -2,30 +2,41 @@
 import { QUESTS, QUEST_NPCS, stepGoal } from '../shared/quests.js';
 import { ENEMY } from '../shared/sim.js';
 import { RARITY, POTIONS, STONES } from '../shared/items.js';
+import { STAT_LABEL } from '../shared/skills.js';
+import { ARMS, WANTED_PER_TYPE } from '../shared/armoury.js';
 import { REGIONS } from '../shared/world.js';
 import { wayById } from '../shared/waystones.js';
 const REGION_NAME = Object.fromEntries(REGIONS.map(R => [R.id, R.name]));
 
 export const npc = id => QUEST_NPCS[id]?.name || '';
 export const names = kinds => [...new Set(kinds.map(k => ENEMY[k]?.name || k))].join(', ');
+export const killTargets = step => step.kinds ? names(step.kinds) : 'monsters';
 export const TUTORIAL = ['way', 'travel', 'equip', 'learn', 'bind', 'cast', 'passive', 'potion', 'tut', 'buy', 'sell', 'salvage', 'forge', 'craft', 'home', 'stash'];
-const TYPE = { kill: 'Hunt', loot: 'Loot', collect: 'Search', escort: 'Escort', talk: 'Story', reach: 'Explore', dungeon: 'Dungeon', chest: 'Treasure', stone: 'Rift' };
+const TYPE = { kill: 'Hunt', loot: 'Loot', collect: 'Search', escort: 'Escort', talk: 'Story', reach: 'Explore', dungeon: 'Dungeon', chest: 'Treasure', stone: 'Rift', arms: 'Supply' };
 export const typesOf = Q => [...new Set([Q.main ? 'Main story' : `Side mission${Q.at ? ' (' + Q.at + ')' : ''}`, ...(Q.story ? ['Story'] : []), ...Q.steps.map(s => TUTORIAL.includes(s.type) ? 'Tutorial' : TYPE[s.type])])];
 const SLOT = { helmet: 'Helmet', body: 'Body armour', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace', ring: 'Ring' };
 
+const armsNames = group => ARMS.filter(arms => arms.group === group).map(arms => arms.name.toLowerCase()).join(', ');
+export const armsList = () => `${WANTED_PER_TYPE} each of ${armsNames('weapons')}; ${armsNames('armour')}`;
+// what a quest's reward gives for good, in words: ['+5% Movement Speed, for good']
+export const lastingRewards = reward => Object.entries(reward.stats || {}).map(([stat, amount]) => `${STAT_LABEL[stat](amount)}, for good`);
+
 export function objective(s) {
   switch (s.type) {
-    case 'kill': return `Kill ${s.goal} × ${names(s.kinds)}`;
+    case 'kill': return s.kinds ? `Kill ${s.goal} × ${names(s.kinds)}` : `Kill ${s.goal} monsters`;
     case 'loot': return `Collect ${s.goal} × ${s.item} from ${names(s.kinds)} (${Math.round(s.chance * 100)}% chance each)`;
     case 'collect': return stepGoal(s) === 1 ? `Find the ${s.item}` : `Find ${stepGoal(s)} × ${s.item} lying around the map`;
+    case 'arms': return `Hand over ${s.goal} weapons and pieces of armour: ${armsList()}`;
     case 'reach': return s.place ? `${s.text} (${s.place})` : s.text;
     case 'talk': return `Talk to ${npc(s.npc)}`;
     case 'way': return `Light the waystone at ${wayById(s.id)?.name || s.id}`;
     case 'travel': return 'Travel by waystone';
     case 'escort': return `Escort ${npc(s.npc)} safely (${s.hp} life; they must not die)`;
     case 'cast': return `${s.text} (${s.goal} times)`;
-    case 'dungeon': return s.goal > 1 ? `${s.text}: ${s.goal}` : s.text;
-    case 'chest': return `Open ${s.goal || 1} ${s.kind === 'iron' ? 'iron-bound ' : ''}chest${(s.goal || 1) > 1 ? 's' : ''}${s.region ? ` in ${REGION_NAME[s.region] || s.region}` : s.kind === 'iron' ? ' in the raiders\' camps' : ' in the wilds'}`;
+    case 'dungeon':
+      if (s.dk === 'any') return `Clear ${s.goal} dungeons`;
+      return s.goal > 1 ? `${s.text}: ${s.goal}` : s.text;
+    case 'chest': return `Open ${s.goal || 1} ${s.kind === 'iron' ? 'iron-bound ' : ''}chest${(s.goal || 1) > 1 ? 's' : ''}${s.region ? ` in ${REGION_NAME[s.region] || s.region}` : s.kind === 'iron' ? ' in the raiders\' camps' : ''}`;
     case 'stone': return `Break ${(s.goal || 1) > 1 ? s.goal + ' Rift Stones' : 'a Rift Stone'}${s.dk === 'cave' ? ' in the Hollow Deep' : s.dk ? ' in the dungeon' : ''}`;
     case 'salvage': case 'forge': case 'buy': case 'sell': case 'stash': return (s.goal || 1) > 1 ? `${s.text}: ${s.goal}` : s.text;
     default: return s.text;

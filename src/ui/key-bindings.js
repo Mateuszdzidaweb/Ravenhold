@@ -26,6 +26,7 @@ export const GAME_KEYS = new Map([
   ['p', 'the passive tree'],
   ['g', 'the social window'],
   ['j', 'the quest journal'],
+  ['l', 'the leaderboard'],
   ['m', 'the map'],
   ['t', 'the town portal'],
   ['f', 'using what is beside you'],

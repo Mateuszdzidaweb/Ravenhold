@@ -55,7 +55,7 @@ The user: "there should be a main storyline [...] it should move the player arou
 - **The Frozen Host** (L18, Captain Edda Hale): Enter Frostfang Glacier; Melt the Ice Wall; Frost Runes taken; Defeat the Glacial Colossus.
 - **The Raven Returns** (L19, Harbourmaster Wend): Tell Brother Aldous; Tell Abel Haldane at the farm; Tell Tamsin; Meet Wend at the end of the pier.
 
-- **Ravenhold:** The Drowned Raven (Harbourmaster Wend, L3); Father's Strongboxes (Jory, L4); Old Fenn's Last Run (Old Fenn, L5); Pelts for Hesk (Hesk the Tanner, L5); The Ninth Banner (Brother Aldous, L6); The White Leader (Captain Edda Hale, L7); Sickness in the Hollow (Brother Aldous, L9); Moonwort for the Sick (Brother Aldous, L10); What the Hollow Remembers (Hesk the Tanner, L10); Wyrd Work (Bram, L8); Stones Across the Wilds (Orla Venn, L11); White Fangs (Tamsin Reed, L11); The Burnt Wood (Captain Edda Hale, L12); Raider Iron (Captain Edda Hale, L13); The Stormhide (Tamsin Reed, L14); The Stolen Carts (Jory, L15).
+- **Ravenhold:** The Drowned Raven (Harbourmaster Wend, L3); Father's Strongboxes (Jory, L4); Old Fenn's Last Run (Old Fenn, L5); Pelts for Hesk (Hesk the Tanner, L5); The Ninth Banner (Brother Aldous, L6); An Empty Armoury (Captain Edda Hale, L5); The White Leader (Captain Edda Hale, L7); Sickness in the Hollow (Brother Aldous, L9); Moonwort for the Sick (Brother Aldous, L10); What the Hollow Remembers (Hesk the Tanner, L10); Wyrd Work (Bram, L8); Stones Across the Wilds (Orla Venn, L11); White Fangs (Tamsin Reed, L11); The Burnt Wood (Captain Edda Hale, L12); Raider Iron (Captain Edda Hale, L13); The Stormhide (Tamsin Reed, L14); The Stolen Carts (Jory, L15).
 - **Haldane Farm:** The Bear in the Barley (Marta Haldane, L5); The Drowned Calf (Marta Haldane, L6); The Stolen Millstone (Marta Haldane, L7).
 - **Stillmere:** Old Nan's Nets (Old Nan, L4); Something in the Mere (Old Nan, L6); What the Mere Gave Back (Old Nan, L7).
 - **The Wolfwood:** Bears in the Bracken (Gerrit the Woodcutter, L7); The Clawed Trees (Gerrit the Woodcutter, L8); Timber for the Post (Gerrit the Woodcutter, L9).
@@ -81,6 +81,35 @@ Haldane Farm, the watch post on Marauders' Road and the ruined shrine become out
 A save from before the rebuild (`qv` not 3) keeps its house and stash, gold and gear; every mission (main or side) below the character's level counts as done, and missions under way start afresh, since their steps changed (`restore` in `shared/sim/players.js`). The waystone of any finished mission with a `way` step is lit. On a copy of the user's database: the level 53, 37, 30 and 25 characters had everything done and all three stones lit; the level 16 archer picks up at "The Hooded Sentinel"; level 11 at "Tamsin's Brother".
 
 The previous questline (40 quests, 18 Nov 2026, QUEST_VERSION 2) is in git history.
+
+## Counting side quests, the "deeds" (18 Dec 2026; `shared/deeds.js`)
+The user: "some side quest that come up at some point at act 1 for example open x chests, destroy x stones, kill x monsters". Ten of them, in four lines. Each starts by itself once its level is reached and the quest before it is done, counts while you play, and pays the moment the number is reached: nobody to talk to at either end.
+
+| Line | Quests (level) | Goals |
+| --- | --- | --- |
+| Monsters | Fewer Teeth (3), The Long Cull (8), Nothing Left to Howl (13) | 50, 150, 300 kills of anything |
+| Chests | Finders, Keepers (5), Dead Men's Savings (9), Every Lock in the Valley (14) | 5, 10, 15 |
+| Rift Stones | Cracks in the Ground (7), Breaker of Stones (11), Silence the Rift (16) | 3, 6, 10 |
+| Dungeons | Back into the Dark (11) | 3 cleared, either dungeon |
+
+- **Rewards:** gold (about 8,200 in all), a piece of gear or crafting stones, and a little XP: 1,250 for all ten, about 2% of an Act 1 run, so the levelling curve stays as it was. Never Legendary.
+- **What counts:** a monster is anything that fights (not a Rift Stone or a barrel). In a party every member near gets the kill; a chest or a stone counts for the one who opened or broke it. A dungeon counts once per clear, when its boss dies.
+- **On screen:** one message for several that start together, 2.6 s after the one before it (`src/game/deed-notes.js`). The tracker shows the two nearest to done, under the story, the side missions and the contracts, and none inside a dungeon, where the dungeon's own objectives need the room. The log gets a line per step up to a goal of 20 and about ten lines in all for a larger one.
+- **Old characters** past those levels start the first quest of each line at their next login, from 0.
+- **Checked:** `npm run check:deeds` (every goal, reward, order and counting rule), the bot (an Act 1 run of 140 minutes finished the three monster quests and the first of the chests and stones without looking for any), and by hand in the test browser.
+
+## An Empty Armoury (18 Dec 2026; `shared/armoury.js`, `shared/sim/armoury.js`, `src/ui/armoury.js`)
+The user: "the town is lack of armory and the player need to help", 50 weapons and 50 pieces of armour, by type, for some XP and 5% movement speed for ever. Captain Hale gives it from level 5, after "Provisions".
+
+- **What she wants:** 10 each of ten types. Weapons: one-handed swords, two-handed swords, hammers, bows, crossbows. Armour: helmets, body armour, gloves, boots, shields (the warrior's and the archer's kind both count).
+- **What counts:** Normal and Rare pieces from the bag. Never Unique, Legendary, set or forged pieces, and never worn gear.
+- **Handing over:** in any number of trips, as the bag holds 40. The conversation window shows each type's count and the pieces in your bag that count. Normal ones start out chosen, Rare ones do not; a click changes that. The client sends `{t: 'arms', uids}`; the server takes only what is in the bag, still missing, and within 5 m of her.
+- **The missing types:** a class finds few of the other class's weapons (about 3 of each per 1,000 kills). While the quest is under way, raiders, goblins, cultists and the risen dead each have a 20% chance to drop a Normal piece of a type still missing, counting what is in your bag. It is yours alone, like all loot.
+- **Pace** (simulated, the wilds' mix of creatures, 60 runs a class): about 1,000 kills for an archer and 900 for a warrior, roughly all of Act 1 (986). Without the extra drops it was 4,700 and 4,000. Hunting raiders is quicker.
+- **Reward:** 960 XP and +5% Movement Speed for good. The bonus is not stored: `lastingStats` in `shared/quests.js` reads it from the finished quests each time the stats are worked out, so it can't be lost or counted twice. Any quest can give one with `reward.stats`. It adds to the Movement Speed from boots and passives.
+- **On screen:** the tracker shows weapons and armour apart. The light over Hale and her marker on the maps come on only while you carry something she needs, and the tooltip of such an item says so. The bonus is named in the reward, the Move speed tooltip and the Leaderboard window's statistics.
+- **Old characters** have it still to do, whatever their level.
+- **Checked:** `npm run check:armoury`, and by hand in the test browser from the offer to the bonus after logging in again. The bot skips it.
 
 ## Rewards
 Gold, XP, potions and gear as now, plus crafting stones and materials. Items Normal → Rare → Unique (Unique only on the big story beats and the dungeons). **Never Legendary** (the old "Smoke Clears" Legendary necklace becomes Unique). Quest XP (`X(level, size)` in `shared/quests.js`) adds up to 35% of the experience from level 1 to 19; fighting is the rest. A first pass gave 88%, far too fast.

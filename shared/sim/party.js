@@ -50,6 +50,6 @@ export class PartyPart {
   // perks, kill count, bounty and loot stay theirs (combat.js).
   partyKill(by, t) {
     const near = this.partyNear(by), n = near.length, base = n > 1 ? Math.ceil(t.xp * (1 + PARTY.bonus * (n - 1)) / n) : t.xp;
-    for (const q of near) { this.giveXp(q, xpFor(q.level, t.level, base)); if (q !== by) { this.qEvent(q, 'kill', { kind: t.kind }); this.qEvent(q, 'loot', { kind: t.kind, zone: t.zone, x: t.x, z: t.z }); } }
+    for (const q of near) { this.giveXp(q, xpFor(q.level, t.level, base)); if (q !== by) this.questKill(q, t); }
   }
 }

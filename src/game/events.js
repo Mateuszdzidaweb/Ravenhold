@@ -3,7 +3,9 @@
 // through `game` (see main.js).
 import { GLACIER, DUNGEONS, CAVE } from '../../shared/dungeon.js';
 import { RARITY, STONES, AFFIXES, TIER_COL } from '../../shared/items.js';
-import { QUESTS, stepGoal, ACT1 } from '../../shared/quests.js';
+import { QUESTS, stepGoal, MAIN } from '../../shared/quests.js';
+import { lastingRewards } from '../../tools/quest-text.mjs';
+import { announceDeed, isWorthLogging } from './deed-notes.js';
 import { ACTIVE, P_RANK, rankName, ELEMENTS, pathName, pathCol } from '../../shared/skills.js';
 import { closeMark, lightningStyle, stormForks } from '../render/lightning-path.js';
 import { masteryFx } from './mastery-fx.js';
@@ -351,11 +353,12 @@ export function handleEvent(e) {
     case 'reroll': if (mine) { game.snd.ui('anvil', { gain: 1, rate: 1.15 }); game.ui.rerollResult?.(e); game.log(`Oswin rerolls <b>${game.esc(e.name)}</b>: quality ${e.from}% → ${e.to}%.`, 'loot'); } break;
     case 'stashtab': if (mine) { game.snd.ui('coins'); game.log(`Your stash has a new tab (tab ${e.n}) for <b class="gold">${e.cost.toLocaleString('en-US')} gold</b>.`, 'loot'); } break;
     case 'mats': if (mine) game.log(`Received ${[e.scrap && `<b>${e.scrap} Iron Scrap</b>`, e.gstone && `<b class="gold">${e.gstone} Golden Stone${e.gstone > 1 ? 's' : ''}</b>`].filter(Boolean).join(' and ')}`, 'loot'); break;   // a quest's materials
+    case 'arms': if (mine) { game.snd.ui('drop', { rate: 0.8 }); game.log(`You hand over <b>${e.n} ${e.n > 1 ? 'pieces' : 'piece'}</b> for the armoury.`, 'quest'); } break;
     case 'salvage': if (mine) { game.snd.ui('anvil', { gain: 0.9, rate: 0.85 }); game.ui.salvageResult?.(e); game.log(`Oswin breaks down ${e.n} item${e.n > 1 ? 's' : ''}: <b>+${e.scrap} Iron Scrap</b>${e.gstone ? `, <b style="color:#f2c84a">+${e.gstone} Golden Stone${e.gstone > 1 ? 's' : ''}</b>` : ''}.`, 'loot'); } break;
     case 'forge': if (mine) { game.snd.ui(e.ok ? 'anvil' : 'crack', { gain: 1 }); game.ui.forgeResult?.(e); if (e.ok) game.log(`The forge holds: <b>${game.esc(e.name)}</b>.`, 'loot'); else game.log(`The forging failed${e.up < e.from ? `; it fell back to <b>+${e.up}</b>` : ''}.`, 'sys'); } break;
     case 'nostam': if (mine) { game.snd.ui('deny'); game.notice('Too winded to roll'); game.ui.winded?.(); } break;
-    case 'questaccept': if (mine) { game.snd.ui('page'); game.log(`Quest accepted: <b>${QUESTS[e.q].title}</b>`, 'quest'); if (QUESTS[e.q].auto) game.toast(`${QUESTS[e.q].title}<br><small style="font-size:18px">${QUESTS[e.q].steps[0].text}</small>`); } break;
-    case 'qprog': if (mine) { const step = QUESTS[e.q].steps[e.s], goal = stepGoal(step); if (goal > 1 && e.n < goal) game.log(`${step.text}: ${e.n}/${goal}`, 'quest'); if (step.type === 'reach' && step.lore && e.n >= goal) game.showLore(step.place || QUESTS[e.q].title, step.lore); } break;
+    case 'questaccept': if (mine) { game.snd.ui('page'); game.log(`Quest accepted: <b>${QUESTS[e.q].title}</b>`, 'quest'); if (QUESTS[e.q].deed) announceDeed(game.toast, e.q); else if (QUESTS[e.q].auto) game.toast(`${QUESTS[e.q].title}<br><small style="font-size:18px">${QUESTS[e.q].steps[0].text}</small>`); } break;
+    case 'qprog': if (mine) { const step = QUESTS[e.q].steps[e.s], goal = stepGoal(step); if (goal > 1 && isWorthLogging(e.n, goal)) game.log(`${step.text}: ${e.n}/${goal}`, 'quest'); if (step.type === 'reach' && step.lore && e.n >= goal) game.showLore(step.place || QUESTS[e.q].title, step.lore); } break;
     case 'qstep': if (mine) game.toast(`New objective<br><small style="font-size:18px">${QUESTS[e.q].steps[e.s].text}</small>`); break;
     case 'qready': if (mine) game.snd.ui('quest', { gain: 0.7 }); if (mine) game.toast(`Objective complete<br><small style="font-size:18px">Return to ${game.npcName(QUESTS[e.q].to)}</small>`); break;
     // the bounty board (26 Nov 2026; shared/bounty.js)
@@ -370,7 +373,7 @@ export function handleEvent(e) {
       if (mine && v) { v.c.play('pickup', 0.75); game.floatText(game.headPos(v, 2.4), '+ ' + e.item, 'gold'); const g = game.gatherViews.get(e.q + ':' + e.i); if (g) { game.fx.sparkle(g.g.position, 0xffd27a); game.world.town.remove(g.g); game.gatherViews.delete(e.q + ':' + e.i); } } break;
     case 'escorted': if (mine) game.log(`${game.npcName(QUESTS[e.q].steps.find(s2 => s2.type === 'escort').npc)} made it safely.`, 'quest'); break;
     case 'questfail': if (mine) { game.toast(`Quest failed<br><small style="font-size:18px">${game.npcName(e.npc)} has fallen. Speak to them to try again.</small>`); game.log(`<b>${QUESTS[e.q].title}</b> failed: ${game.npcName(e.npc)} has fallen.`, 'sys'); } break;
-    case 'questdone': if (mine) { game.snd.ui('quest', { gain: 1 }); const q = QUESTS[e.q]; game.toast(e.q === ACT1.at(-1) ? `Act 1 complete<br><small style="font-size:18px">${q.title}</small>` : `Quest complete<br><small style="font-size:18px">${q.title}</small>`); game.log(`Quest complete: <b>${q.title}</b>`, 'quest'); if (q.main && q.next) game.log(`Next in the story: ${game.esc(q.next)}`, 'quest'); } break;   // (15 Dec 2026)
+    case 'questdone': if (mine) { game.snd.ui('quest', { gain: 1 }); const q = QUESTS[e.q]; game.toast(e.q === MAIN.at(-1) ? `Act 1 complete<br><small style="font-size:18px">${q.title}</small>` : `Quest complete<br><small style="font-size:18px">${[q.title, ...lastingRewards(q.reward)].join('<br>')}</small>`); for (const bonus of lastingRewards(q.reward)) game.log(`Yours now: <b class="gold">${bonus}</b>`, 'quest'); game.log(`Quest complete: <b>${q.title}</b>`, 'quest'); if (q.main && q.next) game.log(`Next in the story: ${game.esc(q.next)}`, 'quest'); } break;   // (15 Dec 2026)
     case 'chat': {   // everyone reads it in the log (with where the speaker is, if not here); those in the same place see it over their head
       const here = v && v.zone === game.myZone, where = v && !here ? ` <i class="where">· ${game.esc(v.zone === 'away' ? 'elsewhere' : THEME.zones?.[v.zone] || ZONES[v.zone]?.name || 'elsewhere')}</i>` : '';
       game.log(`<b class="${mine ? 'me' : ''}">${game.esc(v?.d.n || 'Someone')}:</b> ${game.esc(e.text)}${where}`, 'chat');

@@ -1,0 +1,86 @@
+/* The Leaderboard window (L; standings.js): the ranking and your own statistics. */
+.gwin.left.stw { width: 600px; }
+
+.stw .st-tabs { display: flex; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid #3a3022; }
+.stw .st-tab {
+  flex: 1;
+  padding: 8px 0 7px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: #a89a7e;
+  font: 400 17px var(--font);
+  cursor: pointer;
+}
+.stw .st-tab:hover { color: var(--gold2); }
+.stw .st-tab.on { color: var(--gold2); border-bottom-color: var(--gold); }
+.stw .st-note { margin: 10px 0 0; color: #a89a7e; font: italic 15px/1.35 var(--font); }
+
+/* ---- the ranking */
+.stw .st-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: min(560px, calc(100 * var(--vh) - 420px));
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #5a4a32 #0a0907;
+  scrollbar-gutter: stable;
+}
+.stw .st-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1.5fr) 76px minmax(0, 1.4fr) 48px;
+  gap: 10px;
+  align-items: center;
+  flex: none;
+  padding: 6px 10px;
+  background: #0d0b08;
+  border: 1px solid #2a2318;
+  color: #cfc4ab;
+  font: 16px var(--font);
+}
+.stw .st-head {
+  margin-right: 8px; /* the list's scrollbar */
+  padding-block: 2px;
+  background: none;
+  border-color: transparent;
+  color: #a89a7e;
+  font-size: 14px;
+}
+.stw .st-head span:last-child, .stw .st-level { text-align: right; }
+.stw .st-rank { color: #a89a7e; font-weight: 400; line-height: 1; }
+.stw .st-level { color: #fff9ec; font-size: 18px; }
+.stw .st-name { overflow: hidden; color: #f0e8d8; text-overflow: ellipsis; white-space: nowrap; }
+.stw .st-on {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: #7ac25a;
+  box-shadow: 0 0 6px #7ac25a;
+  vertical-align: middle;
+}
+.stw .st-none { color: #7d725c; }
+.stw .st-row.mine { border-color: #a8874e; background: linear-gradient(90deg, #3a2d14, #14100a); }
+.stw .st-own { margin: 6px 8px 0 0; padding-top: 6px; border-top: 1px solid #3a3022; }
+.stw .st-top1 .st-rank { color: #f2cf6a; font: 700 20px/1 'Cinzel', serif; }
+.stw .st-top2 .st-rank { color: #d3dae2; font: 700 19px/1 'Cinzel', serif; }
+.stw .st-top3 .st-rank { color: #d2935a; font: 700 18px/1 'Cinzel', serif; }
+
+/* ---- your statistics */
+.stw .st-who { margin: 0 0 4px; color: #a89a7e; font: 16px var(--font); }
+.stw .st-who b { margin-right: 10px; color: #f0d39a; font: 700 21px 'Cinzel', serif; }
+.stw .st-record h5 {
+  margin: 14px 0 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #3a3022;
+  color: var(--gold2);
+  font: 700 15px 'Cinzel', serif;
+  letter-spacing: .05em;
+}
+.stw .st-stat { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 10px; }
+.stw .st-stat:nth-child(odd) { background: #0d0b0899; }
+.stw .st-stat img { width: 26px; height: 26px; object-fit: contain; }
+.stw .st-stat span { color: #cfc4ab; font: 17px var(--font); }
+.stw .st-stat b { margin-left: auto; color: #fff9ec; font: 700 19px var(--font); }

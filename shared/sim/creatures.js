@@ -11,6 +11,7 @@ import { CAVE, DUNGEONS, dungeonOf } from '../dungeon.js';
 import { STONES, STONE_STACK, genItem, genStone, greyMul } from '../items.js';
 import { cellCenter, nearestFree, toCell, walkable } from '../path.js';
 import { ACT1, QUESTS } from '../quests.js';
+import { addToRecord } from '../records.js';
 import { DAY, ZONES, regionAt } from '../world.js';
 import { BOSS_GROW, COLOSSUS, ENEMY, ENEMY_EASE, ENEMY_GROW, ENEMY_HP, WILD_ELITE_GROW, WILD_GROW, KILL_XP, gearMul, lateMul, DUNGEON_XP, SCALE_NEAR, TP, inTownWalls, rnd } from './common.js';
 
@@ -41,6 +42,7 @@ export class CreaturesPart {
     const guard = [...this.ents.values()].find(e => e.kind !== 'player' && e.kind !== 'escort' && e.hp > 0 && e.zone === c.zone && Math.hypot(e.x - c.x, e.z - c.z) < CHEST_RULES.guard);
     if (guard) { this.events.push({ e: 'deny', id: p.id, msg: 'Guarded: clear the camp first' }); return; }
     c.open = true; c.t = CHEST_RULES.linger; this.chestVer++;
+    addToRecord(p, 'chests');
     this.qEvent(p, 'chest', { region: c.dg ? null : regionAt(c.x, c.z)?.id, kind: c.kind });   // quests: chests opened (in a region of the wilds)
     // personal loot (15 Dec 2026): each party member near has their own roll, as for a kill (shared/sim/combat.js)
     const near = this.partyNear(p), n = near.length, share = n > 1 ? (1 + PARTY.bonus * (n - 1)) / n : 1; let k = 0;
@@ -125,7 +127,7 @@ export class CreaturesPart {
     else if (m.c === 'hp') { const D = p.dg && this.dungeons.get(p.dg); for (const e of this.ents.values()) if (e.kind !== 'player' && e.dg === D?.id && e.hp > 0 && (e.def?.boss || e.def?.mini) && (!m.k || e.kind === m.k || e.mini === m.k)) e.hp = Math.max(1, Math.round(e.maxHp * (+m.f || 0.5))); }   // set a boss's or guardian's life: hp {k, f}
     else if (m.c === 'phase') { const D = p.dg && this.dungeons.get(p.dg), e = D?.boss; if (e && e.hp > 0) e.hp = Math.round(e.maxHp * ({ 1: 0.95, 2: 0.55, 3: 0.25 }[m.n] || 0.95)); }   // the Colossus to a phase: phase {n: 1|2|3}
     else if (m.c === 'enrage') { const e = p.dg && this.dungeons.get(p.dg)?.boss; if (e?.bs) e.bs.fightT = COLOSSUS.ENRAGE_T - 1; }   // the Colossus about to rage
-    else if (m.c === 'act1') { for (const id of ACT1) if (QUESTS[id].chapter < 5) { p.quests[id] = true; delete p.qstate[id]; } p.dirty = true; this.events.push({ e: 'deny', id: p.id, msg: 'Act 1 marked done' }); }   // test: as if Act 1 were finished
+    else if (m.c === 'act1') { for (const id of ACT1) if (QUESTS[id].chapter < 5 && !QUESTS[id].deed && !QUESTS[id].reward.stats) { p.quests[id] = true; delete p.qstate[id]; } p.dirty = true; this.events.push({ e: 'deny', id: p.id, msg: 'Act 1 marked done' }); }   // test: as if Act 1 were finished
     else if (m.c === 'braziers') { const D = p.dg && this.dungeons.get(p.dg); if (D?.ob) D.ob.br.forEach((_, i) => this.lightBrazier(D, i)); }   // light every brazier in your copy
     else if (m.c === 'chests') { const near = [...this.chests.values()].filter(c => c.zone === p.zone).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); this.events.push({ e: 'deny', id: p.id, msg: near.slice(0, 3).map(c => `${c.kind} ${c.x},${c.z}`).join(' | ') }); }
     else if (m.c === 'die') { p.hp = 1; this.damage(p, 1e9, null); }

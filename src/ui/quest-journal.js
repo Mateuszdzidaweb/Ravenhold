@@ -3,8 +3,9 @@
 import { QUESTS, ACT1, MAIN, QUEST_NPCS, CHAPTERS, questState, stepOf, stepGoal, questRewardItem, questMats, nextMain } from '../../shared/quests.js';
 import { BASES, RARITY, POTIONS } from '../../shared/items.js';
 import { itemIconUrl } from '../../shared/item-icons.js';
-import { objective, typesOf, names } from '../../tools/quest-text.mjs';
+import { armsList, killTargets, lastingRewards, names, objective, typesOf } from '../../tools/quest-text.mjs';
 import { THEME } from '../theme.js';
+import { armsProgressText } from './armoury.js';
 import { placeFromSave, placeToSave, toUi, uiHeight, uiWidth } from './ui-scale.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -16,7 +17,7 @@ export function rewardHtml(id, p, potionIcon) {
   // the exact item you will get (hover it for its stats: src/main.js)
   const items = R.items.map((r, i) => { const it = questRewardItem(p, id, i), potion = it.slot === 'potion', stone = it.slot === 'stone', url = potion ? null : stone ? `/img/items/${it.base}stone.png` : itemIconUrl(it.base, it.lvl, it.rarity, p.cls, it);
     return `<div class="qr-item r${it.rarity}" data-rq="${id}" data-ri="${i}"><span class="qr-pic">${url ? `<img src="${url}" alt="">` : potionIcon(it.base)}</span><span><b class="rar r${it.rarity}">${esc(potion || stone ? `${it.name} ×${it.qty}` : it.name)}</b>${potion ? '<small>Potion</small>' : stone ? '<small>Crafting stone</small>' : `<small>Item level ${it.lvl}</small>`}</span></div>`; }).join('');
-  return `<div class="qr"><div class="qr-head">Rewards</div><div class="qr-main"><span class="qr-gold"><i></i>${R.gold.toLocaleString('en-GB')} gold</span><span class="qr-xp"><i></i>${R.xp.toLocaleString('en-GB')} experience</span>${matsText(p, id) ? `<span class="qr-mats">${matsText(p, id)}</span>` : ''}</div><div class="qr-items">${items}</div></div>`;
+  return `<div class="qr"><div class="qr-head">Rewards</div><div class="qr-main">${R.gold ? `<span class="qr-gold"><i></i>${R.gold.toLocaleString('en-GB')} gold</span>` : ''}<span class="qr-xp"><i></i>${R.xp.toLocaleString('en-GB')} experience</span>${lastingRewards(R).map(bonus => `<span class="qr-lasting"><i></i>${esc(bonus)}</span>`).join('')}${matsText(p, id) ? `<span class="qr-mats">${matsText(p, id)}</span>` : ''}</div><div class="qr-items">${items}</div></div>`;
 }
 // a reward's materials, in words ("40 Iron Scrap, 1 Golden Stone"): less what its steps have handed over (questMats, 16 Dec 2026)
 const matsText = (p, id) => { const M = questMats(p, id); return [M?.scrap && `${M.scrap} Iron Scrap`, M?.gstone && `${M.gstone} Golden Stone${M.gstone > 1 ? 's' : ''}`].filter(Boolean).join(', '); };
@@ -41,9 +42,10 @@ const SVG = {
 // an objective as a title and a smaller line under it
 function stepParts(s) {
   switch (s.type) {
-    case 'kill': return [`Kill ${names(s.kinds)}`, ''];
+    case 'kill': return [`Kill ${killTargets(s)}`, ''];
     case 'loot': return [`Collect ${s.item}${stepGoal(s) > 1 && !/s$/.test(s.item) ? 's' : ''}`, `Dropped by ${names(s.kinds)} · ${Math.round(s.chance * 100)}% chance`];
     case 'reach': return [s.text, s.place || ''];
+    case 'arms': return [`Bring ${s.goal} weapons and pieces of armour`, armsList()];
     case 'escort': return [`Escort ${npcName(s.npc)}`, `${s.hp} life; they must not die`];
     default: return [objective(s), ''];
   }
@@ -146,7 +148,7 @@ function darkJournal({ el, player, potionIcon, onShowMap, tracked, onTrack }) {
       done: ['done', SVG.check, 'Completed', to ? `Handed in to ${to}` : 'Done'] }[st];
     const story = st === 'offer' ? Q.offer?.[0] : st === 'done' ? Q.turnIn?.[Q.turnIn.length - 1] : Q.active || Q.offer?.[0];
     const steps = Q.steps.map((s, i) => { const [t, small] = stepParts(s), goal = stepGoal(s), n = i < cur ? goal : i === cur ? Math.min(p.qstate[id]?.n || 0, goal) : 0;
-      const k = i < cur ? 'done' : i === cur ? 'now' : 'later', hint = i === cur && s.hint ? s.hint : '';
+      const k = i < cur ? 'done' : i === cur ? 'now' : 'later', hint = i !== cur ? '' : s.type === 'arms' ? `${armsProgressText(p)} · ${s.hint}` : s.hint || '';
       return `<div class="jr2-obj ${k}"><i class="jr2-box">${k === 'done' ? SVG.check : k === 'now' ? SVG.pin : ''}</i><span><b>${esc(t)}</b>${small || hint ? `<small>${esc([small, hint].filter(Boolean).join(' · '))}</small>` : ''}</span><em>${counted(s) && k !== 'later' ? `${n} / ${goal}` : k === 'now' ? 'Next step' : ''}</em></div>`; }).join('')
       + (st === 'ready' && to ? `<div class="jr2-obj now"><i class="jr2-box">${SVG.pin}</i><span><b>Return to ${esc(to)}</b></span><em>Next step</em></div>` : '');
     const R = Q.reward, items = R.items.map((r, i) => { const it = questRewardItem(p, id, i), potion = it.slot === 'potion', stone = it.slot === 'stone', url = potion ? null : stone ? `/img/items/${it.base}stone.png` : itemIconUrl(it.base, it.lvl, it.rarity, p.cls, it);
@@ -159,7 +161,7 @@ function darkJournal({ el, player, potionIcon, onShowMap, tracked, onTrack }) {
         ${story ? `<p class="jr2-story">${esc(story)}</p>` : ''}
         <h4 class="jr2-h">Objectives<i></i></h4>${steps}
         <h4 class="jr2-h">Rewards<i></i></h4>
-        <div class="jr2-chips"><span class="jr2-chip"><img src="/img/stats/gold.webp" alt="">${R.gold.toLocaleString('en-GB')} Gold</span><span class="jr2-chip">${SVG.xp}${R.xp.toLocaleString('en-GB')} XP</span>${(M => `${M?.scrap ? `<span class="jr2-chip mat"><i class="scrap"></i>${M.scrap} Iron Scrap</span>` : ''}${M?.gstone ? `<span class="jr2-chip mat"><i class="gst"></i>${M.gstone} Golden Stone${M.gstone > 1 ? 's' : ''}</span>` : ''}`)(questMats(p, id))}</div>
+        <div class="jr2-chips">${R.gold ? `<span class="jr2-chip"><img src="/img/stats/gold.webp" alt="">${R.gold.toLocaleString('en-GB')} Gold</span>` : ''}<span class="jr2-chip">${SVG.xp}${R.xp.toLocaleString('en-GB')} XP</span>${lastingRewards(R).map(bonus => `<span class="jr2-chip"><img src="/img/stats/stamina.webp" alt="">${esc(bonus)}</span>`).join('')}${(M => `${M?.scrap ? `<span class="jr2-chip mat"><i class="scrap"></i>${M.scrap} Iron Scrap</span>` : ''}${M?.gstone ? `<span class="jr2-chip mat"><i class="gst"></i>${M.gstone} Golden Stone${M.gstone > 1 ? 's' : ''}</span>` : ''}`)(questMats(p, id))}</div>
         ${items ? `<div class="jr2-items">${items}</div>` : ''}
       </div>
       <div class="jr2-foot"><i>${SVG.pin}</i><span>${who}</span>${st !== 'done' ? '<button class="jr2-map">Show on map</button>' : ''}${live ? `<button class="jr2-track${trk ? ' on' : ''}">${trk ? SVG.check + 'Tracking' : SVG.pin + 'Track quest'}</button>` : ''}</div>`;
