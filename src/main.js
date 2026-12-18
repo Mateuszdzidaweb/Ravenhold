@@ -41,6 +41,7 @@ import { createLanding, touchChar } from './ui/landing.js';
 import { createEscMenu } from './ui/esc-menu.js';
 import { onKeysChange, skillKeysSummary, slotForKey, slotKeyLabel } from './ui/key-bindings.js';
 import { createKeySettings } from './ui/key-settings.js';
+import { uiHeight, uiWidth } from './ui/ui-scale.js';
 import { log, chatUI } from './ui/chat.js';
 import { groundModel, variantOf, tierOf, preloadItemModels, preloadArmour, armourGroundModel, ARMOUR_SLOTS, MODEL_BASES, cachedItemModels } from './render/item-models.js';
 import { initEvents, EL_ARROW, ICE_GEO, ICE_MAT, handleEvent } from './game/events.js';
@@ -1054,7 +1055,10 @@ function updateHud() {
 const clock = new THREE.Clock(); let frames = 0, fpsT = 0, time = 0, hoverT = 0, mapT = 0;
 const proj = new THREE.Vector3();
 const VIEW = new THREE.Frustum(), VIEW_M = new THREE.Matrix4(), VIEW_S = new THREE.Sphere(new THREE.Vector3(), 6); // what the camera sees (with a margin, so shadows at the edge stay)
-function toScreen(p) { proj.copy(p).project(camera); return [(proj.x * 0.5 + 0.5) * innerWidth, (-proj.y * 0.5 + 0.5) * innerHeight, proj.z]; }
+function toScreen(p) { // where a label for this spot in the world goes, in the interface's pixels
+  proj.copy(p).project(camera);
+  return [(proj.x * 0.5 + 0.5) * uiWidth(), (-proj.y * 0.5 + 0.5) * uiHeight(), proj.z];
+}
 
 // frame pacing: at most 60 frames a second (ProMotion screens would otherwise ask for 120), and 20 while the window
 // isn't in focus; the sun's shadow map is redrawn every other frame (it's about a third of the frame's GPU time)

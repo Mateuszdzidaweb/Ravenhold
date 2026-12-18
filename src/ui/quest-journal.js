@@ -5,6 +5,7 @@ import { BASES, RARITY, POTIONS } from '../../shared/items.js';
 import { itemIconUrl } from '../../shared/item-icons.js';
 import { objective, typesOf, names } from '../../tools/quest-text.mjs';
 import { THEME } from '../theme.js';
+import { placeFromSave, placeToSave, toUi, uiHeight, uiWidth } from './ui-scale.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const SLOT = { helmet: 'Helmet', body: 'Body Armour', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace', ring: 'Ring', offhand: 'Shield' };
@@ -175,17 +176,17 @@ function darkJournal({ el, player, potionIcon, onShowMap, tracked, onTrack }) {
   // moving it (18 Nov 2026): drag the header to move the journal anywhere on screen; where you leave it is remembered in
   // this browser (rh-jrpos), and a double-click on the header puts it back in the middle
   const frame = $('.jr-frame'), head = $('.jr2-head'), POS = 'rh-jrpos';
-  const clamp = (x, y) => [Math.max(80 - frame.offsetWidth, Math.min(innerWidth - 80, x)), Math.max(0, Math.min(innerHeight - 60, y))];
-  const place = p => { if (!p) { frame.classList.remove('moved'); frame.style.left = frame.style.top = ''; return; } const [x, y] = clamp(p.x, p.y); frame.classList.add('moved'); frame.style.left = x + 'px'; frame.style.top = y + 'px'; };
+  const clamp = (x, y) => [Math.max(80 - frame.offsetWidth, Math.min(uiWidth() - 80, x)), Math.max(0, Math.min(uiHeight() - 60, y))];
+  const place = p => { if (!p) { frame.classList.remove('moved'); frame.style.left = frame.style.top = ''; return; } const [x, y] = clamp(...placeFromSave(p, frame)); frame.classList.add('moved'); frame.style.left = x + 'px'; frame.style.top = y + 'px'; };
   let pos = null, dragged = false; try { pos = JSON.parse(localStorage.getItem(POS) || 'null'); } catch {}
   head.title = 'Drag to move · double-click to put it back in the middle';
   head.addEventListener('pointerdown', e => {
     if (e.button !== 0 || e.target.closest('button, input')) return; e.preventDefault();
     const r = frame.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top, sx = e.clientX, sy = e.clientY; frame.classList.add('moved', 'dragging');
-    const mv = ev => { const [x, y] = clamp(ev.clientX - ox, ev.clientY - oy); frame.style.left = x + 'px'; frame.style.top = y + 'px'; };
+    const mv = ev => { const [x, y] = clamp(toUi(ev.clientX - ox), toUi(ev.clientY - oy)); frame.style.left = x + 'px'; frame.style.top = y + 'px'; };
     // a drag let go over the dark backdrop isn't a click on it (that would close the journal)
     const up = ev => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); frame.classList.remove('dragging'); dragged = Math.hypot(ev.clientX - sx, ev.clientY - sy) > 3;
-      pos = { x: parseFloat(frame.style.left), y: parseFloat(frame.style.top) }; try { localStorage.setItem(POS, JSON.stringify(pos)); } catch {} };
+      pos = placeToSave(frame); try { localStorage.setItem(POS, JSON.stringify(pos)); } catch {} };
     mv(e); addEventListener('pointermove', mv); addEventListener('pointerup', up);
   });
   head.addEventListener('dblclick', e => { if (e.target.closest('button, input')) return; pos = null; try { localStorage.removeItem(POS); } catch {} place(null); });

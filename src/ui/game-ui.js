@@ -11,6 +11,9 @@ import { WAYSTONES, litWays } from '../../shared/waystones.js';
 import { BOOK_STACK, bookChance, bookCount, bookSkill, bookStock } from '../../shared/books.js';
 import { renderStats, updateVitals } from './character-stats.js';
 import { KEY_SLOTS, onKeysChange, slotKeyLabel } from './key-bindings.js';
+import {
+  UI_SIZES, currentUiSize, placeFromSave, placeToSave, setUiSize, startUiScale, toUi, uiHeight, uiScale, uiWidth,
+} from './ui-scale.js';
 import { createPreview } from '../render/preview.js';
 import { itemIconUrl } from '../render/item-models.js';
 import { createSocial } from './social.js';
@@ -167,13 +170,30 @@ const HUD_IC = { helm: 'character', laurel: 'passives' };
 export function createGameUI({ send, notify, getHover, getMe, getSocial = () => ({ myCh: 0, chList: [], chCap: 32 }) }) {
   const S = { me: null, vendor: null, open: { inv: false, skills: false, passives: false, social: false }, drag: null };
   const setBox = THEME.id === 'dark' ? el('div', 'esc-set') : null;   // the Esc menu's Settings (Dark fantasy): UI size, graphics, loot, and the sound sliders (src/main.js)
+  const NEW_HUD = document.documentElement.classList.contains('world-dark');
+  if (NEW_HUD) startUiScale();
   const root = el('div', 'gui'); document.body.appendChild(root);
 
   // ---------------- tooltip
   const tip = el('div', 'tip'); document.body.appendChild(tip);
   const tip2 = el('div', 'tip tip2'); document.body.appendChild(tip2);
-  const placeTip = (e) => { const w = tip.offsetWidth, h = tip.offsetHeight; let x = e.clientX + 18, y = e.clientY + 14; if (x + w > innerWidth - 8) x = e.clientX - w - 18; if (y + h > innerHeight - 8) y = innerHeight - h - 8; tip.style.left = x + 'px'; tip.style.top = y + 'px';
-    if (tip2.style.display === 'block') { let x2 = x - tip2.offsetWidth - 8; if (x2 < 8) x2 = x + w + 8; tip2.style.left = x2 + 'px'; tip2.style.top = y + 'px'; } };
+  function moveTo(element, x, y) {
+    element.style.left = x + 'px';
+    element.style.top = y + 'px';
+  }
+  // beside the pointer, turned to its other side at the screen's edge; what you wear now (tip2) beside that
+  function placeTip(e) {
+    const pointerX = toUi(e.clientX);
+    const width = tip.offsetWidth;
+    const fitsOnTheRight = pointerX + 18 + width <= uiWidth() - 8;
+    const x = fitsOnTheRight ? pointerX + 18 : pointerX - width - 18;
+    const y = Math.min(toUi(e.clientY) + 14, uiHeight() - tip.offsetHeight - 8);
+    moveTo(tip, x, y);
+
+    if (tip2.style.display !== 'block') return;
+    const besideX = x - tip2.offsetWidth - 8;
+    moveTo(tip2, besideX < 8 ? x + width + 8 : besideX, y);
+  }
   // the character sheet's Offence and Defence boxes (in the side panel)
   const statBoxes = (me, st) => `
         <div class="box"><h4>${ui(MI.swords)}Offence</h4>${statRow(icon('sword1'), 'Damage', `${st.dmgMin} – ${st.dmgMax}`)}${statRow(ui(MI.bolt), 'Attacks/s', st.aps)}${statRow(ui(MI.bolt), 'Attack speed', `+${st.asBonus ?? 0}%`)}${statRow(ui(MI.star), 'Crit', `${st.crit}% (×${st.critMulti}%)`)}${statRow(ui(MI.boot), 'Move speed', st.ms)}${statRow(ui(MI.boot), 'Stamina', `${Math.floor(me.st ?? st.maxSt)} / ${st.maxSt} (+${st.stRegen}/s)`)}</div>
@@ -315,7 +335,13 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   const imenu = el('div', 'imenu'); document.body.appendChild(imenu);
   const closeMenu = () => { imenu.style.display = 'none'; imenu.classList.remove('gems'); };
   // by the pointer, kept on screen; measured from the top-left corner first, or a menu last shown near the right edge wraps narrow
-  const placeMenu = e => { imenu.style.left = imenu.style.top = '0px'; imenu.style.display = 'block'; const w = imenu.offsetWidth, h = imenu.offsetHeight; imenu.style.left = Math.min(e.clientX + 6, innerWidth - w - 8) + 'px'; imenu.style.top = Math.max(8, Math.min(e.clientY + 6, innerHeight - h - 8)) + 'px'; };
+  const placeMenu = e => {
+    moveTo(imenu, 0, 0);
+    imenu.style.display = 'block';
+    const x = Math.min(toUi(e.clientX) + 6, uiWidth() - imenu.offsetWidth - 8);
+    const y = Math.min(toUi(e.clientY) + 6, uiHeight() - imenu.offsetHeight - 8);
+    moveTo(imenu, x, Math.max(8, y));
+  };
   const unpin = () => { if (!pinned) return; pinned = false; tip.classList.remove('pinned'); tip2.classList.remove('pinned'); hideTip(); };
   function compareAt(it, mode, cell) {
     const r = cell.getBoundingClientRect(); unpin();
@@ -359,7 +385,11 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     const col = STONES[base]?.col || '#b48cff'; wInv.style.setProperty('--sc', col); wVen.style.setProperty('--sc', col);
     document.querySelectorAll('#w-inv [data-c], #w-vendor [data-c]').forEach(d => d.classList.toggle('stone-ok', on && stoneFits(base, cellItem(d))));
   }
-  const aimMove = e => { aimTag.style.left = Math.min(e.clientX + 14, innerWidth - aimTag.offsetWidth - 6) + 'px'; aimTag.style.top = Math.min(e.clientY + 12, innerHeight - aimTag.offsetHeight - 6) + 'px'; };   // kept on screen
+  const aimMove = e => { // kept on screen
+    const x = Math.min(toUi(e.clientX) + 14, uiWidth() - aimTag.offsetWidth - 6);
+    const y = Math.min(toUi(e.clientY) + 12, uiHeight() - aimTag.offsetHeight - 6);
+    moveTo(aimTag, x, y);
+  };
   // the stone in use keeps a ring and an "In use" tag while you choose; the item it works on flashes in the stone's colour
   // when it's used (0.9 s, carried across the bag's redraws by starting the animation part-way through)
   let hit = null;   // { sel, t, col }
@@ -447,11 +477,15 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   const POS_KEY = 'rh-winpos'; let winPos = {}; try { winPos = JSON.parse(localStorage.getItem(POS_KEY) || '{}') || {}; } catch {}
   const savePos = () => { try { localStorage.setItem(POS_KEY, JSON.stringify(winPos)); } catch {} };
   let zTop = 10;
-  const clampPos = (w, x, y) => { const ww = w.offsetWidth || 400; return [Math.max(80 - ww, Math.min(innerWidth - 80, x)), Math.max(0, Math.min(innerHeight - 40, y))]; };
+  function clampPos(w, x, y) {
+    const width = w.offsetWidth || 400;
+    return [Math.max(80 - width, Math.min(uiWidth() - 80, x)), Math.max(0, Math.min(uiHeight() - 40, y))];
+  }
   function place(w) {
     const p = winPos[w.id];
     if (!p) { w.classList.remove('moved'); w.style.left = w.style.top = ''; return; }
-    const [x, y] = clampPos(w, p.x, p.y); w.classList.add('moved'); w.style.left = x + 'px'; w.style.top = y + 'px';
+    w.classList.add('moved');
+    moveTo(w, ...clampPos(w, ...placeFromSave(p, w)));
   }
   function front(w) { w.style.zIndex = ++zTop; }
   const win = (id, title, side) => {
@@ -462,10 +496,14 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     head.addEventListener('pointerdown', e => {
       if (e.button !== 0 || e.target.closest('.gx, button, input, select, canvas, .nodrag')) return; e.preventDefault(); hideTip();
       const r = w.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
-      w.classList.add('moved', 'dragging'); w.style.left = r.left + 'px'; w.style.top = r.top + 'px';
-      const mv = ev => { const [x, y] = clampPos(w, ev.clientX - ox, ev.clientY - oy); w.style.left = x + 'px'; w.style.top = y + 'px'; if (w === wInv) fitSide(); };
+      w.classList.add('moved', 'dragging');
+      moveTo(w, toUi(r.left), toUi(r.top));
+      const mv = ev => {
+        moveTo(w, ...clampPos(w, toUi(ev.clientX - ox), toUi(ev.clientY - oy)));
+        if (w === wInv) fitSide();
+      };
       const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); w.classList.remove('dragging');
-        winPos[id] = { x: parseFloat(w.style.left), y: parseFloat(w.style.top) }; savePos(); };
+        winPos[id] = placeToSave(w); savePos(); };
       addEventListener('pointermove', mv); addEventListener('pointerup', up);
     });
     head.addEventListener('dblclick', e => { if (e.target.closest('.gx')) return; delete winPos[id]; savePos(); place(w); if (w === wInv) fitSide(); });
@@ -473,7 +511,6 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   };
   addEventListener('resize', () => document.querySelectorAll('.gwin').forEach(place));
   // Dark fantasy gets the redesigned UI (bottom HUD bar, tabbed Character and Skills windows); other themes keep the original
-  const NEW_HUD = document.documentElement.classList.contains('world-dark');
   const wInv = win('w-inv', 'Character', 'right'), wVen = win('w-vendor', 'Vendor', 'left');
   const wSk = NEW_HUD ? win('w-skills', '', 'center') : win('w-skills', 'Skills', 'left');
   const wPa = NEW_HUD ? wSk : win('w-passives', 'Passive Tree', 'center');   // Dark fantasy: passives are a tab of the Skills window
@@ -524,18 +561,31 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     // title badge with a Help toggle (H), framed minimap with north marker and zoom
     const tl = document.getElementById('topleft');
     // UI size: scales the bottom bar, minimap and title plaque; remembered in this browser
-    const SIZES = { small: [0.68, 0.66], medium: [0.9, 0.78], large: [1, 1] };   // Medium's bar raised from 0.8 (18 Nov 2026)
-    const applySize = k => { const [h, m] = SIZES[k] || SIZES.medium; document.documentElement.style.setProperty('--hs', h); document.documentElement.style.setProperty('--ms', m);
-      try { localStorage.setItem('rh-uisize', k); } catch {} (setBox || document).querySelectorAll('.ui-size button[data-k]').forEach(b2 => b2.classList.toggle('sel', b2.dataset.k === k)); };   // only its own buttons (the Graphics and Loot rows share the class)
-    let size0 = 'medium'; try { size0 = localStorage.getItem('rh-uisize') || 'medium'; } catch {}
     // the bar shrinks below the chosen size only when the window is too narrow for it (18 Nov 2026: with slot 5 the Large
     // bar is 1,303 px wide); --hbfit caps the scale in the Dark fantasy bar's transform
-    const fitBar = () => { const hb = hud?.querySelector('.hudbar') || document.querySelector('.hudbar'); if (!hb || !hb.offsetWidth) return; document.documentElement.style.setProperty('--hbfit', ((innerWidth - 16) / hb.offsetWidth).toFixed(3)); };
+    const fitBar = () => {
+      const hudBar = hud?.querySelector('.hudbar') || document.querySelector('.hudbar');
+      if (!hudBar?.offsetWidth) return;
+      document.documentElement.style.setProperty('--hbfit', ((uiWidth() - 16) / hudBar.offsetWidth).toFixed(3));
+    };
     addEventListener('resize', fitBar); requestAnimationFrame(fitBar); setTimeout(fitBar, 1500);
     // Dark fantasy (18 Nov 2026): these settings live in the Esc menu's Settings (setBox, src/ui/esc-menu.js), not the Help line
     const help = THEME.id === 'dark' ? setBox : tl?.querySelector('.help');
-    if (help && !help.querySelector('.ui-size')) { help.insertAdjacentHTML('beforeend', `<span class="ui-size"><em>· UI size</em>${Object.keys(SIZES).map(k => `<button data-k="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</span>`);
-      help.querySelectorAll('.ui-size button').forEach(b2 => b2.onclick = () => applySize(b2.dataset.k)); }
+    if (help && !help.querySelector('.size-setting')) {
+      const hint = 'Auto: fits your screen, so it grows on a big monitor. Small and Medium: the same size on every screen. '
+        + 'Large: a step bigger than Auto.';
+      const buttons = Object.entries(UI_SIZES).map(([name, { label }]) => `<button data-k="${name}">${label}</button>`);
+      help.insertAdjacentHTML('beforeend',
+        `<span class="ui-size size-setting" title="${hint}"><em>· UI size</em>${buttons.join('')}</span>`);
+      const sizeButtons = [...help.querySelectorAll('.size-setting button')];
+      const showSize = () => {
+        for (const button of sizeButtons) button.classList.toggle('sel', button.dataset.k === currentUiSize());
+      };
+      for (const button of sizeButtons) {
+        button.onclick = () => { setUiSize(button.dataset.k); showSize(); };
+      }
+      showSize();
+    }
     // Auto (14 Dec 2026, the default; src/render/auto-quality.js): the game picks the level itself and the line says which
     if (help && !help.querySelector('.gfx')) { let g0 = 'auto', lv = 'balanced'; try { g0 = localStorage.getItem('rh-gfx') || 'auto'; lv = localStorage.getItem('rh-gfx-auto') || 'balanced'; } catch {}
       const G = [['auto', 'Auto'], ['high', 'High'], ['balanced', 'Balanced'], ['battery', 'Battery saver']], mark = k => help.querySelectorAll('.gfx button').forEach(b2 => b2.classList.toggle('sel', b2.dataset.g === k));
@@ -560,7 +610,6 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     // the item guide (17 Nov 2026, /guide: what every item does), in a new tab so the game keeps running; Dark fantasy only
     const helpLine = tl?.querySelector('.help');
     if (helpLine && THEME.id === 'dark' && !helpLine.querySelector('.guide-lnk')) helpLine.insertAdjacentHTML('beforeend', `<a class="guide-lnk" href="/guide" target="_blank" rel="noopener" title="What every item, affix, stone and potion does">· Item guide ↗</a>`);
-    applySize(size0);
     if (tl && !tl.querySelector('.hb-helpbtn')) { const hb = el('button', 'hb-helpbtn', `${ui(MI.help)}<span>Help [H]</span>${ui(MI.chev)}`); hb.onclick = () => document.body.classList.toggle('help-open'); tl.querySelector('#zone')?.after(hb); tl.querySelector('#zone')?.insertAdjacentHTML('afterbegin', `<i class="zicon">${ui(MI.castle)}</i>`); }
     const mb = document.getElementById('mapbox');
     if (mb && !mb.querySelector('.mm-n')) { mb.insertAdjacentHTML('afterbegin', '<div class="mm-frame"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i></div><div class="mm-n">N</div>');
@@ -610,9 +659,22 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       wInv.querySelectorAll('.eq').forEach(d => { const it = payload.item, fits = on && it && it.slot === d.dataset.i;
       d.classList.toggle('can', !!fits && canEquip(it, S.me.cls, S.me.level)); d.classList.toggle('cant', !!fits && !canEquip(it, S.me.cls, S.me.level)); }); };
     // Dark fantasy (16 Nov 2026): an item keeps the size of the cell it was picked up from, held where it was grabbed
-    const r = THEME.id === 'dark' && payload.item && e.currentTarget?.getBoundingClientRect?.(), ox = r ? sx - r.left : 22, oy = r ? sy - r.top : 22;
-    const mv = ev => { if (!live && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 5) { live = true; ghost.innerHTML = html; ghost.style.width = r ? r.width + 'px' : ''; ghost.style.height = r ? r.height + 'px' : ''; ghost.style.display = 'block'; hideTip(); S.drag = payload; mark(true); }
-      if (live) { ghost.style.left = ev.clientX - ox + 'px'; ghost.style.top = ev.clientY - oy + 'px'; } };
+    const r = THEME.id === 'dark' && payload.item && e.currentTarget?.getBoundingClientRect?.();
+    const ox = r ? sx - r.left : 22 * uiScale();
+    const oy = r ? sy - r.top : 22 * uiScale();
+    const mv = ev => {
+      if (!live && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 5) {
+        live = true;
+        ghost.innerHTML = html;
+        ghost.style.width = r ? toUi(r.width) + 'px' : '';
+        ghost.style.height = r ? toUi(r.height) + 'px' : '';
+        ghost.style.display = 'block';
+        hideTip();
+        S.drag = payload;
+        mark(true);
+      }
+      if (live) moveTo(ghost, toUi(ev.clientX - ox), toUi(ev.clientY - oy));
+    };
     const up = ev => {
       removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
       if (!live) { payload.onClick?.(ev); return; } ghost.style.display = 'none'; S.drag = null; mark(false);
@@ -666,11 +728,17 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   let preview = null; const figBox = el('div', 'figure');
   figBox.innerHTML = '<div class="fig-hint">drag to turn</div>';
   const armourCode = it => it ? Math.min(4, Math.floor((it.lvl - 1) / 4)) * 4 + it.rarity + 1 : 0;
+  // drawn finer when the interface is zoomed up, so the figure stays sharp
+  function sharpenPreview() {
+    preview?.setPixelRatio(Math.min(3, Math.min(devicePixelRatio, 2) * uiScale()));
+  }
+  addEventListener('resize', sharpenPreview);
   function updatePreview(me) {
     if (!getMe) return;
     if (!preview) {
       try {
         preview = NEW_HUD ? createPreview(260, 345, { stage: 'woodland' }) : createPreview(196, 300);
+        sharpenPreview();
         figBox.prepend(preview.el);
       } catch (error) {
         console.warn('Character preview unavailable', error);
@@ -733,7 +801,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   // (checked on each redraw, while the window is dragged and when the browser window changes size)
   function fitSide() {
     if (!wInv.classList.contains('cw2w') || !wInv.classList.contains('side-open')) return;
-    const available = wInv.getBoundingClientRect().left;
+    const available = toUi(wInv.getBoundingClientRect().left);
     wInv.classList.toggle('cs-wide', available >= 662);
     wInv.classList.toggle('stats-inset', available < 372);
   }
@@ -1375,12 +1443,28 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     container.innerHTML = `<div class="ptv ${big ? 'big' : ''}"><div class="ptv-cam">${svgHtml}</div><div class="ptv-ctl"><button data-z="in" title="Zoom in">+</button><button data-z="out" title="Zoom out">−</button><button data-z="fit" title="Fit">⌂</button>${big ? `<button data-z="full" title="Full screen (Esc closes)">${wSk.classList.contains('pt-full') ? '⤡' : '⛶'}</button>` : ''}</div><div class="ptv-hint">drag to move · wheel to zoom</div></div>`;
     const cam = container.querySelector('.ptv-cam'), box = container.querySelector('.ptv');
     const apply = () => { cam.style.transform = `translate(${V.x}px, ${V.y}px) scale(${V.k})`; };
-    const zoomAt = (f, cx, cy) => { const k2 = Math.max(0.6, Math.min(7, V.k * f)), r = box.getBoundingClientRect(), px = cx - r.left - r.width / 2, py = cy - r.top - r.height / 2; V.x = px - (px - V.x) * (k2 / V.k); V.y = py - (py - V.y) * (k2 / V.k); V.k = k2; apply(); };
+    const zoomAt = (factor, screenX, screenY) => { // what is under that spot on the screen stays there
+      const zoomed = Math.max(0.6, Math.min(7, V.k * factor));
+      const r = box.getBoundingClientRect();
+      const px = toUi(screenX - r.left - r.width / 2);
+      const py = toUi(screenY - r.top - r.height / 2);
+      V.x = px - (px - V.x) * (zoomed / V.k);
+      V.y = py - (py - V.y) * (zoomed / V.k);
+      V.k = zoomed;
+      apply();
+    };
     apply();
     box.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
     let drag = null, downNode = null;
     box.addEventListener('pointerdown', e => { if (e.button !== 0 || e.target.closest('.ptv-ctl')) return; downNode = e.target.closest('.pn')?.dataset.id || null; drag = { x: e.clientX, y: e.clientY, ox: V.x, oy: V.y }; container.dragged = false; box.setPointerCapture(e.pointerId); });
-    box.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 4) container.dragged = true; V.x = drag.ox + dx; V.y = drag.oy + dy; apply(); });
+    box.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const dx = toUi(e.clientX - drag.x), dy = toUi(e.clientY - drag.y);
+      if (Math.hypot(dx, dy) > 4) container.dragged = true;
+      V.x = drag.ox + dx;
+      V.y = drag.oy + dy;
+      apply();
+    });
     const end = e => { const pick = drag && !container.dragged ? downNode : null; drag = null; downNode = null; setTimeout(() => { container.dragged = false; }, 0); if (pick && e.type === 'pointerup') container.onNode?.(pick); };
     box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
     container.querySelectorAll('.ptv-ctl button').forEach(b => b.onclick = () => { const r = box.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -1466,7 +1550,15 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     const fitK = Math.max(0.55, Math.min(1, (viewEl.clientHeight - 4) / natural)), k = SK.stZoom ?? fitK;
     cam.style.transform = `scale(${k})`; grid.querySelector('.st2-fit').style.height = Math.ceil(natural * k) + 'px';
     const base = cam.getBoundingClientRect();
-    const box = q => { const r = q.getBoundingClientRect(); return { x: (r.left - base.left) / k + r.width / k / 2, top: (r.top - base.top) / k, bot: (r.bottom - base.top) / k }; };
+    const screenScale = k * uiScale(); // the tree's own zoom, and the interface's
+    const box = q => {
+      const r = q.getBoundingClientRect();
+      return {
+        x: (r.left - base.left + r.width / 2) / screenScale,
+        top: (r.top - base.top) / screenScale,
+        bot: (r.bottom - base.top) / screenScale,
+      };
+    };
     const curve = (a, b) => `M${a.x} ${a.y} C${a.x} ${(a.y + b.y) / 2} ${b.x} ${(a.y + b.y) / 2} ${b.x} ${b.y}`;
     const R0 = box(grid.querySelector('.st2-root .st2-ic')), lines = [];
     svg.setAttribute('viewBox', `0 0 ${cam.offsetWidth} ${cam.offsetHeight}`); svg.setAttribute('width', cam.offsetWidth); svg.setAttribute('height', cam.offsetHeight);

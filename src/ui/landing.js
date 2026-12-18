@@ -4,6 +4,7 @@
 // account page. Art in public/img, styles in landing.css. main.js hands over `onPlay` and takes it from there.
 //   Logged in: characters live on the account (any browser). Guest: this browser keeps a secret key per character
 //   and the server keeps the character (or only localStorage when there is no server).
+import { screenFit } from './ui-scale.js';
 import { CLASSES } from '../../shared/skills.js';
 import { createPreview } from '../render/preview.js';
 
@@ -86,7 +87,7 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
 
   // ---- the live portrait (the same figure as in the game, src/render/preview.js); kept across renders, stopped off the page
   function portrait(c, d) {
-    if (!preview) { try { preview = createPreview(270, 350, { pixelRatio: Math.min(3, devicePixelRatio * bigZ()) }); } catch { return null; } }
+    if (!preview) { try { preview = createPreview(270, 350, { pixelRatio: Math.min(3, devicePixelRatio * screenFit()) }); } catch { return null; } }
     // the models finish loading after the page opens when you come back from the game (the page reloads), so the figure is
     // built again then: before, it kept the plain stand-in body
     const key = (ready() ? 'r:' : 'w:') + (c ? c.id + ':' + (d?.savedAt || 0) : 'draft:' + draft.cls + draft.look);
@@ -225,9 +226,8 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
   // big screens (17 Dec 2026, the user's 4K monitor): the log-in card and the dashboard were laid out for about 1680 × 945 and
   // stayed that size, small in the middle of a large screen. Past that they grow with the window (CSS zoom, --z on #start),
   // keeping the same proportions; never below 1, so laptops are unchanged.
-  // grows a little over half as fast as the window (17 Dec 2026, the user: everything looked too big on 4K): 1.25 at 2560 × 1440, about 1.65 at 3840 × 2160
-  const bigZ = () => Math.max(1, 1 + (Math.min(innerWidth / 1680, innerHeight / 990) - 1) * 0.55);
-  const fitBig = () => { root.style.setProperty('--z', bigZ().toFixed(3)); preview?.setPixelRatio(Math.min(3, devicePixelRatio * bigZ())); };
+  // the in-game interface grows by the same amount (ui-scale.js)
+  const fitBig = () => { root.style.setProperty('--z', screenFit().toFixed(3)); preview?.setPixelRatio(Math.min(3, devicePixelRatio * screenFit())); };
   fitBig(); addEventListener('resize', fitBig); try { new ResizeObserver(fitBig).observe(document.documentElement); } catch {}
   let figReady = false;
   function refresh() {

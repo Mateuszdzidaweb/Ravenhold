@@ -2,6 +2,7 @@
 // player's words); chatUI opens and closes the typing line. Sending and the speech bubbles are in src/main.js and
 // src/game/events.js ('chat'); the server's rules in shared/sim.js (CHAT).
 import { THEME } from '../theme.js';
+import { toUi } from './ui-scale.js';
 
 const $ = id => document.getElementById(id);
 const DARK = THEME.id === 'dark';
@@ -26,7 +27,7 @@ export const chatUI = (() => {
   const ph = inp.placeholder;
   function openTo(t) { to = t; chip.textContent = `To ${t.name}:`; chip.style.display = 'block'; open();
     inp.placeholder = `A private message to ${t.name}…`; inp.style.paddingLeft = (chip.offsetWidth + 16) + 'px';
-    const r = inp.getBoundingClientRect(); chip.style.left = r.left + 10 + 'px'; chip.style.top = r.top + (r.height - chip.offsetHeight) / 2 + 'px'; chip.style.bottom = 'auto'; }
+    const r = inp.getBoundingClientRect(); chip.style.left = toUi(r.left) + 10 + 'px'; chip.style.top = toUi(r.top) + (toUi(r.height) - chip.offsetHeight) / 2 + 'px'; chip.style.bottom = 'auto'; }
   function open() { inp.style.display = 'block'; inp.focus(); document.body.classList.add('chat-open'); L.scrollTop = L.scrollHeight; }
   function close() { to = null; chip.style.display = 'none'; inp.placeholder = ph; inp.style.paddingLeft = ''; inp.value = ''; inp.style.display = 'none'; if (document.activeElement === inp) inp.blur(); document.body.classList.remove('chat-open'); L.scrollTop = L.scrollHeight; }
   return { open, close, openTo, target: () => to };

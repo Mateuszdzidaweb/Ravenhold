@@ -11,6 +11,7 @@ import { roadSegs, roadPath, roadWalk, onRoad as nearRoad } from '../../shared/r
 import { ridgeHeight } from '../render/ridges.js';
 import { MAP_MARKS, TRODDEN } from '../render/world.js';   // what the 3D build put where (the map paints the wilds from it)
 import { THEME } from '../theme.js';
+import { toUi, uiHeight, uiScale, uiWidth } from './ui-scale.js';
 import { QUEST_NPCS, questState, stepOf, npcQuests, hasHome } from '../../shared/quests.js';
 import { WAYSTONES, litWays } from '../../shared/waystones.js';
 
@@ -654,12 +655,12 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
     if (ax !== undefined) { S.cx = ax - sx / S.scale; S.cz = az - sz / S.scale; } clampCentre(); draw(); };
   const W2S = (px, pz) => [cv.width / 2 + (px - S.cx) * S.scale, cv.height / 2 + (pz - S.cz) * S.scale];
   const S2W = (sx, sy) => [S.cx + (sx - cv.width / 2) / S.scale, S.cz + (sy - cv.height / 2) / S.scale];
-  const evW = e => { const r = cv.getBoundingClientRect(); return S2W((e.clientX - r.left) * S.dpr, (e.clientY - r.top) * S.dpr); };
+  const evW = e => { const r = cv.getBoundingClientRect(); return S2W(toUi(e.clientX - r.left) * S.dpr, toUi(e.clientY - r.top) * S.dpr); };
 
   function layout() {
     if (atlas) return;
-    const b = B(), bw = b.maxX - b.minX, bh = b.maxZ - b.minZ, dpr = Math.min(2, devicePixelRatio || 1);
-    const maxW = innerWidth * 0.96 - 36, maxH = innerHeight * 0.96 - 150, cssW = Math.max(240, Math.min(maxW, maxH * bw / bh)), cssH = cssW * bh / bw;
+    const b = B(), bw = b.maxX - b.minX, bh = b.maxZ - b.minZ, dpr = Math.min(2, devicePixelRatio || 1) * uiScale();
+    const maxW = uiWidth() * 0.96 - 36, maxH = uiHeight() * 0.96 - 150, cssW = Math.max(240, Math.min(maxW, maxH * bw / bh)), cssH = cssW * bh / bw;
     cv.style.width = cssW + 'px'; cv.style.height = cssH + 'px'; cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr); S.dpr = dpr;
     S.scale = fitScale() * ZOOMS[S.zoom]; clampCentre();
   }
@@ -929,7 +930,7 @@ export function createWorldMap({ zone, me, myId, ents, questPlayer, zoneTitle, o
   cv.addEventListener('wheel', e => { e.preventDefault(); const [wx, wz] = evW(e); setZoom(S.zoom + (e.deltaY < 0 ? 1 : -1), wx, wz); }, { passive: false });
   cv.addEventListener('pointerdown', e => { S.drag = { x: e.clientX, y: e.clientY, cx: S.cx, cz: S.cz, moved: false }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', e => { S.hover = evW(e);
-    if (S.drag) { const dx = e.clientX - S.drag.x, dy = e.clientY - S.drag.y; if (Math.hypot(dx, dy) > 5) S.drag.moved = true;
+    if (S.drag) { const dx = toUi(e.clientX - S.drag.x), dy = toUi(e.clientY - S.drag.y); if (Math.hypot(dx, dy) > 5) S.drag.moved = true;
       if (S.drag.moved) { S.cx = S.drag.cx - dx * S.dpr / S.scale; S.cz = S.drag.cz - dy * S.dpr / S.scale; clampCentre(); cv.style.cursor = 'grabbing'; } } draw(); });
   cv.addEventListener('pointerup', e => { const d = S.drag; S.drag = null; cv.style.cursor = ''; if (d && !d.moved && !preview()) { const [wx, wz] = evW(e); if (e.altKey && onPing) { onPing(wx, wz); return; } onTravel(wx, wz); open(false); } });   // (Alt: a ping, the map stays open)
   cv.addEventListener('pointerleave', () => { S.hover = null; draw(); });
