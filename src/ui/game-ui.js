@@ -9,6 +9,7 @@ import { GEMS, SOCKETS, GRADES, DEV_PRICE, FAM_NAME, FAM_MANY, devStock, gemDesc
 import { VENDORS } from '../../shared/world.js';
 import { WAYSTONES, litWays } from '../../shared/waystones.js';
 import { BOOK_STACK, bookChance, bookCount, bookSkill, bookStock } from '../../shared/books.js';
+import { renderStats, updateVitals } from './character-stats.js';
 import { createPreview } from '../render/preview.js';
 import { itemIconUrl } from '../render/item-models.js';
 import { createSocial } from './social.js';
@@ -177,12 +178,12 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
         <div class="box"><h4>${ui(MI.swords)}Offence</h4>${statRow(icon('sword1'), 'Damage', `${st.dmgMin} – ${st.dmgMax}`)}${statRow(ui(MI.bolt), 'Attacks/s', st.aps)}${statRow(ui(MI.bolt), 'Attack speed', `+${st.asBonus ?? 0}%`)}${statRow(ui(MI.star), 'Crit', `${st.crit}% (×${st.critMulti}%)`)}${statRow(ui(MI.boot), 'Move speed', st.ms)}${statRow(ui(MI.boot), 'Stamina', `${Math.floor(me.st ?? st.maxSt)} / ${st.maxSt} (+${st.stRegen}/s)`)}</div>
         <div class="box"><h4>${ui(MI.pvp)}Defence / Utility</h4>${statRow(ui(MI.heart), 'Life', `${me.hp ?? ''} / ${st.maxHp}`)}${statRow(icon('shield'), 'Armour', st.armor)}${statRow(icon('shield'), 'Block', st.block + '%')}${['frost', 'fire'].map(el => statRow(ui(MI.star), `${el === 'frost' ? 'Frost' : 'Fire'} resistance`, `${st.res?.[el] || 0}%${(st.resRaw?.[el] || 0) > (st.res?.[el] || 0) ? ` <small title="capped at ${RES_CAP}%">(${st.resRaw[el]}%, max ${RES_CAP})</small>` : ''}`)).join('')}${statRow(ui(MI.gem), 'Item rarity', '+' + st.mf + '%')}${statRow(icon('gold'), 'Gold found', '+' + st.gf + '%')}${statRow(icon('belt'), 'Potion belt', `${beltCap(me.equip, 'hp_potion')} healing · ${beltCap(me.equip, 'mp_potion')} mana`)}</div>`;
   // the character sheet: attributes, with what each gives you now (hover)
-  const attrBox = st => {
-    if (st.str == null) return '';
-    const fx = { str: v => `+${Math.round(v * ATTR.str.life)} Life · +${(v * ATTR.str.armorPct).toFixed(0)}% Armour · +${(v * ATTR.str.meleeDmg).toFixed(1)}% melee damage`,
+  const attributeBonus = { str: v => `+${Math.round(v * ATTR.str.life)} Life · +${(v * ATTR.str.armorPct).toFixed(0)}% Armour · +${(v * ATTR.str.meleeDmg).toFixed(1)}% melee damage`,
       dex: v => `+${(v * ATTR.dex.rangedDmg).toFixed(1)}% bow damage · +${(v * ATTR.dex.asPct).toFixed(1)}% attack speed · +${(v * ATTR.dex.crit).toFixed(1)}% crit`,
       int: v => `+${(v * ATTR.int.elDmg).toFixed(1)}% elemental damage · +${v * ATTR.int.mana} mana` };
-    return `<div class="box attrs"><h4>${ui(MI.laurel)}Attributes</h4>${['str', 'dex', 'int'].map(k => `<div class="arow" title="${ATTR[k].desc} (per point)"><span>${ATTR[k].name}</span><b>${st[k]}</b><em>${fx[k](st[k])}</em></div>`).join('')}</div>`;
+  const attrBox = st => {
+    if (st.str == null) return '';
+    return `<div class="box attrs"><h4>${ui(MI.laurel)}Attributes</h4>${['str', 'dex', 'int'].map(k => `<div class="arow" title="${ATTR[k].desc} (per point)"><span>${ATTR[k].name}</span><b>${st[k]}</b><em>${attributeBonus[k](st[k])}</em></div>`).join('')}</div>`;
   };
   // the character sheet: what gear adds to each element, and the set bonuses and Legendary effects you have
   const elementsBox = st => {
@@ -196,56 +197,17 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     if (!L.length && !sets.length) return '';
     return `<div class="box"><h4>${ui(MI.crest)}Set &amp; Legendary</h4>${sets.map(([id, n]) => `<div class="srow"><span style="color:${SETS[id].color}">${SETS[id].name}</span><b>${n}/${Object.keys(SETS[id].pieces).length}</b></div>` + Object.entries(SETS[id].text).map(([need, t]) => `<div class="srow sbon ${n >= +need ? 'on' : ''}"><span>(${need}) ${t}</span></div>`).join('')).join('')}${L.map(l => `<div class="srow sleg"><span><b>${l.name}</b>: ${l.desc}</span></div>`).join('')}</div>`;
   };
-  // ---------------- the Character stats panel, Dark fantasy (18 Nov 2026, from the user's design concept): a header, Life,
-  // Stamina and Armour cards with bars, Offence and Defence & Utility, Attributes and Elemental bonuses (two columns when
-  // there's room beside the Character window, one when there isn't), Set & Legendary with the item's picture, and a
-  // footer. Every number explains itself on hover (statTip).
-  // its pictures (18 Nov 2026, the user's painted icons: public/img/stats/<name>.webp, 96 px, the cards' 128 px)
-  const sic = n => `<img class="cs2-ic" src="/img/stats/${n}.webp" alt="" draggable="false">`;
-  const EL_IC = { fire: 'fire', lightning: 'speed', poison: 'poison', frost: 'frost' };
-  const csRow = (k, ic, label, val, col) => `<div class="cs2-r" data-st="${k}"><i${col ? ` style="color:${col}"` : ''}>${ic}</i><span${col ? ` style="color:${col}"` : ''}>${label}</span><b>${val}</b></div>`;
-  function statsSheet(me, st) {
-    const archer = me.cls === 'archer', hp = me.hp ?? st.maxHp, sta = Math.floor(me.st ?? st.maxSt);
-    const pct = (a, b) => Math.max(0, Math.min(100, b ? a / b * 100 : 0)).toFixed(1);
-    const res = el => `${st.res?.[el] || 0}%${(st.resRaw?.[el] || 0) > (st.res?.[el] || 0) ? ` <small>(${st.resRaw[el]}%)</small>` : ''}`;
-    const fx = { str: v => `+${Math.round(v * ATTR.str.life)} life · +${(v * ATTR.str.armorPct).toFixed(0)}% armour · +${(v * ATTR.str.meleeDmg).toFixed(1)}% melee damage`,
-      dex: v => `+${(v * ATTR.dex.rangedDmg).toFixed(1)}% bow damage<br>+${(v * ATTR.dex.asPct).toFixed(1)}% attack speed · +${(v * ATTR.dex.crit).toFixed(1)}% crit`,
-      int: v => `+${(v * ATTR.int.elDmg).toFixed(1)}% elemental damage · +${v * ATTR.int.mana} mana` };
-    const extra = [
-      ...Object.entries(ELEMENTS).filter(([el]) => st.elPen?.[el]).map(([el, E]) => csRow('pen-' + el, sic(EL_IC[el]), `${E.name} penetration`, `${st.elPen[el]}%`)),
-      ...Object.entries(ELEMENTS).filter(([el]) => st.elSkills?.[el]).map(([el, E]) => csRow('skl-' + el, sic(EL_IC[el]), `${E.name} skills`, `+${st.elSkills[el]}`)),
-      st.ignDur && csRow('ignDur', sic('duration'), 'Ignite duration', `+${st.ignDur}%`), st.chillEff && csRow('chillEff', sic('frost'), 'Chill effect', `+${st.chillEff}%`),
-      st.psnCap && csRow('psnCap', sic('poison'), 'Poison stacks', `+${st.psnCap}`), st.chains && csRow('chains', sic('speed'), 'Lightning arcs', `+${st.chains}`),
-      st.statusDur && csRow('statusDur', sic('duration'), 'Status duration', `+${st.statusDur}%`)].filter(Boolean);
-    // the Set & Legendary box: each Legendary worn with its picture, each set with its pieces and bonuses
-    const legs = SLOTS.map(sl => me.equip?.[sl]).filter(it => it?.leg && LEGENDARIES[it.leg]), sets = Object.entries(st.sets || {}).filter(([id]) => SETS[id]);
-    const special = legs.map(it => { const L = LEGENDARIES[it.leg];
-        return `<div class="cs2-leg"><div class="cs2-pic">${art(it)}</div><div class="cs2-lt"><b>${esc(L.name)}</b><span>${esc(L.desc)}</span></div><button class="cs2-view" data-uid="${it.uid}">View full effect ${ui(MI.chev)}</button></div>`; }).join('')
-      + sets.map(([id, n]) => { const T = SETS[id];
-        return `<div class="cs2-set"><div class="cs2-sh"><b style="color:${T.color}">${esc(T.name)}</b><span>${n} / ${Object.keys(T.pieces).length} worn</span></div>${Object.entries(T.text).map(([need, t]) => `<div class="cs2-sb${n >= +need ? ' on' : ''}"><i>${need}</i>${esc(t)}</div>`).join('')}</div>`; }).join('');
-    return `<button class="cs2-x" title="Close">×</button>
-      <div class="cs2-head"><h3>Character Stats</h3><div class="cs2-lc">${sic(archer ? 'archer' : 'damage')}<span>Level ${me.level} · ${CLASSES[me.cls].name}</span></div></div>
-      <div class="cs2-cards">
-        <div class="cs2-card life" data-st="life"><i>${sic('life')}</i><div><em>Life</em><b>${hp} / ${st.maxHp}</b></div><u style="--p:${pct(hp, st.maxHp)}%"></u></div>
-        <div class="cs2-card sta" data-st="stamina"><i>${sic('stamina')}</i><div><em>Stamina</em><b>${sta} / ${st.maxSt}</b><small>+${st.stRegen} / sec</small></div><u style="--p:${pct(sta, st.maxSt)}%"></u></div>
-        <div class="cs2-card arm" data-st="armour"><i>${sic('armour')}</i><div><em>Armour</em><b>${st.armor}</b></div></div>
-        <div class="cs2-card dmg" data-st="dmg"><i>${sic('damage')}</i><div><em>Damage</em><b>${st.dmgMin} – ${st.dmgMax}</b><small>${st.aps} attacks / sec</small></div></div>
-      </div>
-      <div class="cs2-grid">
-        <section><h4>${sic('offence')}Offence</h4>${csRow('dmg', sic('damage'), 'Damage', `${st.dmgMin} – ${st.dmgMax}`)}${csRow('aps', sic('speed'), 'Attacks / sec', st.aps)}${csRow('as', sic('speed'), 'Attack speed', `+${st.asBonus ?? 0}%`)}${csRow('crit', sic('star'), 'Critical chance', `${st.crit}%`)}${csRow('critMulti', sic('star'), 'Critical damage', `${st.critMulti}%`)}${csRow('ms', sic('stamina'), 'Move speed', st.ms)}${st.lifeOnHit ? csRow('lifeOnHit', sic('life'), 'Life per hit', '+' + st.lifeOnHit) : ''}${st.manaOnHit ? csRow('manaOnHit', sic('diamond'), 'Mana per hit', '+' + st.manaOnHit) : ''}${st.frzOnHit ? csRow('frzOnHit', sic('frost'), 'Chance to freeze', st.frzOnHit + '%') : ''}${st.ignOnHit ? csRow('ignOnHit', sic('fire'), 'Chance to ignite', st.ignOnHit + '%') : ''}${st.psnOnHit ? csRow('psnOnHit', sic('poison'), 'Chance to poison', st.psnOnHit + '%') : ''}${st.shockOnHit ? csRow('shockOnHit', sic('star'), 'Chance to shock', st.shockOnHit + '%') : ''}</section>
-        <section><h4>${sic('defence')}Defence &amp; Utility</h4>${csRow('block', sic('defence'), 'Block chance', st.block + '%')}${csRow('res-frost', sic('frost'), 'Frost resistance', res('frost'))}${csRow('res-fire', sic('fire'), 'Fire resistance', res('fire'))}${csRow('mf', sic('rarity'), 'Item rarity', '+' + st.mf + '%')}${csRow('gf', sic('gold'), 'Gold found', '+' + st.gf + '%')}${csRow('belt', sic('belt'), 'Potion belt', `${beltCap(me.equip, 'hp_potion')} healing · ${beltCap(me.equip, 'mp_potion')} mana`)}</section>
-        ${st.str == null ? '' : `<section class="cs2-attrs"><h4>${sic('attributes')}Attributes</h4>${['str', 'dex', 'int'].map(k => `<div class="cs2-a" data-st="attr-${k}"><span>${ATTR[k].name}</span><b>${st[k]}</b><em>${fx[k](st[k])}</em></div>`).join('')}</section>`}
-        <section class="cs2-els"><h4>${sic('fire')}Elemental Bonuses</h4>${Object.entries(ELEMENTS).map(([el, E]) => csRow('el-' + el, sic(EL_IC[el]), E.name, `+${st.elDmg?.[el] || 0}%`, E.col)).join('')}${extra.length ? `<hr>${extra.join('')}` : ''}</section>
-      </div>
-      <section class="cs2-special"><h4>${sic('star')}Set &amp; Legendary</h4>${special || '<p class="cs2-none">Wear a Legendary or pieces of a set and their bonuses show here.</p>'}</section>
-      <div class="cs2-foot">${ui(MI.info)}<span>Hover a stat to see what it does</span></div>`;
-  }
   // what each number on the stats panel means and where it comes from, on hover
   function statTip(k) {
     const me = S.me, st = me?.stats; if (!st) return '';
     const T = (name, val, desc, col = '#e8c890') => `<div class="tn" style="color:${col}">${name}</div>${val ? `<div class="tq">${val}</div>` : ''}<div class="tsep"></div><div class="ta cur-tip">${desc}</div>`;
     const archer = me.cls === 'archer', dr = Math.round(armourDR(st.armor, me.level) * 100);
-    if (k.startsWith('attr-')) { const a = k.slice(5); return T(ATTR[a].name, `<b>${st[a]}</b> points`, `${ATTR[a].desc} (per point). Your class gains some every level; gear and passives add more.`); }
+    if (k.startsWith('attr-')) {
+      const key = k.slice(5);
+      const total = attributeBonus[key](st[key]);
+      return T(ATTR[key].name, `<b>${st[key]}</b> points · ${total}`,
+        `${ATTR[key].desc} (per point). Your class gains some every level; gear and passives add more.`);
+    }
     if (k.startsWith('el-')) { const el = k.slice(3), E = ELEMENTS[el]; return T(E.name, `<b>+${st.elDmg[el]}%</b> damage`, `How much more ${E.name.toLowerCase()} damage your ${E.name.toLowerCase()} skills deal: gear with ${E.name.toLowerCase()} damage, plus Intelligence (+${ATTR.int.elDmg}% to every element per point).`, E.col); }
     if (k.startsWith('pen-')) { const E = ELEMENTS[k.slice(4)]; return T(`${E.name} penetration`, `<b>${st.elPen[k.slice(4)]}%</b>`, `Your ${E.name.toLowerCase()} hits ignore this much of a creature's ${E.name.toLowerCase()} resistance.`, E.col); }
     if (k.startsWith('skl-')) { const E = ELEMENTS[k.slice(4)]; return T(`${E.name} skills`, `<b>+${st.elSkills[k.slice(4)]}</b> levels`, `Added to the level of every ${E.name.toLowerCase()} skill you have, past what you've spent on it.`, E.col); }
@@ -696,9 +658,23 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   const armourCode = it => it ? Math.min(4, Math.floor((it.lvl - 1) / 4)) * 4 + it.rarity + 1 : 0;
   function updatePreview(me) {
     if (!getMe) return;
-    if (!preview) { try { preview = NEW_HUD ? createPreview(220, 292, { stage: 'cobble' }) : createPreview(196, 300); figBox.prepend(preview.el); } catch { return; } }
-    const who = getMe(); if (who?.look) preview.setLook(who.look);
-    preview.setEquip(me.equip.weapon?.base, me.equip.offhand?.base === 'shield', ['helmet', 'body', 'gloves', 'boots'].map(k => armourCode(me.equip[k])), armourCode(me.equip.weapon), armourCode(me.equip.offhand), me.equip.weapon?.leg || me.equip.weapon?.set || null);
+    if (!preview) {
+      try {
+        preview = NEW_HUD ? createPreview(260, 345, { stage: 'woodland' }) : createPreview(196, 300);
+        figBox.prepend(preview.el);
+      } catch (error) {
+        console.warn('Character preview unavailable', error);
+        return;
+      }
+    }
+    const who = getMe();
+    if (who?.look) preview.setLook(who.look);
+    const { weapon, offhand } = me.equip;
+    const armour = ['helmet', 'body', 'gloves', 'boots'].map(slot => armourCode(me.equip[slot]));
+    preview.setEquip(
+      weapon?.base, offhand?.base === 'shield', armour, armourCode(weapon), armourCode(offhand),
+      weapon?.leg || weapon?.set || null
+    );
     preview.start();
   }
   function renderInv() {
@@ -745,17 +721,22 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   }
   // the stats panel takes two columns when there's room for them left of the Character window, one when there isn't
   // (checked on each redraw, while the window is dragged and when the browser window changes size)
-  function fitSide() { if (!wInv.classList.contains('cw2w') || !wInv.classList.contains('side-open')) return; wInv.classList.toggle('cs-wide', wInv.getBoundingClientRect().left - 46 >= 620); }
+  function fitSide() {
+    if (!wInv.classList.contains('cw2w') || !wInv.classList.contains('side-open')) return;
+    const available = wInv.getBoundingClientRect().left;
+    wInv.classList.toggle('cs-wide', available >= 662);
+    wInv.classList.toggle('stats-inset', available < 372);
+  }
   addEventListener('resize', () => { if (S.open.inv) fitSide(); });
   const syncSideBar = () => wInv.querySelector('.cw2-sbar')?.classList.toggle('open', wInv.classList.contains('side-open') && !wInv.classList.contains('fw-hold'));
   function buildCharWindow() {
-    // the stats side panel: Offence, Defence, Attributes, Elements, Set & Legendary, slid out from the window's left edge by its
-    // tab or the Character stats bar (open or closed is remembered)
     if (!wInv.querySelector('.cw-side')) {
-      wInv.insertAdjacentHTML('beforeend', `<button class="cw-sidetab" title="Offence, defence, attributes, elements, set and Legendary bonuses">${ui(MI.laurel)}<span>Stats</span></button><div class="cw-side"><div class="cw-stats side"></div></div>`);
-      let open = true; try { open = localStorage.getItem('rh-cwside') !== '0'; } catch {}   // open unless closed before
-      wInv.classList.toggle('side-open', open);
-      wInv.querySelector('.cw-sidetab').onclick = toggleSide;
+      wInv.insertAdjacentHTML('beforeend', '<div class="cw-side"><div class="cw-stats side"></div></div>');
+      try {
+        wInv.classList.toggle('side-open', localStorage.getItem('rh-cwside') === '1');
+      } catch {
+        wInv.classList.remove('side-open');
+      }
       const sideEl = wInv.querySelector('.cw-side'); let tipK = null;
       sideEl.addEventListener('pointermove', e => { const d = e.target.closest?.('[data-st]'), k = d?.dataset.st || null;
         if (k !== tipK) { tipK = k; if (k) showTextTip(statTip(k), e); else hideTip(); } else if (k) placeTip(e); });
@@ -771,12 +752,12 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     }
     wInv.classList.add('cw2w');
     const head = wInv.querySelector('.gwh span');
-    head.innerHTML = `<i class="cw-emb"></i><div class="cw-who"><b class="nm"></b><small>${ui(MI.swords)}<span class="lc"></span></small></div>`;
+    head.innerHTML = `<i class="cw-emb"></i><i class="cw-wreath">${ui(MI.laurel)}</i>
+      <div class="cw-who"><b class="nm"></b><small class="lc"></small></div>`;
     wInv.querySelector('.gwb').innerHTML = `
       <section class="cw2-char">
-        <div class="cw2-h"><h3>Character</h3><em>Equipment</em><i></i></div>
         <div class="cw2-doll"><div class="cw2-col l"></div><div class="figure"></div><div class="cw2-col r"></div></div>
-        <button class="cw2-sbar">${ui(MI.bolt)}<span>Character stats</span>${ui(MI.chev)}</button>
+        <button class="cw2-sbar">${ui(MI.swords)}<span>Character stats</span>${ui(MI.chev)}</button>
       </section>
       <div class="cw-inv">
         <div class="cw-invhead">${ui(MI.bag)}<span class="h">Inventory</span><span class="cnt" data-tip="bag"></span><span class="gold" data-tip="gold">${icon('gold')}<b></b></span><span class="mat" data-tip="scrap">${icon('scrap')}<b></b></span><span class="mat g" data-tip="gstone">${icon('gstone')}<b></b></span></div>
@@ -823,7 +804,9 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   }
   function renderInvDark() {
     const me = S.me; if (!me) return; if (!CW.built) buildCharWindow();
-    const st = me.stats, who = getMe?.() || {}, b = wInv.querySelector('.gwb'), archer = me.cls === 'archer';
+    const who = getMe?.() || {};
+    const b = wInv.querySelector('.gwb');
+    const archer = me.cls === 'archer';
     wInv.querySelector('.cw-emb').innerHTML = icon(archer ? 'bow' : 'sword1');
     wInv.querySelector('.cw-who .nm').textContent = who.name || '';
     wInv.querySelector('.cw-who .lc').textContent = `Level ${me.level} · ${CLASSES[me.cls].name}`;
@@ -835,15 +818,25 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     const eq = sl => { const it = me.equip[sl];
       return `<div class="cw2-slot"><span>${label[sl]}</span><div class="eq eq-${sl}${it ? ' full r' + (it.rarity | 0) : ''}" data-c="eq" data-i="${sl}"><i class="eqbg">${icon(slotIc[sl])}</i>${cellHtml(it)}</div></div>`; };
     b.querySelector('.cw2-col.l').innerHTML = ['helmet', 'weapon', 'gloves', 'boots'].map(eq).join('');
-    b.querySelector('.cw2-col.r').innerHTML = `<div class="cw2-pair">${eq('amulet')}${eq('ring')}</div>` + ['body', 'belt', ...(archer ? [] : ['offhand'])].map(eq).join('');   // the jewellery side by side (19 Nov 2026)
-    const fig = b.querySelector('.cw2-doll .figure'); if (fig && fig !== figBox) fig.replaceWith(figBox);
-    if (!figBox.querySelector('.fig-hint2')) { figBox.querySelector('.fig-hint')?.remove(); figBox.insertAdjacentHTML('beforeend', `<div class="fig-hint2">${ui(MI.rotate)}Drag to rotate</div>`); }
+    const right = b.querySelector('.cw2-col.r');
+    const jewellery = eq('amulet') + eq('ring');
+    const torso = eq('body') + eq('belt');
+    right.innerHTML = archer
+      ? jewellery + torso
+      : `<div class="cw2-pair">${jewellery}</div>` + torso + eq('offhand');
+    const figure = b.querySelector('.cw2-doll .figure');
+    if (figure && figure !== figBox) figure.replaceWith(figBox);
+    if (!figBox.querySelector('.fig-hint2')) {
+      figBox.querySelector('.fig-hint')?.remove();
+      const arrow = ui(MI.rotate);
+      figBox.insertAdjacentHTML('beforeend', `<div class="fig-hint2">${arrow}Drag to rotate${arrow}</div>`);
+    }
     updatePreview(me);
     b.querySelectorAll('.cw2-doll .eq').forEach(d => bindItemCell(d, me.equip[d.dataset.i], { c: 'eq', i: d.dataset.i }, 'equipped'));
-    // the numbers, in the side panel
     const side = wInv.querySelector('.cw-side .cw-stats');
-    if (side) { const h = statsSheet(me, st); if (h !== side._h) { side._h = h; side.innerHTML = h; }
-      fitSide(); }
+    const crest = wInv.querySelector('.gwh .cw-emb').outerHTML;
+    renderStats(side, me, { name: who.name, crest, art, esc });
+    fitSide();
     syncSideBar();
     clearInterval(portraitTimer);
     renderBag();
@@ -1781,7 +1774,11 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       if (!('hpp' in me)) S.me.hpp = 0; if (!('mpp' in me)) S.me.mpp = 0;
       if ('buffs' in me) renderBuffs(me.buffs);   // the buff bar at the top of the screen   // the server sends what potions are still restoring only while they are (sim.js snapshot)
       if ('trade' in me) setTrade(me.trade);
-      if (full || ('stash' in me && S.vendor?.kind === 'stash')) render();
+      if (full || ('stash' in me && S.vendor?.kind === 'stash')) {
+        render();
+      } else if (NEW_HUD && CW.built && S.open.inv && ('hp' in me || 'st' in me)) {
+        updateVitals(wInv, S.me);
+      }
     },
     winded() { const s = hud?.querySelector('.hb-stam'); if (!s) return; s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); },   // a roll refused: not enough stamina
     rerollResult(e) { if (S.forge && S.forge.uid === e.uid) { S.forge.res = { reroll: true, from: e.from, to: e.to }; render(); wVen.querySelector('.anvil')?.classList.add(e.to >= e.from ? 'spark' : 'crack'); } },

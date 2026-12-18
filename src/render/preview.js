@@ -18,12 +18,11 @@ export function createPreview(width = 200, height = 300, opts = {}) {
   const key = new THREE.DirectionalLight(0xffe2b8, 2.6); key.position.set(2.2, 3.2, 3); scene.add(key);
   const rim = new THREE.DirectionalLight(0x8aa8ff, 1.6); rim.position.set(-2.5, 2, -2.5); scene.add(rim);
   const fill = new THREE.PointLight(0xff9a50, 1.2, 6); fill.position.set(-1.2, 0.4, 1.6); scene.add(fill);
-  // what the figure stands on: a small disc of cobblestones fading out at its edge (the Dark fantasy character window, 18 Nov
-  // 2026: no frame round the figure), or a dark stone plinth with a brass ring
-  if (opts.stage === 'cobble') {
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(0.72, 40), new THREE.MeshStandardMaterial({ map: cobbleDisc(), transparent: true, depthWrite: false, roughness: 0.95 }));
-    floor.rotation.x = -Math.PI / 2; scene.add(floor);
-    camera.fov = 27; camera.position.set(0, 1.55, 4.7); camera.lookAt(0, 0.8, 0); camera.updateProjectionMatrix();   // a little from above, so the floor shows
+  if (opts.stage === 'woodland') {
+    camera.fov = 26;
+    camera.position.set(0, 1.55, 4.7);
+    camera.lookAt(0, 0.8, 0);
+    camera.updateProjectionMatrix();
   } else {
   const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, 0.08, 32), new THREE.MeshStandardMaterial({ color: 0x1a1612, roughness: 0.9 }));
   plinth.position.y = -0.04; scene.add(plinth);
@@ -81,26 +80,4 @@ export function createPreview(width = 200, height = 300, opts = {}) {
     start() { if (running) return; running = true; last = performance.now(); raf = requestAnimationFrame(frame); },
     stop() { running = false; cancelAnimationFrame(raf); },
   };
-}
-
-// rounded setts in a few shades with dark joints, a shadow under the feet, and the edge fading to nothing: drawn once, 256 px
-function cobbleDisc() {
-  const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
-  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  g.fillStyle = '#16120e'; g.fillRect(0, 0, N, N);
-  const cell = 30;
-  for (let row = -1; row * cell < N + cell; row++) for (let col = -1; col * cell < N + cell; col++) {
-    const x = col * cell + (row % 2 ? cell / 2 : 0) + (rnd() - 0.5) * 5, y = row * cell * 0.92 + (rnd() - 0.5) * 5;
-    const l = 30 + rnd() * 22, w = cell * (0.40 + rnd() * 0.06), h = cell * (0.38 + rnd() * 0.06);
-    g.fillStyle = `hsl(${28 + rnd() * 12}, ${10 + rnd() * 8}%, ${l * 0.7}%)`;
-    g.beginPath(); g.ellipse(x, y, w, h, rnd() * Math.PI, 0, Math.PI * 2); g.fill();
-    g.fillStyle = `hsla(35, 20%, ${l * 0.85}%, 0.35)`;   // the worn top of each stone
-    g.beginPath(); g.ellipse(x - w * 0.15, y - h * 0.2, w * 0.55, h * 0.45, 0, 0, Math.PI * 2); g.fill();
-  }
-  let r = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N * 0.22);   // the figure's shadow
-  r.addColorStop(0, 'rgba(0,0,0,0.75)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, N, N);
-  g.globalCompositeOperation = 'destination-in';   // fade out towards the edge
-  r = g.createRadialGradient(N / 2, N / 2, N * 0.12, N / 2, N / 2, N / 2);
-  r.addColorStop(0, 'rgba(0,0,0,1)'); r.addColorStop(0.55, 'rgba(0,0,0,0.75)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, N, N);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
