@@ -4,6 +4,15 @@ Browser multiplayer ARPG: three.js r170 client (`src/`), Node server (`server.js
 Game design lives in `DESIGN.md` (an index) and `docs/design/` (one file per system: items, combat, dungeons, ...): read the index, then only the files you need.
 Where the code for each part lives (the client's and the simulation's split files) is listed under "Where the code is" in `DESIGN.md`.
 
+## Code quality: read `docs/CODE_STANDARD.md` before writing code
+
+The user wants this project easy to read and maintain. The full standard is in `docs/CODE_STANDARD.md`, and it applies to every change:
+
+- **Readable first:** one step per line, lines up to 120 characters, names that say what things are, small functions with one job, one subject per file.
+- **Follow the example** in `src/game/combat-feel.js`, not the packed style of the older code. Bring each function you change up to the standard.
+- **Comments say why,** briefly. No dates, history or quotes from the user: those go in the commit message or `docs/design/`.
+- **Test every change:** `npm run check`, a new check for new rules in `shared/`, and the test browser for anything visible. Report what you didn't test.
+
 ## Performance comes first
 
 This is a browser game and it must stay playable on ordinary laptops. Read `PERFORMANCE.md` before adding features.
