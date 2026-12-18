@@ -135,7 +135,7 @@ export const QUESTS = {
     offer: ['A wolf pack has taken the meadow just past this gate. They have killed two drovers this month.', 'Kill six of them. Learn to get out of the way of a bite, and pick up what they leave: the dead do not need it.'],
     steps: [
       { type: 'kill', kinds: KILL_WOLVES, goal: 6, text: 'Wolves slain in Gate Meadow', hint: 'Left-click a wolf to attack. Right-click uses your first skill.' },
-      { type: 'potion', text: 'Drink a healing potion', hint: 'Press Q to drink one (E for mana). Your belt holds a few; the bar shows how many.' },
+      { type: 'potion', text: 'Drink a healing potion', hint: 'Press the key shown under the red bottle on your bar. Your belt holds a few; the bar shows how many.' },
       { type: 'tut', k: 'roll', text: 'Roll out of the way', hint: 'Press Space to roll towards the pointer. Rolling spends stamina (the green bar).' },
       { type: 'tut', k: 'pickup', text: 'Pick up what the wolves dropped', hint: 'Things that fall glow on the ground, with their name over them. Click one to walk over and pick it up.' },
     ],

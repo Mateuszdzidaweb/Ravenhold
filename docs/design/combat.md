@@ -12,8 +12,8 @@ Take work in town (a quest, or a contract from the bounty board by the gate: que
 |---|---|
 | Left click | Move, basic attack, use a door, talk to an NPC or vendor, pick up loot (click its label). Hold to keep walking |
 | Right click | Use the skill on the right-click slot |
-| 1–5 | Use the skill on that slot (5 added 18 Nov 2026) |
-| Q / E | Healing potion / mana potion |
+| 1–5 | Use the skill on that slot (5 added 18 Nov 2026). The keys can be changed in Settings ([ui.md](ui.md)) |
+| Q / E | Healing potion / mana potion. These keys can be changed in Settings too |
 | Mouse wheel | Zoom. Hold it and drag to turn the camera (sideways, all the way round) and tilt it (up and down, 41°–74°); double-click it for the usual view. Outdoors only; the cursor turns into two arrows while you drag (Dark fantasy, 18 Nov 2026) |
 | Space | Dodge roll towards the cursor (about 3.8 m; you can't be hit while rolling; 1.1 s cooldown; costs 40 stamina). Works standing, walking, running or fighting; the dive-roll always plays on the whole body (18 Nov 2026: from a run only the arms moved, so it didn't look like a roll) |
 | I (or C) | Character and inventory |

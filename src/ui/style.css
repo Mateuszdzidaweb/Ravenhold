@@ -1788,6 +1788,8 @@ i.cs2-pots { display: flex; width: 23px; justify-content: center; }
 #escmenu .em-back { justify-content: center; margin: 16px 0 0; font-size: 16px; }
 /* Settings: one labelled row each (the controls are the ones that used to sit in the Help line) */
 #escmenu .em-box { padding: 6px 16px; border: 1px solid #8a6d3e; border-radius: 4px; background: #0a0908e6; box-shadow: inset 0 0 0 3px #0a0908, inset 0 0 0 4px #4e3d26, inset 0 0 16px #000; }
+/* short screens: the settings scroll between the title and the Back button */
+#escmenu .em-box { max-height: calc(100vh - 240px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #5a4a32 #0a0907; }
 #escmenu .esc-set { display: flex; flex-direction: column; }
 #escmenu .esc-set > span { display: grid; grid-template-columns: 130px repeat(3, 1fr); align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid #2a2218; }
 #escmenu .esc-set > span:last-child { border-bottom: 0; }
@@ -1798,6 +1800,24 @@ i.cs2-pots { display: flex; width: 23px; justify-content: center; }
 #escmenu .esc-set button:hover { border-color: #c8a25a; color: #fff2d0; }
 #escmenu .esc-set button.sel { border-color: #e0c070; background: linear-gradient(#4a3a1e, #2a2012); color: #fff2d0; box-shadow: 0 0 8px #c8a25a44; }
 #escmenu .esc-set input[type=range] { width: 100%; accent-color: #d9b25a; }
+#escmenu .key-settings {
+  order: 4;
+  display: grid;
+  grid-template-columns: 130px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  margin-left: 10px;
+  padding: 12px 0 4px;
+}
+#escmenu .key-slots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+#escmenu .key-slots.skills { grid-column: 2 / -1; grid-template-columns: repeat(5, 1fr); }
+#escmenu .key-slots button { display: grid; justify-items: center; gap: 1px; padding: 5px 2px; }
+#escmenu .key-slots kbd { font: 700 17px/20px Georgia, serif; color: #f4e3bf; }
+#escmenu .key-slots button:focus-visible { outline: 2px solid #e0c070; }
+#escmenu .key-slots small { font-size: 11.5px; color: #a99b80; white-space: nowrap; }
+#escmenu .esc-set .key-reset { padding-inline: 10px; }
+#escmenu .key-settings p { grid-column: 2 / -1; margin: 0; min-height: 36px; font-size: 13.5px; line-height: 18px; color: #a99b80; }
+#escmenu .key-settings p.refused { color: #ff9a7a; }
 /* a × on every window (18 Nov 2026): the NPC dialogue box (Dark fantasy; other themes keep Farewell / Esc) and the Esc menu */
 .dlg-x { display: none; }
 .theme-dark .dlg-x { display: block; position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; padding: 0; background: linear-gradient(#211a12, #120e0a); border: 1px solid #a8874e; border-radius: 3px; color: #ecd6a0; font-size: 15px; line-height: 30px; cursor: pointer; }

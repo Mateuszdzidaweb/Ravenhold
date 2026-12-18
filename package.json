@@ -31,6 +31,7 @@
     "check:enemies": "node tools/check-enemy-skills.mjs",
     "check:ranks": "node tools/check-ranks.mjs",
     "check:passives": "node tools/check-passives.mjs",
+    "check:keys": "node tools/check-keys.mjs",
     "quests:page": "node tools/quest-page.mjs",
     "quests:md": "node tools/quest-md.mjs",
     "items:md": "node tools/items-md.mjs",

@@ -39,6 +39,8 @@ import { createWorldMap, zoneArt, zoneArtReady } from './ui/world-map.js';
 import { createQuestJournal, rewardHtml, objectivesHtml } from './ui/quest-journal.js';
 import { createLanding, touchChar } from './ui/landing.js';
 import { createEscMenu } from './ui/esc-menu.js';
+import { onKeysChange, skillKeysSummary, slotForKey, slotKeyLabel } from './ui/key-bindings.js';
+import { createKeySettings } from './ui/key-settings.js';
 import { log, chatUI } from './ui/chat.js';
 import { groundModel, variantOf, tierOf, preloadItemModels, preloadArmour, armourGroundModel, ARMOUR_SLOTS, MODEL_BASES, cachedItemModels } from './render/item-models.js';
 import { initEvents, EL_ARROW, ICE_GEO, ICE_MAT, handleEvent } from './game/events.js';
@@ -149,7 +151,15 @@ const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&
 // ------------------------------------------------------------------ start screen (src/ui/landing.js builds the pages; this keeps the in-game help text)
 const LOOK_COLORS = FAN ? ['#8a1a1a', '#2a2a7a', '#2f4a2a', '#d8c890'] : THEME.id === 'dark' ? ['#4a1a16', '#23303e', '#2e3428', '#2a2228'] : ['#7a1f1f', '#1f3a6a', '#2f4a2a', '#3a2a3e'];
 if (FAN) { document.querySelector('.help').innerHTML = 'LMB move / attack · hold to walk · <b>1</b> arcane bolt · <b>2</b> elixir · RMB bolt · <b>N</b> night · <b>Enter</b> chat · wheel zoom'; const sl = $('slot-pistol'); sl.title = 'Arcane Bolt — 25 mana, 11 m, 6 s cooldown'; sl.querySelector('svg').outerHTML = '<svg viewBox="0 0 48 48"><defs><radialGradient id="ab"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#b9a2ff"/><stop offset="1" stop-color="#3a1a8a" stop-opacity="0"/></radialGradient></defs><circle cx="28" cy="20" r="14" fill="url(#ab)"/><path d="M6 42 L24 24" stroke="#b9a2ff" stroke-width="3" stroke-linecap="round" opacity=".8"/><path d="M10 44 L22 30" stroke="#8a6aff" stroke-width="2" opacity=".6"/></svg>'; $('slot-potion').title = 'Healing Elixir — +45 life, 14 s cooldown'; }
-if (DARK_UI) document.querySelector('.help').innerHTML = '<b>LMB</b> move / attack · hold to walk · <b>RMB</b> and <b>1–5</b> skills · <b>Q</b> / <b>E</b> potions · <b>Space</b> roll · <b>T</b> town portal · <b>I</b> character · <b>K</b> skills · <b>P</b> passives · <b>O</b> PvP · <b>H</b> help · <b>Enter</b> chat · wheel zoom · hold the <b>wheel</b> and drag to turn and tilt the camera outdoors (double-click it to reset) · <b>Shift+F</b> effects';
+if (DARK_UI) document.querySelector('.help').innerHTML = '<b>LMB</b> move / attack · hold to walk · <b>RMB</b> and <b data-keys="skills"></b> skills · <b data-keys="q"></b> / <b data-keys="e"></b> potions · <b>Space</b> roll · <b>T</b> town portal · <b>I</b> character · <b>K</b> skills · <b>P</b> passives · <b>O</b> PvP · <b>H</b> help · <b>Enter</b> chat · wheel zoom · hold the <b>wheel</b> and drag to turn and tilt the camera outdoors (double-click it to reset) · <b>Shift+F</b> effects';
+function showKeysInHelp() {
+  for (const element of document.querySelectorAll('.help [data-keys]')) {
+    const { keys } = element.dataset;
+    element.textContent = keys === 'skills' ? skillKeysSummary() : slotKeyLabel(keys);
+  }
+}
+showKeysInHelp();
+onKeysChange(showKeysInHelp);
 // ---- accounts, characters and the dashboard live in src/ui/landing.js; it calls back with what to play
 let landing = null;
 let loadMsg = 'Loading…', gameReady = false;
@@ -645,6 +655,7 @@ addEventListener('rh-names', e => { SHOW_NAMES.all = e.detail === 'all'; });
     help.querySelectorAll('.snd-ctl input[type=range]').forEach(r => r.addEventListener('input', () => { snd.unlock(); if (r.dataset.k === 'voice') voice?.setVolume(r.value / 100); else snd.setVolume(r.dataset.k, r.value / 100); }));
     help.querySelector('.snd-ctl input[data-voices]')?.addEventListener('change', e => voice?.setOn(e.target.checked));
   } }
+ui.settingsEl?.append(createKeySettings());
 // the Esc menu (Dark fantasy): Resume, Settings, Back to dashboard, Log out (src/ui/esc-menu.js)
 const escMenu = DARK_UI ? createEscMenu({ settingsEl: ui.settingsEl, onLeave: to => landing.leaveGame(to) }) : null;
 const journal0 = createQuestJournal({ player: () => meQ(), potionIcon: icon, onShowMap: () => worldMap.open(), tracked: getTracked, onTrack: setTracked });
@@ -874,6 +885,13 @@ function castBar(key, pk) {
   if (!id) { notice('No target'); return; }
   targetId = id; net.send({ t: 'cast', s, id });
 }
+const POTION_SLOTS = { q: 'hp', e: 'mp' };
+function useSlot(slot) {
+  const kind = POTION_SLOTS[slot];
+  if (!kind) return castBar(slot);
+  net.send({ t: 'potion', kind });
+  ui.flash(slot);
+}
 const flashSlot = () => {};
 let talkVendor = null, myLevel = 1;
 function groundUnderMouse() { ray.setFromCamera(mouse, camera); const g = new THREE.Vector3(); return ray.ray.intersectPlane(groundPlane, g) ? g : null; }
@@ -903,9 +921,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'm' || e.key === 'M') worldMap.toggle();
   else if (e.key === 'Escape') { if (dialogNpc) { $('dialog').classList.remove('open'); dialogNpc = null; voice?.stop(); } else if (escMenu && !ui.isOpen()) escMenu.open(); else ui.closeAll(); }   // nothing open: the Esc menu
   else if (e.key === 'Enter') { chatUI.open(); e.preventDefault(); }
-  else if (['1', '2', '3', '4', '5'].includes(e.key)) castBar('k' + e.key);
-  else if (e.key === 'q' || e.key === 'Q') { net.send({ t: 'potion', kind: 'hp' }); ui.flash('q'); }
-  else if (e.key === 'e' || e.key === 'E') { net.send({ t: 'potion', kind: 'mp' }); ui.flash('e'); }
+  else if (slotForKey(e)) { useSlot(slotForKey(e)); e.preventDefault(); }
   else if (e.key === ' ') { const g = groundUnderMouse(); if (g) net.send({ t: 'roll', x: g.x, z: g.z }); ui.flash('space'); e.preventDefault(); }
   else if (e.key === 'i' || e.key === 'I' || e.key === 'c' || e.key === 'C') ui.toggle('inv');
   else if (e.key === 'k' || e.key === 'K') ui.toggle('skills');
