@@ -9,21 +9,64 @@ import { ENEMY } from '../../shared/sim.js';
 import { REGIONS } from '../../shared/world.js';
 import { THEME } from '../theme.js';
 
-// Painted scenes (15 Nov 2026, the user's art; Dark fantasy only): the place you're going to, behind the card. The SVG
-// art below stays underneath, for the moment before a painting has loaded (and for the other themes).
-// public/img/loading/*.webp, 1672x941, 240-310 KB each; fetched in the background a few seconds after the game starts.
-const PAINT = THEME.id === 'dark' ? { glacier: '/img/loading/glacier.webp', cave: '/img/loading/cave.webp', town: '/img/loading/town.webp', wilds: '/img/loading/wilds.webp', frostfang: '/img/loading/frostfang.webp' } : null;
-// the colour of the motes drifting up over each painting
-const PAINT_MOTE = { glacier: '#eaf6ff', frostfang: '#eaf6ff', cave: '#ffb25a', town: '#ffc870', wilds: '#fff0b0' };
-// which painting: where you'll be when the screen lifts
-function paintFor(kind, opt) {
-  const ice = opt.dg?.theme === 'ice';   // a dungeon's painting goes by its theme (shared/maps/dungeons.json)
-  if (kind === 'enter') return ice ? 'glacier' : 'cave';                        // into the dungeon
-  if (kind === 'tptown') return 'town';                                         // a town portal home
-  if (kind === 'channel') return opt.town ? 'town' : 'wilds';                   // another channel, at the same spot
-  if (kind === 'tpback') return opt.cave ? (ice ? 'glacier' : 'cave') : 'wilds'; // back through the portal
-  if (kind === 'death') return opt.cp ? 'glacier' : ice ? 'frostfang' : 'wilds'; // woken at the Ice Gate, or outside the door
-  return ice ? 'frostfang' : 'wilds';                                           // leaving (or clearing) it: outside its door
+import { startJourney, finishJourney, journeyVisible } from './journey.js';
+
+const harbourScenes = ['town', 'harbour'];
+const iceScenes = ['glacier', 'frostfang'];
+
+function travelDetails(kind, { dg, title, town, cp }) {
+  const dungeonName = dg?.name ?? CAVE.name;
+  const dungeon = dg?.theme === 'ice' ? iceScenes : ['cave'];
+  const outside = dg?.theme === 'ice' ? ['frostfang'] : ['wilds'];
+  const destination = title === 'Ravenhold' || town ? harbourScenes : ['wilds'];
+  switch (kind) {
+    case 'enter':
+      return { message: `Entering ${dungeonName}…`, backgrounds: dungeon };
+    case 'cleared':
+      return { message: `${dungeonName} cleared · Returning to the Woodlands…`, backgrounds: outside };
+    case 'leave':
+      return { message: `Leaving ${dungeonName}…`, backgrounds: outside };
+    case 'death':
+      return cp ? { message: 'Awakening at the Ice Gate…', backgrounds: ['glacier'] }
+        : { message: `Awakening outside ${dungeonName}…`, backgrounds: outside };
+    case 'channel':
+      return { message: `Joining ${title}…`, backgrounds: destination };
+    case 'tptown':
+      return { message: 'Returning to Ravenhold…', backgrounds: harbourScenes };
+    case 'tpback':
+      return { message: `Returning to ${title}…`, backgrounds: dg ? dungeon : destination };
+    case 'way':
+      return { message: `Travelling to ${title}…`, backgrounds: destination };
+  }
+}
+
+function travelScreen() {
+  setTimeout(() => {
+    for (const scene of ['town', 'wilds', 'cave', ...iceScenes]) {
+      const image = new Image();
+      image.decoding = 'async';
+      image.src = `/img/loading/${scene}.webp`;
+    }
+  }, 4000);
+
+  let framesRemaining = 0;
+  let minimum;
+  return {
+    get on() { return journeyVisible(); },
+    show(kind = 'enter', options = {}) {
+      framesRemaining = 0;
+      minimum = KINDS[kind]?.min ?? 900;
+      startJourney('travel', travelDetails(kind, options));
+    },
+    hide() {
+      framesRemaining = 2;
+    },
+    rendered() {
+      if (!framesRemaining) return;
+      framesRemaining--;
+      if (!framesRemaining) finishJourney('travel', minimum);
+    },
+  };
 }
 
 const BOSS = 'The Hollow King';
@@ -134,12 +177,10 @@ function art(K, seed) {
 }
 
 export function makeLoadingScreen() {
+  if (THEME.id === 'dark') return travelScreen();
   const el = document.getElementById('dgload'); el.innerHTML = '';
   const bg = document.createElement('div'); bg.className = 'ls-art'; el.appendChild(bg);
-  const paint = document.createElement('div'); paint.className = 'ls-paint'; el.appendChild(paint);
-  const img = document.createElement('img'); img.alt = ''; img.decoding = 'async'; paint.appendChild(img);
-  img.onload = () => el.classList.add('painted');
-  if (PAINT) setTimeout(() => { for (const u of Object.values(PAINT)) { const i = new Image(); i.decoding = 'async'; i.src = u; } }, 4000);   // into the browser's cache, so the first screen shows its painting at once
+
   const embers = document.createElement('div'); embers.className = 'ls-embers'; el.appendChild(embers);
   for (let i = 0; i < 26; i++) { const e = document.createElement('i'); const R = Math.random;
     e.style.cssText = `left:${(8 + R() * 84).toFixed(1)}%;animation-duration:${(4 + R() * 5).toFixed(2)}s;animation-delay:${(-R() * 8).toFixed(2)}s;--dx:${((R() - 0.5) * 140).toFixed(0)}px;--s:${(0.5 + R()).toFixed(2)}`; embers.appendChild(e); }
@@ -155,10 +196,10 @@ export function makeLoadingScreen() {
     get on() { return el.classList.contains('show'); },
     show(kind = 'enter', opt = {}) {
       const iceArt = opt.dg?.theme === 'ice' && ICE[kind], K = iceArt ? { ...(KINDS[kind] || KINDS.enter), ...ICE[kind] } : KINDS[kind] || KINDS.enter; clearTimeout(hideT); clearTimeout(goneT);
-      bg.innerHTML = arts[kind + (iceArt ? '-ice' : '')] ||= art(K, 1000 + Object.keys(KINDS).indexOf(kind) * 77);
+      const artKey = kind + (iceArt ? '-ice' : '');
+      bg.innerHTML = arts[artKey] ||= art(K, 1000 + Object.keys(KINDS).indexOf(kind) * 77);
       el.style.setProperty('--ember', K.ember); el.style.setProperty('--glow', K.glow); el.dataset.kind = kind;
-      if (PAINT) { const p = paintFor(kind, opt), src = PAINT[p]; el.dataset.paint = p; el.style.setProperty('--ember', PAINT_MOTE[p] || K.ember);
-        if (!img.src.endsWith(src)) { el.classList.remove('painted'); img.src = src; } else if (img.complete) el.classList.add('painted'); }
+
       q('.ls-label').textContent = K.label;
       const DG = opt.dg || CAVE, ice = DG.key === 'glacier', iceT = DG.theme === 'ice', BOSS = ENEMY[DG.boss?.kind]?.name || 'Its master';   // ice: Frostfang Glacier's own words; iceT: any ice dungeon
       q('h1').textContent = opt.title || (kind === 'enter' || kind === 'death' ? DG.name : kind === 'tptown' ? 'Ravenhold' : outsideOf(DG));

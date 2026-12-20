@@ -63,6 +63,23 @@
   </div>
 
   <div id="start"></div>
+  <div id="journey" hidden>
+    <div class="journey-copy" role="status">
+      <img src="/img/dash/logo.webp" alt="Ravenhold" />
+      <div class="journey-rule"></div>
+      <span>Returning to dashboard…</span>
+    </div>
+    <button type="button" hidden>Reload</button>
+  </div>
+  <script>
+    try {
+      if (['guest', 'dash'].includes(sessionStorage.getItem('rh-after'))) {
+        const journey = document.getElementById('journey');
+        journey.dataset.scene = sessionStorage.getItem('rh-scene') || 'town';
+        journey.hidden = false;
+      }
+    } catch {}
+  </script>
 
   <script type="module" src="/src/main.js"></script>
 </body>

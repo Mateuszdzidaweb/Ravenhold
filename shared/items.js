@@ -506,6 +506,14 @@ export const GEAR_PRICE = 2.5;
 export const buyPrice = it => it.slot === 'potion' ? POTION_TIERS[potionTier(it) - 1].price[it.base] : it.slot === 'gem' || it.slot === 'socket' || it.slot === 'book' ? DEV_PRICE : Math.max(5, Math.round(it.value * GEAR_PRICE));   // gems and sockets: only a dev server's test stock sells them (shared/gems.js)
 export const canEquip = (it, cls, level) => it && !isStack(it) && (it.cls === 'any' || it.cls === cls) && level >= it.lvl;
 
+export function armourCode(item) {
+  if (!item) return 0;
+  const tier = item.base === 'a_body' && item.appearance === 'runebound_aegis'
+    ? 4
+    : Math.min(4, Math.floor((item.lvl - 1) / 4));
+  return tier * 4 + item.rarity + 1;
+}
+
 // human-readable stat lines for tooltips
 export function itemLines(it) {
   const s = it.stats, L = [], f = forged(it);

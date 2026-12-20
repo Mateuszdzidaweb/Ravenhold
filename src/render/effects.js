@@ -1,6 +1,7 @@
 // GPU point-sprite particles (fire, smoke, gunpowder, blood), decals and flashes.
 import * as THREE from 'three';
 import { THEME } from '../theme.js';
+import { createTravelMark } from './travel-marks.js';
 import { Frost, iceHead } from './frost.js';
 import { createBlizzard } from './blizzard.js';
 import { poisonStyle, toxicZone, venomSplash } from './poison-path.js';
@@ -133,8 +134,9 @@ export class Effects {
     this.light = new Lightning(this);   // the Lightning path's bolts, rod, orb and rune (lightning.js, Dark fantasy)
     this.earth = new Earth(this);   // the warrior's Earthbreaker way: cracks, spikes, eruptions, the maul (earth.js, Dark fantasy)
     // click marker + target rings
-    const ringGeo = new THREE.RingGeometry(0.32, 0.42, 40); ringGeo.rotateX(-Math.PI / 2);
-    this.marker = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0, depthWrite: false })); this.marker.position.y = 0.04; scene.add(this.marker); this.markerT = 1;
+    this.marker = createTravelMark();
+    this.markerT = 1;
+    scene.add(this.marker);
     const tg = new THREE.RingGeometry(0.55, 0.66, 48, 1, 0, Math.PI * 1.7); tg.rotateX(-Math.PI / 2);
     this.targetRing = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.85, depthWrite: false })); this.targetRing.visible = false; scene.add(this.targetRing);
     this.hoverRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.62, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.6, depthWrite: false })); this.hoverRing.visible = false; scene.add(this.hoverRing);
@@ -142,7 +144,11 @@ export class Effects {
   setScale(pxPerUnit, persp = false) { this.uScale.value = pxPerUnit; Effects.persp.value = persp ? 1 : 0; }
   setEmitters(list) { this.emitters = list; }
 
-  clickAt(x, z, color = 0xffe2a0) { this.marker.position.set(x, 0.04, z); this.marker.material.color.set(color); this.markerT = 0; }
+  clickAt(x, z, color = 0xffd478) {
+    this.marker.position.set(x, 0.04, z);
+    this.marker.material.color.set(color);
+    this.markerT = 0;
+  }
 
   muzzle(from, to) {
     const dir = to.clone().sub(from).normalize();
@@ -783,8 +789,14 @@ export class Effects {
     this.tickZones(dt, zone); this.frost.update(dt); this.fire.update(dt, this.camera); this.light.update(dt); this.earth.update(dt);
     this.add.update(dt); this.norm.update(dt);
     this.flash.intensity *= Math.max(0, 1 - dt * 14);
-    this.markerT += dt * 2.2; const m = this.markerT;
-    this.marker.material.opacity = Math.max(0, 1 - m) * 0.9; this.marker.scale.setScalar(1 + m * 0.8);
+    if (this.markerT < 1) {
+      this.markerT = Math.min(1, this.markerT + dt / 0.5);
+      const progress = this.markerT;
+      this.marker.visible = progress < 1;
+      this.marker.material.opacity = 0.75 * (1 - THREE.MathUtils.smoothstep(progress, 0.28, 1));
+      this.marker.scale.setScalar(0.86 + 0.28 * (1 - progress) ** 6);
+      this.marker.rotation.y = 0.34 * (1 - progress) ** 5;
+    }
     for (let i = this.transients.length - 1; i >= 0; i--) {
       const t = this.transients[i]; t.t += dt;
       if (t.onUpdate) t.onUpdate(Math.min(1, t.t / t.dur)); else t.obj.material.opacity = Math.max(0, 1 - t.t / t.dur);

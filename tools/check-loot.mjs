@@ -2,10 +2,23 @@
 // and 20, the dry-streak rule (DRY: a piece within 20 kills, 26 Nov 2026), the kill path keeping the killer's dry count
 // (combat.js) and a save keeping it (players.js). Prints a line per check and fails if any is wrong.
 import { Sim } from '../shared/sim.js';
-import { DRY, isGear, rollLoot } from '../shared/items.js';
+import { itemIconUrl } from '../shared/item-icons.js';
+import { DRY, armourCode, canEquip, genItem, isGear, rollLoot } from '../shared/items.js';
 
 let bad = 0;
 const ok = (c, what, more = '') => { console.log(`${c ? 'ok  ' : 'FAIL'} ${what}${more ? '  (' + more + ')' : ''}`); if (!c) bad++; };
+
+const jerkin = genItem(10, { base: 'a_body', rarity: 0 });
+const aegis = { ...jerkin, appearance: 'runebound_aegis' };
+ok(armourCode(jerkin) === 9 && armourCode(aegis) === 17, 'Runebound changes only the selected body armour');
+ok(canEquip(aegis, 'archer', 10) && !canEquip(aegis, 'archer', 9), 'appearance preserves equipment requirements');
+ok(armourCode({ ...aegis, base: 'body' }) === 9, 'the Archer appearance does not override Warrior armour');
+const picture = item => itemIconUrl(item.base, item.lvl, item.rarity, 'archer', item);
+const aegisIcon = '/models/items/icons/archer/runebound_aegis.png';
+ok(picture(aegis) === aegisIcon && picture({ ...jerkin, lvl: 17 }) === aegisIcon, 'both Runebound looks share the icon');
+ok(picture(jerkin) !== aegisIcon && picture({ ...aegis, base: 'body' }) !== aegisIcon, 'other armour keeps its art');
+ok(picture({ ...aegis, leg: 'emberheart' }) === '/models/items/icons/legend/emberheart.png', 'legend art takes priority');
+
 const gearIn = drops => drops.filter(d => isGear(d.item)).length, FLOOR = DRY.from + Math.round(1 / DRY.step);
 // N kills of one kind by a player of level plvl, the dry count fed back as combat.js does
 function rates(plvl, elite, N = 100000) {

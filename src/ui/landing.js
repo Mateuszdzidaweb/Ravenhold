@@ -5,7 +5,9 @@
 //   Logged in: characters live on the account (any browser). Guest: this browser keeps a secret key per character
 //   and the server keeps the character (or only localStorage when there is no server).
 import { screenFit } from './ui-scale.js';
+import { startJourney, finishJourney } from './journey.js';
 import { CLASSES } from '../../shared/skills.js';
+import { armourCode } from '../../shared/items.js';
 import { createPreview } from '../render/preview.js';
 
 const CHARS_KEY = 'rh-chars', SESSION_KEY = 'rh-session';
@@ -16,8 +18,84 @@ const storeChars = a => lsSet(CHARS_KEY, a);
 const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''));
 export function touchChar(key, patch) { const a = loadChars(); const c = a.find(x => x.key === key); if (c) { Object.assign(c, patch); storeChars(a); } }
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const armourCode = it => it ? Math.min(4, Math.floor((it.lvl - 1) / 4)) * 4 + it.rarity + 1 : 0;
+
 const hm = s => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}h ${String(m).padStart(2, '0')}m` : m ? `${m}m` : s ? '<1m' : '0m'; };
+
+const statHints = {
+  Life: 'Maximum life. At zero life, your character falls.',
+  Mana: 'Maximum mana available for skills.',
+  XP: 'Experience towards the next level.',
+  Damage: 'The damage range of a normal attack.',
+  Armour: 'Reduces incoming physical damage.',
+  'Crit chance': 'Chance for a hit to deal extra damage.',
+  Strength: 'Increases melee damage, armour and life.',
+  Dexterity: 'Improves ranged damage, attack speed and critical chance.',
+  Intelligence: 'Increases elemental damage, mana and mana regeneration.',
+};
+
+function playtimeChart(play, hasServer) {
+  const today = Date.now();
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today - (6 - index) * 86400000);
+    const seconds = play.days?.[date.toISOString().slice(0, 10)] || 0;
+    const label = date.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
+    const day = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    return { label, day, seconds };
+  });
+  const week = days.reduce((sum, day) => sum + day.seconds, 0);
+  const peak = Math.max(60, ...days.map(day => day.seconds));
+  const duration = value => {
+    const seconds = Math.round(value || 0);
+    if (!hasServer) return 'Playtime unavailable offline';
+    if (!seconds) return 'No time played';
+    return seconds < 60 ? `${seconds}s` : `${hm(seconds)} ${seconds % 60}s`;
+  };
+  const metric = (label, value) => `<div class="kv" tabindex="0" data-tip="${label} · ${duration(value)}">
+    <span>${label}</span><b>${esc(hm(value))}</b></div>`;
+  const columns = days.map(({ label, day, seconds }) => {
+    const tip = `${label}, ${day} · ${duration(seconds)}`;
+    const height = Math.max(4, Math.round(100 * seconds / peak));
+    return `<div tabindex="0" data-tip="${tip}"><i style="height:${height}%"></i>${label}</div>`;
+  });
+  return `<div class="db-tw">
+    ${metric('Total', play.total)}${metric('Last 7 days', week)}${metric('Last session', play.last)}
+    <div class="db-chart">${columns.join('')}</div></div>`;
+}
+
+function wireDashboardTips(dashboard) {
+  const tooltip = dashboard.querySelector('#db-tip');
+  let active;
+  function hide() {
+    active?.removeAttribute('aria-describedby');
+    tooltip.hidden = true;
+    active = null;
+  }
+  function show(target) {
+    hide();
+    active = target;
+    tooltip.textContent = target.dataset.tip;
+    tooltip.hidden = false;
+    target.setAttribute('aria-describedby', tooltip.id);
+    const anchor = target.getBoundingClientRect();
+    const bounds = dashboard.getBoundingClientRect();
+    const size = tooltip.getBoundingClientRect();
+    const zoom = bounds.width / dashboard.offsetWidth;
+    const centre = anchor.left + anchor.width / 2 - size.width / 2;
+    const left = Math.max(8, Math.min(centre, document.documentElement.clientWidth - size.width - 16));
+    const above = anchor.top - size.height - 8;
+    const top = above > 0 ? above : anchor.bottom + 8;
+    tooltip.style.left = (left - bounds.left) / zoom + 'px';
+    tooltip.style.top = (top - bounds.top) / zoom + 'px';
+  }
+  for (const target of dashboard.querySelectorAll('[data-tip]')) {
+    target.onpointerenter = () => show(target);
+    target.onpointerleave = event => { if (event.pointerType !== 'touch') hide(); };
+    target.onfocus = () => show(target);
+    target.onblur = hide;
+    target.onclick = () => show(target);
+    target.onkeydown = event => { if (event.key === 'Escape') hide(); };
+  }
+}
 const PLACE = { town: 'Lower Town', tavern: 'The Drowned Raven', home: 'Your House', cave: 'The Hollow Deep' };
 
 // ---- the raven crest and the small icons (inline SVG, currentColor)
@@ -28,16 +106,51 @@ const I = {
   swords: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l11 11M20 4L9 15M4 4h4v4M20 4h-4v4M14 17l3 3M10 17l-3 3M16 19l3-3M8 19l-3-3"/></svg>',
   bars: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="14" width="4" height="7"/><rect x="10" y="9" width="4" height="12"/><rect x="17" y="3" width="4" height="18"/></svg>',
   devices: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="15" height="11" rx="1"/><path d="M6 19h7M9.5 15v4"/><rect x="17" y="9" width="5" height="10" rx="1"/></svg>',
-  heart: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 10c0 5.7-8 11-8 11z"/></svg>',
-  drop: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2s7 8 7 13a7 7 0 01-14 0c0-5 7-13 7-13z"/></svg>',
-  star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.7-5.4 4.8 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.3l7.1-.7z"/></svg>',
-  sword: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20l12-12M16 8l4-4v4h-4M8 16l-2 2M9 19l-4-4"/></svg>',
+  heart: `<svg viewBox="0 0 48 48" aria-hidden="true">
+    <path fill="#d92c32" stroke="#ffce73" stroke-width="3" stroke-linejoin="round"
+      d="M24 43 6 25C-4 11 13-2 24 11 35-2 52 11 42 25Z"/>
+    <path fill="#89142b" d="M24 40 10 26 24 30 40 25Z"/>
+    <path fill="#ff5951" d="M7 18 14 9 24 15 17 22Z"/>
+    <path fill="#ffb59b" d="M9 17 14 10 19 12 14 14Z"/>
+    <path fill="#a81227" d="M24 15 35 9 40 15 33 13Z"/>
+  </svg>`,
+  drop: `<svg viewBox="0 0 48 48" aria-hidden="true">
+    <path fill="#2564db" stroke="#ffce73" stroke-width="3" stroke-linejoin="round"
+      d="M24 3C21 11 8 20 8 29a16 16 0 0 0 32 0C40 20 27 11 24 3Z"/>
+    <path fill="#62caff" d="M24 9 24 23 12 33Q9 26 24 9Z"/>
+    <path fill="#163699" d="M24 42 13 34 24 36 36 27Q39 38 24 42Z"/>
+    <path fill="#e0faff" d="M15 22 17 26 21 28 17 29 15 34 14 29 10 28 14 26Z"/>
+  </svg>`,
+  star: `<svg viewBox="0 0 48 48" aria-hidden="true">
+    <path fill="#ffc44c" stroke="#ffe698" stroke-width="2" stroke-linejoin="round"
+      d="M24 2 31 16 46 18 35 29 38 44 24 37 10 44 13 29 2 18 17 16Z"/>
+    <path fill="#ba6618" d="M24 24V4L31 16ZM24 24 44 19 35 29ZM24 24 37 42 24 37ZM24 24 11 42 13 29ZM24 24 4 19 17 16Z"/>
+    <path fill="#fff6c2" d="M24 4V24L17 16ZM24 24 31 16 44 19Z"/>
+    <path fill="#fff4b2" d="M24 17 26 22 31 24 26 26 24 31 22 26 17 24 22 22Z"/>
+  </svg>`,
+
   shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>',
-  crit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>',
-  arm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 18c1-5 4-8 7-9l2-5 3 1-1 4c3 0 5 2 5 5v4H4z"/></svg>',
-  feather: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 4c-6 0-11 4-13 10l-3 6 6-3c6-2 10-7 10-13zM8 16l6-6"/></svg>',
-  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h8"/></svg>',
-  coin: '<svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="12" cy="8" rx="8" ry="3.5" opacity=".9"/><path d="M4 8v4c0 2 3.6 3.5 8 3.5s8-1.5 8-3.5V8c0 2-3.6 3.5-8 3.5S4 10 4 8z" opacity=".75"/><path d="M4 12v4c0 2 3.6 3.5 8 3.5s8-1.5 8-3.5v-4c0 2-3.6 3.5-8 3.5S4 14 4 12z" opacity=".6"/></svg>',
+
+  coin: `<svg viewBox="0 0 48 48" role="img" aria-label="Gold">
+    <defs>
+      <linearGradient id="coin-edge">
+        <stop stop-color="#a65a14"/><stop offset=".28" stop-color="#ffcc4d"/>
+        <stop offset=".6" stop-color="#d88a1c"/><stop offset="1" stop-color="#783907"/>
+      </linearGradient>
+      <linearGradient id="coin-face" x2=".5" y2="1">
+        <stop stop-color="#fff5ad"/><stop offset=".55" stop-color="#ffc544"/><stop offset="1" stop-color="#cf7013"/>
+      </linearGradient>
+    </defs>
+    <path fill="url(#coin-edge)" d="M2 12H32V34C32 43 2 43 2 34Z"/>
+    <path fill="none" stroke="#88430d" stroke-width="2" d="M2 19C2 27 32 27 32 19M2 27C2 35 32 35 32 27"/>
+    <ellipse cx="17" cy="12" rx="15" ry="6.5" fill="url(#coin-face)" stroke="#ffe388" stroke-width="1.5"/>
+    <ellipse cx="17" cy="12" rx="10" ry="3.4" fill="none" stroke="#cf861e" stroke-width="1.6"/>
+    <circle cx="32" cy="30" r="14" fill="url(#coin-face)" stroke="#854008" stroke-width="2"/>
+    <circle cx="32" cy="29" r="13" fill="none" stroke="#ffe683" stroke-width="2"/>
+    <path fill="#a5570d" d="M32 20 39 29 32 38 25 29Z"/>
+    <path fill="#fff2a3" d="M32 20 39 29 32 27 25 29Z"/>
+    <path fill="#fff8cc" d="M38 1 40 8 46 10 40 12 38 18 36 12 30 10 36 8Z"/>
+  </svg>`,
   hourglass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12M6 21h12M8 3c0 5 4 6 4 9s-4 4-4 9M16 3c0 5-4 6-4 9s4 4 4 9"/></svg>',
   scroll: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 4h12a2 2 0 012 2v12a2 2 0 01-2 2H6M6 4a2 2 0 00-2 2v2h4V6a2 2 0 00-2-2zM9 9h8M9 13h8M9 17h5"/></svg>',
   pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s7-7 7-12a7 7 0 10-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>',
@@ -51,9 +164,63 @@ const I = {
   turnR: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 10c2-3 6-4 10-3 3 1 5 3 5 6M19 13l2-3M19 13l-3-2"/></svg>',
   bow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 3c8 3 12 9 14 18M5 3v18M5 3l3 2M5 21l3-2"/></svg>',
 };
-const CLS_ICON = { warrior: I.sword, archer: I.bow };
+const statArt = {
+  Damage: `<g transform="rotate(45 24 24)">
+    <path fill="#fff0c1" d="M24 -5 30 6 28 30H20L18 6Z"/>
+    <path fill="#b58952" d="M24 -5 30 6 28 30H24Z"/>
+    <path fill="#6b351f" stroke="#e2a34d" stroke-width="2" d="M21 32H27V47H21Z"/>
+    <path fill="#fac968" d="M9 35 12 27 24 29 36 27 39 35 32 32H16ZM24 44 29 49 24 54 19 49Z"/>
+    <path fill="#b53121" stroke="#ffe29b" stroke-width="2" d="M24 25 30 31 24 37 18 31Z"/>
+  </g>`,
+  Armour: `<path fill="#f5c568" d="M24 2Q33 8 44 9Q44 36 24 46Q4 36 4 9Q15 8 24 2"/>
+    <path fill="#384558" d="M24 7Q31 11 39 12Q38 32 24 41Q10 32 9 12Q17 11 24 7"/>
+    <path fill="#192332" d="M24 7Q31 11 39 12Q38 32 24 41Z"/>
+    <path fill="#ffe8a0" d="M24 7 27 19 38 21 27 24 24 41 21 24 10 21 21 19Z"/>
+    <path fill="#69c9df" d="M24 16 28 21 24 26 20 21Z"/>`,
+  'Crit chance': `<circle cx="21" cy="27" r="18" fill="#661e1a" stroke="#dd9b4b" stroke-width="3"/>
+    <circle cx="21" cy="27" r="11" fill="#aa3221" stroke="#ffe1a1" stroke-width="3"/>
+    <circle cx="21" cy="27" r="5" fill="#ffd672"/>
+    <path stroke="#38150c" stroke-width="6" d="M21 27 40 8"/>
+    <path stroke="#fff1c2" stroke-width="3" d="M21 27 40 8"/>
+    <path fill="#f2b447" d="M32 14V8L40 1V8L47 8 40 15H33Z"/>`,
+  Strength: `<g transform="rotate(-14 24 24)" stroke="#522712" stroke-width="1.5" stroke-linejoin="round">
+    <path fill="#bd6b29" d="M6 14H43V26L36 34V43H13V34L6 26Z"/>
+    <path fill="#ffda84" d="M6 20V9L13 7 15 18ZM14 18V6L22 4 24 17ZM23 17V5L32 6V18ZM32 18V8L40 10 42 20Z"/>
+    <path fill="#ea9d3d" d="M6 26V18L25 15 26 22 17 25 20 32H13Z"/>
+    <path fill="#ffda84" d="M11 33H38V43H11Z"/>
+    <path fill="#b5351c" d="M24 32 30 38 24 44 18 38Z"/>
+  </g>`,
+  Dexterity: `<path fill="#56b7a7" stroke="#efc06b" stroke-width="2"
+      d="M10 37Q8 29 13 21L15 26 16 16Q26 4 45 3L41 15 32 19 39 19 33 27 24 28 29 31Q20 38 10 37Z"/>
+    <path fill="#205a59" d="M10 37 43 5 40 14 28 20 37 20 32 26 21 28 27 31Z"/>
+    <path fill="#ffe294" d="M2 44 21 21 40 8 23 25 5 46Z"/>`,
+  Intelligence: `<path fill="#77332b" stroke="#cf914b" stroke-width="2" d="M2 12 24 17 46 12V39L24 43 2 39Z"/>
+    <path fill="#ffe3a0" d="M5 8Q16 7 24 14Q32 7 43 8V34Q33 33 24 40Q15 33 5 34Z"/>
+    <path fill="#cc9350" d="M24 14Q32 7 43 8L24 40Z"/>
+    <path fill="none" stroke="#86522e" stroke-width="2" d="M24 14V39M9 16 19 19M9 22 19 25M9 28 16 30"/>
+    <path fill="#633682" d="M34 12 36 20 42 22 36 24 34 32 32 24 26 22 32 20Z"/>`,
+};
 
-export function createLanding({ root, lookColors, lookNames, lookId, themes, themeId, setTheme, onPlay, helpHtml, questRows, status }) {
+const CLS_ICON = {
+  warrior: `<svg viewBox="0 0 64 64" aria-hidden="true">
+    <path fill="#945325" d="M7 32Q8 9 32 5Q56 9 57 32L54 49 39 60V38L49 31 36 34 32 55 28 34 15 31 25 38V60L10 49Z"/>
+    <path fill="#edb65b" d="M7 29Q10 9 32 6L26 29 13 25 10 32ZM57 29Q54 9 32 6L38 29 51 25 54 32Z"/>
+    <path fill="#ffe5a0" d="M32 1L38 9 32 55 26 9ZM7 26L30 32 28 36 9 30ZM57 26L34 32 36 36 55 30Z"/>
+    <path fill="#c58339" d="M32 1L38 9 32 55ZM10 33L23 40 23 57 12 48ZM54 33L41 40 41 57 52 48Z"/>
+    <path fill="#ffdc88" d="M10 33L17 37 18 53 12 48ZM54 33L47 37 46 53 52 48Z"/>
+  </svg>`,
+  archer: `<svg viewBox="0 0 64 64" aria-hidden="true">
+    <path fill="none" stroke="#daaf6f" stroke-width="2" d="M5 7L13 51 57 59"/>
+    <path fill="#ba7532" d="M2 3Q9 9 17 7Q35 6 42 22Q58 29 57 47Q55 55 61 62L51 56Q55 37 37 27Q27 9 8 13Z"/>
+    <path fill="#ffe394" d="M2 3Q9 9 17 7Q35 6 42 22Q58 29 57 47L54 54Q57 34 39 25Q30 7 10 10Z"/>
+    <path fill="#f4bf5c" d="M6 58L7 47 18 36 18 46 28 46 17 57Z"/>
+    <path stroke="#ffe7af" stroke-width="3" d="M6 58L53 11"/>
+    <path fill="#fff1bf" d="M61 3L53 23 50 14 41 11Z"/>
+    <path fill="#d69340" d="M61 3L53 23 50 14Z"/>
+  </svg>`,
+};
+
+export function createLanding({ root, lookColors, lookNames, lookId, themes, themeId, setTheme, onPlay, questRows, status }) {
   let session = lsGet(SESSION_KEY, null);        // { user, token }
   let acctChars = null, hasServer = true, hasRecovery = true, afterCode = null, guest = false;
   let view = session ? 'dash' : 'login';         // login | register | reset | code | dash | chars | new | account
@@ -81,22 +248,66 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
   function summary(c) {   // cached 20 s; renders again when it arrives
     if (!c || !hasServer) return null; const S = sums.get(c.id); if (S && Date.now() - S.at < 20000) return S.d;
     if (!S?.loading) { sums.set(c.id, { at: 0, d: S?.d || null, loading: true });
-      api('POST', '/api/summary', guest ? { key: c.key } : { char: c.id }).then(d => { sums.set(c.id, { at: Date.now(), d }); r(); }).catch(() => sums.set(c.id, { at: Date.now(), d: null })); }
+      api('POST', '/api/summary', guest ? { key: c.key } : { char: c.id })
+        .catch(() => null)
+        .then(data => {
+          sums.set(c.id, { at: Date.now(), d: data });
+          if (!busyPlay) r();
+        });
+    }
     return S?.d || null;
   }
 
   // ---- the live portrait (the same figure as in the game, src/render/preview.js); kept across renders, stopped off the page
+  function previewDensity() {
+    const magnification = view === 'new' ? 1.25 : 1;
+    return Math.min(3, devicePixelRatio * screenFit() * magnification);
+  }
+
   function portrait(c, d) {
-    if (!preview) { try { preview = createPreview(270, 350, { pixelRatio: Math.min(3, devicePixelRatio * screenFit()) }); } catch { return null; } }
+    if (!preview) {
+      try {
+        const pixelRatio = previewDensity();
+        preview = createPreview(270, 350, { pixelRatio, cameraDistance: 5.15 });
+      } catch {
+        return null;
+      }
+    }
     // the models finish loading after the page opens when you come back from the game (the page reloads), so the figure is
     // built again then: before, it kept the plain stand-in body
     const key = (ready() ? 'r:' : 'w:') + (c ? c.id + ':' + (d?.savedAt || 0) : 'draft:' + draft.cls + draft.look);
     if (key !== previewKey) { const wasReady = previewKey?.startsWith('r:'); previewKey = key;
       preview.setLook(lookId(c ? c.cls : draft.cls, c ? c.look | 0 : draft.look), !wasReady && ready());
       const eq = d?.equip || {}; preview.setEquip(eq.weapon?.base || (c ? (c.cls === 'archer' ? 'bow' : 'sword1') : (draft.cls === 'archer' ? 'bow' : 'sword1')), eq.offhand?.base === 'shield' || (!d && (c ? c.cls : draft.cls) === 'warrior'), ['helmet', 'body', 'gloves', 'boots'].map(k => armourCode(eq[k])), armourCode(eq.weapon), armourCode(eq.offhand)); }
-    preview.start(); return preview.el;
+    preview.setPixelRatio(previewDensity());
+    if (!c) preview.start();
+    return preview.el;
   }
   const stopPreview = () => { preview?.stop(); };
+
+  async function mountPortrait(slot) {
+    const character = view === 'dash' ? current() : null;
+    if (!slot || (!character && view !== 'new')) return stopPreview();
+    const summaryState = character && sums.get(character.id);
+    stopPreview();
+    slot.classList.add('loading');
+    slot.insertAdjacentHTML('afterbegin', '<div class="db-fig-load" role="status"><i></i><span>Loading…</span></div>');
+    if (!ready() || summaryState?.loading) return;
+
+    const loader = slot.querySelector('.db-fig-load');
+    const missingSummary = character && hasServer && !summaryState?.d;
+    const canvas = !missingSummary && portrait(character, summaryState?.d);
+    const complete = canvas && (!character || await preview.renderEquipped().catch(() => false));
+    if (!slot.isConnected) return;
+    if (!complete) {
+      loader.textContent = 'Character preview unavailable';
+      return;
+    }
+    if (character) preview.start();
+    slot.prepend(canvas);
+    loader.remove();
+    slot.classList.remove('loading');
+  }
 
   // ---- pieces
   const field = (id, label, type, extra = '', hint = '') => `<label class="ld-field"><span>${label}</span><div class="in"><input id="${id}" type="${type}" ${extra}>${type === 'password' ? `<button type="button" class="eye" data-eye="${id}" aria-label="Show password">${I.eye}</button>` : ''}</div>${hint ? `<small>${hint}</small>` : ''}</label>`;
@@ -111,12 +322,17 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
     <div class="links"><button data-modal="terms">Terms</button><button data-modal="privacy">Privacy Policy</button><button data-modal="support">Support</button></div></footer>`;
 
   // ---- the public pages
-  // the public pages, rebranded (17 Dec 2026, the user's mock-up "use this design for the login screen, want to do a bit of
-  // rebrand", then "Yes, match them", then the user's own art): the harbour painting with the Ravenhold logo painted into its sky
-  // (public/img/login_bg.webp), the links and the number online top right, and the leather card with brass corners
-  // on the right (login_panel.webp)
-  const lgPage = (inner, cls = '') => `<nav class="lg-nav"><button data-modal="world">The World</button><button data-modal="how">How to play</button><button data-modal="news">News</button></nav>
-    <main class="lg-main"><h1 class="lg-sr">Ravenhold: a harbour town at the edge of war</h1>
+
+  const lgPage = (inner, cls = '') => `<nav class="lg-nav">
+      <a href="/the-world">The World</a>
+      <a href="/how-to-play">How to play</a>
+      <button data-modal="news">News</button>
+    </nav>
+    <main class="lg-main">
+      <h1 class="lg-brand">
+        <img src="/img/dash/logo.webp" width="900" height="383" alt="Ravenhold">
+        <span>A harbour town at the edge of war.</span>
+      </h1>
     <section class="lg-card ${cls}">${inner}
       <div class="lg-links"><button data-modal="terms">Terms</button><button data-modal="privacy">Privacy</button><button data-modal="support">Support</button></div></section></main>`;
   const pageLogin = () => lgPage(`<h2 class="lg-welcome">Welcome back</h2>
@@ -144,12 +360,16 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
   function pageDash() {
     const c = current(), d = c && summary(c), S = d?.stats || {}, who = c?.name || (guest ? 'traveller' : session?.user || 'traveller');
     const list = chars(), play = d?.play || { total: 0, days: {}, last: 0 };
-    const days = []; for (let i = 6; i >= 0; i--) { const t = new Date(Date.now() - i * 864e5); days.push({ k: t.toISOString().slice(0, 10), n: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][t.getDay()] }); }
-    const week = days.reduce((s, x) => s + (play.days?.[x.k] || 0), 0), peak = Math.max(60, ...days.map(x => play.days?.[x.k] || 0));
+
     const quest = questRows ? questRows(d || { level: c?.level || 1, quests: {}, qstate: {} }) : [];
     const first = quest[0];
-    const bar = (cls, ic, k, pct, v, tip = '') => `<div class="db-bar ${cls}"${tip ? ` title="${tip}"` : ''}>${ic}<span>${k}</span><div class="track"><i style="width:${pct}%"></i></div><b>${v}</b></div>`;   // XP shows as a percentage (17 Dec 2026, the user), the exact numbers on hover
-    const tile = (ic, k, v) => `<div class="db-tile">${ic}<div><span>${k}</span><b>${v}</b></div></div>`;
+    const bar = (cls, icon, label, percent, value, tip) => `
+      <div class="db-bar ${cls}" tabindex="0" data-tip="${esc(tip || statHints[label])}">
+        ${icon}<span>${label}</span><div class="track"><i style="width:${percent}%"></i></div><b>${value}</b>
+      </div>`;
+    const tile = (label, value) => `<div class="db-tile" tabindex="0" data-tip="${statHints[label]}">
+      <svg viewBox="0 0 48 48" aria-hidden="true">${statArt[label]}</svg>
+      <div><span>${label}</span><b>${value}</b></div></div>`;
     return `${navApp()}<main class="db">
       <header class="db-banner"><h1>${c ? `Welcome back, ${esc(who)}` : 'Welcome to Ravenhold'}</h1></header>
       <div class="db-mid">
@@ -157,7 +377,14 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
         <div class="db-stats">${c ? `<div class="db-name"><h2>${esc(c.name)}</h2><span class="db-gold">${I.coin}${d ? (d.gold || 0).toLocaleString('en-GB') : '…'}</span></div>
           <div class="db-lvl">${CLS_ICON[c.cls] || ''}Level ${d?.level ?? c.level ?? 1} ${esc(CLASSES[c.cls]?.name || c.cls)}${d?.online ? ' <em>· in the world now</em>' : ''}</div>
           ${bar('db-hp', I.heart, 'Life', 100, `${S.maxHp ?? '–'} / ${S.maxHp ?? '–'}`)}${bar('db-mp', I.drop, 'Mana', 100, `${S.maxMp ?? '–'} / ${S.maxMp ?? '–'}`)}${bar('db-xp', I.star, 'XP', d ? Math.min(100, 100 * (d.xp || 0) / Math.max(1, d.xpn)) : 0, d ? `${(Math.floor(1000 * (d.xp || 0) / Math.max(1, d.xpn)) / 10).toFixed(1)}%` : '–', d ? `${(d.xp || 0).toLocaleString('en-GB')} / ${(d.xpn || 0).toLocaleString('en-GB')} XP to the next level` : '')}
-          <div class="db-tiles">${tile(I.sword, 'Damage', S.dmgMin != null ? `${S.dmgMin} – ${S.dmgMax}` : '–')}${tile(I.shield, 'Armour', S.armor ?? '–')}${tile(I.crit, 'Crit chance', S.crit != null ? S.crit + '%' : '–')}${tile(I.arm, 'Strength', S.str ?? '–')}${tile(I.feather, 'Dexterity', S.dex ?? '–')}${tile(I.book, 'Intelligence', S.int ?? '–')}</div>
+          <div class="db-tiles">
+            ${tile('Damage', S.dmgMin != null ? `${S.dmgMin} – ${S.dmgMax}` : '–')}
+            ${tile('Armour', S.armor ?? '–')}
+            ${tile('Crit chance', S.crit != null ? S.crit + '%' : '–')}
+            ${tile('Strength', S.str ?? '–')}
+            ${tile('Dexterity', S.dex ?? '–')}
+            ${tile('Intelligence', S.int ?? '–')}
+          </div>
           <div class="db-switch"><button data-go="chars">${I.refresh}Switch character</button></div>`
           : `<h2 class="db-empty">No one has walked through the gate yet.</h2><p class="db-note">Choose Warrior or Archer, give them a name, and enter the town. ${guest ? 'As a guest the character is kept in this browser; an account keeps them on any device.' : 'An account holds up to 8 characters.'}</p>`}</div>
         <section class="db-return"><div class="pic"></div><h3>Return to Ravenhold</h3><div class="place">${I.pin}${esc(PLACE[d?.zone] || 'Lower Town')}</div>
@@ -166,69 +393,230 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
       </div>
       <div class="db-low">
         <section class="db-time"><h3>${I.hourglass}<span>Playtime</span></h3>
-          <div class="db-tw"><div class="kv"><span>Total</span><b>${hm(play.total)}</b></div><div class="kv"><span>This week</span><b>${hm(week)}</b></div><div class="kv"><span>Last session</span><b>${hm(play.last)}</b></div>
-            <div class="db-chart" title="${hasServer ? 'Counted while you play' : 'Needs the server'}">${days.map((x, i) => `<div class="${i === 6 ? 'today' : ''}" title="${hm(play.days?.[x.k] || 0)}"><i style="height:${Math.max(4, Math.round(100 * (play.days?.[x.k] || 0) / peak))}%"></i>${x.n}</div>`).join('')}</div></div></section>
+          ${playtimeChart(play, hasServer)}</section>
         <section class="db-quest"><h3>${I.scroll}<span>Current quest</span></h3>
           ${first ? `<h4>${first.title}</h4><p>${first.task}${first.count ? `<span class="qn">${first.count}</span>` : ''}</p>` : `<h4>${c ? 'The road is open' : 'Landfall'}</h4><p>${c ? 'No quest in hand. Speak with the people of the town.' : 'Walk to the harbourmaster on the quay.'}</p>`}
           <button class="db-journal" data-modal="journal">Open journal ${I.arrow}</button></section>
-      </div></main>`;
+      </div><div id="db-tip" role="tooltip" hidden></div></main>`;
   }
+  function characterCard(character, selected) {
+    const { id, cls, name, level } = character;
+    const action = guest ? 'Forget' : 'Delete';
+    return `<article class="ld-slot">
+      <button class="ld-cc ${cls === 'archer' ? 'archer' : 'warrior'}" data-pick="${esc(id)}"
+          aria-current="${selected}">
+        <span class="ld-av">${CLS_ICON[cls] || I.raven}</span>
+        <b>${esc(name)}</b>
+        <span>Level ${level || 1} · ${esc(CLASSES[cls]?.name || cls)}</span>
+        <span class="ld-choice">${selected ? '✓ Selected' : 'Select character'}</span>
+      </button>
+      <button class="del" data-del="${esc(id)}" aria-label="${action} ${esc(name)}"
+          title="${action} this character">×</button>
+    </article>`;
+  }
+
   function pageChars() {
-    const list = chars(), c = current();
-    return `${navApp()}<main class="ld-app"><header class="ld-head"><span class="ld-tag">${guest ? 'GUEST · THIS BROWSER' : `ACCOUNT · ${esc(session?.user || '')}`}</span><h1>Your characters</h1><p>${list.length ? 'Pick one to return to, or make another.' : 'No one yet. Make your first character.'}</p></header>
-      <div class="ld-chars">${list.map(x => `<button class="ld-cc ${c && x.id === c.id ? 'sel' : ''}" data-pick="${esc(x.id)}"><span class="ld-av">${CLS_ICON[x.cls] || I.raven}</span><div><b>${esc(x.name)}</b><span>LEVEL ${x.level || 1} · ${esc((CLASSES[x.cls]?.name || x.cls).toUpperCase())}</span></div><span class="del" data-del="${esc(x.id)}" title="${guest ? 'Forget this character' : 'Delete this character'}">✕</span></button>`).join('')}
-        <button class="ld-cc new" data-go="new">+ New character</button></div></main>${foot()}`;
+    const list = chars();
+    const selected = current()?.id;
+    return `${navApp()}<main class="ld-app">
+      <header class="ld-head">
+        <span class="ld-tag">${guest ? 'Guest' : esc(session?.user || '')} · ${list.length} ${list.length === 1 ? 'character' : 'characters'}</span>
+        <h1>Your characters</h1>
+        <p>${list.length ? 'Select a character to return to the dashboard.' : 'Create your first character to begin.'}</p>
+      </header>
+      <div class="ld-chars">${list.map(character => characterCard(character, character.id === selected)).join('')}
+        <button class="ld-add" data-go="new"><span aria-hidden="true">+</span> New character</button>
+      </div></main>${foot()}`;
   }
+  const dyes = ['Crimson', 'Midnight', 'Moss', 'Plum'];
+  const lookLabel = index => lookNames?.[index] || dyes[index] || `Look ${index + 1}`;
+
+  function classChoice([id, definition]) {
+    return `<button type="button" class="${id}" data-cls="${id}" aria-pressed="${draft.cls === id}">
+      ${CLS_ICON[id] || ''}
+      <b>${esc(definition.name)}</b>
+      <small>${esc(definition.desc)}</small>
+    </button>`;
+  }
+
+  function lookChoice(colour, index) {
+    return `<button type="button" data-look="${index}" aria-pressed="${draft.look === index}">
+      <span style="--dye:${colour}" aria-hidden="true">${I.raven}</span>
+      ${esc(lookLabel(index))}
+    </button>`;
+  }
+
   function pageNew() {
-    return `${navApp()}<main class="ld-app"><header class="ld-head"><span class="ld-tag">NEW CHARACTER</span><h1>Who walks through the gate?</h1><p>Choose a class and a look. You can change nothing but the name later, and not even that.</p></header>
-      <div class="ld-new"><section class="ld-panel"><div class="ld-portrait" id="ldPortrait" style="min-height:360px"><span class="hint">LIVE FIGURE</span></div></section>
-      <section class="ld-panel"><form id="ldNew">${field('ncName', 'Name', 'text', `maxlength="18" value="${esc(draft.name)}" placeholder="A name for the town to remember" required`)}
-        <span style="display:block;margin:0 0 7px;font-weight:700">Class</span><div class="ld-classes">${Object.entries(CLASSES).map(([k, C]) => `<button type="button" data-cls="${k}" class="${draft.cls === k ? 'sel' : ''}"><b>${C.name}</b><small>${C.desc}</small></button>`).join('')}</div>
-        <span style="display:block;margin:0 0 7px;font-weight:700">Look</span><div class="ld-looks">${lookColors.map((col, i) => `<button type="button" data-look="${i}" class="${draft.look === i ? 'sel' : ''}" title="${esc(lookNames?.[i] || '')}" style="background:radial-gradient(circle at 35% 30%, #fff4, ${col})"></button>`).join('')}</div>
-        <div class="ld-err" id="ncErr"></div><button class="ld-btn" type="submit" ${ready() ? '' : 'disabled'}>${I.play.replace('<svg', '<svg width="20" height="20" style="vertical-align:-3px;margin-right:8px"')}ENTER THE TOWN</button><p class="ld-alt small" id="ldNewMsg" style="margin-top:8px">${esc(status?.().msg || '')}</p></form>
-        <div class="ld-alt small"><a href="#" data-go="${chars().length ? 'chars' : 'dash'}">Back</a></div></section></div></main>${foot()}`;
+    const nameOptions = `maxlength="18" value="${esc(draft.name)}" placeholder="Enter a name" required`;
+    return `${navApp()}<main class="ld-app">
+      <div class="ld-new">
+        <section class="ld-stage" aria-label="Character preview">
+          <div class="ld-portrait" id="ldPortrait"></div>
+          <div class="ld-turn">
+            <button data-turn="-1" aria-label="Rotate left">${I.turnL}</button>
+            <span aria-live="polite">${esc(CLASSES[draft.cls]?.name)} · ${esc(lookLabel(draft.look))}</span>
+            <button data-turn="1" aria-label="Rotate right">${I.turnR}</button>
+          </div>
+        </section>
+        <form id="ldNew">
+          <h1>Create your character</h1>
+          <fieldset><legend>Choose your class</legend>
+            <div class="ld-classes">${Object.entries(CLASSES).map(classChoice).join('')}</div>
+          </fieldset>
+          <fieldset><legend>Appearance</legend>
+            <div class="ld-looks">${lookColors.map(lookChoice).join('')}</div>
+          </fieldset>
+          ${field('ncName', 'Character name', 'text', nameOptions)}
+          <div class="ld-err" id="ncErr" role="alert"></div>
+          <div class="ld-create-actions">
+            <button type="button" data-go="${chars().length ? 'chars' : 'dash'}">Back</button>
+            <button class="db-play" type="submit" ${ready() ? '' : 'disabled'}>${I.play}Enter the town</button>
+          </div>
+          <p id="ldNewMsg" role="status">${esc(status?.().msg || '')}</p>
+        </form>
+      </div></main>${foot()}`;
+  }
+
+  function updateDraft(button) {
+    if (button.dataset.cls) {
+      draft.cls = button.dataset.cls;
+      localStorage.setItem('rh-cls', draft.cls);
+    } else {
+      draft.look = Number(button.dataset.look);
+    }
+    for (const choice of button.parentElement.children) {
+      choice.setAttribute('aria-pressed', String(choice === button));
+    }
+    const label = root.querySelector('.ld-turn span');
+    label.textContent = CLASSES[draft.cls].name + ' · ' + lookLabel(draft.look);
+    if (ready()) portrait(null, null);
   }
   function pageAccount() {
-    if (guest) return `${navApp()}<main class="ld-app"><header class="ld-head"><span class="ld-tag">GUEST</span><h1>No account yet</h1><p>Your characters live in this browser. An account keeps them safe and lets you play from any device.</p></header>
-      <section class="ld-panel" style="max-width:560px"><p class="ld-note">When you create an account or log in, you can move this browser's guest characters into it.</p><div class="ld-split"><button class="ld-btn" style="height:48px;font-size:16px" data-go="register">Create account</button><button class="ld-btn quiet" data-go="login">Log in</button></div></section></main>${foot()}`;
-    return `${navApp()}<main class="ld-app"><header class="ld-head"><span class="ld-tag">ACCOUNT</span><h1>${esc(session?.user || '')}</h1><p>Your password and the recovery code that gets you back in.</p></header>
-      <div class="ld-grid" style="grid-template-columns:1fr 1fr">
-        <section class="ld-panel"><h3>Change password</h3><form id="ldPw"><input type="text" autocomplete="username" value="${esc(session?.user || '')}" hidden>${field('pwOld', 'Current password', 'password', 'maxlength="200" autocomplete="current-password" required')}${field('pwNew', 'New password', 'password', 'maxlength="200" autocomplete="new-password" required')}<div class="ld-err" id="pwErr"></div><button class="ld-btn quiet" type="submit">Change password</button></form></section>
-        <section class="ld-panel"><h3>Recovery code</h3><p class="ld-note">${hasRecovery ? 'You have a recovery code. Making a new one stops the old one from working.' : 'This account has no recovery code yet. Make one so you can get back in if you forget your password.'}</p>
+    if (guest) {
+      const roster = chars().map(character => `<li>
+        ${CLS_ICON[character.cls] || I.raven}<strong>${esc(character.name)}</strong>
+        <span>Level ${character.level || 1} · ${esc(CLASSES[character.cls]?.name || character.cls)}</span>
+      </li>`).join('');
+      return `${navApp()}<main class="ld-app">
+        <header class="ld-head"><span class="ld-tag">Guest</span><h1>Your account</h1>
+          <p>Guest progress is saved only in this browser.</p></header>
+        <div class="ld-account">
+          <section class="ld-panel"><h3>${I.shield}Keep your progress</h3>
+            <p class="ld-note">Create an account or log in to move your guest characters to it.
+              You can then continue playing on another device.</p>
+            <div class="ld-split"><button class="ld-btn" data-go="register">Create account</button>
+              <button class="ld-btn quiet" data-go="login">Log in</button></div>
+          </section>
+          <section class="ld-panel"><h3>${I.user}On this browser</h3>
+            ${roster ? `<ul>${roster}</ul>` : '<p class="ld-note">No guest characters yet.</p>'}
+            <button class="ld-manage" data-go="chars">Manage characters ${I.arrow}</button>
+          </section>
+        </div></main>${foot()}`;
+    }
+    return `${navApp()}<main class="ld-app">
+      <header class="ld-head"><span class="ld-tag">Account</span><h1>${esc(session?.user || '')}</h1>
+        <p>Manage your password, recovery code and active sessions.</p></header>
+      <div class="ld-account">
+        <section class="ld-panel"><h3>${I.shield}Change password</h3><form id="ldPw"><input type="text" autocomplete="username" value="${esc(session?.user || '')}" hidden>${field('pwOld', 'Current password', 'password', 'maxlength="200" autocomplete="current-password" required')}${field('pwNew', 'New password', 'password', 'maxlength="200" autocomplete="new-password" required')}<div class="ld-err" id="pwErr"></div><button class="ld-btn quiet" type="submit">Change password</button></form></section>
+        <section class="ld-panel"><h3>${I.scroll}Recovery code</h3><p class="ld-note">${hasRecovery ? 'You have a recovery code. Making a new one stops the old one from working.' : 'This account has no recovery code yet. Make one so you can get back in if you forget your password.'}</p>
           <form id="ldRc">${field('rcPass', 'Password', 'password', 'maxlength="200" autocomplete="current-password" required')}<div class="ld-err" id="rcErr"></div><button class="ld-btn quiet" type="submit">Make a new recovery code</button></form>
           <div style="margin-top:18px"><button class="ld-btn danger" data-act="logoutAll">Log out on all devices</button></div></section></div></main>${foot()}`;
   }
 
   // ---- modals
   const MODALS = {
-    world: ['The World', `<p><b>Ravenhold</b> is a harbour town at the edge of the war: a lower town of timber and stone around the quay, the Drowned Raven tavern, the smith and the herbalist, and the castle on the cliff above. East of the gate lie the wilds: copses and ruins where wolves, bears and bandits roam, and the mouth of the Hollow Deep, a cave whose chambers are never the same twice and whose king waits in the deepest.</p><p>Day turns to night over the town, portals carry you home and back, and the people on the quay have work for a sellsword: Landfall, the harbourmaster's errands, the wolf dens, and what lies beneath.</p>`],
-    how: ['How to Play', `<p>Two classes: the <b>Warrior</b> (swords, hammers, a shield) and the <b>Archer</b> (bows and crossbows, with four paths of skills: fire, lightning, poison and frost). Level up, spend skill and passive points, find and forge gear, and buy from the town's vendors.</p>${helpHtml ? `<h4>Controls</h4><p>${helpHtml}</p>` : ''}<h4>Items</h4><p>What every piece of gear, affix, crafting stone and potion does: <a href="/guide" target="_blank" rel="noopener">the Item Guide ↗</a>.</p><h4>Saving</h4><p>Your character is saved on the server as you play. With an account, you can continue from any device; as a guest, from this browser only.</p>`],
+
+
     news: ['News', `<h4>14 November 2026</h4><ul><li>A new front door: log in, create an account and a player dashboard with a live portrait, playtime and your current quest.</li><li>Frost skills reworked: their own casting moves, solid-ice effects (domes, bursts, hail) and recorded sounds; freezes last longer.</li><li>The archer now holds his bows and crossbows in a closed hand.</li><li>Five Meshy bows and two crossbows with their own models in hand and on the ground.</li><li>The passive tree redrawn: 151 nodes, four branches, keystones.</li><li>Items: elemental affixes, Legendaries with their own pictures, item quality and rerolling at Oswin's forge.</li></ul><h4>13 November 2026</h4><ul><li>Recorded sound throughout the game, day and night, town portals, a bigger Hollow Deep with monsters in every tunnel.</li></ul>`],
     terms: ['Terms', `<p>Ravenhold is a game in development, offered as it is. Characters, items and progress may be reset between versions. Don't share your password or recovery code; the account is yours to look after. Be decent to the other people in the town: names and chat that harass others may be removed.</p>`],
     privacy: ['Privacy Policy', `<p>Ravenhold keeps what it needs to run the game: your username, a salted hash of your password, your characters and their progress, and the optional email address you give when you create an account (it is only stored, nothing is sent to it). Guest characters are tied to a secret key kept in your browser. Nothing is sold or shared, and there is no tracking beyond the game's own saves.</p>`],
     support: ['Support', `<p>Lost your password? Use <b>Forgot password?</b> on the log-in page with the recovery code you saved. Lost the code too? There is no other way in: make a new account.</p><p>Playing as a guest and want to keep your character? Create an account: you will be offered to move this browser's characters into it.</p>`],
   };
+  function journalObjective(quest) {
+    const amounts = quest.count?.match(/^(\d+)\/(\d+)$/);
+    const label = quest.main ? 'Main story' : quest.main === false ? 'Side quest' : 'Objective';
+    const status = quest.done ? '✓ Complete' : quest.pin ? 'Tracked' : '';
+    const progress = amounts && Number(amounts[2]) > 0
+      ? `<div class="journal-progress">
+          <progress aria-label="${esc(quest.task)}" value="${amounts[1]}" max="${amounts[2]}"></progress>
+          <b>${amounts[1]} / ${amounts[2]}</b>
+        </div>`
+      : '';
+    return `<article class="journal-entry ${quest.done ? 'complete' : ''}">
+      ${quest.title ? `<div class="journal-type">${label}${status ? `<strong>${status}</strong>` : ''}</div>
+        <h3>${esc(quest.title)}</h3>` : ''}
+      <p>${esc(quest.task)}</p>
+      ${progress}
+      ${quest.hint ? `<aside>${I.pin}<span>${esc(quest.hint)}</span></aside>` : ''}
+    </article>`;
+  }
+
+  function journalHtml() {
+    const character = current();
+    const saved = character && sums.get(character.id)?.d;
+    const state = saved || { level: character?.level || 1, quests: {}, qstate: {} };
+    const rows = questRows?.(state, true) || [];
+    const empty = character ? 'Speak with the people of Ravenhold to find your next quest.'
+      : 'Create a character to begin your first quest.';
+    return `<dialog class="ld-journal" aria-labelledby="journal-title" data-close>
+      <div class="journal-frame">
+        <header>
+          <button type="button" data-close aria-label="Close journal">×</button>
+          <h2 id="journal-title">${I.scroll}Quest journal</h2>
+          ${character ? `<div>${CLS_ICON[character.cls] || ''}${esc(character.name)} · Level ${state.level}</div>` : ''}
+        </header>
+        <section tabindex="0" aria-label="Quest objectives">
+          ${rows.length ? rows.map(journalObjective).join('') : `<article class="journal-entry">
+            <h3>The road is open</h3><p>${empty}</p></article>`}
+        </section>
+      </div>
+    </dialog>`;
+  }
+
   function modalHtml() {
     if (!modal) return '';
-    if (modal === 'journal') { const c = current(), d = c && sums.get(c.id)?.d; const rows = questRows ? questRows(d || { level: c?.level || 1, quests: {}, qstate: {} }, true) : [];
-      return `<div class="ld-modal" data-close><div class="ld-box"><button class="close" data-close>✕</button><h2>Journal</h2>${rows.length ? rows.map(q => `<div class="qt">${q.title}</div><div class="qo ${q.done ? 'done' : ''}">${q.task}${q.count ? `<span class="qn">${q.count}</span>` : ''}</div>${q.hint ? `<div class="qh">${q.hint}</div>` : ''}`).join('<div class="qsep"></div>') : '<p>Nothing in hand. Speak with the people of the town.</p>'}</div></div>`; }
+    if (modal === 'journal') return journalHtml();
     const [t, h] = MODALS[modal] || ['', '']; return `<div class="ld-modal" data-close><div class="ld-box"><button class="close" data-close>✕</button><h2>${t}</h2>${h}</div></div>`;
   }
 
   // ---- render and wire
   const PUBLIC = new Set(['login', 'register', 'reset', 'code']);
   function renderModal() {
-    const box = root.querySelector('#ldModal'); if (!box) return; box.innerHTML = modalHtml();
+    const box = root.querySelector('#ldModal');
+    if (!box) return;
+    const previous = box.querySelector('.ld-journal');
+    const scroll = previous?.querySelector('section').scrollTop || 0;
+    previous?.close();
+    box.innerHTML = modalHtml();
+    const journal = box.querySelector('.ld-journal');
+    if (journal) {
+      journal.oncancel = () => { modal = null; };
+      journal.showModal();
+      journal.querySelector('section').scrollTop = scroll;
+    }
     box.querySelectorAll('[data-close]').forEach(a => a.onclick = e => { if (e.target === a) { modal = null; renderModal(); } });
     box.querySelectorAll('[data-modal]').forEach(a => a.onclick = e => { e.preventDefault(); modal = a.dataset.modal; renderModal(); });
   }
   // the loading status changes many times while the game loads: update just those bits, so nothing typed is lost
-  // big screens (17 Dec 2026, the user's 4K monitor): the log-in card and the dashboard were laid out for about 1680 × 945 and
-  // stayed that size, small in the middle of a large screen. Past that they grow with the window (CSS zoom, --z on #start),
-  // keeping the same proportions; never below 1, so laptops are unchanged.
-  // the in-game interface grows by the same amount (ui-scale.js)
-  const fitBig = () => { root.style.setProperty('--z', screenFit().toFixed(3)); preview?.setPixelRatio(Math.min(3, devicePixelRatio * screenFit())); };
-  fitBig(); addEventListener('resize', fitBig); try { new ResizeObserver(fitBig).observe(document.documentElement); } catch {}
+  function fitBig() {
+    const zoom = screenFit();
+    const density = devicePixelRatio || 1;
+    const compact = matchMedia('(max-width: 900px), (max-aspect-ratio: 6/5)').matches;
+    const paintedWidth = compact ? innerWidth : Math.max(innerWidth, innerHeight * 1672 / 941);
+    const pixels = paintedWidth * density;
+    const width = [1672, 2560, 3840, 5120].find(size => size >= pixels) ?? 5120;
+    const loginZoom = Math.min(1.65, 1 + (zoom - 1) * 0.64);
+    root.style.setProperty('--login-art', `url(/img/overlook-${width}.webp)`);
+    root.style.setProperty('--login-zoom', loginZoom.toFixed(3));
+
+    root.style.setProperty('--logo-limit', `${900 / density}px`);
+    root.style.setProperty('--banner-width', `${2000 / (density * zoom)}px`);
+    root.style.setProperty('--z', zoom.toFixed(3));
+    preview?.setPixelRatio(previewDensity());
+  }
+  fitBig();
+  addEventListener('resize', fitBig);
+  new ResizeObserver(fitBig).observe(document.documentElement);
   let figReady = false;
   function refresh() {
     if (!figReady && ready()) { figReady = true; if (view === 'dash' || view === 'new') r(); }   // the models are in: put the real figure up
@@ -238,6 +626,7 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
   }
   let online = null;
   const onlineLine = () => online == null ? '<p class="ld-online" id="ldOnline"></p>' : `<p class="ld-online" id="ldOnline"><i></i>${online ? `${online} ${online === 1 ? 'adventurer' : 'adventurers'} in Ravenhold right now` : 'The harbour is quiet tonight'}</p>`;
+  let accountReady = false;
   function render() {
     const page = view === 'login' ? pageLogin() : view === 'register' ? pageRegister() : view === 'reset' ? pageReset() : view === 'code' ? pageCode(afterCode?.code || '') : view === 'chars' ? pageChars() : view === 'new' ? pageNew() : view === 'account' ? pageAccount() : pageDash();
     if (!root.querySelector(':scope > .ld')) {
@@ -248,22 +637,33 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
     root.querySelector('.ld-page').innerHTML = page;
     renderModal();
     // the portrait canvas is kept, not rebuilt
-    const slot = root.querySelector('#ldPortrait');
-    if (slot && (view === 'dash' || view === 'new')) { const c = view === 'new' ? null : current(); if (c || view === 'new') { if (!ready()) { slot.classList.add('loading'); if (!slot.querySelector('.db-fig-load')) slot.insertAdjacentHTML('afterbegin', '<div class="db-fig-load"><i></i><span>Loading…</span></div>'); stopPreview(); }   /* the models are still loading (e.g. straight after leaving the game): a loader, not the plain stand-in body */
-      else { const el = portrait(c, c ? sums.get(c.id)?.d : null); if (el) slot.prepend(el); } } else stopPreview(); } else stopPreview();
+    mountPortrait(root.querySelector('#ldPortrait'));
     wire();
+    if (ready() && accountReady && !sums.get(current()?.id)?.loading) finishJourney('return');
   }
   function wire() {
+    const dashboard = root.querySelector('.db');
+    if (dashboard) wireDashboardTips(dashboard);
     const $ = id => root.querySelector('#' + id);
     document.onkeydown = e => { if (e.key === 'Escape' && modal) { modal = null; renderModal(); } };
     root.querySelectorAll('[data-go]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.go); });
     root.querySelectorAll('.ld-page [data-modal]').forEach(a => a.onclick = e => { e.preventDefault(); e.stopPropagation(); modal = a.dataset.modal; renderModal(); });
     root.querySelectorAll('[data-eye]').forEach(b => b.onclick = () => { const i = $(b.dataset.eye); i.type = i.type === 'password' ? 'text' : 'password'; b.innerHTML = i.type === 'password' ? I.eye : I.eyeOff; });
     root.querySelectorAll('[data-act]').forEach(b => b.onclick = e => { e.preventDefault(); act(b.dataset.act); });
-    root.querySelectorAll('[data-pick]').forEach(b => b.onclick = e => { if (e.target.dataset.del) return; chosenChar = b.dataset.pick; view = 'dash'; r(); });
+    root.querySelectorAll('[data-pick]').forEach(button => button.onclick = () => {
+      chosenChar = button.dataset.pick;
+      view = 'dash';
+      r();
+    });
     root.querySelectorAll('[data-del]').forEach(b => b.onclick = async e => { e.stopPropagation(); await delChar(b.dataset.del); });
-    root.querySelectorAll('[data-cls]').forEach(b => b.onclick = () => { draft.cls = b.dataset.cls; localStorage.setItem('rh-cls', draft.cls); draft.name = $('ncName')?.value ?? draft.name; r(); });
-    root.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { draft.look = +b.dataset.look; draft.name = $('ncName')?.value ?? draft.name; r(); });
+    const nameField = $('ncName');
+    if (nameField) nameField.oninput = () => { draft.name = nameField.value; };
+    root.querySelectorAll('[data-cls], [data-look]').forEach(button => {
+      button.onclick = () => updateDraft(button);
+    });
+    root.querySelectorAll('[data-turn]').forEach(button => {
+      button.onclick = () => preview?.turn(Number(button.dataset.turn));
+    });
     const user = $('ldUser'); if (user) { user.onclick = e => { if (e.target.closest('.menu')) return; user.classList.toggle('open'); }; }
     const pick = $('ldPick'); if (pick) pick.onchange = () => { chosenChar = pick.value; r(); };
     const playBtn = $('ldPlay'); if (playBtn) playBtn.onclick = () => { if (!current()) { view = 'new'; r(); return; } play(); };
@@ -340,12 +740,18 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
   // back from the game's Esc menu (leave() below): the dashboard (as the guest you were, or your account) or the log-in page
   { let after = null; try { after = sessionStorage.getItem('rh-after'); sessionStorage.removeItem('rh-after'); } catch {}
     if (after === 'guest') { guest = true; session = null; view = 'dash'; } else if (after === 'dash' && session) view = 'dash'; else if (after === 'login') view = 'login'; }
-  r(); refreshAccount();
+  r();
+  refreshAccount().then(() => {
+    accountReady = true;
+    if (ready() && !sums.get(current()?.id)?.loading) finishJourney('return');
+  });
   // Leaving the game from its Esc menu (18 Nov 2026): the page reloads (the server saves the character when the connection
   // closes) and opens on the dashboard, or, after logging out, on the log-in page. A guest's characters stay in this browser.
   async function leaveGame(to) {
+    if (to === 'dash') startJourney('leave');
     if (to === 'logout') { if (session) { try { await api('POST', '/api/logout'); } catch {} } lsSet(SESSION_KEY, null); try { sessionStorage.removeItem(SESSION_KEY); } catch {} }
     try { sessionStorage.setItem('rh-after', to === 'logout' ? 'login' : guest ? 'guest' : 'dash'); } catch {}
+    if (to === 'dash') await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     location.reload();
   }
   return { touchChar, refresh, leaveGame, get guest() { return guest; }, noteChar(id) { if (id) lsSet('rh-lastchar', id); } };

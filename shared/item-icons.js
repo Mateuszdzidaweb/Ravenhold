@@ -28,6 +28,9 @@ export const LEGEND_ART = new Set(['emberheart', 'sorrowmaker', 'widow', 'blackt
   'prism', 'wardenstride', 'heraldveil', 'glacierbreaker', 'remedy', 'ouroboros']);
 export const itemIconUrl = (base, lvl, rarity = 0, cls, it = {}) => {
   if (it.leg && LEGEND_ART.has(it.leg)) return legendIconUrl(it.leg);
+  if (base === 'a_body' && (it.appearance === 'runebound_aegis' || tierOf(lvl) === 4)) {
+    return '/models/items/icons/archer/runebound_aegis.png';
+  }
   if (base === 'bow' || base?.startsWith('a_')) return archerIconUrl(base, rarity);
   if (base === 'belt') return archerIconUrl(base, rarity);   // painted by tools/paint-belt-icons.py, for both classes (17 Nov 2026)
   if (base === 'ring') return archerIconUrl(base, rarity);   // painted by tools/paint-ring-icons.py, for both classes (19 Nov 2026)

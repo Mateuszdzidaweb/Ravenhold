@@ -11,6 +11,7 @@ import { dressBow, BOW_T } from './bow-look.js';
 import { itemModel, variantOfCode, tierOfCode, hasModel, onItemModel } from './item-models.js';
 import { makeArmour } from './armour.js';
 import { fitArmourJoints } from './meshy-armour.js';
+import { attachArmourDetails, removeArmour } from './armour-details.js';
 import { LOOKS } from './characters.js';
 
 const PI = Math.PI;
@@ -72,8 +73,13 @@ const ONESHOT_W = 40;
 
 const STRING_MAT = new THREE.LineBasicMaterial({ color: 0xcfc6b0 });
 
-// ---- the archer's own armour (Meshy, tools/blender_archer_armour.py): one look per slot and rarity, like the
-// painted archer icons. Slots or rarities without a piece fall back to the shared armour sets.
+const ARCHER_TIER_MODELS = {
+  helmet: { 2: 'pilot_hunter_hood' },
+  body: { 2: 'pilot_hunter_jerkin', 3: 'pilot_ranger_coat', 4: 'runebound_aegis' },
+  gloves: { 3: 'pilot_ranger_bracers' },
+  boots: { 4: 'pilot_warden_treads' },
+};
+
 // On/off for the archer's fitted, skinned armour pieces and for hiding his body under them. (Both were briefly off
 // while a Chrome GPU crash was traced; the cause was elsewhere: blurred ground-mask drawing in world.js.)
 export const FITTED_ARMOUR = true, HIDE_UNDER_ARMOUR = true;
@@ -238,48 +244,68 @@ function polish(m, floor = POLISH.floor) {
   m.needsUpdate = true;
   return m;
 }
-// ---- premium armour (19 Nov 2026, the user: more equipment looks on the body, rarer should look more premium). Each worn
-// piece knows its rarity and item level (the armour code: tier * 4 + rarity + 1), and shows both:
-//  - item level: tiers 1-2 worn (duller, a little dusty, rougher), tiers 4-5 polished (richer, glossier);
-//  - Rare: the metal in it (gold, brass and silver, picked out of the texture by colour) shines like metal;
-//  - Unique: and glows softly in the rarity's orange, and a band of light sweeps up him every few seconds;
-//  - Legendary: a stronger red-gold glow that breathes, the sweep, and (the hero, below) embers.
-// All of it numbers in one shader (one program for every piece); the time is one shared uniform.
-const PREMIUM_T = { value: 0 };
-const PREMIUM = [   // by rarity: metal shine, trim glow, sweep, colour (the rarity's own, RARITY in shared/items.js)
-  { shine: 0, glow: 0, sweep: 0, col: 0x000000 },
-  { shine: 0.85, glow: 0, sweep: 0, col: 0xf2d24a },
-  { shine: 1, glow: 0.35, sweep: 0.5, col: 0xe08a3a },
-  { shine: 1, glow: 0.6, sweep: 0.6, col: 0xff5a3a },
+const ARMOUR_DYES = [
+  [0.94, 0.75, 0.55],
+  [0.78, 1.05, 0.84],
+  [0.65, 0.88, 1.35],
+  [1.28, 0.58, 0.49],
+  [0.74, 0.68, 0.96],
 ];
-function premium(m, rarity, tier) {
-  if (!m || m.userData.premium) return m; m.userData.premium = true;
-  const R = PREMIUM[rarity] || PREMIUM[0], wear = Math.max(0, (1.5 - tier) / 1.5), shine = Math.max(0, (tier - 2) / 2);
-  const U = { uPT: PREMIUM_T, uPCol: { value: new THREE.Color(R.col).convertSRGBToLinear() }, uPShine: { value: R.shine }, uPGlow: { value: R.glow }, uPSweep: { value: R.sweep },
-    uPWear: { value: wear }, uPPolish: { value: shine } };
-  const prev = m.onBeforeCompile;
-  m.onBeforeCompile = (sh, r) => {
-    prev?.call(m, sh, r);
-    Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vPy;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\n  vPy = (modelMatrix * vec4(transformed, 1.0)).y;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uPT, uPShine, uPGlow, uPSweep, uPWear, uPPolish; uniform vec3 uPCol; varying float vPy;')
+const ARMOUR_TRIM = [
+  [0.86, 0.68, 0.49],
+  [0.93, 1.08, 1.18],
+  [1.6, 1.05, 0.43],
+  [1.65, 0.62, 0.31],
+];
+
+function finishArmour(material, code) {
+  const rarity = (code - 1) % 4;
+  const tier = Math.min(ARMOUR_DYES.length - 1, Math.floor((code - 1) / 4));
+  material.bumpScale = 0.48;
+  material.side = THREE.DoubleSide;
+  material.emissiveMap = null;
+  material.emissive?.setRGB(0, 0, 0);
+  const previous = material.onBeforeCompile;
+  const previousKey = material.customProgramCacheKey.bind(material);
+  material.customProgramCacheKey = () => previousKey() + '|armourFinish';
+  material.onBeforeCompile = (shader, renderer) => {
+    previous.call(material, shader, renderer);
+    shader.uniforms.armourDye = { value: new THREE.Color(...ARMOUR_DYES[tier]) };
+    shader.uniforms.armourTrim = { value: new THREE.Color(...ARMOUR_TRIM[rarity]) };
+    shader.uniforms.armourGrade = { value: rarity / 3 };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform vec3 armourDye;
+        uniform vec3 armourTrim;
+        uniform float armourGrade;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      float pMask; { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = (mx - mn) / max(mx, 1e-4), l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        float gold = smoothstep(0.35, 0.6, sat) * step(c.b, c.g) * smoothstep(0.55, 0.75, c.g / max(c.r, 1e-4)) * smoothstep(0.08, 0.18, l);   // gold and brass: yellow (not leather's brown, not red), saturated, bright
-        float silver = (1.0 - smoothstep(0.08, 0.18, sat)) * smoothstep(0.12, 0.25, l);                         // silver and steel: grey and bright
-        pMask = max(gold, silver);
-        vec3 dull = mix(c, vec3(l) * vec3(1.04, 1.0, 0.94), 0.4) * 0.9;                                         // worn: greyer, dustier, darker
-        diffuseColor.rgb = mix(c, dull, uPWear) * (1.0 + 0.12 * uPPolish); }`)
+        vec3 baseGear = diffuseColor.rgb;
+        float brightness = dot(baseGear, vec3(0.2126, 0.7152, 0.0722));
+        float peak = max(baseGear.r, max(baseGear.g, baseGear.b));
+        float saturation = 1.0 - min(baseGear.r, min(baseGear.g, baseGear.b)) / max(peak, 0.0001);
+        float steel = 1.0 - smoothstep(0.14, 0.4, saturation);
+        float brass = step(baseGear.b, baseGear.g) * smoothstep(0.55, 0.8, baseGear.g / max(baseGear.r, 0.0001));
+        float trim = max(steel, brass) * smoothstep(0.045, 0.2, brightness);
+        vec3 dyed = mix(baseGear, vec3(brightness), 0.34) * armourDye;
+        diffuseColor.rgb = mix(dyed, brightness * armourTrim, trim);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-      metalnessFactor = mix(metalnessFactor, 0.9, pMask * uPShine);
-      roughnessFactor = clamp(mix(roughnessFactor, 0.26, pMask * uPShine) + uPWear * 0.18 - uPPolish * 0.2, 0.06, 1.0);`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      { float breathe = 0.55 + 0.45 * sin(uPT * 2.1), band = smoothstep(0.16, 0.0, abs(vPy - (fract(uPT * 0.22) * 2.8 - 0.3)));
-        totalEmissiveRadiance += uPCol * (pMask * uPGlow * breathe * 0.9 + band * uPSweep * (0.18 + pMask * 0.9)); }`);
+        metalnessFactor = trim * (0.18 + 0.36 * armourGrade);
+        roughnessFactor = mix(0.78, 0.59 - 0.16 * armourGrade, trim);`);
   };
-  const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => (key ? key() : '') + '|premium';
-  return m;
+}
+
+function dressPiece(objects, slot, code, materials, tailored) {
+  const floor = slot === 'helmet' ? POLISH.hoodFloor : POLISH.floor;
+  for (const object of objects) {
+    object.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      const material = polish(mesh.material.clone(), floor);
+      if (tailored) material.side = THREE.DoubleSide;
+      else finishArmour(material, code);
+      mesh.material = addRim(material);
+      materials.push(material);
+    });
+  }
 }
 // his head a little bigger than life: the game's camera looks down from high up, where a true-size head (in a hood)
 // shrank to a dot; heroes in this kind of game are drawn the same way. Set on the bone after each animation frame
@@ -550,19 +576,30 @@ export function makeMeshyHero(lookId) {
       const key = String(ar || ''); if (!force && key === wornKey) return; wornKey = key; lastAr = ar;
       const rest = [...(ar || [0, 0, 0, 0])];
       ARCHER_SLOTS.forEach((slot, i) => {
-        const v = (ar && ar[i]) | 0, pk = v && pieceIdx?.[`${slot}_r${(v - 1) % 4}`] ? `${slot}_r${(v - 1) % 4}` : null;
+        const v = ar?.[i] | 0;
+        const tier = Math.floor((v - 1) / 4);
+        const tailored = FITTED_ARMOUR && ARCHER_TIER_MODELS[slot][tier];
+        const standard = `${slot}_r${(v - 1) % 4}`;
+        const fallback = pieceIdx?.[standard] ? standard : null;
+        const pk = tailored || fallback;
         if (pk) rest[i] = 0;
         if ((worn[slot]?.key ?? null) === pk && (!pk || worn[slot].v === v)) return;   // the same piece at the same item level (the level changes its look too)
         if (slot === 'body') hideU.value.x = 0; if (slot === 'helmet') hideU.value.y = 0; if (slot === 'boots') hideU.value.z = 0;
-        for (const o of worn[slot]?.objs || []) { o.parent?.remove(o); o.traverse(m => { if (m.isMesh) { const k = mats.indexOf(m.material); if (k >= 0) mats.splice(k, 1); } }); }
-        worn[slot] = { key: pk, v, objs: [] };
-        if (pk) archerPiece(pk, pieceIdx[pk].v).then(scene => {
-          if (!scene || worn[slot].key !== pk) return;
+        removeArmour(worn[slot]?.objs, mats);
+        const current = { key: pk, v, objs: [] };
+        worn[slot] = current;
+        if (!pk) return;
+        current.loading = archerPiece(pk, pieceIdx?.[pk]?.v).then(async model => {
+          if (worn[slot] !== current) return;
+          const useTailored = Boolean(tailored && model);
+          const scene = !model && tailored && fallback ? await archerPiece(fallback, pieceIdx[fallback].v) : model;
+          if (!scene || worn[slot] !== current) return;
           worn[slot].objs = fit.wear(slot, scene);
           if (slot === 'gloves') for (const o of worn[slot].objs) for (const [n, b] of [['LeftHand', lHand], ['RightHand', rHand]]) if (b && P.hands[n]) curlFingers(o, b, P.hands[n], CURL[n]);
           if (worn[slot].objs.length) { if (slot === 'body') hideU.value.x = 1; if (slot === 'helmet') hideU.value.y = 1;   // the hair stops drawing under any hood or helm (19 Nov 2026: loose hoods used to leave it drawn, for the face opening, but it poked through their tops as dark holes; the face reads fine without it)
            if (slot === 'boots') hideU.value.z = 1; }
-          for (const o of worn[slot].objs) o.traverse(m => { if (m.isMesh) { m.material = addRim(premium(polish(m.material.clone(), slot === 'helmet' ? POLISH.hoodFloor : POLISH.floor), (v - 1) % 4, Math.floor((v - 1) / 4))); m.material.side = THREE.DoubleSide; m.material.emissiveMap = null; m.material.emissive?.setRGB(0, 0, 0); mats.push(m.material); } }); // own copy: hit flashes stay on this archer
+          dressPiece(current.objs, slot, v, mats, useTailored);
+          if (!useTailored) attachArmourDetails(fit, slot, v, true, current.objs, mats);
         });
       });
       armour.set(rest); for (const mm of mats) addRim(mm);
@@ -601,9 +638,10 @@ export function makeMeshyHero(lookId) {
       if (hitT > 0) { hitT -= dt; for (const mm of mats) mm.emissive?.setRGB(Math.max(0, hitT) * 3, 0, 0); }
       mixer.update(dt);
       if (headBone) headBone.scale.setScalar(HEAD_SCALE);   // (after the clips, which may key it)
-      PREMIUM_T.value = BOW_T.value = performance.now() * 0.001; if (api.bowFx && held) held.g.getWorldPosition(api.bowPos);
+      BOW_T.value = performance.now() * 0.001; if (api.bowFx && held) held.g.getWorldPosition(api.bowPos);
       const twist = yaw * (1 - stand);
       if (Math.abs(twist) > 1e-3) { twistQ.setFromAxisAngle(UPV, twist / spine.length); for (const b of spine) b.quaternion.multiply(twistQ); }
+      if (!state.dead) api.townCast?.pose();
       if (held && !state.dead) { sheatheTick(dt); if (sheath.t < 1) holdWeapon(); }
       if (held) placeWeapon();
       if (bowString) updateString(dt);
@@ -663,7 +701,18 @@ export function makeMeshyHero(lookId) {
   const fit = fitArmourJoints(root, body);
   const armour = makeArmour({ ...fit, allMats: mats });
   const worn = {}; let wornKey = null, lastAr = null, pieceIdx = null;
-  archerIndex().then(i => { pieceIdx = i; if (lastAr) api.setArmour(lastAr, true); });
+  const indexReady = archerIndex().then(index => {
+    pieceIdx = index;
+    if (!lastAr) return;
+    wornKey = null;
+    api.setArmour(lastAr);
+  });
+  api.whenArmourReady = async () => {
+    await indexReady;
+    const pieces = Object.values(worn);
+    await Promise.all(pieces.map(piece => piece.loading));
+    return ARCHER_SLOTS.every((slot, index) => !lastAr?.[index] || worn[slot]?.objs.length > 0);
+  };
   onItemModel(() => { if (api.modelled === false) buildWeapon(api.weapon, api.wq, api.wl); });
   api.debug = { mixer, P, A, lHand, bowG, backG, sheath };
   return api;
@@ -679,4 +728,4 @@ export const XBOW_ROT = [0, 0, 0];
 export const XBOW_POS = [0, 0.05, 0];
 
 // shared with the Meshy warrior (src/render/meshy-warrior.js, 26 Nov 2026): the hand fitting, the look passes and the small helpers
-export { handVerts, handFrame, curlFingers, polish, premium, hideZones, tintCloth, clothTint, blobTexture, worldScale, HEAD_SCALE, UPPER, ONESHOT_W, PREMIUM_T, FIDGET_AFTER, AMBIENT, SPINE };
+export { handVerts, handFrame, curlFingers, polish, dressPiece, hideZones, tintCloth, clothTint, blobTexture, worldScale, HEAD_SCALE, UPPER, ONESHOT_W, FIDGET_AFTER, AMBIENT, SPINE };

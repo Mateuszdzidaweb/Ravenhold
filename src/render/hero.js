@@ -17,7 +17,7 @@ const clamp01 = t => Math.max(0, Math.min(1, t));
 const smooth = t => t * t * (3 - 2 * t);
 
 // ---------------------------------------------------------------- rim light (silhouettes read on dark ground)
-export const RIM = { color: { value: new THREE.Color(0x9aa8c8).multiplyScalar(0.42) }, power: { value: 2.4 } };
+export const RIM = { color: { value: new THREE.Color(0xb7b2a7).multiplyScalar(0.065) }, power: { value: 2.4 } };
 export function addRim(m) {
   if (m.userData.rim) return m; m.userData.rim = true;
   const prev = m.onBeforeCompile;

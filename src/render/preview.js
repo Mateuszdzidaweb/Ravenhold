@@ -3,6 +3,7 @@
 // Drag on it to turn the figure.
 import * as THREE from 'three';
 import { makeCharacter } from './characters.js';
+import { equipmentReady } from './item-models.js';
 
 export function createPreview(width = 200, height = 300, opts = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power', preserveDrawingBuffer: true }); // kept so the portrait can be copied from it
@@ -13,7 +14,8 @@ export function createPreview(width = 200, height = 300, opts = {}) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(24, width / height, 0.1, 30);
-  camera.position.set(0, 1.1, 4.6); camera.lookAt(0, 0.9, 0);
+  camera.position.set(0, 1.1, opts.cameraDistance ?? 4.6);
+  camera.lookAt(0, 0.9, 0);
   scene.add(new THREE.HemisphereLight(0xcfd6e0, 0x2a2018, 0.9));
   const key = new THREE.DirectionalLight(0xffe2b8, 2.6); key.position.set(2.2, 3.2, 3); scene.add(key);
   const rim = new THREE.DirectionalLight(0x8aa8ff, 1.6); rim.position.set(-2.5, 2, -2.5); scene.add(rim);
@@ -70,6 +72,17 @@ export function createPreview(width = 200, height = 300, opts = {}) {
   }
   return {
     el, setLook, setEquip,
+    async renderEquipped() {
+      const character = ch;
+      const outfit = want;
+      const ready = await equipmentReady(character, outfit);
+      if (!ready || character !== ch || outfit !== want) return false;
+      character.root.rotation.y = yaw;
+      character.update(0.016, 0);
+      renderer.render(scene, camera);
+      return true;
+    },
+    turn(direction) { yawT += direction * Math.PI / 4; },
     setPixelRatio(r) { if (Math.abs(renderer.getPixelRatio() - r) < 0.01) return; renderer.setPixelRatio(r); renderer.setSize(width, height); if (running && ch) renderer.render(scene, camera); },   // sharper when the page is zoomed up (big screens)
     // copy a head-and-shoulders crop of the figure into a 2D canvas (the character window's portrait)
     drawPortrait(ctx, size) {

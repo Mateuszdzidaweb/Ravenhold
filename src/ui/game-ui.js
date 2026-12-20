@@ -1,6 +1,6 @@
 // In-game interface: character/inventory, vendors, active skill tree, passive tree, hotbar, tooltips, drag & drop.
 // The UI never changes game state itself — every action is a request to the server.
-import { beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats, STONES, STONE_STACK, isStack, stoneFits, randomAffixes, STASH_SIZE, STASH_TABS, STASH_TAB_COST, canStash, affixTier, TIER_COL, RES_CAP } from '../../shared/items.js';
+import { armourCode, beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats, STONES, STONE_STACK, isStack, stoneFits, randomAffixes, STASH_SIZE, STASH_TABS, STASH_TAB_COST, canStash, affixTier, TIER_COL, RES_CAP } from '../../shared/items.js';
 import { BOUNTY, contractText } from '../../shared/bounty.js';
 import { SLOTS, RARITY, BASES, POTIONS, isJewel, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, AFFIXES, itemQuality, qualityTier, canReroll, rerollCost, openAffixSlots } from '../../shared/items.js';
 import { ATTR, armourDR, REGIONS, ALL_REGIONS, TREE_W, TREE_H, MEDALLION, ATTR_PICK, routeTo, canRefund, refundCost, nodeStats, CLASSES, ACTIVE, STAMINA, maxRank, rankReq, rankPower, rankName, POINT_RANKS, M_RANK, P_RANK, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, WAYS, pathEls, pathName, ROOT_SKILL, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
@@ -623,7 +623,12 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     // the item guide (17 Nov 2026, /guide: what every item does), in a new tab so the game keeps running; Dark fantasy only
     const helpLine = tl?.querySelector('.help');
     if (helpLine && THEME.id === 'dark' && !helpLine.querySelector('.guide-lnk')) helpLine.insertAdjacentHTML('beforeend', `<a class="guide-lnk" href="/guide" target="_blank" rel="noopener" title="What every item, affix, stone and potion does">· Item guide ↗</a>`);
-    if (tl && !tl.querySelector('.hb-helpbtn')) { const hb = el('button', 'hb-helpbtn', `${ui(MI.help)}<span>Help [H]</span>${ui(MI.chev)}`); hb.onclick = () => document.body.classList.toggle('help-open'); tl.querySelector('#zone')?.after(hb); tl.querySelector('#zone')?.insertAdjacentHTML('afterbegin', `<i class="zicon">${ui(MI.castle)}</i>`); }
+    if (tl && !tl.querySelector('.hb-helpbtn')) {
+      const hb = el('button', 'hb-helpbtn', `${ui(MI.help)}<span>Help [H]</span>${ui(MI.chev)}`);
+      hb.onclick = () => document.body.classList.toggle('help-open');
+      tl.querySelector('#zone')?.after(hb);
+      if (THEME.id === 'dark') tl.querySelector('#zone')?.classList.add('in-town');
+    }
     const mb = document.getElementById('mapbox');
     if (mb && !mb.querySelector('.mm-n')) { mb.insertAdjacentHTML('afterbegin', '<div class="mm-frame"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i></div><div class="mm-n">N</div>');
       const z = el('button', 'mm-zoom', ui(MI.search)); z.title = 'Zoom the map'; z.onclick = () => { S.mapZoom = S.mapZoom > 1 ? 1 : 1.8; z.classList.toggle('on', S.mapZoom > 1); }; mb.appendChild(z); }
@@ -740,7 +745,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   // live 3D figure in the middle of the character window (kept between re-renders)
   let preview = null; const figBox = el('div', 'figure');
   figBox.innerHTML = '<div class="fig-hint">drag to turn</div>';
-  const armourCode = it => it ? Math.min(4, Math.floor((it.lvl - 1) / 4)) * 4 + it.rarity + 1 : 0;
+
   // drawn finer when the interface is zoomed up, so the figure stays sharp
   function sharpenPreview() {
     preview?.setPixelRatio(Math.min(3, Math.min(devicePixelRatio, 2) * uiScale()));
@@ -1056,6 +1061,12 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     imenu.classList.add('gems'); placeMenu(e); }
   function tradeResult(e) { TR.last = e.to; TR.pick = [null, null, null]; render(); }
   function renderShopDark(b, me) {
+    const previous = b.querySelector('.sh-grid');
+    const stockKey = S.vendor.id + ':' + SH.filter;
+    const sameStock = previous?.dataset.stock === stockKey;
+    const scroll = sameStock ? previous.scrollTop : 0;
+    const details = sameStock && previous.dataset.selected === String(SH.sel)
+      ? b.querySelector('.sh-det')?.scrollTop || 0 : 0;
     // Mira's six bottles and, on a dev server (S.dev, from the welcome message), her test stock of gem sockets and skill gems, DEV_PRICE gold each (shared/gems.js devStock; 21 Nov 2026)
     // the scribe (kind books, dev servers only): one of every skill book, by class
     const pots = S.vendor.kind === 'potions', books = S.vendor.kind === 'books', list = books ? bookStock() : pots ? [...POTION_TIERS.flatMap((T, i) => ['hp_potion', 'mp_potion'].map(x => genPotion(x, 1, i + 1))), ...(S.dev ? devStock() : [])] : me.vendor || [];
@@ -1098,6 +1109,12 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       <div class="sh-right">${side}</div></div>
       ${goldLine(me)}`;
     if (S.vendor.id === 'smith') bindVenTabs(b);
+    const grid = b.querySelector('.sh-grid');
+    grid.dataset.stock = stockKey;
+    grid.dataset.selected = String(SH.sel);
+    grid.scrollTop = scroll;
+    const detailPane = b.querySelector('.sh-det');
+    if (detailPane) detailPane.scrollTop = details;
     b.querySelectorAll('.sh-filt button').forEach(x => x.onclick = () => { SH.filter = x.dataset.f; SH.sel = null; render(); });
     b.querySelectorAll('.sh-card').forEach(d => { const x = list[+d.dataset.i], k = pots || books ? +d.dataset.i : x.uid;
       d.addEventListener('pointerenter', e => showItemTip(x, e, 'buy')); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);

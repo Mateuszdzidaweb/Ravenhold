@@ -11,8 +11,9 @@ import { addRim } from './hero.js';
 import { itemModel, variantOfCode, tierOfCode, hasModel, onItemModel } from './item-models.js';
 import { makeArmour } from './armour.js';
 import { fitArmourJoints } from './meshy-armour.js';
+import { attachArmourDetails, removeArmour } from './armour-details.js';
 import { makeSwingTrail } from './swing-trail.js';
-import { handVerts, handFrame, curlFingers, polish, premium, hideZones, blobTexture, worldScale, HEAD_SCALE, UPPER, ONESHOT_W, PREMIUM_T, FIDGET_AFTER, AMBIENT, SPINE } from './meshy-hero.js';
+import { handVerts, handFrame, curlFingers, polish, dressPiece, hideZones, blobTexture, worldScale, HEAD_SCALE, UPPER, ONESHOT_W, FIDGET_AFTER, AMBIENT, SPINE } from './meshy-hero.js';
 
 // ---- his own armour (28 Nov 2026, the user: nice models for what he wears): Meshy pieces fitted and skinned to his body (tools/blender_archer_armour.py
 // with BODY=warrior → public/models/warrior/<slot>_r0.glb), one look per slot worn at every rarity and tier (the premium pass shows those: the
@@ -343,16 +344,27 @@ export function makeMeshyWarrior(lookId) {
       const key = String(ar || ''); if (key === wornKey) return; wornKey = key; lastAr = ar;
       const rest = [...(ar || [0, 0, 0, 0])];
       WARRIOR_SLOTS.forEach((slot, i) => {
-        const v = (ar && ar[i]) | 0, pk = v && pieceIdx?.[slot + '_r0'] ? slot + '_r0' : null;
+        const v = (ar && ar[i]) | 0;
+        if (slot === 'helmet') {
+          rest[i] = 0;
+          if (worn.helmet?.v === v) return;
+          removeArmour(worn.helmet?.objs, mats);
+          worn.helmet = { v, objs: [] };
+          if (v) attachArmourDetails(fit, slot, v, false, worn.helmet.objs, mats);
+          return;
+        }
+        const pk = v && pieceIdx?.[slot + '_r0'] ? slot + '_r0' : null;
         if (pk) rest[i] = 0;
         if ((worn[slot]?.key ?? null) === pk && (!pk || worn[slot].v === v)) return;   // the same piece at the same rarity and tier
-        for (const o of worn[slot]?.objs || []) { o.parent?.remove(o); o.traverse(m => { if (m.isMesh) { const k = mats.indexOf(m.material); if (k >= 0) mats.splice(k, 1); } }); }
-        worn[slot] = { key: pk, v, objs: [] };
-        if (pk) warriorPiece(pk, pieceIdx[pk].v).then(scene => {
-          if (!scene || worn[slot].key !== pk || worn[slot].v !== v) return;
+        removeArmour(worn[slot]?.objs, mats);
+        const current = { key: pk, v, objs: [] };
+        worn[slot] = current;
+        if (pk) current.loading = warriorPiece(pk, pieceIdx[pk].v).then(scene => {
+          if (!scene || worn[slot] !== current) return;
           worn[slot].objs = fit.wear(slot, scene);
           if (slot === 'gloves') for (const o of worn[slot].objs) for (const [n, b] of [['LeftHand', lHand], ['RightHand', rHand]]) if (b && P.hands[n]) curlFingers(o, b, P.hands[n], CURL[n]);
-          for (const o of worn[slot].objs) o.traverse(m => { if (m.isMesh) { m.material = addRim(premium(polish(m.material.clone()), (v - 1) % 4, Math.floor((v - 1) / 4))); m.material.side = THREE.DoubleSide; m.material.emissiveMap = null; m.material.emissive?.setRGB(0, 0, 0); mats.push(m.material); } });   // own copies: hit flashes stay on this warrior
+          dressPiece(worn[slot].objs, slot, v, mats);
+          attachArmourDetails(fit, slot, v, false, worn[slot].objs, mats);
         });
       });
       armour.set(rest); hideU.value.set(ar?.[1] ? 1 : 0, ar?.[0] ? 1 : 0, ar?.[3] ? 1 : 0); for (const mm of mats) addRim(mm); api.legendary = (ar || []).some(v => v && (v - 1) % 4 === 3);
@@ -410,14 +422,25 @@ export function makeMeshyWarrior(lookId) {
           const ang = look.at.angleTo(look.to); if (ang < 0.02) continue;
           qA.setFromUnitVectors(look.at, look.to); qT.identity().slerp(qA, look.w * k * (ang > 2 ? Math.max(0, (2.6 - ang) / 0.6) : 1));   // (fades out past 115°: never wrings the neck round)
           b.parent.getWorldQuaternion(qP); b.quaternion.copy(qP.invert().multiply(qT.multiply(qB))); } }
+      if (!state.dead) api.townCast?.pose();
       if (headBone) headBone.scale.setScalar(HEAD_SCALE);
-      PREMIUM_T.value = performance.now() * 0.001;
     },
   };
   const fit = fitArmourJoints(root, body);
   const armour = makeArmour({ ...fit, allMats: mats });
   const worn = {}; let wornKey = null, lastAr = null, pieceIdx = null;
-  warriorIndex().then(i => { pieceIdx = i; if (lastAr) { wornKey = null; api.setArmour(lastAr); } });   // dress him in his own pieces once the index is in
+  const indexReady = warriorIndex().then(index => {
+    pieceIdx = index;
+    if (!lastAr) return;
+    wornKey = null;
+    api.setArmour(lastAr);
+  });
+  api.whenArmourReady = async () => {
+    await indexReady;
+    const pieces = Object.values(worn);
+    await Promise.all(pieces.map(piece => piece.loading));
+    return WARRIOR_SLOTS.every((slot, index) => !lastAr?.[index] || worn[slot]?.objs.length > 0);
+  };
   onItemModel(() => { if (api.modelled === false) buildWeapon(api.weapon, api.shield, api.wq, api.sq, api.wl); });
   api.debug = { mixer, P, A, rHand, lHand, mainG, offG, held: () => held, play: (list, kind) => play(list, kind) };
   return api;

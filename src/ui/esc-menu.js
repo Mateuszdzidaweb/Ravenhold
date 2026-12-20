@@ -18,6 +18,29 @@ const ICON = {
   trophy: '<svg viewBox="0 0 24 24"><path d="M7 3h10v2h4v3a4 4 0 01-4.3 4A5 5 0 0113 15v3h3.5v3h-9v-3H11v-3a5 5 0 01-3.7-3A4 4 0 013 8V5h4zM5 7v1a2 2 0 002 2V7zm14 0h-2v3a2 2 0 002-2z" fill="currentColor"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
+function prepareSettings(panel) {
+  for (const [selector, title] of [['.snd-ctl', 'Audio'], ['.gfx', 'Display'], ['.key-settings', 'Controls']]) {
+    const row = panel.querySelector(selector);
+    if (!row) continue;
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    heading.className = 'settings-section';
+    heading.style.order = getComputedStyle(row).order;
+    row.before(heading);
+  }
+  for (const slider of panel.querySelectorAll('input[type=range]')) {
+    const output = document.createElement('output');
+    slider.setAttribute('aria-label', slider.previousElementSibling.textContent.replace('·', '').trim());
+    slider.after(output);
+    const update = () => {
+      output.value = slider.value + '%';
+      slider.style.setProperty('--volume', output.value);
+    };
+    slider.addEventListener('input', update);
+    update();
+  }
+}
+
 export function createEscMenu({ settingsEl, onLeaderboard, onLeave }) {
   const el = document.createElement('div'); el.id = 'escmenu';
   el.innerHTML = `<div class="em-panel"><button class="em-x" data-a="resume" title="Close (Esc)">✕</button>
@@ -29,11 +52,14 @@ export function createEscMenu({ settingsEl, onLeaderboard, onLeave }) {
       <button data-a="dash">${ICON.home}Back to dashboard</button>
       <button data-a="logout" class="em-out">${ICON.door}Log out</button>
       <p class="em-hint">Your character is saved when you leave.</p></div>
-    <div class="em-set"><h2>Settings</h2><p class="em-sub">Kept in this browser</p><div class="em-box"></div>
+    <div class="em-set"><h2>Settings</h2><p class="em-sub">Changes are saved automatically in this browser.</p><div class="em-box"></div>
       <button data-a="back" class="em-back">${ICON.back}Back</button></div></div>`;
   document.body.appendChild(el);
   const box = el.querySelector('.em-box');
-  if (settingsEl) box.appendChild(settingsEl);
+  if (settingsEl) {
+    box.appendChild(settingsEl);
+    prepareSettings(settingsEl);
+  }
   const S = { open: false, view: 'main', busy: false };
   const show = v => { S.view = v; el.dataset.view = v;
     if (v === 'settings') settingsEl?.querySelectorAll('em').forEach(e => { const t = e.textContent.trim(); if (LABELS[t]) e.textContent = LABELS[t]; }); };

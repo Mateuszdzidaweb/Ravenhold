@@ -39,12 +39,16 @@ import { createWorldMap, zoneArt, zoneArtReady } from './ui/world-map.js';
 import { createQuestJournal, rewardHtml, objectivesHtml } from './ui/quest-journal.js';
 import { armsProgressText, createArmsDesk } from './ui/armoury.js';
 import { createLanding, touchChar } from './ui/landing.js';
+import { enteringWorld, startJourney, finishJourney, failEntry } from './ui/journey.js';
 import { createEscMenu } from './ui/esc-menu.js';
 import { onKeysChange, skillKeysSummary, slotForKey, slotKeyLabel } from './ui/key-bindings.js';
 import { createKeySettings } from './ui/key-settings.js';
 import { uiHeight, uiWidth } from './ui/ui-scale.js';
 import { log, chatUI } from './ui/chat.js';
-import { groundModel, variantOf, tierOf, preloadItemModels, preloadArmour, armourGroundModel, ARMOUR_SLOTS, MODEL_BASES, cachedItemModels } from './render/item-models.js';
+import {
+  equipmentReady, groundModel, variantOf, tierOf, preloadItemModels, preloadArmour, armourGroundModel, ARMOUR_SLOTS,
+  MODEL_BASES, cachedItemModels,
+} from './render/item-models.js';
 import { initEvents, EL_ARROW, ICE_GEO, ICE_MAT, handleEvent } from './game/events.js';
 import { initSkillFx, playSkill } from './game/skill-fx.js';
 import { initMasteryFx } from './game/mastery-fx.js';
@@ -167,7 +171,7 @@ let landing = null;
 let loadMsg = 'Loading…', gameReady = false;
 landing = createLanding({ root: $('start'), lookColors: LOOK_COLORS, lookNames: FAN ? LOOK_COLORS.map((_, i) => F_LOOKS['hero' + i]?.name) : null,
   lookId: (cls, look) => (FAN ? 'hero' : cls) + look, themes: Object.values(THEMES), themeId: THEME.id, setTheme, onPlay: enterGame,
-  helpHtml: document.querySelector('.help').innerHTML, questRows, status: () => ({ msg: loadMsg, ready: gameReady }) });
+  questRows, status: () => ({ msg: loadMsg, ready: gameReady }) });
 
 // ------------------------------------------------------------------ renderer / scene
 const canvas = $('game');
@@ -653,8 +657,30 @@ function deedRow(m, id, isTracked) {
   const count = Math.min(m.qstate[id].n, goal);
   return { title: QUESTS[id].title, task: trackerTask(step), count: `${count}/${goal}`, pin: isTracked, main: false };
 }
+function trackerRow(quest) {
+  const classes = ['qt'];
+  if (quest.pin) classes.push('pin');
+  if (quest.main === false) classes.push('side');
+  const title = quest.title ? `<div class="${classes.join(' ')}">${quest.title}</div>` : '';
+  const hint = quest.hint ? `<div class="qh">${quest.hint}</div>` : '';
+  const count = quest.count ? `<b class="qn">${quest.count}</b>` : '';
+  const amounts = DARK_UI && quest.count?.match(/^(\d+)\/(\d+)$/);
+  const task = `<span>${quest.task}</span>`;
+  if (amounts && Number(amounts[2]) > 0) {
+    const bar = `<progress aria-label="Quest progress" value="${amounts[1]}" max="${amounts[2]}"></progress>`;
+    return title + `<div class="qo">${task}</div><div class="quest-progress">${bar}${count}</div>` + hint;
+  }
+  const status = quest.done ? 'qo done' : 'qo';
+  return title + `<div class="${status}">${task}${count}</div>` + hint;
+}
+
+let lastTrackerMarkup;
 function renderQuest() {
-  $('quest').innerHTML = questRows(meQ()).map(q => `${q.title ? `<div class="qt${q.pin ? ' pin' : ''}${q.main === false ? ' side' : ''}">${q.title}</div>` : ''}<div class="qo ${q.done ? 'done' : ''}"><span>${q.task}</span>${q.count ? `<b class="qn">${q.count}</b>` : ''}</div>${q.hint ? `<div class="qh">${q.hint}</div>` : ''}`).join('<div class="qsep"></div>');
+  const tracker = $('quest');
+  const markup = questRows(meQ()).map(trackerRow).join('<div class="qsep"></div>');
+  if (markup === lastTrackerMarkup) return;
+  lastTrackerMarkup = markup;
+  tracker.innerHTML = markup;
 }
 renderQuest();
 // hovering a quest reward (dialogue or journal) shows that exact item's stats, as in the inventory
@@ -775,6 +801,20 @@ let myParty = null, myFriends = null, lastWhisper = null;   // lastWhisper: who 
 // the party frames (top left) and an invitation's Accept / Decline (src/ui/social.js)
 const partyUI = createPartyUI({ send: m => net?.send(m), viewOf: id => ents.get(id), myId: () => myId });
 const playerBar = createPlayerBar({ send: m => net?.send(m), message: t => chatUI.openTo(t), viewOf: id => { const v = ents.get(id); return v && v.zone === myZone ? v : null; }, getSocial: () => ({ party: myParty, myId, friends: myFriends }) });
+function trackEntryGear(view) {
+  const outfit = view.d;
+  const key = [outfit.wp, outfit.wq, outfit.wl, outfit.sh, outfit.sq, outfit.ar].join(':');
+  if (view.entryGear?.key === key) return;
+
+  const gear = { key, ready: false };
+  view.entryGear = gear;
+  equipmentReady(view.c, outfit).catch(() => false).then(ready => {
+    if (ents.get(myId) !== view || view.entryGear !== gear || !enteringWorld()) return;
+    gear.ready = ready;
+    if (!ready) failEntry('Could not load your equipment. Please reload to try again.');
+  });
+}
+
 function onSnap(s) {
   online = s.online;
   if (s.ch) { myCh = s.ch; if (chSwitching) { chSwitching = false; loadScreen.hide(); } }
@@ -792,7 +832,12 @@ function onSnap(s) {
     v.d = d; v.tx = d.x; v.tz = d.z; v.trot = d.r; v.zone = d.zn;
     if (jumped) { v.x = d.x; v.z = d.z; v.rot = d.r; }
     v.c.setDead(d.hp <= 0);
+    if (DARK && d.k !== 'player' && d.k !== 'escort') {
+      if (d.hp > 0) v.deathAt = null;
+      else v.deathAt ??= performance.now();
+    }
     if (d.k === 'player' && v.c.setGear) { v.c.setGear(d.wp, d.sh, d.wq, d.sq, d.wl); v.c.setArmour?.(d.ar); v.c.setStyle?.(d.wp === 'sword2' || d.wp === 'hammer' ? 'melee2' : 'melee1'); }
+    if (d.id === myId && enteringWorld()) trackEntryGear(v);
   }
   // (a far player's dot comes 4 times a second: it's kept between them)
   for (const [id, v] of ents) if (!seen.has(id) && !(v.d.f && now - (v.seenAt || 0) < 1500)) { if (v.d.k === 'player') log(`${esc(v.d.n)} has left.`, 'sys'); dropView(id, v); }
@@ -817,6 +862,7 @@ function nearbyPlayers() { const m = ents.get(myId), inParty = new Set((myParty?
 const PLAYER_GEAR = ['k', 'n', 'lk', 'cls', 'wp', 'sh', 'wq', 'wl', 'sq', 'ar', 'pvp', 'zn', 'mhp', 'lv', 'bf', 'dt'], pickKeys = (o, ks) => { const r = {}; for (const k of ks) r[k] = o[k]; return r; };
 
 function enterGame(o) {   // from the landing page: { name, cls, look, key (guest) | token + char | token + create }
+  startJourney('enter');
   if (o.key) { myKey = o.key; touchChar(o.key, { last: Date.now() }); }
   net = connect({
     name: o.name, look: o.look | 0, cls: o.cls, key: o.key || null, token: o.token || null, char: o.char || null, create: o.create || null,
@@ -832,6 +878,7 @@ function enterGame(o) {   // from the landing page: { name, cls, look, key (gues
     onSnap, onMsg: onServerMsg, onMode: (m, msg) => {
       $('netmode').textContent = m === 'online' ? 'multiplayer' : m === 'offline' ? 'offline (local sim)' : m === 'elsewhere' ? 'opened in another window' : m === 'refused' ? 'not allowed' : 'disconnected';
       if (m === 'refused') { alert(msg || 'Could not enter the game.'); location.reload(); }
+      if (m === 'disconnected' || m === 'elsewhere') failEntry($('netmode').textContent);
     },
   });
 }
@@ -1140,11 +1187,19 @@ function frame(now = performance.now()) {
     // building a dungeon takes about a second the first time: let the loading screen paint first, then build it behind it
     const dgz = DGN(myZone);
     if (dgz && !world.dg[myZone] && !caveWait) { caveWait = true; world.town.visible = false; const want = myZone; requestAnimationFrame(() => setTimeout(() => ensureDungeon(want).then(g => { caveWait = false; if (myZone !== want) return; g.visible = true; sun.castShadow = false; renderer.compile(scene, camera); loadScreen.hide(); }, e => { caveWait = false; console.error('dungeon failed to load', e); loadScreen.hide(); }), 30)); }
-    else { for (const [k, g] of Object.entries(world.dg)) g.visible = myZone === k; if (dgz || Object.keys(world.dg).length) { sun.castShadow = !dgz; renderer.compile(scene, camera); } loadScreen.hide(); } world.town.visible = myZone === 'town'; world.tavern.visible = myZone === 'tavern'; world.home.visible = myZone === 'home'; world.farm.visible = myZone === 'farm'; world.market.visible = myZone === 'market'; $('zone').textContent = THEME.zones?.[myZone] || ZONES[myZone].name; if (world.fireplaceLight) world.fireplaceLight.shadow.autoUpdate = myZone === 'tavern'; if (world.homeHearth) world.homeHearth.shadow.autoUpdate = myZone === 'home'; }
+    else { for (const [k, g] of Object.entries(world.dg)) g.visible = myZone === k; if (dgz || Object.keys(world.dg).length) { sun.castShadow = !dgz; renderer.compile(scene, camera); } loadScreen.hide(); } world.town.visible = myZone === 'town'; world.tavern.visible = myZone === 'tavern'; world.home.visible = myZone === 'home'; world.farm.visible = myZone === 'farm'; world.market.visible = myZone === 'market';
+    $('zone').textContent = THEME.zones?.[myZone] || ZONES[myZone].name;
+    $('zone').classList.toggle('in-town', DARK_UI && myZone === 'town');
+    if (world.fireplaceLight) world.fireplaceLight.shadow.autoUpdate = myZone === 'tavern'; if (world.homeHearth) world.homeHearth.shadow.autoUpdate = myZone === 'home'; }
   zoom = damp(zoom, zoomT, 8, dt);
   if (PERSP) { camera.aspect = aspect(); camera.updateProjectionMatrix(); }
   else { const vh = CAM.viewH / zoom; camera.left = -vh * aspect() / 2; camera.right = vh * aspect() / 2; camera.top = vh / 2; camera.bottom = -vh / 2; camera.updateProjectionMatrix(); }
-  if (mv) { const k = Math.hypot(mv.x - camTarget.x, mv.z - camTarget.z) > 20 ? 1 : 1 - Math.exp(-6 * dt); camTarget.x = lerp(camTarget.x, mv.x, k); camTarget.z = lerp(camTarget.z, mv.z, k); }
+  if (mv) {
+    const snap = enteringWorld() || Math.hypot(mv.x - camTarget.x, mv.z - camTarget.z) > 20;
+    const follow = snap ? 1 : 1 - Math.exp(-6 * dt);
+    camTarget.x = lerp(camTarget.x, mv.x, follow);
+    camTarget.z = lerp(camTarget.z, mv.z, follow);
+  }
   shake = Math.max(0, shake - dt); const sh = shake * shake * (PERSP ? 0.6 : 1.2);
   kick = Math.max(0, kick - dt * 5); const kk = kick * kick;   // the punch: the camera thrown in towards the ground and eased back over 0.2 s
   { const out = camOut(myZone), wy = out ? CAM_TURN.outdoor : CAM_TURN.yaw0, wp = out ? CAM_TURN.tilt : CAM_TURN.pitch0;   // the camera's turn and tilt:
@@ -1179,7 +1234,10 @@ function frame(now = performance.now()) {
     // stays where it lands, and comes back to its place when the creature does
     let kx = 0, ky = 0, kz = 0;
     if (v.kb) { if (v.d.hp > 0) v.kb = null; else { const K = v.kb; if (!stop) K.t = Math.min(1, K.t + dt / 0.4); const e = 1 - (1 - K.t) ** 3; kx = K.dx * K.d * e; kz = K.dz * K.d * e; ky = K.hop * 4 * K.t * (1 - K.t); } }
-    v.c.root.position.set(v.x + kx, ky, v.z + kz); v.c.root.rotation.y = v.rot; v.c.root.visible = v.zone === myZone && !(v.gone && v.d.hp <= 0);   // gone: a golem that shattered
+    const sink = v.deathAt == null ? 0 : Math.min(1, Math.max(0, (performance.now() - v.deathAt - 3000) / 850));
+    v.c.root.position.set(v.x + kx, ky - sink * 2.5, v.z + kz);
+    v.c.root.rotation.y = v.rot;
+    v.c.root.visible = v.zone === myZone && sink < 1 && !(v.gone && v.d.hp <= 0);
     if (v.c.root.visible && v.d.k !== 'player') { VIEW_S.center.set(v.x, 1, v.z); if (!VIEW.intersectsSphere(VIEW_S)) v.c.root.visible = false; } // off screen: don't draw or animate it (character models never cull themselves, and the wilds hold ~90 creatures)
     const frozen = !!(v.d.hp > 0 && (v.d.fx & 8)), [, br, bh] = BODY[v.d.k] || BODY.default;
     if (v.d.ms && !v.shieldM) { v.shieldM = new THREE.Mesh(SHIELD.geo, SHIELD.mat); v.shieldM.position.y = 1.9; v.c.root.add(v.shieldM); }   // the Crystal Matron's shield
@@ -1286,6 +1344,14 @@ function frame(now = performance.now()) {
       if (t >= 1) { l.arc = null; l.mesh.position.copy(l.pos); l.vis = null; if (l.zn === myZone) { fx.dust(l.pos); fx.dust(l.pos); } } }   // a small puff where it lands (4 particles; dustBurst is 50)
     const vis = l.zn === myZone && lootShown(l), lab = vis && !l.arc;
     if (lab !== l.vis) { l.vis = lab; l.el.style.display = lab ? 'block' : 'none'; } l.mesh.visible = vis;
+    if (l.beacon) {
+      l.beacon.visible = lab;
+      if (lab) {
+        const angle = Math.atan2(camera.position.x - l.pos.x, camera.position.z - l.pos.z);
+        l.beacon.rotation.y = angle - l.mesh.rotation.y - dt * 0.6;
+        l.beacon.scale.x = 1.1 + Math.sin(now * 0.004) * 0.28;
+      }
+    }
     if (lab) { const [sx, sy] = toScreen(l.lab); l.el.style.left = sx + 'px'; l.el.style.top = sy + 'px'; } l.mesh.rotation.y += dt * 0.6; }   // the label once it has landed; display only when it changes; no new vector each frame
   for (const v of ents.values()) if (v.d.k === 'player') { v.c.setLift?.(v.d.lp != null ? Math.sin(v.d.lp * Math.PI) * 2.2 : 0);
     if (v.d.lp != null && DARK && v.d.cls === 'archer' && v.zone === myZone) fx.fire.trail(LEAP_P.set(v.x, Math.sin(v.d.lp * Math.PI) * 2.2, v.z)); }   // Flame Vault: fire trailing him through the air
@@ -1297,6 +1363,10 @@ function frame(now = performance.now()) {
   post.grade.uniforms.uTime.value = time % 10;
   scene.updateMatrixWorld();   // once a frame (scene.matrixWorldAutoUpdate is off: see `actors`)
   const gq = gpuScale.begin(); if (fxOn) post.render(); else renderer.render(scene, camera); gpuScale.end(gq);
+  if (mv && !caveWait) loadScreen.rendered?.();
+  if (enteringWorld() && mv?.entryGear?.ready && !caveWait && (!DGN(myZone) || world.dg[myZone]?.visible)) {
+    finishJourney('enter');
+  }
   // Auto graphics (auto-quality.js): this frame's timing; it decides only in Auto, but measures for the reports in any mode
   autoQ.frame(gap, aim, performance.now() - t0, !away && !document.hidden && !loadScreen.on && now - zoneAt > 3000 && frameNo > 30); autoQ.gpu(gpuScale.ms);
   autoQ.tick(now, gpuScale.ms, !!gfx.dyn && gpuScale.ms != null && gpuScale.k > gfx.dyn.min + 0.01, gfxMode === 'auto');

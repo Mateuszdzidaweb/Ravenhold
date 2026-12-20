@@ -71,6 +71,78 @@ const LG = {
 };
 const POTM = { hp_potion: new THREE.MeshStandardMaterial({ color: 0xc02020, emissive: 0x400000, roughness: 0.2 }), mp_potion: new THREE.MeshStandardMaterial({ color: 0x2040c0, emissive: 0x000840, roughness: 0.2 }) };
 const BEAMM = RARITY.map(r => new THREE.MeshBasicMaterial({ color: new THREE.Color(r.color).multiplyScalar(1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));   // Unique and Legendary use theirs
+
+const beaconMaterials = new Map();
+const beaconPlane = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+
+function beaconMaterial(rarity) {
+  if (beaconMaterials.has(rarity)) return beaconMaterials.get(rarity);
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 512;
+  const brush = canvas.getContext('2d');
+  const colour = rarity >= 3 ? '#ff5433' : '#ffb037';
+  const glow = brush.createLinearGradient(0, 0, 128, 0);
+  glow.addColorStop(0, colour + '00');
+  glow.addColorStop(0.46, colour + '99');
+  glow.addColorStop(0.5, '#fff4cb');
+  glow.addColorStop(0.54, colour + '99');
+  glow.addColorStop(1, colour + '00');
+  brush.fillStyle = glow;
+  brush.fillRect(0, 0, 128, 512);
+  brush.globalCompositeOperation = 'destination-in';
+  const fade = brush.createLinearGradient(0, 0, 0, 512);
+  fade.addColorStop(0, 'transparent');
+  fade.addColorStop(0.75, 'white');
+  brush.fillStyle = fade;
+  brush.fillRect(0, 0, 128, 512);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const material = new THREE.MeshBasicMaterial({
+    map: texture, transparent: true,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  beaconMaterials.set(rarity, material);
+  return material;
+}
+
+function markTreasure(view) {
+  const legendary = view.r >= 3;
+  view.el.classList.add('treasure');
+  view.el.dataset.tier = legendary ? 'Legendary' : 'Unique';
+  view.beacon = new THREE.Mesh(beaconPlane, beaconMaterial(view.r));
+  view.beacon.scale.set(1, legendary ? 5 : 3.8, 1);
+  view.mesh.add(view.beacon);
+}
+const pools = new Map();
+let poolShape;
+let poolTexture;
+
+function groundGlow(colour) {
+  if (!poolTexture) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const context = canvas.getContext('2d');
+    const light = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+    light.addColorStop(0, '#fff');
+    light.addColorStop(0.45, '#ffffff60');
+    light.addColorStop(1, '#ffffff00');
+    context.fillStyle = light;
+    context.fillRect(0, 0, 64, 64);
+    poolTexture = new THREE.CanvasTexture(canvas);
+    poolShape = new THREE.PlaneGeometry(1.45, 1.45).rotateX(-Math.PI / 2);
+  }
+  if (!pools.has(colour)) {
+    pools.set(colour, new THREE.MeshBasicMaterial({
+      color: colour, map: poolTexture, transparent: true, opacity: 0.48,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+  }
+  const glow = new THREE.Mesh(poolShape, pools.get(colour));
+  glow.position.y = 0.025;
+  return glow;
+}
+
 function lootMesh(l) {
   const g = new THREE.Group();
   if (STONES[l.b]) { const M = stoneMats(l.b), s = new THREE.Mesh(STONEM.geo, M.mat); s.scale.set(1.2, 0.75, 1); s.position.y = 0.08; s.castShadow = true; const b = new THREE.Mesh(QI.beam, M.beam); b.position.y = 1.3; g.add(s, b); return g; }
@@ -96,7 +168,7 @@ function lootMesh(l) {
   else if (b === 'ring') { add(RINGM.band, 0, 0.02, 0, Math.PI / 2); add(RINGM.gem, 0.075, 0.05, 0); }
   else if (b === 'belt') { add(LG.strap, 0, 0.03, 0, Math.PI / 2); add(LG.buckle, 0.17, 0.05, 0); }   // a coiled strap and its buckle
   else add(LG.box, 0, 0.04, 0);
-  if (l.r >= 2) { const beam = new THREE.Mesh(LG.beam, BEAMM[l.r] || BEAMM[2]); beam.position.y = 2; g.add(beam); }
+  if (l.r >= 2 && !(game.DARK && isGearLoot(l))) { const beam = new THREE.Mesh(LG.beam, BEAMM[l.r] || BEAMM[2]); beam.position.y = 2; g.add(beam); }
   return g;
 }
 let firstSync = true;   // what's already lying there when you arrive doesn't burst out of anything
@@ -108,6 +180,7 @@ export function syncLoot(list) {
     const mesh = lootMesh(l); mesh.position.set(l.x, 0, l.z); game.scene.add(mesh);
     const el = document.createElement('div'); el.className = l.qi ? 'loot qitem' : l.m ? 'loot mat ' + l.m : 'loot r' + (l.g ? 0 : l.r);
     el.style.color = l.qi === 'Frost Rune' ? '#9fdcff' : l.qi ? '#ffd27a' : l.g ? '#f2d24a' : l.m ? MATS[l.m].col : STONES[l.b] ? STONES[l.b].col : gemOf(l.b) ? gemOf(l.b).col : SOCKETS[l.b] ? SOCKETS[l.b].col : bookOf(l.b) ? '#ffcf7a' : RARITY[l.r].color; el.textContent = l.qi ? `◆ ${l.qi}` : l.g ? `${l.g} Gold` : l.m ? `${MATS[l.m].name} ×${l.mn}` : (l.q > 1 ? `${l.n} ×${l.q}` : l.n);
+    if (game.DARK && (l.qi || l.r >= 1 || gemOf(l.b))) mesh.add(groundGlow(el.style.color));
     el.onclick = ev => { ev.stopPropagation(); game.net?.send({ t: 'pickup', id: l.id }); };
     el.onpointerdown = ev => ev.stopPropagation();
     game.$('labels').appendChild(el);
@@ -116,6 +189,7 @@ export function syncLoot(list) {
     // arc up and over to where it lies (src/main.js moves it; the label shows once it lands)
     if (!firstSync && !l.qi && l.zn === game.myZone) { let best = null, bd = 3.5; for (const v of game.ents.values()) { if (v.d.hp > 0 || v.d.k === 'player' || v.zone !== l.zn) continue; const d = Math.hypot(v.c.root.position.x - l.x, v.c.root.position.z - l.z); if (d < bd) { bd = d; best = v; } }
       if (best) { view.arc = { t: 0, sx: best.c.root.position.x, sz: best.c.root.position.z, h: 0.9 + Math.random() * 0.6 }; mesh.position.set(view.arc.sx, 0.3, view.arc.sz); } }
+    if (game.DARK && view.gear && view.r >= 2) markTreasure(view);
     lootViews.set(l.id, view);
   }
   for (const [id, v] of lootViews) if (!seen.has(id)) { game.scene.remove(v.mesh); v.el.remove(); lootViews.delete(id); }   // all its shapes are shared: nothing to free

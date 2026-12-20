@@ -51,9 +51,27 @@ function load(id) {
 // `tier` (0-4, optional) picks a Meshy model where one exists for that tier.
 export function itemModel(base, variant, tier) {
   if (!hasModel(base)) return null;
-  const id = meshyId(base, tier) || `${base}_v${variant | 0}`;
+  const id = itemModelId(base, variant, tier);
   const src = cache.get(id); if (src) return src.clone(true);
   load(id); return null;
+}
+
+function itemModelId(base, variant, tier) {
+  return meshyId(base, tier) || `${base}_v${variant | 0}`;
+}
+
+export async function equipmentReady(character, outfit) {
+  const [armourReady] = await Promise.all([
+    character.whenArmourReady?.(),
+    pendingItemModel(outfit.wp, outfit.wq),
+    outfit.sh && pendingItemModel('shield', outfit.sq),
+  ]);
+  return armourReady !== false && character.modelled !== false;
+}
+
+function pendingItemModel(base, code) {
+  if (!base || !hasModel(base)) return;
+  return pending.get(itemModelId(base, variantOfCode(code), tierOfCode(code)));
 }
 export function preloadItemModels(list) { for (const [b, v] of list) if (hasModel(b)) load(`${b}_v${v}`); if (THEME.id === 'dark') for (const id of WARRIOR_GEAR) load(id); }
 // every item and armour model loaded so far (tools/perf-check.mjs counts their textures and shapes as in use, cached on purpose)

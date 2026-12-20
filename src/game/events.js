@@ -2,6 +2,7 @@
 // dungeons, chat... each turned into sound, effects, log lines and screens. Everything it shares with main.js goes
 // through `game` (see main.js).
 import { GLACIER, DUNGEONS, CAVE } from '../../shared/dungeon.js';
+import { beginTownCast } from '../render/travel-marks.js';
 import { RARITY, STONES, AFFIXES, TIER_COL } from '../../shared/items.js';
 import { QUESTS, stepGoal, MAIN } from '../../shared/quests.js';
 import { lastingRewards } from '../../tools/quest-text.mjs';
@@ -455,17 +456,57 @@ export function handleEvent(e) {
       if (here) { v.bubble?.el.remove(); const el = document.createElement('div'); el.className = 'bubble' + (mine ? ' me' : ''); el.textContent = e.text; game.labels.appendChild(el); v.bubble = { el, t: Math.min(9, 4 + e.text.length * 0.06) }; }
       if (!mine && game.DARK) game.snd.ui('click', { gain: 0.35, rate: 1.6 });
       break; }
-    case 'tpcast': if (v && v.zone === game.myZone) { game.fx.aura(game.headPos(v, 0), 0x4aa0ff); game.snd.play('magic', v, { rate: 0.6, gain: 0.8 }); } if (mine) { game.tpCasting = e.t; game.notice('Opening a portal to town\u2026'); } break;
-    case 'tpcancel': if (mine) { game.tpCasting = 0; game.notice(e.why === 'hit' ? 'The portal spell was broken' : 'Town portal cancelled'); } break;
+    case 'tpcast':
+      if (v && v.zone === game.myZone) {
+        beginTownCast(v.c, game.fx, e.t);
+        game.snd.play('magic', v, { rate: 0.6, gain: 0.8 });
+      }
+      if (mine) {
+        game.tpCasting = e.t;
+        game.notice('Opening a portal to town…');
+      }
+      break;
+    case 'tpcancel':
+      if (v) v.c.townCast = null;
+      if (mine) {
+        game.tpCasting = 0;
+        game.notice(e.why === 'hit' ? 'The portal spell was broken' : 'Town portal cancelled');
+      }
+      break;
     case 'waylit': if (mine) { game.notice(`Waystone lit: ${wayById(e.w)?.name || ''}`); game.log(`You light the waystone at ${game.esc(wayById(e.w)?.name || '')}. Click any lit waystone to travel here, and you will wake here if you fall nearby.`, 'sys'); game.snd.ui('magic', { rate: 1.2, gain: 0.8 }); } break;   // (15 Dec 2026, shared/waystones.js)
-    case 'portal': if (v) game.fx.portal(game.headPos(v, 0)); if (mine) game.snd.ui('magic', { rate: 0.7, gain: 0.9 }); if (mine && e.via === 'way') { game.tpCasting = 0; game.log(`You travel to ${game.esc(wayById(e.w)?.name || 'the waystone')}.`, 'sys'); }   // a waystone's journey: the fade below
+    case 'portal':
+      if (v) v.c.townCast = null;
+      if (v) game.fx.portal(game.headPos(v, 0));
+      if (mine) game.snd.ui('magic', { rate: 0.7, gain: 0.9 });
+      if (mine && e.via === 'way') {
+        game.tpCasting = 0;
+        const title = wayById(e.w)?.name || 'the waystone';
+        game.log(`You travel to ${game.esc(title)}.`, 'sys');
+        if (game.DARK) {
+          game.loadScreen.show('way', { title });
+          game.loadScreen.hide();
+        }
+      }
       else if (mine && e.via) { game.tpCasting = 0;   // through a town portal: its own loading screen, gone again once you're there
         const back = e.via === 'tpback', dgz = back ? game.DGN(e.zone) : game.DGN(game.myZone), cave = !!dgz;
         game.loadScreen.show(back ? 'tpback' : 'tptown', { title: back ? (cave ? dgz.name : game.placeName(game.lastTpFar?.[3], game.lastTpFar?.[4])) : 'Ravenhold', cave, dg: dgz });
         if (e.zone === game.myZone) game.loadScreen.hide(); }
-      else if (mine && (game.DGN(e.zone) || game.DGN(game.myZone))) { const dgz = game.DGN(e.zone) || game.DGN(game.myZone); game.loadScreen.show(game.DGN(e.zone) ? 'enter' : game.dgPhase === 'done' ? 'cleared' : 'leave', { dg: dgz }); if (e.zone === game.myZone) setTimeout(() => game.loadScreen.hide(), 900); }   // (a fresh copy of the dungeon you're in: no zone change will hide it)
+      else if (mine && (game.DGN(e.zone) || game.DGN(game.myZone))) {
+        const destination = game.DGN(e.zone);
+        const kind = destination ? 'enter' : game.dgPhase === 'done' ? 'cleared' : 'leave';
+        game.loadScreen.show(kind, { dg: destination || game.DGN(game.myZone) });
+        if (e.zone === game.myZone) {
+          if (game.DARK) game.loadScreen.hide();
+          else setTimeout(() => game.loadScreen.hide(), 900);
+        }
+      }
       if (mine) { game.$('fade').style.opacity = 1; setTimeout(() => game.$('fade').style.opacity = 0, 280); } break;   // (this break was lost inside the comment above from 14 Nov: leaving a dungeon fell through to 'respawn' and showed the death screen)
-    case 'respawn': if (mine && e.cp) { const dgz = game.DGN(game.myZone); game.loadScreen.show('death', { dg: dgz, cp: true }); setTimeout(() => game.loadScreen.hide(), 1800); game.log('You wake at the Ice Gate. Everything you have done here stays done.', 'sys'); }   // a dungeon checkpoint: same copy, back at its gate
+    case 'respawn': if (mine && e.cp) {
+      game.loadScreen.show('death', { dg: game.DGN(game.myZone), cp: true });
+      if (game.DARK) game.loadScreen.hide();
+      else setTimeout(() => game.loadScreen.hide(), 1800);
+      game.log('You wake at the Ice Gate. Everything you have done here stays done.', 'sys');
+    }
     else if (mine) { if (game.DGN(game.myZone)) { const dgz = game.DGN(game.myZone); game.loadScreen.show('death', { dg: dgz }); game.log(`You wake outside ${dgz.name}. Going back in starts it afresh.`, 'sys'); }   // died in a dungeon
       else if (e.way) game.log(`You wake at the waystone at ${game.esc(wayById(e.way)?.name || '')}.`, 'sys');   // (15 Dec 2026)
       game.$('fade').style.opacity = 1; setTimeout(() => game.$('fade').style.opacity = 0, 300); } break;
