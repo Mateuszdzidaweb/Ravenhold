@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The World of Ravenhold</title>
+  <meta name="description" content="Explore Ravenhold’s islands, the Woodlands and two dungeons with a map and scenes from the game.">
+  <link rel="icon" href="/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&amp;family=Lora:ital@0;1&amp;display=swap">
+  <link rel="stylesheet" href="/src/guide/tutorial.css">
+  <link rel="stylesheet" href="/src/guide/world.css">
+  <script type="module" src="/src/guide/world.js"></script>
+</head>
+<body id="top">
+  <header>
+    <div class="wrap">
+      <a href="/"><img src="/img/dash/logo.webp" width="900" height="383" alt="Ravenhold home"></a>
+      <a href="/how-to-play">How to play</a>
+      <a class="return" href="/">Back to game <span aria-hidden="true">→</span></a>
+    </div>
+  </header>
+  <main>
+    <div class="hero">
+      <div class="wrap">
+        <p class="eyebrow">Smoke over Ravenhold · Act I</p>
+        <h1>The World of<br>Ravenhold</h1>
+        <p>Three hundred years ago, a raven led a handful of fishermen to safety.
+          Tonight another storm has thrown you onto the same shore.</p>
+        <a class="return" href="#atlas">Explore the map ↓</a>
+      </div>
+    </div>
+    <nav aria-label="Places">
+      <div class="wrap">
+        <a href="#atlas">World map</a>
+        <a href="#town">Ravenhold</a>
+        <a href="#wilds">The wilds</a>
+        <a href="#hills">Northern Hills</a>
+        <a href="#deep">The Hollow Deep</a>
+        <a href="#glacier">Frostfang Glacier</a>
+      </div>
+    </nav>
+    <div class="wrap">
+      <article id="atlas" aria-labelledby="map-heading">
+        <div class="chart" role="group" aria-label="Select an island">
+          <img src="/img/map/world-islands.webp" width="1672" height="941" alt="Four islands surrounding the Woodlands">
+        </div>
+        <div class="legend">
+          <p class="eyebrow">World map</p>
+          <h2 id="map-heading">The five islands</h2>
+          <p>Choose an island to see its level range and whether you can travel there.</p>
+          <div class="region" aria-live="polite" aria-atomic="true">
+            <h3></h3>
+            <strong></strong>
+            <p></p>
+            <a href="#town">Explore the Woodlands ↓</a>
+          </div>
+        </div>
+      </article>
+      <section id="town">
+        <div>
+          <p class="eyebrow">Woodlands · Lower Town</p>
+          <h2>The town that followed a raven</h2>
+          <p>The port of Corvanne lies under the harbour. On the night the tide took it, a raven
+            circled the bell tower, crying out, then flew inland. The fishermen who followed it
+            built Ravenhold on the hill above their drowned homes.</p>
+          <p>Start at the quay with Harbourmaster Wend. Beyond the timber houses, a light burns
+            in the windows of the Drowned Raven. At the east gate, Captain Hale needs someone
+            willing to take the road out of town.</p>
+        </div>
+        <div class="gallery" role="group" aria-label="Lower Town">
+          <a class="shot" href="/img/world/tavern.webp" aria-label="Enlarge: Lantern light at the Drowned Raven">
+            <img src="/img/world/tavern-preview.webp" width="1280" height="720" loading="lazy"
+              alt="Lantern light at the Drowned Raven">
+            <span aria-hidden="true">⤢</span>
+          </a>
+          <a class="shot" href="/img/world/square.webp" aria-label="Enlarge: The well in the town square">
+            <img src="/img/world/square-preview.webp" width="1280" height="720" loading="lazy"
+              alt="The well in the town square">
+            <span aria-hidden="true">⤢</span>
+          </a>
+          <a class="shot" href="/img/world/gate.webp" aria-label="Enlarge: The east gate, seen from the wilds">
+            <img src="/img/world/gate-preview.webp" width="1280" height="720" loading="lazy"
+              alt="The east gate, seen from the wilds">
+            <span aria-hidden="true">⤢</span>
+          </a>
+        </div>
+      </section>
+      <section id="wilds">
+        <div>
+          <p class="eyebrow">Woodlands · Beyond the gate</p>
+          <h2>Nine days without grain</h2>
+          <p>For six generations the Haldanes have fed Ravenhold through every siege.
+            Now nine days have passed without a single grain cart. Follow the southern road
+            past the copse and you’ll hear the trouble before you see it. Goblins have taken the barn.</p>
+          <p>North of the fields, wolves hunt between the oaks of Wolfwood.
+            Further west, a wooden jetty reaches out into the still water of Stillmere.</p>
+        </div>
+        <div class="gallery" role="group" aria-label="Beyond the gate">
+          <a class="shot" href="/img/world/stillmere.webp" aria-label="Enlarge: The jetty at Stillmere">
+            <img src="/img/world/stillmere-preview.webp" width="1280" height="720" loading="lazy"
+              alt="The jetty at Stillmere">
+            <span aria-hidden="true">⤢</span>
+          </a>
+          <a class="shot" href="/img/world/farm.webp" aria-label="Enlarge: The yard at Haldane Farm">
+            <img src="/img/world/farm-preview.webp" width="1280" height="720" loading="lazy"
+              alt="The yard at Haldane Farm">
+            <span aria-hidden="true">⤢</span>
+          </a>
+          <a class="shot" href="/img/world/forest.webp" aria-label="Enlarge: Among the oaks of Wolfwood">
+            <img src="/img/world/forest-preview.webp" width="1280" height="720" loading="lazy"
+              alt="Among the oaks of Wolfwood">
+            <span aria-hidden="true">⤢</span>
+          </a>
+        </div>
+      </section>
+      <section id="hills">
+        <div>
+          <p class="eyebrow">Woodlands · Northern Hills</p>
+          <h2>The last watch</h2>
+          <p>A century ago, Captain Aldric Hale held Frostfang Ridge for three days against
+            the Pale King. On the third day he shattered the king’s thorned crown.
+            The king vanished into the snow.</p>
+          <p>Aldric’s soldiers swore to watch the north from a shrine in the hills. Only the
+            Hooded Sentinel remains. The night the first Rift Stone broke through the earth,
+            he left his post and walked down to Ravenhold.</p>
+        </div>
+        <div class="gallery" role="group" aria-label="Northern Hills">
+          <a class="shot" href="/img/world/shrine.webp" aria-label="Enlarge: The Candlewarden at the Ruined Shrine">
+            <img src="/img/world/shrine-preview.webp" width="1280" height="720" loading="lazy"
+              alt="The Candlewarden at the Ruined Shrine">
+            <span aria-hidden="true">⤢</span>
+          </a>
+          <a class="shot" href="/img/world/graveyard.webp" aria-label="Enlarge: Pale masks in the Wardens’ Graveyard">
+            <img src="/img/world/graveyard-preview.webp" width="1280" height="720" loading="lazy"
+              alt="Pale masks in the Wardens’ Graveyard">
+            <span aria-hidden="true">⤢</span>
+          </a>
+        </div>
+      </section>
+    </div>
+    <div class="rift">
+      <div class="wrap">
+        <p class="eyebrow">Dungeons</p>
+        <h2>A trail of cold stone</h2>
+        <p>Orla Venn has marked each new Rift Stone on her map. Every one stands a little
+          further north than the last. The line ends beneath Frostfang Ridge.</p>
+      </div>
+    </div>
+    <div class="wrap">
+      <section id="deep">
+        <div>
+          <p class="eyebrow">Dungeon · Level 1+</p>
+          <h2>The Hollow Deep</h2>
+          <p>Trappers used to shelter in the cave beyond the northern woods. Now they give its
+            torchlit mouth a wide berth. Deep inside, crystals light the passages and fires
+            still burn among the dead.</p>
+          <p>The Hollow King sleeps in the furthest chamber. The last creature to fall in
+            the tunnels will wake him.</p>
+          <a href="/how-to-play#dungeons">See the cave map and entrance →</a>
+        </div>
+        <div class="gallery" role="group" aria-label="The Hollow Deep">
+          <a class="shot" href="/img/world/embers.webp" aria-label="Enlarge: Fire and crystal in the depths of the forge">
+            <img src="/img/world/embers-preview.webp" width="1280" height="720" loading="lazy"
+              alt="Fire and crystal in the depths of the forge">
+            <span aria-hidden="true">⤢</span>
+          </a>
+          <a class="shot" href="/img/world/crystals.webp" aria-label="Enlarge: A cold light at the cave mouth">
+            <img src="/img/world/crystals-preview.webp" width="1280" height="720" loading="lazy"
+              alt="A cold light at the cave mouth">
+            <span aria-hidden="true">⤢</span>
+          </a>
+          <a class="shot" href="/img/world/altar.webp" aria-label="Enlarge: The shrine beneath the hills">
+            <img src="/img/world/altar-preview.webp" width="1280" height="720" loading="lazy"
+              alt="The shrine beneath the hills">
+            <span aria-hidden="true">⤢</span>
+          </a>
+        </div>
+      </section>
+      <section id="glacier">
+        <div>
+          <p class="eyebrow">Dungeon · Level 15+</p>
+          <h2>Frostfang Glacier</h2>
+          <p>Beyond Snowbound Pass, three braziers stand on the Frozen Lake. Their fires
+            can melt the Ice Wall, but the hall beyond it is still sealed.</p>
+          <p>Three guardians hold the Frost Runes. One waits across the ice bridges,
+            one in the Crystal Grotto and one at the Frozen Shrine. Behind the seal stands
+            the Glacial Colossus.</p>
+          <a href="/how-to-play#glacier">See the glacier map and guardian locations →</a>
+        </div>
+        <div class="gallery" role="group" aria-label="Frostfang Glacier">
+          <a class="shot" href="/img/world/crevasse.webp" aria-label="Enlarge: A narrow crossing above the Crevasse">
+            <img src="/img/world/crevasse-preview.webp" width="1280" height="720" loading="lazy"
+              alt="A narrow crossing above the Crevasse">
+            <span aria-hidden="true">⤢</span>
+          </a>
+          <a class="shot" href="/img/world/brazier.webp" aria-label="Enlarge: A burning brazier on the Frozen Lake">
+            <img src="/img/world/brazier-preview.webp" width="1280" height="720" loading="lazy"
+              alt="A burning brazier on the Frozen Lake">
+            <span aria-hidden="true">⤢</span>
+          </a>
+          <a class="shot" href="/img/world/grotto.webp" aria-label="Enlarge: Inside the Crystal Grotto">
+            <img src="/img/world/grotto-preview.webp" width="1280" height="720" loading="lazy"
+              alt="Inside the Crystal Grotto">
+            <span aria-hidden="true">⤢</span>
+          </a>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap"><a href="#top">Back to top ↑</a><a class="return" href="/">Back to game →</a></footer>
+  <dialog aria-label="World screenshot">
+    <button class="close" type="button" aria-label="Close screenshot">×</button>
+    <img alt="">
+  </dialog>
+</body>
+</html>

@@ -2,6 +2,7 @@
 // The art is painted once from shared/world.js and what the 3D build put where (MAP_MARKS, src/render/world.js: since 14 Dec
 // 2026 every tree, bush, rock and ruin on the map is one that's really there), so it always matches the playable area; the names, creatures, quest givers, quest targets, traders, players and you are drawn live.
 // Creatures are not shown (the region names say what lives where). Filters (quests, traders, names), zoom (wheel, +/-), drag to pan, click to travel.
+import { WORLD_AREAS } from './world-areas.js';
 import { CAVE, DUNGEONS, GLACIER } from '../../shared/dungeon.js';
 import { loadMapBrushes } from './map-brushes.js';
 import { loadDungeonPainter, drawGlacierState } from './dungeon-map.js';
@@ -521,17 +522,6 @@ export function zoneBorder(z) {
   return (BORDER = c);
 }
 const TRADES = { gear: 'Trader · weapons and armour', potions: 'Trader · potions', gems: 'Trader · swaps three skill gems for a new one', books: 'Trader · skill books', market: 'The Exchange · buy and sell with other players' };
-const WORLD_AREAS = [
-  {
-    name: 'Woodlands', levels: '1–25', zone: 'town', anchor: [51, 46],
-    atlasBounds: { west: 39, east: 63, north: 23, south: 70 },
-    outline: '34% 39%, 38% 31%, 37% 28%, 50% 20%, 62% 28%, 71% 40%, 69% 54%, 58% 69%, 47% 75%, 37% 68%, 41% 62%, 36% 59%, 37% 49%',
-  },
-  { name: 'Amberwood', levels: '26–40', anchor: [80, 74] },
-  { name: 'Sunscar Dunes', levels: '41–55', anchor: [18, 64] },
-  { name: 'Frostveil', levels: '56–70', anchor: [19, 21] },
-  { name: 'Ashfall', levels: '71–85', anchor: [80, 23] },
-];
 
 const caveSymbol = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
   <path d="M1 20 4 10 10 4 16 5 21 12 23 20H16L15 14 12 11 9 13 7 20ZM5 12 10 8 15 9 11 6Z" fill-rule="evenodd"/>

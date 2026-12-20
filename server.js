@@ -230,6 +230,16 @@ const server = http.createServer((req, res) => {
   if (req.url.startsWith('/api/')) return void api(req, res).catch(e => { console.error('api error:', e.message); if (!res.headersSent) { res.writeHead(500); res.end('{}'); } });
   // /dashboard: the content review page (dashboard.html)
   const bare = req.url.split('?')[0];
+  const page = bare.match(/^\/(how-to-play|the-world)(?:\.html|\/)?$/);
+  if (page) {
+    const canonical = '/' + page[1];
+    const query = req.url.slice(bare.length);
+    if (bare !== canonical) {
+      res.writeHead(308, { Location: canonical + query });
+      return res.end();
+    }
+    req.url = canonical + '.html' + query;
+  }
   if (bare === '/dashboard' || bare === '/dashboard/') req.url = '/dashboard.html' + req.url.slice(bare.length);
   if (bare === '/guide' || bare === '/guide/') req.url = '/guide.html' + req.url.slice(bare.length);   // the players' item guide (guide.html)
   if (vite) return vite.middlewares(req, res);
