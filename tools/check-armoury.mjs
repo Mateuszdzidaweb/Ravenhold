@@ -72,7 +72,8 @@ function fillArmoury(sim, player) {
   check(armsTypeOf({ ...unforged, up: 1 }) === null, 'a forged piece is not taken');
   check(armsTypeOf({ ...unforged, set: 'any' }) === null, 'a set piece is not taken');
   const fineBows = [2, 3].map(rarity => genItem(6, { rarity, base: 'bow' }));
-  check(fineBows.every(item => armsTypeOf(item) === null), 'nor a Unique or a Legendary');
+  check(armsTypeOf(fineBows[0]) === 'bow', 'a Unique is eligible');
+  check(armsTypeOf(fineBows[1]) === null, 'a Legendary stays protected');
   const others = ['ring', 'amulet', 'belt'].map(base => genItem(6, { rarity: 0, base }));
   check([...others, genPotion('hp_potion', 1, 1), null].every(item => armsTypeOf(item) === null), 'nor anything else');
 }
@@ -84,12 +85,12 @@ function fillArmoury(sim, player) {
   check(!questTargets(player).some(target => target.q === 'armoury'), 'no marker while you carry nothing');
 
   const worn = player.equip.weapon;
-  carry(player, [...pieces('bow', 3), genItem(6, { rarity: 2, base: 'bow' }), ...pieces('ring', 1)]);
+  carry(player, [...pieces('bow', 3), genItem(6, { rarity: 3, base: 'bow' }), ...pieces('ring', 1)]);
   check(questTargets(player).some(target => target.q === 'armoury'), 'a marker on her once you do');
   sim.handle('p1', { t: 'arms', uids: [player.inv[0].uid] });
   check(countOf(player) === 1 && carried(player).length === 4, 'only the chosen piece is taken');
   giveAll(sim, player);
-  check(countOf(player) === 3 && carried(player).length === 2, 'the Unique and the ring stay in the bag');
+  check(countOf(player) === 3 && carried(player).length === 2, 'the Legendary and the ring stay in the bag');
   sim.handle('p1', { t: 'arms', uids: [worn.uid] });
   check(player.equip.weapon === worn && countOf(player) === 3, 'worn gear is never taken');
 

@@ -464,7 +464,7 @@ export const QUESTS = {
     ],
     steps: [{
       type: 'arms', goal: ARMS_GOAL, text: 'Arms handed over to Captain Hale',
-      hint: 'She takes Normal and Rare pieces. Raiders, goblins, cultists and the risen dead carry what is still missing.',
+      hint: 'She takes unforged Normal, Rare and Unique pieces. Raiders, goblins, cultists and the risen dead carry what is still missing.',
     }],
     active: 'Ten of every kind. Put down what you have, and I will count it.',
     turnIn: [

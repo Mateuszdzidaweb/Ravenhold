@@ -50,7 +50,9 @@ export function createArmsDesk({ getPlayer, send, tip, onComplete }) {
   }
 
   function chooseAll() {
-    for (const item of wantedPieces()) choices.set(item.uid, true);
+    for (const item of wantedPieces()) {
+      if (item.rarity < 2) choices.set(item.uid, true);
+    }
     render();
   }
 
@@ -115,7 +117,7 @@ function typeHtml(player, { type, name }) {
 function bagHtml(player, pieces, chosen) {
   if (pieces.length === 0) {
     return '<p class="arms-none">Nothing in your bag that the armoury still needs. '
-      + 'It takes Normal and Rare pieces that have not been forged.</p>';
+      + 'It takes unforged Normal, Rare and Unique pieces. Select Unique pieces individually.</p>';
   }
   const cells = pieces.map(item => pieceHtml(player, item, chosen.includes(item))).join('');
   return `<h5 class="arms-title">In your bag<small>click a piece to give it or keep it</small></h5>
@@ -131,7 +133,7 @@ function pieceHtml(player, item, isGiven) {
 function buttonsHtml(count) {
   const label = count === 0 ? 'Choose what to give' : `Hand over ${count} ${count === 1 ? 'piece' : 'pieces'}`;
   return `<div class="arms-buttons">
-    <button class="arms-all">Choose all</button>
+    <button class="arms-all">Choose Normal &amp; Rare</button>
     <button class="arms-give"${count === 0 ? ' disabled' : ''}>${label}</button>
   </div>`;
 }

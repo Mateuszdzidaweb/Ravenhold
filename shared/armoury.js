@@ -29,7 +29,7 @@ const ARMED = new Set([
 ]);
 const CARRIED_CHANCE = 0.2;
 
-const BEST_RARITY_TAKEN = 1; // Normal and Rare: nobody should lose a Unique to a careless click
+const BEST_RARITY_TAKEN = 2;
 const TYPES = new Set(ARMS.map(arms => arms.type));
 
 export function isArmouryOpen(player) {
@@ -43,7 +43,7 @@ export function armsHanded(player) {
 
 // The type an item counts as, or null when the armoury does not take it.
 export function armsTypeOf(item) {
-  if (!isGear(item) || item.rarity > BEST_RARITY_TAKEN || item.set || upOf(item) > 0) return null;
+  if (!isGear(item) || item.rarity > BEST_RARITY_TAKEN || item.leg || item.set || upOf(item) > 0) return null;
   const type = slotBase(item.base);
   return TYPES.has(type) ? type : null;
 }
