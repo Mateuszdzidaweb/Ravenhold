@@ -81,7 +81,12 @@ export const ACTIVE = {
   // level 8: ground skills
   vault: { cls: 'archer', el: 'fire', path: 8, name: 'Flame Vault', kind: 'vault', mana: 16, cd: 7, mult: 0.3, per: 0.03, range: 8, zone: { k: 'fire', r: 2.8, dur: 4, tick: 0.5 }, imbue: { ign: 100 }, desc: 'Leap up to 8 m and leave a patch of fire where you stood. Whoever follows you burns.' },
   rod: { cls: 'archer', el: 'lightning', path: 8, name: 'Storm Rod', kind: 'zone', mana: 20, cd: 10, mult: 0.75, per: 0.063, range: 12, zone: { k: 'rod', r: 6, dur: 6, tick: 0.8 }, imbue: { chain: 30, shock: 1, shockChance: 25 }, desc: 'Plants a charged arrow that strikes the nearest enemy every 0.8 s for 6 s, each strike with a 25% chance to Shock. One rod at a time.' },
-  gas: { cls: 'archer', el: 'poison', path: 8, name: 'Gas Arrow', kind: 'zone', mana: 14, cd: 6, mult: 0.55, per: 0.05, range: 12, zone: { k: 'gas', r: 3.5, dur: 5, tick: 1 }, desc: 'A toxic cloud for 5 s that poisons everything inside each second. Fire makes it explode.' },   // 0.55 + 0.05 a rank since 24 Nov 2026 (the user: too weak; 0.4 + 0.04 before)
+  gas: {
+    cls: 'archer', el: 'poison', path: 8, name: 'Gas Arrow', kind: 'zone',
+    mana: 14, cd: 6, mult: 0.75, per: 0.07, range: 12,
+    zone: { k: 'gas', r: 3.5, dur: 5, tick: 1 },
+    desc: 'A corrosive cloud hits on arrival and poisons enemies every second for 5 s. Fire detonates it.',
+  },
   // Frost Trap made more of (24 Nov 2026, the user: more useful and powerful): 0.95 + 0.08 a rank (0.8 + 0.066), an 8 s cooldown (10), and the
   // ground it springs on stays frozen (after: a glacial zone the trap's size for dur s, each tick that share of the hit with the trap's chill
   // on whoever stands in it; combat.js zonePulse)
@@ -94,17 +99,24 @@ export const ACTIVE = {
   // level 15
   meteor: { cls: 'archer', el: 'fire', path: 15, name: 'Meteor Arrow', kind: 'groundAoe', mana: 24, cd: 12, mult: 1.4, per: 0.09, radius: 3.5, range: 14, delay: 0.7, big: true, imbue: { ign: 100 }, after: { k: 'fire', r: 3, dur: 4, tick: 0.5, mult: 0.15 }, desc: 'A great burning arrow that crashes down after a moment and leaves the ground on fire.' },
   orb: { cls: 'archer', el: 'lightning', path: 15, name: 'Ball Lightning', kind: 'orb', mana: 20, cd: 6, mult: 0.55, per: 0.055, range: 14, zone: { k: 'orb', r: 3, dur: 2.6, tick: 0.25, speed: 5.5, zaps: 2 }, imbue: { shock: 1, shockChance: 15 }, desc: 'Sends a slow ball of lightning drifting forward; it zaps up to two enemies near it four times a second, each zap with a 15% chance to Shock.' },
-  // Contagion Shot made more of (24 Nov 2026, the user: too weak): 1.6 + 0.15 a rank (1.3 + 0.13), three stacks (two), and the infection spreads
-  // while the enemy lives (TALENT.infect: a stack jumps to the nearest enemy every so often; combat.js infectSpread), as well as all of it on its death
-  contagion: { cls: 'archer', el: 'poison', path: 15, name: 'Contagion Shot', kind: 'single', mana: 16, cd: 6, mult: 1.6, per: 0.15, imbue: { psn: 3, infect: 6 }, desc: 'Three stacks of poison, and the target is infected for 6 s: every 1.5 s a stack of its poison jumps to the nearest enemy within 5 m, and if it dies all its poison spreads to every enemy within 5 m.' },
+  contagion: {
+    cls: 'archer', el: 'poison', path: 15, name: "Widow’s Snare", kind: 'single',
+    mana: 16, cd: 6, mult: 2.8, per: 0.22,
+    snare: { duration: 2, perStack: 0.12, cap: 5 },
+    imbue: { psn: 2 },
+    desc: 'Pin one enemy for 2 s and apply two poison stacks. Each prior stack adds 12% damage, up to 60%. Elites and bosses break free sooner. Players are slowed instead.',
+  },
   nova: { cls: 'archer', el: 'frost', path: 15, name: 'Frost Nova', kind: 'selfAoe', mana: 20, cd: 12, mult: 1.0, per: 0.085, radius: 4.5, imbue: { freeze: 1.6, chill: 100 }, desc: 'A burst of ice around you that freezes every enemy within 4.5 m for 1.6 s. Your way out of a crowd.' },
   // level 20: needs three earlier picks of the same element
   phoenix: { cls: 'archer', el: 'fire', path: 20, name: 'Phoenix Arrow', kind: 'pierce', mana: 30, cd: 12, mult: 3.8, per: 0.253, len: 18, width: 1.4, big: true, imbue: { ign: 100, pyre: 4 }, desc: 'A huge flaming arrow that pierces an 18 m line. Enemies it ignites explode when they die.' },
   storm: { cls: 'archer', el: 'lightning', path: 20, name: 'Stormcaller', kind: 'buff', mana: 30, cd: 20, dur: 8, buff: { asPct: 20 }, per: 0.08, imbue: { strike: 0.6, shock: 1, shockChance: 20 }, desc: 'For 8 s, shoot faster, and every arrow calls down lightning on its target, with a 20% chance to Shock it.' },
-  // Plague Swarm (24 Nov 2026, the user: Toxic Bloom, which burst the target's poison, was too like the path's other skills): a swarm of plague
-  // flies loosed at the target that hunts on its own (kind 'swarm': a zone that flies to its prey, combat.js swarmMove; zone.speed m/s, a bite
-  // every tick s within r m, moving on after hold s on one enemy or when it dies, to another within SWARM.seek m). Old saves: SKILL_RENAMES
-  swarm: { cls: 'archer', el: 'poison', path: 20, name: 'Plague Swarm', kind: 'swarm', mana: 26, cd: 12, mult: 0.55, per: 0.055, zone: { k: 'swarm', r: 1.3, dur: 8, tick: 0.5, speed: 7, hold: 3 }, imbue: { psn: 1 }, desc: 'Looses a swarm of plague flies that hunts for 8 s: it feeds on the nearest enemy, biting twice a second and poisoning with every bite, and moves on to the next when it dies or after 3 s.' },
+  swarm: {
+    cls: 'archer', el: 'poison', path: 20, name: 'Venom Collapse', kind: 'groundAoe',
+    mana: 26, cd: 12, mult: 4.8, per: 0.36, radius: 5, range: 14, delay: 0.2,
+    pulses: [{ scale: 1, share: 0.25 }, { scale: 0.75, share: 0.3 }, { scale: 0.5, share: 0.45 }],
+    gap: 0.45, imbue: { psn: 1 },
+    desc: 'Three poison blasts close in on the target point. Each adds poison. The centre takes all three hits.',
+  },
   blizzard: { cls: 'archer', el: 'frost', path: 20, name: 'Blizzard', kind: 'zone', mana: 30, cd: 14, mult: 0.3, per: 0.026, range: 13, zone: { k: 'blizzard', r: 5, dur: 5, tick: 0.5, freezeAfter: 3, freeze: 1.8 }, imbue: { chill: 100, slow: 0.35 }, desc: 'A 5 s blizzard of ice arrows. Enemies who stay in it for 3 s freeze for 1.8 s.' },
 };
 const EL_ORDER = ['fire', 'lightning', 'poison', 'frost'];

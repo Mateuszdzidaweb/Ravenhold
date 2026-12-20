@@ -366,7 +366,7 @@ ok(Object.keys(GEMS).every(gemLive) && devStock().length === 2 + GRADE_CAP * Obj
   const sv = sim.serialize(p); sv.gems.larrow = [genGem('tether', 2), null]; const q2 = new Sim().addPlayer('p3', 'T', 0, 'archer', sv); ok(!q2.gems.larrow && q2.inv.some(it => it?.base === 'gem_tether'), 'a saved signature gem on the wrong skill goes to the bag');
 }
 
-// ---- Frost Trap's frozen ground, Snare, Downpour, Plague Swarm and Contagion Shot's spreading infection (24 Nov 2026)
+
 { const T = setup([[0, 9], [6, 9], [0, 15], [-6, 9], [0, 1.5]], { power: 1, larrow: 10, rod: 10 }); const { sim, p, foes } = T; Object.assign(p.skills, { trap: 10, rain: 10, swarm: 10, contagion: 10 }); sim.recalc(p);   // f0 at the spot 9 m out, f1 and f3 6 m either side of it (outside the rank-5 trap's 4.9 m blast and its trigger, inside a Snare's reach), f2 6 m past it, f4 by the archer
   const run = (n, keep = true) => { const ev = []; for (let i = 0; i < n; i++) { if (keep) T.hold(); sim.tick(TICK); ev.push(...sim.snapshot().ev); } return ev; };
   const reset = () => { T.fix(); p.S.elDmg = {}; for (const f of foes) { f.hp = f.maxHp; f.fx = null; f.pull = null; f.x = f.home.x; f.z = f.home.z; f.aggro = null; f.path = []; } p.cds = {}; p.atkCd = 0; p.skill = null; p.target = null; p.delayed = []; sim.zones.splice(0); sim.events.length = 0; };
@@ -395,20 +395,41 @@ ok(Object.keys(GEMS).every(gemLive) && devStock().length === 2 + GRADE_CAP * Obj
   reset(); sim.handle('p1', { t: 'cast', s: 'rain', x: spot.x, z: spot.z }); const ev1 = run(8); place([6, 9]); const ev2 = run(46), wx = ev2.filter(e => e.e === 'wave').map(e => e.x - p.x);
   ok(ev1.some(e => e.e === 'wave' && e.x === +spot.x.toFixed(2)) && wx.length === 5 && wx.every(x => near(x, 6, 0.01)) && taken(0) > rb * 1.5, 'its rain follows f0 when it moves 6 m aside after the first wave: the other five fall on it', `waves at ${wx.map(x => x.toFixed(2)).join(' ')} m aside; ${taken(0).toFixed(0)} vs the plain rain's ${rb.toFixed(0)}`);
   T.unset('rain', 0); ACTIVE.rain.imbue = rimb;
-  // Plague Swarm: the arrow carries the swarm to the target; it bites twice a second, poisoning; its prey dead, it flies to the next; gone after 8 s
-  reset(); place([0, 9], [3, 9], [0, 15], [-20, 20], [0, 1.5]); for (const f of foes) { f.xp = 0; f.def = { ...f.def, noLoot: true }; }
-  sim.handle('p1', { t: 'cast', s: 'swarm', id: 'f0' }); const sw = run(50), swarm = () => sim.zones.find(z => z.k === 'swarm'), bites = ev => ev.filter(e => e.e === 'bite').length, b1 = bites(sw), zs = sw.find(e => e.e === 'zone' && e.k === 'swarm');
-  ok(swarm() && swarm().hunt === 'f0' && b1 >= 4 && b1 <= 5 && taken(0) > 0 && foes[0].fx?.psn?.length >= 3 && taken(1) === 0 && zs && near(zs.x, foes[0].x, 0.01) && near(zs.z, foes[0].z, 0.01), 'Plague Swarm at f0: the swarm opens on it, four or five bites in 2.5 s, poison stacking with each; the one 3 m off untouched', `${b1} bites, ${foes[0].fx?.psn?.length} stacks, ${taken(0).toFixed(0)}; opened at ${zs?.x}, ${zs?.z} (f0 at ${foes[0].x.toFixed(2)}, ${foes[0].z.toFixed(2)})`);
-  foes[0].hp = 1; sim.damage(foes[0], 5, p, false, 'swarm'); const sw2 = run(30), moved = sw2.filter(e => e.e === 'zmove').length;
-  ok(foes[0].hp <= 0 && swarm()?.hunt === 'f1' && moved >= 3 && bites(sw2) >= 1 && taken(1) > 0 && near(d(swarm(), foes[1]), swarm().r * 0.5, 0.2), 'its prey dead, it flies to the one 3 m off (zmove events on the way) and feeds on it', `hunt ${swarm()?.hunt}, ${moved} moves, ${bites(sw2)} bites, ${swarm() ? d(swarm(), foes[1]).toFixed(2) : '-'} m off it`);
-  run(100); ok(!swarm(), 'gone after 8 s');
-  ok(gemFits('rot', 'swarm', 'poison', 'swarm') && !gemFits('multiply', 'swarm', 'poison', 'swarm') && !gemFits('shatter', 'swarm', 'poison', 'swarm'), 'a Rot gem fits it (its bites deal more by the poison on the enemy), no arrow gem, no other element\'s');
-  // Contagion Shot: three stacks, and the infection spreads while the enemy lives: every 1.5 s a stack to the nearest enemy within 5 m
-  reset(); place([0, 9], [2, 9], [0, 15], [-20, 20], [0, 1.5]); const cs = T.cast('contagion'), st = foes[0].fx?.psn?.length, inf = foes[0].fx?.infect;
-  ok(st === 3 && inf?.t > 4 && cs.ev.some(e => e.e === 'fx' && e.k === 'infect' && e.id === 'f0') && !foes[1].fx?.psn, 'Contagion Shot: three stacks of poison and the infection on the target, none on the one 2 m off yet', `${st} stacks, infect ${JSON.stringify(inf)}`);
-  const ce = run(20), sp1 = ce.find(e => e.e === 'spread'), top = Math.max(...(foes[0].fx?.psn || []).map(s => s.dps));
-  ok(sp1 && sp1.id === 'f0' && sp1.to === 'f1' && foes[1].fx?.psn?.length === 1 && near(foes[1].fx.psn[0].dps, top, 0.01) && taken(1) > 0, 'a second and a half on: its strongest stack jumps to the one 2 m off, as a fresh stack', `${JSON.stringify(sp1)}; f1 ${foes[1].fx?.psn?.length} stack(s) at ${foes[1].fx?.psn?.[0]?.dps.toFixed(1)} dps vs ${top.toFixed(1)}`);
-  run(30); ok(foes[1].fx?.psn?.length === 2 && !foes[2].fx?.psn, 'and again 1.5 s later; the one 6 m off never', `f1 ${foes[1].fx?.psn?.length}, f2 ${foes[2].fx?.psn?.length || 0}`);
+  reset();
+  place([0, 9], [2, 9], [0, 15], [-6, 9], [0, 2]);
+  const snare = () => {
+    sim.handle('p1', { t: 'cast', s: 'contagion', id: 'f0' });
+    return run(18).filter(event => event.e === 'snare');
+  };
+  const pins = snare();
+  const freshHit = taken(0);
+  ok(pins.length === 1 && pins[0].t === 2 && foes[0].fx?.stun > 0, 'Widow’s Snare pins the primary target');
+  ok(foes[0].fx?.psn?.length >= 2 && freshHit > 0, 'the arrow applies poison');
+  ok(!taken(1) && !taken(2) && !taken(4), 'the snare has no splash or piercing damage');
+  reset();
+  for (let index = 0; index < 6; index++) sim.poison(foes[0], p, 1, 5);
+  foes[0].fx.stunImm = 4;
+  ok(!snare().length && taken(0) > freshHit * 1.4, 'immune enemies take boosted damage without a pin');
+  reset();
+  foes[0].def.boss = true;
+  ok(snare()[0]?.t === 1, 'boss pin duration is halved');
+  foes[0].def.boss = false;
+
+  reset();
+  place([0, 9], [4, 9], [0, 15], [-6, 9], [0, 2]);
+  sim.handle('p1', { t: 'cast', s: 'swarm', x: p.x, z: p.z + 9 });
+  run(36);
+  ok(taken(0) > taken(1) && taken(1) > 0 && !taken(2), 'Venom Collapse rewards a centred shot');
+  ok(foes[0].fx?.psn?.length >= 3 && !sim.zones.length, 'three poisonous strikes without a roaming swarm');
+
+  reset();
+  const gas = { k: 'gas', x: p.x, z: p.z + 9, zone: p.zone, r: 3.5, mult: 1 };
+  sim.zonePulse(p, gas, {});
+  const opening = taken(0);
+  const stacks = foes[0].fx?.psn?.length;
+  sim.zonePulse(p, gas, {});
+  ok(opening > 0 && taken(0) === opening && !taken(1), 'Gas Arrow strikes once inside its radius');
+  ok(foes[0].fx?.psn?.length > stacks, 'further cloud pulses apply poison');
 }
 // ---- a dev server's test stock: Mira sells both sockets and every gem for DEV_PRICE gold; a real server sells none of it
 { const T = setup(); const { sim, p } = T; const M = VENDORS.find(v => v.id === 'herbalist'); p.zone = 'town'; p.x = M.x + 1; p.z = M.z; p.gold = 100;

@@ -8,6 +8,7 @@ import { lastingRewards } from '../../tools/quest-text.mjs';
 import { announceDeed, isWorthLogging } from './deed-notes.js';
 import { ACTIVE, P_RANK, rankName, ELEMENTS, pathName, pathCol } from '../../shared/skills.js';
 import { closeMark, lightningStyle, stormForks } from '../render/lightning-path.js';
+import { widowThreads } from '../render/poison-path.js';
 import { masteryFx } from './mastery-fx.js';
 import { FUSE } from '../../shared/gems.js';
 import { VENDORS, ZONES } from '../../shared/world.js';
@@ -184,6 +185,12 @@ export function handleEvent(e) {
       else if (e.k === 'rift') { if (!E.vfx) game.fx.cracks(at, r, 0xff6a1a); if (D) { E.erupt(at, r, true, 14); game.fx.fire.burst(at, r * 0.8); } else game.fx.boom(at, 0xff6a1a); game.snd.play('rubble', at, { gain: 0.7, rate: 0.9 }); game.snd.play('fire', at, { gain: 0.6, rate: 0.9 }); if (e.id === game.myId) { game.shake = Math.max(game.shake || 0, 0.35); game.kick = Math.max(game.kick || 0, 0.6); } }   // Molten Rift (its burning ground: the 'zone' event)
       else { const echo = e.k === 'echo'; if (D) E.erupt(at, r, false, echo ? 6 : 12, echo ? 'echo' : 'erupt'); else game.fx.shock(at, r, 0xc89a4a); if (!echo && !E.vfx) game.fx.cracks(at, r * 0.8, 0xffa040, 1.2); game.snd.play('rubble', at, { gain: echo ? 0.35 : 0.6, rate: echo ? 1.3 : 0.95 }); game.snd.play('thump', at, { gain: echo ? 0.25 : 0.5, rate: 0.9 }); if (e.id === game.myId) { game.shake = Math.max(game.shake || 0, echo ? 0.12 : 0.3); if (!echo) game.kick = Math.max(game.kick || 0, 0.7); } }   // Tremor's eruption and the aftershocks ('erupt'), Bedrock Roar's echo
     } break;
+    case 'snare':
+      if (game.DARK && v?.zone === game.myZone) {
+        widowThreads(game.fx, v, e.rank, e.t);
+        game.snd.play('poison', v, { rate: 0.82, gain: 0.75 });
+      }
+      break;
     case 'boom': { const at2 = new THREE.Vector3(e.x, 0, e.z);
       if (e.el === 'nova') { game.snd.play('freeze', e, { far: 45 }); game.snd.play('shatter', e, { far: 45, gain: 0.7 }); game.fx.shock(at2, e.r || 5, 0xa8dcff); game.fx.iceSpikes(at2, (e.r || 5) * 0.8, 16); game.fx.frost?.wave?.(at2, e.r || 5); break; }   // a frost nova or a crystal burst (the glacier's guardians)
       if (e.el === 'frost' && game.DARK) {

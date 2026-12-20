@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { M_RANK, P_RANK, rankTier } from '../../shared/skills.js';
 
 const TURN = 2 * Math.PI;
@@ -18,6 +19,50 @@ export function poisonStyle(rank = 1) {
     strength: 1 + tier * 0.22 + mastery * 0.38,
     count: 8 + tier * 4 + Math.round(mastery * 6)
   };
+}
+
+const webs = new Map();
+
+function threadGeometry(tier) {
+  if (webs.has(tier)) return webs.get(tier);
+  const points = [];
+  const strands = 4 + tier * 2;
+  for (let strand = 0; strand < strands; strand++) {
+    const angle = TURN * strand / strands;
+    points.push(Math.cos(angle) * 0.95, 0.04, Math.sin(angle) * 0.95);
+    points.push(Math.cos(angle + 1) * 0.34, 0.9, Math.sin(angle + 1) * 0.34);
+    for (let step = 0; step < 20; step++) {
+      for (const index of [step, step + 1]) {
+        const turn = angle + index * 0.18 * (strand % 2 ? 1 : -1);
+        points.push(Math.cos(turn) * 0.39, 0.1 + index * 0.041, Math.sin(turn) * 0.39);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  webs.set(tier, geometry);
+  return geometry;
+}
+
+export function widowThreads(fx, target, rank, duration) {
+  const style = poisonStyle(rank);
+  const material = new THREE.LineBasicMaterial({
+    color: new THREE.Color(...style.color.slice(0, 3)),
+    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+  });
+  const web = new THREE.LineSegments(threadGeometry(style.tier), material);
+  const root = target.c.root;
+  web.position.copy(root.position);
+  fx.earth._run(web, duration, progress => {
+    web.visible = root.visible && target.d.hp > 0 && !!root.parent;
+    if (!web.visible) return;
+    web.position.copy(root.position);
+    const tighten = Math.max(0, 1 - progress * 6) ** 2;
+    const width = 1 + tighten * 0.75;
+    web.scale.set(width, 1 - tighten * 0.9, width);
+    web.rotation.y = tighten * Math.PI + progress * 0.5;
+    material.opacity = Math.min(0.92, (1 - progress) * 7);
+  }, [material]);
 }
 
 export function venomTrail(fx, skill, rank, from, to) {

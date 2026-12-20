@@ -167,7 +167,8 @@ export class Sim {
           const reach = e.kind === 'player' ? (h.any ? 99 : e.S.range + 1.2) : 2.4;
           if (t && e.hp > 0 && t.zone === e.zone && dist(e, t) < reach && (e.kind !== 'player' || this.canHurt(e, t))) {
             if (h.arc) this.events.push({ e: 'arc', id: h.arc, to: t.id, ...(h.bolt && { b: 1 }), ...(h.el && { el: h.el }) });   // a Chain gem's leap: b: drawn as a bolt (lightning), else a streak in el's colour
-            this.damage(t, h.dmg, e, h.crit, h.src);
+            if (h.snare) this.snareHit(e, t, h);
+            else this.damage(t, h.dmg, e, h.crit, h.src);
             if (h.stun && t.hp > 0) { this.stun(t, h.stun, e); if (h.conc) for (const o of this.hitTargets(e, t.x, t.z, h.conc)) if (o !== t) this.stun(o, h.stun / 2, e); }   // the warrior's stuns (a Concussion gem spreads a Shield Bash's)
             if (h.sunder) this.sunder(t, h.sunder);   // a Sunder gem
             if (h.prime && e.kind === 'player') { this.strikeGems(e, t, h); this.quakeEcho(e, t, h); }   // the skill's Strike gems; Bedrock Roar's aftershock (combat.js)

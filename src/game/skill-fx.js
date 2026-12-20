@@ -238,7 +238,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
     case 'pierce': anim('power'); if (t) {
       const from = game.handPos(v).clone();
       const dir = game.headPos(t, 1.2).sub(from).setY(0).normalize();
-      const to = from.clone().addScaledVector(dir, FIRE ? (e.len ?? A.len) : A.len);
+      const to = from.clone().addScaledVector(dir, e.len ?? A.len);
       if (FIRE) {
         if (!near) break;
         game.fx.fire.charge(from, 0.22, 34);
@@ -254,6 +254,17 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         }, 290);
         back(to, 280 + from.distanceTo(to) / 30 * 1000);
         if (mine) game.shake = 0.35;
+        break;
+      }
+      if (poison) {
+        fly(to, true);
+        setTimeout(() => {
+          if (v.zone !== game.myZone) return;
+          game.fx.streak(from, to, col, true);
+          game.snd.play('poison', v, { rate: 1.25, gain: 0.65 });
+          if (e.twin) fly(to, false);
+        }, 220);
+        back(to, 220 + from.distanceTo(to) / 36 * 1000);
         break;
       }
       back(to, 220 + from.distanceTo(to) / 32 * 1000 + 60); setTimeout(() => { game.fx.arrow(from, to, true, col, el); game.fx.streak(from, to, col, A.big);
@@ -322,6 +333,27 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         }, { hailIndex: i, finisher: last, accent: frostAccent(e) });
       }, 140 + i * 90); break;
     case 'groundAoe': if (!at) break;
+      if (A.pulses) {
+        anim('power');
+        if (!near) break;
+        fly(at.clone().setY(0.3), true);
+        A.pulses.forEach((pulse, index) => {
+          const radius = (e.r ?? A.radius) * pulse.scale;
+          const delay = (e.flight ?? 0) + A.delay + index * A.gap;
+          setTimeout(() => {
+            if (v.zone !== game.myZone) return;
+            game.fx.shock(at, radius, col);
+            if (poison) {
+              venomSplash(game.fx, at.clone().setY(0.4), poison, true);
+              VFX()?.miasma(at, radius, 'small');
+            }
+            const last = index === A.pulses.length - 1;
+            game.snd.play(last ? 'thump' : 'poison', at, { rate: 1.2 - index * 0.2 });
+            if (last && mine) game.shake = Math.max(game.shake, 0.32);
+          }, delay * 1000);
+        });
+        break;
+      }
       if (A.hits > 1) { anim('rain');   // Toxic Rain (24 Nov 2026, the user: a nicer effect): the arrow shot at the sky, a sickly cloud gathering over the spot, and each wave of arrows drawn as the server announces it ('wave' events, events.js: fx.rainWave), so a Downpour gem's waves follow the enemy
         if (near) { const h = game.handPos(v).clone(); setTimeout(() => { if (v.zone === game.myZone) game.fx.arrow(h, h.clone().add(new THREE.Vector3(0.5, 9, 0.3)), true, col, el); }, 150); setTimeout(() => { if (v.zone === game.myZone) game.fx.toxicCloud(at); }, 380); }
         break; }

@@ -156,7 +156,7 @@ export class CombatPart {
     } else if (S.kind === 'fissure') {   // Fault Line (Earthbreaker, 6 Dec 2026): the slam lands after the windup and a crack runs out along the aim, hitting each enemy in its way as it gets there (36 m/s, pierceLine); a Long Fault gem runs it further
       ev.len = +(S.len * (1 + G.faultLen) * this.quakeK(p)).toFixed(1); this.pierceLine(p, t, ev.len, S.width, mult, s, (S.windup ?? 0.3) - 0.15);
     } else if (S.kind === 'pierce') {
-      if (s === 'phoenix') ev.len = S.len * G.area;
+      ev.len = S.len * G.area;
       this.pierceLine(p, t, S.len * G.area, S.width, mult, s, 0, from);   // passes through every enemy in a line towards the target
       if (returning) { const L = S.len * G.area, a = Math.atan2(t.x - from.x, t.z - from.z); this.returnFlight(p, from, { x: from.x + Math.sin(a) * L, z: from.z + Math.cos(a) * L }, mult * G.ret, s, 0.15 + L / 36); }   // a Return gem: back from the end of the line
       if (S.el === 'fire') { const D = p.dg && this.dungeons.get(p.dg), a = Math.atan2(t.x - from.x, t.z - from.z), sa = Math.sin(a), ca = Math.cos(a); if (D?.ob) for (const B of DUNGEONS[D.key].braziers) { const dx = B.x - p.x, dz = B.z - p.z, along = dx * sa + dz * ca; if (along > 0 && along < S.len && Math.abs(dx * ca - dz * sa) < S.width + 0.6) this.fireAt(p, B.x, B.z, 0); } }   // a burning arrow through a brazier lights it
@@ -198,7 +198,18 @@ export class CombatPart {
       if (G.aftershock) p.delayed = (p.delayed || []).concat([{ t: t0 + AFTERSHOCK.delay, x: p.x, z: p.z, r, mult: mult * G.aftershock, src: s, prime: 0, cast }]);   // an Aftershock gem: a second tremor over the same ground
     } else if (S.kind === 'groundAoe') {
       const hits = S.hits || 1, d0 = S.melee ? 0 : Math.hypot(pos.x - p.x, pos.z - p.z) / 30;   // (melee: the warrior's slams at a spot, no arrow's flight)
-      if (s === 'explode' || s === 'meteor') {
+      if (S.pulses) {
+        ev.r = S.radius * G.area;
+        ev.flight = d0;
+        p.delayed ||= [];
+        S.pulses.forEach((pulse, index) => {
+          p.delayed.push({
+            t: d0 + S.delay + index * S.gap,
+            x: pos.x, z: pos.z, r: ev.r * pulse.scale,
+            mult: mult * pulse.share, src: s, prime: index === 0, cast,
+          });
+        });
+      } else if (s === 'explode' || s === 'meteor') {
         ev.r = S.radius * G.area;
         ev.flight = d0;
       }
@@ -207,7 +218,7 @@ export class CombatPart {
         (p.delayed ||= []).push({ t: t1, x: pos.x, z: pos.z, r, mult, src: s, after, prime: 1, cast, fx: S.big ? 'maul' : 'rift', ...(S.stun && { stun: S.stun }) });
         if (S.shocks) for (let i = 0; i < S.shocks.n + G.cataclysm; i++) p.delayed.push({ t: t1 + (i + 1) * S.shocks.gap, x: pos.x, z: pos.z, r: r * 0.9, mult: mult * S.shocks.mult, src: s, prime: 0, cast, fx: 'erupt' });
         ev.r = +r.toFixed(1);
-      } else {
+      } else if (!S.pulses) {
       if (G.shower && S.big) {   // a Shower gem (Meteor Arrow): G.shower smaller meteors, the first on the spot, the rest on a ring round it, SHOWER.gap s apart; the ground burns under the first; ev.pts for the client
         const a0 = Math.random() * Math.PI * 2, pts = [];
         for (let i = 0; i < G.shower; i++) { const a = a0 + (i - 1) / (G.shower - 1) * Math.PI * 2, x = i ? pos.x + Math.sin(a) * SHOWER.ring : pos.x, z = i ? pos.z + Math.cos(a) * SHOWER.ring : pos.z; pts.push([+x.toFixed(2), +z.toFixed(2)]);
@@ -253,7 +264,14 @@ export class CombatPart {
       ev.to = [];
       for (let i = 0; i < S.arrows + G.proj; i++) { const e = pool[i % pool.length], m = i >= S.arrows ? mult * G.twin : mult; ev.to.push(e.id); if (lined) this.pierceLine(p, e, dist(p, e) + G.len, PIERCE_W, m, s, i * 0.09, p, G.pierceRest || 1); else p.hitQ.push({ t: dist(p, e) / 32 + i * 0.09, tid: e.id, ...this.rollHit(p, m), any: true, src: s, splash: S.splash }); }   // splash: on those next to it (sim.js); a Multiply gem's extra hailstone for its share; a Pierce gem: each a line on through its enemy (no splash)
     }
-    // this cast's own hits (not a leap's): marked for the Strike gems (sim.js calls strikeGems when one lands), with the cast's number
+    if (S.snare) {
+      for (let index = q0; index < p.hitQ.length; index++) {
+        const hit = p.hitQ[index];
+        if (hit.src !== s || hit.tid !== t.id || hit.ret) continue;
+        hit.snare = true;
+        break;
+      }
+    }
     for (let i = q0; i < p.hitQ.length; i++) { const h = p.hitQ[i]; if (h.src === s && !h.arc && !h.ret) { h.prime = 1; h.cast = cast; h.mult ??= mult; } }   // (not a Return gem's second strikes)
     // a Multiply gem's extra arrow on a single shot, a cone or a line: 0.12 s behind the first, for its share of the hit (a Pierce
     // gem's or a piercing skill's second arrow flies the same line); on Forked Volley and Hail Barrage it is one more of theirs (above)
@@ -324,6 +342,18 @@ export class CombatPart {
     if (p.S.leg?.pilgrim) p.pilgrimT = 2.9;   // the Grey Pilgrim: the next hit within 2.5 s of the roll's end
   }
 
+
+  snareHit(archer, target, hit) {
+    const effect = ACTIVE[hit.src].snare;
+    const stacks = Math.min(effect.cap, target.fx?.psn?.length || 0);
+    const damage = hit.dmg * (1 + stacks * effect.perStack);
+    const before = target.hp;
+    this.damage(target, damage, archer, hit.crit, hit.src);
+    if (target.hp >= before || target.hp <= 0) return;
+    const duration = this.stun(target, effect.duration, archer, true);
+    if (!duration) return;
+    this.events.push({ e: 'snare', id: target.id, t: duration, rank: archer.skills[hit.src] });
+  }
 
   // `src` is what dealt the hit: a skill id, 'atk' for a basic attack, 'chain' for a lightning
   // chain, or 'dot:<element>' for burning and poison (which can't be dodged and ignore armour)
@@ -557,7 +587,7 @@ export class CombatPart {
       const z = this.zones[i]; if (z.k !== 'gas' || !z.on || z.zone !== t.zone || Math.hypot(t.x - z.x, t.z - z.z) > z.r) continue;
       const owner = this.ents.get(z.owner) || p; this.zones.splice(i, 1);
       this.events.push({ e: 'zoneend', zid: z.id }, { e: 'boom', x: +z.x.toFixed(2), z: +z.z.toFixed(2), el: 'gas' });
-      for (const o of this.hitTargets(owner, z.x, z.z, z.r)) if (o.zone === z.zone) { const h = this.rollHit(owner, 1.5); this.damage(o, h.dmg, owner, h.crit, 'chain'); }
+      for (const o of this.hitTargets(owner, z.x, z.z, z.r)) if (o.zone === z.zone) { const h = this.rollHit(owner, 2); this.damage(o, h.dmg, owner, h.crit, 'chain'); }
     }
   }
   // Phoenix Arrow's marked enemies explode; a Contagion Shot target spreads its poison
@@ -670,7 +700,18 @@ export class CombatPart {
       if (best) { this.events.push({ e: 'arc', x: +z.x.toFixed(2), z: +z.z.toFixed(2), to: best.id }); const h = this.rollHit(p, z.mult); this.damage(best, h.dmg, p, h.crit, z.s); }
       this.tether(p, z); return;
     }
-    if (z.k === 'gas') { const avg = (p.S.dmgMin + p.S.dmgMax) / 2; for (const o of inside) this.poison(o, p, avg * z.mult, TALENT.poison.dur); return; }
+    if (z.k === 'gas') {
+      const average = (p.S.dmgMin + p.S.dmgMax) / 2;
+      for (const enemy of inside) {
+        if (!z.opened) {
+          const hit = this.rollHit(p, z.mult);
+          this.damage(enemy, hit.dmg, p, hit.crit, 'gas');
+        }
+        if (enemy.hp > 0) this.poison(enemy, p, average * z.mult, TALENT.poison.dur);
+      }
+      z.opened = true;
+      return;
+    }
     if (z.k === 'swarm') { const t = this.ents.get(z.hunt); if (t && t.hp > 0 && t.zone === z.zone && Math.hypot(t.x - z.x, t.z - z.z) <= z.r + 0.5) { const h = this.rollHit(p, z.mult); this.damage(t, h.dmg, p, h.crit, z.s); this.events.push({ e: 'bite', zid: z.id, id: t.id }); } return; }   // Plague Swarm bites its prey (the skill's poison comes with the hit)
     if (z.k === 'ballista') {   // a Ballista gem's turret (shared/gems.js): fires the skill it was planted with at the nearest enemy, from its own spot, for its share of the hit (fire: o.from, o.mult)
       let best = null, bd = 1e9; for (const o of inside) { const d = Math.hypot(o.x - z.x, o.z - z.z); if (d < bd) { bd = d; best = o; } }
@@ -769,6 +810,7 @@ export class CombatPart {
     if (f.stunImm > 0 || t.def?.still) return;
     f.stun = Math.max(f.stun || 0, dur); f.stunImm = dur + imm; t.path = []; t.atkCd = Math.max(t.atkCd || 0, dur);
     if (!quiet) this.events.push({ e: 'fx', id: t.id, k: 'stun' });
+    return dur;
   }
   sunder(t, k) { if (t.hp <= 0 || t.kind === 'player') return; const f = t.fx ||= {}; f.sunder = { t: SUNDER.dur, k: Math.max(k, f.sunder?.k || 0) }; }   // a Sunder gem: armour cracked by a share k for SUNDER.dur s
   // Shield Charge's arrival (sim.js, the leap's end): the target takes the hit and the stun; everything within CHARGE_W m of the run takes L.share of it (a Trample gem: stunned L.stunAll s too)

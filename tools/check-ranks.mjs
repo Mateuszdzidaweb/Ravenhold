@@ -60,7 +60,11 @@ for (const skill of [...frostPath, ...firePath, ...poisonPath, ...lightningPath]
       const waves = player.delayed.slice(-ACTIVE.rain.hits);
       ok(waves.length === 3 && waves.every(wave => wave.rank === rank), 'Toxic Rain waves ' + rankName(rank));
     }
-    if (skill === 'gas' || skill === 'swarm' || skill === 'rod' || skill === 'orb') {
+    if (skill === 'swarm') {
+      const blasts = player.delayed.slice(-3);
+      ok(blasts.length === 3 && blasts[0].r > blasts[1].r && blasts[1].r > blasts[2].r, 'contracting poison');
+    }
+    if (skill === 'gas' || skill === 'rod' || skill === 'orb') {
       const zone = sim.zones.at(-1);
       ok(zone?.rank === rank && zone.r === ACTIVE[skill].zone.r, skill + ' zone ' + rankName(rank));
     }

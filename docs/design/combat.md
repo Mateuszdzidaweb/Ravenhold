@@ -1,5 +1,11 @@
 # Ravenhold design: Gameplay and combat
 
+## Archer poison finishers
+
+- Widow’s Snare pins one enemy for two seconds using normal stun resistance. It slows players instead. Each prior poison stack adds 12% damage (maximum five), then the shot applies two stacks. The contagion key preserves saved ranks.
+- Venom Collapse replaces swarm with three blasts spaced 0.45 s apart. The 5, 3.75 and 2.5 m radii deal 25%, 30% and 45% of total damage.
+- Gas Arrow deals a direct opening hit. Each pulse adds poison at 0.75 + 0.07 per extra rank before global scaling. Fire detonation uses a 2× weapon roll.
+
 The core loop, controls, classes, attributes, active skills, the passive tree and resistances. Part of the design document, split by system on 17 Nov 2026; the index, known issues and roadmap are in [DESIGN.md](../../DESIGN.md). Section numbers are the old document's, so references like "DESIGN.md 3.3" still find their place.
 
 ## 4. Gameplay
