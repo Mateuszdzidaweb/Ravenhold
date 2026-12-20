@@ -6,6 +6,7 @@
 // stash), items.js (bag, vendors, forge, stones, potions), combat.js (skills, damage, statuses) and quests.js. Their
 // methods are copied onto Sim.prototype below, so `this.damage(...)` and the rest work everywhere as before.
 import { CHEST_RULES } from './chests.js';
+import { fightInReach, pursue } from './sim/enemy-tactics.js';
 import { DUNGEONS, baseZone, dungeonOf } from './dungeon.js';
 import { MATS, STONES, beltCap, itemName } from './items.js';
 import { cellCenter, findPath, nearestFree, toCell, walkable } from './path.js';
@@ -356,18 +357,20 @@ export class Sim {
       // (15 Dec 2026, a playtest: a kiting archer dragged Warlord Brannoc past 24 m again and again, so he healed to full and was never killed)
       // in the wilds a creature still being hit (in the last 5 s) keeps fighting up to 60 m from home; left alone, it goes back from 24 m as before
       const far = dist(e, e.home), leash = e.dg ? far > 60 : far > 60 || (far > 24 && this.time - (e.lastHurt ?? -99) > 5);
-      if (!t || t.hp <= 0 || t.zone !== e.zone || leash) { e.aggro = null; e.returning = true; this.pathTo(e, e.home.x, e.home.z); }
-      else if (dist(e, t) <= (d.reach || 1.6)) {
-        e.path = []; e.rot = Math.atan2(t.x - e.x, t.z - e.z); acting = true;
-        if (e.atkCd <= 0) { e.atkCd = d.atkRate * FIGHT.swing * (e.atkMul || (d.boss && e.hp < e.maxHp * 0.25 ? 0.7 : 1)); /* a boss below a quarter of its life: enraged */
-          const hit = rnd(d.dmg[0], d.dmg[1]) * e.dmgMul; e.swungAt = this.time;
-          if (d.boss && (e.combo = (e.combo || 0) + 1) % 3 === 0) {   // the boss: every third blow is a two-swipe maul (a second, lighter swipe 0.5 s later)
-            this.events.push({ e: 'swing', id: e.id, big: 1, c: 0.5 }); e.hitQ.push({ t: d.hit || 0.32, tid: t.id, dmg: hit }, { t: (d.hit || 0.32) + 0.5, tid: t.id, dmg: hit * 0.7 }); e.atkCd += 0.5;
-          } else { this.events.push(d.boss ? { e: 'swing', id: e.id, big: 1 } : { e: 'swing', id: e.id }); e.hitQ.push({ t: d.hit || 0.32, tid: t.id, dmg: hit }); } }
+      if (!t || t.hp <= 0 || t.zone !== e.zone || leash) {
+        e.aggro = null;
+        e.tactics = null;
+        e.returning = true;
+        this.pathTo(e, e.home.x, e.home.z);
       } else {
-        e.repathT = (e.repathT || 0) - dt;
-        if (e.repathT <= 0 || !e.path.length) { this.pathTo(e, t.x, t.z); e.repathT = 0.4; }
-        moving = this.stepPath(e, d.speed * FIGHT.speed * (1 - slow) * (e.rageT > 0 ? e.rageSpd : 1), dt);
+        const speed = d.speed * FIGHT.speed * (1 - slow) * (e.rageT > 0 ? e.rageSpd : 1);
+        if (dist(e, t) <= (d.reach || 1.6)) {
+          moving = fightInReach(this, e, t, dt * speed);
+          acting = true;
+        } else {
+          pursue(this, e, t, dt);
+          moving = this.stepPath(e, speed, dt);
+        }
       }
     } else if (e.returning) {
       if (this.time - (e.lastHurt ?? -99) > 5) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.25 * dt);   // (15 Dec 2026) no healing while still being shot at (a kiter past the 60 m cap)

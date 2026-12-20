@@ -5,25 +5,23 @@
 // Part of the Sim (shared/sim.js): these methods are copied onto Sim.prototype, so `this` is the Sim.
 import { walkable } from '../path.js';
 import { ENEMY_SKILL, dist, rnd } from './common.js';
+import { chooseSkill } from './enemy-tactics.js';
 
 const r2 = v => +v.toFixed(2);
 const GAP = 2.5;   // seconds between one creature's casts, whichever skills they are (13 Dec 2026: two or three skills each)
 export class EnemySkillsPart {
-  // called from tickEnemy while it fights t; true = it is casting (nothing else this tick). Each skill keeps its own cooldown;
-  // of those ready and in range, one is picked at random (a rage first, the moment it's due)
+  // Keep a committed cast locked to the shape the player saw.
   tickSkill(e, dt, t) {
     const L = ENEMY_SKILL[e.kind], B = e.sk ||= { cd: L.map(K => K.cd ? rnd(2, K.cd[0]) : 0), cast: null, gap: 0, raged: false };
     if (!Array.isArray(B.cd)) { B.cd = L.map(() => B.cd); B.gap ||= 0; }   // (tests and the dev `pack` command hold them off with one number)
     for (let i = 0; i < B.cd.length; i++) B.cd[i] -= dt; B.gap -= dt;
     if (B.cast) return this.skillCast(e, B.cast.K, B.cast, dt);
     if (B.gap > 0 || !t || t.hp <= 0 || t.zone !== e.zone || this.time - (e.swungAt ?? -9) < 0.6) return false;
-    const d = dist(e, t), busy = (t.eskT || 0) > this.time; let pick = -1, n = 0;
-    for (let i = 0; i < L.length; i++) { const K = L[i]; if (K.sh === 'passive') continue;
-      if (K.sh === 'rage') { if (!B.raged && e.hp <= e.maxHp * K.below) { pick = i; break; } continue; }
-      if (B.cd[i] > 0 || d > K.range || d < (K.min || 0)) continue;
-      if (busy && K.sh !== 'howl' && K.sh !== 'back') continue;   // someone else is already casting at them
-      if (Math.random() * ++n < 1) pick = i; }
+    const d = dist(e, t);
+    const busy = (t.eskT || 0) > this.time;
+    const pick = chooseSkill(e, L, d, busy);
     if (pick < 0) return false;
+    B.lastSkill = pick;
     const K = L[pick], a = K.sh === 'back' ? Math.atan2(e.x - t.x, e.z - t.z) : Math.atan2(t.x - e.x, t.z - e.z); e.rot = K.sh === 'back' ? a + Math.PI : a; e.path = [];
     if (K.sh === 'rage') B.raged = true; else B.cd[pick] = rnd(K.cd[0], K.cd[1]) * (e.def.elite ? 0.8 : 1);
     B.gap = K.sh === 'back' ? 0.8 : GAP;

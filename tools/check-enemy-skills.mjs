@@ -5,6 +5,9 @@
 // player can't roll or walk, and a player's own stun (PvP) still only chills.
 import { Sim, TICK } from '../shared/sim.js';
 import { ENEMY_SKILL, PLAYER_CC } from '../shared/sim/common.js';
+import { chooseSkill, pursue } from '../shared/sim/enemy-tactics.js';
+import { createCombatMotion } from '../src/render/enemy-motion.js';
+import { impact, iceTargets, windUp } from '../shared/sim/boss-tactics.js';
 
 let bad = 0;
 const ok = (c, what, more = '') => { console.log(`${c ? 'ok  ' : 'FAIL'} ${what}${more ? '  (' + more + ')' : ''}`); if (!c) bad++; };
@@ -70,4 +73,115 @@ for (const [kind, KL] of Object.entries(ENEMY_SKILL)) for (const [j, K] of KL.en
   let both = 0; for (let i = 0; i < 3 / TICK; i++) { sim.tick(TICK); sim.events.length = 0; p.hp = p.maxHp; if (e.sk?.cast && e2.sk?.cast) both++; }
   ok(both === 0, 'two creatures never cast at the same player at once');
 }
+{
+  const { sim, e: wolf, p: player } = fresh('wolf', 4);
+  player.nextLane = 0;
+  const lanes = new Set();
+  for (let index = 0; index < 3; index++) {
+    const packmate = sim.spawnEnemy(wolf.spawn);
+    pursue(sim, packmate, player, TICK);
+    lanes.add(packmate.tactics.lane);
+  }
+  ok(lanes.size === 3, 'three attackers take different approach lanes');
+
+  pursue(sim, wolf, player, TICK);
+  wolf.tactics.lane = 0;
+  sim.time += 0.5;
+  player.x += 1;
+  pursue(sim, wolf, player, 0.5);
+  const destination = wolf.path.at(-1);
+  ok(destination.x > player.x && destination.x < player.x + 1.1, 'short lead on a moving target');
+  sim.resetEnemy(wolf);
+  ok(!wolf.tactics, 'respawn clears the pursuit plan');
+}
+
+{
+  const { sim, e: bandit, p: player } = fresh('bandit', 1.3);
+  bandit.sk.cd.fill(99);
+  sim.tickEnemy(bandit, TICK);
+  const swing = sim.events.find(event => event.e === 'swing' && event.id === bandit.id);
+  ok(swing?.contact === bandit.hitQ[0]?.t, 'animation uses the server contact time');
+  bandit.tactics.stepUntil = sim.time + 1;
+  const initial = bandit.x;
+  sim.tickEnemy(bandit, TICK);
+  ok(bandit.x === initial, 'no sidestep before the strike lands');
+  bandit.hitQ.length = 0;
+  sim.tickEnemy(bandit, TICK);
+  const distance = Math.hypot(bandit.x - player.x, bandit.z - player.z);
+  ok(bandit.x !== initial && Math.abs(distance - 1.3) < 0.001, 'melee recovery circles within reach');
+}
+
+{
+  const { sim, e: archer, p: player } = fresh('skeleton_archer', 8);
+  archer.sk.cd.fill(99);
+  archer.swungAt = sim.time;
+  archer.atkCd = 1;
+  archer.bs = { lastShot: sim.time, stepUntil: sim.time + 0.5, side: 1 };
+  const initial = archer.x;
+  sim.tickEnemy(archer, TICK);
+  ok(archer.x !== initial && !archer.bs.aim, 'archer can change shooting angle during recovery');
+  archer.atkCd = 0;
+  sim.tickEnemy(archer, TICK);
+  const position = archer.x;
+  sim.tickEnemy(archer, TICK);
+  ok(archer.bs.aim && archer.x === position, 'archer plants feet to aim');
+  player.hp = 0;
+  sim.tickEnemy(archer, TICK);
+  ok(!archer.aggro && !archer.bs, 'dead target clears ranged intent');
+}
+
+{
+  const skills = [{ sh: 'cone', range: 3 }, { sh: 'back', range: 3 }];
+  const enemy = { sk: { cd: [0, 0] }, def: {}, hp: 10, maxHp: 100 };
+  ok(chooseSkill(enemy, skills, 1, true) === 1, 'only retreat is allowed during another warning');
+  enemy.sk.cd[1] = 4;
+  ok(chooseSkill(enemy, skills, 1, true) === -1, 'recovery respects cooldowns');
+  ok(chooseSkill(enemy, skills, 5, false) === -1, 'no casts outside reach');
+}
+
+{
+  const motion = createCombatMotion();
+  const body = { position: { y: 0 }, rotation: { x: 0, y: 0, z: 0 } };
+  motion.begin({ sh: 'lunge', leap: true, t: 0.6 });
+  motion.update(body, 1.5, 0.4, true);
+  ok(body.position.y < 0, 'leap gathers low during its warning');
+  body.position.y = 0;
+  motion.update(body, 1.5, 0.37, true);
+  ok(body.position.y > 0, 'leap lifts the model after commitment');
+  motion.clear();
+  body.position.y = 0;
+  motion.update(body, 1.5, TICK, true);
+  ok(body.position.y === 0, 'interruption clears the pose');
+}
+
+{
+  const sim = new Sim();
+  const boss = sim.spawnEnemy({ kind: 'hollow_king', x: 134, z: -70, lvl: [10, 10] });
+  boss.bs = {};
+  windUp(sim, boss, AT, 'slam', 3.4, 1.1);
+  const warning = sim.events.at(-1);
+  const cast = boss.bs.cast;
+  ok(warning.at[0][0] === AT.x && warning.r === cast.r && warning.t === cast.t, 'slam locks its warning');
+  const player = { ...AT, zone: boss.zone, hp: 100, id: 'inside' };
+  sim.targets = [player, { ...player, x: AT.x + 5, id: 'outside' }];
+  const hits = [];
+  sim.damage = victim => hits.push(victim.id);
+  cast.at.push([AT.x + 1, AT.z]);
+  impact(sim, boss, cast, 1.7);
+  ok(hits.join() === 'inside' && !boss.bs.cast, 'overlapping slams hit once and spare players outside');
+  for (let trial = 0; trial < 20; trial++) {
+    const points = iceTargets(boss, AT, 1.7);
+    const safe = points.every(([x, z], index) => points.slice(index + 1).every(
+      ([otherX, otherZ]) => Math.hypot(x - otherX, z - otherZ) > 3.4));
+    if (!safe) throw new Error('Overlapping icicles');
+  }
+  for (const move of ['slam', 'charge', 'sweep', 'nova', 'candles', 'summon']) {
+    const motion = createCombatMotion();
+    const model = { position: { y: 0 }, rotation: { x: 0, y: 0, z: 0 } };
+    motion.begin({ e: move, t: 1 });
+    motion.update(model, 2, 0.5, false);
+    ok(Math.abs(model.position.y) + Math.abs(model.rotation.y) > 0, move + ' has a windup');
+  }
+}
+
 console.log(bad ? `\n${bad} FAILED` : '\nall ok'); process.exit(bad ? 1 : 0);

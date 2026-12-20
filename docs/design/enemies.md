@@ -1,8 +1,19 @@
 # Ravenhold design: Enemies
 
+Bosses vary their swipe timing and lead side. The Candlewarden alternates sideways and angled candle formations. Overlapping candles only burn a player once per cast.
+
 Creatures, levels, packs, balance, models, and the Rift Stones. Part of the design document, split by system on 17 Nov 2026; the index, known issues and roadmap are in [DESIGN.md](../../DESIGN.md). Section numbers are the old document's, so references like "DESIGN.md 3.3" still find their place.
 
 ### 4.7 Enemies
+
+While chasing a player, ordinary melee enemies share centre and flank approaches, briefly leading
+recent movement on open ground. When a route is blocked they use normal pathfinding. Some circle
+during recovery, never before their queued blow lands. Bone Archers and Rime Casters can move
+laterally between shots and try angled retreats when crowded. Their feet stay planted while aiming.
+
+Ready skills favour the current distance, retreats at low life and alternatives to the last cast.
+Existing warnings, cooldowns, crowd control, boss scripts and damage still apply. Dark fantasy models
+layer twists, crouches, recoil and leap motion over their clips, without moving collision shapes.
 **The first map's enemies are wolves and bears** (decided November 2026). Bandits and other humans move to later maps; their stats stay in `shared/sim.js`.
 
 **Fixed zone levels** (14 Dec 2026, the user: "maybe we should not scale the enemies to player level", after asking how a level 10 and a level 20 in a party would fight the same creature). Until then every wild creature scaled to the player (13 Nov 2026, "so the player can gain xp all the time").

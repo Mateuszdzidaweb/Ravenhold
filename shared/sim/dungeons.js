@@ -2,6 +2,8 @@
 // Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
 // and they call each other and the rest of it as before.
 import { CAVE, DUNGEONS, baseZone, dungeonOf } from '../dungeon.js';
+import { windUp, impact, iceTargets, candleTargets, chargeEnd } from './boss-tactics.js';
+import { repositionCaster } from './enemy-tactics.js';
 import { GATE_HINT, gateCovers } from '../glacier.js';
 import { LEGENDARIES, STONE_DROP, dropLevel, genItem, genPotion, greyMf, greyMul, stoneDrops } from '../items.js';
 import { gemDrops } from '../gems.js';
@@ -263,7 +265,12 @@ export class DungeonsPart {
   // a hit on every player in a circle; `done` keeps one hit per player per cast
   areaHit(e, x, z, r, mul, done, after) {
     for (const p of this.targets) if (p.zone === e.zone && p.hp > 0 && !(done && done.has(p.id)) && Math.hypot(p.x - x, p.z - z) <= r) {
-      done?.add(p.id); const rolled = !!p.roll; this.damage(p, rnd(e.def.dmg[0], e.def.dmg[1]) * e.dmgMul * mul, e); if (!rolled && p.hp > 0) after?.(p); }
+      done?.add(p.id);
+      const rolled = !!p.roll;
+      const damage = rnd(e.def.dmg[0], e.def.dmg[1]) * e.dmgMul * mul;
+      this.damage(p, damage, e);
+      if (!rolled && p.hp > 0) after?.(p, damage);
+    }
   }
   // the Crystal Matron: shielded while any of her pillars stands (shoot them: they have their own life); grows one back
   // every 30 s while she fights; and every few seconds a burst of crystal round herself (a red circle: step out)
@@ -277,11 +284,13 @@ export class DungeonsPart {
       if (i >= 0) { const P = e.pillarSpots[i]; e.pillars[i] = this.growPillar(e, P); e.shield = true; this.events.push({ e: 'regrow', id: e.id, x: P.x, z: P.z }); } }
     const C = B.cast;
     if (C) { C.t -= dt; e.path = []; e.state = 'fight';
-      if (C.t <= 0) { this.areaHit(e, C.x, C.z, C.r, 1.4); this.events.push({ e: 'boom', x: +C.x.toFixed(2), z: +C.z.toFixed(2), el: 'nova', r: C.r }); B.cast = null; }
+      if (C.t <= 0) impact(this, e, C, 1.4);
       return true; }
     if (this.time - (e.swungAt ?? -9) < 0.8) return false;
-    if (B.burstCd <= 0 && dist(e, t) < 4) { B.burstCd = rnd(7, 9); B.cast = { t: 1.3, x: e.x, z: e.z, r: 3.6 };
-      this.events.push({ e: 'tele', id: e.id, x: +e.x.toFixed(2), z: +e.z.toFixed(2), r: 3.6, t: 1.3 }); return true; }
+    if (B.burstCd <= 0 && dist(e, t) < 4) {
+      B.burstCd = rnd(7, 9);
+      return windUp(this, e, t, 'nova', 3.6, 1.3);
+    }
     return false;
   }
   // the Bridge Warden: a heavy slam where you stand (a red circle), and whoever it catches is thrown back a few metres:
@@ -291,11 +300,16 @@ export class DungeonsPart {
     if (!t || t.hp <= 0 || t.zone !== e.zone) { B.cast = null; return false; }
     const C = B.cast;
     if (C) { C.t -= dt; e.path = []; e.state = 'fight';
-      if (C.t <= 0) { this.areaHit(e, C.x, C.z, C.r, 1.5, null, p => { this.knockBack(p, e.x, e.z, 4.5); this.freeze(p, 1, e); });   /* (10 Dec 2026: and frozen where you land) */ this.events.push({ e: 'boom', x: +C.x.toFixed(2), z: +C.z.toFixed(2), el: 'slam' }); B.cast = null; }
+      if (C.t <= 0) impact(this, e, C, 1.5, player => {
+        this.knockBack(player, e.x, e.z, 4.5);
+        this.freeze(player, 1, e);
+      });
       return true; }
     if (this.time - (e.swungAt ?? -9) < 0.8) return false;
-    if (B.slamCd <= 0 && dist(e, t) < 6) { B.slamCd = rnd(5.5, 7.5); B.cast = { t: 1.2, x: t.x, z: t.z, r: 3.0 }; e.rot = Math.atan2(t.x - e.x, t.z - e.z);
-      this.events.push({ e: 'tele', id: e.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), r: 3.0, t: 1.2 }); return true; }
+    if (B.slamCd <= 0 && dist(e, t) < 6) {
+      B.slamCd = rnd(5.5, 7.5);
+      return windUp(this, e, t, 'slam', 3, 1.2);
+    }
     return false;
   }
   // the Pale Herald: a slow frost nova round herself (2 s to walk out of the red circle; caught, you're hurt and chilled),
@@ -305,7 +319,10 @@ export class DungeonsPart {
     if (!t || t.hp <= 0 || t.zone !== e.zone) { B.cast = null; return false; }
     const C = B.cast;
     if (C) { C.t -= dt; e.path = []; e.state = 'fight';
-      if (C.t <= 0) { if (C.k === 'nova') { this.areaHit(e, C.x, C.z, C.r, 1.3, null, p => this.chill(p, 0.6, 3)); this.events.push({ e: 'boom', x: +C.x.toFixed(2), z: +C.z.toFixed(2), el: 'nova', r: C.r }); } B.cast = null; }
+      if (C.t <= 0) {
+        if (C.k === 'nova') impact(this, e, C, 1.3, player => this.chill(player, 0.6, 3));
+        else B.cast = null;
+      }
       return true; }
     if (!B.called && e.hp < e.maxHp * 0.5) {
       B.called = true; const L = Math.max(1, e.level - 1);
@@ -313,8 +330,10 @@ export class DungeonsPart {
         const c = this.spawnEnemy({ kind: 'pale_cultist', x: at.x, z: at.z, lvl: [L, L], pack: 'call~' + e.dg }, e.zone, e.dg); c.minion = true; c.aggro = t.id; this.events.push({ e: 'aggro', id: c.id }); }
       B.cast = { k: 'roar', t: 1.0 }; this.events.push({ e: 'summon', id: e.id }); return true; }
     if (this.time - (e.swungAt ?? -9) < 0.8) return false;
-    if (B.novaCd <= 0 && dist(e, t) < 7) { B.novaCd = rnd(9, 12); B.cast = { k: 'nova', t: 2.0, x: e.x, z: e.z, r: 6 };
-      this.events.push({ e: 'tele', id: e.id, x: +e.x.toFixed(2), z: +e.z.toFixed(2), r: 6, t: 2.0 }); return true; }
+    if (B.novaCd <= 0 && dist(e, t) < 7) {
+      B.novaCd = rnd(9, 12);
+      return windUp(this, e, t, 'nova', 6, 2);
+    }
     return false;
   }
   // the Rime Caster (see RIME): keeps its distance, aims along a red line, throws an ice shard you can step aside from;
@@ -330,13 +349,42 @@ export class DungeonsPart {
       if (e.def.arrow) { const fl = Math.min(ARROW.LEAD, d / ARROW.SPEED), vv = Math.hypot(B.vx || 0, B.vz || 0) > 12 ? 0 : 1;   // (a blink or a portal isn't a step)
         B.aim.tx = t.x + (B.vx || 0) * fl * vv; B.aim.tz = t.z + (B.vz || 0) * fl * vv; }
       e.rot = Math.atan2(B.aim.tx - e.x, B.aim.tz - e.z); if (B.aim.t <= 0) { this.throwShard(e, B.aim.tx, B.aim.tz); B.aim = null; } return true; }
-    if (d < K.BACK) {   // too close: back off
-      if (!e.path.length) { const a = Math.atan2(e.x - t.x, e.z - t.z); for (const turn of [0, 0.7, -0.7, 1.4, -1.4]) { const x = e.x + Math.sin(a + turn) * 4, z = e.z + Math.cos(a + turn) * 4; if (walkable(g, x, z)) { this.pathTo(e, x, z); break; } } }
-      e.state = this.stepPath(e, speed, dt) ? 'run' : 'fight'; return true; }
-    if (d > K.RANGE - 1.5 || !lineOfSight(g, e.x, e.z, t.x, t.z)) {   // out of reach or out of sight: close in
-      if ((B.repathT -= dt) <= 0 || !e.path.length) { B.repathT = 0.6; this.pathTo(e, t.x, t.z); }
-      e.state = this.stepPath(e, speed, dt) ? 'run' : 'fight'; return true; }
-    e.path = []; e.state = 'fight'; e.rot = Math.atan2(t.x - e.x, t.z - e.z);
+    if (d < K.BACK) {
+      if (!B.retreating || !e.path.length) {
+        B.retreating = true;
+        e.path.length = 0;
+        const angle = Math.atan2(e.x - t.x, e.z - t.z);
+        const side = Math.random() < 0.5 ? 1 : -1;
+        for (const turn of [0.42, -0.42, 0, 0.95, -0.95, 1.4, -1.4]) {
+          const x = e.x + Math.sin(angle + side * turn) * 4;
+          const z = e.z + Math.cos(angle + side * turn) * 4;
+          if (!lineOfSight(g, e.x, e.z, x, z)) continue;
+          this.pathTo(e, x, z);
+          if (e.path.length) break;
+        }
+      }
+      if (this.stepPath(e, speed, dt)) {
+        e.state = 'run';
+        return true;
+      }
+    }
+    if (B.retreating) {
+      B.retreating = false;
+      e.path.length = 0;
+    }
+    if (d > K.RANGE - 1.5 || !lineOfSight(g, e.x, e.z, t.x, t.z)) {
+      B.repathT -= dt;
+      if (B.repathT <= 0 || !e.path.length) {
+        B.repathT = 0.6;
+        this.pathTo(e, t.x, t.z);
+      }
+      e.state = this.stepPath(e, speed, dt) ? 'run' : 'fight';
+      return true;
+    }
+    e.path.length = 0;
+    if (repositionCaster(this, e, t, speed * dt)) return true;
+    e.state = 'fight';
+    e.rot = Math.atan2(t.x - e.x, t.z - e.z);
     if (e.atkCd <= 0) { e.atkCd = e.def.atkRate; e.swungAt = this.time; B.aim = { t: K.AIM, tx: t.x, tz: t.z };
       this.events.push({ e: 'aim', ...(e.def.arrow && { a: 1 }), id: e.id, x: +e.x.toFixed(2), z: +e.z.toFixed(2), tx: +t.x.toFixed(2), tz: +t.z.toFixed(2), t: K.AIM }); }
     return true;
@@ -379,18 +427,22 @@ export class DungeonsPart {
     }
     const C = B.cast;
     if (C) { C.t -= dt; e.path = []; e.state = 'fight';
-      if (C.t <= 0) { if (C.k === 'slam') { this.areaHit(e, C.x, C.z, C.r, 1.7, null, p => this.freeze(p, 1, e)); this.events.push({ e: 'boom', x: +C.x.toFixed(2), z: +C.z.toFixed(2), el: 'slam' }); } B.cast = null; }
+      if (C.t <= 0) {
+        if (C.k === 'slam') impact(this, e, C, 1.7, player => this.freeze(player, 1, e));
+        else B.cast = null;
+      }
       return true; }
     if (B.iceCd <= 0) {   // icicles: 3-5 red circles round you (one where you stand); he doesn't stop for it
-      B.iceCd = ph === 1 ? rnd(6, 8) : rnd(9, 12); const n = 3 + Math.floor(Math.random() * 3), pts = [[t.x, t.z]];
-      for (let i = 1; i < n; i++) { const a = Math.random() * Math.PI * 2, r = rnd(1.8, 4.5); pts.push([t.x + Math.sin(a) * r, t.z + Math.cos(a) * r]); }
+      B.iceCd = ph === 1 ? rnd(6, 8) : rnd(9, 12);
+      const pts = iceTargets(e, t, C0.ICICLE_R);
       for (const [x, z] of pts) B.ice.push({ x, z, t: C0.ICICLE_T });
-      this.events.push({ e: 'icicles', id: e.id, pts: pts.map(([x, z]) => [+x.toFixed(2), +z.toFixed(2)]), r: C0.ICICLE_R, t: C0.ICICLE_T });
+      this.events.push({ e: 'icicles', id: e.id, pts, r: C0.ICICLE_R, t: C0.ICICLE_T });
     }
-    if (this.time - (e.swungAt ?? -9) < (e.combo % 3 === 0 ? 1.3 : 0.8)) return false;
-    if (B.slamCd <= 0 && dist(e, t) < 5.5) {   // the slam: a red circle where you stand, a second to get out
-      B.slamCd = rnd(6.5, 8.5); B.cast = { k: 'slam', t: 1.1, x: t.x, z: t.z, r: 3.4 }; e.rot = Math.atan2(t.x - e.x, t.z - e.z);
-      this.events.push({ e: 'tele', id: e.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), r: 3.4, t: 1.1 }); return true; }
+    if (this.time - (e.swungAt ?? -9) < (e.lastDouble ? 1.3 : 0.8)) return false;
+    if (B.slamCd <= 0 && dist(e, t) < 5.5) {
+      B.slamCd = rnd(6.5, 8.5);
+      return windUp(this, e, t, 'slam', 3.4, 1.1);
+    }
     return false;
   }
   // fire landing at (x, z) within r: lights any brazier it reaches (Explosive Arrow, Incendiary Shot, Flame Vault, burning hits)
@@ -408,13 +460,24 @@ export class DungeonsPart {
   // candles lit under you and either side that burst a moment later, and Hollow Wraiths called at two thirds and one third of its
   // life. While it's doing one it does nothing else; between them it fights with its scythe. true = it acted this tick
   tickCandle(e, dt) {
-    const d = e.def, B = e.bs ||= { sweepCd: 4, flameCd: 2.5, called: 0, cast: null }, t = this.ents.get(e.aggro);
+    const B = e.bs ||= { sweepCd: 4, flameCd: 2.5, called: 0, cast: null }, t = this.ents.get(e.aggro);
     B.sweepCd -= dt; B.flameCd -= dt;
     if (!t || t.hp <= 0 || t.zone !== e.zone) { B.cast = null; if (e.hp >= e.maxHp) B.called = 0; return false; }
-    const hitAt = (x, z, r, mul, ign) => { for (const p of this.targets) if (p.zone === e.zone && p.hp > 0 && Math.hypot(p.x - x, p.z - z) <= r) { const rolled = !!p.roll, h = rnd(d.dmg[0], d.dmg[1]) * e.dmgMul * mul; this.damage(p, h, e); if (ign && !rolled && p.hp > 0) this.ignite(p, e, h * ign, 3); } };   // (ign: the candles burn, 10 Dec 2026)
     const C = B.cast;
-    if (C) { C.t -= dt; e.path = []; e.state = 'fight';
-      if (C.t <= 0) { for (const [x, z] of C.at) { hitAt(x, z, C.r, C.mul, C.k === 'flames' ? 0.6 : 0); this.events.push({ e: 'boom', x: +x.toFixed(2), z: +z.toFixed(2), el: 'void', r: C.r }); } B.cast = null; }
+    if (C) {
+      C.t -= dt;
+      e.path = [];
+      e.state = 'fight';
+      if (C.t <= 0) {
+        const hit = new Set();
+        for (const [x, z] of C.at) {
+          this.areaHit(e, x, z, C.r, C.mul, hit, (player, damage) => {
+            if (C.k === 'flames') this.ignite(player, e, damage * 0.6, 3);
+          });
+          this.events.push({ e: 'boom', x, z, el: 'void', r: C.r });
+        }
+        B.cast = null;
+      }
       return true; }
     const want = e.hp < e.maxHp * 0.34 ? 2 : e.hp < e.maxHp * 0.67 ? 1 : 0;
     if (B.called < want) {   // the dead answer it: wraiths rise round it (gone again if nobody fights them)
@@ -424,16 +487,19 @@ export class DungeonsPart {
         const w = this.spawnEnemy({ kind: 'wraith', x, z, lvl: [L, L], pack: 'candle~' + e.id }, e.zone); w.temp = true; w.minion = true; w.aggro = t.id; this.events.push({ e: 'aggro', id: w.id }); }
       B.cast = { k: 'call', t: 1.2, at: [], r: 0 }; this.events.push({ e: 'summon', id: e.id, w: 1 }); return true; }
     const dd = dist(e, t), face = () => { e.rot = Math.atan2(t.x - e.x, t.z - e.z); };
-    if (this.time - (e.swungAt ?? -9) < 0.9) return false;   // let a scythe swing finish first
+    if (this.time - (e.swungAt ?? -9) < (e.lastDouble ? 1.3 : 0.9)) return false;
     const S = CANDLE.SWEEP, F = CANDLE.FLAMES;
     if (B.sweepCd <= 0 && dd < S.r) {   // a red ring round itself: get out before the scythe comes round
       B.sweepCd = rnd(S.cd[0], S.cd[1]); B.cast = { k: 'sweep', t: S.t, at: [[e.x, e.z]], r: S.r, mul: S.mult }; face();
-      this.events.push({ e: 'tele', id: e.id, x: +e.x.toFixed(2), z: +e.z.toFixed(2), r: S.r, t: S.t, v: 1 }); return true; }
+      this.events.push({ e: 'tele', id: e.id, x: +e.x.toFixed(2), z: +e.z.toFixed(2), r: S.r, t: S.t, v: 1, move: 'sweep' }); return true; }
     if (B.flameCd <= 0 && dd < F.range) {   // candles lit under you and either side of you
-      B.flameCd = rnd(F.cd[0], F.cd[1]); const a = Math.atan2(t.x - e.x, t.z - e.z), at = [[t.x, t.z]];
-      for (const s of [-1, 1]) { const x = t.x + Math.cos(a) * F.spread * s, z = t.z - Math.sin(a) * F.spread * s; if (walkable(this.grids[e.zone], x, z)) at.push([x, z]); }
-      B.cast = { k: 'flames', t: F.t, at, r: F.r, mul: F.mult }; face();
-      this.events.push({ e: 'candles', id: e.id, at: at.map(([x, z]) => [+x.toFixed(2), +z.toFixed(2)]), r: F.r, t: F.t }); return true; }
+      B.flameCd = rnd(F.cd[0], F.cd[1]);
+      const at = candleTargets(this.grids[e.zone], e, t, F.spread);
+      B.cast = { k: 'flames', t: F.t, at, r: F.r, mul: F.mult };
+      face();
+      this.events.push({ e: 'candles', id: e.id, at, r: F.r, t: F.t });
+      return true;
+    }
     return false;
   }
   // the boss's fighting: a telegraphed slam where you stand, a charge across the chamber, and wolves called in at
@@ -447,7 +513,10 @@ export class DungeonsPart {
     const C = B.cast;
     if (C) {
       C.t -= dt; e.path = [];
-      if (C.k === 'slam') { e.state = 'fight'; if (C.t <= 0) { hitAll(C.x, C.z, C.r, 1.7, null, p => this.stun(p, 0.8, e)); this.events.push({ e: 'boom', x: +C.x.toFixed(2), z: +C.z.toFixed(2), el: 'slam' }); B.cast = null; } }
+      if (C.k === 'slam') {
+        e.state = 'fight';
+        if (C.t <= 0) impact(this, e, C, 1.7, player => this.stun(player, 0.8, e));
+      }
       else if (C.k === 'roar') { e.state = 'fight'; if (C.t <= 0) B.cast = null; }
       else if (C.k === 'charge') {
         if (!C.go) { e.state = 'fight'; if (C.t <= 0) { C.go = true; C.t = 0.8; } }   // winding up
@@ -470,13 +539,21 @@ export class DungeonsPart {
       B.cast = { k: 'roar', t: 1.4 }; this.events.push({ e: 'summon', id: e.id }); return true;
     }
     const dd = dist(e, t), face = () => { e.rot = Math.atan2(t.x - e.x, t.z - e.z); };
-    if (this.time - (e.swungAt ?? -9) < (e.combo % 3 === 0 ? 1.3 : 0.8)) return false;   // let a paw swipe (or the two-swipe maul) finish before a skill
-    if (B.slamCd <= 0 && dd < 5.5) {   // a red circle where you stand; get out of it within a second
-      B.slamCd = rnd(6.5, 8.5); B.cast = { k: 'slam', t: 1.1, x: t.x, z: t.z, r: 3.4 }; face();
-      this.events.push({ e: 'tele', id: e.id, x: +t.x.toFixed(2), z: +t.z.toFixed(2), r: 3.4, t: 1.1 }); return true; }
-    if (B.chargeCd <= 0 && dd > 5 && dd < 17) {   // lowers its head, then charges through where you stood
-      B.chargeCd = rnd(8, 11); const k = (dd + 2.5) / dd; B.cast = { k: 'charge', t: 0.7, tx: e.x + (t.x - e.x) * k, tz: e.z + (t.z - e.z) * k, go: false, hit: new Set() }; face();
-      this.events.push({ e: 'charge', id: e.id, x: +B.cast.tx.toFixed(2), z: +B.cast.tz.toFixed(2), t: 0.7 }); return true; }
+    if (this.time - (e.swungAt ?? -9) < (e.lastDouble ? 1.3 : 0.8)) return false;
+    const canCharge = B.chargeCd <= 0 && dd > 4.5 && dd < 17;
+    if (B.slamCd <= 0 && dd < 5.5 && (!canCharge || Math.random() < 0.5)) {
+      B.slamCd = rnd(6.5, 8.5);
+      return windUp(this, e, t, 'slam', 3.4, 1.1);
+    }
+    if (canCharge) {
+      face();
+      const [tx, tz] = chargeEnd(this.grids[e.zone], e, dd);
+      B.chargeCd = rnd(8, 11);
+      if (Math.hypot(tx - e.x, tz - e.z) < 2) return false;
+      B.cast = { k: 'charge', t: 0.7, tx, tz, go: false, hit: new Set() };
+      this.events.push({ e: 'charge', id: e.id, x: tx, z: tz, t: 0.7 });
+      return true;
+    }
     return false;
   }
   // what the boss leaves: a pile of gold, a guaranteed Unique (sometimes a Legendary) for your class, and three more

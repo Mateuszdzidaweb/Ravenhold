@@ -73,6 +73,11 @@ export class CreaturesPart {
     this.ents.set(id, e); this.resetEnemy(e); return e;
   }
   resetEnemy(e) {
+    e.tactics = null;
+    e.combo = 0;
+    e.lastDouble = false;
+    e.swungAt = null;
+    e.repathT = 0;
     const d = ENEMY[e.kind], s = e.spawn, lvl = Math.round(rnd(s.lvl[0], s.lvl[1]));
     Object.assign(e, { name: d.name, x: s.x, z: s.z, rot: Math.random() * 6.28, maxHp: 0, path: [], state: 'idle', atkCd: 0, aggro: null,
       wanderT: rnd(1, 5), respawnT: 0, speed: d.speed, def: d, returning: false, slowT: 0, roarT: 0, fx: null, scaleT: 0, sk: null, bs: null, howlT: 0, atkMul: null, rageT: 0, lastHurt: -99 });   // (sk, bs: its skill and its boss fight start afresh when it comes back)

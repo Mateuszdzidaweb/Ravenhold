@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { THEME } from '../theme.js';
+import { createCombatMotion } from './enemy-motion.js';
 import { BUILDINGS } from '../../shared/world.js';
 import { sharpable } from './sharp-textures.js';
 
@@ -327,7 +328,7 @@ export function modelCharacter(id, opts = {}) {
   const four = !!m.gait, H = m.height || 1.7, y0 = body.position.y, yaw0 = body.rotation.y;
   const ATK = (A.attack?.getClip().duration || 0.8) / 1.25, LUNGE = (four ? 0.38 : 0.22) * H, seed = Math.random() * 20;
   let fightW = 0, lungeT = -1, lungeDur = ATK, flinchT = 0, clock = 0, whiteT = 0;
-  const strike = () => { lungeT = 0; lungeDur = ATK; };
+  const motion = createCombatMotion();
 
   return {
     root, body, mats, muzzle, state: { phase: 0 }, skinned: true,
@@ -335,12 +336,26 @@ export function modelCharacter(id, opts = {}) {
     // data and the mixer's caches); the model's shared shapes and textures stay. Dungeon copies make new creatures every run
     dispose() { mixer.stopAllAction(); mixer.uncacheRoot(body);
       root.traverse(o => { if (o.isSkinnedMesh) o.skeleton?.dispose(); if (o.isMesh) { if (o.userData.ownGeo) o.geometry.dispose(); if (!o.userData.sharedMat) o.material.dispose(); } }); },
-    swing() { shot('attack', 1.25); strike(); },
+    prepareAttack: motion.begin,
+    cancelAttack: motion.clear,
+    swing(event) {
+      shot('attack', 1.25);
+      lungeT = 0;
+      lungeDur = ATK;
+      if (event?.contact) {
+        motion.begin(event);
+        lungeDur = event.contact / 0.42;
+      }
+    },
     roar() { shot('roar', 1.1); },   // bears rear up and roar when they spot you
     shoot() { shot('attack', 1.6); },
     hurt() { hitT = 0.18; flinchT = 0.22; if (!oneShot) shot('hit', 1.2); },
     flash() { whiteT = 0.14; },   // a killing blow: a white flash (held through the hit-stop: update(0) doesn't count it down)
     setDead(d) {
+      if (d && !dead) {
+        motion.clear();
+        lungeT = -1;
+      }
       if (d && !dead) { dead = true; if (oneShot) oneShot.stop(); oneShot = null; if (has('death')) { base?.fadeOut(0.1); A.death.reset().fadeIn(0.1).play(); base = A.death; } else body.rotation.x = -Math.PI / 2; }
       else if (!d && dead) { dead = false; A.death?.stop(); body.rotation.x = 0; base = null; playBase('idle'); }
     },
@@ -381,6 +396,7 @@ export function modelCharacter(id, opts = {}) {
         if (flinchT > 0) { flinchT -= dt; const k = Math.max(0, flinchT / 0.22); fz -= H * 0.07 * k; rx -= 0.14 * k; }
       }
       if (!dead || body.rotation.x !== -Math.PI / 2) { body.position.z = fz; body.position.y = y0 + py; body.rotation.x = dead ? body.rotation.x : rx; body.rotation.z = rz; body.rotation.y = yaw0 + ry; }
+      if (!dead) motion.update(body, H, dt, four);
       if (whiteT > 0) { whiteT -= dt; const w = Math.max(0, whiteT) / 0.14 * 2.2; for (const mm of mats) mm.emissive?.setRGB(w, w, w); }
       else if (hitT > 0) { hitT -= dt; for (const mm of mats) mm.emissive?.setRGB(Math.max(0, hitT) * 3, 0, 0); }
       mixer.update(dt);

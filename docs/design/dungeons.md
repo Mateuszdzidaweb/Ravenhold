@@ -19,7 +19,8 @@ The Hollow Deep and Frostfang Glacier: layout, creatures, objectives, bosses, lo
   - **The cave itself** (redone the same day): the floor is darker at the walls and lighter in the middle, with moss, puddles and cracks; rocks are flat-shaded with per-rock tints; torches, braziers, crystals, the fire pit and the mushrooms throw pools of flickering light on the floor (one additive mesh, no real lights).
   - **Objective:** the tracker shows "Kill all the monsters in the cave (n/245)", then "Defeat The Hollow King", then "The cave is cleared".
   - **The boss, The Hollow King:** a huge ancient cave bear, two levels above the player, waking when the last monster dies. His skills:
-    - between skills, a normal paw attack every ~1.5 s with a claw sweep you can see; every third blow is a two-swipe maul (the second swipe 0.5 s later, 70% damage). A skill waits for a swipe to finish.
+    - between skills, a normal paw attack every ~1.5 s with a claw sweep you can see; one blow every 2–4 attacks is a two-swipe maul (the second swipe 0.5 s later, 70% damage). A skill waits for a swipe to finish.
+    - Slams and guardian bursts can split after a single cast, more often below half life. The smaller circles lock at warning time and share one hit per player. Glacier icicles form spaced lines or clusters.
     - a slam on the ground where you stand, after a one-second red warning circle
     - a charge through where you stood, after a red warning line
     - three cave wolves called out of the dark at two thirds and one third of his life

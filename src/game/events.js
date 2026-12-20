@@ -44,13 +44,38 @@ const fuseOff = F => { if (!F.done) { F.done = true; F.tr.dur = F.tr.t + 0.14; }
 export const EL_ARROW = { fire: 0xffa04a, lightning: 0xb8c8ff, poison: 0xa8b04a, frost: 0xd4e4ec };
 export const ICE_GEO = new THREE.IcosahedronGeometry(0.7, 1);
 export const ICE_MAT = new THREE.MeshStandardMaterial({ color: 0x9fb4be, transparent: true, opacity: 0.26, roughness: 0.1, metalness: 0, flatShading: true, depthWrite: false });
+let nextImpact = 0;
+
+function bossSwipe(actor, event) {
+  const alive = () => actor.zone === game.myZone && actor.d.hp > 0 && game.ents.get(event.id) === actor;
+  const tint = actor.d.k === 'frost_colossus' ? 0x93e2ff : actor.d.k === 'candle_wraith' ? 0xc386ff : 0xffb477;
+  const sweep = () => {
+    if (alive()) game.fx.slash(game.headPos(actor, 0.9), actor.rot, 2.9, tint);
+  };
+  const delay = (event.contact || 0.23) * 1000;
+  setTimeout(sweep, delay);
+  if (event.c) setTimeout(() => {
+    if (!alive()) return;
+    actor.c.swing?.(game.DARK ? { ...event, side: -event.side } : undefined);
+    setTimeout(sweep, delay);
+  }, event.c * 1000);
+}
+
 export function handleEvent(e) {
   const v = game.ents.get(e.id), mine = e.id === game.myId;
+  if (game.DARK && v?.zone === game.myZone && (e.e === 'tele' || e.e === 'candles' ||
+      e.e === 'summon' || (e.e === 'charge' && e.d == null))) {
+    v.c.prepareAttack?.(e);
+  }
   switch (e.e) {
-    case 'swing': if (!v) break; v.c.swing?.(); game.snd.play('swing', v, e.big ? { rate: 0.6, gain: 1.2 } : { rate: v.d.k === 'player' ? 1 : 0.9 }); if (e.c) game.snd.play('swing', v, { rate: 0.65, gain: 1.1, at: e.c });
-      // the boss's paw: a claw sweep in front of him (e.big), and every third blow a second swipe right after (e.c seconds later)
-      if (e.big && v.zone === game.myZone) { const sweep = () => game.fx.slash(game.headPos(v, 0.9), v.rot, 2.9, 0x9a78d8); setTimeout(sweep, 230);
-        if (e.c) setTimeout(() => { if (v.d.hp > 0) { v.c.swing?.(); setTimeout(sweep, 230); } }, e.c * 1000); }
+    case 'swing':
+      if (!v) break;
+      if (game.DARK && e.contact) v.c.swing?.(e);
+      else v.c.swing?.();
+      const rate = v.d.k === 'player' ? 1 : 0.9;
+      game.snd.play('swing', v, { rate: e.big ? 0.6 : rate });
+      if (e.c) game.snd.play('swing', v, { rate: 0.65, gain: 1.1, at: e.c });
+      if (e.big && v.zone === game.myZone) bossSwipe(v, e);
       break;
     case 'charge': if (e.d == null) { if (v?.zone === game.myZone) { game.snd.play('roar', v, { rate: 0.85 }); game.fx.warnLine(v.x, v.z, e.x, e.z, e.t); v.c.roar?.(); } break; }   // the Hollow King lowers his head, then charges along the line (10 Dec 2026: it shared this case with the Charge gem below, which caught it)
       if (v?.zone === game.myZone && game.DARK) { const at = new THREE.Vector3(e.x, 0, e.z), D = Math.max(0.2, e.d), el = e.el, shake = k => { if (mine) game.shake = Math.max(game.shake || 0, k); };   // a Charge gem (shared/gems.js): planted on the enemy, it bursts in the skill's element
@@ -110,7 +135,17 @@ export function handleEvent(e) {
     case 'pvp': if (v) game.log(`${game.esc(v.d.n)} ${e.on ? 'is now open to PvP' : 'left PvP'}.`, 'sys'); break;
     case 'hit': {
       if (!v) break;
-      if (!e.dot) { game.snd.play('hit', v); if (e.crit) game.snd.play('crit', v); if (mine && Math.random() < 0.3) game.snd.play('grunt', v, { gain: 0.6 }); }
+      if (!e.dot) {
+        const enemyHit = game.DARK && v.d.k !== 'player' && v.d.k !== 'escort';
+        const pitch = enemyHit ? 0.91 + Math.random() * 0.18 : 1;
+        game.snd.play('hit', v, { rate: pitch, gain: enemyHit ? 0.88 : 1 });
+        if (enemyHit && e.by === game.myId && performance.now() >= nextImpact) {
+          nextImpact = performance.now() + 85;
+          game.snd.play('thump', v, { rate: pitch * (e.crit ? 0.76 : 1.28), gain: e.crit ? 0.55 : 0.28 });
+        }
+        if (e.crit) game.snd.play('crit', v);
+        if (mine && Math.random() < 0.3) game.snd.play('grunt', v, { gain: 0.6 });
+      }
       if (e.dot) { if (mine || e.by === game.myId) game.floatText(game.headPos(v, 1.9), e.dmg, mine ? 'hurt' : e.dot === 'fire' ? 'burn' : 'venom'); break; }
       if (v.d.ms && e.by === game.myId && !(game.shieldHintAt > game.time)) { game.shieldHintAt = game.time + 6; game.notice('Shielded: break her crystal pillars first'); }
       if (v.d.ia && e.by === game.myId && !(game.shieldHintAt > game.time)) { game.shieldHintAt = game.time + 6; game.notice('Ice armour: lead him past a burning brazier'); }
@@ -203,7 +238,14 @@ export function handleEvent(e) {
       if (e.el === 'burst') { game.fx.boom(at2, 0xc83a2a); game.fx.shock(at2, 3, 0xd0453a); break; }   // Shrapnel (passive tree): a slain enemy bursts
       if (e.el === 'holy') { game.fx.shock(at2, 3, 0xffe2a0); game.fx.shock(at2, 1.6, 0xfff6e0); game.fx.aura(at2, 0xffd27a); break; }   // Saint's Ruin
       if (e.el === 'void') { game.fx.shock(at2, e.r || 2.2, 0x9a4adc); game.fx.shock(at2, (e.r || 2.2) * 0.55, 0xe0b0ff); game.fx.dustBurst(at2, (e.r || 2.2) * 0.8); if ((e.r || 0) > 3) game.shake = Math.max(game.shake, 0.35); break; }   // the Candlewarden's scythe sweep or a candle bursting (violet)
-      if (e.el === 'slam') { game.fx.shock(at2, 3.6, 0xb08a5a); game.fx.shock(at2, 2.2, 0xffd0a0); game.fx.dustBurst(at2, 3.4); game.shake = Math.max(game.shake, 0.45); break; }   // the boss's slam lands
+      if (e.el === 'slam') {
+        const radius = e.r || 3.6;
+        game.fx.shock(at2, radius, e.ice ? 0x9cdfff : 0xb08a5a);
+        if (e.ice && game.DARK) game.fx.iceSpikes(at2, radius * 0.78, 12);
+        else game.fx.dustBurst(at2, radius * 0.94);
+        game.shake = Math.max(game.shake, 0.45);
+        break;
+      }
       if (e.el === 'fire' && game.DARK) { game.fx.fire.burst(at2, 2.6); break; }   // a burning enemy going up (Phoenix Arrow's pyre)
       game.fx.boom(at2, e.el === 'gas' ? 0xc8a040 : 0xff7a2a); game.fx.shock(at2, 3, e.el === 'gas' ? 0xa6b04a : 0xff8a3a); break; }
     case 'blast': { if (v?.zone !== game.myZone) break; const at = new THREE.Vector3(e.x, 0, e.z), r = e.r || 2.5;   // a Blast gem (shared/gems.js): the hit bursts in the skill's element
@@ -258,7 +300,13 @@ export function handleEvent(e) {
       game.toast(seal ? `${e.name} breaks<br><small style="font-size:18px">The way into the Colossus's hall is open</small>` : `${e.name} melts<br><small style="font-size:18px">The ways north and east are open</small>`);
       game.log(seal ? `<b>${e.name}</b> breaks under the three runes. The way into the Hall of the Colossus is open.` : `<b>${e.name}</b> melts away. The ways north to the Crystal Grotto and east to the Crevasse are open.`, 'quest');
       game.snd.ui('quest', { gain: 0.8 }); const w = game.world.glacierObj?.walls.find(q => q.gate.id === e.g); if (w) { game.snd.play('icecrack', { x: w.pts[0][0], z: w.pts[0][1] }, { gain: 1, rate: 0.8, far: 60 }); w.pts.forEach(([x, z], i) => i % 2 || game.fx.shatter(new THREE.Vector3(x, 0, z), 0.9)); } game.shake = 0.35; } break;
-    case 'aim': if (v?.zone === game.myZone) { if (!e.a) game.fx.warnLine(e.x, e.z, e.tx, e.tz, e.t); v.c.shoot?.(); } break;   // (e.a: a Bone Archer drawing: no line, it tracks you)   // a Rime Caster about to throw: a red line along the throw
+    case 'aim':
+      if (v?.zone === game.myZone) {
+        if (!e.a) game.fx.warnLine(e.x, e.z, e.tx, e.tz, e.t);
+        if (game.DARK) v.c.prepareAttack?.(e);
+        v.c.shoot?.();
+      }
+      break;
     case 'iceshard': if (v?.zone === game.myZone && e.b === 'fire') { const from = new THREE.Vector3(e.x, 0, e.z); game.fx.fire.run(from, new THREE.Vector3(e.x + e.vx * e.t, 0, e.z + e.vz * e.t), Math.hypot(e.vx, e.vz)); game.snd.play('fire', v, { gain: 0.5, rate: 1.3 }); break; }   // a Hollow Cultist's firebolt (10 Dec 2026): a run of flame along the ground
     if (v?.zone === game.myZone && e.b !== 'fire') { const m = e.a || e.b === 'blade' || e.b === 'bone' ? new THREE.Mesh(game.SHOT.arrowGeo, game.SHOT.arrowMat) : new THREE.Mesh(game.SHOT.geo, game.ICICLE.mat);   // (13 Dec 2026: and a knife, a bone or a frost bolt, as an arrow or an icicle)   // (e.a: a Bone Archer's arrow)
       m.position.set(e.x, 1.25, e.z); m.rotation.y = Math.atan2(e.vx, e.vz); game.scene.add(m); game.SHOT.live.set(e.sid, { m, vx: e.vx, vz: e.vz, t: e.t }); if (e.a) game.snd.play('bow', v, { gain: 0.5, far: 30 }); else game.snd.play('icecast', v, { gain: 0.5, rate: 1.4, far: 30 }); } break;
@@ -282,9 +330,23 @@ export function handleEvent(e) {
       else { const DG = DUNGEONS[e.dk] || CAVE, where = DG.theme === 'ice' ? 'here' : 'in the cave'; game.toast(`${DG.name}<br><small style="font-size:18px">Kill all the monsters ${where}</small>`); game.log(`You enter <b>${DG.name}</b>. Kill every creature ${where}.`, 'quest'); } } break;
     case 'bossrise': if (mine) { game.snd.ui('roar', { rate: 0.55, gain: 1 }); { const ice = game.DGN(game.myZone)?.theme === 'ice'; game.toast(`${e.name} awakens<br><small style="font-size:18px">${game.myZone === 'glacier' ? 'The seal is broken. The ice itself stirs.' : ice ? 'The ice is clear. Its master comes.' : 'The cave is clear. Its master comes.'}</small>`); game.log(`<b>${e.name}</b> has woken in the deepest chamber.`, 'quest'); game.shake = 0.6; game.fx.shock(new THREE.Vector3(e.x, 0, e.z), 6, ice ? 0x9fd8f0 : 0x8a6a4a); } } break;
     case 'dgclear': if (mine) { game.snd.ui('quest', { gain: 1 }); game.snd.ui('levelup', { rate: 0.8 }); const dn = (game.DGN(game.myZone) || CAVE).name; game.toast(`${e.name} has fallen<br><small style="font-size:18px">${dn} is cleared</small>`); game.log(`<b>${e.name}</b> has fallen. ${dn} is cleared — take its treasure and leave the way you came in.`, 'quest'); } break;
-    case 'tele': if (v?.zone === game.myZone) { game.snd.play('roar', v, { rate: 0.7, gain: 1.1 }); game.fx.warn(e.x, e.z, e.r, e.t); v.c.roar?.(); } break;   // the boss's slam: a red circle, get out
+    case 'tele':
+      if (v?.zone === game.myZone) {
+        game.snd.play('roar', v, { rate: 0.7, gain: 1.1 });
+        if (e.at) {
+          for (const [x, z] of e.at) game.fx.warn(x, z, e.r, e.t);
+        } else game.fx.warn(e.x, e.z, e.r, e.t);
+        v.c.roar?.();
+      }
+      break;
     // a creature's own skill (10 Dec 2026; ENEMY_SKILL, shared/sim/enemy-skills.js): its red shape on the ground first...
-    case 'eskill': if (v?.zone === game.myZone && e.sh === 'back') { game.fx.dustBurst(new THREE.Vector3(e.x, 0, e.z), 0.8); game.snd.play('roll', v, { gain: 0.5 }); break; }   // (13 Dec 2026) a step back out of reach
+    case 'eskill':
+      if (game.DARK && v?.zone === game.myZone) v.c.prepareAttack?.(e);
+      if (v?.zone === game.myZone && e.sh === 'back') {
+        game.fx.dustBurst(new THREE.Vector3(e.x, 0, e.z), 0.8);
+        game.snd.play('roll', v, { gain: 0.5 });
+        break;
+      }
       if (v?.zone === game.myZone && e.sh === 'rage') { v.c.roar?.(); game.snd.play('roar', v, { gain: 0.9, rate: 0.85 }); break; }   // a rage starting (it lands as 'rage')
       if (v?.zone === game.myZone) { const L = e.len || 0, sa = Math.sin(e.a), ca = Math.cos(e.a);
       if (e.at) for (const [x, z] of e.at) game.fx.warn(x, z, e.r, e.t);   // a barrage: a circle for each
@@ -292,7 +354,12 @@ export function handleEvent(e) {
       else if (e.sh === 'cone') game.fx.warnCone(e.x, e.z, e.a, e.r, e.arc, e.t);
       else if (e.sh === 'line' || e.sh === 'lunge') game.fx.warnLine(e.x, e.z, e.x + sa * L, e.z + ca * L, e.t);
       else if (e.sh === 'bolt') game.fx.warnLine(v.x, v.z, e.x, e.z, e.t);
-      if (e.sh === 'ring' || e.sh === 'howl') v.c.roar?.(); else setTimeout(() => { if (game.ents.get(e.id) === v && v.d.hp > 0) v.c.swing?.(); }, Math.max(0, e.t * 1000 - 260));   // (still there: a creature gone from view has its animations freed)
+      if (e.sh === 'ring' || e.sh === 'howl') v.c.roar?.();
+      else setTimeout(() => {
+        if (game.ents.get(e.id) !== v || v.d.hp <= 0 || v.zone !== game.myZone) return;
+        if (v.d.st === 'frozen' || v.d.st === 'stunned') return;
+        v.c.swing?.();
+      }, Math.max(0, e.t * 1000 - 260));
       game.snd.play(/bear/.test(v.d.k) ? 'roar' : /wolf/.test(v.d.k) ? 'growl' : 'grunt', v, { gain: 0.6, rate: 0.9 }); } break;
     // ...and then the blow landing (el: what it looks like)
     case 'eboom': if (e.at) { if (v?.zone === game.myZone || !v) e.at.forEach(([x, z], i) => setTimeout(() => handleEvent({ ...e, at: null, sh: 'circle', x, z, quiet: i > 0 }), i * 70)); break; }   // a barrage: each circle lands, a moment apart
@@ -336,6 +403,7 @@ export function handleEvent(e) {
     case 'zmove': game.fx.zoneMove(e.zid, e.x, e.z); break;   // a Plague Swarm on the move (24 Nov 2026)
     case 'bite': if (v && v.zone === game.myZone) { const p = game.headPos(v, 1.0).clone(); game.fx.rotBurst(p, 1); for (let i = 0; i < 6; i++) game.fx.norm.spawn(p.x, p.y, p.z, (Math.random() - 0.5) * 3, Math.random() * 1.5, (Math.random() - 0.5) * 3, 0.2 + Math.random() * 0.2, 0.06, 0.03, [0.1, 0.12, 0.04, 1], [0.08, 0.1, 0.03, 0], 1); if (Math.random() < 0.5) game.snd.play('poison', v, { gain: 0.22, rate: 1.7 + Math.random() * 0.3 }); } break;   // the swarm feeding: a nip of spores and flies off it
     case 'fx': if (v && v.zone === game.myZone) { if (e.id === game.myId && (e.k === 'stun' || e.k === 'frz')) { game.notice(e.k === 'stun' ? 'Stunned' : 'Frozen'); game.shake = Math.max(game.shake || 0, 0.2); }   // (10 Dec 2026) a creature's stun or freeze on you
+      if (e.k === 'stun' || e.k === 'frz') v.c.cancelAttack?.();
       if (game.DARK && e.k === 'mark') {
         closeMark(game.fx, v, lightningStyle(e.rank), () => v.zone === game.myZone && game.ents.get(e.id) === v);
       }
