@@ -67,6 +67,11 @@ const AIM_YAW = { bow: -1.43, aim: -1.45, power: -0.9, rain: -0.5, rod: 0.38, or
 // moments that aren't fighting: they don't take the bow off his back or put him in his combat stance, and they stop as
 // soon as he walks off (their legs would otherwise stand still under him)
 const AMBIENT = new Set(['pickup', 'cheer', 'talk', 'fidget']);
+// Bending for an item: the server stops the walk as he takes it (shared/sim.js), so the clip plays with the whole body and
+// is given time to come to a halt before a step cuts it short.
+const STOP_TO_PLAY = new Set(['pickup']);
+const SETTLE_TIME = 0.45;   // s a STOP_TO_PLAY clip runs before walking on ends it (the others: 0.1)
+const walkOffAfter = kind => (STOP_TO_PLAY.has(kind) ? SETTLE_TIME : 0.1);
 const FIDGET_AFTER = [9, 16];   // s standing still out of a fight before he breathes and looks round (each time a new wait in this range)
 const SPINE = ['Spine02', 'Spine01', 'Spine'];
 // three.js averages overlapping clips by weight: a heavy weight lets a move override the loop beneath it
@@ -391,7 +396,7 @@ export function makeMeshyHero(lookId) {
     const ambient = AMBIENT.has(kind);
     if (kind !== 'roll' && kind !== 'drink' && !ambient) { sheath.to = 0; sheath.delay = 0; }   // a shot or a skill: the weapon off his back at once
     if (kind !== 'drink' && !ambient) sheath.calm = 0;
-    upperOnly = kind !== 'roll' && speedS > 0.4; seq = list; segI = 0; seqStart = clock; seq.kind = kind; startSeg(); if (!ambient) state.combat = 4; idleT = 0; return true;   // a roll is always the whole body (18 Nov 2026: rolling from a run only moved his arms; the legs kept running)
+    upperOnly = kind !== 'roll' && !STOP_TO_PLAY.has(kind) && speedS > 0.4; seq = list; segI = 0; seqStart = clock; seq.kind = kind; startSeg(); if (!ambient) state.combat = 4; idleT = 0; return true;   // a roll is always the whole body (18 Nov 2026: rolling from a run only moved his arms; the legs kept running)
   }
   const bowShot = (dur = 0.5) => {
     // rapid fire (Barrage): still at full draw from the last arrow, so just loose again
@@ -661,7 +666,7 @@ export function makeMeshyHero(lookId) {
         if (g && api.onStep) { const ph = Math.floor(g.time / g.getClip().duration * 2); if (ph !== api._ph) { api._ph = ph; api.onStep(ph & 1); } }
       }
       if (seq) { segT += dt; if (segT >= seq[segI].dur) { segI++; if (segI < seq.length) startSeg(); else endSeq(); } }
-      if (seq && AMBIENT.has(seq.kind) && !upperOnly && speedS > 0.8 && clock - seqStart > 0.1) endSeq(0.15);   // he walked off
+      if (seq && AMBIENT.has(seq.kind) && !upperOnly && speedS > 0.8 && clock - seqStart > walkOffAfter(seq.kind)) endSeq(0.15);   // he walked off
       // standing about out of a fight: now and then he breathes and looks round
       if (!seq && !state.dead && gait === 'idle' && state.combat <= 0 && !state.sit) { idleT += dt;
         if (idleT > fidgetAt) { idleT = 0; fidgetAt = FIDGET_AFTER[0] + Math.random() * (FIDGET_AFTER[1] - FIDGET_AFTER[0]); const two = Math.random() < 0.5; play([{ seg: two ? 'fidget2' : 'fidget', dur: two ? 4.5 : 5.5 }], 'fidget'); } }
@@ -766,4 +771,4 @@ export const XBOW_ROT = [0, 0, 0];
 export const XBOW_POS = [0, 0.05, 0];
 
 // shared with the Meshy warrior (src/render/meshy-warrior.js, 26 Nov 2026): the hand fitting, the look passes and the small helpers
-export { handVerts, handFrame, curlFingers, polish, dressPiece, hideZones, tintCloth, clothTint, blobTexture, worldScale, HEAD_SCALE, UPPER, ONESHOT_W, FIDGET_AFTER, AMBIENT, SPINE };
+export { handVerts, handFrame, curlFingers, polish, dressPiece, hideZones, tintCloth, clothTint, blobTexture, worldScale, HEAD_SCALE, UPPER, ONESHOT_W, FIDGET_AFTER, AMBIENT, STOP_TO_PLAY, walkOffAfter, SPINE };

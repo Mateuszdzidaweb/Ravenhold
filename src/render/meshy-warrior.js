@@ -14,7 +14,7 @@ import { makeArmour } from './armour.js';
 import { fitArmourJoints } from './meshy-armour.js';
 import { attachArmourDetails, removeArmour } from './armour-details.js';
 import { makeSwingTrail } from './swing-trail.js';
-import { handVerts, handFrame, curlFingers, polish, dressPiece, hideZones, blobTexture, worldScale, HEAD_SCALE, UPPER, ONESHOT_W, FIDGET_AFTER, AMBIENT, SPINE } from './meshy-hero.js';
+import { handVerts, handFrame, curlFingers, polish, dressPiece, hideZones, blobTexture, worldScale, HEAD_SCALE, UPPER, ONESHOT_W, FIDGET_AFTER, AMBIENT, STOP_TO_PLAY, walkOffAfter, SPINE } from './meshy-hero.js';
 
 // ---- his own armour (28 Nov 2026, the user: nice models for what he wears): Meshy pieces fitted and skinned to his body (tools/blender_archer_armour.py
 // with BODY=warrior → public/models/warrior/<slot>_r0.glb), one look per slot worn at every rarity and tier (the premium pass shows those: the
@@ -253,7 +253,7 @@ export function makeMeshyWarrior(lookId) {
     if (state.dead) return true;
     if (!list.some(s => s.c ? !!P.src[s.c] : !!P.full[s.seg])) return false;   // (a clip the model doesn't have)
     const ambient = AMBIENT.has(kind);
-    upperOnly = !['roll', 'charge', 'leap', 'land', 'chargeHit', 'slam'].includes(kind) && speedS > 0.4; seq = list; segI = 0; seqStart = clock; seq.kind = kind; startSeg(); if (!ambient) state.combat = 4; idleT = 0; return true;
+    upperOnly = !['roll', 'charge', 'leap', 'land', 'chargeHit', 'slam'].includes(kind) && !STOP_TO_PLAY.has(kind) && speedS > 0.4; seq = list; segI = 0; seqStart = clock; seq.kind = kind; startSeg(); if (!ambient) state.combat = 4; idleT = 0; return true;
   }
   // plain blows: a sword and shield alternate the two slashes; a greatsword the overhead cut and the sweep; a maul its swing and the cut
   const has = seg => !!P.full[seg];
@@ -393,7 +393,7 @@ export function makeMeshyWarrior(lookId) {
       // the lunge: out over the draw-back to the blow, held through the hit-stop, back over 0.3 s (along his facing; the game keeps his real place)
       if (fx.lunge) { fx.lungeT += dt; const k = fx.lungeT < fx.lungeIn ? fx.lungeT / Math.max(0.01, fx.lungeIn) : Math.max(0, 1 - (fx.lungeT - fx.lungeIn - fx.stop) / 0.3);
         fx.out = fx.lunge * (k < 1 && fx.lungeT < fx.lungeIn ? k * k * (3 - 2 * k) : Math.min(1, k)); if (fx.lungeT > fx.lungeIn + fx.stop + 0.3) { fx.lunge = 0; fx.out = 0; } }
-      if (seq && AMBIENT.has(seq.kind) && !upperOnly && speedS > 0.8 && clock - seqStart > 0.1) endSeq(0.15);
+      if (seq && AMBIENT.has(seq.kind) && !upperOnly && speedS > 0.8 && clock - seqStart > walkOffAfter(seq.kind)) endSeq(0.15);
       if (!seq && !state.dead && gait === 'idle' && state.combat <= 0 && !state.sit) { idleT += dt;
         if (idleT > fidgetAt) { idleT = 0; fidgetAt = FIDGET_AFTER[0] + Math.random() * (FIDGET_AFTER[1] - FIDGET_AFTER[0]); const two = Math.random() < 0.5; play([{ seg: two ? 'fidget2' : 'fidget', dur: two ? 4.5 : 5.5 }], 'fidget'); } }
       else if (!seq || seq.kind !== 'fidget') idleT = 0;

@@ -291,6 +291,7 @@ export class Sim {
       if (!l || l.zone !== p.zone || (l.own && l.own !== p.id)) p.pickup = null;   // (someone else's loot: only they can take it)
       else if (Math.hypot(p.x - l.x, p.z - l.z) < 1.3) {
         p.pickup = null;
+        p.path = [];   // he stops where he reaches it, so the client can show him bending for it
         if (l.gold) { p.gold += l.gold; this.loot.delete(l.id); this.events.push({ e: 'gold', id: p.id, amt: l.gold }); p.dirty = true; }
         else if (l.mat) { p.mats[l.mat] = (p.mats[l.mat] || 0) + l.n; this.loot.delete(l.id); this.events.push({ e: 'picked', id: p.id, n: `${MATS[l.mat].name} ×${l.n}`, r: l.mat === 'gstone' ? 2 : 0 }); p.dirty = true; this.qEvent(p, 'tut', { k: 'pickup' }); }
         else if (l.qi) { // a quest item: only the player it dropped for, and only while the quest still wants it
