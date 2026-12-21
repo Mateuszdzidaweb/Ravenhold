@@ -94,6 +94,7 @@ export class ItemsPart {
       this.dropLoot(p.zone, p.x + rnd(-0.6, 0.6), p.z + rnd(-0.6, 0.6), { item: A, own: p.id });   // yours alone (personal loot): trade to give it
     } else if (m.op === 'sell') {
       if (!nearVendor(m.v)) return; const A = p.inv[m.i]; if (!A) return;
+      if (m.uid !== undefined && A.uid !== m.uid) return deny('Your bag changed. Choose the item again');   // a confirmation left open
       if (isLocked(A)) return deny(lockedMessage('sell'));
       if (A.slot === 'stone' || A.slot === 'socket') { this.events.push({ e: 'deny', id: p.id, msg: `${A.slot === 'stone' ? 'Stones' : 'Gem sockets'} cannot be sold` }); return; }
       p.inv[m.i] = null; p.gold += sellPrice(A); p.dirty = true; this.events.push({ e: 'gold', id: p.id, amt: sellPrice(A), why: 'sold' }); this.qEvent(p, 'sell');

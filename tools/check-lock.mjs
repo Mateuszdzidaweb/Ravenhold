@@ -68,6 +68,15 @@ const lock = (sim, player, i, on = true) =>
   check(player.inv[0] === item && player.gold === gold, 'a locked item can\'t be sold', sellMessage);
   check(/locked/i.test(sellMessage || ''), 'and the player is told why', sellMessage);
 
+  standAt(player, 'smith');
+  player.inv[3] = genItem(4, { base: 'a_gloves', rarity: 0 });
+  const staleMessage = send(sim, { t: 'inv', op: 'sell', v: 'smith', i: 3, uid: 'an-item-sold-since' });
+  check(player.inv[3] && player.gold === gold, 'a sale confirmed for an item no longer there sells nothing', staleMessage);
+  const soldGloves = player.inv[3];
+  send(sim, { t: 'inv', op: 'sell', v: 'smith', i: 3, uid: soldGloves.uid });
+  check(player.inv[3] === null && player.gold > gold, 'the confirmed item sells');
+  player.gold = gold;
+
   const salvageMessage = send(sim, { t: 'inv', op: 'salvage', i: 0 });
   check(player.inv[0] === item && /locked/i.test(salvageMessage || ''), 'nor salvaged', salvageMessage);
   send(sim, { t: 'inv', op: 'salvageAll' });
@@ -106,6 +115,11 @@ const lock = (sim, player, i, on = true) =>
   check(player.equip.body === item && isLocked(item), 'and worn, keeping its lock');
   send(sim, { t: 'inv', op: 'unequip', slot: 'body' });
   check(player.inv.includes(item) && isLocked(item), 'and taken off again, still locked');
+  send(sim, { t: 'inv', op: 'equip', i: player.inv.indexOf(item) });
+  send(sim, { t: 'inv', op: 'lock', a: { c: 'eq', i: 'body' }, uid: item.uid, on: false });
+  check(player.equip.body === item && !isLocked(item), 'a worn item can be unlocked without taking it off');
+  send(sim, { t: 'inv', op: 'lock', a: { c: 'eq', i: 'body' }, uid: item.uid, on: true });
+  check(isLocked(item), 'and locked again');
 }
 
 console.log(failedCount ? `\n${failedCount} check(s) failed` : '\nall lock checks passed');
