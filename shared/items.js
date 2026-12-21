@@ -1,6 +1,6 @@
 // Items: bases, rarity, affixes, level requirements, prices, loot rolls.
 // Shared by server (authoritative generation) and client (tooltips, icons).
-import { RUNEBOUND, lookOf, runeboundTier } from './looks.js';
+import { RUNEBOUND, WANDERER, lookOf, setLookTier } from './looks.js';
 import { isLocked } from './item-lock.js';
 import POOLS from './maps/affixes.json' with { type: 'json' };
 
@@ -181,6 +181,8 @@ const runeboundAffixes = {
 };
 const runeboundEntries = Object.entries(RUNEBOUND);
 const runeboundLevel = 15;
+const wandererEntries = Object.entries(WANDERER);
+const slotsOf = (entries, field) => Object.fromEntries(entries.map(([base, piece]) => [BASES[base].slot, field(base, piece)]));
 
 export const LEGENDARIES = {
   emberheart: { name: 'Emberheart', base: 'bow', desc: 'Every 4th arrow explodes in fire: 60% of its damage to enemies within 2.5 m, setting them alight.', fixed: { fireDmg: [20, 30], ignDur: [20, 30] } },
@@ -219,6 +221,15 @@ export const SETS = {
     bonus: { 2: { dex: 5 }, 4: { asPct: 10 }, 5: { crit: 5, critMulti: 20 } },
     text: { 2: '+5 Dexterity', 4: '+10% Attack Speed', 5: '+5% Critical Chance and +20% Critical Multiplier' },
   },
+  // a Rare set (21 Dec 2026): a Rare of its base, found by an archer from level 6, is one of its pieces now and then
+  wanderer: {
+    name: 'The Raven Wanderer', cls: 'archer', rarity: 1, minLevel: 6, chance: 0.15, color: '#c9a86a',
+    pieces: slotsOf(wandererEntries, (base, piece) => piece.name),
+    base: slotsOf(wandererEntries, base => base),
+    appearance: slotsOf(wandererEntries, (base, piece) => piece.appearance),
+    bonus: { 2: { dex: 4 }, 3: { msPct: 6 }, 5: { asPct: 6, crit: 3 } },
+    text: { 2: '+4 Dexterity', 3: '+6% Movement Speed', 5: '+6% Attack Speed and +3% Critical Chance' },
+  },
   hunter: {
     name: "The Huntsman's Garb", cls: 'archer', color: '#6fd36f',
     pieces: { helmet: "Huntsman's Hood", body: "Huntsman's Jerkin", gloves: "Huntsman's Grips", boots: "Huntsman's Treads", weapon: "Huntsman's Longbow", amulet: "Huntsman's Fang" },
@@ -237,10 +248,22 @@ export const SETS = {
   },
 };
 export const SET_CHANCE = 0.3;   // a Unique of a set's base, found by (or for) its class, is a piece of that set this often: each set its own chance (17 Nov 2026)
-// the sets a Unique of this base could belong to, for this class (two share the archer's armour and necklace since 17 Nov 2026)
-const setsOf = (base, cls) => Object.entries(SETS).filter(([, set]) =>
-  (set.rarity ?? 2) === 2 && cls === set.cls &&
+// the sets an item of this base and rarity could belong to, for this class and level (Unique sets, and Rare ones).
+// Legendary sets drop as Legendaries instead.
+const setsOf = (base, cls, rarity, ilvl) => Object.entries(SETS).filter(([, set]) =>
+  (set.rarity ?? 2) === rarity && rarity < 3 && cls === set.cls && ilvl >= (set.minLevel ?? 1) &&
   Object.keys(set.pieces).some(slot => (set.base?.[slot] || slot) === base));
+
+// one of the sets that fit, or none: each set its own chance (with two sets, 30% one, 30% the other, 40% neither)
+function rollSetPiece(fits) {
+  let r = rand();
+  for (const fit of fits) {
+    const chance = fit[1].chance ?? SET_CHANCE;
+    if (r < chance) return fit;
+    r -= chance;
+  }
+  return null;
+}
 // how many pieces of each set someone wears: { hunter: 4 }
 export function setCounts(equip) { const n = {}; for (const sl of SLOTS) { const it = equip?.[sl]; if (it?.set) n[it.set] = (n[it.set] || 0) + 1; } return n; }
 
@@ -307,7 +330,8 @@ export function genItem(ilvl, { rarity, mf = 0, cls, base, leg: want } = {}) {
   }
   // a Unique may be a set piece of its base, for its set's class
   // each set its own chance (17 Nov 2026): with two sets on the base, 30% one, 30% the other, 40% neither
-  if (rar === 2) { const fits = setsOf(base, cls); if (fits.length) { const r = rand(); setPiece = r < SET_CHANCE * fits.length ? fits[Math.min(fits.length - 1, Math.floor(r / SET_CHANCE))] : null; } }
+  const setFits = setsOf(base, cls, rar, ilvl);
+  if (setFits.length) setPiece = rollSetPiece(setFits);
   const B = BASES[base], RR = RARITY[rar];
   const tier = Math.min(4, Math.floor((ilvl - 1) / 4)), s = scale(ilvl, 0.14) * RR.baseMul;
   const st = {};
@@ -317,8 +341,12 @@ export function genItem(ilvl, { rarity, mf = 0, cls, base, leg: want } = {}) {
   const { mods, rng, roll } = rollMods(base, rar, ilvl, B.cls || cls, leg);
   let name = B.names[tier], extra = {};
   if (rar === 1) name = pick(RARE_A) + ' ' + pick(RARE_B);
-  if (rar === 2 && setPiece) { const [id, S] = setPiece; name = S.pieces[B.slot]; extra = { set: id, cls: S.cls }; }
-  else if (rar === 2) { const suf = pick(UNIQUE_OF), k = UNIQUE_BONUS[suf]; name = B.names[tier] + ' ' + suf; if (k && AFFIXES[k].on.includes(base)) mods[k] = (mods[k] || 0) + roll(k, AFFIXES[k].r, 0.8); }   // its name's bonus (a belt keeps to its own three)
+  if (setPiece) {
+    const [id, set] = setPiece;
+    name = set.pieces[B.slot];
+    extra = { set: id, cls: set.cls };
+    if (set.appearance?.[B.slot]) extra.appearance = set.appearance[B.slot];
+  } else if (rar === 2) { const suf = pick(UNIQUE_OF), k = UNIQUE_BONUS[suf]; name = B.names[tier] + ' ' + suf; if (k && AFFIXES[k].on.includes(base)) mods[k] = (mods[k] || 0) + roll(k, AFFIXES[k].r, 0.8); }   // its name's bonus (a belt keeps to its own three)
   if (leg) {
     name = leg.name;
     extra = { leg: legId };
@@ -493,11 +521,18 @@ export const WEAPON_DMG = 1.1 * WEAPON_BOOST;
 export const FORGE = { max: 9, chance: [95, 90, 82, 74, 65, 55, 45, 35, 25], dmg: 0.07, armor: 0.09, aff: 0.05, gold: 1.5 };
 export const upOf = it => Math.max(0, Math.min(FORGE.max, (it && it.up) | 0));
 
+// how much a forged item sparkles (0 none to 3 most): from +7 up, more the higher it is forged. Normal and Rare items
+// sparkle less (+7 and +8 the least, +9 the middle), so the full sparkle stays for Uniques and Legendaries.
+export function glintLevel(item) {
+  const level = Math.max(0, upOf(item) - 6);
+  if (!level || (item.rarity | 0) >= 2) return level;
+  return level === 3 ? 2 : 1;
+}
+
 export function forgeGlints(equip) {
   let code = 0;
   for (let index = 0; index < SLOTS.length; index++) {
-    const intensity = Math.max(0, upOf(equip[SLOTS[index]]) - 6);
-    code |= intensity << (2 * index);
+    code |= glintLevel(equip[SLOTS[index]]) << (2 * index);
   }
   return code;
 }
@@ -559,7 +594,7 @@ export const canEquip = (it, cls, level) => it && !isStack(it) && (it.cls === 'a
 export function armourCode(item) {
   if (!item) return 0;
   const shown = lookOf(item);
-  const tier = runeboundTier(shown.base, shown.appearance) ?? Math.min(4, Math.floor((shown.lvl - 1) / 4));
+  const tier = setLookTier(shown.base, shown.appearance) ?? Math.min(4, Math.floor((shown.lvl - 1) / 4));
   return tier * 4 + shown.rarity + 1;
 }
 

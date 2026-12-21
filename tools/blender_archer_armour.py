@@ -24,7 +24,8 @@ BODY = os.path.join(ROOT, 'public', 'models', f'player_{WHO}.glb')
 os.makedirs(OUT, exist_ok=True)
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 # each piece's slot, rarity and fit come from the asset list; pieces marked "retired" were replaced and are skipped
-MAN = json.load(open(os.path.join(ROOT, 'assets', 'manifest.month1.json')))
+# MANIFEST picks another asset list (a set's own pieces, written under their own names: "out")
+MAN = json.load(open(os.path.join(ROOT, 'assets', os.environ.get('MANIFEST', 'manifest.month1.json'))))
 SPEC = {a['id']: a for a in MAN.get(GROUP, [])}
 ids = argv or [a['id'] for a in MAN.get(GROUP, []) if not a.get('retired') and os.path.exists(os.path.join(RAW, a['id'], 'model.glb'))]
 SIDES = ('Left', 'Right')
@@ -70,6 +71,14 @@ def pct(vals, q):
     s = sorted(vals); return s[min(len(s) - 1, int(q * len(s)))] if s else 0.0
 
 
+def foot_points(co, dom, head, side):
+    # the shoe, heel included: some heel points follow the shin bone, and without them the boot is placed too far forward
+    bones = {side + 'Foot', side + 'ToeBase'}
+    ankle = head(side + 'Foot').z
+    shin = side + 'Leg'
+    return [p for p, d in zip(co, dom) if d in bones or (d == shin and p.z < ankle)]
+
+
 def measure(co, dom, head):
     M = {}
     pick = lambda names: [p for p, d in zip(co, dom) if d in names]
@@ -85,7 +94,7 @@ def measure(co, dom, head):
         E, W = head(s + 'ForeArm'), head(s + 'Hand'); d = (E - W).normalized(); L = (E - W).length
         r = pct([((p - W) - d * (p - W).dot(d)).length for p in pick({s + 'ForeArm'}) if 0.1 * L < (p - W).dot(d) < 0.9 * L], 0.7)
         M['arm' + s] = dict(E=E, W=W, d=d, L=L, r=r)
-        fv = pick({s + 'Foot', s + 'ToeBase'})
+        fv = foot_points(co, dom, head, s)
         M['leg' + s] = dict(K=head(s + 'Leg'), lo=Vector([min(p[i] for p in fv) for i in range(3)]), hi=Vector([max(p[i] for p in fv) for i in range(3)]))
     return M
 
@@ -128,6 +137,21 @@ def cut_below(ob, frac):
     bm.to_mesh(ob.data); bm.free(); ob.data.update()
 
 
+def keep_half(ob, side):
+    # a pair modelled side by side (boots): keep the one on +x or -x; the fit makes both sides from it
+    sign = 1 if side == '+x' else -1
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.x * sign < 0], context='VERTS')
+    bm.to_mesh(ob.data); bm.free(); ob.data.update()
+
+
+def keep_ratio(ob, slot, sp):
+    # share of triangles kept; "maxFaces" caps a dense community model (one glove came with 1.6 million)
+    ratio = sp.get('keep', KEEP[slot])
+    if sp.get('maxFaces'): ratio = min(ratio, sp['maxFaces'] / max(1, len(ob.data.polygons)))
+    return ratio
+
+
 def toe_forward(ob):
     # the sole's long side is the foot's length; the toe is the end farther from the shaft: turn it to -Y (front)
     P = [v.co for v in ob.data.vertices]; z0 = min(p.z for p in P); H = max(p.z for p in P) - z0
@@ -153,6 +177,19 @@ def put(ob, loc, axes, scale):
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
 
+def mirror_x(ob):
+    # a piece made for one side, turned into its twin ("mirror": the side that wears the twin)
+    ob.data.transform(Matrix.Scale(-1, 4, Vector((1, 0, 0)))); ob.data.flip_normals(); ob.data.update()
+
+
+def torso_size(ob, sz, band):
+    # a coat with sleeves or shoulder pads is wider than its torso: "torsoBand" [from, to] (shares of its height)
+    # sizes it by the width and depth of that band instead, so the sleeves stand out past the body as they should
+    if not band: return sz.x, sz.y
+    P = [v.co for v in ob.data.vertices if band[0] * sz.z < v.co.z < band[1] * sz.z]
+    return max(p.x for p in P) - min(p.x for p in P), max(p.y for p in P) - min(p.y for p in P)
+
+
 def place(slot, ob, M, kind=None, sp={}):
     X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
     sz = base_box(ob); out = [ob]
@@ -168,13 +205,15 @@ def place(slot, ob, M, kind=None, sp={}):
         lo, hi = M['head']; s = (hi.x - lo.x) * 1.04 * sp.get('fitScale', 1) / sz.x
         put(ob, Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2 + 0.005, hi.z + 0.01 - sz.z * s)), (X, Y, Z), (s, s, s))
     elif slot == 'body':
-        C = M['chest']; y0 = C['hips'].z - 0.1; y1 = C['neck'].z + 0.03
+        C = M['chest']; y0 = C['hips'].z - 0.1 - sp.get('drop', 0); y1 = C['neck'].z + 0.03   # drop: a longer coat, in metres
+        wx, wy = torso_size(ob, sz, sp.get('torsoBand'))
         put(ob, Vector((C['hips'].x, C['hips'].y + (C['back'] - C['front']) / 2, y0)), (X, Y, Z),
-            (C['halfW'] * 2 * 1.04 / sz.x, (C['front'] + C['back']) * 1.04 / sz.y, (y1 - y0) / sz.z))
+            (C['halfW'] * 2 * 1.04 / wx, (C['front'] + C['back']) * 1.04 / wy, (y1 - y0) / sz.z))
     elif slot == 'gloves':
         for i, s in enumerate(SIDES):
             A = M['arm' + s]; o = ob if i == 0 else ob.copy()
             if i: o.data = raw.copy(); bpy.context.scene.collection.objects.link(o); out.append(o)
+            if sp.get('mirror') == s: mirror_x(o)
             z = A['d']; y = (Y - z * Y.dot(z)).normalized(); x = y.cross(z)
             w = 2 * A['r'] * 1.12 * sp.get('fitScale', 1); hf = sp.get('handFrac', 0)   # hf: a gauntlet's hand part hangs below the wrist
             sz_z = A['L'] * 0.72 / (sz.z * (1 - hf))
@@ -183,6 +222,7 @@ def place(slot, ob, M, kind=None, sp={}):
         for i, s in enumerate(SIDES):
             G = M['leg' + s]; o = ob if i == 0 else ob.copy()
             if i: o.data = raw.copy(); bpy.context.scene.collection.objects.link(o); out.append(o)
+            if sp.get('mirror') == s: mirror_x(o)
             sy = (G['K'].z - 0.02 - G['lo'].z) / sz.z; sxy = math.sqrt((G['hi'].y - G['lo'].y) * 1.04 / sz.y * sy)
             put(o, Vector(((G['lo'].x + G['hi'].x) / 2, (G['lo'].y + G['hi'].y) / 2, G['lo'].z - 0.004)), (X, Y, Z), (sxy, sxy, sy))
     return out
@@ -285,8 +325,9 @@ for aid in ids:
     arm, body, co, dom, head = load_body()
     M = measure(co, dom, head)
     ob = load_piece(os.path.join(RAW, aid, 'model.glb'))
+    if sp.get('half'): keep_half(ob, sp['half'])
     if sp.get('cut'): cut_below(ob, sp['cut'])
-    dec = ob.modifiers.new('thin', 'DECIMATE'); dec.ratio = sp.get('keep', KEEP[slot]); dec.use_collapse_triangulate = True
+    dec = ob.modifiers.new('thin', 'DECIMATE'); dec.ratio = keep_ratio(ob, slot, sp); dec.use_collapse_triangulate = True
     bpy.context.view_layer.objects.active = ob; bpy.ops.object.modifier_apply(modifier=dec.name)
     if slot == 'boots': toe_forward(ob)
     pieces = place(slot, ob, M, kind, sp)
@@ -309,14 +350,15 @@ for aid in ids:
                 n.inputs[key].default_value = val
     for img in bpy.data.images:
         if img.users and img.size[0] > 512: img.scale(512, 512)
-    path = os.path.join(OUT, f'{slot}_r{rar}.glb')
+    name = sp.get('out') or f'{slot}_r{rar}'
+    path = os.path.join(OUT, f'{name}.glb')
     bpy.ops.object.select_all(action='DESELECT'); arm.select_set(True)
     for p in pieces: p.select_set(True)
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, use_selection=True, export_skins=True,
                               export_animations=False, export_image_format='JPEG', export_jpeg_quality=86)
-    index[f'{slot}_r{rar}'] = {'skinned': True, 'parts': [p.name for p in pieces], 'kb': os.path.getsize(path) // 1024, 'v': int(os.path.getmtime(path)),  # v: cache-buster
+    index[name] = {'skinned': True, 'parts': [p.name for p in pieces], 'kb': os.path.getsize(path) // 1024, 'v': int(os.path.getmtime(path)),  # v: cache-buster
                                'src': aid, **({'hideHair': False} if kind == 'hood' else {})}   # (the game no longer reads this: since 19 Nov 2026 the hair is hidden under every hood, src/render/meshy-hero.js)
-    print('PIECE', aid, '->', path, index[f'{slot}_r{rar}'])
+    print('PIECE', aid, '->', path, index[name])
 
 ip = os.path.join(OUT, 'index.json')
 old = json.load(open(ip)) if os.path.exists(ip) else {}

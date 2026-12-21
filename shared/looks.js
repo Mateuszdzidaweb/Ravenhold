@@ -16,9 +16,23 @@ export const RUNEBOUND = {
   bow: { name: 'Runebound Longbow', appearance: 'runebound_bow', tier: 5 },
 };
 
-export function runeboundTier(base, appearance) {
-  const piece = RUNEBOUND[base];
-  return appearance && piece?.appearance === appearance ? piece.tier : null;
+// The Raven Wanderer: a Rare archer set from the Meshy community's models. Its own tier (6) picks its fitted
+// pieces and bow (shared/gear-models.js), so every piece looks the same at any item level.
+export const WANDERER = {
+  a_helmet: { name: "Wanderer's Hood", appearance: 'wanderer_hood', tier: 6 },
+  a_body: { name: "Wanderer's Vanguard Coat", appearance: 'wanderer_armor', tier: 6 },
+  a_gloves: { name: "Wanderer's Darkbound Grips", appearance: 'wanderer_gloves', tier: 6 },
+  a_boots: { name: "Wanderer's Laced Boots", appearance: 'wanderer_boots', tier: 6 },
+  bow: { name: "Wanderer's Raven Bow", appearance: 'wanderer_bow', tier: 6 },
+};
+
+const SET_LOOKS = [RUNEBOUND, WANDERER];
+
+// The tier a set piece's own look is drawn at, or null for an item drawn by its level.
+export function setLookTier(base, appearance) {
+  if (!appearance) return null;
+  const piece = SET_LOOKS.map(looks => looks[base]).find(entry => entry?.appearance === appearance);
+  return piece ? piece.tier : null;
 }
 
 // What decides how an item is drawn. `name` is only for the tooltip: where the look came from.

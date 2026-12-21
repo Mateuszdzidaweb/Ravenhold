@@ -10,7 +10,7 @@ export function gearEntries(level = 15, rarity = 0) {
       const legend = Object.values(LEGENDARIES).find(piece => piece.set === id && piece.base === base);
       entries.push({
         name, base, set: id, cls: set.cls, rarity: set.rarity ?? 2, legend,
-        appearance: legend?.appearance, lvl: Math.max(level, set.minLevel || 1),
+        appearance: legend?.appearance ?? set.appearance?.[slot], lvl: Math.max(level, set.minLevel || 1),
       });
     }
   }

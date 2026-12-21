@@ -8,14 +8,20 @@ from mathutils import Vector, Matrix
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 WHO = os.environ.get('BODY', 'archer')   # 28 Nov 2026: BODY=warrior renders the warrior's pieces (manifest warriorArmour) into icons/warrior
 OUT = os.path.join(ROOT, 'public', 'models', 'items', 'icons', WHO)
-SPEC = {a['id']: a for a in json.load(open(os.path.join(ROOT, 'assets', 'manifest.month1.json'))).get('archerArmour' if WHO == 'archer' else WHO + 'Armour', [])}
+# MANIFEST: another asset list (a set's pieces, named by "out"; its "icons" list adds pieces rendered from a finished
+# model, "iconModel", such as a bow, tilted across the picture by "iconTilt" degrees). SIZE: the picture's size in px.
+MAN = json.load(open(os.path.join(ROOT, 'assets', os.environ.get('MANIFEST', 'manifest.month1.json'))))
+SPEC = {a['id']: a for a in MAN.get('archerArmour' if WHO == 'archer' else WHO + 'Armour', []) + MAN.get('icons', [])}
+SIZE = int(os.environ.get('SIZE', 160))
 os.makedirs(OUT, exist_ok=True)
 PI = math.pi
 
 for aid in sys.argv[sys.argv.index('--') + 1:]:
     sp = SPEC[aid]
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'assets', 'raw', aid, 'model.glb'))
+    model = os.path.join(ROOT, sp['iconModel']) if sp.get('iconModel') else os.path.join(ROOT, 'assets', 'raw', aid, 'model.glb')
+    bpy.ops.import_scene.gltf(filepath=model)
+    for o in [o for o in bpy.context.scene.objects if o.type == 'EMPTY']: bpy.data.objects.remove(o, do_unlink=True)
     ms = [o for o in bpy.context.scene.objects if o.type == 'MESH']
     for o in ms: o.select_set(True)
     bpy.context.view_layer.objects.active = ms[0]
@@ -33,13 +39,17 @@ for aid in sys.argv[sys.argv.index('--') + 1:]:
                 for k in ('Emission Color',):
                     for l in list(n.inputs[k].links): m.node_tree.links.remove(l)
                 n.inputs['Emission Strength'].default_value = 0
-    ob.matrix_world = Matrix.Rotation(math.radians(8), 4, 'X') @ Matrix.Rotation(math.radians(-28), 4, 'Z')
+    if sp.get('half'):   # one of a pair, as it is worn (tools/blender_archer_armour.py)
+        bm = bmesh.new(); bm.from_mesh(ob.data); sign = 1 if sp['half'] == '+x' else -1
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.x * sign < 0], context='VERTS'); bm.to_mesh(ob.data); bm.free()
+    tilt = Matrix.Rotation(math.radians(sp.get('iconTilt', 0)), 4, 'Y')
+    ob.matrix_world = tilt @ Matrix.Rotation(math.radians(8), 4, 'X') @ Matrix.Rotation(math.radians(-28), 4, 'Z')
     bpy.context.view_layer.update()
     pts = [ob.matrix_world @ v.co for v in ob.data.vertices]
     xs, zs = [p.x for p in pts], [p.z for p in pts]; cx, cz = (min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2
     span = max(max(xs) - min(xs), max(zs) - min(zs)) * 1.08; y0 = min(p.y for p in pts)
     s = bpy.context.scene
-    s.render.engine = 'BLENDER_EEVEE'; s.render.resolution_x = s.render.resolution_y = 160; s.render.film_transparent = True
+    s.render.engine = 'BLENDER_EEVEE'; s.render.resolution_x = s.render.resolution_y = SIZE; s.render.film_transparent = True
     s.view_settings.view_transform = 'Standard'; s.view_settings.exposure = -0.2
     w = bpy.data.worlds.new('w'); w.use_nodes = True; w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.42, 0.43, 0.47, 1); s.world = w
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); s.collection.objects.link(cam)
@@ -49,5 +59,5 @@ for aid in sys.argv[sys.argv.index('--') + 1:]:
         Ld = bpy.data.lights.new(name, 'AREA'); Ld.energy = energy * 0.45; Ld.color = color; Ld.size = size * span
         o = bpy.data.objects.new(name, Ld); o.location = (cx + loc[0] * span, loc[1] * span, cz + loc[2] * span); s.collection.objects.link(o)
         o.rotation_euler = (Vector((cx, 0, cz)) - o.location).to_track_quat('-Z', 'Y').to_euler()
-    s.render.filepath = os.path.join(OUT, f"{sp['slot']}_r{sp['rarity']}.png"); bpy.ops.render.render(write_still=True)
+    s.render.filepath = os.path.join(OUT, (sp.get('out') or f"{sp['slot']}_r{sp['rarity']}") + '.png'); bpy.ops.render.render(write_still=True)
     print('ICON', aid, '->', s.render.filepath)

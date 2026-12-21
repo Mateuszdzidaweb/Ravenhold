@@ -154,5 +154,44 @@
   "kb": 470,
   "v": 1794574534,
   "src": "arch_boots_r3"
+ },
+ "wanderer_hood": {
+  "skinned": true,
+  "parts": [
+   "helmet_0"
+  ],
+  "kb": 312,
+  "v": 1797854401,
+  "src": "wanderer_hood",
+  "hideHair": false
+ },
+ "wanderer_armor": {
+  "skinned": true,
+  "parts": [
+   "body_0"
+  ],
+  "kb": 426,
+  "v": 1797854968,
+  "src": "wanderer_armor"
+ },
+ "wanderer_gloves": {
+  "skinned": true,
+  "parts": [
+   "gloves_0",
+   "gloves_1"
+  ],
+  "kb": 509,
+  "v": 1797856343,
+  "src": "wanderer_gloves"
+ },
+ "wanderer_boots": {
+  "skinned": true,
+  "parts": [
+   "boots_0",
+   "boots_1"
+  ],
+  "kb": 198,
+  "v": 1797856408,
+  "src": "wanderer_boots"
  }
 }

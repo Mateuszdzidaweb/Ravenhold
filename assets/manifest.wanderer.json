@@ -1,0 +1,50 @@
+{
+  "source": "Meshy community models (free to use), downloaded 21 Dec 2026: Hooded Wanderer, Midnight Vanguard Armor and Worn Leather Lace-Up Boots by rotter.philip; Leather Darkbound Gauntlet by mellow_quartz655; Raven Bow by joernpeba",
+  "archerArmour": [
+    {
+      "id": "wanderer_hood",
+      "out": "wanderer_hood",
+      "slot": "helmet",
+      "fit": "hood",
+      "maxFaces": 7000
+    },
+    {
+      "id": "wanderer_armor",
+      "out": "wanderer_armor",
+      "slot": "body",
+      "maxFaces": 8000,
+      "freeShoulders": true,
+      "pull": 0.75,
+      "torsoBand": [
+        0.12,
+        0.28
+      ],
+      "drop": 0.1
+    },
+    {
+      "id": "wanderer_gloves",
+      "out": "wanderer_gloves",
+      "slot": "gloves",
+      "maxFaces": 4000,
+      "handFrac": 0.3,
+      "mirror": "Right"
+    },
+    {
+      "id": "wanderer_boots",
+      "out": "wanderer_boots",
+      "slot": "boots",
+      "half": "+x",
+      "maxFaces": 3000,
+      "mirror": "Right"
+    }
+  ],
+  "icons": [
+    {
+      "id": "wanderer_bow",
+      "out": "wanderer_bow",
+      "slot": "weapon",
+      "iconModel": "public/models/items/raven_bow.glb",
+      "iconTilt": -40
+    }
+  ]
+}

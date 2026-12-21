@@ -7,20 +7,23 @@ import { computeStats } from '../shared/skills.js';
 import { BASES, LEGENDARIES, SETS } from '../shared/items.js';
 import { Sim } from '../shared/sim.js';
 import { itemIconUrl, tierOfCode } from '../shared/item-icons.js';
-import { RUNEBOUND } from '../shared/looks.js';
+import { RUNEBOUND, WANDERER } from '../shared/looks.js';
 import { DRY, forgeGlints, slotGlints, SLOTS, armourCode, canEquip, genItem, isGear, rollLoot } from '../shared/items.js';
 
 let bad = 0;
 const ok = (c, what, more = '') => { console.log(`${c ? 'ok  ' : 'FAIL'} ${what}${more ? '  (' + more + ')' : ''}`); if (!c) bad++; };
 
-const upgraded = { weapon: { up: 9 }, gloves: { up: 7 }, boots: { up: 8 }, body: { up: 6 } };
+const upgraded = { weapon: { up: 9, rarity: 2 }, gloves: { up: 7, rarity: 3 }, boots: { up: 8, rarity: 2 }, body: { up: 6, rarity: 2 } };
 const glints = forgeGlints(upgraded);
 ok(forgeGlints({}) === 0 && forgeGlints({ body: { up: 6 } }) === 0, 'no glints below +7');
 for (const slot of SLOTS) {
   const expected = Math.max(0, (upgraded[slot]?.up || 0) - 6);
   ok(slotGlints(glints, slot) === expected, slot + ' sparkles independently');
-  ok(slotGlints(forgeGlints({ [slot]: { up: 9 } }), slot) === 3, slot + ' reaches maximum sparkle at +9');
+  ok(slotGlints(forgeGlints({ [slot]: { up: 9, rarity: 2 } }), slot) === 3, slot + ' reaches maximum sparkle at +9');
 }
+const rareGlints = [7, 8, 9].map(up => slotGlints(forgeGlints({ body: { up, rarity: 1 } }), 'body'));
+ok(rareGlints.join() === '1,1,2', 'a Rare sparkles less: +7 and +8 faintly, +9 in the middle', rareGlints.join());
+ok(slotGlints(forgeGlints({ body: { up: 9, rarity: 0 } }), 'body') === 2, 'a Normal +9 sparkles like a Rare');
 
 const jerkin = genItem(10, { base: 'a_body', rarity: 0 });
 const aegis = { ...jerkin, appearance: 'runebound_aegis' };
@@ -51,6 +54,33 @@ ok(stages[1].dex === stages[0].dex + 5, 'Runebound pair grants Dexterity');
 ok(stages[3].asBonus === stages[2].asBonus + 10, 'four Runebound pieces grant Attack Speed');
 ok(stages[4].crit === stages[3].crit + 5 && stages[4].critMulti === stages[3].critMulti + 20,
   'full Runebound grants both critical bonuses');
+
+// the Raven Wanderer: a Rare set, from level 6, drawn by its own fitted models and icons at any level
+const wanderer = { cls: 'archer', level: 20, equip: {} };
+const wandererStages = [];
+for (const [base, piece] of Object.entries(WANDERER)) {
+  let gear = null;
+  for (let tries = 0; tries < 400 && gear?.set !== 'wanderer'; tries++) gear = genItem(8, { base, rarity: 1, cls: 'archer' });
+  ok(gear.set === 'wanderer' && gear.rarity === 1 && gear.name === piece.name, piece.name + ' drops as a Rare');
+  ok(gear.appearance === piece.appearance && tierOfCode(armourCode(gear)) === 6, piece.name + ' wears its own model');
+  ok(picture(gear).endsWith('/archer/' + piece.appearance + '.png'), piece.name + ' has its own icon');
+  ok(existsSync(new URL('../public' + picture(gear), import.meta.url)), piece.name + ' icon file exists');
+  ok(tierOfCode(armourCode({ ...gear, lvl: 20 })) === 6, piece.name + ' keeps its look at level 20');
+  const early = Array.from({ length: 300 }, () => genItem(5, { base, rarity: 1, cls: 'archer' }));
+  ok(early.every(item => item.set !== 'wanderer'), 'no ' + piece.name + ' before level 6');
+  const forgedPiece = { ...gear, up: 8 };
+  ok(slotGlints(forgeGlints({ [gear.slot]: forgedPiece }), gear.slot) === 1, piece.name + ' sparkles faintly at +8 (a Rare)');
+  wanderer.equip[gear.slot] = { ...gear, mods: {} };
+  wandererStages.push(computeStats(wanderer));
+}
+ok(wandererStages[1].dex === wandererStages[0].dex + 4, 'two Wanderer pieces grant Dexterity');
+ok(wandererStages[4].crit === wandererStages[3].crit + 3, 'the full Wanderer set grants Critical Chance');
+const uniques = Array.from({ length: 3000 }, () => genItem(10, { base: 'a_body', rarity: 2, cls: 'archer' }));
+ok(uniques.every(item => item.set !== 'wanderer'), 'Unique armour is never a Wanderer piece');
+const rares = Array.from({ length: 4000 }, () => genItem(10, { base: 'a_body', rarity: 1, cls: 'archer' }));
+const share = rares.filter(item => item.set === 'wanderer').length / rares.length;
+ok(share > 0.11 && share < 0.19, 'about one Rare archer coat in seven is the Wanderer\'s', (share * 100).toFixed(1) + '%');
+ok(existsSync(new URL('../public/models/items/raven_bow.glb', import.meta.url)), 'the Raven Bow model exists');
 
 const entries = gearEntries();
 const names = new Set(entries.map(item => item.name));

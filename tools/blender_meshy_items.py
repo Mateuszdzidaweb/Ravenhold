@@ -18,11 +18,39 @@ ITEMS = {'bow_m0': ('bow_t0', 1.0), 'bow_m1': ('bow_t1', 1.15), 'bow_m2': ('bow_
          # the warrior's Meshy gear (28 Nov 2026), one look for every tier: swords point up (+Y) with the grip at the origin under the
          # cross-guard, the maul's head up with the lower hand's grip at the origin, the shield's face toward the game's +Z with the
          # origin on its back where the arm holds it; swords and the maul carry trail_base / trail_tip empties for the swing trail
+         # the Wanderer's Raven Bow (21 Dec 2026, Meshy community): its modelled string is dropped (the game draws its own)
+         'raven_bow': ('raven_bow', 1.35),
          'sword1_m0': ('wsword1', 0.95, 'sword'), 'sword2_m0': ('wsword2', 1.5, 'sword'), 'hammer_m0': ('whammer', 1.3, 'hammer'), 'shield_m0': ('wshield', 0.78, 'shield')}
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 ONLY = set(argv)
+# dense community models are cut down to this many faces before they're placed (held gear is small on screen)
+MAX_FACES = {'raven_bow': 6000}
+MAX_TEXTURE = {'raven_bow': 512}   # px; the others keep 1K
 SHIELD_FRONT_MINUS_Y = {'shield_m0'}   # shields whose face already lies on -Y as imported (wshield: its convex face, boss and emblem; checked on the icon)
 os.makedirs(os.path.join(OUT, 'icons'), exist_ok=True)
+
+
+def is_string(comp):
+    # a modelled bowstring: a long piece under a centimetre thick (the game draws a string that pulls back)
+    ext = sorted(max(v.co[i] for v in comp) - min(v.co[i] for v in comp) for i in range(3))
+    return ext[1] < 0.012 and ext[2] > 0.3
+
+
+def string_ends(bm, strings):
+    # a string's ends can be joined to the bow's tips: also drop what lies along its line, short of the tips themselves
+    zs = [v.co.z for v in bm.verts]; z0, z1 = min(zs), max(zs); margin = 0.05 * (z1 - z0)
+    out = []
+    for comp in strings:
+        cx = sum(v.co.x for v in comp) / len(comp); cy = sum(v.co.y for v in comp) / len(comp)
+        r = 1.5 * max(max(abs(v.co.x - cx), abs(v.co.y - cy)) for v in comp)
+        out += [v for v in bm.verts if abs(v.co.x - cx) < r and abs(v.co.y - cy) < r and z0 + margin < v.co.z < z1 - margin]
+    return out
+
+
+def decimate(ob, iid):
+    if iid not in MAX_FACES or len(ob.data.polygons) <= MAX_FACES[iid]: return
+    dec = ob.modifiers.new('thin', 'DECIMATE'); dec.ratio = MAX_FACES[iid] / len(ob.data.polygons); dec.use_collapse_triangulate = True
+    bpy.context.view_layer.objects.active = ob; bpy.ops.object.modifier_apply(modifier=dec.name)
 
 
 def prepare(src, length, kind='bow', iid=''):
@@ -49,12 +77,13 @@ def prepare(src, length, kind='bow', iid=''):
                 y = e.other_vert(x)
                 if y not in seen: seen.add(y); stack.append(y)
         comps.append(comp)
-    n = len(bm.verts); drop = [v for c in comps if len(c) < 0.03 * n for v in c]
+    n = len(bm.verts); drop = [v for c in comps if len(c) < 0.03 * n or is_string(c) for v in c]
+    drop += string_ends(bm, [c for c in comps if is_string(c)])
     if os.environ.get('XB_DEBUG'):
         for c in sorted(comps, key=len, reverse=True)[:12]:
             cx = sum(v.co.x for v in c) / len(c); cy = sum(v.co.y for v in c) / len(c); cz = sum(v.co.z for v in c) / len(c)
             print('COMP n=%d (%.1f%%) centre=(%.3f, %.3f, %.3f)' % (len(c), 100 * len(c) / n, cx, cy, cz))
-    if drop: bmesh.ops.delete(bm, geom=drop, context='VERTS')
+    if drop: bmesh.ops.delete(bm, geom=list(set(drop)), context='VERTS')
     # axes: longest extent → Z (the game's +Y), the curve's depth → X, thickness → Y
     P = [v.co.copy() for v in bm.verts]
     ext = [max(p[i] for p in P) - min(p[i] for p in P) for i in range(3)]
@@ -190,6 +219,10 @@ for iid, spec in ITEMS.items():
     asset, length, kind = (spec + ('bow',))[:3]
     if ONLY and iid not in ONLY: continue
     ob = prepare(os.path.join(RAW, asset, 'model.glb'), length, kind, iid)
+    decimate(ob, iid)
+    for img in bpy.data.images:
+        cap = MAX_TEXTURE.get(iid)
+        if cap and img.size[0] > cap: img.scale(cap, cap)
     ob.name = iid
     path = os.path.join(OUT, iid + '.glb')
     bpy.ops.object.select_all(action='DESELECT')
