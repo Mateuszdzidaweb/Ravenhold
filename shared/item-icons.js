@@ -16,8 +16,8 @@ export const tierOf = lvl => Math.min(4, Math.floor(((lvl || 1) - 1) / 4));
 export const variantOf = lvl => VARIANT_BY_TIER[tierOf(lvl)];
 // code = tier*4 + rarity + 1
 export const variantOfCode = code => (code ? VARIANT_BY_TIER[Math.min(4, Math.floor((code - 1) / 4))] : 0);
-// 5 to 7: set looks (looks.js)
-export const tierOfCode = code => (code ? Math.min(7, Math.floor((code - 1) / 4)) : 0);
+// 5 to 8: set looks (looks.js)
+export const tierOfCode = code => (code ? Math.min(8, Math.floor((code - 1) / 4)) : 0);
 export const hasModel = base => MODEL_BASES.includes(base);
 const slotOf = base => (base?.startsWith('a_') ? base.slice(2) : base); // the archer's leather bases are a_<slot>
 export const archerIconUrl = (base, rarity = 0) =>

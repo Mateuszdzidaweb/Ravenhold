@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { THEME } from '../theme.js';
 import { createTravelMark } from './travel-marks.js';
-import { Frost, iceHead } from './frost.js';
+import { Frost, iceHead, excludeFrostTrail } from './frost.js';
 import { createBlizzard } from './blizzard.js';
 import { poisonStyle, toxicZone, venomSplash } from './poison-path.js';
 import { chargeZone, lightningStyle } from './lightning-path.js';
@@ -458,7 +458,8 @@ export class Effects {
   arrow(from, to, heavy = false, col = 0xffe2a0, el = null, o = null) {
     const len = heavy ? 0.9 : 0.7;
     const ghost = !!o?.ghost;
-    const gm = ghost ? glowMat(col) : null;
+    const icy = el === 'frost' && DARK;
+    const gm = ghost || icy ? glowMat(col) : null;
     const m = shared(new THREE.Mesh(ARROW.shaft[heavy ? 1 : 0], gm || ARROW.shaftMat));
     this.scene.add(m);
     const tip = shared(new THREE.Mesh(ARROW.tip, gm || ARROW.tipMat));
@@ -468,7 +469,8 @@ export class Effects {
     const dur = Math.max(0.08, distance / (o?.speed || 32));
     const colour = new THREE.Color(col);
     // a crystal head
-    if (el === 'frost' && DARK && !ghost) {
+    if (icy) excludeFrostTrail(this.scene, m);
+    if (icy && !ghost) {
       const h = iceHead(heavy);
       h.position.z = len / 2 + 0.05;
       m.add(h);

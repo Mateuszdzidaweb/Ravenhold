@@ -22,6 +22,7 @@ const THEMES = {
   hunter: { col: 0x6fd36f },
   rime: { col: 0x7fd4f0 }, // the sets' own bows (Huntsman's Longbow, Rimewalker's Arbalest)
   // black feathers and violet runes, not wood: no brown stain, and less edge glow, which would light every feather
+  shadowbow: { col: 0x7edab1, stain: 0, rim: 0.1 },
   blackstorm: { col: 0xc870ff, stain: 0, rim: 0.1 },
 };
 

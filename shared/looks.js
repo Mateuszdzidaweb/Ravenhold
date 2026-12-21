@@ -37,7 +37,16 @@ export const BLACKSTORM = {
   bow: { name: 'Blackstorm Longbow', appearance: 'blackstorm_bow', tier: 7 },
 };
 
-const SET_LOOKS = [RUNEBOUND, WANDERER, BLACKSTORM];
+export const SHADOWBOW = {
+  a_helmet: { name: 'Shadowbow Masked Hood', appearance: 'shadowbow_helmet', tier: 8 },
+  a_body: { name: 'Shadowbow Mantle', appearance: 'shadowbow_body', tier: 8 },
+  a_gloves: { name: 'Shadowbow Grips', appearance: 'shadowbow_gloves', tier: 8 },
+  a_boots: { name: 'Shadowbow Treads', appearance: 'shadowbow_boots', tier: 8 },
+  a_legs: { name: 'Shadowbow Trousers', appearance: 'shadowbow_legs', tier: 8 },
+  bow: { name: 'Shadowbow Longbow', appearance: 'shadowbow_bow', tier: 8 },
+};
+
+const SET_LOOKS = [RUNEBOUND, WANDERER, BLACKSTORM, SHADOWBOW];
 
 // The tier a set piece's own look is drawn at, or null for an item drawn by its level.
 export function setLookTier(base, appearance) {
@@ -53,6 +62,11 @@ const LOOK_FIELDS = ['lvl', 'rarity', 'leg', 'set', 'appearance', 'cls'];
 const PRICE_BASE = 25;
 const PRICE_PER_LEVEL = 6;
 const PRICE_BY_RARITY = [1, 1.3, 1.7, 2.2];
+
+export function weaponLook(weapon) {
+  const shown = lookOf(weapon);
+  return shown?.leg || shown?.set || undefined;
+}
 
 // The fields an item is drawn from: its own, or the look it was given.
 export function lookOf(item) {

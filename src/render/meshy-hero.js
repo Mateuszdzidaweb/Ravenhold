@@ -5,6 +5,7 @@
 // of one, rescaled so the string is released when the game fires the arrow (220 ms after the event).
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { createCapeMotion } from './sentinel-cape.js';
 import { createForgeGlints } from './forge-glints.js';
 import { MODELS, gltfLoader } from './models.js';
 import { addRim } from './hero.js';
@@ -1163,7 +1164,12 @@ export function makeMeshyHero(lookId) {
           const useTailored = Boolean(tailored && model);
           const scene = !model && tailored && fallback ? await archerPiece(fallback, pieceIdx[fallback].v) : model;
           if (!scene || worn[slot] !== current) return;
-          worn[slot].objs = fit.wear(slot, scene);
+          current.objs = fit.wear(slot, scene);
+          const cloth = scene.getObjectByName('cape_sentinel');
+          if (cloth) {
+            const cape = current.objs.find(mesh => mesh.geometry === cloth.geometry);
+            if (cape) current.moveCape = createCapeMotion(cape, root);
+          }
           if (slot === 'gloves') {
             for (const object of worn[slot].objs) {
               for (const [n, b] of [
@@ -1299,6 +1305,7 @@ export function makeMeshyHero(lookId) {
           material.emissive?.setRGB(Math.max(0, hitT) * 3, 0, 0);
         }
       }
+      worn.body?.moveCape?.(dt, speedS / GAIT_RUN, state.dead);
       mixer.update(dt);
       // (after the clips, which may key it)
       if (headBone) headBone.scale.setScalar(HEAD_SCALE);

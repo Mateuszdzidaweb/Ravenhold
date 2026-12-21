@@ -17,8 +17,8 @@ const pulseSeconds = 0.64;
 const glintStyles = [
   null,
   { count: 2, interval: 1.65, strength: 1.1 },
-  { count: 4, interval: 1.45, strength: 1.35 },
-  { count: 7, interval: 1.12, strength: 1.85 },
+  { count: 3, interval: 1.45, strength: 1.35 },
+  { count: 5, interval: 1.12, strength: 1.85 },
 ];
 const maxGlints = SLOTS.length * glintStyles[3].count;
 
@@ -33,7 +33,7 @@ const material = new THREE.ShaderMaterial({
       brightness = pulse;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
       float size = clamp(46. * projectionMatrix[1][1] / gl_Position.w, 9., 24.);
-      gl_PointSize = size * (.35 + .7 * pulse);
+      gl_PointSize = .38 * size * (.35 + .7 * pulse);
     }
   `,
   fragmentShader: `

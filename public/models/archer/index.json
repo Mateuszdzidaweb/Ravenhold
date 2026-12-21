@@ -323,5 +323,63 @@
   "kb": 251,
   "v": 1797870114,
   "src": "runebound_legguards"
+ },
+ "shadowbow_body": {
+  "skinned": true,
+  "parts": [
+   "body_sentinel",
+   "cape_sentinel",
+   "Sentinel gambeson"
+  ],
+  "kb": 4685,
+  "v": 1,
+  "src": "shadowbow_body",
+  "covers": [
+   "arms"
+  ]
+ },
+ "shadowbow_boots": {
+  "skinned": true,
+  "parts": [
+   "boots_sentinel"
+  ],
+  "kb": 769,
+  "v": 1,
+  "src": "shadowbow_boots"
+ },
+ "shadowbow_gloves": {
+  "skinned": true,
+  "parts": [
+   "gloves_sentinel",
+   "Sentinel gloves"
+  ],
+  "kb": 1375,
+  "v": 1,
+  "src": "shadowbow_gloves",
+  "covers": [
+   "hands"
+  ]
+ },
+ "shadowbow_helmet": {
+  "skinned": true,
+  "parts": [
+   "helmet_sentinel"
+  ],
+  "kb": 882,
+  "v": 1,
+  "src": "shadowbow_helmet"
+ },
+ "shadowbow_legs": {
+  "skinned": true,
+  "parts": [
+   "legs_sentinel"
+  ],
+  "kb": 1298,
+  "v": 1,
+  "src": "shadowbow_legs",
+  "covers": [
+   "hips",
+   "trousers"
+  ]
  }
 }

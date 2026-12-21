@@ -7,7 +7,7 @@
 // methods are copied onto Sim.prototype below, so `this.damage(...)` and the rest work everywhere as before.
 import { CHEST_RULES } from './chests.js';
 import { fightInReach, pursue } from './sim/enemy-tactics.js';
-import { lookOf } from './looks.js';
+import { weaponLook } from './looks.js';
 import { LooksPart } from './sim/looks.js';
 import { DUNGEONS, baseZone, dungeonOf } from './dungeon.js';
 import { MATS, STONES, armourCode, beltCap, forgeGlints, itemName } from './items.js';
@@ -1546,10 +1546,4 @@ for (const P of [
     }
     Object.defineProperty(Sim.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));
   }
-}
-
-// A worn weapon's Legendary or set look (the bow's model), from the look it shows (shared/looks.js).
-function weaponLook(weapon) {
-  const shown = lookOf(weapon);
-  return shown?.leg || shown?.set || undefined;
 }

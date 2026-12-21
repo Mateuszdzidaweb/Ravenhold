@@ -1,6 +1,6 @@
 // Items: bases, rarity, affixes, level requirements, prices, loot rolls.
 // Shared by server (authoritative generation) and client (tooltips, icons).
-import { RUNEBOUND, BLACKSTORM, WANDERER, lookOf, setLookTier } from './looks.js';
+import { RUNEBOUND, BLACKSTORM, SHADOWBOW, WANDERER, lookOf, setLookTier } from './looks.js';
 import { isLocked } from './item-lock.js';
 import POOLS from './maps/affixes.json' with { type: 'json' };
 
@@ -520,6 +520,7 @@ const runePowers = {
 const runeboundEntries = Object.entries(RUNEBOUND);
 const runeboundLevel = 15;
 const wandererEntries = Object.entries(WANDERER);
+const shadowbowEntries = Object.entries(SHADOWBOW);
 const blackstormEntries = Object.entries(BLACKSTORM);
 const slotsOf = (entries, field) =>
   Object.fromEntries(entries.map(([base, piece]) => [BASES[base].slot, field(base, piece)]));
@@ -690,6 +691,30 @@ export const SETS = {
     },
   },
   // a Unique set built round Lightning
+  shadowbow: {
+    name: 'Shadowbow Sentinel',
+    cls: 'archer',
+    minLevel: 11,
+    chance: 0.1,
+    color: '#7edab1',
+    pieces: slotsOf(shadowbowEntries, (base, piece) => piece.name),
+    base: slotsOf(shadowbowEntries, base => base),
+    appearance: slotsOf(shadowbowEntries, (base, piece) => piece.appearance),
+    bonus: {
+      2: { psnDmg: 12 },
+      3: { psnPen: 8 },
+      4: { psnSkills: 1 },
+      5: { crit: 3 },
+      6: { psnOnHit: 10 },
+    },
+    text: {
+      2: '+12% Poison Damage',
+      3: 'Poison Damage ignores 8% of enemy Poison Resistance',
+      4: '+1 to Poison skills',
+      5: '+3% Critical Chance',
+      6: '10% chance to Poison on Hit',
+    },
+  },
   blackstorm: {
     name: 'The Blackstorm',
     cls: 'archer',

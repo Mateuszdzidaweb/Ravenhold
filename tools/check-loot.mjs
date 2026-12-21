@@ -235,6 +235,26 @@ ok(
 
 ok(existsSync(new URL('../public/models/items/raven_bow.glb', import.meta.url)), 'the Raven Bow model exists');
 
+const sentinel = { cls: 'archer', level: 11, equip: {} };
+const sentinelEntries = gearEntries(11).filter(entry => entry.set === 'shadowbow');
+ok(sentinelEntries.length === 6, 'all six Shadowbow Sentinel pieces appear in the guide');
+for (const entry of sentinelEntries) {
+  const options = { base: entry.base, cls: sentinel.cls, rarity: 2 };
+  const rolls = Array.from({ length: 500 }, () => genItem(11, options));
+  const piece = rolls.find(item => item.set === 'shadowbow');
+  ok(piece?.name === entry.name && canEquip(piece, 'archer', 11), entry.name + ' drops at level 11');
+  ok(!canEquip(piece, 'warrior', 11), entry.name + ' requires an Archer');
+  const early = Array.from({ length: 200 }, () => genItem(10, options));
+  ok(early.every(item => item.set !== 'shadowbow'), entry.name + ' never drops early');
+  const model = gearModel(piece);
+  ok(model.id.endsWith('/' + piece.appearance), entry.name + ' has a dedicated model');
+  ok(existsSync(new URL('../public/models/' + model.id + '.glb', import.meta.url)), entry.name + ' model exists');
+  ok(existsSync(new URL('../public' + picture(piece), import.meta.url)), entry.name + ' icon exists');
+  sentinel.equip[piece.slot] = { ...piece, mods: {}, up: 9 };
+}
+const sentinelStats = computeStats(sentinel);
+ok(sentinelStats.psnOnHit === 10 && sentinelStats.elPen.poison === 8, 'Shadowbow bonuses stack at +9');
+
 // the Blackstorm: a Unique set, from level 12, with its own models and icons
 const storm = { cls: 'archer', level: 20, equip: {} };
 const stormStages = [];

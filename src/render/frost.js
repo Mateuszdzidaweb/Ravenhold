@@ -231,6 +231,17 @@ const domeMat = () =>
       'uniform float uA; varying vec3 vN, vV; void main() { float fr = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2); gl_FragColor = vec4(vec3(0.5, 0.78, 1.0) * (0.18 + 0.9 * fr), uA * (0.08 + 0.8 * fr)); }',
   });
 
+export function excludeFrostTrail(scene, object) {
+  const excluded = (scene.userData.noAO ||= []);
+  excluded.push(object);
+  object.addEventListener('removed', function release() {
+    object.removeEventListener('removed', release);
+    const list = scene.userData.noAO;
+    const index = list.indexOf(object);
+    if (index >= 0) list.splice(index, 1);
+  });
+}
+
 export class Frost {
   constructor(fx) {
     this.fx = fx;
@@ -311,6 +322,7 @@ export class Frost {
     material.forceSinglePass = true;
     const ribbon = new THREE.Mesh(geometry, material);
     const point = new THREE.Vector3();
+    excludeFrostTrail(this.scene, ribbon);
     ribbon.frustumCulled = false;
     ribbon.visible = false;
     this._run(
