@@ -31,8 +31,8 @@ export function pursue(sim, enemy, target, dt) {
   const reach = enemy.def.reach || 1.6;
   const offset = plan.lane * reach * 0.78;
   const canPredict = distance > reach + 1 && Math.hypot(leadX, leadZ) <= MAX_LEAD;
-  const x = target.x + (target.z - enemy.z) * offset / distance + (canPredict ? leadX : 0);
-  const z = target.z - (target.x - enemy.x) * offset / distance + (canPredict ? leadZ : 0);
+  const x = target.x + ((target.z - enemy.z) * offset) / distance + (canPredict ? leadX : 0);
+  const z = target.z - ((target.x - enemy.x) * offset) / distance + (canPredict ? leadZ : 0);
   const grid = sim.grids[enemy.zone];
   if (lineOfSight(grid, enemy.x, enemy.z, x, z) && lineOfSight(grid, x, z, target.x, target.z)) {
     sim.pathTo(enemy, x, z);
@@ -72,7 +72,9 @@ export function fightInReach(sim, enemy, target, travel) {
     return false;
   }
 
-  if (!plan || plan.stepUntil <= sim.time || enemy.hitQ.length || enemy.atkCd < 0.16) return false;
+  if (!plan || plan.stepUntil <= sim.time || enemy.hitQ.length || enemy.atkCd < 0.16) {
+    return false;
+  }
   return circleTarget(sim, enemy, target, plan.side * travel);
 }
 
@@ -85,7 +87,9 @@ function circleTarget(sim, enemy, target, travel) {
   const radius = enemy.def.ranged ? distance : Math.min(distance, (enemy.def.reach || 1.6) - 0.001);
   const x = target.x + Math.sin(angle) * radius;
   const z = target.z + Math.cos(angle) * radius;
-  if (!lineOfSight(grid, enemy.x, enemy.z, x, z) || !lineOfSight(grid, x, z, target.x, target.z)) return false;
+  if (!lineOfSight(grid, enemy.x, enemy.z, x, z) || !lineOfSight(grid, x, z, target.x, target.z)) {
+    return false;
+  }
   enemy.x = x;
   enemy.z = z;
   enemy.rot = Math.atan2(target.x - x, target.z - z);

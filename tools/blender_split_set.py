@@ -234,8 +234,10 @@ def build(piece, source, points, labels):
             bpy.ops.object.join()
     high, low = highs[-1], lows[-1]
     image = bake(high, low)
-    if piece.get('dye'): dye(image, piece['dye'], piece.get('gain', 3))
-    if piece.get('slim'): slim(low, piece['slim'])
+    if piece.get('dye'):
+        dye(image, piece['dye'], piece.get('gain', 3))
+    if piece.get('slim'):
+        slim(low, piece['slim'])
     bpy.data.objects.remove(high, do_unlink=True)
     folder = os.path.join(RAW, piece['id'])
     os.makedirs(folder, exist_ok=True)

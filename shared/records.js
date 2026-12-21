@@ -21,8 +21,9 @@ export function isMonster(creature) {
 export function recordKill(player, creature) {
   if (!isMonster(creature)) return;
   player.kills++;
-  if (creature.def.boss) addToRecord(player, 'bosses');
-  else if (creature.def.elite) addToRecord(player, 'elites');
+  if (creature.def.boss) {
+    addToRecord(player, 'bosses');
+  } else if (creature.def.elite) addToRecord(player, 'elites');
 }
 
 // A saved record may be damaged, or from before a count existed: whatever is not a usable number starts at 0.

@@ -1,6 +1,5 @@
-// Auto graphics (14 Dec 2026, the user: "if the player plays on an old computer we can drop the frames and quality so the
-// game is still playable, and on a good device have 60 fps and the best graphics"). Every drawn frame is timed against the
-// frame rate it was meant to make (60, or 30 where the preset allows it); every 4 s of play the window is judged:
+// Auto graphics. Every drawn frame is timed against the frame rate it was meant to make (60, or 30 where the preset
+// allows it); every 4 s of play the window is judged:
 //  - too slow: under 85 % of the target speed, or more than 20 % of the frames a refresh late, twice running (8 s) ->
 //    one level down the ladder (src/main.js AUTO_LADDER: sharper textures, effects, resolution, shadows, then 30 fps).
 //    While the automatic resolution (gpu-scale.js) still has room to draw smaller, it gets two more windows first.
@@ -12,51 +11,158 @@
 // over half a second (a shader compiling, a model arriving), which are reported as hitches instead.
 // The level reached is kept in this browser (rh-gfx-auto), so the next visit starts there.
 // Every minute a summary goes to the server (`report`), for tools/perf-report.mjs. No allocations per frame.
-export function makeAutoQuality({ ladder, fps = [], start = 0, onChange, report }) {   // fps: each level's frame rate (room to spare is judged against the next level's)
+// fps: each level's frame rate (room to spare is judged against the next level's)
+export function makeAutoQuality({ ladder, fps = [], start = 0, onChange, report }) {
   let i = Math.max(0, Math.min(ladder.length - 1, start));
-  const W = { tgt: 0, act: 0, n: 0, late: 0, cpu: 0 };            // the window being measured
-  const R = { tgt: 0, act: 0, n: 0, late: 0, cpu: 0, gpu: 0, gpuN: 0, hitch: 0, hist: new Uint16Array(101), t0: 0, lvlTime: new Float32Array(ladder.length) };
-  let badRun = 0, goodFor = 0, changedAt = 0, upAt = -1e9, upTo = -1, lastReport = 0, events = [];
-  const blockedUntil = new Float64Array(ladder.length), backoff = new Float64Array(ladder.length).fill(120000);
+  const W = { tgt: 0, act: 0, n: 0, late: 0, cpu: 0 }; // the window being measured
+  const R = {
+    tgt: 0,
+    act: 0,
+    n: 0,
+    late: 0,
+    cpu: 0,
+    gpu: 0,
+    gpuN: 0,
+    hitch: 0,
+    hist: new Uint16Array(101),
+    t0: 0,
+    lvlTime: new Float32Array(ladder.length),
+  };
+  let badRun = 0;
+  let goodFor = 0;
+  let changedAt = 0;
+  let upAt = -1e9;
+  let upTo = -1;
+  let lastReport = 0;
+  let events = [];
+  const blockedUntil = new Float64Array(ladder.length);
+  const backoff = new Float64Array(ladder.length).fill(120000);
   const set = (j, why, now) => {
     if (j === i || j < 0 || j >= ladder.length) return;
-    const from = i; i = j; changedAt = now; badRun = 0; goodFor = 0;
-    if (j < from) { upAt = now; upTo = j; }
-    else if (upTo === from && now - upAt < 60000) { blockedUntil[from] = now + backoff[from]; backoff[from] = Math.min(backoff[from] * 2, 1800000); }   // couldn't hold the level it climbed to
-    if (events.length < 20) events.push({ s: Math.round(now / 1000), from: ladder[from], to: ladder[j], why });
+    const from = i;
+    i = j;
+    changedAt = now;
+    badRun = 0;
+    goodFor = 0;
+    if (j < from) {
+      upAt = now;
+      upTo = j;
+    } else if (upTo === from && now - upAt < 60000) {
+      // couldn't hold the level it climbed to
+      blockedUntil[from] = now + backoff[from];
+      backoff[from] = Math.min(backoff[from] * 2, 1800000);
+    }
+    if (events.length < 20) {
+      events.push({ s: Math.round(now / 1000), from: ladder[from], to: ladder[j], why });
+    }
     onChange(ladder[j], ladder[from], why);
   };
   return {
-    get level() { return ladder[i]; },
-    // one drawn frame: ms since the last drawn one, the frame rate it was meant to make, the game's own ms on it, whether it counts
+    get level() {
+      return ladder[i];
+    },
+    // one drawn frame: ms since the last drawn one, the frame rate it was meant to make, the game's own ms on it,
+    // whether it counts
     frame(ms, fps, cpuMs, counts) {
       if (!counts) return;
-      if (ms > 500) { R.hitch++; return; }
-      const tgt = 1000 / fps, late = ms > tgt * 1.5 ? 1 : 0;
-      W.tgt += tgt; W.act += ms; W.n++; W.late += late; W.cpu += cpuMs;
-      R.tgt += tgt; R.act += ms; R.n++; R.late += late; R.cpu += cpuMs; R.hist[Math.min(100, Math.round(ms))]++; R.lvlTime[i] += ms;
+      if (ms > 500) {
+        R.hitch++;
+        return;
+      }
+      const tgt = 1000 / fps;
+      const late = ms > tgt * 1.5 ? 1 : 0;
+      W.tgt += tgt;
+      W.act += ms;
+      W.n++;
+      W.late += late;
+      W.cpu += cpuMs;
+      R.tgt += tgt;
+      R.act += ms;
+      R.n++;
+      R.late += late;
+      R.cpu += cpuMs;
+      R.hist[Math.min(100, Math.round(ms))]++;
+      R.lvlTime[i] += ms;
     },
-    gpu(ms) { if (ms != null) { R.gpu += ms; R.gpuN++; } },
+    gpu(ms) {
+      if (ms != null) {
+        R.gpu += ms;
+        R.gpuN++;
+      }
+    },
     // once a frame: judge a full window; gpuMs: the graphics chip's recent ms a frame (null if it can't be timed);
     // roomToShrink: the automatic resolution can still go lower; decide: Auto is on (otherwise it only measures)
     tick(now, gpuMs, roomToShrink, decide = true) {
       if (!R.t0) R.t0 = now;
       if (W.act >= 4000) {
-        const speed = W.tgt / W.act, lateShare = W.late / W.n, cpu = W.cpu / W.n, budget = Math.min(W.tgt / W.n, i > 0 && fps[i - 1] ? 1000 / fps[i - 1] : 1e9);
+        const speed = W.tgt / W.act;
+        const lateShare = W.late / W.n;
+        const cpu = W.cpu / W.n;
+        const budget = Math.min(W.tgt / W.n, i > 0 && fps[i - 1] ? 1000 / fps[i - 1] : 1e9);
         W.tgt = W.act = W.n = W.late = W.cpu = 0;
-        if (speed < 0.85 || lateShare > 0.2) { badRun++; goodFor = 0; } else { badRun = 0; goodFor = speed >= 0.97 && lateShare < 0.03 ? goodFor + 4 : 0; }
-        if (!decide) {}
-        else if (badRun >= (roomToShrink ? 4 : 2) && now - changedAt > 6000) set(i + 1, `${Math.round(speed * 100)}% speed, ${Math.round(lateShare * 100)}% late`, now);
-        else if (goodFor >= 30 && i > 0 && now >= blockedUntil[i - 1] && cpu < budget * 0.5 && (gpuMs == null || gpuMs < budget * 0.55) && !roomToShrink) set(i - 1, 'room to spare', now);
+        if (speed < 0.85 || lateShare > 0.2) {
+          badRun++;
+          goodFor = 0;
+        } else {
+          badRun = 0;
+          goodFor = speed >= 0.97 && lateShare < 0.03 ? goodFor + 4 : 0;
+        }
+        if (!decide) {
+        } else if (badRun >= (roomToShrink ? 4 : 2) && now - changedAt > 6000) {
+          set(i + 1, `${Math.round(speed * 100)}% speed, ${Math.round(lateShare * 100)}% late`, now);
+        } else if (
+          goodFor >= 30 &&
+          i > 0 &&
+          now >= blockedUntil[i - 1] &&
+          cpu < budget * 0.5 &&
+          (gpuMs == null || gpuMs < budget * 0.55) &&
+          !roomToShrink
+        ) {
+          set(i - 1, 'room to spare', now);
+        }
       }
-      if (report && now - lastReport >= 60000 && R.n > 120) { lastReport = now;
-        let c = 0, p99 = 0; const cut = R.n * 0.99; for (let k = 0; k <= 100; k++) { c += R.hist[k]; if (c >= cut) { p99 = k; break; } }
-        const lv = {}; R.lvlTime.forEach((t, k) => { if (t > 0) lv[ladder[k]] = Math.round(t / 1000); });
-        report({ level: ladder[i], fps: +(R.n * 1000 / R.act).toFixed(1), target: +(R.n * 1000 / R.tgt).toFixed(0), speed: +(R.tgt / R.act).toFixed(3), late: +(R.late / R.n).toFixed(3),
-          low: p99 ? +(1000 / p99).toFixed(1) : null, cpu: +(R.cpu / R.n).toFixed(2), gpu: R.gpuN ? +(R.gpu / R.gpuN).toFixed(2) : null, hitches: R.hitch, secs: Math.round(R.act / 1000), levels: lv, changes: events });
-        R.tgt = R.act = R.n = R.late = R.cpu = R.gpu = R.gpuN = R.hitch = 0; R.hist.fill(0); R.lvlTime.fill(0); events = []; }
+      if (report && now - lastReport >= 60000 && R.n > 120) {
+        lastReport = now;
+        let c = 0;
+        let p99 = 0;
+        const cut = R.n * 0.99;
+        for (let k = 0; k <= 100; k++) {
+          c += R.hist[k];
+          if (c >= cut) {
+            p99 = k;
+            break;
+          }
+        }
+        const level = {};
+        R.lvlTime.forEach((t, index) => {
+          if (t > 0) level[ladder[index]] = Math.round(t / 1000);
+        });
+        report({
+          level: ladder[i],
+          fps: +((R.n * 1000) / R.act).toFixed(1),
+          target: +((R.n * 1000) / R.tgt).toFixed(0),
+          speed: +(R.tgt / R.act).toFixed(3),
+          late: +(R.late / R.n).toFixed(3),
+          low: p99 ? +(1000 / p99).toFixed(1) : null,
+          cpu: +(R.cpu / R.n).toFixed(2),
+          gpu: R.gpuN ? +(R.gpu / R.gpuN).toFixed(2) : null,
+          hitches: R.hitch,
+          secs: Math.round(R.act / 1000),
+          levels: level,
+          changes: events,
+        });
+        R.tgt = R.act = R.n = R.late = R.cpu = R.gpu = R.gpuN = R.hitch = 0;
+        R.hist.fill(0);
+        R.lvlTime.fill(0);
+        events = [];
+      }
     },
     // the player picked a preset by hand, or Auto again: start from there
-    reset(j) { i = Math.max(0, Math.min(ladder.length - 1, j)); badRun = 0; goodFor = 0; W.tgt = W.act = W.n = W.late = W.cpu = 0; },
+    reset(j) {
+      i = Math.max(0, Math.min(ladder.length - 1, j));
+      badRun = 0;
+      goodFor = 0;
+      W.tgt = W.act = W.n = W.late = W.cpu = 0;
+    },
   };
 }

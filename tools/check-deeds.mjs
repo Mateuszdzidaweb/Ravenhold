@@ -1,5 +1,6 @@
 // npm run check:deeds — the side quests that only count (shared/deeds.js) and the record behind the statistics
-// (shared/records.js): what counts and what doesn't, alone and in a party, being paid, saving, and damaged or old saves.
+// (shared/records.js): what counts and what doesn't, alone and in a party, being paid, saving, and damaged or old
+// saves.
 import { Sim, TICK } from '../shared/sim.js';
 import { DEEDS } from '../shared/deeds.js';
 import { QUESTS, questState } from '../shared/quests.js';
@@ -14,7 +15,11 @@ function check(passed, what, details = '') {
 }
 
 const countOf = (player, id) => player.qstate[id]?.n;
-const finishQuests = (player, ids) => ids.forEach(id => { player.quests[id] = true; });
+
+const finishQuests = (player, ids) =>
+  ids.forEach(id => {
+    player.quests[id] = true;
+  });
 
 // A world with one player of that level, who has done the quests that let the first deeds start.
 function newWorld({ level = 16, cls = 'archer' } = {}) {
@@ -47,7 +52,9 @@ function openSomeChest(sim, player) {
   if (![...sim.chests.values()].some(chest => !chest.open)) sim.placeWildChest();
   const chest = [...sim.chests.values()].find(candidate => !candidate.open);
   for (const creature of sim.ents.values()) {
-    if (creature.kind !== 'player' && Math.hypot(creature.x - chest.x, creature.z - chest.z) < 20) sim.ents.delete(creature.id);
+    if (creature.kind !== 'player' && Math.hypot(creature.x - chest.x, creature.z - chest.z) < 20) {
+      sim.ents.delete(creature.id);
+    }
   }
   sim.openChest(player, chest);
 }
@@ -75,8 +82,10 @@ function checkStarting() {
 
   for (const [id, deed] of Object.entries(DEEDS)) {
     const { xp, gold, items } = deed.reward;
-    check(QUESTS[id] === deed && QUESTS[deed.after] && xp > 0 && gold > 0 && items.length > 0,
-      `${id}: part of Act 1, after a real quest, pays experience, gold and an item`);
+    check(
+      QUESTS[id] === deed && QUESTS[deed.after] && xp > 0 && gold > 0 && items.length > 0,
+      `${id}: part of Act 1, after a real quest, pays experience, gold and an item`,
+    );
   }
 }
 
@@ -104,8 +113,8 @@ function checkParty() {
   sim.partyOf = () => ['p1', 'p2'];
 
   kill(sim, spawn(sim, 'wolf', player), player);
-  check(countOf(friend, 'cull1') === 1, 'a party member\'s kill counts for your deed');
-  check(friend.kills === 0 && player.kills === 1, 'but only the killer\'s record counts it');
+  check(countOf(friend, 'cull1') === 1, "a party member's kill counts for your deed");
+  check(friend.kills === 0 && player.kills === 1, "but only the killer's record counts it");
 
   const dungeon = clearDungeon(sim, player, 'cave');
   check(friend.record.dungeons === 0 && player.record.dungeons === 1, 'a dungeon counts only for those inside it');
@@ -120,7 +129,9 @@ function checkChests() {
 
   sim.enterDungeon(player, 'cave');
   const chest = [...sim.chests.values()].find(candidate => candidate.dg === player.dg);
-  for (const creature of sim.ents.values()) if (creature.dg === player.dg && creature !== player) sim.ents.delete(creature.id);
+  for (const creature of sim.ents.values()) {
+    if (creature.dg === player.dg && creature !== player) sim.ents.delete(creature.id);
+  }
   sim.openChest(player, chest);
   check(countOf(player, 'hoard1') === 2 && player.record.chests === 2, 'one in a dungeon too');
 }
@@ -128,7 +139,10 @@ function checkChests() {
 function checkDungeons() {
   const { sim, player } = newWorld({ level: 18 });
   clearDungeon(sim, player, 'cave');
-  check(countOf(player, 'delver') === 1 && player.record.dungeons === 1 && player.record.bosses === 1, 'a cleared dungeon counts');
+  check(
+    countOf(player, 'delver') === 1 && player.record.dungeons === 1 && player.record.bosses === 1,
+    'a cleared dungeon counts',
+  );
 
   sim.dungeonProgress(player);
   sim.onStep(player, 'delver');
@@ -175,13 +189,18 @@ function checkSaving() {
 
   const save = JSON.parse(JSON.stringify(sim.serialize(player)));
   const back = new Sim().addPlayer('p1', '', 0, '', save);
-  check(JSON.stringify(back.record) === JSON.stringify(player.record) && back.kills === 1, 'the record comes back with the save');
+  check(
+    JSON.stringify(back.record) === JSON.stringify(player.record) && back.kills === 1,
+    'the record comes back with the save',
+  );
   check(countOf(back, 'cull1') === 1 && countOf(back, 'hoard1') === 1, 'and so do the deeds under way');
 
   delete save.record;
   const old = new Sim().addPlayer('p1', '', 0, '', { ...save, clears: { glacier: 2 } });
-  check(old.kills === 1 && old.record.dungeons === 2 && old.record.chests === 0,
-    'a save from before the record keeps its kills and the dungeon clears it knew of');
+  check(
+    old.kills === 1 && old.record.dungeons === 2 && old.record.chests === 0,
+    'a save from before the record keeps its kills and the dungeon clears it knew of',
+  );
 }
 
 function checkDamagedRecords() {
@@ -190,12 +209,16 @@ function checkDamagedRecords() {
     check(JSON.stringify(restoreRecord(damaged)) === empty, `a record of ${JSON.stringify(damaged)} starts at 0`);
   }
   const record = restoreRecord({ chests: -5, stones: 2.9, bosses: 1e300, extra: 4 });
-  check(record.chests === 0 && record.stones === 2 && record.bosses === 1e9 && !('extra' in record),
-    'numbers out of range are brought back into it', JSON.stringify(record));
+  check(
+    record.chests === 0 && record.stones === 2 && record.bosses === 1e9 && !('extra' in record),
+    'numbers out of range are brought back into it',
+    JSON.stringify(record),
+  );
 }
 
 function checkMessages() {
-  const linesFor = goal => Array.from({ length: goal }, (_, i) => i + 1).filter(count => isWorthLogging(count, goal)).length;
+  const linesFor = goal =>
+    Array.from({ length: goal }, (_, i) => i + 1).filter(count => isWorthLogging(count, goal)).length;
   check(linesFor(5) === 4, 'a goal of 5 gets a line for each step before the last', linesFor(5));
   check(linesFor(300) <= 10 && linesFor(300) >= 5, 'a goal of 300 gets about ten lines', linesFor(300));
 }
@@ -208,14 +231,19 @@ async function checkAnnouncement() {
   announceDeed(toast, 'hoard1');
   check(shown.length === 0, 'the message waits for the one before it');
   await new Promise(resolve => setTimeout(resolve, 2800));
-  check(shown.length === 1 && shown[0].includes('Fewer Teeth') && shown[0].includes('Finders, Keepers'),
-    'two deeds share one message', shown.join(' | '));
+  check(
+    shown.length === 1 && shown[0].includes('Fewer Teeth') && shown[0].includes('Finders, Keepers'),
+    'two deeds share one message',
+    shown.join(' | '),
+  );
 }
 
 // A world goes on ticking with every deed under way.
 function checkTicking() {
   const { sim, player } = newWorld();
-  for (let i = 0; i < 20; i++) sim.tick(TICK);
+  for (let index = 0; index < 20; index++) {
+    sim.tick(TICK);
+  }
   const me = sim.privateFor(player.id);
   check(me.record.chests === 0 && me.kills === 0 && Number.isFinite(me.played), 'the player is sent their record');
 }

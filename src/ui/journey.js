@@ -23,16 +23,20 @@ export function startJourney(direction, { message, backgrounds = scenes } = {}) 
   screen.classList.remove('depart');
   reload.hidden = true;
   let last = screen.dataset.scene;
-  try { last = sessionStorage.getItem('rh-scene') || last; } catch {}
+  try {
+    last = sessionStorage.getItem('rh-scene') || last;
+  } catch {}
   const alternatives = backgrounds.filter(scene => scene !== last);
   const choices = alternatives.length ? alternatives : backgrounds;
   const scene = choices[Math.floor(Math.random() * choices.length)];
-  try { sessionStorage.setItem('rh-scene', scene); } catch {}
+  try {
+    sessionStorage.setItem('rh-scene', scene);
+  } catch {}
   phase = direction;
   started = performance.now();
   screen.dataset.scene = scene;
-  screen.querySelector('span').textContent = message ?? (direction === 'enter'
-    ? 'Entering the world…' : 'Returning to dashboard…');
+  screen.querySelector('span').textContent =
+    message ?? (direction === 'enter' ? 'Entering the world…' : 'Returning to dashboard…');
   screen.hidden = false;
   armRecovery();
 }
@@ -66,11 +70,16 @@ export function enteringWorld() {
   return phase === 'enter';
 }
 
-window.addEventListener('keydown', event => {
-  if (screen.hidden || event.target === reload || event.ctrlKey || event.metaKey || event.altKey) return;
-  if (event.key === 'Tab' && !reload.hidden) return;
-  if (event.key.startsWith('F') && event.key.length > 1) return;
-  event.stopImmediatePropagation();
-  event.preventDefault();
-}, true);
-
+window.addEventListener(
+  'keydown',
+  event => {
+    if (screen.hidden || event.target === reload || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    if (event.key === 'Tab' && !reload.hidden) return;
+    if (event.key.startsWith('F') && event.key.length > 1) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+  },
+  true,
+);

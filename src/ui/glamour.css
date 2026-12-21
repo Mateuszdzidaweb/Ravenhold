@@ -1,18 +1,49 @@
 /* Sabine the Glamourer's window (src/ui/glamour.js), inside the vendor window */
-.gl-intro { margin: 4px 0 12px; color: #cbbd9c; font-size: 15px; line-height: 1.45; }
-.gl-row { display: flex; align-items: flex-start; justify-content: center; gap: 10px; }
-.gl-arrow { align-self: center; margin-top: 8px; color: #8a7652; font: 700 24px 'Cinzel', serif; font-style: normal; }
-.gl-place { display: flex; flex-direction: column; align-items: center; width: 150px; text-align: center; gap: 4px; }
+.gl-intro {
+  margin: 4px 0 12px;
+  color: #cbbd9c;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.gl-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 10px;
+}
+.gl-arrow {
+  align-self: center;
+  margin-top: 8px;
+  color: #8a7652;
+  font: 700 24px "Cinzel", serif;
+  font-style: normal;
+}
+.gl-place {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 150px;
+  text-align: center;
+  gap: 4px;
+}
 .gl-place h4 {
   margin: 0;
   color: #c8a25a;
-  font: 700 13px 'Cinzel', serif;
+  font: 700 13px "Cinzel", serif;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
-.gl-place b { font-size: 14px; line-height: 1.25; }
-.gl-place small { color: #a99c82; font-size: 13px; }
-.gl-source small { color: #e0806a; }
+.gl-place b {
+  font-size: 14px;
+  line-height: 1.25;
+}
+.gl-place small {
+  color: #a99c82;
+  font-size: 13px;
+}
+.gl-source small {
+  color: #e0806a;
+}
 .gl-slot {
   width: 84px;
   height: 84px;
@@ -22,11 +53,30 @@
   border: 1px dashed #5a4a34;
   border-radius: 6px;
 }
-.gl-slot.full { border-style: solid; cursor: pointer; }
-.gl-source .gl-slot.full { border-color: #a0473a; box-shadow: 0 0 10px #6a1f1588; }
-.gl-result .gl-slot.full { border-color: #c8a25a; box-shadow: 0 0 12px #c8a25a55; cursor: default; }
-.gl-slot img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-.gl-empty { color: #7d715b; font-size: 13px; font-style: italic; }
+.gl-slot.full {
+  border-style: solid;
+  cursor: pointer;
+}
+.gl-source .gl-slot.full {
+  border-color: #a0473a;
+  box-shadow: 0 0 10px #6a1f1588;
+}
+.gl-result .gl-slot.full {
+  border-color: #c8a25a;
+  box-shadow: 0 0 12px #c8a25a55;
+  cursor: default;
+}
+.gl-slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.gl-empty {
+  color: #7d715b;
+  font-size: 13px;
+  font-style: italic;
+}
 .gl-warn {
   margin: 14px 0 0;
   padding: 8px 12px;
@@ -37,9 +87,21 @@
   font-size: 15px;
   text-align: center;
 }
-.gl-problem { margin-top: 10px; color: #e0a060; text-align: center; font-size: 15px; }
-.gl-cost { margin-top: 10px; color: #dccb9e; text-align: center; font-size: 15px; }
-.gl-cost.short { color: #e0806a; }
+.gl-problem {
+  margin-top: 10px;
+  color: #e0a060;
+  text-align: center;
+  font-size: 15px;
+}
+.gl-cost {
+  margin-top: 10px;
+  color: #dccb9e;
+  text-align: center;
+  font-size: 15px;
+}
+.gl-cost.short {
+  color: #e0806a;
+}
 .gl-done {
   margin-bottom: 10px;
   padding: 6px 10px;
@@ -56,10 +118,23 @@
   border: 1px solid #a8874e;
   border-radius: 4px;
   color: #f4dfa4;
-  font: 700 15px 'Cinzel', serif;
+  font: 700 15px "Cinzel", serif;
   cursor: pointer;
 }
-.gl-go:hover:not(:disabled) { color: #fff2d0; border-color: #e0c070; }
-.gl-go.confirm { background: linear-gradient(#5a1a12, #2a0c08); border-color: #e0806a; color: #ffe0d0; }
-.gl-go:disabled { opacity: 0.45; cursor: default; }
-.tip .tlook { margin-top: 4px; color: #c9a8e8; }
+.gl-go:hover:not(:disabled) {
+  color: #fff2d0;
+  border-color: #e0c070;
+}
+.gl-go.confirm {
+  background: linear-gradient(#5a1a12, #2a0c08);
+  border-color: #e0806a;
+  color: #ffe0d0;
+}
+.gl-go:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tip .tlook {
+  margin-top: 4px;
+  color: #c9a8e8;
+}

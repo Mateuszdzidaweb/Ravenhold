@@ -3,11 +3,14 @@ import './tutorial.js';
 
 const chart = document.querySelector('.chart');
 const region = document.querySelector('.region');
+
 const descriptions = {
-  Woodlands: 'Ravenhold stands on the western shore. Its east gate opens onto farms, wolf country and the road to the northern hills.',
+  Woodlands:
+    'Ravenhold stands on the western shore. Its east gate opens onto farms, wolf country and the road to the northern hills.',
   Amberwood: 'Look south-east for an island of copper-coloured woods. A river winds through the trees to the coast.',
   'Sunscar Dunes': 'South-west of the Woodlands, bands of golden sand run between ridges of bare rock.',
-  Frostveil: 'Snow covers the high peaks across the north-western strait. This island is separate from Frostfang Glacier in the Woodlands.',
+  Frostveil:
+    'Snow covers the high peaks across the north-western strait. This island is separate from Frostfang Glacier in the Woodlands.',
   Ashfall: 'Beyond the north-eastern channel, glowing seams of lava cut through black volcanic rock.',
 };
 

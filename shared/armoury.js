@@ -18,15 +18,25 @@ export const ARMS = [
   { type: 'boots', group: 'armour', name: 'Boots' },
   { type: 'shield', group: 'armour', name: 'Shields' },
 ];
+
 export const ARMS_GOAL = ARMS.length * WANTED_PER_TYPE;
 
 // A class rarely finds the other class's weapons, so while the quest is under way these creatures also carry pieces of
 // the types still missing. Without it, ten hammers alone would take an archer about 3,000 kills; with it, all hundred
 // pieces take about 1,000, as many as Act 1 has.
 const ARMED = new Set([
-  'bandit', 'captain', 'goblin', 'goblin_chief', 'cultist', 'pale_cultist',
-  'skeleton', 'skeleton_warden', 'skeleton_archer', 'skeleton_knight',
+  'bandit',
+  'captain',
+  'goblin',
+  'goblin_chief',
+  'cultist',
+  'pale_cultist',
+  'skeleton',
+  'skeleton_warden',
+  'skeleton_archer',
+  'skeleton_knight',
 ]);
+
 const CARRIED_CHANCE = 0.2;
 
 const BEST_RARITY_TAKEN = 2;
@@ -43,7 +53,9 @@ export function armsHanded(player) {
 
 // The type an item counts as, or null when the armoury does not take it.
 export function armsTypeOf(item) {
-  if (!isGear(item) || item.rarity > BEST_RARITY_TAKEN || item.leg || item.set || upOf(item) > 0) return null;
+  if (!isGear(item) || item.rarity > BEST_RARITY_TAKEN || item.leg || item.set || upOf(item) > 0) {
+    return null;
+  }
   const type = slotBase(item.base);
   return TYPES.has(type) ? type : null;
 }
@@ -76,7 +88,9 @@ export function groupHanded(player, group) {
 
 // A piece an armed creature carries for the armoury, or null. What is already in the bag counts as found.
 export function carriedArms(player, creature) {
-  if (!isArmouryOpen(player) || !ARMED.has(creature.kind) || Math.random() >= CARRIED_CHANCE) return null;
+  if (!isArmouryOpen(player) || !ARMED.has(creature.kind) || Math.random() >= CARRIED_CHANCE) {
+    return null;
+  }
   const found = { ...armsHanded(player) };
   for (const item of armsToHand(player)) {
     const type = armsTypeOf(item);

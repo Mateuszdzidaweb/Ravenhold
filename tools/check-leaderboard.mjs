@@ -31,7 +31,9 @@ const saveOf = (name, level, xp, extra = {}) => ({ name, cls: 'archer', level, x
 function newBoard(characters, onlineNames = []) {
   const db = openDb(newFolder());
   const saves = createSaveStore(db);
-  for (const [name, level, xp, extra] of characters) saves.save(keyOf(name), saveOf(name, level, xp, extra));
+  for (const [name, level, xp, extra] of characters) {
+    saves.save(keyOf(name), saveOf(name, level, xp, extra));
+  }
 
   const clock = { time: 1_000_000 };
   const board = createLeaderboard({ db, onlineKeys: () => onlineNames.map(keyOf), now: () => clock.time });
@@ -49,13 +51,23 @@ function ask(board, player) {
 }
 
 function checkOrder() {
-  const { db, board } = newBoard([
-    ['Low', 3, 900], ['High', 12, 5], ['Ahead', 8, 700], ['Behind', 8, 10],
-  ], ['Low']);
+  const { db, board } = newBoard(
+    [
+      ['Low', 3, 900],
+      ['High', 12, 5],
+      ['Ahead', 8, 700],
+      ['Behind', 8, 10],
+    ],
+    ['Low'],
+  );
   const player = newPlayer('Low');
   const { rows, total, mine } = ask(board, player);
 
-  check(rows.map(row => row.name).join() === 'High,Ahead,Behind,Low', 'by level, then by experience', rows.map(row => row.name));
+  check(
+    rows.map(row => row.name).join() === 'High,Ahead,Behind,Low',
+    'by level, then by experience',
+    rows.map(row => row.name),
+  );
   check(rows.map(row => row.rank).join() === '1,2,3,4' && total === 4, 'ranks count from 1');
   check(mine.rank === 4 && mine.name === 'Low', 'a player gets their own place');
   check(rows[3].online === true && rows[0].online === false, 'who is online shows');
@@ -63,7 +75,11 @@ function checkOrder() {
 }
 
 function checkTies() {
-  const { db, board } = newBoard([['Older', 5, 50], ['Newer', 5, 50], ['Newest', 5, 50]]);
+  const { db, board } = newBoard([
+    ['Older', 5, 50],
+    ['Newer', 5, 50],
+    ['Newest', 5, 50],
+  ]);
   db.run('UPDATE characters SET created = 1 WHERE name = ?', 'Older');
   db.run('UPDATE characters SET created = 2 WHERE name = ?', 'Newer');
   db.run('UPDATE characters SET created = 3 WHERE name = ?', 'Newest');
@@ -89,7 +105,9 @@ function checkPrivacy() {
   const player = newPlayer('Someone');
   ask(board, player);
   const text = player.sent[0];
-  const isLeaking = [keyOf('Someone'), keyHash(keyOf('Someone')), 'secret-account', 'key_hash'].some(secret => text.includes(secret));
+  const isLeaking = [keyOf('Someone'), keyHash(keyOf('Someone')), 'secret-account', 'key_hash'].some(secret =>
+    text.includes(secret),
+  );
   check(!isLeaking, 'neither keys nor accounts are sent');
   db.close();
 }
@@ -107,7 +125,10 @@ function checkStrangers() {
 }
 
 function checkFreshness() {
-  const { db, saves, board, clock } = newBoard([['One', 5, 0], ['Two', 4, 0]]);
+  const { db, saves, board, clock } = newBoard([
+    ['One', 5, 0],
+    ['Two', 4, 0],
+  ]);
   const player = newPlayer('Two');
   ask(board, player);
   board.handle(player);
@@ -133,9 +154,16 @@ function checkPaths() {
   ];
   for (const [paths, expected] of cases) {
     const found = mainPaths({ paths }).join();
-    check(found === expected, `picks ${JSON.stringify(Object.values(paths))} are known as "${expected || 'nothing'}"`, found);
+    check(
+      found === expected,
+      `picks ${JSON.stringify(Object.values(paths))} are known as "${expected || 'nothing'}"`,
+      found,
+    );
   }
-  check(mainPaths({}).length === 0 && mainPaths({ paths: { 2: 7 } }).length === 0, 'a save without usable picks has no path');
+  check(
+    mainPaths({}).length === 0 && mainPaths({ paths: { 2: 7 } }).length === 0,
+    'a save without usable picks has no path',
+  );
 
   const { db, board } = newBoard([['Mage', 12, 0, { paths: { 2: 'fire', 5: 'fire', 8: 'frost' } }]]);
   const [row] = ask(board, newPlayer('Mage')).rows;
@@ -150,7 +178,9 @@ function checkOlderDatabase() {
   const old = new DatabaseSync(file);
   old.exec(`CREATE TABLE characters (key_hash TEXT PRIMARY KEY, account TEXT, char_id TEXT, name TEXT, cls TEXT,
     level INTEGER, data TEXT NOT NULL, created INTEGER, updated INTEGER); PRAGMA user_version = 1;`);
-  const insert = old.prepare('INSERT INTO characters (key_hash, name, cls, level, data, created) VALUES (?, ?, ?, ?, ?, ?)');
+  const insert = old.prepare(
+    'INSERT INTO characters (key_hash, name, cls, level, data, created) VALUES (?, ?, ?, ?, ?, ?)',
+  );
   const veteran = JSON.stringify(saveOf('Veteran', 9, 432.7, { paths: { 2: 'frost', 5: 'frost' } }));
   insert.run(keyHash(keyOf('Veteran')), 'Veteran', 'archer', 9, veteran, 1);
   insert.run(keyHash(keyOf('Broken')), 'Broken', 'warrior', 9, '{oops', 2);
@@ -160,9 +190,16 @@ function checkOlderDatabase() {
   const db = openDb(folder);
   const board = createLeaderboard({ db, onlineKeys: () => [] });
   const { rows } = ask(board, newPlayer('Veteran'));
-  check(rows.map(row => row.name).join() === 'Veteran,Broken,Fresh', 'an older database is ranked', rows.map(row => row.name));
+  check(
+    rows.map(row => row.name).join() === 'Veteran,Broken,Fresh',
+    'an older database is ranked',
+    rows.map(row => row.name),
+  );
   check(rows[0].paths.join() === 'frost' && rows[2].paths.length === 0, 'with the paths taken from the saves');
-  check(db.get('SELECT data FROM characters WHERE name = ?', 'Veteran').data === veteran, 'and the saves themselves untouched');
+  check(
+    db.get('SELECT data FROM characters WHERE name = ?', 'Veteran').data === veteran,
+    'and the saves themselves untouched',
+  );
   db.close();
 
   const again = openDb(folder);
@@ -180,7 +217,9 @@ try {
   checkPaths();
   checkOlderDatabase();
 } finally {
-  for (const folder of folders) fs.rmSync(folder, { recursive: true, force: true });
+  for (const folder of folders) {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
 }
 
 console.log(failedCount === 0 ? 'the leaderboard is fine' : `${failedCount} failed`);

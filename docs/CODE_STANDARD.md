@@ -6,7 +6,8 @@ This applies to everyone who changes this project: people and every AI model. Re
 Working code that is hard to read is not finished.
 
 **The example to follow:** [`src/game/combat-feel.js`](../src/game/combat-feel.js).
-Much of the older code does not meet this standard yet. Don't copy its style, even when you are working next to it.
+The older code has been brought up to the layout and comment rules, but not all of it is finished: it still has functions
+and files that are too long, short names and assignments inside expressions. Don't copy those, even next to them.
 
 ## Readability
 

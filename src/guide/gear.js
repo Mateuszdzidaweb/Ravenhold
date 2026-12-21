@@ -5,8 +5,11 @@ import { itemIconUrl, LEGEND_ART } from '../../shared/item-icons.js';
 import './gear.css';
 
 const statuses = { dedicated: 'Dedicated', shared: 'Shared model', generated: 'Generated', icon: 'Icon only' };
-const options = labels => Object.entries(labels).map(([value, label]) =>
-  `<option value="${value}">${label}</option>`).join('');
+
+const options = labels =>
+  Object.entries(labels)
+    .map(([value, label]) => `<option value="${value}">${label}</option>`)
+    .join('');
 
 export const gearPanel = `
   <div class="gear-tools">
@@ -17,12 +20,16 @@ export const gearPanel = `
       <option value="">All gear</option><option value="base">Base gear</option>
       <option value="legend">Legendary</option><option value="set">All set pieces</option>
       <optgroup label="Individual sets">
-        ${Object.entries(SETS).map(([id, set]) => `<option value="${id}">${set.name}</option>`).join('')}
+        ${Object.entries(SETS)
+          .map(([id, set]) => `<option value="${id}">${set.name}</option>`)
+          .join('')}
       </optgroup>
     </select></label>
     <label>3D coverage<select name="model"><option value="">All models</option>${options(statuses)}</select></label>
     <label>Sample level<input type="number" name="level" min="1" max="100" value="15"></label>
-    <label>Base gear rarity<select name="rarity">${options(RARITY.slice(0, 3).map(entry => entry.name))}</select></label>
+    <label>Base gear rarity<select name="rarity">${options(
+      RARITY.slice(0, 3).map(entry => entry.name),
+    )}</select></label>
   </div>
   <div class="gear-total" role="status"></div>
   <div class="gear-cards"></div>
@@ -35,7 +42,9 @@ export const gearPanel = `
 function statLines(item) {
   const stats = baseStats(item.base, item.lvl, item.rarity);
   const lines = [];
-  if (stats.dmgMin) lines.push(`Damage ${stats.dmgMin}–${stats.dmgMax}`, `${stats.aps} attacks/s · ${stats.range} m`);
+  if (stats.dmgMin) {
+    lines.push(`Damage ${stats.dmgMin}–${stats.dmgMax}`, `${stats.aps} attacks/s · ${stats.range} m`);
+  }
   if (stats.armor) lines.push('Armour ' + stats.armor);
   if (stats.block) lines.push('Block ' + stats.block + '%');
   if (stats.life) lines.push(`+${stats.life} Life · +${stats.mana} Mana`);
@@ -47,8 +56,9 @@ function statLines(item) {
 
 function equipmentDetails(item, model, rolls) {
   const set = SETS[item.set];
-  const bonuses = Object.entries(set?.text || {}).map(([count, text]) =>
-    `<li><b>${count} pieces</b> ${text}</li>`).join('');
+  const bonuses = Object.entries(set?.text || {})
+    .map(([count, text]) => `<li><b>${count} pieces</b> ${text}</li>`)
+    .join('');
   const [low, high] = RARITY[item.rarity].affixes;
   const range = low === high ? low : low + '–' + high;
   const count = item.legend ? 2 : range;
@@ -72,11 +82,15 @@ function cardFor(item) {
     : '';
   const group = set ? set.name + ' set' : SLOT_LABEL[type.slot];
   const tier = item.start ? ' · ' + item.start + (isFinite(item.end) ? '–' + item.end : '+') : '';
-  const pool = Object.entries(AFFIXES).filter(([key, affix]) =>
-    affix.on.includes(item.base) && !item.legend?.fixed[key] &&
-    (!affix.cls || item.cls === 'any' || affix.cls === item.cls));
+  const pool = Object.entries(AFFIXES).filter(
+    ([key, affix]) =>
+      affix.on.includes(item.base) &&
+      !item.legend?.fixed[key] &&
+      (!affix.cls || item.cls === 'any' || affix.cls === item.cls),
+  );
   const rolls = pool.map(([key, affix]) =>
-    affixText(key, affixBounds(key, item.lvl, affix.r, RARITY[item.rarity].affMul)));
+    affixText(key, affixBounds(key, item.lvl, affix.r, RARITY[item.rarity].affMul)),
+  );
   const name = item.name;
   const stats = statLines(item);
   const html = `<article class="gear-piece r${item.rarity}" data-kind="${model.status}">
@@ -91,8 +105,9 @@ function cardFor(item) {
     <button class="gear-more" aria-haspopup="dialog">Bonuses &amp; model <span aria-hidden="true">↗</span></button>
     <template>${equipmentDetails(item, model, rolls)}</template>
   </article>`;
-  const search = [name, group, type.label, ...rolls, ...stats, ...Object.values(set?.text || {}),
-    item.legend?.desc].join(' ').toLowerCase();
+  const search = [name, group, type.label, ...rolls, ...stats, ...Object.values(set?.text || {}), item.legend?.desc]
+    .join(' ')
+    .toLowerCase();
   return { item, model, html, search };
 }
 
@@ -103,13 +118,15 @@ function requestPreview(button) {
   const id = button.dataset.shape;
   if (!id) return Promise.resolve();
   if (!previews.has(id)) {
-    const result = queue.then(async () => {
-      const { renderModel } = await import('./model-preview.js');
-      return renderModel(id);
-    }).catch(error => {
-      console.warn('Could not preview', id, error);
-      return null;
-    });
+    const result = queue
+      .then(async () => {
+        const { renderModel } = await import('./model-preview.js');
+        return renderModel(id);
+      })
+      .catch(error => {
+        console.warn('Could not preview', id, error);
+        return null;
+      });
     queue = result;
     previews.set(id, result);
   }
@@ -126,7 +143,9 @@ function showEquipment(dialog, card) {
   overview.querySelector('h3').remove();
   dialog.className = 'gear-large ' + [...card.classList].find(token => /^r\d+$/.test(token));
   dialog.querySelector('h3').textContent = name;
-  dialog.querySelector('.gear-description').replaceChildren(overview, card.querySelector('template').content.cloneNode(true));
+  dialog
+    .querySelector('.gear-description')
+    .replaceChildren(overview, card.querySelector('template').content.cloneNode(true));
   const image = button.querySelector('img').cloneNode();
   image.loading = 'eager';
   dialog.querySelector('img').replaceWith(image);
@@ -142,13 +161,16 @@ function showEquipment(dialog, card) {
 }
 
 export function startGearGuide(root) {
-  const observer = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      observer.unobserve(entry.target);
-      requestPreview(entry.target);
-    }
-  }, { rootMargin: '220px' });
+  const observer = new IntersectionObserver(
+    entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer.unobserve(entry.target);
+        requestPreview(entry.target);
+      }
+    },
+    { rootMargin: '220px' },
+  );
   const cards = root.querySelector('.gear-cards');
   const dialog = root.querySelector('dialog');
   const controls = root.querySelector('.gear-tools');
@@ -156,7 +178,10 @@ export function startGearGuide(root) {
   let catalogue;
 
   function display() {
-    const term = value('query').trim().toLowerCase().replace(/^\+\d+\s+/, '');
+    const term = value('query')
+      .trim()
+      .toLowerCase()
+      .replace(/^\+\d+\s+/, '');
     const group = value('group');
     const slot = value('slot');
     const heroClass = value('cls');
@@ -171,10 +196,12 @@ export function startGearGuide(root) {
       if (group === 'base') return !item.set && !item.legend;
       return !group || item.set === group;
     });
-    const counts = Object.entries(statuses).map(([key, label]) =>
-      label + ': ' + results.filter(entry => entry.model.status === key).length);
-    root.querySelector('.gear-total').textContent =
-      `${results.length} of ${catalogue.length} entries · ${counts.join(' · ')}`;
+    const counts = Object.entries(statuses).map(
+      ([key, label]) => label + ': ' + results.filter(entry => entry.model.status === key).length,
+    );
+    root.querySelector('.gear-total').textContent = `${results.length} of ${catalogue.length} entries · ${counts.join(
+      ' · ',
+    )}`;
     observer.disconnect();
     cards.innerHTML = results.map(entry => entry.html).join('') || '<p>No matches. Try a different filter.</p>';
     cards.querySelectorAll('.gear-art').forEach(button => observer.observe(button));

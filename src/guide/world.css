@@ -1,19 +1,34 @@
-body { --grade: brightness(1.2) saturate(1.24) contrast(1.04); }
-.hero, .rift {
+body {
+  --grade: brightness(1.2) saturate(1.24) contrast(1.04);
+}
+.hero,
+.rift {
   padding-block: clamp(64px, 8vw, 160px);
   background: linear-gradient(90deg, #0b0909f5, #100d10ac 36%, transparent 78%),
-    linear-gradient(transparent 65%, #100e0d99), url('/img/harbour_2x.webp') center 55% / cover;
+    linear-gradient(transparent 65%, #100e0d99), url("/img/harbour_2x.webp") center 55% / cover;
   text-shadow: 0 2px 14px #000;
 }
-.hero p:not(.eyebrow), .rift p:not(.eyebrow) { max-width: 460px; text-wrap: pretty; color: var(--ivory); }
-.hero .return { text-decoration: none; }
+.hero p:not(.eyebrow),
+.rift p:not(.eyebrow) {
+  max-width: 460px;
+  text-wrap: pretty;
+  color: var(--ivory);
+}
+.hero .return {
+  text-decoration: none;
+}
 .rift {
   background-image: linear-gradient(90deg, #080609fa, #0b0b11bd 40%, transparent 90%),
-    linear-gradient(transparent, #0d0a0b66), url('/img/loading/cave.webp');
+    linear-gradient(transparent, #0d0a0b66), url("/img/loading/cave.webp");
   border-block: 1px solid var(--line);
 }
-.rift h2 { font-size: clamp(32px, 4vw, 56px); margin-bottom: 20px; }
-nav a { white-space: nowrap; }
+.rift h2 {
+  font-size: clamp(32px, 4vw, 56px);
+  margin-bottom: 20px;
+}
+nav a {
+  white-space: nowrap;
+}
 #atlas {
   display: grid;
   grid-template-columns: 2.1fr 1fr;
@@ -28,7 +43,11 @@ nav a { white-space: nowrap; }
   outline: 1px solid #af8c52;
   outline-offset: 4px;
 }
-.chart img { display: block; width: 100%; height: auto; }
+.chart img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
 .chart button {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -42,17 +61,38 @@ nav a { white-space: nowrap; }
   box-shadow: 0 4px 14px #000c;
   cursor: pointer;
 }
-.chart button:hover, .chart button[aria-pressed="true"] {
+.chart button:hover,
+.chart button[aria-pressed="true"] {
   color: #211509;
   background: linear-gradient(#ffe7ad, #dba453);
   border-color: #ffebc3;
 }
-.legend > p:not(.eyebrow), .region p { margin-block: 12px; }
-.region { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); }
-.region h3 { margin: 0; color: var(--ivory); font: 700 24px/1.4 'Libre Baskerville', Georgia, serif; }
-.region strong { color: var(--gold); font-size: 15px; }
-section p + a { display: inline-block; margin-top: 18px; }
-.shot img, dialog img { filter: var(--grade); }
+.legend > p:not(.eyebrow),
+.region p {
+  margin-block: 12px;
+}
+.region {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.region h3 {
+  margin: 0;
+  color: var(--ivory);
+  font: 700 24px/1.4 "Libre Baskerville", Georgia, serif;
+}
+.region strong {
+  color: var(--gold);
+  font-size: 15px;
+}
+section p + a {
+  display: inline-block;
+  margin-top: 18px;
+}
+.shot img,
+dialog img {
+  filter: var(--grade);
+}
 .shot::after {
   content: "";
   position: absolute;
@@ -61,18 +101,51 @@ section p + a { display: inline-block; margin-top: 18px; }
   background: radial-gradient(ellipse, transparent 53%, #08030966 105%),
     linear-gradient(130deg, #ffb64617, transparent 49%, #3520491a);
 }
-.shot span, dialog .close { z-index: 1; }
+.shot span,
+dialog .close {
+  z-index: 1;
+}
 @media (max-width: 960px) {
-  #atlas { grid-template-columns: 1fr; }
-  .legend { display: grid; grid-template-columns: 1fr 1.1fr; column-gap: 30px; }
-  .region { grid-area: 1 / 2 / 4; border: 0; padding: 0; margin: 0; }
-  .hero, .rift { background-position: 58% center; }
+  #atlas {
+    grid-template-columns: 1fr;
+  }
+  .legend {
+    display: grid;
+    grid-template-columns: 1fr 1.1fr;
+    column-gap: 30px;
+  }
+  .region {
+    grid-area: 1 / 2 / 4;
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+  .hero,
+  .rift {
+    background-position: 58% center;
+  }
 }
 @media (max-width: 640px) {
-  .chart button { padding: 8px 5px; font-size: clamp(11px, 3vw, 14px); }
-  .legend { display: block; }
-  .region { border-top: 1px solid var(--line); padding-top: 14px; }
-  .hero, .rift { background-position: 62% center; box-shadow: inset 0 0 0 100vmax #07050936; }
-  .hero p:not(.eyebrow) { font-size: 17px; }
-  header .wrap { gap: 6px; }
+  .chart button {
+    padding: 8px 5px;
+    font-size: clamp(11px, 3vw, 14px);
+  }
+  .legend {
+    display: block;
+  }
+  .region {
+    border-top: 1px solid var(--line);
+    padding-top: 14px;
+  }
+  .hero,
+  .rift {
+    background-position: 62% center;
+    box-shadow: inset 0 0 0 100vmax #07050936;
+  }
+  .hero p:not(.eyebrow) {
+    font-size: 17px;
+  }
+  header .wrap {
+    gap: 6px;
+  }
 }

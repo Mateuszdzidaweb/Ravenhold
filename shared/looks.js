@@ -1,8 +1,7 @@
 // Moving an item's look onto another item at the glamourer in town. The item that gives its look is destroyed; the one
 // that takes it keeps its own stats, rarity and name and only changes how it is drawn: its picture in the bag and the
 // piece on the character. An item's look is its base, level, rarity, Legendary or set and appearance, so a taken look
-// is a copy of those fields, kept under `item.look`. Everything that draws an item asks lookOf().
-//
+// is a copy of those fields, kept under `item.look`. Everything that draws an item asks lookOf.
 // No imports from items.js: items.js asks this file for an item's look, so the price table is kept here.
 import { isLocked } from './item-lock.js';
 
@@ -81,15 +80,21 @@ export function lookProblem(source, target, isGear) {
   if (!source || !target) return 'Choose an item for each place';
   if (source === target || source.uid === target.uid) return 'Choose two different items';
   if (!isGear(source) || !isGear(target)) return 'Only equipment can change its look';
-  if (source.base !== target.base) return 'Both items must be the same kind, for example two body armours';
-  if (isLocked(source)) return 'The item whose look you keep is locked. Unlock it first: it would be destroyed';
+  if (source.base !== target.base) {
+    return 'Both items must be the same kind, for example two body armours';
+  }
+  if (isLocked(source)) {
+    return 'The item whose look you keep is locked. Unlock it first: it would be destroyed';
+  }
   if (sameLook(lookOf(source), lookOf(target))) return 'They already look the same';
   return null;
 }
 
 function sameLook(first, second) {
-  return LOOK_FIELDS.every(field => (first[field] ?? null) === (second[field] ?? null))
-    && tierOf(first.lvl) === tierOf(second.lvl);
+  return (
+    LOOK_FIELDS.every(field => (first[field] ?? null) === (second[field] ?? null)) &&
+    tierOf(first.lvl) === tierOf(second.lvl)
+  );
 }
 
 // Levels draw in tiers of four (item-icons.js tierOf): two items in one tier and rarity look alike.

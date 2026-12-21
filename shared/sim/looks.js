@@ -5,7 +5,7 @@ import { GLAMOURER_ID, lookProblem, lookTransferCost, takeLook } from '../looks.
 import { VENDORS } from '../world.js';
 import { INV_SIZE } from './common.js';
 
-const GLAMOURER_REACH = 4.5;   // metres, as for the other vendors
+const GLAMOURER_REACH = 4.5; // metres, as for the other vendors
 
 export class LooksPart {
   // `m.from`: the bag slot of the item whose look is kept (it is destroyed). `m.to`: the item that takes it, in the bag
@@ -17,7 +17,9 @@ export class LooksPart {
     if (!isBagSlot(m.from) || !isItemPlace(m.to)) return;
     const source = player.inv[m.from];
     const target = m.to.c === 'inv' ? player.inv[m.to.i] : player.equip[m.to.i];
-    if (source?.uid !== m.fromUid || target?.uid !== m.toUid) return deny('Your bag changed. Choose the items again');
+    if (source?.uid !== m.fromUid || target?.uid !== m.toUid) {
+      return deny('Your bag changed. Choose the items again');
+    }
     const problem = lookProblem(source, target, isGear);
     if (problem) return deny(problem);
     const cost = lookTransferCost(target);
@@ -29,7 +31,12 @@ export class LooksPart {
     if (m.to.c === 'eq') this.recalc(player);
     player.dirty = true;
     this.events.push({
-      e: 'lookdone', id: player.id, cost, lost: itemName(source), to: itemName(target), uid: target.uid,
+      e: 'lookdone',
+      id: player.id,
+      cost,
+      lost: itemName(source),
+      to: itemName(target),
+      uid: target.uid,
     });
   }
 }

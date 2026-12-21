@@ -1,6 +1,8 @@
-# The harbour shore in Dark fantasy (4 Dec 2026, the user: Poly Haven textures, harbour shore): Poly Haven's "Coast Sand Rocks 02"
-# (CC0, a 15 m square of coastal mud, stones and grass), its 1K colour and normal maps written as WEBP for the shore strip north and
-# south of the quay wall (T.coastP in src/render/textures.js, the shore in src/render/world.js). Its brightness is already the
+# The harbour shore in Dark fantasy (Poly Haven textures, harbour shore): Poly Haven's "Coast Sand Rocks 02"
+# (CC0, a 15 m square of coastal mud, stones and grass), its 1K colour and normal maps written as WEBP for the shore
+# strip north and
+# south of the quay wall (T.coastP in src/render/textures.js, the shore in src/render/world.js). Its brightness is
+# already the
 # meadow scan's, so the colour is kept as it is.
 # Usage: python3 -I tools/coast_textures.py <folder with coast_Diffuse.jpg, coast_nor_gl.jpg> public
 import sys

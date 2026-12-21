@@ -1,4 +1,5 @@
-// npm run check:skills — casts every archer skill the way the client's hotbar does (castBar in src/main.js): self skills send
+// npm run check:skills — casts every archer skill the way the client's hotbar does (castBar in src/main.js): self
+// skills send
 // nothing, ground skills send the clicked enemy's position, enemy skills send its id. Then checks that
 // each skill visibly did something.
 import { Sim, TICK } from '../shared/sim.js';
@@ -38,39 +39,119 @@ function checkIceShotRange(rank) {
   }
 }
 
-for (const rank of [1, 11, 20, 21]) checkIceShotRange(rank);
+for (const rank of [1, 11, 20, 21]) {
+  checkIceShotRange(rank);
+}
 assert.equal(ACTIVE.iceshot.share, 0.55);
 
 const rows = [];
-for (const s of ['power', 'heavy', ...PATH_LEVELS.flatMap(l => Object.values(PATHS[l]))]) {   // (both classes' trees since 26 Nov 2026: each skill cast by its own class)
-  const S = ACTIVE[s], cls = S.cls, el = S.el || (cls === 'warrior' ? 'bulwark' : 'fire');
+
+// (both classes' trees since each skill cast by its own class)
+for (const s of ['power', 'heavy', ...PATH_LEVELS.flatMap(pathLevel => Object.values(PATHS[pathLevel]))]) {
+  const skill = ACTIVE[s];
+  const cls = skill.cls;
+  const el = skill.el || (cls === 'warrior' ? 'bulwark' : 'fire');
   const sim = new Sim();
-  const paths = Object.fromEntries(PATH_LEVELS.map(l => [l, el]));
-  const p = sim.addPlayer('p1', 'T', 0, cls, { cls, name: 'T', look: 0, level: 20, tree: 1, paths, skills: { [ROOT_SKILL[cls]]: 1 } });
+  const paths = Object.fromEntries(PATH_LEVELS.map(pathLevel => [pathLevel, el]));
+  const p = sim.addPlayer('p1', 'T', 0, cls, {
+    cls,
+    name: 'T',
+    look: 0,
+    level: 20,
+    tree: 1,
+    paths,
+    skills: { [ROOT_SKILL[cls]]: 1 },
+  });
   p.mastery = []; // judge the skill on its own, without the element's mastery
-  const tmpl = [...sim.ents.values()].find(e => e.kind !== 'player' && !e.def.elite);
-  for (const e of sim.ents.values()) if (e.kind !== 'player') sim.ents.delete(e.id);
-  // 4 m off, or within reach of a short sweep round you (Cleave 3 m, Whirlwind 3.6: until 14 Dec 2026 they only seemed to hit,
-  // because the creatures re-scaled to the tester's level and their life with it)
-  const off = S.kind === 'selfAoe' && S.radius < 4 ? S.radius - 1.4 : 4;
-  const foes = [0, 1, 2].map(i => { const e = { ...tmpl, id: 'f' + i, hitQ: [], fx: null, path: [] }; Object.assign(e, { x: p.x + off + i * 0.9, z: p.z + (i - 1) * 0.9, hp: 20000, maxHp: 20000, aggro: null, atkCd: 99, wanderT: 99, returning: false }); e.home = { x: e.x, z: e.z }; sim.ents.set(e.id, e); return e; });
-  const aim = aimOf(s), t = foes[0];
-  p.rot = Math.atan2(t.x - p.x, t.z - p.z);   // facing them (Cleave sweeps only in front)
-  const msg = aim === 'self' ? { t: 'cast', s } : aim === 'ground' ? { t: 'cast', s, x: t.x, z: t.z } : { t: 'cast', s, id: t.id };
-  const x0 = p.x, z0 = p.z, ev = {}; let err = null, buffed = false, statuses = 0;
+  const tmpl = [...sim.ents.values()].find(entity => entity.kind !== 'player' && !entity.def.elite);
+  for (const entity of sim.ents.values()) {
+    if (entity.kind !== 'player') sim.ents.delete(entity.id);
+  }
+  // 4 m off, or within reach of a short sweep round you (Cleave 3 m, Whirlwind 3.6: they once only seemed
+  // to hit, because the creatures re-scaled to the tester's level and their life with it)
+  const off = skill.kind === 'selfAoe' && skill.radius < 4 ? skill.radius - 1.4 : 4;
+  const foes = [0, 1, 2].map(i => {
+    const e = { ...tmpl, id: 'f' + i, hitQ: [], fx: null, path: [] };
+    Object.assign(e, {
+      x: p.x + off + i * 0.9,
+      z: p.z + (i - 1) * 0.9,
+      hp: 20000,
+      maxHp: 20000,
+      aggro: null,
+      atkCd: 99,
+      wanderT: 99,
+      returning: false,
+    });
+    e.home = { x: e.x, z: e.z };
+    sim.ents.set(e.id, e);
+    return e;
+  });
+  const aim = aimOf(s);
+  const foe = foes[0];
+  p.rot = Math.atan2(foe.x - p.x, foe.z - p.z); // facing them (Cleave sweeps only in front)
+  let msg;
+  if (aim === 'self') {
+    msg = { t: 'cast', s };
+  } else if (aim === 'ground') {
+    msg = { t: 'cast', s, x: foe.x, z: foe.z };
+  } else {
+    msg = { t: 'cast', s, id: foe.id };
+  }
+  const x0 = p.x;
+  const z0 = p.z;
+  const eventCounts = {};
+  let err = null;
+  let buffed = false;
+  let statuses = 0;
   try {
     sim.handle('p1', msg);
-    for (let i = 0; i < 20 * 4; i++) { // 4 s, enemies held still, nobody else acting
-      for (const f of foes) { f.atkCd = 99; f.aggro = null; f.path = []; f.wanderT = 99; f.returning = false; f.x = f.home.x; f.z = f.home.z; } // held in place
+    // 4 s, enemies held still, nobody else acting
+    for (let index = 0; index < 20 * 4; index++) {
+      // held in place
+      for (const foe of foes) {
+        foe.atkCd = 99;
+        foe.aggro = null;
+        foe.path = [];
+        foe.wanderT = 99;
+        foe.returning = false;
+        foe.x = foe.home.x;
+        foe.z = foe.home.z;
+      }
       if (p.buffs.length) buffed = true;
       sim.tick(TICK);
-      for (const f of foes) if (f.fx && (f.fx.ign || f.fx.psn || f.fx.chill || f.fx.frz > 0 || f.fx.mark > 0)) statuses++;
-      for (const e of sim.snapshot().ev) if (e.e !== 'aggro') ev[e.e] = (ev[e.e] || 0) + 1;
+      for (const foe of foes) {
+        if (foe.fx && (foe.fx.ign || foe.fx.psn || foe.fx.chill || foe.fx.frz > 0 || foe.fx.mark > 0)) {
+          statuses++;
+        }
+      }
+      for (const e of sim.snapshot().ev) {
+        if (e.e !== 'aggro') eventCounts[e.e] = (eventCounts[e.e] || 0) + 1;
+      }
     }
-  } catch (e) { err = e.message; }
-  const dmg = foes.reduce((a, f) => a + (20000 - f.hp), 0), moved = Math.hypot(p.x - x0, p.z - z0);
-  const works = !err && (dmg > 0 || buffed || moved > 2) && ev.skill;
-  rows.push([s.padEnd(10), S.name.padEnd(17), aim.padEnd(6), String(Math.round(dmg)).padStart(5), (statuses ? 'statuses ' : '') + (buffed ? 'buff ' : '') + (moved > 2 ? `moved ${moved.toFixed(1)}m ` : '') + Object.keys(ev).filter(k => !['hit', 'xp', 'skill'].includes(k)).join(','), works ? 'OK' : 'BROKEN ' + (err || '')]);
+  } catch (error) {
+    err = error.message;
+  }
+  const dmg = foes.reduce((a, f) => a + (20000 - f.hp), 0);
+  const moved = Math.hypot(p.x - x0, p.z - z0);
+  const works = !err && (dmg > 0 || buffed || moved > 2) && eventCounts.skill;
+  rows.push([
+    s.padEnd(10),
+    skill.name.padEnd(17),
+    aim.padEnd(6),
+    String(Math.round(dmg)).padStart(5),
+    (statuses ? 'statuses ' : '') +
+      (buffed ? 'buff ' : '') +
+      (moved > 2 ? `moved ${moved.toFixed(1)}m ` : '') +
+      Object.keys(eventCounts)
+        .filter(key => !['hit', 'xp', 'skill'].includes(key))
+        .join(','),
+    works ? 'OK' : 'BROKEN ' + (err || ''),
+  ]);
 }
-for (const r of rows) console.log(r.join('  '));
-const broken = rows.filter(r => r[5] !== 'OK').length; console.log(broken ? `${broken} skill(s) did nothing` : 'all skills did something'); process.exit(broken ? 1 : 0);
+
+for (const row of rows) {
+  console.log(row.join('  '));
+}
+const broken = rows.filter(row => row[5] !== 'OK').length;
+console.log(broken ? `${broken} skill(s) did nothing` : 'all skills did something');
+process.exit(broken ? 1 : 0);

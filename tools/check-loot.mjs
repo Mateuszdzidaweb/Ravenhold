@@ -1,6 +1,7 @@
-// npm run check:loot — what creatures drop (shared/items.js rollLoot): the gear rate from ordinary and elite kills at levels 5
-// and 20, the dry-streak rule (DRY: a piece within 20 kills, 26 Nov 2026), the kill path keeping the killer's dry count
-// (combat.js) and a save keeping it (players.js). Prints a line per check and fails if any is wrong.
+// npm run check:loot — what creatures drop (shared/items.js rollLoot): the gear rate from ordinary and elite kills at
+// levels 5
+// and 20, the dry-streak rule (DRY: a piece within 20 kills), the kill path keeping the killer's dry count (combat.js)
+// and a save keeping it (players.js). Prints a line per check and fails if any is wrong.
 import { existsSync } from 'node:fs';
 import { gearEntries, gearModel } from '../shared/gear-guide.js';
 import { computeStats } from '../shared/skills.js';
@@ -8,66 +9,131 @@ import { BASES, LEGENDARIES, SETS, cleanStash, itemLines, restoreItem } from '..
 import { Sim } from '../shared/sim.js';
 import { itemIconUrl, tierOfCode } from '../shared/item-icons.js';
 import { BLACKSTORM, RUNEBOUND, WANDERER } from '../shared/looks.js';
-import { DRY, forgeGlints, slotGlints, SLOTS, armourCode, canEquip, genItem, isGear, rollLoot } from '../shared/items.js';
+import {
+  DRY,
+  forgeGlints,
+  slotGlints,
+  SLOTS,
+  armourCode,
+  canEquip,
+  genItem,
+  isGear,
+  rollLoot,
+} from '../shared/items.js';
 
 let bad = 0;
-const ok = (c, what, more = '') => { console.log(`${c ? 'ok  ' : 'FAIL'} ${what}${more ? '  (' + more + ')' : ''}`); if (!c) bad++; };
 
-const upgraded = { weapon: { up: 9, rarity: 2 }, gloves: { up: 7, rarity: 3 }, boots: { up: 8, rarity: 2 }, body: { up: 6, rarity: 2 } };
+const ok = (c, what, more = '') => {
+  console.log(`${c ? 'ok  ' : 'FAIL'} ${what}${more ? '  (' + more + ')' : ''}`);
+  if (!c) bad++;
+};
+
+const upgraded = {
+  weapon: { up: 9, rarity: 2 },
+  gloves: { up: 7, rarity: 3 },
+  boots: { up: 8, rarity: 2 },
+  body: { up: 6, rarity: 2 },
+};
+
 const glints = forgeGlints(upgraded);
 ok(forgeGlints({}) === 0 && forgeGlints({ body: { up: 6 } }) === 0, 'no glints below +7');
+
 for (const slot of SLOTS) {
   const expected = Math.max(0, (upgraded[slot]?.up || 0) - 6);
   ok(slotGlints(glints, slot) === expected, slot + ' sparkles independently');
   ok(slotGlints(forgeGlints({ [slot]: { up: 9, rarity: 2 } }), slot) === 3, slot + ' reaches maximum sparkle at +9');
 }
+
 const rareGlints = [7, 8, 9].map(up => slotGlints(forgeGlints({ body: { up, rarity: 1 } }), 'body'));
 ok(rareGlints.join() === '1,1,2', 'a Rare sparkles less: +7 and +8 faintly, +9 in the middle', rareGlints.join());
 ok(slotGlints(forgeGlints({ body: { up: 9, rarity: 0 } }), 'body') === 2, 'a Normal +9 sparkles like a Rare');
 
 const jerkin = genItem(10, { base: 'a_body', rarity: 0 });
 const pilgrims = gearEntries(12).filter(item => item.leg === 'pilgrim');
-ok(pilgrims.length === 2 && pilgrims.every(item => item.name === 'The Grey Pilgrim' &&
-  itemIconUrl(item.base, item.lvl, item.rarity, item.cls, item).includes('pilgrim')), 'both Grey Pilgrim entries retain their Legendary icon');
+
+ok(
+  pilgrims.length === 2 &&
+    pilgrims.every(
+      item =>
+        item.name === 'The Grey Pilgrim' &&
+        itemIconUrl(item.base, item.lvl, item.rarity, item.cls, item).includes('pilgrim'),
+    ),
+  'both Grey Pilgrim entries retain their Legendary icon',
+);
+
 const aegis = { ...jerkin, appearance: 'runebound_aegis' };
 ok(armourCode(jerkin) === 9 && armourCode(aegis) === 17, 'Runebound changes only the selected body armour');
 ok(canEquip(aegis, 'archer', 10) && !canEquip(aegis, 'archer', 9), 'appearance preserves equipment requirements');
 ok(armourCode({ ...aegis, base: 'body' }) === 9, 'the Archer appearance does not override Warrior armour');
 const picture = item => itemIconUrl(item.base, item.lvl, item.rarity, 'archer', item);
 const aegisIcon = '/models/items/icons/archer/runebound_aegis.png';
-ok(picture(aegis) === aegisIcon && picture({ ...jerkin, lvl: 17 }) === aegisIcon, 'both Runebound looks share the icon');
+
+ok(
+  picture(aegis) === aegisIcon && picture({ ...jerkin, lvl: 17 }) === aegisIcon,
+  'both Runebound looks share the icon',
+);
+
 ok(picture(jerkin) !== aegisIcon && picture({ ...aegis, base: 'body' }) !== aegisIcon, 'other armour keeps its art');
-ok(picture({ ...aegis, leg: 'emberheart' }) === '/models/items/icons/legend/emberheart.png', 'legend art takes priority');
+
+ok(
+  picture({ ...aegis, leg: 'emberheart' }) === '/models/items/icons/legend/emberheart.png',
+  'legend art takes priority',
+);
 
 const archer = { cls: 'archer', level: 15, equip: {} };
 const stages = [];
+
 for (const [base, piece] of Object.entries(RUNEBOUND)) {
   const legacy = {
-    uid: 'legacy-' + base, base, name: piece.name + ' of the Tide', appearance: piece.appearance,
-    rarity: 2, up: 9, lvl: 10, mods: { dex: 4 }, stats: { dex: 4 },
+    uid: 'legacy-' + base,
+    base,
+    name: piece.name + ' of the Tide',
+    appearance: piece.appearance,
+    rarity: 2,
+    up: 9,
+    lvl: 10,
+    mods: { dex: 4 },
+    stats: { dex: 4 },
   };
   const restored = cleanStash({ tabs: [[legacy]] }).tabs[0][0];
-  ok(restored.rarity === 3 && restored.set === 'runebound' && restored.leg === piece.appearance &&
-    restored.name === piece.name && restored.uid === legacy.uid && restored.up === 9 && restored.lvl === 10 &&
-    restored.mods.dex === 4 && restored.stats.dex === 4, piece.name + ' upgrades without rerolling');
+  ok(
+    restored.rarity === 3 &&
+      restored.set === 'runebound' &&
+      restored.leg === piece.appearance &&
+      restored.name === piece.name &&
+      restored.uid === legacy.uid &&
+      restored.up === 9 &&
+      restored.lvl === 10 &&
+      restored.mods.dex === 4 &&
+      restored.stats.dex === 4,
+    piece.name + ' upgrades without rerolling',
+  );
   ok(restoreItem(restored) === restored, piece.name + ' upgrades only once');
   const cosmetic = { ...legacy, appearance: undefined, look: { appearance: piece.appearance } };
   ok(restoreItem(cosmetic).rarity === 2, piece.name + ' cosmetic alone does not upgrade gear');
   const gear = genItem(15, { leg: piece.appearance, cls: 'archer' });
   ok(gear.base === base && gear.set === 'runebound' && gear.rarity === 3, piece.name + ' drops as a Legendary');
-  ok(canEquip(gear, 'archer', 15) && !canEquip(gear, 'archer', 14) && !canEquip(gear, 'warrior', 15),
-    piece.name + ' requires a level 15 Archer');
-  ok(tierOfCode(armourCode(gear)) === piece.tier && picture(gear).endsWith('/' + piece.appearance + '.png'),
-    piece.name + ' model and icon');
+  ok(
+    canEquip(gear, 'archer', 15) && !canEquip(gear, 'archer', 14) && !canEquip(gear, 'warrior', 15),
+    piece.name + ' requires a level 15 Archer',
+  );
+  ok(
+    tierOfCode(armourCode(gear)) === piece.tier && picture(gear).endsWith('/' + piece.appearance + '.png'),
+    piece.name + ' model and icon',
+  );
   ok(genItem(14, { base, leg: piece.appearance, rarity: 3 }).set !== 'runebound', 'no early ' + piece.name);
   ok(genItem(15, { base, rarity: 2, cls: 'archer' }).set !== 'runebound', 'no Unique ' + piece.name);
   archer.equip[gear.slot] = { ...gear, mods: {} };
   stages.push(computeStats(archer));
 }
+
 ok(stages[1].dex === stages[0].dex + 5, 'Runebound pair grants Dexterity');
 ok(stages[3].asBonus === stages[2].asBonus + 10, 'four Runebound pieces grant Attack Speed');
-ok(stages[4].crit === stages[3].crit + 5 && stages[4].critMulti === stages[3].critMulti + 20,
-  'full Runebound grants both critical bonuses');
+
+ok(
+  stages[4].crit === stages[3].crit + 5 && stages[4].critMulti === stages[3].critMulti + 20,
+  'full Runebound grants both critical bonuses',
+);
 
 ok(stages[5].dmgPct !== stages[4].dmgPct || stages[5].dmgMax > stages[4].dmgMax, 'six Runebound pieces grant Damage');
 
@@ -112,42 +178,67 @@ function checkRunePowers() {
 }
 
 checkRunePowers();
+
 for (const item of Object.values(archer.equip)) {
-  ok(itemLines(item).some(line => line.special && line.t === LEGENDARIES[item.leg].desc),
-    item.name + ' shows its power');
+  ok(
+    itemLines(item).some(line => line.special && line.t === LEGENDARIES[item.leg].desc),
+    item.name + ' shows its power',
+  );
 }
 
 // the Raven Wanderer: a Rare set, from level 6, drawn by its own fitted models and icons at any level
 const wanderer = { cls: 'archer', level: 20, equip: {} };
 const wandererStages = [];
+
 for (const [base, piece] of Object.entries(WANDERER)) {
   let gear = null;
-  for (let tries = 0; tries < 400 && gear?.set !== 'wanderer'; tries++) gear = genItem(8, { base, rarity: 1, cls: 'archer' });
+  for (let tries = 0; tries < 400 && gear?.set !== 'wanderer'; tries++) {
+    gear = genItem(8, { base, rarity: 1, cls: 'archer' });
+  }
   ok(gear.set === 'wanderer' && gear.rarity === 1 && gear.name === piece.name, piece.name + ' drops as a Rare');
   ok(gear.appearance === piece.appearance && tierOfCode(armourCode(gear)) === 6, piece.name + ' wears its own model');
   ok(picture(gear).endsWith('/archer/' + piece.appearance + '.png'), piece.name + ' has its own icon');
   ok(existsSync(new URL('../public' + picture(gear), import.meta.url)), piece.name + ' icon file exists');
   ok(tierOfCode(armourCode({ ...gear, lvl: 20 })) === 6, piece.name + ' keeps its look at level 20');
   const early = Array.from({ length: 300 }, () => genItem(5, { base, rarity: 1, cls: 'archer' }));
-  ok(early.every(item => item.set !== 'wanderer'), 'no ' + piece.name + ' before level 6');
+  ok(
+    early.every(item => item.set !== 'wanderer'),
+    'no ' + piece.name + ' before level 6',
+  );
   const forgedPiece = { ...gear, up: 8 };
-  ok(slotGlints(forgeGlints({ [gear.slot]: forgedPiece }), gear.slot) === 1, piece.name + ' sparkles faintly at +8 (a Rare)');
+  ok(
+    slotGlints(forgeGlints({ [gear.slot]: forgedPiece }), gear.slot) === 1,
+    piece.name + ' sparkles faintly at +8 (a Rare)',
+  );
   wanderer.equip[gear.slot] = { ...gear, mods: {} };
   wandererStages.push(computeStats(wanderer));
 }
+
 ok(wandererStages[1].dex === wandererStages[0].dex + 4, 'two Wanderer pieces grant Dexterity');
 ok(wandererStages[4].crit === wandererStages[3].crit + 3, 'the full Wanderer set grants Critical Chance');
 ok(wandererStages[5].evadeCh === wandererStages[4].evadeCh + 5, 'six Wanderer pieces grant Evasion');
 const uniques = Array.from({ length: 3000 }, () => genItem(10, { base: 'a_body', rarity: 2, cls: 'archer' }));
-ok(uniques.every(item => item.set !== 'wanderer'), 'Unique armour is never a Wanderer piece');
+
+ok(
+  uniques.every(item => item.set !== 'wanderer'),
+  'Unique armour is never a Wanderer piece',
+);
+
 const rares = Array.from({ length: 4000 }, () => genItem(10, { base: 'a_body', rarity: 1, cls: 'archer' }));
 const share = rares.filter(item => item.set === 'wanderer').length / rares.length;
-ok(share > 0.11 && share < 0.19, 'about one Rare archer coat in seven is the Wanderer\'s', (share * 100).toFixed(1) + '%');
+
+ok(
+  share > 0.11 && share < 0.19,
+  "about one Rare archer coat in seven is the Wanderer's",
+  (share * 100).toFixed(1) + '%',
+);
+
 ok(existsSync(new URL('../public/models/items/raven_bow.glb', import.meta.url)), 'the Raven Bow model exists');
 
 // the Blackstorm: a Unique set, from level 12, with its own models and icons
 const storm = { cls: 'archer', level: 20, equip: {} };
 const stormStages = [];
+
 for (const [base, piece] of Object.entries(BLACKSTORM)) {
   const rolled = Array.from({ length: 3000 }, () => genItem(14, { base, rarity: 2, cls: 'archer' }));
   const gear = rolled.find(item => item.set === 'blackstorm');
@@ -158,44 +249,83 @@ for (const [base, piece] of Object.entries(BLACKSTORM)) {
   const model = `../public/models/${folder}/${piece.appearance}.glb`;
   ok(existsSync(new URL(model, import.meta.url)), piece.name + ' model file exists');
   const early = Array.from({ length: 300 }, () => genItem(11, { base, rarity: 2, cls: 'archer' }));
-  ok(early.every(item => item.set !== 'blackstorm'), 'no ' + piece.name + ' before level 12');
+  ok(
+    early.every(item => item.set !== 'blackstorm'),
+    'no ' + piece.name + ' before level 12',
+  );
   const part = id => rolled.filter(item => item.set === id).length / rolled.length;
   ok(part('blackstorm') > 0.11 && part('blackstorm') < 0.19, piece.name + ' is about 15% of its Uniques');
   const older = ['hunter', 'rime'].filter(id => SETS[id].pieces[base]);
-  ok(older.every(id => part(id) > 0.26), 'the older sets drop as often beside ' + piece.name, older.join(', ') || 'none here');
-  ok(slotGlints(forgeGlints({ [gear.slot]: { ...gear, up: 9 } }), gear.slot) === 3, piece.name + ' sparkles fully at +9');
+  ok(
+    older.every(id => part(id) > 0.26),
+    'the older sets drop as often beside ' + piece.name,
+    older.join(', ') || 'none here',
+  );
+  ok(
+    slotGlints(forgeGlints({ [gear.slot]: { ...gear, up: 9 } }), gear.slot) === 3,
+    piece.name + ' sparkles fully at +9',
+  );
   storm.equip[gear.slot] = { ...gear, mods: {} };
   stormStages.push(computeStats(storm));
 }
+
 ok(stormStages[3].critMulti === stormStages[2].critMulti + 15, 'four Blackstorm pieces grant Critical Multiplier');
 ok(stormStages[4].crit === stormStages[3].crit + 4, 'the full Blackstorm set grants Critical Chance');
 
 ok(stormStages[5].shockOnHit === stormStages[4].shockOnHit + 10, 'six Blackstorm pieces grant Shock on Hit');
 
 // trousers: the last slot added, for both classes
-for (const [cls, base] of [['warrior', 'legs'], ['archer', 'a_legs']]) {
+for (const [cls, base] of [
+  ['warrior', 'legs'],
+  ['archer', 'a_legs'],
+]) {
   const other = cls === 'archer' ? 'warrior' : 'archer';
   for (const rarity of [0, 1, 2, 3]) {
     const gear = { ...genItem(10, { base, rarity: Math.min(rarity, 2), cls }), rarity, appearance: undefined };
-    ok(existsSync(new URL('../public' + picture(gear), import.meta.url)), `${cls} trousers of rarity ${rarity} have an icon`);
+    ok(
+      existsSync(new URL('../public' + picture(gear), import.meta.url)),
+      `${cls} trousers of rarity ${rarity} have an icon`,
+    );
     const model = cls === 'archer' ? `archer/legs_r${rarity}` : 'warrior/legs_r0';
     ok(existsSync(new URL(`../public/models/${model}.glb`, import.meta.url)), model + ' model file exists');
   }
   const pair = { ...genItem(10, { base, rarity: 0 }), mods: {} };
-  ok(pair.slot === 'legs' && canEquip(pair, cls, 10) && !canEquip(pair, other, 10), base + ' is worn on the legs by its class');
+  ok(
+    pair.slot === 'legs' && canEquip(pair, cls, 10) && !canEquip(pair, other, 10),
+    base + ' is worn on the legs by its class',
+  );
   const bare = computeStats({ cls, level: 10, equip: {} });
   const dressed = computeStats({ cls, level: 10, equip: { legs: pair } });
   ok(dressed.armor > bare.armor, base + ' adds Armour', `${bare.armor} -> ${dressed.armor}`);
 }
+
 const drops = Array.from({ length: 20000 }, () => genItem(10, { cls: 'archer' }));
-ok(drops.some(item => item.slot === 'legs'), 'trousers drop from creatures');
+
+ok(
+  drops.some(item => item.slot === 'legs'),
+  'trousers drop from creatures',
+);
 
 const entries = gearEntries();
 const names = new Set(entries.map(item => item.name));
-ok(Object.values(BASES).every(type => type.names.every(name => names.has(name))), 'guide covers all base tiers');
-ok(Object.values(LEGENDARIES).every(item => names.has(item.name)), 'guide covers all Legendaries');
-ok(Object.values(SETS).every(set => Object.values(set.pieces).every(name => names.has(name))), 'guide covers all sets');
+
+ok(
+  Object.values(BASES).every(type => type.names.every(name => names.has(name))),
+  'guide covers all base tiers',
+);
+
+ok(
+  Object.values(LEGENDARIES).every(item => names.has(item.name)),
+  'guide covers all Legendaries',
+);
+
+ok(
+  Object.values(SETS).every(set => Object.values(set.pieces).every(name => names.has(name))),
+  'guide covers all sets',
+);
+
 const models = new Set();
+
 for (const level of [1, 5, 9, 13, 17]) {
   for (const rarity of [0, 1, 2]) {
     for (const item of gearEntries(level, rarity)) {
@@ -204,43 +334,143 @@ for (const level of [1, 5, 9, 13, 17]) {
     }
   }
 }
+
 for (const model of models) {
   ok(existsSync(new URL('../public/models/' + model + '.glb', import.meta.url)), 'gear model exists: ' + model);
 }
 
-const gearIn = drops => drops.filter(d => isGear(d.item)).length, FLOOR = DRY.from + Math.round(1 / DRY.step);
+const gearIn = drops => drops.filter(drop => isGear(drop.item)).length;
+const FLOOR = DRY.from + Math.round(1 / DRY.step);
+
 // N kills of one kind by a player of level plvl, the dry count fed back as combat.js does
 function rates(plvl, elite, N = 100000) {
-  let gear = 0, potions = 0, gold = 0, dry = 0, longest = 0, runs = 0, dryRuns = 0, runGear = 0;
-  for (let i = 0; i < N; i++) {
+  let gear = 0;
+  let potions = 0;
+  let gold = 0;
+  let dry = 0;
+  let longest = 0;
+  let runs = 0;
+  let dryRuns = 0;
+  let runGear = 0;
+  for (let index = 0; index < N; index++) {
     const drops = rollLoot(Math.max(1, plvl - 1), { elite, cls: 'archer', plvl, dry });
-    const g = gearIn(drops); gear += g; potions += drops.filter(d => d.item?.slot === 'potion').length; gold += drops.filter(d => d.gold).length;
-    dry = g ? 0 : dry + 1; longest = Math.max(longest, dry); runGear += g; if ((i + 1) % 59 === 0) { runs++; if (!runGear) dryRuns++; runGear = 0; }
+    const g = gearIn(drops);
+    gear += g;
+    potions += drops.filter(drop => drop.item?.slot === 'potion').length;
+    gold += drops.filter(drop => drop.gold).length;
+    dry = g ? 0 : dry + 1;
+    longest = Math.max(longest, dry);
+    runGear += g;
+    if ((index + 1) % 59 === 0) {
+      runs++;
+      if (!runGear) dryRuns++;
+      runGear = 0;
+    }
   }
-  return { gear: gear / N * 100, potions: potions / N * 100, gold: gold / N * 100, longest, dryRuns: dryRuns / runs * 100 };
+  return {
+    gear: (gear / N) * 100,
+    potions: (potions / N) * 100,
+    gold: (gold / N) * 100,
+    longest,
+    dryRuns: (dryRuns / runs) * 100,
+  };
 }
+
 for (const L of [5, 20]) {
   const r = rates(L, false);
-  ok(r.gear >= 10 && r.gear <= 13, `an ordinary kill at level ${L}: about 11 pieces of gear per 100 kills`, r.gear.toFixed(1));
+  ok(
+    r.gear >= 10 && r.gear <= 13,
+    `an ordinary kill at level ${L}: about 11 pieces of gear per 100 kills`,
+    r.gear.toFixed(1),
+  );
   ok(r.longest <= FLOOR, `never more than ${FLOOR} kills without a piece of gear`, `longest dry streak ${r.longest}`);
   ok(r.dryRuns === 0, 'no run of 59 kills without gear', `${r.dryRuns.toFixed(1)}% of runs`);
-  ok(r.potions >= 3.5 && r.potions <= 5.5 && r.gold >= 32 && r.gold <= 38, 'potions and gold as before', `potions ${r.potions.toFixed(1)}, gold ${r.gold.toFixed(0)} per 100 kills`);
+  ok(
+    r.potions >= 3.5 && r.potions <= 5.5 && r.gold >= 32 && r.gold <= 38,
+    'potions and gold as before',
+    `potions ${r.potions.toFixed(1)}, gold ${r.gold.toFixed(0)} per 100 kills`,
+  );
   const e = rates(L, true, 20000);
-  ok(e.gear >= 80 && e.gear <= 95 && e.gold === 100, `an elite at level ${L}: gold always, about 85-90 pieces of gear per 100`, e.gear.toFixed(0));
+  ok(
+    e.gear >= 80 && e.gear <= 95 && e.gold === 100,
+    `an elite at level ${L}: gold always, about 85-90 pieces of gear per 100`,
+    e.gear.toFixed(0),
+  );
 }
+
 // the floor: with no luck at all the 20th kill still drops a piece
-{ let dry = 0, at = 0; const R = Math.random; Math.random = () => 0.999;
-  try { for (let k = 1; k <= 30 && !at; k++) { const d = rollLoot(4, { cls: 'archer', plvl: 5, dry }); if (gearIn(d)) at = k; else dry++; } } finally { Math.random = R; }
-  ok(at === FLOOR, `with the worst luck the ${FLOOR}th kill still drops a piece`, `kill ${at}`); }
+{
+  let dry = 0;
+  let at = 0;
+  const random = Math.random;
+  Math.random = () => 0.999;
+  try {
+    for (let k = 1; k <= 30 && !at; k++) {
+      const d = rollLoot(4, { cls: 'archer', plvl: 5, dry });
+      if (gearIn(d)) at = k;
+      else dry++;
+    }
+  } finally {
+    Math.random = random;
+  }
+  ok(at === FLOOR, `with the worst luck the ${FLOOR}th kill still drops a piece`, `kill ${at}`);
+}
+
 // the kill path keeps the count on the killer, a piece resets it, and a save keeps it
-{ const sim = new Sim(); sim.scaleTo = () => {}; sim.dev = true;
+{
+  const sim = new Sim();
+  sim.scaleTo = () => {};
+  sim.dev = true;
   const p = sim.addPlayer('p1', 'T', 0, 'archer', { cls: 'archer', name: 'T', look: 0, level: 5 });
-  const tmpl = [...sim.ents.values()].find(e => e.kind !== 'player' && !e.def.elite && !e.def.noLoot && !e.def.boss && !e.def.mini && !e.def.stone);
-  const foe = () => { const e = { ...tmpl, id: 'f' + (sim.nextId++), hitQ: [], fx: null, path: [], x: p.x + 2, z: p.z, hp: 1, maxHp: 10, zone: p.zone }; sim.ents.set(e.id, e); return e; };
-  const R = Math.random, seen = []; Math.random = () => 0.999;
-  try { for (let k = 1; k <= FLOOR; k++) { sim.damage(foe(), 1e6, p, false, 'power'); seen.push(p.dry); } } finally { Math.random = R; }
-  ok(seen.slice(0, FLOOR - 1).every((d, i) => d === i + 1) && seen[FLOOR - 1] === 0, 'the kill path counts dry kills on the killer and a piece of gear resets it', `dry after each kill: ${seen.join(',')}`);
-  const onGround = [...sim.loot.values()].filter(l => isGear(l.item)).length; ok(onGround === 1, 'that one piece lies on the ground', `${onGround}`);
-  p.dry = 7; const s = JSON.parse(JSON.stringify(sim.serialize(p))); const q = sim.addPlayer('p2', 'U', 0, 'archer', { cls: 'archer', name: 'U', look: 0, level: 5 }); sim.restore(q, s);
-  ok(s.dry === 7 && q.dry === 7, 'a save keeps the dry count', `saved ${s.dry}, restored ${q.dry}`); }
-console.log(bad ? `\n${bad} loot check(s) FAILED` : '\nall loot checks pass'); process.exit(bad ? 1 : 0);
+  const tmpl = [...sim.ents.values()].find(
+    entity =>
+      entity.kind !== 'player' &&
+      !entity.def.elite &&
+      !entity.def.noLoot &&
+      !entity.def.boss &&
+      !entity.def.mini &&
+      !entity.def.stone,
+  );
+  const foe = () => {
+    const e = {
+      ...tmpl,
+      id: 'f' + sim.nextId++,
+      hitQ: [],
+      fx: null,
+      path: [],
+      x: p.x + 2,
+      z: p.z,
+      hp: 1,
+      maxHp: 10,
+      zone: p.zone,
+    };
+    sim.ents.set(e.id, e);
+    return e;
+  };
+  const random = Math.random;
+  const seen = [];
+  Math.random = () => 0.999;
+  try {
+    for (let k = 1; k <= FLOOR; k++) {
+      sim.damage(foe(), 1e6, p, false, 'power');
+      seen.push(p.dry);
+    }
+  } finally {
+    Math.random = random;
+  }
+  ok(
+    seen.slice(0, FLOOR - 1).every((d, index) => d === index + 1) && seen[FLOOR - 1] === 0,
+    'the kill path counts dry kills on the killer and a piece of gear resets it',
+    `dry after each kill: ${seen.join(',')}`,
+  );
+  const onGround = [...sim.loot.values()].filter(l => isGear(l.item)).length;
+  ok(onGround === 1, 'that one piece lies on the ground', `${onGround}`);
+  p.dry = 7;
+  const s = JSON.parse(JSON.stringify(sim.serialize(p)));
+  const q = sim.addPlayer('p2', 'U', 0, 'archer', { cls: 'archer', name: 'U', look: 0, level: 5 });
+  sim.restore(q, s);
+  ok(s.dry === 7 && q.dry === 7, 'a save keeps the dry count', `saved ${s.dry}, restored ${q.dry}`);
+}
+
+console.log(bad ? `\n${bad} loot check(s) FAILED` : '\nall loot checks pass');
+process.exit(bad ? 1 : 0);

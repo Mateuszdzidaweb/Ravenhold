@@ -13,6 +13,7 @@ export const KEY_SLOTS = [
   { id: 'q', group: 'potions', defaultKey: 'q', label: 'Healing', name: 'the healing potion' },
   { id: 'e', group: 'potions', defaultKey: 'e', label: 'Mana', name: 'the mana potion' },
 ];
+
 const SKILL_SLOTS = KEY_SLOTS.filter(slot => slot.group === 'skills');
 const DEFAULT_KEYS = Object.fromEntries(KEY_SLOTS.map(slot => [slot.id, slot.defaultKey]));
 
@@ -41,7 +42,8 @@ let keys = loadKeys();
 
 // The id of the slot this key press uses, if any.
 export function slotForKey({ key, ctrlKey, metaKey }) {
-  if (ctrlKey || metaKey) return undefined; // a browser shortcut, such as Ctrl+R
+  // a browser shortcut, such as Ctrl+R
+  if (ctrlKey || metaKey) return undefined;
   const pressed = normaliseKey(key);
   return KEY_SLOTS.find(({ id }) => keys[id] === pressed)?.id;
 }
@@ -96,7 +98,9 @@ function changeKeys(newKeys) {
   } catch {
     // Storage is blocked (a private window): the keys still work until the page is closed.
   }
-  for (const listener of changeListeners) listener();
+  for (const listener of changeListeners) {
+    listener();
+  }
 }
 
 function loadKeys() {

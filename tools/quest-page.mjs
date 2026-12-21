@@ -7,37 +7,89 @@ import { objective, rewardParts, typesOf, lastingRewards, TUTORIAL, npc, ACT_STO
 const out = process.argv[2] || new URL('../docs/act1-quests.html', import.meta.url).pathname;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : w.endsWith('s') ? '' : 's'}`;
+
 function reward(r) {
-  const R = rewardParts(r); if (R.text) return R.text;
-  return `<span class="rar r${R.rarity}">${R.rarityName}</span> ${R.what}${R.lvl ? ` <small>item level ${R.lvl}</small>` : ''}`;
+  const item = rewardParts(r);
+  if (item.text) return item.text;
+  return `<span class="rar r${item.rarity}">${item.rarityName}</span> ${item.what}${
+    item.lvl ? ` <small>item level ${item.lvl}</small>` : ''
+  }`;
 }
 
 const total = { xp: 0, gold: 0, items: 0 };
-for (const id of ACT1) { const R = QUESTS[id].reward; total.xp += R.xp; total.gold += R.gold; total.items += R.items.length; }
-const allTypes = ['Tutorial', 'Hunt', 'Loot', 'Search', 'Escort', 'Story', 'Explore', 'Dungeon'].filter(t => ACT1.some(id => typesOf(QUESTS[id]).includes(t)));
+
+for (const id of ACT1) {
+  const reward = QUESTS[id].reward;
+  total.xp += reward.xp;
+  total.gold += reward.gold;
+  total.items += reward.items.length;
+}
+
+const allTypes = ['Tutorial', 'Hunt', 'Loot', 'Search', 'Escort', 'Story', 'Explore', 'Dungeon'].filter(t =>
+  ACT1.some(id => typesOf(QUESTS[id]).includes(t)),
+);
 
 let n = 0;
-const chapters = Object.entries(CHAPTERS).map(([c, title]) => {
-  const ids = ACT1.filter(id => QUESTS[id].chapter === +c).sort((a, b) => !!QUESTS[b].main - !!QUESTS[a].main), levels = ids.map(id => QUESTS[id].level);
-  const cards = ids.map(id => {
-    const Q = QUESTS[id], R = Q.reward, types = typesOf(Q); n++;
-    const who = Q.auto ? 'Starts by itself' : `From ${npc(Q.from)}`, to = Q.to ? `hand in to ${npc(Q.to)}` : 'completes by itself';
-    const blurb = Q.offer?.[0] || Q.steps.find(s => s.say)?.say[0] || Q.steps[0].hint || '';
-    return `<article class="quest" data-types="${types.join(' ')}" id="${id}">
-  <header><span class="num">${n}</span><div class="qh"><h3>${esc(Q.title)}</h3><p class="who">${who} · ${to}${Q.after ? ` · after ${[].concat(Q.after).map(q => `<a href="#${q}">${esc(QUESTS[q].title)}</a>`).join(' and ')}` : ''}</p></div><span class="lvl" title="Level required">Lv ${Q.level}</span></header>
+
+const chapters = Object.entries(CHAPTERS)
+  .map(([c, title]) => {
+    const ids = ACT1.filter(id => QUESTS[id].chapter === +c).sort((a, b) => !!QUESTS[b].main - !!QUESTS[a].main);
+    const levels = ids.map(id => QUESTS[id].level);
+    const cards = ids
+      .map(id => {
+        const quest = QUESTS[id];
+        const R = quest.reward;
+        const types = typesOf(quest);
+        n++;
+        const who = quest.auto ? 'Starts by itself' : `From ${npc(quest.from)}`;
+        const to = quest.to ? `hand in to ${npc(quest.to)}` : 'completes by itself';
+        const blurb = quest.offer?.[0] || quest.steps.find(step => step.say)?.say[0] || quest.steps[0].hint || '';
+        return `<article class="quest" data-types="${types.join(' ')}" id="${id}">
+  <header><span class="num">${n}</span><div class="qh"><h3>${esc(quest.title)}</h3><p class="who">${who} · ${to}${
+          quest.after
+            ? ` · after ${[]
+                .concat(quest.after)
+                .map(q => `<a href="#${q}">${esc(QUESTS[q].title)}</a>`)
+                .join(' and ')}`
+            : ''
+        }</p></div><span class="lvl" title="Level required">Lv ${quest.level}</span></header>
   <p class="blurb">${esc(blurb)}</p>
   <div class="cols">
-    <div><h4>Objectives</h4><ol>${Q.steps.map(s => `<li>${esc(objective(s))}${s.hint && TUTORIAL.concat('reach').includes(s.type) ? `<span class="hint">${esc(s.hint)}</span>` : ''}</li>`).join('')}</ol></div>
-    <div><h4>Rewards</h4><ul class="rw">${R.gold ? `<li><b>${R.gold}</b> gold</li>` : ''}<li><b>${R.xp}</b> experience</li>${lastingRewards(R).map(bonus => `<li>${bonus}</li>`).join('')}${R.items.map(r => `<li>${reward(r)}</li>`).join('')}</ul></div>
+    <div><h4>Objectives</h4><ol>${quest.steps
+      .map(
+        step =>
+          `<li>${esc(objective(step))}${
+            step.hint && TUTORIAL.concat('reach').includes(step.type)
+              ? `<span class="hint">${esc(step.hint)}</span>`
+              : ''
+          }</li>`,
+      )
+      .join('')}</ol></div>
+    <div><h4>Rewards</h4><ul class="rw">${R.gold ? `<li><b>${R.gold}</b> gold</li>` : ''}<li><b>${
+          R.xp
+        }</b> experience</li>${lastingRewards(R)
+          .map(bonus => `<li>${bonus}</li>`)
+          .join('')}${R.items.map(r => `<li>${reward(r)}</li>`).join('')}</ul></div>
   </div>
-  <footer>${types.map(t => `<span class="tag t-${t.toLowerCase()}">${t}</span>`).join('')}</footer>
+  <footer>${types.map(type => `<span class="tag t-${type.toLowerCase()}">${type}</span>`).join('')}</footer>
 </article>`;
-  }).join('\n');
-  return `<section class="chapter"><div class="ch-head"><span class="ch-num">Chapter ${['I', 'II', 'III', 'IV', 'V'][c - 1]}</span><h2>${esc(title)}</h2><span class="ch-lv">Levels ${Math.min(...levels)}–${Math.max(...levels)} · ${plural(ids.length, 'quest')}</span></div>\n${cards}</section>`;
-}).join('\n');
+      })
+      .join('\n');
+    return `<section class="chapter"><div class="ch-head"><span class="ch-num">Chapter ${
+      ['I', 'II', 'III', 'IV', 'V'][c - 1]
+    }</span><h2>${esc(title)}</h2><span class="ch-lv">Levels ${Math.min(...levels)}–${Math.max(...levels)} · ${plural(
+      ids.length,
+      'quest',
+    )}</span></div>\n${cards}</section>`;
+  })
+  .join('\n');
 
-const lore = WORLD_LORE.map(L => `<article class="lore"><h3>${esc(L.title)}</h3><p>${esc(L.text)}</p></article>`).join('');
-const cast = Object.entries(QUEST_NPCS).map(([id, N]) => `<li><b>${esc(N.name)}</b><span>${esc(N.idle)}</span></li>`).join('');
+const lore = WORLD_LORE.map(L => `<article class="lore"><h3>${esc(L.title)}</h3><p>${esc(L.text)}</p></article>`).join(
+  '',
+);
+const cast = Object.entries(QUEST_NPCS)
+  .map(([id, N]) => `<li><b>${esc(N.name)}</b><span>${esc(N.idle)}</span></li>`)
+  .join('');
 
 const html = `<title>Ravenhold Act 1 Quests</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -120,8 +172,19 @@ ol, ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
     <span class="eyebrow">Ravenhold · Act 1</span>
     <h1>Smoke over Ravenhold</h1>
     <p class="story">${ACT_STORY}</p>
-    <div class="facts"><span><b>${ACT1.length}</b> quests</span><span>Levels <b>${levelSpan()}</b></span><span><b>${total.gold.toLocaleString('en-GB')}</b> gold</span><span><b>${total.xp.toLocaleString('en-GB')}</b> experience</span><span><b>${total.items}</b> item rewards</span></div>
-    <div class="filters" role="group" aria-label="Filter quests by type"><span>Show</span><button id="f-all" aria-pressed="true" data-t="">All</button>${allTypes.map(t => `<button id="f-${t.toLowerCase()}" aria-pressed="false" data-t="${t}">${t}</button>`).join('')}</div>
+    <div class="facts"><span><b>${
+      ACT1.length
+    }</b> quests</span><span>Levels <b>${levelSpan()}</b></span><span><b>${total.gold.toLocaleString(
+  'en-GB',
+)}</b> gold</span><span><b>${total.xp.toLocaleString('en-GB')}</b> experience</span><span><b>${
+  total.items
+}</b> item rewards</span></div>
+    <div class="filters" role="group" aria-label="Filter quests by type"><span>Show</span><button id="f-all" aria-pressed="true" data-t="">All</button>${allTypes
+      .map(
+        allType =>
+          `<button id="f-${allType.toLowerCase()}" aria-pressed="false" data-t="${allType}">${allType}</button>`,
+      )
+      .join('')}</div>
   </section>
 ${chapters}
   <section class="history"><h2>The world of Ravenhold</h2><p class="sub">The history behind Act 1, as its story quests reveal it. (Spoilers.)</p><div class="lore-grid">${lore}</div></section>
@@ -137,5 +200,6 @@ for (const b of buttons) b.addEventListener('click', () => {
 });
 </script>
 `;
+
 writeFileSync(out, html);
 console.log(`wrote ${out}: ${ACT1.length} quests`);

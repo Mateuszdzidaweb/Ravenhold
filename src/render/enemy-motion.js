@@ -3,7 +3,7 @@ const LEAP_SECONDS = 0.35;
 
 function bossPose(body, height, shape, side, load, release) {
   const brace = Math.sin(Math.PI * Math.min(1, load * 0.62)) * (1 - release) ** 2;
-  const strike = Math.sin(Math.PI * Math.max(0, load - 0.8) * 2.5 + release * Math.PI / 2);
+  const strike = Math.sin(Math.PI * Math.max(0, load - 0.8) * 2.5 + (release * Math.PI) / 2);
   if (shape === 'slam') {
     body.position.y += height * (0.09 * brace - 0.14 * strike);
     body.rotation.x += 0.52 * strike - 0.28 * brace;
@@ -19,7 +19,9 @@ function bossPose(body, height, shape, side, load, release) {
     body.position.y += height * (0.08 * brace - 0.1 * strike);
     body.rotation.x += 0.28 * (strike - brace);
     body.rotation.y += side * 0.2 * brace;
-  } else return false;
+  } else {
+    return false;
+  }
   return true;
 }
 

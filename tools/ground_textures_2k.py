@@ -1,10 +1,13 @@
-# The ground's photo scans at 2048 px for the High preset, and their AO/roughness maps for every preset (3 Dec 2026, the user:
-# better textures, better graphics). Same Poly Haven scans (CC0) as tools/nature_textures.py and the cobbles, at their 2K size:
+# The ground's photo scans at 2048 px for the High preset, and their AO/roughness maps for every preset (
+# better textures, better graphics). Same Poly Haven scans (CC0) as tools/nature_textures.py and the cobbles, at their
+# 2K size:
 #   public/img/nature/{meadow,track}_c_2k.webp, _n_2k.webp  (2048 px: colour, normal)
 #   public/img/ground/cobble_{c,n,h}_2k.webp                     (2048 px: colour, normal, height)
-#   public/img/nature/{meadow,track}_arm.webp, public/img/ground/cobble_arm.webp   (1024 px: R ambient occlusion, G roughness)
-# The colour is graded like the 1024 px files the game already uses: the nature SPEC for the wilds, and for the cobbles each
-# channel's mean and spread matched to cobble_c.webp (its grade was done by hand, 18 Nov 2026).
+# public/img/nature/{meadow,track}_arm.webp, public/img/ground/cobble_arm.webp (1024 px: R ambient occlusion, G
+# roughness)
+# The colour is graded like the 1024 px files the game already uses: the nature SPEC for the wilds, and for the cobbles
+# each
+# channel's mean and spread matched to cobble_c.webp (its grade was done by hand).
 # Usage: python3 tools/ground_textures_2k.py <folder of the 2K scans> <public folder>
 import sys, numpy as np
 from PIL import Image
@@ -16,14 +19,19 @@ load = lambda f: np.asarray(Image.open(f).convert('RGB')).astype(np.float32) / 2
 save = lambda a, f, size, q: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).resize((size, size), Image.LANCZOS).save(f, 'WEBP', quality=q, method=6)
 
 def arm(scan, out):   # Poly Haven's ARM: R ambient occlusion, G roughness, B metal (unused here)
-    a = load(f'{D}/{scan}_arm_2k.jpg'); a[..., 2] = 0; save(a, out, S1, 88)
+    a = load(f'{D}/{scan}_arm_2k.jpg')
+    a[..., 2] = 0
+    save(a, out, S1, 88)
 
 for key, (scan, gain, sat, cast) in SPEC.items():
-    c = load(f'{D}/{scan}_diff_2k.jpg'); lin = c ** 2.2; lum = (lin * [0.2126, 0.7152, 0.0722]).sum(-1, keepdims=True)
+    c = load(f'{D}/{scan}_diff_2k.jpg')
+    lin = c ** 2.2
+    lum = (lin * [0.2126, 0.7152, 0.0722]).sum(-1, keepdims=True)
     lin = np.clip((lum + (lin - lum) * sat) * gain * np.array(cast), 0, 1)
     save(lin ** (1 / 2.2), f'{NAT}/{key}_c_2k.webp', S2, 84)
     save(load(f'{D}/{scan}_nor_gl_2k.jpg'), f'{NAT}/{key}_n_2k.webp', S2, 88)
-    arm(scan, f'{NAT}/{key}_arm.webp'); print(key, scan)
+    arm(scan, f'{NAT}/{key}_arm.webp')
+    print(key, scan)
 
 # cobbles: match the graded 1024 file, channel by channel, in linear light
 ref = load(f'{GND}/cobble_c.webp') ** 2.2
@@ -35,4 +43,5 @@ for ch in range(3):
 save(np.clip(c, 0, 1) ** (1 / 2.2), f'{GND}/cobble_c_2k.webp', S2, 84)
 save(load(f'{D}/cobblestone_floor_08_nor_gl_2k.jpg'), f'{GND}/cobble_n_2k.webp', S2, 88)
 save(load(f'{D}/cobblestone_floor_08_disp_2k.jpg'), f'{GND}/cobble_h_2k.webp', S2, 88)
-arm('cobblestone_floor_08', f'{GND}/cobble_arm.webp'); print('cobble', 'cobblestone_floor_08')
+arm('cobblestone_floor_08', f'{GND}/cobble_arm.webp')
+print('cobble', 'cobblestone_floor_08')

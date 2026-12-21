@@ -1,11 +1,23 @@
 // Handing arms over for the quest "An Empty Armoury" (shared/armoury.js): how much of each type is in, and the pieces
 // in your bag that count. It sits inside the conversation window (openDialog in src/main.js). Normal pieces start
 // out chosen and Rare ones do not; a click changes that. The server takes only what is chosen and still missing.
-import { ARMS, WANTED_PER_TYPE, armsHanded, armsToHand, armsTypeOf, groupHanded, isArmouryOpen,
-  isWantedForArmoury } from '../../shared/armoury.js';
+import {
+  ARMS,
+  WANTED_PER_TYPE,
+  armsHanded,
+  armsToHand,
+  armsTypeOf,
+  groupHanded,
+  isArmouryOpen,
+  isWantedForArmoury,
+} from '../../shared/armoury.js';
 import { itemIconUrl, itemPictureUrl } from '../../shared/item-icons.js';
 
-const GROUPS = [['weapons', 'Weapons'], ['armour', 'Armour']];
+const GROUPS = [
+  ['weapons', 'Weapons'],
+  ['armour', 'Armour'],
+];
+
 const CHECK_MARK = '✓';
 
 export function armsProgressText(player) {
@@ -21,7 +33,13 @@ export function createArmsDesk({ getPlayer, send, tip, onComplete }) {
 
   const wantedPieces = () => (getPlayer().inv || []).filter(item => isWantedForArmoury(getPlayer(), item));
   const isChosen = item => choices.get(item.uid) ?? item.rarity === 0;
-  const chosenPieces = () => armsToHand(getPlayer(), wantedPieces().filter(isChosen).map(item => item.uid));
+  const chosenPieces = () =>
+    armsToHand(
+      getPlayer(),
+      wantedPieces()
+        .filter(isChosen)
+        .map(item => item.uid),
+    );
   const isShown = () => element.closest('#dialog.open') !== null;
 
   function render() {
@@ -67,9 +85,11 @@ export function createArmsDesk({ getPlayer, send, tip, onComplete }) {
   };
   element.addEventListener('click', event => {
     const piece = pieceAt(event.target);
-    if (piece) toggle(piece);
-    else if (event.target.closest('.arms-all')) chooseAll();
-    else if (event.target.closest('.arms-give')) handOver();
+    if (piece) {
+      toggle(piece);
+    } else if (event.target.closest('.arms-all')) {
+      chooseAll();
+    } else if (event.target.closest('.arms-give')) handOver();
   });
   element.addEventListener('pointerover', event => {
     const piece = pieceAt(event.target);
@@ -99,7 +119,9 @@ const typesIn = group => ARMS.filter(arms => arms.group === group);
 const groupGoal = group => typesIn(group).length * WANTED_PER_TYPE;
 
 function groupHtml(player, group, title) {
-  const tiles = typesIn(group).map(arms => typeHtml(player, arms)).join('');
+  const tiles = typesIn(group)
+    .map(arms => typeHtml(player, arms))
+    .join('');
   return `<h5 class="arms-title">${title}<b>${groupHanded(player, group)} / ${groupGoal(group)}</b></h5>
     <div class="arms-types">${tiles}</div>`;
 }
@@ -116,8 +138,10 @@ function typeHtml(player, { type, name }) {
 
 function bagHtml(player, pieces, chosen) {
   if (pieces.length === 0) {
-    return '<p class="arms-none">Nothing in your bag that the armoury still needs. '
-      + 'It takes unforged Normal, Rare and Unique pieces. Select Unique pieces individually.</p>';
+    return (
+      '<p class="arms-none">Nothing in your bag that the armoury still needs. ' +
+      'It takes unforged Normal, Rare and Unique pieces. Select Unique pieces individually.</p>'
+    );
   }
   const cells = pieces.map(item => pieceHtml(player, item, chosen.includes(item))).join('');
   return `<h5 class="arms-title">In your bag<small>click a piece to give it or keep it</small></h5>

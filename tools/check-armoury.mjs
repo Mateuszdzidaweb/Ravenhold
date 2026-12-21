@@ -1,7 +1,15 @@
 // npm run check:armoury — the quest "An Empty Armoury" (shared/armoury.js, shared/sim/armoury.js): what counts, what is
 // never taken, the limits per type, what armed creatures carry, the bonus for good, and what a save keeps.
-import { ARMS, ARMS_GOAL, WANTED_PER_TYPE, armsHanded, armsToHand, armsTypeOf, carriedArms,
-  groupHanded } from '../shared/armoury.js';
+import {
+  ARMS,
+  ARMS_GOAL,
+  WANTED_PER_TYPE,
+  armsHanded,
+  armsToHand,
+  armsTypeOf,
+  carriedArms,
+  groupHanded,
+} from '../shared/armoury.js';
 import { BASES, genItem, genPotion } from '../shared/items.js';
 import { QUESTS, QUEST_NPCS, lastingStats, npcQuests, questState, stepGoal } from '../shared/quests.js';
 import { Sim } from '../shared/sim.js';
@@ -61,7 +69,10 @@ function fillArmoury(sim, player) {
   const step = QUESTS.armoury.steps[0];
   check(weapons.length * WANTED_PER_TYPE === 50 && ARMS_GOAL === 100, 'fifty weapons and fifty pieces of armour');
   check(stepGoal(step) === ARMS_GOAL && objective(step).includes('bows'), 'the quest asks for them and names them');
-  check(ARMS.every(arms => BASES[arms.type]), 'every type is one that exists');
+  check(
+    ARMS.every(arms => BASES[arms.type]),
+    'every type is one that exists',
+  );
   check(lastingRewards(QUESTS.armoury.reward)[0] === '+5% Movement Speed, for good', 'the reward is named in words');
 }
 
@@ -75,18 +86,27 @@ function fillArmoury(sim, player) {
   check(armsTypeOf(fineBows[0]) === 'bow', 'a Unique is eligible');
   check(armsTypeOf(fineBows[1]) === null, 'a Legendary stays protected');
   const others = ['ring', 'amulet', 'belt'].map(base => genItem(6, { rarity: 0, base }));
-  check([...others, genPotion('hp_potion', 1, 1), null].every(item => armsTypeOf(item) === null), 'nor anything else');
+  check(
+    [...others, genPotion('hp_potion', 1, 1), null].every(item => armsTypeOf(item) === null),
+    'nor anything else',
+  );
 }
 
 {
   const { sim, player } = newWorld();
   check(questState(player, 'armoury') === 'active', 'Captain Hale gives the quest');
-  check(npcQuests(player, 'hale').some(quest => quest.kind === 'arms'), 'and takes the pieces');
+  check(
+    npcQuests(player, 'hale').some(quest => quest.kind === 'arms'),
+    'and takes the pieces',
+  );
   check(!questTargets(player).some(target => target.q === 'armoury'), 'no marker while you carry nothing');
 
   const worn = player.equip.weapon;
   carry(player, [...pieces('bow', 3), genItem(6, { rarity: 3, base: 'bow' }), ...pieces('ring', 1)]);
-  check(questTargets(player).some(target => target.q === 'armoury'), 'a marker on her once you do');
+  check(
+    questTargets(player).some(target => target.q === 'armoury'),
+    'a marker on her once you do',
+  );
   sim.handle('p1', { t: 'arms', uids: [player.inv[0].uid] });
   check(countOf(player) === 1 && carried(player).length === 4, 'only the chosen piece is taken');
   giveAll(sim, player);
@@ -104,7 +124,9 @@ function fillArmoury(sim, player) {
   const [bow] = pieces('bow', 1);
   carry(player, [bow]);
   const badLists = [undefined, null, 'x', 7, {}, [null], [{}], [['x']], ['__proto__'], Array(5000).fill('x')];
-  for (const uids of badLists) sim.handle('p1', { t: 'arms', uids });
+  for (const uids of badLists) {
+    sim.handle('p1', { t: 'arms', uids });
+  }
   check(countOf(player) === 0 && player.inv[0] === bow, 'a message that makes no sense changes nothing');
   sim.handle('p1', { t: 'arms', uids: [bow.uid, bow.uid, bow.uid] });
   check(countOf(player) === 1, 'naming a piece three times hands it over once');
@@ -145,7 +167,7 @@ for (const cls of ['archer', 'warrior']) {
 {
   const { sim, player } = newWorld();
   let dropped = 0;
-  for (let i = 0; i < 60; i++) {
+  for (let index = 0; index < 60; index++) {
     const raider = sim.spawnEnemy({ kind: 'bandit', x: player.x + 2, z: player.z, lvl: [1, 1] }, 'town');
     raider.armor = 0;
     sim.damage(raider, 1e9, player, false, 'atk');
@@ -171,7 +193,11 @@ for (const cls of ['archer', 'warrior']) {
   check((player.level > level || player.xp > 0) && player.gold === gold, 'and have the experience');
   sim.handle('p1', { t: 'quest', id: 'armoury' });
   sim.recalc(player);
-  check(lastingStats(player).msPct === 5 && player.S.ms === fasterPace, 'claiming it twice changes nothing', player.S.ms);
+  check(
+    lastingStats(player).msPct === 5 && player.S.ms === fasterPace,
+    'claiming it twice changes nothing',
+    player.S.ms,
+  );
 
   const again = newWorld('archer', JSON.parse(JSON.stringify(sim.serialize(player)))).player;
   check(again.S.ms === fasterPace, 'the bonus is still there after logging in again', again.S.ms);
@@ -187,8 +213,11 @@ for (const cls of ['archer', 'warrior']) {
 
   saved.qstate.armoury = { s: 0, n: 99, arms: { bow: 500, shield: 'x', helmet: -3, nonsense: 10 } };
   const repaired = newWorld('archer', saved).player;
-  check(countOf(repaired) === WANTED_PER_TYPE && Object.keys(armsHanded(repaired)).join() === 'bow',
-    'a damaged save is put right', JSON.stringify(repaired.qstate.armoury));
+  check(
+    countOf(repaired) === WANTED_PER_TYPE && Object.keys(armsHanded(repaired)).join() === 'bow',
+    'a damaged save is put right',
+    JSON.stringify(repaired.qstate.armoury),
+  );
 
   const old = newWorld('archer', { ...saved, level: 15, qv: 1 }).player;
   check(!old.quests.armoury && old.quests.barn, 'an old character has the quest still to do, not its bonus for free');

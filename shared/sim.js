@@ -1,6 +1,6 @@
 // Authoritative game simulation. Runs on the Node server (multiplayer) or in the
 // browser as an offline fallback — the client never decides outcomes itself.
-// Split 17 Nov 2026 so that separate pieces of work touch separate files. This file keeps the core: setting up, input
+// Split so that separate pieces of work touch separate files. This file keeps the core: setting up, input
 // from a client (handle), walking, the tick, snapshots. The rest is in shared/sim/: common.js (constants: ENEMY, boss
 // tunings...), creatures.js (chests, creatures, test commands, town portal), dungeons.js, players.js (joining, saving,
 // stash), items.js (bag, vendors, forge, stones, potions), combat.js (skills, damage, statuses) and quests.js. Their
@@ -14,9 +14,37 @@ import { MATS, STONES, armourCode, beltCap, forgeGlints, itemName } from './item
 import { cellCenter, findPath, nearestFree, toCell, walkable } from './path.js';
 import { QUESTS, QUEST_NPCS, questState, stepOf, hasHome } from './quests.js';
 import { RIFT } from './rift.js';
-import { ACTIVE, PATHS, POINT_RANKS, WAVE_LEAD, canAllocate, canPickPath, hasTreePicks, masteries, rankRefund, respecCost, skillMult } from './skills.js';
+import {
+  ACTIVE,
+  PATHS,
+  POINT_RANKS,
+  WAVE_LEAD,
+  canAllocate,
+  canPickPath,
+  hasTreePicks,
+  masteries,
+  rankRefund,
+  respecCost,
+  skillMult,
+} from './skills.js';
 import { CHEST_SPOTS, ENEMY_SPAWNS, PORTALS, ZONES, buildGrid } from './world.js';
-import { ARMOUR_SLOTS, BAR_KEYS, BOSS_AI, CHAT, ENEMY_SKILL, FIGHT, GOLD_REACH, SAFE, SCALE_NEAR, TICK, ZONE_I, dist, homeZone, rnd, xpNeed } from './sim/common.js';
+import {
+  ARMOUR_SLOTS,
+  BAR_KEYS,
+  BOSS_AI,
+  CHAT,
+  ENEMY_SKILL,
+  FIGHT,
+  GOLD_REACH,
+  SAFE,
+  SCALE_NEAR,
+  TICK,
+  ZONE_I,
+  dist,
+  homeZone,
+  rnd,
+  xpNeed,
+} from './sim/common.js';
 import { CreaturesPart } from './sim/creatures.js';
 import { DungeonsPart } from './sim/dungeons.js';
 import { PlayersPart } from './sim/players.js';
@@ -28,393 +56,1239 @@ import { ArmouryPart } from './sim/armoury.js';
 import { EnemySkillsPart } from './sim/enemy-skills.js';
 import { PartyPart } from './sim/party.js';
 import { TradePart } from './sim/trade.js';
+
 export { TICK, INV_SIZE, SAVE_VERSION, BAR_KEYS, SKILLS, ENEMY, CHAT } from './sim/common.js';
 
 export class Sim {
   constructor() {
     // a private dungeon copy ('cave~3') walks on its plain zone's grid ('cave')
-    this.grids = new Proxy({}, { get: (g, k) => g[k] ?? g[baseZone(k)] }); for (const z in ZONES) this.grids[z] = buildGrid(z);
-    this.dungeons = new Map(); this.dgSeq = 0;
-    this.ents = new Map(); this.loot = new Map(); this.events = []; this.nextId = 1; this.time = 0;
-    this.stashes = new Map();   // owner -> stash ({ tabs, ver }): shared by every character of an account that's online (attachStash)
+    this.grids = new Proxy({}, { get: (g, k) => g[k] ?? g[baseZone(k)] });
+    for (const z in ZONES) {
+      this.grids[z] = buildGrid(z);
+    }
+    this.dungeons = new Map();
+    this.dgSeq = 0;
+    this.ents = new Map();
+    this.loot = new Map();
+    this.events = [];
+    this.nextId = 1;
+    this.time = 0;
+    // owner -> stash ({ tabs, ver }): shared by every character of an account that's online (attachStash)
+    this.stashes = new Map();
     this.shots = []; // creatures' projectiles in flight (the Rime Caster's ice shards)
     this.zones = []; // lasting ground skills: burning ground, gas clouds, storm rods, frozen ground, blizzards
-    for (const s of ENEMY_SPAWNS) this.spawnEnemy(s);
+    for (const enemySpawn of ENEMY_SPAWNS) {
+      this.spawnEnemy(enemySpawn);
+    }
     // treasure chests (shared/chests.js): spots by the camps, some of them filled at a time
-    this.chests = new Map(); this.chestVer = 1; this.chestDue = [];
-    this.chestSpots = CHEST_SPOTS.map(c => ({ x: c.x, z: c.z, kind: c.kind }));   // shared/maps/town.json (one beside each big pack; editable in /editor)
-    for (let i = 0; i < CHEST_RULES.wild; i++) this.placeWildChest();
-    this.stoneDue = []; for (let i = 0; i < RIFT.wild; i++) this.placeStone('town');   // Rift Stones in the wilds
+    this.chests = new Map();
+    this.chestVer = 1;
+    this.chestDue = [];
+    // shared/maps/town.json (one beside each big pack; editable in /editor)
+    this.chestSpots = CHEST_SPOTS.map(chestSpot => ({ x: chestSpot.x, z: chestSpot.z, kind: chestSpot.kind }));
+    for (let index = 0; index < CHEST_RULES.wild; index++) {
+      this.placeWildChest();
+    }
+    // Rift Stones in the wilds
+    this.stoneDue = [];
+    for (let index = 0; index < RIFT.wild; index++) {
+      this.placeStone('town');
+    }
   }
 
   // the dev server's map editor saved a new town map (shared/world.js applyTownMap): rebuild what was made from it. The
   // walkable grid, the wild creatures (all of them, at their new spots), the wild chests and Rift Stones; players stay
   // where they are (moved to the nearest walkable spot if something now stands on them)
-  // the dungeons file was saved in the map editor (shared/dungeon.js applyDungeons): rebuild their walkable grids. Copies
-  // already running keep their creatures; new runs use the new shapes and packs.
+  // the dungeons file was saved in the map editor (shared/dungeon.js applyDungeons): rebuild their walkable grids.
+  // Copies already running keep their creatures; new runs use the new shapes and packs.
   reloadDungeons() {
-    for (const k of Object.keys(DUNGEONS)) this.grids[k] = buildGrid(k);
+    for (const key of Object.keys(DUNGEONS)) {
+      this.grids[key] = buildGrid(key);
+    }
   }
+
   reloadTown() {
-    this.grids.town = buildGrid('town'); const g = this.grids.town;
-    for (const [id, e] of this.ents) if (e.kind !== 'player' && e.kind !== 'escort' && e.zone === 'town') this.ents.delete(id);
-    for (const s of ENEMY_SPAWNS) this.spawnEnemy(s);
-    for (const [id, c] of this.chests) if (c.zone === 'town' && !c.dg) this.chests.delete(id);
-    this.chestDue = []; this.chestSpots = CHEST_SPOTS.map(c => ({ x: c.x, z: c.z, kind: c.kind })); this.chestVer++;
-    for (let i = 0; i < CHEST_RULES.wild; i++) this.placeWildChest();
-    this.stoneDue = []; for (let i = 0; i < RIFT.wild; i++) this.placeStone('town');
-    for (const p of this.ents.values()) if (p.kind === 'player' && p.zone === 'town' && !walkable(g, p.x, p.z)) { const [c, r] = toCell(g, p.x, p.z), f = nearestFree(g, c, r, 12); if (f) { const [x, z] = cellCenter(g, f[0], f[1]); Object.assign(p, { x, z, path: [] }); } }
+    this.grids.town = buildGrid('town');
+    const town = this.grids.town;
+    for (const [id, creature] of this.ents) {
+      if (creature.kind !== 'player' && creature.kind !== 'escort' && creature.zone === 'town') {
+        this.ents.delete(id);
+      }
+    }
+    for (const enemySpawn of ENEMY_SPAWNS) {
+      this.spawnEnemy(enemySpawn);
+    }
+    for (const [id, c] of this.chests) {
+      if (c.zone === 'town' && !c.dg) this.chests.delete(id);
+    }
+    this.chestDue = [];
+    this.chestSpots = CHEST_SPOTS.map(chestSpot => ({ x: chestSpot.x, z: chestSpot.z, kind: chestSpot.kind }));
+    this.chestVer++;
+    for (let index = 0; index < CHEST_RULES.wild; index++) {
+      this.placeWildChest();
+    }
+    this.stoneDue = [];
+    for (let index = 0; index < RIFT.wild; index++) {
+      this.placeStone('town');
+    }
+    for (const entity of this.ents.values()) {
+      if (entity.kind === 'player' && entity.zone === 'town' && !walkable(town, entity.x, entity.z)) {
+        const [c, r] = toCell(town, entity.x, entity.z);
+        const f = nearestFree(town, c, r, 12);
+        if (f) {
+          const [x, z] = cellCenter(town, f[0], f[1]);
+          Object.assign(entity, { x, z, path: [] });
+        }
+      }
+    }
   }
 
   // ------------------------------------------------------------ input from a client
   handle(id, m) {
-    const p = this.ents.get(id); if (!p || p.kind !== 'player') return;
-    if (m.t === 'chat') {   // chat (17 Nov 2026): everyone reads it in the log, and it shows over your head to those near you
-      const text = String(m.text || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e]/g, '').replace(/\s+/g, ' ').trim().slice(0, CHAT.len); if (!text) return;
-      const P = this.ents.get(id); if (!P) return; const now = this.time, T = P.chatT ||= []; while (T.length && T[0] < now - CHAT.per) T.shift();
-      if (T.length >= CHAT.max) return void this.events.push({ e: 'deny', id, msg: 'You are sending messages too fast' });
-      T.push(now); this.events.push({ e: 'chat', id, text }); return; }
+    const entity = this.ents.get(id);
+    if (!entity || entity.kind !== 'player') return;
+    if (m.t === 'chat') {
+      // chat: everyone reads it in the log, and it shows over your head to those near you
+      const text = String(m.text || '')
+        .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, CHAT.len);
+      if (!text) return;
+      const entity = this.ents.get(id);
+      if (!entity) return;
+      const now = this.time;
+      const T = (entity.chatT ||= []);
+      while (T.length && T[0] < now - CHAT.per) {
+        T.shift();
+      }
+      if (T.length >= CHAT.max) {
+        this.events.push({ e: 'deny', id, msg: 'You are sending messages too fast' });
+        return;
+      }
+      T.push(now);
+      this.events.push({ e: 'chat', id, text });
+      return;
+    }
     // quests (shared/quests.js): the server decides; the client only asks
     // ids from a message are looked up only as the object's own keys: '__proto__' or 'constructor' must find nothing
-    const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k) ? o[k] : undefined;
-    const nearNpc = npc => { const N = own(QUEST_NPCS, npc); return N && p.zone === 'town' && Math.hypot(p.x - N.x, p.z - N.z) < 5; };
-    if (m.t === 'questaccept') { const Q = own(QUESTS, m.id); if (Q && !Q.auto && questState(p, m.id) === 'offer' && nearNpc(Q.from)) this.startQuest(p, m.id); return; }
-    if (m.t === 'quest') { const Q = own(QUESTS, m.id); if (Q && Q.to && questState(p, m.id) === 'ready' && nearNpc(Q.to)) this.completeQuest(p, m.id); return; }
-    if (m.t === 'talk') { if (nearNpc(m.npc)) this.qEvent(p, 'talk', { npc: m.npc }); return; }
-    if (m.t === 'look') { this.transferLook(p, m); return; }
-    if (m.t === 'arms') { if (nearNpc(QUESTS.armoury.to)) this.handOverArms(p, m.uids); return; }
-    if (m.t === 'bounty') { this.bountyOp(p, m); return; }   // the bounty board (26 Nov 2026; shared/sim/bounty.js): take, claim, drop
-    // the controls tutorial (18 Nov 2026): the client says when you held to walk, zoomed, turned the camera, opened the map or journal
-    if (m.t === 'tut') { if (['hold', 'zoom', 'turn', 'map', 'journal'].includes(m.k)) this.qEvent(p, 'tut', { k: m.k }); return; }
-    if (m.t === 'gather') { // pick up a quest item lying in the world
-      const st = own(p.qstate, m.q), step = st && stepOf(p, m.q), spot = step?.type === 'collect' && step.spots[m.i];
-      if (!spot || st.got.includes(m.i) || baseZone(p.zone) !== (step.zone || 'town') || Math.hypot(p.x - spot[0], p.z - spot[1]) > 2.5) return;   // in town, or (zone 'home') in your house
-      st.got.push(m.i); this.events.push({ e: 'gather', id, q: m.q, i: m.i, s: st.s, item: step.item }); this.qAdvance(p, m.q, 1); return;
+    const own = (o, k) => (typeof k === 'string' && Object.hasOwn(o, k) ? o[k] : undefined);
+    const nearNpc = npc => {
+      const N = own(QUEST_NPCS, npc);
+      return N && entity.zone === 'town' && Math.hypot(entity.x - N.x, entity.z - N.z) < 5;
+    };
+    if (m.t === 'questaccept') {
+      const Q = own(QUESTS, m.id);
+      if (Q && !Q.auto && questState(entity, m.id) === 'offer' && nearNpc(Q.from)) {
+        this.startQuest(entity, m.id);
+      }
+      return;
     }
-    if (m.t === 'pvp') { p.pvp = !!m.on; p.dirty = true; this.events.push({ e: 'pvp', id, on: p.pvp }); return; }
-    if (m.t === 'dev' && this.dev) {   // testing only: the server must be started with RAVENHOLD_DEV=1
-      try { return this.devCmd(p, m); } catch (err) { this.events.push({ e: 'deny', id: p.id, msg: `Test command failed: ${err.message}` }); return; } }   // a bad test command (a typo, a potion as an item base) mustn't take the server down
-    if (m.t === 'inv') return this.invOp(p, m);
-    if (m.t === 'trade') return this.tradeOp(p, m);   // trading with another player (shared/sim/trade.js)
-    if (m.t === 'book') return this.readBook(p, m.s);   // a skill book (shared/books.js)
-    if (m.t === 'gem') return this.gemOp(p, m);   // sockets and skill gems (shared/gems.js, shared/sim/items.js)
-    if (m.t === 'learn') return this.learn(p, m.s);
-    if (m.t === 'bind') { if (BAR_KEYS.includes(m.key) && (m.s === null || own(p.skills, m.s))) { for (const k of BAR_KEYS) if (p.bar[k] === m.s && m.s) p.bar[k] = null; p.bar[m.key] = m.s; p.dirty = true; if (m.s) this.qEvent(p, 'bind'); } return; }
-    if (m.t === 'passive') return this.allocPassive(p, m);     // one node, or the whole route to it (shared/sim/players.js)
-    if (m.t === 'unpassive') return this.refundPassive(p, m);  // give one back, in town, for gold
-    if (m.t === 'respec') { // reset the skill tree (an archer's or a warrior's), in town, for gold: every rank above the free first one comes back as points
+    if (m.t === 'quest') {
+      const Q = own(QUESTS, m.id);
+      if (Q && Q.to && questState(entity, m.id) === 'ready' && nearNpc(Q.to)) {
+        this.completeQuest(entity, m.id);
+      }
+      return;
+    }
+    if (m.t === 'talk') {
+      if (nearNpc(m.npc)) this.qEvent(entity, 'talk', { npc: m.npc });
+      return;
+    }
+    if (m.t === 'look') {
+      this.transferLook(entity, m);
+      return;
+    }
+    if (m.t === 'arms') {
+      if (nearNpc(QUESTS.armoury.to)) this.handOverArms(entity, m.uids);
+      return;
+    }
+    // the bounty board (shared/sim/bounty.js): take, claim, drop
+    if (m.t === 'bounty') {
+      this.bountyOp(entity, m);
+      return;
+    }
+    // the controls tutorial: the client says when you held to walk, zoomed, turned the camera, opened the map or
+    // journal
+    if (m.t === 'tut') {
+      if (['hold', 'zoom', 'turn', 'map', 'journal'].includes(m.k)) {
+        this.qEvent(entity, 'tut', { k: m.k });
+      }
+      return;
+    }
+    if (m.t === 'gather') {
+      // pick up a quest item lying in the world
+      const st = own(entity.qstate, m.q);
+      const step = st && stepOf(entity, m.q);
+      const spot = step?.type === 'collect' && step.spots[m.i];
+      // in town, or (zone 'home') in your house
+      if (
+        !spot ||
+        st.got.includes(m.i) ||
+        baseZone(entity.zone) !== (step.zone || 'town') ||
+        Math.hypot(entity.x - spot[0], entity.z - spot[1]) > 2.5
+      ) {
+        return;
+      }
+      st.got.push(m.i);
+      this.events.push({ e: 'gather', id, q: m.q, i: m.i, s: st.s, item: step.item });
+      this.qAdvance(entity, m.q, 1);
+      return;
+    }
+    if (m.t === 'pvp') {
+      entity.pvp = !!m.on;
+      entity.dirty = true;
+      this.events.push({ e: 'pvp', id, on: entity.pvp });
+      return;
+    }
+    if (m.t === 'dev' && this.dev) {
+      // testing only: the server must be started with RAVENHOLD_DEV=1
+      // a bad test command (a typo, a potion as an item base) mustn't take the server down
+      try {
+        return this.devCmd(entity, m);
+      } catch (err) {
+        this.events.push({ e: 'deny', id: entity.id, msg: `Test command failed: ${err.message}` });
+        return;
+      }
+    }
+    if (m.t === 'inv') return this.invOp(entity, m);
+    // trading with another player (shared/sim/trade.js)
+    if (m.t === 'trade') return this.tradeOp(entity, m);
+    // a skill book (shared/books.js)
+    if (m.t === 'book') return this.readBook(entity, m.s);
+    // sockets and skill gems (shared/gems.js, shared/sim/items.js)
+    if (m.t === 'gem') return this.gemOp(entity, m);
+    if (m.t === 'learn') return this.learn(entity, m.s);
+    if (m.t === 'bind') {
+      if (BAR_KEYS.includes(m.key) && (m.s === null || own(entity.skills, m.s))) {
+        for (const barKey of BAR_KEYS) {
+          if (entity.bar[barKey] === m.s && m.s) entity.bar[barKey] = null;
+        }
+        entity.bar[m.key] = m.s;
+        entity.dirty = true;
+        if (m.s) this.qEvent(entity, 'bind');
+      }
+      return;
+    }
+    // one node, or the whole route to it (shared/sim/players.js)
+    if (m.t === 'passive') return this.allocPassive(entity, m);
+    // give one back, in town, for gold
+    if (m.t === 'unpassive') return this.refundPassive(entity, m);
+    if (m.t === 'respec') {
+      // reset the skill tree (an archer's or a warrior's), in town, for gold: every rank above the free first one comes
+      // back as points
       const deny = msg => this.events.push({ e: 'deny', id, msg });
-      if (!hasTreePicks(p)) return deny('Nothing to reset');   // (the warrior's tree too, since 6 Dec 2026: with three ways, changing your mind matters)
-      if (!SAFE(p.zone, p.x)) return deny('The skill tree can only be reset in town');
-      const cost = respecCost(p); if (p.gold < cost) return deny(`Resetting costs ${cost} gold`);
-      const pts0 = p.skillPts;
-      for (const k in p.skills) if (ACTIVE[k]?.path) { this.unsocketAll(p, k); if (p.skills[k] > POINT_RANKS) (p.mem ||= {})[k] = p.skills[k]; p.skillPts += rankRefund(p.skills[k]); delete p.skills[k]; }   // (its gems go back to the bag; what books raised it to is remembered, p.mem)
-      p.skillPts = Math.min(p.skillPts, Math.max(pts0, p.level - 1));   // (never more than its levels gave: an old save's ranks were carried over stronger than their points)
-      for (const k of BAR_KEYS) if (!p.skills[p.bar[k]]) p.bar[k] = null;
-      p.paths = {}; p.mastery = []; p.buffs = p.buffs.filter(b => !ACTIVE[b.s]?.path); p.gold -= cost; this.recalc(p);
-      this.events.push({ e: 'respec', id, cost }); return;
+      // (the warrior's tree too, since with three ways, changing your mind matters)
+      if (!hasTreePicks(entity)) return deny('Nothing to reset');
+      if (!SAFE(entity.zone, entity.x)) return deny('The skill tree can only be reset in town');
+      const cost = respecCost(entity);
+      if (entity.gold < cost) return deny(`Resetting costs ${cost} gold`);
+      const pts0 = entity.skillPts;
+      // (its gems go back to the bag; what books raised it to is remembered, p.mem)
+      for (const key in entity.skills) {
+        if (ACTIVE[key]?.path) {
+          this.unsocketAll(entity, key);
+          if (entity.skills[key] > POINT_RANKS) (entity.mem ||= {})[key] = entity.skills[key];
+          entity.skillPts += rankRefund(entity.skills[key]);
+          delete entity.skills[key];
+        }
+      }
+      // (never more than its levels gave: an old save's ranks were carried over stronger than their points)
+      entity.skillPts = Math.min(entity.skillPts, Math.max(pts0, entity.level - 1));
+      for (const barKey of BAR_KEYS) {
+        if (!entity.skills[entity.bar[barKey]]) entity.bar[barKey] = null;
+      }
+      entity.paths = {};
+      entity.mastery = [];
+      entity.buffs = entity.buffs.filter(buff => !ACTIVE[buff.s]?.path);
+      entity.gold -= cost;
+      this.recalc(entity);
+      this.events.push({ e: 'respec', id, cost });
+      return;
     }
-    if (m.t === 'path') { // unlock a skill in the archer tree, at rank 1
-      if (!canPickPath(p, m.lvl, m.el)) return;
-      const s = PATHS[+m.lvl][m.el]; p.paths[+m.lvl] = m.el; p.skills[s] = 1; p.mastery = masteries(p); this.recalc(p); p.dirty = true;   // (recalc: the warrior's masteries are stats)
-      const free = BAR_KEYS.find(k => !p.bar[k]); if (free) p.bar[free] = s;
-      this.qEvent(p, 'learn');
-      this.events.push({ e: 'pathpick', id, lvl: +m.lvl, el: m.el, s }); return;
+    if (m.t === 'path') {
+      // unlock a skill in the archer tree, at rank 1
+      if (!canPickPath(entity, m.lvl, m.el)) return;
+      // (recalc: the warrior's masteries are stats)
+      const s = PATHS[+m.lvl][m.el];
+      entity.paths[+m.lvl] = m.el;
+      entity.skills[s] = 1;
+      entity.mastery = masteries(entity);
+      this.recalc(entity);
+      entity.dirty = true;
+      const free = BAR_KEYS.find(barKey => !entity.bar[barKey]);
+      if (free) entity.bar[free] = s;
+      this.qEvent(entity, 'learn');
+      this.events.push({ e: 'pathpick', id, lvl: +m.lvl, el: m.el, s });
+      return;
     }
-    if (p.hp <= 0) return;
-    if (m.t === 'potion') return this.drink(p, m.kind === 'mp' ? 'mp_potion' : 'hp_potion');
-    if (m.t === 'roll') { if (p.tpCast > 0) this.cancelTownPortal(p); const r = this.startRoll(p, +m.x, +m.z); if (p.roll) this.qEvent(p, 'tut', { k: 'roll' }); return r; }
-    if (p.roll || p.leap) return; // committed to a roll/leap
-    const clear = () => { p.target = null; p.skill = null; p.skillPos = null; p.portal = null; p.pickup = null; p.chest = null; p.brz = null; if (p.tpCast > 0) this.cancelTownPortal(p); };
-    if (m.t === 'move') { clear(); this.pathTo(p, +m.x, +m.z); if (!p.path.length && Math.hypot(+m.x - p.x, +m.z - p.z) > 2) this.gateHint(p, true); }   // no way there: if a gate is shut, say what opens it
-    else if (m.t === 'attack') { const t = this.ents.get(m.id); if (this.canHurt(p, t)) { clear(); p.target = t.id; p.repathT = 0; } }
-    else if (m.t === 'portal' && (m.id === 'tp-back' || m.id === 'tp-home')) {   // your town portal: the town end takes you back, the far end home
-      const T = p.tp, at = !T ? null : m.id === 'tp-back' && p.zone === 'town' ? T.home : m.id === 'tp-home' && p.zone === T.from.zone ? T.from : null;
-      if (at) { clear(); p.portal = m.id; this.pathTo(p, at.x, at.z); } }
-    else if (m.t === 'portal' && m.id === 'dg-home') { const D = p.dg && this.dungeons.get(p.dg); if (D?.home && p.zone === D.zone) { clear(); p.portal = 'dg-home'; this.pathTo(p, D.home.x, D.home.z); } }   // the way out after the boss
-    else if (m.t === 'portal') { const po = PORTALS.find(q => q.id === m.id && q.zone === baseZone(p.zone));
-      if (po?.to === 'home' && !hasHome(p)) { this.events.push({ e: 'deny', id: p.id, msg: 'Locked. Ysolde Marr, the town clerk, holds the key' }); return; }   // your house: yours once its quest starts
-      if (po) { clear(); p.portal = po.id; this.pathTo(p, po.x, po.z); } }
-    else if (m.t === 'townportal') this.startTownPortal(p);
-    else if (m.t === 'way') { clear(); this.wayTravel(p, m.to); }   // a waystone's journey (shared/waystones.js; shared/sim/players.js)
-    else if (m.t === 'pickup') { const l = this.loot.get(m.id); if (l && l.zone === p.zone) { clear(); p.pickup = l.id; this.pathTo(p, l.x, l.z); } }
-    else if (m.t === 'chest') { const c = this.chests.get(m.id); if (c && c.zone === p.zone && !c.open) { clear(); p.chest = c.id; if (Math.hypot(p.x - c.x, p.z - c.z) > CHEST_RULES.reach) this.pathTo(p, c.x, c.z); } }
-    else if (m.t === 'cast') { if (p.tpCast > 0) this.cancelTownPortal(p); this.cast(p, m); }
-    else if (m.t === 'interact') { const i = this.brazierNear(p); if (i >= 0) this.lightBrazier(this.dungeons.get(p.dg), i); }   // F
-    else if (m.t === 'brazier') { const D = p.dg && this.dungeons.get(p.dg), B = D?.ob && DUNGEONS[D.key].braziers[m.i]; if (B && !D.ob.br[m.i]) { clear(); p.brz = m.i; if (Math.hypot(p.x - B.x, p.z - B.z) > 2.2) this.pathTo(p, B.x, B.z); } }   // clicked: walk up and light it
+    if (entity.hp <= 0) return;
+    if (m.t === 'potion') return this.drink(entity, m.kind === 'mp' ? 'mp_potion' : 'hp_potion');
+    if (m.t === 'roll') {
+      if (entity.tpCast > 0) this.cancelTownPortal(entity);
+      const r = this.startRoll(entity, +m.x, +m.z);
+      if (entity.roll) this.qEvent(entity, 'tut', { k: 'roll' });
+      return r;
+    }
+    // committed to a roll/leap
+    if (entity.roll || entity.leap) return;
+    const clear = () => {
+      entity.target = null;
+      entity.skill = null;
+      entity.skillPos = null;
+      entity.portal = null;
+      entity.pickup = null;
+      entity.chest = null;
+      entity.brz = null;
+      if (entity.tpCast > 0) this.cancelTownPortal(entity);
+    };
+    // no way there: if a gate is shut, say what opens it
+    if (m.t === 'move') {
+      clear();
+      this.pathTo(entity, +m.x, +m.z);
+      if (!entity.path.length && Math.hypot(+m.x - entity.x, +m.z - entity.z) > 2) {
+        this.gateHint(entity, true);
+      }
+    } else if (m.t === 'attack') {
+      const t = this.ents.get(m.id);
+      if (this.canHurt(entity, t)) {
+        clear();
+        entity.target = t.id;
+        entity.repathT = 0;
+      }
+    } else if (m.t === 'portal' && (m.id === 'tp-back' || m.id === 'tp-home')) {
+      // your town portal: the town end takes you back, the far end home
+      const T = entity.tp;
+      let at;
+      if (!T) {
+        at = null;
+      } else if (m.id === 'tp-back' && entity.zone === 'town') {
+        at = T.home;
+      } else if (m.id === 'tp-home' && entity.zone === T.from.zone) {
+        at = T.from;
+      } else {
+        at = null;
+      }
+      if (at) {
+        clear();
+        entity.portal = m.id;
+        this.pathTo(entity, at.x, at.z);
+      }
+    } else if (m.t === 'portal' && m.id === 'dg-home') {
+      // the way out after the boss
+      const D = entity.dg && this.dungeons.get(entity.dg);
+      if (D?.home && entity.zone === D.zone) {
+        clear();
+        entity.portal = 'dg-home';
+        this.pathTo(entity, D.home.x, D.home.z);
+      }
+    } else if (m.t === 'portal') {
+      const portal = PORTALS.find(portal => portal.id === m.id && portal.zone === baseZone(entity.zone));
+      // your house: yours once its quest starts
+      if (portal?.to === 'home' && !hasHome(entity)) {
+        this.events.push({ e: 'deny', id: entity.id, msg: 'Locked. Ysolde Marr, the town clerk, holds the key' });
+        return;
+      }
+      if (portal) {
+        clear();
+        entity.portal = portal.id;
+        this.pathTo(entity, portal.x, portal.z);
+      }
+    } else if (m.t === 'townportal') {
+      this.startTownPortal(entity);
+    } else if (m.t === 'way') {
+      // a waystone's journey (shared/waystones.js; shared/sim/players.js)
+      clear();
+      this.wayTravel(entity, m.to);
+    } else if (m.t === 'pickup') {
+      const l = this.loot.get(m.id);
+      if (l && l.zone === entity.zone) {
+        clear();
+        entity.pickup = l.id;
+        this.pathTo(entity, l.x, l.z);
+      }
+    } else if (m.t === 'chest') {
+      const chest = this.chests.get(m.id);
+      if (chest && chest.zone === entity.zone && !chest.open) {
+        clear();
+        entity.chest = chest.id;
+        if (Math.hypot(entity.x - chest.x, entity.z - chest.z) > CHEST_RULES.reach) {
+          this.pathTo(entity, chest.x, chest.z);
+        }
+      }
+    } else if (m.t === 'cast') {
+      if (entity.tpCast > 0) this.cancelTownPortal(entity);
+      this.cast(entity, m);
+    } else if (m.t === 'interact') {
+      // F
+      const i = this.brazierNear(entity);
+      if (i >= 0) this.lightBrazier(this.dungeons.get(entity.dg), i);
+    } else if (m.t === 'brazier') {
+      // clicked: walk up and light it
+      const D = entity.dg && this.dungeons.get(entity.dg);
+      const B = D?.ob && DUNGEONS[D.key].braziers[m.i];
+      if (B && !D.ob.br[m.i]) {
+        clear();
+        entity.brz = m.i;
+        if (Math.hypot(entity.x - B.x, entity.z - B.z) > 2.2) this.pathTo(entity, B.x, B.z);
+      }
+    }
   }
 
   // ------------------------------------------------------------ core
-  pathTo(e, x, z) { e.path = findPath(this.grids[e.zone], e.x, e.z, x, z) || []; }
+  pathTo(e, x, z) {
+    e.path = findPath(this.grids[e.zone], e.x, e.z, x, z) || [];
+  }
+
   stepPath(e, speed, dt) {
     if (!e.path.length) return false;
     let budget = speed * dt;
     while (budget > 0 && e.path.length) {
-      const w = e.path[0], dx = w.x - e.x, dz = w.z - e.z, d = Math.hypot(dx, dz);
-      if (d < 1e-4) { e.path.shift(); continue; }
+      const w = e.path[0];
+      const dx = w.x - e.x;
+      const dz = w.z - e.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance < 1e-4) {
+        e.path.shift();
+        continue;
+      }
       e.rot = Math.atan2(dx, dz);
-      if (d <= budget) { e.x = w.x; e.z = w.z; budget -= d; e.path.shift(); } else { e.x += dx / d * budget; e.z += dz / d * budget; budget = 0; }
+      if (distance <= budget) {
+        e.x = w.x;
+        e.z = w.z;
+        budget -= distance;
+        e.path.shift();
+      } else {
+        e.x += (dx / distance) * budget;
+        e.z += (dz / distance) * budget;
+        budget = 0;
+      }
     }
     return true;
   }
 
   tick(dt = TICK) {
     this.time += dt;
-    this.tradeTick();   // open trades: ended when the two part (shared/sim/trade.js)
-    // who creatures can go for (players and escorts), gathered once a tick instead of every creature searching everything
-    const tg = this.targets ||= []; tg.length = 0; for (const e of this.ents.values()) if ((e.kind === 'player' || e.kind === 'escort') && e.hp > 0) tg.push(e);
-    for (const e of this.ents.values()) {
-      for (let i = e.hitQ.length - 1; i >= 0; i--) {
-        const h = e.hitQ[i]; h.t -= dt;
+    this.tradeTick(); // open trades: ended when the two part (shared/sim/trade.js)
+    // who creatures can go for (players and escorts), gathered once a tick instead of every creature searching
+    // everything
+    const tg = (this.targets ||= []);
+    tg.length = 0;
+    for (const entity of this.ents.values()) {
+      if ((entity.kind === 'player' || entity.kind === 'escort') && entity.hp > 0) tg.push(entity);
+    }
+    for (const entity of this.ents.values()) {
+      for (let index = entity.hitQ.length - 1; index >= 0; index--) {
+        const h = entity.hitQ[index];
+        h.t -= dt;
         if (h.t <= 0) {
-          e.hitQ.splice(i, 1); const t = this.ents.get(h.tid);
-          const reach = e.kind === 'player' ? (h.any ? 99 : e.S.range + 1.2) : 2.4;
-          if (t && e.hp > 0 && t.zone === e.zone && dist(e, t) < reach && (e.kind !== 'player' || this.canHurt(e, t))) {
-            if (h.arc) this.events.push({ e: 'arc', id: h.arc, to: t.id, ...(h.bolt && { b: 1 }), ...(h.el && { el: h.el }) });   // a Chain gem's leap: b: drawn as a bolt (lightning), else a streak in el's colour
-            if (h.snare) this.snareHit(e, t, h);
-            else this.damage(t, h.dmg, e, h.crit, h.src);
-            if (h.stun && t.hp > 0) { this.stun(t, h.stun, e); if (h.conc) for (const o of this.hitTargets(e, t.x, t.z, h.conc)) if (o !== t) this.stun(o, h.stun / 2, e); }   // the warrior's stuns (a Concussion gem spreads a Shield Bash's)
-            if (h.sunder) this.sunder(t, h.sunder);   // a Sunder gem
-            if (h.prime && e.kind === 'player') { this.strikeGems(e, t, h); this.quakeEcho(e, t, h); }   // the skill's Strike gems; Bedrock Roar's aftershock (combat.js)
-            if (h.splash) for (const o of this.hitTargets(e, t.x, t.z, h.splash.r)) if (o !== t) this.damage(o, h.dmg * h.splash.share, e, false, 'hail');   // Hail Barrage's splash
+          entity.hitQ.splice(index, 1);
+          const t = this.ents.get(h.tid);
+          let reach;
+          if (entity.kind === 'player') {
+            if (h.any) {
+              reach = 99;
+            } else {
+              reach = entity.S.range + 1.2;
+            }
+          } else {
+            reach = 2.4;
+          }
+          if (
+            t &&
+            entity.hp > 0 &&
+            t.zone === entity.zone &&
+            dist(entity, t) < reach &&
+            (entity.kind !== 'player' || this.canHurt(entity, t))
+          ) {
+            // a Chain gem's leap: b: drawn as a bolt (lightning), else a streak in el's colour
+            if (h.arc) {
+              this.events.push({ e: 'arc', id: h.arc, to: t.id, ...(h.bolt && { b: 1 }), ...(h.el && { el: h.el }) });
+            }
+            if (h.snare) this.snareHit(entity, t, h);
+            else this.damage(t, h.dmg, entity, h.crit, h.src);
+            // the warrior's stuns (a Concussion gem spreads a Shield Bash's)
+            if (h.stun && t.hp > 0) {
+              this.stun(t, h.stun, entity);
+              if (h.conc) {
+                for (const o of this.hitTargets(entity, t.x, t.z, h.conc)) {
+                  if (o !== t) this.stun(o, h.stun / 2, entity);
+                }
+              }
+            }
+            // a Sunder gem
+            if (h.sunder) this.sunder(t, h.sunder);
+            // the skill's Strike gems; Bedrock Roar's aftershock (combat.js)
+            if (h.prime && entity.kind === 'player') {
+              this.strikeGems(entity, t, h);
+              this.quakeEcho(entity, t, h);
+            }
+            // Hail Barrage's splash
+            if (h.splash) {
+              for (const o of this.hitTargets(entity, t.x, t.z, h.splash.r)) {
+                if (o !== t) this.damage(o, h.dmg * h.splash.share, entity, false, 'hail');
+              }
+            }
           }
         }
       }
-      if (e.fx && e.hp > 0) this.tickStatus(e, dt);
-      if (e.kind === 'player') this.tickPlayer(e, dt); else if (e.kind === 'escort') this.tickEscort(e, dt); else this.tickEnemy(e, dt);
+      if (entity.fx && entity.hp > 0) this.tickStatus(entity, dt);
+      if (entity.kind === 'player') {
+        this.tickPlayer(entity, dt);
+      } else if (entity.kind === 'escort') this.tickEscort(entity, dt);
+      else this.tickEnemy(entity, dt);
     }
     if (this.zones.length) this.tickZones(dt);
-    if (this.hazards?.length) this.tickHazards(dt);   // creatures' lasting ground (a Rotting Dead's bile; enemy-skills.js)
+    // creatures' lasting ground (a Rotting Dead's bile; enemy-skills.js)
+    if (this.hazards?.length) this.tickHazards(dt);
     if (this.shots.length) this.tickShots(dt);
     this.tickChests(dt);
-    for (let i = this.stoneDue.length - 1; i >= 0; i--) if (this.time >= this.stoneDue[i]) { this.stoneDue.splice(i, 1); this.placeStone('town'); }
-    for (const l of this.loot.values()) { l.t -= dt; if (l.t <= 0) this.loot.delete(l.id); }
+    for (let index = this.stoneDue.length - 1; index >= 0; index--) {
+      if (this.time >= this.stoneDue[index]) {
+        this.stoneDue.splice(index, 1);
+        this.placeStone('town');
+      }
+    }
+    for (const l of this.loot.values()) {
+      l.t -= dt;
+      if (l.t <= 0) this.loot.delete(l.id);
+    }
     this.separate();
   }
 
-  tickPlayer(p, dt) {
-    for (const k in p.cds) p.cds[k] = Math.max(0, p.cds[k] - dt);
-    p.atkCd = Math.max(0, p.atkCd - dt * (1 - this.slowOf(p))); p.rollCd = Math.max(0, p.rollCd - dt); p.potCd = Math.max(0, p.potCd - dt);
-    if ((p.qReachT = (p.qReachT || 0) + dt) > 0.25) { p.qReachT = 0; this.qReach(p); this.gateHint(p); this.wayTouch(p); } // "go to a place" steps, four times a second
-    if (p.buffs.length) { let ch = false; for (const b of p.buffs) b.t -= dt; const before = p.buffs.length; p.buffs = p.buffs.filter(b => b.t > 0); if (p.buffs.length !== before) ch = true; if (ch) this.recalc(p); }   // (recalc clamps life: a Shield Wall's extra life goes with it)
-    if (p.hp <= 0) {
-      p.deadT -= dt;
-      if (p.deadT <= 0) {
-        const DG = p.dg && dungeonOf(p.zone), inCave = !!DG, sp = inCave ? DG.outside : ZONES.town.spawn;   // died in a dungeon: you wake outside its door, and it starts afresh
-        const D = DG && this.dungeons.get(p.dg), mates = D && [...D.members].some(i => i !== p.id && this.ents.get(i)?.dg === D.id && this.ents.get(i).zone === D.zone);
-        if (D && (DG.checkpoint || mates)) {   // ...except where it keeps a checkpoint (Frostfang Glacier), or your party is still in there: back at its start, all you've done still done
-          Object.assign(p, { x: DG.start.x, z: DG.start.z, rot: Math.PI / 2, hp: p.maxHp, mp: p.maxMp, path: [], state: 'idle', target: null, skill: null });
-          this.events.push({ e: 'respawn', id: p.id, cp: 1 }); return; }
-        if (inCave) { if (p.tp) this.closeTownPortal(p); this.exitCopy(p); }
-        const W = !inCave && p.zone === 'town' ? this.wakeWay(p, sp) : null, at = W ? this.wayLanding(W) : sp;   // (15 Dec 2026: the outposts' waystones)
-        Object.assign(p, { zone: 'town', x: at.x, z: at.z, hp: p.maxHp, mp: p.maxMp, path: [], state: 'idle' }); this.events.push({ e: 'respawn', id: p.id, ...(W ? { way: W.id } : {}) }); }
+  tickPlayer(player, dt) {
+    for (const key in player.cds) {
+      player.cds[key] = Math.max(0, player.cds[key] - dt);
+    }
+    player.atkCd = Math.max(0, player.atkCd - dt * (1 - this.slowOf(player)));
+    player.rollCd = Math.max(0, player.rollCd - dt);
+    player.potCd = Math.max(0, player.potCd - dt);
+    // "go to a place" steps, four times a second
+    if ((player.qReachT = (player.qReachT || 0) + dt) > 0.25) {
+      player.qReachT = 0;
+      this.qReach(player);
+      this.gateHint(player);
+      this.wayTouch(player);
+    }
+    // (recalc clamps life: a Shield Wall's extra life goes with it)
+    if (player.buffs.length) {
+      let ch = false;
+      for (const buff of player.buffs) {
+        buff.t -= dt;
+      }
+      const before = player.buffs.length;
+      player.buffs = player.buffs.filter(buff => buff.t > 0);
+      if (player.buffs.length !== before) ch = true;
+      if (ch) this.recalc(player);
+    }
+    if (player.hp <= 0) {
+      player.deadT -= dt;
+      if (player.deadT <= 0) {
+        // died in a dungeon: you wake outside its door, and it starts afresh
+        const DG = player.dg && dungeonOf(player.zone);
+        const inCave = !!DG;
+        const sp = inCave ? DG.outside : ZONES.town.spawn;
+        const D = DG && this.dungeons.get(player.dg);
+        const mates =
+          D &&
+          [...D.members].some(
+            member =>
+              member !== player.id && this.ents.get(member)?.dg === D.id && this.ents.get(member).zone === D.zone,
+          );
+        if (D && (DG.checkpoint || mates)) {
+          // ...except where it keeps a checkpoint (Frostfang Glacier), or your party is still in there: back at its
+          // start, all you've done still done
+          Object.assign(player, {
+            x: DG.start.x,
+            z: DG.start.z,
+            rot: Math.PI / 2,
+            hp: player.maxHp,
+            mp: player.maxMp,
+            path: [],
+            state: 'idle',
+            target: null,
+            skill: null,
+          });
+          this.events.push({ e: 'respawn', id: player.id, cp: 1 });
+          return;
+        }
+        if (inCave) {
+          if (player.tp) this.closeTownPortal(player);
+          this.exitCopy(player);
+        }
+        // (the outposts' waystones)
+        const W = !inCave && player.zone === 'town' ? this.wakeWay(player, sp) : null;
+        const at = W ? this.wayLanding(W) : sp;
+        Object.assign(player, {
+          zone: 'town',
+          x: at.x,
+          z: at.z,
+          hp: player.maxHp,
+          mp: player.maxMp,
+          path: [],
+          state: 'idle',
+        });
+        this.events.push({ e: 'respawn', id: player.id, ...(W ? { way: W.id } : {}) });
+      }
       return;
     }
-    if (p.x !== p.lastX || p.z !== p.lastZ) { p.lastX = p.x; p.lastZ = p.z; p.movedAt = this.time; }   // (Deadly Momentum)
-    p.hp = Math.min(p.maxHp, p.hp + ((this.time - p.lastHurt > 5 ? p.S.regen + 2 : p.S.regen) + p.maxHp * (p.S.regenPct || 0) / 100) * dt);   // (regenPct: Unbreakable)
-    p.mp = Math.min(p.maxMp, p.mp + p.S.manaRegen * dt);
-    for (const [H, k, m] of [[p.hotHp, 'hp', 'maxHp'], [p.hotMp, 'mp', 'maxMp']]) if (H?.left > 0) { const d = Math.min(H.left, H.rate * dt); H.left -= d; p[k] = Math.min(p[m], p[k] + d); if (H.left <= 0) H.rate = 0; }   // potions restoring
-    if (p.tpCast > 0) { p.path = []; if ((p.tpCast -= dt) <= 0) this.openTownPortal(p); }   // casting the town portal
-    if (p.shroudT > 0) p.shroudT -= dt; if (p.pilgrimT > 0) p.pilgrimT -= dt;                 // Legendary timers (Nightfall, the Grey Pilgrim)
-    if (p.tp && (p.tp.t -= dt) <= 0) this.closeTownPortal(p);                            // left open too long
-    if ((p.stWait = Math.max(0, (p.stWait || 0) - dt)) <= 0) p.st = Math.min(p.maxSt, p.st + p.S.stRegen * dt);   // stamina refills a moment after the last roll
-    if (p.echoQ?.length) this.tickEcho(p, dt);   // an Echo gem's recasts (combat.js)
-    // delayed ground effects (explosive arrow, rain, Ice Shot's crystal: frz freezes what it hits)
-    if (p.delayed?.length) for (let i = p.delayed.length - 1; i >= 0; i--) { const d = p.delayed[i]; d.t -= dt;
-      if (d.wave != null && !d.told && d.t <= WAVE_LEAD) { d.told = 1; if (d.tid) { const t = this.ents.get(d.tid); if (t && t.hp > 0 && t.zone === p.zone) { d.x = t.x; d.z = t.z; } } this.events.push({ e: 'wave', id: p.id, s: d.src, zn: p.zone, x: +d.x.toFixed(2), z: +d.z.toFixed(2), r: +d.r.toFixed(1), n: d.wave, rank: d.rank }); }   // a wave of Toxic Rain, announced WAVE_LEAD s before it lands so the client's arrows fall in time (a Downpour gem's waves follow the enemy nearest the spot: tid)
-      if (d.t <= 0) { p.delayed.splice(i, 1); if (ACTIVE[d.src]?.el === 'fire' || d.after?.k === 'fire') this.fireAt(p, d.x, d.z, d.r); if (d.fx) this.events.push({ e: 'quake', id: p.id, k: d.fx, zn: p.zone, x: +d.x.toFixed(2), z: +d.z.toFixed(2), r: +d.r.toFixed(1) }); let first = true;   /* fx: Earthbreaker's eruptions, aftershocks, rift and maul landing (the client draws them, events.js) */ for (const t of this.hitTargets(p, d.x, d.z, d.r)) { const h = this.rollHit(p, d.mult); this.damage(t, h.dmg, p, h.crit, d.src); if (d.frz && t.hp > 0) this.freeze(t, d.frz, p); if (d.stun && t.hp > 0) this.stun(t, d.stun, p); if (d.imb) this.imbue(p, t, h.dmg, h.dmg, d.imb, 1, d.src); if (d.prime && first) { first = false; this.strikeGems(p, t, { ...h, src: d.src, cast: d.cast, mult: d.mult }); this.quakeEcho(p, t, { src: d.src, cast: d.cast, mult: d.mult }); } } if (d.after) this.spawnZone(p, d.src, d.x, d.z, d.after.mult * skillMult(d.src, p.skills[d.src] || 1) / ACTIVE[d.src].mult, 0, d.after); } }
-    // dodge roll
-    if (p.roll) {
-      const g = this.grids[p.zone], step = 9 * dt, nx = p.x + p.roll.dx * step, nz = p.z + p.roll.dz * step;
-      if (walkable(g, nx, nz)) { p.x = nx; p.z = nz; }
-      p.roll.t -= dt; if (p.roll.t <= 0) p.roll = null; p.state = 'roll'; return;
+    // (Deadly Momentum)
+    if (player.x !== player.lastX || player.z !== player.lastZ) {
+      player.lastX = player.x;
+      player.lastZ = player.z;
+      player.movedAt = this.time;
     }
-    if (p.fx?.stun > 0 || p.fx?.frz > 0) { p.path = []; p.state = p.fx.frz > 0 ? 'frozen' : 'stunned'; return; }   // stunned or frozen by a creature (10 Dec 2026): no walking, swinging or casting; potions still work
+    player.hp = Math.min(
+      player.maxHp,
+      player.hp +
+        ((this.time - player.lastHurt > 5 ? player.S.regen + 2 : player.S.regen) +
+          (player.maxHp * (player.S.regenPct || 0)) / 100) *
+          dt,
+    ); // (regenPct: Unbreakable)
+    player.mp = Math.min(player.maxMp, player.mp + player.S.manaRegen * dt);
+    // potions restoring
+    for (const [H, k, m] of [
+      [player.hotHp, 'hp', 'maxHp'],
+      [player.hotMp, 'mp', 'maxMp'],
+    ]) {
+      if (H?.left > 0) {
+        const d = Math.min(H.left, H.rate * dt);
+        H.left -= d;
+        player[k] = Math.min(player[m], player[k] + d);
+        if (H.left <= 0) H.rate = 0;
+      }
+    }
+    // casting the town portal
+    if (player.tpCast > 0) {
+      player.path = [];
+      if ((player.tpCast -= dt) <= 0) this.openTownPortal(player);
+    }
+    // Legendary timers (Nightfall, the Grey Pilgrim)
+    if (player.shroudT > 0) player.shroudT -= dt;
+    if (player.pilgrimT > 0) player.pilgrimT -= dt;
+    // left open too long
+    if (player.tp && (player.tp.t -= dt) <= 0) this.closeTownPortal(player);
+    // stamina refills a moment after the last roll
+    if ((player.stWait = Math.max(0, (player.stWait || 0) - dt)) <= 0) {
+      player.st = Math.min(player.maxSt, player.st + player.S.stRegen * dt);
+    }
+    // an Echo gem's recasts (combat.js)
+    if (player.echoQ?.length) this.tickEcho(player, dt);
+    // delayed ground effects (explosive arrow, rain, Ice Shot's crystal: frz freezes what it hits)
+    if (player.delayed?.length) {
+      for (let index = player.delayed.length - 1; index >= 0; index--) {
+        const d = player.delayed[index];
+        d.t -= dt;
+        // a wave of Toxic Rain, announced WAVE_LEAD s before it lands so the client's arrows fall in time (a Downpour
+        // gem's waves follow the enemy nearest the spot: tid)
+        if (d.wave != null && !d.told && d.t <= WAVE_LEAD) {
+          d.told = 1;
+          if (d.tid) {
+            const entity = this.ents.get(d.tid);
+            if (entity && entity.hp > 0 && entity.zone === player.zone) {
+              d.x = entity.x;
+              d.z = entity.z;
+            }
+          }
+          this.events.push({
+            e: 'wave',
+            id: player.id,
+            s: d.src,
+            zn: player.zone,
+            x: +d.x.toFixed(2),
+            z: +d.z.toFixed(2),
+            r: +d.r.toFixed(1),
+            n: d.wave,
+            rank: d.rank,
+          });
+        }
+        if (d.t <= 0) {
+          player.delayed.splice(index, 1);
+          if (ACTIVE[d.src]?.el === 'fire' || d.after?.k === 'fire') this.fireAt(player, d.x, d.z, d.r);
+          if (d.fx) {
+            this.events.push({
+              e: 'quake',
+              id: player.id,
+              k: d.fx,
+              zn: player.zone,
+              x: +d.x.toFixed(2),
+              z: +d.z.toFixed(2),
+              r: +d.r.toFixed(1),
+            });
+          }
+          let first = true;
+          /* fx: Earthbreaker's eruptions, aftershocks, rift and maul landing (the client draws them, events.js) */ for (const t of this.hitTargets(
+            player,
+            d.x,
+            d.z,
+            d.r,
+          )) {
+            const h = this.rollHit(player, d.mult);
+            this.damage(t, h.dmg, player, h.crit, d.src);
+            if (d.frz && t.hp > 0) this.freeze(t, d.frz, player);
+            if (d.stun && t.hp > 0) this.stun(t, d.stun, player);
+            if (d.imb) this.imbue(player, t, h.dmg, h.dmg, d.imb, 1, d.src);
+            if (d.prime && first) {
+              first = false;
+              this.strikeGems(player, t, { ...h, src: d.src, cast: d.cast, mult: d.mult });
+              this.quakeEcho(player, t, { src: d.src, cast: d.cast, mult: d.mult });
+            }
+          }
+          if (d.after) {
+            this.spawnZone(
+              player,
+              d.src,
+              d.x,
+              d.z,
+              (d.after.mult * skillMult(d.src, player.skills[d.src] || 1)) / ACTIVE[d.src].mult,
+              0,
+              d.after,
+            );
+          }
+        }
+      }
+    }
+    // dodge roll
+    if (player.roll) {
+      const grid = this.grids[player.zone];
+      const step = 9 * dt;
+      const nx = player.x + player.roll.dx * step;
+      const nz = player.z + player.roll.dz * step;
+      if (walkable(grid, nx, nz)) {
+        player.x = nx;
+        player.z = nz;
+      }
+      player.roll.t -= dt;
+      if (player.roll.t <= 0) player.roll = null;
+      player.state = 'roll';
+      return;
+    }
+    // stunned or frozen by a creature: no walking, swinging or casting; potions still work
+    if (player.fx?.stun > 0 || player.fx?.frz > 0) {
+      player.path = [];
+      player.state = player.fx.frz > 0 ? 'frozen' : 'stunned';
+      return;
+    }
     // leap
-    if (p.leap) {
-      const L = p.leap; L.t += dt; const k = Math.min(1, L.t / L.dur);
-      p.x = L.fx + (L.tx - L.fx) * k; p.z = L.fz + (L.tz - L.fz) * k; p.state = 'leap';
-      if (k >= 1) { p.leap = null; if (L.charge) this.chargeLand(p, L); else { if (L.el === 'fire') this.fireAt(p, p.x, p.z, L.r); for (const t of this.hitTargets(p, p.x, p.z, L.r)) { const h = this.rollHit(p, L.mult); this.damage(t, h.dmg, p, h.crit, L.src); if (L.imb) this.imbue(p, t, h.dmg, h.dmg, L.imb); if (L.stun && t.hp > 0) this.stun(t, L.stun, p); } } /* charge: Shield Charge's arrival (combat.js chargeLand); stun: a Shockwave gem */ this.events.push({ e: 'land', id: p.id, ...(L.charge && { ch: 1 }), ...(L.src && { r: +L.r.toFixed(1), el: L.el }) }); }   // (src, imb, el, r: a Comet gem's Flame Vault lands in a burst of fire, combat.js)
+    if (player.leap) {
+      const leap = player.leap;
+      leap.t += dt;
+      const k = Math.min(1, leap.t / leap.dur);
+      player.x = leap.fx + (leap.tx - leap.fx) * k;
+      player.z = leap.fz + (leap.tz - leap.fz) * k;
+      player.state = 'leap';
+      // (src, imb, el, r: a Comet gem's Flame Vault lands in a burst of fire, combat.js)
+      if (k >= 1) {
+        player.leap = null;
+        if (leap.charge) {
+          this.chargeLand(player, leap);
+        } else {
+          if (leap.el === 'fire') this.fireAt(player, player.x, player.z, leap.r);
+          for (const t of this.hitTargets(player, player.x, player.z, leap.r)) {
+            const h = this.rollHit(player, leap.mult);
+            this.damage(t, h.dmg, player, h.crit, leap.src);
+            if (leap.imb) this.imbue(player, t, h.dmg, h.dmg, leap.imb);
+            if (leap.stun && t.hp > 0) this.stun(t, leap.stun, player);
+          }
+        }
+        /* charge: Shield Charge's arrival (combat.js chargeLand); stun: a Shockwave gem */ this.events.push({
+          e: 'land',
+          id: player.id,
+          ...(leap.charge && { ch: 1 }),
+          ...(leap.src && { r: +leap.r.toFixed(1), el: leap.el }),
+        });
+      }
       return;
     }
 
     let acting = false;
     // ground-targeted skill: walk into range then fire
-    if (p.skill && p.skillPos) {
-      const S = ACTIVE[p.skill], d = Math.hypot(p.skillPos.x - p.x, p.skillPos.z - p.z);
-      if (d <= S.range) { p.path = []; p.rot = Math.atan2(p.skillPos.x - p.x, p.skillPos.z - p.z); acting = true; if (p.atkCd <= 0.15) { this.fire(p, p.skill, null, p.skillPos); p.skill = null; p.skillPos = null; } }   // at attack speed, like a targeted skill
-      else { p.repathT -= dt; if (p.repathT <= 0 || !p.path.length) { this.pathTo(p, p.skillPos.x, p.skillPos.z); p.repathT = 0.3; } }
-    } else if (p.target) {
-      const t = this.ents.get(p.target);
-      if (!this.canHurt(p, t)) { p.target = null; p.skill = null; }
-      else {
-        p.lastTarget = t.id;
-        const range = p.skill ? this.skillRange(p, p.skill) : p.S.range, d = dist(p, t);
-        if (d <= range) {
-          p.path = []; p.rot = Math.atan2(t.x - p.x, t.z - p.z); acting = true;
-          if (p.skill) { if (p.atkCd <= 0.15) { this.fire(p, p.skill, t, null); p.skill = null; } }
-          else if (p.atkCd <= 0) {
-            const h = this.rollHit(p, 1); p.atkCd = 1 / this.apsNow(p);   // (apsNow: Deadly Momentum)
-            if (p.S.ranged) { this.events.push({ e: 'shoot', id: p.id, tid: t.id, w: p.S.weapon, el: p.mastery?.[0] }); p.hitQ.push({ t: 0.18 + d / 32, tid: t.id, ...h, any: true, src: 'atk' }); this.attackExtras(p, t, h, 0.18 + d / 32, 'atk'); }
-            else { this.events.push({ e: 'swing', id: p.id }); p.hitQ.push({ t: 0.26, tid: t.id, ...h, src: 'atk' }); this.attackExtras(p, t, h, 0.26, 'atk');
-              if (p.S.leg?.oathbreaker && ++p.oathN % 3 === 0) {   // Oathbreaker: every 3rd blow cleaves all around
-                this.events.push({ e: 'skill', id: p.id, s: 'cleave' });
-                for (const o of this.hitTargets(p, p.x, p.z, 2.8)) if (o !== t) p.hitQ.push({ t: 0.3, tid: o.id, dmg: h.dmg * 0.5, crit: h.crit, any: true, src: 'oath' });
-              } }
-          }
-        } else { p.repathT -= dt; if (p.repathT <= 0 || !p.path.length) { this.pathTo(p, t.x, t.z); p.repathT = 0.3; } }
-      }
-    }
-    const moving = this.stepPath(p, p.S.ms * (1 - this.slowOf(p)), dt);
-    p.state = moving ? 'run' : acting ? 'fight' : 'idle';
-    // gold is picked up just by walking over it; items still need a click
-    if (p.hp > 0) for (const l of this.loot.values()) {
-      if (l.gold && l.zone === p.zone && (!l.own || l.own === p.id) && Math.abs(p.x - l.x) < GOLD_REACH && Math.abs(p.z - l.z) < GOLD_REACH && Math.hypot(p.x - l.x, p.z - l.z) < GOLD_REACH) {
-        p.gold += l.gold; this.loot.delete(l.id); this.events.push({ e: 'gold', id: p.id, amt: l.gold }); p.dirty = true;
-        if (p.pickup === l.id) p.pickup = null;
-      }
-    }
-    if (p.brz != null) {   // walking to a brazier: light it on arrival
-      const D = p.dg && this.dungeons.get(p.dg), B = D?.ob && DUNGEONS[D.key].braziers[p.brz];
-      if (!B || D.ob.br[p.brz] || p.zone !== D.zone) p.brz = null;
-      else if (Math.hypot(p.x - B.x, p.z - B.z) <= 2.2) { this.lightBrazier(D, p.brz); p.brz = null; p.path = []; }
-      else if (!moving) this.pathTo(p, B.x, B.z);
-    }
-    if (p.chest) {   // walking to a chest: open it on arrival
-      const c = this.chests.get(p.chest);
-      if (!c || c.open || c.zone !== p.zone) p.chest = null;
-      else if (Math.hypot(p.x - c.x, p.z - c.z) <= CHEST_RULES.reach) { p.chest = null; p.path = []; this.openChest(p, c); }
-      else if (!moving) this.pathTo(p, c.x, c.z);
-    }
-    if (p.pickup) {
-      const l = this.loot.get(p.pickup);
-      if (!l || l.zone !== p.zone || (l.own && l.own !== p.id)) p.pickup = null;   // (someone else's loot: only they can take it)
-      else if (Math.hypot(p.x - l.x, p.z - l.z) < 1.3) {
-        p.pickup = null;
-        p.path = [];   // he stops where he reaches it, so the client can show him bending for it
-        if (l.gold) { p.gold += l.gold; this.loot.delete(l.id); this.events.push({ e: 'gold', id: p.id, amt: l.gold }); p.dirty = true; }
-        else if (l.mat) { p.mats[l.mat] = (p.mats[l.mat] || 0) + l.n; this.loot.delete(l.id); this.events.push({ e: 'picked', id: p.id, n: `${MATS[l.mat].name} ×${l.n}`, r: l.mat === 'gstone' ? 2 : 0 }); p.dirty = true; this.qEvent(p, 'tut', { k: 'pickup' }); }
-        else if (l.qi) { // a quest item: only the player it dropped for, and only while the quest still wants it
-          if (l.owner !== p.id && !(l.dg && l.dg === p.dg)) this.events.push({ e: 'deny', id: p.id, msg: 'That is not yours' });
-          else if (l.rune) { this.loot.delete(l.id); this.takeRune(p); }
-          else { this.loot.delete(l.id); const step = p.qstate[l.q] && stepOf(p, l.q); if (step?.type === 'loot' && step.item === l.qi) { this.events.push({ e: 'qitem', id: p.id, q: l.q, item: l.qi }); this.qAdvance(p, l.q, 1); } }
+    if (player.skill && player.skillPos) {
+      const skill = ACTIVE[player.skill];
+      const distance = Math.hypot(player.skillPos.x - player.x, player.skillPos.z - player.z);
+      // at attack speed, like a targeted skill
+      if (distance <= skill.range) {
+        player.path = [];
+        player.rot = Math.atan2(player.skillPos.x - player.x, player.skillPos.z - player.z);
+        acting = true;
+        if (player.atkCd <= 0.15) {
+          this.fire(player, player.skill, null, player.skillPos);
+          player.skill = null;
+          player.skillPos = null;
         }
-        else { const q0 = l.item.qty, stone = l.item.slot === 'stone' || l.item.slot === 'book', got = this.addToInv(p, l.item);
-          if (got === true) { this.loot.delete(l.id); this.events.push({ e: 'picked', id: p.id, n: stone ? `${l.item.name} ×${q0}` : itemName(l.item), r: l.item.rarity, ...(stone ? { c: STONES[l.item.base]?.col } : {}) }); this.qEvent(p, 'tut', { k: 'pickup' }); }
-          else if (got === 'part') this.events.push({ e: 'picked', id: p.id, n: stone ? `${l.item.name} ×${q0 - l.item.qty} (your bag is full)` : itemName(l.item) + ' (your belt is full)', r: 0, ...(stone ? { c: STONES[l.item.base]?.col } : {}) });
-          else this.events.push({ e: 'deny', id: p.id, msg: l.item.slot === 'potion' ? `Your belt holds ${beltCap(p.equip, l.item.base)} ${l.item.base === 'hp_potion' ? 'healing' : 'mana'} potions` : 'Inventory full' }); }
-      } else if (!moving) this.pathTo(p, l.x, l.z);
+      } else {
+        player.repathT -= dt;
+        if (player.repathT <= 0 || !player.path.length) {
+          this.pathTo(player, player.skillPos.x, player.skillPos.z);
+          player.repathT = 0.3;
+        }
+      }
+    } else if (player.target) {
+      const entity = this.ents.get(player.target);
+      if (!this.canHurt(player, entity)) {
+        player.target = null;
+        player.skill = null;
+      } else {
+        player.lastTarget = entity.id;
+        const range = player.skill ? this.skillRange(player, player.skill) : player.S.range;
+        const distance = dist(player, entity);
+        if (distance <= range) {
+          player.path = [];
+          player.rot = Math.atan2(entity.x - player.x, entity.z - player.z);
+          acting = true;
+          if (player.skill) {
+            if (player.atkCd <= 0.15) {
+              this.fire(player, player.skill, entity, null);
+              player.skill = null;
+            }
+          } else if (player.atkCd <= 0) {
+            // (apsNow: Deadly Momentum)
+            const h = this.rollHit(player, 1);
+            player.atkCd = 1 / this.apsNow(player);
+            if (player.S.ranged) {
+              this.events.push({
+                e: 'shoot',
+                id: player.id,
+                tid: entity.id,
+                w: player.S.weapon,
+                el: player.mastery?.[0],
+              });
+              player.hitQ.push({ t: 0.18 + distance / 32, tid: entity.id, ...h, any: true, src: 'atk' });
+              this.attackExtras(player, entity, h, 0.18 + distance / 32, 'atk');
+            } else {
+              this.events.push({ e: 'swing', id: player.id });
+              player.hitQ.push({ t: 0.26, tid: entity.id, ...h, src: 'atk' });
+              this.attackExtras(player, entity, h, 0.26, 'atk');
+              if (player.S.leg?.oathbreaker && ++player.oathN % 3 === 0) {
+                // Oathbreaker: every 3rd blow cleaves all around
+                this.events.push({ e: 'skill', id: player.id, s: 'cleave' });
+                for (const o of this.hitTargets(player, player.x, player.z, 2.8)) {
+                  if (o !== entity) {
+                    player.hitQ.push({ t: 0.3, tid: o.id, dmg: h.dmg * 0.5, crit: h.crit, any: true, src: 'oath' });
+                  }
+                }
+              }
+            }
+          }
+        } else {
+          player.repathT -= dt;
+          if (player.repathT <= 0 || !player.path.length) {
+            this.pathTo(player, entity.x, entity.z);
+            player.repathT = 0.3;
+          }
+        }
+      }
     }
-    if (p.portal === 'tp-back' || p.portal === 'tp-home') {
-      const T = p.tp, at = !T ? null : p.portal === 'tp-back' ? T.home : T.from;
-      if (!at || (p.portal === 'tp-back' ? p.zone !== 'town' : p.zone !== T.from.zone)) p.portal = null;
-      else if (Math.hypot(p.x - at.x, p.z - at.z) < 0.9) {
-        if (p.portal === 'tp-back') this.useTownPortal(p);
-        else { p.portal = null; Object.assign(p, { zone: 'town', x: T.home.x + 0.8, z: T.home.z + 0.8, path: [] }); this.events.push({ e: 'portal', id: p.id, zone: 'town', via: 'tp' }); }
-      } else if (!moving) p.portal = null;
+    const moving = this.stepPath(player, player.S.ms * (1 - this.slowOf(player)), dt);
+    if (moving) {
+      player.state = 'run';
+    } else if (acting) {
+      player.state = 'fight';
+    } else {
+      player.state = 'idle';
     }
-    else if (p.portal === 'dg-home') { const D = p.dg && this.dungeons.get(p.dg);
-      if (!D?.home) p.portal = null; else if (Math.hypot(p.x - D.home.x, p.z - D.home.z) < 0.9) { p.portal = null; this.leaveDungeon(p); } else if (!moving) p.portal = null; }
-    else if (p.portal) {
-      const po = PORTALS.find(q => q.id === p.portal);
-      if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6 && po.dungeon) { p.portal = null; this.enterDungeon(p, po.dungeon); }
-      else if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6 && po.leave) { p.portal = null; this.leaveDungeon(p); }
-      else if (po && Math.hypot(p.x - po.x, p.z - po.z) < 0.6) { const to = po.to === 'home' ? homeZone(p) : po.to;
-        Object.assign(p, { zone: to, x: po.tx, z: po.tz, path: [], portal: null, rot: po.to === 'tavern' || po.to === 'home' || po.to === 'farm' || po.to === 'market' ? Math.PI : 0 }); this.events.push({ e: 'portal', id: p.id, zone: to });
-        if (po.to === 'home') this.qEvent(p, 'home'); }
-      else if (!moving) p.portal = null;
+    // gold is picked up just by walking over it; items still need a click
+    if (player.hp > 0) {
+      for (const l of this.loot.values()) {
+        if (
+          l.gold &&
+          l.zone === player.zone &&
+          (!l.own || l.own === player.id) &&
+          Math.abs(player.x - l.x) < GOLD_REACH &&
+          Math.abs(player.z - l.z) < GOLD_REACH &&
+          Math.hypot(player.x - l.x, player.z - l.z) < GOLD_REACH
+        ) {
+          player.gold += l.gold;
+          this.loot.delete(l.id);
+          this.events.push({ e: 'gold', id: player.id, amt: l.gold });
+          player.dirty = true;
+          if (player.pickup === l.id) player.pickup = null;
+        }
+      }
+    }
+    if (player.brz != null) {
+      // walking to a brazier: light it on arrival
+      const D = player.dg && this.dungeons.get(player.dg);
+      const B = D?.ob && DUNGEONS[D.key].braziers[player.brz];
+      if (!B || D.ob.br[player.brz] || player.zone !== D.zone) {
+        player.brz = null;
+      } else if (Math.hypot(player.x - B.x, player.z - B.z) <= 2.2) {
+        this.lightBrazier(D, player.brz);
+        player.brz = null;
+        player.path = [];
+      } else if (!moving) this.pathTo(player, B.x, B.z);
+    }
+    if (player.chest) {
+      // walking to a chest: open it on arrival
+      const chest = this.chests.get(player.chest);
+      if (!chest || chest.open || chest.zone !== player.zone) {
+        player.chest = null;
+      } else if (Math.hypot(player.x - chest.x, player.z - chest.z) <= CHEST_RULES.reach) {
+        player.chest = null;
+        player.path = [];
+        this.openChest(player, chest);
+      } else if (!moving) this.pathTo(player, chest.x, chest.z);
+    }
+    if (player.pickup) {
+      const l = this.loot.get(player.pickup);
+      // (someone else's loot: only they can take it)
+      if (!l || l.zone !== player.zone || (l.own && l.own !== player.id)) {
+        player.pickup = null;
+      } else if (Math.hypot(player.x - l.x, player.z - l.z) < 1.3) {
+        player.pickup = null;
+        player.path = []; // he stops where he reaches it, so the client can show him bending for it
+        if (l.gold) {
+          player.gold += l.gold;
+          this.loot.delete(l.id);
+          this.events.push({ e: 'gold', id: player.id, amt: l.gold });
+          player.dirty = true;
+        } else if (l.mat) {
+          player.mats[l.mat] = (player.mats[l.mat] || 0) + l.n;
+          this.loot.delete(l.id);
+          this.events.push({
+            e: 'picked',
+            id: player.id,
+            n: `${MATS[l.mat].name} ×${l.n}`,
+            r: l.mat === 'gstone' ? 2 : 0,
+          });
+          player.dirty = true;
+          this.qEvent(player, 'tut', { k: 'pickup' });
+        } else if (l.qi) {
+          // a quest item: only the player it dropped for, and only while the quest still wants it
+          if (l.owner !== player.id && !(l.dg && l.dg === player.dg)) {
+            this.events.push({ e: 'deny', id: player.id, msg: 'That is not yours' });
+          } else if (l.rune) {
+            this.loot.delete(l.id);
+            this.takeRune(player);
+          } else {
+            this.loot.delete(l.id);
+            const step = player.qstate[l.q] && stepOf(player, l.q);
+            if (step?.type === 'loot' && step.item === l.qi) {
+              this.events.push({ e: 'qitem', id: player.id, q: l.q, item: l.qi });
+              this.qAdvance(player, l.q, 1);
+            }
+          }
+        } else {
+          const q0 = l.item.qty;
+          const stone = l.item.slot === 'stone' || l.item.slot === 'book';
+          const got = this.addToInv(player, l.item);
+          if (got === true) {
+            this.loot.delete(l.id);
+            this.events.push({
+              e: 'picked',
+              id: player.id,
+              n: stone ? `${l.item.name} ×${q0}` : itemName(l.item),
+              r: l.item.rarity,
+              ...(stone ? { c: STONES[l.item.base]?.col } : {}),
+            });
+            this.qEvent(player, 'tut', { k: 'pickup' });
+          } else if (got === 'part') {
+            this.events.push({
+              e: 'picked',
+              id: player.id,
+              n: stone
+                ? `${l.item.name} ×${q0 - l.item.qty} (your bag is full)`
+                : itemName(l.item) + ' (your belt is full)',
+              r: 0,
+              ...(stone ? { c: STONES[l.item.base]?.col } : {}),
+            });
+          } else {
+            this.events.push({
+              e: 'deny',
+              id: player.id,
+              msg:
+                l.item.slot === 'potion'
+                  ? `Your belt holds ${beltCap(player.equip, l.item.base)} ${
+                      l.item.base === 'hp_potion' ? 'healing' : 'mana'
+                    } potions`
+                  : 'Inventory full',
+            });
+          }
+        }
+      } else if (!moving) this.pathTo(player, l.x, l.z);
+    }
+    if (player.portal === 'tp-back' || player.portal === 'tp-home') {
+      const T = player.tp;
+      let at;
+      if (!T) {
+        at = null;
+      } else if (player.portal === 'tp-back') {
+        at = T.home;
+      } else {
+        at = T.from;
+      }
+      if (!at || (player.portal === 'tp-back' ? player.zone !== 'town' : player.zone !== T.from.zone)) {
+        player.portal = null;
+      } else if (Math.hypot(player.x - at.x, player.z - at.z) < 0.9) {
+        if (player.portal === 'tp-back') {
+          this.useTownPortal(player);
+        } else {
+          player.portal = null;
+          Object.assign(player, { zone: 'town', x: T.home.x + 0.8, z: T.home.z + 0.8, path: [] });
+          this.events.push({ e: 'portal', id: player.id, zone: 'town', via: 'tp' });
+        }
+      } else if (!moving) player.portal = null;
+    } else if (player.portal === 'dg-home') {
+      const D = player.dg && this.dungeons.get(player.dg);
+      if (!D?.home) {
+        player.portal = null;
+      } else if (Math.hypot(player.x - D.home.x, player.z - D.home.z) < 0.9) {
+        player.portal = null;
+        this.leaveDungeon(player);
+      } else if (!moving) player.portal = null;
+    } else if (player.portal) {
+      const portal = PORTALS.find(portal => portal.id === player.portal);
+      if (portal && Math.hypot(player.x - portal.x, player.z - portal.z) < 0.6 && portal.dungeon) {
+        player.portal = null;
+        this.enterDungeon(player, portal.dungeon);
+      } else if (portal && Math.hypot(player.x - portal.x, player.z - portal.z) < 0.6 && portal.leave) {
+        player.portal = null;
+        this.leaveDungeon(player);
+      } else if (portal && Math.hypot(player.x - portal.x, player.z - portal.z) < 0.6) {
+        const to = portal.to === 'home' ? homeZone(player) : portal.to;
+        Object.assign(player, {
+          zone: to,
+          x: portal.tx,
+          z: portal.tz,
+          path: [],
+          portal: null,
+          rot:
+            portal.to === 'tavern' || portal.to === 'home' || portal.to === 'farm' || portal.to === 'market'
+              ? Math.PI
+              : 0,
+        });
+        this.events.push({ e: 'portal', id: player.id, zone: to });
+        if (portal.to === 'home') this.qEvent(player, 'home');
+      } else if (!moving) player.portal = null;
     }
   }
 
-  tickEnemy(e, dt) {
-    if (e.hp <= 0) { if (e.temp || e.def.stone) { if ((e.goneT = (e.goneT ?? 3) - dt) <= 0) this.ents.delete(e.id); return; }   // a broken Rift Stone, a wave creature: gone, not back
-      if (e.dg) return; e.respawnT -= dt; if (e.respawnT <= 0) this.resetEnemy(e); return; }   // dungeon monsters never come back
-    if (e.def.still) {   // a thing, not a creature (the Matron's crystal pillars, Rift Stones)
-      e.state = 'idle'; e.aggro = null;
-      if (e.def.stone && !e.dg && e.hp >= e.maxHp && (e.scaleT -= dt) <= 0) {   // a wild Rift Stone, untouched, keeps to the level of the nearest player (as the wild creatures do)
-        e.scaleT = 1; let near = null, nd = SCALE_NEAR;
-        for (const p of this.targets) if (p.zone === e.zone) { const dd = dist(p, e); if (dd < nd) { nd = dd; near = p; } }
-        if (near) this.scaleTo(e, near);
+  tickEnemy(creature, dt) {
+    // a broken Rift Stone, a wave creature: gone, not back
+    if (creature.hp <= 0) {
+      if (creature.temp || creature.def.stone) {
+        if ((creature.goneT = (creature.goneT ?? 3) - dt) <= 0) this.ents.delete(creature.id);
+        return;
+      }
+      // dungeon monsters never come back
+      if (creature.dg) return;
+      creature.respawnT -= dt;
+      if (creature.respawnT <= 0) this.resetEnemy(creature);
+      return;
+    }
+    if (creature.def.still) {
+      // a thing, not a creature (the Matron's crystal pillars, Rift Stones)
+      creature.state = 'idle';
+      creature.aggro = null;
+      if (creature.def.stone && !creature.dg && creature.hp >= creature.maxHp && (creature.scaleT -= dt) <= 0) {
+        // a wild Rift Stone, untouched, keeps to the level of the nearest player (as the wild creatures do)
+        creature.scaleT = 1;
+        let near = null;
+        let nd = SCALE_NEAR;
+        for (const target of this.targets) {
+          if (target.zone === creature.zone) {
+            const distance = dist(target, creature);
+            if (distance < nd) {
+              nd = distance;
+              near = target;
+            }
+          }
+        }
+        if (near) this.scaleTo(creature, near);
       }
       return;
     }
-    if (e.temp && !e.aggro && (e.idleT = (e.idleT || 0) + dt) > RIFT.fade) { this.ents.delete(e.id); return; } else if (e.aggro) e.idleT = 0;   // a wave creature left alone goes back into the rift
-    const slow = this.slowOf(e); e.atkCd = Math.max(0, e.atkCd - dt * (1 - slow));
-    if (e.howlT > 0 && (e.howlT -= dt) <= 0) e.atkMul = null;
-    if (e.rageT > 0 && (e.rageT -= dt) <= 0) e.rageSpd = 0;   // a rage wearing off (enemy-skills.js)   // a Pack Leader's howl wearing off (enemy-skills.js)
-    if (e.pull) { const P = e.pull, k = Math.min(1, dt / P.t); e.x += (P.x - e.x) * k; e.z += (P.z - e.z) * k; if ((P.t -= dt) <= 0) e.pull = null; return; }   // dragged in by a Vortex gem's Frost Nova (combat.js vortex): slides to its spot, then goes on
-    if (e.fx?.frz > 0 || e.fx?.stun > 0) { if (e.sk?.cast && !e.sk.cast.go) e.sk.cast = null; e.state = e.fx.frz > 0 ? 'frozen' : 'stunned'; return; }   // (stunned or frozen mid-skill: the skill is broken off) // frozen solid, or stunned (the warrior): no moving, no swinging
-    const d = e.def;
-    if (!e.aggro && !e.returning) {
-      let best = null, bd = d.aggro;
-      // on the main map (18 Nov 2026, the user): creatures leave players alone until attacked (damage() makes them, and
-      // their pack, fight back); they still go for someone you escort. In the dungeons they attack on sight, as before.
-      for (const p of this.targets) if (p.hp > 0 && p.zone === e.zone && (e.dg || p.kind !== 'player')) { const dd = dist(p, e); if (dd < bd) { bd = dd; best = p; } }
-      if (best) this.engage(e, best.id);
+    // a wave creature left alone goes back into the rift
+    if (creature.temp && !creature.aggro && (creature.idleT = (creature.idleT || 0) + dt) > RIFT.fade) {
+      this.ents.delete(creature.id);
+      return;
+    } else if (creature.aggro) creature.idleT = 0;
+    const slow = this.slowOf(creature);
+    creature.atkCd = Math.max(0, creature.atkCd - dt * (1 - slow));
+    if (creature.howlT > 0 && (creature.howlT -= dt) <= 0) creature.atkMul = null;
+    // a rage wearing off (enemy-skills.js)   // a Pack Leader's howl wearing off (enemy-skills.js)
+    if (creature.rageT > 0 && (creature.rageT -= dt) <= 0) creature.rageSpd = 0;
+    // dragged in by a Vortex gem's Frost Nova (combat.js vortex): slides to its spot, then goes on
+    if (creature.pull) {
+      const pull = creature.pull;
+      const k = Math.min(1, dt / pull.t);
+      creature.x += (pull.x - creature.x) * k;
+      creature.z += (pull.z - creature.z) * k;
+      if ((pull.t -= dt) <= 0) creature.pull = null;
+      return;
     }
-    if (e.roarT > 0) { e.roarT -= dt; e.state = 'fight'; if (e.aggro) { const t = this.ents.get(e.aggro); if (t) e.rot = Math.atan2(t.x - e.x, t.z - e.z); } return; }
-    let moving = false, acting = false;
-    if (e.aggro) {
-      const t = this.ents.get(e.aggro);
-      if (ENEMY_SKILL[e.kind] && this.tickSkill(e, dt, t)) return;   // its own skill (shared/sim/enemy-skills.js, 10 Dec 2026)
-      const ai = BOSS_AI[e.kind]; if (ai && this[ai](e, dt)) return;   // a boss's or a guardian's own abilities
-      // (15 Dec 2026, a playtest: a kiting archer dragged Warlord Brannoc past 24 m again and again, so he healed to full and was never killed)
-      // in the wilds a creature still being hit (in the last 5 s) keeps fighting up to 60 m from home; left alone, it goes back from 24 m as before
-      const far = dist(e, e.home), leash = e.dg ? far > 60 : far > 60 || (far > 24 && this.time - (e.lastHurt ?? -99) > 5);
-      if (!t || t.hp <= 0 || t.zone !== e.zone || leash) {
-        e.aggro = null;
-        e.tactics = null;
-        e.returning = true;
-        this.pathTo(e, e.home.x, e.home.z);
-      } else {
-        const speed = d.speed * FIGHT.speed * (1 - slow) * (e.rageT > 0 ? e.rageSpd : 1);
-        if (dist(e, t) <= (d.reach || 1.6)) {
-          moving = fightInReach(this, e, t, dt * speed);
-          acting = true;
-        } else {
-          pursue(this, e, t, dt);
-          moving = this.stepPath(e, speed, dt);
+    // (stunned or frozen mid-skill: the skill is broken off) // frozen solid, or stunned (the warrior): no moving, no
+    // swinging
+    if (creature.fx?.frz > 0 || creature.fx?.stun > 0) {
+      if (creature.sk?.cast && !creature.sk.cast.go) creature.sk.cast = null;
+      creature.state = creature.fx.frz > 0 ? 'frozen' : 'stunned';
+      return;
+    }
+    const d = creature.def;
+    if (!creature.aggro && !creature.returning) {
+      let best = null;
+      let aggro = d.aggro;
+      // on the main map: creatures leave players alone until attacked (damage makes them, and their pack, fight back);
+      // they still go for someone you escort. In the dungeons they attack on sight, as before.
+      for (const target of this.targets) {
+        if (target.hp > 0 && target.zone === creature.zone && (creature.dg || target.kind !== 'player')) {
+          const distance = dist(target, creature);
+          if (distance < aggro) {
+            aggro = distance;
+            best = target;
+          }
         }
       }
-    } else if (e.returning) {
-      if (this.time - (e.lastHurt ?? -99) > 5) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.25 * dt);   // (15 Dec 2026) no healing while still being shot at (a kiter past the 60 m cap)
-      moving = this.stepPath(e, d.speed * 1.1, dt); if (!moving) e.returning = false;
-    } else {
-      e.wanderT -= dt;
-      if (e.wanderT <= 0) { e.wanderT = rnd(3, 7); const a = Math.random() * 6.28, r = rnd(1, 4), x = e.home.x + Math.cos(a) * r, z = e.home.z + Math.sin(a) * r; if (walkable(this.grids[e.zone], x, z)) this.pathTo(e, x, z); }
-      moving = this.stepPath(e, 0.55, dt); if (moving) { e.state = 'walk'; return; } // an idle stroll
+      if (best) this.engage(creature, best.id);
     }
-    e.state = moving ? 'run' : acting ? 'fight' : 'idle';
+    if (creature.roarT > 0) {
+      creature.roarT -= dt;
+      creature.state = 'fight';
+      if (creature.aggro) {
+        const entity = this.ents.get(creature.aggro);
+        if (entity) creature.rot = Math.atan2(entity.x - creature.x, entity.z - creature.z);
+      }
+      return;
+    }
+    let moving = false;
+    let acting = false;
+    if (creature.aggro) {
+      const entity = this.ents.get(creature.aggro);
+      // its own skill (shared/sim/enemy-skills.js)
+      if (ENEMY_SKILL[creature.kind] && this.tickSkill(creature, dt, entity)) return;
+      // a boss's or a guardian's own abilities
+      const ai = BOSS_AI[creature.kind];
+      if (ai && this[ai](creature, dt)) return;
+      // (a playtest: a kiting archer dragged Warlord Brannoc past 24 m again and again, so he healed to full and was
+      // never killed) in the wilds a creature still being hit (in the last 5 s) keeps fighting up to 60 m from home;
+      // left alone, it goes back from 24 m as before
+      const far = dist(creature, creature.home);
+      const leash = creature.dg ? far > 60 : far > 60 || (far > 24 && this.time - (creature.lastHurt ?? -99) > 5);
+      if (!entity || entity.hp <= 0 || entity.zone !== creature.zone || leash) {
+        creature.aggro = null;
+        creature.tactics = null;
+        creature.returning = true;
+        this.pathTo(creature, creature.home.x, creature.home.z);
+      } else {
+        const speed = d.speed * FIGHT.speed * (1 - slow) * (creature.rageT > 0 ? creature.rageSpd : 1);
+        if (dist(creature, entity) <= (d.reach || 1.6)) {
+          moving = fightInReach(this, creature, entity, dt * speed);
+          acting = true;
+        } else {
+          pursue(this, creature, entity, dt);
+          moving = this.stepPath(creature, speed, dt);
+        }
+      }
+    } else if (creature.returning) {
+      // no healing while still being shot at (a kiter past the 60 m cap)
+      if (this.time - (creature.lastHurt ?? -99) > 5) {
+        creature.hp = Math.min(creature.maxHp, creature.hp + creature.maxHp * 0.25 * dt);
+      }
+      moving = this.stepPath(creature, d.speed * 1.1, dt);
+      if (!moving) creature.returning = false;
+    } else {
+      creature.wanderT -= dt;
+      if (creature.wanderT <= 0) {
+        creature.wanderT = rnd(3, 7);
+        const a = Math.random() * 6.28;
+        const r = rnd(1, 4);
+        const x = creature.home.x + Math.cos(a) * r;
+        const z = creature.home.z + Math.sin(a) * r;
+        if (walkable(this.grids[creature.zone], x, z)) this.pathTo(creature, x, z);
+      }
+      // an idle stroll
+      moving = this.stepPath(creature, 0.55, dt);
+      if (moving) {
+        creature.state = 'walk';
+        return;
+      }
+    }
+    if (moving) {
+      creature.state = 'run';
+    } else if (acting) {
+      creature.state = 'fight';
+    } else {
+      creature.state = 'idle';
+    }
   }
 
   // an enemy notices a player: bears roar first, wolves call the rest of their pack
   engage(e, pid) {
     if (e.aggro === pid) return;
-    const fresh = !e.aggro, who = this.ents.get(pid); if (fresh) this.scaleTo(e, who);
-    e.aggro = pid; e.returning = false; this.events.push({ e: 'aggro', id: e.id });
+    const fresh = !e.aggro;
+    const who = this.ents.get(pid);
+    if (fresh) this.scaleTo(e, who);
+    e.aggro = pid;
+    e.returning = false;
+    this.events.push({ e: 'aggro', id: e.id });
     if (fresh && e.def.roar) e.roarT = e.def.roar;
-    if (e.def.pack && e.spawn.pack) for (const o of this.ents.values())
-      if (o !== e && o.kind !== 'player' && o.hp > 0 && !o.aggro && o.spawn?.pack === e.spawn.pack && dist(o, e) < 7) { this.scaleTo(o, who); o.aggro = pid; o.returning = false; this.events.push({ e: 'aggro', id: o.id }); }
+    if (e.def.pack && e.spawn.pack) {
+      for (const entity of this.ents.values()) {
+        if (
+          entity !== e &&
+          entity.kind !== 'player' &&
+          entity.hp > 0 &&
+          !entity.aggro &&
+          entity.spawn?.pack === e.spawn.pack &&
+          dist(entity, e) < 7
+        ) {
+          this.scaleTo(entity, who);
+          entity.aggro = pid;
+          entity.returning = false;
+          this.events.push({ e: 'aggro', id: entity.id });
+        }
+      }
+    }
   }
 
   // keep creatures and players from standing inside each other. A grid of 0.75 m cells, so each one is only checked
   // against its neighbours (comparing every pair grew with the square of the number of creatures)
   separate() {
-    const arr = this._sepArr ||= [], grid = this._sepGrid ||= new Map(), C = 0.75; arr.length = 0; grid.clear();
-    for (const e of this.ents.values()) if (e.hp > 0 && !e.roll && !e.leap) arr.push(e);
-    const key = (e, dx, dz) => (ZONE_I[e.zone] ?? 9) * 4e6 + (Math.floor(e.x / C) + dx + 1000) * 2000 + (Math.floor(e.z / C) + dz + 1000);
-    for (let i = 0; i < arr.length; i++) { const e = arr[i], k = key(e, 0, 0); e._si = i; let b = grid.get(k); if (!b) grid.set(k, b = []); b.push(e); }
-    for (let i = 0; i < arr.length; i++) {
-      const a = arr[i];
-      for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
-        const cell = grid.get(key(a, ox, oz)); if (!cell) continue;
-        for (const b of cell) {
-          if (b._si <= i) continue;   // each pair once
-          const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), min = 0.75;
-          if (d > 0.001 && d < min) {
-            const push = (min - d) / 2, nx = dx / d * push, nz = dz / d * push, g = this.grids[a.zone];
-            if (!a.def?.still && walkable(g, a.x - nx, a.z - nz)) { a.x -= nx; a.z -= nz; }
-            if (!b.def?.still && walkable(g, b.x + nx, b.z + nz)) { b.x += nx; b.z += nz; }
+    const arr = (this._sepArr ||= []);
+    const grid = (this._sepGrid ||= new Map());
+    const C = 0.75;
+    arr.length = 0;
+    grid.clear();
+    for (const entity of this.ents.values()) {
+      if (entity.hp > 0 && !entity.roll && !entity.leap) arr.push(entity);
+    }
+    const key = (e, dx, dz) =>
+      (ZONE_I[e.zone] ?? 9) * 4e6 + (Math.floor(e.x / C) + dx + 1000) * 2000 + (Math.floor(e.z / C) + dz + 1000);
+    for (let index = 0; index < arr.length; index++) {
+      const e = arr[index];
+      const k = key(e, 0, 0);
+      e._si = index;
+      let b = grid.get(k);
+      if (!b) grid.set(k, (b = []));
+      b.push(e);
+    }
+    for (let index = 0; index < arr.length; index++) {
+      const a = arr[index];
+      for (let ox = -1; ox <= 1; ox++) {
+        for (let oz = -1; oz <= 1; oz++) {
+          const cell = grid.get(key(a, ox, oz));
+          if (!cell) continue;
+          for (const b of cell) {
+            // each pair once
+            if (b._si <= index) continue;
+            const dx = b.x - a.x;
+            const dz = b.z - a.z;
+            const distance = Math.hypot(dx, dz);
+            const min = 0.75;
+            if (distance > 0.001 && distance < min) {
+              const push = (min - distance) / 2;
+              const nx = (dx / distance) * push;
+              const nz = (dz / distance) * push;
+              const grid = this.grids[a.zone];
+              if (!a.def?.still && walkable(grid, a.x - nx, a.z - nz)) {
+                a.x -= nx;
+                a.z -= nz;
+              }
+              if (!b.def?.still && walkable(grid, b.x + nx, b.z + nz)) {
+                b.x += nx;
+                b.z += nz;
+              }
+            }
           }
         }
       }
@@ -423,61 +1297,255 @@ export class Sim {
 
   // shared state (everyone sees this)
   // every chest (a few dozen at most); sent only when something changed (server.js)
-  chestList() { return [...this.chests.values()].map(c => ({ id: c.id, zn: c.zone, x: c.x, z: c.z, r: +c.rot.toFixed(2), k: c.kind, o: c.open ? 1 : 0 })); }
+  chestList() {
+    return [...this.chests.values()].map(chest => ({
+      id: chest.id,
+      zn: chest.zone,
+      x: chest.x,
+      z: chest.z,
+      r: +chest.rot.toFixed(2),
+      k: chest.kind,
+      o: chest.open ? 1 : 0,
+    }));
+  }
+
   snapshot() {
     const ents = [];
-    for (const e of this.ents.values()) {
-      const o = { id: e.id, k: e.kind, n: e.name, zn: e.zone, x: +e.x.toFixed(2), z: +e.z.toFixed(2), r: +e.rot.toFixed(2), hp: Math.ceil(e.hp), mhp: e.maxHp, st: e.state, lv: e.level };
-      if (e.hunt) o.hn = 1;   // a bounty's hunted creature (shared/sim/bounty.js): named on its label for everyone
-      if (e.shield) o.ms = 1;   // the Crystal Matron's shield is up ('sh' is a player's shield item)
-      if (e.armour) o.ia = 1;   // the Colossus's ice armour ('ar' is a player's armour pieces)
-      if (e.fx) { const f = e.fx, b = (f.ign ? 1 : 0) | (f.psn ? 2 : 0) | (f.chill ? 4 : 0) | (f.frz > 0 ? 8 : 0) | (f.mark > 0 ? 16 : 0) | (f.shock ? 32 : 0) | (f.infect ? 64 : 0) | (f.stun > 0 ? 128 : 0) | (f.sunder ? 256 : 0) | (f.shock?.next ? 512 : 0) | (f.hunt ? 1024 : 0); if (b) { o.fx = b; if (f.psn) o.ps = f.psn.length; if (f.shock) o.sk = f.shock.n; } } // 1 burning, 2 poisoned (o.ps stacks), 4 chilled, 8 frozen, 16 marked, 32 shocked (o.sk stacks), 64 infected (Contagion Shot), 1024 the party's quarry (Power Shot in a party, shared/sim/party.js), 512 a charged Shock (its next hit lands harder, 9 Dec 2026)
-      if (e.kind === 'escort') o.lk = e.look;
-      if (e.kind !== 'player' && e.kind !== 'escort' && (e.dg || e.aggro)) o.ag = 1;   // hostile: in a dungeon, or fighting someone (main-map creatures are passive until attacked)
-      if (e.aggro && e.kind !== 'player' && e.kind !== 'escort') o.fg = 1;   // fighting someone right now: the only creatures a skill picks by itself (auto-target, 18 Nov 2026)
-      if (e.kind === 'player') {
-        const glints = forgeGlints(e.equip);
+    for (const entity of this.ents.values()) {
+      const o = {
+        id: entity.id,
+        k: entity.kind,
+        n: entity.name,
+        zn: entity.zone,
+        x: +entity.x.toFixed(2),
+        z: +entity.z.toFixed(2),
+        r: +entity.rot.toFixed(2),
+        hp: Math.ceil(entity.hp),
+        mhp: entity.maxHp,
+        st: entity.state,
+        lv: entity.level,
+      };
+      // a bounty's hunted creature (shared/sim/bounty.js): named on its label for everyone
+      if (entity.hunt) o.hn = 1;
+      // the Crystal Matron's shield is up ('sh' is a player's shield item)
+      if (entity.shield) o.ms = 1;
+      // the Colossus's ice armour ('ar' is a player's armour pieces)
+      if (entity.armour) o.ia = 1;
+      // 1 burning, 2 poisoned (o.ps stacks), 4 chilled, 8 frozen, 16 marked, 32 shocked (o.sk stacks), 64 infected
+      // (Contagion Shot), 1024 the party's quarry (Power Shot in a party, shared/sim/party.js), 512 a charged Shock
+      // (its next hit lands harder)
+      if (entity.fx) {
+        const f = entity.fx;
+        const b =
+          (f.ign ? 1 : 0) |
+          (f.psn ? 2 : 0) |
+          (f.chill ? 4 : 0) |
+          (f.frz > 0 ? 8 : 0) |
+          (f.mark > 0 ? 16 : 0) |
+          (f.shock ? 32 : 0) |
+          (f.infect ? 64 : 0) |
+          (f.stun > 0 ? 128 : 0) |
+          (f.sunder ? 256 : 0) |
+          (f.shock?.next ? 512 : 0) |
+          (f.hunt ? 1024 : 0);
+        if (b) {
+          o.fx = b;
+          if (f.psn) o.ps = f.psn.length;
+          if (f.shock) o.sk = f.shock.n;
+        }
+      }
+      if (entity.kind === 'escort') o.lk = entity.look;
+      // hostile: in a dungeon, or fighting someone (main-map creatures are passive until attacked)
+      if (entity.kind !== 'player' && entity.kind !== 'escort' && (entity.dg || entity.aggro)) {
+        o.ag = 1;
+      }
+      // fighting someone right now: the only creatures a skill picks by itself (auto-target)
+      if (entity.aggro && entity.kind !== 'player' && entity.kind !== 'escort') o.fg = 1;
+      if (entity.kind === 'player') {
+        const glints = forgeGlints(entity.equip);
         if (glints) o.glints = glints;
-        Object.assign(o, { lk: e.look, cls: e.cls, xp: e.xp, xpn: xpNeed(e.level), mp: Math.floor(e.mp), mmp: e.maxMp, tg: e.target, dt: +e.deadT.toFixed(1), pvp: e.pvp,
-          wp: e.S.weapon, sh: e.S.shield, wq: armourCode(e.equip.weapon), wl: weaponLook(e.equip.weapon), sq: armourCode(e.equip.offhand), ar: ARMOUR_SLOTS.map(slot => armourCode(e.equip[slot])), bf: e.buffs.map(b => b.s), lp: e.leap ? +(e.leap.t / e.leap.dur).toFixed(2) : undefined,
-          cd: { p: 0, h: +e.potCd.toFixed(2) } });
+        Object.assign(o, {
+          lk: entity.look,
+          cls: entity.cls,
+          xp: entity.xp,
+          xpn: xpNeed(entity.level),
+          mp: Math.floor(entity.mp),
+          mmp: entity.maxMp,
+          tg: entity.target,
+          dt: +entity.deadT.toFixed(1),
+          pvp: entity.pvp,
+          wp: entity.S.weapon,
+          sh: entity.S.shield,
+          wq: armourCode(entity.equip.weapon),
+          wl: weaponLook(entity.equip.weapon),
+          sq: armourCode(entity.equip.offhand),
+          ar: ARMOUR_SLOTS.map(slot => armourCode(entity.equip[slot])),
+          bf: entity.buffs.map(buff => buff.s),
+          lp: entity.leap ? +(entity.leap.t / entity.leap.dur).toFixed(2) : undefined,
+          cd: { p: 0, h: +entity.potCd.toFixed(2) },
+        });
       }
       ents.push(o);
     }
     const loot = [];
-    for (const l of this.loot.values()) { const o = l.gold ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), g: l.gold } : l.mat ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), m: l.mat, mn: l.n } : l.qi ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), qi: l.qi, o: l.owner } : { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), n: itemName(l.item), r: l.item.rarity, b: l.item.base, q: l.item.qty, lv: l.item.lvl, ...(l.item.look && { ll: l.item.look.lvl }) }; if (l.own) o.ow = l.own; loot.push(o); }   // ow: whose it is (personal loot: server.js sends it to them alone)
-    const tps = [];   // open town portals, both ends: [owner id, owner name, zone, x, z, 1 if the town end]
-    for (const e of this.ents.values()) if (e.kind === 'player' && e.tp) { const T = e.tp;
-      tps.push([e.id, e.name, 'town', +T.home.x.toFixed(2), +T.home.z.toFixed(2), 1], [e.id, e.name, T.from.zone, +T.from.x.toFixed(2), +T.from.z.toFixed(2), 0]); }
-    const ev = this.events; this.events = [];
-    return { t: 'snap', time: +this.time.toFixed(2), dp: +this.dayPhase().toFixed(5), ents, loot, tps, ev, chestVer: this.chestVer };
+    // ow: whose it is (personal loot: server.js sends it to them alone)
+    for (const l of this.loot.values()) {
+      let o;
+      if (l.gold) {
+        o = { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), g: l.gold };
+      } else if (l.mat) {
+        o = { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), m: l.mat, mn: l.n };
+      } else if (l.qi) {
+        o = { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), qi: l.qi, o: l.owner };
+      } else {
+        o = {
+          id: l.id,
+          zn: l.zone,
+          x: +l.x.toFixed(2),
+          z: +l.z.toFixed(2),
+          n: itemName(l.item),
+          r: l.item.rarity,
+          b: l.item.base,
+          q: l.item.qty,
+          lv: l.item.lvl,
+          ...(l.item.look && { ll: l.item.look.lvl }),
+        };
+      }
+      if (l.own) o.ow = l.own;
+      loot.push(o);
+    }
+    const tps = []; // open town portals, both ends: [owner id, owner name, zone, x, z, 1 if the town end]
+    for (const entity of this.ents.values()) {
+      if (entity.kind === 'player' && entity.tp) {
+        const T = entity.tp;
+        tps.push(
+          [entity.id, entity.name, 'town', +T.home.x.toFixed(2), +T.home.z.toFixed(2), 1],
+          [entity.id, entity.name, T.from.zone, +T.from.x.toFixed(2), +T.from.z.toFixed(2), 0],
+        );
+      }
+    }
+    const events = this.events;
+    this.events = [];
+    return {
+      t: 'snap',
+      time: +this.time.toFixed(2),
+      dp: +this.dayPhase().toFixed(5),
+      ents,
+      loot,
+      tps,
+      ev: events,
+      chestVer: this.chestVer,
+    };
   }
 
   // private state for one player (sent only to them). Full inventory only when it changed.
   privateFor(id) {
-    const p = this.ents.get(id); if (!p || p.kind !== 'player') return null;
-    const me = { cds: Object.fromEntries(Object.entries(p.cds).map(([k, v]) => [k, +v.toFixed(2)])), roll: +p.rollCd.toFixed(2), pot: +p.potCd.toFixed(2),
-      buffs: p.buffs.map(b => ({ s: b.s, t: +b.t.toFixed(1), ...(b.d && { d: +b.d.toFixed(1) }), ...(b.stats && Object.keys(b.stats).length && { st: b.stats }), ...(b.from && { from: 1 }), ...(b.n && { n: b.n }) })),   // (d, st: the buff bar's full length and what it gives, 30 Nov 2026)
-      hp: Math.ceil(p.hp), mp: Math.floor(p.mp), st: Math.floor(p.st), mst: p.maxSt,
-      ...(p.hotHp?.left > 0 && { hpp: Math.round(p.hotHp.left) }), ...(p.hotMp?.left > 0 && { mpp: Math.round(p.hotMp.left) }), ptier: p.ptier };   // hpp/mpp: what potions are still restoring
-    const D = p.dg && this.dungeons.get(p.dg); me.dg = D ? { k: D.killed, n: D.total, ph: D.phase, dk: D.key, ...(D.home && { ho: [D.home.x, D.home.z] }), ...(D.ob && { br: D.ob.br, open: Object.keys(D.ob.open), ru: D.ob.runes, mini: D.ob.minis }), ...(D.boss?.bs?.phase && D.boss.hp > 0 && { bp: D.boss.bs.phase, ba: D.boss.armour ? 1 : 0 }) } : null;   // the cave's objective, for the tracker
-    const st = this.stashOf(p); if (st && p.stashSent !== st.ver) { p.stashSent = st.ver; me.stash = st.tabs; }   // the whole stash, when it has changed
-    this.tradeView(p, me);   // an open trade, a trade request
-    const bounty = this.bountyBoard(p), hunt = this.huntPos(p); if (hunt) me.hunt = hunt;   // the board (new contracts at dawn) and where your hunted creature is
-    if (p.dirty) {
-      p.dirty = false;
-      Object.assign(me, { full: true, name: p.name, cls: p.cls, level: p.level, gold: p.gold, mats: p.mats, inv: p.inv, equip: p.equip, skills: p.skills, bar: p.bar, skillPts: p.skillPts, sockets: p.sockets || {}, gems: p.gems || {},
-        passives: [...p.passives], passivePts: p.passivePts, attrPick: p.attrPick || {}, ...(p.treeReset && { treeReset: 1 }), paths: p.paths, stats: p.S, vendor: p.vendor, pvp: p.pvp, kills: p.kills, record: p.record, played: this.secondsPlayed(p), quests: p.quests, qstate: p.qstate, flags: p.flags, bounty, dawn: this.bountyDawnIn() });
+    const entity = this.ents.get(id);
+    if (!entity || entity.kind !== 'player') return null;
+    const me = {
+      cds: Object.fromEntries(Object.entries(entity.cds).map(([k, v]) => [k, +v.toFixed(2)])),
+      roll: +entity.rollCd.toFixed(2),
+      pot: +entity.potCd.toFixed(2),
+      buffs: entity.buffs.map(buff => ({
+        s: buff.s,
+        t: +buff.t.toFixed(1),
+        ...(buff.d && { d: +buff.d.toFixed(1) }),
+        ...(buff.stats && Object.keys(buff.stats).length && { st: buff.stats }),
+        ...(buff.from && { from: 1 }),
+        ...(buff.n && { n: buff.n }),
+      })), // (d, st: the buff bar's full length and what it gives)
+      hp: Math.ceil(entity.hp),
+      mp: Math.floor(entity.mp),
+      st: Math.floor(entity.st),
+      mst: entity.maxSt,
+      ...(entity.hotHp?.left > 0 && { hpp: Math.round(entity.hotHp.left) }),
+      ...(entity.hotMp?.left > 0 && { mpp: Math.round(entity.hotMp.left) }),
+      ptier: entity.ptier,
+    }; // hpp/mpp: what potions are still restoring
+    // the cave's objective, for the tracker
+    const D = entity.dg && this.dungeons.get(entity.dg);
+    me.dg = D
+      ? {
+          k: D.killed,
+          n: D.total,
+          ph: D.phase,
+          dk: D.key,
+          ...(D.home && { ho: [D.home.x, D.home.z] }),
+          ...(D.ob && { br: D.ob.br, open: Object.keys(D.ob.open), ru: D.ob.runes, mini: D.ob.minis }),
+          ...(D.boss?.bs?.phase && D.boss.hp > 0 && { bp: D.boss.bs.phase, ba: D.boss.armour ? 1 : 0 }),
+        }
+      : null;
+    // the whole stash, when it has changed
+    const st = this.stashOf(entity);
+    if (st && entity.stashSent !== st.ver) {
+      entity.stashSent = st.ver;
+      me.stash = st.tabs;
+    }
+    this.tradeView(entity, me); // an open trade, a trade request
+    // the board (new contracts at dawn) and where your hunted creature is
+    const bounty = this.bountyBoard(entity);
+    const hunt = this.huntPos(entity);
+    if (hunt) me.hunt = hunt;
+    if (entity.dirty) {
+      entity.dirty = false;
+      Object.assign(me, {
+        full: true,
+        name: entity.name,
+        cls: entity.cls,
+        level: entity.level,
+        gold: entity.gold,
+        mats: entity.mats,
+        inv: entity.inv,
+        equip: entity.equip,
+        skills: entity.skills,
+        bar: entity.bar,
+        skillPts: entity.skillPts,
+        sockets: entity.sockets || {},
+        gems: entity.gems || {},
+        passives: [...entity.passives],
+        passivePts: entity.passivePts,
+        attrPick: entity.attrPick || {},
+        ...(entity.treeReset && { treeReset: 1 }),
+        paths: entity.paths,
+        stats: entity.S,
+        vendor: entity.vendor,
+        pvp: entity.pvp,
+        kills: entity.kills,
+        record: entity.record,
+        played: this.secondsPlayed(entity),
+        quests: entity.quests,
+        qstate: entity.qstate,
+        flags: entity.flags,
+        bounty,
+        dawn: this.bountyDawnIn(),
+      });
     }
     return me;
   }
 }
 
 // the parts' methods onto the Sim (each part is a class only to hold its methods); a name in two places is an error
-for (const P of [CreaturesPart, DungeonsPart, PlayersPart, ItemsPart, CombatPart, QuestsPart, BountyPart, ArmouryPart, LooksPart, EnemySkillsPart, PartyPart, TradePart]) for (const k of Object.getOwnPropertyNames(P.prototype)) {
-  if (k === 'constructor') continue;
-  if (Object.prototype.hasOwnProperty.call(Sim.prototype, k)) throw new Error('Sim: ' + k + ' is defined twice');
-  Object.defineProperty(Sim.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));
+for (const P of [
+  CreaturesPart,
+  DungeonsPart,
+  PlayersPart,
+  ItemsPart,
+  CombatPart,
+  QuestsPart,
+  BountyPart,
+  ArmouryPart,
+  LooksPart,
+  EnemySkillsPart,
+  PartyPart,
+  TradePart,
+]) {
+  for (const k of Object.getOwnPropertyNames(P.prototype)) {
+    if (k === 'constructor') continue;
+    if (Object.prototype.hasOwnProperty.call(Sim.prototype, k)) {
+      throw new Error('Sim: ' + k + ' is defined twice');
+    }
+    Object.defineProperty(Sim.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));
+  }
 }
 
 // A worn weapon's Legendary or set look (the bow's model), from the look it shows (shared/looks.js).
