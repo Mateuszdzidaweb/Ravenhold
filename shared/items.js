@@ -1,11 +1,11 @@
 // Items: bases, rarity, affixes, level requirements, prices, loot rolls.
 // Shared by server (authoritative generation) and client (tooltips, icons).
-import { RUNEBOUND, WANDERER, lookOf, setLookTier } from './looks.js';
+import { RUNEBOUND, BLACKSTORM, WANDERER, lookOf, setLookTier } from './looks.js';
 import { isLocked } from './item-lock.js';
 import POOLS from './maps/affixes.json' with { type: 'json' };
 
 import { DEV_PRICE, gemDrops, migrateGem } from './gems.js';
-export const SLOTS = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'ring', 'belt'];
+export const SLOTS = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'ring', 'belt', 'legs'];   // new ones last: worn sparkles are packed by place
 export const RARITY = [
   // rarity counts (17 Dec 2026, the user: "the equipment should be a big part of the game"; a test found plain items at your level
   // nearly as good as rare ones: an archer's damage 90 against 102 at level 20): a plain item's base and bonus are smaller, a
@@ -30,10 +30,12 @@ export const BASES = {
   body: { slot: 'body', cls: 'warrior', label: 'Body Armour', armor: 14.4, names: ['Padded Jack', 'Chain Shirt', 'Chain Hauberk', 'Brigandine', 'Plate Cuirass'] },
   helmet: { slot: 'helmet', cls: 'warrior', label: 'Helmet', armor: 6, names: ['Iron Cap', 'Iron Coif', 'Nasal Helm', 'Barbute', 'Great Helm'] },
   boots: { slot: 'boots', cls: 'warrior', label: 'Boots', armor: 4.8, names: ['Iron Boots', 'Chain Boots', 'Greaves', 'Plated Sabatons', 'Knight Sabatons'] },
+  legs: { slot: 'legs', cls: 'warrior', label: 'Leg Guards', armor: 8.4, names: ['Padded Breeches', 'Chain Leggings', 'Iron Cuisses', 'Plated Leg Guards', 'Knight Leg Guards'] },
   gloves: { slot: 'gloves', cls: 'warrior', label: 'Gauntlets', armor: 3.6, names: ['Iron Mitts', 'Mail Gloves', 'Mail Gauntlets', 'Plate Gauntlets', 'Knight Gauntlets'] },
   a_body: { slot: 'body', cls: 'archer', label: 'Leather Armour', armor: 12, names: ['Padded Tunic', 'Leather Jerkin', 'Hunter Jerkin', 'Ranger Coat', 'Warden Leathers'] },
   a_helmet: { slot: 'helmet', cls: 'archer', label: 'Hood', armor: 5, names: ['Cloth Hood', 'Leather Hood', 'Hunter Hood', 'Ranger Cowl', 'Warden Hood'] },
   a_boots: { slot: 'boots', cls: 'archer', label: 'Leather Boots', armor: 4, names: ['Foot Wraps', 'Soft Boots', 'Hunter Boots', 'Ranger Treads', 'Warden Treads'] },
+  a_legs: { slot: 'legs', cls: 'archer', label: 'Trousers', armor: 7, names: ['Patched Trousers', 'Leather Trousers', 'Hunter Trousers', 'Ranger Breeches', 'Warden Trousers'] },
   a_gloves: { slot: 'gloves', cls: 'archer', label: 'Leather Gloves', armor: 3, names: ['Rag Wraps', 'Leather Gloves', 'Hunter Grips', 'Ranger Bracers', 'Warden Grips'] },
   // necklaces and rings (rings 19 Nov 2026, for both classes) carry maximum Life and Mana as base stats (`imp`, at item
   // level 1; it grows like armour does, and with the forge like their affixes: implicitOf). A necklace leans to life, a ring to mana
@@ -177,11 +179,13 @@ const runeboundAffixes = {
   a_body: { armor: [8, 14], life: [12, 20] },
   a_gloves: { asPct: [4, 7], dex: [2, 4] },
   a_boots: { msPct: [4, 7], stamina: [6, 10] },
+  a_legs: { armor: [6, 10], evadeCh: [3, 5] },
   bow: { dmgPct: [8, 14], critMulti: [8, 15] },
 };
 const runeboundEntries = Object.entries(RUNEBOUND);
 const runeboundLevel = 15;
 const wandererEntries = Object.entries(WANDERER);
+const blackstormEntries = Object.entries(BLACKSTORM);
 const slotsOf = (entries, field) => Object.fromEntries(entries.map(([base, piece]) => [BASES[base].slot, field(base, piece)]));
 
 export const LEGENDARIES = {
@@ -218,8 +222,8 @@ export const SETS = {
     name: 'Runebound', cls: 'archer', rarity: 3, minLevel: runeboundLevel, color: '#82e5f6',
     pieces: Object.fromEntries(runeboundEntries.map(([base, piece]) => [BASES[base].slot, piece.name])),
     base: Object.fromEntries(runeboundEntries.map(([base]) => [BASES[base].slot, base])),
-    bonus: { 2: { dex: 5 }, 4: { asPct: 10 }, 5: { crit: 5, critMulti: 20 } },
-    text: { 2: '+5 Dexterity', 4: '+10% Attack Speed', 5: '+5% Critical Chance and +20% Critical Multiplier' },
+    bonus: { 2: { dex: 5 }, 4: { asPct: 10 }, 5: { crit: 5, critMulti: 20 }, 6: { dmgPct: 10 } },
+    text: { 2: '+5 Dexterity', 4: '+10% Attack Speed', 5: '+5% Critical Chance and +20% Critical Multiplier', 6: '+10% Damage' },
   },
   // a Rare set (21 Dec 2026): a Rare of its base, found by an archer from level 6, is one of its pieces now and then
   wanderer: {
@@ -227,8 +231,23 @@ export const SETS = {
     pieces: slotsOf(wandererEntries, (base, piece) => piece.name),
     base: slotsOf(wandererEntries, base => base),
     appearance: slotsOf(wandererEntries, (base, piece) => piece.appearance),
-    bonus: { 2: { dex: 4 }, 3: { msPct: 6 }, 5: { asPct: 6, crit: 3 } },
-    text: { 2: '+4 Dexterity', 3: '+6% Movement Speed', 5: '+6% Attack Speed and +3% Critical Chance' },
+    bonus: { 2: { dex: 4 }, 3: { msPct: 6 }, 5: { asPct: 6, crit: 3 }, 6: { evadeCh: 5 } },
+    text: { 2: '+4 Dexterity', 3: '+6% Movement Speed', 5: '+6% Attack Speed and +3% Critical Chance', 6: '+5% chance to evade a hit' },
+  },
+  // a Unique set built round Lightning
+  blackstorm: {
+    name: 'The Blackstorm', cls: 'archer', minLevel: 12, chance: 0.15, color: '#a874ff',
+    pieces: slotsOf(blackstormEntries, (base, piece) => piece.name),
+    base: slotsOf(blackstormEntries, base => base),
+    appearance: slotsOf(blackstormEntries, (base, piece) => piece.appearance),
+    bonus: { 2: { lightDmg: 15 }, 3: { lightPen: 10 }, 4: { lightSkills: 1, critMulti: 15 }, 5: { lightDmg: 15, crit: 4 }, 6: { shockOnHit: 10 } },
+    text: {
+      2: '+15% Lightning Damage',
+      3: 'Lightning Damage ignores 10% of enemy Lightning Resistance',
+      4: '+1 to Lightning skills and +15% Critical Multiplier',
+      5: '+15% Lightning Damage and +4% Critical Chance',
+      6: '10% chance to Shock on Hit',
+    },
   },
   hunter: {
     name: "The Huntsman's Garb", cls: 'archer', color: '#6fd36f',

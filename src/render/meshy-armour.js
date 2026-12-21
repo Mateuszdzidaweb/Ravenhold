@@ -21,6 +21,44 @@ const SIDES = [['n', 'Right'], ['p', 'Left']];
 
 const V = () => new THREE.Vector3();
 
+// What full armour covers, per body vertex (`aCover`): x the sleeves, shoulders and collar (dyed black under the plates),
+// y the hips and thighs with the tunic's skirt and pouches, z the hands and wrists, w his own trousers below the tunic's hem
+// (these stop drawing).
+// `at` holds the joints' places; the quiver belongs to none of them.
+const SLEEVE_RADIUS = 0.115;
+const HAND_BONES = /Hand$/;
+const HIP_BONES = /(Hips|UpLeg)$/;
+const ARM_BONES = /(Arm|ForeArm|Hand)$/;
+const limb = new THREE.Line3();
+const nearest = new THREE.Vector3();
+
+function distanceToLimb(point, from, to) {
+  limb.set(from, to).closestPointToPoint(point, true, nearest);
+  return nearest.distanceTo(point);
+}
+
+function coverOf(point, boneName, at) {
+  const side = point.x > at.hips.x ? 'Left' : 'Right';
+  const { shoulder, elbow, wrist } = at[side];
+  const alongForearm = nearestShare(point, elbow, wrist);
+  const fromForearm = distanceToLimb(point, elbow, wrist);
+  const onForearm = ARM_BONES.test(boneName) && fromForearm < SLEEVE_RADIUS;
+  if (HAND_BONES.test(boneName) || (onForearm && alongForearm > 0.42)) return [0, 0, 1, 0];
+  const onArm = ARM_BONES.test(boneName) && Math.min(fromForearm, distanceToLimb(point, shoulder, elbow)) < SLEEVE_RADIUS;
+  if (onArm) return [1, 0, 0, 0];
+  const behind = at.hips.z - point.z > at.backDepth + 0.02;
+  const pouch = point.y > at.kneeY && point.y < at.hips.y + 0.2 && Math.abs(point.x - at.hips.x) > at.shoulderX * 0.8;
+  const low = point.y < at.hips.y + 0.05 || HIP_BONES.test(boneName);
+  if (pouch || (low && point.y > at.kneeY - 0.1 && !ARM_BONES.test(boneName))) return [0, 1, 0, +(point.y < at.hips.y - 0.29)];
+  const collar = point.y > at.neckY - 0.05 && Math.abs(point.x - at.hips.x) < at.shoulderX * 0.6;
+  if ((!behind || collar) && point.y > at.hips.y && point.y < at.neckY + 0.1) return [1, 0, 0, 0];
+  return [0, 0, 0, 0];
+}
+
+function nearestShare(point, from, to) {
+  return limb.set(from, to).closestPointToPointParameter(point, true);
+}
+
 export function fitArmourJoints(root, body, debug) {
   root.updateMatrixWorld(true);
   const toRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
@@ -114,18 +152,22 @@ export function fitArmourJoints(root, body, debug) {
   // the chest is found by area (whatever bone moves it: the jerkin and its straps hang off several), minus the arms
   const ARMS = /(Arm|ForeArm|Hand)$/, HAIR = new Set(['Head', 'head_end', 'headfront']);
   const hairY = hb.max.y - hsz.y * 0.42, vv = V(), LEGS = /^(Left|Right)(Leg|Foot|ToeBase)$/, kneeY = (P('LeftLeg').y + P('RightLeg').y) / 2;
+  const armPlaces = side => ({ shoulder: P(side + 'Arm'), elbow: P(side + 'ForeArm'), wrist: P(side + 'Hand') });
+  const places = { hips, kneeY, neckY: neck.y, backDepth: backD, shoulderX: shX, Left: armPlaces('Left'), Right: armPlaces('Right') };
   if (ZONES) for (const { o, M } of skinned) {
     const g = o.geometry; if (g.attributes.aZone) continue;   // shared by every archer: work it out once
-    const pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, zone = new Float32Array(pos.count);
+    const pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, zone = new Float32Array(pos.count), cover = new Uint8Array(pos.count * 4);
     for (let i = 0; i < pos.count; i++) {
       let best = 0, bi = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > best) { best = w; bi = si.getComponent(i, k); } }
       const name = o.skeleton.bones[bi]?.name; if (!name) continue;
       vv.fromBufferAttribute(pos, i).applyMatrix4(M[bi]);
+      cover.set(coverOf(vv, name, places), i * 4);
       if (!ARMS.test(name) && vv.y > hips.y + 0.04 && vv.y < neck.y - 0.01 && Math.abs(vv.x - hips.x) < shX * 0.95 && hips.z - vv.z < backD + 0.02) zone[i] = 1;
       else if (HAIR.has(name) && vv.y > hairY) zone[i] = 2;
       else if (LEGS.test(name) && vv.y < kneeY - 0.1) zone[i] = 3;   // well inside the boot's cuff
     }
     g.setAttribute('aZone', new THREE.BufferAttribute(zone, 1));
+    g.setAttribute('aCover', new THREE.BufferAttribute(cover, 4));
   }
 
   // ---- the archer's own armour (public/models/archer, tools/blender_archer_armour.py): pieces fitted onto this

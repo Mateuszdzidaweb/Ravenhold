@@ -13,6 +13,7 @@ export const RUNEBOUND = {
   a_body: { name: 'Runebound Aegis', appearance: 'runebound_aegis', tier: 4 },
   a_gloves: { name: 'Runebound Gauntlets', appearance: 'runebound_gloves', tier: 5 },
   a_boots: { name: 'Runebound Treads', appearance: 'runebound_boots', tier: 5 },
+  a_legs: { name: 'Runebound Legguards', appearance: 'runebound_legguards', tier: 5 },
   bow: { name: 'Runebound Longbow', appearance: 'runebound_bow', tier: 5 },
 };
 
@@ -23,10 +24,21 @@ export const WANDERER = {
   a_body: { name: "Wanderer's Vanguard Coat", appearance: 'wanderer_armor', tier: 6 },
   a_gloves: { name: "Wanderer's Darkbound Grips", appearance: 'wanderer_gloves', tier: 6 },
   a_boots: { name: "Wanderer's Laced Boots", appearance: 'wanderer_boots', tier: 6 },
+  a_legs: { name: "Wanderer's Leather Trousers", appearance: 'wanderer_trousers', tier: 6 },
   bow: { name: "Wanderer's Raven Bow", appearance: 'wanderer_bow', tier: 6 },
 };
 
-const SET_LOOKS = [RUNEBOUND, WANDERER];
+// The Blackstorm: a Unique archer set cut from one Meshy community armour, and its bow from another.
+export const BLACKSTORM = {
+  a_helmet: { name: 'Blackstorm Helm', appearance: 'blackstorm_helm', tier: 7 },
+  a_body: { name: 'Blackstorm Cuirass', appearance: 'blackstorm_cuirass', tier: 7 },
+  a_gloves: { name: 'Blackstorm Gauntlets', appearance: 'blackstorm_gauntlets', tier: 7 },
+  a_boots: { name: 'Blackstorm Boots', appearance: 'blackstorm_boots', tier: 7 },
+  a_legs: { name: 'Blackstorm Legplates', appearance: 'blackstorm_legs', tier: 7 },
+  bow: { name: 'Blackstorm Longbow', appearance: 'blackstorm_bow', tier: 7 },
+};
+
+const SET_LOOKS = [RUNEBOUND, WANDERER, BLACKSTORM];
 
 // The tier a set piece's own look is drawn at, or null for an item drawn by its level.
 export function setLookTier(base, appearance) {

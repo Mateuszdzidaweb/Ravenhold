@@ -1603,7 +1603,7 @@ body.chat-only #chatlog > div:not(.chat) { display: none; }
 .cw2w .cw-filters button:not([data-f="potion"]) svg {
   filter: grayscale(1) sepia(.55) brightness(1.65);
 }
-.cw2w .cw-filters button:is([data-f="gloves"], [data-f="boots"]) svg {
+.cw2w .cw-filters button:is([data-f="gloves"], [data-f="boots"], [data-f="legs"]) svg {
   filter: grayscale(1) sepia(.6) brightness(3);
 }
 .cw2w .cw-filters button[data-f="all"] svg { display: none; }

@@ -282,7 +282,7 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
       const heroClass = c ? c.cls : draft.cls;
       const weapon = eq.weapon?.base || (heroClass === 'archer' ? 'bow' : 'sword1');
       const shield = eq.offhand?.base === 'shield' || (!d && heroClass === 'warrior');
-      const armour = ['helmet', 'body', 'gloves', 'boots'].map(slot => armourCode(eq[slot]));
+      const armour = ['helmet', 'body', 'gloves', 'boots', 'legs'].map(slot => armourCode(eq[slot]));
       preview.setEquip(weapon, shield, armour, armourCode(eq.weapon), armourCode(eq.offhand), null, forgeGlints(eq));
     }
     preview.setPixelRatio(previewDensity());

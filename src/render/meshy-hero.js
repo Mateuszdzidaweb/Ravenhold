@@ -85,7 +85,7 @@ const STRING_MAT = new THREE.LineBasicMaterial({ color: 0xcfc6b0 });
 // On/off for the archer's fitted, skinned armour pieces and for hiding his body under them. (Both were briefly off
 // while a Chrome GPU crash was traced; the cause was elsewhere: blurred ground-mask drawing in world.js.)
 export const FITTED_ARMOUR = true, HIDE_UNDER_ARMOUR = true;
-const ARCHER_SLOTS = ['helmet', 'body', 'gloves', 'boots'];
+const ARCHER_SLOTS = ['helmet', 'body', 'gloves', 'boots', 'legs'];
 const pieceLoader = gltfLoader(), pieceCache = new Map();
 let pieceIndex = null;
 const archerIndex = () => (pieceIndex ||= !FITTED_ARMOUR ? Promise.resolve({}) : fetch('/models/archer/index.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : {})).catch(() => ({})));
@@ -315,16 +315,26 @@ const HEAD_SCALE = 1.07;
 
 // parts of the body covered by the archer's own armour stop drawing while it's worn (aZone: 1 chest, 2 hair, 3 shins and feet;
 // set up in meshy-armour.js), so his jerkin straps and hair can't poke through a vest or a cap
-function hideZones(m, U) {
+// Full armour covers more (aCover: see coverOf in meshy-armour.js): U2.x dyes the sleeves and collar black, U2.y hides the
+// hips and thighs, U2.z the hands, U2.w his own trousers. Skin is too bright to take the dye.
+const NOTHING_COVERED = { value: new THREE.Vector4(0, 0, 0, 0) };   // (a bare Vector4 has w = 1)
+const SLEEVE_DYE = `if (uCover.x > 0.5 && vCover.x > 0.5) {
+    float clothLight = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+    vec3 dyed = clothLight * vec3(0.36, 0.34, 0.4);
+    diffuseColor.rgb = mix(dyed, diffuseColor.rgb, smoothstep(0.2, 0.3, clothLight));
+  }`;
+function hideZones(m, U, U2 = NOTHING_COVERED) {
   if (!HIDE_UNDER_ARMOUR) return m;
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     prev?.call(m, sh, r);
     sh.uniforms.uHide = U;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aZone;\nvarying float vZone;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = aZone;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHide;\nvarying float vZone;')
-      .replace('void main() {', 'void main() {\n  if ((uHide.x > 0.5 && vZone > 0.5 && vZone < 1.5) || (uHide.y > 0.5 && vZone > 1.5 && vZone < 2.5) || (uHide.z > 0.5 && vZone > 2.5)) discard;');
+    sh.uniforms.uCover = U2;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aZone;\nvarying float vZone;\nattribute vec4 aCover;\nvarying vec4 vCover;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = aZone;\nvCover = aCover;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHide;\nvarying float vZone;\nuniform vec4 uCover;\nvarying vec4 vCover;')
+      .replace('#include <color_fragment>', SLEEVE_DYE + '\n#include <color_fragment>')
+      .replace('void main() {', 'void main() {\n  if ((uHide.x > 0.5 && vZone > 0.5 && vZone < 1.5) || (uHide.y > 0.5 && vZone > 1.5 && vZone < 2.5) || (uHide.z > 0.5 && vZone > 2.5)) discard;\n  if ((uCover.y > 0.5 && vCover.y > 0.5) || (uCover.z > 0.5 && vCover.z > 0.5) || (uCover.w > 0.5 && vCover.w > 0.5)) discard;');
   };
   const key = m.customProgramCacheKey?.bind(m);
   m.customProgramCacheKey = () => (key ? key() : '') + '|zones';
@@ -352,7 +362,8 @@ export function makeMeshyHero(lookId) {
   const mats = [];
   const tint = clothTint(LOOKS[lookId]?.coat);
   const hideU = { value: new THREE.Vector3(0, 0, 0) };
-  body.traverse(o => { if (o.isMesh) { o.material = addRim(polish(hideZones(tintCloth(o.material.clone(), tint), hideU))); mats.push(o.material); o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; } });
+  const coverU = { value: new THREE.Vector4(0, 0, 0, 0) };
+  body.traverse(o => { if (o.isMesh) { o.material = addRim(polish(hideZones(tintCloth(o.material.clone(), tint), hideU, coverU))); mats.push(o.material); o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; } });
   const headBone = body.getObjectByName('Head');
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), new THREE.MeshBasicMaterial({ map: blobTexture(), color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }));
   blob.rotation.x = -PI / 2; blob.position.y = 0.012; blob.renderOrder = 1; root.add(blob);
@@ -630,6 +641,7 @@ export function makeMeshyHero(lookId) {
         removeArmour(worn[slot]?.objs, mats);
         const current = { key: pk, v, objs: [] };
         worn[slot] = current;
+        coverBody();
         if (!pk) return;
         current.loading = archerPiece(pk, pieceIdx?.[pk]?.v).then(async model => {
           if (worn[slot] !== current) return;
@@ -640,6 +652,8 @@ export function makeMeshyHero(lookId) {
           if (slot === 'gloves') for (const o of worn[slot].objs) for (const [n, b] of [['LeftHand', lHand], ['RightHand', rHand]]) if (b && P.hands[n]) curlFingers(o, b, P.hands[n], CURL[n]);
           if (worn[slot].objs.length) { if (slot === 'body') hideU.value.x = 1; if (slot === 'helmet') hideU.value.y = 1;   // the hair stops drawing under any hood or helm (19 Nov 2026: loose hoods used to leave it drawn, for the face opening, but it poked through their tops as dark holes; the face reads fine without it)
            if (slot === 'boots') hideU.value.z = 1; }
+          current.covers = pieceIdx?.[useTailored ? pk : standard]?.covers;
+          coverBody();
           dressPiece(current.objs, slot, v, mats, useTailored);
           if (!useTailored) attachArmourDetails(fit, slot, v, true, current.objs, mats);
         });
@@ -744,6 +758,11 @@ export function makeMeshyHero(lookId) {
   const fit = fitArmourJoints(root, body);
   const armour = makeArmour({ ...fit, allMats: mats });
   const worn = {}; let wornKey = null, lastAr = null, pieceIdx = null;
+  // full armour says in its index entry what it covers ("covers": arms, hips, hands, trousers)
+  function coverBody() {
+    const covered = Object.values(worn).flatMap(piece => piece.covers || []);
+    coverU.value.fromArray(['arms', 'hips', 'hands', 'trousers'].map(part => +covered.includes(part)));
+  }
   const indexReady = archerIndex().then(index => {
     pieceIdx = index;
     if (!lastAr) return;

@@ -16,6 +16,8 @@ export const BOW_T = { value: 0 };   // seconds; set each frame by any archer (m
 const THEMES = {
   emberheart: { col: 0xff7a2a, fx: [1, 0.6, 0.25, 1] }, glacierbreaker: { col: 0x8fd8ff, fx: [0.75, 0.92, 1, 1] }, sorrowmaker: { col: 0xa8ccff, fx: [0.8, 0.88, 1, 1] },
   hunter: { col: 0x6fd36f }, rime: { col: 0x7fd4f0 },   // the sets' own bows (Huntsman's Longbow, Rimewalker's Arbalest)
+  // black feathers and violet runes, not wood: no brown stain, and less edge glow, which would light every feather
+  blackstorm: { col: 0xc870ff, stain: 0, rim: 0.1 },
 };
 const RAR_COL = [0xffffff, 0xf2d24a, 0xe08a3a, 0xff5a3a];
 //            stain  sat   lacquer metalShine rim  sweep veins string
@@ -68,8 +70,8 @@ function ribbonMat(col, U) {
 export function dressBow(model, rarity, wl, opts = {}) {   // opts: crossbow, root (the item model inside a holder, for the gem and ribbons)
   const L = LOOK[rarity]; if (!model || !L) return null;
   const th = bowTheme(rarity, wl), lin = th.col.clone().convertSRGBToLinear();
-  const U = { uBT: BOW_T, uBCol: { value: lin }, uStain: { value: L.stain }, uSat: { value: L.sat }, uRough: { value: L.rough }, uShine: { value: L.shine },
-    uRim: { value: L.rim * (opts.crossbow ? 0.5 : 1) }, uSweep: { value: L.sweep }, uVeins: { value: L.veins * (opts.crossbow ? 0.6 : 1) } };   // a crossbow is mostly steel and broad: less edge glow
+  const U = { uBT: BOW_T, uBCol: { value: lin }, uStain: { value: THEMES[wl]?.stain ?? L.stain }, uSat: { value: L.sat }, uRough: { value: L.rough }, uShine: { value: L.shine },
+    uRim: { value: (THEMES[wl]?.rim ?? L.rim) * (opts.crossbow ? 0.5 : 1) }, uSweep: { value: L.sweep }, uVeins: { value: L.veins * (opts.crossbow ? 0.6 : 1) } };   // a crossbow is mostly steel and broad: less edge glow
   model.traverse(o => { if (o.isMesh && o.material) o.material = Array.isArray(o.material) ? o.material.map(mm => bowMat(mm, L, U)) : bowMat(o.material, L, U); });
   if (rarity >= 2) {
     const gemM = new THREE.MeshStandardMaterial({ color: th.col, emissive: th.col, emissiveIntensity: rarity >= 3 ? 2.2 : 1.2, roughness: 0.15, metalness: 0.2, flatShading: true });

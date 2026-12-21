@@ -1,0 +1,253 @@
+{
+  "note": "Trousers (the legs slot). Cut from the Blackstorm's Meshy community model with its strips pressed flat and dyed: ordinary leather by rarity, the Raven Wanderer's, and the warrior's plate. The Runebound's are the Atherian Leg Guards from Items/Archer.",
+  "sources": [
+    {
+      "title": "Dark Lightning Lether Armour",
+      "author": "ironcove581",
+      "licence": "CC0",
+      "url": "https://www.meshy.ai/posts/dark-lightning-lether-armour-01a27288-222c-712a-bfd2-e55d487f5257"
+    },
+    {
+      "title": "Male Atherian Leg Guards",
+      "from": "the user's own Items/Archer folder"
+    }
+  ],
+  "split": {
+    "source": "lightning_set",
+    "pieces": [
+      {
+        "id": "trousers_r0",
+        "slim": [
+          0.205,
+          0.105
+        ],
+        "dye": [
+          0.4,
+          0.42,
+          0.37
+        ],
+        "gain": 3,
+        "parts": [
+          {
+            "at": [
+              0,
+              -0.03,
+              -0.475
+            ],
+            "faces": 3200
+          }
+        ]
+      },
+      {
+        "id": "trousers_r1",
+        "slim": [
+          0.205,
+          0.105
+        ],
+        "dye": [
+          0.56,
+          0.27,
+          0.16
+        ],
+        "gain": 3,
+        "parts": [
+          {
+            "at": [
+              0,
+              -0.03,
+              -0.475
+            ],
+            "faces": 3200
+          }
+        ]
+      },
+      {
+        "id": "trousers_r2",
+        "slim": [
+          0.205,
+          0.105
+        ],
+        "dye": [
+          0.22,
+          0.3,
+          0.44
+        ],
+        "gain": 3,
+        "parts": [
+          {
+            "at": [
+              0,
+              -0.03,
+              -0.475
+            ],
+            "faces": 3200
+          }
+        ]
+      },
+      {
+        "id": "trousers_r3",
+        "slim": [
+          0.205,
+          0.105
+        ],
+        "dye": [
+          0.24,
+          0.29,
+          0.24
+        ],
+        "gain": 3,
+        "parts": [
+          {
+            "at": [
+              0,
+              -0.03,
+              -0.475
+            ],
+            "faces": 3200
+          }
+        ]
+      },
+      {
+        "id": "wanderer_trousers",
+        "slim": [
+          0.205,
+          0.105
+        ],
+        "dye": [
+          0.44,
+          0.29,
+          0.18
+        ],
+        "gain": 3,
+        "parts": [
+          {
+            "at": [
+              0,
+              -0.03,
+              -0.475
+            ],
+            "faces": 3200
+          }
+        ]
+      },
+      {
+        "id": "plate_legs",
+        "slim": [
+          0.205,
+          0.105
+        ],
+        "dye": [
+          0.46,
+          0.48,
+          0.52
+        ],
+        "gain": 3,
+        "parts": [
+          {
+            "at": [
+              0,
+              -0.03,
+              -0.475
+            ],
+            "faces": 3200
+          }
+        ]
+      }
+    ]
+  },
+  "archerArmour": [
+    {
+      "id": "trousers_r0",
+      "out": "legs_r0",
+      "slot": "legs",
+      "offset": 0.012,
+      "hem": 0.62,
+      "top": 0.76,
+      "iconExposure": -0.1,
+      "back": 0.022,
+      "covers": [
+        "trousers"
+      ]
+    },
+    {
+      "id": "trousers_r1",
+      "out": "legs_r1",
+      "slot": "legs",
+      "offset": 0.012,
+      "hem": 0.62,
+      "top": 0.76,
+      "iconExposure": -0.1,
+      "back": 0.022,
+      "covers": [
+        "trousers"
+      ]
+    },
+    {
+      "id": "trousers_r2",
+      "out": "legs_r2",
+      "slot": "legs",
+      "offset": 0.012,
+      "hem": 0.62,
+      "top": 0.76,
+      "iconExposure": -0.1,
+      "back": 0.022,
+      "covers": [
+        "trousers"
+      ]
+    },
+    {
+      "id": "trousers_r3",
+      "out": "legs_r3",
+      "slot": "legs",
+      "offset": 0.012,
+      "hem": 0.62,
+      "top": 0.76,
+      "iconExposure": -0.1,
+      "back": 0.022,
+      "covers": [
+        "trousers"
+      ]
+    },
+    {
+      "id": "wanderer_trousers",
+      "out": "wanderer_trousers",
+      "slot": "legs",
+      "offset": 0.012,
+      "hem": 0.62,
+      "top": 0.76,
+      "iconExposure": -0.1,
+      "back": 0.022,
+      "covers": [
+        "trousers"
+      ]
+    },
+    {
+      "id": "runebound_legguards",
+      "out": "runebound_legguards",
+      "slot": "legs",
+      "half": "+x",
+      "mirror": "Right",
+      "maxFaces": 3600,
+      "offset": 0.018,
+      "pull": 0.6,
+      "hem": 0.68,
+      "top": 0.72,
+      "ends": 0.34,
+      "iconExposure": 0.2,
+      "fitScale": 0.92
+    }
+  ],
+  "warriorArmour": [
+    {
+      "id": "plate_legs",
+      "out": "legs_r0",
+      "slot": "legs",
+      "offset": 0.012,
+      "hem": 0.5,
+      "top": 0.53,
+      "iconExposure": -0.1,
+      "back": 0.01,
+      "ends": 0.41
+    }
+  ]
+}

@@ -6,12 +6,13 @@ const anchors = {
   body: ['Spine02', 'LeftShoulder', 'RightShoulder'],
   gloves: ['RightHand', 'LeftHand'],
   boots: ['LeftFoot', 'RightFoot'],
+  legs: ['LeftLeg', 'RightLeg'],
   belt: ['Hips'],
   amulet: ['neck'],
   ring: ['RightHand'],
 };
 
-const radius = { helmet: 0.15, body: 0.19, gloves: 0.085, boots: 0.09, belt: 0.17, amulet: 0.1, ring: 0.055 };
+const radius = { helmet: 0.15, body: 0.19, gloves: 0.085, boots: 0.09, legs: 0.12, belt: 0.17, amulet: 0.1, ring: 0.055 };
 const pulseSeconds = 0.64;
 const glintStyles = [
   null,
@@ -129,6 +130,7 @@ function pickGlint(spark, cycle, item) {
     spark.offset.randomDirection().multiplyScalar(radius[spark.slot]);
     if (spark.slot === 'helmet') spark.offset.y += 0.1;
     if (spark.slot === 'boots') spark.offset.y += 0.08;
+    if (spark.slot === 'legs') spark.offset.y += 0.14;
     return;
   }
 

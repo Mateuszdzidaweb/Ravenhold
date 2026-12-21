@@ -14,7 +14,7 @@ export const killTargets = step => step.kinds ? names(step.kinds) : 'monsters';
 export const TUTORIAL = ['way', 'travel', 'equip', 'learn', 'bind', 'cast', 'passive', 'potion', 'tut', 'buy', 'sell', 'salvage', 'forge', 'craft', 'home', 'stash'];
 const TYPE = { kill: 'Hunt', loot: 'Loot', collect: 'Search', escort: 'Escort', talk: 'Story', reach: 'Explore', dungeon: 'Dungeon', chest: 'Treasure', stone: 'Rift', arms: 'Supply' };
 export const typesOf = Q => [...new Set([Q.main ? 'Main story' : `Side mission${Q.at ? ' (' + Q.at + ')' : ''}`, ...(Q.story ? ['Story'] : []), ...Q.steps.map(s => TUTORIAL.includes(s.type) ? 'Tutorial' : TYPE[s.type])])];
-const SLOT = { helmet: 'Helmet', body: 'Body armour', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace', ring: 'Ring' };
+const SLOT = { helmet: 'Helmet', body: 'Body armour', gloves: 'Gloves', boots: 'Boots', legs: 'Trousers', amulet: 'Necklace', ring: 'Ring' };
 
 const armsNames = group => ARMS.filter(arms => arms.group === group).map(arms => arms.name.toLowerCase()).join(', ');
 export const armsList = () => `${WANTED_PER_TYPE} each of ${armsNames('weapons')}; ${armsNames('armour')}`;

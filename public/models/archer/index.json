@@ -193,5 +193,135 @@
   "kb": 198,
   "v": 1797856408,
   "src": "wanderer_boots"
+ },
+ "blackstorm_helm": {
+  "skinned": true,
+  "parts": [
+   "helmet_0"
+  ],
+  "kb": 223,
+  "v": 1797857620,
+  "src": "blackstorm_helm"
+ },
+ "blackstorm_cuirass": {
+  "skinned": true,
+  "parts": [
+   "body_0",
+   "pauldron_Left",
+   "pauldron_Right",
+   "guard_Left",
+   "guard_Right"
+  ],
+  "kb": 882,
+  "v": 1797869985,
+  "src": "blackstorm_cuirass",
+  "covers": [
+   "arms"
+  ]
+ },
+ "blackstorm_gauntlets": {
+  "skinned": true,
+  "parts": [
+   "gloves_0",
+   "gloves_1"
+  ],
+  "kb": 465,
+  "v": 1797868916,
+  "src": "blackstorm_gauntlets",
+  "covers": [
+   "hands"
+  ]
+ },
+ "blackstorm_boots": {
+  "skinned": true,
+  "parts": [
+   "boots_0",
+   "boots_1"
+  ],
+  "kb": 393,
+  "v": 1797857552,
+  "src": "blackstorm_boots"
+ },
+ "blackstorm_legs": {
+  "skinned": true,
+  "parts": [
+   "legs_0"
+  ],
+  "kb": 344,
+  "v": 1797869985,
+  "src": "blackstorm_legs",
+  "covers": [
+   "hips"
+  ]
+ },
+ "legs_r0": {
+  "skinned": true,
+  "parts": [
+   "legs_0"
+  ],
+  "kb": 200,
+  "v": 1797870038,
+  "src": "trousers_r0",
+  "covers": [
+   "trousers"
+  ]
+ },
+ "legs_r1": {
+  "skinned": true,
+  "parts": [
+   "legs_0"
+  ],
+  "kb": 199,
+  "v": 1797870039,
+  "src": "trousers_r1",
+  "covers": [
+   "trousers"
+  ]
+ },
+ "legs_r2": {
+  "skinned": true,
+  "parts": [
+   "legs_0"
+  ],
+  "kb": 190,
+  "v": 1797870039,
+  "src": "trousers_r2",
+  "covers": [
+   "trousers"
+  ]
+ },
+ "legs_r3": {
+  "skinned": true,
+  "parts": [
+   "legs_0"
+  ],
+  "kb": 184,
+  "v": 1797870040,
+  "src": "trousers_r3",
+  "covers": [
+   "trousers"
+  ]
+ },
+ "wanderer_trousers": {
+  "skinned": true,
+  "parts": [
+   "legs_0"
+  ],
+  "kb": 194,
+  "v": 1797870040,
+  "src": "wanderer_trousers",
+  "covers": [
+   "trousers"
+  ]
+ },
+ "runebound_legguards": {
+  "skinned": true,
+  "parts": [
+   "legs_0",
+   "legs_1"
+  ],
+  "kb": 251,
+  "v": 1797870114,
+  "src": "runebound_legguards"
  }
 }

@@ -12,7 +12,7 @@ export { MODEL_BASES, ARMOUR_SLOTS, tierOf, variantOf, variantOfCode, tierOfCode
 import { MESHY_TIERS } from '../../shared/gear-models.js';
 const WARRIOR_GEAR = ['sword1_m0', 'sword2_m0', 'hammer_m0', 'shield_m0'];
 if (THEME.id === 'dark') Object.assign(MESHY_LOOK, { sword1: 'sword1_m0', sword2: 'sword2_m0', hammer: 'hammer_m0', shield: 'shield_m0',
-  helmet: 'warrior/helmet_r0', body: 'warrior/body_r0', gloves: 'warrior/gloves_r0', boots: 'warrior/boots_r0' });   // the warrior's armour pieces, rendered by tools/blender_archer_icons.py (BODY=warrior)
+  helmet: 'warrior/helmet_r0', body: 'warrior/body_r0', gloves: 'warrior/gloves_r0', boots: 'warrior/boots_r0', legs: 'warrior/legs_r0' });   // the warrior's armour pieces, rendered by tools/blender_archer_icons.py (BODY=warrior)
 const meshyId = (base, tier) => (THEME.id === 'dark' && tier != null ? MESHY_TIERS[base]?.[tier] : null) || null;
 // which icon an item uses: shared/item-icons.js
 
@@ -93,13 +93,14 @@ export function armourModel(slot, tier) {
   copy.traverse(o => { o.userData.shared = true; });
   return parts;
 }
-export function preloadArmour(tiers = [0, 1, 2]) { for (const s of ARMOUR_SLOTS) for (const t of tiers) load(`armour/${s}_t${t}`); }
+export function preloadArmour(tiers = [0, 1, 2]) { for (const s in SHOW) for (const t of tiers) load(`armour/${s}_t${t}`); }
 // where the pieces sit relative to each other on the body (for showing a set on its own)
 const REL = { torso: [0, 0, 0], skirt_f: [0, 0.02, 0], skirt_b: [0, 0.02, 0], sh_n: [-0.205, 0.515, 0], sh_p: [0.205, 0.515, 0], el_n: [-0.205, 0.215, 0], el_p: [0.205, 0.215, 0],
   head: [0, 0, 0], hand_p: [0, 0, 0], knee_p: [0, 0, 0], ankle_p: [0, -0.4, 0] };
 const SHOW = { helmet: ['head'], body: ['torso', 'skirt_f', 'skirt_b', 'sh_n', 'sh_p', 'el_n', 'el_p'], gloves: ['hand_p'], boots: ['knee_p', 'ankle_p'] };
 // An armour piece lying on the ground (loot): helmets sit upright, the rest lie down.
 export function armourGroundModel(slot, tier) {
+  if (!SHOW[slot]) return null;   // trousers have no code-built set
   const parts = armourModel(slot, tier); if (!parts) return null;
   const holder = new THREE.Group(), pivot = new THREE.Group(); holder.add(pivot);
   for (const name of SHOW[slot]) if (parts[name]) { parts[name].position.set(...REL[name]); pivot.add(parts[name]); }

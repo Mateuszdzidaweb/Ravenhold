@@ -42,6 +42,7 @@ const ICON = {
   body: '<path d="M14 8 L20 6 Q24 12 28 6 L34 8 L42 16 L36 22 L34 42 L14 42 L12 22 L6 16Z" fill="#6a6058" stroke="#222"/><path d="M14 26 L34 26" stroke="#3a3430" stroke-width="3"/>',
   helmet: '<path d="M10 30 Q10 8 24 8 Q38 8 38 30 L32 30 L32 40 L16 40 L16 30Z" fill="#7a7e84" stroke="#222"/><path d="M24 14 L24 34" stroke="#3a3c40" stroke-width="3"/>',
   boots: '<path d="M14 6 L26 6 L26 30 L40 34 L40 42 L12 42Z" fill="#4a3424" stroke="#222"/><path d="M14 18 L26 18" stroke="#2a1a10" stroke-width="3"/>',
+  legs: '<path d="M12 6 L36 6 L38 43 L27 43 L24 20 L21 43 L10 43Z" fill="#4a3424" stroke="#222"/><path d="M12 11 L36 11 M24 11 L24 20" stroke="#2a1a10" stroke-width="2.5"/>',
   gloves: '<path d="M14 42 L14 20 Q14 14 18 14 L18 10 Q20 6 23 10 L24 8 Q27 5 29 9 L30 9 Q33 7 34 12 L34 22 L38 18 Q42 20 38 26 L32 42Z" fill="#5a4030" stroke="#222"/>',
   belt: '<path d="M4 20 Q24 15 44 20 L44 30 Q24 25 4 30Z" fill="#5a3a22" stroke="#1a0e06" stroke-width="1.5"/><path d="M6 23 Q24 18.5 42 23" fill="none" stroke="#8a6040" stroke-dasharray="2 2"/><rect x="17" y="15" width="14" height="16" rx="2" fill="none" stroke="#c9a24a" stroke-width="3"/><path d="M24 17 V29" stroke="#e8cf80" stroke-width="2"/><rect x="34" y="26" width="7" height="12" rx="1.5" fill="#4a2e1a" stroke="#1a0e06"/>',
   amulet: '<path d="M10 6 Q24 30 38 6" fill="none" stroke="#c9a24a" stroke-width="2"/><path d="M24 26 L32 34 L24 44 L16 34Z" fill="#b8323a" stroke="#f0d080" stroke-width="2"/>',
@@ -822,7 +823,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   }
 
   // ---------------- character / inventory window
-  const SLOT_LABEL = { weapon: 'Weapon', offhand: 'Shield', helmet: 'Helmet', body: 'Body', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace', ring: 'Ring', belt: 'Belt' };
+  const SLOT_LABEL = { weapon: 'Weapon', offhand: 'Shield', helmet: 'Helmet', body: 'Body', gloves: 'Gloves', boots: 'Boots', legs: 'Legs', amulet: 'Necklace', ring: 'Ring', belt: 'Belt' };
   // live 3D figure in the middle of the character window (kept between re-renders)
   let preview = null; const figBox = el('div', 'figure');
   figBox.innerHTML = '<div class="fig-hint">drag to turn</div>';
@@ -847,7 +848,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     const who = getMe();
     if (who?.look) preview.setLook(who.look);
     const { weapon, offhand } = me.equip;
-    const armour = ['helmet', 'body', 'gloves', 'boots'].map(slot => armourCode(me.equip[slot]));
+    const armour = ['helmet', 'body', 'gloves', 'boots', 'legs'].map(slot => armourCode(me.equip[slot]));
     preview.setEquip(
       weapon?.base, offhand?.base === 'shield', armour, armourCode(weapon), armourCode(offhand),
       weapon?.leg || weapon?.set || null, forgeGlints(me.equip)
@@ -857,12 +858,12 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   function renderInv() {
     const me = S.me, b = wInv.querySelector('.gwb'); if (!me) return;
     const st = me.stats, who = getMe?.() || {};
-    const slotIc = { weapon: me.cls === 'archer' ? 'bow' : 'sword1', offhand: 'shield', helmet: 'helmet', body: 'body', gloves: 'gloves', boots: 'boots', amulet: 'amulet', ring: 'ring', belt: 'belt' };
+    const slotIc = { weapon: me.cls === 'archer' ? 'bow' : 'sword1', offhand: 'shield', helmet: 'helmet', body: 'body', gloves: 'gloves', boots: 'boots', legs: 'legs', amulet: 'amulet', ring: 'ring', belt: 'belt' };
     const eq = (s, cls = '') => { const it = me.equip[s], na = s === 'offhand' && me.cls === 'archer';
       return `<div class="eq eq-${s} ${cls}${it ? ' full' : ''}${na ? ' na' : ''}" data-c="eq" data-i="${s}"><i class="eqbg">${icon(slotIc[s])}</i><span>${na ? 'Warrior only' : SLOT_LABEL[s]}</span>${cellHtml(it)}</div>`; };
     b.innerHTML = `<div class="who"><b>${esc(who.name || '')}</b><small>Level ${me.level} ${CLASSES[me.cls].name}</small></div>
       <div class="paper">
-        <div class="pcol">${eq('helmet')}${eq('weapon', 'tall')}${eq('gloves')}${eq('boots')}</div>
+        <div class="pcol">${eq('helmet')}${eq('weapon', 'tall')}${eq('gloves')}${eq('legs')}${eq('boots')}</div>
         <div class="figure"></div>
         <div class="pcol">${eq('amulet')}${eq('body', 'tall')}${eq('belt')}${eq('offhand')}</div>
       </div>
@@ -885,8 +886,8 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   // paper doll with the live figure, offence and defence stats, and a filterable, searchable, sortable bag.
   const CW = { tab: 'char', filter: 'all', search: '', sort: 'default', built: false };
   const FILTERS = [['all', 'All', null], ['weapon', 'Weapons', 'sword1'], ['body', 'Body armour', 'body'], ['helmet', 'Helmets', 'helmet'], ['gloves', 'Gloves', 'gloves'],
-    ['boots', 'Boots', 'boots'], ['offhand', 'Shields', 'shield'], ['amulet', 'Necklaces and rings', 'amulet'], ['belt', 'Belts', 'belt'], ['potion', 'Potions and stones', 'hp_potion']];
-  const SLOT_ORDER = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'ring', 'belt', 'potion', 'stone'];
+    ['boots', 'Boots', 'boots'], ['legs', 'Trousers', 'legs'], ['offhand', 'Shields', 'shield'], ['amulet', 'Necklaces and rings', 'amulet'], ['belt', 'Belts', 'belt'], ['potion', 'Potions and stones', 'hp_potion']];
+  const SLOT_ORDER = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'legs', 'amulet', 'ring', 'belt', 'potion', 'stone'];
   let portraitTimer = 0;
   // ---------------- the character window, Dark fantasy (18 Nov 2026, the top from the user's design concept): one window, no tabs.
   // The header (class emblem, name, level and class), the equipment round the live figure with each slot named and a
@@ -990,17 +991,16 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     { const H = wInv.querySelector('.cw-invhead'); H.querySelector('.gold b').textContent = fmtN(me.gold); H.querySelector('[data-tip=scrap] b').textContent = fmtN(me.mats?.scrap); H.querySelector('[data-tip=gstone] b').textContent = fmtN(me.mats?.gstone); }
     b.querySelectorAll('.cw-filters button').forEach(t => t.classList.toggle('sel', t.dataset.f === CW.filter));
     // the equipment, named, round the figure (a shield only for warriors)
-    const slotIc = { weapon: archer ? 'bow' : 'sword1', offhand: 'shield', helmet: 'helmet', body: 'body', gloves: 'gloves', boots: 'boots', amulet: 'amulet', ring: 'ring', belt: 'belt' };
-    const label = { weapon: archer ? (me.equip.weapon?.base === 'crossbow' ? 'Crossbow' : 'Bow') : 'Weapon', offhand: 'Shield', helmet: archer ? 'Hood' : 'Helmet', body: 'Armour', gloves: archer ? 'Gloves' : 'Gauntlets', boots: 'Boots', amulet: 'Necklace', ring: 'Ring', belt: 'Belt' };
+    const slotIc = { weapon: archer ? 'bow' : 'sword1', offhand: 'shield', helmet: 'helmet', body: 'body', gloves: 'gloves', boots: 'boots', legs: 'legs', amulet: 'amulet', ring: 'ring', belt: 'belt' };
+    const label = { weapon: archer ? (me.equip.weapon?.base === 'crossbow' ? 'Crossbow' : 'Bow') : 'Weapon', offhand: 'Shield', helmet: archer ? 'Hood' : 'Helmet', body: 'Armour', gloves: archer ? 'Gloves' : 'Gauntlets', boots: 'Boots', legs: archer ? 'Trousers' : 'Legs', amulet: 'Necklace', ring: 'Ring', belt: 'Belt' };
     const eq = sl => { const it = me.equip[sl];
       return `<div class="cw2-slot"><span>${label[sl]}</span><div class="eq eq-${sl}${it ? ' full r' + (it.rarity | 0) : ''}" data-c="eq" data-i="${sl}"><i class="eqbg">${icon(slotIc[sl])}</i>${cellHtml(it)}</div></div>`; };
-    b.querySelector('.cw2-col.l').innerHTML = ['helmet', 'weapon', 'gloves', 'boots'].map(eq).join('');
+    const weapons = archer ? eq('weapon') : `<div class="cw2-pair">${eq('weapon')}${eq('offhand')}</div>`;
+    b.querySelector('.cw2-col.l').innerHTML = eq('helmet') + weapons + eq('gloves') + eq('boots');
     const right = b.querySelector('.cw2-col.r');
     const jewellery = eq('amulet') + eq('ring');
     const torso = eq('body') + eq('belt');
-    right.innerHTML = archer
-      ? jewellery + torso
-      : `<div class="cw2-pair">${jewellery}</div>` + torso + eq('offhand');
+    right.innerHTML = `<div class="cw2-pair">${jewellery}</div>` + torso + eq('legs');
     const figure = b.querySelector('.cw2-doll .figure');
     if (figure && figure !== figBox) figure.replaceWith(figBox);
     if (!figBox.querySelector('.fig-hint2')) {
@@ -1074,7 +1074,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   const SH = { filter: 'all', sel: null, sellUid: null };
   const SH_F = { gear: [['all', 'All', null], ['weapon', 'Weapons', 'sword1'], ['armour', 'Armour', 'shield'], ['acc', 'Accessories', 'amulet']], potions: [['all', 'All', null], ['hp', 'Healing', 'hp_potion'], ['mp', 'Mana', 'mp_potion']] };
   const shopKind = it => it.slot === 'book' ? ACTIVE[bookSkill(it)]?.cls : it.slot === 'potion' ? (it.base === 'hp_potion' ? 'hp' : 'mp') : it.slot === 'gem' || it.slot === 'socket' ? 'gem' : it.slot === 'weapon' ? 'weapon' : it.slot === 'amulet' || it.slot === 'ring' || it.slot === 'belt' ? 'acc' : 'armour';
-  const SLOT_NAME = { weapon: 'Weapon', offhand: 'Shield', helmet: 'Head', body: 'Body', gloves: 'Hands', boots: 'Feet', amulet: 'Neck', ring: 'Finger', belt: 'Waist', potion: 'Potion' };
+  const SLOT_NAME = { weapon: 'Weapon', offhand: 'Shield', helmet: 'Head', body: 'Body', gloves: 'Hands', boots: 'Feet', legs: 'Legs', amulet: 'Neck', ring: 'Finger', belt: 'Waist', potion: 'Potion' };
   // the selected item against what you wear in its slot: [icon, label, worn, this, difference, decimals]
   function shopRows(it, cur) {
     const a = forged(it), c = cur ? forged(cur) : null, rows = [], B = BASES[it.base] || {};

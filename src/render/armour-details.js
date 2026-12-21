@@ -233,6 +233,7 @@ export function removeArmour(objects, materials) {
 }
 
 export function attachArmourDetails(fit, slot, code, archer, objects, materials) {
+  if (slot === 'legs') return;
   const tier = Math.floor((code - 1) / 4);
   const rarity = (code - 1) % 4;
   const rank = Math.max(tier, rarity);

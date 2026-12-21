@@ -19,7 +19,7 @@ const pct = (a, b) => Math.round(a / b * 1000) / 10;
 const rc = r => `r${r}`;
 const img = (src, cls = '') => src ? `<img class="${cls}" src="${src}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '';
 
-const ORDER = ['bow', 'crossbow', 'sword1', 'sword2', 'hammer', 'shield', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'ring', 'belt'];
+const ORDER = ['bow', 'crossbow', 'sword1', 'sword2', 'hammer', 'shield', 'helmet', 'body', 'gloves', 'boots', 'legs', 'amulet', 'ring', 'belt'];
 const TYPES = [...ORDER.filter(t => AFFIX_TYPES.includes(t)), ...AFFIX_TYPES.filter(t => !ORDER.includes(t))];
 const SHORT = { sword1: 'One-handed Sword', sword2: 'Two-handed Sword', hammer: 'Two-handed Hammer', amulet: 'Necklace' };
 const typeName = t => SHORT[t] || BASES[t].label;

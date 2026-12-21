@@ -19,7 +19,7 @@ import { isLocked, lockedMessage } from '../shared/item-lock.js';
 import { VENDORS } from '../shared/world.js';
 
 export const MARKET = { reach: 4.5, mine: 10, cut: 0.05, days: 3, page: 24, minPrice: 1, maxPrice: 1e9, maxAll: 5000, per: 4, burst: 8 };
-const CAT = { weapon: ['weapon', 'offhand'], armour: ['helmet', 'body', 'gloves', 'boots', 'belt'], jewel: ['amulet', 'ring'], other: null };   // what the board's tabs hold
+const CAT = { weapon: ['weapon', 'offhand'], armour: ['helmet', 'body', 'gloves', 'boots', 'legs', 'belt'], jewel: ['amulet', 'ring'], other: null };   // what the board's tabs hold
 
 export function createMarket({ channels, db, save }) {
   // the board in memory (for browsing), read from the tables at start; every change writes through, in a transaction

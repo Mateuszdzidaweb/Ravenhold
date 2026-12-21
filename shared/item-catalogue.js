@@ -6,7 +6,7 @@ import { itemIconUrl, archerIconUrl, modelIconUrl, ARCHER_SET } from './item-ico
 
 // item level ranges of the five tiers (each tier has its own name); enemies drop up to about level 18
 export const TIERS = [[1, 4], [5, 8], [9, 12], [13, 16], [17, 20]];
-export const SLOT_LABEL = { weapon: 'Weapon', offhand: 'Off-hand', helmet: 'Helmet', body: 'Body armour', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace', ring: 'Ring', belt: 'Belt' };
+export const SLOT_LABEL = { weapon: 'Weapon', offhand: 'Off-hand', helmet: 'Helmet', body: 'Body armour', gloves: 'Gloves', boots: 'Boots', legs: 'Trousers', amulet: 'Necklace', ring: 'Ring', belt: 'Belt' };
 export const CLASS_LABEL = { warrior: 'Warrior', archer: 'Archer', any: 'Any class' };
 const scale = (lvl, g) => 1 + g * (lvl - 1);
 const round = (v, dec) => dec ? Math.round(v * 10) / 10 : Math.max(1, Math.round(v));

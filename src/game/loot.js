@@ -167,6 +167,7 @@ function lootMesh(l) {
   else if (b === 'helmet') add(LG.helmet, 0, 0, 0);
   else if (b === 'amulet') add(LG.amulet, 0, 0.02, 0, Math.PI / 2);
   else if (b === 'ring') { add(RINGM.band, 0, 0.02, 0, Math.PI / 2); add(RINGM.gem, 0.075, 0.05, 0); }
+  else if (b === 'legs') { add(LG.strap, -0.09, 0.03, 0, Math.PI / 2); add(LG.strap, 0.09, 0.03, 0, Math.PI / 2); }   // rolled trousers
   else if (b === 'belt') { add(LG.strap, 0, 0.03, 0, Math.PI / 2); add(LG.buckle, 0.17, 0.05, 0); }   // a coiled strap and its buckle
   else add(LG.box, 0, 0.04, 0);
   if (l.r >= 2 && !(game.DARK && isGearLoot(l))) { const beam = new THREE.Mesh(LG.beam, BEAMM[l.r] || BEAMM[2]); beam.position.y = 2; g.add(beam); }

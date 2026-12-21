@@ -9,7 +9,7 @@ import { armsProgressText } from './armoury.js';
 import { placeFromSave, placeToSave, toUi, uiHeight, uiWidth } from './ui-scale.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const SLOT = { helmet: 'Helmet', body: 'Body Armour', gloves: 'Gloves', boots: 'Boots', amulet: 'Necklace', ring: 'Ring', offhand: 'Shield' };
+const SLOT = { helmet: 'Helmet', body: 'Body Armour', gloves: 'Gloves', boots: 'Boots', legs: 'Trousers', amulet: 'Necklace', ring: 'Ring', offhand: 'Shield' };
 const npcName = id => QUEST_NPCS[id]?.name || '';
 
 export function rewardHtml(id, p, potionIcon) {

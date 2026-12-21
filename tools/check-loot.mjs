@@ -7,7 +7,7 @@ import { computeStats } from '../shared/skills.js';
 import { BASES, LEGENDARIES, SETS } from '../shared/items.js';
 import { Sim } from '../shared/sim.js';
 import { itemIconUrl, tierOfCode } from '../shared/item-icons.js';
-import { RUNEBOUND, WANDERER } from '../shared/looks.js';
+import { BLACKSTORM, RUNEBOUND, WANDERER } from '../shared/looks.js';
 import { DRY, forgeGlints, slotGlints, SLOTS, armourCode, canEquip, genItem, isGear, rollLoot } from '../shared/items.js';
 
 let bad = 0;
@@ -55,6 +55,8 @@ ok(stages[3].asBonus === stages[2].asBonus + 10, 'four Runebound pieces grant At
 ok(stages[4].crit === stages[3].crit + 5 && stages[4].critMulti === stages[3].critMulti + 20,
   'full Runebound grants both critical bonuses');
 
+ok(stages[5].dmgPct !== stages[4].dmgPct || stages[5].dmgMax > stages[4].dmgMax, 'six Runebound pieces grant Damage');
+
 // the Raven Wanderer: a Rare set, from level 6, drawn by its own fitted models and icons at any level
 const wanderer = { cls: 'archer', level: 20, equip: {} };
 const wandererStages = [];
@@ -75,12 +77,58 @@ for (const [base, piece] of Object.entries(WANDERER)) {
 }
 ok(wandererStages[1].dex === wandererStages[0].dex + 4, 'two Wanderer pieces grant Dexterity');
 ok(wandererStages[4].crit === wandererStages[3].crit + 3, 'the full Wanderer set grants Critical Chance');
+ok(wandererStages[5].evadeCh === wandererStages[4].evadeCh + 5, 'six Wanderer pieces grant Evasion');
 const uniques = Array.from({ length: 3000 }, () => genItem(10, { base: 'a_body', rarity: 2, cls: 'archer' }));
 ok(uniques.every(item => item.set !== 'wanderer'), 'Unique armour is never a Wanderer piece');
 const rares = Array.from({ length: 4000 }, () => genItem(10, { base: 'a_body', rarity: 1, cls: 'archer' }));
 const share = rares.filter(item => item.set === 'wanderer').length / rares.length;
 ok(share > 0.11 && share < 0.19, 'about one Rare archer coat in seven is the Wanderer\'s', (share * 100).toFixed(1) + '%');
 ok(existsSync(new URL('../public/models/items/raven_bow.glb', import.meta.url)), 'the Raven Bow model exists');
+
+// the Blackstorm: a Unique set, from level 12, with its own models and icons
+const storm = { cls: 'archer', level: 20, equip: {} };
+const stormStages = [];
+for (const [base, piece] of Object.entries(BLACKSTORM)) {
+  const rolled = Array.from({ length: 3000 }, () => genItem(14, { base, rarity: 2, cls: 'archer' }));
+  const gear = rolled.find(item => item.set === 'blackstorm');
+  ok(gear?.name === piece.name && gear.rarity === 2, piece.name + ' drops as a Unique');
+  ok(gear.appearance === piece.appearance && tierOfCode(armourCode(gear)) === 7, piece.name + ' wears its own model');
+  ok(existsSync(new URL('../public' + picture(gear), import.meta.url)), piece.name + ' icon file exists');
+  const folder = base === 'bow' ? 'items' : 'archer';
+  const model = `../public/models/${folder}/${piece.appearance}.glb`;
+  ok(existsSync(new URL(model, import.meta.url)), piece.name + ' model file exists');
+  const early = Array.from({ length: 300 }, () => genItem(11, { base, rarity: 2, cls: 'archer' }));
+  ok(early.every(item => item.set !== 'blackstorm'), 'no ' + piece.name + ' before level 12');
+  const part = id => rolled.filter(item => item.set === id).length / rolled.length;
+  ok(part('blackstorm') > 0.11 && part('blackstorm') < 0.19, piece.name + ' is about 15% of its Uniques');
+  const older = ['hunter', 'rime'].filter(id => SETS[id].pieces[base]);
+  ok(older.every(id => part(id) > 0.26), 'the older sets drop as often beside ' + piece.name, older.join(', ') || 'none here');
+  ok(slotGlints(forgeGlints({ [gear.slot]: { ...gear, up: 9 } }), gear.slot) === 3, piece.name + ' sparkles fully at +9');
+  storm.equip[gear.slot] = { ...gear, mods: {} };
+  stormStages.push(computeStats(storm));
+}
+ok(stormStages[3].critMulti === stormStages[2].critMulti + 15, 'four Blackstorm pieces grant Critical Multiplier');
+ok(stormStages[4].crit === stormStages[3].crit + 4, 'the full Blackstorm set grants Critical Chance');
+
+ok(stormStages[5].shockOnHit === stormStages[4].shockOnHit + 10, 'six Blackstorm pieces grant Shock on Hit');
+
+// trousers: the last slot added, for both classes
+for (const [cls, base] of [['warrior', 'legs'], ['archer', 'a_legs']]) {
+  const other = cls === 'archer' ? 'warrior' : 'archer';
+  for (const rarity of [0, 1, 2, 3]) {
+    const gear = { ...genItem(10, { base, rarity: Math.min(rarity, 2), cls }), rarity, appearance: undefined };
+    ok(existsSync(new URL('../public' + picture(gear), import.meta.url)), `${cls} trousers of rarity ${rarity} have an icon`);
+    const model = cls === 'archer' ? `archer/legs_r${rarity}` : 'warrior/legs_r0';
+    ok(existsSync(new URL(`../public/models/${model}.glb`, import.meta.url)), model + ' model file exists');
+  }
+  const pair = { ...genItem(10, { base, rarity: 0 }), mods: {} };
+  ok(pair.slot === 'legs' && canEquip(pair, cls, 10) && !canEquip(pair, other, 10), base + ' is worn on the legs by its class');
+  const bare = computeStats({ cls, level: 10, equip: {} });
+  const dressed = computeStats({ cls, level: 10, equip: { legs: pair } });
+  ok(dressed.armor > bare.armor, base + ' adds Armour', `${bare.armor} -> ${dressed.armor}`);
+}
+const drops = Array.from({ length: 20000 }, () => genItem(10, { cls: 'archer' }));
+ok(drops.some(item => item.slot === 'legs'), 'trousers drop from creatures');
 
 const entries = gearEntries();
 const names = new Set(entries.map(item => item.name));

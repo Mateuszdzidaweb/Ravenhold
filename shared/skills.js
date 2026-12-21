@@ -235,7 +235,7 @@ export function computeStats(p, lasting = {}) {
   if (melee) add.critMulti = (add.critMulti || 0) + (add.meleeCritMulti || 0);
   if (sh) add.armorPct = (add.armorPct || 0) + (add.shieldArmorPct || 0);
   let armor = C.armor + (add.armor || 0);
-  for (const sl of ['helmet', 'body', 'gloves', 'boots', 'offhand', 'belt']) { const it = p.equip?.[sl]; if (it?.stats.armor) armor += forged(it).armor ?? (it.stats.armor - (it.mods.armor || 0)); }   // base armour, with its forge level
+  for (const sl of ['helmet', 'body', 'gloves', 'boots', 'legs', 'offhand', 'belt']) { const it = p.equip?.[sl]; if (it?.stats.armor) armor += forged(it).armor ?? (it.stats.armor - (it.mods.armor || 0)); }   // base armour, with its forge level
   armor *= 1 + str * ATTR.str.armorPct / 100;                                                            // Strength
   armor = Math.max(0, armor * (1 + (add.armorPct || 0) / 100));                                           // keystones: ± % armour
   const dmgMul = 1 + ((add.dmgPct || 0) + (isRanged ? dex * ATTR.dex.rangedDmg : str * ATTR.str.meleeDmg)) / 100;   // Dexterity for bows, Strength in melee

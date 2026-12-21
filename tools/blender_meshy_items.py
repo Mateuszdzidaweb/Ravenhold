@@ -20,12 +20,16 @@ ITEMS = {'bow_m0': ('bow_t0', 1.0), 'bow_m1': ('bow_t1', 1.15), 'bow_m2': ('bow_
          # origin on its back where the arm holds it; swords and the maul carry trail_base / trail_tip empties for the swing trail
          # the Wanderer's Raven Bow (21 Dec 2026, Meshy community): its modelled string is dropped (the game draws its own)
          'raven_bow': ('raven_bow', 1.35),
+         # the Blackstorm's bow, thinned and its string cut out by tools/blender_split_set.py
+         'blackstorm_bow': ('blackstorm_bow', 1.35),
          'sword1_m0': ('wsword1', 0.95, 'sword'), 'sword2_m0': ('wsword2', 1.5, 'sword'), 'hammer_m0': ('whammer', 1.3, 'hammer'), 'shield_m0': ('wshield', 0.78, 'shield')}
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 ONLY = set(argv)
 # dense community models are cut down to this many faces before they're placed (held gear is small on screen)
 MAX_FACES = {'raven_bow': 6000}
 MAX_TEXTURE = {'raven_bow': 512}   # px; the others keep 1K
+# where the string ties on, for a bow whose tips curl past it: metres out from the grip, metres up and down from it
+NOCKS = {'blackstorm_bow': (0.245, 0.53)}
 SHIELD_FRONT_MINUS_Y = {'shield_m0'}   # shields whose face already lies on -Y as imported (wshield: its convex face, boss and emblem; checked on the icon)
 os.makedirs(os.path.join(OUT, 'icons'), exist_ok=True)
 
@@ -179,7 +183,8 @@ def prepare(src, length, kind='bow', iid=''):
     P = [v.co for v in ob.data.vertices]
     for name, sgn in (('nock_top', 1), ('nock_bot', -1)):
         end = [p for p in P if sgn * p.z > h - 0.06 * length]
-        x = max(p.x for p in end); e = bpy.data.objects.new(name, None); e.location = (x, 0, sgn * (h - 0.035 * length))
+        x, z = NOCKS.get(iid) or (max(p.x for p in end), h - 0.035 * length)
+        e = bpy.data.objects.new(name, None); e.location = (x, 0, sgn * z)
         bpy.context.scene.collection.objects.link(e); e.parent = ob
     for img in bpy.data.images:
         if img.size[0] > 1024: img.scale(1024, 1024)

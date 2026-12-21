@@ -9,18 +9,18 @@ export const MODEL_BASES = ['sword1', 'sword2', 'hammer', 'bow', 'crossbow', 'sh
 // /models/items/icons/ (sword1 → 'sword1_m0', helmet → 'warrior/helmet'). The client fills it in (src/render/item-models.js), so
 // pages without the game's theme keep the Blender renders per look or tier
 export const MESHY_LOOK = {};
-export const ARMOUR_SLOTS = ['helmet', 'body', 'gloves', 'boots'];
-export const ARCHER_SET = ['bow', 'helmet', 'body', 'gloves', 'boots', 'amulet'];
+export const ARMOUR_SLOTS = ['helmet', 'body', 'gloves', 'boots', 'legs'];
+export const ARCHER_SET = ['bow', 'helmet', 'body', 'gloves', 'boots', 'legs', 'amulet'];
 const VARIANT_BY_TIER = [0, 1, 1, 2, 2];
 export const tierOf = lvl => Math.min(4, Math.floor(((lvl || 1) - 1) / 4));
 export const variantOf = lvl => VARIANT_BY_TIER[tierOf(lvl)];
 export const variantOfCode = code => (code ? VARIANT_BY_TIER[Math.min(4, Math.floor((code - 1) / 4))] : 0); // code = tier*4 + rarity + 1
-export const tierOfCode = code => (code ? Math.min(6, Math.floor((code - 1) / 4)) : 0);   // 5 and 6: set looks (looks.js)
+export const tierOfCode = code => (code ? Math.min(7, Math.floor((code - 1) / 4)) : 0);   // 5 to 7: set looks (looks.js)
 export const hasModel = base => MODEL_BASES.includes(base);
 const slotOf = base => base?.startsWith('a_') ? base.slice(2) : base;   // the archer's leather bases are a_<slot>
 export const archerIconUrl = (base, rarity = 0) => `/models/items/icons/archer/${slotOf(base)}_r${Math.max(0, Math.min(3, rarity | 0))}.png`;
 export const modelIconUrl = (base, lvl) => MESHY_LOOK[base] ? `/models/items/icons/${MESHY_LOOK[base]}.png` : hasModel(base) ? `/models/items/icons/${base}_v${variantOf(lvl)}.png`
-  : ARMOUR_SLOTS.includes(base) ? `/models/armour/icons/${base}_t${tierOf(lvl)}.png` : null;
+  : base === 'legs' ? '/models/items/icons/warrior/legs_r0.png' : ARMOUR_SLOTS.includes(base) ? `/models/armour/icons/${base}_t${tierOf(lvl)}.png` : null;
 // it: the item's own `leg` (a Legendary has its own picture) and `cls` (14 Nov 2026: armour is by class; leather shows
 // the painted archer pieces and plate the plate renders, whoever looks; armour from before, for both, follows the viewer)
 export const legendIconUrl = id => `/models/items/icons/legend/${id}.png`;

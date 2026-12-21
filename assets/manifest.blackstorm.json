@@ -1,0 +1,241 @@
+{
+  "note": "The Blackstorm: a Unique archer set. The armour is cut from one free Meshy community model and the bow is another (tools/blender_split_set.py, then blender_archer_armour.py and blender_meshy_items.py).",
+  "sources": [
+    {
+      "title": "Dark Lightning Lether Armour",
+      "author": "ironcove581",
+      "licence": "CC0",
+      "url": "https://www.meshy.ai/posts/dark-lightning-lether-armour-01a27288-222c-712a-bfd2-e55d487f5257"
+    },
+    {
+      "title": "Bogen Sylvanas (the bow)",
+      "author": "keytex82",
+      "licence": "CC0",
+      "url": "https://www.meshy.ai/posts/bogen-sylvanas-01a1cae7-1fb5-7145-9856-8cafafe37cbf"
+    }
+  ],
+  "split": {
+    "source": "lightning_set",
+    "pieces": [
+      {
+        "id": "blackstorm_helm",
+        "parts": [
+          {
+            "at": [
+              0,
+              -0.01,
+              0.8
+            ],
+            "faces": 3500
+          }
+        ]
+      },
+      {
+        "id": "blackstorm_cuirass",
+        "parts": [
+          {
+            "at": [
+              0,
+              0,
+              0.34
+            ],
+            "faces": 5000
+          }
+        ]
+      },
+      {
+        "id": "blackstorm_gauntlets",
+        "straighten": "limb",
+        "parts": [
+          {
+            "at": [
+              0.62,
+              0.07,
+              -0.08
+            ],
+            "faces": 3600
+          }
+        ]
+      },
+      {
+        "id": "blackstorm_boots",
+        "straighten": "toe",
+        "parts": [
+          {
+            "at": [
+              0.63,
+              0.045,
+              -0.64
+            ],
+            "faces": 2600
+          }
+        ]
+      },
+      {
+        "id": "blackstorm_legs",
+        "parts": [
+          {
+            "at": [
+              0,
+              -0.03,
+              -0.475
+            ],
+            "faces": 5000
+          }
+        ]
+      },
+      {
+        "id": "blackstorm_pauldrons",
+        "parts": [
+          {
+            "at": [
+              0.545,
+              0.06,
+              0.595
+            ],
+            "faces": 1800
+          }
+        ]
+      },
+      {
+        "id": "blackstorm_arms",
+        "straighten": "limb",
+        "parts": [
+          {
+            "at": [
+              0.456,
+              0.05,
+              0.17
+            ],
+            "faces": 1400
+          }
+        ]
+      },
+      {
+        "id": "blackstorm_bow",
+        "source": "blackstorm_bow_src",
+        "parts": [
+          {
+            "at": [
+              0,
+              0,
+              0
+            ],
+            "faces": 6000,
+            "cutBox": [
+              [
+                0.187,
+                -1,
+                -0.74
+              ],
+              [
+                1,
+                1,
+                0.77
+              ]
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "archerArmour": [
+    {
+      "id": "blackstorm_helm",
+      "out": "blackstorm_helm",
+      "slot": "helmet",
+      "keep": 1,
+      "fitScale": 1.25,
+      "pull": 0,
+      "lift": 0.045,
+      "back": -0.012,
+      "iconExposure": -1.9
+    },
+    {
+      "id": "blackstorm_cuirass",
+      "out": "blackstorm_cuirass",
+      "slot": "body",
+      "keep": 1,
+      "pull": 0.7,
+      "freeShoulders": true,
+      "torsoBand": [
+        0.05,
+        0.35
+      ],
+      "rise": 0.05,
+      "drop": 0.03,
+      "pauldrons": {
+        "id": "blackstorm_pauldrons",
+        "width": 0.33,
+        "along": 0.16,
+        "lift": 0.03,
+        "out": 0.015
+      },
+      "iconExposure": 0.1,
+      "iconModel": "public/models/archer/blackstorm_cuirass.glb",
+      "iconParts": [
+        "body_0",
+        "pauldron_Left",
+        "pauldron_Right",
+        "guard_Left",
+        "guard_Right"
+      ],
+      "armGuards": {
+        "id": "blackstorm_arms",
+        "fitScale": 1.75,
+        "above": 0.0,
+        "length": 0.2,
+        "pull": 0.15,
+        "offset": 0.016
+      },
+      "covers": [
+        "arms"
+      ]
+    },
+    {
+      "id": "blackstorm_gauntlets",
+      "out": "blackstorm_gauntlets",
+      "slot": "gloves",
+      "keep": 1,
+      "handFrac": 0.41,
+      "mirror": "Right",
+      "fitScale": 1.25,
+      "iconExposure": -1.4,
+      "offset": 0.018,
+      "handWidth": 0.8,
+      "fingers": true,
+      "covers": [
+        "hands"
+      ]
+    },
+    {
+      "id": "blackstorm_boots",
+      "out": "blackstorm_boots",
+      "slot": "boots",
+      "keep": 1,
+      "mirror": "Right",
+      "iconExposure": -0.6
+    },
+    {
+      "id": "blackstorm_legs",
+      "out": "blackstorm_legs",
+      "slot": "legs",
+      "offset": 0.016,
+      "hem": 0.62,
+      "covers": [
+        "hips"
+      ],
+      "iconExposure": 0.1
+    }
+  ],
+  "icons": [
+    {
+      "id": "blackstorm_bow",
+      "out": "blackstorm_bow",
+      "slot": "weapon",
+      "iconModel": "public/models/items/blackstorm_bow.glb",
+      "iconTilt": -40,
+      "iconExposure": 0.2
+    }
+  ]
+}

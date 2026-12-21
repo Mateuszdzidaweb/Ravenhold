@@ -23,6 +23,10 @@ for aid in sys.argv[sys.argv.index('--') + 1:]:
     bpy.ops.import_scene.gltf(filepath=model)
     for o in [o for o in bpy.context.scene.objects if o.type == 'EMPTY']: bpy.data.objects.remove(o, do_unlink=True)
     ms = [o for o in bpy.context.scene.objects if o.type == 'MESH']
+    if sp.get('iconParts'):   # only these parts of a fitted model
+        for o in ms:
+            if o.name not in sp['iconParts']: bpy.data.objects.remove(o, do_unlink=True)
+        ms = [o for o in bpy.context.scene.objects if o.type == 'MESH']
     for o in ms: o.select_set(True)
     bpy.context.view_layer.objects.active = ms[0]
     if len(ms) > 1: bpy.ops.object.join()
@@ -50,7 +54,7 @@ for aid in sys.argv[sys.argv.index('--') + 1:]:
     span = max(max(xs) - min(xs), max(zs) - min(zs)) * 1.08; y0 = min(p.y for p in pts)
     s = bpy.context.scene
     s.render.engine = 'BLENDER_EEVEE'; s.render.resolution_x = s.render.resolution_y = SIZE; s.render.film_transparent = True
-    s.view_settings.view_transform = 'Standard'; s.view_settings.exposure = -0.2
+    s.view_settings.view_transform = 'Standard'; s.view_settings.exposure = sp.get('iconExposure', -0.2)
     w = bpy.data.worlds.new('w'); w.use_nodes = True; w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.42, 0.43, 0.47, 1); s.world = w
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); s.collection.objects.link(cam)
     cam.data.type = 'ORTHO'; cam.data.ortho_scale = span; cam.location = (cx, y0 - 3 * span, cz); cam.rotation_euler = (PI / 2, 0, 0); s.camera = cam

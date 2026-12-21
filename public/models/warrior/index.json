@@ -36,5 +36,14 @@
   "kb": 372,
   "v": 1795908626,
   "src": "war_boots_r0"
+ },
+ "legs_r0": {
+  "skinned": true,
+  "parts": [
+   "legs_0"
+  ],
+  "kb": 134,
+  "v": 1797870113,
+  "src": "plate_legs"
  }
 }
