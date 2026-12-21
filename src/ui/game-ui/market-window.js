@@ -85,10 +85,10 @@ function rememberTyping() {
   return { className: input.className, value: input.value, cursor: input.selectionStart };
 }
 
+// the search field has a class; the price field is found by its label
 function restoreTyping(page, { className, value, cursor }) {
-  const input =
-    page.querySelector('input.' + className.split(' ')[0]) ||
-    (className === '' && page.querySelector('.mk-price input'));
+  const selector = className ? 'input.' + className.split(' ')[0] : '.mk-price input';
+  const input = page.querySelector(selector);
   if (!input) return;
   input.value = value;
   input.focus();

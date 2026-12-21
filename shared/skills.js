@@ -959,6 +959,7 @@ export const STAT_LABEL = {
   chains: v => `+${v} Lightning arcs`,
   lifeOnHit: v => `+${v} Life per Hit`,
   leechPct: v => `Hits heal you for ${v}% of their damage`,
+  quakeEcho: v => `Earthbreaker skills send an aftershock for ${v}% of the hit`,
   manaOnHit: v => `+${v} Mana per Hit`,
   block: v => `+${v}% Block`,
   frzOnHit: v => `${v}% chance to Freeze on Hit`,
