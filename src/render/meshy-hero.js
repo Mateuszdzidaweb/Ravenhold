@@ -5,9 +5,11 @@
 // of one, rescaled so the string is released when the game fires the arrow (220 ms after the event).
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { createForgeGlints } from './forge-glints.js';
 import { MODELS, gltfLoader } from './models.js';
 import { addRim } from './hero.js';
 import { dressBow, BOW_T } from './bow-look.js';
+import { ARCHER_TIER_MODELS } from '../../shared/gear-models.js';
 import { itemModel, variantOfCode, tierOfCode, hasModel, onItemModel } from './item-models.js';
 import { makeArmour } from './armour.js';
 import { fitArmourJoints } from './meshy-armour.js';
@@ -73,12 +75,7 @@ const ONESHOT_W = 40;
 
 const STRING_MAT = new THREE.LineBasicMaterial({ color: 0xcfc6b0 });
 
-const ARCHER_TIER_MODELS = {
-  helmet: { 2: 'pilot_hunter_hood' },
-  body: { 2: 'pilot_hunter_jerkin', 3: 'pilot_ranger_coat', 4: 'runebound_aegis' },
-  gloves: { 3: 'pilot_ranger_bracers' },
-  boots: { 4: 'pilot_warden_treads' },
-};
+
 
 // On/off for the archer's fitted, skinned armour pieces and for hiding his body under them. (Both were briefly off
 // while a Chrome GPU crash was traced; the cause was elsewhere: blurred ground-mask drawing in world.js.)
@@ -465,30 +462,68 @@ export function makeMeshyHero(lookId) {
   // SHEATHE_AFTER s after his last shot, skill, roll or hit he reaches back over his shoulder (the upper body only, so
   // he can keep walking) while the weapon swings in an arc from his hand onto his back, slung across it. His next shot
   // or skill swings it back into his hand in TO_HAND s, under the draw, so the arrow isn't held back. On his back it
-  // rides the upper spine. In his own frame (+Z ahead, +Y up, +X his left): a bow's string side (+X of the weapon's
-  // group, see holdWeapon) against his back and its top over his left shoulder (crossing the quiver, which runs to his right one); a
-  // crossbow's muzzle (+Y) up over the left shoulder, its top (-Z) facing out.
+  // rides the upper spine.
   const SHEATHE_AFTER = 5, TO_BACK = 0.45, TO_HAND = 0.16, TILT = 0.45;
   const backG = new THREE.Group(); backG.name = 'back'; root.add(backG);
   const sheath = { t: 1, to: 1, delay: 0, calm: SHEATHE_AFTER };   // t: 0 in the hand, 1 on the back; calm: seconds since he last fought
   const DIAG = new THREE.Vector3(Math.sin(TILT), Math.cos(TILT), 0), FWD = new THREE.Vector3(0, 0, 1);
-  const BACK_Q = {
-    bow: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(FWD, DIAG, new THREE.Vector3().crossVectors(FWD, DIAG))),
-    crossbow: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(DIAG, FWD), DIAG, FWD)),
-  };
-  const BACK_AT = { bow: new THREE.Vector3(0, -0.04, -0.21), crossbow: new THREE.Vector3(-0.04, -0.12, -0.22) };   // metres from the upper spine, his frame
-  const mA = new THREE.Matrix4(), mB = new THREE.Matrix4(), pH = new THREE.Vector3(), qH = new THREE.Quaternion(), sH = new THREE.Vector3(), pB = new THREE.Vector3(), pC = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
+  const crossbowBasis = new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(DIAG, FWD), DIAG, FWD);
+  const crossbowRotation = new THREE.Quaternion().setFromRotationMatrix(crossbowBasis);
+  const crossbowOffset = new THREE.Vector3(-0.04, -0.12, -0.22);
+  const handMatrix = new THREE.Matrix4();
+  const gripMatrix = new THREE.Matrix4();
+  const handPosition = new THREE.Vector3();
+  const handRotation = new THREE.Quaternion();
+  const handScale = new THREE.Vector3();
+  const backPosition = new THREE.Vector3();
+  const arcPeak = new THREE.Vector3();
+  const unitScale = new THREE.Vector3(1, 1, 1);
+  const quiverOffset = new THREE.Vector3(-0.09, 0.17, -0.265);
+  const slingRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.15, 0, -0.77));
+  const spineRestInverse = spine[0]?.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const slingPose = new THREE.Quaternion();
+
+  function backRotation() {
+    const upperSpine = spine[0];
+    upperSpine.getWorldPosition(backPosition);
+    root.worldToLocal(backPosition);
+    if (held.kind === 'crossbow') {
+      backPosition.add(crossbowOffset);
+      return crossbowRotation;
+    }
+
+    handMatrix.copy(root.matrixWorld).invert().multiply(upperSpine.matrixWorld);
+    gripMatrix.extractRotation(handMatrix);
+    slingPose.setFromRotationMatrix(gripMatrix).multiply(spineRestInverse);
+    backPosition.add(arcPeak.copy(quiverOffset).applyQuaternion(slingPose));
+    return slingPose.multiply(slingRotation);
+  }
+
   function placeWeapon() {
-    const g = held.g, s = sheath.t;
-    if (s <= 0) { if (g.parent !== bowG) bowG.add(g); g.position.copy(held.pos); g.quaternion.copy(held.q); g.scale.setScalar(1); return; }
-    bowG.updateWorldMatrix(true, false);   // (and the spine and his root above it)
-    mA.copy(root.matrixWorld).invert().multiply(bowG.matrixWorld).multiply(mB.compose(held.pos, held.q, ONE)).decompose(pH, qH, sH);
-    spine[0].getWorldPosition(pB); root.worldToLocal(pB).add(BACK_AT[held.kind]);
-    const k = s * s * (3 - 2 * s), u = 1 - k;
-    pC.addVectors(pH, pB).multiplyScalar(0.5); pC.y += 0.3;   // over the shoulder, not through him
-    g.position.set(0, 0, 0).addScaledVector(pH, u * u).addScaledVector(pC, 2 * u * k).addScaledVector(pB, k * k);
-    g.quaternion.slerpQuaternions(qH, BACK_Q[held.kind] || BACK_Q.bow, k); g.scale.copy(sH);
-    if (g.parent !== backG) backG.add(g);
+    const weapon = held.g;
+    const progress = sheath.t;
+    if (progress <= 0) {
+      if (weapon.parent !== bowG) bowG.add(weapon);
+      weapon.position.copy(held.pos);
+      weapon.quaternion.copy(held.q);
+      weapon.scale.setScalar(1);
+      return;
+    }
+    bowG.updateWorldMatrix(true, false);
+    gripMatrix.compose(held.pos, held.q, unitScale);
+    handMatrix.copy(root.matrixWorld).invert().multiply(bowG.matrixWorld).multiply(gripMatrix);
+    handMatrix.decompose(handPosition, handRotation, handScale);
+    const targetRotation = backRotation();
+    const blend = THREE.MathUtils.smoothstep(progress, 0, 1);
+    const remaining = 1 - blend;
+    arcPeak.addVectors(handPosition, backPosition).multiplyScalar(0.5);
+    arcPeak.y += 0.3;
+    weapon.position.copy(handPosition).multiplyScalar(remaining * remaining);
+    weapon.position.addScaledVector(arcPeak, 2 * remaining * blend);
+    weapon.position.addScaledVector(backPosition, blend * blend);
+    weapon.quaternion.slerpQuaternions(handRotation, targetRotation, blend);
+    weapon.scale.copy(handScale);
+    if (weapon.parent !== backG) backG.add(weapon);
   }
   function sheatheTick(dt) {
     if (sheath.keep) return;   // the character window's figure: always in hand (api.holdOut)
@@ -520,7 +555,9 @@ export function makeMeshyHero(lookId) {
     pos.setXYZ(0, vA.x, vA.y, vA.z); pos.setXYZ(1, vH.x, vH.y, vH.z); pos.setXYZ(2, vB.x, vB.y, vB.z); pos.needsUpdate = true;
   }
 
+  const glints = createForgeGlints(root, bone);
   const api = {
+    setGlints: glints.setLevels,
     bowPos: new THREE.Vector3(), bowFx: null,   // a Legendary bow's particles: where and what colour (src/main.js)
     root, body, mats, muzzle, state, weapon: null, shield: false, skinned: true, meshy: true, onStep: null,
     swing() { return bowShot(0.5); },
@@ -645,6 +682,7 @@ export function makeMeshyHero(lookId) {
       if (held && !state.dead) { sheatheTick(dt); if (sheath.t < 1) holdWeapon(); }
       if (held) placeWeapon();
       if (bowString) updateString(dt);
+      glints.update(dt, state.dead, held?.g, null);
       tickWard(dt);
     },
   };

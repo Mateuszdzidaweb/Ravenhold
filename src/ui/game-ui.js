@@ -1,6 +1,6 @@
 // In-game interface: character/inventory, vendors, active skill tree, passive tree, hotbar, tooltips, drag & drop.
 // The UI never changes game state itself — every action is a request to the server.
-import { armourCode, beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats, STONES, STONE_STACK, isStack, stoneFits, randomAffixes, STASH_SIZE, STASH_TABS, STASH_TAB_COST, canStash, affixTier, TIER_COL, RES_CAP } from '../../shared/items.js';
+import { armourCode, forgeGlints, beltCap, POTION_TIERS, genPotion, potionTier, MATS, canSalvage, salvageYield, forgeMats, STONES, STONE_STACK, isStack, stoneFits, randomAffixes, STASH_SIZE, STASH_TABS, STASH_TAB_COST, canStash, affixTier, TIER_COL, RES_CAP } from '../../shared/items.js';
 import { BOUNTY, contractText } from '../../shared/bounty.js';
 import { SLOTS, RARITY, BASES, POTIONS, isJewel, itemLines, canEquip, sellPrice, buyPrice, FORGE, upOf, forgeChance, forgeCost, canForge, itemName, forged, SETS, setCounts, LEGENDARIES, AFFIXES, itemQuality, qualityTier, canReroll, rerollCost, openAffixSlots } from '../../shared/items.js';
 import { ATTR, armourDR, REGIONS, ALL_REGIONS, TREE_W, TREE_H, MEDALLION, ATTR_PICK, routeTo, canRefund, refundCost, nodeStats, CLASSES, ACTIVE, STAMINA, maxRank, rankReq, rankPower, rankName, POINT_RANKS, M_RANK, P_RANK, skillMult, skillRadius, PASSIVES, canAllocate, STAT_LABEL, ELEMENTS, PATHS, PATH_LEVELS, canPickPath, pathsWaiting, MASTERY, MASTERY_PICKS, WAYS, pathEls, pathName, ROOT_SKILL, CAPSTONE_PICKS, respecCost, hasTreePicks } from '../../shared/skills.js';
@@ -783,7 +783,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     const armour = ['helmet', 'body', 'gloves', 'boots'].map(slot => armourCode(me.equip[slot]));
     preview.setEquip(
       weapon?.base, offhand?.base === 'shield', armour, armourCode(weapon), armourCode(offhand),
-      weapon?.leg || weapon?.set || null
+      weapon?.leg || weapon?.set || null, forgeGlints(me.equip)
     );
     preview.start();
   }

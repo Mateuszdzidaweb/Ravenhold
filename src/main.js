@@ -836,7 +836,12 @@ function onSnap(s) {
       if (d.hp > 0) v.deathAt = null;
       else v.deathAt ??= performance.now();
     }
-    if (d.k === 'player' && v.c.setGear) { v.c.setGear(d.wp, d.sh, d.wq, d.sq, d.wl); v.c.setArmour?.(d.ar); v.c.setStyle?.(d.wp === 'sword2' || d.wp === 'hammer' ? 'melee2' : 'melee1'); }
+    if (d.k === 'player' && v.c.setGear) {
+      v.c.setGear(d.wp, d.sh, d.wq, d.sq, d.wl);
+      v.c.setArmour?.(d.ar);
+      v.c.setGlints?.(d.glints);
+      v.c.setStyle?.(d.wp === 'sword2' || d.wp === 'hammer' ? 'melee2' : 'melee1');
+    }
     if (d.id === myId && enteringWorld()) trackEntryGear(v);
   }
   // (a far player's dot comes 4 times a second: it's kept between them)

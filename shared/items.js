@@ -1,6 +1,6 @@
 // Items: bases, rarity, affixes, level requirements, prices, loot rolls.
 // Shared by server (authoritative generation) and client (tooltips, icons).
-import { lookOf } from './looks.js';
+import { RUNEBOUND, lookOf, runeboundTier } from './looks.js';
 import { isLocked } from './item-lock.js';
 import POOLS from './maps/affixes.json' with { type: 'json' };
 
@@ -172,6 +172,16 @@ export const UNIQUE_BONUS = { 'of the Watch': 'armor', 'of Saint Aldo': 'regen',
 // The Ouroboros, the Legendary ring (19 Nov 2026): every `mana` you spend on skills wakes the serpent for `dur` s, in which
 // skills cost nothing and Life and Mana per Hit count `perHit` times (Sim.fire, Sim.damage; shown as the 'ouro' buff)
 export const OURO = { mana: 150, dur: 4, perHit: 2 };
+const runeboundAffixes = {
+  a_helmet: { crit: [2, 4], mana: [8, 14] },
+  a_body: { armor: [8, 14], life: [12, 20] },
+  a_gloves: { asPct: [4, 7], dex: [2, 4] },
+  a_boots: { msPct: [4, 7], stamina: [6, 10] },
+  bow: { dmgPct: [8, 14], critMulti: [8, 15] },
+};
+const runeboundEntries = Object.entries(RUNEBOUND);
+const runeboundLevel = 15;
+
 export const LEGENDARIES = {
   emberheart: { name: 'Emberheart', base: 'bow', desc: 'Every 4th arrow explodes in fire: 60% of its damage to enemies within 2.5 m, setting them alight.', fixed: { fireDmg: [20, 30], ignDur: [20, 30] } },
   sorrowmaker: { name: 'Sorrowmaker', base: 'crossbow', desc: 'Critical hits call lightning down on the target: 60% of the hit to every enemy within 2.5 m.', fixed: { lightDmg: [20, 30], crit: [3, 5] } },
@@ -192,12 +202,23 @@ export const LEGENDARIES = {
   // the ring's (19 Nov 2026, the user: "add a legendary ring"): for both classes, built on Life and Mana per Hit
   ouroboros: { name: 'The Ouroboros', base: 'ring', desc: `Every ${OURO.mana} mana you spend on skills wakes the serpent: for ${OURO.dur} s your skills cost no mana, and your Life and Mana per Hit are doubled.`, fixed: { lifeOnHit: [2, 4], manaOnHit: [2, 3] } },
   saintsruin: { name: "Saint's Ruin", base: 'shield', desc: 'Blocking a hit sends out a holy shock: your weapon damage to every enemy within 3 m. At most once a second.', fixed: { block: [5, 9], armor: [10, 16] } },
+  ...Object.fromEntries(runeboundEntries.map(([base, piece]) => [piece.appearance, {
+    base, name: piece.name, appearance: piece.appearance, set: 'runebound', minLevel: runeboundLevel,
+    desc: 'Part of the Runebound set. Wear matching pieces to awaken its runes.',
+    fixed: runeboundAffixes[base],
+  }])),
 };
 export const LEGEND = Object.values(LEGENDARIES).map(L => L.name);
 
 // ---- Sets (14 Nov 2026): matching pieces that grant more the more of them you wear (Sim and computeStats read the bonuses).
-// A set piece is a Unique with a fixed name; it drops instead of a Unique of its base, now and then, for its class.
 export const SETS = {
+  runebound: {
+    name: 'Runebound', cls: 'archer', rarity: 3, minLevel: runeboundLevel, color: '#82e5f6',
+    pieces: Object.fromEntries(runeboundEntries.map(([base, piece]) => [BASES[base].slot, piece.name])),
+    base: Object.fromEntries(runeboundEntries.map(([base]) => [BASES[base].slot, base])),
+    bonus: { 2: { dex: 5 }, 4: { asPct: 10 }, 5: { crit: 5, critMulti: 20 } },
+    text: { 2: '+5 Dexterity', 4: '+10% Attack Speed', 5: '+5% Critical Chance and +20% Critical Multiplier' },
+  },
   hunter: {
     name: "The Huntsman's Garb", cls: 'archer', color: '#6fd36f',
     pieces: { helmet: "Huntsman's Hood", body: "Huntsman's Jerkin", gloves: "Huntsman's Grips", boots: "Huntsman's Treads", weapon: "Huntsman's Longbow", amulet: "Huntsman's Fang" },
@@ -217,7 +238,9 @@ export const SETS = {
 };
 export const SET_CHANCE = 0.3;   // a Unique of a set's base, found by (or for) its class, is a piece of that set this often: each set its own chance (17 Nov 2026)
 // the sets a Unique of this base could belong to, for this class (two share the archer's armour and necklace since 17 Nov 2026)
-const setsOf = (base, cls) => Object.entries(SETS).filter(([, S]) => cls === S.cls && Object.entries(S.pieces).some(([sl]) => (S.base?.[sl] || sl) === base));
+const setsOf = (base, cls) => Object.entries(SETS).filter(([, set]) =>
+  (set.rarity ?? 2) === 2 && cls === set.cls &&
+  Object.keys(set.pieces).some(slot => (set.base?.[slot] || slot) === base));
 // how many pieces of each set someone wears: { hunter: 4 }
 export function setCounts(equip) { const n = {}; for (const sl of SLOTS) { const it = equip?.[sl]; if (it?.set) n[it.set] = (n[it.set] || 0) + 1; } return n; }
 
@@ -272,10 +295,14 @@ export function genItem(ilvl, { rarity, mf = 0, cls, base, leg: want } = {}) {
   }
   let rar = rarity ?? rollRarity(mf), legId = null, leg = null, setPiece = null;
   // a Legendary is one of the hand-made ones: of the base asked for, or one for this class (or for no class) when free to choose
-  if (want && LEGENDARIES[want]) {   // one Legendary in particular (a boss's own)
+  if (want && LEGENDARIES[want] && ilvl >= (LEGENDARIES[want].minLevel ?? 1)) {
     rar = 3; legId = want; leg = LEGENDARIES[want]; base = leg.bases ? (cls === 'warrior' ? leg.bases[0] : leg.bases[leg.bases.length - 1]) : leg.base;
   } else if (rar === 3) {
-    const fits = Object.entries(LEGENDARIES).filter(([, L]) => !L.boss && (forced ? (L.bases || [L.base]).includes(base) : L.bases || !BASES[L.base].cls || !cls || BASES[L.base].cls === cls));
+    const fits = Object.entries(LEGENDARIES).filter(([, entry]) => {
+      if (entry.boss || ilvl < (entry.minLevel ?? 1)) return false;
+      if (forced) return (entry.bases || [entry.base]).includes(base);
+      return entry.bases || !BASES[entry.base].cls || !cls || BASES[entry.base].cls === cls;
+    });
     if (fits.length) { [legId, leg] = pick(fits); base = forced ? base : leg.bases ? (cls === 'archer' ? leg.bases[1] : cls === 'warrior' ? leg.bases[0] : pick(leg.bases)) : leg.base; }
   }
   // a Unique may be a set piece of its base, for its set's class
@@ -292,7 +319,13 @@ export function genItem(ilvl, { rarity, mf = 0, cls, base, leg: want } = {}) {
   if (rar === 1) name = pick(RARE_A) + ' ' + pick(RARE_B);
   if (rar === 2 && setPiece) { const [id, S] = setPiece; name = S.pieces[B.slot]; extra = { set: id, cls: S.cls }; }
   else if (rar === 2) { const suf = pick(UNIQUE_OF), k = UNIQUE_BONUS[suf]; name = B.names[tier] + ' ' + suf; if (k && AFFIXES[k].on.includes(base)) mods[k] = (mods[k] || 0) + roll(k, AFFIXES[k].r, 0.8); }   // its name's bonus (a belt keeps to its own three)
-  if (leg) { name = leg.name; extra = { leg: legId, ...(leg.bases ? { cls: 'any' } : {}) }; }   // the both-class ones stay wearable by either
+  if (leg) {
+    name = leg.name;
+    extra = { leg: legId };
+    if (leg.bases) extra.cls = 'any';
+    if (leg.set) extra.set = leg.set;
+    if (leg.appearance) extra.appearance = leg.appearance;
+  }
   else if (rar === 3) name = B.names[tier] + ' of Legend';   // a base no hand-made Legendary uses (only when the base is forced)
   for (const k in mods) st[k] = (st[k] || 0) + mods[k];
   const value = Math.round(10 * Math.pow(ilvl, 1.3) * RR.value);
@@ -459,6 +492,20 @@ export const BASE_BOOST = 1.15, WEAPON_BOOST = 1.05;
 export const WEAPON_DMG = 1.1 * WEAPON_BOOST;
 export const FORGE = { max: 9, chance: [95, 90, 82, 74, 65, 55, 45, 35, 25], dmg: 0.07, armor: 0.09, aff: 0.05, gold: 1.5 };
 export const upOf = it => Math.max(0, Math.min(FORGE.max, (it && it.up) | 0));
+
+export function forgeGlints(equip) {
+  let code = 0;
+  for (let index = 0; index < SLOTS.length; index++) {
+    const intensity = Math.max(0, upOf(equip[SLOTS[index]]) - 6);
+    code |= intensity << (2 * index);
+  }
+  return code;
+}
+
+export function slotGlints(code, slot) {
+  return (code >> (2 * SLOTS.indexOf(slot))) & 3;
+}
+
 export const forgeChance = it => FORGE.chance[upOf(it)] ?? 0;   // % to reach the next level
 // gold for the next forging: half as much again since 19 Nov 2026 (FORGE.gold; the user: upgrades should cost more)
 export const forgeCost = it => Math.round((12 + it.lvl * 5) * (1 + (RARITY[it.rarity].value - 1) * 0.12) * Math.pow(1.55, upOf(it)) * FORGE.gold);
@@ -512,9 +559,7 @@ export const canEquip = (it, cls, level) => it && !isStack(it) && (it.cls === 'a
 export function armourCode(item) {
   if (!item) return 0;
   const shown = lookOf(item);
-  const tier = shown.base === 'a_body' && shown.appearance === 'runebound_aegis'
-    ? 4
-    : Math.min(4, Math.floor((shown.lvl - 1) / 4));
+  const tier = runeboundTier(shown.base, shown.appearance) ?? Math.min(4, Math.floor((shown.lvl - 1) / 4));
   return tier * 4 + shown.rarity + 1;
 }
 

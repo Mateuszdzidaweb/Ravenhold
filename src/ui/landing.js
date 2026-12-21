@@ -7,7 +7,7 @@
 import { screenFit } from './ui-scale.js';
 import { startJourney, finishJourney } from './journey.js';
 import { CLASSES } from '../../shared/skills.js';
-import { armourCode } from '../../shared/items.js';
+import { armourCode, forgeGlints } from '../../shared/items.js';
 import { createPreview } from '../render/preview.js';
 
 const CHARS_KEY = 'rh-chars', SESSION_KEY = 'rh-session';
@@ -278,7 +278,13 @@ export function createLanding({ root, lookColors, lookNames, lookId, themes, the
     const key = (ready() ? 'r:' : 'w:') + (c ? c.id + ':' + (d?.savedAt || 0) : 'draft:' + draft.cls + draft.look);
     if (key !== previewKey) { const wasReady = previewKey?.startsWith('r:'); previewKey = key;
       preview.setLook(lookId(c ? c.cls : draft.cls, c ? c.look | 0 : draft.look), !wasReady && ready());
-      const eq = d?.equip || {}; preview.setEquip(eq.weapon?.base || (c ? (c.cls === 'archer' ? 'bow' : 'sword1') : (draft.cls === 'archer' ? 'bow' : 'sword1')), eq.offhand?.base === 'shield' || (!d && (c ? c.cls : draft.cls) === 'warrior'), ['helmet', 'body', 'gloves', 'boots'].map(k => armourCode(eq[k])), armourCode(eq.weapon), armourCode(eq.offhand)); }
+      const eq = d?.equip || {};
+      const heroClass = c ? c.cls : draft.cls;
+      const weapon = eq.weapon?.base || (heroClass === 'archer' ? 'bow' : 'sword1');
+      const shield = eq.offhand?.base === 'shield' || (!d && heroClass === 'warrior');
+      const armour = ['helmet', 'body', 'gloves', 'boots'].map(slot => armourCode(eq[slot]));
+      preview.setEquip(weapon, shield, armour, armourCode(eq.weapon), armourCode(eq.offhand), null, forgeGlints(eq));
+    }
     preview.setPixelRatio(previewDensity());
     if (!c) preview.start();
     return preview.el;

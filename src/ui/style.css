@@ -955,7 +955,21 @@ body.help-open .world-dark .help, .world-dark body.help-open .help { display: bl
 @media (max-width: 600px) { #dgload .ls-sub { font-size: 17px; } #dgload .ls-facts { font-size: 14px; } #dgload .ls-orn span { width: 60px; } }
 
 /* the forge (a tab at Oswin the Smith) */
-.it u.up { position: absolute; left: 2px; top: 0; font: 700 11px 'Alegreya Sans', sans-serif; text-decoration: none; color: #ffd27a; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+.it u.up {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  padding: 0 3px 1px;
+  border: 1px solid #c89543;
+  border-radius: 3px 3px 6px 3px;
+  background: linear-gradient(#392814, #130e09);
+  box-shadow: 0 1px 3px #000c;
+  color: #ffe397;
+  font: 800 14px/1 'Alegreya Sans', sans-serif;
+  text-decoration: none;
+  text-shadow: 0 1px 1px #000;
+  pointer-events: none;
+}
 .vtabs { display: flex; gap: 6px; margin-bottom: 10px; } .vtabs button { flex: 1; padding: 6px 0; background: #14100c; border: 1px solid #3e3326; color: #b8a888; font: 600 14px 'Cinzel', serif; cursor: pointer; }
 .vtabs button.sel { background: #2a2016; border-color: #a88a52; color: #f0e2bc; }
 .forge { display: flex; gap: 16px; align-items: flex-start; }

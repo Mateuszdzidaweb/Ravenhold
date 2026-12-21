@@ -10,7 +10,7 @@ import { fightInReach, pursue } from './sim/enemy-tactics.js';
 import { lookOf } from './looks.js';
 import { LooksPart } from './sim/looks.js';
 import { DUNGEONS, baseZone, dungeonOf } from './dungeon.js';
-import { MATS, STONES, armourCode, beltCap, itemName } from './items.js';
+import { MATS, STONES, armourCode, beltCap, forgeGlints, itemName } from './items.js';
 import { cellCenter, findPath, nearestFree, toCell, walkable } from './path.js';
 import { QUESTS, QUEST_NPCS, questState, stepOf, hasHome } from './quests.js';
 import { RIFT } from './rift.js';
@@ -435,6 +435,8 @@ export class Sim {
       if (e.kind !== 'player' && e.kind !== 'escort' && (e.dg || e.aggro)) o.ag = 1;   // hostile: in a dungeon, or fighting someone (main-map creatures are passive until attacked)
       if (e.aggro && e.kind !== 'player' && e.kind !== 'escort') o.fg = 1;   // fighting someone right now: the only creatures a skill picks by itself (auto-target, 18 Nov 2026)
       if (e.kind === 'player') {
+        const glints = forgeGlints(e.equip);
+        if (glints) o.glints = glints;
         Object.assign(o, { lk: e.look, cls: e.cls, xp: e.xp, xpn: xpNeed(e.level), mp: Math.floor(e.mp), mmp: e.maxMp, tg: e.target, dt: +e.deadT.toFixed(1), pvp: e.pvp,
           wp: e.S.weapon, sh: e.S.shield, wq: armourCode(e.equip.weapon), wl: weaponLook(e.equip.weapon), sq: armourCode(e.equip.offhand), ar: ARMOUR_SLOTS.map(slot => armourCode(e.equip[slot])), bf: e.buffs.map(b => b.s), lp: e.leap ? +(e.leap.t / e.leap.dur).toFixed(2) : undefined,
           cd: { p: 0, h: +e.potCd.toFixed(2) } });

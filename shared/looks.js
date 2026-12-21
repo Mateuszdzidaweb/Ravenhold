@@ -8,6 +8,19 @@ import { isLocked } from './item-lock.js';
 
 export const GLAMOURER_ID = 'glamourer';
 
+export const RUNEBOUND = {
+  a_helmet: { name: 'Runebound Helm', appearance: 'runebound_helmet', tier: 5 },
+  a_body: { name: 'Runebound Aegis', appearance: 'runebound_aegis', tier: 4 },
+  a_gloves: { name: 'Runebound Gauntlets', appearance: 'runebound_gloves', tier: 5 },
+  a_boots: { name: 'Runebound Treads', appearance: 'runebound_boots', tier: 5 },
+  bow: { name: 'Runebound Longbow', appearance: 'runebound_bow', tier: 5 },
+};
+
+export function runeboundTier(base, appearance) {
+  const piece = RUNEBOUND[base];
+  return appearance && piece?.appearance === appearance ? piece.tier : null;
+}
+
 // What decides how an item is drawn. `name` is only for the tooltip: where the look came from.
 const LOOK_FIELDS = ['lvl', 'rarity', 'leg', 'set', 'appearance', 'cls'];
 

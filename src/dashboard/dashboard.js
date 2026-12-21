@@ -64,8 +64,8 @@ function questList() {
 // ---------------------------------------------------------------- items
 const IS = { cls: 'all', slot: 'all', q: '' };
 function items() {
-  const slots = [['all', 'All'], ['weapon', 'Weapons'], ['offhand', 'Shields'], ['helmet', 'Helmets'], ['body', 'Body armour'], ['gloves', 'Gloves'], ['boots', 'Boots'], ['amulet', 'Necklaces'], ['ring', 'Rings']];
-  return `<div class="bar"><input id="isearch" type="search" placeholder="Search items, names, affixes…" value="${esc(IS.q)}">
+  const slots = [['all', 'All'], ['weapon', 'Weapons'], ['offhand', 'Shields'], ['helmet', 'Helmets'], ['body', 'Body armour'], ['gloves', 'Gloves'], ['boots', 'Boots'], ['amulet', 'Necklaces'], ['ring', 'Rings'], ['belt', 'Belts']];
+  return `<p><a href="/guide#gear">Browse gear models and stats →</a></p><div class="bar"><input id="isearch" type="search" placeholder="Search items, names, affixes…" value="${esc(IS.q)}">
     <div class="chips">${[['all', 'All classes'], ['archer', 'Archer'], ['warrior', 'Warrior'], ['any', 'Any class']].map(([k, l]) => `<button class="chip ${IS.cls === k ? 'on' : ''}" data-ic="${k}">${l}</button>`).join('')}</div>
     <div class="chips">${slots.map(([k, l]) => `<button class="chip ${IS.slot === k ? 'on' : ''}" data-is="${k}">${l}</button>`).join('')}</div></div>
     <div id="ilist">${itemList()}</div>

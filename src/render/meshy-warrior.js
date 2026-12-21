@@ -5,6 +5,7 @@
 // shared Blender sets fitted to his skeleton (meshy-armour.js), his weapons the item models (item-models.js).
 // Clip pieces: [clip, from s, to s] (the clips are long; each move plays a trimmed piece, rescaled to the game's timing)
 import * as THREE from 'three';
+import { createForgeGlints } from './forge-glints.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MODELS, gltfLoader } from './models.js';
 import { addRim } from './hero.js';
@@ -303,7 +304,9 @@ export function makeMeshyWarrior(lookId) {
     held.g.quaternion.copy(held.q).slerp(qT, w);
   }
 
+  const glints = createForgeGlints(root, bone);
   const api = {
+    setGlints: glints.setLevels,
     root, body, mats, state, weapon: null, shield: false, skinned: true, meshy: true, onStep: null, bowFx: null, bowPos: new THREE.Vector3(),
     swing() { return swing(); },
     play(name, dur) {
@@ -424,6 +427,7 @@ export function makeMeshyWarrior(lookId) {
           b.parent.getWorldQuaternion(qP); b.quaternion.copy(qP.invert().multiply(qT.multiply(qB))); } }
       if (!state.dead) api.townCast?.pose();
       if (headBone) headBone.scale.setScalar(HEAD_SCALE);
+      glints.update(dt, state.dead, held?.g, offG.children[0]);
     },
   };
   const fit = fitArmourJoints(root, body);

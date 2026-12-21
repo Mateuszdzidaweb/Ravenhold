@@ -2,7 +2,7 @@
 //   bows, and the armour and necklaces an archer carries: the painted archer set, one picture per rarity
 //   weapons and shields: a render of the Blender model, one per look (crude / forged / ornate by tier)
 //   armour otherwise: a render per tier
-import { lookOf } from './looks.js';
+import { lookOf, runeboundTier } from './looks.js';
 
 export const MODEL_BASES = ['sword1', 'sword2', 'hammer', 'bow', 'crossbow', 'shield'];
 // one Meshy look for every tier of a base (28 Nov 2026, the warrior's gear in Dark fantasy): base → the icon's id under
@@ -15,7 +15,7 @@ const VARIANT_BY_TIER = [0, 1, 1, 2, 2];
 export const tierOf = lvl => Math.min(4, Math.floor(((lvl || 1) - 1) / 4));
 export const variantOf = lvl => VARIANT_BY_TIER[tierOf(lvl)];
 export const variantOfCode = code => (code ? VARIANT_BY_TIER[Math.min(4, Math.floor((code - 1) / 4))] : 0); // code = tier*4 + rarity + 1
-export const tierOfCode = code => (code ? Math.min(4, Math.floor((code - 1) / 4)) : 0);
+export const tierOfCode = code => (code ? Math.min(5, Math.floor((code - 1) / 4)) : 0);
 export const hasModel = base => MODEL_BASES.includes(base);
 const slotOf = base => base?.startsWith('a_') ? base.slice(2) : base;   // the archer's leather bases are a_<slot>
 export const archerIconUrl = (base, rarity = 0) => `/models/items/icons/archer/${slotOf(base)}_r${Math.max(0, Math.min(3, rarity | 0))}.png`;
@@ -35,7 +35,8 @@ export function itemPictureUrl(item, viewerCls) {
 }
 export const itemIconUrl = (base, lvl, rarity = 0, cls, it = {}) => {
   if (it.leg && LEGEND_ART.has(it.leg)) return legendIconUrl(it.leg);
-  if (base === 'a_body' && (it.appearance === 'runebound_aegis' || tierOf(lvl) === 4)) {
+  if (runeboundTier(base, it.appearance)) return `/models/items/icons/archer/${it.appearance}.png`;
+  if (base === 'a_body' && tierOf(lvl) === 4) {
     return '/models/items/icons/archer/runebound_aegis.png';
   }
   if (base === 'bow' || base?.startsWith('a_')) return archerIconUrl(base, rarity);

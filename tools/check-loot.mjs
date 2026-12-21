@@ -1,12 +1,26 @@
 // npm run check:loot — what creatures drop (shared/items.js rollLoot): the gear rate from ordinary and elite kills at levels 5
 // and 20, the dry-streak rule (DRY: a piece within 20 kills, 26 Nov 2026), the kill path keeping the killer's dry count
 // (combat.js) and a save keeping it (players.js). Prints a line per check and fails if any is wrong.
+import { existsSync } from 'node:fs';
+import { gearEntries, gearModel } from '../shared/gear-guide.js';
+import { computeStats } from '../shared/skills.js';
+import { BASES, LEGENDARIES, SETS } from '../shared/items.js';
 import { Sim } from '../shared/sim.js';
-import { itemIconUrl } from '../shared/item-icons.js';
-import { DRY, armourCode, canEquip, genItem, isGear, rollLoot } from '../shared/items.js';
+import { itemIconUrl, tierOfCode } from '../shared/item-icons.js';
+import { RUNEBOUND } from '../shared/looks.js';
+import { DRY, forgeGlints, slotGlints, SLOTS, armourCode, canEquip, genItem, isGear, rollLoot } from '../shared/items.js';
 
 let bad = 0;
 const ok = (c, what, more = '') => { console.log(`${c ? 'ok  ' : 'FAIL'} ${what}${more ? '  (' + more + ')' : ''}`); if (!c) bad++; };
+
+const upgraded = { weapon: { up: 9 }, gloves: { up: 7 }, boots: { up: 8 }, body: { up: 6 } };
+const glints = forgeGlints(upgraded);
+ok(forgeGlints({}) === 0 && forgeGlints({ body: { up: 6 } }) === 0, 'no glints below +7');
+for (const slot of SLOTS) {
+  const expected = Math.max(0, (upgraded[slot]?.up || 0) - 6);
+  ok(slotGlints(glints, slot) === expected, slot + ' sparkles independently');
+  ok(slotGlints(forgeGlints({ [slot]: { up: 9 } }), slot) === 3, slot + ' reaches maximum sparkle at +9');
+}
 
 const jerkin = genItem(10, { base: 'a_body', rarity: 0 });
 const aegis = { ...jerkin, appearance: 'runebound_aegis' };
@@ -18,6 +32,43 @@ const aegisIcon = '/models/items/icons/archer/runebound_aegis.png';
 ok(picture(aegis) === aegisIcon && picture({ ...jerkin, lvl: 17 }) === aegisIcon, 'both Runebound looks share the icon');
 ok(picture(jerkin) !== aegisIcon && picture({ ...aegis, base: 'body' }) !== aegisIcon, 'other armour keeps its art');
 ok(picture({ ...aegis, leg: 'emberheart' }) === '/models/items/icons/legend/emberheart.png', 'legend art takes priority');
+
+const archer = { cls: 'archer', level: 15, equip: {} };
+const stages = [];
+for (const [base, piece] of Object.entries(RUNEBOUND)) {
+  const gear = genItem(15, { leg: piece.appearance, cls: 'archer' });
+  ok(gear.base === base && gear.set === 'runebound' && gear.rarity === 3, piece.name + ' drops as a Legendary');
+  ok(canEquip(gear, 'archer', 15) && !canEquip(gear, 'archer', 14) && !canEquip(gear, 'warrior', 15),
+    piece.name + ' requires a level 15 Archer');
+  ok(tierOfCode(armourCode(gear)) === piece.tier && picture(gear).endsWith('/' + piece.appearance + '.png'),
+    piece.name + ' model and icon');
+  ok(genItem(14, { base, leg: piece.appearance, rarity: 3 }).set !== 'runebound', 'no early ' + piece.name);
+  ok(genItem(15, { base, rarity: 2, cls: 'archer' }).set !== 'runebound', 'no Unique ' + piece.name);
+  archer.equip[gear.slot] = { ...gear, mods: {} };
+  stages.push(computeStats(archer));
+}
+ok(stages[1].dex === stages[0].dex + 5, 'Runebound pair grants Dexterity');
+ok(stages[3].asBonus === stages[2].asBonus + 10, 'four Runebound pieces grant Attack Speed');
+ok(stages[4].crit === stages[3].crit + 5 && stages[4].critMulti === stages[3].critMulti + 20,
+  'full Runebound grants both critical bonuses');
+
+const entries = gearEntries();
+const names = new Set(entries.map(item => item.name));
+ok(Object.values(BASES).every(type => type.names.every(name => names.has(name))), 'guide covers all base tiers');
+ok(Object.values(LEGENDARIES).every(item => names.has(item.name)), 'guide covers all Legendaries');
+ok(Object.values(SETS).every(set => Object.values(set.pieces).every(name => names.has(name))), 'guide covers all sets');
+const models = new Set();
+for (const level of [1, 5, 9, 13, 17]) {
+  for (const rarity of [0, 1, 2]) {
+    for (const item of gearEntries(level, rarity)) {
+      const model = gearModel(item);
+      if (model.status === 'shared' || model.status === 'dedicated') models.add(model.id);
+    }
+  }
+}
+for (const model of models) {
+  ok(existsSync(new URL('../public/models/' + model + '.glb', import.meta.url)), 'gear model exists: ' + model);
+}
 
 const gearIn = drops => drops.filter(d => isGear(d.item)).length, FLOOR = DRY.from + Math.round(1 / DRY.step);
 // N kills of one kind by a player of level plvl, the dry count fed back as combat.js does
