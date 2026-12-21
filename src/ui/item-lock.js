@@ -19,7 +19,8 @@ export function lockMenuButton(item) {
   return `<button data-a="lock">${PADLOCK}${isLocked(item) ? 'Unlock' : 'Lock (can\'t be sold or salvaged)'}</button>`;
 }
 
-// `place`: where the item is, as the bag's moves name it ({c:'inv', i} or, worn, {c:'eq', i: slot}).
+// `place`: where the item is, as the bag's moves name it ({c:'inv', i}; worn, {c:'eq', i: slot};
+// in the stash, {c:'st', t: tab, i}).
 export function lockMessage(item, place) {
   return { t: 'inv', op: 'lock', a: place, uid: item.uid, on: !isLocked(item) };
 }

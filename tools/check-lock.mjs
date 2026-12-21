@@ -3,7 +3,7 @@
 import { genItem, genPotion } from '../shared/items.js';
 import { isLocked } from '../shared/item-lock.js';
 import { Sim } from '../shared/sim.js';
-import { VENDORS } from '../shared/world.js';
+import { STASH, VENDORS } from '../shared/world.js';
 
 let failedCount = 0;
 
@@ -120,6 +120,28 @@ const lock = (sim, player, i, on = true) =>
   check(player.equip.body === item && !isLocked(item), 'a worn item can be unlocked without taking it off');
   send(sim, { t: 'inv', op: 'lock', a: { c: 'eq', i: 'body' }, uid: item.uid, on: true });
   check(isLocked(item), 'and locked again');
+}
+
+// the stash: an item there can be locked and unlocked where it lies, at the chest only
+{
+  const { sim, player } = newWorld();
+  sim.attachStash(player, 'g:lock-check', null);
+  const stash = sim.stashOf(player);
+  const item = genItem(8, { base: 'a_body', rarity: 2 });
+  stash.tabs[0][4] = item;
+  const where = { c: 'st', t: 0, i: 4 };
+  standAt(player, 'smith');
+  send(sim, { t: 'inv', op: 'lock', a: where, uid: item.uid, on: true });
+  check(!isLocked(item), 'a stash item can\'t be locked away from the stash');
+  player.zone = STASH.zone;
+  send(sim, { t: 'inv', op: 'lock', a: where, uid: item.uid, on: true });
+  check(isLocked(item), 'a stash item can be locked at the stash');
+  send(sim, { t: 'inv', op: 'withdraw', tab: 0, i: 4 });
+  check(player.inv.includes(item) && isLocked(item), 'it stays locked when taken to the bag');
+  send(sim, { t: 'inv', op: 'deposit', i: player.inv.indexOf(item), tab: 0 });
+  const back = stash.tabs[0].indexOf(item);
+  send(sim, { t: 'inv', op: 'lock', a: { c: 'st', t: 0, i: back }, uid: item.uid, on: false });
+  check(back >= 0 && !isLocked(item), 'and can be unlocked in the stash again');
 }
 
 console.log(failedCount ? `\n${failedCount} check(s) failed` : '\nall lock checks passed');

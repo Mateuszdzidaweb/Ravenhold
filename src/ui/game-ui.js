@@ -436,6 +436,20 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     };
     placeMenu(e);
   }
+  // An item in the stash: take it to the bag, or put the padlock on or off where it lies.
+  function stashMenu(it, e, from) {
+    imenu.innerHTML = `<button data-a="take">${ui(MI.up)}Take to your bag</button>` + lockMenuButton(it);
+    imenu.querySelector('[data-a=take]').onclick = () => {
+      closeMenu();
+      send({ t: 'inv', op: 'withdraw', tab: from.t, i: from.i });
+    };
+    const lockButton = imenu.querySelector('[data-a=lock]');
+    if (lockButton) lockButton.onclick = () => {
+      closeMenu();
+      send(lockMessage(it, from));
+    };
+    placeMenu(e);
+  }
   addEventListener('pointerdown', e => { if (imenu.contains(e.target)) return; closeMenu(); unpin(); }, true);
 
   // Using a crafting stone by clicking (18 Nov 2026, Dark fantasy): click the stone in the bag, choose "Use on an item",
@@ -792,7 +806,8 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       : !AUTO_CMP && from.c === 'inv' && it.slot === 'book' ? ev => { hideTip(); bookMenu(it, ev, from); }
       : !AUTO_CMP && from.c === 'inv' && it.slot === 'stone' ? ev => { hideTip(); stoneMenu(it, ev, from); }
       : !AUTO_CMP && from.c === 'inv' && !isStack(it) ? ev => { hideTip(); itemMenu(it, mode, d, ev, null, from); }
-      : !AUTO_CMP && from.c === 'eq' ? ev => { hideTip(); wornMenu(it, ev, from); } : null;
+      : !AUTO_CMP && from.c === 'eq' ? ev => { hideTip(); wornMenu(it, ev, from); }
+      : !AUTO_CMP && from.c === 'st' && !isStack(it) ? ev => { hideTip(); stashMenu(it, ev, from); } : null;
     d.addEventListener('pointerdown', e => { if (e.button === 0) startDrag(e, { from, item: it, onClick }, cellHtml(it)); });
     d.addEventListener('contextmenu', e => { e.preventDefault(); closeMenu(); unpin(); hideTip();
       if (S.trade && from.c === 'inv') send({ t: 'trade', op: 'put', i: from.i });   // trading: into your offer
