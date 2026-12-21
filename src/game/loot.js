@@ -155,7 +155,8 @@ function lootMesh(l) {
   if (l.qi) { const s = new THREE.Mesh(QI.sack, QI.cloth); s.scale.y = 0.8; s.position.y = 0.13; s.castShadow = true; const k = new THREE.Mesh(QI.knot, QI.cloth); k.position.y = 0.28; const b = new THREE.Mesh(QI.beam, QI.glow); b.position.y = 1.3; g.add(s, k, b); return g; }
   if (l.g) { for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(LG.coin, COIN); c.position.set((Math.random() - 0.5) * 0.25, 0.02 + i * 0.012, (Math.random() - 0.5) * 0.25); c.rotation.set(Math.random() * 0.4, 0, Math.random() * 0.4); g.add(c); } return g; }
   const m = LOOT_MAT[l.r] || LOOT_MAT[0], b = l.b?.startsWith('a_') ? l.b.slice(2) : l.b;   // leather armour (a_<slot>) lies on the ground like its slot's piece
-  const model = ARMOUR_SLOTS.includes(b) ? armourGroundModel(b, tierOf(l.lv)) : groundModel(b, variantOf(l.lv), tierOf(l.lv)); // Blender model lying on the ground, when there is one
+  const shownLevel = l.ll ?? l.lv;   // a look from the glamourer (shared/looks.js) changes the model, not the item
+  const model = ARMOUR_SLOTS.includes(b) ? armourGroundModel(b, tierOf(shownLevel)) : groundModel(b, variantOf(shownLevel), tierOf(shownLevel)); // Blender model lying on the ground, when there is one
   if (model) { model.rotation.y = [...String(l.id)].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7) % 628 / 100; g.add(model); } // loot ids are strings: hash one into a stable angle
   if (model && (b === 'bow' || b === 'crossbow') && l.r >= 1) dressBow(model, l.r, null, { crossbow: b === 'crossbow', root: model.children[0]?.children[0] });   // a rarer bow on the ground looks it too (bow-look.js; its own material copies, shared shapes)
   const add = (geo, x, y, z, rx = 0, rz = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.set(rx, 0, rz); me.castShadow = true; g.add(me); };

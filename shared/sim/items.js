@@ -5,8 +5,9 @@ import { FAM_MANY, GEMS, MAX_SOCKETS, SOCKET_STACK, TRADE, devStock, gemFam, gem
 import { ACTIVE, M_RANK, P_RANK } from '../skills.js';
 import { BOOK_STACK, bookChance, bookSkill, bookStock } from '../books.js';
 import { baseZone } from '../dungeon.js';
-import { POTION_TIERS, POTION_TIME, SLOTS, STASH_SIZE, STASH_TABS, STASH_TAB_COST, STONES, STONE_STACK, addAffix, affixRoom, affixTier, beltCap, buyPrice, canEquip, canForge, canReroll, canSalvage, canStash, canStone, forgeChance, forgeCost, forgeMats, genPotion, itemName, itemQuality, potionAmount, potionTier, raiseRarity, randomAffixes, removeAffix, rerollAffixes, rerollCost, rerollValues, salvageYield, sellPrice, upOf } from '../items.js';
+import { POTION_TIERS, POTION_TIME, SLOTS, STASH_SIZE, STASH_TABS, STASH_TAB_COST, STONES, STONE_STACK, addAffix, affixRoom, affixTier, beltCap, buyPrice, canEquip, canForge, canReroll, canSalvage, canStash, canStone, forgeChance, forgeCost, forgeMats, genPotion, itemName, itemQuality, potionAmount, potionTier, raiseRarity, randomAffixes, removeAffix, rerollAffixes, rerollCost, rerollValues, salvageYield, sellPrice, upOf, isStack } from '../items.js';
 import { walkable } from '../path.js';
+import { canLock, isLocked, lockedMessage, setLocked } from '../item-lock.js';
 import { STASH, VENDORS } from '../world.js';
 import { INV_SIZE, rnd } from './common.js';
 
@@ -79,11 +80,21 @@ export class ItemsPart {
     } else if (m.op === 'unequip') {
       const A = p.equip[m.slot]; if (!A) return; const i = p.inv.indexOf(null); if (i < 0) return;
       p.inv[i] = A; p.equip[m.slot] = null; this.recalc(p);
+    } else if (m.op === 'lock') {   // the padlock (shared/item-lock.js); the uid makes sure it's the item the player saw
+      if (!valid(m.a)) return;
+      const A = get(m.a);
+      if (!canLock(A, isStack) || A.uid !== m.uid) return;
+      setLocked(A, !!m.on);
+      touched(m.a);
+      p.dirty = true;
     } else if (m.op === 'drop') {
-      if (!valid(m.a)) return; const A = get(m.a); if (!A) return; set(m.a, null); this.recalc(p);
+      if (!valid(m.a)) return; const A = get(m.a); if (!A) return;
+      if (isLocked(A)) return deny(lockedMessage('drop'));
+      set(m.a, null); this.recalc(p);
       this.dropLoot(p.zone, p.x + rnd(-0.6, 0.6), p.z + rnd(-0.6, 0.6), { item: A, own: p.id });   // yours alone (personal loot): trade to give it
     } else if (m.op === 'sell') {
       if (!nearVendor(m.v)) return; const A = p.inv[m.i]; if (!A) return;
+      if (isLocked(A)) return deny(lockedMessage('sell'));
       if (A.slot === 'stone' || A.slot === 'socket') { this.events.push({ e: 'deny', id: p.id, msg: `${A.slot === 'stone' ? 'Stones' : 'Gem sockets'} cannot be sold` }); return; }
       p.inv[m.i] = null; p.gold += sellPrice(A); p.dirty = true; this.events.push({ e: 'gold', id: p.id, amt: sellPrice(A), why: 'sold' }); this.qEvent(p, 'sell');
     } else if (m.op === 'forge') {   // Oswin's anvil: pay, roll; success +1, failure -1 (shared/items.js FORGE)
@@ -106,6 +117,7 @@ export class ItemsPart {
       const got = { scrap: 0, gstone: 0, n: 0 };
       for (const i of idx) { const it = p.inv[i]; if (!canSalvage(it)) continue; const y = salvageYield(it);
         got.scrap += y.scrap; got.gstone += y.gstone + (Math.random() < y.chance ? 1 : 0); got.n++; p.inv[i] = null; }
+      if (!got.n && m.op === 'salvage' && isLocked(p.inv[m.i])) return deny(lockedMessage('salvage'));
       if (!got.n) return deny(m.op === 'salvage' ? 'That cannot be salvaged' : m.op === 'salvageList' ? 'Choose items to salvage' : 'No Normal or Rare items in your bag');
       p.mats.scrap += got.scrap; p.mats.gstone += got.gstone; p.dirty = true;
       this.events.push({ e: 'salvage', id: p.id, ...got }); for (let k = 0; k < got.n; k++) this.qEvent(p, 'salvage');

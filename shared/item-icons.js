@@ -2,6 +2,8 @@
 //   bows, and the armour and necklaces an archer carries: the painted archer set, one picture per rarity
 //   weapons and shields: a render of the Blender model, one per look (crude / forged / ornate by tier)
 //   armour otherwise: a render per tier
+import { lookOf } from './looks.js';
+
 export const MODEL_BASES = ['sword1', 'sword2', 'hammer', 'bow', 'crossbow', 'shield'];
 // one Meshy look for every tier of a base (28 Nov 2026, the warrior's gear in Dark fantasy): base → the icon's id under
 // /models/items/icons/ (sword1 → 'sword1_m0', helmet → 'warrior/helmet'). The client fills it in (src/render/item-models.js), so
@@ -26,6 +28,11 @@ export const legendIconUrl = id => `/models/items/icons/legend/${id}.png`;
 // item's picture until it gets one (add the id here then). The glacier bosses' four and the belt got theirs 17 Nov 2026
 export const LEGEND_ART = new Set(['emberheart', 'sorrowmaker', 'widow', 'blacktide', 'pilgrim', 'nightfall', 'wolfsbane', 'oathbreaker', 'hangman', 'saintsruin',
   'prism', 'wardenstride', 'heraldveil', 'glacierbreaker', 'remedy', 'ouroboros']);
+// An item's picture as it looks now: its own, or the look the glamourer gave it (shared/looks.js).
+export function itemPictureUrl(item, viewerCls) {
+  const shown = lookOf(item);
+  return itemIconUrl(shown.base, shown.lvl, shown.rarity, viewerCls, shown);
+}
 export const itemIconUrl = (base, lvl, rarity = 0, cls, it = {}) => {
   if (it.leg && LEGEND_ART.has(it.leg)) return legendIconUrl(it.leg);
   if (base === 'a_body' && (it.appearance === 'runebound_aegis' || tierOf(lvl) === 4)) {

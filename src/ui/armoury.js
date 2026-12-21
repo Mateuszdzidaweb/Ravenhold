@@ -3,7 +3,7 @@
 // out chosen and Rare ones do not; a click changes that. The server takes only what is chosen and still missing.
 import { ARMS, WANTED_PER_TYPE, armsHanded, armsToHand, armsTypeOf, groupHanded, isArmouryOpen,
   isWantedForArmoury } from '../../shared/armoury.js';
-import { itemIconUrl } from '../../shared/item-icons.js';
+import { itemIconUrl, itemPictureUrl } from '../../shared/item-icons.js';
 
 const GROUPS = [['weapons', 'Weapons'], ['armour', 'Armour']];
 const CHECK_MARK = '✓';
@@ -125,7 +125,7 @@ function bagHtml(player, pieces, chosen) {
 }
 
 function pieceHtml(player, item, isGiven) {
-  const icon = itemIconUrl(item.base, item.lvl, item.rarity, player.cls, item);
+  const icon = itemPictureUrl(item, player.cls);
   return `<button class="arms-cell r${Number(item.rarity)}${isGiven ? ' on' : ''}" data-uid="${escapeHtml(item.uid)}"
     aria-pressed="${isGiven}"><img src="${icon}" alt="${escapeHtml(item.name)}"></button>`;
 }

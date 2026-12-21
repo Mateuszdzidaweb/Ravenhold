@@ -15,6 +15,7 @@
 // key (`own`), never sent to anyone; the board shows the seller's name.
 import crypto from 'node:crypto';
 import { canStash } from '../shared/items.js';
+import { isLocked, lockedMessage } from '../shared/item-lock.js';
 import { VENDORS } from '../shared/world.js';
 
 export const MARKET = { reach: 4.5, mine: 10, cut: 0.05, days: 3, page: 24, minPrice: 1, maxPrice: 1e9, maxAll: 5000, per: 4, burst: 8 };
@@ -87,6 +88,7 @@ export function createMarket({ channels, db, save }) {
       if (m.op === 'list') {
         const i = m.i | 0, it = p.inv[i], price = Math.floor(+m.price);
         if (!it || it.uid !== m.uid) return view(ws);
+        if (isLocked(it)) return deny(ws, lockedMessage('sell'));
         if (!canStash(it)) return deny(ws, it.slot === 'potion' ? 'Potions can\'t be sold on the market' : 'That can\'t be sold on the market');
         if (!(price >= MARKET.minPrice && price <= MARKET.maxPrice)) return deny(ws, 'Set a price of at least 1 gold');
         if (M.list.filter(l => l.own === own).length >= MARKET.mine) return deny(ws, `You can have at most ${MARKET.mine} items on the board`);

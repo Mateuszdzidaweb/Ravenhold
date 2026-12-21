@@ -7,6 +7,8 @@
 // methods are copied onto Sim.prototype below, so `this.damage(...)` and the rest work everywhere as before.
 import { CHEST_RULES } from './chests.js';
 import { fightInReach, pursue } from './sim/enemy-tactics.js';
+import { lookOf } from './looks.js';
+import { LooksPart } from './sim/looks.js';
 import { DUNGEONS, baseZone, dungeonOf } from './dungeon.js';
 import { MATS, STONES, armourCode, beltCap, itemName } from './items.js';
 import { cellCenter, findPath, nearestFree, toCell, walkable } from './path.js';
@@ -79,6 +81,7 @@ export class Sim {
     if (m.t === 'questaccept') { const Q = own(QUESTS, m.id); if (Q && !Q.auto && questState(p, m.id) === 'offer' && nearNpc(Q.from)) this.startQuest(p, m.id); return; }
     if (m.t === 'quest') { const Q = own(QUESTS, m.id); if (Q && Q.to && questState(p, m.id) === 'ready' && nearNpc(Q.to)) this.completeQuest(p, m.id); return; }
     if (m.t === 'talk') { if (nearNpc(m.npc)) this.qEvent(p, 'talk', { npc: m.npc }); return; }
+    if (m.t === 'look') { this.transferLook(p, m); return; }
     if (m.t === 'arms') { if (nearNpc(QUESTS.armoury.to)) this.handOverArms(p, m.uids); return; }
     if (m.t === 'bounty') { this.bountyOp(p, m); return; }   // the bounty board (26 Nov 2026; shared/sim/bounty.js): take, claim, drop
     // the controls tutorial (18 Nov 2026): the client says when you held to walk, zoomed, turned the camera, opened the map or journal
@@ -433,13 +436,13 @@ export class Sim {
       if (e.aggro && e.kind !== 'player' && e.kind !== 'escort') o.fg = 1;   // fighting someone right now: the only creatures a skill picks by itself (auto-target, 18 Nov 2026)
       if (e.kind === 'player') {
         Object.assign(o, { lk: e.look, cls: e.cls, xp: e.xp, xpn: xpNeed(e.level), mp: Math.floor(e.mp), mmp: e.maxMp, tg: e.target, dt: +e.deadT.toFixed(1), pvp: e.pvp,
-          wp: e.S.weapon, sh: e.S.shield, wq: e.equip.weapon ? Math.min(4, Math.floor((e.equip.weapon.lvl - 1) / 4)) * 4 + e.equip.weapon.rarity + 1 : 0, wl: e.equip.weapon?.leg || e.equip.weapon?.set || undefined, sq: e.equip.offhand ? Math.min(4, Math.floor((e.equip.offhand.lvl - 1) / 4)) * 4 + e.equip.offhand.rarity + 1 : 0, ar: ARMOUR_SLOTS.map(slot => armourCode(e.equip[slot])), bf: e.buffs.map(b => b.s), lp: e.leap ? +(e.leap.t / e.leap.dur).toFixed(2) : undefined,
+          wp: e.S.weapon, sh: e.S.shield, wq: armourCode(e.equip.weapon), wl: weaponLook(e.equip.weapon), sq: armourCode(e.equip.offhand), ar: ARMOUR_SLOTS.map(slot => armourCode(e.equip[slot])), bf: e.buffs.map(b => b.s), lp: e.leap ? +(e.leap.t / e.leap.dur).toFixed(2) : undefined,
           cd: { p: 0, h: +e.potCd.toFixed(2) } });
       }
       ents.push(o);
     }
     const loot = [];
-    for (const l of this.loot.values()) { const o = l.gold ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), g: l.gold } : l.mat ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), m: l.mat, mn: l.n } : l.qi ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), qi: l.qi, o: l.owner } : { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), n: itemName(l.item), r: l.item.rarity, b: l.item.base, q: l.item.qty, lv: l.item.lvl }; if (l.own) o.ow = l.own; loot.push(o); }   // ow: whose it is (personal loot: server.js sends it to them alone)
+    for (const l of this.loot.values()) { const o = l.gold ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), g: l.gold } : l.mat ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), m: l.mat, mn: l.n } : l.qi ? { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), qi: l.qi, o: l.owner } : { id: l.id, zn: l.zone, x: +l.x.toFixed(2), z: +l.z.toFixed(2), n: itemName(l.item), r: l.item.rarity, b: l.item.base, q: l.item.qty, lv: l.item.lvl, ...(l.item.look && { ll: l.item.look.lvl }) }; if (l.own) o.ow = l.own; loot.push(o); }   // ow: whose it is (personal loot: server.js sends it to them alone)
     const tps = [];   // open town portals, both ends: [owner id, owner name, zone, x, z, 1 if the town end]
     for (const e of this.ents.values()) if (e.kind === 'player' && e.tp) { const T = e.tp;
       tps.push([e.id, e.name, 'town', +T.home.x.toFixed(2), +T.home.z.toFixed(2), 1], [e.id, e.name, T.from.zone, +T.from.x.toFixed(2), +T.from.z.toFixed(2), 0]); }
@@ -468,8 +471,14 @@ export class Sim {
 }
 
 // the parts' methods onto the Sim (each part is a class only to hold its methods); a name in two places is an error
-for (const P of [CreaturesPart, DungeonsPart, PlayersPart, ItemsPart, CombatPart, QuestsPart, BountyPart, ArmouryPart, EnemySkillsPart, PartyPart, TradePart]) for (const k of Object.getOwnPropertyNames(P.prototype)) {
+for (const P of [CreaturesPart, DungeonsPart, PlayersPart, ItemsPart, CombatPart, QuestsPart, BountyPart, ArmouryPart, LooksPart, EnemySkillsPart, PartyPart, TradePart]) for (const k of Object.getOwnPropertyNames(P.prototype)) {
   if (k === 'constructor') continue;
   if (Object.prototype.hasOwnProperty.call(Sim.prototype, k)) throw new Error('Sim: ' + k + ' is defined twice');
   Object.defineProperty(Sim.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));
+}
+
+// A worn weapon's Legendary or set look (the bow's model), from the look it shows (shared/looks.js).
+function weaponLook(weapon) {
+  const shown = lookOf(weapon);
+  return shown?.leg || shown?.set || undefined;
 }

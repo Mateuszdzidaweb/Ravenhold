@@ -17,9 +17,12 @@ import {
   UI_SIZES, currentUiSize, placeFromSave, placeToSave, setUiSize, startUiScale, toUi, uiHeight, uiScale, uiWidth,
 } from './ui-scale.js';
 import { createPreview } from '../render/preview.js';
-import { itemIconUrl } from '../render/item-models.js';
+import { itemPictureUrl } from '../render/item-models.js';
 import { createSocial } from './social.js';
 import { createStandings } from './standings.js';
+import { createGlamourDesk } from './glamour.js';
+import { lockBadgeHtml, lockMenuButton, lockMessage, lockTipHtml } from './item-lock.js';
+import { isLocked } from '../../shared/item-lock.js';
 import { legendIconUrl } from '../../shared/item-icons.js';
 import { THEME } from '../theme.js';
 import { passiveIcon, passiveNode } from './passive-art.js';
@@ -292,9 +295,11 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       h += Object.entries(SET.pieces).map(([sl, nm]) => `<div class="tsp ${me?.equip?.[sl]?.set === it.set ? 'on' : ''}">${esc(nm)}</div>`).join('');
       h += Object.entries(SET.text).map(([need, t]) => `<div class="tsb ${n >= +need ? 'on' : ''}">(${need}) ${esc(t)}</div>`).join('');
     }
+    if (it.look) h += `<div class="tlook">Look of ${esc(it.look.name || 'another item')}</div>`;
+    h += lockTipHtml(it);
     if ((mode === 'inv' || mode === 'sell' || mode === 'stash') && me && isWantedForArmoury(me, it)) h += '<div class="tarms">Captain Hale still needs one of these</div>';
     if (mode === 'buy') h += `<div class="tsep"></div><div class="tprice">Buy: ${buyPrice(it)} gold</div>`;
-    else if (mode === 'sell') h += `<div class="tsep"></div><div class="tprice">Sells for ${sellPrice(it)} gold · right-click to sell</div>`;
+    else if (mode === 'sell' && !isLocked(it)) h += `<div class="tsep"></div><div class="tprice">Sells for ${sellPrice(it)} gold · right-click to sell</div>`;
     else if (mode === 'inv' && GEM) h += `<div class="thint">Open Skills (K), click an empty socket on a skill and choose this gem</div>`;
     else if (mode === 'inv' && SOCK) h += `<div class="thint">Open Skills (K) and click a locked socket on a skill to open it with this</div>`;
     else if (mode === 'socketed') h += `<div class="thint">Click to take it out (it goes back to your bag)</div>`;
@@ -368,12 +373,15 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     imenu.innerHTML = (buy ? `<button data-a="buy"${buy.ok ? '' : ' disabled'}>${icon('gold')}${buy.label}</button>` : '')
       + (bag ? `<button data-a="eq"${wear ? '' : ' disabled'}>${ui(MI.helm)}${wear ? (cur ? 'Equip (swap with worn)' : 'Equip') : why}</button>` : '')
       + `<button data-a="cmp"${can ? '' : ' disabled'}>${ui(MI.swords)}${can ? 'Compare with current' : `Nothing worn to compare`}</button>`
-      + (bag ? `<button data-a="drop" class="danger">${ui(MI.up)}Drop on the ground</button>` : '');
+      + (bag ? lockMenuButton(it) : '')
+      + (bag ? `<button data-a="drop" class="danger"${isLocked(it) ? ' disabled' : ''}>${ui(MI.up)}${isLocked(it) ? 'Locked: unlock to drop' : 'Drop on the ground'}</button>` : '');
     if (buy) imenu.querySelector('[data-a=buy]').onclick = () => { closeMenu(); buy.fn(); };
     if (bag) {
       imenu.querySelector('[data-a=eq]').onclick = () => { closeMenu(); if (wear) send({ t: 'inv', op: 'equip', i: from.i }); };
       // dropping asks once: the first click says what it does, the second drops it (it lies there 3 minutes)
-      const dr = imenu.querySelector('[data-a=drop]'); dr.onclick = () => { if (!dr.dataset.ask) { dr.dataset.ask = 1; dr.innerHTML = `${ui(MI.up)}Click again to drop it`; dr.classList.add('ask'); return; } closeMenu(); send({ t: 'inv', op: 'drop', a: { c: 'inv', i: from.i } }); };
+      const lockButton = imenu.querySelector('[data-a=lock]');
+      if (lockButton) lockButton.onclick = () => { closeMenu(); send(lockMessage(it, from)); };
+      const dr = imenu.querySelector('[data-a=drop]'); dr.onclick = () => { if (isLocked(it)) return; if (!dr.dataset.ask) { dr.dataset.ask = 1; dr.innerHTML = `${ui(MI.up)}Click again to drop it`; dr.classList.add('ask'); return; } closeMenu(); send({ t: 'inv', op: 'drop', a: { c: 'inv', i: from.i } }); };
     }
     placeMenu(e);
     imenu.querySelector('[data-a=cmp]').onclick = () => { closeMenu(); if (can) compareAt(it, mode, cell); };
@@ -529,6 +537,10 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     wMk.querySelector('.gx').innerHTML = '<svg viewBox="0 0 16 16"><path d="M3.5 3.5 L12.5 12.5 M12.5 3.5 L3.5 12.5"/></svg>';   /* a drawn cross, so it sits in the middle of its box (the × letter sat low) */
     document.addEventListener('pointerdown', e => { for (const d of wMk.querySelectorAll('.mk-dd.open')) if (!d.contains(e.target)) d.classList.remove('open'); }); }   // the market board in the Exchange (renderMarket; server/market.js)   // trading with another player (renderTrade)   // parties, friends, channels (src/ui/social.js)
   const social = createSocial({ send, getSocial });
+  const glamour = createGlamourDesk({
+    send,
+    tip: { show: (item, event) => showItemTip(item, event, 'reward'), move: event => placeTip(event), hide: () => hideTip() },
+  });
   const standings = createStandings({ send, isOnline: () => !!getSocial().myCh, getPlayer: () => S.me });
   const renderStandings = () => {
     if (S.open.standings) standings.render(wStandings.querySelector('.gwb'));
@@ -703,6 +715,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       if (stone && payload.item.base === 'seal' && onto && !isStack(onto)) sealPicker(payload.from, to, onto, ev);   // a Sealstone: choose the affix to keep first
       else if (to) { send({ t: 'inv', op: 'move', a: payload.from, b: to }); if (stone && onto && stoneFits(payload.item.base, onto)) hitAt(to, payload.item.base); }
       else if (cell?.dataset.drop === 'anvil' && payload.item && !stone) { S.forge = { uid: payload.item.uid, res: null }; render(); }   // onto Oswin's anvil
+      else if (cell?.dataset.drop?.startsWith('look-') && payload.item) { if (glamour.place(cell.dataset.drop.slice(5), payload.item)) render(); }   // onto Sabine's slots
       else if (cell?.dataset.drop === 'vendor' && payload.from.c === 'inv' && S.vendor) send({ t: 'inv', op: 'sell', v: S.vendor.id, i: payload.from.i });
       else if (cell?.dataset.drop === 'sellzone' && payload.from.c === 'inv' && payload.item) { SH.sellUid = payload.item.uid; render(); }   // the shop's sell area: see what it's worth first
       else if (cell?.dataset.drop?.startsWith('trade') && payload.from.c === 'inv' && isGem(payload.item)) { const k = +cell.dataset.drop.slice(5); if (!TR.pick.includes(payload.item.uid)) { TR.pick[k] = payload.item.uid; TR.last = null; render(); } }   // the gem trader's slots
@@ -718,9 +731,9 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
   // weapons and shields show the icon rendered from their Blender model (look follows the item tier); the rest keep drawn icons
   const potIcon = (base, tier) => icon(base + (tier > 1 ? tier : ''));   // bottle sizes: small, medium, large
   const art = it => { if (it.slot === 'book') return `<span class="bookic"><i>${skillIcon(bookSkill(it))}</i></span>`; if (it.slot === 'potion') return potIcon(it.base, potionTier(it)); if (it.slot === 'stone') return `<img src="/img/items/${it.base}stone.png" alt="" draggable="false">`;
-    if (isGem(it)) return `<img src="/img/items/${it.base}.png" alt="" draggable="false"><i class="grade">${gemGradeName(it)}</i>`; if (isSocketItem(it)) return `<img src="/img/items/${it.base}.png" alt="" draggable="false">`;   /* skill gems (their grade in the corner) and gem sockets (shared/gems.js) */ const u = itemIconUrl(it.base, it.lvl, it.rarity, S.me?.cls, it); return u ? `<img src="${u}" alt="" draggable="false">` : icon(it.base); };
+    if (isGem(it)) return `<img src="/img/items/${it.base}.png" alt="" draggable="false"><i class="grade">${gemGradeName(it)}</i>`; if (isSocketItem(it)) return `<img src="/img/items/${it.base}.png" alt="" draggable="false">`;   /* skill gems (their grade in the corner) and gem sockets (shared/gems.js) */ const u = itemPictureUrl(it, S.me?.cls); return u ? `<img src="${u}" alt="" draggable="false">` : icon(it.base); };
   const qBadge = it => { const q = itemQuality(it); return q == null ? '' : `<i class="iq q-${qualityTier(q)}">${q}%</i>`; };   // the item's quality, bottom right
-  const cellHtml = it => it ? `<div class="it r${it.rarity}${it.slot === 'stone' || it.slot === 'socket' || it.slot === 'book' ? ' stone' : isGem(it) ? ' gem' : ''}"${it.slot === 'stone' ? ` style="--sc:${STONES[it.base]?.col}"` : isGem(it) ? ` style="--sc:${GEMS[gemId(it)].col}"` : it.slot === 'socket' ? ` style="--sc:${SOCKETS[it.base]?.col}"` : it.slot === 'book' ? ` style="--sc:${BOOK_COL}"` : ''}>${art(it)}${it.qty > 1 ? `<b>${it.qty}</b>` : qBadge(it)}${upOf(it) ? `<u class="up">+${upOf(it)}</u>` : ''}</div>` : '';
+  const cellHtml = it => it ? `<div class="it r${it.rarity}${it.slot === 'stone' || it.slot === 'socket' || it.slot === 'book' ? ' stone' : isGem(it) ? ' gem' : ''}"${it.slot === 'stone' ? ` style="--sc:${STONES[it.base]?.col}"` : isGem(it) ? ` style="--sc:${GEMS[gemId(it)].col}"` : it.slot === 'socket' ? ` style="--sc:${SOCKETS[it.base]?.col}"` : it.slot === 'book' ? ` style="--sc:${BOOK_COL}"` : ''}>${art(it)}${it.qty > 1 ? `<b>${it.qty}</b>` : qBadge(it)}${upOf(it) ? `<u class="up">+${upOf(it)}</u>` : ''}${lockBadgeHtml(it)}</div>` : '';
   function bindItemCell(d, it, from, mode) {
     if (!it) return;
     d.addEventListener('pointerenter', e => showItemTip(it, e, S.vendor && S.vendor.kind !== 'stash' && S.venTab !== 'forge' && from.c === 'inv' ? 'sell' : mode)); d.addEventListener('pointermove', placeTip); d.addEventListener('pointerleave', hideTip);
@@ -733,6 +746,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       if (S.trade && from.c === 'inv') send({ t: 'trade', op: 'put', i: from.i });   // trading: into your offer
       else if (S.mk && from.c === 'inv') mkPick(from.i);   // the market open: to sell it
       else if (S.vendor && S.venTab === 'forge') { if (it.slot !== 'stone') { S.forge = { uid: it.uid, res: null }; render(); } }   // forge open: right-click puts it on the anvil
+      else if (S.vendor?.kind === 'looks') { if (glamour.pick(it)) render(); }   // the glamourer: into her window
       else if (from.c === 'eq') send({ t: 'inv', op: 'unequip', slot: from.i });
       else if (from.c === 'st') send({ t: 'inv', op: 'withdraw', tab: from.t, i: from.i });   // the stash: into the bag
       else if (S.vendor?.kind === 'stash') send({ t: 'inv', op: 'deposit', i: from.i, tab: S.stTab | 0 });   // at the stash: the bag into the open tab
@@ -967,7 +981,8 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     if (S.vendor.kind === 'stash') return renderStash(b, me);
     if (S.vendor.kind === 'gems') return renderTrader(b, me);   // the gem trader (23 Nov 2026)
     if (S.vendor.kind === 'board') return renderBoard(b, me);   // the bounty board (26 Nov 2026)
-    if (S.vendor.kind === 'way') return renderWays(b, me);   // a waystone (15 Dec 2026)
+    if (S.vendor.kind === 'way') return renderWays(b, me);
+    if (S.vendor.kind === 'looks') return glamour.render(b, me);   // Sabine the Glamourer (src/ui/glamour.js)   // a waystone (15 Dec 2026)
     if (S.vendor.id === 'smith' && S.venTab === 'forge') return renderForge(b, me);
     if (S.vendor.id === 'smith' && S.venTab === 'salvage') return renderSalvage(b, me);
     if (DARK_SHOP()) return renderShopDark(b, me);
@@ -1081,7 +1096,7 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
     // the sell area: an item dropped there (still in the bag) shows its price, then Sell
     const sellIt = SH.sellUid && me.inv.find(x => x?.uid === SH.sellUid); if (!sellIt) SH.sellUid = null;
     const sellBox = sellIt ? `<div class="sh-sell has" data-drop="sellzone"><div class="sh-ic">${art(sellIt)}</div><div class="sh-st"><b style="color:${sellIt.slot === 'potion' ? '#e8dcc0' : RARITY[sellIt.rarity | 0].color}">${esc(itemName(sellIt))}</b>
-        <span>${sellIt.slot === 'stone' || sellIt.slot === 'socket' ? `${sellIt.slot === 'stone' ? 'Crafting stones' : 'Gem sockets'} can't be sold.` : `Sells for ${icon('gold')}<b>${sellPrice(sellIt).toLocaleString('en-US')}</b> gold`}</span></div><div class="sh-sb">${sellIt.slot === 'stone' || sellIt.slot === 'socket' ? '' : '<button class="sh-sellgo">Sell</button>'}<button class="sh-sellx" title="Put it back">✕</button></div></div>`
+        <span>${isLocked(sellIt) ? 'Locked: unlock it in your bag to sell it.' : sellIt.slot === 'stone' || sellIt.slot === 'socket' ? `${sellIt.slot === 'stone' ? 'Crafting stones' : 'Gem sockets'} can't be sold.` : `Sells for ${icon('gold')}<b>${sellPrice(sellIt).toLocaleString('en-US')}</b> gold`}</span></div><div class="sh-sb">${sellIt.slot === 'stone' || sellIt.slot === 'socket' || isLocked(sellIt) ? '' : '<button class="sh-sellgo">Sell</button>'}<button class="sh-sellx" title="Put it back">✕</button></div></div>`
       : `<div class="sh-sell" data-drop="sellzone"><img class="pouch" src="/img/shop/pouch.webp" alt="" draggable="false"><div class="sh-st"><b>Sell ${pots || books ? 'items' : 'equipment'}</b><span>Drag an item from your bag here to see what it's worth. Right-click one to sell it at once.</span></div></div>`;
     // the chosen item
     let side = '<div class="sh-none">Choose an item to see it here.</div>';
@@ -1898,6 +1913,14 @@ export function createGameUI({ send, notify, getHover, getMe, getSocial = () => 
       if (casting > 0) { const f = b.querySelector('.tp-fill'); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = ''; }
     },
     state: S, settingsEl: setBox, toggle, closeAll, openVendor, setMarket, closeMarket: () => close('w-market'), hideTip, showItemTip, placeTip, tickBar, setVitals, setTarget, togglePvp, newHud: NEW_HUD, tradeResult,
+    lookAnswered() {
+      glamour.answered();
+      if (S.vendor?.kind === 'looks') render();
+    },
+    lookDone(event) {
+      glamour.showDone(event);
+      if (S.vendor?.kind === 'looks') render();
+    },
     setRanking(message) {
       standings.receive(message);
       renderStandings();

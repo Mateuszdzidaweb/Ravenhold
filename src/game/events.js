@@ -124,7 +124,7 @@ export function handleEvent(e) {
       const what = { reroll: `${nm} rolls ${e.n} new affix${e.n === 1 ? '' : 'es'}${ts}`, seal: `${nm} keeps ${af} and rolls the rest anew${ts}`, add: `${nm} gains ${tg}${af}`, remove: `${nm} loses ${af}`,
         rare: `${nm} rises to Rare${ts}`, unique: `${nm} rises to Unique!${ts}`, crumble: `the stone crumbles; ${nm} stays Rare` }[e.res] || nm;
       game.log(`<span style="color:${S?.col}">${S?.name || 'Stone'}</span>: ${what}.${e.left ? ` (${e.left} left)` : ''}`, 'loot'); } break;
-    case 'deny': if (mine) { game.notice(e.msg); game.snd.ui('deny'); } break;
+    case 'deny': if (mine) { game.notice(e.msg); game.snd.ui('deny'); game.ui.lookAnswered?.(); } break;
     case 'tnote': if (mine) game.notice(e.msg); break;   // trading (shared/sim/trade.js): a request sent, declined, a trade called off
     case 'traded': if (mine) { const got = [e.n && `${e.n} item${e.n === 1 ? '' : 's'}`, e.g && `${e.g} gold`].filter(Boolean).join(' and ');
       game.notice(`Trade with ${e.with} complete`); game.log(`You traded with ${game.esc(e.with)}${got ? `: you received ${got}` : ''}.`, 'loot'); game.snd.ui('coins'); } break;
@@ -431,6 +431,13 @@ export function handleEvent(e) {
     case 'mats': if (mine) game.log(`Received ${[e.scrap && `<b>${e.scrap} Iron Scrap</b>`, e.gstone && `<b class="gold">${e.gstone} Golden Stone${e.gstone > 1 ? 's' : ''}</b>`].filter(Boolean).join(' and ')}`, 'loot'); break;   // a quest's materials
     case 'arms': if (mine) { game.snd.ui('drop', { rate: 0.8 }); game.log(`You hand over <b>${e.n} ${e.n > 1 ? 'pieces' : 'piece'}</b> for the armoury.`, 'quest'); } break;
     case 'salvage': if (mine) { game.snd.ui('anvil', { gain: 0.9, rate: 0.85 }); game.ui.salvageResult?.(e); game.log(`Oswin breaks down ${e.n} item${e.n > 1 ? 's' : ''}: <b>+${e.scrap} Iron Scrap</b>${e.gstone ? `, <b style="color:#f2c84a">+${e.gstone} Golden Stone${e.gstone > 1 ? 's' : ''}</b>` : ''}.`, 'loot'); } break;
+    case 'lookdone':
+      if (mine) {
+        game.snd.ui('magic', { gain: 0.8, rate: 1.2 });
+        game.ui.lookDone?.(e);
+        game.log(`<b>${game.esc(e.to)}</b> takes the look of ${game.esc(e.lost)} (${e.cost} gold).`, 'loot');
+      }
+      break;
     case 'forge': if (mine) { game.snd.ui(e.ok ? 'anvil' : 'crack', { gain: 1 }); game.ui.forgeResult?.(e); if (e.ok) game.log(`The forge holds: <b>${game.esc(e.name)}</b>.`, 'loot'); else game.log(`The forging failed${e.up < e.from ? `; it fell back to <b>+${e.up}</b>` : ''}.`, 'sys'); } break;
     case 'nostam': if (mine) { game.snd.ui('deny'); game.notice('Too winded to roll'); game.ui.winded?.(); } break;
     case 'questaccept': if (mine) { game.snd.ui('page'); game.log(`Quest accepted: <b>${QUESTS[e.q].title}</b>`, 'quest'); if (QUESTS[e.q].deed) announceDeed(game.toast, e.q); else if (QUESTS[e.q].auto) game.toast(`${QUESTS[e.q].title}<br><small style="font-size:18px">${QUESTS[e.q].steps[0].text}</small>`); } break;

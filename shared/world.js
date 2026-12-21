@@ -148,7 +148,8 @@ export const NPCS = [
   { zone: 'market', x: 268, z: -2.75, rot: 0, pose: 'stand', look: 'noble' },   // Hesper Vane the broker, behind her counter (the market board: server/market.js)
   { zone: 'town', x: -6.5, z: 5.2, rot: 0, pose: 'stand', look: 'woman' },
   { zone: 'town', x: 6.5, z: 5.2, rot: 0, pose: 'stand', look: 'lapidary' },
-  { zone: 'town', x: -6.5, z: -6.5, rot: 0.79, pose: 'stand', look: 'scribe' },   // the scribe, test books (11 Dec 2026; dev server only), facing the well   // Idony the Lapidary, the gem trader (23 Nov 2026)
+  { zone: 'town', x: -6.5, z: -6.5, rot: 0.79, pose: 'stand', look: 'scribe' },
+  { zone: 'town', x: 6.5, z: -6.5, rot: -0.79, pose: 'stand', look: 'glamourer' },   // at the stall across the well from the scribe   // the scribe, test books (11 Dec 2026; dev server only), facing the well   // Idony the Lapidary, the gem trader (23 Nov 2026)
   { zone: 'town', x: 26.3, z: -7.3, rot: Math.PI / 2, pose: 'stand', look: 'smith' },
   { zone: 'town', x: 33, z: -2.4, rot: -Math.PI / 2, pose: 'stand', look: 'guard' },
   { zone: 'town', x: 33, z: 2.4, rot: -Math.PI / 2, pose: 'stand', look: 'guard' },
@@ -188,6 +189,8 @@ export const VENDORS = [
   // the scribe (11 Dec 2026, the user: "for now add an NPC in town that I can buy all possible skill books from for testing, 10 gold each"):
   // every skill book (shared/books.js bookStock), DEV_PRICE each. Only on a RAVENHOLD_DEV=1 server: elsewhere he isn't drawn and sells nothing
   { id: 'scribe', name: 'Aldric the Scribe', kind: 'books', x: -6.5, z: -6.5, npc: 'scribe', dev: 1 },
+  // moves one item's look onto another (shared/looks.js)
+  { id: 'glamourer', name: 'Sabine the Glamourer', kind: 'looks', x: 6.5, z: -6.5, npc: 'glamourer' },
   { id: 'broker', name: 'Hesper Vane, Broker', kind: 'market', zone: 'market', x: 268, z: -2.75, npc: 'noble' },   // the market board (15 Dec 2026; server/market.js), in the Exchange
   { id: 'board', name: 'Bounty Board', kind: 'board', x: 31, z: 8.2 },
   // the outposts' traders (15 Dec 2026; shared/waystones.js): potions at the farm and the shrine, the smith's stock at the watch post

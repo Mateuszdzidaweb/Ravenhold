@@ -7,8 +7,8 @@ import * as THREE from 'three';
 import { gltfLoader } from './models.js';
 import { THEME } from '../theme.js';
 
-import { MODEL_BASES, ARMOUR_SLOTS, MESHY_LOOK, tierOf, variantOf, variantOfCode, tierOfCode, hasModel, itemIconUrl } from '../../shared/item-icons.js';
-export { MODEL_BASES, ARMOUR_SLOTS, tierOf, variantOf, variantOfCode, tierOfCode, hasModel, itemIconUrl };
+import { MODEL_BASES, ARMOUR_SLOTS, MESHY_LOOK, tierOf, variantOf, variantOfCode, tierOfCode, hasModel, itemIconUrl, itemPictureUrl } from '../../shared/item-icons.js';
+export { MODEL_BASES, ARMOUR_SLOTS, tierOf, variantOf, variantOfCode, tierOfCode, hasModel, itemIconUrl, itemPictureUrl };
 // Meshy-made 3D models for some tiers (Dark fantasy only; tools/blender_meshy_items.py): base → model id per tier.
 // Tiers without one keep the Blender look for their variant. (Icons are unaffected.)
 const MESHY_TIERS = { bow: ['bow_m0', 'bow_m1', 'bow_m2', 'bow_m3', 'bow_m4'],   // all five bow tiers (tiers 4 and 5 added 14 Nov 2026)

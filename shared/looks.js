@@ -1,0 +1,59 @@
+// Moving an item's look onto another item at the glamourer in town. The item that gives its look is destroyed; the one
+// that takes it keeps its own stats, rarity and name and only changes how it is drawn: its picture in the bag and the
+// piece on the character. An item's look is its base, level, rarity, Legendary or set and appearance, so a taken look
+// is a copy of those fields, kept under `item.look`. Everything that draws an item asks lookOf().
+//
+// No imports from items.js: items.js asks this file for an item's look, so the price table is kept here.
+import { isLocked } from './item-lock.js';
+
+export const GLAMOURER_ID = 'glamourer';
+
+// What decides how an item is drawn. `name` is only for the tooltip: where the look came from.
+const LOOK_FIELDS = ['lvl', 'rarity', 'leg', 'set', 'appearance', 'cls'];
+
+// gold for a change, by the rarity of the item that takes the look (Normal, Rare, Unique, Legendary)
+const PRICE_BASE = 25;
+const PRICE_PER_LEVEL = 6;
+const PRICE_BY_RARITY = [1, 1.3, 1.7, 2.2];
+
+// The fields an item is drawn from: its own, or the look it was given.
+export function lookOf(item) {
+  if (!item?.look) return item;
+  return { ...item, ...item.look };
+}
+
+// The look the source gives: what it shows now, even if it was given that look itself.
+export function takeLook(source) {
+  const shown = lookOf(source);
+  const look = { name: source.look?.name || source.name };
+  for (const field of LOOK_FIELDS) {
+    if (shown[field] != null) look[field] = shown[field];
+  }
+  return look;
+}
+
+export function lookTransferCost(target) {
+  const rarityFactor = PRICE_BY_RARITY[target.rarity] ?? PRICE_BY_RARITY.at(-1);
+  return Math.round((PRICE_BASE + (target.lvl || 1) * PRICE_PER_LEVEL) * rarityFactor);
+}
+
+// Why these two can't swap a look, or null when they can. `isGear` comes from items.js.
+export function lookProblem(source, target, isGear) {
+  if (!source || !target) return 'Choose an item for each place';
+  if (source === target || source.uid === target.uid) return 'Choose two different items';
+  if (!isGear(source) || !isGear(target)) return 'Only equipment can change its look';
+  if (source.base !== target.base) return 'Both items must be the same kind, for example two body armours';
+  if (isLocked(source)) return 'The item whose look you keep is locked. Unlock it first: it would be destroyed';
+  if (sameLook(lookOf(source), lookOf(target))) return 'They already look the same';
+  return null;
+}
+
+function sameLook(first, second) {
+  return LOOK_FIELDS.every(field => (first[field] ?? null) === (second[field] ?? null))
+    && tierOf(first.lvl) === tierOf(second.lvl);
+}
+
+// Levels draw in tiers of four (item-icons.js tierOf): two items in one tier and rarity look alike.
+function tierOf(level) {
+  return Math.min(4, Math.floor(((level || 1) - 1) / 4));
+}

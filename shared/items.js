@@ -1,5 +1,7 @@
 // Items: bases, rarity, affixes, level requirements, prices, loot rolls.
 // Shared by server (authoritative generation) and client (tooltips, icons).
+import { lookOf } from './looks.js';
+import { isLocked } from './item-lock.js';
 import POOLS from './maps/affixes.json' with { type: 'json' };
 
 import { DEV_PRICE, gemDrops, migrateGem } from './gems.js';
@@ -469,7 +471,7 @@ export const MATS = {
   gstone: { name: 'Golden Stone', col: '#f2c84a', desc: 'A rare stone found in Unique and Legendary gear. Needed to forge them.' },
 };
 const SALVAGE = { scrap: [2, 4, 8, 14], gstone: [0, 0, 0.35, 1.35] };   // Iron Scrap by rarity at item level 1; Golden Stones: the whole part is certain, the rest a chance
-export const canSalvage = it => !!it && !isStack(it) && !it.qi && it.slot !== 'gem';   // (skill gems are sold, not salvaged)
+export const canSalvage = it => !!it && !isStack(it) && !it.qi && it.slot !== 'gem' && !isLocked(it);   // (skill gems are sold, not salvaged)
 // what salvaging an item gives: { scrap, gstone (certain), chance (of one more) }
 export function salvageYield(it) {
   const r = Math.max(0, Math.min(3, it.rarity | 0)), g = SALVAGE.gstone[r];
@@ -506,12 +508,14 @@ export const GEAR_PRICE = 2.5;
 export const buyPrice = it => it.slot === 'potion' ? POTION_TIERS[potionTier(it) - 1].price[it.base] : it.slot === 'gem' || it.slot === 'socket' || it.slot === 'book' ? DEV_PRICE : Math.max(5, Math.round(it.value * GEAR_PRICE));   // gems and sockets: only a dev server's test stock sells them (shared/gems.js)
 export const canEquip = (it, cls, level) => it && !isStack(it) && (it.cls === 'any' || it.cls === cls) && level >= it.lvl;
 
+// The number the character models draw a worn piece by: its tier and rarity, from the look it shows (shared/looks.js).
 export function armourCode(item) {
   if (!item) return 0;
-  const tier = item.base === 'a_body' && item.appearance === 'runebound_aegis'
+  const shown = lookOf(item);
+  const tier = shown.base === 'a_body' && shown.appearance === 'runebound_aegis'
     ? 4
-    : Math.min(4, Math.floor((item.lvl - 1) / 4));
-  return tier * 4 + item.rarity + 1;
+    : Math.min(4, Math.floor((shown.lvl - 1) / 4));
+  return tier * 4 + shown.rarity + 1;
 }
 
 // human-readable stat lines for tooltips
