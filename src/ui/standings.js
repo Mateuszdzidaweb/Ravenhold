@@ -1,5 +1,5 @@
 // The Leaderboard window (L), with two tabs: the ranking of every character on this server (server/leaderboard.js), and
-// the statistics of your own (shared/records.js). game-ui.js makes the window and calls render(body) while it is open.
+// the statistics of your own (shared/records.js). game-ui/windows.js makes the window and calls render(body) while it is open.
 import { ACT1, lastingStats } from '../../shared/quests.js';
 import { CLASSES, STAT_LABEL, pathCol, pathName } from '../../shared/skills.js';
 

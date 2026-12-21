@@ -190,7 +190,7 @@ function slotHtml(name, title, item, player, note) {
     </div>`;
 }
 
-// The two slots that take items say so to the bag's drag and drop (game-ui.js startDrag); the result does not.
+// The two slots that take items say so to the bag's drag and drop (game-ui/drag.js); the result does not.
 function dropAttribute(name) {
   return name === 'result' ? '' : ` data-drop="look-${name}"`;
 }

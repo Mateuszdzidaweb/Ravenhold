@@ -1028,7 +1028,7 @@ const post = makePost(renderer, scene, camera);
 post.setQuality(gfx);
 let fxOn = true;
 
-// a preset picked in the Help menu (src/ui/game-ui.js): the resolution, the effects and the frame rate change at once
+// a preset picked in the Help menu (src/ui/game-ui/hud-settings.js): the resolution, the effects and the frame rate change at once
 // (and 'auto': back to the level Auto last reached)
 function applyGfx() {
   renderer.setPixelRatio(pixelRatio());
@@ -1042,7 +1042,7 @@ function applyGfx() {
     renderer.shadowMap.needsUpdate = true;
   }
   setSharp(!!gfx.sharp);
-  // the Settings line shows it (game-ui.js)
+  // the Settings line shows it (src/ui/game-ui/hud-settings.js)
   dispatchEvent(new CustomEvent('rh-gfx-level', { detail: { mode: gfxMode, level: gfxKey, label: gfx.label } }));
 }
 
@@ -1269,7 +1269,7 @@ const NPC_MODEL = {
 // (the outposts' and huts' people) // (lapidary: Idony the gem trader) // (the last four: the rebuilt questline's
 // people)
 // the stash chest in your house (STASH.zone): an iron-bound chest, a bit larger than the ones in the wilds; clicked
-// like a vendor, it opens your stash (game-ui renderStash). Built once, never opens or animates: it costs nothing per
+// like a vendor, it opens your stash (src/ui/game-ui/stash.js). Built once, never opens or animates: it costs nothing per
 // frame
 {
   const chest = makeChest({ id: 'stash', zn: 'town', x: STASH.x, z: STASH.z, k: 'iron', r: STASH.r, o: false });
@@ -1304,8 +1304,8 @@ const NPC_MODEL = {
 }
 
 // the waystones (shared/waystones.js): a tapered standing stone and a rune that glows once you have lit it. Shared
-// geometry and two materials for all four; no lights. Clicked like a vendor: it opens the travel window (game-ui
-// renderWays)
+// geometry and two materials for all four; no lights. Clicked like a vendor: it opens the travel window
+// (src/ui/game-ui/boards.js)
 const wayViews = [];
 
 {
@@ -2019,7 +2019,7 @@ document.addEventListener('pointerout', event => {
 ui.state.onTownPortal = () => townPortalKey();
 // spoken NPC dialogue (Dark fantasy; src/audio/voice.js)
 const voice = DARK_UI ? createVoices({ snd }) : null;
-// creature names: Settings → Names (src/ui/game-ui.js); 'all' shows every creature near you
+// creature names: Settings → Names (src/ui/game-ui/hud-settings.js); 'all' shows every creature near you
 const SHOW_NAMES = { all: false };
 try {
   SHOW_NAMES.all = localStorage.getItem('rh-names') === 'all';
@@ -3427,7 +3427,17 @@ function updateHud() {
   $('xpfill').style.width = (me.xp / need) * 100 + '%';
   $('xptxt').textContent = `${me.xp} / ${need} xp`;
   ui.tickBar();
-  ui.setVitals(me.hp, me.mhp, mp, mmp, me.lv, me.xp, need, ui.state.me?.hpp || 0, ui.state.me?.mpp || 0);
+  ui.setVitals({
+    hp: me.hp,
+    maxHp: me.mhp,
+    mp,
+    maxMp: mmp,
+    level: me.lv,
+    xp: me.xp,
+    xpNeeded: need,
+    hpRestoring: ui.state.me?.hpp || 0,
+    mpRestoring: ui.state.me?.mpp || 0,
+  });
   const t = targetId && ents.get(targetId);
   if (t && t.d.hp <= 0) targetId = null;
   ui.setTarget(t && t.d.hp > 0 ? { name: dname(t.d), lv: t.d.lv, hp: t.d.hp, mhp: t.d.mhp } : null);

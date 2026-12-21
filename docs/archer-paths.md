@@ -3,7 +3,7 @@
 How an archer grows in Ravenhold. **Built:** the tree, all 24 tree skills, the
 mastery bonuses, the save migration, a paid reset, a balance pass and the deep
 wilds for levels 8–20 (`shared/skills.js`, `shared/sim.js`, `shared/world.js`,
-the Skill Tree tab in `src/ui/game-ui.js`, effects in `src/render/effects.js`
+the Skill Tree tab in `src/ui/game-ui/skill-tree.js`, effects in `src/render/effects.js`
 and `src/main.js`; tools in `tools/balance.mjs` and `tools/check-skills.mjs`).
 
 ## 1. How it works

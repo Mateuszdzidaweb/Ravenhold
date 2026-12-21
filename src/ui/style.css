@@ -6227,7 +6227,7 @@ body.zone-bright #chatlog > div {
   pointer-events: none;
 }
 
-/* ---- the archer skill tree (the concept; renderPaths in src/ui/game-ui.js) */
+/* ---- the archer skill tree (the concept; src/ui/game-ui/skill-tree.js) */
 .sk-pgrid:has(.st2) {
   display: block;
 }
@@ -11772,7 +11772,7 @@ i.cs2-pots {
   color: #fff;
   text-shadow: 0 1px 2px #000, 0 0 6px #000;
 }
-/* the gem trader's window (game-ui renderTrader): three slots, the gem you get, the Trade button */
+/* the gem trader's window (src/ui/game-ui/gem-trader.js): three slots, the gem you get, the Trade button */
 .trader .tr-row {
   display: flex;
   align-items: center;
@@ -11863,7 +11863,7 @@ i.cs2-pots {
   text-align: center;
 }
 
-/* ---- the bounty board window (shared/bounty.js, renderBoard in game-ui.js; Dark fantasy) */
+/* ---- the bounty board window (shared/bounty.js, src/ui/game-ui/boards.js; Dark fantasy) */
 .sh-main.board .sh-left {
   flex: 1;
 }
@@ -12039,7 +12039,7 @@ i.cs2-pots {
   text-shadow: 0 0 6px #a0702080, 0 1px 2px #000;
 }
 
-/* ---- the buff bar (renderBuffs in game-ui.js): active buffs at the top of the screen, a clock sweeping round each */
+/* ---- the buff bar (src/ui/game-ui/buffs.js): active buffs at the top of the screen, a clock sweeping round each */
 #buffbar {
   position: fixed;
   top: 12px;
@@ -12125,7 +12125,7 @@ i.cs2-pots {
   }
 }
 
-/* ---------------- the passive tree v4 (src/ui/game-ui.js treeSvg): drawn like Path of Exile 2's. No filters on the map
+/* ---------------- the passive tree v4 (src/ui/game-ui/passive-map.js): drawn like Path of Exile 2's. No filters on the map
    (they'd be redrawn for hundreds of nodes on every pan): glows are gradient circles and a wide faint stroke under gold
    links. */
 .ptv-cam .ptree.v4,
@@ -12783,8 +12783,8 @@ i.cs2-pots {
   font-weight: 600;
 }
 
-/* ---- the clicked player's bar at the top of the screen, and trading (src/ui/social.js createPlayerBar, game-ui.js
-   renderTrade) */
+/* ---- the clicked player's bar at the top of the screen, and trading (src/ui/social.js createPlayerBar, and
+   src/ui/game-ui/trade-window.js) */
 #pbar {
   position: fixed;
   left: 50%;

@@ -94,7 +94,7 @@ The user: "add another option when click at the player, message and this should 
 - **Tested** (`$P/whui.mjs`, three players in the test browser, two of them called "Bren Ash"; 11 checks): Message in the bar opens "To Bren Ash:"; only the Bren clicked gets it; the sender sees "[To …]"; the line goes back to everyone after sending; /r; /w finding two of a name; /w with an unknown name; /w in any case; nothing private in the public chat. No script errors.
 
 ## Trading (15 Dec 2026)
-The user: "trade… it will open a window which will be in half and those 2 players can exchange items." The trade itself is in `shared/sim/trade.js` and the window is `renderTrade` in `src/ui/game-ui.js`.
+The user: "trade… it will open a window which will be in half and those 2 players can exchange items." The trade itself is in `shared/sim/trade.js` and the window is `src/ui/game-ui/trade-window.js`.
 - **Asking:**
   - **Trade** in the player bar sends a request. You must be within 12 m in the same zone, both alive, and neither of you trading already (`TRADE_RULES`).
   - They get "X would like to trade with you" with Accept and Decline (the party invite box), which lapses after 30 s.

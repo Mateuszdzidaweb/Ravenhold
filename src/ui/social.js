@@ -1,4 +1,4 @@
-// The Social window (G, docs/design/social.md): tabs for your party, your friends and the channels. game-ui.js makes
+// The Social window (G, docs/design/social.md): tabs for your party, your friends and the channels. game-ui/windows.js makes
 // the window and calls render(body) while it's open; what it shows comes from getSocial (main.js).
 const esc = s =>
   String(s ?? '').replace(

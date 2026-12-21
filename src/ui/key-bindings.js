@@ -3,7 +3,7 @@
 
 const STORAGE_NAME = 'rh-skillkeys';
 
-// `id` is the slot's name on the hotbar (game-ui.js); `name` finishes "already used for ...".
+// `id` is the slot's name on the hotbar (game-ui/hotbar.js); `name` finishes "already used for ...".
 export const KEY_SLOTS = [
   { id: 'k1', group: 'skills', defaultKey: '1', label: 'Slot 1', name: 'skill slot 1' },
   { id: 'k2', group: 'skills', defaultKey: '2', label: 'Slot 2', name: 'skill slot 2' },

@@ -1,7 +1,7 @@
 // The Esc menu (Dark fantasy): Esc with no window open brings up a small framed panel over the game.
 //   Resume                 closes it (so do Esc and a click beside it)
 //   Settings               volume and music, graphics preset, interface size and loot labels (moved here from the Help
-//                          line: game-ui.js builds them into ui.settingsEl, the sound sliders come from src/main.js)
+//                          line: game-ui/hud-settings.js builds them into ui.settingsEl, the sound sliders come from src/main.js)
 //   Leaderboard            the ranking and your statistics (standings.js)
 // Guide the Item Guide (/guide: every item, affix, stone and potion) in a new tab, so the game keeps running
 //   Back to dashboard      the front page's dashboard, to pick or make a character
