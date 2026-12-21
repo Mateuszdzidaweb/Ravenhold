@@ -51,9 +51,8 @@ const SNARE_TRAP = {
   moteTime: 0.3,
 };
 
-// A Snare gem's Frost Trap dragging the pack onto it. Nothing calls this yet: the server's event for it is also named
-// 'snare', and the Black Widow's handler below answers both.
-export function springSnare(event) {
+// a Snare gem's Frost Trap dragging the pack onto it, with a cold flash
+function springSnare(event) {
   if (event.zn !== game.myZone) return;
   const place = groundPoint(event);
   const center = new THREE.Vector3(event.x, 0.6, event.z);
@@ -103,7 +102,13 @@ function pullMote(place, radius, { motes: [least, spread], moteHeight, moteTarge
   );
 }
 
+// Two events share this name: a Snare gem's trap comes with its zone (`zn`), the Black Widow's threads with an enemy.
 function snare(event, entity) {
+  if (event.zn) springSnare(event);
+  else bindInThreads(event, entity);
+}
+
+function bindInThreads(event, entity) {
   if (!game.DARK || !isHere(entity)) return;
   widowThreads(game.fx, entity, event.rank, event.t);
   game.snd.play('poison', entity, { rate: 0.82, gain: 0.75 });
