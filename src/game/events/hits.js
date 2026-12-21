@@ -89,7 +89,7 @@ function drawImpact(event, entity) {
   if (attacker && attacker.d.k === 'player') game.fx.sparks(game.headPos(entity, 1.3), 5);
 }
 
-// your own hits arc away and add up (main.js floatText)
+// your own hits arc away and add up (src/ui/float-text.js)
 function showDamage({ event, entity, isMine, isYours }) {
   const text = event.dmg + (event.crit ? '!' : '');
   const enemyStyle = event.crit ? 'crit' : 'dmg';

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { THEME, THEMES, setTheme } from './theme.js';
 import { makeTextures } from './render/textures.js';
 import { buildWorld } from './render/world.js';
@@ -9,7 +8,7 @@ import { makeFantasyCharacter, F_LOOKS } from './render/fantasy-characters.js';
 import { loadModels, modelCharacter, MODELS } from './render/models.js';
 import { Effects } from './render/effects.js';
 import { buildCaveMouth } from './render/cave.js';
-import { CAVE, DUNGEONS, GLACIER } from '../shared/dungeon.js';
+import { DUNGEONS, GLACIER } from '../shared/dungeon.js';
 import { buildGlacierMouth, pillarView } from './render/glacier.js';
 import { riftView, RIFT_COLOUR } from './render/rift.js';
 import { createTownsfolk } from './render/townsfolk.js';
@@ -17,51 +16,23 @@ import { createFarmfolk } from './render/farmfolk.js';
 import { createWildlife } from './render/wildlife.js';
 import { makeLoadingScreen } from './ui/loading-screen.js';
 import { makeTownPortals } from './render/town-portal.js';
-import { makeChest, chestBurst, setChestFx, chestWarmup } from './render/chests.js';
+import { makeChest, setChestFx, chestWarmup } from './render/chests.js';
 import { makeSound } from './audio/sound.js';
 import { makeGpuScale } from './render/gpu-scale.js';
 import { makeAutoQuality } from './render/auto-quality.js';
 import { setSharp, sharpState } from './render/sharp-textures.js';
 import { makePost } from './render/post.js';
 import { connect } from './net.js';
-import {
-  ZONES,
-  NPCS,
-  BUILDINGS,
-  WALLS,
-  STREETS,
-  DIRT_PATHS,
-  PROPS,
-  PORTALS,
-  QUAY_X,
-  PIER,
-  questTargets,
-} from '../shared/world.js';
-import { SKILLS, ENEMY } from '../shared/sim.js';
-import { VENDORS, STASH, REGIONS, DAY as DAYC, dayLight } from '../shared/world.js';
-import { contractText } from '../shared/bounty.js';
-import { roadPath } from '../shared/roads.js';
-import { ACTIVE, CLASSES, ELEMENTS, aimOf } from '../shared/skills.js';
-import {
-  QUESTS,
-  ACT1,
-  MAIN,
-  SIDE,
-  QUEST_NPCS,
-  questState,
-  stepOf,
-  stepGoal,
-  npcQuests,
-  questRewardItem,
-  nextMain,
-} from '../shared/quests.js';
-import { WAYSTONES, litWays, wayById } from '../shared/waystones.js';
-import { RARITY, MATS, STONES, AFFIXES, TIER_COL } from '../shared/items.js';
+import { ZONES, NPCS, PORTALS } from '../shared/world.js';
+import { ENEMY } from '../shared/sim.js';
+import { VENDORS, STASH, REGIONS } from '../shared/world.js';
+import { ACTIVE, aimOf } from '../shared/skills.js';
+import { ACT1, questState, npcQuests, questRewardItem } from '../shared/quests.js';
+import { WAYSTONES, litWays } from '../shared/waystones.js';
 import { createGameUI, icon } from './ui/game-ui.js';
 import { createPartyUI, createPlayerBar } from './ui/social.js';
-import { createWorldMap, zoneArt, zoneArtReady } from './ui/world-map.js';
-import { createQuestJournal, rewardHtml, objectivesHtml } from './ui/quest-journal.js';
-import { armsProgressText, createArmsDesk } from './ui/armoury.js';
+import { createWorldMap } from './ui/world-map.js';
+import { createQuestJournal } from './ui/quest-journal.js';
 import { createLanding, touchChar } from './ui/landing.js';
 import { enteringWorld, startJourney, finishJourney, failEntry } from './ui/journey.js';
 import { createEscMenu } from './ui/esc-menu.js';
@@ -71,13 +42,8 @@ import { uiHeight, uiWidth } from './ui/ui-scale.js';
 import { log, chatUI } from './ui/chat.js';
 import {
   equipmentReady,
-  groundModel,
-  variantOf,
-  tierOf,
   preloadItemModels,
   preloadArmour,
-  armourGroundModel,
-  ARMOUR_SLOTS,
   MODEL_BASES,
   cachedItemModels,
 } from './render/item-models.js';
@@ -93,6 +59,36 @@ import { initPings, addPing, tickPings, pings } from './game/pings.js';
 import { createLighting } from './game/lighting.js';
 import { grassPush } from './render/nature.js';
 import { createVoices } from './audio/voice.js';
+import { initFootsteps, updateFootsteps } from './game/footsteps.js';
+import { initSkillSounds, skillSound } from './game/skill-sounds.js';
+import { SHOT, dropIcicle, initCreatureMissiles, updateCreatureMissiles } from './game/creature-missiles.js';
+import {
+  forgetQuestItemWalk,
+  gatherViews,
+  initGathering,
+  syncGather,
+  updateGathering,
+  walkToQuestItem,
+} from './game/gathering.js';
+import { initTutorial, reportControlUsed } from './game/tutorial.js';
+import { floatText, initFloatText, updateFloatText } from './ui/float-text.js';
+import {
+  getTracked,
+  initQuestTracker,
+  npcName,
+  questRows,
+  renderQuestTracker,
+  setTracked,
+} from './ui/quest-tracker.js';
+import {
+  closeDialog,
+  dialogNpc,
+  hasNews,
+  initNpcDialog,
+  openDialog,
+  refreshArmsDesk,
+  showLore,
+} from './ui/npc-dialog.js';
 
 const GRASS_OTHERS = [null, null]; // reused every frame
 
@@ -131,9 +127,6 @@ const game = {
   },
   get GOLEM() {
     return GOLEM;
-  },
-  get ICICLE() {
-    return ICICLE;
   },
   get SHOT() {
     return SHOT;
@@ -203,6 +196,9 @@ const game = {
   },
   get handPos() {
     return handPos;
+  },
+  get inTownWalls() {
+    return inTownWalls;
   },
   get headPos() {
     return headPos;
@@ -342,6 +338,9 @@ const game = {
   get ui() {
     return ui;
   },
+  get voice() {
+    return voice;
+  },
   get whiteout() {
     return whiteout;
   },
@@ -354,6 +353,14 @@ initEvents(game);
 initSkillFx(game);
 initMasteryFx(game);
 initLoot(game);
+initFootsteps(game);
+initSkillSounds(game);
+initCreatureMissiles(game);
+initGathering(game);
+initTutorial(game);
+initFloatText(game);
+initQuestTracker(game);
+initNpcDialog(game);
 
 const $ = id => document.getElementById(id);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -872,115 +879,6 @@ for (const event of ['pointerdown', 'keydown']) {
     v.set(x, 1, z).project(camera);
     return [v.x, Math.hypot(x - camTarget.x, z - camTarget.z)];
   });
-}
-
-// footsteps: your own, one per stride, by what you walk on
-let stepX = null;
-let stepZ = 0;
-let stepLeft = 0;
-
-function footsteps(mv) {
-  if (!mv || mv.d.hp <= 0) {
-    stepX = null;
-    return;
-  }
-  if (stepX == null) {
-    stepX = mv.x;
-    stepZ = mv.z;
-    return;
-  }
-  const distance = Math.hypot(mv.x - stepX, mv.z - stepZ);
-  stepX = mv.x;
-  stepZ = mv.z;
-  // a jump (teleport, zone change) or a roll: no steps
-  if (distance > 3 || mv.d.st === 'roll') {
-    stepLeft = 0;
-    return;
-  }
-  // stride: longer when running
-  if ((stepLeft -= distance) > 0) return;
-  stepLeft = distance / 0.016 > 4.2 ? 1.5 : 1.15;
-  // cobbles in town, earth and grass outside, boards in the tavern, rock in the cave
-  const grass = myZone === 'town' && !inTownWalls();
-  snd.play(
-    grass ? 'step_grass' : 'step_stone',
-    { x: mv.x, z: mv.z },
-    {
-      gain: 0.8,
-      rate:
-        myZone === 'tavern' || myZone === 'home' || myZone === 'farm' || myZone === 'market'
-          ? 0.85
-          : DGN(myZone)
-          ? 0.9
-          : 1,
-    },
-  );
-}
-
-// the sound of each skill, by its element, or what it does for the warrior's
-const SKILL_SND = {
-  heavy: ['swing', 0.8],
-  cleave: ['swing', 0.9],
-  slam: ['rubble', 0.8, 0.38],
-  leap: ['roll', 0.8],
-  warcry: ['warcry', 1],
-  whirl: ['swing', 1.1],
-  bash: ['thunk', 0.9],
-  wall: ['warcry', 0.8],
-  riposte: ['warcry', 0.9],
-  charge: ['roll', 0.9],
-  unbreakable: ['warcry', 0.7],
-  execute: ['swing', 0.7],
-  berserk: ['warcry', 1.1], // (the warrior's tree)
-  fault: ['rubble', 1.1, 0.35],
-  tremor: ['thump', 0.9, 0.45],
-  roar: ['warcry', 0.75],
-  rift: ['rubble', 0.8, 0.45],
-  spires: ['crack', 0.8, 0.4],
-  titan: ['swing', 0.6],
-}; // (Earthbreaker; the eruptions and the maul's crash sound with their 'quake' events)
-
-function skillSound(e, v) {
-  const skill = ACTIVE[e.s];
-  if (!skill || !v) return;
-  const k = SKILL_SND[e.s];
-  const p = { x: v.x, z: v.z };
-  if (k) {
-    snd.play(k[0], p, { rate: k[1], at: k[2] || 0 });
-    if (e.s === 'slam') snd.play('thump', p, { at: 0.38 });
-    if (e.s === 'fault') snd.play('crack', p, { gain: 0.6, rate: 1.2, at: 0.38 });
-    if (e.s === 'tremor' || e.s === 'spires') snd.play('rubble', p, { gain: 0.6, at: 0.45 });
-    if (e.s === 'whirl') {
-      snd.play('swing', p, { rate: 1.2, at: 0.25 });
-      snd.play('swing', p, { rate: 1.3, at: 0.5 });
-    }
-    return;
-  }
-  const el = e.el || skill.el;
-  // a cold rush, with a faint chime
-  if (el === 'frost') {
-    snd.play('icecast', p);
-    snd.play('frost', p, { gain: 0.35 });
-  } else if (el === 'fire' || el === 'poison') {
-    snd.play(el, p);
-  } else if (el === 'lightning' && game.DARK) {
-    // power gathering, deeper for the bigger casts; the arrows loosed with the bow. The thunder comes with the strike
-    // (skill-fx.js)
-    const deep = { rod: 1.05, orb: 0.85, storm: 0.7 }[e.s];
-    snd.play('charge', p, { rate: deep || 1.6, gain: deep ? 0.55 : 0.32 });
-    if (!deep) {
-      snd.play('bow', p, { at: 0.2 });
-      snd.play('zap', p, { at: 0.22, gain: 0.35, rate: 1.4 });
-    }
-  } else if (el === 'lightning') {
-    snd.play('lightning', p, { gain: 0.7 });
-    snd.play('magic', p, { rate: 1.3, gain: 0.6 });
-  } else if (skill.kind === 'multishot' || skill.kind === 'barrage' || skill.kind === 'pierce') {
-    snd.play('bow', p);
-    snd.play('arrow', p, { at: 0.08, rate: 1.1 });
-  } else {
-    snd.play('magic', p);
-  }
 }
 
 // town portals (shared/sim.js "Town portal"): drawn from the snapshot's list; T or the bar button opens one or takes
@@ -1593,67 +1491,6 @@ const ARMOUR = {
   }),
 };
 
-// the Colossus's icicles: a few cones drop from above onto the red circles just before the ice lands (shared shape and
-// material)
-const ICICLE = {
-  geo: new THREE.ConeGeometry(0.4, 2.4, 6).rotateX(Math.PI).translate(0, 1.2, 0),
-  mat: new THREE.MeshStandardMaterial({
-    color: 0xd8f2ff,
-    emissive: 0x2a6a9a,
-    emissiveIntensity: 0.6,
-    roughness: 0.1,
-    flatShading: true,
-  }),
-  live: [],
-};
-
-// the Rime Casters' ice shards in flight (the server moves them; this draws them on the same line, at the same speed)
-const SHOT = {
-  geo: new THREE.OctahedronGeometry(0.22, 0).scale(0.6, 0.6, 2.2),
-  live: new Map(),
-  // a Bone Archer's arrow: a thin shaft along z, its point forward; one shared shape and material
-  arrowGeo: mergeGeometries([
-    new THREE.CylinderGeometry(0.018, 0.018, 0.85, 4).rotateX(Math.PI / 2),
-    new THREE.ConeGeometry(0.045, 0.14, 4).rotateX(Math.PI / 2).translate(0, 0, 0.49),
-  ]),
-  arrowMat: new THREE.MeshStandardMaterial({ color: 0x5a4a38, roughness: 0.8 }),
-};
-
-function tickShots(dt) {
-  for (const [sid, q] of SHOT.live) {
-    q.t -= dt;
-    q.m.position.x += q.vx * dt;
-    q.m.position.z += q.vz * dt;
-    if (q.t <= 0) {
-      scene.remove(q.m);
-      SHOT.live.delete(sid);
-    }
-  }
-}
-
-function dropIcicle(x, z, land) {
-  const mesh = new THREE.Mesh(ICICLE.geo, ICICLE.mat);
-  mesh.position.set(x, 14, z);
-  mesh.visible = false;
-  scene.add(mesh);
-  ICICLE.live.push({ m: mesh, t: -land, x, z });
-}
-
-function tickIcicles(dt) {
-  for (let index = ICICLE.live.length - 1; index >= 0; index--) {
-    const I = ICICLE.live[index];
-    I.t += dt;
-    if (I.t < -0.3) continue;
-    I.m.visible = true;
-    I.m.position.y = Math.max(0, 14 * (-I.t / 0.3));
-    if (I.t >= 0) {
-      scene.remove(I.m);
-      ICICLE.live.splice(index, 1);
-      fx.shatter(new THREE.Vector3(I.x, 0, I.z), 0.55);
-    }
-  }
-}
-
 const d2label = k => (BODY[k] || BODY.default)[0];
 
 // free what the view made (dungeon copies bring new creatures every run)
@@ -1696,47 +1533,6 @@ const handPos = v => {
   return p;
 };
 
-// Alt held
-// salvage materials on the ground
-
-const floats = [];
-// floating numbers. Your hits (combat feel; m = { key: the target, amt, crit }): they arc away to one side, a crit pops
-// out big and gold, and quick hits on one target add into one number that pops again (POP) as it grows
-const POP = [{ transform: 'translate(-50%, -50%) scale(1.35)' }, { transform: 'translate(-50%, -50%) scale(1)' }];
-const POP_BIG = [{ transform: 'translate(-50%, -50%) scale(1.9)' }, { transform: 'translate(-50%, -50%) scale(1)' }];
-
-function floatText(pos, text, cls, m) {
-  if (m) {
-    const float = floats.find(float => float.key === m.key && float.t < 0.45);
-    if (float) {
-      float.sum += m.amt;
-      if (m.crit && !float.crit) {
-        float.crit = true;
-        float.el.className = 'float crit';
-      }
-      float.el.textContent = float.sum + (float.crit ? '!' : '');
-      float.t = Math.min(float.t, 0.12);
-      float.el.animate?.(m.crit ? POP_BIG : POP, 170);
-      return;
-    }
-  }
-  const element = document.createElement('div');
-  element.className = 'float ' + cls;
-  element.textContent = text;
-  labels.appendChild(element);
-  floats.push({
-    el: element,
-    pos: pos.clone(),
-    t: 0,
-    dx: m ? (Math.random() < 0.5 ? -1 : 1) * (28 + Math.random() * 22) : (Math.random() - 0.5) * 30,
-    key: m?.key,
-    sum: m?.amt || 0,
-    crit: !!m?.crit,
-    arc: !!m,
-  });
-  if (/\bcrit\b/.test(cls)) element.animate?.(POP_BIG, 230);
-}
-
 function toast(text, ms = 2400) {
   const element = $('toast');
   element.innerHTML = text;
@@ -1748,257 +1544,7 @@ function toast(text, ms = 2400) {
 // ------------------------------------------------------------------ quests (shared/quests.js; the server tracks
 // progress and pays rewards)
 const meQ = () => ui.state.me || { level: 1, quests: {}, qstate: {} };
-// the quest you track from the journal (Track quest): first in the tracker with a pin; kept in this browser (var and a
-// function: the front page's dashboard builds its quest card with questRows before these lines run)
-var trackedQ;
-
-function getTracked() {
-  if (trackedQ === undefined) {
-    try {
-      trackedQ = localStorage.getItem('rh-qtrack') || null;
-    } catch {
-      trackedQ = null;
-    }
-  }
-  return trackedQ;
-}
-
-function setTracked(id) {
-  trackedQ = id || null;
-  try {
-    if (trackedQ) localStorage.setItem('rh-qtrack', trackedQ);
-    else localStorage.removeItem('rh-qtrack');
-  } catch {}
-  renderQuest();
-}
-
-function npcName(id) {
-  return QUEST_NPCS[id]?.name || id;
-}
-// the controls tutorial: when a quest step is waiting for one of these, tell the server you've done it ('hold' to walk,
-// 'zoom', 'turn' the camera, open the 'map' or 'journal'); at most once a second and a half each
-const tutSent = {};
-
-function tut(k) {
-  // a declaration: the landing page may render quests before this line runs
-  const now = performance.now();
-  if (!net || (tutSent[k] && now - tutSent[k] < 1500)) return;
-  const m = meQ();
-  for (const id in m.qstate || {}) {
-    const s = stepOf(m, id);
-    if (s?.type === 'tut' && s.k === k) {
-      tutSent[k] = now;
-      net.send({ t: 'tut', k });
-      return;
-    }
-  }
-}
-
-// what the tracker asks you to do: kill and collect steps are written as results in the quest data
-// ("Cave Bear slain", "Wolf Pelts gathered"), so turn them into the task; other steps already are one
-function trackerTask(step) {
-  if (step.type === 'kill' && !step.kinds) return 'Kill monsters';
-  if (step.type === 'kill') return 'Kill ' + step.text.replace(/\s+slain\b/i, '');
-  if (step.type === 'loot') {
-    return 'Collect ' + step.text.replace(/\s+(gathered|taken|collected)\b/i, '');
-  }
-  return step.text;
-}
-
-// the tracker: every quest under way, its current step and count, and the tutorial hint
-// the quests in hand as rows { title, task, count, hint, done } (the tracker and the dashboard's quest card)
-function questRows(m, all = false) {
-  // in the Hollow Deep: its objective comes first
-  const rows = [];
-  const D = m.dg;
-  if (D && D.dk === 'glacier') {
-    // Frostfang Glacier: objectives, one at a time (milestone 1: the braziers, then the Colossus)
-    const lit = (D.br || []).filter(Boolean).length;
-    const of = (D.br || []).length || 3;
-    const open = D.open || [];
-    const ru = D.ru || 0;
-    const left = GLACIER.minis.filter(M => !D.mini?.[M.id]);
-    if (D.ph === 'done') {
-      rows.push({
-        title: GLACIER.name,
-        task: 'The glacier is quiet',
-        count: '✓',
-        hint: 'Take the treasure, then step into the golden portal where he fell (or leave by the Ice Gate).',
-        done: true,
-      });
-    } else {
-      if (!open.includes('icewall')) {
-        rows.push({
-          title: GLACIER.name,
-          task: 'Light the braziers',
-          count: `${lit}/${of}`,
-          hint: 'Press F beside one, or hit it with a fire skill. Together they melt the Ice Wall.',
-        });
-      }
-      if (!open.includes('colossus')) {
-        rows.push({
-          title: open.includes('icewall') ? GLACIER.name : '',
-          task: 'Frost Runes',
-          count: `${ru}/${GLACIER.minis.length}`,
-          hint: left.length
-            ? 'Guardians: ' +
-              left.map(M => `${ENEMY[M.kind].name.replace(/^The /, 'the ')} (${M.where})`).join(', ') +
-              '.'
-            : 'Pick up the Frost Runes the guardians dropped.',
-        });
-      } else {
-        rows.push({
-          title: GLACIER.name,
-          task: 'Defeat the Glacial Colossus',
-          count: '',
-          hint: !D.bp
-            ? 'The Colossus Seal is broken. He waits in his hall, north-east.'
-            : D.bp === 1
-            ? 'Step out of the red circles: icicles fall.'
-            : D.bp === 2
-            ? D.ba
-              ? 'Ice armour: lead him past one of the burning braziers in his hall.'
-              : 'His armour is broken: hit him hard before it forms again.'
-            : 'Whiteout: keep moving, and kill the golems that come.',
-        });
-      }
-    }
-  } else if (D) {
-    const dungeon = DUNGEONS[D.dk] || CAVE;
-    const cave = dungeon.theme !== 'ice';
-    const boss = ENEMY[dungeon.boss?.kind]?.name || 'the boss';
-    rows.push({
-      title: dungeon.name,
-      task:
-        D.ph === 'clear'
-          ? cave
-            ? 'Kill all the monsters in the cave'
-            : 'Kill every creature here'
-          : D.ph === 'boss'
-          ? `Defeat ${boss}`
-          : `${dungeon.key === 'cave' ? 'The cave' : dungeon.name} is cleared`,
-      count: D.ph === 'clear' ? `${D.k}/${D.n}` : D.ph === 'boss' ? '' : '✓',
-      hint:
-        D.ph === 'boss'
-          ? 'He waits in the deepest chamber.'
-          : D.ph === 'clear'
-          ? ''
-          : `Take the treasure, then step into the golden portal where he fell (or leave by the ${
-              cave ? 'cave mouth' : 'way you came in'
-            }).`,
-      done: D.ph === 'done',
-    });
-  }
-  const tracked = getTracked();
-  // the tracked quest first, then the main story's mission, then the side missions; between story missions, where the
-  // story goes next
-  const order = [...MAIN, ...SIDE.filter(id => !QUESTS[id].deed)];
-  let mainRow = false;
-  for (const id of tracked && ACT1.includes(tracked) ? [tracked, ...order.filter(x => x !== tracked)] : order) {
-    const quest = QUESTS[id];
-    const st = questState(m, id);
-    if (st !== 'active' && st !== 'ready') continue;
-    if (quest.main) mainRow = true;
-    if (quest.deed) {
-      rows.push(deedRow(m, id, true));
-      continue;
-    }
-    if (st === 'ready') {
-      rows.push({
-        title: quest.title,
-        task: `Return to ${npcName(quest.to)}`,
-        count: '✓',
-        done: true,
-        pin: id === tracked,
-        main: !!quest.main,
-      });
-      continue;
-    }
-    const step = stepOf(m, id);
-    const n = m.qstate[id].n;
-    const goal = stepGoal(step);
-    const counted = goal > 1 || step.type === 'kill' || step.type === 'loot';
-    const hint = step.type === 'arms' ? armsProgressText(m) : step.hint || '';
-    rows.push({
-      title: quest.title,
-      task: trackerTask(step),
-      count: counted ? `${Math.min(n, goal)}/${goal}` : '',
-      hint,
-      pin: id === tracked,
-      main: !!quest.main,
-    });
-  }
-  {
-    const nm = !mainRow && nextMain(m);
-    const Q = nm && QUESTS[nm];
-    if (Q && !Q.auto) {
-      const st = questState(m, nm);
-      const prev = MAIN[MAIN.indexOf(nm) - 1];
-      rows.unshift({
-        title: Q.title,
-        task: st === 'offer' ? `Speak with ${npcName(Q.from)}` : `Reach level ${Q.level} to go on with the story`,
-        hint: (prev && m.quests?.[prev] && QUESTS[prev].next) || '',
-        main: true,
-      });
-    }
-  }
-  // the bounty board's contracts
-  for (const c of m.bounty?.taken || []) {
-    rows.push({
-      title: 'Contract: ' + c.title,
-      task: c.done ? 'Fulfilled: claim it at the Bounty Board' : contractText(c),
-      count: c.done ? '✓' : c.t === 'hunt' ? '' : `${c.got || 0}/${c.n}`,
-      done: !!c.done,
-    });
-  }
-  const deeds = SIDE.filter(id => QUESTS[id].deed && id !== tracked && questState(m, id) === 'active');
-  if (all) return [...rows, ...deeds.map(id => deedRow(m, id, false))];
-  return [...rows, ...deedsToShow(m, deeds).map(id => deedRow(m, id, false))].slice(0, 4);
-}
-
-// The tracker has room for two deeds, the ones nearest to done, and for none beside a dungeon's own objectives.
-function deedsToShow(m, deeds) {
-  if (m.dg) return [];
-  const shareDone = id => m.qstate[id].n / stepGoal(stepOf(m, id));
-  return [...deeds].sort((a, b) => shareDone(b) - shareDone(a)).slice(0, 2);
-}
-
-// a deed's row (shared/deeds.js): its number, without the hint, as several can be under way at once
-function deedRow(m, id, isTracked) {
-  const step = stepOf(m, id);
-  const goal = stepGoal(step);
-  const count = Math.min(m.qstate[id].n, goal);
-  return { title: QUESTS[id].title, task: trackerTask(step), count: `${count}/${goal}`, pin: isTracked, main: false };
-}
-
-function trackerRow(quest) {
-  const classes = ['qt'];
-  if (quest.pin) classes.push('pin');
-  if (quest.main === false) classes.push('side');
-  const title = quest.title ? `<div class="${classes.join(' ')}">${quest.title}</div>` : '';
-  const hint = quest.hint ? `<div class="qh">${quest.hint}</div>` : '';
-  const count = quest.count ? `<b class="qn">${quest.count}</b>` : '';
-  const amounts = DARK_UI && quest.count?.match(/^(\d+)\/(\d+)$/);
-  const task = `<span>${quest.task}</span>`;
-  if (amounts && Number(amounts[2]) > 0) {
-    const bar = `<progress aria-label="Quest progress" value="${amounts[1]}" max="${amounts[2]}"></progress>`;
-    return title + `<div class="qo">${task}</div><div class="quest-progress">${bar}${count}</div>` + hint;
-  }
-  const status = quest.done ? 'qo done' : 'qo';
-  return title + `<div class="${status}">${task}${count}</div>` + hint;
-}
-
-let lastTrackerMarkup;
-
-function renderQuest() {
-  const tracker = $('quest');
-  const markup = questRows(meQ()).map(trackerRow).join('<div class="qsep"></div>');
-  if (markup === lastTrackerMarkup) return;
-  lastTrackerMarkup = markup;
-  tracker.innerHTML = markup;
-}
-
-renderQuest();
+renderQuestTracker();
 
 // hovering a quest reward (dialogue or journal) shows that exact item's stats, as in the inventory
 document.addEventListener('pointerover', event => {
@@ -2086,246 +1632,13 @@ const journal = {
   ...journal0,
   open: id => {
     journal0.open(id);
-    tut('journal');
+    reportControlUsed('journal');
   },
   toggle: () => {
     journal0.toggle();
-    if (journal0.isOpen()) tut('journal');
+    if (journal0.isOpen()) reportControlUsed('journal');
   },
 };
-
-let dialogNpc = null;
-
-// handing gear over for "An Empty Armoury": a part of the dialogue box (src/ui/armoury.js)
-const armsDesk = createArmsDesk({
-  getPlayer: meQ,
-  send: message => net.send(message),
-  tip: {
-    show: (item, event) => ui.showItemTip(item, event, 'reward'),
-    move: event => ui.placeTip(event),
-    hide: () => ui.hideTip(),
-  },
-  onComplete: () => openDialog(dialogNpc),
-});
-
-// its ×, like Farewell or Esc
-$('dlgX').onclick = () => {
-  $('dialog').classList.remove('open');
-  dialogNpc = null;
-  voice?.stop();
-};
-
-// what someone says depends on what they have for you: a reward to hand over, something to tell you, work to offer, or
-// small talk
-function openDialog(n) {
-  const m = meQ();
-  const questNpc = QUEST_NPCS[n.id];
-  const top = npcQuests(m, n.id)[0];
-  dialogNpc = n;
-  $('dlgName').textContent = questNpc.name;
-  $('dlgPortrait').textContent = questNpc.name.split(' ').pop()[0];
-  const act = $('dlgActions');
-  const show = (text, buttons, extra = '', said = text) => {
-    voice?.say(n.id, said);
-    $('dlgText').textContent = text;
-    $('dlgExtra').innerHTML = extra;
-    act.innerHTML = '';
-    for (const [label, fn] of buttons) {
-      const element = document.createElement('button');
-      element.textContent = label;
-      element.onclick = fn;
-      act.appendChild(element);
-    }
-    $('dialog').classList.add('open');
-  };
-  const close = () => {
-    $('dialog').classList.remove('open');
-    dialogNpc = null;
-    voice?.stop();
-  };
-  const lines = (list, last, extra) => {
-    let i = 0;
-    const step = () => (i < list.length - 1 ? show(list[i++], [['Continue', step]]) : show(list[i], last, extra));
-    step();
-  };
-  if (!top) return show(questNpc.idle, [['Farewell', close]]);
-  const quest = QUESTS[top.id];
-  const arms = npcQuests(m, n.id).find(q => q.kind === 'arms');
-  const handOverArms = () => {
-    show(QUESTS[arms.id].active, [['Farewell', close]]);
-    $('dlgExtra').append(armsDesk.open());
-  };
-  if (top.kind === 'arms') return handOverArms();
-  // a story mission's turn-in ends with where the story goes next (Q.next)
-  if (top.kind === 'turnin') {
-    lines(
-      quest.turnIn,
-      [
-        [
-          'Claim reward',
-          () => {
-            net.send({ t: 'quest', id: top.id });
-            close();
-          },
-        ],
-      ],
-      rewardHtml(top.id, m, icon) +
-        (quest.main && quest.next ? `<p class="dlg-next"><b>Next in the story:</b> ${esc(quest.next)}</p>` : ''),
-    );
-  } else if (top.kind === 'talk') {
-    lines(stepOf(m, top.id).say, [
-      [
-        'Continue',
-        () => {
-          net.send({ t: 'talk', npc: n.id });
-          close();
-        },
-      ],
-    ]);
-  }
-  // before you accept: what the quest asks of you, and what it pays
-  else if (top.kind === 'offer') {
-    lines(
-      quest.offer,
-      [
-        [
-          'Accept',
-          () => {
-            net.send({ t: 'questaccept', id: top.id });
-            close();
-          },
-        ],
-        ...(arms ? [['Hand over arms', handOverArms]] : []),
-        ['Not now', close],
-      ],
-      `<div class="dlg-q"><div class="dlg-qt">${quest.title} <small>level ${quest.level}</small></div>${objectivesHtml(
-        top.id,
-      )}${rewardHtml(top.id, m, icon)}</div>`,
-    );
-  } else {
-    // spoken without the count
-    const step = stepOf(m, top.id);
-    const goal = stepGoal(step);
-    show(
-      quest.active + (goal > 1 ? ` (${Math.min(m.qstate[top.id].n, goal)}/${goal})` : ''),
-      [['Farewell', close]],
-      '',
-      quest.active,
-    );
-  }
-}
-
-// story text found in the world (an inscription, a journal page, a letter), read in the dialogue box like a page
-function showLore(title, lines) {
-  if (!lines?.length) return;
-  $('dlgName').textContent = title;
-  $('dlgPortrait').textContent = '✦';
-  const act = $('dlgActions');
-  let i = 0;
-  $('dialog').classList.add('open', 'lore');
-  const close = () => $('dialog').classList.remove('open', 'lore');
-  $('dlgExtra').innerHTML = '';
-  const step = () => {
-    $('dlgText').textContent = lines[i];
-    act.innerHTML = '';
-    const element = document.createElement('button');
-    element.textContent = ++i < lines.length ? 'Read on' : 'Close';
-    element.onclick = i < lines.length ? step : close;
-    act.appendChild(element);
-  };
-  step();
-}
-
-// quest items lying in the world, for collect steps under way: a glowing crate, herb or book you click to pick up
-const gatherViews = new Map();
-let gatherTo = null;
-
-const GATHER_MAT = {
-  crate: new THREE.MeshStandardMaterial({ color: 0x6a4a2a, roughness: 0.8 }),
-  herb: new THREE.MeshStandardMaterial({ color: 0xc8d8d0, emissive: 0x405a55, roughness: 0.4 }),
-  book: new THREE.MeshStandardMaterial({ color: 0x5a1a14, roughness: 0.6 }),
-};
-
-function makeGather(item, x, z, zone = 'town') {
-  // zone 'home': inside your house (Marsh's letter)
-  const group = new THREE.Group();
-  let kind;
-  if (/moonwort/i.test(item)) {
-    kind = 'herb';
-  } else if (/ledger|letter/i.test(item)) {
-    kind = 'book';
-  } else {
-    kind = 'crate';
-  }
-  if (kind === 'crate') {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.4, 0.45), GATHER_MAT.crate);
-    mesh.position.y = 0.2;
-    mesh.rotation.y = 0.5;
-    mesh.castShadow = true;
-    group.add(mesh);
-  } else if (kind === 'herb') {
-    for (let index = 0; index < 6; index++) {
-      const mesh = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.45, 5), GATHER_MAT.herb);
-      const a = (index / 6) * 6.28;
-      mesh.position.set(Math.cos(a) * 0.08, 0.22, Math.sin(a) * 0.08);
-      mesh.rotation.set(Math.sin(a) * 0.4, 0, Math.cos(a) * 0.4);
-      group.add(mesh);
-    }
-  } else {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.26), GATHER_MAT.book);
-    mesh.position.y = 0.05;
-    mesh.rotation.y = 0.3;
-    group.add(mesh);
-  }
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.45, 0.6, 32).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({
-      color: 0xffd27a,
-      transparent: true,
-      opacity: 0.5,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    }),
-  );
-  ring.position.y = 0.04;
-  group.add(ring);
-  const hit = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.6, 0.6, 1.2, 8),
-    new THREE.MeshBasicMaterial({ visible: false }),
-  );
-  hit.position.y = 0.6;
-  group.add(hit);
-  group.position.set(x, 0, z);
-  (zone === 'home' ? world.home : world.town).add(group);
-  return { g: group, ring, hit, x, z, item, zn: zone };
-}
-
-function syncGather() {
-  const m = meQ();
-  const want = new Set();
-  for (const id of Object.keys(m.qstate || {})) {
-    const step = stepOf(m, id);
-    if (step?.type !== 'collect') continue;
-    step.spots.forEach(([x, z], index) => {
-      if (m.qstate[id].got.includes(index)) return;
-      const k = id + ':' + index;
-      want.add(k);
-      if (!gatherViews.has(k)) {
-        const gather = makeGather(step.item, x, z, step.zone || 'town');
-        gather.q = id;
-        gather.i = index;
-        gather.hit.userData.gather = k;
-        gatherViews.set(k, gather);
-      }
-    });
-  }
-  for (const [k, v] of gatherViews) {
-    if (!want.has(k)) {
-      v.g.parent?.remove(v.g);
-      gatherViews.delete(k);
-    }
-  }
-}
 
 // ------------------------------------------------------------------ network
 let net = null;
@@ -2545,7 +1858,7 @@ function onSnap(s) {
     }
     if (s.me.dg) dgPhase = s.me.dg.ph;
     if (ui.state.me) ui.state.me.dg = s.me.dg;
-    setTimeout(renderQuest, 0);
+    setTimeout(renderQuestTracker, 0);
   }
   // (a save from an older tree; once a session)
   if (s.me?.treeReset && !toast.treeNote) {
@@ -2574,10 +1887,10 @@ function onSnap(s) {
   }
   // after ui.update, so it reads the new quest state
   if (s.me?.full) {
-    renderQuest();
+    renderQuestTracker();
     syncGather();
     journal.render();
-    armsDesk.refresh();
+    refreshArmsDesk();
   }
   syncLoot(s.loot || []);
   if (s.chests) syncChests(s.chests);
@@ -2854,7 +2167,7 @@ canvas.addEventListener('pointerdown', event => {
   if (event.button !== 0) return;
   talkTo = null;
   talkVendor = null;
-  gatherTo = null;
+  forgetQuestItemWalk();
   if (p.kind === 'enemy') {
     net.send({ t: 'attack', id: p.view.d.id });
     targetId = p.view.d.id;
@@ -2874,12 +2187,7 @@ canvas.addEventListener('pointerdown', event => {
     net.send({ t: 'move', x: p.n.x + Math.sin(angle) * 1.4, z: p.n.z + Math.cos(angle) * 1.4 });
     fx.clickAt(p.n.x, p.n.z, 0xffd27a);
   } else if (p.kind === 'gather') {
-    const gatherView = gatherViews.get(p.k);
-    if (gatherView) {
-      gatherTo = p.k;
-      net.send({ t: 'move', x: gatherView.x, z: gatherView.z });
-      fx.clickAt(gatherView.x, gatherView.z, 0xffd27a);
-    }
+    walkToQuestItem(p.k);
   } else if (p.kind === 'tp' && p.v.dg) {
     // the dungeon's way out
     net.send({ t: 'portal', id: 'dg-home' });
@@ -2961,7 +2269,7 @@ if (CAM_TURN.on) {
     CAM_TURN.outdoor = drag.y0 - (event.clientX - drag.x) * 0.006; // a screen's width ≈ one and a half turns
     // drag down: more from above
     CAM_TURN.tilt = Math.min(CAM_TURN.pMax, Math.max(CAM_TURN.pMin, drag.p0 + (event.clientY - drag.y) * 0.004));
-    if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 60) tut('turn');
+    if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 60) reportControlUsed('turn');
   });
   const end = e => {
     if (CAM_TURN.drag?.id === e.pointerId) {
@@ -2977,7 +2285,7 @@ canvas.addEventListener(
   'wheel',
   event => {
     zoomT = Math.min(CAM.zoomMax, Math.max(CAM.zoomMin, zoomT * (event.deltaY > 0 ? 0.9 : 1.1)));
-    tut('zoom');
+    reportControlUsed('zoom');
   },
   { passive: true },
 );
@@ -3134,9 +2442,7 @@ addEventListener('keydown', event => {
   } else if (event.key === 'Escape') {
     // nothing open: the Esc menu
     if (dialogNpc) {
-      $('dialog').classList.remove('open');
-      dialogNpc = null;
-      voice?.stop();
+      closeDialog();
     } else if (escMenu && !ui.isOpen()) escMenu.open();
     else ui.closeAll();
   } else if (event.key === 'Enter') {
@@ -3372,11 +2678,11 @@ const worldMap = createWorldMap({
   const toggle = worldMap.toggle;
   worldMap.open = () => {
     open();
-    tut('map');
+    reportControlUsed('map');
   };
   worldMap.toggle = () => {
     toggle();
-    if (worldMap.isOpen()) tut('map');
+    if (worldMap.isOpen()) reportControlUsed('map');
   };
 }
 
@@ -3742,7 +3048,7 @@ function frame(now = performance.now()) {
     });
     snd.tick(dt);
   }
-  footsteps(ents.get(myId));
+  updateFootsteps(ents.get(myId));
   ui.setTownPortal({ casting: tpCasting > 0 ? 2.5 : 0, ret: !!myTp && inTownWalls() });
   camera.updateMatrixWorld();
   VIEW.setFromProjectionMatrix(VIEW_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -3976,20 +3282,7 @@ function frame(now = performance.now()) {
   if (folk && myZone === 'town') folk.update(dt, dayHour, VIEW, VIEW_S);
   if (farmFolk && myZone === 'town') farmFolk.update(dt, dayHour, VIEW, VIEW_S);
   if (wildlife && myZone === 'town') wildlife.update(dt, dayHour, VIEW, VIEW_S, me);
-  // walking to a quest item: pick it up on arrival (the server checks you're there)
-  if (gatherTo && me) {
-    const gatherView = gatherViews.get(gatherTo);
-    if (!gatherView) {
-      gatherTo = null;
-    } else if (Math.hypot(me.x - gatherView.x, me.z - gatherView.z) < 1.6) {
-      net.send({ t: 'gather', q: gatherView.q, i: gatherView.i });
-      gatherTo = null;
-    }
-  }
-  for (const gatherView of gatherViews.values()) {
-    gatherView.ring.material.opacity = 0.35 + Math.sin(time * 3 + gatherView.x) * 0.2;
-    gatherView.ring.scale.setScalar(1 + Math.sin(time * 2 + gatherView.z) * 0.08);
-  }
+  updateGathering(time);
   for (const questNpc of questNpcs) {
     const vis = myZone === 'town';
     questNpc.el.style.display = vis ? 'block' : 'none';
@@ -3999,7 +3292,7 @@ function frame(now = performance.now()) {
       questNpc.el.style.top = sy + 'px';
     }
     const nq = npcQuests(meQ(), questNpc.n.id);
-    questNpc.has = nq.some(x => (x.kind === 'arms' ? armsDesk.carriesPieces() : x.kind !== 'active'));
+    questNpc.has = hasNews(nq);
     questNpc.offer = nq.some(x => x.kind === 'offer');
     const beamOn = questNpc.has;
     questNpc.beam.visible = beamOn;
@@ -4016,9 +3309,7 @@ function frame(now = performance.now()) {
     }
   }
   if (dialogNpc && me && Math.hypot(me.x - dialogNpc.x, me.z - dialogNpc.z) > 4) {
-    $('dialog').classList.remove('open');
-    dialogNpc = null;
-    voice?.stop();
+    closeDialog();
   }
   for (const s of world.swing) {
     s.rotation.x = Math.sin(time * 1.7) * 0.08;
@@ -4066,7 +3357,7 @@ function frame(now = performance.now()) {
     if (holding && p?.kind === 'ground' && performance.now() - lastMoveSend > 140) {
       net.send({ t: 'move', x: p.point.x, z: p.point.z });
       lastMoveSend = performance.now();
-      if (lastMoveSend - holdAt > 900) tut('hold');
+      if (lastMoveSend - holdAt > 900) reportControlUsed('hold');
     }
   }
   for (const pickable of world.pickables) {
@@ -4094,24 +3385,7 @@ function frame(now = performance.now()) {
   fx.update(dt, myZone, time);
 
   tickCombatFeel(dt); // stuck arrows follow their bones, blood fades (src/game/combat-feel.js)
-  for (let index = floats.length - 1; index >= 0; index--) {
-    const float = floats[index];
-    float.t += dt;
-    const [sx, sy] = toScreen(float.pos);
-    // up and away to one side, easing
-    if (float.arc) {
-      float.el.style.left = sx + float.dx * float.t * 1.25 + 'px';
-      float.el.style.top = sy - float.t * 78 + float.t * float.t * 44 + 'px';
-    } else {
-      float.el.style.left = sx + float.dx * float.t + 'px';
-      float.el.style.top = sy - float.t * 60 + 'px';
-    }
-    float.el.style.opacity = Math.min(1, 2.2 - float.t * 2);
-    if (float.t > 1.1) {
-      float.el.remove();
-      floats.splice(index, 1);
-    }
-  }
+  updateFloatText(dt, toScreen);
   for (const vendorNpc of vendorNpcs) {
     const vis = (vendorNpc.V.zone || 'town') === myZone;
     vendorNpc.el.style.display = vis ? 'block' : 'none';
@@ -4202,8 +3476,7 @@ function frame(now = performance.now()) {
   }
   updateGuide();
   if (myZone === 'glacier') world.glacierObj?.tick(dt, time, camera);
-  if (ICICLE.live.length) tickIcicles(dt);
-  if (SHOT.live.size) tickShots(dt);
+  updateCreatureMissiles(dt);
   post.grade.uniforms.uTime.value = time % 10;
   scene.updateMatrixWorld(); // once a frame (scene.matrixWorldAutoUpdate is off: see `actors`)
   const gq = gpuScale.begin();

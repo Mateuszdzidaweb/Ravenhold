@@ -1,5 +1,5 @@
 // Creatures' shots that fly on their own: arrows, knives, bones, frost bolts and firebolts, and falling icicles.
-// The flying ones wait in game.SHOT.live, which src/main.js moves every frame.
+// The flying ones wait in game.SHOT.live, which creature-missiles.js moves every frame.
 import * as THREE from 'three';
 import { game, groundPoint, isHere } from './shared.js';
 

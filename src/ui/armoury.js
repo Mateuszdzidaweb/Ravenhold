@@ -1,5 +1,5 @@
 // Handing arms over for the quest "An Empty Armoury" (shared/armoury.js): how much of each type is in, and the pieces
-// in your bag that count. It sits inside the conversation window (openDialog in src/main.js). Normal pieces start
+// in your bag that count. It sits inside the conversation window (npc-dialog.js). Normal pieces start
 // out chosen and Rare ones do not; a click changes that. The server takes only what is chosen and still missing.
 import {
   ARMS,
