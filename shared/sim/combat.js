@@ -2,7 +2,7 @@
 // Part of the Sim (shared/sim.js, split 17 Nov 2026): these methods are copied onto Sim.prototype, so `this` is the Sim
 // and they call each other and the rest of it as before.
 import { DUNGEONS } from '../dungeon.js';
-import { LEGENDARIES, OURO, greyMul, isGear, rollLoot } from '../items.js';
+import { LEGENDARIES, OURO, RUNES, greyMul, isGear, rollLoot } from '../items.js';
 import { walkable } from '../path.js';
 import { ACTIVE, MASTERY, POINT_RANKS, STAMINA, SWARM, TALENT, WAYS, aimOf, armourDR, rankReq, rankTier, skillMult, skillRadius } from '../skills.js';
 import { bookDrops } from '../books.js';
@@ -14,6 +14,25 @@ import { CHAIN, CHARGE, CHARGE_IMB, ECHO_DELAY, FRENZY, LOW_LIFE, NO_GEMS, PIERC
 import { QUAKE_ECHO } from '../skills.js';
 const GEAR_FREEZE = 1.5;   // seconds frozen by gear's chance to Freeze on Hit (9 Dec 2026; a frost skill's freeze is TALENT.chill.freeze, 2.5)
 import { ARROW_KINDS, PLAYER_CC, BAR_KEYS, COLOSSUS, ELEM_K, MARK_ARC, MATRON_SHIELD, NO_PROC, RESPAWN, SRC_EL, dist, rankOf, rnd } from './common.js';
+
+function runeHitMultiplier(player, target, source) {
+  const gear = player.S.leg;
+  if (source === 'atk' && gear.runebound_gloves) {
+    player.runeHits = ((player.runeHits || 0) + 1) % RUNES.basicHits;
+    if (!player.runeHits) return 1 + RUNES.basicPercent / 100;
+  }
+  if (gear.runebound_bow && ACTIVE[source] && dist(player, target) >= RUNES.distance) {
+    return 1 + RUNES.skillPercent / 100;
+  }
+  return 1;
+}
+
+function recoverRuneStamina(player, time) {
+  if (player.hp <= 0 || player.hp >= player.maxHp * RUNES.lowLife / 100) return;
+  if (player.runeStaminaAt > time || player.st >= player.maxSt) return;
+  player.st = Math.min(player.maxSt, player.st + RUNES.stamina);
+  player.runeStaminaAt = time + RUNES.staminaCooldown;
+}
 
 export class CombatPart {
   // ------------------------------------------------------------ skills
@@ -336,6 +355,7 @@ export class CombatPart {
     const rc = p.S.rollCost ?? STAMINA.roll;   // (Tumbler: cheaper)
     if (p.st < rc) { this.events.push({ e: 'nostam', id: p.id }); return; }   // winded
     p.st -= rc; p.stWait = STAMINA.delay; p.rolledAt = this.time;
+    if (p.S.leg?.runebound_boots) p.st += Math.min(rc, RUNES.rollRefund);
     let dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < 0.1) { dx = Math.sin(p.rot); dz = Math.cos(p.rot); d = 1; }
     p.roll = { dx: dx / d, dz: dz / d, t: 0.42 }; p.rollCd = 1.1; p.path = []; p.target = null; p.skill = null; p.rot = Math.atan2(dx, dz);
     this.events.push({ e: 'roll', id: p.id });
@@ -399,6 +419,9 @@ export class CombatPart {
       if (el) { res = Math.max(0, res - (by.S.elPen?.[el] || 0)); amount *= 1 + (by.S.elDmg?.[el] || 0) / 100; }   // gear: +% element damage, resistance ignored
       else if (el0 && by.S.wayDmg?.[el0]) amount *= 1 + by.S.wayDmg[el0] / 100;   // the warrior's: +% damage with one path's skills
       const L = by.S.leg;
+      if (!dot && !NO_PROC.has(src) && (L?.runebound_gloves || L?.runebound_bow)) {
+        amount *= runeHitMultiplier(by, t, src);
+      }
       if (L?.wolfsbane && /wolf|bear|hollow_king/.test(t.kind)) amount *= 1.4;
       if (L?.pilgrim && by.pilgrimT > 0 && !dot && !NO_PROC.has(src)) { amount *= 1.5; by.pilgrimT = 0; }   // the first hit after a roll
     }
@@ -410,7 +433,11 @@ export class CombatPart {
     if (t.fx?.widow > 0) amount *= 1.15;                       // poisoned by someone wearing Widow's Kiss
     if (t.kind === 'player' && t.shroudT > 0) amount *= 0.5;   // Nightfall
     if (t.def?.stone && !t.waves && t.hp === t.maxHp) this.scaleTo(t, by);   // a wild stone takes the level of whoever starts on it
+    if (!dot && t.S?.leg?.runebound_aegis && t.hp > t.maxHp * RUNES.guardLife / 100) {
+      amount *= 1 - RUNES.guardPercent / 100;
+    }
     t.hp = Math.max(0, t.hp - amount); t.lastHurt = this.time;
+    if (!dot && t.S?.leg?.runebound_legguards) recoverRuneStamina(t, this.time);
     if (t.def?.stone && t.hp > 0) this.stoneWaves(t, by);
     if (t.kind === 'player' && t.S.lastStand && t.hp > 0 && t.hp < t.maxHp * 0.3 && !(t.lastStandAt > this.time)) {   // Last Stand (passive tree): a quarter of your life back, once every 45 s
       t.hp = Math.min(t.maxHp, t.hp + t.maxHp * 0.25); t.lastStandAt = this.time + 45; this.events.push({ e: 'laststand', id: t.id }); }
@@ -482,6 +509,10 @@ export class CombatPart {
   // poison work from that).
   procs(p, t, raw, dealt, src, crit) {
     const S = ACTIVE[src], L = p.S.leg;
+    if (crit && L?.runebound_helmet && p.hp > 0 && p.mp < p.maxMp && !(p.runeManaAt > this.time)) {
+      p.mp = Math.min(p.maxMp, p.mp + RUNES.mana);
+      p.runeManaAt = this.time + RUNES.manaCooldown;
+    }
     if (L?.emberheart && p.S.ranged && (src === 'atk' || ARROW_KINDS.has(S?.kind)) && ++p.emberN % 4 === 0) this.fireburst(p, t, raw);   // every 4th arrow
     if (L?.sorrowmaker && crit) {   // a critical hit calls lightning down
       this.events.push({ e: 'strike', x: +t.x.toFixed(2), z: +t.z.toFixed(2) });

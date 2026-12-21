@@ -4,7 +4,7 @@
 import { GEMS, GEM_DROP, FAM_NAME, FAM_MANY, GRADE_CAP, gemFits, gemLive, gemWhere } from '../../shared/gems.js';
 import { RES_CAP, RARITY, RARITY_WEIGHTS, BASES, AFFIXES, AFFIX_TYPES, affixBounds, AFFIX_TIERS, TIER_COL, STASH_SIZE, STASH_TABS, STASH_TAB_COST, LEGENDARIES, SETS, SET_CHANCE, UNIQUE_BONUS, STONES, STONE_STACK, STONE_DROP,
   POTION_TIERS, POTION_TIME, BELT, MATS, FORGE } from '../../shared/items.js';
-import { itemIconUrl, legendIconUrl, LEGEND_ART } from '../../shared/item-icons.js';
+import { itemIconUrl } from '../../shared/item-icons.js';
 import { gearPanel, startGearGuide } from './gear.js';
 import { BOOK_CHANCE, BOOK_DROP } from '../../shared/books.js';
 import { ACTIVE, ATTR, ELEMENTS, WAYS } from '../../shared/skills.js';
@@ -249,9 +249,11 @@ sec('gear', 'Gear', 'Equipment catalogue',
 {
   const bossName = id => ENEMY[id]?.name || id;
   const fixed = L => Object.entries(L.fixed || {}).map(([k, r]) => `<span class="chip${AFFIXES[k].el ? ' el-' + AFFIXES[k].el : ''}">${esc(AFFIXES[k].label(r[0] === r[1] ? r[0] : `${r[0]}–${r[1]}`))}</span>`).join('');
-  const cards = Object.entries(LEGENDARIES).filter(([, entry]) => !entry.set).map(([id, L]) => { const b = L.bases ? L.bases[L.bases.length - 1] : L.base;
+  const cards = Object.entries(LEGENDARIES).map(([id, L]) => {
+    const b = L.bases ? L.bases[L.bases.length - 1] : L.base;
+    const icon = itemIconUrl(b, L.minLevel || 13, 3, BASES[b].cls || 'archer', { ...L, leg: id });
     const who = L.bases ? 'Both classes' : BASES[L.base].cls === 'archer' ? 'Archers' : BASES[L.base].cls === 'warrior' ? 'Warriors' : 'Both classes';
-    return `<article class="leg"><div class="gi">${img(LEGEND_ART.has(id) ? legendIconUrl(id) : itemIconUrl(b, 13, 3, BASES[b].cls || 'archer'))}</div><div class="gb">
+    return `<article class="leg"><div class="gi">${img(icon)}</div><div class="gb">
       <h3>${esc(L.name)}</h3><p class="who">${esc(typeName(L.base.replace(/^a_/, '')))} · ${who}${L.boss ? ` · only from ${esc(bossName(L.boss))}` : ''}</p>
       <p class="fx">${esc(L.desc)}</p><div class="can">${fixed(L)}<span class="chip more">+ 2 random affixes</span></div></div></article>`; }).join('');
   const sets = Object.values(SETS).map(St => `<div class="box set" style="--sc:${St.color}"><h3>${esc(St.name)}</h3>

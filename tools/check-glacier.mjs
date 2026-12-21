@@ -147,6 +147,10 @@ for (const [s, i] of [['explode', 0], ['vault', 1]]) {
   ok(['prism', 'wardenstride', 'heraldveil', 'glacierbreaker'].every(k => LEGENDARIES[k]?.boss), 'four named Legendaries, one per boss');
   q.equip.boots = genItem(18, { leg: 'wardenstride', cls: 'archer' }); q.equip.helmet = genItem(18, { leg: 'heraldveil', cls: 'archer' }); s3.recalc(q);
   const px = q.x; s3.knockBack(q, q.x - 1, q.z, 4); ok(q.x === px, 'Wardenstride: no knockback');
-  const W = s3.spawnEnemy({ kind: 'shard_golem', x: q.x + 1, z: q.z, lvl: [18, 18], pack: 't' }, q.zone, q.dg); q.hp = q.maxHp; s3.damage(q, 10, W); ok(!!W.fx?.chill, "The Herald's Veil: what hits you is chilled");
+  const attacker = s3.spawnEnemy({ kind: 'shard_golem', x: q.x + 1, z: q.z, lvl: [18, 18], pack: 't' }, q.zone, q.dg);
+  q.hp = q.maxHp;
+  q.S.evadeCh = 0;
+  s3.damage(q, 10, attacker);
+  ok(!!attacker.fx?.chill, "The Herald's Veil: what hits you is chilled");
   let own = 0; for (let i = 0; i < 300; i++) if (s3.miniLoot(q, { level: 18, kind: 'pale_herald' }).some(d => d.item?.leg === 'heraldveil')) own++; ok(own > 10 && own < 60, `the Herald drops her Veil now and then (${own} in 300)`); }
 console.log(process.exitCode ? 'glacier checks FAILED' : 'all glacier checks passed');

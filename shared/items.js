@@ -182,6 +182,22 @@ const runeboundAffixes = {
   a_legs: { armor: [6, 10], evadeCh: [3, 5] },
   bow: { dmgPct: [8, 14], critMulti: [8, 15] },
 };
+export const RUNES = {
+  mana: 3, manaCooldown: 2,
+  guardLife: 75, guardPercent: 5,
+  basicHits: 4, basicPercent: 12,
+  rollRefund: 3,
+  lowLife: 50, stamina: 8, staminaCooldown: 10,
+  distance: 8, skillPercent: 4,
+};
+const runePowers = {
+  a_helmet: `Direct critical hits restore ${RUNES.mana} Mana. Once every ${RUNES.manaCooldown} s.`,
+  a_body: `Above ${RUNES.guardLife}% Life, take ${RUNES.guardPercent}% less damage from direct hits.`,
+  a_gloves: `Every ${RUNES.basicHits}th basic hit deals ${RUNES.basicPercent}% more damage.`,
+  a_boots: `Each successful roll refunds ${RUNES.rollRefund} Stamina.`,
+  a_legs: `When a hit leaves you below ${RUNES.lowLife}% Life, recover ${RUNES.stamina} Stamina. Once every ${RUNES.staminaCooldown} s.`,
+  bow: `Direct skill hits deal ${RUNES.skillPercent}% more damage to targets at least ${RUNES.distance} m away.`,
+};
 const runeboundEntries = Object.entries(RUNEBOUND);
 const runeboundLevel = 15;
 const wandererEntries = Object.entries(WANDERER);
@@ -210,7 +226,7 @@ export const LEGENDARIES = {
   saintsruin: { name: "Saint's Ruin", base: 'shield', desc: 'Blocking a hit sends out a holy shock: your weapon damage to every enemy within 3 m. At most once a second.', fixed: { block: [5, 9], armor: [10, 16] } },
   ...Object.fromEntries(runeboundEntries.map(([base, piece]) => [piece.appearance, {
     base, name: piece.name, appearance: piece.appearance, set: 'runebound', minLevel: runeboundLevel,
-    desc: 'Part of the Runebound set. Wear matching pieces to awaken its runes.',
+    desc: runePowers[base],
     fixed: runeboundAffixes[base],
   }])),
 };
@@ -499,10 +515,29 @@ export function raiseRarity(it, cls) {
 export const STASH_SIZE = 48, STASH_TABS = 6;
 export const STASH_TAB_COST = [0, 250, 1000, 3000, 8000, 20000];
 export const canStash = it => !!it && it.slot !== 'potion' && !it.qi;
+
+export function restoreItem(item) {
+  if (item.rarity !== 2) return migrateGem(item);
+  const piece = RUNEBOUND[item.base];
+  if (!piece || item.appearance !== piece.appearance) return migrateGem(item);
+  if (item.set && item.set !== 'runebound') return item;
+  if (item.name !== piece.name && !item.name?.startsWith(piece.name + ' of ')) return item;
+  return {
+    ...item,
+    name: piece.name,
+    rarity: SETS.runebound.rarity,
+    set: 'runebound',
+    leg: piece.appearance,
+  };
+}
+
 // a stash read from disk (or made new): tabs of STASH_SIZE cells holding item objects or null
 export function cleanStash(d) {
   const n = Math.max(1, Math.min(STASH_TABS, Array.isArray(d?.tabs) ? d.tabs.length : 1));
-  const tabs = Array.from({ length: n }, (_, t) => Array.from({ length: STASH_SIZE }, (_, i) => { const it = d?.tabs?.[t]?.[i]; return it && typeof it === 'object' && it.uid ? migrateGem(it) : null; }));   // (a gem kind that no longer exists: what replaced it)
+  const tabs = Array.from({ length: n }, (_, tab) => Array.from({ length: STASH_SIZE }, (_, index) => {
+    const item = d?.tabs?.[tab]?.[index];
+    return item?.uid ? restoreItem(item) : null;
+  }));
   return { tabs, ver: 1 };
 }
 

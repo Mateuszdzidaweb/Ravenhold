@@ -3,7 +3,10 @@
 // and they call each other and the rest of it as before.
 import { MAX_SOCKETS, SOCKET_STACK, gemFam, gemFits, gemId, gemMods, isGem, migrateGem } from '../gems.js';
 import { CAVE, DUNGEONS, baseZone, dungeonOf } from '../dungeon.js';
-import { BELT, POTION_TIERS, SLOTS, STONE_STACK, beltCap, cleanStash, genItem, genPotion, potionTier, sellPrice, vendorStock } from '../items.js';
+import {
+  BELT, POTION_TIERS, SLOTS, STONE_STACK, beltCap, cleanStash, genItem, genPotion, potionTier,
+  restoreItem, sellPrice, vendorStock,
+} from '../items.js';
 import { cellCenter, nearestFree, toCell, walkable } from '../path.js';
 import { ACT1, QUESTS, QUEST_VERSION, lastingStats, questPassivePts } from '../quests.js';
 import { newRecord, restoreRecord } from '../records.js';
@@ -138,8 +141,18 @@ export class PlayersPart {
     p.qv = QUEST_VERSION;
     // a waystone whose "light it" mission is done is lit (characters caught up past it never walked up to it)
     for (const id of ACT1) if (p.quests[id]) for (const st of QUESTS[id].steps) if (st.type === 'way' && !(p.flags.ways ||= []).includes(st.id)) p.flags.ways.push(st.id);
-    if (Array.isArray(s.inv)) { p.inv = new Array(INV_SIZE).fill(null); s.inv.slice(0, INV_SIZE).forEach((it, i) => { if (it && typeof it === 'object') p.inv[i] = migrateGem(it); }); }   // (migrateGem: a gem kind that no longer exists becomes what replaced it)
-    if (s.equip && typeof s.equip === 'object') for (const k of SLOTS) p.equip[k] = s.equip[k] && typeof s.equip[k] === 'object' ? s.equip[k] : null;   // before the belt check: a worn belt holds more
+    if (Array.isArray(s.inv)) {
+      p.inv = new Array(INV_SIZE).fill(null);
+      s.inv.slice(0, INV_SIZE).forEach((item, index) => {
+        if (item && typeof item === 'object') p.inv[index] = restoreItem(item);
+      });
+    }
+    if (s.equip && typeof s.equip === 'object') {
+      for (const slot of SLOTS) {
+        const item = s.equip[slot];
+        p.equip[slot] = item && typeof item === 'object' ? restoreItem(item) : null;
+      }
+    }
     // gear the class can't wear (18 Nov 2026: new characters of every class were given the warrior's body armour): the
     // untouched starting piece is swapped for the class's own; anything else goes to the bag if there's room
     for (const k of SLOTS) { const it = p.equip[k]; if (!it || !it.cls || it.cls === 'any' || it.cls === p.cls) continue;

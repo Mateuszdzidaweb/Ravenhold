@@ -1,7 +1,7 @@
 import { gearEntries, gearModel } from '../../shared/gear-guide.js';
 import { AFFIXES, BASES, RARITY, SETS, affixBounds } from '../../shared/items.js';
 import { SLOT_LABEL, CLASS_LABEL, baseStats, affixText } from '../../shared/item-catalogue.js';
-import { itemIconUrl } from '../../shared/item-icons.js';
+import { itemIconUrl, LEGEND_ART } from '../../shared/item-icons.js';
 import './gear.css';
 
 const statuses = { dedicated: 'Dedicated', shared: 'Shared model', generated: 'Generated', icon: 'Icon only' };
@@ -13,9 +13,12 @@ export const gearPanel = `
     <label>Find equipment<input type="search" name="query" placeholder="Name, set or bonus…"></label>
     <label>Class<select name="cls"><option value="">All classes</option>${options(CLASS_LABEL)}</select></label>
     <label>Slot<select name="slot"><option value="">All slots</option>${options(SLOT_LABEL)}</select></label>
-    <label>Collection<select name="group">
+    <label>Collection / set<select name="group">
       <option value="">All gear</option><option value="base">Base gear</option>
-      <option value="legend">Legendary</option><option value="set">Set pieces</option>
+      <option value="legend">Legendary</option><option value="set">All set pieces</option>
+      <optgroup label="Individual sets">
+        ${Object.entries(SETS).map(([id, set]) => `<option value="${id}">${set.name}</option>`).join('')}
+      </optgroup>
     </select></label>
     <label>3D coverage<select name="model"><option value="">All models</option>${options(statuses)}</select></label>
     <label>Sample level<input type="number" name="level" min="1" max="100" value="15"></label>
@@ -23,8 +26,10 @@ export const gearPanel = `
   </div>
   <div class="gear-total" role="status"></div>
   <div class="gear-cards"></div>
-  <dialog class="gear-large"><form method="dialog"><button aria-label="Close">×</button></form>
-    <img alt=""><h3></h3><p></p>
+  <dialog class="gear-large" aria-labelledby="gear-title">
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <div class="gear-view"><img alt=""><p></p></div>
+    <div class="gear-info"><h3 id="gear-title"></h3><div class="gear-description"></div></div>
   </dialog>`;
 
 function statLines(item) {
@@ -40,39 +45,51 @@ function statLines(item) {
   return lines;
 }
 
+function equipmentDetails(item, model, rolls) {
+  const set = SETS[item.set];
+  const bonuses = Object.entries(set?.text || {}).map(([count, text]) =>
+    `<li><b>${count} pieces</b> ${text}</li>`).join('');
+  const [low, high] = RARITY[item.rarity].affixes;
+  const range = low === high ? low : low + '–' + high;
+  const count = item.legend ? 2 : range;
+  return `<div class="gear-details">
+    ${item.legend ? '<p>' + item.legend.desc + '</p>' : ''}
+    ${set ? `<h4>${set.name} set</h4><ul>${bonuses}</ul>` : ''}
+    <h4>${count} random affix${count === 1 ? '' : 'es'} from</h4>
+    <ul>${rolls.map(roll => `<li>${roll}</li>`).join('')}</ul>
+    <small>${model.id ? 'Shape: ' + model.id : 'Inventory icon only. No separate worn model.'}</small>
+  </div>`;
+}
+
 function cardFor(item) {
   const type = BASES[item.base];
   const set = SETS[item.set];
   const model = gearModel(item);
   const viewer = item.cls === 'warrior' ? 'warrior' : 'archer';
   const source = itemIconUrl(item.base, item.lvl, item.rarity, viewer, item);
+  const icon = LEGEND_ART.has(item.leg)
+    ? `<img class="gear-icon" src="${source}" alt="" title="Inventory icon" loading="lazy">`
+    : '';
   const group = set ? set.name + ' set' : SLOT_LABEL[type.slot];
   const tier = item.start ? ' · ' + item.start + (isFinite(item.end) ? '–' + item.end : '+') : '';
-  const bonuses = Object.entries(set?.text || {}).map(([count, text]) => `<p>${count} pieces: ${text}</p>`).join('');
   const pool = Object.entries(AFFIXES).filter(([key, affix]) =>
     affix.on.includes(item.base) && !item.legend?.fixed[key] &&
     (!affix.cls || item.cls === 'any' || affix.cls === item.cls));
   const rolls = pool.map(([key, affix]) =>
     affixText(key, affixBounds(key, item.lvl, affix.r, RARITY[item.rarity].affMul)));
-  const [low, high] = RARITY[item.rarity].affixes;
-  const count = item.legend ? 2 : low === high ? low : low + '–' + high;
   const name = item.name;
   const stats = statLines(item);
-  const html = `<article class="gear-piece" data-kind="${model.status}">
+  const html = `<article class="gear-piece r${item.rarity}" data-kind="${model.status}">
     <button class="gear-art" aria-label="Enlarge ${name}" data-shape="${model.id || ''}">
       <img src="${source}" alt="" loading="lazy"><span>${statuses[model.status]}</span>
     </button>
-    <div><small>${CLASS_LABEL[item.cls]} · ${group}${tier}</small>
+    <div class="gear-overview">${icon}<small>${CLASS_LABEL[item.cls]} · ${group}${tier}</small>
       <h3>${name}</h3>
-      <div class="r${item.rarity}">${RARITY[item.rarity].name} · Level ${item.lvl}</div>
+      <div class="gear-rarity">${RARITY[item.rarity].name} · Level ${item.lvl}</div>
       <div class="gear-stats">${stats.join('<br>')}</div>
     </div>
-    <details><summary>Bonuses &amp; model</summary>
-      <p>${model.id ? 'Shape: ' + model.id : 'Inventory icon only. No separate worn model.'}</p>
-      ${item.legend ? '<p>' + item.legend.desc + '</p>' : ''}${bonuses}
-      <p><b>${count} random affix${count === 1 ? '' : 'es'}</b> from the following pool:</p>
-      ${rolls.join('<br>')}
-    </details>
+    <button class="gear-more" aria-haspopup="dialog">Bonuses &amp; model <span aria-hidden="true">↗</span></button>
+    <template>${equipmentDetails(item, model, rolls)}</template>
   </article>`;
   const search = [name, group, type.label, ...rolls, ...stats, ...Object.values(set?.text || {}),
     item.legend?.desc].join(' ').toLowerCase();
@@ -102,6 +119,28 @@ function requestPreview(button) {
   });
 }
 
+function showEquipment(dialog, card) {
+  const button = card.querySelector('.gear-art');
+  const name = card.querySelector('h3').textContent;
+  const overview = card.querySelector('.gear-overview').cloneNode(true);
+  overview.querySelector('h3').remove();
+  dialog.className = 'gear-large ' + [...card.classList].find(token => /^r\d+$/.test(token));
+  dialog.querySelector('h3').textContent = name;
+  dialog.querySelector('.gear-description').replaceChildren(overview, card.querySelector('template').content.cloneNode(true));
+  const image = button.querySelector('img').cloneNode();
+  image.loading = 'eager';
+  dialog.querySelector('img').replaceWith(image);
+  const updateImage = () => {
+    if (!dialog.contains(image)) return;
+    dialog.querySelector('p').textContent = button.querySelector('span').textContent;
+    image.src = button.querySelector('img').src;
+  };
+  updateImage();
+  requestPreview(button).then(updateImage);
+  dialog.showModal();
+  dialog.scrollTop = 0;
+}
+
 export function startGearGuide(root) {
   const observer = new IntersectionObserver(entries => {
     for (const entry of entries) {
@@ -117,7 +156,7 @@ export function startGearGuide(root) {
   let catalogue;
 
   function display() {
-    const term = value('query').trim().toLowerCase();
+    const term = value('query').trim().toLowerCase().replace(/^\+\d+\s+/, '');
     const group = value('group');
     const slot = value('slot');
     const heroClass = value('cls');
@@ -130,7 +169,7 @@ export function startGearGuide(root) {
       if (group === 'legend') return item.rarity === 3;
       if (group === 'set') return item.set;
       if (group === 'base') return !item.set && !item.legend;
-      return true;
+      return !group || item.set === group;
     });
     const counts = Object.entries(statuses).map(([key, label]) =>
       label + ': ' + results.filter(entry => entry.model.status === key).length);
@@ -151,18 +190,8 @@ export function startGearGuide(root) {
     else display();
   });
   cards.addEventListener('click', event => {
-    const button = event.target.closest('.gear-art');
-    if (!button) return;
-    const name = button.closest('article').querySelector('h3').textContent;
-    dialog.querySelector('h3').textContent = name;
-    const updateImage = () => {
-      if (dialog.querySelector('h3').textContent !== name) return;
-      dialog.querySelector('p').textContent = button.querySelector('span').textContent;
-      dialog.querySelector('img').src = button.querySelector('img').src;
-    };
-    updateImage();
-    requestPreview(button).then(updateImage);
-    dialog.showModal();
+    const button = event.target.closest('button');
+    if (button) showEquipment(dialog, button.closest('.gear-piece'));
   });
   rebuild();
 }

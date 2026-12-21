@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs';
 import { gearEntries, gearModel } from '../shared/gear-guide.js';
 import { computeStats } from '../shared/skills.js';
-import { BASES, LEGENDARIES, SETS } from '../shared/items.js';
+import { BASES, LEGENDARIES, SETS, cleanStash, itemLines, restoreItem } from '../shared/items.js';
 import { Sim } from '../shared/sim.js';
 import { itemIconUrl, tierOfCode } from '../shared/item-icons.js';
 import { BLACKSTORM, RUNEBOUND, WANDERER } from '../shared/looks.js';
@@ -26,6 +26,9 @@ ok(rareGlints.join() === '1,1,2', 'a Rare sparkles less: +7 and +8 faintly, +9 i
 ok(slotGlints(forgeGlints({ body: { up: 9, rarity: 0 } }), 'body') === 2, 'a Normal +9 sparkles like a Rare');
 
 const jerkin = genItem(10, { base: 'a_body', rarity: 0 });
+const pilgrims = gearEntries(12).filter(item => item.leg === 'pilgrim');
+ok(pilgrims.length === 2 && pilgrims.every(item => item.name === 'The Grey Pilgrim' &&
+  itemIconUrl(item.base, item.lvl, item.rarity, item.cls, item).includes('pilgrim')), 'both Grey Pilgrim entries retain their Legendary icon');
 const aegis = { ...jerkin, appearance: 'runebound_aegis' };
 ok(armourCode(jerkin) === 9 && armourCode(aegis) === 17, 'Runebound changes only the selected body armour');
 ok(canEquip(aegis, 'archer', 10) && !canEquip(aegis, 'archer', 9), 'appearance preserves equipment requirements');
@@ -39,6 +42,17 @@ ok(picture({ ...aegis, leg: 'emberheart' }) === '/models/items/icons/legend/embe
 const archer = { cls: 'archer', level: 15, equip: {} };
 const stages = [];
 for (const [base, piece] of Object.entries(RUNEBOUND)) {
+  const legacy = {
+    uid: 'legacy-' + base, base, name: piece.name + ' of the Tide', appearance: piece.appearance,
+    rarity: 2, up: 9, lvl: 10, mods: { dex: 4 }, stats: { dex: 4 },
+  };
+  const restored = cleanStash({ tabs: [[legacy]] }).tabs[0][0];
+  ok(restored.rarity === 3 && restored.set === 'runebound' && restored.leg === piece.appearance &&
+    restored.name === piece.name && restored.uid === legacy.uid && restored.up === 9 && restored.lvl === 10 &&
+    restored.mods.dex === 4 && restored.stats.dex === 4, piece.name + ' upgrades without rerolling');
+  ok(restoreItem(restored) === restored, piece.name + ' upgrades only once');
+  const cosmetic = { ...legacy, appearance: undefined, look: { appearance: piece.appearance } };
+  ok(restoreItem(cosmetic).rarity === 2, piece.name + ' cosmetic alone does not upgrade gear');
   const gear = genItem(15, { leg: piece.appearance, cls: 'archer' });
   ok(gear.base === base && gear.set === 'runebound' && gear.rarity === 3, piece.name + ' drops as a Legendary');
   ok(canEquip(gear, 'archer', 15) && !canEquip(gear, 'archer', 14) && !canEquip(gear, 'warrior', 15),
@@ -56,6 +70,52 @@ ok(stages[4].crit === stages[3].crit + 5 && stages[4].critMulti === stages[3].cr
   'full Runebound grants both critical bonuses');
 
 ok(stages[5].dmgPct !== stages[4].dmgPct || stages[5].dmgMax > stages[4].dmgMax, 'six Runebound pieces grant Damage');
+
+function checkRunePowers() {
+  const sim = new Sim();
+  const hero = sim.addPlayer('runes', 'Hunter', 0, 'archer');
+  hero.equip = archer.equip;
+  hero.S = { armor: 0, leg: computeStats(hero).leg };
+  hero.maxHp = 1000;
+  hero.hp = 1000;
+  hero.mp = 0;
+  hero.st = 60;
+  const foe = { kind: 'wolf', aggro: true, armor: 0, hp: 5000, maxHp: 5000, fx: {}, def: {}, x: hero.x + 9, z: hero.z };
+  function hit(source, critical = false) {
+    const before = foe.hp;
+    sim.damage(foe, 100, hero, critical, source);
+    return Math.round(before - foe.hp);
+  }
+  ok(hit('power') === 104, 'longbow rewards ranged skill hits');
+  foe.x = hero.x;
+  ok(hit('power') === 100, 'no longbow bonus at close range');
+  foe.x += 9;
+  ok(hit('atk', true) === 100 && hit('atk', true) === 100 && hero.mp === 3, 'helm limits repeated critical hits');
+  sim.time += 2;
+  hit('dot:fire', true);
+  ok(hero.mp === 3 && hit('atk', true) === 100 && hero.mp === 6, 'helm recharges and ignores damage over time');
+  ok(hit('atk') === 112 && hit('atk') === 100, 'gloves boost only the fourth basic hit, without stacking the bow');
+  sim.damage(hero, 100, foe, false, 'atk');
+  ok(hero.hp === 905, 'aegis reduces a hit at high life');
+  hero.hp = 520;
+  sim.damage(hero, 100, foe, false, 'atk');
+  sim.damage(hero, 100, foe, false, 'atk');
+  ok(hero.hp === 320 && hero.st === 68, 'legguards restore stamina once at low life, without aegis reduction');
+  sim.time += 10;
+  hero.st = hero.maxSt - 1;
+  sim.damage(hero, 10, foe, false, 'atk');
+  ok(hero.st === hero.maxSt, 'legguards recharge but cannot overfill stamina');
+  hero.st = 60;
+  sim.startRoll(hero, hero.x + 1, hero.z);
+  sim.startRoll(hero, hero.x + 1, hero.z);
+  ok(hero.st === 23, 'treads refund only a successful roll');
+}
+
+checkRunePowers();
+for (const item of Object.values(archer.equip)) {
+  ok(itemLines(item).some(line => line.special && line.t === LEGENDARIES[item.leg].desc),
+    item.name + ' shows its power');
+}
 
 // the Raven Wanderer: a Rare set, from level 6, drawn by its own fitted models and icons at any level
 const wanderer = { cls: 'archer', level: 20, equip: {} };

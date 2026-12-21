@@ -14,10 +14,10 @@ export function gearEntries(level = 15, rarity = 0) {
       });
     }
   }
-  for (const legend of Object.values(LEGENDARIES)) {
+  for (const [leg, legend] of Object.entries(LEGENDARIES)) {
     if (legend.set) continue;
     for (const base of legend.bases || [legend.base]) {
-      entries.push({ name: legend.name, base, cls: BASES[base].cls || 'any', rarity: 3, lvl: level, legend });
+      entries.push({ name: legend.name, base, cls: BASES[base].cls || 'any', rarity: 3, lvl: level, leg, legend });
     }
   }
   for (const [base, type] of Object.entries(BASES)) {
