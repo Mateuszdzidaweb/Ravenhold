@@ -1,5 +1,5 @@
 // The chat and the log under it (split out of src/main.js): log adds a line (system, loot, quest or a player's words);
-// chatUI opens and closes the typing line. Sending and the speech bubbles are in src/main.js and src/game/events.js
+// chatUI opens and closes the typing line. Sending and the speech bubbles are in src/main.js and src/game/events/chat.js
 // ('chat'); the server's rules in shared/sim.js (CHAT).
 import { THEME } from '../theme.js';
 import { toUi } from './ui-scale.js';

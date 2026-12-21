@@ -81,7 +81,8 @@ import {
   MODEL_BASES,
   cachedItemModels,
 } from './render/item-models.js';
-import { initEvents, EL_ARROW, ICE_GEO, ICE_MAT, handleEvent } from './game/events.js';
+import { initEvents, ELEMENT_COLORS, handleEvent } from './game/events.js';
+import { createFrozenBlock, BLOCK_RADIUS } from './render/frozen-block.js';
 import { initSkillFx, playSkill } from './game/skill-fx.js';
 import { initMasteryFx } from './game/mastery-fx.js';
 import { BOW_T } from './render/bow-look.js';
@@ -122,8 +123,8 @@ const game = {
   get DGN() {
     return DGN;
   },
-  get EL_ARROW() {
-    return EL_ARROW;
+  get ELEMENT_COLORS() {
+    return ELEMENT_COLORS;
   },
   get FAN() {
     return FAN;
@@ -3750,7 +3751,7 @@ function frame(now = performance.now()) {
     const ox = v.x;
     const oz = v.z;
     // hit-stop (combat feel): a crit or a killing blow holds the creature still for a few hundredths of a second, the
-    // blow landing (src/game/events.js sets stopT); it catches up after
+    // blow landing (src/game/events/ sets stopT); it catches up after
     const stop = v.stopT > 0;
     if (stop) v.stopT -= dt;
     if (!stop) {
@@ -3759,7 +3760,7 @@ function frame(now = performance.now()) {
       v.rot = angLerp(v.rot, v.trot, 1 - Math.exp(-16 * dt));
     }
     const sp = Math.hypot(v.x - ox, v.z - oz) / Math.max(dt, 1e-4);
-    // a killing blow knocks the body back along the shot, a small creature off its feet (events.js sets kb); the corpse
+    // a killing blow knocks the body back along the shot, a small creature off its feet (events/deaths.js sets kb); the corpse
     // stays where it lands, and comes back to its place when the creature does
     let kx = 0;
     let ky = 0;
@@ -3858,9 +3859,8 @@ function frame(now = performance.now()) {
       if (DARK) {
         v.ice = fx.frost.encase(br, bh);
       } else {
-        // ICE_GEO has a radius of 0.7
-        const k = 1 / 0.7;
-        v.ice = new THREE.Mesh(ICE_GEO, ICE_MAT);
+        const k = 1 / BLOCK_RADIUS;
+        v.ice = createFrozenBlock();
         v.ice.userData.sharedMat = true;
         v.ice.scale.set(br * 1.2 * k, bh * 0.58 * k, br * 1.2 * k);
         v.ice.position.y = bh * 0.5;

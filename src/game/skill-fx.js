@@ -1,5 +1,5 @@
 // Skills as seen (split out of src/main.js): each skill's animation, projectiles and effects when the server says it
-// was used (the 'skill' event, src/game/events.js).
+// was used (the 'skill' event, src/game/events/attacks.js).
 import { ACTIVE } from '../../shared/skills.js';
 import { frostAccent, lightTrapBranches, weaveWard } from '../render/frost-mastery.js';
 import { flameStyle, fireArrow, ignite, vaultWake, fireBloom } from '../render/flame-path.js';
@@ -131,7 +131,7 @@ export function playSkill(e, v) {
       } else {
         game.fx.dustBurst(here, 0.8);
       }
-      break; // the landing: 'land' in events.js (cracks)
+      break; // the landing: 'land' in events/landings.js (cracks)
     case 'warcry': {
       if (!v.c.skill?.('warcry')) v.c.play('cry', 0.7);
       const V = VFX(); // (Dark: on the shout, 0.3 s in)
@@ -203,7 +203,7 @@ export function playSkill(e, v) {
       break;
     }
     case 'charge': {
-      // the arrival: 'land' with ch (events.js)
+      // the arrival: 'land' with ch (events/landings.js)
       v.c.skill?.('charge');
       const to = t ? game.headPos(t, 0) : at;
       if (to) game.fx.chargeRun(here, to, 0x8ab0d0);
@@ -272,7 +272,7 @@ export function playSkill(e, v) {
       break;
     }
     // Earthbreaker (docs/warrior-paths.md; earth.js): the slams land on the windup; the eruptions, aftershocks, Molten
-    // Rift's blast and the maul's crash come with the server's 'quake' events (events.js), where and when they hit
+    // Rift's blast and the maul's crash come with the server's 'quake' events (events/quakes.js), where and when they hit
     case 'fault':
     case 'tremor':
     case 'roar':
@@ -335,7 +335,7 @@ function fireGround(event, caster, skill, at, mine, color, style) {
 // archer skills, drawn by their kind of shot in their element's colour (docs/archer-paths.md)
 function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
   const el = A.el;
-  const col = game.EL_ARROW[el] || 0xffd060;
+  const col = game.ELEMENT_COLORS[el] || 0xffd060;
   const anim = name => {
     if (!v.c.skill?.(name)) bowAnim();
   };
@@ -879,7 +879,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         break;
       }
       // Toxic Rain: the arrow shot at the sky, a sickly cloud gathering over the spot, and each wave of arrows drawn
-      // as the server announces it ('wave' events, events.js: fx.rainWave), so a Downpour gem's waves follow the enemy
+      // as the server announces it ('wave' events, events/zones.js: fx.rainWave), so a Downpour gem's waves follow the enemy
       if (A.hits > 1) {
         anim('rain');
         if (near) {

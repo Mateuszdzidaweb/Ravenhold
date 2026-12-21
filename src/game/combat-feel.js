@@ -1,6 +1,6 @@
 // Combat feel: arrows that stay stuck in creatures, and blood on the ground where creatures die.
 // Client only; the server's fight is unchanged. Each effect has a fixed maximum and is one draw call.
-// Hit-stop, killing blows, damage numbers and loot arcs live in events.js, main.js and loot.js.
+// Hit-stop, killing blows, damage numbers and loot arcs live in events/hits.js, events/deaths.js, main.js and loot.js.
 import * as THREE from 'three';
 
 const MAX_ARROWS = 64;

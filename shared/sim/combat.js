@@ -2065,7 +2065,7 @@ export class CombatPart {
   // the reaction gems on a kill (shared/gems.js; f: the dead one's statuses): Shatter, a frozen enemy killed by the
   // skill bursts into shards that chill everything within SHATTER.r m; Wildfire, an enemy that dies while burning from
   // the skill (whatever killed it, the burn itself too: a burn remembers the skill that lit it) passes its burn on, as
-  // hot and for a full burn, to everything within G.wildfire m. The 'react' event draws them (src/game/events.js). Not
+  // hot and for a full burn, to everything within G.wildfire m. The 'react' event draws them (events/reactions.js). Not
   // from things (Rift Stones, pillars).
   reactKill(player, target, src, f) {
     if (!f || target.def?.still) return;
