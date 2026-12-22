@@ -10,3 +10,9 @@ export function createSequence(seed) {
     return (state - 1) / 2147483646;
   };
 }
+
+// Both ways of drawing from one sequence, for a part that keeps its own.
+export function createRandom(seed) {
+  const random = createSequence(seed);
+  return { random, randomBetween: (min, max) => min + random() * (max - min) };
+}

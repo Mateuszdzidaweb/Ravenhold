@@ -2,7 +2,7 @@
 // wall, and a rocky stretch past each end of the town's wall.
 import { QUAY_X } from '../../../../shared/world.js';
 import { MODELS } from '../../models.js';
-import { createSequence } from '../../random.js';
+import { createRandom } from '../../random.js';
 import { MAP_MARKS } from '../map-marks.js';
 import { tonedMaterial } from '../scans.js';
 import { WATER_LEVEL } from './harbour-sizes.js';
@@ -16,8 +16,7 @@ const WET_SHADE = 0.62; // wet rock is darker than the scans
 export function addHarbourRocks({ batch }, isClear) {
   const { coast_rocks_05: cluster, coast_rocks_03: shoreRocks } = MODELS.ph;
   if (!cluster) return;
-  const random = createSequence(9157);
-  const between = (min, max) => min + random() * (max - min);
+  const { randomBetween: between } = createRandom(9157);
   const wetMaterials = new Map();
 
   const addRock = (part, { x, z, scale, sunk }) => {

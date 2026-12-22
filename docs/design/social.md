@@ -149,7 +149,7 @@ The user: "make one of the buildings accessible, add an NPC which will be a mark
 - **The building:**
   - The three-storey stone hall on the north side of the square, beside the clock tower, is now the Exchange. Its door is on the square, with a hanging sign.
   - It's in `town.json` as `portal: 'market'`, `sign: true`, with the door moved 1 m west, clear of the tower.
-  - Inside is a shared room like the tavern's, with no PvP (`ZONES.market`): the broker's counter with her ledger, scales and coins, shelves, a hearth, a table of wares, crates, barrels and sacks (`MARKET_PROPS`). It's built by the same code as the farmhouse (`buildRoom`, `src/render/world.js`) and lit the same way, so no new shaders.
+  - Inside is a shared room like the tavern's, with no PvP (`ZONES.market`): the broker's counter with her ledger, scales and coins, shelves, a hearth, a table of wares, crates, barrels and sacks (`MARKET_PROPS`). It's built by the same code as the farmhouse (`src/render/world/rooms/room-shell.js`) and lit the same way, so no new shaders.
   - It's warmed up a few seconds after the farmhouse, so the first visit doesn't stutter.
   - On the world map, the trader marker sits at its door, labelled "The Exchange".
 - **Hesper Vane, Broker** stands behind the counter. Clicking her opens the market board (`server/market.js`, saved in `data/market.json`). The board is shared by every channel.

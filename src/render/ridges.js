@@ -137,7 +137,7 @@ export function buildRidges({ T, bounds: B, shadows = true }) {
   const SCANS = ['namaqualand_boulder_05', 'boulder_01', 'rock_moss_set_01', 'rock_moss_set_02'].filter(
     id => MODELS.ph?.[id]?.length,
   );
-  // (the pale scans darkened, as in the wilds: world.js PH_DARK)
+  // (the pale scans darkened, as in the wilds: EXTRA_DARK in world/scans.js)
   const DIM = { namaqualand_boulder_05: 0.55, boulder_01: 0.8 };
   const dimmed = new Map();
   const matFor = (id, m) => {

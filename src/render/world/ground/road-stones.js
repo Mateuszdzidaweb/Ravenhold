@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { DIRT_PATHS } from '../../../../shared/world.js';
 import { THEME } from '../../../theme.js';
-import { createSequence } from '../../random.js';
+import { createRandom } from '../../random.js';
 import { PEBBLE, projectFromThreeSides } from '../stones.js';
 import { isCartRoad, walkRoad } from './road-lines.js';
 
@@ -12,8 +12,7 @@ const CHUNK = 20; // metres: the stones are drawn chunk by chunk, so those off t
 // `random` is a sequence of their own, so the trees and the rest of the world stay where they are.
 export function addRoadStones({ textures, world }) {
   if (THEME.id !== 'dark' || !textures.rockP) return;
-  const random = createSequence(911);
-  const between = (min, max) => min + random() * (max - min);
+  const { random, randomBetween: between } = createRandom(911);
   const chunks = new Map();
   for (const road of DIRT_PATHS) {
     walkRoad(road, STEP, (x, z, segment) => {
