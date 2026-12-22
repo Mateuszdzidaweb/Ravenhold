@@ -58,7 +58,7 @@ function onWelcome(id, character) {
   game.myId = id;
   noteCharacter(character?.charId);
   game.ui.state.dev = Boolean(character?.dev);
-  if (!character?.dev) removeTestVendors(game);
+  if (!character?.dev) removeTestVendors();
   runTestStart(game);
   if (character?.loaded) welcomeBack(character);
   else welcomeNewcomer();

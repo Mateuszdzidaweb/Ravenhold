@@ -6,6 +6,7 @@ import { rememberLevel } from '../entry/enter-game.js';
 import { syncGather } from '../gathering.js';
 import { showInvitation } from './social.js';
 import { dungeonRun } from '../places/dungeon-run.js';
+import { showLitWaystones } from '../townspeople/waystones.js';
 
 const TREE_NOTE_TIME = 6000; // ms
 
@@ -23,7 +24,7 @@ export function updateOwnCharacter(character) {
   if (character.treeReset) explainNewTree();
   if (character.treq) showInvitation(character.treq, 'trade');
   game.ui.update(character);
-  if (character.flags) game.syncWays(game.ui.state.me);
+  if (character.flags) showLitWaystones(game.ui.state.me);
   if (!character.full) return;
   if (character.level) rememberLevel(character.level);
   // these read what ui.update has just stored

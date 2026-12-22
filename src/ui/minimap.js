@@ -32,6 +32,7 @@ const homeOut = H => {
 
 import { zoneArtReady, zoneArt, zoneBorder, BORDER_M } from './world-map.js';
 import { getDungeon } from '../game/places/where.js';
+import { questGivers } from '../game/townspeople/quest-givers.js';
 
 // (not indented: multi-line template strings stay as they were)
 export function createMinimap(game) {
@@ -492,20 +493,14 @@ export function createMinimap(game) {
       context.fillText('i', 0, 1);
       context.restore();
     };
+    // whoever the quests you follow lead to has a mark already
+    const isGoalHere = npc =>
+      game.questGoals.some(({ kind, x, z }) => (kind === 'turnin' || kind === 'talk') && x === npc.x && z === npc.z);
     if (game.myZone === 'town') {
-      for (const questNpc of game.questNpcs) {
-        if (
-          questNpc.offer &&
-          !game.questGoals.some(
-            questGoal =>
-              (questGoal.kind === 'turnin' || questGoal.kind === 'talk') &&
-              questGoal.x === questNpc.n.x &&
-              questGoal.z === questNpc.n.z,
-          )
-        ) {
-          const [sx, sy] = toMap(questNpc.n.x, questNpc.n.z);
-          if (inView(sx, sy)) info(sx, sy, false);
-        }
+      for (const { npc, hasOffer } of questGivers) {
+        if (!hasOffer || isGoalHere(npc)) continue;
+        const [sx, sy] = toMap(npc.x, npc.z);
+        if (inView(sx, sy)) info(sx, sy, false);
       }
     }
     // party members out of view: a green arrow on the rim towards each; pings: a pulsing gold ring, or a gold arrow on

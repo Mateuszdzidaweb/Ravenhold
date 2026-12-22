@@ -5,6 +5,7 @@
 //   ?kit=gems    with every gem your skills can take, and sockets
 // Any other server ignores the messages these send.
 import { VENDORS } from '../../../shared/world.js';
+import { removeTestShops } from '../townspeople/services.js';
 
 const SPOT = /^(-?[\d.]+),(-?[\d.]+)$/;
 const DUNGEON_KEY = /^[a-z][a-z0-9_]*$/;
@@ -13,16 +14,12 @@ const START_DELAY = 300;
 const KIT_DELAY = 600;
 const DUNGEON_DELAY = 2500; // time for the dungeon to open before moving inside it
 
-export function removeTestVendors(game) {
-  removeWhere(game.vendorNpcs, vendorNpc => {
-    if (!vendorNpc.V.dev) return false;
-    vendorNpc.c?.root.removeFromParent();
-    vendorNpc.el.remove();
-    removeWhere(game.npcs, npc => npc === vendorNpc.c);
-    return true;
-  });
+export function removeTestVendors() {
+  removeTestShops();
   // off the world map too
-  removeWhere(VENDORS, vendor => vendor.dev);
+  for (let index = VENDORS.length - 1; index >= 0; index--) {
+    if (VENDORS[index].dev) VENDORS.splice(index, 1);
+  }
 }
 
 export function runTestStart(game) {
@@ -40,10 +37,4 @@ export function runTestStart(game) {
   if (kit === 'gems') sendLater({ c: 'gemkit' }, KIT_DELAY);
   // a reload then starts normally
   if (spot || dungeonKey || kit) history.replaceState(null, '', location.pathname);
-}
-
-function removeWhere(list, isUnwanted) {
-  for (let index = list.length - 1; index >= 0; index--) {
-    if (isUnwanted(list[index])) list.splice(index, 1);
-  }
 }

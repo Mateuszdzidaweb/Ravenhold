@@ -4,6 +4,8 @@ import { PORTALS } from '../../../shared/world.js';
 import { chestViews } from '../loot.js';
 import { gatherViews } from '../gathering.js';
 import { camera } from '../picture/camera.js';
+import { questGivers } from '../townspeople/quest-givers.js';
+import { services, zoneOf } from '../townspeople/services.js';
 
 // Where things overlap, the first of these to find something wins.
 const FINDERS = [
@@ -71,16 +73,16 @@ function findPlayer() {
   return hit && { kind: 'player', view: hit.userData.view };
 }
 
-// The shopkeepers, and the stash in your house.
+// The shopkeepers, and what opens a window like theirs: the stash, the bounty board, the waystones.
 function findVendor() {
-  const vendors = game.vendorNpcs.filter(({ V: vendor }) => (vendor.zone || 'town') === game.myZone);
-  const hit = nearestHit(vendors.map(vendor => vendor.hit));
+  const nearby = services.filter(({ vendor }) => zoneOf(vendor) === game.myZone);
+  const hit = nearestHit(nearby.map(({ target }) => target));
   return hit && { kind: 'vendor', vendor: hit.userData.vendor };
 }
 
 function findQuestGiver() {
   if (game.myZone !== 'town') return null;
-  const hit = nearestHit(game.questNpcs.map(questNpc => questNpc.hit));
+  const hit = nearestHit(questGivers.map(({ target }) => target));
   return hit && { kind: 'npc', npc: hit.userData.npc };
 }
 

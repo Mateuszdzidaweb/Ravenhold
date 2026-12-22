@@ -1,5 +1,6 @@
 // Clicking a shopkeeper or a quest giver walks you to them; once you are there, the shop or the conversation opens.
 import { openDialog } from '../../ui/npc-dialog.js';
+import { questGivers } from '../townspeople/quest-givers.js';
 
 const CLICK_COLOR = 0xffd27a;
 // Metres: where you are sent to stand, and how near counts as having arrived.
@@ -61,7 +62,7 @@ function hasReached(person, { arrivedWithin }) {
 }
 
 function turnToPlayer(npc) {
-  const { c: figure } = game.questNpcs.find(questNpc => questNpc.n === npc);
+  const { figure } = questGivers.find(giver => giver.npc === npc);
   figure.root.rotation.y = Math.atan2(game.me.x - npc.x, game.me.z - npc.z);
 }
 

@@ -5,19 +5,15 @@ import { makeTextures } from './render/textures.js';
 import { buildWorld } from './render/world.js';
 import { loadModels, modelCharacter, MODELS } from './render/models.js';
 import { Effects } from './render/effects.js';
-import { createTownsfolk } from './render/townsfolk.js';
-import { createFarmfolk } from './render/farmfolk.js';
-import { createWildlife } from './render/wildlife.js';
 import { makeLoadingScreen } from './ui/loading-screen.js';
 import { makeTownPortals } from './render/town-portal.js';
-import { makeChest, setChestFx } from './render/chests.js';
+import { setChestFx } from './render/chests.js';
 import { makeSound } from './audio/sound.js';
 import { sharpState } from './render/sharp-textures.js';
-import { ZONES, NPCS } from '../shared/world.js';
+import { ZONES } from '../shared/world.js';
 import { ENEMY } from '../shared/sim.js';
-import { VENDORS, STASH } from '../shared/world.js';
-import { ACT1, questState, npcQuests, questRewardItem } from '../shared/quests.js';
-import { WAYSTONES, litWays } from '../shared/waystones.js';
+import { VENDORS } from '../shared/world.js';
+import { ACT1, questState, questRewardItem } from '../shared/quests.js';
 import { createGameUI, icon } from './ui/game-ui.js';
 import { createWorldMap } from './ui/world-map.js';
 import { createQuestJournal } from './ui/quest-journal.js';
@@ -58,20 +54,14 @@ import { initFramePace, needsNewShadows, pace, startFrame } from './game/picture
 import { applyLighting, initLighting } from './game/picture/lighting.js';
 import { daylight, updateDaylight } from './game/picture/day-cycle.js';
 import { initSun, sun, updateSun } from './game/picture/sun.js';
-import {
-  bodySphere,
-  camera,
-  cameraDirection,
-  cameraTarget,
-  HAS_PERSPECTIVE,
-  isInView,
-  jolt,
-  pixelsPerMetre,
-  toScreen,
-  updateCamera,
-  viewFrustum,
-} from './game/picture/camera.js';
+import { camera, cameraDirection, cameraTarget, HAS_PERSPECTIVE, isInView, jolt, pixelsPerMetre, toScreen, updateCamera } from './game/picture/camera.js';
 import { damp } from './game/easing.js';
+import {
+  addTownspeople,
+  closeWindowsLeftBehind,
+  getTownspeopleModels,
+  updateTownspeople,
+} from './game/townspeople/townspeople.js';
 import { initDungeonScenes, isDungeonLoading, takeDown } from './game/places/dungeon-scenes.js';
 import { dungeonRun } from './game/places/dungeon-run.js';
 import { sendTextures, warmUpPlaces } from './game/places/warm-up.js';
@@ -91,7 +81,6 @@ import { setTarget, showSelection, targetView } from './game/input/selection.js'
 import { talkOnArrival } from './game/input/talk-on-arrival.js';
 import { drawEntities, initEntityDrawing } from './game/entities/draw-entities.js';
 import { updateLeaps } from './game/entities/leaps.js';
-import { createDrawnFigure } from './render/drawn-figure.js';
 import { initServerMessages } from './game/server/messages.js';
 import { onlineLabel } from './game/server/channels.js';
 import { getParty, getSocialState, updateSocialBars } from './game/server/social.js';
@@ -104,7 +93,7 @@ import {
 } from './game/town-portals.js';
 import { floatText, initFloatText, updateFloatText } from './ui/float-text.js';
 import { getTracked, initQuestTracker, npcName, renderQuestTracker, setTracked } from './ui/quest-tracker.js';
-import { closeDialog, dialogNpc, hasNews, initNpcDialog, showLore } from './ui/npc-dialog.js';
+import { initNpcDialog, showLore } from './ui/npc-dialog.js';
 
 const GRASS_OTHERS = [null, null]; // reused every frame
 
@@ -117,12 +106,6 @@ const game = {
   get emitters() {
     return emitters;
   },
-  get syncWays() {
-    return syncWays;
-  },
-  get npcs() {
-    return npcs;
-  },
   get canvas() {
     return canvas;
   },
@@ -134,9 +117,6 @@ const game = {
   },
   get townPortals() {
     return townPortals;
-  },
-  get vendorNpcs() {
-    return vendorNpcs;
   },
   get worldMap() {
     return worldMap;
@@ -260,9 +240,6 @@ const game = {
   },
   set questGoals(v) {
     questGoals = v;
-  },
-  get questNpcs() {
-    return questNpcs;
   },
   get renderer() {
     return renderer;
@@ -436,250 +413,7 @@ initSun(game, getLevel().shadow);
 initLighting(game);
 applyTextureDetail();
 
-// ------------------------------------------------------------------ NPCs (decorative + quest giver)
-const npcs = [];
-const questNpcs = [];
-const vendorNpcs = [];
-
-const NPC_LOOK = {
-  barkeep: 'barkeep',
-  sailor: 'sailor',
-  sailor2: 'sailor2',
-  merchant: 'merchant',
-  noble: 'noble',
-  woman: 'woman',
-  smith: 'smith',
-  guard: 'guard',
-  harbour: 'harbour',
-  lapidary: 'merchant',
-  scribe: 'noble',
-  glamourer: 'woman',
-}; // (scribe: the test book seller)   // (lapidary: the gem trader's code-built fallback)
-
-// the Meshy figures of the quest people and the vendors; everyone else keeps the code-built figure
-const NPC_MODEL = {
-  sentinel: 'sentinel',
-  wend: 'harbourmaster',
-  hale: 'captain_hale',
-  aldous: 'aldous',
-  hesk: 'tanner',
-  fenn: 'fenn',
-  tamsin: 'tamsin',
-  corin: 'corin',
-  smith: 'smith',
-  herbalist: 'herbalist',
-  ysolde: 'ysolde',
-  bram: 'bram',
-  orla: 'orla',
-  jory: 'jory',
-  lapidary: 'lapidary',
-  haldane: 'labourer',
-  marta: 'townswoman',
-  gerrit: 'townsman',
-  nan: 'townswoman',
-  glamourer: 'townswoman',
-};
-
-// (the outposts' and huts' people) // (lapidary: Idony the gem trader) // (the last four: the rebuilt questline's
-// people)
-// the stash chest in your house (STASH.zone): an iron-bound chest, a bit larger than the ones in the wilds; clicked
-// like a vendor, it opens your stash (src/ui/game-ui/stash.js). Built once, never opens or animates: it costs nothing per
-// frame
-{
-  const chest = makeChest({ id: 'stash', zn: 'town', x: STASH.x, z: STASH.z, k: 'iron', r: STASH.r, o: false });
-  chest.g.scale.setScalar(1.3);
-  chest.glint.visible = false;
-  chest.glow.visible = false;
-  chest.hit.userData.chest = null;
-  chest.hit.userData.vendor = STASH;
-  world.home.add(chest.g);
-  const element = document.createElement('div');
-  element.className = 'lbl npc';
-  element.innerHTML = `<div class="nm">${esc(STASH.name)}</div>`;
-  $('labels').appendChild(element);
-  vendorNpcs.push({ V: { ...STASH, labelY: 1.35 }, c: null, hit: chest.hit, el: element });
-}
-
-// the bounty board by the east gate (shared/bounty.js): the board itself is in the town's batch (src/render/world.js);
-// this is what you click, and its label
-{
-  const vendor = VENDORS.find(vendor => vendor.kind === 'board');
-  if (vendor) {
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.9, 2.6), new THREE.MeshBasicMaterial({ visible: false }));
-    hit.position.set(vendor.x, 1.45, vendor.z);
-    hit.userData.vendor = vendor;
-    world.town.add(hit);
-    const element = document.createElement('div');
-    element.className = 'lbl npc';
-    element.innerHTML = `<div class="nm">${esc(vendor.name)}</div>`;
-    $('labels').appendChild(element);
-    vendorNpcs.push({ V: { ...vendor, labelY: 2.95 }, c: null, hit, el: element });
-  }
-}
-
-// the waystones (shared/waystones.js): a tapered standing stone and a rune that glows once you have lit it. Shared
-// geometry and two materials for all four; no lights. Clicked like a vendor: it opens the travel window
-// (src/ui/game-ui/boards.js)
-const wayViews = [];
-
-{
-  const geometry = new THREE.CylinderGeometry(0.32, 0.55, 2.3, 5);
-  const gR = new THREE.PlaneGeometry(0.42, 0.9);
-  const gB = new THREE.CylinderGeometry(0.9, 1.05, 0.22, 7);
-  const material = new THREE.MeshStandardMaterial({ color: 0x5a5852, roughness: 0.95 });
-  const mOn = new THREE.MeshBasicMaterial({ color: 0x4f8fd8, transparent: true, opacity: 0.8 });
-  const mOff = new THREE.MeshBasicMaterial({ color: 0x2c2b29 });
-  for (const waystone of WAYSTONES) {
-    const group = new THREE.Group();
-    group.position.set(waystone.x, 0, waystone.z);
-    group.rotation.y = waystone.rot;
-    const base = new THREE.Mesh(gB, material);
-    base.position.y = 0.11;
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.y = 1.37;
-    mesh.castShadow = true;
-    const rune = new THREE.Mesh(gR, mOff);
-    rune.position.set(0, 1.5, 0.47);
-    rune.rotation.x = -0.1;
-    group.add(base, mesh, rune);
-    world.town.add(group);
-    const V = {
-      id: 'way:' + waystone.id,
-      kind: 'way',
-      name: waystone.name,
-      x: waystone.x,
-      z: waystone.z,
-      w: waystone.id,
-      labelY: 2.85,
-    };
-    const hit = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.7, 0.7, 2.6, 6),
-      new THREE.MeshBasicMaterial({ visible: false }),
-    );
-    hit.position.y = 1.3;
-    group.add(hit);
-    hit.userData.vendor = V;
-    const element = document.createElement('div');
-    element.className = 'lbl npc';
-    element.innerHTML = `<div class="nm">${esc(waystone.name)}</div>`;
-    $('labels').appendChild(element);
-    vendorNpcs.push({ V, c: null, hit, el: element });
-    wayViews.push({ W: waystone, rune, on: null });
-  }
-  // a lit stone's rune: checked when your snapshot changes (cheap: four stones)
-  var syncWays = me => {
-    const lit = litWays(me);
-    for (const wayView of wayViews) {
-      const on = lit.includes(wayView.W);
-      if (on !== wayView.on) {
-        wayView.on = on;
-        wayView.rune.material = on ? mOn : mOff;
-      }
-    }
-  };
-}
-
-// { c, n, V, rot }: those with a Meshy figure (they talk while you speak to them; Oswin hammers at his anvil)
-const npcModels = [];
-
-for (const npc of NPCS) {
-  const vendor = VENDORS.find(
-    vendor => vendor.npc === npc.look && Math.hypot(vendor.x - npc.x, vendor.z - npc.z) < 1.5,
-  );
-  const mid = npc.zone === 'town' ? NPC_MODEL[npc.id || vendor?.id] : null;
-  const mc =
-    mid && THEME.id === 'dark' && THEME.useModels !== false
-      ? modelCharacter(mid, mid === 'smith' ? { hold: 'hammer' } : {})
-      : null;
-  const c = mc || createDrawnFigure(NPC_LOOK[npc.look]);
-  c.root.position.set(npc.x, 0, npc.z);
-  if (mc) npcModels.push({ c, n: npc, V: vendor, rot: npc.rot });
-  c.root.rotation.y = npc.rot;
-  c.setSit(npc.pose === 'sit');
-  c.state.phase = Math.random() * 10;
-  (world[npc.zone] || world.tavern).add(c.root);
-  npcs.push(c);
-  const V = VENDORS.find(vendor => vendor.npc === npc.look && Math.hypot(vendor.x - npc.x, vendor.z - npc.z) < 1.5);
-  if (V) {
-    const hit = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.6, 0.6, 2.1, 8),
-      new THREE.MeshBasicMaterial({ visible: false }),
-    );
-    hit.position.y = 1;
-    c.root.add(hit);
-    hit.userData.vendor = V;
-    const element = document.createElement('div');
-    element.className = 'lbl npc';
-    element.innerHTML = `<div class="nm">${esc(V.name)}</div>`;
-    $('labels').appendChild(element);
-    vendorNpcs.push({ V, c, hit, el: element });
-  }
-  if (npc.id) {
-    // a quest NPC: talkable, with a beam whenever they have something for you
-    const hit = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.6, 0.6, 2.1, 8),
-      new THREE.MeshBasicMaterial({ visible: false }),
-    );
-    hit.position.y = 1;
-    c.root.add(hit);
-    const element = document.createElement('div');
-    element.className = 'lbl npc';
-    element.innerHTML = `<div class="nm">${esc(npc.name)}</div>`;
-    $('labels').appendChild(element);
-    // quest light beam
-    const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.55, 0.75, 26, 24, 1, true),
-      new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        uniforms: { uTime: shared.uTime },
-        vertexShader:
-          'varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 mv = modelViewMatrix*vec4(position,1.); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }',
-        fragmentShader:
-          'uniform float uTime; varying vec2 vUv; varying vec3 vN, vV; void main(){ float edge = pow(1.0 - abs(dot(vN, vV)), 1.5); float core = 1.0 - edge; float h = vUv.y; float a = (core * 0.22 + 0.12) * pow(1.0 - h, 1.4) * smoothstep(0.0, 0.12, h) * smoothstep(0.0, 0.03, h); a *= 0.8 + 0.2 * sin(uTime * 2.0 + h * 20.0); gl_FragColor = vec4(vec3(1.0, 0.75, 0.3) * a * 1.2, a); }',
-      }),
-    );
-    beam.position.set(npc.x, 13, npc.z);
-    world.town.add(beam);
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.5, 0.9, 40).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({
-        color: 0xffc860,
-        transparent: true,
-        opacity: 0.5,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    ring.position.set(npc.x, 0.05, npc.z);
-    world.town.add(ring);
-    hit.userData.npc = npc;
-    questNpcs.push({ n: npc, c, hit, el: element, beam, ring });
-  }
-}
-
-// townsfolk walking about the town, going about their day (src/render/townsfolk.js): only the Meshy townsfolk that
-// exist (the code-built figures are too heavy to have walking about: see townsfolk.js)
-const folk =
-  THEME.id === 'dark' && THEME.useModels !== false
-    ? createTownsfolk({ parent: world.town, make: model => modelCharacter(model, { strideFit: true }), count: 9 })
-    : null;
-
-// the farm's workers (src/render/farmfolk.js): five people at work on Haldane Farm and at the woodcutter's camp
-const farmFolk =
-  THEME.id === 'dark' && THEME.useModels !== false
-    ? createFarmfolk({ parent: world.town, make: model => modelCharacter(model, { strideFit: true }) })
-    : null;
-
-// deer, crows and fireflies in the wilds (src/render/wildlife.js), decoration only
-const wildlife =
-  THEME.id === 'dark' && THEME.useModels !== false
-    ? createWildlife({ parent: world.town, make: model => modelCharacter(model, { strideFit: true }) })
-    : null;
-
-if (wildlife) skipSoftShadows(scene, wildlife.noAO);
+addTownspeople(game, shared.uTime);
 
 // ------------------------------------------------------------------ entity views
 const ents = new Map();
@@ -1122,51 +856,10 @@ function frame(now = performance.now()) {
   updateFootsteps(ents.get(myId));
   ui.setTownPortal({ casting: tpCasting > 0 ? 2.5 : 0, ret: canReturnThroughPortal() });
   drawEntities(dt);
-  // the Meshy figures: talk while you're in their dialogue or their shop; Oswin works at his anvil unless someone's
-  // close
-  for (const npcModel of npcModels) {
-    const talking = (dialogNpc && dialogNpc === npcModel.n) || (npcModel.V && ui.state.vendor === npcModel.V);
-    const near = me && Math.hypot(me.x - npcModel.n.x, me.z - npcModel.n.z) < 3.5;
-    npcModel.c.setIdle(talking ? 'talk' : npcModel.V?.id === 'smith' && !near ? 'work' : null);
-    // vendors turn to you, then back to their work
-    if (npcModel.V && me) {
-      const to = near || talking ? Math.atan2(me.x - npcModel.n.x, me.z - npcModel.n.z) : npcModel.rot;
-      const rotation = npcModel.c.root.rotation;
-      rotation.y += Math.atan2(Math.sin(to - rotation.y), Math.cos(to - rotation.y)) * Math.min(1, dt * 5);
-    }
-  }
-  // only those on screen animate; the Meshy figures (which never cull themselves) are hidden off screen too
-  for (const npc of npcs) {
-    if (npc.root.parent.visible) {
-      const on = isInView(npc.root.position.x, npc.root.position.z);
-      if (npc.skinned) npc.root.visible = on;
-      if (on) npc.update(dt, 0);
-    }
-  }
-  if (folk && myZone === 'town') folk.update(dt, daylight.hour, viewFrustum, bodySphere);
-  if (farmFolk && myZone === 'town') farmFolk.update(dt, daylight.hour, viewFrustum, bodySphere);
-  if (wildlife && myZone === 'town') wildlife.update(dt, daylight.hour, viewFrustum, bodySphere, me);
+  updateTownspeople(dt, time);
   updateGathering(time);
-  for (const questNpc of questNpcs) {
-    const vis = myZone === 'town';
-    questNpc.el.style.display = vis ? 'block' : 'none';
-    if (vis) {
-      const [sx, sy] = toScreen(new THREE.Vector3(questNpc.n.x, 2.15, questNpc.n.z));
-      questNpc.el.style.left = sx + 'px';
-      questNpc.el.style.top = sy + 'px';
-    }
-    const nq = npcQuests(meQ(), questNpc.n.id);
-    questNpc.has = hasNews(nq);
-    questNpc.offer = nq.some(x => x.kind === 'offer');
-    const beamOn = questNpc.has;
-    questNpc.beam.visible = beamOn;
-    questNpc.ring.visible = beamOn;
-    questNpc.ring.rotation.y = time;
-  }
   talkOnArrival();
-  if (dialogNpc && me && Math.hypot(me.x - dialogNpc.x, me.z - dialogNpc.z) > 4) {
-    closeDialog();
-  }
+  closeWindowsLeftBehind();
   for (const s of world.swing) {
     s.rotation.x = Math.sin(time * 1.7) * 0.08;
   }
@@ -1207,18 +900,6 @@ function frame(now = performance.now()) {
 
   tickCombatFeel(dt); // stuck arrows follow their bones, blood fades (src/game/combat-feel.js)
   updateFloatText(dt, toScreen);
-  for (const vendorNpc of vendorNpcs) {
-    const vis = (vendorNpc.V.zone || 'town') === myZone;
-    vendorNpc.el.style.display = vis ? 'block' : 'none';
-    if (vis) {
-      const [sx, sy] = toScreen(new THREE.Vector3(vendorNpc.V.x, vendorNpc.V.labelY || 2.15, vendorNpc.V.z));
-      vendorNpc.el.style.left = sx + 'px';
-      vendorNpc.el.style.top = sy + 'px';
-    }
-  }
-  if (ui.state.vendor && me && Math.hypot(me.x - ui.state.vendor.x, me.z - ui.state.vendor.z) > 6) {
-    ui.closeAll();
-  }
   for (const chestView of chestViews.values()) {
     const vis = chestView.zn === myZone;
     chestView.g.visible = vis;
@@ -1300,11 +981,7 @@ function frame(now = performance.now()) {
 }
 
 warmUpPlaces(game);
-sendTextures([
-  ...npcModels.map(npcModel => npcModel.c.root),
-  ...(folk?.people || []).map(person => person.c.root),
-  ...(farmFolk?.people || []).map(person => person.c.root),
-]);
+sendTextures(getTownspeopleModels());
 
 allowPlaying();
 
@@ -1331,10 +1008,6 @@ window.__rh = {
   unloadDungeon: takeDown,
   THREE,
   fx,
-  folk,
-  farmFolk,
-  wildlife,
-  npcModels,
   snd,
   CAM_DIR: cameraDirection,
   world,
