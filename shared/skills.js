@@ -557,7 +557,7 @@ export const ACTIVE = {
   },
   // Frost Trap made more of: 0.95 + 0.08 a rank (0.8 + 0.066), an 8 s cooldown (10), and the ground it springs on stays
   // frozen (after: a glacial zone the trap's size for dur s, each tick that share of the hit with the trap's chill on
-  // whoever stands in it; combat.js zonePulse)
+  // whoever stands in it; combat/ground-pulses.js)
   trap: {
     cls: 'archer',
     el: 'frost',
@@ -795,11 +795,9 @@ export const pathName = el => ELEMENTS[el]?.name || WAYS[el]?.name || el;
 export const pathCol = el => ELEMENTS[el]?.col || WAYS[el]?.col || '#e8c88a';
 // skills that were replaced: a save's ranks, bar slots, sockets and gems carry over under the new id
 // (shared/sim/players.js restore)
-// Toxic Bloom became Plague Swarm
 export const SKILL_RENAMES = { bloom: 'swarm' };
-// Plague Swarm hunts within seek m of itself; the client is told where it is every tell s (combat.js swarmMove). A wave
-// of Toxic Rain is announced WAVE_LEAD s before it lands ('wave', sim.js), so the client's arrows start falling then
-export const SWARM = { seek: 10, tell: 0.1 };
+// A wave of Toxic Rain is announced this many seconds before it lands ('wave', sim.js), so that the client's arrows
+// start falling then.
 export const WAVE_LEAD = 0.3;
 // Bedrock Roar's aftershock (combat.js quakeEcho): how long after the hit, how wide
 export const QUAKE_ECHO = { delay: 0.6, r: 2.5 };

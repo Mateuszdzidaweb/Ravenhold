@@ -51,6 +51,8 @@ import { DungeonsPart } from './sim/dungeons.js';
 import { PlayersPart } from './sim/players.js';
 import { ItemsPart } from './sim/items.js';
 import { CombatPart } from './sim/combat.js';
+import { GroundPulsesPart } from './sim/combat/ground-pulses.js';
+import { GroundSkillsPart } from './sim/combat/ground-skills.js';
 import { StatusPart } from './sim/combat/statuses.js';
 import { QuestsPart } from './sim/quests.js';
 import { BountyPart } from './sim/bounty.js';
@@ -1533,6 +1535,8 @@ for (const P of [
   PlayersPart,
   ItemsPart,
   CombatPart,
+  GroundSkillsPart,
+  GroundPulsesPart,
   StatusPart,
   QuestsPart,
   BountyPart,

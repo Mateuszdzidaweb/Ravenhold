@@ -53,11 +53,10 @@ import { ACTIVE } from './skills.js'; // (gemFits: a skill's class)
 // fuseBurst). Ballista (ARROWS): the cast plants a ballista at the archer's feet instead, a zone ('ballista', spawnZone
 // keeps one) that fires the skill from its own spot at the nearest enemy every BALLISTA.gap s for BALLISTA.dur s, each
 // shot a share of the hit (zonePulse → fire with o.from and o.mult; the 'bshot' event). Snare and Downpour: two more
-// signature gems. Snare (Frost Trap): the sprung trap first drags every enemy within reach onto it (combat.js snare,
-// the Vortex pull), then blasts. Downpour (Toxic Rain): twice the waves for a share each, following the enemy nearest
-// the spot (combat.js fire's groundAoe branch; sim.js recentres each wave). Minefield lays four mines now that each
-// spring twice (MINEFIELD.rearm; combat.js zonePulse). Plague Swarm (the Poison path's new level-20 skill, kind
-// 'swarm') counts among HITS, so Rot fits it.
+// signature gems. Snare (Frost Trap): the sprung trap first drags every enemy within reach onto it
+// (combat/ground-pulses.js snare, the Vortex pull), then blasts. Downpour (Toxic Rain): twice the waves for a share
+// each, following the enemy nearest the spot (combat.js fire's groundAoe branch; sim.js recentres each wave). Minefield
+// lays four mines now that each spring twice (MINEFIELD.rearm; combat/ground-pulses.js).
 export const MAX_SOCKETS = 2;
 export const SOCKET_STACK = 50;
 export const GRADES = ['I', 'II', 'III'];
@@ -89,7 +88,6 @@ const HITS = new Set([
   'zone',
   'orb',
   'vault',
-  'swarm',
 ]); // every kind of skill that hits enemies (a reaction gem): all but the buffs
 
 // every kind of warrior skill that hits enemies (a might gem)
@@ -126,8 +124,8 @@ export const ROT = { cap: 6 };
 export const CLUSTER = { r: 0.7, ring: 1.5, gap: 0.08 };
 export const SINGULARITY = { at: 1.2, t: 0.35 };
 export const MINEFIELD = { n: 4, seek: 6, ring: 2.3, r: 0.6, trigger: 1.3, rearm: 2 };
-// Snare drags every enemy within the gem's reach to at m from the sprung trap over t s (combat.js snare); a Downpour's
-// rain falls x times as many waves and follows the enemy nearest the spot
+// Snare drags every enemy within the gem's reach to at m from the sprung trap over t s (combat/ground-pulses.js); a
+// Downpour's rain falls x times as many waves and follows the enemy nearest the spot
 export const SNARE = { t: 0.3, at: 0.9 };
 export const DOWNPOUR = { x: 2 };
 // Fuse: the fuses go off delay s after the last was planted, at most max on one enemy, on everything within r m;

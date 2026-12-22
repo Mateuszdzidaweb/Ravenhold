@@ -1,6 +1,6 @@
 // Combat: skills, attacks, damage (armour, resistances, elemental blows), the archer tree's effects and Legendary
-// effects; the statuses are in combat/statuses.js. Part of the Sim (shared/sim.js, split): these methods are copied onto
-// Sim.prototype, so `this` is the Sim and they call each other and the rest of it as before.
+// effects; the parts of combat with a file of their own are in combat/. Part of the Sim (shared/sim.js, split): these
+// methods are copied onto Sim.prototype, so `this` is the Sim and they call each other and the rest of it as before.
 import { DUNGEONS } from '../dungeon.js';
 import { OURO, RUNES, THORN, greyMul, isGear, rollLoot } from '../items.js';
 import { walkable } from '../path.js';
@@ -9,7 +9,6 @@ import {
   MASTERY,
   POINT_RANKS,
   STAMINA,
-  SWARM,
   TALENT,
   WAYS,
   aimOf,
@@ -22,6 +21,7 @@ import {
 import { bookDrops } from '../books.js';
 import { addToRecord, recordKill } from '../records.js';
 import { RIFT } from '../rift.js';
+import { canBePulled, pullTowards } from './combat/pull.js';
 import { PARTY } from './party.js';
 import { CONCUSSION, AFTERSHOCK, CHARGE_W } from '../gems.js'; // the warrior's gems
 import {
@@ -41,16 +41,13 @@ import {
   SHOWER,
   COMET,
   VORTEX,
-  MIASMA,
   SHATTER,
   WILDFIRE,
   OVERLOAD,
   CLUSTER,
-  SINGULARITY,
   MINEFIELD,
   FUSE,
   BALLISTA,
-  SNARE,
   DOWNPOUR,
 } from '../gems.js';
 import { QUAKE_ECHO } from '../skills.js';
@@ -676,12 +673,6 @@ export class CombatPart {
         vx: Math.sin(angle) * speed,
         vz: Math.cos(angle) * speed,
         ...(G.singularity && { sg: G.singularity * G.area }),
-      });
-    } else if (skill.kind === 'swarm') {
-      this.spawnZone(player, s, target.x, target.z, mult, travel(target), skill.zone, {
-        hunt: target.id,
-        held: 0,
-        rank: learnedRank,
       });
     } else if (skill.kind === 'selfAoe') {
       // (cyclone, widearc: the warrior's Whirlwind and Cleave gems)
@@ -2162,432 +2153,17 @@ export class CombatPart {
     this.events.push({ e: 'spread', id: t.id, to: best.id });
   }
 
-  // Snare on Frost Trap (shared/gems.js): the sprung trap first drags every enemy within reach m of it to SNARE.at m
-  // from it over SNARE.t s (sim.js tickEnemy slides them, the Vortex pull; not bosses, nor things that stand still, nor
-  // players, nor onto rock), then blasts (zonePulse)
-  snare(player, z, reach) {
-    const grid = this.grids[z.zone];
-    for (const creature of this.hitTargets(player, z.x, z.z, reach)) {
-      const distance = Math.hypot(creature.x - z.x, creature.z - z.z);
-      if (
-        creature.kind === 'player' ||
-        creature.def?.boss ||
-        creature.def?.still ||
-        creature.zone !== z.zone ||
-        distance <= SNARE.at
-      ) {
-        continue;
-      }
-      const k = SNARE.at / distance;
-      const x = z.x + (creature.x - z.x) * k;
-      const zz = z.z + (creature.z - z.z) * k;
-      if (walkable(grid, x, zz)) {
-        creature.pull = { x, z: zz, t: SNARE.t };
-        creature.path = [];
-      }
-    }
-    this.events.push({ e: 'snare', zn: z.zone, x: +z.x.toFixed(2), z: +z.z.toFixed(2), r: +reach.toFixed(1) });
-  }
-
-  // Plague Swarm: the swarm hunts. z.hunt is the enemy it feeds on: it flies to it at Z.speed m/s (through anything:
-  // flies) and bites it from zonePulse once within z.r; after Z.hold s on one it moves to another within SWARM.seek m
-  // if there is one, and when its prey dies, to the nearest. The 'zmove' event tells the client where it is, every
-  // SWARM.tell s while it moves
-  swarmMove(player, z, Z, dt) {
-    const ok = e => e && e.hp > 0 && e.zone === z.zone && this.canHurt(player, e);
-    let entity = this.ents.get(z.hunt);
-    if (!ok(entity)) entity = null;
-    if (!entity || (z.held += dt) >= Z.hold) {
-      let best = null;
-      let seek = SWARM.seek;
-      for (const o of this.ents.values()) {
-        if (o !== entity && ok(o)) {
-          const distance = Math.hypot(o.x - z.x, o.z - z.z);
-          if (distance < seek) {
-            seek = distance;
-            best = o;
-          }
-        }
-      }
-      if (best) {
-        entity = best;
-        z.hunt = entity.id;
-        z.held = 0;
-      } else if (entity) z.held = 0;
-      else z.hunt = null;
-    }
-    if (!entity) return;
-    const dx = entity.x - z.x;
-    const dz = entity.z - z.z;
-    const distance = Math.hypot(dx, dz);
-    if (distance <= z.r * 0.5) return;
-    const step = Math.min(distance - z.r * 0.5, Z.speed * dt);
-    z.x += (dx / distance) * step;
-    z.z += (dz / distance) * step;
-    if ((z.tell = (z.tell || 0) + dt) >= SWARM.tell) {
-      z.tell = 0;
-      this.events.push({ e: 'zmove', zid: z.id, zn: z.zone, x: +z.x.toFixed(2), z: +z.z.toFixed(2) });
-    }
-  }
-
-  // ---- lasting ground skills
-  spawnZone(player, s, x, z, mult, delay = 0, Z = ACTIVE[s].zone, move = null) {
-    // one storm rod (a Tether gem's pair) and two traps each (a Minefield gem's three)
-    const G = player.G?.[s] || NO_GEMS;
-    const keep = { rod: G.tether ? 2 : 1, trap: G.minefield || 2, ballista: 1 }[Z.k];
-    const mine = this.zones.filter(zone => zone.owner === player.id && zone.k === Z.k);
-    if (keep) {
-      for (const q of mine.slice(0, Math.max(0, mine.length - keep + 1))) {
-        this.events.push({ e: 'zoneend', zid: q.id });
-        this.zones.splice(this.zones.indexOf(q), 1);
-      }
-    }
-    // a skill's own ground area grows with its rank (rPer), and with a Reach gem
-    const r = (Z === ACTIVE[s]?.zone ? skillRadius(s, rankOf(player, s) || 1) : Z.r) * G.area;
-    // follow, freezeAfter: a Mantle gem's Blizzard moves with its archer (tickZones) and freezes sooner (zonePulse);
-    // move: a drifting orb's speed, a Miasma cloud's radius and depth
-    this.zones.push({
-      id: 'z' + this.nextId++,
-      owner: player.id,
-      s,
-      Z,
-      k: Z.k,
-      zone: player.zone,
-      x,
-      z,
-      r,
-      t: Z.dur * G.zoneDur,
-      tick: Z.tick,
-      zaps: Z.zaps || 0,
-      acc: 0,
-      age: 0,
-      mult,
-      delay,
-      on: false,
-      inside: {},
-      follow: G.mantle ? player.id : undefined,
-      freezeAfter: G.mantle && Z.freezeAfter ? G.mantle : Z.freezeAfter,
-      ...move,
-    });
-  }
-
-  tickZones(dt) {
-    for (let index = this.zones.length - 1; index >= 0; index--) {
-      const z = this.zones[index];
-      const entity = this.ents.get(z.owner);
-      const Z = z.Z;
-      if (!entity) {
-        this.zones.splice(index, 1);
-        this.events.push({ e: 'zoneend', zid: z.id });
-        continue;
-      }
-      if (z.delay > 0) {
-        z.delay -= dt;
-        continue;
-      }
-      // a Mantle gem's Blizzard keeps over its archer
-      if (z.follow) {
-        const entity = this.ents.get(z.follow);
-        if (entity && entity.zone === z.zone && entity.hp > 0) {
-          z.x = entity.x;
-          z.z = entity.z;
-        }
-      }
-      if (!z.on) {
-        z.on = true;
-        z.acc = z.tick;
-        this.events.push({
-          e: 'zone',
-          zid: z.id,
-          k: z.k,
-          zn: z.zone,
-          x: +z.x.toFixed(2),
-          z: +z.z.toFixed(2),
-          r: z.r,
-          dur: z.t,
-          vx: z.vx,
-          vz: z.vz,
-          ...(z.follow && { fo: z.follow }),
-          ...(z.sg && { sg: +z.sg.toFixed(1) }),
-          ...(z.k === 'ballista' && { s: z.s }),
-          ...(z.depth && { kid: z.depth }),
-          ...(z.rank && { rank: z.rank }),
-        });
-      }
-      z.t -= dt;
-      z.acc += dt;
-      z.age += dt;
-      // Plague Swarm: flies to its prey
-      if (z.k === 'swarm') this.swarmMove(entity, z, Z, dt);
-      // (both: a ball cast dead along one axis has the other at 0; it stood still until)
-      if (z.vx || z.vz) {
-        z.x += z.vx * dt;
-        z.z += z.vz * dt;
-      }
-      // a Singularity gem's Ball Lightning (shared/gems.js): every enemy within z.sg m is dragged along, held
-      // SINGULARITY.at m round it (sim.js tickEnemy slides the pulled, each slide SINGULARITY.t s; not bosses, nor
-      // things that stand still, nor players, nor onto rock)
-      if (z.sg) {
-        const grid = this.grids[z.zone];
-        for (const creature of this.hitTargets(entity, z.x, z.z, z.sg)) {
-          if (creature.kind === 'player' || creature.def?.boss || creature.def?.still || creature.zone !== z.zone) {
-            continue;
-          }
-          const distance = Math.hypot(creature.x - z.x, creature.z - z.z);
-          const k = distance > SINGULARITY.at ? SINGULARITY.at / distance : 1;
-          const x = z.x + (creature.x - z.x) * k;
-          const zz = z.z + (creature.z - z.z) * k;
-          if (walkable(grid, x, zz)) {
-            creature.pull = { x, z: zz, t: SINGULARITY.t };
-            creature.path = [];
-          }
-        }
-      }
-      while (z.acc >= z.tick && this.zones[index] === z && z.t > 0) {
-        z.acc -= z.tick;
-        this.zonePulse(entity, z, Z);
-        if (z.k === 'fire') this.fireAt(entity, z.x, z.z, z.r);
-      }
-      // a gas cloud can explode during its own pulse
-      if (this.zones[index] !== z) continue;
-      if (z.t <= 0) {
-        if (Z.endFreeze) {
-          for (const o of this.hitTargets(entity, z.x, z.z, z.r)) {
-            if (o.zone === z.zone) this.freeze(o, Z.endFreeze);
-          }
-        }
-        this.zones.splice(index, 1);
-        this.events.push({ e: 'zoneend', zid: z.id });
-      }
-    }
-  }
-
-  zonePulse(player, z, Z) {
-    const inside = this.hitTargets(player, z.x, z.z, z.r).filter(o => o.zone === z.zone);
-    if (z.k === 'rod') {
-      // strikes the nearest enemy
-      let best = null;
-      let nearestDistance = 1e9;
-      for (const o of inside) {
-        const distance = Math.hypot(o.x - z.x, o.z - z.z);
-        if (distance < nearestDistance) {
-          nearestDistance = distance;
-          best = o;
-        }
-      }
-      if (best) {
-        this.events.push({ e: 'arc', x: +z.x.toFixed(2), z: +z.z.toFixed(2), to: best.id });
-        const h = this.rollHit(player, z.mult);
-        this.damage(best, h.dmg, player, h.crit, z.s);
-      }
-      this.tether(player, z);
-      return;
-    }
-    if (z.k === 'gas') {
-      const average = (player.S.dmgMin + player.S.dmgMax) / 2;
-      for (const enemy of inside) {
-        if (!z.opened) {
-          const hit = this.rollHit(player, z.mult);
-          this.damage(enemy, hit.dmg, player, hit.crit, 'gas');
-        }
-        if (enemy.hp > 0) this.poison(enemy, player, average * z.mult, TALENT.poison.dur);
-      }
-      z.opened = true;
-      return;
-    }
-    // Plague Swarm bites its prey (the skill's poison comes with the hit)
-    if (z.k === 'swarm') {
-      const entity = this.ents.get(z.hunt);
-      if (
-        entity &&
-        entity.hp > 0 &&
-        entity.zone === z.zone &&
-        Math.hypot(entity.x - z.x, entity.z - z.z) <= z.r + 0.5
-      ) {
-        const h = this.rollHit(player, z.mult);
-        this.damage(entity, h.dmg, player, h.crit, z.s);
-        this.events.push({ e: 'bite', zid: z.id, id: entity.id });
-      }
-      return;
-    }
-    if (z.k === 'ballista') {
-      // a Ballista gem's turret (shared/gems.js): fires the skill it was planted with at the nearest enemy, from its
-      // own spot, for its share of the hit (fire: o.from, o.mult)
-      let best = null;
-      let nearestDistance = 1e9;
-      for (const o of inside) {
-        const distance = Math.hypot(o.x - z.x, o.z - z.z);
-        if (distance < nearestDistance) {
-          nearestDistance = distance;
-          best = o;
-        }
-      }
-      if (best && player.hp > 0 && player.zone === z.zone) {
-        this.fire(player, z.s, best, null, { free: true, from: { x: z.x, z: z.z }, mult: z.mult, zid: z.id });
-      }
-      return;
-    }
-    if (z.k === 'orb') {
-      // zaps the nearest few
-      // (a Multiply gem: one more)
-      for (const o of inside
-        .sort((a, b) => Math.hypot(a.x - z.x, a.z - z.z) - Math.hypot(b.x - z.x, b.z - z.z))
-        .slice(0, z.zaps ?? Z.zaps)) {
-        this.events.push({ e: 'arc', x: +z.x.toFixed(2), z: +z.z.toFixed(2), to: o.id });
-        const h = this.rollHit(player, z.mult);
-        this.damage(o, h.dmg, player, h.crit, z.s);
-      }
-      return;
-    }
-    if (z.k === 'trap') {
-      // armed after a moment; the first enemy near it springs it (a Snare gem first drags the pack onto it: snare,
-      // SNARE.t s before the blast)
-      if (z.age < Z.arm) return;
-      if (z.springAt == null) {
-        if (!inside.some(o => Math.hypot(o.x - z.x, o.z - z.z) < Z.trigger)) return;
-        const G = player.G?.[z.s];
-        z.springAt = z.age;
-        if (G?.snare) {
-          this.snare(player, z, G.snare * G.area);
-          z.springAt += SNARE.t;
-          return;
-        }
-      }
-      if (z.age < z.springAt) return;
-      // a Minefield gem's mine springs twice: it re-arms once, Z.rearm s on (the client keeps it, dimmed, from the
-      // burst's rearm)
-      const again = !!Z.rearm && !z.rearmed;
-      this.events.push({
-        e: 'boom',
-        x: +z.x.toFixed(2),
-        z: +z.z.toFixed(2),
-        el: 'frost',
-        r: +z.r.toFixed(1),
-        ...(again && { zid: z.id, rearm: Z.rearm }),
-      }); // (r: the client scales the burst; a Minefield's traps are smaller)
-      for (const o of inside) {
-        const h = this.rollHit(player, z.mult);
-        this.damage(o, h.dmg, player, h.crit, z.s);
-        if (o.hp > 0) this.freeze(o, Z.freeze);
-      }
-      // the ground left frozen: a glacial zone the trap's size, chilling and cutting whoever stands on it (the trap's
-      // own chill comes with each tick's hit)
-      if (Z.after) {
-        this.spawnZone(player, z.s, z.x, z.z, z.mult * Z.after.mult, 0, {
-          ...Z.after,
-          r: z.r / (player.G?.[z.s]?.area || 1),
-        });
-      }
-      if (again) {
-        z.rearmed = 1;
-        z.age = Z.arm - Z.rearm;
-        z.springAt = null;
-      } else {
-        z.t = 0;
-      }
-      return;
-    }
-    for (const o of inside) {
-      const h = this.rollHit(player, z.mult);
-      this.damage(o, h.dmg, player, h.crit, z.s);
-      if (z.freezeAfter && o.hp > 0 && (z.inside[o.id] = (z.inside[o.id] || 0) + z.tick) >= z.freezeAfter) {
-        this.freeze(o, Z.freeze || 1);
-        z.inside[o.id] = 0;
-      }
-    }
-  }
-
-  // ---- the signature gems (shared/gems.js: one skill each)
-  // Tether on Storm Rod: a cast plants two rods (fire; spawnZone keeps two), and on the newer one's pulse a line of
-  // lightning between them, G.tether of a strike to every enemy within TETHER.w m of it (rods up to TETHER.reach m
-  // apart; the 'tether' event)
-  tether(player, z) {
-    const G = player.G?.[z.s];
-    if (!G?.tether) return;
-    const zone = this.zones.find(
-      zone =>
-        zone !== z &&
-        zone.owner === player.id &&
-        zone.k === 'rod' &&
-        zone.on &&
-        zone.zone === z.zone &&
-        this.zones.indexOf(zone) < this.zones.indexOf(z) &&
-        Math.hypot(zone.x - z.x, zone.z - z.z) <= TETHER.reach,
-    );
-    if (!zone) return;
-    const dx = zone.x - z.x;
-    const dz = zone.z - z.z;
-    const distance = Math.hypot(dx, dz) || 1;
-    const ux = dx / distance;
-    const uz = dz / distance;
-    for (const t of this.hitTargets(player, (z.x + zone.x) / 2, (z.z + zone.z) / 2, distance / 2 + TETHER.w)) {
-      const ex = t.x - z.x;
-      const ez = t.z - z.z;
-      const along = ex * ux + ez * uz;
-      if (t.zone !== z.zone || along < -0.2 || along > distance + 0.2 || Math.abs(ex * uz - ez * ux) > TETHER.w) {
-        continue;
-      }
-      const h = this.rollHit(player, Math.max(z.mult, zone.mult) * G.tether);
-      this.damage(t, h.dmg, player, h.crit, z.s); /* (the line as strong as the full rod: the second is weaker) */
-    }
-    this.events.push({
-      e: 'tether',
-      zn: z.zone,
-      x: +z.x.toFixed(2),
-      z: +z.z.toFixed(2),
-      x2: +zone.x.toFixed(2),
-      z2: +zone.z.toFixed(2),
-    });
-  }
-
-  // Vortex on Frost Nova: every enemy within reach m is dragged to VORTEX.at m from the archer over VORTEX.t s (sim.js
-  // tickEnemy slides them; not bosses, nor things that stand still, nor players, nor onto rock); returns who the nova
-  // hits: the dragged, and whoever was within its radius r anyway
-  vortex(player, r, reach) {
-    const who = this.hitTargets(player, player.x, player.z, reach);
+  // A Vortex gem's Frost Nova first drags everyone within `reach` metres to the archer. Returns who the nova then hits:
+  // the dragged, and whoever was within its own radius anyway.
+  vortex(player, radius, reach) {
+    const caught = this.hitTargets(player, player.x, player.z, reach);
     const grid = this.grids[player.zone];
-    for (const e of who) {
-      const distance = Math.hypot(e.x - player.x, e.z - player.z);
-      if (e.kind === 'player' || e.def?.boss || e.def?.still || distance <= VORTEX.at) continue;
-      const k = VORTEX.at / distance;
-      const x = player.x + (e.x - player.x) * k;
-      const z = player.z + (e.z - player.z) * k;
-      if (walkable(grid, x, z)) {
-        e.pull = { x, z, t: VORTEX.t };
-        e.path = [];
-      }
+    for (const creature of caught) {
+      if (!canBePulled(creature) || dist(player, creature) <= VORTEX.at) continue;
+      pullTowards(grid, creature, player, VORTEX.at, VORTEX.t);
     }
     this.events.push({ e: 'vortex', id: player.id, r: +reach.toFixed(1) });
-    return who.filter(e => e.pull || Math.hypot(e.x - player.x, e.z - player.z) <= r);
-  }
-
-  // Miasma on Gas Arrow: an enemy that dies in the cloud bursts into a new, smaller cloud where it stood (G.miasma of
-  // the poison, MIASMA.dur s), up to MIASMA.kids from each cloud and MIASMA.depth clouds deep (damage, on a kill)
-  miasma(player, t) {
-    const z = this.zones.find(
-      zone =>
-        zone.k === 'gas' &&
-        zone.owner === player.id &&
-        zone.on &&
-        zone.zone === t.zone &&
-        (zone.depth || 0) < MIASMA.depth &&
-        (zone.kids || 0) < MIASMA.kids &&
-        Math.hypot(t.x - zone.x, t.z - zone.z) <= zone.r,
-    );
-    const G = z && player.G?.[z.s];
-    if (!G?.miasma) return;
-    z.kids = (z.kids || 0) + 1;
-    this.spawnZone(
-      player,
-      z.s,
-      t.x,
-      t.z,
-      z.mult * G.miasma,
-      MIASMA.delay,
-      { ...z.Z, dur: MIASMA.dur },
-      { r: z.r * MIASMA.r, depth: (z.depth || 0) + 1 },
-    );
-    this.events.push({ e: 'boom', x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: 'gas' });
+    return caught.filter(creature => creature.pull || dist(player, creature) <= radius);
   }
 
   // Shield Charge's arrival (sim.js, the leap's end): the target takes the hit and the stun; everything within CHARGE_W
