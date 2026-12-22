@@ -1,5 +1,5 @@
 // The world map (M): a painted map of the current location with live markers on top.
-// The art is painted once from shared/world.js and what the 3D build put where (MAP_MARKS, src/render/world.js: every
+// The art is painted once from shared/world.js and what the 3D build put where (MAP_MARKS, world/map-marks.js: every
 // tree, bush, rock and ruin on the map is one that's really there), so it always matches the playable area; the names,
 // creatures, quest givers, quest targets, traders, players and you are drawn live. Creatures are not shown (the region
 // names say what lives where). Filters (quests, traders, names), zoom (wheel, +/-), drag to pan, click to travel.
@@ -35,7 +35,7 @@ import {
 import { roadSegs, roadPath, roadWalk, onRoad as nearRoad } from '../../shared/roads.js';
 import { ridgeHeight } from '../render/ridges.js';
 // what the 3D build put where (the map paints the wilds from it)
-import { MAP_MARKS, TRODDEN } from '../render/world.js';
+import { MAP_MARKS, TRODDEN } from '../render/world/map-marks.js';
 import { THEME } from '../theme.js';
 import { toUi, uiHeight, uiScale, uiWidth } from './ui-scale.js';
 import { QUEST_NPCS, questState, stepOf, npcQuests, hasHome } from '../../shared/quests.js';
@@ -1043,9 +1043,9 @@ function paintTown(c, b, brushes = null) {
     }
   }
   const wet = (px, pz, m) => WATERS.some(water => inWater(water, px, pz, m));
-  // what the 3D build put in the wilds (MAP_MARKS, src/render/world.js): every tree by its species, the bushes, the
-  // groves of ancient trees, the mossy rocks, boulders, stumps and fallen trunks. The town's own trees are drawn with
-  // the town.
+  // what the 3D build put in the wilds (MAP_MARKS, src/render/world/map-marks.js): every tree by its species, the
+  // bushes, the groves of ancient trees, the mossy rocks, boulders, stumps and fallen trunks. The town's own trees are
+  // drawn with the town.
   const wild = (px, pz) => !inTown(px, pz) && px > b.minX - 1 && px < b.maxX + 1 && pz > b.minZ - 1 && pz < b.maxZ + 1;
   const sz = k => Math.max(0.75, Math.min(1.5, k * 0.85));
   for (const [px, pz, sp, k] of MAP_MARKS.trees) {

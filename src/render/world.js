@@ -1,8 +1,8 @@
-// Builds the visible world (town + tavern interior) from shared/world.js data.
+// Builds the visible world, outdoors and in, from shared/world.js. The parts are in src/render/world/.
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Batch, boxGeo, gableGeo } from './builder.js';
 import { GLACIER, DUNGEONS } from '../../shared/dungeon.js';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { textTexture } from './textures.js';
 import { propInstance, MODELS, kitVariant, kitShader, KIT_WET } from './models.js';
 import { THEME } from '../theme.js';
@@ -26,13 +26,24 @@ import {
   DECOR,
   REGIONS,
   ENEMY_SPAWNS,
-  STASH,
-  HOME_PROPS,
-  FARM_PROPS,
-  MARKET_PROPS,
   VENDORS,
 } from '../../shared/world.js';
 import { roadSegs, roadPath, segBox, straight, onRoad as nearRoad } from '../../shared/roads.js';
+import { createSequence } from './random.js';
+import { addBarrel, addCrate } from './world/barrels-and-crates.js';
+import { CLOTH_TILE, createCloth, layClothFlat } from './world/cloth.js';
+import { WILD_PROPS, createKeptClear } from './world/kept-clear.js';
+import { MAP_MARKS, TRODDEN, clearMapMarks } from './world/map-marks.js';
+import { createMaterials, relief } from './world/materials.js';
+import { placeModel } from './world/prop-models.js';
+import { buildExchange, buildFarmhouse } from './world/rooms/farmhouse-and-exchange.js';
+import { buildPlayerHouse } from './world/rooms/player-house.js';
+import { buildTavern } from './world/rooms/tavern.js';
+import { addScan, tonedMaterial, tonedMaterialFor, untonedMaterial } from './world/scans.js';
+import { BOULDER, PEBBLE, projectFromThreeSides } from './world/stones.js';
+import { createSwayingLeaves } from './world/swaying-leaves.js';
+import { createWindmillSails } from './world/windmill-sails.js';
+import { keepSequence, random, randomBetween, restartSequence, withOwnSequence } from './world/world-random.js';
 
 // roof and wall variants per building: kit material name -> variant (src/render/models.js kitVariant,
 // tools/building_variants.py). The rest keep the kit's clay tiles (tinted per building), plaster and rubble stone
@@ -61,449 +72,12 @@ const KIT_VARIANT = {
 
 const PI = Math.PI;
 
-// the props outside the town drawn by the farm block in buildWorld, not the old switch
-const FARM_T = new Set([
-  'model',
-  'field',
-  'fence',
-  'scarecrow',
-  'logpile',
-  'trough',
-  'hay',
-  'sawhorse',
-  'ph',
-  'water',
-  'jetty',
-  'boat',
-  'ruin',
-  'ford',
-  'bridge',
-  'sign',
-  'milestone',
-  'wayshrine',
-  'gibbet',
-  'bigtree',
-  'patch',
-  'mist',
-]);
-
-// ground the wild trees, bushes and scattered rocks keep off: the buildings outside the walls, the farm's props and
-// fields, the camp and the stone circle. A skipped tree still takes its species from the world's sequence (src tree),
-// so the trees after it stay where they were.
-// ruins within 12 m of each other make one group, and each group's box (2.5 m round it) is kept clear of trees. (one
-// box round every ruin on the map had grown, with the graveyard, the hamlet and the watchtower, from x -31 to 147 and z
-// -95 to 41, and took nearly every wild tree away)
-const ruinYards = R => {
-  const g = R.map((_, index) => index);
-  const f = i => (g[i] === i ? i : (g[i] = f(g[i])));
-  for (let index = 0; index < R.length; index++) {
-    for (let j = index + 1; j < R.length; j++) {
-      if (Math.hypot(R[index].x - R[j].x, R[index].z - R[j].z) < 12) g[f(index)] = f(j);
-    }
-  }
-  const box = new Map();
-  R.forEach((p, index) => {
-    const k = f(index);
-    const b = box.get(k) || { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 };
-    box.set(k, {
-      x0: Math.min(b.x0, p.x - 2.5),
-      x1: Math.max(b.x1, p.x + 2.5),
-      z0: Math.min(b.z0, p.z - 2.5),
-      z1: Math.max(b.z1, p.z + 2.5),
-    });
-  });
-  return [...box.values()];
-};
-
-const farmOff = () => {
-  const FARM_OFF = [
-    ...BUILDINGS.filter(building => building.cx > 36).map(building => ({
-      x0: building.cx - building.w / 2 - 1.5,
-      x1: building.cx + building.w / 2 + 1.5,
-      z0: building.cz - building.d / 2 - 1.5,
-      z1: building.cz + building.d / 2 + 1.5,
-    })),
-    ...PROPS.filter(p => p.zone === 'town' && FARM_T.has(p.type)).map(p => {
-      const hw = (p.shape === 'c' ? p.r : p.w / 2) + 1.2;
-      const hd = (p.shape === 'c' ? p.r : p.d / 2) + 1.2;
-      return { x0: p.x - hw, x1: p.x + hw, z0: p.z - hd, z1: p.z + hd };
-    }),
-  ];
-  // and the lake, the pond and the bog with their muddy shores, the fisherman's hut and the ruined shrine, wherever
-  // they are
-  const WET = PROPS.filter(p => p.zone === 'town' && p.type === 'water');
-  const OFF2 = [
-    ...BUILDINGS.filter(building => building.cx <= 36 && Math.abs(building.cz) > 36).map(building => ({
-      x0: building.cx - building.w / 2 - 1.5,
-      x1: building.cx + building.w / 2 + 1.5,
-      z0: building.cz - building.d / 2 - 1.5,
-      z1: building.cz + building.d / 2 + 1.5,
-    })),
-    // (the shrine's yard, the graveyard, the burned hamlet: each group of ruins its own yard)
-    ...ruinYards(PROPS.filter(p => p.zone === 'town' && p.type === 'ruin')),
-    ...PROPS.filter(p => p.zone === 'town' && p.type === 'jetty' && p.x <= 36).map(p => ({
-      x0: p.x - p.w / 2 - 1.2,
-      x1: p.x + p.w / 2 + 1.2,
-      z0: p.z - p.d / 2 - 1.2,
-      z1: p.z + p.d / 2 + 1.2,
-    })),
-  ];
-  return (x, z) =>
-    (x > 36 && FARM_OFF.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1)) ||
-    WET.some(p => inWater(p, x, z, 2.6)) ||
-    OFF2.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
-}; // (made per build: the map editor rebuilds the world)
-
 const std = o => new THREE.MeshStandardMaterial(o);
-let rs = 7;
-const rnd = () => ((rs = (rs * 16807) % 2147483647) - 1) / 2147483646;
-const rr = (a, b) => a + rnd() * (b - a);
-
-// the seed the first build started from (the map editor's 3D view builds again after each edit: the same draws)
-let rs0 = null;
-
-// Dark fantasy: two small sheets painted once at load (no download; no canvas filter: many shapes with one set crashed
-// the GPU once, CLAUDE.md). The rug in front of your stash chest: a worn red field, a gold border, a dark medallion
-function rugSheet() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 320;
-  const context = canvas.getContext('2d');
-  let sd = 31;
-  const r = () => ((sd = (sd * 16807) % 2147483647) - 1) / 2147483646;
-  context.fillStyle = '#5c1d18';
-  context.fillRect(0, 0, 512, 320);
-  // the gold border
-  context.fillStyle = '#b48a44';
-  context.fillRect(14, 14, 484, 292);
-  context.fillStyle = '#4a1612';
-  context.fillRect(30, 30, 452, 260);
-  // the field
-  context.fillStyle = '#7a2a20';
-  context.fillRect(44, 44, 424, 232);
-  // zigzags in the border
-  context.strokeStyle = '#b48a44';
-  context.lineWidth = 3;
-  for (let x = 22; x < 490; x += 16) {
-    context.beginPath();
-    context.moveTo(x, 18);
-    context.lineTo(x + 8, 26);
-    context.lineTo(x + 16, 18);
-    context.stroke();
-    context.beginPath();
-    context.moveTo(x, 302);
-    context.lineTo(x + 8, 294);
-    context.lineTo(x + 16, 302);
-    context.stroke();
-  }
-  const dia = (x, y, w, h, col) => {
-    context.fillStyle = col;
-    context.beginPath();
-    context.moveTo(x, y - h);
-    context.lineTo(x + w, y);
-    context.lineTo(x, y + h);
-    context.lineTo(x - w, y);
-    context.closePath();
-    context.fill();
-  };
-  // the medallion
-  dia(256, 160, 120, 92, '#b48a44');
-  dia(256, 160, 104, 78, '#2e1a2a');
-  dia(256, 160, 70, 52, '#7a2a20');
-  dia(256, 160, 30, 22, '#b48a44');
-  // the corners
-  for (const [x, y] of [
-    [90, 80],
-    [422, 80],
-    [90, 240],
-    [422, 240],
-  ]) {
-    dia(x, y, 22, 18, '#2e1a2a');
-    dia(x, y, 9, 7, '#b48a44');
-  }
-  // wear, worst in the middle
-  for (let index = 0; index < 260; index++) {
-    context.fillStyle = `rgba(${r() < 0.5 ? '210,180,140' : '20,10,8'},${0.03 + r() * 0.06})`;
-    context.beginPath();
-    context.arc(80 + r() * 352, 60 + r() * 200, 4 + r() * 18, 0, 7);
-    context.fill();
-  }
-  // pile
-  for (let index = 0; index < 4000; index++) {
-    context.fillStyle = `rgba(0,0,0,${r() * 0.12})`;
-    context.fillRect(r() * 512, r() * 320, 1, 1 + r() * 2);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
-}
-
-// the map on the tavern's wall: a stained parchment chart of the coast, the sea washed in grey-blue, a river, hills,
-// woods, roads, the town and a compass rose
-function mapSheet() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 330;
-  const context = canvas.getContext('2d');
-  let sd = 53;
-  const r = () => ((sd = (sd * 16807) % 2147483647) - 1) / 2147483646;
-  const radialGradient = context.createRadialGradient(256, 165, 40, 256, 165, 300);
-  radialGradient.addColorStop(0, '#d9c79c');
-  radialGradient.addColorStop(0.75, '#c2a774');
-  radialGradient.addColorStop(1, '#7e6440');
-  context.fillStyle = radialGradient;
-  context.fillRect(0, 0, 512, 330);
-  const ink = 'rgba(52,34,20,0.85)';
-  const coast = [];
-  for (let y = -10; y <= 340; y += 10) {
-    coast.push([150 + Math.sin(y * 0.03) * 40 + Math.sin(y * 0.11) * 14 + (r() - 0.5) * 10, y]);
-  }
-  // the sea
-  context.fillStyle = 'rgba(70,90,96,0.35)';
-  context.beginPath();
-  context.moveTo(0, -10);
-  for (const [x, y] of coast) {
-    context.lineTo(x, y);
-  }
-  context.lineTo(0, 340);
-  context.closePath();
-  context.fill();
-  context.strokeStyle = ink;
-  context.lineWidth = 2.4;
-  context.beginPath();
-  coast.forEach(([x, y], index) => (index ? context.lineTo(x, y) : context.moveTo(x, y)));
-  context.stroke();
-  // the shore's echo lines
-  context.lineWidth = 1;
-  context.strokeStyle = 'rgba(52,34,20,0.4)';
-  for (const o of [10, 20]) {
-    context.beginPath();
-    coast.forEach(([x, y], index) => (index ? context.lineTo(x - o, y) : context.moveTo(x - o, y)));
-    context.stroke();
-  }
-  // a river to the sea
-  context.strokeStyle = 'rgba(50,70,90,0.8)';
-  context.lineWidth = 2;
-  context.beginPath();
-  context.moveTo(480, 40);
-  let rx = 480;
-  let ry = 40;
-  while (rx > 200) {
-    rx -= 14 + r() * 10;
-    ry += (r() - 0.35) * 24;
-    context.lineTo(rx, ry + 120);
-  }
-  context.stroke();
-  // hills
-  context.strokeStyle = ink;
-  context.lineWidth = 1.6;
-  for (let index = 0; index < 14; index++) {
-    const x = 330 + r() * 150;
-    const y = 30 + r() * 80;
-    context.beginPath();
-    context.moveTo(x - 10, y + 8);
-    context.lineTo(x, y - 8);
-    context.lineTo(x + 10, y + 8);
-    context.stroke();
-  }
-  // woods
-  context.fillStyle = 'rgba(52,60,30,0.7)';
-  for (let index = 0; index < 40; index++) {
-    context.beginPath();
-    context.arc(300 + r() * 180, 210 + r() * 90, 3 + r() * 2.5, 0, 7);
-    context.fill();
-  }
-  // roads
-  context.setLineDash([5, 4]);
-  context.lineWidth = 1.4;
-  context.strokeStyle = ink;
-  context.beginPath();
-  context.moveTo(215, 165);
-  context.quadraticCurveTo(320, 140, 470, 70);
-  context.moveTo(215, 165);
-  context.quadraticCurveTo(300, 230, 440, 300);
-  context.stroke();
-  context.setLineDash([]);
-  // the town
-  context.fillStyle = ink;
-  context.fillRect(200, 152, 22, 22);
-  context.fillStyle = '#7a1c16';
-  context.beginPath();
-  context.arc(211, 163, 5, 0, 7);
-  context.fill();
-  context.fillStyle = ink;
-  context.font = 'italic bold 18px Georgia, serif';
-  context.fillText('Ravenhold', 228, 150);
-  context.font = 'italic 13px Georgia, serif';
-  context.fillText('the Grey Sea', 30, 290);
-  // the compass rose
-  const cx = 70;
-  const cy = 70;
-  context.strokeStyle = ink;
-  context.lineWidth = 1.3;
-  context.beginPath();
-  context.arc(cx, cy, 26, 0, 7);
-  context.stroke();
-  for (let k = 0; k < 8; k++) {
-    const a = (k * Math.PI) / 4;
-    const L = k % 2 ? 22 : 36;
-    context.beginPath();
-    context.moveTo(cx + Math.cos(a + 0.25) * 6, cy + Math.sin(a + 0.25) * 6);
-    context.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L);
-    context.lineTo(cx + Math.cos(a - 0.25) * 6, cy + Math.sin(a - 0.25) * 6);
-    context.closePath();
-    context.fillStyle = k % 2 ? 'rgba(52,34,20,0.5)' : ink;
-    context.fill();
-  }
-  context.font = 'bold 12px Georgia, serif';
-  context.fillStyle = ink;
-  context.fillText('N', cx - 4, cy - 40);
-  // stains
-  for (let index = 0; index < 50; index++) {
-    context.fillStyle = `rgba(${r() < 0.5 ? '90,64,30' : '60,44,24'},${0.03 + r() * 0.07})`;
-    context.beginPath();
-    context.arc(r() * 512, r() * 330, 4 + r() * 20, 0, 7);
-    context.fill();
-  }
-  // the frame
-  context.strokeStyle = ink;
-  context.lineWidth = 3;
-  context.strokeRect(8, 8, 496, 314);
-  context.lineWidth = 1;
-  context.strokeRect(14, 14, 484, 302);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
-}
-
-// a world-space (triplanar) texture for shapes with no UVs worth using, e.g. boulders merged into a Batch
-function triplanar(mat, size) {
-  mat.onBeforeCompile = shader => {
-    shader.vertexShader =
-      'varying vec3 vTpP, vTpN;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-      #ifdef USE_INSTANCING
-        vTpP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vTpN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);
-      #else
-        vTpP = (modelMatrix * vec4(transformed, 1.0)).xyz; vTpN = normalize(mat3(modelMatrix) * objectNormal);
-      #endif`,
-      );
-    shader.fragmentShader =
-      'varying vec3 vTpP, vTpN;\n' +
-      shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-      vec3 tw = pow(abs(normalize(vTpN)), vec3(4.0)); tw /= tw.x + tw.y + tw.z;
-      diffuseColor *= texture2D(map, vTpP.zy / ${size.toFixed(2)}) * tw.x + texture2D(map, vTpP.xz / ${size.toFixed(
-          2,
-        )}) * tw.y + texture2D(map, vTpP.xy / ${size.toFixed(2)}) * tw.z;`,
-      );
-  };
-  mat.customProgramCacheKey = () => 'triplanar' + size;
-  return mat;
-}
-
-// a small lumpy stone for the roads (80 triangles)
-const PEBBLE = (() => {
-  const geometry = mergeVertices(new THREE.IcosahedronGeometry(1, 1).deleteAttribute('normal').deleteAttribute('uv'));
-  const positions = geometry.attributes.position;
-  for (let index = 0; index < positions.count; index++) {
-    const x = positions.getX(index);
-    const y = positions.getY(index);
-    const z = positions.getZ(index);
-    const k = 1 + Math.sin(x * 3.3 + z * 2.1) * 0.16 + Math.cos(y * 4.1 + x * 1.9) * 0.1;
-    positions.setXYZ(index, x * k, y * k * 0.62, z * k);
-  }
-  geometry.computeVertexNormals();
-  return geometry;
-})();
-
-// a lumpy, smooth-shaded unit boulder (the photo-textured rocks)
-const LUMPY = (() => {
-  // welded, so the normals come out smooth
-  const geometry = mergeVertices(new THREE.IcosahedronGeometry(1, 3).deleteAttribute('normal').deleteAttribute('uv'));
-  const positions = geometry.attributes.position;
-  for (let index = 0; index < positions.count; index++) {
-    const x = positions.getX(index);
-    const y = positions.getY(index);
-    const z = positions.getZ(index);
-    const k =
-      1 + Math.sin(x * 2.7 + z * 1.9) * 0.13 + Math.cos(y * 3.6 + x * 1.3) * 0.09 + Math.sin(z * 5.1 + y * 2.2) * 0.04;
-    positions.setXYZ(index, x * k, y * k, z * k);
-  }
-  geometry.computeVertexNormals();
-  return geometry;
-})();
-
-// a scan's material, darkened and desaturated a little for Dark fantasy's grade (one copy per source material)
-const PH_MAT = new Map();
-
-function phMat(m) {
-  if (!PH_MAT.has(m)) {
-    const c = m.clone();
-    c.color.multiply(new THREE.Color(0.8, 0.77, 0.72));
-    c.envMapIntensity = 0.6;
-    PH_MAT.set(m, c);
-  }
-  return PH_MAT.get(m);
-}
-
-// scans too pale beside the others: a darker copy (the sandstone boulder, the bleached quiver-tree trunks)
-const PH_DARK = { namaqualand_boulder_05: 0.55, dead_quiver_trunk: 0.5 };
-const PH_MAT_D = new Map();
-
-function phMatFor(id, m) {
-  const k = PH_DARK[id];
-  if (!k) return phMat(m);
-  if (!PH_MAT_D.has(m)) {
-    const c = phMat(m).clone();
-    c.color.multiplyScalar(k);
-    PH_MAT_D.set(m, c);
-  }
-  return PH_MAT_D.get(m);
-}
-
-// every part of a scanned model (MODELS.ph[id]) into a batch, standing at x, y, z, turned ry (and tipped rx);
-// real-world size times s
-function phPut(b, id, x, y, z, ry = 0, s = 1, rx = 0) {
-  const parts = MODELS.ph[id];
-  if (!parts) return false;
-  for (const part of parts) {
-    b.add(phMat(part.mat), part.geo, x, y, z, rx, ry, 0, s, s, s);
-  }
-  return true;
-}
-
-// what the build put where in the town zone's wilds, for the world map: src/ui/world-map.js paints its trees, bushes,
-// groves and rocks from these, so the map shows the world as built. Filled by buildWorld (emptied first: the map
-// editor's 3D view builds more than once). trees [x, z, species, scale] · bushes [x, z, scale] · groves [x, z, scale]
-// (the ancient trees) · stones [x, z, kind, scale] trodden earth round the farm's buildings, the woodcutter's camp and
-// the watch post: [x, z, rx, rz, strength] (the ground's dirt mask below, and the world map)
-export const TRODDEN = [
-  [82, 60.5, 13, 5, 0.85],
-  [97, 56, 5, 4.5, 0.8],
-  [58.5, -39.5, 6.5, 5, 0.85],
-  [82, -4.5, 4, 3, 0.7],
-  [102, 66, 4, 3, 0.7],
-  [2.5, -69, 5, 3.5, 0.75],
-  [116.5, -87.5, 7.5, 5, 0.8],
-  [123, -84, 4, 4, 0.5],
-];
-
-// coast: the harbour's rocks [x, z, radius]
-export const MAP_MARKS = { trees: [], bushes: [], groves: [], stones: [], coast: [] };
 
 export function buildWorld(T, shared) {
-  for (const key in MAP_MARKS) {
-    MAP_MARKS[key].length = 0;
-  }
-  const offFarm = farmOff();
-  if (rs0 === null) rs0 = rs;
-  else rs = rs0;
+  clearMapMarks();
+  const isKeptClear = createKeptClear();
+  restartSequence();
   natureSeed();
   const town = new THREE.Group();
   const tavern = new THREE.Group();
@@ -529,215 +103,11 @@ export function buildWorld(T, shared) {
   };
   const uTime = shared.uTime;
 
-  // ---------- shared materials
   const normalMaps = THEME.normalMaps;
-  const surf = (t, bs, ns = 1) =>
-    normalMaps ? { normalMap: t.normal, normalScale: new THREE.Vector2(ns, ns) } : { bumpMap: t.bump, bumpScale: bs };
-  const M = {
-    plaster: std({ map: T.plaster.map, ...surf(T.plaster, 1.2, 0.9), roughness: 0.95 }),
-    // Dark fantasy: the walls and towers in the buildings' photo stone, its AO and roughness
-    stone: T.stoneP
-      ? std({
-          map: T.stoneP.map,
-          normalMap: T.stoneP.normal,
-          normalScale: new THREE.Vector2(1.2, 1.2),
-          aoMap: T.stoneP.arm,
-          aoMapIntensity: 0.27,
-          roughnessMap: T.stoneP.arm,
-          roughness: 1,
-          color: new THREE.Color(0.6, 0.56, 0.5),
-        }) // (darker than the kit's: the wall tops face the sun)
-      : std({
-          map: T.stone.map,
-          ...surf(T.stone, 1.5, 1.2),
-          roughness: 0.9,
-          ...(THEME.world.stoneTint ? { color: THEME.world.stoneTint } : {}),
-        }),
-    pave: T.paveP
-      ? std({
-          map: T.paveP.map,
-          normalMap: T.paveP.normal,
-          normalScale: new THREE.Vector2(1.3, 1.3),
-          aoMap: T.paveP.arm,
-          aoMapIntensity: 0.7,
-          roughnessMap: T.paveP.arm,
-          roughness: 1,
-          color: new THREE.Color(0.68, 0.66, 0.63),
-        })
-      : null, // the pavements round the buildings (Dark fantasy)
-    quay: T.quayP
-      ? std({
-          map: T.quayP.map,
-          normalMap: T.quayP.normal,
-          normalScale: new THREE.Vector2(1.4, 1.4),
-          aoMap: T.quayP.arm,
-          aoMapIntensity: 0.8,
-          roughnessMap: T.quayP.arm,
-          roughness: 1,
-          color: new THREE.Color(0.74, 0.76, 0.76),
-        })
-      : null, // the quay's boardwalk (Dark fantasy)
-    fort: T.fortP
-      ? std({
-          map: T.fortP.map,
-          normalMap: T.fortP.normal,
-          normalScale: new THREE.Vector2(1.3, 1.3),
-          aoMap: T.fortP.arm,
-          aoMapIntensity: 0.6,
-          roughnessMap: T.fortP.arm,
-          roughness: 1,
-          color: new THREE.Color(0.6, 0.56, 0.5),
-        })
-      : null, // the town walls' fortress stones (Dark fantasy)
-    stoneDark: T.stoneP
-      ? std({
-          map: T.stoneP.map,
-          normalMap: T.stoneP.normal,
-          normalScale: new THREE.Vector2(1.2, 1.2),
-          aoMap: T.stoneP.arm,
-          aoMapIntensity: 0.27,
-          roughnessMap: T.stoneP.arm,
-          roughness: 1,
-          color: new THREE.Color(0.45, 0.42, 0.38),
-        })
-      : std({ map: T.stone.map, ...surf(T.stone, 1.5, 1.2), roughness: 0.92, color: 0x9a948a }),
-    // (Dark fantasy: the planks scan with its normal and roughness, T.wood.photo)
-    timber: std({
-      map: T.wood.map,
-      color: 0x4b3424,
-      roughness: 0.9,
-      ...(T.wood.photo ? { normalMap: T.wood.normal, roughnessMap: T.wood.arm, roughness: 1 } : {}),
-    }),
-    wood: std({
-      map: T.wood.map,
-      ...surf(T.wood, 0.8, 0.8),
-      color: 0xb08a60,
-      roughness: 0.8,
-      ...(T.wood.photo ? { normalMap: T.wood.normal, bumpMap: null, roughnessMap: T.wood.arm, roughness: 1 } : {}),
-    }),
-    woodDark: std({
-      map: T.wood.map,
-      color: 0x6b4c34,
-      roughness: 0.85,
-      ...(T.wood.photo ? { normalMap: T.wood.normal, roughnessMap: T.wood.arm, roughness: 1 } : {}),
-    }),
-    iron: T.iron.photo
-      ? std({
-          map: T.iron.map,
-          normalMap: T.iron.normal,
-          roughnessMap: T.iron.arm,
-          metalnessMap: T.iron.arm,
-          color: 0x8a847c,
-          metalness: 1,
-          roughness: 1,
-        }) // (Dark fantasy: the rust scan, T.iron.photo)
-      : THEME.id === 'dark'
-      ? // forged, pitted
-        std({ map: T.iron.map, ...surf(T.iron, 0.7, 0.6), color: 0x3a3734, metalness: 0.7, roughness: 0.55 })
-      : std({ color: 0x2b2a2a, metalness: 0.75, roughness: 0.45 }),
-    brass: T.iron.photo
-      ? std({
-          color: 0x9a7634,
-          metalness: 0.9,
-          roughness: 1,
-          normalMap: T.iron.normal,
-          normalScale: new THREE.Vector2(0.6, 0.6),
-          roughnessMap: T.iron.arm,
-        }) // (Dark: the iron scan's pits and wear on it, it was a plain polished colour)
-      : std({ color: 0xb08a3a, metalness: 0.9, roughness: 0.3 }),
-    slate: std({ map: T.roof.map, ...surf(T.roof, 1.5, 1.2), color: 0x6a737c, roughness: 0.75 }),
-    canvas: std({ color: 0xcfc3a0, roughness: 1, side: THREE.DoubleSide }),
-    flame: new THREE.MeshBasicMaterial({ color: 0xffb04a }),
-    lanternGlass: std({
-      color: THEME.id === 'dark' ? 0x1e1610 : 0x332211,
-      emissive: 0xffa040,
-      emissiveIntensity: 0.2,
-      roughness: THEME.id === 'dark' ? 0.12 : 0.3,
-    }), // (Dark: smoky glass, unlit by day)
-    // (Dark fantasy: the wild trees' bark scan, T.barkP, already loaded: the firewood, campfire log seats and hearth
-    // logs; more textures. It was the 256 px painted bark, colour only)
-    bark: T.barkP
-      ? std({ map: T.barkP.map, normalMap: T.barkP.normal, color: 0xb8ac9c, roughness: 0.95 })
-      : std({ map: T.bark.map, color: 0x8a7a68, roughness: 0.95 }),
-    rock: T.rockP
-      ? triplanar(std({ map: T.rockP.map, color: 0xb8b2a8, roughness: 0.95 }), 2.2)
-      : std({ color: 0x8b877e, roughness: 0.95, flatShading: true }), // Dark fantasy: photo mossy rock
-  };
-  // the rooms' inside walls: the clay plaster scan in Dark fantasy (T.clayP), each room its own copy to tint; the
-  // painted plaster elsewhere
-  const roomWall = () =>
-    T.clayP
-      ? std({
-          map: T.clayP.map,
-          normalMap: T.clayP.normal,
-          normalScale: new THREE.Vector2(1.2, 1.2),
-          aoMap: T.clayP.arm,
-          aoMapIntensity: 0.6,
-          roughnessMap: T.clayP.arm,
-          roughness: 1,
-        })
-      : M.plaster.clone();
-  M.lanternGlass.userData.noShadow = true;
-  M.flame.userData.noShadow = true;
+  const M = createMaterials(T);
   out.lanternMats = [M.lanternGlass];
-
-  // the market stalls' canvas and the banners in a scanned rough linen (Dark fantasy, the stall cloth and banners;
-  // T.clothP, ambientCG Fabric066): its weave, slubs and shading (at about 85 cm, twice its size, and a strong normal:
-  // smaller didn't show), and over it the stall canvas's old grime and rain streaks (T.canvas) at a whole stall's size,
-  // read through the same UVs (a unit per CLOTH_TILE metres). One shader for every colour
-  const CLOTH_TILE = 3.4;
-  const clothMat = color => {
-    const R = T.clothP.map.repeat.x.toFixed(2);
-    const material = std({
-      map: T.clothP.map,
-      normalMap: T.clothP.normal,
-      normalScale: new THREE.Vector2(2, 2),
-      aoMap: T.clothP.arm,
-      aoMapIntensity: 0.8,
-      roughnessMap: T.clothP.arm,
-      roughness: 1,
-      color,
-      side: THREE.DoubleSide,
-    });
-    material.onBeforeCompile = shader => {
-      shader.uniforms.uGrime = { value: T.canvas.map };
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D uGrime;')
-        .replace(
-          '#include <map_fragment>',
-          `#include <map_fragment>\n  diffuseColor.rgb *= texture2D(uGrime, vMapUv / ${R}).rgb;`,
-        );
-    };
-    material.customProgramCacheKey = () => 'clothGrime';
-    return material;
-  };
-  // (a plane's 0..1 UVs in metres)
-  const clothUV = (geometry, w, h) => {
-    const uv = geometry.attributes.uv;
-    for (let index = 0; index < uv.count; index++) {
-      uv.setXY(index, (uv.getX(index) * w) / CLOTH_TILE, (uv.getY(index) * h) / CLOTH_TILE);
-    }
-    return geometry;
-  };
-
-  // wind sway on foliage
-  const foliage = std({ vertexColors: true, roughness: 0.85, color: 0xffffff });
-  foliage.onBeforeCompile = shader => {
-    shader.uniforms.uTime = uTime;
-    shader.vertexShader =
-      'uniform float uTime;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-      vec4 wp0 = modelMatrix * vec4(transformed, 1.0);
-      float sway = max(0.0, transformed.y - 1.5) * 0.02;
-      transformed.x += sin(uTime * 1.3 + wp0.x * 0.35 + wp0.z * 0.2) * sway;
-      transformed.z += cos(uTime * 1.1 + wp0.z * 0.3) * sway * 0.7;`,
-      );
-  };
-
-  const leafMat = std({ map: T.leaves, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, roughness: 0.8 });
-  leafMat.onBeforeCompile = foliage.onBeforeCompile;
+  const site = { textures: T, materials: M, world: out };
+  const { foliage, leafCards: leafMat } = createSwayingLeaves(T, uTime);
 
   // =========================================================== GROUND
   // covers the town and the whole of the wilds (shared/world.js bounds)
@@ -868,7 +238,7 @@ export function buildWorld(T, shared) {
   const track = (ctx, road) => {
     for (const s of roadSegs(road)) {
       for (let t = 0; t <= s.L; t += 0.6) {
-        rnd();
+        random();
       }
     }
     walkRoad(road, 0.6, (cx, cz, t, s) => {
@@ -964,7 +334,7 @@ export function buildWorld(T, shared) {
     for (let index = 0; index < 40; index++) {
       ctx.globalAlpha = 0.5;
       ctx.beginPath();
-      ctx.arc(px(rr(-34, 60)), pz(rr(-34, 34)), rr(4, 14), 0, 7);
+      ctx.arc(px(randomBetween(-34, 60)), pz(randomBetween(-34, 34)), randomBetween(4, 14), 0, 7);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -1420,35 +790,35 @@ export function buildWorld(T, shared) {
       const o = new THREE.Object3D();
       // their own sequence, so the world's (trees, decoration) stays as it was
       let ps = 911;
-      const rnd = () => ((ps = (ps * 16807) % 2147483647) - 1) / 2147483646;
-      const rr = (a, b) => a + rnd() * (b - a);
+      const random = createSequence(ps);
+      const randomBetween = (min, max) => min + random() * (max - min);
       for (const road of DIRT_PATHS) {
         walkRoad(road, 1.1, (cx, cz, t, s) => {
-          if (rnd() > (s.h * 2 >= 3 ? 0.3 : 0.1)) return;
-          const side = rnd() < 0.5 ? -1 : 1;
-          const u = rnd();
+          if (random() > (s.h * 2 >= 3 ? 0.3 : 0.1)) return;
+          const side = random() < 0.5 ? -1 : 1;
+          const u = random();
           let across;
           if (u < 0.55) {
-            across = side * s.h * rr(0.6, 1.05);
+            across = side * s.h * randomBetween(0.6, 1.05);
           } else if (u < 0.8 && s.h * 2 >= 3) {
-            across = side * rr(0.6, 0.95);
+            across = side * randomBetween(0.6, 0.95);
           } else {
-            across = rr(-0.8, 0.8) * s.h;
+            across = randomBetween(-0.8, 0.8) * s.h;
           }
-          const x = cx + s.nx * across + rr(-0.3, 0.3);
-          const z = cz + s.nz * across + rr(-0.3, 0.3);
-          const r = rnd() < 0.12 ? rr(0.18, 0.32) : rr(0.05, 0.16);
+          const x = cx + s.nx * across + randomBetween(-0.3, 0.3);
+          const z = cz + s.nz * across + randomBetween(-0.3, 0.3);
+          const r = random() < 0.12 ? randomBetween(0.18, 0.32) : randomBetween(0.05, 0.16);
           const k = Math.floor(x / 20) + ':' + Math.floor(z / 20);
           (cells.get(k) || cells.set(k, []).get(k)).push([x, z, r]);
         });
       }
-      const pm = triplanar(std({ map: T.rockP.map, color: 0x9a948a, roughness: 0.92 }), 0.9);
+      const pm = projectFromThreeSides(std({ map: T.rockP.map, color: 0x9a948a, roughness: 0.92 }), 0.9);
       for (const list of cells.values()) {
         const mesh = new THREE.InstancedMesh(PEBBLE, pm, list.length);
         list.forEach(([x, z, r], index) => {
           o.position.set(x, -r * 0.25, z);
-          o.rotation.set(rr(-0.3, 0.3), rr(0, 6.3), rr(-0.3, 0.3));
-          o.scale.set(r * rr(0.8, 1.3), r, r * rr(0.8, 1.3));
+          o.rotation.set(randomBetween(-0.3, 0.3), randomBetween(0, 6.3), randomBetween(-0.3, 0.3));
+          o.scale.set(r * randomBetween(0.8, 1.3), r, r * randomBetween(0.8, 1.3));
           o.updateMatrix();
           mesh.setMatrixAt(index, o.matrix);
         });
@@ -1585,12 +955,12 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     for (let index = 0; index < pw / 0.32; index++) {
       pb.add(
         M.wood,
-        boxGeo(0.3, 0.12, pd + rr(-0.1, 0.1), 2),
+        boxGeo(0.3, 0.12, pd + randomBetween(-0.1, 0.1), 2),
         PIER.minX + 0.16 + index * 0.32,
         0.08,
-        pcz + rr(-0.05, 0.05),
+        pcz + randomBetween(-0.05, 0.05),
         0,
-        rr(-0.01, 0.01),
+        randomBetween(-0.01, 0.01),
       );
     }
     for (let x = PIER.minX + 0.4; x < PIER.maxX; x += 2.2) {
@@ -1611,7 +981,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       for (let index = 0; index < n; index++) {
         for (const p of sec) {
           batch.add(
-            wetLine(phMat(p.mat)),
+            wetLine(tonedMaterial(p.mat)),
             p.geo,
             PIER.minX + L / 2 + (index * (pw - L)) / (n - 1),
             0.12 - p.size.y + index * 0.004,
@@ -1654,7 +1024,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       const hull = parts.find(part => /hull/.test(part.mat.name)) || parts[0];
       const y = -0.7 - hull.geo.boundingBox.max.y * 0.3;
       for (const part of parts) {
-        let m = phMat(part.mat);
+        let m = tonedMaterial(part.mat);
         if (/sails/.test(part.mat.name)) {
           if (!sailMat.has(m)) {
             const material = m.clone();
@@ -1678,7 +1048,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       const wet = new Map();
       const wetMat = m => {
         if (!wet.has(m)) {
-          const c = phMat(m).clone();
+          const c = tonedMaterial(m).clone();
           c.color.multiplyScalar(0.62);
           wet.set(m, c);
         }
@@ -1863,7 +1233,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       frame: M.wood.clone(),
       roof: (nearestDistance.style === 'tower' || nearestDistance.id === 'hall'
         ? M.slate
-        : std({ map: T.roof.map, ...surf(T.roof, 1.5, 1.3), roughness: 0.8 })
+        : std({ map: T.roof.map, ...relief(T.roof, 1.5, 1.3), roughness: 0.8 })
       ).clone(),
       shutter: std({ map: T.wood.map, color: nearestDistance.shutter || 0x3a4a2a, roughness: 0.8 }),
       iron: M.iron.clone(),
@@ -1875,10 +1245,10 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     const roofs = THEME.world.roofs;
     if (nearestDistance.roof && nearestDistance.style !== 'tower' && nearestDistance.id !== 'hall') {
       mats.roof.color
-        .set(roofs ? roofs[Math.floor(rnd() * roofs.length)] : nearestDistance.roof)
+        .set(roofs ? roofs[Math.floor(random() * roofs.length)] : nearestDistance.roof)
         .lerp(new THREE.Color(0xffffff), roofs ? 0.0 : 0.15);
     }
-    mats.plaster.color.setHSL(0.09, THEME.world.plasterS, rr(...THEME.world.plasterL));
+    mats.plaster.color.setHSL(0.09, THEME.world.plasterS, randomBetween(...THEME.world.plasterL));
     if (THEME.desat) {
       const hsl = {};
       mats.shutter.color.getHSL(hsl);
@@ -1978,7 +1348,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             objectByName.position.y,
             nearestDistance.cz + objectByName.position.z,
           ),
-          rate: nearestDistance.chimneySmoke ? 7 : rnd() < 0.5 ? 2.5 : 0,
+          rate: nearestDistance.chimneySmoke ? 7 : random() < 0.5 ? 2.5 : 0,
         });
       }
     } else if (THEME.world.buildings === 'storybook' && nearestDistance.style !== 'tower') {
@@ -2210,13 +1580,13 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             }
             xs.forEach((x, index) => {
               if (isDoorSide && Math.abs(x - nearestDistance.door.at) < 1.5) return;
-              const lit = rnd() < 0.6;
+              const lit = random() < 0.6;
               const base = fc.m(x, wy, 0);
               if (FAN) {
                 const ab = fc.m(x, wy - 0.72, 0);
                 let glassM;
-                if (rnd() < 0.25) {
-                  glassM = STAINED[Math.floor(rnd() * STAINED.length)];
+                if (random() < 0.25) {
+                  glassM = STAINED[Math.floor(random() * STAINED.length)];
                 } else if (lit) {
                   glassM = mats.glassLit;
                 } else {
@@ -2245,7 +1615,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
               put(mats.frame, boxGeo(0.05, 1.2, 0.06), base, 0, 0, 0.05);
               put(mats.frame, boxGeo(0.82, 0.05, 0.06), base, 0, 0.12, 0.05);
               put(mats.stone, boxGeo(1.15, 0.1, 0.24, 3), base, 0, -0.72, 0.1);
-              const open = rnd() < 0.75;
+              const open = random() < 0.75;
               if (open) {
                 put(mats.shutter, boxGeo(0.46, 1.25, 0.05), base, -0.73, 0, 0.12, 0, 0.25);
                 put(mats.shutter, boxGeo(0.46, 1.25, 0.05), base, 0.73, 0, 0.12, 0, -0.25);
@@ -2264,7 +1634,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
                 put(mats.timber, boxGeo(0.1, 0.6, 0.1), base, 0.7, -1.05, 0.4, 0.6);
               }
               // flower boxes on some
-              if (f > 0 && rnd() < 0.3) {
+              if (f > 0 && random() < 0.3) {
                 put(mats.wood, boxGeo(0.9, 0.18, 0.2), base, 0, -0.8, 0.18);
                 for (let k = 0; k < 4; k++) {
                   put(
@@ -2415,7 +1785,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           type: 'smoke',
           zone: 'town',
           pos: chw,
-          rate: nearestDistance.chimneySmoke ? 7 : rnd() < 0.5 ? 2.5 : 0,
+          rate: nearestDistance.chimneySmoke ? 7 : random() < 0.5 ? 2.5 : 0,
         });
         if (FAN) {
           // iron finials on the ridge ends
@@ -2452,7 +1822,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             );
           }
           // corbelled corner turret on larger houses (camera-facing corner)
-          if ((W >= 8 || D >= 8) && nearestDistance.id !== 'hall' && rnd() < 0.8) {
+          if ((W >= 8 || D >= 8) && nearestDistance.id !== 'hall' && random() < 0.8) {
             const tx = W / 2 - 0.2;
             const tz = D / 2 - 0.2;
             const r = 1.05;
@@ -2473,7 +1843,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
                 .makeRotationY(-ang + PI / 2)
                 .setPosition(tx + Math.cos(ang) * (r + 0.01), top - 2.2, tz + Math.sin(ang) * (r + 0.01));
               batch.addMatrix(
-                rnd() < 0.5 ? mats.glassLit : STAINED[1],
+                random() < 0.5 ? mats.glassLit : STAINED[1],
                 ARCH_GLASS,
                 m4.clone().multiply(new THREE.Matrix4().makeScale(0.6, 0.75, 1)),
               );
@@ -2668,10 +2038,10 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 
   function storyBody(nearestDistance, b, mats, W, D, FH) {
     const tints = [0xeadfc4, 0xdcb97c, 0xbcc8a4, 0xdcb4a6, 0xb8c6d2, 0xe8d2a2];
-    mats.plaster.color.set(tints[Math.floor(rnd() * tints.length)]);
-    mats.shutter.color.set([0x2f5a3a, 0x7a2a22, 0x2b4a7a, 0x5a4a2a, 0x3a6a6a][Math.floor(rnd() * 5)]);
+    mats.plaster.color.set(tints[Math.floor(random() * tints.length)]);
+    mats.shutter.color.set([0x2f5a3a, 0x7a2a22, 0x2b4a7a, 0x5a4a2a, 0x3a6a6a][Math.floor(random() * 5)]);
     const field = std({ map: T.fieldstone.map, normalMap: T.fieldstone.normal, normalScale: V2(1.2), roughness: 0.92 });
-    const thatch = rnd() < 0.45;
+    const thatch = random() < 0.45;
     const roofMat = thatch
       ? std({ map: T.thatch.map, normalMap: T.thatch.normal, normalScale: V2(1.6), roughness: 1, color: 0xd8c8a8 })
       : std({
@@ -2679,7 +2049,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           normalMap: T.shingle.normal,
           normalScale: V2(1.3),
           roughness: 0.85,
-          color: [0x9a8a7a, 0x7a6a5e, 0x8a5a44, 0x6a6a70, 0x7a5a4a][Math.floor(rnd() * 5)],
+          color: [0x9a8a7a, 0x7a6a5e, 0x8a5a44, 0x6a6a70, 0x7a5a4a][Math.floor(random() * 5)],
         });
     const leaded = std({
       map: T.leaded,
@@ -2751,20 +2121,20 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       put(mats.timber, boxGeo(0.11, 1.2, 0.16, 2), base, 0.42, 0, 0.07);
       put(mats.timber, boxGeo(0.05, 1.0, 0.08), base, 0, 0, 0.05);
       if (ground) put(field, boxGeo(1.1, 0.2, 0.25, 2), base, 0, 0.7, 0.08);
-      if (rnd() < 0.55) {
+      if (random() < 0.55) {
         put(mats.shutter, boxGeo(0.42, 1.08, 0.05), base, -0.68, 0, 0.16, 0, 0.35);
         put(mats.shutter, boxGeo(0.42, 1.08, 0.05), base, 0.68, 0, 0.16, 0, -0.35);
       }
-      if (rnd() < 0.45) {
+      if (random() < 0.45) {
         put(mats.wood, boxGeo(0.95, 0.2, 0.24), base, 0, -0.72, 0.18);
         for (let k = 0; k < 7; k++) {
           put(
-            FLOWERS[Math.floor(rnd() * FLOWERS.length)],
-            new THREE.IcosahedronGeometry(rr(0.06, 0.1), 0),
+            FLOWERS[Math.floor(random() * FLOWERS.length)],
+            new THREE.IcosahedronGeometry(randomBetween(0.06, 0.1), 0),
             base,
             -0.38 + k * 0.125,
-            -0.56 + rr(0, 0.08),
-            0.2 + rr(-0.05, 0.05),
+            -0.56 + randomBetween(0, 0.08),
+            0.2 + randomBetween(-0.05, 0.05),
           );
         }
         for (let k = 0; k < 3; k++) {
@@ -2793,9 +2163,9 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     for (let f = 0; f < nearestDistance.floors; f++) {
       if (f > 0) {
         jet += 0.3;
-        rot += rr(-0.035, 0.035);
-        ox += rr(-0.07, 0.07);
-        oz += rr(-0.07, 0.07);
+        rot += randomBetween(-0.035, 0.035);
+        ox += randomBetween(-0.07, 0.07);
+        oz += randomBetween(-0.07, 0.07);
       }
       FM = M4()
         .makeRotationY(rot)
@@ -2828,7 +2198,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         const nWin = Math.max(1, Math.floor((L - 0.8) / 2.4));
         const xs = [];
         for (let index = 0; index < nWin; index++) {
-          xs.push(-L / 2 + (L * (index + 0.5)) / nWin + rr(-0.15, 0.15));
+          xs.push(-L / 2 + (L * (index + 0.5)) / nWin + randomBetween(-0.15, 0.15));
         }
         const isDoor = nearestDistance.door?.side === side && f === 0;
         if (f > 0) {
@@ -2866,10 +2236,10 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           if (
             (!nearestDistance.portal || nearestDistance.portal === 'home' || nearestDistance.portal === 'market') &&
             side === 's' &&
-            rnd() < 0.6
+            random() < 0.6
           ) {
             // a hanging shop sign (the Exchange draws its numbers too:)
-            const sign = SIGNS[Math.floor(rnd() * SIGNS.length)];
+            const sign = SIGNS[Math.floor(random() * SIGNS.length)];
             if (!nearestDistance.portal) {
               put(mats.iron, boxGeo(0.05, 0.05, 0.9), base, -1.2, 2.9, 0.45);
               const st = textTexture(
@@ -2978,12 +2348,12 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     }
     // leaning fieldstone chimney with clay pots
     const chH = rise + 1.6;
-    const chx = L * 0.3 * (rnd() < 0.5 ? 1 : -1);
+    const chx = L * 0.3 * (random() < 0.5 ? 1 : -1);
     const chz = -S * 0.18;
     const CM = TM.clone().multiply(
       M4().compose(
         new THREE.Vector3(chx, H + chH / 2, chz),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(rr(-0.04, 0.04), 0, rr(-0.05, 0.05))),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(randomBetween(-0.04, 0.04), 0, randomBetween(-0.05, 0.05))),
         new THREE.Vector3(1, 1, 1),
       ),
     );
@@ -2999,20 +2369,18 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     const chw = new THREE.Vector3(0, chH / 2 + 0.6, 0)
       .applyMatrix4(CM)
       .add(new THREE.Vector3(nearestDistance.cx, 0, nearestDistance.cz));
-    out.emitters.push({ type: 'smoke', zone: 'town', pos: chw, rate: rnd() < 0.6 ? 2.5 : 0 });
+    out.emitters.push({ type: 'smoke', zone: 'town', pos: chw, rate: random() < 0.6 ? 2.5 : 0 });
   }
 
   for (const building of BUILDINGS) {
     // (the buildings outside the walls, a sequence of their own, so the world's stays as it was)
     const own = building.cx > 36;
-    const rs0 = rs;
-    if (own) rs = 1 + [...building.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 2147483000, 7);
-    const house = buildHouse(building);
-    if (own) rs = rs0;
+    const seed = 1 + [...building.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 2147483000, 7);
+    const house = own ? withOwnSequence(seed, () => buildHouse(building)) : buildHouse(building);
     house.position.set(building.cx, 0, building.cz);
     town.add(house);
     if (building.model === 'windmill' && DARK && MODELS.buildings[building.id]) {
-      house.add(windmillSails(out));
+      house.add(createWindmillSails(site));
     }
   }
 
@@ -3165,7 +2533,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         const w = boundingBox.max.x - boundingBox.min.x;
         const h = boundingBox.max.y - boundingBox.min.y;
         batch.add(
-          phMat(leave.mat),
+          tonedMaterial(leave.mat),
           leave.hinged,
           33.35,
           0,
@@ -3181,10 +2549,10 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     }
     // banners on gate towers
     const banner = T.clothP
-      ? clothMat(new THREE.Color(0x7a1d1d).multiplyScalar(1.15))
+      ? createCloth(T, new THREE.Color(0x7a1d1d).multiplyScalar(1.15))
       : std({ color: 0x7a1d1d, roughness: 0.9, side: THREE.DoubleSide }); // (Dark: the linen)
     for (const s of [-1, 1]) {
-      batch.add(banner, clothUV(new THREE.PlaneGeometry(1.0, 2.4), 1.0, 2.4), 36.25, 3.6, s * 5.2, 0, PI / 2);
+      batch.add(banner, layClothFlat(new THREE.PlaneGeometry(1.0, 2.4), 1.0, 2.4), 36.25, 3.6, s * 5.2, 0, PI / 2);
       batch.add(M.brass, new THREE.CircleGeometry(0.28, 16), 36.27, 3.9, s * 5.2, 0, PI / 2);
     }
     // two weathered gothic statues outside, either side of the road, looking out at the wilds (Poly Haven, CC0; Dark
@@ -3195,7 +2563,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         batch.add(M.stoneDark, boxGeo(1.9, 0.7, 1.9, 2), 38.6, 0.35, s * 6.6);
         batch.add(M.stone, boxGeo(2.1, 0.12, 2.1, 2), 38.6, 0.76, s * 6.6);
         for (const p of MODELS.ph.gothic_statue) {
-          const m = (p.statueMat ??= Object.assign(phMat(p.mat).clone(), {
+          const m = (p.statueMat ??= Object.assign(tonedMaterial(p.mat).clone(), {
             metalness: 0,
             roughness: 1,
             envMapIntensity: 0.35,
@@ -3213,7 +2581,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   batch.group = town;
   const FANT = THEME.world.style === 'fantasy';
   const bannerMat = T.clothP
-    ? clothMat(new THREE.Color(0x7a1e1e).multiplyScalar(1.15))
+    ? createCloth(T, new THREE.Color(0x7a1e1e).multiplyScalar(1.15))
     : std({ color: FANT ? 0x2a2a6a : 0x7a1e1e, roughness: 0.9, side: THREE.DoubleSide }); // (Dark: the linen)
   const runeTex = col =>
     textTexture(
@@ -3259,19 +2627,19 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   const crystalCluster = (bt, x, z, col, sc = 1) => {
     const m = std({ color: 0x0a1418, emissive: col, emissiveIntensity: 1.8, roughness: 0.1, flatShading: true });
     for (let k = 0; k < 5; k++) {
-      const a = rr(0, 6.28);
-      const d = k ? rr(0.15, 0.45) : 0;
+      const a = randomBetween(0, 6.28);
+      const d = k ? randomBetween(0.15, 0.45) : 0;
       bt.add(
         m,
-        new THREE.OctahedronGeometry(rr(0.15, 0.3) * sc, 0),
+        new THREE.OctahedronGeometry(randomBetween(0.15, 0.3) * sc, 0),
         x + Math.cos(a) * d * sc,
-        rr(0.2, 0.5) * sc,
+        randomBetween(0.2, 0.5) * sc,
         z + Math.sin(a) * d * sc,
-        rr(-0.4, 0.4),
-        rr(0, 6),
-        rr(-0.4, 0.4),
+        randomBetween(-0.4, 0.4),
+        randomBetween(0, 6),
+        randomBetween(-0.4, 0.4),
         0.6,
-        rr(1.6, 2.6),
+        randomBetween(1.6, 2.6),
         0.6,
       );
     }
@@ -3280,13 +2648,13 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     const cap = std({ color: 0x1a2a3a, emissive: 0x3ac8ff, emissiveIntensity: 1.2, roughness: 0.5 });
     const stem = std({ color: 0xc8c0b0, roughness: 0.8 });
     for (let k = 0; k < 6; k++) {
-      const a = rr(0, 6.28);
-      const d = rr(0.1, 0.6);
-      const h = rr(0.06, 0.18);
+      const a = randomBetween(0, 6.28);
+      const d = randomBetween(0.1, 0.6);
+      const h = randomBetween(0.06, 0.18);
       bt.add(stem, new THREE.CylinderGeometry(0.012, 0.018, h, 5), x + Math.cos(a) * d, h / 2, z + Math.sin(a) * d);
       bt.add(
         cap,
-        new THREE.SphereGeometry(rr(0.03, 0.06), 8, 4, 0, PI * 2, 0, PI / 2),
+        new THREE.SphereGeometry(randomBetween(0.03, 0.06), 8, 4, 0, PI * 2, 0, PI / 2),
         x + Math.cos(a) * d,
         h,
         z + Math.sin(a) * d,
@@ -3303,9 +2671,9 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       x,
       h / 2,
       z,
-      rr(-0.08, 0.08),
+      randomBetween(-0.08, 0.08),
       0,
-      rr(-0.08, 0.08),
+      randomBetween(-0.08, 0.08),
     );
     const branch = (bx, by, bz, len, ang, tilt, depth) => {
       const dx = Math.cos(ang) * Math.sin(tilt) * len;
@@ -3324,12 +2692,12 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       );
       if (depth > 0) {
         for (let k = 0; k < 2; k++) {
-          branch(bx + dx, by + dy, bz + dz, len * 0.65, ang + rr(-1, 1), tilt + rr(-0.3, 0.4), depth - 1);
+          branch(bx + dx, by + dy, bz + dz, len * 0.65, ang + randomBetween(-1, 1), tilt + randomBetween(-0.3, 0.4), depth - 1);
         }
       }
     };
     for (let k = 0; k < 4; k++) {
-      branch(x, h * rr(0.6, 0.95), z, 1.5 * sc, rr(0, 6.28), rr(0.6, 1.1), 2);
+      branch(x, h * randomBetween(0.6, 0.95), z, 1.5 * sc, randomBetween(0, 6.28), randomBetween(0.6, 1.1), 2);
     }
     finishOwn(t);
   };
@@ -3368,34 +2736,6 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       material.needsUpdate = true;
     });
   }
-  const model = (bt, type, x, z, rot = rr(0, PI * 2), y = 0) => {
-    if (THEME.id !== 'dark') return false;
-    const o = propInstance(type, x, z, rot);
-    if (!o) return false;
-    o.position.y += y;
-    bt.group.add(o);
-    return true;
-  };
-  const barrelGeo = (() => {
-    const pts = [];
-    for (let index = 0; index <= 10; index++) {
-      const y = index / 10;
-      pts.push(new THREE.Vector2(0.36 + Math.sin(y * PI) * 0.08, y * 1.0));
-    }
-    const geometry = new THREE.LatheGeometry(pts, 14);
-    const uv = geometry.attributes.uv;
-    for (let index = 0; index < uv.count; index++) {
-      uv.setXY(index, uv.getY(index) * 0.5, uv.getX(index) * 1.5);
-    }
-    return geometry;
-  })();
-  const barrel = (bt, x, z, y = 0, rx = 0) => {
-    if (!rx && model(bt, 'barrel', x, z, undefined, y)) return;
-    bt.add(M.wood, barrelGeo, x, y, z, rx, rr(0, 6));
-    bt.add(M.iron, new THREE.TorusGeometry(0.405, 0.022, 4, 18), x, y + 0.18, z, PI / 2);
-    bt.add(M.iron, new THREE.TorusGeometry(0.405, 0.022, 4, 18), x, y + 0.82, z, PI / 2);
-    bt.add(M.woodDark, new THREE.CircleGeometry(0.36, 14), x, y + 0.995, z, -PI / 2);
-  };
   // a market stall's canvas: stripes of its colour and of faded cream, each a strip that sags between the four posts,
   // tilted down to the front like the old sheet, with a pointed valance hanging off the front edge. The woven canvas
   // texture (T.canvas) runs in metres, a tile the size of a stall (CANVAS_TILE); one material per colour, shared by
@@ -3409,10 +2749,10 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       canvasMats.set(
         k,
         T.clothP
-          ? clothMat(new THREE.Color(hex).multiplyScalar(dim * 1.15))
+          ? createCloth(T, new THREE.Color(hex).multiplyScalar(dim * 1.15))
           : std({
               map: T.canvas.map,
-              ...surf(T.canvas, 0.6, 0.5),
+              ...relief(T.canvas, 0.6, 0.5),
               color: new THREE.Color(hex).multiplyScalar(dim),
               roughness: 0.97,
               side: THREE.DoubleSide,
@@ -3467,15 +2807,6 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       bt.add(mats[k & 1], v, x, 2.47, z, 0.2);
     }
   };
-  const crate = (bt, x, z, s = 1, y = 0) => {
-    // returns the top, for stacking
-    if (s > 0.7 && model(bt, 'crate', x, z, rr(-0.2, 0.2), y)) return y + MODELS.props.crate.height;
-    bt.add(M.wood, boxGeo(0.9 * s, 0.9 * s, 0.9 * s, 1.2), x, y + 0.45 * s, z, 0, rr(-0.2, 0.2));
-    for (const yy of [0.04, 0.86]) {
-      bt.add(M.woodDark, boxGeo(0.94 * s, 0.08 * s, 0.94 * s, 1.2), x, y + yy * s, z);
-    }
-    return y + 0.9 * s;
-  };
   // smooth organic blob (merged vertices + deterministic noise => no cracks), vertex-coloured for fake AO
   const blob = (r, detail, colA, colB, squash = 1, noise = 0.18) => {
     let geometry = new THREE.IcosahedronGeometry(r, detail);
@@ -3487,7 +2818,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     const colour = new THREE.Color(colA);
     const cb = new THREE.Color(colB);
     const c = new THREE.Color();
-    const ph = rr(0, 10);
+    const ph = randomBetween(0, 10);
     for (let index = 0; index < positions.count; index++) {
       const v = new THREE.Vector3().fromBufferAttribute(positions, index);
       const u = v.clone().normalize();
@@ -3513,13 +2844,13 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     const idx = [];
     const colour = new THREE.Color();
     for (let k = 0; k < count; k++) {
-      const u = new THREE.Vector3(rr(-1, 1), rr(-0.6, 1), rr(-1, 1)).normalize();
-      const rad = rr(0.75, 1.05);
+      const u = new THREE.Vector3(randomBetween(-1, 1), randomBetween(-0.6, 1), randomBetween(-1, 1)).normalize();
+      const rad = randomBetween(0.75, 1.05);
       const ctr = new THREE.Vector3(u.x * rx * rad, u.y * ry * rad, u.z * rz * rad);
-      const t1 = new THREE.Vector3(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize();
+      const t1 = new THREE.Vector3(randomBetween(-1, 1), randomBetween(-1, 1), randomBetween(-1, 1)).normalize();
       const t2 = new THREE.Vector3().crossVectors(u, t1).normalize();
       t1.crossVectors(t2, u).normalize();
-      const s = size * rr(0.75, 1.25);
+      const s = size * randomBetween(0.75, 1.25);
       const base = pos.length / 3;
       for (const [a, b, tu, tv] of [
         [-1, -1, 0, 0],
@@ -3536,7 +2867,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         nor.push(nn.x, nn.y, nn.z);
         uv.push(tu, tv);
         const shade = 0.55 + 0.45 * ((u.y + 0.6) / 1.6);
-        colour.setHSL(0.25 + hue + rr(-0.015, 0.015), 0.5, 0.42 * shade);
+        colour.setHSL(0.25 + hue + randomBetween(-0.015, 0.015), 0.5, 0.42 * shade);
         colour.convertSRGBToLinear();
         col.push(colour.r, colour.g, colour.b);
       }
@@ -3593,13 +2924,13 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   const FOREST_TREES = 16;
   // (on the farm: see FARM_OFF)
   const tree = (x, z, s = 1, species) => {
-    if (offFarm(x, z)) {
-      if (!species && (x <= 34 || !(rnd() < 0.35))) rnd();
+    if (isKeptClear(x, z)) {
+      if (!species && (x <= 34 || !(random() < 0.35))) random();
       return null;
     }
     if (CARD_BUSH && (x > 36 || Math.abs(z) > 36)) treeSpots.push([x, z]);
     const sp =
-      species || (x > 34 ? (rnd() < 0.35 ? 'pine' : rnd() < 0.3 ? 'birch' : 'oak') : rnd() < 0.3 ? 'birch' : 'oak');
+      species || (x > 34 ? (random() < 0.35 ? 'pine' : random() < 0.3 ? 'birch' : 'oak') : random() < 0.3 ? 'birch' : 'oak');
     MAP_MARKS.trees.push([x, z, sp, s]);
     return finishOwn(makeTree(sp, x, z, s * (TREE_K[sp] ?? 1), TM));
   };
@@ -3608,7 +2939,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return finishOwn(makeTree('cypress', x, z, 1, TM));
   };
   const bush = (bt, x, z, s) => {
-    if (offFarm(x, z)) return;
+    if (isKeptClear(x, z)) return;
     MAP_MARKS.bushes.push([x, z, s]);
     const tree = makeTree('bush', x, z, s, TM);
     if (CARD_BUSH) {
@@ -3626,11 +2957,11 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     // interior props handled below
     if (grp) continue;
     // (the farm block below)
-    if (FARM_T.has(p.type)) continue;
+    if (WILD_PROPS.has(p.type)) continue;
     const { x, z } = p;
     if (
       ['well', 'stall', 'cart', 'tent'].includes(p.type) &&
-      model(batch, p.type, x, z, p.type === 'stall' ? 0 : p.type === 'tent' ? 0 : rr(0, 6))
+      placeModel(batch.group, p.type, x, z, p.type === 'stall' ? 0 : p.type === 'tent' ? 0 : randomBetween(0, 6))
     ) {
       continue;
     }
@@ -3671,19 +3002,19 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       const st = std({ color: 0x4a4a52, roughness: 0.95, flatShading: true });
       const rune = glowM(0x5aff8a, 2.4);
       for (let k = 0; k < 3; k++) {
-        const a = (k / 3) * PI * 2 + rr(0, 1);
+        const a = (k / 3) * PI * 2 + randomBetween(0, 1);
         const sx2 = x + Math.cos(a) * 1.0;
         const sz2 = z + Math.sin(a) * 0.9;
-        const h = rr(2.0, 2.8);
+        const h = randomBetween(2.0, 2.8);
         batch.add(
           st,
           new THREE.CylinderGeometry(0.28, 0.42, h, 5),
           sx2,
           h / 2,
           sz2,
-          rr(-0.1, 0.1),
-          rr(0, 3),
-          rr(-0.1, 0.1),
+          randomBetween(-0.1, 0.1),
+          randomBetween(0, 3),
+          randomBetween(-0.1, 0.1),
           1,
           1,
           0.6,
@@ -3701,7 +3032,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           );
         }
       }
-      batch.add(st, boxGeo(2.4, 0.4, 0.6, 2), x, 2.4, z, 0, rr(0, 3), 0.05);
+      batch.add(st, boxGeo(2.4, 0.4, 0.6, 2), x, 2.4, z, 0, randomBetween(0, 3), 0.05);
       continue;
     }
     if (FANT && p.type === 'campfire') {
@@ -3737,8 +3068,8 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       town.add(light);
       out.fireLights.push({ light: light, base: 12 });
       for (let k = 0; k < 14; k++) {
-        const a = rr(0, 6.28);
-        const d = rr(2, 9);
+        const a = randomBetween(0, 6.28);
+        const d = randomBetween(2, 9);
         const gx = x + Math.cos(a) * d;
         const gz = z + Math.sin(a) * d * 0.8;
         if (k < 8) {
@@ -3748,9 +3079,9 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             gx,
             0.36,
             gz,
-            rr(-0.15, 0.15),
-            rr(-0.4, 0.4) - 0.6,
-            rr(-0.15, 0.15),
+            randomBetween(-0.15, 0.15),
+            randomBetween(-0.4, 0.4) - 0.6,
+            randomBetween(-0.15, 0.15),
           );
           batch.add(
             st,
@@ -3759,19 +3090,19 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             0.74,
             gz,
             PI / 2,
-            rr(-0.4, 0.4) - 0.6,
+            randomBetween(-0.4, 0.4) - 0.6,
             PI / 2,
           );
         } else {
           for (let q = 0; q < 4; q++) {
             batch.add(
               boneM,
-              new THREE.CylinderGeometry(0.02, 0.025, rr(0.2, 0.4), 5),
-              gx + rr(-0.2, 0.2),
+              new THREE.CylinderGeometry(0.02, 0.025, randomBetween(0.2, 0.4), 5),
+              gx + randomBetween(-0.2, 0.2),
               0.03,
-              gz + rr(-0.2, 0.2),
+              gz + randomBetween(-0.2, 0.2),
               PI / 2,
-              rr(0, 6),
+              randomBetween(0, 6),
               0,
             );
           }
@@ -3788,7 +3119,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       continue;
     }
     if (p.type === 'lamp' && THEME.id === 'dark' && propInstance('lamp', 0, 0)) {
-      model(batch, 'lamp', x, z, 0);
+      placeModel(batch.group, 'lamp', x, z, 0);
       if (p.light) {
         const L = lampLight(x, 3.3, z, 0, 13);
         town.add(L);
@@ -3798,7 +3129,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     }
     switch (p.type) {
       case 'well': {
-        if (model(batch, 'well', x, z, PI / 4)) break;
+        if (placeModel(batch.group, 'well', x, z, PI / 4)) break;
         const ring = new THREE.CylinderGeometry(1.15, 1.25, 0.9, 20, 1, true);
         const uv = ring.attributes.uv;
         for (let index = 0; index < uv.count; index++) {
@@ -3885,8 +3216,8 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       case 'stall': {
         const sw = p.w;
         const sd = p.d;
-        if (model(batch, 'stall', x, z, 0)) {
-          crate(batch, x + sw / 2 + 0.3, z - 0.4, 0.6);
+        if (placeModel(batch.group, 'stall', x, z, 0)) {
+          addCrate(M, batch, x + sw / 2 + 0.3, z - 0.4, 0.6);
           break;
         }
         for (const sx of [-1, 1]) {
@@ -3922,13 +3253,13 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         for (let k = 0; k < 14; k++) {
           batch.add(
             std({ color: goods[k % 4], roughness: 0.6 }),
-            new THREE.SphereGeometry(rr(0.07, 0.1), 8, 6),
-            x + rr(-sw / 2 + 0.3, sw / 2 - 0.3),
+            new THREE.SphereGeometry(randomBetween(0.07, 0.1), 8, 6),
+            x + randomBetween(-sw / 2 + 0.3, sw / 2 - 0.3),
             1.0,
-            z + rr(-0.1, 0.4),
+            z + randomBetween(-0.1, 0.4),
           );
         }
-        crate(batch, x + sw / 2 + 0.3, z - 0.4, 0.6);
+        addCrate(M, batch, x + sw / 2 + 0.3, z - 0.4, 0.6);
         break;
       }
       case 'lamp': {
@@ -3938,16 +3269,16 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           batch.add(M.iron, boxGeo(1.1, 0.05, 0.05), x, 2.75, z, 0, PI / 4);
           for (let k = 0; k < 3; k++) {
             const off = -0.4 + k * 0.4;
-            const len = rr(0.6, 1.1);
+            const len = randomBetween(0.6, 1.1);
             batch.add(
               bannerMat,
-              clothUV(new THREE.PlaneGeometry(0.12, len), 0.12, len),
+              layClothFlat(new THREE.PlaneGeometry(0.12, len), 0.12, len),
               x + Math.cos(PI / 4) * off,
               2.72 - len / 2,
               z - Math.sin(PI / 4) * off,
               0,
-              PI / 4 + rr(-0.2, 0.2),
-              rr(-0.08, 0.08),
+              PI / 4 + randomBetween(-0.2, 0.2),
+              randomBetween(-0.08, 0.08),
             );
           }
         }
@@ -3974,15 +3305,15 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         break;
       }
       case 'barrel':
-        barrel(batch, x, z);
+        addBarrel(M, batch, x, z);
         break;
       case 'crate': {
-        const top = crate(batch, x, z, p.w || 1);
-        if (rnd() < 0.5) crate(batch, x + 0.05, z, 0.6, top);
+        const top = addCrate(M, batch, x, z, p.w || 1);
+        if (random() < 0.5) addCrate(M, batch, x + 0.05, z, 0.6, top);
         break;
       }
       case 'anvil': {
-        if (!model(batch, 'anvil', x, z, PI / 2)) {
+        if (!placeModel(batch.group, 'anvil', x, z, PI / 2)) {
           batch.add(M.woodDark, new THREE.CylinderGeometry(0.3, 0.35, 0.55, 10), x, 0.27, z);
           batch.add(M.iron, boxGeo(0.8, 0.2, 0.3), x, 0.65, z);
           batch.add(M.iron, new THREE.ConeGeometry(0.15, 0.35, 8), x + 0.5, 0.67, z, 0, 0, -PI / 2);
@@ -4004,7 +3335,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         break;
       }
       case 'cart': {
-        if (model(batch, 'cart', x, z, 0)) break;
+        if (placeModel(batch.group, 'cart', x, z, 0)) break;
         batch.add(M.wood, boxGeo(2.4, 0.12, 1.4), x, 0.85, z);
         for (const s of [-1, 1]) {
           batch.add(M.wood, boxGeo(2.4, 0.4, 0.06), x, 1.1, z + s * 0.68);
@@ -4039,9 +3370,9 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           batch.add(
             std({ color: 0xc9b07a, roughness: 1 }),
             new THREE.SphereGeometry(0.25, 8, 6),
-            x + rr(-0.9, 0.9),
+            x + randomBetween(-0.9, 0.9),
             1.1,
-            z + rr(-0.4, 0.4),
+            z + randomBetween(-0.4, 0.4),
             0,
             0,
             0,
@@ -4053,7 +3384,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         break;
       }
       case 'bench':
-        if (model(batch, 'bench', x, z, 0)) break;
+        if (placeModel(batch.group, 'bench', x, z, 0)) break;
         batch.add(M.wood, boxGeo(p.w, 0.08, 0.45), x, 0.46, z);
         for (const s of [-1, 1]) {
           batch.add(M.woodDark, boxGeo(0.08, 0.44, 0.4), x + s * (p.w / 2 - 0.2), 0.22, z);
@@ -4070,13 +3401,13 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           // (two draws, as the old rock made)   // the scanned boulder
           const b = MODELS.ph.boulder_01[0];
           const k = (p.r * 2.1) / Math.max(b.size.x, b.size.z);
-          const ry = rr(0, 3);
-          rr(0, 3);
-          batch.add(phMat(b.mat), b.geo, x, -b.size.y * k * 0.12, z, 0, ry, 0, k, k * 0.8, k);
+          const ry = randomBetween(0, 3);
+          randomBetween(0, 3);
+          batch.add(tonedMaterial(b.mat), b.geo, x, -b.size.y * k * 0.12, z, 0, ry, 0, k, k * 0.8, k);
           break;
         }
         if (T.rockP) {
-          batch.add(M.rock, LUMPY, x, p.r * 0.3, z, rr(0, 3), rr(0, 3), 0, p.r, p.r * 0.6, p.r * 1.2);
+          batch.add(M.rock, BOULDER, x, p.r * 0.3, z, randomBetween(0, 3), randomBetween(0, 3), 0, p.r, p.r * 0.6, p.r * 1.2);
         } else {
           batch.add(
             M.rock,
@@ -4084,8 +3415,8 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             x,
             p.r * 0.3,
             z,
-            rr(0, 3),
-            rr(0, 3),
+            randomBetween(0, 3),
+            randomBetween(0, 3),
             0,
             1,
             0.6,
@@ -4094,7 +3425,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         }
         break;
       case 'tent': {
-        if (model(batch, 'tent', x, z, 0)) break;
+        if (placeModel(batch.group, 'tent', x, z, 0)) break;
         const prism = new THREE.CylinderGeometry(p.d / 1.6, p.d / 1.6, p.w, 3, 1, true);
         prism.rotateZ(PI / 2);
         prism.rotateX(PI / 6 + PI);
@@ -4104,7 +3435,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         break;
       }
       case 'campfire': {
-        if (!model(batch, 'campfire', x, z)) {
+        if (!placeModel(batch.group, 'campfire', x, z)) {
           for (let k = 0; k < 9; k++) {
             const a = (k / 9) * PI * 2;
             batch.add(
@@ -4332,7 +3663,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       if (!cloths.has(c)) {
         cloths.set(
           c,
-          T.clothP ? clothMat(new THREE.Color(c)) : std({ color: c, roughness: 1, side: THREE.DoubleSide }),
+          T.clothP ? createCloth(T, new THREE.Color(c)) : std({ color: c, roughness: 1, side: THREE.DoubleSide }),
         );
       }
       return cloths.get(c);
@@ -4409,13 +3740,13 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       return phStand.get(id);
     };
     const CROWS = PROPS.filter(p => p.type === 'scarecrow');
-    const coat = T.clothP ? clothMat(new THREE.Color(0x4a4236)) : std({ color: 0x4a4236, roughness: 1 });
-    const sack = T.clothP ? clothMat(new THREE.Color(0xa89a78)) : std({ color: 0xa89a78, roughness: 1 });
+    const coat = T.clothP ? createCloth(T, new THREE.Color(0x4a4236)) : std({ color: 0x4a4236, roughness: 1 });
+    const sack = T.clothP ? createCloth(T, new THREE.Color(0xa89a78)) : std({ color: 0xa89a78, roughness: 1 });
     for (const p of PROPS) {
       // (the water: waters.js; the big trees, ground patches and mist: below)
       if (
         p.zone !== 'town' ||
-        !FARM_T.has(p.type) ||
+        !WILD_PROPS.has(p.type) ||
         p.type === 'water' ||
         p.type === 'bigtree' ||
         p.type === 'patch' ||
@@ -4599,7 +3930,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             const t = n === 1 ? 0 : -len / 2 + L / 2 + (index * (len - L)) / (n - 1);
             for (const q of sec) {
               b.add(
-                phMat(q.mat),
+                tonedMaterial(q.mat),
                 q.geo,
                 x + (along ? 0 : t),
                 (p.small ? 0.61 : 0.6) - q.size.y + index * 0.004,
@@ -5246,7 +4577,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           if (rock) {
             b.add(
               M.rock,
-              LUMPY || new THREE.DodecahedronGeometry(1, 1),
+              BOULDER,
               x,
               p.h * 0.3,
               z,
@@ -5263,7 +4594,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         const q = P.length > 1 ? P[Math.abs(Math.round(x * 10 + z * 7)) % P.length] : P[0];
         const k = p.h / q.size.y;
         b.add(
-          phMatFor(p.m, q.mat),
+          tonedMaterialFor(p.m, q.mat),
           q.geo,
           x,
           rock ? -p.h * (p.stand ? 0.06 : 0.12) : p.y || 0,
@@ -5307,7 +4638,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         b.add(charM, boxGeo(0.3, 0.3, 3.2, PS), x + 1.9, 0.15, z + 1.0, 0, 0.7, 0);
       } else {
         const k = 5.2 / q.size.y;
-        b.add(phMatFor('dead_quiver_trunk', q.mat), q.geo, x, 0, z, 0, 1.1, 0, k, k, k);
+        b.add(tonedMaterialFor('dead_quiver_trunk', q.mat), q.geo, x, 0, z, 0, 1.1, 0, k, k, k);
         // a bough reaching out, a rope from it, the noose empty
         const m = mtx(x, 3.7, z, 0, 0.3, 0);
         bake(b, M.bark, SHAFT, m, mtx(1.0, 0.1, 0, 0, 0, PI / 2 - 0.25, 5.5, 2.2, 5.5));
@@ -5411,7 +4742,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           const a = pr() * PI * 2;
           const f = Math.sqrt(pr()) * 0.4;
           cell(p.x, p.z).add(
-            phMatFor('moss_01', q.mat),
+            tonedMaterialFor('moss_01', q.mat),
             q.geo,
             p.x + Math.cos(a) * p.w * f,
             0,
@@ -5681,8 +5012,8 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     const cr = () => ((cs = (cs * 16807) % 2147483647) - 1) / 2147483646;
     PROPS.filter(p => p.zone === 'town' && p.type === 'stall').forEach((p, index) => {
       const fz = p.z + p.d / 2 + 0.45; // in front of the counter, towards the camera (under the roof's edge they hid)
-      phPut(batch, 'wicker_basket_01', p.x - p.w / 2 + 0.45, 0, fz, cr() * PI * 2, 1.3);
-      phPut(
+      addScan(batch, 'wicker_basket_01', p.x - p.w / 2 + 0.45, 0, fz, cr() * PI * 2, 1.3);
+      addScan(
         batch,
         index === 2 ? 'ceramic_pot' : 'wicker_basket_02',
         p.x - p.w / 2 - 0.1,
@@ -5694,14 +5025,14 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     });
     // against the forge's front, its face to the street
     for (const p of PROPS.filter(p => p.zone === 'town' && p.type === 'anvil')) {
-      phPut(batch, 'kite_shield', p.x + 2.75, 0, p.z - 0.05, -0.2, 0.75, -0.28);
+      addScan(batch, 'kite_shield', p.x + 2.75, 0, p.z - 0.05, -0.2, 0.75, -0.28);
     }
   }
   // wild-area models (dens, logs, clawed trees, berry bushes, deer remains): Dark fantasy only, decoration without
   // collision
   if (THEME.id === 'dark') {
     for (const d of DECOR) {
-      const o = propInstance(d.type, d.x, d.z, d.rot ?? rr(0, PI * 2), d.s || 1);
+      const o = propInstance(d.type, d.x, d.z, d.rot ?? randomBetween(0, PI * 2), d.s || 1);
       if (o) batch.group.add(o);
     }
   }
@@ -5722,16 +5053,16 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     for (const f of camp.filter(p => p.type === 'campfire')) {
       const r = cr(0, PI * 2);
       let [x, z] = at(f.x, f.z, r, 1.7, 0);
-      phPut(batch, 'wooden_bucket_01', x, 0, z, cr(0, PI * 2), 1.25);
+      addScan(batch, 'wooden_bucket_01', x, 0, z, cr(0, PI * 2), 1.25);
       [x, z] = at(f.x, f.z, r, 2.3, 1.3);
-      phPut(batch, 'wine_barrel_01', x, 0, z, cr(0, PI * 2), 1.15);
+      addScan(batch, 'wine_barrel_01', x, 0, z, cr(0, PI * 2), 1.15);
       if (stumpH) {
         // blade down, bitten into the top
         [x, z] = at(f.x, f.z, r, 2.6, -1.5);
         for (const p of MODELS.ph.tree_stump_01) {
-          batch.add(phMat(p.mat), p.geo, x, -0.05, z, 0, cr(0, PI * 2), 0, SK, SK, SK);
+          batch.add(tonedMaterial(p.mat), p.geo, x, -0.05, z, 0, cr(0, PI * 2), 0, SK, SK, SK);
         }
-        phPut(batch, 'hatchet', x + 0.08, stumpH - 0.12 + hatH * 0.9, z, cr(0, PI * 2), HS, PI - 0.45);
+        addScan(batch, 'hatchet', x + 0.08, stumpH - 0.12 + hatH * 0.9, z, cr(0, PI * 2), HS, PI - 0.45);
       }
     }
     for (const t of camp.filter(p => p.type === 'tent')) {
@@ -5741,12 +5072,12 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       crateSide.set(t, side);
       const [x, z] = at(t.x, t.z, r, 2.4, (side * PI) / 2);
       const ry = r + cr(-0.3, 0.3);
-      phPut(batch, 'wooden_crate_02', x, 0, z, ry, s);
+      addScan(batch, 'wooden_crate_02', x, 0, z, ry, s);
       const top = MODELS.ph.wooden_crate_02[0].size.y * s;
-      phPut(batch, 'wooden_crate_01', x + cr(-0.1, 0.1), top, z + cr(-0.1, 0.1), ry + cr(-0.4, 0.4), s);
+      addScan(batch, 'wooden_crate_01', x + cr(-0.1, 0.1), top, z + cr(-0.1, 0.1), ry + cr(-0.4, 0.4), s);
       if (cr(0, 1) < 0.6) {
         const [lx, lz] = at(x, z, ry, 0.95, PI / 2);
-        phPut(batch, 'wooden_lantern_01', lx, 0, lz, cr(0, PI * 2), 2.1);
+        addScan(batch, 'wooden_lantern_01', lx, 0, lz, cr(0, PI * 2), 2.1);
       }
     }
   }
@@ -5769,17 +5100,13 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     const e = new THREE.Euler();
     const Y = new THREE.Vector3(0, 1, 0);
     const X = new THREE.Vector3(1, 0, 0);
-    const wMat = m =>
-      PH_MAT.get('w' + m.uuid) ??
-      // the scans' own colour: darkened like the rocks they were lost in the grass
-      (PH_MAT.set('w' + m.uuid, Object.assign(m.clone(), { envMapIntensity: 1 })), PH_MAT.get('w' + m.uuid));
     const put = (id, k, px, py, pz, rx, ry, spin) => {
       rotation.setFromAxisAngle(Y, ry);
       rotation.multiply(qa.setFromAxisAngle(X, rx));
       rotation.multiply(qa.setFromAxisAngle(Y, spin));
       e.setFromQuaternion(rotation, 'XYZ');
       for (const p of MODELS.ph[id]) {
-        batch.add(wMat(p.mat), p.geo, px, py, pz, e.x, e.y, e.z, k, k, k);
+        batch.add(untonedMaterial(p.mat), p.geo, px, py, pz, e.x, e.y, e.z, k, k, k);
       }
     };
     const rack = (x, z, ry) => {
@@ -5851,36 +5178,36 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   // bushes around buildings & walls
   for (const building of BUILDINGS) {
     for (let k = 0; k < 3; k++) {
-      const side = Math.floor(rnd() * 4);
+      const side = Math.floor(random() * 4);
       let x = building.cx;
       let z = building.cz;
       if (side === 0) {
-        x += rr(-building.w / 2, building.w / 2);
+        x += randomBetween(-building.w / 2, building.w / 2);
         z -= building.d / 2 + 0.5;
       } else if (side === 1) {
         x -= building.w / 2 + 0.5;
-        z += rr(-building.d / 2, building.d / 2);
+        z += randomBetween(-building.d / 2, building.d / 2);
       } else if (side === 2) {
         x += building.w / 2 + 0.5;
-        z += rr(-building.d / 2, building.d / 2);
+        z += randomBetween(-building.d / 2, building.d / 2);
       } else {
         continue;
       }
       if (Math.abs(z) < 3.5 || Math.abs(x) < 3.5) continue;
-      bush(batch, x, z, rr(0.8, 1.3));
+      bush(batch, x, z, randomBetween(0.8, 1.3));
     }
   }
   for (let k = 0; k < 40; k++) {
-    const x = rr(36, 64);
-    const z = rr(-36, 36);
+    const x = randomBetween(36, 64);
+    const z = randomBetween(-36, 36);
     if (Math.abs(z) < 3 || (x > 44 && x < 58 && z > 4 && z < 22)) continue;
-    bush(batch, x, z, rr(0.8, 1.4));
+    bush(batch, x, z, randomBetween(0.8, 1.4));
   }
   for (let k = 0; k < (FANT ? 6 : 14); k++) {
-    const x = rr(36, 64);
-    const z = rr(-36, 36);
+    const x = randomBetween(36, 64);
+    const z = randomBetween(-36, 36);
     if (Math.abs(z) < 4 || (x > 44 && x < 58 && z > 4 && z < 22)) continue;
-    tree(x, z, rr(0.9, 1.5));
+    tree(x, z, randomBetween(0.9, 1.5));
   }
   // the wilds: trees and bushes everywhere outside the walls, keeping the roads, the region centres (camps, dens,
   // fields) and every enemy's spawn point clear (shared/world.js REGIONS and ENEMY_SPAWNS); denser in Wolfwood and the
@@ -5894,56 +5221,56 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     ENEMY_SPAWNS.some(enemySpawn => Math.hypot(x - enemySpawn.x, z - enemySpawn.z) < 3) ||
     (x < 36 && Math.abs(z) < 37) ||
     Math.hypot(x - 2, z - 4) < 4;
-  const wild = () => [rr(36, bounds.maxX - 1), rr(bounds.minZ + 1, bounds.maxZ - 1)];
+  const wild = () => [randomBetween(36, bounds.maxX - 1), randomBetween(bounds.minZ + 1, bounds.maxZ - 1)];
   for (let k = 0; k < 220; k++) {
     const [x, z] = wild();
-    if (!clear(x, z)) bush(batch, x, z, rr(0.8, 1.5));
+    if (!clear(x, z)) bush(batch, x, z, randomBetween(0.8, 1.5));
   }
   for (let k = 0; k < (FANT ? 30 : 110); k++) {
     const [x, z] = wild();
-    if (!clear(x, z)) tree(x, z, rr(1.0, 1.7));
+    if (!clear(x, z)) tree(x, z, randomBetween(1.0, 1.7));
   }
   for (const region of REGIONS) {
     if (region.id === 'wolfwood' || region.id === 'hills') {
       for (let k = 0; k < (FANT ? 4 : 14); k++) {
-        const a = rr(0, PI * 2);
-        const d = rr(region.r * 0.55, region.r * 1.3);
+        const a = randomBetween(0, PI * 2);
+        const d = randomBetween(region.r * 0.55, region.r * 1.3);
         const x = region.x + Math.cos(a) * d;
         const z = region.z + Math.sin(a) * d;
-        if (!clear(x, z)) tree(x, z, rr(1.1, 1.8), 'pine');
+        if (!clear(x, z)) tree(x, z, randomBetween(1.1, 1.8), 'pine');
       }
     }
   }
   // forest north and south of the town walls (walkable since kept off its roads, camps and spawn points like the wilds)
   for (let k = 0; k < (FANT ? 12 : 44); k++) {
-    const x = rr(QUAY_X + 3, 36);
-    const z = (rnd() < 0.5 ? -1 : 1) * rr(38, bounds.maxZ + 2);
-    const s = rr(1.1, 1.8);
-    const sp = rnd() < 0.6 ? 'pine' : undefined;
+    const x = randomBetween(QUAY_X + 3, 36);
+    const z = (random() < 0.5 ? -1 : 1) * randomBetween(38, bounds.maxZ + 2);
+    const s = randomBetween(1.1, 1.8);
+    const sp = random() < 0.6 ? 'pine' : undefined;
     if (!clear(x, z)) tree(x, z, s, sp);
   }
   for (let k = 0; k < 90; k++) {
-    const x = rr(QUAY_X + 2, 36);
-    const z = (rnd() < 0.5 ? -1 : 1) * rr(36.5, bounds.maxZ);
-    const s = rr(0.8, 1.5);
+    const x = randomBetween(QUAY_X + 2, 36);
+    const z = (random() < 0.5 ? -1 : 1) * randomBetween(36.5, bounds.maxZ);
+    const s = randomBetween(0.8, 1.5);
     if (!clear(x, z)) bush(batch, x, z, s);
   }
   // a tree line just past the edge of the map, so the wilds end in forest rather than bare ground
-  for (let x = 36; x < bounds.maxX + 8; x += rr(6, 9)) {
-    for (const z of [bounds.minZ - rr(1.5, 4), bounds.maxZ + rr(1.5, 4)]) {
-      tree(x, z, rr(1.3, 1.9), 'pine');
+  for (let x = 36; x < bounds.maxX + 8; x += randomBetween(6, 9)) {
+    for (const z of [bounds.minZ - randomBetween(1.5, 4), bounds.maxZ + randomBetween(1.5, 4)]) {
+      tree(x, z, randomBetween(1.3, 1.9), 'pine');
     }
   }
-  for (let z = bounds.minZ; z < bounds.maxZ; z += rr(6, 9)) {
-    if (Math.abs(z) > 4) tree(bounds.maxX + rr(1.5, 4), z, rr(1.3, 1.9), 'pine');
+  for (let z = bounds.minZ; z < bounds.maxZ; z += randomBetween(6, 9)) {
+    if (Math.abs(z) > 4) tree(bounds.maxX + randomBetween(1.5, 4), z, randomBetween(1.3, 1.9), 'pine');
   }
   for (let x = 36; x < bounds.maxX + 8; x += 2.5) {
     for (const z of [bounds.minZ - 1, bounds.maxZ + 1]) {
-      bush(batch, x + rr(-1, 1), z + rr(-0.8, 0.8), rr(1, 1.6));
+      bush(batch, x + randomBetween(-1, 1), z + randomBetween(-0.8, 0.8), randomBetween(1, 1.6));
     }
   }
   for (let z = bounds.minZ; z < bounds.maxZ; z += 2.5) {
-    bush(batch, bounds.maxX + 1 + rr(-0.8, 0.8), z, rr(1, 1.6));
+    bush(batch, bounds.maxX + 1 + randomBetween(-0.8, 0.8), z, randomBetween(1, 1.6));
   }
   // rocky ridges past the north, south and east edges, out into the sea as headlands (src/render/ridges.js)
   if (DARK) town.add(buildRidges({ T, bounds: bounds }));
@@ -5974,10 +5301,10 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       mushrooms(batch, mx2, mz2);
     }
     for (let k = 0; k < 10; k++) {
-      const x = rr(38, 62);
-      const z = rr(-30, 30);
+      const x = randomBetween(38, 62);
+      const z = randomBetween(-30, 30);
       if (Math.abs(z) < 4 || (x > 44 && x < 58 && z > 4 && z < 22)) continue;
-      deadTree(x, z, rr(0.9, 1.4));
+      deadTree(x, z, randomBetween(0.9, 1.4));
     }
   }
   if (THEME.world.clutter) clutter();
@@ -6004,9 +5331,9 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       batch.add(M.slate, new THREE.BoxGeometry(2.5, 0.05, 0.45), x, 2.62, z - 0.35, -0.55);
       // the notices, nailed on
       for (let k = 0; k < 5; k++) {
-        const py = 1.42 + rr(0, 0.55);
-        const px = x - 0.84 + k * 0.42 + rr(0, 0.08);
-        batch.add(paper, new THREE.PlaneGeometry(0.3, 0.4), px, py, z + 0.06, 0, 0, rr(-0.12, 0.12));
+        const py = 1.42 + randomBetween(0, 0.55);
+        const px = x - 0.84 + k * 0.42 + randomBetween(0, 0.08);
+        batch.add(paper, new THREE.PlaneGeometry(0.3, 0.4), px, py, z + 0.06, 0, 0, randomBetween(-0.12, 0.12));
         batch.add(M.iron, new THREE.SphereGeometry(0.02, 6, 4), px, py + 0.19, z + 0.07);
       }
     }
@@ -6016,7 +5343,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   // spawn points; the world's and nature.js's sequences are put back after, so nothing built later (ferns, rocks,
   // clutter) moves
   if (DARK) {
-    const keepW = rs;
+    const putSequenceBack = keepSequence();
     const keepN = natureState();
     let es = 6203;
     const er = () => ((es = (es * 16807) % 2147483647) - 1) / 2147483646;
@@ -6067,7 +5394,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             z < bounds.minZ + 2 ||
             z > bounds.maxZ - 2 ||
             clear(x, z) ||
-            offFarm(x, z) ||
+            isKeptClear(x, z) ||
             spots.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 5.5) ||
             treeSpots.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 3)
           ) {
@@ -6098,7 +5425,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         town.add(mesh);
       }
     }
-    rs = keepW;
+    putSequenceBack();
     natureState(keepN);
   }
   town.add(batch.build());
@@ -6211,12 +5538,12 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     const cells = new Map();
     let tag = 'rock'; // (what's being put, for the world map's MAP_MARKS.stones)
     const put = (part, x, z, s, sink = 0.08, lie = 0) => {
-      if (offFarm(x, z)) return;
+      if (isKeptClear(x, z)) return;
       MAP_MARKS.stones.push([x, z, tag, s]);
       const k = Math.floor(x / 30) + ':' + Math.floor(z / 30);
       const cell = cells.get(k) || cells.set(k, new Batch()).get(k);
       cell.add(
-        phMat(part.mat),
+        tonedMaterial(part.mat),
         part.geo,
         x,
         -part.size.y * s * sink,
@@ -6312,8 +5639,8 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       for (const [side, off, len] of sides) {
         const n = Math.floor(len / 3);
         for (let k = 0; k < n; k++) {
-          if (rnd() < 0.35) continue;
-          const a = -len / 2 + ((k + 0.5) * len) / n + rr(-0.6, 0.6);
+          if (random() < 0.35) continue;
+          const a = -len / 2 + ((k + 0.5) * len) / n + randomBetween(-0.6, 0.6);
           if (building.door && building.door.side === side && Math.abs(a - building.door.at) < 1.6) {
             continue;
           }
@@ -6322,17 +5649,17 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           if (Math.abs(z) < 3.2 && Math.abs(x) < 36) {
             if (side === 's' && building.cz + off > -3.5 && building.cz + off < 3.5) continue;
           }
-          const pick = rnd();
+          const pick = random();
           if (pick < 0.35) {
-            for (let q = 0; q < 1 + Math.floor(rnd() * 3); q++) {
+            for (let q = 0; q < 1 + Math.floor(random() * 3); q++) {
               batch.add(
                 q % 2 ? burlap : burlap2,
                 sack,
-                x + rr(-0.35, 0.35),
+                x + randomBetween(-0.35, 0.35),
                 0.22,
-                z + rr(-0.15, 0.15),
-                rr(-0.3, 0.3),
-                rr(0, 6),
+                z + randomBetween(-0.15, 0.15),
+                randomBetween(-0.3, 0.3),
+                randomBetween(0, 6),
                 0,
                 1,
                 0.7,
@@ -6340,15 +5667,15 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
               );
             }
           } else if (pick < 0.6) {
-            crate(batch, x, z, 0.8);
+            addCrate(M, batch, x, z, 0.8);
           } else if (pick < 0.8) {
-            barrel(batch, x, z);
+            addBarrel(M, batch, x, z);
           } else {
             for (let q = 0; q < 6; q++) {
               batch.add(
                 M.bark,
                 new THREE.CylinderGeometry(0.08, 0.08, 0.9, 6),
-                x + rr(-0.1, 0.1),
+                x + randomBetween(-0.1, 0.1),
                 0.09 + Math.floor(q / 3) * 0.16,
                 z + (q % 3) * 0.17 - 0.17,
                 0,
@@ -6362,8 +5689,8 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     }
     // loose stones and debris on the cobbles
     for (let k = 0; k < 160; k++) {
-      const x = rr(-34, 34);
-      const z = rr(-33, 33);
+      const x = randomBetween(-34, 34);
+      const z = randomBetween(-33, 33);
       if (
         BUILDINGS.some(
           building =>
@@ -6374,12 +5701,12 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       }
       batch.add(
         debris,
-        new THREE.DodecahedronGeometry(rr(0.04, 0.12), 0),
+        new THREE.DodecahedronGeometry(randomBetween(0.04, 0.12), 0),
         x,
         0.03,
         z,
-        rr(0, 3),
-        rr(0, 3),
+        randomBetween(0, 3),
+        randomBetween(0, 3),
         0,
         1,
         0.6,
@@ -6388,975 +5715,10 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     }
   }
 
-  // =========================================================== TAVERN INTERIOR
-  buildTavern();
-  function buildTavern() {
-    const room = ZONES.tavern.room;
-    const batch = new Batch();
-    batch.group = tavern;
-    const cx = (room.minX + room.maxX) / 2;
-    const cz = (room.minZ + room.maxZ) / 2;
-    const W = room.maxX - room.minX;
-    const D = room.maxZ - room.minZ;
-    const WH = 4.4;
-    // Dark fantasy: Poly Haven's worn "Old Wooden Floor 02" scan (CC0; tools/tavern_textures.py), its normal, AO and
-    // roughness maps, a 3.5 m square a repeat (smaller and the planks read as parquet)
-    const ph =
-      DARK &&
-      (f => {
-        const texture = new THREE.TextureLoader().load(`/img/tavern/floor_${f}.webp`);
-        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-        texture.anisotropy = 8;
-        return texture;
-      });
-    const floorMat = DARK
-      ? std({
-          map: Object.assign(ph('c'), { colorSpace: THREE.SRGBColorSpace }),
-          normalMap: ph('n'),
-          aoMap: ph('arm'),
-          aoMapIntensity: 0.6,
-          roughnessMap: ph('arm'),
-          roughness: 1,
-          color: new THREE.Color(0.82, 0.72, 0.62),
-        })
-      : std({ map: T.wood.map, bumpMap: T.wood.bump, bumpScale: 1, color: 0x9a6a42, roughness: 0.7 });
-    batch.add(floorMat, boxGeo(W + 0.6, 0.3, D + 0.6, DARK ? 3.5 : 2.2), cx, -0.15, cz);
-    const plaster = roomWall();
-    plaster.color.set(0xe6dcc6);
-    // back walls (full), front walls (cut-away)
-    batch.add(plaster, boxGeo(W + 0.6, WH, 0.3, 3), cx, WH / 2, room.minZ - 0.15);
-    batch.add(plaster, boxGeo(0.3, WH, D + 0.6, 3), room.minX - 0.15, WH / 2, cz);
-    batch.add(M.timber, boxGeo(W + 0.6, 0.9, 0.3, 2), cx, 0.45, room.maxZ + 0.15);
-    batch.add(M.timber, boxGeo(0.3, 0.9, D + 0.6, 2), room.maxX + 0.15, 0.45, cz);
-    batch.add(M.woodDark, boxGeo(W + 0.7, 0.12, 0.42), cx, 0.95, room.maxZ + 0.15);
-    batch.add(M.woodDark, boxGeo(0.42, 0.12, D + 0.7), room.maxX + 0.15, 0.95, cz);
-    // timber framing on back walls
-    for (let x = room.minX + 0.2; x <= room.maxX; x += 3.2) {
-      batch.add(M.timber, boxGeo(0.22, WH, 0.1), x, WH / 2, room.minZ + 0.03);
-    }
-    for (let z = room.minZ + 0.2; z <= room.maxZ; z += 3.0) {
-      batch.add(M.timber, boxGeo(0.1, WH, 0.22), room.minX + 0.03, WH / 2, z);
-    }
-    batch.add(M.timber, boxGeo(W, 0.22, 0.12), cx, WH - 0.15, room.minZ + 0.05);
-    batch.add(M.timber, boxGeo(0.12, 0.22, D), room.minX + 0.05, WH - 0.15, cz);
-    batch.add(M.timber, boxGeo(W, 0.3, 0.14), cx, 0.15, room.minZ + 0.05);
-    batch.add(M.timber, boxGeo(0.14, 0.3, D), room.minX + 0.05, 0.15, cz);
-    // ceiling beams stubs (cut) along back
-    for (let x = room.minX + 1.8; x < room.maxX; x += 3.2) {
-      batch.add(M.timber, boxGeo(0.25, 0.3, 1.2), x, WH - 0.3, room.minZ + 0.6);
-    }
-    // windows with daylight
-    const daylight = std({ color: 0xbfd8ff, emissive: 0xcfe0ff, emissiveIntensity: 1.6 });
-    const shaftTex = textTexture(
-      (context, w, h) => {
-        const linearGradient = context.createLinearGradient(0, 0, 0, h);
-        linearGradient.addColorStop(0, '#000');
-        linearGradient.addColorStop(0.08, '#fff');
-        linearGradient.addColorStop(1, '#000');
-        context.fillStyle = linearGradient;
-        context.fillRect(0, 0, w, h);
-        const e = context.createLinearGradient(0, 0, w, 0);
-        e.addColorStop(0, 'rgba(0,0,0,1)');
-        e.addColorStop(0.25, 'rgba(0,0,0,0)');
-        e.addColorStop(0.75, 'rgba(0,0,0,0)');
-        e.addColorStop(1, 'rgba(0,0,0,1)');
-        context.fillStyle = e;
-        context.fillRect(0, 0, w, h);
-      },
-      64,
-      256,
-    );
-    const shaft = new THREE.MeshBasicMaterial({
-      color: 0xffe6b8,
-      map: shaftTex,
-      transparent: true,
-      opacity: 0.22,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      fog: false,
-    });
-    shaft.userData.noShadow = true;
-    daylight.userData.noShadow = true;
-    const win = (x, z, rotY) => {
-      batch.add(daylight, boxGeo(1.0, 1.3, 0.05), x, 2.4, z, 0, rotY);
-      batch.add(M.woodDark, boxGeo(1.2, 0.1, 0.16), x, 3.1, z, 0, rotY);
-      batch.add(M.woodDark, boxGeo(1.2, 0.1, 0.25), x, 1.7, z, 0, rotY);
-      batch.add(M.woodDark, boxGeo(0.06, 1.3, 0.1), x, 2.4, z, 0, rotY);
-      batch.add(M.woodDark, boxGeo(1.0, 0.06, 0.1), x, 2.4, z, 0, rotY);
-      const geometry = new THREE.PlaneGeometry(1.1, 4.6);
-      geometry.translate(0, -2.3, 0);
-      batch.add(
-        shaft,
-        geometry,
-        x + (rotY ? 0.9 : 0),
-        3.0,
-        z + (rotY ? 0 : 0.9),
-        rotY ? 0 : -0.7,
-        rotY ? PI / 2 : 0,
-        rotY ? 0.7 : 0,
-      );
-    };
-    win(199.8, room.minZ + 0.02, 0);
-    win(room.minX + 0.02, -1.5, PI / 2);
-    win(room.minX + 0.02, 3.2, PI / 2);
-    // wall decor: anchor, crossed oars, map
-    batch.add(M.iron, new THREE.TorusGeometry(0.35, 0.06, 6, 12, PI), room.minX + 0.12, 2.0, 1.2, 0, PI / 2, PI);
-    batch.add(M.iron, boxGeo(0.06, 1.1, 0.08), room.minX + 0.12, 2.35, 1.2);
-    for (const s of [-1, 1]) {
-      batch.add(M.wood, boxGeo(0.06, 2.6, 0.12), room.minX + 0.12, 2.6, 4.8, s * 0.6);
-    }
-    // (Dark: the painted chart, mapSheet. Moved 0.45 m left, between the window and the chimney: at 201.5
-    // the chimney hid most of it)
-    if (DARK) {
-      const geometry = new THREE.BoxGeometry(1.4, 0.9, 0.03);
-      batch.add(std({ map: mapSheet(), roughness: 0.95 }), geometry, 201.05, 2.6, room.minZ + 0.06);
-    } else {
-      batch.add(std({ color: 0xd8c08a, roughness: 1 }), boxGeo(1.4, 0.9, 0.03), 205.0 - 3.5, 2.6, room.minZ + 0.06);
-    }
-
-    const ip = PROPS.filter(p => p.zone === 'tavern');
-    const mug = (x, y, z) => {
-      batch.add(M.woodDark, new THREE.CylinderGeometry(0.06, 0.055, 0.14, 10), x, y + 0.07, z);
-      batch.add(
-        std({ color: 0xe8d9a8, roughness: 0.6 }),
-        new THREE.CylinderGeometry(0.055, 0.055, 0.02, 10),
-        x,
-        y + 0.14,
-        z,
-      );
-    };
-    const candle = (x, y, z) => {
-      batch.add(std({ color: 0xeee6cc }), new THREE.CylinderGeometry(0.03, 0.03, 0.18, 8), x, y + 0.09, z);
-      batch.add(
-        std({ color: 0x111, emissive: 0xffb050, emissiveIntensity: 6 }),
-        new THREE.SphereGeometry(0.025, 6, 6),
-        x,
-        y + 0.21,
-        z,
-        0,
-        0,
-        0,
-        1,
-        1.8,
-        1,
-      );
-    };
-    // a candle on the table, in a scanned wooden candlestick in Dark fantasy
-    const stick = (x, y, z) => {
-      if (DARK && MODELS.ph.wooden_candlestick) {
-        const q = MODELS.ph.wooden_candlestick[0];
-        const k = 1.3;
-        phPut(batch, 'wooden_candlestick', x, y, z, 0, k);
-        candle(x, y + q.size.y * k - 0.03, z);
-      } else {
-        candle(x, y, z);
-      }
-    };
-    const chair = (x, z, r) => {
-      batch.add(M.wood, boxGeo(0.42, 0.06, 0.42), x, 0.46, z, 0, r);
-      for (const [a, c] of [
-        [-1, -1],
-        [-1, 1],
-        [1, -1],
-        [1, 1],
-      ]) {
-        batch.add(
-          M.woodDark,
-          boxGeo(0.05, 0.46, 0.05),
-          x + Math.cos(r) * a * 0.17 + Math.sin(r) * c * 0.17,
-          0.23,
-          z - Math.sin(r) * a * 0.17 + Math.cos(r) * c * 0.17,
-        );
-      }
-    };
-    for (const p of ip) {
-      const { x, z } = p;
-      if (p.type === 'table') {
-        // a scanned rustic plank table (Poly Haven, CC0), stretched to the table's footprint, its top at 0.82 m
-        const LT = DARK && MODELS.ph.WoodenTable_01;
-        if (LT) {
-          for (const q of LT) {
-            batch.add(phMat(q.mat), q.geo, x, 0, z, 0, 0, 0, p.w / q.size.x, 0.82 / q.size.y, p.d / q.size.z);
-          }
-        } else {
-          batch.add(M.wood, boxGeo(p.w, 0.09, p.d, 1.5), x, 0.78, z);
-          for (const [a, c] of [
-            [-1, -1],
-            [-1, 1],
-            [1, -1],
-            [1, 1],
-          ]) {
-            batch.add(M.woodDark, boxGeo(0.09, 0.75, 0.09), x + a * (p.w / 2 - 0.15), 0.37, z + c * (p.d / 2 - 0.12));
-          }
-        }
-        for (const s of [-1, 1]) {
-          batch.add(M.wood, boxGeo(p.w, 0.07, 0.34, 1.5), x, 0.46, z + s * (p.d / 2 + 0.3));
-          for (const a of [-1, 1]) {
-            batch.add(M.woodDark, boxGeo(0.07, 0.44, 0.3), x + a * (p.w / 2 - 0.2), 0.22, z + s * (p.d / 2 + 0.3));
-          }
-        }
-        mug(x - 0.5, 0.82, z + 0.2);
-        mug(x + 0.4, 0.82, z - 0.25);
-        mug(x + 0.7, 0.82, z + 0.15);
-        stick(x, 0.82, z);
-        phPut(batch, 'jug_01', x - 0.85, 0.825, z - 0.2, 0.8); // a scanned clay jug
-        if (!(DARK && phPut(batch, 'wooden_bowl_01', x - 0.15, 0.82, z - 0.15, 0.7, 1.1))) {
-          batch.add(
-            std({ color: 0xcfcab8, roughness: 0.4 }),
-            new THREE.CylinderGeometry(0.16, 0.12, 0.03, 14),
-            x - 0.15,
-            0.84,
-            z - 0.15,
-          );
-        }
-      } else if (p.type === 'rtable') {
-        // a scanned pedestal table (Poly Haven, CC0), its top at 0.82 m, its dark varnish lightened (it read as black)
-        const RT = DARK && MODELS.ph.round_wooden_table_01;
-        if (RT) {
-          for (const q of RT) {
-            batch.add(
-              (q.tavMat ??= (m => {
-                m.color.multiplyScalar(1.8);
-                m.envMapIntensity = 0.3;
-                return m;
-              })(phMat(q.mat).clone())),
-              q.geo,
-              x,
-              0,
-              z,
-              0,
-              0.5,
-              0,
-              (2 * p.r) / q.size.x,
-              0.82 / q.size.y,
-              (2 * p.r) / q.size.z,
-            );
-          }
-        } else {
-          batch.add(M.wood, new THREE.CylinderGeometry(p.r, p.r, 0.08, 18), x, 0.78, z);
-          batch.add(M.woodDark, new THREE.CylinderGeometry(0.08, 0.1, 0.74, 8), x, 0.37, z);
-          batch.add(M.woodDark, new THREE.CylinderGeometry(0.4, 0.45, 0.05, 12), x, 0.03, z);
-        }
-        for (let k = 0; k < 3; k++) {
-          const a = (k / 3) * PI * 2 + 0.4;
-          chair(x + Math.cos(a) * 1.0, z + Math.sin(a) * 1.0, -a + PI / 2);
-        }
-        mug(x + 0.2, 0.82, z);
-        stick(x - 0.15, 0.82, z + 0.1);
-        batch.add(
-          std({ color: 0x2f5a2a, roughness: 0.2, metalness: 0.2 }),
-          new THREE.CylinderGeometry(0.06, 0.07, 0.3, 10),
-          x - 0.1,
-          0.97,
-          z - 0.25,
-        );
-      } else if (p.type === 'bar') {
-        batch.add(M.woodDark, boxGeo(p.w, 1.05, p.d, 1.5), x, 0.525, z);
-        batch.add(M.wood, boxGeo(p.w + 0.2, 0.08, p.d + 0.2, 1.5), x, 1.09, z);
-        for (let k = 0; k < 7; k++) {
-          batch.add(
-            M.timber,
-            boxGeo(0.08, 1.0, 0.04),
-            x - p.w / 2 + 0.5 + (k * (p.w - 1)) / 6,
-            0.5,
-            z + p.d / 2 + 0.01,
-          );
-        }
-        for (let k = 0; k < 5; k++) {
-          mug(x - 2.5 + k * 1.2 + rr(-0.2, 0.2), 1.13, z + rr(-0.2, 0.2));
-        }
-        barrel(batch, x + p.w / 2 - 0.3, z - 0.95, 1.13, PI / 2);
-        // scanned oil lamp and jug
-        phPut(batch, 'vintage_oil_lamp', x - p.w / 2 + 0.55, 1.13, z, 0.4);
-        phPut(batch, 'jug_01', x + 1.1, 1.13, z + 0.1, 2.2);
-        phPut(batch, 'wicker_basket_02', x - p.w / 2 - 0.35, 0, z + 0.2, 0.6);
-      } else if (p.type === 'shelf') {
-        batch.add(M.woodDark, boxGeo(p.w, 2.6, 0.08), x, 1.3, z - 0.2);
-        for (let k = 0; k < 4; k++) {
-          batch.add(M.wood, boxGeo(p.w, 0.06, p.d), x, 0.6 + k * 0.6, z);
-          for (let q = 0; q < 10; q++) {
-            const gc = [0x2a4a22, 0x5a2a16, 0x3a2a12, 0x1c3a4a][(q + k) % 4];
-            batch.add(
-              std({ color: gc, roughness: 0.15, metalness: 0.3 }),
-              new THREE.CylinderGeometry(0.05, 0.06, rr(0.22, 0.32), 8),
-              x - p.w / 2 + 0.3 + q * 0.55 + rr(-0.1, 0.1),
-              0.78 + k * 0.6,
-              z + rr(-0.05, 0.1),
-            );
-          }
-        }
-      } else if (p.type === 'fireplace') {
-        const stone = M.stone;
-        phPut(batch, 'ceramic_pot', x + p.w / 2 + 0.55, 0, z + 0.55, 0.5); // a scanned cooking pot by the hearth
-        batch.add(stone, boxGeo(p.w, 0.3, p.d + 0.3, 2), x, 0.15, z + 0.1);
-        batch.add(stone, boxGeo(0.5, 1.4, p.d, 2), x - p.w / 2 + 0.25, 0.85, z);
-        batch.add(stone, boxGeo(0.5, 1.4, p.d, 2), x + p.w / 2 - 0.25, 0.85, z);
-        batch.add(stone, boxGeo(p.w + 0.3, 0.25, p.d + 0.15, 2), x, 1.6, z + 0.05);
-        batch.add(stone, boxGeo(p.w - 0.4, 2.8, p.d * 0.7, 2), x, 3.0, z - 0.15);
-        batch.add(std({ color: 0x0c0806, roughness: 1 }), boxGeo(p.w - 1, 1.2, 0.1), x, 0.9, z - p.d / 2 + 0.15);
-        for (let k = 0; k < 3; k++) {
-          batch.add(
-            M.bark,
-            new THREE.CylinderGeometry(0.08, 0.08, 0.8, 6),
-            x + (k - 1) * 0.12,
-            0.42,
-            z - 0.05 + k * 0.05,
-            0,
-            0.3 * (k - 1),
-            PI / 2,
-          );
-        }
-        const light = new THREE.PointLight(0xff7a30, 14, 16, 1.6);
-        light.position.set(x, 1.0, z + 0.9);
-        light.castShadow = true;
-        light.shadow.mapSize.set(512, 512);
-        light.shadow.bias = -0.004;
-        light.shadow.radius = 4;
-        tavern.add(light);
-        out.fireLights.push({ light: light, base: 14 });
-        out.fireplaceLight = light;
-        out.emitters.push({ type: 'fire', zone: 'tavern', pos: new THREE.Vector3(x, 0.38, z), rate: 50, scale: 0.9 });
-        for (let k = 0; k < 4; k++) {
-          batch.add(
-            M.iron,
-            new THREE.CylinderGeometry(0.02, 0.02, 1, 4),
-            x + 1.5,
-            0.5,
-            z + 0.5 + k * 0.05,
-            0.1 * k,
-            0,
-            0.1,
-          );
-        }
-      } else if (p.type === 'barrel') {
-        barrel(batch, x, z);
-      } else if (p.type === 'crate') crate(batch, x, z, 0.9);
-    }
-    // wagon-wheel chandeliers
-    for (const [x, z] of [
-      [194, 2],
-      [200.5, 0],
-    ]) {
-      batch.add(M.woodDark, new THREE.TorusGeometry(0.55, 0.05, 6, 20), x, 3.0, z, PI / 2);
-      for (let k = 0; k < 4; k++) {
-        batch.add(M.woodDark, boxGeo(1.1, 0.04, 0.04), x, 3.0, z, 0, (k * PI) / 4);
-      }
-      for (let k = 0; k < 6; k++) {
-        const a = (k / 6) * PI * 2;
-        candle(x + Math.cos(a) * 0.55, 3.03, z + Math.sin(a) * 0.55);
-      }
-      for (let k = 0; k < 3; k++) {
-        const a = (k / 3) * PI * 2;
-        batch.add(
-          M.iron,
-          new THREE.CylinderGeometry(0.008, 0.008, 1.5, 3),
-          x + Math.cos(a) * 0.25,
-          3.75,
-          z + Math.sin(a) * 0.25,
-          Math.sin(a) * 0.17,
-          0,
-          -Math.cos(a) * 0.17,
-        );
-      }
-      const light = new THREE.PointLight(0xffb060, 11, 12, 1.5);
-      light.position.set(x, 2.8, z);
-      tavern.add(light);
-      out.fireLights.push({ light: light, base: 11, soft: true });
-    }
-    // exit door on the cut-away front wall
-    const portal = PORTALS.find(portal => portal.id === 'tavern-out');
-    const door = new THREE.Group();
-    door.position.set(portal.x, 0, room.maxZ + 0.15);
-    tavern.add(door);
-    for (const s of [-1, 1]) {
-      const mesh = new THREE.Mesh(boxGeo(0.22, 2.7, 0.34), M.timber);
-      mesh.position.set(s * 0.8, 1.35, 0);
-      mesh.castShadow = true;
-      door.add(mesh);
-    }
-    const lin = new THREE.Mesh(boxGeo(1.8, 0.24, 0.36), M.timber);
-    lin.position.y = 2.75;
-    door.add(lin);
-    const leaf = new THREE.Mesh(boxGeo(1.3, 2.5, 0.07), M.woodDark);
-    leaf.position.set(-0.45, 1.25, 0.55);
-    leaf.rotation.y = -1.2;
-    leaf.castShadow = true;
-    door.add(leaf);
-    const exitGlow = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.35, 2.6),
-      new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.06, depthWrite: false }),
-    );
-    exitGlow.position.set(0, 1.3, 0.05);
-    door.add(exitGlow);
-    const pick = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.8, 1.6), new THREE.MeshBasicMaterial({ visible: false }));
-    pick.position.set(0, 1.4, -0.4);
-    door.add(pick);
-    out.pickables.push({ mesh: pick, kind: 'portal', id: 'tavern-out', label: 'Leave the tavern', glow: leaf });
-    tavern.add(batch.build());
-  }
-
-  // =========================================================== YOUR HOUSE
-  // The player's house (ZONES.home): a plank floor, plaster walls with timber framing (the front two cut away, as in
-  // the tavern), two windows, a bed, a table and chair, a shelf, a rug and a hearth (one light, no shadow). The stash
-  // chest stands against the back wall (src/main.js). Furniture spots: HOME_PROPS in shared/world.js.
-  buildHome();
-  // the windmill's sails (the Meshy model has only the cap and its shaft): four stocks with a lattice and a cloth on
-  // each, one group turned every frame (out.spin, src/game/world-motion.js); at the shaft's end
-  // (tools/blender_meshy_house.py, the model recentred on its tower)
-  function windmillSails(out) {
-    const batch = new Batch();
-    const cloth = T.clothP
-      ? clothMat(new THREE.Color(0xb3a684))
-      : std({ color: 0xb3a684, roughness: 1, side: THREE.DoubleSide });
-    const STOCK = boxGeo(0.18, 5.4, 0.16, 1);
-    const BAR = boxGeo(1.45, 0.05, 0.06, 1);
-    const RAIL = boxGeo(0.06, 4.3, 0.06, 1);
-    const SAIL = new THREE.PlaneGeometry(1.3, 4.1, 1, 4);
-    {
-      // (bellied in the wind)
-      const positions = SAIL.attributes.position;
-      for (let index = 0; index < positions.count; index++) {
-        positions.setZ(index, -0.12 * Math.sin((positions.getX(index) / 1.3 + 0.5) * PI));
-      }
-      SAIL.computeVertexNormals();
-    }
-    const arm = (mat, geo, px, py, pz, a) =>
-      batch.add(mat, geo, px * Math.cos(a) - py * Math.sin(a), px * Math.sin(a) + py * Math.cos(a), pz, 0, 0, a);
-    for (let k = 0; k < 4; k++) {
-      const a = (k * PI) / 2;
-      arm(M.woodDark, STOCK, 0, 2.95, 0, a);
-      for (let y = 1.15; y <= 5.3; y += 0.6) {
-        arm(M.wood, BAR, 0.72, y, -0.03, a);
-      }
-      arm(M.wood, RAIL, 1.42, 3.25, -0.03, a);
-      arm(cloth, SAIL, 0.74, 3.25, -0.07, a);
-    }
-    batch.add(M.iron, new THREE.CylinderGeometry(0.32, 0.36, 0.5, 10), 0, 0, -0.05, PI / 2);
-    const g = batch.build();
-    g.position.set(-0.35, 8.42, 4.0);
-    g.rotation.z = 0.4;
-    out.spin.push({ obj: g, speed: -0.45, axis: 'z' });
-    return g;
-  }
-
-  // The Haldane farmhouse (ZONES.farm): a farm kitchen like your house's room (plank floor, the back two walls framed,
-  // the front two cut away), with a stone hearth, Poly Haven's painted table, chairs and worn bookshelf, barrels and
-  // sacks. Lit exactly like your house (three point lights, the hearth's casting a shadow), so it uses the shaders
-  // those lights already compiled. Shared by everyone, like the tavern.
-  // The Exchange (ZONES.market): the same kind of room, the broker's counter and shelves, crates and a table of wares
-  // (MARKET_PROPS); lit the same way, so the same shaders. Shared by everyone, like the tavern.
-  buildRoom({
-    zone: 'farm',
-    grp: farm,
-    props: FARM_PROPS,
-    out: 'farm-out',
-    label: 'Leave the farmhouse',
-    wall: 0xc8b898,
-    wins: [
-      [245.0, 'b'],
-      [2.0, 'l'],
-    ],
-    rug: [247.0, -0.9],
-    lights: [
-      [247.6, 2.9, 1.0],
-      [247.5, 1.4, -1.2],
-    ],
-  });
-  buildRoom({
-    zone: 'market',
-    grp: market,
-    props: MARKET_PROPS,
-    out: 'market-out',
-    label: 'Leave the Exchange',
-    wall: 0xb8b0a0,
-    wins: [
-      [267.0, 'b'],
-      [269.6, 'b'],
-      [1.6, 'l'],
-    ],
-    rug: [268.0, 1.4],
-    lights: [
-      [268.4, 3.0, 1.2],
-      [268.0, 1.6, -1.9],
-    ],
-  });
-  function buildRoom({ zone, grp: farm, props, out: outId, label, wall: wallCol, wins, rug, lights }) {
-    const room = ZONES[zone].room;
-    const batch = new Batch();
-    batch.group = farm;
-    const cx = (room.minX + room.maxX) / 2;
-    const cz = (room.minZ + room.maxZ) / 2;
-    const W = room.maxX - room.minX;
-    const D = room.maxZ - room.minZ;
-    const WH = 3.6;
-    batch.add(
-      std({
-        map: T.wood.map,
-        ...(T.wood.photo
-          ? { normalMap: T.wood.normal, roughnessMap: T.wood.arm, roughness: 1 }
-          : { bumpMap: T.wood.bump, bumpScale: 1, roughness: 0.75 }),
-        color: 0x7a5434,
-      }),
-      boxGeo(W + 0.6, 0.3, D + 0.6, 2.2),
-      cx,
-      -0.15,
-      cz,
-    );
-    const wall = roomWall();
-    wall.color.set(wallCol);
-    batch.add(wall, boxGeo(W + 0.6, WH, 0.3, 3), cx, WH / 2, room.minZ - 0.15);
-    batch.add(wall, boxGeo(0.3, WH, D + 0.6, 3), room.minX - 0.15, WH / 2, cz);
-    batch.add(M.timber, boxGeo(W + 0.6, 0.9, 0.3, 2), cx, 0.45, room.maxZ + 0.15);
-    batch.add(M.timber, boxGeo(0.3, 0.9, D + 0.6, 2), room.maxX + 0.15, 0.45, cz);
-    batch.add(M.woodDark, boxGeo(W + 0.7, 0.12, 0.42), cx, 0.95, room.maxZ + 0.15);
-    batch.add(M.woodDark, boxGeo(0.42, 0.12, D + 0.7), room.maxX + 0.15, 0.95, cz);
-    for (let x = room.minX + 0.2; x <= room.maxX; x += 2.5) {
-      batch.add(M.timber, boxGeo(0.22, WH, 0.12), x, WH / 2, room.minZ + 0.03);
-    }
-    for (let z = room.minZ + 0.2; z <= room.maxZ; z += 2.6) {
-      batch.add(M.timber, boxGeo(0.12, WH, 0.22), room.minX + 0.03, WH / 2, z);
-    }
-    batch.add(M.timber, boxGeo(W, 0.24, 0.14), cx, WH - 0.12, room.minZ + 0.05);
-    batch.add(M.timber, boxGeo(0.14, 0.24, D), room.minX + 0.05, WH - 0.12, cz);
-    const daylight = std({ color: 0xbfd8ff, emissive: 0xcfe0ff, emissiveIntensity: 1.3 });
-    daylight.userData.noShadow = true;
-    const win = (x, z, rotY) => {
-      batch.add(daylight, boxGeo(0.9, 1.1, 0.05), x, 2.0, z, 0, rotY);
-      batch.add(M.woodDark, boxGeo(1.1, 0.1, 0.16), x, 2.6, z, 0, rotY);
-      batch.add(M.woodDark, boxGeo(1.1, 0.1, 0.22), x, 1.4, z, 0, rotY);
-      batch.add(M.woodDark, boxGeo(0.06, 1.1, 0.1), x, 2.0, z, 0, rotY);
-      batch.add(M.woodDark, boxGeo(0.9, 0.06, 0.1), x, 2.0, z, 0, rotY);
-    };
-    for (const [at, side] of wins) {
-      if (side === 'b') win(at, room.minZ + 0.02, 0);
-      else win(room.minX + 0.02, at, PI / 2);
-    }
-    if (DARK && T.clothP) {
-      batch.add(
-        std({ map: rugSheet(), normalMap: T.clothP.normal, normalScale: new THREE.Vector2(1.2, 1.2), roughness: 1 }),
-        new THREE.BoxGeometry(3.2, 0.02, 2.0),
-        rug[0],
-        0.011,
-        rug[1],
-      );
-    }
-    const candle = (x, y, z) => {
-      batch.add(std({ color: 0xeee6cc }), new THREE.CylinderGeometry(0.03, 0.03, 0.18, 8), x, y + 0.09, z);
-      batch.add(
-        std({ color: 0x111, emissive: 0xffb050, emissiveIntensity: 6 }),
-        new THREE.SphereGeometry(0.025, 6, 6),
-        x,
-        y + 0.21,
-        z,
-        0,
-        0,
-        0,
-        1,
-        1.8,
-        1,
-      );
-    };
-    const sackM = T.clothP ? clothMat(new THREE.Color(0xb0a07c)) : std({ color: 0xb0a07c, roughness: 1 });
-    const ph = (id, x, y, z, ry, s) => phPut(batch, id, x, y, z, ry, s);
-    for (const id of ['painted_wooden_table', 'painted_wooden_chair_01']) {
-      for (const q of MODELS.ph[id] || []) {
-        if (!q.mat.userData.dim) {
-          q.mat.color.multiplyScalar(0.62);
-          q.mat.userData.dim = 1;
-        }
-      }
-    }
-    for (const [type, x, z, w, d] of props) {
-      if (type === 'counter') {
-        // the broker's counter: a boarded front, a top, her ledger, scales and a candle
-        batch.add(M.woodDark, boxGeo(w, 0.95, d - 0.1, 2), x, 0.475, z + 0.05);
-        batch.add(M.wood, boxGeo(w + 0.15, 0.08, d + 0.1, 2), x, 0.99, z);
-        for (let k = -1; k <= 1; k++) {
-          batch.add(M.timber, boxGeo(0.12, 0.95, 0.06), x + k * w * 0.33, 0.475, z + d / 2 + 0.01);
-        }
-        // the ledger
-        batch.add(std({ color: 0x5a1e16, roughness: 0.9 }), boxGeo(0.5, 0.06, 0.36), x - 0.7, 1.06, z, 0, 0.2);
-        batch.add(std({ color: 0xe8dcc0, roughness: 1 }), boxGeo(0.42, 0.02, 0.3), x - 0.7, 1.1, z, 0, 0.2);
-        // the scales
-        batch.add(M.brass, new THREE.CylinderGeometry(0.02, 0.03, 0.4, 6), x + 0.8, 1.23, z);
-        batch.add(M.brass, boxGeo(0.5, 0.02, 0.02), x + 0.8, 1.42, z);
-        for (const sd of [-1, 1]) {
-          batch.add(M.brass, new THREE.CylinderGeometry(0.1, 0.06, 0.03, 10), x + 0.8 + sd * 0.24, 1.3, z);
-        }
-        // a few coins
-        for (let k = 0; k < 5; k++) {
-          batch.add(
-            M.brass,
-            new THREE.CylinderGeometry(0.035, 0.035, 0.012, 8),
-            x + 0.25 + (k % 3) * 0.05,
-            1.04 + (k > 2 ? 0.012 : 0) + k * 0.004,
-            z + 0.1,
-          );
-        }
-        candle(x - 1.4, 1.03, z - 0.05);
-      } else if (type === 'crates') {
-        for (const [ox, oz, oy, sz] of [
-          [-0.3, -0.25, 0, 0.7],
-          [0.32, 0.2, 0, 0.6],
-          [-0.22, -0.2, 0.7, 0.55],
-        ]) {
-          batch.add(M.wood, boxGeo(sz, sz, sz, 1.5), x + ox, oy + sz / 2, z + oz, 0, ox);
-          batch.add(M.timber, boxGeo(sz + 0.02, 0.07, sz + 0.02), x + ox, oy + sz * 0.85, z + oz, 0, ox);
-          batch.add(M.timber, boxGeo(sz + 0.02, 0.07, sz + 0.02), x + ox, oy + sz * 0.15, z + oz, 0, ox);
-        }
-      } else if (type === 'table') {
-        if (!ph('painted_wooden_table', x, 0, z, 0, w / 2.41)) {
-          batch.add(M.wood, boxGeo(w, 0.08, d, 1.5), x, 0.78, z);
-        }
-        candle(x + 0.5, 0.8, z - 0.15);
-        ph('wooden_bowl_01', x - 0.4, 0.8, z + 0.05, 0, 1.2);
-        ph('jug_01', x + 0.05, 0.8, z - 0.25, 0.5, 1);
-      } else if (type === 'chair') {
-        let face;
-        if (z > -1) {
-          face = PI;
-        } else if (z < -2) {
-          face = 0;
-        } else {
-          face = PI / 2;
-        }
-        if (!ph('painted_wooden_chair_01', x, 0, z, face, 1)) {
-          batch.add(M.wood, boxGeo(0.42, 0.06, 0.42), x, 0.46, z);
-        }
-      } else if (type === 'shelf') {
-        if (!ph('wooden_bookshelf_worn', x, 0, z + 0.02, 0, 1)) {
-          batch.add(M.woodDark, boxGeo(w, 2.0, d), x, 1.0, z);
-        }
-        ph('wooden_candlestick', x - 0.45, 2.06, z, 0, 1);
-      } else if (type === 'barrels') {
-        barrel(batch, x - 0.25, z - 0.1);
-        barrel(batch, x + 0.35, z + 0.35);
-        ph('wooden_bucket_01', x - 0.5, 0, z + 0.55, 0.3, 1);
-      } else if (type === 'sacks') {
-        for (let k = 0; k < 4; k++) {
-          batch.add(
-            sackM,
-            new THREE.IcosahedronGeometry(0.34, 1),
-            x + ((k % 2) - 0.5) * 0.45,
-            0.28 + (k > 2 ? 0.4 : 0),
-            z - 0.55 + k * 0.38,
-            0.2,
-            k,
-            0,
-            1,
-            1.25,
-            0.85,
-          );
-        }
-      } else if (type === 'hearth') {
-        const stone = M.stone;
-        batch.add(stone, boxGeo(w + 0.3, 0.25, d, 2), x + 0.1, 0.12, z);
-        batch.add(stone, boxGeo(w, 1.3, 0.4, 2), x, 0.8, z - d / 2 + 0.2);
-        batch.add(stone, boxGeo(w, 1.3, 0.4, 2), x, 0.8, z + d / 2 - 0.2);
-        batch.add(stone, boxGeo(w + 0.2, 0.22, d + 0.2, 2), x + 0.05, 1.5, z);
-        batch.add(stone, boxGeo(w * 0.7, WH - 1.6, d * 0.7, 2), x - 0.1, (WH + 1.6) / 2, z);
-        batch.add(std({ color: 0x0c0806, roughness: 1 }), boxGeo(0.1, 1.0, d - 0.8), x - w / 2 + 0.15, 0.75, z);
-        for (let k = 0; k < 3; k++) {
-          batch.add(
-            M.bark,
-            new THREE.CylinderGeometry(0.07, 0.07, 0.7, 6),
-            x - 0.05 + k * 0.04,
-            0.36,
-            z + (k - 1) * 0.12,
-            PI / 2,
-            0,
-            0.3 * (k - 1),
-          );
-        }
-        ph('hatchet', x + 0.7, 0, z + 1.25, 0.6, 1.4);
-        // firewood by the hearth
-        for (let k = 0; k < 5; k++) {
-          batch.add(
-            M.bark,
-            new THREE.CylinderGeometry(0.08, 0.08, 0.55, 7),
-            x + 0.75,
-            0.09 + (k > 2 ? 0.15 : 0),
-            z + 1.6 + (k % 3) * 0.17,
-            PI / 2,
-            0,
-            0,
-          );
-        }
-        const light = new THREE.PointLight(0xff8a3a, 12, 13, 1.6);
-        light.position.set(x + 0.9, 1.0, z);
-        light.castShadow = true;
-        light.shadow.mapSize.set(512, 512);
-        light.shadow.bias = -0.004;
-        light.shadow.radius = 4;
-        light.shadow.autoUpdate = false;
-        farm.add(light);
-        out.fireLights.push({ light: light, base: 12 });
-        out.emitters.push({ type: 'fire', zone, pos: new THREE.Vector3(x, 0.34, z), rate: 40, scale: 0.75 });
-      }
-    }
-    // (the Exchange is bigger than the farmhouse: a brighter lamp, the same light)
-    const Lb = zone === 'market' ? 26 : 18;
-    const light = new THREE.PointLight(0xffc890, Lb, zone === 'market' ? 19 : 15, 1.4);
-    light.position.set(...lights[0]);
-    farm.add(light);
-    out.fireLights.push({ light: light, base: Lb, soft: true });
-    // the candle on the table
-    const L2 = new THREE.PointLight(0xffb060, 4, 6, 1.6);
-    L2.position.set(...lights[1]);
-    farm.add(L2);
-    out.fireLights.push({ light: L2, base: 4, soft: true });
-    const portal = PORTALS.find(portal => portal.id === outId);
-    const door = new THREE.Group();
-    door.position.set(portal.x, 0, room.maxZ + 0.15);
-    farm.add(door);
-    for (const sd of [-1, 1]) {
-      const mesh = new THREE.Mesh(boxGeo(0.2, 2.5, 0.32), M.timber);
-      mesh.position.set(sd * 0.75, 1.25, 0);
-      mesh.castShadow = true;
-      door.add(mesh);
-    }
-    const lin = new THREE.Mesh(boxGeo(1.7, 0.22, 0.34), M.timber);
-    lin.position.y = 2.55;
-    door.add(lin);
-    const leaf = new THREE.Mesh(boxGeo(1.2, 2.3, 0.07), M.woodDark);
-    leaf.position.set(-0.42, 1.15, 0.5);
-    leaf.rotation.y = -1.2;
-    leaf.castShadow = true;
-    door.add(leaf);
-    const pick = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.6, 1.6), new THREE.MeshBasicMaterial({ visible: false }));
-    pick.position.set(0, 1.3, -0.4);
-    door.add(pick);
-    out.pickables.push({ mesh: pick, kind: 'portal', id: outId, label, glow: leaf });
-    farm.add(batch.build());
-    farm.visible = false;
-  }
-
-  function buildHome() {
-    const room = ZONES.home.room;
-    const batch = new Batch();
-    batch.group = home;
-    const cx = (room.minX + room.maxX) / 2;
-    const cz = (room.minZ + room.maxZ) / 2;
-    const W = room.maxX - room.minX;
-    const D = room.maxZ - room.minZ;
-    const WH = 3.6;
-    batch.add(
-      std({
-        map: T.wood.map,
-        ...(T.wood.photo
-          ? { normalMap: T.wood.normal, roughnessMap: T.wood.arm, roughness: 1 }
-          : { bumpMap: T.wood.bump, bumpScale: 1, roughness: 0.75 }),
-        color: 0x8a5e3a,
-      }),
-      boxGeo(W + 0.6, 0.3, D + 0.6, 2.2),
-      cx,
-      -0.15,
-      cz,
-    ); // (Dark: the planks scan)
-    const plaster = roomWall();
-    plaster.color.set(0xd8ccb2);
-    batch.add(plaster, boxGeo(W + 0.6, WH, 0.3, 3), cx, WH / 2, room.minZ - 0.15);
-    batch.add(plaster, boxGeo(0.3, WH, D + 0.6, 3), room.minX - 0.15, WH / 2, cz);
-    batch.add(M.timber, boxGeo(W + 0.6, 0.9, 0.3, 2), cx, 0.45, room.maxZ + 0.15);
-    batch.add(M.timber, boxGeo(0.3, 0.9, D + 0.6, 2), room.maxX + 0.15, 0.45, cz);
-    batch.add(M.woodDark, boxGeo(W + 0.7, 0.12, 0.42), cx, 0.95, room.maxZ + 0.15);
-    batch.add(M.woodDark, boxGeo(0.42, 0.12, D + 0.7), room.maxX + 0.15, 0.95, cz);
-    for (let x = room.minX + 0.2; x <= room.maxX; x += 2.5) {
-      batch.add(M.timber, boxGeo(0.2, WH, 0.1), x, WH / 2, room.minZ + 0.03);
-    }
-    for (let z = room.minZ + 0.2; z <= room.maxZ; z += 2.6) {
-      batch.add(M.timber, boxGeo(0.1, WH, 0.2), room.minX + 0.03, WH / 2, z);
-    }
-    batch.add(M.timber, boxGeo(W, 0.2, 0.12), cx, WH - 0.12, room.minZ + 0.05);
-    batch.add(M.timber, boxGeo(0.12, 0.2, D), room.minX + 0.05, WH - 0.12, cz);
-    batch.add(M.timber, boxGeo(W, 0.26, 0.14), cx, 0.13, room.minZ + 0.05);
-    batch.add(M.timber, boxGeo(0.14, 0.26, D), room.minX + 0.05, 0.13, cz);
-    // windows: daylight in the glass
-    const daylight = std({ color: 0xbfd8ff, emissive: 0xcfe0ff, emissiveIntensity: 1.3 });
-    daylight.userData.noShadow = true;
-    const win = (x, z, rotY) => {
-      batch.add(daylight, boxGeo(0.9, 1.1, 0.05), x, 2.0, z, 0, rotY);
-      batch.add(M.woodDark, boxGeo(1.1, 0.1, 0.16), x, 2.6, z, 0, rotY);
-      batch.add(M.woodDark, boxGeo(1.1, 0.1, 0.22), x, 1.4, z, 0, rotY);
-      batch.add(M.woodDark, boxGeo(0.06, 1.1, 0.1), x, 2.0, z, 0, rotY);
-      batch.add(M.woodDark, boxGeo(0.9, 0.06, 0.1), x, 2.0, z, 0, rotY);
-    };
-    win(228.6, room.minZ + 0.02, 0);
-    win(room.minX + 0.02, 1.6, PI / 2);
-    // a rug in front of the chest
-    // (Dark: the painted rug, rugSheet, with the linen's weave)
-    if (DARK && T.clothP) {
-      batch.add(
-        std({ map: rugSheet(), normalMap: T.clothP.normal, normalScale: new THREE.Vector2(1.2, 1.2), roughness: 1 }),
-        new THREE.BoxGeometry(2.6, 0.02, 1.6),
-        STASH.x,
-        0.011,
-        STASH.z + 1.5,
-      );
-    } else {
-      batch.add(std({ color: 0x6a2420, roughness: 1 }), boxGeo(2.6, 0.02, 1.6, 1), STASH.x, 0.011, STASH.z + 1.5);
-      batch.add(std({ color: 0xc8a050, roughness: 1 }), boxGeo(2.3, 0.022, 1.3, 1), STASH.x, 0.012, STASH.z + 1.5);
-      batch.add(std({ color: 0x5a1c18, roughness: 1 }), boxGeo(2.0, 0.024, 1.0, 1), STASH.x, 0.013, STASH.z + 1.5);
-    }
-    // the bedding in the stalls' linen (Dark: its weave, without the stalls' grime: that read as dark blotches on a
-    // bed), laid at about 42 cm (a UV unit per 1.7 m); x1.15 for the linen's own colour (about 0.86)
-    const bedM = hex =>
-      DARK && T.clothP
-        ? std({
-            map: T.clothP.map,
-            normalMap: T.clothP.normal,
-            normalScale: new THREE.Vector2(1.5, 1.5),
-            aoMap: T.clothP.arm,
-            aoMapIntensity: 0.6,
-            roughnessMap: T.clothP.arm,
-            roughness: 1,
-            color: new THREE.Color(hex).multiplyScalar(1.15),
-          })
-        : std({ color: hex, roughness: 1 });
-    const bedU = DARK && T.clothP ? 1.7 : 1;
-    const candle = (x, y, z) => {
-      batch.add(std({ color: 0xeee6cc }), new THREE.CylinderGeometry(0.03, 0.03, 0.18, 8), x, y + 0.09, z);
-      batch.add(
-        std({ color: 0x111, emissive: 0xffb050, emissiveIntensity: 6 }),
-        new THREE.SphereGeometry(0.025, 6, 6),
-        x,
-        y + 0.21,
-        z,
-        0,
-        0,
-        0,
-        1,
-        1.8,
-        1,
-      );
-    };
-    for (const [type, x, z, w, d] of HOME_PROPS) {
-      if (type === 'bed') {
-        // frame, headboard
-        batch.add(M.woodDark, boxGeo(w, 0.4, d, 1.5), x, 0.2, z);
-        batch.add(M.woodDark, boxGeo(w + 0.1, 1.0, 0.12), x, 0.5, z - d / 2);
-        batch.add(bedM(0xd8d0bc), boxGeo(w - 0.15, 0.16, d - 0.2, bedU), x, 0.48, z + 0.05); // mattress
-        batch.add(bedM(0x3a4a6a), boxGeo(w - 0.05, 0.08, d * 0.62, bedU), x, 0.58, z + d * 0.18); // blanket
-        batch.add(bedM(0xece4d0), boxGeo(0.9, 0.12, 0.4, bedU), x, 0.6, z - d / 2 + 0.35); // pillow
-      } else if (type === 'table') {
-        batch.add(M.wood, boxGeo(w, 0.08, d, 1.5), x, 0.78, z);
-        for (const [a, c] of [
-          [-1, -1],
-          [-1, 1],
-          [1, -1],
-          [1, 1],
-        ]) {
-          batch.add(M.woodDark, boxGeo(0.08, 0.74, 0.08), x + a * (w / 2 - 0.12), 0.37, z + c * (d / 2 - 0.1));
-        }
-        candle(x + 0.4, 0.82, z - 0.1);
-        batch.add(
-          std({ color: 0xcfcab8, roughness: 0.4 }),
-          new THREE.CylinderGeometry(0.15, 0.11, 0.03, 14),
-          x - 0.3,
-          0.84,
-          z,
-        );
-        // a letter
-        batch.add(std({ color: 0xd8c08a, roughness: 1 }), boxGeo(0.45, 0.01, 0.32), x - 0.1, 0.83, z + 0.2, 0, 0.3);
-      } else if (type === 'chair') {
-        batch.add(M.wood, boxGeo(0.42, 0.06, 0.42), x, 0.46, z);
-        batch.add(M.woodDark, boxGeo(0.42, 0.5, 0.05), x, 0.72, z + 0.19);
-        for (const [a, c] of [
-          [-1, -1],
-          [-1, 1],
-          [1, -1],
-          [1, 1],
-        ]) {
-          batch.add(M.woodDark, boxGeo(0.05, 0.46, 0.05), x + a * 0.17, 0.23, z + c * 0.17);
-        }
-      } else if (type === 'shelf') {
-        batch.add(M.woodDark, boxGeo(w, 2.2, 0.06), x, 1.1, z - d / 2 + 0.03);
-        for (let k = 0; k < 3; k++) {
-          batch.add(M.wood, boxGeo(w, 0.05, d), x, 0.6 + k * 0.6, z);
-          for (let q = 0; q < 5; q++) {
-            const gc = [0x2a4a22, 0x5a2a16, 0x3a2a12, 0x1c3a4a][(q + k) % 4];
-            batch.add(
-              std({ color: gc, roughness: 0.15, metalness: 0.3 }),
-              new THREE.CylinderGeometry(0.05, 0.06, rr(0.2, 0.3), 8),
-              x - w / 2 + 0.25 + q * 0.38,
-              0.75 + k * 0.6,
-              z,
-            );
-          }
-        }
-      } else if (type === 'hearth') {
-        const stone = M.stone;
-        batch.add(stone, boxGeo(w + 0.3, 0.25, d, 2), x + 0.1, 0.12, z);
-        batch.add(stone, boxGeo(w, 1.3, 0.4, 2), x, 0.8, z - d / 2 + 0.2);
-        batch.add(stone, boxGeo(w, 1.3, 0.4, 2), x, 0.8, z + d / 2 - 0.2);
-        batch.add(stone, boxGeo(w + 0.2, 0.22, d + 0.2, 2), x + 0.05, 1.5, z);
-        batch.add(stone, boxGeo(w * 0.7, WH - 1.6, d * 0.7, 2), x - 0.1, (WH + 1.6) / 2, z);
-        batch.add(std({ color: 0x0c0806, roughness: 1 }), boxGeo(0.1, 1.0, d - 0.8), x - w / 2 + 0.15, 0.75, z);
-        for (let k = 0; k < 3; k++) {
-          batch.add(
-            M.bark,
-            new THREE.CylinderGeometry(0.07, 0.07, 0.7, 6),
-            x - 0.05 + k * 0.04,
-            0.36,
-            z + (k - 1) * 0.12,
-            PI / 2,
-            0,
-            0.3 * (k - 1),
-          );
-        }
-        // lit like the tavern on purpose: three point lights, the hearth's casting a shadow, so the house uses the
-        // shaders the tavern has already compiled (with its own count of lights, warming it up made about 40 more)
-        const light = new THREE.PointLight(0xff8a3a, 12, 13, 1.6);
-        light.position.set(x + 0.9, 1.0, z);
-        light.castShadow = true;
-        light.shadow.mapSize.set(512, 512);
-        light.shadow.bias = -0.004;
-        light.shadow.radius = 4;
-        light.shadow.autoUpdate = false;
-        // its shadow updates only while you're in (src/main.js)
-        home.add(light);
-        out.fireLights.push({ light: light, base: 12 });
-        out.homeHearth = light;
-        out.emitters.push({ type: 'fire', zone: 'home', pos: new THREE.Vector3(x, 0.34, z), rate: 40, scale: 0.75 });
-      }
-    }
-    // a warm light over the room, so the chest and the bed read from the camera
-    const light = new THREE.PointLight(0xffc890, 18, 15, 1.4);
-    light.position.set(226.6, 2.9, 1.0);
-    home.add(light);
-    out.fireLights.push({ light: light, base: 18, soft: true });
-    // the candle on the table
-    const L2 = new THREE.PointLight(0xffb060, 4, 6, 1.6);
-    L2.position.set(223.9, 1.4, -0.3);
-    home.add(L2);
-    out.fireLights.push({ light: L2, base: 4, soft: true });
-    // the way out, on the cut-away front wall
-    const portal = PORTALS.find(portal => portal.id === 'home-out');
-    const door = new THREE.Group();
-    door.position.set(portal.x, 0, room.maxZ + 0.15);
-    home.add(door);
-    for (const sd of [-1, 1]) {
-      const mesh = new THREE.Mesh(boxGeo(0.2, 2.5, 0.32), M.timber);
-      mesh.position.set(sd * 0.75, 1.25, 0);
-      mesh.castShadow = true;
-      door.add(mesh);
-    }
-    const lin = new THREE.Mesh(boxGeo(1.7, 0.22, 0.34), M.timber);
-    lin.position.y = 2.55;
-    door.add(lin);
-    const leaf = new THREE.Mesh(boxGeo(1.2, 2.3, 0.07), M.woodDark);
-    leaf.position.set(-0.42, 1.15, 0.5);
-    leaf.rotation.y = -1.2;
-    leaf.castShadow = true;
-    door.add(leaf);
-    const pick = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.6, 1.6), new THREE.MeshBasicMaterial({ visible: false }));
-    pick.position.set(0, 1.3, -0.4);
-    door.add(pick);
-    out.pickables.push({ mesh: pick, kind: 'portal', id: 'home-out', label: 'Leave your house', glow: leaf });
-    home.add(batch.build());
-    home.visible = false;
-  }
+  buildTavern(site);
+  buildPlayerHouse(site);
+  buildFarmhouse(site);
+  buildExchange(site);
 
   // bounding boxes for fading (after positions are set)
   town.updateMatrixWorld(true);

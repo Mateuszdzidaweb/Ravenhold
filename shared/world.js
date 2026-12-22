@@ -324,7 +324,7 @@ export const VENDORS = [
 // the stash chest: in your house, against the back wall; click it to open your stash (shared/items.js)
 export const STASH = { id: 'stash', name: 'Stash', kind: 'stash', zone: 'home', x: 226, z: -3.1, r: 0, w: 1.3, d: 0.8 };
 
-// the house's furniture (drawn in src/render/world.js buildHome, painted on the maps, and solid): [type, x, z, w, d]
+// the house's furniture (drawn in src/render/world/rooms/player-house.js, painted on the maps, and solid): [type, x, z, w, d]
 export const HOME_PROPS = [
   ['bed', 229.4, -2.6, 1.6, 2.3],
   ['table', 223.6, -0.2, 1.6, 1.0],
@@ -333,8 +333,8 @@ export const HOME_PROPS = [
   ['chair', 223.6, 0.75, 0.5, 0.5],
 ];
 
-// the farmhouse's furniture [type, x, z, w, d] (src/render/world.js buildFarm; the Poly Haven table, chairs and
-// bookshelf): they block the way like the house's
+// the farmhouse's furniture [type, x, z, w, d] (src/render/world/rooms/farmhouse-and-exchange.js; the Poly Haven
+// table, chairs and bookshelf): they block the way like the house's
 export const FARM_PROPS = [
   ['hearth', 242.6, -1.6, 0.9, 2.0],
   ['table', 247.0, -1.0, 2.4, 1.1],
@@ -346,7 +346,8 @@ export const FARM_PROPS = [
   ['sacks', 251.3, 0.6, 1.0, 1.6],
 ];
 
-// the Exchange's furniture [type, x, z, w, d] (src/render/world.js buildMarket): the broker's counter, her shelves, a
+// the Exchange's furniture [type, x, z, w, d] (src/render/world/rooms/farmhouse-and-exchange.js): the broker's
+// counter, her shelves, a
 // hearth, a table of wares, crates, barrels and sacks; solid like the farmhouse's
 export const MARKET_PROPS = [
   ['counter', 268, -1.7, 3.6, 0.7],
