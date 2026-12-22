@@ -29,7 +29,8 @@ const homeOut = H => {
   return [dx / distance, dz / distance];
 };
 
-import { zoneArtReady, zoneArt, zoneBorder, BORDER_M } from './world-map.js';
+import { BORDER_WIDTH, zoneBorder } from './world-map/pictures/border-picture.js';
+import { zoneArt, zoneArtReady } from './world-map/pictures/zone-pictures.js';
 import { getDungeon } from '../game/places/where.js';
 import { questGivers } from '../game/townspeople/quest-givers.js';
 import { findQuestGoals, getQuestGoals } from '../game/quest-goals.js';
@@ -210,15 +211,15 @@ export function createMinimap(game) {
     context.scale(game.ui.state.mapZoom || 1, game.ui.state.mapZoom || 1);
     context.translate(-(game.me.x - bounds.minX) * stats, -(game.me.z - bounds.minZ) * stats);
     {
-      // the ridges past the edges (world-map.js)
+      // the ridges past the edges (world-map/pictures/border-picture.js)
       const border = PAINTED_MM && zoneArtReady(game.myZone) && zoneBorder(game.myZone);
       if (border) {
         context.drawImage(
           border,
-          -BORDER_M * stats,
-          -BORDER_M * stats,
-          (bounds.maxX - bounds.minX + 2 * BORDER_M) * stats,
-          (bounds.maxZ - bounds.minZ + 2 * BORDER_M) * stats,
+          -BORDER_WIDTH * stats,
+          -BORDER_WIDTH * stats,
+          (bounds.maxX - bounds.minX + 2 * BORDER_WIDTH) * stats,
+          (bounds.maxZ - bounds.minZ + 2 * BORDER_WIDTH) * stats,
         );
       }
     }

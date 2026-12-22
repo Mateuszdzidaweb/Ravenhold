@@ -14,18 +14,18 @@ const TRAVEL_COLOR = 0xffd27a; // the mark on the ground you walk to
 
 export function createMapWindow(game) {
   const map = createWorldMap({
-    glacierState: () => game.world.glacierObj,
-    zone: () => game.myZone,
-    me: () => whereYouAre(game),
-    myId: () => game.myId,
-    ents: () => everyoneAround(game),
-    questPlayer: () => game.meQ(),
-    zoneTitle: zone => THEME.zones?.[zone] || ZONES[zone].name,
-    portals: getOpenPortals,
+    getZone: () => game.myZone,
+    getPlayer: () => whereYouAre(game),
+    getPlayerId: () => game.myId,
+    getQuestPlayer: () => game.meQ(),
+    getZoneTitle: zone => THEME.zones?.[zone] || ZONES[zone].name,
+    getEveryone: () => everyoneAround(game),
+    getPortals: getOpenPortals,
+    getPartyIds,
+    getPings: () => pings,
+    getGlacier: () => game.world.glacierObj,
     onTravel: (x, z) => walkTo(game, x, z),
-    onPing: pingSpot, // Alt-click on the map
-    party: getPartyIds,
-    pings: () => pings,
+    onPing: pingSpot,
   });
   const { open, toggle } = map;
   map.open = () => {

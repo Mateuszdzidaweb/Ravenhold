@@ -1,4 +1,4 @@
-// What the world's build shares with the world map (src/ui/world-map.js), so the map shows the ground as it was built.
+// What the world's build shares with the world map (src/ui/world-map/pictures/town/), so the map shows the ground as it was built.
 
 // Bare trodden earth round the farm's buildings, the woodcutter's camp and the watch post:
 // [x, z, radius x, radius z, strength]
