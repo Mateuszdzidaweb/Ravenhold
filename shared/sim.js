@@ -3,8 +3,8 @@
 // Split so that separate pieces of work touch separate files. This file keeps the core: setting up, input
 // from a client (handle), walking, the tick, snapshots. The rest is in shared/sim/: common.js (constants: ENEMY, boss
 // tunings...), creatures.js (chests, creatures, test commands, town portal), dungeons.js, players.js (joining, saving,
-// stash), items.js (bag, vendors, forge, stones, potions), combat.js (using skills), combat/ (the parts of combat with
-// a file of their own) and quests.js. Their methods are copied onto Sim.prototype below, so `this.damage(...)` and the
+// stash), items.js (bag, vendors, forge, stones, potions), combat/ (everything that happens in a fight, from using a
+// skill to the loot) and quests.js. Their methods are copied onto Sim.prototype below, so `this.damage(...)` and the
 // rest work everywhere as before.
 import { CHEST_RULES } from './chests.js';
 import { fightInReach, pursue } from './sim/enemy-tactics.js';
@@ -50,18 +50,29 @@ import { CreaturesPart } from './sim/creatures.js';
 import { DungeonsPart } from './sim/dungeons.js';
 import { PlayersPart } from './sim/players.js';
 import { ItemsPart } from './sim/items.js';
-import { CombatPart } from './sim/combat.js';
+import { ArrowFlightPart } from './sim/combat/arrow-flight.js';
+import { ArrowsPart } from './sim/combat/arrows.js';
+import { AttacksPart } from './sim/combat/attacks.js';
+import { BlastsPart } from './sim/combat/blasts.js';
+import { BuffsPart } from './sim/combat/buffs.js';
+import { CastingPart } from './sim/combat/casting.js';
 import { DamagePart } from './sim/combat/damage.js';
 import { DefencePart } from './sim/combat/defence.js';
+import { FirePart } from './sim/combat/fire.js';
 import { GroundPulsesPart } from './sim/combat/ground-pulses.js';
 import { GroundSkillsPart } from './sim/combat/ground-skills.js';
 import { HitPowerPart } from './sim/combat/hit-power.js';
 import { KillsPart } from './sim/combat/kills.js';
+import { LearningPart } from './sim/combat/learning.js';
+import { MovesPart } from './sim/combat/moves.js';
 import { OnDeathPart } from './sim/combat/on-death.js';
 import { OnHitPart } from './sim/combat/on-hit.js';
+import { PlantingPart } from './sim/combat/planting.js';
+import { SlamsPart } from './sim/combat/slams.js';
 import { StatusPart } from './sim/combat/statuses.js';
 import { StrikesPart } from './sim/combat/strikes.js';
 import { TargetsPart } from './sim/combat/targets.js';
+import { UseGemsPart } from './sim/combat/use-gems.js';
 import { QuestsPart } from './sim/quests.js';
 import { BountyPart } from './sim/bounty.js';
 import { ArmouryPart } from './sim/armoury.js';
@@ -684,7 +695,7 @@ export class Sim {
     if ((player.stWait = Math.max(0, (player.stWait || 0) - dt)) <= 0) {
       player.st = Math.min(player.maxSt, player.st + player.S.stRegen * dt);
     }
-    // an Echo gem's recasts (combat.js)
+    // an Echo gem's recasts (combat/use-gems.js)
     if (player.echoQ?.length) this.tickEcho(player, dt);
     // delayed ground effects (explosive arrow, rain, Ice Shot's crystal: frz freezes what it hits)
     if (player.delayed?.length) {
@@ -789,7 +800,7 @@ export class Sim {
       player.x = leap.fx + (leap.tx - leap.fx) * k;
       player.z = leap.fz + (leap.tz - leap.fz) * k;
       player.state = 'leap';
-      // (src, imb, el, r: a Comet gem's Flame Vault lands in a burst of fire, combat.js)
+      // (src, imb, el, r: a Comet gem's Flame Vault lands in a burst of fire, combat/moves.js)
       if (k >= 1) {
         player.leap = null;
         if (leap.charge) {
@@ -803,7 +814,7 @@ export class Sim {
             if (leap.stun && t.hp > 0) this.stun(t, leap.stun, player);
           }
         }
-        /* charge: Shield Charge's arrival (combat.js chargeLand); stun: a Shockwave gem */ this.events.push({
+        /* charge: Shield Charge's arrival (chargeLand, combat/moves.js); stun: a Shockwave gem */ this.events.push({
           e: 'land',
           id: player.id,
           ...(leap.charge && { ch: 1 }),
@@ -1120,7 +1131,7 @@ export class Sim {
     if (creature.howlT > 0 && (creature.howlT -= dt) <= 0) creature.atkMul = null;
     // a rage wearing off (enemy-skills.js)   // a Pack Leader's howl wearing off (enemy-skills.js)
     if (creature.rageT > 0 && (creature.rageT -= dt) <= 0) creature.rageSpd = 0;
-    // dragged in by a Vortex gem's Frost Nova (combat.js vortex): slides to its spot, then goes on
+    // dragged in by a Vortex gem's Frost Nova (vortex, combat/slams.js): slides to its spot, then goes on
     if (creature.pull) {
       const pull = creature.pull;
       const k = Math.min(1, dt / pull.t);
@@ -1540,7 +1551,18 @@ for (const P of [
   DungeonsPart,
   PlayersPart,
   ItemsPart,
-  CombatPart,
+  LearningPart,
+  CastingPart,
+  FirePart,
+  UseGemsPart,
+  AttacksPart,
+  ArrowsPart,
+  ArrowFlightPart,
+  PlantingPart,
+  BlastsPart,
+  SlamsPart,
+  BuffsPart,
+  MovesPart,
   TargetsPart,
   DamagePart,
   DefencePart,

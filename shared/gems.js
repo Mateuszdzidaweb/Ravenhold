@@ -7,7 +7,7 @@ import { ACTIVE } from './skills.js'; // (gemFits: a skill's class)
 //   gems               bag items (slot 'gem', one a cell) in three grades (g 1-3, GRADES: I, II, III; the area's level
 // decides, gemGrade), socketed into a skill's open socket; each kind once per skill; taken out freely.
 //   gemMods(list)      a skill's socketed gems folded into one modifier object the Sim reads (p.G[s]) and the client's
-//                      tooltips use. Where each is applied: shared/sim/combat.js (fire, damage, imbue, spawnZone).
+//                      tooltips use. Where each is applied: shared/sim/combat/ (skill-use.js first).
 // Drops: GEM_DROP and gemDrops (shared/items.js rollLoot, shared/chests.js, shared/sim/dungeons.js). Transform gems. A
 // gem is general: read through the skill it sits in, it does different things on different skills (Charge bursts in the
 // skill's element, Potency strengthens the skill's own status, Tempo ramps a skill without a cooldown and shortens one
@@ -19,14 +19,14 @@ import { ACTIVE } from './skills.js'; // (gemFits: a skill's class)
 // still holding them get a Potency gem, GEM_RENAMES.) Signature gems: six more, each fitting one skill (skills: id ->
 // name; gemFits, gemWhere) and doing what no general rule could: Tether (Storm Rod: a pair of rods, lightning between),
 // Mantle (Blizzard), Shower (Meteor Arrow), Comet (Flame Vault), Vortex (Frost Nova), Miasma (Gas Arrow); fam 'sig',
-// one per skill. Their hooks: combat.js spawnZone, tether, vortex, miasma and the groundAoe and vault branches of fire;
+// one per skill. Their hooks, in shared/sim/combat/: planting.js, slams.js, blasts.js, moves.js and ground-skills.js;
 // sim.js tickEnemy (the pull) and the leap's landing. They drop less often than the rest (w).
 // Set aside: only the signature gems are in play for now; the stat, shape and strike gems wait (GEM_FAMS_LIVE below).
 // Arrow gems: Multiply and Pierce, reworked from the general gems into a family of their own ('arrow', any number a
 // skill, in play). Multiply looses one more arrow on any skill that shoots arrows at enemies (ARROWS; the extra one for
 // a share of the hit: proj, twin); Pierce makes every arrow of such a skill fly on through its target and len m past
 // it, hitting everything in its path (ARROWS_NP: not the skills that pierce already; shape 'pierce'). Their hooks:
-// fire's single, cone, multishot and barrage branches, shapedShot and pierceLine in shared/sim/combat.js. Cascade: a
+// arrows.js and arrow-flight.js in shared/sim/combat/. Cascade: a
 // signature gem for two skills that does a different thing on each (CASCADE below, by skill id; mods(g, s) and
 // descFor(g, A, s) are given the skill, gemMods(list, s) passes it): Lightning Arrow's old leaps (the set-aside Chain
 // gem's numbers: G.chain, Sim.strikeGems) and Ice Shot's old bursting crystal (the Charge gem's: G.charge). Its
@@ -55,7 +55,7 @@ import { ACTIVE } from './skills.js'; // (gemFits: a skill's class)
 // shot a share of the hit (zonePulse → fire with o.from and o.mult; the 'bshot' event). Snare and Downpour: two more
 // signature gems. Snare (Frost Trap): the sprung trap first drags every enemy within reach onto it
 // (combat/ground-pulses.js snare, the Vortex pull), then blasts. Downpour (Toxic Rain): twice the waves for a share
-// each, following the enemy nearest the spot (combat.js fire's groundAoe branch; sim.js recentres each wave). Minefield
+// each, following the enemy nearest the spot (fallInWaves, combat/blasts.js; sim.js recentres each wave). Minefield
 // lays four mines now that each spring twice (MINEFIELD.rearm; combat/ground-pulses.js).
 export const MAX_SOCKETS = 2;
 export const SOCKET_STACK = 50;

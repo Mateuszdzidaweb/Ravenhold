@@ -47,7 +47,7 @@ The user chose this from a list of ideas for playing together: in a party, whoev
 - **In a party:** each member near (within 40 m in the same zone, the experience's rule, `PARTY.share`) has their own roll, made for them: their magic find, gold find, class and level, and potions in their size.
   - **A boss or a guardian** (whose life grows with the party in a dungeon): every member gets its full loot.
   - **Anything else, and chests:** each member gets a roll with the chance their share of the experience is worth, (1 + 0.2 (n − 1)) / n. That's 60% in a party of 2 and 40% in a party of 4, so a party finds about as much more as it earns more: 1.2 rolls a kill for 2, 1.6 for 4.
-- **Kills and chests** are in `shared/sim/combat.js` and `openChest` (`shared/sim/creatures.js`). Each member's drops land a little apart.
+- **Kills and chests** are in `shared/sim/combat/` and `openChest` (`shared/sim/creatures.js`). Each member's drops land a little apart.
 - **Yours too:** the first-clear reward, what you drop from your bag (trade to give something), and what didn't fit after a quest, a bounty or a gem taken out.
 - **A Rift Stone** killed by a party still schedules only one more Rift Stone.
 - **How it's sent:** the snapshot marks each drop with its owner (`ow`, `shared/sim.js`). `server.js` sends a player only drops without an owner or their own, and the `drop` event carries `o` so the others' clients stay quiet.

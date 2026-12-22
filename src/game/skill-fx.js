@@ -731,7 +731,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
           });
         }
         // Forked Volley: one arrow at the target, the others at the enemies the server picked (e.to): one standing
-        // close beside it, else the target again (shared/sim/combat.js)
+        // close beside it, else the target again (shared/sim/combat/arrows.js)
         setTimeout(() => {
           if (v.zone !== game.myZone) return;
           const from = game.handPos(v);

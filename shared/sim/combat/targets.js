@@ -49,6 +49,18 @@ export class TargetsPart {
   }
 }
 
+export function nearestTo(spot, creatures) {
+  let nearest = null;
+  let nearestDistance = Infinity;
+  for (const creature of creatures) {
+    const distance = dist(spot, creature);
+    if (distance >= nearestDistance) continue;
+    nearestDistance = distance;
+    nearest = creature;
+  }
+  return nearest;
+}
+
 function isInArc(player, creature, facing) {
   const angle = Math.atan2(creature.x - player.x, creature.z - player.z);
   const turn = Math.abs(((angle - facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI);

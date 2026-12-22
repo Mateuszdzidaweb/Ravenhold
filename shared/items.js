@@ -1817,7 +1817,7 @@ export function rollLoot(elvl, { elite = false, mf = 0, gf = 0, cls, plvl = 0, d
   // a normal creature: 35% gold, 12% an item (15% of those a potion, GEAR_DROP of the rest gear); an elite: always gold
   // and one item, 25% a second item. Less gold: 45% -> 35% of kills and 40% smaller (GOLD_DROP). Gear was cut to 60% of
   // the item roll the same day and raised to 70%, with the dry-streak rule: `dry` is the killer's kills since its last
-  // piece of gear (combat.js keeps it, players.js saves it); from DRY.from dry kills on, a kill that rolled no gear
+  // piece of gear (combat/kills.js keeps it, players.js saves it); from DRY.from dry kills on, a kill that rolled no gear
   // gets another chance of (dry - DRY.from + 1) * DRY.step, so a piece always comes within DRY.from + 1/DRY.step = 20
   // kills. About 11 pieces per 100 ordinary kills (7 from the roll itself; 6.2 before), the longest dry streak 19 (it
   // ran past 100).

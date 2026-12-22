@@ -799,7 +799,7 @@ export const SKILL_RENAMES = { bloom: 'swarm' };
 // A wave of Toxic Rain is announced this many seconds before it lands ('wave', sim.js), so that the client's arrows
 // start falling then.
 export const WAVE_LEAD = 0.3;
-// Bedrock Roar's aftershock (combat.js quakeEcho): how long after the hit, how wide
+// Bedrock Roar's aftershock (quakeEcho, combat/strikes.js): how long after the hit, how wide
 export const QUAKE_ECHO = { delay: 0.6, r: 2.5 };
 
 for (const skill of Object.values(ACTIVE)) {
@@ -1163,7 +1163,7 @@ export function computeStats(player, lasting = {}) {
     psnOnHit: add.psnOnHit || 0,
     shockOnHit: add.shockOnHit || 0,
     extraArrows: add.extraArrows || 0,
-    // the passive tree's playstyle nodes (used in shared/sim/combat.js, sim.js and items.js)
+    // the passive tree's playstyle nodes (used in shared/sim/combat/, sim.js and items.js)
     killHeal: add.killHeal || 0,
     burstCh: add.burstCh || 0,
     lastStand: add.lastStand ? 1 : 0,
@@ -1176,7 +1176,7 @@ export function computeStats(player, lasting = {}) {
     potionKeep: Math.min(50, add.potionKeep || 0),
     cdr: Math.min(40, add.cdr || 0),
     manaCost: Math.max(0.5, 1 + (add.manaCostPct || 0) / 100),
-    // the v4 tree's new nodes (used in shared/sim/combat.js, sim.js, enemy-skills.js and items.js)
+    // the v4 tree's new nodes (used in shared/sim/combat/, sim.js, enemy-skills.js and items.js)
     stunOnHit: Math.min(30, add.stunOnHit || 0),
     leapDmg: add.leapDmg || 0,
     rollCost: Math.round(STAMINA.roll * Math.max(0.5, 1 + (add.rollCostPct || 0) / 100)),
@@ -1253,7 +1253,7 @@ export const MASTERY = {
     name: 'Stoneblood',
     stats: { armorPct: 15, quakeArea: 15 },
     desc: 'Always: 15% more armour, and your Earthbreaker slams reach 15% further.',
-  }, // (quakeArea: combat.js quakeR)
+  }, // (quakeArea: quakeSize, combat/slams.js)
   frost: {
     name: 'Frost Arrows',
     imbue: { chill: 25, frz: 10 },

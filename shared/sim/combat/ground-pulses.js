@@ -4,6 +4,7 @@ import { SNARE, TETHER } from '../../gems.js';
 import { TALENT } from '../../skills.js';
 import { dist, spotOf } from '../common.js';
 import { canBePulled, pullTowards } from './pull.js';
+import { nearestTo } from './targets.js';
 
 const LINE_END = 0.2; // metres past either rod the lightning line still strikes
 
@@ -178,18 +179,6 @@ export class GroundPulsesPart {
     const r = trap.r / (player.G?.[trap.s]?.area || 1);
     this.spawnZone(player, trap.s, trap.x, trap.z, trap.mult * ice.mult, 0, { ...ice, r });
   }
-}
-
-function nearestTo(zone, creatures) {
-  let nearest = null;
-  let nearestDistance = Infinity;
-  for (const creature of creatures) {
-    const distance = dist(zone, creature);
-    if (distance >= nearestDistance) continue;
-    nearestDistance = distance;
-    nearest = creature;
-  }
-  return nearest;
 }
 
 // On the line of lightning between two rods.

@@ -110,7 +110,7 @@ export class PartyPart {
 
   // a kill: its experience is split among the members near the killer, with 20% more for each extra one (two players
   // get 60% each, three 47%, four 40%), and it counts for everyone's quests ("kill 5 wolves"). The killer's own
-  // perks, kill count, bounty and loot stay theirs (combat.js).
+  // perks, kill count, bounty and loot stay theirs (combat/kills.js).
   partyKill(by, t) {
     const near = this.partyNear(by);
     const n = near.length;

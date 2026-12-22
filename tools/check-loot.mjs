@@ -1,6 +1,6 @@
 // npm run check:loot — what creatures drop (shared/items.js rollLoot): the gear rate from ordinary and elite kills at
 // levels 5
-// and 20, the dry-streak rule (DRY: a piece within 20 kills), the kill path keeping the killer's dry count (combat.js)
+// and 20, the dry-streak rule (DRY: a piece within 20 kills), the kill path keeping the killer's dry count (kills.js)
 // and a save keeping it (players.js). Prints a line per check and fails if any is wrong.
 import { existsSync } from 'node:fs';
 import { gearEntries, gearModel } from '../shared/gear-guide.js';
@@ -492,7 +492,7 @@ for (const model of models) {
 const gearIn = drops => drops.filter(drop => isGear(drop.item)).length;
 const FLOOR = DRY.from + Math.round(1 / DRY.step);
 
-// N kills of one kind by a player of level plvl, the dry count fed back as combat.js does
+// N kills of one kind by a player of level plvl, the dry count fed back as kills.js does
 function rates(plvl, elite, N = 100000) {
   let gear = 0;
   let potions = 0;

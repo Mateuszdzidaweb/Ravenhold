@@ -1684,7 +1684,7 @@ export const ENEMY_SKILL = {
   ],
 };
 
-// a creature's stun or freeze on a player (combat.js stun/freeze): at most stun / frz s, then immune s before the next
+// a creature's stun or freeze on a player (combat/statuses.js): at most stun / frz s, then immune s before the next
 export const PLAYER_CC = { stun: 1.2, frz: 1.5, immune: 3 };
 export const ARROW = { AIM: 0.4, SPEED: 20, RANGE: 17, R: 0.6, BACK: 5.5, LEAD: 0.6 };
 // each boss's own named Legendary (shared/items.js LEGENDARIES, `boss`): how often it drops; and the first clear's

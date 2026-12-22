@@ -456,7 +456,7 @@ export class DungeonsPart {
     drops.push(...this.matDrops(level, [4, 8], 0.15)); // scrap, and now and then a Golden Stone
     drops.push(...this.stoneDrop(STONE_DROP.stone)); // crafting stones
     drops.push(...gemDrops('stone', player.level, player.cls)); // a skill gem or gem sockets, often (shared/gems.js)
-    // (the next Rift Stone is scheduled where it's killed, shared/sim/combat.js: once, however many players roll this)
+    // (the next Rift Stone is scheduled where it's killed, combat/kills.js: once, however many players roll this)
     return drops;
   }
 

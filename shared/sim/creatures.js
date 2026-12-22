@@ -106,7 +106,7 @@ export class CreaturesPart {
       region: creature.dg ? null : regionAt(creature.x, creature.z)?.id,
       kind: creature.kind,
     }); // quests: chests opened (in a region of the wilds)
-    // personal loot: each party member near has their own roll, as for a kill (shared/sim/combat.js)
+    // personal loot: each party member near has their own roll, as for a kill (combat/kills.js)
     const near = this.partyNear(player);
     const n = near.length;
     const share = n > 1 ? (1 + PARTY.bonus * (n - 1)) / n : 1;
