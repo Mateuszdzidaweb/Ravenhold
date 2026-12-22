@@ -10,6 +10,7 @@ import { addWaystones } from './waystones.js';
 const SHOP_DISTANCE = 1.5; // metres between someone and the shop that is theirs
 const TALK_RANGE = 4; // metres: farther away, the window closes
 const SHOP_RANGE = 6;
+const MARKET_RANGE = 5.5;
 
 let game; // src/main.js's shared state
 
@@ -40,6 +41,7 @@ export function closeWindowsLeftBehind() {
   if (!me) return;
   if (dialogNpc && distanceTo(dialogNpc) > TALK_RANGE) closeDialog();
   if (ui.state.vendor && distanceTo(ui.state.vendor) > SHOP_RANGE) ui.closeAll();
+  if (ui.state.mk && !isAtMarket()) ui.closeMarket();
 }
 
 // Those with models, as three.js objects.
@@ -56,6 +58,11 @@ function addPerson(npc) {
 
 function isShopOf(vendor, npc) {
   return vendor.npc === npc.look && Math.hypot(vendor.x - npc.x, vendor.z - npc.z) < SHOP_DISTANCE;
+}
+
+function isAtMarket() {
+  const broker = VENDORS.find(({ kind }) => kind === 'market');
+  return game.myZone === broker.zone && distanceTo(broker) <= MARKET_RANGE;
 }
 
 function distanceTo({ x, z }) {

@@ -14,7 +14,6 @@ import {
   PROPS,
   PORTALS,
   STASH,
-  questTargets,
 } from '../../shared/world.js';
 import { RIFT_COLOUR } from '../render/rift.js';
 import { hasHome } from '../../shared/quests.js';
@@ -33,6 +32,7 @@ const homeOut = H => {
 import { zoneArtReady, zoneArt, zoneBorder, BORDER_M } from './world-map.js';
 import { getDungeon } from '../game/places/where.js';
 import { questGivers } from '../game/townspeople/quest-givers.js';
+import { findQuestGoals, getQuestGoals } from '../game/quest-goals.js';
 
 // (not indented: multi-line template strings stay as they were)
 export function createMinimap(game) {
@@ -449,13 +449,14 @@ export function createMinimap(game) {
     }
     // where the quests send you: gold diamonds in view, and an arrow on the rim towards each quest's nearest place out
     // of view
-    game.questGoals = game.myZone === 'town' ? questTargets(game.meQ()) : [];
+    findQuestGoals();
+    const questGoals = getQuestGoals();
     const k = stats * (game.ui.state.mapZoom || 1);
     const cosine = Math.cos(THEME.camera.yaw);
     const sine = Math.sin(THEME.camera.yaw);
     const edge = width / 2 - 14;
     const near = new Map();
-    for (const questGoal of game.questGoals) {
+    for (const questGoal of questGoals) {
       const d =
         Math.hypot(questGoal.x - game.me.x, questGoal.z - game.me.z) - (questGoal.kind === 'hunt' ? questGoal.r : 0);
       if (!near.has(questGoal.q) || d < near.get(questGoal.q).d) {
@@ -495,7 +496,7 @@ export function createMinimap(game) {
     };
     // whoever the quests you follow lead to has a mark already
     const isGoalHere = npc =>
-      game.questGoals.some(({ kind, x, z }) => (kind === 'turnin' || kind === 'talk') && x === npc.x && z === npc.z);
+      questGoals.some(({ kind, x, z }) => (kind === 'turnin' || kind === 'talk') && x === npc.x && z === npc.z);
     if (game.myZone === 'town') {
       for (const { npc, hasOffer } of questGivers) {
         if (!hasOffer || isGoalHere(npc)) continue;
@@ -554,7 +555,7 @@ export function createMinimap(game) {
         context.stroke();
       }
     }
-    for (const questGoal of game.questGoals) {
+    for (const questGoal of questGoals) {
       const [sx, sy] = toMap(questGoal.x, questGoal.z);
       const inside = inView(sx, sy);
       if (inside && (questGoal.kind === 'turnin' || questGoal.kind === 'talk')) {

@@ -10,13 +10,9 @@ import { makeTownPortals } from './render/town-portal.js';
 import { setChestFx } from './render/chests.js';
 import { makeSound } from './audio/sound.js';
 import { sharpState } from './render/sharp-textures.js';
-import { ZONES } from '../shared/world.js';
-import { ENEMY } from '../shared/sim.js';
 import { VENDORS } from '../shared/world.js';
-import { ACT1, questState, questRewardItem } from '../shared/quests.js';
-import { createGameUI, icon } from './ui/game-ui.js';
-import { createWorldMap } from './ui/world-map.js';
-import { createQuestJournal } from './ui/quest-journal.js';
+import { ACT1, questState } from '../shared/quests.js';
+import { createGameUI } from './ui/game-ui.js';
 import { initHelpLine } from './ui/help-line.js';
 import { allowPlaying, leaveGame, openStartScreen, showLoading } from './ui/start-screen.js';
 import { enterGame, initEnterGame } from './game/entry/enter-game.js';
@@ -73,16 +69,22 @@ import { createRenderer } from './render/renderer.js';
 import { createScene, skipSoftShadows } from './render/scene.js';
 import { addSkyLight } from './render/sky-light.js';
 import { initDayClock, updateDayClock } from './ui/day-clock.js';
-import { initTutorial, reportControlUsed } from './game/tutorial.js';
+import { initQuestGoals, updateQuestPillar } from './game/quest-goals.js';
+import { createJournalWindow } from './ui/journal-window.js';
+import { createMapWindow } from './ui/map-window.js';
+import { addMenuButtons } from './ui/menu-buttons.js';
+import { initMessages, notice, toast } from './ui/messages.js';
+import { initRewardTips } from './ui/reward-tips.js';
+import { addSoundSettings } from './ui/sound-settings.js';
+import { initStatusDisplay, updateStatusDisplay } from './ui/status-display.js';
+import { initTutorial } from './game/tutorial.js';
 import { initInput, updateCursor } from './game/input.js';
 import { getWantedZoom, setWantedZoom, updateCameraTurn } from './game/input/camera-control.js';
-import { pingSpot } from './game/input/map-ping.js';
-import { setTarget, showSelection, targetView } from './game/input/selection.js';
+import { showSelection } from './game/input/selection.js';
 import { talkOnArrival } from './game/input/talk-on-arrival.js';
 import { drawEntities, initEntityDrawing } from './game/entities/draw-entities.js';
 import { updateLeaps } from './game/entities/leaps.js';
 import { initServerMessages } from './game/server/messages.js';
-import { onlineLabel } from './game/server/channels.js';
 import { getParty, getSocialState, updateSocialBars } from './game/server/social.js';
 import {
   canReturnThroughPortal,
@@ -92,7 +94,7 @@ import {
   useTownPortalKey,
 } from './game/town-portals.js';
 import { floatText, initFloatText, updateFloatText } from './ui/float-text.js';
-import { getTracked, initQuestTracker, npcName, renderQuestTracker, setTracked } from './ui/quest-tracker.js';
+import { initQuestTracker, npcName, renderQuestTracker } from './ui/quest-tracker.js';
 import { initNpcDialog, showLore } from './ui/npc-dialog.js';
 
 const GRASS_OTHERS = [null, null]; // reused every frame
@@ -235,20 +237,8 @@ const game = {
   get post() {
     return getPost();
   },
-  get questGoals() {
-    return questGoals;
-  },
-  set questGoals(v) {
-    questGoals = v;
-  },
   get renderer() {
     return renderer;
-  },
-  get riftHint() {
-    return riftHint;
-  },
-  set riftHint(v) {
-    riftHint = v;
   },
   get scene() {
     return scene;
@@ -265,12 +255,6 @@ const game = {
   set kick(v) {
     jolt.kick = v;
   }, // a heavy blow's camera punch (0..1; Earthbreaker)
-  get shieldHintAt() {
-    return shieldHintAt;
-  },
-  set shieldHintAt(v) {
-    shieldHintAt = v;
-  },
   get showLore() {
     return showLore;
   },
@@ -433,15 +417,7 @@ const ui = createGameUI({
   },
 });
 
-const noticeEl = Object.assign(document.createElement('div'), { className: 'notice' });
-document.body.appendChild(noticeEl);
-
-function notice(msg) {
-  noticeEl.textContent = msg;
-  noticeEl.style.opacity = 1;
-  clearTimeout(notice.h);
-  notice.h = setTimeout(() => (noticeEl.style.opacity = 0), 1400);
-}
+initMessages();
 
 const handPos = v => {
   const p = new THREE.Vector3();
@@ -454,72 +430,16 @@ const handPos = v => {
 
 const headPos = (v, h = 1.9) => new THREE.Vector3(v.x, h, v.z);
 
-function toast(text, ms = 2400) {
-  const element = $('toast');
-  element.innerHTML = text;
-  element.style.opacity = 1;
-  clearTimeout(toast.h);
-  toast.h = setTimeout(() => (element.style.opacity = 0), ms);
-}
-
 // ------------------------------------------------------------------ quests (shared/quests.js; the server tracks
 // progress and pays rewards)
 const meQ = () => ui.state.me || { level: 1, quests: {}, qstate: {} };
 renderQuestTracker();
-
-// hovering a quest reward (dialogue or journal) shows that exact item's stats, as in the inventory
-document.addEventListener('pointerover', event => {
-  const card = event.target.closest?.('.qr-item[data-rq]');
-  if (!card || card.contains(event.relatedTarget)) return;
-  ui.showItemTip(questRewardItem(meQ(), card.dataset.rq, +card.dataset.ri), event, 'reward');
-});
-
-document.addEventListener('pointermove', event => {
-  if (event.target.closest?.('.qr-item[data-rq]')) ui.placeTip(event);
-});
-
-document.addEventListener('pointerout', event => {
-  const card = event.target.closest?.('.qr-item[data-rq]');
-  if (card && !card.contains(event.relatedTarget)) ui.hideTip();
-});
-
-// the quest journal (J); its button and tracker click are set up with the world map below
+initRewardTips(game);
 ui.state.onTownPortal = useTownPortalKey;
 // spoken NPC dialogue (Dark fantasy; src/audio/voice.js)
 const voice = DARK_UI ? createVoices({ snd }) : null;
-// sound-effects and music volume, each on its own, in the Help line (H); remembered in this browser
-{
-  const help = ui.settingsEl || document.querySelector('.help'); // Dark fantasy: in the Esc menu's Settings
-  if (help && !help.querySelector('.snd-ctl')) {
-    help.insertAdjacentHTML(
-      'beforeend',
-      `<span class="snd-ctl"><em>· Effects</em><input type="range" min="0" max="100" data-k="fx" value="${Math.round(
-        snd.vol.fx * 100,
-      )}"><em>Music</em><input type="range" min="0" max="100" data-k="music" value="${Math.round(
-        snd.vol.music * 100,
-      )}">${
-        voice
-          ? `<em><label class="vo-on"><input type="checkbox" data-voices ${
-              voice.on ? 'checked' : ''
-            }> Voices</label></em><input type="range" min="0" max="100" data-k="voice" value="${Math.round(
-              snd.vol.voice * 100,
-            )}">`
-          : ''
-      }</span>`,
-    );
-    help.querySelectorAll('.snd-ctl input[type=range]').forEach(element =>
-      element.addEventListener('input', () => {
-        snd.unlock();
-        if (element.dataset.k === 'voice') voice?.setVolume(element.value / 100);
-        else snd.setVolume(element.dataset.k, element.value / 100);
-      }),
-    );
-    help
-      .querySelector('.snd-ctl input[data-voices]')
-      ?.addEventListener('change', event => voice?.setOn(event.target.checked));
-  }
-}
-
+// (Dark fantasy: in the Esc menu's Settings)
+addSoundSettings(ui.settingsEl || document.querySelector('.help'), snd, voice);
 ui.settingsEl?.append(createKeySettings());
 
 // the Esc menu (Dark fantasy): Resume, Settings, Back to dashboard, Log out (src/ui/esc-menu.js)
@@ -531,26 +451,7 @@ const escMenu = DARK_UI
     })
   : null;
 
-const journal0 = createQuestJournal({
-  player: () => meQ(),
-  potionIcon: icon,
-  onShowMap: () => worldMap.open(),
-  tracked: getTracked,
-  onTrack: setTracked,
-});
-
-// opening it counts for the tutorial
-const journal = {
-  ...journal0,
-  open: id => {
-    journal0.open(id);
-    reportControlUsed('journal');
-  },
-  toggle: () => {
-    journal0.toggle();
-    if (journal0.isOpen()) reportControlUsed('journal');
-  },
-};
+const journal = createJournalWindow(game);
 
 // ------------------------------------------------------------------ network
 let net = null;
@@ -563,170 +464,12 @@ initDayClock();
 const { mmc, drawMinimap, promptEl } = createMinimap(game); // src/ui/minimap.js
 
 initBrazierPrompt(game, promptEl);
-
-let questGoals = [];
-let shieldHintAt = 0;
-let riftHint = false;
 initWhiteout(game);
-
-// the guide in the world: a pillar of light where you have to go (places to reach, the end of an escort);
-// the way there is shown on the minimap and the world map
-const guide = (() => {
-  const pillar = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.9, 1.3, 30, 24, 1, true),
-    new THREE.MeshBasicMaterial({
-      color: 0xffc850,
-      transparent: true,
-      opacity: 0.22,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-  );
-  pillar.visible = false;
-  world.town.add(pillar);
-  return { pillar };
-})();
-
-function updateGuide() {
-  const entity = ents.get(myId);
-  let best = null;
-  if (entity && myZone === 'town' && me?.hp > 0) {
-    for (const questGoal of questGoals) {
-      if (best && questGoal.q !== best.T.q) break;
-      const d =
-        Math.hypot(questGoal.x - entity.x, questGoal.z - entity.z) -
-        (questGoal.kind === 'hunt' ? questGoal.r * 0.7 : questGoal.r);
-      if (!best || d < best.d) best = { T: questGoal, d };
-    }
-  }
-  guide.pillar.visible = !!best && (best.T.kind === 'reach' || best.T.kind === 'escort');
-  if (guide.pillar.visible) {
-    guide.pillar.position.set(best.T.x, 15, best.T.z);
-    guide.pillar.material.opacity = 0.16 + 0.08 * Math.sin(time * 2.5);
-  }
-}
-
-// ------------------------------------------------------------------ world map (M): src/ui/world-map.js
-const worldMap = createWorldMap({
-  glacierState: () => world.glacierObj,
-  zone: () => myZone,
-  me: () => me && { x: me.x, z: me.z, rot: ents.get(myId)?.rot || 0 },
-  myId: () => myId,
-  ents: function* () {
-    for (const entity of ents.values()) {
-      yield {
-        zone: entity.zone,
-        id: entity.d.id,
-        k: entity.d.k,
-        hp: entity.d.hp,
-        x: entity.x,
-        z: entity.z,
-        n: entity.d.n,
-        elite: !!ENEMY[entity.d.k]?.elite,
-      };
-    }
-  },
-  questPlayer: () => meQ(),
-  zoneTitle: z => THEME.zones?.[z] || ZONES[z].name,
-  portals: getOpenPortals,
-  onTravel: (x, z) => {
-    if (!me || me.hp <= 0) return;
-    net.send({ t: 'move', x, z });
-    fx.clickAt(x, z, 0xffd27a);
-  },
-  onPing: pingSpot, // Alt-click on the map
-  party: () => new Set((getParty()?.members || []).map(member => member.id).filter(Boolean)),
-  pings: () => pings,
-});
-
-{
-  // opening it counts for the tutorial
-  const open = worldMap.open;
-  const toggle = worldMap.toggle;
-  worldMap.open = () => {
-    open();
-    reportControlUsed('map');
-  };
-  worldMap.toggle = () => {
-    toggle();
-    if (worldMap.isOpen()) reportControlUsed('map');
-  };
-}
-
-mmc.style.pointerEvents = 'auto';
-mmc.style.cursor = 'pointer';
-mmc.title = 'Open the map (M)';
-mmc.addEventListener('click', () => worldMap.open());
+initQuestGoals(game);
+initStatusDisplay(game);
+const worldMap = createMapWindow(game);
+addMenuButtons(game, mmc);
 addEventListener('rh-whisper', event => chatUI.openTo(event.detail)); // Message on a friend in the Social window
-
-// the quest journal (J): opens from the key, the quest tracker under the minimap, or the Quests button on the HUD
-{
-  const tr = $('quest');
-  tr.style.pointerEvents = 'auto';
-  tr.style.cursor = 'pointer';
-  tr.title = 'Open the quest journal (J)';
-  tr.addEventListener('click', () => journal.open());
-  const side = document.querySelector('.hb-side');
-  const menu = side || document.querySelector('.gmenu');
-  if (menu) {
-    const before = menu.querySelector('.pvp') || menu.querySelector('.tp');
-    for (const [label, key, image, action] of [
-      ['Quests', 'J', 'quests.webp', () => journal.toggle()],
-      ['Map', 'M', 'map.svg', () => worldMap.toggle()],
-    ]) {
-      const button = document.createElement('button');
-      button.className = side ? 'hbm' : 'gmb';
-      button.title = `${label} (${key})`;
-      button.setAttribute('aria-keyshortcuts', key);
-      const icon = side ? `<img class="hic" src="/img/hud/${image}" alt="" draggable="false">` : '';
-      button.innerHTML = `${icon}<span>${label}</span><kbd>${key}</kbd>`;
-      button.onclick = action;
-      menu.insertBefore(button, before);
-    }
-  }
-}
-
-// ------------------------------------------------------------------ HUD
-function updateHud() {
-  if (!me) return;
-  $('hpfill').style.height = (Math.max(0, me.hp / me.mhp) * 100).toFixed(1) + '%';
-  $('hptxt').textContent = `${Math.max(0, me.hp)} / ${me.mhp}`;
-  // (mmp 0: Blood Magic)
-  const mmp = me.mmp || 100;
-  const mp = me.mmp === 0 ? 0 : me.mp ?? mmp;
-  $('mpfill').style.height = (Math.max(0, mp / mmp) * 100).toFixed(1) + '%';
-  $('mptxt').textContent = `${mp} / ${mmp}`;
-  $('lvl').textContent = me.lv;
-  const need = me.xpn || me.lv * 100;
-  $('xpfill').style.width = (me.xp / need) * 100 + '%';
-  $('xptxt').textContent = `${me.xp} / ${need} xp`;
-  ui.tickBar();
-  ui.setVitals({
-    hp: me.hp,
-    maxHp: me.mhp,
-    mp,
-    maxMp: mmp,
-    level: me.lv,
-    xp: me.xp,
-    xpNeeded: need,
-    hpRestoring: ui.state.me?.hpp || 0,
-    mpRestoring: ui.state.me?.mpp || 0,
-  });
-  const t = targetView();
-  if (t && t.d.hp <= 0) setTarget(null);
-  ui.setTarget(t && t.d.hp > 0 ? { name: dname(t.d), lv: t.d.lv, hp: t.d.hp, mhp: t.d.mhp } : null);
-  $('targetbox').innerHTML = t ? `${esc(dname(t.d))} · level ${t.d.lv}<br>${t.d.hp} / ${t.d.mhp}` : '';
-  $('death').style.display = me.hp <= 0 ? 'flex' : 'none';
-  $('deathT').textContent = Math.max(0, Math.ceil(me.dt));
-  $('online').textContent = onlineLabel();
-  updateSocialBars();
-  tickPings(myZone); // map pings fading (nothing while there are none)
-  // walked away from Hesper Vane: the board closes
-  if (ui.state.mk && (!me || myZone !== 'market' || Math.hypot(me.x - 268, me.z + 2.75) > 5.5)) {
-    ui.closeMarket();
-  }
-}
 
 // ------------------------------------------------------------------ main loop
 const clock = new THREE.Clock();
@@ -914,7 +657,11 @@ function frame(now = performance.now()) {
     lootView.mesh.rotation.y += dt * 0.6;
   }
   updateLeaps();
-  updateHud();
+  if (me) {
+    updateStatusDisplay();
+    updateSocialBars();
+    tickPings(myZone);
+  }
   mapT -= dt;
   if (mapT <= 0) {
     mapT = 0.08;
@@ -922,7 +669,7 @@ function frame(now = performance.now()) {
     if (worldMap.isOpen()) worldMap.draw();
     updateBrazierPrompt();
   }
-  updateGuide();
+  updateQuestPillar(time);
   if (myZone === 'glacier') world.glacierObj?.tick(dt, time, camera);
   updateCreatureMissiles(dt);
   drawPicture(time);

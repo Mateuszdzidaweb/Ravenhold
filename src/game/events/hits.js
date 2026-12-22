@@ -9,6 +9,8 @@ const CRIT_HOLD = 0.05; // seconds an enemy holds still when you crit it
 const ARROW_GAP = 0.2; // seconds between two arrows sticking in the same body
 
 let nextImpactAt = 0;
+let nextShieldHintAt = 0; // seconds, on game.time
+let hasExplainedRift = false;
 
 export const hitEvents = { hit };
 
@@ -54,15 +56,15 @@ function playHitSounds({ event, entity, isMine, isYours }) {
 function explainProtection(entity) {
   if (entity.d.ms) hintShield('Shielded: break her crystal pillars first');
   if (entity.d.ia) hintShield('Ice armour: lead him past a burning brazier');
-  if (entity.c.rift && !game.riftHint) {
-    game.riftHint = true;
+  if (entity.c.rift && !hasExplainedRift) {
+    hasExplainedRift = true;
     game.notice('Rift Stone: creatures pour out as it cracks — break it for its treasure');
   }
 }
 
 function hintShield(text) {
-  if (game.shieldHintAt > game.time) return;
-  game.shieldHintAt = game.time + HINT_GAP;
+  if (nextShieldHintAt > game.time) return;
+  nextShieldHintAt = game.time + HINT_GAP;
   game.notice(text);
 }
 
