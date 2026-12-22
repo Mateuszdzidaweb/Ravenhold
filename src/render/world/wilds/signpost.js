@@ -24,10 +24,8 @@ function addArm({ batch, materials, nameBoards }, name, placement) {
   const point = boxGeo(0.155, 0.155, 0.05, plankTile).rotateZ(Math.PI / 4);
   addPart(plank, boxGeo(ARM_LENGTH, 0.22, 0.05, plankTile), { at: [ARM_MIDDLE, 0, 0] });
   addPart(plank, point, { at: [1.3, 0, 0] });
-  for (const isBack of [false, true]) {
-    const face = NAME_FACE.clone();
-    nameBoards.layOnBoard(face, name, isBack);
-    const side = isBack ? -1 : 1;
-    addPart(nameBoards.material, face, { at: [ARM_MIDDLE, 0, side * 0.027], turn: [0, isBack ? Math.PI : 0, 0] });
-  }
+  const face = NAME_FACE.clone();
+  nameBoards.layOnBoard(face, name);
+  addPart(nameBoards.material, face, { at: [ARM_MIDDLE, 0, 0.027] });
+  addPart(nameBoards.material, face, { at: [ARM_MIDDLE, 0, -0.027], turn: [0, Math.PI, 0] });
 }

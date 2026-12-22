@@ -29,14 +29,14 @@ export function createNameBoards() {
   return {
     material: new THREE.MeshStandardMaterial({ map: texture, roughness: 0.95 }),
     // Moves a plane's UVs, 0 to 1 across it, onto the name's board.
-    layOnBoard(plane, name, isMirrored) {
+    layOnBoard(plane, name) {
       const slot = findSlot(name);
       const column = slot % COLUMNS;
       const row = Math.floor(slot / COLUMNS);
       const uv = plane.attributes.uv;
       for (let index = 0; index < uv.count; index++) {
-        const u = isMirrored ? 1 - uv.getX(index) : uv.getX(index);
-        uv.setXY(index, (column + u) / COLUMNS, 1 - (row + 1 - uv.getY(index)) / ROWS);
+        const u = (column + uv.getX(index)) / COLUMNS;
+        uv.setXY(index, u, 1 - (row + 1 - uv.getY(index)) / ROWS);
       }
     },
   };
