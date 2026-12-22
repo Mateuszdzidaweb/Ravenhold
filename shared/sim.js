@@ -3,7 +3,7 @@
 // Split so that separate pieces of work touch separate files. This file keeps the core: setting up, input
 // from a client (handle), walking, the tick, snapshots. The rest is in shared/sim/: common.js (constants: ENEMY, boss
 // tunings...), creatures.js (chests, creatures, test commands, town portal), dungeons.js, players.js (joining, saving,
-// stash), items.js (bag, vendors, forge, stones, potions), combat.js (skills, damage), combat/ (the parts of combat with
+// stash), items.js (bag, vendors, forge, stones, potions), combat.js (using skills), combat/ (the parts of combat with
 // a file of their own) and quests.js. Their methods are copied onto Sim.prototype below, so `this.damage(...)` and the
 // rest work everywhere as before.
 import { CHEST_RULES } from './chests.js';
@@ -51,8 +51,12 @@ import { DungeonsPart } from './sim/dungeons.js';
 import { PlayersPart } from './sim/players.js';
 import { ItemsPart } from './sim/items.js';
 import { CombatPart } from './sim/combat.js';
+import { DamagePart } from './sim/combat/damage.js';
+import { DefencePart } from './sim/combat/defence.js';
 import { GroundPulsesPart } from './sim/combat/ground-pulses.js';
 import { GroundSkillsPart } from './sim/combat/ground-skills.js';
+import { HitPowerPart } from './sim/combat/hit-power.js';
+import { KillsPart } from './sim/combat/kills.js';
 import { OnDeathPart } from './sim/combat/on-death.js';
 import { OnHitPart } from './sim/combat/on-hit.js';
 import { StatusPart } from './sim/combat/statuses.js';
@@ -526,7 +530,7 @@ export class Sim {
             }
             // a Sunder gem
             if (h.sunder) this.sunder(t, h.sunder);
-            // the skill's Strike gems; Bedrock Roar's aftershock (combat.js)
+            // the skill's Strike gems; Bedrock Roar's aftershock (combat/strikes.js)
             if (h.prime && entity.kind === 'player') {
               this.strikeGems(entity, t, h);
               this.quakeEcho(entity, t, h);
@@ -1538,9 +1542,13 @@ for (const P of [
   ItemsPart,
   CombatPart,
   TargetsPart,
+  DamagePart,
+  DefencePart,
+  HitPowerPart,
   OnHitPart,
   StrikesPart,
   OnDeathPart,
+  KillsPart,
   GroundSkillsPart,
   GroundPulsesPart,
   StatusPart,
