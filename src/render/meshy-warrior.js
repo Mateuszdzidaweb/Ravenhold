@@ -6,6 +6,7 @@
 // [clip, from s, to s] (the clips are long; each move plays a trimmed piece, rescaled to the game's timing)
 import * as THREE from 'three';
 import { WARRIOR_TIER_MODELS } from '../../shared/gear-models.js';
+import { BACK_DEPTH, createBackCarry } from './back-carry.js';
 import { createForgeGlints } from './forge-glints.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MODELS, gltfLoader } from './models.js';
@@ -353,6 +354,8 @@ export function makeMeshyWarrior(lookId) {
   const FACE = headBone
     ? new THREE.Vector3(0, 0, 1).applyQuaternion(headBone.getWorldQuaternion(new THREE.Quaternion()).invert())
     : null;
+  // moves that leave the sword and shield on his back
+  const KEEPS_STOWED = new Set(['roll', 'drink']);
   const NO_LOOK = new Set(['whirl', 'spin', 'roll', 'fidget', 'drink', 'pickup', 'cheer', 'talk']);
   const blob = new THREE.Mesh(
     new THREE.PlaneGeometry(1.05, 1.05),
@@ -391,6 +394,7 @@ export function makeMeshyWarrior(lookId) {
   };
   const mainG = holder(rHand, 'main');
   const offG = holder(lHand, 'off');
+  const carry = createBackCarry(holder(bone('Spine'), 'back'), bone);
 
   const mixer = new THREE.AnimationMixer(body);
   const act = clip => (clip ? mixer.clipAction(clip) : null);
@@ -584,6 +588,7 @@ export function makeMeshyWarrior(lookId) {
     seq.kind = kind;
     startSeg();
     if (!ambient) state.combat = 4;
+    if (!ambient && !KEEPS_STOWED.has(kind)) carry.draw();
     idleT = 0;
     return true;
   }
@@ -618,6 +623,7 @@ export function makeMeshyWarrior(lookId) {
 
   // ---- weapons and the shield
   let held = null;
+  let shieldGroup = null;
   // the swing trail (swing-trail.js): drawn between the weapon's trail marks through the striking part of a blow
   const marks = { base: null, tip: null };
   const trail = makeSwingTrail();
@@ -634,15 +640,14 @@ export function makeMeshyWarrior(lookId) {
   // the trail's colour for the rest (swing-trail.js; Fury's blows red-hot, Bulwark's cuts cold steel)
   const STYLE = { cleave: 'fury', execute: 'fury', whirl: 'fury', riposte: 'steel' };
   function buildWeapon(kind, shield, wq, sq, wl) {
-    for (const g of [mainG, offG]) {
-      for (const child of [...g.children]) {
-        g.remove(child);
-        child.traverse?.(part => {
-          if (!part.userData.shared) part.geometry?.dispose();
-        });
-      }
+    for (const item of [held?.g, shieldGroup]) {
+      item?.removeFromParent();
+      item?.traverse(part => {
+        if (!part.userData.shared) part.geometry?.dispose();
+      });
     }
     held = null;
+    shieldGroup = null;
     marks.base = marks.tip = null;
     const object =
       kind && kind !== 'bow' && kind !== 'crossbow' ? itemModel(kind, variantOfCode(wq), tierOfCode(wq)) : null;
@@ -676,6 +681,7 @@ export function makeMeshyWarrior(lookId) {
         part.userData.shared = true;
       });
       const group = new THREE.Group();
+      shieldGroup = group;
       offG.add(group);
       group.add(sm);
       if (P.hands.LeftHand) {
@@ -687,6 +693,7 @@ export function makeMeshyWarrior(lookId) {
         group.rotation.set(0, -PI / 2, 0);
       }
     }
+    carry.setItems(held?.g || null, shieldGroup);
     api.weapon = kind;
     api.shield = !!shield;
     api.wq = wq;
@@ -794,10 +801,14 @@ export function makeMeshyWarrior(lookId) {
     stringPts() {
       return false;
     },
-    holdOut() {},
+    // the weapons always in hand (the character window's figure)
+    holdOut() {
+      carry.keepInHand();
+    },
     hurt() {
       hitT = 0.18;
       state.combat = 4;
+      carry.draw();
       if (!seq && !state.dead) {
         upperOnly = true;
         seq = [{ seg: 'hit', dur: 0.6 }];
@@ -892,9 +903,10 @@ export function makeMeshyWarrior(lookId) {
           gait = 'idle';
         }
         // in a fight he stands on guard, and walks on guard (#21 Walk Fight Forward)
-        const guard = state.combat > 0 && !TWO_HANDED.has(api.weapon);
+        const onGuard = state.combat > 0 && carry.inHand;
+        const guard = onGuard && !TWO_HANDED.has(api.weapon);
         fadeBase(
-          gait === 'idle' && state.combat > 0 && A.stance
+          gait === 'idle' && onGuard && A.stance
             ? 'stance'
             : gait === 'walk' && guard && A.fwalk
             ? 'fwalk'
@@ -1014,7 +1026,8 @@ export function makeMeshyWarrior(lookId) {
           object.quaternion.premultiply(qB);
         }
       }
-      if (held?.two && !state.dead) twoHandHold();
+      if (!state.dead) carry.update(dt, !!seq);
+      if (held?.two && carry.weaponInHand && !state.dead) twoHandHold();
       const slam = !!seq && SLAMS.has(seq.kind);
       const blowI = slam ? (seq.blowI ??= seq.findIndex(x => x.imp === 1)) : -1;
       const slamOn =
@@ -1057,7 +1070,7 @@ export function makeMeshyWarrior(lookId) {
       }
       if (!state.dead) api.townCast?.pose();
       if (headBone) headBone.scale.setScalar(HEAD_SCALE);
-      glints.update(dt, state.dead, held?.g, offG.children[0]);
+      glints.update(dt, state.dead, held?.g, shieldGroup);
     },
   };
   const fit = fitArmourJoints(root, body);
@@ -1121,6 +1134,7 @@ export function makeMeshyWarrior(lookId) {
     const covered = Object.values(worn).flatMap(piece => (piece.objs.length && piece.covers) || []);
     coverU.value.fromArray(['arms', 'hips', 'hands', 'trousers'].map(part => +covered.includes(part)));
     headHidden.value = +covered.includes('head');
+    carry.setBackDepth(worn.body?.fromSet ? BACK_DEPTH.setArmour : BACK_DEPTH.ordinary);
   }
 
   const indexReady = warriorIndex().then(index => {
@@ -1138,6 +1152,17 @@ export function makeMeshyWarrior(lookId) {
   onItemModel(() => {
     if (api.modelled === false) buildWeapon(api.weapon, api.shield, api.wq, api.sq, api.wl);
   });
-  api.debug = { mixer, P, A, rHand, lHand, mainG, offG, held: () => held, play: (list, kind) => play(list, kind) };
+  api.debug = {
+    mixer,
+    P,
+    A,
+    rHand,
+    lHand,
+    mainG,
+    offG,
+    carry,
+    held: () => held,
+    play: (list, kind) => play(list, kind),
+  };
   return api;
 }
