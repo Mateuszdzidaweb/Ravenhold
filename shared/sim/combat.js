@@ -25,15 +25,11 @@ import { canBePulled, pullTowards } from './combat/pull.js';
 import { PARTY } from './party.js';
 import { CONCUSSION, AFTERSHOCK, CHARGE_W } from '../gems.js'; // the warrior's gems
 import {
-  CHAIN,
-  CHARGE,
-  CHARGE_IMB,
   ECHO_DELAY,
   FRENZY,
   LOW_LIFE,
   NO_GEMS,
   PIERCE_W,
-  POTENCY,
   RAIN,
   SALVO,
   TEMPO,
@@ -41,26 +37,15 @@ import {
   SHOWER,
   COMET,
   VORTEX,
-  SHATTER,
-  WILDFIRE,
-  OVERLOAD,
   CLUSTER,
   MINEFIELD,
-  FUSE,
   BALLISTA,
   DOWNPOUR,
 } from '../gems.js';
-import { QUAKE_ECHO } from '../skills.js';
-
-// seconds frozen by gear's chance to Freeze on Hit (a frost skill's freeze is TALENT.chill.freeze, 2.5)
-const GEAR_FREEZE = 1.5;
-
 import {
-  ARROW_KINDS,
   BAR_KEYS,
   COLOSSUS,
   ELEM_K,
-  MARK_ARC,
   MATRON_SHIELD,
   NO_PROC,
   RESPAWN,
@@ -179,20 +164,6 @@ export class CombatPart {
     return !!(player.S?.leg?.ouroboros && player.buffs?.some(buff => buff.s === 'ouro'));
   }
 
-  nearestFoe(player, r) {
-    let best = null;
-    let nearestDistance = r;
-    for (const entity of this.ents.values()) {
-      if (!this.canHurt(player, entity) || (entity.kind !== 'player' && !entity.aggro)) continue;
-      const distance = dist(player, entity);
-      if (distance < nearestDistance) {
-        nearestDistance = distance;
-        best = entity;
-      }
-    }
-    return best;
-  }
-
   skillRange(player, s) {
     const skill = ACTIVE[s];
     if (aimOf(s) === 'ground' || skill.kind === 'charge') return skill.range;
@@ -286,22 +257,6 @@ export class CombatPart {
         });
       }
     }
-  }
-
-  hitTargets(player, cx, cz, radius, arcDir = null) {
-    const out = [];
-    for (const entity of this.ents.values()) {
-      if (!this.canHurt(player, entity)) continue;
-      const distance = Math.hypot(entity.x - cx, entity.z - cz);
-      if (distance > radius) continue;
-      if (arcDir != null) {
-        const angle = Math.atan2(entity.x - player.x, entity.z - player.z);
-        let da = Math.abs(((angle - arcDir + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-        if (da > 1.2 && distance > 1.0) continue;
-      }
-      out.push(entity);
-    }
-    return out;
   }
 
   // o.free: an Echo gem's recast (no mana, no cooldown, not counted, no echo of its own)
@@ -1108,26 +1063,9 @@ export class CombatPart {
     }
   }
 
-  // Earthbreaker: the Stoneblood mastery's larger slams; Bedrock Roar's aftershock, once for each cast of an
-  // Earthbreaker skill, where its first hit landed (sim.js calls this with each prime hit), p.S.quakeEcho % of the hit,
-  // QUAKE_ECHO.delay s later
+  // Earthbreaker: the Stoneblood mastery's larger slams.
   quakeK(player) {
     return 1 + (player.S?.quakeArea || 0) / 100;
-  }
-
-  quakeEcho(player, t, h) {
-    if (!player.S?.quakeEcho || ACTIVE[h.src]?.el !== 'quake' || player.echoCast === h.cast) return;
-    player.echoCast = h.cast;
-    (player.delayed ||= []).push({
-      t: QUAKE_ECHO.delay,
-      x: t.x,
-      z: t.z,
-      r: QUAKE_ECHO.r,
-      mult: ((h.mult || 1) * player.S.quakeEcho) / 100,
-      src: h.src,
-      prime: 0,
-      fx: 'echo',
-    });
   }
 
   pierceLine(player, t, len, width, mult, s, t0 = 0, from = player, rest = 1) {
@@ -1157,100 +1095,6 @@ export class CombatPart {
       }
     }
     return ht;
-  }
-
-  // a skill's direct hit landed (sim.js: the hits fire marked prime, and a ground wave's first): its Strike gems
-  // (shared/gems.js). Chain: the cast's first hit leaps on to the nearest enemies, each leap weaker, drawn as a bolt
-  // (lightning) or a streak in the element's colour (the 'arc' event); Charge: once a cast, a charge planted on the
-  // enemy bursts a moment later in the skill's element (a delayed ground hit: it freezes for frost, else a status,
-  // CHARGE_IMB); Blast: every hit bursts on the enemies round it. None trigger from another gem's hits.
-  strikeGems(player, target, h) {
-    const G = player.G?.[h.src];
-    if (!G || !(G.chain || G.charge || G.blast || G.fuse)) return;
-    const el = ACTIVE[h.src]?.el || null;
-    // a Fuse gem (shared/gems.js): a fuse planted, the clock restarted (tickStatus bursts them: fuseBurst)
-    if (G.fuse && target.hp > 0) {
-      const F = ((target.fx ||= {}).fuse ||= { n: 0, dmg: 0, by: player.id, src: h.src });
-      if (F.n < FUSE.max) {
-        F.n++;
-        F.dmg += h.dmg * G.fuse;
-      }
-      F.t = FUSE.delay;
-      F.by = player.id;
-      F.src = h.src;
-      this.events.push({ e: 'fx', id: target.id, k: 'fuse', n: F.n, el: ACTIVE[h.src]?.el || null });
-    }
-    if (G.chain && player.chainCast !== h.cast) {
-      player.chainCast = h.cast;
-      const hit = new Set([target.id]);
-      let from = target;
-      let chainShare = G.chainShare;
-      for (let index = 0; index < G.chain; index++) {
-        let best = null;
-        let reach = CHAIN.reach;
-        for (const entity of this.ents.values()) {
-          if (!hit.has(entity.id) && entity.zone === target.zone && this.canHurt(player, entity)) {
-            const distance = dist(entity, from);
-            if (distance < reach) {
-              reach = distance;
-              best = entity;
-            }
-          }
-        }
-        if (!best) break;
-        hit.add(best.id);
-        player.hitQ.push({
-          t: 0.08 * (index + 1),
-          tid: best.id,
-          ...this.rollHit(player, h.mult * chainShare),
-          any: true,
-          src: h.src,
-          arc: from.id,
-          bolt: el === 'lightning' ? 1 : 0,
-          el: el || 'plain',
-        }); // el: the client's streak colour ('plain': no element)
-        from = best;
-        chainShare *= G.chainShare;
-      }
-    }
-    // (src: the skill's, so its own statuses come with the burst too)
-    if (G.charge && player.chargeCast !== h.cast && Math.random() * 100 < G.charge) {
-      player.chargeCast = h.cast;
-      (player.delayed ||= []).push({
-        t: CHARGE.delay,
-        x: target.x,
-        z: target.z,
-        r: CHARGE.r,
-        mult: h.mult * CHARGE.share,
-        src: h.src,
-        frz: el === 'frost' ? CHARGE.frz : 0,
-        imb: CHARGE_IMB[el] || null,
-      });
-      this.events.push({
-        e: 'charge',
-        id: player.id,
-        x: +target.x.toFixed(2),
-        z: +target.z.toFixed(2),
-        r: CHARGE.r,
-        d: CHARGE.delay,
-        el,
-      });
-    }
-    if (G.blast) {
-      for (const o of this.hitTargets(player, target.x, target.z, G.blastR)) {
-        if (o !== target && o.zone === target.zone) {
-          this.damage(o, h.dmg * G.blast, player, false, h.src);
-        }
-      }
-      this.events.push({
-        e: 'blast',
-        id: player.id,
-        x: +target.x.toFixed(2),
-        z: +target.z.toFixed(2),
-        el,
-        r: G.blastR,
-      });
-    }
   }
 
   // an Echo gem's queued recasts (fire pushed them): the same skill at the same target or spot, for free
@@ -1722,360 +1566,6 @@ export class CombatPart {
     }
   }
 
-  // ------------------------------------------------------------ archer skill tree: element effects and statuses
-  // Every hit an archer lands can carry element effects ("imbues"): from the skill that fired it,
-  // from buffs (Kindle, Storm Focus, Envenom, Stormcaller), and from mastered elements. `raw` is the
-  // hit before armour (a chain meets the next enemy's armour afresh); `dealt` is after it (burns and
-  // poison work from that).
-  procs(player, target, raw, dealt, src, crit) {
-    const skill = ACTIVE[src];
-    const L = player.S.leg;
-    if (crit && L?.runebound_helmet && player.hp > 0 && player.mp < player.maxMp && !(player.runeManaAt > this.time)) {
-      player.mp = Math.min(player.maxMp, player.mp + RUNES.mana);
-      player.runeManaAt = this.time + RUNES.manaCooldown;
-    }
-    if (crit && L?.thorn_helm && player.hp > 0 && !(player.thornHealAt > this.time)) {
-      player.hp = Math.min(player.maxHp, player.hp + (player.maxHp * THORN.heal) / 100);
-      player.thornHealAt = this.time + THORN.healCooldown;
-    }
-    // every 4th arrow
-    if (
-      L?.emberheart &&
-      player.S.ranged &&
-      (src === 'atk' || ARROW_KINDS.has(skill?.kind)) &&
-      ++player.emberN % 4 === 0
-    ) {
-      this.fireburst(player, target, raw);
-    }
-    if (L?.sorrowmaker && crit) {
-      // a critical hit calls lightning down
-      this.events.push({ e: 'strike', x: +target.x.toFixed(2), z: +target.z.toFixed(2) });
-      for (const o of this.hitTargets(player, target.x, target.z, 2.5)) {
-        if (o.zone === target.zone) this.damage(o, raw * 0.6, player, false, 'thunder');
-      }
-    }
-    // The Matron's Prism
-    if (L?.prism && crit && player.hp > 0) {
-      player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.02);
-    }
-    // Glacierbreaker
-    if (L?.glacierbreaker && target.hp > 0 && target.fx?.chill && !(target.fx.frz > 0) && Math.random() < 0.2) {
-      this.freeze(target, 1, player);
-    }
-    // (a Lingering gem: its statuses last longer; src: a burn remembers the skill that lit it)
-    const GM = player.G?.[src];
-    if (skill?.imbue) this.imbue(player, target, raw, dealt, skill.imbue, GM?.status || 1, src);
-    // a Potency gem: the skill's own status, stronger (shared/gems.js)
-    if (GM?.potency && skill?.el && POTENCY[skill.el]) {
-      this.imbue(player, target, raw, dealt, POTENCY[skill.el](GM.potency), GM?.status || 1, src);
-    }
-    for (const buff of player.buffs) {
-      if (buff.imb) this.imbue(player, target, raw, dealt, buff.imb, 1, src);
-    }
-    // (the warrior's masteries are stats, not imbues)
-    for (const el of player.mastery) {
-      if (MASTERY[el]?.imbue) this.imbue(player, target, raw, dealt, MASTERY[el].imbue, 1, src);
-    }
-    if (GM?.overload) {
-      // (to: the client's bolts leap to them)
-      // an Overload gem (shared/gems.js): the hit Shocks; at OVERLOAD.at stacks the enemy discharges on everything
-      // round it, the stacks spent
-      this.imbue(player, target, raw, dealt, OVERLOAD.imb, GM.status || 1, src);
-      if ((target.fx?.shock?.n || 0) >= OVERLOAD.at) {
-        target.fx.shock = null;
-        const to = [];
-        for (const o of this.hitTargets(player, target.x, target.z, OVERLOAD.r)) {
-          if (o.zone === target.zone) {
-            this.damage(o, raw * GM.overload, player, false, 'overload');
-            if (o !== target) to.push(o.id);
-          }
-        }
-        this.events.push({
-          e: 'react',
-          k: 'overload',
-          id: player.id,
-          x: +target.x.toFixed(2),
-          z: +target.z.toFixed(2),
-          r: OVERLOAD.r,
-          to: to.slice(0, 8),
-        });
-      }
-    }
-    // anyone's hits on a marked enemy may arc
-    if (target.fx?.mark > 0 && src !== 'mark') this.imbue(player, target, raw, dealt, MARK_ARC);
-    const stats = player.S;
-    if (target.hp > 0 && (stats.frzOnHit || stats.ignOnHit || stats.psnOnHit || stats.shockOnHit || stats.stunOnHit)) {
-      this.gearProcs(player, target, dealt, src);
-    }
-  }
-
-  // gear's status chances (the affixes frzOnHit, ignOnHit, psnOnHit, shockOnHit in shared/items.js): on any hit,
-  // whatever its element, the same statuses the skills give (a freeze GEAR_FREEZE s long, stun's and freeze's caps and
-  // immunities as ever)
-  gearProcs(player, t, dealt, src) {
-    const stats = player.S;
-    const roll = c => c > 0 && Math.random() * 100 < c;
-    if (roll(stats.ignOnHit)) {
-      this.ignite(t, player, dealt * TALENT.ignite.share, TALENT.ignite.dur, src);
-    }
-    if (roll(stats.psnOnHit) && t.hp > 0) {
-      this.poison(t, player, dealt * TALENT.poison.share, TALENT.poison.dur);
-    }
-    if (roll(stats.frzOnHit) && t.hp > 0) this.freeze(t, GEAR_FREEZE, player);
-    if (roll(stats.shockOnHit) && t.hp > 0) this.shock(t, player, 1);
-    // Concussive Blows (passive tree): a short stun, a short immunity after
-    if (roll(stats.stunOnHit) && t.hp > 0) this.stun(t, 0.5, player, false, 1.5);
-  }
-
-  imbue(player, target, raw, dealt, im, k = 1, src = null) {
-    // k: how much longer the statuses last (a Lingering gem); src: the skill behind the hit (a burn remembers it, for a
-    // Wildfire gem)
-    const roll = c => Math.random() * 100 < c;
-    const alive = target.hp > 0;
-    if (im.ign && alive && roll(im.ign)) {
-      this.ignite(target, player, dealt * TALENT.ignite.share, TALENT.ignite.dur * k, src);
-      this.gasBurst(player, target);
-    }
-    if (im.psn && alive && roll(im.psnChance ?? 100)) {
-      for (let index = 0; index < im.psn; index++) {
-        this.poison(target, player, dealt * TALENT.poison.share, TALENT.poison.dur * k);
-      }
-    }
-    if (im.chill && alive) {
-      if (target.fx?.chill && roll(im.frz || 0)) this.freeze(target, TALENT.chill.freeze * k, player);
-      if (roll(im.chill)) {
-        this.chill(target, im.slow || TALENT.chill.slow, TALENT.chill.dur * k, player);
-      }
-    }
-    if (im.freeze && alive) this.freeze(target, im.freeze * k, player);
-    // (a Potency gem on a frost skill)
-    if (im.frzChilled && alive && target.fx?.chill && roll(im.frzChilled)) {
-      this.freeze(target, TALENT.chill.freeze * k, player);
-    }
-    // (a Potency gem on a fire skill: the burn just lit, hotter)
-    if (im.hotter && alive && target.fx?.ign) target.fx.ign.dps *= 1 + im.hotter;
-    // (Contagion Shot; the infection spreads while it lives: tickStatus, infectSpread)
-    if (im.infect && alive) {
-      if (!target.fx?.infect) this.events.push({ e: 'fx', id: target.id, k: 'infect' });
-      (target.fx ||= {}).infect = { t: im.infect * k, by: player.id, acc: 0 };
-    }
-    if (im.pyre && alive) (target.fx ||= {}).pyre = { t: im.pyre * k, by: player.id };
-    // (shockChance: Lightning Arrow, Storm Rod, Ball Lightning, Stormcaller)
-    if (im.shock && alive && roll(im.shockChance ?? 100)) this.shock(target, player, im.shock, k);
-    // a chance to stun (the warrior's Bulwark skills)
-    if (im.stun && alive && roll(im.stunChance ?? 100)) {
-      this.stun(target, im.stun * k, player, false, TALENT.stun.chanceImm);
-    }
-    if (im.mark && alive) {
-      if (!(target.fx?.mark > 0)) {
-        this.events.push({ e: 'fx', id: target.id, k: 'mark', rank: player.skills?.mark || 1 });
-      }
-      (target.fx ||= {}).mark = im.mark * k;
-    }
-    if (im.chain && roll(im.chain)) {
-      let best = null;
-      let range = TALENT.chain.range;
-      for (const entity of this.ents.values()) {
-        if (entity !== target && entity.zone === target.zone && this.canHurt(player, entity)) {
-          const distance = dist(entity, target);
-          if (distance < range) {
-            range = distance;
-            best = entity;
-          }
-        }
-      }
-      if (best) {
-        this.events.push({ e: 'arc', id: target.id, to: best.id });
-        this.damage(best, raw * TALENT.chain.share, player, false, 'chain');
-        const hit = new Set([target.id, best.id]);
-        let from = best;
-        // gear: the arc jumps on to more enemies
-        for (let index = 0; index < (player.S.chains || 0); index++) {
-          let next = null;
-          let range = TALENT.chain.range;
-          for (const entity of this.ents.values()) {
-            if (!hit.has(entity.id) && entity.zone === target.zone && this.canHurt(player, entity)) {
-              const distance = dist(entity, from);
-              if (distance < range) {
-                range = distance;
-                next = entity;
-              }
-            }
-          }
-          if (!next) break;
-          hit.add(next.id);
-          this.events.push({ e: 'arc', id: from.id, to: next.id });
-          this.damage(next, raw * TALENT.chain.share, player, false, 'chain');
-          from = next;
-        }
-      }
-    }
-    if (im.strike) {
-      // Stormcaller: lightning from the sky on the target
-      const radius = 2.5;
-      this.events.push({
-        e: 'strike',
-        x: +target.x.toFixed(2),
-        z: +target.z.toFixed(2),
-        rank: player.skills?.storm || 1,
-        r: radius,
-      });
-      for (const enemy of this.hitTargets(player, target.x, target.z, radius)) {
-        if (enemy.zone === target.zone) this.damage(enemy, raw * im.strike, player, false, 'chain');
-      }
-    }
-  }
-
-  // the passive tree's playstyle nodes when you kill something
-  killPerks(player, target, src) {
-    const stats = player.S;
-    const roll = c => c > 0 && Math.random() * 100 < c;
-    // Bloodthirst
-    if (stats.killHeal && player.hp > 0) {
-      player.hp = Math.min(player.maxHp, player.hp + (player.maxHp * stats.killHeal) / 100);
-    }
-    if (roll(stats.burstCh) && !target.def.stone && !target.def.boss && src !== 'shrapnel') {
-      // Shrapnel: the body bursts (never a chain of bursts)
-      this.events.push({ e: 'boom', x: +target.x.toFixed(2), z: +target.z.toFixed(2), el: 'burst' });
-      for (const o of this.hitTargets(player, target.x, target.z, 3)) {
-        if (o !== target && o.zone === target.zone) {
-          this.damage(o, target.maxHp * 0.25, player, false, 'shrapnel');
-        }
-      }
-    }
-    if (
-      roll(stats.ricoCh) &&
-      stats.ranged &&
-      (src === 'atk' || src === 'rico' || src === 'pierce' || ARROW_KINDS.has(ACTIVE[src]?.kind))
-    ) {
-      // Ricochet: the arrow flies on
-      let o = null;
-      let nearestDistance = 7;
-      for (const entity of this.ents.values()) {
-        if (entity !== target && entity.hp > 0 && entity.zone === target.zone && this.canHurt(player, entity)) {
-          const distance = dist(entity, target);
-          if (distance < nearestDistance) {
-            nearestDistance = distance;
-            o = entity;
-          }
-        }
-      }
-      if (o) {
-        player.hitQ.push({
-          t: 0.08 + nearestDistance / 32,
-          tid: o.id,
-          ...this.rollHit(player, 1),
-          any: true,
-          src: 'rico',
-        });
-      }
-    }
-  }
-
-  // ---- Legendary effects (items.js LEGENDARIES)
-  fireburst(player, t, raw) {
-    // Emberheart
-    this.events.push({ e: 'boom', x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: 'fire' });
-    for (const o of this.hitTargets(player, t.x, t.z, 2.5)) {
-      if (o.zone === t.zone) {
-        this.damage(o, raw * 0.6, player, false, 'fireburst');
-        if (o.hp > 0) this.ignite(o, player, raw * 0.6 * TALENT.ignite.share, TALENT.ignite.dur);
-      }
-    }
-  }
-
-  shatter(player, t) {
-    // The Black Tide: a chilled enemy dies and freezes those around it
-    this.events.push({ e: 'boom', x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: 'frost' });
-    const avg = (player.S.dmgMin + player.S.dmgMax) / 2;
-    for (const o of this.hitTargets(player, t.x, t.z, 3.5)) {
-      if (o !== t && o.zone === t.zone) {
-        this.damage(o, avg * 0.5, player, false, 'shatter');
-        if (o.hp > 0) this.freeze(o, 1.2, player);
-      }
-    }
-  }
-
-  // fire touching a Gas Arrow cloud makes it explode
-  gasBurst(player, t) {
-    for (let index = this.zones.length - 1; index >= 0; index--) {
-      const z = this.zones[index];
-      if (z.k !== 'gas' || !z.on || z.zone !== t.zone || Math.hypot(t.x - z.x, t.z - z.z) > z.r) {
-        continue;
-      }
-      const owner = this.ents.get(z.owner) || player;
-      this.zones.splice(index, 1);
-      this.events.push({ e: 'zoneend', zid: z.id }, { e: 'boom', x: +z.x.toFixed(2), z: +z.z.toFixed(2), el: 'gas' });
-      for (const o of this.hitTargets(owner, z.x, z.z, z.r)) {
-        if (o.zone === z.zone) {
-          const h = this.rollHit(owner, 2);
-          this.damage(o, h.dmg, owner, h.crit, 'chain');
-        }
-      }
-    }
-  }
-
-  // Phoenix Arrow's marked enemies explode; a Contagion Shot target spreads its poison
-  onDeathFx(target) {
-    const f = target.fx;
-    const near = (p, r) =>
-      this.hitTargets(p, target.x, target.z, r).filter(o => o !== target && o.zone === target.zone);
-    if (f.pyre) {
-      const entity = this.ents.get(f.pyre.by);
-      if (entity) {
-        this.events.push({ e: 'boom', x: +target.x.toFixed(2), z: +target.z.toFixed(2), el: 'fire' });
-        for (const o of near(entity, 3)) {
-          const h = this.rollHit(entity, 1);
-          this.damage(o, h.dmg, entity, h.crit, 'chain');
-        }
-      }
-    }
-    // a Fuse gem's fuses go off at once on a death
-    if (f.fuse) {
-      const fuse = f.fuse;
-      f.fuse = null;
-      this.fuseBurst(target, fuse);
-    }
-    if (f.infect && f.psn) {
-      const entity = this.ents.get(f.infect.by);
-      if (entity) {
-        this.events.push({ e: 'spread', id: target.id });
-        for (const o of near(entity, TALENT.infect.r)) {
-          for (const st of f.psn) {
-            this.poison(o, entity, st.dps * st.t, st.t);
-          }
-        }
-      }
-    }
-  }
-
-  // the reaction gems on a kill (shared/gems.js; f: the dead one's statuses): Shatter, a frozen enemy killed by the
-  // skill bursts into shards that chill everything within SHATTER.r m; Wildfire, an enemy that dies while burning from
-  // the skill (whatever killed it, the burn itself too: a burn remembers the skill that lit it) passes its burn on, as
-  // hot and for a full burn, to everything within G.wildfire m. The 'react' event draws them (events/reactions.js). Not
-  // from things (Rift Stones, pillars).
-  reactKill(player, target, src, f) {
-    if (!f || target.def?.still) return;
-    const near = r =>
-      this.hitTargets(player, target.x, target.z, r).filter(o => o !== target && o.zone === target.zone && o.hp > 0);
-    const at = { x: +target.x.toFixed(2), z: +target.z.toFixed(2) };
-    if (f.frz > 0 && player.G?.[src]?.shatter) {
-      for (const o of near(SHATTER.r)) {
-        this.chill(o, TALENT.chill.slow, TALENT.chill.dur, player);
-      }
-      this.events.push({ e: 'react', k: 'shatter', id: player.id, ...at, r: SHATTER.r });
-    }
-    const GW = f.ign?.src && player.G?.[f.ign.src];
-    if (GW?.wildfire) {
-      const to = [];
-      for (const o of near(GW.wildfire)) {
-        this.ignite(o, player, f.ign.dps * WILDFIRE.dur, WILDFIRE.dur, f.ign.src);
-        to.push(o.id);
-      }
-      this.events.push({ e: 'react', k: 'wildfire', id: player.id, ...at, r: GW.wildfire, to: to.slice(0, 8) });
-    }
-  }
-
   // a Return gem's flight back (shared/gems.js): from where the arrow ends (its target, or a piercing line's end) to
   // where it was loosed (the archer, or a Ballista gem's turret), striking everything within PIERCE_W m of the way for
   // mult of the hit, the nearer first (t0: when the arrow gets to the end). Its hits are not prime: no Strike gems, no
@@ -2104,53 +1594,6 @@ export class CombatPart {
         });
       }
     }
-  }
-
-  // a Fuse gem's fuses going off (F: the enemy's fuses: n, their damage, the archer, the skill): the damage on
-  // everything within FUSE.r m, as the skill's hits (its element, its statuses), drawn as a Blast in the element (the
-  // 'blast' event)
-  fuseBurst(t, F) {
-    const entity = this.ents.get(F.by);
-    if (!entity || entity.hp <= 0 || !F.n) return;
-    this.events.push({
-      e: 'blast',
-      id: entity.id,
-      tid: t.id,
-      x: +t.x.toFixed(2),
-      z: +t.z.toFixed(2),
-      el: ACTIVE[F.src]?.el || null,
-      r: FUSE.r,
-      n: F.n,
-    }); // (tid: the client's embers on it rush in)
-    for (const o of this.hitTargets(entity, t.x, t.z, FUSE.r)) {
-      if (o.zone === t.zone) this.damage(o, F.dmg, entity, false, F.src);
-    }
-  }
-
-  // Contagion Shot's infection while the enemy lives: every TALENT.infect.every s its strongest stack of poison jumps,
-  // as a fresh stack, to the nearest enemy within TALENT.infect.r m that isn't infected itself (tickStatus); the
-  // 'spread' event with `to` draws it (the spread on its death, onDeathFx, has no `to`)
-  infectSpread(t, f) {
-    const entity = this.ents.get(f.infect.by);
-    if (!entity || entity.hp <= 0) return;
-    let best = null;
-    let nearestDistance = TALENT.infect.r;
-    for (const o of this.ents.values()) {
-      if (o !== t && o.hp > 0 && o.zone === t.zone && !o.fx?.infect && this.canHurt(entity, o)) {
-        const distance = dist(o, t);
-        if (distance < nearestDistance) {
-          nearestDistance = distance;
-          best = o;
-        }
-      }
-    }
-    if (!best) return;
-    let st = f.psn[0];
-    for (const s of f.psn) {
-      if (s.dps * s.t > st.dps * st.t) st = s;
-    }
-    this.poison(best, entity, st.dps * TALENT.poison.dur, TALENT.poison.dur);
-    this.events.push({ e: 'spread', id: t.id, to: best.id });
   }
 
   // A Vortex gem's Frost Nova first drags everyone within `reach` metres to the archer. Returns who the nova then hits:

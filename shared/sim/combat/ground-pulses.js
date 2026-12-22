@@ -2,7 +2,7 @@
 // the Sim (shared/sim.js copies these methods onto it, so `this` is the Sim).
 import { SNARE, TETHER } from '../../gems.js';
 import { TALENT } from '../../skills.js';
-import { spotOf } from './ground-skills.js';
+import { dist, spotOf } from '../common.js';
 import { canBePulled, pullTowards } from './pull.js';
 
 const LINE_END = 0.2; // metres past either rod the lightning line still strikes
@@ -19,7 +19,7 @@ const PULSES = {
 
 export class GroundPulsesPart {
   zonePulse(player, zone) {
-    const inside = this.hitTargets(player, zone.x, zone.z, zone.r).filter(creature => creature.zone === zone.zone);
+    const inside = this.targetsAround(player, zone, zone.r);
     const pulse = PULSES[zone.k] || 'hurtInside';
     this[pulse](player, zone, inside);
   }
@@ -67,7 +67,7 @@ export class GroundPulsesPart {
   }
 
   zapFromOrb(player, orb, inside) {
-    const byDistance = inside.sort((a, b) => distanceTo(orb, a) - distanceTo(orb, b));
+    const byDistance = inside.sort((a, b) => dist(orb, a) - dist(orb, b));
     for (const creature of byDistance.slice(0, orb.zaps)) {
       this.events.push({ e: 'arc', ...spotOf(orb), to: creature.id });
       this.hitFromZone(player, orb, creature);
@@ -113,7 +113,7 @@ export class GroundPulsesPart {
     const own = this.zones.indexOf(rod);
     return this.zones.find((other, index) => {
       if (index >= own || other.k !== 'rod' || other.owner !== player.id) return false;
-      return other.on && other.zone === rod.zone && distanceTo(rod, other) <= TETHER.reach;
+      return other.on && other.zone === rod.zone && dist(rod, other) <= TETHER.reach;
     });
   }
 
@@ -123,7 +123,7 @@ export class GroundPulsesPart {
     // (missing before it first springs, null once it has re-armed)
     const isSprung = trap.springAt != null;
     if (!isSprung) {
-      if (!inside.some(creature => distanceTo(trap, creature) < trap.Z.trigger)) return;
+      if (!inside.some(creature => dist(trap, creature) < trap.Z.trigger)) return;
       this.springTrap(player, trap);
     }
     if (trap.age >= trap.springAt) this.blastTrap(player, trap, inside);
@@ -142,7 +142,7 @@ export class GroundPulsesPart {
     const grid = this.grids[trap.zone];
     for (const creature of this.hitTargets(player, trap.x, trap.z, reach)) {
       if (!canBePulled(creature) || creature.zone !== trap.zone) continue;
-      if (distanceTo(trap, creature) <= SNARE.at) continue;
+      if (dist(trap, creature) <= SNARE.at) continue;
       pullTowards(grid, creature, trap, SNARE.at, SNARE.t);
     }
     this.events.push({ e: 'snare', zn: trap.zone, ...spotOf(trap), r: +reach.toFixed(1) });
@@ -180,15 +180,11 @@ export class GroundPulsesPart {
   }
 }
 
-function distanceTo(zone, { x, z }) {
-  return Math.hypot(x - zone.x, z - zone.z);
-}
-
 function nearestTo(zone, creatures) {
   let nearest = null;
   let nearestDistance = Infinity;
   for (const creature of creatures) {
-    const distance = distanceTo(zone, creature);
+    const distance = dist(zone, creature);
     if (distance >= nearestDistance) continue;
     nearestDistance = distance;
     nearest = creature;

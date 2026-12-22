@@ -1273,9 +1273,6 @@ export const TALENT = {
   // stun s (stun's immunity and caps) and charges the enemy: the next hit on it takes next % more and spends the charge
   shock: { per: 4, pvp: 2, max: 5, dur: 4, stun: 0.5, next: 40 },
   poison: { share: 0.4, dur: 4, cap: 6 },
-  // Contagion Shot's infection: every `every` s a stack of its poison jumps to the nearest enemy within r m, and all
-  // of it on a death
-  infect: { every: 1.5, r: 5 },
   chill: { slow: 0.25, dur: 2, freezeChance: 10, freeze: 2.5, immune: 4, frozenDmg: 50 },
   // the warrior's stuns: seconds of immunity after one; an elite's longest stun; a boss's share of it // freeze:
   // seconds frozen when a chilled enemy freezes (2.5, was 1.8) // frozenDmg: % more damage a frozen enemy takes

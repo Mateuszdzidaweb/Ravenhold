@@ -8,7 +8,7 @@
 //   chill { k, t }              slowed by a share k
 //   frz, stun                   can't act; frzImm, stunImm: can't be frozen or stunned again yet
 //   sunder { t, k }             armour cracked by a share k
-// The skills and gems that keep something else there (mark, hunt, infect, pyre, fuse, widow) have it run out here too.
+// The skills and gems that keep something else there (mark, hunt, pyre, fuse, widow) have it run out here too.
 import { SUNDER } from '../../gems.js';
 import { TALENT } from '../../skills.js';
 import { PLAYER_CC } from '../common.js';
@@ -23,7 +23,7 @@ const PVP_STUN_TIME = 1;
 const DAMAGE_INTERVAL = 0.5; // seconds between two blows of a burn or a poison
 
 const COUNTDOWNS = ['frz', 'frzImm', 'stun', 'stunImm', 'widow', 'mark'];
-const TIMED = ['sunder', 'chill', 'hunt', 'shock'];
+const TIMED = ['sunder', 'chill', 'hunt', 'shock', 'pyre'];
 // How each kind of damage over time is kept until it is dealt.
 const BURN = { element: 'fire', source: 'ign', stored: 'fireAcc', dealer: 'fireBy' };
 const VENOM = { element: 'poison', source: 'psn', stored: 'psnAcc', dealer: 'psnBy' };
@@ -173,8 +173,6 @@ export class StatusPart {
     for (const name of TIMED) {
       runOut(statuses, name, dt);
     }
-    this.tickInfection(creature, dt);
-    runOut(statuses, 'pyre', dt);
     this.tickFuse(creature, dt);
     burn(statuses, dt);
     sicken(statuses, dt);
@@ -183,18 +181,6 @@ export class StatusPart {
     statuses.acc = 0;
     this.dealStored(creature, statuses, BURN);
     this.dealStored(creature, statuses, VENOM);
-  }
-
-  // Contagion Shot's infection: every so often a stack of its poison jumps to the nearest enemy.
-  tickInfection(creature, dt) {
-    const statuses = creature.fx;
-    runOut(statuses, 'infect', dt);
-    const { infect, psn } = statuses;
-    if (!infect || !psn) return;
-    infect.acc = (infect.acc || 0) + dt;
-    if (infect.acc < TALENT.infect.every) return;
-    infect.acc = 0;
-    this.infectSpread(creature, statuses);
   }
 
   // A Fuse gem's fuses go off when their time is up.
@@ -214,7 +200,7 @@ export class StatusPart {
   }
 }
 
-function statusesOf(target) {
+export function statusesOf(target) {
   target.fx ||= {};
   return target.fx;
 }

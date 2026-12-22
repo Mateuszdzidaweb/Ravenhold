@@ -53,6 +53,8 @@ export const rankOf = (player, s) => {
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+// where something is, as sent to the clients
+export const spotOf = ({ x, z }) => ({ x: +x.toFixed(2), z: +z.toFixed(2) });
 export const INV_SIZE = 40;
 export const SAVE_VERSION = 1;
 // shown on the character, sent as tier*4+rarity+1

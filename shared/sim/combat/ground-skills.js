@@ -12,8 +12,10 @@
 //   on              it has started, and the clients know
 import { MIASMA, NO_GEMS, SINGULARITY } from '../../gems.js';
 import { ACTIVE, skillRadius } from '../../skills.js';
-import { rankOf } from '../common.js';
+import { dist, rankOf, spotOf } from '../common.js';
 import { canBePulled, pullTowards } from './pull.js';
+
+const GAS_BURST = 2; // times the owner's damage
 
 export class GroundSkillsPart {
   // `tuning`: the skill's own, or a gem's. `extra`: more fields for the zone, such as a drifting ball's speed.
@@ -132,6 +134,20 @@ export class GroundSkillsPart {
     }
   }
 
+  // Fire on an enemy explodes the gas clouds it stands in.
+  gasBurst(player, burning) {
+    const lit = this.zones.filter(zone => zone.k === 'gas' && zone.on && isInside(zone, burning));
+    for (const cloud of lit.reverse()) {
+      const owner = this.ents.get(cloud.owner) || player;
+      this.endZone(cloud);
+      this.events.push({ e: 'boom', ...spotOf(cloud), el: 'gas' });
+      for (const creature of this.targetsAround(owner, cloud, cloud.r)) {
+        const hit = this.rollHit(owner, GAS_BURST);
+        this.damage(creature, hit.dmg, owner, hit.crit, 'chain');
+      }
+    }
+  }
+
   // A Miasma gem's Gas Arrow: an enemy that dies in the cloud bursts into a smaller, weaker one where it stood.
   miasma(player, dead) {
     const cloud = this.zones.find(zone => canBreed(zone, player, dead));
@@ -143,11 +159,6 @@ export class GroundSkillsPart {
     this.spawnZone(player, cloud.s, dead.x, dead.z, cloud.mult * gems.miasma, MIASMA.delay, tuning, extra);
     this.events.push({ e: 'boom', ...spotOf(dead), el: 'gas' });
   }
-}
-
-// Where something is, as sent to the clients.
-export function spotOf({ x, z }) {
-  return { x: +x.toFixed(2), z: +z.toFixed(2) };
 }
 
 // How many of a kind a player can have; undefined: any number.
@@ -172,7 +183,11 @@ function drift(zone, dt) {
 }
 
 function canBreed(zone, player, dead) {
-  if (zone.k !== 'gas' || zone.owner !== player.id || !zone.on || zone.zone !== dead.zone) return false;
+  if (zone.k !== 'gas' || zone.owner !== player.id || !zone.on) return false;
   if ((zone.depth || 0) >= MIASMA.depth || (zone.kids || 0) >= MIASMA.kids) return false;
-  return Math.hypot(dead.x - zone.x, dead.z - zone.z) <= zone.r;
+  return isInside(zone, dead);
+}
+
+function isInside(zone, creature) {
+  return creature.zone === zone.zone && dist(creature, zone) <= zone.r;
 }

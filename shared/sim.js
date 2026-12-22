@@ -53,7 +53,11 @@ import { ItemsPart } from './sim/items.js';
 import { CombatPart } from './sim/combat.js';
 import { GroundPulsesPart } from './sim/combat/ground-pulses.js';
 import { GroundSkillsPart } from './sim/combat/ground-skills.js';
+import { OnDeathPart } from './sim/combat/on-death.js';
+import { OnHitPart } from './sim/combat/on-hit.js';
 import { StatusPart } from './sim/combat/statuses.js';
+import { StrikesPart } from './sim/combat/strikes.js';
+import { TargetsPart } from './sim/combat/targets.js';
 import { QuestsPart } from './sim/quests.js';
 import { BountyPart } from './sim/bounty.js';
 import { ArmouryPart } from './sim/armoury.js';
@@ -1335,9 +1339,8 @@ export class Sim {
       if (entity.shield) o.ms = 1;
       // the Colossus's ice armour ('ar' is a player's armour pieces)
       if (entity.armour) o.ia = 1;
-      // 1 burning, 2 poisoned (o.ps stacks), 4 chilled, 8 frozen, 16 marked, 32 shocked (o.sk stacks), 64 infected
-      // (Contagion Shot), 1024 the party's quarry (Power Shot in a party, shared/sim/party.js), 512 a charged Shock
-      // (its next hit lands harder)
+      // 1 burning, 2 poisoned (o.ps stacks), 4 chilled, 8 frozen, 16 marked, 32 shocked (o.sk stacks), 1024 the party's
+      // quarry (Power Shot in a party, shared/sim/party.js), 512 a charged Shock (its next hit lands harder)
       if (entity.fx) {
         const f = entity.fx;
         const b =
@@ -1347,7 +1350,6 @@ export class Sim {
           (f.frz > 0 ? 8 : 0) |
           (f.mark > 0 ? 16 : 0) |
           (f.shock ? 32 : 0) |
-          (f.infect ? 64 : 0) |
           (f.stun > 0 ? 128 : 0) |
           (f.sunder ? 256 : 0) |
           (f.shock?.next ? 512 : 0) |
@@ -1535,6 +1537,10 @@ for (const P of [
   PlayersPart,
   ItemsPart,
   CombatPart,
+  TargetsPart,
+  OnHitPart,
+  StrikesPart,
+  OnDeathPart,
   GroundSkillsPart,
   GroundPulsesPart,
   StatusPart,
