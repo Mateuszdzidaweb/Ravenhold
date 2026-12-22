@@ -296,6 +296,20 @@ ok(thornStages[5].leechPct === 3 && SETS.thorn.bonus[6].asPct === 8, 'six pieces
   const isRestored = player.hp === life && player.st === 1 + THORN.blockStamina;
   ok(isRestored, 'a hit the Dreadguard blocks restores Stamina', player.st);
 }
+{
+  // Sorrowmaker's lightning finishes off what its critical hit left alive.
+  const sim = new Sim();
+  const player = sim.addPlayer('sorrow', 'S', 0, 'archer', { cls: 'archer', name: 'S', look: 0, level: 15 });
+  player.S = { ...player.S, leg: { sorrowmaker: 1 } };
+  const isPlain = ({ kind, def }) => kind !== 'player' && !def.elite && !def.stone;
+  const target = [...sim.ents.values()].find(isPlain);
+  Object.assign(target, { x: player.x + 2, z: player.z, zone: player.zone, armor: 0, hp: 150, maxHp: 150 });
+  sim.damage(target, 100, player, true, 'atk');
+  const count = kind => sim.events.filter(event => event.e === kind).length;
+  ok(count('hit') === 2 && target.hp === 0, "Sorrowmaker's lightning kills what the hit left alive", count('hit'));
+  ok(count('die') === 1 && count('xp') === 1, 'and the kill counts once', `${count('die')} deaths`);
+  ok(!target.aggro, 'and the dead one is after nobody');
+}
 
 const sentinelEntries = gearEntries(11).filter(entry => entry.set === 'shadowbow');
 ok(sentinelEntries.length === 6, 'all six Shadowbow Sentinel pieces appear in the guide');

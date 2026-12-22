@@ -10,7 +10,7 @@
 //   raw, amount       the damage before anything, and as it stands
 //   frost, fire       how much of a creature's blow on a player was either
 //   gems, rot         the gems in the skill, and the poison stacks a Rot gem counted
-//   isCritical
+//   isCritical, isDeadly
 import { OURO } from '../../items.js';
 import { ACTIVE, armourDR } from '../../skills.js';
 import { COLOSSUS, MATRON_SHIELD, NO_PROC } from '../common.js';
@@ -30,15 +30,18 @@ export class DamagePart {
     this.meetArmour(hit);
     this.addPower(hit);
     this.meetShields(hit);
+    // What the blow sets off can kill the target before or after it lands. That death has been seen to by then.
+    if (target.hp <= 0) return;
     this.takeLife(hit);
     this.giveBackLife(hit);
     this.showHit(hit);
     if (setsOffEffects(hit) && hit.isByPlayer) {
       this.procs(by, target, hit.raw, hit.amount, source, hit.isCritical);
     }
+    if (target.hp <= 0 && !hit.isDeadly) return;
     if (target.kind === 'player') this.chillAttacker(hit);
     if (isCreature(target) && by && !target.aggro) this.engage(target, by.id);
-    if (target.hp <= 0) this.die(hit);
+    if (hit.isDeadly && target.hp <= 0) this.die(hit);
   }
 
   // Every blow does at least 1.
@@ -68,10 +71,12 @@ export class DamagePart {
     const { target, by } = hit;
     target.hp = Math.max(0, target.hp - hit.amount);
     target.lastHurt = this.time;
+    hit.isDeadly = target.hp <= 0;
     if (target.def?.stone && target.hp > 0) this.stoneWaves(target, by);
     if (target.kind === 'player') this.playerHurt(hit);
     if (by?.S?.leg?.hangman && isCreature(target) && !target.def?.elite && target.hp < target.maxHp * HANGMAN_LIFE) {
       target.hp = 0;
+      hit.isDeadly = true;
     }
   }
 
