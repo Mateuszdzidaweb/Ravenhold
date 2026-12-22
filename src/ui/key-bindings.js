@@ -17,7 +17,7 @@ export const KEY_SLOTS = [
 const SKILL_SLOTS = KEY_SLOTS.filter(slot => slot.group === 'skills');
 const DEFAULT_KEYS = Object.fromEntries(KEY_SLOTS.map(slot => [slot.id, slot.defaultKey]));
 
-// Keys with one fixed use, which no slot may take. A key added to the handler in src/main.js belongs here too
+// Keys with one fixed use, which no slot may take. A key added to src/game/input/hotkeys.js belongs here too
 // (npm run check:keys compares the two).
 export const GAME_KEYS = new Map([
   [' ', 'the dodge roll'],

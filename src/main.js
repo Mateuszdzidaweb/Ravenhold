@@ -23,10 +23,10 @@ import { makeAutoQuality } from './render/auto-quality.js';
 import { setSharp, sharpState } from './render/sharp-textures.js';
 import { makePost } from './render/post.js';
 import { connect } from './net.js';
-import { ZONES, NPCS, PORTALS } from '../shared/world.js';
+import { ZONES, NPCS } from '../shared/world.js';
 import { ENEMY } from '../shared/sim.js';
 import { VENDORS, STASH, REGIONS } from '../shared/world.js';
-import { ACTIVE, aimOf } from '../shared/skills.js';
+import { ACTIVE } from '../shared/skills.js';
 import { ACT1, questState, npcQuests, questRewardItem } from '../shared/quests.js';
 import { WAYSTONES, litWays } from '../shared/waystones.js';
 import { createGameUI, icon } from './ui/game-ui.js';
@@ -36,7 +36,7 @@ import { createQuestJournal } from './ui/quest-journal.js';
 import { createLanding, touchChar } from './ui/landing.js';
 import { enteringWorld, startJourney, finishJourney, failEntry } from './ui/journey.js';
 import { createEscMenu } from './ui/esc-menu.js';
-import { onKeysChange, skillKeysSummary, slotForKey, slotKeyLabel } from './ui/key-bindings.js';
+import { onKeysChange, skillKeysSummary, slotKeyLabel } from './ui/key-bindings.js';
 import { createKeySettings } from './ui/key-settings.js';
 import { uiHeight, uiWidth } from './ui/ui-scale.js';
 import { log, chatUI } from './ui/chat.js';
@@ -63,14 +63,17 @@ import { initFootsteps, updateFootsteps } from './game/footsteps.js';
 import { initSkillSounds, skillSound } from './game/skill-sounds.js';
 import { SHOT, dropIcicle, initCreatureMissiles, updateCreatureMissiles } from './game/creature-missiles.js';
 import {
-  forgetQuestItemWalk,
   gatherViews,
   initGathering,
   syncGather,
   updateGathering,
-  walkToQuestItem,
 } from './game/gathering.js';
 import { initTutorial, reportControlUsed } from './game/tutorial.js';
+import { initInput, updateCursor } from './game/input.js';
+import { getWantedZoom, setWantedZoom, updateCameraTurn } from './game/input/camera-control.js';
+import { pingSpot } from './game/input/map-ping.js';
+import { clearSelection, isSelected, setTarget, showSelection, targetView } from './game/input/selection.js';
+import { talkOnArrival } from './game/input/talk-on-arrival.js';
 import { floatText, initFloatText, updateFloatText } from './ui/float-text.js';
 import {
   getTracked,
@@ -95,6 +98,45 @@ const GRASS_OTHERS = [null, null]; // reused every frame
 // The game's shared state, for the parts of the client in their own files (split out of this file): they read and
 // change these through `game.<name>`. Getters, so they always see the current value.
 const game = {
+  get camera() {
+    return camera;
+  },
+  get canvas() {
+    return canvas;
+  },
+  get escMenu() {
+    return escMenu;
+  },
+  get journal() {
+    return journal;
+  },
+  get lastWhisper() {
+    return lastWhisper;
+  },
+  get playerBar() {
+    return playerBar;
+  },
+  get setCamView() {
+    return setCamView;
+  },
+  get toggleNight() {
+    return toggleNight;
+  },
+  get togglePostEffects() {
+    return togglePostEffects;
+  },
+  get townPortalKey() {
+    return townPortalKey;
+  },
+  get townPortals() {
+    return townPortals;
+  },
+  get vendorNpcs() {
+    return vendorNpcs;
+  },
+  get worldMap() {
+    return worldMap;
+  },
   get party() {
     return myParty;
   }, // (the minimap: party members in green)
@@ -614,7 +656,6 @@ actors.updateMatrixWorld = function (force) {
 const CAM = THEME.camera;
 const PERSP = CAM.type === 'persp';
 let zoom = 1;
-let zoomT = 1;
 const aspect = () => innerWidth / innerHeight;
 const camera = PERSP
   ? new THREE.PerspectiveCamera(CAM.fov, aspect(), 1, 300)
@@ -626,27 +667,7 @@ const CAM_DIR = new THREE.Vector3(
   Math.cos(CAM.yaw) * Math.cos(CAM.pitch),
 ).normalize();
 
-// turning the camera (Dark fantasy): hold the middle mouse button (the wheel) and drag: sideways turns it all the way
-// round, up and down tilts it between 41° and 74° (the usual view is 53°; lower showed so much more of the town that a
-// frame cost 3 ms more at 34°, against +0.2 ms at 41°); a double-click of it goes back to the usual view. While you
-// drag, the cursor is a turning arrow (body.c-turn). Only outdoors (town and wilds): the house, tavern and dungeons are
-// built for the usual view (their near walls are cut away), so there it uses that one and your angle comes back when
-// you step out. CAM.yaw is what the minimap turns by, so it follows.
-const CAM_TURN = {
-  on: THEME.id === 'dark',
-  yaw0: CAM.yaw,
-  pitch0: CAM.pitch,
-  outdoor: CAM.yaw,
-  tilt: CAM.pitch,
-  pMin: 0.72,
-  pMax: 1.3,
-  drag: null,
-  lastDown: 0,
-  zone: null,
-};
-
-const camOut = zone => CAM_TURN.on && zone === 'town';
-
+// CAM.yaw is what the minimap turns by. The mouse turns the camera: src/game/input/camera-control.js.
 function setCamView(y, p) {
   if (y === CAM.yaw && p === CAM.pitch) return;
   CAM.yaw = y;
@@ -926,6 +947,11 @@ function townPortalKey() {
 const post = makePost(renderer, scene, camera);
 post.setQuality(gfx);
 let fxOn = true;
+
+function togglePostEffects() {
+  fxOn = !fxOn;
+  toast(fxOn ? 'Post-FX on' : 'Post-FX off');
+}
 
 // A new size wipes the canvas, so it waits for the next frame and is set just before that frame is drawn. Set at any
 // other moment, the browser can show the wiped canvas: a black flash.
@@ -1693,8 +1719,7 @@ function onServerMsg(m) {
     }
     syncLoot([]);
     clearChests();
-    targetId = null;
-    hover = null;
+    clearSelection();
     log(`You are now in <b>channel ${m.n}</b>.`, 'sys');
     dispatchEvent(new CustomEvent('rh-channels'));
   } else if (m.t === 'chdeny') {
@@ -2038,469 +2063,18 @@ function enterGame(o) {
   });
 }
 
-// ------------------------------------------------------------------ input
-const ray = new THREE.Raycaster();
-const mouse = new THREE.Vector2();
-let mouseIn = false;
-let hover = null;
-let holding = false;
-let holdAt = 0;
-let lastMoveSend = 0;
-let targetId = null;
 let shake = 0;
 let kick = 0;
-let talkTo = null;
-const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-
-function pick() {
-  ray.setFromCamera(mouse, camera);
-  // (only what's on screen: hidden models keep old positions, see `actors`)
-  const hitMeshes = [];
-  for (const entity of ents.values()) {
-    if (
-      entity.d.k !== 'player' &&
-      entity.d.k !== 'escort' &&
-      entity.zone === myZone &&
-      entity.d.hp > 0 &&
-      entity.c.root.visible
-    ) {
-      hitMeshes.push(entity.hit);
-    }
-  }
-  if (ui.state.me?.pvp) {
-    for (const entity of ents.values()) {
-      if (
-        entity.d.k === 'player' &&
-        entity.d.id !== myId &&
-        entity.d.pvp &&
-        entity.zone === myZone &&
-        entity.d.hp > 0 &&
-        entity.c.root.visible
-      ) {
-        hitMeshes.push(entity.hit);
-      }
-    }
-  }
-  const h = ray.intersectObjects(hitMeshes, false)[0];
-  if (h) return { kind: 'enemy', view: h.object.userData.view };
-  {
-    const pl = [];
-    for (const entity of ents.values()) {
-      // another player (not a foe): the bar at the top
-      if (
-        entity.d.k === 'player' &&
-        entity.d.id !== myId &&
-        entity.zone === myZone &&
-        entity.d.hp > 0 &&
-        entity.c.root.visible &&
-        !(ui.state.me?.pvp && entity.d.pvp)
-      ) {
-        pl.push(entity.hit);
-      }
-    }
-    const ph = pl.length && ray.intersectObjects(pl, false)[0];
-    if (ph) return { kind: 'player', view: ph.object.userData.view };
-  }
-  {
-    // the vendors in town, the stash at home
-    const vh = ray.intersectObjects(
-      vendorNpcs.filter(vendorNpc => (vendorNpc.V.zone || 'town') === myZone).map(vendorNpc => vendorNpc.hit),
-      false,
-    )[0];
-    if (vh) return { kind: 'vendor', V: vh.object.userData.vendor };
-  }
-  if (myZone === 'town') {
-    const nh = ray.intersectObjects(
-      questNpcs.map(questNpc => questNpc.hit),
-      false,
-    )[0];
-    if (nh) return { kind: 'npc', n: nh.object.userData.npc };
-  }
-  if (gatherViews.size) {
-    const gh = ray.intersectObjects(
-      [...gatherViews.values()].filter(gatherView => gatherView.zn === myZone).map(gatherView => gatherView.hit),
-      false,
-    )[0];
-    if (gh) return { kind: 'gather', k: gh.object.userData.gather };
-  }
-  if (townPortals.size) {
-    const th = ray.intersectObjects(townPortals.pickMeshes(), false)[0];
-    if (th) return { kind: 'tp', v: th.object.userData.tp };
-  }
-  if (chestViews.size) {
-    const hits = [];
-    for (const chestView of chestViews.values()) {
-      if (chestView.zn === myZone && !chestView.open && chestView.g.visible) hits.push(chestView.hit);
-    }
-    const ch = ray.intersectObjects(hits, false)[0];
-    if (ch) return { kind: 'chest', v: ch.object.userData.chest };
-  }
-  // an unlit brazier
-  if (myZone === 'glacier' && world.glacierObj) {
-    const bz = world.glacierObj.braziers.filter(brazier => !brazier.lit);
-    const bh = ray.intersectObjects(
-      bz.map(b => b.pick),
-      false,
-    )[0];
-    if (bh) return { kind: 'brazier', i: bh.object.userData.brazier };
-  }
-  const pk = world.pickables.filter(pickable => PORTALS.find(portal => portal.id === pickable.id)?.zone === myZone);
-  const ph = ray.intersectObjects(
-    pk.map(p => p.mesh),
-    false,
-  )[0];
-  if (ph) return { kind: 'portal', p: pk.find(p => p.mesh === ph.object) };
-  const g = new THREE.Vector3();
-  if (ray.ray.intersectPlane(groundPlane, g)) return { kind: 'ground', point: g };
-  return null;
-}
-
-canvas.addEventListener('pointermove', event => {
-  mouse.set((event.clientX / innerWidth) * 2 - 1, -(event.clientY / innerHeight) * 2 + 1);
-  mouseIn = true;
-});
-
-canvas.addEventListener('contextmenu', event => event.preventDefault());
-
-canvas.addEventListener('pointerdown', event => {
-  if (!net || !me) return;
-  mouse.set((event.clientX / innerWidth) * 2 - 1, -(event.clientY / innerHeight) * 2 + 1);
-  // Alt-click: a ping for your party
-  if (event.altKey && event.button === 0) {
-    ray.setFromCamera(mouse, camera);
-    const g = new THREE.Vector3();
-    if (ray.ray.intersectPlane(groundPlane, g)) ping(g.x, g.z);
-    return;
-  }
-  const p = pick();
-  if (!p) return;
-  if (event.button === 2) {
-    castBar('rmb', p);
-    return;
-  }
-  if (event.button !== 0) return;
-  talkTo = null;
-  talkVendor = null;
-  forgetQuestItemWalk();
-  if (p.kind === 'enemy') {
-    net.send({ t: 'attack', id: p.view.d.id });
-    targetId = p.view.d.id;
-    fx.clickAt(p.view.x, p.view.z, 0xff6a4a);
-  } else if (p.kind === 'player') {
-    // party, friend, trade (src/ui/social.js)
-    playerBar.show(p.view.d.id);
-    fx.clickAt(p.view.x, p.view.z, 0x8ad0ff);
-  } else if (p.kind === 'vendor') {
-    talkVendor = p.V;
-    const angle = Math.atan2(me.x - p.V.x, me.z - p.V.z);
-    net.send({ t: 'move', x: p.V.x + Math.sin(angle) * 1.6, z: p.V.z + Math.cos(angle) * 1.6 });
-    fx.clickAt(p.V.x, p.V.z, 0xffd27a);
-  } else if (p.kind === 'npc') {
-    talkTo = p.n;
-    const angle = Math.atan2(me.x - p.n.x, me.z - p.n.z);
-    net.send({ t: 'move', x: p.n.x + Math.sin(angle) * 1.4, z: p.n.z + Math.cos(angle) * 1.4 });
-    fx.clickAt(p.n.x, p.n.z, 0xffd27a);
-  } else if (p.kind === 'gather') {
-    walkToQuestItem(p.k);
-  } else if (p.kind === 'tp' && p.v.dg) {
-    // the dungeon's way out
-    net.send({ t: 'portal', id: 'dg-home' });
-    fx.clickAt(p.v.x, p.v.z, 0xffc060);
-  } else if (p.kind === 'tp') {
-    if (p.v.owner !== myId) {
-      notice(`${p.v.name}'s portal`);
-    } else {
-      net.send({ t: 'portal', id: p.v.home ? 'tp-back' : 'tp-home' });
-      fx.clickAt(p.v.x, p.v.z, 0x6ab0ff);
-    }
-  } else if (p.kind === 'chest') {
-    net.send({ t: 'chest', id: p.v.id });
-    fx.clickAt(p.v.x, p.v.z, 0xffd27a);
-  } else if (p.kind === 'brazier') {
-    net.send({ t: 'brazier', i: p.i });
-    const brazier = GLACIER.braziers[p.i];
-    fx.clickAt(brazier.x, brazier.z, 0xff9a4a);
-  } else if (p.kind === 'portal') {
-    net.send({ t: 'portal', id: p.p.id });
-    const worldPosition = p.p.mesh.getWorldPosition(new THREE.Vector3());
-    fx.clickAt(worldPosition.x, worldPosition.z);
-  } else {
-    net.send({ t: 'move', x: p.point.x, z: p.point.z });
-    fx.clickAt(p.point.x, p.point.z);
-    targetId = null;
-    holding = true;
-    lastMoveSend = holdAt = performance.now();
-  }
-});
-
-addEventListener('pointerup', () => (holding = false));
-// a map ping (Alt-click the ground or the world map; src/game/pings.js): shown at once here, and sent to your party
-let pingTold = false;
-
-function ping(x, z) {
-  addPing(x, z, myZone, ents.get(myId)?.d.n || '', true);
-  snd.ui('click', { gain: 0.5, rate: 2.2 });
-  if (myParty) {
-    net?.send({ t: 'ping', x, z });
-  } else if (!pingTold) {
-    pingTold = true;
-    notice('Only you see your pings until you join a party');
-  }
-}
-
-if (CAM_TURN.on) {
-  // no auto-scroll on a middle click
-  canvas.addEventListener('mousedown', event => {
-    if (event.button === 1) event.preventDefault();
-  });
-  canvas.addEventListener('pointerdown', event => {
-    if (event.button !== 1) return;
-    event.preventDefault();
-    // double-click: the usual view
-    const now = performance.now();
-    if (now - CAM_TURN.lastDown < 320) {
-      CAM_TURN.outdoor = CAM_TURN.yaw0;
-      CAM_TURN.tilt = CAM_TURN.pitch0;
-      CAM_TURN.lastDown = 0;
-      return;
-    }
-    CAM_TURN.lastDown = now;
-    CAM_TURN.drag = {
-      x: event.clientX,
-      y: event.clientY,
-      y0: CAM_TURN.outdoor,
-      p0: CAM_TURN.tilt,
-      id: event.pointerId,
-    };
-    try {
-      canvas.setPointerCapture(event.pointerId);
-    } catch {}
-    document.body.classList.add('c-turn');
-  });
-  canvas.addEventListener('pointermove', event => {
-    const drag = CAM_TURN.drag;
-    if (!drag || event.pointerId !== drag.id) return;
-    CAM_TURN.outdoor = drag.y0 - (event.clientX - drag.x) * 0.006; // a screen's width ≈ one and a half turns
-    // drag down: more from above
-    CAM_TURN.tilt = Math.min(CAM_TURN.pMax, Math.max(CAM_TURN.pMin, drag.p0 + (event.clientY - drag.y) * 0.004));
-    if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 60) reportControlUsed('turn');
-  });
-  const end = e => {
-    if (CAM_TURN.drag?.id === e.pointerId) {
-      CAM_TURN.drag = null;
-      document.body.classList.remove('c-turn');
-    }
-  };
-  canvas.addEventListener('pointerup', end);
-  canvas.addEventListener('pointercancel', end);
-}
-
-canvas.addEventListener(
-  'wheel',
-  event => {
-    zoomT = Math.min(CAM.zoomMax, Math.max(CAM.zoomMin, zoomT * (event.deltaY > 0 ? 0.9 : 1.1)));
-    reportControlUsed('zoom');
-  },
-  { passive: true },
-);
-
-// cast the skill bound to a bar key: enemy-targeted, ground-targeted or self-centred
-function castBar(key, pk) {
-  const s = ui.state.me?.bar?.[key];
-  if (!s) {
-    ui.flash(key);
-    notice('No skill on this slot — open Skills (K)');
-    return;
-  }
-  const skill = ACTIVE[s];
-  const aim = aimOf(s);
-  if (!skill) return;
-  pk = pk || pick();
-  ui.flash(key);
-  if (aim === 'self') return net.send({ t: 'cast', s });
-  // nothing under the cursor: the server aims at the nearest enemy
-  if (aim === 'ground') {
-    const pt = pk?.kind === 'enemy' ? { x: pk.view.x, z: pk.view.z } : pk?.point;
-    if (pt) {
-      net.send({ t: 'cast', s, x: pt.x, z: pt.z });
-      fx.clickAt(pt.x, pt.z, 0xffb060);
-    } else {
-      net.send({ t: 'cast', s });
-    }
-    return;
-  }
-  // the enemy under the cursor, else the current target if it's still alive here, else the nearest enemy in reach that
-  // is fighting
-  const live = v => v && v.d.hp > 0 && v.zone === myZone;
-  let id;
-  if (pk?.kind === 'enemy') {
-    id = pk.view.d.id;
-  } else if (live(ents.get(targetId))) {
-    id = targetId;
-  } else {
-    id = null;
-  }
-  if (!id) {
-    const reach = (ui.state.me?.stats?.range || 10) + 2;
-    let nearestDistance = reach;
-    for (const entity of ents.values()) {
-      if (!live(entity) || !entity.d.fg || entity.d.k === 'player' || entity.d.k === 'escort') {
-        continue;
-      }
-      const distance = Math.hypot(entity.x - me.x, entity.z - me.z);
-      if (distance < nearestDistance) {
-        nearestDistance = distance;
-        id = entity.d.id;
-      }
-    }
-  }
-  if (!id) {
-    notice('No target');
-    return;
-  }
-  targetId = id;
-  net.send({ t: 'cast', s, id });
-}
-
-const POTION_SLOTS = { q: 'hp', e: 'mp' };
-
-function useSlot(slot) {
-  const kind = POTION_SLOTS[slot];
-  if (!kind) return castBar(slot);
-  net.send({ t: 'potion', kind });
-  ui.flash(slot);
-}
-
-const flashSlot = () => {};
-let talkVendor = null;
 let myLevel = 1;
-
-function groundUnderMouse() {
-  ray.setFromCamera(mouse, camera);
-  const g = new THREE.Vector3();
-  return ray.ray.intersectPlane(groundPlane, g) ? g : null;
-}
-
 let night = 0;
 let nightT = 0;
 
-document.addEventListener(
-  'click',
-  event => {
-    if (event.target.closest?.('button, .slot, .it, .hbm, .wm-f')) snd.ui('click');
-  },
-  true,
-);
+// Only in themes without the day and night cycle.
+function toggleNight() {
+  if (!CYCLE) nightT = nightT ? 0 : 1;
+}
 
-addEventListener('keydown', event => {
-  if (
-    !event.repeat &&
-    'ikcpjmlIKCPJML'.includes(event.key) &&
-    event.key.length === 1 &&
-    net &&
-    document.activeElement?.tagName !== 'INPUT'
-  ) {
-    snd.ui('page');
-  }
-  const chat = $('chatin');
-  if (document.activeElement === chat) {
-    if (event.key === 'Enter') {
-      const t = chat.value.trim();
-      const to = chatUI.target();
-      const pc = /^\/p(?:arty)?\s+(.+)/i.exec(t);
-      const wc = /^\/(?:w|whisper|msg|tell)\s+(.+)/i.exec(t);
-      const rc = /^\/r(?:eply)?\s+(.+)/i.exec(t);
-      if (!t) {
-      } else if (to) {
-        // the line opened by Message: to that player only
-        net?.send({ t: 'whisper', id: to.id, name: to.name, text: t });
-      } else if (pc) {
-        // "/p words": party chat
-        net?.send({ t: 'pchat', text: pc[1] });
-      } else if (wc) {
-        // "/w Name words": a private message (server/whispers.js)
-        net?.send({ t: 'whisper', line: wc[1] });
-      } else if (rc) {
-        // "/r words": answer the last one
-        if (lastWhisper) {
-          net?.send({ t: 'whisper', id: lastWhisper.id, name: lastWhisper.name, text: rc[1] });
-        } else {
-          notice('Nobody has sent you a private message yet');
-        }
-      } else {
-        net?.send({ t: 'chat', text: t });
-      }
-      chatUI.close();
-    } else if (event.key === 'Escape') chatUI.close();
-    return;
-  }
-  if (!net) return;
-  // typing in a UI field (inventory search) isn't a hotkey
-  if (event.target?.matches?.('input, textarea')) {
-    if (event.key === 'Escape') event.target.blur();
-    return;
-  }
-  // the Esc menu is up: only Esc (back out of Settings, then close)
-  if (escMenu?.isOpen()) {
-    if (event.key === 'Escape') escMenu.back();
-    return;
-  }
-  if (event.key === 'Escape' && worldMap.isOpen()) {
-    worldMap.close();
-  } else if (event.key === 'Escape' && journal.isOpen()) {
-    journal.close();
-  } else if (event.key === 'j' || event.key === 'J') {
-    journal.toggle();
-  } else if (event.key === 'm' || event.key === 'M') {
-    worldMap.toggle();
-  } else if (event.key === 'Escape') {
-    // nothing open: the Esc menu
-    if (dialogNpc) {
-      closeDialog();
-    } else if (escMenu && !ui.isOpen()) escMenu.open();
-    else ui.closeAll();
-  } else if (event.key === 'Enter') {
-    chatUI.open();
-    event.preventDefault();
-  } else if (slotForKey(event)) {
-    useSlot(slotForKey(event));
-    event.preventDefault();
-  } else if (event.key === ' ') {
-    const g = groundUnderMouse();
-    if (g) net.send({ t: 'roll', x: g.x, z: g.z });
-    ui.flash('space');
-    event.preventDefault();
-  } else if (event.key === 'i' || event.key === 'I' || event.key === 'c' || event.key === 'C') {
-    ui.toggle('inv');
-  } else if (event.key === 'k' || event.key === 'K') {
-    ui.toggle('skills');
-  } else if (event.key === 'p' || event.key === 'P') {
-    ui.toggle('passives');
-  } else if (event.key === 'l' || event.key === 'L') {
-    ui.toggle('standings');
-  } else if (event.key === 'g' || event.key === 'G') {
-    // parties, friends, channels
-    ui.toggle('social');
-  } else if (event.key === 't' || event.key === 'T') {
-    townPortalKey();
-  } else if ((event.key === 'f' || event.key === 'F') && !event.shiftKey) {
-    // F: use what's beside you (a brazier in Frostfang Glacier)
-    net?.send({ t: 'interact' });
-  } else if (!CYCLE && (event.key === 'n' || event.key === 'N')) {
-    nightT = nightT ? 0 : 1;
-  } else if (DARK_UI && (event.key === 'o' || event.key === 'O')) {
-    ui.togglePvp();
-  } else if (DARK_UI && (event.key === 'h' || event.key === 'H')) {
-    document.body.classList.toggle('help-open');
-  } else if (
-    event.key === 'o' ||
-    event.key === 'O' ||
-    (DARK_UI && (event.key === 'f' || event.key === 'F') && event.shiftKey)
-  ) {
-    fxOn = !fxOn;
-    toast(fxOn ? 'Post-FX on' : 'Post-FX off');
-  }
-});
+initInput(game); // the mouse and the keyboard (src/game/input.js)
 
 addEventListener('resize', fitPicture);
 
@@ -2675,7 +2249,7 @@ const worldMap = createWorldMap({
     net.send({ t: 'move', x, z });
     fx.clickAt(x, z, 0xffd27a);
   },
-  onPing: (x, z) => ping(x, z), // Alt-click on the map
+  onPing: pingSpot, // Alt-click on the map
   party: () => new Set((myParty?.members || []).map(member => member.id).filter(Boolean)),
   pings: () => pings,
 });
@@ -2753,8 +2327,8 @@ function updateHud() {
     hpRestoring: ui.state.me?.hpp || 0,
     mpRestoring: ui.state.me?.mpp || 0,
   });
-  const t = targetId && ents.get(targetId);
-  if (t && t.d.hp <= 0) targetId = null;
+  const t = targetView();
+  if (t && t.d.hp <= 0) setTarget(null);
   ui.setTarget(t && t.d.hp > 0 ? { name: dname(t.d), lv: t.d.lv, hp: t.d.hp, mhp: t.d.mhp } : null);
   $('targetbox').innerHTML = t ? `${esc(dname(t.d))} · level ${t.d.lv}<br>${t.d.hp} / ${t.d.mhp}` : '';
   $('death').style.display = me.hp <= 0 ? 'flex' : 'none';
@@ -2774,7 +2348,6 @@ const clock = new THREE.Clock();
 let frames = 0;
 let fpsT = 0;
 let time = 0;
-let hoverT = 0;
 let mapT = 0;
 const proj = new THREE.Vector3();
 // what the camera sees (with a margin, so shadows at the edge stay)
@@ -2985,7 +2558,7 @@ function frame(now = performance.now()) {
     if (world.fireplaceLight) world.fireplaceLight.shadow.autoUpdate = myZone === 'tavern';
     if (world.homeHearth) world.homeHearth.shadow.autoUpdate = myZone === 'home';
   }
-  zoom = damp(zoom, zoomT, 8, dt);
+  zoom = damp(zoom, getWantedZoom(), 8, dt);
   if (PERSP) {
     camera.aspect = aspect();
     camera.updateProjectionMatrix();
@@ -3008,21 +2581,7 @@ function frame(now = performance.now()) {
   // the punch: the camera thrown in towards the ground and eased back over 0.2 s
   kick = Math.max(0, kick - dt * 5);
   const kk = kick * kick;
-  {
-    const out = camOut(myZone);
-    const wy = out ? CAM_TURN.outdoor : CAM_TURN.yaw0;
-    const wp = out ? CAM_TURN.tilt : CAM_TURN.pitch0; // the camera's turn and tilt:
-    // at once when the zone changes, else eased towards where you dragged it
-    if (myZone !== CAM_TURN.zone) {
-      CAM_TURN.zone = myZone;
-      setCamView(wy, wp);
-    } else if (Math.abs(wy - CAM.yaw) > 1e-4 || Math.abs(wp - CAM.pitch) > 1e-4) {
-      const k = 1 - Math.exp(-14 * dt);
-      setCamView(CAM.yaw + (wy - CAM.yaw) * k, CAM.pitch + (wp - CAM.pitch) * k);
-    } else {
-      setCamView(wy, wp);
-    }
-  }
+  updateCameraTurn(dt);
   camera.position
     .copy(camTarget)
     .addScaledVector(CAM_DIR, camDist() * (1 - 0.07 * kk))
@@ -3223,8 +2782,7 @@ function frame(now = performance.now()) {
       (v.d.k === 'player' ||
         v.c.rift ||
         v.d.hp < v.d.mhp ||
-        hover?.view === v ||
-        targetId === v.d.id ||
+        isSelected(v) ||
         allNames ||
         hunted) &&
       v.d.hp > 0;
@@ -3306,16 +2864,8 @@ function frame(now = performance.now()) {
     questNpc.beam.visible = beamOn;
     questNpc.ring.visible = beamOn;
     questNpc.ring.rotation.y = time;
-    if (false) {
-    }
-    // he talks with his hands (the archer model)
-    if (talkTo === questNpc.n && me && Math.hypot(me.x - questNpc.n.x, me.z - questNpc.n.z) < 2.2) {
-      talkTo = null;
-      questNpc.c.root.rotation.y = Math.atan2(me.x - questNpc.n.x, me.z - questNpc.n.z);
-      openDialog(questNpc.n);
-      ents.get(myId)?.c.play?.('talk');
-    }
   }
+  talkOnArrival();
   if (dialogNpc && me && Math.hypot(me.x - dialogNpc.x, me.z - dialogNpc.z) > 4) {
     closeDialog();
   }
@@ -3350,36 +2900,8 @@ function frame(now = performance.now()) {
   }
   world.water.material.normalMap.offset.set(time * 0.012, time * 0.007);
 
-  // hover
-  hoverT -= dt;
-  if (mouseIn && net && hoverT <= 0) {
-    hoverT = 0.05;
-    const p = pick();
-    hover = p && p.kind !== 'ground' ? p : null;
-    document.body.classList.toggle('c-attack', hover?.kind === 'enemy');
-    document.body.classList.toggle(
-      'c-door',
-      hover?.kind === 'portal' || hover?.kind === 'tp' || hover?.kind === 'chest' || hover?.kind === 'brazier',
-    );
-    document.body.classList.toggle('c-npc', hover?.kind === 'npc');
-    if (holding && p?.kind === 'ground' && performance.now() - lastMoveSend > 140) {
-      net.send({ t: 'move', x: p.point.x, z: p.point.z });
-      lastMoveSend = performance.now();
-      if (lastMoveSend - holdAt > 900) reportControlUsed('hold');
-    }
-  }
-  for (const pickable of world.pickables) {
-    const material = pickable.glow.material;
-    if (material.emissive) {
-      material.emissive.setRGB(hover?.p === pickable ? 0.35 : 0, hover?.p === pickable ? 0.22 : 0, 0);
-    }
-  }
-  const hv = hover?.kind === 'enemy' ? hover.view : null;
-  fx.hoverRing.visible = !!hv;
-  if (hv) fx.hoverRing.position.set(hv.x, 0.05, hv.z);
-  const tv = targetId && ents.get(targetId);
-  fx.targetRing.visible = !!(tv && tv.zone === myZone && tv.d.hp > 0);
-  if (fx.targetRing.visible) fx.targetRing.position.set(tv.x, 0.06, tv.z);
+  updateCursor(dt);
+  showSelection();
 
   updateFades(dt, entity);
   if (PERSP) {
@@ -3402,11 +2924,6 @@ function frame(now = performance.now()) {
       vendorNpc.el.style.left = sx + 'px';
       vendorNpc.el.style.top = sy + 'px';
     }
-  }
-  if (talkVendor && me && Math.hypot(me.x - talkVendor.x, me.z - talkVendor.z) < 3.2) {
-    ui.openVendor(talkVendor);
-    talkVendor = null;
-    ents.get(myId)?.c.play?.('talk');
   }
   if (ui.state.vendor && me && Math.hypot(me.x - ui.state.vendor.x, me.z - ui.state.vendor.z) > 6) {
     ui.closeAll();
@@ -3658,6 +3175,6 @@ window.__rh = {
     return net;
   },
   setZoom(z) {
-    zoomT = z;
+    setWantedZoom(z);
   },
 };

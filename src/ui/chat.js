@@ -1,6 +1,6 @@
 // The chat and the log under it (split out of src/main.js): log adds a line (system, loot, quest or a player's words);
-// chatUI opens and closes the typing line. Sending and the speech bubbles are in src/main.js and src/game/events/chat.js
-// ('chat'); the server's rules in shared/sim.js (CHAT).
+// chatUI opens and closes the typing line. Sending is in src/game/input/chat-line.js, the speech bubbles in
+// src/game/events/chat.js, the server's rules in shared/sim.js (CHAT).
 import { THEME } from '../theme.js';
 import { toUi } from './ui-scale.js';
 
@@ -53,7 +53,7 @@ export const chatUI = (() => {
     );
   }
   // a private message (server/whispers.js): openTo({ id, name }) opens the line with "To Name:" in front, and what's
-  // typed goes to that player only (target for src/main.js); closing goes back to talking to everyone
+  // typed goes to that player only (target for src/game/input/chat-line.js); closing goes back to talking to everyone
   const chip = document.createElement('span');
   chip.id = 'chatto';
   document.body.appendChild(chip);

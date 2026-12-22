@@ -1,6 +1,6 @@
 // npm run check:keys — the skill and potion keys (src/ui/key-bindings.js): the defaults, changing them, every clash
-// refused, what is loaded from an older or damaged save, and that no key handled in src/main.js is missing from the
-// taken keys.
+// refused, what is loaded from an older or damaged save, and that no key in src/game/input/hotkeys.js is missing from
+// the taken keys.
 import { readFile } from 'node:fs/promises';
 
 const STORAGE_NAME = 'rh-skillkeys';
@@ -131,18 +131,16 @@ async function checkSaves() {
 }
 
 async function checkGameKeysAreListed() {
-  const source = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
-  const start = source.indexOf("addEventListener('keydown', event => {");
-  const handler = source.slice(start, source.indexOf('\n});', start));
-  const handled = new Set(
-    [...handler.matchAll(/event\.key === '([^']+)'/g)].map(([, key]) => (key.length === 1 ? key.toLowerCase() : key)),
-  );
+  const source = await readFile(new URL('../src/game/input/hotkeys.js', import.meta.url), 'utf8');
+  const start = source.indexOf('const KEY_ACTIONS = {');
+  const table = source.slice(start, source.indexOf('\n};', start));
+  const handled = new Set([...table.matchAll(/^  (?:'([^']+)'|(\w+)):/gm)].map(([, quoted, plain]) => quoted ?? plain));
   handled.delete('n'); // day and dusk, only in themes without the day and night cycle or these settings
 
   const { GAME_KEYS } = await loadWith();
   const missing = [...handled].filter(key => !GAME_KEYS.has(key));
-  check(handled.size >= 10, 'the key handler in src/main.js was found', `${handled.size} keys`);
-  check(missing.length === 0, 'every key in src/main.js is listed as taken', missing.join(' '));
+  check(handled.size >= 10, 'the key table in src/game/input/hotkeys.js was found', `${handled.size} keys`);
+  check(missing.length === 0, 'every key in src/game/input/hotkeys.js is listed as taken', missing.join(' '));
 }
 
 await checkDefaults();
