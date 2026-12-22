@@ -46,7 +46,7 @@ shared/maps/*.json and /editor: the town, the dungeons, the affix lists. Part of
     - draw a new road from the palette: click points, then Enter or double-click
   - **Regions:**
     - select one by its middle or its rim; drag the middle to move it, or the rim handle to size it
-    - the panel sets the name, id, creatures (wolves, bears or raiders), levels, place and radius
+    - the panel sets the name, id, who lives there (`shared/maps/region-kinds.js`), levels, place and radius
     - it lists the creature spawns inside (count, kinds, levels; they're ringed on the map), with a button to select them, and notes when their levels stray from the region's
     - new regions come from the palette
     - the world map paints the starting regions' ground by id, and a removed one's art is simply left out

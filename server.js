@@ -36,13 +36,12 @@ import { createParties } from './server/parties.js';
 import { createFriends } from './server/friends.js';
 import { createLeaderboard } from './server/leaderboard.js';
 import { createWhispers } from './server/whispers.js';
+import { getEditorKnown } from './server/editor-known.js';
 import { createMarket } from './server/market.js';
 import {
   applyTownMap,
   applyDungeonZones,
   ZONES as WORLD_ZONES,
-  PROPS as WORLD_PROPS,
-  DECOR as WORLD_DECOR,
 } from './shared/world.js';
 import { applyDungeons } from './shared/dungeon.js';
 import { insideDungeon } from './shared/dshape.js';
@@ -272,67 +271,6 @@ const normPath = p => {
   return path.posix.normalize(s.replace(/\\/g, '/').replace(/\/+/g, '/')).toLowerCase();
 };
 
-// what the editor may place: prop and decor types the game draws, creatures (not bosses, guardians or things), chests
-const MODEL_PROPS = (() => {
-  try {
-    return Object.keys(
-      JSON.parse(fs.readFileSync(path.join(__dirname, 'public/models/index.json'), 'utf8')).props || {},
-    );
-  } catch {
-    return [];
-  }
-})();
-
-const editorKnown = () => ({
-  props: [
-    ...new Set([
-      ...WORLD_PROPS.map(p => p.type),
-      'well',
-      'stall',
-      'lamp',
-      'barrel',
-      'crate',
-      'anvil',
-      'cart',
-      'bench',
-      'tree',
-      'cypress',
-      'tent',
-      'campfire',
-      'rock',
-      'field',
-      'fence',
-      'scarecrow',
-      'logpile',
-      'trough',
-      'hay',
-      'sawhorse',
-      'ph',
-      'water',
-      'jetty',
-      'boat',
-      'ruin',
-      'ford',
-      'bridge',
-      'sign',
-      'milestone',
-      'wayshrine',
-      'gibbet',
-      'bigtree',
-      'patch',
-      'mist',
-    ]),
-  ],
-  decor: [...new Set([...WORLD_DECOR.map(d => d.type), ...MODEL_PROPS.filter(k => !/^chest_|rift_stone/.test(k))])],
-  kinds: Object.entries(ENEMY)
-    .filter(([, d]) => !d.boss && !d.mini && !d.still)
-    .map(([k]) => k),
-  chests: Object.keys(CHEST),
-  bosses: Object.entries(ENEMY)
-    .filter(([, d]) => d.boss)
-    .map(([k]) => k),
-});
-
 async function editorApi(req, res, bare) {
   const send = (code, obj) => {
     res.writeHead(code, { 'Content-Type': 'application/json' });
@@ -340,7 +278,7 @@ async function editorApi(req, res, bare) {
   };
   if (bare === '/editor/api/meta') {
     return send(200, {
-      known: editorKnown(),
+      known: getEditorKnown(),
       enemy: Object.fromEntries(
         Object.entries(ENEMY).map(([k, d]) => [
           k,
@@ -379,7 +317,7 @@ async function editorApi(req, res, bare) {
     }
     const errors = validateDungeons(
       file,
-      editorKnown(),
+      getEditorKnown(),
       WORLD_ZONES.town.bounds,
       { tavern: WORLD_ZONES.tavern.bounds },
       insideDungeon,
@@ -457,7 +395,7 @@ async function editorApi(req, res, bare) {
     }
     const errors = validateMap(
       map,
-      editorKnown(),
+      getEditorKnown(),
       Object.fromEntries(Object.entries(WORLD_ZONES).map(([k, z]) => [k, z.bounds])),
     );
     if (errors.length) return send(400, { errors: errors.slice(0, 50) });

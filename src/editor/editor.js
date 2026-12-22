@@ -18,6 +18,7 @@ import {
   buildGrid,
   applyTownMap,
 } from '../../shared/world.js';
+import { REGION_KINDS } from '../../shared/maps/region-kinds.js';
 import { validateMap } from '../../shared/maps/validate.js';
 import { roadPath, onRoad } from '../../shared/roads.js';
 import { validateDungeons } from '../../shared/maps/validate.js';
@@ -41,7 +42,6 @@ const ALL = [...LISTS, 'streets', 'dirtPaths', 'regions']; // everything that ca
 const isRoad = L => L === 'streets' || L === 'dirtPaths';
 const layerOn = L => (isRoad(L) ? layers.paths : layers[L]);
 const ROAD = { streets: { name: 'Street', w: 6 }, dirtPaths: { name: 'Dirt path', w: 4.4 } };
-const REGION_KINDS = { wolf: 'Wolves', bear: 'Bears', raider: 'Raiders' };
 const clone = o => JSON.parse(JSON.stringify(o));
 const newId = p => p + '_' + Date.now().toString(36) + Math.floor(Math.random() * 1e3).toString(36);
 

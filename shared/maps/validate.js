@@ -1,3 +1,5 @@
+import { REGION_KINDS } from './region-kinds.js';
+
 // Checks a map before it's written (the editor's save endpoint, and the editor itself before it sends): every entry of
 // a known type, with finite numbers, inside its zone. Returns a list of problems (empty: fine). Pure.
 // `known`: { props: [types], decor: [types], kinds: [enemy kinds], chests: [chest kinds] }; `bounds`: { zone: {minX..}
@@ -78,8 +80,8 @@ export function validateMap(m, known, bounds) {
     if (!region.id || !region.name || !fin(region.x) || !fin(region.z) || !(region.r > 0)) {
       errs.push(at + ': needs id, name, x, z, r');
     }
-    if (!['wolf', 'bear', 'raider'].includes(region.kind)) {
-      errs.push(at + ': kind must be wolf, bear or raider');
+    if (!Object.hasOwn(REGION_KINDS, region.kind)) {
+      errs.push(`${at}: kind must be one of ${Object.keys(REGION_KINDS).join(', ')}`);
     }
     if (
       !Array.isArray(region.lvl) ||

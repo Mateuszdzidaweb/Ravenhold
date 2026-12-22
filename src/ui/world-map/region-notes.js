@@ -1,16 +1,6 @@
 // What the map says about a place: its region, who lives there and at what level.
+import { REGION_KINDS } from '../../../shared/maps/region-kinds.js';
 import { ENEMY_SPAWNS, REGIONS } from '../../../shared/world.js';
-
-const DWELLERS = {
-  wolf: 'Wolves',
-  bear: 'Bears',
-  raider: 'Raiders',
-  goblin: 'Goblins',
-  undead: 'The Dead',
-  cult: 'Cultists',
-  pale: 'The Pale Host',
-  golem: 'Ice Golems',
-};
 
 const TOWN_EDGE = 34.5; // metres from the middle of the town
 const FURTHEST_REACH = 1.5; // a region reaches this many times its radius
@@ -45,7 +35,7 @@ function findLevels() {
 
 // "Wolves · levels 2–4"
 export function describeDwellers(region) {
-  const dwellers = DWELLERS[region.kind];
+  const dwellers = REGION_KINDS[region.kind];
   if (!levels.has(region)) return dwellers;
   const [lowest, highest] = levels.get(region);
   return `${dwellers} · ${lowest === highest ? `level ${lowest}` : `levels ${lowest}–${highest}`}`;
