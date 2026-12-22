@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
-import { THEME, THEMES, setTheme } from './theme.js';
+import { THEME } from './theme.js';
 import { makeTextures } from './render/textures.js';
 import { buildWorld } from './render/world.js';
 import { makeCharacter } from './render/characters.js';
-import { makeFantasyCharacter, F_LOOKS } from './render/fantasy-characters.js';
+import { makeFantasyCharacter } from './render/fantasy-characters.js';
 import { loadModels, modelCharacter, MODELS } from './render/models.js';
 import { Effects } from './render/effects.js';
 import { buildCaveMouth } from './render/cave.js';
@@ -22,7 +22,6 @@ import { makeGpuScale } from './render/gpu-scale.js';
 import { makeAutoQuality } from './render/auto-quality.js';
 import { setSharp, sharpState } from './render/sharp-textures.js';
 import { makePost } from './render/post.js';
-import { connect } from './net.js';
 import { ZONES, NPCS } from '../shared/world.js';
 import { ENEMY } from '../shared/sim.js';
 import { VENDORS, STASH, REGIONS } from '../shared/world.js';
@@ -33,20 +32,16 @@ import { createGameUI, icon } from './ui/game-ui.js';
 import { createPartyUI, createPlayerBar } from './ui/social.js';
 import { createWorldMap } from './ui/world-map.js';
 import { createQuestJournal } from './ui/quest-journal.js';
-import { createLanding, touchChar } from './ui/landing.js';
-import { enteringWorld, startJourney, finishJourney, failEntry } from './ui/journey.js';
+import { initHelpLine } from './ui/help-line.js';
+import { allowPlaying, leaveGame, openStartScreen, showLoading } from './ui/start-screen.js';
+import { enteringWorld } from './ui/journey.js';
+import { enterGame, initEnterGame, rememberLevel } from './game/entry/enter-game.js';
+import { initFirstView, loadFirstGear, showWorldWhenReady } from './game/entry/first-view.js';
 import { createEscMenu } from './ui/esc-menu.js';
-import { onKeysChange, skillKeysSummary, slotKeyLabel } from './ui/key-bindings.js';
 import { createKeySettings } from './ui/key-settings.js';
 import { uiHeight, uiWidth } from './ui/ui-scale.js';
 import { log, chatUI } from './ui/chat.js';
-import {
-  equipmentReady,
-  preloadItemModels,
-  preloadArmour,
-  MODEL_BASES,
-  cachedItemModels,
-} from './render/item-models.js';
+import { preloadItemModels, preloadArmour, MODEL_BASES, cachedItemModels } from './render/item-models.js';
 import { initEvents, ELEMENT_COLORS, handleEvent } from './game/events.js';
 import { createFrozenBlock, BLOCK_RADIUS } from './render/frozen-block.js';
 import { initSkillFx, playSkill } from './game/skill-fx.js';
@@ -75,29 +70,23 @@ import { pingSpot } from './game/input/map-ping.js';
 import { clearSelection, isSelected, setTarget, showSelection, targetView } from './game/input/selection.js';
 import { talkOnArrival } from './game/input/talk-on-arrival.js';
 import { floatText, initFloatText, updateFloatText } from './ui/float-text.js';
-import {
-  getTracked,
-  initQuestTracker,
-  npcName,
-  questRows,
-  renderQuestTracker,
-  setTracked,
-} from './ui/quest-tracker.js';
-import {
-  closeDialog,
-  dialogNpc,
-  hasNews,
-  initNpcDialog,
-  openDialog,
-  refreshArmsDesk,
-  showLore,
-} from './ui/npc-dialog.js';
+import { getTracked, initQuestTracker, npcName, renderQuestTracker, setTracked } from './ui/quest-tracker.js';
+import { closeDialog, dialogNpc, hasNews, initNpcDialog, refreshArmsDesk, showLore } from './ui/npc-dialog.js';
 
 const GRASS_OTHERS = [null, null]; // reused every frame
 
 // The game's shared state, for the parts of the client in their own files (split out of this file): they read and
 // change these through `game.<name>`. Getters, so they always see the current value.
 const game = {
+  get npcs() {
+    return npcs;
+  },
+  get onServerMsg() {
+    return onServerMsg;
+  },
+  get onSnap() {
+    return onSnap;
+  },
   get camera() {
     return camera;
   },
@@ -281,11 +270,17 @@ const game = {
   get myId() {
     return myId;
   },
+  set myId(v) {
+    myId = v;
+  },
   get myZone() {
     return myZone;
   },
   get net() {
     return net;
+  },
+  set net(v) {
+    net = v;
   },
   get night() {
     return night;
@@ -403,6 +398,8 @@ initTutorial(game);
 initFloatText(game);
 initQuestTracker(game);
 initNpcDialog(game);
+initEnterGame(game);
+initFirstView(game);
 
 const $ = id => document.getElementById(id);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -423,59 +420,8 @@ const mkChar = look => (FAN ? makeFantasyCharacter(look) : makeCharacter(look));
 const dname = d => (d.k === 'player' || d.hn ? d.n : THEME.names?.[d.k] || d.n);
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// ------------------------------------------------------------------ start screen (src/ui/landing.js builds the pages;
-// this keeps the in-game help text)
-let LOOK_COLORS;
-
-if (FAN) {
-  LOOK_COLORS = ['#8a1a1a', '#2a2a7a', '#2f4a2a', '#d8c890'];
-} else if (THEME.id === 'dark') {
-  LOOK_COLORS = ['#4a1a16', '#23303e', '#2e3428', '#2a2228'];
-} else {
-  LOOK_COLORS = ['#7a1f1f', '#1f3a6a', '#2f4a2a', '#3a2a3e'];
-}
-
-if (FAN) {
-  document.querySelector('.help').innerHTML =
-    'LMB move / attack · hold to walk · <b>1</b> arcane bolt · <b>2</b> elixir · RMB bolt · <b>N</b> night · <b>Enter</b> chat · wheel zoom';
-  const element = $('slot-pistol');
-  element.title = 'Arcane Bolt — 25 mana, 11 m, 6 s cooldown';
-  element.querySelector('svg').outerHTML =
-    '<svg viewBox="0 0 48 48"><defs><radialGradient id="ab"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#b9a2ff"/><stop offset="1" stop-color="#3a1a8a" stop-opacity="0"/></radialGradient></defs><circle cx="28" cy="20" r="14" fill="url(#ab)"/><path d="M6 42 L24 24" stroke="#b9a2ff" stroke-width="3" stroke-linecap="round" opacity=".8"/><path d="M10 44 L22 30" stroke="#8a6aff" stroke-width="2" opacity=".6"/></svg>';
-  $('slot-potion').title = 'Healing Elixir — +45 life, 14 s cooldown';
-}
-
-if (DARK_UI) {
-  document.querySelector('.help').innerHTML =
-    '<b>LMB</b> move / attack · hold to walk · <b>RMB</b> and <b data-keys="skills"></b> skills · <b data-keys="q"></b> / <b data-keys="e"></b> potions · <b>Space</b> roll · <b>T</b> town portal · <b>I</b> character · <b>K</b> skills · <b>P</b> passives · <b>L</b> leaderboard · <b>O</b> PvP · <b>H</b> help · <b>Enter</b> chat · wheel zoom · hold the <b>wheel</b> and drag to turn and tilt the camera outdoors (double-click it to reset) · <b>Shift+F</b> effects';
-}
-
-function showKeysInHelp() {
-  for (const element of document.querySelectorAll('.help [data-keys]')) {
-    const { keys } = element.dataset;
-    element.textContent = keys === 'skills' ? skillKeysSummary() : slotKeyLabel(keys);
-  }
-}
-
-showKeysInHelp();
-onKeysChange(showKeysInHelp);
-// ---- accounts, characters and the dashboard live in src/ui/landing.js; it calls back with what to play
-let landing = null;
-let loadMsg = 'Loading…';
-let gameReady = false;
-
-landing = createLanding({
-  root: $('start'),
-  lookColors: LOOK_COLORS,
-  lookNames: FAN ? LOOK_COLORS.map((_, index) => F_LOOKS['hero' + index]?.name) : null,
-  lookId: (cls, look) => (FAN ? 'hero' : cls) + look,
-  themes: Object.values(THEMES),
-  themeId: THEME.id,
-  setTheme,
-  onPlay: enterGame,
-  questRows,
-  status: () => ({ msg: loadMsg, ready: gameReady }),
-});
+initHelpLine();
+openStartScreen(enterGame);
 
 // ------------------------------------------------------------------ renderer / scene
 const canvas = $('game');
@@ -712,17 +658,14 @@ const camTarget = new THREE.Vector3(2, 0, 4);
       : null;
 }
 
-loadMsg = 'Loading models…';
-landing.refresh();
+showLoading('Loading models…');
 
 await loadModels(id => {
-  loadMsg = 'Loaded ' + id + '…';
-  landing.refresh();
+  showLoading('Loaded ' + id + '…');
 });
 
 await skyEnv; // (the photographed sky, above)
-loadMsg = 'Painting the town…';
-landing.refresh();
+showLoading('Painting the town…');
 await new Promise(r => setTimeout(r, 0));
 const shared = { uTime: { value: 0 } };
 const T = makeTextures(THEME.tex);
@@ -1411,7 +1354,6 @@ const ents = new Map();
 let myId = null;
 let me = null;
 let myZone = 'town';
-let myKey = null;
 const labels = $('labels');
 // nameplate height, click radius and click height per enemy type (animals are low and long)
 const LEAP_P = new THREE.Vector3(); // scratch: where a vaulting archer is in the air
@@ -1655,7 +1597,7 @@ const escMenu = DARK_UI
   ? createEscMenu({
       settingsEl: ui.settingsEl,
       onLeaderboard: () => ui.toggle('standings'),
-      onLeave: to => landing.leaveGame(to),
+      onLeave: leaveGame,
     })
   : null;
 
@@ -1797,22 +1739,6 @@ const playerBar = createPlayerBar({
   getSocial: () => ({ party: myParty, myId, friends: myFriends }),
 });
 
-function trackEntryGear(view) {
-  const outfit = view.d;
-  const key = [outfit.wp, outfit.wq, outfit.wl, outfit.sh, outfit.sq, outfit.ar].join(':');
-  if (view.entryGear?.key === key) return;
-
-  const gear = { key, ready: false };
-  view.entryGear = gear;
-  equipmentReady(view.c, outfit)
-    .catch(() => false)
-    .then(ready => {
-      if (ents.get(myId) !== view || view.entryGear !== gear || !enteringWorld()) return;
-      gear.ready = ready;
-      if (!ready) failEntry('Could not load your equipment. Please reload to try again.');
-    });
-}
-
 function onSnap(s) {
   online = s.online;
   if (s.ch) {
@@ -1876,7 +1802,7 @@ function onSnap(s) {
       v.c.setGlints?.(entity.glints);
       v.c.setStyle?.(entity.wp === 'sword2' || entity.wp === 'hammer' ? 'melee2' : 'melee1');
     }
-    if (entity.id === myId && enteringWorld()) trackEntryGear(v);
+    if (entity.id === myId) loadFirstGear(v);
   }
   // (a far player's dot comes 4 times a second: it's kept between them)
   for (const [id, v] of ents) {
@@ -1919,10 +1845,7 @@ function onSnap(s) {
   if (s.me) {
     ui.update(s.me);
     if (s.me.flags) syncWays(ui.state.me);
-    if (s.me.full && s.me.level) {
-      if (s.me.level !== myLevel && myKey) touchChar(myKey, { level: s.me.level });
-      myLevel = s.me.level;
-    }
+    if (s.me.full && s.me.level) rememberLevel(s.me.level);
   }
   // after ui.update, so it reads the new quest state
   if (s.me?.full) {
@@ -1977,95 +1900,8 @@ const pickKeys = (o, ks) => {
   return r;
 };
 
-function enterGame(o) {
-  // from the landing page: { name, cls, look, key (guest) | token + char | token + create }
-  startJourney('enter');
-  if (o.key) {
-    myKey = o.key;
-    touchChar(o.key, { last: Date.now() });
-  }
-  net = connect({
-    name: o.name,
-    look: o.look | 0,
-    cls: o.cls,
-    key: o.key || null,
-    token: o.token || null,
-    char: o.char || null,
-    create: o.create || null,
-    onWelcome: (id, w) => {
-      myId = id;
-      landing.noteChar(w?.charId);
-      ui.state.dev = !!w?.dev;
-      if (!w?.dev) {
-        for (let index = vendorNpcs.length - 1; index >= 0; index--) {
-          const vendorNpc = vendorNpcs[index];
-          if (vendorNpc.V.dev) {
-            vendorNpc.c?.root.removeFromParent();
-            const k = npcs.indexOf(vendorNpc.c);
-            if (k >= 0) npcs.splice(k, 1);
-            vendorNpc.el.remove();
-            vendorNpcs.splice(index, 1);
-          }
-        }
-      }
-      if (!w?.dev) {
-        for (let index = VENDORS.length - 1; index >= 0; index--) {
-          if (VENDORS[index].dev) VENDORS.splice(index, 1);
-        }
-      }
-      // (and off the world map) // the scribe sells test books on a dev server only (shared/world.js) // a dev server:
-      // Mira's shop lists her test stock of gems and sockets (shared/gems.js)
-      // ?tp=x,z (and ?dg=key: into a fresh copy of that dungeon first): the map editor's "Play here" (dev servers only;
-      // others ignore it)
-      const uRLSearchParams = new URLSearchParams(location.search);
-      const tp = /^(-?[\d.]+),(-?[\d.]+)$/.exec(uRLSearchParams.get('tp') || '');
-      const dgq = /^[a-z][a-z0-9_]*$/.test(uRLSearchParams.get('dg') || '') ? uRLSearchParams.get('dg') : null;
-      if (dgq) setTimeout(() => net.send({ t: 'dev', c: 'dungeon', k: dgq }), 300);
-      if (tp) {
-        setTimeout(() => net.send({ t: 'dev', c: 'tp', x: +tp[1], z: +tp[2] }), dgq ? 2500 : 300);
-      }
-      // ?kit=gems (dev servers): every gem your class's skills can take, and sockets
-      if (uRLSearchParams.get('kit') === 'gems') {
-        setTimeout(() => net.send({ t: 'dev', c: 'gemkit' }), 600);
-      }
-      if (tp || dgq || uRLSearchParams.get('kit')) history.replaceState(null, '', location.pathname);
-      if (w?.loaded) {
-        if (myKey) touchChar(myKey, { name: w.name, cls: w.cls, level: w.level });
-        log(`Welcome back, <b>${esc(w.name)}</b>.`, 'sys');
-        return;
-      }
-      log(
-        FAN
-          ? 'Welcome to Ravenhold. Strange green light flickers beyond the east gate…'
-          : 'Welcome to Ravenhold. The harbourmaster is looking for a sellsword…',
-        'sys',
-      );
-    },
-    onSnap,
-    onMsg: onServerMsg,
-    onMode: (m, msg) => {
-      $('netmode').textContent =
-        m === 'online'
-          ? 'multiplayer'
-          : m === 'offline'
-          ? 'offline (local sim)'
-          : m === 'elsewhere'
-          ? 'opened in another window'
-          : m === 'refused'
-          ? 'not allowed'
-          : 'disconnected';
-      if (m === 'refused') {
-        alert(msg || 'Could not enter the game.');
-        location.reload();
-      }
-      if (m === 'disconnected' || m === 'elsewhere') failEntry($('netmode').textContent);
-    },
-  });
-}
-
 let shake = 0;
 let kick = 0;
-let myLevel = 1;
 let night = 0;
 let nightT = 0;
 
@@ -3010,9 +2846,7 @@ function frame(now = performance.now()) {
   else renderer.render(scene, camera);
   gpuScale.end(gq);
   if (entity && !caveWait) loadScreen.rendered?.();
-  if (enteringWorld() && entity?.entryGear?.ready && !caveWait && (!DGN(myZone) || world.dg[myZone]?.visible)) {
-    finishJourney('enter');
-  }
+  showWorldWhenReady(entity, caveWait);
   // Auto graphics (auto-quality.js): this frame's timing; it decides only in Auto, but measures for the reports in any
   // mode
   autoQ.frame(
@@ -3119,9 +2953,7 @@ setTimeout(function warmHome() {
   }
 }
 
-gameReady = true;
-loadMsg = '';
-landing.refresh();
+allowPlaying();
 
 // fetch the Blender item models in the background (about 1.6 MB) so weapons and drops show them straight away
 // higher armour tiers load when first worn or dropped

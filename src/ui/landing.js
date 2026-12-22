@@ -2,7 +2,7 @@ import { weaponLook } from '../../shared/looks.js';
 // The pages before the game (after the painted mock-ups): "Welcome back" (log in), "Create your account", the recovery
 // code and the password reset; then, signed in or as a guest, the player dashboard (the character with a live portrait
 // and numbers, playtime, the current quest, Play), the character list, a new-character page and the account page. Art
-// in public/img, styles in landing.css. main.js hands over `onPlay` and takes it from there.
+// in public/img, styles in landing.css. start-screen.js opens it; src/game/entry/enter-game.js takes over at Play.
 //   Logged in: characters live on the account (any browser). Guest: this browser keeps a secret key per character
 //   and the server keeps the character (or only localStorage when there is no server).
 import { screenFit } from './ui-scale.js';
