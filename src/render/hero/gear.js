@@ -48,10 +48,10 @@ export function createGear(hands, materials) {
   function addWeapon() {
     const { weapon, weaponCode } = gear;
     gear.streak = null;
+    offHolder.rotation.set(0, weapon === 'bow' ? QUARTER_TURN : 0, 0);
     if (!weapon) return true;
     const holder = weapon === 'bow' ? offHolder : weaponHolder;
-    if (weapon === 'bow') offHolder.rotation.set(0, QUARTER_TURN, 0);
-    else weaponHolder.rotation.set(QUARTER_TURN + (weapon === 'crossbow' ? 0 : BLADE_TILT), 0, 0);
+    weaponHolder.rotation.set(QUARTER_TURN + (weapon === 'crossbow' ? 0 : BLADE_TILT), 0, 0);
 
     const model = itemModel(weapon, variantOfCode(weaponCode), tierOfCode(weaponCode));
     if (!model) {

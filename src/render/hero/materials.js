@@ -29,15 +29,12 @@ export function createMaterials(look, isHero) {
   }
 
   const isSteelHat = look.hat === 'morion';
-  const coat = create({ color: look.coat, roughness: 0.88, ...withRelief('cloth', 0.28) });
-  const coatInside = addRim(coat.clone());
-  coatInside.side = THREE.DoubleSide;
-  all.push(coatInside);
+  const coat = { color: look.coat, roughness: 0.88, ...withRelief('cloth', 0.28) };
   return {
     all,
     create,
-    coat,
-    coatInside, // for skirts, seen from both sides
+    coat: create(coat),
+    coatInside: create({ ...coat, side: THREE.DoubleSide }), // for skirts, seen from both sides
     trim: create({ color: look.trim, roughness: 0.42, metalness: 0.55 }),
     pants: create({ color: look.pants, roughness: 0.9, ...withRelief('cloth', 0.25) }),
     skin: create({ color: look.skin, roughness: 0.62 }, SKIN_FADE),
