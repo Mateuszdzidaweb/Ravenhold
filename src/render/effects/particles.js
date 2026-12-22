@@ -24,6 +24,11 @@ export function setParticlePerspective(isOn) {
   hasPerspective.value = isOn ? 1 : 0;
 }
 
+// A three.js colour as `spawn` takes it.
+export function toParticleColor({ r, g, b }, opacity) {
+  return [r, g, b, opacity];
+}
+
 export class ParticlePool {
   // scale: a shared uniform, the pixels one metre takes
   constructor(max, blending, texture, scale) {
