@@ -13,7 +13,7 @@ import { ACT1, QUESTS } from '../quests.js';
 import { addToRecord } from '../records.js';
 import { DAY, regionAt } from '../world.js';
 import { ENEMY } from '../bestiary.js';
-import { COLOSSUS } from './boss-rules.js';
+import { RAGE_AFTER } from './bosses/colossus.js';
 import { growCreature } from './creature-growth.js';
 import { rnd } from './maths.js';
 
@@ -226,7 +226,7 @@ export class CreaturesPart {
   // Fixed zone levels: the creatures of the wilds keep the levels of their spawn spots (1 near the gate up to 15 far
   // out, `lvl` in shared/maps/town.json), so a party of a level 10 and a level 20 fights the same creature, whoever
   // hits first. Only a wild Rift Stone still takes the level of the nearest player (creature-tick.js, and of whoever
-  // starts on it), its waves with it. Dungeon copies have their own level (the party's highest: dungeons.js).
+  // starts on it), its waves with it. Dungeon copies have their own level (the party's highest: dungeons/copies.js).
   // Experience follows the gap between a creature and you (xpFor, shared/sim/party.js). Before, every wild creature
   // scaled like the stones do.
   scaleTo(e, who) {
@@ -467,7 +467,7 @@ export class CreaturesPart {
     } else if (m.c === 'enrage') {
       // the Colossus about to rage
       const e = player.dg && this.dungeons.get(player.dg)?.boss;
-      if (e?.bs) e.bs.fightT = COLOSSUS.ENRAGE_T - 1;
+      if (e?.bs) e.bs.fightT = RAGE_AFTER - 1;
     } else if (m.c === 'act1') {
       // test: as if Act 1 were finished
       for (const id of ACT1) {

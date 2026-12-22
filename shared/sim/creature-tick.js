@@ -3,7 +3,7 @@
 import { ENEMY_SKILL } from '../bestiary.js';
 import { walkable } from '../path.js';
 import { RIFT } from '../rift.js';
-import { BOSS_AI } from './boss-rules.js';
+import { SCRIPTED_FIGHTS } from './bosses.js';
 import { FIGHT, fightInReach, pursue } from './enemy-tactics.js';
 import { dist, rnd } from './maths.js';
 
@@ -183,7 +183,7 @@ function fight(sim, creature, dt, slow) {
   const target = sim.ents.get(creature.aggro);
   // Its own skill, or a boss's script, may take the whole tick.
   if (ENEMY_SKILL[kind] && sim.tickSkill(creature, dt, target)) return;
-  if (BOSS_AI[kind] && sim[BOSS_AI[kind]](creature, dt)) return;
+  if (SCRIPTED_FIGHTS[kind]?.(sim, creature, dt)) return;
   if (!target || target.hp <= 0 || target.zone !== creature.zone || isTooFar(sim, creature)) {
     giveUp(sim, creature);
     return;

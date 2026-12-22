@@ -8,7 +8,8 @@ import { ENEMY_SKILL } from '../shared/bestiary.js';
 import { PLAYER_CC } from '../shared/sim/combat/statuses.js';
 import { chooseSkill, pursue } from '../shared/sim/enemy-tactics.js';
 import { createCombatMotion } from '../src/render/enemy-motion.js';
-import { impact, iceTargets, windUp } from '../shared/sim/boss-tactics.js';
+import { landBlow, windUp } from '../shared/sim/bosses/blows.js';
+import { aimIcicles } from '../shared/sim/bosses/colossus.js';
 
 let bad = 0;
 
@@ -342,7 +343,7 @@ for (const [kind, value] of Object.entries(ENEMY_SKILL)) {
   const sim = new Sim();
   const boss = sim.spawnEnemy({ kind: 'hollow_king', x: 134, z: -70, lvl: [10, 10] });
   boss.bs = {};
-  windUp(sim, boss, AT, 'slam', 3.4, 1.1);
+  windUp(sim, boss, AT, { move: 'slam', radius: 3.4, warning: 1.1 });
   const warning = sim.events.at(-1);
   const cast = boss.bs.cast;
   ok(warning.at[0][0] === AT.x && warning.r === cast.r && warning.t === cast.t, 'slam locks its warning');
@@ -351,10 +352,10 @@ for (const [kind, value] of Object.entries(ENEMY_SKILL)) {
   const hits = [];
   sim.damage = victim => hits.push(victim.id);
   cast.at.push([AT.x + 1, AT.z]);
-  impact(sim, boss, cast, 1.7);
+  landBlow(sim, boss, 1.7);
   ok(hits.join() === 'inside' && !boss.bs.cast, 'overlapping slams hit once and spare players outside');
   for (let trial = 0; trial < 20; trial++) {
-    const points = iceTargets(boss, AT, 1.7);
+    const points = aimIcicles(boss, AT, 1.7);
     const safe = points.every(([x, z], index) =>
       points.slice(index + 1).every(([otherX, otherZ]) => Math.hypot(x - otherX, z - otherZ) > 3.4),
     );

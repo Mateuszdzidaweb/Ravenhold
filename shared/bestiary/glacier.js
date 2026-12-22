@@ -30,7 +30,7 @@ export const glacierCreatures = {
     pack: true,
     resist: { frost: 25 },
   },
-  // Keeps its distance and throws ice shards (tickCaster).
+  // Keeps its distance and throws ice shards (shared/sim/bosses/shooters.js).
   rime_caster: {
     name: 'Rime Caster',
     frost: 0.6,

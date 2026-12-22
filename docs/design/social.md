@@ -26,7 +26,7 @@ The user (14 Dec 2026): "channels of 32 players… friends and party groups shou
   - Two test browsers: invite from the Social window, Accept, frames on both, `/p`, and the second player's experience rising from the first one's kills (0 → 120).
 
 ## Party dungeons (14 Dec 2026)
-- **One copy for the party:** a member going into a dungeon joins the copy another member already has of it (`partyCopy`, `joinCopy` in `shared/sim/dungeons.js`). Otherwise a new copy is made.
+- **One copy for the party:** a member going into a dungeon joins the copy another member already has of it (`findPartyCopy`, `joinCopy` in `shared/sim/dungeons/copies.js`). Otherwise a new copy is made.
 - **Level:** a new copy is at the level of the party's highest member in that channel.
 - **Tougher with each member:** every creature still standing gets 60% more life as each member comes in (×1.6 for two, ×2.2 for three, ×2.8 for four). It isn't lowered when someone leaves.
 - **Told to everyone in it:** the boss waking and falling, the way out, gates, braziers, guardians and Frost Runes. Each member gets the boss's quest credit and their own first-clear reward. A Frost Rune can be picked up by anyone in the copy.

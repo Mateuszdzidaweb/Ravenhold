@@ -28,7 +28,7 @@ export const undead = {
     pack: true,
     resist: { poison: 25 },
   },
-  // In the skeletons' packs. Keeps its distance (tickCaster).
+  // In the skeletons' packs. Keeps its distance (shared/sim/bosses/shooters.js).
   skeleton_archer: {
     name: 'Bone Archer',
     hp: 52,
@@ -87,7 +87,7 @@ export const undead = {
     resist: { poison: 50, frost: 20 },
   },
   // Keeper of the ruined shrine's candles: a boss out in the wilds, two levels above the creatures round it. Its
-  // fight: tickCandle.
+  // fight: shared/sim/bosses/candlewarden.js.
   candle_wraith: {
     name: 'The Candlewarden',
     hp: 1500,

@@ -318,7 +318,7 @@ ok(C.phase === 'boss' && ev.some(e => e.e === 'bossrise'), 'the Hollow Deep: the
   }
   ok(
     ev.some(e => e.e === 'tele' && e.id === entity.id),
-    'the Hollow King still slams (his own script in BOSS_AI)',
+    'the Hollow King still slams (his own script in SCRIPTED_FIGHTS)',
   );
 }
 

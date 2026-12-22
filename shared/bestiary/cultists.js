@@ -26,7 +26,7 @@ export const cultists = {
     elite: true,
   },
   // Slams the ground where you stand, charges, and calls cave wolves at two thirds and one third of its life
-  // (tickHollow).
+  // (shared/sim/bosses/hollow-king.js).
   hollow_king: {
     name: 'The Hollow King',
     fire: 0.3,
@@ -73,7 +73,7 @@ export const cultists = {
     resist: { fire: 25 },
   },
   // Guards one of the glacier's Frost Runes. Her nova and the cultists she calls hurt more the longer the fight, so her
-  // blows are light (tickHerald).
+  // blows are light (shared/sim/bosses/pale-herald.js).
   pale_herald: {
     name: 'The Pale Herald',
     hp: 960,

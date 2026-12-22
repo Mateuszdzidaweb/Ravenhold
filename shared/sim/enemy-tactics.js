@@ -1,5 +1,6 @@
 import { lineOfSight } from '../path.js';
-import { BOSS_AI } from './boss-rules.js';
+import { SCRIPTED_FIGHTS } from './bosses.js';
+import { circleTarget } from './footwork.js';
 import { dist, rnd } from './maths.js';
 
 // Once it is fighting someone, a creature chases faster and swings more often (`swing`: times the wait).
@@ -8,7 +9,6 @@ const REPATH_SECONDS = 0.4;
 const MAX_LEAD = 1.1;
 const FLANK_DISTANCE = 8;
 const RECOVERY_SECONDS = 0.48;
-const RANGED_STEP = 1.25;
 const LANES = [0, 1, -1];
 
 export function pursue(sim, enemy, target, dt) {
@@ -45,7 +45,7 @@ export function pursue(sim, enemy, target, dt) {
 }
 
 function canManeuver(enemy, target) {
-  return target.kind === 'player' && !enemy.def.boss && !BOSS_AI[enemy.kind];
+  return target.kind === 'player' && !enemy.def.boss && !SCRIPTED_FIGHTS[enemy.kind];
 }
 
 function combatPlan(sim, enemy, target) {
@@ -81,24 +81,6 @@ export function fightInReach(sim, enemy, target, travel) {
   return circleTarget(sim, enemy, target, plan.side * travel);
 }
 
-function circleTarget(sim, enemy, target, travel) {
-  const distance = dist(enemy, target);
-  if (distance < 0.3 || travel === 0) return false;
-  const grid = sim.grids[enemy.zone];
-  const turn = Math.max(-0.32, Math.min(0.32, travel / distance));
-  const angle = Math.atan2(enemy.x - target.x, enemy.z - target.z) + turn;
-  const radius = enemy.def.ranged ? distance : Math.min(distance, (enemy.def.reach || 1.6) - 0.001);
-  const x = target.x + Math.sin(angle) * radius;
-  const z = target.z + Math.cos(angle) * radius;
-  if (!lineOfSight(grid, enemy.x, enemy.z, x, z) || !lineOfSight(grid, x, z, target.x, target.z)) {
-    return false;
-  }
-  enemy.x = x;
-  enemy.z = z;
-  enemy.rot = Math.atan2(target.x - x, target.z - z);
-  return true;
-}
-
 function swing(sim, enemy, target, plan) {
   const stats = enemy.def;
   const enraged = stats.boss && enemy.hp < enemy.maxHp * 0.25;
@@ -132,27 +114,6 @@ function swing(sim, enemy, target, plan) {
     }
   }
   sim.events.push(event);
-}
-
-export function repositionCaster(sim, enemy, target, travel) {
-  const state = enemy.bs;
-  if (target.kind !== 'player' || enemy.swungAt == null) return false;
-  if (sim.time - enemy.swungAt > enemy.def.atkRate) return false;
-  if (state.lastShot !== enemy.swungAt) {
-    state.lastShot = enemy.swungAt;
-    state.stepUntil = 0;
-    if (Math.random() < 0.6) {
-      state.stepUntil = sim.time + RANGED_STEP / enemy.def.speed;
-      state.side = Math.random() < 0.5 ? -1 : 1;
-    }
-  }
-  if (!(state.stepUntil > sim.time) || enemy.atkCd < 0.25) return false;
-  if (!circleTarget(sim, enemy, target, state.side * travel)) {
-    state.stepUntil = 0;
-    return false;
-  }
-  enemy.state = 'run';
-  return true;
 }
 
 export function chooseSkill(enemy, skills, distance, busy) {

@@ -8,7 +8,7 @@ import { ACTIVE } from './skills.js'; // (gemFits: a skill's class)
 // decides, gemGrade), socketed into a skill's open socket; each kind once per skill; taken out freely.
 //   gemMods(list)      a skill's socketed gems folded into one modifier object the Sim reads (p.G[s]) and the client's
 //                      tooltips use. Where each is applied: shared/sim/combat/ (skill-use.js first).
-// Drops: GEM_DROP and gemDrops (shared/items.js rollLoot, shared/chests.js, shared/sim/dungeons.js). Transform gems. A
+// Drops: GEM_DROP and gemDrops (shared/items.js rollLoot, shared/chests.js, shared/sim/boss-loot.js). Transform gems. A
 // gem is general: read through the skill it sits in, it does different things on different skills (Charge bursts in the
 // skill's element, Potency strengthens the skill's own status, Tempo ramps a skill without a cooldown and shortens one
 // with), and some only work on certain skills (kinds, needEl; gemFits: the picker greys the rest). Families: 'shape'

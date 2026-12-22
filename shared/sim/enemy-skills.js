@@ -6,6 +6,7 @@ import { walkable } from '../path.js';
 import { ENEMY_SKILL } from '../bestiary.js';
 import { dist, rnd } from './maths.js';
 import { chooseSkill } from './enemy-tactics.js';
+import { shootMissile } from './missiles.js';
 
 const r2 = v => +v.toFixed(2);
 const GAP = 2.5; // seconds between one creature's casts, whichever skills they are (two or three skills each)
@@ -168,7 +169,13 @@ export class EnemySkillsPart {
       return;
     }
     if (sh === 'bolt') {
-      this.throwShard(creature, C.x, C.z, { speed: K.speed, range: K.range + 2, on: K.on, mult: K.mult, el: K.el });
+      shootMissile(this, creature, C, {
+        speed: K.speed,
+        range: K.range + 2,
+        power: K.mult,
+        on: K.on,
+        element: K.el,
+      });
       return;
     }
     if (sh === 'pool') {

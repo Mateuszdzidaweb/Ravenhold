@@ -13,7 +13,8 @@
 //   isCritical, isDeadly
 import { OURO } from '../../items.js';
 import { ACTIVE, armourDR } from '../../skills.js';
-import { COLOSSUS, MATRON_SHIELD } from '../boss-rules.js';
+import { ICE_ARMOUR } from '../bosses/colossus.js';
+import { MATRON_SHIELD } from '../bosses/crystal-matron.js';
 
 // What an effect dealt sets nothing else off, so that effects never chain: gear's Legendary effects, the passive tree's
 // shrapnel and thorns, and an Overload gem's discharge.
@@ -72,7 +73,7 @@ export class DamagePart {
     // The Crystal Matron's shield is down as soon as her last pillar is, even while she can't act.
     if (target.shield && target.pillars) target.shield = target.pillars.some(id => this.ents.get(id)?.hp > 0);
     if (target.shield) hit.amount *= 1 - MATRON_SHIELD;
-    if (target.armour) hit.amount *= 1 - COLOSSUS.ARMOUR;
+    if (target.armour) hit.amount *= 1 - ICE_ARMOUR.absorbs;
     // Something burning beside a brazier lights it.
     if (hit.element === 'fire' && hit.isByPlayer && target.dg) this.fireAt(by, target.x, target.z, BRAZIER_REACH);
     // Poisoned by someone wearing Widow's Kiss.

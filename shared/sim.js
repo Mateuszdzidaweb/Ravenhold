@@ -8,6 +8,7 @@ import { DUNGEONS, baseZone } from './dungeon.js';
 import { cellCenter, nearestFree, toCell, walkable } from './path.js';
 import { RIFT } from './rift.js';
 import { ArmouryPart } from './sim/armoury.js';
+import { BossLootPart } from './sim/boss-loot.js';
 import { BountyPart } from './sim/bounty.js';
 import { ClientInputPart } from './sim/client-input.js';
 import { ArrowFlightPart } from './sim/combat/arrow-flight.js';
@@ -37,15 +38,21 @@ import { UseGemsPart } from './sim/combat/use-gems.js';
 import { CreatureTickPart } from './sim/creature-tick.js';
 import { CreaturesPart } from './sim/creatures.js';
 import { Crowd } from './sim/crowd.js';
-import { DungeonsPart } from './sim/dungeons.js';
+import { CopiesPart } from './sim/dungeons/copies.js';
+import { GatesPart } from './sim/dungeons/gates.js';
+import { GuardiansPart } from './sim/dungeons/guardians.js';
+import { ProgressPart } from './sim/dungeons/progress.js';
 import { EnemySkillsPart } from './sim/enemy-skills.js';
 import { ItemsPart } from './sim/items.js';
+import { KnockBackPart } from './sim/knock-back.js';
 import { LooksPart } from './sim/looks.js';
+import { tickMissiles } from './sim/missiles.js';
 import { PartyPart } from './sim/party.js';
 import { PlayerTickPart } from './sim/player-tick.js';
 import { PlayersPart } from './sim/players.js';
 import { PortalsPart } from './sim/portals.js';
 import { QuestsPart } from './sim/quests.js';
+import { RiftStonesPart } from './sim/rift-stones.js';
 import { SnapshotsPart } from './sim/snapshots.js';
 import { TradePart } from './sim/trade.js';
 import { WalkingPart } from './sim/walking.js';
@@ -140,7 +147,7 @@ export class Sim {
     }
     if (this.zones.length) this.tickZones(dt);
     if (this.hazards?.length) this.tickHazards(dt);
-    if (this.shots.length) this.tickShots(dt);
+    if (this.shots.length) tickMissiles(this, dt);
     this.tickChests(dt);
     this.tickStones();
     this.tickLoot(dt);
@@ -188,22 +195,26 @@ const PARTS = [
   ArrowsPart,
   AttacksPart,
   BlastsPart,
+  BossLootPart,
   BountyPart,
   BuffsPart,
   CastingPart,
   ClientInputPart,
+  CopiesPart,
   CreatureTickPart,
   CreaturesPart,
   DamagePart,
   DefencePart,
-  DungeonsPart,
   EnemySkillsPart,
   FirePart,
+  GatesPart,
   GroundPulsesPart,
   GroundSkillsPart,
+  GuardiansPart,
   HitPowerPart,
   ItemsPart,
   KillsPart,
+  KnockBackPart,
   LearningPart,
   LooksPart,
   MovesPart,
@@ -214,7 +225,9 @@ const PARTS = [
   PlayerTickPart,
   PlayersPart,
   PortalsPart,
+  ProgressPart,
   QuestsPart,
+  RiftStonesPart,
   SlamsPart,
   SnapshotsPart,
   StatusPart,
