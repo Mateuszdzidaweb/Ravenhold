@@ -7,10 +7,19 @@ const ICICLE_HEIGHT = 14; // metres above the ground where one appears
 const ICICLE_FALL_TIME = 0.3; // seconds
 const ICICLE_BURST_SIZE = 0.55;
 
+const ICE_MATERIAL = new THREE.MeshStandardMaterial({
+  color: 0xd8f2ff,
+  emissive: 0x2a6a9a,
+  emissiveIntensity: 0.6,
+  roughness: 0.1,
+  flatShading: true,
+});
+
 // Shapes and materials are shared by every shot. `live`: shot id -> { m: mesh, t: seconds left, vx, vz }, filled by
 // events/creature-shots.js.
 export const SHOT = {
   geo: new THREE.OctahedronGeometry(0.22, 0).scale(0.6, 0.6, 2.2),
+  iceMat: ICE_MATERIAL,
   live: new Map(),
   // a Bone Archer's arrow: a thin shaft along z, its point forward
   arrowGeo: mergeGeometries([
@@ -22,13 +31,7 @@ export const SHOT = {
 
 const ICICLE = {
   geo: new THREE.ConeGeometry(0.4, 2.4, 6).rotateX(Math.PI).translate(0, 1.2, 0),
-  mat: new THREE.MeshStandardMaterial({
-    color: 0xd8f2ff,
-    emissive: 0x2a6a9a,
-    emissiveIntensity: 0.6,
-    roughness: 0.1,
-    flatShading: true,
-  }),
+  mat: ICE_MATERIAL,
 };
 
 const fallingIcicles = []; // { mesh, time: seconds since it landed (negative while it falls), x, z }

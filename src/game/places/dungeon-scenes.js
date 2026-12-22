@@ -114,7 +114,7 @@ function forgetParts(inside) {
   const { scene, world } = game;
   const parts = new Set();
   inside.traverse(part => parts.add(part));
-  removeWhere(world.pickables, part => parts.has(part));
+  removeWhere(world.pickables, ({ mesh }) => parts.has(mesh));
   removeWhere(scene.userData.noAO, part => parts.has(part));
 }
 

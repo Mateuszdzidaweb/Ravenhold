@@ -27,9 +27,9 @@ function launchFirebolt(event, entity) {
 
 // a knife, a bone or a Bone Archer's arrow (`event.a`) flies as an arrow, a frost bolt as an icicle
 function launchSolidShot(event, entity) {
-  const { SHOT, ICICLE } = game;
+  const { SHOT } = game;
   const isArrowShaped = event.a || event.b === 'blade' || event.b === 'bone';
-  const mesh = isArrowShaped ? new THREE.Mesh(SHOT.arrowGeo, SHOT.arrowMat) : new THREE.Mesh(SHOT.geo, ICICLE.mat);
+  const mesh = isArrowShaped ? new THREE.Mesh(SHOT.arrowGeo, SHOT.arrowMat) : new THREE.Mesh(SHOT.geo, SHOT.iceMat);
   mesh.position.set(event.x, SHOT_HEIGHT, event.z);
   mesh.rotation.y = Math.atan2(event.vx, event.vz);
   game.scene.add(mesh);
