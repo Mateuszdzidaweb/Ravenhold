@@ -1,7 +1,7 @@
-// GPU point-sprite particles (fire, smoke, gunpowder, blood), decals and flashes.
+// The game's effects: skills, hits, statuses, warnings and what lies on the ground. The parts they stand on are in
+// src/render/effects/.
 import * as THREE from 'three';
 import { THEME } from '../theme.js';
-import { createTravelMark } from './travel-marks.js';
 import { Frost, iceHead, excludeFrostTrail } from './frost.js';
 import { createBlizzard } from './blizzard.js';
 import { poisonStyle, toxicZone, venomSplash } from './poison-path.js';
@@ -10,160 +10,22 @@ import { WAVE_LEAD } from '../../shared/skills.js';
 import { Fire } from './fire.js';
 import { Lightning } from './lightning.js';
 import { Earth } from './earth.js';
+import { ARROW_PARTS, createGlowBall, glowMaterial, hazeMaterial } from './effects/arrow-parts.js';
+import { Emitters } from './effects/emitters.js';
+import { ClickMark, createHoverRing, createTargetRing, turnTargetRing } from './effects/ground-marks.js';
+import { ParticlePool, setParticlePerspective } from './effects/particles.js';
+import { keepShaders } from './effects/shader-keepers.js';
+import { markShared, updateTransients } from './effects/transients.js';
 
 const DARK = THEME.id === 'dark';
+const FLASH_FADE = 14; // the part of the flash's light lost, a second
 // Forked Volley's arrows' streaks (arrow)
 const TAIL = new THREE.Vector3();
 const O_TAIL = { w: 0.045, life: 0.05, br: 0, rough: 0.09 };
 
-const VERT = `
-attribute float aSize; attribute vec4 aColor; varying vec4 vColor; uniform float uScale; uniform float uPersp;
-void main(){ vColor = aColor; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mv;
-  float dz = -mv.z, sz = aSize * uScale * (uPersp > 0.5 ? 1.0 / max(0.1, dz) : 1.0);
-  // particles drifting up into the lens (chimney smoke vs. the close camera) would become screen-sized
-  if (uPersp > 0.5) { vColor.a *= smoothstep(3.0, 7.0, dz); if (dz < 3.0) sz = 0.0; }
-  gl_PointSize = min(sz, 320.0); }`;
-
-const FRAG = `
-varying vec4 vColor; uniform sampler2D uTex;
-void main(){ float a = texture2D(uTex, gl_PointCoord).a; if (vColor.a * a < 0.004) discard; gl_FragColor = vec4(vColor.rgb, vColor.a * a); }`;
-
-class Pool {
-  constructor(max, blending, tex, scaleU) {
-    this.max = max;
-    this.n = 0;
-    this.p = new Float32Array(max * 3);
-    this.v = new Float32Array(max * 3);
-    this.life = new Float32Array(max);
-    this.ml = new Float32Array(max);
-    this.s0 = new Float32Array(max);
-    this.s1 = new Float32Array(max);
-    this.c0 = new Float32Array(max * 4);
-    this.c1 = new Float32Array(max * 4);
-    this.g = new Float32Array(max);
-    this.drag = new Float32Array(max);
-    const geo = new THREE.BufferGeometry();
-    this.aPos = new THREE.BufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage);
-    this.aCol = new THREE.BufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage);
-    this.aSize = new THREE.BufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage);
-    geo.setAttribute('position', this.aPos);
-    geo.setAttribute('aColor', this.aCol);
-    geo.setAttribute('aSize', this.aSize);
-    const mat = new THREE.ShaderMaterial({
-      vertexShader: VERT,
-      fragmentShader: FRAG,
-      transparent: true,
-      depthWrite: false,
-      blending,
-      uniforms: { uScale: scaleU, uPersp: Effects.persp, uTex: { value: tex } },
-    });
-    this.points = new THREE.Points(geo, mat);
-    this.points.frustumCulled = false;
-    this.points.renderOrder = 5;
-  }
-
-  spawn(x, y, z, vx, vy, vz, life, s0, s1, c0, c1, g = 0, drag = 0) {
-    if (this.n >= this.max) return;
-    const i = this.n++;
-    this.p.set([x, y, z], i * 3);
-    this.v.set([vx, vy, vz], i * 3);
-    this.life[i] = 0;
-    this.ml[i] = life;
-    this.s0[i] = s0;
-    this.s1[i] = s1;
-    this.c0.set(c0, i * 4);
-    this.c1.set(c1, i * 4);
-    this.g[i] = g;
-    this.drag[i] = drag;
-  }
-
-  update(dt) {
-    let i = 0;
-    while (i < this.n) {
-      this.life[i] += dt;
-      if (this.life[i] >= this.ml[i]) {
-        // swap-remove
-        const j = --this.n;
-        if (i !== j) {
-          for (const [arr, k] of [
-            [this.p, 3],
-            [this.v, 3],
-            [this.c0, 4],
-            [this.c1, 4],
-          ]) {
-            arr.copyWithin(i * k, j * k, j * k + k);
-          }
-          for (const arr of [this.life, this.ml, this.s0, this.s1, this.g, this.drag]) {
-            arr[i] = arr[j];
-          }
-        }
-        continue;
-      }
-      const d = Math.max(0, 1 - this.drag[i] * dt);
-      this.v[i * 3] *= d;
-      this.v[i * 3 + 1] = this.v[i * 3 + 1] * d - this.g[i] * dt;
-      this.v[i * 3 + 2] *= d;
-      this.p[i * 3] += this.v[i * 3] * dt;
-      this.p[i * 3 + 1] += this.v[i * 3 + 1] * dt;
-      this.p[i * 3 + 2] += this.v[i * 3 + 2] * dt;
-      i++;
-    }
-    const array = this.aPos.array;
-    const C = this.aCol.array;
-    const S = this.aSize.array;
-    for (let k = 0; k < this.n; k++) {
-      const t = this.life[k] / this.ml[k];
-      array[k * 3] = this.p[k * 3];
-      array[k * 3 + 1] = this.p[k * 3 + 1];
-      array[k * 3 + 2] = this.p[k * 3 + 2];
-      for (let c = 0; c < 4; c++) {
-        C[k * 4 + c] = this.c0[k * 4 + c] + (this.c1[k * 4 + c] - this.c0[k * 4 + c]) * t;
-      }
-      if (t < 0.1) C[k * 4 + 3] *= t / 0.1;
-      S[k] = this.s0[k] + (this.s1[k] - this.s0[k]) * t;
-    }
-    this.points.geometry.setDrawRange(0, this.n);
-    this.aPos.needsUpdate = this.aCol.needsUpdate = this.aSize.needsUpdate = true;
-  }
-}
-
 const R = (a, b) => a + Math.random() * (b - a);
 
-// free a finished effect: every geometry and material in it (arrowheads, glows, tracers used to stay on the GPU),
-// except shapes marked shared (frost.js crystals)
-function free(obj) {
-  obj.traverse(part => {
-    if (!part.userData.sharedGeo) part.geometry?.dispose();
-    if (!part.userData.sharedMat) {
-      for (const m of Array.isArray(part.material) ? part.material : part.material ? [part.material] : []) {
-        m.dispose();
-      }
-    }
-  });
-}
-
-// Arrows: every shot used to make its own shaft, tip and glow and free them when it
-// landed. Freeing the last material of a kind frees its shader too, so the next shot compiled it again: about one
-// shader compile a second while an archer fought (~1.5 ms each, a small hitch). Now they share these.
-const ARROW = {
-  shaft: [0.7, 0.9].map(len => new THREE.CylinderGeometry(0.012, 0.012, len, 4).rotateX(Math.PI / 2)),
-  tip: new THREE.ConeGeometry(0.03, 0.1, 4).rotateX(Math.PI / 2),
-  glow: [0.06, 0.09].map(r => new THREE.SphereGeometry(r, 8, 6)),
-  shaftMat: new THREE.MeshBasicMaterial({ color: 0x3a2a1a }),
-  tipMat: new THREE.MeshBasicMaterial({ color: 0x999999 }),
-  glowMats: new Map(),
-  softMats: new Map(),
-  lance: new THREE.CylinderGeometry(0.04, 0.0, 1.35, 6).rotateX(Math.PI / 2),
-  lanceSoft: new THREE.CylinderGeometry(0.13, 0.0, 1.15, 8).rotateX(Math.PI / 2),
-}; // a Pierce gem's tail of light behind the head (wide at the head, to a point behind)
-
 const PRING = new THREE.RingGeometry(0.7, 1, 32); // pierceRing's shape, shared
-
-const shared = m => {
-  m.userData.sharedGeo = true;
-  m.userData.sharedMat = true;
-  return m;
-};
 
 // ---- the warrior's effects: shared shapes scaled per use (sweeps, rings, a
 // shell, the crack decal's plane), each effect's own MeshBasicMaterial (the program is shared, so nothing compiles
@@ -224,116 +86,40 @@ function crackTex() {
   return crackT;
 }
 
-function glowMat(col) {
-  let m = ARROW.glowMats.get(col);
-  if (!m) {
-    m = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(col).multiplyScalar(2.4),
-      transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    ARROW.glowMats.set(col, m);
-  }
-  return m;
-}
-
-// (a faint, wide glow)
-function softMat(col) {
-  let m = ARROW.softMats.get(col);
-  if (!m) {
-    m = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(col).multiplyScalar(1.6),
-      transparent: true,
-      opacity: 0.2,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    ARROW.softMats.set(col, m);
-  }
-  return m;
-}
-
 export class Effects {
-  static persp = { value: 0 };
-
   constructor(scene, T) {
     this.scene = scene;
-    this.uScale = { value: 40 };
-    this.add = new Pool(3000, THREE.AdditiveBlending, T.soft, this.uScale);
-    this.norm = new Pool(2500, THREE.NormalBlending, T.soft, this.uScale);
+    this.uScale = { value: 40 }; // pixels to a metre
+    this.add = new ParticlePool(3000, THREE.AdditiveBlending, T.soft, this.uScale);
+    this.norm = new ParticlePool(2500, THREE.NormalBlending, T.soft, this.uScale);
     scene.add(this.add.points, this.norm.points);
     (scene.userData.noAO ||= []).push(this.add.points, this.norm.points);
-    this.emitters = [];
-    this.acc = new Map();
+    this.emitters = new Emitters(this.add, this.norm);
     this.flash = new THREE.PointLight(0xffc070, 0, 10, 1.6);
     scene.add(this.flash);
     this.transients = [];
-    // shader keepers: one far-away, never-seen mesh for each kind of plain material the short effects use (shock rings,
-    // slashes, warning circles, tracers, the arrows). Compiled with the rest at load, they keep those shaders alive
-    // between effects, so a fight never compiles one again
-    {
-      const geometry = new THREE.PlaneGeometry(0.01, 0.01);
-      const keep = [
-        new THREE.MeshBasicMaterial({ color: 0xffffff }),
-        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 }),
-      ];
-      for (const m of keep) {
-        const mesh = new THREE.Mesh(geometry, m);
-        mesh.position.y = -500;
-        scene.add(mesh);
-      }
-      const l = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0.01, 0)]),
-        new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true }),
-      );
-      l.position.y = -500;
-      scene.add(l);
-      for (const m of [ARROW.shaftMat]) {
-        const mesh = new THREE.Mesh(geometry, m);
-        mesh.position.y = -500;
-        scene.add(mesh);
-      }
-    }
+    keepShaders(scene);
     this.frost = new Frost(this); // the Frost path's ice (frost.js)
-    this.fire = new Fire(this); // the Fire path's flames (fire.js); this.camera is set by main.js
+    this.fire = new Fire(this); // the Fire path's flames (fire.js); this.camera is set by world-effects.js
     this.light = new Lightning(this); // the Lightning path's bolts, rod, orb and rune (lightning.js, Dark fantasy)
     // the warrior's Earthbreaker way: cracks, spikes, eruptions, the maul (earth.js, Dark fantasy)
     this.earth = new Earth(this);
-    // click marker + target rings
-    this.marker = createTravelMark();
-    this.markerT = 1;
-    scene.add(this.marker);
-    const geometry = new THREE.RingGeometry(0.55, 0.66, 48, 1, 0, Math.PI * 1.7);
-    geometry.rotateX(-Math.PI / 2);
-    this.targetRing = new THREE.Mesh(
-      geometry,
-      new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.85, depthWrite: false }),
-    );
-    this.targetRing.visible = false;
-    scene.add(this.targetRing);
-    this.hoverRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.55, 0.62, 48).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.6, depthWrite: false }),
-    );
-    this.hoverRing.visible = false;
-    scene.add(this.hoverRing);
+    this.clickMark = new ClickMark(scene);
+    this.targetRing = createTargetRing(scene);
+    this.hoverRing = createHoverRing(scene);
   }
 
-  setScale(pxPerUnit, persp = false) {
-    this.uScale.value = pxPerUnit;
-    Effects.persp.value = persp ? 1 : 0;
+  setScale(pixelsPerMetre, hasPerspective = false) {
+    this.uScale.value = pixelsPerMetre;
+    setParticlePerspective(hasPerspective);
   }
 
   setEmitters(list) {
-    this.emitters = list;
+    this.emitters.list = list;
   }
 
   clickAt(x, z, color = 0xffd478) {
-    this.marker.position.set(x, 0.04, z);
-    this.marker.material.color.set(color);
-    this.markerT = 0;
+    this.clickMark.show(x, z, color);
   }
 
   muzzle(from, to) {
@@ -459,10 +245,12 @@ export class Effects {
     const len = heavy ? 0.9 : 0.7;
     const ghost = !!o?.ghost;
     const icy = el === 'frost' && DARK;
-    const gm = ghost || icy ? glowMat(col) : null;
-    const m = shared(new THREE.Mesh(ARROW.shaft[heavy ? 1 : 0], gm || ARROW.shaftMat));
+    const gm = ghost || icy ? glowMaterial(col) : null;
+    const m = markShared(
+      new THREE.Mesh(heavy ? ARROW_PARTS.heavyShaft : ARROW_PARTS.shaft, gm || ARROW_PARTS.shaftMaterial),
+    );
     this.scene.add(m);
-    const tip = shared(new THREE.Mesh(ARROW.tip, gm || ARROW.tipMat));
+    const tip = markShared(new THREE.Mesh(ARROW_PARTS.tip, gm || ARROW_PARTS.tipMaterial));
     tip.position.z = len / 2;
     m.add(tip);
     const distance = from.distanceTo(to);
@@ -478,15 +266,15 @@ export class Effects {
     }
     if (el || ghost) {
       // an element arrow: its head glows in the element's colour
-      const glow = shared(new THREE.Mesh(ARROW.glow[heavy || ghost ? 1 : 0], glowMat(col)));
+      const glow = createGlowBall(col, heavy || ghost);
       glow.position.z = len / 2 + 0.03;
       m.add(glow);
     }
     if (o?.lance) {
-      const L = shared(new THREE.Mesh(ARROW.lance, glowMat(col)));
+      const L = markShared(new THREE.Mesh(ARROW_PARTS.lance, glowMaterial(col)));
       L.position.z = len / 2 - 0.62;
       m.add(L);
-      const S = shared(new THREE.Mesh(ARROW.lanceSoft, softMat(col)));
+      const S = markShared(new THREE.Mesh(ARROW_PARTS.lanceHaze, hazeMaterial(col)));
       S.position.z = len / 2 - 0.5;
       m.add(S);
     }
@@ -694,7 +482,7 @@ export class Effects {
 
   // a small glowing sphere in a colour, its shapes shared (a Fuse gem's embers, events.js)
   ember(col, big = false) {
-    return shared(new THREE.Mesh(ARROW.glow[big ? 1 : 0], glowMat(col)));
+    return createGlowBall(col, big);
   }
 
   // what an element arrow leaves behind in flight
@@ -1916,7 +1704,7 @@ export class Effects {
     bolt.rotation.x = Math.PI / 2;
     group.add(bolt);
     // the bolt's head (along the bolt's own axis)
-    const glow = shared(new THREE.Mesh(ARROW.glow[0], glowMat(0xffd060)));
+    const glow = createGlowBall(0xffd060);
     glow.position.set(0, 1.12, 0.56);
     bolt.add(glow);
     glow.position.set(0, 0.36, 0);
@@ -1945,7 +1733,7 @@ export class Effects {
     group.userData.shot = col => {
       recoil = 1;
       reload = 0.32;
-      glow.material = glowMat(col);
+      glow.material = glowMaterial(col);
     };
     group.userData.dispose = () => {
       for (const geo of [legGeo, headGeo, stockGeo, bowGeo, boltGeo]) {
@@ -3733,15 +3521,7 @@ export class Effects {
   }
 
   update(dt, zone, time) {
-    for (const emitter of this.emitters) {
-      if (emitter.zone !== zone || !emitter.rate) continue;
-      let a = (this.acc.get(emitter) || 0) + dt * emitter.rate;
-      while (a >= 1) {
-        a -= 1;
-        this.emit(emitter);
-      }
-      this.acc.set(emitter, a);
-    }
+    this.emitters.update(dt, zone);
     this.tickZones(dt, zone);
     this.frost.update(dt);
     this.fire.update(dt, this.camera);
@@ -3749,181 +3529,9 @@ export class Effects {
     this.earth.update(dt);
     this.add.update(dt);
     this.norm.update(dt);
-    this.flash.intensity *= Math.max(0, 1 - dt * 14);
-    if (this.markerT < 1) {
-      this.markerT = Math.min(1, this.markerT + dt / 0.5);
-      const progress = this.markerT;
-      this.marker.visible = progress < 1;
-      this.marker.material.opacity = 0.75 * (1 - THREE.MathUtils.smoothstep(progress, 0.28, 1));
-      this.marker.scale.setScalar(0.86 + 0.28 * (1 - progress) ** 6);
-      this.marker.rotation.y = 0.34 * (1 - progress) ** 5;
-    }
-    for (let index = this.transients.length - 1; index >= 0; index--) {
-      const transient = this.transients[index];
-      transient.t += dt;
-      if (transient.onUpdate) transient.onUpdate(Math.min(1, transient.t / transient.dur));
-      else transient.obj.material.opacity = Math.max(0, 1 - transient.t / transient.dur);
-      if (transient.t > transient.dur) {
-        transient.onEnd?.();
-        this.scene.remove(transient.obj);
-        free(transient.obj);
-        this.transients.splice(index, 1);
-      }
-    }
-    this.targetRing.rotation.y = time * 1.5;
-  }
-
-  emit(e) {
-    const p = e.pos;
-    const scale = e.scale || 1;
-    if (e.type === 'fire') {
-      const a = Math.random() * 6.28;
-      const r = Math.random() * 0.3 * scale;
-      const g = e.color === 'green';
-      this.add.spawn(
-        p.x + Math.cos(a) * r,
-        p.y,
-        p.z + Math.sin(a) * r,
-        R(-0.1, 0.1),
-        R(1.0, 2.0) * scale,
-        R(-0.1, 0.1),
-        R(0.35, 0.8),
-        R(0.45, 0.75) * scale,
-        0.08,
-        g ? [0.35, 1, 0.5, 0.9] : [1, 0.62, 0.22, 0.9],
-        g ? [0.05, 0.5, 0.25, 0] : [0.9, 0.15, 0.02, 0],
-      );
-      if (Math.random() < 0.15) {
-        this.add.spawn(
-          p.x,
-          p.y + 0.2,
-          p.z,
-          R(-0.4, 0.4),
-          R(1.5, 3),
-          R(-0.4, 0.4),
-          R(0.8, 1.6),
-          0.07,
-          0.02,
-          [1, 0.8, 0.4, 1],
-          [1, 0.3, 0, 0],
-          -0.2,
-        );
-      }
-    } else if (e.type === 'ember') {
-      // col: another colour (a Legendary bow's: bow-look.js); r: how far round
-      const r = e.r ?? 0.4;
-      const c = e.col;
-      this.add.spawn(
-        p.x + R(-r, r),
-        p.y,
-        p.z + R(-r * 0.75, r * 0.75),
-        R(-0.3, 0.3),
-        R(0.8, 2.0),
-        R(-0.3, 0.3),
-        R(0.6, 1.4),
-        0.08,
-        0.02,
-        c ? [c[0], c[1], c[2], 1] : [1, 0.7, 0.3, 1],
-        c ? [c[0] * 0.8, c[1] * 0.5, c[2] * 0.5, 0] : [1, 0.2, 0, 0],
-      );
-    } else if (e.type === 'wisps') {
-      // drifting will-o'-wisps: soft glowing motes, gold in town
-      const c = Math.random() < 0.7 ? [1, 0.8, 0.45, 0.9] : [0.55, 0.85, 1, 0.9];
-      this.add.spawn(
-        p.x + R(-14, 14),
-        R(0.4, 3.5),
-        p.z + R(-14, 14),
-        R(-0.3, 0.3),
-        R(-0.05, 0.25),
-        R(-0.3, 0.3),
-        R(3, 6),
-        R(0.08, 0.16),
-        0.02,
-        c,
-        [c[0], c[1], c[2], 0],
-      );
-    } else if (e.type === 'motes') {
-      // sunlit dust drifting around the camera focus
-      // r: how far round (the cave's light shafts: their own width)
-      const r = e.r || 12;
-      this.add.spawn(
-        p.x + R(-r, r),
-        R(0.3, 4),
-        p.z + R(-r, r),
-        R(-0.15, 0.15),
-        R(-0.05, 0.1),
-        R(-0.15, 0.15),
-        R(4, 8),
-        0.05,
-        0.05,
-        [1, 0.92, 0.75, 0.55],
-        [1, 0.9, 0.7, 0],
-      );
-    } else if (e.type === 'snow') {
-      // flakes falling and drifting, round the emitter (Frostfang Glacier, its cave mouth)
-      const r = e.r || 14;
-      this.norm.spawn(
-        p.x + R(-r, r),
-        R(5, 9),
-        p.z + R(-r, r),
-        R(-0.9, -0.3),
-        R(-1.6, -1.0),
-        R(-0.3, 0.3),
-        R(4, 6.5),
-        R(0.05, 0.11),
-        0.05,
-        [1, 1, 1, 0.95],
-        [0.92, 0.96, 1, 0],
-      );
-    } else if (e.type === 'gust') {
-      // snow blown low along the ground by the wind (Frostfang Glacier)
-      const r = e.r || 14;
-      this.norm.spawn(
-        p.x + R(-r, r),
-        R(0.05, 0.6),
-        p.z + R(-r, r),
-        R(-6.5, -3.5),
-        R(0, 0.35),
-        R(-1.4, -0.4),
-        R(0.7, 1.3),
-        R(0.05, 0.09),
-        R(0.2, 0.4),
-        [0.94, 0.97, 1, 0.5],
-        [0.9, 0.95, 1, 0],
-      );
-    } else if (e.type === 'mist') {
-      // cold mist rolling off ice (the Frozen Falls)
-      this.norm.spawn(
-        p.x + R(-1.5, 1.5),
-        p.y,
-        p.z + R(-1.5, 1.5),
-        R(-0.6, -0.1),
-        R(0.05, 0.25),
-        R(-0.3, 0.3),
-        R(3, 5),
-        R(1.0, 1.8),
-        R(2.0, 3.0),
-        [0.9, 0.96, 1, 0.22],
-        [0.9, 0.96, 1, 0],
-        0,
-        0.4,
-      );
-    } else if (e.type === 'smoke') {
-      this.norm.spawn(
-        p.x + R(-0.1, 0.1),
-        p.y,
-        p.z + R(-0.1, 0.1),
-        R(0.1, 0.4),
-        R(0.5, 0.9),
-        R(-0.2, 0.1),
-        R(3, 5.5),
-        R(0.4, 0.6),
-        R(2.2, 3.2),
-        [0.42, 0.4, 0.38, 0.32],
-        [0.6, 0.6, 0.6, 0],
-        -0.02,
-        0.2,
-      );
-    }
+    this.flash.intensity *= Math.max(0, 1 - dt * FLASH_FADE);
+    this.clickMark.update(dt);
+    updateTransients(this.scene, this.transients, dt);
+    turnTargetRing(this.targetRing, time);
   }
 }
