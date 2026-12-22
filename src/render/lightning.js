@@ -1066,13 +1066,7 @@ export class Lightning {
         this.glow(to.x, to.z, 3, 0.5, 1);
         this.fx.fire.scorch(at, 0.9, 7, 0.2);
         // the rod it became stands there now
-        if (this.fx.zones) {
-          for (const zone of this.fx.zones.values()) {
-            if (zone.k === 'rod' && Math.hypot(zone.x - to.x, zone.z - to.z) < 1) {
-              zone.showAt = Math.min(zone.showAt, Math.max(zone.t, 0.001));
-            }
-          }
-        }
+        this.fx.groundSkills.showRodAt(to.x, to.z);
         for (let index = 0; index < 16; index++) {
           this.fx.add.spawn(
             to.x,

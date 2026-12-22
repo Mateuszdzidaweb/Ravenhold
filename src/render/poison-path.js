@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { M_RANK, P_RANK, rankTier } from '../../shared/skills.js';
 
 const TURN = 2 * Math.PI;
+const SPORES_PER_COUNT = 1.6; // a second, for each of a style's `count`
 const ACID = [0.48, 0.86, 0.06, 0.83];
 const LIME = [0.75, 1, 0.16, 0.9];
 const PEARL = [0.82, 1, 0.52, 1];
@@ -123,27 +124,24 @@ export function leechDraw(fx, point, style) {
   }
 }
 
-export function toxicZone(fx, zone, dt) {
-  const style = zone.poison;
-  const swarm = zone.k === 'swarm';
-  const rate = style.count * (swarm ? 3 : 1.6);
-  zone.spores += dt * rate;
-  while (zone.spores >= 1) {
-    zone.spores--;
-    const angle = swarm ? zone.t * 6 + Math.random() * 1.4 : Math.random() * TURN;
-    const radius = zone.r * (swarm ? 0.42 + Math.random() * 0.42 : Math.sqrt(Math.random()) * 0.92);
-    const dx = radius * Math.cos(angle);
-    const dz = radius * Math.sin(angle);
-    const x = zone.x + dx;
-    const z = zone.z + dz;
-    const tint = style.tier === 2 && Math.random() < 0.3 ? SPORE : style.color;
-    if (swarm) {
-      const y = 1 + Math.sin(angle * 2) * 0.36;
-      fx.norm.spawn(x, y, z, -dz * 2, 0.3, dx * 2, 0.22, 0.13, 0.02, INK, FADE);
-      fx.add.spawn(x, y, z, -dz, 0, dx, 0.2, 0.09 * style.strength, 0.01, tint, FADE);
-    } else {
-      fx.norm.spawn(x, 0.09, z, -dx * 0.28, 0.48, -dz * 0.28, 0.85, 0.24, 0.92, VAPOUR, FADE);
-      fx.add.spawn(x, 0.12, z, 0, 0.4 + Math.random(), 0, 0.62, 0.08 * style.strength, 0.01, tint, FADE);
-    }
+// Spores and vapour drifting in off a gas cloud's ground. `cloud`: see gas-cloud.js in effects/ground-skills/.
+export function toxicCloudSpores(fx, cloud, dt) {
+  const { style } = cloud;
+  cloud.owedSpores += dt * style.count * SPORES_PER_COUNT;
+  while (cloud.owedSpores >= 1) {
+    cloud.owedSpores--;
+    addCloudSpore(fx, cloud, style);
   }
+}
+
+function addCloudSpore(fx, cloud, style) {
+  const angle = Math.random() * TURN;
+  const distance = cloud.radius * (Math.sqrt(Math.random()) * 0.92);
+  const dx = distance * Math.cos(angle);
+  const dz = distance * Math.sin(angle);
+  const x = cloud.x + dx;
+  const z = cloud.z + dz;
+  const color = style.tier === 2 && Math.random() < 0.3 ? SPORE : style.color;
+  fx.norm.spawn(x, 0.09, z, -dx * 0.28, 0.48, -dz * 0.28, 0.85, 0.24, 0.92, VAPOUR, FADE);
+  fx.add.spawn(x, 0.12, z, 0, 0.4 + Math.random(), 0, 0.62, 0.08 * style.strength, 0.01, color, FADE);
 }

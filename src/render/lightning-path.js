@@ -101,20 +101,21 @@ export function closeMark(fx, target, style, visible) {
   });
 }
 
-export function chargeZone(fx, zone) {
-  if (!zone.mesh.visible || zone.t < zone.nextCharge) return;
-  const style = zone.charge;
-  zone.nextCharge = zone.t + style.interval;
-  const rod = zone.k === 'rod';
-  const center = zone.mesh.position;
-  const radius = rod ? 0.42 : 0.74 * zone.mesh.scale.x;
-  const phase = zone.t * (rod ? 5 : 7);
+// Currents running up a Storm Rod, or round a Ball Lightning. `skill`: see storm-rod.js and ball-lightning.js in
+// effects/ground-skills/.
+export function chargeCurrents(fx, skill, { isRod }) {
+  if (!skill.mesh.visible || skill.age < skill.nextCurrent) return;
+  const { style } = skill;
+  skill.nextCurrent = skill.age + style.interval;
+  const center = skill.mesh.position;
+  const radius = isRod ? 0.42 : 0.74 * skill.mesh.scale.x;
+  const phase = skill.age * (isRod ? 5 : 7);
   for (let lane = 0; lane <= style.tier; lane++) {
     const angle = phase + lane * TURN / (style.tier + 1);
     const offset = Math.sin(angle) * radius;
-    const height = rod ? 0.22 + (zone.t * 1.6 + lane * 0.35) % 1.18 : center.y;
+    const height = isRod ? 0.22 + (skill.age * 1.6 + lane * 0.35) % 1.18 : center.y;
     start.set(center.x + radius * Math.cos(angle), height, center.z + offset);
-    if (!rod) start.y += offset * (lane === 1 ? -0.72 : 0.72);
+    if (!isRod) start.y += offset * (lane === 1 ? -0.72 : 0.72);
     end.set(center.x + radius * Math.cos(angle - 0.84), start.y - 0.18, center.z + radius * Math.sin(angle - 0.84));
     fx.light.bolt(start, end, style.filament);
     spark(fx, style, start, 0.14, 0.28, lane === 2 ? LILAC : style.tint);

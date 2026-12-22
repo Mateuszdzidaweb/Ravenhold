@@ -955,7 +955,8 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         // Blizzard: both arms hurl an orb of ice at the sky; it bursts into the storm cloud
         // (made more of) the cold gathers between his hands as he winds up, snow spirals up round him, a puff of cold
         // is thrown up with the orb, and the orb bursts into a crown of crystals in the sky as the cloud forms; the
-        // storm itself (effects.js tickZones): a gust rolling out and a ring of ice crystals at its edge as it opens,
+        // storm itself (effects/ground-skills/blizzard.js): a gust rolling out and a ring of ice crystals at its edge
+        // as it opens,
         // snow spiralling in and up, gusts tearing round it, heavy ice bolts bursting into crystals where they strike,
         // the cloud lit from inside, and a last gust as it dies
         if (!v.c.skill?.('blizzard')) anim('rain');

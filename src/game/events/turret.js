@@ -1,4 +1,5 @@
-// A Ballista gem's turret firing (shared/gems.js): it swings onto its target, kicks and reloads (effects.js ballista),
+// A Ballista gem's turret firing (shared/gems.js): it swings onto its target, kicks and reloads (turret.js in
+// src/render/effects/ground-skills/),
 // a flare at its head and a heavy bolt with the skill's trail.
 import * as THREE from 'three';
 import { ACTIVE } from '../../../shared/skills.js';
@@ -32,10 +33,10 @@ function fireTurret(event) {
 }
 
 function turnTurret(event, target, color) {
-  const turret = game.fx.zones?.get(event.zid)?.mesh;
+  const turret = game.fx.groundSkills.get(event.zid);
   if (!turret) return;
-  turret.userData.aim?.(Math.atan2(target.x - event.x, target.z - event.z));
-  turret.userData.shot?.(color);
+  turret.aimAt(Math.atan2(target.x - event.x, target.z - event.z));
+  turret.shoot(color);
 }
 
 // a Multiply gem's phantom beside the bolt

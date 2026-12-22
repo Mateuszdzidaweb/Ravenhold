@@ -48,7 +48,7 @@ function springFrostTrap(event, place) {
   game.fx.frost.springTrap(place, event.r || 3.5);
   game.fx.statusBurst(place.clone().setY(0.6), 'frz');
   // a Minefield gem's mine will spring again: it stays, dimmed, until it is armed
-  if (event.rearm && event.zid) game.fx.zoneRearm(event.zid, event.rearm);
+  if (event.rearm && event.zid) game.fx.groundSkills.get(event.zid)?.rearmIn(event.rearm);
 }
 
 function burstOfFrost(event, place) {
