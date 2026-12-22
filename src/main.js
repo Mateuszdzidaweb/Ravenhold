@@ -927,12 +927,26 @@ const post = makePost(renderer, scene, camera);
 post.setQuality(gfx);
 let fxOn = true;
 
-// a preset picked in the Help menu (src/ui/game-ui/hud-settings.js): the resolution, the effects and the frame rate change at once
-// (and 'auto': back to the level Auto last reached)
-function applyGfx() {
+// A new size wipes the canvas, so it waits for the next frame and is set just before that frame is drawn. Set at any
+// other moment, the browser can show the wiped canvas: a black flash.
+let pictureSizeDue = false;
+
+function fitPicture() {
+  pictureSizeDue = true;
+}
+
+function applyPictureSize() {
+  if (!pictureSizeDue) return;
+  pictureSizeDue = false;
   renderer.setPixelRatio(pixelRatio());
   renderer.setSize(innerWidth, innerHeight);
   post.setSize(innerWidth, innerHeight);
+}
+
+// a preset picked in the Help menu (src/ui/game-ui/hud-settings.js): the resolution, the effects and the frame rate change at once
+// (and 'auto': back to the level Auto last reached)
+function applyGfx() {
+  fitPicture();
   post.setQuality(gfx);
   if (sun.shadow.mapSize.x !== gfx.shadow) {
     sun.shadow.mapSize.set(gfx.shadow, gfx.shadow);
@@ -2488,13 +2502,7 @@ addEventListener('keydown', event => {
   }
 });
 
-const fitView = () => {
-  renderer.setPixelRatio(pixelRatio());
-  renderer.setSize(innerWidth, innerHeight);
-  post.setSize(innerWidth, innerHeight);
-};
-
-addEventListener('resize', fitView);
+addEventListener('resize', fitPicture);
 
 // a window moved to a screen of another scale (a Retina laptop and a 1× monitor) changes devicePixelRatio, which
 // doesn't always come with a resize event
@@ -2503,7 +2511,7 @@ addEventListener('resize', fitView);
     matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener(
       'change',
       () => {
-        fitView();
+        fitPicture();
         watchScale();
       },
       { once: true },
@@ -3479,6 +3487,7 @@ function frame(now = performance.now()) {
   updateCreatureMissiles(dt);
   post.grade.uniforms.uTime.value = time % 10;
   scene.updateMatrixWorld(); // once a frame (scene.matrixWorldAutoUpdate is off: see `actors`)
+  applyPictureSize();
   const gq = gpuScale.begin();
   if (fxOn) post.render();
   else renderer.render(scene, camera);
@@ -3498,11 +3507,7 @@ function frame(now = performance.now()) {
   autoQ.gpu(gpuScale.ms);
   autoQ.tick(now, gpuScale.ms, !!gfx.dyn && gpuScale.ms != null && gpuScale.k > gfx.dyn.min + 0.01, gfxMode === 'auto');
   // automatic resolution (gpu-scale.js)
-  if (gpuScale.poll(now, gfx.dyn)) {
-    renderer.setPixelRatio(pixelRatio());
-    renderer.setSize(innerWidth, innerHeight);
-    post.setSize(innerWidth, innerHeight);
-  }
+  if (gpuScale.poll(now, gfx.dyn)) fitPicture();
   frames++;
   fpsT += dt;
   if (fpsT > 0.5) {
@@ -3525,17 +3530,18 @@ function frame(now = performance.now()) {
 }
 
 // your house: its shaders (the indoor lights' set) are compiled in the background a few seconds after you're in, not at
-// load (+40 shaders, a longer load) and not on the way in (a 1.6 s freeze the first time). compileAsync starts the
-// compiles in this tick with the town hidden and the house shown, then the browser finishes them off the main thread.
+// load (+40 shaders, a longer load) and not on the way in (a 1.6 s freeze the first time). compile starts
+// them in this tick with the town hidden and the house shown, then the browser finishes them off the main thread.
+// (three's compileAsync only adds a wait for the result, and that wait fails when a material is thrown away meanwhile.)
 setTimeout(function warmHome() {
-  if (!me || myZone !== 'town' || !renderer.compileAsync) {
+  if (!me || myZone !== 'town') {
     setTimeout(warmHome, 3000);
     return;
   }
   world.town.visible = false;
   world.home.visible = true;
   try {
-    renderer.compileAsync(scene, camera).catch(() => {});
+    renderer.compile(scene, camera);
   } finally {
     world.home.visible = false;
     world.town.visible = true;
@@ -3549,7 +3555,7 @@ setTimeout(function warmHome() {
     world.town.visible = false;
     world.farm.visible = true;
     try {
-      renderer.compileAsync(scene, camera).catch(() => {});
+      renderer.compile(scene, camera);
     } finally {
       world.farm.visible = false;
       world.town.visible = true;
@@ -3563,7 +3569,7 @@ setTimeout(function warmHome() {
       world.town.visible = false;
       world.market.visible = true;
       try {
-        renderer.compileAsync(scene, camera).catch(() => {});
+        renderer.compile(scene, camera);
       } finally {
         world.market.visible = false;
         world.town.visible = true;

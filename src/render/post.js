@@ -141,11 +141,15 @@ export function makePost(renderer, scene, camera) {
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const gTAOPass = new GTAOPass(scene, camera, size.x, size.y);
+  let aoReady = false; // whether there is shading from an earlier frame to lay on again (see halfRate)
   // ambient occlusion at half resolution: soft anyway, and the extra normal/depth render of the scene costs a quarter
   // as much
   {
     const set = gTAOPass.setSize.bind(gTAOPass);
-    gTAOPass.setSize = (w, h) => set(Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(h / 2)));
+    gTAOPass.setSize = (w, h) => {
+      set(Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(h / 2)));
+      aoReady = false; // a new size empties the kept shading, and laying that on draws a black picture
+    };
   }
   gTAOPass.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.5, thickness: 2.0, scale: 1.0, samples: 12 });
   gTAOPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
@@ -156,7 +160,6 @@ export function makePost(renderer, scene, camera) {
   // every other frame (the Balanced graphics setting): the shading from the last frame is laid on again, without the
   // second draw of the scene (normals and depth) or the AO itself. It changes slowly, so a frame's lag doesn't show.
   let aoN = 0;
-  let aoReady = false;
   gTAOPass.halfRate = false;
   gTAOPass.render = (renderer, writeBuffer, readBuffer, ...rest) => {
     if (gTAOPass.halfRate && aoReady && aoN++ & 1) {
