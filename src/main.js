@@ -1,103 +1,72 @@
-import * as THREE from 'three';
-import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { THEME } from './theme.js';
 import { makeTextures } from './render/textures.js';
 import { buildWorld } from './render/world.js';
-import { loadModels, modelCharacter, MODELS } from './render/models.js';
-import { Effects } from './render/effects.js';
+import { loadModels } from './render/models.js';
 import { makeLoadingScreen } from './ui/loading-screen.js';
 import { makeTownPortals } from './render/town-portal.js';
-import { setChestFx } from './render/chests.js';
-import { makeSound } from './audio/sound.js';
-import { sharpState } from './render/sharp-textures.js';
-import { VENDORS } from '../shared/world.js';
-import { ACT1, questState } from '../shared/quests.js';
 import { createGameUI } from './ui/game-ui.js';
 import { initHelpLine } from './ui/help-line.js';
 import { allowPlaying, leaveGame, openStartScreen, showLoading } from './ui/start-screen.js';
 import { enterGame, initEnterGame } from './game/entry/enter-game.js';
-import { initFirstView, showWorldWhenReady } from './game/entry/first-view.js';
+import { initFirstView } from './game/entry/first-view.js';
 import { createEscMenu } from './ui/esc-menu.js';
 import { createKeySettings } from './ui/key-settings.js';
 import { log, chatUI } from './ui/chat.js';
-import { preloadItemModels, preloadArmour, MODEL_BASES, cachedItemModels } from './render/item-models.js';
 import { initEvents, ELEMENT_COLORS } from './game/events.js';
 import { initSkillFx, playSkill } from './game/skill-fx.js';
 import { initMasteryFx } from './game/mastery-fx.js';
-import { BOW_T } from './render/bow-look.js';
-import { initCombatFeel, tickCombatFeel } from './game/combat-feel.js';
-import { initLoot, lootViews, lootMin, lootShown, chestViews } from './game/loot.js';
+import { initCombatFeel } from './game/combat-feel.js';
+import { initLoot, lootViews, lootMin, chestViews } from './game/loot.js';
 import { createMinimap } from './ui/minimap.js';
-import { initPings, tickPings, pings } from './game/pings.js';
-import { grassPush } from './render/nature.js';
+import { initPings, pings } from './game/pings.js';
 import { createVoices } from './audio/voice.js';
-import { initFootsteps, updateFootsteps } from './game/footsteps.js';
+import { initFootsteps } from './game/footsteps.js';
 import { initSkillSounds, skillSound } from './game/skill-sounds.js';
-import { SHOT, dropIcicle, initCreatureMissiles, updateCreatureMissiles } from './game/creature-missiles.js';
-import { gatherViews, initGathering, updateGathering } from './game/gathering.js';
-import {
-  applyTextureDetail,
-  getAutoQuality,
-  getLevel,
-  getLevelName,
-  getMode,
-  initQuality,
-  measureFrame,
-} from './game/picture/quality.js';
-import { drawPicture, getPost, initDrawing } from './game/picture/draw.js';
-import { getGpuScale } from './game/picture/resolution.js';
-import { initFramePace, needsNewShadows, pace, startFrame } from './game/picture/frame-pace.js';
-import { applyLighting, initLighting } from './game/picture/lighting.js';
-import { daylight, updateDaylight } from './game/picture/day-cycle.js';
-import { initSun, sun, updateSun } from './game/picture/sun.js';
-import { camera, cameraDirection, cameraTarget, HAS_PERSPECTIVE, isInView, jolt, pixelsPerMetre, toScreen, updateCamera } from './game/picture/camera.js';
-import { initSeeThroughWalls, updateSeeThroughWalls } from './game/picture/see-through-walls.js';
-import {
-  addTownspeople,
-  closeWindowsLeftBehind,
-  getTownspeopleModels,
-  updateTownspeople,
-} from './game/townspeople/townspeople.js';
-import { initDungeonScenes, isDungeonLoading, takeDown } from './game/places/dungeon-scenes.js';
-import { dungeonRun } from './game/places/dungeon-run.js';
-import { sendTextures, warmUpPlaces } from './game/places/warm-up.js';
-import { getDungeon, initWhere, isInTown } from './game/places/where.js';
-import { getArrivalTime, initZoneChange, showZone } from './game/places/zone-change.js';
-import { initBrazierPrompt, updateBrazierPrompt } from './ui/brazier-prompt.js';
+import { SHOT, dropIcicle, initCreatureMissiles } from './game/creature-missiles.js';
+import { gatherViews, initGathering } from './game/gathering.js';
+import { applyTextureDetail, getLevel, initQuality } from './game/picture/quality.js';
+import { getPost, initDrawing } from './game/picture/draw.js';
+import { initFramePace } from './game/picture/frame-pace.js';
+import { initLighting } from './game/picture/lighting.js';
+import { initSun } from './game/picture/sun.js';
+import { jolt } from './game/picture/camera.js';
+import { initSeeThroughWalls } from './game/picture/see-through-walls.js';
+import { addTownspeople, getTownspeopleModels } from './game/townspeople/townspeople.js';
+import { initDungeonScenes } from './game/places/dungeon-scenes.js';
+import { fetchItemModels, sendTextures, warmUpPlaces } from './game/places/warm-up.js';
+import { initWhere } from './game/places/where.js';
+import { initZoneChange } from './game/places/zone-change.js';
+import { initBrazierPrompt } from './ui/brazier-prompt.js';
 import { initWhiteout } from './ui/whiteout.js';
 import { createRenderer } from './render/renderer.js';
 import { createScene, skipSoftShadows } from './render/scene.js';
 import { addSkyLight } from './render/sky-light.js';
-import { initDayClock, updateDayClock } from './ui/day-clock.js';
-import { initQuestGoals, updateQuestPillar } from './game/quest-goals.js';
+import { initDayClock } from './ui/day-clock.js';
+import { addDebugHandle } from './game/debug-handle.js';
+import { handPos, headPos } from './game/entities/body-points.js';
+import { getTime, startFrames } from './game/frame.js';
+import { initGrass } from './game/grass.js';
+import { initLootMotion } from './game/loot-motion.js';
+import { createSound } from './game/sound.js';
+import { createEffects } from './game/world-effects.js';
+import { initMovingParts } from './game/world-motion.js';
+import { initQuestGoals } from './game/quest-goals.js';
 import { createJournalWindow } from './ui/journal-window.js';
 import { createMapWindow } from './ui/map-window.js';
 import { addMenuButtons } from './ui/menu-buttons.js';
 import { initMessages, notice, toast } from './ui/messages.js';
 import { initRewardTips } from './ui/reward-tips.js';
 import { addSoundSettings } from './ui/sound-settings.js';
-import { initStatusDisplay, updateStatusDisplay } from './ui/status-display.js';
+import { initStatusDisplay } from './ui/status-display.js';
 import { initTutorial } from './game/tutorial.js';
-import { initInput, updateCursor } from './game/input.js';
-import { getWantedZoom, setWantedZoom, updateCameraTurn } from './game/input/camera-control.js';
-import { showSelection } from './game/input/selection.js';
-import { talkOnArrival } from './game/input/talk-on-arrival.js';
-import { drawEntities, initEntityDrawing } from './game/entities/draw-entities.js';
-import { updateLeaps } from './game/entities/leaps.js';
+import { initInput } from './game/input.js';
+import { initEntityDrawing } from './game/entities/draw-entities.js';
 import { initServerMessages } from './game/server/messages.js';
-import { getParty, getSocialState, updateSocialBars } from './game/server/social.js';
-import {
-  canReturnThroughPortal,
-  getLastFarEnd,
-  getOpenPortals,
-  initTownPortals,
-  useTownPortalKey,
-} from './game/town-portals.js';
-import { floatText, initFloatText, updateFloatText } from './ui/float-text.js';
+import { getParty, getSocialState } from './game/server/social.js';
+import { getLastFarEnd, getOpenPortals, initTownPortals, useTownPortalKey } from './game/town-portals.js';
+import { floatText, initFloatText } from './ui/float-text.js';
 import { initQuestTracker, npcName, renderQuestTracker } from './ui/quest-tracker.js';
 import { initNpcDialog, showLore } from './ui/npc-dialog.js';
-
-const GRASS_OTHERS = [null, null]; // reused every frame
 
 // The game's shared state, for the parts of the client in their own files (split out of this file): they read and
 // change these through `game.<name>`. Getters, so they always see the current value.
@@ -155,6 +124,9 @@ const game = {
   },
   get dname() {
     return dname;
+  },
+  get drawMinimap() {
+    return drawMinimap;
   },
   get dropIcicle() {
     return dropIcicle;
@@ -219,6 +191,9 @@ const game = {
   get myZone() {
     return myZone;
   },
+  set myZone(v) {
+    myZone = v;
+  },
   get net() {
     return net;
   },
@@ -265,16 +240,10 @@ const game = {
     return snd;
   },
   get time() {
-    return time;
+    return getTime();
   },
   get toast() {
     return toast;
-  },
-  get tpCasting() {
-    return tpCasting;
-  },
-  set tpCasting(v) {
-    tpCasting = v;
   },
   get ui() {
     return ui;
@@ -307,6 +276,9 @@ initFramePace(game);
 initWhere(game);
 initZoneChange(game);
 initSeeThroughWalls(game);
+initGrass(game);
+initMovingParts(game);
+initLootMotion(game);
 
 const $ = id => document.getElementById(id);
 const FAN = THEME.world.style === 'fantasy';
@@ -341,57 +313,21 @@ const T = makeTextures(THEME.tex);
 const world = buildWorld(T, shared);
 skipSoftShadows(scene, world.noAO);
 scene.add(world.town, world.tavern, world.home, world.farm, world.market);
-// (map pings: src/game/pings.js)
-const fx = new Effects(scene, T);
-fx.camera = camera;
-fx.posOf = id => ents.get(id);
+const { fx, emitters, motesPosition } = createEffects(game, T);
 initPings(scene);
-
-// a big burst within 12 m punches the camera (Ball Lightning, Blizzard: zones, no owner known) // fire.js turns its
-// flames to face it; posOf: a zone that follows someone (a Mantle gem's Blizzard)
-fx.kickNear = (x, z, k) => {
-  const entity = ents.get(myId);
-  if (entity && (entity.x - x) ** 2 + (entity.z - z) ** 2 < 144) jolt.kick = Math.max(jolt.kick, k);
-};
-
 initCombatFeel(game); // stuck arrows and blood on the ground (src/game/combat-feel.js)
-setChestFx(fx); // chests' motes
-const emitters = [...world.emitters];
 
-const motes = {
-  type: THEME.world.wisps ? 'wisps' : 'motes',
-  zone: 'town',
-  pos: new THREE.Vector3(),
-  rate: THEME.world.dust ? 14 : THEME.world.wisps ? 10 : 0,
-};
-
-emitters.push(motes);
-fx.setEmitters(emitters);
-
-initDungeonScenes(game, { textures: T, time: shared.uTime, motesPosition: motes.pos });
+initDungeonScenes(game, { textures: T, time: shared.uTime, motesPosition });
 
 // the loading screen while going into or out of the cave, or waking outside it after dying (src/ui/loading-screen.js)
 const loadScreen = makeLoadingScreen();
 // Frostfang Glacier's creatures made of ice or crystal: they chip and shatter
 const GOLEM = /golem|frost_colossus|crystal|bridge_warden/;
-// sound (src/audio/sound.js): made in code, switched on by the first click or key (browsers allow nothing before)
-const snd = makeSound({ main: THEME.id === 'dark' });
-for (const event of ['pointerdown', 'keydown']) {
-  addEventListener(event, () => snd.unlock(), { capture: true });
-}
-
-{
-  const v = new THREE.Vector3();
-  snd.setLocator((x, z) => {
-    v.set(x, 1, z).project(camera);
-    return [v.x, Math.hypot(x - cameraTarget.x, z - cameraTarget.z)];
-  });
-}
+const snd = createSound(game);
 
 // town portals (shared/sim.js "Town portal"): drawn from the snapshot's list; T or the bar button opens one or takes
 // you back
 const townPortals = makeTownPortals(scene, shared.uTime);
-let tpCasting = 0; // seconds of cast left
 
 initDrawing(game);
 initSun(game, getLevel().shadow);
@@ -418,17 +354,6 @@ const ui = createGameUI({
 });
 
 initMessages();
-
-const handPos = v => {
-  const p = new THREE.Vector3();
-  v.c.muzzle.getWorldPosition(p);
-  if (p.y < 0.5 || !isFinite(p.y)) {
-    p.set(v.x + Math.sin(v.rot) * 0.5, 1.4, v.z + Math.cos(v.rot) * 0.5);
-  }
-  return p;
-};
-
-const headPos = (v, h = 1.9) => new THREE.Vector3(v.x, h, v.z);
 
 // ------------------------------------------------------------------ quests (shared/quests.js; the server tracks
 // progress and pays rewards)
@@ -471,275 +396,11 @@ const worldMap = createMapWindow(game);
 addMenuButtons(game, mmc);
 addEventListener('rh-whisper', event => chatUI.openTo(event.detail)); // Message on a friend in the Social window
 
-// ------------------------------------------------------------------ main loop
-const clock = new THREE.Clock();
-let frames = 0;
-let fpsT = 0;
-let time = 0;
-let mapT = 0;
-
-// Every dungeon of a kind sounds the same.
-function soundPlace(dungeon) {
-  if (!dungeon) return myZone;
-  return dungeon.theme === 'ice' ? 'glacier' : 'cave';
-}
-
-function frame(now = performance.now()) {
-  if (!startFrame(now, getLevel())) {
-    requestAnimationFrame(frame);
-    return;
-  }
-  const startedAt = performance.now();
-  renderer.shadowMap.needsUpdate = needsNewShadows();
-  // the bow looks' clock (bow-look.js), whoever is playing
-  const dt = Math.min(0.05, clock.getDelta());
-  time += dt;
-  shared.uTime.value = time;
-  BOW_T.value = performance.now() * 0.001;
-  const entity = ents.get(myId);
-  if (THEME.id === 'dark') {
-    // grass bends round the hero and the two nearest moving walkers (Dark fantasy; src/render/nature.js)
-    const here = entity && myZone === 'town' ? entity : null;
-    let a = null;
-    let b = null;
-    let da = 144;
-    let db = 144;
-    if (here) {
-      for (const e of ents.values()) {
-        if (e === entity || e.zone !== 'town' || Math.abs(e.tx - e.x) + Math.abs(e.tz - e.z) < 0.02) {
-          continue;
-        }
-        const d2 = (e.x - entity.x) ** 2 + (e.z - entity.z) ** 2;
-        if (d2 < da) {
-          b = a;
-          db = da;
-          a = e;
-          da = d2;
-        } else if (d2 < db) {
-          b = e;
-          db = d2;
-        }
-      }
-    }
-    GRASS_OTHERS[0] = a;
-    GRASS_OTHERS[1] = b;
-    grassPush(dt, here, GRASS_OTHERS);
-  }
-  if (entity && entity.zone !== myZone) {
-    myZone = entity.zone;
-    showZone(now);
-  }
-  updateCameraTurn(dt);
-  updateCamera(dt, entity, getWantedZoom());
-  updateSun();
-  updateDayClock(dt);
-  updateDaylight(dt);
-  applyLighting();
-  motes.pos.copy(cameraTarget);
-  {
-    // a dungeon's own per-frame work (the cave's lights follow the hero; the glacier's footprints)
-    const dg = world.dg[myZone];
-    if (dg?.visible) dg.userData.tick?.(dt, cameraTarget, ents.get(myId));
-  }
-
-  // entities
-  townPortals.update(camera);
-  if (tpCasting > 0) tpCasting = Math.max(0, tpCasting - dt);
-  // music and ambience only once you're in the world
-  if (myId) {
-    const dungeon = getDungeon(myZone);
-    snd.setScene({
-      zone: soundPlace(dungeon),
-      inTown: isInTown(),
-      night: daylight.night,
-      boss: Boolean(dungeon) && dungeonRun.phase === 'boss',
-    });
-    snd.tick(dt);
-  }
-  updateFootsteps(ents.get(myId));
-  ui.setTownPortal({ casting: tpCasting > 0 ? 2.5 : 0, ret: canReturnThroughPortal() });
-  drawEntities(dt);
-  updateTownspeople(dt, time);
-  updateGathering(time);
-  talkOnArrival();
-  closeWindowsLeftBehind();
-  for (const s of world.swing) {
-    s.rotation.x = Math.sin(time * 1.7) * 0.08;
-  }
-  // the windmill's sails (src/render/world.js windmillSails)
-  if (myZone === 'town') {
-    for (const s of world.spin) {
-      s.obj.rotation.z -= dt * s.speed;
-    }
-  }
-  for (const sp of world.spin || []) {
-    if (sp.axis === 'z') {
-      sp.obj.rotation.z += dt * sp.speed;
-    } else {
-      sp.obj.rotation.y += dt * sp.speed;
-      if (sp.bob) sp.obj.position.y = sp.y + Math.sin(time * 1.3) * sp.bob;
-    }
-  }
-  for (const pu of world.pulse || []) {
-    pu.mat.opacity = pu.base + Math.sin(time * pu.speed) * pu.amp;
-    if (pu.rot) pu.rot.rotation.z = time * 0.05;
-  }
-  for (const fireLight of world.fireLights) {
-    fireLight.light.intensity =
-      fireLight.base *
-      (0.82 +
-        Math.sin(time * 13 + fireLight.base) * 0.06 +
-        Math.sin(time * 7.3) * 0.07 +
-        Math.random() * (fireLight.soft ? 0.04 : 0.1));
-  }
-  world.water.material.normalMap.offset.set(time * 0.012, time * 0.007);
-
-  updateCursor(dt);
-  showSelection();
-
-  updateSeeThroughWalls(dt, entity);
-  fx.setScale(pixelsPerMetre(renderer.getPixelRatio()), HAS_PERSPECTIVE);
-  fx.update(dt, myZone, time);
-
-  tickCombatFeel(dt); // stuck arrows follow their bones, blood fades (src/game/combat-feel.js)
-  updateFloatText(dt, toScreen);
-  for (const chestView of chestViews.values()) {
-    const vis = chestView.zn === myZone;
-    chestView.g.visible = vis;
-    if (vis) {
-      if (isInView(chestView.x, chestView.z, 0.5)) chestView.update(dt);
-    }
-  }
-  for (const lootView of lootViews.values()) {
-    // bursting out of the body (loot.js): an arc to where it lands, spinning
-    if (lootView.arc) {
-      const A = lootView.arc;
-      A.t = Math.min(1, A.t + dt / 0.5);
-      const t = A.t;
-      lootView.mesh.position.set(
-        A.sx + (lootView.pos.x - A.sx) * t,
-        A.h * 4 * t * (1 - t),
-        A.sz + (lootView.pos.z - A.sz) * t,
-      );
-      lootView.mesh.rotation.y += dt * 9;
-      // a small puff where it lands (4 particles; dustBurst is 50)
-      if (t >= 1) {
-        lootView.arc = null;
-        lootView.mesh.position.copy(lootView.pos);
-        lootView.vis = null;
-        if (lootView.zn === myZone) {
-          fx.dust(lootView.pos);
-          fx.dust(lootView.pos);
-        }
-      }
-    }
-    const vis = lootView.zn === myZone && lootShown(lootView);
-    const lab = vis && !lootView.arc;
-    if (lab !== lootView.vis) {
-      lootView.vis = lab;
-      lootView.el.style.display = lab ? 'block' : 'none';
-    }
-    lootView.mesh.visible = vis;
-    if (lootView.beacon) {
-      lootView.beacon.visible = lab;
-      if (lab) {
-        const angle = Math.atan2(camera.position.x - lootView.pos.x, camera.position.z - lootView.pos.z);
-        lootView.beacon.rotation.y = angle - lootView.mesh.rotation.y - dt * 0.6;
-        lootView.beacon.scale.x = 1.1 + Math.sin(now * 0.004) * 0.28;
-      }
-    }
-    // the label once it has landed; display only when it changes; no new vector each frame
-    if (lab) {
-      const [sx, sy] = toScreen(lootView.lab);
-      lootView.el.style.left = sx + 'px';
-      lootView.el.style.top = sy + 'px';
-    }
-    lootView.mesh.rotation.y += dt * 0.6;
-  }
-  updateLeaps();
-  if (me) {
-    updateStatusDisplay();
-    updateSocialBars();
-    tickPings(myZone);
-  }
-  mapT -= dt;
-  if (mapT <= 0) {
-    mapT = 0.08;
-    drawMinimap();
-    if (worldMap.isOpen()) worldMap.draw();
-    updateBrazierPrompt();
-  }
-  updateQuestPillar(time);
-  if (myZone === 'glacier') world.glacierObj?.tick(dt, time, camera);
-  updateCreatureMissiles(dt);
-  drawPicture(time);
-  if (entity && !isDungeonLoading()) loadScreen.rendered?.();
-  showWorldWhenReady(entity, isDungeonLoading());
-  const isSettled = !loadScreen.on && now - getArrivalTime() > 3000 && pace.frameNumber > 30;
-  measureFrame(now, performance.now() - startedAt, isSettled && !pace.isAway && !document.hidden);
-  frames++;
-  fpsT += dt;
-  if (fpsT > 0.5) {
-    $('fps').textContent = Math.round(frames / fpsT);
-    frames = 0;
-    fpsT = 0;
-  }
-  requestAnimationFrame(frame);
-}
-
 warmUpPlaces(game);
 sendTextures(getTownspeopleModels());
 
 allowPlaying();
 
-// fetch the Blender item models in the background (about 1.6 MB) so weapons and drops show them straight away
-// higher armour tiers load when first worn or dropped
-setTimeout(() => {
-  preloadItemModels(MODEL_BASES.flatMap(modelBase => [0, 1, 2].map(v => [modelBase, v])));
-  preloadArmour([0, 1, 2]);
-}, 1500);
-
-requestAnimationFrame(frame);
-
-// debug handle
-window.__rh = {
-  gpuScale: getGpuScale(),
-  autoQ: getAutoQuality(),
-  sharpState,
-  get gfxLevel() {
-    return getLevelName();
-  },
-  get gfxMode() {
-    return getMode();
-  },
-  unloadDungeon: takeDown,
-  THREE,
-  fx,
-  snd,
-  CAM_DIR: cameraDirection,
-  world,
-  ents,
-  lootViews,
-  camera,
-  scene,
-  MODELS,
-  cachedItemModels,
-  get quests() {
-    const m = meQ();
-    return Object.fromEntries(ACT1.map(id => [id, questState(m, id)]));
-  },
-  ui,
-  VENDORS,
-  post: getPost(),
-  renderer,
-  modelCharacter,
-  get me() {
-    return me;
-  },
-  get net() {
-    return net;
-  },
-  setZoom(z) {
-    setWantedZoom(z);
-  },
-};
+fetchItemModels();
+startFrames(game, shared.uTime);
+addDebugHandle(game);

@@ -4,6 +4,7 @@ import { beginTownCast } from '../../render/travel-marks.js';
 import { game, isHere } from './shared.js';
 import { getDungeon, placeName } from '../places/where.js';
 import { dungeonRun } from '../places/dungeon-run.js';
+import { endPortalCast, startPortalCast } from '../town-portals.js';
 
 const PORTAL_FADE = 280; // milliseconds the screen stays black
 const RESPAWN_FADE = 300;
@@ -24,14 +25,14 @@ function castTownPortal(event, entity, isMine) {
     game.snd.play('magic', entity, { rate: 0.6, gain: 0.8 });
   }
   if (!isMine) return;
-  game.tpCasting = event.t;
+  startPortalCast(event.t);
   game.notice('Opening a portal to town…');
 }
 
 function cancelTownPortal(event, entity, isMine) {
   if (entity) entity.c.townCast = null;
   if (!isMine) return;
-  game.tpCasting = 0;
+  endPortalCast();
   game.notice(event.why === 'hit' ? 'The portal spell was broken' : 'Town portal cancelled');
 }
 
@@ -60,7 +61,7 @@ function arrive(event, entity, isMine) {
 
 function arriveByWaystone(event) {
   const title = wayById(event.w)?.name || 'the waystone';
-  game.tpCasting = 0;
+  endPortalCast();
   game.log(`You travel to ${game.esc(title)}.`, 'sys');
   if (!game.DARK) return;
   game.loadScreen.show('way', { title });
@@ -69,7 +70,7 @@ function arriveByWaystone(event) {
 
 // a town portal has its own loading screen, gone again once you are there
 function arriveByTownPortal(event) {
-  game.tpCasting = 0;
+  endPortalCast();
   const isGoingBack = event.via === 'tpback';
   const dungeon = getDungeon(isGoingBack ? event.zone : game.myZone);
   game.loadScreen.show(isGoingBack ? 'tpback' : 'tptown', {

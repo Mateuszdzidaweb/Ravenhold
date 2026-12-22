@@ -579,7 +579,7 @@ export function syncLoot(list) {
       r: l.r | 0,
     }; // lab: where its label sits
     // a fresh drop bursts out of the body it came from (combat feel): from the nearest corpse within 3.5 m, an arc up
-    // and over to where it lies (src/main.js moves it; the label shows once it lands)
+    // and over to where it lies (src/game/loot-motion.js moves it; the label shows once it lands)
     if (!firstSync && !l.qi && l.zn === game.myZone) {
       let best = null;
       let nearestDistance = 3.5;

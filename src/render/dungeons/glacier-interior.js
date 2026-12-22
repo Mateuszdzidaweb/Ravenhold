@@ -1598,7 +1598,7 @@ export function buildGlacier(out, G = GLACIER) {
   }
   const prints = DT ? footprints(G, group) : null;
   {
-    // src/main.js calls it while you're here
+    // src/game/frame.js calls it while you're here
     let t = 0;
     group.userData.tick = (dt, at, hero) => {
       t += dt;

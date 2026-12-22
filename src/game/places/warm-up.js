@@ -1,11 +1,14 @@
 // Work for the graphics card done early, so the game doesn't stop for a moment the first time something is on screen:
 // building the shaders of places you haven't seen, and sending it the townspeople's textures.
 import { chestWarmup } from '../../render/chests.js';
+import { MODEL_BASES, preloadArmour, preloadItemModels } from '../../render/item-models.js';
 import { camera } from '../picture/camera.js';
 
 const HOUSES = ['home', 'farm', 'market'];
 const FIRST_WAIT = 4000; // ms after loading
 const WAIT = 3000; // ms between two houses
+const MODELS_WAIT = 1500; // ms
+const FIRST_TIERS = [0, 1, 2]; // of items; higher ones load when first worn or dropped
 const TEXTURE_KINDS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'];
 
 let game; // src/main.js's shared state
@@ -35,6 +38,13 @@ export function sendTextures(figures) {
   for (const texture of textures) {
     game.renderer.initTexture(texture);
   }
+}
+
+// About 1.6 MB, in the background: weapons and drops then show their models straight away.
+export async function fetchItemModels() {
+  await wait(MODELS_WAIT);
+  preloadItemModels(MODEL_BASES.flatMap(base => FIRST_TIERS.map(variant => [base, variant])));
+  preloadArmour(FIRST_TIERS);
 }
 
 // At load they would add 40 shaders to the wait, and on the way in a 1.6 s freeze the first time. The browser finishes

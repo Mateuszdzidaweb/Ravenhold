@@ -1393,7 +1393,7 @@ export function buildCave(out, D = CAVE) {
   group.traverse(part => {
     if (part.isMesh && part.material?.transparent) (out.noAO ||= []).push(part);
   });
-  // src/main.js calls it every frame while you're in here, with the camera's focus
+  // src/game/frame.js calls it every frame while you're in here, with the camera's focus
   group.userData.tick = caveLights(group, lightSrc);
   group.visible = false;
   return group;

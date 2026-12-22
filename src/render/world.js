@@ -6802,8 +6802,8 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   // chest stands against the back wall (src/main.js). Furniture spots: HOME_PROPS in shared/world.js.
   buildHome();
   // the windmill's sails (the Meshy model has only the cap and its shaft): four stocks with a lattice and a cloth on
-  // each, one group the frame loop turns (out.spin, src/main.js); at the shaft's end (tools/blender_meshy_house.py, the
-  // model recentred on its tower)
+  // each, one group turned every frame (out.spin, src/game/world-motion.js); at the shaft's end
+  // (tools/blender_meshy_house.py, the model recentred on its tower)
   function windmillSails(out) {
     const batch = new Batch();
     const cloth = T.clothP

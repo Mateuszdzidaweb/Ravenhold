@@ -1,8 +1,10 @@
 // Town portals: a way to town from anywhere and back again (T, or the button on the bar). The server opens them; this
 // keeps where the open ones are. src/render/town-portal.js draws them.
+import { camera } from './picture/camera.js';
 import { isInTown } from './places/where.js';
 
 const CLICK_COLOR = 0x6ab0ff;
+const CAST_TIME = 2.5; // seconds: what the button on the bar shows
 
 let game; // src/main.js's shared state
 // As the server sends them, one for each end: [owner's id, their name, zone, x, z, 1 if the end in town].
@@ -10,6 +12,7 @@ let openEnds = [];
 let yourTownEnd;
 let hasOpenPortal = false;
 let lastFarEnd = null; // where your latest portal was cast
+let castTimeLeft = 0; // seconds
 
 export function initTownPortals(sharedState) {
   game = sharedState;
@@ -23,8 +26,19 @@ export function getLastFarEnd() {
   return lastFarEnd;
 }
 
-export function canReturnThroughPortal() {
-  return hasOpenPortal && isInTown();
+export function startPortalCast(seconds) {
+  castTimeLeft = seconds;
+}
+
+export function endPortalCast() {
+  castTimeLeft = 0;
+}
+
+// Every frame: the portals' swirl, and the button on the bar.
+export function tickTownPortals(dt) {
+  game.townPortals.update(camera);
+  castTimeLeft = Math.max(0, castTimeLeft - dt);
+  game.ui.setTownPortal({ casting: castTimeLeft > 0 ? CAST_TIME : 0, ret: hasOpenPortal && isInTown() });
 }
 
 // `wayOut`: [x, z] of the golden portal a dungeon's dead boss leaves, if there is one.
