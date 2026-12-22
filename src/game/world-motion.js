@@ -30,13 +30,11 @@ export function updateMovingParts(dt, time) {
 }
 
 function turnPart({ obj, speed, axis, bob, y }, dt, time) {
-  const angle = dt * speed;
-  if (game.myZone === 'town') obj.rotation.z -= angle; // the windmill's sails
   if (axis === 'z') {
-    obj.rotation.z += angle;
+    obj.rotation.z += dt * speed;
     return;
   }
-  obj.rotation.y += angle;
+  obj.rotation.y += dt * speed;
   if (bob) obj.position.y = y + Math.sin(time * BOB_SPEED) * bob;
 }
 

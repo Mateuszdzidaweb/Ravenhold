@@ -6836,7 +6836,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     const g = batch.build();
     g.position.set(-0.35, 8.42, 4.0);
     g.rotation.z = 0.4;
-    out.spin.push({ obj: g, speed: 0.45 });
+    out.spin.push({ obj: g, speed: -0.45, axis: 'z' });
     return g;
   }
 
