@@ -1057,6 +1057,45 @@ function setup(layout = [[0, 8]], skills = { power: 1, larrow: 10, multi: 10, ro
   sim.removePlayer?.('p3');
 }
 
+// ---- a Ballista gem's turret: every arrow flies from the turret, wherever the archer went
+{
+  // From the archer: one enemy halfway to the target and one behind it. From the turret: the same.
+  const TARGET = [10, 0];
+  const PAST_TURRETS = [10, 2];
+  const PAST_ARCHERS = [13, 0];
+  const HALFWAY_ARCHERS = [5, 0];
+  const HALFWAY_TURRETS = [10, -3];
+  const places = [TARGET, PAST_TURRETS, PAST_ARCHERS, HALFWAY_ARCHERS, HALFWAY_TURRETS];
+  const T = setup(places, { power: 10 });
+  const { sim, p: player, foes } = T;
+  Object.assign(player.skills, { multi: 10, barrage: 10, iceshot: 10, phoenix: 10 });
+  sim.recalc(player);
+  const from = { x: foes[0].x, z: foes[0].z - 6 };
+  // Which of the five are hit, in that order.
+  const turretHits = (skill, stats = {}) => {
+    player.hitQ = [];
+    Object.assign(player.S, { twinCh: 0, pierceCh: 0 }, stats);
+    sim.fire(player, skill, foes[0], null, { free: true, from, mult: 1, zid: 'z1' });
+    return foes.map(foe => (player.hitQ.some(hit => hit.tid === foe.id) ? 'x' : '-')).join('');
+  };
+  const gemmed = (skill, gem) => {
+    T.socket(skill, 1);
+    T.set(skill, 0, gem);
+    ok(player.gems[skill]?.[0]?.base === `gem_${gem}`, `${gem} is in ${skill}`);
+    return turretHits(skill);
+  };
+  const volley = gemmed('multi', 'pierce');
+  ok(volley === 'xx--x', "a turret's piercing Forked Volley goes down the turret's line, not the archer's", volley);
+  const barrage = gemmed('barrage', 'pierce');
+  ok(barrage === 'xxx-x', "a turret's piercing Hail Barrage too", barrage);
+  const phoenix = gemmed('phoenix', 'multiply');
+  ok(phoenix === 'xx--x', "and the second arrow of a turret's Phoenix Arrow", phoenix);
+  const shards = turretHits('iceshot');
+  ok(shards === 'xx---', "the shards of a turret's Ice Shot fly on the way it shot", shards);
+  const piercing = turretHits('power', { pierceCh: 100 });
+  ok(piercing === 'xx---', "Piercing Shots carries a turret's arrow on behind its target", piercing);
+}
+
 // ---- Return, Fuse and Ballista (in play): three more arrow gems
 {
   const T = setup(

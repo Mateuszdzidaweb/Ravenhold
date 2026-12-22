@@ -12,11 +12,11 @@ const SECOND_ARROW_DELAY = 0.12; // seconds
 
 export class ArrowFlightPart {
   // Hits everyone on a line, each as it gets there, and returns the target's hit.
-  //   target, from           where the line leads, and where it starts
+  //   target                 where the line leads, from where the skill is loosed
   //   length, width, delay   metres, and seconds until it is loosed
   //   power, othersShare     its damage, and how much of that everyone but the target takes
-  pierceLine(use, { target, length, width, power, delay = 0, from = use.player, othersShare = 1 }) {
-    const { player } = use;
+  pierceLine(use, { target, length, width, power, delay = 0, othersShare = 1 }) {
+    const { player, from } = use;
     const direction = directionOf(angleTo(from, target));
     let targetHit = null;
     for (const creature of this.ents.values()) {
@@ -31,11 +31,11 @@ export class ArrowFlightPart {
   }
 
   // A Pierce gem: through the target and some way on.
-  piercePast(use, target, power, delay = 0, from = use.player) {
-    const { gems } = use;
+  piercePast(use, target, power, delay = 0) {
+    const { gems, from } = use;
     const length = dist(from, target) + gems.len;
     const othersShare = gems.pierceRest || 1;
-    return this.pierceLine(use, { target, length, width: PIERCE_W, power, delay, from, othersShare });
+    return this.pierceLine(use, { target, length, width: PIERCE_W, power, delay, othersShare });
   }
 
   // A Return gem: back from where the arrow ended to where it was loosed, through everyone on the way. `delay`: when it
@@ -63,8 +63,8 @@ export class ArrowFlightPart {
 
   firePierceShape(use) {
     const { player, id, gems, target, power, from } = use;
-    const hit = this.piercePast(use, target, power, 0, from);
-    if (hit) this.attackExtras(player, target, hit, flightTime(use, target), id, power);
+    const hit = this.piercePast(use, target, power);
+    if (hit) this.attackExtras(player, target, hit, { delay: flightTime(use, target), source: id, power, from });
     if (!use.isReturning) return;
     const length = dist(from, target) + gems.len;
     const end = spotAlong(from, directionOf(angleTo(from, target)), length);
@@ -73,13 +73,13 @@ export class ArrowFlightPart {
 
   // Quick arrows, one after the other.
   fireSalvo(use) {
-    const { player, id, gems, target } = use;
+    const { player, id, gems, target, from } = use;
     const power = use.power * gems.share;
     const flight = flightTime(use, target);
     for (let arrow = 0; arrow < gems.salvo; arrow++) {
       const hit = this.rollHit(player, power);
       queueHit(use, target, flight + arrow * SALVO.gap, hit, { mult: power });
-      if (arrow === 0) this.attackExtras(player, target, hit, flight, id, power);
+      if (arrow === 0) this.attackExtras(player, target, hit, { delay: flight, source: id, power, from });
     }
   }
 

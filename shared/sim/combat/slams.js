@@ -69,8 +69,8 @@ export class SlamsPart {
     this.pierceLine(use, { target, length, width: skill.width, power, delay });
   }
 
-  // Molten Rift leaves molten ground, for longer with a Magma gem; Titan's Fall stuns and shakes the ground again after,
-  // more often with a Cataclysm gem.
+  // Molten Rift leaves molten ground, for longer with a Magma gem; Titan's Fall stuns and shakes the ground again
+  // after, more often with a Cataclysm gem.
   slamSpot(use) {
     const { player, skill, gems, spot, power, event } = use;
     const { x, z } = spot;

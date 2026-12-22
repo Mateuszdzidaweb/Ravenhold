@@ -877,11 +877,11 @@ export class Sim {
                 el: player.mastery?.[0],
               });
               player.hitQ.push({ t: 0.18 + distance / 32, tid: entity.id, ...h, any: true, src: 'atk' });
-              this.attackExtras(player, entity, h, 0.18 + distance / 32, 'atk');
+              this.attackExtras(player, entity, h, { delay: 0.18 + distance / 32, source: 'atk' });
             } else {
               this.events.push({ e: 'swing', id: player.id });
               player.hitQ.push({ t: 0.26, tid: entity.id, ...h, src: 'atk' });
-              this.attackExtras(player, entity, h, 0.26, 'atk');
+              this.attackExtras(player, entity, h, { delay: 0.26, source: 'atk' });
               if (player.S.leg?.oathbreaker && ++player.oathN % 3 === 0) {
                 // Oathbreaker: every 3rd blow cleaves all around
                 this.events.push({ e: 'skill', id: player.id, s: 'cleave' });

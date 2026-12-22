@@ -29,30 +29,33 @@ export class AttacksPart {
     return aps * (hasMoved ? MOMENTUM.moving : MOMENTUM.standing);
   }
 
-  // Twin Shot and Piercing Shots (passive tree), on a basic attack or a skill's single arrow. `delay`: when that lands.
-  attackExtras(player, target, hit, delay, source, power = 1) {
-    if (extraChance(player.S.twinCh)) this.twinAttack(player, target, delay, source, power);
-    if (extraChance(player.S.pierceCh)) this.pierceOn(player, target, hit, delay);
+  // Twin Shot and Piercing Shots (passive tree), on a basic attack or a skill's single arrow. `attack`:
+  //   delay, source, power   when it lands, 'atk' or the skill, and its damage in times the player's own
+  //   from                   where it comes from: the player, or a Ballista gem's turret
+  attackExtras(player, target, hit, { delay, source, power = 1, from = player }) {
+    const attack = { delay, source, power, from };
+    if (extraChance(player.S.twinCh)) this.twinAttack(player, target, attack);
+    if (extraChance(player.S.pierceCh)) this.pierceOn(player, target, hit, attack);
   }
 
   // A second arrow, at another enemy nearby if there is one, or a second blow.
-  twinAttack(player, target, delay, source, power) {
+  twinAttack(player, target, { delay, source, power, from }) {
     const { ranged, range, weapon } = player.S;
     if (!ranged) {
       const roll = this.rollHit(player, power);
       player.hitQ.push({ t: delay + TWIN.blowDelay, tid: target.id, ...roll, src: source });
       return;
     }
-    const isInRange = creature => dist(player, creature) <= range;
+    const isInRange = creature => dist(from, creature) <= range;
     const { id: tid } = this.nearestAround(player, target, TWIN.reach, isInRange) || target;
     this.events.push({ e: 'shoot', id: player.id, tid, w: weapon, el: player.mastery?.[0], twin: 1 });
     player.hitQ.push({ t: delay + TWIN.arrowDelay, tid, ...this.rollHit(player, power), any: true, src: source });
   }
 
   // The arrow flies on to the next enemy behind the target; a blow reaches one beside it.
-  pierceOn(player, target, hit, delay) {
+  pierceOn(player, target, hit, { delay, from }) {
     const extra = player.S.ranged
-      ? this.nextBehind(player, target)
+      ? this.nextBehind(player, target, from)
       : { creature: this.nearestAround(player, player, PIERCING_BLOW.reach, creature => creature !== target) };
     if (!extra.creature) return;
     const { share } = player.S.ranged ? PIERCING_ARROW : PIERCING_BLOW;
@@ -66,8 +69,8 @@ export class AttacksPart {
     });
   }
 
-  nextBehind(player, target) {
-    const direction = directionOf(angleTo(player, target));
+  nextBehind(player, target, from) {
+    const direction = directionOf(angleTo(from, target));
     const next = { creature: null, distance: PIERCING_ARROW.reach };
     for (const creature of this.ents.values()) {
       if (creature === target || !this.canHurt(player, creature)) continue;

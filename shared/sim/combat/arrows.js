@@ -17,7 +17,7 @@ const BRAZIER_WIDTH = 0.6; // metres; how much easier a brazier is to hit
 
 export class ArrowsPart {
   fireAtOne(use) {
-    const { player, id, skill, gems, target } = use;
+    const { player, id, skill, gems, target, from } = use;
     if (use.arrowShape) {
       this.fireShaped(use);
       return;
@@ -30,15 +30,15 @@ export class ArrowsPart {
       ...(skill.stun && { stun: skill.stun * (1 + gems.concussion), conc: gems.concussion ? CONCUSSION.r : 0 }),
       ...(gems.sunder && { sunder: gems.sunder }),
     });
-    this.attackExtras(player, target, hit, delay, id, use.power);
+    this.attackExtras(player, target, hit, { delay, source: id, power: use.power, from });
     if (use.isReturning) this.returnFlight(use, target, delay);
   }
 
   // Ice Shot: the arrow breaks on its target, and shards fly on into those behind and close by.
   fireCone(use) {
-    const { player, skill, gems, target, power, event } = use;
+    const { player, skill, gems, target, power, from, event } = use;
     const delay = flightTime(use, target);
-    const aim = angleTo(player, target);
+    const aim = angleTo(from, target);
     event.aim = aim;
     if (gems.area !== 1) event.area = gems.area;
     if (use.arrowShape) {
@@ -62,7 +62,7 @@ export class ArrowsPart {
     const { skill, gems, target, power, from, event } = use;
     const length = skill.len * gems.area;
     event.len = length;
-    this.pierceLine(use, { target, length, width: skill.width, power, from });
+    this.pierceLine(use, { target, length, width: skill.width, power });
     if (use.isReturning) {
       const end = spotAlong(from, directionOf(angleTo(from, target)), length);
       this.returnFlight(use, end, LINE_START + length / LINE_SPEED);
@@ -76,7 +76,7 @@ export class ArrowsPart {
     if (!dungeon?.ob) return;
     const direction = directionOf(angleTo(from, target));
     for (const brazier of DUNGEONS[dungeon.key].braziers) {
-      const { along, aside } = placeOnLine(player, direction, brazier);
+      const { along, aside } = placeOnLine(from, direction, brazier);
       const isHit = along > 0 && along < skill.len && aside < skill.width + BRAZIER_WIDTH;
       if (isHit) this.fireAt(player, brazier.x, brazier.z, 0);
     }
@@ -97,12 +97,12 @@ export class ArrowsPart {
     });
   }
 
-  nextForVolley({ player, skill, target }, aimedAt) {
-    const aim = angleTo(player, target);
+  nextForVolley({ player, skill, target, from }, aimedAt) {
+    const aim = angleTo(from, target);
     const isFree = creature =>
       !aimedAt.includes(creature) &&
-      dist(player, creature) < player.S.range &&
-      Math.cos(angleTo(player, creature) - aim) > Math.cos(skill.cone);
+      dist(from, creature) < player.S.range &&
+      Math.cos(angleTo(from, creature) - aim) > Math.cos(skill.cone);
     return this.nearestAround(player, target, skill.reach, isFree);
   }
 
@@ -123,12 +123,12 @@ export class ArrowsPart {
 
   // One arrow of a volley or barrage. A Pierce gem sends it on through its enemy, without what it does where it lands.
   fireOneOfMany(use, creature, delay, power, landing) {
-    const { player } = use;
+    const { player, from } = use;
     if (use.arrowShape === 'pierce') {
       this.piercePast(use, creature, power, delay);
       return;
     }
-    const flight = dist(player, creature) / ARROW_SPEED;
+    const flight = dist(from, creature) / ARROW_SPEED;
     queueHit(use, creature, flight + delay, this.rollHit(player, power), landing);
   }
 
