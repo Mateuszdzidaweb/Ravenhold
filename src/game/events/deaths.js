@@ -1,6 +1,7 @@
 // Creatures and players dying: the cry, the killing blow, and bodies of ice breaking apart.
 import * as THREE from 'three';
 import { bloodAt } from '../combat-feel.js';
+import { bodyOf } from '../entities/bodies.js';
 import { game, groundPoint, isHere } from './shared.js';
 
 const KILL_HOLD = 0.08; // seconds a body holds still as it takes the killing blow
@@ -74,7 +75,7 @@ function landKillingBlow(event, entity) {
 
 // the body is knocked back along the blow and leaves blood where it comes down
 function throwBody(event, entity) {
-  const [, bodyRadius, bodyHeight] = game.BODY[entity.d.k] || game.BODY.default;
+  const [, bodyRadius, bodyHeight] = bodyOf(entity.d.k);
   const killer = event.by && game.ents.get(event.by);
   game.fx.blood(game.headPos(entity, bodyHeight * 0.6), 34);
   if (killer) entity.kb = knockbackFrom(killer, entity, knockbackOf(bodyRadius, bodyHeight));
@@ -115,7 +116,7 @@ function breakFrozenBody(event, entity) {
 }
 
 function flingIceShards(entity, place) {
-  const [, bodyRadius, bodyHeight] = game.BODY[entity.d.k] || game.BODY.default;
+  const [, bodyRadius, bodyHeight] = bodyOf(entity.d.k);
   const frost = game.fx.frost;
   const middle = place.clone().setY(bodyHeight * 0.5);
   frost.shards(middle, new THREE.Vector3(1, 0, 0), 2.2 + bodyRadius * 2, Math.PI, 34, 16, 2.5);

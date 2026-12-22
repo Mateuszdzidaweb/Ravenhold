@@ -1,6 +1,7 @@
 // The players and creatures round you: shown when the server first tells of them, moved with each update, and taken
 // away when it stops. The main loop eases them from where they are drawn (x, z) to where they should be (tx, tz).
 import { log } from '../../ui/chat.js';
+import { createView, removeView } from '../entities/create-view.js';
 import { loadFirstGear } from '../entry/first-view.js';
 
 // Another player's look and gear come only when they change; these are kept from before.
@@ -66,7 +67,7 @@ function withKnownDetails(sent, view) {
 }
 
 function addView(details) {
-  const view = game.makeView(details);
+  const view = createView(details);
   game.ents.set(details.id, view);
   const isOtherPlayer = details.k === 'player' && game.myId && details.id !== game.myId;
   if (isOtherPlayer && hasSeenYourself) log(`${game.esc(details.n)} has arrived in Ravenhold.`, 'sys');
@@ -113,15 +114,6 @@ function removeUnseen(seen, now) {
 }
 
 function removeEntity(id, view) {
-  stopEmitter(view, 'emb');
-  stopEmitter(view, 'bemb');
-  game.removeView(view);
+  removeView(view);
   game.ents.delete(id);
-}
-
-// The sparks that follow a burning creature.
-function stopEmitter(view, name) {
-  if (!view[name]) return;
-  game.emitters.splice(game.emitters.indexOf(view[name]), 1);
-  view[name] = null;
 }

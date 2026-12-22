@@ -1,5 +1,6 @@
 // A blow landing: its sound, blood or sparks, the number over the enemy, and the hints about what protects it.
 import { stickArrow } from '../combat-feel.js';
+import { bodyOf } from '../entities/bodies.js';
 import { game, isHere } from './shared.js';
 
 const IMPACT_GAP = 85; // milliseconds between two of your own impact thuds
@@ -77,7 +78,7 @@ function leaveArrowIn(event, entity) {
   const isFlesh = entity.d.k !== 'player' && !game.GOLEM.test(entity.d.k) && !entity.c.rift;
   if (!isArcher || !isFlesh || entity.arrowAt > game.time - ARROW_GAP) return;
   entity.arrowAt = game.time;
-  const bodyHeight = (game.BODY[entity.d.k] || game.BODY.default)[2];
+  const [, , bodyHeight] = bodyOf(entity.d.k);
   stickArrow(entity, attacker.x, attacker.z, bodyHeight * 0.55);
 }
 

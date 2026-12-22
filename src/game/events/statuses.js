@@ -1,5 +1,6 @@
 // The 'fx' event: something taking hold of a body, named by `event.k` (a stun, a freeze, a shock, an infection...).
 import { closeMark, lightningStyle } from '../../render/lightning-path.js';
+import { bodyOf } from '../entities/bodies.js';
 import { plantFuses } from './fuses.js';
 import { elementColor, game, isHere, shakeAtLeast, skillName } from './shared.js';
 
@@ -83,7 +84,7 @@ function discharge(event, entity, isMine) {
 }
 
 // [label height, half-width, height] (BODY in src/main.js)
-const bodySize = entity => game.BODY[entity.d.k] || game.BODY.default;
+const bodySize = entity => bodyOf(entity.d.k);
 
 function stun(event, entity) {
   game.fx.sparkle(game.headPos(entity, 1.9), 0xffe08a);

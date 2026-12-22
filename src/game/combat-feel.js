@@ -3,6 +3,7 @@
 // Hit-stop, killing blows, damage numbers and loot arcs live in events/hits.js, events/deaths.js, ui/float-text.js and
 // loot.js.
 import * as THREE from 'three';
+import { bodyOf } from './entities/bodies.js';
 
 const MAX_ARROWS = 64;
 const ARROW_LIFETIME = 40; // seconds
@@ -81,7 +82,7 @@ function placeArrowOnBody(creature, fromX, fromZ, height) {
   const flightX = distanceX / distance;
   const flightZ = distanceZ / distance;
 
-  const [, bodyRadius] = game.BODY[creature.d.k] || game.BODY.default;
+  const [, bodyRadius] = bodyOf(creature.d.k);
   const depth = bodyRadius * 0.85; // slightly inside the body's edge
   const scatter = depth * 0.8;
   position.set(

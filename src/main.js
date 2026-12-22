@@ -3,14 +3,11 @@ import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { THEME } from './theme.js';
 import { makeTextures } from './render/textures.js';
 import { buildWorld } from './render/world.js';
-import { makeCharacter } from './render/characters.js';
-import { makeFantasyCharacter } from './render/fantasy-characters.js';
 import { loadModels, modelCharacter, MODELS } from './render/models.js';
 import { Effects } from './render/effects.js';
 import { buildCaveMouth } from './render/cave.js';
 import { DUNGEONS, GLACIER } from '../shared/dungeon.js';
-import { buildGlacierMouth, pillarView } from './render/glacier.js';
-import { riftView, RIFT_COLOUR } from './render/rift.js';
+import { buildGlacierMouth } from './render/glacier.js';
 import { createTownsfolk } from './render/townsfolk.js';
 import { createFarmfolk } from './render/farmfolk.js';
 import { createWildlife } from './render/wildlife.js';
@@ -25,7 +22,6 @@ import { makePost } from './render/post.js';
 import { ZONES, NPCS } from '../shared/world.js';
 import { ENEMY } from '../shared/sim.js';
 import { VENDORS, STASH, REGIONS } from '../shared/world.js';
-import { ACTIVE } from '../shared/skills.js';
 import { ACT1, questState, npcQuests, questRewardItem } from '../shared/quests.js';
 import { WAYSTONES, litWays } from '../shared/waystones.js';
 import { createGameUI, icon } from './ui/game-ui.js';
@@ -42,7 +38,6 @@ import { uiHeight, uiWidth } from './ui/ui-scale.js';
 import { log, chatUI } from './ui/chat.js';
 import { preloadItemModels, preloadArmour, MODEL_BASES, cachedItemModels } from './render/item-models.js';
 import { initEvents, ELEMENT_COLORS } from './game/events.js';
-import { createFrozenBlock, BLOCK_RADIUS } from './render/frozen-block.js';
 import { initSkillFx, playSkill } from './game/skill-fx.js';
 import { initMasteryFx } from './game/mastery-fx.js';
 import { BOW_T } from './render/bow-look.js';
@@ -61,8 +56,11 @@ import { initTutorial, reportControlUsed } from './game/tutorial.js';
 import { initInput, updateCursor } from './game/input.js';
 import { getWantedZoom, setWantedZoom, updateCameraTurn } from './game/input/camera-control.js';
 import { pingSpot } from './game/input/map-ping.js';
-import { isSelected, setTarget, showSelection, targetView } from './game/input/selection.js';
+import { setTarget, showSelection, targetView } from './game/input/selection.js';
 import { talkOnArrival } from './game/input/talk-on-arrival.js';
+import { drawEntities, initEntityDrawing } from './game/entities/draw-entities.js';
+import { updateLeaps } from './game/entities/leaps.js';
+import { createDrawnFigure } from './render/drawn-figure.js';
 import { initServerMessages } from './game/server/messages.js';
 import { onlineLabel } from './game/server/channels.js';
 import { getParty, getSocialState, updateSocialBars } from './game/server/social.js';
@@ -82,14 +80,26 @@ const GRASS_OTHERS = [null, null]; // reused every frame
 // The game's shared state, for the parts of the client in their own files (split out of this file): they read and
 // change these through `game.<name>`. Getters, so they always see the current value.
 const game = {
+  get actors() {
+    return actors;
+  },
+  get angLerp() {
+    return angLerp;
+  },
+  get camTarget() {
+    return camTarget;
+  },
+  get frameNo() {
+    return frameNo;
+  },
+  get isInView() {
+    return isInView;
+  },
+  get toScreen() {
+    return toScreen;
+  },
   get emitters() {
     return emitters;
-  },
-  get makeView() {
-    return makeView;
-  },
-  get removeView() {
-    return removeView;
   },
   get syncWays() {
     return syncWays;
@@ -132,9 +142,6 @@ const game = {
   }, // (the minimap: party members in green)
   get pings() {
     return pings;
-  },
-  get BODY() {
-    return BODY;
   },
   get $() {
     return $;
@@ -414,6 +421,7 @@ initNpcDialog(game);
 initEnterGame(game);
 initFirstView(game);
 initTownPortals(game);
+initEntityDrawing(game);
 
 const $ = id => document.getElementById(id);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -429,7 +437,6 @@ const FAN = THEME.world.style === 'fantasy';
 const DARKHUD = THEME.id !== 'classic';
 const DARK = THEME.id === 'dark'; // Dark fantasy-only visuals (the Meshy archer, frost ice)
 const DARK_UI = THEME.id === 'dark'; // the Dark fantasy HUD: bottom bar, framed minimap, tabbed windows
-const mkChar = look => (FAN ? makeFantasyCharacter(look) : makeCharacter(look));
 // (hn: a bounty's hunted creature keeps its own name)
 const dname = d => (d.k === 'player' || d.hn ? d.n : THEME.names?.[d.k] || d.n);
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1254,7 +1261,7 @@ for (const npc of NPCS) {
     mid && THEME.id === 'dark' && THEME.useModels !== false
       ? modelCharacter(mid, mid === 'smith' ? { hold: 'hammer' } : {})
       : null;
-  const c = mc || mkChar(NPC_LOOK[npc.look]);
+  const c = mc || createDrawnFigure(NPC_LOOK[npc.look]);
   c.root.position.set(npc.x, 0, npc.z);
   if (mc) npcModels.push({ c, n: npc, V: vendor, rot: npc.rot });
   c.root.rotation.y = npc.rot;
@@ -1350,136 +1357,6 @@ let myId = null;
 let me = null;
 let myZone = 'town';
 const labels = $('labels');
-// nameplate height, click radius and click height per enemy type (animals are low and long)
-const LEAP_P = new THREE.Vector3(); // scratch: where a vaulting archer is in the air
-
-const BODY = {
-  candle_wraith: [3.1, 0.75, 2.8],
-  rift_stone: [3.0, 1.3, 2.2],
-  crystal_matron: [3.6, 1.0, 3.4],
-  bridge_warden: [3.9, 1.1, 3.6],
-  pale_herald: [2.4, 0.6, 2.3],
-  crystal_pillar: [3.0, 0.75, 2.6],
-  ice_golem: [3.0, 0.8, 2.8],
-  shard_golem: [2.0, 0.55, 1.6],
-  frost_colossus: [5.2, 1.7, 4.6],
-  cave_wolf: [1.3, 0.6, 1.05],
-  cultist: [2.05, 0.55, 2],
-  brute: [2.8, 0.75, 2.7],
-  hollow_king: [4.4, 1.6, 3.6],
-  default: [2.05, 0.55, 2],
-  captain: [2.3, 0.6, 2.2],
-  wolf: [1.2, 0.6, 1.0],
-  wolf_black: [1.25, 0.6, 1.05],
-  dire_wolf: [1.6, 0.75, 1.3],
-  pack_leader: [1.8, 0.8, 1.45],
-  bear: [1.85, 0.9, 1.5],
-  bear_black: [1.85, 0.9, 1.5],
-  cave_bear: [2.35, 1.1, 1.9],
-  blight_wolf: [1.35, 0.65, 1.1],
-  frost_wolf: [1.4, 0.68, 1.15],
-  ash_bear: [2.0, 0.95, 1.6],
-  storm_bear: [2.6, 1.2, 2.1],
-  warlord: [2.6, 0.7, 2.5],
-};
-
-function makeView(d) {
-  let look;
-  if (d.k === 'player') {
-    look = (FAN ? 'hero' : d.cls || 'warrior') + (d.lk || 0);
-  } else if (d.k === 'escort') {
-    look = d.lk;
-  } else {
-    look = d.k;
-  }
-  const c =
-    (d.k === 'crystal_pillar'
-      ? pillarView()
-      : d.k === 'rift_stone'
-      ? riftView(d.zn, fx)
-      : THEME.useModels === false || d.k === 'player' || d.k === 'escort'
-      ? null
-      : modelCharacter(d.k)) || mkChar(look);
-  actors.add(c.root);
-  const [, hr, hh] = BODY[d.k] || BODY.default;
-  const hit = new THREE.Mesh(
-    new THREE.CylinderGeometry(hr, hr, hh, 8),
-    new THREE.MeshBasicMaterial({ visible: false }),
-  );
-  hit.position.y = hh / 2;
-  c.root.add(hit);
-  const element = document.createElement('div');
-  element.className =
-    'lbl ' +
-    (d.k === 'player' ? (d.id === myId ? 'me friend' : 'friend') : d.k === 'escort' ? 'friend escort' : 'enemy');
-  element.innerHTML = `<div class="nm"></div><div class="hp"><i></i></div>`;
-  labels.appendChild(element);
-  const v = {
-    d,
-    c,
-    hit,
-    el: element,
-    nm: element.querySelector('.nm'),
-    hpb: element.querySelector('.hp i'),
-    hpw: element.querySelector('.hp'),
-    x: d.x,
-    z: d.z,
-    rot: d.r,
-    tx: d.x,
-    tz: d.z,
-    trot: d.r,
-    bubble: null,
-    zone: d.zn,
-    stepT: 0,
-  };
-  if (c.rift) {
-    element.classList.add('rift');
-    element.style.setProperty('--rift', '#' + (RIFT_COLOUR[d.zn] || RIFT_COLOUR.town).toString(16).padStart(6, '0'));
-  }
-  hit.userData.view = v;
-  c.root.position.set(d.x, 0, d.z);
-  return v;
-}
-
-const SHIELD = {
-  geo: new THREE.IcosahedronGeometry(1.75, 1),
-  mat: new THREE.MeshBasicMaterial({
-    color: 0xb890ff,
-    transparent: true,
-    opacity: 0.22,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    wireframe: false,
-  }),
-};
-
-const ARMOUR = {
-  geo: new THREE.IcosahedronGeometry(1.7, 0),
-  mat: new THREE.MeshStandardMaterial({
-    color: 0xbfe8ff,
-    emissive: 0x2a6a9a,
-    emissiveIntensity: 0.8,
-    roughness: 0.05,
-    metalness: 0.2,
-    transparent: true,
-    opacity: 0.35,
-    flatShading: true,
-    depthWrite: false,
-  }),
-};
-
-const d2label = k => (BODY[k] || BODY.default)[0];
-
-// free what the view made (dungeon copies bring new creatures every run)
-function removeView(v) {
-  v.c.root.removeFromParent();
-  v.ice?.userData.dispose?.();
-  v.el.remove();
-  v.bubble?.el.remove();
-  v.hit.geometry.dispose();
-  v.hit.material.dispose();
-  if (v.d.k !== 'player') v.c.dispose?.();
-}
 
 // ------------------------------------------------------------------ game UI, loot, skills
 const ui = createGameUI({
@@ -1545,15 +1422,6 @@ document.addEventListener('pointerout', event => {
 ui.state.onTownPortal = useTownPortalKey;
 // spoken NPC dialogue (Dark fantasy; src/audio/voice.js)
 const voice = DARK_UI ? createVoices({ snd }) : null;
-// creature names: Settings → Names (src/ui/game-ui/hud-settings.js); 'all' shows every creature near you
-const SHOW_NAMES = { all: false };
-try {
-  SHOW_NAMES.all = localStorage.getItem('rh-names') === 'all';
-} catch {}
-addEventListener('rh-names', event => {
-  SHOW_NAMES.all = event.detail === 'all';
-});
-
 // sound-effects and music volume, each on its own, in the Help line (H); remembered in this browser
 {
   const help = ui.settingsEl || document.querySelector('.help'); // Dark fantasy: in the Esc menu's Settings
@@ -1913,6 +1781,11 @@ const VIEW = new THREE.Frustum();
 const VIEW_M = new THREE.Matrix4();
 const VIEW_S = new THREE.Sphere(new THREE.Vector3(), 6);
 
+function isInView(x, z) {
+  VIEW_S.center.set(x, 1, z);
+  return VIEW.intersectsSphere(VIEW_S);
+}
+
 function toScreen(p) {
   // where a label for this spot in the world goes, in the interface's pixels
   proj.copy(p).project(camera);
@@ -2177,210 +2050,7 @@ function frame(now = performance.now()) {
   ui.setTownPortal({ casting: tpCasting > 0 ? 2.5 : 0, ret: canReturnThroughPortal() });
   camera.updateMatrixWorld();
   VIEW.setFromProjectionMatrix(VIEW_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  for (const v of ents.values()) {
-    const k = 1 - Math.exp(-14 * dt);
-    const ox = v.x;
-    const oz = v.z;
-    // hit-stop (combat feel): a crit or a killing blow holds the creature still for a few hundredths of a second, the
-    // blow landing (src/game/events/ sets stopT); it catches up after
-    const stop = v.stopT > 0;
-    if (stop) v.stopT -= dt;
-    if (!stop) {
-      v.x = lerp(v.x, v.tx, k);
-      v.z = lerp(v.z, v.tz, k);
-      v.rot = angLerp(v.rot, v.trot, 1 - Math.exp(-16 * dt));
-    }
-    const sp = Math.hypot(v.x - ox, v.z - oz) / Math.max(dt, 1e-4);
-    // a killing blow knocks the body back along the shot, a small creature off its feet (events/deaths.js sets kb); the corpse
-    // stays where it lands, and comes back to its place when the creature does
-    let kx = 0;
-    let ky = 0;
-    let kz = 0;
-    if (v.kb) {
-      if (v.d.hp > 0) {
-        v.kb = null;
-      } else {
-        const K = v.kb;
-        if (!stop) K.t = Math.min(1, K.t + dt / 0.4);
-        const e = 1 - (1 - K.t) ** 3;
-        kx = K.dx * K.d * e;
-        kz = K.dz * K.d * e;
-        ky = K.hop * 4 * K.t * (1 - K.t);
-      }
-    }
-    const sink = v.deathAt == null ? 0 : Math.min(1, Math.max(0, (performance.now() - v.deathAt - 3000) / 850));
-    v.c.root.position.set(v.x + kx, ky - sink * 2.5, v.z + kz);
-    v.c.root.rotation.y = v.rot;
-    v.c.root.visible = v.zone === myZone && sink < 1 && !(v.gone && v.d.hp <= 0);
-    // off screen: don't draw or animate it (character models never cull themselves, and the wilds hold ~90 creatures)
-    if (v.c.root.visible && v.d.k !== 'player') {
-      VIEW_S.center.set(v.x, 1, v.z);
-      if (!VIEW.intersectsSphere(VIEW_S)) v.c.root.visible = false;
-    }
-    const frozen = !!(v.d.hp > 0 && v.d.fx & 8);
-    const [, br, bh] = BODY[v.d.k] || BODY.default;
-    // the Crystal Matron's shield
-    if (v.d.ms && !v.shieldM) {
-      v.shieldM = new THREE.Mesh(SHIELD.geo, SHIELD.mat);
-      v.shieldM.position.y = 1.9;
-      v.c.root.add(v.shieldM);
-    }
-    if (v.shieldM) {
-      v.shieldM.visible = !!v.d.ms && v.d.hp > 0;
-      if (v.shieldM.visible) v.shieldM.rotation.y += dt * 0.6;
-    }
-    // the Colossus's ice armour
-    if (v.d.ia && !v.armourM) {
-      v.armourM = new THREE.Mesh(ARMOUR.geo, ARMOUR.mat);
-      v.armourM.position.y = 1.5;
-      v.c.root.add(v.armourM);
-    }
-    if (v.armourM) {
-      v.armourM.visible = !!v.d.ia && v.d.hp > 0;
-      if (v.armourM.visible) v.armourM.rotation.y -= dt * 0.3;
-    }
-    if (v.c.rift) v.c.setLife(v.d.hp / (v.d.mhp || 1));
-    // running again after a roll: no getting up while he moves (the archer model)
-    if (v.d.st === 'run') v.c.cutRoll?.();
-    // Legendary armour: embers rising round him (the shared particle pool)
-    if (v.c.legendary && v.d.hp > 0 && v.zone === myZone) {
-      if (!v.emb) {
-        v.emb = { type: 'ember', zone: myZone, pos: new THREE.Vector3(), rate: 2.5 };
-        emitters.push(v.emb);
-      }
-      v.emb.zone = myZone;
-      v.emb.pos.set(v.x, 0.5, v.z);
-    } else if (v.emb) {
-      emitters.splice(emitters.indexOf(v.emb), 1);
-      v.emb = null;
-    }
-    // a Legendary bow's own particles (bow-look.js)
-    if (v.c.bowFx && v.d.hp > 0 && v.zone === myZone) {
-      if (!v.bemb) {
-        v.bemb = { type: 'ember', zone: myZone, pos: v.c.bowPos, rate: 3, r: 0.15, col: v.c.bowFx };
-        emitters.push(v.bemb);
-      }
-      v.bemb.zone = myZone;
-      v.bemb.col = v.c.bowFx;
-    } else if (v.bemb) {
-      emitters.splice(emitters.indexOf(v.bemb), 1);
-      v.bemb = null;
-    }
-    // creatures more than 15 m from the camera's focus animate every other frame, with twice the step (the wilds hold
-    // ~50 on screen at once; at that distance 30 poses a second look the same); the player's own and other players
-    // every frame
-    let adt = stop ? 0 : dt;
-    if (v.d.k !== 'player' && (v.x - camTarget.x) ** 2 + (v.z - camTarget.z) ** 2 > 225) {
-      v.animAcc = (v.animAcc || 0) + adt;
-      adt = (frameNo + (v.animPar ??= (Math.random() * 2) | 0)) & 1 ? -1 : v.animAcc;
-      if (adt >= 0) v.animAcc = 0;
-    } else {
-      v.animAcc = 0;
-    }
-    if (!frozen && v.c.root.visible && adt >= 0) {
-      v.c.update(
-        adt,
-        v.d.hp > 0 ? (v.d.st === 'run' || v.d.st === 'walk' ? Math.max(sp, 0.5) : sp * 0.3) : 0,
-        v.d.st === 'fight',
-      );
-    }
-    if (frozen && !v.ice) {
-      // sized from the creature's body (BODY): a wolf is low, a man tall and narrow
-      // a block of ice with crystals jutting out of it (frost.js)
-      if (DARK) {
-        v.ice = fx.frost.encase(br, bh);
-      } else {
-        const k = 1 / BLOCK_RADIUS;
-        v.ice = createFrozenBlock();
-        v.ice.userData.sharedMat = true;
-        v.ice.scale.set(br * 1.2 * k, bh * 0.58 * k, br * 1.2 * k);
-        v.ice.position.y = bh * 0.5;
-      }
-      v.ice.visible = false;
-      v.c.root.add(v.ice);
-    }
-    // the ice breaks off as it thaws (or dies)
-    if (v.ice && v.ice.visible !== frozen) {
-      v.ice.visible = frozen;
-      if (!frozen && DARK && v.zone === myZone) {
-        fx.frost.thaw(v.c.root.position, br, bh);
-        snd.play('shatter', v, { gain: 0.55 });
-      }
-    }
-    if (v.d.fx && v.d.hp > 0 && v.zone === myZone) {
-      fx.statusTick(v.c.root.position, v.d.fx, dt, BODY[v.d.k] || BODY.default, v.d.sk);
-    }
-    if (v.d.bf?.length && v.d.hp > 0 && v.zone === myZone) {
-      for (const b of v.d.bf) {
-        if (ACTIVE[b]?.el) fx.buffAura(v.c.root.position, ACTIVE[b].el, dt);
-      }
-    }
-    // Frost Ward: a coat of ice on the Meshy archer, shattering off him when it ends
-    const wardOn = !!(v.d.hp > 0 && v.d.bf?.some(b => ACTIVE[b]?.ward));
-    if (v.wardOn && !wardOn && DARK && v.zone === myZone) {
-      fx.frost.shards(headPos(v, 1.0), new THREE.Vector3(1, 0, 0), 1.6, Math.PI, 18);
-      snd.play('shatter', v, { gain: 0.6 });
-    }
-    v.wardOn = wardOn;
-    v.c.setWard?.(wardOn);
-    if (sp > 3 && v.c.root.visible && myZone === 'town') {
-      v.stepT -= dt;
-      if (v.stepT <= 0) {
-        fx.dust(v.c.root.position);
-        v.stepT = 0.18;
-      }
-    }
-    const allNames =
-      // Settings → Names: Show all (within 30 m)
-      SHOW_NAMES.all && v.d.k !== 'player' && entity && (v.x - entity.x) ** 2 + (v.z - entity.z) ** 2 < 900;
-    // a bounty's hunted creature wears its name within 40 m (shared/bounty.js)
-    const hunted = !!v.d.hn && entity && (v.x - entity.x) ** 2 + (v.z - entity.z) ** 2 < 1600;
-    const show =
-      v.c.root.visible &&
-      (v.d.k === 'player' ||
-        v.c.rift ||
-        v.d.hp < v.d.mhp ||
-        isSelected(v) ||
-        allNames ||
-        hunted) &&
-      v.d.hp > 0;
-    if (hunted !== v.hunted) {
-      v.hunted = hunted;
-      v.el.classList.toggle('hunted', hunted);
-    }
-    v.el.style.display = show ? 'block' : 'none';
-    if (show) {
-      const [sx, sy] = toScreen(headPos(v, d2label(v.d.k)));
-      v.el.style.left = sx + 'px';
-      v.el.style.top = sy + 'px';
-      const txt = v.d.k === 'player' ? `${v.d.n}  ·  ${v.d.lv}${v.d.pvp ? '  ⚔' : ''}` : `${dname(v.d)}  ·  ${v.d.lv}`;
-      if (txt !== v.nmText) {
-        v.nm.textContent = txt;
-        v.nmText = txt;
-      }
-      // passive creatures' names in yellow
-      const calm = v.d.k !== 'player' && v.d.k !== 'escort' && !v.d.ag && !v.c.rift;
-      if (calm !== v.calm) {
-        v.el.classList.toggle('calm', calm);
-        v.calm = calm;
-      }
-      v.hpb.style.width = (v.d.hp / v.d.mhp) * 100 + '%';
-      v.hpw.style.display = v.d.k === 'player' && v.d.hp >= v.d.mhp ? 'none' : 'block';
-    }
-    if (v.bubble) {
-      // Dark: just above the name (style.css lifts it)
-      v.bubble.t -= dt;
-      const [sx, sy] = toScreen(headPos(v, DARK ? d2label(v.d.k) : 2.5));
-      v.bubble.el.style.left = sx + 'px';
-      v.bubble.el.style.top = sy + 'px';
-      v.bubble.el.style.display = v.c.root.visible && v.zone === myZone ? 'block' : 'none';
-      if (v.bubble.t < 0.4) v.bubble.el.classList.add('out');
-      if (v.bubble.t <= 0) {
-        v.bubble.el.remove();
-        v.bubble = null;
-      }
-    }
-  }
+  drawEntities(dt);
   // the Meshy figures: talk while you're in their dialogue or their shop; Oswin works at his anvil unless someone's
   // close
   for (const npcModel of npcModels) {
@@ -2540,15 +2210,7 @@ function frame(now = performance.now()) {
     }
     lootView.mesh.rotation.y += dt * 0.6;
   }
-  for (const entity of ents.values()) {
-    if (entity.d.k === 'player') {
-      entity.c.setLift?.(entity.d.lp != null ? Math.sin(entity.d.lp * Math.PI) * 2.2 : 0);
-      // Flame Vault: fire trailing him through the air
-      if (entity.d.lp != null && DARK && entity.d.cls === 'archer' && entity.zone === myZone) {
-        fx.fire.trail(LEAP_P.set(entity.x, Math.sin(entity.d.lp * Math.PI) * 2.2, entity.z));
-      }
-    }
-  }
+  updateLeaps();
   updateHud();
   mapT -= dt;
   if (mapT <= 0) {
