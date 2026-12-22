@@ -5,6 +5,7 @@
 # is +X, the grip is at the origin. Meshy bows come without a string (the game draws one that pulls back);
 # empties `nock_top` / `nock_bot` mark where it ties on. Stray bits are removed, textures capped at 1K.
 import bpy, bmesh, sys, os, math
+import numpy as np
 from mathutils import Vector, Matrix
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -25,16 +26,23 @@ ITEMS = {'bow_m0': ('bow_t0', 1.0), 'bow_m1': ('bow_t1', 1.15), 'bow_m2': ('bow_
          'raven_bow': ('raven_bow', 1.35),
          # the Blackstorm's bow, thinned and its string cut out by tools/blender_split_set.py
          'blackstorm_bow': ('blackstorm_bow', 1.35),
+         # the Crimson Thorn's blade (Meshy community, Emberfang by byp.kral)
+         'thorn_sword': ('thorn_sword', 1.05, 'sword'),
+         # and its tower shield (Meshy community, Demonic Skull Tower Shield by Elena Hayes)
+         'thorn_shield': ('thorn_shield', 1.0, 'shield'),
          'sword1_m0': ('wsword1', 0.95, 'sword'), 'sword2_m0': ('wsword2', 1.5, 'sword'), 'hammer_m0': ('whammer', 1.3, 'hammer'), 'shield_m0': ('wshield', 0.78, 'shield')}
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 ONLY = set(argv)
 # dense community models are cut down to this many faces before they're placed (held gear is small on screen)
-MAX_FACES = {'raven_bow': 6000}
+MAX_FACES = {'raven_bow': 6000, 'thorn_shield': 6000}
 MAX_TEXTURE = {'raven_bow': 512}   # px; the others keep 1K
+# a colour texture too dark to read from the game's camera: its values (0 to 1) are raised to this power, so the
+# shadows lift and the highlights stay
+LIFT_DARKS = {'thorn_shield': 0.62}
 # where the string ties on, for a bow whose tips curl past it: metres out from the grip, metres up and down from it
 NOCKS = {'blackstorm_bow': (0.245, 0.53)}
 # shields whose face already lies on -Y as imported (wshield: its convex face, boss and emblem; checked on the icon)
-SHIELD_FRONT_MINUS_Y = {'shield_m0'}
+SHIELD_FRONT_MINUS_Y = {'shield_m0', 'thorn_shield'}
 os.makedirs(os.path.join(OUT, 'icons'), exist_ok=True)
 
 
@@ -56,6 +64,18 @@ def string_ends(bm, strings):
         r = 1.5 * max(max(abs(v.co.x - cx), abs(v.co.y - cy)) for v in comp)
         out += [v for v in bm.verts if abs(v.co.x - cx) < r and abs(v.co.y - cy) < r and z0 + margin < v.co.z < z1 - margin]
     return out
+
+
+def lift_darks(ob, power):
+    colour_input = ob.data.materials[0].node_tree.nodes['Principled BSDF'].inputs['Base Color']
+    image = colour_input.links[0].from_node.image
+    pixels = np.empty(len(image.pixels), dtype=np.float32)
+    image.pixels.foreach_get(pixels)
+    pixels = pixels.reshape(-1, 4)
+    pixels[:, :3] = pixels[:, :3] ** power
+    image.pixels.foreach_set(pixels.ravel())
+    image.update()
+    image.pack()
 
 
 def decimate(ob, iid):
@@ -357,6 +377,8 @@ for iid, spec in ITEMS.items():
     if ONLY and iid not in ONLY: continue
     ob = prepare(os.path.join(RAW, asset, 'model.glb'), length, kind, iid)
     decimate(ob, iid)
+    if iid in LIFT_DARKS:
+        lift_darks(ob, LIFT_DARKS[iid])
     for img in bpy.data.images:
         cap = MAX_TEXTURE.get(iid)
         if cap and img.size[0] > cap:

@@ -285,6 +285,7 @@ export function fitArmourJoints(root, body, debug) {
       const skinWeight = geometry.attributes.skinWeight;
       const zone = new Float32Array(pos.count);
       const cover = new Uint8Array(pos.count * 4);
+      const head = new Uint8Array(pos.count);
       for (let index = 0; index < pos.count; index++) {
         let best = 0;
         let bi = -1;
@@ -299,6 +300,7 @@ export function fitArmourJoints(root, body, debug) {
         if (!name) continue;
         vv.fromBufferAttribute(pos, index).applyMatrix4(M[bi]);
         cover.set(coverOf(vv, name, places), index * 4);
+        head[index] = +HAIR.has(name);
         if (
           !ARMS.test(name) &&
           vv.y > hips.y + 0.04 &&
@@ -313,6 +315,7 @@ export function fitArmourJoints(root, body, debug) {
       }
       geometry.setAttribute('aZone', new THREE.BufferAttribute(zone, 1));
       geometry.setAttribute('aCover', new THREE.BufferAttribute(cover, 4));
+      geometry.setAttribute('aHead', new THREE.BufferAttribute(head, 1));
     }
   }
 

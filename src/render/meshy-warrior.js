@@ -5,6 +5,7 @@
 // Blender sets fitted to his skeleton (meshy-armour.js), his weapons the item models (item-models.js). Clip pieces:
 // [clip, from s, to s] (the clips are long; each move plays a trimmed piece, rescaled to the game's timing)
 import * as THREE from 'three';
+import { WARRIOR_TIER_MODELS } from '../../shared/gear-models.js';
 import { createForgeGlints } from './forge-glints.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MODELS, gltfLoader } from './models.js';
@@ -35,8 +36,9 @@ import {
 
 // ---- his own armour: Meshy pieces fitted and skinned to his body (tools/blender_archer_armour.py
 // with BODY=warrior → public/models/warrior/<slot>_r0.glb), one look per slot worn at every rarity and tier (the
-// premium pass shows those: the rarity's glow and the tier's wear or polish); a slot without a piece falls back to the
-// shared Blender sets (armour.js). Loaded once, shared by every warrior
+// premium pass shows those: the rarity's glow and the tier's wear or polish), except a set's own pieces
+// (WARRIOR_TIER_MODELS). A slot without a piece falls back to the shared Blender sets (armour.js). Loaded once, shared
+// by every warrior
 const WARRIOR_SLOTS = ['helmet', 'body', 'gloves', 'boots', 'legs'];
 const pieceLoader = gltfLoader();
 const pieceCache = new Map();
@@ -329,9 +331,11 @@ export function makeMeshyWarrior(lookId) {
   // zones), so his own cuirass can't poke through them
   const mats = [];
   const hideU = { value: new THREE.Vector3(0, 0, 0) };
+  const coverU = { value: new THREE.Vector4(0, 0, 0, 0) };
+  const headHidden = { value: 0 };
   body.traverse(part => {
     if (part.isMesh) {
-      part.material = addRim(polish(hideZones(part.material.clone(), hideU)));
+      part.material = addRim(polish(hideZones(part.material.clone(), hideU, coverU, headHidden)));
       mats.push(part.material);
       part.frustumCulled = false;
       part.castShadow = true;
@@ -839,9 +843,8 @@ export function makeMeshyWarrior(lookId) {
         buildWeapon(kind, shield, wq | 0, sq | 0, wl || null);
       }
     },
-    // worn armour (ar: helmet, body, gloves, boots, each tier * 4 + rarity + 1): his own Meshy piece where the slot has
-    // one, the shared Blender set otherwise; his chest, hair and shins stop drawing under a body piece, a helm and
-    // boots (hideU, the zones of meshy-armour.js)
+    // worn armour (ar: helmet, body, gloves, boots, legs, each tier * 4 + rarity + 1): a set's own piece at its tier,
+    // his standard Meshy piece where the slot has one, the shared Blender set otherwise
     setArmour(ar) {
       const key = String(ar || '');
       if (key === wornKey) return;
@@ -849,43 +852,12 @@ export function makeMeshyWarrior(lookId) {
       lastAr = ar;
       const rest = [...(ar || [0, 0, 0, 0])];
       WARRIOR_SLOTS.forEach((slot, index) => {
-        const v = (ar && ar[index]) | 0;
-        if (slot === 'helmet') {
-          rest[index] = 0;
-          if (worn.helmet?.v === v) return;
-          removeArmour(worn.helmet?.objs, mats);
-          worn.helmet = { v, objs: [] };
-          if (v) attachArmourDetails(fit, slot, v, false, worn.helmet.objs, mats);
-          return;
-        }
-        const pk = v && pieceIdx?.[slot + '_r0'] ? slot + '_r0' : null;
-        if (pk) rest[index] = 0;
-        // the same piece at the same rarity and tier
-        if ((worn[slot]?.key ?? null) === pk && (!pk || worn[slot].v === v)) return;
-        removeArmour(worn[slot]?.objs, mats);
-        const current = { key: pk, v, objs: [] };
-        worn[slot] = current;
-        if (pk) {
-          current.loading = warriorPiece(pk, pieceIdx[pk].v).then(scene => {
-            if (!scene || worn[slot] !== current) return;
-            worn[slot].objs = fit.wear(slot, scene);
-            if (slot === 'gloves') {
-              for (const object of worn[slot].objs) {
-                for (const [n, b] of [
-                  ['LeftHand', lHand],
-                  ['RightHand', rHand],
-                ]) {
-                  if (b && P.hands[n]) curlFingers(object, b, P.hands[n], CURL[n]);
-                }
-              }
-            }
-            dressPiece(worn[slot].objs, slot, v, mats);
-            attachArmourDetails(fit, slot, v, false, worn[slot].objs, mats);
-          });
-        }
+        const code = ar?.[index] | 0;
+        if (slot === 'helmet' || pieceFor(slot, code)) rest[index] = 0;
+        wearPiece(slot, code);
       });
       armour.set(rest);
-      hideU.value.set(ar?.[1] ? 1 : 0, ar?.[0] ? 1 : 0, ar?.[3] ? 1 : 0);
+      hideCovered();
       for (const material of mats) {
         addRim(material);
       }
@@ -1094,6 +1066,63 @@ export function makeMeshyWarrior(lookId) {
   let wornKey = null;
   let lastAr = null;
   let pieceIdx = null;
+
+  const setPieceFor = (slot, code) => {
+    const name = WARRIOR_TIER_MODELS[slot][Math.floor((code - 1) / 4)];
+    return pieceIdx?.[name] ? name : null;
+  };
+
+  // the standard helmet is a crown drawn by attachArmourDetails, not a model
+  function pieceFor(slot, code) {
+    if (!code) return null;
+    const standard = `${slot}_r0`;
+    const hasStandard = slot !== 'helmet' && pieceIdx?.[standard];
+    return setPieceFor(slot, code) || (hasStandard ? standard : null);
+  }
+
+  function wearPiece(slot, code) {
+    const key = pieceFor(slot, code);
+    const before = worn[slot];
+    if (before && before.key === key && before.code === code) return;
+    removeArmour(before?.objs, mats);
+    const current = { key, code, objs: [] };
+    worn[slot] = current;
+    if (!key) {
+      if (slot === 'helmet' && code) attachArmourDetails(fit, slot, code, false, current.objs, mats);
+      return;
+    }
+    current.fromSet = key === setPieceFor(slot, code);
+    current.covers = pieceIdx[key].covers;
+    current.loading = warriorPiece(key, pieceIdx[key].v).then(scene => {
+      if (!scene || worn[slot] !== current) return;
+      current.objs = fit.wear(slot, scene);
+      if (slot === 'gloves') current.objs.forEach(closeFists);
+      dressPiece(current.objs, slot, code, mats, current.fromSet);
+      if (!current.fromSet) attachArmourDetails(fit, slot, code, false, current.objs, mats);
+      hideCovered();
+    });
+  }
+
+  function closeFists(glove) {
+    for (const [name, hand] of [
+      ['LeftHand', lHand],
+      ['RightHand', rHand],
+    ]) {
+      if (hand && P.hands[name]) curlFingers(glove, hand, P.hands[name], CURL[name]);
+    }
+  }
+
+  // his chest, hair and shins stop drawing under a body piece, a helm and boots (the zones of meshy-armour.js). A set's
+  // breastplate sits outside his jerkin, which shows behind the shoulders, so that stays. A set piece says in its index
+  // entry what else it covers; that is hidden once the piece has loaded
+  function hideCovered() {
+    const wears = slot => +Boolean(worn[slot]?.code);
+    hideU.value.set(worn.body?.fromSet ? 0 : wears('body'), wears('helmet'), wears('boots'));
+    const covered = Object.values(worn).flatMap(piece => (piece.objs.length && piece.covers) || []);
+    coverU.value.fromArray(['arms', 'hips', 'hands', 'trousers'].map(part => +covered.includes(part)));
+    headHidden.value = +covered.includes('head');
+  }
+
   const indexReady = warriorIndex().then(index => {
     pieceIdx = index;
     if (!lastAr) return;

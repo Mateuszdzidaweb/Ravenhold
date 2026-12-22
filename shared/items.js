@@ -1,6 +1,6 @@
 // Items: bases, rarity, affixes, level requirements, prices, loot rolls.
 // Shared by server (authoritative generation) and client (tooltips, icons).
-import { RUNEBOUND, BLACKSTORM, SHADOWBOW, WANDERER, lookOf, setLookTier } from './looks.js';
+import { RUNEBOUND, BLACKSTORM, CRIMSON_THORN, SHADOWBOW, WANDERER, lookOf, setLookTier } from './looks.js';
 import { isLocked } from './item-lock.js';
 import POOLS from './maps/affixes.json' with { type: 'json' };
 
@@ -517,6 +517,38 @@ const runePowers = {
   bow: `Direct skill hits deal ${RUNES.skillPercent}% more damage to targets at least ${RUNES.distance} m away.`,
 };
 
+const thornAffixes = {
+  helmet: { life: [12, 20], crit: [2, 4] },
+  body: { armor: [10, 16], life: [14, 22] },
+  gloves: { asPct: [4, 7], str: [2, 4] },
+  boots: { msPct: [4, 7], stamina: [6, 10] },
+  legs: { armor: [8, 14], regen: [0.5, 1.5] },
+  sword1: { dmgPct: [12, 18], crit: [3, 5] },
+  shield: { block: [4, 7], armor: [8, 14] },
+};
+
+export const THORN = {
+  heal: 2,
+  healCooldown: 2,
+  guardLife: 50,
+  guardPercent: 8,
+  woundedLife: 35,
+  woundedPercent: 15,
+  blockStamina: 3,
+};
+
+const thornPowers = {
+  helmet: `Direct critical hits restore ${THORN.heal}% of your Life. Once every ${THORN.healCooldown} s.`,
+  body: `Below ${THORN.guardLife}% Life, take ${THORN.guardPercent}% less damage from direct hits.`,
+  gloves: runePowers.a_gloves,
+  boots: runePowers.a_boots,
+  legs: runePowers.a_legs,
+  sword1: `Direct hits deal ${THORN.woundedPercent}% more damage to enemies below ${THORN.woundedLife}% Life.`,
+  shield: `Blocking a hit restores ${THORN.blockStamina} Stamina.`,
+};
+
+const thornEntries = Object.entries(CRIMSON_THORN);
+const thornLevel = 15;
 const runeboundEntries = Object.entries(RUNEBOUND);
 const runeboundLevel = 15;
 const wandererEntries = Object.entries(WANDERER);
@@ -649,6 +681,20 @@ export const LEGENDARIES = {
       },
     ]),
   ),
+  ...Object.fromEntries(
+    thornEntries.map(([base, piece]) => [
+      piece.appearance,
+      {
+        base,
+        name: piece.name,
+        appearance: piece.appearance,
+        set: 'thorn',
+        minLevel: thornLevel,
+        desc: thornPowers[base],
+        fixed: thornAffixes[base],
+      },
+    ]),
+  ),
 };
 
 export const LEGEND = Object.values(LEGENDARIES).map(legendary => legendary.name);
@@ -669,6 +715,32 @@ export const SETS = {
       4: '+10% Attack Speed',
       5: '+5% Critical Chance and +20% Critical Multiplier',
       6: '+10% Damage',
+    },
+  },
+  // the warrior's Legendary set: he stands in the thick of it, and whatever hits him bleeds for it
+  thorn: {
+    name: 'The Crimson Thorn',
+    cls: 'warrior',
+    rarity: 3,
+    minLevel: thornLevel,
+    color: '#ff6a5a',
+    pieces: slotsOf(thornEntries, (base, piece) => piece.name),
+    base: slotsOf(thornEntries, base => base),
+    bonus: {
+      2: { str: 5 },
+      3: { thorns: 30 },
+      4: { lifePct: 8, armorPct: 10 },
+      5: { dmgPct: 10, leechPct: 3 },
+      6: { asPct: 8 },
+      7: { block: 4 },
+    },
+    text: {
+      2: '+5 Strength',
+      3: 'Creatures that hit you take 30% of your weapon damage, and 30% of their own hit',
+      4: '+8% maximum Life and +10% Armour',
+      5: '+10% Damage, and your hits heal you for 3% of their damage',
+      6: '+8% Attack Speed',
+      7: '+4% Chance to Block',
     },
   },
   // a Rare set: a Rare of its base, found by an archer from level 6, is one of its pieces now and then

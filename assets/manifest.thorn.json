@@ -1,0 +1,331 @@
+{
+  "note": "The Crimson Thorn: a Legendary warrior set cut from one free Meshy community model (tools/blender_split_set.py, then blender_archer_armour.py). Its shin plate, scaled up, is also the breastplate; the boots' high heels are pressed flat. The halter, briefs, collar, amulet and arm bands are not used.",
+  "sources": [
+    {
+      "title": "Crimson Thorn Warplate (posted as \"Dremora Armor Skyrim\")",
+      "author": "joernpeba",
+      "licence": "CC0",
+      "url": "https://www.meshy.ai/posts/dremora-armor-skyrim-01a1c074-2ea5-7280-a0e5-86b5f1868ad0"
+    }
+  ],
+  "split": {
+    "source": "dreadscale_set",
+    "pieces": [
+      {
+        "id": "thorn_helm",
+        "parts": [
+          {
+            "at": [
+              0,
+              -0.006,
+              0.712
+            ],
+            "faces": 4500
+          }
+        ],
+        "shade": 0.72
+      },
+      {
+        "id": "thorn_cuirass",
+        "parts": [
+          {
+            "at": [
+              -0.587,
+              0.04,
+              -0.616
+            ],
+            "faces": 3600,
+            "cutBoxes": [
+              [
+                [
+                  -1,
+                  -1,
+                  -1
+                ],
+                [
+                  0,
+                  1,
+                  -0.77
+                ]
+              ]
+            ]
+          }
+        ],
+        "shade": 0.72
+      },
+      {
+        "id": "thorn_pauldrons",
+        "parts": [
+          {
+            "at": [
+              0.598,
+              0.032,
+              0.474
+            ],
+            "faces": 2600
+          }
+        ],
+        "shade": 0.72
+      },
+      {
+        "id": "thorn_gauntlets",
+        "straighten": "limb",
+        "parts": [
+          {
+            "at": [
+              0.818,
+              0.051,
+              0.019
+            ],
+            "faces": 4000
+          }
+        ],
+        "shade": 0.72
+      },
+      {
+        "id": "thorn_greaves",
+        "parts": [
+          {
+            "at": [
+              0.683,
+              0.002,
+              -0.66
+            ],
+            "faces": 1500,
+            "straighten": "toe",
+            "cutBoxes": [
+              [
+                [
+                  0,
+                  -1,
+                  -0.69
+                ],
+                [
+                  1,
+                  1,
+                  0
+                ]
+              ]
+            ],
+            "flatSole": [
+              0,
+              0.09,
+              0.085
+            ]
+          },
+          {
+            "at": [
+              -0.587,
+              0.04,
+              -0.616
+            ],
+            "faces": 2300,
+            "straighten": "centre",
+            "move": [
+              0,
+              0.03,
+              0.228
+            ]
+          }
+        ],
+        "shade": 0.72
+      },
+      {
+        "id": "thorn_belt",
+        "parts": [
+          {
+            "at": [
+              -0.018,
+              0.026,
+              -0.28
+            ],
+            "faces": 4000,
+            "cutBoxes": [
+              [
+                [
+                  0.105,
+                  -1,
+                  -1
+                ],
+                [
+                  1,
+                  1,
+                  0.03
+                ]
+              ],
+              [
+                [
+                  -1,
+                  -1,
+                  -1
+                ],
+                [
+                  -0.141,
+                  1,
+                  0.03
+                ]
+              ],
+              [
+                [
+                  -1,
+                  -0.065,
+                  -1
+                ],
+                [
+                  1,
+                  0.07,
+                  0.03
+                ]
+              ],
+              [
+                [
+                  -0.17,
+                  -1,
+                  -0.16
+                ],
+                [
+                  -0.095,
+                  -0.098,
+                  0.03
+                ]
+              ],
+              [
+                [
+                  -0.17,
+                  -0.1,
+                  -0.16
+                ],
+                [
+                  -0.095,
+                  -0.05,
+                  0.03
+                ]
+              ]
+            ]
+          }
+        ],
+        "shade": 0.85
+      },
+      {
+        "id": "thorn_thighs",
+        "parts": [
+          {
+            "at": [
+              0.586,
+              0.057,
+              -0.238
+            ],
+            "faces": 1500
+          }
+        ],
+        "shade": 0.72
+      }
+    ]
+  },
+  "warriorArmour": [
+    {
+      "id": "thorn_helm",
+      "out": "thorn_helm",
+      "slot": "helmet",
+      "keep": 1,
+      "fitScale": 1.45,
+      "pull": 0,
+      "lift": 0.065,
+      "back": -0.015,
+      "covers": [
+        "head"
+      ],
+      "lining": -1.1,
+      "bone": "Head",
+      "iconExposure": -0.85
+    },
+    {
+      "id": "thorn_cuirass",
+      "out": "thorn_cuirass",
+      "slot": "body",
+      "keep": 1,
+      "rise": 0.0,
+      "drop": -0.08,
+      "pauldrons": {
+        "id": "thorn_pauldrons",
+        "width": 0.38,
+        "along": 0.1,
+        "lift": 0.01,
+        "out": 0.015,
+        "clear": 0.006
+      },
+      "clear": 0.012,
+      "fitScale": 0.8,
+      "lining": -1.1,
+      "covers": [
+        "arms"
+      ],
+      "iconExposure": 0.15,
+      "iconModel": "public/models/warrior/thorn_cuirass.glb",
+      "iconParts": [
+        "body_0",
+        "pauldron_Left",
+        "pauldron_Right"
+      ]
+    },
+    {
+      "id": "thorn_gauntlets",
+      "out": "thorn_gauntlets",
+      "slot": "gloves",
+      "keep": 1,
+      "handFrac": 0.4,
+      "mirror": "Right",
+      "fitScale": 1.2,
+      "offset": 0.016,
+      "handWidth": 0.85,
+      "fingers": true,
+      "covers": [
+        "hands"
+      ],
+      "iconExposure": -0.85
+    },
+    {
+      "id": "thorn_greaves",
+      "out": "thorn_greaves",
+      "slot": "boots",
+      "keep": 1,
+      "mirror": "Right",
+      "pull": 0.3,
+      "lining": -0.7,
+      "iconExposure": -0.25
+    },
+    {
+      "id": "thorn_belt",
+      "out": "thorn_belt",
+      "slot": "legs",
+      "fit": "belt",
+      "top": 1.05,
+      "metal": 0.17,
+      "hem": 0.45,
+      "thighGuards": {
+        "id": "thorn_thighs",
+        "above": -0.02,
+        "length": 0.15,
+        "pull": 0.3,
+        "fitScale": 1.2
+      },
+      "iconExposure": -0.2
+    }
+  ],
+  "icons": [
+    {
+      "id": "thorn_sword",
+      "out": "thorn_sword",
+      "iconModel": "public/models/items/thorn_sword.glb",
+      "iconTilt": -45,
+      "iconExposure": 0
+    },
+    {
+      "id": "thorn_shield",
+      "out": "thorn_shield",
+      "iconModel": "public/models/items/thorn_shield.glb",
+      "iconTilt": 0,
+      "iconExposure": -0.7
+    }
+  ]
+}

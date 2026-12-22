@@ -3,7 +3,8 @@
 #   MANIFEST=manifest.blackstorm.json blender -b -P tools/blender_split_set.py [-- piece ...]
 # The manifest's "split" says which part goes where. A part is named by a point inside its box; "cutBox" removes
 # what lies inside a box (a modelled bowstring). A piece may name its own "source". "dye" gives it one colour, "slim"
-# presses hanging strips and spikes flat.
+# presses hanging strips and spikes flat, a part's "flatSole" takes the high heel off a boot,
+# "shade" darkens a piece.
 import json
 import math
 import os
@@ -97,6 +98,20 @@ def cut_box(ob, box):
     bm.free()
 
 
+def drop_scraps(ob):
+    # links of a chain cut off by a box: anything smaller than a twentieth of the biggest piece left
+    points = read_points(ob.data)
+    labels = label_parts(ob.data, points)
+    names, counts = np.unique(labels, return_counts=True)
+    small = set(names[counts < counts.max() / 20].tolist())
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bm.verts.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if int(labels[v.index]) in small], context='VERTS')
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
 def read_colour_as_light(material):
     # the bake reads the colour as emission, so no shading ends up in the texture
     tree = material.node_tree
@@ -130,6 +145,7 @@ def turn(matrix, *objects):
 
 
 def straighten(spec, *objects):
+    # any other word ("centre") only moves the part's middle to the origin
     points = read_points(objects[0].data)
     middle = Vector(((points.min(0) + points.max(0)) / 2).tolist())
     turn(Matrix.Translation(-middle), *objects)
@@ -148,6 +164,21 @@ def straighten(spec, *objects):
         angle = math.atan2(axes[0][0], axes[0][1])
         angle = (angle + math.pi / 2) % math.pi - math.pi / 2
         turn(Matrix.Rotation(angle, 4, 'Z'), *objects)
+
+
+def flatten_sole(spec, *objects):
+    # a high heel becomes a flat boot: "ball" and "heel" are where along the foot the sole starts and stops climbing,
+    # "rise" how high it climbs. What is under the raised sole (the heel's spike) is pressed into a low heel
+    ball, heel, rise = spec
+    pressed = 0.15
+    floor = min(v.co.z for v in objects[0].data.vertices)
+    for ob in objects:
+        for v in ob.data.vertices:
+            share = min(1, max(0, (v.co.y - ball) / (heel - ball)))
+            sole = rise * share * share * (3 - 2 * share)
+            height = v.co.z - floor
+            v.co.z = floor + (height * pressed if height < sole else height - sole * (1 - pressed))
+        ob.data.update()
 
 
 def bake(high, low):
@@ -207,12 +238,25 @@ def dye(image, colour, gain):
     image.pack()
 
 
+def shade(image, amount):
+    # the same colours, darker: pale plates wash out in the game's sunlight
+    pixels = np.empty(len(image.pixels), np.float32)
+    image.pixels.foreach_get(pixels)
+    pixels = pixels.reshape(-1, 4)
+    pixels[:, :3] *= amount
+    image.pixels.foreach_set(pixels.ravel())
+    image.update()
+    image.pack()
+
+
 def move_part(part, *objects):
-    # "move" in the model's own units, "size" about the part's middle: how a loose pauldron goes onto its shoulder
+    # "move" in the model's own units, "size" (one number, or one each for x, y and z) about the part's middle:
+    # how a loose pauldron goes onto its shoulder
     points = read_points(objects[0].data)
     middle = Vector(((points.min(0) + points.max(0)) / 2).tolist())
     size = part.get('size', 1)
-    moved = Matrix.Translation(middle + Vector(part.get('move', (0, 0, 0)))) @ Matrix.Scale(size, 4)
+    sizes = size if isinstance(size, list) else [size] * 3
+    moved = Matrix.Translation(middle + Vector(part.get('move', (0, 0, 0)))) @ Matrix.Diagonal((*sizes, 1))
     turn(moved @ Matrix.Translation(-middle), *objects)
 
 
@@ -220,11 +264,16 @@ def build(piece, source, points, labels):
     highs, lows = [], []
     for part in piece['parts']:
         high = copy_part(source, labels, find_part(points, labels, part['at']))
-        if part.get('cutBox'):
-            cut_box(high, part['cutBox'])
+        for box in part.get('cutBoxes', [part['cutBox']] if part.get('cutBox') else []):
+            cut_box(high, box)
+        if part.get('cutBoxes'):
+            drop_scraps(high)
         low = thin_copy(high, part['faces'])
-        if piece.get('straighten'):
-            straighten(piece['straighten'], high, low)
+        way = part.get('straighten', piece.get('straighten'))
+        if way:
+            straighten(way, high, low)
+        if part.get('flatSole'):
+            flatten_sole(part['flatSole'], high, low)
         move_part(part, high, low)
         highs.append(high)
         lows.append(low)
@@ -236,6 +285,8 @@ def build(piece, source, points, labels):
     image = bake(high, low)
     if piece.get('dye'):
         dye(image, piece['dye'], piece.get('gain', 3))
+    if piece.get('shade'):
+        shade(image, piece['shade'])
     if piece.get('slim'):
         slim(low, piece['slim'])
     bpy.data.objects.remove(high, do_unlink=True)

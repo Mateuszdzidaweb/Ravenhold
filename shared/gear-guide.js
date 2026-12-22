@@ -1,6 +1,6 @@
 import { BASES, LEGENDARIES, SETS, armourCode } from './items.js';
 import { ARMOUR_SLOTS, hasModel, tierOfCode, variantOf } from './item-icons.js';
-import { ARCHER_TIER_MODELS, MESHY_TIERS } from './gear-models.js';
+import { ARCHER_TIER_MODELS, MESHY_TIERS, WARRIOR_TIER_MODELS } from './gear-models.js';
 
 export function gearEntries(level = 15, rarity = 0) {
   const entries = [];
@@ -44,6 +44,8 @@ export function gearModel(item) {
   }
   if (!ARMOUR_SLOTS.includes(slot)) return { status: 'icon' };
   if (item.cls === 'warrior') {
+    const own = WARRIOR_TIER_MODELS[slot]?.[tier];
+    if (own) return { id: 'warrior/' + own, status: 'dedicated' };
     if (slot === 'helmet') return { id: 'crown/' + code, status: 'generated' };
     return { id: 'warrior/' + slot + '_r0', status: 'shared' };
   }

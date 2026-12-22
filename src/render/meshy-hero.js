@@ -474,6 +474,7 @@ const HEAD_SCALE = 1.07;
 // Full armour covers more (aCover: see coverOf in meshy-armour.js): U2.x dyes the sleeves and collar black, U2.y hides
 // the hips and thighs, U2.z the hands, U2.w his own trousers. Skin is too bright to take the dye.
 const NOTHING_COVERED = { value: new THREE.Vector4(0, 0, 0, 0) }; // (a bare Vector4 has w = 1)
+const HEAD_SHOWN = { value: 0 };
 
 const SLEEVE_DYE = `if (uCover.x > 0.5 && vCover.x > 0.5) {
     float clothLight = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
@@ -481,28 +482,30 @@ const SLEEVE_DYE = `if (uCover.x > 0.5 && vCover.x > 0.5) {
     diffuseColor.rgb = mix(dyed, diffuseColor.rgb, smoothstep(0.2, 0.3, clothLight));
   }`;
 
-function hideZones(material, U, U2 = NOTHING_COVERED) {
+// headHidden: 1 while a closed helm is worn (the face and beard would poke through it)
+function hideZones(material, U, U2 = NOTHING_COVERED, headHidden = HEAD_SHOWN) {
   if (!HIDE_UNDER_ARMOUR) return material;
   const prev = material.onBeforeCompile;
   material.onBeforeCompile = (shader, r) => {
     prev?.call(material, shader, r);
     shader.uniforms.uHide = U;
     shader.uniforms.uCover = U2;
+    shader.uniforms.uHeadHidden = headHidden;
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute float aZone;\nvarying float vZone;\nattribute vec4 aCover;\nvarying vec4 vCover;',
+        '#include <common>\nattribute float aZone;\nvarying float vZone;\nattribute vec4 aCover;\nvarying vec4 vCover;\nattribute float aHead;\nvarying float vHead;',
       )
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = aZone;\nvCover = aCover;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = aZone;\nvCover = aCover;\nvHead = aHead;');
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform vec3 uHide;\nvarying float vZone;\nuniform vec4 uCover;\nvarying vec4 vCover;',
+        '#include <common>\nuniform vec3 uHide;\nvarying float vZone;\nuniform vec4 uCover;\nvarying vec4 vCover;\nuniform float uHeadHidden;\nvarying float vHead;',
       )
       .replace('#include <color_fragment>', SLEEVE_DYE + '\n#include <color_fragment>')
       .replace(
         'void main() {',
-        'void main() {\n  if ((uHide.x > 0.5 && vZone > 0.5 && vZone < 1.5) || (uHide.y > 0.5 && vZone > 1.5 && vZone < 2.5) || (uHide.z > 0.5 && vZone > 2.5)) discard;\n  if ((uCover.y > 0.5 && vCover.y > 0.5) || (uCover.z > 0.5 && vCover.z > 0.5) || (uCover.w > 0.5 && vCover.w > 0.5)) discard;',
+        'void main() {\n  if ((uHide.x > 0.5 && vZone > 0.5 && vZone < 1.5) || (uHide.y > 0.5 && vZone > 1.5 && vZone < 2.5) || (uHide.z > 0.5 && vZone > 2.5)) discard;\n  if ((uCover.y > 0.5 && vCover.y > 0.5) || (uCover.z > 0.5 && vCover.z > 0.5) || (uCover.w > 0.5 && vCover.w > 0.5)) discard;\n  if (uHeadHidden > 0.5 && vHead > 0.5) discard;',
       );
   };
   const key = material.customProgramCacheKey?.bind(material);

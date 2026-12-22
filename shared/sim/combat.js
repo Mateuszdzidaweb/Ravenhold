@@ -2,7 +2,7 @@
 // statuses. Part of the Sim (shared/sim.js, split): these methods are copied onto Sim.prototype, so `this` is the Sim
 // and they call each other and the rest of it as before.
 import { DUNGEONS } from '../dungeon.js';
-import { LEGENDARIES, OURO, RUNES, greyMul, isGear, rollLoot } from '../items.js';
+import { LEGENDARIES, OURO, RUNES, THORN, greyMul, isGear, rollLoot } from '../items.js';
 import { walkable } from '../path.js';
 import {
   ACTIVE,
@@ -76,7 +76,7 @@ import {
 
 function runeHitMultiplier(player, target, source) {
   const gear = player.S.leg;
-  if (source === 'atk' && gear.runebound_gloves) {
+  if (source === 'atk' && (gear.runebound_gloves || gear.thorn_gauntlets)) {
     player.runeHits = ((player.runeHits || 0) + 1) % RUNES.basicHits;
     if (!player.runeHits) return 1 + RUNES.basicPercent / 100;
   }
@@ -1302,7 +1302,7 @@ export class CombatPart {
     player.st -= rollCost;
     player.stWait = STAMINA.delay;
     player.rolledAt = this.time;
-    if (player.S.leg?.runebound_boots) player.st += Math.min(rollCost, RUNES.rollRefund);
+    if (player.S.leg?.runebound_boots || player.S.leg?.thorn_greaves) player.st += Math.min(rollCost, RUNES.rollRefund);
     let dx = x - player.x;
     let dz = z - player.z;
     let distance = Math.hypot(dx, dz);
@@ -1359,6 +1359,7 @@ export class CombatPart {
         if (target.tpCast > 0 && by) this.cancelTownPortal(target, 'hit');
         if (target.S.block && by && by.kind !== 'player' && Math.random() * 100 < target.S.block) {
           this.events.push({ e: 'block', id: target.id });
+          if (target.S.leg?.thorn_shield) target.st = Math.min(target.maxSt, target.st + THORN.blockStamina);
           if (target.S.leg?.saintsruin && !(target.saintAt > this.time)) {
             // Saint's Ruin: a holy shock around you, at most once a second
             target.saintAt = this.time + 1;
@@ -1460,8 +1461,11 @@ export class CombatPart {
         // the warrior's: +% damage with one path's skills
       } else if (el0 && by.S.wayDmg?.[el0]) amount *= 1 + by.S.wayDmg[el0] / 100;
       const L = by.S.leg;
-      if (!dot && !NO_PROC.has(src) && (L?.runebound_gloves || L?.runebound_bow)) {
+      if (!dot && !NO_PROC.has(src) && (L?.runebound_gloves || L?.runebound_bow || L?.thorn_gauntlets)) {
         amount *= runeHitMultiplier(by, target, src);
+      }
+      if (!dot && !NO_PROC.has(src) && L?.thorn_sword && target.hp < (target.maxHp * THORN.woundedLife) / 100) {
+        amount *= 1 + THORN.woundedPercent / 100;
       }
       if (L?.wolfsbane && /wolf|bear|hollow_king/.test(target.kind)) amount *= 1.4;
       // the first hit after a roll
@@ -1492,9 +1496,15 @@ export class CombatPart {
     if (!dot && target.S?.leg?.runebound_aegis && target.hp > (target.maxHp * RUNES.guardLife) / 100) {
       amount *= 1 - RUNES.guardPercent / 100;
     }
+    if (!dot && target.S?.leg?.thorn_cuirass && target.hp < (target.maxHp * THORN.guardLife) / 100) {
+      amount *= 1 - THORN.guardPercent / 100;
+    }
     target.hp = Math.max(0, target.hp - amount);
     target.lastHurt = this.time;
-    if (!dot && target.S?.leg?.runebound_legguards) recoverRuneStamina(target, this.time);
+    const legendaries = target.S?.leg;
+    if (!dot && (legendaries?.runebound_legguards || legendaries?.thorn_belt)) {
+      recoverRuneStamina(target, this.time);
+    }
     if (target.def?.stone && target.hp > 0) this.stoneWaves(target, by);
     if (
       target.kind === 'player' &&
@@ -1733,6 +1743,10 @@ export class CombatPart {
     if (crit && L?.runebound_helmet && player.hp > 0 && player.mp < player.maxMp && !(player.runeManaAt > this.time)) {
       player.mp = Math.min(player.maxMp, player.mp + RUNES.mana);
       player.runeManaAt = this.time + RUNES.manaCooldown;
+    }
+    if (crit && L?.thorn_helm && player.hp > 0 && !(player.thornHealAt > this.time)) {
+      player.hp = Math.min(player.maxHp, player.hp + (player.maxHp * THORN.heal) / 100);
+      player.thornHealAt = this.time + THORN.healCooldown;
     }
     // every 4th arrow
     if (

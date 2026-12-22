@@ -46,7 +46,20 @@ export const SHADOWBOW = {
   bow: { name: 'Shadowbow Longbow', appearance: 'shadowbow_bow', tier: 8 },
 };
 
-const SET_LOOKS = [RUNEBOUND, WANDERER, BLACKSTORM, SHADOWBOW];
+// The Crimson Thorn: a Legendary warrior set cut from one Meshy community armour, its sword and
+// shield from two others. Warrior bases have tiers of their own
+// (WARRIOR_TIER_MODELS), so its 5 does not meet the Runebound's.
+export const CRIMSON_THORN = {
+  helmet: { name: 'Crimson Thorn Helm', appearance: 'thorn_helm', tier: 5 },
+  body: { name: 'Crimson Thorn Warplate', appearance: 'thorn_cuirass', tier: 5 },
+  gloves: { name: 'Crimson Thorn Gauntlets', appearance: 'thorn_gauntlets', tier: 5 },
+  boots: { name: 'Crimson Thorn Greaves', appearance: 'thorn_greaves', tier: 5 },
+  legs: { name: 'Crimson Thorn Tassets', appearance: 'thorn_belt', tier: 5 },
+  sword1: { name: 'Crimson Thorn Emberfang', appearance: 'thorn_sword', tier: 5 },
+  shield: { name: 'Crimson Thorn Dreadguard', appearance: 'thorn_shield', tier: 5 },
+};
+
+const SET_LOOKS = [RUNEBOUND, WANDERER, BLACKSTORM, SHADOWBOW, CRIMSON_THORN];
 
 // The tier a set piece's own look is drawn at, or null for an item drawn by its level.
 export function setLookTier(base, appearance) {

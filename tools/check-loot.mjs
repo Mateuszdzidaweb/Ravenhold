@@ -5,10 +5,11 @@
 import { existsSync } from 'node:fs';
 import { gearEntries, gearModel } from '../shared/gear-guide.js';
 import { computeStats } from '../shared/skills.js';
-import { BASES, LEGENDARIES, SETS, cleanStash, itemLines, restoreItem } from '../shared/items.js';
+import { BASES, LEGENDARIES, SETS, THORN, cleanStash, itemLines, restoreItem } from '../shared/items.js';
 import { Sim } from '../shared/sim.js';
 import { itemIconUrl, tierOfCode } from '../shared/item-icons.js';
-import { BLACKSTORM, RUNEBOUND, WANDERER } from '../shared/looks.js';
+import { BLACKSTORM, CRIMSON_THORN, RUNEBOUND, WANDERER } from '../shared/looks.js';
+import { MESHY_TIERS, WARRIOR_TIER_MODELS } from '../shared/gear-models.js';
 import {
   DRY,
   forgeGlints,
@@ -236,6 +237,66 @@ ok(
 ok(existsSync(new URL('../public/models/items/raven_bow.glb', import.meta.url)), 'the Raven Bow model exists');
 
 const sentinel = { cls: 'archer', level: 11, equip: {} };
+const warrior = { cls: 'warrior', level: 15, equip: {} };
+const thornStages = [];
+for (const [base, piece] of Object.entries(CRIMSON_THORN)) {
+  const gear = genItem(15, { leg: piece.appearance, cls: 'warrior' });
+  ok(gear.base === base && gear.set === 'thorn' && gear.rarity === 3, piece.name + ' drops as a Legendary');
+  ok(
+    canEquip(gear, 'warrior', 15) && !canEquip(gear, 'warrior', 14) && !canEquip(gear, 'archer', 15),
+    piece.name + ' requires a level 15 Warrior',
+  );
+  const icon = itemIconUrl(gear.base, gear.lvl, gear.rarity, 'warrior', gear);
+  ok(icon === `/models/items/icons/warrior/${piece.appearance}.png`, piece.name + ' has its own icon');
+  ok(existsSync('public' + icon), piece.name + ' icon exists');
+  const isHeld = gear.slot === 'weapon' || gear.slot === 'offhand';
+  const models = isHeld ? MESHY_TIERS[base] : WARRIOR_TIER_MODELS[gear.slot];
+  ok(models[tierOfCode(armourCode(gear))] === piece.appearance, piece.name + ' is worn as itself');
+  const folder = isHeld ? 'items' : 'warrior';
+  ok(existsSync(`public/models/${folder}/${piece.appearance}.glb`), piece.name + ' model exists');
+  ok(genItem(14, { base, leg: piece.appearance, rarity: 3 }).set !== 'thorn', 'no early ' + piece.name);
+  warrior.equip[gear.slot] = { ...gear, mods: {}, stats: {} };
+  thornStages.push(computeStats(warrior));
+}
+ok(thornStages[1].str === thornStages[0].str + 5, 'a Crimson Thorn pair grants Strength');
+ok(!thornStages[1].thorns && thornStages[2].thorns === 30, 'three pieces strike back');
+ok(thornStages[3].maxHp > thornStages[2].maxHp, 'four pieces grant Life');
+ok(!thornStages[3].leechPct && thornStages[4].leechPct === 3, 'five pieces heal from hits');
+ok(thornStages[5].leechPct === 3 && SETS.thorn.bonus[6].asPct === 8, 'six pieces add Attack Speed');
+{
+  const { offhand } = warrior.equip;
+  offhand.stats = { block: 15 };
+  const withSet = computeStats(warrior).block;
+  offhand.set = null;
+  ok(withSet - computeStats(warrior).block === 4, 'the Dreadguard, the seventh piece, adds 4% Chance to Block');
+}
+{
+  const hit = (life, leg) => {
+    const sim = new Sim();
+    const player = sim.addPlayer('thorn', 'T', 0, 'warrior', { cls: 'warrior', name: 'T', look: 0, level: 15 });
+    player.S = { ...player.S, leg, crit: 0 };
+    const target = { kind: 'wolf', aggro: true, armor: 0, hp: 1e6 * life, maxHp: 1e6, fx: {}, def: {}, x: 0, z: 0 };
+    const before = target.hp;
+    sim.damage(target, 1000, player, false, 'power');
+    return before - target.hp;
+  };
+  const bonus = life => hit(life, { thorn_sword: 1 }) / hit(life, {});
+  ok(Math.abs(bonus(0.3) - 1.15) < 0.01, 'the Emberfang hits wounded enemies 15% harder', bonus(0.3).toFixed(3));
+  ok(Math.abs(bonus(0.9) - 1) < 0.01, 'and healthy ones as usual', bonus(0.9).toFixed(3));
+}
+{
+  const sim = new Sim();
+  const player = sim.addPlayer('block', 'B', 0, 'warrior', { cls: 'warrior', name: 'B', look: 0, level: 15 });
+  player.prot = 0;
+  player.S = { ...player.S, block: 100, evadeCh: 0, leg: { thorn_shield: 1 } };
+  player.st = 1;
+  const wolf = { id: 'w', kind: 'wolf', x: player.x + 1, z: player.z, zone: player.zone, fx: {}, def: {}, lvl: 1 };
+  const life = player.hp;
+  sim.damage(player, 5, wolf, false, 'atk');
+  const isRestored = player.hp === life && player.st === 1 + THORN.blockStamina;
+  ok(isRestored, 'a hit the Dreadguard blocks restores Stamina', player.st);
+}
+
 const sentinelEntries = gearEntries(11).filter(entry => entry.set === 'shadowbow');
 ok(sentinelEntries.length === 6, 'all six Shadowbow Sentinel pieces appear in the guide');
 for (const entry of sentinelEntries) {

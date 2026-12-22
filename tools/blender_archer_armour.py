@@ -12,6 +12,7 @@
 import bpy, bmesh, sys, os, math, json
 import numpy as np
 from mathutils import Vector, Matrix
+from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -355,8 +356,9 @@ def place(slot, ob, M, kind=None, sp={}, hands=None):
         y0 = C['hips'].z - 0.1 - sp.get('drop', 0)
         y1 = C['neck'].z + 0.03 + sp.get('rise', 0)
         wx, wy = torso_size(ob, sz, sp.get('torsoBand'))
+        room = 1.04 * sp.get('fitScale', 1)
         put(ob, Vector((C['hips'].x, C['hips'].y + (C['back'] - C['front']) / 2, y0)), (X, Y, Z),
-            (C['halfW'] * 2 * 1.04 / wx, (C['front'] + C['back']) * 1.04 / wy, (y1 - y0) / sz.z))
+            (C['halfW'] * 2 * room / wx, (C['front'] + C['back']) * room / wy, (y1 - y0) / sz.z))
     elif slot == 'gloves' and hands:
         for i, s in enumerate(SIDES):
             o = ob if i == 0 else ob.copy()
@@ -437,7 +439,10 @@ def add_pauldrons(sp, body, arm, co, dom, head):
         middle.z -= size.z * scale / 2
         put(ob, middle, (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))), (scale, scale, scale))
         target = target_mesh(body, co, dom, TARGET['pauldron' + side])
-        fit(ob, target, sp.get('offset', 0.012), sp.get('pull', 0.1))
+        if not sp.get('clear'):
+            fit(ob, target, sp.get('offset', 0.012), sp.get('pull', 0.1))
+        else:
+            clear_of(ob, target, shoulder - Vector((outward * 0.03, 0, 0.06)), sp['clear'])
         skin(ob, body, arm)
         ob.name = 'pauldron_' + side
         # one texture for the pair
@@ -448,33 +453,62 @@ def add_pauldrons(sp, body, arm, co, dom, head):
     return pieces
 
 
-def add_arm_guards(sp, body, arm, co, dom, head):
-    # plates round the upper arms, drawn with the chest armour: one model, its twin mirrored
+def add_limb_guards(sp, body, arm, co, dom, head, bones, name):
+    # plates round both upper arms or thighs, drawn with the piece they belong to: one model, its twin mirrored.
+    # "bones" are the limb's upper and lower bone; "above" is where the plate starts, measured from the lower joint
     pieces = []
     for side in SIDES:
         ob = load_piece(os.path.join(RAW, sp['id'], 'model.glb'))
         size = base_box(ob)
         if side == 'Right':
             mirror_x(ob)
-        shoulder, elbow = head(side + 'Arm'), head(side + 'ForeArm')
-        up = (shoulder - elbow).normalized()
+        top, joint = [head(side + bone) for bone in bones]
+        up = (top - joint).normalized()
         back = Vector((0, 1, 0))
         back = (back - up * back.dot(up)).normalized()
-        near = [i for i, (p, d) in enumerate(zip(co, dom)) if d == side + 'Arm' and off_line(p, shoulder, elbow) < 0.1]
-        girth = 2 * pct([off_line(co[i], shoulder, elbow) for i in near], 0.7) * sp.get('fitScale', 1.15)
-        bottom = elbow + up * sp.get('above', 0.03)
+        near = [i for i, (p, d) in enumerate(zip(co, dom)) if d == side + bones[0] and off_line(p, top, joint) < 0.1]
+        girth = 2 * pct([off_line(co[i], top, joint) for i in near], 0.7) * sp.get('fitScale', 1.15)
+        bottom = joint + up * sp.get('above', 0.03) + back * sp.get('back', 0)
         put(ob, bottom, (back.cross(up), back, up), (girth / size.x, girth / size.y, sp.get('length', 0.19) / size.z))
         target = target_mesh(body, co, dom, None, only=set(near))
-        drop_lining(ob, (shoulder + elbow) / 2, up)
+        drop_lining(ob, (top + joint) / 2, up)
         fit(ob, target, sp.get('offset', 0.012), sp.get('pull', 0.5))
         skin(ob, body, arm)
-        ob.name = 'guard_' + side
+        ob.name = f'{name}_{side}'
         # one texture for the pair
         if pieces:
             ob.data.materials[0] = pieces[0].data.materials[0]
         bpy.data.objects.remove(target, do_unlink=True)
         pieces.append(ob)
     return pieces
+
+
+def make_belt(ob, sp, body, arm, co, dom, head, M):
+    # a belt with cloth in front and behind, worn over the tunic's skirt. The metal ("metal": its share of the model's
+    # height) keeps its proportions; the cloth is sized to end at "hem" and lies on the skirt, moving as it moves
+    size = base_box(ob)
+    arms = tuple(side + bone for side in SIDES for bone in ('Arm', 'ForeArm', 'Hand'))
+    trunk = {i for i, (p, d) in enumerate(zip(co, dom)) if d not in arms and sp['hem'] - 0.1 < p.z < sp['top'] + 0.1}
+    waist = [co[i] for i in trunk if abs(co[i].z - sp['top'] + 0.04) < 0.05]
+    low, high = [Vector([pct([p[i] for p in waist], share) for i in range(3)]) for share in (0.03, 0.97)]
+    wide = (high.x - low.x) * sp.get('fitScale', 1.06) / size.x
+    deep = (high.y - low.y) * sp.get('fitScale', 1.06) / size.y
+    metal = sp['metal'] * size.z
+    seam = sp['top'] - metal * wide
+    for v in ob.data.vertices:
+        below = size.z - v.co.z
+        z = sp['top'] - below * wide
+        if below > metal:
+            z = seam - (below - metal) / (size.z - metal) * (seam - sp['hem'])
+        v.co = Vector(((low.x + high.x) / 2 + v.co.x * wide, (low.y + high.y) / 2 + v.co.y * deep, z))
+    ob.data.update()
+    middle = (low + high) / 2
+    drop_lining(ob, middle, Vector((0, 0, 1)))
+    target = target_mesh(body, co, dom, None, only=trunk)
+    clear_of(ob, target, middle, sp.get('offset', OFFSET['legs']), Vector((0, 0, 1)))
+    skin(ob, body, arm)
+    bpy.data.objects.remove(target, do_unlink=True)
+    return [ob]
 
 
 def off_line(p, a, b):
@@ -592,11 +626,11 @@ def shrink_coords(ob, target, mode, offset):
     return co
 
 
-def drop_lining(ob, axis_pt, axis_dir, whole=()):
+def drop_lining(ob, axis_pt, axis_dir, whole=(), facing=-0.25):
     # Meshy shells have an outer face and an inner lining; fitted onto the body both would land on the same
     # surface and fight. Faces looking in toward the body (the line through the limb or torso, or a point for a
     # cap) are the lining: remove them (the game draws the piece double-sided). "whole": vertices with no lining
-    # (fingers)
+    # (fingers). "facing": how squarely a face must look inwards to count (-1: straight in)
     bm = bmesh.new()
     bm.from_mesh(ob.data)
     bm.normal_update()
@@ -607,7 +641,7 @@ def drop_lining(ob, axis_pt, axis_dir, whole=()):
         r = c - (axis_pt(c) if callable(axis_pt) else axis_pt)
         if axis_dir is not None:
             r = r - axis_dir * r.dot(axis_dir)
-        if r.length > 1e-4 and f.normal.dot(r.normalized()) < -0.25:
+        if r.length > 1e-4 and f.normal.dot(r.normalized()) < facing:
             kill.append(f)
     bmesh.ops.delete(bm, geom=kill, context='FACES')
     keep = bm.verts.layers.int.new('whole')
@@ -664,6 +698,37 @@ def fit(ob, target, offset, pull, mask=None, loose=()):
         if i not in loose:
             v.co = inside[i]
     me.update()
+
+
+def clear_of(ob, target, centre, offset, axis=None):
+    # every vertex ends up outside the body as seen from outside: a ray comes in towards the centre (a point, or a
+    # line along "axis") and stops at the first cloth or plate it meets. For clothes with an inner lining, where the
+    # nearest surface may be the inside. What lies in one direction moves out together, so a plate's outer face and
+    # its lining keep their distance; only outer faces are measured, and the lining may sink into the clothes
+    reach_of_push = 0.035
+    cloth = target.data
+    places = [target.matrix_world @ v.co for v in cloth.vertices]
+    tree = BVHTree.FromPolygons(places, [tuple(face.vertices) for face in cloth.polygons])
+    vertices = ob.data.vertices
+    directions = KDTree(len(vertices))
+    ways, need, spots = [], [], []
+    for v in vertices:
+        way = v.co - centre
+        along = axis * way.dot(axis) if axis is not None else Vector()
+        reach = (way - along).length
+        way = (way - along).normalized()
+        hit = tree.ray_cast(v.co + way * (1 - reach), -way, 1)[0]
+        spots.append(along + way * 0.2)
+        directions.insert(spots[-1], v.index)
+        ways.append(way)
+        outer = hit is not None and v.normal.dot(way) > 0.2
+        need.append(max(0, offset - (v.co - hit).dot(way)) if outer else 0)
+    directions.balance()
+    near = [[i for _, i, _ in directions.find_range(spot, reach_of_push)] for spot in spots]
+    most = [max(need[i] for i in group) for group in near]
+    for v, way, group in zip(vertices, ways, near):
+        v.co += way * (sum(most[i] for i in group) / len(group))
+    ob.data.update()
 
 
 def skin(ob, body, arm):
@@ -731,7 +796,7 @@ for aid in ids:
         toe_forward(ob)
     hands = {s: hand_shape(co, dom, head, s) for s in SIDES} if sp.get('fingers') else None
     if slot == 'legs':
-        make = make_leg_guards if sp.get('half') else make_trousers
+        make = make_belt if kind == 'belt' else make_leg_guards if sp.get('half') else make_trousers
         pieces = make(ob, sp, body, arm, co, dom, head, M)
         for i, p in enumerate(pieces):
             p.name = f'legs_{i}'
@@ -747,18 +812,27 @@ for aid in ids:
             shx = M['shoulderX']
             shZ = (head('LeftArm').z + head('RightArm').z) / 2
             mask = [0.0 if abs((p.matrix_world @ v.co).x - C['hips'].x) > shx * 0.86 and (p.matrix_world @ v.co).z > shZ - 0.16 else 1.0 for v in p.data.vertices]
-        fingers = drop_lining(p, *axis_for(slot, M, i, p, kind), set(p.get('fingers', ())))
-        fit(p, target, sp.get('offset', OFFSET[fk]), sp.get('pull', PULL[fk]), mask, fingers)
+        fingers = drop_lining(p, *axis_for(slot, M, i, p, kind), set(p.get('fingers', ())),
+                              sp.get('lining', -0.25))
+        if not sp.get('clear'):
+            fit(p, target, sp.get('offset', OFFSET[fk]), sp.get('pull', PULL[fk]), mask, fingers)
+        else:
+            hips = M['chest']['hips']
+            clear_of(p, target, Vector((hips.x, hips.y, 0)), sp['clear'], Vector((0, 0, 1)))
         skin(p, body, arm)
         if fingers:
             hold_to_bone(p, fingers, SIDES[i] + 'Hand')
+        if sp.get('bone'):   # a stiff piece that turns with one bone (a full helm with the head)
+            hold_to_bone(p, range(len(p.data.vertices)), sp['bone'])
         if 'fingers' in p:
             del p['fingers']
         p.name = f'{slot}_{i}'
     if sp.get('pauldrons'):
         pieces = pieces + add_pauldrons(sp['pauldrons'], body, arm, co, dom, head)
     if sp.get('armGuards'):
-        pieces = pieces + add_arm_guards(sp['armGuards'], body, arm, co, dom, head)
+        pieces = pieces + add_limb_guards(sp['armGuards'], body, arm, co, dom, head, ('Arm', 'ForeArm'), 'guard')
+    if sp.get('thighGuards'):
+        pieces = pieces + add_limb_guards(sp['thighGuards'], body, arm, co, dom, head, ('UpLeg', 'Leg'), 'thigh')
     if target:
         bpy.data.objects.remove(target, do_unlink=True)
     bpy.data.objects.remove(body, do_unlink=True)

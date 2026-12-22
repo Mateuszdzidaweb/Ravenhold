@@ -45,5 +45,65 @@
   "kb": 134,
   "v": 1797870113,
   "src": "plate_legs"
+ },
+ "thorn_helm": {
+  "skinned": true,
+  "parts": [
+   "helmet_0"
+  ],
+  "kb": 321,
+  "v": 1797899169,
+  "src": "thorn_helm",
+  "covers": [
+   "head"
+  ]
+ },
+ "thorn_cuirass": {
+  "skinned": true,
+  "parts": [
+   "body_0",
+   "pauldron_Left",
+   "pauldron_Right"
+  ],
+  "kb": 684,
+  "v": 1797899170,
+  "src": "thorn_cuirass",
+  "covers": [
+   "arms"
+  ]
+ },
+ "thorn_gauntlets": {
+  "skinned": true,
+  "parts": [
+   "gloves_0",
+   "gloves_1"
+  ],
+  "kb": 489,
+  "v": 1797899170,
+  "src": "thorn_gauntlets",
+  "covers": [
+   "hands"
+  ]
+ },
+ "thorn_greaves": {
+  "skinned": true,
+  "parts": [
+   "boots_0",
+   "boots_1"
+  ],
+  "kb": 550,
+  "v": 1797899171,
+  "src": "thorn_greaves"
+ },
+ "thorn_belt": {
+  "skinned": true,
+  "parts": [
+   "legs_0",
+   "thigh_Left",
+   "thigh_Right"
+  ],
+  "kb": 397,
+  "v": 1797899172,
+  "src": "thorn_belt"
  }
 }
