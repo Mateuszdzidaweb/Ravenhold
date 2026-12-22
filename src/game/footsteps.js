@@ -1,4 +1,6 @@
 // Your own footsteps: one sound per stride, by what you walk on.
+import { getDungeon, isInTown } from './places/where.js';
+
 const JUMP_DISTANCE = 3; // metres in one frame: a teleport or a change of zone, not a step
 const WALK_STRIDE = 1.15; // metres between two steps
 const RUN_STRIDE = 1.5;
@@ -48,12 +50,12 @@ function rememberPosition(hero) {
 }
 
 function playStep(hero) {
-  const isOnGrass = game.myZone === 'town' && !game.inTownWalls();
+  const isOnGrass = game.myZone === 'town' && !isInTown();
   const sound = isOnGrass ? 'step_grass' : 'step_stone';
   game.snd.play(sound, { x: hero.x, z: hero.z }, { gain: STEP_GAIN, rate: stepRate() });
 }
 
 function stepRate() {
   if (BOARDED_ZONES.includes(game.myZone)) return BOARDS_RATE;
-  return game.DGN(game.myZone) ? ROCK_RATE : 1;
+  return getDungeon(game.myZone) ? ROCK_RATE : 1;
 }

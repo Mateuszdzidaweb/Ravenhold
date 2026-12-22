@@ -5,20 +5,17 @@ import { makeTextures } from './render/textures.js';
 import { buildWorld } from './render/world.js';
 import { loadModels, modelCharacter, MODELS } from './render/models.js';
 import { Effects } from './render/effects.js';
-import { buildCaveMouth } from './render/cave.js';
-import { DUNGEONS, GLACIER } from '../shared/dungeon.js';
-import { buildGlacierMouth } from './render/glacier.js';
 import { createTownsfolk } from './render/townsfolk.js';
 import { createFarmfolk } from './render/farmfolk.js';
 import { createWildlife } from './render/wildlife.js';
 import { makeLoadingScreen } from './ui/loading-screen.js';
 import { makeTownPortals } from './render/town-portal.js';
-import { makeChest, setChestFx, chestWarmup } from './render/chests.js';
+import { makeChest, setChestFx } from './render/chests.js';
 import { makeSound } from './audio/sound.js';
 import { sharpState } from './render/sharp-textures.js';
 import { ZONES, NPCS } from '../shared/world.js';
 import { ENEMY } from '../shared/sim.js';
-import { VENDORS, STASH, REGIONS } from '../shared/world.js';
+import { VENDORS, STASH } from '../shared/world.js';
 import { ACT1, questState, npcQuests, questRewardItem } from '../shared/quests.js';
 import { WAYSTONES, litWays } from '../shared/waystones.js';
 import { createGameUI, icon } from './ui/game-ui.js';
@@ -75,8 +72,15 @@ import {
   viewFrustum,
 } from './game/picture/camera.js';
 import { damp } from './game/easing.js';
+import { initDungeonScenes, isDungeonLoading, takeDown } from './game/places/dungeon-scenes.js';
+import { dungeonRun } from './game/places/dungeon-run.js';
+import { sendTextures, warmUpPlaces } from './game/places/warm-up.js';
+import { getDungeon, initWhere, isInTown } from './game/places/where.js';
+import { getArrivalTime, initZoneChange, showZone } from './game/places/zone-change.js';
+import { initBrazierPrompt, updateBrazierPrompt } from './ui/brazier-prompt.js';
+import { initWhiteout } from './ui/whiteout.js';
 import { createRenderer } from './render/renderer.js';
-import { createScene } from './render/scene.js';
+import { createScene, skipSoftShadows } from './render/scene.js';
 import { addSkyLight } from './render/sky-light.js';
 import { initDayClock, updateDayClock } from './ui/day-clock.js';
 import { initTutorial, reportControlUsed } from './game/tutorial.js';
@@ -152,9 +156,6 @@ const game = {
   get DARKHUD() {
     return DARKHUD;
   },
-  get DGN() {
-    return DGN;
-  },
   get ELEMENT_COLORS() {
     return ELEMENT_COLORS;
   },
@@ -169,12 +170,6 @@ const game = {
   },
   get chestViews() {
     return chestViews;
-  },
-  get dgPhase() {
-    return dgPhase;
-  },
-  set dgPhase(v) {
-    dgPhase = v;
   },
   get dname() {
     return dname;
@@ -197,17 +192,8 @@ const game = {
   get gatherViews() {
     return gatherViews;
   },
-  get glacierFresh() {
-    return glacierFresh;
-  },
-  set glacierFresh(v) {
-    glacierFresh = v;
-  },
   get handPos() {
     return handPos;
-  },
-  get inTownWalls() {
-    return inTownWalls;
   },
   get headPos() {
     return headPos;
@@ -262,9 +248,6 @@ const game = {
   },
   get npcName() {
     return npcName;
-  },
-  get placeName() {
-    return placeName;
   },
   get playSkill() {
     return playSkill;
@@ -338,9 +321,6 @@ const game = {
   get voice() {
     return voice;
   },
-  get whiteout() {
-    return whiteout;
-  },
   get world() {
     return world;
   },
@@ -363,6 +343,8 @@ initFirstView(game);
 initTownPortals(game);
 initEntityDrawing(game);
 initFramePace(game);
+initWhere(game);
+initZoneChange(game);
 
 const $ = id => document.getElementById(id);
 const FAN = THEME.world.style === 'fantasy';
@@ -395,7 +377,7 @@ await new Promise(r => setTimeout(r, 0));
 const shared = { uTime: { value: 0 } };
 const T = makeTextures(THEME.tex);
 const world = buildWorld(T, shared);
-(scene.userData.noAO ||= []).push(...(world.noAO || []));
+skipSoftShadows(scene, world.noAO);
 scene.add(world.town, world.tavern, world.home, world.farm, world.market);
 // (map pings: src/game/pings.js)
 const fx = new Effects(scene, T);
@@ -424,137 +406,11 @@ const motes = {
 emitters.push(motes);
 fx.setEmitters(emitters);
 
-// every dungeon's door on the main map now (shared/maps/dungeons.json): the Hollow Deep's cave mouth, Frostfang
-// Glacier's ice cave in the side of Frostfang Ridge, and any made in /editor, by theme ('cave' or 'ice'); the dungeon
-// itself is built the first time someone goes in
-for (const dungeon of Object.values(DUNGEONS)) {
-  const o = { emitters, pickables: world.pickables, tex: T };
-  world.town.add(dungeon.theme === 'ice' ? buildGlacierMouth(o, dungeon) : buildCaveMouth(o, dungeon));
-  (scene.userData.noAO ||= []).push(...(o.noAO || []));
-}
+initDungeonScenes(game, { textures: T, time: shared.uTime, motesPosition: motes.pos });
 
 // the loading screen while going into or out of the cave, or waking outside it after dying (src/ui/loading-screen.js)
 const loadScreen = makeLoadingScreen();
-// the cave's objective phase ('clear' | 'boss' | 'done'), so leaving a cleared cave says so
-let dgPhase = null;
-let caveWait = false;
-// the dungeons' own scenes, built the first time someone goes into each (world.dg[key]; the Hollow Deep's is also
-// world.cave)
-world.dg = {};
-
-// Their code (src/render/dungeons/) isn't in the first download: it's fetched the first time it's needed, while the
-// loading screen shows, or a little earlier when you walk up to a dungeon's mouth (dungeonCode below)
-const DG_CODE = {
-  ice: () => import('./render/dungeons/glacier-interior.js').then(m => m.buildGlacier),
-  cave: () => import('./render/dungeons/cave-interior.js').then(m => m.buildCave),
-};
-
-const dgCode = {};
-const dungeonCode = theme => (dgCode[theme] ||= DG_CODE[theme === 'ice' ? 'ice' : 'cave']());
-
-async function ensureDungeon(key) {
-  if (world.dg[key]) return world.dg[key];
-  const dungeon = DUNGEONS[key];
-  const build = await dungeonCode(dungeon.theme);
-  if (world.dg[key]) return world.dg[key];
-  // tex: the wilds' photo scans, which the cave shares
-  const o = { emitters, pickables: world.pickables, uTime: shared.uTime, motesPos: motes.pos, tex: T };
-  const g = build(o, dungeon);
-  world.dg[key] = g;
-  if (key === 'cave') world.cave = g;
-  if (o.glacierObj) world.glacierObj = o.glacierObj;
-  scene.add(g);
-  (scene.userData.noAO ||= []).push(...(o.noAO || []));
-  // dust drifting in the torchlight round the hero
-  if (dungeon.theme !== 'ice') {
-    emitters.push({ type: 'motes', zone: key, pos: motes.pos, rate: 9 });
-  }
-  // the run's state as it is now (rebuilt after an unload, or built after the state came)
-  if (o.glacierObj && ui.state.me?.dg?.dk === 'glacier') {
-    o.glacierObj.set(ui.state.me.dg, true);
-    glacierFresh = false;
-  }
-  return g;
-}
-
-// a dungeon left alone for 2 minutes is taken down (the fans and the browser's memory): its scene, its emitters, pick
-// targets and AO exclusions, and the GPU copies of the geometry, materials, textures and lights only it used (whatever
-// the town or anything else still shows is kept). Going back in builds it again behind the loading screen (about a
-// second). Measured in PERFORMANCE.md.
-const dgLeftAt = {};
-
-function unloadDungeon(key) {
-  const object = world.dg[key];
-  if (!object) return;
-  const mine = new Set();
-  object.traverse(part => mine.add(part));
-  scene.remove(object);
-  delete world.dg[key];
-  delete dgLeftAt[key];
-  if (world.cave === object) world.cave = null;
-  if (DUNGEONS[key].theme === 'ice') world.glacierObj = null;
-  const keep = a => a.filter(o => !mine.has(o));
-  if (scene.userData.noAO) scene.userData.noAO = keep(scene.userData.noAO);
-  {
-    const left = keep(world.pickables);
-    world.pickables.length = 0;
-    world.pickables.push(...left);
-  }
-  for (let index = emitters.length - 1; index >= 0; index--) {
-    if (emitters[index].zone === key) emitters.splice(index, 1);
-  }
-  const used = new Set();
-  const texOf = m => Object.values(m).filter(v => v?.isTexture);
-  scene.traverse(part => {
-    if (part.geometry) used.add(part.geometry);
-    for (const m of [].concat(part.material || [])) {
-      used.add(m);
-      texOf(m).forEach(t => used.add(t));
-    }
-  });
-  const gone = new Set();
-  for (const o of mine) {
-    if (o.isLight) o.dispose?.();
-    if (o.isInstancedMesh) o.dispose();
-    if (o.geometry && !used.has(o.geometry)) gone.add(o.geometry);
-    for (const m of [].concat(o.material || [])) {
-      if (!used.has(m)) {
-        gone.add(m);
-        texOf(m).forEach(t => {
-          if (!used.has(t)) gone.add(t);
-        });
-      }
-    }
-  }
-  for (const x of gone) {
-    x.dispose();
-  }
-}
-
-setInterval(() => {
-  const now = performance.now();
-  for (const key of Object.keys(world.dg)) {
-    if (key === myZone || caveWait) {
-      delete dgLeftAt[key];
-      continue;
-    }
-    if (!dgLeftAt[key]) {
-      dgLeftAt[key] = now;
-    } else if (now - dgLeftAt[key] > 120000) unloadDungeon(key);
-  }
-}, 10000);
-
-// walking up to a dungeon's mouth fetches its code (checked every 2 s; nothing once both are here)
-setInterval(() => {
-  if (!me || myZone !== 'town' || (dgCode.ice && dgCode.cave)) return;
-  for (const dungeon of Object.values(DUNGEONS)) {
-    if (Math.hypot(me.x - dungeon.mouth.x, me.z - dungeon.mouth.z) < 30) dungeonCode(dungeon.theme);
-  }
-}, 2000);
-
-const DGN = z => DUNGEONS[z] || null;
-// Frostfang Glacier's creatures made of ice or crystal: they chip and shatter // the dungeon a (client) zone is, if
-// any
+// Frostfang Glacier's creatures made of ice or crystal: they chip and shatter
 const GOLEM = /golem|frost_colossus|crystal|bridge_warden/;
 // sound (src/audio/sound.js): made in code, switched on by the first click or key (browsers allow nothing before)
 const snd = makeSound({ main: THEME.id === 'dark' });
@@ -574,24 +430,6 @@ for (const event of ['pointerdown', 'keydown']) {
 // you back
 const townPortals = makeTownPortals(scene, shared.uTime);
 let tpCasting = 0; // seconds of cast left
-const inTownWalls = () =>
-  myZone === 'tavern' || myZone === 'home' || (myZone === 'town' && me && me.x < 34.5 && Math.abs(me.z) < 34.5);
-
-// a spot on the main map by name: its region, the town, or the wilds
-const placeName = (x, z) => {
-  if (x == null) return 'The Wilds';
-  if (x < 34.5 && Math.abs(z) < 34.5) return 'Ravenhold';
-  let best = null;
-  let nearestDistance = 1.5;
-  for (const region of REGIONS) {
-    const d = Math.hypot(x - region.x, z - region.z) / region.r;
-    if (d < nearestDistance) {
-      nearestDistance = d;
-      best = region;
-    }
-  }
-  return best ? best.name : 'The Wilds';
-};
 
 initDrawing(game);
 initSun(game, getLevel().shadow);
@@ -841,7 +679,7 @@ const wildlife =
     ? createWildlife({ parent: world.town, make: model => modelCharacter(model, { strideFit: true }) })
     : null;
 
-if (wildlife) (scene.userData.noAO ||= []).push(...wildlife.noAO);
+if (wildlife) skipSoftShadows(scene, wildlife.noAO);
 
 // ------------------------------------------------------------------ entity views
 const ents = new Map();
@@ -1030,45 +868,12 @@ function updateFades(dt, focus) {
 
 const { mmc, drawMinimap, promptEl } = createMinimap(game); // src/ui/minimap.js
 
-function updatePrompt() {
-  const G2 = myZone === 'glacier' && me?.hp > 0 && world.glacierObj;
-  promptEl.classList.toggle(
-    'on',
-    !!G2 &&
-      G2.braziers.some(
-        (brazier, index) =>
-          !brazier.lit && Math.hypot(GLACIER.braziers[index].x - me.x, GLACIER.braziers[index].z - me.z) < 2.6,
-      ),
-  );
-}
+initBrazierPrompt(game, promptEl);
 
 let questGoals = [];
-let glacierFresh = true;
 let shieldHintAt = 0;
 let riftHint = false;
-// the whiteout (the Colossus's last phase): the snow closes in round you for a few seconds, and blows harder
-// over the world, under the HUD
-const whiteEl = Object.assign(document.createElement('div'), { className: 'whiteout' });
-canvas.after(whiteEl);
-
-function whiteout(sec) {
-  // glacierFresh: the next glacier state is shown as it is, without effects (just went in)
-  whiteEl.classList.add('on');
-  notice('Whiteout!');
-  const snow = emitters.filter(
-    emitter => emitter.zone === 'glacier' && (emitter.type === 'snow' || emitter.type === 'gust'),
-  );
-  snow.forEach(q => {
-    q.base ??= q.rate;
-    q.rate = q.base * 3;
-  });
-  setTimeout(() => {
-    whiteEl.classList.remove('on');
-    snow.forEach(q => {
-      q.rate = q.base;
-    });
-  }, sec * 1000);
-}
+initWhiteout(game);
 
 // the guide in the world: a pillar of light where you have to go (places to reach, the end of an escort);
 // the way there is shown on the minimap and the world map
@@ -1235,7 +1040,12 @@ let frames = 0;
 let fpsT = 0;
 let time = 0;
 let mapT = 0;
-let zoneAt = 0;
+
+// Every dungeon of a kind sounds the same.
+function soundPlace(dungeon) {
+  if (!dungeon) return myZone;
+  return dungeon.theme === 'ice' ? 'glacier' : 'cave';
+}
 
 function frame(now = performance.now()) {
   if (!startFrame(now, getLevel())) {
@@ -1280,55 +1090,7 @@ function frame(now = performance.now()) {
   }
   if (entity && entity.zone !== myZone) {
     myZone = entity.zone;
-    zoneAt = now;
-    // building the cave takes about a second the first time: let the loading screen paint first, then build it behind
-    // it building a dungeon takes about a second the first time: let the loading screen paint first, then build it
-    // behind it
-    const dgz = DGN(myZone);
-    if (dgz && !world.dg[myZone] && !caveWait) {
-      caveWait = true;
-      world.town.visible = false;
-      const want = myZone;
-      requestAnimationFrame(() =>
-        setTimeout(
-          () =>
-            ensureDungeon(want).then(
-              g => {
-                caveWait = false;
-                if (myZone !== want) return;
-                g.visible = true;
-                sun.castShadow = false;
-                renderer.compile(scene, camera);
-                loadScreen.hide();
-              },
-              e => {
-                caveWait = false;
-                console.error('dungeon failed to load', e);
-                loadScreen.hide();
-              },
-            ),
-          30,
-        ),
-      );
-    } else {
-      for (const [key, value] of Object.entries(world.dg)) {
-        value.visible = myZone === key;
-      }
-      if (dgz || Object.keys(world.dg).length) {
-        sun.castShadow = !dgz;
-        renderer.compile(scene, camera);
-      }
-      loadScreen.hide();
-    }
-    world.town.visible = myZone === 'town';
-    world.tavern.visible = myZone === 'tavern';
-    world.home.visible = myZone === 'home';
-    world.farm.visible = myZone === 'farm';
-    world.market.visible = myZone === 'market';
-    $('zone').textContent = THEME.zones?.[myZone] || ZONES[myZone].name;
-    $('zone').classList.toggle('in-town', DARK_UI && myZone === 'town');
-    if (world.fireplaceLight) world.fireplaceLight.shadow.autoUpdate = myZone === 'tavern';
-    if (world.homeHearth) world.homeHearth.shadow.autoUpdate = myZone === 'home';
+    showZone(now);
   }
   updateCameraTurn(dt);
   updateCamera(dt, entity, getWantedZoom());
@@ -1347,13 +1109,13 @@ function frame(now = performance.now()) {
   townPortals.update(camera);
   if (tpCasting > 0) tpCasting = Math.max(0, tpCasting - dt);
   // music and ambience only once you're in the world
-  // every dungeon sounds like one
   if (myId) {
+    const dungeon = getDungeon(myZone);
     snd.setScene({
-      zone: DGN(myZone)?.theme === 'ice' ? 'glacier' : DGN(myZone) ? 'cave' : myZone,
-      inTown: inTownWalls(),
+      zone: soundPlace(dungeon),
+      inTown: isInTown(),
       night: daylight.night,
-      boss: !!DGN(myZone) && dgPhase === 'boss',
+      boss: Boolean(dungeon) && dungeonRun.phase === 'boss',
     });
     snd.tick(dt);
   }
@@ -1517,15 +1279,15 @@ function frame(now = performance.now()) {
     mapT = 0.08;
     drawMinimap();
     if (worldMap.isOpen()) worldMap.draw();
-    updatePrompt();
+    updateBrazierPrompt();
   }
   updateGuide();
   if (myZone === 'glacier') world.glacierObj?.tick(dt, time, camera);
   updateCreatureMissiles(dt);
   drawPicture(time);
-  if (entity && !caveWait) loadScreen.rendered?.();
-  showWorldWhenReady(entity, caveWait);
-  const isSettled = !loadScreen.on && now - zoneAt > 3000 && pace.frameNumber > 30;
+  if (entity && !isDungeonLoading()) loadScreen.rendered?.();
+  showWorldWhenReady(entity, isDungeonLoading());
+  const isSettled = !loadScreen.on && now - getArrivalTime() > 3000 && pace.frameNumber > 30;
   measureFrame(now, performance.now() - startedAt, isSettled && !pace.isAway && !document.hidden);
   frames++;
   fpsT += dt;
@@ -1537,89 +1299,12 @@ function frame(now = performance.now()) {
   requestAnimationFrame(frame);
 }
 
-// warm-up: compile shaders for both zones before the player clicks Play
-{
-  const cw = chestWarmup();
-  scene.add(cw);
-  world.tavern.visible = true;
-  renderer.compile(scene, camera);
-  world.tavern.visible = false;
-  scene.remove(cw);
-  cw.userData.dispose();
-}
-
-// your house: its shaders (the indoor lights' set) are compiled in the background a few seconds after you're in, not at
-// load (+40 shaders, a longer load) and not on the way in (a 1.6 s freeze the first time). compile starts
-// them in this tick with the town hidden and the house shown, then the browser finishes them off the main thread.
-// (three's compileAsync only adds a wait for the result, and that wait fails when a material is thrown away meanwhile.)
-setTimeout(function warmHome() {
-  if (!me || myZone !== 'town') {
-    setTimeout(warmHome, 3000);
-    return;
-  }
-  world.town.visible = false;
-  world.home.visible = true;
-  try {
-    renderer.compile(scene, camera);
-  } finally {
-    world.home.visible = false;
-    world.town.visible = true;
-  }
-  setTimeout(function warmFarm() {
-    // the farmhouse: the same lights, its own furniture's materials, a few seconds later
-    if (!me || myZone !== 'town') {
-      setTimeout(warmFarm, 3000);
-      return;
-    }
-    world.town.visible = false;
-    world.farm.visible = true;
-    try {
-      renderer.compile(scene, camera);
-    } finally {
-      world.farm.visible = false;
-      world.town.visible = true;
-    }
-    setTimeout(function warmMarket() {
-      // the Exchange: the same again
-      if (!me || myZone !== 'town') {
-        setTimeout(warmMarket, 3000);
-        return;
-      }
-      world.town.visible = false;
-      world.market.visible = true;
-      try {
-        renderer.compile(scene, camera);
-      } finally {
-        world.market.visible = false;
-        world.town.visible = true;
-      }
-    }, 3000);
-  }, 3000);
-}, 4000);
-
-// the town's people (Meshy quest givers, vendors, townsfolk): send their textures to the graphics card now, behind the
-// loading screen, not the first time each one comes on screen (a small hitch each, and the perf check read them as
-// growth)
-{
-  const up = new Set();
-  for (const object of [
-    ...npcModels.map(npcModel => npcModel.c.root),
-    ...(folk?.people || []).map(P => P.c.root),
-    ...(farmFolk?.people || []).map(P => P.c.root),
-  ]) {
-    object.traverse(part => {
-      if (part.isMesh) {
-        for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) {
-          const t = part.material[k];
-          if (t && !up.has(t)) {
-            up.add(t);
-            renderer.initTexture(t);
-          }
-        }
-      }
-    });
-  }
-}
+warmUpPlaces(game);
+sendTextures([
+  ...npcModels.map(npcModel => npcModel.c.root),
+  ...(folk?.people || []).map(person => person.c.root),
+  ...(farmFolk?.people || []).map(person => person.c.root),
+]);
 
 allowPlaying();
 
@@ -1643,7 +1328,7 @@ window.__rh = {
   get gfxMode() {
     return getMode();
   },
-  unloadDungeon,
+  unloadDungeon: takeDown,
   THREE,
   fx,
   folk,

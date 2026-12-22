@@ -2,8 +2,8 @@
 //
 // Positions are worked out once a frame, just before drawing (src/game/picture/draw.js), and not again by every pass
 // that draws the scene: of about 8,600 objects some 4,500 are bones, and each time costs about 0.4 ms. What is hidden
-// is skipped: the places you are not in, and the actors off screen. One that comes back into view is updated in that same
-// frame, before it is drawn.
+// is skipped: the places you are not in, and the actors off screen. One that comes back into view is updated in that
+// same frame, before it is drawn.
 import * as THREE from 'three';
 
 export function createScene() {
@@ -27,4 +27,10 @@ function updateShownOnly(force) {
   for (const child of this.children) {
     if (child.visible) child.updateMatrixWorld(force);
   }
+}
+
+// Leaves these out of the soft shadows in corners (src/render/post.js), such as glass and light beams.
+export function skipSoftShadows(scene, objects = []) {
+  scene.userData.noAO ||= [];
+  scene.userData.noAO.push(...objects);
 }

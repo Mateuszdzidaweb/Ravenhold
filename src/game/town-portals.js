@@ -1,5 +1,7 @@
 // Town portals: a way to town from anywhere and back again (T, or the button on the bar). The server opens them; this
 // keeps where the open ones are. src/render/town-portal.js draws them.
+import { isInTown } from './places/where.js';
+
 const CLICK_COLOR = 0x6ab0ff;
 
 let game; // src/main.js's shared state
@@ -22,7 +24,7 @@ export function getLastFarEnd() {
 }
 
 export function canReturnThroughPortal() {
-  return hasOpenPortal && game.inTownWalls();
+  return hasOpenPortal && isInTown();
 }
 
 // `wayOut`: [x, z] of the golden portal a dungeon's dead boss leaves, if there is one.
@@ -41,7 +43,7 @@ export function updateTownPortals(ends, wayOut) {
 export function useTownPortalKey() {
   const { net, me } = game;
   if (!net || !me || me.hp <= 0) return;
-  if (!game.inTownWalls()) {
+  if (!isInTown()) {
     net.send({ t: 'townportal' });
     return;
   }

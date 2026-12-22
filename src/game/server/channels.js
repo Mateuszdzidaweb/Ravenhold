@@ -3,6 +3,7 @@ import { log } from '../../ui/chat.js';
 import { clearSelection } from '../input/selection.js';
 import { clearChests, syncLoot } from '../loot.js';
 import { removeEveryoneElse } from './entities.js';
+import { isInTown } from '../places/where.js';
 
 let game; // src/main.js's shared state
 let playersOnline = 0;
@@ -50,7 +51,7 @@ export function updateChannels({ online, ch: channel, chs: channels, cap: capaci
 function enterChannel({ n: number }) {
   isSwitching = true;
   currentChannel = number;
-  game.loadScreen.show('channel', { title: `Channel ${number}`, town: game.inTownWalls() });
+  game.loadScreen.show('channel', { title: `Channel ${number}`, town: isInTown() });
   removeEveryoneElse();
   syncLoot([]);
   clearChests();

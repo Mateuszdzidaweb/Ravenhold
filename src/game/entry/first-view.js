@@ -1,6 +1,7 @@
 // The loading picture stays up until your character is there with their gear on, and the dungeon round them is built.
 import { equipmentReady } from '../../render/item-models.js';
 import { enteringWorld, failEntry, finishJourney } from '../../ui/journey.js';
+import { getDungeon } from '../places/where.js';
 
 let game; // src/main.js's shared state
 
@@ -30,7 +31,7 @@ export function loadFirstGear(view) {
 // Every frame, once it is drawn. `view`: your character's, if the server has sent it.
 export function showWorldWhenReady(view, isDungeonLoading) {
   if (!enteringWorld() || !view?.entryGear?.ready || isDungeonLoading) return;
-  const isInDungeon = game.DGN(game.myZone);
+  const isInDungeon = getDungeon(game.myZone);
   if (isInDungeon && !game.world.dg[game.myZone]?.visible) return;
   finishJourney('enter');
 }

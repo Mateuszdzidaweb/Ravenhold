@@ -5,6 +5,7 @@ import { THEME } from '../../theme.js';
 import { lerp } from '../easing.js';
 import { daylight } from './day-cycle.js';
 import { sun } from './sun.js';
+import { getDungeon } from '../places/where.js';
 
 const IS_DARK = THEME.id === 'dark';
 const DAY = readPalette(THEME.day);
@@ -81,7 +82,7 @@ function readPalette(colors) {
 }
 
 function currentPlace() {
-  const dungeon = game.DGN(game.myZone);
+  const dungeon = getDungeon(game.myZone);
   if (dungeon) return dungeon.theme === 'ice' ? GLACIER : CAVE;
   return game.myZone === 'town' ? null : HOUSE;
 }

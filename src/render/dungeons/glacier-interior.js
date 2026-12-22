@@ -1,6 +1,7 @@
 // Frostfang Glacier's inside (moved out of src/render/glacier.js): the land, the floor, the furnishings and the
-// objectives of any dungeon with the 'ice' theme. Loaded only when someone first goes into one (src/main.js
-// ensureDungeon), so its code isn't in the first download; the ice cave's mouth on the main map stays in glacier.js.
+// objectives of any dungeon with the 'ice' theme. Loaded only when someone first goes into one
+// (src/game/places/dungeon-scenes.js), so its code isn't in the first download; the ice cave's mouth on the main map
+// stays in glacier.js.
 import * as THREE from 'three';
 import { dungeonTextures } from '../textures.js';
 import { GLACIER } from '../../../shared/glacier.js';

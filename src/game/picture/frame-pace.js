@@ -1,6 +1,8 @@
 // When to draw: 60 frames a second at most, fewer when nobody would notice. The cooler the laptop, the better.
 //   30 a second: levels that ask for it, and "calm" moments on those with calm30 (levels.js)
 //   20, then 10: the window isn't in focus
+import { isInTown } from '../places/where.js';
+
 const AWAY_RATE = 20; // frames a second
 const LONG_AWAY_RATE = 10;
 const LONG_AWAY = 3000; // ms
@@ -95,7 +97,7 @@ function checkCalm(now) {
   }
   noteMovement(hero, now);
   const isFighting = isFightNear(hero);
-  isCalmInTown = !isFighting && game.inTownWalls();
+  isCalmInTown = !isFighting && isInTown();
   const isIdle = now - heroMovedAt > SETTLES_AFTER && now - inputAt > SETTLES_AFTER;
   isCalm = isCalmInTown || isWindowOpen() || (!isFighting && isIdle);
 }

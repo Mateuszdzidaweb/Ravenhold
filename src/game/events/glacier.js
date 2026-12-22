@@ -1,6 +1,7 @@
 // The Hollow Deep's own events: braziers, runes and seals, the Colossus's phases, and the Matron's crystals.
 import * as THREE from 'three';
 import { game, groundPoint, isHere, withSubtitle } from './shared.js';
+import { showWhiteout } from '../../ui/whiteout.js';
 
 const FIRST_CLEAR_DELAY = 2600; // milliseconds, after the boss's own message
 
@@ -110,7 +111,7 @@ function changeIceArmour(event, entity) {
 }
 
 function startWhiteout(event, entity, isMine) {
-  if (isMine) game.whiteout(event.t);
+  if (isMine) showWhiteout(event.t);
 }
 
 function enrage(event, entity) {

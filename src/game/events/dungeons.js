@@ -1,6 +1,8 @@
 // Every dungeon's events, from walking in to the way out, and the Rift Stones that open in the wild.
 import { CAVE, DUNGEONS, GLACIER } from '../../../shared/dungeon.js';
 import { game, groundPoint, isHere, withSubtitle } from './shared.js';
+import { getDungeon } from '../places/where.js';
+import { dungeonRun } from '../places/dungeon-run.js';
 
 const NEAR_RIFT = 30; // metres
 
@@ -30,12 +32,12 @@ function enterGlacier() {
   game.toast(withSubtitle(GLACIER.name, 'Light the three braziers to melt the Ice Wall'));
   const task = 'An Ice Wall seals the way on from the Frozen Lake: light the three braziers on the lake to melt it.';
   game.log(`You enter <b>${GLACIER.name}</b>. ${task}`, 'quest');
-  game.glacierFresh = true;
+  dungeonRun.isNew = true;
 }
 
 function bossRises(event, entity, isMine) {
   if (!isMine) return;
-  const isIce = game.DGN(game.myZone)?.theme === 'ice';
+  const isIce = getDungeon(game.myZone)?.theme === 'ice';
   game.snd.ui('roar', { rate: 0.55, gain: 1 });
   game.toast(withSubtitle(`${event.name} awakens`, bossOmen(isIce)));
   game.log(`<b>${event.name}</b> has woken in the deepest chamber.`, 'quest');
@@ -50,7 +52,7 @@ function bossOmen(isIce) {
 
 function clearDungeon(event, entity, isMine) {
   if (!isMine) return;
-  const { name } = game.DGN(game.myZone) || CAVE;
+  const { name } = getDungeon(game.myZone) || CAVE;
   game.snd.ui('quest', { gain: 1 });
   game.snd.ui('levelup', { rate: 0.8 });
   game.toast(withSubtitle(`${event.name} has fallen`, `${name} is cleared`));

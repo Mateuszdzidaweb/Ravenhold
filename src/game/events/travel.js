@@ -2,6 +2,8 @@
 import { wayById } from '../../../shared/waystones.js';
 import { beginTownCast } from '../../render/travel-marks.js';
 import { game, isHere } from './shared.js';
+import { getDungeon, placeName } from '../places/where.js';
+import { dungeonRun } from '../places/dungeon-run.js';
 
 const PORTAL_FADE = 280; // milliseconds the screen stays black
 const RESPAWN_FADE = 300;
@@ -52,7 +54,7 @@ function arrive(event, entity, isMine) {
   game.snd.ui('magic', { rate: 0.7, gain: 0.9 });
   if (event.via === 'way') arriveByWaystone(event);
   else if (event.via) arriveByTownPortal(event);
-  else if (game.DGN(event.zone) || game.DGN(game.myZone)) passDungeonDoor(event);
+  else if (getDungeon(event.zone) || getDungeon(game.myZone)) passDungeonDoor(event);
   fadeFromBlack(PORTAL_FADE);
 }
 
@@ -69,7 +71,7 @@ function arriveByWaystone(event) {
 function arriveByTownPortal(event) {
   game.tpCasting = 0;
   const isGoingBack = event.via === 'tpback';
-  const dungeon = game.DGN(isGoingBack ? event.zone : game.myZone);
+  const dungeon = getDungeon(isGoingBack ? event.zone : game.myZone);
   game.loadScreen.show(isGoingBack ? 'tpback' : 'tptown', {
     title: isGoingBack ? portalOrigin(dungeon) : 'Ravenhold',
     cave: !!dungeon,
@@ -80,18 +82,18 @@ function arriveByTownPortal(event) {
 
 // the name of the place the portal was opened in
 function portalOrigin(dungeon) {
-  return dungeon ? dungeon.name : game.placeName(game.lastTpFar?.[3], game.lastTpFar?.[4]);
+  return dungeon ? dungeon.name : placeName(game.lastTpFar?.[3], game.lastTpFar?.[4]);
 }
 
 function passDungeonDoor(event) {
-  const destination = game.DGN(event.zone);
-  game.loadScreen.show(doorScreen(destination), { dg: destination || game.DGN(game.myZone) });
+  const destination = getDungeon(event.zone);
+  game.loadScreen.show(doorScreen(destination), { dg: destination || getDungeon(game.myZone) });
   if (event.zone === game.myZone) hideLoadScreen(CLASSIC_DOOR_SCREEN);
 }
 
 function doorScreen(destination) {
   if (destination) return 'enter';
-  return game.dgPhase === 'done' ? 'cleared' : 'leave';
+  return dungeonRun.phase === 'done' ? 'cleared' : 'leave';
 }
 
 function hideLoadScreen(classicDelay) {
@@ -108,7 +110,7 @@ function fadeFromBlack(duration) {
 
 function respawn(event, entity, isMine) {
   if (!isMine) return;
-  const dungeon = game.DGN(game.myZone);
+  const dungeon = getDungeon(game.myZone);
   const isAtCheckpoint = event.cp;
   if (isAtCheckpoint) {
     game.loadScreen.show('death', { dg: dungeon, cp: true });

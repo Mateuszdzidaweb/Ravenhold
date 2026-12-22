@@ -5,6 +5,7 @@ import { THEME } from '../../theme.js';
 import { lerp } from '../easing.js';
 import { camera, cameraTarget } from './camera.js';
 import { daylight, HAS_DAY_CYCLE } from './day-cycle.js';
+import { getDungeon } from '../places/where.js';
 
 const SUNRISE = 5; // o'clock
 const DAY_LENGTH = 15; // hours, until it sets
@@ -74,7 +75,7 @@ export function updateSun() {
 }
 
 function pointSun() {
-  if (game.DGN(game.myZone)?.theme === 'ice') direction.copy(GLACIER_SUN);
+  if (getDungeon(game.myZone)?.theme === 'ice') direction.copy(GLACIER_SUN);
   else pointByDaylight();
 }
 

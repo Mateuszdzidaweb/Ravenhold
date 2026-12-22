@@ -31,6 +31,7 @@ const homeOut = H => {
 };
 
 import { zoneArtReady, zoneArt, zoneBorder, BORDER_M } from './world-map.js';
+import { getDungeon } from '../game/places/where.js';
 
 // (not indented: multi-line template strings stay as they were)
 export function createMinimap(game) {
@@ -140,9 +141,9 @@ export function createMinimap(game) {
           2,
         );
       }
-    } else if (game.DGN(zone)) {
+    } else if (getDungeon(zone)) {
       // a dungeon: chambers and tunnels
-      const DG = game.DGN(zone);
+      const DG = getDungeon(zone);
       x.fillStyle = dark ? 'rgba(200,180,150,0.22)' : '#5e5446';
       x.strokeStyle = x.fillStyle;
       x.lineCap = 'round';
@@ -194,9 +195,9 @@ export function createMinimap(game) {
     }
     // past the map's edge
     if (PAINTED_MM) {
-      if (game.DGN(game.myZone)?.theme === 'ice') {
+      if (getDungeon(game.myZone)?.theme === 'ice') {
         context.fillStyle = '#0c1822';
-      } else if (game.DGN(game.myZone)) {
+      } else if (getDungeon(game.myZone)) {
         context.fillStyle = '#0b0907';
       } else {
         context.fillStyle = '#14120c';

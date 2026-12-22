@@ -1,6 +1,6 @@
 // The Hollow Deep's inside (moved out of src/render/cave.js): the floor, the walls and the furnishings of any dungeon
-// with the 'cave' theme. Loaded only when someone first goes into one (src/main.js ensureDungeon); the cave mouth on
-// the main map stays in cave.js.
+// with the 'cave' theme. Loaded only when someone first goes into one
+// (src/game/places/dungeon-scenes.js); the cave mouth on the main map stays in cave.js.
 import * as THREE from 'three';
 import { CAVE } from '../../../shared/dungeon.js';
 import { THEME } from '../../theme.js';

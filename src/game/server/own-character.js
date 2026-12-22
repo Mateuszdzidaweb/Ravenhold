@@ -5,6 +5,7 @@ import { renderQuestTracker } from '../../ui/quest-tracker.js';
 import { rememberLevel } from '../entry/enter-game.js';
 import { syncGather } from '../gathering.js';
 import { showInvitation } from './social.js';
+import { dungeonRun } from '../places/dungeon-run.js';
 
 const TREE_NOTE_TIME = 6000; // ms
 
@@ -38,10 +39,10 @@ function updateDungeonObjective(dungeon) {
   knownObjective = objective;
   const glacier = game.world.glacierObj;
   if (dungeon?.dk === 'glacier' && glacier) {
-    glacier.set(dungeon, game.glacierFresh);
-    game.glacierFresh = false;
+    glacier.set(dungeon, dungeonRun.isNew);
+    dungeonRun.isNew = false;
   }
-  if (dungeon) game.dgPhase = dungeon.ph;
+  if (dungeon) dungeonRun.phase = dungeon.ph;
   if (game.ui.state.me) game.ui.state.me.dg = dungeon;
   setTimeout(renderQuestTracker, 0);
 }
