@@ -2194,6 +2194,22 @@ ok(
   );
   kill(3);
   ok(gas().length === 4, 'a death outside every cloud makes none');
+  // Burning ground over several clouds sets them all off, in the middle of the zones' own tick.
+  reset();
+  place([0, 6], [0, 30], [0, 30], [0, 30]);
+  for (let index = 0; index < 3; index++) {
+    sim.spawnZone(player, 'gas', player.x, player.z + 6, 1);
+  }
+  run(1);
+  const burning = { k: 'fire', r: 2.8, dur: 4, tick: 0.5 };
+  sim.spawnZone(player, 'vault', player.x, player.z + 6, 0.3, 0, burning);
+  run(1);
+  const [fire] = sim.zones;
+  ok(
+    sim.zones.length === 1 && fire.k === 'fire' && near(fire.t, burning.dur - fire.age, 0.001) && fire.age < 0.06,
+    'burning ground sets off three gas clouds at once, and burns on without losing time',
+    `left: ${sim.zones.map(zone => `${zone.k} ${zone.t.toFixed(2)} s`).join(', ')}`,
+  );
   const sv = sim.serialize(player);
   sv.gems.larrow = [genGem('tether', 2), null];
   const q2 = new Sim().addPlayer('p3', 'T', 0, 'archer', sv);

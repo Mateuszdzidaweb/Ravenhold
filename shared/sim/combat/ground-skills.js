@@ -62,12 +62,13 @@ export class GroundSkillsPart {
   }
 
   tickZones(dt) {
-    for (let index = this.zones.length - 1; index >= 0; index--) {
-      this.tickZone(this.zones[index], index, dt);
+    // Newest first, from a copy: one zone's beat can end others, such as fire setting off gas clouds.
+    for (const zone of this.zones.slice().reverse()) {
+      if (this.zones.includes(zone)) this.tickZone(zone, dt);
     }
   }
 
-  tickZone(zone, index, dt) {
+  tickZone(zone, dt) {
     const player = this.ents.get(zone.owner);
     if (!player) {
       this.endZone(zone);
@@ -85,11 +86,11 @@ export class GroundSkillsPart {
     drift(zone, dt);
     if (zone.sg) this.gatherRound(player, zone);
     // A gas cloud can explode during its own beat.
-    while (zone.acc >= zone.tick && this.zones[index] === zone && zone.t > 0) {
+    while (zone.acc >= zone.tick && this.zones.includes(zone) && zone.t > 0) {
       zone.acc -= zone.tick;
       this.zonePulse(player, zone);
     }
-    if (this.zones[index] === zone && zone.t <= 0) this.endZone(zone);
+    if (zone.t <= 0 && this.zones.includes(zone)) this.endZone(zone);
   }
 
   // A Mantle gem's Blizzard keeps over its archer.
