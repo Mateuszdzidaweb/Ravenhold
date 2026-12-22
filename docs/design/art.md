@@ -86,7 +86,7 @@ Textures are painted by code at load time (`src/render/textures.js`, dark mode `
 Standard: replace these with scanned or hand-authored texture sets (2K colour + normal + roughness) once there is an art budget, without changing how materials are set up.
 
 ### 2.6 Architecture
-Late-medieval to early-modern harbour town, worn and lived-in (`buildHouse` in `src/render/world.js`):
+Late-medieval to early-modern harbour town, worn and lived-in (`src/render/world/houses/`):
 - Stone ground floors, plaster or half-timbered upper floors, with upper floors sticking out over the street.
 - Pitched slate and old-tile roofs with chimneys; some chimneys smoke.
 - Shuttered windows with stone sills and flower boxes. Glass glows warm at night, about 60% of windows lit.

@@ -324,7 +324,8 @@ export const VENDORS = [
 // the stash chest: in your house, against the back wall; click it to open your stash (shared/items.js)
 export const STASH = { id: 'stash', name: 'Stash', kind: 'stash', zone: 'home', x: 226, z: -3.1, r: 0, w: 1.3, d: 0.8 };
 
-// the house's furniture (drawn in src/render/world/rooms/player-house.js, painted on the maps, and solid): [type, x, z, w, d]
+// the house's furniture (drawn in src/render/world/rooms/player-house.js, painted on the maps, and solid):
+// [type, x, z, w, d]
 export const HOME_PROPS = [
   ['bed', 229.4, -2.6, 1.6, 2.3],
   ['table', 223.6, -0.2, 1.6, 1.0],
