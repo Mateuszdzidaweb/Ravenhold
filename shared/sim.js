@@ -3,8 +3,9 @@
 // Split so that separate pieces of work touch separate files. This file keeps the core: setting up, input
 // from a client (handle), walking, the tick, snapshots. The rest is in shared/sim/: common.js (constants: ENEMY, boss
 // tunings...), creatures.js (chests, creatures, test commands, town portal), dungeons.js, players.js (joining, saving,
-// stash), items.js (bag, vendors, forge, stones, potions), combat.js (skills, damage, statuses) and quests.js. Their
-// methods are copied onto Sim.prototype below, so `this.damage(...)` and the rest work everywhere as before.
+// stash), items.js (bag, vendors, forge, stones, potions), combat.js (skills, damage), combat/ (the parts of combat with
+// a file of their own) and quests.js. Their methods are copied onto Sim.prototype below, so `this.damage(...)` and the
+// rest work everywhere as before.
 import { CHEST_RULES } from './chests.js';
 import { fightInReach, pursue } from './sim/enemy-tactics.js';
 import { weaponLook } from './looks.js';
@@ -50,6 +51,7 @@ import { DungeonsPart } from './sim/dungeons.js';
 import { PlayersPart } from './sim/players.js';
 import { ItemsPart } from './sim/items.js';
 import { CombatPart } from './sim/combat.js';
+import { StatusPart } from './sim/combat/statuses.js';
 import { QuestsPart } from './sim/quests.js';
 import { BountyPart } from './sim/bounty.js';
 import { ArmouryPart } from './sim/armoury.js';
@@ -1531,6 +1533,7 @@ for (const P of [
   PlayersPart,
   ItemsPart,
   CombatPart,
+  StatusPart,
   QuestsPart,
   BountyPart,
   ArmouryPart,

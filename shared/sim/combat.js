@@ -1,8 +1,8 @@
-// Combat: skills, attacks, damage (armour, resistances, elemental blows), the archer tree's effects, Legendary effects,
-// statuses. Part of the Sim (shared/sim.js, split): these methods are copied onto Sim.prototype, so `this` is the Sim
-// and they call each other and the rest of it as before.
+// Combat: skills, attacks, damage (armour, resistances, elemental blows), the archer tree's effects and Legendary
+// effects; the statuses are in combat/statuses.js. Part of the Sim (shared/sim.js, split): these methods are copied onto
+// Sim.prototype, so `this` is the Sim and they call each other and the rest of it as before.
 import { DUNGEONS } from '../dungeon.js';
-import { LEGENDARIES, OURO, RUNES, THORN, greyMul, isGear, rollLoot } from '../items.js';
+import { OURO, RUNES, THORN, greyMul, isGear, rollLoot } from '../items.js';
 import { walkable } from '../path.js';
 import {
   ACTIVE,
@@ -23,7 +23,7 @@ import { bookDrops } from '../books.js';
 import { addToRecord, recordKill } from '../records.js';
 import { RIFT } from '../rift.js';
 import { PARTY } from './party.js';
-import { SUNDER, CONCUSSION, AFTERSHOCK, CHARGE_W } from '../gems.js'; // the warrior's gems
+import { CONCUSSION, AFTERSHOCK, CHARGE_W } from '../gems.js'; // the warrior's gems
 import {
   CHAIN,
   CHARGE,
@@ -60,7 +60,6 @@ const GEAR_FREEZE = 1.5;
 
 import {
   ARROW_KINDS,
-  PLAYER_CC,
   BAR_KEYS,
   COLOSSUS,
   ELEM_K,
@@ -1837,23 +1836,6 @@ export class CombatPart {
     if (roll(stats.stunOnHit) && t.hp > 0) this.stun(t, 0.5, player, false, 1.5);
   }
 
-  // a Shock (stacks as Forked Volley's always did; a fresh one also stuns and charges the enemy for its next hit)
-  shock(target, by, n = 1, k = 1) {
-    if (target.hp <= 0) return;
-    const f = (target.fx ||= {});
-    const sh = (f.shock ||= { n: 0, t: 0 });
-    // (Elemental Conduit: longer)
-    sh.n = Math.min(TALENT.shock.max, sh.n + n);
-    sh.t = TALENT.shock.dur * k * (1 + (by?.S?.statusEff || 0) / 100);
-    // (no stun or charge on players, nor on things that don't move)
-    if (target.kind === 'player' || target.def?.still) return;
-    // the stun and charge come once per stun immunity (so Forked Volley's every arrow doesn't keep it charged)
-    if (f.stunImm > 0 || sh.next) return;
-    sh.next = true;
-    this.events.push({ e: 'fx', id: target.id, k: 'shock' });
-    this.stun(target, TALENT.shock.stun, by, true);
-  }
-
   imbue(player, target, raw, dealt, im, k = 1, src = null) {
     // k: how much longer the statuses last (a Lingering gem); src: the skill behind the hit (a burn remembers it, for a
     // Wildfire gem)
@@ -2608,103 +2590,6 @@ export class CombatPart {
     this.events.push({ e: 'boom', x: +t.x.toFixed(2), z: +t.z.toFixed(2), el: 'gas' });
   }
 
-  // Statuses live on the target, capped per target (not per archer), so several players can't stack
-  // them past the caps. Players hit in PvP take half damage from burns and poison, half the slow,
-  // and are never frozen; elite enemies take half the slow and freeze for at most 0.6 s.
-  ignite(t, by, total, dur, src = null) {
-    // src: the skill that lit it (a Wildfire gem there passes the burn on when it dies)
-    const f = (t.fx ||= {});
-    if (t.kind === 'player') total /= 2;
-    // gear: longer burns, as hot (Elemental Conduit: hotter)
-    const k = 1 + ((by?.S?.ignDur || 0) + (by?.S?.statusDur || 0)) / 100;
-    total *= k * (1 + (by?.S?.statusEff || 0) / 100);
-    dur *= k;
-    if (!f.ign) this.events.push({ e: 'fx', id: t.id, k: 'ign' });
-    // one burn per target: a new one restarts it, keeping whichever burns hotter
-    f.ign = { dps: Math.max(total / dur, f.ign?.dps || 0), t: dur, by: by.id, src: src || f.ign?.src || null };
-  }
-
-  poison(t, by, total, dur) {
-    const f = (t.fx ||= {});
-    const st = (f.psn ||= []);
-    if (t.kind === 'player') total /= 2;
-    // (Elemental Conduit: stronger)
-    const k = 1 + (by?.S?.statusDur || 0) / 100;
-    total *= k * (1 + (by?.S?.statusEff || 0) / 100);
-    dur *= k;
-    // Widow's Kiss: it takes more damage while poisoned
-    if (by?.S?.leg?.widow) f.widow = Math.max(f.widow || 0, dur);
-    const s = { dps: total / dur, t: dur, by: by.id };
-    if (st.length < TALENT.poison.cap + (by?.S?.psnCap || 0)) {
-      st.push(s);
-    } else {
-      // full: the stack nearest its end makes way
-      let i = 0;
-      for (let j = 1; j < st.length; j++) {
-        if (st[j].t < st[i].t) i = j;
-      }
-      st[i] = s;
-    }
-  }
-
-  chill(t, k, dur, by) {
-    // The Bitter Remedy, just drunk
-    if (t.chillProof > this.time) return;
-    const f = (t.fx ||= {});
-    if (t.kind === 'player' || t.def?.elite) k /= 2;
-    // Wardenstride: Chill slows you half as much
-    if (t.S?.leg?.wardenstride) k /= 2;
-    // Frost Resistance: Chill wears off sooner
-    if (t.kind === 'player' && t.S?.res?.frost) dur *= 1 - t.S.res.frost / 100;
-    // (Elemental Conduit: stronger)   // gear: stronger, longer chill
-    if (by?.S) {
-      k = Math.min(0.6, k * (1 + ((by.S.chillEff || 0) + (by.S.statusEff || 0)) / 100));
-      dur *= 1 + (by.S.statusDur || 0) / 100;
-    }
-    if (!f.chill) this.events.push({ e: 'fx', id: t.id, k: 'chill' });
-    if (!f.chill || k >= f.chill.k) f.chill = { k, t: dur };
-    else f.chill.t = Math.max(f.chill.t, dur);
-  }
-
-  // a stun (the warrior's Shield Bash, Ground Slam, Shield Charge and gems): no moving, no swinging, like frozen but
-  // without the ice (sim.js tickEnemy); a boss takes TALENT.stun.boss of it, an elite at most TALENT.stun.elite s;
-  // TALENT.stun.immune s of immunity after one
-  stun(target, dur, by, quiet = false, imm = TALENT.stun.immune) {
-    // (imm: the immunity after it; a chance-stun leaves less, so it doesn't spoil Shield Bash's)
-    if (!(dur > 0) || target.hp <= 0) return;
-    const f = (target.fx ||= {});
-    if (by?.S?.statusDur) dur *= 1 + by.S.statusDur / 100;
-    if (target.kind === 'player') {
-      // a creature's stun is real but short, with PLAYER_CC.immune s of immunity after; a player's (PvP) only chills
-      if (!by || by.kind === 'player') return this.chill(target, 0.5, 1);
-      // (Immovable: never; Steadfast: shorter)   // (one immunity for both: no freeze straight after a stun)
-      if (f.stunImm > 0 || f.frzImm > 0 || target.S?.ccImmune) return;
-      dur = Math.min(dur, PLAYER_CC.stun) * (1 - (target.S?.ccReduce || 0) / 100);
-      f.stun = Math.max(f.stun || 0, dur);
-      f.stunImm = dur + PLAYER_CC.immune;
-      target.path = [];
-      this.events.push({ e: 'fx', id: target.id, k: 'stun' });
-      return;
-    }
-    if (target.def?.boss) {
-      dur *= TALENT.stun.boss;
-    } else if (target.def?.elite) dur = Math.min(dur, TALENT.stun.elite);
-    if (f.stunImm > 0 || target.def?.still) return;
-    f.stun = Math.max(f.stun || 0, dur);
-    f.stunImm = dur + imm;
-    target.path = [];
-    target.atkCd = Math.max(target.atkCd || 0, dur);
-    if (!quiet) this.events.push({ e: 'fx', id: target.id, k: 'stun' });
-    return dur;
-  }
-
-  // a Sunder gem: armour cracked by a share k for SUNDER.dur s
-  sunder(target, k) {
-    if (target.hp <= 0 || target.kind === 'player') return;
-    const f = (target.fx ||= {});
-    f.sunder = { t: SUNDER.dur, k: Math.max(k, f.sunder?.k || 0) };
-  }
-
   // Shield Charge's arrival (sim.js, the leap's end): the target takes the hit and the stun; everything within CHARGE_W
   // m of the run takes L.share of it (a Trample gem: stunned L.stunAll s too)
   chargeLand(player, L) {
@@ -2739,92 +2624,5 @@ export class CombatPart {
       this.damage(entity, h.dmg, player, h.crit, L.src);
       if (L.stunAll && entity.hp > 0) this.stun(entity, L.stunAll, player);
     }
-  }
-
-  freeze(t, dur, by) {
-    const f = (t.fx ||= {});
-    if (by?.S?.statusDur) dur *= 1 + by.S.statusDur / 100;
-    if (t.kind === 'player') {
-      // a creature's freeze: real, short, shortened by Frost Resistance, PLAYER_CC.immune s of immunity after; a
-      // player's (PvP) only chills
-      if (!by || by.kind === 'player') return this.chill(t, 0.5, 1.5);
-      // (Immovable: never; Steadfast: shorter)
-      if (f.frzImm > 0 || f.stunImm > 0 || t.S?.ccImmune) return;
-      dur = Math.min(dur, PLAYER_CC.frz) * (1 - (t.S?.res?.frost || 0) / 100) * (1 - (t.S?.ccReduce || 0) / 100);
-      f.frz = dur;
-      f.frzImm = dur + PLAYER_CC.immune;
-      t.path = [];
-      this.events.push({ e: 'fx', id: t.id, k: 'frz' });
-      return;
-    }
-    if (f.frzImm > 0) return;
-    if (t.def?.elite) dur = Math.min(dur, 0.6);
-    f.frz = dur;
-    f.frzImm = dur + TALENT.chill.immune;
-    t.path = [];
-    this.events.push({ e: 'fx', id: t.id, k: 'frz' });
-  }
-
-  // runs every tick for anyone with a status: timers, and burn and poison damage dealt twice a second
-  tickStatus(creature, dt) {
-    const f = creature.fx;
-    if (f.frz > 0) f.frz -= dt;
-    if (f.frzImm > 0) f.frzImm -= dt;
-    // the warrior's stuns and a Sunder gem's cracked armour
-    if (f.stun > 0) f.stun -= dt;
-    if (f.stunImm > 0) f.stunImm -= dt;
-    if (f.sunder && (f.sunder.t -= dt) <= 0) f.sunder = null;
-    if (f.chill && (f.chill.t -= dt) <= 0) f.chill = null;
-    if (f.widow > 0) f.widow -= dt;
-    if (f.mark > 0) f.mark -= dt;
-    if (f.hunt && (f.hunt.t -= dt) <= 0) f.hunt = null;
-    if (f.shock && (f.shock.t -= dt) <= 0) f.shock = null;
-    // Contagion Shot's infection: every so often a stack of its poison jumps to the nearest enemy
-    if (f.infect) {
-      if ((f.infect.t -= dt) <= 0) {
-        f.infect = null;
-      } else if (f.psn && (f.infect.acc = (f.infect.acc || 0) + dt) >= TALENT.infect.every) {
-        f.infect.acc = 0;
-        this.infectSpread(creature, f);
-      }
-    }
-    if (f.pyre && (f.pyre.t -= dt) <= 0) f.pyre = null;
-    // a Fuse gem's fuses go off
-    if (f.fuse && (f.fuse.t -= dt) <= 0) {
-      const fuse = f.fuse;
-      f.fuse = null;
-      this.fuseBurst(creature, fuse);
-    }
-    if (f.ign) {
-      f.fireAcc = (f.fireAcc || 0) + f.ign.dps * Math.min(dt, f.ign.t);
-      f.fireBy = f.ign.by;
-      if ((f.ign.t -= dt) <= 0) f.ign = null;
-    }
-    if (f.psn) {
-      for (const s of f.psn) {
-        f.psnAcc = (f.psnAcc || 0) + s.dps * Math.min(dt, s.t);
-        f.psnBy = s.by;
-        s.t -= dt;
-      }
-      f.psn = f.psn.filter(s => s.t > 0);
-      if (!f.psn.length) f.psn = null;
-    }
-    if ((f.acc = (f.acc || 0) + dt) < 0.5) return;
-    f.acc = 0;
-    // small amounts carry over to the next half second rather than showing as a string of 1s
-    const deal = (key, by, el, on) => {
-      const v = f[key];
-      if (!v || (v < 1 && on)) return;
-      f[key] = 0;
-      if (v >= 0.5 && creature.hp > 0) {
-        this.damage(creature, v, this.ents.get(by), false, 'dot:' + el);
-      }
-    };
-    deal('fireAcc', f.fireBy, 'fire', !!f.ign);
-    deal('psnAcc', f.psnBy, 'poison', !!f.psn);
-  }
-
-  slowOf(e) {
-    return e.fx?.chill ? e.fx.chill.k : 0;
   }
 }
