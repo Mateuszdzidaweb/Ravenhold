@@ -131,7 +131,7 @@ function drawPlate({ context, ratio }, title, note, [x, y]) {
 
 // "!" for a quest to offer, "?" for one to hand in.
 function drawGiver({ context, toScreen, ratio, addSpot }, giver, quests) {
-  const isReady = quests.some(({ kind }) => kind === 'ready');
+  const isReady = quests.some(({ kind }) => kind === 'turnin');
   if (!isReady && !quests.some(({ kind }) => kind === 'offer')) return;
   const [x, y] = toScreen(giver.x, giver.z);
   const radius = 8 * ratio;
