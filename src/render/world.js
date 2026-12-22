@@ -679,7 +679,7 @@ export function buildWorld(T, shared) {
       : M.plaster.clone();
   M.lanternGlass.userData.noShadow = true;
   M.flame.userData.noShadow = true;
-  out.lanternMat = M.lanternGlass;
+  out.lanternMats = [M.lanternGlass];
 
   // the market stalls' canvas and the banners in a scanned rough linen (Dark fantasy, the stall cloth and banners;
   // T.clothP, ambientCG Fabric066): its weave, slubs and shading (at about 85 cm, twice its size, and a strong normal:
@@ -1853,6 +1853,8 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     const grp = new THREE.Group();
     const batch = new Batch();
     // per-building material clones (needed for x-ray fading + tint)
+    // copies of its own, because a house fades as a whole when it hides your hero
+    // (src/game/picture/see-through-walls.js)
     const mats = {
       plaster: M.plaster.clone(),
       stone: M.stone.clone(),
@@ -1865,6 +1867,8 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       ).clone(),
       shutter: std({ map: T.wood.map, color: nearestDistance.shutter || 0x3a4a2a, roughness: 0.8 }),
       iron: M.iron.clone(),
+      brass: M.brass.clone(),
+      lanternGlass: M.lanternGlass.clone(),
       glassLit: std({ color: 0x15181a, roughness: 0.12, metalness: 0.4, emissive: 0xffa040, emissiveIntensity: 0 }),
       glass: std({ color: 0x14191c, roughness: 0.1, metalness: 0.5 }),
     };
@@ -1881,6 +1885,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       mats.shutter.color.setHSL(hsl.h, hsl.s * (1 - THEME.desat), hsl.l * 0.8);
     }
     out.windowMats.push(mats.glassLit);
+    out.lanternMats.push(mats.lanternGlass);
     const W = nearestDistance.w;
     const D = nearestDistance.d;
     const FH = 3;
@@ -2087,7 +2092,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         roofG.rotateY(PI / 4);
         batch.add(mats.roof, roofG, 0, H + W * 0.75, 0);
         batch.add(mats.iron, new THREE.CylinderGeometry(0.04, 0.04, 1.6, 6), 0, H + W * 1.5 + 0.6, 0);
-        batch.add(M.brass, new THREE.SphereGeometry(0.16, 12, 8), 0, H + W * 1.5 + 0.3, 0);
+        batch.add(mats.brass, new THREE.SphereGeometry(0.16, 12, 8), 0, H + W * 1.5 + 0.3, 0);
         const F = facades(0);
         for (const side of ['s', 'e', 'n', 'w']) {
           for (let f = 1; f < nearestDistance.floors - 1; f++) {
@@ -2137,7 +2142,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           }
         }
         for (const side of ['s', 'e']) {
-          put(M.brass, new THREE.TorusGeometry(1.12, 0.07, 6, 32), F[side].m(0, FH * 3 + 1.4), 0, 0, 0.03);
+          put(mats.brass, new THREE.TorusGeometry(1.12, 0.07, 6, 32), F[side].m(0, FH * 3 + 1.4), 0, 0, 0.03);
         }
         put(mats.wood, boxGeo(1.4, 2.6, 0.12), F.s.m(0, 1.3), 0, 0, 0.04);
         put(mats.stone, boxGeo(2, 0.4, 0.4), F.s.m(0, 2.8), 0, 0, 0.1);
@@ -2503,7 +2508,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         strap.position.set(-0.05, yy, 0.08);
         door.add(strap);
       }
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.015, 6, 14), M.brass);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.015, 6, 14), mats.brass);
       ring.position.set(0.42, 1.2, 0.09);
       door.add(ring);
       const pick = new THREE.Mesh(
@@ -2524,12 +2529,12 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       const lan = new THREE.Group();
       lan.position.set(1.15, 2.7, 0.35);
       door.add(lan);
-      const arm = new THREE.Mesh(boxGeo(0.05, 0.05, 0.4), M.iron);
+      const arm = new THREE.Mesh(boxGeo(0.05, 0.05, 0.4), mats.iron);
       arm.position.set(0, 0.25, -0.15);
       lan.add(arm);
-      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.09, 0.3, 6), M.lanternGlass);
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.09, 0.3, 6), mats.lanternGlass);
       lan.add(glass);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.15, 6), M.iron);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.15, 6), mats.iron);
       cap.position.y = 0.22;
       lan.add(cap);
       // only the tavern's lantern lights the street: another light in town costs every frame
@@ -2585,7 +2590,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         const sign = new THREE.Group();
         sign.position.set(-1.6, 3.6, 0.95);
         door.add(sign);
-        const bracket = new THREE.Mesh(boxGeo(0.06, 0.06, 1.1), M.iron);
+        const bracket = new THREE.Mesh(boxGeo(0.06, 0.06, 1.1), mats.iron);
         bracket.position.set(0, 0.1, -0.45);
         sign.add(bracket);
         const board = new THREE.Group();
@@ -2853,7 +2858,7 @@ float hN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             for (const yy of [0.5, 1.6]) {
               put(mats.iron, boxGeo(0.9, 0.05, 0.02), base, -0.1, yy, 0.1);
             }
-            put(M.brass, new THREE.SphereGeometry(0.05, 8, 6), base, 0.4, 1.1, 0.12);
+            put(mats.brass, new THREE.SphereGeometry(0.05, 8, 6), base, 0.4, 1.1, 0.12);
           }
           put(field, boxGeo(1.9, 0.18, 0.7, 2), base, 0, 0.09, 0.35);
           // your house still draws the random numbers it did as the merchant's (so the rest of the town keeps its

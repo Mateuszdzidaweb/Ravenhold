@@ -127,7 +127,9 @@ function lightLamps() {
   for (const material of world.windowMats) {
     material.emissiveIntensity = WINDOW_GLOW * night;
   }
-  world.lanternMat.emissiveIntensity = lerp(LANTERN_DAY_GLOW, LANTERN_GLOW, night);
+  for (const material of world.lanternMats) {
+    material.emissiveIntensity = lerp(LANTERN_DAY_GLOW, LANTERN_GLOW, night);
+  }
   // dew on the buildings from dusk to dawn
   KIT_WET.value = IS_DARK ? Math.min(1, night + dusk * 0.5) : 0;
 }
