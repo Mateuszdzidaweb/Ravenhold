@@ -55,7 +55,7 @@ import { applyLighting, initLighting } from './game/picture/lighting.js';
 import { daylight, updateDaylight } from './game/picture/day-cycle.js';
 import { initSun, sun, updateSun } from './game/picture/sun.js';
 import { camera, cameraDirection, cameraTarget, HAS_PERSPECTIVE, isInView, jolt, pixelsPerMetre, toScreen, updateCamera } from './game/picture/camera.js';
-import { damp } from './game/easing.js';
+import { initSeeThroughWalls, updateSeeThroughWalls } from './game/picture/see-through-walls.js';
 import {
   addTownspeople,
   closeWindowsLeftBehind,
@@ -322,6 +322,7 @@ initEntityDrawing(game);
 initFramePace(game);
 initWhere(game);
 initZoneChange(game);
+initSeeThroughWalls(game);
 
 const $ = id => document.getElementById(id);
 const FAN = THEME.world.style === 'fantasy';
@@ -558,47 +559,6 @@ initServerMessages(game); // what the server sends (src/game/server/)
 initInput(game); // the mouse and the keyboard (src/game/input.js)
 
 initDayClock();
-
-// ------------------------------------------------------------------ fading occluders (anything between camera and
-// hero)
-const _ray = new THREE.Ray();
-const _v = new THREE.Vector3();
-const _rc = new THREE.Raycaster();
-const _off = new THREE.Vector3();
-
-function updateFades(dt, focus) {
-  _off.copy(camera.position).sub(cameraTarget);
-  const L = _off.length();
-  _off.normalize();
-  for (const fadeable of world.fadeables) {
-    let target = 1;
-    if (myZone === 'town' && focus) {
-      for (const h of [0.3, 1.0, 1.8]) {
-        _ray.origin.set(focus.x, h, focus.z).addScaledVector(_off, L);
-        _ray.direction.copy(_off).negate();
-        const hit = _ray.intersectBox(fadeable.box, _v);
-        if (hit && hit.distanceTo(_ray.origin) < L - 0.5) {
-          _rc.ray.copy(_ray);
-          _rc.far = L - 0.5;
-          if (_rc.intersectObject(fadeable.group, true).some(i => i.object.material.visible !== false)) {
-            target = 0.22;
-            break;
-          }
-        }
-      }
-    }
-    fadeable.opacity = damp(fadeable.opacity, target, 10, dt);
-    for (const material of fadeable.mats) {
-      const tr = fadeable.opacity < 0.985;
-      if (material.transparent !== tr) {
-        material.transparent = tr;
-        material.needsUpdate = true;
-      }
-      material.opacity = fadeable.opacity;
-      material.depthWrite = !tr;
-    }
-  }
-}
 
 const { mmc, drawMinimap, promptEl } = createMinimap(game); // src/ui/minimap.js
 
@@ -894,7 +854,7 @@ function frame(now = performance.now()) {
   updateCursor(dt);
   showSelection();
 
-  updateFades(dt, entity);
+  updateSeeThroughWalls(dt, entity);
   fx.setScale(pixelsPerMetre(renderer.getPixelRatio()), HAS_PERSPECTIVE);
   fx.update(dt, myZone, time);
 
