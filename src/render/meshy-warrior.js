@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { WARRIOR_TIER_MODELS } from '../../shared/gear-models.js';
 import { BACK_DEPTH, createBackCarry } from './back-carry.js';
+import { createTwoHandHold } from './two-hand-hold.js';
+import { POSES, TWO_HAND_COMBO, TWO_HAND_SKILLS, twoHandWhirl } from './two-hand-moves.js';
 import { createForgeGlints } from './forge-glints.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MODELS, gltfLoader } from './models.js';
@@ -23,6 +25,7 @@ import {
   polish,
   dressPiece,
   hideZones,
+  coverValues,
   blobTexture,
   worldScale,
   HEAD_SCALE,
@@ -108,11 +111,7 @@ export const CURL = { RightHand: 0.03, LeftHand: 0.045 };
 // the shield: metres out of the back of the hand (-P), towards the wrist (-Y), along the fingers' row (K)
 export const GRIP_TWEAK = [0, 0.01, 0.02];
 export const SHIELD_TWEAK = [-0.07, -0.06, 0.02];
-// two-handed weapons: whenever the left fist comes within TWO_HAND[0] m of the grip in the right one (a two-handed
-// clip), the weapon turns in the right fist so its haft runs from grip to grip; the hold fades out by TWO_HAND[1] m
-// (one-handed clips leave the left hand free)
 export const TWO_HANDED = new Set(['sword2', 'hammer']);
-export const TWO_HAND = [0.5, 0.8];
 // ---- the moves. Each is a run of clip pieces { c: clip, a, e: its
 // start and end in the clip, s, dur }; a piece with `imp` (a share of the piece) is the blow: a hit-stop (`stop` s, the
 // clips held almost still) and a lunge (`lunge` m forward, out on the draw-back and in after the blow). The blows are
@@ -131,33 +130,25 @@ const HEAVY = { stop: 0.11, lunge: 0.2 };
 const SLAM = { stop: 0.13, lunge: 0 };
 
 export const MOVES = {
-  // plain attacks: the triple combo's three cuts (blows at 0.57, 1.20, 1.77 s, Meshy #105), two cuts and a reaping
-  // finisher with a greatsword, the hammer's swing for a maul
+  // plain attacks: the triple combo's three cuts (blows at 0.57, 1.20, 1.77 s, Meshy #105). A two-handed weapon has
+  // its own (two-hand-moves.js)
   combo1: [X('slash', 0.3, 0.61, 0.25, { imp: 1, ...STRIKE }), X('slash', 0.61, 1.0, 0.3)],
   combo2: [X('slash2', 0.5, 0.79, 0.25, { imp: 1, ...STRIKE }), X('slash2', 0.79, 1.15, 0.3)],
   combo3: [X('combo', 1.25, 1.57, 0.25, { imp: 1, stop: 0.09, lunge: 0.18 }), X('combo', 1.57, 2.0, 0.38)],
-  two1: [X('two', 0.75, 1.1, 0.25, { imp: 1, stop: 0.08, lunge: 0.14 }), X('two', 1.1, 1.6, 0.36)],
-  two2: [X('reap', 2.3, 2.6, 0.25, { imp: 1, ...STRIKE }), X('reap', 2.6, 3.0, 0.3)],
-  two3: [X('reap', 3.8, 4.13, 0.25, { imp: 1, stop: 0.09, lunge: 0.15 }), X('reap', 4.13, 4.6, 0.36)],
   // a second string for a sword and shield (Meshy #199 Weapon Combo): a rising cut, a diagonal cut down over the
   // shield, a wide sweep; the blade crosses in front at 0.69, 1.35 and 2.27 s, and the three run on from each other in
   // the clip
   wcombo1: [X('wcombo', 0.4, 0.69, 0.25, { imp: 1, ...STRIKE }), X('wcombo', 0.69, 1.05, 0.32)],
   wcombo2: [X('wcombo', 1.08, 1.35, 0.25, { imp: 1, ...STRIKE }), X('wcombo', 1.35, 1.75, 0.32)],
   wcombo3: [X('wcombo', 1.92, 2.27, 0.25, { imp: 1, stop: 0.09, lunge: 0.18 }), X('wcombo', 2.27, 2.75, 0.4)],
-  hammer1: [X('hammer', 1.25, 1.62, 0.26, { imp: 1, stop: 0.09, lunge: 0.14 }), X('hammer', 1.62, 1.83, 0.3)],
   // the skills
   // the charged axe chop (#237: the blow at 3.50 s)
   heavy: [X('heavy', 0.75, 1.22, 0.4, { imp: 1, ...HEAVY }), X('heavy', 1.22, 1.7, 0.45)],
-  heavyTwo: [X('judge', 0.6, 1.03, 0.4, { imp: 1, ...HEAVY }), X('judge', 1.03, 1.6, 0.45)],
-  // (the head comes through in front at 1.53 s, sampled)
-  heavyHammer: [X('hammer', 1.0, 1.55, 0.4, { imp: 1, ...HEAVY }), X('hammer', 1.55, 1.83, 0.4)],
   cleave: [
     X('combo2', 0.38, 0.72, 0.22, { imp: 1, stop: 0.07, lunge: 0.12 }),
     X('combo2', 0.72, 1.21, 0.36, { imp: 1, stop: 0.05 }),
     X('combo2', 1.21, 1.6, 0.35),
   ], // the double combo: two sweeps (#92; the blade across his front at 0.71 and 1.19 s, sampled)
-  cleaveTwo: [X('reap', 2.3, 2.6, 0.22, { imp: 1, stop: 0.07, lunge: 0.12 }), X('reap', 2.6, 3.05, 0.35)],
   bash: [
     X('charge', 0.0, 0.25, 0.1),
     X('bash', 0.55, 0.9, 0.2, { imp: 1, stop: 0.1, lunge: 0.22 }),
@@ -173,7 +164,6 @@ export const MOVES = {
   land: [X('jumpatk', 2.4, 2.5, 0.08, { imp: 1, ...SLAM }), X('jumpatk', 2.5, 3.2, 0.5)],
   // the thrust-slash (#240)
   execute: [X('thrust', 0.4, 0.8, 0.4, { imp: 1, stop: 0.14, lunge: 0.2 }), X('thrust', 0.8, 1.3, 0.45)],
-  executeTwo: [X('two', 0.6, 1.1, 0.4, { imp: 1, stop: 0.14, lunge: 0.18 }), X('two', 1.1, 1.6, 0.45)],
   warcry: [X('rage', 0.35, 0.87, 0.35, { imp: 1, stop: 0.06 }), X('rage', 0.87, 2.1, 0.8)], // shouting in fury (#51)
   berserk: [X('taunt', 1.3, 2.7, 0.75), X('rage', 0.35, 0.87, 0.3, { imp: 1, stop: 0.08 }), X('rage', 0.87, 2.2, 0.8)],
   wall: [X('block', 0.15, 0.77, 0.3, { imp: 1, stop: 0.05 }), X('block', 0.77, 1.7, 0.75)],
@@ -300,6 +290,14 @@ function gripPose(fr) {
     .addScaledVector(new THREE.Vector3(0, 1, 0), GRIP_TWEAK[1])
     .addScaledVector(K, GRIP_TWEAK[2]);
   return { pos, quat: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(e1, e2, e3)) };
+}
+
+// The middle of a closed fist, and a weapon's rotation in it (its length along the fingers' row, towards the thumb), in
+// the hand bone's directions.
+function fistGrip(frame, name) {
+  const { F, y0, unit, P: palm } = frame;
+  const position = new THREE.Vector3(F.x, y0, F.z).multiplyScalar(unit).addScaledVector(palm, CURL[name]);
+  return { position, rotation: gripPose(frame).quat };
 }
 
 // the shield on the left hand: its face (+Z) out of the back of the hand (-P, away from the palm that grips it), its
@@ -472,6 +470,11 @@ export function makeMeshyWarrior(lookId) {
     return k => a * k + (1 - a) * k * k;
   };
   const LIN = k => k;
+  // how far round he is in a piece that turns him on the spot (Whirlwind with a two-handed weapon)
+  function spinAngle() {
+    const turned = seq?.[segI]?.turn;
+    return turned ? turned * (segI + Math.min(1, segT / seq[segI].dur)) : 0;
+  }
   function startSeg() {
     const s = seq[segI];
     const clip = s.c ? pieceOf(s, upperOnly) : (upperOnly ? P.upper : P.full)[s.seg];
@@ -592,11 +595,8 @@ export function makeMeshyWarrior(lookId) {
     idleT = 0;
     return true;
   }
-  // plain blows: a sword and shield alternate the two slashes; a greatsword the overhead cut and the sweep; a maul its
-  // swing and the cut
-  const has = seg => !!P.full[seg];
-  // plain attacks: a three-blow combo for a sword (slash, backslash, a heavy finisher), two cuts and a reaping finisher
-  // for a greatsword, the hammer's swing for a maul; it starts over when he hasn't swung for 1.4 s
+  // plain attacks: a three-blow combo, one for a sword and one for a two-handed weapon; it starts over when he hasn't
+  // swung for 1.4 s
   let comboN = 0;
   let lastSwing = -9;
   let string = 0; // which of the sword's two strings: taken in turn each time a combo starts over
@@ -606,18 +606,8 @@ export function makeMeshyWarrior(lookId) {
     lastSwing = clock;
     swingN++;
     if (!comboN && P.src.wcombo) string ^= 1;
-    let k;
-    if (weapon === 'hammer') {
-      if (comboN === 2 && has('two')) {
-        k = 'two1';
-      } else {
-        k = 'hammer1';
-      }
-    } else if (weapon === 'sword2' && has('two') && has('reap')) {
-      k = ['two1', 'two2', 'two3'][comboN];
-    } else {
-      k = [string ? 'wcombo' : 'combo', comboN + 1].join('');
-    }
+    if (TWO_HANDED.has(weapon)) return play(TWO_HAND_COMBO[comboN], 'swing');
+    const k = [string ? 'wcombo' : 'combo', comboN + 1].join('');
     return play(MOVES[k], 'swing');
   };
 
@@ -665,15 +655,14 @@ export function makeMeshyWarrior(lookId) {
       } else {
         group.rotation.set(PI / 2 - 0.2, 0, 0);
       }
+      marks.base = object.getObjectByName('trail_base') || null;
+      marks.tip = object.getObjectByName('trail_tip') || null;
       held = {
         g: group,
         kind,
-        pos: group.position.clone(),
-        q: group.quaternion.clone(),
-        two: TWO_HANDED.has(kind) && !!P.hands.LeftHand && !!P.hands.RightHand,
+        reach: marks.tip?.position.y ?? 1, // metres from the grip to the tip
+        two: TWO_HANDED.has(kind) && !!twoHandHold,
       };
-      marks.base = object.getObjectByName('trail_base') || null;
-      marks.tip = object.getObjectByName('trail_tip') || null;
     }
     const sm = shield ? itemModel('shield', variantOfCode(sq), tierOfCode(sq)) : null;
     if (sm) {
@@ -702,12 +691,6 @@ export function makeMeshyWarrior(lookId) {
     api.modelled = (!kind || !hasModel(kind) || !!object) && (!shield || !!sm);
   }
 
-  // the two-hand hold (TWO_HAND above): the left fist's hollow in the left holder's metres, the right grip in the right
-  // holder's; scratch vectors
-  const LGRIP = P.hands.LeftHand
-    ? (({ F, y0, unit, P: Pn }) =>
-        new THREE.Vector3(F.x, y0, F.z).multiplyScalar(unit).addScaledVector(Pn, CURL.LeftHand))(P.hands.LeftHand)
-    : null;
   const look = { w: 0, at: new THREE.Vector3(), to: new THREE.Vector3() };
   // (the lean's scratch)
   const rotation = new THREE.Quaternion();
@@ -715,31 +698,35 @@ export function makeMeshyWarrior(lookId) {
   const qB = new THREE.Quaternion();
   const axL = new THREE.Vector3();
   const axB = new THREE.Vector3();
-  const lw = new THREE.Vector3();
-  const rw = new THREE.Vector3();
-  const dirL = new THREE.Vector3();
-  const yL = new THREE.Vector3();
-  const inv = new THREE.Matrix4();
   const qA = new THREE.Quaternion();
   const qT = new THREE.Quaternion();
-  function twoHandHold() {
-    mainG.updateWorldMatrix(true, false);
-    offG.updateWorldMatrix(true, false);
-    lw.copy(LGRIP).applyMatrix4(offG.matrixWorld);
-    rw.copy(held.pos).applyMatrix4(mainG.matrixWorld);
-    const distance = lw.distanceTo(rw);
-    let w = 1 - THREE.MathUtils.smoothstep(distance, TWO_HAND[0], TWO_HAND[1]);
-    // grip to grip, in the right holder's frame
-    dirL.copy(lw).applyMatrix4(inv.copy(mainG.matrixWorld).invert()).sub(held.pos).normalize();
-    yL.set(0, 1, 0).applyQuaternion(held.q); // the weapon's length as the fist holds it
-    // the left hand behind the pommel: not a hold
-    if (dirL.dot(yL) < 0.2) w = 0;
-    if (w <= 0) {
-      held.g.quaternion.copy(held.q);
+  const twoHandHold =
+    P.hands.LeftHand && P.hands.RightHand
+      ? createTwoHandHold({
+          bone,
+          spine,
+          grips: { right: fistGrip(P.hands.RightHand, 'RightHand'), left: fistGrip(P.hands.LeftHand, 'LeftHand') },
+        })
+      : null;
+  // moves that need the left hand, or throw him about
+  const RIGHT_HAND_ONLY = new Set(['roll', 'drink', 'pickup', 'cheer', 'talk', 'fidget']);
+  const STANDING_GUARD = [POSES.guard];
+  const CARRIED = [POSES.carry];
+  const SHOWN = [POSES.shown];
+  let isOnShow = false; // the character window's figure
+
+  function holdWithBothHands(seconds) {
+    if (!held?.two || state.dead) return;
+    if (!carry.weaponInHand) {
+      twoHandHold.reset();
       return;
     }
-    qT.copy(held.q).premultiply(qA.setFromUnitVectors(yL, dirL));
-    held.g.quaternion.copy(held.q).slerp(qT, w);
+    const piece = seq?.[segI];
+    const atRest = isOnShow ? SHOWN : STANDING_GUARD;
+    let hold = piece?.hold || (gait === 'idle' ? atRest : CARRIED);
+    if (seq && RIGHT_HAND_ONLY.has(seq.kind)) hold = 'right';
+    const progress = piece?.hold ? piece.warp(Math.min(1, piece.pt / Math.max(0.05, piece.dur))) : 0;
+    twoHandHold.update(seconds, held, hold, progress, root.matrixWorld.elements[13]);
   }
 
   const glints = createForgeGlints(root, bone);
@@ -782,18 +769,15 @@ export function makeMeshyWarrior(lookId) {
       return false;
     },
     skill(name, n) {
-      const two = TWO_HANDED.has(api.weapon);
-      const hammer = api.weapon === 'hammer';
-      const M =
-        {
-          heavy: hammer ? 'heavyHammer' : two && has('judge') ? 'heavyTwo' : 'heavy',
-          cleave: two && has('reap') ? 'cleaveTwo' : 'cleave',
-          execute: two && has('two') ? 'executeTwo' : 'execute',
-          upslash: two && has('two') ? 'executeTwo' : 'execute',
-          block: 'wall',
-        }[name] || name;
-      if (name === 'whirl' || name === 'spin') return play(spins(Math.max(1, n | 0 || 3)), 'whirl');
-      return MOVES[M] ? play(MOVES[M], name) : false;
+      const isWhirl = name === 'whirl' || name === 'spin';
+      const hits = Math.max(1, n | 0 || 3);
+      if (TWO_HANDED.has(api.weapon)) {
+        if (isWhirl) return play(twoHandWhirl(hits), 'whirl');
+        if (TWO_HAND_SKILLS[name]) return play(TWO_HAND_SKILLS[name], name);
+      }
+      if (isWhirl) return play(spins(hits), 'whirl');
+      const move = MOVES[{ upslash: 'execute', block: 'wall' }[name] || name];
+      return move ? play(move, name) : false;
     },
     handR(out) {
       return rHand ? rHand.getWorldPosition(out) : null;
@@ -803,6 +787,7 @@ export function makeMeshyWarrior(lookId) {
     },
     // the weapons always in hand (the character window's figure)
     holdOut() {
+      isOnShow = true;
       carry.keepInHand();
     },
     hurt() {
@@ -987,7 +972,7 @@ export function makeMeshyWarrior(lookId) {
         }
       } else if (!seq || seq.kind !== 'fidget') idleT = 0;
       body.position.y = -character.minY * character.scale + state.lift;
-      body.rotation.y = character.yaw || 0;
+      body.rotation.y = (character.yaw || 0) + spinAngle();
       if (hitT > 0) {
         hitT -= dt;
         for (const material of mats) {
@@ -1002,7 +987,9 @@ export function makeMeshyWarrior(lookId) {
         cur.time = s.cd * s.warp(Math.min(1, s.pt / Math.max(0.05, s.dur)));
       }
       if (fx.stop > 0) fx.stop -= dt;
+      twoHandHold?.restoreClip();
       mixer.update(dt * rate); // a hit-stop: the clips all but still for a few frames
+      twoHandHold?.saveClip();
       body.position.z = fx.out;
       // his weight: the chest drawn back a little as a blow winds up, thrown forward through the contact and settling
       // back over 0.3 s; a hurt jolts it back. Added to the spine over the clips (no new objects; three bones)
@@ -1027,7 +1014,7 @@ export function makeMeshyWarrior(lookId) {
         }
       }
       if (!state.dead) carry.update(dt, !!seq);
-      if (held?.two && carry.weaponInHand && !state.dead) twoHandHold();
+      holdWithBothHands(dt * rate);
       const slam = !!seq && SLAMS.has(seq.kind);
       const blowI = slam ? (seq.blowI ??= seq.findIndex(x => x.imp === 1)) : -1;
       const slamOn =
@@ -1132,7 +1119,7 @@ export function makeMeshyWarrior(lookId) {
     const wears = slot => +Boolean(worn[slot]?.code);
     hideU.value.set(worn.body?.fromSet ? 0 : wears('body'), wears('helmet'), wears('boots'));
     const covered = Object.values(worn).flatMap(piece => (piece.objs.length && piece.covers) || []);
-    coverU.value.fromArray(['arms', 'hips', 'hands', 'trousers'].map(part => +covered.includes(part)));
+    coverU.value.fromArray(coverValues(covered));
     headHidden.value = +covered.includes('head');
     carry.setBackDepth(worn.body?.fromSet ? BACK_DEPTH.setArmour : BACK_DEPTH.ordinary);
   }

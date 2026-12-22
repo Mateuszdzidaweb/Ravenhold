@@ -30,15 +30,20 @@ ITEMS = {'bow_m0': ('bow_t0', 1.0), 'bow_m1': ('bow_t1', 1.15), 'bow_m2': ('bow_
          'thorn_sword': ('thorn_sword', 1.05, 'sword'),
          # and its tower shield (Meshy community, Demonic Skull Tower Shield by Elena Hayes)
          'thorn_shield': ('thorn_shield', 1.0, 'shield'),
+         # the Gravetalon's axe (Meshy community, Two Handed Demon Axe by joernpeba), held like the maul
+         'talon_axe': ('talon_axe', 1.4, 'hammer'),
          'sword1_m0': ('wsword1', 0.95, 'sword'), 'sword2_m0': ('wsword2', 1.5, 'sword'), 'hammer_m0': ('whammer', 1.3, 'hammer'), 'shield_m0': ('wshield', 0.78, 'shield')}
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 ONLY = set(argv)
 # dense community models are cut down to this many faces before they're placed (held gear is small on screen)
-MAX_FACES = {'raven_bow': 6000, 'thorn_shield': 6000}
+MAX_FACES = {'raven_bow': 6000, 'thorn_shield': 6000, 'talon_axe': 6000}
 MAX_TEXTURE = {'raven_bow': 512}   # px; the others keep 1K
 # a colour texture too dark to read from the game's camera: its values (0 to 1) are raised to this power, so the
 # shadows lift and the highlights stay
-LIFT_DARKS = {'thorn_shield': 0.62}
+LIFT_DARKS = {'thorn_shield': 0.62, 'talon_axe': 0.75}
+# hafts too thick for his fists: where the haft ends below the head (metres up from the lower hand's grip), and the
+# radius it is slimmed to
+HAFTS = {'talon_axe': (0.58, 0.021), 'hammer_m0': (0.77, 0.026)}
 # where the string ties on, for a bow whose tips curl past it: metres out from the grip, metres up and down from it
 NOCKS = {'blackstorm_bow': (0.245, 0.53)}
 # shields whose face already lies on -Y as imported (wshield: its convex face, boss and emblem; checked on the icon)
@@ -85,6 +90,39 @@ def decimate(ob, iid):
     dec.use_collapse_triangulate = True
     bpy.context.view_layer.objects.active = ob
     bpy.ops.object.modifier_apply(modifier=dec.name)
+
+
+def haft_slabs(points, end, step=0.03):
+    # the haft's points in slabs from the butt up: (height, centre x, centre y, radius)
+    slabs = []
+    z = min(p.z for p in points)
+    while z < end:
+        slab = [p for p in points if z <= p.z < z + step]
+        if len(slab) > 3:
+            middle = [(max(p[k] for p in slab) + min(p[k] for p in slab)) / 2 for k in (0, 1)]
+            radius = max(math.hypot(p.x - middle[0], p.y - middle[1]) for p in slab)
+            slabs.append((z + step / 2, *middle, radius))
+        z += step
+    return np.array(slabs)
+
+
+def slim_haft(ob, end, haft_radius):
+    # stands the haft upright through the origin, then narrows it to a thickness his fists close round
+    slabs = haft_slabs([v.co for v in ob.data.vertices], end)
+    for axis, turn_about, sign in ((0, 'Y', -1), (1, 'X', 1)):
+        slope, offset = np.polyfit(slabs[:, 0], slabs[:, 1 + axis], 1)
+        shift = Vector((0, 0, 0))
+        shift[axis] = -offset
+        ob.data.transform(Matrix.Rotation(sign * math.atan(slope), 4, turn_about) @ Matrix.Translation(shift))
+    slabs = haft_slabs([v.co for v in ob.data.vertices], end)
+    typical = float(np.median(slabs[:, 3]))
+    for vertex in ob.data.vertices:
+        # full width again over the last 6 cm below the head
+        narrowing = min(1, max(0, (end - vertex.co.z) / 0.06))
+        scale = 1 + (haft_radius / typical - 1) * narrowing
+        vertex.co.x *= scale
+        vertex.co.y *= scale
+    ob.data.update()
 
 
 def prepare(src, length, kind='bow', iid=''):
@@ -377,6 +415,8 @@ for iid, spec in ITEMS.items():
     if ONLY and iid not in ONLY: continue
     ob = prepare(os.path.join(RAW, asset, 'model.glb'), length, kind, iid)
     decimate(ob, iid)
+    if iid in HAFTS:
+        slim_haft(ob, *HAFTS[iid])
     if iid in LIFT_DARKS:
         lift_darks(ob, LIFT_DARKS[iid])
     for img in bpy.data.images:

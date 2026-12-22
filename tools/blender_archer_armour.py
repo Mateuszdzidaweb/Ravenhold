@@ -587,8 +587,9 @@ def make_leg_guards(ob, sp, body, arm, co, dom, head, M):
 
 
 # ------------------------------------------------------------------ fit and skin
-def target_mesh(body, co, dom, names, M=None, slot=None, only=None):
-    # the part of the body this piece may rest on, as its own mesh
+def target_mesh(body, co, dom, names, M=None, slot=None, only=None, behind=0.03):
+    # the part of the body this piece may rest on, as its own mesh. "behind": how far past the usual back it reaches,
+    # in metres (a hunched back, seen above a low plate)
     keep = only or set(i for i, d in enumerate(dom) if d in names)
     if slot == 'body':
         # a vest rests on everything in the chest region (jerkin, straps, belt, mantle), whatever bone moves it;
@@ -598,7 +599,7 @@ def target_mesh(body, co, dom, names, M=None, slot=None, only=None):
         shx = M['shoulderX']
         keep = set(
             i for i,
-            p in enumerate(co) if C['hips'].z - 0.15 < p.z < C['neck'].z + 0.06 and abs(p.x - hx) < shx * 1.05 and p.y - hy < C['back'] + 0.03
+            p in enumerate(co) if C['hips'].z - 0.15 < p.z < C['neck'].z + 0.06 and abs(p.x - hx) < shx * 1.05 and p.y - hy < C['back'] + behind
         )
     bm = bmesh.new()
     bm.from_mesh(body.data)
@@ -754,6 +755,34 @@ def skin(ob, body, arm):
     am.object = arm
 
 
+def ramp(value, low, high):
+    share = min(1, max(0, (value - low) / (high - low)))
+    return share * share * (3 - 2 * share)
+
+
+def stiffen_shoulders(ob, M, head, arm_share):
+    # shoulder plates modelled in one with a cuirass: each turns as one stiff plate, "arm_share" of the way with the
+    # upper arm and the rest with the shoulder. With the body's own weights the spikes crumple like cloth
+    middle, half = M['chest']['hips'].x, M['chest']['halfW']
+    reach = M['shoulderX']
+    for side in SIDES:
+        outward = 1 if side == 'Left' else -1
+        joint = head(side + 'Arm').z
+        for v in ob.data.vertices:
+            out = (v.co.x - middle) * outward
+            on_top = ramp(out, reach * 0.7, reach * 0.95) * ramp(v.co.z, joint - 0.14, joint - 0.06)
+            plate = max(on_top, ramp(out, half * 1.02, half * 1.12))
+            if plate <= 0: continue
+            weights = {ob.vertex_groups[g.group].name: g.weight * (1 - plate) for g in v.groups}
+            weights[side + 'Arm'] = weights.get(side + 'Arm', 0) + plate * arm_share
+            weights[side + 'Shoulder'] = weights.get(side + 'Shoulder', 0) + plate * (1 - arm_share)
+            for name, weight in weights.items():
+                ob.vertex_groups[name].add([v.index], weight, 'REPLACE')
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.vertex_group_limit_total(limit=4)
+    bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+
+
 def hold_to_bone(ob, vertices, bone):
     # these vertices follow one bone only
     for group in ob.vertex_groups:
@@ -803,7 +832,7 @@ for aid in ids:
         fitted, target = [], None
     else:
         pieces = fitted = place(slot, ob, M, kind, sp, hands)
-        target = target_mesh(body, co, dom, TARGET[fk], M, slot)
+        target = target_mesh(body, co, dom, TARGET[fk], M, slot, behind=sp.get('behind', 0.03))
     for i, p in enumerate(fitted):
         mask = None
         # shoulder caps and anything out past the shoulders keep their place
@@ -820,6 +849,8 @@ for aid in ids:
             hips = M['chest']['hips']
             clear_of(p, target, Vector((hips.x, hips.y, 0)), sp['clear'], Vector((0, 0, 1)))
         skin(p, body, arm)
+        if sp.get('stiffShoulders'):
+            stiffen_shoulders(p, M, head, sp['stiffShoulders'])
         if fingers:
             hold_to_bone(p, fingers, SIDES[i] + 'Hand')
         if sp.get('bone'):   # a stiff piece that turns with one bone (a full helm with the head)

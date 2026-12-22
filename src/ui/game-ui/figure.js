@@ -16,7 +16,8 @@ function sharpenPreview() {
 }
 
 function createFigure() {
-  preview = isDark ? createPreview(260, 345, { stage: 'woodland' }) : createPreview(196, 300);
+  // (wide enough for a greatsword held out to the side)
+  preview = isDark ? createPreview(410, 345, { stage: 'woodland' }) : createPreview(196, 300);
   sharpenPreview();
   figureBox.prepend(preview.el);
 }

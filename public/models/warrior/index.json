@@ -105,5 +105,61 @@
   "kb": 397,
   "v": 1797899172,
   "src": "thorn_belt"
+ },
+ "talon_helm": {
+  "skinned": true,
+  "parts": [
+   "helmet_0"
+  ],
+  "kb": 311,
+  "v": 1797936198,
+  "src": "talon_helm"
+ },
+ "talon_cuirass": {
+  "skinned": true,
+  "parts": [
+   "body_0"
+  ],
+  "kb": 504,
+  "v": 1797936198,
+  "src": "talon_cuirass",
+  "covers": [
+   "arms"
+  ]
+ },
+ "talon_bracers": {
+  "skinned": true,
+  "parts": [
+   "gloves_0",
+   "gloves_1"
+  ],
+  "kb": 197,
+  "v": 1797936199,
+  "src": "talon_bracers",
+  "covers": [
+   "handsLeather"
+  ]
+ },
+ "talon_boots": {
+  "skinned": true,
+  "parts": [
+   "boots_0",
+   "boots_1"
+  ],
+  "kb": 368,
+  "v": 1797936199,
+  "src": "talon_boots",
+  "covers": [
+   "trousersLeather"
+  ]
+ },
+ "talon_belt": {
+  "skinned": true,
+  "parts": [
+   "legs_0"
+  ],
+  "kb": 305,
+  "v": 1797936200,
+  "src": "talon_belt"
  }
 }

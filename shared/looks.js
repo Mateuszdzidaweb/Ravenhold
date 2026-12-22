@@ -59,13 +59,32 @@ export const CRIMSON_THORN = {
   shield: { name: 'Crimson Thorn Dreadguard', appearance: 'thorn_shield', tier: 5 },
 };
 
-const SET_LOOKS = [RUNEBOUND, WANDERER, BLACKSTORM, SHADOWBOW, CRIMSON_THORN];
+// The Gravetalon: a Unique warrior set cut from one Meshy community armour, and its axe from another model. An axe
+// is no base of its own: it is swung as a two-handed hammer, and `kind` is what it is called.
+export const GRAVETALON = {
+  helmet: { name: 'Gravetalon Helm', appearance: 'talon_helm', tier: 6 },
+  body: { name: 'Gravetalon Cuirass', appearance: 'talon_cuirass', tier: 6 },
+  gloves: { name: 'Gravetalon Bracers', appearance: 'talon_bracers', tier: 6 },
+  boots: { name: 'Gravetalon Boots', appearance: 'talon_boots', tier: 6 },
+  legs: { name: 'Gravetalon Tassets', appearance: 'talon_belt', tier: 6 },
+  hammer: { name: 'Gravetalon Reaver', appearance: 'talon_axe', tier: 6, kind: 'Two-handed Axe' },
+};
+
+const SET_LOOKS = [RUNEBOUND, WANDERER, BLACKSTORM, SHADOWBOW, CRIMSON_THORN, GRAVETALON];
 
 // The tier a set piece's own look is drawn at, or null for an item drawn by its level.
 export function setLookTier(base, appearance) {
+  return setLook(base, appearance)?.tier ?? null;
+}
+
+// What a set piece is called instead of its base's own label, or null.
+export function setLookKind(base, appearance) {
+  return setLook(base, appearance)?.kind ?? null;
+}
+
+function setLook(base, appearance) {
   if (!appearance) return null;
-  const piece = SET_LOOKS.map(looks => looks[base]).find(entry => entry?.appearance === appearance);
-  return piece ? piece.tier : null;
+  return SET_LOOKS.map(looks => looks[base]).find(entry => entry?.appearance === appearance);
 }
 
 // What decides how an item is drawn. `name` is only for the tooltip: where the look came from.

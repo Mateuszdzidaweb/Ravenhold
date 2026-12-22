@@ -1,0 +1,172 @@
+{
+  "note": "The Gravetalon: a Unique warrior set cut from one free Meshy community model (tools/blender_split_set.py, then blender_archer_armour.py). The model holds the armour twice, whole and in parts; the parts are used. It has bracers and no gloves, so his own hands are dyed black.",
+  "sources": [
+    {
+      "title": "Dark Fantasy Spiked Plate Armor",
+      "author": "ashenknoll246",
+      "licence": "CC0",
+      "url": "https://www.meshy.ai/posts/dark-fantasy-spiked-plate-armor-01a1fb96-d676-75e1-b220-2bc0e723e6a7"
+    },
+    {
+      "title": "Two Handed Demon Axe",
+      "author": "joernpeba",
+      "licence": "CC0",
+      "url": "https://www.meshy.ai/posts/two-handed-demon-axe-01a25662-c87a-7279-89a8-7eb16d2ac6da"
+    }
+  ],
+  "split": {
+    "source": "talon_set",
+    "pieces": [
+      {
+        "id": "talon_helm",
+        "parts": [
+          {
+            "at": [
+              -0.457,
+              0.032,
+              0.782
+            ],
+            "faces": 4500
+          }
+        ],
+        "shade": 1.35
+      },
+      {
+        "id": "talon_cuirass",
+        "parts": [
+          {
+            "at": [
+              0.535,
+              0.038,
+              0.338
+            ],
+            "faces": 7000
+          }
+        ],
+        "shade": 1.35
+      },
+      {
+        "id": "talon_bracers",
+        "parts": [
+          {
+            "at": [
+              -0.854,
+              0.037,
+              -0.028
+            ],
+            "faces": 1600
+          }
+        ],
+        "shade": 1.35
+      },
+      {
+        "id": "talon_boots",
+        "parts": [
+          {
+            "at": [
+              -0.692,
+              -0.023,
+              -0.742
+            ],
+            "faces": 3000,
+            "straighten": "toe"
+          }
+        ],
+        "shade": 1.35
+      },
+      {
+        "id": "talon_belt",
+        "parts": [
+          {
+            "at": [
+              0.533,
+              0.051,
+              -0.202
+            ],
+            "faces": 5000
+          }
+        ],
+        "shade": 1.35
+      }
+    ]
+  },
+  "warriorArmour": [
+    {
+      "id": "talon_helm",
+      "out": "talon_helm",
+      "slot": "helmet",
+      "keep": 1,
+      "fitScale": 1.25,
+      "pull": 0,
+      "lift": 0.09,
+      "bone": "Head",
+      "lining": -1.1,
+      "iconExposure": -1.8
+    },
+    {
+      "id": "talon_cuirass",
+      "out": "talon_cuirass",
+      "slot": "body",
+      "keep": 1,
+      "torsoBand": [
+        0.03,
+        0.35
+      ],
+      "drop": -0.1,
+      "clear": 0.014,
+      "lining": -1.1,
+      "covers": [
+        "arms"
+      ],
+      "rise": 0.1,
+      "fitScale": 1.06,
+      "behind": 0.2,
+      "stiffShoulders": 0.35,
+      "iconExposure": -0.1
+    },
+    {
+      "id": "talon_bracers",
+      "out": "talon_bracers",
+      "slot": "gloves",
+      "keep": 1,
+      "mirror": "Left",
+      "fitScale": 1.15,
+      "covers": [
+        "handsLeather"
+      ],
+      "iconExposure": -3
+    },
+    {
+      "id": "talon_boots",
+      "out": "talon_boots",
+      "slot": "boots",
+      "keep": 1,
+      "mirror": "Left",
+      "pull": 0.3,
+      "lining": -0.7,
+      "covers": [
+        "trousersLeather"
+      ],
+      "iconExposure": -2.3
+    },
+    {
+      "id": "talon_belt",
+      "out": "talon_belt",
+      "slot": "legs",
+      "fit": "belt",
+      "top": 1.05,
+      "metal": 0.25,
+      "hem": 0.6,
+      "iconExposure": -0.3
+    }
+  ],
+  "icons": [
+    {
+      "id": "talon_axe",
+      "out": "talon_axe",
+      "iconModel": "public/models/items/talon_axe.glb",
+      "iconTilt": -45,
+      "iconExposure": -0.4
+    }
+  ]
+}

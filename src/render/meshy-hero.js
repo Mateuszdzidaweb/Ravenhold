@@ -472,7 +472,10 @@ const HEAD_SCALE = 1.07;
 // parts of the body covered by the archer's own armour stop drawing while it's worn (aZone: 1 chest, 2 hair, 3 shins
 // and feet; set up in meshy-armour.js), so his jerkin straps and hair can't poke through a vest or a cap
 // Full armour covers more (aCover: see coverOf in meshy-armour.js): U2.x dyes the sleeves and collar black, U2.y hides
-// the hips and thighs, U2.z the hands, U2.w his own trousers. Skin is too bright to take the dye.
+// the hips and thighs, U2.z the hands, U2.w his own trousers. Skin is too bright to take the sleeves' dye. Hands and
+// trousers can be dyed as black leather instead of hidden, for a set without gloves or trousers of its own.
+const HIDDEN = 1;
+const LEATHER = 2;
 const NOTHING_COVERED = { value: new THREE.Vector4(0, 0, 0, 0) }; // (a bare Vector4 has w = 1)
 const HEAD_SHOWN = { value: 0 };
 
@@ -481,6 +484,30 @@ const SLEEVE_DYE = `if (uCover.x > 0.5 && vCover.x > 0.5) {
     vec3 dyed = clothLight * vec3(0.36, 0.34, 0.4);
     diffuseColor.rgb = mix(dyed, diffuseColor.rgb, smoothstep(0.2, 0.3, clothLight));
   }`;
+
+const LEATHER_DYE = `if ((uCover.z > 1.5 && vCover.z > 0.5) || (uCover.w > 1.5 && vCover.w > 0.5)) {
+    diffuseColor.rgb = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.09, 0.08, 0.08);
+  }`;
+
+const DISCARD_COVERED = `
+  bool underChest = uHide.x > 0.5 && vZone > 0.5 && vZone < 1.5;
+  bool underHelm = uHide.y > 0.5 && vZone > 1.5 && vZone < 2.5;
+  bool underBoots = uHide.z > 0.5 && vZone > 2.5;
+  if (underChest || underHelm || underBoots) discard;
+  bool hipsHidden = uCover.y > 0.5 && vCover.y > 0.5;
+  bool handsHidden = uCover.z > 0.5 && uCover.z < 1.5 && vCover.z > 0.5;
+  bool trousersHidden = uCover.w > 0.5 && uCover.w < 1.5 && vCover.w > 0.5;
+  if (hipsHidden || handsHidden || trousersHidden) discard;
+  if (uHeadHidden > 0.5 && vHead > 0.5) discard;`;
+
+// The value for uCover, from the `covers` lists of everything worn.
+export function coverValues(covered) {
+  const howCovered = part => {
+    if (covered.includes(part)) return HIDDEN;
+    return covered.includes(part + 'Leather') ? LEATHER : 0;
+  };
+  return ['arms', 'hips', 'hands', 'trousers'].map(howCovered);
+}
 
 // headHidden: 1 while a closed helm is worn (the face and beard would poke through it)
 function hideZones(material, U, U2 = NOTHING_COVERED, headHidden = HEAD_SHOWN) {
@@ -502,10 +529,10 @@ function hideZones(material, U, U2 = NOTHING_COVERED, headHidden = HEAD_SHOWN) {
         '#include <common>',
         '#include <common>\nuniform vec3 uHide;\nvarying float vZone;\nuniform vec4 uCover;\nvarying vec4 vCover;\nuniform float uHeadHidden;\nvarying float vHead;',
       )
-      .replace('#include <color_fragment>', SLEEVE_DYE + '\n#include <color_fragment>')
+      .replace('#include <color_fragment>', SLEEVE_DYE + LEATHER_DYE + '\n#include <color_fragment>')
       .replace(
         'void main() {',
-        'void main() {\n  if ((uHide.x > 0.5 && vZone > 0.5 && vZone < 1.5) || (uHide.y > 0.5 && vZone > 1.5 && vZone < 2.5) || (uHide.z > 0.5 && vZone > 2.5)) discard;\n  if ((uCover.y > 0.5 && vCover.y > 0.5) || (uCover.z > 0.5 && vCover.z > 0.5) || (uCover.w > 0.5 && vCover.w > 0.5)) discard;\n  if (uHeadHidden > 0.5 && vHead > 0.5) discard;',
+        'void main() {\n' + DISCARD_COVERED,
       );
   };
   const key = material.customProgramCacheKey?.bind(material);
@@ -1448,7 +1475,7 @@ export function makeMeshyHero(lookId) {
   // full armour says in its index entry what it covers ("covers": arms, hips, hands, trousers)
   function coverBody() {
     const covered = Object.values(worn).flatMap(piece => piece.covers || []);
-    coverU.value.fromArray(['arms', 'hips', 'hands', 'trousers'].map(part => +covered.includes(part)));
+    coverU.value.fromArray(coverValues(covered));
   }
   const indexReady = archerIndex().then(index => {
     pieceIdx = index;

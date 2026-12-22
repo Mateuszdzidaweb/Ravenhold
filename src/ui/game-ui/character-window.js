@@ -1,5 +1,6 @@
 // The character window, Dark fantasy: the header (class emblem, name, level and class), the equipment round the live
 // figure with each slot named, a bar that folds the stats out at the side (stats-panel.js), and the bag (bag.js).
+import { isTwoHanded } from '../../../shared/items.js';
 import { CLASSES } from '../../../shared/skills.js';
 import { renderStats } from '../character-stats.js';
 import { bagHtml, bindBag, renderBag, renderBagHead } from './bag.js';
@@ -75,6 +76,7 @@ function renderHeader(me, name) {
 }
 
 function slotName(slot, me) {
+  if (isTakenByWeapon(slot, me)) return 'Two-handed';
   if (me.cls !== 'archer') return SLOT_NAMES[slot];
   if (slot === 'weapon' && me.equip.weapon?.base === 'crossbow') return 'Crossbow';
   return ARCHER_SLOT_NAMES[slot] || SLOT_NAMES[slot];
@@ -83,19 +85,23 @@ function slotName(slot, me) {
 // the picture behind an empty slot
 export function slotPicture(slot, me) {
   if (slot === 'weapon') return icon(me.cls === 'archer' ? 'bow' : 'sword1');
+  if (isTakenByWeapon(slot, me)) return art(me.equip.weapon);
   return icon(slot === 'offhand' ? 'shield' : slot);
 }
 
+// the shield's slot while a two-handed weapon takes both hands (a shield put there sends the weapon to the bag)
+export const isTakenByWeapon = (slot, me) => slot === 'offhand' && isTwoHanded(me.equip.weapon);
+
 function slotHtml(slot, me) {
   const item = me.equip[slot];
-  const full = item ? ' full r' + (item.rarity | 0) : '';
-  return `<div class="cw2-slot"><span>${slotName(
-    slot,
-    me,
-  )}</span><div class="eq eq-${slot}${full}" data-c="eq" data-i="${slot}"><i class="eqbg">${slotPicture(
-    slot,
-    me,
-  )}</i>${cellHtml(item)}</div></div>`;
+  const isTaken = isTakenByWeapon(slot, me);
+  const classes = ['eq', `eq-${slot}`];
+  if (item) classes.push('full', `r${item.rarity | 0}`);
+  if (isTaken) classes.push('na');
+  const hint = isTaken ? 'title="Your weapon takes both hands. Put on a shield to swap it out."' : '';
+  return `<div class="cw2-slot"><span>${slotName(slot, me)}</span>
+    <div class="${classes.join(' ')}" data-c="eq" data-i="${slot}" ${hint}>
+      <i class="eqbg">${slotPicture(slot, me)}</i>${cellHtml(item)}</div></div>`;
 }
 
 // the slots round the figure (a shield only for warriors)

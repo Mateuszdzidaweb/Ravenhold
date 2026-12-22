@@ -5,10 +5,10 @@
 import { existsSync } from 'node:fs';
 import { gearEntries, gearModel } from '../shared/gear-guide.js';
 import { computeStats } from '../shared/skills.js';
-import { BASES, LEGENDARIES, SETS, THORN, cleanStash, itemLines, restoreItem } from '../shared/items.js';
+import { BASES, LEGENDARIES, SETS, THORN, cleanStash, itemLines, kindLabel, restoreItem } from '../shared/items.js';
 import { Sim } from '../shared/sim.js';
 import { itemIconUrl, tierOfCode } from '../shared/item-icons.js';
-import { BLACKSTORM, CRIMSON_THORN, RUNEBOUND, WANDERER } from '../shared/looks.js';
+import { BLACKSTORM, CRIMSON_THORN, GRAVETALON, RUNEBOUND, WANDERER } from '../shared/looks.js';
 import { MESHY_TIERS, WARRIOR_TIER_MODELS } from '../shared/gear-models.js';
 import {
   DRY,
@@ -354,6 +354,45 @@ ok(stormStages[3].critMulti === stormStages[2].critMulti + 15, 'four Blackstorm 
 ok(stormStages[4].crit === stormStages[3].crit + 4, 'the full Blackstorm set grants Critical Chance');
 
 ok(stormStages[5].shockOnHit === stormStages[4].shockOnHit + 10, 'six Blackstorm pieces grant Shock on Hit');
+
+// the Gravetalon: the warrior's Unique set, from level 10, with its own models and icons
+const talonWarrior = { cls: 'warrior', level: 20, equip: {} };
+const talonStages = [];
+
+for (const [base, piece] of Object.entries(GRAVETALON)) {
+  const options = { base, rarity: 2, cls: 'warrior' };
+  const rolled = Array.from({ length: 3000 }, () => genItem(12, options));
+  const pieces = rolled.filter(item => item.set === 'gravetalon');
+  const gear = pieces[0];
+  const share = pieces.length / rolled.length;
+  ok(gear?.name === piece.name && gear.rarity === 2, piece.name + ' drops as a Unique');
+  ok(share > 0.11 && share < 0.19, piece.name + ' is about 15% of its Uniques');
+  ok(tierOfCode(armourCode(gear)) === 6, piece.name + ' wears its own model');
+  ok(existsSync(new URL('../public' + picture(gear), import.meta.url)), piece.name + ' icon file exists');
+  const folder = base === 'hammer' ? 'items' : 'warrior';
+  const model = `../public/models/${folder}/${piece.appearance}.glb`;
+  ok(existsSync(new URL(model, import.meta.url)), piece.name + ' model file exists');
+  const early = Array.from({ length: 300 }, () => genItem(9, options));
+  ok(
+    early.every(item => item.set !== 'gravetalon'),
+    'no ' + piece.name + ' before level 10',
+  );
+  ok(!canEquip(gear, 'archer', 20), piece.name + ' requires a Warrior');
+  const glints = forgeGlints({ [gear.slot]: { ...gear, up: 9 } });
+  ok(slotGlints(glints, gear.slot) === 3, piece.name + ' sparkles fully at +9');
+  talonWarrior.equip[gear.slot] = { ...gear, mods: {}, stats: {} };
+  talonStages.push(computeStats(talonWarrior));
+}
+
+ok(talonStages[1].armor > talonStages[0].armor, 'two Gravetalon pieces grant Armour');
+ok(talonStages[2].crit === talonStages[1].crit + 4, 'three Gravetalon pieces grant Critical Chance');
+ok(talonStages[3].maxHp > talonStages[2].maxHp, 'four Gravetalon pieces grant Life');
+ok(talonStages[3].dmgMax > talonStages[2].dmgMax, 'four Gravetalon pieces grant Damage');
+ok(talonStages[4].critMulti === talonStages[3].critMulti + 20, 'five Gravetalon pieces grant Critical Multiplier');
+ok(SETS.gravetalon.bonus[6].asPct === 10, 'the full Gravetalon set grants Attack Speed');
+const reaver = { base: 'hammer', appearance: GRAVETALON.hammer.appearance };
+ok(kindLabel(reaver) === 'Two-handed Axe', 'the Gravetalon Reaver is called an axe');
+ok(kindLabel({ base: 'hammer' }) === 'Two-handed Hammer', 'a plain hammer is still called a hammer');
 
 // trousers: the last slot added, for both classes
 for (const [cls, base] of [

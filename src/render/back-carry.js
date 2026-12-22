@@ -3,6 +3,7 @@
 // children of the chest bone, and only the tilt of his back is followed each frame. The archer's bow has its own
 // version in meshy-hero.js.
 import * as THREE from 'three';
+import { solveArm } from './arm-ik.js';
 
 const CALM_SECONDS = 5;
 const STOW_SECONDS = 1.3;
@@ -39,14 +40,11 @@ const handPosition = new THREE.Vector3();
 const handRotation = new THREE.Quaternion();
 const tipped = new THREE.Quaternion();
 const turn = new THREE.Quaternion();
-const parentRotation = new THREE.Quaternion();
-const boneRotation = new THREE.Quaternion();
 const itemScale = new THREE.Vector3();
 const shoulder = new THREE.Vector3();
 const elbow = new THREE.Vector3();
 const hand = new THREE.Vector3();
 const target = new THREE.Vector3();
-const newElbow = new THREE.Vector3();
 const along = new THREE.Vector3();
 const outward = new THREE.Vector3();
 const jointPosition = new THREE.Vector3();
@@ -248,34 +246,16 @@ function armOf(bone, side, outwardX, reachTo) {
   };
 }
 
-// Lifts the hand from where the clip holds it, round the side, to the spot behind the shoulder: the elbow is placed
-// from the two bones' lengths, then each bone is turned towards the next joint.
+// Lifts the hand from where the clip holds it, round the side, to the spot behind the shoulder.
 function reachBack(arm, backHolder) {
   arm.hand.updateWorldMatrix(true, false);
   backHolder.updateWorldMatrix(true, false);
   shoulder.setFromMatrixPosition(arm.upper.matrixWorld);
   elbow.setFromMatrixPosition(arm.fore.matrixWorld);
   hand.setFromMatrixPosition(arm.hand.matrixWorld);
-  const upperLength = shoulder.distanceTo(elbow);
-  const foreLength = elbow.distanceTo(hand);
-
   aimHand(arm, backHolder);
-  along.subVectors(target, shoulder);
-  const distance = THREE.MathUtils.clamp(
-    along.length(),
-    Math.abs(upperLength - foreLength) + 0.01,
-    upperLength + foreLength - 0.01,
-  );
-  along.normalize();
-  target.copy(shoulder).addScaledVector(along, distance);
-
   aimElbow(arm, backHolder);
-  const alongUpper = (upperLength ** 2 - foreLength ** 2 + distance ** 2) / (2 * distance);
-  const elbowHeight = Math.sqrt(Math.max(0, upperLength ** 2 - alongUpper ** 2));
-  newElbow.copy(shoulder).addScaledVector(along, alongUpper).addScaledVector(outward, elbowHeight);
-
-  turnBone(arm.upper, arm.fore, newElbow);
-  turnBone(arm.fore, arm.hand, target);
+  solveArm(arm, target, outward);
 }
 
 // Leaves the hand's place on its way in `target`.
@@ -289,22 +269,9 @@ function aimHand(arm, backHolder) {
 
 // Leaves the direction the elbow bends to in `outward`: the clip's own at first, up and out as the arm rises.
 function aimElbow(arm, backHolder) {
+  along.subVectors(target, shoulder).normalize();
   outward.subVectors(elbow, shoulder);
   outward.addScaledVector(along, -outward.dot(along)).normalize();
   from.copy(arm.elbowOut).transformDirection(backHolder.matrixWorld);
   outward.lerp(from, smoothstep(arm.reach, 0, 0.6));
-  outward.addScaledVector(along, -outward.dot(along)).normalize();
-}
-
-function turnBone(bone, nextBone, aim) {
-  bone.updateWorldMatrix(true, false);
-  nextBone.updateWorldMatrix(false, false);
-  from.setFromMatrixPosition(bone.matrixWorld);
-  to.subVectors(aim, from).normalize();
-  from.subVectors(jointPosition.setFromMatrixPosition(nextBone.matrixWorld), from).normalize();
-  turn.setFromUnitVectors(from, to);
-  bone.parent.getWorldQuaternion(parentRotation);
-  boneRotation.multiplyQuaternions(parentRotation, bone.quaternion);
-  bone.quaternion.copy(parentRotation.invert()).multiply(turn).multiply(boneRotation);
-  bone.updateWorldMatrix(false, true);
 }

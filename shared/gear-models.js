@@ -37,17 +37,17 @@ export const ARCHER_TIER_MODELS = {
 };
 
 export const WARRIOR_TIER_MODELS = {
-  helmet: { 5: 'thorn_helm' },
-  body: { 5: 'thorn_cuirass' },
-  gloves: { 5: 'thorn_gauntlets' },
-  boots: { 5: 'thorn_greaves' },
-  legs: { 5: 'thorn_belt' },
+  helmet: { 5: 'thorn_helm', 6: 'talon_helm' },
+  body: { 5: 'thorn_cuirass', 6: 'talon_cuirass' },
+  gloves: { 5: 'thorn_gauntlets', 6: 'talon_bracers' },
+  boots: { 5: 'thorn_greaves', 6: 'talon_boots' },
+  legs: { 5: 'thorn_belt', 6: 'talon_belt' },
 };
 
 export const MESHY_TIERS = {
   bow: ['bow_m0', 'bow_m1', 'bow_m2', 'bow_m3', 'bow_m4', 'runebound_bow', 'raven_bow', 'blackstorm_bow', 'shadowbow_bow'],
   sword1: [...Array(5).fill('sword1_m0'), 'thorn_sword'],
   sword2: Array(5).fill('sword2_m0'),
-  hammer: Array(5).fill('hammer_m0'),
+  hammer: [...Array(6).fill('hammer_m0'), 'talon_axe'],
   shield: [...Array(5).fill('shield_m0'), 'thorn_shield'],
 };

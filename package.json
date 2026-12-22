@@ -36,6 +36,7 @@
     "check:armoury": "node tools/check-armoury.mjs",
     "check:looks": "node tools/check-looks.mjs",
     "check:lock": "node tools/check-lock.mjs",
+    "check:hands": "node tools/check-hands.mjs",
     "check:leaderboard": "node tools/check-leaderboard.mjs",
     "quests:page": "node tools/quest-page.mjs",
     "quests:md": "node tools/quest-md.mjs",

@@ -38,6 +38,7 @@ import {
   canForge,
   canReroll,
   canSalvage,
+  isTwoHanded,
   canStash,
   canStone,
   forgeChance,
@@ -172,36 +173,8 @@ export class ItemsPart {
         });
         return;
       }
-      // two-handed weapons and shields exclude each other
-      if (
-        item.b.c === 'eq' &&
-        item.b.i === 'weapon' &&
-        (A.base === 'sword2' || A.base === 'hammer' || A.base === 'bow' || A.base === 'crossbow') &&
-        player.equip.offhand
-      ) {
-        if (!this.addToInv(player, player.equip.offhand)) return;
-        player.equip.offhand = null;
-      }
-      // a shield onto a two-handed weapon: the weapon goes to the bag, so a warrior can switch between a sword and
-      // shield and a two-hander either way round; only a full bag refuses (an archer's bow has no one-handed kin:
-      // refused as before)
-      if (
-        item.b.c === 'eq' &&
-        item.b.i === 'offhand' &&
-        player.equip.weapon &&
-        ['sword2', 'hammer', 'bow', 'crossbow'].includes(player.equip.weapon.base)
-      ) {
-        if (player.equip.weapon.base === 'bow' || player.equip.weapon.base === 'crossbow') {
-          this.events.push({ e: 'deny', id: player.id, msg: 'Needs a one-handed weapon' });
-          return;
-        }
-        if (!this.addToInv(player, player.equip.weapon)) {
-          this.events.push({ e: 'deny', id: player.id, msg: 'No room in the bag for your two-handed weapon' });
-          return;
-        }
-        player.equip.weapon = null;
-      }
-      set(item.a, B);
+      if (!this.makeRoomInHands(player, item, A, B)) return;
+      if (B || get(item.a) === A) set(item.a, B);
       set(item.b, A);
       this.recalc(player);
       touched(item.a, item.b);
@@ -766,6 +739,32 @@ export class ItemsPart {
       }
     }
     if (player.gems) delete player.gems[s];
+  }
+
+  // A two-handed weapon and a shield can't be worn together: the one worn goes to the bag as the other is put on. It
+  // takes the place in the bag that the new one leaves, else a free one. False when there is none. (`move`: from place
+  // `a`, holding itemA, to place `b`, holding itemB.)
+  makeRoomInHands(player, move, itemA, itemB) {
+    const isPuttingOn = move.b.c === 'eq';
+    const putOn = isPuttingOn ? itemA : itemB;
+    const slot = isPuttingOn ? move.b.i : move.a.i;
+    if (!putOn || (!isPuttingOn && move.a.c !== 'eq')) return true;
+
+    let otherSlot = null;
+    if (slot === 'weapon' && isTwoHanded(putOn)) otherSlot = 'offhand';
+    if (slot === 'offhand' && isTwoHanded(player.equip.weapon)) otherSlot = 'weapon';
+    const other = otherSlot && player.equip[otherSlot];
+    if (!other) return true;
+
+    const leavesPlaceInBag = isPuttingOn && move.a.c === 'inv' && !itemB;
+    if (leavesPlaceInBag) player.inv[move.a.i] = null;
+    if (!this.addToInv(player, other)) {
+      const what = otherSlot === 'offhand' ? 'shield' : 'two-handed weapon';
+      this.events.push({ e: 'deny', id: player.id, msg: `No room in the bag for your ${what}` });
+      return false;
+    }
+    player.equip[otherSlot] = null;
+    return true;
   }
 
   drink(player, base) {

@@ -16,7 +16,6 @@ import {
 } from '../../../shared/gems.js';
 import { isLocked } from '../../../shared/item-lock.js';
 import {
-  BASES,
   RARITY,
   SETS,
   STONES,
@@ -31,6 +30,7 @@ import {
   qualityTier,
   sellPrice,
   setCounts,
+  kindLabel,
 } from '../../../shared/items.js';
 import { ACTIVE, CLASSES, ELEMENTS, WAYS } from '../../../shared/skills.js';
 import { lockTipHtml } from '../item-lock.js';
@@ -103,7 +103,7 @@ function kindText(item) {
   if (isSocketItem(item)) return 'Gem socket · stacks';
   const skill = bookSkill(item);
   if (skill) return `Skill book · ${CLASSES[ACTIVE[skill].cls].name} · stacks up to ${BOOK_STACK}`;
-  return `${setOf(item) ? 'Set' : RARITY[item.rarity].name} ${BASES[item.base]?.label || ''}`;
+  return `${setOf(item) ? 'Set' : RARITY[item.rarity].name} ${kindLabel(item)}`;
 }
 
 function gemKindText(item) {

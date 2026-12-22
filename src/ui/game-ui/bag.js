@@ -1,6 +1,6 @@
 // The bag in the character window (Dark fantasy): what you carry in gold and materials, filters, search, sorting, and the
 // cells.
-import { BASES, MATS, itemQuality } from '../../../shared/items.js';
+import { MATS, itemQuality, kindLabel } from '../../../shared/items.js';
 import { INV_SIZE } from '../../../shared/sim.js';
 import { esc } from './dom.js';
 import { GLYPHS, glyph, icon } from './icons.js';
@@ -157,7 +157,7 @@ function passesFilter(item) {
 }
 
 function passesSearch(item) {
-  const names = [item.name, BASES[item.base]?.label || ''];
+  const names = [item.name, kindLabel(item)];
   return names.some(name => name.toLowerCase().includes(bagView.search));
 }
 

@@ -11,7 +11,7 @@ export const MODEL_BASES = ['sword1', 'sword2', 'hammer', 'bow', 'crossbow', 'sh
 export const MESHY_LOOK = {};
 export const ARMOUR_SLOTS = ['helmet', 'body', 'gloves', 'boots', 'legs'];
 // the bases a warrior's set uses: their set pictures are in icons/warrior
-const WARRIOR_SET_BASES = new Set([...ARMOUR_SLOTS, 'sword1', 'shield']);
+const WARRIOR_SET_BASES = new Set([...ARMOUR_SLOTS, 'sword1', 'hammer', 'shield']);
 export const ARCHER_SET = ['bow', 'helmet', 'body', 'gloves', 'boots', 'legs', 'amulet'];
 const VARIANT_BY_TIER = [0, 1, 1, 2, 2];
 export const tierOf = lvl => Math.min(4, Math.floor(((lvl || 1) - 1) / 4));

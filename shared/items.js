@@ -1,6 +1,16 @@
 // Items: bases, rarity, affixes, level requirements, prices, loot rolls.
 // Shared by server (authoritative generation) and client (tooltips, icons).
-import { RUNEBOUND, BLACKSTORM, CRIMSON_THORN, SHADOWBOW, WANDERER, lookOf, setLookTier } from './looks.js';
+import {
+  BLACKSTORM,
+  CRIMSON_THORN,
+  GRAVETALON,
+  RUNEBOUND,
+  SHADOWBOW,
+  WANDERER,
+  lookOf,
+  setLookKind,
+  setLookTier,
+} from './looks.js';
 import { isLocked } from './item-lock.js';
 import POOLS from './maps/affixes.json' with { type: 'json' };
 
@@ -554,6 +564,7 @@ const runeboundLevel = 15;
 const wandererEntries = Object.entries(WANDERER);
 const shadowbowEntries = Object.entries(SHADOWBOW);
 const blackstormEntries = Object.entries(BLACKSTORM);
+const talonEntries = Object.entries(GRAVETALON);
 const slotsOf = (entries, field) =>
   Object.fromEntries(entries.map(([base, piece]) => [BASES[base].slot, field(base, piece)]));
 
@@ -743,6 +754,31 @@ export const SETS = {
       7: '+4% Chance to Block',
     },
   },
+  // the warrior's Unique set, on the way to the Crimson Thorn: heavy plate that strikes like a bird of prey
+  gravetalon: {
+    name: 'The Gravetalon',
+    cls: 'warrior',
+    minLevel: 10,
+    chance: 0.15,
+    color: '#d9688a',
+    pieces: slotsOf(talonEntries, (base, piece) => piece.name),
+    base: slotsOf(talonEntries, base => base),
+    appearance: slotsOf(talonEntries, (base, piece) => piece.appearance),
+    bonus: {
+      2: { armorPct: 8 },
+      3: { crit: 4 },
+      4: { dmgPct: 8, lifePct: 5 },
+      5: { critMulti: 20 },
+      6: { asPct: 10 },
+    },
+    text: {
+      2: '+8% Armour',
+      3: '+4% Critical Chance',
+      4: '+8% Damage and +5% maximum Life',
+      5: '+20% Critical Multiplier',
+      6: '+10% Attack Speed',
+    },
+  },
   // a Rare set: a Rare of its base, found by an archer from level 6, is one of its pieces now and then
   wanderer: {
     name: 'The Raven Wanderer',
@@ -885,6 +921,9 @@ function rollSetPiece(fits) {
   }
   return null;
 }
+
+// the kind of item shown under its name: "Two-handed Hammer"
+export const kindLabel = item => setLookKind(item.base, item.appearance) || BASES[item.base]?.label || '';
 
 // how many pieces of each set someone wears: { hunter: 4 }
 export function setCounts(equip) {
@@ -1668,6 +1707,8 @@ export const buyPrice = item => {
     ? DEV_PRICE
     : Math.max(5, Math.round(item.value * GEAR_PRICE));
 };
+
+export const isTwoHanded = item => BASES[item?.base]?.hands === 2;
 
 export const canEquip = (item, cls, level) =>
   item && !isStack(item) && (item.cls === 'any' || item.cls === cls) && level >= item.lvl;

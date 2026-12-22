@@ -1151,6 +1151,15 @@ svg.pot-art {
 .eq.na {
   opacity: 0.45;
 }
+.eq.na .eqbg:has(img) {
+  opacity: 0.8;
+  filter: grayscale(1);
+}
+.eq.na .eqbg img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 .eq:hover {
   box-shadow: inset 0 0 0 1px #a88a52, inset 0 0 12px #000, 0 0 0 1px #6a5434;
 }
@@ -8755,6 +8764,8 @@ body.chat-only #chatlog > div:not(.chat) {
     linear-gradient(transparent 78%, #0d0a08 100%), url(/img/character-woodland.webp) center / 100% 103%;
 }
 .cw2-col {
+  position: relative;
+  z-index: 1; /* the slots stay in front of a weapon held out to the side */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -8830,9 +8841,9 @@ body.chat-only #chatlog > div:not(.chat) {
   position: absolute;
   inset: 0;
   margin: auto;
-  width: 44%;
+  width: 72%;
   height: 100%;
-  background: radial-gradient(ellipse 40% 4% at 50% 82%, #050403db, transparent);
+  background: radial-gradient(ellipse 24% 4% at 50% 82%, #050403db, transparent);
   box-shadow: none;
 }
 .cw2w .figure::before,

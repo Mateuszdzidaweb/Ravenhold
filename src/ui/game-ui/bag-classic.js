@@ -1,7 +1,7 @@
 // The character window in Classic and High fantasy: the equipment round the figure, the stats and the bag on one page.
 import { INV_SIZE } from '../../../shared/sim.js';
 import { CLASSES } from '../../../shared/skills.js';
-import { slotPicture } from './character-window.js';
+import { isTakenByWeapon, slotPicture } from './character-window.js';
 import { esc } from './dom.js';
 import { figureBox, updatePreview } from './figure.js';
 import { SLOT_LABEL, bindItemCell, cellHtml, cellPlace } from './item-cells.js';
@@ -36,9 +36,12 @@ export function renderInv() {
 
 function slotHtml(slot, me, isTall = false) {
   const item = me.equip[slot];
-  const isBarred = slot === 'offhand' && me.cls === 'archer';
-  const classes = `eq eq-${slot} ${isTall ? 'tall' : ''}${item ? ' full' : ''}${isBarred ? ' na' : ''}`;
-  const label = isBarred ? 'Warrior only' : SLOT_LABEL[slot];
+  const isWarriorOnly = slot === 'offhand' && me.cls === 'archer';
+  const isTaken = !isWarriorOnly && isTakenByWeapon(slot, me);
+  const classes = `eq eq-${slot} ${isTall ? 'tall' : ''}${item ? ' full' : ''}${isWarriorOnly || isTaken ? ' na' : ''}`;
+  let label = SLOT_LABEL[slot];
+  if (isWarriorOnly) label = 'Warrior only';
+  if (isTaken) label = 'Two-handed';
   return `<div class="${classes}" data-c="eq" data-i="${slot}"><i class="eqbg">${slotPicture(
     slot,
     me,

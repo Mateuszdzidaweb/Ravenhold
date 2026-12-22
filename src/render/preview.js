@@ -36,9 +36,9 @@ export function createPreview(width = 200, height = 300, opts = {}) {
   fill.position.set(-1.2, 0.4, 1.6);
   scene.add(fill);
   if (opts.stage === 'woodland') {
-    camera.fov = 26;
+    camera.fov = 27;
     camera.position.set(0, 1.55, 4.7);
-    camera.lookAt(0, 0.8, 0);
+    camera.lookAt(0, 0.83, 0); // his feet on the painted stone, room above for a horned helm
     camera.updateProjectionMatrix();
   } else {
     const plinth = new THREE.Mesh(

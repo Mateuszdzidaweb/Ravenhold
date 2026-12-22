@@ -4,7 +4,7 @@
 # The manifest's "split" says which part goes where. A part is named by a point inside its box; "cutBox" removes
 # what lies inside a box (a modelled bowstring). A piece may name its own "source". "dye" gives it one colour, "slim"
 # presses hanging strips and spikes flat, a part's "flatSole" takes the high heel off a boot,
-# "shade" darkens a piece.
+# "shade" darkens a piece, or lightens it (above 1).
 import json
 import math
 import os
@@ -239,11 +239,13 @@ def dye(image, colour, gain):
 
 
 def shade(image, amount):
-    # the same colours, darker: pale plates wash out in the game's sunlight
+    # the same colours, darker or lighter: pale plates wash out in the game's sunlight, black ones lose their detail
     pixels = np.empty(len(image.pixels), np.float32)
     image.pixels.foreach_get(pixels)
     pixels = pixels.reshape(-1, 4)
-    pixels[:, :3] *= amount
+    # a bright gem is lifted only as far as its strongest colour allows, so red stays red
+    strongest = np.maximum(pixels[:, :3].max(axis=1, keepdims=True), 1e-4)
+    pixels[:, :3] *= np.minimum(amount, np.maximum(1, 1 / strongest))
     image.pixels.foreach_set(pixels.ravel())
     image.update()
     image.pack()
