@@ -4,6 +4,7 @@ import { THEME } from '../../theme.js';
 import { chatUI } from '../../ui/chat.js';
 import { slotForKey } from '../../ui/key-bindings.js';
 import { closeDialog, dialogNpc } from '../../ui/npc-dialog.js';
+import { useTownPortalKey } from '../town-portals.js';
 import { useSlot } from './casting.js';
 import { isChatLineFocused, onChatLineKey } from './chat-line.js';
 import { groundUnderCursor } from './cursor.js';
@@ -22,7 +23,7 @@ const KEY_ACTIONS = {
   g: () => game.ui.toggle('social'),
   j: () => game.journal.toggle(),
   m: () => game.worldMap.toggle(),
-  t: () => game.townPortalKey(),
+  t: () => useTownPortalKey(),
   f: event => useWhatIsBesideYou(event),
   o: () => (IS_DARK ? game.ui.togglePvp() : game.togglePostEffects()),
   h: () => toggleHelp(),

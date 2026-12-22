@@ -29,63 +29,73 @@ import { ACTIVE } from '../shared/skills.js';
 import { ACT1, questState, npcQuests, questRewardItem } from '../shared/quests.js';
 import { WAYSTONES, litWays } from '../shared/waystones.js';
 import { createGameUI, icon } from './ui/game-ui.js';
-import { createPartyUI, createPlayerBar } from './ui/social.js';
 import { createWorldMap } from './ui/world-map.js';
 import { createQuestJournal } from './ui/quest-journal.js';
 import { initHelpLine } from './ui/help-line.js';
 import { allowPlaying, leaveGame, openStartScreen, showLoading } from './ui/start-screen.js';
 import { enteringWorld } from './ui/journey.js';
-import { enterGame, initEnterGame, rememberLevel } from './game/entry/enter-game.js';
-import { initFirstView, loadFirstGear, showWorldWhenReady } from './game/entry/first-view.js';
+import { enterGame, initEnterGame } from './game/entry/enter-game.js';
+import { initFirstView, showWorldWhenReady } from './game/entry/first-view.js';
 import { createEscMenu } from './ui/esc-menu.js';
 import { createKeySettings } from './ui/key-settings.js';
 import { uiHeight, uiWidth } from './ui/ui-scale.js';
 import { log, chatUI } from './ui/chat.js';
 import { preloadItemModels, preloadArmour, MODEL_BASES, cachedItemModels } from './render/item-models.js';
-import { initEvents, ELEMENT_COLORS, handleEvent } from './game/events.js';
+import { initEvents, ELEMENT_COLORS } from './game/events.js';
 import { createFrozenBlock, BLOCK_RADIUS } from './render/frozen-block.js';
 import { initSkillFx, playSkill } from './game/skill-fx.js';
 import { initMasteryFx } from './game/mastery-fx.js';
 import { BOW_T } from './render/bow-look.js';
 import { initCombatFeel, tickCombatFeel } from './game/combat-feel.js';
-import { initLoot, lootViews, lootMin, lootShown, chestViews, syncChests, syncLoot, clearChests } from './game/loot.js';
+import { initLoot, lootViews, lootMin, lootShown, chestViews } from './game/loot.js';
 import { createMinimap } from './ui/minimap.js';
-import { initPings, addPing, tickPings, pings } from './game/pings.js';
+import { initPings, tickPings, pings } from './game/pings.js';
 import { createLighting } from './game/lighting.js';
 import { grassPush } from './render/nature.js';
 import { createVoices } from './audio/voice.js';
 import { initFootsteps, updateFootsteps } from './game/footsteps.js';
 import { initSkillSounds, skillSound } from './game/skill-sounds.js';
 import { SHOT, dropIcicle, initCreatureMissiles, updateCreatureMissiles } from './game/creature-missiles.js';
-import {
-  gatherViews,
-  initGathering,
-  syncGather,
-  updateGathering,
-} from './game/gathering.js';
+import { gatherViews, initGathering, updateGathering } from './game/gathering.js';
 import { initTutorial, reportControlUsed } from './game/tutorial.js';
 import { initInput, updateCursor } from './game/input.js';
 import { getWantedZoom, setWantedZoom, updateCameraTurn } from './game/input/camera-control.js';
 import { pingSpot } from './game/input/map-ping.js';
-import { clearSelection, isSelected, setTarget, showSelection, targetView } from './game/input/selection.js';
+import { isSelected, setTarget, showSelection, targetView } from './game/input/selection.js';
 import { talkOnArrival } from './game/input/talk-on-arrival.js';
+import { initServerMessages } from './game/server/messages.js';
+import { onlineLabel } from './game/server/channels.js';
+import { getParty, getSocialState, updateSocialBars } from './game/server/social.js';
+import {
+  canReturnThroughPortal,
+  getLastFarEnd,
+  getOpenPortals,
+  initTownPortals,
+  useTownPortalKey,
+} from './game/town-portals.js';
 import { floatText, initFloatText, updateFloatText } from './ui/float-text.js';
 import { getTracked, initQuestTracker, npcName, renderQuestTracker, setTracked } from './ui/quest-tracker.js';
-import { closeDialog, dialogNpc, hasNews, initNpcDialog, refreshArmsDesk, showLore } from './ui/npc-dialog.js';
+import { closeDialog, dialogNpc, hasNews, initNpcDialog, showLore } from './ui/npc-dialog.js';
 
 const GRASS_OTHERS = [null, null]; // reused every frame
 
 // The game's shared state, for the parts of the client in their own files (split out of this file): they read and
 // change these through `game.<name>`. Getters, so they always see the current value.
 const game = {
+  get emitters() {
+    return emitters;
+  },
+  get makeView() {
+    return makeView;
+  },
+  get removeView() {
+    return removeView;
+  },
+  get syncWays() {
+    return syncWays;
+  },
   get npcs() {
     return npcs;
-  },
-  get onServerMsg() {
-    return onServerMsg;
-  },
-  get onSnap() {
-    return onSnap;
   },
   get camera() {
     return camera;
@@ -99,12 +109,6 @@ const game = {
   get journal() {
     return journal;
   },
-  get lastWhisper() {
-    return lastWhisper;
-  },
-  get playerBar() {
-    return playerBar;
-  },
   get setCamView() {
     return setCamView;
   },
@@ -113,9 +117,6 @@ const game = {
   },
   get togglePostEffects() {
     return togglePostEffects;
-  },
-  get townPortalKey() {
-    return townPortalKey;
   },
   get townPortals() {
     return townPortals;
@@ -127,7 +128,7 @@ const game = {
     return worldMap;
   },
   get party() {
-    return myParty;
+    return getParty();
   }, // (the minimap: party members in green)
   get pings() {
     return pings;
@@ -177,6 +178,9 @@ const game = {
   get dayAt() {
     return dayAt;
   },
+  set dayAt(v) {
+    dayAt = v;
+  },
   get dayHour() {
     return dayHour;
   },
@@ -186,8 +190,14 @@ const game = {
   get dayP() {
     return dayP;
   },
+  set dayP(v) {
+    dayP = v;
+  },
   get dgPhase() {
     return dgPhase;
+  },
+  set dgPhase(v) {
+    dgPhase = v;
   },
   get dname() {
     return dname;
@@ -241,10 +251,10 @@ const game = {
     return labels;
   },
   get lastTpFar() {
-    return lastTpFar;
+    return getLastFarEnd();
   },
   get lastTps() {
-    return lastTps;
+    return getOpenPortals();
   },
   get lerp() {
     return lerp;
@@ -263,6 +273,9 @@ const game = {
   },
   get me() {
     return me;
+  },
+  set me(v) {
+    me = v;
   },
   get meQ() {
     return meQ;
@@ -400,6 +413,7 @@ initQuestTracker(game);
 initNpcDialog(game);
 initEnterGame(game);
 initFirstView(game);
+initTownPortals(game);
 
 const $ = id => document.getElementById(id);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -848,11 +862,7 @@ for (const event of ['pointerdown', 'keydown']) {
 // town portals (shared/sim.js "Town portal"): drawn from the snapshot's list; T or the bar button opens one or takes
 // you back
 const townPortals = makeTownPortals(scene, shared.uTime);
-// your open portal ([owner, name, zone, x, z, home] of its town end, and its far end); seconds of cast left
-let myTp = null;
-let tpCasting = 0;
-let lastTpFar = null;
-let lastTps = [];
+let tpCasting = 0; // seconds of cast left
 const inTownWalls = () =>
   myZone === 'tavern' || myZone === 'home' || (myZone === 'town' && me && me.x < 34.5 && Math.abs(me.z) < 34.5);
 
@@ -871,21 +881,6 @@ const placeName = (x, z) => {
   }
   return best ? best.name : 'The Wilds';
 };
-
-function townPortalKey() {
-  if (!net || !me || me.hp <= 0) return;
-  // back through it
-  if (myTp && myZone === 'town' && inTownWalls()) {
-    net.send({ t: 'portal', id: 'tp-back' });
-    fx.clickAt(myTp.home[3], myTp.home[4], 0x6ab0ff);
-    return;
-  }
-  if (inTownWalls()) {
-    notice('You are already in town');
-    return;
-  }
-  net.send({ t: 'townportal' });
-}
 
 const post = makePost(renderer, scene, camera);
 post.setQuality(gfx);
@@ -1489,7 +1484,7 @@ function removeView(v) {
 // ------------------------------------------------------------------ game UI, loot, skills
 const ui = createGameUI({
   send: m => net?.send(m),
-  getSocial: () => ({ myCh, chList, chCap, party: myParty, myId, nearby: nearbyPlayers(), friends: myFriends }),
+  getSocial: getSocialState,
   getMe: () => {
     const d = ents.get(myId)?.d;
     return d ? { name: d.n, look: (FAN ? 'hero' : d.cls || 'warrior') + (d.lk || 0) } : null;
@@ -1514,6 +1509,8 @@ const handPos = v => {
   }
   return p;
 };
+
+const headPos = (v, h = 1.9) => new THREE.Vector3(v.x, h, v.z);
 
 function toast(text, ms = 2400) {
   const element = $('toast');
@@ -1545,7 +1542,7 @@ document.addEventListener('pointerout', event => {
 });
 
 // the quest journal (J); its button and tracker click are set up with the world map below
-ui.state.onTownPortal = () => townPortalKey();
+ui.state.onTownPortal = useTownPortalKey;
 // spoken NPC dialogue (Dark fantasy; src/audio/voice.js)
 const voice = DARK_UI ? createVoices({ snd }) : null;
 // creature names: Settings → Names (src/ui/game-ui/hud-settings.js); 'all' shows every creature near you
@@ -1624,281 +1621,7 @@ const journal = {
 
 // ------------------------------------------------------------------ network
 let net = null;
-let online = 0;
-let dgKey = 'null';
-
-function dropView(id, v) {
-  if (v.emb) {
-    emitters.splice(emitters.indexOf(v.emb), 1);
-    v.emb = null;
-  }
-  if (v.bemb) {
-    emitters.splice(emitters.indexOf(v.bemb), 1);
-    v.bemb = null;
-  }
-  removeView(v);
-  ents.delete(id);
-}
-
-// channels (server/channels.js): which one you're in, and every open one with how many are in it
-// (the players already in a channel you come into aren't each announced)
-let myCh = 0;
-let chList = [];
-let chCap = 32;
-let chSwitching = false;
-let quietArrivals = true;
-
-function onServerMsg(m) {
-  if (m.t === 'channel') {
-    // moved to another channel: the old world's creatures, players, loot and chests all go; the new one's come with the
-    // next update
-    chSwitching = true;
-    quietArrivals = true;
-    myCh = m.n;
-    loadScreen.show('channel', { title: `Channel ${m.n}`, town: inTownWalls() });
-    for (const [id, v] of ents) {
-      if (id !== myId) dropView(id, v);
-    }
-    syncLoot([]);
-    clearChests();
-    clearSelection();
-    log(`You are now in <b>channel ${m.n}</b>.`, 'sys');
-    dispatchEvent(new CustomEvent('rh-channels'));
-  } else if (m.t === 'chdeny') {
-    notice(m.msg);
-    snd.ui('deny');
-  }
-  // parties (server/parties.js): who's in yours, an invitation, a note, party chat
-  else if (m.t === 'party') {
-    myParty = m.p;
-    partyUI.update(myParty);
-    dispatchEvent(new CustomEvent('rh-channels'));
-  } else if (m.t === 'pinvite') {
-    partyUI.invite(m);
-    snd.ui('click', { gain: 0.6, rate: 1.2 });
-  } else if (m.t === 'pnote') {
-    log(esc(m.msg), 'sys party');
-    notice(m.msg);
-  } else if (m.t === 'friends') {
-    // server/friends.js
-    myFriends = m.list;
-    dispatchEvent(new CustomEvent('rh-channels'));
-  } else if (m.t === 'freq') {
-    partyUI.invite(m, 'friend');
-    snd.ui('click', { gain: 0.6, rate: 1.2 });
-  } else if (m.t === 'fnote') {
-    log(esc(m.msg), 'sys party');
-    notice(m.msg);
-  } else if (m.t === 'whisper') {
-    // a private message, to you ([From X]) or the copy of yours ([To X]); /r answers the last one to you
-    const inn = m.dir === 'in';
-    if (inn) {
-      lastWhisper = { id: m.id, name: m.name };
-      snd.ui('click', { gain: 0.5, rate: 1.9 });
-    }
-    log(`<b class="wh">[${inn ? 'From' : 'To'} ${esc(m.name)}]</b> ${esc(m.text)}`, 'chat whisper');
-  } else if (m.t === 'wnote') {
-    notice(m.msg);
-  } else if (m.t === 'ranks') {
-    ui.setRanking(m);
-  } else if (m.t === 'market') {
-    // the market board's view (server/market.js)
-    ui.setMarket(m);
-  } else if (m.t === 'mnote') {
-    notice(m.msg);
-    log(esc(m.msg), m.bad ? 'sys' : 'loot');
-    if (m.buy || m.sold) {
-      snd.ui('coins', { gain: 0.7, rate: m.sold ? 1.4 : 1.2 });
-    } else if (m.bad) snd.ui('deny', { gain: 0.6 });
-  } else if (m.t === 'ping') {
-    // a party member's ping (server/parties.js)
-    if (m.id !== myId) {
-      addPing(m.x, m.z, myZone, m.name, false);
-      snd.ui('click', { gain: 0.5, rate: 2.2 });
-    }
-  } else if (m.t === 'pchat') {
-    log(`<b class="${m.id === myId ? 'me' : ''}">[Party] ${esc(m.from)}:</b> ${esc(m.text)}`, 'chat pchat');
-    if (m.id !== myId) snd.ui('click', { gain: 0.35, rate: 1.6 });
-  }
-}
-
-// lastWhisper: who /r answers
-let myParty = null;
-let myFriends = null;
-let lastWhisper = null;
-// the party frames (top left) and an invitation's Accept / Decline (src/ui/social.js)
-const partyUI = createPartyUI({ send: m => net?.send(m), viewOf: id => ents.get(id), myId: () => myId });
-
-const playerBar = createPlayerBar({
-  send: m => net?.send(m),
-  message: t => chatUI.openTo(t),
-  viewOf: id => {
-    const entity = ents.get(id);
-    return entity && entity.zone === myZone ? entity : null;
-  },
-  getSocial: () => ({ party: myParty, myId, friends: myFriends }),
-});
-
-function onSnap(s) {
-  online = s.online;
-  if (s.ch) {
-    myCh = s.ch;
-    if (chSwitching) {
-      chSwitching = false;
-      loadScreen.hide();
-    }
-  }
-  if (s.chs) {
-    chList = s.chs;
-    chCap = s.cap || chCap;
-    dispatchEvent(new CustomEvent('rh-channels'));
-  }
-  const seen = new Set();
-  const now = performance.now();
-  for (let entity of s.ents) {
-    let v = ents.get(entity.id);
-    if (entity.k == null) {
-      // a creature we already have comes without its fixed details (server.js)
-      if (!v) continue;
-      // another player: a far dot, or near without its unchanged look and gear (server.js)
-      if (v.d.k === 'player') {
-        entity = entity.f
-          ? { ...v.d, x: entity.x, z: entity.z, zn: entity.zn, hp: entity.hp, f: 1, st: 'idle', tg: null }
-          : { ...pickKeys(v.d, PLAYER_GEAR), ...entity };
-      } else {
-        entity.k = v.d.k;
-        entity.n = v.d.n;
-        entity.zn = v.d.zn;
-      }
-    }
-    seen.add(entity.id);
-    if (!v) {
-      v = makeView(entity);
-      ents.set(entity.id, v);
-      if (entity.k === 'player' && myId && entity.id !== myId && !quietArrivals) {
-        log(`${esc(entity.n)} has arrived in Ravenhold.`, 'sys');
-      }
-    }
-    v.seenAt = now;
-    const jumped = v.zone !== entity.zn || Math.hypot(entity.x - v.x, entity.z - v.z) > 6;
-    v.d = entity;
-    v.tx = entity.x;
-    v.tz = entity.z;
-    v.trot = entity.r;
-    v.zone = entity.zn;
-    if (jumped) {
-      v.x = entity.x;
-      v.z = entity.z;
-      v.rot = entity.r;
-    }
-    v.c.setDead(entity.hp <= 0);
-    if (DARK && entity.k !== 'player' && entity.k !== 'escort') {
-      if (entity.hp > 0) v.deathAt = null;
-      else v.deathAt ??= performance.now();
-    }
-    if (entity.k === 'player' && v.c.setGear) {
-      v.c.setGear(entity.wp, entity.sh, entity.wq, entity.sq, entity.wl);
-      v.c.setArmour?.(entity.ar);
-      v.c.setGlints?.(entity.glints);
-      v.c.setStyle?.(entity.wp === 'sword2' || entity.wp === 'hammer' ? 'melee2' : 'melee1');
-    }
-    if (entity.id === myId) loadFirstGear(v);
-  }
-  // (a far player's dot comes 4 times a second: it's kept between them)
-  for (const [id, v] of ents) {
-    if (!seen.has(id) && !(v.d.f && now - (v.seenAt || 0) < 1500)) {
-      if (v.d.k === 'player') log(`${esc(v.d.n)} has left.`, 'sys');
-      dropView(id, v);
-    }
-  }
-  me = ents.get(myId)?.d || null;
-  // announced from the next update on (after the first one with you in it)
-  if (me) quietArrivals = false;
-  // the cave's objective changed
-  if (s.me && JSON.stringify(s.me.dg ?? null) !== dgKey) {
-    dgKey = JSON.stringify(s.me.dg ?? null);
-    if (s.me.dg?.dk === 'glacier' && world.glacierObj) {
-      world.glacierObj.set(s.me.dg, glacierFresh);
-      glacierFresh = false;
-    }
-    if (s.me.dg) dgPhase = s.me.dg.ph;
-    if (ui.state.me) ui.state.me.dg = s.me.dg;
-    setTimeout(renderQuestTracker, 0);
-  }
-  // (a save from an older tree; once a session)
-  if (s.me?.treeReset && !toast.treeNote) {
-    toast.treeNote = 1;
-    toast(
-      'The passive tree was rebuilt<br><small style="font-size:18px">every passive point is back: press P to spend them</small>',
-      6000,
-    );
-    log(
-      'The passive tree was rebuilt: <b class="gold">all your passive points are back</b> to spend on the new tree (P).',
-      'quest',
-    );
-  }
-  // "X would like to trade with you"
-  if (s.me?.treq) {
-    partyUI.invite(s.me.treq, 'trade');
-    snd.ui('click', { gain: 0.6, rate: 1.2 });
-  }
-  if (s.me) {
-    ui.update(s.me);
-    if (s.me.flags) syncWays(ui.state.me);
-    if (s.me.full && s.me.level) rememberLevel(s.me.level);
-  }
-  // after ui.update, so it reads the new quest state
-  if (s.me?.full) {
-    renderQuestTracker();
-    syncGather();
-    journal.render();
-    refreshArmsDesk();
-  }
-  syncLoot(s.loot || []);
-  if (s.chests) syncChests(s.chests);
-  if (s.dp != null) {
-    dayP = s.dp;
-    dayAt = performance.now();
-  }
-  // after a dungeon's boss: its gold way out
-  const wo = s.me?.dg?.ho;
-  townPortals.sync(wo ? [...(s.tps || []), [myId, 'The way out', myZone, wo[0], wo[1], 0, 1]] : s.tps, myZone, myId);
-  lastTps = s.tps || [];
-  {
-    const mine2 = (s.tps || []).filter(t => t[0] === myId);
-    myTp = mine2.length ? { home: mine2.find(t => t[5]), far: mine2.find(t => !t[5]) } : null;
-    if (myTp?.far) lastTpFar = myTp.far;
-  }
-  for (const e of s.ev) {
-    handleEvent(e);
-  }
-}
-
-const headPos = (v, h = 1.9) => new THREE.Vector3(v.x, h, v.z);
-
-// the players near you that aren't in your party (the Social window's Invite list), nearest first
-function nearbyPlayers() {
-  const entity = ents.get(myId);
-  const inParty = new Set((myParty?.members || []).map(x => x.id));
-  const out = [];
-  if (!entity) return out;
-  for (const v of ents.values()) {
-    if (v.d.k === 'player' && v.d.id !== myId && !inParty.has(v.d.id) && !v.d.f && v.zone === entity.zone) {
-      out.push({ id: v.d.id, n: v.d.n, lv: v.d.lv, cls: v.d.cls, d: Math.hypot(v.x - entity.x, v.z - entity.z) });
-    }
-  }
-  return out.sort((a, b) => a.d - b.d).slice(0, 8);
-}
-
-const PLAYER_GEAR = ['k', 'n', 'lk', 'cls', 'wp', 'sh', 'wq', 'wl', 'sq', 'ar', 'pvp', 'zn', 'mhp', 'lv', 'bf', 'dt'];
-
-const pickKeys = (o, ks) => {
-  const r = {};
-  for (const k of ks) {
-    r[k] = o[k];
-  }
-  return r;
-};
+initServerMessages(game); // what the server sends (src/game/server/)
 
 let shake = 0;
 let kick = 0;
@@ -2079,14 +1802,14 @@ const worldMap = createWorldMap({
   },
   questPlayer: () => meQ(),
   zoneTitle: z => THEME.zones?.[z] || ZONES[z].name,
-  portals: () => lastTps,
+  portals: getOpenPortals,
   onTravel: (x, z) => {
     if (!me || me.hp <= 0) return;
     net.send({ t: 'move', x, z });
     fx.clickAt(x, z, 0xffd27a);
   },
   onPing: pingSpot, // Alt-click on the map
-  party: () => new Set((myParty?.members || []).map(member => member.id).filter(Boolean)),
+  party: () => new Set((getParty()?.members || []).map(member => member.id).filter(Boolean)),
   pings: () => pings,
 });
 
@@ -2169,9 +1892,8 @@ function updateHud() {
   $('targetbox').innerHTML = t ? `${esc(dname(t.d))} · level ${t.d.lv}<br>${t.d.hp} / ${t.d.mhp}` : '';
   $('death').style.display = me.hp <= 0 ? 'flex' : 'none';
   $('deathT').textContent = Math.max(0, Math.ceil(me.dt));
-  $('online').textContent = myCh ? `channel ${myCh} · ${online}` : online;
-  partyUI.tick(); // the party frames' health bars
-  playerBar.tick(); // the clicked player's bar at the top (gone when they are)
+  $('online').textContent = onlineLabel();
+  updateSocialBars();
   tickPings(myZone); // map pings fading (nothing while there are none)
   // walked away from Hesper Vane: the board closes
   if (ui.state.mk && (!me || myZone !== 'market' || Math.hypot(me.x - 268, me.z + 2.75) > 5.5)) {
@@ -2452,7 +2174,7 @@ function frame(now = performance.now()) {
     snd.tick(dt);
   }
   updateFootsteps(ents.get(myId));
-  ui.setTownPortal({ casting: tpCasting > 0 ? 2.5 : 0, ret: !!myTp && inTownWalls() });
+  ui.setTownPortal({ casting: tpCasting > 0 ? 2.5 : 0, ret: canReturnThroughPortal() });
   camera.updateMatrixWorld();
   VIEW.setFromProjectionMatrix(VIEW_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const v of ents.values()) {

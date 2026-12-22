@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLACIER } from '../../../shared/dungeon.js';
 import { forgetQuestItemWalk, walkToQuestItem } from '../gathering.js';
+import { showPlayerBar } from '../server/social.js';
 import { reportControlUsed } from '../tutorial.js';
 import { castSlot } from './casting.js';
 import { groundUnderCursor, moveCursorTo, thingUnderCursor } from './cursor.js';
@@ -85,7 +86,7 @@ function attack(view) {
 
 // Their bar at the top: party, friend, trade (src/ui/social.js).
 function showPlayer(view) {
-  game.playerBar.show(view.d.id);
+  showPlayerBar(view.d.id);
   game.fx.clickAt(view.x, view.z, COLORS.player);
 }
 

@@ -4,6 +4,7 @@
 //   /r words        whoever last sent you a private message
 //   anything else   everyone, or the player whose Message button opened the line
 import { chatUI } from '../../ui/chat.js';
+import { getLastWhisperer } from '../server/social.js';
 
 const TO_PARTY = /^\/p(?:arty)?\s+(.+)/i;
 const TO_PLAYER = /^\/(?:w|whisper|msg|tell)\s+(.+)/i;
@@ -43,7 +44,8 @@ function sendTyped(text) {
 }
 
 function reply(text) {
-  if (game.lastWhisper) whisperTo(game.lastWhisper, text);
+  const lastWhisperer = getLastWhisperer();
+  if (lastWhisperer) whisperTo(lastWhisperer, text);
   else game.notice('Nobody has sent you a private message yet');
 }
 

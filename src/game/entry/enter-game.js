@@ -5,6 +5,8 @@ import { log } from '../../ui/chat.js';
 import { failEntry, startJourney } from '../../ui/journey.js';
 import { touchChar } from '../../ui/landing.js';
 import { noteCharacter } from '../../ui/start-screen.js';
+import { onServerMessage } from '../server/messages.js';
+import { onUpdate } from '../server/updates.js';
 import { removeTestVendors, runTestStart } from './test-start.js';
 
 const CONNECTION_LABELS = {
@@ -39,8 +41,8 @@ export function enterGame(choice) {
     char: choice.char || null,
     create: choice.create || null,
     onWelcome,
-    onSnap: game.onSnap,
-    onMsg: game.onServerMsg,
+    onSnap: onUpdate,
+    onMsg: onServerMessage,
     onMode: onConnectionChange,
   });
 }
