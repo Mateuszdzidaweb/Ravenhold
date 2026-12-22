@@ -8,9 +8,11 @@
 import { OVERLOAD, POTENCY } from '../../gems.js';
 import { RUNES, THORN } from '../../items.js';
 import { ACTIVE, MASTERY, TALENT } from '../../skills.js';
-import { ARROW_KINDS, MARK_ARC, spotOf } from '../common.js';
+import { ARROW_KINDS } from './skill-use.js';
+import { spotOf } from '../maths.js';
 import { statusesOf } from './statuses.js';
 
+const MARK_ARC = { chain: 30 }; // % of hits on an enemy with a Conductive Mark that arc
 const EMBERHEART = { every: 4, share: 0.6, radius: 2.5 };
 const SORROWMAKER = { share: 0.6, radius: 2.5 };
 const PRISM_HEAL = 0.02; // of the player's life

@@ -12,7 +12,8 @@
 //   on              it has started, and the clients know
 import { MIASMA, NO_GEMS, SINGULARITY } from '../../gems.js';
 import { ACTIVE, skillRadius } from '../../skills.js';
-import { dist, rankOf, spotOf } from '../common.js';
+import { rankOf } from './skill-use.js';
+import { dist, spotOf } from '../maths.js';
 import { canBePulled, pullTowards } from './pull.js';
 
 const GAS_BURST = 2; // times the owner's damage

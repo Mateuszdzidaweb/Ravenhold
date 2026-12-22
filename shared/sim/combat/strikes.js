@@ -6,7 +6,7 @@
 // once a cast.
 import { CHAIN, CHARGE, CHARGE_IMB, FUSE } from '../../gems.js';
 import { ACTIVE, QUAKE_ECHO } from '../../skills.js';
-import { spotOf } from '../common.js';
+import { spotOf } from '../maths.js';
 import { statusesOf } from './statuses.js';
 
 const LEAP_TIME = 0.08; // seconds between a Chain's leaps

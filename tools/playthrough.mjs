@@ -36,7 +36,7 @@ import {
 } from '../shared/items.js';
 import { WAYSTONES, WAY, litWays } from '../shared/waystones.js';
 import { GLACIER } from '../shared/glacier.js';
-import { xpNeed } from '../shared/sim/common.js';
+import { xpNeed } from '../shared/sim/character.js';
 import { CHEST_RULES } from '../shared/chests.js';
 import { genGem, genSocket } from '../shared/gems.js';
 

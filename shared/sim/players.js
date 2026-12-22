@@ -41,7 +41,13 @@ import {
 } from '../skills.js';
 import { BOOK_STACK } from '../books.js';
 import { ZONES } from '../world.js';
-import { BAR_KEYS, INV_SIZE, SAFE, SAVE_VERSION, TREE_VERSION, homeZone, rnd, xpNeed } from './common.js';
+import { BAR_KEYS, INV_SIZE, xpNeed } from './character.js';
+import { rnd } from './maths.js';
+import { homeZone, isSafeSpot } from './zones.js';
+
+const SAVE_VERSION = 1;
+// The passive tree's shape: a character saved with an older one gets the points back.
+export const TREE_VERSION = 4;
 
 // each class's starting body armour ('body' is the warrior's, 'a_body' the archer's leather)
 const STARTER_BODY = { warrior: 'body', archer: 'a_body' };
@@ -751,7 +757,7 @@ export class PlayersPart {
     const deny = msg => this.events.push({ e: 'deny', id: player.id, msg });
     const id = m.id;
     if (!player.passives.has(id) || id === 'root') return;
-    if (!SAFE(player.zone, player.x)) return deny('Passives can only be refunded in town');
+    if (!isSafeSpot(player.zone, player.x)) return deny('Passives can only be refunded in town');
     if (!canRefund(player.passives, id)) {
       return deny('Other passives you have hang on this one: refund those first');
     }
@@ -864,6 +870,6 @@ export class PlayersPart {
     if (target.kind !== 'player') return a.kind === 'player';
     // never your own party (shared/sim/party.js)
     if (this.sameParty(a, target)) return false;
-    return a.kind === 'player' && a.pvp && target.pvp && !SAFE(a.zone, a.x) && !SAFE(target.zone, target.x);
+    return a.kind === 'player' && a.pvp && target.pvp && !isSafeSpot(a.zone, a.x) && !isSafeSpot(target.zone, target.x);
   }
 }

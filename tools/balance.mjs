@@ -6,7 +6,7 @@
 import { Sim, TICK } from '../shared/sim.js';
 import { ACTIVE, PATHS, PATH_LEVELS, aimOf } from '../shared/skills.js';
 import { genItem } from '../shared/items.js';
-import { ENEMY_GROW } from '../shared/sim/common.js';
+import { ENEMY_GROW } from '../shared/sim/creature-growth.js';
 
 const SECONDS = 12;
 const RUNS = 6;

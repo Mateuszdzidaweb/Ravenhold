@@ -63,7 +63,8 @@ import {
 import { walkable } from '../path.js';
 import { canLock, isLocked, lockedMessage, setLocked } from '../item-lock.js';
 import { STASH, VENDORS } from '../world.js';
-import { INV_SIZE, rnd } from './common.js';
+import { INV_SIZE } from './character.js';
+import { rnd } from './maths.js';
 
 export class ItemsPart {
   // ------------------------------------------------------------ inventory / vendors

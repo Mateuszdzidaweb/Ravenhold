@@ -60,7 +60,7 @@ New zones follow the same pattern: a bounds rectangle, a navigation grid built f
 
 - **The Haldane farmhouse (9 Dec 2026; `ZONES.farm`, the `farm-in` / `farm-out` portals and `FARM_PROPS` in `shared/world.js`; `src/render/world/rooms/farmhouse-and-exchange.js`):** the door on the farmhouse's south side (74, 61) leads to a 10 × 8 m farm kitchen at x 242–252, built like your house's room: plank floor, framed walls, two daylit windows, a stone hearth with firewood and a hatchet, Poly Haven's painted table with three chairs, a worn bookshelf, barrels and grain sacks, a rug.
   - Lit exactly like your house (three point lights, the hearth's casting a shadow), so it reuses those lights' shaders; the rest are compiled in the background a few seconds after your house's (`warmFarm`, `src/main.js`).
-  - Shared, not private; safe from PvP (`SAFE`); a little hall echo and the hearth's crackle (`src/audio/sound.js`).
+  - Shared, not private; safe from PvP (`isSafeSpot`); a little hall echo and the hearth's crackle (`src/audio/sound.js`).
 
 ### 4.6b Townsfolk (14 Nov 2026; `src/render/townsfolk.js`)
 

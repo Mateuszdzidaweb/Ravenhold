@@ -1,7 +1,7 @@
 // Spending a skill point. Past the ranks points can buy, skills grow with books (readBook, items.js). Part of the Sim
 // (shared/sim.js copies these methods onto it, so `this` is the Sim).
 import { ACTIVE, POINT_RANKS, rankReq } from '../../skills.js';
-import { BAR_KEYS } from '../common.js';
+import { BAR_KEYS } from '../character.js';
 
 export class LearningPart {
   learn(player, id) {

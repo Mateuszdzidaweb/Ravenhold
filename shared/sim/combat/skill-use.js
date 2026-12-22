@@ -12,15 +12,24 @@
 //   isReturning           a Return gem: the arrow flies back
 //   event                 what the clients are told; the files behind fire.js add to it
 import { NO_GEMS } from '../../gems.js';
-import { ACTIVE, skillMult } from '../../skills.js';
-import { dist, rankOf } from '../common.js';
+import { ACTIVE, rankPower, skillMult } from '../../skills.js';
+import { dist } from '../maths.js';
 
 export const ARROW_SPEED = 32; // metres a second
 const BLOW_TIME = 0.25; // seconds until a blow without a windup of its own lands
+export const ARROW_KINDS = new Set(['single', 'fork', 'cone', 'pierce', 'multishot', 'barrage']);
 const ONE_ARROW_KINDS = new Set(['single', 'cone', 'pierce']);
 const SHAPED_KINDS = new Set(['single', 'cone']);
 const MANY_ARROW_KINDS = new Set(['multishot', 'barrage']);
 const LEAPING_KINDS = new Set(['leap', 'vault', 'charge']);
+
+// How strong a player's skill is: its rank, and gear's "+1 to Fire skills".
+export function rankOf(player, id) {
+  const learned = player.skills[id];
+  if (!learned) return 0;
+  const element = ACTIVE[id]?.el;
+  return rankPower(learned) + (element ? player.S?.elSkills?.[element] || 0 : 0);
+}
 
 // `options`: { free, from, mult, zid }, see fire.js.
 export function startUse(player, id, target, spot, options) {

@@ -5,7 +5,7 @@ import { CHARGE_W, COMET } from '../../gems.js';
 import { RUNES } from '../../items.js';
 import { walkable } from '../../path.js';
 import { STAMINA } from '../../skills.js';
-import { dist } from '../common.js';
+import { dist } from '../maths.js';
 import { angleTo, directionOf, directionTo, placeOnLine, spotAlong } from './lines.js';
 
 // Times in seconds.

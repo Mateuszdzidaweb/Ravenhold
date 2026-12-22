@@ -2,7 +2,7 @@
 // Fault Line, Molten Rift and Titan's Fall. `use`: see skill-use.js. Part of the Sim (shared/sim.js copies these
 // methods onto it, so `this` is the Sim).
 import { AFTERSHOCK, VORTEX } from '../../gems.js';
-import { dist } from '../common.js';
+import { dist } from '../maths.js';
 import { LINE_START } from './arrow-flight.js';
 import { canBePulled, pullTowards } from './pull.js';
 import { queueBlast, queueHit } from './skill-use.js';

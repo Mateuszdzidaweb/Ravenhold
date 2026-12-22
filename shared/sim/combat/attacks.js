@@ -1,6 +1,6 @@
 // What basic attacks and skills share: rolling the damage, attack speed, and the passive tree's extra arrows and blows.
 // Part of the Sim (shared/sim.js copies these methods onto it, so `this` is the Sim).
-import { dist, rnd } from '../common.js';
+import { dist, rnd } from '../maths.js';
 import { angleTo, directionOf, placeOnLine } from './lines.js';
 import { ARROW_SPEED } from './skill-use.js';
 

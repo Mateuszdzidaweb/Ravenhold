@@ -4,9 +4,10 @@ import { bookDrops } from '../../books.js';
 import { greyMul, isGear, rollLoot } from '../../items.js';
 import { addToRecord, recordKill } from '../../records.js';
 import { RIFT } from '../../rift.js';
-import { RESPAWN, rnd, spotOf } from '../common.js';
+import { rnd, spotOf } from '../maths.js';
 import { PARTY } from '../party.js';
 
+const RESPAWN_TIME = 300; // seconds until a slain creature is back, unless its kind has its own
 const PLAYER_DEATH_TIME = 4; // seconds before they stand up again
 // Where a kill's drops land: round the body, each a turn on from the last.
 const DROP_DISTANCE = 0.9;
@@ -46,7 +47,7 @@ export class KillsPart {
   }
 
   creatureDied({ target: dead, by, source }, statuses, wasChilled) {
-    dead.respawnT = dead.def.respawn || RESPAWN;
+    dead.respawnT = dead.def.respawn || RESPAWN_TIME;
     dead.aggro = null;
     if (dead.dg) this.dgKill(dead);
     // Whoever you escort fights for you.

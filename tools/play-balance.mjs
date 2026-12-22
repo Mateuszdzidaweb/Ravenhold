@@ -23,7 +23,8 @@ import { ACTIVE, PATHS, PATH_LEVELS, PASSIVES, canAllocate, aimOf, POINT_RANKS, 
 import { genItem, genPotion } from '../shared/items.js';
 import { GEM_FAMS, GEM_FAMS_LIVE, genGem } from '../shared/gems.js';
 import { DUNGEONS } from '../shared/dungeon.js';
-import { xpNeed, ENEMY_GROW, WILD_GROW, WILD_ELITE_GROW, BOSS_GROW, ENEMY_EASE } from '../shared/sim/common.js';
+import { xpNeed } from '../shared/sim/character.js';
+import { BOSS_GROW, ENEMY_EASE, ENEMY_GROW, WILD_ELITE_GROW, WILD_GROW } from '../shared/sim/creature-growth.js';
 
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 // opens from range and rolls back / walks up to them and stands
@@ -36,7 +37,7 @@ const RUNS = +arg('runs', 3);
 const ONLY = arg('only', 'packs,elite,cave').split(',');
 // trying other numbers without editing the game: --grow=hp,dmg (dungeon creatures), --wild=hp,dmg, --welite=hp,dmg
 // (open world),
-// --boss=hp,dmg, --ease=hp,dmg (shared/sim/common.js)
+// --boss=hp,dmg, --ease=hp,dmg (shared/sim/creature-growth.js)
 // --main=multi: the skill it fires between cooldowns (default: its level-2 one); --skill=multi.arrows=2 (as many as
 // wanted): try a
 // skill's numbers without editing shared/skills.js

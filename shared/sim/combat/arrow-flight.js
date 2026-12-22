@@ -1,7 +1,7 @@
 // How an arrow flies: through everyone on a line, back to where it came from, and as the Shape and Multiply gems have
 // it. `use`: see skill-use.js. Part of the Sim (shared/sim.js copies these methods onto it, so `this` is the Sim).
 import { PIERCE_W, RAIN, SALVO } from '../../gems.js';
-import { dist } from '../common.js';
+import { dist } from '../maths.js';
 import { angleTo, directionOf, directionTo, placeOnLine, spotAlong } from './lines.js';
 import { flightTime, queueBlast, queueHit } from './skill-use.js';
 

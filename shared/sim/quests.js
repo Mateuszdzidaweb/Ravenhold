@@ -15,7 +15,11 @@ import {
   stepOf,
 } from '../quests.js';
 import { isMonster } from '../records.js';
-import { ESCORT, dist, xpNeed } from './common.js';
+import { xpNeed } from './character.js';
+import { dist } from './maths.js';
+
+// The people you escort: how fast they walk, how far ahead of you they go before they wait, and their (weak) fighting.
+const ESCORT = { speed: 1.7, leash: 6, fightRange: 6, reach: 1.7, atkRate: 1.5, dmg: [2, 4], dmgLvl: 0.5 };
 
 // A kill step without `kinds` counts every monster.
 function countsAsKill(step, death) {

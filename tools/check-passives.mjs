@@ -5,7 +5,8 @@
 import { Sim, TICK } from '../shared/sim.js';
 import { PASSIVES, TREE_NODES, routeTo, canRefund, refundCost, ALL_REGIONS } from '../shared/passive-tree.js';
 import { STAMINA } from '../shared/skills.js';
-import { TREE_VERSION, PLAYER_CC } from '../shared/sim/common.js';
+import { PLAYER_CC } from '../shared/sim/combat/statuses.js';
+import { TREE_VERSION } from '../shared/sim/players.js';
 
 let bad = 0;
 

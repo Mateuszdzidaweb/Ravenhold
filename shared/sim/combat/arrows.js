@@ -4,7 +4,7 @@
 import { DUNGEONS } from '../../dungeon.js';
 import { CONCUSSION } from '../../gems.js';
 import { ACTIVE } from '../../skills.js';
-import { dist } from '../common.js';
+import { dist } from '../maths.js';
 import { LINE_START, LINE_SPEED } from './arrow-flight.js';
 import { angleTo, directionOf, placeOnLine, spotAlong } from './lines.js';
 import { ARROW_SPEED, flightTime, queueHit } from './skill-use.js';

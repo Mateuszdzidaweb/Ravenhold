@@ -35,7 +35,7 @@ import { ACTIVE, ATTR, ELEMENTS, WAYS } from '../../shared/skills.js';
 import { ENEMY } from '../../shared/sim.js';
 import { ENEMY_SPAWNS, REGIONS } from '../../shared/world.js';
 import { DUNGEONS } from '../../shared/dungeon.js';
-import { ENEMY_SKILL } from '../../shared/sim/common.js';
+import { ENEMY_SKILL } from '../../shared/bestiary.js';
 
 const $ = s => document.querySelector(s);
 const esc = s =>
@@ -841,7 +841,7 @@ sec(
 }
 
 // ---- 7b. the bestiary. Read from the creature list
-// (shared/sim/common.js) and the map's spawns (shared/maps/town.json, shared/maps/dungeons.json), so a creature moved
+// (shared/bestiary.js) and the map's spawns (shared/maps/town.json, shared/maps/dungeons.json), so a creature moved
 // in the map editor moves here too. Pictures: public/img/bestiary/<kind>.webp, each drawn by the game itself (its
 // model, tint and idle pose)
 {

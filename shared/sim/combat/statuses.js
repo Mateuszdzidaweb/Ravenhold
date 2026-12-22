@@ -11,8 +11,9 @@
 // The skills and gems that keep something else there (mark, hunt, pyre, fuse, widow) have it run out here too.
 import { SUNDER } from '../../gems.js';
 import { TALENT } from '../../skills.js';
-import { PLAYER_CC } from '../common.js';
 
+// A creature's freeze or stun on a player: how long at most, and how long until the next can catch them.
+export const PLAYER_CC = { stun: 1.2, frz: 1.5, immune: 3 };
 const PLAYER_SHARE = 0.5; // of a burn's or a poison's damage, on players
 const STRONGEST_CHILL = 0.6; // the most gear can make a chill slow
 const ELITE_FREEZE = 0.6; // seconds at most

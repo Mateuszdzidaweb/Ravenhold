@@ -6,7 +6,7 @@ export const RIFT = {
   respawn: [180, 300], // seconds before a broken one is replaced, somewhere else
   apart: 18, // metres from each other, from chests and from the dungeon doors
   dungeon: { cave: 1, glacier: 2 }, // stones in each run of a dungeon, in rooms other than the first and the boss's
-  // four waves, not three, and 14 creatures, not 8; the stone's own life 60% more (rift_stone in shared/sim/common.js)
+  // four waves, not three, and 14 creatures, not 8; the stone's own life 60% more (rift_stone in shared/bestiary.js)
   waves: [0.8, 0.6, 0.4, 0.2], // a wave each time its life falls below these
   // creatures in each wave: quick ones (life up to `light`); the last wave brings one big one with it
   waveSize: [3, 3, 4, 4],

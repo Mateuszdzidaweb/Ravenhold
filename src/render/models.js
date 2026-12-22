@@ -508,7 +508,7 @@ const STAND_INS = {
   captain: ['bandit', 1.12, 0x8a7a70],
   // (a bigger, browner goblin; the Grave Knight has its own body now)
   goblin_chief: ['goblin', 1.25, [0.78, 0.72, 0.62]],
-  // the main story's named elites (shared/sim/common.js): bigger, recoloured versions of their kin
+  // the main story's named elites (shared/bestiary.js): bigger, recoloured versions of their kin
   gristle: ['goblin', 1.45, [0.95, 0.66, 0.48]], // Gristle, the goblins' boss at Haldane Farm: big and rust-brown
   bellringer: ['skeleton_knight', 1.2, [0.72, 0.62, 0.5]], // the burned hamlet's Bell-ringer: sooty, scorched mail
   mire_mother: ['cultist', 1.22, [0.6, 0.95, 0.55]], // Mother Mire: a bigger cultist, green from the mire's fire

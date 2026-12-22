@@ -3,7 +3,7 @@
 import { SLOTS, isGear, itemName } from '../items.js';
 import { GLAMOURER_ID, lookProblem, lookTransferCost, takeLook } from '../looks.js';
 import { VENDORS } from '../world.js';
-import { INV_SIZE } from './common.js';
+import { INV_SIZE } from './character.js';
 
 const GLAMOURER_REACH = 4.5; // metres, as for the other vendors
 

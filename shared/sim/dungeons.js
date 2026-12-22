@@ -11,18 +11,13 @@ import { cellCenter, lineOfSight, toCell, walkable } from '../path.js';
 import { addToRecord } from '../records.js';
 import { RIFT } from '../rift.js';
 import { AGENT_RADIUS, CELL, DECOR, ENEMY_SPAWNS, PORTALS, ZONES } from '../world.js';
-import {
-  ARROW,
-  BOSS_LEG_CHANCE,
-  CANDLE,
-  COLOSSUS,
-  ENEMY,
-  FIRST_CLEAR_XP,
-  PILLAR_REGROW,
-  RIME,
-  dist,
-  rnd,
-} from './common.js';
+import { ENEMY } from '../bestiary.js';
+import { ARROW, CANDLE, COLOSSUS, PILLAR_REGROW, RIME } from './boss-rules.js';
+import { dist, rnd } from './maths.js';
+
+// How often a guardian and a boss drop their own Legendary (`boss` in LEGENDARIES).
+const BOSS_LEG_CHANCE = { mini: 0.1, boss: 0.15 };
+const FIRST_CLEAR_XP = 2100;
 
 export class DungeonsPart {
   // ------------------------------------------------------------ the dungeons (shared/dungeon.js, DUNGEONS)

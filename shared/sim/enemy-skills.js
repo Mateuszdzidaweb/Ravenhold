@@ -1,9 +1,10 @@
-// Creatures' own skills. Two or three per kind (one until), in ENEMY_SKILL (shared/sim/common.js): a red shape on the
+// Creatures' own skills. Two or three per kind, in ENEMY_SKILL (shared/bestiary.js): a red shape on the
 // ground first (the 'eskill' event, w seconds to get out or roll), then the blow and what it does to whoever it
 // catches. A player is never the target of two skills within eskT, so a pack can't chain them. Part of the Sim
 // (shared/sim.js): these methods are copied onto Sim.prototype, so `this` is the Sim.
 import { walkable } from '../path.js';
-import { ENEMY_SKILL, dist, rnd } from './common.js';
+import { ENEMY_SKILL } from '../bestiary.js';
+import { dist, rnd } from './maths.js';
 import { chooseSkill } from './enemy-tactics.js';
 
 const r2 = v => +v.toFixed(2);

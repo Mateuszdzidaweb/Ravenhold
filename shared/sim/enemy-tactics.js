@@ -1,6 +1,9 @@
 import { lineOfSight } from '../path.js';
-import { BOSS_AI, FIGHT, dist, rnd } from './common.js';
+import { BOSS_AI } from './boss-rules.js';
+import { dist, rnd } from './maths.js';
 
+// Once it is fighting someone, a creature chases faster and swings more often (`swing`: times the wait).
+export const FIGHT = { speed: 1.2, swing: 0.85 };
 const REPATH_SECONDS = 0.4;
 const MAX_LEAD = 1.1;
 const FLANK_DISTANCE = 8;

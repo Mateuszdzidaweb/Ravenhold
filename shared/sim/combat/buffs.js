@@ -1,6 +1,6 @@
 // Skills that strengthen the player for a while. `use`: see skill-use.js. Part of the Sim (shared/sim.js copies these
 // methods onto it, so `this` is the Sim).
-import { dist } from '../common.js';
+import { dist } from '../maths.js';
 
 export class BuffsPart {
   raiseBuff(use) {

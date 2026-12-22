@@ -5,7 +5,7 @@
 // While it is worked out, a blow is a `hit`:
 //   target, by        by: who dealt it, if anyone; isByPlayer: a player did
 //   source            a skill's id, 'atk' for a basic attack, 'chain' for a lightning chain, 'dot:<element>' for
-//                     burning and poison, or the effect that dealt it (NO_PROC in common.js)
+//                     burning and poison, or the effect that dealt it (NO_PROC)
 //   dot               burning's or poison's element, else null: it can't be dodged and ignores armour
 //   raw, amount       the damage before anything, and as it stands
 //   frost, fire       how much of a creature's blow on a player was either
@@ -13,8 +13,23 @@
 //   isCritical, isDeadly
 import { OURO } from '../../items.js';
 import { ACTIVE, armourDR } from '../../skills.js';
-import { COLOSSUS, MATRON_SHIELD, NO_PROC } from '../common.js';
+import { COLOSSUS, MATRON_SHIELD } from '../boss-rules.js';
 
+// What an effect dealt sets nothing else off, so that effects never chain: gear's Legendary effects, the passive tree's
+// shrapnel and thorns, and an Overload gem's discharge.
+const NO_PROC = new Set([
+  'chain',
+  'fireburst',
+  'thunder',
+  'shatter',
+  'crystal',
+  'hail',
+  'holy',
+  'oath',
+  'shrapnel',
+  'thorns',
+  'overload',
+]);
 const BRAZIER_REACH = 1.2; // metres from something burning
 const WIDOW_BONUS = 1.15;
 const HANGMAN_LIFE = 0.15; // of its life: Hangman's Mercy finishes it below that

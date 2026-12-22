@@ -4,9 +4,19 @@
 import { LOW_LIFE } from '../../gems.js';
 import { RUNES, THORN } from '../../items.js';
 import { ACTIVE, MASTERY, TALENT, WAYS } from '../../skills.js';
-import { SRC_EL, dist } from '../common.js';
+import { dist } from '../maths.js';
 import { setsOffEffects } from './damage.js';
 
+// The element of what gear's Legendary effects and an Overload gem deal.
+const EFFECT_ELEMENTS = {
+  chain: 'lightning',
+  fireburst: 'fire',
+  thunder: 'lightning',
+  shatter: 'frost',
+  crystal: 'frost',
+  hail: 'frost',
+  overload: 'lightning',
+};
 const MARK_BONUS = { creature: 1.25, player: 1.12 };
 const WOLFSBANE = { bonus: 1.4, kinds: /wolf|bear|hollow_king/ };
 const PILGRIM_BONUS = 1.5;
@@ -63,7 +73,7 @@ function canBeCulled({ target, amount, gems }) {
 
 function meetResistance(hit) {
   const { target, by, dot, source } = hit;
-  const skillElement = dot || ACTIVE[source]?.el || SRC_EL[source] || null;
+  const skillElement = dot || ACTIVE[source]?.el || EFFECT_ELEMENTS[source] || null;
   // The warrior's paths are no element.
   const way = WAYS[skillElement] ? skillElement : null;
   hit.element = way ? null : skillElement;

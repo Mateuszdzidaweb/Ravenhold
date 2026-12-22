@@ -1,10 +1,11 @@
-// npm run check:enemies — creatures' own skills (ENEMY_SKILL in shared/sim/common.js, shared/sim/enemy-skills.js),
+// npm run check:enemies — creatures' own skills (ENEMY_SKILL in shared/bestiary.js, shared/sim/enemy-skills.js),
 // headless, in an open clearing on the main map: each kind casts at a player, its red shape comes before the blow, a
 // player standing in it is hit and gets its status (stunned, frozen, chilled, burning, poisoned, knocked back), a
 // player who rolls out at the warning takes nothing; then the rules: a creature's stun and freeze are real but short
 // with immunity after, a stunned player can't roll or walk, and a player's own stun (PvP) still only chills.
 import { Sim, TICK } from '../shared/sim.js';
-import { ENEMY_SKILL, PLAYER_CC } from '../shared/sim/common.js';
+import { ENEMY_SKILL } from '../shared/bestiary.js';
+import { PLAYER_CC } from '../shared/sim/combat/statuses.js';
 import { chooseSkill, pursue } from '../shared/sim/enemy-tactics.js';
 import { createCombatMotion } from '../src/render/enemy-motion.js';
 import { impact, iceTargets, windUp } from '../shared/sim/boss-tactics.js';

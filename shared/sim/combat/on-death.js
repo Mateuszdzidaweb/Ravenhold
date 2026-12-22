@@ -2,7 +2,8 @@
 // (shared/sim.js copies these methods onto it, so `this` is the Sim).
 import { SHATTER, WILDFIRE } from '../../gems.js';
 import { ACTIVE, TALENT } from '../../skills.js';
-import { ARROW_KINDS, dist, spotOf } from '../common.js';
+import { ARROW_KINDS } from './skill-use.js';
+import { dist, spotOf } from '../maths.js';
 
 const PYRE_RADIUS = 3;
 const BLACK_TIDE = { share: 0.5, radius: 3.5, freeze: 1.2 };

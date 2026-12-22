@@ -13,7 +13,7 @@
 // - It ends if either cancels, leaves, dies, changes zone or walks off (TRADE_RULES.keep).
 // Potions (on your belt) and quest items can't be traded, as they can't go in the stash.
 import { canStash } from '../items.js';
-import { INV_SIZE } from './common.js';
+import { INV_SIZE } from './character.js';
 
 export const TRADE_RULES = { reach: 12, keep: 20, slots: 12, ask: 30, wait: 2, maxGold: 1e9 };
 

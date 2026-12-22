@@ -1,7 +1,7 @@
 // Handing arms over to the town's armoury (shared/armoury.js), and the pieces armed creatures drop for it.
 // Part of the Sim (shared/sim.js): these methods are copied onto Sim.prototype.
 import { armsToHand, armsTypeOf, carriedArms, countArms, isArmouryOpen, restoreArms } from '../armoury.js';
-import { INV_SIZE } from './common.js';
+import { INV_SIZE } from './character.js';
 
 export class ArmouryPart {
   // `uids` comes from the client: the pieces the player chose. Only what is in the bag and still missing is taken.

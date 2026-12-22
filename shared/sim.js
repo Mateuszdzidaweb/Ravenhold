@@ -1,13 +1,13 @@
 // Authoritative game simulation. Runs on the Node server (multiplayer) or in the
 // browser as an offline fallback — the client never decides outcomes itself.
-// Split so that separate pieces of work touch separate files. This file keeps the core: setting up, input
-// from a client (handle), walking, the tick, snapshots. The rest is in shared/sim/: common.js (constants: ENEMY, boss
-// tunings...), creatures.js (chests, creatures, test commands, town portal), dungeons.js, players.js (joining, saving,
-// stash), items.js (bag, vendors, forge, stones, potions), combat/ (everything that happens in a fight, from using a
-// skill to the loot) and quests.js. Their methods are copied onto Sim.prototype below, so `this.damage(...)` and the
-// rest work everywhere as before.
+//
+// This file keeps the core: setting up, input from a client (handle), walking, the tick and the snapshots. The rest is
+// in shared/sim/: creatures.js (chests, creatures, test commands, town portal), dungeons.js, players.js (joining,
+// saving, stash), items.js (bag, vendors, forge, stones, potions), combat/ (everything that happens in a fight, from
+// using a skill to the loot), quests.js and more. Their methods are copied onto Sim.prototype below, so
+// `this.damage(...)` and the rest work everywhere.
 import { CHEST_RULES } from './chests.js';
-import { fightInReach, pursue } from './sim/enemy-tactics.js';
+import { FIGHT, fightInReach, pursue } from './sim/enemy-tactics.js';
 import { weaponLook } from './looks.js';
 import { LooksPart } from './sim/looks.js';
 import { DUNGEONS, baseZone, dungeonOf } from './dungeon.js';
@@ -29,23 +29,12 @@ import {
   skillMult,
 } from './skills.js';
 import { CHEST_SPOTS, ENEMY_SPAWNS, PORTALS, ZONES, buildGrid } from './world.js';
-import {
-  ARMOUR_SLOTS,
-  BAR_KEYS,
-  BOSS_AI,
-  CHAT,
-  ENEMY_SKILL,
-  FIGHT,
-  GOLD_REACH,
-  SAFE,
-  SCALE_NEAR,
-  TICK,
-  ZONE_I,
-  dist,
-  homeZone,
-  rnd,
-  xpNeed,
-} from './sim/common.js';
+import { ENEMY_SKILL } from './bestiary.js';
+import { ARMOUR_SLOTS } from './item-icons.js';
+import { BOSS_AI } from './sim/boss-rules.js';
+import { BAR_KEYS, xpNeed } from './sim/character.js';
+import { dist, rnd } from './sim/maths.js';
+import { homeZone, isSafeSpot } from './sim/zones.js';
 import { CreaturesPart } from './sim/creatures.js';
 import { DungeonsPart } from './sim/dungeons.js';
 import { PlayersPart } from './sim/players.js';
@@ -80,7 +69,17 @@ import { EnemySkillsPart } from './sim/enemy-skills.js';
 import { PartyPart } from './sim/party.js';
 import { TradePart } from './sim/trade.js';
 
-export { TICK, INV_SIZE, SAVE_VERSION, BAR_KEYS, SKILLS, ENEMY, CHAT } from './sim/common.js';
+// The clients and the server take these from here.
+export { ENEMY } from './bestiary.js';
+export { BAR_KEYS, INV_SIZE } from './sim/character.js';
+
+export const TICK = 1 / 20; // seconds
+// The longest message, and how many a player may send in so many seconds.
+export const CHAT = { len: 160, max: 5, per: 8 };
+
+const GOLD_REACH = 1.6; // metres: how close you walk to a pile of gold to pick it up
+const STONE_LEVEL_REACH = 22; // metres: a wild Rift Stone takes the level of the nearest player within it
+const ZONE_NUMBERS = Object.fromEntries(Object.keys(ZONES).map((zone, index) => [zone, index]));
 
 export class Sim {
   constructor() {
@@ -303,7 +302,7 @@ export class Sim {
       const deny = msg => this.events.push({ e: 'deny', id, msg });
       // (the warrior's tree too, since with three ways, changing your mind matters)
       if (!hasTreePicks(entity)) return deny('Nothing to reset');
-      if (!SAFE(entity.zone, entity.x)) return deny('The skill tree can only be reset in town');
+      if (!isSafeSpot(entity.zone, entity.x)) return deny('The skill tree can only be reset in town');
       const cost = respecCost(entity);
       if (entity.gold < cost) return deny(`Resetting costs ${cost} gold`);
       const pts0 = entity.skillPts;
@@ -1107,7 +1106,7 @@ export class Sim {
         // a wild Rift Stone, untouched, keeps to the level of the nearest player (as the wild creatures do)
         creature.scaleT = 1;
         let near = null;
-        let nd = SCALE_NEAR;
+        let nd = STONE_LEVEL_REACH;
         for (const target of this.targets) {
           if (target.zone === creature.zone) {
             const distance = dist(target, creature);
@@ -1276,7 +1275,7 @@ export class Sim {
       if (entity.hp > 0 && !entity.roll && !entity.leap) arr.push(entity);
     }
     const key = (e, dx, dz) =>
-      (ZONE_I[e.zone] ?? 9) * 4e6 + (Math.floor(e.x / C) + dx + 1000) * 2000 + (Math.floor(e.z / C) + dz + 1000);
+      (ZONE_NUMBERS[e.zone] ?? 9) * 4e6 + (Math.floor(e.x / C) + dx + 1000) * 2000 + (Math.floor(e.z / C) + dz + 1000);
     for (let index = 0; index < arr.length; index++) {
       const e = arr[index];
       const k = key(e, 0, 0);

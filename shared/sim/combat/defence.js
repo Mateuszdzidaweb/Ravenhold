@@ -3,9 +3,11 @@
 // Sim).
 import { RUNES, THORN } from '../../items.js';
 import { armourDR } from '../../skills.js';
-import { ELEM_K, spotOf } from '../common.js';
+import { spotOf } from '../maths.js';
 import { heal } from './damage.js';
 
+// What an archer in rare gear of its level stops of a blow.
+const TYPICAL_ARMOUR = 0.32;
 const SAINTS_RUIN = { cooldown: 1, radius: 3 };
 const SHROUD_SHARE = 0.5; // of the damage, under Nightfall's shroud
 const NIGHTFALL = { below: 0.3, duration: 3, cooldown: 20 };
@@ -49,15 +51,15 @@ export class DefencePart {
     }
   }
 
-  // Armour takes from a blow, and each resistance from the part of it that is frost or fire. ELEM_K makes up for the
-  // part armour doesn't meet.
+  // Armour takes from a blow, and each resistance from the part of it that is frost or fire. getElementScale makes up
+  // for the part armour doesn't meet.
   meetPlayerArmour(hit) {
     const { target: player, by, amount } = hit;
     const isFromCreature = by && by.kind !== 'player';
     const frostShare = (isFromCreature && by.def?.frost) || 0;
     const fireShare = (isFromCreature && by.def?.fire) || 0;
     const elementShare = frostShare + fireShare;
-    const scale = elementShare ? ELEM_K(elementShare) : 1;
+    const scale = elementShare ? getElementScale(elementShare) : 1;
     const plain = amount * scale * (1 - elementShare) * (1 - armourDR(player.S.armor, by?.level || 1));
     hit.frost = amount * scale * frostShare * (1 - (player.S.res?.frost || 0) / 100);
     hit.fire = amount * scale * fireShare * (1 - (player.S.res?.fire || 0) / 100);
@@ -144,3 +146,7 @@ function recoverStamina(player, time) {
   player.st = Math.min(player.maxSt, player.st + RUNES.stamina);
   player.runeStaminaAt = time + RUNES.staminaCooldown;
 }
+
+// A blow that is part frost or fire is made stronger, because armour doesn't stop that part. Someone with typical
+// armour and no resistance then takes as much from it as from any other blow.
+const getElementScale = share => 1 / (1 - share + share / (1 - TYPICAL_ARMOUR));

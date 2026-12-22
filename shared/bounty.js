@@ -5,7 +5,7 @@
 // your class's gear for a hunt. Shared by the server (shared/sim/bounty.js rolls, tracks and pays) and the client (the
 // board window, the tracker and the map markers).
 import { DAY, ENEMY_SPAWNS, VENDORS, regionAt, regionsOf } from './world.js';
-import { ENEMY } from './sim/common.js';
+import { ENEMY } from './bestiary.js';
 import { seedOf } from './items.js';
 import { questGold as G, questXp as X } from './quest-pay.js';
 

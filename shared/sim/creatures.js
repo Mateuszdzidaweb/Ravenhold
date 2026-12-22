@@ -7,30 +7,26 @@ import { ACTIVE, P_RANK } from '../skills.js';
 import { bookDrops, genBook } from '../books.js';
 import { CHEST_RULES, chestLoot } from '../chests.js';
 import { BOUNTY } from '../bounty.js';
-import { CAVE, DUNGEONS, dungeonOf } from '../dungeon.js';
+import { CAVE, DUNGEONS, baseZone, dungeonOf } from '../dungeon.js';
 import { STONES, STONE_STACK, genItem, genStone, greyMul } from '../items.js';
 import { cellCenter, nearestFree, toCell, walkable } from '../path.js';
 import { ACT1, QUESTS } from '../quests.js';
 import { addToRecord } from '../records.js';
 import { DAY, ZONES, regionAt } from '../world.js';
-import {
-  BOSS_GROW,
-  COLOSSUS,
-  ENEMY,
-  ENEMY_EASE,
-  ENEMY_GROW,
-  ENEMY_HP,
-  WILD_ELITE_GROW,
-  WILD_GROW,
-  KILL_XP,
-  gearMul,
-  lateMul,
-  DUNGEON_XP,
-  SCALE_NEAR,
-  TP,
-  inTownWalls,
-  rnd,
-} from './common.js';
+import { ENEMY } from '../bestiary.js';
+import { COLOSSUS } from './boss-rules.js';
+import { growCreature } from './creature-growth.js';
+import { rnd } from './maths.js';
+
+// The town portal: seconds to cast it and seconds it stays open, and how far from the town's middle its end stands.
+const TP = { cast: 2.5, life: 900, ring: 3.2 };
+
+const TOWN_WALL = 34.5; // metres from the middle
+
+function isInTownWalls({ zone, x, z }) {
+  if (zone === 'tavern' || zone === 'market' || baseZone(zone) === 'home') return true;
+  return zone === 'town' && x < TOWN_WALL && Math.abs(z) < TOWN_WALL;
+}
 
 export class CreaturesPart {
   // ------------------------------------------------------------ treasure chests
@@ -227,43 +223,20 @@ export class CreaturesPart {
     if (e.huntName) e.name = e.huntName;
   }
 
-  // a creature's level and everything that follows from it; its life keeps the same share of the new maximum
-  setLevel(creature, lvl) {
-    // (hunt: a bounty's named creature)
-    const d = creature.def;
-    let G;
-    if (d.boss || d.mini) {
-      G = BOSS_GROW;
-    } else if (creature.dg) {
-      G = ENEMY_GROW;
-    } else if (d.elite) {
-      G = WILD_ELITE_GROW;
-    } else {
-      G = WILD_GROW;
-    }
-    const m =
-      (1 + G.hp * (lvl - 1) + (G.hp2 || 0) * (lvl - 1) ** 2) *
-      ENEMY_HP *
-      (d.still ? 1 : ENEMY_EASE.hp * gearMul(lvl)) *
-      lateMul(lvl);
-    /* (gearMul: fighters only, not Rift Stones or pillars) */ const maxHp = Math.round(
-      d.hp * m * (creature.hunt ? BOUNTY.hunt.hp : 1),
-    );
-    const frac = creature.maxHp ? creature.hp / creature.maxHp : 1;
-    Object.assign(creature, {
-      level: lvl,
-      maxHp,
-      hp: frac <= 0 ? creature.hp : Math.max(1, Math.round(maxHp * frac)),
-      armor: ENEMY_GROW.armor * lvl,
-      dmgMul:
-        (1 + G.dmg * (lvl - 1)) * ENEMY_EASE.dmg * lateMul(lvl) * gearMul(lvl) * (creature.hunt ? BOUNTY.hunt.dmg : 1),
-      xp: Math.round(d.xp * (1 + 0.25 * (lvl - 1)) * KILL_XP * (creature.dg ? DUNGEON_XP : 1)),
-    }); // (a quarter in a dungeon copy: DUNGEON_XP)
+  // A creature's level and everything that follows from it. Its life keeps the same share of the new maximum.
+  setLevel(creature, level) {
+    const grown = growCreature(creature.def, level, {
+      isInDungeon: !!creature.dg,
+      hunt: creature.hunt ? BOUNTY.hunt : undefined,
+    });
+    const share = creature.maxHp ? creature.hp / creature.maxHp : 1;
+    const hp = share <= 0 ? creature.hp : Math.max(1, Math.round(grown.maxHp * share));
+    Object.assign(creature, { level, ...grown, hp });
   }
 
   // Fixed zone levels: the creatures of the wilds keep the levels of their spawn spots (1 near the gate up to 15 far
   // out, `lvl` in shared/maps/town.json), so a party of a level 10 and a level 20 fights the same creature, whoever
-  // hits first. Only a wild Rift Stone still takes the level of the nearest player within SCALE_NEAR m (and of whoever
+  // hits first. Only a wild Rift Stone still takes the level of the nearest player (shared/sim.js, and of whoever
   // starts on it), its waves with it. Dungeon copies have their own level (the party's highest: dungeons.js).
   // Experience follows the gap between a creature and you (xpFor, shared/sim/party.js). Before, every wild creature
   // scaled like the stones do.
@@ -554,7 +527,7 @@ export class CreaturesPart {
   // ------------------------------------------------------------ town portal (TP above)
   startTownPortal(player) {
     if (player.hp <= 0 || player.tpCast > 0) return;
-    if (inTownWalls(player)) {
+    if (isInTownWalls(player)) {
       return this.events.push({ e: 'deny', id: player.id, msg: 'You are already in town' });
     }
     Object.assign(player, {

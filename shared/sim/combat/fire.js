@@ -2,7 +2,7 @@
 // see skill-use.js. Part of the Sim (shared/sim.js copies these methods onto it, so `this` is the Sim).
 import { OURO } from '../../items.js';
 import { rankTier } from '../../skills.js';
-import { spotOf } from '../common.js';
+import { spotOf } from '../maths.js';
 import { startUse } from './skill-use.js';
 
 const SHORTEST_COOLDOWN = 0.25; // seconds, for a skill that has none

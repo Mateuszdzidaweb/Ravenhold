@@ -2,7 +2,7 @@
 // the Sim (shared/sim.js copies these methods onto it, so `this` is the Sim).
 import { SNARE, TETHER } from '../../gems.js';
 import { TALENT } from '../../skills.js';
-import { dist, spotOf } from '../common.js';
+import { dist, spotOf } from '../maths.js';
 import { canBePulled, pullTowards } from './pull.js';
 import { nearestTo } from './targets.js';
 

@@ -1,6 +1,6 @@
 // Who a player can hit, near a spot. Part of the Sim (shared/sim.js copies these methods onto it, so `this` is the
 // Sim). `canHurt` (players.js) decides who counts.
-import { dist } from '../common.js';
+import { dist } from '../maths.js';
 
 const ARC_HALF_ANGLE = 1.2; // radians to either side of where the blow faces
 const ARC_CLOSE = 1; // metres; anyone this near is hit whichever way it faces
