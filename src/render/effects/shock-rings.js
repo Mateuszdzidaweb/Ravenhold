@@ -1,10 +1,11 @@
-// Rings of light running over the ground: a shockwave going out, and a pull closing in.
+// Rings of light running over the ground: a shockwave going out, light alone, and a pull closing in.
 import * as THREE from 'three';
 import { randomBetween } from '../random.js';
 import { setFlash } from './flash.js';
 
 const FULL_TURN = 6.28; // radians
 const SHOCK_TIME = 0.45; // seconds
+const THIN_RING = new THREE.RingGeometry(0.86, 1, 56).rotateX(-Math.PI / 2);
 
 export function addShockRing(fx, { x, z }, { radius, color }) {
   const ring = addRing(fx, { x, z, color, opacity: 0.9 });
@@ -19,6 +20,31 @@ export function addShockRing(fx, { x, z }, { radius, color }) {
   });
   for (let count = 0; count < 40; count++) addDust(fx, x, z);
   setFlash(fx, { x, y: 1, z }, color, 25);
+}
+
+// A thin ring racing out, without a shockwave's dust and flash.
+export function addLightRing(fx, { x, z }, { radius, color, duration }) {
+  const material = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(color).multiplyScalar(1.3),
+    transparent: true,
+    opacity: 0.85,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const ring = new THREE.Mesh(THIN_RING, material);
+  ring.userData.sharedGeo = true;
+  ring.position.set(x, 0.06, z);
+  fx.scene.add(ring);
+  fx.transients.push({
+    obj: ring,
+    t: 0,
+    dur: duration,
+    onUpdate: progress => {
+      ring.scale.setScalar(0.3 + progress * radius);
+      material.opacity = 0.85 * (1 - progress);
+    },
+  });
 }
 
 // From `radius` in to the centre (a Vortex gem's pull).
