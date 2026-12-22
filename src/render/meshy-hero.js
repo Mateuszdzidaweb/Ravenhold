@@ -8,14 +8,14 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { createCapeMotion } from './sentinel-cape.js';
 import { createForgeGlints } from './forge-glints.js';
 import { MODELS, gltfLoader } from './models.js';
-import { addRim } from './hero.js';
+import { addRim } from './hero/rim-light.js';
 import { dressBow, BOW_T } from './bow-look.js';
 import { ARCHER_TIER_MODELS } from '../../shared/gear-models.js';
 import { itemModel, variantOfCode, tierOfCode, hasModel, onItemModel } from './item-models.js';
 import { makeArmour } from './armour.js';
 import { fitArmourJoints } from './meshy-armour.js';
 import { attachArmourDetails, removeArmour } from './armour-details.js';
-import { LOOKS } from './characters.js';
+import { LOOKS } from './looks.js';
 
 const PI = Math.PI;
 export const MESHY_HEROES = { archer: 'player_archer' };

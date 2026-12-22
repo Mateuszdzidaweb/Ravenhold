@@ -171,7 +171,7 @@ Late-medieval to early-modern harbour town, worn and lived-in (`src/render/world
 
 ### 2.8 Characters
 - Target height 1.8 m. Every humanoid has the same joint hierarchy (hips, torso, neck and head, shoulder → elbow → hand, hip → knee → ankle), so animations and armour work on all of them.
-- **Dark fantasy figure** (`src/render/hero.js`, used for the player, other players and townsfolk):
+- **Dark fantasy figure** (`src/render/hero.js` and its parts in `src/render/hero/`, used for the player, other players and townsfolk):
   - **Body:** limbs and torso are turned profiles with real muscle shape (calf, thigh, forearm, chest), not capsules. Broad trapezius slope, deltoids, flattened chest, pelvis.
   - **Face:** brow, eyes, nose, ears, mouth, a cropped hairline, and an optional trimmed beard.
   - **Hands and feet:** hands with curled fingers and a thumb; tall boots with a turned cuff, sole and heel.
@@ -180,7 +180,7 @@ Late-medieval to early-modern harbour town, worn and lived-in (`src/render/world
   - **Materials:** cloth weave and leather grain detail normal maps. A cool rim light on every character material keeps silhouettes readable on dark cobbles, and a soft contact shadow sits under the feet.
   - **Weapons:** tapered blades with a fuller, cross-guard and pommel; a flanged war hammer; a recurve bow on a curve; a crossbow with a steel prod; and a painted heater shield with a boss.
   - **Draw calls:** static parts of each joint are merged into one mesh per material.
-- **Animation** (keyframed poses blended over a procedural base, all in `hero.js`):
+- **Animation** (keyframed poses blended over a procedural base, in `src/render/hero/`):
   - **Locomotion:** stride-matched walk and run, so feet don't slide. Pelvis bob, sway and yaw, counter-rotating chest, forward lean when running, arm swing with elbow bend, ankles that keep the feet flat, and a lean into turns.
   - **Idle:** breathing, a slow weight shift and looking around. After any fight action the character drops into a **combat stance** for 4 s: knees bent, weapon up, shield forward.
   - **Attacks alternate by weapon:** one-handed diagonal slash and backhand; two-handed overhead chop and horizontal sweep; hammer overhead smash; bow draw to the cheek and release; crossbow shoulder-and-recoil.
