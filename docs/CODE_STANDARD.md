@@ -23,16 +23,24 @@ and files that are too long, short names and assignments inside expressions. Don
 
 ## Functions and files
 
-- **One function, one job.** If you need "and" to describe it, or it passes about 40 lines, split it.
+- **One function, one job.** If you need "and" to describe it, split it. A function that runs a process reads as a list
+  of named steps; how each step works is in the function of that name.
 - **Return early** instead of nesting deeply. More than three levels of nesting means a function is missing.
 - **More than three or four parameters:** pass one object with named fields.
-- **One file, one subject.** Aim for under 400 lines. Put a new feature in its own file instead of growing
-  `main.js`, `game-ui.js` or `world.js`.
+- **One file, one subject.** Split by responsibility, never by line count: a file is too big when it holds more than
+  one subject, or when you must read all of it to change one thing. Put a new feature in its own file instead of
+  growing `main.js` or `world.js`.
 - **Order a file for the reader:** imports, constants, the exported functions, then the helpers they use.
 - **Export only what other files use.**
 
 ## Abstraction
 
+- **Hide the details behind a small interface.** Other files should need only a part's few exported functions, not how
+  it works inside. If two files must know each other's insides, the split is in the wrong place.
+- **One level at a time.** Code that decides *what* happens calls code that knows *how*; don't mix the two in one
+  function.
+- **A big file becomes a folder of parts,** each named after its subject, with one short file that puts them together
+  (see `src/ui/game-ui/` and `src/game/events/`). Cutting a long file into numbered pieces is not a split.
 - **Look before you write.** Search for an existing helper first, and reuse or extend it.
 - **Share logic the second or third time it appears,** once the copies clearly mean the same thing. Don't build for needs nobody has yet.
 - **Keep data apart from behaviour.** Tuning values, item lists and text belong in tables or `shared/`, not inside the logic.
