@@ -2861,7 +2861,7 @@ export function npcQuests(p, npc) {
 }
 
 // a quest's item reward for this player, rolled from a seed (player, quest, reward, item level, base) so the
-// reward shown in the dialogue and journal is exactly the item the server hands over (shared/sim.js completeQuest)
+// reward shown in the dialogue and journal is exactly the item the server hands over (completeQuest, shared/sim/quests.js)
 export function questRewardItem(p, questId, index) {
   const item = QUESTS[questId].reward.items[index];
   if (item.potion) return genPotion(item.potion, item.qty);

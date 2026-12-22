@@ -20,7 +20,7 @@ import { ACTIVE } from './skills.js'; // (gemFits: a skill's class)
 // name; gemFits, gemWhere) and doing what no general rule could: Tether (Storm Rod: a pair of rods, lightning between),
 // Mantle (Blizzard), Shower (Meteor Arrow), Comet (Flame Vault), Vortex (Frost Nova), Miasma (Gas Arrow); fam 'sig',
 // one per skill. Their hooks, in shared/sim/combat/: planting.js, slams.js, blasts.js, moves.js and ground-skills.js;
-// sim.js tickEnemy (the pull) and the leap's landing. They drop less often than the rest (w).
+// creature-tick.js (the pull) and the leap's landing. They drop less often than the rest (w).
 // Set aside: only the signature gems are in play for now; the stat, shape and strike gems wait (GEM_FAMS_LIVE below).
 // Arrow gems: Multiply and Pierce, reworked from the general gems into a family of their own ('arrow', any number a
 // skill, in play). Multiply looses one more arrow on any skill that shoots arrows at enemies (ARROWS; the extra one for
@@ -118,7 +118,7 @@ export const WILDFIRE = { dur: 4 };
 export const OVERLOAD = { r: 3, at: 5, imb: { shock: 1 } };
 export const ROT = { cap: 6 };
 // the gap fillers' numbers: Cluster's bomblets r of the radius, the rest on a ring m round the spot, gap s apart;
-// Singularity bunches the dragged at m round the ball, each slide over t s (sim.js tickEnemy, the Vortex pull); a
+// Singularity bunches the dragged at m round the ball, each slide over t s (slideTo in creature-tick.js); a
 // Minefield's n traps on a ring m round the spot, r of the trap's size, springing within trigger m
 // (a Minefield since four mines, each re-arming once rearm s after it springs; three that sprang once before)
 export const CLUSTER = { r: 0.7, ring: 1.5, gap: 0.08 };

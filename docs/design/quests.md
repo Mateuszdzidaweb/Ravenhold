@@ -68,7 +68,7 @@ The user: "there should be a main storyline [...] it should move the player arou
 ## Outposts and waystones (15 Dec 2026; `shared/waystones.js`)
 Haldane Farm, the watch post on Marauders' Road and the ruined shrine become outposts as the story reaches them. Each has:
 - **A waystone:** a tapered standing stone built in code (`src/main.js`: shared geometry, two materials, no lights) whose rune glows blue once lit. Walk within 3.2 m to light it (`wayTouch`, four times a second with the reach checks; saved in `p.flags.ways`, sent in your snapshot). Click any lit stone (within 3.6 m) to open the travel window (`renderWays` in `src/ui/game-ui.js`) and travel to the town's stone (in the main street inside the east gate, always lit) or any other you have lit (`wayTravel`): refused within 4 s of being hurt; you land on open ground just south of the stone (`wayLanding`); whatever was chasing you loses you.
-- **Waking there:** when you fall in town's wilds you wake at the nearest lit outpost stone if it is nearer than the town square (`wakeWay`, the respawn in `shared/sim.js`). Not after dying in a dungeon.
+- **Waking there:** when you fall in town's wilds you wake at the nearest lit outpost stone if it is nearer than the town square (`wakeWay`, the respawn in `shared/sim/waking.js`). Not after dying in a dungeon.
 - **A trader:** Wenna the farm's cook (potions) at the farm, Quartermaster Rusk (the smith's gear stock) at the watch post, Brother Cole the pilgrim (potions) below the shrine (`VENDORS` in `shared/world.js`).
 - **On the maps:** a waystone icon on the world map and a dot on the minimap, blue when lit, grey when not.
 

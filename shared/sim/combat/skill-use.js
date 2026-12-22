@@ -65,7 +65,7 @@ export function flightTime({ player, from, skill }, target) {
   return player.S.ranged ? dist(from, target) / ARROW_SPEED : skill.windup ?? BLOW_TIME;
 }
 
-// A hit on its way: the tick lands it (shared/sim.js). `roll`: its damage, from rollHit.
+// A hit on its way: the tick lands it (landing.js). `roll`: its damage, from rollHit.
 export function queueHit({ player, id }, target, delay, roll, extra = {}) {
   player.hitQ.push({ t: delay, tid: target.id, ...roll, any: true, src: id, ...extra });
 }

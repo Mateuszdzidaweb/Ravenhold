@@ -1,4 +1,4 @@
-// Town portals in the world (the server side is "Town portal" in shared/sim.js).
+// Town portals in the world (the server side: shared/sim/portals.js).
 // Each open portal has two ends: one on the town square and one where its owner cast it. Each end is a standing oval of
 // swirling blue light with a bright rim and a glow on the ground, turned to face the camera. Cheap: one shared geometry
 // and material per part for every portal (the swirl is a shader on a single quad, its time a shared uniform), no

@@ -46,7 +46,7 @@ Visual effects: skills and their elements, the town portal, day and night. Part 
   - **Cost** (measured): the worst case, a meteor, burning ground, a phoenix and five burning creatures together (~350 flames), adds 0.15 ms to the frame. Nothing is left behind once the effects end.
   - **A better flame (9 Dec 2026, the user: the fire didn't look good):** each card was one teardrop, so a fire read as orange drops floating apart. The shader now warps noise by noise (three octaves) inside a soft column, so each card is a small body of fire breaking into several tongues that split, sway and rejoin, white-yellow low in the middle, orange, then deep red at the edges and tips. Cards are drawn 1.35 × wider and 1.15 × taller than asked (the fire inside is narrower) and dimmer each (additive: many overlap). Every fire skill shares it. Cost: with about 240 flames burning, rendering timed the same as the old shader (1.9–2.0 ms median both).
 
-- **Town portal (13 Nov 2026; "Town portal" in `shared/sim.js`, `src/render/town-portal.js`):** press **T** or the portal button at the right end of the bottom bar.
+- **Town portal (13 Nov 2026; `shared/sim/portals.js`, `src/render/town-portal.js`):** press **T** or the portal button at the right end of the bottom bar.
   - **Casting:** a 2.5 s cast outside the town walls (the button fills as it goes). Moving, attacking, using a skill, rolling or being hit breaks it.
   - **Arriving:** you land on the town square beside your end of the portal, with the portal loading screen (a blue vortex). The bar button turns into **Return**.
   - **Going back:** walk into your portal (click it, or press T in town) to return to the exact spot you cast it from; then it closes. The far end can also take you to town again while it's open.

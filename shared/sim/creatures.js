@@ -1,32 +1,21 @@
-// Treasure chests, creatures (spawning, levels), test commands (devCmd) and the town portal.
-// Part of the Sim (shared/sim.js, split): these methods are copied onto Sim.prototype, so `this` is the Sim and they
-// call each other and the rest of it as before.
+// Treasure chests, creatures (spawning, levels) and test commands (devCmd). Part of the Sim (shared/sim.js copies these
+// methods onto it, so `this` is the Sim).
 import { PARTY } from './party.js';
 import { GEMS, SOCKET_STACK, genGem, genSocket, pickGem, gemFits, gemLive, liveGrades } from '../gems.js';
 import { ACTIVE, P_RANK } from '../skills.js';
 import { bookDrops, genBook } from '../books.js';
 import { CHEST_RULES, chestLoot } from '../chests.js';
 import { BOUNTY } from '../bounty.js';
-import { CAVE, DUNGEONS, baseZone, dungeonOf } from '../dungeon.js';
+import { CAVE, DUNGEONS, dungeonOf } from '../dungeon.js';
 import { STONES, STONE_STACK, genItem, genStone, greyMul } from '../items.js';
 import { cellCenter, nearestFree, toCell, walkable } from '../path.js';
 import { ACT1, QUESTS } from '../quests.js';
 import { addToRecord } from '../records.js';
-import { DAY, ZONES, regionAt } from '../world.js';
+import { DAY, regionAt } from '../world.js';
 import { ENEMY } from '../bestiary.js';
 import { COLOSSUS } from './boss-rules.js';
 import { growCreature } from './creature-growth.js';
 import { rnd } from './maths.js';
-
-// The town portal: seconds to cast it and seconds it stays open, and how far from the town's middle its end stands.
-const TP = { cast: 2.5, life: 900, ring: 3.2 };
-
-const TOWN_WALL = 34.5; // metres from the middle
-
-function isInTownWalls({ zone, x, z }) {
-  if (zone === 'tavern' || zone === 'market' || baseZone(zone) === 'home') return true;
-  return zone === 'town' && x < TOWN_WALL && Math.abs(z) < TOWN_WALL;
-}
 
 export class CreaturesPart {
   // ------------------------------------------------------------ treasure chests
@@ -236,7 +225,7 @@ export class CreaturesPart {
 
   // Fixed zone levels: the creatures of the wilds keep the levels of their spawn spots (1 near the gate up to 15 far
   // out, `lvl` in shared/maps/town.json), so a party of a level 10 and a level 20 fights the same creature, whoever
-  // hits first. Only a wild Rift Stone still takes the level of the nearest player (shared/sim.js, and of whoever
+  // hits first. Only a wild Rift Stone still takes the level of the nearest player (creature-tick.js, and of whoever
   // starts on it), its waves with it. Dungeon copies have their own level (the party's highest: dungeons.js).
   // Experience follows the gap between a creature and you (xpFor, shared/sim/party.js). Before, every wild creature
   // scaled like the stones do.
@@ -522,98 +511,5 @@ export class CreaturesPart {
   dayPhase() {
     const t = Date.now() / 1000 + (this.dayShift || 0);
     return (((t % DAY.len) + DAY.len) % DAY.len) / DAY.len;
-  }
-
-  // ------------------------------------------------------------ town portal (TP above)
-  startTownPortal(player) {
-    if (player.hp <= 0 || player.tpCast > 0) return;
-    if (isInTownWalls(player)) {
-      return this.events.push({ e: 'deny', id: player.id, msg: 'You are already in town' });
-    }
-    Object.assign(player, {
-      tpCast: TP.cast,
-      path: [],
-      target: null,
-      skill: null,
-      skillPos: null,
-      portal: null,
-      pickup: null,
-    });
-    this.events.push({ e: 'tpcast', id: player.id, t: TP.cast });
-  }
-
-  cancelTownPortal(player, why) {
-    player.tpCast = 0;
-    this.events.push({ e: 'tpcancel', id: player.id, why });
-  }
-
-  // the cast is done: a portal where you stand, its other end on the town square, and you step through
-  openTownPortal(player) {
-    // one portal at a time
-    player.tpCast = 0;
-    if (player.tp) this.closeTownPortal(player);
-    const used = new Set(
-      [...this.ents.values()]
-        .filter(entity => entity.kind === 'player' && entity.tp && entity !== player)
-        .map(entity => entity.tp.slot),
-    );
-    const town = this.grids.town;
-    const spawn = ZONES.town.spawn;
-    let slot = 0;
-    while (used.has(slot) && slot < 11) {
-      slot++;
-    }
-    const a = (slot / 12) * Math.PI * 2;
-    let home = { x: spawn.x + Math.sin(a) * TP.ring, z: spawn.z + Math.cos(a) * TP.ring };
-    if (!walkable(town, home.x, home.z)) {
-      const [c, r] = toCell(town, home.x, home.z);
-      const f = nearestFree(town, c, r, 6);
-      if (f) {
-        const [x, z] = cellCenter(town, f[0], f[1]);
-        home = { x, z };
-      }
-    }
-    player.tp = {
-      slot,
-      from: { zone: player.zone, x: player.x, z: player.z, dg: player.dg || null },
-      home,
-      t: TP.life,
-    };
-    // a step out of it, towards the square
-    const out = { x: home.x + (spawn.x - home.x) * 0.35, z: home.z + (spawn.z - home.z) * 0.35 };
-    Object.assign(player, {
-      zone: 'town',
-      x: out.x,
-      z: out.z,
-      rot: Math.atan2(spawn.x - home.x, spawn.z - home.z),
-      path: [],
-      target: null,
-      skill: null,
-      portal: null,
-      pickup: null,
-    });
-    this.events.push({ e: 'portal', id: player.id, zone: 'town', via: 'tp' });
-    this.qEvent(player, 'tut', { k: 'portal' });
-  }
-
-  // through the town end: back where you were (a dungeon copy that has ended closes the portal instead)
-  useTownPortal(player) {
-    const T = player.tp;
-    const from = T.from;
-    player.portal = null;
-    player.tp = null;
-    if (from.dg && (!this.dungeons.has(from.dg) || player.dg !== from.dg)) {
-      this.events.push({ e: 'deny', id: player.id, msg: 'The way back has closed' });
-      return;
-    }
-    Object.assign(player, { zone: from.zone, x: from.x, z: from.z, path: [], target: null, skill: null, pickup: null });
-    this.events.push({ e: 'portal', id: player.id, zone: from.zone, via: 'tpback' });
-  }
-
-  closeTownPortal(player) {
-    if (!player.tp) return;
-    const from = player.tp.from;
-    player.tp = null;
-    if (from.dg && player.dg === from.dg && player.zone !== from.zone) this.exitCopy(player);
   }
 }

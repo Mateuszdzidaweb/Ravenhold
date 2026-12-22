@@ -7,11 +7,42 @@ import { ARROW_SPEED } from './skill-use.js';
 const LUCKY = 2; // times the damage
 const MOMENTUM = { window: 1, moving: 1.25, standing: 0.9 };
 // Distances in metres, delays in seconds.
+const ARROW_NOCK = 0.18; // before a basic attack's arrow flies
+const BLOW_TIME = 0.26;
+// Oathbreaker: every third blow cleaves all round.
+const OATH = { every: 3, radius: 2.8, delay: 0.3, share: 0.5 };
 const TWIN = { reach: 6, arrowDelay: 0.12, blowDelay: 0.2 };
 const PIERCING_ARROW = { reach: 8, width: 1, share: 0.7 };
 const PIERCING_BLOW = { reach: 2.6, delay: 0.05, share: 0.5 };
 
 export class AttacksPart {
+  basicAttack(player, target) {
+    const { S: stats } = player;
+    const hit = this.rollHit(player, 1);
+    player.atkCd = 1 / this.apsNow(player);
+    if (stats.ranged) {
+      const delay = ARROW_NOCK + dist(player, target) / ARROW_SPEED;
+      this.events.push({ e: 'shoot', id: player.id, tid: target.id, w: stats.weapon, el: player.mastery?.[0] });
+      player.hitQ.push({ t: delay, tid: target.id, ...hit, any: true, src: 'atk' });
+      this.attackExtras(player, target, hit, { delay, source: 'atk' });
+      return;
+    }
+    this.events.push({ e: 'swing', id: player.id });
+    player.hitQ.push({ t: BLOW_TIME, tid: target.id, ...hit, src: 'atk' });
+    this.attackExtras(player, target, hit, { delay: BLOW_TIME, source: 'atk' });
+    if (stats.leg?.oathbreaker) this.countOath(player, target, hit);
+  }
+
+  countOath(player, target, { dmg, crit }) {
+    player.oathN++;
+    if (player.oathN % OATH.every !== 0) return;
+    this.events.push({ e: 'skill', id: player.id, s: 'cleave' });
+    for (const other of this.hitTargets(player, player.x, player.z, OATH.radius)) {
+      if (other === target) continue;
+      player.hitQ.push({ t: OATH.delay, tid: other.id, dmg: dmg * OATH.share, crit, any: true, src: 'oath' });
+    }
+  }
+
   // `power`: times the player's own damage.
   rollHit(player, power) {
     const { S: stats } = player;

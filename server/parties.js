@@ -9,7 +9,7 @@
 // - The leader can remove a member; when the leader goes, the next member leads. A party of one is no party.
 import { PARTY } from '../shared/sim/party.js';
 
-// control characters, zero-width marks and bidi overrides (as the world chat strips them, shared/sim.js)
+// control characters, zero-width marks and bidi overrides (as the world chat strips them, shared/sim/client-input.js)
 const BAD_CHARS = new RegExp(
   '[' +
     [

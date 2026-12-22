@@ -37,7 +37,7 @@ Take work in town (a quest, or a contract from the bounty board by the gate: que
 - **Character sheet:** shows stamina and its regeneration.
 
 ### 4.3 Classes and combat (server-authoritative)
-The rules live in `shared/sim.js`, `shared/skills.js` and `shared/items.js`.
+The rules live in `shared/sim/combat/`, `shared/skills.js` and `shared/items.js`.
 
 | | Warrior | Archer |
 |---|---|---|

@@ -325,7 +325,7 @@ const loadScreen = makeLoadingScreen();
 const GOLEM = /golem|frost_colossus|crystal|bridge_warden/;
 const snd = createSound(game);
 
-// town portals (shared/sim.js "Town portal"): drawn from the snapshot's list; T or the bar button opens one or takes
+// town portals (shared/sim/portals.js): drawn from the snapshot's list; T or the bar button opens one or takes
 // you back
 const townPortals = makeTownPortals(scene, shared.uTime);
 

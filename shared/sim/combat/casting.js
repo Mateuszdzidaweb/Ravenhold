@@ -1,5 +1,5 @@
 // A player presses a skill's key: can they pay for it, and what do they aim it at? Some skills go off at once
-// (fire.js); for the others the player first walks into reach (tickPlayer in shared/sim.js). Part of the Sim
+// (fire.js); for the others the player first walks into reach (approach.js). Part of the Sim
 // (shared/sim.js copies these methods onto it, so `this` is the Sim).
 import { ACTIVE, aimOf } from '../../skills.js';
 

@@ -1,5 +1,5 @@
-// Getting about in a fight: the dodge roll, leaps and Shield Charge. The tick moves the player along (tickPlayer in
-// shared/sim.js). `use`: see skill-use.js. Part of the Sim (shared/sim.js copies these methods onto it, so `this` is
+// Getting about in a fight: the dodge roll, leaps and Shield Charge. The tick (player-tick.js) moves the player along.
+// `use`: see skill-use.js. Part of the Sim (shared/sim.js copies these methods onto it, so `this` is
 // the Sim).
 import { CHARGE_W, COMET } from '../../gems.js';
 import { RUNES } from '../../items.js';
@@ -9,7 +9,7 @@ import { dist } from '../maths.js';
 import { angleTo, directionOf, directionTo, placeOnLine, spotAlong } from './lines.js';
 
 // Times in seconds.
-const ROLL = { duration: 0.42, cooldown: 1.1 };
+const ROLL = { duration: 0.42, cooldown: 1.1, speed: 9 }; // speed: metres a second
 const PILGRIM_WINDOW = 2.9; // from the roll's start
 const LEAP_DURATION = 0.55;
 // Distances in metres.
@@ -39,6 +39,15 @@ export class MovesPart {
     this.events.push({ e: 'roll', id: player.id });
     // The Pilgrim's: the next hit is stronger.
     if (player.S.leg?.pilgrim) player.pilgrimT = PILGRIM_WINDOW;
+  }
+
+  tickRoll(player, dt) {
+    const { roll } = player;
+    const spot = spotAlong(player, { x: roll.dx, z: roll.dz }, ROLL.speed * dt);
+    if (walkable(this.grids[player.zone], spot.x, spot.z)) Object.assign(player, spot);
+    roll.t -= dt;
+    if (roll.t <= 0) player.roll = null;
+    player.state = 'roll';
   }
 
   leapTo(use) {
@@ -99,6 +108,35 @@ export class MovesPart {
     player.path = [];
     player.target = null;
     player.rot = angle;
+  }
+
+  tickLeap(player, dt) {
+    const { leap } = player;
+    leap.t += dt;
+    const share = Math.min(1, leap.t / leap.dur);
+    player.x = leap.fx + (leap.tx - leap.fx) * share;
+    player.z = leap.fz + (leap.tz - leap.fz) * share;
+    player.state = 'leap';
+    if (share < 1) return;
+    player.leap = null;
+    if (leap.charge) this.chargeLand(player, leap);
+    else this.leapLand(player, leap);
+    this.events.push({
+      e: 'land',
+      id: player.id,
+      ...(leap.charge && { ch: 1 }),
+      ...(leap.src && { r: +leap.r.toFixed(1), el: leap.el }),
+    });
+  }
+
+  leapLand(player, { r, mult, src, el, imb, stun }) {
+    if (el === 'fire') this.fireAt(player, player.x, player.z, r);
+    for (const target of this.hitTargets(player, player.x, player.z, r)) {
+      const hit = this.rollHit(player, mult);
+      this.damage(target, hit.dmg, player, hit.crit, src);
+      if (imb) this.imbue(player, target, hit.dmg, hit.dmg, imb);
+      if (stun && target.hp > 0) this.stun(target, stun, player);
+    }
   }
 
   // The charge arrives: `run` is the leap chargeAt set up.

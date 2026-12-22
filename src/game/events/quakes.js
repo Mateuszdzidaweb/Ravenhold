@@ -1,4 +1,5 @@
-// Earthbreaker's blows landing after a delay (shared/sim.js): Titan's Fall, Molten Rift, Tremor and the aftershocks.
+// Earthbreaker's blows landing after a delay (shared/sim/combat/landing.js): Titan's Fall, Molten Rift, Tremor and the
+// aftershocks.
 import { game, groundPoint, kickAtLeast, shakeAtLeast } from './shared.js';
 
 const FELT_NEARBY = 14; // metres within which another warrior's Titan's Fall shakes your camera

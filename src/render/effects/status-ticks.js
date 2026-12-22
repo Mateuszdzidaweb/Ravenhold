@@ -6,7 +6,7 @@ const IS_DARK = THEME.id === 'dark';
 const HALF_WIDTH = 0.55; // metres, of a body whose size isn't given
 const HEIGHT = 1.8; // metres, of the same
 
-// The flags the server sends (shared/sim.js), in the order they are drawn.
+// The flags the server sends (shared/sim/snapshots.js), in the order they are drawn.
 const STATUSES = [
   { flag: 1, draw: IS_DARK ? burn : burnPlainly },
   { flag: 2, draw: dripPoison },

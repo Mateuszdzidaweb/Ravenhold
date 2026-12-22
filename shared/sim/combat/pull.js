@@ -1,4 +1,4 @@
-// Dragging enemies together (the Vortex, Snare and Singularity gems). tickEnemy in shared/sim.js slides the pulled.
+// Dragging enemies together (the Vortex, Snare and Singularity gems). creature-tick.js slides the pulled.
 import { walkable } from '../../path.js';
 
 // Bosses, things that stand still and players are never dragged.

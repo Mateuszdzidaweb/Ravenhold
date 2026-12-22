@@ -384,7 +384,7 @@ export const AFFIXES = {
   ignOnHit: { label: v => `${v}% chance to Ignite on Hit`, r: [4, 8], g: 0.015, pct: true, w: 0.5 },
   psnOnHit: { label: v => `${v}% chance to Poison on Hit`, r: [4, 8], g: 0.015, pct: true, w: 0.5 },
   shockOnHit: { label: v => `${v}% chance to Shock on Hit`, r: [4, 8], g: 0.015, pct: true, w: 0.5 },
-  // resistances, Frost first: the glacier's creatures turn part of each blow to frost (ENEMY `frost` in shared/sim.js),
+  // resistances, Frost first: the glacier's creatures turn part of each blow to frost (`frost` in shared/bestiary.js),
   // which armour doesn't stop and this does; it also shortens Chill on you. Capped at RES_CAP
   frostRes: { label: v => `+${v}% Frost Resistance`, r: [4, 8], g: 0.02, pct: true },
   // and fire: the Ashen Bears and the Hollow Deep's cultists and king strike partly with fire (ENEMY `fire`)

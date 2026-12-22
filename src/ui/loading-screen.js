@@ -142,7 +142,7 @@ const KINDS = {
     ember: '#ffd27a',
     rays: true,
   },
-  // the town portal (shared/sim.js): a vortex of blue light instead of the cave
+  // the town portal (shared/sim/portals.js): a vortex of blue light instead of the cave
   tptown: {
     label: 'Town portal',
     sub: 'Stepping through the portal\u2026',

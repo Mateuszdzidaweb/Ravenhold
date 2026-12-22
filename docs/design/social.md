@@ -50,7 +50,7 @@ The user chose this from a list of ideas for playing together: in a party, whoev
 - **Kills and chests** are in `shared/sim/combat/` and `openChest` (`shared/sim/creatures.js`). Each member's drops land a little apart.
 - **Yours too:** the first-clear reward, what you drop from your bag (trade to give something), and what didn't fit after a quest, a bounty or a gem taken out.
 - **A Rift Stone** killed by a party still schedules only one more Rift Stone.
-- **How it's sent:** the snapshot marks each drop with its owner (`ow`, `shared/sim.js`). `server.js` sends a player only drops without an owner or their own, and the `drop` event carries `o` so the others' clients stay quiet.
+- **How it's sent:** the snapshot marks each drop with its owner (`ow`, `shared/sim/snapshots.js`). `server.js` sends a player only drops without an owner or their own, and the `drop` event carries `o` so the others' clients stay quiet.
 - **Tested:**
   - **The simulation** (`$P/ploot.mjs`, 9 checks): every drop has an owner; a player near but not in the party gets nothing; both members get their own drops, about 60% of the solo amount per kill in a party of 2 (63% over 300 kills); the snapshot marks the owner; a member can't pick up another's; your own pick-up works; a dropped item stays yours; a Rift Stone schedules one more.
   - **Two players in the test browser** (`$P/plui.mjs`): from one camp, Alda saw 22 drops and Bren 24, none in common; Bren asking for one of Alda's by id was refused.

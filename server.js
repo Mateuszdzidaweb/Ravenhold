@@ -582,7 +582,7 @@ const server = http.createServer((req, res) => {
 });
 
 // ---- game
-// test commands (DEV, RAVENHOLD_DEV=1: shared/sim.js devCmd) are never on on a real server
+// test commands (DEV, RAVENHOLD_DEV=1: devCmd in shared/sim/creatures.js) are never on on a real server
 if (DEV) console.log('RAVENHOLD_DEV: test commands are on');
 
 // server/channels.js; partyOf: shared/sim/party.js
