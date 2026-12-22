@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { PORTALS } from '../../../shared/world.js';
 import { chestViews } from '../loot.js';
 import { gatherViews } from '../gathering.js';
+import { camera } from '../picture/camera.js';
 
 // Where things overlap, the first of these to find something wins.
 const FINDERS = [
@@ -43,7 +44,7 @@ export function isCursorOnPage() {
 
 // { kind, ... } with what each kind carries set by its finder below, or null (the cursor is on the sky).
 export function thingUnderCursor() {
-  raycaster.setFromCamera(position, game.camera);
+  raycaster.setFromCamera(position, camera);
   for (const find of FINDERS) {
     const thing = find();
     if (thing) return thing;
@@ -53,7 +54,7 @@ export function thingUnderCursor() {
 
 // The spot on the ground under the cursor, whatever stands in front of it, or null.
 export function groundUnderCursor() {
-  raycaster.setFromCamera(position, game.camera);
+  raycaster.setFromCamera(position, camera);
   return raycaster.ray.intersectPlane(groundPlane, new THREE.Vector3());
 }
 

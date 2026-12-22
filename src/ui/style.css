@@ -4600,7 +4600,7 @@ body.help-open .world-dark .help,
   }
 }
 
-/* ---- graphics problems (no WebGL, or the context was lost): src/main.js graphicsProblem */
+/* ---- graphics problems (no WebGL, or the context was lost): src/ui/graphics-problem.js */
 #gfx-error {
   position: fixed;
   inset: 0;

@@ -86,8 +86,8 @@ The full budgets, rules and the `npm run perf` check are in `PERFORMANCE.md`.
 | Load to playable | < 4 s on broadband |
 
 Measured on an M4 Pro (13 Nov 2026), GPU time per frame at 1440×900 in town: **18.2 ms before, 10.2 ms after** an optimisation pass (5.6 ms on frames that skip the shadow redraw):
-- **Frame pacing** (`frame()` in `src/main.js`): at most 60 frames a second (120 Hz screens drew 120), 20 while the window isn't in focus.
-- **Sun shadow** redrawn every other frame (`shadowMap.autoUpdate = false`), and fitted to what the camera shows (`fitSunShadow`): a 2048 px map over about 30 × 24 m instead of 4096 px over 68 × 68 m.
+- **Frame pacing** (`src/game/picture/frame-pace.js`): at most 60 frames a second (120 Hz screens drew 120), 20 while the window isn't in focus.
+- **Sun shadow** redrawn every other frame (`shadowMap.autoUpdate = false`), and fitted to what the camera shows (`src/game/picture/sun.js`): a 2048 px map over about 30 × 24 m instead of 4096 px over 68 × 68 m.
 - **Ambient occlusion** at half resolution, and a light quarter-resolution bloom (`BloomLite` in `src/render/post.js`) added inside the grade pass instead of three's UnrealBloomPass.
 - **Render size** capped at about 3.2 million pixels (was 4.2), 2.3 million on Retina screens on High (6 Dec 2026).
 - **Leak fixed:** finished effects (arrows, glows, tracers) now free all their geometry and materials.

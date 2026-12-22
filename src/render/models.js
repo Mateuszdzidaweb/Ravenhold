@@ -45,7 +45,7 @@ const KIT_FRAG = `
 // moss: green in the damp at the foot of the walls and climbing a little way up, and patches on the roofs, most on the
 // north-facing slopes (the shaded side, away from the sun's path); and dew: from dusk to dawn the buildings darken a
 // little and turn glossier, most at the walls' feet. KIT_WET is one uniform shared by every kit material, set by
-// src/game/lighting.js
+// src/game/picture/lighting.js
 export const KIT_WET = { value: 0 };
 
 export function kitShader(material, key) {

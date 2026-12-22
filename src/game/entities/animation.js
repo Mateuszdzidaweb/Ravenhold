@@ -1,5 +1,7 @@
 // Moving a figure's limbs. Creatures far from the camera's focus move every other frame, with twice the step: the wilds
 // show about 50 at once, and at that distance 30 poses a second look the same.
+import { cameraTarget } from '../picture/camera.js';
+import { pace } from '../picture/frame-pace.js';
 import { isFrozenSolid } from './shells.js';
 
 const FULL_RATE_DISTANCE = 15; // metres
@@ -32,14 +34,14 @@ function stepFor(view, dt) {
   view.animAcc = (view.animAcc || 0) + dt;
   // half of them on even frames, half on odd
   view.animPar ??= Math.floor(Math.random() * 2);
-  if ((game.frameNo + view.animPar) % 2 === 1) return -1;
+  if ((pace.frameNumber + view.animPar) % 2 === 1) return -1;
   const step = view.animAcc;
   view.animAcc = 0;
   return step;
 }
 
 function isNearFocus(view) {
-  const { x, z } = game.camTarget;
+  const { x, z } = cameraTarget;
   return (view.x - x) ** 2 + (view.z - z) ** 2 <= FULL_RATE_DISTANCE ** 2;
 }
 

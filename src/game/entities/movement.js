@@ -1,5 +1,8 @@
 // Where a figure stands: eased from place to place between the server's updates, held still by a heavy blow, thrown
 // back by a killing one, and sunk into the ground some time after it died.
+import { lerp, lerpAngle } from '../easing.js';
+import { isInView } from '../picture/camera.js';
+
 const MOVE_EASING = 14; // higher keeps closer to where the server says it is
 const TURN_EASING = 16;
 const THROW_TIME = 0.4; // seconds
@@ -35,9 +38,9 @@ export function moveFigure(view, dt, isHeld) {
 
 function easeToTarget(view, dt) {
   const share = 1 - Math.exp(-MOVE_EASING * dt);
-  view.x += (view.tx - view.x) * share;
-  view.z += (view.tz - view.z) * share;
-  view.rot = game.angLerp(view.rot, view.trot, 1 - Math.exp(-TURN_EASING * dt));
+  view.x = lerp(view.x, view.tx, share);
+  view.z = lerp(view.z, view.tz, share);
+  view.rot = lerpAngle(view.rot, view.trot, 1 - Math.exp(-TURN_EASING * dt));
 }
 
 // Sets `thrown`. kb, from events/deaths.js: the direction (dx, dz), how far (d), how high (hop), and how much of the
@@ -69,5 +72,5 @@ function sunkShare(view) {
 function isShown(view, sunk) {
   const isBroken = view.gone && view.d.hp <= 0; // shattered: there is no body left
   if (view.zone !== game.myZone || sunk >= 1 || isBroken) return false;
-  return view.d.k === 'player' || game.isInView(view.x, view.z);
+  return view.d.k === 'player' || isInView(view.x, view.z);
 }

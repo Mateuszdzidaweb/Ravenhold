@@ -15,10 +15,7 @@ import { makeLoadingScreen } from './ui/loading-screen.js';
 import { makeTownPortals } from './render/town-portal.js';
 import { makeChest, setChestFx, chestWarmup } from './render/chests.js';
 import { makeSound } from './audio/sound.js';
-import { makeGpuScale } from './render/gpu-scale.js';
-import { makeAutoQuality } from './render/auto-quality.js';
-import { setSharp, sharpState } from './render/sharp-textures.js';
-import { makePost } from './render/post.js';
+import { sharpState } from './render/sharp-textures.js';
 import { ZONES, NPCS } from '../shared/world.js';
 import { ENEMY } from '../shared/sim.js';
 import { VENDORS, STASH, REGIONS } from '../shared/world.js';
@@ -29,12 +26,10 @@ import { createWorldMap } from './ui/world-map.js';
 import { createQuestJournal } from './ui/quest-journal.js';
 import { initHelpLine } from './ui/help-line.js';
 import { allowPlaying, leaveGame, openStartScreen, showLoading } from './ui/start-screen.js';
-import { enteringWorld } from './ui/journey.js';
 import { enterGame, initEnterGame } from './game/entry/enter-game.js';
 import { initFirstView, showWorldWhenReady } from './game/entry/first-view.js';
 import { createEscMenu } from './ui/esc-menu.js';
 import { createKeySettings } from './ui/key-settings.js';
-import { uiHeight, uiWidth } from './ui/ui-scale.js';
 import { log, chatUI } from './ui/chat.js';
 import { preloadItemModels, preloadArmour, MODEL_BASES, cachedItemModels } from './render/item-models.js';
 import { initEvents, ELEMENT_COLORS } from './game/events.js';
@@ -45,13 +40,45 @@ import { initCombatFeel, tickCombatFeel } from './game/combat-feel.js';
 import { initLoot, lootViews, lootMin, lootShown, chestViews } from './game/loot.js';
 import { createMinimap } from './ui/minimap.js';
 import { initPings, tickPings, pings } from './game/pings.js';
-import { createLighting } from './game/lighting.js';
 import { grassPush } from './render/nature.js';
 import { createVoices } from './audio/voice.js';
 import { initFootsteps, updateFootsteps } from './game/footsteps.js';
 import { initSkillSounds, skillSound } from './game/skill-sounds.js';
 import { SHOT, dropIcicle, initCreatureMissiles, updateCreatureMissiles } from './game/creature-missiles.js';
 import { gatherViews, initGathering, updateGathering } from './game/gathering.js';
+import {
+  applyTextureDetail,
+  getAutoQuality,
+  getLevel,
+  getLevelName,
+  getMode,
+  initQuality,
+  measureFrame,
+} from './game/picture/quality.js';
+import { drawPicture, getPost, initDrawing } from './game/picture/draw.js';
+import { getGpuScale } from './game/picture/resolution.js';
+import { initFramePace, needsNewShadows, pace, startFrame } from './game/picture/frame-pace.js';
+import { applyLighting, initLighting } from './game/picture/lighting.js';
+import { daylight, updateDaylight } from './game/picture/day-cycle.js';
+import { initSun, sun, updateSun } from './game/picture/sun.js';
+import {
+  bodySphere,
+  camera,
+  cameraDirection,
+  cameraTarget,
+  HAS_PERSPECTIVE,
+  isInView,
+  jolt,
+  pixelsPerMetre,
+  toScreen,
+  updateCamera,
+  viewFrustum,
+} from './game/picture/camera.js';
+import { damp } from './game/easing.js';
+import { createRenderer } from './render/renderer.js';
+import { createScene } from './render/scene.js';
+import { addSkyLight } from './render/sky-light.js';
+import { initDayClock, updateDayClock } from './ui/day-clock.js';
 import { initTutorial, reportControlUsed } from './game/tutorial.js';
 import { initInput, updateCursor } from './game/input.js';
 import { getWantedZoom, setWantedZoom, updateCameraTurn } from './game/input/camera-control.js';
@@ -83,21 +110,6 @@ const game = {
   get actors() {
     return actors;
   },
-  get angLerp() {
-    return angLerp;
-  },
-  get camTarget() {
-    return camTarget;
-  },
-  get frameNo() {
-    return frameNo;
-  },
-  get isInView() {
-    return isInView;
-  },
-  get toScreen() {
-    return toScreen;
-  },
   get emitters() {
     return emitters;
   },
@@ -107,9 +119,6 @@ const game = {
   get npcs() {
     return npcs;
   },
-  get camera() {
-    return camera;
-  },
   get canvas() {
     return canvas;
   },
@@ -118,15 +127,6 @@ const game = {
   },
   get journal() {
     return journal;
-  },
-  get setCamView() {
-    return setCamView;
-  },
-  get toggleNight() {
-    return toggleNight;
-  },
-  get togglePostEffects() {
-    return togglePostEffects;
   },
   get townPortals() {
     return townPortals;
@@ -145,9 +145,6 @@ const game = {
   },
   get $() {
     return $;
-  },
-  get CAM() {
-    return CAM;
   },
   get DARK() {
     return DARK;
@@ -170,35 +167,8 @@ const game = {
   get SHOT() {
     return SHOT;
   },
-  get SUN_DAY() {
-    return SUN_DAY;
-  },
-  get SUN_NIGHT() {
-    return SUN_NIGHT;
-  },
   get chestViews() {
     return chestViews;
-  },
-  get damp() {
-    return damp;
-  },
-  get dayAt() {
-    return dayAt;
-  },
-  set dayAt(v) {
-    dayAt = v;
-  },
-  get dayHour() {
-    return dayHour;
-  },
-  set dayHour(v) {
-    dayHour = v;
-  },
-  get dayP() {
-    return dayP;
-  },
-  set dayP(v) {
-    dayP = v;
   },
   get dgPhase() {
     return dgPhase;
@@ -212,12 +182,6 @@ const game = {
   get dropIcicle() {
     return dropIcicle;
   },
-  get dusk() {
-    return dusk;
-  },
-  set dusk(v) {
-    dusk = v;
-  },
   get ents() {
     return ents;
   },
@@ -226,9 +190,6 @@ const game = {
   },
   get floatText() {
     return floatText;
-  },
-  get fog() {
-    return fog;
   },
   get fx() {
     return fx;
@@ -251,9 +212,6 @@ const game = {
   get headPos() {
     return headPos;
   },
-  get hemi() {
-    return hemi;
-  },
   get labels() {
     return labels;
   },
@@ -262,9 +220,6 @@ const game = {
   },
   get lastTps() {
     return getOpenPortals();
-  },
-  get lerp() {
-    return lerp;
   },
   get loadScreen() {
     return loadScreen;
@@ -302,15 +257,6 @@ const game = {
   set net(v) {
     net = v;
   },
-  get night() {
-    return night;
-  },
-  set night(v) {
-    night = v;
-  },
-  get nightT() {
-    return nightT;
-  },
   get notice() {
     return notice;
   },
@@ -324,7 +270,7 @@ const game = {
     return playSkill;
   },
   get post() {
-    return post;
+    return getPost();
   },
   get questGoals() {
     return questGoals;
@@ -348,16 +294,16 @@ const game = {
     return scene;
   },
   get shake() {
-    return shake;
+    return jolt.shake;
   },
   set shake(v) {
-    shake = v;
+    jolt.shake = v;
   },
   get kick() {
-    return kick;
+    return jolt.kick;
   },
   set kick(v) {
-    kick = v;
+    jolt.kick = v;
   }, // a heavy blow's camera punch (0..1; Earthbreaker)
   get shieldHintAt() {
     return shieldHintAt;
@@ -373,12 +319,6 @@ const game = {
   },
   get snd() {
     return snd;
-  },
-  get sun() {
-    return sun;
-  },
-  get sunOff() {
-    return sunOff;
   },
   get time() {
     return time;
@@ -422,17 +362,9 @@ initEnterGame(game);
 initFirstView(game);
 initTownPortals(game);
 initEntityDrawing(game);
+initFramePace(game);
 
 const $ = id => document.getElementById(id);
-const lerp = (a, b, t) => a + (b - a) * t;
-const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
-
-const angLerp = (a, b, t) => {
-  let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
-  if (d < -Math.PI) d += Math.PI * 2;
-  return a + d * t;
-};
-
 const FAN = THEME.world.style === 'fantasy';
 const DARKHUD = THEME.id !== 'classic';
 const DARK = THEME.id === 'dark'; // Dark fantasy-only visuals (the Meshy archer, frost ice)
@@ -446,238 +378,10 @@ openStartScreen(enterGame);
 
 // ------------------------------------------------------------------ renderer / scene
 const canvas = $('game');
-
-// when the browser won't give us 3D graphics, say so plainly instead of leaving a dead start screen
-function graphicsProblem(title, html, reload) {
-  let element = document.getElementById('gfx-error');
-  if (!element) {
-    element = document.createElement('div');
-    element.id = 'gfx-error';
-    document.body.appendChild(element);
-  }
-  element.innerHTML = `<div class="gfx-box"><h2>${title}</h2>${html}${
-    reload ? '<button onclick="location.reload()">Reload</button>' : ''
-  }</div>`;
-  element.hidden = false;
-}
-
-let renderer;
-
-try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-} catch (err) {
-  graphicsProblem(
-    '3D graphics are turned off',
-    `<p>Ravenhold needs WebGL, and this browser won't provide it right now. Chrome switches it off after the graphics card has crashed a few times.</p>
-    <ol><li>Quit the browser completely (<b>⌘Q</b> on a Mac) and open it again.</li><li>If it still fails, check that <i>Settings → System → Use graphics acceleration when available</i> is on.</li></ol>`,
-    true,
-  );
-  throw err;
-}
-
-// the browser can drop the 3D context mid-game (usually the GPU running out of memory); offer a reload instead of a
-// frozen screen
-canvas.addEventListener('webglcontextlost', event => {
-  event.preventDefault();
-  graphicsProblem(
-    'The 3D view was reset',
-    "<p>The browser reset the game's graphics. Reload to carry on; your character is saved.</p>",
-    true,
-  );
-});
-
-canvas.addEventListener('webglcontextrestored', () => {
-  const element = document.getElementById('gfx-error');
-  if (element) element.hidden = true;
-});
-
-// render resolution: at most 1.5x, and never more than ~4.2 million pixels (about 2720 x 1530). AO and bloom on a huge
-// Retina window (13M+ pixels) run the GPU out of memory and Chrome drops the WebGL context; the browser upscales
-// instead. Graphics: three presets, chosen in the Help menu and kept in this browser. High is how the game was: 60
-// frames a second, up to 3.2 million pixels (1.5x), ambient occlusion every frame, edge smoothing; on a Retina screen
-// (2x and over) up to 2.3 million pixels (`rpx`, laptops ran hot; 2160x1350 to 1918x1198 at a 1440x900
-// window, 4.48 to 3.71 ms a frame, and at that pixel density it looks the same). Balanced (the default) draws up to 2.2
-// million pixels (1.25x) and works out the ambient occlusion every other frame, and draws 30 frames a second while
-// things are calm (see `calm` below). Battery saver: 30 frames a second, up to 1.4 million pixels (1x), no ambient
-// occlusion or edge smoothing. Measured in PERFORMANCE.md.
-// dyn: automatic resolution (src/render/gpu-scale.js); sharp: the 2048 px ground and building textures
-// (src/render/sharp-textures.js); shadow: the sun's shadow map. high1k, low and minimum are levels Auto can use
-// (below).
-const GFX = {
-  high: { fps: 60, px: 3.2e6, rpx: 2.3e6, pr: 1.5, ao: 1, aa: true, sharp: true, shadow: 2048, label: 'High' },
-  high1k: { fps: 60, px: 3.2e6, rpx: 2.3e6, pr: 1.5, ao: 1, aa: true, shadow: 2048, label: 'High, lighter textures' },
-  balanced: {
-    fps: 60,
-    px: 2.2e6,
-    pr: 1.25,
-    ao: 0.5,
-    aoLite: true,
-    aa: 'fx',
-    calm30: true,
-    dyn: { gpu: 7, min: 0.7 },
-    shadow: 2048,
-    label: 'Balanced',
-  },
-  low: {
-    fps: 60,
-    px: 1.6e6,
-    pr: 1.0,
-    ao: 0,
-    aa: 'fx',
-    calm30: true,
-    dyn: { gpu: 7, min: 0.7 },
-    shadow: 1024,
-    label: 'Low',
-  },
-  battery: {
-    fps: 30,
-    px: 1.4e6,
-    pr: 1.0,
-    ao: 0,
-    aa: false,
-    dyn: { gpu: 6, min: 0.6 },
-    shadow: 1024,
-    label: 'Battery saver',
-  },
-  minimum: { fps: 30, px: 0.9e6, pr: 1.0, ao: 0, aa: false, dyn: { gpu: 6, min: 0.6 }, shadow: 512, label: 'Minimum' },
-};
-
-// Auto (the default; src/render/auto-quality.js): the game moves itself along this ladder by how well the device keeps
-// up, and remembers where it got to in this browser (rh-gfx-auto). The player can still pick High, Balanced or Battery
-// saver by hand (rh-gfx). Browsers left on the old default, Balanced, move to Auto once (rh-gfx-v2).
-const AUTO_LADDER = ['high', 'high1k', 'balanced', 'low', 'battery', 'minimum'];
-let gfxMode = 'auto';
-
-try {
-  const item = localStorage.getItem('rh-gfx');
-  if (!localStorage.getItem('rh-gfx-v2')) {
-    localStorage.setItem('rh-gfx-v2', '1');
-    if (item === 'balanced') localStorage.setItem('rh-gfx', 'auto');
-  }
-  const k2 = localStorage.getItem('rh-gfx');
-  if (k2 === 'high' || k2 === 'balanced' || k2 === 'battery') gfxMode = k2;
-} catch {}
-
-let gfxKey = gfxMode;
-
-if (gfxMode === 'auto') {
-  gfxKey = 'balanced';
-  try {
-    const item = localStorage.getItem('rh-gfx-auto');
-    if (AUTO_LADDER.includes(item)) gfxKey = item;
-  } catch {}
-}
-
-let gfx = GFX[gfxKey];
-const gpuScale = makeGpuScale(renderer);
-
-const pixelRatio = () =>
-  Math.min(
-    devicePixelRatio,
-    gfx.pr,
-    Math.sqrt(((devicePixelRatio > 1.5 && gfx.rpx) || gfx.px) / (innerWidth * innerHeight)),
-    // the preset's cap (High: at most ~3.2 million pixels, 2.3 on Retina (rpx), was 4.2: Retina screens otherwise keep
-    // the GPU flat out)
-  ) * (gfx.dyn ? gpuScale.k : 1);
-
-renderer.setPixelRatio(pixelRatio());
-renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = THEME.day.exp;
-const scene = new THREE.Scene();
-// Positions are worked out once a frame, just before drawing (see frame), not again by every pass that draws the scene
-// (the scene, the AO normal pass): with ~8,600 objects, ~4,500 of them skeleton bones, each update cost about 0.4 ms.
-scene.matrixWorldAutoUpdate = false;
-
-// ...and the parts of the world that are hidden (the tavern and the dungeons while you're outside, the town while
-// you're in one) are skipped
-scene.updateMatrixWorld = function (force) {
-  if (this.matrixWorldNeedsUpdate || force) {
-    this.matrixWorld.copy(this.matrix);
-    this.matrixWorldNeedsUpdate = false;
-  }
-  for (const child of this.children) {
-    if (child.visible) child.updateMatrixWorld(force);
-  }
-};
-
-// Every creature and player model lives in `actors`, which skips the ones that are hidden (off screen, in another
-// zone) when positions are updated: their bones don't move, and the wilds hold ~200 models of which ~60 are on screen
-// (for performance). A model that comes back into view is updated in that same frame, before it's drawn.
-const actors = new THREE.Group();
-actors.name = 'actors';
-scene.add(actors);
-
-actors.updateMatrixWorld = function (force) {
-  if (this.matrixWorldNeedsUpdate || force) {
-    this.matrixWorld.copy(this.matrix);
-    this.matrixWorldNeedsUpdate = false;
-  }
-  for (const child of this.children) {
-    if (child.visible) child.updateMatrixWorld(force);
-  }
-};
-
-const CAM = THEME.camera;
-const PERSP = CAM.type === 'persp';
-let zoom = 1;
-const aspect = () => innerWidth / innerHeight;
-const camera = PERSP
-  ? new THREE.PerspectiveCamera(CAM.fov, aspect(), 1, 300)
-  : new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 400);
-
-const CAM_DIR = new THREE.Vector3(
-  Math.sin(CAM.yaw) * Math.cos(CAM.pitch),
-  Math.sin(CAM.pitch),
-  Math.cos(CAM.yaw) * Math.cos(CAM.pitch),
-).normalize();
-
-// CAM.yaw is what the minimap turns by. The mouse turns the camera: src/game/input/camera-control.js.
-function setCamView(y, p) {
-  if (y === CAM.yaw && p === CAM.pitch) return;
-  CAM.yaw = y;
-  CAM.pitch = p;
-  CAM_DIR.set(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)).normalize();
-}
-
-const camDist = () => (PERSP ? CAM.dist / zoom : 90);
-const camTarget = new THREE.Vector3(2, 0, 4);
-
-// sky env for reflections (water, steel, glass)
-{
-  const pm = new THREE.PMREMGenerator(renderer);
-  const sky = new THREE.Scene();
-  const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    vertexShader:
-      'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader:
-      'varying vec3 vP; void main(){ float h = normalize(vP).y; vec3 c = mix(vec3(0.55,0.5,0.42), vec3(1.0,0.86,0.66), smoothstep(-0.2,0.05,h)); c = mix(c, vec3(0.45,0.62,0.9), smoothstep(0.05,0.6,h)); gl_FragColor = vec4(c*1.2,1.); }',
-  });
-  sky.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), mat));
-  scene.environment = pm.fromScene(sky, 0.02).texture;
-  // Dark fantasy: the light and reflections from a photographed overcast sky over pines (Poly Haven's misty_pines, CC0;
-  // tools/sky_env.py, levelled to the drawn sky's light from above). Loaded with the models and swapped in before the
-  // first frame: built while the game was already drawing, a PMREM left the sun's shadows missing
-  var skyEnv =
-    THEME.id === 'dark'
-      ? new RGBELoader()
-          .loadAsync('/img/sky/env.hdr')
-          .then(texture => {
-            // (on the sky sphere, through the same fromScene as the drawn sky)
-            texture.mapping = THREE.EquirectangularReflectionMapping;
-            const ps = new THREE.Scene();
-            ps.background = texture;
-            const old = scene.environment;
-            scene.environment = pm.fromScene(ps, 0.02).texture;
-            old?.dispose();
-            texture.dispose();
-          })
-          .catch(err => console.warn('sky env failed', err))
-      : null;
-}
+const renderer = createRenderer(canvas);
+const { scene, actors } = createScene();
+initQuality(game);
+const skyLight = addSkyLight(renderer, scene);
 
 showLoading('Loading models…');
 
@@ -685,7 +389,7 @@ await loadModels(id => {
   showLoading('Loaded ' + id + '…');
 });
 
-await skyEnv; // (the photographed sky, above)
+await skyLight;
 showLoading('Painting the town…');
 await new Promise(r => setTimeout(r, 0));
 const shared = { uTime: { value: 0 } };
@@ -703,7 +407,7 @@ initPings(scene);
 // flames to face it; posOf: a zone that follows someone (a Mantle gem's Blizzard)
 fx.kickNear = (x, z, k) => {
   const entity = ents.get(myId);
-  if (entity && (entity.x - x) ** 2 + (entity.z - z) ** 2 < 144) kick = Math.max(kick, k);
+  if (entity && (entity.x - x) ** 2 + (entity.z - z) ** 2 < 144) jolt.kick = Math.max(jolt.kick, k);
 };
 
 initCombatFeel(game); // stuck arrows and blood on the ground (src/game/combat-feel.js)
@@ -862,7 +566,7 @@ for (const event of ['pointerdown', 'keydown']) {
   const v = new THREE.Vector3();
   snd.setLocator((x, z) => {
     v.set(x, 1, z).project(camera);
-    return [v.x, Math.hypot(x - camTarget.x, z - camTarget.z)];
+    return [v.x, Math.hypot(x - cameraTarget.x, z - cameraTarget.z)];
   });
 }
 
@@ -889,222 +593,10 @@ const placeName = (x, z) => {
   return best ? best.name : 'The Wilds';
 };
 
-const post = makePost(renderer, scene, camera);
-post.setQuality(gfx);
-let fxOn = true;
-
-function togglePostEffects() {
-  fxOn = !fxOn;
-  toast(fxOn ? 'Post-FX on' : 'Post-FX off');
-}
-
-// A new size wipes the canvas, so it waits for the next frame and is set just before that frame is drawn. Set at any
-// other moment, the browser can show the wiped canvas: a black flash.
-let pictureSizeDue = false;
-
-function fitPicture() {
-  pictureSizeDue = true;
-}
-
-function applyPictureSize() {
-  if (!pictureSizeDue) return;
-  pictureSizeDue = false;
-  renderer.setPixelRatio(pixelRatio());
-  renderer.setSize(innerWidth, innerHeight);
-  post.setSize(innerWidth, innerHeight);
-}
-
-// a preset picked in the Help menu (src/ui/game-ui/hud-settings.js): the resolution, the effects and the frame rate change at once
-// (and 'auto': back to the level Auto last reached)
-function applyGfx() {
-  fitPicture();
-  post.setQuality(gfx);
-  if (sun.shadow.mapSize.x !== gfx.shadow) {
-    sun.shadow.mapSize.set(gfx.shadow, gfx.shadow);
-    sun.shadow.map?.dispose();
-    sun.shadow.map = null;
-    renderer.shadowMap.needsUpdate = true;
-  }
-  setSharp(!!gfx.sharp);
-  // the Settings line shows it (src/ui/game-ui/hud-settings.js)
-  dispatchEvent(new CustomEvent('rh-gfx-level', { detail: { mode: gfxMode, level: gfxKey, label: gfx.label } }));
-}
-
-addEventListener('rh-gfx', event => {
-  const detail = event.detail;
-  if (detail !== 'auto' && !GFX[detail]) return;
-  gfxMode = detail;
-  try {
-    localStorage.setItem('rh-gfx', detail);
-  } catch {}
-  if (detail === 'auto') {
-    let a = 'balanced';
-    try {
-      const item = localStorage.getItem('rh-gfx-auto');
-      if (AUTO_LADDER.includes(item)) a = item;
-    } catch {}
-    gfxKey = a;
-    autoQ.reset(AUTO_LADDER.indexOf(a));
-  } else {
-    gfxKey = detail;
-  }
-  gfx = GFX[gfxKey];
-  gpuScale.reset();
-  applyGfx();
-});
-
-const autoQ = makeAutoQuality({
-  ladder: AUTO_LADDER,
-  fps: AUTO_LADDER.map(k => GFX[k].fps),
-  start: Math.max(0, AUTO_LADDER.indexOf(gfxKey)),
-  onChange(to, from, why) {
-    if (gfxMode !== 'auto') return;
-    gfxKey = to;
-    gfx = GFX[to];
-    gpuScale.reset();
-    try {
-      localStorage.setItem('rh-gfx-auto', to);
-    } catch {}
-    applyGfx();
-    console.info(`graphics: ${from} -> ${to} (${why})`);
-  },
-  report: r => {
-    if (!net) return;
-    net.send({ t: 'perf', v: 1, mode: gfxMode, ...r, ...(perfDevice && { dev: perfDevice }), zone: myZone });
-    perfDevice = null;
-  },
-});
-
-// what kind of machine (sent with the first report of each visit): the graphics chip's name where the browser tells it
-let perfDevice = (() => {
-  const gl = renderer.getContext();
-  const x = gl.getExtension('WEBGL_debug_renderer_info');
-  const userAgent = navigator.userAgent;
-  return {
-    gpu: String((x && gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '').slice(0, 120),
-    cores: navigator.hardwareConcurrency || null,
-    mem: navigator.deviceMemory || null,
-    dpr: +devicePixelRatio.toFixed(2),
-    screen: [screen.width, screen.height],
-    win: [innerWidth, innerHeight],
-    timer: !!gl.getExtension('EXT_disjoint_timer_query_webgl2'),
-    browser:
-      (userAgent.match(/(Edg|OPR|Firefox|Chrome|Version)\/(\d+)/) || [])[0]?.replace('Version', 'Safari') || 'other',
-    os: /Mac OS X/.test(userAgent)
-      ? 'mac'
-      : /Windows/.test(userAgent)
-      ? 'windows'
-      : /Android/.test(userAgent)
-      ? 'android'
-      : /iPhone|iPad/.test(userAgent)
-      ? 'ios'
-      : /Linux/.test(userAgent)
-      ? 'linux'
-      : 'other',
-  };
-})();
-
-// lights
-const sun = new THREE.DirectionalLight(THEME.day.sun, THEME.day.sunI);
-sun.castShadow = true;
-sun.shadow.mapSize.set(gfx.shadow, gfx.shadow);
-setSharp(!!gfx.sharp);
-Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 160 });
-
-// The sun's shadow covers only what the camera shows (fitSunShadow, every frame), not a fixed 68 m square: about a
-// fifth of the area, so far fewer objects are drawn into it, and a 2048 map is as sharp as the old 4096 one
-// (PERFORMANCE.md). Shadows fall along the light, so in the light's own x/y every caster sits on the spot it shades:
-// the box only has to cover the visible ground (and what stands on it) as seen from the sun.
-const SH = {
-  margin: 3,
-  step: 2,
-  max: 40,
-  size: 2048,
-  corners: [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1],
-  ],
-  heights: [0, 5],
-  m: new THREE.Matrix4(),
-  r: new THREE.Vector3(),
-  u: new THREE.Vector3(),
-  f: new THREE.Vector3(),
-  a: new THREE.Vector3(),
-  b: new THREE.Vector3(),
-  up: new THREE.Vector3(0, 1, 0),
-  zero: new THREE.Vector3(),
-  box: [0, 0, 0, 0],
-};
-
-function fitSunShadow(focus, off) {
-  SH.m.lookAt(off, SH.zero, SH.up).extractBasis(SH.r, SH.u, SH.f); // the shadow camera's own axes
-  camera.updateMatrixWorld();
-  let x0 = Infinity;
-  let x1 = -Infinity;
-  let y0 = Infinity;
-  let y1 = -Infinity;
-  for (const [cx, cy] of SH.corners) {
-    SH.a.set(cx, cy, -1).unproject(camera);
-    SH.b.set(cx, cy, 1).unproject(camera);
-    for (const height of SH.heights) {
-      // where the corner's ray meets height h
-      const dy = SH.a.y - SH.b.y;
-      const t = dy > 1e-4 ? Math.min(1, Math.max(0, (SH.a.y - height) / dy)) : 1;
-      const px = SH.a.x + (SH.b.x - SH.a.x) * t - focus.x;
-      const py = SH.a.y + (SH.b.y - SH.a.y) * t;
-      const pz = SH.a.z + (SH.b.z - SH.a.z) * t - focus.z;
-      const lx = px * SH.r.x + py * SH.r.y + pz * SH.r.z;
-      const ly = px * SH.u.x + py * SH.u.y + pz * SH.u.z;
-      x0 = Math.min(x0, lx);
-      x1 = Math.max(x1, lx);
-      y0 = Math.min(y0, ly);
-      y1 = Math.max(y1, ly);
-    }
-  }
-  // whole steps, so the box only changes while zooming (a changing box would make shadow edges crawl)
-  const q = (v, dir) =>
-    Math.max(-SH.max, Math.min(SH.max, (dir < 0 ? Math.floor : Math.ceil)((v + dir * SH.margin) / SH.step) * SH.step));
-  const L = q(x0, -1);
-  const R = q(x1, 1);
-  const B = q(y0, -1);
-  const T = q(y1, 1);
-  const c = sun.shadow.camera;
-  if (L !== SH.box[0] || R !== SH.box[1] || B !== SH.box[2] || T !== SH.box[3]) {
-    SH.box = [L, R, B, T];
-    c.left = L;
-    c.right = R;
-    c.bottom = B;
-    c.top = T;
-    c.updateProjectionMatrix();
-  }
-  // move in whole shadow texels across the light's view, so edges stay still while the hero walks
-  const tx = (R - L) / SH.size;
-  const ty = (T - B) / SH.size;
-  const lx = focus.x * SH.r.x + focus.z * SH.r.z;
-  const ly = focus.x * SH.u.x + focus.z * SH.u.z;
-  sun.target.position
-    .set(focus.x, 0, focus.z)
-    .addScaledVector(SH.r, Math.round(lx / tx) * tx - lx)
-    .addScaledVector(SH.u, Math.round(ly / ty) * ty - ly);
-  sun.position.copy(sun.target.position).add(off);
-}
-
-// the glacier's sun: low and on the far side, so shadows stretch towards the camera where you can see them (the day's
-// sun stands behind the camera there, and its shadows hid behind what cast them)
-const ICE_SUN = new THREE.Vector3(-36, 23, -5);
-const SUN_DAY = new THREE.Vector3(...THEME.sunDir);
-const SUN_NIGHT = new THREE.Vector3(...(DARKHUD ? [24, 40, 14] : [26, 50, -18]));
-const sunOff = new THREE.Vector3();
-sun.shadow.bias = -0.0003;
-sun.shadow.normalBias = 0.04;
-sun.shadow.radius = THEME.shadowRadius;
-scene.add(sun, sun.target);
-const hemi = new THREE.HemisphereLight(THEME.day.hemiS, THEME.day.hemiG, THEME.day.hemiI);
-scene.add(hemi);
-const fog = new THREE.Fog(THEME.day.fog, ...THEME.fogRange);
-scene.fog = fog;
+initDrawing(game);
+initSun(game, getLevel().shadow);
+initLighting(game);
+applyTextureDetail();
 
 // ------------------------------------------------------------------ NPCs (decorative + quest giver)
 const npcs = [];
@@ -1491,41 +983,9 @@ const journal = {
 let net = null;
 initServerMessages(game); // what the server sends (src/game/server/)
 
-let shake = 0;
-let kick = 0;
-let night = 0;
-let nightT = 0;
-
-// Only in themes without the day and night cycle.
-function toggleNight() {
-  if (!CYCLE) nightT = nightT ? 0 : 1;
-}
-
 initInput(game); // the mouse and the keyboard (src/game/input.js)
 
-addEventListener('resize', fitPicture);
-
-// a window moved to a screen of another scale (a Retina laptop and a 1× monitor) changes devicePixelRatio, which
-// doesn't always come with a resize event
-{
-  const watchScale = () =>
-    matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener(
-      'change',
-      () => {
-        fitPicture();
-        watchScale();
-      },
-      { once: true },
-    );
-  watchScale();
-}
-
-const { DAY, CYCLE, sunFor, applyLighting } = createLighting(game); // src/game/lighting.js
-let dusk = 0;
-let dayHour = 9;
-let dayP = 0.375;
-let dayAt = performance.now();
-// over the foot of the minimap (style.css .mm-time)
+initDayClock();
 
 // ------------------------------------------------------------------ fading occluders (anything between camera and
 // hero)
@@ -1535,7 +995,7 @@ const _rc = new THREE.Raycaster();
 const _off = new THREE.Vector3();
 
 function updateFades(dt, focus) {
-  _off.copy(camera.position).sub(camTarget);
+  _off.copy(camera.position).sub(cameraTarget);
   const L = _off.length();
   _off.normalize();
   for (const fadeable of world.fadeables) {
@@ -1775,134 +1235,15 @@ let frames = 0;
 let fpsT = 0;
 let time = 0;
 let mapT = 0;
-const proj = new THREE.Vector3();
-// what the camera sees (with a margin, so shadows at the edge stay)
-const VIEW = new THREE.Frustum();
-const VIEW_M = new THREE.Matrix4();
-const VIEW_S = new THREE.Sphere(new THREE.Vector3(), 6);
-
-function isInView(x, z) {
-  VIEW_S.center.set(x, 1, z);
-  return VIEW.intersectsSphere(VIEW_S);
-}
-
-function toScreen(p) {
-  // where a label for this spot in the world goes, in the interface's pixels
-  proj.copy(p).project(camera);
-  return [(proj.x * 0.5 + 0.5) * uiWidth(), (-proj.y * 0.5 + 0.5) * uiHeight(), proj.z];
-}
-
-// frame pacing: at most 60 frames a second (ProMotion screens would otherwise ask for 120), and 20 while the window
-// isn't in focus; the sun's shadow map is redrawn every other frame (it's about a third of the frame's GPU time)
-let lastFrameAt = 0;
-let frameNo = 0;
-let lastRaf = 0;
-let refreshMs = 1000 / 60;
 let zoneAt = 0;
-renderer.shadowMap.autoUpdate = false;
-// Balanced: 30 frames a second while it's calm: a window open (the bag, skills, the map, the journal), or the hero
-// standing still for 1.5 s with no creature within 20 m and no input. Any click, key, wheel or mouse move, or the hero
-// moving, brings 60 back on the next frame. Checked four times a second.
-// Also (the fans again) inside the town walls with no fight within 20 m, walking or not: the town is where you shop,
-// talk and walk, and input doesn't break that kind of calm (`calmTown`), or every mouse move would bring 60 back.
-let calm = false;
-let calmTown = false;
-let calmAt = 0;
-let heroAt = [NaN, NaN];
-let heroMovedAt = 0;
-let inputAt = 0;
-
-for (const event of ['pointerdown', 'pointermove', 'keydown', 'wheel']) {
-  addEventListener(
-    event,
-    () => {
-      inputAt = performance.now();
-      if (calm && !calmTown) {
-        calm = false;
-        calmAt = inputAt;
-      }
-    },
-    { passive: true, capture: true },
-  );
-}
-
-function checkCalm(now) {
-  calmAt = now;
-  const entity = ents.get(myId);
-  if (!entity) {
-    calm = false;
-    return;
-  }
-  if (Math.hypot(entity.x - heroAt[0], entity.z - heroAt[1]) > 0.05 || !(heroAt[0] === heroAt[0])) {
-    heroAt = [entity.x, entity.z];
-    heroMovedAt = now;
-  }
-  // only a creature that's fighting (fg: after someone) keeps the 60: the main map's creatures leave you alone until
-  // attacked, so a calm pack wandering 15 m off kept the town gate at 60 for nothing; one that turns on you is fighting
-  // by the next check (a quarter of a second)
-  let foe = false;
-  for (const v of ents.values()) {
-    if (
-      v !== entity &&
-      v.d?.k !== 'player' &&
-      v.d?.hp > 0 &&
-      v.d.fg &&
-      v.zone === entity.zone &&
-      Math.abs(v.x - entity.x) < 20 &&
-      Math.abs(v.z - entity.z) < 20 &&
-      Math.hypot(v.x - entity.x, v.z - entity.z) < 20
-    ) {
-      foe = true;
-      break;
-    }
-  }
-  calmTown = !foe && inTownWalls();
-  calm =
-    calmTown ||
-    ui.isOpen() ||
-    worldMap.isOpen() ||
-    journal.isOpen() ||
-    (!foe && now - heroMovedAt > 1500 && now - inputAt > 1500);
-}
-
-// the window not in focus (another app in front, the game on a second screen): 20 frames a second, and 10 after 3 s of
-// that: nobody's playing, and 20 cost about half of what playing does
-let blurAt = 0;
 
 function frame(now = performance.now()) {
-  if (gfx.calm30 && now - calmAt > 250) checkCalm(now);
-  const away = !document.hasFocus();
-  if (!away) {
-    blurAt = 0;
-  } else if (!blurAt) blurAt = now;
-  let minGap;
-  if (away) {
-    if (now - blurAt > 3000) {
-      minGap = 1000 / 10;
-    } else {
-      minGap = 1000 / 20;
-    }
-  } else if (gfx.fps >= 60 && !(gfx.calm30 && calm)) {
-    minGap = 1000 / 70;
-  } else {
-    // 70: a 60 Hz screen never skips, a 120 Hz one draws every other refresh; 35: every other (every fourth at 120 Hz)
-    minGap = 1000 / 35;
-  }
-  // the screen's refresh: the shortest gap between two callbacks
-  if (now - lastRaf >= 4.5 && now - lastRaf < refreshMs) refreshMs = Math.max(6.9, now - lastRaf);
-  lastRaf = now;
-  if (now - lastFrameAt < minGap) {
+  if (!startFrame(now, getLevel())) {
     requestAnimationFrame(frame);
     return;
   }
-  // for Auto: how long this frame took to come, and what it aimed at
-  const gap = now - lastFrameAt;
-  const aim = Math.min(gfx.fps >= 60 && !(gfx.calm30 && calm) ? 60 : 30, 1000 / refreshMs);
-  lastFrameAt = now;
-  frameNo++;
-  const t0 = performance.now();
-  // at 30 a second, every frame (the shadows still move 30 times a second)
-  renderer.shadowMap.needsUpdate = gfx.fps < 60 || (gfx.calm30 && calm) || away || frameNo % 2 === 0 || frameNo < 3;
+  const startedAt = performance.now();
+  renderer.shadowMap.needsUpdate = needsNewShadows();
   // the bow looks' clock (bow-look.js), whoever is playing
   const dt = Math.min(0.05, clock.getDelta());
   time += dt;
@@ -1989,47 +1330,17 @@ function frame(now = performance.now()) {
     if (world.fireplaceLight) world.fireplaceLight.shadow.autoUpdate = myZone === 'tavern';
     if (world.homeHearth) world.homeHearth.shadow.autoUpdate = myZone === 'home';
   }
-  zoom = damp(zoom, getWantedZoom(), 8, dt);
-  if (PERSP) {
-    camera.aspect = aspect();
-    camera.updateProjectionMatrix();
-  } else {
-    const vh = CAM.viewH / zoom;
-    camera.left = (-vh * aspect()) / 2;
-    camera.right = (vh * aspect()) / 2;
-    camera.top = vh / 2;
-    camera.bottom = -vh / 2;
-    camera.updateProjectionMatrix();
-  }
-  if (entity) {
-    const snap = enteringWorld() || Math.hypot(entity.x - camTarget.x, entity.z - camTarget.z) > 20;
-    const follow = snap ? 1 : 1 - Math.exp(-6 * dt);
-    camTarget.x = lerp(camTarget.x, entity.x, follow);
-    camTarget.z = lerp(camTarget.z, entity.z, follow);
-  }
-  shake = Math.max(0, shake - dt);
-  const sh = shake * shake * (PERSP ? 0.6 : 1.2);
-  // the punch: the camera thrown in towards the ground and eased back over 0.2 s
-  kick = Math.max(0, kick - dt * 5);
-  const kk = kick * kick;
   updateCameraTurn(dt);
-  camera.position
-    .copy(camTarget)
-    .addScaledVector(CAM_DIR, camDist() * (1 - 0.07 * kk))
-    .add(new THREE.Vector3((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh - 0.35 * kk, 0));
-  camera.lookAt(camTarget.x, camTarget.y + (PERSP ? 0.6 : 0), camTarget.z);
-  // sun follows focus so the shadow map stays sharp around the hero
-  if (CYCLE) sunFor(dayHour);
-  else sunOff.copy(SUN_DAY).lerp(SUN_NIGHT, night);
-  // the glacier's own low sun, whatever the hour
-  if (DGN(myZone)?.theme === 'ice') sunOff.copy(ICE_SUN);
-  fitSunShadow(camTarget, sunOff);
-  applyLighting(dt);
-  motes.pos.copy(camTarget);
+  updateCamera(dt, entity, getWantedZoom());
+  updateSun();
+  updateDayClock(dt);
+  updateDaylight(dt);
+  applyLighting();
+  motes.pos.copy(cameraTarget);
   {
     // a dungeon's own per-frame work (the cave's lights follow the hero; the glacier's footprints)
     const dg = world.dg[myZone];
-    if (dg?.visible) dg.userData.tick?.(dt, camTarget, ents.get(myId));
+    if (dg?.visible) dg.userData.tick?.(dt, cameraTarget, ents.get(myId));
   }
 
   // entities
@@ -2041,15 +1352,13 @@ function frame(now = performance.now()) {
     snd.setScene({
       zone: DGN(myZone)?.theme === 'ice' ? 'glacier' : DGN(myZone) ? 'cave' : myZone,
       inTown: inTownWalls(),
-      night,
+      night: daylight.night,
       boss: !!DGN(myZone) && dgPhase === 'boss',
     });
     snd.tick(dt);
   }
   updateFootsteps(ents.get(myId));
   ui.setTownPortal({ casting: tpCasting > 0 ? 2.5 : 0, ret: canReturnThroughPortal() });
-  camera.updateMatrixWorld();
-  VIEW.setFromProjectionMatrix(VIEW_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   drawEntities(dt);
   // the Meshy figures: talk while you're in their dialogue or their shop; Oswin works at his anvil unless someone's
   // close
@@ -2067,15 +1376,14 @@ function frame(now = performance.now()) {
   // only those on screen animate; the Meshy figures (which never cull themselves) are hidden off screen too
   for (const npc of npcs) {
     if (npc.root.parent.visible) {
-      VIEW_S.center.set(npc.root.position.x, 1, npc.root.position.z);
-      const on = VIEW.intersectsSphere(VIEW_S);
+      const on = isInView(npc.root.position.x, npc.root.position.z);
       if (npc.skinned) npc.root.visible = on;
       if (on) npc.update(dt, 0);
     }
   }
-  if (folk && myZone === 'town') folk.update(dt, dayHour, VIEW, VIEW_S);
-  if (farmFolk && myZone === 'town') farmFolk.update(dt, dayHour, VIEW, VIEW_S);
-  if (wildlife && myZone === 'town') wildlife.update(dt, dayHour, VIEW, VIEW_S, me);
+  if (folk && myZone === 'town') folk.update(dt, daylight.hour, viewFrustum, bodySphere);
+  if (farmFolk && myZone === 'town') farmFolk.update(dt, daylight.hour, viewFrustum, bodySphere);
+  if (wildlife && myZone === 'town') wildlife.update(dt, daylight.hour, viewFrustum, bodySphere, me);
   updateGathering(time);
   for (const questNpc of questNpcs) {
     const vis = myZone === 'town';
@@ -2132,14 +1440,7 @@ function frame(now = performance.now()) {
   showSelection();
 
   updateFades(dt, entity);
-  if (PERSP) {
-    fx.setScale(
-      (renderer.getPixelRatio() * innerHeight) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)),
-      true,
-    );
-  } else {
-    fx.setScale((renderer.getPixelRatio() * innerHeight) / (camera.top - camera.bottom), false);
-  }
+  fx.setScale(pixelsPerMetre(renderer.getPixelRatio()), HAS_PERSPECTIVE);
   fx.update(dt, myZone, time);
 
   tickCombatFeel(dt); // stuck arrows follow their bones, blood fades (src/game/combat-feel.js)
@@ -2160,8 +1461,7 @@ function frame(now = performance.now()) {
     const vis = chestView.zn === myZone;
     chestView.g.visible = vis;
     if (vis) {
-      VIEW_S.center.set(chestView.x, 0.5, chestView.z);
-      if (VIEW.intersectsSphere(VIEW_S)) chestView.update(dt);
+      if (isInView(chestView.x, chestView.z, 0.5)) chestView.update(dt);
     }
   }
   for (const lootView of lootViews.values()) {
@@ -2222,27 +1522,11 @@ function frame(now = performance.now()) {
   updateGuide();
   if (myZone === 'glacier') world.glacierObj?.tick(dt, time, camera);
   updateCreatureMissiles(dt);
-  post.grade.uniforms.uTime.value = time % 10;
-  scene.updateMatrixWorld(); // once a frame (scene.matrixWorldAutoUpdate is off: see `actors`)
-  applyPictureSize();
-  const gq = gpuScale.begin();
-  if (fxOn) post.render();
-  else renderer.render(scene, camera);
-  gpuScale.end(gq);
+  drawPicture(time);
   if (entity && !caveWait) loadScreen.rendered?.();
   showWorldWhenReady(entity, caveWait);
-  // Auto graphics (auto-quality.js): this frame's timing; it decides only in Auto, but measures for the reports in any
-  // mode
-  autoQ.frame(
-    gap,
-    aim,
-    performance.now() - t0,
-    !away && !document.hidden && !loadScreen.on && now - zoneAt > 3000 && frameNo > 30,
-  );
-  autoQ.gpu(gpuScale.ms);
-  autoQ.tick(now, gpuScale.ms, !!gfx.dyn && gpuScale.ms != null && gpuScale.k > gfx.dyn.min + 0.01, gfxMode === 'auto');
-  // automatic resolution (gpu-scale.js)
-  if (gpuScale.poll(now, gfx.dyn)) fitPicture();
+  const isSettled = !loadScreen.on && now - zoneAt > 3000 && pace.frameNumber > 30;
+  measureFrame(now, performance.now() - startedAt, isSettled && !pace.isAway && !document.hidden);
   frames++;
   fpsT += dt;
   if (fpsT > 0.5) {
@@ -2350,14 +1634,14 @@ requestAnimationFrame(frame);
 
 // debug handle
 window.__rh = {
-  gpuScale,
-  autoQ,
+  gpuScale: getGpuScale(),
+  autoQ: getAutoQuality(),
   sharpState,
   get gfxLevel() {
-    return gfxKey;
+    return getLevelName();
   },
   get gfxMode() {
-    return gfxMode;
+    return getMode();
   },
   unloadDungeon,
   THREE,
@@ -2367,7 +1651,7 @@ window.__rh = {
   wildlife,
   npcModels,
   snd,
-  CAM_DIR,
+  CAM_DIR: cameraDirection,
   world,
   ents,
   lootViews,
@@ -2381,7 +1665,7 @@ window.__rh = {
   },
   ui,
   VENDORS,
-  post,
+  post: getPost(),
   renderer,
   modelCharacter,
   get me() {

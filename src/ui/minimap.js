@@ -204,7 +204,7 @@ export function createMinimap(game) {
       context.fillRect(0, 0, width, width);
     }
     context.translate(width / 2, width / 2);
-    context.rotate(game.CAM.yaw);
+    context.rotate(THEME.camera.yaw);
     context.scale(game.ui.state.mapZoom || 1, game.ui.state.mapZoom || 1);
     context.translate(-(game.me.x - bounds.minX) * stats, -(game.me.z - bounds.minZ) * stats);
     {
@@ -236,7 +236,7 @@ export function createMinimap(game) {
     const glyph = (wx, wz, path) => {
       context.save();
       context.translate((wx - bounds.minX) * stats, (wz - bounds.minZ) * stats);
-      context.rotate(-game.CAM.yaw);
+      context.rotate(-THEME.camera.yaw);
       context.beginPath();
       context.arc(0, 0, 17, 0, 7);
       context.fillStyle = 'rgba(40,24,6,0.85)';
@@ -449,8 +449,8 @@ export function createMinimap(game) {
     // of view
     game.questGoals = game.myZone === 'town' ? questTargets(game.meQ()) : [];
     const k = stats * (game.ui.state.mapZoom || 1);
-    const cosine = Math.cos(game.CAM.yaw);
-    const sine = Math.sin(game.CAM.yaw);
+    const cosine = Math.cos(THEME.camera.yaw);
+    const sine = Math.sin(THEME.camera.yaw);
     const edge = width / 2 - 14;
     const near = new Map();
     for (const questGoal of game.questGoals) {

@@ -2,6 +2,7 @@
 // last one. This file is the order things are brought up to date in; how is in the file of each subject.
 import { handleEvent } from '../events.js';
 import { syncChests, syncLoot } from '../loot.js';
+import { setDayPart } from '../picture/day-cycle.js';
 import { updateTownPortals } from '../town-portals.js';
 import { updateChannels } from './channels.js';
 import { updateEntities } from './entities.js';
@@ -20,15 +21,9 @@ export function onUpdate(update) {
   if (update.me) updateOwnCharacter(update.me);
   syncLoot(update.loot || []);
   if (update.chests) syncChests(update.chests);
-  if (update.dp != null) updateClock(update.dp);
+  if (update.dp != null) setDayPart(update.dp);
   updateTownPortals(update.tps || [], update.me?.dg?.ho);
   for (const event of update.ev) {
     handleEvent(event);
   }
-}
-
-// `dayPart`: 0 to 1 through the day. src/game/lighting.js counts on from here.
-function updateClock(dayPart) {
-  game.dayP = dayPart;
-  game.dayAt = performance.now();
 }

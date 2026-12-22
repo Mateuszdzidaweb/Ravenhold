@@ -1,6 +1,7 @@
 // The name and health bar over a head, and the speech bubble. Players always show theirs; a creature when it is hurt,
 // selected or hunted, or when Settings → Names shows them all (src/ui/game-ui/hud-settings.js).
 import { isSelected } from '../input/selection.js';
+import { toScreen } from '../picture/camera.js';
 import { bodyOf } from './bodies.js';
 
 const NAMES_KEY = 'rh-names';
@@ -70,7 +71,7 @@ function isWithin(view, distance) {
 }
 
 function placeAbove(view, element, height) {
-  const [left, top] = game.toScreen(game.headPos(view, height));
+  const [left, top] = toScreen(game.headPos(view, height));
   element.style.left = left + 'px';
   element.style.top = top + 'px';
 }

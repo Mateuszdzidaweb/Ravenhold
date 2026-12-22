@@ -250,7 +250,7 @@ export function makePost(renderer, scene, camera) {
     ao: gTAOPass,
     bloom,
     grade,
-    // the graphics setting (src/main.js GFX): ambient occlusion every frame (1), every other (0.5) or off (0), and with
+    // the graphics setting (src/game/picture/levels.js): ambient occlusion every frame (1), every other (0.5) or off (0), and with
     // fewer samples (`aoLite`, 8 and 8 instead of 12 and 16); edge smoothing SMAA (true), FXAA ('fx') or off
     setQuality(q) {
       gTAOPass.enabled = q.ao > 0;

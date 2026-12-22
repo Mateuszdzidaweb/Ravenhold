@@ -54,7 +54,7 @@ Visual effects: skills and their elements, the town portal, day and night. Part 
   - **Where it shows:** both ends stand in the world (only you can use yours), as blue rings on the world map and minimap. Your far end in the cave shows at the cave mouth on the town map.
   - **Limits:** one portal per player; it closes after 15 minutes or when you log out.
 
-- **Day and night (13 Nov 2026; `DAY` in `shared/world.js`, `applyLighting` in `src/main.js`; Dark fantasy only):** one clock for everyone, kept by the server and sent with every snapshot (from the wall clock, so a restart keeps the time).
+- **Day and night (13 Nov 2026; `DAY` in `shared/world.js`, `applyLighting` in `src/game/picture/lighting.js`; Dark fantasy only):** one clock for everyone, kept by the server and sent with every snapshot (from the wall clock, so a restart keeps the time).
   - **Length:** a full day takes 40 minutes (an in-game hour is 100 s): day 06:30–18:00, dusk to 21:00, night 21:00–04:00, dawn to 06:30.
   - **Light:** the theme's day, dusk and night palettes are blended (sun, sky and ground light, fog, exposure, the colour grade). The sun rises in the east, crosses high at noon and sets low, so shadows swing and lengthen through the day. It moves a little every frame (until 18 Nov 2026 it stepped every ~2 s, and shadows visibly jumped). At night the moon's cold light takes over, the town's lamps and windows light up, and the lanterns glow.
   - **Clock:** a sun or moon with the part of the day and the hour sits at the foot of the minimap.

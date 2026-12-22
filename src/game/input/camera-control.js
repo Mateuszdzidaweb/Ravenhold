@@ -2,6 +2,7 @@
 // it; double-click the wheel for the usual view; roll it to zoom. Turning is Dark fantasy only, and only outdoors: the
 // buildings and dungeons have their near walls cut away for the usual view. Your angle comes back when you step out.
 import { THEME } from '../../theme.js';
+import { setCameraView } from '../picture/camera.js';
 import { reportControlUsed } from '../tutorial.js';
 
 const { camera: CAMERA } = THEME;
@@ -54,11 +55,11 @@ export function updateCameraTurn(dt) {
   const isThere = Math.abs(yawLeft) <= CLOSE_ENOUGH && Math.abs(tiltLeft) <= CLOSE_ENOUGH;
   if (game.myZone !== shownZone || isThere) {
     shownZone = game.myZone;
-    game.setCamView(wanted.yaw, wanted.tilt);
+    setCameraView(wanted.yaw, wanted.tilt);
     return;
   }
   const share = 1 - Math.exp(-TURN_EASING * dt);
-  game.setCamView(CAMERA.yaw + yawLeft * share, CAMERA.pitch + tiltLeft * share);
+  setCameraView(CAMERA.yaw + yawLeft * share, CAMERA.pitch + tiltLeft * share);
 }
 
 function zoomByWheel(event) {

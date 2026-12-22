@@ -1,7 +1,7 @@
 // Auto graphics. Every drawn frame is timed against the frame rate it was meant to make (60, or 30 where the preset
 // allows it); every 4 s of play the window is judged:
 //  - too slow: under 85 % of the target speed, or more than 20 % of the frames a refresh late, twice running (8 s) ->
-//    one level down the ladder (src/main.js AUTO_LADDER: sharper textures, effects, resolution, shadows, then 30 fps).
+//    one level down the ladder (src/game/picture/levels.js: sharper textures, effects, resolution, shadows, then 30 fps).
 //    While the automatic resolution (gpu-scale.js) still has room to draw smaller, it gets two more windows first.
 //  - comfortable: at the target, under 3 % late, for 30 s, with the graphics chip under 55 % of the frame's time (when
 //    the browser can time it) and the game's own code under half -> one level up.

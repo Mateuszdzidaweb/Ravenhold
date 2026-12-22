@@ -4,6 +4,8 @@ import { THEME } from '../../theme.js';
 import { chatUI } from '../../ui/chat.js';
 import { slotForKey } from '../../ui/key-bindings.js';
 import { closeDialog, dialogNpc } from '../../ui/npc-dialog.js';
+import { toggleNight } from '../picture/day-cycle.js';
+import { togglePostEffects } from '../picture/draw.js';
 import { useTownPortalKey } from '../town-portals.js';
 import { useSlot } from './casting.js';
 import { isChatLineFocused, onChatLineKey } from './chat-line.js';
@@ -25,9 +27,9 @@ const KEY_ACTIONS = {
   m: () => game.worldMap.toggle(),
   t: () => useTownPortalKey(),
   f: event => useWhatIsBesideYou(event),
-  o: () => (IS_DARK ? game.ui.togglePvp() : game.togglePostEffects()),
+  o: () => (IS_DARK ? game.ui.togglePvp() : togglePostEffects()),
   h: () => toggleHelp(),
-  n: () => game.toggleNight(),
+  n: toggleNight,
 };
 
 // The browser would scroll the page, or type the key into the chat line that just opened.
@@ -85,7 +87,7 @@ function roll() {
 // Shift+F switches the screen effects in Dark fantasy, where O is PvP.
 function useWhatIsBesideYou(event) {
   if (!event.shiftKey) game.net.send({ t: 'interact' });
-  else if (IS_DARK) game.togglePostEffects();
+  else if (IS_DARK) togglePostEffects();
 }
 
 function toggleHelp() {
