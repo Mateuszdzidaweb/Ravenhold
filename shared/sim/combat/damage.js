@@ -80,14 +80,14 @@ export class DamagePart {
     }
   }
 
-  // Life and mana the attacker gets from the blow.
+  // Life and mana the attacker gets from the blow. The dead get none: their last arrows can still be in the air.
   giveBackLife(hit) {
-    if (!hit.isByPlayer) return;
-    const { by, dot } = hit;
+    const { by, dot, isByPlayer } = hit;
+    if (!isByPlayer || by.hp <= 0) return;
     if (dot === 'poison') leechPoison(hit);
     if (dot) return;
-    if (by.hp > 0 && isCreature(hit.target)) leechHit(hit);
-    if (hit.gems?.leech && by.hp > 0 && hit.target.kind !== 'player') siphon(hit);
+    if (isCreature(hit.target)) leechHit(hit);
+    if (hit.gems?.leech && hit.target.kind !== 'player') siphon(hit);
     // The Ouroboros awake: twice as much.
     const times = this.serpent(by) ? OURO.perHit : 1;
     if (by.S.lifeOnHit) heal(by, by.S.lifeOnHit * times);
@@ -145,7 +145,7 @@ function isBig({ def }) {
 // Leeching Venom
 function leechPoison({ by, amount }) {
   const buff = by.buffs.find(({ leech }) => leech);
-  if (buff && by.hp > 0) heal(by, amount * buff.leech);
+  if (buff) heal(by, amount * buff.leech);
 }
 
 // Battle Fury and Berserker Rage

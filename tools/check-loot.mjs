@@ -310,6 +310,22 @@ ok(thornStages[5].leechPct === 3 && SETS.thorn.bonus[6].asPct === 8, 'six pieces
   ok(count('die') === 1 && count('xp') === 1, 'and the kill counts once', `${count('die')} deaths`);
   ok(!target.aggro, 'and the dead one is after nobody');
 }
+{
+  // An arrow already in the air when the archer dies, and Thorns against the blow that kills.
+  const sim = new Sim();
+  const player = sim.addPlayer('dead', 'D', 0, 'archer', { cls: 'archer', name: 'D', look: 0, level: 15 });
+  player.S = { ...player.S, lifeOnHit: 5, manaOnHit: 5, thorns: 30, block: 0, evadeCh: 0 };
+  const wolf = { id: 'w', kind: 'wolf', x: player.x, z: player.z, zone: player.zone, fx: {}, def: {}, aggro: true };
+  Object.assign(wolf, { armor: 0, hp: 1e6, maxHp: 1e6, level: 1 });
+  sim.damage(player, 1e6, wolf, false, 'atk');
+  const isDead = player.hp === 0 && player.state === 'dead';
+  ok(isDead, 'Life on Hit through Thorns saves nobody from a deadly blow', player.hp);
+  sim.damage(wolf, 10, player, false, 'power');
+  ok(player.hp === 0, 'an arrow that lands after its archer died gives no life back', player.hp);
+  player.hp = 1;
+  sim.damage(wolf, 10, player, false, 'power');
+  ok(player.hp === 6, 'the living get their Life on Hit', player.hp);
+}
 
 const sentinelEntries = gearEntries(11).filter(entry => entry.set === 'shadowbow');
 ok(sentinelEntries.length === 6, 'all six Shadowbow Sentinel pieces appear in the guide');
