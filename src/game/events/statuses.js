@@ -1,4 +1,4 @@
-// The 'fx' event: something taking hold of a body, named by `event.k` (a stun, a freeze, a shock, an infection...).
+// The 'fx' event: something taking hold of a body, named by `event.k` (a stun, a freeze, a shock...).
 import { closeMark, lightningStyle } from '../../render/lightning-path.js';
 import { bodyOf } from '../entities/bodies.js';
 import { plantFuses } from './fuses.js';
@@ -10,7 +10,6 @@ const STATUSES = {
   wind: secondWind,
   shroud,
   fuse: lightFuse,
-  infect,
   shock,
   discharge,
   stun,
@@ -61,12 +60,6 @@ function lightFuse(event, entity) {
   plantFuses(entity, event.n || 1, elementColor(event.el));
   game.fx.sparks(game.headPos(entity, 1.1), 4);
   game.snd.play('charge', entity, { gain: 0.2, rate: 2 });
-}
-
-// Contagion Shot's infection
-function infect(event, entity) {
-  game.fx.statusBurst(game.headPos(entity, 1.0), 'infect');
-  game.snd.play('poison', entity, { gain: 0.5, rate: 1.2 });
 }
 
 function shock(event, entity) {

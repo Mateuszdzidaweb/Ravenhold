@@ -5,17 +5,22 @@ import { THEME } from '../theme.js';
 import { Earth } from './earth.js';
 import { createGlowBall } from './effects/arrow-parts.js';
 import { shootArrow } from './effects/arrows.js';
+import { addPool } from './effects/bile-pool.js';
+import { swirlBuffAura } from './effects/buff-auras.js';
 import { addElementImpact, castFlash } from './effects/element-hits.js';
 import { Emitters } from './effects/emitters.js';
 import { dropMeteor, gatherToxicCloud, rainArrows, rainWave } from './effects/from-the-sky.js';
 import { addPierceRing, addRotBurst } from './effects/gem-hits.js';
 import { ClickMark, createHoverRing, createTargetRing, turnTargetRing } from './effects/ground-marks.js';
 import { GroundSkills } from './effects/ground-skills.js';
+import { warnCircle, warnCone, warnLine } from './effects/ground-warnings.js';
 import { fireMagicMissile, fireMusket } from './effects/gunfire.js';
 import { addIceChips, addIceSpikes, addIceSplinters, shatterIce } from './effects/ice.js';
 import { addArc, strikeFromSky } from './effects/lightning-arcs.js';
 import { ParticlePool, setParticlePerspective } from './effects/particles.js';
 import { keepShaders } from './effects/shader-keepers.js';
+import { burstStatus } from './effects/status-bursts.js';
+import { drawStatuses } from './effects/status-ticks.js';
 import { addStreak, lobEmber } from './effects/streaks.js';
 import { updateTransients } from './effects/transients.js';
 import { Fire } from './fire.js';
@@ -207,122 +212,36 @@ export class Effects {
     shatterIce(this, place, size);
   }
 
-  // while an archer's buff lasts: a slow swirl of its element around them
-  buffAura(p, el, dt) {
-    // Kindle: the fire sigil turning at their feet (p is the same object every frame)
-    if (el === 'fire' && DARK) this.fire.sigil(p, p, dt);
-    // Stormcaller: arcs flickering round him
-    if (el === 'lightning' && DARK) this.light.aura(p, dt);
-    if (Math.random() > dt * 22) return;
-    const a = performance.now() / 260 + R(0, 6.28);
-    const r = R(0.45, 0.65);
-    const x = p.x + Math.cos(a) * r;
-    const z = p.z + Math.sin(a) * r;
-    const y = R(0.2, 1.7);
-    if (el === 'fire') {
-      this.add.spawn(
-        x,
-        y,
-        z,
-        -Math.sin(a) * 0.6,
-        R(0.6, 1.4),
-        Math.cos(a) * 0.6,
-        R(0.4, 0.7),
-        R(0.1, 0.16),
-        0.02,
-        [1, 0.62, 0.22, 0.9],
-        [0.9, 0.2, 0.02, 0],
-      );
-    } else if (el === 'lightning') {
-      this.add.spawn(
-        x,
-        y,
-        z,
-        -Math.sin(a) * 2,
-        R(-0.5, 0.5),
-        Math.cos(a) * 2,
-        R(0.12, 0.25),
-        0.08,
-        0.02,
-        [0.9, 0.94, 1, 1],
-        [0.5, 0.6, 1, 0],
-      );
-    } else if (el === 'poison') {
-      this.norm.spawn(
-        x,
-        y,
-        z,
-        0,
-        R(-0.4, -0.1),
-        0,
-        R(0.5, 0.8),
-        R(0.07, 0.1),
-        0.03,
-        [0.6, 0.64, 0.22, 0.85],
-        [0.4, 0.44, 0.12, 0],
-        3,
-      );
-    } else if (el === 'frost') {
-      this.norm.spawn(
-        x,
-        y,
-        z,
-        -Math.sin(a) * 0.4,
-        R(-0.1, 0.2),
-        Math.cos(a) * 0.4,
-        R(0.6, 1),
-        R(0.06, 0.1),
-        0.02,
-        [0.88, 0.93, 0.96, 0.85],
-        [0.8, 0.86, 0.9, 0],
-      );
-    } else if (el === 'fury') {
-      // the warrior's Fury buffs: embers climbing round him
-      this.add.spawn(
-        x,
-        y,
-        z,
-        -Math.sin(a) * 0.8,
-        R(0.8, 1.6),
-        Math.cos(a) * 0.8,
-        R(0.4, 0.7),
-        R(0.08, 0.13),
-        0.02,
-        [1, 0.5, 0.2, 0.9],
-        [0.9, 0.25, 0.05, 0],
-      );
-    } else if (el === 'quake') {
-      // Bedrock Roar: stone-gold grit lifting off the ground round him
-      this.norm.spawn(
-        x,
-        R(0.05, 0.4),
-        z,
-        -Math.sin(a) * 0.3,
-        R(0.5, 1.1),
-        Math.cos(a) * 0.3,
-        R(0.7, 1.1),
-        R(0.05, 0.09),
-        0.02,
-        [0.78, 0.6, 0.3, 0.9],
-        [0.45, 0.36, 0.24, 0],
-        -0.4,
-      );
-    } else if (el === 'bulwark') {
-      // his Bulwark buffs: pale steel glints drifting up
-      this.add.spawn(
-        x,
-        y,
-        z,
-        -Math.sin(a) * 0.4,
-        R(0.1, 0.4),
-        Math.cos(a) * 0.4,
-        R(0.5, 0.9),
-        R(0.06, 0.1),
-        0.02,
-        [0.7, 0.82, 0.95, 0.8],
-        [0.5, 0.65, 0.85, 0],
-      );
-    }
+  // ---- warnings and what creatures leave on the ground
+
+  warn(x, z, radius, duration) {
+    warnCircle(this, { x, z, radius, duration });
+  }
+
+  warnCone(x, z, angle, radius, arc, duration) {
+    warnCone(this, { x, z, angle, radius, arc, duration });
+  }
+
+  warnLine(fromX, fromZ, toX, toZ, duration) {
+    warnLine(this, { x: fromX, z: fromZ }, { x: toX, z: toZ }, duration);
+  }
+
+  pool(x, z, radius, duration, color) {
+    addPool(this, { x, z, radius, duration, color });
+  }
+
+  // ---- what a body wears
+
+  buffAura(place, element, dt) {
+    swirlBuffAura(this, place, element, dt);
+  }
+
+  statusBurst(place, status) {
+    burstStatus(this, place, status);
+  }
+
+  statusTick(place, flags, dt, body, shockStacks) {
+    drawStatuses(this, place, flags, { dt, body, shockStacks });
   }
 
   // a status taking hold: a short burst in the element's colour
@@ -482,144 +401,6 @@ export class Effects {
     return (this.lvlGrad = new THREE.CanvasTexture(canvas));
   }
 
-  // a boss about to hit an area: a red circle filling in until it lands (t seconds)
-  warn(x, z, r, t) {
-    // (one ring and one disc shape for every warning, scaled to r; creatures' skills made these far more common)
-    const W = (this._warnGeo ||= {
-      ring: new THREE.RingGeometry(0.93, 1, 56).rotateX(-Math.PI / 2),
-      disc: new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2),
-    });
-    const ring = new THREE.Mesh(
-      W.ring,
-      new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.85, depthWrite: false }),
-    );
-    const fill = new THREE.Mesh(
-      W.disc,
-      new THREE.MeshBasicMaterial({ color: 0xc81a10, transparent: true, opacity: 0.22, depthWrite: false }),
-    );
-    ring.userData.sharedGeo = fill.userData.sharedGeo = true;
-    ring.scale.setScalar(r);
-    const group = new THREE.Group();
-    group.add(ring, fill);
-    group.position.set(x, 0.06, z);
-    group.renderOrder = 3;
-    this.scene.add(group);
-    this.transients.push({
-      obj: group,
-      t: 0,
-      dur: t,
-      onUpdate: k => {
-        fill.scale.setScalar(Math.max(0.01, k) * r);
-        fill.material.opacity = 0.22 + 0.25 * k;
-        ring.material.opacity = 0.6 + 0.3 * Math.sin(k * 30);
-      },
-    });
-  }
-
-  // a creature's cone (enemy-skills.js): a red fan from (x, z) towards a, r long, arc each side, filling in over t s.
-  // One fan shape per arc, shared (userData.sharedGeo), scaled to r
-  warnCone(x, z, a, r, arc, t) {
-    const geo = ((this._fans ||= {})[arc] ||= new THREE.CircleGeometry(1, 28, Math.PI / 2 - arc, arc * 2).rotateX(
-      -Math.PI / 2,
-    ));
-    const mk = o => {
-      const mesh = new THREE.Mesh(
-        geo,
-        new THREE.MeshBasicMaterial({ color: 0xc81a10, transparent: true, opacity: o, depthWrite: false }),
-      );
-      mesh.userData.sharedGeo = true;
-      return mesh;
-    };
-    const fill = mk(0.22);
-    const edge = mk(0.3);
-    const group = new THREE.Group();
-    edge.scale.setScalar(r);
-    fill.scale.setScalar(0.01);
-    group.add(edge, fill);
-    group.position.set(x, 0.06, z);
-    group.rotation.y = a - Math.PI / 2;
-    group.renderOrder = 3;
-    this.scene.add(group);
-    this.transients.push({
-      obj: group,
-      t: 0,
-      dur: t,
-      onUpdate: k => {
-        fill.scale.setScalar(Math.max(0.01, k * r));
-        fill.material.opacity = 0.22 + 0.25 * k;
-        edge.material.opacity = 0.22 + 0.12 * Math.sin(k * 30);
-      },
-    });
-  }
-
-  // lasting ground for dur s (a Rotting Dead's bile): a flat disc of col, one shared disc shape scaled to r, bubbling
-  // now and then
-  pool(x, z, r, dur, col) {
-    const geo = (this._disc ||= new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2));
-    const colour = new THREE.Color(col);
-    const mesh = new THREE.Mesh(
-      geo,
-      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false }),
-    );
-    mesh.userData.sharedGeo = true;
-    mesh.position.set(x, 0.05, z);
-    mesh.scale.setScalar(r);
-    mesh.renderOrder = 2;
-    this.scene.add(mesh);
-    let acc = 0;
-    this.transients.push({
-      obj: mesh,
-      t: 0,
-      dur,
-      onUpdate: (k, dt) => {
-        mesh.material.opacity = 0.45 * Math.min(1, k * 8, (1 - k) * 5);
-        if ((acc += dt || 0.016) > 0.12) {
-          acc = 0;
-          const a = Math.random() * 6.28;
-          const d = Math.sqrt(Math.random()) * r;
-          this.norm.spawn(
-            x + Math.cos(a) * d,
-            0.1,
-            z + Math.sin(a) * d,
-            0,
-            R(0.3, 0.8),
-            0,
-            R(0.6, 1),
-            R(0.15, 0.3),
-            R(0.3, 0.5),
-            [colour.r, colour.g, colour.b, 0.7],
-            [colour.r * 0.6, colour.g * 0.6, colour.b * 0.4, 0],
-            0,
-            1,
-          );
-        }
-      },
-    });
-  }
-
-  // a charge about to come along a line
-  warnLine(x1, z1, x2, z2, t) {
-    const distance = Math.hypot(x2 - x1, z2 - z1);
-    const mesh = new THREE.Mesh(
-      (this._lineGeo ||= new THREE.PlaneGeometry(1.6, 1).rotateX(-Math.PI / 2)),
-      new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.3, depthWrite: false }),
-    );
-    // (one shape, stretched to the line's length)
-    mesh.userData.sharedGeo = true;
-    mesh.scale.z = Math.max(0.01, distance);
-    mesh.position.set((x1 + x2) / 2, 0.06, (z1 + z2) / 2);
-    mesh.rotation.y = Math.atan2(x2 - x1, z2 - z1);
-    this.scene.add(mesh);
-    this.transients.push({
-      obj: mesh,
-      t: 0,
-      dur: t + 0.6,
-      onUpdate: k => {
-        mesh.material.opacity = 0.18 + 0.2 * Math.abs(Math.sin(k * 14));
-      },
-    });
-  }
-
   dustBurst(p, r) {
     for (let index = 0; index < 50; index++) {
       const a = Math.random() * 6.28;
@@ -754,370 +535,6 @@ export class Effects {
     this.flash.color.set(0x8ab040);
     this.flash.position.copy(p);
     this.flash.intensity = Math.max(this.flash.intensity, 12);
-  }
-
-  // a status taking hold: a short burst in the element's colour
-  statusBurst(p, k) {
-    // (the kit's sparks and charge rising off it)
-    if (k === 'mark' && DARK) {
-      this.light.markBurst(p, null);
-      this.earth.vfx?.rally({ x: p.x, z: p.z }, 'mark');
-    } else if (k === 'mark') {
-      this.shock(new THREE.Vector3(p.x, 0, p.z), 1.6, 0x8aa4ff);
-      for (let index = 0; index < 14; index++) {
-        this.add.spawn(
-          p.x,
-          2.2,
-          p.z,
-          R(-1, 1),
-          R(0, 1),
-          R(-1, 1),
-          R(0.2, 0.4),
-          0.1,
-          0.02,
-          [0.85, 0.9, 1, 1],
-          [0.5, 0.6, 1, 0],
-        );
-      }
-    } else if (k === 'ign') {
-      for (let index = 0; index < 16; index++) {
-        this.add.spawn(
-          p.x + R(-0.2, 0.2),
-          p.y + R(-0.3, 0.3),
-          p.z + R(-0.2, 0.2),
-          R(-0.6, 0.6),
-          R(0.8, 2.2),
-          R(-0.6, 0.6),
-          R(0.3, 0.6),
-          R(0.2, 0.35),
-          0.04,
-          [1, 0.62, 0.22, 0.9],
-          [0.9, 0.15, 0.02, 0],
-        );
-      }
-    } else if (k === 'chill') {
-      for (let index = 0; index < 14; index++) {
-        this.norm.spawn(
-          p.x + R(-0.3, 0.3),
-          p.y + R(-0.4, 0.4),
-          p.z + R(-0.3, 0.3),
-          R(-0.4, 0.4),
-          R(-0.2, 0.4),
-          R(-0.4, 0.4),
-          R(0.5, 0.9),
-          0.12,
-          0.3,
-          [0.82, 0.88, 0.9, 0.7],
-          [0.75, 0.84, 0.88, 0],
-        );
-      }
-    } else if (k === 'infect') {
-      for (let index = 0; index < 22; index++) {
-        // Contagion Shot's infection taking: a burst of spores, a sick green flash
-        this.norm.spawn(
-          p.x,
-          p.y,
-          p.z,
-          R(-1.8, 1.8),
-          R(0.3, 2.2),
-          R(-1.8, 1.8),
-          R(0.5, 0.9),
-          R(0.07, 0.12),
-          0.04,
-          [0.56, 0.64, 0.2, 0.95],
-          [0.38, 0.44, 0.12, 0],
-          6,
-        );
-      }
-      for (let index = 0; index < 8; index++) {
-        this.add.spawn(
-          p.x + R(-0.3, 0.3),
-          p.y + R(-0.3, 0.4),
-          p.z + R(-0.3, 0.3),
-          R(-0.4, 0.4),
-          R(0.3, 1),
-          R(-0.4, 0.4),
-          R(0.4, 0.7),
-          R(0.08, 0.14),
-          0.02,
-          [0.7, 0.95, 0.3, 0.9],
-          [0.4, 0.7, 0.15, 0],
-        );
-      }
-      this.flash.color.set(0x8ab040);
-      this.flash.position.copy(p);
-      this.flash.intensity = Math.max(this.flash.intensity, 12);
-    } else if (k === 'hunt') {
-      // Power Shot marks the party's quarry (shared/sim/party.js): a red-gold ring closing in
-      const y = (p.y || 1) + 1.1;
-      for (let index = 0; index < 14; index++) {
-        const a = (index / 14) * 6.283;
-        this.add.spawn(
-          p.x + Math.cos(a) * 0.9,
-          y,
-          p.z + Math.sin(a) * 0.9,
-          -Math.cos(a) * 1.4,
-          0,
-          -Math.sin(a) * 1.4,
-          0.45,
-          0.12,
-          0.03,
-          [1, 0.55, 0.2, 1],
-          [0.9, 0.2, 0.1, 0],
-        );
-      }
-    } else if (k === 'unchill') {
-      // The Bitter Remedy shakes off Chill
-      for (let index = 0; index < 12; index++) {
-        this.add.spawn(
-          p.x + R(-0.3, 0.3),
-          p.y + R(-0.3, 0.5),
-          p.z + R(-0.3, 0.3),
-          R(-0.3, 0.3),
-          R(0.6, 1.4),
-          R(-0.3, 0.3),
-          R(0.4, 0.7),
-          R(0.06, 0.12),
-          0.02,
-          [0.6, 1, 0.55, 0.85],
-          [0.3, 0.8, 0.3, 0],
-        );
-      }
-    } else if (k === 'frz') {
-      for (let index = 0; index < 26; index++) {
-        this.norm.spawn(
-          p.x,
-          p.y,
-          p.z,
-          R(-2, 2),
-          R(0, 2.5),
-          R(-2, 2),
-          R(0.4, 0.8),
-          R(0.08, 0.16),
-          0.02,
-          [0.86, 0.92, 0.95, 0.95],
-          [0.7, 0.8, 0.86, 0],
-          7,
-        );
-      }
-      for (let index = 0; index < 6; index++) {
-        this.add.spawn(
-          p.x + R(-0.3, 0.3),
-          p.y + R(-0.4, 0.6),
-          p.z + R(-0.3, 0.3),
-          0,
-          0,
-          0,
-          R(0.15, 0.3),
-          0.18,
-          0.02,
-          [0.9, 0.95, 1, 0.8],
-          [0.6, 0.75, 0.9, 0],
-        );
-      }
-    }
-  }
-
-  // ongoing statuses, called every frame while one is on: embers, dull green drips, frost motes
-  statusTick(p, flags, dt, body, skill = 1) {
-    // body: [label height, half-width, height] of the creature (BODY in main.js); sk: Shock stacks
-    const on = rate => Math.random() < rate * dt;
-    // flames licking up it
-    if (flags & 1 && DARK) {
-      this.fire.body(p, body?.[1] ?? 0.55, body?.[2] ?? 1.8, dt);
-    } else if (flags & 1) {
-      if (on(26)) {
-        this.add.spawn(
-          p.x + R(-0.25, 0.25),
-          R(0.4, 1.6),
-          p.z + R(-0.25, 0.25),
-          R(-0.2, 0.2),
-          R(0.8, 1.8),
-          R(-0.2, 0.2),
-          R(0.35, 0.7),
-          R(0.18, 0.3),
-          0.04,
-          [1, 0.6, 0.2, 0.85],
-          [0.8, 0.12, 0.02, 0],
-        );
-      }
-      if (on(5)) {
-        this.norm.spawn(
-          p.x,
-          1.7,
-          p.z,
-          R(-0.1, 0.1),
-          R(0.5, 0.9),
-          R(-0.1, 0.1),
-          R(1, 1.8),
-          0.25,
-          0.7,
-          [0.2, 0.18, 0.16, 0.35],
-          [0.3, 0.3, 0.3, 0],
-          -0.05,
-          0.5,
-        );
-      }
-    }
-    if (flags & 2 && on(9)) {
-      this.norm.spawn(
-        p.x + R(-0.25, 0.25),
-        R(0.6, 1.5),
-        p.z + R(-0.25, 0.25),
-        R(-0.1, 0.1),
-        R(-0.4, 0),
-        R(-0.1, 0.1),
-        R(0.5, 0.9),
-        R(0.07, 0.12),
-        0.03,
-        [0.6, 0.64, 0.22, 0.85],
-        [0.42, 0.46, 0.14, 0],
-        5,
-      );
-    }
-    // the rune over it, arcs crawling over it (lightning.js)
-    if (flags & 16 && DARK) {
-      this.light.markTick(p, body, dt);
-    } else if (flags & 16 && on(14)) {
-      const a = performance.now() / 300 + Math.random() * 0.4;
-      this.add.spawn(
-        p.x + Math.cos(a) * 0.45,
-        2.25,
-        p.z + Math.sin(a) * 0.45,
-        0,
-        0.1,
-        0,
-        R(0.3, 0.5),
-        0.12,
-        0.04,
-        [0.75, 0.82, 1, 1],
-        [0.5, 0.6, 1, 0],
-      );
-    }
-    // the party's quarry: four red-gold motes circling over it
-    if (flags & 1024 && on(12)) {
-      const a = performance.now() / 260 + ((Math.random() * 4) | 0) * 1.571;
-      const y = (body?.[2] ?? 1.8) + 0.45;
-      this.add.spawn(
-        p.x + Math.cos(a) * 0.5,
-        y,
-        p.z + Math.sin(a) * 0.5,
-        0,
-        0,
-        0,
-        0.35,
-        0.1,
-        0.03,
-        [1, 0.5, 0.18, 1],
-        [0.9, 0.2, 0.08, 0],
-      );
-    }
-    // Forked Volley's Shock (lightning.js)
-    if (flags & 32 && DARK) this.light.shockTick(p, body, dt, skill);
-    // a charged Shock: arcs caging it until its next hit (lightning.js)
-    if (flags & 512 && DARK) {
-      this.light.chargedTick(p, body, dt);
-    } else if (flags & 512 && on(16)) {
-      this.add.spawn(
-        p.x + R(-0.3, 0.3),
-        R(0.3, 1.7),
-        p.z + R(-0.3, 0.3),
-        R(-0.5, 0.5),
-        R(0.2, 1),
-        R(-0.5, 0.5),
-        R(0.12, 0.25),
-        0.08,
-        0.02,
-        [0.85, 0.92, 1, 1],
-        [0.5, 0.6, 1, 0],
-        4,
-      );
-    }
-    if (flags & 4 && on(10)) {
-      this.norm.spawn(
-        p.x + R(-0.35, 0.35),
-        R(0.2, 1.7),
-        p.z + R(-0.35, 0.35),
-        R(-0.1, 0.1),
-        R(-0.15, 0.1),
-        R(-0.1, 0.1),
-        R(0.7, 1.2),
-        R(0.05, 0.09),
-        0.02,
-        [0.84, 0.9, 0.93, 0.8],
-        [0.8, 0.86, 0.9, 0],
-      );
-    }
-    // stunned (the warrior's blows): stars round the head
-    if (flags & 128 && on(18)) {
-      const a = performance.now() / 220 + Math.random() * 0.3;
-      const y = (body?.[2] ?? 1.8) + 0.15;
-      this.add.spawn(
-        p.x + Math.cos(a) * 0.38,
-        y,
-        p.z + Math.sin(a) * 0.38,
-        0,
-        0.15,
-        0,
-        R(0.25, 0.4),
-        0.11,
-        0.03,
-        [1, 0.9, 0.5, 1],
-        [1, 0.75, 0.3, 0],
-      );
-    }
-    // armour cracked by a Sunder gem: chips
-    if (flags & 256 && on(3)) {
-      this.norm.spawn(
-        p.x + R(-0.25, 0.25),
-        R(0.6, 1.4),
-        p.z + R(-0.25, 0.25),
-        R(-0.3, 0.3),
-        R(0.1, 0.5),
-        R(-0.3, 0.3),
-        R(0.5, 0.8),
-        R(0.04, 0.07),
-        0.02,
-        [0.6, 0.58, 0.55, 0.9],
-        [0.4, 0.38, 0.36, 0],
-        6,
-      );
-    }
-    // infected (Contagion Shot): spores drifting off it, a sick glint now and then
-    if (flags & 64) {
-      if (on(14)) {
-        const a = Math.random() * 6.28;
-        this.norm.spawn(
-          p.x + Math.cos(a) * 0.3,
-          R(0.5, 1.6),
-          p.z + Math.sin(a) * 0.3,
-          Math.cos(a) * R(0.4, 0.9),
-          R(0.1, 0.4),
-          Math.sin(a) * R(0.4, 0.9),
-          R(0.6, 1),
-          R(0.06, 0.1),
-          0.03,
-          [0.52, 0.6, 0.18, 0.85],
-          [0.38, 0.44, 0.12, 0],
-          1.5,
-        );
-      }
-      if (on(2.5)) {
-        this.add.spawn(
-          p.x + R(-0.3, 0.3),
-          R(0.6, 1.5),
-          p.z + R(-0.3, 0.3),
-          0,
-          R(0.3, 0.6),
-          0,
-          R(0.3, 0.5),
-          R(0.06, 0.1),
-          0.02,
-          [0.7, 0.95, 0.3, 0.8],
-          [0.4, 0.7, 0.15, 0],
-        );
-      }
-    }
   }
 
   sparkle(pos, col) {

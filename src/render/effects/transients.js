@@ -1,6 +1,7 @@
 // Short-lived effects (an arrow in flight, a shock ring): each runs for its time, then leaves the scene and is freed.
 // One is { obj, t, dur, onUpdate, onEnd }: what is drawn, the seconds it has run, how long it lasts, and what to do
-// each frame (told how far through it is, 0 to 1) and at the end. Without onUpdate it simply fades out.
+// each frame (told how far through it is, 0 to 1, and the frame's seconds) and at the end. Without onUpdate it simply
+// fades out.
 
 // Marks a mesh whose shape and material others use too, so that they outlive it.
 export function markShared(mesh) {
@@ -14,7 +15,7 @@ export function updateTransients(scene, transients, dt) {
   for (let index = transients.length - 1; index >= 0; index--) {
     const transient = transients[index];
     transient.t += dt;
-    showProgress(transient);
+    showProgress(transient, dt);
     if (transient.t <= transient.dur) continue;
     transient.onEnd?.();
     scene.remove(transient.obj);
@@ -23,8 +24,8 @@ export function updateTransients(scene, transients, dt) {
   }
 }
 
-function showProgress({ obj, t, dur, onUpdate }) {
-  if (onUpdate) onUpdate(Math.min(1, t / dur));
+function showProgress({ obj, t, dur, onUpdate }, dt) {
+  if (onUpdate) onUpdate(Math.min(1, t / dur), dt);
   else obj.material.opacity = Math.max(0, 1 - t / dur);
 }
 
