@@ -1,6 +1,7 @@
 // Moves the figure every frame: how it stands or walks, then its current move, then what happens to it.
 import { createClipPlayer } from './clip-player.js';
 import { clamp01, lerp, smooth } from '../easing.js';
+import { skipSoftShadowsUntilRemoved } from '../scene.js';
 import { createGroundShadow } from './ground-shadow.js';
 import { applyPose, createPose, resetPose } from './pose.js';
 import { FLINCH_TIME, fallDead, flinch, hangInAir } from './reactions.js';
@@ -103,8 +104,8 @@ export function createAnimator({ root, body, joints, gear, materials, cape }) {
     if (!top.isScene) return;
     scene = top;
     scene.add(streak.ribbon);
-    scene.userData.noAO ||= [];
-    scene.userData.noAO.push(shadow.patch, streak.ribbon);
+    skipSoftShadowsUntilRemoved(scene, streak.ribbon);
+    skipSoftShadowsUntilRemoved(scene, shadow.patch, root);
   }
 
   return {
@@ -144,6 +145,11 @@ export function createAnimator({ root, body, joints, gear, materials, cape }) {
       if (!scene) joinScene();
       streak.update(dt, gear.streak, hasStreak);
       if (!root.visible) streak.ribbon.visible = false;
+    },
+
+    dispose() {
+      streak.ribbon.removeFromParent();
+      streak.ribbon.geometry.dispose();
     },
   };
 }

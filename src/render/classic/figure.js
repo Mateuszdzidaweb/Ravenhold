@@ -1,6 +1,7 @@
 // A person made of simple shapes on joints, for the themes other than Dark fantasy.
 import * as THREE from 'three';
 import { makeArmour } from '../armour.js';
+import { freeShapes } from '../free-figure.js';
 import { LOOKS } from '../looks.js';
 import { buildBody } from './body.js';
 import { addHalberd, addPistol, addQuiver, addSabre } from './carried.js';
@@ -31,5 +32,6 @@ export function createClassicFigure(lookId) {
       motion.weapon = weapon;
     },
     setArmour: pieces => armour.set(pieces),
+    dispose: () => freeShapes(root),
   });
 }

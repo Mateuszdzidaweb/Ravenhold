@@ -1,5 +1,6 @@
 // The weapon and shield a classic figure holds, from what the player wears.
 import * as THREE from 'three';
+import { freeShapes } from '../free-figure.js';
 import { addPiece, createBox, createCylinder, createJoint, createRing, createSphere } from '../hero/shapes.js';
 
 const HELD_AHEAD = Math.PI / 2 - 0.2; // radians
@@ -22,8 +23,10 @@ export function createGear([offArm, weaponArm], materials, sabre) {
     hold(weapon, hasShield) {
       if (held && weapon === held.weapon && hasShield === held.hasShield) return;
       held = { weapon, hasShield };
-      hands.weapon.clear();
-      hands.off.clear();
+      for (const hand of Object.values(hands)) {
+        freeShapes(hand);
+        hand.clear();
+      }
       if (sabre) sabre.visible = !weapon;
       WEAPONS[weapon]?.(hands, materials);
       if (hasShield) buildShield(hands.off, materials);

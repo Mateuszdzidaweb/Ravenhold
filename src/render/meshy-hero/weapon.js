@@ -45,6 +45,11 @@ export function createWeapon(figure, { frame, radius, sequence }) {
       build();
     },
 
+    dispose() {
+      stopListening();
+      putDown();
+    },
+
     // Leaves where the embers of a Legendary bow rise in `glowPosition`.
     trackGlow() {
       if (held?.glow) held.group.getWorldPosition(glowPosition);
@@ -71,8 +76,7 @@ export function createWeapon(figure, { frame, radius, sequence }) {
   };
 
   function build() {
-    if (held) removeBow(held);
-    held = null;
+    putDown();
     if (!weapon.kind) return;
     held = { ...buildBow(weapon.kind, weapon.code, weapon.legend), place: bowHand.placeOf(weapon.kind) };
     holder.add(held.group);
@@ -81,7 +85,12 @@ export function createWeapon(figure, { frame, radius, sequence }) {
     muzzle.position.copy(held.place.position);
   }
 
-  onItemModel(() => {
+  function putDown() {
+    if (held) removeBow(held);
+    held = null;
+  }
+
+  const stopListening = onItemModel(() => {
     if (!weapon.isModelled) build();
   });
   return weapon;

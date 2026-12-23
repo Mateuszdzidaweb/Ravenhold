@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { BOW_T } from './bow-look.js';
 import { createForgeGlints } from './forge-glints.js';
+import { freeSkeletons } from './free-figure.js';
 import { LOOKS } from './looks.js';
 import { createArcherArmour } from './meshy-hero/armour.js';
 import { tintCloth } from './meshy-hero/cloth-tint.js';
@@ -201,6 +202,13 @@ export function makeMeshyHero(lookId) {
       weapon.place(seconds, { isDead: state.dead, isAiming: isAiming() });
       glints.update(seconds, state.dead, weapon.object, null);
       frost.update(seconds, flash.strength);
+    },
+
+    // Once he has left.
+    dispose() {
+      weapon.dispose();
+      armour.dispose();
+      freeSkeletons(root);
     },
   };
   return archer;

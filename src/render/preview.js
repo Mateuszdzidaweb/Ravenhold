@@ -71,6 +71,7 @@ export function createPreview(width = 200, height = 300, opts = {}) {
     lookId = id;
     if (ch) {
       scene.remove(ch.root);
+      ch.dispose?.();
     }
     // the archer shows his weapon in hand here, not on his back
     ch = makeCharacter(id);

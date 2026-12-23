@@ -5,6 +5,7 @@ import { getShadowTexture } from './textures.js';
 
 const SIZE = 0.95; // metres
 const STRENGTH = 0.6;
+const PATCH = new THREE.PlaneGeometry(1, 1);
 
 export function createGroundShadow() {
   const material = new THREE.MeshBasicMaterial({
@@ -14,7 +15,8 @@ export function createGroundShadow() {
     opacity: STRENGTH,
     depthWrite: false,
   });
-  const patch = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+  const patch = new THREE.Mesh(PATCH, material);
+  patch.userData.shared = true;
   patch.rotation.x = -Math.PI / 2;
   patch.position.y = 0.012;
   patch.scale.setScalar(SIZE);

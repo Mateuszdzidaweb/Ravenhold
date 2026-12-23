@@ -101,6 +101,7 @@ export function createWornArmour({ figure, library, hands, fists, isArcher, choo
     worn,
     set,
     whenReady,
+    dispose: sharedSets.dispose,
     get isLegendary() {
       return (codes ?? []).some(code => code && rarityOf(code) === LEGENDARY);
     },

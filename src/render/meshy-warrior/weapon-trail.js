@@ -12,12 +12,14 @@ export function createWeaponTrail(root) {
   const ribbon = makeSwingTrail();
 
   // `weapon`: see createWeapons, or null.
-  return function update(seconds, sequence, weapon) {
+  function update(seconds, sequence, weapon) {
     const trail = sequence.move?.trail;
     const { base, tip } = weapon?.marks ?? {};
     const isOn = Boolean(trail && base && tip && isStriking(sequence, trail));
     ribbon.tick(seconds, isOn, base, tip, root.visible, root, trail?.style);
-  };
+  }
+
+  return { update, dispose: ribbon.dispose };
 }
 
 function isStriking({ move, piece, index, seconds }, { isSlam }) {

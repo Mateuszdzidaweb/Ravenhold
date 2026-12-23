@@ -26,6 +26,7 @@ export function makeArmour(rig) {
   const { hoods, beards } = findHidden(rig.head.parent);
   const worn = SLOTS.map(slot => ({ slot, code: 0, isStandIn: false, pieces: [] }));
   let lastCodes = null;
+  let stopListening = null;
 
   // `codes`: one for each slot, 0 for nothing or tier * 4 + rarity + 1.
   function set(codes) {
@@ -70,11 +71,17 @@ export function makeArmour(rig) {
   }
 
   if (joints) {
-    onItemModel(id => {
+    stopListening = onItemModel(id => {
       if (id.startsWith('armour/') && worn.some(({ isStandIn }) => isStandIn)) set(lastCodes);
     });
   }
-  return { set };
+
+  function dispose() {
+    stopListening?.();
+    worn.forEach(takeOff);
+  }
+
+  return { set, dispose };
 }
 
 function decode(code) {

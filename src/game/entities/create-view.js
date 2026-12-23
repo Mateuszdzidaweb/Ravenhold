@@ -63,7 +63,7 @@ export function removeView(view) {
   view.bubble?.el.remove();
   view.hit.geometry.dispose();
   view.hit.material.dispose();
-  if (view.d.k !== 'player') view.c.dispose?.();
+  view.c.dispose?.();
 }
 
 function createFigure(details) {

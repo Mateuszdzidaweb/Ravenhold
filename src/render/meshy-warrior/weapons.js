@@ -93,7 +93,7 @@ export function createWeapons({ root, bones, spine, addHolder }, { hands, fists 
     return Boolean(isWeaponThere && (shield || !gear.hasShield));
   }
 
-  onItemModel(() => {
+  const stopListening = onItemModel(() => {
     if (!isModelled()) build();
   });
 
@@ -105,6 +105,7 @@ export function createWeapons({ root, bones, spine, addHolder }, { hands, fists 
     saveClip,
     keepInHand,
     isModelled,
+    dispose: stopListening,
     get kind() {
       return gear.kind;
     },

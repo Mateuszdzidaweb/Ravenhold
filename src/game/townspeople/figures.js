@@ -70,6 +70,7 @@ export function addFigure(npc, shop) {
 
 export function removeFigure(figure) {
   figure.root.removeFromParent();
+  figure.dispose?.();
   const index = people.findIndex(person => person.figure === figure);
   if (index >= 0) people.splice(index, 1);
 }

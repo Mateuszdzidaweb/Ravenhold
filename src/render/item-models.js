@@ -64,6 +64,7 @@ export function setItemMaterialHook(fn) {
   prepare = fn;
 }
 
+// Returns what ends it: whoever leaves must call that, or they are kept in memory for good.
 export function onItemModel(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);

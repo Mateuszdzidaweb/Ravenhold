@@ -11,6 +11,7 @@ const CRYSTAL_SIZE = new THREE.Vector3(0.055, 0.24, 0.105); // metres
 const CRYSTAL_SWELL = new THREE.Vector3(0, 0.16, 0.1); // as he is hit
 const CRYSTAL_LEAN = -0.16; // radians
 const CIRCLE = 0.72; // metres
+const CRYSTAL = new THREE.OctahedronGeometry(1);
 const TURN_SPEED = 1.15; // radians a second
 
 const PUSH_OUT = `#include <skinning_vertex>
@@ -95,9 +96,8 @@ function addCrystals(root) {
     depthWrite: false,
     flatShading: true,
   });
-  const shape = new THREE.OctahedronGeometry(1);
   const crystals = new THREE.Group();
-  for (let index = 0; index < CRYSTALS; index++) crystals.add(new THREE.Mesh(shape, material));
+  for (let index = 0; index < CRYSTALS; index++) crystals.add(new THREE.Mesh(CRYSTAL, material));
   root.add(crystals);
   return crystals;
 }

@@ -2,6 +2,7 @@
 // as Classic's figures (../classic/), so they move the same way.
 import * as THREE from 'three';
 import { createMotion } from '../classic/motion.js';
+import { freeShapes } from '../free-figure.js';
 import { buildBody } from './body.js';
 import { addCape } from './cape.js';
 import { addHelmet } from './helmets.js';
@@ -25,5 +26,6 @@ export function createFantasyFigure(lookId) {
   if (moveWeapon) extra.push(moveWeapon);
   const { pistol, muzzle } = addCastingOrb(joints.arms, materials);
 
-  return createMotion({ root, body, ...joints, pistol, muzzle, allMats: materials.all, extra });
+  const motion = createMotion({ root, body, ...joints, pistol, muzzle, allMats: materials.all, extra });
+  return Object.assign(motion, { dispose: () => freeShapes(root) });
 }

@@ -23,6 +23,7 @@ export function createGear(hands, materials) {
 
     isTwoHanded: () => TWO_HANDED.includes(gear.weapon),
     isRanged: () => RANGED.includes(gear.weapon),
+    dispose: null, // stops it waiting for models
 
     hold(weapon, hasShield, weaponCode, shieldCode) {
       const isSame =
@@ -74,7 +75,7 @@ export function createGear(hands, materials) {
     return !!model;
   }
 
-  onItemModel(() => {
+  gear.dispose = onItemModel(() => {
     if (!gear.isModelled) rebuild();
   });
   return gear;

@@ -3,6 +3,7 @@
 // archer is in meshy/; his moves, his weapons, his armour and the weight of his blows are in meshy-warrior/.
 import * as THREE from 'three';
 import { createForgeGlints } from './forge-glints.js';
+import { freeSkeletons } from './free-figure.js';
 import { createWarriorArmour } from './meshy-warrior/armour.js';
 import { createBlowWeight } from './meshy-warrior/blow-weight.js';
 import { createGaze } from './meshy-warrior/gaze.js';
@@ -52,7 +53,7 @@ export function makeMeshyWarrior(lookId) {
   const gaze = createGaze(figure);
   const weapons = createWeapons(figure, { hands, fists: FISTS });
   const { carry } = weapons;
-  const updateTrail = createWeaponTrail(root);
+  const trail = createWeaponTrail(root);
   const armour = createWarriorArmour({ figure, hands, fists: FISTS, covered, carry });
   const flash = createHitFlash(figure.materials);
   const glints = createForgeGlints(root, name => bones[name]);
@@ -94,7 +95,7 @@ export function makeMeshyWarrior(lookId) {
       carry.update(seconds, Boolean(sequence.move));
       weapons.hold(seconds * rate, player, gait.name === 'idle');
     }
-    updateTrail(seconds, sequence, weapons.weapon);
+    trail.update(seconds, sequence, weapons.weapon);
     gaze.update(seconds, isWatchingTheFight());
     if (!state.dead) warrior.townCast?.pose();
     figure.enlargeHead();
@@ -204,6 +205,14 @@ export function makeMeshyWarrior(lookId) {
       weapons.saveClip();
       adjustPose(seconds, rate);
       glints.update(seconds, state.dead, weapons.weapon?.group, weapons.shield);
+    },
+
+    // Once he has left.
+    dispose() {
+      weapons.dispose();
+      armour.dispose();
+      trail.dispose();
+      freeSkeletons(root);
     },
   };
   return warrior;

@@ -2,6 +2,7 @@
 // What the figure is made of, how it moves and what it holds are in hero/.
 import * as THREE from 'three';
 import { makeArmour } from './armour.js';
+import { freeShapes } from './free-figure.js';
 import { createAnimator } from './hero/animator.js';
 import { addQuiver, buildBody } from './hero/body.js';
 import { createCape } from './hero/cape.js';
@@ -81,6 +82,14 @@ export function makeHero(lookId) {
     },
     setArmour: pieces => armour.set(pieces),
     update: (dt, speed) => animator.update(dt, speed),
+
+    // Once it has left.
+    dispose() {
+      gear.dispose();
+      armour.dispose();
+      animator.dispose();
+      freeShapes(root);
+    },
   };
 }
 
