@@ -92,7 +92,9 @@ export function heraldTitan(earth, style, center, radius, delay) {
     const at = [center.x + x * distance, height, center.z + z * distance];
     emitSpark(earth, style, { at, velocity: [0, 0.4, 0], lifetime: 0.38, size: [0.26, 0.025] });
   });
-  earth._run(null, delay, null, [], () => sweepRings(earth, style, center, { radius, duration: 0.42 }));
+  earth._run(null, delay, progress => {
+    if (progress === 1) sweepRings(earth, style, center, { radius, duration: 0.42 });
+  });
 }
 
 const pointAt = angle => [Math.cos(angle), Math.sin(angle)];

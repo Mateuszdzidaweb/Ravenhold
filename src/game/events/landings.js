@@ -65,7 +65,7 @@ function landLeapSlam(entity, vfx, isMine) {
     const place = game.headPos(entity, 0);
     if (vfx) {
       vfx.impact(place, 3, 'leap');
-      game.fx.earth.erupt(place, 1.8, true, 5, false, false);
+      game.fx.earth.erupt(place, { radius: 1.8, rocks: 5, isHot: true, hasSpikes: false });
     } else {
       game.fx.cracks(place, 3, 0xffb060);
     }

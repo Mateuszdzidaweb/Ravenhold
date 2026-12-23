@@ -142,7 +142,7 @@ export function playSkill(e, v) {
         if (V) {
           if (v.zone === game.myZone) {
             V.impact(here, skill.radius, 'slam');
-            game.fx.earth.erupt(here, skill.radius * 0.6, false, 7, false, false);
+            game.fx.earth.erupt(here, { radius: skill.radius * 0.6, rocks: 7, hasSpikes: false });
           }
         } else {
           game.fx.cracks(here, skill.radius, 0xffa040);
@@ -1240,7 +1240,7 @@ function quakeSkill(e, v, A, t, at, here, mine) {
       setTimeout(() => {
         if (!near()) return;
         if (D) {
-          earth.fissure(from, dir, len, A.width, FAULT_SPEED);
+          earth.vfx.faultLine({ from, direction: dir, length: len, width: A.width, speed: FAULT_SPEED });
           splitFault(earth, style, { from, direction: dir, length: len, speed: FAULT_SPEED, width: A.width });
           game.fx.knock(from.clone().setY(0.3), 0xffa050, 0.8, 10);
         } else {
@@ -1257,12 +1257,11 @@ function quakeSkill(e, v, A, t, at, here, mine) {
       setTimeout(() => {
         if (!near()) return;
         if (earth.vfx) {
-          earth.erupt(h0, A.radius * 0.6, false, 6, false);
+          earth.erupt(h0, { radius: A.radius * 0.6, rocks: 6 });
           earth.vfx.impact(h0, e.r || A.radius, 'tremor');
           gatherTremor(earth, style, h0, e.r || A.radius, A.erupt.delay);
         } else {
           game.fx.cracks(h0, A.radius, 0xffa040);
-          if (D) earth.erupt(h0, A.radius * 0.6, false, 6);
         }
         if (mine) {
           game.shake = 0.4;
@@ -1294,8 +1293,8 @@ function quakeSkill(e, v, A, t, at, here, mine) {
         const r = e.r || A.radius;
         if (D) {
           const duration = r / (A.wave || 14);
-          earth.spikes(h0, r, duration);
-          earth.vfx?.spireWave(h0, r, duration);
+          earth.raiseSpikes(h0, { radius: r, duration });
+          earth.vfx.spireWave(h0, r, duration);
           leadSpires(earth, style, h0, r, duration);
         } else {
           game.fx.iceSpikes(h0, r, 18);
@@ -1311,7 +1310,7 @@ function quakeSkill(e, v, A, t, at, here, mine) {
       if (at) {
         const r = e.r || A.radius;
         if (D) {
-          earth.maul(at, A.delay, r);
+          earth.dropMaul(at, r, A.delay);
           heraldTitan(earth, style, at, r, A.delay);
         } else {
           game.fx.warn(at.x, at.z, r, A.delay);

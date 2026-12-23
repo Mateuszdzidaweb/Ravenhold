@@ -33,7 +33,7 @@ function titansFall({ event, place, radius, isMine }) {
 function drawTitansFall(place, radius) {
   const { earth, flash } = game.fx;
   earth.vfx.impact(place, radius, 'titan');
-  earth.erupt(place, radius, false, 22, false);
+  earth.erupt(place, { radius, rocks: 22 });
   flash.color.set(0xffb050);
   flash.position.set(place.x, 1.5, place.z);
   flash.intensity = 45;
@@ -43,7 +43,7 @@ function drawTitansFall(place, radius) {
 function moltenRift({ place, radius, isMine }) {
   if (!game.fx.earth.vfx) game.fx.cracks(place, radius, 0xff6a1a);
   if (game.DARK) {
-    game.fx.earth.erupt(place, radius, true, 14);
+    game.fx.earth.erupt(place, { radius, rocks: 14, isHot: true, impact: 'rift' });
     game.fx.fire.burst(place, radius * 0.8);
   } else {
     game.fx.boom(place, 0xff6a1a);
@@ -58,7 +58,8 @@ function moltenRift({ place, radius, isMine }) {
 // Tremor's eruption and the aftershocks, and the smaller echo of Bedrock Roar
 function eruption({ event, place, radius, isMine }) {
   const isEcho = event.k === 'echo';
-  if (game.DARK) game.fx.earth.erupt(place, radius, false, isEcho ? 6 : 12, isEcho ? 'echo' : 'erupt');
+  const impact = isEcho ? 'echo' : 'erupt';
+  if (game.DARK) game.fx.earth.erupt(place, { radius, rocks: isEcho ? 6 : 12, impact });
   else game.fx.shock(place, radius, 0xc89a4a);
   if (!isEcho && !game.fx.earth.vfx) game.fx.cracks(place, radius * 0.8, 0xffa040, 1.2);
   game.snd.play('rubble', place, { gain: isEcho ? 0.35 : 0.6, rate: isEcho ? 1.3 : 0.95 });
