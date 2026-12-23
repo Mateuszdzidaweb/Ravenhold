@@ -3,10 +3,8 @@
 // passive-tree.js and the stats in stats/. The design is in docs/design/combat.md.
 export {
   REGIONS,
-  FORTUNE,
   ALL_REGIONS,
   PASSIVES,
-  TREE_NODES,
   TREE_W,
   TREE_H,
   MEDALLION,
@@ -16,7 +14,6 @@ export {
   canRefund,
   refundCost,
   nodeStats,
-  regionOf,
 } from './passive-tree.js';
 export { ACTIVE, aimOf } from './skills/all.js';
 export { WAVE_LEAD } from './skills/archer/poison.js';

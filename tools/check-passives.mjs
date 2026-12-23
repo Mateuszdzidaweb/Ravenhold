@@ -3,7 +3,7 @@
 // route, attribute picks, refunds (in town, for gold, never cutting the path), old saves getting their points back
 // (with the boss quests' extra ones), and each new node doing what its words say.
 import { Sim, TICK } from '../shared/sim.js';
-import { PASSIVES, TREE_NODES, routeTo, canRefund, refundCost, ALL_REGIONS } from '../shared/passive-tree.js';
+import { PASSIVES, routeTo, canRefund, refundCost, ALL_REGIONS } from '../shared/passive-tree.js';
 import { STAMINA } from '../shared/skills.js';
 import { PLAYER_CC } from '../shared/sim/combat/statuses.js';
 import { TREE_VERSION } from '../shared/sim/players/restore/passives.js';
@@ -18,6 +18,7 @@ const ok = (c, what, more = '') => {
 // 1. the shape
 {
   const N = Object.entries(PASSIVES);
+  const nodeCount = N.length;
   const kinds = {};
   for (const [, n] of N) {
     kinds[n.kind] = (kinds[n.kind] || 0) + 1;
@@ -44,13 +45,13 @@ const ok = (c, what, more = '') => {
       if (Math.hypot(N[index][1].x - N[j][1].x, N[index][1].y - N[j][1].y) < 12) close++;
     }
   }
-  ok(TREE_NODES >= 300 && TREE_NODES <= 400, `about 300–400 nodes`, `${TREE_NODES}: ${JSON.stringify(kinds)}`);
+  ok(nodeCount >= 300 && nodeCount <= 400, `about 300–400 nodes`, `${nodeCount}: ${JSON.stringify(kinds)}`);
   ok(
     kinds.keystone === 10 && kinds.mech === 14 && kinds.notable >= 30,
     '10 keystones, 14 playstyle nodes, 30+ notables',
   );
   ok(
-    oneWay === 0 && seen.size === TREE_NODES,
+    oneWay === 0 && seen.size === nodeCount,
     'every link goes both ways and every node joins the medallion',
     `${oneWay} one-way, ${seen.size} reachable`,
   );
