@@ -2,6 +2,11 @@
 
 export const randomBetween = (min, max) => min + Math.random() * (max - min);
 
+// `range`: a pair to draw between, or a number to keep as it is.
+export function randomIn(range) {
+  return Array.isArray(range) ? randomBetween(range[0], range[1]) : range;
+}
+
 // The same numbers from 0 to 1 every time for one seed, for what must be built the same way for everyone.
 export function createSequence(seed) {
   let state = seed;

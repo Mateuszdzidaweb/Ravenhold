@@ -15,6 +15,19 @@ export function keepShaders(scene) {
     new THREE.Line(createShortLine(), new THREE.LineBasicMaterial(seeThrough)),
     new THREE.Mesh(speck, ARROW_PARTS.shaftMaterial),
   ];
+  addOutOfSight(scene, keepers);
+}
+
+// The same for materials of an effect's own.
+export function keepShadersOf(scene, materials) {
+  const speck = new THREE.PlaneGeometry(0.01, 0.01);
+  addOutOfSight(
+    scene,
+    materials.map(material => new THREE.Mesh(speck, material)),
+  );
+}
+
+function addOutOfSight(scene, keepers) {
   for (const keeper of keepers) {
     keeper.position.y = OUT_OF_SIGHT;
     scene.add(keeper);
