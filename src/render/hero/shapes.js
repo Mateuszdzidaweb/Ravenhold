@@ -51,6 +51,10 @@ export const createBox = (width, height, depth) => new THREE.BoxGeometry(width, 
 
 export const createCylinder = (top, bottom, height, sides) => new THREE.CylinderGeometry(top, bottom, height, sides);
 
+// A cylinder without its ends.
+export const createTube = (top, bottom, height, sides) =>
+  new THREE.CylinderGeometry(top, bottom, height, sides, 1, true);
+
 export const createCone = (radius, height, sides) => new THREE.ConeGeometry(radius, height, sides);
 
 export const createRing = (radius, thickness, rings, sides) => new THREE.TorusGeometry(radius, thickness, rings, sides);

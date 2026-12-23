@@ -9,6 +9,7 @@ import {
   createDome,
   createJoint,
   createSphere,
+  createTube,
 } from '../hero/shapes.js';
 import { addHat } from './hats.js';
 
@@ -64,13 +65,12 @@ function buildTorso(torso, look, { coat, shirt, leather, trim }) {
 }
 
 function addCoatTails(torso, { dress: hasDress, short: isShort }, coat) {
-  const createOpen = (top, bottom, height, sides) => new THREE.CylinderGeometry(top, bottom, height, sides, 1, true);
   if (hasDress) {
-    addPiece(torso, createOpen(0.17, 0.32, 0.9, 14), coat, { at: [0, -0.42, 0], scale: [1, 1, 0.8] });
+    addPiece(torso, createTube(0.17, 0.32, 0.9, 14), coat, { at: [0, -0.42, 0], scale: [1, 1, 0.8] });
   } else if (isShort) {
-    addPiece(torso, createOpen(0.165, 0.2, 0.2, 12), coat, { at: [0, -0.05, 0], scale: [1, 1, 0.74] });
+    addPiece(torso, createTube(0.165, 0.2, 0.2, 12), coat, { at: [0, -0.05, 0], scale: [1, 1, 0.74] });
   } else {
-    addPiece(torso, createOpen(0.165, 0.25, 0.5, 12), coat, { at: [0, -0.2, -0.01], scale: [1, 1, 0.74] });
+    addPiece(torso, createTube(0.165, 0.25, 0.5, 12), coat, { at: [0, -0.2, -0.01], scale: [1, 1, 0.74] });
   }
 }
 
