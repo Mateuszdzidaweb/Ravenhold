@@ -1,5 +1,5 @@
 // Treasure chests on the ground. The server sends the whole list when it changes (shared/chests.js).
-import { makeChest } from '../../render/chests.js';
+import { createChest } from '../../render/chests.js';
 
 const REMOVAL_DELAY = 700; // ms, so that it is seen open for a moment
 
@@ -22,7 +22,7 @@ export function syncChests(chests) {
 function syncChest(chest) {
   let view = chestViews.get(chest.id);
   if (!view) {
-    view = makeChest(chest);
+    view = createChest(chest);
     chestViews.set(chest.id, view);
     game.scene.add(view.g);
   } else if (chest.o && !view.open) {

@@ -1,7 +1,7 @@
 // The effects (src/render/effects.js) connected to the game, and what gives off particles by itself: fires, chimneys,
 // and the dust or lights in the air around you.
 import * as THREE from 'three';
-import { setChestFx } from '../render/chests.js';
+import { setChestEffects } from '../render/chests.js';
 import { Effects } from '../render/effects.js';
 import { THEME } from '../theme.js';
 import { camera, cameraTarget, jolt } from './picture/camera.js';
@@ -26,7 +26,7 @@ export function createEffects(game, textures) {
     if (!hero || (hero.x - x) ** 2 + (hero.z - z) ** 2 >= KICK_DISTANCE ** 2) return;
     jolt.kick = Math.max(jolt.kick, strength);
   };
-  setChestFx(fx);
+  setChestEffects(fx);
   const emitters = [...game.world.emitters, motes];
   fx.setEmitters(emitters);
   return { fx, emitters, motesPosition: motes.pos };

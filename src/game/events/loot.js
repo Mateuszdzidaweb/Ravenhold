@@ -1,7 +1,7 @@
 // Gold, items and materials changing hands: pickups, chests, drops and trades between players.
 import * as THREE from 'three';
 import { RARITY } from '../../../shared/items.js';
-import { chestBurst } from '../../render/chests.js';
+import { burstOpen } from '../../render/chests/sparks.js';
 import { game, plural } from './shared.js';
 
 const DROP_HEARING_RANGE = 30; // metres
@@ -38,7 +38,7 @@ function openChest(event, entity, isMine) {
   const chestView = game.chestViews.get(event.cid);
   chestView?.openNow();
   if (chestView && chestView.zn === game.myZone) {
-    chestBurst(game.fx, event.x, event.z);
+    burstOpen(game.fx, event.x, event.z);
     game.snd.play('click', event, { rate: 0.8 });
     game.snd.play('anvil', event, { gain: 0.35, rate: 1.6, at: 0.08 });
     game.snd.play('coins', event, { at: 0.3 });

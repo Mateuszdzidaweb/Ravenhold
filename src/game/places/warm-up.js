@@ -1,6 +1,6 @@
 // Work for the graphics card done early, so the game doesn't stop for a moment the first time something is on screen:
 // building the shaders of places you haven't seen, and sending it the townspeople's textures.
-import { chestWarmup } from '../../render/chests.js';
+import { createHazeWarmUp } from '../../render/chests/haze.js';
 import { MODEL_BASES, preloadArmour, preloadItemModels } from '../../render/item-models.js';
 import { camera } from '../picture/camera.js';
 
@@ -17,7 +17,7 @@ let game; // src/main.js's shared state
 export function warmUpPlaces(sharedState) {
   game = sharedState;
   const { renderer, scene, world } = game;
-  const chests = chestWarmup();
+  const chests = createHazeWarmUp();
   scene.add(chests);
   world.tavern.visible = true;
   renderer.compile(scene, camera);

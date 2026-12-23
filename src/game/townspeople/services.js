@@ -1,7 +1,7 @@
 // Everything you click to open a window: the shopkeepers, the stash in your house, the bounty board and the waystones.
 import * as THREE from 'three';
 import { STASH, VENDORS } from '../../../shared/world.js';
-import { makeChest } from '../../render/chests.js';
+import { createChest } from '../../render/chests.js';
 import { createNameLabel, updateNameLabel } from '../../ui/name-label.js';
 import { addClickTarget, createClickTarget } from './click-target.js';
 import { removeFigure } from './figures.js';
@@ -35,7 +35,7 @@ export function addShopkeeper(vendor, figure) {
 // It looks like the iron chests in the wilds, without their light. It never opens.
 export function addStash() {
   const { x, z, r } = STASH;
-  const chest = makeChest({ id: 'stash', zn: 'town', x, z, k: 'iron', r, o: false });
+  const chest = createChest({ id: 'stash', zn: 'town', x, z, k: 'iron', r, o: false });
   chest.g.scale.setScalar(STASH_SCALE);
   chest.glint.visible = false;
   chest.glow.visible = false;
