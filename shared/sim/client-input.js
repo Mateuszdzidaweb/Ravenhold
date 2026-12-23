@@ -7,6 +7,7 @@ import { QUESTS, QUEST_NPCS, hasHome, questState, stepOf } from '../quests.js';
 import { PORTALS } from '../world.js';
 import { BAR_KEYS } from './character.js';
 import { dist } from './maths.js';
+import { runCommand } from './test-commands.js';
 
 // The longest message, and how many a player may send in so many seconds.
 const CHAT = { length: 160, count: 5, seconds: 8 };
@@ -185,7 +186,7 @@ function bindSkill(sim, player, { key, s: skill }) {
 function runTestCommand(sim, player, message) {
   if (!sim.dev) return;
   try {
-    sim.devCmd(player, message);
+    runCommand(sim, player, message);
   } catch (error) {
     deny(sim, player, `Test command failed: ${error.message}`);
   }

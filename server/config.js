@@ -6,7 +6,7 @@ export const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export const PORT = +process.env.PORT || 5173;
 export const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
-// Test commands (devCmd, shared/sim/creatures.js) and the map editor. Never on a real server.
+// Test commands (shared/sim/test-commands.js) and the map editor. Never on a real server.
 export const IS_DEV_SERVER = process.env.RAVENHOLD_DEV === '1';
 
 export const DATA_FOLDER = process.env.DATA_DIR || path.join(ROOT, 'data');

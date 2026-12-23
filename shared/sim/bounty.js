@@ -4,7 +4,7 @@ import { BOARD, BOUNTY, bountyDay, contractText, dawnIn, rollContracts } from '.
 import { BASES, genItem } from '../items.js';
 
 export class BountyPart {
-  // the server's clock, with the dev `time` shift (creatures.js dayPhase)
+  // the server's clock, with the dev `time` shift (day.js)
   bountyNow() {
     return Date.now() / 1000 + (this.dayShift || 0);
   }

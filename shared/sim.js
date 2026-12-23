@@ -10,6 +10,7 @@ import { RIFT } from './rift.js';
 import { ArmouryPart } from './sim/armoury.js';
 import { BossLootPart } from './sim/boss-loot.js';
 import { BountyPart } from './sim/bounty.js';
+import { ChestsPart } from './sim/chests.js';
 import { ClientInputPart } from './sim/client-input.js';
 import { ArrowFlightPart } from './sim/combat/arrow-flight.js';
 import { ArrowsPart } from './sim/combat/arrows.js';
@@ -38,6 +39,7 @@ import { UseGemsPart } from './sim/combat/use-gems.js';
 import { CreatureTickPart } from './sim/creature-tick.js';
 import { CreaturesPart } from './sim/creatures.js';
 import { Crowd } from './sim/crowd.js';
+import { DayPart } from './sim/day.js';
 import { CopiesPart } from './sim/dungeons/copies.js';
 import { GatesPart } from './sim/dungeons/gates.js';
 import { GuardiansPart } from './sim/dungeons/guardians.js';
@@ -210,11 +212,13 @@ const PARTS = [
   BountyPart,
   BuffsPart,
   CastingPart,
+  ChestsPart,
   ClientInputPart,
   CopiesPart,
   CreatureTickPart,
   CreaturesPart,
   DamagePart,
+  DayPart,
   DefencePart,
   EnemySkillsPart,
   FirePart,
