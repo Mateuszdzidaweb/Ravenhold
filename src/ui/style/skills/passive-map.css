@@ -19,8 +19,11 @@
 .ptree text {
   fill: #6a5a42;
   font-family: "Cinzel", serif;
-  font-size: 18px;
+  font-size: 26px;
+  font-weight: 600;
   text-anchor: middle;
+  letter-spacing: 2px;
+  pointer-events: none;
 }
 .pn {
   fill: #14110d;
@@ -251,15 +254,6 @@
 .ptree .pn:hover .ring {
   stroke: #fff;
 }
-.ptree text {
-  fill: #6a5a42;
-  font-family: "Cinzel", serif;
-  font-size: 26px;
-  font-weight: 600;
-  text-anchor: middle;
-  letter-spacing: 2px;
-  pointer-events: none;
-}
 .pt-map .ptv.big {
   height: min(56 * var(--vh), 580px);
 }
@@ -314,21 +308,12 @@
   max-width: 330px;
 }
 .skw .sk-skills .ptv {
-  max-width: 270px;
+  max-width: max(170px, min(270px, calc(100 * var(--vh) - 168px * var(--hs) - 500px)));
 }
 
 /* the map takes what the screen leaves, so the window doesn't scroll */
-.skw .sk-skills .ptv {
-  max-width: max(180px, min(260px, calc(100 * var(--vh) - 168px * var(--hs) - 500px)));
-}
 .skw .pt-map .ptv.big {
-  height: max(320px, min(560px, calc(100 * var(--vh) - 168px * var(--hs) - 372px)));
-}
-.skw .sk-skills .ptv {
-  max-width: max(170px, min(260px, calc(100 * var(--vh) - 168px * var(--hs) - 565px)));
-}
-.skw .sk-skills .ptv {
-  max-width: max(170px, min(270px, calc(100 * var(--vh) - 168px * var(--hs) - 500px)));
+  height: max(320px, calc(100 * var(--vh) - 168px * var(--hs) - 120px));
 }
 
 /* the passive tree's playstyle nodes: a diamond with a gold ring, so they stand out from notables and keystones */
@@ -526,9 +511,6 @@
 }
 
 /* the wide web gets the window's height */
-.skw .pt-map .ptv.big {
-  height: max(320px, calc(100 * var(--vh) - 168px * var(--hs) - 120px));
-}
 .pt-full .pt-map .ptv.big {
   height: calc(100 * var(--vh) - 150px);
 }

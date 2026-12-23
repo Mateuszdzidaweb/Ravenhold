@@ -7,8 +7,6 @@
   --ui: 1;
   --vw: 1vw;
   --vh: 1vh;
-}
-:root {
   --gold: #c9a24a;
   --gold2: #e8cf8a;
   --ink: #1a120a;
@@ -79,6 +77,7 @@ body.c-npc #game {
   --fr-line: #5a4a32;
   --fr-gold: #c8a25a;
   --fr-gold2: #e8cf8f;
+  --mini-size: clamp(272px, calc(var(--vh) * 41), 312px);
 }
 body.help-open .world-dark .help,
 .world-dark body.help-open .help {
@@ -86,9 +85,6 @@ body.help-open .world-dark .help,
 }
 
 /* the minimap's size, which the corner text and the quest tracker measure from */
-.world-dark {
-  --mini-size: clamp(272px, calc(var(--vh) * 41), 312px);
-}
 
 /* turning the camera: two gold arrows going round, while the wheel is held */
 body.c-turn,

@@ -66,7 +66,10 @@
   background: #0c0a08cc;
   color: #e8dcc0;
   font-size: 20px;
-  line-height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  line-height: 1;
 }
 .mkw.mk-dark .gwb {
   padding: 0 0 6px;
@@ -233,12 +236,10 @@
 }
 .mk-dark .mk-th span:first-child {
   grid-column: span 2;
+  text-align: left;
 }
 .mk-dark .mk-th span {
   text-align: center;
-}
-.mk-dark .mk-th span:first-child {
-  text-align: left;
 }
 .mk-dark .mk-list {
   padding: 0 18px;
@@ -376,12 +377,6 @@
 }
 
 /* the close cross and the dropdowns */
-.mk-dark .gwh .gx {
-  display: grid;
-  place-items: center;
-  padding: 0;
-  line-height: 1;
-}
 .mk-dark .gwh .gx svg {
   width: 16px;
   height: 16px;

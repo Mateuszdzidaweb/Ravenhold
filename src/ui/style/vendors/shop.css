@@ -297,6 +297,7 @@
   width: 108px;
   height: 108px;
   filter: drop-shadow(0 6px 10px #000);
+  position: relative;
 }
 .sh-big img,
 .sh-big svg {
@@ -546,9 +547,6 @@
 /* a gem's grade sits in the corner of the big picture; the small cards leave it out (their name says it) */
 .sh-ic .grade {
   display: none;
-}
-.sh-big {
-  position: relative;
 }
 .sh-big .grade {
   position: absolute;

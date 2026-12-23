@@ -114,14 +114,12 @@
 .st2-root .st2-ic {
   width: 52px;
   height: 52px;
+  border-color: #c8a25a;
+  box-shadow: inset 0 0 10px #000, 0 0 14px #c8a25a66;
 }
 .st2-root .st2-ic > svg {
   width: 38px;
   height: 38px;
-}
-.st2-root .st2-ic {
-  border-color: #c8a25a;
-  box-shadow: inset 0 0 10px #000, 0 0 14px #c8a25a66;
 }
 .st2-root b {
   margin-top: -8px;

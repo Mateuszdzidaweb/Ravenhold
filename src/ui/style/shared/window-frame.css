@@ -44,6 +44,8 @@
   font-family: "Cinzel", serif;
   letter-spacing: 1px;
   color: #e8d29a;
+  cursor: grab;
+  user-select: none;
 }
 .gx {
   background: none;
@@ -67,10 +69,6 @@
 }
 .gwin.dragging * {
   cursor: grabbing !important;
-}
-.gwh {
-  cursor: grab;
-  user-select: none;
 }
 .mi {
   width: 1em;

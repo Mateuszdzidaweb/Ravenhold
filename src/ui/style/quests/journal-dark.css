@@ -5,13 +5,14 @@
   width: min(1180px, 96 * var(--vw));
   height: min(780px, 92 * var(--vh));
   padding: 0;
-  border: 24px solid transparent;
-  border-image: url(/img/stats/frame.webp) 56 / 24px stretch;
-  background: #0b0a09 url(/img/stats/leather.webp) center / cover;
-  box-shadow: 0 20px 60px #000d;
   color: #e6dcc6;
   display: flex;
   flex-direction: column;
+  isolation: isolate;
+  border: 32px solid transparent;
+  border-image: none;
+  background: none;
+  box-shadow: none;
 }
 #journal.jr2 .jr2-head {
   display: flex;
@@ -19,6 +20,7 @@
   gap: 14px;
   padding: 0 4px 12px 0;
   border-bottom: 1px solid #4e3d26;
+  cursor: grab;
 }
 #journal.jr2 .jr2-crest {
   width: 64px;
@@ -127,6 +129,7 @@
   outline: 0;
   color: #f0e4c8;
   font: 15px "Alegreya Sans", sans-serif;
+  font-size: 16.5px;
 }
 #journal.jr2 .jr2-search input::placeholder {
   color: #8a7d64;
@@ -150,6 +153,7 @@
   letter-spacing: 1.5px;
   text-transform: uppercase;
   color: #c8b48a;
+  font-size: 16px;
 }
 #journal.jr2 .jr2-list h4 i {
   flex: 1;
@@ -242,9 +246,9 @@
 }
 #journal.jr2 .jr2-none {
   color: #8f846f;
-  font-size: 14px;
   margin: 6px 8px;
   font-style: italic;
+  font-size: 16px;
 }
 
 /* the quest */
@@ -288,8 +292,8 @@
 #journal.jr2 .jr2-banner p {
   margin: 2px 0 10px;
   color: #c8bba0;
-  font-size: 15px;
   text-shadow: 0 1px 4px #000;
+  font-size: 17px;
 }
 #journal.jr2 .jr2-lv {
   position: absolute;
@@ -356,9 +360,9 @@
   margin: 12px 0 4px;
   padding-left: 14px;
   border-left: 2px solid #a8874e;
-  font-size: 16px;
   line-height: 1.45;
   color: #e2d6bc;
+  font-size: 18px;
 }
 #journal.jr2 .jr2-h {
   display: flex;
@@ -369,6 +373,7 @@
   letter-spacing: 1.5px;
   text-transform: uppercase;
   color: #c8b48a;
+  font-size: 17px;
 }
 #journal.jr2 .jr2-h i {
   flex: 1;
@@ -430,10 +435,12 @@
   font: 600 17px "Cinzel", serif;
   font-style: normal;
   color: #f0d39a;
+  font-size: 19px;
 }
 #journal.jr2 .jr2-obj.now em:not(:empty) {
   font: italic 14px "Alegreya Sans", sans-serif;
   color: #c8bba0;
+  font-size: 16px;
 }
 #journal.jr2 .jr2-obj.later {
   opacity: 0.55;
@@ -512,8 +519,8 @@
 }
 #journal.jr2 .jr2-foot > span {
   flex: 1;
-  font-size: 17px;
   color: #d8ccb2;
+  font-size: 18px;
 }
 #journal.jr2 .jr2-foot > span b {
   color: #f0dcae;
@@ -578,13 +585,6 @@
 /* the journal's own frame (the chamfered gilt frame: public/img/quests/frame.webp, its corners and a piece of each edge
    on 200 px, sliced at 44), drawn on a layer over the window; the leather sits on a layer under it, just inside the
    band, so nothing shows past the cut corners */
-#journal.jr2 .jr-frame {
-  isolation: isolate;
-  border: 32px solid transparent;
-  border-image: none;
-  background: none;
-  box-shadow: none;
-}
 #journal.jr2 .jr-frame::after {
   content: "";
   position: absolute;
@@ -605,9 +605,6 @@
 }
 
 /* once dragged by its header it stays where it was left */
-#journal.jr2 .jr2-head {
-  cursor: grab;
-}
 #journal.jr2 .jr-frame.dragging .jr2-head {
   cursor: grabbing;
 }
@@ -640,22 +637,10 @@
 #journal.jr2 .jr2-q small {
   font-size: 16px;
 }
-#journal.jr2 .jr2-none {
-  font-size: 16px;
-}
-#journal.jr2 .jr2-banner p {
-  font-size: 17px;
-}
 #journal.jr2 .jr2-status b {
   font-size: 21px;
 }
 #journal.jr2 .jr2-status small {
-  font-size: 17px;
-}
-#journal.jr2 .jr2-story {
-  font-size: 18px;
-}
-#journal.jr2 .jr2-h {
   font-size: 17px;
 }
 #journal.jr2 .jr2-obj b {
@@ -664,26 +649,11 @@
 #journal.jr2 .jr2-obj small {
   font-size: 16px;
 }
-#journal.jr2 .jr2-obj em {
-  font-size: 19px;
-}
-#journal.jr2 .jr2-obj.now em:not(:empty) {
-  font-size: 16px;
-}
 #journal.jr2 .jr2-item b {
   font-size: 19px;
 }
 #journal.jr2 .jr2-item small {
   font-size: 16px;
-}
-#journal.jr2 .jr2-foot > span {
-  font-size: 18px;
-}
-#journal.jr2 .jr2-list h4 {
-  font-size: 16px;
-}
-#journal.jr2 .jr2-search input {
-  font-size: 16.5px;
 }
 
 /* the journal's main story and side missions: gold for the story, silver for the side missions */

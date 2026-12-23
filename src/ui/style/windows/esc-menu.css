@@ -152,15 +152,13 @@
   border-radius: 4px;
   background: #0a0908e6;
   box-shadow: inset 0 0 0 3px #0a0908, inset 0 0 0 4px #4e3d26, inset 0 0 16px #000;
-}
-
-/* short screens: the settings scroll between the title and the Back button */
-#escmenu .em-box {
   max-height: calc(100 * var(--vh) - 240px);
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #5a4a32 #0a0907;
 }
+
+/* short screens: the settings scroll between the title and the Back button */
 #escmenu .esc-set {
   display: flex;
   flex-direction: column;
@@ -191,10 +189,9 @@
   order: 3;
 }
 #escmenu .esc-set em {
-  font: 600 15px "Cinzel", serif;
-  font-style: normal;
-  color: #e8d3a8;
   white-space: nowrap;
+  font: 500 17px "Alegreya Sans", sans-serif;
+  color: #efe4cd;
 }
 #escmenu .esc-set button {
   margin: 0;
@@ -211,14 +208,20 @@
   color: #fff2d0;
 }
 #escmenu .esc-set button.sel {
-  border-color: #e0c070;
-  background: linear-gradient(#4a3a1e, #2a2012);
   color: #fff2d0;
-  box-shadow: 0 0 8px #c8a25a44;
+  background: linear-gradient(#543b1c, #322311);
+  border-color: #ce9e52;
+  box-shadow: inset 0 -2px #f1c475;
 }
 #escmenu .esc-set input[type="range"] {
   width: 100%;
   accent-color: #d9b25a;
+  appearance: none;
+  margin: 0;
+  height: 20px;
+  background: linear-gradient(to right, #dba34b, #ffe1a1 var(--volume), #433b30 var(--volume)) center / 100% 5px
+    no-repeat;
+  cursor: pointer;
 }
 #escmenu .esc-set > .size-setting {
   grid-template-columns: 130px repeat(4, 1fr);
@@ -309,10 +312,6 @@
   gap: 7px;
   border: none;
 }
-#escmenu .esc-set em {
-  font: 500 17px "Alegreya Sans", sans-serif;
-  color: #efe4cd;
-}
 #escmenu .esc-set > :is(.gfx, .size-setting) {
   grid-template-columns: 130px repeat(4, minmax(0, 1fr));
 }
@@ -331,14 +330,6 @@
 #escmenu .esc-set input[type="checkbox"] {
   accent-color: #e5ba66;
 }
-#escmenu .esc-set input[type="range"] {
-  appearance: none;
-  margin: 0;
-  height: 20px;
-  background: linear-gradient(to right, #dba34b, #ffe1a1 var(--volume), #433b30 var(--volume)) center / 100% 5px
-    no-repeat;
-  cursor: pointer;
-}
 #escmenu .esc-set input[type="range"]::-webkit-slider-thumb {
   appearance: none;
   width: 13px;
@@ -354,11 +345,6 @@
   font-size: 15px;
   border-color: #584731;
   background: #1e1913;
-}
-#escmenu .esc-set button.sel {
-  background: linear-gradient(#543b1c, #322311);
-  border-color: #ce9e52;
-  box-shadow: inset 0 -2px #f1c475;
 }
 #escmenu .esc-set button:focus-visible {
   outline: 2px solid #ffe1a1;

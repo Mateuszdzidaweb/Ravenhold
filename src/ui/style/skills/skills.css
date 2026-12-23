@@ -1,25 +1,34 @@
 /* The Skills window (Dark fantasy): its frame, tabs and sidebar, and the skill cards. */
 
 .gwin.center.skw {
-  width: min(1180px, 96 * var(--vw));
-  top: 46px;
   transform: translateX(-50%);
-  max-height: calc(100 * var(--vh) - 60px - 168px * var(--hs));
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #5a4a32 #0a0907;
+  border: 32px solid transparent;
+  border-image: url(/img/quests/frame-fill.webp) 44 fill / 32px round;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 14px 30px #000b);
+  width: min(1340px, 97 * var(--vw));
+  top: 30px;
+  max-height: calc(100 * var(--vh) - 36px - 168px * var(--hs));
+  border-width: 26px;
+  border-image-width: 26px;
 }
 .gwin.center.skw.moved {
   transform: none;
 }
 .skw .gwh {
-  padding: 10px 16px;
+  padding: 2px 4px 12px;
+  border-bottom: 1px solid #4e3d26;
+  background: none;
 }
 .skw .gwh > span {
   display: flex;
   align-items: center;
-  gap: 14px;
   flex: 1;
+  gap: 10px;
 }
 .sk-crest {
   width: 40px;
@@ -364,28 +373,19 @@
 
 /* the chamfered gilt frame, drawn on the window itself with its dark inside (frame-fill.webp), so it holds when the
    window scrolls */
-.gwin.center.skw {
-  width: min(1244px, 97 * var(--vw));
-  border: 32px solid transparent;
-  border-image: url(/img/quests/frame-fill.webp) 44 fill / 32px round;
-  background: none;
-  box-shadow: none;
-  filter: drop-shadow(0 14px 30px #000b);
-}
-.skw .gwh {
-  padding: 2px 4px 12px;
-  border-bottom: 1px solid #4e3d26;
-  background: none;
-}
 .skw .sk-tabs {
   gap: 6px;
 }
 .skw .sk-tabs button {
-  padding: 9px 16px;
   white-space: nowrap;
+  padding: 8px 13px;
+  font-size: 14px;
+  gap: 7px;
 }
 .skw .sk-pts span {
   white-space: nowrap;
+  padding: 5px 11px;
+  font-size: 13px;
 }
 .skw .sk-side {
   background: none;
@@ -405,6 +405,7 @@
   padding: 10px 12px 12px;
   border-color: #4e3d26;
   box-shadow: inset 0 0 0 3px #0a0908, inset 0 0 0 4px #2e251a, inset 0 0 14px #000;
+  min-width: 0;
 }
 .skw .sk-card.known {
   border-color: #8a6a3a;
@@ -434,8 +435,8 @@
 }
 .skw .sk-dots {
   display: flex;
-  gap: 6px;
   margin-top: 4px;
+  gap: 3px;
 }
 .skw .sk-dots i {
   width: 12px;
@@ -454,6 +455,10 @@
   font-size: 14px;
   line-height: 1.4;
   color: #d8ccb2;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .skw .sk-up {
   justify-self: stretch;
@@ -470,17 +475,17 @@
 .skw .sk-minitree {
   display: flex;
   flex-direction: column;
-  gap: 12px;
   padding-left: 16px;
+  gap: 10px;
 }
 .skw .sk-ovbox {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 10px;
   border: 1px solid #4e3d26;
   background: #0a0907;
   box-shadow: inset 0 0 16px #000;
+  gap: 8px;
+  padding: 8px;
 }
 .skw .sk-open {
   display: flex;
@@ -488,7 +493,6 @@
   justify-content: center;
   gap: 10px;
   width: 100%;
-  padding: 10px;
   border: 1px solid #a8874e;
   border-radius: 3px;
   background: linear-gradient(#2a2117, #17120c);
@@ -497,6 +501,8 @@
   letter-spacing: 1.5px;
   text-transform: uppercase;
   cursor: pointer;
+  padding: 8px;
+  font-size: 14px;
 }
 .skw .sk-open:hover {
   border-color: #e0c070;
@@ -509,10 +515,10 @@
 .skw .sk-stcard {
   position: relative;
   overflow: hidden;
-  padding: 14px 14px 12px;
   border: 1px solid #4e3d26;
   background: #0a0907;
   box-shadow: inset 0 0 16px #000;
+  padding: 10px 12px;
 }
 .skw .sk-start {
   position: absolute;
@@ -538,7 +544,7 @@
   position: absolute;
 }
 .skw .sk-stcard .sk-head {
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 /* the footer: your learned skills, numbered, to drag to the hotbar */
@@ -587,20 +593,13 @@
 
 /* Skill Tree tab: the class sidebar stays, as on the other tabs */
 .skw .sk-body.paths {
-  grid-template-columns: 190px 1fr;
+  grid-template-columns: 150px 1fr;
 }
 .skw .sk-body.paths .sk-side {
   display: flex;
 }
 
 /* fits a 1440 × 900 screen */
-.gwin.center.skw {
-  width: min(1340px, 97 * var(--vw));
-  top: 30px;
-  max-height: calc(100 * var(--vh) - 36px - 168px * var(--hs));
-  border-width: 26px;
-  border-image-width: 26px;
-}
 .skw .sk-crest {
   width: 34px;
   height: 40px;
@@ -610,24 +609,9 @@
   font-size: 21px;
   padding-right: 12px;
 }
-.skw .gwh > span {
-  gap: 10px;
-}
-.skw .sk-tabs button {
-  padding: 8px 13px;
-  font-size: 14px;
-  gap: 7px;
-}
 .skw .sk-pts {
   gap: 6px;
   margin-right: 8px;
-}
-.skw .sk-pts span {
-  padding: 5px 11px;
-  font-size: 13px;
-}
-.skw .sk-body.paths {
-  grid-template-columns: 150px 1fr;
 }
 .skw .sk-body.paths .sk-classes button {
   padding: 12px 12px;
@@ -638,29 +622,12 @@
   padding: 0 12px 10px;
   font-size: 13px;
 }
-.skw .sk-stcard {
-  padding: 10px 12px;
-}
-.skw .sk-stcard .sk-head {
-  margin-bottom: 10px;
-}
-.skw .sk-minitree {
-  gap: 10px;
-}
 .skw .sk-minitree > .sk-head,
 .skw .sk-skills > .sk-col > .sk-head {
   margin-bottom: 8px;
 }
 .skw .sk-pane {
   padding: 12px 16px;
-}
-.skw .sk-open {
-  padding: 8px;
-  font-size: 14px;
-}
-.skw .sk-ovbox {
-  gap: 8px;
-  padding: 8px;
 }
 .skw .sk-minitree > .sk-head p {
   font-size: 13px;
@@ -685,12 +652,6 @@
   scrollbar-width: thin;
   scrollbar-color: #6a5636 transparent;
   align-content: start;
-}
-.skw .sk-desc {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 /* the Loadout tab: a row for each saved hotbar, a key over each slot, its name under it; the active one lit gold */
@@ -761,15 +722,9 @@
   background: radial-gradient(circle at 40% 35%, #fff, #ffe08a 60%, #e0a93a);
   box-shadow: 0 0 9px #ffe08a;
 }
-.skw .sk-dots {
-  gap: 3px;
-}
 .skw .sk-dots i {
   width: 8px;
   height: 8px;
   flex: none;
   border-width: 1px;
-}
-.skw .sk-card {
-  min-width: 0;
 }

@@ -22,6 +22,10 @@
   background: radial-gradient(ellipse at 50% 0%, #2a2116 0%, #17120c 60%, #100c08 100%);
   border: 1px solid #6a5434;
   box-shadow: 0 0 0 1px #000, 0 0 0 4px #1d1610, 0 0 0 5px #8a6e3e, 0 0 0 7px #120d08, 0 20px 60px #000d;
+  max-height: calc(96 * var(--vh));
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #967841 #17120d;
 }
 #worldmap .wm-frame::before,
 #worldmap .wm-frame::after {
@@ -33,36 +37,22 @@
   pointer-events: none;
 }
 #worldmap .wm-frame::before {
-  left: -3px;
-  top: -3px;
   border-right: none;
   border-bottom: none;
+  top: 0;
+  left: 0;
 }
 #worldmap .wm-frame::after {
-  right: -3px;
-  bottom: -3px;
   border-left: none;
   border-top: none;
+  bottom: 0;
+  right: 0;
 }
 #worldmap .wm-head {
   display: flex;
   align-items: center;
   gap: 16px;
   margin: 0 2px 10px;
-}
-#worldmap .wm-frame {
-  max-height: calc(96 * var(--vh));
-  overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #967841 #17120d;
-}
-#worldmap .wm-frame::before {
-  top: 0;
-  left: 0;
-}
-#worldmap .wm-frame::after {
-  bottom: 0;
-  right: 0;
 }
 #worldmap .wm-atlas,
 #worldmap:not(.atlas-open):not(.remote-map) .wm-local,

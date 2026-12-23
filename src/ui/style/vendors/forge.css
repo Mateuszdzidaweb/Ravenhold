@@ -208,9 +208,10 @@
   margin-top: 2px;
 }
 .smith-dk .gwh .fl {
-  flex: 0 1 90px;
   height: 1px;
   background: linear-gradient(90deg, transparent, #a8844a);
+  min-width: 0;
+  flex: 0 1 70px;
 }
 .smith-dk .gwh .fl:last-child {
   transform: scaleX(-1);
@@ -469,10 +470,6 @@
 .smith-dk .gwh .ttl b,
 .fw-foot > span {
   white-space: nowrap;
-}
-.smith-dk .gwh .fl {
-  min-width: 0;
-  flex: 0 1 70px;
 }
 .smith-dk:not(.fw-wide) .fw-foot {
   font-size: 14px;

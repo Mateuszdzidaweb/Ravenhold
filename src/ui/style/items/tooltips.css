@@ -7,19 +7,19 @@
   pointer-events: none;
   width: max-content;
   min-width: 210px;
-  max-width: 300px;
   padding: 8px 12px;
   background: #0b0a09f2;
   border: 1px solid #5a4a34;
   box-shadow: 0 0 0 1px #000, 0 10px 30px #000c;
   color: #ddd6c8;
   font-family: "Alegreya Sans", sans-serif;
-  font-size: 13.5px;
   text-align: center;
+  font-size: 15px !important;
+  max-width: 340px !important;
 }
 .tip .tn {
   font-family: "Cinzel", serif;
-  font-size: 15.5px;
+  font-size: 17px !important;
 }
 .tip .tr {
   color: #8a8270;
@@ -120,14 +120,7 @@
   font-size: 0.88em;
 }
 .tmax.top {
-  color: #ffd34a;
-}
-.tip {
-  font-size: 15px !important;
-  max-width: 340px !important;
-}
-.tip .tn {
-  font-size: 17px !important;
+  color: #7ee07a !important;
 }
 .tip .tr,
 .tip .tq {
@@ -135,9 +128,6 @@
 }
 .tip .tqual {
   font-size: 14px !important;
-}
-.tmax.top {
-  color: #7ee07a !important;
 }
 .tip .ta.neg {
   color: #e0705a;
