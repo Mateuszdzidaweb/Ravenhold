@@ -62,7 +62,7 @@ shared/maps/*.json and /editor: the town, the dungeons, the affix lists. Part of
     - The 3D builders, run with a seeded random before and after: every mesh, instance and texture of the Hollow Deep, the glacier and both doors was byte-identical. So were both dungeons' world-map paintings.
     - `check:quests`, `check:rift` and `check:glacier` pass.
   - **Any dungeon now works by its data and theme**, not its name:
-    - its zone and doors come from the file (`dungeonZone`, `dungeonDoors` in `shared/world.js`)
+    - its zone and doors come from the file (`applyDungeonZones` in `shared/world/zones.js`)
     - the 3D builders take the dungeon (`buildCave(out, D)`, `buildGlacier(out, D)`, and their doors). The Hollow Deep's and the glacier's named places (shrine, mine, lake, falls, throne...) are furnished where a room has that id, and the objectives are built where a dungeon lists them.
     - so does what follows the theme: the light, the sound, the minimap and world map, the loading screen and the quest tracker
     - a dungeon's door on the main map, its name on the world map, and the trees cleared round it
