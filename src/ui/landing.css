@@ -1925,31 +1925,6 @@ body > #journey {
   margin-top: auto;
   padding-top: 24px;
 }
-.ld-online {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-family: "Cinzel", serif;
-  font-size: 13px;
-  letter-spacing: 1.5px;
-  color: #e8cf8a;
-  text-shadow: 0 1px 4px #000;
-  min-height: 18px;
-}
-.ld-online i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #7ad06a;
-  box-shadow: 0 0 8px #7ad06a;
-  animation: ldPulse 2.4s ease-in-out infinite;
-}
-@keyframes ldPulse {
-  50% {
-    opacity: 0.35;
-  }
-}
 .ld.pub .ld-card {
   align-self: center;
   background: linear-gradient(#140f0bd0, #0a0806e6);
@@ -3376,7 +3351,7 @@ body > #journey {
 }
 
 /* Big screens: the log-in card, its links and the signed-in pages grow with the window past about 1680 × 945 (--z is
-   set from the window size in landing.js; 1 on smaller screens). */
+   set from the window size in landing/background.js; 1 on smaller screens). */
 #start .lg-nav,
 #start .lg-card {
   zoom: var(--login-zoom, 1);

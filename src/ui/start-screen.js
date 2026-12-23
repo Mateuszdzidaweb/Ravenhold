@@ -1,7 +1,7 @@
 // The start screen: signing in and picking a character (landing.js builds its pages), and how far the game has loaded,
 // which its Play button waits for.
 import { F_LOOKS } from '../render/fantasy-characters.js';
-import { THEME, THEMES, setTheme } from '../theme.js';
+import { THEME } from '../theme.js';
 import { createLanding } from './landing.js';
 import { questRows } from './quest-tracker.js';
 
@@ -24,9 +24,6 @@ export function openStartScreen(onPlay) {
     lookColors,
     lookNames: IS_FANTASY ? lookColors.map((_, index) => F_LOOKS['hero' + index]?.name) : null,
     lookId: (cls, look) => (IS_FANTASY ? 'hero' : cls) + look,
-    themes: Object.values(THEMES),
-    themeId: THEME.id,
-    setTheme,
     onPlay,
     questRows,
     status: () => ({ ...loading }),
