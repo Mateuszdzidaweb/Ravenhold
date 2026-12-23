@@ -1,7 +1,7 @@
-// What lies past the edges of the town's map, so it doesn't end in black: the ridges (src/render/ridges.js, the same
+// What lies past the edges of the town's map, so it doesn't end in black: the ridges (src/render/world/ridges.js, the same
 // heights) as shaded rock with grass on their gentle slopes, and the sea to the west. Dark fantasy only.
 import { QUAY_X, ZONES } from '../../../../shared/world.js';
-import { ridgeHeight } from '../../../render/ridges.js';
+import { ridgeHeight } from '../../../render/world/ridges/ridge-height.js';
 import { THEME } from '../../../theme.js';
 import { createCanvas } from './painter.js';
 

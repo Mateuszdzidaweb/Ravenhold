@@ -49,7 +49,7 @@
 # These seven: colour at 1024 px, the normal and AO/roughness maps at 512 (half the memory; their detail is fine at that
 # size)
 #   (improve some textures with Poly Haven)
-#   crag    rock_face_03         dark layered rock (the mountains' cliffs past the map's edges; src/render/ridges.js)
+#   crag    rock_face_03         dark layered rock (the mountains' cliffs past the map's edges; src/render/world/ridges.js)
 #   scree   rocks_ground_05      broken stone (the mountains' ledges and lower slopes)
 # clayp clay_plaster rough clay plaster (the inside walls of the tavern, the farmhouse and your house; tinted per room)
 # sack hessian_380 tight jute sacking (the sacks in the street clutter; src/render/world.js)

@@ -3,11 +3,9 @@
 // Most parts draw from one sequence of chance (world-random.js), so the order they are built in is part of how the
 // world looks: moving a line here moves the trees.
 import * as THREE from 'three';
-import { ZONES } from '../../shared/world.js';
 import { THEME } from '../theme.js';
 import { Batch } from './builder.js';
 import { restartPlantSequence } from './nature/sequence.js';
-import { buildRidges } from './ridges.js';
 import { addBountyBoard } from './world/clutter/bounty-board.js';
 import { addFantasyDecoration } from './world/clutter/fantasy-decoration.js';
 import { addCampClutter, addDecorModels, addMarketClutter } from './world/clutter/scanned-clutter.js';
@@ -30,6 +28,7 @@ import { createPlants } from './world/plants/plants.js';
 import { addUndergrowth } from './world/plants/undergrowth.js';
 import { addWoods } from './world/plants/woods.js';
 import { addProps } from './world/props/props.js';
+import { addRidges } from './world/ridges.js';
 import { buildExchange, buildFarmhouse } from './world/rooms/farmhouse-and-exchange.js';
 import { buildPlayerHouse } from './world/rooms/player-house.js';
 import { buildTavern } from './world/rooms/tavern.js';
@@ -98,7 +97,7 @@ function buildOutdoors(site) {
   addWilds(townSite);
   if (isDark) addDarkClutter(townSite);
   addWoods(townSite);
-  if (isDark) world.town.add(buildRidges({ T: textures, bounds: ZONES.town.bounds }));
+  if (isDark) addRidges(townSite);
   if (THEME.world.style === 'fantasy') addFantasyDecoration(townSite);
   if (THEME.world.clutter) addStreetClutter(townSite);
   addBountyBoard(townSite);
