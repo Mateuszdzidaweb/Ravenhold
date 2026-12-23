@@ -13,7 +13,7 @@ import { createOwnMaterials } from './materials.js';
 import { findFigureModel } from './stand-ins.js';
 import { keepWalksInPlace } from './walk-clips.js';
 
-const WITH_SABRE = new Set(['bandit', 'lapidary']); // their models come empty-handed
+const WITH_SABRE = new Set(['bandit']); // the model comes empty-handed
 const HEIGHT = 1.7; // metres, of a model that doesn't say
 const ATTACK_SPEED = 1.25;
 const ATTACK_TIME = 0.8; // seconds, without a clip for it

@@ -8,6 +8,7 @@ const WHITE_GLOW = 2.2;
 export class HitFlash {
   constructor(materials) {
     this.materials = materials;
+    this.ownGlows = materials.map(material => material.emissive?.clone()); // back to these afterwards
     this.redLeft = 0; // seconds
     this.whiteLeft = 0;
   }
@@ -24,11 +25,13 @@ export class HitFlash {
   update(dt) {
     if (this.whiteLeft > 0) {
       this.whiteLeft -= dt;
-      const glow = (Math.max(0, this.whiteLeft) / WHITE_TIME) * WHITE_GLOW;
-      this.setGlow(glow, glow, glow);
+      const glow = (this.whiteLeft / WHITE_TIME) * WHITE_GLOW;
+      if (glow > 0) this.setGlow(glow, glow, glow);
+      else this.endGlow();
     } else if (this.redLeft > 0) {
       this.redLeft -= dt;
-      this.setGlow(Math.max(0, this.redLeft) * RED_GLOW, 0, 0);
+      if (this.redLeft > 0) this.setGlow(this.redLeft * RED_GLOW, 0, 0);
+      else this.endGlow();
     }
   }
 
@@ -36,5 +39,9 @@ export class HitFlash {
     for (const material of this.materials) {
       material.emissive?.setRGB(red, green, blue);
     }
+  }
+
+  endGlow() {
+    this.materials.forEach((material, index) => material.emissive?.copy(this.ownGlows[index]));
   }
 }
