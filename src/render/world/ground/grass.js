@@ -2,7 +2,7 @@
 import { GLACIER } from '../../../../shared/dungeon.js';
 import { PROPS, QUAY_X, inWater } from '../../../../shared/world.js';
 import { THEME } from '../../../theme.js';
-import { makeGrass } from '../../nature.js';
+import { createGrass } from '../../nature/grass.js';
 import { isInBuilding, sampleMask } from './ground-area.js';
 
 const isDark = THEME.id === 'dark';
@@ -12,7 +12,7 @@ const CLUMPS = 64000;
 const SHALLOWS = 0.35; // growth in the mud at a pond's edge
 const PATCH_GROWTH = { burnt: 0.12, rocky: 0.45 };
 
-// The colours of the grass and the trees (src/render/nature.js).
+// The colours of the grass and the trees (src/render/nature/).
 export const PLANT_PALETTE = choosePalette();
 
 function choosePalette() {
@@ -22,13 +22,13 @@ function choosePalette() {
 
 export function addGrass({ textures, materials, world, time }, masks, isPaved) {
   const growthAt = createGrowthMap({ masks, isPaved, hasBoardwalk: Boolean(materials.quay) });
-  const grass = makeGrass({
-    uTime: time,
+  const grass = createGrass({
+    time,
     count: Math.round(CLUMPS * THEME.world.grass),
-    accept: growthAt,
+    growthAt,
     area: AREA,
     palette: PLANT_PALETTE,
-    chunk: isDark ? 10 : 0,
+    square: isDark ? 10 : 0,
     tufts: isDark ? textures.grassTufts : null,
   });
   world.town.add(grass);

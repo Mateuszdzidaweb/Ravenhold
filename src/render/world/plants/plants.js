@@ -2,7 +2,10 @@
 import * as THREE from 'three';
 import { THEME } from '../../../theme.js';
 import { MODELS } from '../../models.js';
-import { makeTree, natureState, phTreeMaterials, treeMaterials } from '../../nature.js';
+import { createBakedOaks } from '../../nature/baked-oak.js';
+import { withOwnPlantSequence } from '../../nature/sequence.js';
+import { createTreeMaterials } from '../../nature/tree-materials.js';
+import { createTree } from '../../nature/tree.js';
 import { PLANT_PALETTE } from '../ground/grass.js';
 import { MAP_MARKS } from '../map-marks.js';
 import { random } from '../world-random.js';
@@ -16,9 +19,8 @@ const TOWN_EDGE = 36; // metres from the middle of the town
 
 // `isKeptClear(x, z)`: nothing is planted there.
 export function createPlants({ textures, world, time }, isKeptClear) {
-  const materials = treeMaterials(textures, time, PLANT_PALETTE);
-  // baked from scanned trees
-  if (isDark && Object.keys(MODELS.phTree || {}).length) materials.ph = phTreeMaterials(MODELS.phTree, time);
+  const materials = createTreeMaterials(textures, time, PLANT_PALETTE);
+  if (isDark) materials.bakedOaks = createBakedOaks(MODELS.phTree, time);
   // Dark fantasy's bushes are photographs on cards, all built together at the end (undergrowth.js)
   const hasCardBushes = isDark && Boolean(textures.bushCards);
   const bushes = []; // [x, z, scale]
@@ -28,28 +30,26 @@ export function createPlants({ textures, world, time }, isKeptClear) {
     if (isKeptClear(x, z)) return;
     if (hasCardBushes && (x > TOWN_EDGE || Math.abs(z) > TOWN_EDGE)) wildTrees.push([x, z]);
     MAP_MARKS.trees.push([x, z, species, scale]);
-    addStandingTree(world, makeTree(species, x, z, scale * (TREE_SCALE[species] ?? 1), materials));
+    addStandingTree(world, createTree(species, { x, z, scale: scale * (TREE_SCALE[species] ?? 1) }, materials));
   }
 
   function addCypress(x, z) {
     MAP_MARKS.trees.push([x, z, 'cypress', 1]);
-    addStandingTree(world, makeTree('cypress', x, z, 1, materials));
+    addStandingTree(world, createTree('cypress', { x, z, scale: 1 }, materials));
   }
 
   // One of its own kind: its shape comes from its own seed, whatever is planted before it.
   function addGiantOak(x, z, scale) {
     MAP_MARKS.trees.push([x, z, 'oak', scale]);
-    const kept = natureState();
-    natureState(8111);
-    addStandingTree(world, makeTree('oak', x, z, scale, materials));
-    natureState(kept);
+    const tree = withOwnPlantSequence(8111, () => createTree('oak', { x, z, scale }, materials));
+    addStandingTree(world, tree);
   }
 
   function addBush(batch, x, z, scale) {
     if (isKeptClear(x, z)) return;
     MAP_MARKS.bushes.push([x, z, scale]);
     // built even where it is not used, so the trees planted after it keep their shapes
-    const bush = makeTree('bush', x, z, scale, materials);
+    const bush = createTree('bush', { x, z, scale }, materials);
     if (hasCardBushes) {
       bushes.push([x, z, scale]);
       return;
@@ -78,7 +78,7 @@ function addStandingTree(world, tree) {
   object.updateMatrixWorld(true);
   // the ambient occlusion pass knows no cut-outs: it drew the baked leaf cards as solid black squares
   object.traverse(part => {
-    if (part.isMesh && part.material.userData.phLeaf) world.noAO.push(part);
+    if (part.isMesh && part.material.userData.isBakedLeaf) world.noAO.push(part);
   });
   world.fadeables.push({
     group: object,

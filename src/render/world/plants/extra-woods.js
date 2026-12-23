@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { QUAY_X, REGIONS, ZONES } from '../../../../shared/world.js';
 import { MODELS } from '../../models.js';
-import { natureState } from '../../nature.js';
+import { keepPlantSequence } from '../../nature/sequence.js';
 import { createRandom } from '../../random.js';
 import { MAP_MARKS } from '../map-marks.js';
 import { isTaken } from '../open-ground.js';
@@ -25,7 +25,7 @@ const isNearAny = (places, x, z, gap) => places.some(([otherX, otherZ]) => Math.
 
 export function addExtraWoods({ world, plants }, isKeptClear) {
   const putSequenceBack = keepSequence();
-  const keptNature = natureState();
+  const putPlantSequenceBack = keepPlantSequence();
   const { random } = createRandom(6203);
   const { bounds } = ZONES.town;
   addTrees(plants, random, { count: WILD_TREES, tries: 600 }, () => {
@@ -39,7 +39,7 @@ export function addExtraWoods({ world, plants }, isKeptClear) {
   });
   addGroves({ world, plants, random }, isKeptClear);
   putSequenceBack();
-  natureState(keptNature);
+  putPlantSequenceBack();
 }
 
 function addTrees(plants, random, { count, tries }, pickSpot) {

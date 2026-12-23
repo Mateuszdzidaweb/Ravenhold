@@ -1,12 +1,15 @@
 // Dark fantasy's bushes, and ferns in the shade round about half the wild trees.
-import { makeBushes } from '../../nature.js';
+import { createCardBushes } from '../../nature/card-bushes.js';
+import { createFerns } from '../../nature/ferns.js';
 import { createRandom } from '../../random.js';
 import { isOnDirtRoad } from '../open-ground.js';
 
 export function addUndergrowth({ textures, world, time, plants }) {
   if (!plants.hasCardBushes) return;
   const ferns = pickFernSpots(plants.wildTrees);
-  world.town.add(makeBushes({ uTime: time, bushes: plants.bushes, ferns, T: textures }));
+  const { random } = createRandom(7331);
+  world.town.add(createCardBushes({ time, texture: textures.bushCards, places: plants.bushes, random }));
+  world.town.add(createFerns({ time, texture: textures.fernCards, places: ferns, random }));
 }
 
 function pickFernSpots(trees) {

@@ -1,7 +1,7 @@
 # Birch bark in Dark fantasy (birch bark). No CC0 birch bark scan exists (Poly Haven has none; ambientCG's
 # "birch" is sanded planks), so Poly Haven's "Bark Blue gum" (CC0, smooth eucalyptus bark with darker peeling patches,
 # 1.8 m) is
-# made into birch for the birch trunks and boughs (M.birch in src/render/nature.js; T.birchP in src/render/textures.js):
+# made into birch for the birch trunks and boughs (M.birch in src/render/nature/tree-materials.js; T.birchP in src/render/textures.js):
 # public/img/nature/birch_c.webp: chalk white keeping the scan's own light and shade; its darkest patches turned
 # black-grey
 # (birch's rough dark scars); thin dark dashes running round the trunk (lenticels: u runs round the trunk, v up it) and

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { ZONES } from '../../shared/world.js';
 import { THEME } from '../theme.js';
 import { Batch } from './builder.js';
-import { natureSeed } from './nature.js';
+import { restartPlantSequence } from './nature/sequence.js';
 import { buildRidges } from './ridges.js';
 import { addBountyBoard } from './world/clutter/bounty-board.js';
 import { addFantasyDecoration } from './world/clutter/fantasy-decoration.js';
@@ -43,7 +43,7 @@ const isDark = THEME.id === 'dark';
 export function buildWorld(textures, { uTime: time }) {
   clearMapMarks();
   restartSequence();
-  natureSeed();
+  restartPlantSequence();
   const world = createEmptyWorld();
   const materials = createMaterials(textures);
   world.lanternMats = [materials.lanternGlass];

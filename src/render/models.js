@@ -330,8 +330,8 @@ export async function loadModels(onProgress) {
     }
   }
   // Poly Haven's trees baked into leaf cards (tools/polyhaven_trees.py), Dark fantasy only: MODELS.phTree[tag] = {
-  // wood: [{ geo, mat }], cards, atlas, h }, the trunk's foot at the origin; nature.js makeTree builds the trees from
-  // them
+  // wood: [{ geo, mat }], cards, atlas, h }, the trunk's foot at the origin; nature/baked-oak.js builds the
+  // trees from them
   if (THEME.id === 'dark') {
     for (const tag of PH_TREES) {
       jobs.push(

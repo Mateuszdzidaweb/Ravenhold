@@ -1,5 +1,6 @@
-// The grass bends round your character and the two nearest others walking by (Dark fantasy; src/render/nature.js).
-import { grassPush } from '../render/nature.js';
+// The grass bends round your character and the two nearest others walking by (Dark fantasy;
+// src/render/nature/grass-push.js).
+import { pushGrass } from '../render/nature/grass-push.js';
 import { THEME } from '../theme.js';
 
 const REACH_SQUARED = 12 ** 2; // metres
@@ -18,7 +19,7 @@ export function bendGrass(dt, hero) {
   if (!HAS_BENDING_GRASS) return;
   const heroOnGrass = hero && game.myZone === 'town' ? hero : null;
   findNearestWalkers(heroOnGrass);
-  grassPush(dt, heroOnGrass, walkers);
+  pushGrass(dt, heroOnGrass, walkers);
 }
 
 function findNearestWalkers(hero) {
