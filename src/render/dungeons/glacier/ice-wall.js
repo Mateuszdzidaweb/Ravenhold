@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { many } from '../../cave.js';
 import { R, SHARD } from '../../glacier.js';
-import { leanAtRandom } from './scatter.js';
+import { leanAtRandom } from '../scatter.js';
 
 const BLOCK_SPACING = 1.05; // metres
 const MELT_TIME = 2.5; // seconds

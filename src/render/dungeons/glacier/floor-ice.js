@@ -1,6 +1,6 @@
 // The floors of ice in the floor's picture: the frozen lake, and the halls with old blue ice and frost runes.
 import { R, TAU } from '../../glacier.js';
-import { traceArea } from './ground-canvas.js';
+import { drawCrack, traceArea } from '../ground-canvas.js';
 import { getIceHalls, getLake } from './places.js';
 
 const RUNES = 16;
@@ -79,20 +79,4 @@ function paintRunes(context, [x, y], radius) {
     context.fillRect(-5, -1.5, 10, 3);
     context.restore();
   }
-}
-
-// A line that starts any way and turns a little at each step: at most `sharpest` radians.
-function drawCrack(context, [startX, startY], { turns, sharpest, getLength }) {
-  let x = startX;
-  let y = startY;
-  let angle = R(0, TAU);
-  context.beginPath();
-  context.moveTo(x, y);
-  for (let turn = 0; turn < turns; turn++) {
-    angle += R(-sharpest, sharpest);
-    x += Math.cos(angle) * getLength();
-    y += Math.sin(angle) * getLength();
-    context.lineTo(x, y);
-  }
-  context.stroke();
 }

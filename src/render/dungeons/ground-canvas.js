@@ -1,4 +1,5 @@
 // A picture of a dungeon's ground from above, painted at places given in metres.
+import { R, TAU } from '../cave.js';
 
 export function createGroundCanvas({ bounds }, pixelsPerMetre) {
   const canvas = document.createElement('canvas');
@@ -27,6 +28,31 @@ export function strokeTunnel({ context, toPixels, pixelsPerMetre }, { x1, z1, x2
   context.moveTo(...toPixels(x1, z1));
   context.lineTo(...toPixels(x2, z2));
   context.stroke();
+}
+
+// A line that starts any way and turns a little at each step: at most `sharpest` radians.
+export function drawCrack(context, [startX, startY], { turns, sharpest, getLength }) {
+  let x = startX;
+  let y = startY;
+  let angle = R(0, TAU);
+  context.beginPath();
+  context.moveTo(x, y);
+  for (let turn = 0; turn < turns; turn++) {
+    angle += R(-sharpest, sharpest);
+    x += Math.cos(angle) * getLength();
+    y += Math.sin(angle) * getLength();
+    context.lineTo(x, y);
+  }
+  context.stroke();
+}
+
+// A round spot, in pixels, that fades from one colour to the other.
+export function paintSpot(context, { x, y, radius }, from, to) {
+  const gradient = context.createRadialGradient(x, y, 0, x, y, radius);
+  gradient.addColorStop(0, from);
+  gradient.addColorStop(1, to);
+  context.fillStyle = gradient;
+  context.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
 }
 
 // A blurred copy. Blurring the finished picture once is safe; a filter on every shape crashes graphics cards.

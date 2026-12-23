@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { many } from '../../cave.js';
 import { R, SHARD, SNOWROCK, TAU } from '../../glacier.js';
 import { createGlowingIce } from './ice-materials.js';
-import { leanAtRandom } from './scatter.js';
+import { leanAtRandom } from '../scatter.js';
 
 // `light`: the colour of the pool of light under each.
 const GLOWING_PLACES = [

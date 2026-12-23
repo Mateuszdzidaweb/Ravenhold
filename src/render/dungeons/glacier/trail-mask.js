@@ -4,7 +4,7 @@
 //   blue: which way a trail runs (its angle over pi), so the boot prints in the scan follow it
 import * as THREE from 'three';
 import { TAU } from '../../glacier.js';
-import { blurPicture, createGroundCanvas, strokeTunnel, traceArea } from './ground-canvas.js';
+import { blurPicture, createGroundCanvas, strokeTunnel, traceArea } from '../ground-canvas.js';
 import { getIceHalls, getLake } from './places.js';
 
 const PIXELS_PER_METRE = 2;

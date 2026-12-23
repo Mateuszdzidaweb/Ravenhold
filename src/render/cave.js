@@ -3,7 +3,7 @@
 // (shrine, catacomb, mine, lake, grotto, forge, throne...) appear where a room has that id. Light on purpose
 // (PERFORMANCE.md): the walls are one instanced mesh of rocks, the floor one textured plane in the cave's shape,
 // decorations a few more instanced meshes; torches are particle emitters, and six real lights follow the light sources
-// nearest the hero (cave-interior.js caveLights).
+// nearest the hero (dungeons/cave/cave-lights.js).
 // The cave is only built the first time someone goes in, from src/render/dungeons/cave-interior.js (loaded then too,
 // not with the game); this file keeps the mouth and the helpers both dungeon themes use.
 import * as THREE from 'three';
@@ -14,7 +14,7 @@ export const R = (a, b) => a + Math.random() * (b - a);
 export const TAU = Math.PI * 2;
 
 // a lumpy rock, shared by every boulder (flat-shaded, a little noise on the vertices)
-export const ROCK = (() => {
+const ROCK = (() => {
   const geometry = new THREE.IcosahedronGeometry(1, 1);
   const positions = geometry.attributes.position;
   for (let index = 0; index < positions.count; index++) {
@@ -28,7 +28,7 @@ export const ROCK = (() => {
   return geometry;
 })();
 
-export const rockMat = (hex = 0x6a625a) =>
+const rockMat = (hex = 0x6a625a) =>
   new THREE.MeshStandardMaterial({ color: hex, roughness: 0.95, flatShading: true });
 
 // the rock scan's relief (its normal map) projected from three sides, as GLSL. triRelief(t, p, n, tile, k): the world

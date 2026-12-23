@@ -19,7 +19,7 @@ const LANTERN_DAY_GLOW = IS_DARK ? 0.06 : 0.4; // smoky glass
 const [FOG_NEAR, FOG_FAR] = THEME.fogRange;
 
 // Places with their own light. The dungeons go by their theme (shared/maps/dungeons.json). The cave's torches and
-// crystals are lights of their own (src/render/dungeons/cave-interior.js): this is the cold light from above. The
+// crystals are lights of their own (src/render/dungeons/cave/cave-lights.js): this is the cold light from above. The
 // glacier has a low warm sun, deep blue shadows on bright snow, and a haze that deepens down the chasms.
 const HOUSE = {
   sunIntensity: 0,

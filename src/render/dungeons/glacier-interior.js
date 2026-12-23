@@ -22,7 +22,8 @@ import { addLand } from './glacier/land.js';
 import { addMist } from './glacier/mist.js';
 import { addObjectives } from './glacier/objectives.js';
 import { addShrine } from './glacier/shrine.js';
-import { addWayOut } from './glacier/way-out.js';
+import { findSeeThrough } from './see-through.js';
+import { addWayOut } from './way-out.js';
 
 const SNOW_RATE = 70; // flakes a second
 const GUST_RATE = 40;
@@ -47,8 +48,12 @@ export function buildGlacier(out, dungeon = GLACIER) {
   addSnowfall(site, out.motesPos);
   const hasObjectives = dungeon.braziers?.length > 0 || dungeon.gates?.length > 0;
   if (hasObjectives) out.glacierObj = addObjectives(site);
-  addWayOut(site);
-  out.noAO = [...(out.noAO ?? []), ...findTransparent(group)];
+  addWayOut(site, {
+    placeName: dungeon.key === 'glacier' ? 'the glacier' : dungeon.name,
+    look: { color: 0x2a3a48, opacity: 0.3 },
+    pickSize: [3, 3, 3.4],
+  });
+  out.noAO = [...(out.noAO ?? []), ...findSeeThrough(group)];
   group.visible = false;
   return group;
 }
@@ -73,10 +78,11 @@ function createSite({ emitters, pickables, tex, uTime = { value: 0 } }, dungeon)
   };
 }
 
-// Called each frame while you are here (src/game/frame.js).
+// Called each frame while you are here (src/game/frame.js), with the seconds since the last, what the camera looks at
+// and your own character.
 function createTick(flickerCampfire, layFootprints) {
   let sinceBuilt = 0; // seconds
-  return (dt, time, hero) => {
+  return (dt, lookingAt, hero) => {
     sinceBuilt += dt;
     flickerCampfire(sinceBuilt);
     layFootprints?.(dt, hero);
@@ -87,13 +93,4 @@ function createTick(flickerCampfire, layFootprints) {
 function addSnowfall({ dungeon, emitters }, lookingAt = new THREE.Vector3()) {
   emitters.push({ type: 'snow', zone: dungeon.key, pos: lookingAt, rate: SNOW_RATE, r: 18 });
   emitters.push({ type: 'gust', zone: dungeon.key, pos: lookingAt, rate: GUST_RATE, r: 14 });
-}
-
-// These don't take part in the soft shadows.
-function findTransparent(group) {
-  const found = [];
-  group.traverse(part => {
-    if (part.isMesh && part.material?.transparent) found.push(part);
-  });
-  return found;
 }

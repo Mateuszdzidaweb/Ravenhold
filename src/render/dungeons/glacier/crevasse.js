@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { many } from '../../cave.js';
 import { BOX, R, SHARD, SNOWROCK, TAU } from '../../glacier.js';
 import { getCrevasse } from './places.js';
-import { leanAtRandom } from './scatter.js';
+import { leanAtRandom } from '../scatter.js';
 
 const TEETH_PER_SIDE = 4; // of the crevasse's outline
 const BRIDGE_PIECE = 1.2; // metres

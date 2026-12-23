@@ -2,7 +2,7 @@
 // ice higher up, and frosted dead pines. Nothing along the lips of the chasms, so the drop shows.
 import * as THREE from 'three';
 import { chunked, PINE, R, SHARD, SNOWROCK, TAU } from '../../glacier.js';
-import { leanAtRandom } from './scatter.js';
+import { leanAtRandom } from '../scatter.js';
 
 const SPACING = 1.4; // metres between the spots tried
 const REACH = 20; // metres beyond the dungeon's bounds

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { drawDungeon } from '../../../../shared/dshape.js';
 import { R } from '../../glacier.js';
 import { paintIceHalls, paintLake } from './floor-ice.js';
-import { blurPicture, createGroundCanvas, strokeTunnel, traceArea } from './ground-canvas.js';
+import { blurPicture, createGroundCanvas, paintSpot, strokeTunnel, traceArea } from '../ground-canvas.js';
 import { getCrevasse, getOpenWater } from './places.js';
 
 const PIXELS_PER_METRE = 4;
@@ -63,12 +63,7 @@ function paintSoftSpots({ canvas, context }, { count, sizes, from, to }) {
   for (let index = 0; index < count; index++) {
     const x = Math.random() * canvas.width;
     const y = Math.random() * canvas.height;
-    const radius = R(...sizes);
-    const gradient = context.createRadialGradient(x, y, 0, x, y, radius);
-    gradient.addColorStop(0, from);
-    gradient.addColorStop(1, to);
-    context.fillStyle = gradient;
-    context.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
+    paintSpot(context, { x, y, radius: R(...sizes) }, from, to);
   }
 }
 

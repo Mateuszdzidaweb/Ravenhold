@@ -2,6 +2,7 @@
 // one real light (PERFORMANCE.md).
 import * as THREE from 'three';
 import { propInstance } from '../../models.js';
+import { getFlicker } from '../flicker.js';
 
 const BRIGHTNESS = 8;
 
@@ -46,8 +47,4 @@ function addProp(group, gate, { type, x, z, turn, scale = 1 }) {
     part.receiveShadow = true;
   });
   group.add(prop);
-}
-
-function getFlicker(time) {
-  return 1 - 0.13 * Math.sin(time * 9) * Math.sin(time * 5.3) - 0.06 * Math.sin(time * 23);
 }
