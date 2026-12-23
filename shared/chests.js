@@ -49,7 +49,7 @@ export const CHEST_RULES = {
 const R = (a, b) => a + Math.random() * (b - a);
 const RI = (a, b) => Math.floor(R(a, b + 1));
 
-// grey: GREY's multiplier for a chest in an area 5+ levels below you (items.js)
+// grey: GREY's multiplier for a chest in an area 5+ levels below you (items/grey-loot.js)
 export function chestLoot(kind, L, { mf = 0, gf = 0, cls, grey = 1 } = {}) {
   const C = CHEST[kind];
   const out = [];

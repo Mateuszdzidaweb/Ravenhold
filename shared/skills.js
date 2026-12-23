@@ -1128,7 +1128,7 @@ export function computeStats(player, lasting = {}) {
     quakeArea: add.quakeArea || 0,
     // a shield's own block bonus is already in its stats; passives' block (Shield Wall Drill) counts with a shield
     block: offhand ? Math.min(60, (offhand.stats.block || 0) + (add.block || 0) - (offhand.mods?.block || 0)) : 0,
-    // the archer's elements (items: EL_STATS): % more damage, resistance ignored, skill levels; and status tweaks
+    // the archer's elements: % more damage, resistance ignored, skill levels; and status tweaks
     elDmg: {
       fire: +((add.fireDmg || 0) + elInt).toFixed(1),
       lightning: +((add.lightDmg || 0) + elInt).toFixed(1),

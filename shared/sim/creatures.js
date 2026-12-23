@@ -99,7 +99,8 @@ export class CreaturesPart {
     for (const q of near) {
       if (share < 1 && Math.random() >= share) continue;
       // a chest in the wilds is the level of its area (the top of the region's range); 5+ levels below you it gives far
-      // less, at that level (GREY, shared/items.js). Outside every region, and in a dungeon copy, it is at your level.
+      // less, at that level (shared/items/grey-loot.js). Outside every region, and in a dungeon copy, it is at your
+      // level.
       const area = creature.dg ? null : regionAt(creature.x, creature.z);
       const grey = area ? greyMul(q.level, area.lvl[1]) : 1;
       let L;
