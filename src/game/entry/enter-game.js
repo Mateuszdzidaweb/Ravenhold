@@ -2,11 +2,12 @@
 // when the connection is lost. first-view.js takes the loading picture away once there is something to see.
 import { connect } from '../../net.js';
 import { log } from '../../ui/chat.js';
-import { failEntry, startJourney } from '../../ui/journey.js';
+import { enteringWorld, failEntry, startJourney } from '../../ui/journey.js';
 import { touchChar } from '../../ui/landing.js';
 import { noteCharacter } from '../../ui/start-screen.js';
 import { onServerMessage } from '../server/messages.js';
 import { onUpdate } from '../server/updates.js';
+import { showLostConnection, showOpenedElsewhere } from './lost-connection.js';
 import { removeTestVendors, runTestStart } from './test-start.js';
 
 const CONNECTION_LABELS = {
@@ -83,5 +84,8 @@ function onConnectionChange(mode, reason) {
     alert(reason || 'Could not enter the game.');
     location.reload();
   }
-  if (mode === 'disconnected' || mode === 'elsewhere') failEntry(label);
+  if (mode !== 'disconnected' && mode !== 'elsewhere') return;
+  if (enteringWorld()) failEntry(label);
+  else if (mode === 'disconnected') showLostConnection();
+  else showOpenedElsewhere();
 }

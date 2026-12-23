@@ -158,3 +158,33 @@
     transform: scale(1);
   }
 }
+
+/* over the game when the connection is gone (src/game/entry/lost-connection.js) */
+.lost-connection {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background: rgba(6, 5, 4, 0.72);
+}
+.lost-connection > div {
+  max-width: 420px;
+  margin: 16px;
+  padding: 26px 34px;
+  text-align: center;
+  color: var(--parch);
+  background: #15110d;
+  border: 1px solid #6b5533;
+  box-shadow: 0 12px 50px #000;
+}
+.lost-connection h2 {
+  margin: 0 0 10px;
+  font: 600 22px "Cinzel", serif;
+  color: #e8d29a;
+}
+.lost-connection p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+}

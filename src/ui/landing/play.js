@@ -1,11 +1,12 @@
 // From the front pages into the game, and back again.
 import { startJourney } from '../journey.js';
-import { getCurrent } from './roster.js';
+import { getCharacters, getCurrent } from './roster.js';
 import { callServer } from './server.js';
-import { SESSION, loadGuestCharacters, makeKey, store, storeGuestCharacters } from './storage.js';
+import { SESSION, loadGuestCharacters, makeKey, readStored, store, storeGuestCharacters } from './storage.js';
 
 // 'guest', 'dash' or 'login', as plain text: index.html reads it too, to show the "returning" screen at once.
 const AFTER_RELOAD = 'rh-after';
+const GO_STRAIGHT_IN = 'rh-again';
 
 export function playCurrent(landing) {
   const character = getCurrent(landing);
@@ -14,6 +15,7 @@ export function playCurrent(landing) {
   landing.render();
   hidePages(landing);
   const { name, cls, look, key, id } = character;
+  landing.playingId = id;
   const who = landing.isGuest ? { key, guest: true } : { token: landing.session.token, char: id };
   landing.onPlay({ name, cls, look: look | 0, ...who });
 }
@@ -29,6 +31,7 @@ export function createAndPlay(landing) {
     return;
   }
   const key = makeKey();
+  landing.playingId = key;
   storeGuestCharacters([...loadGuestCharacters(), { key, name, cls, look, level: 1, last: Date.now() }]);
   landing.onPlay({ name, cls, look, key, guest: true });
 }
@@ -53,6 +56,21 @@ export async function leaveGame(landing, destination) {
   location.reload();
 }
 
+// After a lost connection.
+export function playAgain(landing) {
+  noteWhereToOpen(landing, false);
+  store(GO_STRAIGHT_IN, landing.playingId, sessionStorage);
+  location.reload();
+}
+
+export function goStraightIn(landing) {
+  const id = landing.goesStraightInAs;
+  landing.goesStraightInAs = null;
+  if (!getCharacters(landing).some(character => character.id === id)) return;
+  landing.chosenId = id;
+  playCurrent(landing);
+}
+
 function noteWhereToOpen({ isGuest }, isLoggingOut) {
   const signedIn = isGuest ? 'guest' : 'dash';
   try {
@@ -71,6 +89,8 @@ export function openAfterGame(landing) {
   const after = takeWhereToOpen();
   if (after === 'guest') Object.assign(landing, { isGuest: true, session: null, view: 'dash' });
   else if (after === 'login' || (after === 'dash' && landing.session)) landing.view = after;
+  landing.goesStraightInAs = readStored(GO_STRAIGHT_IN, sessionStorage);
+  store(GO_STRAIGHT_IN, null, sessionStorage);
 }
 
 function takeWhereToOpen() {

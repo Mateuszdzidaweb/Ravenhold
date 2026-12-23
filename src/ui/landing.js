@@ -14,7 +14,7 @@ import { CHARACTERS } from './landing/pages/characters.js';
 import { DASHBOARD } from './landing/pages/dashboard.js';
 import { NEW_CHARACTER } from './landing/pages/new-character.js';
 import { LOGIN, RECOVERY_CODE, REGISTER, RESET } from './landing/pages/public.js';
-import { leaveGame, openAfterGame } from './landing/play.js';
+import { goStraightIn, leaveGame, openAfterGame, playAgain } from './landing/play.js';
 import { createPortrait } from './landing/portrait.js';
 import { getCurrent, isSummaryLoading } from './landing/roster.js';
 import { checkForServer } from './landing/server.js';
@@ -48,6 +48,8 @@ export function createLanding(options) {
     recovery: null, // the code being shown: { code, resolve }
     view: session ? 'dash' : 'login',
     isStarting: false, // Play has been pressed
+    playingId: null, // who is in the game
+    goesStraightInAs: null, // back after a lost connection: who to go in with, without pressing it
     isReady: () => options.status().ready,
     render: () => render(landing),
     show: view => show(landing, view),
@@ -65,8 +67,11 @@ export function createLanding(options) {
   return {
     refresh: () => refresh(landing),
     leaveGame: destination => leaveGame(landing, destination),
+    playAgain: () => playAgain(landing),
     noteChar(id) {
-      if (id) store(LAST_CHARACTER, id);
+      if (!id) return;
+      landing.playingId = id;
+      store(LAST_CHARACTER, id);
     },
   };
 }
@@ -84,9 +89,13 @@ async function open(landing) {
   endLoadingPicture(landing);
 }
 
-// The picture shown while coming back from the game goes once the dashboard has everything.
+// The picture shown while coming back from the game goes once the dashboard has everything, or stays on the way in.
 function endLoadingPicture(landing) {
   if (!landing.isReady() || !landing.isAccountKnown) return;
+  if (landing.goesStraightInAs) {
+    goStraightIn(landing);
+    if (landing.isStarting) return;
+  }
   if (!isSummaryLoading(landing, getCurrent(landing))) finishJourney('return');
 }
 

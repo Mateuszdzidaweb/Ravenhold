@@ -45,6 +45,11 @@ export function noteCharacter(characterId) {
   landing.noteChar(characterId);
 }
 
+// The page loads again and goes straight back in with the character being played.
+export function playAgainAfterReload() {
+  landing.playAgain();
+}
+
 export function leaveGame(destination) {
   return landing.leaveGame(destination);
 }
