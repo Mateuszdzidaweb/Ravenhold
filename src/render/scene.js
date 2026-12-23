@@ -34,3 +34,14 @@ export function skipSoftShadows(scene, objects = []) {
   scene.userData.noAO ||= [];
   scene.userData.noAO.push(...objects);
 }
+
+// The same for something that will be taken out of the scene again, for as long as it is there.
+export function skipSoftShadowsUntilRemoved(scene, object) {
+  skipSoftShadows(scene, [object]);
+  object.addEventListener('removed', function release() {
+    object.removeEventListener('removed', release);
+    const skipped = scene.userData.noAO;
+    const index = skipped.indexOf(object);
+    if (index >= 0) skipped.splice(index, 1);
+  });
+}

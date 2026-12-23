@@ -1,5 +1,5 @@
 // Walking and running. The stride matches the speed, so the feet don't slide.
-import { clamp01, lerp, smooth } from './easing.js';
+import { clamp01, lerp, smooth } from '../easing.js';
 import { blendPose } from './pose.js';
 
 const FULL_TURN = Math.PI * 2;

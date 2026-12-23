@@ -3,7 +3,7 @@
 // A clip: `seconds` it takes, `keys` (the poses it goes through, each `at` a share of its time, eased into by `ease`),
 // `trail` (the shares of its time between which the weapon leaves a streak) and `addMotion`, for what keys can't say.
 // It fades in before its first key and out after its last.
-import { clamp01, easeIn, easeOut, lerp, smooth } from './easing.js';
+import { clamp01, easeIn, easeOut, lerp, smooth } from '../easing.js';
 import { blendPose } from './pose.js';
 
 const EASES = { in: easeIn, out: easeOut };

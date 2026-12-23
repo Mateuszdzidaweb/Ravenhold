@@ -1,6 +1,6 @@
 // The figures' own small textures, painted once: the relief of cloth and leather, and the soft shadow at their feet.
 import * as THREE from 'three';
-import { lerp, smooth } from './easing.js';
+import { lerp, smooth } from '../easing.js';
 
 const SIZE = 128; // pixels
 const NOISE_PERIOD = 32; // cells before the noise repeats

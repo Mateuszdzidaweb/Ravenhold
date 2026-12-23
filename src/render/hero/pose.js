@@ -1,7 +1,7 @@
 // A pose: the angle of every joint, in radians, with 0 standing straight. `weapon` is the side that holds the weapon,
 // `off` the other. Heights are in metres.
 import { HIP_HEIGHT } from './body.js';
-import { lerp } from './easing.js';
+import { lerp } from '../easing.js';
 
 const ROLL_HEIGHT = 0.36; // metres: a rolling body turns round its middle, a falling one round its feet
 

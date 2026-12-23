@@ -1,5 +1,5 @@
 // The moves of single skills, with any weapon.
-import { clamp01, smooth } from '../easing.js';
+import { clamp01, smooth } from '../../easing.js';
 
 const FULL_TURN = Math.PI * 2;
 const SPINS = 3;

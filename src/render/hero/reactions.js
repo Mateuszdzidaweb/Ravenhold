@@ -1,5 +1,5 @@
 // What happens to the figure: in the air, hit, killed.
-import { clamp01, easeIn, smooth } from './easing.js';
+import { clamp01, easeIn, smooth } from '../easing.js';
 import { addToPose, blendPose } from './pose.js';
 
 export const FLINCH_TIME = 0.28; // seconds

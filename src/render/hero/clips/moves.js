@@ -1,5 +1,5 @@
 // Moves that are not attacks.
-import { smooth } from '../easing.js';
+import { smooth } from '../../easing.js';
 
 const FULL_TURN = Math.PI * 2;
 

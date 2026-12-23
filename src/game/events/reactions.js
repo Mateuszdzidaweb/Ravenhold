@@ -16,7 +16,7 @@ function react(event, entity, isMine) {
 function shatterFrozen({ place, radius, isMine }) {
   if (game.DARK) {
     const frost = game.fx.frost;
-    frost.dome(place, radius * 0.5, 0.28, true);
+    frost.dome(place, radius * 0.5, 0.28);
     frost.spikes(place, radius * 0.7, 9, 1, 1.3);
     frost.wave(place, radius);
     frost.decal(place, radius * 0.8, 3);

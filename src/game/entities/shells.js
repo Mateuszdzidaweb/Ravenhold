@@ -69,7 +69,7 @@ export function isFrozenSolid(view) {
 export function updateFrostWard(view) {
   const isWarded = view.d.hp > 0 && hasWard(view.d.bf);
   if (view.wardOn && !isWarded && game.DARK && view.zone === game.myZone) {
-    game.fx.frost.shards(game.headPos(view, 1.0), new THREE.Vector3(1, 0, 0), 1.6, Math.PI, 18);
+    game.fx.frost.shards(game.headPos(view, 1.0), { count: 18, reach: 1.6 });
     game.snd.play('shatter', view, { gain: 0.6 });
   }
   view.wardOn = isWarded;

@@ -1,5 +1,4 @@
 // Creatures and players dying: the cry, the killing blow, and bodies of ice breaking apart.
-import * as THREE from 'three';
 import { bloodAt } from '../combat-feel.js';
 import { bodyOf } from '../entities/bodies.js';
 import { game, groundPoint, isHere } from './shared.js';
@@ -119,7 +118,7 @@ function flingIceShards(entity, place) {
   const [, bodyRadius, bodyHeight] = bodyOf(entity.d.k);
   const frost = game.fx.frost;
   const middle = place.clone().setY(bodyHeight * 0.5);
-  frost.shards(middle, new THREE.Vector3(1, 0, 0), 2.2 + bodyRadius * 2, Math.PI, 34, 16, 2.5);
+  frost.shards(middle, { count: 34, reach: 2.2 + bodyRadius * 2 }, { count: 16, reach: 2.5 });
   frost.burst(place.clone().setY(bodyHeight * 0.45), 12, 0.8 + bodyRadius * 0.4, 0.8);
   frost.spikes(place, 0.9 + bodyRadius, 6, 1, 0.9);
   frost.decal(place, 1 + bodyRadius, 3);

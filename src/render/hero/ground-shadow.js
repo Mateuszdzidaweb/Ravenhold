@@ -1,6 +1,6 @@
 // A soft shadow under the feet. The sun's shadow falls to the side; this one keeps the figure on the ground.
 import * as THREE from 'three';
-import { clamp01 } from './easing.js';
+import { clamp01 } from '../easing.js';
 import { getShadowTexture } from './textures.js';
 
 const SIZE = 0.95; // metres

@@ -1,6 +1,6 @@
 // The heroes' cape: a strip of cloth that swings with speed, lean and the legs.
 import * as THREE from 'three';
-import { clamp01, lerp } from './easing.js';
+import { clamp01, lerp } from '../easing.js';
 import { addPiece, createCylinder, createJoint } from './shapes.js';
 
 const COLUMNS = 6;

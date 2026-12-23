@@ -1,7 +1,7 @@
 // The materials of one figure, in its look's colours. Each figure has its own: it flashes red when it is hit.
 import * as THREE from 'three';
 import { THEME } from '../../theme.js';
-import { lerp } from './easing.js';
+import { lerp } from '../easing.js';
 import { addRim } from './rim-light.js';
 import { getRelief } from './textures.js';
 

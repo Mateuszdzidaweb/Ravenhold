@@ -1,6 +1,6 @@
 // Moves the figure every frame: how it stands or walks, then its current move, then what happens to it.
 import { createClipPlayer } from './clip-player.js';
-import { clamp01, lerp, smooth } from './easing.js';
+import { clamp01, lerp, smooth } from '../easing.js';
 import { createGroundShadow } from './ground-shadow.js';
 import { applyPose, createPose, resetPose } from './pose.js';
 import { FLINCH_TIME, fallDead, flinch, hangInAir } from './reactions.js';

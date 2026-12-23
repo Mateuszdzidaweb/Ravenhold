@@ -1,8 +1,9 @@
 // An arrow or a crossbow bolt in flight: its shaft and head, what trails behind it, and what happens where it lands.
 import * as THREE from 'three';
 import { THEME } from '../../theme.js';
-import { excludeFrostTrail, iceHead } from '../frost.js';
+import { createIceArrowhead } from '../frost/arrowhead.js';
 import { randomBetween } from '../random.js';
+import { skipSoftShadowsUntilRemoved } from '../scene.js';
 import { ARROW_PARTS, createGlowBall, glowMaterial, hazeMaterial } from './arrow-parts.js';
 import { addElementImpact, addElementTrail, castFlash } from './element-hits.js';
 import { toParticleColor } from './particles.js';
@@ -79,9 +80,9 @@ class Arrow {
     const shaft = markShared(new THREE.Mesh(shape, glowing || ARROW_PARTS.shaftMaterial));
     const tip = markShared(new THREE.Mesh(ARROW_PARTS.tip, glowing || ARROW_PARTS.tipMaterial));
     addPart(shaft, tip, head);
-    if (isIcy) excludeFrostTrail(this.fx.scene, shaft);
+    if (isIcy) skipSoftShadowsUntilRemoved(this.fx.scene, shaft);
     if (isIcy && !look.ghost) {
-      addPart(shaft, iceHead(isHeavy), head + 0.05);
+      addPart(shaft, createIceArrowhead(isHeavy), head + 0.05);
       tip.visible = false;
     }
     if (element || look.ghost) addPart(shaft, createGlowBall(color, isHeavy || look.ghost), head + 0.03);
