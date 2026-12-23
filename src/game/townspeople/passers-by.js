@@ -1,10 +1,10 @@
 // Who is only there to be looked at: the townsfolk walking about, the farm's workers, and the animals in the wilds.
-import { createFarmfolk } from '../../render/farmfolk.js';
 import { createModelFigure } from '../../render/models/figures/figure.js';
-import { skipSoftShadows } from '../../render/scene.js';
-import { createTownsfolk } from '../../render/townsfolk.js';
+import { createFarmfolk } from '../../render/passers-by/farmfolk.js';
+import { createTownsfolk } from '../../render/passers-by/townsfolk.js';
 import { createWildlife } from '../../render/passers-by/wildlife.js';
-import { bodySphere, isInView, viewFrustum } from '../picture/camera.js';
+import { skipSoftShadows } from '../../render/scene.js';
+import { isInView } from '../picture/camera.js';
 import { daylight } from '../picture/day-cycle.js';
 import { HAS_MODELS } from './figures.js';
 
@@ -21,14 +21,14 @@ export function addPassersBy(sharedState) {
 
 export function updatePassersBy(dt) {
   if (!crowds || game.myZone !== 'town') return;
-  crowds.townsfolk.update(dt, daylight.hour, viewFrustum, bodySphere);
-  crowds.farmers.update(dt, daylight.hour, viewFrustum, bodySphere);
+  crowds.townsfolk.update(dt, daylight.hour, isInView);
+  crowds.farmers.update(dt, daylight.hour, isInView);
   crowds.wildlife.update(dt, daylight.hour, isInView, game.me);
 }
 
 export function getPassersBy() {
   if (!crowds) return [];
-  return [...crowds.townsfolk.people, ...crowds.farmers.people].map(person => person.c);
+  return [...crowds.townsfolk.getFigures(), ...crowds.farmers.getFigures()];
 }
 
 function createCrowds() {

@@ -2,6 +2,8 @@
 
 export const randomBetween = (min, max) => min + Math.random() * (max - min);
 
+export const pickRandom = list => list[Math.floor(Math.random() * list.length)];
+
 // `range`: a pair to draw between, or a number to keep as it is.
 export function randomIn(range) {
   return Array.isArray(range) ? randomBetween(range[0], range[1]) : range;

@@ -28,11 +28,10 @@ export const cameraTarget = new THREE.Vector3(2, 0, 4); // the spot on the groun
 export const cameraDirection = new THREE.Vector3(); // from there to the camera
 // Heavy blows. shake: seconds of it left; kick: how hard the camera is thrown towards the ground, 0 to 1.
 export const jolt = { shake: 0, kick: 0 };
-// What the camera sees, and the space to test against it for a body: for the crowds that test each of their own.
-export const viewFrustum = new THREE.Frustum();
-export const bodySphere = new THREE.Sphere(new THREE.Vector3(), BODY_MARGIN);
 
-const viewMatrix = new THREE.Matrix4(); // scratch, as are the next two
+const viewFrustum = new THREE.Frustum(); // what the camera sees
+const bodySphere = new THREE.Sphere(new THREE.Vector3(), BODY_MARGIN); // scratch, as are the next three
+const viewMatrix = new THREE.Matrix4();
 const shakeOffset = new THREE.Vector3();
 const screenPoint = new THREE.Vector3();
 let zoom = 1;

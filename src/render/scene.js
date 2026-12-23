@@ -18,6 +18,11 @@ export function createScene() {
   return { scene, actors };
 }
 
+// For another group that never moves: what is hidden in it is skipped.
+export function skipHidden(group) {
+  group.updateMatrixWorld = updateShownOnly;
+}
+
 // In place of three.js's own updateMatrixWorld. Neither object ever moves, so its own matrix is its place in the world.
 function updateShownOnly(force) {
   if (this.matrixWorldNeedsUpdate || force) {
