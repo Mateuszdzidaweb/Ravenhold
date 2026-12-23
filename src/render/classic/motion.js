@@ -1,4 +1,4 @@
-// How the figures on joints move: the classic ones and High fantasy's (fantasy-characters.js).
+// How the figures on joints move: the classic ones and High fantasy's (../fantasy/).
 import { HIP_HEIGHT } from './body.js';
 import { doMove, fallDead, firePistol, hasMove, swingWeapon } from './moves.js';
 import { sit, stand, walk } from './poses.js';
