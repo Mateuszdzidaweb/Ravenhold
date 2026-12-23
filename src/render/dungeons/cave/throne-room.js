@@ -1,7 +1,9 @@
 // The Hollow King's hall: braziers round the arena, a gilded circle on the floor, and his throne of rock.
 import * as THREE from 'three';
-import { R, rocks, TAU } from '../../cave.js';
+import { FULL_TURN } from '../../angles.js';
+import { randomBetween } from '../../random.js';
 import { createFloorRing } from '../floor-ring.js';
+import { createBoulders } from './boulders.js';
 import { addFire } from './fires.js';
 
 const BRAZIERS = 6;
@@ -18,12 +20,12 @@ export function addThroneRoom(site) {
     group.add(createFloorRing(hall, { radius: hall.r * share, width: 0.08, colour: gold, opacity: 0.45 }));
   }
   const rock = new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.95, flatShading: true });
-  group.add(rocks(placeThrone(hall), rock));
+  group.add(createBoulders(placeThrone(hall), rock));
 }
 
 function addBraziers(site, hall) {
   for (let index = 0; index < BRAZIERS; index++) {
-    const angle = (index / BRAZIERS) * TAU + 0.5;
+    const angle = (index / BRAZIERS) * FULL_TURN + 0.5;
     const x = hall.x + Math.cos(angle) * hall.r * 0.82;
     const z = hall.z + Math.sin(angle) * hall.r * 0.82;
     site.pieces.stone.push({ x, y: 0.5, z, sx: 0.5, sy: 1.0, sz: 0.5 });
@@ -38,12 +40,12 @@ function placeThrone({ x, z }) {
     const angle = -0.9 + index * 0.3;
     return {
       x: x + 9.5 + Math.cos(angle) * 1.6,
-      y: R(0.8, 1.6),
+      y: randomBetween(0.8, 1.6),
       z: z + Math.sin(angle) * 2.4,
-      sx: R(0.9, 1.3),
-      sy: R(1.6, 2.6),
-      sz: R(0.8, 1.1),
-      ry: R(0, TAU),
+      sx: randomBetween(0.9, 1.3),
+      sy: randomBetween(1.6, 2.6),
+      sz: randomBetween(0.8, 1.1),
+      ry: randomBetween(0, FULL_TURN),
     };
   });
 }

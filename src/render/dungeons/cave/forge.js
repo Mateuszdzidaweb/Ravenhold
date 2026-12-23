@@ -1,6 +1,8 @@
 // The forge: the cultists' fire pit ringed with stones, anvils, barrels and a crate.
 import * as THREE from 'three';
-import { R, rocks, TAU } from '../../cave.js';
+import { FULL_TURN } from '../../angles.js';
+import { randomBetween } from '../../random.js';
+import { createBoulders } from './boulders.js';
 import { addProp, addPropsAround } from './props.js';
 import { createRockMaterial } from './rock-material.js';
 
@@ -20,7 +22,7 @@ export function addForge(site) {
   const { group, findRoom, pieces, wildsRock } = site;
   const forge = findRoom('forge');
   if (!forge) return;
-  group.add(rocks(placeRing(forge), createRockMaterial(0x4a4038, wildsRock)));
+  group.add(createBoulders(placeRing(forge), createRockMaterial(0x4a4038, wildsRock)));
   addPitFire(site, forge);
   for (const angle of ANVIL_ANGLES) {
     addAnvil(group, forge, angle, pieces.stone);
@@ -31,15 +33,15 @@ export function addForge(site) {
 function placeRing({ x, z }) {
   const ring = [];
   for (let index = 0; index < RING_STONES; index++) {
-    const angle = (index / RING_STONES) * TAU + R(-0.08, 0.08);
+    const angle = (index / RING_STONES) * FULL_TURN + randomBetween(-0.08, 0.08);
     ring.push({
       x: x + Math.cos(angle) * RING_RADIUS,
       y: 0.18,
       z: z + Math.sin(angle) * RING_RADIUS,
-      sx: R(0.32, 0.42),
-      sy: R(0.24, 0.34),
-      sz: R(0.3, 0.4),
-      ry: R(0, TAU),
+      sx: randomBetween(0.32, 0.42),
+      sy: randomBetween(0.24, 0.34),
+      sz: randomBetween(0.3, 0.4),
+      ry: randomBetween(0, FULL_TURN),
     });
   }
   return ring;
@@ -48,7 +50,7 @@ function placeRing({ x, z }) {
 function addPitFire({ dungeon, emitters, lights, pools }, { x, z }) {
   const zone = dungeon.key;
   for (let count = 0; count < FLAMES; count++) {
-    const pos = new THREE.Vector3(x + R(-0.4, 0.4), 0.25, z + R(-0.4, 0.4));
+    const pos = new THREE.Vector3(x + randomBetween(-0.4, 0.4), 0.25, z + randomBetween(-0.4, 0.4));
     emitters.push({ type: 'fire', zone, pos, rate: 30, scale: 1.0 });
   }
   pools.push({ x, z, r: 8, col: [0.42, 0.17, 0.04], flick: 1 });

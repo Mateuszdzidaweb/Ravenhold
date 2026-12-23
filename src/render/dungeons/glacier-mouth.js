@@ -2,14 +2,14 @@
 // of it and an arch of ice spears over a dark blue opening that faces west. Every dungeon with the 'ice' theme has one.
 import * as THREE from 'three';
 import { GLACIER } from '../../../shared/glacier.js';
-import { many } from '../cave.js';
+import { FULL_TURN } from '../angles.js';
 import { randomBetween } from '../random.js';
+import { createCopies } from './copies.js';
 import { createIce } from './glacier/ice-materials.js';
 import { SHARD } from './glacier/shapes.js';
 import { createSnowyRockMaterial, SNOWY_ROCK } from './glacier/snowy-rock.js';
 import { leanAtRandom } from './scatter.js';
 
-const FULL_TURN = Math.PI * 2;
 const MOUND_X = 1.2; // metres east of the opening
 const SNOW_RATE = 10; // flakes a second
 
@@ -38,8 +38,8 @@ export function buildGlacierMouth(out, dungeon = GLACIER) {
 function addMound(group, rockScan) {
   const rocks = [...placeFootRocks(), ...placeTopRocks()];
   const shards = placeShards();
-  group.add(many(SNOWY_ROCK, createSnowyRockMaterial(rockScan), rocks));
-  group.add(many(SHARD, createIce(0x9fd8f0), shards));
+  group.add(createCopies(SNOWY_ROCK, createSnowyRockMaterial(rockScan), rocks));
+  group.add(createCopies(SHARD, createIce(0x9fd8f0), shards));
 }
 
 // Round the back and the sides, open to the west.
@@ -131,7 +131,7 @@ function addArch(group) {
       rz: randomBetween(-0.1, 0.1),
     })),
   );
-  group.add(many(SHARD, createIce(0x7fd0f2, { emissive: 0x1c6a96, emissiveIntensity: 0.9 }), spears));
+  group.add(createCopies(SHARD, createIce(0x7fd0f2, { emissive: 0x1c6a96, emissiveIntensity: 0.9 }), spears));
 }
 
 // Lying round it, thinning out towards the edge.

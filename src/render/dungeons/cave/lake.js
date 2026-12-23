@@ -1,6 +1,7 @@
 // The lake: a flooded chamber you wade through, dark, glossy and still, with stones in it.
 import * as THREE from 'three';
-import { R, TAU } from '../../cave.js';
+import { FULL_TURN } from '../../angles.js';
+import { randomBetween } from '../../random.js';
 
 const STONES = 8;
 
@@ -9,16 +10,16 @@ export function addLake({ group, findRoom, pieces }) {
   if (!lake) return;
   group.add(createWater(lake));
   for (let count = 0; count < STONES; count++) {
-    const angle = R(0, TAU);
-    const distance = R(2, lake.r * 0.7);
+    const angle = randomBetween(0, FULL_TURN);
+    const distance = randomBetween(2, lake.r * 0.7);
     pieces.stone.push({
       x: lake.x + Math.cos(angle) * distance,
       y: 0.1,
       z: lake.z + Math.sin(angle) * distance,
-      sx: R(0.4, 0.8),
-      sy: R(0.3, 0.6),
-      sz: R(0.4, 0.8),
-      ry: R(0, TAU),
+      sx: randomBetween(0.4, 0.8),
+      sy: randomBetween(0.3, 0.6),
+      sz: randomBetween(0.4, 0.8),
+      ry: randomBetween(0, FULL_TURN),
     });
   }
 }

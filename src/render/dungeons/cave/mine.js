@@ -1,6 +1,6 @@
 // The mine: rails through the tunnels either side of it, timber props on their walls, a cart, crates and lanterns.
 import * as THREE from 'three';
-import { many } from '../../cave.js';
+import { createCopies } from '../copies.js';
 import { addFire } from './fires.js';
 import { addProp, addPropsAround } from './props.js';
 
@@ -25,7 +25,7 @@ export function addMine(site) {
     if (leadsTo(tunnel, mine)) layTrack(tunnel, rails, pieces.wood);
   }
   const iron = new THREE.MeshStandardMaterial({ color: 0x6a6460, roughness: 0.4, metalness: 0.8 });
-  group.add(many(new THREE.BoxGeometry(1, 1, 1), iron, rails, false));
+  group.add(createCopies(new THREE.BoxGeometry(1, 1, 1), iron, rails, false));
   addCart(group, mine, pieces.wood);
   addPropsAround(group, mine, 0.72, GOODS);
 }

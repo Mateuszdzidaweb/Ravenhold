@@ -1,5 +1,6 @@
 // A picture of a dungeon's ground from above, painted at places given in metres.
-import { R, TAU } from '../cave.js';
+import { FULL_TURN } from '../angles.js';
+import { randomBetween } from '../random.js';
 
 export function createGroundCanvas({ bounds }, pixelsPerMetre) {
   const canvas = document.createElement('canvas');
@@ -34,11 +35,11 @@ export function strokeTunnel({ context, toPixels, pixelsPerMetre }, { x1, z1, x2
 export function drawCrack(context, [startX, startY], { turns, sharpest, getLength }) {
   let x = startX;
   let y = startY;
-  let angle = R(0, TAU);
+  let angle = randomBetween(0, FULL_TURN);
   context.beginPath();
   context.moveTo(x, y);
   for (let turn = 0; turn < turns; turn++) {
-    angle += R(-sharpest, sharpest);
+    angle += randomBetween(-sharpest, sharpest);
     x += Math.cos(angle) * getLength();
     y += Math.sin(angle) * getLength();
     context.lineTo(x, y);

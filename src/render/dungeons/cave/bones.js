@@ -2,7 +2,7 @@
 // grimed underneath where they lie in the dirt, and each has its own tint. Elsewhere they are a rod and a ball.
 import * as THREE from 'three';
 import { THEME } from '../../../theme.js';
-import { many } from '../../cave.js';
+import { createCopies } from '../copies.js';
 
 const BONE_COLOUR = 0x8a8272;
 const SKULL_COLOUR = 0x9c9482;
@@ -11,15 +11,15 @@ const SKULL_RADIUS = 0.13; // metres
 const SKULL_TILT = 1.2; // radians: tipped back, its face turned up to the camera
 
 export function createBones(places) {
-  if (THEME.id === 'dark') return many(createBoneShape(), createBoneMaterial(), places, false);
+  if (THEME.id === 'dark') return createCopies(createBoneShape(), createBoneMaterial(), places, false);
   const rod = new THREE.CylinderGeometry(0.035, 0.03, 0.55, 5).rotateZ(Math.PI / 2);
-  return many(rod, new THREE.MeshStandardMaterial({ color: BONE_COLOUR, roughness: 0.85 }), places, false);
+  return createCopies(rod, new THREE.MeshStandardMaterial({ color: BONE_COLOUR, roughness: 0.85 }), places, false);
 }
 
 export function createSkulls(places) {
-  if (THEME.id === 'dark') return many(createSkullShape(), createSkullMaterial(), places, false);
+  if (THEME.id === 'dark') return createCopies(createSkullShape(), createSkullMaterial(), places, false);
   const ball = new THREE.SphereGeometry(SKULL_RADIUS, 8, 6).scale(1, 0.85, 1.15);
-  return many(ball, new THREE.MeshStandardMaterial({ color: SKULL_COLOUR, roughness: 0.8 }), places, false);
+  return createCopies(ball, new THREE.MeshStandardMaterial({ color: SKULL_COLOUR, roughness: 0.8 }), places, false);
 }
 
 function createBoneShape() {
@@ -91,22 +91,18 @@ function createSkullMaterial() {
 // The tint comes from where the piece lies, so it needs no data of its own.
 function shadeInDirt(shader, { dirtTop, shape = 'position', details = '' }) {
   const varyings = 'varying vec3 vShape;\nvarying float vTint;\nvarying float vHeight;';
-  shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', `#include <common>\n${varyings}`)
-    .replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${varyings}`).replace(
+    '#include <begin_vertex>',
+    `#include <begin_vertex>
       vShape = ${shape};
       vTint = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
       vHeight = (instanceMatrix * vec4(position, 1.0)).y;`,
-    );
-  shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\n${varyings}`)
-    .replace(
-      '#include <color_fragment>',
-      `#include <color_fragment>
+  );
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${varyings}`).replace(
+    '#include <color_fragment>',
+    `#include <color_fragment>
       vec3 ownTint = mix(vec3(0.9, 0.88, 0.83), vec3(1.08, 1.05, 0.98), vTint);
       diffuseColor.rgb *= ownTint * mix(0.45, 1.0, smoothstep(0.0, ${dirtTop}, vHeight));
       ${details}`,
-    );
+  );
 }

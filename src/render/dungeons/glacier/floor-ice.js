@@ -1,5 +1,6 @@
 // The floors of ice in the floor's picture: the frozen lake, and the halls with old blue ice and frost runes.
-import { R, TAU } from '../../cave.js';
+import { FULL_TURN } from '../../angles.js';
+import { randomBetween } from '../../random.js';
 import { drawCrack, traceArea } from '../ground-canvas.js';
 import { getIceHalls, getLake } from './places.js';
 
@@ -23,8 +24,8 @@ export function paintLake(ground, dungeon) {
   context.strokeStyle = 'rgba(235,248,255,0.55)';
   context.lineWidth = 1.4;
   for (let count = 0; count < 70; count++) {
-    const from = toPixels(lake.x + R(-30, 30), lake.z + R(-18, 18));
-    drawCrack(context, from, { turns: 6, sharpest: 0.6, getLength: () => R(8, 22) });
+    const from = toPixels(lake.x + randomBetween(-30, 30), lake.z + randomBetween(-18, 18));
+    drawCrack(context, from, { turns: 6, sharpest: 0.6, getLength: () => randomBetween(8, 22) });
   }
   context.restore();
 }
@@ -44,7 +45,7 @@ function paintHall({ context, toPixels, pixelsPerMetre }, room, strength) {
   context.lineWidth = 2.5;
   for (const share of [0.38, 0.62]) {
     context.beginPath();
-    context.arc(...middle, radius * share, 0, TAU);
+    context.arc(...middle, radius * share, 0, FULL_TURN);
     context.stroke();
   }
   paintRunes(context, middle, radius * 0.5);
@@ -63,7 +64,7 @@ function paintHallFloor(context, [x, y], radius, strength) {
   context.globalAlpha = strength;
   context.fillStyle = gradient;
   context.beginPath();
-  context.arc(x, y, radius, 0, TAU);
+  context.arc(x, y, radius, 0, FULL_TURN);
   context.fill();
   context.globalAlpha = 1;
 }
@@ -71,7 +72,7 @@ function paintHallFloor(context, [x, y], radius, strength) {
 function paintRunes(context, [x, y], radius) {
   context.fillStyle = 'rgba(200,236,255,0.75)';
   for (let index = 0; index < RUNES; index++) {
-    const angle = (index / RUNES) * TAU;
+    const angle = (index / RUNES) * FULL_TURN;
     context.save();
     context.translate(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
     context.rotate(angle);

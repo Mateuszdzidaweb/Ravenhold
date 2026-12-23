@@ -1,7 +1,7 @@
 // Fires, and the torches in the tunnels. A fire is flames, a pool of light on the floor and a place for one of the
 // cave's real lights (cave-lights.js).
 import * as THREE from 'three';
-import { many } from '../../cave.js';
+import { createCopies } from '../copies.js';
 
 const FIRELIGHT = 0xff9348;
 const TORCH_HEIGHT = 1.6; // metres
@@ -30,5 +30,5 @@ export function addTorches(site, places) {
   }
   const pole = new THREE.CylinderGeometry(0.05, 0.07, TORCH_HEIGHT, 6).translate(0, TORCH_HEIGHT / 2, 0);
   const wood = new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.9 });
-  site.group.add(many(pole, wood, places));
+  site.group.add(createCopies(pole, wood, places));
 }

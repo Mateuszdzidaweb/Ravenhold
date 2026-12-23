@@ -1,8 +1,9 @@
 // Scanned statues, where their models are loaded (Dark fantasy): veiled, chained ones on low plinths either side of the
 // shrine's altar and of the king's throne, and marble busts on tall plinths between the coffins and round the ossuary.
 import * as THREE from 'three';
-import { many, TAU } from '../../cave.js';
+import { FULL_TURN } from '../../angles.js';
 import { MODELS } from '../../models.js';
+import { createCopies } from '../copies.js';
 
 const STATUE = { model: 'gothic_statue', scale: 1.6, plinth: { width: 1.9, height: 0.6 } };
 const BUST = { model: 'marble_bust_01', scale: 2.4, plinth: { width: 0.75, height: 1.1 } };
@@ -32,7 +33,7 @@ function placeBusts({ findRoom, isInside }) {
   const busts = [];
   for (const room of BUST_ROOMS.map(findRoom).filter(Boolean)) {
     for (let index = 0; index < BUSTS_PER_ROOM; index++) {
-      const angle = 0.82 + (index / BUSTS_PER_ROOM) * TAU;
+      const angle = 0.82 + (index / BUSTS_PER_ROOM) * FULL_TURN;
       const x = room.x + Math.cos(angle) * room.r * 0.7;
       const z = room.z + Math.sin(angle) * room.r * 0.7;
       if (isInside(x, z, 0.4)) busts.push(faceTo({ x, z }, room.x, room.z));
@@ -55,7 +56,7 @@ function addScans({ group, pieces }, { model, scale, plinth }, places) {
   }
   const standing = places.map(place => ({ ...place, y: height, s: scale }));
   for (const { geo, mat } of parts) {
-    group.add(many(geo, createPaleStone(mat), standing));
+    group.add(createCopies(geo, createPaleStone(mat), standing));
   }
 }
 

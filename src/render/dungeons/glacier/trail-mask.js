@@ -3,7 +3,7 @@
 //   green: the floors of ice, where there is no snow
 //   blue: which way a trail runs (its angle over pi), so the boot prints in the scan follow it
 import * as THREE from 'three';
-import { TAU } from '../../cave.js';
+import { FULL_TURN } from '../../angles.js';
 import { blurPicture, createGroundCanvas, strokeTunnel, traceArea } from '../ground-canvas.js';
 import { getIceHalls, getLake } from './places.js';
 
@@ -79,7 +79,7 @@ function markIceHalls({ context, toPixels, pixelsPerMetre }, dungeon) {
     gradient.addColorStop(1, 'rgba(0,255,0,0)');
     context.fillStyle = gradient;
     context.beginPath();
-    context.arc(x, y, radius, 0, TAU);
+    context.arc(x, y, radius, 0, FULL_TURN);
     context.fill();
   }
 }

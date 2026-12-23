@@ -1,6 +1,6 @@
 // The pools of light on the floor, all in one mesh.
 import { THEME } from '../../../theme.js';
-import { lightPools } from '../../cave.js';
+import { createLightPools } from '../light-pools.js';
 
 const STRENGTH = 0.55; // the real lights (cave-lights.js) do most of it
 const TUNNEL_GLOW = [0.017, 0.019, 0.024];
@@ -9,7 +9,7 @@ const TUNNEL_GLOW_SPACING = 3.5; // metres
 export function addFloorLight({ dungeon, group, pools, uTime }) {
   const dimmed = pools.map(pool => ({ ...pool, col: pool.col.map(value => value * STRENGTH) }));
   const inTunnels = THEME.id === 'dark' ? dungeon.tunnels.flatMap(placeTunnelGlow) : [];
-  group.add(lightPools([...dimmed, ...inTunnels], uTime));
+  group.add(createLightPools([...dimmed, ...inTunnels], uTime));
 }
 
 // Faint and cold, down the middle of a tunnel: without it the tunnels between the lit chambers are black.

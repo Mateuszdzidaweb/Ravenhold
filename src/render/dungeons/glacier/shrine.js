@@ -1,7 +1,9 @@
 // The Frozen Shrine: a ring of warriors held in the ice round an altar.
 import * as THREE from 'three';
-import { many, R, TAU } from '../../cave.js';
+import { FULL_TURN } from '../../angles.js';
 import { createModelFigure } from '../../models/figures/figure.js';
+import { randomBetween } from '../../random.js';
+import { createCopies } from '../copies.js';
 import { createGlowingIce } from './ice-materials.js';
 import { BOX, SHARD } from './shapes.js';
 
@@ -21,7 +23,7 @@ function addWarriors(group, shrine) {
   const statues = [];
   const blocks = [];
   for (let index = 0; index < WARRIORS; index++) {
-    const angle = (index / WARRIORS) * TAU + 0.3;
+    const angle = (index / WARRIORS) * FULL_TURN + 0.3;
     const x = shrine.x + Math.cos(angle) * shrine.r * 0.72;
     const z = shrine.z + Math.sin(angle) * shrine.r * 0.72;
     const facing = Math.atan2(-Math.cos(angle), -Math.sin(angle));
@@ -33,10 +35,10 @@ function addWarriors(group, shrine) {
     } else {
       statues.push({ x, y: 0.9, z, sx: 0.7, sy: 1.8, sz: 0.5, ry: -angle });
     }
-    blocks.push({ x, y: -0.15, z, sx: 1.7, sy: 1.25, sz: 1.3, ry: facing + R(-0.3, 0.3) });
+    blocks.push({ x, y: -0.15, z, sx: 1.7, sy: 1.25, sz: 1.3, ry: facing + randomBetween(-0.3, 0.3) });
   }
-  if (statues.length > 0) group.add(many(BOX, createStatueMaterial(), statues));
-  group.add(many(SHARD, createClearIce(), blocks, false));
+  if (statues.length > 0) group.add(createCopies(BOX, createStatueMaterial(), statues));
+  group.add(createCopies(SHARD, createClearIce(), blocks, false));
 }
 
 // Caught mid-swing: posed once and never animated. Nothing when its model isn't loaded.
@@ -86,7 +88,7 @@ function addAltar(group, { x, z }) {
     { x: x + 0.3, y: 0.95, z: z + 0.15, s: 0.45, rz: 0.4 },
     { x: x - 0.3, y: 0.95, z: z - 0.1, s: 0.4, rz: -0.35 },
   ];
-  group.add(many(BOX, stone, steps));
-  group.add(many(BOX, snow, lyingSnow));
-  group.add(many(SHARD, createGlowingIce(0xbff2ff, 0x2a9ccc), crystals));
+  group.add(createCopies(BOX, stone, steps));
+  group.add(createCopies(BOX, snow, lyingSnow));
+  group.add(createCopies(SHARD, createGlowingIce(0xbff2ff, 0x2a9ccc), crystals));
 }

@@ -1,7 +1,7 @@
 // The dungeons in the world: their doors on the main map, and their insides, built the first time you go in and taken
 // down when they have stood empty for a while. An inside is `world.dg[key]`; the key is also the name of its zone.
 import { DUNGEONS } from '../../../shared/dungeon.js';
-import { buildCaveMouth } from '../../render/cave.js';
+import { buildCaveMouth } from '../../render/dungeons/cave-mouth.js';
 import { buildGlacierMouth } from '../../render/dungeons/glacier-mouth.js';
 import { freeUnshared } from '../../render/free-object.js';
 import { skipSoftShadows } from '../../render/scene.js';

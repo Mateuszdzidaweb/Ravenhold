@@ -6,7 +6,6 @@
 // This file puts the parts in glacier/ together. Each adds itself to the `site` made here.
 import * as THREE from 'three';
 import { GLACIER } from '../../../shared/glacier.js';
-import { lightPools } from '../cave.js';
 import { dungeonTextures } from '../textures.js';
 import { addCamp } from './glacier/camp.js';
 import { addCliffs } from './glacier/cliffs.js';
@@ -23,6 +22,7 @@ import { addObjectives } from './glacier/objectives.js';
 import { findPlace } from './glacier/places.js';
 import { addShrine } from './glacier/shrine.js';
 import { createSnowyRockMaterial } from './glacier/snowy-rock.js';
+import { createLightPools } from './light-pools.js';
 import { findSeeThrough } from './see-through.js';
 import { addWayOut } from './way-out.js';
 
@@ -45,7 +45,7 @@ export function buildGlacier(out, dungeon = GLACIER) {
   addShrine(site);
   addColossusHall(site);
   group.userData.tick = createTick(addCamp(site), site.scans && addFootprints(site));
-  group.add(lightPools(site.pools, site.uTime));
+  group.add(createLightPools(site.pools, site.uTime));
   addSnowfall(site, out.motesPos);
   const hasObjectives = dungeon.braziers?.length > 0 || dungeon.gates?.length > 0;
   if (hasObjectives) out.glacierObj = addObjectives(site);
@@ -71,7 +71,7 @@ function createSite({ emitters, pickables, tex, uTime = { value: 0 } }, dungeon)
     emitters,
     pickables,
     uTime,
-    pools: [], // the pools of light on the floor, for lightPools
+    pools: [], // the pools of light on the floor, for createLightPools
     findPlace: id => findPlace(dungeon, id),
     isInside: dungeon.inside,
     makeIce: createIceMaker(scans?.ice),

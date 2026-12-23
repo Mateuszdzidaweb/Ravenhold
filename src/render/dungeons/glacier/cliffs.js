@@ -1,7 +1,9 @@
 // What stands on the land beyond the paths: snow-capped boulders at the foot of the cliffs, crags and great shards of
 // ice higher up, and frosted dead pines. Nothing along the lips of the chasms, so the drop shows.
 import * as THREE from 'three';
-import { many, R, TAU } from '../../cave.js';
+import { FULL_TURN } from '../../angles.js';
+import { randomBetween } from '../../random.js';
+import { createCopies, splitIntoChunks } from '../copies.js';
 import { leanAtRandom } from '../scatter.js';
 import { PINE } from './pine.js';
 import { SHARD } from './shapes.js';
@@ -9,13 +11,18 @@ import { SNOWY_ROCK } from './snowy-rock.js';
 
 const SPACING = 1.4; // metres between the spots tried
 const REACH = 20; // metres beyond the dungeon's bounds
-const CHUNK_SIZE = 40; // metres
 
 export function addCliffs({ dungeon, group, makeIce, snowyRock }, getLand) {
   const { boulders, crags, shards, pines } = scatter(dungeon.bounds, getLand);
-  addInChunks(group, SNOWY_ROCK, snowyRock, boulders, c => c.setHSL(0.6, R(0.05, 0.15), R(0.75, 0.95)));
-  addInChunks(group, SNOWY_ROCK, snowyRock, crags, c => c.setHSL(0.6, R(0.05, 0.12), R(0.6, 0.85)));
-  addInChunks(group, SHARD, makeIce(0xffffff), shards, c => c.setHSL(R(0.53, 0.58), R(0.5, 0.8), R(0.45, 0.72)));
+  addInChunks(group, SNOWY_ROCK, snowyRock, boulders, c =>
+    c.setHSL(0.6, randomBetween(0.05, 0.15), randomBetween(0.75, 0.95)),
+  );
+  addInChunks(group, SNOWY_ROCK, snowyRock, crags, c =>
+    c.setHSL(0.6, randomBetween(0.05, 0.12), randomBetween(0.6, 0.85)),
+  );
+  addInChunks(group, SHARD, makeIce(0xffffff), shards, c =>
+    c.setHSL(randomBetween(0.53, 0.58), randomBetween(0.5, 0.8), randomBetween(0.45, 0.72)),
+  );
   addPines(group, pines);
 }
 
@@ -23,7 +30,7 @@ function scatter({ minX, maxX, minZ, maxZ }, getLand) {
   const found = { boulders: [], crags: [], shards: [], pines: [] };
   for (let x = minX - REACH; x <= maxX + REACH; x += SPACING) {
     for (let z = minZ - REACH; z <= maxZ + REACH; z += SPACING) {
-      const spot = { x: x + R(-0.5, 0.5), z: z + R(-0.5, 0.5) };
+      const spot = { x: x + randomBetween(-0.5, 0.5), z: z + randomBetween(-0.5, 0.5) };
       const land = getLand(spot.x, spot.z);
       if (land.distance < 0.6) continue;
       placeBoulder(found.boulders, spot, land);
@@ -38,12 +45,12 @@ function placeBoulder(boulders, { x, z }, { height, distance }) {
   if (distance >= 2.6 || height <= -0.4 || Math.random() >= 0.6) return;
   boulders.push({
     x,
-    y: height + R(0.1, 0.4),
+    y: height + randomBetween(0.1, 0.4),
     z,
-    sx: R(0.7, 1.3),
-    sy: R(0.6, 1.3),
-    sz: R(0.7, 1.3),
-    ry: R(0, TAU),
+    sx: randomBetween(0.7, 1.3),
+    sy: randomBetween(0.6, 1.3),
+    sz: randomBetween(0.7, 1.3),
+    ry: randomBetween(0, FULL_TURN),
   });
 }
 
@@ -51,18 +58,18 @@ function placeBoulder(boulders, { x, z }, { height, distance }) {
 function placeCragOrShard({ crags, shards }, { x, z }, { height, distance }) {
   const canBeCrag = distance > 1.2 && distance < 4.5 && height > 1.2;
   if (canBeCrag && Math.random() < 0.3) {
-    const tall = R(1.6, 3.4) + height * 0.25;
+    const tall = randomBetween(1.6, 3.4) + height * 0.25;
     crags.push({
       x,
       y: height * 0.4,
       z,
-      sx: R(1.2, 2.2),
+      sx: randomBetween(1.2, 2.2),
       sy: tall,
-      sz: R(1.0, 1.8),
-      ry: R(0, TAU),
+      sz: randomBetween(1.0, 1.8),
+      ry: randomBetween(0, FULL_TURN),
     });
   } else if (distance < 7 && height > 2 && Math.random() < 0.12) {
-    shards.push({ x, y: height - 0.6, z, s: R(2, 4.4), ...leanAtRandom(0.3) });
+    shards.push({ x, y: height - 0.6, z, s: randomBetween(2, 4.4), ...leanAtRandom(0.3) });
   }
 }
 
@@ -72,8 +79,8 @@ function placePine(pines, { x, z }, { height, distance }) {
   const isOnTop = height > 1 && Math.random() < 0.035;
   const isInChasm = height < -7 && distance > 5 && Math.random() < 0.045;
   if (!isOnTop && !isInChasm) return;
-  const at = { x: x + R(-0.5, 0.5), y: height - 0.2, z: z + R(-0.5, 0.5) };
-  const size = R(5, 9.5);
+  const at = { x: x + randomBetween(-0.5, 0.5), y: height - 0.2, z: z + randomBetween(-0.5, 0.5) };
+  const size = randomBetween(5, 9.5);
   pines.push({
     ...at,
     s: isOnTop ? size : Math.min(size, -height - 1.5),
@@ -87,7 +94,7 @@ function addPines(group, pines) {
     roughness: 0.9,
     flatShading: true,
   });
-  const tint = colour => colour.setHSL(0.6, 0.1, R(0.6, 1));
+  const tint = colour => colour.setHSL(0.6, 0.1, randomBetween(0.6, 1));
   const onTop = pines.filter(({ y }) => y > 0);
   const inChasm = pines.filter(({ y }) => y <= 0);
   addInChunks(group, PINE, material, onTop, tint);
@@ -99,18 +106,8 @@ function addPines(group, pines) {
 function addInChunks(group, shape, material, places, tint, castsShadow = true) {
   const colour = new THREE.Color();
   for (const inChunk of splitIntoChunks(places)) {
-    const mesh = many(shape, material, inChunk, castsShadow);
+    const mesh = createCopies(shape, material, inChunk, castsShadow);
     inChunk.forEach((_, index) => mesh.setColorAt(index, tint(colour)));
     group.add(mesh);
   }
-}
-
-function splitIntoChunks(places) {
-  const chunks = new Map();
-  for (const place of places) {
-    const key = `${Math.floor(place.x / CHUNK_SIZE)}:${Math.floor(place.z / CHUNK_SIZE)}`;
-    if (!chunks.has(key)) chunks.set(key, []);
-    chunks.get(key).push(place);
-  }
-  return chunks.values();
 }

@@ -1,7 +1,8 @@
 // The cave's floor from above: darker towards the walls, as if the light can't reach there, and lighter in the middle
 // of each chamber, with grit, cracks, damp and moss.
 import * as THREE from 'three';
-import { R, TAU } from '../../cave.js';
+import { FULL_TURN } from '../../angles.js';
+import { randomBetween } from '../../random.js';
 import { blurPicture, createGroundCanvas, drawCrack, paintSpot, strokeTunnel } from '../ground-canvas.js';
 import { paintHistory } from './floor-history.js';
 
@@ -41,7 +42,7 @@ function paintOpenGround(ground, { rooms, tunnels }, growth, colour) {
   context.lineCap = 'round';
   for (const { x, z, r } of rooms) {
     context.beginPath();
-    context.arc(...toPixels(x, z), Math.max(NARROWEST, r + growth) * pixelsPerMetre, 0, TAU);
+    context.arc(...toPixels(x, z), Math.max(NARROWEST, r + growth) * pixelsPerMetre, 0, FULL_TURN);
     context.fill();
   }
   for (const tunnel of tunnels) {
@@ -54,7 +55,7 @@ function paintGrit({ canvas, context }) {
     context.fillStyle = Math.random() < 0.5 ? 'rgba(255,240,220,0.07)' : 'rgba(0,0,0,0.14)';
     const x = Math.random() * canvas.width;
     const y = Math.random() * canvas.height;
-    context.fillRect(x, y, R(1, 3.5), R(1, 3.5));
+    context.fillRect(x, y, randomBetween(1, 3.5), randomBetween(1, 3.5));
   }
 }
 
@@ -62,7 +63,7 @@ function paintDamp({ canvas, context }) {
   for (let count = 0; count < 380; count++) {
     const x = Math.random() * canvas.width;
     const y = Math.random() * canvas.height;
-    const radius = R(6, 34);
+    const radius = randomBetween(6, 34);
     paintSpot(context, { x, y, radius }, pickDamp(), CLEAR);
   }
 }
@@ -78,6 +79,6 @@ function paintCracks({ canvas, context }) {
   context.lineWidth = 1.2;
   for (let count = 0; count < 520; count++) {
     const from = [Math.random() * canvas.width, Math.random() * canvas.height];
-    drawCrack(context, from, { turns: 4, sharpest: 0.7, getLength: () => R(4, 10) });
+    drawCrack(context, from, { turns: 4, sharpest: 0.7, getLength: () => randomBetween(4, 10) });
   }
 }

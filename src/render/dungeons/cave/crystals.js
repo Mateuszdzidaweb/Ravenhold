@@ -1,6 +1,7 @@
 // Glowing crystals: two clusters against the wall of every chamber, blue and violet.
 import * as THREE from 'three';
-import { many, R } from '../../cave.js';
+import { randomBetween } from '../../random.js';
+import { createCopies } from '../copies.js';
 import { leanAtRandom } from '../scatter.js';
 
 const CLUSTERS_PER_ROOM = 2;
@@ -27,14 +28,14 @@ export function addCrystals({ dungeon, group, isInside, lights, pools }) {
 
 function placeCluster(crystals, x, z, colour) {
   for (let count = 0; count < CRYSTALS_PER_CLUSTER; count++) {
-    const at = { x: x + R(-0.6, 0.6), z: z + R(-0.6, 0.6) };
-    crystals.push({ ...at, s: R(0.4, 1.1), ...leanAtRandom(0.5), colour });
+    const at = { x: x + randomBetween(-0.6, 0.6), z: z + randomBetween(-0.6, 0.6) };
+    crystals.push({ ...at, s: randomBetween(0.4, 1.1), ...leanAtRandom(0.5), colour });
   }
 }
 
 function createCrystals(crystals) {
   const shape = new THREE.OctahedronGeometry(0.5, 0).scale(0.35, 1.6, 0.35).translate(0, 0.6, 0);
-  const mesh = many(shape, createCrystalMaterial(), crystals, false);
+  const mesh = createCopies(shape, createCrystalMaterial(), crystals, false);
   const tint = new THREE.Color();
   crystals.forEach(({ colour }, index) => mesh.setColorAt(index, tint.set(colour).multiplyScalar(1.5)));
   return mesh;

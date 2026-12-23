@@ -1,7 +1,7 @@
 // The shrine: the cultists' altar with candles, and a purple rune on the floor. Not a red one: those mean the boss is
 // about to strike.
 import * as THREE from 'three';
-import { R } from '../../cave.js';
+import { randomBetween } from '../../random.js';
 import { createFloorRing } from '../floor-ring.js';
 
 const CANDLES = 5;
@@ -13,7 +13,7 @@ export function addShrine({ dungeon, group, emitters, findRoom, lights, pieces, 
   const altar = { x: shrine.x + 2, z: shrine.z - 4 };
   pieces.stone.push({ ...altar, y: 0.45, sx: 2.2, sy: 0.9, sz: 1.1 });
   for (let index = 0; index < CANDLES; index++) {
-    const pos = new THREE.Vector3(shrine.x + 1.2 + index * 0.4, 1.0, altar.z + R(-0.3, 0.3));
+    const pos = new THREE.Vector3(shrine.x + 1.2 + index * 0.4, 1.0, altar.z + randomBetween(-0.3, 0.3));
     emitters.push({ type: 'fire', zone: dungeon.key, pos, rate: CANDLE_RATE, scale: 0.18 });
   }
   pools.push({ ...altar, r: 3.5, col: [0.24, 0.12, 0.035], flick: 1 });

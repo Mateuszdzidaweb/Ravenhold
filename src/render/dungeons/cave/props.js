@@ -1,9 +1,10 @@
 // The game's own props, where they fit in the cave.
-import { R, TAU } from '../../cave.js';
+import { FULL_TURN } from '../../angles.js';
 import { propInstance } from '../../models.js';
+import { randomBetween } from '../../random.js';
 
 // Returns whether the prop's model is loaded. Turned any way round unless `turn` says.
-export function addProp(group, type, { x, z, turn = R(0, TAU), scale = 1 }) {
+export function addProp(group, type, { x, z, turn = randomBetween(0, FULL_TURN), scale = 1 }) {
   const prop = propInstance(type, x, z, turn, scale);
   if (!prop) return false;
   prop.traverse(part => {

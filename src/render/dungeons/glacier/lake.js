@@ -1,7 +1,9 @@
 // The frozen lake: wrecked fishing boats held in the ice, posts sticking up, and open water.
 import * as THREE from 'three';
 import { inPoly } from '../../../../shared/dshape.js';
-import { many, R, TAU } from '../../cave.js';
+import { FULL_TURN } from '../../angles.js';
+import { randomBetween } from '../../random.js';
+import { createCopies } from '../copies.js';
 import { getLake, getOpenWater } from './places.js';
 import { BOX } from './shapes.js';
 
@@ -20,8 +22,8 @@ export function addLake({ dungeon, group, isInside }) {
     const masts = boats.map(createMast);
     const wood = new THREE.MeshStandardMaterial({ color: 0x5e4a3a, roughness: 0.9 });
     const snow = new THREE.MeshStandardMaterial({ color: 0xdfe8ef, roughness: 0.95 });
-    group.add(many(BOX, wood, [...hulls, ...masts, ...placePosts(lake)]));
-    group.add(many(BOX, snow, hulls.map(createSnowOnHull)));
+    group.add(createCopies(BOX, wood, [...hulls, ...masts, ...placePosts(lake)]));
+    group.add(createCopies(BOX, snow, hulls.map(createSnowOnHull)));
   }
   addOpenWater(group, dungeon);
 }
@@ -42,10 +44,10 @@ function createSnowOnHull(hull) {
 function placePosts(lake) {
   const posts = [];
   for (let index = 0; index < POSTS; index++) {
-    const angle = (index / POSTS) * TAU;
+    const angle = (index / POSTS) * FULL_TURN;
     const x = lake.x + Math.cos(angle) * 30;
     const z = lake.z + Math.sin(angle) * 18.5;
-    if (inPoly(lake.pts, x, z)) posts.push({ x, y: 0.6, z, sx: 0.18, sy: 1.2, sz: 0.18, rz: R(-0.2, 0.2) });
+    if (inPoly(lake.pts, x, z)) posts.push({ x, y: 0.6, z, sx: 0.18, sy: 1.2, sz: 0.18, rz: randomBetween(-0.2, 0.2) });
   }
   return posts;
 }

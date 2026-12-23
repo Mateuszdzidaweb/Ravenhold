@@ -1,7 +1,7 @@
 // The Hollow Deep's inside, and that of any dungeon with the 'cave' theme (shared/maps/dungeons.json): the furnishings
 // of its named chambers appear where a room has that id.
 // Loaded when someone first goes into one (src/game/places/dungeon-scenes.js), so its code isn't in the first download.
-// The cave's mouth on the main map, and the helpers both dungeon themes use, are in src/render/cave.js.
+// The way in from the main map is cave-mouth.js.
 //
 // This file puts the parts in cave/ together. Each adds itself to the `site` made here.
 import * as THREE from 'three';

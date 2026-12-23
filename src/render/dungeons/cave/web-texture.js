@@ -1,6 +1,7 @@
 // A ragged orb web, white on nothing.
 import * as THREE from 'three';
-import { R, TAU } from '../../cave.js';
+import { FULL_TURN } from '../../angles.js';
+import { randomBetween } from '../../random.js';
 
 const SIZE = 256; // pixels
 const MIDDLE = { x: SIZE * 0.46, y: SIZE * 0.42 };
@@ -32,9 +33,9 @@ function drawSpokes(context) {
   const spokes = [];
   context.lineWidth = 1.4;
   for (let index = 0; index < SPOKES; index++) {
-    const angle = (index / SPOKES) * TAU + R(-0.12, 0.12);
-    const length = SIZE * R(0.38, 0.52);
-    context.globalAlpha = R(0.6, 0.9);
+    const angle = (index / SPOKES) * FULL_TURN + randomBetween(-0.12, 0.12);
+    const length = SIZE * randomBetween(0.38, 0.52);
+    context.globalAlpha = randomBetween(0.6, 0.9);
     context.beginPath();
     context.moveTo(MIDDLE.x, MIDDLE.y);
     context.lineTo(...getPoint(angle, length));
@@ -57,12 +58,12 @@ function drawTurn(context, spokes, share) {
     }
     if (!isDrawing) context.moveTo(...getPoint(from.angle, from.length * share));
     isDrawing = true;
-    const toAngle = to.angle < from.angle ? to.angle + TAU : to.angle;
+    const toAngle = to.angle < from.angle ? to.angle + FULL_TURN : to.angle;
     const between = ((from.length + to.length) / 2) * share * SAG;
     const sagging = getPoint((from.angle + toAngle) / 2, between);
     context.quadraticCurveTo(...sagging, ...getPoint(toAngle, to.length * share));
   }
-  context.globalAlpha = R(0.45, 0.8);
+  context.globalAlpha = randomBetween(0.45, 0.8);
   context.stroke();
 }
 
@@ -70,8 +71,13 @@ function drawLooseStrands(context) {
   context.globalAlpha = 0.35;
   for (let count = 0; count < LOOSE_STRANDS; count++) {
     context.beginPath();
-    context.moveTo(R(0, SIZE), R(0, SIZE * 0.3));
-    context.quadraticCurveTo(R(0, SIZE), R(SIZE * 0.3, SIZE * 0.8), R(0, SIZE), R(SIZE * 0.6, SIZE));
+    context.moveTo(randomBetween(0, SIZE), randomBetween(0, SIZE * 0.3));
+    context.quadraticCurveTo(
+      randomBetween(0, SIZE),
+      randomBetween(SIZE * 0.3, SIZE * 0.8),
+      randomBetween(0, SIZE),
+      randomBetween(SIZE * 0.6, SIZE),
+    );
     context.stroke();
   }
 }

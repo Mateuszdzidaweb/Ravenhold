@@ -2,7 +2,7 @@
 // chambers, with dust drifting in them.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { R } from '../../cave.js';
+import { randomBetween } from '../../random.js';
 
 const SHAFT_ROOMS = ['hall', 'crossing', 'gallery', 'hub', 'pool', 'ossuary'];
 const SHAFT_HEIGHT = 9; // metres
@@ -46,9 +46,9 @@ export function addDaylight(site) {
 
 // Returns where it stands. All shafts are drawn together.
 function addShaft({ dungeon, emitters, lights, pools }, room) {
-  const x = room.x + R(-0.3, 0.3) * room.r;
-  const z = room.z + R(-0.3, 0.3) * room.r;
-  const radius = R(1.0, 1.4);
+  const x = room.x + randomBetween(-0.3, 0.3) * room.r;
+  const z = room.z + randomBetween(-0.3, 0.3) * room.r;
+  const radius = randomBetween(1.0, 1.4);
   pools.push({ x, z, r: radius * 1.9, col: [0.1, 0.12, 0.15], flick: 0 });
   lights.push({ x, y: 4, z, colour: 0xc4d4ff, brightness: 6, reach: 13, flickers: false });
   const pos = new THREE.Vector3(x, 0, z);

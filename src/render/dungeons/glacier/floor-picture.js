@@ -2,7 +2,7 @@
 // crevasse. Beyond the paths the land's own colours do the work.
 import * as THREE from 'three';
 import { drawDungeon } from '../../../../shared/dshape.js';
-import { R } from '../../cave.js';
+import { randomBetween } from '../../random.js';
 import { paintIceHalls, paintLake } from './floor-ice.js';
 import { blurPicture, createGroundCanvas, paintSpot, strokeTunnel, traceArea } from '../ground-canvas.js';
 import { getCrevasse, getOpenWater } from './places.js';
@@ -48,9 +48,9 @@ function paintWindStreaks({ canvas, context }) {
   for (let count = 0; count < 900; count++) {
     const x = Math.random() * canvas.width;
     const y = Math.random() * canvas.height;
-    const length = R(20, 70);
+    const length = randomBetween(20, 70);
     context.strokeStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(150,175,195,0.16)';
-    context.lineWidth = R(1, 3);
+    context.lineWidth = randomBetween(1, 3);
     context.beginPath();
     context.moveTo(x, y);
     context.lineTo(x + length, y + length * 0.18);
@@ -63,7 +63,7 @@ function paintSoftSpots({ canvas, context }, { count, sizes, from, to }) {
   for (let index = 0; index < count; index++) {
     const x = Math.random() * canvas.width;
     const y = Math.random() * canvas.height;
-    paintSpot(context, { x, y, radius: R(...sizes) }, from, to);
+    paintSpot(context, { x, y, radius: randomBetween(...sizes) }, from, to);
   }
 }
 
@@ -87,8 +87,8 @@ function paintFootmarks({ context, toPixels }, { x1, z1, x2, z2 }) {
   const count = Math.hypot(endX - startX, endY - startY) / 3;
   for (let index = 0; index < count; index++) {
     const along = index / count;
-    const x = startX + (endX - startX) * along + R(-2, 2);
-    const y = startY + (endY - startY) * along + R(-2, 2);
+    const x = startX + (endX - startX) * along + randomBetween(-2, 2);
+    const y = startY + (endY - startY) * along + randomBetween(-2, 2);
     context.fillRect(x, y, 1.5, 2);
   }
 }

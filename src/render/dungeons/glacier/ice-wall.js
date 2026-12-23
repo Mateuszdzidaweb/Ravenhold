@@ -1,7 +1,8 @@
 // The walls of ice across the ways on: blocks with jagged spikes along the top. A wall sinks as it melts. The seal, the
 // one that opens to the guardians' runes, has rune stones that light as you gather them.
 import * as THREE from 'three';
-import { many, R } from '../../cave.js';
+import { randomBetween } from '../../random.js';
+import { createCopies } from '../copies.js';
 import { leanAtRandom } from '../scatter.js';
 import { SHARD } from './shapes.js';
 
@@ -22,7 +23,7 @@ function addWall({ dungeon, group }, looks, gate) {
   const ice = isSeal ? looks.sealIce : looks.wallIce;
   const { blocks, spikes } = placeIce(gate);
   const standing = new THREE.Group();
-  standing.add(many(looks.blockGeometry, ice, blocks), many(SHARD, ice, spikes));
+  standing.add(createCopies(looks.blockGeometry, ice, blocks), createCopies(SHARD, ice, spikes));
   const runes = isSeal ? addRunes(standing, looks, gate, dungeon.boss) : [];
   group.add(standing);
 
@@ -66,19 +67,19 @@ function placeIce(gate) {
       const along = index / count;
       const x = x1 + (x2 - x1) * along;
       const z = z1 + (z2 - z1) * along;
-      const height = R(2.6, 3.8);
+      const height = randomBetween(2.6, 3.8);
       blocks.push({
-        x: x + R(-0.15, 0.15),
+        x: x + randomBetween(-0.15, 0.15),
         y: 0,
-        z: z + R(-0.15, 0.15),
-        sx: R(1.1, 1.4),
+        z: z + randomBetween(-0.15, 0.15),
+        sx: randomBetween(1.1, 1.4),
         sy: height,
-        sz: gate.w * R(0.9, 1.15),
-        ry: turn + R(-0.12, 0.12),
-        rz: R(-0.05, 0.05),
+        sz: gate.w * randomBetween(0.9, 1.15),
+        ry: turn + randomBetween(-0.12, 0.12),
+        rz: randomBetween(-0.05, 0.05),
       });
-      const top = { x: x + R(-0.3, 0.3), y: height - 0.4, z: z + R(-0.3, 0.3) };
-      spikes.push({ ...top, s: R(0.6, 1.1), ...leanAtRandom(0.3) });
+      const top = { x: x + randomBetween(-0.3, 0.3), y: height - 0.4, z: z + randomBetween(-0.3, 0.3) };
+      spikes.push({ ...top, s: randomBetween(0.6, 1.1), ...leanAtRandom(0.3) });
     }
   }
   return { blocks, spikes };

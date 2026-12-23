@@ -1,6 +1,7 @@
 // Mist lying in the chasms: big soft sheets at different depths.
 import * as THREE from 'three';
-import { R, TAU } from '../../cave.js';
+import { FULL_TURN } from '../../angles.js';
+import { randomBetween } from '../../random.js';
 import { createGlowTexture } from './glow-texture.js';
 
 const SHEETS = 40;
@@ -13,14 +14,14 @@ export function addMist({ dungeon, group }, getLand) {
   const material = createMistMaterial();
   let count = 0;
   for (let tried = 0; count < SHEETS && tried < TRIES; tried++) {
-    const x = R(minX - REACH, maxX + REACH);
-    const z = R(minZ - REACH, maxZ + REACH);
+    const x = randomBetween(minX - REACH, maxX + REACH);
+    const z = randomBetween(minZ - REACH, maxZ + REACH);
     const { height, distance } = getLand(x, z);
     if (height > -5 || distance < 4) continue;
     const sheet = new THREE.Mesh(geometry, material);
-    sheet.scale.set(R(14, 26), 1, R(10, 20));
-    sheet.position.set(x, R(-9, -3), z);
-    sheet.rotation.y = R(0, TAU);
+    sheet.scale.set(randomBetween(14, 26), 1, randomBetween(10, 20));
+    sheet.position.set(x, randomBetween(-9, -3), z);
+    sheet.rotation.y = randomBetween(0, FULL_TURN);
     group.add(sheet);
     count++;
   }

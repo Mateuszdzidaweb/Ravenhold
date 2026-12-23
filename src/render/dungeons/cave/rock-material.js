@@ -1,14 +1,14 @@
 // The cave's rock: a photographed scan and its relief, greyed and tinted by the material's colour and each rock's own.
 // Wet rock is darker, with runnels of seeping water that glint where a torch's light falls on them.
 import * as THREE from 'three';
-import { reliefNormal, TRI_RELIEF } from '../../cave.js';
+import { bendNormal, RELIEF_GLSL } from '../rock-relief.js';
 import { FADE_GLSL, THREE_SIDES_GLSL } from './scan-glsl.js';
 
 const TILE = 4.5; // metres
 const WATER_MARK = '// water';
 
 // `scan`: { map, normal }, or nothing in the themes without scans. `isWet`: the rocks say how wet each is (`wet`, see
-// rocks() in cave.js).
+// boulders.js).
 export function createRockMaterial(colour, scan, isWet = false) {
   // matte, like the floor
   const material = new THREE.MeshLambertMaterial({ color: colour, flatShading: true });
@@ -45,7 +45,7 @@ function addScan(shader, { map, normal }) {
       varying vec3 vWn;
       ${FADE_GLSL}
       ${THREE_SIDES_GLSL}
-      ${TRI_RELIEF}`,
+      ${RELIEF_GLSL}`,
     )
     .replace(
       '#include <map_fragment>',
@@ -53,7 +53,7 @@ function addScan(shader, { map, normal }) {
       diffuseColor.rgb *= fadeColour(rockScan, 0.2) * 6.4;
       ${WATER_MARK}`,
     )
-    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${reliefNormal(TILE, 1.0)}`);
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${bendNormal(TILE, 1.0)}`);
 }
 
 // After addScan. The glint is the light's own matte share added again on the runnels: no shine and no new light.

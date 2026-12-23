@@ -1,6 +1,6 @@
 // The map editor's 3D view: the map as the game draws it, beside or instead of the 2D plan. It builds the town with the
 // game's own code (render/world.js buildWorld, the Meshy props, the dungeons' doors) or a dungeon with its builder
-// (render/cave.js, render/dungeons/glacier-mouth.js), from what's being edited (applied to this page's copy of the
+// (render/dungeons/), from what's being edited (applied to this page's copy of the
 // shared lists, never saved by this). Creature spawns, chest spots and the dungeon's markers are simple shapes on top,
 // and what's selected gets a gold ring. Props, buildings and roads rebuild a moment after an edit; the markers follow
 // at once. Cheap on purpose: nothing is drawn unless something changed (a camera move, a rebuild, an edit), and nothing
@@ -11,7 +11,7 @@ import { THEME } from '../theme.js';
 import { makeTextures } from '../render/textures.js';
 import { buildWorld } from '../render/world.js';
 import { loadModels } from '../render/models.js';
-import { buildCaveMouth } from '../render/cave.js';
+import { buildCaveMouth } from '../render/dungeons/cave-mouth.js';
 import { buildCave } from '../render/dungeons/cave-interior.js';
 import { buildGlacierMouth } from '../render/dungeons/glacier-mouth.js';
 import { buildGlacier } from '../render/dungeons/glacier-interior.js';

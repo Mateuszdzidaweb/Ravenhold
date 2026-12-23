@@ -1,5 +1,10 @@
 // Small helpers for placing many copies of a shape by chance.
-import { R, TAU } from '../cave.js';
+import { FULL_TURN } from '../angles.js';
+import { randomBetween } from '../random.js';
 
 // Turned any way round, and leaning at most `most` radians to any side.
-export const leanAtRandom = most => ({ rx: R(-most, most), ry: R(0, TAU), rz: R(-most, most) });
+export const leanAtRandom = most => ({
+  rx: randomBetween(-most, most),
+  ry: randomBetween(0, FULL_TURN),
+  rz: randomBetween(-most, most),
+});

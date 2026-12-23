@@ -1,5 +1,8 @@
 // The cave's rock: the walls, and in the chambers stalagmites and fallen stones.
-import { chunkedRocks, many, R, rocks, TAU } from '../../cave.js';
+import { FULL_TURN } from '../../angles.js';
+import { randomBetween } from '../../random.js';
+import { createCopies } from '../copies.js';
+import { addBouldersInChunks, createBoulders } from './boulders.js';
 import { createRockMaterial } from './rock-material.js';
 import { createStalagmite } from './stalagmite.js';
 import { createWetnessFinder } from './wetness.js';
@@ -20,22 +23,38 @@ export function addRocks({ dungeon, group, scans, isInside }, torches) {
     }
   }
   const wallMaterial = createRockMaterial(0x7a7068, scans?.caveWall, scans !== null);
-  group.add(many(createStalagmite(), createRockMaterial(0x8a7e70, scans?.caveWall), stalagmites));
-  chunkedRocks(walls, wallMaterial, group);
-  group.add(rocks(stones, wallMaterial));
+  group.add(createCopies(createStalagmite(), createRockMaterial(0x8a7e70, scans?.caveWall), stalagmites));
+  addBouldersInChunks(group, walls, wallMaterial);
+  group.add(createBoulders(stones, wallMaterial));
 }
 
 function placeWalls({ minX, maxX, minZ, maxZ }, isInside) {
   const walls = [];
   for (let gridX = minX; gridX <= maxX; gridX += WALL_SPACING) {
     for (let gridZ = minZ; gridZ <= maxZ; gridZ += WALL_SPACING) {
-      const x = gridX + R(-0.4, 0.4);
-      const z = gridZ + R(-0.4, 0.4);
+      const x = gridX + randomBetween(-0.4, 0.4);
+      const z = gridZ + randomBetween(-0.4, 0.4);
       if (isInside(x, z, -FIRST_ROW.from)) continue;
       if (isInside(x, z, -FIRST_ROW.to)) {
-        walls.push({ x, y: R(0.4, 0.9), z, sx: R(0.75, 1.15), sy: R(1.1, 1.9), sz: R(0.75, 1.15), ry: R(0, TAU) });
+        walls.push({
+          x,
+          y: randomBetween(0.4, 0.9),
+          z,
+          sx: randomBetween(0.75, 1.15),
+          sy: randomBetween(1.1, 1.9),
+          sz: randomBetween(0.75, 1.15),
+          ry: randomBetween(0, FULL_TURN),
+        });
       } else if (isInside(x, z, -SECOND_ROW_TO) && Math.random() < 0.75) {
-        walls.push({ x, y: R(1.2, 2.2), z, sx: R(1.3, 2.0), sy: R(2.0, 3.4), sz: R(1.3, 2.0), ry: R(0, TAU) });
+        walls.push({
+          x,
+          y: randomBetween(1.2, 2.2),
+          z,
+          sx: randomBetween(1.3, 2.0),
+          sy: randomBetween(2.0, 3.4),
+          sz: randomBetween(1.3, 2.0),
+          ry: randomBetween(0, FULL_TURN),
+        });
       }
     }
   }
@@ -53,7 +72,15 @@ function placeFallen(rooms, isInside) {
     });
     placeInRing(room, { count: Math.round(room.r * 1.4), ring: [0.3, 0.95] }, (x, z) => {
       if (!isInside(x, z, 0.3)) return;
-      stones.push({ x, y: 0.08, z, sx: R(0.12, 0.35), sy: R(0.08, 0.2), sz: R(0.12, 0.35), ry: R(0, TAU) });
+      stones.push({
+        x,
+        y: 0.08,
+        z,
+        sx: randomBetween(0.12, 0.35),
+        sy: randomBetween(0.08, 0.2),
+        sz: randomBetween(0.12, 0.35),
+        ry: randomBetween(0, FULL_TURN),
+      });
     });
   }
   return { stalagmites, stones };
@@ -62,28 +89,34 @@ function placeFallen(rooms, isInside) {
 // `ring`: how far from the middle, as shares of the chamber's radius.
 function placeInRing(room, { count, ring }, place) {
   for (let index = 0; index < count; index++) {
-    const angle = R(0, TAU);
-    const distance = room.r * R(...ring);
+    const angle = randomBetween(0, FULL_TURN);
+    const distance = room.r * randomBetween(...ring);
     place(room.x + Math.cos(angle) * distance, room.z + Math.sin(angle) * distance);
   }
 }
 
 // A tall one, with smaller ones at its foot.
 function placeStalagmites(stalagmites, x, z, isInside) {
-  const height = R(0.8, 2.4);
+  const height = randomBetween(0.8, 2.4);
   stalagmites.push({
     x,
     z,
-    sx: R(0.28, 0.48),
+    sx: randomBetween(0.28, 0.48),
     sy: height,
-    sz: R(0.28, 0.48),
-    rx: R(-0.1, 0.1),
-    ry: R(0, TAU),
-    rz: R(-0.1, 0.1),
+    sz: randomBetween(0.28, 0.48),
+    rx: randomBetween(-0.1, 0.1),
+    ry: randomBetween(0, FULL_TURN),
+    rz: randomBetween(-0.1, 0.1),
   });
   for (let count = 0; count < 2; count++) {
-    const at = { x: x + R(-0.7, 0.7), z: z + R(-0.7, 0.7) };
+    const at = { x: x + randomBetween(-0.7, 0.7), z: z + randomBetween(-0.7, 0.7) };
     if (!isInside(at.x, at.z, 0.4)) continue;
-    stalagmites.push({ ...at, sx: R(0.14, 0.26), sy: height * R(0.3, 0.6), sz: R(0.14, 0.26), ry: R(0, TAU) });
+    stalagmites.push({
+      ...at,
+      sx: randomBetween(0.14, 0.26),
+      sy: height * randomBetween(0.3, 0.6),
+      sz: randomBetween(0.14, 0.26),
+      ry: randomBetween(0, FULL_TURN),
+    });
   }
 }

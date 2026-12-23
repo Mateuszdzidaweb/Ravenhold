@@ -1,8 +1,8 @@
 // Rock with snow lying on it: the dungeons' lumpy rock, white where it faces up. Copies may only be turned about the
 // vertical, so that up stays up.
 import * as THREE from 'three';
-import { reliefNormal, TRI_RELIEF } from '../../cave.js';
 import { LUMPY_ROCK } from '../lumpy-rock.js';
+import { bendNormal, RELIEF_GLSL } from '../rock-relief.js';
 
 const ROCK_TILE = 5; // metres to one repeat of the rock scan
 
@@ -84,9 +84,9 @@ function addScanColour(shader, map) {
 function addScanRelief(shader, normalMap) {
   shader.uniforms.uRockN = { value: normalMap };
   shader.fragmentShader = shader.fragmentShader
-    .replace(ROCK_SCAN_GLSL, `${ROCK_SCAN_GLSL}\nuniform sampler2D uRockN;\n${TRI_RELIEF}`)
+    .replace(ROCK_SCAN_GLSL, `${ROCK_SCAN_GLSL}\nuniform sampler2D uRockN;\n${RELIEF_GLSL}`)
     .replace(
       '#include <normal_fragment_maps>',
-      `#include <normal_fragment_maps>\n${reliefNormal(ROCK_TILE, 1, ROCK_SHARE)}`,
+      `#include <normal_fragment_maps>\n${bendNormal(ROCK_TILE, 1, ROCK_SHARE)}`,
     );
 }

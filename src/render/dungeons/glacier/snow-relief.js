@@ -1,6 +1,6 @@
 // Wind ripples and grain in the snow, for the themes without a snow scan: a small tiling normal map made here.
 import * as THREE from 'three';
-import { TAU } from '../../cave.js';
+import { FULL_TURN } from '../../angles.js';
 
 const SIZE = 256; // pixels
 const GRAIN_SIZE = 64; // must be a power of two
@@ -35,8 +35,8 @@ function createHeights() {
 
 // Ripples bent by slower waves. Whole numbers of waves, so the picture tiles.
 function getRipple(u, v) {
-  const bend = 1.6 * Math.sin(TAU * (u * 3 - v)) + 0.8 * Math.sin(TAU * (v * 2 + u));
-  const wave = Math.sin(TAU * (u * 2 + v * 7) + bend);
+  const bend = 1.6 * Math.sin(FULL_TURN * (u * 3 - v)) + 0.8 * Math.sin(FULL_TURN * (v * 2 + u));
+  const wave = Math.sin(FULL_TURN * (u * 2 + v * 7) + bend);
   return Math.pow(0.5 + 0.5 * wave, 1.6);
 }
 
