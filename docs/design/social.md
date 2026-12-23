@@ -122,7 +122,7 @@ The user: "trade… it will open a window which will be in half and those 2 play
 One window, on L or from the Esc menu, with two tabs.
 
 - **Leaderboard:** every character on this server, by level, then by experience into the level, then the older character first. Each row: rank, name, class, path, level, and a green dot for who is playing now. The first 100 are listed; your own row is lit, or stands under the list when you are further down.
-- **Path** (`mainPaths` in `shared/skills.js`): the elements or ways you have mastered (two picks), the one picked most first; before any mastery, your first pick; "None yet" below level 2.
+- **Path** (`mainPaths` in `shared/skills/tree.js`): the elements or ways you have mastered (two picks), the one picked most first; before any mastery, your first pick; "None yet" below level 2.
 - **My statistics:** monsters killed, elites, bosses, deaths; chests opened, Rift Stones destroyed, dungeons completed; quests completed, bounties fulfilled, time played. Counted on the server (`shared/records.js`) and saved with the character. Kills, quests, bounties and time reach back to the character's start. The rest was not counted before, so older characters start at 0, except that dungeons start from their Frostfang clears.
 - **In a party** your statistics count the kills you land yourself; a cleared dungeon counts for everyone in it.
 - **What it costs:** the list is read at most every 30 s for the whole server, and one player gets at most one answer every 2 s. With 50,000 characters the list takes 2 ms and one player's own place 1 ms, both from the index alone. A level shows up after the next autosave (15 s) and the next reading.

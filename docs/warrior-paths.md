@@ -14,7 +14,7 @@
 | 15 | **Shield Charge**: dash at an enemy up to 9 m, 150% and a 1.2 s stun; enemies run through take half (8 s) | **Execute**: one enemy, 180%, double under 35% life; a kill with it ends its cooldown (8 s) | **Spire Wave**: spikes out to 7 m over 0.5 s, 150% as they reach each enemy, stunned 0.5 s (8 s) |
 | 20 | **Unbreakable**: 8 s, 40% less damage taken and 4% life back a second (30 s) | **Berserker Rage**: 10 s, +50% damage, +30% attack speed, +20% movement speed, hits heal 15% (30 s) | **Titan's Fall**: a spot within 12 m; 1.2 s later a maul crashes down, 5 m, 450%, stunned 1.5 s, two 50% aftershocks (30 s) |
 
-Masteries (two picks; `MASTERY` in `shared/skills.js`, stats always on): **Iron Constitution** (Bulwark) +10% life, +15% armour and +20% damage (the damage since 16 Dec 2026); **Battle Fury** (Fury) +10% damage, +8% attack speed and hits heal 3% of their damage (the healing since 17 Dec 2026); **Stoneblood** (Earthbreaker) +15% armour and Earthbreaker slams 15% larger. The buffs' numbers grow with rank (`per`), and percent bonuses add to the mastery's and the gear's.
+Masteries (two picks; `MASTERY` in `shared/skills/mastery.js`, stats always on): **Iron Constitution** (Bulwark) +10% life, +15% armour and +20% damage (the damage since 16 Dec 2026); **Battle Fury** (Fury) +10% damage, +8% attack speed and hits heal 3% of their damage (the healing since 17 Dec 2026); **Stoneblood** (Earthbreaker) +15% armour and Earthbreaker slams 15% larger. The buffs' numbers grow with rank (`per`), and percent bonuses add to the mastery's and the gear's.
 
 ## 2. How the new pieces work
 

@@ -30,7 +30,7 @@ Take work in town (a quest, or a contract from the bounty board by the gate: que
 | Enter | Chat |
 | Mouse wheel | Zoom |
 
-**Stamina (13 Nov 2026):** rolling costs stamina, so it can't be done all the time (`STAMINA` in `shared/skills.js`).
+**Stamina (13 Nov 2026):** rolling costs stamina, so it can't be done all the time (`STAMINA` in `shared/stats/compute.js`).
 - **Numbers:** 100 stamina; a roll costs 40; it refills at 12 a second, starting 0.6 s after the last roll. That's about three quick rolls, then one every three seconds or so.
 - **On screen:** a thin gold bar above the middle of the bottom bar. When there isn't enough for a roll it turns red with a red glow (and the Space slot greys). A refused roll flashes it brighter in place (it used to shake, which in the new centred bar made it jump) and says "Too winded to roll".
 - **Items:** two bonuses can roll on them: **+maximum Stamina** (boots, body armour, necklaces; 8–16 at item level 1, up to about 91 on the best Legendary) and **Stamina regeneration** (boots, necklaces, helmets; 1–3 a second, up to about 11).
@@ -57,7 +57,7 @@ Until 18 Nov 2026 every new character was given the warrior's Padded Jack, which
 - **Levelling:** experience needed is `100 × level^1.25`. Each level gives +1 skill point, +1 passive point, full life and mana, and new stock at the smith.
 - **PvP:** opt in with the PvP button. Only players who have both opted in can hurt each other, and only outside the town walls.
 
-### 4.3a Attributes (14 Nov 2026; `ATTR` and `computeStats` in `shared/skills.js`)
+### 4.3a Attributes (14 Nov 2026; `ATTR` and `computeStats` in `shared/stats/`)
 
 **Mana regeneration (15 Nov 2026):** halved, the user found mana came back too quickly. Base 1.5 mana a second (was 2.8); the gear bonus "Regenerate X Mana per second" rolls 0.3-0.8 at item level 1, +0.06 a level (was 0.5-1.5, +0.12); items already rolled keep their numbers. With ordinary rare gear an archer now gets about 1.8 a second at level 1 and 2.7 at level 20 (3.3 and 5.2 before).
 Strength, Dexterity and Intelligence. Each class starts with some and gains more every level automatically (warrior Str 15 +1.5, Dex 8 +0.5, Int 5 +0.3; archer Str 8 +0.5, Dex 15 +1.5, Int 10 +1; halved on 14 Nov 2026 after a level-42 archer came out far too strong).
@@ -166,7 +166,7 @@ Taken from Path of Exile 2's support gems (the user's request): items that go in
   - **After, every skill gemmed, level 20, arena (pack / elite, seconds):** Lightning archer 12.4 / 29.7 → 7.3 / 23.0; Fire archer 8.8 / 27.2 → 5.1 / 17.7; Fury 3.1 / 8.3 → 2.1 / 5.9; Bulwark 10.2 / 25.2 → 7.4 / 18.7; Earthbreaker 5.3 / 20.6 → 4.6 / 12.7. Every build's elites 23–38% faster with a full set of gems, packs 13–42%.
   - **Checks:** `check:gems` (the new numbers), `check:warrior` (the might gems: who finds them, what they fit, two in one skill, Savagery, Cull).
 
-### 4.5 Passive tree (v4, 10 Dec 2026, TREE_VERSION 4; `shared/passive-tree.js`, stats in `computeStats` in `shared/skills.js`, drawn in `src/ui/game-ui/passive-map.js`)
+### 4.5 Passive tree (v4, 10 Dec 2026, TREE_VERSION 4; `shared/passive-tree.js`, stats in `computeStats` in `shared/stats/compute.js`, drawn in `src/ui/game-ui/passive-map.js`)
 - **Why rebuilt (the user):** "I want to achieve something similar" to Path of Exile 2's passive tree, "it should look better", taking our skills and mechanics into account. The proposal and its mock-ups are `docs/passive-tree-v4-proposal.md`, `docs/passive-tree-v4-mockup.png` and `-mockup-2.png`; the user approved the second look and the node list with four tweaks (below).
 - **Shape:** a web of **360 nodes** around **one class medallion** in the middle (both classes start there; the medallion shows your class's painted figure, the warrior's Heavy Strike knight or the archer's Flame Vault figure, over the dark cave painting). Six roads leave it, one into each region. The web is stretched sideways (×1.5) to fill a wide window. One point a level plus one for each of four boss quests, so a level-40 character has 43 points, about an eighth of the tree.
 - **Regions:** Intelligence at the top, then clockwise Dex / Int, Dexterity, Str / Dex, Strength and Int / Str; Fortune's clusters, two playstyle nodes and keystone sit out between the regions beyond the outer crossroads. Each region is a road to an **inner crossroads**, a fork to two **middle crossroads**, a road on to the **outer crossroads** and its keystone(s), with notable clusters in the gaps (each a little shape: a wheel, a diamond, a triangle, an arc or a spiral of 3–4 nodes around its notable). Arcs join neighbouring regions at an inner and an outer crossroads, so there are many ways between places.
