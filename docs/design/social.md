@@ -50,7 +50,7 @@ The user chose this from a list of ideas for playing together: in a party, whoev
 - **Kills and chests** are in `shared/sim/combat/` and `openChest` (`shared/sim/creatures.js`). Each member's drops land a little apart.
 - **Yours too:** the first-clear reward, what you drop from your bag (trade to give something), and what didn't fit after a quest, a bounty or a gem taken out.
 - **A Rift Stone** killed by a party still schedules only one more Rift Stone.
-- **How it's sent:** the snapshot marks each drop with its owner (`ow`, `shared/sim/snapshots.js`). `server.js` sends a player only drops without an owner or their own, and the `drop` event carries `o` so the others' clients stay quiet.
+- **How it's sent:** the snapshot marks each drop with its owner (`ow`, `shared/sim/snapshots.js`). `server/updates/send-updates.js` sends a player only drops without an owner or their own, and the `drop` event carries `o` so the others' clients stay quiet.
 - **Tested:**
   - **The simulation** (`$P/ploot.mjs`, 9 checks): every drop has an owner; a player near but not in the party gets nothing; both members get their own drops, about 60% of the solo amount per kill in a party of 2 (63% over 300 kills); the snapshot marks the owner; a member can't pick up another's; your own pick-up works; a dropped item stays yours; a Rift Stone schedules one more.
   - **Two players in the test browser** (`$P/plui.mjs`): from one camp, Alda saw 22 drops and Bren 24, none in common; Bren asking for one of Alda's by id was refused.
@@ -112,7 +112,7 @@ The user: "trade… it will open a window which will be in half and those 2 play
   - Any change to either half takes both acceptances back.
   - For 2 s after a change Accept is greyed ("Look it over…"), so nobody can swap an offer just before the other clicks.
   - When both have accepted, the exchange happens at once. The server first checks that every item is still in its owner's bag, the gold is there, and both bags have room ("X's bag has no room for the trade" otherwise, with the trade left open).
-  - Both characters are saved straight away (the `traded` event, `server.js`), so a crash can't leave an item in two bags. Each player gets a line in the log: "You traded with X: you received 2 items and 250 gold".
+  - Both characters are saved straight away (the `traded` event, `server/saving.js`), so a crash can't leave an item in two bags. Each player gets a line in the log: "You traded with X: you received 2 items and 250 gold".
 - **The trade ends** when either player cancels (Cancel, ×, Esc), leaves, falls, changes zone or channel, or walks more than 20 m away. Both are told why.
 - **Tested:**
   - **The simulation alone** (`$P/tradesim.mjs`, 18 checks): the swap and the gold; Accept refused just after a change, and a change taking acceptances back; an item gone from the bag dropping out of the offer; gold capped; a full bag refusing; walking apart, leaving and potions.

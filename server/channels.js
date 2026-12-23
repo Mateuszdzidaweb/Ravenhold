@@ -3,7 +3,7 @@
 // that, up to CHANNEL.hard. A new player goes to the fullest channel with room, so the world feels busy; when every
 // open channel is full a new one opens, and one left empty for CHANNEL.idle seconds closes (channel 1 always stays).
 // What isn't per channel: the stashes (one Map shared by every Sim, so an account's characters in two channels can't
-// each hold a copy), player ids (server.js) and the time of day (a new channel starts at channel 1's).
+// each hold a copy), player ids (server/players/connections.js) and the time of day (a new channel starts at channel 1's).
 // (the idle time is shorter in tests)
 export const CHANNEL = { cap: 32, hard: 40, idle: +process.env.RAVENHOLD_CHANNEL_IDLE || 300, switchCd: 10 };
 

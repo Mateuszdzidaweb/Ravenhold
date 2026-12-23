@@ -104,7 +104,7 @@ export function createParties({ channels, moveToChannel, canMove }) {
       const P = byPlayer.get(id);
       return P ? online(P).map(m => m.ws.playerId) : null;
     },
-    // a reconnecting member: their party's channel (server.js puts them there instead of the usual pick)
+    // a reconnecting member: their party's channel (players/join.js puts them there instead of the usual pick)
     channelFor(ws) {
       const k = keyOf(ws);
       for (const party of parties.values()) {
@@ -152,7 +152,7 @@ export function createParties({ channels, moveToChannel, canMove }) {
       }
       state(P);
     },
-    // a member changed channel (server.js, after the move): the others follow
+    // a member changed channel (players/change-channel.js, after the move): the others follow
     moved(ws) {
       const P = byPlayer.get(ws.playerId);
       if (!P) return;

@@ -139,7 +139,7 @@ function addPlayer(described, player) {
   });
 }
 
-// `ow`: whose it is, if it is only theirs (server.js sends it to them alone).
+// `ow`: whose it is, if it is only theirs (server/updates/send-updates.js sends it to them alone).
 function describeLoot(loot) {
   const described = { id: loot.id, zn: loot.zone, ...spotOf(loot), ...describeContent(loot) };
   if (loot.own) described.ow = loot.own;

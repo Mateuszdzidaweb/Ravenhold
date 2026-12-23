@@ -1,7 +1,7 @@
 // Friends (docs/design/social.md): for accounts only (a guest has no lasting name). The list is saved on both accounts
 // (server/accounts.js) once a request is accepted; requests themselves are only between players online. Each friend
 // shows online or not, as which character, in which channel, with Join: it takes you to their channel past the cap of
-// 32 (never past the hard ceiling), on the usual rules for changing channel (switchChannel in server.js).
+// 32 (never past the hard ceiling), on the usual rules for changing channel (server/players/change-channel.js).
 const REQ_S = 60;
 const MAX = 50;
 const EVERY_S = 3;

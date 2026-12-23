@@ -74,7 +74,7 @@ export function connect({ name, look, cls, key, token, char, create, onWelcome, 
       ws.send(JSON.stringify(token ? { t: 'hello', token, char, create } : { t: 'hello', name, look, cls, key }));
       onMode('online');
     };
-    // onMsg: anything else (a channel change, server.js)
+    // onMsg: anything else (a channel change, for one)
     ws.onmessage = event => {
       const m = JSON.parse(event.data);
       if (m.t === 'welcome') {

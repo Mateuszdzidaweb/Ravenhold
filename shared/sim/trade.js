@@ -9,7 +9,7 @@
 // change
 //   'ok' is refused, so an offer can't be swapped just before the other clicks. When both have accepted, the exchange
 // happens at once: every item checked to still be in its owner's bag, the gold there, room in both bags; then both are
-//   saved straight away (the 'traded' event, server.js).
+//   saved straight away (the 'traded' event, server/saving.js).
 // - It ends if either cancels, leaves, dies, changes zone or walks off (TRADE_RULES.keep).
 // Potions (on your belt) and quest items can't be traded, as they can't go in the stash.
 import { canStash } from '../items.js';

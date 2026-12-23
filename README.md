@@ -52,7 +52,7 @@ shared/maps/      the map files: town.json (the town's lists) and dungeons.json 
 src/editor/       the map editor: editor.js (town, roads, regions), dungeon.js (dungeons)
 shared/path.js    8-way A* + line-of-sight smoothing
 shared/sim.js     authoritative game rules (movement, combat, AI, XP, skills)
-server.js         HTTP + WebSocket server (Vite middleware in dev)
+server.js         HTTP + WebSocket server (Vite middleware in dev), on the parts in server/
 src/main.js       client: camera, lighting, input, interpolation, HUD
 src/render/*      procedural textures, world builder, characters, particles, post-fx
 src/ui/style.css  HUD
