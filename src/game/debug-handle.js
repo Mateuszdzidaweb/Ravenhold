@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { ACT1, questState } from '../../shared/quests.js';
 import { VENDORS } from '../../shared/world.js';
 import { cachedItemModels } from '../render/item-models.js';
-import { modelCharacter, MODELS } from '../render/models.js';
+import { MODELS } from '../render/models.js';
+import { createModelFigure } from '../render/models/figures/figure.js';
 import { sharpState } from '../render/sharp-textures.js';
 import { setWantedZoom } from './input/camera-control.js';
 import { lootViews } from './loot.js';
@@ -27,7 +28,7 @@ export function addDebugHandle(game) {
     fx,
     gpuScale: getGpuScale(),
     lootViews,
-    modelCharacter,
+    createModelFigure,
     post: getPost(),
     renderer,
     scene,

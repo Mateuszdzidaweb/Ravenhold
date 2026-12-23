@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { many } from '../../cave.js';
 import { BOX, R, SHARD, TAU } from '../../glacier.js';
-import { modelCharacter } from '../../models.js';
+import { createModelFigure } from '../../models/figures/figure.js';
 import { createGlowingIce } from './ice-materials.js';
 
 const WARRIORS = 6;
@@ -41,7 +41,7 @@ function addWarriors(group, shrine) {
 
 // Caught mid-swing: posed once and never animated. Nothing when its model isn't loaded.
 function createFrozenWarrior(index) {
-  const warrior = modelCharacter('frozen_warrior');
+  const warrior = createModelFigure('frozen_warrior');
   if (!warrior) return null;
   warrior.swing();
   warrior.update(0.22 + (index % 3) * 0.12, 0);

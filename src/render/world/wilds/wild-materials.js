@@ -1,8 +1,9 @@
-// The wild places' materials. Dark fantasy's wood, stone and thatch are the farm buildings' own (kitVariant), so their
-// textures are loaded once.
+// The wild places' materials. Dark fantasy's wood, stone and thatch are the farm buildings' own (kit-variants.js), so
+// their textures are loaded once.
 import * as THREE from 'three';
 import { THEME } from '../../../theme.js';
-import { MODELS, kitVariant } from '../../models.js';
+import { MODELS } from '../../models.js';
+import { createKitVariant } from '../../models/building-kit/kit-variants.js';
 import { createCloth } from '../cloth.js';
 import { scanned } from '../materials.js';
 
@@ -55,7 +56,7 @@ function findKitMaterials() {
       const name = part.isMesh && part.material.name;
       if (!KIT_VARIANTS[name] || found[name]) return;
       const [variant, shaderName] = KIT_VARIANTS[name];
-      const material = kitVariant(part.material, variant);
+      const material = createKitVariant(part.material, variant);
       if (!material) return;
       // without the buildings' damp foot
       material.onBeforeCompile = () => {};

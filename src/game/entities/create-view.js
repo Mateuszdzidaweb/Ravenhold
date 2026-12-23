@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { THEME } from '../../theme.js';
 import { createDrawnFigure } from '../../render/drawn-figure.js';
 import { pillarView } from '../../render/glacier.js';
-import { modelCharacter } from '../../render/models.js';
+import { createModelFigure } from '../../render/models/figures/figure.js';
 import { RIFT_COLOUR, riftView } from '../../render/rift.js';
 import { bodyOf } from './bodies.js';
 import { stopEmbers } from './embers.js';
@@ -74,7 +74,7 @@ function createModel({ k: kind, zn: zone }) {
   if (kind === 'crystal_pillar') return pillarView();
   if (kind === 'rift_stone') return riftView(zone, game.fx);
   if (THEME.useModels === false || kind === 'player' || kind === 'escort') return null;
-  return modelCharacter(kind);
+  return createModelFigure(kind);
 }
 
 function lookOf({ k: kind, cls, lk: look }) {

@@ -1,7 +1,7 @@
 // Draco-compresses the shapes of .glb models that aren't yet (download size): positions at 16 bits per axis of each
 // mesh's own box (a tenth of a millimetre on a 2 m figure, 3 mm across the whole town), texture coordinates at 14
 // (tiled walls repeat many times), normals 12, skin weights and joints 12. Textures and animations are left as they
-// are. Every loader in the game decodes Draco (src/render/models.js gltfLoader). Files already compressed are skipped,
+// are. Every loader in the game decodes Draco (src/render/models/gltf-loader.js). Files already compressed are skipped,
 // so it can run again after any re-export from Blender (npm run items / armour / creatures / buildings write plain
 // .glb).
 //   npm run compress-models [-- public/models/wolf.glb ...]      (default: all of public/models; --dry: only report)

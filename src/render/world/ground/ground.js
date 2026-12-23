@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { QUAY_X } from '../../../../shared/world.js';
 import { THEME } from '../../../theme.js';
-import { KIT_WET } from '../../models.js';
+import { DEW } from '../../models/building-kit/kit-weather.js';
 import { GROUND_AREA, MASK_SIZE } from './ground-area.js';
 import { addGroundShader } from './ground-shader.js';
 
@@ -77,7 +77,7 @@ function createUniforms({ grass, dirt, cobble, meadowP: meadow, trackP: track, f
     areaCorner: new THREE.Vector2(GROUND_AREA.minX, GROUND_AREA.minZ),
     areaSize: new THREE.Vector2(GROUND_AREA.sizeX, GROUND_AREA.sizeZ),
   };
-  const uniforms = { wetness: KIT_WET }; // shared: dew from dusk to dawn (src/render/models.js)
+  const uniforms = { wetness: DEW };
   for (const [name, value] of Object.entries(values)) {
     uniforms[name] = { value };
   }

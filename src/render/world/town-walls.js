@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { TOWERS, WALLS, WALL_HEIGHT, WALL_THICK } from '../../../shared/world.js';
 import { THEME } from '../../theme.js';
 import { Batch, boxGeo } from '../builder.js';
-import { MODELS, kitShader, kitVariant } from '../models.js';
+import { MODELS } from '../models.js';
+import { createKitVariant } from '../models/building-kit/kit-variants.js';
+import { addWeather } from '../models/building-kit/kit-weather.js';
 import { addTownGate } from './town-gate.js';
 
 const BATTLEMENT_SPACING = 1.2; // metres
@@ -16,7 +18,7 @@ export function addTownWalls(site) {
   const { materials, world } = site;
   const stone = materials.fort || materials.stone;
   // damp and moss at the foot, like the houses
-  if (materials.fort) kitShader(materials.fort, 'stone');
+  if (materials.fort) addWeather(materials.fort, 'stone');
   for (const wall of WALLS) {
     addWall(site, wall, stone);
   }
@@ -72,7 +74,7 @@ function giveOwnMaterials(wall) {
 // The town tower's slate in Dark fantasy, as its textures are loaded already; the painted slate in the other themes.
 function findTowerRoof(materials) {
   const slate = THEME.id === 'dark' && findKitSlate();
-  const variant = slate && kitVariant(slate, 'slate2');
+  const variant = slate && createKitVariant(slate, 'slate2');
   if (!variant) return { material: materials.slate, tileSize: null };
   return { material: variant, tileSize: SLATE_TILE * variant.map.repeat.x };
 }

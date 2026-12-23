@@ -1,11 +1,12 @@
 // Dark fantasy's houses, from the building kit made in Blender (tools/blender_buildings.py) or a model of their
 // own.
 import * as THREE from 'three';
-import { MODELS, kitVariant } from '../../models.js';
+import { MODELS } from '../../models.js';
+import { createKitVariant } from '../../models/building-kit/kit-variants.js';
 import { addChimneySmoke, pickSmokeRate } from './chimney-smoke.js';
 
 // The walls and roofs that differ from the kit's clay tiles, plaster and rubble stone: the kit's material -> its
-// variant (kitVariant in src/render/models.js; tools/building_variants.py).
+// variant (src/render/models/building-kit/kit-variants.js).
 const VARIANTS = {
   hall: { stone: 'ashlar' },
   tower: { slate: 'slate2' },
@@ -45,9 +46,9 @@ export function createModelledHouse(house) {
 
 function createOwnMaterial(source, { building, materials, world }) {
   const variant = VARIANTS[building.id]?.[source.name];
-  const material = (variant && kitVariant(source, variant)) || source.clone();
+  const material = (variant && createKitVariant(source, variant)) || source.clone();
   if (!variant) {
-    // a clone leaves the kit's shader behind (kitShader in src/render/models.js)
+    // a clone leaves the weather in the kit's shader behind
     material.onBeforeCompile = source.onBeforeCompile;
     material.customProgramCacheKey = source.customProgramCacheKey;
     if (source.name === 'roof') material.color.copy(materials.roof.color).multiplyScalar(1.55);

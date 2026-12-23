@@ -1,7 +1,7 @@
 # The building kit's photo scans at 2048 px for the High preset, and their AO/roughness maps for every preset.
 # Same Poly Haven scans (CC0) and the same grade as
 # tools/building_textures.py;
-# the game swaps them into buildings.glb's materials at load (src/render/models.js), so the kit needn't be rebuilt:
+# the game swaps them into buildings.glb's materials at load (src/render/models/building-kit), so the kit needn't be rebuilt:
 #   public/img/buildings/<key>_c_2k.webp, <key>_n_2k.webp   (2048 px: colour, normal)
 #   public/img/buildings/<key>_arm.webp                      (1024 px: R ambient occlusion, G roughness)
 # public/img/buildings/stone_c.webp, stone_n.webp (1024 px, for the code-built stonework: walls, towers, plinths)

@@ -1,6 +1,6 @@
 // The light and colours of the world: by the time of day outdoors, and fixed in a house, a cave and the glacier.
 import * as THREE from 'three';
-import { KIT_WET } from '../../render/models.js';
+import { DEW } from '../../render/models/building-kit/kit-weather.js';
 import { THEME } from '../../theme.js';
 import { lerp } from '../easing.js';
 import { daylight } from './day-cycle.js';
@@ -130,8 +130,8 @@ function lightLamps() {
   for (const material of world.lanternMats) {
     material.emissiveIntensity = lerp(LANTERN_DAY_GLOW, LANTERN_GLOW, night);
   }
-  // dew on the buildings from dusk to dawn
-  KIT_WET.value = IS_DARK ? Math.min(1, night + dusk * 0.5) : 0;
+  // from dusk to dawn
+  DEW.value = IS_DARK ? Math.min(1, night + dusk * 0.5) : 0;
 }
 
 function gradePicture(place) {

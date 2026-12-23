@@ -1,6 +1,6 @@
 // Who is only there to be looked at: the townsfolk walking about, the farm's workers, and the animals in the wilds.
 import { createFarmfolk } from '../../render/farmfolk.js';
-import { modelCharacter } from '../../render/models.js';
+import { createModelFigure } from '../../render/models/figures/figure.js';
 import { skipSoftShadows } from '../../render/scene.js';
 import { createTownsfolk } from '../../render/townsfolk.js';
 import { createWildlife } from '../../render/wildlife.js';
@@ -33,7 +33,7 @@ export function getPassersBy() {
 
 function createCrowds() {
   const parent = game.world.town;
-  const make = model => modelCharacter(model, { strideFit: true });
+  const make = model => createModelFigure(model, { fitsStride: true });
   return {
     townsfolk: createTownsfolk({ parent, make, count: TOWNSFOLK_COUNT }),
     farmers: createFarmfolk({ parent, make }),

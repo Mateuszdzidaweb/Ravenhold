@@ -97,7 +97,7 @@ try {
     for (const kind of kinds) {
       let c = null;
       try {
-        c = R.modelCharacter(kind);
+        c = R.createModelFigure(kind);
       } catch (error) {
         miss.push(kind + ':' + error.message.slice(0, 60));
         continue;

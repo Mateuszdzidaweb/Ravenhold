@@ -1,5 +1,5 @@
-// The scanned models (Poly Haven, CC0; MODELS.ph in src/render/models.js) as the world uses them: toned down to the
-// theme's light, and merged into the batches of what they stand among.
+// The scanned models (Poly Haven, CC0; MODELS.ph, loaded by src/render/models/scans.js) as the world uses them: toned
+// down to the theme's light, and merged into the batches of what they stand among.
 import * as THREE from 'three';
 import { MODELS } from '../models.js';
 

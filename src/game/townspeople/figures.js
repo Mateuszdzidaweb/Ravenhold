@@ -1,7 +1,7 @@
 // The people who stand or sit in one place: shopkeepers, quest givers, guards, the tavern's guests. How they look, and
 // what they do with their bodies.
 import { createDrawnFigure } from '../../render/drawn-figure.js';
-import { modelCharacter } from '../../render/models.js';
+import { createModelFigure } from '../../render/models/figures/figure.js';
 import { THEME } from '../../theme.js';
 import { dialogNpc } from '../../ui/npc-dialog.js';
 import { lerpAngle } from '../easing.js';
@@ -89,7 +89,7 @@ function createModel(npc, shop) {
   if (!HAS_MODELS || npc.zone !== 'town') return null;
   const id = MODELS_BY_ID[npc.id || shop?.id];
   if (!id) return null;
-  return modelCharacter(id, id === 'smith' ? { hold: 'hammer' } : {});
+  return createModelFigure(id, { holdsHammer: id === 'smith' });
 }
 
 function drawnLook(look) {

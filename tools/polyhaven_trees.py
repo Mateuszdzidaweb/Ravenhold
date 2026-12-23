@@ -7,7 +7,7 @@
 # - the crown becomes one card per fine cell (about FINE, each facing out of the crown with a random lean and turn,
 # showing a
 #    random tile, sized the tile's cluster x CARDK). Vertex colour 0.55 + 0.45 x depth darkens the inside of the crown.
-# The game (src/render/models.js) flips the cards' winding, points their normals out of the crown and tints them per
+# The game (src/render/models/scanned-trees.js) flips the cards' winding, points their normals out of the crown and tints them per
 # tree.
 # blender -b -P tools/polyhaven_trees.py -- <src dir> <out dir> <id> <object name or *> <trunk materials, '=' for an
 # exact name> <LIB> <wood tris> <tag> <FINE> <CARDK>
