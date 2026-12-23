@@ -86,7 +86,7 @@ body.zone-bright #chatlog > div {
   color: #f2d27a;
 }
 .world-dark #chatlog .chat .where {
-  color: #8a8270;
+  color: var(--text-quiet);
   font-size: 12px;
   font-style: italic;
 }
@@ -96,7 +96,7 @@ body.zone-bright #chatlog > div {
   padding: 5px 10px;
   font: 500 14px "Alegreya Sans", sans-serif;
   background: #0c0a08f0;
-  border: 1px solid #8a6a3a;
+  border: 1px solid var(--gilt-dim);
   border-radius: 3px;
   box-shadow: 0 0 10px #000a;
 }
@@ -108,21 +108,21 @@ body.zone-bright #chatlog > div {
   font: 500 12.5px "Alegreya Sans", sans-serif;
   color: #a89c80;
   background: #0c0a08b0;
-  border: 1px solid #3a3022;
+  border: 1px solid var(--line);
   border-radius: 3px;
   cursor: pointer;
   user-select: none;
 }
 #chatbar .k {
   color: #e8cf8a;
-  border: 1px solid #5a4a32;
+  border: 1px solid var(--line-strong);
   border-radius: 3px;
   padding: 0 4px;
   margin-right: 5px;
   font-size: 11.5px;
 }
 #chatbar:hover {
-  color: #e8dcc0;
+  color: var(--text);
   border-color: #7a6040;
 }
 body.chat-open #chatbar {
@@ -140,7 +140,7 @@ body.chat-open #chatbar {
   font: 600 12.5px "Alegreya Sans", sans-serif;
   color: #b8a888;
   background: #0c0a08e0;
-  border: 1px solid #3a3022;
+  border: 1px solid var(--line);
   border-bottom: 0;
   border-radius: 3px 3px 0 0;
   cursor: pointer;
@@ -148,7 +148,7 @@ body.chat-open #chatbar {
 #chattabs button.sel {
   color: #f0e2bc;
   background: #2a2016;
-  border-color: #8a6a3a;
+  border-color: var(--gilt-dim);
 }
 body.chat-open #chattabs {
   display: flex;
@@ -161,10 +161,10 @@ body.chat-open #chattabs {
   pointer-events: auto;
   padding: 6px 9px;
   background: linear-gradient(#0c0a08d0, #0c0a08ee);
-  border: 1px solid #3a3022;
+  border: 1px solid var(--line);
   border-radius: 0 3px 3px 3px;
   scrollbar-width: thin;
-  scrollbar-color: #5a4a32 transparent;
+  scrollbar-color: var(--line-strong) transparent;
 }
 body.chat-only #chatlog > div:not(.chat) {
   display: none;

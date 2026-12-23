@@ -22,11 +22,11 @@
   font-size: 17px !important;
 }
 .tip .tr {
-  color: #8a8270;
+  color: var(--text-quiet);
   font-size: 12px;
 }
 .tip .tq {
-  color: #c8bfa8;
+  color: var(--text-soft);
   font-size: 12.5px;
 }
 .tip .tq.bad {
@@ -44,7 +44,7 @@
   color: #8ab8ff;
 }
 .tip .tprice {
-  color: #f2d24a;
+  color: var(--coin);
 }
 .tip .thint {
   color: #7a7262;
@@ -52,7 +52,7 @@
   margin-top: 4px;
 }
 .tip .teq {
-  color: #8a8270;
+  color: var(--text-quiet);
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 1px;
@@ -61,7 +61,7 @@
 
 /* skill tooltip: what the next rank changes */
 .tip .tnext {
-  color: #c8bfa8;
+  color: var(--text-soft);
   font-size: 12.5px;
   line-height: 1.5;
 }
@@ -149,7 +149,7 @@
   color: #e0705a;
 }
 .tip.pinned {
-  border-color: #8a6a3a;
+  border-color: var(--gilt-dim);
 }
 
 /* affix tiers: a small tag before each affix line, T1 (top fifth of its range) to T5 */

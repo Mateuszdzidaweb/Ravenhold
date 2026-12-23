@@ -2,7 +2,7 @@
 // name, what waits there, a progress bar and a tip.
 //
 // It costs little: each drawing is made once and kept, only transform and opacity are animated, so it keeps moving
-// while the dungeon is built, and nothing animates while it is hidden (`#dgload` in ../style.css).
+// while the dungeon is built, and nothing animates while it is hidden (../style/windows/loading-screen.css).
 import { randomBetween } from '../../render/random.js';
 import { drawArt } from './drawn/art.js';
 import { getLook } from './drawn/looks.js';

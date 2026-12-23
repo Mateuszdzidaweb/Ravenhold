@@ -32,7 +32,7 @@
   height: 16px;
   border-radius: 50%;
   border: 1px solid #d9c08a;
-  background: radial-gradient(#d9c08a 0 3px, #0a0908 4px);
+  background: radial-gradient(#d9c08a 0 3px, var(--pit-edge) 4px);
 }
 
 /* the quest panel sits under the minimap but is wider than it, growing to the left, and its text is sized up
@@ -59,7 +59,7 @@
   right: 20px;
   top: 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--fr-gold), transparent);
+  background: linear-gradient(90deg, transparent, var(--gilt), transparent);
 }
 .world-dark #quest:empty {
   display: none;
@@ -102,7 +102,7 @@
   font: 700 15px "Cinzel";
   color: #f2dfae;
   background: #c8a25a22;
-  border: 1px solid #5a4a32;
+  border: 1px solid var(--line-strong);
   border-radius: 3px;
 }
 .world-dark #quest .qo.done {
@@ -160,7 +160,7 @@
 .world-dark #quest .qsep {
   height: 1px;
   margin: 14px 0;
-  background: #3a3022;
+  background: var(--line);
 }
 #quest .qsep {
   height: 8px;

@@ -17,8 +17,8 @@
   font-family: "Cinzel", serif;
   font-size: 12px;
   color: #d9c08a;
-  background: linear-gradient(#1e1a14, #0c0a08);
-  border: 1px solid #3e3326;
+  background: linear-gradient(#1e1a14, var(--pit-soft));
+  border: 1px solid var(--line-warm);
   cursor: pointer;
 }
 .gmb:hover {
@@ -48,7 +48,7 @@
   box-shadow: 0 0 8px #ff4a3a;
 }
 .gmb.pvp b {
-  color: #8a8270;
+  color: var(--text-quiet);
 }
 .gmb.pvp.on {
   border-color: #a02a2a;
@@ -65,7 +65,7 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  background: linear-gradient(#18140f, #0c0a08);
+  background: linear-gradient(#18140f, var(--pit-soft));
   border: none;
   border-right: 1px solid #2a2218;
   color: var(--fr-gold2);

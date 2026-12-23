@@ -13,10 +13,10 @@
   width: 56px;
   height: 56px;
   background: radial-gradient(#141210, #070605);
-  border: 1px solid #2e2618;
+  border: 1px solid var(--wood);
 }
 .stash-w .bag.stash .cell:hover {
-  border-color: #c8a25a;
+  border-color: var(--gilt);
 }
 .stash-w .st-tabs {
   gap: 5px;

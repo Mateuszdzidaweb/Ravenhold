@@ -12,7 +12,7 @@
 }
 .snd-ctl input[type="range"] {
   width: 70px;
-  accent-color: #c8a25a;
+  accent-color: var(--gilt);
   cursor: pointer;
 }
 .ui-size {
@@ -37,14 +37,14 @@
 .ui-size button {
   padding: 1px 9px;
   font: 600 12px "Alegreya Sans";
-  color: #c8bfa8;
+  color: var(--text-soft);
   background: #0b0a08;
-  border: 1px solid #3a3022;
+  border: 1px solid var(--line);
   cursor: pointer;
 }
 .ui-size button.sel {
-  color: #fff2d0;
-  border-color: #c8a25a;
+  color: var(--text-lit);
+  border-color: var(--gilt);
 }
 .guide-lnk {
   margin-left: 10px;
@@ -54,6 +54,6 @@
   white-space: nowrap;
 }
 .guide-lnk:hover {
-  color: #fff2d0;
+  color: var(--text-lit);
   text-decoration: underline;
 }

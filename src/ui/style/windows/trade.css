@@ -47,8 +47,8 @@
   cursor: pointer;
 }
 #pbar .pb-acts button:hover {
-  border-color: #c8a25a;
-  color: #fff2d0;
+  border-color: var(--gilt);
+  color: var(--text-lit);
 }
 #pbar .pb-tag {
   padding: 5px 8px;
@@ -99,13 +99,13 @@
   width: 56px;
   height: 56px;
   background: radial-gradient(#141210, #070605);
-  border: 1px solid #2e2618;
+  border: 1px solid var(--wood);
 }
 .trw .me .tr-c.full {
   cursor: pointer;
 }
 .trw .me .tr-c:hover {
-  border-color: #c8a25a;
+  border-color: var(--gilt);
 }
 .trw .tr-side.ok .tr-c {
   border-color: #4f7a3a;
@@ -127,7 +127,7 @@
 .trw .tr-gold input {
   width: 90px;
   padding: 3px 6px;
-  background: #0a0907;
+  background: var(--pit);
   border: 1px solid #4a3c26;
   color: #f0d890;
   font: 15px var(--font);

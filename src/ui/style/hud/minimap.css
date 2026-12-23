@@ -24,7 +24,7 @@
   width: 230px;
   height: 230px;
   background: #0008;
-  border: 1px solid #3e3326;
+  border: 1px solid var(--line-warm);
   box-shadow: 0 0 0 1px #000, 0 0 0 3px #1a1612, 0 0 0 4px #5a4a34, 0 8px 24px #000c;
 }
 .world-dark #mapbox {
@@ -56,7 +56,7 @@
   position: absolute;
   width: 22px;
   height: 22px;
-  border: 2px solid #c8a25a;
+  border: 2px solid var(--gilt);
 }
 .mm-frame .c1 {
   left: 4px;
@@ -94,8 +94,8 @@
   justify-content: center;
   font: 700 14px "Cinzel";
   color: #f2dfae;
-  background: radial-gradient(#2a241c, #0a0908);
-  border: 1px solid #c8a25a;
+  background: radial-gradient(#2a241c, var(--pit-edge));
+  border: 1px solid var(--gilt);
   transform: rotate(45deg);
 }
 .mm-n::first-line {
@@ -117,7 +117,7 @@
   font-size: 15px;
   color: #e8cf8f;
   background: #0c0a08d8;
-  border: 1px solid #5a4a32;
+  border: 1px solid var(--line-strong);
   cursor: pointer;
   pointer-events: auto;
 }

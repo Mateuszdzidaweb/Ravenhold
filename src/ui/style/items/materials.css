@@ -23,7 +23,7 @@
   justify-content: center;
   margin: 8px 0 6px;
   font: 600 15px "Alegreya Sans";
-  color: #e8dcc0;
+  color: var(--text);
 }
 .fneed span {
   display: inline-flex;

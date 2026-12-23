@@ -91,12 +91,12 @@ Chests, slots, belts, potions, rarity, affixes, drops, vendors, Uniques, Legenda
   - **Right, the chosen item:** a large picture (on the workshop; a green glow at Mira's), its name, rarity, slot and level, a quality badge, and a table of **Equipped vs Selected** for damage and attacks per second, armour, block and quality, with the difference in green or red. Its affixes follow, with tiers and any Legendary effect, then what stops you wearing it (class or level), the price, and **Buy for N gold**. Potions show what they restore, the belt's room and your bottle size.
   - **Server:** buying gear sends the item's uid too, and the server refuses if it's no longer at that place in the stock (`buyItem` in `shared/sim/items/shop.js`).
   - **Oswin's art (17 Nov 2026, the user's images in `public/img/shop/`):**
-    - **Header:** his banner (`smith-header.webp`, 1400 px; Oswin by the forge, swords, tools, anvil, the raven shield) behind the title, with a crest, and the Shop / Forge / Salvage tabs inside it (`syncSmithHeader`; `.smith-hdr` in `style.css`).
+    - **Header:** his banner (`smith-header.webp`, 1400 px; Oswin by the forge, swords, tools, anvil, the raven shield) behind the title, with a crest, and the Shop / Forge / Salvage tabs inside it (`syncSmithHeader`; `.smith-hdr` in `src/ui/style/vendors/forge.css`).
     - **Showcase:** the chosen item sits on the red cloth (`display.webp`, 960 px).
     - **Sell area:** the coin pouch (`pouch.webp`, transparent).
 
     The three images total about 134 KB.
-  - **Mira's art (18 Nov 2026, the user's image):** her banner (`herbalist-header.webp`, 1400 px, 81 KB; Mira holding a sprig on the left, dried herbs, candles, a mortar, a red and a blue potion and a book on the counter to the right) behind the title in the same style as Oswin's, with a drop crest and no tabs (`.herb-hdr` in `style.css`).
+  - **Mira's art (18 Nov 2026, the user's image):** her banner (`herbalist-header.webp`, 1400 px, 81 KB; Mira holding a sprig on the left, dried herbs, candles, a mortar, a red and a blue potion and a book on the counter to the right) behind the title in the same style as Oswin's, with a drop crest and no tabs (`.herb-hdr` in `src/ui/style/vendors/shop.css`).
   - **Other themes:** they keep the old grids.
 - **Gear that follows the archer's skill tree (14 Nov 2026; `AFFIXES` in `shared/items.js`):** 16 elemental affixes. They roll only on items found by archers (or for no class), mostly on bows, crossbows, gloves, helmets and necklaces, and less often than the general ones (`w` weights):
   - for each element: +% damage; "ignores X% of enemy resistance" against the creatures that resist 25%; "+1 to <element> skills", which raises the rank the skill fires at

@@ -110,7 +110,7 @@
   height: 148px;
   bottom: 6px;
   background: #050303;
-  box-shadow: 0 0 0 3px #0a0908, 0 0 0 5px #6a5434, 0 0 0 7px #1a1612, 0 0 0 9px #3e3326, 0 0 30px #000,
+  box-shadow: 0 0 0 3px var(--pit-edge), 0 0 0 5px var(--gilt-dark), 0 0 0 7px #1a1612, 0 0 0 9px var(--line-warm), 0 0 30px #000,
     inset 0 0 26px #000;
 }
 .theme-dark .globe.life {
@@ -134,7 +134,7 @@
 }
 .theme-dark .lvl {
   bottom: 8px;
-  background: #0a0908;
+  background: var(--pit-edge);
   border: 1px solid #a88a52;
   font-family: "Cinzel";
 }
@@ -172,7 +172,7 @@
   height: 40px;
   background: #070505;
   border: 1px solid #000;
-  box-shadow: inset 0 0 0 1px #4a3a26, 0 0 0 1px #8a6a3a, 0 -4px 14px #000a;
+  box-shadow: inset 0 0 0 1px #4a3a26, 0 0 0 1px var(--gilt-dim), 0 -4px 14px #000a;
   overflow: hidden;
 }
 .hb-life {
@@ -355,7 +355,7 @@
   flex: 1;
   height: 13px;
   background: #050404;
-  border: 1px solid #3a3022;
+  border: 1px solid var(--line);
   box-shadow: inset 0 0 6px #000;
 }
 .hb-xp .fill {

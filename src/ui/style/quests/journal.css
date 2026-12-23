@@ -20,7 +20,7 @@
   flex-direction: column;
   color: #e6dcc6;
   background: radial-gradient(ellipse at 50% 0%, #2a2116, #14100b 70%);
-  border: 1px solid #6a5434;
+  border: 1px solid var(--gilt-dark);
   box-shadow: 0 0 0 1px #000, 0 0 0 4px #1d1610, 0 0 0 5px #8a6e3e, 0 20px 60px #000d;
 }
 #journal .jr-head {
@@ -98,7 +98,7 @@
 }
 #journal .jr-q.on {
   background: linear-gradient(#2a2015, #1c150d);
-  border-color: #6a5434;
+  border-color: var(--gilt-dark);
 }
 #journal .jr-t {
   display: block;
@@ -161,7 +161,7 @@
 #journal .jr-story {
   font: italic 16px/1.5 "IM Fell English", Georgia, serif;
   color: #d8ccb0;
-  border-left: 2px solid #6a5434;
+  border-left: 2px solid var(--gilt-dark);
   padding-left: 12px;
   margin: 0 0 14px;
 }

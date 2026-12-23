@@ -8,7 +8,7 @@
   min-width: 180px;
   padding: 4px;
   background: #0e0c0af5;
-  border: 1px solid #5a4a32;
+  border: 1px solid var(--line-strong);
   box-shadow: 0 0 0 1px #000, 0 8px 24px #000c;
 }
 .imenu button {
@@ -19,7 +19,7 @@
   padding: 7px 10px;
   background: none;
   border: none;
-  color: #e8dcc0;
+  color: var(--text);
   font: 600 14px "Alegreya Sans", sans-serif;
   text-align: left;
   cursor: pointer;
@@ -31,11 +31,11 @@
   flex: none;
 }
 .imenu button .mi {
-  color: #c8a25a;
+  color: var(--gilt);
 }
 .imenu button:hover:not(:disabled) {
   background: #2a2216;
-  color: #fff2d0;
+  color: var(--text-lit);
 }
 .imenu button:disabled {
   color: #6a604c;

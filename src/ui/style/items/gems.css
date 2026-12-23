@@ -25,7 +25,7 @@
   font: 600 11px "Cinzel", serif;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: #c8a25a;
+  color: var(--gilt);
 }
 .gs-slot {
   width: 34px;
@@ -47,7 +47,7 @@
 .gs-slot.locked.can {
   opacity: 1;
   cursor: pointer;
-  border-color: #c8a25a;
+  border-color: var(--gilt);
   box-shadow: 0 0 8px #c8a25a66;
 }
 .gs-slot.empty {

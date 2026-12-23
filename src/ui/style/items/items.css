@@ -68,7 +68,7 @@
   height: 22px;
 }
 .goldline b {
-  color: #f2d24a;
+  color: var(--coin);
 }
 .ghost {
   position: fixed;
@@ -96,7 +96,7 @@
   color: #e0dcd2;
 }
 .rar.r1 {
-  color: #f2d24a;
+  color: var(--coin);
 }
 .rar.r2 {
   color: #e8913e;
@@ -159,8 +159,8 @@ img.skart {
   gap: 0;
   margin: 10px -12px -12px;
   padding: 9px 12px;
-  border-top: 1px solid #3a3022;
+  border-top: 1px solid var(--line);
   background: linear-gradient(#120f0b, #0a0806);
   font: 500 15.5px "Alegreya Sans", sans-serif;
-  color: #e8dcc0;
+  color: var(--text);
 }

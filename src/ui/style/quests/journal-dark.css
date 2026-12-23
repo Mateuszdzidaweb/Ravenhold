@@ -74,7 +74,7 @@
   cursor: pointer;
 }
 #journal.jr2 .jr-x:hover {
-  color: #fff2d0;
+  color: var(--text-lit);
   border-color: #e0c070;
 }
 #journal.jr2 .jr2-body {
@@ -221,7 +221,7 @@
   align-items: center;
   gap: 6px;
   font: 700 16px "Cinzel", serif;
-  color: #f0dcae;
+  color: var(--text-title);
 }
 #journal.jr2 .jr2-q.done b {
   color: #9a8f78;
@@ -523,7 +523,7 @@
   font-size: 18px;
 }
 #journal.jr2 .jr2-foot > span b {
-  color: #f0dcae;
+  color: var(--text-title);
   font-weight: 600;
 }
 #journal.jr2 .jr2-map,

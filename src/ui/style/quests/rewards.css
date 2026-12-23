@@ -8,7 +8,7 @@
 }
 .qr {
   background: #0c0a08cc;
-  border: 1px solid #3e3326;
+  border: 1px solid var(--line-warm);
   border-radius: 6px;
   padding: 8px 10px;
   margin-top: 6px;
@@ -52,7 +52,7 @@
   cursor: help;
 }
 .qr-item[data-rq]:hover {
-  border-color: #c8a25a;
+  border-color: var(--gilt);
   background: #201a12;
 }
 .qr-item {
@@ -62,7 +62,7 @@
   padding: 4px 10px 4px 4px;
   border-radius: 5px;
   background: #17130e;
-  border: 1px solid #3e3326;
+  border: 1px solid var(--line-warm);
   min-width: 170px;
 }
 .qr-item.r1 {
@@ -80,7 +80,7 @@
   flex: none;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle, #2a2016, #0c0a08 70%);
+  background: radial-gradient(circle, #2a2016, var(--pit-soft) 70%);
   border-radius: 4px;
 }
 .qr-pic img,

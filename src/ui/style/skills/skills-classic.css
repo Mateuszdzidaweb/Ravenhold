@@ -3,10 +3,10 @@
 .pts {
   font-size: 14px;
   margin-bottom: 10px;
-  color: #c8bfa8;
+  color: var(--text-soft);
 }
 .pts b {
-  color: #f2d24a;
+  color: var(--coin);
   font-size: 18px;
 }
 .pts small {
@@ -26,12 +26,12 @@
   grid-template-rows: 22px 18px 18px;
   column-gap: 8px;
   padding: 6px;
-  background: #0a0908;
+  background: var(--pit-edge);
   border: 1px solid #2e2820;
 }
 .scard.known {
-  border-color: #6a5434;
-  background: linear-gradient(#1a160f, #0a0908);
+  border-color: var(--gilt-dark);
+  background: linear-gradient(#1a160f, var(--pit-edge));
 }
 .scard.locked {
   opacity: 0.45;
@@ -41,7 +41,7 @@
   width: 52px;
   height: 52px;
   background: radial-gradient(#1e1b18, #070606);
-  border: 1px solid #3e3326;
+  border: 1px solid var(--line-warm);
   cursor: grab;
 }
 .sic svg {
@@ -59,7 +59,7 @@
 }
 .srank {
   font-size: 12px;
-  color: #c8bfa8;
+  color: var(--text-soft);
 }
 .sreq {
   font-size: 11px;
@@ -74,7 +74,7 @@
   border-radius: 50%;
   border: 1px solid #a88a52;
   background: #2a241c;
-  color: #f2d24a;
+  color: var(--coin);
   font-weight: bold;
   cursor: pointer;
 }

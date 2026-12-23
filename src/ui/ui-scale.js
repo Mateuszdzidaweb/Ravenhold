@@ -1,6 +1,7 @@
 // How big the game's interface is drawn. All of it (windows, hotbar, map, labels over the world) is zoomed together
-// by --ui in style.css. The interface is therefore laid out in its own pixels, which are bigger than the screen's on
-// a big screen: mouse and screen positions go through toUi() before they become an element's left, top or width.
+// by --ui in style/shared/base.css. The interface is therefore laid out in its own pixels, which are bigger than the
+// screen's on a big screen: mouse and screen positions go through toUi() before they become an element's left, top or
+// width.
 
 const STORAGE_NAME = 'rh-uisize';
 const AUTO_IS_DEFAULT = 'rh-uisize-v2'; // set once browsers left on the old default, Medium, have moved to Auto

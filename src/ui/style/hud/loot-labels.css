@@ -29,7 +29,7 @@
 
 /* a quest item on the ground ("Collect ... from ..." steps): gold label with a quest-coloured border */
 .loot.qitem {
-  border: 1px solid #c8a25a;
+  border: 1px solid var(--gilt);
   font-weight: 600;
 }
 .loot.mat.gstone {

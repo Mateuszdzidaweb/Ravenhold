@@ -12,15 +12,15 @@
   gap: 16px;
   padding: 12px 16px;
   background: #0b0a08;
-  border: 1px solid #3a3022;
+  border: 1px solid var(--line);
 }
 .sk-lrow.sel {
-  border-color: #c8a25a;
+  border-color: var(--gilt);
   box-shadow: 0 0 12px #c8a25a33;
 }
 .sk-lrow b {
   font: 600 16px "Cinzel";
-  color: #f0dcae;
+  color: var(--text-title);
   min-width: 110px;
 }
 .sk-lrow small {
@@ -38,7 +38,7 @@
   width: 48px;
   height: 48px;
   background: radial-gradient(#141210, #070605);
-  border: 1px solid #3a3022;
+  border: 1px solid var(--line);
 }
 .sk-lslot svg {
   width: 100%;
@@ -56,7 +56,7 @@
   font: 600 13px "Cinzel";
   color: #f0d49a;
   background: linear-gradient(#2a2216, #120f0b);
-  border: 1px solid #8a6a3a;
+  border: 1px solid var(--gilt-dim);
   cursor: pointer;
 }
 .sk-lrow button:disabled {
@@ -71,13 +71,13 @@
   width: 38px;
   height: 32px;
   font: 600 15px "Cinzel";
-  color: #c8bfa8;
+  color: var(--text-soft);
   background: #0e0c09;
-  border: 1px solid #3a3022;
+  border: 1px solid var(--line);
   cursor: pointer;
 }
 .sk-lbtns button.sel {
-  color: #fff2d0;
+  color: var(--text-lit);
   border-color: #e8b060;
   box-shadow: 0 0 10px #c8a25a66;
 }
@@ -91,17 +91,17 @@
   border: 1px solid #4e3d26;
   border-radius: 4px;
   background: #0a0908cc;
-  box-shadow: inset 0 0 0 3px #0a0908, inset 0 0 0 4px #2e251a, inset 0 0 16px #000;
+  box-shadow: inset 0 0 0 3px var(--pit-edge), inset 0 0 0 4px #2e251a, inset 0 0 16px #000;
 }
 .skw .sk-lrow.sel {
-  border-color: #c8a25a;
+  border-color: var(--gilt);
   background: linear-gradient(#241b10cc, #140f09cc);
-  box-shadow: inset 0 0 0 3px #0a0908, inset 0 0 0 4px #6a5434, 0 0 14px #c8a25a33;
+  box-shadow: inset 0 0 0 3px var(--pit-edge), inset 0 0 0 4px var(--gilt-dark), 0 0 14px #c8a25a33;
 }
 .skw .sk-lname {
   min-width: 170px;
   padding-right: 20px;
-  border-right: 1px solid #3a3022;
+  border-right: 1px solid var(--line);
   align-self: stretch;
   display: flex;
   flex-direction: column;
@@ -110,7 +110,7 @@
 }
 .skw .sk-lname b {
   font: 600 22px "Cinzel", serif;
-  color: #f0dcae;
+  color: var(--text-title);
   min-width: 0;
 }
 .skw .sk-lname small {
@@ -144,7 +144,7 @@
   margin-bottom: -2px;
   padding: 1px 10px;
   font: 600 12px "Cinzel", serif;
-  color: #f0dcae;
+  color: var(--text-title);
   background: #14100b;
   border: 1px solid #6a5636;
   border-bottom: 0;
@@ -153,7 +153,7 @@
 .skw .sk-lic {
   width: 70px;
   height: 70px;
-  border: 1px solid #8a6a3a;
+  border: 1px solid var(--gilt-dim);
   border-radius: 4px;
   background: radial-gradient(#1a1610, #070605);
   box-shadow: inset 0 0 10px #000;
@@ -187,7 +187,7 @@
 }
 .skw .sk-lrow button:hover:not(:disabled) {
   border-color: #e0c070;
-  color: #fff2d0;
+  color: var(--text-lit);
 }
 .skw .sk-lrow button:disabled {
   opacity: 1;
@@ -209,9 +209,9 @@
 }
 .skw .sk-lfoot > .mi {
   font-size: 24px;
-  color: #c8a25a;
+  color: var(--gilt);
   padding-right: 14px;
-  border-right: 1px solid #3a3022;
+  border-right: 1px solid var(--line);
 }
 .skw .sk-lfoot > span {
   flex: 1;

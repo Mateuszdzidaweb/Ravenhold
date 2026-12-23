@@ -12,9 +12,9 @@
   gap: 8px;
   padding: 6px 12px;
   min-width: 240px;
-  background: #0a0907;
-  border: 1px solid #3a3022;
-  color: #8a8270;
+  background: var(--pit);
+  border: 1px solid var(--line);
+  color: var(--text-quiet);
 }
 .pt-search .mi {
   font-size: 16px;
@@ -24,7 +24,7 @@
   background: none;
   border: none;
   outline: none;
-  color: #e8dcc0;
+  color: var(--text);
   font: italic 14px "Alegreya Sans";
 }
 .pt-search input::placeholder {
@@ -45,8 +45,8 @@
   gap: 18px;
   padding: 8px 12px;
   margin-top: 8px;
-  border: 1px solid #2e2618;
-  background: #0a0907;
+  border: 1px solid var(--wood);
+  background: var(--pit);
   font-size: 12.5px;
   color: #9a8f7a;
 }
@@ -64,18 +64,18 @@
   font: 600 12.5px "Alegreya Sans";
   color: #e8cf8f;
   background: #15120d;
-  border: 1px solid #5a4a32;
+  border: 1px solid var(--line-strong);
   cursor: pointer;
 }
 .pt-reset:hover {
   background: #2a2218;
-  color: #fff2d0;
+  color: var(--text-lit);
 }
 .pt-chips {
   display: flex;
   align-items: center;
   gap: 6px 14px;
-  color: #c8bfa8;
+  color: var(--text-soft);
 }
 .pt-chips i {
   display: inline-block;
@@ -107,15 +107,15 @@
   position: sticky;
   top: 0;
   padding: 16px 18px 18px;
-  background: linear-gradient(#0f0d0a, #0a0908);
-  border: 1px solid #3a3022;
+  background: linear-gradient(#0f0d0a, var(--pit-edge));
+  border: 1px solid var(--line);
   box-shadow: inset 0 0 30px #000;
   text-align: center;
   min-height: 420px;
 }
 .pt-empty {
   padding: 40px 10px;
-  color: #8a8270;
+  color: var(--text-quiet);
 }
 .pt-empty .mi {
   font-size: 34px;
@@ -142,7 +142,7 @@
   align-items: center;
   justify-content: center;
   background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--bc) 30%, #0a0806), #06050480);
-  border: 2px solid color-mix(in srgb, var(--bc) 60%, #5a4a32);
+  border: 2px solid color-mix(in srgb, var(--bc) 60%, var(--line-strong));
   box-shadow: 0 0 18px color-mix(in srgb, var(--bc) 45%, transparent), inset 0 0 14px #000;
 }
 .pt-tile .mi {
@@ -153,17 +153,17 @@
 .pt-kind {
   font: 700 11px "Cinzel";
   letter-spacing: 3px;
-  color: #8a8270;
+  color: var(--text-quiet);
 }
 .pt-orn {
   height: 1px;
   margin: 12px 10px;
-  background: linear-gradient(90deg, transparent, #5a4a32, transparent);
+  background: linear-gradient(90deg, transparent, var(--line-strong), transparent);
 }
 .pt-desc {
   margin: 0 0 12px;
   font: italic 15px "Alegreya Sans";
-  color: #c8bfa8;
+  color: var(--text-soft);
   line-height: 1.35;
 }
 .pt-line {
@@ -176,12 +176,12 @@
   font: 600 15px "Alegreya Sans";
   color: #f0e6cc;
   background: #15120d;
-  border: 1px solid #3a3022;
+  border: 1px solid var(--line);
 }
 .pt-line i {
   display: inline-flex;
   width: 18px;
-  color: #c8a25a;
+  color: var(--gilt);
 }
 .pt-line i .mi {
   font-size: 16px;
@@ -208,7 +208,7 @@
   background: #0c200c;
 }
 .pt-state.locked {
-  color: #8a8270;
+  color: var(--text-quiet);
   border: 1px solid #4a4438;
   background: #15120d;
 }
@@ -229,7 +229,7 @@
   text-transform: uppercase;
   color: #f6e8c4;
   background: linear-gradient(#5a3a1a, #3a2410);
-  border: 1px solid #c8a25a;
+  border: 1px solid var(--gilt);
   box-shadow: 0 0 14px #c8a25a44;
   cursor: pointer;
 }
@@ -259,7 +259,7 @@
   text-align: left;
   margin: 10px 0 6px;
   padding-top: 10px;
-  border-top: 1px solid #2e2618;
+  border-top: 1px solid var(--wood);
 }
 .pt-next {
   display: flex;
@@ -270,7 +270,7 @@
   padding: 8px 10px;
   text-align: left;
   background: #0e0c0a;
-  border: 1px solid #3a3022;
+  border: 1px solid var(--line);
   color: #d8ccb0;
   cursor: pointer;
 }
@@ -284,7 +284,7 @@
   align-items: center;
   justify-content: center;
   background: #15120d;
-  border: 1px solid #3a3022;
+  border: 1px solid var(--line);
   color: #9a8f7a;
 }
 .pt-next > i .mi {
@@ -318,7 +318,7 @@
   align-items: center;
   gap: 10px;
   padding: 7px 18px;
-  color: #c8bfa8;
+  color: var(--text-soft);
   font: 500 15px "Alegreya Sans";
   cursor: pointer;
 }
@@ -337,7 +337,7 @@
   border-radius: 50%;
   border: 2px solid var(--bc);
   color: var(--bc);
-  background: color-mix(in srgb, var(--bc) 18%, #0a0907);
+  background: color-mix(in srgb, var(--bc) 18%, var(--pit));
 }
 .pt-filters label i .mi {
   font-size: 14px;
@@ -345,7 +345,7 @@
 .pt-filters input {
   width: 15px;
   height: 15px;
-  accent-color: #c8a25a;
+  accent-color: var(--gilt);
 }
 
 /* the Passive Tree tab in full screen (the ⛶ button on the map) */
@@ -375,26 +375,26 @@
 }
 .skw .pt-empty .mi {
   font-size: 46px;
-  color: #c8a25a;
+  color: var(--gilt);
 }
 .skw .pt-empty h3 {
   margin: 14px 0 6px;
   font: 600 21px "Cinzel", serif;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: #f0dcae;
+  color: var(--text-title);
 }
 .skw .pt-empty p {
-  color: #c8bfa8;
+  color: var(--text-soft);
   font-size: 15px;
 }
 .skw .pt-empty .pt-pts {
   margin: 18px 0 0;
   padding: 14px 0;
-  border-top: 1px solid #3a3022;
-  border-bottom: 1px solid #3a3022;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   font-size: 18px;
-  color: #f2d24a;
+  color: var(--coin);
 }
 .skw .pt-legend2 {
   display: flex;
@@ -487,7 +487,7 @@
 }
 .pt-refund:hover {
   color: #fff;
-  border-color: #c8a25a;
+  border-color: var(--gilt);
 }
 .pt-state.locked {
   color: #c8b48a;

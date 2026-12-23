@@ -4,7 +4,7 @@
   transform: translateX(-50%);
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #5a4a32 #0a0907;
+  scrollbar-color: var(--line-strong) var(--pit);
   border: 32px solid transparent;
   border-image: url(/img/quests/frame-fill.webp) 44 fill / 32px round;
   background: none;
@@ -46,7 +46,7 @@
   color: #ecd9a8;
   letter-spacing: 2px;
   padding-right: 18px;
-  border-right: 1px solid #3a3022;
+  border-right: 1px solid var(--line);
 }
 .sk-tabs {
   display: flex;
@@ -63,16 +63,16 @@
   text-transform: uppercase;
   color: #a89878;
   background: linear-gradient(#1c1813, #0d0b09);
-  border: 1px solid #3a3022;
+  border: 1px solid var(--line);
   cursor: pointer;
 }
 .sk-tabs button .mi {
   font-size: 18px;
 }
 .sk-tabs button.sel {
-  color: #fff2d0;
+  color: var(--text-lit);
   background: linear-gradient(#6a1c14, #2a0c08);
-  border-color: #c8a25a;
+  border-color: var(--gilt);
   box-shadow: 0 0 14px #c8402a55;
 }
 .sk-tabs button:hover {
@@ -89,21 +89,21 @@
   gap: 7px;
   padding: 7px 14px;
   font: 500 14px "Alegreya Sans";
-  color: #c8bfa8;
+  color: var(--text-soft);
   background: #0b0a08;
-  border: 1px solid #3a3022;
+  border: 1px solid var(--line);
   border-radius: 18px;
 }
 .sk-pts b {
-  color: #f2d24a;
+  color: var(--coin);
   font-size: 16px;
 }
 .sk-pts .has {
-  border-color: #c8a25a;
+  border-color: var(--gilt);
   box-shadow: 0 0 10px #c8a25a55;
 }
 .sk-pts .mi {
-  color: #c8a25a;
+  color: var(--gilt);
 }
 .skw .gwb {
   padding: 0;
@@ -115,8 +115,8 @@
 }
 .sk-side {
   padding: 14px 0;
-  border-right: 1px solid #3a3022;
-  background: linear-gradient(90deg, #0a0907, #120f0c);
+  border-right: 1px solid var(--line);
+  background: linear-gradient(90deg, var(--pit), #120f0c);
   display: flex;
   flex-direction: column;
 }
@@ -135,7 +135,7 @@
   background: none;
   border: none;
   border-left: 3px solid transparent;
-  color: #c8bfa8;
+  color: var(--text-soft);
   font: 500 17px "Alegreya Sans";
   cursor: pointer;
   text-align: left;
@@ -182,7 +182,7 @@
   gap: 18px;
 }
 .sk-minitree {
-  border-left: 1px solid #3a3022;
+  border-left: 1px solid var(--line);
   padding-left: 18px;
 }
 .sk-head {
@@ -194,12 +194,12 @@
 }
 .sk-head > .mi {
   font-size: 22px;
-  color: #c8a25a;
+  color: var(--gilt);
 }
 .sk-head h3 {
   margin: 0;
   font: 600 21px "Cinzel";
-  color: #f0dcae;
+  color: var(--text-title);
   letter-spacing: 1px;
   text-transform: uppercase;
 }
@@ -210,7 +210,7 @@
   color: #b0a68f;
 }
 .sk-head b {
-  color: #f2d24a;
+  color: var(--coin);
   font-weight: 500;
 }
 .sk-grid {
@@ -225,12 +225,12 @@
   column-gap: 10px;
   padding: 10px;
   background: linear-gradient(#17140f, #0b0a08);
-  border: 1px solid #3a3022;
+  border: 1px solid var(--line);
   box-shadow: inset 0 0 12px #000;
   min-height: 196px;
 }
 .sk-card.known {
-  border-color: #8a6a3a;
+  border-color: var(--gilt-dim);
 }
 .sk-card.locked {
   opacity: 0.78;
@@ -241,7 +241,7 @@
   height: 62px;
   padding: 6px;
   background: radial-gradient(circle at 40% 35%, #8a2a1a, #3a0c08 70%, #1a0604);
-  border: 1px solid #c8a25a;
+  border: 1px solid var(--gilt);
   box-shadow: inset 0 0 12px #000, 0 0 0 1px #000;
   cursor: grab;
 }
@@ -258,20 +258,20 @@
 }
 .sk-name {
   font: 600 15px "Cinzel";
-  color: #f0dcae;
+  color: var(--text-title);
   letter-spacing: 0.5px;
   text-transform: uppercase;
 }
 .sk-rank {
   font-size: 13px;
-  color: #c8bfa8;
+  color: var(--text-soft);
 }
 .sk-desc {
   grid-column: 1 / 3;
   margin-top: 8px;
   font-size: 13px;
   line-height: 1.35;
-  color: #c8bfa8;
+  color: var(--text-soft);
 }
 .sk-up {
   grid-column: 1 / 3;
@@ -286,7 +286,7 @@
   text-transform: uppercase;
   color: #f0d49a;
   background: linear-gradient(#2a2216, #120f0b);
-  border: 1px solid #8a6a3a;
+  border: 1px solid var(--gilt-dim);
   cursor: pointer;
 }
 .sk-up:hover:not(:disabled) {
@@ -295,7 +295,7 @@
 }
 .sk-up:disabled {
   color: #6a6252;
-  border-color: #3a3022;
+  border-color: var(--line);
   cursor: default;
 }
 .sk-tree {
@@ -309,10 +309,10 @@
   gap: 6px 14px;
   margin-top: 8px;
   padding: 8px;
-  border: 1px solid #2e2618;
-  background: #0a0907;
+  border: 1px solid var(--wood);
+  background: var(--pit);
   font-size: 12.5px;
-  color: #c8bfa8;
+  color: var(--text-soft);
 }
 .sk-legend i {
   display: inline-block;
@@ -328,21 +328,21 @@
   margin: 0 18px 14px;
   padding: 10px 16px;
   background: #0b0a08;
-  border: 1px solid #3a3022;
+  border: 1px solid var(--line);
   color: #b0a68f;
   font-size: 14px;
 }
 .sk-foot > .mi {
   font-size: 24px;
-  color: #c8a25a;
+  color: var(--gilt);
 }
 .sk-foot > b {
   font: 600 15px "Cinzel";
-  color: #f0dcae;
+  color: var(--text-title);
   letter-spacing: 1px;
   text-transform: uppercase;
   padding-right: 12px;
-  border-right: 1px solid #3a3022;
+  border-right: 1px solid var(--line);
 }
 .sk-foot > span {
   flex: 1;
@@ -350,7 +350,7 @@
 .sk-foot em {
   font: 600 14px "Cinzel";
   font-style: normal;
-  color: #f0dcae;
+  color: var(--text-title);
   letter-spacing: 1px;
   text-transform: uppercase;
 }
@@ -404,11 +404,11 @@
   min-height: 0;
   padding: 10px 12px 12px;
   border-color: #4e3d26;
-  box-shadow: inset 0 0 0 3px #0a0908, inset 0 0 0 4px #2e251a, inset 0 0 14px #000;
+  box-shadow: inset 0 0 0 3px var(--pit-edge), inset 0 0 0 4px #2e251a, inset 0 0 14px #000;
   min-width: 0;
 }
 .skw .sk-card.known {
-  border-color: #8a6a3a;
+  border-color: var(--gilt-dim);
 }
 .skw .sk-card.mast {
   border-color: #a8874e;
@@ -443,7 +443,7 @@
   height: 12px;
   border-radius: 50%;
   border: 1.5px solid #a8874e;
-  background: #0a0907;
+  background: var(--pit);
 }
 .skw .sk-dots i.on {
   border-color: #f0d080;
@@ -469,7 +469,7 @@
 }
 .skw .sk-up.mast:disabled {
   color: #f0d49a;
-  border-color: #8a6a3a;
+  border-color: var(--gilt-dim);
   background: linear-gradient(#211a12, #120e0a);
 }
 .skw .sk-minitree {
@@ -482,7 +482,7 @@
   display: flex;
   flex-direction: column;
   border: 1px solid #4e3d26;
-  background: #0a0907;
+  background: var(--pit);
   box-shadow: inset 0 0 16px #000;
   gap: 8px;
   padding: 8px;
@@ -506,7 +506,7 @@
 }
 .skw .sk-open:hover {
   border-color: #e0c070;
-  color: #fff2d0;
+  color: var(--text-lit);
 }
 .skw .sk-open .mi {
   font-size: 18px;
@@ -516,7 +516,7 @@
   position: relative;
   overflow: hidden;
   border: 1px solid #4e3d26;
-  background: #0a0907;
+  background: var(--pit);
   box-shadow: inset 0 0 16px #000;
   padding: 10px 12px;
 }
@@ -557,13 +557,13 @@
   flex: 1;
   flex-wrap: wrap;
   padding: 0 10px;
-  border-right: 1px solid #3a3022;
+  border-right: 1px solid var(--line);
 }
 .skw .sk-fs {
   position: relative;
   width: 50px;
   height: 50px;
-  border: 1px solid #8a6a3a;
+  border: 1px solid var(--gilt-dim);
   background: radial-gradient(#1a1610, #070605);
   cursor: grab;
 }
@@ -586,9 +586,9 @@
   padding: 0 5px;
   font: 600 11px/16px "Cinzel", serif;
   font-style: normal;
-  color: #f0dcae;
-  background: #0a0907;
-  border: 1px solid #8a6a3a;
+  color: var(--text-title);
+  background: var(--pit);
+  border: 1px solid var(--gilt-dim);
 }
 
 /* Skill Tree tab: the class sidebar stays, as on the other tabs */
@@ -669,7 +669,7 @@
 }
 .skw .sk-lgo:hover {
   border-color: #e0c070;
-  color: #fff2d0;
+  color: var(--text-lit);
 }
 
 /* ranks above the tenth (M1 to M10, then Perfect) */
@@ -704,7 +704,7 @@
   height: 11px;
   border-radius: 50%;
   border: 1.5px solid #a8874e;
-  background: #0a0907;
+  background: var(--pit);
 }
 .sk-dots i.on {
   border-color: #f0d080;

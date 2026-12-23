@@ -55,7 +55,7 @@ shared/sim.js     authoritative game rules (movement, combat, AI, XP, skills)
 server.js         HTTP + WebSocket server (Vite middleware in dev), on the parts in server/
 src/main.js       client: camera, lighting, input, interpolation, HUD
 src/render/*      procedural textures, world builder, characters, particles, post-fx
-src/ui/style.css  HUD
+src/ui/style.css  the interface's look: a list of the files in src/ui/style/, one for each window or part
 ```
 
 ## Next steps toward "better than the reference"

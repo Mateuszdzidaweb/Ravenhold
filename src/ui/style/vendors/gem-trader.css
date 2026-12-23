@@ -12,7 +12,7 @@
 .trader .tr-out {
   width: 150px;
   min-height: 128px;
-  border: 1px dashed #5a4a32;
+  border: 1px dashed var(--line-strong);
   border-radius: 8px;
   background: #0d0a0788;
   display: flex;
@@ -30,7 +30,7 @@
   cursor: pointer;
 }
 .trader .tr-slot:hover {
-  border-color: #c8a25a;
+  border-color: var(--gilt);
 }
 .trader .tr-slot.full {
   border-style: solid;
@@ -65,7 +65,7 @@
   border-style: solid;
 }
 .trader .tr-out.ready {
-  border-color: #c8a25a;
+  border-color: var(--gilt);
   box-shadow: 0 0 14px #c8a25a44 inset;
 }
 .trader .tr-out.got {

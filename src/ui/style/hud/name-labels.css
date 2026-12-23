@@ -111,7 +111,7 @@
 }
 .theme-dark .lbl.npc .nm {
   color: #f2dfae;
-  border-color: #8a6a3a;
+  border-color: var(--gilt-dim);
 }
 .theme-dark .float {
   font-family: "Cinzel";
@@ -142,7 +142,7 @@
   box-shadow: 0 0 8px color-mix(in srgb, currentColor 44%, transparent);
 }
 .float.gold {
-  color: #f2d24a;
+  color: var(--coin);
   font-size: 17px;
 }
 .world-dark .float {
@@ -175,7 +175,7 @@
   padding: 5px 11px 6px;
   background: linear-gradient(#f3e8cf, #e2d1ab);
   color: #2a1a0a;
-  border: 1px solid #8a6a3a;
+  border: 1px solid var(--gilt-dim);
   border-radius: 7px;
   font: 500 14px/1.3 "Alegreya Sans", sans-serif;
   text-align: center;

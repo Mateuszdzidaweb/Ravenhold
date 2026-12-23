@@ -30,7 +30,7 @@
   border-radius: 6px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
   font: 13px "Alegreya Sans", sans-serif;
-  color: #e8dcc0;
+  color: var(--text);
   white-space: nowrap;
 }
 .stone-aim img {

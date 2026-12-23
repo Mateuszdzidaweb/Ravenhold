@@ -13,9 +13,9 @@
   display: none;
   pointer-events: auto;
   color: #e2dccd;
-  background: linear-gradient(#17140f, #0c0a08);
+  background: linear-gradient(#17140f, var(--pit-soft));
   border: 1px solid #000;
-  box-shadow: inset 0 0 0 1px #3e3326, 0 0 0 1px #6a5434, 0 18px 50px #000d;
+  box-shadow: inset 0 0 0 1px var(--line-warm), 0 0 0 1px var(--gilt-dark), 0 18px 50px #000d;
 }
 .gwin.open {
   display: block;
@@ -40,7 +40,7 @@
   align-items: center;
   padding: 8px 12px;
   background: linear-gradient(#2a241c, #141210);
-  border-bottom: 1px solid #3e3326;
+  border-bottom: 1px solid var(--line-warm);
   font-family: "Cinzel", serif;
   letter-spacing: 1px;
   color: #e8d29a;
@@ -82,7 +82,7 @@
 }
 .world-dark .gwin .gwh {
   background: linear-gradient(#211c15, #120f0c);
-  border-bottom: 1px solid #3a3022;
+  border-bottom: 1px solid var(--line);
 }
 .vtabs {
   display: flex;
@@ -93,7 +93,7 @@
   flex: 1;
   padding: 6px 0;
   background: #14100c;
-  border: 1px solid #3e3326;
+  border: 1px solid var(--line-warm);
   color: #b8a888;
   font: 600 14px "Cinzel", serif;
   cursor: pointer;

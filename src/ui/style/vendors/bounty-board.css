@@ -52,7 +52,7 @@
 .bb-head b {
   display: block;
   font: 700 15.5px "Cinzel", serif;
-  color: #f0dcae;
+  color: var(--text-title);
   text-shadow: 0 1px 2px #000;
 }
 .bb-head small {
@@ -77,8 +77,8 @@
 .bb-chip {
   font: 600 12.5px "Alegreya Sans";
   color: #d8ccaa;
-  background: #0c0a08;
-  border: 1px solid #3e3326;
+  background: var(--pit-soft);
+  border: 1px solid var(--line-warm);
   border-radius: 3px;
   padding: 1px 6px;
   display: inline-flex;
@@ -109,7 +109,7 @@
   flex: 1;
   height: 7px;
   background: #0a0806;
-  border: 1px solid #3e3326;
+  border: 1px solid var(--line-warm);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -152,7 +152,7 @@
   font: 600 12.5px "Alegreya Sans";
   color: #a89c84;
   background: #130f0a;
-  border: 1px solid #3e3326;
+  border: 1px solid var(--line-warm);
   border-radius: 3px;
   padding: 4px 8px;
   cursor: pointer;

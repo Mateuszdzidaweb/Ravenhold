@@ -7,7 +7,7 @@
   display: flex;
   gap: 4px;
   margin-bottom: 10px;
-  border-bottom: 1px solid #3a3022;
+  border-bottom: 1px solid var(--line);
 }
 .sow .so-tab {
   flex: 1;
@@ -62,7 +62,7 @@
 .sow .so-bar {
   height: 6px;
   background: #050403;
-  border: 1px solid #2e2618;
+  border: 1px solid var(--wood);
 }
 .sow .so-bar i {
   display: block;
@@ -162,7 +162,7 @@
   flex: 1;
   padding: 6px 9px;
   background: #050403;
-  border: 1px solid #3a3022;
+  border: 1px solid var(--line);
   color: #e2dccd;
   font: 15px var(--font);
 }
@@ -187,7 +187,7 @@
   width: 190px;
   padding: 5px 8px 6px;
   background: linear-gradient(#17140fe6, #0c0a08e6);
-  border: 1px solid #3a3022;
+  border: 1px solid var(--line);
   box-shadow: 0 2px 6px #000a;
 }
 #partyframes .pf.away,
@@ -214,7 +214,7 @@
   height: 7px;
   margin-top: 3px;
   background: #050403;
-  border: 1px solid #2e2618;
+  border: 1px solid var(--wood);
 }
 #partyframes .pf-hp i {
   display: block;

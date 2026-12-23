@@ -18,9 +18,9 @@
   position: relative;
   padding: 14px 18px 10px;
   max-width: calc(98 * var(--vw));
-  color: #e8dcc0;
+  color: var(--text);
   background: radial-gradient(ellipse at 50% 0%, #2a2116 0%, #17120c 60%, #100c08 100%);
-  border: 1px solid #6a5434;
+  border: 1px solid var(--gilt-dark);
   box-shadow: 0 0 0 1px #000, 0 0 0 4px #1d1610, 0 0 0 5px #8a6e3e, 0 0 0 7px #120d08, 0 20px 60px #000d;
   max-height: calc(96 * var(--vh));
   overflow: auto;
