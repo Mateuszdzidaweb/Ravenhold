@@ -43,6 +43,7 @@ export function showScan(material, picture, { glowsInCrevices = false } = {}) {
     if (!glowsInCrevices) return;
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', CREVICE_GLOW);
   };
-  material.customProgramCacheKey = () => 'stone scan';
+  // their own names, or three.js would give both kinds of stone the first one's shader
+  material.customProgramCacheKey = () => (glowsInCrevices ? 'hot stone scan' : 'stone scan');
   material.needsUpdate = true;
 }
