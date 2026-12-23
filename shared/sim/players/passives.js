@@ -50,6 +50,7 @@ export class PassivesPart {
 }
 
 function findNodes({ passives }, id, isRoute) {
+  if (!PASSIVES[id]) return null;
   if (canAllocate(passives, id)) return [id];
   return isRoute ? routeTo(passives, id) : null;
 }

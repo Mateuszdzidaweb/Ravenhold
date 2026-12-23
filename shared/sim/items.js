@@ -86,7 +86,7 @@ export class ItemsPart {
     };
     const valid = a =>
       a &&
-      ((a.c === 'inv' && a.i >= 0 && a.i < INV_SIZE) ||
+      ((a.c === 'inv' && Number.isInteger(a.i) && a.i >= 0 && a.i < INV_SIZE) ||
         (a.c === 'eq' && SLOTS.includes(a.i)) ||
         (a.c === 'st' &&
           ST &&
@@ -111,6 +111,7 @@ export class ItemsPart {
     const touched = (...a) => {
       if (a.some(x => x?.c === 'st')) this.stashChanged(player);
     };
+    if (item.i !== undefined && !Number.isInteger(item.i)) return;
     if (
       [item.a, item.b].some(a => a?.c === 'st') ||
       item.op === 'deposit' ||
@@ -274,7 +275,7 @@ export class ItemsPart {
       }
       this.invOp(player, { op: 'move', a: { c: 'inv', i: item.i }, b: { c: 'eq', i: A.slot } });
     } else if (item.op === 'unequip') {
-      const A = player.equip[item.slot];
+      const A = SLOTS.includes(item.slot) && player.equip[item.slot];
       if (!A) return;
       const i = player.inv.indexOf(null);
       if (i < 0) return;

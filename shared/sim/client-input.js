@@ -67,11 +67,21 @@ export class ClientInputPart {
     const player = this.ents.get(id);
     if (!player || player.kind !== 'player') return;
     const { t: type } = message;
+    if (type !== 'chat' && hasSharedName(message)) return;
     let handler = own(ANY_TIME, type);
     if (!handler && player.hp > 0) handler = own(WHILE_ALIVE, type);
     if (!handler && player.hp > 0 && !player.roll && !player.leap) handler = own(WHILE_ON_FOOT, type);
     handler?.(this, player, message);
   }
+}
+
+// Names every object has ('__proto__', 'constructor'). Taken for a slot's or a skill's, one would lead to what all
+// objects share, and a change there would be a change for every player.
+const SHARED_NAMES = new Set(Object.getOwnPropertyNames(Object.prototype));
+
+function hasSharedName(value) {
+  if (typeof value === 'string') return SHARED_NAMES.has(value);
+  return !!value && typeof value === 'object' && Object.values(value).some(hasSharedName);
 }
 
 // What a message names is looked up only among an object's own keys: '__proto__' or 'constructor' must find nothing.
