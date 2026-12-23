@@ -389,14 +389,13 @@ initInput(game); // the mouse and the keyboard (src/game/input.js)
 
 initDayClock();
 
-const { mmc, drawMinimap, promptEl } = createMinimap(game); // src/ui/minimap.js
-
-initBrazierPrompt(game, promptEl);
+const { canvas: minimapCanvas, draw: drawMinimap } = createMinimap(game);
+initBrazierPrompt(game);
 initWhiteout(game);
 initQuestGoals(game);
 initStatusDisplay(game);
 const worldMap = createMapWindow(game);
-addMenuButtons(game, mmc);
+addMenuButtons(game, minimapCanvas);
 addEventListener('rh-whisper', event => chatUI.openTo(event.detail)); // Message on a friend in the Social window
 
 warmUpPlaces(game);

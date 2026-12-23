@@ -201,7 +201,7 @@ Chests, slots, belts, potions, rarity, affixes, drops, vendors, Uniques, Legenda
   - **Server:** only in your house. Ops `move` (with `{c:'st', t, i}` places), `deposit`, `withdraw` and `stashTab` in `Sim.invOp` (the tab is `tab` in the message: `t` is the message's type). Every change bumps the stash's `ver`, and `privateFor` sends the whole stash to each of its characters again.
   - **Saving:** `data/stashes/<sha256(owner)>.json`. A change saves the stash and the character in the same tick, so an item can't end up in both after a crash. Stashes are also saved every 15 s and on shutdown, and leave memory when the owner's last character logs off. The `stash` event carries no owner, because events go to every client and a guest's owner contains their save key.
 
-- **Loot filter (17 Nov 2026; Help panel, "Loot", remembered in the browser):** All / Hide Normal / Unique+. Gear below the choice lies on the ground unseen: no label, no model, no drop sound or sparkle (`lootShown` in `src/main.js`; the server marks gear drops with `g`). Gold, potions, materials, stones and quest items always show. **Hold Alt** to see everything. Default: All.
+- **Loot filter (17 Nov 2026; Help panel, "Loot", remembered in the browser):** All / Hide Normal / Unique+. Gear below the choice lies on the ground unseen: no label, no model, no drop sound or sparkle (`src/game/loot/filter.js`; the server marks gear drops with `g`). Gold, potions, materials, stones and quest items always show. **Hold Alt** to see everything. Default: All.
 
 - **Testing:** on a test server, `{t:'dev', c:'item', r, base, lvl, set}` makes an item (`set: 1` keeps rolling until it's a set piece); `{t:'dev', c:'stones', k, n}` gives n crafting stones of kind k (wyrd, graft, hollow, crown, seal).
 

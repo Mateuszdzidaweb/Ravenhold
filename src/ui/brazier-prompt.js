@@ -6,9 +6,12 @@ const REACH = 2.6; // metres
 let game; // src/main.js's shared state
 let prompt;
 
-export function initBrazierPrompt(sharedState, promptElement) {
+export function initBrazierPrompt(sharedState) {
   game = sharedState;
-  prompt = promptElement;
+  prompt = document.createElement('div');
+  prompt.className = 'interact-prompt';
+  prompt.innerHTML = '<b>F</b>Light the brazier';
+  document.body.appendChild(prompt);
 }
 
 export function updateBrazierPrompt() {
