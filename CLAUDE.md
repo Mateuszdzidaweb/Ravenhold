@@ -10,6 +10,7 @@ The user wants this project easy to read and maintain. The full standard is in `
 
 - **Readable first:** one step per line, lines up to 120 characters, names that say what things are, small functions with one job, one subject per file.
 - **Follow the example** in `src/game/combat-feel.js`, not the packed style of the older code. Bring each function you change up to the standard.
+- **Reuse as much code as you can, wherever it fits:** search for an existing helper before writing one, extend it if it nearly fits, and never copy a function.
 - **Comments say why,** briefly. No dates, history or quotes from the user: those go in the commit message or `docs/design/`.
 - **Test every change:** `npm run check`, a new check for new rules in `shared/`, and the test browser for anything visible. Report what you didn't test.
 

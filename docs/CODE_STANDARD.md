@@ -41,14 +41,28 @@ and files that are too long, short names and assignments inside expressions. Don
   function.
 - **A big file becomes a folder of parts,** each named after its subject, with one short file that puts them together
   (see `src/ui/game-ui/` and `src/game/events/`). Cutting a long file into numbered pieces is not a split.
-- **Look before you write.** Search for an existing helper first, and reuse or extend it.
-- **Share logic the second or third time it appears,** once the copies clearly mean the same thing. Don't build for needs nobody has yet.
 - **Keep data apart from behaviour.** Tuning values, item lists and text belong in tables or `shared/`, not inside the logic.
 - **Keep the layers apart:**
   - `shared/`: the game's rules. No browser, no DOM and no three.js.
   - `server/` and `server.js`: connections, accounts and saving. The server decides what is true.
   - `src/`: drawing, sound and input. It never decides the outcome of a fight, a price or a reward.
 - **Avoid hidden shared state.** Pass values in and return results. Module-level state needs a clear owner and one place that changes it.
+
+## Reuse
+
+Reuse as much code as you can, wherever it fits.
+
+- **Look before you write.** Search for an existing helper, shape, material or style first, and use it. If it nearly
+  fits, extend it instead of writing a second one beside it.
+- **Never copy and paste a function.** Move it to a file of its own that both places import.
+- **Share logic the second or third time it appears,** once the copies clearly mean the same thing.
+- **Put shared code where its users will look:** next to them if they are in one folder, otherwise in the nearest folder
+  above them all. Name it after what it does, not after who used it first.
+- **Don't force it.** Two things that only look alike today stay apart: a shared function that needs a flag for each
+  caller is worse than two simple ones. Don't build for needs nobody has yet.
+
+Some that are easy to miss: `src/render/random.js` (chance), `src/render/angles.js`, `src/render/nature/noise.js`,
+`src/render/dungeons/copies.js` (many copies of one shape) and `src/render/passers-by/crowd.js` (people who walk about).
 
 ## JavaScript
 
@@ -109,6 +123,7 @@ Read your own diff as if someone else wrote it:
 
 - [ ] Could a new developer follow it without asking me?
 - [ ] Does each function do one thing, with a name that says so?
+- [ ] Does it reuse what was already there?
 - [ ] Is anything repeated, unused or left over from debugging?
 - [ ] Are failures and edge cases handled?
 - [ ] Did the checks above run and pass?
