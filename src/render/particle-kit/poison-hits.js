@@ -7,7 +7,6 @@ import { between, burst, color, constant, POISON_MIST } from './values.js';
 const SPLASHES = {
   venom: { drops: 48, speed: [2.5, 6], mist: 6, spores: 14, flare: 1 },
   contagion: { drops: 56, speed: [3, 7], mist: 10, spores: 28, flare: 1.3 },
-  swarm: { drops: 14, speed: [1.5, 4], mist: 7, spores: 30, flare: 1 },
 };
 
 const USUAL_BURST_RADIUS = 3.5; // metres: what the smoke's counts and speeds below are for

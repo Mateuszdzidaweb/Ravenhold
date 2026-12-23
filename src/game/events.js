@@ -28,8 +28,6 @@ import { travelEvents } from './events/travel.js';
 import { turretEvents } from './events/turret.js';
 import { zoneEvents } from './events/zones.js';
 
-export { ELEMENT_COLORS } from './events/shared.js';
-
 const HANDLERS = {
   ...attackEvents,
   ...bountyEvents,

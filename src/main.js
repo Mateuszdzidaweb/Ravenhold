@@ -12,8 +12,7 @@ import { initFirstView } from './game/entry/first-view.js';
 import { createEscMenu } from './ui/esc-menu.js';
 import { createKeySettings } from './ui/key-settings.js';
 import { log, chatUI } from './ui/chat.js';
-import { initEvents, ELEMENT_COLORS } from './game/events.js';
-import { initSkillFx, playSkill } from './game/skill-fx.js';
+import { initEvents } from './game/events.js';
 import { initMasteryFx } from './game/mastery-fx.js';
 import { initCombatFeel } from './game/combat-feel.js';
 import { initLoot, lootViews } from './game/loot.js';
@@ -108,9 +107,6 @@ const game = {
   },
   get DARKHUD() {
     return DARKHUD;
-  },
-  get ELEMENT_COLORS() {
-    return ELEMENT_COLORS;
   },
   get FAN() {
     return FAN;
@@ -208,9 +204,6 @@ const game = {
   get npcName() {
     return npcName;
   },
-  get playSkill() {
-    return playSkill;
-  },
   get post() {
     return getPost();
   },
@@ -259,7 +252,6 @@ const game = {
 };
 
 initEvents(game);
-initSkillFx(game);
 initMasteryFx(game);
 initLoot(game);
 initChests(game);

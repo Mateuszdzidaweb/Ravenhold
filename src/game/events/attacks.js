@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { THEME } from '../../theme.js';
 import { masteryFx } from '../mastery-fx.js';
+import { playSkill } from '../skill-fx.js';
 import { ELEMENT_COLORS, game, isHere, shakeAtLeast } from './shared.js';
 
 const SWIPE_CONTACT = 0.23; // seconds from the start of a boss's swing until it hits, when the server doesn't say
@@ -86,7 +87,7 @@ function muzzleOf(entity) {
 }
 
 function skill(event, entity, isMine) {
-  game.playSkill(event, entity);
+  playSkill(event, entity, isMine);
   game.skillSound(event, entity);
   const isMastered = event.mt;
   if (isMastered) masteryFx(event, entity);

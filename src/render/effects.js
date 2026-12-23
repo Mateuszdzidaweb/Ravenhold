@@ -33,7 +33,6 @@ import {
 import { burstStatus } from './effects/status-bursts.js';
 import { drawStatuses } from './effects/status-ticks.js';
 import { addStreak, lobEmber } from './effects/streaks.js';
-import { burstIntoFlies } from './effects/swarm-burst.js';
 import { addSwingArc } from './effects/swing-arc.js';
 import { updateTransients } from './effects/transients.js';
 import { crackGround } from './effects/warrior/cracked-ground.js';
@@ -229,10 +228,6 @@ export class Effects {
 
   levelUp(place) {
     celebrateLevel(this, place);
-  }
-
-  swarmBurst(place) {
-    burstIntoFlies(this, place);
   }
 
   slash(place, rotation, radius = 2.6, color = 0xffd8a0) {
