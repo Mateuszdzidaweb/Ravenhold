@@ -6,7 +6,7 @@ The user (14 Dec 2026): "channels of 32 players… friends and party groups shou
 - **Who:** up to 4 players (`PARTY.max`, `shared/sim/party.js`). Parties live in the server across the channels (`server/parties.js`, its parts in `server/parties/`), not in any one world. They aren't saved: a party ends when its members log off.
 - **Inviting:**
   - From the Social window (G): its **Party** tab lists the players near you with an Invite button, or takes a character's name (they can be in any channel).
-  - The invited player gets an "X invites you to their party" box with Accept and Decline. It lapses after 30 s.
+  - The invited player gets an "X invites you to their party" box with Accept and Decline. It lapses after 30 s, or when the sender leaves the party, is removed or joins another (`npm run check:parties`).
   - Only the leader invites. A player already in a party can't be invited.
 - **The leader** (crown) can remove a member or hand over the lead. When the leader leaves, the next member leads. A party down to one breaks up.
 - **Always one channel:**

@@ -19,7 +19,7 @@ export function createParties({ channels, moveToChannel, canMove }) {
     invite: invitations.invite,
     accept: invitations.accept,
     decline: invitations.decline,
-    leave: asMember(roster.leave),
+    leave: asMember(leave),
     kick: asLeader(kick),
     lead: asLeader(giveLead),
   };
@@ -43,7 +43,13 @@ export function createParties({ channels, moveToChannel, canMove }) {
     });
   }
 
+  function leave(party, ws) {
+    invitations.withdrawFrom(ws);
+    roster.leave(party, ws);
+  }
+
   function kick(party, member) {
+    if (member.ws) invitations.withdrawFrom(member.ws);
     sendNote(member.ws, 'You were removed from the party');
     roster.drop(party, member, `${member.name} was removed from the party`);
   }

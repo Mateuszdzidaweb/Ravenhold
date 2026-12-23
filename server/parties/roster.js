@@ -178,7 +178,6 @@ export function createRoster({ channels, moveToChannel, canMove }) {
   return {
     partyWith,
     partyOfPlayer: playerId => byPlayer.get(playerId) || null,
-    has: party => parties.has(party),
     listOnline,
     create,
     add,

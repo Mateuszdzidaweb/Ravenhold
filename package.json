@@ -18,6 +18,7 @@
     "check": "node tools/check-all.mjs",
     "check:market": "node tools/check-market.mjs",
     "check:accounts": "node tools/check-accounts.mjs",
+    "check:parties": "node tools/check-parties.mjs",
     "check:skills": "node tools/check-skills.mjs",
     "check:gems": "node tools/check-gems.mjs",
     "check:loot": "node tools/check-loot.mjs",

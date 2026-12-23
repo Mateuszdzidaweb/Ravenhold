@@ -1,5 +1,5 @@
 // Asking someone into a party: by their id (from the Social window) or by name. One invitation at a time for each
-// player, and it lapses.
+// player. It lapses, and it goes with the one who sent it: when they leave their party or join another, it's withdrawn.
 import { PARTY } from '../../shared/sim/party.js';
 import { getPlayer, listConnections, sendTo } from '../players/people.js';
 import { sendNote } from './roster.js';
@@ -9,7 +9,7 @@ const LIFETIME_S = 30;
 const isLapsed = ({ at }) => Date.now() - at > LIFETIME_S * 1000;
 
 export function createInvitations({ channels, roster }) {
-  const invitations = new Map(); // invited player's id -> { from: ws, at, party (null: a new one) }
+  const invitations = new Map(); // invited player's id -> { from: ws, at }
 
   function invite(ws, { id, name }) {
     const target = findTarget({ id, name });
@@ -20,7 +20,7 @@ export function createInvitations({ channels, roster }) {
       sendNote(ws, refusal);
       return;
     }
-    invitations.set(target.playerId, { from: ws, at: Date.now(), party });
+    invitations.set(target.playerId, { from: ws, at: Date.now() });
     sendTo(target, { t: 'pinvite', from: getPlayer(ws).name, id: ws.playerId, s: LIFETIME_S });
     sendNote(ws, `You invited ${getPlayer(target).name}`);
   }
@@ -66,14 +66,22 @@ export function createInvitations({ channels, roster }) {
       sendNote(ws, 'Leave your party first');
       return;
     }
-    const party = roster.has(invitation.party) ? invitation.party : roster.partyWith(invitation.from);
+    const party = roster.partyWith(invitation.from);
     if (party && party.members.length >= PARTY.max) {
       sendNote(ws, 'That party is full');
       return;
     }
+    withdrawFrom(ws);
     roster.add(party || roster.create(invitation.from), ws);
     if (ws.pendingCh) {
       sendNote(ws, `You'll join your party in channel ${ws.pendingCh} once you're out of the dungeon or the fight`);
+    }
+  }
+
+  // The invitations this player sent.
+  function withdrawFrom(ws) {
+    for (const [playerId, { from }] of invitations) {
+      if (from === ws) invitations.delete(playerId);
     }
   }
 
@@ -81,6 +89,7 @@ export function createInvitations({ channels, roster }) {
     invite,
     accept,
     decline,
+    withdrawFrom,
     forget: ws => invitations.delete(ws.playerId),
     dropLapsed() {
       for (const [playerId, invitation] of invitations) {
