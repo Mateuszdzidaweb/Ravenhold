@@ -1,6 +1,6 @@
 // The skill tree: choosing its paths, spending skill points, and taking it all back. Past the ranks points can buy,
-// skills grow with books (readBook, items.js). Part of the Sim (shared/sim.js copies these methods onto it, so `this`
-// is the Sim).
+// skills grow with books (readBook, items/books.js). Part of the Sim (shared/sim.js copies these methods onto it, so
+// `this` is the Sim).
 import {
   ACTIVE,
   PATHS,

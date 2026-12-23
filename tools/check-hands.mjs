@@ -1,5 +1,5 @@
 // npm run check:hands — a two-handed weapon and a shield are never worn together: putting one on sends the other to
-// the bag (shared/sim/items.js, makeRoomInHands).
+// the bag (shared/sim/items/moving.js, makeRoomInHands).
 import { genItem, isTwoHanded } from '../shared/items.js';
 import { Sim } from '../shared/sim.js';
 

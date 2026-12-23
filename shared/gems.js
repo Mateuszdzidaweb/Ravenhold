@@ -1357,7 +1357,7 @@ export function gemDrops(kind, ilvl, cls = null) {
 }
 
 // A dev server's test stock: on a RAVENHOLD_DEV=1 server Mira the Herbalist also sells both sockets and every gem in
-// every grade, DEV_PRICE gold each, listed after her six bottles (shared/sim/items.js buy; the client lists them when
+// every grade, DEV_PRICE gold each, listed after her six bottles (shared/sim/items/shop.js; the client lists them when
 // the welcome message says dev). buyPrice (shared/items.js) is DEV_PRICE for gems and sockets: no real shop sells them.
 export const DEV_PRICE = 10;
 // The gem trader: Idony the Lapidary, by the stall east of the well (shared/world.js VENDORS, kind 'gems'). tradeGems:

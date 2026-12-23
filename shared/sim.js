@@ -44,6 +44,10 @@ import { GuardiansPart } from './sim/dungeons/guardians.js';
 import { ProgressPart } from './sim/dungeons/progress.js';
 import { EnemySkillsPart } from './sim/enemy-skills.js';
 import { ItemsPart } from './sim/items.js';
+import { BooksPart } from './sim/items/books.js';
+import { GemSocketsPart } from './sim/items/gem-sockets.js';
+import { GroundLootPart } from './sim/items/ground-loot.js';
+import { PotionsPart } from './sim/items/potions.js';
 import { KnockBackPart } from './sim/knock-back.js';
 import { LooksPart } from './sim/looks.js';
 import { tickMissiles } from './sim/missiles.js';
@@ -201,6 +205,7 @@ const PARTS = [
   AttacksPart,
   BagPart,
   BlastsPart,
+  BooksPart,
   BossLootPart,
   BountyPart,
   BuffsPart,
@@ -214,6 +219,8 @@ const PARTS = [
   EnemySkillsPart,
   FirePart,
   GatesPart,
+  GemSocketsPart,
+  GroundLootPart,
   GroundPulsesPart,
   GroundSkillsPart,
   GuardiansPart,
@@ -232,6 +239,7 @@ const PARTS = [
   PlayerTickPart,
   PlayersPart,
   PortalsPart,
+  PotionsPart,
   ProgressPart,
   QuestsPart,
   RiftStonesPart,
