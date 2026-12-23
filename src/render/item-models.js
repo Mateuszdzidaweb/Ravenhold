@@ -78,6 +78,7 @@ function load(id) {
       .loadAsync(url)
       .then(g => {
         const root = g.scene;
+        root.userData.modelId = id; // its copies keep it
         root.traverse(part => {
           if (!part.isMesh) return;
           part.castShadow = true;

@@ -11,6 +11,7 @@
 // Cost: own copies of the bow's materials (shared shader programs), a gem and two ribbons (shared shapes), a few lines
 // of shader. Nothing per frame on the CPU but one shared time uniform.
 import * as THREE from 'three';
+import { THEME } from '../theme.js';
 
 // seconds; set each frame by any archer (meshy-hero.js) or the loot (loot.js)
 export const BOW_T = { value: 0 };
@@ -82,7 +83,24 @@ function bowMat(src, L, U) {
   return material;
 }
 
-// a gem set in the grip, and ribbons tied below the limb tips (shared shapes; the ribbons sway in their shader)
+// Where the gem is set, in metres, measured on each model so that half of it stands out of the wood: on a bow's back
+// just above his hand, on top of a crossbow's stock. A model that isn't listed gets no gem.
+const GEM_PLACES = {
+  bow_m0: [-0.008, 0.1, 0],
+  bow_m1: [-0.03, 0.1, 0],
+  bow_m2: [-0.044, 0.1, 0],
+  bow_m3: [-0.017, 0.1, 0],
+  bow_m4: [-0.027, 0.1, 0],
+  runebound_bow: [-0.039, 0.1, 0],
+  raven_bow: [-0.024, 0.1, 0],
+  blackstorm_bow: [-0.004, 0.08, 0],
+  shadowbow_bow: [-0.027, 0.09, 0],
+  crossbow_v0: [-0.02, 0.1, 0.02],
+  crossbow_v1: [0.007, 0.1, 0.02],
+  crossbow_v2: [0, 0.1, 0.03],
+};
+
+// shared shapes; the ribbons, tied below the limb tips, sway in their shader
 const GEM = new THREE.OctahedronGeometry(1, 0);
 const RIBBON = new THREE.PlaneGeometry(0.022, 0.24, 1, 6).translate(0, -0.12, 0);
 
@@ -105,6 +123,25 @@ function ribbonMat(col, U) {
   };
   material.customProgramCacheKey = () => 'bowribbon';
   return material;
+}
+
+// `root`: the item model (item-models.js).
+function addGem(root, colour, isLegendary) {
+  const place = GEM_PLACES[root.userData.modelId];
+  if (!place || THEME.id !== 'dark') return;
+  const material = new THREE.MeshStandardMaterial({
+    color: colour,
+    emissive: colour,
+    emissiveIntensity: isLegendary ? 2.2 : 1.2,
+    roughness: 0.15,
+    metalness: 0.2,
+    flatShading: true,
+  });
+  const gem = new THREE.Mesh(GEM, material);
+  gem.scale.setScalar(isLegendary ? 0.03 : 0.022);
+  gem.position.fromArray(place);
+  gem.userData.shared = true;
+  root.add(gem);
 }
 
 // dress a bow or crossbow model (already in its holder group) for its rarity (0-3) and Legendary or set id. Returns
@@ -134,20 +171,8 @@ export function dressBow(model, rarity, wl, opts = {}) {
     }
   });
   if (rarity >= 2) {
-    const gemM = new THREE.MeshStandardMaterial({
-      color: th.col,
-      emissive: th.col,
-      emissiveIntensity: rarity >= 3 ? 2.2 : 1.2,
-      roughness: 0.15,
-      metalness: 0.2,
-      flatShading: true,
-    });
-    // above the hand on the bow's back; on top of a crossbow's stock gem.userData.shared = true; root.add(gem);
     const root = opts.root || model;
-    const gem = new THREE.Mesh(GEM, gemM);
-    gem.scale.setScalar(rarity >= 3 ? 0.03 : 0.022);
-    if (opts.crossbow) gem.position.set(0, 0.1, 0.09);
-    else gem.position.set(-0.045, 0.1, 0);
+    addGem(root, th.col, rarity >= 3);
     const top = root.getObjectByName('nock_top');
     const bot = root.getObjectByName('nock_bot');
     if (top && bot && !opts.noRibbons) {
