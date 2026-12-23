@@ -36,7 +36,8 @@ function removeSoon(id, view) {
   setTimeout(() => {
     game.scene.remove(view.g);
     view.dispose();
-    chestViews.delete(id);
+    // after a channel change the id may be another chest's
+    if (chestViews.get(id) === view) chestViews.delete(id);
   }, REMOVAL_DELAY);
 }
 

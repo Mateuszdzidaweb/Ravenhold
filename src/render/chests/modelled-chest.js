@@ -5,6 +5,7 @@ import { MODELS } from '../models.js';
 import { createGlow, createGlowShape } from './glow.js';
 
 const insides = {}; // by kind, measured once: { width, depth, glowShape }
+const openMaterials = new Map(); // a box's material -> its copy that shows from within, shared by every chest
 
 // Null until the model has loaded.
 export function createModelledChest(kind) {
@@ -34,10 +35,15 @@ export function createModelledChest(kind) {
 // Its walls are seen from within once it is open.
 function showInside(box) {
   box.traverse(part => {
-    if (!part.isMesh) return;
-    part.material = part.material.clone();
-    part.material.side = THREE.DoubleSide;
+    if (part.isMesh) part.material = getOpenMaterial(part.material);
   });
+}
+
+function getOpenMaterial(material) {
+  if (!openMaterials.has(material)) {
+    openMaterials.set(material, Object.assign(material.clone(), { side: THREE.DoubleSide }));
+  }
+  return openMaterials.get(material);
 }
 
 // Moves the lid to a group of its own at the hinge, in metres, so that it opens as the built chest's does.
