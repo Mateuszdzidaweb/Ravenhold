@@ -1,7 +1,7 @@
 # Leaf litter under the wild trees in Dark fantasy (Poly Haven textures, leaf litter): Poly Haven's
 # "Forest Leaves 02" (CC0, a 3 m square of fallen leaves, twigs and moss), its 1K colour and normal maps written as WEBP
 # for the
-# ground shader (T.litterP in src/render/textures.js, the litter mask in src/render/world.js):
+# ground shader (T.litterP in src/render/textures/scans.js, the litter mask in src/render/world.js):
 # public/img/nature/litter_c.webp: brought down to the meadow scan's brightness (the scan is near twice as bright) and a
 # little
 #     less saturated, so it sits in the same light as the grass round it;

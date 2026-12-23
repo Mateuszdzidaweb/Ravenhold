@@ -101,6 +101,10 @@ export function createView3D({ el: element, S, onPick, onMove, hue, status }) {
         pm.dispose();
       }
       await loadModels(id => say('Loading ' + id + '…'));
+      // it draws only when something changes, and the pictures can arrive after the map is built
+      THREE.DefaultLoadingManager.onLoad = () => {
+        need = true;
+      };
       T = makeTextures(THEME.tex);
       new ResizeObserver(() => {
         need = true;

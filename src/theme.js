@@ -96,7 +96,7 @@ export const THEMES = {
     grade: { sat: 0.8, contrast: 1.12, vignette: 0.55, warm: 1.06, teal: 0.08 },
     ao: 1.0,
     bloom: [0.55, 0.5, 0.9],
-    tex: { grim: true, photoCobble: true, photoNature: true },
+    tex: { grim: true, hasScans: true },
     normalMaps: true,
     world: {
       grass: 0.85,

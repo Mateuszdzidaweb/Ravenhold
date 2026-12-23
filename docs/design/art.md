@@ -65,7 +65,7 @@ Characters and props are a further **45% desaturated** (`desat: 0.45`) so the he
 | Life / mana | `#9a0606` red, `#12389a` blue |
 
 ### 2.5 Surfaces and textures
-Textures are painted by code at load time (`src/render/textures.js`, dark mode `grim: true`), except Dark fantasy's photo-scanned cobblestones. Every surface gets a **normal map** made from its height data, so hard light picks out relief.
+Textures are painted by code at load time (`src/render/textures/painted/`, dark mode `grim: true`), except Dark fantasy's photo scans (`src/render/textures/scans.js`). Every surface gets a **normal map** made from its height data, so hard light picks out relief.
 
 - **Cobblestones (the signature surface):** since 18 Nov 2026 Dark fantasy uses a **photo scan**, Poly Haven's *Cobblestone Floor 08* by Rob Tuytel (CC0), chosen with the user to match their concept: rounded, irregular stones with dark grit joints. Its colour is darkened and warmed towards the concept's brown-grey street (`cobble_c.webp`); the normal map (`cobble_n.webp`, already in our shader's convention) and height (`cobble_h.webp`, which also breaks up the street edges) are as scanned. 1024 px webp in `public/img/ground/`, 690 KB together; the 2 K originals aren't kept in the repo. The scan is 2 m square, drawn at 3.8 m a tile so the stones match the concept's size. Loading is faster than painting the old texture. High fantasy keeps its painted cobbles.
 - **Plaster:** stained, with drip marks; patches have fallen away to show the stone underneath.

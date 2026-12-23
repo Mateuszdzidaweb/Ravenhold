@@ -16,7 +16,7 @@ for key, (scan, *_, rot) in SPEC.items():
     img, n = toned(D, key, 2048)
     img.save(f'{OUT}/{key}_c_2k.webp', 'WEBP', quality=84, method=6)
     n.save(f'{OUT}/{key}_n_2k.webp', 'WEBP', quality=88, method=6)
-    # the town walls, towers and other code-built stonework use the same scan on every preset (src/render/textures.js)
+    # the town walls, towers and other code-built stonework use the same scan on every preset (src/render/textures/scans.js)
     if key == 'stone':
         img.resize((1024, 1024), Image.LANCZOS).save(f'{OUT}/stone_c.webp', 'WEBP', quality=86, method=6)
         n.resize((1024, 1024), Image.LANCZOS).save(f'{OUT}/stone_n.webp', 'WEBP', quality=88, method=6)

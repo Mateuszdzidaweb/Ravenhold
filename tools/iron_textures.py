@@ -2,7 +2,7 @@
 # square) is white-painted sheet metal spotted with rust. Its rust is kept and its paint becomes dark iron, for the
 # code-built iron
 # (M.iron in src/render/world.js: bollards, lamp posts, lanterns, braziers, barrel hoops, signs; T.iron in
-# src/render/textures.js):
+# src/render/textures/scans.js):
 # public/img/iron/iron_c.webp: the rust (picked out by its orange: red well over blue) a warm orange, the rest a dark
 # grey that
 # keeps the paint's own light and shade; the material's grey tint (0x8a847c) brings the iron to the old drawn iron's

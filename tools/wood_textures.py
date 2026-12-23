@@ -1,7 +1,7 @@
 # Wood in Dark fantasy (Poly Haven textures, wood everywhere): Poly Haven's "Weathered Planks" (CC0, 2 m
 # square), its 1K colour, normal and AO/roughness maps written as WEBP for the code-built wood (fences, the pier,
 # stalls, racks,
-# timber framing; M.wood / woodDark / timber in src/render/world.js, T.wood in src/render/textures.js):
+# timber framing; M.wood / woodDark / timber in src/render/world.js, T.wood in src/render/textures/scans.js):
 # public/img/wood/planks_c.webp (brightened x1.5 so the materials' brown tints, set for the drawn wood, give the same
 # brightness),
 # planks_n.webp, planks_arm.webp (R ambient occlusion, G roughness, B 0: not metal). The planks run up the image; the

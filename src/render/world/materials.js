@@ -1,5 +1,5 @@
 // The materials the town, the rooms and the props share. Dark fantasy's come from scans; the other themes' textures are
-// painted in code (src/render/textures.js).
+// painted in code (src/render/textures/painted/).
 import * as THREE from 'three';
 import { THEME } from '../../theme.js';
 import { projectFromThreeSides } from './stones.js';
