@@ -1,0 +1,110 @@
+/* The frame every window has: its place on the screen, its title bar, close button and tabs. */
+
+.gui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  font-family: "Alegreya Sans", system-ui, sans-serif;
+}
+.gwin {
+  position: absolute;
+  top: 60px;
+  display: none;
+  pointer-events: auto;
+  color: #e2dccd;
+  background: linear-gradient(#17140f, #0c0a08);
+  border: 1px solid #000;
+  box-shadow: inset 0 0 0 1px #3e3326, 0 0 0 1px #6a5434, 0 18px 50px #000d;
+}
+.gwin.open {
+  display: block;
+}
+.gwin.right {
+  right: 14px;
+  width: 420px;
+}
+.gwin.left {
+  left: 14px;
+  width: 404px;
+}
+.gwin.center {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -52%);
+  width: min(780px, 94 * var(--vw));
+}
+.gwh {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: linear-gradient(#2a241c, #141210);
+  border-bottom: 1px solid #3e3326;
+  font-family: "Cinzel", serif;
+  letter-spacing: 1px;
+  color: #e8d29a;
+}
+.gx {
+  background: none;
+  border: none;
+  color: #a89e8a;
+  font-size: 20px;
+  cursor: pointer;
+}
+.gx:hover {
+  color: #fff;
+}
+.gwb {
+  padding: 10px 12px 12px;
+}
+.gwin.moved {
+  right: auto !important;
+  transform: none !important;
+}
+.gwin.dragging {
+  opacity: 0.92;
+}
+.gwin.dragging * {
+  cursor: grabbing !important;
+}
+.gwh {
+  cursor: grab;
+  user-select: none;
+}
+.mi {
+  width: 1em;
+  height: 1em;
+  display: inline-block;
+  vertical-align: -0.15em;
+  flex: none;
+}
+.world-dark .gwin {
+  border-radius: 4px;
+}
+.world-dark .gwin .gwh {
+  background: linear-gradient(#211c15, #120f0c);
+  border-bottom: 1px solid #3a3022;
+}
+.vtabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.vtabs button {
+  flex: 1;
+  padding: 6px 0;
+  background: #14100c;
+  border: 1px solid #3e3326;
+  color: #b8a888;
+  font: 600 14px "Cinzel", serif;
+  cursor: pointer;
+}
+.vtabs button.sel {
+  background: #2a2016;
+  border-color: #a88a52;
+  color: #f0e2bc;
+}
+.side-open .cw-side {
+  display: block;
+}

@@ -1,0 +1,160 @@
+/* Messages over the game: notices, banners, death, the interact prompt and the whiteout. */
+
+#toast {
+  position: fixed;
+  left: 50%;
+  top: 18%;
+  transform: translateX(-50%);
+  font-family: var(--head);
+  font-size: 40px;
+  color: var(--gold2);
+  text-shadow: 0 0 20px #000, 0 2px 4px #000;
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+  text-align: center;
+}
+#death {
+  position: fixed;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at center, #3a000088, #000c);
+  font-family: var(--head);
+  font-size: 48px;
+  color: #d24a3a;
+  text-shadow: 0 2px 8px #000;
+  pointer-events: none;
+}
+#death small {
+  font-size: 20px;
+  color: var(--parch);
+}
+.theme-dark #toast {
+  font-family: "Cinzel";
+  color: #e8d29a;
+}
+.notice {
+  position: fixed;
+  left: 50%;
+  top: 30%;
+  transform: translateX(-50%);
+  color: #ff8a6a;
+  font-family: "Cinzel", serif;
+  font-size: 18px;
+  text-shadow: 0 2px 4px #000;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+/* the interact prompt over the bar: "F  Light the brazier" (Frostfang Glacier) */
+.interact-prompt {
+  position: fixed;
+  left: 50%;
+  bottom: 150px;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px 6px 8px;
+  background: rgba(10, 8, 6, 0.88);
+  border: 1px solid #5a4a32;
+  border-radius: 4px;
+  color: #f2dfae;
+  font: 600 15px "Cinzel", serif;
+  letter-spacing: 0.03em;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+  box-shadow: 0 4px 14px #000a;
+}
+.interact-prompt.on {
+  opacity: 1;
+}
+.interact-prompt b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid #c8a25a;
+  border-radius: 3px;
+  background: #1a1610;
+  color: #fff;
+  font: 700 13px "Cinzel", serif;
+}
+
+/* the whiteout (the Glacial Colossus): snow closing in round the hero for a few seconds */
+.whiteout {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(230, 238, 246, 0) 0,
+    rgba(230, 238, 246, 0) 10vmin,
+    rgba(222, 232, 242, 0.72) 22vmin,
+    rgba(236, 243, 250, 0.95) 42vmin
+  );
+}
+.whiteout.on {
+  opacity: 1;
+}
+
+/* the level-up banner: a big gold number between two ornamental lines, easing in */
+#toast .lvlup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  animation: lvlin 0.7s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+#toast .lvlup em {
+  font: 600 20px "Cinzel", serif;
+  font-style: normal;
+  letter-spacing: 0.45em;
+  text-transform: uppercase;
+  color: #d8b870;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#toast .lvlup em::before,
+#toast .lvlup em::after {
+  content: "";
+  width: 90px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #e8c070);
+}
+#toast .lvlup em::after {
+  transform: scaleX(-1);
+}
+#toast .lvlup b {
+  font: 700 78px/1 "Cinzel", serif;
+  color: #f6d27a;
+  text-shadow: 0 0 22px #ffaa3a99, 0 0 6px #ffd88a66, 0 3px 3px #000;
+}
+#toast .lvlup small {
+  font: 500 17px "Alegreya Sans", sans-serif;
+  color: #e8dcc0;
+  letter-spacing: 0.02em;
+}
+@keyframes lvlin {
+  from {
+    transform: scale(1.35);
+    opacity: 0;
+    filter: blur(3px);
+  }
+  60% {
+    opacity: 1;
+    filter: none;
+  }
+  to {
+    transform: scale(1);
+  }
+}

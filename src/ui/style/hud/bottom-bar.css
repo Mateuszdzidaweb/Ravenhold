@@ -1,0 +1,346 @@
+/* The bar at the bottom of the screen: its frame and how its parts are laid out. */
+
+#hud {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 112px;
+  pointer-events: none;
+}
+#hud .center {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+/* the experience bar; kept to #hud because the floating "+12 xp" numbers and the bounty board's chips are also .xp */
+#hud .xp {
+  position: relative;
+  width: 470px;
+  height: 10px;
+  overflow: hidden;
+}
+#hud .xp .fill {
+  height: 100%;
+  width: 0;
+  transition: width 0.3s;
+}
+#hud .xp span {
+  position: absolute;
+  inset: 0;
+  font-size: 10px;
+  line-height: 10px;
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 1px 1px #000;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+#hud .xp:hover span {
+  opacity: 1;
+}
+.theme-classic #hud {
+  height: 96px;
+  pointer-events: auto;
+  background: repeating-linear-gradient(90deg, #00000000 0 140px, #0000001a 140px 142px),
+    linear-gradient(180deg, #4a3220 0%, #2e1e12 18%, #24170d 60%, #1a1008 100%);
+  border-top: 3px solid #8a6a32;
+  box-shadow: inset 0 2px 0 #e8cf8a44, inset 0 -6px 12px #0008, 0 -4px 16px #000a;
+}
+.theme-classic #hud .xp {
+  background: #0c0804;
+  border: 1px solid #6a5028;
+  border-radius: 2px;
+}
+.theme-classic #hud .xp .fill {
+  background: linear-gradient(#f0c860, #a87a20);
+}
+
+/* dark iron with a gilt edge; the globes sit in cast-iron sockets */
+.theme-dark #hud .center {
+  bottom: 10px;
+  padding: 9px 18px 10px;
+  background: linear-gradient(#25211c, #121010 60%, #0a0908);
+  border: 1px solid #000;
+  box-shadow: inset 0 1px 0 #5a4a34, inset 0 0 0 2px #1a1612, inset 0 0 0 3px #3e3326, 0 0 0 1px #6a5434,
+    0 6px 24px #000c;
+  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%, 0 14px);
+}
+.theme-dark #hud .center::before,
+.theme-dark #hud .center::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  transform: translateY(-50%) rotate(45deg);
+  background: linear-gradient(135deg, #d9c08a, #6a5434);
+}
+.theme-dark #hud .center::before {
+  left: 3px;
+}
+.theme-dark #hud .center::after {
+  right: 3px;
+}
+.theme-dark #hud .xp {
+  width: 100%;
+  height: 6px;
+  background: #050404;
+  border: 1px solid #2e2820;
+}
+.theme-dark #hud .xp .fill {
+  background: linear-gradient(90deg, #6a4e1e, #e2b85a);
+  box-shadow: 0 0 8px #e2b85a88;
+}
+.world-fantasy #hud .xp .fill {
+  background: linear-gradient(90deg, #4a2a8a, #c9a8ff);
+  box-shadow: 0 0 8px #a888ff88;
+}
+.world-fantasy #hud .center::before,
+.world-fantasy #hud .center::after {
+  background: linear-gradient(135deg, #e8d29a, #7a5ab0);
+}
+#hud .slot .ic {
+  position: absolute;
+  inset: 4px;
+}
+#hud .slot .ic svg {
+  width: 100%;
+  height: 100%;
+}
+#hud .slot .qty {
+  position: absolute;
+  right: 3px;
+  top: 1px;
+  font-size: 11px;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+#hud .slot.empty .ic {
+  opacity: 0.2;
+}
+#hud .slot.nomana .ic {
+  filter: grayscale(1) brightness(0.5) sepia(1) hue-rotate(180deg);
+}
+#hud .slot.roll .key {
+  font-size: 9px;
+}
+#hud .slots .sep {
+  width: 10px;
+}
+.world-dark #hud,
+.world-dark .gmenu {
+  display: none !important;
+}
+.world-dark .hudbar,
+.world-dark .cw,
+.world-dark .skw,
+.world-dark #mapbox .mm-frame,
+.world-dark #quest {
+  background: linear-gradient(#1b1813f2, #0d0b09f4);
+  border: 1px solid #000;
+  box-shadow: inset 0 0 0 1px #3a3022, inset 0 1px 0 #6a5636, 0 0 0 1px var(--fr-line), 0 10px 40px #000c;
+}
+.hudbar {
+  position: fixed;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%) scale(var(--hs));
+  transform-origin: 50% 100%;
+  width: min(1540px, calc(97 * var(--vw) / var(--hs)));
+  height: 118px;
+  display: grid;
+  grid-template-columns: minmax(250px, 1fr) auto minmax(250px, 1fr);
+  align-items: end;
+  gap: 0 14px;
+  padding: 0 16px 10px;
+  pointer-events: auto;
+  border-radius: 6px 6px 4px 4px;
+}
+.hudbar::before,
+.hudbar::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translateY(-50%) rotate(45deg);
+  background: linear-gradient(135deg, var(--fr-gold2), #5a4422);
+  box-shadow: 0 0 0 1px #000;
+}
+.hudbar::before {
+  left: -7px;
+}
+.hudbar::after {
+  right: -7px;
+}
+.hb-menu {
+  display: flex;
+  align-self: center;
+  gap: 2px;
+  padding: 6px;
+  background: #0a0907;
+  border: 1px solid #2e2618;
+  box-shadow: inset 0 0 14px #000;
+  justify-self: start;
+}
+.hb-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding-top: 0;
+}
+.hudbar.low .hb-life {
+  animation: lowpulse 0.9s infinite alternate;
+}
+@keyframes lowpulse {
+  to {
+    box-shadow: inset 0 0 0 1px #4a3a26, 0 0 0 1px #ff3a2a, 0 0 18px #ff2a1a;
+  }
+}
+.hb-crest {
+  width: 56px;
+  height: 64px;
+  margin: 0 -8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fr-gold2);
+  font-size: 50px;
+  filter: drop-shadow(0 2px 3px #000) drop-shadow(0 0 6px #c8a25a66);
+}
+.hb-side {
+  align-self: center;
+  justify-self: end;
+  width: 100%;
+  max-width: 410px;
+  height: 78px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  background: #0a0907;
+  border: 1px solid #2e2618;
+  box-shadow: inset 0 0 14px #000;
+}
+.world-dark .hb-helpbtn {
+  font-size: 17px;
+}
+.hb-helpbtn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  font: 500 14px "Alegreya Sans";
+  color: #e8dcc0;
+  background: linear-gradient(#1a1712ee, #0c0a08ee);
+  border: 1px solid #4a3c28;
+  border-radius: 18px;
+  cursor: pointer;
+}
+.hb-helpbtn .mi {
+  font-size: 17px;
+  color: #c8a25a;
+}
+.hb-helpbtn:hover {
+  border-color: var(--fr-gold);
+}
+
+/* the town portal button, at the right end of the bottom bar (T) */
+.hb-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+.world-dark .hudbar {
+  width: max-content;
+  height: auto;
+  display: grid;
+  grid-template-columns: 350px auto 350px;
+  align-items: end;
+  gap: 42px;
+  padding: 0 0 12px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  transform: translateX(-50%) scale(min(var(--hs), var(--hbfit, 9)));
+  text-shadow: 0 2px 3px #000, 0 0 6px #000;
+  pointer-events: none;
+}
+.world-dark .hudbar::before {
+  inset: -44px -5% -24px;
+  width: auto;
+  height: auto;
+  z-index: -1;
+  transform: none;
+  box-shadow: none;
+  background: linear-gradient(transparent, #060609aa 42%, #050507cf);
+  mask-image: linear-gradient(to right, transparent, black 9% 91%, transparent);
+}
+.world-dark .hudbar::after,
+.world-dark .hb-crest,
+.world-dark .hb-slots .sep,
+.world-dark .hb-xp .t {
+  display: none;
+}
+.world-dark .hb-menu,
+.world-dark .hb-side {
+  position: relative;
+  width: auto;
+  height: auto;
+  align-self: end;
+  gap: 0;
+  padding: 0;
+  margin-bottom: 11px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  pointer-events: auto;
+}
+.world-dark .hb-menu {
+  padding-right: 22px;
+  border-right: 1px solid #a5835666;
+}
+.world-dark .hb-side {
+  padding-left: 12px;
+  border-left: 1px solid #a5835666;
+}
+.world-dark .hb-side .hbm {
+  width: 82px;
+}
+.world-dark .hb-main {
+  gap: 12px;
+  pointer-events: auto;
+}
+.world-dark .hb-info {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 54px);
+  width: 100%;
+  pointer-events: none;
+}
+.world-dark .hudbar.low .hb-life {
+  animation: lowpulse-dk 0.9s infinite alternate;
+}
+@keyframes lowpulse-dk {
+  from {
+    filter: none;
+  }
+  to {
+    filter: drop-shadow(0 0 7px #ff2a1a) brightness(1.15);
+  }
+}

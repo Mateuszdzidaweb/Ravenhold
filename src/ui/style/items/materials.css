@@ -1,0 +1,43 @@
+/* Iron Scrap and Golden Stones: in the gold line, and as the cost of a piece of work. */
+
+.goldline .mats {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 14px;
+  color: #c8beb0;
+}
+.goldline .mats b {
+  color: #e8e0d0;
+}
+.goldline .mats.g b {
+  color: #f2c84a;
+}
+.goldline .mats svg {
+  width: 18px;
+  height: 18px;
+}
+.fneed {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  margin: 8px 0 6px;
+  font: 600 15px "Alegreya Sans";
+  color: #e8dcc0;
+}
+.fneed span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.fneed svg {
+  width: 18px;
+  height: 18px;
+}
+.fneed small {
+  color: #8a7e68;
+  font-weight: 400;
+}
+.fneed .r {
+  color: #e05a4a;
+}

@@ -1,0 +1,201 @@
+/* The chat: the log, the typing line and the tabs (src/ui/chat.js). */
+
+#chatlog {
+  position: fixed;
+  left: 14px;
+  bottom: 190px;
+  width: 380px;
+  max-height: 180px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  font-size: 14px;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+#chatlog div {
+  padding: 1px 0;
+}
+#chatlog b {
+  color: var(--gold2);
+  font-weight: normal;
+}
+#chatlog .sys {
+  color: #b8c8e8;
+  font-style: italic;
+}
+#chatlog .quest {
+  color: #ffd27a;
+}
+#chatlog .loot b.gold,
+.theme-dark #chatlog .loot b.gold {
+  color: #f2c94c;
+  font-weight: 600;
+}
+
+/* a loot line is not a label on the ground (loot-labels.css), though it has the same class */
+#chatlog div.loot {
+  position: static;
+  transform: none;
+  padding: 1px 0;
+  font: inherit;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  white-space: normal;
+  cursor: default;
+  pointer-events: none;
+}
+#chatin {
+  position: fixed;
+  left: 14px;
+  bottom: 160px;
+  width: 380px;
+  display: none;
+  padding: 6px 10px;
+  background: #120c06e6;
+  border: 1px solid var(--gold);
+  color: var(--parch);
+  font: inherit;
+  outline: none;
+  border-radius: 3px;
+}
+.theme-dark #chatlog {
+  bottom: 200px;
+  font-size: 13.5px;
+}
+.theme-dark #chatlog b {
+  color: #9fdc7a;
+}
+.world-dark #chatlog {
+  bottom: calc(20px + 168px * var(--hs));
+}
+
+/* bright zones (Frostfang Glacier's snow): the text needs a dark backing to stay readable */
+body.zone-bright #chatlog > div {
+  background: rgba(8, 12, 18, 0.5);
+  padding: 1px 6px;
+  border-radius: 3px;
+  width: fit-content;
+}
+.world-dark #chatlog .chat b {
+  color: #9fdc7a;
+}
+.world-dark #chatlog .chat b.me {
+  color: #f2d27a;
+}
+.world-dark #chatlog .chat .where {
+  color: #8a8270;
+  font-size: 12px;
+  font-style: italic;
+}
+.world-dark #chatin {
+  bottom: calc(-16px + 168px * var(--hs));
+  width: 380px;
+  padding: 5px 10px;
+  font: 500 14px "Alegreya Sans", sans-serif;
+  background: #0c0a08f0;
+  border: 1px solid #8a6a3a;
+  border-radius: 3px;
+  box-shadow: 0 0 10px #000a;
+}
+#chatbar {
+  position: fixed;
+  left: 14px;
+  bottom: calc(-12px + 168px * var(--hs));
+  padding: 1px 9px 2px;
+  font: 500 12.5px "Alegreya Sans", sans-serif;
+  color: #a89c80;
+  background: #0c0a08b0;
+  border: 1px solid #3a3022;
+  border-radius: 3px;
+  cursor: pointer;
+  user-select: none;
+}
+#chatbar .k {
+  color: #e8cf8a;
+  border: 1px solid #5a4a32;
+  border-radius: 3px;
+  padding: 0 4px;
+  margin-right: 5px;
+  font-size: 11.5px;
+}
+#chatbar:hover {
+  color: #e8dcc0;
+  border-color: #7a6040;
+}
+body.chat-open #chatbar {
+  display: none;
+}
+#chattabs {
+  display: none;
+  position: fixed;
+  left: 14px;
+  bottom: calc(324px + 168px * var(--hs));
+  gap: 3px;
+}
+#chattabs button {
+  padding: 2px 12px;
+  font: 600 12.5px "Alegreya Sans", sans-serif;
+  color: #b8a888;
+  background: #0c0a08e0;
+  border: 1px solid #3a3022;
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+  cursor: pointer;
+}
+#chattabs button.sel {
+  color: #f0e2bc;
+  background: #2a2016;
+  border-color: #8a6a3a;
+}
+body.chat-open #chattabs {
+  display: flex;
+}
+.world-dark body.chat-open #chatlog {
+  display: block;
+  height: 300px;
+  max-height: 300px;
+  overflow-y: auto;
+  pointer-events: auto;
+  padding: 6px 9px;
+  background: linear-gradient(#0c0a08d0, #0c0a08ee);
+  border: 1px solid #3a3022;
+  border-radius: 0 3px 3px 3px;
+  scrollbar-width: thin;
+  scrollbar-color: #5a4a32 transparent;
+}
+body.chat-only #chatlog > div:not(.chat) {
+  display: none;
+}
+#chatlog .pchat b {
+  color: #7ac8ff;
+}
+#chatlog .party {
+  color: #9ad0ff;
+}
+
+/* private messages (server/whispers.js): pink in the log, "To Name:" in front of the chat line */
+#chatlog .whisper,
+.theme-dark #chatlog .whisper {
+  color: #f0a8e0;
+}
+#chatlog .whisper b.wh,
+.theme-dark #chatlog .whisper b.wh {
+  color: #e878d0;
+  font-weight: 600;
+}
+#chatto {
+  position: fixed;
+  left: 24px;
+  bottom: 166px;
+  display: none;
+  color: #e878d0;
+  font: 600 14px var(--font);
+  z-index: 61;
+  pointer-events: none;
+}
+body:not(.chat-open) #chatto {
+  display: none !important;
+}

@@ -1,0 +1,111 @@
+/* The menu on an item in the bag, and the gem pickers. */
+
+/* comparing on request (Dark fantasy). The click menu on a bag item, and what equipping it would change */
+.imenu {
+  position: fixed;
+  display: none;
+  z-index: 95;
+  min-width: 180px;
+  padding: 4px;
+  background: #0e0c0af5;
+  border: 1px solid #5a4a32;
+  box-shadow: 0 0 0 1px #000, 0 8px 24px #000c;
+}
+.imenu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  background: none;
+  border: none;
+  color: #e8dcc0;
+  font: 600 14px "Alegreya Sans", sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.imenu button .mi,
+.imenu button svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.imenu button .mi {
+  color: #c8a25a;
+}
+.imenu button:hover:not(:disabled) {
+  background: #2a2216;
+  color: #fff2d0;
+}
+.imenu button:disabled {
+  color: #6a604c;
+  cursor: default;
+}
+.imenu .imhead {
+  padding: 6px 10px 4px;
+  font: 700 13px "Cinzel", serif;
+  letter-spacing: 0.5px;
+}
+
+/* why an item can't be sold */
+.imenu .imnote {
+  padding: 0 10px 6px;
+  font: 13px "Alegreya Sans", sans-serif;
+  color: #d9c7a3;
+}
+
+/* the price in "Sell X for N gold?" */
+.imenu .imhead .imprice {
+  color: #ffd27a;
+}
+.imenu .ttier {
+  margin-right: 6px;
+}
+
+/* the bag item menu's Equip and Drop: Drop's arrow points down, and it turns red when it asks again */
+.imenu button.danger .mi {
+  transform: rotate(180deg);
+}
+.imenu button.danger:hover {
+  color: #ffb89a;
+}
+.imenu button.danger.ask {
+  color: #ffb89a;
+  background: #3a1408;
+}
+
+/* the gem pickers (a socket's, Idony's slots) read larger than the other item menus; a long list scrolls */
+.imenu.gems {
+  max-height: calc(100 * var(--vh) - 16px);
+  overflow-y: auto;
+}
+.imenu.gems .imhead {
+  padding: 8px 12px 6px;
+  font-size: 16px;
+}
+.imenu.gems button {
+  padding: 9px 12px;
+  gap: 12px;
+  font-size: 17px;
+}
+.imenu button.gp {
+  align-items: center;
+}
+.imenu button.gp img {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+.imenu button.gp span {
+  text-align: left;
+}
+.imenu button.gp small {
+  display: block;
+  margin-top: 2px;
+  color: #b4a488;
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1.35;
+  max-width: 400px;
+  white-space: normal;
+}

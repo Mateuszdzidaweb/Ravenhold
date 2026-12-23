@@ -1,0 +1,59 @@
+/* The creature or player under the pointer: name, level and life. */
+
+.target {
+  position: absolute;
+  right: 160px;
+  bottom: 30px;
+  font-size: 14px;
+  text-align: right;
+  color: #ffb4a0;
+  text-shadow: 0 1px 2px #000;
+}
+.hb-target .n {
+  font: 500 14px "Cinzel";
+  color: #f0a090;
+}
+.hb-target small {
+  color: #9a8f7a;
+  font-family: "Alegreya Sans";
+}
+.hb-thp {
+  position: relative;
+  height: 12px;
+  margin-top: 3px;
+  background: #050303;
+  border: 1px solid #3a2a22;
+}
+.hb-thp div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(#c8302a, #6a0c08);
+}
+.hb-thp span {
+  position: absolute;
+  inset: 0;
+  font: 600 10px/12px "Alegreya Sans";
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 1px 1px #000;
+}
+.world-dark .hb-target:not(:empty) {
+  padding: 6px 10px 8px;
+  border: 8px solid transparent;
+  border-image: url(/img/hud/plate.webp) 14 fill / 8px stretch;
+  box-shadow: 0 4px 12px #000a;
+}
+
+/* the target's level against yours (fixed zone levels): far below, a few above, far above */
+.hb-target small.lv-low {
+  color: #6f6a60;
+}
+.hb-target small.lv-hard {
+  color: #e0a040;
+}
+.hb-target small.lv-skull {
+  color: #ff5040;
+  font-weight: 600;
+}

@@ -1,0 +1,102 @@
+/* Skill gems and their sockets (shared/gems.js): in the bag, and the row under a skill. */
+
+.it.gem {
+  background: radial-gradient(color-mix(in srgb, var(--sc) 28%, #141016), #0c0a0e);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sc) 55%, transparent),
+    0 0 8px color-mix(in srgb, var(--sc) 30%, transparent);
+}
+.it .grade {
+  position: absolute;
+  left: 3px;
+  top: 1px;
+  font: 700 10px "Cinzel", serif;
+  font-style: normal;
+  color: #fff;
+  text-shadow: 0 1px 2px #000, 0 0 4px var(--sc);
+}
+.gs-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+.gs-lbl {
+  font: 600 11px "Cinzel", serif;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #c8a25a;
+}
+.gs-slot {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid #4a4038;
+  background: radial-gradient(#1c1612, #0b0908);
+  display: grid;
+  place-items: center;
+  position: relative;
+  cursor: pointer;
+  color: #7a6a58;
+  font: 700 18px/1 serif;
+}
+.gs-slot.locked {
+  opacity: 0.55;
+  cursor: default;
+}
+.gs-slot.locked.can {
+  opacity: 1;
+  cursor: pointer;
+  border-color: #c8a25a;
+  box-shadow: 0 0 8px #c8a25a66;
+}
+.gs-slot.empty {
+  border-style: dashed;
+  border-color: #8a7a60;
+}
+.gs-slot.empty:hover {
+  border-color: #e8cf8a;
+  color: #e8cf8a;
+}
+.gs-slot.full {
+  border-color: var(--gc);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--gc) 60%, transparent),
+    inset 0 0 6px color-mix(in srgb, var(--gc) 40%, transparent);
+}
+
+/* a set-aside gem (shared/gems.js GEM_FAMS_LIVE) */
+.gs-slot.full.off {
+  border-color: #5a5048;
+  box-shadow: none;
+  opacity: 0.5;
+}
+.gs-slot img {
+  width: 26px;
+  height: 26px;
+}
+.gs-slot i {
+  position: absolute;
+  right: -4px;
+  bottom: -5px;
+  font: 700 9px "Cinzel", serif;
+  font-style: normal;
+  color: #fff;
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
+}
+.gs-slot .mi,
+.gs-slot svg {
+  width: 14px;
+  height: 14px;
+}
+.sk-card .gs-row {
+  margin: 4px 0 0;
+}
+.sk-card .gs-slot {
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
+}
+.sk-card .gs-slot img {
+  width: 20px;
+  height: 20px;
+}

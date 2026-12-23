@@ -1,0 +1,252 @@
+/* The tooltip, for items, skills and everything else. */
+
+.tip {
+  position: fixed;
+  display: none;
+  z-index: 90;
+  pointer-events: none;
+  width: max-content;
+  min-width: 210px;
+  max-width: 300px;
+  padding: 8px 12px;
+  background: #0b0a09f2;
+  border: 1px solid #5a4a34;
+  box-shadow: 0 0 0 1px #000, 0 10px 30px #000c;
+  color: #ddd6c8;
+  font-family: "Alegreya Sans", sans-serif;
+  font-size: 13.5px;
+  text-align: center;
+}
+.tip .tn {
+  font-family: "Cinzel", serif;
+  font-size: 15.5px;
+}
+.tip .tr {
+  color: #8a8270;
+  font-size: 12px;
+}
+.tip .tq {
+  color: #c8bfa8;
+  font-size: 12.5px;
+}
+.tip .tq.bad {
+  color: #e04a3a;
+}
+.tip .tsep {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #5a4a34, transparent);
+  margin: 6px 0;
+}
+.tip .tb {
+  color: #e8e2d4;
+}
+.tip .ta {
+  color: #8ab8ff;
+}
+.tip .tprice {
+  color: #f2d24a;
+}
+.tip .thint {
+  color: #7a7262;
+  font-size: 11.5px;
+  margin-top: 4px;
+}
+.tip .teq {
+  color: #8a8270;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 2px;
+}
+
+/* skill tooltip: what the next rank changes */
+.tip .tnext {
+  color: #c8bfa8;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.tip .tnext span {
+  display: block;
+  color: #e8cf8f;
+  font-family: "Cinzel", serif;
+  font-size: 12px;
+}
+.tip .tnext b {
+  color: #9fe39f;
+  font-weight: 600;
+}
+
+/* item tooltips: Legendary effects, set lists */
+#tip .tleg,
+.tip .tleg {
+  color: #ff9a5a;
+  font-style: italic;
+  margin-top: 4px;
+  line-height: 1.3;
+}
+.tset {
+  font-weight: 700;
+  margin-top: 2px;
+}
+.tsp {
+  color: #6b6658;
+  padding-left: 8px;
+}
+.tsp.on {
+  color: #b8e6b0;
+}
+.tsb {
+  color: #6b6658;
+}
+.tsb.on {
+  color: #8fe08a;
+}
+.tqual {
+  font: 700 12px "Alegreya Sans", sans-serif;
+  margin-top: 3px;
+}
+.tqual small {
+  font-weight: 600;
+  margin-left: 4px;
+}
+.tqual small.up {
+  color: #7ee07a;
+}
+.tqual small.down {
+  color: #e0705a;
+}
+.tmax {
+  color: #7a7466;
+  font-size: 0.88em;
+}
+.tmax.top {
+  color: #ffd34a;
+}
+.tip {
+  font-size: 15px !important;
+  max-width: 340px !important;
+}
+.tip .tn {
+  font-size: 17px !important;
+}
+.tip .tr,
+.tip .tq {
+  font-size: 13.5px !important;
+}
+.tip .tqual {
+  font-size: 14px !important;
+}
+.tmax.top {
+  color: #7ee07a !important;
+}
+.tip .ta.neg {
+  color: #e0705a;
+}
+.tip .tcmp {
+  color: #e8c890;
+  font: 600 12.5px "Cinzel", serif;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+.tip .tdiff {
+  color: #a89e88;
+}
+.tip .tdiff.up {
+  color: #7ee07a;
+}
+.tip .tdiff.down {
+  color: #e0705a;
+}
+.tip.pinned {
+  border-color: #8a6a3a;
+}
+
+/* affix tiers: a small tag before each affix line, T1 (top fifth of its range) to T5 */
+.ttier {
+  display: inline-block;
+  min-width: 20px;
+  margin-right: 5px;
+  padding: 0 3px;
+  font: 700 10px/14px "Alegreya Sans", sans-serif;
+  font-style: normal;
+  text-align: center;
+  color: var(--tc);
+  border: 1px solid color-mix(in srgb, var(--tc) 55%, transparent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--tc) 12%, #000);
+  vertical-align: 1px;
+}
+.tip .cur-tip {
+  max-width: 260px;
+  color: #c8bca0;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.tip .tgem {
+  font-size: 12px;
+  color: #d8ccb0;
+  line-height: 1.35;
+}
+
+/* skill tooltips read larger than those of items; !important, as the sizes above have it */
+.tip:has(> .tskill) {
+  max-width: 400px !important;
+}
+.tip .tskill {
+  font-size: 16.5px;
+  line-height: 1.4;
+}
+.tip .tskill .tn {
+  font-size: 19px !important;
+}
+.tip .tskill .tr {
+  font-size: 15.5px !important;
+}
+.tip .tskill .tgem {
+  font-size: 15px;
+}
+.tip .tskill .tnext {
+  font-size: 15px;
+}
+.tip .tskill .tnext span {
+  font-size: 14px;
+}
+.world-dark .tip {
+  font-size: 17px !important;
+  max-width: 380px !important;
+}
+.world-dark .tip .tn {
+  font-size: 19px !important;
+}
+.world-dark .tip :is(.tr, .tq, .tqual) {
+  font-size: 15px !important;
+}
+.world-dark .tip :is(.thint, .cur-tip, .tgem, .tnext) {
+  font-size: 15px;
+}
+.world-dark .tip .tskill {
+  font-size: 18px;
+}
+.tip .tn .rk-badge {
+  position: static;
+  transform: none;
+  margin-left: 8px;
+  vertical-align: 2px;
+}
+.tvid {
+  aspect-ratio: 16 / 9;
+  margin: 0 0 8px;
+  background: #050403;
+  border: 1px solid #5a4a34;
+  overflow: hidden;
+}
+.tvid video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tip:has(> .tskill > .tvid) {
+  width: 400px;
+}

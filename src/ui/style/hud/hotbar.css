@@ -1,0 +1,241 @@
+/* The skill and potion buttons of the bottom bar, and the effects running over them. */
+
+.slots {
+  display: flex;
+  gap: 6px;
+}
+.slot {
+  position: relative;
+  width: 52px;
+  height: 52px;
+}
+.slot svg {
+  position: absolute;
+  inset: 5px;
+  width: 38px;
+  height: 38px;
+}
+.slot .key {
+  position: absolute;
+  font-size: 11px;
+  color: var(--gold2);
+  text-shadow: 0 1px 1px #000;
+}
+.slot .cd {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+.slot.flash {
+  box-shadow: 0 0 14px #ffd27a !important;
+}
+.slot.nomana {
+  box-shadow: 0 0 14px #3a7aff !important;
+}
+
+/* too little stamina to roll */
+.slot.winded .ic {
+  filter: grayscale(1) brightness(0.45);
+}
+.slot.winded {
+  box-shadow: inset 0 0 0 1px #6a5230 !important;
+}
+.theme-classic .slot {
+  background: radial-gradient(#3a2614, #140c06);
+  border: 2px solid #8a6a32;
+  border-radius: 4px;
+  box-shadow: inset 0 0 8px #000, 0 0 0 1px #000;
+}
+.theme-classic .slot .key {
+  left: 3px;
+  top: 1px;
+}
+.theme-classic .slot.empty {
+  opacity: 0.45;
+}
+.theme-dark .slot {
+  width: 54px;
+  height: 54px;
+  background: radial-gradient(circle at 50% 40%, #1e1b18, #070606);
+  border: 1px solid #000;
+  box-shadow: inset 0 0 0 1px #3a3226, inset 0 0 12px #000, 0 0 0 1px #5a4a34;
+}
+.theme-dark .slot svg {
+  filter: saturate(0.7) contrast(1.1) drop-shadow(0 1px 1px #000);
+}
+
+/* the painted bottles keep their colour */
+.theme-dark .slot svg.pot-art,
+svg.pot-art {
+  filter: drop-shadow(0 1px 2px #000);
+}
+.theme-dark .slot .key {
+  left: 50%;
+  bottom: -1px;
+  transform: translate(-50%, 50%);
+  padding: 0 5px;
+  background: #0a0908;
+  border: 1px solid #5a4a34;
+  border-radius: 8px;
+  font-family: "Alegreya Sans";
+  font-size: 10px;
+  line-height: 13px;
+  color: #d9c08a;
+}
+.theme-dark .slot.empty {
+  background: radial-gradient(circle, #121010, #050404);
+}
+.theme-dark .slot.empty::after {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border: 1px solid #2a241c;
+  transform: rotate(45deg);
+}
+.theme-dark .slots {
+  gap: 8px;
+  padding-bottom: 6px;
+}
+
+/* the potion buttons: a small bar that drains as the potion runs out */
+.slot .restore {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 3px;
+  height: 4px;
+  border-radius: 2px;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s linear;
+  pointer-events: none;
+}
+.slot .restore.hp {
+  background: #ff9a8c;
+}
+.slot .restore.mp {
+  background: #8cc0ff;
+}
+.hb-slots {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px 4px;
+  margin-top: 4px;
+  background: #0a0907;
+  border: 1px solid #2e2618;
+  box-shadow: inset 0 0 14px #000;
+}
+.hb-slots .slot {
+  width: 62px;
+  height: 62px;
+}
+.hb-slots .slot.pot,
+.hb-slots .slot.roll {
+  width: 58px;
+  height: 58px;
+}
+.hb-slots .sep {
+  width: 16px;
+  height: 50px;
+  border-left: 1px solid #3a3022;
+  margin-left: 6px;
+}
+.hb-buffs {
+  display: flex;
+  gap: 5px;
+}
+.hb-buff {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  background: #120f0b;
+  border: 1px solid #6a5434;
+}
+.hb-buff svg {
+  width: 100%;
+  height: 100%;
+}
+.hb-buff b {
+  position: absolute;
+  right: 1px;
+  bottom: -1px;
+  font: 700 10px "Alegreya Sans";
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+.world-dark .hb-slots {
+  gap: 10px;
+  margin: 0;
+  padding: 0 0 12px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.world-dark .hb-slots .slot,
+.world-dark .hb-slots .slot.pot,
+.world-dark .hb-slots .slot.roll {
+  width: 60px;
+  height: 60px;
+  background: radial-gradient(#1c1712ee, #090705f5);
+  border: 1px solid #776043;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px #352817, inset 0 0 12px #000a, 0 2px 6px #0009;
+}
+.world-dark .hb-slots .slot:hover {
+  border-color: #eac080;
+}
+.world-dark .hb-slots .slot.empty::after {
+  inset: 18px;
+  border-color: #93764742;
+}
+.world-dark .hb-slots .slot .ic {
+  position: absolute;
+  inset: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.world-dark .hb-slots .slot .ic > svg,
+.world-dark .hb-slots .slot .ic > .skart {
+  position: static;
+  width: 100%;
+  height: 100%;
+}
+.world-dark .hb-slots .slot.roll .ic {
+  inset: 10px;
+}
+.world-dark .hb-slots .slot .key {
+  bottom: -3px;
+  z-index: 1;
+  min-width: 29px;
+}
+.world-dark .hb-slots .slot .qty {
+  position: absolute;
+  right: 5px;
+  bottom: 10px;
+  font: bold 16px Georgia, serif;
+  color: #fff2d6;
+  text-shadow: 0 1px 3px #000, 0 0 4px #000;
+}
+.world-dark .hb-buffs:not(:empty) {
+  justify-content: flex-end;
+}
+.slot.mastered::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 1.5px solid #d0603a;
+  box-shadow: inset 0 0 8px #d0603a88;
+  pointer-events: none;
+  border-radius: 3px;
+}
+.slot.perfect::after {
+  border-color: #ffe08a;
+  box-shadow: inset 0 0 10px #ffd27a99;
+}

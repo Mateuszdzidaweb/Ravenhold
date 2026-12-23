@@ -1,0 +1,166 @@
+/* An item in a cell, the bag's grid, the gold line, and the colours of rarity and quality. */
+
+.it {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+}
+.it svg {
+  width: 82%;
+  height: 82%;
+  filter: drop-shadow(0 1px 1px #000);
+}
+.it b {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  font-size: 11px;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+.it.r0 {
+  background: radial-gradient(#26221c, #12100c);
+}
+.it.r1 {
+  background: radial-gradient(#4a3f12, #16130a);
+  box-shadow: inset 0 0 0 1px #f2d24a66;
+}
+.it.r2 {
+  background: radial-gradient(#4a2a10, #160c06);
+  box-shadow: inset 0 0 0 1px #e08a3a88;
+}
+.it.r3 {
+  background: radial-gradient(#5a1a10, #1a0806);
+  box-shadow: inset 0 0 0 1px #ff5a3aaa, inset 0 0 12px #ff5a3a55;
+}
+.bag {
+  display: grid;
+  grid-template-columns: repeat(8, 44px);
+  gap: 3px;
+  justify-content: center;
+}
+.cell,
+.vcell {
+  width: 44px;
+  height: 44px;
+  background: #090807;
+  border: 1px solid #2a241c;
+  box-shadow: inset 0 0 8px #000;
+}
+.cell:hover,
+.vcell:hover,
+.eq:hover {
+  border-color: #a88a52;
+}
+.goldline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: #d9c08a;
+}
+.goldline svg {
+  width: 22px;
+  height: 22px;
+}
+.goldline b {
+  color: #f2d24a;
+}
+.ghost {
+  position: fixed;
+  display: none;
+  z-index: 30;
+  width: 44px;
+  height: 44px;
+  pointer-events: none;
+  opacity: 0.85;
+}
+.ghost .slotg svg {
+  width: 44px;
+  height: 44px;
+}
+
+/* painted and rendered pictures */
+.it img {
+  width: 94%;
+  height: 94%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px #000) saturate(0.95);
+}
+.rar.r0 {
+  color: #e0dcd2;
+}
+.rar.r1 {
+  color: #f2d24a;
+}
+.rar.r2 {
+  color: #e8913e;
+}
+.rar.r3 {
+  color: #ff6a4a;
+}
+.it u.up {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  padding: 0 3px 1px;
+  border: 1px solid #c89543;
+  border-radius: 3px 3px 6px 3px;
+  background: linear-gradient(#392814, #130e09);
+  box-shadow: 0 1px 3px #000c;
+  color: #ffe397;
+  font: 800 14px/1 "Alegreya Sans", sans-serif;
+  text-decoration: none;
+  text-shadow: 0 1px 1px #000;
+  pointer-events: none;
+}
+
+/* item quality: the badge on a slot, the tooltip line, the max next to each affix */
+.it i.iq {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  font: 700 10px "Alegreya Sans", sans-serif;
+  font-style: normal;
+  text-shadow: 0 1px 2px #000, 0 0 3px #000;
+  pointer-events: none;
+}
+.q-poor {
+  color: #8a8478;
+}
+.q-fair {
+  color: #e8e2d4;
+}
+.q-good {
+  color: #7ee07a;
+}
+.q-gold {
+  color: #ffd34a;
+}
+.q-perfect {
+  color: #ff8a3a;
+}
+
+/* painted skill icons (public/img/skills) fill their frame and keep their glow */
+img.skart {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.goldline.fw-foot {
+  justify-content: center;
+  gap: 0;
+  margin: 10px -12px -12px;
+  padding: 9px 12px;
+  border-top: 1px solid #3a3022;
+  background: linear-gradient(#120f0b, #0a0806);
+  font: 500 15.5px "Alegreya Sans", sans-serif;
+  color: #e8dcc0;
+}

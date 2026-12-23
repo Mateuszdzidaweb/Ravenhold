@@ -1,0 +1,468 @@
+/* Life, mana, stamina and experience in the bottom bar. */
+
+.globe {
+  position: absolute;
+  bottom: 8px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.globe.life {
+  left: 16px;
+}
+.globe.mana {
+  right: 16px;
+}
+.globe .liquid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 100%;
+  transition: height 0.25s;
+}
+.globe.life .liquid {
+  background: radial-gradient(circle at 40% 30%, #ff5a4a, #b01010 45%, #3a0303 100%);
+}
+.globe.mana .liquid {
+  background: radial-gradient(circle at 40% 30%, #6aa8ff, #1f4fb0 45%, #06103a 100%);
+}
+.globe .liquid::before {
+  content: "";
+  position: absolute;
+  left: -50%;
+  top: -8px;
+  width: 200%;
+  height: 16px;
+  border-radius: 45%;
+  background: inherit;
+  filter: brightness(1.3);
+  animation: wave 3.5s linear infinite;
+  opacity: 0.6;
+}
+@keyframes wave {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(25%);
+  }
+}
+.globe .shine {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, #ffffff70 0, #ffffff12 20%, transparent 38%),
+    radial-gradient(circle at 50% 50%, transparent 55%, #000a 100%);
+}
+.lvl {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #1a1008;
+  border: 2px solid var(--gold);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gold2);
+  z-index: 2;
+}
+.stat {
+  position: absolute;
+  bottom: 134px;
+  font-size: 15px;
+  text-shadow: 0 1px 2px #000, 0 0 5px #000;
+}
+.stat.left {
+  left: 22px;
+}
+.stat.right {
+  right: 22px;
+  text-align: right;
+}
+.stat span {
+  color: #bdb3a0;
+}
+.stat b {
+  font-weight: 500;
+  color: #fff;
+}
+.theme-classic .globe {
+  width: 104px;
+  height: 104px;
+  bottom: 10px;
+  border: 4px solid #8a6a32;
+  box-shadow: 0 0 0 2px #2a1a0a, 0 0 0 4px #c9a24a88, inset 0 0 18px #000;
+  background: #120606;
+}
+.theme-classic .stat {
+  bottom: 104px;
+  font-size: 13px;
+}
+.theme-dark .globe {
+  width: 148px;
+  height: 148px;
+  bottom: 6px;
+  background: #050303;
+  box-shadow: 0 0 0 3px #0a0908, 0 0 0 5px #6a5434, 0 0 0 7px #1a1612, 0 0 0 9px #3e3326, 0 0 30px #000,
+    inset 0 0 26px #000;
+}
+.theme-dark .globe.life {
+  left: 26px;
+}
+.theme-dark .globe.mana {
+  right: 26px;
+}
+.theme-dark .globe::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 -10px 30px #000c, inset 0 8px 20px #fff1;
+}
+.theme-dark .globe.life .liquid {
+  background: radial-gradient(circle at 45% 35%, #ff3a2a, #9a0606 40%, #2a0000 90%);
+}
+.theme-dark .globe.mana .liquid {
+  background: radial-gradient(circle at 45% 35%, #5a9aff, #12389a 40%, #020a2a 90%);
+}
+.theme-dark .lvl {
+  bottom: 8px;
+  background: #0a0908;
+  border: 1px solid #a88a52;
+  font-family: "Cinzel";
+}
+.theme-dark .stat {
+  bottom: 170px;
+  font-size: 15px;
+  letter-spacing: 0.3px;
+}
+.theme-dark .stat.left {
+  left: 30px;
+}
+.theme-dark .stat.right {
+  right: 30px;
+}
+.theme-dark .stat span {
+  color: #a89e8a;
+  margin-right: 8px;
+}
+.world-fantasy .globe.mana .liquid {
+  background: radial-gradient(circle at 45% 35%, #b49aff, #4a2ab0 40%, #10063a 90%);
+}
+.hb-res {
+  position: absolute;
+  top: -44px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+}
+.hb-life,
+.hb-mana {
+  position: relative;
+  width: 300px;
+  height: 40px;
+  background: #070505;
+  border: 1px solid #000;
+  box-shadow: inset 0 0 0 1px #4a3a26, 0 0 0 1px #8a6a3a, 0 -4px 14px #000a;
+  overflow: hidden;
+}
+.hb-life {
+  border-radius: 60px 6px 0 0;
+}
+.hb-mana {
+  border-radius: 6px 60px 0 0;
+}
+.hb-life .fill,
+.hb-mana .fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  transition: width 0.25s;
+}
+
+/* what potions are still restoring: a plain light red / light blue band ahead of the fill, the fill's growing edge
+   glowing, a flash when you drink. Only opacity animates, and only while a potion is working. */
+.hb-life .pend,
+.hb-mana .pend {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  overflow: hidden;
+  transition: width 0.25s linear, left 0.25s, right 0.25s;
+}
+.hb-life .pend {
+  left: 0;
+  background: #ff9a8c;
+}
+.hb-mana .pend {
+  right: 0;
+  background: #8cc0ff;
+}
+.hb-life .fill::after,
+.hb-mana .fill::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.hb-life .fill::after {
+  right: 0;
+  background: #ffd8c8;
+  box-shadow: 0 0 8px 2px #ff7a5a;
+}
+.hb-mana .fill::after {
+  left: 0;
+  background: #d8e8ff;
+  box-shadow: 0 0 8px 2px #5a9aff;
+}
+.hb-life.restoring .fill::after,
+.hb-mana.restoring .fill::after {
+  opacity: 1;
+  animation: edgepulse 0.45s ease-in-out infinite alternate;
+}
+@keyframes edgepulse {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.hb-life > span,
+.hb-mana > span {
+  z-index: 2;
+}
+.hb-life::after,
+.hb-mana::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+}
+.hb-life::after {
+  background: radial-gradient(ellipse at 30% 50%, #ffb09a, #ff5a3a55 55%, transparent 80%);
+}
+.hb-mana::after {
+  background: radial-gradient(ellipse at 70% 50%, #b0d0ff, #3a7aff55 55%, transparent 80%);
+}
+.hb-life.quaff::after,
+.hb-mana.quaff::after {
+  animation: quaff 0.7s ease-out;
+}
+@keyframes quaff {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.hb-life .fill {
+  left: 0;
+  background: linear-gradient(#e2412e, #8a0d08 55%, #4a0404);
+  box-shadow: inset 0 2px 0 #ff8a6a66;
+}
+.hb-mana .fill {
+  right: 0;
+  background: linear-gradient(#4a8aff, #12409a 55%, #061a4a);
+  box-shadow: inset 0 2px 0 #9ac0ff66;
+}
+.hb-life > span,
+.hb-mana > span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 500 20px "Alegreya Sans";
+  color: #fff;
+  text-shadow: 0 1px 3px #000, 0 0 8px #000;
+}
+.hb-life .mi {
+  color: #ffb08a;
+}
+.hb-mana .mi {
+  color: #9ac8ff;
+}
+
+/* stamina: a thin bar over the mana bar (rolling spends it) */
+.hb-stam {
+  position: absolute;
+  right: 44px;
+  bottom: 47px;
+  width: 226px;
+  height: 8px;
+  background: #070505;
+  border: 1px solid #000;
+  box-shadow: 0 0 0 1px #6a5230, 0 2px 6px #000a;
+  border-radius: 2px 6px 2px 2px;
+  overflow: hidden;
+}
+.hb-stam .fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 100%;
+  background: linear-gradient(#e8d070, #a8861e 60%, #5a4410);
+  box-shadow: inset 0 1px 0 #fff3b066;
+  transition: width 0.12s linear;
+}
+.hb-stam.low .fill {
+  background: linear-gradient(#9a8a5a, #5e5030 60%, #33290f);
+}
+.hb-stam.shake {
+  animation: stamshake 0.35s;
+}
+@keyframes stamshake {
+  20%,
+  60% {
+    transform: translateX(-3px);
+    box-shadow: 0 0 0 1px #ff6a3a, 0 0 10px #ff4a1a;
+  }
+  40%,
+  80% {
+    transform: translateX(3px);
+  }
+}
+.hb-xp {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 0 8px;
+}
+.hb-xp .lv {
+  font: 500 15px "Cinzel";
+  color: var(--fr-gold2);
+  min-width: 44px;
+}
+.hb-xp .bar {
+  position: relative;
+  flex: 1;
+  height: 13px;
+  background: #050404;
+  border: 1px solid #3a3022;
+  box-shadow: inset 0 0 6px #000;
+}
+.hb-xp .fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, #7a4a12, #f0b04a);
+  box-shadow: 0 0 10px #e8a04a99;
+  transition: width 0.3s;
+}
+.hb-xp .t {
+  position: absolute;
+  inset: -2px 0;
+  text-align: center;
+  font: 600 11.5px/17px "Alegreya Sans";
+  color: #f2e6c8;
+  text-shadow: 0 1px 2px #000;
+  letter-spacing: 0.5px;
+}
+.world-dark .hb-res {
+  position: static;
+  transform: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+.world-dark .hb-life,
+.world-dark .hb-mana {
+  width: auto;
+  height: 29px;
+  border: 5px solid transparent;
+  border-width: 5px 12px;
+  border-image: url(/img/hud/barframe.webp) 15 30 / 5px 12px stretch;
+  border-radius: 0;
+  background-clip: padding-box;
+  box-shadow: none;
+}
+.world-dark .hb-mana .fill {
+  left: 0;
+  right: auto;
+}
+.world-dark .hb-life > span,
+.world-dark .hb-mana > span {
+  gap: 9px;
+  font: 600 18px "Alegreya Sans", sans-serif;
+}
+.world-dark .hb-life > span {
+  justify-content: flex-start;
+  padding-left: 16px;
+}
+.world-dark .hb-stam {
+  left: 50%;
+  right: auto;
+  top: -15px;
+  bottom: auto;
+  width: 340px;
+  height: 8px;
+  transform: translateX(-50%);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #6a5230, 0 2px 6px #000a;
+}
+.world-dark .hb-xp {
+  gap: 16px;
+  padding: 0;
+}
+.world-dark .hb-xp .lv,
+.world-dark .hb-xp .xt {
+  min-width: 0;
+  font: bold 15px/20px Georgia, serif;
+  color: #f4e3bf;
+  white-space: nowrap;
+}
+.world-dark .hb-xp .xt {
+  font-size: 13px;
+}
+.world-dark .hb-xp .bar {
+  height: 12px;
+  border: 3px solid transparent;
+  border-width: 3px 7px;
+  border-image: url(/img/hud/barframe.webp) 15 30 / 3px 7px stretch;
+  background-clip: padding-box;
+  box-shadow: none;
+}
+.world-dark .hb-stam {
+  transition: box-shadow 0.25s, opacity 0.25s;
+}
+.world-dark .hb-stam.full:not(.low) {
+  opacity: 0;
+  pointer-events: none;
+}
+.world-dark .hb-stam.low {
+  box-shadow: 0 0 0 1px #b8342a, 0 0 9px #ff3a2a88, 0 2px 6px #000a;
+}
+.world-dark .hb-stam.low .fill {
+  background: linear-gradient(#ff8a6a, #c42a1c 60%, #6a0e08);
+}
+.world-dark .hb-stam.shake {
+  animation: stamflash-dk 0.45s ease-out;
+}
+@keyframes stamflash-dk {
+  25% {
+    box-shadow: 0 0 0 1px #ff7a5a, 0 0 16px #ff3a1a, 0 2px 6px #000a;
+    filter: brightness(1.5);
+  }
+}

@@ -1,0 +1,37 @@
+/* The names of what lies on the ground. */
+
+.loot {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 1px 7px;
+  font-family: "Alegreya Sans", sans-serif;
+  font-size: 12.5px;
+  background: #000c;
+  border: 1px solid #0000;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.loot:hover {
+  border-color: currentColor;
+  background: #111e;
+}
+.loot.r1 {
+  border-color: #f2d24a55;
+}
+.loot.r2 {
+  border-color: #e08a3a88;
+}
+.loot.r3 {
+  border-color: #ff5a3a;
+  box-shadow: 0 0 10px #ff5a3a88;
+}
+
+/* a quest item on the ground ("Collect ... from ..." steps): gold label with a quest-coloured border */
+.loot.qitem {
+  border: 1px solid #c8a25a;
+  font-weight: 600;
+}
+.loot.mat.gstone {
+  text-shadow: 0 0 6px #f2c84a88, 0 1px 2px #000;
+}

@@ -1,0 +1,229 @@
+/* The quest journal (J). */
+
+#journal {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  font-family: "Alegreya Sans", system-ui, sans-serif;
+}
+#journal.open {
+  display: flex;
+}
+#journal .jr-frame {
+  width: min(980px, 96 * var(--vw));
+  height: min(680px, 90 * var(--vh));
+  display: flex;
+  flex-direction: column;
+  color: #e6dcc6;
+  background: radial-gradient(ellipse at 50% 0%, #2a2116, #14100b 70%);
+  border: 1px solid #6a5434;
+  box-shadow: 0 0 0 1px #000, 0 0 0 4px #1d1610, 0 0 0 5px #8a6e3e, 0 20px 60px #000d;
+}
+#journal .jr-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 14px 18px 10px;
+  border-bottom: 1px solid #3e3122;
+}
+#journal .jr-head b {
+  font: 700 22px "Cinzel", serif;
+  color: #ecd49a;
+  letter-spacing: 1px;
+}
+#journal .jr-count {
+  flex: 1;
+  color: #a99c82;
+  font-size: 14px;
+}
+#journal .jr-x {
+  width: 32px;
+  height: 32px;
+  background: #1a140d;
+  border: 1px solid #b8944e;
+  color: #e8d29a;
+  font-size: 16px;
+  cursor: pointer;
+}
+#journal .jr-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  min-height: 0;
+}
+#journal .jr-list {
+  overflow-y: auto;
+  padding: 10px;
+  border-right: 1px solid #3e3122;
+}
+#journal .jr-list h4 {
+  margin: 12px 6px 6px;
+  font: 700 12px "Cinzel", serif;
+  letter-spacing: 1.2px;
+  color: #a99c82;
+  text-transform: uppercase;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#journal .jr-list h4 i {
+  font-style: normal;
+  color: #6a5a40;
+}
+#journal .jr-tog {
+  cursor: pointer;
+}
+#journal .jr-tog span {
+  margin-left: auto;
+}
+#journal .jr-q {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  margin: 2px 0;
+  border-radius: 6px;
+  background: none;
+  border: 1px solid transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+#journal .jr-q:hover {
+  background: #ffffff08;
+}
+#journal .jr-q.on {
+  background: linear-gradient(#2a2015, #1c150d);
+  border-color: #6a5434;
+}
+#journal .jr-t {
+  display: block;
+  font: 700 14.5px "Cinzel", serif;
+  color: #ecd49a;
+}
+#journal .jr-q.done .jr-t {
+  color: #8f846f;
+}
+#journal .jr-s {
+  display: block;
+  font-size: 13.5px;
+  color: #b8ab90;
+}
+#journal .jr-s .ok,
+#journal .jr-status.ready {
+  color: #8fe08a;
+  font-style: normal;
+}
+#journal .jr-none {
+  color: #8f846f;
+  font-size: 14px;
+  margin: 4px 8px;
+}
+#journal .jr-detail {
+  overflow-y: auto;
+  padding: 18px 24px;
+}
+#journal .jr-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#journal .jr-title h2 {
+  margin: 0;
+  font: 700 24px "Cinzel", serif;
+  color: #ecd49a;
+  flex: 1;
+}
+#journal .jr-lv {
+  font: 700 13px "Cinzel", serif;
+  color: #1a1206;
+  background: #c9a85e;
+  border-radius: 4px;
+  padding: 3px 9px;
+}
+#journal .jr-meta {
+  margin: 4px 0;
+  color: #a99c82;
+  font-size: 14px;
+}
+#journal .jr-status {
+  margin: 4px 0 10px;
+  font-weight: 700;
+  color: #e8c060;
+}
+#journal .jr-status.done {
+  color: #8f846f;
+}
+#journal .jr-story {
+  font: italic 16px/1.5 "IM Fell English", Georgia, serif;
+  color: #d8ccb0;
+  border-left: 2px solid #6a5434;
+  padding-left: 12px;
+  margin: 0 0 14px;
+}
+#journal .jr-detail h4 {
+  font: 700 12px "Cinzel", serif;
+  letter-spacing: 1.2px;
+  color: #a99c82;
+  text-transform: uppercase;
+  margin: 8px 0 6px;
+}
+#journal .jr-steps {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+#journal .jr-steps li {
+  margin: 4px 0;
+  color: #8f846f;
+}
+#journal .jr-steps li span {
+  color: #b8ab90;
+}
+#journal .jr-steps li.now span {
+  color: #f0e4c8;
+  font-weight: 500;
+}
+#journal .jr-steps li.done span {
+  text-decoration: line-through;
+  color: #8f846f;
+}
+#journal .jr-steps li b {
+  margin-left: 8px;
+  color: #e8c060;
+}
+#journal .jr-steps li small {
+  display: block;
+  font-style: italic;
+  color: #a99c82;
+}
+#journal .jr-who {
+  color: #a99c82;
+  font-size: 14px;
+  margin: 12px 0 8px;
+}
+#journal .jr-map {
+  padding: 7px 16px;
+  background: linear-gradient(#2a2015, #1a140d);
+  border: 1px solid #b8944e;
+  color: #f0e2bc;
+  font: 500 14px "Alegreya Sans", sans-serif;
+  border-radius: 6px;
+  cursor: pointer;
+}
+#journal .jr-map:hover {
+  border-color: #e0c070;
+}
+@media (max-width: 720px) {
+  #journal .jr-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: 40% 60%;
+  }
+  #journal .jr-list {
+    border-right: none;
+    border-bottom: 1px solid #3e3122;
+  }
+}

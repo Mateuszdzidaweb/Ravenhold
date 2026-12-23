@@ -1,0 +1,116 @@
+/* A quest's objectives and rewards (src/ui/quest-journal/rewards.js). */
+
+.qo-list {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  font-size: 14.5px;
+  color: #e0d6c0;
+}
+.qr {
+  background: #0c0a08cc;
+  border: 1px solid #3e3326;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-top: 6px;
+}
+.qr-head {
+  font: 700 11px "Cinzel", serif;
+  letter-spacing: 1.2px;
+  color: #a99c82;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.qr-main {
+  display: flex;
+  gap: 18px;
+  font-size: 15px;
+  color: #f0e4c8;
+  margin-bottom: 6px;
+}
+.qr-main i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+.qr-gold i {
+  background: radial-gradient(circle at 35% 35%, #fff0a0, #c89018);
+  box-shadow: 0 0 0 1px #3a2600;
+}
+.qr-xp i {
+  background: radial-gradient(circle at 35% 35%, #d8f0ff, #3a7ad8);
+  box-shadow: 0 0 0 1px #0a1a3a;
+}
+.qr-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.qr-item[data-rq] {
+  cursor: help;
+}
+.qr-item[data-rq]:hover {
+  border-color: #c8a25a;
+  background: #201a12;
+}
+.qr-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 5px;
+  background: #17130e;
+  border: 1px solid #3e3326;
+  min-width: 170px;
+}
+.qr-item.r1 {
+  border-color: #6a5a1e;
+}
+.qr-item.r2 {
+  border-color: #7a4a1e;
+}
+.qr-item.r3 {
+  border-color: #8a2a1e;
+}
+.qr-pic {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, #2a2016, #0c0a08 70%);
+  border-radius: 4px;
+}
+.qr-pic img,
+.qr-pic svg {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+.qr-item b {
+  display: block;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.qr-item small {
+  color: #a99c82;
+  font-size: 12.5px;
+}
+.theme-classic .qr {
+  background: #fff6e0aa;
+  border-color: #a88a52;
+}
+.theme-classic .qr-main,
+.theme-classic .qo-list {
+  color: #2a1a0a;
+}
+.theme-classic .qr-item {
+  background: #f5e8c8;
+}
+
+/* Iron Scrap and Golden Stones beside the gold and XP */
+.qr-mats {
+  color: #d8ccb2;
+}

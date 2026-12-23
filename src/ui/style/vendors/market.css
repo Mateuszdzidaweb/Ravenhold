@@ -1,0 +1,246 @@
+/* The market board (server/market.js): Hesper Vane's, in the Exchange. */
+
+.gwin.left.mkw {
+  width: 600px;
+}
+.mkw .gwb {
+  padding: 0 0 8px;
+}
+.mkw .mk-tabs {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 8px 12px 6px;
+  border-bottom: 1px solid #4a3c26;
+}
+.mkw button {
+  background: linear-gradient(#3a2e1a, #1e170d);
+  border: 1px solid #6a5430;
+  color: var(--gold2);
+  font: 15px var(--font);
+  padding: 5px 12px;
+  cursor: pointer;
+}
+.mkw button:hover:not(:disabled) {
+  border-color: #c8a25a;
+  color: #fff0c8;
+}
+.mkw button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.mkw .mk-tabs button {
+  position: relative;
+  font: 500 15px "Cinzel", serif;
+}
+.mkw .mk-tabs button.on {
+  border-color: #c8a25a;
+  background: linear-gradient(#5a4524, #2a2012);
+  color: #fff0c8;
+}
+.mkw .mk-tabs small {
+  color: #9a8f7a;
+  font: 12px var(--font);
+}
+.mkw .mk-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8fd07a;
+  box-shadow: 0 0 6px #8fd07a;
+}
+.mkw .gold-ic svg,
+.mkw .gold-ic img {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  margin-right: 4px;
+}
+.mkw .mk-gold {
+  margin-left: auto;
+  color: #f0d890;
+  font-size: 15px;
+}
+.mkw .mk-f {
+  padding: 8px 12px 4px;
+}
+.mkw .mk-cats {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.mkw .mk-cats button {
+  padding: 3px 10px;
+  font-size: 14px;
+}
+.mkw .mk-cats button.on {
+  border-color: #c8a25a;
+  color: #fff0c8;
+  background: linear-gradient(#5a4524, #2a2012);
+}
+.mkw .mk-f2 {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.mkw .mk-f2 input {
+  flex: 1;
+  min-width: 0;
+}
+.mkw input,
+.mkw select {
+  padding: 4px 7px;
+  background: #0a0907;
+  border: 1px solid #4a3c26;
+  color: #e8dcc0;
+  font: 14px var(--font);
+}
+.mkw .mk-list {
+  max-height: 392px;
+  overflow-y: auto;
+  padding: 4px 12px;
+}
+.mkw .mk-row {
+  display: grid;
+  grid-template-columns: 52px 1fr auto 96px;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 6px;
+  border-bottom: 1px solid #2a2216;
+}
+.mkw .mk-row:hover {
+  background: rgba(200, 162, 90, 0.07);
+}
+.mkw .mk-row.mine {
+  background: rgba(143, 208, 122, 0.05);
+}
+.mkw .mk-c {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  background: radial-gradient(#141210, #070605);
+  border: 1px solid #2e2618;
+  flex: none;
+}
+.mkw .mk-c.big {
+  width: 64px;
+  height: 64px;
+}
+.mkw .mk-n {
+  min-width: 0;
+}
+.mkw .mk-n b {
+  display: block;
+  font: 500 15px var(--font);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mkw small {
+  color: #9a8f7a;
+  font-size: 13px;
+}
+.mkw .mk-p {
+  color: #f0d890;
+  font-size: 15px;
+  white-space: nowrap;
+  text-align: right;
+}
+.mkw .mk-pg {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  padding-top: 8px;
+  color: #9a8f7a;
+  font-size: 14px;
+}
+.mkw .mk-pg button {
+  padding: 2px 12px;
+}
+.mkw .mk-none,
+.mkw .mk-wait {
+  color: #8a7f6a;
+  text-align: center;
+  padding: 18px 0;
+  margin: 0;
+}
+.mkw .mk-sell {
+  margin: 12px;
+  min-height: 200px;
+  border: 1px dashed #4a3c26;
+  padding: 14px;
+}
+.mkw .mk-hint {
+  color: #a89a7e;
+  text-align: center;
+  line-height: 1.6;
+  margin: 40px 0;
+}
+.mkw .mk-si {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.mkw .mk-si b {
+  display: block;
+  font: 500 17px var(--font);
+}
+.mkw .mk-price {
+  display: block;
+  margin: 16px 0 6px;
+  color: #c8bca4;
+}
+.mkw .mk-price input {
+  width: 130px;
+  margin: 0 6px;
+  color: #f0d890;
+  font-size: 15px;
+}
+.mkw .mk-get {
+  color: #a89a7e;
+  font-size: 14px;
+}
+.mkw .mk-get b {
+  color: #f0d890;
+  font-weight: 400;
+}
+.mkw .mk-list-b,
+.mkw .mk-col {
+  min-width: 180px;
+  padding: 7px 16px;
+}
+.mkw .mk-owed {
+  margin: 10px 12px;
+  padding: 10px;
+  border: 1px solid #3a3020;
+  background: rgba(0, 0, 0, 0.2);
+  text-align: center;
+}
+.mkw .mk-owed .mk-none {
+  padding: 6px 0;
+}
+.mkw h4 {
+  margin: 0 0 8px;
+  font: 500 15px "Cinzel", serif;
+  color: var(--gold2);
+}
+.mkw h4.mk-h {
+  margin: 12px 12px 4px;
+}
+.mkw .mk-ow {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.mkw .mk-og {
+  color: #f0d890;
+  font-size: 17px;
+  margin-right: 8px;
+}

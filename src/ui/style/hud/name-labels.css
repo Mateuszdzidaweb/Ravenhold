@@ -1,0 +1,249 @@
+/* Names and life bars over heads, speech bubbles, and the numbers that float up from a blow. */
+
+#labels {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.lbl {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  text-align: center;
+  white-space: nowrap;
+  font-size: 13px;
+  text-shadow: 0 1px 2px #000, 0 0 4px #000;
+}
+.lbl .nm {
+  color: #f1e6c8;
+}
+.lbl.enemy .nm {
+  color: #ffb4a0;
+}
+.lbl.me .nm {
+  color: #ffe08a;
+}
+.lbl.npc .nm {
+  color: #9fd0ff;
+}
+.lbl .hp {
+  width: 64px;
+  height: 6px;
+  margin: 2px auto 0;
+  background: #1a0808cc;
+  border: 1px solid #000;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.lbl .hp i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(#e04a3a, #8a1a10);
+}
+
+/* a Rift Stone: always shown near it, wider, glowing in its rift's colour */
+.lbl.rift .hp {
+  width: 110px;
+  height: 8px;
+  border-color: #000;
+  box-shadow: 0 0 6px var(--rift, #a8ff3a);
+}
+.lbl.rift .hp i {
+  background: linear-gradient(var(--rift, #a8ff3a), #2a3a10);
+}
+.lbl.friend .hp i {
+  background: linear-gradient(#5ad06a, #1f7a2c);
+}
+.bubble {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  max-width: 240px;
+  padding: 5px 9px;
+  background: #f4ead2ee;
+  color: #2a1a0a;
+  border-radius: 8px;
+  font-size: 14px;
+  white-space: normal;
+  box-shadow: 0 2px 6px #0008;
+}
+.float {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-family: var(--head);
+  font-size: 20px;
+  font-weight: bold;
+  text-shadow: 0 2px 2px #000, 0 0 6px #000;
+  pointer-events: none;
+}
+.float.dmg {
+  color: #ffe9b0;
+}
+.float.crit {
+  color: #ffd23a;
+  font-size: 34px;
+  text-shadow: 0 0 10px #b05000, 0 2px 2px #000, 0 0 6px #000;
+}
+
+/* a critical hit: bigger and gold */
+.float.hurt {
+  color: #ff5a4a;
+}
+.float.heal {
+  color: #7aff8a;
+}
+.float.xp {
+  color: #c9a8ff;
+  font-size: 16px;
+}
+.theme-dark .lbl {
+  font-family: "Cinzel", serif;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+}
+.theme-dark .lbl .nm {
+  padding: 1px 8px;
+  background: #0b0a09cc;
+  border: 1px solid #4a3e2c;
+}
+.theme-dark .lbl.enemy .nm {
+  color: #f0a090;
+  border-color: #5a2a22;
+}
+.theme-dark .lbl.npc .nm {
+  color: #f2dfae;
+  border-color: #8a6a3a;
+}
+.theme-dark .float {
+  font-family: "Cinzel";
+}
+.world-fantasy .lbl.enemy .nm {
+  color: #9affb4;
+  border-color: #1e4a2a;
+}
+.theme-dark #labels .loot {
+  padding: 3px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, currentColor 40%, #191616);
+  background: linear-gradient(180deg, #211d19f2, #0c0b0aec);
+  box-shadow: inset 0 1px #ffffff10, 0 2px 5px #0009;
+  text-shadow: 0 1px 2px black;
+}
+.theme-dark #labels .loot:is(.r2, .r3)::before {
+  content: "◆";
+  font-size: 0.8em;
+  margin-right: 5px;
+}
+.theme-dark #labels .loot:hover {
+  border-color: currentColor;
+  background: #30271f;
+  box-shadow: 0 0 8px color-mix(in srgb, currentColor 44%, transparent);
+}
+.float.gold {
+  color: #f2d24a;
+  font-size: 17px;
+}
+.world-dark .float {
+  z-index: 3;
+}
+.float.burn {
+  color: #f0a050;
+  font-size: 15px;
+}
+.float.venom {
+  color: #b8c050;
+  font-size: 15px;
+}
+.lbl.escort .nm {
+  color: #9fdc7a;
+}
+
+/* a blow that was mostly frost */
+.float.hurt.frosty {
+  color: #8fd8ff;
+}
+
+/* a blow that was a third or more fire */
+.float.hurt.burning {
+  color: #ffa040;
+}
+.world-dark .bubble {
+  transform: translate(-50%, calc(-100% - 30px));
+  max-width: 230px;
+  padding: 5px 11px 6px;
+  background: linear-gradient(#f3e8cf, #e2d1ab);
+  color: #2a1a0a;
+  border: 1px solid #8a6a3a;
+  border-radius: 7px;
+  font: 500 14px/1.3 "Alegreya Sans", sans-serif;
+  text-align: center;
+  box-shadow: 0 3px 10px #000a;
+  overflow-wrap: anywhere;
+  animation: bubIn 0.18s ease-out;
+  transition: opacity 0.4s;
+}
+.world-dark .bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top-color: #e2d1ab;
+  border-bottom: 0;
+}
+.world-dark .bubble.me {
+  background: linear-gradient(#f6ecc8, #e8d49a);
+}
+.world-dark .bubble.out {
+  opacity: 0;
+}
+@keyframes bubIn {
+  from {
+    opacity: 0;
+    margin-top: 6px;
+  }
+  to {
+    opacity: 1;
+    margin-top: 0;
+  }
+}
+.theme-dark #labels .loot.treasure {
+  z-index: 2;
+  border-color: currentColor;
+  background: linear-gradient(#2b2017, #0c0806);
+  animation: treasure-light 1.8s ease-in-out infinite alternate;
+}
+.theme-dark #labels .loot.treasure::before {
+  content: "◆ " attr(data-tier) "  ·";
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+@keyframes treasure-light {
+  from {
+    box-shadow: 0 0 4px #000;
+  }
+  to {
+    box-shadow: 0 0 12px currentColor;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-dark #labels .loot.treasure {
+    animation: none;
+  }
+}
+
+/* passive creatures (they leave you alone until attacked): names in yellow */
+.theme-dark .lbl.enemy.calm .nm {
+  color: #ffd84a;
+  border-color: #6a5a1a;
+}
+
+/* a bounty's hunted creature */
+.lbl.hunted .nm {
+  color: #f2c25a;
+  text-shadow: 0 0 6px #a0702080, 0 1px 2px #000;
+}

@@ -1,0 +1,534 @@
+/* The map of the passive tree: an SVG to drag and zoom. */
+
+.ptree {
+  width: 100%;
+  height: min(64 * var(--vh), 680px);
+  display: block;
+}
+.ptree line {
+  stroke: #2e2820;
+  stroke-width: 4;
+}
+.ptree line.half {
+  stroke: #5a4a34;
+}
+.ptree line.on {
+  stroke: #d9b060;
+  stroke-width: 5;
+}
+.ptree text {
+  fill: #6a5a42;
+  font-family: "Cinzel", serif;
+  font-size: 18px;
+  text-anchor: middle;
+}
+.pn {
+  fill: #14110d;
+  stroke: #4a4030;
+  stroke-width: 3;
+  cursor: pointer;
+  transition: fill 0.15s;
+}
+.pn.note {
+  stroke-width: 4;
+}
+.pn.av {
+  stroke: #e8d29a;
+  animation: pnpulse 1.2s infinite;
+}
+.pn.got {
+  fill: #c89a40;
+  stroke: #f8e0a0;
+}
+.pn.got.b0 {
+  fill: #b8402a;
+}
+.pn.got.b1 {
+  fill: #6a8a3a;
+}
+.pn.got.b2 {
+  fill: #3a9a8a;
+}
+.pn.got.b3 {
+  fill: #c8b040;
+}
+.pn.got.b4 {
+  fill: #d0902a;
+}
+.pn.got.b5 {
+  fill: #4a6ad0;
+}
+@keyframes pnpulse {
+  50% {
+    stroke: #a88a52;
+  }
+}
+.sk-tree .ptree {
+  width: 100%;
+  max-width: 430px;
+  height: auto;
+  aspect-ratio: 1;
+}
+.sk-tree.big .ptree {
+  max-width: min(520px, calc(100 * var(--vh) - 500px));
+}
+.skw .ptree text {
+  font-size: 24px;
+  font-weight: 600;
+}
+.skw .ptree line {
+  stroke: color-mix(in srgb, var(--bc) 38%, #17140f);
+  stroke-width: 3.5;
+}
+.skw .ptree line.half {
+  stroke: color-mix(in srgb, var(--bc) 70%, #17140f);
+  stroke-width: 4.5;
+}
+.skw .ptree line.on {
+  stroke: var(--bc);
+  stroke-width: 6;
+  filter: drop-shadow(0 0 4px var(--bc));
+}
+.skw .pn {
+  fill: #0e0c09;
+  stroke: color-mix(in srgb, var(--bc) 55%, #2a241c);
+  stroke-width: 3.5;
+}
+.skw .pn.got {
+  fill: var(--bc);
+  stroke: #f8e8c0;
+  filter: drop-shadow(0 0 6px var(--bc));
+}
+.skw .pn.av {
+  stroke: #f8e0a0;
+}
+.skw .pn.root {
+  fill: url(#pglow);
+  stroke: #f8e0a0;
+  stroke-width: 4;
+  filter: drop-shadow(0 0 12px #e8b040);
+}
+.ptv {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 1;
+  max-width: 460px;
+  margin: 0 auto;
+  background: #060606;
+  border: 1px solid #3a3022;
+  box-shadow: inset 0 0 40px #000;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.ptv.big {
+  max-width: none;
+  aspect-ratio: auto;
+  height: min(58 * var(--vh), 600px);
+}
+.ptv:active {
+  cursor: grabbing;
+}
+.ptv-cam {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ptv-cam .ptree {
+  width: 100%;
+  height: 100%;
+  max-width: none !important;
+  aspect-ratio: 1;
+}
+.ptv-ctl {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ptv-ctl button {
+  width: 28px;
+  height: 28px;
+  font: 700 16px "Alegreya Sans";
+  color: #e8cf8f;
+  background: #0c0a08d8;
+  border: 1px solid #5a4a32;
+  cursor: pointer;
+}
+.ptv-ctl button:hover {
+  color: #fff2d0;
+  background: #2a2218;
+}
+.ptv-hint {
+  position: absolute;
+  left: 10px;
+  bottom: 6px;
+  font: 11px "Alegreya Sans";
+  color: #6a5a42;
+  pointer-events: none;
+}
+.ptree .ray {
+  stroke: #15120d;
+  stroke-width: 1;
+}
+.ptree .pl {
+  fill: none;
+  stroke: color-mix(in srgb, var(--bc) 30%, #16130e);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.ptree .pl.half {
+  stroke: color-mix(in srgb, var(--bc) 60%, #16130e);
+  stroke-width: 3.5;
+}
+.ptree .pl.on {
+  stroke: var(--bc);
+  stroke-width: 5;
+  filter: drop-shadow(0 0 4px var(--bc));
+}
+.ptree .pn {
+  cursor: pointer;
+}
+.ptree .pn .halo {
+  fill: none;
+  stroke: none;
+}
+.ptree .pn .ring {
+  fill: #0b0a08;
+  stroke: color-mix(in srgb, var(--bc) 50%, #2a241c);
+  stroke-width: 2.5;
+}
+.ptree .pn .core {
+  fill: color-mix(in srgb, var(--bc) 22%, #14110c);
+  stroke: none;
+}
+.ptree .pn .pg {
+  color: color-mix(in srgb, var(--bc) 55%, #3a3028);
+  pointer-events: none;
+}
+.ptree .pn.keystone .ring {
+  stroke-width: 3;
+}
+.ptree .pn.keystone .core {
+  fill: #15110c;
+}
+.ptree .pn.av .ring {
+  stroke: #f8e0a0;
+  stroke-width: 3;
+}
+.ptree .pn.av .halo {
+  stroke: #f8e0a0;
+  stroke-width: 1.5;
+  opacity: 0.55;
+  animation: pt-pulse 1.4s ease-in-out infinite;
+}
+@keyframes pt-pulse {
+  50% {
+    opacity: 0.1;
+  }
+}
+.ptree .pn.got .ring {
+  stroke: #f8e8c0;
+}
+.ptree .pn.got .core {
+  fill: var(--bc);
+}
+.ptree .pn.got .pg {
+  color: #fff6e0;
+}
+.ptree .pn.got {
+  filter: drop-shadow(0 0 6px var(--bc));
+}
+.ptree .pn:hover .ring {
+  stroke: #fff;
+}
+.ptree text {
+  fill: #6a5a42;
+  font-family: "Cinzel", serif;
+  font-size: 26px;
+  font-weight: 600;
+  text-anchor: middle;
+  letter-spacing: 2px;
+  pointer-events: none;
+}
+.pt-map .ptv.big {
+  height: min(56 * var(--vh), 580px);
+}
+
+/* node states on the map */
+.ptree .pn.locked .ring {
+  stroke: color-mix(in srgb, var(--bc) 28%, #2a241c);
+}
+.ptree .pn.locked .core {
+  fill: color-mix(in srgb, var(--bc) 12%, #14110c);
+}
+.ptree .pn.locked .pg {
+  color: color-mix(in srgb, var(--bc) 40%, #3a3028);
+}
+.ptree .pn.av .core {
+  fill: color-mix(in srgb, var(--bc) 45%, #14110c);
+}
+.ptree .pn.av .pg {
+  color: #f0e6cc;
+}
+.ptree .pn.sel .halo {
+  stroke: #fff;
+  stroke-width: 2;
+  opacity: 0.9;
+  animation: none;
+}
+.ptree .pn.sel {
+  filter: drop-shadow(0 0 8px #fff8e0);
+}
+.ptree .pn.dim {
+  opacity: 0.18;
+}
+.ptree .pl.dim {
+  opacity: 0.18;
+}
+.ptree .lbl line {
+  stroke-width: 2;
+  opacity: 0.7;
+}
+.ptree .lbl text {
+  font-size: 24px;
+  letter-spacing: 3px;
+  stroke: none;
+}
+.ptree .pn.attr .ring {
+  stroke-width: 2;
+}
+.pt-full .pt-map .ptv.big {
+  height: calc(100 * var(--vh) - 262px);
+}
+.skw .sk-ovbox .sk-tree .ptree {
+  max-width: 330px;
+}
+.skw .sk-skills .ptv {
+  max-width: 270px;
+}
+
+/* the map takes what the screen leaves, so the window doesn't scroll */
+.skw .sk-skills .ptv {
+  max-width: max(180px, min(260px, calc(100 * var(--vh) - 168px * var(--hs) - 500px)));
+}
+.skw .pt-map .ptv.big {
+  height: max(320px, min(560px, calc(100 * var(--vh) - 168px * var(--hs) - 372px)));
+}
+.skw .sk-skills .ptv {
+  max-width: max(170px, min(260px, calc(100 * var(--vh) - 168px * var(--hs) - 565px)));
+}
+.skw .sk-skills .ptv {
+  max-width: max(170px, min(270px, calc(100 * var(--vh) - 168px * var(--hs) - 500px)));
+}
+
+/* the passive tree's playstyle nodes: a diamond with a gold ring, so they stand out from notables and keystones */
+.ptree .pn.mech .ring {
+  stroke: #e0bd6a;
+  stroke-width: 3;
+}
+.ptree .pn.mech .core {
+  fill: #1a140c;
+}
+.ptree .pn.mech .halo {
+  fill: none;
+  stroke: color-mix(in srgb, var(--bc) 60%, #e0bd6a);
+  stroke-width: 2;
+  opacity: 0.55;
+}
+.ptree .pn.mech .pg {
+  color: #e0bd6a;
+}
+.ptree .pn.mech.got .core {
+  fill: var(--bc);
+}
+.ptree .pn.mech.got .pg {
+  color: #fff6e0;
+}
+
+/* no filters on the map (they'd be redrawn for hundreds of nodes on every pan): glows are gradient circles and a wide
+   faint stroke under gold links */
+.ptv-cam .ptree.v4,
+.sk-tree .ptree.v4 {
+  aspect-ratio: auto;
+  width: 100%;
+  height: 100%;
+}
+.ptree.v4 .orbits {
+  fill: none;
+  stroke: #c8a97429;
+  stroke-width: 1.6;
+  stroke-dasharray: 14 8;
+  pointer-events: none;
+}
+.skw .ptv {
+  background: radial-gradient(ellipse at center, #101423ee, #090d18eb 60%, #05060bfa),
+    #07080e url("/img/loading/wilds.webp") center / cover no-repeat;
+}
+.ptree.v4 .halo2 {
+  opacity: 0.18;
+  pointer-events: none;
+}
+.ptree.v4 .halo2.on {
+  opacity: 1;
+}
+.ptree.v4 .halo2.dim {
+  opacity: 0.12;
+}
+.ptree.v4 .pl {
+  fill: none;
+  stroke: #484c56;
+  stroke-width: 2.7;
+  filter: none;
+}
+.ptree.v4 .pl.half {
+  stroke: #939baa;
+  stroke-width: 3.2;
+}
+.ptree.v4 .pl.on {
+  stroke: #ffd98a;
+  stroke-width: 4.2;
+}
+.ptree.v4 .pg-on {
+  fill: none;
+  stroke: rgba(255, 196, 90, 0.26);
+  stroke-width: 14;
+  stroke-linecap: round;
+}
+.ptree.v4 .pl.dim {
+  opacity: 0.15;
+}
+.ptree.v4 .pn {
+  cursor: pointer;
+}
+.skw .ptree.v4 .pn,
+.ptree.v4 .pn.got,
+.ptree.v4 .pn.sel {
+  filter: none;
+}
+.ptree.v4 .pn .hit {
+  fill: transparent;
+  stroke: none;
+}
+.ptree.v4 .pn.locked .ring {
+  fill: #111319;
+  stroke: #555963;
+  stroke-width: 2.3;
+}
+.ptree.v4 .pn .emblem,
+.ptree.v4 .pn .aura,
+.ptree.v4 .pn .selection {
+  pointer-events: none;
+  stroke: none;
+}
+.ptree.v4 .pn .aura,
+.ptree.v4 .pn .selection {
+  opacity: 0;
+}
+.ptree.v4 .pn .selection {
+  fill: none;
+  stroke: #fffbda;
+  stroke-width: 2.5;
+  stroke-dasharray: 6 3;
+}
+.ptree.v4 .pn:is(.locked, .av) .emblem {
+  filter: grayscale(1);
+  opacity: 0.48;
+}
+.ptree.v4 .pn.av .emblem {
+  opacity: 0.85;
+}
+.ptree.v4 .pn:is(.hub, .notable, .mech, .keystone) .ring {
+  stroke-width: 3;
+}
+.ptree.v4 .pn .crown {
+  fill: none;
+  stroke: #707681;
+  stroke-width: 3;
+}
+.ptree.v4 .pn.av .crown {
+  stroke: #c1c8d2;
+}
+.ptree.v4 .pn.got .crown {
+  stroke: #e5b960;
+}
+.ptree.v4 .pn.av .ring {
+  stroke: #c1c8d2;
+  stroke-width: 3.5;
+  fill: #20232b;
+}
+.ptree.v4 .pn.got .ring {
+  fill: color-mix(in srgb, var(--bc) 58%, #161413);
+  stroke: #fff0ad;
+  stroke-width: 4;
+}
+.ptree.v4 .pn.got .aura {
+  opacity: 0.85;
+}
+.ptree.v4 .pn:is(:hover, .sel, .rt) .ring {
+  stroke: #f0fcff;
+  stroke-width: 3.5;
+}
+.ptree.v4 .pn:is(:hover, .sel, .rt) .emblem,
+.ptree.v4 .pn.sel .selection {
+  opacity: 1;
+}
+.ptree.v4 .pn.dim {
+  opacity: 0.12;
+}
+.ptree.v4 .rpath {
+  fill: none;
+  stroke: #dfe9ff;
+  stroke-width: 3.4;
+  stroke-dasharray: 9 8;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.ptree.v4 .medal {
+  pointer-events: none;
+}
+.ptree.v4 .medal .m0 {
+  fill: #0b0906;
+}
+.ptree.v4 .medal .m1 {
+  fill: none;
+  stroke: #c9a25e;
+  stroke-width: 5;
+}
+.ptree.v4 .medal .m2 {
+  fill: none;
+  stroke: #3e311e;
+  stroke-width: 9;
+}
+.ptree.v4 .medal .kb {
+  fill: #20190f;
+  stroke: #b08f52;
+  stroke-width: 2.5;
+}
+.ptree.v4 .medal .kb2 {
+  fill: #d8b46a;
+}
+.ptree.v4 .rlbl {
+  font: 700 44px "Cinzel", serif;
+  letter-spacing: 6px;
+  text-anchor: middle;
+  opacity: 1;
+  pointer-events: none;
+}
+
+/* the wide web gets the window's height */
+.skw .pt-map .ptv.big {
+  height: max(320px, calc(100 * var(--vh) - 168px * var(--hs) - 120px));
+}
+.pt-full .pt-map .ptv.big {
+  height: calc(100 * var(--vh) - 150px);
+}

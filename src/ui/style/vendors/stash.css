@@ -1,0 +1,55 @@
+/* The stash: the vendor's window, wider, with its tabs and a grid like the bag's. */
+
+.gwin.left.stash-w {
+  width: 524px;
+}
+.stash-w .bag.stash {
+  grid-template-columns: repeat(8, 56px);
+  gap: 6px;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+.stash-w .bag.stash .cell {
+  width: 56px;
+  height: 56px;
+  background: radial-gradient(#141210, #070605);
+  border: 1px solid #2e2618;
+}
+.stash-w .bag.stash .cell:hover {
+  border-color: #c8a25a;
+}
+.stash-w .st-tabs {
+  gap: 5px;
+}
+.stash-w .st-tabs button {
+  flex: 0 0 42px;
+  font-size: 15px;
+}
+.stash-w .st-tabs .st-buy {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: #d9c08a;
+  font: 600 13px "Alegreya Sans", sans-serif;
+  border-style: dashed;
+}
+.stash-w .st-tabs .st-buy svg {
+  width: 16px;
+  height: 16px;
+}
+.stash-w .st-tabs .st-buy.ask {
+  border-style: solid;
+  border-color: #e0a84a;
+  color: #ffe6b0;
+  background: #2e1c0a;
+}
+.stash-w .st-tabs .st-buy.bad {
+  color: #a06a5a;
+}
+.stash-w .vhint b {
+  color: #d9c08a;
+  font-weight: 600;
+  margin-left: 4px;
+}
