@@ -1,7 +1,8 @@
 // Channels (server/channels.js): copies of the world. Which one you are in, and the open ones to pick from.
 import { log } from '../../ui/chat.js';
 import { clearSelection } from '../input/selection.js';
-import { clearChests, syncLoot } from '../loot.js';
+import { syncLoot } from '../loot.js';
+import { clearChests } from '../loot/chests.js';
 import { removeEveryoneElse } from './entities.js';
 import { isInTown } from '../places/where.js';
 

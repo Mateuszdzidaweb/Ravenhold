@@ -1,5 +1,7 @@
 // Loot and chests on the ground, every frame: which show, loot bursting out of a body, turning, beams and labels.
-import { chestViews, lootShown, lootViews } from './loot.js';
+import { lootViews } from './loot.js';
+import { chestViews } from './loot/chests.js';
+import { lootShown } from './loot/filter.js';
 import { camera, isInView, toScreen } from './picture/camera.js';
 
 const FLIGHT_TIME = 0.5; // seconds

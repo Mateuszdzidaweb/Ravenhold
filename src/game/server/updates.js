@@ -1,7 +1,8 @@
 // The server's regular update, several times a second: everything near you as it is now, and what happened since the
 // last one. This file is the order things are brought up to date in; how is in the file of each subject.
 import { handleEvent } from '../events.js';
-import { syncChests, syncLoot } from '../loot.js';
+import { syncLoot } from '../loot.js';
+import { syncChests } from '../loot/chests.js';
 import { setDayPart } from '../picture/day-cycle.js';
 import { updateTownPortals } from '../town-portals.js';
 import { updateChannels } from './channels.js';

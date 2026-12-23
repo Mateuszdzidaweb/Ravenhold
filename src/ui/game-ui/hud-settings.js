@@ -103,7 +103,7 @@ function addSavedSetting(container, name, fallback, options) {
   });
 }
 
-// which gear shows on the ground (src/main.js lootShown); hold Alt to see everything
+// which gear shows on the ground (src/game/loot/filter.js); hold Alt to see everything
 function addLootSetting(container) {
   addSavedSetting(container, 'rh-loot', 'all', {
     className: 'lootf',

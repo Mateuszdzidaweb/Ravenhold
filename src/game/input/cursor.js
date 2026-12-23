@@ -1,7 +1,7 @@
 // What is under the mouse cursor: an enemy, a shopkeeper, a chest, a portal ... or a spot on the ground.
 import * as THREE from 'three';
 import { PORTALS } from '../../../shared/world.js';
-import { chestViews } from '../loot.js';
+import { chestViews } from '../loot/chests.js';
 import { gatherViews } from '../gathering.js';
 import { camera } from '../picture/camera.js';
 import { questGivers } from '../townspeople/quest-givers.js';
