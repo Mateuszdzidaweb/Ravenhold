@@ -1,9 +1,9 @@
 // The Frozen Shrine: a ring of warriors held in the ice round an altar.
 import * as THREE from 'three';
-import { many } from '../../cave.js';
-import { BOX, R, SHARD, TAU } from '../../glacier.js';
+import { many, R, TAU } from '../../cave.js';
 import { createModelFigure } from '../../models/figures/figure.js';
 import { createGlowingIce } from './ice-materials.js';
+import { BOX, SHARD } from './shapes.js';
 
 const WARRIORS = 6;
 const LIGHT = [0.06, 0.15, 0.23]; // the colour of the pool of light on the floor

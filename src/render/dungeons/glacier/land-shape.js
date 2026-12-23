@@ -3,7 +3,7 @@
 // the hero. The crevasse is a real drop.
 import * as THREE from 'three';
 import { inPoly } from '../../../../shared/dshape.js';
-import { noise } from '../../glacier.js';
+import { smoothNoise } from '../../nature/noise.js';
 import { measurePathDistances } from './path-distances.js';
 import { getCrevasse } from './places.js';
 
@@ -37,7 +37,7 @@ function createHeights(dungeon, { measure }) {
     if (distance <= PATH_EDGE) return { height: 0, distance };
     const isInCrevasse = crevasse && inPoly(crevasse.pts, x, z);
     const steepness = Math.hypot(growthX, growthZ) || 1;
-    const facesCamera = ((growthX + growthZ) / steepness) * 0.7071 + (noise(x * 0.05, z * 0.05) - 0.5) * 0.9;
+    const facesCamera = ((growthX + growthZ) / steepness) * 0.7071 + (smoothNoise(x * 0.05, z * 0.05) - 0.5) * 0.9;
     const share = isInCrevasse ? 1 : smoothstep(facesCamera, -0.15, 0.3);
     const cliff = getCliffHeight(x, z, distance);
     const chasm = getChasmHeight(x, z, distance);
@@ -47,16 +47,16 @@ function createHeights(dungeon, { measure }) {
 
 // Rises in ledges.
 function getCliffHeight(x, z, distance) {
-  const top = 6 + 10 * noise(x * 0.07 + 9, z * 0.07);
+  const top = 6 + 10 * smoothNoise(x * 0.07 + 9, z * 0.07);
   const ledges = (top * smoothstep(distance, 0.2, 4)) / LEDGE;
   const ledge = Math.floor(ledges);
-  const roughness = noise(x * 0.4, z * 0.4) * 0.6 * Math.min(1, distance / 3);
+  const roughness = smoothNoise(x * 0.4, z * 0.4) * 0.6 * Math.min(1, distance / 3);
   return (ledge + smoothstep(ledges - ledge, 0.3, 1)) * LEDGE + roughness;
 }
 
 // A sheer drop, then a slope down to a forest far below.
 function getChasmHeight(x, z, distance) {
-  const roughness = noise(x * 0.2, z * 0.2) * 1.5 * Math.min(1, distance / 6);
+  const roughness = smoothNoise(x * 0.2, z * 0.2) * 1.5 * Math.min(1, distance / 6);
   return -8 * smoothstep(distance, 0.2, 1.5) - 12 * smoothstep(distance, 3, 20) + roughness;
 }
 
@@ -107,12 +107,12 @@ function getLandColour(position, index, uprightness) {
   const x = position.getX(index);
   const y = position.getY(index);
   const z = position.getZ(index);
-  const band = 0.8 + 0.2 * Math.sin(y * 3.1 + noise(x * 0.3, z * 0.3) * 4);
+  const band = 0.8 + 0.2 * Math.sin(y * 3.1 + smoothNoise(x * 0.3, z * 0.3) * 4);
   const rock = ROCK.map(value => value * band);
   // some faces are old glacier ice, pale blue and banded with the years
   const ice = OLD_ICE.map(value => value * (0.85 + 0.15 * band));
-  const iceShare = smoothstep(noise(x * 0.045 + 50, z * 0.045 - 20), 0.58, 0.68);
-  const snowShare = smoothstep(uprightness + (noise(x * 0.5, z * 0.5) - 0.5) * 0.3, 0.72, 0.9);
+  const iceShare = smoothstep(smoothNoise(x * 0.045 + 50, z * 0.045 - 20), 0.58, 0.68);
+  const snowShare = smoothstep(uprightness + (smoothNoise(x * 0.5, z * 0.5) - 0.5) * 0.3, 0.72, 0.9);
   const face = mix(rock, ice, iceShare);
   return mix(mix(face, SNOW, snowShare), MURK, smoothstep(-y, 1, 17) * 0.85);
 }

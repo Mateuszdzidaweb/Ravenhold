@@ -3,7 +3,7 @@
 //   green: the floors of ice, where there is no snow
 //   blue: which way a trail runs (its angle over pi), so the boot prints in the scan follow it
 import * as THREE from 'three';
-import { TAU } from '../../glacier.js';
+import { TAU } from '../../cave.js';
 import { blurPicture, createGroundCanvas, strokeTunnel, traceArea } from '../ground-canvas.js';
 import { getIceHalls, getLake } from './places.js';
 

@@ -1,7 +1,7 @@
 // The Frozen Falls: a cascade of ice down the east wall, mist at its foot.
 import * as THREE from 'three';
-import { many } from '../../cave.js';
-import { R, SHARD, TAU } from '../../glacier.js';
+import { many, R, TAU } from '../../cave.js';
+import { SHARD } from './shapes.js';
 
 const MIST_RATE = 5; // puffs a second
 

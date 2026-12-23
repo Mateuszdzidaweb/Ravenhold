@@ -1,5 +1,5 @@
 // The floors of ice in the floor's picture: the frozen lake, and the halls with old blue ice and frost runes.
-import { R, TAU } from '../../glacier.js';
+import { R, TAU } from '../../cave.js';
 import { drawCrack, traceArea } from '../ground-canvas.js';
 import { getIceHalls, getLake } from './places.js';
 

@@ -1,13 +1,12 @@
 // Frostfang Glacier's inside, and that of any dungeon with the 'ice' theme (shared/maps/dungeons.json): the glacier's
 // own places, such as the lake, the crevasse and the shrine, are furnished where a dungeon has them.
 // Loaded when someone first goes into one (src/game/places/dungeon-scenes.js), so its code isn't in the first download.
-// The cave's mouth on the main map, and the shapes and materials the two share, are in src/render/glacier.js.
+// The way in from the main map is glacier-mouth.js.
 //
 // This file puts the parts in glacier/ together. Each adds itself to the `site` made here.
 import * as THREE from 'three';
 import { GLACIER } from '../../../shared/glacier.js';
 import { lightPools } from '../cave.js';
-import { placeIn, snowRockMat } from '../glacier.js';
 import { dungeonTextures } from '../textures.js';
 import { addCamp } from './glacier/camp.js';
 import { addCliffs } from './glacier/cliffs.js';
@@ -21,7 +20,9 @@ import { addLake } from './glacier/lake.js';
 import { addLand } from './glacier/land.js';
 import { addMist } from './glacier/mist.js';
 import { addObjectives } from './glacier/objectives.js';
+import { findPlace } from './glacier/places.js';
 import { addShrine } from './glacier/shrine.js';
+import { createSnowyRockMaterial } from './glacier/snowy-rock.js';
 import { findSeeThrough } from './see-through.js';
 import { addWayOut } from './way-out.js';
 
@@ -71,10 +72,10 @@ function createSite({ emitters, pickables, tex, uTime = { value: 0 } }, dungeon)
     pickables,
     uTime,
     pools: [], // the pools of light on the floor, for lightPools
-    findPlace: placeIn(dungeon),
+    findPlace: id => findPlace(dungeon, id),
     isInside: dungeon.inside,
     makeIce: createIceMaker(scans?.ice),
-    snowyRock: snowRockMat(scans?.cliff),
+    snowyRock: createSnowyRockMaterial(scans?.cliff),
   };
 }
 

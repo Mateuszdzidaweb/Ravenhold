@@ -14,6 +14,9 @@ export function getIceHalls({ rooms }) {
   });
 }
 
+// A room or an open area, by its id.
+export const findPlace = ({ rooms, polys = [] }, id) => [...rooms, ...polys].find(place => place.id === id) ?? null;
+
 export const getLake = ({ polys = [] }) => polys[0] ?? null;
 
 // Holes are round (open water) or a polygon (the crevasse).

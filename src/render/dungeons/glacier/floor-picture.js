@@ -2,7 +2,7 @@
 // crevasse. Beyond the paths the land's own colours do the work.
 import * as THREE from 'three';
 import { drawDungeon } from '../../../../shared/dshape.js';
-import { R } from '../../glacier.js';
+import { R } from '../../cave.js';
 import { paintIceHalls, paintLake } from './floor-ice.js';
 import { blurPicture, createGroundCanvas, paintSpot, strokeTunnel, traceArea } from '../ground-canvas.js';
 import { getCrevasse, getOpenWater } from './places.js';

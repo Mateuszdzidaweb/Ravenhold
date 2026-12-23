@@ -1,6 +1,6 @@
 // Everyone on the minimap: creatures, other players, and you.
 import { ENEMY } from '../../../shared/sim.js';
-import { RIFT_COLOUR } from '../../render/rift.js';
+import { getRiftColour } from '../../render/stones/rift-stone/rift-colours.js';
 import { drawDiamond, drawDot, drawPolygon, IS_PAINTED, PIXELS_PER_METRE } from './shapes.js';
 
 const PARTY = { radius: 7, fill: '#5ee07a', edge: '#f4fff0' };
@@ -40,7 +40,7 @@ export function drawEveryone(context, zone, everyone, { myId, partyIds }) {
     const { id, hp, k: kind } = entity.d;
     if (entity.zone !== zone || hp <= 0 || id === myId) continue;
     if (IS_PAINTED && kind === 'rift_stone') {
-      drawRiftStone(context, entity, RIFT_COLOUR[zone]);
+      drawRiftStone(context, entity, getRiftColour(zone));
       continue;
     }
     const look = pickLook(kind, partyIds.has(id));

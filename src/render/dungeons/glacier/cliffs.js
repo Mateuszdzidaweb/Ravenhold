@@ -1,17 +1,21 @@
 // What stands on the land beyond the paths: snow-capped boulders at the foot of the cliffs, crags and great shards of
 // ice higher up, and frosted dead pines. Nothing along the lips of the chasms, so the drop shows.
 import * as THREE from 'three';
-import { chunked, PINE, R, SHARD, SNOWROCK, TAU } from '../../glacier.js';
+import { many, R, TAU } from '../../cave.js';
 import { leanAtRandom } from '../scatter.js';
+import { PINE } from './pine.js';
+import { SHARD } from './shapes.js';
+import { SNOWY_ROCK } from './snowy-rock.js';
 
 const SPACING = 1.4; // metres between the spots tried
 const REACH = 20; // metres beyond the dungeon's bounds
+const CHUNK_SIZE = 40; // metres
 
 export function addCliffs({ dungeon, group, makeIce, snowyRock }, getLand) {
   const { boulders, crags, shards, pines } = scatter(dungeon.bounds, getLand);
-  chunked(SNOWROCK, snowyRock, boulders, group, c => c.setHSL(0.6, R(0.05, 0.15), R(0.75, 0.95)));
-  chunked(SNOWROCK, snowyRock, crags, group, c => c.setHSL(0.6, R(0.05, 0.12), R(0.6, 0.85)));
-  chunked(SHARD, makeIce(0xffffff), shards, group, c => c.setHSL(R(0.53, 0.58), R(0.5, 0.8), R(0.45, 0.72)));
+  addInChunks(group, SNOWY_ROCK, snowyRock, boulders, c => c.setHSL(0.6, R(0.05, 0.15), R(0.75, 0.95)));
+  addInChunks(group, SNOWY_ROCK, snowyRock, crags, c => c.setHSL(0.6, R(0.05, 0.12), R(0.6, 0.85)));
+  addInChunks(group, SHARD, makeIce(0xffffff), shards, c => c.setHSL(R(0.53, 0.58), R(0.5, 0.8), R(0.45, 0.72)));
   addPines(group, pines);
 }
 
@@ -48,7 +52,15 @@ function placeCragOrShard({ crags, shards }, { x, z }, { height, distance }) {
   const canBeCrag = distance > 1.2 && distance < 4.5 && height > 1.2;
   if (canBeCrag && Math.random() < 0.3) {
     const tall = R(1.6, 3.4) + height * 0.25;
-    crags.push({ x, y: height * 0.4, z, sx: R(1.2, 2.2), sy: tall, sz: R(1.0, 1.8), ry: R(0, TAU) });
+    crags.push({
+      x,
+      y: height * 0.4,
+      z,
+      sx: R(1.2, 2.2),
+      sy: tall,
+      sz: R(1.0, 1.8),
+      ry: R(0, TAU),
+    });
   } else if (distance < 7 && height > 2 && Math.random() < 0.12) {
     shards.push({ x, y: height - 0.6, z, s: R(2, 4.4), ...leanAtRandom(0.3) });
   }
@@ -62,15 +74,43 @@ function placePine(pines, { x, z }, { height, distance }) {
   if (!isOnTop && !isInChasm) return;
   const at = { x: x + R(-0.5, 0.5), y: height - 0.2, z: z + R(-0.5, 0.5) };
   const size = R(5, 9.5);
-  pines.push({ ...at, s: isOnTop ? size : Math.min(size, -height - 1.5), ...leanAtRandom(0.06) });
+  pines.push({
+    ...at,
+    s: isOnTop ? size : Math.min(size, -height - 1.5),
+    ...leanAtRandom(0.06),
+  });
 }
 
 function addPines(group, pines) {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
+  const material = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.9,
+    flatShading: true,
+  });
   const tint = colour => colour.setHSL(0.6, 0.1, R(0.6, 1));
   const onTop = pines.filter(({ y }) => y > 0);
   const inChasm = pines.filter(({ y }) => y <= 0);
-  chunked(PINE, material, onTop, group, tint);
+  addInChunks(group, PINE, material, onTop, tint);
   // shadows down there would fall on nothing you see
-  chunked(PINE, material, inChasm, group, tint, false);
+  addInChunks(group, PINE, material, inChasm, tint, false);
+}
+
+// In chunks, so the ones off screen aren't drawn. `tint` sets the colour of each copy.
+function addInChunks(group, shape, material, places, tint, castsShadow = true) {
+  const colour = new THREE.Color();
+  for (const inChunk of splitIntoChunks(places)) {
+    const mesh = many(shape, material, inChunk, castsShadow);
+    inChunk.forEach((_, index) => mesh.setColorAt(index, tint(colour)));
+    group.add(mesh);
+  }
+}
+
+function splitIntoChunks(places) {
+  const chunks = new Map();
+  for (const place of places) {
+    const key = `${Math.floor(place.x / CHUNK_SIZE)}:${Math.floor(place.z / CHUNK_SIZE)}`;
+    if (!chunks.has(key)) chunks.set(key, []);
+    chunks.get(key).push(place);
+  }
+  return chunks.values();
 }

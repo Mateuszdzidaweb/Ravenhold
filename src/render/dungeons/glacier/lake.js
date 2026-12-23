@@ -1,9 +1,9 @@
 // The frozen lake: wrecked fishing boats held in the ice, posts sticking up, and open water.
 import * as THREE from 'three';
 import { inPoly } from '../../../../shared/dshape.js';
-import { many } from '../../cave.js';
-import { BOX, R, TAU } from '../../glacier.js';
+import { many, R, TAU } from '../../cave.js';
 import { getLake, getOpenWater } from './places.js';
+import { BOX } from './shapes.js';
 
 const BOATS = [
   { x: 786, z: 12, turn: 0.6 },

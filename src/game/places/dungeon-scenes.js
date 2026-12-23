@@ -2,8 +2,8 @@
 // down when they have stood empty for a while. An inside is `world.dg[key]`; the key is also the name of its zone.
 import { DUNGEONS } from '../../../shared/dungeon.js';
 import { buildCaveMouth } from '../../render/cave.js';
+import { buildGlacierMouth } from '../../render/dungeons/glacier-mouth.js';
 import { freeUnshared } from '../../render/free-object.js';
-import { buildGlacierMouth } from '../../render/glacier.js';
 import { skipSoftShadows } from '../../render/scene.js';
 import { dungeonRun } from './dungeon-run.js';
 

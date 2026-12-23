@@ -1,6 +1,7 @@
 // Rift Stones: cursed standing stones that turn up at random places. Break one and creatures pour out of it, a wave
 // each time its life falls past a threshold; when it shatters it leaves items and potions. Every map has its own colour
-// of rift (the client's src/render/rift.js). Shared by the server (Sim: placing, waves, loot) and the client.
+// of rift (the client's src/render/stones/rift-stone.js). Shared by the server (Sim: placing, waves, loot) and the
+// client.
 export const RIFT = {
   wild: 4, // stones in the wilds at a time
   respawn: [180, 300], // seconds before a broken one is replaced, somewhere else

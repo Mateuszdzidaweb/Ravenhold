@@ -1,15 +1,15 @@
 // The photographed snow, ice and rock on the land (tools/glacier_textures.py). Each scan is divided by its own average,
 // so it adds detail but doesn't change the light, and is read only where it shows.
 import * as THREE from 'three';
-import { TRI_GLSL } from '../../glacier.js';
 import { ICE_SCAN_GLSL } from './ice-materials.js';
 import { COLOUR_MARK, RELIEF_MARK } from './land-shader.js';
+import { ROCK_SCAN_GLSL } from './snowy-rock.js';
 
 const UNIFORMS_GLSL = `
 uniform sampler2D uRock, uSnowC, uTrailC, uTrailN, uIce, uIceN, uMask;
 uniform vec2 uMin, uSize;
 ${ICE_SCAN_GLSL}
-${TRI_GLSL}`;
+${ROCK_SCAN_GLSL}`;
 
 // The cliffs, and the ice on their faces of old glacier ice.
 const CLIFFS_GLSL = `

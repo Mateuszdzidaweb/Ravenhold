@@ -1,9 +1,10 @@
 // The crevasse: teeth of ice leaning out over the drop, and the bridges across it.
 import * as THREE from 'three';
-import { many } from '../../cave.js';
-import { BOX, R, SHARD, SNOWROCK, TAU } from '../../glacier.js';
+import { many, R, TAU } from '../../cave.js';
 import { getCrevasse } from './places.js';
 import { leanAtRandom } from '../scatter.js';
+import { BOX, SHARD } from './shapes.js';
+import { SNOWY_ROCK } from './snowy-rock.js';
 
 const TEETH_PER_SIDE = 4; // of the crevasse's outline
 const BRIDGE_PIECE = 1.2; // metres
@@ -38,7 +39,7 @@ function addBridges({ group, makeIce, snowyRock }, bridges) {
   }
   const snow = new THREE.MeshStandardMaterial({ color: 0xdfe8ef, roughness: 0.9 });
   group.add(many(BOX, snow, parts.snow));
-  group.add(many(SNOWROCK, snowyRock, parts.rock));
+  group.add(many(SNOWY_ROCK, snowyRock, parts.rock));
   group.add(many(SHARD, makeIce(0xcfeefa), parts.icicles));
 }
 

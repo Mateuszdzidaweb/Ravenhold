@@ -1,6 +1,6 @@
 // Mist lying in the chasms: big soft sheets at different depths.
 import * as THREE from 'three';
-import { R, TAU } from '../../glacier.js';
+import { R, TAU } from '../../cave.js';
 import { createGlowTexture } from './glow-texture.js';
 
 const SHEETS = 40;

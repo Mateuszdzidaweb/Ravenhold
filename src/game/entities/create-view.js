@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { THEME } from '../../theme.js';
 import { createDrawnFigure } from '../../render/drawn-figure.js';
-import { pillarView } from '../../render/glacier.js';
 import { createModelFigure } from '../../render/models/figures/figure.js';
-import { RIFT_COLOUR, riftView } from '../../render/rift.js';
+import { createCrystalPillar } from '../../render/stones/crystal-pillar.js';
+import { createRiftStone } from '../../render/stones/rift-stone.js';
+import { getRiftColour } from '../../render/stones/rift-stone/rift-colours.js';
 import { bodyOf } from './bodies.js';
 import { stopEmbers } from './embers.js';
 
@@ -71,8 +72,8 @@ function createFigure(details) {
 }
 
 function createModel({ k: kind, zn: zone }) {
-  if (kind === 'crystal_pillar') return pillarView();
-  if (kind === 'rift_stone') return riftView(zone, game.fx);
+  if (kind === 'crystal_pillar') return createCrystalPillar();
+  if (kind === 'rift_stone') return createRiftStone(zone, game.fx);
   if (THEME.useModels === false || kind === 'player' || kind === 'escort') return null;
   return createModelFigure(kind);
 }
@@ -106,7 +107,7 @@ function labelClass({ k: kind, id }) {
 }
 
 function colorRiftLabel(label, zone) {
-  const color = RIFT_COLOUR[zone] || RIFT_COLOUR.town;
+  const color = getRiftColour(zone);
   label.classList.add('rift');
   label.style.setProperty('--rift', '#' + color.toString(16).padStart(6, '0'));
 }

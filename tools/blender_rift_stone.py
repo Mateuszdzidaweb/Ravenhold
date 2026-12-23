@@ -1,5 +1,5 @@
 # Rift Stone: the Meshy preview shape (untextured) -> a light game mesh, about 4,000 triangles, 2.4 m
-# tall, feet at 0, no materials (src/render/rift.js draws it)
+# tall, feet at 0, no materials (src/render/stones/rift-stone.js draws it)
 # /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/blender_rift_stone.py --
 # assets/raw/rift_stone/preview.glb public/models/rift_stone.glb
 import bpy, sys, mathutils

@@ -1,10 +1,11 @@
 // What stands about in every place: clusters of ice crystals, tall spikes, snow-capped boulders, and in some places
 // crystals that glow. They keep off the middle, so fights have room.
 import * as THREE from 'three';
-import { many } from '../../cave.js';
-import { R, SHARD, SNOWROCK, TAU } from '../../glacier.js';
-import { createGlowingIce } from './ice-materials.js';
+import { many, R, TAU } from '../../cave.js';
 import { leanAtRandom } from '../scatter.js';
+import { createGlowingIce } from './ice-materials.js';
+import { SHARD } from './shapes.js';
+import { SNOWY_ROCK } from './snowy-rock.js';
 
 // `light`: the colour of the pool of light under each.
 const GLOWING_PLACES = [
@@ -80,7 +81,7 @@ function placeCluster(crystals, x, z, { count, spread, sizes, lean }) {
 }
 
 function createBoulders(material, boulders) {
-  const mesh = many(SNOWROCK, material, boulders);
+  const mesh = many(SNOWY_ROCK, material, boulders);
   const colour = new THREE.Color();
   for (let index = 0; index < boulders.length; index++) {
     mesh.setColorAt(index, colour.setHSL(0.6, 0.08, R(0.7, 0.95)));

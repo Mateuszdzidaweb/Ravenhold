@@ -1,6 +1,6 @@
 // Wind ripples and grain in the snow, for the themes without a snow scan: a small tiling normal map made here.
 import * as THREE from 'three';
-import { TAU } from '../../glacier.js';
+import { TAU } from '../../cave.js';
 
 const SIZE = 256; // pixels
 const GRAIN_SIZE = 64; // must be a power of two

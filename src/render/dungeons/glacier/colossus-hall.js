@@ -1,8 +1,8 @@
 // The Colossus's hall: a ring of tall pillars of ice, and two rings of light on the floor.
 import * as THREE from 'three';
-import { many } from '../../cave.js';
-import { R, SHARD, TAU } from '../../glacier.js';
+import { many, R, TAU } from '../../cave.js';
 import { createFloorRing } from '../floor-ring.js';
+import { SHARD } from './shapes.js';
 
 const PILLARS = 10;
 const RING = { width: 0.08, colour: 0x8fd8ff, opacity: 0.4, blending: THREE.AdditiveBlending };

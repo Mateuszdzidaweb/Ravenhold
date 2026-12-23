@@ -1,9 +1,9 @@
 // The walls of ice across the ways on: blocks with jagged spikes along the top. A wall sinks as it melts. The seal, the
 // one that opens to the guardians' runes, has rune stones that light as you gather them.
 import * as THREE from 'three';
-import { many } from '../../cave.js';
-import { R, SHARD } from '../../glacier.js';
+import { many, R } from '../../cave.js';
 import { leanAtRandom } from '../scatter.js';
+import { SHARD } from './shapes.js';
 
 const BLOCK_SPACING = 1.05; // metres
 const MELT_TIME = 2.5; // seconds

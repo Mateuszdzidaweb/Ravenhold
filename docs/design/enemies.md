@@ -226,7 +226,7 @@ Every kind has one skill of its own (`ENEMY_SKILL` in `shared/bestiary.js`, cast
 
 Tested by `npm run check:enemies` (`tools/check-enemy-skills.mjs`): every kind warns, then catches a player standing still with its status, and misses one who rolls out at the warning. Also the stun and freeze rules below, and that two creatures never cast at one player at once.
 
-### 4.7a Rift Stones (14 Nov 2026; rules in `shared/rift.js`, the server's side in `Sim.placeStone` / `stoneWaves` / `stoneLoot`, the look in `src/render/rift.js`)
+### 4.7a Rift Stones (14 Nov 2026; rules in `shared/rift.js`, the server's side in `Sim.placeStone` / `stoneWaves` / `stoneLoot`, the look in `src/render/stones/rift-stone.js`)
 
 Cursed standing stones split by glowing veins. Each map has its own colour of rift: yellow-green in the wilds, violet in the Hollow Deep, ice-blue in Frostfang Glacier.
 

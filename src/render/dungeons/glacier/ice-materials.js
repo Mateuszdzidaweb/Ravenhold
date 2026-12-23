@@ -1,6 +1,5 @@
 // The materials of the glacier's ice.
 import * as THREE from 'three';
-import { iceMat } from '../../glacier.js';
 
 // The ice scan projected from three sides, over its own average, so it adds cracks but doesn't darken.
 export const ICE_SCAN_GLSL = `
@@ -16,11 +15,24 @@ vec3 triIce(sampler2D scan, vec3 place, vec3 facing) {
 
 const SHARD_HEIGHT = '1.8'; // metres, of the SHARD shape before it is scaled
 
+// Glassy ice with flat faces.
+export function createIce(colour, options = {}) {
+  return new THREE.MeshStandardMaterial({
+    color: colour,
+    roughness: 0.18,
+    metalness: 0.05,
+    flatShading: true,
+    emissive: 0x0c2230,
+    emissiveIntensity: 0.6,
+    ...options,
+  });
+}
+
 // Makes ice that is deep blue at the foot and bright at the tip, with a pale rim where it turns away from you.
 // `scan`: the ice scan that runs through it, where the theme has one.
 export function createIceMaker(scan) {
   return (colour, options) => {
-    const material = iceMat(colour, options);
+    const material = createIce(colour, options);
     material.onBeforeCompile = shader => {
       if (scan) addScan(shader, scan.map);
       shadeByHeight(shader);

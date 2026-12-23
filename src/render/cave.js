@@ -8,25 +8,11 @@
 // not with the game); this file keeps the mouth and the helpers both dungeon themes use.
 import * as THREE from 'three';
 import { CAVE } from '../../shared/dungeon.js';
+import { LUMPY_ROCK } from './dungeons/lumpy-rock.js';
 import { propInstance } from './models.js';
 
 export const R = (a, b) => a + Math.random() * (b - a);
 export const TAU = Math.PI * 2;
-
-// a lumpy rock, shared by every boulder (flat-shaded, a little noise on the vertices)
-const ROCK = (() => {
-  const geometry = new THREE.IcosahedronGeometry(1, 1);
-  const positions = geometry.attributes.position;
-  for (let index = 0; index < positions.count; index++) {
-    const x = positions.getX(index);
-    const y = positions.getY(index);
-    const z = positions.getZ(index);
-    const k = 1 + Math.sin(x * 3.1 + z * 2.3) * 0.12 + Math.cos(y * 4.2 + x * 1.7) * 0.1;
-    positions.setXYZ(index, x * k, y * k, z * k);
-  }
-  geometry.computeVertexNormals();
-  return geometry;
-})();
 
 const rockMat = (hex = 0x6a625a) =>
   new THREE.MeshStandardMaterial({ color: hex, roughness: 0.95, flatShading: true });
@@ -47,7 +33,7 @@ export const reliefNormal = (tile, k, weight = '1.0') => `{ vec3 nW = normalize(
 
 // many boulders as one instanced mesh: list of { x, y, z, sx, sy, sz, ry }
 export function rocks(list, mat) {
-  const mesh = new THREE.InstancedMesh(ROCK, mat, list.length);
+  const mesh = new THREE.InstancedMesh(LUMPY_ROCK, mat, list.length);
   const o = new THREE.Object3D();
   const colour = new THREE.Color();
   list.forEach((r, index) => {
@@ -60,7 +46,7 @@ export function rocks(list, mat) {
   });
   // how wet each rock is (the cave's wet rock, Dark fantasy)
   if (list.some(r => r.wet !== undefined)) {
-    mesh.geometry = ROCK.clone();
+    mesh.geometry = LUMPY_ROCK.clone();
     mesh.geometry.setAttribute(
       'aWet',
       new THREE.InstancedBufferAttribute(
