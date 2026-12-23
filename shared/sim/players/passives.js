@@ -1,6 +1,6 @@
 // Taking and giving back passives (shared/passive-tree.js). Part of the Sim (shared/sim.js copies these methods onto
 // it, so `this` is the Sim).
-import { canAllocate, canRefund, refundCost, routeTo } from '../../passive-tree.js';
+import { canAllocate, canRefund, isPassive, refundCost, routeTo } from '../../passive-tree.js';
 import { ATTR, PASSIVES } from '../../skills.js';
 import { isSafeSpot } from '../zones.js';
 
@@ -50,7 +50,7 @@ export class PassivesPart {
 }
 
 function findNodes({ passives }, id, isRoute) {
-  if (!PASSIVES[id]) return null;
+  if (!isPassive(id)) return null;
   if (canAllocate(passives, id)) return [id];
   return isRoute ? routeTo(passives, id) : null;
 }

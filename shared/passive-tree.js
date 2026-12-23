@@ -508,8 +508,12 @@ export const nodeStats = (id, pick) => {
   return passive.kind === 'attr' ? { [pick || passive.attr]: ATTR_PICK } : passive.stats;
 };
 
+// `id` may come from a player's message, or an old save: a list of one id would read as that id, but count as a node
+// of its own each time it is taken.
+export const isPassive = id => typeof id === 'string' && Object.hasOwn(PASSIVES, id);
+
 export const canAllocate = (have, id) =>
-  !have.has(id) && !!PASSIVES[id] && PASSIVES[id].links.some(link => have.has(link));
+  !have.has(id) && isPassive(id) && PASSIVES[id].links.some(link => have.has(link));
 
 // the shortest way from what you have to a node: the nodes you'd take, in order (empty if you have it; null if
 // unreachable)

@@ -110,6 +110,15 @@ const send = (sim, p, m) => {
     'an attribute node gives +3 to the attribute you pick',
     `${key}: Int ${int0} → ${p.S.int}`,
   );
+  // made-up messages
+  p.passivePts = 5;
+  const taken = p.passives.size;
+  for (const id of [['n_deadeye'], ['n_deadeye'], [first], 'constructor', '__proto__', null, {}]) {
+    send(sim, p, { t: 'passive', id });
+    send(sim, p, { t: 'passive', id, route: 1 });
+  }
+  ok(p.passives.size === taken && p.passivePts === 5, "a made-up node can't be taken, nor one twice");
+  p.passivePts = 1;
   // refunds
   p.zone = 'town';
   p.x = 0;
@@ -137,6 +146,12 @@ const send = (sim, p, m) => {
       q.passivePts === p.passivePts &&
       JSON.stringify(q.attrPick) === JSON.stringify(p.attrPick),
     'saved and loaded as it was',
+  );
+  const { sim: twiceSim, p: twice } = player();
+  twiceSim.restore(twice, { ...s, passives: [...s.passives, ['n_deadeye'], ['n_deadeye']] });
+  ok(
+    twice.passives.size === p.passives.size && twice.passivePts === p.passivePts + 2,
+    'a node saved more than once gives the extra points back',
   );
   // an old (v3) save: every point back, plus the boss quests' points
   const old = {

@@ -1,4 +1,5 @@
 // A saved character's passive tree.
+import { isPassive } from '../../../passive-tree.js';
 import { questPassivePts } from '../../../quests.js';
 import { PASSIVES } from '../../../skills.js';
 import { ATTRIBUTES } from '../passives.js';
@@ -21,11 +22,11 @@ export function restorePassives(player, save) {
   if (isCurrent) restoreAttributePicks(player, save.attrPick);
 }
 
-// A node that no longer exists gives its point back.
+// A node that no longer exists, or is there twice, gives its point back.
 function takeNodes(player, nodes) {
   for (const node of nodes) {
     if (node === 'root') continue;
-    if (PASSIVES[node]) player.passives.add(node);
+    if (isPassive(node) && !player.passives.has(node)) player.passives.add(node);
     else player.passivePts++;
   }
 }
