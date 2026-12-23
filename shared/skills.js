@@ -794,7 +794,7 @@ export const ROOT_SKILL = { archer: 'power', warrior: 'heavy' };
 export const pathName = el => ELEMENTS[el]?.name || WAYS[el]?.name || el;
 export const pathCol = el => ELEMENTS[el]?.col || WAYS[el]?.col || '#e8c88a';
 // skills that were replaced: a save's ranks, bar slots, sockets and gems carry over under the new id
-// (shared/sim/players.js restore)
+// (shared/sim/players/restore/skills.js)
 export const SKILL_RENAMES = { bloom: 'swarm' };
 // A wave of Toxic Rain is announced this many seconds before it lands ('wave', sim.js), so that the client's arrows
 // start falling then.
@@ -863,7 +863,7 @@ export const rankTier = r => {
 
 // the skill points in a rank (the first comes free; books aren't points)
 export const rankRefund = r => Math.max(0, Math.min(r, POINT_RANKS) - 1);
-// a save's skill ranks: 2 = this scale; older ones are carried over (shared/sim/players.js)
+// a save's skill ranks: 2 = this scale; older ones are carried over (shared/sim/players/restore/skills.js)
 export const SKILL_SAVE = 2;
 // an old rank (1-5) on the new scale: as strong as it was
 export const oldRank = r => Math.min(10, 2 * r + 1);

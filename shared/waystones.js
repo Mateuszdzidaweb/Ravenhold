@@ -1,7 +1,7 @@
 // Waystones and outposts. Haldane Farm, the watch post on the old road and the ruined shrine become outposts as the
 // main story reaches them: each has a waystone, lit by walking up to it, and a trader. A lit waystone lets you travel
 // to the town's stone or any other you have lit (click it), and when you die you wake at the nearest lit one instead of
-// the town square. Shared by the server (shared/sim/players.js: lighting, travel, waking) and the client (the stones,
+// the town square. Shared by the server (shared/sim/players/waystones.js) and the client (the stones,
 // the window, the maps).
 export const WAYSTONES = [
   { id: 'town', name: 'Ravenhold', x: 22, z: 3, rot: 0 }, // in the main street, inside the east gate: always lit

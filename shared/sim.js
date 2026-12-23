@@ -50,6 +50,11 @@ import { tickMissiles } from './sim/missiles.js';
 import { PartyPart } from './sim/party.js';
 import { PlayerTickPart } from './sim/player-tick.js';
 import { PlayersPart } from './sim/players.js';
+import { BagPart } from './sim/players/bag.js';
+import { PassivesPart } from './sim/players/passives.js';
+import { SavingPart } from './sim/players/saving.js';
+import { StashPart } from './sim/players/stash.js';
+import { WaystonesPart } from './sim/players/waystones.js';
 import { PortalsPart } from './sim/portals.js';
 import { QuestsPart } from './sim/quests.js';
 import { RiftStonesPart } from './sim/rift-stones.js';
@@ -194,6 +199,7 @@ const PARTS = [
   ArrowFlightPart,
   ArrowsPart,
   AttacksPart,
+  BagPart,
   BlastsPart,
   BossLootPart,
   BountyPart,
@@ -221,6 +227,7 @@ const PARTS = [
   OnDeathPart,
   OnHitPart,
   PartyPart,
+  PassivesPart,
   PlantingPart,
   PlayerTickPart,
   PlayersPart,
@@ -228,14 +235,17 @@ const PARTS = [
   ProgressPart,
   QuestsPart,
   RiftStonesPart,
+  SavingPart,
   SlamsPart,
   SnapshotsPart,
+  StashPart,
   StatusPart,
   StrikesPart,
   TargetsPart,
   TradePart,
   UseGemsPart,
   WalkingPart,
+  WaystonesPart,
 ];
 
 for (const part of PARTS) {
