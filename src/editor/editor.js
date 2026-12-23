@@ -1,9 +1,11 @@
-// The map editor (/editor, on dev servers only: RAVENHOLD_DEV=1). It edits the town map (shared/maps/town.json) and,
-// through dungeon.js, the dungeons (shared/maps/dungeons.json).
+// The map editor (/editor, on dev servers only: RAVENHOLD_DEV=1). It edits the town map (shared/maps/town.json) and the
+// dungeons (shared/maps/dungeons.json).
 //
-// This file connects the parts: town/ (the town map: its items, drawing, editing and problems), panels/ (what is round
-// the map), and the mouse, keys, history and saving. They share the `editor` object made here.
-import { createDungeonEditor } from './dungeon.js';
+// This file connects the parts: town/ and dungeon/ (each map: its items, drawing, editing and problems), panels/ (what
+// is round the map), and the mouse, keys, history and saving. They share the `editor` object made here.
+import { drawDungeon } from './dungeon/drawing.js';
+import { createDungeons } from './dungeon/dungeons.js';
+import { createDungeonPointer } from './dungeon/pointer.js';
 import { createHistory } from './history.js';
 import { connectKeys } from './keys.js';
 import { keepLastPlace, returnToLastPlace } from './last-place.js';
@@ -13,20 +15,18 @@ import { buildLayerList } from './panels/layer-list.js';
 import { createLoadEstimate } from './panels/load-estimate.js';
 import { createMapPicker } from './panels/map-picker.js';
 import { buildPalette, markPalette } from './panels/palette.js';
-import { getCreaturePreview } from './panels/pictures.js';
 import { showSelection } from './panels/selection-panel.js';
 import { createWarnings } from './panels/warnings.js';
 import { createPlayAt } from './play-here.js';
 import { connectPointer } from './pointer.js';
 import { createSaving } from './saving.js';
-import { strokeRing } from './town/brush.js';
 import { drawTown } from './town/drawing.js';
 import { createEdits } from './town/edits.js';
 import { LAYERS } from './town/lists.js';
 import { createPlacing } from './town/placing.js';
 import { createTownPointer } from './town/pointer.js';
 import { createWalkable } from './town/walkable.js';
-import { getHue, roundPlace } from './values.js';
+import { roundPlace } from './values.js';
 import { createViewSwitch } from './view-switch.js';
 import { createView } from './view.js';
 
@@ -44,7 +44,7 @@ const editor = {
   map,
   known: meta.known, // what may be placed
   creatures: meta.enemy, // what each kind of creature is
-  selection: [], // { list, item }, and `point` for one point of a road
+  selection: [], // on the town map: { list, item }, and `point` for one point of a road
   placing: null, // what the next click does (town/placing.js)
   hovered: null, // { list, item } under the pointer
   pointer: { at: null, box: null }, // [left, top] on the canvas; the box being drawn, { from, to }
@@ -67,30 +67,8 @@ const editor = {
   },
 };
 
-editor.dungeons = createDungeonEditor({
-  view: editor.view,
-  toS: editor.toScreen,
-  W: editor.getWidth,
-  H: editor.getHeight,
-  r1: roundPlace,
-  hue: getHue,
-  kindPic: getCreaturePreview,
-  META: meta,
-  snapshot: () => editor.history.remember(),
-  changed: () => markChanged('dungeons'),
-  refresh,
-  draw,
-  status: showStatus,
-  mouseW: () => editor.pointer.at && editor.toWorld(...editor.pointer.at),
-  pickDoor(dungeon) {
-    setMode('town');
-    editor.placing = { door: dungeon.key };
-    refresh();
-  },
-});
-editor.dungeons.file = dungeonFile;
-
 editor.history = createHistory(editor);
+editor.dungeons = createDungeons(editor, dungeonFile);
 editor.walkable = createWalkable(editor);
 editor.loadEstimate = createLoadEstimate(editor);
 editor.saving = createSaving(editor);
@@ -99,7 +77,7 @@ editor.placer = createPlacing(editor);
 editor.playAt = createPlayAt(editor);
 editor.viewSwitch = createViewSwitch(editor);
 editor.keys = connectKeys(editor);
-connectPointer(editor, createTownPointer(editor));
+connectPointer(editor, { town: createTownPointer(editor), dungeon: createDungeonPointer(editor) });
 const warnings = createWarnings(editor);
 const mapPicker = createMapPicker(editor);
 let settling = 0; // the timer of the slow counts
@@ -108,15 +86,7 @@ function draw() {
   context.fillStyle = '#0a0806';
   context.fillRect(0, 0, editor.getWidth(), editor.getHeight());
   if (editor.mode === 'town') drawTown(editor, context);
-  else drawDungeon();
-}
-
-function drawDungeon() {
-  const { dungeons, placing, pointer } = editor;
-  dungeons.draw(context);
-  if (!pointer.at) return;
-  if (dungeons.place && !dungeons.place.pts) strokeRing(context, pointer.at, 8, '#ecd49a');
-  if (placing?.isPlay) strokeRing(context, pointer.at, 9, '#7ad07a');
+  else drawDungeon(editor, context);
 }
 
 function fitCanvas() {
@@ -155,7 +125,7 @@ function refresh() {
   markPalette(editor);
   showHint(editor);
   find('#play').classList.toggle('on', !!placing?.isPlay);
-  canvas.classList.toggle('place', !!placing || (isInDungeon && !!dungeons.place));
+  canvas.classList.toggle('place', !!placing || (isInDungeon && !!dungeons.placing));
   find('#undo').disabled = !history.canUndo();
   find('#redo').disabled = !history.canRedo();
   mapPicker.update();
@@ -177,11 +147,11 @@ function setMode(mode, dungeonKey) {
   editor.selection = [];
   editor.hovered = null;
   if (!editor.placing?.door) editor.placing = null;
-  dungeons.place = null;
+  dungeons.placing = null;
   document.body.dataset.mode = mode;
   buildPalette(editor);
   buildLayerList(editor);
-  if (mode === 'dungeon') dungeons.fit();
+  if (mode === 'dungeon') dungeons.showAll();
   else editor.showTown();
   refresh();
   editor.viewSwitch.view3d.modeChanged(view.x, view.z);

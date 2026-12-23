@@ -1,9 +1,9 @@
 // The list of warnings. Those about items as they are in the saved map are kept apart: they are not this edit's.
+import { findDungeonProblems } from '../dungeon/problems.js';
 import { findTownProblems } from '../town/problems.js';
 import { getPlace } from '../town/items.js';
 
 const CLOSE_UP = 12; // pixels per metre
-const NEAR_DOOR = 10; // metres
 
 export function createWarnings(editor) {
   const list = document.querySelector('#warns');
@@ -42,8 +42,9 @@ export function createWarnings(editor) {
   }
 
   function goTo(warning) {
-    if (editor.mode === 'dungeon') {
-      editor.dungeons.focus(warning.source);
+    if (warning.part) {
+      editor.dungeons.selection = [warning.part];
+      editor.dungeons.show(warning.part);
     } else if (warning.item) {
       const { list: itemList, item } = warning;
       editor.selection = [{ list: itemList, item }];
@@ -69,24 +70,4 @@ export function createWarnings(editor) {
       show();
     },
   };
-}
-
-// The dungeon builder's own (`source` is what it knows the problem by), and its door on the town map.
-function findDungeonProblems({ dungeons, saving, map, walkable }) {
-  const { mouth, outside } = dungeons.D();
-  const problems = dungeons
-    .checkAll(saving.findDungeonErrors)
-    .map(source => ({ text: source.t, isBad: source.bad, source }));
-  const isDoorOpen = [mouth, outside].every(({ x, z }) => walkable.getState(x, z) === 'open');
-  if (!isDoorOpen) {
-    const text = "Its door on the main map is blocked or can't be reached (Pick on the main map)";
-    problems.unshift({ text, isBad: true, source: { t: text } });
-  }
-  const near = map.enemySpawns.filter(({ x, z }) => Math.hypot(x - mouth.x, z - mouth.z) < NEAR_DOOR).length;
-  if (near) {
-    const creatures = `${near} wild creature${near === 1 ? '' : 's'}`;
-    const text = `${creatures} spawn within 10 m of its door on the main map: you'd come out into a fight`;
-    problems.push({ text, isBad: false, source: { t: text } });
-  }
-  return problems;
 }

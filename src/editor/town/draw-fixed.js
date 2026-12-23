@@ -1,6 +1,6 @@
 // Draws what is on the town map but can't be edited here: the walls, the people, the ways out and where you arrive.
 import { NPCS, PORTALS, TOWERS, WALL_THICK, WALLS, ZONES } from '../../../shared/world.js';
-import { fillDiamond, fillDot, strokeRing, write } from './brush.js';
+import { fillDiamond, fillDot, strokeRing, write } from '../brush.js';
 
 export function drawWalls({ context, toScreen, toBox, scale }) {
   const half = WALL_THICK / 2;

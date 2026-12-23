@@ -1,7 +1,8 @@
 // Draws the town map: the ground, then each layer, then what is selected, placed or under the pointer.
 import { roadPath } from '../../../shared/roads.js';
 import { CELL, PIER, QUAY_X, ZONES } from '../../../shared/world.js';
-import { fillDot, strokeRing, write } from './brush.js';
+import { strokeRing, write } from '../brush.js';
+import { drawHandles } from '../handles.js';
 import { drawBuildings, drawChests, drawDecor, drawProps, drawRegions, drawRoads } from './draw-items.js';
 import { drawCreatures } from './draw-creatures.js';
 import { drawPeople, drawWalls } from './draw-fixed.js';
@@ -10,6 +11,7 @@ import { getLabel, getPlace, matchesSearch } from './items.js';
 import { ROADS } from './lists.js';
 
 const GOLD = '#ecd49a';
+const REGION_RIM = '#bcd0f4';
 
 export function drawTown(editor, context) {
   const { layers, search } = editor;
@@ -45,7 +47,7 @@ export function drawTown(editor, context) {
   drawLayer(layers.chestSpots, drawChests);
   drawLayer(layers.enemySpawns, drawCreatures);
   drawLayer(layers.fixed, drawPeople);
-  drawHandles(painter, editor);
+  drawHandles(context, getHandles(editor.selection, toScreen), editor.selection, REGION_RIM);
   if (editor.placing?.points?.length) drawNewRoad(painter, editor);
   if (editor.hovered) drawName(painter, editor);
   if (editor.pointer.box) drawBox(painter, editor.pointer.box);
@@ -70,35 +72,6 @@ function drawGrid({ context, toScreen, scale }, { walkable }) {
   const [left, top] = toScreen(grid.minX, grid.minZ);
   context.drawImage(picture, left, top, picture.width * CELL * scale, picture.height * CELL * scale);
   context.restore();
-}
-
-function drawHandles({ context, toScreen }, { selection }) {
-  for (const handle of getHandles(selection, toScreen)) {
-    const [left, top] = handle.at;
-    context.lineWidth = 1.5;
-    if (handle.kind === 'point') {
-      const isPicked = selection.some(({ item, point }) => item === handle.item && point === handle.index);
-      context.fillStyle = isPicked ? '#ffe7a0' : '#2a1f12';
-      context.strokeStyle = '#ffe7a0';
-      context.fillRect(left - 5, top - 5, 10, 10);
-      context.strokeRect(left - 5, top - 5, 10, 10);
-      continue;
-    }
-    const isRim = handle.kind === 'rim';
-    context.strokeStyle = isRim ? '#000' : GOLD;
-    fillDot(context, handle.at, 5, isRim ? '#bcd0f4' : '#0a0806cc');
-    context.stroke();
-    if (!isRim) strokePlus(context, left, top);
-  }
-}
-
-function strokePlus(context, left, top) {
-  context.beginPath();
-  context.moveTo(left - 3, top);
-  context.lineTo(left + 3, top);
-  context.moveTo(left, top - 3);
-  context.lineTo(left, top + 3);
-  context.stroke();
 }
 
 // The road being drawn, up to the pointer.

@@ -1,6 +1,6 @@
 // Draws the creatures' spawns: a dot each, coloured by kind.
 import { getHue } from '../values.js';
-import { fillDot, strokeRing } from './brush.js';
+import { fillDot, strokeRing } from '../brush.js';
 import { isInRegion } from './items.js';
 
 export function drawCreatures(painter, editor) {

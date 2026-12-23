@@ -10,10 +10,15 @@ export function createViewSwitch(editor) {
   const buttons = document.querySelectorAll('#vmode button');
   let shown = '2d';
 
-  const getTownState = () => ({
-    layers: editor.layers,
-    sel: editor.selection.map(({ list, item, point }) => ({ L: list, o: item, pt: point })),
-  });
+  // What it shows of either map.
+  const getShown = () => {
+    const isTown = editor.mode === 'town';
+    const { selection } = isTown ? editor : dungeons;
+    return {
+      layers: isTown ? editor.layers : { packs: true },
+      sel: selection.map(({ list, item, point }) => ({ L: list, o: item, pt: point })),
+    };
+  };
 
   // Null deselects, unless something is being added to the selection.
   const pickFrom = (selection, found, isSame, isAdding) => {
@@ -23,7 +28,7 @@ export function createViewSwitch(editor) {
 
   function pick(x, z, isAdding) {
     if (editor.mode === 'dungeon') {
-      dungeons.sel = pickFrom(dungeons.sel, dungeons.under(x, z), () => false, isAdding);
+      dungeons.selection = pickFrom(dungeons.selection, dungeons.findAt(x, z), () => false, isAdding);
     } else {
       const found = findItemAt(editor, x, z, view.k);
       editor.selection = pickFrom(editor.selection, found, ({ item }) => item === found.item, isAdding);
@@ -40,7 +45,7 @@ export function createViewSwitch(editor) {
       map: editor.map,
       dfile: dungeons.file,
       key: dungeons.key,
-      ...(editor.mode === 'town' ? getTownState() : { layers: { packs: true }, sel: dungeons.sel }),
+      ...getShown(),
     }),
     onPick: pick,
     onMove(x, z) {

@@ -5,6 +5,7 @@
 // (about 28 calls out on average). What counts lies within 24 m to the sides of the hero and 20 m up and down,
 // further than the screen shows, because of the shadows.
 import { ZONES } from '../../../shared/world.js';
+import { describeDungeonLoad } from '../dungeon/load-estimate.js';
 import { isInTown } from '../town/lists.js';
 
 const COSTS = { buildings: 43, props: 6, decor: 2.5, chestSpots: 3, enemySpawns: 1.7 };
@@ -36,7 +37,7 @@ export function createLoadEstimate(editor) {
     show() {
       const element = document.querySelector('#perf');
       if (editor.mode === 'dungeon') {
-        element.innerHTML = editor.dungeons.perfHtml();
+        element.innerHTML = describeDungeonLoad(editor.dungeons.current);
         return;
       }
       const now = estimate(editor.map);

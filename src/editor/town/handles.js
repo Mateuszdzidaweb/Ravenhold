@@ -1,9 +1,7 @@
 // The handles of what is selected: a road's points, a + between each two to add one, and a region's rim.
+// See ../handles.js for what a handle is.
 import { isRoad } from './lists.js';
 
-const REACH = 7; // pixels
-
-// Each is { kind: 'rim' | 'point' | 'add', list, item, index, at: [left, top] }.
 export function getHandles(selection, toScreen) {
   const handles = [];
   const roads = new Set();
@@ -25,8 +23,4 @@ function getRoadHandles(list, item, toScreen) {
     return { kind: 'add', list, item, index: index + 1, at: toScreen((beforeX + x) / 2, (beforeZ + z) / 2) };
   });
   return [...points, ...middles];
-}
-
-export function findHandle({ selection, toScreen }, left, top) {
-  return getHandles(selection, toScreen).find(({ at }) => Math.hypot(at[0] - left, at[1] - top) <= REACH);
 }

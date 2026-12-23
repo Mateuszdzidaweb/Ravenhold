@@ -1,4 +1,5 @@
 // The panel about what is selected: its fields and buttons.
+import { showDungeonPanel } from '../dungeon/panel.js';
 import { getLabel, getPlace, isInRegion } from '../town/items.js';
 import { ROADS } from '../town/lists.js';
 import { createFields } from './selection-fields.js';
@@ -10,7 +11,7 @@ export function showSelection(editor) {
   const panel = document.querySelector('#props');
   const { mode, selection } = editor;
   if (mode === 'dungeon') {
-    editor.dungeons.panel(panel);
+    showDungeonPanel(panel, editor);
     return;
   }
   if (!selection.length) {

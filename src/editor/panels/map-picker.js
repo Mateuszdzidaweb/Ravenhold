@@ -23,9 +23,9 @@ export function createMapPicker(editor) {
     if (value === 'town') {
       editor.setMode('town');
     } else if (value.startsWith('+')) {
-      const { key } = dungeons.newDungeon(value.slice(1));
+      dungeons.add(value.slice(1));
       picker.update();
-      editor.setMode('dungeon', key);
+      editor.setMode('dungeon', dungeons.key);
     } else {
       editor.setMode('dungeon', value);
     }

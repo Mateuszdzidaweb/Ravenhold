@@ -1,4 +1,5 @@
 // The line over the map that says what a click does now.
+import { getDungeonHint } from '../dungeon/hint.js';
 import { ROADS } from '../town/lists.js';
 
 export function showHint(editor) {
@@ -15,7 +16,7 @@ function getHint(editor) {
     const dungeon = dungeons.file.dungeons.find(({ key }) => key === placing.door);
     return `Click the main map where the door of ${dungeon?.name} goes. Esc to cancel.`;
   }
-  if (mode === 'dungeon') return dungeons.hint();
+  if (mode === 'dungeon') return getDungeonHint(editor);
   return placing ? getPlacingHint(editor) : '';
 }
 

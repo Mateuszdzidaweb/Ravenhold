@@ -1,49 +1,24 @@
 // The mouse on the town map: selecting, moving, and drawing a box round things.
-import { copy, roundPlace } from '../values.js';
-import { findHandle } from './handles.js';
+import { dragHandle, dragSelection } from '../drags.js';
+import { findHandle } from '../handles.js';
+import { roundPlace } from '../values.js';
+import { getHandles } from './handles.js';
 import { findItemAt, getPlace, moveFrom } from './items.js';
 import { isInTown, PLACED_LISTS } from './lists.js';
 
-const DRAG_START = 3; // pixels
+const SMALLEST_BOX = 3; // pixels
 const SMALLEST_REGION = 2; // metres
 
-// A drag is { move, finish }: called with where the pointer is, and when the button is let go.
 export function createTownPointer(editor) {
   const { history, pointer } = editor;
 
-  // `isStarted`: the edit it belongs to is already in the history.
-  function dragSelection({ x: startX, z: startZ }, isStarted = false) {
-    const moved = editor.selection.map(selected => ({ selected, before: copy(selected.item) }));
-    let hasMoved = isStarted;
-    return {
-      move({ x, z }) {
-        const [dx, dz] = [x - startX, z - startZ];
-        if (!hasMoved) {
-          if (Math.hypot(dx, dz) * editor.view.k < DRAG_START) return;
-          history.remember();
-          hasMoved = true;
-        }
-        for (const { selected, before } of moved) {
-          moveFrom(before, selected, dx, dz);
-        }
-        editor.draw();
-      },
-      finish: () => hasMoved && editor.markChanged(),
-    };
-  }
+  const startDrag = (from, isStarted) =>
+    dragSelection(editor, { selection: editor.selection, moveFrom, from, isStarted });
 
-  function dragRim(region) {
-    let hasMoved = false;
-    return {
-      move({ x, z }) {
-        if (!hasMoved) history.remember();
-        hasMoved = true;
-        region.r = roundPlace(Math.max(SMALLEST_REGION, Math.hypot(x - region.x, z - region.z)));
-        editor.draw();
-      },
-      finish: () => hasMoved && editor.markChanged(),
-    };
-  }
+  const dragRim = region =>
+    dragHandle(editor, ({ x, z }) => {
+      region.r = roundPlace(Math.max(SMALLEST_REGION, Math.hypot(x - region.x, z - region.z)));
+    });
 
   function dragBox({ at: from }) {
     pointer.box = { from, to: from };
@@ -55,7 +30,7 @@ export function createTownPointer(editor) {
       finish() {
         const { to } = pointer.box;
         pointer.box = null;
-        if (Math.abs(to[0] - from[0]) > DRAG_START) selectInBox(from, to);
+        if (Math.abs(to[0] - from[0]) > SMALLEST_BOX) selectInBox(from, to);
       },
     };
   }
@@ -76,14 +51,14 @@ export function createTownPointer(editor) {
     if (kind === 'rim') return dragRim(item);
     editor.selection = [{ list, item, point: index }];
     if (kind === 'point') {
-      const drag = dragSelection(spot);
+      const drag = startDrag(spot);
       editor.refresh();
       return drag;
     }
     history.remember();
     item.pts.splice(index, 0, [roundPlace(spot.x), roundPlace(spot.z)]);
     editor.markChanged();
-    return dragSelection(spot, true);
+    return startDrag(spot, true);
   }
 
   function pressItem(found, spot, isAdding) {
@@ -98,7 +73,7 @@ export function createTownPointer(editor) {
       const others = editor.selection.filter(({ item }) => item !== found.item);
       editor.selection = [...others, found];
     }
-    const drag = dragSelection(spot);
+    const drag = startDrag(spot);
     editor.refresh();
     return drag;
   }
@@ -116,7 +91,7 @@ export function createTownPointer(editor) {
         else placer.addAt(spot.x, spot.z);
         return null;
       }
-      const handle = findHandle(editor, ...spot.at);
+      const handle = findHandle(getHandles(editor.selection, editor.toScreen), ...spot.at);
       if (handle) return pressHandle(handle, spot);
       const found = findItemAt(editor, spot.x, spot.z, editor.view.k);
       if (found) return pressItem(found, spot, isAdding);

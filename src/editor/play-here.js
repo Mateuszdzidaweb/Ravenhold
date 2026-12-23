@@ -20,7 +20,7 @@ export function createPlayAt(editor) {
   }
 
   function playInDungeon(spot, x, z) {
-    const dungeon = editor.dungeons.D();
+    const dungeon = editor.dungeons.current;
     if (!insideDungeon(dungeon, x, z, 0.4)) {
       editor.showStatus('That spot is in the rock: pick open ground.', 'err');
       return;

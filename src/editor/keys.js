@@ -1,11 +1,14 @@
 // The editor's keys.
+import { createDungeonKeys } from './dungeon/keys.js';
+
 const NUDGES = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const NUDGE = 0.5; // metres
 const BIG_NUDGE = 2;
 const SIZE_STEP = 1.1;
 
 export function connectKeys(editor) {
-  const { edits, history } = editor;
+  const { edits, history, dungeons } = editor;
+  const dungeonKeys = createDungeonKeys(editor);
   const keys = { isSpaceHeld: false };
 
   // With Ctrl or Cmd held, in either mode.
@@ -36,19 +39,20 @@ export function connectKeys(editor) {
     editor.refresh();
   }
 
-  function nudge(event) {
+  function nudge(event, { nudge: move }) {
     const [x, z] = NUDGES[event.key];
     const step = event.shiftKey ? BIG_NUDGE : NUDGE;
-    edits.nudge(x * step, z * step);
+    move(x * step, z * step);
   }
 
-  function pressInDungeon(event) {
-    if (event.key === 'Escape' && editor.placing?.isPlay) {
-      editor.placing = null;
-      editor.refresh();
-      return;
-    }
-    editor.dungeons.keyDown(event);
+  function pressInDungeon(event, letter) {
+    const isDuplicate = (event.metaKey || event.ctrlKey) && letter === 'd';
+    const action = isDuplicate ? dungeons.edits.duplicate : dungeonKeys[event.key];
+    const isNudge = event.key in NUDGES && dungeons.selection.length > 0;
+    if (!action && !isNudge) return;
+    event.preventDefault();
+    if (isNudge) nudge(event, dungeons.edits);
+    else action(event);
   }
 
   function pressInTown(event, letter) {
@@ -57,7 +61,7 @@ export function connectKeys(editor) {
     const isNudge = event.key in NUDGES && editor.selection.length > 0;
     if (!action && !isNudge) return;
     if (!isCommand || letter === 'd') event.preventDefault();
-    if (isNudge) nudge(event);
+    if (isNudge) nudge(event, edits);
     else action(event);
   }
 
@@ -72,7 +76,7 @@ export function connectKeys(editor) {
       event.preventDefault();
       command(event);
     } else if (editor.mode === 'dungeon') {
-      pressInDungeon(event);
+      pressInDungeon(event, letter);
     } else {
       pressInTown(event, letter);
     }

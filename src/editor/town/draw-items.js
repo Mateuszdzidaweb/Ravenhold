@@ -1,6 +1,6 @@
 // Draws what can be edited on the town map, except for the creatures (draw-creatures.js).
 import { roadPath } from '../../../shared/roads.js';
-import { fillDot, traceCircle, write } from './brush.js';
+import { drawChest, fillDot, traceCircle, write } from '../brush.js';
 import { getRadius } from './items.js';
 import { getChestColour, isInTown, ROADS } from './lists.js';
 
@@ -109,14 +109,8 @@ export function drawDecor({ context, toScreen, scale, isSelected, fade }, { map 
 export function drawChests({ context, toScreen, scale, isSelected, fade }, { map }) {
   const size = Math.max(5, 0.9 * scale);
   for (const chest of map.chestSpots) {
-    const [left, top] = toScreen(chest.x, chest.z);
-    const isOn = isSelected(chest);
-    const box = [left - size / 2, top - size / 2, size, size];
     fade('chestSpots', chest, 0.2);
-    context.fillStyle = getChestColour(chest.kind);
-    context.fillRect(...box);
-    context.strokeStyle = isOn ? '#fff' : '#f0c040';
-    context.lineWidth = isOn ? 3 : 1.5;
-    context.strokeRect(...box);
+    const at = toScreen(chest.x, chest.z);
+    drawChest(context, at, { size, colour: getChestColour(chest.kind), isOn: isSelected(chest) });
   }
 }
