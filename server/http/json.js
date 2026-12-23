@@ -7,6 +7,7 @@ export function sendJson(res, status, body, headers = {}) {
 // The request's body as text, or null when it is longer than `limit` characters. `onTooLong` answers the request then:
 // it has to run before the reading stops, since stopping closes the connection.
 export async function readBody(req, limit, onTooLong) {
+  req.setEncoding('utf8'); // a letter of several bytes may come in two pieces
   let body = '';
   for await (const chunk of req) {
     body += chunk;

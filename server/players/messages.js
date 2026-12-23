@@ -1,7 +1,6 @@
 // Who answers each kind of message. What isn't about parties, friends, trading or the server itself goes to the game.
 export function createMessageHandler({
   joining,
-  countOnline,
   channels,
   switchChannel,
   parties,
@@ -35,7 +34,7 @@ export function createMessageHandler({
 
   return function handleMessage(ws, message) {
     if (message.t === 'hello') {
-      if (!ws.ch) joining.join(ws, message, countOnline);
+      if (!ws.ch) joining.join(ws, message);
       return;
     }
     if (!ws.ch) return;

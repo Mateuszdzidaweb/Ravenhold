@@ -24,15 +24,25 @@ const TYPES = {
   '.mp4': 'video/mp4',
 };
 
+const HOME_PAGE = path.join(BUILT_FOLDER, 'index.html');
 const HASHED_FOLDER = path.join(BUILT_FOLDER, 'assets') + path.sep;
 
 // Anything that isn't a file gets the game's page.
 export function serveBuiltFile(req, res) {
-  let file = path.join(BUILT_FOLDER, decodeURIComponent(req.url.split('?')[0]));
-  if (!file.startsWith(BUILT_FOLDER) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-    file = path.join(BUILT_FOLDER, 'index.html');
+  sendFile(req, res, findBuiltFile(req.url.split('?')[0]) || HOME_PAGE);
+}
+
+// The file at an address, or null when there is none or it isn't one of the game's.
+export function findBuiltFile(address) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(address);
+  } catch {
+    return null; // not a real address ('/%ff')
   }
-  sendFile(req, res, file);
+  const file = path.join(BUILT_FOLDER, decoded);
+  const isInside = file.startsWith(BUILT_FOLDER + path.sep);
+  return isInside && fs.existsSync(file) && fs.statSync(file).isFile() ? file : null;
 }
 
 function sendFile(req, res, file) {
@@ -63,7 +73,9 @@ function sendFile(req, res, file) {
     res.end();
     return;
   }
-  fs.createReadStream(sent).pipe(res);
+  fs.createReadStream(sent)
+    .on('error', () => res.destroy()) // the file went while it was being sent, as when the game is built again
+    .pipe(res);
 }
 
 function pickEncoding(accepted, file) {

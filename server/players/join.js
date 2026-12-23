@@ -4,10 +4,20 @@ import crypto from 'node:crypto';
 const REFUSED = 4003; // the connection's closing codes, which the client knows
 const OPENED_ELSEWHERE = 4001;
 
-// `playing`: save key -> connection.
-export function createJoining({ accounts, saves, stashes, saving, channels, parties, friends, market, playing }) {
-  // `countOnline`: how many are connected, for the log
-  function join(ws, hello, countOnline) {
+// `playing`: save key -> connection. `countOnline`: how many are connected, for the log.
+export function createJoining({
+  accounts,
+  saves,
+  stashes,
+  saving,
+  channels,
+  parties,
+  friends,
+  market,
+  playing,
+  countOnline,
+}) {
+  function join(ws, hello) {
     const chosen = chooseCharacter(hello);
     if (chosen.refusal) {
       refuse(ws, chosen.refusal);
@@ -86,6 +96,7 @@ export function createJoining({ accounts, saves, stashes, saving, channels, part
       stashes.save(ws.stashOwner);
       stashes.release(ws.stashOwner);
     }
+    if (ws.ch) console.log(`- ${ws.playerId} left (${countOnline()} online)`);
   }
 
   return { join, leave };

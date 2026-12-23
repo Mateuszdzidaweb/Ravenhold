@@ -38,6 +38,7 @@
     "check:lock": "node tools/check-lock.mjs",
     "check:maps": "node tools/check-maps.mjs",
     "check:hands": "node tools/check-hands.mjs",
+    "check:requests": "node tools/check-requests.mjs",
     "check:leaderboard": "node tools/check-leaderboard.mjs",
     "quests:page": "node tools/quest-page.mjs",
     "quests:md": "node tools/quest-md.mjs",

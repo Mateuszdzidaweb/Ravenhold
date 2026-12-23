@@ -71,10 +71,20 @@ const server = http.createServer(
   }),
 );
 
-const joining = createJoining({ accounts, saves, stashes, saving, channels, parties, friends, market, playing });
+const joining = createJoining({
+  accounts,
+  saves,
+  stashes,
+  saving,
+  channels,
+  parties,
+  friends,
+  market,
+  playing,
+  countOnline: () => countOnline(),
+});
 const handleMessage = createMessageHandler({
   joining,
-  countOnline: () => countOnline(),
   channels,
   switchChannel,
   parties,

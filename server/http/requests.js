@@ -21,7 +21,16 @@ const PUBLIC_PAGE = /^\/(how-to-play|the-world)(?:\.html|\/)?$/;
 
 // `vite`: the dev server's, or null in production.
 export function createRequestHandler({ handleAccountApi, handleEditorApi, vite }) {
-  return function handleRequest(req, res) {
+  // An error nothing catches would stop the server for everyone.
+  return function answerRequest(req, res) {
+    try {
+      handleRequest(req, res);
+    } catch (error) {
+      answerFailure(res, 'request', error);
+    }
+  };
+
+  function handleRequest(req, res) {
     const address = normaliseAddress(addressOf(req));
     if (EDITOR_ADDRESS.test(address)) {
       if (!IS_DEV_SERVER) return refuse(res);
@@ -42,7 +51,7 @@ export function createRequestHandler({ handleAccountApi, handleEditorApi, vite }
     } else {
       serveBuiltFile(req, res);
     }
-  };
+  }
 }
 
 const addressOf = req => req.url.split('?')[0];
