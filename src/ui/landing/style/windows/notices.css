@@ -1,0 +1,52 @@
+/* The small windows: news, terms, privacy and support. */
+
+.ld-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: #000000b0;
+}
+.ld-modal .ld-box {
+  width: min(680px, calc(100% - 40px));
+  max-height: calc(100% - 60px);
+  overflow: auto;
+  padding: 28px 32px;
+  background: linear-gradient(#141008fa, #0c0906fc);
+  border: 1px solid #c9a24a99;
+  box-shadow: 0 24px 60px #000c;
+}
+.ld-modal h2 {
+  margin: 0 0 12px;
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-weight: normal;
+  font-size: 34px;
+  color: #f3e6c8;
+}
+.ld-modal p,
+.ld-modal li {
+  font-size: 16px;
+  line-height: 1.5;
+  color: #d9ccb2;
+}
+.ld-modal h4 {
+  margin: 14px 0 4px;
+  font-family: "Lora", Georgia, serif;
+  font-size: 14px;
+  letter-spacing: 1.5px;
+  color: #e8cf8a;
+}
+.ld-modal .close {
+  float: right;
+  margin: -6px -10px 0 0;
+  padding: 6px 10px;
+  font-size: 18px;
+  color: #a99b84;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.ld-modal .close:hover {
+  color: #f6e7c0;
+}

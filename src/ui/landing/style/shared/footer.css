@@ -1,0 +1,43 @@
+/* The links along the bottom of the signed-in pages. */
+
+.ld-foot {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 36px 18px;
+  font-size: 14px;
+  color: #a99b84;
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.ld-foot .links {
+  margin-left: auto;
+  display: flex;
+  gap: 0;
+  align-items: center;
+}
+.ld-foot .links button {
+  padding: 4px 12px;
+  font: inherit;
+  color: #d9ccb2;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.ld-foot .links button + button {
+  border-left: 1px solid #8a6a3a66;
+}
+.ld-foot .links button:hover {
+  color: #f6e7c0;
+}
+@media (max-width: 640px) {
+  .ld-foot {
+    padding: 12px 16px 16px;
+    font-size: 13px;
+  }
+  .ld-foot .links {
+    margin-left: 0;
+    width: 100%;
+    justify-content: center;
+  }
+}

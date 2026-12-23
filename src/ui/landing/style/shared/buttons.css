@@ -1,0 +1,111 @@
+/* The gold button and its quiet and red kinds, and the Play button. */
+
+.ld-btn {
+  display: block;
+  width: 100%;
+  height: 56px;
+  font-family: "Cinzel", serif;
+  font-weight: 700;
+  font-size: 21px;
+  letter-spacing: 2px;
+  color: #2a1a08;
+  background: linear-gradient(#f2d992, #c9a24a 55%, #a8863f);
+  border: 1px solid #6a4a1a;
+  box-shadow: 0 0 0 2px var(--night), 0 0 0 3px #c9a24a88, 0 10px 24px #0009, inset 0 1px 0 #fff6;
+  cursor: pointer;
+  text-shadow: 0 1px 0 #fff5;
+  position: relative;
+  overflow: hidden;
+  transition: filter 0.15s, transform 0.15s;
+}
+.ld-btn:hover {
+  filter: brightness(1.06);
+}
+.ld-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+  filter: none;
+}
+.ld-btn.quiet {
+  height: 44px;
+  font-size: 15px;
+  color: #e8cf8a;
+  background: #1a140c;
+  border: 1px solid #8a6a3a;
+  box-shadow: none;
+  text-shadow: none;
+}
+.ld-btn.quiet:hover {
+  background: #241a10;
+  filter: none;
+}
+.ld-btn.danger {
+  height: 44px;
+  font-size: 14px;
+  color: #f0b0a0;
+  background: #2a1210;
+  border: 1px solid #7a3a30;
+  box-shadow: none;
+  text-shadow: none;
+}
+/* A sheen runs across it on hover. */
+.ld-btn:not(.quiet):not(.danger)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  left: -60%;
+  background: linear-gradient(100deg, #fff0, #fff8, #fff0);
+  transform: skewX(-20deg);
+  transition: left 0.55s ease;
+}
+.ld-btn:not(.quiet):not(.danger):hover::after {
+  left: 120%;
+}
+.ld-btn:not(:disabled):active {
+  transform: translateY(1px);
+}
+#start .db-play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  width: 100%;
+  height: 76px;
+  padding: 0 0 2px;
+  border: 0;
+  background: url(/img/dash/play.webp) center / 100% 100% no-repeat;
+  cursor: pointer;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 #ffe8a066;
+  filter: drop-shadow(0 6px 10px #000a);
+  font: 700 30px "Libre Baskerville", Georgia, serif;
+  letter-spacing: 2px;
+  color: #211409;
+}
+#start .db-play:hover {
+  filter: drop-shadow(0 6px 10px #000a) brightness(1.06);
+}
+#start .db-play:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.db-play svg {
+  width: 30px;
+  height: 30px;
+}
+@media (max-width: 1360px) {
+  #start .db-play {
+    height: 68px;
+    font-size: 25px;
+  }
+}
+@media (max-width: 760px) {
+  #start .db-play {
+    height: 62px;
+    font-size: clamp(15px, 4vw, 21px);
+    gap: 8px;
+    letter-spacing: 1px;
+  }
+}

@@ -1,0 +1,93 @@
+/* The pages before logging in: the logo over the painting, the links at the top, and where the card goes. */
+
+.lg-brand {
+  position: absolute;
+  top: 7vh;
+  left: min(23vw, 48vh);
+  transform: translateX(-50%);
+  width: min(25vw, 46vh, var(--logo-limit));
+  margin: 0;
+  text-align: center;
+  color: #ffe9c3;
+  font: italic clamp(14px, 1.25vw, 40px) / 1.4 "Lora", Georgia, serif;
+  text-shadow: 0 2px 6px #12091b;
+}
+.lg-brand img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 0.25em;
+  filter: drop-shadow(0 3px 8px #0d081755);
+}
+.lg-nav {
+  position: absolute !important;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 22px 0 0;
+}
+#start .lg-nav :is(button, a) {
+  text-decoration: none;
+  padding: 6px 16px;
+  background: none;
+  border: 0;
+  font: 19px "Lora", Georgia, serif;
+  color: var(--ivory);
+  text-shadow: 0 1px 6px #000c;
+  cursor: pointer;
+}
+.lg-nav :is(button, a):hover {
+  color: #ffe7a8;
+}
+.lg-main {
+  flex: 1;
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  align-items: safe center;
+  padding: calc(58px * var(--login-zoom)) clamp(20px, 4vw, 200px);
+}
+#start .lg-nav {
+  zoom: var(--login-zoom, 1);
+}
+@media (max-width: 900px), (max-aspect-ratio: 6/5) {
+  .lg-brand {
+    top: 5vw;
+    left: 23%;
+    width: 35%;
+    font-size: 1.7vw;
+  }
+  .lg-main {
+    justify-content: center;
+    padding: max(70px, 36vw) 14px 20px;
+  }
+}
+@media (max-width: 620px) {
+  .lg-main {
+    padding-top: calc(50px + 36vw);
+  }
+  .lg-brand {
+    top: calc(42px + 3vw);
+    left: 50%;
+    width: 50%;
+    font-size: 2.6vw;
+  }
+  .lg-nav {
+    justify-content: center;
+    width: 100%;
+    padding: 4px 0;
+    background: #160f12;
+  }
+  #start .lg-nav :is(button, a) {
+    font-size: 15px;
+    padding: 8px;
+  }
+}
+@media (max-height: 790px) {
+  .lg-main {
+    padding-bottom: 14px;
+  }
+}

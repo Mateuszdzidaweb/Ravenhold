@@ -1,0 +1,27 @@
+/* The turning ring shown until the live figure has loaded. */
+
+.db-fig-load,
+.ld-portrait .db-fig-load {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  font: 15px "Lora", Georgia, serif;
+  color: var(--ivory-dim);
+}
+.db-fig-load i {
+  width: 42px;
+  height: 42px;
+  border: 3px solid #e5b96533;
+  border-top-color: var(--amber);
+  border-radius: 50%;
+  animation: dbSpin 0.9s linear infinite;
+}
+#ldPortrait.loading .turn {
+  display: none;
+}
+@keyframes dbSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}

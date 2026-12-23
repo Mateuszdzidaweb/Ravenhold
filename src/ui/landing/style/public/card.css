@@ -1,0 +1,153 @@
+/* The card of the log-in, new account, password and recovery code pages, with its headings and links. */
+
+.ld-code {
+  margin: 14px 0 18px;
+  padding: 16px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 24px;
+  letter-spacing: 2px;
+  text-align: center;
+  color: #f6e7c0;
+  background: var(--night);
+  border: 1px dashed #a8863f;
+  user-select: all;
+}
+.lg-card {
+  position: relative;
+  width: clamp(376px, 25vw, 424px);
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 34px clamp(26px, 2.2vw, 40px) 25px;
+  color: #efe3cc;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at top, #34251d, #191310 55%, #100d0b) padding-box,
+    linear-gradient(145deg, #e0bd77, #644124 33%, #aa8043 70%, #f1d397) border-box;
+  box-shadow: inset 0 0 32px #000a, 0 20px 55px #000a;
+}
+.lg-card::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid #a482484f;
+  border-radius: 8px;
+  pointer-events: none;
+}
+.lg-card::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  --stud: radial-gradient(circle, #fce0a0 0 1px, #be914c 2px, #513119 4px, transparent 5px);
+  background: var(--stud) left top, var(--stud) right top, var(--stud) left bottom, var(--stud) right bottom;
+  background-size: 14px 14px;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+.lg-card > * {
+  position: relative;
+}
+.lg-card h2 {
+  margin: 0 0 24px;
+  text-align: center;
+  font: 700 39px/1.12 "Libre Baskerville", Georgia, serif;
+  color: var(--ivory);
+  text-shadow: 0 2px 8px #000;
+}
+.lg-new {
+  display: block;
+  margin: 23px auto 0;
+  font: 17px "Libre Baskerville", Georgia, serif;
+  color: var(--ivory) !important;
+  text-underline-offset: 5px;
+}
+.lg-links {
+  display: flex;
+  justify-content: center;
+  gap: 36px;
+  margin-top: auto;
+  padding-top: 27px;
+}
+#start .lg-links button {
+  padding: 0;
+  background: none;
+  border: 0;
+  font: 15px "Lora", Georgia, serif;
+  color: #f5e6cfcc;
+  cursor: pointer;
+}
+.lg-links button:hover {
+  color: #f6ead0;
+}
+.lg-card.tall h2 {
+  font-size: 28px;
+  margin-bottom: 6px;
+}
+.lg-sub {
+  margin: 0 0 20px;
+  text-align: center;
+  font: italic 15.5px/1.45 "Lora", Georgia, serif;
+  color: #f5e6cfcc;
+}
+.lg-alt {
+  margin: 20px 0 0;
+  text-align: center;
+  font: 15px "Libre Baskerville", Georgia, serif;
+  color: #f5e6cfcc;
+}
+.lg-alt a {
+  color: var(--ivory) !important;
+  text-underline-offset: 4px;
+}
+.lg-card .ld-code {
+  margin: 6px 0 22px;
+  padding: 16px 8px;
+  border: 1px dashed #c9a24a;
+  border-radius: 4px;
+  background: #0b0907;
+  box-shadow: inset 0 2px 6px #000c;
+  font-size: clamp(14px, 1.15vw, 17.5px);
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+#start .lg-card a {
+  color: var(--ivory);
+}
+#start .lg-card {
+  zoom: var(--login-zoom, 1);
+}
+#start .lg-card :is(.ld-field > span, .ld-row, .lg-terms, .lg-new) {
+  font-family: "Lora", Georgia, serif;
+}
+.lg-card.login h2 {
+  font-size: clamp(26px, 2.35vw, 39px);
+}
+@media (max-width: 900px), (max-aspect-ratio: 6/5) {
+  .lg-card {
+    width: min(430px, 100%);
+  }
+}
+@media (max-width: 620px) {
+  .lg-card {
+    padding-inline: 22px;
+  }
+  .lg-links {
+    gap: 18px;
+  }
+}
+@media (max-height: 790px) {
+  .lg-card {
+    padding-top: 26px;
+    padding-bottom: 14px;
+  }
+  .lg-card h2 {
+    font-size: 33px;
+    margin-bottom: 12px;
+  }
+  .lg-new {
+    margin-top: 12px;
+  }
+  .lg-links {
+    padding-top: 12px;
+  }
+}

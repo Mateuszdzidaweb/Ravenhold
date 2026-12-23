@@ -14,7 +14,7 @@ const ACCOUNT_MENU = '<button data-go="account">Account</button><button data-act
 export function drawTopBar({ view, isGuest, session }) {
   const drawTab = (page, label, isOpen) =>
     `<button data-go="${page}" class="${isOpen ? 'on' : ''}">${label}</button>`;
-  return `<nav class="ld-nav db-nav">
+  return `<nav class="db-nav">
     <a class="db-logo" href="#" data-go="dash">
       <img src="/img/dash/logo.webp" alt="Ravenhold" draggable="false"></a>
     <span class="db-div"></span>
@@ -23,7 +23,7 @@ export function drawTopBar({ view, isGuest, session }) {
       ${drawTab('chars', 'Characters', view === 'chars' || view === 'new')}
       ${drawTab('account', 'Account', view === 'account')}
     </div>
-    <div class="ld-user db-user" id="ldUser">
+    <div class="db-user" id="ldUser">
       ${ICONS.user}<span>${isGuest ? 'Guest' : escapeHtml(session?.user)}</span>${ICONS.chevron}
       <div class="menu">${isGuest ? GUEST_MENU : ACCOUNT_MENU}</div>
     </div>

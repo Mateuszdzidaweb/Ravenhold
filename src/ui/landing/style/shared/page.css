@@ -1,0 +1,109 @@
+/* The signed-in pages other than the dashboard: their heading, panels and notes. */
+
+.ld-note {
+  font-size: 15px;
+  line-height: 1.45;
+  color: #cfc2a8;
+  margin: 0 0 14px;
+}
+.ld-split {
+  display: flex;
+  gap: 10px;
+}
+.ld-split > * {
+  flex: 1;
+}
+.ld-app {
+  flex: 1;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 22px 36px 30px;
+  font: 16px "Lora", Georgia, serif;
+}
+.ld-head {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 150px;
+  margin-bottom: 18px;
+  padding: 24px 28px;
+  border: 1px solid #8a6a3a66;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #0d0a08 url(/img/harbour_1x.webp) 60% 38% / cover no-repeat;
+  background-image: image-set(url(/img/harbour_1x.webp) 1x, url(/img/harbour_2x.webp) 2x);
+}
+.ld-head::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #0a0806f0 0, #0a0806c0 45%, #0a080640 100%);
+}
+.ld-head > * {
+  position: relative;
+}
+.ld-tag {
+  display: inline-block;
+  width: fit-content;
+  margin-bottom: 10px;
+  padding: 4px 12px;
+  font-size: 11px;
+  letter-spacing: 2.5px;
+  color: #e8cf8a;
+  border: 1px solid #c9a24a66;
+  background: #0a080699;
+  text-transform: uppercase;
+  font-family: "Lora", Georgia, serif;
+}
+.ld-head h1 {
+  margin: 0;
+  color: #f3e6c8;
+  text-shadow: 0 2px 10px #000;
+  font: 700 clamp(28px, 3vw, 40px) / 1.2 "Libre Baskerville", Georgia, serif;
+  overflow-wrap: anywhere;
+}
+.ld-head p {
+  margin: 6px 0 0;
+  color: #d9ccb2;
+  font-size: 17px;
+  line-height: 1.5;
+}
+.ld-panel {
+  position: relative;
+  padding: 20px 22px;
+  background: linear-gradient(#14100af0, #0c0907f4);
+  border: 1px solid #c9a24a7a;
+  box-shadow: 0 0 0 1px #000, 0 16px 40px #000a;
+}
+.ld-panel::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid #c9a24a2a;
+  pointer-events: none;
+}
+.ld-panel > * {
+  position: relative;
+}
+.ld-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-family: "IM Fell English", serif;
+  font-weight: normal;
+  font-size: 26px;
+  color: #f3e6c8;
+}
+.ld-panel h3 svg {
+  width: 24px;
+  height: 24px;
+  color: #e8cf8a;
+}
+@media (max-width: 760px) {
+  .ld-head {
+    padding: 20px;
+  }
+}

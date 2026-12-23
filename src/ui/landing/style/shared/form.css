@@ -1,0 +1,84 @@
+/* Form fields, tick boxes and error messages. */
+
+.ld-field {
+  display: block;
+  margin-bottom: 16px;
+  text-align: left;
+}
+.ld-field > span {
+  display: block;
+  margin-bottom: 7px;
+  font-weight: 700;
+  font-size: 16px;
+  color: #f0e2c0;
+}
+.ld-field .in {
+  position: relative;
+}
+.ld-field input {
+  width: 100%;
+  height: 46px;
+  padding: 0 44px 0 14px;
+  font: inherit;
+  font-size: 17px;
+  color: #f3e6c8;
+  background: var(--night);
+  border: 1px solid #a8863f;
+  outline: none;
+}
+.ld-field input:focus {
+  border-color: #e8cf8a;
+  box-shadow: 0 0 0 1px #e8cf8a66, 0 0 14px #c9a24a33;
+}
+.ld-field input::placeholder {
+  color: #7a6a52;
+}
+.ld-field .eye {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 44px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  color: #e8cf8a;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.ld-field small {
+  display: block;
+  margin-top: 6px;
+  font-size: 13.5px;
+  color: #b9ab93;
+}
+.ld-check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 18px;
+  font-size: 16px;
+  cursor: pointer;
+}
+.ld-check input {
+  width: 22px;
+  height: 22px;
+  accent-color: #c9a24a;
+}
+.ld-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -4px 0 18px;
+  font-size: 15.5px;
+}
+.ld-err {
+  min-height: 20px;
+  margin: -6px 0 10px;
+  font-size: 14.5px;
+  color: #e8826a;
+}
+.ld-err.ok {
+  color: #9ac87a;
+}

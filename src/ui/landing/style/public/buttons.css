@@ -1,0 +1,83 @@
+/* The card's buttons. */
+
+/* The brass plate. */
+#start .lg-btn {
+  display: block;
+  width: 100%;
+  height: 64px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  font: 700 23px "Libre Baskerville", Georgia, serif;
+  color: #2a1806;
+  text-shadow: 0 1px 0 #f6dc9a99;
+  background: url(/img/btn_gold.webp) center / 100% 100% no-repeat;
+  box-shadow: none;
+}
+#start .lg-btn:hover {
+  filter: brightness(1.07);
+}
+.lg-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+  filter: none;
+}
+/* The dark plate is drawn in CSS, so that it stays sharp where a big screen scales the card up. */
+#start .lg-btn.lg-guest {
+  height: 58px;
+  margin-top: 18px;
+  color: var(--ivory);
+  text-shadow: 0 1px 4px #000;
+  border: 0;
+  box-shadow: none;
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(#ecc988, #b8893e 55%, #d9ae62);
+  clip-path: polygon(
+    10px 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    10px 100%,
+    0 calc(100% - 10px),
+    0 10px
+  );
+}
+#start .lg-btn.lg-guest:hover {
+  filter: brightness(1.25);
+}
+#start .lg-btn.lg-guest#rcCopy {
+  margin: 0 0 14px;
+}
+@media (max-height: 790px) {
+  #start .lg-btn {
+    height: 50px;
+    font-size: 20px;
+  }
+  #start .lg-btn.lg-guest {
+    height: 44px;
+    margin-top: 10px;
+  }
+}
+#start .lg-btn.lg-done {
+  margin-top: 0;
+}
+#start .lg-btn.lg-guest::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  background: radial-gradient(ellipse at 50% 30%, #2a211c, #17120f 75%);
+  clip-path: polygon(
+    9px 0,
+    calc(100% - 9px) 0,
+    100% 9px,
+    100% calc(100% - 9px),
+    calc(100% - 9px) 100%,
+    9px 100%,
+    0 calc(100% - 9px),
+    0 9px
+  );
+}

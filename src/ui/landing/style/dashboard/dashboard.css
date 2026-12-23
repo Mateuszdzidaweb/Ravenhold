@@ -1,0 +1,130 @@
+/* The dashboard: how it is laid out, the banner, the headings of its parts and its tooltips. */
+
+.db {
+  flex: 1;
+  width: 100%;
+  max-width: 1672px;
+  margin: 0 auto;
+  padding: 0 16px 26px;
+  color: var(--ivory);
+  position: relative;
+}
+.db-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 0 0 0;
+  padding: 0 28px 6px;
+  background: none;
+  border-bottom: 1px solid #2e2418;
+  height: auto;
+  min-height: 146px;
+}
+.db-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(100%, var(--banner-width));
+  background: linear-gradient(90deg, #110d0b, #110d0bb3 24%, transparent 60%),
+    url(/img/dash/banner.webp) center 58% / cover no-repeat;
+  mask-image: linear-gradient(90deg, transparent, black 16%);
+}
+.db-banner h1 {
+  position: relative;
+  margin: 0;
+  font: 700 44px/1.1 "Libre Baskerville", Georgia, serif;
+  color: var(--ivory);
+  text-shadow: 0 2px 10px #000;
+  overflow-wrap: anywhere;
+}
+.db-mid {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr) minmax(380px, 36%);
+  align-items: start;
+  padding: 22px 0 26px;
+  border-bottom: 1px solid #2e2418;
+  gap: clamp(18px, 2vw, 32px);
+}
+.db-low {
+  display: grid;
+  border-bottom: 1px solid #2e2418;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.db-low h3 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 18px;
+  text-transform: uppercase;
+  color: var(--ivory);
+  font: 700 17px "Libre Baskerville", Georgia, serif;
+  letter-spacing: 3.5px;
+}
+.db-low h3::after {
+  content: "";
+  flex: 1;
+  max-width: 260px;
+  height: 1px;
+  background: #5a4a34;
+}
+.db-low h3 svg {
+  width: 28px;
+  height: 28px;
+  color: var(--amber);
+}
+.db [data-tip] {
+  cursor: help;
+}
+.db [data-tip]:focus-visible {
+  outline: 1px solid #efc979;
+  outline-offset: 3px;
+}
+#db-tip {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(260px, 90%);
+  padding: 9px 14px;
+  border: 1px solid #bd9554;
+  border-radius: 5px;
+  background: linear-gradient(#251d15, #0e0b09);
+  box-shadow: 0 5px 16px #000a, inset 0 0 0 3px #110d09;
+  font: 500 15px/1.45 "Lora", Georgia, serif;
+  text-align: center;
+  color: #ffe5af;
+}
+@media (max-width: 1360px) {
+  .db-mid {
+    grid-template-columns: 250px minmax(0, 1fr) minmax(340px, 35%);
+  }
+}
+@media (max-width: 1100px) {
+  .db-mid {
+    grid-template-columns: 250px minmax(0, 1fr);
+  }
+  .db-low {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .db-mid {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 18px;
+  }
+  .db {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .db-banner h1 {
+    font-size: 28px;
+    text-shadow: 0 1px 6px #000, 0 2px 12px #000;
+  }
+  .db-banner {
+    min-height: 110px;
+    padding: 12px 20px;
+  }
+  .db-low h3 {
+    letter-spacing: 2px;
+  }
+}

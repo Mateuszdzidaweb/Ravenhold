@@ -63,6 +63,7 @@ and files that are too long, short names and assignments inside expressions. Don
 
 - The game's stylesheet is `src/ui/style.css`: a list of the files in `src/ui/style/`, one for each window or part. A new
   window gets its own file there and a line in the list.
+- The pages before the game have their own list, `src/ui/landing.css`, with the files in `src/ui/landing/style/`.
 - **The order of the list matters:** where two rules weigh the same, the later one wins. What everything shares comes first.
 - **Change the rule that is there.** Don't add a second one with the same selector further down to override it.
 - **Use the named colours** in `src/ui/style/shared/base.css` (`var(--gilt)`, `var(--text)`) rather than a new code that

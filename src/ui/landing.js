@@ -1,6 +1,6 @@
 // The pages before the game: logging in or playing as a guest, then the dashboard with the character to play, the list
 // of characters, making a new one, and the account. start-screen.js opens them; src/game/entry/enter-game.js takes over
-// at Play. Art in public/img, styles in landing.css.
+// at Play. Art in public/img, styles in landing.css and landing/style/.
 //   Logged in: characters live on the account, in any browser.
 //   Guest: this browser keeps a secret key for each character and the server keeps the character. Without a server,
 //   the game itself keeps it in this browser.
@@ -106,7 +106,6 @@ function drawPage(landing) {
   if (!root.querySelector(':scope > .ld')) root.innerHTML = drawBackground();
   const isPublic = view in PUBLIC_PAGES;
   const { classList } = root.querySelector('.ld');
-  classList.toggle('pub', isPublic);
   classList.toggle('lg', isPublic);
   classList.toggle('dbp', !isPublic);
   root.querySelector('.ld-page').innerHTML = html;

@@ -1,0 +1,105 @@
+/* The playtime totals and the chart of the last seven days. */
+
+.db-time {
+  position: relative;
+  min-height: 206px;
+  padding: 22px 34px 22px 64px;
+  background: url(/img/dash/forest.webp) 100% 40% / cover no-repeat;
+  container-type: inline-size;
+}
+.db-tw {
+  display: grid;
+  grid-template-columns: auto auto auto 1fr;
+  align-items: end;
+}
+.db-tw .kv {
+  padding: 0 24px 6px 0;
+  margin-right: 24px;
+  border-right: 1px solid #4a3c28;
+}
+.db-tw .kv span {
+  display: block;
+  font: 16px "Lora", Georgia, serif;
+  color: var(--ivory-dim);
+}
+.db-tw .kv b {
+  display: block;
+  font: 600 32px/1.3 "Lora", Georgia, serif;
+  white-space: nowrap;
+  color: var(--ivory);
+}
+.db-chart {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 10px;
+  align-items: end;
+  height: 92px;
+  max-width: 330px;
+}
+.db-chart div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  font: 13px "Lora", Georgia, serif;
+  color: var(--ivory-dim);
+}
+.db-chart i {
+  display: block;
+  width: 100%;
+  margin-bottom: 6px;
+  box-shadow: inset 0 1px 0 #fff3c066;
+  background: linear-gradient(#efc979, #c0913f);
+}
+.db-chart [data-tip]:is(:hover, :focus) {
+  color: #ffdf96;
+}
+.db-chart [data-tip]:is(:hover, :focus) i {
+  background: linear-gradient(#ffedb9, #df9f39);
+  box-shadow: 0 0 10px #efc97955;
+}
+@media (max-width: 1360px) {
+  .db-time {
+    padding-left: 34px;
+  }
+  .db-tw .kv {
+    padding-right: 16px;
+    margin-right: 16px;
+  }
+  .db-tw .kv b {
+    font-size: 27px;
+  }
+}
+@media (max-width: 760px) {
+  .db-tw {
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px 0;
+  }
+  .db-chart {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+  .db-time {
+    padding: 20px;
+  }
+}
+@container (max-width: 672px) {
+  .db-tw {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 0;
+  }
+  .db-tw .kv {
+    margin-right: 8px;
+    padding-right: 4px;
+  }
+  .db-tw .kv b {
+    font-size: clamp(18px, 5cqw, 26px);
+    white-space: normal;
+  }
+  .db-chart {
+    grid-column: 1 / -1;
+    max-width: none;
+    gap: 4px;
+  }
+}

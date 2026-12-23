@@ -1,0 +1,253 @@
+/* Making a character: the figure on its stage, the classes, the looks and the name. */
+
+.ld-portrait {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 330px;
+  background: radial-gradient(ellipse at 50% 70%, #3a2a16 0, #140f0a 60%, var(--night) 100%);
+  border: 1px solid #8a6a3a66;
+  overflow: hidden;
+}
+.ld-portrait canvas {
+  display: block;
+}
+.ld-new {
+  display: grid;
+  grid-template-columns: 39% minmax(0, 1fr);
+  border: 1px solid #695135;
+  background: linear-gradient(120deg, #2b2117, #110d0a 85%);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.ld-stage {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  background: linear-gradient(#17110722, #110b0533 50%, #0e0906 100%), url(/img/character-woodland.webp) center / cover;
+}
+.ld-stage .ld-portrait {
+  background: radial-gradient(ellipse, transparent 35%, #0f09056b);
+  padding: 18px 0 0;
+}
+.ld-stage canvas.figure3d {
+  width: min(100%, 336px) !important;
+  height: auto !important;
+  touch-action: none;
+  cursor: grab;
+}
+.ld-stage canvas:active {
+  cursor: grabbing;
+}
+.ld-turn {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 0 24px;
+  color: #ffe5af;
+}
+.ld-create-actions {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+.ld-turn button,
+.ld-create-actions [data-go] {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #987442;
+  border-radius: 50%;
+  background: #120e0bba;
+  color: #f5d38e;
+  font: inherit;
+  cursor: pointer;
+}
+.ld-turn svg {
+  width: 26px;
+  height: 26px;
+}
+#ldNew {
+  padding: clamp(20px, 2.4vw, 38px);
+}
+#ldNew h1 {
+  margin: 0 0 24px;
+  font: 700 clamp(26px, 2.5vw, 38px) / 1.2 "Libre Baskerville", Georgia, serif;
+}
+#ldNew fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 20px;
+  min-width: 0;
+}
+#ldNew legend,
+#ldNew .ld-field > span {
+  font: 600 17px "Lora", Georgia, serif;
+  color: #ebcc91;
+  padding: 0;
+  margin-bottom: 10px;
+}
+.ld-classes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ld-looks {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.ld-classes button,
+.ld-looks button {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  border: 1px solid #624b31;
+  border-radius: 5px;
+  padding: 16px;
+  text-align: left;
+  font: inherit;
+  color: #fff1d7;
+  background: #100c09;
+  cursor: pointer;
+}
+.ld-classes button {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  background: linear-gradient(#140c08a1, #100c09ed), var(--scene) center / cover;
+}
+.ld-classes .warrior {
+  --scene: url(/img/harbour_card.webp);
+}
+.ld-classes .archer {
+  --scene: url(/img/dash/forest.webp);
+}
+.ld-classes svg {
+  width: 44px;
+  height: 44px;
+  filter: drop-shadow(0 2px 3px black);
+}
+.ld-classes b {
+  font: 700 21px "Libre Baskerville", Georgia, serif;
+}
+.ld-classes small {
+  grid-column: 1 / -1;
+  font: 15px/1.45 "Lora", Georgia, serif;
+  color: #ebddc6;
+}
+.ld-looks button {
+  justify-items: center;
+  padding: 10px 2px;
+  font-size: 15px;
+}
+.ld-looks span {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 55px;
+  background: linear-gradient(100deg, #0006, #fff2 27%, #0004 55%, #fff1 80%, #0006), var(--dye);
+  border-top: 3px solid #bf9759;
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%);
+}
+.ld-looks svg {
+  width: 30px;
+  height: 30px;
+  color: #ffdf99;
+  filter: drop-shadow(0 1px 2px black);
+}
+.ld-new button:not(.db-play):hover,
+.ld-new button[aria-pressed="true"] {
+  border-color: #f1c668;
+  box-shadow: inset 0 0 20px #dda54926, 0 0 12px #dda54920;
+}
+.ld-new button[aria-pressed="true"]::after {
+  content: "✓";
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  font: bold 15px sans-serif;
+  color: #ffdb83;
+  text-shadow: 0 1px 3px #000;
+}
+#ldNew .ld-field input {
+  font: 17px "Lora", Georgia, serif;
+  border-radius: 4px;
+}
+#ldNew .ld-err:empty,
+#ldNewMsg:empty {
+  display: none;
+}
+#ldNewMsg {
+  text-align: center;
+  color: #ddc6a3;
+  margin: 10px 0 0;
+}
+.ld-create-actions [data-go] {
+  border-radius: 4px;
+  width: 28%;
+  height: 52px;
+}
+#start .ld-create-actions .db-play {
+  flex: 1;
+  height: 56px;
+  font-size: 21px;
+  gap: 10px;
+  letter-spacing: 0;
+}
+@media (max-width: 1080px) {
+  .ld-new {
+    grid-template-columns: 34% minmax(0, 1fr);
+  }
+  .ld-classes button {
+    padding: 12px;
+  }
+  .ld-classes b {
+    font-size: 17px;
+  }
+  .ld-classes svg {
+    width: 32px;
+    height: 32px;
+  }
+  .ld-turn {
+    gap: 6px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 760px) {
+  .ld-stage .ld-portrait {
+    min-height: 0;
+    padding-top: 4px;
+  }
+  .ld-stage canvas.figure3d {
+    width: 186px !important;
+  }
+  .ld-turn {
+    padding: 0 0 6px;
+  }
+  .ld-looks {
+    gap: 5px;
+  }
+  .ld-looks button {
+    font-size: 12px;
+  }
+  .ld-looks span {
+    width: 36px;
+    height: 42px;
+  }
+  .ld-create-actions {
+    gap: 8px;
+  }
+  #start .ld-create-actions .db-play {
+    font-size: 15px;
+    gap: 4px;
+  }
+  #ldNew {
+    padding: 16px;
+  }
+  .ld-classes,
+  .ld-new {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

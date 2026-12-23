@@ -1,0 +1,75 @@
+/* The account page. */
+
+.ld-account {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.ld-account .ld-panel {
+  border-radius: 6px;
+  padding: clamp(20px, 2vw, 34px);
+  background: linear-gradient(135deg, #241c15, #100c09 85%);
+  box-shadow: 0 8px 24px #0005;
+}
+.ld-account h3 {
+  margin-bottom: 20px;
+  font: 700 22px "Libre Baskerville", Georgia, serif;
+}
+.ld-account .ld-note {
+  font: 17px/1.65 "Lora", Georgia, serif;
+  margin-bottom: 24px;
+}
+.ld-account .ld-btn {
+  font: 600 16px "Lora", Georgia, serif;
+  letter-spacing: 0;
+  min-height: 48px;
+  height: auto;
+}
+.ld-account ul {
+  margin: 0;
+  padding: 0;
+}
+.ld-account li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid #70533977;
+  overflow-wrap: anywhere;
+}
+.ld-account li span {
+  margin-left: auto;
+  color: #cfbd9e;
+}
+.ld-account li svg {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+.ld-manage {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 0;
+  color: #edbf65;
+  font: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.ld-manage:hover {
+  text-decoration: underline;
+}
+.ld-manage svg {
+  width: 20px;
+  height: 20px;
+}
+@media (max-width: 760px) {
+  .ld-account {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ld-account .ld-split {
+    flex-direction: column;
+  }
+}

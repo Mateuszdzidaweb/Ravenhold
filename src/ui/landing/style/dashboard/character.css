@@ -1,0 +1,191 @@
+/* The character's name, gold, level, bars and numbers. */
+
+.db-name {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.db-name h2 {
+  margin: 0;
+  font: 700 42px/1 "Libre Baskerville", Georgia, serif;
+  color: var(--ivory);
+  overflow-wrap: anywhere;
+}
+.db-gold {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 600 27px "Lora", Georgia, serif;
+  color: var(--ivory);
+}
+.db-gold svg {
+  width: 30px;
+  height: 30px;
+  filter: drop-shadow(0 2px 2px #000a);
+  color: var(--amber);
+}
+.db-lvl {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 10px 0 18px;
+  font: 400 21px "Lora", Georgia, serif;
+  letter-spacing: 2.5px;
+  color: var(--ivory-dim);
+}
+.db-lvl em {
+  font-size: 15px;
+  letter-spacing: 0;
+  color: #9ac87a;
+}
+.db-bar {
+  display: grid;
+  grid-template-columns: 26px 84px 1fr 116px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font: 400 17px "Lora", Georgia, serif;
+  color: var(--ivory-dim);
+}
+.db-bar svg {
+  width: 24px;
+  height: 24px;
+  filter: drop-shadow(0 2px 2px #000a);
+}
+.db-bar .track {
+  height: 10px;
+  border: 1px solid #3a2e22;
+  border-radius: 6px;
+  background: var(--night);
+  overflow: hidden;
+}
+.db-bar .track i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: linear-gradient(#ff5a4a, #c81e1e 60%, #9a1414);
+}
+.db-bar.db-mp .track i {
+  background: linear-gradient(#5a8aff, #2a52d8 60%, #1a3aa8);
+}
+.db-bar.db-xp .track i {
+  background: linear-gradient(#f4d88a, #c89a44);
+}
+.db-bar b {
+  text-align: right;
+  font: 600 17px "Lora", Georgia, serif;
+  color: var(--ivory);
+}
+.db-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 16px;
+  border-top: 1px solid #3a2e22;
+}
+.db-tile {
+  display: flex;
+  align-items: center;
+  padding: 14px 6px 12px 4px;
+  gap: 10px;
+}
+.db-tiles .db-tile:nth-child(-n + 3) {
+  border-bottom: 1px solid #3a2e22;
+}
+.db-tile span {
+  display: block;
+  font: 15px "Lora", Georgia, serif;
+  color: var(--ivory-dim);
+}
+.db-tile b {
+  display: block;
+  font: 600 23px/1.2 "Lora", Georgia, serif;
+  white-space: nowrap;
+  color: var(--ivory);
+}
+.db-switch {
+  margin-top: 10px;
+  text-align: right;
+}
+#start .db-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  cursor: pointer;
+  font: 500 18px "Lora", Georgia, serif;
+  color: var(--amber);
+}
+.db-switch svg {
+  width: 24px;
+  height: 24px;
+}
+.db-empty {
+  margin: 20px 0 0;
+  font: 400 32px/1.2 "Libre Baskerville", Georgia, serif;
+  color: var(--ivory);
+}
+.db-note {
+  font: 17px/1.5 "Lora", Georgia, serif;
+  color: var(--ivory);
+}
+.db-bar.db-hp svg {
+  color: var(--amber);
+}
+.db-bar.db-xp svg {
+  color: var(--amber);
+}
+.db-tile svg {
+  flex: none;
+  color: var(--amber);
+  width: 28px;
+  height: 28px;
+  filter: drop-shadow(0 2px 2px #000a);
+}
+@media (max-width: 1360px) {
+  .db-bar {
+    grid-template-columns: 24px 70px 1fr 100px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1250px) {
+  .db-tile {
+    gap: 6px;
+    padding-inline: 2px;
+  }
+  .db-tile svg {
+    width: 24px;
+    height: 24px;
+  }
+}
+.db-lvl svg {
+  color: var(--amber);
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+@media (max-width: 760px) {
+  .db-bar {
+    grid-template-columns: 22px 54px minmax(0, 1fr) 84px;
+  }
+  .db-tile {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .db-name h2 {
+    font-size: 32px;
+  }
+  .db-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .db-tile span {
+    font-size: 13px;
+  }
+  .db-tile b {
+    font-size: 18px;
+  }
+}

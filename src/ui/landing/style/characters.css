@@ -1,0 +1,100 @@
+/* The list of characters. */
+
+.ld-chars {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 265px), 1fr));
+  gap: 18px;
+}
+.ld-slot {
+  position: relative;
+}
+.ld-cc,
+.ld-add {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  padding: 26px 18px 16px;
+  border: 1px solid #705339;
+  border-radius: 6px;
+  font: 16px "Lora", Georgia, serif;
+  color: #f5dfb1;
+  cursor: pointer;
+}
+.ld-cc {
+  --crest: #873b23;
+  --scene: url(/img/harbour_card.webp);
+  background: linear-gradient(#180d0666, #120d0bef 58%, #100c09), var(--scene) center / cover;
+}
+.ld-cc.archer {
+  --crest: #28685b;
+  --scene: url(/img/dash/forest.webp);
+}
+.ld-cc[aria-current="true"],
+.ld-cc:hover,
+.ld-add:hover {
+  border-color: #efc777;
+  box-shadow: inset 0 0 0 4px #180e0877, inset 0 0 0 5px #efc77755, 0 4px 20px #0006;
+}
+.ld-cc .ld-av {
+  display: grid;
+  place-items: center;
+  width: 86px;
+  height: 86px;
+  margin-bottom: 8px;
+  border: 2px solid #dcaf64;
+  border-radius: 50%;
+  background: radial-gradient(var(--crest), #100c09 76%);
+  box-shadow: 0 0 0 4px #140e0b, 0 0 0 5px #ba914f99, 0 5px 20px black;
+}
+.ld-av svg {
+  width: 58px;
+  height: 58px;
+  filter: drop-shadow(0 2px 2px #000);
+}
+.ld-cc b {
+  font: 700 22px "Libre Baskerville", Georgia, serif;
+  color: #fff1d9;
+  overflow-wrap: anywhere;
+}
+.ld-choice {
+  width: 100%;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #ac854a55;
+  color: #d0bfa6;
+  font-size: 14px;
+}
+.ld-cc[aria-current="true"] .ld-choice,
+.ld-cc:hover .ld-choice {
+  color: #ffda83;
+}
+.ld-slot .del {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 0;
+  background: #100b0888;
+  font-size: 22px;
+  color: #e0cfb9;
+  cursor: pointer;
+}
+.ld-slot .del:hover {
+  background: #70271a;
+  color: white;
+}
+.ld-add {
+  background: #1a140d88;
+  border-style: dashed;
+  min-height: 150px;
+  padding: 18px;
+}
+.ld-add span {
+  font: 36px Georgia, serif;
+  color: #e8bc68;
+}

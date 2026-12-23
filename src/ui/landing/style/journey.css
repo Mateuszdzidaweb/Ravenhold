@@ -1,0 +1,109 @@
+/* The picture shown on the way into the game and back. */
+
+body > #journey {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  zoom: 1;
+  overflow: hidden;
+  background: #0c0909;
+  color: #fff1d3;
+  text-align: center;
+  font: 500 clamp(17px, 1.45vw, 34px) "Lora", Georgia, serif;
+  transition: opacity 250ms ease;
+}
+#journey[hidden],
+#journey button[hidden] {
+  display: none;
+}
+#journey[data-scene="town"] {
+  --scene: url(/img/loading/town.webp);
+}
+#journey[data-scene="wilds"] {
+  --scene: url(/img/loading/wilds.webp);
+}
+#journey[data-scene="glacier"] {
+  --scene: url(/img/loading/glacier.webp);
+}
+#journey[data-scene="cave"] {
+  --scene: url(/img/loading/cave.webp);
+}
+#journey[data-scene="frostfang"] {
+  --scene: url(/img/loading/frostfang.webp);
+}
+#journey[data-scene="harbour"] {
+  --scene: url(/img/harbour_2x.webp);
+}
+#journey::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse, transparent 40%, #07040988),
+    linear-gradient(transparent 42%, #09060990 72%, #080506 100%), var(--scene) center / cover no-repeat;
+}
+#journey.depart {
+  opacity: 0;
+}
+.journey-copy {
+  position: absolute;
+  inset: auto 0 10%;
+  display: grid;
+  justify-items: center;
+  gap: 0.85em;
+  text-shadow: 0 2px 6px black;
+}
+.journey-copy img {
+  width: min(68vw, 44vh, 18em);
+  filter: drop-shadow(0 3px 10px #000b);
+}
+.journey-rule {
+  position: relative;
+  width: min(76vw, 24em);
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #bd903e, #ffdd91, #bd903e, transparent);
+}
+.journey-rule::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.5em;
+  height: 0.5em;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: #ffdc82;
+  border: 2px solid #88551b;
+  box-shadow: 0 0 14px #ffc857;
+}
+.journey-rule::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 26%;
+  background: linear-gradient(90deg, transparent, #fff9c9, transparent);
+  animation: journey-shine 1.6s ease-in-out infinite alternate;
+}
+#journey button {
+  position: absolute;
+  bottom: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid #cfaa64;
+  background: #21160e;
+  color: #ffdb91;
+  padding: 0.35em 1.5em;
+  font: inherit;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .journey-rule::after {
+    animation: none;
+  }
+  #journey {
+    transition: none;
+  }
+}
+@keyframes journey-shine {
+  to {
+    transform: translateX(285%);
+  }
+}

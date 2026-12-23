@@ -1,0 +1,186 @@
+/* The bar along the top of the signed-in pages: the logo, the tabs, the account menu and the notice for guests. */
+
+.db-nav {
+  display: flex;
+  align-items: center;
+  height: 92px;
+  gap: 0;
+  padding: 0 34px 0 110px;
+  background: linear-gradient(#0f0c0a, #0c0a08);
+  border-bottom: 1px solid #3a2e20;
+  box-shadow: none;
+}
+.db-user {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  position: relative;
+  margin-left: auto;
+  gap: 12px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ivory);
+  font: 500 20px "Lora", Georgia, serif;
+}
+.db-user .menu {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 180px;
+  padding: 6px;
+  background: #14100c;
+  border: 1px solid #8a6a3a88;
+  box-shadow: 0 10px 30px #000c;
+  z-index: 5;
+}
+.db-user.open .menu {
+  display: block;
+}
+.db-user .menu button {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  text-align: left;
+  font-size: 14px;
+  color: #e9dcc0;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.db-user .menu button:hover {
+  background: #ffffff10;
+  color: #f6e7c0;
+}
+.db-logo {
+  display: block;
+  height: 84px;
+}
+.db-logo img {
+  display: block;
+  height: 100%;
+  width: auto;
+}
+.db-div {
+  width: 1px;
+  height: 42px;
+  margin: 0 30px 0 60px;
+  background: #6a5636;
+}
+.db-tabs {
+  display: flex;
+  gap: 10px;
+}
+#start .db-tabs button {
+  position: relative;
+  padding: 12px 28px;
+  background: none;
+  border: 0;
+  color: var(--ivory);
+  cursor: pointer;
+  font: 500 20px "Lora", Georgia, serif;
+}
+#start .db-tabs button:hover {
+  color: #fff3dc;
+}
+#start .db-tabs button.on::after {
+  content: "";
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #b8904a, var(--amber), #b8904a);
+}
+.db-user > svg:first-child {
+  width: 28px;
+  height: 28px;
+  color: var(--ivory);
+}
+.db-user > svg:nth-of-type(2) {
+  width: 20px;
+  height: 20px;
+  color: var(--ivory);
+}
+.db-guest {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 52px;
+  border-bottom: 1px solid #3a2e20;
+  font: 400 16px "Lora", Georgia, serif;
+  color: var(--ivory-dim);
+}
+.db-guest > svg {
+  width: 26px;
+  height: 26px;
+  color: #d8c8a8;
+}
+.db-guest .r {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 34px;
+}
+.db-guest .r i {
+  width: 1px;
+  height: 24px;
+  background: #6a5636;
+}
+#start .db-guest a {
+  text-underline-offset: 5px;
+  font: 500 17px "Lora", Georgia, serif;
+  color: var(--amber);
+}
+@media (max-width: 1360px) {
+  .db-nav {
+    padding-left: 40px;
+  }
+}
+@media (max-width: 1100px) {
+  .db-nav {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 8px 16px;
+  }
+  .db-logo {
+    height: 60px;
+  }
+  .db-div {
+    display: none;
+  }
+  .db-tabs {
+    gap: 0;
+  }
+  #start .db-tabs button {
+    font-size: 17px;
+    padding: 12px;
+  }
+  #start .db-tabs button.on::after {
+    inset-inline: 12px;
+  }
+  .db-guest {
+    flex-wrap: wrap;
+    padding: 10px 16px;
+  }
+}
+@media (max-width: 760px) {
+  .db-guest > span:first-of-type {
+    flex: 1;
+  }
+  .db-user {
+    font-size: 16px;
+  }
+  .db-tabs {
+    order: 2;
+    width: 100%;
+    justify-content: center;
+  }
+  #start .db-tabs button {
+    padding-inline: 8px;
+    font-size: 15px;
+  }
+}

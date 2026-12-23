@@ -1,0 +1,170 @@
+/* The quest journal opened from the dashboard. */
+
+.ld-journal {
+  width: min(760px, calc(100% - 28px));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid #ac8246;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #241b14, #100c0a 80%);
+  box-shadow: 0 24px 72px #000c, inset 0 0 0 4px #100b08;
+  color: var(--ivory);
+  font: 16px/1.5 "Lora", Georgia, serif;
+  zoom: var(--z, 1);
+}
+.ld-journal::backdrop {
+  background: #070504c9;
+  backdrop-filter: blur(4px);
+}
+.journal-frame {
+  display: flex;
+  flex-direction: column;
+  max-height: min(760px, calc(100dvh / var(--z, 1) - 40px));
+  overflow: hidden;
+  border-radius: inherit;
+}
+.ld-journal header {
+  position: relative;
+  flex: none;
+  padding: 30px 60px 28px 32px;
+  background: linear-gradient(90deg, #110c0a 0%, #170f10b8 46%, transparent 85%),
+    url(/img/dash/quest.webp) center right / cover;
+  border-bottom: 1px solid #846139;
+}
+.ld-journal h2 {
+  margin: 0;
+  font: 700 32px/1.25 "Libre Baskerville", Georgia, serif;
+  text-shadow: 0 2px 8px #000;
+  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ld-journal h3 {
+  margin: 0;
+  font: 700 23px/1.25 "Libre Baskerville", Georgia, serif;
+  text-shadow: 0 2px 8px #000;
+  overflow-wrap: anywhere;
+}
+.ld-journal header div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  color: #ecd4a7;
+  overflow-wrap: anywhere;
+}
+.journal-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  color: #ffdb89;
+  font-variant-numeric: tabular-nums;
+}
+.ld-journal aside {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  margin-top: 14px;
+  background: #e7b3640c;
+  border-left: 2px solid #c89a50;
+  color: #dbc9ab;
+}
+.ld-journal svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: #e9ba62;
+}
+.ld-journal h2 svg {
+  width: 32px;
+  height: 32px;
+}
+.ld-journal header button {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  width: 38px;
+  height: 38px;
+  border: 1px solid #b18752;
+  border-radius: 4px;
+  color: #f8d797;
+  font-size: 24px;
+  background: #130e0bdd;
+  cursor: pointer;
+}
+.ld-journal header button:hover {
+  background: #50371e;
+}
+.ld-journal section {
+  padding-inline: 32px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #a48149 #140f0b;
+}
+.journal-entry {
+  padding: 24px 0;
+}
+.journal-entry + .journal-entry {
+  border-top: 1px solid #664b2e;
+}
+.journal-type {
+  display: flex;
+  justify-content: space-between;
+  color: #e9ba62;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 7px;
+}
+.ld-journal p {
+  margin: 7px 0 0;
+  font-size: 17px;
+}
+.ld-journal .complete :is(strong, p) {
+  color: #acd594;
+}
+.journal-progress progress {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 9px;
+  background: #090705;
+  border: 1px solid #644a2e;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.journal-progress progress::-webkit-progress-bar {
+  background: #090705;
+}
+.journal-progress progress::-webkit-progress-value {
+  background: linear-gradient(#ffe189, #bb8033);
+}
+.journal-progress progress::-moz-progress-bar {
+  background: linear-gradient(#ffe189, #bb8033);
+}
+@media (max-width: 600px) {
+  .ld-journal header {
+    padding: 22px 56px 22px 18px;
+  }
+  .ld-journal h2 {
+    font-size: 23px;
+  }
+  .ld-journal h3 {
+    font-size: 20px;
+  }
+  .ld-journal section {
+    padding-inline: 18px;
+  }
+  .journal-entry {
+    padding-block: 18px;
+  }
+  .journal-type {
+    letter-spacing: 1px;
+  }
+}

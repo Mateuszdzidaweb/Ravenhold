@@ -1,0 +1,62 @@
+/* The current quest and the button to the journal. */
+
+.db-quest {
+  position: relative;
+  min-height: 206px;
+  padding: 22px 34px 22px 40px;
+  background: url(/img/dash/forest.webp) 100% 40% / cover no-repeat;
+  border-left: 1px solid #2e2418;
+  background-image: url(/img/dash/quest.webp);
+  background-position: 100% 30%;
+}
+.db-quest h4 {
+  margin: 0 0 8px;
+  font: 700 32px/1.15 "Libre Baskerville", Georgia, serif;
+  color: var(--ivory);
+  max-width: 60%;
+  text-shadow: 0 1px 8px #000;
+}
+.db-quest p {
+  margin: 0 0 10px;
+  font: 19px/1.4 "Lora", Georgia, serif;
+  max-width: 60%;
+  text-shadow: 0 1px 8px #000;
+  color: var(--ivory);
+}
+.db-quest .qn {
+  margin-left: 8px;
+  font-size: 16px;
+  color: #e8c878;
+}
+#start .db-journal {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  cursor: pointer;
+  font: 500 18px "Lora", Georgia, serif;
+  color: var(--amber);
+}
+.db-journal svg {
+  width: 22px;
+  height: 22px;
+}
+@media (max-width: 1100px) {
+  .db-quest {
+    border-left: 0;
+    border-top: 1px solid #2e2418;
+  }
+}
+@media (max-width: 760px) {
+  .db-quest {
+    padding: 20px;
+  }
+  .db-quest h4,
+  .db-quest p {
+    max-width: none;
+  }
+}
