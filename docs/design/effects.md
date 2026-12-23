@@ -122,7 +122,6 @@ Visual effects: skills and their elements, the town portal, day and night. Part 
   - `poisonHit(pos, dir, kind)` where a poisoned arrow hits: acid sprayed on along the shot, sick mist, spores, a green flare (Venom Shot; Contagion Shot bigger, with `poisonBurst` at the enemy's feet; Plague Swarm's arrow bursting into the swarm; a Miasma gem's body bursting).
   - `poisonBurst(pos, r, kind)`: poison bursting over the ground, a ring of green smoke rolling out, acid thrown up, spores, a soft ring (Gas Arrow's landing, each wave of Toxic Rain).
   - `cloud(pos, r, dur, y, drips)`: a lasting cloud of rolling puffs and spores (Gas Arrow's on the ground, stopped at its zoneend; Toxic Rain's in the sky, dripping acid through the waves). The old puffs in `tickZones` are skipped while it runs; the bubbles and the glow stay.
-  - `flies(obj, dur)`: Plague Swarm's flies circling round it (a system in its own space with `OrbitOverLife`, moved with the zone each frame).
   - Leeching Venom: `rally(pos, 'leech')`, sick mist driven out, green motes rising round him, acid thrown up, on his focus (0.33 s).
   - Timing: the archer's arrows already leave on the release frame (the clips are rescaled to it, 220 ms).
   - Checked in the test browser: 30 of each at an empty spot left the geometries and textures as they were (481 → 481, 313 → 313).
