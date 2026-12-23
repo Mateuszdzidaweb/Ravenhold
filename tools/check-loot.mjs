@@ -259,7 +259,8 @@ for (const [base, piece] of Object.entries(CRIMSON_THORN)) {
   thornStages.push(computeStats(warrior));
 }
 ok(thornStages[1].str === thornStages[0].str + 5, 'a Crimson Thorn pair grants Strength');
-ok(!thornStages[1].thorns && thornStages[2].thorns === 30, 'three pieces strike back');
+ok(!thornStages[1].thorns && thornStages[2].thorns === 30, 'three pieces give back part of a blow');
+ok(!thornStages[1].riposte && thornStages[2].riposte === 30, 'and strike back with the weapon');
 ok(thornStages[3].maxHp > thornStages[2].maxHp, 'four pieces grant Life');
 ok(!thornStages[3].leechPct && thornStages[4].leechPct === 3, 'five pieces heal from hits');
 ok(thornStages[5].leechPct === 3 && SETS.thorn.bonus[6].asPct === 8, 'six pieces add Attack Speed');

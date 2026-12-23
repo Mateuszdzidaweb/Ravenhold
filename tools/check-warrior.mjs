@@ -10,6 +10,7 @@ import {
   TALENT,
   PATHS,
   PATH_LEVELS,
+  PASSIVES,
   MASTERY,
   MASTERY_PICKS,
   WAYS,
@@ -68,6 +69,22 @@ ok(
     MASTERY.quake?.stats,
   'his paths are Bulwark, Fury and Earthbreaker, each with a mastery of stats',
 );
+
+// What the player gives back to an enemy for a blow of 50: { riposte: 12 }.
+function answersTo(sim, player, foe) {
+  const answers = {};
+  const { damage } = sim;
+  sim.damage = function (target, amount, by, isCritical, source) {
+    const before = target.hp;
+    damage.call(this, target, amount, by, isCritical, source);
+    if (target === foe) answers[source] = Math.round(before - target.hp);
+  };
+  sim.damage(player, 50, foe, false, 'atk');
+  delete sim.damage;
+  return answers;
+}
+
+const names = answers => Object.entries(answers).map(answer => answer.join(' ')).join(', ');
 
 function setup(
   paths,
@@ -383,6 +400,14 @@ for (const [s, A] of W) {
   sim.damage(p, 50, foe, false, 'atk');
   const back = sim.snapshot().ev.some(e => e.e === 'riposte');
   ok(fh - foe.hp > 0 && back, 'Riposte: a creature that hits him is struck back', `${Math.round(fh - foe.hp)} back`);
+  const answers = answersTo(sim, p, foe);
+  ok(answers.riposte > 0 && !answers.thorns, 'and only with his weapon, not with a share of the blow', names(answers));
+  p.buffs = [];
+  p.passives = [Object.keys(PASSIVES).find(id => PASSIVES[id].name === 'Thorns')];
+  sim.recalc(p);
+  const pricks = answersTo(sim, p, foe);
+  ok(pricks.thorns > 0 && !pricks.riposte, 'Thorns: a share of the blow, and not his weapon', names(pricks));
+  p.passives = [];
   // (a blow he survives either way)
   p.buffs = [];
   sim.recalc(p);

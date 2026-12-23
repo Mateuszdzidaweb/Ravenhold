@@ -42,7 +42,7 @@ export const SETS = {
     ...bySlot(CRIMSON_THORN),
     bonus: {
       2: { str: 5 },
-      3: { thorns: 30 },
+      3: { riposte: 30, thorns: 30 },
       4: { lifePct: 8, armorPct: 10 },
       5: { dmgPct: 10, leechPct: 3 },
       6: { asPct: 8 },

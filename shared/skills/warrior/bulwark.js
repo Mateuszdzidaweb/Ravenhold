@@ -44,7 +44,7 @@ export const BULWARK = {
     mana: 22,
     cd: 15,
     dur: 6,
-    buff: { thorns: 150 },
+    buff: { riposte: 150 },
     per: 0.225,
     imbue: { stun: 0.6, stunChance: 25 },
     desc: 'For 6 s every blow that lands on you is answered: the attacker takes 150% of your weapon damage. While it lasts, your hits and its answers have a 25% chance to stun for 0.6 s.',

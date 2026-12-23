@@ -66,12 +66,13 @@ export class DefencePart {
     hit.amount = plain + hit.frost + hit.fire;
     // Unbreakable
     if (player.S.dr) hit.amount *= 1 - player.S.dr / 100;
-    if (player.S.thorns && isFromCreature && by.hp > 0 && !by.def?.still) this.riposte(player, by);
+    if (player.S.riposte && isFromCreature && by.hp > 0 && !by.def?.still) this.riposte(player, by);
   }
 
-  // The attacker takes a share of the player's weapon damage. A Counter gem stuns it too.
+  // The attacker takes a share of the player's weapon damage (the Riposte skill, the Crimson Thorn set). A Counter gem
+  // stuns it too.
   riposte(player, attacker) {
-    const hit = this.rollHit(player, player.S.thorns / 100);
+    const hit = this.rollHit(player, player.S.riposte / 100);
     this.damage(attacker, hit.dmg, player, hit.crit, 'riposte');
     const stunTime = player.G?.riposte?.counter;
     if (attacker.hp > 0 && stunTime) this.stun(attacker, stunTime, player);
@@ -109,7 +110,7 @@ export class DefencePart {
     this.events.push({ e: 'laststand', id: player.id });
   }
 
-  // Thorns (passive tree)
+  // The attacker takes a share of its own blow (the Thorns passive, the Crimson Thorn set).
   prickAttacker({ target: player, by, amount, source }) {
     if (!by || by.kind === 'player' || by.hp <= 0 || source === 'thorns') return;
     this.damage(by, (amount * player.S.thorns) / 100, player, false, 'thorns');

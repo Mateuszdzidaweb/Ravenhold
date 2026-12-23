@@ -61,6 +61,7 @@ export const STAT_LABEL = {
   killHeal: v => `Kills restore ${v}% of your Life`,
   burstCh: v => `${v}% chance slain enemies burst apart`,
   lastStand: () => 'Last Stand: recover 25% Life below 30% (45 s)',
+  riposte: v => `Strikes back for ${v}% weapon damage`,
   thorns: v => `Attackers take ${v}% of their damage back`,
   twinCh: v => `${v}% chance to loose a second arrow`,
   evadeCh: v => `${v}% chance to evade a hit`,

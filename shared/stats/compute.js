@@ -20,6 +20,7 @@ const PLAIN = [
   'manaOnHit',
   'mf',
   'gf',
+  'riposte',
   'thorns',
   'regenPct',
   'quakeEcho',
