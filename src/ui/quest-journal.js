@@ -380,7 +380,7 @@ function darkJournal({ el: element, player, potionIcon, onShowMap, tracked, onTr
         'In progress',
         (() => {
           const s = stepOf(p, id);
-          return stepParts(s)[0];
+          return s ? stepParts(s)[0] : ''; // none left once it is ready to hand in
         })(),
       ],
       offer: [
