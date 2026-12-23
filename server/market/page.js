@@ -9,30 +9,39 @@ const SORTS = {
   new: (a, b) => b.at - a.at,
 };
 const TAB_OF_SLOT = new Map(Object.entries(TAB_SLOTS).flatMap(([tab, slots]) => slots.map(slot => [slot, tab])));
+const TABS = [...Object.keys(TAB_SLOTS), 'other'];
+const SORT_NAMES = Object.keys(SORTS);
 
+const toText = value => (['string', 'number'].includes(typeof value) ? String(value || '') : '');
+const toInteger = value => (typeof value === 'object' ? 0 : value | 0);
 const clamp = (value, least, most) => Math.max(least, Math.min(most, value));
 
-// `seller`: who is looking, or null. `query`: what they asked for, straight from the client.
-export function describeMarket(board, seller, query) {
-  const tab = Object.hasOwn(TAB_SLOTS, query.cat) || query.cat === 'other' ? query.cat : 'all';
-  const words = String(query.q || '')
-    .toLowerCase()
-    .slice(0, LONGEST_SEARCH)
-    .trim();
-  const rarity = clamp(query.r | 0, 0, HIGHEST_RARITY);
-  const sort = Object.hasOwn(SORTS, query.sort) ? query.sort : 'new';
+// What a client asked to see, made safe: it may be anything at all, and the board is drawn from it again and again,
+// for other players' trades too, where an error would not be caught.
+export function readQuery({ cat, q, r, sort, pg }) {
+  return {
+    tab: TABS.includes(cat) ? cat : 'all',
+    words: toText(q).toLowerCase().slice(0, LONGEST_SEARCH).trim(),
+    rarity: clamp(toInteger(r), 0, HIGHEST_RARITY),
+    sort: SORT_NAMES.includes(sort) ? sort : 'new',
+    page: toInteger(pg),
+  };
+}
 
+// `seller`: who is looking, or null. `query`: from readQuery.
+export function describeMarket(board, seller, query) {
+  const { tab, words, rarity, sort } = query;
   const found = board.getListings().filter(listing => isMatch(listing, { tab, words, rarity }));
   found.sort(SORTS[sort]);
   const pages = Math.max(1, Math.ceil(found.length / MARKET.pageSize));
-  const page = clamp(query.pg | 0, 0, pages - 1);
+  const page = clamp(query.page, 0, pages - 1);
   const shown = found.slice(page * MARKET.pageSize, (page + 1) * MARKET.pageSize);
 
   const describe = listing => describeListing(listing, seller);
   const { gold = 0, items = [] } = (seller && board.getOwed(seller)) || {};
   return {
     t: 'market',
-    q: { cat: tab, q: words, r: rarity, sort: query.sort || 'new', pg: page },
+    q: { cat: tab, q: words, r: rarity, sort, pg: page },
     pages,
     n: found.length,
     list: shown.map(describe),

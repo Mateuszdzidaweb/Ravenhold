@@ -73,7 +73,9 @@ export function createTrades({ board, save, findSeller }) {
   }
 
   function collect({ ws, player, seller }) {
-    if (!board.getOwed(seller)) return {};
+    const held = board.getOwed(seller);
+    if (!held) return {};
+    if (!held.gold && !countFreeCells(player)) return BAG_FULL;
     let taken;
     const isKept = board.change(player, () => {
       taken = board.takeOwed(seller, countFreeCells(player));

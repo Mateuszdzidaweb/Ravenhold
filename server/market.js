@@ -10,7 +10,7 @@
 import crypto from 'node:crypto';
 import { VENDORS } from '../shared/world.js';
 import { createBoard } from './market/board.js';
-import { describeMarket } from './market/page.js';
+import { describeMarket, readQuery } from './market/page.js';
 import { MARKET } from './market/rules.js';
 import { createTrades } from './market/trades.js';
 import { getPlayer, listConnections, sendTo } from './players/people.js';
@@ -32,8 +32,10 @@ export function createMarket({ channels, db, save }) {
     return listConnections(channels).find(ws => getSellerId(ws) === seller) || null;
   }
 
+  const getQuery = ws => windows.get(ws)?.query || readQuery({});
+
   function show(ws) {
-    sendTo(ws, describeMarket(board, getSellerId(ws), windows.get(ws)?.query || {}));
+    sendTo(ws, describeMarket(board, getSellerId(ws), getQuery(ws)));
   }
 
   function showEveryone() {
@@ -42,7 +44,7 @@ export function createMarket({ channels, db, save }) {
     }
   }
 
-  function open(ws, query = windows.get(ws)?.query) {
+  function open(ws, query = getQuery(ws)) {
     windows.set(ws, { isOpen: true, query });
     show(ws);
   }
@@ -73,7 +75,7 @@ export function createMarket({ channels, db, save }) {
     } else if (op === 'open') {
       open(ws);
     } else if (op === 'browse') {
-      open(ws, message.q && typeof message.q === 'object' ? message.q : undefined);
+      open(ws, message.q && typeof message.q === 'object' ? readQuery(message.q) : undefined);
     } else {
       trade(ws, player, message);
     }

@@ -3,7 +3,7 @@
 The user (14 Dec 2026): "channels of 32 players… friends and party groups should be together, so we allow more than 32 to fit the party group", and chose to build parties too. Channels themselves are in `tech.md` (5.1b).
 
 ## Parties (14 Dec 2026)
-- **Who:** up to 4 players (`PARTY.max`, `shared/sim/party.js`). Parties live in the server across the channels (`server/parties.js`), not in any one world. They aren't saved: a party ends when its members log off.
+- **Who:** up to 4 players (`PARTY.max`, `shared/sim/party.js`). Parties live in the server across the channels (`server/parties.js`, its parts in `server/parties/`), not in any one world. They aren't saved: a party ends when its members log off.
 - **Inviting:**
   - From the Social window (G): its **Party** tab lists the players near you with an Invite button, or takes a character's name (they can be in any channel).
   - The invited player gets an "X invites you to their party" box with Accept and Decline. It lapses after 30 s.
@@ -35,9 +35,9 @@ The user (14 Dec 2026): "channels of 32 players… friends and party groups shou
 
 ## Friends (14 Dec 2026)
 - **For accounts only:** a guest has no lasting name, and the Friends tab asks them to log in.
-- **The list is saved on both accounts** (`friends`, lower-case usernames, at most 50; `server/accounts.js`), always both ways. Removing takes it off both.
+- **The list is saved on both accounts** (`friends`, lower-case usernames, at most 50; `server/accounts/friendships.js`), always both ways. Removing takes it off both.
 - **Adding:** type an online character's name in the Friends tab. They get "X would like to be your friend" with Accept and Decline, which lapses after 60 s.
-- **The list** (`server/friends.js`) shows each friend's character, class, level and channel, or "offline, last seen as a level N warrior". It's refreshed every 3 s when something changed, from memory, not the account files.
+- **The list** (`server/friends/friend-list.js`) shows each friend's character, class, level and channel, or "offline, last seen as a level N warrior". It's refreshed every 3 s when something changed, from memory, not the account files.
 - **Join** takes you to a friend's channel, past the cap of 32 (never past 40), on the usual rules for changing channel. Your party comes along. **Invite** asks them into your party.
 - **Tested:** bots (`$P/s3test.mjs`: a request, both lists with channels, Join into a full channel, the list following, offline with the last name, kept on the account, removing) and two test browsers (adding from the Friends tab, Accept, Invite from it, then a shared Hollow Deep copy).
 
@@ -65,7 +65,7 @@ The user chose this from a list of ideas for playing together: in a party, whoev
   - **Making one:** Alt-click the ground, or Alt-click the world map (the map stays open, and you don't walk).
   - **In the world:** a thin gold beam with a pulsing ring stands there for 6 s.
   - **On the maps:** a pulsing gold ring with who made it on the world map; on the minimap, a gold arrow on the rim when it's out of view.
-  - **Who sees it:** the server sends it to the members in your zone (`server/parties.js`), at most 5 every 5 s. Without a party only you see it, and you're told so once.
+  - **Who sees it:** the server sends it to the members in your zone (`server/parties/talk.js`), at most 5 every 5 s. Without a party only you see it, and you're told so once.
   - **Cost:** at most 4 pings at once; the markers are made once and reused, and nothing runs while none is showing.
 - **Tested** (`$P/plui.mjs`, 10 checks with personal loot, no script errors): the party forms; Alda's Alt-click pings without walking and reaches Bren 40 m away; Bren's Alt-click on the world map keeps it open and reaches Alda; pings fade after 6 s.
 
@@ -152,11 +152,11 @@ The user: "make one of the buildings accessible, add an NPC which will be a mark
   - Inside is a shared room like the tavern's, with no PvP (`ZONES.market`): the broker's counter with her ledger, scales and coins, shelves, a hearth, a table of wares, crates, barrels and sacks (`MARKET_PROPS`). It's built by the same code as the farmhouse (`src/render/world/rooms/room-shell.js`) and lit the same way, so no new shaders.
   - It's warmed up a few seconds after the farmhouse, so the first visit doesn't stutter.
   - On the world map, the trader marker sits at its door, labelled "The Exchange".
-- **Hesper Vane, Broker** stands behind the counter. Clicking her opens the market board (`server/market.js`, saved in `data/market.json`). The board is shared by every channel.
+- **Hesper Vane, Broker** stands behind the counter. Clicking her opens the market board (`server/market.js`, its parts in `server/market/`, saved in the database; `npm run check:market`). The board is shared by every channel.
   - **Board tab:** everything for sale. You can filter by category (Weapons, Armour, Jewellery, Other), lowest rarity and words (an item's or seller's name), sort by newest, cheapest or dearest, and page through 24 at a time. Buy asks for a Confirm first.
   - **Sell tab:** right-click an item in your bag, or drag it here, then set a price. It suggests three times what Oswin would pay, and shows what you'll receive. Potions and quest items can't be sold.
   - **Yours tab:** your listings, each with Take down, and what waits for you: the gold from sales and anything that came back. Collect puts it in your bag, as much as fits.
-- **The rules (`MARKET`):**
+- **The rules (`MARKET`, `server/market/rules.js`):**
   - At most 10 listings each.
   - A listing stays up for 3 days, then comes off the board and waits with her.
   - The broker keeps 5% of each sale, a gold sink.

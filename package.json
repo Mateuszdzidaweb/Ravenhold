@@ -16,6 +16,7 @@
     "creatures": "blender -b -P tools/blender_creature.py -- public/models",
     "buildings": "node -e \"import('./shared/world.js').then(m=>require('fs').writeFileSync('assets/buildings.json',JSON.stringify(m.BUILDINGS)))\" && blender -b -P tools/blender_buildings.py -- assets/buildings.json public/models",
     "check": "node tools/check-all.mjs",
+    "check:market": "node tools/check-market.mjs",
     "check:skills": "node tools/check-skills.mjs",
     "check:gems": "node tools/check-gems.mjs",
     "check:loot": "node tools/check-loot.mjs",
