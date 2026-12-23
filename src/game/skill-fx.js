@@ -53,9 +53,16 @@ function lineFoes(a, b, w) {
   return out.sort((p, q) => p[1] - q[1]);
 }
 
+// draws a part of a skill later, unless its caster has left for another place by then
+function drawLater(caster, action, milliseconds) {
+  setTimeout(() => {
+    if (caster.zone === game.myZone) action();
+  }, milliseconds);
+}
+
 // play a skill's animation and effects from the server's 'skill' event
 export function playSkill(e, v) {
-  if (!v) return;
+  if (!v || v.zone !== game.myZone) return;
   const skill = ACTIVE[e.s];
   const t = e.tid && game.ents.get(e.tid);
   const at = e.x != null ? new THREE.Vector3(e.x, 0, e.z) : null;
@@ -72,7 +79,7 @@ export function playSkill(e, v) {
     case 'heavy':
       if (!v.c.skill?.('heavy')) v.c.swing();
       if (t) {
-        setTimeout(() => {
+        drawLater(v, () => {
           const q = game.headPos(t, 0);
           const w = game.headPos(v, 0);
           const reach = Math.max(1.4, Math.hypot(q.x - w.x, q.z - w.z) + 0.4);
@@ -100,7 +107,7 @@ export function playSkill(e, v) {
       const V = VFX();
       // (two sweeps in the clip: the hit on the first, 0.22 s; the second at 0.58)
       const near = () => v.zone === game.myZone;
-      setTimeout(() => {
+      drawLater(v, () => {
         if (V) {
           if (near()) {
             V.sweep({
@@ -119,7 +126,7 @@ export function playSkill(e, v) {
         kickIf(mine, 0.2);
       }, 200);
       if (V) {
-        setTimeout(() => {
+        drawLater(v, () => {
           if (near()) {
             V.sweep({
               place: v.c.root.position,
@@ -137,7 +144,7 @@ export function playSkill(e, v) {
     }
     case 'slam':
       if (!v.c.skill?.('slam')) v.c.play('slam', 0.6);
-      setTimeout(() => {
+      drawLater(v, () => {
         const V = VFX();
         if (V) {
           if (v.zone === game.myZone) {
@@ -163,7 +170,7 @@ export function playSkill(e, v) {
       if (!v.c.skill?.('warcry')) v.c.play('cry', 0.7);
       const V = VFX(); // (Dark: on the shout, 0.3 s in)
       if (V) {
-        setTimeout(() => {
+        drawLater(v, () => {
           if (v.zone !== game.myZone) return;
           V.rally(game.headPos(v, 0), 'warcry');
           if (mine) game.shake = 0.12;
@@ -191,7 +198,7 @@ export function playSkill(e, v) {
     case 'bash':
       if (!v.c.skill?.('bash')) v.c.swing();
       if (t) {
-        setTimeout(() => {
+        drawLater(v, () => {
           const V = VFX();
           const q = game.headPos(t, 0);
           if (V && v.zone === game.myZone) {
@@ -209,7 +216,7 @@ export function playSkill(e, v) {
       if (!v.c.skill?.('wall') && !v.c.skill?.('block')) v.c.play('cry', 0.5);
       const V = VFX(); // (Dark: as the shield comes up, 0.25 s)
       if (V) {
-        setTimeout(() => {
+        drawLater(v, () => {
           if (v.zone === game.myZone) V.rally(game.headPos(v, 0), 'wall');
         }, 250);
       } else {
@@ -221,7 +228,7 @@ export function playSkill(e, v) {
       if (!v.c.skill?.('riposte') && !v.c.skill?.('taunt')) v.c.play('cry', 0.5);
       const V = VFX();
       if (V) {
-        setTimeout(() => {
+        drawLater(v, () => {
           if (v.zone === game.myZone) V.rally(game.headPos(v, 0), 'riposte');
         }, 250);
       } else {
@@ -241,7 +248,8 @@ export function playSkill(e, v) {
     case 'unbreakable': {
       const stamp = !!v.c.skill?.('unbreakable');
       if (!stamp && !v.c.skill?.('block')) v.c.play('cry', 0.7);
-      setTimeout(
+      drawLater(
+        v,
         () => {
           if (v.zone !== game.myZone) return;
           const V = VFX();
@@ -258,7 +266,7 @@ export function playSkill(e, v) {
     case 'execute':
       if (!v.c.skill?.('execute') && !v.c.skill?.('upslash')) v.c.swing();
       if (t) {
-        setTimeout(() => {
+        drawLater(v, () => {
           const q = game.headPos(t, 0);
           const w = game.headPos(v, 0);
           const reach = Math.max(1.4, Math.hypot(q.x - w.x, q.z - w.z) + 0.4);
@@ -285,7 +293,7 @@ export function playSkill(e, v) {
       if (!v.c.skill?.('berserk') && !v.c.skill?.('taunt')) v.c.play('cry', 0.8);
       const V = VFX(); // (Dark: on the roar after the taunt, 1.05 s in)
       if (V) {
-        setTimeout(() => {
+        drawLater(v, () => {
           if (v.zone !== game.myZone) return;
           const p = game.headPos(v, 0);
           V.rally(p, 'berserk');
@@ -334,9 +342,7 @@ function fireGround(event, caster, skill, at, mine, color, style) {
   const delay = skill.delay ?? 0.2;
   const fire = game.fx.fire;
   const later = (seconds, action) =>
-    setTimeout(() => {
-      if (caster.zone === game.myZone) action();
-    }, seconds * 1000);
+    drawLater(caster, action, seconds * 1000);
 
   if (!meteor) fire.charge(game.handPos(caster), delay);
   later(meteor ? 0.15 : delay, () => {
@@ -392,7 +398,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
           game.fx.fire.line(from, end, false);
         } else if (!ghost) game.fx.streak(from, end, col, false);
         for (const [o, k] of lineFoes(from, end, 0.9)) {
-          setTimeout(() => {
+          drawLater(v, () => {
             if (v.zone !== game.myZone) return;
             const p = game.headPos(o, 1.1).clone();
             game.fx.pierceRing(p, dir, col, 1.0);
@@ -403,11 +409,11 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         // (back: a Return gem's arrow from the end of the line)
         if (!ghost) back(end, (distance / 32) * 1000 + 60);
       };
-      setTimeout(() => {
+      drawLater(v, () => {
         loose(false);
-        if (after) setTimeout(after, flight());
+        if (after) drawLater(v, after, flight());
         if (e.twin) {
-          setTimeout(() => {
+          drawLater(v, () => {
             game.fx.castFlash(game.handPos(v), el);
             loose(true);
           }, 70);
@@ -419,9 +425,9 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       const at = game.headPos(t, 0).clone(); // the arrow shot at the sky, then arrows falling on the spot in waves
       if (near) {
         const h = game.handPos(v);
-        setTimeout(() => game.fx.arrow(h, h.clone().add(new THREE.Vector3(0.5, 9, 0.3)), true, col, el), 150);
+        drawLater(v, () => game.fx.arrow(h, h.clone().add(new THREE.Vector3(0.5, 9, 0.3)), true, col, el), 150);
       }
-      setTimeout(() => {
+      drawLater(v, () => {
         if (!near2()) return;
         game.fx.rain(at, RAIN.r, RAIN.waves, col, el);
         game.snd.play(el === 'frost' ? 'icecrack' : el === 'fire' ? 'fire' : el === 'poison' ? 'poison' : 'arrow', at, {
@@ -433,11 +439,11 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       // three quick arrows off one held draw
       if (!v.c.skill?.('barrage')) bowAnim();
       for (let index = 0; index < SALVO.n; index++) {
-        setTimeout(() => {
+        drawLater(v, () => {
           if (!near2()) return;
           game.fx.arrow(game.handPos(v), game.headPos(t, 1.2), index === 0, col, el, LIGHT ? { tail: true } : null);
           if (index) game.snd.play('bow', v, { gain: 0.5, rate: 1.1 });
-          if (!index && after) setTimeout(after, flight());
+          if (!index && after) drawLater(v, after, flight());
         }, 220 + index * SALVO.gap * 1000);
       }
     }
@@ -459,7 +465,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
   const back = (end, delay) => {
     if (!e.ret || !near) return;
     const e0 = end.clone();
-    setTimeout(() => {
+    drawLater(v, () => {
       if (v.zone !== game.myZone) return;
       const h = game.handPos(v).clone();
       const d = h.clone().sub(e0);
@@ -488,7 +494,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
   // where to, read when it leaves)
   const twin = (toFn, heavy = false, delay = 290) => {
     if (!e.twin) return;
-    setTimeout(() => {
+    drawLater(v, () => {
       if (v.zone !== game.myZone) return;
       const from = game.handPos(v).clone();
       const to = toFn().clone();
@@ -506,7 +512,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
   const poison = game.DARK && el === 'poison' && near ? poisonStyle(e.rank) : null;
   const charge = LIGHT ? lightningStyle(e.rank, e.mt) : null;
   const fly = (to, heavy, then) =>
-    setTimeout(() => {
+    drawLater(v, () => {
       if (v.zone !== game.myZone) return;
       const from = game.handPos(v);
       const trail = poison && venomTrail(game.fx, e.s, e.rank, from, to);
@@ -516,10 +522,10 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       } else {
         game.fx.arrow(from, to, heavy, col, el, options);
       }
-      if (then) setTimeout(then, Math.max(0.08, from.distanceTo(to) / 32) * 1000);
+      if (then) drawLater(v, then, Math.max(0.08, from.distanceTo(to) / 32) * 1000);
     }, 220);
   if (el && near && !FIRE && !LIGHT) {
-    setTimeout(() => game.fx.castFlash(game.handPos(v), el), 160);
+    drawLater(v, () => game.fx.castFlash(game.handPos(v), el), 160);
   }
   switch (A.kind) {
     case 'single':
@@ -544,7 +550,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
             light.charString(SA, SM, SB, k);
           });
         }
-        setTimeout(() => {
+        drawLater(v, () => {
           if (v.zone !== game.myZone) return;
           const from = game.handPos(v);
           const to = game.headPos(t, 1.2);
@@ -555,7 +561,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
           game.fx.fire.scorch({ x: t.x, z: t.z }, 0.55, 4, 0.22);
           // a Multiply gem: a second bolt, a hair after, a lane beside the first
           if (e.twin) {
-            setTimeout(() => {
+            drawLater(v, () => {
               if (v.zone !== game.myZone) return;
               const s = new THREE.Vector3(-d.z, 0, d.x).multiplyScalar(0.3);
               game.fx.light.beam(
@@ -567,7 +573,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
           }
           // a Return gem: a bolt back
           if (e.ret) {
-            setTimeout(() => {
+            drawLater(v, () => {
               if (v.zone === game.myZone) game.fx.light.beam(game.headPos(t, 1.2), game.handPos(v), false);
             }, 160);
           }
@@ -580,13 +586,13 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         const fire = game.fx.fire;
         fire.charge(game.handPos(v), 0.22, 20);
         const end = game.headPos(t, 1.2);
-        setTimeout(() => {
+        drawLater(v, () => {
           if (v.zone !== game.myZone) return;
           const hand = game.handPos(v).clone();
           const duration = Math.max(0.08, hand.distanceTo(end) / 32);
           game.fx.arrow(hand, end, true, col, el);
           fireArrow(fire, flames, hand, end, duration);
-          setTimeout(() => {
+          drawLater(v, () => {
             if (v.zone !== game.myZone) return;
             ignite(fire, flames, game.headPos(t, 0.35));
             game.snd.play('fire', t, { gain: 0.45, rate: 1.3 });
@@ -662,7 +668,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
               if (f++ % 2 || !v.c.stringPts?.(SA, SM, SB)) return;
               frost.frostString(SA, SM, SB, k, d);
             });
-            setTimeout(() => {
+            drawLater(v, () => {
               if (v.zone !== game.myZone) return;
               frost.shot(game.handPos(v), to, shardsAt, { accent: frostAccent(e) });
             }, 220);
@@ -688,13 +694,13 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         if (FIRE) {
           if (!near) break;
           game.fx.fire.charge(from, 0.22, 34);
-          setTimeout(() => {
+          drawLater(v, () => {
             if (v.zone !== game.myZone) return;
             game.fx.fire.phoenix(from, to, flames, A.width);
             kickIf(mine, 0.45);
           }, 220);
           if (e.twin) {
-            setTimeout(() => {
+            drawLater(v, () => {
               if (v.zone !== game.myZone) return;
               game.fx.castFlash(from, el);
               game.fx.arrow(from, to, false, col, el, { ghost: true });
@@ -706,7 +712,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         }
         if (poison) {
           fly(to, true);
-          setTimeout(() => {
+          drawLater(v, () => {
             if (v.zone !== game.myZone) return;
             game.fx.streak(from, to, col, true);
             game.snd.play('poison', v, { rate: 1.25, gain: 0.65 });
@@ -716,7 +722,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
           break;
         }
         back(to, 220 + (from.distanceTo(to) / 32) * 1000 + 60);
-        setTimeout(() => {
+        drawLater(v, () => {
           game.fx.arrow(from, to, true, col, el);
           game.fx.streak(from, to, col, A.big);
           // Phoenix Arrow's wings
@@ -732,7 +738,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
           }
         }, 220);
         if (e.twin) {
-          setTimeout(() => {
+          drawLater(v, () => {
             if (v.zone === game.myZone) {
               game.fx.castFlash(from, el);
               game.fx.arrow(from, to, false, col, el, { ghost: true, tail: LIGHT });
@@ -759,7 +765,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         }
         // Forked Volley: one arrow at the target, the others at the enemies the server picked (e.to): one standing
         // close beside it, else the target again (shared/sim/combat/arrows.js)
-        setTimeout(() => {
+        drawLater(v, () => {
           if (v.zone !== game.myZone) return;
           const from = game.handPos(v);
           const ends = [game.headPos(t, 1.2)];
@@ -846,7 +852,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       const nA = Math.max(A.arrows, e.to?.length || 0); // (a Multiply gem: one more hailstone, in e.to)
       if (t) {
         for (let index = 0; index < nA; index++) {
-          setTimeout(() => {
+          drawLater(v, () => {
             const tt = (e.to?.[index] && game.ents.get(e.to[index])) || t;
             const to = game.headPos(tt, 1.2);
             const from = game
@@ -891,7 +897,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         A.pulses.forEach((pulse, index) => {
           const radius = (e.r ?? A.radius) * pulse.scale;
           const delay = (e.flight ?? 0) + A.delay + index * A.gap;
-          setTimeout(() => {
+          drawLater(v, () => {
             if (v.zone !== game.myZone) return;
             game.fx.shock(at, radius, col);
             if (poison) {
@@ -911,12 +917,12 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         anim('rain');
         if (near) {
           const h = game.handPos(v).clone();
-          setTimeout(() => {
+          drawLater(v, () => {
             if (v.zone === game.myZone) {
               game.fx.arrow(h, h.clone().add(new THREE.Vector3(0.5, 9, 0.3)), true, col, el);
             }
           }, 150);
-          setTimeout(() => {
+          drawLater(v, () => {
             if (v.zone === game.myZone) game.fx.toxicCloud(at);
           }, 380);
         }
@@ -931,7 +937,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       if (A.big && A.delay) {
         anim('rain');
         game.fx.meteor(at.clone().setY(0.4), A.delay);
-        setTimeout(() => {
+        drawLater(v, () => {
           game.fx.boom(at, col);
           game.fx.shock(at, A.radius, col);
           game.fx.impact(at.clone().setY(0.5), el, true);
@@ -940,10 +946,10 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         break;
       }
       bowAnim();
-      setTimeout(() => {
+      drawLater(v, () => {
         const top = A.delay ? at.clone().add(new THREE.Vector3(-2, 10, 1)) : game.handPos(v);
         game.fx.arrow(top, at.clone().setY(0.3), true, col, el);
-        setTimeout(() => {
+        drawLater(v, () => {
           if (el === 'frost') {
             game.fx.shock(at, A.radius, 0xc8dce6);
             game.fx.statusBurst(at.clone().setY(0.6), 'frz');
@@ -964,10 +970,10 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         if (!v.c.skill?.('trap')) bowAnim();
         if (near) {
           game.snd.play('icecast', v, { gain: 0.5, rate: 1.2 });
-          setTimeout(() => {
+          drawLater(v, () => {
             if (v.zone !== game.myZone) return;
             game.fx.frost.throwTrap(game.handPos(v), at.clone().setY(0.05), 0.42);
-            setTimeout(() => {
+            drawLater(v, () => {
               if (v.zone !== game.myZone) return;
               lightTrapBranches(game.fx.frost, frostAccent(e), at);
               game.snd.play('thunk', at, { gain: 0.7 });
@@ -991,7 +997,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
           const frost = game.fx.frost;
           game.snd.play('icecast', v, { gain: 0.8, rate: 0.8 });
           frost.charge(game.headPos(v, 1.3), 0.5);
-          setTimeout(() => {
+          drawLater(v, () => {
             if (v.zone === game.myZone) frost.charge(game.headPos(v, 1.5), 0.25);
           }, 250);
           for (let index = 0; index < 16; index++) {
@@ -1011,7 +1017,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
               [0.85, 0.9, 0.95, 0],
             );
           }
-          setTimeout(() => {
+          drawLater(v, () => {
             if (v.zone !== game.myZone) return;
             frost.coldRelease(game.headPos(v, 1.5), new THREE.Vector3(0, 1, 0), 10);
             frost.orb(game.headPos(v, 1.3), at.clone().setY(6.8), 0.7, () => {
@@ -1029,7 +1035,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         if (!v.c.skill?.('rod')) bowAnim();
         if (near) {
           game.fx.light.charge(rhand(), 0.3, 0.8);
-          setTimeout(() => {
+          drawLater(v, () => {
             if (v.zone !== game.myZone) return;
             game.fx.light.throwRod(rhand(), at.clone().setY(0.8), 0.42, () => {
               if (v.zone !== game.myZone) return;
@@ -1055,7 +1061,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         if (near) {
           game.snd.play('icecast', v, { gain: 0.7 });
           game.fx.frost.charge(game.headPos(v, 1.1), 0.35);
-          setTimeout(() => {
+          drawLater(v, () => {
             if (v.zone !== game.myZone) return;
             game.fx.frost.wardRise(v.c.root.position);
             weaveWard(game.fx.frost, frostAccent(e), v.c.root.position);
@@ -1071,10 +1077,10 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         // ground
         if (!v.c.skill?.('storm')) anim('focus');
         if (near) {
-          setTimeout(() => {
+          drawLater(v, () => {
             if (v.zone === game.myZone) game.fx.light.charge(rhand(), 0.28, 1.3);
           }, 180);
-          setTimeout(() => {
+          drawLater(v, () => {
             if (v.zone !== game.myZone) return;
             const hand = rhand();
             if (hand.y < 1.7) hand.set(v.x, 2.2, v.z);
@@ -1092,7 +1098,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
       }
       if (poison) {
         anim('focus');
-        setTimeout(() => {
+        drawLater(v, () => {
           if (v.zone !== game.myZone) return;
           const point = game.headPos(v, 0);
           VFX()?.rally(point, 'leech');
@@ -1105,7 +1111,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         if (near) {
           game.fx.fire.pillar(here);
           ignite(game.fx.fire, flames, v.c.root.position, 0.85, 2.45);
-          setTimeout(() => {
+          drawLater(v, () => {
             if (v.zone === game.myZone) VFX()?.rally(here, 'kindle');
           }, 120);
         }
@@ -1154,7 +1160,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         // for 0.45 s)
         if (!v.c.skill?.('orb')) anim('power');
         if (near) {
-          setTimeout(() => {
+          drawLater(v, () => {
             if (v.zone !== game.myZone) return;
             game.snd.play('zap', v, { gain: 0.7, rate: 0.75 });
             game.snd.play('magic', v, { rate: 1.4, gain: 0.35 });
@@ -1171,7 +1177,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
         // crystals, rime left behind
         if (!v.c.skill?.('nova')) anim('focus');
         if (near) game.snd.play('icecast', v, { gain: 0.6, rate: 0.9 });
-        setTimeout(() => {
+        drawLater(v, () => {
           if (v.zone !== game.myZone) return;
           const c = game.headPos(v, 0);
           game.fx.frost.dome(c, A.radius, 0.6, true);
@@ -1181,7 +1187,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
           game.fx.statusBurst(game.headPos(v, 0.8), 'frz');
           game.snd.play('freeze', v, { gain: 1 });
           game.snd.play('thump', v, { gain: 0.6 });
-          setTimeout(() => game.snd.play('shatter', v, { gain: 0.9, rate: 0.9 }), 520);
+          drawLater(v, () => game.snd.play('shatter', v, { gain: 0.9, rate: 0.9 }), 520);
           VFX()?.blast(c, A.radius, 'nova');
           if (mine) game.shake = 0.4;
           kickIf(mine, 0.6);
@@ -1237,7 +1243,7 @@ function quakeSkill(e, v, A, t, at, here, mine) {
       }
       const len = e.len || A.len;
       const from = h0.clone().addScaledVector(dir, 0.7);
-      setTimeout(() => {
+      drawLater(v, () => {
         if (!near()) return;
         if (D) {
           earth.vfx.faultLine({ from, direction: dir, length: len, width: A.width, speed: FAULT_SPEED });
@@ -1254,7 +1260,7 @@ function quakeSkill(e, v, A, t, at, here, mine) {
       break;
     }
     case 'tremor':
-      setTimeout(() => {
+      drawLater(v, () => {
         if (!near()) return;
         if (earth.vfx) {
           earth.erupt(h0, { radius: A.radius * 0.6, rocks: 6 });
@@ -1263,14 +1269,12 @@ function quakeSkill(e, v, A, t, at, here, mine) {
         } else {
           game.fx.cracks(h0, A.radius, 0xffa040);
         }
-        if (mine) {
-          game.shake = 0.4;
-          game.kick = 0.6;
-        }
+        if (mine) game.shake = 0.4;
+        kickIf(mine, 0.6);
       }, windupMs);
       break; // (its second blow: the 'erupt' event)
     case 'roar':
-      setTimeout(() => {
+      drawLater(v, () => {
         if (!near()) return;
         game.fx.rally(h0, D ? style.glow : GOLD, { r: 3.2, h: 3.2, motes: 36 });
         if (earth.vfx) {
@@ -1288,7 +1292,7 @@ function quakeSkill(e, v, A, t, at, here, mine) {
       else if (at) game.fx.ring(at, (e.r || A.radius) * 0.5, 0xff7a2a, A.delay ?? 0.45);
       break; // a hot ring at the spot until it bursts (the 'rift' event)
     case 'spires':
-      setTimeout(() => {
+      drawLater(v, () => {
         if (!near()) return;
         const r = e.r || A.radius;
         if (D) {
@@ -1300,10 +1304,8 @@ function quakeSkill(e, v, A, t, at, here, mine) {
           game.fx.iceSpikes(h0, r, 18);
         }
         if (!earth.vfx) game.fx.cracks(h0, 2, 0xffa040);
-        if (mine) {
-          game.shake = 0.45;
-          game.kick = 0.5;
-        }
+        if (mine) game.shake = 0.45;
+        kickIf(mine, 0.5);
       }, windupMs);
       break;
     case 'titan':
