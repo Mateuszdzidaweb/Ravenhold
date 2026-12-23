@@ -1,6 +1,15 @@
 // Skills as seen (split out of src/main.js): each skill's animation, projectiles and effects when the server says it
 // was used (the 'skill' event, src/game/events/attacks.js).
 import { ACTIVE } from '../../shared/skills.js';
+import {
+  earthStyle,
+  gatherTremor,
+  heraldTitan,
+  kindleRift,
+  leadSpires,
+  liftRoar,
+  splitFault,
+} from '../render/earthbreaker.js';
 import { frostAccent, lightTrapBranches, weaveWard } from '../render/frost-mastery.js';
 import { flameStyle, fireArrow, ignite, vaultWake, fireBloom } from '../render/flame-path.js';
 import { poisonStyle, venomTrail, venomSplash, leechDraw } from '../render/poison-path.js';
@@ -1189,13 +1198,15 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
 
 // the Earthbreaker way's slams (earth.js in Dark fantasy; the plain cracks and rings elsewhere)
 const GOLD = 0xc89a4a;
+const FAULT_SPEED = 36; // metres a second
 
 function quakeSkill(e, v, A, t, at, here, mine) {
   const D = game.DARK;
   const earth = game.fx.earth;
   const near = () => v.zone === game.myZone;
   const h0 = here.clone();
-  const ms = s => (A.windup ?? 0) * 1000;
+  const windupMs = (A.windup ?? 0) * 1000;
+  const style = earthStyle(e.mt);
   if (!v.c.skill?.(e.s)) v.c.play(e.s === 'roar' ? 'cry' : 'slam', 0.6);
   switch (e.s) {
     case 'fault': {
@@ -1211,7 +1222,8 @@ function quakeSkill(e, v, A, t, at, here, mine) {
       setTimeout(() => {
         if (!near()) return;
         if (D) {
-          earth.fissure(from, dir, len, A.width);
+          earth.fissure(from, dir, len, A.width, FAULT_SPEED);
+          splitFault(earth, style, { from, direction: dir, length: len, speed: FAULT_SPEED, width: A.width });
           game.fx.knock(from.clone().setY(0.3), 0xffa050, 0.8, 10);
         } else {
           game.fx.cracks(from, 1.6, 0xffa040);
@@ -1220,7 +1232,7 @@ function quakeSkill(e, v, A, t, at, here, mine) {
           game.shake = Math.max(game.shake || 0, 0.2);
           game.kick = Math.max(game.kick || 0, 0.5);
         }
-      }, ms());
+      }, windupMs);
       break;
     }
     case 'tremor':
@@ -1229,6 +1241,7 @@ function quakeSkill(e, v, A, t, at, here, mine) {
         if (earth.vfx) {
           earth.erupt(h0, A.radius * 0.6, false, 6, false);
           earth.vfx.impact(h0, e.r || A.radius, 'tremor');
+          gatherTremor(earth, style, h0, e.r || A.radius, A.erupt.delay);
         } else {
           game.fx.cracks(h0, A.radius, 0xffa040);
           if (D) earth.erupt(h0, A.radius * 0.6, false, 6);
@@ -1237,14 +1250,15 @@ function quakeSkill(e, v, A, t, at, here, mine) {
           game.shake = 0.4;
           game.kick = 0.6;
         }
-      }, ms());
+      }, windupMs);
       break; // (its second blow: the 'erupt' event)
     case 'roar':
       setTimeout(() => {
         if (!near()) return;
-        game.fx.rally(h0, GOLD, { r: 3.2, h: 3.2, motes: 36 });
+        game.fx.rally(h0, D ? style.glow : GOLD, { r: 3.2, h: 3.2, motes: 36 });
         if (earth.vfx) {
           earth.vfx.roar(h0);
+          liftRoar(earth, style, h0);
         } else {
           game.fx.dustBurst(h0, 1.2);
           game.fx.ring(h0, 4, GOLD, 0.5);
@@ -1253,15 +1267,18 @@ function quakeSkill(e, v, A, t, at, here, mine) {
       }, 300);
       break; // (on the stamp: 0.3 s)
     case 'rift':
-      if (at) game.fx.ring(at, (e.r || A.radius) * 0.5, 0xff7a2a, A.delay ?? 0.45);
+      if (at && D) kindleRift(earth, style, at, e.r || A.radius, A.delay);
+      else if (at) game.fx.ring(at, (e.r || A.radius) * 0.5, 0xff7a2a, A.delay ?? 0.45);
       break; // a hot ring at the spot until it bursts (the 'rift' event)
     case 'spires':
       setTimeout(() => {
         if (!near()) return;
         const r = e.r || A.radius;
         if (D) {
-          earth.spikes(h0, r, r / (A.wave || 14));
-          earth.vfx?.wave(h0, r, r / (A.wave || 14));
+          const duration = r / (A.wave || 14);
+          earth.spikes(h0, r, duration);
+          earth.vfx?.wave(h0, r, duration);
+          leadSpires(earth, style, h0, r, duration);
         } else {
           game.fx.iceSpikes(h0, r, 18);
         }
@@ -1270,13 +1287,17 @@ function quakeSkill(e, v, A, t, at, here, mine) {
           game.shake = 0.45;
           game.kick = 0.5;
         }
-      }, ms());
+      }, windupMs);
       break;
     case 'titan':
       if (at) {
         const r = e.r || A.radius;
-        if (D) earth.maul(at, A.delay, r);
-        else game.fx.warn(at.x, at.z, r, A.delay);
+        if (D) {
+          earth.maul(at, A.delay, r);
+          heraldTitan(earth, style, at, r, A.delay);
+        } else {
+          game.fx.warn(at.x, at.z, r, A.delay);
+        }
       }
       if (mine) game.shake = 0.1;
       break; // the crash: the 'maul' event

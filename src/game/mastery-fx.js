@@ -19,7 +19,6 @@ const MC = {
   frost: [0.6, 0.85, 1],
   bulwark: [0.6, 0.78, 1],
   fury: [1, 0.35, 0.12],
-  quake: [1, 0.72, 0.28],
   root: [1, 0.82, 0.45],
 };
 
@@ -30,7 +29,6 @@ const HEX = {
   frost: 0x9adcff,
   bulwark: 0x9ac4f0,
   fury: 0xff6a3a,
-  quake: 0xf0b850,
   root: 0xffd27a,
 };
 
@@ -102,8 +100,9 @@ function blow(p, r, el) {
     V.blast(p, r, 'nova');
   } else if (el === 'lightning') {
     V.blast(p, r, 'orb', 0.6);
-  } else if (el === 'quake') V.impact(p, r, 'erupt');
-  else V.impact(p, r, 'hop');
+  } else {
+    V.impact(p, r, 'hop');
+  }
 }
 
 export function masteryFx(e, v) {
@@ -111,6 +110,7 @@ export function masteryFx(e, v) {
   if (!e.mt || !skill || !v || !game.DARK || v.zone !== game.myZone) return;
   const P = e.mt >= 2;
   const el = skill.el || 'root';
+  if (el === 'quake') return; // its skills show it themselves (render/earthbreaker.js)
   const c = MC[el] || MC.root;
   const col = HEX[el] || HEX.root;
   const t = e.tid != null && game.ents.get(e.tid);

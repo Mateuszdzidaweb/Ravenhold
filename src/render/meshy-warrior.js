@@ -127,6 +127,8 @@ const X = (c, a, e, dur, more) => ({ c, a, e, dur, ...more });
 // (lunges kept small: his feet don't step with them)
 const STRIKE = { stop: 0.06, lunge: 0.12 };
 const HEAVY = { stop: 0.11, lunge: 0.2 };
+// Earthbreaker's blows: how many seconds the weapon rests in the ground before he follows through.
+const EARTH_STOPS = { fault: 0.055, tremor: 0.08, roar: 0.045, rift: 0.065, spires: 0.055, titan: 0.095 };
 const SLAM = { stop: 0.13, lunge: 0 };
 
 export const MOVES = {
@@ -494,7 +496,14 @@ export function makeMeshyWarrior(lookId) {
     const r = clip.duration / Math.max(0.05, s.dur);
     // (a blow straight after a blow, Whirlwind's spins and Cleave's second sweep: evenly)
     const after = segI && seq[segI - 1].imp === 1;
-    if (s.imp === 1) {
+    if (EARTH_STOPS[seq.kind]) {
+      const hold = after ? seq[segI - 1].stop / s.dur : 0;
+      const strike = ramp(0.65);
+      s.warp = progress => {
+        const phase = Math.max(0, (progress - hold) / (1 - hold));
+        return s.imp ? strike(phase) : THREE.MathUtils.smoothstep(phase, 0, 1);
+      };
+    } else if (s.imp === 1) {
       if (after) {
         s.warp = LIN;
       } else {
@@ -524,7 +533,7 @@ export function makeMeshyWarrior(lookId) {
     } else if (lay.prev === a) lay.prev = null;
     lay.cur = a;
     lay.x = lay.prev ? 0 : 1;
-    lay.xd = 0.1;
+    lay.xd = EARTH_STOPS[seq.kind] ? 0.065 : 0.1;
     layTo(seq.share ?? 1, lay.share > 0.5 ? 0.1 : 0.15);
     cur = a;
     segT = 0;
@@ -585,7 +594,8 @@ export function makeMeshyWarrior(lookId) {
       !['roll', 'charge', 'leap', 'land', 'chargeHit', 'slam'].includes(kind) &&
       !STOP_TO_PLAY.has(kind) &&
       speedS > 0.4;
-    seq = list;
+    const pause = EARTH_STOPS[kind];
+    seq = pause ? list.map(segment => ({ ...segment, stop: segment.imp ? pause : 0 })) : list;
     segI = 0;
     seqStart = clock;
     seq.kind = kind;
@@ -983,7 +993,7 @@ export function makeMeshyWarrior(lookId) {
       const rate = fx.stop > 0 ? 0.06 : 1;
       if (seq && cur) {
         const s = seq[segI];
-        s.pt += dt * rate;
+        s.pt = EARTH_STOPS[seq.kind] ? segT : s.pt + dt * rate;
         cur.time = s.cd * s.warp(Math.min(1, s.pt / Math.max(0.05, s.dur)));
       }
       if (fx.stop > 0) fx.stop -= dt;

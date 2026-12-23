@@ -427,7 +427,6 @@ export class Earth {
     const matrix = new THREE.Matrix4();
     const p = new THREE.Vector3();
     const sc = new THREE.Vector3();
-    let dusted = 0;
     this._run(
       mesh,
       life,
@@ -435,14 +434,14 @@ export class Earth {
         const t = k * life;
         for (let index = 0; index < S.length; index++) {
           const s = S[index];
-          const g = Math.min(1, Math.max(0, (t - s.delay) / 0.1));
-          const grow = 1 - (1 - g) ** 3;
-          const sink = Math.max(0, (t - (life - 0.45)) / 0.45);
+          const rise = THREE.MathUtils.clamp((t - s.delay) / 0.16, 0, 1);
+          const grow = 1 + (rise - 1) ** 2 * (2 * rise - 1);
+          const sink = THREE.MathUtils.smoothstep(t, life - 0.45, life);
           p.set(s.x, -sink * s.h, s.z);
           matrix.compose(p, s.q, sc.set(s.w * grow + 1e-4, s.h * grow + 1e-4, s.w * grow + 1e-4));
           mesh.setMatrixAt(index, matrix);
-          if (g > 0 && index >= dusted) {
-            dusted = index + 1;
+          if (rise > 0 && !s.dusted) {
+            s.dusted = true;
             this.fx.norm.spawn(
               s.x,
               0.15,
@@ -583,7 +582,9 @@ export class Earth {
     group.add(core);
     this.mark(pos, r, delay);
     const top = 7;
-    const fall = Math.min(0.3, delay * 0.3);
+    const fall = delay * 0.25;
+    group.visible = false;
+    let sparks = 0;
     const turn = R(0, TAU);
     group.rotation.y = turn;
     let landed = false;
@@ -593,9 +594,10 @@ export class Earth {
       delay + 0.35,
       k => {
         const t = k * (delay + 0.35);
+        group.visible = true;
         // forming above, head down, swinging up into place
         if (t < delay - fall) {
-          const f = t / (delay - fall);
+          const f = THREE.MathUtils.smoothstep(t, 0, delay - fall);
           group.position.set(pos.x, top, pos.z);
           group.scale.setScalar(0.4 + 0.6 * f);
           group.rotation.z = 0.9 * (1 - f);
@@ -613,11 +615,12 @@ export class Earth {
             stopTrail?.();
             land?.();
           }
-          const f = (t - delay) / 0.35;
+          const f = THREE.MathUtils.smoothstep(t, delay, delay + 0.35);
           group.position.set(pos.x, 0.65 - f * 2.4, pos.z);
           group.scale.setScalar(1 - f * 0.6);
         }
-        if (t < delay && Math.random() < 0.6) {
+        while (t < delay && sparks < Math.floor(t * 36)) {
+          sparks++;
           this.fx.add.spawn(
             group.position.x + R(-1.2, 1.2),
             group.position.y + R(-0.5, 0.5),
