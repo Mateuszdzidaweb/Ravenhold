@@ -18,20 +18,26 @@
 :root {
   --text: #e8dcc0; /* most text */
   --text-title: #f0dcae; /* titles */
+  --text-pale: #f0e2bc; /* names and headings in a list */
   --text-lit: #fff2d0; /* chosen, or under the pointer */
   --text-soft: #c8bfa8; /* less important */
   --text-quiet: #8a8270; /* notes */
+  --text-dim: #a89a7e; /* labels beside a value */
   --coin: #f2d24a; /* gold coins */
   --gilt: #c8a25a; /* the gilt of frames, and what is chosen */
+  --gilt-soft: #a8874e;
   --gilt-dim: #8a6a3a;
   --gilt-dark: #6a5434;
   --line: #3a3022; /* the edge of most boxes */
-  --line-warm: #3e3326;
+  --line-dark: #2a2016; /* a line inside a box */
+  --line-brown: #4e3d26;
   --line-strong: #5a4a32; /* the edge of a frame */
   --wood: #2e2618;
+  --panel: #120e0a; /* the background of a box */
+  --panel-warm: #1a140d;
+  --panel-lit: #211a12; /* the lighter end of a background */
+  --panel-grey: #141210;
   --pit: #0a0907; /* the dark inside of a box */
-  --pit-edge: #0a0908; /* the black line inside a frame */
-  --pit-soft: #0c0a08;
 }
 * {
   box-sizing: border-box;

@@ -34,11 +34,11 @@
   color: var(--gilt);
 }
 .imenu button:hover:not(:disabled) {
-  background: #2a2216;
+  background: var(--line-dark);
   color: var(--text-lit);
 }
 .imenu button:disabled {
-  color: #6a604c;
+  color: #6a6050;
   cursor: default;
 }
 .imenu .imhead {
@@ -51,7 +51,7 @@
 .imenu .imnote {
   padding: 0 10px 6px;
   font: 13px "Alegreya Sans", sans-serif;
-  color: #d9c7a3;
+  color: #d8c8a0;
 }
 
 /* the price in "Sell X for N gold?" */
@@ -102,7 +102,7 @@
 .imenu button.gp small {
   display: block;
   margin-top: 2px;
-  color: #b4a488;
+  color: #b8a888;
   font-weight: 400;
   font-size: 15px;
   line-height: 1.35;

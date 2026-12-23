@@ -177,12 +177,12 @@
 }
 #dgload .ls-sub {
   font: italic 21px "IM Fell English", "Alegreya", serif;
-  color: #cdbd9c;
+  color: #cdbf9e;
   margin: 0 0 8px;
 }
 #dgload .ls-facts {
   font: 16px "Alegreya Sans", sans-serif;
-  color: #b3a486;
+  color: #b8a888;
   margin: 0 0 22px;
 }
 #dgload .ls-facts b {
@@ -226,7 +226,7 @@
 }
 #dgload .ls-tip {
   font: 15px "Alegreya Sans", sans-serif;
-  color: #9a8c74;
+  color: #9a8f7a;
   margin: 18px auto 0;
   max-width: 520px;
 }

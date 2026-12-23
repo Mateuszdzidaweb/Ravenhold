@@ -14,8 +14,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 70%, #3a2a1a, #0a0806 70%);
-  border: 1px solid #6a5230;
+  background: radial-gradient(circle at 50% 70%, #3a2a1a, var(--pit) 70%);
+  border: 1px solid var(--gilt-dark);
   box-shadow: inset 0 0 14px #000;
   position: relative;
 }
@@ -25,7 +25,7 @@
 .anvil .aslot {
   width: 44px;
   height: 44px;
-  border: 1px dashed #5a4630;
+  border: 1px dashed var(--line-strong);
 }
 .anvil.spark {
   animation: fspark 0.7s;
@@ -43,7 +43,7 @@
   20%,
   60% {
     transform: translateX(-3px);
-    box-shadow: 0 0 18px #d8402a;
+    box-shadow: 0 0 18px #e0402e;
   }
   40%,
   80% {
@@ -66,7 +66,7 @@
   margin-bottom: 4px;
 }
 .fmax {
-  color: #9a8c74;
+  color: #9a8f7a;
   font-style: italic;
 }
 .fstep {
@@ -74,10 +74,10 @@
   margin-bottom: 6px;
 }
 .fstep b {
-  color: #f0e2bc;
+  color: var(--text-pale);
 }
 .g {
-  color: #8ad07a !important;
+  color: #8fd07a !important;
 }
 .y {
   color: var(--coin);
@@ -92,7 +92,7 @@
 }
 .fstats td {
   padding: 2px 4px;
-  border-bottom: 1px solid #2a2016;
+  border-bottom: 1px solid var(--line-dark);
 }
 .fstats td:nth-child(n + 2) {
   text-align: right;
@@ -109,7 +109,7 @@
   width: 100%;
   padding: 8px 0;
   background: linear-gradient(#5a3a1a, #3a2410);
-  border: 1px solid #a88a52;
+  border: 1px solid var(--gilt-soft);
   color: #f6e8c4;
   font: 600 15px "Cinzel", serif;
   cursor: pointer;
@@ -136,14 +136,14 @@
   border: 1px solid;
 }
 .fres.ok {
-  color: #9ae08a;
+  color: #9de191;
   border-color: #3a6a2a;
   background: #0f1a0a;
 }
 .fres.bad {
   color: #f08a6a;
-  border-color: #6a2a1a;
-  background: #1a0a06;
+  border-color: #6a2418;
+  background: #1a0806;
 }
 .freroll {
   margin-top: 12px;
@@ -159,7 +159,7 @@
   padding: 7px;
   font: 700 13px "Alegreya Sans";
   color: var(--text);
-  background: linear-gradient(#2a2418, #15120d);
+  background: linear-gradient(var(--wood), var(--panel-grey));
   border: 1px solid var(--line-strong);
   cursor: pointer;
 }
@@ -179,8 +179,8 @@
   justify-content: center;
   position: relative;
   padding: 10px 44px 8px;
-  background: linear-gradient(#211a12, #0e0b08);
-  border-bottom: 1px solid #5a4630;
+  background: linear-gradient(var(--panel-lit), #0b0a08);
+  border-bottom: 1px solid var(--line-strong);
 }
 .smith-dk .gwh > span {
   display: flex;
@@ -209,7 +209,7 @@
 }
 .smith-dk .gwh .fl {
   height: 1px;
-  background: linear-gradient(90deg, transparent, #a8844a);
+  background: linear-gradient(90deg, transparent, var(--gilt-soft));
   min-width: 0;
   flex: 0 1 70px;
 }
@@ -230,8 +230,8 @@
 }
 .smith-dk .vtabs button {
   padding: 7px 0;
-  background: linear-gradient(#1a1510, #0e0b08);
-  border: 1px solid #4a3c2a;
+  background: linear-gradient(#1a1610, #0b0a08);
+  border: 1px solid var(--line-brown);
   border-radius: 3px;
   color: #cdbf9e;
   font: 700 15px "Cinzel", serif;
@@ -240,11 +240,11 @@
   box-shadow: inset 0 0 10px #000;
 }
 .smith-dk .vtabs button:hover {
-  color: #f0e2bc;
+  color: var(--text-pale);
   border-color: #7a6040;
 }
 .smith-dk .vtabs button.sel {
-  background: linear-gradient(#5a3a16, #2e1c0a);
+  background: linear-gradient(#5a3a1a, #2a1a0a);
   border-color: #e0a84a;
   color: #ffe6b0;
   box-shadow: 0 0 12px #e0a84a66, inset 0 0 10px #0008;
@@ -260,7 +260,7 @@
   width: 1px;
   height: 22px;
   margin: 0 22px;
-  background: #4a3c2a;
+  background: var(--line-brown);
 }
 .fw-foot svg {
   width: 22px !important;
@@ -293,9 +293,9 @@
   flex: 1.15;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid #2e2418;
+  border: 1px solid var(--wood);
   border-radius: 3px;
-  background: #1a120c url(/img/forge/workshop.webp) center 62% / cover no-repeat;
+  background: var(--panel-warm) url(/img/forge/workshop.webp) center 62% / cover no-repeat;
   box-shadow: inset 0 0 50px #000c;
 }
 .fw-glow {
@@ -331,9 +331,9 @@
   width: 132px;
   height: 132px;
   margin: 0 0 0 -66px;
-  border: 2px dashed #e8b45a;
+  border: 2px dashed #e8b860;
   border-radius: 10px;
-  background: radial-gradient(#2a2016, #120e0a);
+  background: radial-gradient(var(--line-dark), var(--panel));
   box-shadow: 0 0 0 2px #0008, 0 0 26px #e09a3a99, inset 0 0 18px #000;
   color: #b8a27a;
 }
@@ -366,7 +366,7 @@
 .fw-ready h3 {
   margin: 0;
   font: 700 22px "Cinzel", serif;
-  color: #f6ead0;
+  color: #f0e4c8;
   text-shadow: 0 2px 6px #000;
 }
 .fw-plate p {
@@ -388,7 +388,7 @@
   content: "";
   flex: 1;
   height: 1px;
-  background: linear-gradient(90deg, transparent, #c8963e);
+  background: linear-gradient(90deg, transparent, #c89543);
 }
 .fw-dvd::after {
   transform: scaleX(-1);
@@ -407,7 +407,7 @@
   padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: 3px;
-  background: linear-gradient(#17130e, #0d0b08);
+  background: linear-gradient(var(--panel-warm), #0b0a08);
   box-shadow: inset 0 0 30px #000;
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) var(--pit);
@@ -424,7 +424,7 @@
 .fw-ric {
   width: 110px;
   height: 82px;
-  color: #d9b066;
+  color: #d8b46a;
   margin-bottom: 10px;
 }
 .fw-ready p {
@@ -529,7 +529,7 @@
 .smith-dk .freroll .fhint {
   font-size: 15.5px;
   line-height: 1.4;
-  color: #a89c84;
+  color: var(--text-dim);
 }
 .smith-dk .fw-card .fres {
   font-size: 16px;
@@ -574,7 +574,7 @@
   height: 152px;
   align-items: flex-start;
   padding: 12px 64px 0;
-  background: #0c0906 url(/img/shop/smith-header.webp) center 0% / cover no-repeat; /* from the top: Oswin's face is in its top third */
+  background: var(--pit) url(/img/shop/smith-header.webp) center 0% / cover no-repeat; /* from the top: Oswin's face is in its top third */
   border-bottom: 1px solid #7a6040;
   box-shadow: inset 0 -40px 40px -24px #000d;
 }
@@ -593,7 +593,7 @@
   margin: 0 auto 2px;
   border: 1.5px solid var(--gilt);
   border-radius: 50%;
-  background: radial-gradient(#2a1e10, #0c0906);
+  background: radial-gradient(var(--line-dark), var(--pit));
   box-shadow: 0 0 10px #000;
   color: #e8cf8a;
   font-size: 18px;
@@ -615,7 +615,7 @@
   transform: none;
   width: 34px;
   height: 34px;
-  border: 1px solid #a8844a;
+  border: 1px solid var(--gilt-soft);
   border-radius: 3px;
   background: #0c0a08cc;
   color: var(--text);

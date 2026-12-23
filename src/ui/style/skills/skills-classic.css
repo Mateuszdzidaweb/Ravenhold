@@ -26,12 +26,12 @@
   grid-template-rows: 22px 18px 18px;
   column-gap: 8px;
   padding: 6px;
-  background: var(--pit-edge);
-  border: 1px solid #2e2820;
+  background: var(--pit);
+  border: 1px solid var(--wood);
 }
 .scard.known {
   border-color: var(--gilt-dark);
-  background: linear-gradient(#1a160f, var(--pit-edge));
+  background: linear-gradient(#1a1610, var(--pit));
 }
 .scard.locked {
   opacity: 0.45;
@@ -40,8 +40,8 @@
   grid-row: 1 / 4;
   width: 52px;
   height: 52px;
-  background: radial-gradient(#1e1b18, #070606);
-  border: 1px solid var(--line-warm);
+  background: radial-gradient(var(--panel-lit), #050404);
+  border: 1px solid var(--line);
   cursor: grab;
 }
 .sic svg {
@@ -72,8 +72,8 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 1px solid #a88a52;
-  background: #2a241c;
+  border: 1px solid var(--gilt-soft);
+  background: var(--wood);
   color: var(--coin);
   font-weight: bold;
   cursor: pointer;

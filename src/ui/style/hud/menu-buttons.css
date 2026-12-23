@@ -17,12 +17,12 @@
   font-family: "Cinzel", serif;
   font-size: 12px;
   color: #d9c08a;
-  background: linear-gradient(#1e1a14, var(--pit-soft));
-  border: 1px solid var(--line-warm);
+  background: linear-gradient(var(--panel-lit), var(--pit));
+  border: 1px solid var(--line);
   cursor: pointer;
 }
 .gmb:hover {
-  border-color: #a88a52;
+  border-color: var(--gilt-soft);
   color: #fff;
 }
 .gmb kbd {
@@ -65,9 +65,9 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  background: linear-gradient(#18140f, var(--pit-soft));
+  background: linear-gradient(var(--panel-warm), var(--pit));
   border: none;
-  border-right: 1px solid #2a2218;
+  border-right: 1px solid var(--line-dark);
   color: var(--fr-gold2);
   cursor: pointer;
   font-family: "Cinzel", serif;
@@ -88,13 +88,13 @@
   font-size: 10px;
   color: #d9c08a;
   padding: 0 6px;
-  border: 1px solid #4a3c28;
+  border: 1px solid #4a3a26;
   background: #050404;
   border-radius: 3px;
   line-height: 14px;
 }
 .hbm:hover {
-  background: linear-gradient(#2a2218, #120f0b);
+  background: linear-gradient(var(--line-dark), var(--panel));
   color: #fff;
 }
 .hbm:hover .mi {
@@ -115,7 +115,7 @@
   box-shadow: 0 0 8px #ff4a3a;
 }
 .hbm.pvp.on {
-  color: #ff7a6a;
+  color: #fa7868;
 }
 .hbm.pvp.on .mi {
   color: #e0402e;
@@ -125,7 +125,7 @@
   flex: none;
   width: 70px;
   height: 66px;
-  border-left: 1px solid #2a2218;
+  border-left: 1px solid var(--line-dark);
   overflow: hidden;
 }
 .hbm.tp .mi {
@@ -177,7 +177,7 @@
   font: bold 15px/18px Georgia, serif;
   letter-spacing: 0;
   text-transform: none;
-  color: #f5e3bf;
+  color: var(--text-pale);
   text-shadow: inherit;
 }
 .world-dark .hbm:last-child {
@@ -186,11 +186,11 @@
 .world-dark .hbm:hover,
 .world-dark .hbm:focus-visible {
   background: radial-gradient(#b27e363d, transparent 75%);
-  color: #fff5d7;
+  color: var(--text-lit);
 }
 .world-dark .hbm .mi {
   font-size: 32px;
-  color: #e4b66d;
+  color: #e2b871;
 }
 .world-dark .hbm .hic {
   width: 35px;
@@ -214,9 +214,9 @@
   padding: 0 5px;
   text-align: center;
   font: bold 13px/19px Georgia, serif;
-  color: #f4e3bf;
-  background: linear-gradient(#211b14, #080706);
-  border: 1px solid #91754c;
+  color: var(--text-pale);
+  background: linear-gradient(var(--panel-lit), var(--pit));
+  border: 1px solid #937448;
   border-radius: 4px;
   box-shadow: inset 0 0 0 1px #0009, 0 2px 4px #000b;
 }
@@ -227,7 +227,7 @@
   height: 20px;
   border-radius: 10px;
   padding: 0 4px;
-  background: radial-gradient(circle at 40% 35%, #ffe28a, #c8901a 70%);
+  background: radial-gradient(circle at 40% 35%, #ffe08a, #c8901a 70%);
   color: #1e1406;
   text-shadow: none;
   font: 700 12px/20px "Alegreya Sans", sans-serif;

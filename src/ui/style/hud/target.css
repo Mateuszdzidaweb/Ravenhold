@@ -22,7 +22,7 @@
   height: 12px;
   margin-top: 3px;
   background: #050303;
-  border: 1px solid #3a2a22;
+  border: 1px solid #3a2e20;
 }
 .hb-thp div {
   position: absolute;
@@ -48,12 +48,12 @@
 
 /* the target's level against yours (fixed zone levels): far below, a few above, far above */
 .hb-target small.lv-low {
-  color: #6f6a60;
+  color: #6b6658;
 }
 .hb-target small.lv-hard {
   color: #e0a040;
 }
 .hb-target small.lv-skull {
-  color: #ff5040;
+  color: #ff4a3a;
   font-weight: 600;
 }

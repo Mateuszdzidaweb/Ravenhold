@@ -12,8 +12,8 @@
   justify-content: center;
   min-height: 120px;
   padding: 6px;
-  background: #070605;
-  border: 1px dashed var(--line-warm);
+  background: var(--pit);
+  border: 1px dashed var(--line);
 }
 .vcell {
   position: relative;
@@ -32,7 +32,7 @@
   color: var(--coin);
 }
 .vcell em.bad {
-  color: #c05040;
+  color: #c04a3a;
 }
 
 /* a potion you can't use yet: the level it needs */
@@ -79,7 +79,7 @@
 .sh-right {
   border: 1px solid var(--line);
   border-radius: 3px;
-  background: linear-gradient(#17130e, #0d0b08);
+  background: linear-gradient(var(--panel-warm), #0b0a08);
   box-shadow: inset 0 0 30px #000;
 }
 .sh-left {
@@ -105,9 +105,9 @@
 }
 .sh-top span {
   font: 500 14.5px "Alegreya Sans";
-  color: #a89c84;
+  color: var(--text-dim);
   padding-left: 12px;
-  border-left: 1px solid #4a3c2a;
+  border-left: 1px solid var(--line-brown);
 }
 .sh-filt {
   display: flex;
@@ -122,8 +122,8 @@
   padding: 4px 14px;
   font: 600 14.5px "Alegreya Sans";
   color: #d8ccb0;
-  background: var(--pit-soft);
-  border: 1px solid #4a3c2a;
+  background: var(--pit);
+  border: 1px solid var(--line-brown);
   border-radius: 3px;
   cursor: pointer;
 }
@@ -133,7 +133,7 @@
 }
 .sh-filt button.sel {
   color: #ffe6b0;
-  background: #2a2016;
+  background: var(--line-dark);
   border-color: #e0a84a;
   box-shadow: 0 0 8px #e0a84a55;
 }
@@ -154,9 +154,9 @@
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  border: 1px solid var(--line-warm);
+  border: 1px solid var(--line);
   border-radius: 4px;
-  background: radial-gradient(circle at 25% 50%, #211b14, var(--pit-soft));
+  background: radial-gradient(circle at 25% 50%, var(--panel-lit), var(--pit));
   cursor: pointer;
   min-height: 74px;
 }
@@ -166,7 +166,7 @@
 .sh-card.on {
   border-color: #f2c25a;
   box-shadow: 0 0 0 1px #f2c25a, 0 0 12px #e0a84a66;
-  background: radial-gradient(circle at 25% 50%, #3a2a14, #120d08);
+  background: radial-gradient(circle at 25% 50%, #3a2a14, var(--panel));
 }
 .sh-card.locked {
   opacity: 0.55;
@@ -259,7 +259,7 @@
 }
 .sh-st span {
   font: 500 14px "Alegreya Sans";
-  color: #b8ab8e;
+  color: #b8a888;
 }
 .sh-st span svg {
   width: 16px;
@@ -285,13 +285,13 @@
   position: relative;
   flex: 0 0 29%;
   min-height: 100px;
-  background: #1a120c url(/img/forge/workshop.webp) center 35% / cover no-repeat;
+  background: var(--panel-warm) url(/img/forge/workshop.webp) center 35% / cover no-repeat;
   box-shadow: inset 0 0 50px #000e;
   display: grid;
   place-items: center;
 }
 .sh-show.herb {
-  background: radial-gradient(ellipse at 50% 60%, #2a3a20, #0c0f08 70%);
+  background: radial-gradient(ellipse at 50% 60%, #2a3a20, #061008 70%);
 }
 .sh-big {
   width: 108px;
@@ -330,7 +330,7 @@
 .sh-kind {
   margin: 3px 0 0;
   font: 500 15px "Alegreya Sans";
-  color: #c8bca0;
+  color: var(--text-soft);
 }
 .sh-q {
   flex: none;
@@ -339,7 +339,7 @@
   color: var(--text);
   border: 1px solid var(--gilt-dark);
   border-radius: 4px;
-  background: var(--pit-soft);
+  background: var(--pit);
 }
 .sh-cmp {
   width: 100%;
@@ -352,8 +352,8 @@
 .sh-cmp th {
   padding: 5px 8px;
   font-weight: 600;
-  color: #b8ab8e;
-  background: var(--pit-soft);
+  color: #b8a888;
+  background: var(--pit);
   text-align: right;
 }
 .sh-cmp th:first-child,
@@ -362,7 +362,7 @@
 }
 .sh-cmp td {
   padding: 5px 8px;
-  border-top: 1px solid #2a2117;
+  border-top: 1px solid var(--line-dark);
   text-align: right;
   white-space: nowrap;
 }
@@ -377,7 +377,7 @@
   border-left: 1px solid var(--line);
 }
 .sh-cmp b {
-  color: #f6ead0;
+  color: #f0e4c8;
   font-weight: 700;
 }
 .sh-cmp i {
@@ -410,11 +410,11 @@
   color: var(--text);
 }
 .sh-pot.dim {
-  color: #a89c84;
+  color: var(--text-dim);
   font-size: 14.5px;
 }
 .sh-pot b {
-  color: #f0e2bc;
+  color: var(--text-pale);
 }
 .sh-why {
   margin: 6px 0 0;
@@ -462,8 +462,8 @@
 }
 .sh-buy:disabled {
   color: #8a7a5a;
-  background: linear-gradient(var(--line), #241c14);
-  border-color: #4a3c2a;
+  background: linear-gradient(var(--line), var(--panel-lit));
+  border-color: var(--line-brown);
   box-shadow: none;
   cursor: default;
 }
@@ -471,11 +471,11 @@
   margin: 6px 0 0;
   text-align: center;
   font: italic 500 14px "Alegreya Sans";
-  color: #a89c84;
+  color: var(--text-dim);
 }
 .smith-hdr .sh-show {
   flex: 0 0 37%;
-  background: #1a120c url(/img/shop/display.webp) center 62% / cover no-repeat;
+  background: var(--panel-warm) url(/img/shop/display.webp) center 62% / cover no-repeat;
   box-shadow: inset 0 0 30px #000c;
   place-items: end center;
   padding-bottom: 6%;
@@ -493,7 +493,7 @@
   height: 152px;
   align-items: flex-start;
   padding: 12px 64px 0;
-  background: #0c0906 url(/img/shop/herbalist-header.webp) center 8% / cover no-repeat;
+  background: var(--pit) url(/img/shop/herbalist-header.webp) center 8% / cover no-repeat;
   border-bottom: 1px solid #7a5a32;
 }
 .herb-hdr .gwh > span {
@@ -511,7 +511,7 @@
   margin: 0 auto 2px;
   border: 1.5px solid var(--gilt);
   border-radius: 50%;
-  background: radial-gradient(#2a1e10, #0c0906);
+  background: radial-gradient(var(--line-dark), var(--pit));
   box-shadow: 0 0 10px #000;
   color: #e8cf8a;
   font-size: 18px;
@@ -533,7 +533,7 @@
   transform: none;
   width: 34px;
   height: 34px;
-  border: 1px solid #a8844a;
+  border: 1px solid var(--gilt-soft);
   border-radius: 3px;
   background: #0c0a08cc;
   color: var(--text);

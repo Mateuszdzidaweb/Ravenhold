@@ -15,7 +15,7 @@
   background: none;
   border: 0;
   border-bottom: 2px solid transparent;
-  color: #a89a7e;
+  color: var(--text-dim);
   font: 400 17px var(--font);
   cursor: pointer;
 }
@@ -30,7 +30,7 @@
 .sow .so-foot,
 .sow .so-empty {
   margin: 0 0 10px;
-  color: #a89a7e;
+  color: var(--text-dim);
   font: italic 15px/1.35 var(--font);
 }
 .sow .so-foot {
@@ -48,12 +48,12 @@
   align-items: center;
   gap: 10px;
   padding: 7px 10px;
-  background: #0d0b08;
-  border: 1px solid #2a2318;
+  background: #0b0a08;
+  border: 1px solid var(--line-dark);
 }
 .sow .so-ch.mine {
-  border-color: #6a5430;
-  background: linear-gradient(90deg, #2a2110, #0d0b08);
+  border-color: var(--gilt-dark);
+  background: linear-gradient(90deg, var(--line-dark), #0b0a08);
 }
 .sow .so-ch b {
   color: #e2dccd;
@@ -67,10 +67,10 @@
 .sow .so-bar i {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, #7a5a2a, var(--gold));
+  background: linear-gradient(90deg, #7a5a22, var(--gold));
 }
 .sow .so-n {
-  color: #cfc4ab;
+  color: var(--text-soft);
   font: 15px var(--font);
   text-align: right;
 }
@@ -84,14 +84,14 @@
 }
 .sow .so-btn {
   padding: 4px 0;
-  background: linear-gradient(#3a2e1a, #1e170d);
-  border: 1px solid #6a5430;
+  background: linear-gradient(var(--line), var(--panel-lit));
+  border: 1px solid var(--gilt-dark);
   color: var(--gold2);
   font: 15px var(--font);
   cursor: pointer;
 }
 .sow .so-btn:hover {
-  background: linear-gradient(#4a3a20, #2a2012);
+  background: linear-gradient(#4a3a26, var(--line-dark));
 }
 .sow .so-mem {
   display: grid;
@@ -99,12 +99,12 @@
   grid-template-rows: auto auto;
   column-gap: 8px;
   padding: 7px 10px;
-  background: #0d0b08;
-  border: 1px solid #2a2318;
+  background: #0b0a08;
+  border: 1px solid var(--line-dark);
 }
 .sow .so-mem.mine {
-  border-color: #6a5430;
-  background: linear-gradient(90deg, #2a2110, #0d0b08);
+  border-color: var(--gilt-dark);
+  background: linear-gradient(90deg, var(--line-dark), #0b0a08);
 }
 .sow .so-mem.away {
   opacity: 0.55;
@@ -115,7 +115,7 @@
 }
 .sow .so-mem .so-sub {
   grid-column: 1;
-  color: #a89a7e;
+  color: var(--text-dim);
   font: 14px var(--font);
 }
 .sow .so-mem .so-acts {
@@ -144,7 +144,7 @@
   padding: 4px 14px;
 }
 .sow .so-row .so-sub {
-  color: #a89a7e;
+  color: var(--text-dim);
   font: 14px var(--font);
 }
 .sow .so-h {
@@ -207,7 +207,7 @@
   margin-right: 4px;
 }
 #partyframes .pf-n span {
-  color: #a89a7e;
+  color: var(--text-dim);
   font-size: 13px;
 }
 #partyframes .pf-hp {
@@ -220,7 +220,7 @@
   display: block;
   height: 100%;
   width: 0;
-  background: linear-gradient(#c0281e, #7a120c);
+  background: linear-gradient(#c0281e, #7c100f);
   transition: width 0.25s;
 }
 #partyframes .pf-sub {
@@ -241,7 +241,7 @@
   display: none;
   padding: 12px 18px;
   background: linear-gradient(#211c15f2, #0c0a08f2);
-  border: 1px solid #6a5430;
+  border: 1px solid var(--gilt-dark);
   box-shadow: 0 4px 18px #000c;
   color: #e2dccd;
   font: 17px var(--font);
@@ -263,8 +263,8 @@
 }
 #pinvite .so-btn {
   padding: 4px 18px;
-  background: linear-gradient(#3a2e1a, #1e170d);
-  border: 1px solid #6a5430;
+  background: linear-gradient(var(--line), var(--panel-lit));
+  border: 1px solid var(--gilt-dark);
   color: var(--gold2);
   font: 15px var(--font);
   cursor: pointer;

@@ -29,7 +29,7 @@
   position: absolute;
   inset: -22px;
   z-index: -1;
-  background: #0b0a09 url(/img/stats/leather.webp) center / cover;
+  background: #0b0a08 url(/img/stats/leather.webp) center / cover;
   box-shadow: 0 20px 60px #000d;
 }
 #escmenu .em-panel::after {
@@ -66,7 +66,7 @@
   content: "";
   flex: 0 1 50px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, #a8874e);
+  background: linear-gradient(90deg, transparent, var(--gilt-soft));
 }
 #escmenu h2::after {
   transform: scaleX(-1);
@@ -74,7 +74,7 @@
 #escmenu .em-sub {
   margin: 2px 0 16px;
   text-align: center;
-  color: #a99b80;
+  color: var(--text-dim);
   font-size: 14px;
   font-style: italic;
 }
@@ -86,10 +86,10 @@
   width: 100%;
   margin: 0 0 10px;
   padding: 12px 18px;
-  border: 1px solid #6a5636;
+  border: 1px solid var(--gilt-dark);
   border-radius: 4px;
-  background: linear-gradient(#211a12, #120e0a);
-  box-shadow: inset 0 0 0 1px var(--pit-edge), inset 0 0 12px #000a;
+  background: linear-gradient(var(--panel-lit), var(--panel));
+  box-shadow: inset 0 0 0 1px var(--pit), inset 0 0 12px #000a;
   color: #f0e4c8;
   font: 600 18px "Cinzel", serif;
   letter-spacing: 0.5px;
@@ -100,7 +100,7 @@
 #escmenu .em-back:hover {
   border-color: #e0c070;
   color: var(--text-lit);
-  background: linear-gradient(#2e2418, #17120c);
+  background: linear-gradient(var(--wood), var(--panel-warm));
 }
 #escmenu .em-main button svg,
 #escmenu .em-back svg {
@@ -110,10 +110,10 @@
   color: #e0bd6a;
 }
 #escmenu .em-main button[data-a="resume"] {
-  background: linear-gradient(#e8c470, #b48a3a);
+  background: linear-gradient(#e0c070, #b48a3a);
   border-color: #f0d890;
   color: #1e1406;
-  box-shadow: 0 2px 8px #0008, inset 0 1px 0 #fff4c8;
+  box-shadow: 0 2px 8px #0008, inset 0 1px 0 var(--text-lit);
 }
 #escmenu .em-main button[data-a="resume"] svg {
   color: #1e1406;
@@ -135,7 +135,7 @@
 #escmenu .em-hint {
   margin: 6px 0 0;
   text-align: center;
-  color: #8a7d64;
+  color: #8a7a60;
   font-size: 13px;
   font-style: italic;
 }
@@ -148,10 +148,10 @@
 /* Settings: one labelled row each */
 #escmenu .em-box {
   padding: 6px 16px;
-  border: 1px solid #8a6d3e;
+  border: 1px solid var(--gilt-dim);
   border-radius: 4px;
   background: #0a0908e6;
-  box-shadow: inset 0 0 0 3px var(--pit-edge), inset 0 0 0 4px #4e3d26, inset 0 0 16px #000;
+  box-shadow: inset 0 0 0 3px var(--pit), inset 0 0 0 4px var(--line-brown), inset 0 0 16px #000;
   max-height: calc(100 * var(--vh) - 240px);
   overflow-y: auto;
   scrollbar-width: thin;
@@ -169,7 +169,7 @@
   align-items: center;
   gap: 8px;
   padding: 12px 0;
-  border-bottom: 1px solid #2a2218;
+  border-bottom: 1px solid var(--line-dark);
 }
 #escmenu .esc-set > span:last-child {
   border-bottom: 0;
@@ -191,14 +191,14 @@
 #escmenu .esc-set em {
   white-space: nowrap;
   font: 500 17px "Alegreya Sans", sans-serif;
-  color: #efe4cd;
+  color: #f0e4c8;
 }
 #escmenu .esc-set button {
   margin: 0;
   padding: 8px 6px;
-  border: 1px solid #5a4630;
+  border: 1px solid var(--line-strong);
   border-radius: 4px;
-  background: linear-gradient(#1c1610, #100c09);
+  background: linear-gradient(#1c1610, var(--panel));
   color: #d8ccb2;
   font: 500 14.5px "Alegreya Sans", sans-serif;
   cursor: pointer;
@@ -209,9 +209,9 @@
 }
 #escmenu .esc-set button.sel {
   color: var(--text-lit);
-  background: linear-gradient(#543b1c, #322311);
+  background: linear-gradient(#5a3a1a, var(--wood));
   border-color: #ce9e52;
-  box-shadow: inset 0 -2px #f1c475;
+  box-shadow: inset 0 -2px #f5c270;
 }
 #escmenu .esc-set input[type="range"] {
   width: 100%;
@@ -219,7 +219,7 @@
   appearance: none;
   margin: 0;
   height: 20px;
-  background: linear-gradient(to right, #dba34b, #ffe1a1 var(--volume), #433b30 var(--volume)) center / 100% 5px
+  background: linear-gradient(to right, #e0a84a, #ffe1a1 var(--volume), #433b30 var(--volume)) center / 100% 5px
     no-repeat;
   cursor: pointer;
 }
@@ -252,14 +252,14 @@
 }
 #escmenu .key-slots kbd {
   font: 700 17px/20px Georgia, serif;
-  color: #f4e3bf;
+  color: var(--text-pale);
 }
 #escmenu .key-slots button:focus-visible {
   outline: 2px solid #e0c070;
 }
 #escmenu .key-slots small {
   font-size: 11.5px;
-  color: #a99b80;
+  color: var(--text-dim);
   white-space: nowrap;
 }
 #escmenu .esc-set .key-reset {
@@ -271,7 +271,7 @@
   min-height: 36px;
   font-size: 13.5px;
   line-height: 18px;
-  color: #a99b80;
+  color: var(--text-dim);
 }
 #escmenu .em-set .em-box {
   padding: 0 18px 6px;
@@ -294,10 +294,10 @@
   content: "";
   width: 7px;
   height: 7px;
-  border: 1px solid #d9ac63;
+  border: 1px solid #d7aa65;
   transform: rotate(45deg);
-  box-shadow: inset 0 0 0 2px #20190d;
-  background: #e7bd72;
+  box-shadow: inset 0 0 0 2px var(--panel-lit);
+  background: #ebbf6f;
 }
 #escmenu .settings-section::after {
   content: "";
@@ -324,11 +324,11 @@
 }
 #escmenu .esc-set output {
   text-align: right;
-  color: #f1cb81;
+  color: #f0d080;
   font: 16px Georgia, serif;
 }
 #escmenu .esc-set input[type="checkbox"] {
-  accent-color: #e5ba66;
+  accent-color: #e8b860;
 }
 #escmenu .esc-set input[type="range"]::-webkit-slider-thumb {
   appearance: none;
@@ -336,15 +336,15 @@
   height: 13px;
   border-radius: 2px;
   transform: rotate(45deg);
-  border: 2px solid #ffe0a5;
-  background: #ae7535;
+  border: 2px solid #ffe0a0;
+  background: #b17736;
   box-shadow: 0 0 5px #000;
 }
 #escmenu .esc-set button {
   padding: 7px 3px;
   font-size: 15px;
   border-color: #584731;
-  background: #1e1913;
+  background: var(--panel-lit);
 }
 #escmenu .esc-set button:focus-visible {
   outline: 2px solid #ffe1a1;
@@ -385,10 +385,10 @@
   width: 32px;
   height: 32px;
   padding: 0;
-  background: linear-gradient(#211a12, #120e0a);
-  border: 1px solid #a8874e;
+  background: linear-gradient(var(--panel-lit), var(--panel));
+  border: 1px solid var(--gilt-soft);
   border-radius: 3px;
-  color: #ecd6a0;
+  color: #e8d29a;
   font-size: 15px;
   line-height: 30px;
   cursor: pointer;

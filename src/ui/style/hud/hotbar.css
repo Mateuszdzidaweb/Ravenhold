@@ -43,10 +43,10 @@
   filter: grayscale(1) brightness(0.45);
 }
 .slot.winded {
-  box-shadow: inset 0 0 0 1px #6a5230 !important;
+  box-shadow: inset 0 0 0 1px var(--gilt-dark) !important;
 }
 .theme-classic .slot {
-  background: radial-gradient(#3a2614, #140c06);
+  background: radial-gradient(#3a2614, var(--panel));
   border: 2px solid #8a6a32;
   border-radius: 4px;
   box-shadow: inset 0 0 8px #000, 0 0 0 1px #000;
@@ -61,9 +61,9 @@
 .theme-dark .slot {
   width: 54px;
   height: 54px;
-  background: radial-gradient(circle at 50% 40%, #1e1b18, #070606);
+  background: radial-gradient(circle at 50% 40%, var(--panel-lit), #050404);
   border: 1px solid #000;
-  box-shadow: inset 0 0 0 1px #3a3226, inset 0 0 12px #000, 0 0 0 1px #5a4a34;
+  box-shadow: inset 0 0 0 1px #3a3226, inset 0 0 12px #000, 0 0 0 1px var(--line-strong);
 }
 .theme-dark .slot svg {
   filter: saturate(0.7) contrast(1.1) drop-shadow(0 1px 1px #000);
@@ -79,8 +79,8 @@ svg.pot-art {
   bottom: -1px;
   transform: translate(-50%, 50%);
   padding: 0 5px;
-  background: var(--pit-edge);
-  border: 1px solid #5a4a34;
+  background: var(--pit);
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
   font-family: "Alegreya Sans";
   font-size: 10px;
@@ -88,13 +88,13 @@ svg.pot-art {
   color: #d9c08a;
 }
 .theme-dark .slot.empty {
-  background: radial-gradient(circle, #121010, #050404);
+  background: radial-gradient(circle, var(--panel-grey), #050404);
 }
 .theme-dark .slot.empty::after {
   content: "";
   position: absolute;
   inset: 14px;
-  border: 1px solid #2a241c;
+  border: 1px solid var(--wood);
   transform: rotate(45deg);
 }
 .theme-dark .slots {
@@ -154,7 +154,7 @@ svg.pot-art {
   position: relative;
   width: 28px;
   height: 28px;
-  background: #120f0b;
+  background: var(--panel);
   border: 1px solid var(--gilt-dark);
 }
 .hb-buff svg {
@@ -183,9 +183,9 @@ svg.pot-art {
   width: 60px;
   height: 60px;
   background: radial-gradient(#1c1712ee, #090705f5);
-  border: 1px solid #776043;
+  border: 1px solid #7a6040;
   border-radius: 5px;
-  box-shadow: inset 0 0 0 1px #352817, inset 0 0 12px #000a, 0 2px 6px #0009;
+  box-shadow: inset 0 0 0 1px #3a2a14, inset 0 0 12px #000a, 0 2px 6px #0009;
 }
 .world-dark .hb-slots .slot:hover {
   border-color: #eac080;
@@ -220,7 +220,7 @@ svg.pot-art {
   right: 5px;
   bottom: 10px;
   font: bold 16px Georgia, serif;
-  color: #fff2d6;
+  color: var(--text-lit);
   text-shadow: 0 1px 3px #000, 0 0 4px #000;
 }
 .world-dark .hb-buffs:not(:empty) {

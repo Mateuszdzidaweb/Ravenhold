@@ -23,18 +23,18 @@
   text-shadow: 0 1px 2px #000;
 }
 .it.r0 {
-  background: radial-gradient(#26221c, #12100c);
+  background: radial-gradient(var(--line-dark), var(--panel));
 }
 .it.r1 {
-  background: radial-gradient(#4a3f12, #16130a);
+  background: radial-gradient(#4a3f12, #1a1208);
   box-shadow: inset 0 0 0 1px #f2d24a66;
 }
 .it.r2 {
-  background: radial-gradient(#4a2a10, #160c06);
+  background: radial-gradient(#4a2a10, var(--panel));
   box-shadow: inset 0 0 0 1px #e08a3a88;
 }
 .it.r3 {
-  background: radial-gradient(#5a1a10, #1a0806);
+  background: radial-gradient(#5a1410, #1a0806);
   box-shadow: inset 0 0 0 1px #ff5a3aaa, inset 0 0 12px #ff5a3a55;
 }
 .bag {
@@ -47,14 +47,14 @@
 .vcell {
   width: 44px;
   height: 44px;
-  background: #090807;
-  border: 1px solid #2a241c;
+  background: var(--pit);
+  border: 1px solid var(--wood);
   box-shadow: inset 0 0 8px #000;
 }
 .cell:hover,
 .vcell:hover,
 .eq:hover {
-  border-color: #a88a52;
+  border-color: var(--gilt-soft);
 }
 .goldline {
   display: flex;
@@ -93,7 +93,7 @@
   filter: drop-shadow(0 2px 2px #000) saturate(0.95);
 }
 .rar.r0 {
-  color: #e0dcd2;
+  color: #e2dccd;
 }
 .rar.r1 {
   color: var(--coin);
@@ -111,9 +111,9 @@
   padding: 0 3px 1px;
   border: 1px solid #c89543;
   border-radius: 3px 3px 6px 3px;
-  background: linear-gradient(#392814, #130e09);
+  background: linear-gradient(#3a2a14, var(--panel));
   box-shadow: 0 1px 3px #000c;
-  color: #ffe397;
+  color: #ffe29a;
   font: 800 14px/1 "Alegreya Sans", sans-serif;
   text-decoration: none;
   text-shadow: 0 1px 1px #000;
@@ -131,16 +131,16 @@
   pointer-events: none;
 }
 .q-poor {
-  color: #8a8478;
+  color: var(--text-quiet);
 }
 .q-fair {
-  color: #e8e2d4;
+  color: #e8e0d0;
 }
 .q-good {
   color: #7ee07a;
 }
 .q-gold {
-  color: #ffd34a;
+  color: #ffd84a;
 }
 .q-perfect {
   color: #ff8a3a;
@@ -160,7 +160,7 @@ img.skart {
   margin: 10px -12px -12px;
   padding: 9px 12px;
   border-top: 1px solid var(--line);
-  background: linear-gradient(#120f0b, #0a0806);
+  background: linear-gradient(var(--panel), var(--pit));
   font: 500 15.5px "Alegreya Sans", sans-serif;
   color: var(--text);
 }

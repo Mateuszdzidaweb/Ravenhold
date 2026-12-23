@@ -30,7 +30,7 @@
 }
 #chatlog .loot b.gold,
 .theme-dark #chatlog .loot b.gold {
-  color: #f2c94c;
+  color: #f2c84a;
   font-weight: 600;
 }
 
@@ -83,7 +83,7 @@ body.zone-bright #chatlog > div {
   color: #9fdc7a;
 }
 .world-dark #chatlog .chat b.me {
-  color: #f2d27a;
+  color: #f0d080;
 }
 .world-dark #chatlog .chat .where {
   color: var(--text-quiet);
@@ -106,7 +106,7 @@ body.zone-bright #chatlog > div {
   bottom: calc(-12px + 168px * var(--hs));
   padding: 1px 9px 2px;
   font: 500 12.5px "Alegreya Sans", sans-serif;
-  color: #a89c80;
+  color: var(--text-dim);
   background: #0c0a08b0;
   border: 1px solid var(--line);
   border-radius: 3px;
@@ -146,8 +146,8 @@ body.chat-open #chatbar {
   cursor: pointer;
 }
 #chattabs button.sel {
-  color: #f0e2bc;
-  background: #2a2016;
+  color: var(--text-pale);
+  background: var(--line-dark);
   border-color: var(--gilt-dim);
 }
 body.chat-open #chattabs {

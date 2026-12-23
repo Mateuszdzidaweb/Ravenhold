@@ -19,31 +19,31 @@
   display: flex;
   flex-direction: column;
   color: #e6dcc6;
-  background: radial-gradient(ellipse at 50% 0%, #2a2116, #14100b 70%);
+  background: radial-gradient(ellipse at 50% 0%, var(--line-dark), var(--panel) 70%);
   border: 1px solid var(--gilt-dark);
-  box-shadow: 0 0 0 1px #000, 0 0 0 4px #1d1610, 0 0 0 5px #8a6e3e, 0 20px 60px #000d;
+  box-shadow: 0 0 0 1px #000, 0 0 0 4px #1a1610, 0 0 0 5px var(--gilt-dim), 0 20px 60px #000d;
 }
 #journal .jr-head {
   display: flex;
   align-items: baseline;
   gap: 14px;
   padding: 14px 18px 10px;
-  border-bottom: 1px solid #3e3122;
+  border-bottom: 1px solid var(--line);
 }
 #journal .jr-head b {
   font: 700 22px "Cinzel", serif;
-  color: #ecd49a;
+  color: #e8d29a;
   letter-spacing: 1px;
 }
 #journal .jr-count {
   flex: 1;
-  color: #a99c82;
+  color: var(--text-dim);
   font-size: 14px;
 }
 #journal .jr-x {
   width: 32px;
   height: 32px;
-  background: #1a140d;
+  background: var(--panel-warm);
   border: 1px solid #b8944e;
   color: #e8d29a;
   font-size: 16px;
@@ -58,13 +58,13 @@
 #journal .jr-list {
   overflow-y: auto;
   padding: 10px;
-  border-right: 1px solid #3e3122;
+  border-right: 1px solid var(--line);
 }
 #journal .jr-list h4 {
   margin: 12px 6px 6px;
   font: 700 12px "Cinzel", serif;
   letter-spacing: 1.2px;
-  color: #a99c82;
+  color: var(--text-dim);
   text-transform: uppercase;
   display: flex;
   gap: 8px;
@@ -97,21 +97,21 @@
   background: #ffffff08;
 }
 #journal .jr-q.on {
-  background: linear-gradient(#2a2015, #1c150d);
+  background: linear-gradient(var(--line-dark), var(--panel-warm));
   border-color: var(--gilt-dark);
 }
 #journal .jr-t {
   display: block;
   font: 700 14.5px "Cinzel", serif;
-  color: #ecd49a;
+  color: #e8d29a;
 }
 #journal .jr-q.done .jr-t {
-  color: #8f846f;
+  color: var(--text-quiet);
 }
 #journal .jr-s {
   display: block;
   font-size: 13.5px;
-  color: #b8ab90;
+  color: #b8a888;
 }
 #journal .jr-s .ok,
 #journal .jr-status.ready {
@@ -119,7 +119,7 @@
   font-style: normal;
 }
 #journal .jr-none {
-  color: #8f846f;
+  color: var(--text-quiet);
   font-size: 14px;
   margin: 4px 8px;
 }
@@ -135,7 +135,7 @@
 #journal .jr-title h2 {
   margin: 0;
   font: 700 24px "Cinzel", serif;
-  color: #ecd49a;
+  color: #e8d29a;
   flex: 1;
 }
 #journal .jr-lv {
@@ -147,7 +147,7 @@
 }
 #journal .jr-meta {
   margin: 4px 0;
-  color: #a99c82;
+  color: var(--text-dim);
   font-size: 14px;
 }
 #journal .jr-status {
@@ -156,7 +156,7 @@
   color: #e8c060;
 }
 #journal .jr-status.done {
-  color: #8f846f;
+  color: var(--text-quiet);
 }
 #journal .jr-story {
   font: italic 16px/1.5 "IM Fell English", Georgia, serif;
@@ -168,7 +168,7 @@
 #journal .jr-detail h4 {
   font: 700 12px "Cinzel", serif;
   letter-spacing: 1.2px;
-  color: #a99c82;
+  color: var(--text-dim);
   text-transform: uppercase;
   margin: 8px 0 6px;
 }
@@ -178,10 +178,10 @@
 }
 #journal .jr-steps li {
   margin: 4px 0;
-  color: #8f846f;
+  color: var(--text-quiet);
 }
 #journal .jr-steps li span {
-  color: #b8ab90;
+  color: #b8a888;
 }
 #journal .jr-steps li.now span {
   color: #f0e4c8;
@@ -189,7 +189,7 @@
 }
 #journal .jr-steps li.done span {
   text-decoration: line-through;
-  color: #8f846f;
+  color: var(--text-quiet);
 }
 #journal .jr-steps li b {
   margin-left: 8px;
@@ -198,18 +198,18 @@
 #journal .jr-steps li small {
   display: block;
   font-style: italic;
-  color: #a99c82;
+  color: var(--text-dim);
 }
 #journal .jr-who {
-  color: #a99c82;
+  color: var(--text-dim);
   font-size: 14px;
   margin: 12px 0 8px;
 }
 #journal .jr-map {
   padding: 7px 16px;
-  background: linear-gradient(#2a2015, #1a140d);
+  background: linear-gradient(var(--line-dark), var(--panel-warm));
   border: 1px solid #b8944e;
-  color: #f0e2bc;
+  color: var(--text-pale);
   font: 500 14px "Alegreya Sans", sans-serif;
   border-radius: 6px;
   cursor: pointer;
@@ -224,6 +224,6 @@
   }
   #journal .jr-list {
     border-right: none;
-    border-bottom: 1px solid #3e3122;
+    border-bottom: 1px solid var(--line);
   }
 }

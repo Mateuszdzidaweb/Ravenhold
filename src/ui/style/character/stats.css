@@ -4,8 +4,8 @@
   display: block;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #876439 transparent;
-  color: #f6ebd7;
+  scrollbar-color: #846337 transparent;
+  color: #f0e8d8;
   font: 500 17px/1.25 "Alegreya Sans", sans-serif;
   font-variant-numeric: tabular-nums;
 }
@@ -16,8 +16,8 @@
   gap: 15px;
   padding: 0 9px 10px 24px;
   min-height: 100px;
-  background: linear-gradient(0deg, #120e0b, transparent 40%),
-    linear-gradient(90deg, #100d0a 5%, #100d0abc 43%, transparent 90%),
+  background: linear-gradient(0deg, var(--panel), transparent 40%),
+    linear-gradient(90deg, var(--panel) 5%, #100d0abc 43%, transparent 90%),
     url(/img/character-woodland.webp) center 40% / cover;
   text-shadow: 0 2px 6px #000;
 }
@@ -39,12 +39,12 @@
 .cs2-body h4 {
   margin: 0;
   font: 700 29px/1.2 "Cinzel", serif;
-  color: #ffedcc;
+  color: #fff0ce;
 }
 .cs2-head small {
   display: block;
   margin-top: 5px;
-  color: #f2c071;
+  color: #f5c270;
   font-size: 14px;
   font-weight: 700;
   text-transform: uppercase;
@@ -58,7 +58,7 @@
   height: 32px;
   background: none;
   border: none;
-  color: #ead2a6;
+  color: #ebd3a6;
   font: 700 24px/1 serif;
   cursor: pointer;
   text-shadow: 0 1px 5px #000;
@@ -74,7 +74,7 @@
   height: 23px;
   flex: none;
   object-fit: contain;
-  color: #efc073;
+  color: #f5c270;
 }
 i.cs2-pots {
   display: flex;
@@ -99,7 +99,7 @@ i.cs2-pots {
 .cs2-meter span,
 .cs2-summary span {
   font: 700 16px "Cinzel", serif;
-  color: #f4dfbb;
+  color: var(--text-pale);
 }
 .cs2-meter b {
   text-align: right;
@@ -114,13 +114,13 @@ i.cs2-pots {
   position: relative;
   width: auto;
   height: 16px;
-  background: #ab8346;
+  background: var(--gilt-soft);
 }
 .cs2-meter i::before {
   content: "";
   position: absolute;
   inset: 1px;
-  background: #0d0907;
+  background: #0c0806;
 }
 .cs2-meter u {
   position: absolute;
@@ -152,7 +152,7 @@ i.cs2-pots {
   font-weight: 700;
 }
 .cs2-r small {
-  color: #c9bda4;
+  color: #c8bca4;
 }
 .cs2-body [data-st]:hover {
   background: #bd935717;
@@ -175,7 +175,7 @@ i.cs2-pots {
 .cs2-grid {
   gap: 15px 38px;
   margin-bottom: 17px;
-  background: linear-gradient(#584123, #584123) center / 1px 100% no-repeat;
+  background: linear-gradient(#564026, #564026) center / 1px 100% no-repeat;
 }
 .cs2-body h4,
 .cs2-foot {
@@ -185,7 +185,7 @@ i.cs2-pots {
   font-size: 17px;
   margin-bottom: 7px;
   padding-bottom: 5px;
-  border-bottom: 1px solid #583e20;
+  border-bottom: 1px solid #564026;
 }
 .cs2-body h4 {
   text-transform: uppercase;
@@ -200,7 +200,7 @@ i.cs2-pots {
   content: "";
   height: 1px;
   flex: 1;
-  background: linear-gradient(90deg, #be9553, transparent);
+  background: linear-gradient(90deg, #b8944e, transparent);
 }
 .cs2-body h4 .cs2-ic {
   width: 27px;
@@ -208,7 +208,7 @@ i.cs2-pots {
 }
 .cs2-body hr {
   border: none;
-  border-top: 1px solid #493720;
+  border-top: 1px solid #4a3a26;
 }
 .cs2-r[data-st^="attr-"] {
   font-size: 18px;
@@ -262,21 +262,21 @@ i.cs2-pots {
 }
 .cs2-lt b {
   display: block;
-  color: #ff9846;
+  color: #ff954e;
   font: 700 18px "Cinzel", serif;
 }
 .cs2-view {
   margin-left: auto;
-  border: 1px solid #ac8248;
-  background: linear-gradient(#302416, #110d09);
+  border: 1px solid var(--gilt-soft);
+  background: linear-gradient(var(--wood), var(--panel));
   border-radius: 4px;
   padding: 7px 13px;
   font: 600 16px "Alegreya Sans", sans-serif;
-  color: #fff1d4;
+  color: var(--text-lit);
   cursor: pointer;
 }
 .cs2-view:hover {
-  border-color: #ffdb8f;
+  border-color: #fdd790;
 }
 .cs2-set {
   margin-top: 10px;
@@ -290,18 +290,18 @@ i.cs2-pots {
   display: flex;
   gap: 10px;
   margin-top: 3px;
-  color: #b3a68f;
+  color: #b0a68f;
 }
 .cs2-sb.on {
   color: #9de191;
 }
 .cs2-sb i {
   font-style: normal;
-  color: #dbbd82;
+  color: #d9c08a;
 }
 .cs2-none,
 .cs2-foot {
-  color: #c9bda4;
+  color: #c8bca4;
   font-style: italic;
   font-size: 15px;
 }

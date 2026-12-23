@@ -12,7 +12,7 @@
 .stash-w .bag.stash .cell {
   width: 56px;
   height: 56px;
-  background: radial-gradient(#141210, #070605);
+  background: radial-gradient(var(--panel-grey), var(--pit));
   border: 1px solid var(--wood);
 }
 .stash-w .bag.stash .cell:hover {
@@ -43,7 +43,7 @@
   border-style: solid;
   border-color: #e0a84a;
   color: #ffe6b0;
-  background: #2e1c0a;
+  background: #2a1a0a;
 }
 .stash-w .st-tabs .st-buy.bad {
   color: #a06a5a;

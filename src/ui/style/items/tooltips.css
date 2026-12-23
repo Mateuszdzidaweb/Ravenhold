@@ -9,9 +9,9 @@
   min-width: 210px;
   padding: 8px 12px;
   background: #0b0a09f2;
-  border: 1px solid #5a4a34;
+  border: 1px solid var(--line-strong);
   box-shadow: 0 0 0 1px #000, 0 10px 30px #000c;
-  color: #ddd6c8;
+  color: #e2dccd;
   font-family: "Alegreya Sans", sans-serif;
   text-align: center;
   font-size: 15px !important;
@@ -34,11 +34,11 @@
 }
 .tip .tsep {
   height: 1px;
-  background: linear-gradient(90deg, transparent, #5a4a34, transparent);
+  background: linear-gradient(90deg, transparent, var(--line-strong), transparent);
   margin: 6px 0;
 }
 .tip .tb {
-  color: #e8e2d4;
+  color: #e8e0d0;
 }
 .tip .ta {
   color: #8ab8ff;
@@ -116,7 +116,7 @@
   color: #e0705a;
 }
 .tmax {
-  color: #7a7466;
+  color: #7a7262;
   font-size: 0.88em;
 }
 .tmax.top {
@@ -140,7 +140,7 @@
   margin-bottom: 2px;
 }
 .tip .tdiff {
-  color: #a89e88;
+  color: #a89e8a;
 }
 .tip .tdiff.up {
   color: #7ee07a;
@@ -169,7 +169,7 @@
 }
 .tip .cur-tip {
   max-width: 260px;
-  color: #c8bca0;
+  color: var(--text-soft);
   font-size: 13.5px;
   line-height: 1.35;
 }
@@ -228,7 +228,7 @@
   aspect-ratio: 16 / 9;
   margin: 0 0 8px;
   background: #050403;
-  border: 1px solid #5a4a34;
+  border: 1px solid var(--line-strong);
   overflow: hidden;
 }
 .tvid video {

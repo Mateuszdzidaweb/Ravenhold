@@ -15,7 +15,7 @@
   color: #eee;
 }
 #quest .qo.done {
-  color: #8fdc8f;
+  color: #8fe08a;
 }
 .theme-dark #quest .qt {
   font-size: 15px;
@@ -32,7 +32,7 @@
   height: 16px;
   border-radius: 50%;
   border: 1px solid #d9c08a;
-  background: radial-gradient(#d9c08a 0 3px, var(--pit-edge) 4px);
+  background: radial-gradient(#d9c08a 0 3px, var(--pit) 4px);
 }
 
 /* the quest panel sits under the minimap but is wider than it, growing to the left, and its text is sized up
@@ -47,7 +47,7 @@
   max-height: max(110px, calc((var(--vh) * 100 - 160px) / var(--ms) - var(--mini-size)));
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #997849 #15110e;
+  scrollbar-color: #937448 #14100c;
   pointer-events: auto;
   background: linear-gradient(115deg, #211b14f7, #0c0c0bf2);
   overflow-wrap: anywhere;
@@ -79,8 +79,8 @@
   height: 9px;
   transform: rotate(45deg);
   border-radius: 1px;
-  background: #e4b65d;
-  box-shadow: inset 0 0 0 2px #332515;
+  background: #e8b860;
+  box-shadow: inset 0 0 0 2px var(--wood);
 }
 .world-dark #quest .qt.pin::after {
   display: none;
@@ -100,7 +100,7 @@
   flex: none;
   padding: 1px 8px;
   font: 700 15px "Cinzel";
-  color: #f2dfae;
+  color: var(--text-title);
   background: #c8a25a22;
   border: 1px solid var(--line-strong);
   border-radius: 3px;
@@ -117,7 +117,7 @@
 /* several quests, with tutorial hints */
 #quest .qh {
   font-size: 12px;
-  color: #c8b890;
+  color: #c8b48a;
   font-style: italic;
   max-width: 300px;
   margin-left: auto;
@@ -127,13 +127,13 @@
   margin: 8px 0 0;
   max-width: none;
   font: 500 18px/1.3 "Alegreya Sans", sans-serif;
-  color: #dfceab;
+  color: #e2d1ab;
 }
 .world-dark #quest .quest-progress {
   display: flex;
   gap: 12px;
   align-items: center;
-  color: #ffe09b;
+  color: #ffe29a;
   font: 600 17px/1.2 system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   margin-top: 8px;
@@ -143,19 +143,19 @@
   flex: 1;
   min-width: 0;
   height: 8px;
-  border: 1px solid #705535;
+  border: 1px solid var(--gilt-dark);
   border-radius: 4px;
   overflow: hidden;
-  background: #080706;
+  background: var(--pit);
 }
 .quest-progress progress::-webkit-progress-bar {
-  background: #080706;
+  background: var(--pit);
 }
 .quest-progress progress::-webkit-progress-value {
-  background: linear-gradient(#ffe3a1, #c28532);
+  background: linear-gradient(#f8e0a0, #c28532);
 }
 .quest-progress progress::-moz-progress-bar {
-  background: linear-gradient(#ffe3a1, #c28532);
+  background: linear-gradient(#f8e0a0, #c28532);
 }
 .world-dark #quest .qsep {
   height: 1px;

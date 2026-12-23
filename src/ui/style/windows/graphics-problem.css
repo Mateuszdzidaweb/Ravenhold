@@ -17,15 +17,15 @@
   max-width: 520px;
   margin: 16px;
   padding: 24px 28px;
-  background: #17120c;
-  border: 1px solid #8a6e3e;
-  box-shadow: 0 0 0 4px #1d1610, 0 20px 60px #000;
+  background: var(--panel-warm);
+  border: 1px solid var(--gilt-dim);
+  box-shadow: 0 0 0 4px #1a1610, 0 20px 60px #000;
   color: #e6dcc6;
 }
 #gfx-error h2 {
   margin: 0 0 10px;
   font: 700 22px "Cinzel", Georgia, serif;
-  color: #ecd49a;
+  color: #e8d29a;
 }
 #gfx-error p,
 #gfx-error li {
@@ -35,9 +35,9 @@
 #gfx-error button {
   margin-top: 8px;
   padding: 8px 22px;
-  background: linear-gradient(#2a2015, #1a140d);
+  background: linear-gradient(var(--line-dark), var(--panel-warm));
   border: 1px solid #b8944e;
-  color: #f0e2bc;
+  color: var(--text-pale);
   font: 500 15px "Alegreya Sans", sans-serif;
   border-radius: 6px;
   cursor: pointer;

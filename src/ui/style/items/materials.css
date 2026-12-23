@@ -35,7 +35,7 @@
   height: 18px;
 }
 .fneed small {
-  color: #8a7e68;
+  color: var(--text-quiet);
   font-weight: 400;
 }
 .fneed .r {

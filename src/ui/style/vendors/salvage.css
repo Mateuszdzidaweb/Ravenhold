@@ -6,7 +6,7 @@
   padding: 7px 16px;
   font: 600 13px "Cinzel";
   color: var(--text);
-  background: linear-gradient(#2a1f14, #120d08);
+  background: linear-gradient(var(--line-dark), var(--panel));
   border: 1px solid var(--gilt-dim);
   cursor: pointer;
 }
@@ -23,7 +23,7 @@
 .sv-prev {
   border: 1px solid var(--line);
   border-radius: 3px;
-  background: linear-gradient(#17130e, #0d0b08);
+  background: linear-gradient(var(--panel-warm), #0b0a08);
   box-shadow: inset 0 0 30px #000;
 }
 .sv-pick {
@@ -44,7 +44,7 @@
 .sv-sub {
   margin: 2px 0 8px;
   font: 500 15px "Alegreya Sans", sans-serif;
-  color: #b8ab8e;
+  color: #b8a888;
 }
 .sv-filt {
   display: flex;
@@ -56,9 +56,9 @@
   min-width: 0;
   padding: 4px 4px;
   font: 600 14px "Alegreya Sans", sans-serif;
-  color: #c8bca0;
-  background: var(--pit-soft);
-  border: 1px solid #4a3c2a;
+  color: var(--text-soft);
+  background: var(--pit);
+  border: 1px solid var(--line-brown);
   border-radius: 3px;
   cursor: pointer;
 }
@@ -67,7 +67,7 @@
 }
 .sv-filt .f1 {
   color: var(--coin);
-  border-color: #6a5a20;
+  border-color: #6a5a1a;
 }
 .sv-filt .f2 {
   color: #e08a3a;
@@ -78,7 +78,7 @@
   border-color: #6a2418;
 }
 .sv-filt button.sel {
-  background: #2a2016;
+  background: var(--line-dark);
   border-color: #e0a84a;
   box-shadow: 0 0 8px #e0a84a55;
   color: #ffe6b0;
@@ -89,7 +89,7 @@
   gap: 6px;
   margin: 8px 0 6px;
   font: 500 14px "Alegreya Sans", sans-serif;
-  color: #b8ab8e;
+  color: #b8a888;
 }
 .sv-note svg {
   width: 17px;
@@ -114,9 +114,9 @@
   align-items: center;
   gap: 1px;
   padding: 6px 4px 5px;
-  border: 1.5px solid #4a4238;
+  border: 1.5px solid #4a4038;
   border-radius: 4px;
-  background: radial-gradient(#211b14, var(--pit-soft));
+  background: radial-gradient(var(--panel-lit), var(--pit));
   cursor: pointer;
   text-align: center;
 }
@@ -135,7 +135,7 @@
 .sv-card.on {
   border-color: #f2c25a;
   box-shadow: 0 0 0 1px #f2c25a, 0 0 12px #e0a84a88;
-  background: radial-gradient(#3a2a14, #120d08);
+  background: radial-gradient(#3a2a14, var(--panel));
 }
 .sv-card .ck {
   position: absolute;
@@ -191,8 +191,8 @@
   flex: 1;
   padding: 8px 4px;
   font: 600 15px "Alegreya Sans", sans-serif;
-  color: #f0e2bc;
-  background: linear-gradient(#2a2418, #15120d);
+  color: var(--text-pale);
+  background: linear-gradient(var(--wood), var(--panel-grey));
   border: 1px solid var(--gilt-dark);
   border-radius: 3px;
   cursor: pointer;
@@ -215,9 +215,9 @@
   position: relative;
   flex: 0 0 33%;
   min-height: 110px;
-  border: 1px solid #2e2418;
+  border: 1px solid var(--wood);
   border-radius: 3px;
-  background: #1a120c url(/img/forge/workshop.webp) center 30% / cover no-repeat;
+  background: var(--panel-warm) url(/img/forge/workshop.webp) center 30% / cover no-repeat;
   box-shadow: inset 0 0 40px #000c;
   overflow: hidden;
 }
@@ -260,7 +260,7 @@
 }
 .sv-fi.more {
   font: 700 17px "Alegreya Sans";
-  color: #f0e2bc;
+  color: var(--text-pale);
 }
 .sv-fi.none {
   border-style: dashed;
@@ -310,7 +310,7 @@
 }
 .sv-row b {
   font-size: 20px;
-  color: #f6ead0;
+  color: #f0e4c8;
 }
 .sv-row .gv {
   flex: 2 !important;
@@ -322,7 +322,7 @@
   font-size: 18px;
 }
 .sv-row .dim {
-  color: #a89c84;
+  color: var(--text-dim);
   font-weight: 500;
 }
 .sv-row .tag {
@@ -332,7 +332,7 @@
   padding: 2px 10px;
   border: 1px solid #4a8a3a;
   border-radius: 10px;
-  background: #12200c;
+  background: #0c200c;
   margin-left: 8px;
 }
 .sv-warn {
@@ -340,7 +340,7 @@
   padding: 7px 10px;
   border: 1px solid #a8341e;
   border-radius: 3px;
-  background: #2a0e08;
+  background: #2a0c08;
   font: 600 15.5px "Alegreya Sans", sans-serif;
   color: #f0a07a;
   text-align: center;
@@ -374,7 +374,7 @@
   cursor: default;
 }
 .sv-go.ask {
-  background: linear-gradient(#a8341e, #5a1408);
+  background: linear-gradient(#a8341e, #5a1410);
   border-color: #ff8a5a;
   box-shadow: 0 0 16px #ff5a3a88;
   animation: eqpulse 1s ease-in-out infinite;
@@ -384,10 +384,10 @@
   margin: 8px 0 0;
   text-align: center;
   font: 500 15px "Alegreya Sans", sans-serif;
-  color: #a89c84;
+  color: var(--text-dim);
 }
 .sv-done {
-  color: #c8f0b0;
+  color: #c8f0a8;
 }
 .sv-done b {
   color: #f0e8d8;

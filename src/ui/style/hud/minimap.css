@@ -24,8 +24,8 @@
   width: 230px;
   height: 230px;
   background: #0008;
-  border: 1px solid var(--line-warm);
-  box-shadow: 0 0 0 1px #000, 0 0 0 3px #1a1612, 0 0 0 4px #5a4a34, 0 8px 24px #000c;
+  border: 1px solid var(--line);
+  box-shadow: 0 0 0 1px #000, 0 0 0 3px #1a1612, 0 0 0 4px var(--line-strong), 0 8px 24px #000c;
 }
 .world-dark #mapbox {
   width: var(--mini-size);
@@ -93,8 +93,8 @@
   align-items: center;
   justify-content: center;
   font: 700 14px "Cinzel";
-  color: #f2dfae;
-  background: radial-gradient(#2a241c, var(--pit-edge));
+  color: var(--text-title);
+  background: radial-gradient(var(--wood), var(--pit));
   border: 1px solid var(--gilt);
   transform: rotate(45deg);
 }
@@ -139,7 +139,7 @@
   gap: 6px;
   padding: 3px 10px 3px 8px;
   background: rgba(10, 8, 6, 0.88);
-  border: 1px solid #3a2e1e;
+  border: 1px solid #3a2e20;
   border-radius: 12px;
   font: 600 12px "Alegreya Sans", sans-serif;
   color: #d9c08a;
@@ -150,11 +150,11 @@
 .mm-time svg {
   width: 15px;
   height: 15px;
-  color: #ffcf6a;
+  color: #ffcf70;
 }
 .mm-time b {
   font-weight: 700;
-  color: #f0e2bc;
+  color: var(--text-pale);
   letter-spacing: 0.04em;
 }
 .world-dark .mm-time {
@@ -162,7 +162,7 @@
   top: calc(var(--mini-size) - 18px);
   transform: translate(-50%, -100%);
   background: #090908f5;
-  border-color: #b69559;
+  border-color: #b8975a;
   border-radius: 20px;
   padding: 4px 14px;
   gap: 8px;
@@ -173,7 +173,7 @@
   height: 21px;
 }
 .world-dark .mm-time b {
-  color: #fff3d2;
+  color: var(--text-lit);
   font-size: 21px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;

@@ -13,9 +13,9 @@
   display: none;
   pointer-events: auto;
   color: #e2dccd;
-  background: linear-gradient(#17140f, var(--pit-soft));
+  background: linear-gradient(var(--panel-warm), var(--pit));
   border: 1px solid #000;
-  box-shadow: inset 0 0 0 1px var(--line-warm), 0 0 0 1px var(--gilt-dark), 0 18px 50px #000d;
+  box-shadow: inset 0 0 0 1px var(--line), 0 0 0 1px var(--gilt-dark), 0 18px 50px #000d;
 }
 .gwin.open {
   display: block;
@@ -39,8 +39,8 @@
   justify-content: space-between;
   align-items: center;
   padding: 8px 12px;
-  background: linear-gradient(#2a241c, #141210);
-  border-bottom: 1px solid var(--line-warm);
+  background: linear-gradient(var(--wood), var(--panel-grey));
+  border-bottom: 1px solid var(--line);
   font-family: "Cinzel", serif;
   letter-spacing: 1px;
   color: #e8d29a;
@@ -81,7 +81,7 @@
   border-radius: 4px;
 }
 .world-dark .gwin .gwh {
-  background: linear-gradient(#211c15, #120f0c);
+  background: linear-gradient(var(--panel-lit), var(--panel));
   border-bottom: 1px solid var(--line);
 }
 .vtabs {
@@ -93,15 +93,15 @@
   flex: 1;
   padding: 6px 0;
   background: #14100c;
-  border: 1px solid var(--line-warm);
+  border: 1px solid var(--line);
   color: #b8a888;
   font: 600 14px "Cinzel", serif;
   cursor: pointer;
 }
 .vtabs button.sel {
-  background: #2a2016;
-  border-color: #a88a52;
-  color: #f0e2bc;
+  background: var(--line-dark);
+  border-color: var(--gilt-soft);
+  color: var(--text-pale);
 }
 .side-open .cw-side {
   display: block;

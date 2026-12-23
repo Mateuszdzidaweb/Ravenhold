@@ -52,7 +52,7 @@
   cursor: pointer;
 }
 .theme-classic #dialog {
-  background: linear-gradient(#efe1c0, #d9c79c);
+  background: linear-gradient(var(--text-pale), #d9c79c);
   color: #2a1a0a;
   border: 2px solid #8a6a32;
   box-shadow: 0 10px 40px #000c;
@@ -66,15 +66,15 @@
   border: 2px solid #8a6a32;
 }
 .theme-classic .dlg-actions button {
-  background: linear-gradient(#f0d48a, #b8913a);
-  border: 1px solid #5a4020;
+  background: linear-gradient(#f0d890, #b8913a);
+  border: 1px solid #564026;
   color: #1a1008;
 }
 .theme-dark #dialog {
   background: linear-gradient(#141210f2, #0a0908f2);
   border: 1px solid #000;
-  box-shadow: inset 0 0 0 1px var(--line-warm), 0 0 0 1px #5a4a34, 0 14px 50px #000;
-  color: #e8e2d4;
+  box-shadow: inset 0 0 0 1px var(--line), 0 0 0 1px var(--line-strong), 0 14px 50px #000;
+  color: #e8e0d0;
   text-align: center;
   padding-top: 30px;
 }
@@ -84,8 +84,8 @@
   top: -18px;
   transform: translateX(-50%);
   padding: 4px 26px;
-  background: linear-gradient(#2a241c, #121010);
-  border: 1px solid #5a4a34;
+  background: linear-gradient(var(--wood), var(--panel-grey));
+  border: 1px solid var(--line-strong);
   box-shadow: 0 0 0 1px #000;
 }
 .theme-dark .dlg-portrait {
@@ -99,7 +99,7 @@
 .theme-dark .dlg-actions button {
   background: none;
   border: none;
-  border-top: 1px solid var(--line-warm);
+  border-top: 1px solid var(--line);
   color: #d9c08a;
   font-family: "Cinzel";
   letter-spacing: 1px;
@@ -124,7 +124,7 @@
   text-align: left;
 }
 .dlg-q {
-  border-top: 1px solid var(--line-warm);
+  border-top: 1px solid var(--line);
   padding-top: 10px;
 }
 .dlg-qt {
@@ -135,7 +135,7 @@
 }
 .dlg-qt small {
   font-family: "Alegreya Sans", sans-serif;
-  color: #a99c82;
+  color: var(--text-dim);
   font-size: 13px;
   margin-left: 6px;
 }
@@ -152,10 +152,10 @@
   width: 32px;
   height: 32px;
   padding: 0;
-  background: linear-gradient(#211a12, #120e0a);
-  border: 1px solid #a8874e;
+  background: linear-gradient(var(--panel-lit), var(--panel));
+  border: 1px solid var(--gilt-soft);
   border-radius: 3px;
-  color: #ecd6a0;
+  color: #e8d29a;
   font-size: 15px;
   line-height: 30px;
   cursor: pointer;

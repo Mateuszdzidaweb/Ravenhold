@@ -11,11 +11,11 @@
   gap: 4px;
   align-items: center;
   padding: 8px 12px 6px;
-  border-bottom: 1px solid #4a3c26;
+  border-bottom: 1px solid var(--line-brown);
 }
 .mkw button {
-  background: linear-gradient(#3a2e1a, #1e170d);
-  border: 1px solid #6a5430;
+  background: linear-gradient(var(--line), var(--panel-lit));
+  border: 1px solid var(--gilt-dark);
   color: var(--gold2);
   font: 15px var(--font);
   padding: 5px 12px;
@@ -23,7 +23,7 @@
 }
 .mkw button:hover:not(:disabled) {
   border-color: var(--gilt);
-  color: #fff0c8;
+  color: var(--text-lit);
 }
 .mkw button:disabled {
   opacity: 0.45;
@@ -35,8 +35,8 @@
 }
 .mkw .mk-tabs button.on {
   border-color: var(--gilt);
-  background: linear-gradient(#5a4524, #2a2012);
-  color: #fff0c8;
+  background: linear-gradient(#5a4524, var(--line-dark));
+  color: var(--text-lit);
 }
 .mkw .mk-tabs small {
   color: #9a8f7a;
@@ -78,8 +78,8 @@
 }
 .mkw .mk-cats button.on {
   border-color: var(--gilt);
-  color: #fff0c8;
-  background: linear-gradient(#5a4524, #2a2012);
+  color: var(--text-lit);
+  background: linear-gradient(#5a4524, var(--line-dark));
 }
 .mkw .mk-f2 {
   display: flex;
@@ -94,7 +94,7 @@
 .mkw select {
   padding: 4px 7px;
   background: var(--pit);
-  border: 1px solid #4a3c26;
+  border: 1px solid var(--line-brown);
   color: var(--text);
   font: 14px var(--font);
 }
@@ -109,7 +109,7 @@
   gap: 10px;
   align-items: center;
   padding: 4px 6px;
-  border-bottom: 1px solid #2a2216;
+  border-bottom: 1px solid var(--line-dark);
 }
 .mkw .mk-row:hover {
   background: rgba(200, 162, 90, 0.07);
@@ -121,7 +121,7 @@
   position: relative;
   width: 50px;
   height: 50px;
-  background: radial-gradient(#141210, #070605);
+  background: radial-gradient(var(--panel-grey), var(--pit));
   border: 1px solid var(--wood);
   flex: none;
 }
@@ -163,7 +163,7 @@
 }
 .mkw .mk-none,
 .mkw .mk-wait {
-  color: #8a7f6a;
+  color: var(--text-quiet);
   text-align: center;
   padding: 18px 0;
   margin: 0;
@@ -171,11 +171,11 @@
 .mkw .mk-sell {
   margin: 12px;
   min-height: 200px;
-  border: 1px dashed #4a3c26;
+  border: 1px dashed var(--line-brown);
   padding: 14px;
 }
 .mkw .mk-hint {
-  color: #a89a7e;
+  color: var(--text-dim);
   text-align: center;
   line-height: 1.6;
   margin: 40px 0;
@@ -201,7 +201,7 @@
   font-size: 15px;
 }
 .mkw .mk-get {
-  color: #a89a7e;
+  color: var(--text-dim);
   font-size: 14px;
 }
 .mkw .mk-get b {
@@ -216,7 +216,7 @@
 .mkw .mk-owed {
   margin: 10px 12px;
   padding: 10px;
-  border: 1px solid #3a3020;
+  border: 1px solid var(--line);
   background: rgba(0, 0, 0, 0.2);
   text-align: center;
 }

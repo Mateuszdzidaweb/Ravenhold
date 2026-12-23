@@ -21,7 +21,7 @@
 }
 .skw .gwh {
   padding: 2px 4px 12px;
-  border-bottom: 1px solid #4e3d26;
+  border-bottom: 1px solid var(--line-brown);
   background: none;
 }
 .skw .gwh > span {
@@ -37,13 +37,13 @@
   align-items: center;
   justify-content: center;
   font-size: 34px;
-  color: #c84a3a;
-  background: linear-gradient(#3a1410, #1a0806);
+  color: #c04a3a;
+  background: linear-gradient(#3a1408, #1a0806);
   clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%);
 }
 .sk-title {
   font: 600 24px "Cinzel";
-  color: #ecd9a8;
+  color: var(--text-title);
   letter-spacing: 2px;
   padding-right: 18px;
   border-right: 1px solid var(--line);
@@ -61,8 +61,8 @@
   font: 600 15px "Cinzel";
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: #a89878;
-  background: linear-gradient(#1c1813, #0d0b09);
+  color: var(--text-dim);
+  background: linear-gradient(#1a1612, #0b0a08);
   border: 1px solid var(--line);
   cursor: pointer;
 }
@@ -71,12 +71,12 @@
 }
 .sk-tabs button.sel {
   color: var(--text-lit);
-  background: linear-gradient(#6a1c14, #2a0c08);
+  background: linear-gradient(#6a2418, #2a0c08);
   border-color: var(--gilt);
   box-shadow: 0 0 14px #c8402a55;
 }
 .sk-tabs button:hover {
-  color: #f0d49a;
+  color: #e8d29a;
 }
 .sk-pts {
   display: flex;
@@ -116,7 +116,7 @@
 .sk-side {
   padding: 14px 0;
   border-right: 1px solid var(--line);
-  background: linear-gradient(90deg, var(--pit), #120f0c);
+  background: linear-gradient(90deg, var(--pit), var(--panel));
   display: flex;
   flex-direction: column;
 }
@@ -163,7 +163,7 @@
   flex: 1;
   margin: 20px 22px 0;
   min-height: 120px;
-  background: linear-gradient(#4a120c, #2a0806);
+  background: linear-gradient(#4a1810, #2a0806);
   clip-path: polygon(0 0, 100% 0, 100% 85%, 50% 100%, 0 85%);
   opacity: 0.55;
 }
@@ -224,7 +224,7 @@
   grid-template-rows: auto auto auto 1fr auto;
   column-gap: 10px;
   padding: 10px;
-  background: linear-gradient(#17140f, #0b0a08);
+  background: linear-gradient(var(--panel-warm), #0b0a08);
   border: 1px solid var(--line);
   box-shadow: inset 0 0 12px #000;
   min-height: 196px;
@@ -240,7 +240,7 @@
   width: 62px;
   height: 62px;
   padding: 6px;
-  background: radial-gradient(circle at 40% 35%, #8a2a1a, #3a0c08 70%, #1a0604);
+  background: radial-gradient(circle at 40% 35%, #8a2a1e, #390808 70%, #1a0806);
   border: 1px solid var(--gilt);
   box-shadow: inset 0 0 12px #000, 0 0 0 1px #000;
   cursor: grab;
@@ -284,8 +284,8 @@
   font: 600 12.5px "Cinzel";
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: #f0d49a;
-  background: linear-gradient(#2a2216, #120f0b);
+  color: #e8d29a;
+  background: linear-gradient(var(--line-dark), var(--panel));
   border: 1px solid var(--gilt-dim);
   cursor: pointer;
 }
@@ -294,7 +294,7 @@
   box-shadow: 0 0 12px #c8a25a77;
 }
 .sk-up:disabled {
-  color: #6a6252;
+  color: #6a6050;
   border-color: var(--line);
   cursor: default;
 }
@@ -403,15 +403,15 @@
   grid-template-rows: auto auto auto 1fr auto;
   min-height: 0;
   padding: 10px 12px 12px;
-  border-color: #4e3d26;
-  box-shadow: inset 0 0 0 3px var(--pit-edge), inset 0 0 0 4px #2e251a, inset 0 0 14px #000;
+  border-color: var(--line-brown);
+  box-shadow: inset 0 0 0 3px var(--pit), inset 0 0 0 4px var(--wood), inset 0 0 14px #000;
   min-width: 0;
 }
 .skw .sk-card.known {
   border-color: var(--gilt-dim);
 }
 .skw .sk-card.mast {
-  border-color: #a8874e;
+  border-color: var(--gilt-soft);
 }
 .skw .sk-ic {
   width: 72px;
@@ -442,7 +442,7 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  border: 1.5px solid #a8874e;
+  border: 1.5px solid var(--gilt-soft);
   background: var(--pit);
 }
 .skw .sk-dots i.on {
@@ -468,9 +468,9 @@
   font-size: 13.5px;
 }
 .skw .sk-up.mast:disabled {
-  color: #f0d49a;
+  color: #e8d29a;
   border-color: var(--gilt-dim);
-  background: linear-gradient(#211a12, #120e0a);
+  background: linear-gradient(var(--panel-lit), var(--panel));
 }
 .skw .sk-minitree {
   display: flex;
@@ -481,7 +481,7 @@
 .skw .sk-ovbox {
   display: flex;
   flex-direction: column;
-  border: 1px solid #4e3d26;
+  border: 1px solid var(--line-brown);
   background: var(--pit);
   box-shadow: inset 0 0 16px #000;
   gap: 8px;
@@ -493,10 +493,10 @@
   justify-content: center;
   gap: 10px;
   width: 100%;
-  border: 1px solid #a8874e;
+  border: 1px solid var(--gilt-soft);
   border-radius: 3px;
-  background: linear-gradient(#2a2117, #17120c);
-  color: #f6e4b8;
+  background: linear-gradient(var(--line-dark), var(--panel-warm));
+  color: var(--text-pale);
   font: 600 15px "Cinzel", serif;
   letter-spacing: 1.5px;
   text-transform: uppercase;
@@ -515,7 +515,7 @@
 .skw .sk-stcard {
   position: relative;
   overflow: hidden;
-  border: 1px solid #4e3d26;
+  border: 1px solid var(--line-brown);
   background: var(--pit);
   box-shadow: inset 0 0 16px #000;
   padding: 10px 12px;
@@ -564,7 +564,7 @@
   width: 50px;
   height: 50px;
   border: 1px solid var(--gilt-dim);
-  background: radial-gradient(#1a1610, #070605);
+  background: radial-gradient(#1a1610, var(--pit));
   cursor: grab;
 }
 .skw .sk-fs:hover {
@@ -650,7 +650,7 @@
   overflow-y: auto;
   padding-right: 4px;
   scrollbar-width: thin;
-  scrollbar-color: #6a5636 transparent;
+  scrollbar-color: var(--gilt-dark) transparent;
   align-content: start;
 }
 
@@ -660,10 +660,10 @@
 }
 .skw .sk-lgo {
   padding: 8px 22px;
-  border: 1px solid #a8874e;
+  border: 1px solid var(--gilt-soft);
   border-radius: 3px;
-  background: linear-gradient(#2a2117, #17120c);
-  color: #f6e4b8;
+  background: linear-gradient(var(--line-dark), var(--panel-warm));
+  color: var(--text-pale);
   font: 600 15px "Cinzel", serif;
   cursor: pointer;
 }
@@ -688,9 +688,9 @@
   pointer-events: none;
 }
 .rk-badge.p {
-  color: #2a1a04;
-  background: linear-gradient(#fff0b8, #e0a93a);
-  border-color: #fff6d8;
+  color: #2a1800;
+  background: linear-gradient(#fff0b0, #e0a93a);
+  border-color: var(--text-lit);
   box-shadow: 0 0 8px #ffd27a;
 }
 .sk-dots {
@@ -703,7 +703,7 @@
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  border: 1.5px solid #a8874e;
+  border: 1.5px solid var(--gilt-soft);
   background: var(--pit);
 }
 .sk-dots i.on {
@@ -718,7 +718,7 @@
 }
 .sk-dots i.p,
 .skw .sk-dots i.p {
-  border-color: #fff6d8;
+  border-color: var(--text-lit);
   background: radial-gradient(circle at 40% 35%, #fff, #ffe08a 60%, #e0a93a);
   box-shadow: 0 0 9px #ffe08a;
 }

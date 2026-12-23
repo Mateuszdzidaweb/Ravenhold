@@ -26,7 +26,7 @@
   pointer-events: none;
   padding: 5px 10px 5px 5px;
   background: rgba(14, 11, 9, 0.92);
-  border: 1px solid #5a4630;
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
   font: 13px "Alegreya Sans", sans-serif;

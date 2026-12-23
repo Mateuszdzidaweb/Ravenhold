@@ -15,7 +15,7 @@
   text-shadow: 0 1px 2px #000, 0 0 4px #000;
 }
 .lbl .nm {
-  color: #f1e6c8;
+  color: #f0e4c8;
 }
 .lbl.enemy .nm {
   color: #ffb4a0;
@@ -76,7 +76,7 @@
   pointer-events: none;
 }
 .float.dmg {
-  color: #ffe9b0;
+  color: #ffe6b0;
 }
 .float.crit {
   color: #ffd23a;
@@ -103,14 +103,14 @@
 .theme-dark .lbl .nm {
   padding: 1px 8px;
   background: #0b0a09cc;
-  border: 1px solid #4a3e2c;
+  border: 1px solid #4a3a26;
 }
 .theme-dark .lbl.enemy .nm {
   color: #f0a090;
   border-color: #5a2a22;
 }
 .theme-dark .lbl.npc .nm {
-  color: #f2dfae;
+  color: var(--text-title);
   border-color: var(--gilt-dim);
 }
 .theme-dark .float {
@@ -126,7 +126,7 @@
   font-weight: 600;
   letter-spacing: 0.015em;
   border-radius: 3px;
-  border: 1px solid color-mix(in srgb, currentColor 40%, #191616);
+  border: 1px solid color-mix(in srgb, currentColor 40%, #1a1612);
   background: linear-gradient(180deg, #211d19f2, #0c0b0aec);
   box-shadow: inset 0 1px #ffffff10, 0 2px 5px #0009;
   text-shadow: 0 1px 2px black;
@@ -138,7 +138,7 @@
 }
 .theme-dark #labels .loot:hover {
   border-color: currentColor;
-  background: #30271f;
+  background: var(--wood);
   box-shadow: 0 0 8px color-mix(in srgb, currentColor 44%, transparent);
 }
 .float.gold {
@@ -173,7 +173,7 @@
   transform: translate(-50%, calc(-100% - 30px));
   max-width: 230px;
   padding: 5px 11px 6px;
-  background: linear-gradient(#f3e8cf, #e2d1ab);
+  background: linear-gradient(#f0e4c8, #e2d1ab);
   color: #2a1a0a;
   border: 1px solid var(--gilt-dim);
   border-radius: 7px;
@@ -195,7 +195,7 @@
   border-bottom: 0;
 }
 .world-dark .bubble.me {
-  background: linear-gradient(#f6ecc8, #e8d49a);
+  background: linear-gradient(#f6e8c4, #e8d29a);
 }
 .world-dark .bubble.out {
   opacity: 0;
@@ -213,7 +213,7 @@
 .theme-dark #labels .loot.treasure {
   z-index: 2;
   border-color: currentColor;
-  background: linear-gradient(#2b2017, #0c0806);
+  background: linear-gradient(var(--line-dark), #0c0806);
   animation: treasure-light 1.8s ease-in-out infinite alternate;
 }
 .theme-dark #labels .loot.treasure::before {
