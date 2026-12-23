@@ -17,8 +17,8 @@ function hash(secret, salt) {
   });
 }
 
-// { salt, hash }, to keep.
-export async function hashSecret(secret) {
+// { salt, hash }
+async function hashSecret(secret) {
   const salt = crypto.randomBytes(16).toString('hex');
   return { salt, hash: (await hash(secret, salt)).toString('hex') };
 }
@@ -34,16 +34,20 @@ export function isGoodPassword(password) {
   return password.length >= SHORTEST_PASSWORD && password.length <= LONGEST_PASSWORD;
 }
 
+// { salt, hash }, to keep in the account.
+export const hashPassword = password => hashSecret(password);
+
 export function isPassword(password, account) {
   const text = typeof password === 'string' ? password.slice(0, LONGEST_PASSWORD) : '';
   return isSecret(text, account?.salt, account?.hash);
 }
 
-// { code, salt, hash }: the code is shown once, the rest is kept.
+// { code, secrets }: the code is shown once, the secrets are kept in the account.
 export async function createRecoveryCode() {
   const letters = Array.from(crypto.randomBytes(CODE_LENGTH), byte => CODE_LETTERS[byte % CODE_LETTERS.length]);
   const code = letters.join('').match(/.{5}/g).join('-');
-  return { code, ...(await hashSecret(normaliseCode(code))) };
+  const { salt, hash: codeHash } = await hashSecret(normaliseCode(code));
+  return { code, secrets: { rcSalt: salt, rcHash: codeHash } };
 }
 
 export async function isRecoveryCode(code, account) {
