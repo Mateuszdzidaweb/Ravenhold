@@ -1,7 +1,7 @@
 // Fantasy bodies: plate-armoured knights, robed mages, hooded rangers, risen skeletons, the Grave Knight. Same joint
-// hierarchy as the classic characters, so they share rigApi animation.
+// hierarchy as the classic characters, so they share its motion (classic/motion.js).
 import * as THREE from 'three';
-import { rigApi } from './characters.js';
+import { createMotion } from './classic/motion.js';
 
 const PI = Math.PI;
 const std = o => new THREE.MeshStandardMaterial(o);
@@ -546,7 +546,7 @@ export function makeFantasyCharacter(lookId) {
   muzzle.position.set(0, -0.06, 0.05);
   pistol.add(muzzle);
 
-  const api = rigApi({ root, body, hips, torso, head, legs, arms, pistol, muzzle, allMats, extra });
+  const api = createMotion({ root, body, hips, torso, head, legs, arms, pistol, muzzle, allMats, extra });
   api.fantasyName = fLook.name;
   return api;
 }
