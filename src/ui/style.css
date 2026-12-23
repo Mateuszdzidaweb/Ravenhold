@@ -4797,7 +4797,7 @@ body.help-open .world-dark .help,
   }
 }
 
-/* the dungeon loading screen (src/ui/loading-screen.js): only transform and opacity animate, so it keeps moving while
+/* the drawn loading screen (src/ui/loading-screen/drawn.js): only transform and opacity animate, so it keeps moving while
    the cave is built on the main thread; display: none when hidden, so nothing animates then */
 #dgload {
   position: fixed;
@@ -5035,64 +5035,7 @@ body.help-open .world-dark .help,
   color: var(--ember);
   margin-right: 8px;
 }
-/* the painted scenes (Dark fantasy; src/ui/loading-screen.js PAINT): fade in over the SVG art when loaded, drift slowly
-   closer */
-#dgload .ls-paint {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-#dgload .ls-paint img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 35%;
-  opacity: 0;
-  transition: none;
-  transform: scale(1.02);
-}
-#dgload.painted .ls-paint img {
-  opacity: 1;
-}
-#dgload.on .ls-paint img {
-  animation: ls-drift 14s ease-out forwards;
-}
-@keyframes ls-drift {
-  from {
-    transform: scale(1.02);
-  }
-  to {
-    transform: scale(1.09) translateY(-1%);
-  }
-}
-#dgload .ls-paint::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.25) 0%,
-    transparent 22%,
-    transparent 48%,
-    rgba(4, 4, 6, 0.82) 78%,
-    rgba(4, 4, 6, 0.95) 100%
-  );
-}
-#dgload[data-kind="death"] .ls-paint::after {
-  background: radial-gradient(ellipse at 50% 42%, transparent 25%, rgba(90, 8, 4, 0.55) 75%),
-    linear-gradient(180deg, transparent 45%, rgba(8, 2, 2, 0.9) 80%);
-}
-#dgload[data-kind^="tp"] .ls-paint::after {
-  background: radial-gradient(ellipse at 50% 42%, rgba(90, 170, 255, 0.28), transparent 45%),
-    linear-gradient(180deg, transparent 45%, rgba(3, 5, 12, 0.9) 80%);
-}
-#dgload.painted .ls-art {
-  opacity: 0;
-  transition: opacity 0.5s;
-}
-/* the loading bar: a framed bar, wider over the paintings */
+/* the word above the loading bar */
 #dgload .ls-load {
   font: 700 12px "Cinzel", serif;
   letter-spacing: 0.3em;
@@ -5119,27 +5062,6 @@ body.help-open .world-dark .help,
 }
 #dgload.done .ls-load {
   visibility: hidden;
-}
-/* room for a long name on one line */
-#dgload[data-paint] .ls-card {
-  width: min(900px, calc(100% - 32px));
-}
-#dgload[data-paint] .ls-bar {
-  width: min(720px, 100%);
-  height: 10px;
-  border: 1px solid rgba(240, 210, 150, 0.45);
-  border-radius: 5px;
-  padding: 2px;
-  background: rgba(0, 0, 0, 0.65);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8), 0 0 18px rgba(0, 0, 0, 0.9);
-}
-#dgload[data-paint] .ls-bar i {
-  border-radius: 3px;
-  background: linear-gradient(90deg, #8a5a20, var(--ember) 85%, #fff);
-}
-#dgload[data-paint="glacier"] .ls-bar i,
-#dgload[data-paint="frostfang"] .ls-bar i {
-  background: linear-gradient(90deg, #2a6a9a, #9ad6ff 85%, #fff);
 }
 @media (max-width: 600px) {
   #dgload .ls-sub {

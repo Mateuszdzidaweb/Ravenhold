@@ -322,7 +322,6 @@ initCombatFeel(game); // stuck arrows and blood on the ground (src/game/combat-f
 
 initDungeonScenes(game, { textures: T, time: shared.uTime, motesPosition });
 
-// the loading screen while going into or out of the cave, or waking outside it after dying (src/ui/loading-screen.js)
 const loadScreen = makeLoadingScreen();
 // Frostfang Glacier's creatures made of ice or crystal: they chip and shatter
 const GOLEM = /golem|frost_colossus|crystal|bridge_warden/;
