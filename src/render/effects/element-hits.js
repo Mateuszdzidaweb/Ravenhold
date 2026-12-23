@@ -47,9 +47,9 @@ export function addElementTrail(fx, place, element, isHeavy) {
   for (let count = 0; count < (isHeavy ? 3 : 2); count++) addTrail(fx, place, isHeavy);
 }
 
-// `direction`: the arrow's, if it matters. In the Dark theme the particle kit (quake-vfx.js) adds its own on top.
+// `direction`: the arrow's, if it matters. In the Dark theme the particle kit (particle-kit.js) adds its own on top.
 export function addElementImpact(fx, place, { element, isHeavy = false, direction = null }) {
-  if (IS_DARK) fx.earth.vfx.elem(place, direction, element, isHeavy);
+  if (IS_DARK) fx.earth.vfx.elementHit(place, direction, element, isHeavy);
   IMPACTS[element]?.(fx, place, isHeavy);
 }
 

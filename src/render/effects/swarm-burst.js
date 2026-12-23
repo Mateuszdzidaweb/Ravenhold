@@ -10,7 +10,7 @@ const SICK_GREEN = 0x8ab040;
 
 export function burstIntoFlies(fx, place) {
   if (IS_DARK) {
-    fx.earth.vfx.venom(place, new THREE.Vector3(0, 1, 0), 'swarm');
+    fx.earth.vfx.poisonHit(place, new THREE.Vector3(0, 1, 0), 'swarm');
     flashAt(fx, place, SICK_GREEN, 10);
     return;
   }

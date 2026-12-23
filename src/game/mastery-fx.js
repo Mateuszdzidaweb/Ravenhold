@@ -93,7 +93,7 @@ function blow(p, r, el) {
   const V = game.fx.earth.vfx;
   if (!V) return;
   if (el === 'poison') {
-    V.miasma(p, r, 'small');
+    V.poisonBurst(p, r, 'small');
   } else if (el === 'fire') {
     V.blast(p, r, 'phoenix', 0.6);
   } else if (el === 'frost') {
@@ -153,7 +153,15 @@ export function masteryFx(e, v) {
       () => {
         if (!near()) return;
         const V = game.fx.earth.vfx;
-        V?.arc(v.c.root.position, v.rot ?? 0, 1.7, 1.5, 0.28, c, P ? 130 : 60);
+        V?.sweep({
+          place: v.c.root.position,
+          facing: v.rot ?? 0,
+          reach: 1.7,
+          arc: 1.5,
+          duration: 0.28,
+          color: c,
+          count: P ? 130 : 60,
+        });
         AT.copy(game.headPos(t, 0));
         crown(AT.x, AT.z, P ? 1.1 : 0.8, c, P ? 34 : 18, P);
         if (P) blow(AT, 1.8, el);

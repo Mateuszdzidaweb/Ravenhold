@@ -26,7 +26,7 @@ const SB = new THREE.Vector3();
 export function initSkillFx(g) {
   game = g;
 }
-// the Dark warrior's particle kit (quake-vfx.js: strike, arc, spin, rally, track, impact), null in the other themes
+// the Dark warrior's particle kit (particle-kit.js), null in the other themes
 const VFX = () => game.DARK && game.fx.earth.vfx;
 const toward = (w, q) => new THREE.Vector3(q.x - w.x, 0, q.z - w.z).normalize();
 const kickIf = (mine, k) => {
@@ -67,7 +67,7 @@ export function playSkill(e, v) {
     // chargeRun) a blow at one enemy: the arc swept from the warrior through it (reach: its distance), then the knock
     // where it lands the warrior's blows (looks redone better skill effects; effects.js sweep / cracks / knock / rally
     // / whirl / chargeRun). Dark fantasy: the steel arcs stay, the knocks, cracks and rallies become the particle kit's
-    // (quake-vfx.js), each on its clip's contact frame (meshy-warrior.js MOVES), with the camera's kick a blow at one
+    // (particle-kit.js), each on its clip's contact frame (meshy-warrior.js MOVES), with the camera's kick a blow at one
     // enemy: the arc swept from the warrior through it (reach: its distance), then the knock where it lands
     case 'heavy':
       if (!v.c.skill?.('heavy')) v.c.swing();
@@ -102,7 +102,17 @@ export function playSkill(e, v) {
       const near = () => v.zone === game.myZone;
       setTimeout(() => {
         if (V) {
-          if (near()) V.arc(v.c.root.position, v.rot, skill.radius + 0.3, 1.5, 0.3);
+          if (near()) {
+            V.sweep({
+              place: v.c.root.position,
+              facing: v.rot,
+              reach: skill.radius + 0.3,
+              arc: 1.5,
+              duration: 0.3,
+              color: [1.3, 0.5, 0.2],
+              count: 110,
+            });
+          }
         } else {
           game.fx.sweep(here, v.rot, skill.radius + 0.3, 0xe8703a, { arc: 1.5, y: 1.0, dur: 0.32, sparks: 16 });
         }
@@ -111,7 +121,15 @@ export function playSkill(e, v) {
       if (V) {
         setTimeout(() => {
           if (near()) {
-            V.arc(v.c.root.position, v.rot + Math.PI, skill.radius, 1.3, 0.3, [1.2, 0.4, 0.15], 60);
+            V.sweep({
+              place: v.c.root.position,
+              facing: v.rot + Math.PI,
+              reach: skill.radius,
+              arc: 1.3,
+              duration: 0.3,
+              color: [1.2, 0.4, 0.15],
+              count: 60,
+            });
           }
         }, 560);
       }
@@ -217,7 +235,7 @@ export function playSkill(e, v) {
       const to = t ? game.headPos(t, 0) : at;
       if (to) game.fx.chargeRun(here, to, 0x8ab0d0);
       else game.fx.dustBurst(here, 1.6);
-      if (VFX() && v.zone === game.myZone) VFX().track(v.c.root.position, 0.45);
+      if (VFX() && v.zone === game.myZone) VFX().charge(v.c.root.position, 0.45);
       break;
     }
     case 'unbreakable': {
@@ -585,10 +603,10 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
             if (v.zone !== game.myZone) return;
             const point = game.headPos(t, 1);
             const infected = A.imbue?.infect;
-            VFX()?.venom(point, toward(game.headPos(v, 0), point), infected ? 'contagion' : 'venom');
+            VFX()?.poisonHit(point, toward(game.headPos(v, 0), point), infected ? 'contagion' : 'venom');
             venomSplash(game.fx, point, poison, infected);
             if (infected) {
-              VFX()?.miasma(game.headPos(t, 0), 1.8, 'small');
+              VFX()?.poisonBurst(game.headPos(t, 0), 1.8, 'small');
               game.snd.play('poison', t, { gain: 0.6, rate: 0.9 });
             }
           };
@@ -878,7 +896,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
             game.fx.shock(at, radius, col);
             if (poison) {
               venomSplash(game.fx, at.clone().setY(0.4), poison, true);
-              VFX()?.miasma(at, radius, 'small');
+              VFX()?.poisonBurst(at, radius, 'small');
             }
             const last = index === A.pulses.length - 1;
             game.snd.play(last ? 'thump' : 'poison', at, { rate: 1.2 - index * 0.2 });
@@ -955,7 +973,7 @@ function archerSkill(e, v, A, t, at, here, mine, bowAnim) {
               game.snd.play('thunk', at, { gain: 0.7 });
               game.snd.play('icecrack', at, { gain: 0.5, rate: 1.4 });
               VFX()?.blast(at, 1.6, 'trap', 0.2);
-              VFX()?.elem(at.clone().setY(0.2), null, 'frost', false);
+              VFX()?.elementHit(at.clone().setY(0.2), null, 'frost', false);
               kickIf(mine, 0.15);
             }, 420);
           }, 300);
@@ -1277,7 +1295,7 @@ function quakeSkill(e, v, A, t, at, here, mine) {
         if (D) {
           const duration = r / (A.wave || 14);
           earth.spikes(h0, r, duration);
-          earth.vfx?.wave(h0, r, duration);
+          earth.vfx?.spireWave(h0, r, duration);
           leadSpires(earth, style, h0, r, duration);
         } else {
           game.fx.iceSpikes(h0, r, 18);

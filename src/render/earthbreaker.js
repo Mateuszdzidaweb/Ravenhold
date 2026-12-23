@@ -1,6 +1,7 @@
-// What Earthbreaker's skills have on top of the ground breaking (earth.js, quake-vfx.js) in Dark fantasy: rings of
+// What Earthbreaker's skills have on top of the ground breaking (earth.js, particle-kit.js) in Dark fantasy: rings of
 // light that gather or spread, and sparks. A mastered skill has more of both, and paler gold.
 import * as THREE from 'three';
+import { skipSoftShadowsUntilRemoved } from './scene.js';
 
 const TURN = Math.PI * 2;
 const GOLDEN_ANGLE = 2.4; // radians: spreads sparks evenly round a circle
@@ -132,8 +133,8 @@ function sweepRings(earth, style, center, { radius, duration, rise = 0, isInward
     }
     rings.instanceMatrix.needsUpdate = true;
   };
-  const letGo = leaveOutOfShadows(earth.scene, rings);
-  earth._run(rings, duration, update, [rings, material], letGo);
+  skipSoftShadowsUntilRemoved(earth.scene, rings);
+  earth._run(rings, duration, update, [rings, material]);
 }
 
 let ringShape; // made for the first cast, then shared
@@ -176,14 +177,4 @@ function createRingShape() {
   }
   shape.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   return shape;
-}
-
-// Light on the ground must not darken it: the ambient shadows (post.js) skip these. Returns what undoes it.
-function leaveOutOfShadows(scene, object) {
-  const skipped = (scene.userData.noAO ||= []);
-  skipped.push(object);
-  return () => {
-    const index = skipped.indexOf(object);
-    if (index >= 0) skipped.splice(index, 1);
-  };
 }

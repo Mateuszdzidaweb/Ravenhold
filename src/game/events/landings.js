@@ -15,7 +15,7 @@ function land(event, entity, isMine) {
     landVault(event, entity, isMine);
     return;
   }
-  // the Dark warrior's particle effects (quake-vfx.js)
+  // the Dark warrior's particle effects (particle-kit.js)
   const vfx = game.DARK && isHere(entity) && game.fx.earth.vfx;
   const isShieldCharge = event.ch;
   if (isShieldCharge) landShieldCharge(entity, vfx, isMine);

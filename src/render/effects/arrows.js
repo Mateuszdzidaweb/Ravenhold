@@ -176,7 +176,7 @@ class Arrow {
       fx.sparks(to, 6);
     } else if (this.isBurning) {
       fx.fire.hit(to, isHeavy);
-      fx.earth.vfx.elem(to, heading, 'fire', isHeavy);
+      fx.earth.vfx.elementHit(to, heading, 'fire', isHeavy);
     } else if (element) {
       addElementImpact(fx, to, { element, isHeavy, direction: look.ghost ? null : heading });
     } else {

@@ -9,7 +9,7 @@
 // cast doesn't hitch.
 import * as THREE from 'three';
 import { THEME } from '../theme.js';
-import { QuakeVFX } from './quake-vfx.js';
+import { ParticleKit } from './particle-kit.js';
 import { cliffTex } from './textures.js';
 
 const R = (a, b) => a + Math.random() * (b - a);
@@ -239,8 +239,8 @@ export class Earth {
     this.fx = fx;
     this.scene = fx.scene;
     this.live = [];
-    // Earthbreaker's particles and molten cracks (three.quarks; quake-vfx.js)
-    this.vfx = THEME.id === 'dark' ? new QuakeVFX(this.scene) : null;
+    // the skills' particles and molten cracks
+    this.vfx = THEME.id === 'dark' ? new ParticleKit(this.scene) : null;
     // the stone shows the cliff scan (stoneScan, above)
     if (THEME.id === 'dark') scanStone();
     // keepers: their shaders compile with the rest at load and stay alive between casts
@@ -284,8 +284,7 @@ export class Earth {
 
   // Fault Line: from `from` along `dir` (a unit vector on the ground) for `len` m, `w` m wide; opens at `speed` m/s
   fissure(from, dir, len, w = 1.2, speed = 36) {
-    // (Dark: the molten crack, its dust and sparks: quake-vfx.js)
-    if (this.vfx) return this.vfx.line(from, dir, len, w, speed);
+    if (this.vfx) return this.vfx.faultLine({ from, direction: dir, length: len, width: w, speed });
     const open = len / speed;
     const dur = open + 1.6;
     const rot = Math.atan2(dir.x, dir.z);
@@ -466,7 +465,7 @@ export class Earth {
   }
 
   // the ground bursting again at `pos`, `r` m across: rocks thrown up (hot ones with `hot`), short spikes, dust and a
-  // ring. `kind`: the look of the blow in quake-vfx.js (Dark), or false for the rocks and spikes alone (a blow that
+  // ring. `kind`: the look of the blow in particle-kit.js (Dark), or false for the rocks and spikes alone (a blow that
   // draws its own)
   erupt(pos, r = 3, hot = false, n = 12, kind = hot ? 'rift' : 'erupt', spikes = true) {
     // (spikes false: stones alone, the Bulwark / Fury slams)
@@ -603,7 +602,7 @@ export class Earth {
           group.rotation.z = 0.9 * (1 - f);
         } else if (t < delay) {
           // crashing down
-          if (!stopTrail && this.vfx) stopTrail = this.vfx.follow(group);
+          if (!stopTrail && this.vfx) stopTrail = this.vfx.trail(group);
           const f = (t - (delay - fall)) / fall;
           group.position.set(pos.x, 0.65 + (top - 0.65) * (1 - f * f), pos.z);
           group.scale.setScalar(1);

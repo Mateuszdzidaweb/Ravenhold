@@ -42,7 +42,7 @@ export function rainWave(fx, place, { radius, color, element, rank = 1 }) {
   }
   const center = place.clone();
   setTimeout(() => {
-    if (style) fx.earth.vfx.miasma(center, radius, 'rain');
+    if (style) fx.earth.vfx.poisonBurst(center, radius, 'rain');
     else splashPlainWave(fx, center, radius);
   }, WAVE_LEAD * 1000);
 }
@@ -50,7 +50,7 @@ export function rainWave(fx, place, { radius, color, element, rank = 1 }) {
 // Toxic Rain's cloud, gathering while the arrow climbs and hanging there through the waves.
 export function gatherToxicCloud(fx, place) {
   if (IS_DARK) {
-    fx.earth.vfx.cloud(place, 2.6, 2.4, 7, true);
+    fx.earth.vfx.cloud({ place, radius: 2.6, duration: 2.4, height: 7, hasDrips: true });
     return;
   }
   for (let count = 0; count < 18; count++) addCloudPuff(fx, place);

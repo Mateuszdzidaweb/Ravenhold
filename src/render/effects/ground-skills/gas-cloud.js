@@ -1,5 +1,5 @@
 // Gas Arrow's cloud, and the smaller ones a Miasma gem has the dead burst into. In the Dark theme the cloud itself is
-// the particle kit's (quake-vfx.js); the stain, the bubbles, the spores and the glow are added here.
+// the particle kit's (particle-kit.js); the stain, the bubbles, the spores and the glow are added here.
 import * as THREE from 'three';
 import { THEME } from '../../../theme.js';
 import { poisonStyle, toxicCloudSpores } from '../../poison-path.js';
@@ -35,13 +35,13 @@ export class GasCloud extends GroundSkill {
 
   openDark(rank) {
     const { vfx } = this.fx.earth;
-    vfx.miasma(this, this.radius, 'gas');
-    if (this.isFromBody) vfx.venom(new THREE.Vector3(this.x, 0.8, this.z), UP.clone(), 'contagion');
+    vfx.poisonBurst(this, this.radius, 'gas');
+    if (this.isFromBody) vfx.poisonHit(new THREE.Vector3(this.x, 0.8, this.z), UP.clone(), 'contagion');
     else this.lightUp(0x8ab040, 1, 12);
     this.addStain(0x4a6618);
     this.style = poisonStyle(rank);
     this.owedSpores = 0; // the part of one left over from the last frame
-    this.stopCloud = vfx.cloud(this, this.radius, this.duration, 0.5);
+    this.stopCloud = vfx.cloud({ place: this, radius: this.radius, duration: this.duration, height: 0.5 });
   }
 
   updateDark(dt) {
