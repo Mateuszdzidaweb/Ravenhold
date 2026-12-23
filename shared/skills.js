@@ -1005,7 +1005,7 @@ const BASES_RANGED = ['bow', 'crossbow'];
 // pool, per second, a roll's cost, pause before it refills
 export const STAMINA = { max: 100, regen: 12, roll: 40, delay: 0.6 };
 
-// `lasting`: what finished quests have given for good (lastingStats in quests.js)
+// `lasting`: what finished quests have given for good (lastingStats, quests/rewards.js)
 export function computeStats(player, lasting = {}) {
   const C = CLASSES[player.cls] || CLASSES.warrior;
   const add = {};

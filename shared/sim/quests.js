@@ -182,9 +182,8 @@ export class QuestsPart {
     }
   }
 
-  // (a playtest of all seven builds: two bots could not forge for 'fireice' with no Golden Stone) a step's `give`
-  // (shared/quests.js stepGift), handed over once: onStep also runs at every login, so qstate.gave.at keeps the steps
-  // that gave
+  // A step's `give` (stepGift, shared/quests/rewards.js) is handed over once: onStep also runs at every login, so
+  // qstate.gave.at keeps the steps that gave.
   giveStep(player, id, step) {
     const st = player.qstate[id];
     const g = (st.gave ||= { scrap: 0, gstone: 0, at: [] });

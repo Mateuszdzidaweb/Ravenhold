@@ -1,7 +1,7 @@
 // Deeds: Act 1's side quests with nothing but a number to reach. They start by themselves as a character levels up,
 // count whatever it does anywhere in the world, and pay out the moment the number is reached: nobody to visit.
 // Each kind has rising steps, the next one starting when the one before is done. Every number counts from the moment
-// the quest starts. They are part of QUESTS (shared/quests.js), which explains the fields.
+// the quest starts. They are part of QUESTS (quests/all.js), which explains the fields.
 import { questGold, questXp } from './quest-pay.js';
 
 const XP_SIZE = 0.25; // small beside a story quest (0.4 to 0.8): the way to the number already pays experience
