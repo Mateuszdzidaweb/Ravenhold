@@ -1,4 +1,4 @@
-// Chance, for how things look.
+// Chance, for how things look and sound.
 
 export const randomBetween = (min, max) => min + Math.random() * (max - min);
 
