@@ -1,5 +1,6 @@
 // The ice of the archer's Frost path (Dark fantasy). The rest of the game calls these; how each looks is in frost/.
 // All of it is short-lived: what is running is kept here, and Effects.update ticks it.
+import { RunningEffects } from './effects/running-effects.js';
 import { flyFrostArrow } from './frost/arrow-flight.js';
 import { drawInCold, frostBowstring, puffFromBow } from './frost/bow.js';
 import { flashCold } from './frost/cold-light.js';
@@ -23,33 +24,16 @@ export class Frost {
   constructor(fx) {
     this.fx = fx;
     this.scene = fx.scene;
-    this.running = [];
+    this.running = new RunningEffects(fx.scene);
   }
 
-  // Runs `step(progress, dt)` each frame for `duration` seconds, progress going from 0 to 1. `object`, if any, is in
-  // the scene for that time. `own`: what to free afterwards.
-  _run(object, duration, step, own = []) {
-    if (object) this.scene.add(object);
-    this.running.push({ object, duration, age: 0, step, own });
+  // See RunningEffects.
+  _run(object, duration, step, own) {
+    this.running.add(object, duration, step, own);
   }
 
-  // Backwards, as finished ones are taken out on the way.
   update(dt) {
-    for (let index = this.running.length - 1; index >= 0; index--) {
-      const effect = this.running[index];
-      effect.age += dt;
-      effect.step(Math.min(1, effect.age / effect.duration), dt);
-      if (effect.age < effect.duration) continue;
-      this.finish(effect);
-      this.running.splice(index, 1);
-    }
-  }
-
-  finish({ object, own }) {
-    if (object) this.scene.remove(object);
-    for (const resource of own) {
-      resource.dispose();
-    }
+    this.running.update(dt);
   }
 
   // ---- the bow and its arrows

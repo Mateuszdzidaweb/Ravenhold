@@ -1,6 +1,7 @@
 // The pictures the ice effects are drawn with: rime, the frost rune and a storm cloud. Each is painted once, the first
 // time it is needed.
 import * as THREE from 'three';
+import { paintOnce } from '../effects/paint-once.js';
 import { randomBetween } from '../random.js';
 
 const TAU = Math.PI * 2;
@@ -13,7 +14,7 @@ const RIME_SPECKS = 900;
 const RUNE_ARMS = 6;
 const CLOUD_PUFFS = 260;
 
-export const getRimePicture = paintOnce(context => {
+export const getRimePicture = paintOnce(SIZE, context => {
   context.lineCap = 'round';
   for (let count = 0; count < FEATHERS; count++) {
     const [x, y] = pickPlace(Math.random(), Math.random() * SIZE * 0.32);
@@ -26,10 +27,10 @@ export const getRimePicture = paintOnce(context => {
     context.fillRect(x, y, randomBetween(1, 2.5), randomBetween(1, 2.5));
   }
   softenEdge(context);
-});
+}, THREE.SRGBColorSpace);
 
 // Six arms like a snowflake's, glowing.
-export const getRunePicture = paintOnce(context => {
+export const getRunePicture = paintOnce(SIZE, context => {
   context.translate(MIDDLE, MIDDLE);
   context.lineJoin = 'round';
   context.strokeStyle = '#d9faff';
@@ -42,9 +43,9 @@ export const getRunePicture = paintOnce(context => {
     context.rotate(TAU / RUNE_ARMS);
   }
   context.stroke();
-});
+}, THREE.SRGBColorSpace);
 
-export const getCloudPicture = paintOnce(context => {
+export const getCloudPicture = paintOnce(SIZE, context => {
   for (let count = 0; count < CLOUD_PUFFS; count++) {
     const [x, y] = pickPlace(Math.random(), Math.sqrt(Math.random()) * SIZE * 0.4);
     const puff = context.createRadialGradient(x, y, 0, x, y, randomBetween(14, 46));
@@ -54,21 +55,7 @@ export const getCloudPicture = paintOnce(context => {
     context.fillStyle = puff;
     context.fillRect(0, 0, SIZE, SIZE);
   }
-});
-
-function paintOnce(paint) {
-  let texture = null;
-  return () => {
-    if (texture) return texture;
-    const canvas = document.createElement('canvas');
-    canvas.width = SIZE;
-    canvas.height = SIZE;
-    paint(canvas.getContext('2d'));
-    texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    return texture;
-  };
-}
+}, THREE.SRGBColorSpace);
 
 // `turn`: 0 to 1, round the middle. `distance`: from it, in pixels.
 function pickPlace(turn, distance) {

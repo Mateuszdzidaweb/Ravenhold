@@ -19,7 +19,7 @@ const MOTES = {
 
 // Called every frame. `place` must be the same object each time: the fire sigil is kept by it.
 export function swirlBuffAura(fx, place, element, dt) {
-  if (IS_DARK && element === 'fire') fx.fire.sigil(place, place, dt);
+  if (IS_DARK && element === 'fire') fx.fire.sigil(place, dt);
   if (IS_DARK && element === 'lightning') fx.light.aura(place, dt);
   if (Math.random() > dt * MOTES_PER_SECOND) return;
   const angle = performance.now() / SWIRL_TIME + randomBetween(0, FULL_TURN);
