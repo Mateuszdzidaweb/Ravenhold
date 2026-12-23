@@ -3,6 +3,7 @@ import path from 'node:path';
 import { IS_DEV_SERVER } from '../config.js';
 import { serveBuiltFile } from './built-files.js';
 import { answerFailure } from './json.js';
+import { isPrivateFile } from './private-files.js';
 
 const EDITOR_ADDRESS = /(^|\/)editor(\.html)?(\/|$)|\/src\/editor\//;
 
@@ -47,6 +48,7 @@ export function createRequestHandler({ handleAccountApi, handleEditorApi, vite }
     if (redirectPublicPage(req, res)) return;
     showPage(req, PAGES[withoutLastSlash(addressOf(req))]);
     if (vite) {
+      if (isPrivateFile(address, decode(addressOf(req)))) return refuse(res);
       vite.middlewares(req, res);
     } else {
       serveBuiltFile(req, res);
@@ -61,11 +63,15 @@ const withoutLastSlash = address => address.replace(/\/$/, '');
 // Decoded, lower-case and with single slashes: the Mac's file system ignores case and Vite decodes addresses, so
 // /EDITOR, /editor%2ehtml, //src/editor/x.js and /@fs/<project>/editor.html would all reach the editor's files.
 function normaliseAddress(address) {
-  let decoded = address;
+  return path.posix.normalize(decode(address).replace(/\\/g, '/').replace(/\/+/g, '/')).toLowerCase();
+}
+
+function decode(address) {
   try {
-    decoded = decodeURIComponent(address);
-  } catch {} // not a real address: judged as it is
-  return path.posix.normalize(decoded.replace(/\\/g, '/').replace(/\/+/g, '/')).toLowerCase();
+    return decodeURIComponent(address);
+  } catch {
+    return address; // not a real address: judged as it is
+  }
 }
 
 function refuse(res) {

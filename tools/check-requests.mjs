@@ -2,9 +2,11 @@
 // outside the built game, endpoints that throw. An error nothing catches would end this check too.
 import http from 'node:http';
 import net from 'node:net';
+import path from 'node:path';
 import { Readable } from 'node:stream';
 import { findBuiltFile } from '../server/http/built-files.js';
 import { readBody } from '../server/http/json.js';
+import { isPrivateFile } from '../server/http/private-files.js';
 import { createRequestHandler } from '../server/http/requests.js';
 
 let failedCount = 0;
@@ -61,7 +63,22 @@ async function checkSplitText() {
   check(body === text, 'letters cut in two by the network arrive whole', body);
 }
 
+// What the dev server keeps to itself, whichever way it is asked for.
+function checkPrivateFiles() {
+  const root = path.dirname(import.meta.dirname).toLowerCase();
+  const hidden = ['/data/ravenhold.db', '/.env', '/.git/config', '/server/db.js', '/server.js', '/data'];
+  const outside = ['/@fs/etc/hosts', '/@fs/', `/@fs${root}/data/ravenhold.db`, `/@id${root}/data/x`, `${root}/.env`];
+  for (const address of [...hidden, ...outside]) {
+    check(isPrivateFile(address, address), `the dev server keeps ${address.replace(root, '<game>')} to itself`);
+  }
+  check(isPrivateFile('/data/x', '/src/../data/x'), 'also by a way round');
+  for (const address of ['/', '/src/main.js', '/shared/items.js', '/node_modules/.vite/deps/three.js', '/@vite/client']) {
+    check(!isPrivateFile(address, address), `${address} is served`);
+  }
+}
+
 await checkAddresses();
+checkPrivateFiles();
 checkFilesOutside();
 await checkSplitText();
 console.log(failedCount ? `${failedCount} failed` : 'all good');

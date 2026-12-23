@@ -5,7 +5,7 @@
 // - { line }: "/w Name words" typed in the chat. Names can have spaces, so the longest name of a player online that the
 //   line starts with (then a space) is who it's for; the rest is the message.
 // Both players get it in their log: the one it's for as "[From X]", the sender as "[To X]".
-import { cleanText } from './players/chat-text.js';
+import { cleanText } from '../shared/clean-text.js';
 import { getPlayer, listConnections, sendTo } from './players/people.js';
 import { createRecentLimit } from './players/recent-limit.js';
 

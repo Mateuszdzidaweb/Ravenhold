@@ -2,12 +2,12 @@
 import { genItem, SLOTS } from '../../items.js';
 import { QUEST_VERSION } from '../../quests.js';
 import { newRecord } from '../../records.js';
+import { tidyName } from '../../names.js';
 import { CLASSES } from '../../skills.js';
 import { ZONES } from '../../world.js';
 import { INV_SIZE } from '../character.js';
 import { rnd } from '../maths.js';
 
-const MAX_NAME = 18; // characters
 const SPREAD = 1.5; // metres round the spawn point
 
 const STARTING_KITS = {
@@ -93,11 +93,6 @@ export function createCharacter(id, { name, look, cls: askedClass }) {
   };
   giveStartingKit(player);
   return player;
-}
-
-function tidyName(name) {
-  const tidy = typeof name === 'string' ? name.trim() : '';
-  return (tidy || 'Stranger').slice(0, MAX_NAME);
 }
 
 function giveStartingKit(player) {

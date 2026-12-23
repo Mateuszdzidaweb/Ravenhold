@@ -1,5 +1,5 @@
 // What party members tell each other: party chat (/p in the chat box) and map pings (Alt-click, src/game/pings.js).
-import { cleanText } from '../players/chat-text.js';
+import { cleanText } from '../../shared/clean-text.js';
 import { getPlayer, sendTo } from '../players/people.js';
 import { createRecentLimit } from '../players/recent-limit.js';
 import { sendNote } from './roster.js';

@@ -2,6 +2,7 @@
 // the part of the Sim it is passed on to. Part of the Sim (shared/sim.js copies these methods onto it, so `this` is the
 // Sim).
 import { CHEST_RULES } from '../chests.js';
+import { cleanText } from '../clean-text.js';
 import { DUNGEONS, baseZone } from '../dungeon.js';
 import { QUESTS, QUEST_NPCS, hasHome, questState, stepOf } from '../quests.js';
 import { PORTALS } from '../world.js';
@@ -96,7 +97,7 @@ const deny = (sim, player, msg) => sim.events.push({ e: 'deny', id: player.id, m
 
 // Everyone reads it in the log, and those nearby over the player's head.
 function say(sim, player, message) {
-  const text = cleanText(message.text);
+  const text = cleanText(message.text).slice(0, CHAT.length);
   if (!text) return;
   const sentAt = (player.chatT ||= []);
   while (sentAt.length && sentAt[0] < sim.time - CHAT.seconds) {
@@ -108,15 +109,6 @@ function say(sim, player, message) {
   }
   sentAt.push(sim.time);
   sim.events.push({ e: 'chat', id: player.id, text });
-}
-
-// Without control characters, or those that turn or hide text.
-function cleanText(text) {
-  return String(text || '')
-    .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, CHAT.length);
 }
 
 // ---------------------------------------------------------------- quests
@@ -154,7 +146,7 @@ function passTutorialStep(sim, player, { k }) {
 function gatherQuestItem(sim, player, { q: questId, i: index }) {
   const state = own(player.qstate, questId);
   const step = state && stepOf(player, questId);
-  const spot = step?.type === 'collect' && step.spots[index];
+  const spot = step?.type === 'collect' && Number.isInteger(index) && step.spots[index];
   if (!spot || state.got.includes(index)) return;
   if (baseZone(player.zone) !== (step.zone || 'town')) return;
   if (Math.hypot(player.x - spot[0], player.z - spot[1]) > GATHER_REACH) return;
@@ -195,6 +187,7 @@ function runTestCommand(sim, player, message) {
 // ---------------------------------------------------------------- moving and fighting
 
 function roll(sim, player, { x, z }) {
+  if (!Number.isFinite(+x) || !Number.isFinite(+z)) return;
   if (player.tpCast > 0) sim.cancelTownPortal(player);
   sim.startRoll(player, +x, +z);
   if (player.roll) sim.qEvent(player, 'tut', { k: 'roll' });

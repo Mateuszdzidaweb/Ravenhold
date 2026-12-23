@@ -99,6 +99,18 @@ checkInvitingTwo();
 checkSenderLeft();
 checkSenderRemoved();
 checkSenderJoinedAnother();
+function checkDeclined() {
+  const { parties, ann, bo, cy } = start('ann', 'bo', 'cy');
+  invite(parties, ann, bo);
+  tell(parties, bo, 'decline');
+  invite(parties, ann, bo);
+  tell(parties, bo, 'accept');
+  checkParty(parties, bo, '', 'whoever declined is not asked again at once by the same player');
+  join(parties, cy, bo);
+  checkParty(parties, bo, 'cy bo', 'but others can ask them');
+}
+
 checkPartyBrokeUp();
+checkDeclined();
 console.log(failedCount ? `${failedCount} failed` : 'all good');
 process.exit(failedCount ? 1 : 0);

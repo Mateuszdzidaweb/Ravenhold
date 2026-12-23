@@ -116,6 +116,7 @@ function whyNotGem(skill, gem, held) {
 }
 
 function takeGemOut(sim, player, { s: skill, k: socket }) {
+  if (!Number.isInteger(socket)) return null; // a list has more than its cells: 'length', for one
   const held = player.gems[skill];
   const gem = held[socket];
   if (!gem) return null;

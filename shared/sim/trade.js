@@ -1,11 +1,13 @@
 // Trading between players. Part of the Sim (shared/sim.js): these methods are copied onto Sim.prototype.
 // How it goes:
 // - Ask: {t:'trade', op:'ask', id}. The other player must be near you (TRADE_RULES.reach) in the same zone, alive, and
-//   not trading already. They see "X wants to trade" with Accept / Decline for TRADE_RULES.ask seconds.
+//   not trading already. They see "X wants to trade" with Accept / Decline for TRADE_RULES.ask seconds. Once
+//   declined, the same player can't ask them again for TRADE_RULES.refused seconds.
 // - Offer: each side puts up to TRADE_RULES.slots things from their bag ('put' a bag cell, 'take' it back) and some
 // gold
 //   ('gold'). What's offered stays in the bag until the end (offers name items by uid), so nothing can be lost midway.
-// - Accept: 'ok'. Any change to either offer takes both acceptances back, and for TRADE_RULES.wait seconds after a
+// - Accept: 'ok'. Any change to either offer, or to a thing in it (a stone used, an affix removed), takes both
+// acceptances back, and for TRADE_RULES.wait seconds after a
 // change
 //   'ok' is refused, so an offer can't be swapped just before the other clicks. When both have accepted, the exchange
 // happens at once: every item checked to still be in its owner's bag, the gold there, room in both bags; then both are
@@ -15,7 +17,13 @@
 import { canStash } from '../items.js';
 import { INV_SIZE } from './character.js';
 
-export const TRADE_RULES = { reach: 12, keep: 20, slots: 12, ask: 30, wait: 2, maxGold: 1e9 };
+export const TRADE_RULES = { reach: 12, keep: 20, slots: 12, ask: 30, refused: 30, wait: 2, maxGold: 1e9 };
+
+// `seen`: what is offered, in full, as it was when the offer last changed.
+const createOffer = () => ({ uids: [], gold: 0, ok: false, seen: '[]' });
+
+const describeOffered = (player, { uids }) =>
+  JSON.stringify(uids.map(uid => player?.inv.find(item => item?.uid === uid) || null));
 
 export class TradePart {
   tradeOp(player, m) {
@@ -26,9 +34,8 @@ export class TradePart {
       const entity = this.ents.get(m.id);
       const why = this.tradeBlock(player, entity, TRADE_RULES.reach);
       if (why) return deny(why);
-      if (entity.tAsk && entity.tAsk.until > this.time && entity.tAsk.from !== player.id) {
-        return deny(`${entity.name} is answering another request`);
-      }
+      if (entity.tAsk?.until > this.time) return deny(`${entity.name} is still answering a request`);
+      if (entity.tRefused?.get(player.id) > this.time) return deny(`${entity.name} has just declined to trade`);
       entity.tAsk = { from: player.id, until: this.time + TRADE_RULES.ask };
       say(player, `Trade request sent to ${entity.name}`);
       return;
@@ -37,7 +44,11 @@ export class TradePart {
       const A = player.tAsk && player.tAsk.until > this.time && this.ents.get(player.tAsk.from);
       player.tAsk = null;
       if (!A) return;
-      if (m.op === 'decline') return say(A, `${player.name} declined to trade`);
+      if (m.op === 'decline') {
+        player.tRefused ||= new Map(); // who may not ask again yet, and until when
+        player.tRefused.set(A.id, this.time + TRADE_RULES.refused);
+        return say(A, `${player.name} declined to trade`);
+      }
       const why = this.tradeBlock(player, A, TRADE_RULES.reach);
       if (why) return deny(why);
       if (!this.trades) {
@@ -48,7 +59,7 @@ export class TradePart {
         id: ++this.tradeSeq,
         a: A.id,
         b: player.id,
-        off: { [A.id]: { uids: [], gold: 0, ok: false }, [player.id]: { uids: [], gold: 0, ok: false } },
+        off: { [A.id]: createOffer(), [player.id]: createOffer() },
         chg: this.time - TRADE_RULES.wait,
         ver: 1,
       };
@@ -96,7 +107,7 @@ export class TradePart {
       if (this.time - T.chg < TRADE_RULES.wait) {
         return deny('The offer just changed: look it over first');
       }
-      if (this.tradePrune(T)) return deny('Something offered is no longer there');
+      if (this.tradePrune(T)) return deny('The offer just changed: look it over first');
       mine.ok = true;
       T.ver++;
       if (T.off[T.a].ok && T.off[T.b].ok) this.doTrade(T);
@@ -117,12 +128,15 @@ export class TradePart {
 
   tradeChanged(T) {
     T.chg = this.time;
-    T.off[T.a].ok = T.off[T.b].ok = false;
+    for (const id of [T.a, T.b]) {
+      T.off[id].ok = false;
+      T.off[id].seen = describeOffered(this.ents.get(id), T.off[id]);
+    }
     T.ver++;
   }
 
   // drop what's no longer in its owner's bag (sold, dropped, used) and gold they no longer have; true if anything
-  // changed
+  // changed, the things themselves too
   tradePrune(T) {
     let changed = false;
     for (const id of [T.a, T.b]) {
@@ -138,6 +152,7 @@ export class TradePart {
         o.gold = entity.gold;
         changed = true;
       }
+      if (describeOffered(entity, o) !== o.seen) changed = true;
     }
     if (changed) this.tradeChanged(T);
     return changed;

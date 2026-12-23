@@ -1,5 +1,6 @@
 // Making a character: its class, look and name, beside a figure that follows each choice. What is chosen is kept in
 // `landing.draft`.
+import { whyNotName } from '../../../../shared/names.js';
 import { CLASSES } from '../../../../shared/skills.js';
 import { getField, onClick, showFormMessage } from '../dom.js';
 import { FOOTER, drawField, drawTopBar } from '../frame.js';
@@ -114,6 +115,11 @@ function enterTown(landing, name) {
   landing.draft.name = name;
   if (!name) {
     showFormMessage(landing.root, 'ncErr', 'Give them a name.');
+    return;
+  }
+  const refusal = whyNotName(name);
+  if (refusal) {
+    showFormMessage(landing.root, 'ncErr', refusal);
     return;
   }
   store(DRAFT_NAME, name);

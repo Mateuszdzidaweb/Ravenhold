@@ -1,8 +1,9 @@
 // A player comes into the game (the client's 'hello') and leaves it.
 import crypto from 'node:crypto';
+import { whyNotName } from '../../shared/names.js';
+import { refuse } from './refuse.js';
 
-const REFUSED = 4003; // the connection's closing codes, which the client knows
-const OPENED_ELSEWHERE = 4001;
+const OPENED_ELSEWHERE = 4001; // the closing code, which the client knows
 
 // `playing`: save key -> connection. `countOnline`: how many are connected, for the log.
 export function createJoining({
@@ -52,6 +53,8 @@ export function createJoining({
   // valid key the character isn't saved.
   function chooseCharacter(hello) {
     if (hello.token) return chooseFromAccount(hello);
+    const refusal = !saves.load(hello.key) && whyNotName(hello.name);
+    if (refusal) return { refusal };
     if (!saves.valid(hello.key)) return { key: null, looks: hello };
     if (accounts.isOwned(hello.key)) {
       return { refusal: 'This character now belongs to an account. Log in to play it.' };
@@ -63,6 +66,8 @@ export function createJoining({
     const account = accounts.auth(hello.token);
     if (!account) return { refusal: 'Your login has expired. Please log in again.' };
     if (hello.create) {
+      const refusal = whyNotName(hello.create.name);
+      if (refusal) return { refusal };
       const key = crypto.randomBytes(20).toString('hex');
       const charId = accounts.addChar(account, key);
       if (!charId) return { refusal: `You already have ${accounts.MAX_CHARS} characters.` };
@@ -73,16 +78,18 @@ export function createJoining({
     return { account, key: character.key, charId: character.id, looks: hello };
   }
 
-  // The same character opened twice: the newest window keeps it.
+  // The same character opened twice: the newest window keeps it. The older one is out of the world at once, not when it
+  // has closed: it may take its time, and there would be two of the character, with everything they carry.
   function closeOlderWindow(key) {
     const older = playing.get(key);
     if (!older) return;
-    saving.savePlayer(older);
-    older.saveKey = null;
+    leave(older);
     older.close(OPENED_ELSEWHERE, 'opened elsewhere');
   }
 
   function leave(ws) {
+    if (ws.hasLeft) return;
+    ws.hasLeft = true;
     saving.savePlayer(ws);
     market.left(ws);
     if (ws.saveKey && playing.get(ws.saveKey) === ws) playing.delete(ws.saveKey);
@@ -100,11 +107,6 @@ export function createJoining({
   }
 
   return { join, leave };
-}
-
-function refuse(ws, msg) {
-  ws.send(JSON.stringify({ t: 'refused', msg }));
-  ws.close(REFUSED, 'refused');
 }
 
 function welcome(ws, { player, charId, isLoaded }) {

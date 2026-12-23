@@ -1,13 +1,17 @@
-// Asking someone to be friends, by the name of their character. One request at a time for each player, and it lapses.
+// Asking someone to be friends, by the name of their character. One request at a time for each player, and it lapses. Once
+// declined, the same player can't ask again for a while.
 import { getPlayer, listConnections, sendTo } from '../players/people.js';
+import { createRefusals } from '../players/refusals.js';
 import { sendNote } from './note.js';
 
 const LIFETIME_S = 60;
 const MOST_FRIENDS = 50;
 
+const isLapsed = ({ at }) => Date.now() - at > LIFETIME_S * 1000;
 const getName = ws => getPlayer(ws)?.name || '';
 
 export function createRequests({ accounts, channels, list }) {
+  const refusals = createRefusals();
   const requests = new Map(); // asked player's id -> { from: ws, at }
 
   function ask(ws, message) {
@@ -34,7 +38,10 @@ export function createRequests({ accounts, channels, list }) {
     if (!target.account) return `${getName(target)} is playing as a guest and can't keep friends`;
     if (target.account === ws.account) return 'That is one of your own characters';
     const isFriend = list.listFriends(ws.account).includes(target.account);
-    return isFriend ? `${getName(target)} is already your friend` : null;
+    if (isFriend) return `${getName(target)} is already your friend`;
+    if (refusals.isRecent(ws, target)) return `${getName(target)} has just declined`;
+    const pending = requests.get(target.playerId);
+    return pending && !isLapsed(pending) ? `${getName(target)} is still answering a request` : null;
   }
 
   // Who asked this player, which uses the request up; null, and they are told, when there is none any more.
@@ -48,7 +55,9 @@ export function createRequests({ accounts, channels, list }) {
 
   function decline(ws) {
     const asker = takeAsker(ws);
-    if (asker) sendNote(asker, `${getName(ws)} declined your friend request`);
+    if (!asker) return;
+    refusals.add(asker, ws);
+    sendNote(asker, `${getName(ws)} declined your friend request`);
   }
 
   function accept(ws) {
@@ -75,9 +84,9 @@ export function createRequests({ accounts, channels, list }) {
     decline,
     forget: ws => requests.delete(ws.playerId),
     dropLapsed() {
-      const now = Date.now();
-      for (const [playerId, { at }] of requests) {
-        if (now - at > LIFETIME_S * 1000) requests.delete(playerId);
+      refusals.dropLapsed();
+      for (const [playerId, request] of requests) {
+        if (isLapsed(request)) requests.delete(playerId);
       }
     },
   };

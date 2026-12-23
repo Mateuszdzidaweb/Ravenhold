@@ -41,6 +41,8 @@
     "check:lock": "node tools/check-lock.mjs",
     "check:maps": "node tools/check-maps.mjs",
     "check:hands": "node tools/check-hands.mjs",
+    "check:trade": "node tools/check-trade.mjs",
+    "check:connections": "node tools/check-connections.mjs",
     "check:messages": "node tools/check-messages.mjs",
     "check:requests": "node tools/check-requests.mjs",
     "check:leaderboard": "node tools/check-leaderboard.mjs",

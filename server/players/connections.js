@@ -1,7 +1,10 @@
-// The players' connections (WebSocket, /ws). No message can take the server down: they are capped in size and in rate,
-// and one that throws is dropped and logged.
+// The players' connections (WebSocket, /ws). No message can take the server down: they are capped in size, in rate and
+// in the time they take (address-limits.js), and one that throws is dropped and logged.
 import { WebSocketServer } from 'ws';
 import { logError } from '../error-log.js';
+import { createAddressLimits, findAddress } from './address-limits.js';
+import { startHeartbeat } from './heartbeat.js';
+import { refuse } from './refuse.js';
 
 const MAX_MESSAGE = 16 * 1024; // bytes: the biggest real one is well under 1 KB
 const BURST = 80; // messages at once
@@ -11,24 +14,37 @@ const PER_SECOND = 40; // after that: holding the mouse to walk sends about 7
 // how many are connected.
 export function acceptPlayers({ server, onMessage, onLeave }) {
   const sockets = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_MESSAGE });
+  const limits = createAddressLimits();
   let nextNumber = 1;
+  startHeartbeat(sockets);
 
-  sockets.on('connection', ws => {
+  sockets.on('connection', (ws, request) => {
     ws.playerId = `p${nextNumber++}`;
-    const isWithinRate = createRateLimit();
     // a message over MAX_MESSAGE, for one: without a listener the error would stop the server
     ws.on('error', error => logError('socket', error));
+    const address = findAddress(request);
+    if (!limits.enter(address)) {
+      refuse(ws, 'Too many players from your address. Close another window and try again.');
+      return;
+    }
+    const isWithinRate = createRateLimit();
     ws.on('message', raw => {
-      if (!isWithinRate()) return;
+      // one that has been told to close may go on sending
+      if (ws.readyState !== ws.OPEN || !isWithinRate() || !limits.hasTime(address)) return;
       const message = parseMessage(raw);
       if (!message) return;
+      const startedAt = performance.now();
       try {
         onMessage(ws, message);
       } catch (error) {
         logError(`message '${message.t.slice(0, 20)}'`, error, `from ${ws.playerId}`);
       }
+      limits.spend(address, performance.now() - startedAt);
     });
-    ws.on('close', () => onLeave(ws));
+    ws.on('close', () => {
+      limits.leave(address);
+      onLeave(ws);
+    });
   });
 
   return () => sockets.clients.size;

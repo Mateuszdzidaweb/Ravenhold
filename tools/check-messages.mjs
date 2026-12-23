@@ -2,6 +2,7 @@
 // names ('__proto__'), places that don't exist and values of the wrong kind, thousands of them.
 import { isLocked } from '../shared/item-lock.js';
 import { genItem } from '../shared/items.js';
+import { QUESTS } from '../shared/quests.js';
 import { Sim } from '../shared/sim.js';
 import { INV_SIZE } from '../shared/sim/character.js';
 import { VENDORS } from '../shared/world.js';
@@ -26,7 +27,7 @@ const OPS = {
 };
 const FIELDS = ['a', 'b', 'i', 'k', 's', 'id', 'to', 'from', 'x', 'z', 'slot', 'uid', 'key', 'el', 'lvl', 'npc', 'q'];
 const MORE_FIELDS = ['uids', 'list', 'tab', 'on', 'attr', 'route', 'n', 'kind'];
-const NAMES = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'length'];
+const NAMES = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'length', 'push', 'at'];
 const PLACES = [
   { c: 'inv', i: 0 },
   { c: 'inv', i: 0.5 },
@@ -88,7 +89,9 @@ function moveSomewhere(player) {
 function findDamage(sim, otherBefore) {
   const { inv, equip, skills, gold } = sim.ents.get('hostile');
   if (Object.keys(Object.prototype).length || Object.keys(Array.prototype).length) return 'every object has changed';
-  if (inv.some(item => typeof item === 'function' || item === Object.prototype)) return 'a shared object in the bag';
+  if (inv.some(item => item === Object.prototype)) return 'a shared object in the bag';
+  const junk = inv.find(item => item !== null && !item?.uid);
+  if (junk !== undefined) return `something that is no item in the bag: ${String(junk).slice(0, 20)}`;
   if (Object.keys(inv).length !== INV_SIZE) return 'an item outside the bag';
   for (const own of [equip, skills]) {
     if (Object.getPrototypeOf(own) !== Object.prototype) return 'gear or skills made of something else';
@@ -151,6 +154,45 @@ function checkOrdinaryMessages() {
   check(sim.events.some(event => event.e === 'chat'), 'any word can still be said in the chat');
 }
 
+function checkSameThingTwice() {
+  const sim = createWorld();
+  const player = sim.ents.get('hostile');
+  const step = QUESTS.cargo.steps.findIndex(({ type }) => type === 'collect');
+  player.quests.cargo = 'active';
+  player.qstate.cargo = { s: step, n: 0, got: [] };
+  [player.x, player.z] = QUESTS.cargo.steps[step].spots[0];
+  for (const i of [0, 0, '0', [0], [0], ['0']]) {
+    sim.handle('hostile', { t: 'gather', q: 'cargo', i });
+  }
+  const { n: count } = player.qstate.cargo;
+  check(count === 1, 'one crate counts once, however it is asked for', count);
+}
+
+function checkBadRoll() {
+  const sim = createWorld();
+  const player = sim.ents.get('hostile');
+  sim.handle('hostile', { t: 'roll', x: 'nowhere', z: null });
+  check(Number.isFinite(player.rot) && !player.roll, 'a roll to nowhere is no roll', player.rot);
+}
+
+function checkOddNames() {
+  const name = new Sim().addPlayer('odd', '\u202eevil\u200b\n\u2067x', 0, 'archer').name;
+  check(name === 'evilx', 'a name holds nothing hidden', JSON.stringify(name));
+}
+
+function checkOddSockets() {
+  const sim = createWorld();
+  for (const k of ['length', 'push', 'at', -1, 0.5, [0]]) {
+    sim.handle('hostile', { t: 'gem', op: 'unset', s: 'power', k });
+  }
+  const junk = sim.ents.get('hostile').inv.filter(item => item && !item.uid);
+  check(!junk.length, 'nothing but a gem comes out of a socket', junk.map(String).join());
+}
+
+checkOddSockets();
+checkSameThingTwice();
+checkBadRoll();
+checkOddNames();
 checkLockingEveryone();
 checkOrdinaryMessages();
 checkManyMessages();
