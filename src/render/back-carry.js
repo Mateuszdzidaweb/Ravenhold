@@ -1,7 +1,7 @@
 // The warrior's weapon and shield on his back while he isn't fighting. After a few calm seconds each hand reaches over
 // its shoulder and hangs its item on the upper back; the next blow swings them back into his hands. Once hung they are
 // children of the chest bone, and only the tilt of his back is followed each frame. The archer's bow has its own
-// version in meshy-hero.js.
+// version in meshy-hero/bow-carry.js.
 import * as THREE from 'three';
 import { solveArm } from './arm-ik.js';
 

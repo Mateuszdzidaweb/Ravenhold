@@ -1,4 +1,4 @@
-// Bows and crossbows by rarity. Applied to the archer's held weapon (src/render/meshy-hero.js), the character window's
+// Bows and crossbows by rarity. Applied to the archer's held weapon (meshy-hero/bow-model.js), the character window's
 // figure and bows lying on the ground (src/game/loot.js). The models stay the same Meshy / Blender ones; each look
 // builds on the one below:
 //   Normal     as it comes

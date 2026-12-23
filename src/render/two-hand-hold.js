@@ -80,9 +80,9 @@ export function createTwoHandHold({ bone, spine, grips }) {
     chest.getWorldQuaternion(chestRotation).multiply(upright);
   }
 
-  // `weapon`: its model `g`, its kind and its `reach` (metres from the model's origin to the tip). `hold`: 'clip',
+  // `weapon`: its model `group`, its kind and its `reach` (metres from the model's origin to the tip). `hold`: 'clip',
   // 'right' (the right hand alone), or poses to go through; `progress`: how far through them, 0 to 1.
-  function update(seconds, { g, kind, reach }, hold, progress, groundHeight) {
+  function update(seconds, { group, kind, reach }, hold, progress, groundHeight) {
     const grip = GRIPS[kind];
     if (hold !== source) changeTo(hold);
     sinceChange += seconds;
@@ -107,7 +107,7 @@ export function createTwoHandHold({ bone, spine, grips }) {
       closeOn(arms.right, rightFist, ELBOWS.right, 1);
     }
     if (grasp > 0) closeOn(arms.left, leftFist, ELBOWS.left, grasp);
-    placeWeapon(g, leftGrip);
+    placeWeapon(group, leftGrip);
   }
 
   // The next blow starts from wherever the weapon is.

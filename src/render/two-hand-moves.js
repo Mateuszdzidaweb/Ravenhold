@@ -2,6 +2,7 @@
 // hand leads and the left one follows on the haft (`hold: 'clip'`). For everything else the weapon itself is moved
 // through the poses below and both arms follow it (two-hand-hold.js), over a clip that moves the rest of his body.
 import * as THREE from 'three';
+import { piece } from './meshy/clips.js';
 
 // `left`: the left hand, in metres from the chest joint in the chest's directions (+X his left, +Y up, +Z ahead).
 // `up`: the way the haft points, from the left hand to the head of the weapon. `flat`: the way the blade's broad side
@@ -33,15 +34,16 @@ export const POSES = {
   woundLeft: pose([0, -0.1, 0.4], [0.85, 0.2, -0.45], LEVEL, 0.3, 0.55),
 };
 
-const BLOW = { imp: 1, stop: 0.08, lunge: 0.14 };
-const HEAVY = { imp: 1, stop: 0.11, lunge: 0.2 };
-const SLAM = { imp: 1, stop: 0.13, lunge: 0 };
+const BLOW = { isBlow: true, stop: 0.08, lunge: 0.14 };
+const HEAVY = { isBlow: true, stop: 0.11, lunge: 0.2 };
+const SLAM = { isBlow: true, stop: 0.13, lunge: 0 };
 
-const inClip = (c, a, e, dur, more) => ({ c, a, e, dur, hold: 'clip', ...more });
+const inClip = (clip, from, to, seconds, more) => piece(clip, from, to, seconds, { hold: 'clip', ...more });
 // `path`: the names of the poses the weapon goes through during the piece.
-const alongPath = (c, a, e, dur, path, more) => ({ c, a, e, dur, hold: path.map(name => POSES[name]), ...more });
+const alongPath = (clip, from, to, seconds, path, more) =>
+  piece(clip, from, to, seconds, { hold: path.map(name => POSES[name]), ...more });
 
-// The pieces are those of MOVES in meshy-warrior.js: each blow lands at the end of the piece marked with it.
+// The pieces are like those of meshy-warrior/moves.js: each blow lands at the end of the piece marked with it.
 export const TWO_HAND_COMBO = [
   [inClip('hammer', 1.25, 1.62, 0.25, BLOW), inClip('hammer', 1.62, 1.83, 0.32)],
   [
@@ -63,7 +65,7 @@ export const TWO_HAND_SKILLS = {
     alongPath('reap', 2.3, 2.6, 0.22, ['woundRight', 'woundRight', 'sweptFront'], BLOW),
     alongPath('reap', 2.6, 3.05, 0.4, ['sweptFront', 'woundLeft', 'woundLeft']),
   ],
-  execute: [inClip('two', 0.6, 1.1, 0.4, { imp: 1, stop: 0.14, lunge: 0.18 }), inClip('two', 1.1, 1.6, 0.45)],
+  execute: [inClip('two', 0.6, 1.1, 0.4, { isBlow: true, stop: 0.14, lunge: 0.18 }), inClip('two', 1.1, 1.6, 0.45)],
   fault: [inClip('hammer', 1.15, 1.74, 0.35, SLAM), inClip('hammer', 1.74, 1.83, 0.3)],
   tremor: groundSlam,
   rift: groundSlam,
@@ -74,21 +76,20 @@ export const TWO_HAND_SKILLS = {
     alongPath('jumpatk', 2.5, 3.2, 0.5, ['driven', 'driven', 'guard']),
   ],
   titan: [
-    alongPath('judge', 0.25, 1.08, 0.5, ['raised', 'raised', 'smashed'], { imp: 1, stop: 0.16, lunge: 0 }),
+    alongPath('judge', 0.25, 1.08, 0.5, ['raised', 'raised', 'smashed'], { isBlow: true, stop: 0.16, lunge: 0 }),
     alongPath('judge', 1.08, 1.8, 0.6, ['smashed', 'smashed', 'guard']),
   ],
   warcry: [
-    alongPath('rage', 0.35, 0.87, 0.35, ['guard', 'aloft'], { imp: 1, stop: 0.06 }),
+    alongPath('rage', 0.35, 0.87, 0.35, ['guard', 'aloft'], { isBlow: true, stop: 0.06 }),
     alongPath('rage', 0.87, 2.1, 0.8, ['aloft', 'aloft', 'guard']),
   ],
 };
-TWO_HAND_SKILLS.upslash = TWO_HAND_SKILLS.execute;
 
 // Whirlwind: he turns on the spot with the weapon held out, a hit each quarter of a second, and ends with a chop.
 export function twoHandWhirl(hits) {
   const turn = (Math.PI * 2 * Math.ceil(hits / 2)) / hits;
   const spins = Array.from({ length: hits }, () =>
-    alongPath('stance', 0, 0.4, 0.25, ['sweptFront'], { imp: 1, stop: 0, lunge: 0, turn }),
+    alongPath('stance', 0, 0.4, 0.25, ['sweptFront'], { isBlow: true, stop: 0, lunge: 0, turn }),
   );
   return [...spins, ...TWO_HAND_COMBO[0]];
 }

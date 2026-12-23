@@ -6,9 +6,6 @@
 // follows the model's real limb lengths and girths, clothes included.
 import * as THREE from 'three';
 
-// the covered-area marks (aZone), needed while meshy-hero.js hides the body under armour (HIDE_UNDER_ARMOUR)
-const ZONES = true;
-
 // the code-built figure's measurements the armour was modelled around (metres)
 const HERO = {
   upperArm: 0.3,
@@ -275,48 +272,46 @@ export function fitArmourJoints(root, body, debug) {
     Left: armPlaces('Left'),
     Right: armPlaces('Right'),
   };
-  if (ZONES) {
-    for (const { o, M } of skinned) {
-      // shared by every archer: work it out once
-      const geometry = o.geometry;
-      if (geometry.attributes.aZone) continue;
-      const pos = geometry.attributes.position;
-      const skinIndex = geometry.attributes.skinIndex;
-      const skinWeight = geometry.attributes.skinWeight;
-      const zone = new Float32Array(pos.count);
-      const cover = new Uint8Array(pos.count * 4);
-      const head = new Uint8Array(pos.count);
-      for (let index = 0; index < pos.count; index++) {
-        let best = 0;
-        let bi = -1;
-        for (let k = 0; k < 4; k++) {
-          const component = skinWeight.getComponent(index, k);
-          if (component > best) {
-            best = component;
-            bi = skinIndex.getComponent(index, k);
-          }
+  for (const { o, M } of skinned) {
+    // shared by every archer: work it out once
+    const geometry = o.geometry;
+    if (geometry.attributes.aZone) continue;
+    const pos = geometry.attributes.position;
+    const skinIndex = geometry.attributes.skinIndex;
+    const skinWeight = geometry.attributes.skinWeight;
+    const zone = new Float32Array(pos.count);
+    const cover = new Uint8Array(pos.count * 4);
+    const head = new Uint8Array(pos.count);
+    for (let index = 0; index < pos.count; index++) {
+      let best = 0;
+      let bi = -1;
+      for (let k = 0; k < 4; k++) {
+        const component = skinWeight.getComponent(index, k);
+        if (component > best) {
+          best = component;
+          bi = skinIndex.getComponent(index, k);
         }
-        const name = o.skeleton.bones[bi]?.name;
-        if (!name) continue;
-        vv.fromBufferAttribute(pos, index).applyMatrix4(M[bi]);
-        cover.set(coverOf(vv, name, places), index * 4);
-        head[index] = +HAIR.has(name);
-        if (
-          !ARMS.test(name) &&
-          vv.y > hips.y + 0.04 &&
-          vv.y < neck.y - 0.01 &&
-          Math.abs(vv.x - hips.x) < shX * 0.95 &&
-          hips.z - vv.z < backD + 0.02
-        ) {
-          zone[index] = 1;
-        } else if (HAIR.has(name) && vv.y > hairY) {
-          zone[index] = 2;
-        } else if (LEGS.test(name) && vv.y < kneeY - 0.1) zone[index] = 3; // well inside the boot's cuff
       }
-      geometry.setAttribute('aZone', new THREE.BufferAttribute(zone, 1));
-      geometry.setAttribute('aCover', new THREE.BufferAttribute(cover, 4));
-      geometry.setAttribute('aHead', new THREE.BufferAttribute(head, 1));
+      const name = o.skeleton.bones[bi]?.name;
+      if (!name) continue;
+      vv.fromBufferAttribute(pos, index).applyMatrix4(M[bi]);
+      cover.set(coverOf(vv, name, places), index * 4);
+      head[index] = +HAIR.has(name);
+      if (
+        !ARMS.test(name) &&
+        vv.y > hips.y + 0.04 &&
+        vv.y < neck.y - 0.01 &&
+        Math.abs(vv.x - hips.x) < shX * 0.95 &&
+        hips.z - vv.z < backD + 0.02
+      ) {
+        zone[index] = 1;
+      } else if (HAIR.has(name) && vv.y > hairY) {
+        zone[index] = 2;
+      } else if (LEGS.test(name) && vv.y < kneeY - 0.1) zone[index] = 3; // well inside the boot's cuff
     }
+    geometry.setAttribute('aZone', new THREE.BufferAttribute(zone, 1));
+    geometry.setAttribute('aCover', new THREE.BufferAttribute(cover, 4));
+    geometry.setAttribute('aHead', new THREE.BufferAttribute(head, 1));
   }
 
   // ---- the archer's own armour (public/models/archer, tools/blender_archer_armour.py): pieces fitted onto this
