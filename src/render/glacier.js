@@ -28,7 +28,7 @@ export const SHARD = (() => {
   return geometry;
 })();
 
-export const ROCK = (() => {
+const ROCK = (() => {
   const geometry = new THREE.IcosahedronGeometry(1, 1);
   const positions = geometry.attributes.position;
   for (let index = 0; index < positions.count; index++) {
@@ -62,7 +62,7 @@ export const SNOWROCK = (() => {
   return geometry;
 })();
 
-export const rockMat = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, flatShading: true });
+const rockMat = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, flatShading: true });
 const TILE_ROCK = 5.0; // the rock scan's tile, metres
 
 // the rock scan projected from three sides, as GLSL: c = the scan's colour at world position p with world normal n
@@ -152,7 +152,7 @@ export const PINE = (() => {
 })();
 
 // smooth value noise, the same every time
-export const hash = (x, z) => {
+const hash = (x, z) => {
   const h = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
   return h - Math.floor(h);
 };
