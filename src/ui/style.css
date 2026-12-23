@@ -4225,7 +4225,7 @@ body.help-open .world-dark .help,
   }
 }
 
-/* ---- quest offers and hand-ins: objectives and rewards (src/ui/quest-journal.js) */
+/* ---- quest offers and hand-ins: objectives and rewards (src/ui/quest-journal/rewards.js) */
 .dlg-extra:empty {
   display: none;
 }
@@ -9471,7 +9471,7 @@ i.cs2-pots {
   text-align: left;
 }
 
-/* ---- the quest journal, Dark fantasy (from the design concept; src/ui/quest-journal.js darkJournal) */
+/* ---- the quest journal, Dark fantasy (from the design concept; src/ui/quest-journal/dark/) */
 #journal.jr2 .jr-frame {
   position: relative;
   width: min(1180px, 96 * var(--vw));

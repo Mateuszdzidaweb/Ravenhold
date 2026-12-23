@@ -3,7 +3,7 @@
 import { QUESTS, QUEST_NPCS, npcQuests, stepGoal, stepOf } from '../../shared/quests.js';
 import { createArmsDesk } from './armoury.js';
 import { icon } from './game-ui.js';
-import { objectivesHtml, rewardHtml } from './quest-journal.js';
+import { objectivesHtml, rewardHtml } from './quest-journal/rewards.js';
 
 const LORE_PORTRAIT = '✦';
 

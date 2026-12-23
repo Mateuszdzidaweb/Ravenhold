@@ -8,7 +8,7 @@ import { getTracked, setTracked } from './quest-tracker.js';
 export function createJournalWindow(game) {
   const journal = createQuestJournal({
     player: () => game.meQ(),
-    potionIcon: icon,
+    drawIcon: icon,
     onShowMap: () => game.worldMap.open(),
     tracked: getTracked,
     onTrack: setTracked,
