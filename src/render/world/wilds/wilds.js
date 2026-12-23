@@ -5,7 +5,6 @@
 import { PROPS } from '../../../../shared/world.js';
 import { propInstance } from '../../models.js';
 import { createRandom } from '../../random.js';
-import { buildWaters } from '../../waters.js';
 import { createCellBatches } from '../cell-batches.js';
 import { addFence, addHaystack, addLogPile, addSawhorse, addTrough } from './farmyard.js';
 import { addField, addScarecrow } from './fields.js';
@@ -17,6 +16,7 @@ import { addRuin } from './ruins/ruins.js';
 import { createNameBoards } from './name-boards.js';
 import { addSignpost } from './signpost.js';
 import { addBoat, addJetty } from './waterside.js';
+import { addWaters } from './waters.js';
 import { addWildFlowers } from './wild-flowers.js';
 import { createWildMaterials } from './wild-materials.js';
 import { addWildScan } from './wild-scans.js';
@@ -42,8 +42,6 @@ const BUILDERS = {
   model: addModel,
   ph: addWildScan,
 };
-
-const REED_MARGIN = 1; // metres round the jetties and the boat without reeds
 
 export function addWilds({ textures, materials, world, time, plants }) {
   const cells = createCellBatches();
@@ -78,15 +76,4 @@ export function addWilds({ textures, materials, world, time, plants }) {
 function addModel({ world }, { m: type, x, z, rot: turn = 0, s: scale = 1 }) {
   const model = propInstance(type, x, z, turn, scale);
   if (model) world.town.add(model);
-}
-
-function addWaters({ textures, world, time }, props) {
-  const landings = props.filter(prop => prop.type === 'jetty' || prop.type === 'boat');
-  const isNearLanding = (x, z) =>
-    landings.some(({ x: middleX, z: middleZ, r: radius, w: width = 2 * radius, d: depth = 2 * radius }) => {
-      const isBeside = Math.abs(x - middleX) < width / 2 + REED_MARGIN;
-      return isBeside && Math.abs(z - middleZ) < depth / 2 + REED_MARGIN;
-    });
-  const waters = buildWaters({ props, T: textures, uTime: time, onReedsAt: (x, z) => !isNearLanding(x, z) });
-  world.town.add(waters.group);
 }
