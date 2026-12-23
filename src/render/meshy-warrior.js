@@ -595,7 +595,8 @@ export function makeMeshyWarrior(lookId) {
       !STOP_TO_PLAY.has(kind) &&
       speedS > 0.4;
     const pause = EARTH_STOPS[kind];
-    seq = pause ? list.map(segment => ({ ...segment, stop: segment.imp ? pause : 0 })) : list;
+    // his own copies: how far he is in a piece is kept on it, and the lists are every warrior's
+    seq = list.map(segment => ({ ...segment, ...(pause && { stop: segment.imp ? pause : 0 }) }));
     segI = 0;
     seqStart = clock;
     seq.kind = kind;
