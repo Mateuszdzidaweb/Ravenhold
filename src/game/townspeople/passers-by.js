@@ -3,8 +3,8 @@ import { createFarmfolk } from '../../render/farmfolk.js';
 import { createModelFigure } from '../../render/models/figures/figure.js';
 import { skipSoftShadows } from '../../render/scene.js';
 import { createTownsfolk } from '../../render/townsfolk.js';
-import { createWildlife } from '../../render/wildlife.js';
-import { bodySphere, viewFrustum } from '../picture/camera.js';
+import { createWildlife } from '../../render/passers-by/wildlife.js';
+import { bodySphere, isInView, viewFrustum } from '../picture/camera.js';
 import { daylight } from '../picture/day-cycle.js';
 import { HAS_MODELS } from './figures.js';
 
@@ -23,7 +23,7 @@ export function updatePassersBy(dt) {
   if (!crowds || game.myZone !== 'town') return;
   crowds.townsfolk.update(dt, daylight.hour, viewFrustum, bodySphere);
   crowds.farmers.update(dt, daylight.hour, viewFrustum, bodySphere);
-  crowds.wildlife.update(dt, daylight.hour, viewFrustum, bodySphere, game.me);
+  crowds.wildlife.update(dt, daylight.hour, isInView, game.me);
 }
 
 export function getPassersBy() {
